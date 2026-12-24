@@ -1,4 +1,4 @@
-use rivet.act.{host, screen_of, Host, Nothing, Packet, Rules, Screen, Since, Step, Thing}
+use rivet.act.{host, screen_of, Host, Nothing, Packet, Rules, Screen, Since, Step, Thing, ThingKind}
 use wire.{Wire, connect}
 
 pub enum Doing {
@@ -10,10 +10,23 @@ pub struct Near {
     at: CFrame = CFrame()
     doing: Doing = .Up
     since: Since = Since()
+    what: ThingKind = .Person
+    speed: number = 0
+    wheel: number = 0
 }
 
 pub struct Eye {
     x: number = 0
+    throttle: number = 0
+    steer: number = 0
+}
+
+-- A car as a step moves it, from its `near` and its hands alone: 0.4 s from one lock to the other.
+pub fn drive(car: Walker) {
+    let near = car.near
+    near.speed = math.clamp(near.speed + car.hands.throttle, -20, 90) * 0.995
+    near.wheel += math.clamp(car.hands.steer - near.wheel, -5 / 60, 5 / 60)
+    near.at *= CFrame.Angles(0, near.wheel * near.speed / 4000, 0) * CFrame(0, 0, -near.speed / 60)
 }
 
 pub enum Sound {
@@ -21,7 +34,7 @@ pub enum Sound {
 }
 
 pub type Walker = Thing[Near, Nothing, Nothing, Eye]
-type Now = Step[Near, Nothing, Nothing, Eye, Sound]
+pub type Now = Step[Near, Nothing, Nothing, Eye, Sound]
 type Act = Rules[Near, Nothing, Nothing, Eye, Sound]
 
 pub fn rules(step: fn(Walker, Now)) -> Act {
@@ -32,7 +45,7 @@ pub fn rules(step: fn(Walker, Now)) -> Act {
         hands: Eye(),
         step: step,
         place: |walker| walker.near.at,
-        kind: |_| .Person,
+        kind: |walker| walker.near.what,
     )
 }
 
@@ -45,7 +58,7 @@ pub struct Rig {
     heard: [Sound]
     fps: number
     steps: int = 0
-    frames: int = 0
+    frames: number = 0
 
     -- On to the end of the next frame. `turned` is called after each step of the server.
     fn frame(self, turned: fn(int) = |_| {}) {
@@ -63,6 +76,35 @@ pub struct Rig {
         self.screen.frame(1 / self.fps)
     }
 
+    -- Her machine stands still for so long. With `late` what came meanwhile is heard a frame after.
+    fn freeze(self, seconds: number, late: bool) {
+        self.frames += seconds * self.fps
+        let now = self.frames / self.fps
+
+        while (self.steps + 0.37) / 60 <= now {
+            self.wire.now = (self.steps + 0.37) / 60
+            self.steps += 1
+            self.server.turn()
+        }
+
+        if not late {
+            self.wire.deliver(now)
+        }
+
+        self.screen.frame(seconds)
+    }
+
+    -- The server stands still for so long, and leaves out the steps of that time.
+    fn skip(self, seconds: number) {
+        for _ in 1..math.round(seconds * self.fps) {
+            self.frames += 1
+            self.wire.deliver(self.frames / self.fps)
+            self.screen.frame(1 / self.fps)
+        }
+
+        self.steps += math.round(seconds * 60)
+    }
+
     fn run(self, seconds: number, turned: fn(int) = |_| {}) {
         for _ in 1..math.round(seconds * self.fps) {
             self.frame(turned)
@@ -71,7 +113,12 @@ pub struct Rig {
 
     -- How many of the server's steps ago the others were as they are drawn.
     fn behind(self) -> number {
-        self.frames / self.fps * 60 - 0.37 - self.screen.shown
+        self.now() - self.screen.shown
+    }
+
+    -- The server's step at this very moment, with its part: step 1 ran at 0.37 of a step.
+    fn now(self) -> number {
+        self.frames / self.fps * 60 + 0.63
     }
 
     fn shown(self, id: int) -> Walker? {
@@ -83,12 +130,21 @@ pub struct Rig {
     }
 }
 
-pub fn rig(player: Player, step: fn(Walker, Now), wire: Wire = Wire(), fps: number = 60, reach: number = 0) -> Rig {
+pub fn rig(
+    player: Player,
+    step: fn(Walker, Now),
+    wire: Wire = Wire(),
+    fps: number = 60,
+    reach: number = 0,
+    nearer: int = 0,
+) -> Rig {
     let heard: [Sound] = []
     let act = rules(step)
     act.reach = reach
     let server = host(act, |_: Player, _: Packet, _: [Near], _: [Nothing], _: [Sound]| {}, |_, _, _, _| {})
-    let screen = screen_of(rules(step), player, |sound| heard.push(sound))
+    let theirs = rules(step)
+    theirs.nearer = nearer
+    let screen = screen_of(theirs, player, |sound| heard.push(sound))
     connect(wire, server, screen)
     Rig(wire: wire, server: server, screen: screen, heard: heard, fps: fps)
 }

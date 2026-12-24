@@ -1,0 +1,104 @@
+use fighter.{Near, ahead_of, right_of, eased, kind_of}
+use kinds.{Blow, Kind, Way}
+use numbers.{BLADE_ROUND, METRE}
+
+-- Where a sword is at any moment. The sword a player sees and the sword that strikes are this one.
+
+pub let REST = Way(left: 12, up: 62)
+let GUARDED = Way(left: -40, up: 35)
+let BEATEN = Way(left: -95, up: 5)
+let DROPPED = Way(left: -60, up: -60)
+
+fn between(a: Way, b: Way, t: number) -> Way {
+    Way(left: math.lerp(a.left, b.left, t), up: math.lerp(a.up, b.up, t))
+}
+
+-- Where the sword points `age` seconds into a blow.
+pub fn way_in(kind: Kind, blow: Blow, age: number) -> Way {
+    let from = if blow.after > 0 { kind.blows[blow.after].to } else { REST }
+
+    if age < blow.wind {
+        -- Most of the way at once, and the last of it slowly: that stretch is what is read.
+        let t = 1 - age / blow.wind
+        between(from, blow.from, 1 - t * t * t)
+    } else if age < blow.wind + blow.live {
+        between(blow.from, blow.to, (age - blow.wind) / blow.live)
+    } else {
+        between(blow.to, REST, eased((age - blow.wind - blow.live) / blow.recover * 1.4 - 0.4))
+    }
+}
+
+pub fn way_of(near: Near) -> Way {
+    let age = near.since.age()
+
+    match near.doing {
+        Ready => REST
+        Cut(blow, _) => way_in(kind_of(near), kind_of(near).blows[blow], age)
+        Guard => between(REST, GUARDED, eased(age / 0.1))
+        Stagger(seconds, open) => {
+            let beaten = if open { DROPPED } else { BEATEN }
+
+            if age < 0.12 {
+                between(REST, beaten, eased(age / 0.12))
+            } else {
+                between(beaten, REST, eased((age - seconds + 0.2) / 0.2))
+            }
+        }
+        Fallen => DROPPED
+    }
+}
+
+pub struct Blade {
+    hand: Vector3
+    tip: Vector3
+}
+
+fn pointing(left: number, up: number) -> Vector3 {
+    let flat = math.cos(math.rad(up))
+    Vector3(-math.sin(math.rad(left)) * flat, math.sin(math.rad(up)), -math.cos(math.rad(left)) * flat)
+}
+
+-- The hand and the tip of a sword that points a way, for a body that stands at `at` and faces `yaw`.
+pub fn blade(kind: Kind, way: Way, at: Vector3, yaw: number) -> Blade {
+    let arm = pointing(way.left * 0.75, way.up * 0.6) * kind.arm
+    let long = pointing(way.left, way.up) * kind.blade
+    let ahead = ahead_of(yaw)
+    let right = right_of(yaw)
+    let shoulder = at + Vector3(0, kind.high * 0.72, 0) + right * (0.12 * METRE)
+    let hand = shoulder + right * arm.X + Vector3(0, arm.Y, 0) - ahead * arm.Z
+    Blade(hand: hand, tip: hand + right * long.X + Vector3(0, long.Y, 0) - ahead * long.Z)
+}
+
+-- Whether a sword touches a body that stands at `at`: a post as high and as round as its kind.
+pub fn touches(sword: Blade, kind: Kind, at: Vector3) -> bool {
+    let long = sword.tip - sword.hand
+    let low = 0.15 * METRE
+    let high = kind.high - 0.05 * METRE
+
+    -- The nearest place on the sword to the post seen from above, then the nearest height.
+    let flat = long.X * long.X + long.Z * long.Z
+    let off = at - sword.hand
+    let near = if flat < 1e-6 { 0 } else { math.clamp((off.X * long.X + off.Z * long.Z) / flat, 0, 1) }
+    let reach = kind.round + BLADE_ROUND
+
+    for share in [near, near - reach / 2 / math.max(math.sqrt(flat), reach)] {
+        let point = sword.hand + long * math.max(share, 0)
+        let x = point.X - at.X
+        let z = point.Z - at.Z
+        let y = point.Y - math.clamp(point.Y, at.Y + low, at.Y + high)
+
+        if x * x + y * y + z * z < reach * reach {
+            return true
+        }
+    }
+
+    false
+}
+
+-- The blow somebody is in, and its place among their kind's.
+pub fn blow_of(near: Near) -> (Blow, int)? {
+    match near.doing {
+        Cut(blow, _) => (kind_of(near).blows[blow], blow)
+        _ => nil
+    }
+}

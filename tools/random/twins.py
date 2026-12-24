@@ -381,7 +381,7 @@ Scored_twice Box_swap xs_item gl_len rivet_sort rivet_slot rivet_past_end rivet_
 rivet_value_up rivet_make_V rivet_add_Spark rivet_err rivet_top RivetSet rivet_
 """.split()
 # Names that a trait, a test or a printed line holds to.
-KEEP = {"work", "ana", "next", "score", "twice", "bell", "deal", "trade", "foe", "tested", "back", "lot", "hits", "bid", "lamp", "seen", "best", "rang"}
+KEEP = {"work", "ana", "next", "score", "twice", "bell", "deal", "trade", "foe", "tested", "back", "lot", "hits", "bid", "lamp", "seen", "best", "rang", "hear", "ask", "shown", "side"}
 
 
 def renamed(root, uid, rng):

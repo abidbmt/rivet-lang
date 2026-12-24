@@ -32,12 +32,21 @@ python3 tools/random/run.py --check                     # the 120 programs `carg
 
 | File | What it holds |
 |---|---|
-| `programs.py` | The programs. Every one has the same types and functions at the top; a `Maker` writes the rest, one `(name, weight, make)` a kind of code. Every fourth has players, saves, tags, trades and synced values, and runs as a `test` on the stand-in server. |
+| `programs.py` | The programs. Every one has the same types and functions at the top; a `Maker` writes the rest, one `(name, weight, make)` a kind of code. Every fourth has players, saves, tags, trades and synced values, and runs as a `test` on the stand-in server, with lines of its own on each player's side (`Side`). |
 | `twins.py` | The ways to write a program again. |
 | `cut.py` | Cuts a failing program down. |
 | `tree.py` | The tree a program is made of. |
 | `run.py` | Runs them, side by side, and reports. |
 
 To cover a new form of Rivet, add a line for it to the list of its type in `Maker`, or a function that uses it to `COMMON`. Then run a minute: the end of the report counts the programs Rivet refused, by error, which shows a form written wrong.
+
+What it can't write yet, so nothing here has looked for a bug in it:
+
+- a program of more than one file, `use`, `pub` and `impl`
+- a screen, input, a tween, an area or a sound: on a player's side it writes only values, lists, structs, entities, waits and remotes
+- `number`s with a fraction, but for a few, and `Vector3`, `CFrame` and `buffer`
+- `every`, a generic function or struct of its own, and a trait but `Scored`
+- a loop over entities that depends on their order, since they have none, or that adds some without passing them by
+- a save that fails, moves to another server or is read by a newer version of its struct
 
 What it can't see: a mistake that both levels and the twin share, such as a wrong function in the runtime, since nothing here knows the right answer by itself. It never runs on real Roblox.

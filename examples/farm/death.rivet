@@ -1,0 +1,61 @@
+use arena.{heard, screen}
+use numbers.{METRE}
+use places.{place_name}
+use soldier.{eased}
+use told.{say, silent}
+
+-- What a player sees and is told when they die: where the shot came from.
+
+struct Death {
+    from: Vector3
+    at: number
+}
+
+client var death: Death? = nil
+
+-- The eye of who was hit: it goes down, and turns to where the shot came from. How far it has turned too.
+pub client fn dying(eye: CFrame) -> (CFrame, number) {
+    let death = death ?? return (eye, 0)
+    let age = os.clock() - death.at
+    let down = eased(age / 0.5)
+    let turned = eased((age - 0.35) / 0.8)
+    let at = eye.Position - Vector3(0, 0.35 * METRE * down, 0)
+    let there = CFrame.lookAt(at, death.from) * CFrame.Angles(0, 0, math.rad(16))
+    let falls = eye.Rotation * CFrame.Angles(math.rad(-14 * down), 0, math.rad(16 * down)) + at
+    (falls.Lerp(there, turned), turned)
+}
+
+pub client fn alive_again() {
+    if death != nil {
+        death = nil
+        silent()
+    }
+}
+
+client {
+    heard.push(|sound| {
+        match sound {
+            Struck(of, _, _, from, part, dead) => {
+                let me = screen.own() ?? return
+
+                if of != me.id or not dead {
+                    return
+                }
+
+                death = Death(from: from, at: os.clock())
+                let far = math.round((from - me.near.at).Magnitude / METRE)
+
+                let where = match part {
+                    Head => "in the head"
+                    Body => "in the chest"
+                    Leg | Gun => "in the leg"
+                }
+
+                after(0.7) {
+                    say("Hit {where}, from {place_name(from)}, {far} metres away", 3.4)
+                }
+            }
+            _ => {}
+        }
+    })
+}

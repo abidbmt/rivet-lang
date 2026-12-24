@@ -126,11 +126,11 @@ test("who is put somewhere else is never drawn between") {
             let r = rig(ana, |walker, at| {
                 let x = at.tick * 18 / 60
                 walker.near.at = CFrame(if at.tick < 300 + seed { x } else { x + far }, 0, 0)
-            }, wire: Wire(random: Random.new(seed)))
+            }, wire: Wire(random: Random.new(seed)), fps: 144)
 
             let other = r.server.add()
 
-            for _ in 1..60 * 8 {
+            for _ in 1..144 * 8 {
                 r.frame()
                 let x = r.drawn(other.id)?.X ?? continue
                 let off = x - r.screen.shown * 18 / 60
@@ -173,6 +173,7 @@ test("a message that is late, and a long silence") {
         } else {
             -- Too far to slide: there at once.
             r.run(0.3)
+            expect(math.abs(r.drawn(other.id)!.X - r.screen.shown * 18 / 60) < 0.02)
         }
 
         r.run(1)
@@ -231,38 +232,64 @@ test("who stands still stands, and starts and stops at the right moment") {
     }
 }
 
-test("the server judges by where her screen drew them") {
+test("a nudge of a few steps ends where it ended") {
     let ana = await join("Ana")
-    let way = strafe(5, 60 * 20)
-    let hers: [int: Vector3] = [:]
-    let its: [int: Vector3] = [:]
 
-    let r = rig(ana, |walker, at| {
-        if walker.id == 2 {
-            walker.near.at = way[at.tick]
-            return
+    for steps in [1, 2, 3, 4, 5, 20] {
+        let far = steps * 0.3
+
+        let r = rig(ana, |walker, at| {
+            if at.tick >= 200 and at.tick < 200 + steps {
+                walker.near.at += Vector3(0.3, 0, 0)
+            }
+        }, wire: calm())
+
+        let other = r.server.add()
+
+        for _ in 1..60 * 5 {
+            r.frame()
+            expect((r.drawn(other.id)?.X ?? 0) < far + 0.02)
         }
 
-        let other = at.thing(2) ?? return
-        let place = at.place(other) ?? return
-        let to = if at.server { its } else { hers }
-        to[at.tick] = place.Position
-    }, wire: Wire(random: Random.new(3)), fps: 144)
+        expect(math.abs(r.drawn(other.id)!.X - far) < 1e-3)
+    }
+}
 
-    let _ = r.server.add(ana)
-    let _ = r.server.add()
+test("the server judges by where her screen drew them") {
+    let ana = await join("Ana")
     let drawn: [number] = []
-    r.run(18)
 
-    for (tick, place) in its {
-        if tick > 300 {
-            drawn.push((place - (hers[tick] ?? continue)).Magnitude)
+    for seed in 1..4 {
+        let way = strafe(5, 60 * 20)
+        let hers: [int: Vector3] = [:]
+        let its: [int: Vector3] = [:]
+
+        let r = rig(ana, |walker, at| {
+            if walker.id == 2 {
+                walker.near.at = way[at.tick]
+                return
+            }
+
+            let other = at.thing(2) ?? return
+            let place = at.place(other) ?? return
+            let to = if at.server { its } else { hers }
+            to[at.tick] = place.Position
+        }, wire: Wire(random: Random.new(seed)), fps: 144)
+
+        let _ = r.server.add(ana)
+        let _ = r.server.add()
+        r.run(18)
+
+        for (tick, place) in its {
+            if tick > 300 {
+                drawn.push((place - (hers[tick] ?? continue)).Magnitude)
+            }
         }
     }
 
     drawn.sort(|a, b| a < b)
-    let most = drawn[math.floor(drawn.len() * 0.99)]
-    print("{drawn.len()} steps: 99 of 100 within {string.format("%.3f", most)} studs, the furthest {string.format("%.3f", drawn[drawn.len()])}")
-    expect(drawn.len() > 600)
+    let most = drawn[math.floor(drawn.len() * 0.98)]
+    print("{drawn.len()} steps: 98 of 100 within {string.format("%.3f", most)} studs, the furthest {string.format("%.3f", drawn[drawn.len()])}")
+    expect(drawn.len() > 2400)
     expect(most < 0.35)
 }

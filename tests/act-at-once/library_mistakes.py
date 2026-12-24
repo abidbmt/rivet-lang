@@ -19,7 +19,7 @@ MISTAKES = [
     ('never goes back','        if wrong {\n            self.must = false\n            self.go_back(tick)','        if self.must {\n            self.must = false\n            self.go_back(tick)'),
     ('own() not put back','            thing.own_part = copy_if(track.own)\n','            thing.own_part = thing.own_part ?? copy_if(track.own)\n'),
     ('presses not put back','            hold_again(thing.presses, track.held)\n            wind(thing.near, self.mine, tick)','            wind(thing.near, self.mine, tick)'),
-    ('own() not compared','near and differs(memory.own, track.own, ROUNDED) == nil and','near and'),
+    ('own() not compared',' and differs(memory.own, track.own, ROUNDED) == nil',''),
     ('held not compared',' and differs(memory.held, track.held) == nil',''),
     ('steps not run again','            self.run_step(self.at.tick, true)','            self.mine.tick = self.at.tick'),
     ('events told again','told.loose = told.loose or not told.claimed and told.tick > tick - SAME_EVENT or told.tick > tick','told.loose = false'),
@@ -53,7 +53,7 @@ MISTAKES = [
     ('error in a step stops the rest','            spawn {\n                while next <= all.len() {\n                    next += 1\n                    self.step_one(all[next - 1])\n                }\n            }','            next += 1\n            self.step_one(all[next - 1])'),
     ('presses kept on add','                    press.heard = sample.presses[i]','                    press.heard = press.heard'),
     ('clock never slowed','by = if self.least > 4 { 4 - self.least } else { 0 }','by = 0'),
-    ('server place now','} else if self.server and me.id != of.id {','} else if false {'),
+    ('server place now','        } else if not self.server or me == nil {','        } else if true {'),
     ('told between two steps, it goes back','or track.newest and track.tick < tick {','{'),
     ('others as they are now','        while i > 1 and track.ticks[i] > tick {','        while false {'),
 ]

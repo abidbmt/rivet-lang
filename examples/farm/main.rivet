@@ -1,22 +1,29 @@
+use rivet.act.{RATE}
 use arena.{arena, screen}
 use field.{build, field}
 use measure.{drawn}
-use bots.{bot, think}
-use numbers.{METRE}
+use bots.{think}
+use sides.{enlist, fill}
 use soldier.{start}
 use others.{draw_others}
 use shown.{draw_gun, draw_shots}
 use view.{draw}
 
 let _ = build(field)
-arena.before = think
 arena.run()
-bot(-9, 14, math.pi)
-bot(-14, 21, math.pi, strafes: true)
+
+-- Before each step: the bots think, and once a second the sides are filled.
+arena.before = |tick| {
+    if tick % RATE == 0 {
+        fill()
+    }
+
+    think(tick)
+}
 
 on Players.entered |player, stay| {
     let man = arena.add(player)
-    man.kept().home = Vector3(-2.8, 0, 40.9) * METRE
+    enlist(man)
     start(man)
 
     on stay.ended {

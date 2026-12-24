@@ -25,6 +25,16 @@ fn apart(value: any) -> any {
     to
 }
 
+-- One of the ways that messages go: how many went, the newest that came, whether it is losing them.
+pub struct Way {
+    last: number = 0
+    sent: int = 0
+    heard: int = 0
+    losing: bool = false
+    at: number = -1
+    comes: number = 0
+}
+
 pub struct Wire {
     -- One way, and what a message takes on top on average, in seconds; how many of a hundred are lost.
     way: number = 0.1
@@ -36,7 +46,6 @@ pub struct Wire {
     silent: bool = false
     now: number = 0
     made: int = 0
-    losing: bool = false
     due: [Due] = []
 
     fn late(self) -> number {
@@ -51,17 +60,23 @@ pub struct Wire {
     }
 
     -- Whether the next one is lost: one and a half in a row on average.
-    fn loses(self) -> bool {
+    fn loses(self, way: Way) -> bool {
         let share = self.loss / 100
         let roll = self.random.NextNumber()
-        self.losing = if self.losing { roll > 1 / 1.5 } else { roll < share / 1.5 / (1 - share) }
-        self.losing or self.silent
+        way.losing = if way.losing { roll > 1 / 1.5 } else { roll < share / 1.5 / (1 - share) }
+        way.losing or self.silent
     }
 
-    fn loose(self, run: fn()) {
-        let at = self.late()
+    -- What is sent in one moment comes in one.
+    fn loose(self, way: Way, run: fn()) {
+        if way.at != self.now {
+            way.at = self.now
+            way.comes = self.late()
+        }
 
-        if not self.loses() {
+        let at = way.comes
+
+        if not self.loses(way) {
             self.put(at, run)
         }
     }
@@ -78,17 +93,13 @@ pub struct Wire {
     }
 }
 
-struct Way {
-    last: number = 0
-    sent: int = 0
-    heard: int = 0
-}
-
 pub fn connect[N, O, K, H, E](wire: Wire, server: Host[N, O, K, H, E], screen: Screen[N, O, K, H, E]) {
     let me = screen.me
     let all = Way()
     let newest = Way()
     let beats = Way()
+    let down = Way()
+    let up = Way()
     server.leave(me)
     server.join(me)
 
@@ -116,7 +127,7 @@ pub fn connect[N, O, K, H, E](wire: Wire, server: Host[N, O, K, H, E], screen: S
         let nears: [N] = apart(near)
         let owns: [O] = apart(own)
 
-        wire.loose(|| {
+        wire.loose(down, || {
             if number > newest.heard {
                 newest.heard = number
                 screen.hear_newest(its, nears, owns)
@@ -128,7 +139,7 @@ pub fn connect[N, O, K, H, E](wire: Wire, server: Host[N, O, K, H, E], screen: S
         beats.sent += 1
         let number = beats.sent
 
-        wire.loose(|| {
+        wire.loose(down, || {
             if number > beats.heard {
                 beats.heard = number
                 screen.beat(tick, count, margin)
@@ -136,5 +147,5 @@ pub fn connect[N, O, K, H, E](wire: Wire, server: Host[N, O, K, H, E], screen: S
         })
     }
 
-    screen.send = |text| wire.loose(|| server.hear(me, text))
+    screen.send = |text| wire.loose(up, || server.hear(me, text))
 }

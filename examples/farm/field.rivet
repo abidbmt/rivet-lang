@@ -153,6 +153,11 @@ let NONE: [Box] = []
 pub struct Field {
     boxes: [Box] = []
     cells: [int: [Box]] = [:]
+    leaves: [Box] = []
+
+    -- Ways through walls, each a place on one side and one on the other, and from the foot of stairs to their top.
+    doors: [(Vector3, Vector3)] = []
+    flights: [(Vector3, Vector3)] = []
 
     -- A box by its middle and size in metres, standing on `y`.
     fn box(self, x: number, y: number, z: number, wide: number, high: number, deep: number, stuff: Stuff, turn: number = 0) {
@@ -169,6 +174,8 @@ pub struct Field {
 
         if stuff.stops() {
             self.place(made)
+        } else {
+            self.leaves.push(made)
         }
     }
 
@@ -261,6 +268,11 @@ pub struct Field {
         found
     }
 
+    -- Whether leaves hide one place from another.
+    fn hidden(self, from: Vector3, to: Vector3) -> bool {
+        self.leaves.find(|box| meets(box.inward(from - box.at), box.inward(to - from), box.size / 2) != nil) != nil
+    }
+
     -- A wall along X or Z from one point to another, in metres, with its holes left out.
     fn wall(self, x: number, z: number, to_x: number, to_z: number, y: number, high: number, thick: number, stuff: Stuff, holes: [Hole] = []) {
         let long = math.abs(to_x - x) + math.abs(to_z - z)
@@ -286,6 +298,13 @@ pub struct Field {
             piece(from, left, 0, high)
             piece(left, right, 0, hole.from)
             piece(left, right, hole.to, high)
+
+            if hole.from == 0 and hole.wide >= 1 {
+                let middle = Vector3(x + way_x * hole.along, y, z + way_z * hole.along) * METRE
+                let through = Vector3(way_z, 0, way_x) * (0.95 * METRE)
+                self.doors.push((middle - through, middle + through))
+            }
+
             from = right
         }
 
@@ -296,6 +315,9 @@ pub struct Field {
     fn stairs(self, x: number, z: number, y: number, wide: number, long: number, high: number, steps: int) {
         let each = long / steps
         let one = math.abs(each)
+
+        let foot = Vector3(x, y, z - 0.55 * math.sign(long)) * METRE
+        self.flights.push((foot, Vector3(x, y + high, z + long + 0.45 * math.sign(long)) * METRE))
 
         for i in 1..steps {
             self.box(x, y, z + each * (i - 0.5), wide, high * i / steps, one, .Wood)

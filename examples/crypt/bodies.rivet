@@ -1,0 +1,254 @@
+use arena.{heard, screen}
+use blade.{blade, way_of}
+use fighter.{Fighter, Near, Noise, ahead_of, eased, kind_of, right_of}
+use numbers.{METRE}
+use person.{shown_near}
+use walk.{facing}
+
+-- The fighters on the screen, as grey boxes. Each frame their pose comes from what they do and since when.
+
+struct Body {
+    parts: [Part]
+    trail: Trail
+
+    -- The ground walked so far: the legs go by it.
+    stride: number = 0
+    at: Vector3
+    speed: Vector3 = Vector3.zero
+
+    -- Seconds since the last blow reached it, for a jolt and a flash.
+    struck: number = 9
+}
+
+client let bodies: [int: Body] = [:]
+
+let HEAD = 1
+let CHEST = 2
+let ARM = 3
+let SHIELD_ARM = 4
+let LEG = 5
+let OTHER_LEG = 6
+let SWORD = 7
+let SHIELD = 8
+
+client fn part(size: Vector3, color: Color3, material: Enum.Material = .SmoothPlastic) -> Part {
+    Part(
+        Size: size,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        Color: color,
+        Material: material,
+        Parent: workspace,
+    )
+}
+
+client fn made(near: Near) -> Body {
+    let kind = kind_of(near)
+    let grey = Color3.fromRGB(kind.grey, kind.grey, kind.grey)
+    let dark = Color3.fromRGB(kind.grey * 7 // 10, kind.grey * 7 // 10, kind.grey * 7 // 10)
+    let big = kind.high / (1.8 * METRE)
+    let steel = Color3.fromRGB(235, 238, 242)
+    let sword = part(Vector3(0.07, 0.03, 1) * METRE, steel, .Metal)
+    let hilt = Attachment(Position: Vector3(0, 0, -0.1 * METRE), Parent: sword)
+    let point = Attachment(Position: Vector3(0, 0, -kind.blade / 2), Parent: sword)
+
+    let trail = Trail(
+        Attachment0: hilt,
+        Attachment1: point,
+        Lifetime: 0.12,
+        Color: ColorSequence.new(steel),
+        Transparency: NumberSequence.new(0.35, 1),
+        LightEmission: 0.4,
+        Enabled: false,
+        Parent: sword,
+    )
+
+    Body(
+        at: near.at,
+        trail: trail,
+        parts: [
+            part(Vector3(0.22, 0.26, 0.24) * METRE * big, grey),
+            part(Vector3(0.46, 0.62, 0.28) * METRE * big, grey),
+            part(Vector3(0.13, 0.13, 1) * METRE * big, dark),
+            part(Vector3(0.13, 0.13, 1) * METRE * big, dark),
+            part(Vector3(0.17, 0.17, 1) * METRE * big, dark),
+            part(Vector3(0.17, 0.17, 1) * METRE * big, dark),
+            sword,
+            part(Vector3(0.55, 0.75, 0.06) * METRE * big, dark, .Wood),
+        ],
+    )
+}
+
+-- A box from one place to another.
+client fn lay(part: Part, from: Vector3, to: Vector3) {
+    let long = (to - from).Magnitude
+    part.Size = Vector3(part.Size.X, part.Size.Y, long)
+    part.CFrame = CFrame.lookAt((from + to) / 2, to)
+}
+
+client fn draw(man: Fighter, near: Near, place: CFrame, dt: number) {
+    let body = bodies[man.id] ?? made(near)
+    bodies[man.id] = body
+    let kind = kind_of(near)
+    let big = kind.high / (1.8 * METRE)
+    let one = METRE * big
+    let at = place.Position
+    let yaw = facing(place)
+    let ahead = ahead_of(yaw)
+    let right = right_of(yaw)
+    let up = Vector3.yAxis
+    let gone = at - body.at
+
+    if gone.Magnitude < 1 * METRE and dt > 0 {
+        body.speed = body.speed.Lerp(gone / dt, math.min(dt * 14, 1))
+        body.stride += gone.Magnitude
+    }
+
+    body.at = at
+    body.struck += dt
+    let age = near.since.age()
+    let sword = blade(kind, way_of(near), at, yaw)
+
+    -- The chest leans the way the sword goes, back when it is struck, and down when it lies.
+    let toward_sword = (sword.hand - at - up * (1.3 * one)) * 0.16
+    let jolt = ahead * (-0.16 * one * math.exp(-body.struck * 14))
+    var bent = ahead * (0.04 * one) + toward_sword + jolt
+
+    match near.doing {
+        Stagger(seconds, open) => {
+            let deep = eased(age / 0.1) * (1 - eased((age - seconds + 0.25) / 0.25))
+            bent += ahead * (deep * one * if open { 0.3 } else { -0.2 }) - up * (deep * one * if open { 0.22 } else { 0.05 })
+        }
+        _ => {}
+    }
+
+    let hips = at + up * (0.92 * one)
+    let neck = hips + up * (0.58 * one) + bent
+    let chest = (hips + neck) / 2
+    let flat = Vector3(body.speed.X, 0, body.speed.Z)
+    let long = math.min(flat.Magnitude / (3 * METRE), 1.5) * 0.36 * one
+    let way = if flat.Magnitude > 0.3 { flat.Unit } else { Vector3.zero }
+    let phase = body.stride / (1.5 * one) * 2 * math.pi
+
+    let foot = |of: number, turn: number| {
+        at + right * (of * 0.13 * one) + ahead * (of * -0.1 * one) + way * (math.sin(turn) * long) + up * (math.max(math.cos(turn), 0) * long * 0.4)
+    }
+
+    let shield = match near.doing {
+        Guard => {
+            let raised = eased(age / 0.08)
+            chest + ahead * (math.lerp(0.25, 0.48, raised) * one) + up * (math.lerp(-0.1, 0.18, raised) * one) - right * (math.lerp(0.34, 0.08, raised) * one)
+        }
+        _ => chest + ahead * (0.16 * one) - right * (0.38 * one) - up * (0.12 * one)
+    }
+
+    let parts = body.parts
+    parts[HEAD].CFrame = CFrame.fromOrientation(0, yaw, 0) + neck + up * (0.17 * one) + bent * 0.3
+    parts[CHEST].CFrame = CFrame.lookAt(chest, chest + ahead, (neck - hips).Unit)
+    lay(parts[ARM], neck - up * (0.08 * one) + right * (0.26 * one), sword.hand)
+    lay(parts[SHIELD_ARM], neck - up * (0.08 * one) - right * (0.26 * one), shield)
+    lay(parts[LEG], hips + right * (0.11 * one), foot(1, phase))
+    lay(parts[OTHER_LEG], hips - right * (0.11 * one), foot(-1, phase + math.pi))
+    lay(parts[SWORD], sword.hand, sword.tip)
+    parts[SHIELD].CFrame = CFrame.lookAt(shield, shield + ahead - right * if near.doing == .Guard { 0 } else { 0.8 })
+    parts[SHIELD].Transparency = if kind.shield > 0 { 0 } else { 1 }
+
+    let cutting = match near.doing {
+        Cut(blow, _) => age >= kind.blows[blow].wind - 0.03 and age < kind.blows[blow].wind + kind.blows[blow].live + 0.03
+        _ => false
+    }
+
+    body.trail.Enabled = cutting
+
+    -- White for a moment where a blow went in, and pale while they stand open.
+    let flash = math.exp(-body.struck * 18)
+
+    let open = match near.doing {
+        Stagger(_, open) => open
+        _ => false
+    }
+
+    let grey = math.lerp(kind.grey, 255, math.max(flash, if open { 0.35 } else { 0 }))
+    parts[CHEST].Color = Color3.fromRGB(grey, grey, grey)
+    parts[HEAD].Color = parts[CHEST].Color
+
+    if near.doing == .Fallen {
+        lay_down(body, at, ahead, age)
+    }
+}
+
+-- The whole body turned over backwards about its feet.
+client fn lay_down(body: Body, at: Vector3, ahead: Vector3, age: number) {
+    let t = eased(age / 0.5)
+    let turn = CFrame(at + Vector3(0, 0.15 * METRE * t, 0)) * CFrame.fromAxisAngle(ahead.Cross(Vector3.yAxis), t * t * 1.5) * CFrame(-at)
+
+    for part in body.parts {
+        part.CFrame = turn * part.CFrame
+    }
+}
+
+pub client fn draw_bodies(dt: number) {
+    let me = screen.own()
+
+    for man in screen.things() {
+        let place = screen.place(man) ?? continue
+        draw(man, if man.id == me?.id { man.near } else { shown_near(man) }, place, dt)
+    }
+
+    for (id, gone) in bodies {
+        if screen.at.thing(id) == nil {
+            for part in gone.parts {
+                part.Destroy()
+            }
+
+            bodies.remove(id)
+        }
+    }
+}
+
+-- Sparks where steel meets steel, more for a parry.
+client fn sparks(at: Vector3, count: int) {
+    let burst = part(Vector3(0.1, 0.1, 0.1), Color3.fromRGB(255, 255, 255))
+    burst.Transparency = 1
+    burst.CFrame = CFrame(at)
+
+    let flying = ParticleEmitter(
+        Rate: 0,
+        Speed: NumberRange.new(8, 22),
+        Lifetime: NumberRange.new(0.1, 0.35),
+        Size: NumberSequence.new(0.22, 0),
+        SpreadAngle: Vector2(180, 180),
+        Acceleration: Vector3(0, -50, 0),
+        LightEmission: 1,
+        Parent: burst,
+    )
+
+    flying.Emit(count)
+
+    after(0.6) {
+        burst.Destroy()
+    }
+}
+
+-- Where the sword of somebody is on the screen, in its middle.
+client fn sword_of(id: int) -> Vector3? {
+    bodies[id]?.parts[SWORD].Position
+}
+
+client {
+    heard.push(|noise: Noise| {
+        match noise {
+            Hit(of, _, _, _) => {
+                if let body = bodies[of] {
+                    body.struck = 0
+                }
+            }
+            Block(_, by) => sparks(sword_of(by) ?? return, 10)
+            Parry(of, _) => sparks((bodies[of] ?? return).parts[SHIELD].Position, 40)
+            Clank(_, at) => sparks(at, 14)
+            _ => {}
+        }
+    })
+}

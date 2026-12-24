@@ -1,0 +1,15 @@
+again-marks-errors.rivet:3:5: error[again]: `@again` goes before a field that holds a function
+  3 |     @again
+    |     ^^^^^^
+   help: `@again step: fn(Car)`: what is given to it may change only what it is given, since it runs again after going back
+again-marks-errors.rivet:6:5: error[again]: `@once` goes before a bool
+  6 |     @once
+    |     ^^^^^
+   help: `@once server: bool`: under `if at.server`, a function that `@again` marks never runs again
+again-marks-errors.rivet:9:5: error[values]: `@again` takes no values
+  9 |     @again(2)
+    |     ^^^^^^^^^
+again-marks-errors.rivet:12:5: error[no-member]: a field has no `@twice`
+  12 |     @twice
+     |     ^^^^^^
+    help: a saved field can say its old name, `@was(coins)`, and a player's field can be on the leaderboard, `@leaderboard`

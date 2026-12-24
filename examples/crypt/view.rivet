@@ -1,0 +1,109 @@
+use arena.{heard, screen}
+use fighter.{Noise, eased}
+use keys.{Keys}
+use map.{struck}
+use numbers.{METRE}
+use person.{played, plays}
+
+-- The camera behind the player's shoulder, and what their hands ask for.
+
+let FAR = 3.4 * METRE
+let OVER = 1.9 * METRE
+let ASIDE = 0.75 * METRE
+let MOUSE = 0.25        -- degrees for each point the mouse moves
+let STICK = 170         -- degrees a second
+
+client var yaw = 0.0
+client var pitch = -0.2
+
+-- How far a hit throws the camera.
+client var shake = 0.0
+client var mine = 0
+client var stick = Vector3.zero
+
+client fn turn(left: number, down: number) {
+    yaw = (yaw - math.rad(left) + math.pi) % (2 * math.pi) - math.pi
+    pitch = math.clamp(pitch - math.rad(down), -1.2, 0.7)
+}
+
+client fn ask() {
+    if plays() {
+        played()
+        return
+    }
+
+    let hands = screen.hands
+    let walk = Keys.walk.GetState()
+    hands.there = true
+    hands.ahead = walk.Y
+    hands.side = walk.X
+    hands.run = Keys.run.GetState()
+    hands.guard = Keys.guard.GetState()
+    hands.yaw = yaw
+}
+
+pub client fn draw_view(dt: number) {
+    let man = screen.own() ?? return
+    let camera = workspace.CurrentCamera ?? return
+    shake *= math.exp(-14 * dt)
+
+    if man.id != mine {
+        mine = man.id
+        yaw = man.near.yaw
+    }
+
+    if plays() {
+        -- In a film the camera comes round after the hands.
+        yaw += ((screen.hands.yaw - yaw + math.pi) % (2 * math.pi) - math.pi) * math.min(dt * 5, 1)
+    }
+
+    if stick.Magnitude > 0.15 {
+        turn(stick.X * STICK * dt, -stick.Y * STICK * dt * 0.6)
+    }
+
+    let look = CFrame.fromOrientation(pitch + shake * 0.03, yaw, shake * 0.02)
+    let fallen = if man.near.doing == .Fallen { eased(man.near.since.age() / 0.6) } else { 0 }
+    let head = (screen.place(man) ?? return).Position + Vector3(0, OVER * (1 - 0.6 * fallen), 0) + look.RightVector * ASIDE
+    let back = look.LookVector * -FAR
+    let free = math.clamp(struck(head, head + back) - 0.08, 0.1, 1)
+    camera.CameraType = .Scriptable
+    camera.FieldOfView = 72
+    camera.CFrame = look + head + back * free
+}
+
+client {
+    screen.read = |_| ask()
+
+    heard.push(|noise: Noise| {
+        let me = screen.own()?.id ?? return
+
+        match noise {
+            Hit(of, by, _, _) => {
+                if of == me {
+                    shake = 1.6
+                } else if by == me {
+                    shake = 0.5
+                }
+            }
+            Block(of, by) => if of == me or by == me { shake = 0.9 }
+            Parry(of, _) => if of == me { shake = 0.8 }
+            _ => {}
+        }
+    })
+
+    on UserInputService.InputChanged |input| {
+        if input.UserInputType == .MouseMovement {
+            turn(input.Delta.X * MOUSE, input.Delta.Y * MOUSE)
+        } else if input.KeyCode == .Thumbstick2 {
+            stick = input.Position
+        }
+    }
+
+    on Keys.cut.Pressed {
+        screen.hands.cut.press()
+    }
+
+    on Keys.heavy.Pressed {
+        screen.hands.heavy.press()
+    }
+}

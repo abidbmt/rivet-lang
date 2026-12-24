@@ -1,0 +1,23 @@
+-- Two fields whose names a loop's own locals could mix up.
+entity struct Spark {
+    at: int
+    hp: int = 1
+    hp_: int = 50
+    hp__: string = "c"
+}
+
+let one = Spark.add(at: 0)
+
+for spark in Spark {
+    spark.hp += 1
+    print("{spark.hp} {spark.hp_} {spark.hp__}")
+}
+
+for spark in Spark {
+    for other in Spark {
+        other.hp_ -= spark.hp
+        print("{other.hp} {other.hp_} {spark.hp__}")
+    }
+}
+
+print("{one.hp} {one.hp_}")

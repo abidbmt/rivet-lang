@@ -1,3 +1,4 @@
+use body.{Part}
 use rivet.act.{Press, Since, Step, Thing}
 use numbers.{numbers}
 use spring.{Spring}
@@ -10,11 +11,24 @@ pub enum Doing {
     Fallen(way: Vector3)
 }
 
+pub enum Side {
+    South
+    North
+}
+
+-- Which way a side looks from its wall: at the farm.
+pub fn facing(side: Side) -> number {
+    if side == .South { 0 } else { math.pi }
+}
+
 -- What the hands do with the gun.
 pub enum Grip {
     Raising
     Ready
     Reloading(empty: bool)
+
+    -- The magazine is out, to see how full it is, and goes back in.
+    Looking
 }
 
 -- What everybody is told. `at` is where the feet are; yaw and pitch are radians.
@@ -27,6 +41,15 @@ pub struct Near {
     -- 0 standing to 1 down, and -1 left to 1 right.
     crouch: number = 0
     lean: number = 0
+
+    -- 0 to 1: how shaken the arms are, by a hit or a bullet that passed.
+    shaken: number = 0
+
+    -- Blows to come, and the step they land in. It is told ahead, so that the player's machine shakes their arms in
+    -- the same step as the server, and no shot goes elsewhere than their screen said.
+    blows: int = 0
+    blow: int = 0
+    side: Side = .South
     doing: Doing = .Walking
     since: Since = Since()
 
@@ -40,7 +63,9 @@ pub struct Near {
 -- How the gun lies in the hands. A turn is (up, left, roll left) in degrees.
 pub struct Hold {
     -- X on the sight, Y lowered to run or climb, each 0 to 1; Z the degrees a wall ahead pushes it down.
+    -- It follows `raise`, so that the arms never start all at once.
     carry: Spring = Spring()
+    raise: Spring = Spring()
     lag: Spring = Spring()
     lean: Spring = Spring()
     jar: Spring = Spring()
@@ -58,10 +83,9 @@ pub struct Hold {
     breath: number = 0
     drift: number = 0
 
-    -- Each from 0 to 1: how still the held breath made it, the air left, and how shaken the arms are.
+    -- Each from 0 to 1: how still the held breath made it, and the air left.
     still: number = 0
     air: number = 1
-    shaken: number = 0
 }
 
 -- What only the soldier's own player knows.
@@ -75,6 +99,9 @@ pub struct Own {
     chambered: bool = true
     spare: [int] = []
 
+    -- One round for each pull of the trigger, or as long as it is held.
+    single: bool = true
+
     -- Rounds fired in this life, and the seconds until the bolt is back.
     shots: int = 0
     next: number = 0
@@ -86,6 +113,9 @@ pub struct Kept {
     -- Where a new life begins, and which way it looks.
     home: Vector3 = Vector3.zero
     facing: number = 0
+
+    -- Steps from the server's word to when this soldier's player has it.
+    lead: int = 0
 }
 
 -- What a player, or a bot, wants. Without `there` nothing came, and the soldier looks where they looked.
@@ -102,13 +132,18 @@ pub struct Hands {
     trigger: bool = false
     fire: Press = Press(keep: 0.15)
     reload: Press = Press()
+
+    -- The reload key still held when the magazine comes out: the player wants to see it.
+    look: bool = false
+    switch: Press = Press()
     climb: Press = Press()
 }
 
 pub enum Noise {
     Climb(of: int)
     Dry(of: int)
-    Struck(of: int, by: int, number: int)
+    Switch(of: int)
+    Struck(of: int, by: int, number: int, from: Vector3, part: Part, dead: bool)
     Shot(of: int, number: int, from: Vector3, way: Vector3)
 }
 
@@ -148,6 +183,9 @@ pub fn start(man: Soldier) {
     near.pitch = 0
     near.crouch = 0
     near.lean = 0
+    near.shaken = 0
+    near.blows = 0
+    near.stride = 0
     man.own_part = Own(rounds: shooting.rounds + 1, spare: spare)
     man.kept().health = 100
     go(man, .Walking)

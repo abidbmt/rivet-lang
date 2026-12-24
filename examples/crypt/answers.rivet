@@ -1,0 +1,32 @@
+use fighter.{Fighter, Near, Now}
+
+-- An enemy as this player's screen shows them: as the server told of them, and what the player's own blows
+-- have done since.
+pub fn as_shown(man: Fighter, foe: Fighter, at: Now) -> Near {
+    answered(man, foe.id, at.seen(foe).near, at.view)
+}
+
+-- `near` is changed, and given back.
+pub fn answered(man: Fighter, id: int, near: Near, view: number) -> Near {
+    if man.player == nil {
+        return near
+    }
+
+    for answer in man.own().answers {
+        if answer.of != id {
+            continue
+        }
+
+        if view < answer.tick {
+            near.health -= answer.harm
+        }
+
+        if let doing = answer.doing {
+            near.doing = doing
+            near.since = answer.since
+            near.flinched += 1
+        }
+    }
+
+    near
+}

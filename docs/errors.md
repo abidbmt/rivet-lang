@@ -24,6 +24,7 @@ Every error says where it is, what is wrong in words, marks the place, and often
 | [`event`](#event-events-and-handlers) | events and handlers |
 | [`lifetime`](#lifetime-until-defer-and-lifetime) | `until`, `defer` and `Lifetime` |
 | [`side`](#side-the-server-and-the-client) | the server and the client |
+| [`again`](#again-a-function-that-runs-again-which-keeps-or-reads-what-doesnt-go-back) | a function that runs again, which keeps or reads what doesn't go back |
 | [`remote`](#remote-what-a-remote-sends-and-takes) | what a remote sends and takes |
 | [`synced`](#synced-a-synced-var-changed-where-it-cant-be) | a synced var changed where it can't be |
 | [`save`](#save-what-a-saved-struct-can-keep) | what a saved struct can keep |
@@ -777,6 +778,49 @@ main.rivet:6:5: error[side]: `cooled` runs on one player's client: name the play
 ```
 
 The server calls a client remote on one player's client, so it names the player first, or calls `.all` for every player.
+
+## `again`: a function that runs again, which keeps or reads what doesn't go back
+
+```rivet,fails
+use rivet.act.{Nothing, Rules, Step, Thing}
+
+struct Near {
+    speed: number = 16
+}
+
+type Runner = Thing[Near, Nothing, Nothing, Nothing]
+type Now = Step[Near, Nothing, Nothing, Nothing, string]
+
+var steps = 0
+
+fn step(runner: Runner, at: Now) {
+    steps += 1
+    runner.near.speed += math.random()
+}
+
+let rules: Rules[Near, Nothing, Nothing, Nothing, string] = Rules(
+    near: Near(),
+    own: Nothing(),
+    kept: Nothing(),
+    hands: Nothing(),
+    step: step,
+)
+```
+
+```text
+main.rivet:13:5: error[again]: `step` can go back and run this again, and `steps` doesn't go back with it
+  13 |     steps += 1
+     |     ^^^^^^^^^^
+    help: keep it in `runner`, which does
+main.rivet:14:26: error[again]: `step` can go back and run this again, and `math.random()` is another number then
+  14 |     runner.near.speed += math.random()
+     |                          ^^^^^^^^^^^^^
+    help: a `Random` made from what it is given gives the same each time: `Random(at.tick).NextNumber()`
+```
+
+[`rivet.act`](guides/at-once.md) runs a `step` on the player's machine at once. When the server disagrees, it puts back what the step was given and runs the step again. Anything else it changed stays changed, and a clock, a random number or an Instance says something else the second time. So a step changes only its own thing, and reads the time from `at.now()`, a place from `at.place(thing)` and chance from a `Random` with a seed. What is done once, on the server, goes under `if at.server`.
+
+The error is told in the function that has the line, also when the step calls that function. A library of your own marks its function with [`@again`](../language.md#functions-that-run-again).
 
 ## `remote`: what a remote sends and takes
 

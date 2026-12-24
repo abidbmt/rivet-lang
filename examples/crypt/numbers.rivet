@@ -1,0 +1,53 @@
+-- Every number that tunes the fight, but those of one kind of fighter, which are in kinds.rivet. Lengths
+-- are studs, written as metres; times are seconds and turns degrees.
+
+pub let METRE = 1 / 0.28
+
+-- Moving
+pub let FULL_SPEED_IN = 0.16
+pub let STOP_IN = 0.12
+pub let BACK_SHARE = 0.8        -- backwards and sideways, against forwards
+pub let GUARD_SHARE = 0.55      -- with the shield up
+pub let WIND_SHARE = 0.45       -- while a blow winds up
+pub let TURN = 720              -- a second, and less in a blow
+pub let WIND_TURN = 420
+pub let LIVE_TURN = 90
+
+-- A blow
+pub let FEINT = 0.4             -- of its winding up may be broken off by the shield
+pub let RECOVERED = 0.5         -- of its recovery, before the shield comes up
+pub let HIT_STOP = 0.06         -- both stand still
+pub let BOUNCED = 0.45          -- off a shield or a wall
+pub let CUT_SHORT = 0.7         -- of a blade that a wall leaves free, below which the wall stops it
+pub let BLADE_ROUND = 0.05 * METRE
+
+-- The shield
+pub let PARRY = 0.2             -- a shield raised no longer ago than this parries
+pub let PARRY_REST = 0.35       -- the shield has to be down so long before it parries again
+pub let PARRIED = 1.4           -- how long whoever is parried stands open
+pub let OPEN_MORE = 1.5         -- times the harm of a blow on somebody who stands open
+pub let FRONT = 75              -- degrees to each side that a shield covers
+pub let BROKEN = 1.1            -- a shield with nothing left is beaten aside for so long
+pub let SHIELD_REST = 0.9       -- after a blow, until the arm gains strength again
+pub let SHIELD_GAIN = 45        -- a second
+
+pub let RISES_AFTER = 3
+
+-- What the enemies see and hear, and for how long they look
+pub let SEES = 17 * METRE           -- by the light a player carries
+pub let SEES_BESIDE = 2.5 * METRE   -- behind and beside them
+pub let HEARS_RUN = 13 * METRE
+pub let HEARS_WALK = 6 * METRE
+pub let HEARS_CREEP = 1.5 * METRE
+pub let HEARS_STEEL = 18 * METRE
+pub let NOTICES_IN = 0.6
+pub let CALLS = 14 * METRE
+pub let FORGETS_AFTER = 5
+pub let SEARCHES = 4
+
+-- Whose turn it is
+pub let AT_ONCE = 2                 -- the weight of those who strike one player at a time
+pub let TURN_GAP = 0.6              -- between two who start, and up to so much more
+pub let TURN_GAP_MORE = 0.9
+pub let SIGN_NEAR = 7 * METRE        -- a mark shows who winds up unseen within this
+pub let UNSEEN_WAITS = 1.5          -- somebody the player doesn't look at waits so much longer
