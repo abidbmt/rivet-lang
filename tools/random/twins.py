@@ -1,0 +1,441 @@
+"""Changes to a program that must not change what it prints.
+
+Each is a function `(root, uid, rng) -> bool` that changes the node numbered
+`uid` in place, or says no when it doesn't fit there. A program and its twin
+differ by a list of such changes, each kept as `(name, uid, seed)`, so the
+cutter can make the twin again from a smaller program.
+
+What they rest on: a line's values are worked out as they are written, left to
+right, each before the next.
+"""
+
+import random
+import re
+
+from programs import LITERALS
+from tree import EXPRS, LINES, Node, block, cases, path_to, swap_in
+
+NEVER = "never"  # a `var` that is always false, though a function that never runs sets it
+TRUTH = "truth"  # the same, always true
+
+CLOBBERS = {
+    "int": ["{} = 0"],
+    "P": ["{}.a = 0", "{}.xs = []", "{}.k = .Mid", "{}.v = V(x: 9, y: 9)", "{}.e = .A", "{}.o = nil"],
+    "[int]": ["{}.clear()", "{}.push(1)"],
+    "[int: int]": ["{}.clear()", "{}[1] = 1"],
+    "K": ["{} = .Mid"],
+    "E": ["{} = .B(4)"],
+    "V": ["{} = V(x: 9, y: 9)"],
+    "int?": ["{} = nil"],
+    "string": ['{} = "x"'],
+    "Spark": ["{}.at = 0", "{}.lit = true", "{}.mark = nil", "Spark.remove({})"],
+}
+CHANGES = ("P", "[int]", "E")  # what a name for it doesn't keep as it was
+GLOBALS = [("g0", "int"), ("gl", "[int]"), ("gm", "[int: int]"), ("gp", "P")]
+
+
+def has(node, *kinds):
+    return any(n.kind in kinds for n in node.walk())
+
+
+def waits(node):
+    return any("await" in p for n in node.walk() for p in n.parts if isinstance(p, str))
+
+
+def leaves(node):
+    """Whether a line inside can go past the node's end: `return`, `break`, `?? continue` and the like."""
+    return any(
+        n.kind in ("return", "leave", "tail") or any(w in p for p in n.parts if isinstance(p, str) for w in ("?? return", "?? continue", "?? break"))
+        for n in node.walk()
+    )
+
+
+def line_of(root, uid):
+    """The block, line and node of `uid`, and the nodes between the last two."""
+    path = path_to(root, uid)
+    if not path:
+        return None
+    at = max((i for i, n in enumerate(path) if n.kind in LINES), default=0)
+    if at < 1 or path[at - 1].kind != "block":
+        return None
+    return path[at - 1], path[at], path[-1], path[at + 1 : -1]
+
+
+def before(home, line, new):
+    i = next(i for i, l in enumerate(home.parts) if l is line)
+    home.parts[i:i] = new
+
+
+def let(name, type, value):
+    return Node("let", [f"let {name}: {type} = ", value], name=name, of=type, mutable=False)
+
+
+def adds(line):
+    """Whether a line is `place += value` or `place -= value`."""
+    return line.kind == "set" and any(p.endswith((" += ", " -= ")) for p in line.parts if isinstance(p, str))
+
+
+def always(node):
+    """The parts of a line or value that are always worked out, first to last."""
+    if node.kind in ("lazy", "match", "if", "for"):
+        return node.kids[:1]
+    if adds(node):
+        return node.kids[:-1]  # what the place holds is read before the value added to it
+    if node.kind in ("call", "let", "set", "do", "print", "return", "tail", "range"):
+        return [k for k in node.kids if k.kind != "block"]
+    return []
+
+
+# On a line
+
+
+def hoist(root, uid, rng):
+    """Each value a line works out is moved into a `let` of its own, in order: all of them, or the first few."""
+    found = line_of(root, uid)
+    if not found or found[1] is not found[2]:
+        return False
+    home, line = found[0], found[1]
+    room = rng.choice([1, 2, 3, 99, 99])
+    made = []
+
+    def flat(e, top):
+        nonlocal room
+        whole = True
+        shows = any('"' in p for p in e.parts if isinstance(p, str))
+        for kid in always(e):
+            if shows and kid.type in CHANGES:
+                whole = False  # text shows it as it is before the next value is worked out
+                break
+            new = flat(kid, False)
+            if new is None:
+                whole = False
+                break
+            if new is not kid:
+                swap_in(e, kid, new)
+        if not whole:
+            return None
+        if top or e.kind in ("lit", "lambda"):
+            return e
+        if e.type is None or room <= 0:
+            return None
+        if any("?? " in p and p.strip() != "??" for p in e.parts if isinstance(p, str)):
+            return None  # it leaves the block, so it stays the whole of its line
+        room -= 1
+        n = f"h{e.uid}"
+        made.append(let(n, e.type, e))
+        return Node("var", [n], e.type)
+
+    flat(line, True)
+    before(home, line, made)
+    return bool(made)
+
+
+def never_changed(root, uid, rng):
+    """Before a line, lines that never run and change what the names around hold."""
+    found = line_of(root, uid)
+    if not found or found[1] is not found[2]:
+        return False
+    home, line = found[0], found[1]
+    names = list(GLOBALS)
+    for n in path_to(root, uid):
+        if n.kind == "block":
+            for l in n.parts:
+                if l is line or path_to(l, uid):
+                    break
+                if l.kind == "let" and (l.info["mutable"] or l.info["of"] in ("P", "[int]", "[int: int]", "Spark")):
+                    names.append((l.info["name"], l.info["of"]))
+    names = [n for n in names if n[1] in CLOBBERS]
+    lines = []
+    for _ in range(rng.randint(1, 3)):
+        name, type = rng.choice(names)
+        lines.append(Node("raw", [rng.choice(CLOBBERS[type]).format(name)]))
+    before(home, line, [Node("if", [f"if {NEVER} ", block(lines)])])
+    return True
+
+
+def unused(root, uid, rng):
+    """Before a line, a value nothing reads, or a call that does nothing."""
+    found = line_of(root, uid)
+    if not found or found[1] is not found[2]:
+        return False
+    home, line = found[0], found[1]
+    n = f"u{line.uid}"
+    before(home, line, [Node("raw", [rng.choice([
+        f"let {n} = g0 + 1",
+        f"let {n} = gl.len()",
+        f"let {n} = gp.a",
+        f"let {n} = || gp.b",
+        "let _ = hook()",
+    ])])])  # fmt: skip
+    return True
+
+
+def once(root, uid, rng):
+    """A line put in a block of its own that runs once."""
+    found = line_of(root, uid)
+    if not found or found[1] is not found[2]:
+        return False
+    home, line = found[0], found[1]
+    if line.kind not in ("set", "do", "print", "if", "for", "range", "while") or leaves(line):
+        return False
+    way = rng.choice(["truth", "loop", "match", "fn"])
+    if way == "fn" and waits(line):
+        way = "truth"
+    n = f"w{line.uid}"
+    new = {
+        "truth": lambda: [Node("if", [f"if {TRUTH} ", block([line])])],
+        "loop": lambda: [Node("raw", ["for _ in 1..1 ", block([line])])],
+        "match": lambda: [Node("raw", [f"match {TRUTH} ", cases([Node("raw", ["true => ", block([line])]), Node("raw", ["false => {}"])])])],
+        "fn": lambda: [Node("raw", [f"fn {n}() ", block([line])]), Node("raw", [f"{n}()"])],
+    }[way]()
+    i = next(i for i, l in enumerate(home.parts) if l is line)
+    home.parts[i : i + 1] = new
+    return True
+
+
+def swap(root, uid, rng):
+    """Two `let`s next to each other whose values change nothing and can't stop."""
+    found = line_of(root, uid)
+    if not found or found[1] is not found[2] or found[1].kind != "let":
+        return False
+    home, line = found[0], found[1]
+    i = next(i for i, l in enumerate(home.parts) if l is line)
+    if i + 1 == len(home.parts) or home.parts[i + 1].kind != "let":
+        return False
+    other = home.parts[i + 1]
+    for n in list(line.walk()) + list(other.walk()):
+        if n.kind not in ("let", "var", "lit", "call") or n.kind == "call" and not n.info.get("pure"):
+            return False
+    if any(n.kind == "var" and n.parts[0] == line.info["name"] for n in other.walk()):
+        return False
+    home.parts[i], home.parts[i + 1] = other, line
+    return True
+
+
+def by_place(root, uid, rng):
+    """`for x in list` as a `while` over the list's places."""
+    found = line_of(root, uid)
+    if not found or found[1] is not found[2] or found[1].kind != "for":
+        return False
+    home, line = found[0], found[1]
+    xs, body = line.kids
+    n, l, x = f"j{line.uid}", f"l{line.uid}", line.info["name"]
+    lines = [let(x, "int", Node("call", [f"{l}[{n}]"], "int")), Node("raw", [f"{n} += 1"])]
+    new = [let(l, "[int]", xs), Node("raw", [f"var {n} = 1"]), Node("while", [f"while {n} <= {l}.len() ", block(lines + body.parts)])]
+    i = home.parts.index(line)
+    home.parts[i : i + 1] = new
+    return True
+
+
+def by_count(root, uid, rng):
+    """`for i in a..b` as a `while` that counts."""
+    found = line_of(root, uid)
+    if not found or found[1] is not found[2] or found[1].kind != "range":
+        return False
+    home, line = found[0], found[1]
+    low, high, body = line.kids
+    n, h, x = f"j{line.uid}", f"l{line.uid}", line.info["name"]
+    lines = [let(x, "int", Node("var", [n], "int")), Node("raw", [f"{n} += 1"])]
+    start = Node("let", [f"var {n}: int = ", low], name=n, of="int", mutable=True)
+    new = [start, let(h, "int", high), Node("while", [f"while {n} <= {h} ", block(lines + body.parts)])]
+    i = home.parts.index(line)
+    home.parts[i : i + 1] = new
+    return True
+
+
+def in_full(root, uid, rng):
+    """`x += value` as `x = x + value`."""
+    found = line_of(root, uid)
+    if not found or found[1] is not found[2] or len(found[1].parts) != 3 or found[1].parts[1] not in (" += ", " -= "):
+        return False
+    line = found[1]
+    place, op = line.parts[0], line.parts[1].strip()[0]
+    line.parts = [f"{place} = ", Node("call", [f"({place} {op} ", line.parts[2], ")"], "int")]
+    return True
+
+
+# On a value
+
+
+def value_at(root, uid):
+    """A value that its own line works out, not one inside a function value or an arm of a `match`."""
+    found = line_of(root, uid)
+    if not found or found[2].kind not in EXPRS or found[2].type is None:
+        return None
+    between = found[3]
+    after = between + [found[2]]
+    for outer, inner in zip(between, after[1:]):
+        if outer.kind == "lambda" or outer.kind == "match" and inner is not outer.kids[0]:
+            return None
+    return found
+
+
+def in_fn(root, uid, rng):
+    """A value worked out by a function written just before the line."""
+    found = value_at(root, uid)
+    if not found or waits(found[2]) or found[2].kind == "lit" or leaves_here(found[2]):
+        return False
+    home, line, e, between = found
+    n = f"w{e.uid}"
+    parent = (between or [line])[-1]
+    swap_in(parent, e, Node("call", [f"{n}()"], e.type))
+    head = rng.choice([f"fn {n}() -> {e.type} ", f"let {n} = || -> {e.type} "])
+    before(home, line, [Node("raw", [head, block([Node("tail", [e])])])])
+    return True
+
+
+def leaves_here(e):
+    return any("?? return" in p or "?? continue" in p or "?? break" in p for n in e.walk() for p in n.parts if isinstance(p, str))
+
+
+def replace(root, uid, make):
+    path = path_to(root, uid)
+    if not path or len(path) < 2 or path[-1].kind not in EXPRS or path[-1].type is None or leaves_here(path[-1]):
+        return False
+    new = make(path[-1])
+    if new is None:
+        return False
+    swap_in(path[-2], path[-1], new)
+    return True
+
+
+def same(root, uid, rng):
+    """A value given through a function that gives it back."""
+    path = path_to(root, uid)
+    if path and len(path) > 1 and any("math." in p for p in path[-2].parts if isinstance(p, str)):
+        return False  # its type is then learned from `math.max`, a number
+    return replace(root, uid, lambda e: None if "?" in e.type or e.text() == "[:]" else Node("call", ["same(", e, ")"], e.type))
+
+
+def if_truth(root, uid, rng):
+    """`if truth { value } else { another }`."""
+
+    def make(e):
+        if e.type not in LITERALS:
+            return None
+        other = "[0]" if e.type == "[int]" else LITERALS[e.type]
+        return Node("lazy", [f"(if {TRUTH} {{ ", e, f" }} else {{ {other} }})"], e.type)
+
+    return replace(root, uid, make)
+
+
+def spelled(root, uid, rng):
+    """`a ?? b`, `a and b` and `a or b` as an `if`."""
+
+    def make(e):
+        if e.kind != "lazy" or len(e.kids) != 2 or len(e.parts) != 5 or isinstance(e.parts[2], Node):
+            return None
+        a, b = e.kids
+        word = e.parts[2].strip()
+        n = f"q{e.uid}"
+        if word == "??" and e.parts[0] == "(" and a.type == "int?":
+            return Node("lazy", [f"(if let {n} = ", a, f" {{ {n} }} else {{ ", b, " })"], e.type)
+        if word == "and":
+            return Node("lazy", ["(if ", a, " { ", b, " } else { false })"], e.type)
+        if word == "or":
+            return Node("lazy", ["(if ", a, " { true } else { ", b, " })"], e.type)
+        return None
+
+    return replace(root, uid, make)
+
+
+def named(root, uid, rng):
+    """A function value given to a call, given by name instead."""
+    found = line_of(root, uid)
+    if not found or found[2].kind != "lambda" or any(n.kind in ("lambda", "match") for n in found[3]):
+        return False
+    home, line, f, between = found
+    n = f"w{f.uid}"
+    params = ", ".join(f"{p}: {t}" for p, t in f.info["params"])
+    swap_in((between or [line])[-1], f, Node("lit", [n]))
+    before(home, line, [Node("raw", [f"fn {n}({params}) -> {f.info['result']} ", block([Node("tail", f.kids)])])])
+    return True
+
+
+def written_out(root, uid, rng):
+    """A call of a function that is one value, with the value written in its place."""
+
+    def make(e):
+        f = next((n for n in root.parts if n.kind == "fn" and n.info["name"] == e.info.get("calls")), None)
+        if not f or not f.info["short"] or len(f.kids[0].parts) != 1 or waits(e):
+            return None
+        body = f.kids[0].parts[-1].kids[0].copy()
+        new = {p: f"{p}_{e.uid}" for p, _ in f.info["params"]}
+        lines = [let(new[p], t, v) for (p, t), v in zip(f.info["params"], e.kids)]
+        for n in body.walk():
+            n.uid = -n.uid
+            if n.kind == "var" and n.parts[0] in new:
+                n.parts[0] = new[n.parts[0]]
+        lines.append(Node("tail", [body]))
+        return Node("lazy", [f"(if {TRUTH} ", block(lines), " else { 0 })"], e.type)
+
+    return replace(root, uid, make)
+
+
+# Names a game may well use that Luau, its libraries or the Luau Rivet writes use too.
+WORDS = """
+end local function then do repeat elseif goto export typeof table select unpack rawget getmetatable
+setmetatable value values items rest key index count list result error_ next_ pairs xs ys n_ total_ m1_ _1
+_2 _3 _4 program module game_ script_ rivet Spark_at Spark_n P_poke P_score K_score V_add V_1_2
+Scored_twice Box_swap xs_item gl_len
+""".split()
+# Names that a trait, a test or a printed line holds to.
+KEEP = {"work", "ana", "next", "score", "twice", "bell", "deal", "trade", "foe", "tested", "back", "lot", "hits", "bid", "lamp", "seen", "best", "rang"}
+
+
+def renamed(root, uid, rng):
+    """A few names given words that Luau, or the Luau Rivet writes, uses too."""
+    if uid != root.uid:
+        return False
+    text = root.text()
+    taken = set(re.findall(r"\w+", text))
+    names = {a or b for a, b in re.findall(r"\b(?:let|var|fn) (\w+)|\|(\w+)[:|]", text)}
+    names = {n for n in names if len(n) > 2 and n not in KEEP} | taken & {"heat", "lit", "power", "note"}
+    salt = rng.random()
+    new = {}
+    for n in sorted(names):
+        own = random.Random(f"{salt} {n}")  # by the name alone, so the cutter can take others away
+        word = own.choice(WORDS)
+        if own.random() < 0.15 and word not in taken:
+            new[n] = word
+            taken.add(word)
+    if not new:
+        return False
+    find = re.compile(r"\b(" + "|".join(new) + r")\b")
+    for node in root.walk():
+        node.parts = [find.sub(lambda m: new[m[1]], p) if isinstance(p, str) else p for p in node.parts]
+    return True
+
+
+TWINS = {
+    f.__name__: f
+    for f in (hoist, never_changed, unused, once, swap, by_place, by_count, in_full, in_fn, same, if_truth, spelled, named, written_out, renamed)
+}
+
+
+def choose(root, rng, only=None):
+    """A list of changes for one program's own functions, some of one kind and some of many."""
+    names = list(only or TWINS)
+    if rng.random() < 0.5:
+        names = rng.sample(names, min(len(names), 2))
+    share = rng.choice([0.1, 0.3, 0.8])
+    out = []
+    own = [n for f in root.parts if f.kind == "fn" for body in f.kids for n in body.walk()]
+    for node in own:
+        if node.kind in LINES | EXPRS and rng.random() < share:
+            out.append((rng.choice(names), node.uid, rng.randrange(1 << 30)))
+    rng.shuffle(out)
+    if "renamed" in names:  # last, since the others write names of their own
+        out.append(("renamed", root.uid, rng.randrange(1 << 30)))
+    return out
+
+
+def twin(root, changes):
+    """The program with the changes made, and the ones that fit."""
+    out = root.copy()
+    made = []
+    for change in changes:
+        name, uid, seed = change
+        if TWINS[name](out, uid, random.Random(seed)):
+            made.append(change)
+    return out, made

@@ -1,0 +1,53 @@
+name: random
+
+# Fifty minutes of new random programs against the compiler, each night. The
+# tests run a short fixed set of them (compiler/tests/random.rs). A finding
+# fails the run, which keeps it as a file: tools/random/README.md says what to
+# do with one.
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  random:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
+      - name: Check out the branch
+        env:
+          TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
+
+      - name: Rust, at the release in rust-toolchain.toml
+        run: rustup toolchain install
+
+      - name: Keep the Luau build between runs
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/rivet-luau
+          key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh') }}
+
+      - name: Luau, at the release in tools/luau-version
+        run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
+
+      - name: The rivet command
+        working-directory: compiler
+        run: cargo build --release
+
+      - name: Random programs
+        run: python3 tools/random/run.py --seconds 3000 --keep found
+
+      - name: Keep the findings
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: found
+          path: found
+          if-no-files-found: ignore

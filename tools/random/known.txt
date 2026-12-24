@@ -1,0 +1,8 @@
+# Kinds of code programs.py leaves out until the compiler's bug is fixed: its name, then the bug.
+field-of-new        `P().a` is written `{a = 0}.a`, which Luau refuses
+add-to-new-spark    `Spark.add(at: 1).at += a ?? b` makes two Sparks
+closure-sets-local  `x - f()` reads a local `x` after `f` changed it, and a top-level one before
+spark-add           `f(Spark.add(), xs[i], xs[i])` reads `xs[i]` before it makes the Spark, at -O1
+entity-field-n      an entity struct with a field named `n` takes it for its count
+learned-in-math     `math.max(same(1), 2)`, `same` generic, is taken for a number, not an int
+divide              `a // b` with `b` 0 stops at -O0; at -O1 it is dropped when nothing reads it, or stops after `xs[i]` does
