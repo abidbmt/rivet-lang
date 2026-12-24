@@ -103,7 +103,17 @@ pub fn connect[N, O, K, H, E](wire: Wire, server: Host[N, O, K, H, E], screen: S
     server.leave(me)
     server.join(me)
 
-    server.show = |_, packet| {
+    -- Each player's messages go over their own network.
+    let show_others = server.show
+    let newest_others = server.newest!
+    let beat_others = server.beat
+
+    server.show = |player, packet| {
+        if player != me {
+            show_others(player, packet)
+            return
+        }
+
         -- A lost one is sent again, and those after it wait.
         var at = wire.late()
 
@@ -117,7 +127,12 @@ pub fn connect[N, O, K, H, E](wire: Wire, server: Host[N, O, K, H, E], screen: S
         wire.put(at, || screen.hear(its))
     }
 
-    server.newest = |_, packet| {
+    server.newest = |player, packet| {
+        if player != me {
+            newest_others(player, packet)
+            return
+        }
+
         newest.sent += 1
         let number = newest.sent
         let its: Packet[N, O, E] = apart(packet)
@@ -130,7 +145,12 @@ pub fn connect[N, O, K, H, E](wire: Wire, server: Host[N, O, K, H, E], screen: S
         })
     }
 
-    server.beat = |_, _, tick, count, margin| {
+    server.beat = |player, name, tick, count, margin| {
+        if player != me {
+            beat_others(player, name, tick, count, margin)
+            return
+        }
+
         beats.sent += 1
         let number = beats.sent
 

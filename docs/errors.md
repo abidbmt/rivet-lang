@@ -65,6 +65,54 @@ main.rivet:1:8: error[syntax]: this `(` is never closed
 
 A bracket left open, a word Rivet doesn't have, a string with no closing quote. The mark points at where reading stopped making sense, which may be a little before the real slip. `rivet fmt` and the editor's colours show where the text stops reading as you meant.
 
+The rest of the file is still checked, so one line that can't be read doesn't hide the mistakes in the others. What may only follow from that line isn't told.
+
+### what Luau or another language writes
+
+```rivet,fails
+let names = ["Ana", "Bo"]
+
+fn greet(asleep: bool) {
+    for i, name in names {
+        print("{i}. {name}")
+    }
+
+    if !asleep {
+        print("Good morning")
+    }
+}
+```
+
+```text
+main.rivet:4:9: error[syntax]: two names in a `for` go in `( )` in Rivet
+  4 |     for i, name in names {
+    |         ^^^^^^^
+   help: a list's items with their places: `for (i, name) in names.enumerate() {`; a map's keys and values: `for (i, name) in names {`
+main.rivet:8:8: error[syntax]: `!` before a value is `not` in Rivet
+  8 |     if !asleep {
+    |        ^
+   help: write `not asleep`
+```
+
+`!`, `&&`, `||`, `~=`, `#list`, `elseif`, `function`, `then` and `end`, `part:Destroy()`, `'text'` and a table's `{ }` each name what Rivet writes. Where there is only one way to write it, `rivet fix` does.
+
+### a word of Rivet's own as a name
+
+```rivet,fails
+struct Lamp {
+    on: bool = false
+}
+```
+
+```text
+main.rivet:2:5: error[syntax]: `on` is a word of Rivet's own, so nothing else can be named it
+  2 |     on: bool = false
+    |     ^^
+   help: choose another name, such as `is_on`
+```
+
+`on` starts a handler, so a field, a `let` or a function needs another name. The same goes for `type`, `match`, `in`, `use` and the rest of [Rivet's words](reference/README.md).
+
 ## `no-name`: a name that isn't there
 
 ```rivet,fails
@@ -383,6 +431,25 @@ main.rivet:2:1: error[maybe-nil]: `found` may be nil (BasePart?), so it has no `
 
 Handle the `nil` first, or read through it with `?.`, which gives `nil` instead of stopping: `found?.Transparency`.
 
+### `??` is for a value that may be nil
+
+```rivet,fails
+on Players.entered |player| {
+    let body = player.Character ?? return
+    let humanoid = body.Humanoid ?? return
+    humanoid.WalkSpeed = 20
+}
+```
+
+```text
+main.rivet:3:20: error[maybe-nil]: `??` is for a value that may be nil, and this Humanoid never is
+  3 |     let humanoid = body.Humanoid ?? return
+    |                    ^^^^^^^^^^^^^
+   help: write `body.Humanoid`, with nothing after it
+```
+
+A character has a `Humanoid`, so there is nothing to handle. The same goes for `!` and `?.` after a value that is always there. `rivet fix` takes them out.
+
 ### a field read through `?.` can't be set
 
 ```rivet,fails
@@ -700,6 +767,43 @@ main.rivet:2:8: error[event]: this event never ends, and these lines can run mor
 ```
 
 Each call of `start_match` would add another handler, and none would ever be removed. Say what it ends with: `on RunService.Heartbeat until arena |dt|`, with an Instance or a `Lifetime` ([lifetimes and cleanup](guides/lifetimes.md)). A handler at the top level runs once, so it needs none.
+
+### an event used as a property
+
+```rivet,fails
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Parent: gui) {
+        TextButton(Text: "Buy", Activated: || print("bought"))
+    }
+}
+```
+
+```text
+main.rivet:5:33: error[event]: `Activated` is an event, not a property: `on` hears it
+  5 |         TextButton(Text: "Buy", Activated: || print("bought"))
+    |                                 ^^^^^^^^^
+   help: give it a name, `let button = TextButton(...)`, and on a line after that one `on button.Activated { print("bought") }`
+```
+
+An Instance is made with its properties; what happens to it is heard with `on`, which needs to know whose event it is. So the button gets a name first:
+
+```rivet,new
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Parent: gui) {
+        let button = TextButton(Text: "Buy")
+
+        on button.Activated {
+            print("bought")
+        }
+    }
+}
+```
+
+`on Activated { ... }` in the button's own block, `button.Activated.Connect(...)` and `await tween.Completed` say the same.
 
 ## `lifetime`: `until`, `defer` and `Lifetime`
 

@@ -34,6 +34,9 @@ pub struct Plate {
     thick: number
     made: Stuff = .Rolled
     behind: [Layer] = []
+
+    -- Nothing is there: it only says where the room ends, as over an open bed.
+    open: bool = false
 }
 
 -- The room that its plates close in. Bodies that overlap are one room, and a plate inside another body isn't there.
@@ -103,9 +106,44 @@ pub struct Chassis {
     steered: number = 38   -- degrees a second
 }
 
+-- Where somebody sits or stands.
+pub struct Place {
+    name: string
+    job: Job
+
+    -- What he sits or stands on, and how high his eye is over it.
+    at: Vector3
+    high: number
+    turns: bool = false    -- with the turret
+    seen: bool = false     -- from outside
+
+    -- How far he can walk there: to each side, and from its front to its back.
+    room: Vector3? = nil
+}
+
+-- What a piece of the body goes with.
+pub enum Moves {
+    Hull
+    Turret
+    Gun
+}
+
+-- What turns, with the gun in it. Degrees, and degrees a second.
+pub struct Turret {
+    gun: Vector3           -- where the gun hinges
+    sight: Vector3
+    long: number           -- from the hinge to the muzzle
+    up: number
+    down: number
+    turns: number
+    lifts: number
+}
+
 pub struct Vehicle {
     name: string
     chassis: Chassis
+    places: [Place]
+    turret: Turret? = nil
 
     -- What runs into things: a box, by its middle and its size.
     hull_at: Vector3

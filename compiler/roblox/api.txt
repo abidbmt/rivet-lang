@@ -251,9 +251,9 @@ class AssetPatchSettings Instance
 class AssetQualityService Instance service
 class AssetService Instance service
   fn ComposeDecalAsync(decal: Decal, layers: any) -> () yields
-  fn CreateAssetAsync(object: Object, assetType: Enum.AssetType, requestParameters: any = default) -> any yields
-  fn CreateAssetVersionAsync(object: Object, assetType: Enum.AssetType, assetId: int, requestParameters: any = default) -> any yields
-  fn CreateDataModelContentAsync(content: Content, options: any) -> any yields
+  fn CreateAssetAsync(object: Object, assetType: Enum.AssetType, requestParameters: any = default) -> (Enum.CreateAssetResult, any) yields
+  fn CreateAssetVersionAsync(object: Object, assetType: Enum.AssetType, assetId: int, requestParameters: any = default) -> (Enum.CreateAssetResult, any) yields
+  fn CreateDataModelContentAsync(content: Content, options: any) -> (Enum.CreateContentResult, Content?) yields
   fn CreateDecalAsync(content: any) -> Decal? yields
   fn CreateEditableImage(editableImageOptions: any) -> EditableImage?
   fn CreateEditableImageAsync(content: Content, editableImageOptions: any) -> EditableImage? yields
@@ -804,7 +804,7 @@ class BasePart PVInstance
   fn ApplyImpulseAtPosition(impulse: Vector3, position: Vector3) -> ()
   fn BindToCollisionSummaries(callback: any) -> RBXScriptConnection
   fn CanCollideWith(part: BasePart) -> bool
-  fn CanSetNetworkOwnership() -> any
+  fn CanSetNetworkOwnership() -> (bool, string?)
   fn GetClosestPointOnSurface(position: Vector3) -> Vector3
   fn GetConnectedParts(recursive: bool = default) -> [BasePart]
   fn GetJoints() -> [Instance]
@@ -1059,8 +1059,8 @@ class Camera PVInstance creatable
   fn ScreenPointToRay(x: number, y: number, depth: number = default) -> Ray
   fn SetRoll(rollAngle: number) -> ()
   fn ViewportPointToRay(x: number, y: number, depth: number = default) -> Ray
-  fn WorldToScreenPoint(worldPoint: Vector3) -> any
-  fn WorldToViewportPoint(worldPoint: Vector3) -> any
+  fn WorldToScreenPoint(worldPoint: Vector3) -> (Vector3, bool)
+  fn WorldToViewportPoint(worldPoint: Vector3) -> (Vector3, bool)
   fn ZoomToExtents(boundingBoxCFrame: CFrame, boundingBoxSize: Vector3) -> ()
   prop CFrame: CFrame
   prop CameraSubject: Instance?
@@ -1774,7 +1774,7 @@ class EditableMesh Object
   fn BatchSetVertexFaceAttributes(vertexIds: any, faceIds: any, attrIds: any) -> ()
   fn Clear() -> ()
   fn Destroy() -> ()
-  fn FindClosestPointOnSurface(point: Vector3) -> any
+  fn FindClosestPointOnSurface(point: Vector3) -> (int?, Vector3?, Vector3?, int?, int?, int?)
   fn FindClosestVertex(toThisPoint: Vector3) -> int
   fn FindVerticesWithinSphere(center: Vector3, radius: number) -> any
   fn GetAdjacentFaces(faceId: int) -> any
@@ -1822,7 +1822,7 @@ class EditableMesh Object
   fn GetVerticesWithUV(uvId: int) -> any
   fn IdDebugString(id: int) -> string
   fn MergeVertices(mergeTolerance: number) -> any
-  fn RaycastLocal(origin: Vector3, direction: Vector3) -> any
+  fn RaycastLocal(origin: Vector3, direction: Vector3) -> (int?, Vector3?, Vector3?, int?, int?, int?)
   fn RemoveBone(boneId: int) -> ()
   fn RemoveFace(faceId: int) -> ()
   fn RemoveUnused() -> any
@@ -2062,7 +2062,7 @@ class FloorWire GuiBase3d creatable deprecated
   prop Velocity: number
   prop WireRadius: number
 class FluidForceSensor SensorBase creatable
-  fn EvaluateAsync(linearVelocity: Vector3, angularVelocity: Vector3, cframe: CFrame) -> any yields
+  fn EvaluateAsync(linearVelocity: Vector3, angularVelocity: Vector3, cframe: CFrame) -> (Vector3, Vector3, Vector3) yields
   prop BuoyancyForce: Vector3 readonly
   prop BuoyancyTorque: Vector3 readonly
   prop CenterOfPressure: Vector3 readonly
@@ -2274,7 +2274,7 @@ class GuiService Instance service
   fn DismissNotification(notificationId: string) -> bool
   fn GetEmotesMenuOpen() -> bool
   fn GetGameplayPausedNotificationEnabled() -> bool
-  fn GetGuiInset() -> any
+  fn GetGuiInset() -> (Vector2, Vector2)
   fn GetInsetArea(screenInsets: Enum.ScreenInsets) -> Rect
   fn GetInspectMenuEnabled() -> bool
   fn InspectPlayerFromHumanoidDescription(humanoidDescription: Instance, name: string) -> ()
@@ -3138,7 +3138,7 @@ class MemoryStoreHashMapPages Pages
 class MemoryStoreQueue Instance
   fn AddAsync(value: any, expiration: int, priority: number = default) -> () yields
   fn GetSizeAsync(excludeInvisible: bool = default) -> int yields
-  fn ReadAsync(count: int, allOrNothing: bool = default, waitTimeout: number = default) -> any yields
+  fn ReadAsync(count: int, allOrNothing: bool = default, waitTimeout: number = default) -> ([any]?, string?) yields
   fn RemoveAsync(id: string) -> () yields
 class MemoryStoreService Instance service
   fn GetDistributedCounter(name: string) -> MemoryStoreDistributedCounter?
@@ -3146,12 +3146,12 @@ class MemoryStoreService Instance service
   fn GetQueue(name: string, invisibilityTimeout: int = default) -> MemoryStoreQueue?
   fn GetSortedMap(name: string) -> MemoryStoreSortedMap?
 class MemoryStoreSortedMap Instance
-  fn GetAsync(key: string) -> any yields
+  fn GetAsync(key: string) -> (any, any) yields
   fn GetRangeAsync(direction: Enum.SortDirection, count: int, exclusiveLowerBound: any, exclusiveUpperBound: any) -> any yields
   fn GetSizeAsync() -> int yields
   fn RemoveAsync(key: string) -> () yields
   fn SetAsync(key: string, value: any, expiration: int, sortKey: any) -> bool yields
-  fn UpdateAsync(key: string, transformFunction: any, expiration: int) -> any yields
+  fn UpdateAsync(key: string, transformFunction: any, expiration: int) -> (any, any) yields
 class MeshContentProvider CacheableContentProvider service
 class MeshImportData BaseImportData
   prop Anchored: bool
@@ -3775,7 +3775,7 @@ class Players Instance service
   fn GetPlayers() -> [Player]
   fn GetProfileConfigurationFromUserIdAsync(userId: User) -> any yields
   fn GetUserIdFromNameAsync(userName: string) -> int yields
-  fn GetUserThumbnailAsync(userId: User, thumbnailType: Enum.ThumbnailType, thumbnailSize: Enum.ThumbnailSize) -> any yields
+  fn GetUserThumbnailAsync(userId: User, thumbnailType: Enum.ThumbnailType, thumbnailSize: Enum.ThumbnailSize) -> (string, bool) yields
   fn SetChatStyle(style: Enum.ChatStyle = default) -> () plugin
   fn TeamChat(message: string) -> () plugin
   fn UnbanAsync(config: any) -> () yields
@@ -4573,7 +4573,7 @@ class SoundGroup Instance creatable
   prop Volume: number
 class SoundService Instance service
   fn GetInputDevice() -> any
-  fn GetListener() -> any
+  fn GetListener() -> (Enum.ListenerType, any)
   fn GetMixerTime() -> number
   fn OpenAttenuationCurveEditor(selectedCurveObjects: [Instance]) -> () plugin
   fn OpenDirectionalCurveEditor(selectedCurveObjects: [Instance]) -> () plugin
@@ -5045,7 +5045,7 @@ class TeleportService Instance service
   event TeleportInitFailed(player: Instance, teleportResult: Enum.TeleportResult, errorMessage: string, placeId: int, teleportOptions: Instance)
   fn GetArrivingTeleportGui() -> Instance?
   fn GetLocalPlayerTeleportData() -> any
-  fn GetPlayerPlaceInstanceAsync(userId: User) -> any yields
+  fn GetPlayerPlaceInstanceAsync(userId: User) -> (bool, string?, int, string) yields
   fn GetTeleportSetting(setting: string) -> any
   fn PromptExperienceDetailsAsync(player: Player, universeId: int) -> Enum.PromptExperienceDetailsResult yields
   fn SetTeleportGui(gui: Instance) -> ()
@@ -5067,12 +5067,12 @@ class Terrain BasePart
   fn FillRegion(region: Region3, resolution: number, material: Enum.Material) -> ()
   fn FillWedge(cframe: CFrame, size: Vector3, material: Enum.Material) -> ()
   fn GetMaterialColor(material: Enum.Material) -> Color3
-  fn GetMaterialSlot(slotIndex: int) -> any
+  fn GetMaterialSlot(slotIndex: int) -> (Enum.Material?, string?, Color3?)
   fn IterateVoxelsAsync_beta(region: Region3, resolution: int, channelIds: any) -> TerrainIterateOperation?
   fn ModifyVoxelsAsync_beta(region: Region3, resolution: int, channelIds: any) -> TerrainModifyOperation?
   fn PasteRegion(region: TerrainRegion, corner: Vector3int16, pasteEmptyCells: bool) -> ()
   fn ReadVoxelChannels(region: Region3, resolution: number, channelIds: any) -> any
-  fn ReadVoxels(region: Region3, resolution: number) -> any
+  fn ReadVoxels(region: Region3, resolution: number) -> (any, any)
   fn ReadVoxelsAsync_beta(region: Region3, resolution: int, channelIds: any) -> TerrainReadOperation?
   fn ReplaceMaterial(region: Region3, resolution: number, sourceMaterial: Enum.Material, targetMaterial: Enum.Material) -> ()
   fn ResetMaterialSlot(slotIndex: int) -> ()
@@ -5305,7 +5305,7 @@ class TextChannel Instance creatable
   callback OnIncomingMessage(message: TextChatMessage) -> any
   callback ShouldDeliverCallback(message: TextChatMessage, textSource: TextSource) -> any
   event MessageReceived(incomingMessage: TextChatMessage)
-  fn AddUserAsync(userId: User) -> any yields
+  fn AddUserAsync(userId: User) -> (TextSource?, bool) yields
   fn DisplaySystemMessage(systemMessage: Rich, metadata: string = default) -> TextChatMessage?
   fn SendAsync(message: string, metadata: string = default) -> TextChatMessage? yields
   fn SetDirectChatRequester(requester: Player) -> ()
@@ -5724,7 +5724,7 @@ class UserInputService Instance service
   fn GetConnectedGamepads() -> any
   fn GetDeviceAcceleration() -> InputObject?
   fn GetDeviceGravity() -> InputObject?
-  fn GetDeviceRotation() -> any
+  fn GetDeviceRotation() -> (any, CFrame)
   fn GetFocusedTextBox() -> TextBox?
   fn GetGamepadConnected(gamepadNum: Enum.UserInputType) -> bool
   fn GetGamepadState(gamepadNum: Enum.UserInputType) -> [InputObject]

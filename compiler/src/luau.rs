@@ -721,7 +721,7 @@ fn write_with(
             .map(|_| crate::debug::scopes(program)),
         stops: Vec::new(),
         covered: HashSet::new(),
-        many_ret: false,
+        gives: crate::types::UNIT,
         analysis: std::cell::OnceCell::new(),
         fresh: HashSet::new(),
         rows: HashMap::new(),
@@ -3647,8 +3647,8 @@ struct Writer<'a> {
     /// `math.floor` calls and sums of them inside a sum being written,
     /// which that sum's one test covers (`whole_chain`).
     covered: HashSet<TExprId>,
-    /// The function being written gives back a tuple, as several values.
-    many_ret: bool,
+    /// What the function being written gives back: a tuple as several values.
+    gives: crate::types::TypeId,
     /// The functions written `@native` (`native_fns`).
     native: HashSet<FnId>,
     /// The bounds of each struct's int field whose every value the program
@@ -7164,10 +7164,9 @@ impl Writer<'_> {
                     .map(|w| w.sums.clone())
                     .unwrap_or_default();
                 self.covered.extend(sums.iter().copied());
-                let many = gives_many(self.p, func.ret);
-                let outer = std::mem::replace(&mut self.many_ret, many);
+                let outer = std::mem::replace(&mut self.gives, func.ret);
                 self.fn_block(&func.body, &tail);
-                self.many_ret = outer;
+                self.gives = outer;
                 for c in &sums {
                     self.covered.remove(c);
                 }
@@ -8358,13 +8357,18 @@ impl Writer<'_> {
         let TExprKind::Closure { body, .. } = &x.kind else {
             unreachable!("a function value")
         };
-        let (gives, many) = match self.p.types.get(x.ty) {
-            Ty::Fn(_, r) => (*r != crate::types::UNIT, gives_many(self.p, *r)),
-            _ => (false, false),
+        let gives = match self.p.types.get(x.ty) {
+            Ty::Fn(_, r) => *r,
+            _ => crate::types::UNIT,
         };
-        let outer = std::mem::replace(&mut self.many_ret, many);
-        self.fn_block(body, if gives { &Tail::Return } else { &Tail::Discard });
-        self.many_ret = outer;
+        let outer = std::mem::replace(&mut self.gives, gives);
+        let tail = if gives == crate::types::UNIT {
+            Tail::Discard
+        } else {
+            Tail::Return
+        };
+        self.fn_block(body, &tail);
+        self.gives = outer;
         self.indent -= 1;
         self.line("end");
     }
@@ -10519,7 +10523,7 @@ impl Writer<'_> {
             .iter()
             .map(|l| l.map_or("_".to_string(), |l| self.typed_name(l)))
             .collect();
-        let v = self.spread(*value);
+        let v = self.spread(*value, arity);
         self.line(&format!("local {} = {v}", names.join(", ")));
         Some(k)
     }
@@ -10569,9 +10573,10 @@ impl Writer<'_> {
         optional_tuple(self.p, ty)
     }
 
-    /// A tuple's values, as a list Luau gives back or puts in several
-    /// locals: `a, b`, or a call's own.
-    fn spread(&mut self, e: TExprId) -> String {
+    /// A tuple's `n` values, as a list Luau gives back or puts in several
+    /// locals: `a, b`, or a call's own. An `any` that holds a tuple holds
+    /// its table.
+    fn spread(&mut self, e: TExprId, n: usize) -> String {
         if self.is_many(e) {
             return self.value_raw(e).text;
         }
@@ -10584,10 +10589,6 @@ impl Writer<'_> {
                 .collect::<Vec<_>>()
                 .join(", ");
         }
-        let n = match self.p.types.get(self.p.expr(e).ty) {
-            Ty::Tuple(ts) => ts.len(),
-            _ => 1,
-        };
         let v = self.value(e);
         let t = if v.prec == P_ATOM && !v.text.contains('(') {
             v.text
@@ -10602,18 +10603,32 @@ impl Writer<'_> {
             .join(", ")
     }
 
+    /// The type a value given back is written by: its own, where the function
+    /// gives Luau's several values, and the function's for an `any`. Where it
+    /// gives one value, never a tuple.
+    fn given_back(&self, e: TExprId) -> crate::types::TypeId {
+        let own = self.p.expr(e).ty;
+        if !gives_many(self.p, self.gives) {
+            crate::types::ANY
+        } else if own == crate::types::ANY {
+            self.gives
+        } else {
+            own
+        }
+    }
+
     /// What a function gives back, after `return`: a tuple as its values,
     /// and an optional one as its values or one `nil`.
     fn returned(&mut self, e: TExprId) -> String {
-        let ty = self.p.expr(e).ty;
-        if self.many_ret && matches!(self.p.types.get(ty), Ty::Tuple(_)) {
-            return self.spread(e);
+        let own = self.p.expr(e).ty;
+        let ty = self.given_back(e);
+        if let Ty::Tuple(ts) = self.p.types.get(ty) {
+            return self.spread(e, ts.len());
         }
-        if self.many_ret
-            && let Some(k) = self.optional_tuple(ty)
-        {
-            // A call's values, or its one nil, go through as they come.
-            if is_call(self.p, e) {
+        if let Some(k) = self.optional_tuple(ty) {
+            // A call's values, or its one nil, go through as they come; one
+            // that gives an `any` gives a table.
+            if is_call(self.p, e) && own != crate::types::ANY {
                 return self.value_raw(e).text;
             }
             let v = self.value(e);
@@ -10636,10 +10651,10 @@ impl Writer<'_> {
     /// A held value given back after what is deferred runs, `return` and
     /// all: a tuple's from the table it is held in.
     fn returned_held(&self, r: &str, e: TExprId) -> String {
-        let ty = self.p.expr(e).ty;
+        let ty = self.given_back(e);
         match self.p.types.get(ty) {
-            Ty::Tuple(ts) if self.many_ret => format!("return {}", parts_of(r, ts.len())),
-            _ if self.many_ret && self.optional_tuple(ty).is_some() => format!(
+            Ty::Tuple(ts) => format!("return {}", parts_of(r, ts.len())),
+            _ if self.optional_tuple(ty).is_some() => format!(
                 "if {r} == nil then return nil end return {}",
                 parts_of(r, self.optional_tuple(ty).unwrap())
             ),

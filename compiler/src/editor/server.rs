@@ -21,7 +21,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use super::analysis::{self, Analysis, Kind, Meaning, TOKEN_MODIFIERS, TOKEN_TYPES};
-use super::repair::{self, Repaired};
+use super::repair;
 use super::{complete, fixes, forms, outline, sent, sides, signature};
 use crate::diag::Diagnostic;
 use crate::json::{self, Json, obj};
@@ -198,7 +198,7 @@ type Stopped = (String, String, Box<Diagnostic>);
 struct Loaded {
     file: SourceFile,
     uris: Vec<String>,
-    repairs: Vec<(usize, String, Repaired)>,
+    repairs: Vec<repair::InPart>,
 }
 
 /// Why a request failed: shown to the person in the editor.
@@ -426,34 +426,9 @@ impl Server {
                         .or_insert_with(|| crate::project::uses_of(text))
                         .clone()
                 };
-                // A file that doesn't parse is read again repaired, and one
-                // that uses a file that isn't there without that line.
-                let mut repaired: HashMap<String, (String, Repaired)> = HashMap::new();
-                let loaded = loop {
-                    let loaded = crate::project::load_using(dir, &given, &mut uses);
-                    let Err(crate::project::LoadError::At { file, text, diag }) = &loaded else {
-                        break loaded;
-                    };
-                    let r = match repaired.remove(file) {
-                        None => repair::repair(text).map(|r| (text.clone(), r)).or_else(|| {
-                            crate::syntax::parse(text).ok()?;
-                            let r = repair::without(text, diag.span, (**diag).clone());
-                            Some((text.clone(), r))
-                        }),
-                        // It parses now, and a `use` of it is wrong.
-                        Some((written, mut r)) if r.diags.len() < 50 => {
-                            let w = repair::without(text, diag.span, (**diag).clone());
-                            r.add(w);
-                            Some((written, r))
-                        }
-                        Some(_) => None,
-                    };
-                    let Some((written, r)) = r.filter(|(_, r)| r.text != *text) else {
-                        break loaded;
-                    };
-                    given.insert(file.clone(), r.text.clone());
-                    repaired.insert(file.clone(), (written, r));
-                };
+                let (loaded, repairs) = crate::project::load_repaired(given, &mut |given| {
+                    crate::project::load_using(dir, given, &mut uses)
+                });
                 drop(cache);
                 match loaded {
                     Ok(file) => {
@@ -461,14 +436,6 @@ impl Server {
                             .parts
                             .iter()
                             .map(|p| self.uri_for(&root.join(&p.name)))
-                            .collect();
-                        let repairs = file
-                            .parts
-                            .iter()
-                            .enumerate()
-                            .filter_map(|(i, p)| {
-                                repaired.remove(&p.name).map(|(text, r)| (i, text, r))
-                            })
                             .collect();
                         Ok(Loaded {
                             file,

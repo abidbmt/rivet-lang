@@ -1,0 +1,105 @@
+first-slips.rivet:13:13: error[no-name]: no type `Press`
+  13 |     reload: Press
+     |             ^^^^^
+first-slips.rivet:21:5: error[values]: `after` runs the block written after it
+  21 |     after(3, go)
+     |     ^^^^^
+    help: `after(3) { ... }`
+first-slips.rivet:23:5: error[values]: `task.spawn` with a block is `spawn { ... }` in Rivet
+  23 |     task.spawn {
+     |     ^^^^^^^^^^
+first-slips.rivet:27:5: error[values]: `task.delay` with a block is `after(2) { ... }` in Rivet
+  27 |     task.delay(2) {
+     |     ^^^^^^^^^^^^^
+first-slips.rivet:33:26: error[no-member]: a list has no method `clone`
+  33 |     let copy = bag.items.clone()
+     |                          ^^^^^
+    help: `list.copy()` makes a new list of the same items
+first-slips.rivet:34:27: error[no-member]: a list has no method `find_index`
+  34 |     let place = bag.items.find_index(|item| item == "Wood")
+     |                           ^^^^^^^^^^
+    help: `list.find(|item| ...)` gives the item; for its place, walk them with `for (i, item) in list.enumerate()`
+first-slips.rivet:35:25: error[no-member]: a list has no method `take`
+  35 |     let few = bag.items.take(5)
+     |                         ^^^^
+    help: `list[1..math.min(5, list.len())]` is a new list of at most the first 5
+first-slips.rivet:36:25: error[no-member]: a list has no method `get`
+  36 |     let one = bag.items.get(1)
+     |                         ^^^
+    help: `list[i]` gives the item at `i`, from 1, and stops past the end
+first-slips.rivet:37:25: error[no-member]: a list has no method `wobble`
+  37 |     let odd = bag.items.wobble()
+     |                         ^^^^^^
+    help: it has `len`, `push`, `pop`, `remove`, `clear`, `contains`, `find`, `filter`, `map`, `sort`, `retain`, `join` and `copy`
+first-slips.rivet:38:28: error[no-member]: a map has no method `has`
+  38 |     let there = bag.counts.has("Wood")
+     |                            ^^^
+    help: `map[key] != nil` asks whether a key is there
+first-slips.rivet:43:20: error[maybe-nil]: `??` is for a value that may be nil, and this Humanoid never is
+  43 |     let humanoid = body.Humanoid ?? return
+     |                    ^^^^^^^^^^^^^
+    help: write `body.Humanoid`, with nothing after it
+first-slips.rivet:45:14: error[maybe-nil]: `?.` is for a value that may be nil, and this BasePart never is
+  45 |     let at = body.HumanoidRootPart?.Position ?? return
+     |              ^^^^^^^^^^^^^^^^^^^^^
+    help: write a plain `.` here, with no `?`
+first-slips.rivet:46:18: error[maybe-nil]: `??` is for a value that may be nil, and this Vector3 never is
+  46 |     let second = places[2] ?? Vector3(0, 1, 0)
+     |                  ^^^^^^^^^
+    help: a list's `[ ]` stops past the end instead: ask first, `if 2 <= places.len() { ... }`
+first-slips.rivet:47:18: error[maybe-nil]: `?.` is for a value that may be nil, and this Vector3 never is
+  47 |     let height = places[1]?.Y ?? return
+     |                  ^^^^^^^^^
+    help: a list's `[ ]` stops past the end instead: ask first, `if 1 <= places.len() { ... }`
+first-slips.rivet:52:18: error[wrong-type]: a `{value}` in a string is never nil, and this is string?
+  52 |         return "{winner} wins!"
+     |                  ^^^^^^
+    help: `winner != nil` doesn't make it sure: write `if let winner = winner { ... }`
+first-slips.rivet:60:14: error[no-member]: Instance has no `TakeDamage`
+  60 |     humanoid.TakeDamage(5)
+     |              ^^^^^^^^^^
+    help: only a `Humanoid` has it: ask for one, `let humanoid = model.FindFirstChildOfClass("Humanoid") as? Humanoid ?? return`
+first-slips.rivet:70:27: error[event]: a Roblox event is heard with `on` in Rivet, not waited for
+  70 |     await tween.Completed.Wait()
+     |                           ^^^^
+    help: put the lines that come after it in `on tween.Completed { ... }`; where it takes a known time, `await task.wait(seconds)`
+first-slips.rivet:71:11: error[event]: a Roblox event is heard with `on` in Rivet, not waited for
+  71 |     await tween.Completed
+     |           ^^^^^^^^^^^^^^^
+    help: put the lines that come after it in `on tween.Completed { ... }`; where it takes a known time, `await task.wait(seconds)`
+first-slips.rivet:79:5: error[event]: `Touched` is an event, not a property: `on` hears it
+  79 | pad.Touched = go
+     |     ^^^^^^^
+    help: `on pad.Touched { ... }`
+first-slips.rivet:80:13: error[event]: an event is heard with `on` in Rivet
+  80 | pad.Touched.Connect(|hit| print(hit))
+     |             ^^^^^^^
+    help: `on pad.Touched { ... }`, or `on pad.Touched |value| { ... }` with what it gives
+first-slips.rivet:84:49: error[wrong-type]: expected Model, and this is Instance
+  84 |     let player = Players.GetPlayerFromCharacter(body) ?? return
+     |                                                 ^^^^
+    help: `on part.entered |player| { ... }` gives the player who steps on a part, with nothing to look up; elsewhere check first, `body as? Model ?? return`
+first-slips.rivet:85:12: error[no-member]: Player has no `LoadCharacter`
+  85 |     player.LoadCharacter()
+     |            ^^^^^^^^^^^^^
+    help: did you mean `LoadCharacterAsync`?
+first-slips.rivet:88:12: error[no-name]: an Instance is made by its class's name in Rivet: `Part(...)`, not `Instance.new("Part")`
+  88 | let made = Instance.new("Part")
+     |            ^^^^^^^^
+    help: `Part(Size: Vector3(4, 1, 4), Anchored: true, Parent: workspace)`
+first-slips.rivet:94:33: error[event]: `Activated` is an event, not a property: `on` hears it
+  94 |         TextButton(Text: "Buy", Activated: || go(1))
+     |                                 ^^^^^^^^^
+    help: give it a name, `let button = TextButton(...)`, and on a line after that one `on button.Activated { go(1) }`
+first-slips.rivet:97:16: error[event]: `on` says whose event it hears: `on button.Activated`
+  97 |             on Activated {
+     |                ^^^^^^^^^
+    help: give it a name, `let button = TextButton(...)`, and on a line after that one `on button.Activated { ... }`
+first-slips.rivet:105:18: error[player]: a `Runner` is each player's own: Rivet makes one as each joins, and `Runner.of(player)` reads it
+  105 |     let runner = Runner()
+      |                  ^^^^^^^^
+     help: a player joins in a test, `let ana = await join("Ana")`, and theirs is `Runner.of(ana)!`
+first-slips.rivet:107:26: error[no-member]: PlayerGui has no `Range`
+  107 |     print(ana.PlayerGui!.Range)
+      |                          ^^^^^
+     help: a test sees the server's side alone, and a player's screen is their client's: test the function that gives what it shows

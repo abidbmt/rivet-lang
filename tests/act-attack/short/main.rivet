@@ -1,0 +1,456 @@
+use rivet.act.{host, screen_of, Host, Screen, Press, Rules, Step, Thing}
+use wire.{Wire, connect}
+
+-- Faults that `rivet.act` had, a short game for each. All were found by reading it or by the random games
+-- in ../games.
+pub struct Near {
+    x: number = 0
+    acts: int = 0
+    out: bool = false
+}
+
+pub struct Own {
+    apart: number = 0
+}
+
+pub struct Kept {
+    hits: int = 0
+}
+
+pub struct Hands {
+    go: Press = Press(keep: 0.3)
+    hold: bool = false
+    lean: number = 0
+}
+
+pub enum Sound {
+    Did(of: int, n: int)
+    Bang(of: int)
+    Tick(n: int)
+}
+
+type One = Thing[Near, Own, Kept, Hands]
+type Now = Step[Near, Own, Kept, Hands, Sound]
+type Act = Rules[Near, Own, Kept, Hands, Sound]
+
+fn acts(one: One, at: Now) {
+    if one.hands.go.take() {
+        one.near.acts += 1
+        at.tell(.Did(one.id, one.near.acts))
+    }
+
+    one.near.x += one.hands.lean
+}
+
+fn rules(step: fn(One, Now) = acts) -> Act {
+    Rules(near: Near(), own: Own(), kept: Kept(), hands: Hands(), step: step, careful: false)
+}
+
+struct Rig {
+    wire: Wire
+    server: Host[Near, Own, Kept, Hands, Sound]
+    screen: Screen[Near, Own, Kept, Hands, Sound]
+    heard: [Sound]
+
+    -- So many steps of the server. Her machine draws a frame at every `each`th.
+    fn run(self, steps: int, each: int = 1) {
+        for n in 1..steps {
+            let time = self.wire.now
+            self.server.turn()
+            self.wire.deliver(time + 1 / 60)
+
+            if n % each == 0 {
+                self.screen.frame(each / 60)
+            }
+        }
+    }
+
+    fn own(self) -> Near {
+        self.screen.own()?.near ?? error("no thing of her own")
+    }
+}
+
+fn rig(
+    player: Player,
+    make: fn() -> Act = || rules(),
+    ping: number = 0.1,
+    jitter: number = 0,
+    seed: int = 1,
+    newest: bool = false,
+) -> Rig {
+    let heard: [Sound] = []
+    let server = if newest { host(make(), |_, _| {}, |_, _| {}) } else { host(make(), |_, _| {}) }
+    let screen = screen_of(make(), player, |sound| heard.push(sound))
+    let wire = Wire(ping: ping, jitter: jitter, random: Random.new(seed))
+    connect(wire, server, screen)
+    Rig(wire: wire, server: server, screen: screen, heard: heard)
+}
+
+test("a press is one act, also when the server stood still for a second") {
+    let ana = await join("Ana")
+    let wrong: [string] = []
+
+    for seed in 1..40 {
+        let r = rig(ana, jitter: 0.08, seed: seed)
+        let one = r.server.add(ana)
+        r.run(200)
+
+        for n in 1..60 {
+            if n % 12 == 0 {
+                r.screen.hands.go.press()
+            }
+
+            r.screen.frame(1 / 60)
+            r.wire.now += 1 / 60
+        }
+
+        r.wire.deliver(r.wire.now)
+        r.run(300)
+
+        if one.near.acts > 5 {
+            wrong.push("{one.near.acts}")
+        }
+    }
+
+    print("5 presses, and in {wrong.len()} runs of 40 as many acts as {wrong.join(", ")}")
+    expect(wrong.len() == 0)
+}
+
+test("a screen can't stand still to shoot at one moment again and again") {
+    let ana = await join("Ana")
+    let hits = [0, 0]
+
+    for (i, lies) in [false, true].enumerate() {
+        -- A foe looks out for a tenth of a second. Her gun shoots ten times a second at what it saw.
+        let make = || rules(|one, at| {
+            if one.player == nil {
+                one.near.out = at.tick % 300 < 6
+            }
+
+            if at.server and one.player != nil and at.tick % 6 == 0 {
+                for other in at.things() {
+                    if other.player == nil and at.seen(other).near.out {
+                        hits[i] += 1
+                    }
+                }
+            }
+
+            one.near.x = 0
+        })
+
+        let r = rig(ana, make)
+        let _ = r.server.add(ana)
+        let _ = r.server.add()
+        r.run(300)
+        hits[i] = 0
+
+        for _ in 1..300 {
+            r.run(1)
+
+            if lies {
+                let phase = r.server.at.tick % 300
+                r.screen.shown = r.server.at.tick - (if phase >= 1 and phase <= 55 { phase - 1 } else { 5 })
+            }
+        }
+    }
+
+    print("hits while he looked out once: {hits[1]} with an honest machine, {hits[2]} with a lying one")
+    expect(hits[2] <= hits[1] + 1)
+}
+
+test("her two things stand in one time") {
+    let ana = await join("Ana")
+
+    let make = || {
+        let made = rules(|one, at| {
+            one.near.x += one.id
+
+            for other in at.things() {
+                if other.id != one.id {
+                    one.own().apart = (at.place(other)?.X ?? 0) - (at.place(one)?.X ?? 0)
+                }
+            }
+        })
+
+        made.place = |one| CFrame(one.near.x, 0, 0)
+        made.kind = |_| .Person
+        made
+    }
+
+    let r = rig(ana, make)
+    let one = r.server.add(ana)
+    let _ = r.server.add(ana)
+    r.run(200)
+    let backs = r.screen.backs
+    r.run(200)
+    print("went back {r.screen.backs - backs} times in 200 steps; the server says {one.own().apart} studs apart, and she {r.screen.own()?.own().apart ?? 0}")
+    expect(r.screen.backs - backs < 5)
+}
+
+test("at 10 and 12 frames a second her hands come in time") {
+    let ana = await join("Ana")
+
+    for each in [6, 5] {
+        let r = rig(ana)
+        let _ = r.server.add(ana)
+        let random = Random.new(1)
+        r.run(240, each: each)
+        let backs = r.screen.backs
+
+        for _ in 1..100 {
+            r.screen.hands.lean = random.NextInteger(0, 9)
+            r.run(each, each: each)
+        }
+
+        print("{60 // each} frames a second: went back in {r.screen.backs - backs} frames of 100, on a network that loses nothing")
+        expect(r.screen.backs - backs < 10)
+    }
+}
+
+test("her car is put right at 30 frames a second, whatever others do") {
+    let ana = await join("Ana")
+
+    let make = || rules(|one, at| {
+        if one.player == nil and at.tick % 2 == 1 {
+            at.tell(.Tick(at.tick))
+        }
+
+        one.near.x += 1
+    })
+
+    let r = rig(ana, make, newest: true)
+    let car = r.server.add(ana)
+    let _ = r.server.add()
+    r.run(201)
+    r.run(20, each: 2)
+
+    -- Something shoves her car on the server. Ten seconds later:
+    car.near.x += 100
+    r.run(600, each: 2)
+    print("the server has her car at {car.near.x}, her screen at {r.own().x}")
+    expect(math.abs(car.near.x - r.own().x) < 15)
+}
+
+test("an old press isn't acted on, and its sound isn't heard again") {
+    let ana = await join("Ana")
+    let r = rig(ana)
+    let one = r.server.add(ana)
+    r.run(200)
+    let send = r.screen.send
+
+    -- Nothing she sends comes through for a second. She presses at its start and at its end.
+    r.screen.send = |_| {}
+    r.run(1)
+    r.screen.hands.go.press()
+    r.run(57)
+    r.screen.hands.go.press()
+    r.run(2)
+    r.screen.send = send
+    r.run(200)
+    print("a press a second old, kept for 0.3 s, and one new: {one.near.acts} acts, {r.heard.len()} sounds")
+    expect(one.near.acts == 1)
+    expect(r.heard.len() == 2)
+}
+
+test("a number that is none doesn't take her other hands with it") {
+    let ana = await join("Ana")
+    let r = rig(ana)
+    let one = r.server.add(ana)
+    r.run(200)
+
+    -- As `Vector3.zero.Unit` gives, or 0 / 0.
+    r.screen.hands.lean = 0 / 0
+    r.screen.hands.go.press()
+    r.run(60)
+    r.screen.hands.lean = 0
+    r.run(120)
+    print("one press: {one.near.acts} acts, {r.heard.len()} sounds")
+    expect(one.near.acts == 1)
+}
+
+test("a press in the first moment of the server's standing still sounds once") {
+    let ana = await join("Ana")
+    let wrong: [string] = []
+
+    for after in 1..12 {
+        let r = rig(ana)
+        let one = r.server.add(ana)
+        r.run(200)
+
+        for n in 1..60 {
+            if n == after {
+                r.screen.hands.go.press()
+            }
+
+            r.screen.frame(1 / 60)
+            r.wire.now += 1 / 60
+        }
+
+        r.wire.deliver(r.wire.now)
+        r.run(300)
+
+        if r.heard.len() != 1 {
+            wrong.push("{after}: {one.near.acts} acts, {r.heard.len()} sounds")
+        }
+    }
+
+    print("wrong: {wrong.join("; ")}")
+    expect(wrong.len() == 0)
+}
+
+test("a press right after her machine stood still sounds once, also while she goes on at every step") {
+    let ana = await join("Ana")
+    let wrong: [string] = []
+
+    for each in 1..3 {
+        for long in 6..40 {
+            let r = rig(ana, ping: 0.02, newest: true)
+            let _ = r.server.add(ana)
+            r.run(200)
+            r.screen.hands.lean = 1
+            r.run(60, each: each)
+
+            -- Her machine draws nothing for `long` steps, and she presses.
+            r.run(long, each: long + 1)
+            r.screen.hands.go.press()
+            r.screen.frame(long / 60)
+            r.run(120, each: each)
+
+            if r.heard.len() != 1 {
+                wrong.push("{each} {long}: {r.heard.len()} sounds")
+            }
+        }
+    }
+
+    print("wrong: {wrong.join("; ")}")
+    expect(wrong.len() == 0)
+}
+
+fn cars() -> Act {
+    let made = rules(|one, _| { one.near.x += if one.near.out { 0 } else { 1 } })
+    made.place = |one| if one.near.out { nil } else { CFrame(one.near.x, 0, 0) }
+    made.kind = |_| .Vehicle
+    made
+}
+
+test("who has no thing left sees cars where they are, also after the server stood still") {
+    let ana = await join("Ana")
+    let r = rig(ana, cars)
+    let one = r.server.add(ana)
+    let _ = r.server.add()
+    r.run(200)
+    r.server.remove(one)
+    r.run(60)
+
+    for _ in 1..40 {
+        r.screen.frame(1 / 60)
+        r.wire.now += 1 / 60
+    }
+
+    r.run(400)
+    let ahead = r.screen.present - r.server.at.tick
+    print("cars are drawn {string.format("%.1f", ahead)} steps ahead of the server")
+    expect(math.abs(ahead) < 4)
+}
+
+test("a car that has no place any more isn't drawn") {
+    let ana = await join("Ana")
+    let r = rig(ana, cars)
+    let _ = r.server.add(ana)
+    let car = r.server.add()
+    r.run(200)
+    car.near.out = true
+    r.run(60)
+    expect(r.screen.place(r.screen.at.thing(car.id)!) == nil)
+}
+
+test("a connection that gets slower by a third of a second each way is made up for in one go") {
+    let ana = await join("Ana")
+    let r = rig(ana)
+    let _ = r.server.add(ana)
+    r.run(300)
+    r.wire.ping = 0.77
+    var without = 0
+
+    for _ in 1..300 {
+        r.run(1)
+
+        if (r.server.by_player[ana]?.missed ?? 0) > 0 {
+            without += 1
+        }
+    }
+
+    print("{string.format("%.2f", without / 60)} s without her hands")
+    expect(without < 75)
+}
+
+test("a sound that comes before her own step tells it is heard once") {
+    let ana = await join("Ana")
+
+    let make = || rules(|one, at| {
+        if at.tick == 250 {
+            at.tell(.Bang(one.id))
+        }
+
+        one.near.x += 1
+    })
+
+    let r = rig(ana, make, newest: true)
+    let _ = r.server.add(ana)
+    r.run(240)
+    let newest = r.server.newest
+
+    -- Her machine draws nothing until the server's word on step 250 is here. What says where she was at it
+    -- is lost.
+    r.server.newest = |_, _| {}
+    r.run(20, each: 21)
+    r.server.newest = newest
+    r.screen.frame(1 / 3)
+    r.run(100)
+    expect(r.heard.len() == 1)
+}
+
+test("what was said of hands from before the clock changed doesn't change it again") {
+    let ana = await join("Ana")
+    let r = rig(ana, ping: 0.4)
+    let _ = r.server.add(ana)
+    r.run(300)
+
+    for _ in 1..40 {
+        r.screen.frame(1 / 60)
+        r.wire.now += 1 / 60
+    }
+
+    r.wire.deliver(r.wire.now)
+    var least = 1000
+    var most = -1000
+
+    for n in 1..300 {
+        r.run(1)
+
+        if n > 60 {
+            least = math.min(least, r.screen.at.tick - r.server.at.tick)
+            most = math.max(most, r.screen.at.tick - r.server.at.tick)
+        }
+    }
+
+    print("her clock is {least} to {most} steps ahead of the server's")
+    expect(least > 10 and most < 22)
+}
+
+test("at 10 frames a second her clock goes back too when the server stood still") {
+    let ana = await join("Ana")
+    let r = rig(ana, ping: 0.04)
+    let _ = r.server.add(ana)
+    r.run(300, each: 6)
+
+    for _ in 1..10 {
+        r.screen.frame(1 / 10)
+        r.wire.now += 1 / 10
+    }
+
+    r.run(120, each: 6)
+    let ahead = r.screen.at.tick - r.server.at.tick
+    print("two seconds later it is {ahead} steps ahead of the server's")
+    expect(ahead < 20)
+}
