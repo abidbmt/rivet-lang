@@ -11,7 +11,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use super::{Touch, merge, reads_in, reads_of, resolve, writes_block};
+use super::{Sent, Touch, merge, reads_in, reads_of, resolve, writes_block};
 use crate::roblox::api;
 use crate::typed::*;
 use crate::types::Ty;
@@ -29,7 +29,7 @@ fn shows(class: usize) -> bool {
 /// with what each function reads that may change them later.
 pub(super) struct Built<'a> {
     p: &'a Program,
-    mk: &'a BTreeSet<ShowKey>,
+    mk: &'a Sent,
     top: &'a HashSet<LocalId>,
     spots: HashSet<TExprId>,
     /// Each `var` a handler sets.
@@ -38,7 +38,7 @@ pub(super) struct Built<'a> {
 }
 
 impl<'a> Built<'a> {
-    pub fn new(p: &'a Program, mk: &'a BTreeSet<ShowKey>, top: &'a HashSet<LocalId>) -> Built<'a> {
+    pub fn new(p: &'a Program, mk: &'a Sent, top: &'a HashSet<LocalId>) -> Built<'a> {
         let mut built = Built {
             p,
             mk,
@@ -115,7 +115,13 @@ impl<'a> Built<'a> {
                 | TExprKind::ListLen(o)
                 | TExprKind::Join(o, _)
                 | TExprKind::MapLen(o)
-                | TExprKind::MapEmpty(o, _) => *o,
+                | TExprKind::MapEmpty(o, _)
+                | TExprKind::ListFn(_, o, _)
+                | TExprKind::Contains(o, _)
+                | TExprKind::NewSet(o) => *o,
+                TExprKind::Static(_, args)
+                | TExprKind::Method(_, _, args)
+                | TExprKind::Builtin(_, args) => return args.iter().any(|&a| self.rooted(a)),
                 _ => return false,
             }
         }

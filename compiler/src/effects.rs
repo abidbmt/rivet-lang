@@ -585,9 +585,10 @@ impl Analysis {
             }
         }
         // A function given to Roblox runs whenever Roblox says, `task.delay`'s
-        // between steps.
+        // between steps, and a coroutine's inside `coroutine.resume`.
         for x in &p.exprs {
-            let between_steps = matches!(x.kind, TExprKind::Static(..));
+            let between_steps =
+                matches!(&x.kind, TExprKind::Static(path, _) if !path.starts_with("coroutine."));
             for f in handed(p, x) {
                 let body = match &p.expr(f).kind {
                     TExprKind::Closure { body, .. } => body,
@@ -605,8 +606,9 @@ impl Analysis {
         // their own as a `spawn` block does: `await task.wait(1)`, then
         // `foes.push(foe)`, while another thread's loop waits too.
         let first_line = entries.len();
-        let heard = p.exprs.iter().any(|x| match x.kind {
-            TExprKind::EventWait(signal) => !between_steps(p, signal),
+        let heard = p.exprs.iter().any(|x| match &x.kind {
+            TExprKind::EventWait(signal) => !between_steps(p, *signal),
+            TExprKind::Static(path, _) => path == "coroutine.yield",
             _ => false,
         });
         let clients = all_blocks(p).into_iter().flat_map(|b| &b.stmts);
@@ -644,10 +646,15 @@ impl Analysis {
             }
             seen
         };
+        // A function nobody can name may run whenever Roblox runs one.
+        let unknown = Effects {
+            all: p.exprs.iter().any(|x| hands_unknown(p, x)),
+            ..Effects::default()
+        };
         let mut a = Analysis {
             fns: seen_from_outside(&direct),
-            inside_calls: Effects::default(),
-            any_handler: Effects::default(),
+            inside_calls: unknown.clone(),
+            any_handler: unknown,
             given: Effects::default(),
         };
         // Each round takes in only what has grown since it was last taken in:
@@ -887,6 +894,57 @@ pub fn handed<'a>(p: &'a Program, x: &'a TExpr) -> impl Iterator<Item = TExprId>
     })
 }
 
+/// Whether a call runs a Luau package's code.
+pub fn in_package(p: &Program, e: TExprId) -> bool {
+    let api = api();
+    match &p.expr(e).kind {
+        TExprKind::Method(o, _, _) => {
+            matches!(p.types.get(p.expr(*o).ty), Ty::Data(d, _) if api.datatypes[*d as usize].package)
+        }
+        TExprKind::Static(path, _) => api
+            .library_index
+            .get(path.split('.').next().unwrap())
+            .is_some_and(|&l| api.libraries[l].package),
+        _ => false,
+    }
+}
+
+/// Whether a call gives Luau's library or Roblox a value of type `any` that
+/// may be a function, as `task.spawn(f)` does with `let f: any`: what it
+/// changes, nobody can say.
+fn hands_unknown(p: &Program, x: &TExpr) -> bool {
+    let unknown = |a: &TExprId| matches!(p.types.get(p.expr(*a).ty), Ty::Any);
+    match &x.kind {
+        TExprKind::Static(path, args) => match path.split('.').next().unwrap() {
+            "task" | "coroutine" => {
+                args.first().is_some_and(unknown) || {
+                    path == "task.delay" && args.get(1).is_some_and(unknown)
+                }
+            }
+            "string" => path == "string.gsub" && args.get(2).is_some_and(unknown),
+            _ => false,
+        },
+        TExprKind::Method(o, name, args) if args.iter().any(unknown) => {
+            let sig = p.types.class_of(p.expr(*o).ty).and_then(|c| {
+                match api().member(c as usize, name) {
+                    Some((_, Member::Method(sig))) => Some(sig),
+                    _ => None,
+                }
+            });
+            sig.is_some_and(|sig| {
+                args.iter().zip(&sig.params).any(|(a, param)| {
+                    let name = param.name.to_lowercase();
+                    unknown(a)
+                        && ["func", "callback", "handler"]
+                            .iter()
+                            .any(|w| name.contains(w))
+                })
+            })
+        }
+        _ => false,
+    }
+}
+
 /// Whether a `spawn` block waits only on the clock, `task.wait`, and on the
 /// blocks given after calls that it runs, which are entries of their own:
 /// then it goes on only between steps, as a timer does.
@@ -1032,13 +1090,55 @@ fn write(p: &Program, place: &Place, d: &mut Effects) {
                 d.engine = true;
             }
         },
-        Place::Index(m, _) => {
-            d.maps.insert(p.expr(*m).ty);
-        }
-        Place::ListIndex(l, _) => {
-            d.items.insert(p.expr(*l).ty);
-        }
+        Place::Index(m, _) => d.maps.extend(known_by(p, *m)),
+        Place::ListIndex(l, _) => d.items.extend(known_by(p, *l)),
     }
+}
+
+/// The types a list, map or set that code changes may be known by.
+fn known_by(p: &Program, table: TExprId) -> impl Iterator<Item = TypeId> + '_ {
+    p.types.known_by(p.types.strip_optional(p.expr(table).ty))
+}
+
+/// The list, map or buffer a call into Luau or Roblox changes of what it is
+/// given: `table.insert(list, item)`, and `random.Shuffle(list)`, the only
+/// method of Roblox's that does.
+pub fn changes_given(p: &Program, e: TExprId) -> Option<TExprId> {
+    match &p.expr(e).kind {
+        TExprKind::Static(path, args) => library_changes(path, args),
+        TExprKind::Method(o, name, args) if name == "Shuffle" => {
+            let ty = p.types.strip_optional(p.expr(*o).ty);
+            let random = |d: u32| api().datatypes[d as usize].name == "Random";
+            let shuffles = matches!(p.types.get(ty), Ty::Data(d, _) if random(*d));
+            args.first().copied().filter(|_| shuffles)
+        }
+        _ => None,
+    }
+}
+
+/// The list, map or buffer a call of Luau's library changes: the one it is
+/// given first, but for `table.move`, which may be given another to put into.
+/// A `table` function not named here counts as one that changes.
+pub fn library_changes(path: &str, args: &[TExprId]) -> Option<TExprId> {
+    let (lib, name) = path.split_once('.')?;
+    let changes = match lib {
+        "table" => !matches!(
+            name,
+            "clone"
+                | "concat"
+                | "create"
+                | "find"
+                | "freeze"
+                | "isfrozen"
+                | "maxn"
+                | "pack"
+                | "unpack"
+        ),
+        "buffer" => name.starts_with("write") || matches!(name, "copy" | "fill"),
+        _ => false,
+    };
+    let into = args.get(4).filter(|_| path == "table.move");
+    into.or(args.first()).copied().filter(|_| changes)
 }
 
 fn direct_expr(p: &Program, e: TExprId, d: &mut Effects) {
@@ -1083,6 +1183,21 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
     }
     // Code that isn't Rivet's runs the function it is given: now, as
     // `string.gsub` does, or later, which `Analysis::new` counts.
+    d.all |= hands_unknown(p, p.expr(e));
+    if let Some(table) = changes_given(p, e) {
+        match p.types.get(p.types.strip_optional(p.expr(table).ty)) {
+            Ty::List(_) => {
+                d.resized.extend(known_by(p, table));
+                d.items.extend(known_by(p, table));
+            }
+            Ty::Map(..) | Ty::Set(_) => d.maps.extend(known_by(p, table)),
+            // No value of the game's is read out of a buffer but by a call,
+            // which stays where it is.
+            Ty::Buffer => {}
+            // `table.clear(x)` of an `any`, which may be anything.
+            _ => d.all = true,
+        }
+    }
     for f in handed(p, p.expr(e)) {
         match &p.expr(f).kind {
             TExprKind::Closure { body, .. } => {
@@ -1114,18 +1229,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         },
         // A Luau package's code can do anything, calling back into the game's
         // own functions included.
-        TExprKind::Method(o, _, _) if matches!(p.types.get(p.expr(*o).ty), Ty::Data(d, _) if api.datatypes[*d as usize].package) =>
-        {
-            d.all = true;
-        }
-        TExprKind::Static(path, _)
-            if api
-                .library_index
-                .get(path.split('.').next().unwrap())
-                .is_some_and(|&l| api.libraries[l].package) =>
-        {
-            d.all = true;
-        }
+        TExprKind::Method(..) | TExprKind::Static(..) if in_package(p, e) => d.all = true,
         // Methods that only look, as `IsDescendantOf` and `FindFirstChild`
         // do: Roblox runs no handler inside them.
         TExprKind::Method(o, name, _)
@@ -1254,14 +1358,12 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         // anything.
         TExprKind::Show(_) | TExprKind::ShowItem(..) => d.all = true,
         TExprKind::Clear(m) if matches!(p.types.get(p.expr(*m).ty), Ty::Map(..) | Ty::Set(_)) => {
-            d.maps.insert(p.expr(*m).ty);
+            d.maps.extend(known_by(p, *m));
         }
         TExprKind::Push(l, _)
         | TExprKind::Clear(l)
         | TExprKind::ListRemove(l, _)
-        | TExprKind::Pop(l) => {
-            d.resized.insert(p.expr(*l).ty);
-        }
+        | TExprKind::Pop(l) => d.resized.extend(known_by(p, *l)),
         // Runs its function on each item: one written in place is in its
         // own blocks, above.
         TExprKind::ListFn(_, _, f) => match &p.expr(*f).kind {
@@ -1272,9 +1374,9 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
             _ => d.all = true,
         },
         TExprKind::Retain(l, keep) | TExprKind::Sort(l, keep) => {
-            d.resized.insert(p.expr(*l).ty);
+            d.resized.extend(known_by(p, *l));
             if matches!(p.expr(e).kind, TExprKind::Sort(..)) {
-                d.items.insert(p.expr(*l).ty);
+                d.items.extend(known_by(p, *l));
             }
             match &p.expr(*keep).kind {
                 TExprKind::Closure { .. } => {}
@@ -1288,11 +1390,9 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
             let TExprKind::Local(k) = p.expr(*k).kind else {
                 unreachable!()
             };
-            d.key_removes.insert((p.expr(*m).ty, k));
+            d.key_removes.extend(known_by(p, *m).map(|ty| (ty, k)));
         }
-        TExprKind::Remove(m, _) | TExprKind::SetAdd(m, _) => {
-            d.maps.insert(p.expr(*m).ty);
-        }
+        TExprKind::Remove(m, _) | TExprKind::SetAdd(m, _) => d.maps.extend(known_by(p, *m)),
         TExprKind::EntityRemove(s, _) => {
             d.removed.insert(*s);
         }
