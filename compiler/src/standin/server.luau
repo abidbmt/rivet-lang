@@ -4123,6 +4123,9 @@ S.inside = {
 		return frame
 	end,
 	where = where,
+	running = function()
+		return current
+	end,
 	-- A frame on, for the sides alone, once the test is over.
 	next_frame = function()
 		frame += 1

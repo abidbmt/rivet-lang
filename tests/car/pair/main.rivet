@@ -62,7 +62,7 @@ fn ride(players: [Player], this: Ride) -> Seen {
     let copies = Folder(Name: "Copies", Parent: workspace)
     let real = Folder(Name: "Real", Parent: workspace)
     let loose: [Loose] = if let things = this.things { things(Course(folder: real), copies) } else { [] }
-    let server = host(rules(JEEP, Land.of([course.folder, real]), this.together), |_, _| {}, |_, _| {})
+    let server = host(rules(JEEP, Land.of([course.folder, real]), this.together))
     let theirs = Land.of([course.folder, copies])
     theirs.server = false
     theirs.wheels.RespectCanCollide = false
@@ -171,7 +171,9 @@ test("a minute's drive over kerbs, ruts and a ramp") {
 
     for (ping, loss) in [(0.1, 0), (0.2, 2)] {
         let seen = await ride([ana], Ride(name: "alone", seconds: 60, ping: ping, loss: loss))
-        expect(seen.backs <= 3 and seen.largest < 5)
+
+        -- What is sent is rounded, so it drifts from the server by a few millimetres, and is eased back unseen.
+        expect(seen.backs <= 15 and seen.largest < 2)
     }
 }
 
