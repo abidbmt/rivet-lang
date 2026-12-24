@@ -29,10 +29,12 @@ fn sea(world: Folder) {
         var z = -EDGE
 
         while z < EDGE {
+            let middle = CFrame(x + TILE / 2, -2, z + TILE / 2)
+
             Part(
                 Name: "Sea",
                 Size: Vector3(TILE, 4, TILE),
-                CFrame: CFrame(x + TILE / 2, -2, z + TILE / 2),
+                CFrame: middle,
                 Color: SEA,
                 Material: .SmoothPlastic,
                 Reflectance: 0.05,
@@ -231,10 +233,12 @@ fn runway(world: Folder, airport: Airport) {
 
     while lamp <= long / 2 {
         for k in [-1, 1] {
+            let place = CFrame(airport.centre + along * lamp + side * (k * (wide / 2 + 4)) + Vector3(0, 0.6, 0))
+
             Part(
                 Name: "Light",
                 Size: Vector3(1.2, 1.2, 1.2),
-                CFrame: CFrame(airport.centre + along * lamp + side * (k * (wide / 2 + 4)) + Vector3(0, 0.6, 0)),
+                CFrame: place,
                 Color: LAMP,
                 Material: .Neon,
                 Anchored: true,
@@ -346,4 +350,27 @@ fn lighthouse(world: Folder, at: Vector3) {
     ) {
         PointLight(Range: 60, Brightness: 3, Color: LAMP)
     }
+}
+
+-- How many places the parts of this name stand in.
+fn places(parts: [Instance], name: string) -> int {
+    let seen: Set[Vector3] = Set([])
+
+    for one in parts {
+        if let part = one as? BasePart {
+            if part.Name == name {
+                seen.add(part.Position)
+            }
+        }
+    }
+
+    seen.len()
+}
+
+test("the sea reaches the map's end, and lamps stand along each runway") {
+    let world = build_map()
+    let across = 2 * EDGE / TILE
+
+    expect(places(world.GetDescendants(), "Sea") == across * across)
+    expect(places(world.GetDescendants(), "Light") > 20 * airports().len())
 }
