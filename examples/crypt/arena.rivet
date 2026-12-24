@@ -1,24 +1,10 @@
-use rivet.act.{host, repacked, screen_of, Packet, Rules}
+use rivet.act.{host, screen_of, Rules}
 use rivet.effect.{Moments}
 use fight.{step}
-use fighter.{Near, Own, Kept, Hands, Noise, turned}
+use fighter.{Near, Own, Kept, Hands, Noise}
 use walk.{frame}
-use wire.{NearSent, heard, sent}
 
 -- The fighters: one step for each, 60 times a second, on the server and on their own player's machine.
-
--- Whether what a player's machine worked out is near enough to what the server did.
-fn close(mine: Near, told: Near) -> bool {
-    (mine.at - told.at).Magnitude < 0.15
-        and (mine.velocity - told.velocity).Magnitude < 1
-        and math.abs(turned(mine.yaw, told.yaw)) < 0.002
-        and math.abs(mine.health - told.health) < 0.11
-        and mine.blows == told.blows
-        and mine.since.began == told.since.began
-        and mine.since.thaws == told.since.thaws
-        and "{mine.wears}" == "{told.wears}"
-        and "{mine.doing}" == "{told.doing}"
-}
 
 pub let rules = Rules(
     near: Near(),
@@ -28,7 +14,6 @@ pub let rules = Rules(
     step: step,
     place: |man| frame(man.near.at, man.near.yaw),
     kind: |_| .Person,
-    close: close,
 )
 
 -- What the fighters' doings sound and look like, one function for each file that shows some.
@@ -49,17 +34,4 @@ client {
     screen.undone = |noise| moments.take_back(noise)
 }
 
-client remote fn show(packet: Packet[NearSent, Own, Noise]) {
-    screen.hear(repacked(packet, heard, |own| own))
-}
-
-@latest
-client remote fn show_newest(packet: Packet[NearSent, Own, Noise]) {
-    screen.hear_newest(repacked(packet, heard, |own| own))
-}
-
-pub let arena = host(
-    rules,
-    |player, packet| show(player, repacked(packet, sent, |own| own)),
-    |player, packet| show_newest(player, repacked(packet, sent, |own| own)),
-)
+pub let arena = host(rules)

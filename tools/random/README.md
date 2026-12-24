@@ -3,7 +3,9 @@
 `run.py` writes small valid Rivet programs at random and looks for one the compiler gets wrong. It asks two things of each program:
 
 - It prints the same at -O0 and at -O1.
-- It prints the same as its **twin**, the program written another way: a value moved into a `let`, a function written out in place, a block wrapped in a function, two independent lines swapped, every name changed, an inner name that takes the name of something outside it, what every program shares moved into a file of its own. A bug that both levels share only shows here.
+- It prints the same as its **twin**, the program written another way: a value moved into a `let`, a function written out in place, a block wrapped in a function, two independent lines swapped, every name changed, the types in another order, an inner name that takes the name of something outside it, what every program shares moved into a file of its own. A bug that both levels share only shows here.
+
+A program with players asks a third thing itself, at its end: does each player have what the server has? It prints `WRONG` when one doesn't.
 
 Luau that Luau refuses, and a compiler that crashes or takes over 20 seconds, are findings too. Each finding is cut down to a short program that still fails.
 
@@ -44,8 +46,8 @@ What it can't write yet, so nothing here has looked for a bug in it:
 
 - `impl`, more than two files, and files that use each other in a circle
 - a screen, input, a tween, an area or a sound: on a player's side it writes only values, lists, structs, entities, waits and remotes
-- `number`s with a fraction, but for a few, and `Vector3`, `CFrame` and `buffer`
-- `every`, a generic function or struct of its own, and a trait but `Scored`
+- `number`s with a fraction, but for a few, `Vector3` and `CFrame`
+- `every`, a generic function or struct but those every program has, and a trait but `Scored`
 - a loop over entities that depends on their order, since they have none, or that adds some without passing them by
 - a save that fails, moves to another server or is read by a newer version of its struct
 

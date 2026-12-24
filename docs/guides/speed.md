@@ -349,7 +349,7 @@ What to ask of each message, in this order:
 2. Has it changed since they were told?
 3. How often do they need it? [`@latest`](remotes.md#state-that-only-needs-its-newest-value) is for what changes all the time.
 
-How the values are packed into bytes is Rivet's work.
+How the values are packed into bytes is Rivet's work. How fine a number is sent is yours to say, at its field: [`@sent(nearest: 1 / 256)`](remotes.md#how-fine-a-number-goes).
 
 ## In a step of `rivet.act`
 

@@ -38,6 +38,7 @@ test("what was tagged in Studio is a Vault, with its attributes") {
     expect(door.owner == "Ana")
     expect(door.GetAttribute("glow") == Color3(1, 0.5, 0))
     expect(bank.Vault.Safe.HasTag("Heavy"))
+    expect(bank.Trim.Value.Name == "Medium brown")
 }
 
 test("each Vault tagged in Studio is added as the game starts") {
@@ -46,5 +47,6 @@ test("each Vault tagged in Studio is added as the game starts") {
 }
 
 test("a value only Roblox can make is read there") {
-    expect(bank.Trim.Value.Name == "Medium brown")
+    let door = (bank.Vault.Door as? Vault)!
+    expect(door.CustomPhysicalProperties.Density == 2)
 }

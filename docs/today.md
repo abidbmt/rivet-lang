@@ -1481,6 +1481,25 @@ struct Replay[T] {
 }
 ```
 
+### Values a library sends
+
+For who writes such a library: `Sending[T]` writes a value into a buffer as what changed in it, by its fields and their `@sent`, and reads it back. [Functions that run again](../language.md#functions-that-run-again)
+
+```rivet,new
+use rivet.sending.{Sending}
+
+struct Balloon {
+    @sent(nearest: 1 / 64)
+    at: Vector3
+}
+
+let balloons: Sending[Balloon] = Sending()
+
+fn packed(balloon: Balloon, held: Balloon?) -> buffer {
+    balloons.taken(balloons.write(0, balloon, held))
+}
+```
+
 ### Luau already in the place
 
 Its own types are read, so a wrong call is an error. [Luau already in the place](guides/packages.md#luau-already-in-the-place)

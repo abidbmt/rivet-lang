@@ -1,0 +1,44 @@
+-- More of Roblox that a test on the stand-in reaches: a tween, the parts in a
+-- box, a BindableEvent and collision groups.
+let opened = BindableEvent()
+var opens = 0
+
+on opened.Event |door: string| {
+    print("{door} opens")
+    opens += 1
+}
+
+fn open(door: Part) {
+    let up = TweenService.Create(door, TweenInfo.new(1, .Quad, .In), ["Position": door.Position + Vector3(0, 8, 0)]) ?? return
+    up.Play()
+    opened.Fire(door.Name)
+}
+
+test("a door goes up in a second, slowly at first") {
+    let door = Part(Name: "Gate", Anchored: true, Position: Vector3(0, 4, 0), Parent: workspace)
+
+    open(door)
+    await task.wait(0.5)
+    expect(door.Position.Y > 5.7 and door.Position.Y < 6.1)
+    expect(opens == 1)
+
+    await task.wait(0.6)
+    expect(door.Position == Vector3(0, 12, 0))
+}
+
+test("a blast counts what stands in its box, and no ghost") {
+    PhysicsService.RegisterCollisionGroup("Ghosts")
+    PhysicsService.RegisterCollisionGroup("Blasts")
+    PhysicsService.CollisionGroupSetCollidable("Ghosts", "Blasts", false)
+
+    let _near = Part(Name: "near", Anchored: true, Position: Vector3(700, 700, 703), Parent: workspace)
+    let _far = Part(Name: "far", Anchored: true, Position: Vector3(700, 700, 720), Parent: workspace)
+    let _ghost = Part(Name: "ghost", Anchored: true, Position: Vector3(700, 700, 700), CollisionGroup: "Ghosts", Parent: workspace)
+
+    let met = OverlapParams.new()
+    met.CollisionGroup = "Blasts"
+
+    let hit = workspace.GetPartBoundsInBox(CFrame.new(700, 700, 700), Vector3(8, 8, 8), met)
+    expect(hit.len() == 1)
+    expect(hit[1].Name == "near")
+}

@@ -279,15 +279,14 @@ test("a car comes and goes with its rider in the same frame, and a rider left be
 test("many things go in messages that may be lost, each short enough for one") {
     let ana = await join("Ana")
     let r = rig(ana, |walker, at| { walker.near.at = CFrame(at.tick * 0.3, 0, walker.id) }, wire: calm())
-    let send = r.server.newest!
+    let send = r.server.newest
     var most = 0
-    var told = 0
+    var messages = 0
 
-    r.server.newest = |player, packet| {
-        most = math.max(most, packet.rows.len())
-        told += packet.rows.len()
-        expect(packet.rows.len() == packet.near.len())
-        send(player, packet)
+    r.server.newest = |player, data| {
+        most = math.max(most, buffer.len(data))
+        messages += 1
+        send(player, data)
     }
 
     for _ in 1..60 {
@@ -295,8 +294,8 @@ test("many things go in messages that may be lost, each short enough for one") {
     }
 
     r.run(3)
-    expect(most >= 4 and most <= 10)
-    expect(told > 60 * 30 * 2)
+    expect(most > 500 and most <= 990)
+    expect(messages > 30 * 2 * 2)
 
     for thing in r.server.at.things() {
         expect(math.abs(r.drawn(thing.id)!.X - r.screen.shown * 0.3) < 0.02)

@@ -229,3 +229,11 @@ test("cars keep out of the stone, and all come to rest beside each other", empty
         }
     }
 }
+
+test("a whole side sent into a corner comes to rest, though there isn't room for all in sight of it", empty: true) {
+    muster_side(.West)
+    let units = units_of(.West)
+    give(FIELD, units, .Walk(Vector3(300, 0, 90)))
+    run(70)
+    expect(units.find(|unit| unit.going) == nil)
+}

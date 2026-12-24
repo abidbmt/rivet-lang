@@ -1,3 +1,4 @@
+use rivet.sound.{play, play_shot}
 use aboard.{aboard, mine}
 use arena.{screen}
 use ground.{my_ground}
@@ -6,7 +7,7 @@ use numbers.{METRE}
 use rays.{meets}
 use rivet.effect.{Effect, Flare, fire, show, smoke, sparks}
 use shells.{Shell, fly}
-use sounds.{play}
+use sounds.{BLAST, CANNON, EARTH_HIT, GLANCED, PIERCED}
 use things.{Mark, Sight, car_of}
 
 -- What is seen and heard of a shot: the flash, the shell on its way, and where it meets something. It flies here by the
@@ -26,7 +27,7 @@ client entity struct Tracer {
 
 client let STRUCK_EARTH = Effect(
     bursts: [smoke(1.6 * METRE, color: Color3.fromRGB(112, 96, 74), count: 10)],
-    sound: |at| play("earth", 3, at / METRE, volume: 0.6, speed: 0.6, near: 6, carries: 250),
+    sound: |at| play(EARTH_HIT, at),
     shake: 0.5,
 )
 
@@ -34,7 +35,7 @@ client let GLANCED_OFF = Effect(
     matters: .Much,
     bursts: [sparks(30, 60)],
     flare: Flare(reach: 6 * METRE),
-    sound: |at| play("steel", 3, at / METRE, volume: 0.9, speed: 0.8, near: 6, carries: 500),
+    sound: |at| play(GLANCED, at),
     shake: 0.8,
 )
 
@@ -42,7 +43,7 @@ client let WENT_IN = Effect(
     matters: .Much,
     bursts: [fire(METRE), sparks(24, 40), smoke(1.4 * METRE, count: 6)],
     flare: Flare(bright: 6, reach: 8 * METRE),
-    sound: |at| play("steel", 3, at / METRE, volume: 1, speed: 0.55, near: 8, carries: 600),
+    sound: |at| play(PIERCED, at),
     shake: 1.4,
 )
 
@@ -50,7 +51,7 @@ client let BURST_OPEN = Effect(
     matters: .Much,
     bursts: [fire(1.8 * METRE), smoke(3 * METRE, 1.8, count: 14)],
     flare: Flare(bright: 8, reach: 14 * METRE, lasts: 0.15),
-    sound: |at| play("gun", 4, at / METRE, volume: 0.9, speed: 0.4, near: 10, carries: 900),
+    sound: |at| play(BLAST, at),
     shake: 1.6,
     felt: 35 * METRE,
 )
@@ -59,10 +60,6 @@ client let FIRED = Effect(
     matters: .Much,
     bursts: [fire(0.8 * METRE)],
     flare: Flare(bright: 6, reach: 12 * METRE, lasts: 0.06),
-    sound: |at| {
-        play("gun", 4, at / METRE, volume: 1, speed: 0.55, near: 12, carries: 1200)
-        play("echo", 1, at / METRE, volume: 0.6, speed: 0.6, near: 40, carries: 1500)
-    },
     shake: 0.8,
 )
 
@@ -79,6 +76,7 @@ pub client fn see(sight: Sight) {
     match sight {
         Shot(number, at, way, fast, shell) => {
             show(FIRED, at * METRE, way)
+            play_shot(CANNON, at * METRE, way, by: number)
             let ours = mine_in(number)
             show(if ours { OWN_SMOKE } else { GUN_SMOKE }, (at + way * if ours { 4 } else { 1 }) * METRE, way)
 

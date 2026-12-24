@@ -18,6 +18,7 @@ let GIVES_WAY = 40          -- and after so many even inside another
 let TIGHT = 0.8             -- of the room two need: nearer than that they are inside each other
 let HANDS = 4               -- times that one who stood is sent on: without an end, some would never stand
 let GIVES_UP = 5            -- looks without getting anywhere
+let WAITS = 20              -- and as many for whoever sees their place
 let LOST = 12               -- studs from the end of the march
 let LOOK_FAR = 160          -- studs
 let FIRM = 4                -- times as hard to push, when told to hold
@@ -38,18 +39,17 @@ fn look(unit: Unit, march: March) {
         unit.leg = .ToPlace
     }
 
-    if ways.straight(unit.at, unit.place) {
-        unit.leg = .Straight
-        return
-    }
-
     let slow = unit.speed.Magnitude < unit.kit.pace / 2
+    let sees = ways.straight(unit.at, unit.place)
 
-    -- Whoever got nowhere for two seconds this near the end stands where they are.
+    -- Whoever got nowhere for two seconds this near the end stands where they are. Whoever sees their place
+    -- waits longer for the way to clear.
     unit.stuck = if unit.speed.Magnitude < 2 { unit.stuck + 1 } else { 0 }
 
-    if unit.stuck >= GIVES_UP {
+    if unit.stuck >= if sees { WAITS } else { GIVES_UP } {
         unit.place = unit.at
+        unit.leg = .Straight
+    } else if sees {
         unit.leg = .Straight
     } else if unit.leg == .Alone or slow or (unit.at - march.goal).Magnitude < LOST {
         unit.leg = .Alone
@@ -79,7 +79,12 @@ fn wish(unit: Unit, tick: int) -> Vector3 {
             return chase(unit, march, tick)
         }
 
-        let looks = (unit.leg != .Straight or unit.speed.Magnitude < pace / 3) and far < LOOK_FAR
+        -- Whoever sees their place only looks again when they get nowhere.
+        let looks = if unit.leg == .Straight {
+            unit.speed.Magnitude < pace / 3
+        } else {
+            far < LOOK_FAR or (unit.at - march.goal).Magnitude < LOST
+        }
 
         if looks and tick % LOOK_EVERY == 0 {
             look(unit, march)

@@ -97,6 +97,10 @@ pub enum Ty {
 pub struct Types {
     list: Vec<Ty>,
     ids: HashMap<Ty, TypeId>,
+    /// The types of lists, maps and sets.
+    tables: Vec<TypeId>,
+    /// Those that name a type parameter or `any`: `[T]`.
+    open_tables: Vec<TypeId>,
     /// Struct names, for messages.
     pub struct_names: Vec<String>,
     /// Rivet enum names, for messages.
@@ -130,6 +134,8 @@ impl Default for Types {
         let mut t = Types {
             list: Vec::new(),
             ids: HashMap::new(),
+            tables: Vec::new(),
+            open_tables: Vec::new(),
             struct_names: Vec::new(),
             enum_names: Vec::new(),
             param_names: Vec::new(),
@@ -165,8 +171,56 @@ impl Types {
         }
         let id = self.list.len() as TypeId;
         self.list.push(ty.clone());
+        if matches!(ty, Ty::List(_) | Ty::Map(..) | Ty::Set(_)) {
+            self.tables.push(id);
+            if self.has(id, &|t| matches!(self.get(t), Ty::Param(_) | Ty::Any)) {
+                self.open_tables.push(id);
+            }
+        }
         self.ids.insert(ty, id);
         id
+    }
+
+    /// The types one list, map or set may be known by: a list of ints is a
+    /// `[T]` in the generic function it is given to, and a `[T]` there may be
+    /// any list. What changes through one name has changed for the others.
+    pub fn known_by(&self, id: TypeId) -> impl Iterator<Item = TypeId> + '_ {
+        let others = if self.open_tables.contains(&id) {
+            &self.tables
+        } else {
+            &self.open_tables
+        };
+        let others = others.iter().copied();
+        std::iter::once(id).chain(others.filter(move |&t| t != id && self.may_be(t, id)))
+    }
+
+    /// Whether two types can name one value, each type parameter being any.
+    fn may_be(&self, a: TypeId, b: TypeId) -> bool {
+        let all = |a: &[TypeId], b: &[TypeId]| {
+            a.len() == b.len() && a.iter().zip(b).all(|(&a, &b)| self.may_be(a, b))
+        };
+        if a == b {
+            return true;
+        }
+        match (self.get(a), self.get(b)) {
+            (Ty::Param(_) | Ty::Any | Ty::Error, _) | (_, Ty::Param(_) | Ty::Any | Ty::Error) => {
+                true
+            }
+            (Ty::Optional(a), Ty::Optional(b))
+            | (Ty::List(a), Ty::List(b))
+            | (Ty::Set(a), Ty::Set(b)) => self.may_be(*a, *b),
+            (Ty::Map(k, v), Ty::Map(l, w)) | (Ty::Result(k, v), Ty::Result(l, w)) => {
+                self.may_be(*k, *l) && self.may_be(*v, *w)
+            }
+            (Ty::Tuple(a), Ty::Tuple(b))
+            | (Ty::Block(a), Ty::Block(b))
+            | (Ty::Signal(a, _), Ty::Signal(b, _)) => all(a, b),
+            (Ty::Struct(s, a), Ty::Struct(t, b)) => s == t && all(a, b),
+            (Ty::OwnEnum(s, a), Ty::OwnEnum(t, b)) => s == t && all(a, b),
+            (Ty::Data(s, a), Ty::Data(t, b)) => s == t && all(a, b),
+            (Ty::Fn(a, r), Ty::Fn(b, q)) => all(a, b) && self.may_be(*r, *q),
+            _ => false,
+        }
     }
 
     /// The id of a type already made, if it has been.
@@ -458,9 +512,16 @@ impl Types {
 
     /// Whether it names one of those that `is` says.
     pub fn has_param_of(&self, id: TypeId, is: &dyn Fn(TypeId) -> bool) -> bool {
-        let any = |ts: &[TypeId]| ts.iter().any(|&t| self.has_param_of(t, is));
+        self.has(id, &|t| matches!(self.get(t), Ty::Param(_)) && is(t))
+    }
+
+    /// Whether `is` is so for a type or for one it is made of.
+    fn has(&self, id: TypeId, is: &dyn Fn(TypeId) -> bool) -> bool {
+        let any = |ts: &[TypeId]| ts.iter().any(|&t| self.has(t, is));
+        if is(id) {
+            return true;
+        }
         match self.get(id) {
-            Ty::Param(_) => is(id),
             Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => any(&[*t]),
             Ty::Map(k, v) | Ty::Result(k, v) => any(&[*k, *v]),
             Ty::Tuple(ts)

@@ -1357,7 +1357,7 @@ client {
 }
 ```
 
-`@sent(nearest: 1 / 256)` before a field says how fine it is sent: to the nearest 256th. The side that sends keeps its own value as it is; only the copy on the other side is rounded. A number then takes one to four bytes, by how large it is, instead of eight, so a small number that is sent often costs little. It goes before a `number`, a `Vector3`, a `Vector2` or a `CFrame`, and before a list, a map or an optional of them. A CFrame says how fine its turn is too, within so many radians: `turn: 1 / 1000`; without it the turn goes whole. How fine is a number written out, or a `let` of the file that is. An int needs no word: it is sent whole, in the fewest bytes. `@sent(never)` leaves a field out: the other side has its default, written out, whatever the sender's holds. Both words hold in every remote and `synced var` that carries the struct. What a server remote gives back isn't packed, so it goes with every number whole, and it can't hold a field that is never sent.
+`@sent(nearest: 1 / 256)` before a field says how fine it is sent: to the nearest 256th. The side that sends keeps its own value as it is; only the copy on the other side is rounded. A number then takes one to four bytes, by how large it is, instead of eight, so a small number that is sent often costs little. It goes before a `number`, a `Vector3`, a `Vector2` or a `CFrame`, and before a list, a map or an optional of them. A CFrame says how fine its turn is too, within so many radians: `turn: 1 / 1000`; without it the turn goes whole. How fine is a number written out, or a `let` of the file that is. An int needs no word: it is sent whole, in the fewest bytes. `@sent(never)` leaves a field out: the other side has its default, written out, whatever the sender's holds. Both words hold in every remote and `synced var` that carries the struct, and in all that [`rivet.act`](framework/act.md#what-is-sent) sends, where a player's own machine keeps what its steps made of a field that is never sent. What a server remote gives back isn't packed, so it goes with every number whole, and it can't hold a field that is never sent.
 
 ```rivet
 let FINE = 1 / 256
@@ -2505,6 +2505,7 @@ What every game wrote again comes with Rivet, written in Rivet. `use rivet.note.
 | `rivet.round.{count_down, wait_for_players}` | `count_down(seconds, shown)` gives `shown` what is left at each whole second from its start, 0 last, so it ends on time; `wait_for_players(count)` waits until that many players can play (`Players.playing()`) |
 | `rivet.random.{pick}` | `pick(items, chance, roll)`, one of `items`, each as likely as `chance(item)` says, from a `roll` between 0 and 1 (`math.random()`, or a number in a test); `nil` only for an empty list. A shuffle is Roblox's own, `Random.new().Shuffle(list)`, in place |
 | `rivet.hits.{ray, player_of, players_near, Hit}` | `ray(from, to, except: [body])`, the first part a ray meets, as a `Hit` (`part`, `at`, `normal`, `player`), or `nil`; `player_of(part)`, the player whose character holds it; `players_near(at, reach, except: [player])`, the living players who can play whose root is within `reach`, nearest first (see "Areas and hits") |
+| `rivet.sound.{Recording, Gunshot, Says, play, play_shot, keep, SteadySound, load_sounds, heard, HeardSound, sound_out}` | What a player hears, in `client` code. A `Recording` says which stretches of a `Sound` file play, how loud, how many metres it `carries` and how much it `says`; `play(recording, at)` plays one from a place, `follow: \|\| body.Position` with a body, and without either in the player's own head; `play_shot(gunshot, at, way, flies: 80, by: id)` plays somebody's shot, the crack of the bullet first; `keep(recording, place)` gives a `SteadySound` that goes on, with `set(loud, speed)` and `end()`. Each comes as late as sound does, to both ears as on a head, duller through walls; at most 24 from a place play at once, those that say most. `heard` is the last hundred, for a test ([the guide](docs/guides/sounds.md)) |
 | `rivet.spring.{Glide, Follower, Curve, Ease, eased, Spring, settled}` | Motion as a value. `Glide(answer: 6, damping: 0.4)` is a number on its way: `go(to)` gives it a goal from where it is, `push(speed)` a knock, `now()` says where it is, so a `synced var` of one plays all of the way on each screen from one message. `Follower(answer: 12)` goes after a goal that moves in every frame, `frame(goal, dt)`. `Curve(keys: [(0, 0), (0.1, 1)])` goes through its keys, `at(seconds)`; `eased(t)` goes from 0 to 1, `.Smooth`, `.In`, `.Out`. `settled(spring, answer, damping, to, dt)` moves a `Spring` of a `Vector3` on by hand. `answer` is in radians a second, and `damping` is 1 for no swing past the goal |
 | `rivet.window.{Window, window, fit, room, finger}` | Screens that fit. `fit()` in a ScreenGui draws all of it half as large again on a TV; `room()` is the screen's width and height in its own pixels, so `if room().X < 600` lays out a phone held upright; `finger()` is the least height of a button, 44 by touch. `client let bag = Window(keys: Keys)` opens over the game with `bag.show()`, `hide()` and `toggle()`: the mouse is free and the game's `Keys` are off while it is open, a gamepad is always on something in it, and B or Backspace closes it. `window("Bag", bag) { ... }` is its ScreenGui |
 | `rivet.effect.{Effect, Burst, Flare, Scar, Matters, show, sparks, smoke, fire, flinch, shaken, Moments, budget}` | What a hit is, said once: `Effect(matters: .Much, bursts: [sparks(40)], flare: Flare(), scar: Scar(picture: id), sound: play_it, shake: 0.8)`. `show(PARRIED, at, way, who: id, shake: 1.6)` lets all of it happen in one frame, and gives a `Happening`, which `take_back()` ends at once. `flinch(id)` is 1 in the frame of a hit on `id` and fades; `camera.CFrame = eye * shaken()` shakes the picture alone, and not for a player who asked Roblox for less motion. `budget` is the most particles, lights and marks at once: `.Little` goes first and a `.Warning` never. `Moments[E]` keeps what was shown for each of `rivet.act`'s events, for `screen.undone` to take back |
@@ -2553,6 +2554,31 @@ A function given to such a field, and each function it calls by name, changes on
 A `for` over a map or a set comes in no set order, so there it may do what is the same in any order: change each item by itself, add up, keep the most or the least, fill a list that is sorted after. It is an error when the order matters: the last one stays, the first one is taken, or what one item left is read for the next.
 
 The rule doesn't look into a function value that comes from outside, a trait's method or a Luau package.
+
+A library that sends its own messages holds a `Sending[T]` for each type it sends. Rivet writes its functions by the type's fields and what `@sent` says of them. `write` puts a value into a buffer as what differs in it from another that both sides hold, or whole where they hold none; `read` turns the bytes back into the value; `agrees` says whether a value worked out here may be the one that was told. In a struct whose field is a `Sending`, the field is left out where the struct is made: Rivet fills it in. `rivet.act` sends all it sends with it, so a game never writes one.
+
+```rivet
+use rivet.sending.{Sending}
+
+struct Kite {
+    @sent(nearest: 1 / 64)
+    at: Vector3 = Vector3(0, 0, 0)
+
+    colour: string = "red"
+}
+
+let kites: Sending[Kite] = Sending()
+
+-- `held` is the kite as the other side has it.
+fn packed(kite: Kite, held: Kite?) -> buffer {
+    kites.taken(kites.write(0, kite, held))
+}
+
+fn unpacked(data: buffer, held: Kite?) -> Kite {
+    let (kite, _) = kites.read(data, 0, held)
+    kite
+}
+```
 
 ### Studio plugins
 

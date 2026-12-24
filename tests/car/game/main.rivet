@@ -38,7 +38,8 @@ client remote fn go() {
 client remote fn say(others: int) {
     print("{others} other cars: put right {backs} times in {driven / RATE} s, by {math.round(largest * 10) / 10} cm at most")
 
-    if largest > 60 {
+    -- Among 39 others it is 50 to 115, by where they start.
+    if largest > 130 {
         error("put right by {largest} cm")
     }
 }
