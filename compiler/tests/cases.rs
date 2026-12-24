@@ -876,7 +876,7 @@ fn benches_report_their_timings() {
 
 /// `rivet story` at every level, for each case or example with a `story`:
 /// each screen shows on the stand-in server, the same at every level, and
-/// the report is the case's `x.story`.
+/// the report is the case's `x.story`. At `-O1` it is drawn too.
 #[test]
 fn stories_show_their_screens() {
     let (ran, failures) = on_all(&cases(), |path, failures| {
@@ -889,7 +889,8 @@ fn stories_show_their_screens() {
             let Ok(Some((module, names))) = rivet::compile_stories(&file, level) else {
                 break;
             };
-            let shown = rivet::standin::stories(&module, &names, &luau_binary(), false).unwrap();
+            let drawn = level == Level::O1;
+            let shown = rivet::standin::stories(&module, &names, &luau_binary(), drawn).unwrap();
             if path.starts_with(repo().join("examples")) && shown.iter().any(|s| !s.passed) {
                 failures.push(format!(
                     "{}: a story is wrong:\n{}",
