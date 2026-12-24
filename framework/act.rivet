@@ -717,20 +717,16 @@ fn blended(a: any, b: any, t: number) -> any {
     }
 
     let to: [string: any] = [:]
+    var another = false
 
     for (key, item) in from {
         let after = next[key]
         let place: any = key
-
-        -- Another case.
-        if place == 1 and item as? string != nil and item != after {
-            return copied(a)
-        }
-
+        another = another or place == 1 and item as? string != nil and item != after
         to[key] = if after == nil { copied(item) } else { blended(item, after, t) }
     }
 
-    to
+    if another { copied(a) } else { to }
 }
 
 fn blend_of[T](a: T, b: T, t: number) -> T {
