@@ -36,6 +36,7 @@ pub fn new_aim() -> Aim {
     Aim(sway: luck.NextNumber(0, 100))
 }
 
+-- Whether a mate is in the line from the gun, or so near it that a step or a shake of the hand brings him into it.
 fn mate_ahead(evening: Evening, who: Trooper, from: Vector3, to: Vector3) -> bool {
     let way = to - from
     let long = way.Dot(way)
@@ -45,8 +46,13 @@ fn mate_ahead(evening: Evening, who: Trooper, from: Vector3, to: Vector3) -> boo
             let middle = other.at + Vector3(0, 1.1 * METRE, 0)
             let along = (middle - from).Dot(way) / long
 
-            if along > 0 and along < 1 and (from + way * along - middle).Magnitude < 0.8 * METRE {
-                return true
+            if along > 0 and along < 1 {
+                let point = from + way * along
+                let room = METRE + 0.05 * (point - from).Magnitude
+
+                if (point - middle).Magnitude < math.min(room, 3 * METRE) {
+                    return true
+                }
             }
         }
     }
@@ -134,7 +140,9 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
 
     let settles = 1 / (fighting.settles_in * RATE)
     let least = if speed.Magnitude > METRE { fighting.running_off } else { fighting.later_off } / fighting.first_off
-    aim.off = if who.foe_seen { math.clamp(aim.off - settles + near.arms.shaken * settles * 1.5, least, 1.2) } else { math.min(aim.off + settles, 1) }
+
+    -- Where somebody went down his head comes up again, so the gun stays there.
+    aim.off = if who.foe_seen { math.clamp(aim.off - settles + near.arms.shaken * settles * 1.5, least, 1.2) } else { math.min(aim.off + settles / 4, 1) }
 
     -- Nobody holds still on a point: the aim goes about it, less with every moment they look.
     let t = tick / RATE + aim.sway * 7
@@ -202,7 +210,8 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
         aim.burst -= 1
 
         if aim.burst == 0 {
-            aim.waits = math.floor(RATE * luck.NextNumber(0.5, 1.2) * if far > 60 { 1.7 } else { 1 })
+            -- Whoever keeps them down fires twice as often.
+            aim.waits = math.floor(RATE * luck.NextNumber(0.5, 1.2) * if who.keeps { 0.8 } else if far > 60 { 1.7 } else { 1 })
         }
     }
 

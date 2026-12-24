@@ -88,11 +88,15 @@ pub struct Fighting {
     waits: number = 10
     blind: number = 14
 
+    -- Seconds from the first enemy until the leader says what they do.
+    decides: number = 3.5
+
     -- The share of a way round them that they may see, the seconds it may take, and how long those who went round fire
-    -- from the side before all go in.
+    -- from the side before all go in, at least, and at most while more than a few of theirs are left.
     shows: number = 0.5
-    round_in: number = 100
+    round_in: number = 120
     shakes: number = 10
+    shakes_most: number = 45
 
     -- A man on the move stops for an enemy this near, in metres.
     meets: number = 14

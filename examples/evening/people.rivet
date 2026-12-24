@@ -386,6 +386,13 @@ pub struct Squad {
     -- that they are there.
     says_next: (int, string)? = nil
     told_there: bool = false
+    there_at: number = 0
+
+    -- When its leader last stopped for a player who lagged behind.
+    waited: number = -1000
+
+    -- How many of theirs have fallen since the first was seen, as far as they know.
+    felled: int = 0
 
     -- Where it falls back to, when too few of it are left.
     falls_back_to: Vector3? = nil

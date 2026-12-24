@@ -1,4 +1,4 @@
-use calls.{direction, order, remark}
+use calls.{direction, order}
 use numbers.{METRE}
 use orders.{report, understood}
 use people.{Evening, SPACING, Squad, Task, Trooper, Word}
@@ -15,7 +15,9 @@ let THERE = 6 * METRE
 let FEW = 4             -- so many left in a fight fall back
 let ENOUGH = 7          -- and so many go on again
 let NEAR = 120 * METRE  -- who is farther than this from the leader is in no fight of his
-let LAGS = 30 * METRE   -- and a player who is this far behind is waited for
+let LAGS = 30 * METRE   -- and a player who is this far behind is waited for,
+let WAITS = 20          -- so many seconds,
+let WAITS_AGAIN = 70    -- and not again before so many
 
 -- From one point of a leader's trail to the next.
 let TRAIL_STEP = 2 * METRE
@@ -128,9 +130,18 @@ fn lead(evening: Evening, squad: Squad, leader: Trooper, men: [Trooper], ways: W
 
 -- Nobody of flesh and blood is left behind on the way.
 fn waits(evening: Evening, squad: Squad, leader: Trooper, men: [Trooper]) -> bool {
-    let late = men.find(|man| man.player != nil and (man.at - leader.at).Magnitude > LAGS and (evening.clock - squad.stands_since) < 25) ?? return false
+    let late = men.find(|man| man.player != nil and (man.at - leader.at).Magnitude > LAGS) ?? return false
+
+    if evening.clock - squad.waited > WAITS_AGAIN {
+        squad.waited = evening.clock
+        order(evening, squad, leader, "Hold on. {late.last_name()}, over here!")
+    }
+
+    if evening.clock - squad.waited > WAITS {
+        return false
+    }
+
     leader.task = .Kneel(late.at - leader.at)
-    remark(evening, squad, leader, "Hold on. {late.last_name()}, over here!")
     true
 }
 

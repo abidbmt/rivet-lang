@@ -403,11 +403,13 @@ pub fn ways_of(field: Field) -> Ways {
         }
     }
 
-    -- Closer together upstairs, where the rooms are small.
-    for (_, top) in field.flights {
-        for i in -8..8 {
-            for j in -8..8 {
-                ways.add(top + Vector3(i * 1.2, 0, j * 1.2) * METRE, nil, 0.9, held_by(top))
+    -- Closer together in a house, where the rooms are small.
+    for (foot, top) in field.flights {
+        for floor in [foot, top] {
+            for i in -8..8 {
+                for j in -8..8 {
+                    ways.add(Vector3(top.X, floor.Y, top.Z) + Vector3(i * 1.2, 0, j * 1.2) * METRE, nil, 0.9, held_by(top))
+                }
             }
         }
     }

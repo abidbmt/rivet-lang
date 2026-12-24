@@ -24,6 +24,10 @@ pub struct Choice {
 }
 
 let APART = 2.2 * METRE
+
+-- No place this near to one of theirs, in metres.
+let NEARER = 14
+
 let EYE = Vector3(0, 1.6 * METRE, 0)
 
 -- So many are looked at closely, against so many of theirs: each look is a line through all the walls.
@@ -56,7 +60,7 @@ fn guess(man: Trooper, spot: Spot, need: Need, foes: [Known]) -> number? {
     for foe in foes {
         let far = (foe.at - spot.at).Magnitude / METRE
 
-        if far < 8 {
+        if far < NEARER {
             return nil
         }
 

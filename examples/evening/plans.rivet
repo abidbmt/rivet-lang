@@ -28,6 +28,7 @@ pub fn foes_of(evening: Evening, squad: Squad, about: Vector3, within: number) -
 
         if foe == nil or not foe.on_foot() {
             squad.known.remove(id)
+            squad.felled += 1
             fell(evening, squad, foe)
         } else if evening.clock - known.seen > numbers.fighting.reckons {
             squad.known.remove(id)
@@ -50,6 +51,7 @@ pub fn turn_to(evening: Evening, squad: Squad, scheme: Scheme) {
     -- What was found once is no longer so.
     if scheme is .Cover or scheme is .March {
         squad.scout = nil
+        squad.felled = 0
     }
 }
 
@@ -106,7 +108,11 @@ pub fn fight(evening: Evening, ways: Ways, squad: Squad, leader: Trooper, men: [
             -- One far off is only worth a stop when he fires at them.
             let fired_at = men.any(|man| man.scared > evening.clock)
             let seen = if fired_at { foes_of(evening, squad, leader.at, numbers.fighting.sees) } else { foes }
-            let foe = seen.first() ?? return false
+
+            -- And whoever runs away behind the goal keeps nobody from it.
+            let far = (goal - leader.at).Magnitude
+            let stays = |foe: Known| evening.clock - foe.fired < 5 or (foe.at - goal).Magnitude < 60 * METRE or (foe.at - leader.at).Magnitude < far
+            let foe = seen.find(stays) ?? return false
             turn_to(evening, squad, .Cover)
 
             -- To the line they meant to look from, if it isn't far.
@@ -133,12 +139,10 @@ pub fn fight(evening: Evening, ways: Ways, squad: Squad, leader: Trooper, men: [
                 squad.scout = new_scout(ways, squad.line, goal, foes.map(|foe| foe.at), looks)
             }
 
-            let ready = men.count(|man| man.task is .Post and not man.moves())
-
             if foes.len() == 0 and lasts > numbers.fighting.waits {
                 go_on(evening, squad, leader, goal)
                 return false
-            } else if lasts > 9 or lasts > 4 and ready * 3 >= men.len() * 2 and squad.scout?.done != false {
+            } else if lasts > 9 or lasts > numbers.fighting.decides and squad.scout?.done != false {
                 decide(evening, squad, leader, men, foes)
             }
         }
@@ -325,7 +329,7 @@ fn go_in(evening: Evening, ways: Ways, man: Trooper, foes: [Known], goal: Vector
     let patience = numbers.fighting.patience * nature * if left < 60 { 1 } else { 2.5 }
     let been = clock - man.placed
 
-    if going * 2 >= all or been < 3 or not hardly_fire(evening, foes) and been < patience {
+    if going * 3 >= all or been < 3 or not hardly_fire(evening, foes) and been < patience {
         settle(evening, ways, man, here, foes)
         return
     }
@@ -386,7 +390,7 @@ fn decide(evening: Evening, squad: Squad, leader: Trooper, men: [Trooper], foes:
     }
 
     turn_to(evening, squad, .In)
-    order(evening, squad, leader, "There is no way round. From cover to cover, half of you at a time!")
+    order(evening, squad, leader, "There is no way round. From cover to cover, a few at a time!")
 }
 
 -- Those who went round: there, held up, or on their way.
@@ -397,6 +401,7 @@ fn see_round(evening: Evening, squad: Squad, leader: Trooper, men: [Trooper], fo
 
     if there > 0 and there == team.len() and not squad.told_there {
         squad.told_there = true
+        squad.there_at = evening.clock
         order(evening, squad, team[1], "We are in place! We have them from the side!")
     }
 
@@ -406,9 +411,9 @@ fn see_round(evening: Evening, squad: Squad, leader: Trooper, men: [Trooper], fo
     } else if team.len() < 2 {
         turn_to(evening, squad, .In)
         order(evening, squad, leader, "They don't get through! We go in from here!")
-    } else if there == team.len() and team.all(|man| evening.clock - man.placed > numbers.fighting.shakes) and (hardly_fire(evening, foes) or lasts > numbers.fighting.round_in * 0.7) {
+    } else if squad.told_there and evening.clock - squad.there_at > numbers.fighting.shakes and hardly_fire(evening, foes) and (squad.felled * 4 >= men.len() or evening.clock - squad.there_at > numbers.fighting.shakes_most) {
         turn_to(evening, squad, .In)
-        order(evening, squad, leader, "Now! In, half of you at a time!")
+        order(evening, squad, leader, "Now! In, a few at a time!")
     } else if lasts > numbers.fighting.round_in {
         turn_to(evening, squad, .In)
         order(evening, squad, leader, "We don't wait any longer. In!")
@@ -419,6 +424,7 @@ fn see_round(evening: Evening, squad: Squad, leader: Trooper, men: [Trooper], fo
 -- from it, and in sight of it. `nil` where there is no such line.
 pub fn line_before(ways: Ways, from: Vector3, goal: Vector3) -> Vector3? {
     let back = toward(goal, from)
+
     let spots = ways.covers(goal, 130).filter(|spot| {
         let off = spot.at - goal
         off.Magnitude > 75 * METRE and off.Unit.Dot(back) > 0.6 and toward(spot.at, goal).Dot(spot.cover ?? Vector3.zero) > 0.6
