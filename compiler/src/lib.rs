@@ -69,6 +69,7 @@ pub mod tune;
 pub mod typed;
 pub mod types;
 pub mod update;
+pub mod uses;
 pub mod version;
 pub mod waits;
 
@@ -335,6 +336,7 @@ fn checked(file: &SourceFile) -> Result<(typed::Program, Vec<Diagnostic>), Vec<D
     }
     // A saved struct an earlier build had, whose saves none keeps now.
     diags.extend(saves::lost(&program, &names, file));
+    editor::cases::tell(&mut diags, &tree, &program, &names, file);
     if !diags.is_empty() {
         return Err(diags);
     }

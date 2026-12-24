@@ -1,0 +1,4 @@
+shared-keys.rivet:7:5: warning: `.ButtonL1` does both `swap` and `reload`: one press does the two at once
+  7 |     reload: bool
+    |     ^^^^^^
+   help: give one of them another key; two that are never wanted at once, a driver's and a gunner's, each go in an `input struct` of their own

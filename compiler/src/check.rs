@@ -635,7 +635,7 @@ struct Checker<'a> {
     /// Every name declared at each module's top level, where, and whether `pub`.
     declared: Vec<HashMap<String, (Span, bool)>>,
     /// The names a game gives once (`game_name`), each with its module.
-    game_names: HashMap<String, usize>,
+    game_names: HashMap<String, (usize, Span)>,
     /// Checking a struct's field defaults, which come before any `let`.
     in_defaults: bool,
     /// Each `list...` a call took as the values of a `T...` parameter.
@@ -1110,6 +1110,40 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// What keeps a top-level `let` of this file from being constant: the
+    /// first name in it that isn't.
+    fn not_written(&self, name: &str, depth: u32) -> Option<String> {
+        let value = self.tree.top.iter().find_map(|&s| {
+            let st = self.tree.stmt(s);
+            match &st.kind {
+                StmtKind::Decl {
+                    decl: DeclKind::Let { pat, value, .. },
+                    ..
+                } if self.module_of(st.span) == self.cur
+                    && matches!(&self.tree.pat(*pat).kind, PatKind::Name(n) if n == name) =>
+                {
+                    Some(*value)
+                }
+                _ => None,
+            }
+        })?;
+        self.unwritten(value, depth)
+    }
+
+    fn unwritten(&self, e: ExprId, depth: u32) -> Option<String> {
+        if depth > 32 || self.constant(e, 0) {
+            return None;
+        }
+        match &self.tree.expr(e).kind {
+            ExprKind::Prefix(_, a) => self.unwritten(*a, depth),
+            ExprKind::Binary(_, a, b) => self
+                .unwritten(*a, depth)
+                .or_else(|| self.unwritten(*b, depth)),
+            ExprKind::Name(n) => self.not_written(n, depth + 1).or(Some(n.clone())),
+            _ => None,
+        }
+    }
+
     /// A wait in a file's own lines holds every file that runs after it, with
     /// nothing said, so only main.rivet's, which run last, may wait.
     fn top_level_waits(&mut self) {
@@ -1152,6 +1186,13 @@ impl<'a> Checker<'a> {
             Ok(i) => i,
             Err(i) => i.saturating_sub(1),
         }
+    }
+
+    /// Whether a file is one of Rivet's framework.
+    fn rivets(&self, m: usize) -> bool {
+        self.parts
+            .get(m)
+            .is_some_and(|p| crate::framework::owns(&p.name))
     }
 
     fn file_name(&self, m: usize) -> String {
@@ -1345,7 +1386,24 @@ impl<'a> Checker<'a> {
         }
         let m = self.cur;
         match self.game_names.get(&name.text) {
-            Some(&other) if other != m => {
+            // A name of the game's that Rivet's framework has too: the
+            // game's line is the one to change, whichever came first.
+            Some(&(other, at)) if other != m && self.rivets(other) != self.rivets(m) => {
+                let (at, rivets) = if self.rivets(m) {
+                    (at, m)
+                } else {
+                    (name.span, other)
+                };
+                let msg = format!(
+                    "`{}` is {what} of Rivet's own {} too, which this game uses, and a game names each `pub` type, saved struct and remote once",
+                    name.text,
+                    self.file_name(rivets)
+                );
+                self.diags
+                    .push(Diagnostic::new(at, msg).help("give this one another name"));
+                true
+            }
+            Some(&(other, _)) if other != m => {
                 let msg = format!(
                     "`{}` is already {what} in {}, and a game names each `pub` type, saved struct and remote once",
                     name.text,
@@ -1361,7 +1419,7 @@ impl<'a> Checker<'a> {
                 false
             }
             _ => {
-                self.game_names.insert(name.text.clone(), m);
+                self.game_names.insert(name.text.clone(), (m, name.span));
                 true
             }
         }
@@ -2369,7 +2427,26 @@ impl<'a> Checker<'a> {
                 "`{name}` is made further down: a function inside a block is called after it"
             ));
         } else if self.in_defaults && a_let {
-            d = d.help("a default reads a `let` of this file whose value is written out, as `let LIMIT = 256`: write the value itself");
+            let here = self.declared[self.cur].contains_key(name);
+            let changes = self.tree.top.iter().any(|&s| {
+                let st = self.tree.stmt(s);
+                matches!(&st.kind, StmtKind::Decl { decl: DeclKind::Var { name: n, .. }, .. } if n.text == name)
+                    && self.module_of(st.span) == self.cur
+            });
+            let msg = if changes {
+                format!("a default can't read `{name}`, a `var`, which changes")
+            } else if here {
+                format!("a default can't read `{name}`, whose value isn't written out")
+            } else {
+                format!("a default can't read `{name}`, which another file makes")
+            };
+            let by = self.not_written(name, 0).filter(|_| here);
+            d = Diagnostic::new(span, msg).help(match by {
+                Some(n) => format!(
+                    "`{n}` in it isn't. A default reads a `let` of this file whose value is a number, a string or a bool written out, or worked out from such `let`s: write the value here, or give it where the struct is made"
+                ),
+                None => "a default reads a `let` of this file whose value is written out, or worked out from such `let`s: write the value here, or give it where the struct is made".to_string(),
+            });
         } else if let Some(decl) = self.below_here(name, span) {
             let f = self.fns.iter().rev().find_map(|c| c.id);
             d = match f {
