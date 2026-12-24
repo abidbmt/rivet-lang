@@ -1,0 +1,7 @@
+use seats.{ride}
+use played.{greet}
+
+on Players.entered |player| {
+    ride(player)
+    greet(player)
+}

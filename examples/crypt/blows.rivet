@@ -1,6 +1,7 @@
 use arena.{screen, shows}
-use bodies.{chest_of, shield_of, sword_of}
+use bodies.{chest_of, place_of, shield_of, sword_of, throw}
 use fighter.{Noise}
+use hud.{struck_from}
 use rivet.effect.{Burst, Effect, Flare, show, sparks}
 
 -- What each end of a blow looks like, and how far it throws the player's picture.
@@ -17,6 +18,12 @@ client {
 
         match noise {
             Hit(of, by, _, _) => {
+                throw(of, by)
+
+                if of == me {
+                    struck_from(place_of(by) ?? place_of(of) ?? return)
+                }
+
                 show(CUT, chest_of(of) ?? return, who: of, shake: if of == me { 1.6 } else if by == me { 0.5 } else { 0 })
             }
             Block(of, by) => {

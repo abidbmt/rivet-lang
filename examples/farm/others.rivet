@@ -88,7 +88,7 @@ pub client fn draw_others(dt: number) {
     let eye = eye_now()
 
     for man in screen.things() {
-        if man.id != me?.id and has_room(man.id, eye.size(man.near.at)) and not draw_cheap(man, dt, eye) {
+        if man.id != me?.id and has_room(man.id, eye.size(man.near.body.at)) and not draw_cheap(man, dt, eye) {
             draw_one(man.id, man.near.side, stance_of(man), dt, eye)
         }
     }

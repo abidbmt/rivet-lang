@@ -668,6 +668,12 @@ let SPARE = 2
 let SILENT = 30
 let HELD = 8
 
+struct RivetLate {
+    late: number
+    time: number
+    count: int = 1
+}
+
 pub struct RivetMoment {
     -- Steps gone by on this machine, and the step of the server that is drawn.
     time: number = 0
@@ -686,8 +692,11 @@ pub struct RivetMoment {
 
     -- Until when what comes may have been held up, or 0.
     held: number = 0
-    late: [number] = []
-    came: [number] = []
+
+    -- The messages of late, as they came, and from the quickest to the slowest: how many they are, too.
+    came: [RivetLate] = []
+    sorted: [RivetLate] = []
+    many: int = 0
     fresh: bool = false
 
     -- A message of this step of the server is here.
@@ -702,7 +711,7 @@ pub struct RivetMoment {
         -- After a frame that took long its messages waited for us, and they may be here a frame later. After
         -- a while without a network they come at once, those that are never lost first. For a moment only the
         -- newest says how late they are.
-        let last = if self.came.len() == 0 { self.time } else { self.came[self.came.len()] }
+        let last = if self.came.len() == 0 { self.time } else { self.came[self.came.len()].time }
 
         if steps > 15 or self.time - last > SILENT {
             self.held = self.time + HELD
@@ -712,14 +721,23 @@ pub struct RivetMoment {
             self.held = if self.time < self.held { self.held } else { 0 }
             self.waiting.sort(|a, b| a > b)
             self.waiting = [self.waiting[1]]
-            self.late = []
             self.came = []
+            self.sorted = []
+            self.many = 0
         }
 
         for step in self.waiting {
-            self.late.push(self.time - step)
-            self.came.push(self.time)
+            self.many += 1
             self.fresh = true
+            let last = if self.came.len() > 0 { self.came[self.came.len()] } else { nil }
+
+            if last != nil and last!.time == self.time and last!.late == self.time - step {
+                last!.count += 1
+            } else {
+                let late = RivetLate(late: self.time - step, time: self.time)
+                table.insert(self.sorted, self.rank(late.late), late)
+                self.came.push(late)
+            }
         }
 
         if self.waiting.len() > 0 {
@@ -738,27 +756,62 @@ pub struct RivetMoment {
         self.shown.at
     }
 
+    -- Where a lateness goes among the sorted ones: at the first that isn't less.
+    fn rank(self, late: number) -> int {
+        var from = 1
+        var to = self.sorted.len() + 1
+
+        while from < to {
+            let mid = (from + to) // 2
+
+            if self.sorted[mid].late < late {
+                from = mid + 1
+            } else {
+                to = mid
+            }
+        }
+
+        from
+    }
+
     fn measure(self) {
-        var old = 0
+        while self.many - self.came[1].count >= 8 and self.came[1].time < self.time - LOOK_BACK {
+            let old = self.came.remove(1)
+            var at = self.rank(old.late)
 
-        while self.late.len() - old > 8 and self.came[old + 1] < self.time - LOOK_BACK {
-            old += 1
+            while self.sorted[at] != old {
+                at += 1
+            }
+
+            let _ = self.sorted.remove(at)
+            self.many -= old.count
         }
-
-        if old >= 32 {
-            self.late = self.late[old + 1..self.late.len()]
-            self.came = self.came[old + 1..self.came.len()]
-            old = 0
-        }
-
-        let sorted = self.late[old + 1..self.late.len()]
-        sorted.sort(|a, b| a < b)
 
         -- Of the last few alone: after the server stood still, all are later at once.
-        let last = self.late[math.max(self.late.len() - 14, 1)..self.late.len()]
+        let last: [number] = []
+        var i = self.came.len()
+
+        while i > 0 and last.len() < 15 {
+            for _ in 1..math.min(self.came[i].count, 15 - last.len()) {
+                last.push(self.came[i].late)
+            }
+
+            i -= 1
+        }
+
         last.sort(|a, b| a < b)
         self.usual = last[(last.len() + 1) // 2]
-        let want = sorted[math.min(math.floor(SURE * sorted.len()) + 1, sorted.len())] + SPARE
+
+        -- So many of a hundred came no later than this.
+        var slower = self.many - math.min(math.floor(SURE * self.many) + 1, self.many)
+        i = self.sorted.len()
+
+        while slower >= self.sorted[i].count {
+            slower -= self.sorted[i].count
+            i -= 1
+        }
+
+        let want = self.sorted[i].late + SPARE
 
         if not self.started {
             self.started = true

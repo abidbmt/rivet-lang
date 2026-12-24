@@ -1,5 +1,5 @@
 use arena.{screen}
-use body.{Limb, Stance, limbs, stood}
+use body.{Piece, Stance, limbs, stood}
 use soldier.{Side, Soldier}
 use truck.{seat_at}
 use truck_seen.{truck_now}
@@ -8,7 +8,7 @@ use truck_seen.{truck_now}
 
 struct Figure {
     parts: [Part]
-    limbs: [Limb]
+    limbs: [Piece]
 }
 
 -- Where this player's own shoulders are, in this frame.
@@ -17,7 +17,7 @@ pub client var shoulders_yaw = 0.0
 
 client var figures: [int: Figure] = [:]
 
-client fn figure(limbs: [Limb], side: Side) -> Figure {
+client fn figure(limbs: [Piece], side: Side) -> Figure {
     let parts = limbs.map(|limb| Part(
         Name: "{limb.part}",
         Size: limb.size,
@@ -46,13 +46,13 @@ pub client fn stance_of(man: Soldier) -> Stance {
         Riding(seat) => {
             let there = truck_now() * seat_at(seat)
             stance.feet = there.Position
-            stance.near.yaw = math.atan2(-there.LookVector.X, -there.LookVector.Z)
+            stance.near.body.yaw = math.atan2(-there.LookVector.X, -there.LookVector.Z)
         }
         Carried(by) => {
             -- On this player's own shoulders they are where the player is, not where that was a moment ago.
             if by == screen.own()?.id {
                 stance.feet = shoulders
-                stance.near.yaw = shoulders_yaw
+                stance.near.body.yaw = shoulders_yaw
             }
         }
         _ => {}

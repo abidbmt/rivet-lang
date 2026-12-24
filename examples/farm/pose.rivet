@@ -1,14 +1,14 @@
+use rivet.rifle.{pushed_up}
+use rivet.spring.{Spring, eased, settled}
+use rivet.walk.{Climbing}
 use arms.{FRONT, gives, reloading}
 use body.{Stance}
 use fall.{Fall, begin, dropped, fall_on, joints_of, points}
 use feet.{Feet, Foot, ankle_of, climb_feet, short, walk_feet}
 use field.{Field}
-use hold.{pushed_up}
 use numbers.{METRE, numbers}
 use skeleton.{ANKLE_AT, ARM_AT, BELLY_AT, CHEST_AT, COLLAR_AT, EYE_AT, FOREARM, HEAD_AT, NECK_AT, SHIN, THIGH, THIGH_AT, UPPER_ARM, bent, limb, mirrored}
-use soldier.{Near, eased}
-use spring.{Spring, settled}
-use walk.{eye_of}
+use soldier.{Near}
 
 -- How a soldier's body stands: from what everybody is told of them, and where their feet are.
 
@@ -55,48 +55,48 @@ pub fn smooth(from: number, to: number, value: number) -> number {
 -- The upper body and the gun: these come from the stance alone, so that every machine has the same.
 pub fn upper(body: Stance, goals: Goals, low: number) {
     let near = body.near
-    let walking = numbers.walking
-    let down = eased(near.crouch)
-    let flat = Vector3(near.velocity.X, 0, near.velocity.Z)
+    let walking = numbers.man.walking
+    let down = eased(near.body.crouch)
+    let flat = Vector3(near.body.velocity.X, 0, near.body.velocity.Z)
     let speed = flat.Magnitude / METRE
     let moves = math.min(speed / walking.walk_speed, 1.4)
     let runs = smooth(3.3, 4.6, speed)
-    let phase = near.stride * TAU
+    let phase = near.body.stride * TAU
 
     let bob = Vector3(0, -0.07 * math.cos(2 * phase), 0) * moves
-    let eye = eye_of(near, body.feet, near.lean) + bob
-    let tilt = -near.lean * walking.lean_tilt
-    let look = CFrame(eye) * CFrame.fromOrientation(near.pitch, near.yaw, math.rad(tilt))
+    let eye = near.body.eye(body.feet, near.body.lean, numbers.man.walking) + bob
+    let tilt = -near.body.lean * walking.lean_tilt
+    let look = CFrame(eye) * CFrame.fromOrientation(near.body.pitch, near.body.yaw, math.rad(tilt))
 
     -- The gun: at the eye, or low across the chest in a run.
     let swing = math.sin(phase)
     let ready = look * CFrame(-EYE) * CFrame(Vector3(0.02 * swing, -0.02 * math.cos(2 * phase), 0) * moves)
-    let across = look * CFrame.fromOrientation(-near.pitch * 0.8, 0, 0) * CFrame(-EYE + Vector3(0.12 + 0.05 * swing, -0.62 + 0.06 * math.cos(2 * phase), -0.10)) * turned(-24, 42 + 5 * swing, 14)
+    let across = look * CFrame.fromOrientation(-near.body.pitch * 0.8, 0, 0) * CFrame(-EYE + Vector3(0.12 + 0.05 * swing, -0.62 + 0.06 * math.cos(2 * phase), -0.10)) * turned(-24, 42 + 5 * swing, 14)
     goals.gun = ready.Lerp(across, low)
 
     -- The head leans on the stock. Looking down, the eyes and the neck do a part of it each, and the back stays
     -- straight: bent over an eye that stays this high, the legs wouldn't reach the ground.
-    let below = math.max(-near.pitch, 0)
+    let below = math.max(-near.body.pitch, 0)
     let head = look * CFrame.fromOrientation(below * 0.45, 0, 0) * turned(0, 0, -7 * (1 - runs)) * CFrame(-EYE_AT) - Vector3(0, 0.14 * below, 0)
     goals.head = head
 
     -- The chest bends with the look, sideways with a lean, and forwards on the knee and in a run.
     let bend = 6 + 34 * down + 14 * smooth(0.1, 0.6, moves) * down + 14 * runs + 4 * math.min(moves, 1)
-    let pitch = math.deg(near.pitch)
-    let side = near.lean * -24
-    goals.chest = CFrame.Angles(0, near.yaw, 0) * turned(0, 0, side) * turned(pitch * (if pitch > 0 { 0.35 } else { 0.35 * down }) - bend + 6 * (1 - down) * math.min(below, 1), -17 + 11 * runs + 3 * swing * moves, 0)
+    let pitch = math.deg(near.body.pitch)
+    let side = near.body.lean * -24
+    goals.chest = CFrame.Angles(0, near.body.yaw, 0) * turned(0, 0, side) * turned(pitch * (if pitch > 0 { 0.35 } else { 0.35 * down }) - bend + 6 * (1 - down) * math.min(below, 1), -17 + 11 * runs + 3 * swing * moves, 0)
 }
 
 -- The hips, from the chest down to where the legs are.
 pub fn lower(body: Stance, goals: Goals, feet: Feet) {
     let near = body.near
-    let speed = Vector3(near.velocity.X, 0, near.velocity.Z).Magnitude / METRE
-    let moves = math.min(speed / numbers.walking.walk_speed, 1.4)
-    let swing = math.cos(near.stride * TAU)
-    let down = eased(near.crouch)
-    let lean = near.lean * -9
-    let tips = turned(-4 - (if near.pitch > 0 { 0.25 } else { 0.1 }) * math.deg(near.pitch) - 24 * down - 8 * smooth(0.1, 0.6, moves) * down - 6 * math.min(moves, 1), 6 * swing * moves, 0)
-    goals.hips = CFrame.Angles(0, near.yaw, 0) * turned(0, 0, lean) * CFrame.Angles(0, feet.hips - near.yaw, 0) * tips * turned(0, 0, 3 * math.sin(near.stride * TAU) * moves)
+    let speed = Vector3(near.body.velocity.X, 0, near.body.velocity.Z).Magnitude / METRE
+    let moves = math.min(speed / numbers.man.walking.walk_speed, 1.4)
+    let swing = math.cos(near.body.stride * TAU)
+    let down = eased(near.body.crouch)
+    let lean = near.body.lean * -9
+    let tips = turned(-4 - (if near.body.pitch > 0 { 0.25 } else { 0.1 }) * math.deg(near.body.pitch) - 24 * down - 8 * smooth(0.1, 0.6, moves) * down - 6 * math.min(moves, 1), 6 * swing * moves, 0)
+    goals.hips = CFrame.Angles(0, near.body.yaw, 0) * turned(0, 0, lean) * CFrame.Angles(0, feet.hips - near.body.yaw, 0) * tips * turned(0, 0, 3 * math.sin(near.body.stride * TAU) * moves)
 }
 
 -- The neck and the chest hang from the head.
@@ -318,25 +318,24 @@ pub struct Drawn {
 }
 
 fn does(near: Near) -> string {
-    let grip = match near.grip {
+    let grip = match near.arms.grip {
         Reloading(_) => "reloads"
         _ => ""
     }
 
     match near.doing {
-        Walking => grip
-        Climbing(_, _, _) => "climbs"
+        Up => if near.body.climb == nil { grip } else { "climbs" }
         Fallen(_) => "fallen"
     }
 }
 
 -- What the hands do with the gun.
 fn handle(near: Near, goals: Goals) -> CFrame {
-    let age = near.grip_since.age()
+    let age = near.arms.since.age()
     var front = FRONT
     var magazine = CFrame()
 
-    match near.grip {
+    match near.arms.grip {
         Raising => {
             -- A new life begins with the gun low.
             let low = 1 - eased(age / 0.6)
@@ -362,14 +361,14 @@ fn handle(near: Near, goals: Goals) -> CFrame {
 }
 
 -- Over a wall: one hand on its edge, the gun in the other.
-fn climbs(near: Near, goals: Goals, over: Vector3) {
-    let age = near.since.age()
-    let turn = CFrame.Angles(0, near.yaw, 0)
+fn climbs(near: Near, goals: Goals, climb: Climbing) {
+    let age = climb.since.age()
+    let turn = CFrame.Angles(0, near.body.yaw, 0)
     let (_, chest) = under(goals)
     let gun_at = chest * Vector3(0.75, 0.15, -0.75)
     goals.gun = turn * turned(38, -12, -10) + gun_at
     goals.right = goals.gun * GRIP
-    let edge = turn * CFrame.fromMatrix(Vector3(0, 0, 0), Vector3(0.95145, -0.21853, -0.21678), Vector3(0.28261, 0.34108, 0.89655)) + (over + turn * Vector3(-1.15, 0.12, -0.05))
+    let edge = turn * CFrame.fromMatrix(Vector3(0, 0, 0), Vector3(0.95145, -0.21853, -0.21678), Vector3(0.28261, 0.34108, 0.89655)) + (climb.over + turn * Vector3(-1.15, 0.12, -0.05))
     let holds = eased(age / 0.32) * (1 - eased((age - 0.74) / 0.32))
     goals.left = (edge.Rotation + chest * Vector3(-0.8, 0.1, -1.3)).Lerp(edge, holds)
 }
@@ -535,41 +534,38 @@ pub fn draw_body(figure: Drawn, body: Stance, field: Field, dt: number) -> Pose 
 
     let goals = figure.goals
     let feet = figure.feet
-    let wall = pushed_up(field, near)
-    let carry = Vector3(0, if near.low { 1 } else { 0 }, wall)
-    figure.carry = if figure.known { settled(figure.carry, numbers.aiming.raise, 0.94, carry, dt) } else { Spring(at: carry) }
+    let wall = pushed_up(field, near.body, numbers.man)
+    let carry = Vector3(0, if near.arms.low { 1 } else { 0 }, wall)
+    figure.carry = if figure.known { settled(figure.carry, numbers.man.aiming.raise, 0.94, carry, dt) } else { Spring(at: carry) }
 
-    match near.doing {
-        Climbing(_, over, to) => {
-            if not feet.known {
-                walk_feet(feet, body, field, dt)
-            }
-
-            climb_feet(feet, body, field, over, to, dt)
-            upper(body, goals, figure.carry.at.Y)
-
-            -- Over the edge the chest goes down, and that lifts the hips over it.
-            let age = near.since.age()
-            goals.chest *= turned(-42 * eased((age - 0.15) / 0.35) * (1 - eased((age - 0.68) / 0.3)), 0, 0)
-            lower(body, goals, feet)
-            climbs(near, goals, over)
-            ease(figure, goals, "climbs", dt)
-            figure.pose.magazine = CFrame()
-        }
-        _ => {
+    if let climb = near.body.climb {
+        if not feet.known {
             walk_feet(feet, body, field, dt)
-            let over = Stance(feet: on_stairs(figure, body.feet, dt), near: near)
-            upper(over, goals, figure.carry.at.Y)
-            lower(over, goals, feet)
-            let up = figure.carry.at.Z / 90
-            goals.gun *= CFrame(UP_MOVE * up) * CFrame(SHOULDER) * turned(90 * up, 25 * up, 0) * CFrame(-SHOULDER)
-            figure.pose.magazine = handle(near, goals)
-            ease(figure, goals, does(near), dt)
         }
+
+        climb_feet(feet, body, field, climb, dt)
+        upper(body, goals, figure.carry.at.Y)
+
+        -- Over the edge the chest goes down, and that lifts the hips over it.
+        let age = climb.since.age()
+        goals.chest *= turned(-42 * eased((age - 0.15) / 0.35) * (1 - eased((age - 0.68) / 0.3)), 0, 0)
+        lower(body, goals, feet)
+        climbs(near, goals, climb)
+        ease(figure, goals, "climbs", dt)
+        figure.pose.magazine = CFrame()
+    } else {
+        walk_feet(feet, body, field, dt)
+        let over = Stance(feet: on_stairs(figure, body.feet, dt), near: near)
+        upper(over, goals, figure.carry.at.Y)
+        lower(over, goals, feet)
+        let up = figure.carry.at.Z / 90
+        goals.gun *= CFrame(UP_MOVE * up) * CFrame(SHOULDER) * turned(90 * up, 25 * up, 0) * CFrame(-SHOULDER)
+        figure.pose.magazine = handle(near, goals)
+        ease(figure, goals, does(near), dt)
     }
 
     let was = figure.pose.joints
-    shaken(figure, goals, near.crouch, dt)
+    shaken(figure, goals, near.body.crouch, dt)
     let magazine = figure.pose.magazine
     figure.points = if was.len() > 0 { points(was) } else { [] }
     solve(goals, feet, figure.pose, figure.does == "climbs", dt)
@@ -591,14 +587,15 @@ fn lie(figure: Drawn, body: Stance, field: Field, way: Vector3, dt: number) -> P
         if pose.joints.len() == 0 {
             -- Seen for the first time, and fallen already.
             let stood = near.copy()
-            stood.doing = .Walking
-            stood.crouch = 0
+            stood.body = stood.body.copy()
+            stood.doing = .Up
+            stood.body.crouch = 0
             let _ = draw_body(figure, Stance(feet: body.feet, near: stood), field, dt)
             by = math.min(age, 3)
         }
 
         let was = if figure.points.len() > 0 { figure.points } else { points(pose.joints) }
-        let fall = begin(field, pose.joints, was, dt, body.feet, way, near.yaw, near.crouch > 0.6, pose.gun)
+        let fall = begin(field, pose.joints, was, dt, body.feet, way, near.body.yaw, near.body.crouch > 0.6, pose.gun)
         figure.fall = fall
         figure.fall_off = []
 
