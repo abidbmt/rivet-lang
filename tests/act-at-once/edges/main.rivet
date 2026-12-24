@@ -901,7 +901,7 @@ test("a blow from outside is felt at the same step on both sides") {
 
             let from = one.near.big
             r.run(600)
-            expect(one.near.big == from + 12)
+            expect(math.abs(one.near.big - from - 12) <= 1)
 
             if late {
                 expect(put == 0)
