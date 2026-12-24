@@ -60,7 +60,6 @@ pub(super) struct Direct {
 /// The group an entity goes to, by what its keys hold now: `Mob.burning`, or
 /// an `if` on the keys set to values not known.
 fn pick_group<'a>(
-    p: &Program,
     e: &'a EntLoop,
     keys: &[u32],
     gs: &[(u32, String)],
@@ -69,18 +68,12 @@ fn pick_group<'a>(
     bits: u32,
 ) -> String {
     if j == keys.len() {
-        let name = &gs.iter().find(|(b, _)| *b == bits).unwrap().1;
-        return format!(
-            "{}{}",
-            p.structs[e.s as usize].name,
-            super::field_access(name)
-        );
+        return gs.iter().find(|(b, _)| *b == bits).unwrap().1.clone();
     }
     let k = keys[j];
     let cond = match now(k) {
         Now::Const(b) => {
             return pick_group(
-                p,
                 e,
                 keys,
                 gs,
@@ -92,7 +85,6 @@ fn pick_group<'a>(
         Now::Unchanged => {
             let has = e.has(k).unwrap();
             return pick_group(
-                p,
                 e,
                 keys,
                 gs,
@@ -105,8 +97,8 @@ fn pick_group<'a>(
         Now::Pending(Pending::Cleared(t)) => format!("not {t}"),
         Now::Pending(Pending::Value(t)) => format!("{t} ~= nil"),
     };
-    let yes = pick_group(p, e, keys, gs, now, j + 1, bits | (1 << j));
-    let no = pick_group(p, e, keys, gs, now, j + 1, bits);
+    let yes = pick_group(e, keys, gs, now, j + 1, bits | (1 << j));
+    let no = pick_group(e, keys, gs, now, j + 1, bits);
     format!("if {cond} then {yes} else {no}")
 }
 
@@ -231,6 +223,16 @@ pub(super) fn key_writes(p: &Program, var: LocalId, b: &Block) -> Vec<(u32, TExp
 }
 
 impl Writer<'_> {
+    /// What a group keeps its count under, beside its columns: `n`, or `n_`
+    /// where a field is named `n`.
+    fn count_key(&self, s: StructId) -> String {
+        let mut key = "n".to_string();
+        while self.p.structs[s as usize].field_index(&key).is_some() {
+            key.push('_');
+        }
+        key
+    }
+
     /// The struct's Luau keys, a flat field's slots after it.
     fn entity_keys(&self, s: StructId) -> Vec<String> {
         self.storage.keys(self.p, s)
@@ -276,10 +278,11 @@ impl Writer<'_> {
     /// `local Mob = {rest = {n = 0, position = {}, ...}, ...}`: an entity
     /// struct kept in groups.
     pub(super) fn group_table(&mut self, s: StructId) {
-        let name = self.p.structs[s as usize].name.clone();
+        let name = self.struct_names[s as usize].clone();
         let mut parts = Vec::new();
+        let n = self.count_key(s);
         for (bits, g) in groups(self.p, s) {
-            let mut inner = vec!["n = 0".to_string()];
+            let mut inner = vec![format!("{n} = 0")];
             inner.extend(
                 self.entity_columns(s, bits)
                     .iter()
@@ -562,8 +565,9 @@ impl Writer<'_> {
             },
         };
         let last = "rivet_last";
+        let n = self.count_key(e.s);
         let swap = || {
-            let mut out = vec![format!("local {last} = {}.n", e.table)];
+            let mut out = vec![format!("local {last} = {}.{n}", e.table)];
             if !cols.is_empty() {
                 let lhs: Vec<String> = cols
                     .iter()
@@ -577,7 +581,7 @@ impl Writer<'_> {
                 let nils: Vec<&str> = cols.iter().map(|_| "nil").collect();
                 out.push(format!("{} = {}", rhs.join(", "), nils.join(", ")));
             }
-            out.push(format!("{}.n = {last} - 1", e.table));
+            out.push(format!("{}.{n} = {last} - 1", e.table));
             out
         };
         if d.gone {
@@ -610,11 +614,11 @@ impl Writer<'_> {
         let append = || {
             let mut out = Vec::new();
             // The group it goes to, by what its keys hold now.
-            let gs = groups(self.p, e.s);
-            let to = pick_group(self.p, e, &keys, &gs, &now, 0, 0);
+            let gs = self.group_tables(e.s);
+            let to = pick_group(e, &keys, &gs, &now, 0, 0);
             out.push(format!("local rivet_to = {to}"));
-            out.push("local rivet_at = rivet_to.n + 1".to_string());
-            out.push("rivet_to.n = rivet_at".to_string());
+            out.push(format!("local rivet_at = rivet_to.{n} + 1"));
+            out.push(format!("rivet_to.{n} = rivet_at"));
             let mut lhs = Vec::new();
             let mut rhs = Vec::new();
             for k in &cols {
@@ -723,7 +727,7 @@ impl Writer<'_> {
     /// `for mob in Mob`.
     pub(super) fn each_entities(&mut self, s: StructId, var: Option<LocalId>, body: &Block) {
         let def = &self.p.structs[s as usize];
-        let sname = def.name.clone();
+        let sname = self.struct_names[s as usize].clone();
         let keys = def.keys(&self.p.types);
         let all_writes = var.map_or_else(Vec::new, |v| key_writes(self.p, v, body));
         let mut removes_at = Vec::new();
@@ -795,23 +799,21 @@ impl Writer<'_> {
             }
         }
         let stop = breaks(self.p, body).then(|| self.temp());
-        let gs = groups(self.p, s);
+        let gs = self.group_tables(s);
         self.line("do");
         self.indent += 1;
         let tables: Vec<String> = gs.iter().map(|_| self.temp()).collect();
         let counts: Vec<String> = gs.iter().map(|_| self.temp()).collect();
         let typed: Vec<String> = tables.iter().map(|t| format!("{t}: {{any}}")).collect();
-        let reads: Vec<String> = gs
-            .iter()
-            .map(|(_, g)| format!("{sname}{}", super::field_access(g)))
-            .collect();
+        let reads: Vec<String> = gs.iter().map(|(_, g)| g.clone()).collect();
         self.line(&format!(
             "local {} = {}",
             typed.join(", "),
             reads.join(", ")
         ));
         let typed: Vec<String> = counts.iter().map(|t| format!("{t}: number")).collect();
-        let reads: Vec<String> = tables.iter().map(|t| format!("{t}.n")).collect();
+        let n = self.count_key(s);
+        let reads: Vec<String> = tables.iter().map(|t| format!("{t}.{n}")).collect();
         self.line(&format!(
             "local {} = {}",
             typed.join(", "),
@@ -981,7 +983,7 @@ impl Writer<'_> {
         let def = &self.p.structs[s as usize];
         let value_of = |k: &str| held.iter().find(|(x, _)| x == k).unwrap().1.clone();
         // The group: chosen here when the keys are written as constants.
-        let gs = groups(self.p, s);
+        let gs = self.group_tables(s);
         fn pick(
             def: &StructDef,
             types: &crate::types::Types,
@@ -992,8 +994,7 @@ impl Writer<'_> {
             bits: u32,
         ) -> String {
             if j == keys.len() {
-                let name = &gs.iter().find(|(b, _)| *b == bits).unwrap().1;
-                return format!("{}{}", def.name, super::field_access(name));
+                return gs.iter().find(|(b, _)| *b == bits).unwrap().1.clone();
             }
             let (f, ty, _) = &def.fields[keys[j] as usize];
             let v = value_of(f);
@@ -1024,9 +1025,10 @@ impl Writer<'_> {
         }
         let group = pick(def, &self.p.types, &keys, &gs, &value_of, 0, 0);
         let (g, at) = (self.temp(), self.temp());
+        let n = self.count_key(s);
         self.line(&format!("local {g} = {group}"));
-        self.line(&format!("local {at} = {g}.n + 1"));
-        self.line(&format!("{g}.n = {at}"));
+        self.line(&format!("local {at} = {g}.{n} + 1"));
+        self.line(&format!("{g}.{n} = {at}"));
         let mut lhs = Vec::new();
         let mut rhs = Vec::new();
         let mut optional_keys = Vec::new();
@@ -1079,12 +1081,22 @@ impl Writer<'_> {
         self.line("end");
     }
 
+    /// Each group of an entity struct and its table, `Mob.burning`.
+    fn group_tables(&self, s: StructId) -> Vec<(u32, String)> {
+        let own = &self.struct_names[s as usize];
+        groups(self.p, s)
+            .into_iter()
+            .map(|(bits, g)| (bits, format!("{own}{}", super::field_access(&g))))
+            .collect()
+    }
+
     /// `Mob.len()`: every group's count.
     pub(super) fn ent_len(&self, s: StructId) -> Val {
-        let sname = &self.p.structs[s as usize].name;
-        let parts: Vec<String> = groups(self.p, s)
+        let n = self.count_key(s);
+        let parts: Vec<String> = self
+            .group_tables(s)
             .iter()
-            .map(|(_, g)| format!("{sname}{}.n", super::field_access(g)))
+            .map(|(_, g)| format!("{g}.{n}"))
             .collect();
         if parts.len() == 1 {
             Val::atom(parts[0].clone())

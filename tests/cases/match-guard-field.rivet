@@ -1,0 +1,30 @@
+-- A `match` on a field whose arm calls something in its `if`: the case is
+-- read whole first, since the call could change the field.
+enum Prize {
+    Nothing
+    Coins(n: int)
+}
+
+struct Chest {
+    prize: Prize = .Nothing
+}
+
+let chest = Chest()
+
+fn lucky() -> bool {
+    chest.prize = .Coins(n: 50)
+    true
+}
+
+fn open() -> int {
+    match chest.prize {
+        Nothing => 0
+        Coins(n) if lucky() => n * 2
+        Coins(n) => n
+    }
+}
+
+print(open())
+chest.prize = .Coins(n: 4)
+print(open())
+print(open())

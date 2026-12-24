@@ -64,6 +64,40 @@ fn a_rivet_name_that_is_a_luau_keyword_is_renamed() {
     assert!(out.contains("local print_: number = 2"), "{out}");
 }
 
+/// The Luau Rivet writes keeps every name that begins with `rivet`, in any
+/// case, for itself (`luau::game_name`): so all its own at the top of a module
+/// must begin so, but for Luau's and Roblox's own, which no game name takes.
+#[test]
+fn every_name_of_the_runtime_begins_with_rivet() {
+    let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/runtime.rs"));
+    let mut other = Vec::new();
+    for text in source.unwrap().split("\npub const ").skip(1) {
+        // In a block of its own (`luau/wire.rs`).
+        if text.starts_with("WIRE:") {
+            continue;
+        }
+        let Some((_, luau)) = text.split_once("r#\"") else {
+            continue;
+        };
+        for line in luau.split("\"#").next().unwrap().lines() {
+            let line = line.strip_prefix("@native ").unwrap_or(line);
+            let Some(names) = line.strip_prefix("local ") else {
+                continue;
+            };
+            let names = names.strip_prefix("function ").unwrap_or(names);
+            for name in names.split(['=', '(']).next().unwrap().split(',') {
+                let name = name.split(':').next().unwrap().trim();
+                if !name.to_lowercase().starts_with("rivet")
+                    && !["Vector3", "warn", "task", "os"].contains(&name)
+                {
+                    other.push(name.to_string());
+                }
+            }
+        }
+    }
+    assert!(other.is_empty(), "{other:?}");
+}
+
 /// The file language.md's Studio plugin is shown as.
 const PLUGIN: &str = "tidy/main.rivet";
 
