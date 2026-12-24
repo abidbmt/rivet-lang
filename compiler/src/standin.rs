@@ -17,6 +17,7 @@ pub const SERVER: &str = include_str!("standin/server.luau");
 
 /// More of what a game calls: tweens, parts in a box, groups, stores.
 const CALLS: &str = include_str!("standin/calls.luau");
+const NEAR: &str = include_str!("standin/near.luau");
 const TRIG: &str = include_str!("standin/trig.luau");
 
 /// Each player's side of a test, and the network to it.
@@ -537,6 +538,7 @@ fn kind(ty: &ApiType) -> char {
 /// Writes the server's own files in `dir`.
 fn write_server(dir: &Path) -> std::io::Result<()> {
     std::fs::write(dir.join("server.luau"), SERVER)?;
+    std::fs::write(dir.join("near.luau"), NEAR)?;
     std::fs::write(dir.join("trig.luau"), TRIG)?;
     std::fs::write(dir.join("calls.luau"), CALLS)
 }

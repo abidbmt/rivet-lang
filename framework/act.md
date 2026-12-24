@@ -549,7 +549,6 @@ What happens then, with nothing to write:
 | A message is late or lost | It goes on at its speed, and eases over in a tenth of a second when it was wrong |
 | Nothing comes for longer | After 0.1 s it slows and stands, a vehicle after 0.35 s. More than 12 studs wrong afterwards, it is put right at once; a fast vehicle, more than a quarter of a second's way |
 | A machine or the server stands still | What moved on without it eases over; nobody jumps back |
-| Roblox tells a frame's length wrong, as in a window nobody sees | Nothing: each side goes by the time that passed |
 | Somebody gets in or out | They ease over from where they were drawn |
 | It dies, shoots, or stops | The state, the event and the place come in one frame |
 

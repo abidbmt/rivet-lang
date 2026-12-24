@@ -1,5 +1,10 @@
 # Input
 
+<!-- guide 130
+job: controls for keyboard, gamepad and touch, written once
+luau: `UserInputService` per device, ContextActionService
+-->
+
 A player swings with a mouse click, a gamepad's right trigger, or a button on a phone's screen. In Luau that is three pieces of code, and the server learns of each through a remote you write. In Rivet it is one `input struct`.
 
 ```rivet

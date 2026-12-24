@@ -7,7 +7,7 @@ use fighter.{Fighter, fight}
 use ground.{ground}
 use heron.{HERON}
 use numbers.{METRE}
-use pilot.{pilot}
+use pilot.{Driver, pilot}
 use pointing.{point_at}
 use rays.{meets}
 use rivet.act.{RATE}
@@ -175,7 +175,7 @@ fn gunnery(ben: Player, who: Who, far: number) -> number {
     let target = station(.Heron, 0, side: .East)
     let score = Score()
     let way = [-1]
-    let fighter = Fighter(number: number, home: -600, ahead: -600, stays: true)
+    let fighter = Fighter(number: number, driver: Driver(home: -600, ahead: -600), stays: true)
 
     if who == .Program {
         for place in 1..3 {
@@ -280,7 +280,7 @@ test("late: a machine that says it is behind, at 150 metres") {
 fn duck(ana: Player, dodges: bool) {
     let number = station(.Heron, -600)
     let target = station(.Heron, 0, side: .East)
-    let fighter = Fighter(number: number, home: -600, ahead: -600, stays: true)
+    let fighter = Fighter(number: number, driver: Driver(home: -600, ahead: -600), stays: true)
     let score = Score()
 
     for place in 1..3 {

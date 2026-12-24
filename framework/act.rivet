@@ -30,6 +30,10 @@ let MOST_BYTES = 940
 -- from.
 let HOLDS = 120
 
+-- A message goes on from a step that this divides, where its player holds one, and not from the last they
+-- hold: then few steps are gone on from, and the bytes for one player are the bytes for many.
+let SHARED = 4
+
 -- So often, in steps, does who only watches say what their side holds.
 let WATCHES = 4
 
@@ -80,8 +84,8 @@ let HARDLY = 0.02
 -- A blow comes so many steps later at the most, however far behind its player is.
 let LATEST = 30
 
--- A frame that was told so many seconds wrong was a pause.
-let PAUSE = 0.25
+-- The lengths of the frames may be so many seconds off the machine's clock, all together.
+let SLACK = 0.1
 
 fn steps_of(seconds: number) -> int {
     math.floor(seconds * RATE + 0.5)
@@ -93,24 +97,16 @@ pub struct RivetClock {
     part: number = 0
 }
 
--- How long a frame really took. Roblox tells it evenly, but not always truly: a machine whose window nobody
--- sees was told 1.8 seconds for each that passed. So a third of what is wrong by now is made up for in each
--- frame, and a pause is taken as it was.
+-- How long a frame took: as Roblox tells it, which is even, unless all it told is more than `SLACK` seconds off
+-- the machine's own clock. While a picture was taken it told 1.75 seconds for each that passed.
 pub struct RivetFrames {
     last: number? = nil
     wrong: number = 0
 
-    -- `told` is the length Roblox gives, `now` the machine's own clock.
     fn length(self, told: number, now: number) -> number {
-        let real = now - (self.last ?? now - told)
+        self.wrong += now - (self.last ?? now - told) - told
         self.last = now
-
-        if math.abs(real - told) > PAUSE {
-            return real
-        }
-
-        self.wrong += real - told
-        let part = math.max(self.wrong / 3, -told)
+        let part = math.max(self.wrong - math.clamp(self.wrong, -SLACK, SLACK), -told)
         self.wrong -= part
         told + part
     }
@@ -1306,45 +1302,62 @@ struct RivetViewer[N, O, E] {
     messages: int = 0
     count: int = 0
 
-    -- The things it was told of, and at which step first.
+    -- The things it was told of, and at which step first. `changed` is the last step at which one came or went.
     knows: [int: int] = [:]
+    changed: int = 0
     fresh: bool = true
     from_where: [Vector3] = []
     maybe: [(int, E)] = []
 
     -- The last step that this player's side says it holds all of.
     holds: int = -1
+
+    -- The last that they hold of those that SHARED divides.
+    shares: int = -1
     news: [RivetNews[N, O]] = []
     moving: [RivetNews[N, O]] = []
     gone: [int] = []
     said: [RivetSaid[E]] = []
 }
 
--- A row, and the thing's own to write after it. What it is in bytes is the same for everybody who goes
--- on from the same step, below the same row: written once.
+-- A row, and the thing's own to write after it. The step's news for everybody are numbered from 1, and
+-- what is one player's alone has no number.
 struct RivetNews[N, O] {
     row: RivetRow
     track: RivetTrack[N, O]
-    written: [int: buffer] = [:]
+    number: int = 0
 }
 
--- A message, from the parts that are written already.
-fn joined(parts: [buffer]) -> buffer {
-    var size = 0
+-- The step's news in bytes, for everybody who goes on from the same step: each is written once, after the
+-- one before it, and a message copies as many as follow each other at once.
+struct RivetSheet {
+    -- The step they go on from, or -1 where they are whole.
+    holds: int
+    bytes: buffer = buffer.create(1024)
+    size: int = 0
 
-    for part in parts {
-        size += buffer.len(part)
+    -- By a news' number: where its bytes are, and which row they go on from, since a row says how far its
+    -- thing's id is from the last one's.
+    starts: [int: int] = [:]
+    ends: [int: int] = [:]
+    lasts: [int: int] = [:]
+}
+
+fn first(bytes: buffer, size: int) -> buffer {
+    let part = buffer.create(size)
+    buffer.copy(part, 0, bytes, 0, size)
+    part
+}
+
+-- Bytes with room for so many more after the first `size`.
+fn with_room(bytes: buffer, size: int, more: int) -> buffer {
+    if size + more <= buffer.len(bytes) {
+        return bytes
     }
 
-    let all = buffer.create(size)
-    var at = 0
-
-    for part in parts {
-        buffer.copy(all, at, part)
-        at += buffer.len(part)
-    }
-
-    all
+    let wider = buffer.create(math.max(buffer.len(bytes) * 2, size + more))
+    buffer.copy(wider, 0, bytes, 0, size)
+    wider
 }
 
 -- The hosts that run, by name: their hands and beats go by it.
@@ -1407,6 +1420,14 @@ pub struct Host[N, O, K, H, E] {
     by_player: [Player: RivetViewer[N, O, E]] = [:]
     time: number = 0
     next_id: int = 1
+
+    -- The sheets, kept from step to step, how many this step uses, and the message that is being put together.
+    sheets: [RivetSheet] = []
+    used: int = 0
+    message: buffer = buffer.create(1024)
+
+    -- The row that the next one is written below: only its thing's id counts.
+    above: RivetRow = RivetRow(id: 0)
 
     -- A new thing: a player's, or with none one the server leads, through its `hands`.
     fn add(self, player: Player? = nil) -> Thing[N, O, K, H] {
@@ -1505,6 +1526,7 @@ pub struct Host[N, O, K, H, E] {
 
         for viewer in self.told[thing.id] ?? [] {
             viewer.knows.remove(thing.id)
+            viewer.changed = self.at.tick
             viewer.gone.push(thing.id)
         }
 
@@ -1590,7 +1612,12 @@ pub struct Host[N, O, K, H, E] {
         }
 
         if behind < 255 and heard.tick - behind <= now {
-            viewer.holds = math.max(viewer.holds, heard.tick - behind)
+            let holds = heard.tick - behind
+            viewer.holds = math.max(viewer.holds, holds)
+
+            if holds % SHARED == 0 {
+                viewer.shares = math.max(viewer.shares, holds)
+            }
         }
 
         for (i, sample) in heard.samples.enumerate() {
@@ -1712,6 +1739,19 @@ pub struct Host[N, O, K, H, E] {
     fn collect(self) {
         let tick = self.at.tick
         let rules = self.rules
+        var number = 0
+        self.used = 0
+
+        -- What an error kept from being sent isn't on this step's sheets.
+        for viewer in self.viewers {
+            for one in viewer.news {
+                one.number = 0
+            }
+
+            for one in viewer.moving {
+                one.number = 0
+            }
+        }
 
         each(self.stopped, self.at.all, |thing| thing.id, |thing| {
             let track = thing.track
@@ -1820,26 +1860,33 @@ pub struct Host[N, O, K, H, E] {
 
             -- One row for everybody but its own player.
             track.goes_on = not track.steady and track.streak >= 3
-            let news = RivetNews(row: RivetRow(id: thing.id, near: with_near, goes_on: track.goes_on), track: track)
+            number += 1
+            let row = RivetRow(id: thing.id, near: with_near, goes_on: track.goes_on)
+            let news = RivetNews(row: row, track: track, number: number)
 
             if turned {
-                news.row.player = id_of(thing.player)
-                news.row.led = thing.led
+                row.player = id_of(thing.player)
+                row.led = thing.led
             }
 
             if moves and with_near {
-                self.say_moves(news.row, thing, track.steady or track.goes_on)
+                self.say_moves(row, thing, track.steady or track.goes_on)
             }
 
             for viewer in self.told[thing.id] ?? [] {
                 let theirs = thing.player == viewer.player
 
                 if with_near or theirs {
-                    let row = if theirs { row_of(thing, true, with_near, with_own) } else { news.row }
-                    row.player = news.row.player
-                    row.led = news.row.led
                     let which = if track.steady { viewer.moving } else { viewer.news }
-                    which.push(if theirs { RivetNews(row: row, track: track) } else { news })
+
+                    if theirs {
+                        let own_row = row_of(thing, true, with_near, with_own)
+                        own_row.player = row.player
+                        own_row.led = row.led
+                        which.push(RivetNews(row: own_row, track: track))
+                    } else {
+                        which.push(news)
+                    }
                 }
             }
 
@@ -1976,10 +2023,12 @@ pub struct Host[N, O, K, H, E] {
                 }
 
                 viewer.knows[thing.id] = self.at.tick
+                viewer.changed = self.at.tick
                 self.told[thing.id]?.push(viewer)
                 viewer.news.push(RivetNews(row: row, track: thing.track))
             } else if known and not near {
                 viewer.knows.remove(thing.id)
+                viewer.changed = self.at.tick
                 viewer.gone.push(thing.id)
                 self.told[thing.id] = (self.told[thing.id] ?? []).filter(|other| other != viewer)
             }
@@ -2001,7 +2050,9 @@ pub struct Host[N, O, K, H, E] {
     fn send(self, viewer: RivetViewer[N, O, E]) {
         let tick = self.at.tick
         let even = tick % 2 == 0
-        let holds = if viewer.holds >= 0 and tick - viewer.holds <= HOLDS { viewer.holds } else { -1 }
+        let newest = if viewer.holds >= 0 and tick - viewer.holds <= HOLDS { viewer.holds } else { -1 }
+        let shares = viewer.shares >= 0 and tick - viewer.shares <= HOLDS and newest - viewer.shares < SHARED * 2
+        let holds = if shares { viewer.shares } else { newest }
 
         let head = RivetHead(
             tick: tick,
@@ -2018,15 +2069,9 @@ pub struct Host[N, O, K, H, E] {
         if news {
             viewer.count += 1
             head.count = viewer.count
-            let parts = [self.head_of(head)]
-            var last = 0
-
-            for one in viewer.news {
-                parts.push(self.bytes_of(viewer, one, holds, last))
-                last = one.row.id
-            }
-
-            self.show(viewer.player, joined(parts))
+            let start = self.put_head(head)
+            let size = self.put_rows(viewer, viewer.news, holds, start, math.huge)
+            self.show(viewer.player, first(self.message, size))
 
             viewer.news = []
             viewer.gone = []
@@ -2044,61 +2089,122 @@ pub struct Host[N, O, K, H, E] {
         let moving = viewer.moving
         viewer.moving = []
         viewer.margin = UNHEARD
-        let start = self.head_of(head)
-        var parts = [start]
-        var size = buffer.len(start)
+        let start = self.put_head(head)
+        let size = self.put_rows(viewer, moving, holds, start, MOST_BYTES)
+        self.newest(viewer.player, first(self.message, size))
+    }
+
+    -- Begins a message, and gives its size so far.
+    fn put_head(self, head: RivetHead[E]) -> int {
+        let sends = self.rules.head_sends
+        let written = sends.taken(sends.write(0, head, nil))
+        self.message = with_room(self.message, 0, buffer.len(written))
+        buffer.copy(self.message, 0, written)
+        buffer.len(written)
+    }
+
+    -- Puts these news after the message's head, and gives its size then. A message that would get longer than
+    -- `most` is sent, and the next one begins with the same head.
+    fn put_rows(self, viewer: RivetViewer[N, O, E], all: [RivetNews[N, O]], holds: int, head: int, most: number) -> int {
+        let known = self.sheet_of(holds)
+        let whole = self.sheet_of(-1)
+        let knows_all = holds >= viewer.changed
+        var size = head
         var last = 0
 
-        for one in moving {
-            var part = self.bytes_of(viewer, one, holds, last)
+        -- What is still to be copied: one stretch of one sheet.
+        var sheet = known
+        var from = 0
+        var to = 0
 
-            if size + buffer.len(part) > MOST_BYTES and parts.len() > 1 {
-                self.newest(viewer.player, joined(parts))
-                parts = [start]
-                size = buffer.len(start)
-                part = self.bytes_of(viewer, one, holds, 0)
+        for one in all {
+            let id = one.row.id
+            let knows = knows_all or holds >= (viewer.knows[id] ?? holds + 1)
+            let its = if knows and (not one.row.own or one.track.past_own.at(holds) != nil) { known } else { whole }
+
+            if one.number == 0 or its.lasts[one.number] != last {
+                self.write_news(its, one, last)
             }
 
-            parts.push(part)
-            size += buffer.len(part)
-            last = one.row.id
+            var start = its.starts[one.number]!
+            var end = its.ends[one.number]!
+
+            if size + to - from + end - start > most and size + to - from > head {
+                self.newest(viewer.player, first(self.message, self.put(size, sheet, from, to)))
+                size = head
+                from = 0
+                to = 0
+                self.write_news(its, one, 0)
+                start = its.starts[one.number]!
+                end = its.ends[one.number]!
+            }
+
+            if start == to and its == sheet {
+                to = end
+            } else {
+                size = self.put(size, sheet, from, to)
+                sheet = its
+                from = start
+                to = end
+            }
+
+            last = id
         }
 
-        self.newest(viewer.player, joined(parts))
+        self.put(size, sheet, from, to)
     }
 
-    fn head_of(self, head: RivetHead[E]) -> buffer {
-        let sends = self.rules.head_sends
-        sends.taken(sends.write(0, head, nil))
-    }
-
-    -- What a message says of a thing: from what this player's side holds of it, or whole where it holds
-    -- nothing yet.
-    fn bytes_of(self, viewer: RivetViewer[N, O, E], news: RivetNews[N, O], holds: int, last: int) -> buffer {
-        let (row, track, rules) = (news.row, news.track, self.rules)
-        let knows = holds >= 0 and holds >= (viewer.knows[row.id] ?? holds + 1) and (not row.own or track.past_own.at(holds) != nil)
-        let from = if knows { holds + 1 } else { 0 }
-
-        let key = from * 0x1000000 + last
-
-        if let written = news.written[key] {
-            return written
+    fn put(self, size: int, sheet: RivetSheet, from: int, to: int) -> int {
+        if to > from {
+            self.message = with_room(self.message, size, to - from)
+            buffer.copy(self.message, size, sheet.bytes, from, to - from)
         }
 
-        row.whole = not knows
-        var at = rules.row_sends.write(0, row, RivetRow(id: last))
+        size + to - from
+    }
+
+    -- This step's sheet for those who hold all of a step, or for what is told whole.
+    fn sheet_of(self, holds: int) -> RivetSheet {
+        for i in 1..self.used {
+            if self.sheets[i].holds == holds {
+                return self.sheets[i]
+            }
+        }
+
+        self.used += 1
+
+        if self.used > self.sheets.len() {
+            self.sheets.push(RivetSheet(holds: holds))
+        }
+
+        let sheet = self.sheets[self.used]
+        sheet.holds = holds
+        sheet.size = 0
+        sheet.lasts.clear()
+        sheet
+    }
+
+    -- Writes a thing's news at a sheet's end, below the row of the thing `last`.
+    fn write_news(self, sheet: RivetSheet, news: RivetNews[N, O], last: int) {
+        let (row, track, rules, holds) = (news.row, news.track, self.rules, sheet.holds)
+        row.whole = holds < 0
+        self.above.id = last
+        var at = rules.row_sends.write(0, row, self.above)
 
         if row.near {
-            at = rules.near_sends.write(at, track.near, if knows { track.past_near.at(holds) } else { nil })
+            at = rules.near_sends.write(at, track.near, if holds >= 0 { track.past_near.at(holds) } else { nil })
         }
 
         if row.own {
-            at = rules.own_sends.write(at, track.own!, if knows { track.past_own.at(holds) } else { nil })
+            at = rules.own_sends.write(at, track.own!, if holds >= 0 { track.past_own.at(holds) } else { nil })
         }
 
-        let written = rules.row_sends.taken(at)
-        news.written[key] = written
-        written
+        sheet.bytes = with_room(sheet.bytes, sheet.size, at)
+        rules.row_sends.put(at, sheet.bytes, sheet.size)
+        sheet.starts[news.number] = sheet.size
+        sheet.size += at
+        sheet.ends[news.number] = sheet.size
+        sheet.lasts[news.number] = last
     }
 
     -- Runs it on Roblox: a step 60 times a second, for every player who can play.

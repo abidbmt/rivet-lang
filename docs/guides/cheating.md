@@ -1,5 +1,10 @@
 # Cheaters
 
+<!-- guide 25
+job: what a changed machine can send and read, what Rivet stops by itself, and the five things you decide
+luau: checks by hand in every handler, and an anti-cheat script on the client
+-->
+
 A player's computer runs your client, and its owner can change it. A changed machine sends any call, with any values, whenever it likes. It also reads all that the server sends it, drawn or not. So there are two questions: what does the server do with what it hears, and what does it tell?
 
 Rivet answers part of this for every game. Five questions are left that only you can answer.

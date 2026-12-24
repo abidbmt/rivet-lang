@@ -1309,11 +1309,19 @@ test("her clock goes by the time that passed, also when Roblox tells her frames 
     }
 
     -- With the frames as they were told she was put 28 steps back, again and again.
-    expect(worst < 6)
+    expect(worst < 8)
 
     -- Her machine stands still for three seconds, and the next frame is told as a tenth of one.
     let pause = worst_step(ana, 1, |n| if n > 300 and n < 480 { nil } else if n == 480 { 0.1 } else { 1 / 60 })
     let true_pause = worst_step(ana, 1, |n| if n > 300 and n < 480 { nil } else if n == 480 { 3 } else { 1 / 60 })
     print("after a pause that was told wrong {pause} steps off, and {true_pause} after one told right")
     expect(pause == true_pause)
+
+    -- Told right, they stay as told, however unevenly the machine's clock is read.
+    let frames = RivetFrames()
+    let random = Random.new(1)
+
+    for n in 1..600 {
+        expect(frames.length(1 / 60, n / 60 + random.NextNumber(-0.02, 0.02)) == 1 / 60)
+    }
 }

@@ -1,6 +1,7 @@
 """Plants one mistake at a time in framework/act.rivet, and says which test finds it.
 
-    python3 tests/act-at-once/library_mistakes.py [numbers]    # all of them: about 3 minutes
+    python3 tests/act-at-once/library_mistakes.py [numbers]    # all of them: about 10 minutes
+    python3 tests/act-at-once/library_mistakes.py --lines      # only whether the library has each one's line
 
 Each is tried on the library's own tests (`edges`), the programs that must stop (`stops`), the faults it
 once had (`../act-attack/short`), the page's game (`dash`), then the fight at 150 ms with 2% lost, until
@@ -103,13 +104,13 @@ MISTAKES = [
     ('an early step, by its old case','rules.near_blends.blend(thing.near, before, -self.left)','rules.near_blends.blend(before, thing.near, 1 + self.left)'),
     ('a blow in their past','        self.tick + of.track.lag\n','        self.tick\n'),
     ('others as they are now','        while i > 1 and track.ticks[i] > tick {','        while false {'),
-    ('told from what the screen never had','        let knows = holds >= 0 and holds >= (viewer.knows[row.id] ?? holds + 1) and','        let knows = holds >= 0 and'),
+    ('told from what the screen never had','let knows = knows_all or holds >= (viewer.knows[id] ?? holds + 1)','let knows = true'),
     ('all of a step held too early','if self.tallied == self.moving_all and self.tally_count == self.count {','if self.tally_count == self.count {'),
-    ('the second message of a step goes on from the first','                part = self.bytes_of(viewer, one, holds, 0)','                part = self.bytes_of(viewer, one, holds, last)'),
+    ('the second message of a step goes on from the first','self.write_news(its, one, 0)','self.write_news(its, one, last)'),
     ('gone, and there again','if not thing.gone and self.at.by_id[thing.id] == nil {','if self.at.by_id[thing.id] == nil {'),
     ('there as it was before it was hers','if not thing.gone and self.at.by_id[thing.id] == nil {','if not thing.gone {'),
     ('a step held before what is never lost','if self.tallied == self.moving_all and self.tally_count == self.count {','if self.tallied == self.moving_all {'),
-    ('nobody says what they hold','            viewer.holds = math.max(viewer.holds, heard.tick - behind)\n',''),
+    ('nobody says what they hold','            viewer.holds = math.max(viewer.holds, holds)\n',''),
     ('who only watches says nothing','                    self.say_hands([])\n','                    let _ = self.watched\n'),
     ('what was told is taken as it is rounded','self.rules.own_sends.filled(told, mine)','told'),
     ('what messages still go on from is thrown away','self.ticks[2] <= since','self.ticks[2] <= since + HOLDS'),
@@ -119,8 +120,8 @@ MISTAKES = [
     ('a frozen machine holds what comes','if self.holds < 0 or ago < 0 or ago > 255 { 255 }','if self.holds < 0 or ago > 255 { 255 }'),
     ('what stopped halfway is never told','            let turned = track.turned\n            track.turned = true\n','            let turned = track.turned\n'),
     ('presses before the first message kept','            self.drop_presses()\n            return','            return'),
-    ('frames as long as Roblox tells them','self.wrong / 3','0'),
-    ('a pause as long as Roblox tells it','if math.abs(real - told) > PAUSE {','if false {'),
+    ('frames as long as Roblox tells them','self.wrong - math.clamp(self.wrong, -SLACK, SLACK)','0'),
+    ('frames as uneven as the clock is read','let SLACK = 0.1','let SLACK = 0'),
     ('who stopped at the first look is never seen','(asks or self.stopped.len() > 0) and','asks and'),
     ('told of before its row is made','            if near and not known {\n','            if near and not known {\n                viewer.knows[thing.id] = self.at.tick\n'),
 ]
@@ -165,10 +166,12 @@ def one(number):
     return False
 
 
-numbers = [int(n) for n in sys.argv[1:]] or range(len(MISTAKES))
+numbers = [int(n) for n in sys.argv[1:] if n != '--lines'] or range(len(MISTAKES))
 for number in numbers:
     if MISTAKES[number][1] not in LIBRARY:
-        sys.exit(f'the library no longer has the line of {MISTAKES[number][0]}')
+        sys.exit(f'framework/act.rivet no longer has the line of the mistake `{MISTAKES[number][0]}`: point {__file__} to where it is now')
+if '--lines' in sys.argv:
+    sys.exit()
 with ThreadPoolExecutor(3) as pool:
     found = list(pool.map(one, numbers))
 print(f'{sum(found)} of {len(found)} found')
