@@ -1,0 +1,747 @@
+-- A rifle in somebody's hands: how it lies in them, the trigger, the kick and the magazine. One step of it, the
+-- same on every side of a `rivet.act` game. How to use it: docs/guides/soldier.md.
+--
+-- It trails the view, breathes, walks and kicks, and the bullets leave along the barrel, so the same few functions
+-- move the gun a player sees and the shot the server judges. A turn is (up, left, roll left) in degrees, a move
+-- (right, up, back) in studs. Who holds it is a `Walker` of `rivet.walk`.
+
+use rivet.act.{Later, Press, RATE, Since}
+use rivet.bullet.{Cartridge, reach}
+use rivet.spring.{Spring, settled}
+use rivet.walk.{Cover, Limits, Walker, WalkHands, Walking, ahead_of, right_of}
+
+let METRE = 1 / 0.28        -- studs
+let DT = 1 / RATE
+let TAU = 2 * math.pi
+
+-- How far up and down anybody looks, in radians.
+pub let STEEP = 1.4
+
+-- How the gun lies in the hands. The bullets leave along the barrel, so what moves it moves them.
+pub struct Aiming {
+    -- How fast it comes to the eye, rested, and how much of that a spent soldier loses.
+    raise: number = 15
+    raise_tired: number = 4
+
+    -- The breath and the arms, in degrees, for a rested soldier who stands. The rest are shares of it.
+    breath: number = 0.12
+    arms: number = 0.11
+    crouched: number = 0.55
+    tired: number = 5
+    walking: number = 1.4
+    shaken: number = 3.2
+    held: number = 0.4
+    hip: number = 1.6
+
+    hold_breath_for: number = 6
+    breath_back_in: number = 5
+
+    -- The gun arrives after the view does.
+    lag: number = 1
+    stride: number = 1
+    on_sight: number = 0.3
+
+    -- A bullet that passes within so many metres shakes the arms, by this much, for so long.
+    passes_within: number = 1.6
+    shaken_by: number = 0.4
+    calm_in: number = 2.5
+    flinch: number = 26
+}
+
+-- The carbine, measured against an M4 with M855.
+pub struct Shooting {
+    rounds: int = 30
+    spare: int = 6
+    per_minute: number = 800
+
+    cartridge: Cartridge = Cartridge()
+
+    -- The metres at which a bullet meets the sight's dot.
+    zero: number = 100
+
+    -- One sigma of rifle and ammunition, in degrees.
+    stray: number = 0.017
+
+    -- Degrees a second that one round gives the body behind the gun, and what makes it more or less.
+    climb: number = 28.3
+    climb_back: number = 8
+    climb_crouched: number = 0.72
+    climb_walking: number = 1.2
+    to_right: number = 0.3
+    luck_up: number = 0.16
+    luck_side: number = 0.2
+    wander_up: number = 0.32
+    wander_side: number = 0.45
+
+    -- What the view never gives back, in degrees a round.
+    lasting: number = 0.07
+
+    -- The kick of the gun in the hands, at the hip and on the sight.
+    kick_hip: number = 96
+    kick_sight: number = 52
+}
+
+-- What a gun measures: places against its own middle in studs, turns (up, left, roll left) in degrees, and the
+-- seconds its hands take. These are the carbine's.
+pub struct Gun {
+    -- The glass of the sight, where the bullets leave, and the shoulder it turns about.
+    lens: Vector3 = Vector3(0, 0.789, -0.164)
+    muzzle: Vector3 = Vector3(0, 0.545, -2.42)
+    shoulder: Vector3 = Vector3(0, 0.45, 1.15)
+
+    -- Where the eye is at the hip, and how far behind the glass on the sight.
+    hip: Vector3 = Vector3(-0.4, 1.1, 0.52)
+    hip_turn: Vector3 = Vector3(-0.5, 0.8, 0)
+    behind_lens: number = 0.74
+
+    -- Lowered, to run and to climb.
+    low_turn: Vector3 = Vector3(-13, 24, 12)
+    low_move: Vector3 = Vector3(-0.1, -0.1, 0.06)
+
+    -- Held up across the chest, where a wall leaves no room for it.
+    up_turn: Vector3 = Vector3(90, 35, 0)
+    up_move: Vector3 = Vector3(0.3, -1.6, -0.7)
+
+    -- How far ahead of the eye the muzzle is at the hip, and how long the gun is from a shoulder that gives way.
+    reaches: number = 3.4
+    long: number = 3.57
+    room: number = 3.95
+
+    raises_in: number = 0.72
+
+    -- When the old magazine is out, when the new one is in and when the hands are back, each from the one before.
+    -- After the last round the bolt has to go home too.
+    out_in: number = 0.60
+    in_in: number = 1.38
+    back_in: number = 0.34
+    empty_out_in: number = 0.73
+    empty_in_in: number = 1.37
+    empty_home_in: number = 0.49
+    empty_back_in: number = 0.29
+
+    -- From the magazine in the hand to it in again and the hands back, for a look.
+    look_in: number = 1.9
+}
+
+-- All that a game sets of a soldier's body and rifle.
+pub struct Handling {
+    walking: Walking = Walking()
+    aiming: Aiming = Aiming()
+    shooting: Shooting = Shooting()
+    gun: Gun = Gun()
+}
+
+-- What the hands do with the gun.
+pub enum Grip {
+    Raising
+    Ready
+    Reloading(empty: bool)
+
+    -- The magazine is out, to see how full it is, and goes back in.
+    Looking
+}
+
+-- What everybody is told of the arms.
+pub struct Arms {
+    grip: Grip = .Raising
+    since: Since = Since()
+
+    -- The gun is carried low, for a run.
+    low: bool = false
+
+    -- 0 to 1: how shaken they are, by a hit or a bullet that passed.
+    @sent(nearest: 0.01)
+    shaken: number = 0
+
+    fn go(self, to: Grip) {
+        self.grip = to
+        self.since.start()
+    }
+}
+
+-- How the gun lies in the hands. A turn is (up, left, roll left) in degrees. Both sides work the springs out,
+-- and what was apart comes together by itself, so nobody is told of them.
+pub struct Hold {
+    -- X on the sight, Y lowered to run or climb, each 0 to 1; Z the degrees a wall ahead pushes it down.
+    -- It follows `raise`, so that the arms never start all at once.
+    @sent(never)
+    carry: Spring = Spring()
+
+    @sent(never)
+    raise: Spring = Spring()
+
+    @sent(never)
+    lag: Spring = Spring()
+
+    @sent(never)
+    lean: Spring = Spring()
+
+    @sent(never)
+    jar: Spring = Spring()
+
+    @sent(never)
+    kick: Spring = Spring()
+
+    -- What the shots did to the view: what comes back, and what stays, as (left, up).
+    @sent(never)
+    climb: Spring = Spring()
+
+    @sent(nearest: 0.005)
+    rest: Vector3 = Vector3.zero
+
+    -- Where the hands looked in the last step, (yaw, pitch) in degrees, and how fast they turned.
+    @sent(never)
+    looked: Vector3? = nil
+
+    @sent(never)
+    turning: Vector3 = Vector3.zero
+
+    -- How far on the breath and the arms are in their slow waves.
+    @sent(nearest: 0.002)
+    breath: number = 0
+
+    @sent(nearest: 0.002)
+    drift: number = 0
+
+    -- Each from 0 to 1: how still the held breath made it, and the air left.
+    @sent(never)
+    still: number = 0
+
+    @sent(nearest: 0.01)
+    air: number = 1
+}
+
+-- What the hands ask of the gun.
+pub struct RifleHands {
+    trigger: bool = false
+    fire: Press = Press(keep: 0.15)
+    reload: Press = Press()
+
+    -- The reload key still held when the magazine comes out: the player wants to see it.
+    look: bool = false
+    switch: Press = Press()
+}
+
+-- What the rifle did in a step, for the game to tell and to let fly.
+pub enum Did {
+    Nothing
+    Fired(from: Vector3, way: Vector3)
+    Dry
+    Switched
+}
+
+-- What only its own player knows of a rifle.
+pub struct Rifle {
+    hold: Hold = Hold()
+
+    -- Every round in the gun, the one in the chamber too, and in each spare magazine.
+    rounds: int = 31
+    chambered: bool = true
+    spare: [int] = []
+
+    -- One round for each pull of the trigger, or as long as it is held.
+    single: bool = true
+
+    -- Rounds fired in this life, and the seconds until the bolt is back.
+    shots: int = 0
+
+    @sent(nearest: 0.001)
+    next: number = 0
+
+    -- Bullets that hit or passed, each to be felt at its step.
+    blows: Later[int] = Later()
+
+    -- A full one, with its spare magazines.
+    fn full(shooting: Shooting) -> Rifle {
+        let spare: [int] = []
+
+        for _ in 1..shooting.spare {
+            spare.push(shooting.rounds)
+        }
+
+        Rifle(rounds: shooting.rounds + 1, spare: spare)
+    }
+
+    fn change(self, arms: Arms, hands: RifleHands, gun: Gun, empty: bool) {
+        let (part, first) = if empty {
+            arms.since.phase(gun.empty_out_in, gun.empty_in_in, gun.empty_home_in, gun.empty_back_in)
+        } else {
+            arms.since.phase(gun.out_in, gun.in_in, gun.back_in)
+        }
+
+        if not first {
+            return
+        }
+
+        -- The round in the chamber stays there.
+        let chamber = if self.chambered { 1 } else { 0 }
+        self.spare.sort(|a, b| a < b)
+        let fullest = if self.spare.len() > 0 { self.spare[self.spare.len()] } else { 0 }
+
+        if part == 2 and not empty and (hands.look or fullest <= self.rounds - chamber) {
+            -- The player wants to see it, or none in the pouches holds more: it goes back in.
+            arms.go(.Looking)
+        } else if part == 2 {
+            -- The old magazine goes back in its pouch with what it holds.
+            if self.rounds > chamber {
+                self.spare.push(self.rounds - chamber)
+            }
+
+            self.rounds = chamber
+            self.jar(Vector3(-3, 1.5, 3))
+        } else if part == 3 {
+            -- The fullest one goes in.
+            self.rounds += self.spare.pop() ?? 0
+            self.jar(Vector3(7, -1.5, -4))
+        } else if part == 4 and empty {
+            self.chambered = true
+            self.jar(Vector3(-4, 0, 2))
+        } else if part >= 4 {
+            arms.go(.Ready)
+        }
+    }
+
+    -- A blow to the arms: a landing, a step, a bullet that passes. (up, left, roll left) in degrees a second.
+    fn jar(self, blow: Vector3) {
+        self.hold.jar.speed += blow
+    }
+
+    -- How full the magazine is, 0 to 1, and how many more have something in them: what a hand can feel.
+    fn feels(self, shooting: Shooting) -> (number, int) {
+        let chamber = if self.chambered { 1 } else { 0 }
+        ((self.rounds - chamber) / shooting.rounds, self.spare.filter(|rounds| rounds > 0).len())
+    }
+}
+
+-- One step, after the body's own. `seed` is the thing's id, and `tick` the step's.
+pub fn handle[G: Cover](
+    rifle: Rifle,
+    ground: G,
+    body: Walker,
+    arms: Arms,
+    walk: WalkHands,
+    hands: RifleHands,
+    how: Handling,
+    limits: Limits,
+    seed: int,
+    tick: int,
+) -> Did {
+    let Limits(may) = limits
+    let Handling(walking, aiming, gun) = how
+    rifle.next -= DT
+    arms.low = may == .All and body.climb == nil and body.runs(walk, limits)
+    arms.shaken = math.max(arms.shaken - DT / aiming.calm_in, 0)
+
+    for _ in rifle.blows.take(tick) {
+        let side = if rifle.hold.drift % 2 < 1 { 1 } else { -1 }
+        arms.shaken = math.min(arms.shaken + aiming.shaken_by, 1)
+        rifle.jar(Vector3(1, 0.6 * side, side) * aiming.flinch)
+    }
+
+    rifle.hold = carried(ground, body, arms, rifle.hold, walk, how, limits, DT, step: true)
+
+    -- The body behind the gun is pushed round and up, and the look with it.
+    if walk.there {
+        let pushed = rifle.hold.climb.at + rifle.hold.rest
+        body.yaw = walk.yaw + math.rad(pushed.X)
+        body.pitch = math.clamp(walk.pitch + math.rad(pushed.Y), -STEEP, STEEP)
+    }
+
+    -- Each foot that comes down is felt in the hands.
+    let stood = body.stride * 2
+    let fast = body.velocity.Magnitude / METRE
+    let gone = fast * DT / walking.pace(fast, body.crouch) * 2
+
+    if stood // 1 > (stood - gone) // 1 {
+        let side = if stood // 1 % 2 == 0 { 1 } else { -1 }
+        rifle.jar(Vector3(-9, 3 * side, 7 * side) * math.min(rifle.hold.lean.at.Magnitude, 1.5) * aiming.stride)
+    }
+
+    let free = body.climb == nil and may != .Nothing
+    var did: Did = .Nothing
+
+    match arms.grip {
+        Raising => {
+            if arms.since.age() >= gun.raises_in {
+                arms.go(.Ready)
+            }
+        }
+        Reloading(empty) => rifle.change(arms, hands, gun, empty)
+        Looking => {
+            if arms.since.age() >= gun.look_in {
+                arms.go(.Ready)
+            }
+        }
+        Ready => {
+            if hands.switch.take() {
+                rifle.single = not rifle.single
+                rifle.jar(Vector3(1.5, 2, -4))
+                did = .Switched
+            }
+
+            -- With a round in the chamber the magazine can always come out, if only to see what it holds.
+            if hands.reload.take() and (rifle.chambered or rifle.spare.len() > 0) and free {
+                arms.go(.Reloading(empty: not rifle.chambered))
+            } else if rifle.rounds == 0 {
+                if hands.fire.take() {
+                    did = .Dry
+                }
+            } else if (hands.trigger and not rifle.single or hands.fire.waits()) and rifle.next <= 1e-6 and rifle.hold.carry.at.Y < 0.3 and free and may == .All {
+                let _ = hands.fire.take()
+                rifle.next += 60 / how.shooting.per_minute
+                let (from, way) = fire(rifle, ground, body, arms, how, limits.tired, seed)
+                did = .Fired(from, way)
+            }
+        }
+    }
+
+    rifle.next = math.max(rifle.next, 0)
+    did
+}
+
+-- How long a plain change of magazine takes, and how long until the gun is up, in seconds. How shaken they are is
+-- told only every so many steps.
+let CHANGES_IN = 2.9
+let UP_IN = 0.35
+let CALMS = 20
+
+-- The same for somebody no player looks through: the trigger, the rounds and the time are a player's, and the springs
+-- that only a player's own screen shows are left out. Two hundred of them fit in a step.
+pub fn handle_plainly[G: Cover](
+    rifle: Rifle,
+    ground: G,
+    body: Walker,
+    arms: Arms,
+    walk: WalkHands,
+    hands: RifleHands,
+    how: Handling,
+    limits: Limits,
+    seed: int,
+    tick: int,
+) -> Did {
+    let calm_in = how.aiming.calm_in
+    let free = limits.may != .Nothing and body.climb == nil
+
+    if rifle.next > 0 {
+        rifle.next = math.max(rifle.next - DT, 0)
+    }
+
+    let blows = rifle.blows.take(tick).len()
+    let calms = arms.shaken > 0 and tick % CALMS == seed % CALMS
+
+    if calms or blows > 0 {
+        let less = if calms { CALMS * DT / calm_in } else { 0 }
+        arms.shaken = math.min(math.max(arms.shaken - less, 0) + how.aiming.shaken_by * blows, 1)
+    }
+
+    if walk.there and free {
+        body.yaw = walk.yaw
+        body.pitch = math.clamp(walk.pitch, -STEEP, STEEP)
+    }
+
+    let up = rifle.hold.carry.at.X
+    let to = if walk.aim and arms.grip == .Ready { 1 } else { 0 }
+
+    if up != to {
+        rifle.hold.carry.at = Vector3(math.clamp(up + math.sign(to - up) * DT / UP_IN, 0, 1), 0, 0)
+    }
+
+    match arms.grip {
+        Raising | Looking => {
+            if arms.since.age() >= how.gun.raises_in {
+                arms.go(.Ready)
+            }
+        }
+        Reloading(_) => {
+            if arms.since.age() >= CHANGES_IN {
+                rifle.rounds = rifle.spare.pop() ?? 0
+                rifle.chambered = rifle.rounds > 0
+                arms.go(.Ready)
+            }
+        }
+        Ready => {
+            if hands.reload.take() and rifle.spare.len() > 0 {
+                arms.go(.Reloading(empty: not rifle.chambered))
+            } else if hands.fire.waits() and rifle.next <= 0 and rifle.rounds > 0 and free and limits.may == .All {
+                let _ = hands.fire.take()
+                let (from, way) = fire_plainly(rifle, ground, body, arms, how, seed, tick)
+                return .Fired(from, way)
+            }
+        }
+    }
+
+    Did.Nothing
+}
+
+fn fire_plainly[G: Cover](rifle: Rifle, ground: G, body: Walker, arms: Arms, how: Handling, seed: int, tick: int) -> (Vector3, Vector3) {
+    rifle.next = 60 / how.shooting.per_minute
+    rifle.rounds -= 1
+    rifle.chambered = rifle.rounds > 0
+    rifle.shots += 1
+
+    -- What a rested man's breath, arms and rifle do to a shot, as one throw: more on the move and after a scare.
+    let luck = Random.new(tick * 64 + seed)
+    let speed = body.velocity.Magnitude / METRE / how.walking.walk_speed
+    let wide = (0.13 + 0.5 * math.min(speed, 1) + 0.6 * arms.shaken) * math.lerp(1, 0.6, body.crouch)
+    let far = math.rad(wide * math.sqrt(-2 * math.log(1 - luck.NextNumber())))
+    let round = luck.NextNumber(0, TAU)
+    let eye = body.eye(body.feet(how.walking), body.lean, how.walking)
+    let flat = math.cos(body.pitch)
+    let look = ahead_of(body.yaw) * flat + Vector3(0, math.sin(body.pitch), 0)
+    let way = (look + right_of(body.yaw) * (math.cos(round) * far) + Vector3(0, math.sin(round) * far, 0)).Unit
+    let muzzle = eye + look * (0.8 * METRE) - Vector3(0, 0.1 * METRE, 0)
+    (if ground.free(eye, muzzle) >= 1 { muzzle } else { eye }, way)
+}
+
+-- Where a round leaves the gun, and which way.
+fn fire[G: Cover](rifle: Rifle, ground: G, body: Walker, arms: Arms, how: Handling, tired: number, seed: int) -> (Vector3, Vector3) {
+    rifle.rounds -= 1
+    rifle.chambered = rifle.rounds > 0
+    rifle.shots += 1
+
+    let eye = eye_frame(body, rifle.hold, body.feet(how.walking), body.yaw, body.pitch, how.walking)
+    let gun = gun_at(eye, body, arms, rifle.hold, tired, how)
+    let muzzle = gun * how.gun.muzzle
+    let from = if ground.free(eye.Position, muzzle) >= 1 { muzzle } else { eye.Position }
+    let way = barrel(gun, seed, rifle.shots, how)
+    kicked(rifle.hold, body, how.shooting, seed, rifle.shots)
+    (from, way)
+}
+
+fn turned(turn: Vector3) -> CFrame {
+    CFrame.fromOrientation(math.rad(turn.X), math.rad(turn.Y), math.rad(turn.Z))
+}
+
+-- Grows with `value` and never passes `most`.
+fn soft(value: number, most: number) -> number {
+    most * math.tanh(value / most)
+}
+
+-- An angle in degrees, by the shorter way round.
+fn short(turn: number) -> number {
+    (turn + 180) % 360 - 180
+}
+
+-- How spent, moving or shaken arms and a chest wander, against a rested soldier's.
+fn wander(body: Walker, arms: Arms, hold: Hold, tired: number, aiming: Aiming) -> (number, number) {
+    let more = (aiming.tired - 1) * tired
+    let moves = math.min(hold.lean.at.Magnitude, 1)
+    let stance = math.lerp(1, aiming.crouched, body.crouch) * math.lerp(1, aiming.walking, moves)
+    let chest = (1 + more) * (1 - hold.still)
+    let shakes = (1 + more * 0.6 + aiming.shaken * arms.shaken) * math.lerp(1, aiming.held, hold.still)
+    (chest * stance, shakes * stance)
+}
+
+-- How far a wall ahead pushes the muzzle up, in degrees: until the gun fits in front of the shoulder.
+pub fn pushed_up[G: Cover](ground: G, body: Walker, how: Handling) -> number {
+    let gun = how.gun
+    let eye = body.eye(body.feet(how.walking), body.lean, how.walking)
+    let look = ahead_of(body.yaw) * math.cos(body.pitch) + Vector3(0, math.sin(body.pitch), 0)
+    let in_the_way = gun.reaches * (1 - ground.free(eye, eye + look * gun.reaches))
+    math.deg(math.acos(math.clamp((gun.room - in_the_way) / gun.long, 0, 1)))
+}
+
+-- One step of the hands, or the part of one until this frame. Between steps the hands still turn as they did.
+pub fn carried[G: Cover](
+    ground: G,
+    body: Walker,
+    arms: Arms,
+    was: Hold,
+    hands: WalkHands,
+    how: Handling,
+    limits: Limits,
+    dt: number,
+    step: bool = false,
+) -> Hold {
+    let Limits(tired, may) = limits
+    let Handling(walking, aiming, shooting) = how
+    let hold = was.copy()
+    let climbing = body.climb != nil or may == .Nothing
+    let low = climbing or may == .Carry or body.runs(hands, limits)
+
+    if step and hands.there {
+        let looks = Vector3(math.deg(hands.yaw), math.deg(hands.pitch), 0)
+        let last = hold.looked ?? looks
+        let turn = Vector3(short(looks.X - last.X), looks.Y - last.Y, 0)
+        hold.looked = looks
+        hold.turning = turn / dt
+        pay_off(hold, turn)
+    }
+
+    -- Near a wall the muzzle goes up until the gun fits in front of the shoulder.
+    let wall = pushed_up(ground, body, how)
+    let ready = arms.grip == .Ready and not low
+    let aims = ready and hands.aim and wall < 14
+    let answer = aiming.raise + 2 * body.crouch - aiming.raise_tired * tired
+    let carry = Vector3(if aims { 1 } else { 0 }, if low { 1 } else { 0 }, wall)
+    hold.raise = settled(was.raise, 45, 1, carry, dt)
+    hold.carry = settled(was.carry, answer, 0.94, hold.raise.at, dt)
+
+    let behind = Vector3(
+        -soft(hold.turning.Y * 0.02, 4),
+        -soft(hold.turning.X * 0.024, 5),
+        soft(hold.turning.X * 0.02, 5),
+    ) * aiming.lag
+
+    hold.lag = settled(was.lag, 17, 0.6, behind, dt)
+
+    let walks = body.velocity / (walking.walk_speed * METRE)
+    let tip = Vector3(walks.Dot(right_of(body.yaw)), walks.Dot(ahead_of(body.yaw)), 0)
+    hold.lean = settled(was.lean, 10, 0.7, tip, dt)
+    hold.jar = settled(was.jar, 24, 0.55, Vector3.zero, dt)
+    let aim = math.clamp(was.carry.at.X, 0, 1)
+    hold.kick = settled(was.kick, math.lerp(40, 60, aim), math.lerp(0.55, 0.72, aim), Vector3.zero, dt)
+    hold.climb = settled(hold.climb, shooting.climb_back, 1, Vector3.zero, dt)
+
+    -- A held breath steadies the gun over a second, until the air is gone; then the chest takes it back.
+    let holds = hands.run and hands.aim and hold.air > 0
+
+    if holds {
+        hold.air -= dt / aiming.hold_breath_for * (1 + tired)
+
+        if hold.air <= 0 {
+            hold.air = -0.6
+        }
+    } else {
+        hold.air = math.min(hold.air + dt / aiming.breath_back_in, 1)
+    }
+
+    let still = if holds { 1 } else { 0 }
+    hold.still = math.lerp(still, hold.still, math.exp(-dt * if holds { 1.6 } else { 4 }))
+    hold.breath = (hold.breath + dt * (1.5 + 2.3 * tired) * (1 - hold.still)) % (TAU * 100)
+    hold.drift += dt
+    hold
+}
+
+-- What the hands pull against the kick is paid off: the body won't come back by that much again.
+fn pay_off(hold: Hold, turn: Vector3) {
+    let paid = |by: number, up: number| {
+        if by * up >= 0 { 0.0 } else { math.sign(up) * math.min(math.abs(by), math.abs(up)) }
+    }
+
+    let kick = hold.climb.at
+    let pay = Vector3(paid(turn.X, kick.X), paid(turn.Y, kick.Y), 0)
+    hold.climb.at -= pay
+    hold.rest += pay
+}
+
+-- Where the eye is and how it is turned, for a look of (yaw, pitch) in radians.
+pub fn eye_frame(body: Walker, hold: Hold, feet: Vector3, yaw: number, pitch: number, walking: Walking) -> CFrame {
+    let amount = math.min(hold.lean.at.Magnitude, 1.3)
+    let phase = body.stride * TAU
+    let bob = Vector3(0.045 * math.sin(phase), -0.07 * math.cos(2 * phase), 0) * amount
+    let dip = Vector3(0, hold.jar.at.X * 0.03, 0)
+    let tilt = -math.rad(body.lean * walking.lean_tilt + hold.lean.at.X * 0.55)
+    CFrame(body.eye(feet, body.lean, walking) + dip) * CFrame.fromOrientation(pitch, yaw, tilt) * CFrame(bob)
+}
+
+-- The eye of the player themselves, who looks by (yaw, pitch) in this very frame: what the shots did to the view is
+-- added. `at` is where their body is drawn.
+pub fn own_eye(body: Walker, hold: Hold, at: Vector3, yaw: number, pitch: number, walking: Walking) -> CFrame {
+    let pushed = hold.climb.at + hold.rest
+    let feet = body.feet(walking) + at - body.at
+    eye_frame(body, hold, feet, yaw + math.rad(pushed.X), math.clamp(pitch + math.rad(pushed.Y), -STEEP, STEEP), walking)
+}
+
+-- The gun, for an eye there.
+pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, how: Handling) -> CFrame {
+    let Handling(aiming, gun) = how
+    let aim = math.clamp(hold.carry.at.X, 0, 1.02)
+    let calm = math.min(aim, 1)
+    let low = hold.carry.at.Y
+    let up = hold.carry.at.Z / 90
+    let quiet = math.lerp(1, aiming.on_sight, calm)
+    let (chest, shakes) = wander(body, arms, hold, tired, aiming)
+
+    let amount = math.min(hold.lean.at.Magnitude, 1.3) * aiming.stride * quiet
+    let phase = body.stride * TAU
+    let swing = math.sin(phase)
+    let b = hold.breath
+    let t = hold.drift
+
+    let chest_turn = Vector3(-math.sin(b + 0.3), 0.25 * math.sin(b + 1), 0.83 * math.sin(b)) * (aiming.breath * chest)
+
+    let arms_turn = Vector3(
+        0.82 * math.sin(t * 0.83 + 0.7) + 0.5 * math.sin(t * 2.17) + 0.18 * math.sin(t * 9.1),
+        math.sin(t * 0.61) + 0.55 * math.sin(t * 1.79 + 1) + 0.16 * math.sin(t * 10.7 + 2),
+        1.8 * math.sin(t * 0.71),
+    ) * (aiming.arms * shakes)
+
+    let lag = hold.lag.at * quiet
+    let lean = hold.lean.at
+    let climb = hold.climb.at
+    let arc = 4 * calm * (1 - calm)
+
+    let turn = hold.kick.at +
+        Vector3(climb.Y, climb.X, 0) * 0.2 +
+        lag +
+        Vector3(0.55 * math.sin(2 * phase + 0.9), -0.95 * math.sin(phase + 0.35), 1.3 * swing) * amount +
+        (chest_turn + arms_turn) * math.lerp(aiming.hip, 1, calm) +
+        Vector3(0, -1.2 * lean.X, -3.2 * lean.X) * quiet +
+        hold.jar.at +
+        Vector3(-1, 0, 5.5) * arc +
+        gun.up_turn * up +
+        gun.low_turn * low
+
+    let move = Vector3(lag.Y * 0.012, lag.X * 0.01, 0) +
+        Vector3(0.045 * swing, -0.028 * math.cos(2 * phase) - 0.012, 0.02 * math.sin(2 * phase + 0.6)) * amount +
+        Vector3(0, 0.012 * math.sin(b), 0) * (chest * math.lerp(1, 0.3, calm)) +
+        Vector3(-0.02 * lean.X, -0.02 * math.abs(lean.X), 0) * quiet +
+        Vector3(0, hold.jar.at.X * 0.01, hold.kick.at.X * 0.11) +
+        Vector3(0.01, -0.045, 0.03) * arc +
+        gun.up_move * up +
+        gun.low_move * low
+
+    let hip = turned(gun.hip_turn) * CFrame(-gun.hip)
+    let sight = CFrame(-gun.lens - Vector3(0, 0, gun.behind_lens))
+    eye * CFrame(move) * hip.Lerp(sight, aim) * CFrame(gun.shoulder) * turned(turn) * CFrame(-gun.shoulder)
+}
+
+-- A number from -1 to 1 for a shot, the same on every machine.
+fn luck(seed: int, number: int, salt: int) -> number {
+    var n = bit32.bxor(seed * 2654435 + number * 40503, salt * 9973 + 1)
+
+    for _ in 1..3 {
+        n = bit32.bxor(n, bit32.lshift(n, 13))
+        n = bit32.bxor(n, bit32.rshift(n, 17))
+        n = bit32.bxor(n, bit32.lshift(n, 5))
+    }
+
+    n / 2147483648 - 1
+}
+
+-- Luck that changes slowly, over some five rounds.
+fn slow_luck(seed: int, number: int, salt: int) -> number {
+    let first = number // 5
+    let t = (number % 5) / 5
+    math.lerp(luck(seed, first, salt), luck(seed, first + 1, salt), t * t * (3 - 2 * t))
+}
+
+-- What a shot does to the body behind the gun.
+fn kicked(hold: Hold, body: Walker, shooting: Shooting, seed: int, shot: int) {
+    let aim = math.clamp(hold.carry.at.X, 0, 1)
+    let moves = math.min(hold.lean.at.Magnitude, 1)
+    let share = math.lerp(1, shooting.climb_crouched, body.crouch) * math.lerp(1, shooting.climb_walking, moves)
+    let up = 1 + shooting.luck_up * luck(seed, shot, 1) + shooting.wander_up * slow_luck(seed, shot, 2)
+    let left = -shooting.to_right + shooting.luck_side * luck(seed, shot, 3) + shooting.wander_side * slow_luck(seed, shot, 4)
+    hold.climb.speed += Vector3(left, up, 0) * (shooting.climb * share)
+
+    -- The body never comes back to quite the same place.
+    let stays = Vector3(luck(seed, shot, 5), luck(seed, shot, 6) + 0.5, 0) * (shooting.lasting * share)
+    hold.climb.at -= stays
+    hold.rest += stays
+
+    let spread = Vector3(math.lerp(18, 8, aim) * luck(seed, shot, 7), math.lerp(40, 14, aim) * luck(seed, shot, 8), 80 * luck(seed, shot, 9))
+    hold.kick.speed += Vector3(math.lerp(shooting.kick_hip, shooting.kick_sight, aim), 0, 0) + spread
+}
+
+-- Which way a bullet leaves a gun that lies there: the barrel looks up a little, to meet the sight at the zero,
+-- and no two rounds go quite the same way.
+pub fn barrel(gun: CFrame, seed: int, shot: int, how: Handling) -> Vector3 {
+    let shooting = how.shooting
+    let (_, falls) = reach(shooting.zero, shooting.cartridge)
+    let rise = math.deg((falls + (how.gun.lens.Y - how.gun.muzzle.Y) / METRE) / shooting.zero)
+    let far = shooting.stray * math.sqrt(-2 * math.log(math.max((luck(seed, shot, 10) + 1) / 2, 1e-6)))
+    let round = luck(seed, shot, 11) * math.pi
+    (gun * turned(Vector3(rise + math.sin(round) * far, math.cos(round) * far, 0))).LookVector
+}

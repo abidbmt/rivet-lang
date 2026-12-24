@@ -1468,6 +1468,7 @@ impl<'a> Reader<'a> {
                             .collect(),
                         rest: None,
                         ret: *ret,
+                        each: false,
                         yields: false,
                         generics: Vec::new(),
                     };
@@ -1515,6 +1516,7 @@ impl<'a> Reader<'a> {
             params: Vec::new(),
             rest: None,
             ret: ApiType::Unit,
+            each: false,
             yields: false,
             generics: generics.clone(),
         };
@@ -2017,6 +2019,7 @@ impl<'a> Reader<'a> {
                         params: Vec::new(),
                         rest: None,
                         ret: ApiType::Unit,
+                        each: false,
                         yields: false,
                         generics: Vec::new(),
                     };

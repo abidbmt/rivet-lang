@@ -12,8 +12,8 @@ use map.{base_of}
 -- where it should be within a few frames.
 
 let SLIDES = 10             -- how fast it slides over: the larger the faster
-let STEADY = 3              -- how fast it takes to a new way: the smaller the calmer it turns
-let SURE = 0.6              -- of its pace: slower than this for a while, and it keeps facing as it did
+let TURNS = 3               -- how fast it turns to a new way: the smaller the calmer
+let TURNS_AT_ONCE = 12      -- and at a click, or to somebody it fires at
 let STRIDE = 0.55           -- how far through a step of the legs each stud takes it
 let LEADS = 0.35            -- seconds that a unit follows a click before the server has spoken
 
@@ -27,6 +27,7 @@ pub struct Shown {
     -- Where it was in a step, and how it walks on from there.
     at: Vector3
     speed: Vector3
+    way: Vector3
     step: number
 
     -- The way it starts on at a click, until the server speaks.
@@ -36,7 +37,6 @@ pub struct Shown {
 
     -- How far it is drawn from where it should be, and which way it faces.
     off: Vector3 = Vector3(0, 0, 0)
-    going: Vector3 = Vector3(0, 0, 0)
     face: number = 0
     turned: CFrame = CFrame()
     stride: number = 0
@@ -97,8 +97,9 @@ pub client remote fn see_fresh(tick: int, fresh: [Fresh]) {
             part: body_of(one.kind, one.side, bodies),
             at: one.move.at(),
             speed: one.move.speed(),
+            way: one.move.way(),
             step: tick,
-            face: if one.side == 1 { 0 } else { math.pi },
+            face: math.atan2(one.move.way().Z, one.move.way().X),
         )
 
         unit.turned = CFrame.Angles(0, -unit.face, 0)
@@ -115,6 +116,7 @@ pub client remote fn see_moves(tick: int, moves: [Move]) {
         let drawn = unit.should_be(now) + unit.off
         unit.at = move.at()
         unit.speed = move.speed()
+        unit.way = move.way()
         unit.step = tick
         unit.still = false
         unit.off = drawn - unit.should_be(now)
@@ -224,33 +226,26 @@ pub client fn paint(id: int, picked: bool) {
     }
 }
 
-client fn turn(unit: Shown, dt: number) {
-    let pace = unit.kind.pace()
-
-    -- In a crowd a man is pushed this way and that: he faces where he has been going for a while, and a slow
-    -- step tells little of that. A click he obeys at once.
-    if let lead = unit.lead {
-        unit.going = lead
-    } else {
-        let share = math.min(unit.speed.Magnitude / pace, 1)
-        unit.going = unit.going.Lerp(unit.speed, math.min(dt * STEADY * share * share, 1))
-    }
-
-    var way = unit.going
+-- Turns it on, and says whether it faces the right way now.
+client fn turn(unit: Shown, dt: number) -> bool {
+    var way = unit.lead ?? unit.way
+    var fast = if unit.lead == nil { TURNS } else { TURNS_AT_ONCE }
 
     if let foe = shown[unit.foe] {
         way = foe.part.Position - unit.part.Position
-    } else if way.Magnitude < pace * SURE {
-        return
+        fast = TURNS_AT_ONCE
     }
 
     let round = math.pi * 2
     let left = (math.atan2(way.Z, way.X) - unit.face + math.pi) % round - math.pi
 
-    if math.abs(left) > 0.02 {
-        unit.face += left * math.min(dt * 12, 1)
-        unit.turned = CFrame.Angles(0, -unit.face, 0)
+    if math.abs(left) <= 0.02 {
+        return true
     }
+
+    unit.face += left * math.min(dt * fast, 1)
+    unit.turned = CFrame.Angles(0, -unit.face, 0)
+    false
 }
 
 -- How high the feet carry a man who walks.
@@ -291,7 +286,7 @@ client {
 
             let at = unit.should_be(now)
             unit.off *= keeps
-            turn(unit, dt)
+            let turned = turn(unit, dt)
 
             -- Whoever is out of the picture is moved on only now and then.
             let out = math.abs(at.X - focus.X) > sight or math.abs(at.Z - focus.Z) > sight
@@ -302,7 +297,7 @@ client {
 
             parts.push(unit.part)
             frames.push(CFrame(at + unit.off + Vector3(0, unit.part.Size.Y / 2 + bob(unit, dt), 0)) * unit.turned)
-            unit.still = unit.speed.Magnitude == 0 and unit.lead == nil and unit.off.Magnitude < 0.01 and unit.foe == 0
+            unit.still = turned and unit.speed.Magnitude == 0 and unit.lead == nil and unit.off.Magnitude < 0.01 and unit.foe == 0
         }
 
         if parts.len() > 0 {

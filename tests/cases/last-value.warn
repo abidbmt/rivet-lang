@@ -1,24 +1,28 @@
 last-value.rivet:16:35: warning: what each `block(...)` here makes follows `from`, which line 17 sets again before anything waits, so all of them end with the last value
-  16 |             let _ = block("Wall", Vector3(from * 4, 4, 0), (column - from) * 4)
-     |                                   ^^^^^^^^^^^^^^^^^^^^^^^
-    help: keep the value as it is now, on the line before: `let at = Vector3(from * 4, 4, 0)`
-last-value.rivet:16:60: warning: what each `block(...)` here makes follows `from`, which line 17 sets again before anything waits, so all of them end with the last value
-  16 |             let _ = block("Wall", Vector3(from * 4, 4, 0), (column - from) * 4)
-     |                                                            ^^^^^^^^^^^^^^^^^^^
+  16 |             let _ = block("Wall", UDim2.fromOffset(from * 4, 0), (column - from) * 4)
+     |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: keep the value as it is now, on the line before: `let at = UDim2.fromOffset(from * 4, 0)`
+last-value.rivet:16:66: warning: what each `block(...)` here makes follows `from`, which line 17 sets again before anything waits, so all of them end with the last value
+  16 |             let _ = block("Wall", UDim2.fromOffset(from * 4, 0), (column - from) * 4)
+     |                                                                  ^^^^^^^^^^^^^^^^^^^
     help: keep the value as it is now, on the line before: `let long = (column - from) * 4`
-last-value.rivet:25:34: warning: each `Part` made here follows `up`, which line 26 sets again before anything waits, so all of them end with the last value
-  25 |     Part(Name: "Step", Position: Vector3(0, up, 0), Anchored: true, Parent: workspace)
-     |                                  ^^^^^^^^^^^^^^^^^
-    help: keep the value as it is now, on the line before: `let position = Vector3(0, up, 0)`
-last-value.rivet:39:41: warning: each `Part` made here follows `x` and `z`, which lines 40 and 44 set again before anything waits, so all of them end with the last value
-  39 |             Part(Name: "Sea", Position: Vector3(x, 0, z), Anchored: true, Parent: workspace)
-     |                                         ^^^^^^^^^^^^^^^^
-    help: keep the value as it is now, on the line before: `let position = Vector3(x, 0, z)`
-last-value.rivet:55:41: warning: each `TextLabel` made here follows `y`, which line 56 sets again before anything waits, so all of them end with the last value
-  55 |         TextLabel(Text: name, Position: at, Parent: all)
+last-value.rivet:25:35: warning: each `Frame` made here follows `up`, which line 26 sets again before anything waits, so all of them end with the last value
+  25 |     Frame(Name: "Step", Position: UDim2.fromOffset(0, up), Parent: workspace)
+     |                                   ^^^^^^^^^^^^^^^^^^^^^^^
+    help: keep the value as it is now, on the line before: `let position = UDim2.fromOffset(0, up)`
+last-value.rivet:39:42: warning: each `Frame` made here follows `x` and `z`, which lines 40 and 44 set again before anything waits, so all of them end with the last value
+  39 |             Frame(Name: "Sea", Position: UDim2.fromOffset(x, z), Parent: workspace)
+     |                                          ^^^^^^^^^^^^^^^^^^^^^^
+    help: keep the value as it is now, on the line before: `let position = UDim2.fromOffset(x, z)`
+last-value.rivet:52:34: warning: each `Part` made here follows `post`, which line 53 sets again before anything waits, so all of them end with the last value
+  52 |     Part(Name: "Post", Position: Vector3(post, 0, 0), Anchored: true, Parent: workspace)
+     |                                  ^^^^^^^^^^^^^^^^^^^
+    help: keep the value as it is now, on the line before: `let position = Vector3(post, 0, 0)`
+last-value.rivet:63:41: warning: each `TextLabel` made here follows `y`, which line 64 sets again before anything waits, so all of them end with the last value
+  63 |         TextLabel(Text: name, Position: at, Parent: all)
      |                                         ^^
     help: a `let` here follows it too: work the value out from what each turn has of its own, such as `i` in `for (i, x) in list.enumerate()`
-last-value.rivet:70:13: warning: this block, in each Instance made here, follows `most`, which line 67 sets again before anything waits, so all of them end with the last value
-  70 |             for i in 1..most {
+last-value.rivet:78:13: warning: this block, in each Instance made here, follows `most`, which line 75 sets again before anything waits, so all of them end with the last value
+  78 |             for i in 1..most {
      |             ^^^^^^^^^^^^^^^^^^
     help: keep what `most` is now on a line before the Instance, `let most_now = most`, and read that here

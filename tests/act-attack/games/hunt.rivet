@@ -346,6 +346,7 @@ struct Game {
                     seat.screen.hands.throttle = throttle
                     seat.screen.hands.steer = steer
                     seat.screen.hands.aim = Vector3(throttle, 0, steer)
+                    seat.screen.hands.feet.go = Vector2(steer, throttle)
                 }
             }
             Way(who, net) => {
@@ -471,6 +472,7 @@ struct Game {
                 if self.random.NextNumber() < 0.03 {
                     one.hands.throttle = between(self.random, -1, 1)
                     one.hands.steer = between(self.random, -1, 1)
+                    one.hands.feet.go = Vector2(one.hands.steer, one.hands.throttle)
                 }
 
                 if self.random.NextNumber() < 0.01 {
@@ -500,6 +502,11 @@ struct Game {
         clock.present = screen.present
 
         for one in screen.at.things() {
+            -- What a game draws from.
+            if not screen.now(one).near.whole and one.near.whole {
+                self.fault("a step ahead stopped with an error: {one.id}, player {who_is(self, seat)}")
+            }
+
             if one.player == seat.player and not one.near.whole {
                 self.fault("a step stopped with an error: {one.id}, player {who_is(self, seat)}")
             }

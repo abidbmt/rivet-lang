@@ -57,7 +57,10 @@ def start(*command, seconds=SLOW):
     try:
         out, err = p.communicate(timeout=seconds)
     except subprocess.TimeoutExpired:
-        os.killpg(p.pid, signal.SIGKILL)
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)
+        else:
+            os.killpg(p.pid, signal.SIGKILL)
         p.communicate()
         return None
     return subprocess.CompletedProcess(command, p.returncode, out, err)

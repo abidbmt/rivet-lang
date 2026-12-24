@@ -1,0 +1,87 @@
+use rivet.act.{Since, Step, Thing}
+use rivet.bullet.{Limb, Round}
+use rivet.rifle.{Arms, Handling, Rifle, RifleHands}
+use rivet.walk.{Limits, WalkHands, Walker}
+use field.{METRE}
+
+-- What a soldier is in this game.
+
+-- How they walk, aim and shoot. Every number is the game's: `Handling(walking: Walking(run_speed: 6))`.
+pub synced var numbers = Handling()
+
+-- The game's own states. The body and the arms have theirs.
+pub enum Doing {
+    Up
+    Fallen
+}
+
+pub struct Near {
+    body: Walker = Walker()
+    arms: Arms = Arms()
+    doing: Doing = .Up
+    since: Since = Since()
+}
+
+pub struct Own {
+    @sent(nearest: 0.01)
+    tired: number = 0
+
+    rifle: Rifle = Rifle()
+}
+
+-- What only the server knows.
+pub struct Kept {
+    flying: [Round] = []
+}
+
+pub struct Hands {
+    legs: WalkHands = WalkHands()
+    gun: RifleHands = RifleHands()
+}
+
+pub enum Sound {
+    Shot(by: int, from: Vector3, way: Vector3)
+    Struck(at: Vector3)
+}
+
+pub enum Place {
+    Head
+    Body
+}
+
+pub type Soldier = Thing[Near, Own, Kept, Hands]
+pub type Now = Step[Near, Own, Kept, Hands, Sound]
+
+-- What holds them back: whoever has fallen neither walks nor shoots.
+pub fn limits(near: Near, tired: number) -> Limits {
+    Limits(tired: tired, may: if near.doing == .Up { .All } else { .Nothing })
+}
+
+let HEAD = Vector3(0.2, 0.26, 0.22) * METRE
+
+-- Somebody as boxes: what others see, and what a bullet strikes. The head comes first.
+pub fn limbs(near: Near) -> [Limb[Place]] {
+    let feet = near.body.feet(numbers.walking)
+    let turn = CFrame.Angles(0, near.body.yaw, 0)
+
+    if near.doing == .Fallen {
+        return [
+            Limb(part: .Head, at: turn * CFrame(0, 0.15 * METRE, -0.9 * METRE) + feet, size: HEAD),
+            Limb(part: .Body, at: turn * CFrame(0, 0.15 * METRE, 0) + feet, size: Vector3(0.45, 0.28, 1.5) * METRE),
+        ]
+    }
+
+    let head = near.body.eye(feet, near.body.lean, numbers.walking)
+    let high = (head - feet).Y - 0.13 * METRE
+
+    [
+        Limb(part: .Head, at: turn + head, size: HEAD),
+        Limb(part: .Body, at: turn + feet + Vector3(0, high / 2, 0), size: Vector3(0.45 * METRE, high, 0.28 * METRE)),
+    ]
+}
+
+-- Puts somebody on the field, in metres, with a full rifle.
+pub fn stand(man: Soldier, at: Vector3) {
+    man.near.body.at = at * METRE
+    man.own().rifle = Rifle.full(numbers.shooting)
+}

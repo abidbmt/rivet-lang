@@ -212,3 +212,43 @@ test("a copy shares nothing") {
     c.wheels[1].turn = 9
     expect(other.wheels[1].turn == 1)
 }
+
+value struct Mark {
+    row: int = 0
+    side: Way = .Left
+    name: string? = nil
+}
+
+value struct Pair {
+    first: Mark = Mark()
+    second: Mark = Mark(row: 1)
+}
+
+struct Marked {
+    mark: Mark = Mark(row: 3)
+    pair: Pair = Pair()
+    by_mark: [Mark: int] = [:]
+    all: [Mark] = []
+}
+
+test("a value struct is the same one on the other side") {
+    let sends: Sending[Marked] = Sending()
+    let seen = Mark(row: 7, side: .Right, name: "seven")
+    let was = Marked()
+    let now = Marked(pair: Pair(first: seen), all: [seen, Mark()])
+    now.by_mark[seen] = 5
+    let data = sends.taken(sends.write(0, now, was))
+    let (told, _) = sends.read(data, 0, was)
+    expect(told.mark == was.mark)
+    expect(told.pair == Pair(first: seen, second: Mark(row: 1)))
+    expect(told.pair.first == seen)
+    expect(told.by_mark[seen] == 5)
+    expect(told.all[1] == seen and told.all[2] == Mark())
+    expect(sends.agrees(told, now) and not sends.differs(told, now) and sends.differs(told, was))
+    let copy = sends.copy(now)
+    expect(copy.pair == now.pair and copy.all[1] == seen)
+
+    -- Three bytes for the one that changed: which field, which of its own, and its name and row.
+    let little = Marked(mark: Mark(row: 4))
+    expect(sends.write(0, little, Marked()) == 3)
+}

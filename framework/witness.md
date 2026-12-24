@@ -144,3 +144,5 @@ A view's `tick` is that player's own step, and `shown` the step of the server at
 ## What it costs
 
 With 200 fighters on a real server: 0.28 ms of each step in the middle, 15 MB for five minutes, and 56 KB for a player to watch five seconds of 40 of them. Each thing is looked at in one step of four, and in a step in which it tells an event. Between two looks somebody who turns while running is two centimetres off at the most. A number is kept to a 4096th.
+
+A value struct is kept whole, once for each different one, so `==` still knows it. One that is new at every step costs more than the same numbers in a plain struct.

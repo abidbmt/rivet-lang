@@ -1,5 +1,5 @@
 use rivet.act.{host, screen_of, RATE}
-use again.{deaths, leaders, shows, Shows, OLD}
+use again.{again, deaths, leaders, shows, Shows, OLD}
 use arena.{arena, heard, screen, rules}
 use field.{field, my_field}
 use bots.{bots}
@@ -235,7 +235,7 @@ client input struct Films {
 
 -- A player stands in the open, 25 metres in front of the other side's wall, where a bot begins a new life.
 fn stand_out(player: Player) {
-    let man = arena.of(player)[1]
+    let man = arena.of(player).find(|_| true) ?? return
     let bot = bots.find(|bot| bot.man.near.side != man.near.side) ?? return
     let kept = bot.man.kept()
     let head = Vector3(0, 1.6 * METRE, 0)
@@ -1057,6 +1057,15 @@ test("who dies sees it again with both pairs of eyes, and any key brings them ba
     press(ana, .Space)
     await task.wait(0.3)
     expect(not fallen(hers.near) and (await what_shows(ana)).title == "")
+}
+
+test("a player without a soldier may ask to see a death, and nothing happens") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    arena.remove(arena.of(ana)[1])
+    again(ana)
+    await task.wait(0.5)
+    expect(arena.of(ana).len() == 0)
 }
 
 test("whoever leads sees a death half a minute later, also from above") {

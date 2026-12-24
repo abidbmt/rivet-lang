@@ -48,6 +48,46 @@ client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
 let sleds = host(rules)
 ```
 
+### A struct that isn't `pub` is its file's own
+
+Two files of a game could not both have a `struct Body`, though neither showed it to anybody, so one of them became `RoadBody`. Now a struct, an enum, a trait or a `type` that isn't `pub` belongs to its file, as a function always did. `pub` types, `saved` and `player` structs, and remotes still have one name in the whole game: Roblox and saved data know them by it. [Files](tour/13-files.md)
+
+```rivet,before
+-- road.rivet, in a game whose vehicle.rivet has a `Body` too
+struct RoadBody {
+    weight: int
+}
+```
+
+```rivet,new
+-- road.rivet, in a game whose vehicle.rivet has a `Body` too
+struct Body {
+    weight: int
+}
+```
+
+### A CFrame's methods give a Vector3
+
+`PointToObjectSpace` and the five like it take one place or several, and gave `any`, so each call was followed by its type. Now one place gives a Vector3, and two give two. [Rivet's words and Roblox's](reference/builtins.md)
+
+```rivet,before
+fn beside(car: Part, place: Vector3) -> number {
+    let there: Vector3 = car.CFrame.PointToObjectSpace(place)
+    there.X
+}
+```
+
+```rivet,new
+fn beside(car: Part, place: Vector3) -> number {
+    car.CFrame.PointToObjectSpace(place).X
+}
+
+fn ends(car: Part) -> number {
+    let (front, back) = car.CFrame.PointToWorldSpace(Vector3(0, 0, -6), Vector3(0, 0, 6))
+    front.Y - back.Y
+}
+```
+
 ### A field says how fine it is sent
 
 Four games packed what they send by hand: a second struct of whole numbers beside the real one, and two functions that turn one into the other. Now the field says it, and the second struct and both functions go. The server keeps its own value whole; only the copy that is sent is rounded. `@sent(never)` leaves a field out. [How fine a number goes](guides/remotes.md#how-fine-a-number-goes)
@@ -251,6 +291,41 @@ client fn count_label() -> TextLabel {
 ```rivet,new
 client fn count_label() -> TextLabel {
     TextLabel(Text: "{Players.playing().len()} here")
+}
+```
+
+### What is built in the world stays as it was built
+
+Salient's supply crate walked after the engineer who dropped it: its `CFrame` read `soldier.at`, and a property follows what it reads. That is right on a screen and was never meant in the world, in any of 1,042 programs. Now a Part, a light or a sound follows only what is there to change it later: a `var` at the top of a file or one a handler sets, a tag's field, a service's property and the clock. A loop's `var`, a `let` and what a function was given stay as they were, with nothing to write. [What is built in the world stays](guides/screens.md#what-is-built-in-the-world-stays)
+
+```rivet,before
+fn block(at: Vector3) {
+    Part(Position: at, Size: Vector3(4, 8, 4), Anchored: true, Parent: workspace)
+}
+
+fn walls() {
+    var from = 0
+
+    while from < 5 {
+        let at = Vector3(from * 4, 4, 0)
+        block(at)
+        from += 1
+    }
+}
+```
+
+```rivet,new
+fn block(at: Vector3) {
+    Part(Position: at, Size: Vector3(4, 8, 4), Anchored: true, Parent: workspace)
+}
+
+fn walls() {
+    var from = 0
+
+    while from < 5 {
+        block(Vector3(from * 4, 4, 0))
+        from += 1
+    }
 }
 ```
 

@@ -979,13 +979,29 @@ fn write_with(
             w.lines(text);
         }
     }
-    let made: BTreeSet<StructId> = used
+    let used_static = |name: &str| {
+        used.iter()
+            .any(|&e| matches!(&program.expr(e).kind, TExprKind::Static(path, _) if path == name))
+    };
+    let mut made: BTreeSet<StructId> = used
         .iter()
         .filter_map(|&e| match program.expr(e).kind {
             TExprKind::NewStruct(s, _) if program.structs[s as usize].value => Some(s),
             _ => None,
         })
         .collect();
+    // A `Sending` makes those it reads: no remote carries one.
+    let reads: BTreeSet<StructId> = if used_static("rivet_sends") {
+        let carried = program.carried.keys();
+        let structs = carried.filter_map(|&ty| match *program.types.get(ty) {
+            Ty::Struct(s, _) if program.structs[s as usize].value => Some(s),
+            _ => None,
+        });
+        structs.collect()
+    } else {
+        BTreeSet::new()
+    };
+    made.extend(&reads);
     if !made.is_empty() {
         let used_set: HashSet<TExprId> = used.iter().copied().collect();
         let once: Vec<&(String, Vec<TExprId>)> = once
@@ -998,11 +1014,12 @@ fn write_with(
         w.lines(crate::runtime::VALUE_POOL);
         for &s in &made {
             // Made where code runs often: native, as the code there is.
-            let native = used.iter().any(|&e| {
-                matches!(program.expr(e).kind, TExprKind::NewStruct(x, _) if x == s)
-                    && hot.contains(&e)
-                    && !made_once.contains(&e)
-            });
+            let native = reads.contains(&s)
+                || used.iter().any(|&e| {
+                    matches!(program.expr(e).kind, TExprKind::NewStruct(x, _) if x == s)
+                        && hot.contains(&e)
+                        && !made_once.contains(&e)
+                });
             w.lines(&value_pool(program, s, native));
         }
         for (name, es) in once {
@@ -1194,10 +1211,6 @@ fn write_with(
     }
     // `let glow = Highlight(...) until round`: an Instance tied, to a
     // `Lifetime` or to another Instance, in a table that destroys it.
-    let used_static = |name: &str| {
-        used.iter()
-            .any(|&e| matches!(&program.expr(e).kind, TExprKind::Static(path, _) if path == name))
-    };
     w.sends = used_static("rivet_sends");
     let until = uses_until(program, &body)
         || used_static("rivet_until")
@@ -1310,7 +1323,9 @@ fn write_with(
             for i in 0..=last {
                 let what = match &program.shows[i as usize] {
                     ShowKey::Local(l) => program.locals[*l as usize].name.clone(),
-                    ShowKey::Field(s, f) => format!("{}.{f}", program.structs[*s as usize].name),
+                    ShowKey::Field(s, f) => {
+                        format!("{}.{f}", program.types.struct_names[*s as usize])
+                    }
                     ShowKey::List(t) => format!("the items of every {}", program.types.name(*t)),
                     ShowKey::Map(t) => format!("the entries of every {}", program.types.name(*t)),
                     ShowKey::Attr(s, f) => {
@@ -5592,11 +5607,13 @@ impl Writer<'_> {
     fn entity_table(&mut self, s: StructId) {
         let def = &self.p.structs[s as usize];
         let name = def.name.clone();
+        // What a stop says: "this Crate was removed".
+        let written = &self.p.types.struct_names[s as usize];
         let own = self.struct_names[s as usize].clone();
         let keys: Vec<String> = def.fields.iter().map(|(n, _, _)| n.clone()).collect();
         let quoted: Vec<String> = keys.iter().map(|k| format!("\"{k}\"")).collect();
         self.line(&format!(
-            "local {own} = rivet_entity(\"{name}\", {{{}}})",
+            "local {own} = rivet_entity(\"{written}\", {{{}}})",
             quoted.join(", ")
         ));
         let mut cols = Vec::new();

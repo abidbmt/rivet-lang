@@ -23,7 +23,7 @@
 use super::wire::{INT_MOST, Rounded, Shape, Shapes, Step};
 use super::{Writer, field_access, is_luau_name};
 use crate::typed::EnumId;
-use crate::types::TypeId;
+use crate::types::{Ty, TypeId};
 
 /// A struct's fields, or a case's values: how each is read, and its shape.
 type Fields = Vec<(String, Shape)>;
@@ -615,10 +615,23 @@ impl Gen<'_, '_> {
             .zip(&fields)
             .map(|(n, (_, t))| entry(n, &self.zero(t)))
             .collect();
-        self.zeros(s, &format!("{{{}}}", zeros.join(", ")));
+        // A value struct is the one its side makes of its values.
+        let value = self.value_struct(ty);
+        let zero = match &value {
+            Some(make) => {
+                let zeros: Vec<String> = fields.iter().map(|(_, t)| self.zero(t)).collect();
+                format!("{make}({})", zeros.join(", "))
+            }
+            None => format!("{{{}}}", zeros.join(", ")),
+        };
+        self.zeros(s, &zero);
 
         let left_out = self.w.left_out(ty);
         self.function("copy", s, "a", |g| {
+            if value.is_some() {
+                g.line("return a");
+                return;
+            }
             let mut parts: Vec<String> = names
                 .iter()
                 .zip(&fields)
@@ -628,6 +641,10 @@ impl Gen<'_, '_> {
             g.line(&format!("return {{{}}}", parts.join(", ")));
         });
         self.function("filled", s, "a, mine", |g| {
+            if value.is_some() {
+                g.line("return a");
+                return;
+            }
             let mut parts: Vec<String> = names
                 .iter()
                 .zip(&fields)
@@ -665,11 +682,30 @@ impl Gen<'_, '_> {
             g.line("return at");
         });
         self.function("read", s, "b, at, len, s", |g| {
-            let copy = g.call("copy", s);
+            let copy = match value {
+                Some(_) => "table.clone".to_string(),
+                None => g.call("copy", s),
+            };
             g.line(&format!("local v = {copy}(s)"));
             g.read_changed(&fields);
-            g.line("return v, at");
+            match &value {
+                Some(make) => {
+                    let values: Vec<String> = fields.iter().map(|(f, _)| format!("v{f}")).collect();
+                    g.line(&format!("return {make}({}), at", values.join(", ")));
+                }
+                None => g.line("return v, at"),
+            }
         });
+    }
+
+    /// What makes the type's one table for its values, where it is a value
+    /// struct.
+    fn value_struct(&self, ty: TypeId) -> Option<String> {
+        let &Ty::Struct(s, _) = self.w.p.types.get(ty) else {
+            return None;
+        };
+        let def = &self.w.p.structs[s as usize];
+        def.value.then(|| format!("rivet_make_{}", def.name))
     }
 
     /// `zero3`, which nothing changes.

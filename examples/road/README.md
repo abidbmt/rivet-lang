@@ -72,4 +72,6 @@ What the tests say: 82 km/h at most, 50 km/h after 23 seconds, 11.6 metres from 
 
 At 100 ms with 2 of 100 messages lost, driver, gunner and commander go over the ruts and through the ford: the car is never drawn more than 0.02 studs from where its speed takes it, for any of the three, and men in the truck's bed stay within 0.004 studs of where they stand. Pushing another car along, it is 0.1 studs. When another takes the wheel at speed, no screen shows the car more than 0.11 studs off its way.
 
+What a hill hides from a player, their machine isn't told: in the camp it knows 2 of the 5 vehicles in a test, and a cheat can't draw the rest. A vehicle within 80 metres is told anyway, since it is heard. Three players in one car are sent 10 KB a second each; it was 20.
+
 A shell meets the others where the gunner's screen had them. At 100 ms, a gun laid without a mistake on a car that drives past at up to 36 km/h, 170 to 550 metres away, lands within a metre of where it was aimed. The program guesses: of 100 first shots at the side of a car that stands, 92 hit at 200 metres, 74 at 400, 46 at 600 and 37 at 800. The other side's programs guess two and a half times as badly and take that much longer to see. What a plate stops is a formula fitted to 275 of the US Army's trials; at 1,200 metres it lets the solid shell through 12% more easily than its published figure.

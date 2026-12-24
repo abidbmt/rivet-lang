@@ -84,12 +84,32 @@ fn part_of(value: any) -> RivetPart {
     }
 }
 
+-- A value that is kept whole, as text: no other has the same.
 fn name_of(value: any) -> string {
-    if let fields = value as? [any] {
-        if value is Color3 { "{value}" } else { "={fields[1]}" }
-    } else {
-        "{value}"
+    if let n = value as? number {
+        return string.format("%.17g", n)
     }
+
+    let fields = value as? [string: any] ?? return "{value}"
+
+    if value is Color3 or value is CFrame {
+        return "{value}"
+    }
+
+    -- An enum's case with no values.
+    if (value as? [any])!.len() > 0 {
+        return "={(value as? [any])![1]}"
+    }
+
+    -- A value struct.
+    let parts: [string] = []
+
+    for (key, item) in fields {
+        parts.push("{key}:{name_of(item)}")
+    }
+
+    parts.sort(|a, b| a < b)
+    "=({parts.join(",")})"
 }
 
 -- The shape of a value, its name written to `name`: the same on every machine.

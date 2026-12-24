@@ -40,10 +40,11 @@ impl Level {
 }
 
 pub fn optimize(program: Program, level: Level) -> Program {
+    let mut p = program;
+    p.name_apart();
     match level {
-        Level::O0 => program,
+        Level::O0 => p,
         Level::O1 => {
-            let mut p = program;
             fold_constants(&mut p);
             remove_unused_lets(&mut p);
             crate::share::share_reads(&mut p);

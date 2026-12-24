@@ -10531,12 +10531,12 @@ datatype CFrame
   method Inverse() -> CFrame
   method Lerp(goal: CFrame, alpha: number) -> CFrame
   method Orthonormalize() -> CFrame
-  method ToWorldSpace(...: CFrame) -> any
-  method ToObjectSpace(...: CFrame) -> any
-  method PointToWorldSpace(...: Vector3) -> any
-  method PointToObjectSpace(...: Vector3) -> any
-  method VectorToWorldSpace(...: Vector3) -> any
-  method VectorToObjectSpace(...: Vector3) -> any
+  method ToWorldSpace(...: CFrame) -> ...CFrame
+  method ToObjectSpace(...: CFrame) -> ...CFrame
+  method PointToWorldSpace(...: Vector3) -> ...Vector3
+  method PointToObjectSpace(...: Vector3) -> ...Vector3
+  method VectorToWorldSpace(...: Vector3) -> ...Vector3
+  method VectorToObjectSpace(...: Vector3) -> ...Vector3
   method GetComponents() -> any
   method ToEulerAngles(order: Enum.RotationOrder = default) -> (number, number, number)
   method ToEulerAnglesXYZ() -> (number, number, number)

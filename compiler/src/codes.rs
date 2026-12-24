@@ -619,6 +619,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* is already a struct in *",
             "* is already a remote in *",
             "* is already an enum in *",
+            "* is already a trait in *",
+            "* is already a type in *",
             "a Luau module *",
             "a function of a Luau module *",
             "`*` is already a library *",
