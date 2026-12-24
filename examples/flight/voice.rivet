@@ -47,6 +47,9 @@ pub struct Seat {
 
     -- The air of another's wake, from 0 to 1.
     wake: number = 0
+
+    -- How loud another's jet goes by, from 0 to 1.
+    passes: number = 0
 }
 
 pub struct Voice {
@@ -112,7 +115,7 @@ pub fn sound(voice: Voice, seat: Seat, dt: number) {
     voice.lost = follow(voice.lost, part(past, LETS_GO - 5, LETS_GO + 1) * hard, 0.08, dt)
     let warns = 1 - 0.4 * voice.speaks
     let lifts = math.clamp(seat.alpha / TWISTS * blows, 0, 1)
-    let yields = (1 - 0.4 * math.max(lifts * 0.6, voice.trembles * 0.6, voice.lost)) * warns
+    let yields = (1 - 0.4 * math.max(lifts * 0.6, voice.trembles * 0.6, voice.lost)) * (1 - 0.35 * seat.passes) * warns
 
     let dry = math.clamp(seat.power / DRY, 0, 1)
     let more = math.clamp((seat.power - DRY) / (100 - DRY), 0, 1)
@@ -321,9 +324,10 @@ pub struct Past {
 -- So near, in metres, it is as loud as it gets.
 let NEAR = 70
 
--- What the canopy and the helmet let through, of the deep and of the high.
-let DEEP_THROUGH = 0.8
-let HIGH_THROUGH = 0.25
+-- What an ear under a canopy hears of the deep and of the high. More than a real one lets through: over his own engine
+-- nobody would hear another go by.
+let DEEP_THROUGH = 1.5
+let HIGH_THROUGH = 0.45
 
 -- `ahead` is 1 for an ear before its nose and -1 for one behind it. `inside` is for an ear under a canopy.
 pub fn sound_past(past: Past, power: number, ahead: number, metres: number, pitch: number, inside: bool) {

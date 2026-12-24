@@ -1,0 +1,65 @@
+use units.{studs}
+
+-- The air is never quite still. NASA TM-4511, table 2-79b: at 2 km it moves by 0.17 m/s sideways and 0.14 up and
+-- down on nine days of ten, which is `CALM`, and by 1.65 and 1.43 on one, which is `ROUGH`. Here every tenth
+-- stretch of sky is a rough one.
+let CALM = Vector3(0.17, 0.14, 0.17)
+let ROUGH = Vector3(1.65, 1.43, 1.65)
+
+-- The waves it is made of: which way they lie, how long each is, in metres, and how much of the whole it holds.
+-- A longer one holds more, by the cube root of its length, as in the wind tunnel's law for such air.
+struct Wave {
+    way: Vector3
+    by: Vector3
+    long: number
+}
+
+let WAVES = [
+    Wave(way: Vector3(0.80, 0.10, 0.59), by: Vector3(-0.64, 0.90, 0.83), long: 1040),
+    Wave(way: Vector3(-0.55, 0.20, 0.81), by: Vector3(1.12, 0.50, 1.02), long: 610),
+    Wave(way: Vector3(0.95, -0.15, -0.27), by: Vector3(0.32, 1.01, -0.74), long: 340),
+    Wave(way: Vector3(0.12, 0.25, 0.96), by: Vector3(1.20, -0.67, 0.46), long: 190),
+    Wave(way: Vector3(0.71, 0.22, -0.67), by: Vector3(0.56, 0.95, 0.74), long: 105),
+    Wave(way: Vector3(-0.88, 0.12, -0.46), by: Vector3(-0.48, 1.01, 0.56), long: 60),
+    Wave(way: Vector3(0.30, -0.20, 0.93), by: Vector3(1.28, 0.62, -0.37), long: 34),
+]
+
+-- How rough the air is at a place, 0 to 1.
+pub fn rough_at(at: Vector3) -> number {
+    let wide = studs(1)
+    let found = math.sin(at.X / wide / 1900 + 1) + math.sin(at.Z / wide / 2300 + 2) + math.sin((at.X + at.Z) / wide / 3100)
+    math.clamp((found - 1.1) / 0.8, 0, 1)
+}
+
+-- The wind at a place, in m/s. It hangs there: an aircraft crosses it much faster than it moves on.
+pub fn wind_at(at: Vector3) -> Vector3 {
+    let size = CALM.Lerp(ROUGH, rough_at(at))
+    var sum = Vector3.zero
+
+    for wave in WAVES {
+        sum += wave.by * (math.sin(at.Dot(wave.way) * 2 * math.pi / studs(wave.long)) * (wave.long / 1040) ^ (1 / 3))
+    }
+
+    sum * size
+}
+
+test("the wind is as strong as NASA's table says") {
+    var up = 0.0
+    var side = 0.0
+    var rough = 0.0
+    let count = 40000
+
+    for i in 1..count {
+        let at = Vector3(studs(i * 37), studs(2000 + i % 700), studs(i * 23))
+        let size = CALM.Lerp(ROUGH, rough_at(at))
+        let wind = wind_at(at)
+        up += (wind.Y / size.Y) ^ 2 / count
+        side += ((wind.X / size.X) ^ 2 + (wind.Z / size.Z) ^ 2) / 2 / count
+        rough += (if rough_at(at) > 0.5 { 1 } else { 0 }) / count
+    }
+
+    print("up {string.format("%.2f", math.sqrt(up))}, sideways {string.format("%.2f", math.sqrt(side))} of the table's, rough {string.format("%.0f", rough * 100)}% of the way")
+    expect(math.abs(math.sqrt(up) - 1) < 0.15)
+    expect(math.abs(math.sqrt(side) - 1) < 0.25)
+    expect(math.abs(rough - 0.1) < 0.05)
+}

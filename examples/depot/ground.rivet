@@ -20,10 +20,10 @@ pub struct Ground {
             and buffer.readu8(self.solid, z * self.across + x) == 0
     }
 
-    -- Whether what is wide can stand there: a square away from everything closed.
-    fn open_wide(self, x: int, z: int) -> bool {
-        for near_z in z - 1..z + 1 {
-            for near_x in x - 1..x + 1 {
+    -- Whether everything is open round a square too, so many squares far: what is wide needs one.
+    fn open_round(self, x: int, z: int, far: int) -> bool {
+        for near_z in z - far..z + far {
+            for near_x in x - far..x + far {
                 if not self.open(near_x, near_z) {
                     return false
                 }

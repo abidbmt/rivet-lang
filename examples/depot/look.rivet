@@ -75,6 +75,6 @@ pub fn machine_height(kind: Machine) -> number {
         Press => 7
         Store => 6
         Splitter => 3
-        Gun => 4
+        Gun => 6.5              -- a car passes under its barrel
     }
 }
