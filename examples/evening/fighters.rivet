@@ -19,10 +19,13 @@ fn toward(from: Vector3, to: Vector3) -> Vector3 {
     if off.Magnitude > 0.1 { off.Unit } else { Vector3.xAxis }
 }
 
--- Whether anybody of these minds an enemy near enough to fire at. One farther off stops nobody.
+-- Whether somebody minds an enemy near enough to fire at. One farther off stops nobody.
+pub fn pressed(evening: Evening, man: Trooper) -> bool {
+    man.up() and man.fights(evening.clock) and (man.foe_at - man.at).Magnitude < numbers.fighting.stops * METRE
+}
+
 pub fn contact(evening: Evening, men: [Trooper]) -> bool {
-    let range = numbers.fighting.stops * METRE
-    men.find(|man| man.up() and man.fights(evening.clock) and (man.foe_at - man.at).Magnitude < range) != nil
+    men.find(|man| pressed(evening, man)) != nil
 }
 
 fn post_of(man: Trooper) -> Vector3 {
@@ -33,7 +36,7 @@ fn post_of(man: Trooper) -> Vector3 {
 }
 
 -- The best place about a point from which an enemy can be shot at from behind something.
-fn cover_for(evening: Evening, ways: Ways, man: Trooper, about: Vector3, within: number, goal: Vector3? = nil) -> Spot? {
+fn cover_for(evening: Evening, ways: Ways, man: Trooper, about: Vector3, within: number, goal: Vector3? = nil, gains: number = 0) -> Spot? {
     let fits: [Fit] = []
 
     for spot in ways.covers(about, within) {
@@ -42,7 +45,7 @@ fn cover_for(evening: Evening, ways: Ways, man: Trooper, about: Vector3, within:
 
         -- On the way somewhere a place counts only when it is nearer to there.
         if let goal = goal {
-            if (spot.at - goal).Magnitude > (man.at - goal).Magnitude - 8 * METRE {
+            if (spot.at - goal).Magnitude > (man.at - goal).Magnitude - gains {
                 continue
             }
         }
@@ -81,12 +84,12 @@ fn cover_for(evening: Evening, ways: Ways, man: Trooper, about: Vector3, within:
 }
 
 -- To a place from which they can fire, about a point, or down where they are.
-fn take_post(evening: Evening, ways: Ways, man: Trooper, about: Vector3, within: number) {
+fn take_post(evening: Evening, ways: Ways, man: Trooper, about: Vector3, within: number, goal: Vector3? = nil) {
     man.placed = evening.clock
 
-    if let spot = cover_for(evening, ways, man, about, within) {
+    if let spot = cover_for(evening, ways, man, about, within, goal: goal, gains: -4 * METRE) {
         man.task = .Post(spot.at, spot.cover ?? Vector3.xAxis, true)
-    } else if let spot = cover_for(evening, ways, man, about, within + 22) {
+    } else if let spot = cover_for(evening, ways, man, about, within + 22, goal: goal, gains: -4 * METRE) {
         -- Nothing near: rather a run than the open.
         man.task = .Post(spot.at, spot.cover ?? Vector3.xAxis, true)
     } else {
@@ -105,7 +108,7 @@ fn posted_well(man: Trooper) -> bool {
 }
 
 -- Each man of a squad for himself, near its leader or in his place. The leader himself too, when a program leads.
-pub fn stand_and_fire(evening: Evening, ways: Ways, men: [Trooper], about: Vector3?, within: number) {
+pub fn stand_and_fire(evening: Evening, ways: Ways, men: [Trooper], about: Vector3?, within: number, goal: Vector3? = nil) {
     for man in men {
         if man.player != nil or man.busy() or not man.fights(evening.clock) or evening.clock - man.placed < 4 {
             continue
@@ -114,13 +117,13 @@ pub fn stand_and_fire(evening: Evening, ways: Ways, men: [Trooper], about: Vecto
         let strays = if let about = about { (post_of(man) - about).Magnitude > (within + 12) * METRE } else { false }
 
         if strays or not posted_well(man) {
-            take_post(evening, ways, man, if strays { about! } else { man.at }, if strays { within } else { 16 })
+            take_post(evening, ways, man, if strays { about! } else { man.at }, if strays { within } else { 16 }, goal)
         }
     }
 }
 
--- One half goes on toward a goal, from one cover to the next, while the other fires. Gives nothing up: a squad that is
--- outnumbered or kept down waits.
+-- One half goes on toward a goal, from one cover to the next, while the other fires. A squad that is outnumbered
+-- or kept down waits a while.
 pub fn bounds(evening: Evening, ways: Ways, squad: Squad, men: [Trooper], goal: Vector3) {
     if evening.clock < squad.bounds {
         return
@@ -142,8 +145,15 @@ pub fn bounds(evening: Evening, ways: Ways, squad: Squad, men: [Trooper], goal: 
 
     squad.bounds = evening.clock + fighting.bound_every * evening.luck.NextNumber(0.8, 1.3)
 
-    if foes.len() > men.len() * 1.3 or down * 2 > men.len() {
+    -- Too many of them, or too much fire: they wait, but not for ever. Whoever lies still wins nothing.
+    let forced = evening.clock - squad.moved > fighting.patience
+
+    if (foes.len() > men.len() * 1.3 or down * 2 > men.len()) and not forced {
         return
+    }
+
+    if forced {
+        squad.moved = evening.clock
     }
 
     squad.half = 1 - squad.half
@@ -163,11 +173,12 @@ pub fn bounds(evening: Evening, ways: Ways, squad: Squad, men: [Trooper], goal: 
 
         if near {
             take_post(evening, ways, man, goal, 16)
-        } else if let spot = cover_for(evening, ways, man, about, fighting.bound * 0.8, goal: goal) {
+        } else if let spot = cover_for(evening, ways, man, about, fighting.bound * 0.8, goal: goal, gains: 8 * METRE) {
             man.placed = evening.clock
             man.task = .Post(spot.at, spot.cover ?? Vector3.xAxis, true)
-        } else {
-            -- No cover ahead: across the open, and down on the knee there.
+            squad.moved = evening.clock
+        } else if forced {
+            -- No cover ahead for so long: across the open, and down on the knee there.
             man.placed = evening.clock
             man.task = .Post(ways.spots[ways.nearest(about)].at, toward(about, man.foe_at), false)
         }

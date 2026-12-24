@@ -23,6 +23,8 @@ import time
 PASSED = ("success", "skipped", "neutral")
 # How long to wait for the checks to end.
 WAIT = 20 * 60
+# The hunt with random programs takes an hour, on whatever main's newest commit is, and says nothing of that commit.
+NO_CHECK = "random"
 
 
 def api(method, path, body=None):
@@ -59,6 +61,7 @@ def wait_for_checks(sha, what):
     began, said = time.time(), None
     while time.time() - began < WAIT:
         runs = get(f"repos/{REPO}/commits/{sha}/check-runs?per_page=100")["check_runs"]
+        runs = [r for r in runs if r["name"] != NO_CHECK]
         failed = [f"  {r['name']} {r['conclusion']}: {r['html_url']}" for r in runs
                   if r["status"] == "completed" and r["conclusion"] not in PASSED]
         left = sorted(r["name"] for r in runs if r["status"] != "completed")

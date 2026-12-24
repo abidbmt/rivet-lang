@@ -12,6 +12,7 @@ let FAR = 1e6               -- as far as nowhere
 let BESIDE = [1, -1, RIM, -RIM]
 let STRAIGHT = 8            -- squares: so near, whoever sees the goal walks straight there
 let BY_WALL = 0.3           -- squares: how much longer a square beside a closed one is, so that nobody hugs corners
+let AT_ONCE = 2             -- squares: how much farther than the nearest one is looked at together with it
 let KEPT = 128              -- goals whose ways are kept
 let UP = 0.4                -- of the way to the next floor: so far below it one stands on it already
 let EDGE = 0.1              -- studs from the edge of an open square, for whoever was pushed out of a closed one
@@ -95,7 +96,7 @@ pub struct Ways {
     doors_of: [[RivetDoor]] = []        -- of each block
     inner: [[RivetDoor]] = []           -- and the joins that begin and end in it
     torn: [int] = []                    -- blocks to read again
-    tied: [int] = []                    -- blocks with a new join
+    tied: [int] = []                    -- blocks read, or with a new join, whose doors are to be joined again
 
     walks: [int: RivetWalk] = [:]
     asked: int = 0
@@ -111,7 +112,9 @@ pub struct Ways {
     shut: buffer = buffer.create(RIM * RIM)
     free: buffer = buffer.create(RIM * RIM)
     away: buffer = buffer.create(RIM * RIM * 4)
+    nowhere: buffer = buffer.create(RIM * RIM * 4)      -- every square as far as nowhere
     queue: [int] = []
+    later: [int] = []
 
     -- The ways over a ground of so many squares, `cell` studs each. `open` says which of them one can
     -- walk on, counted from 0 at `corner`.
@@ -130,6 +133,10 @@ pub struct Ways {
             blocks: row * rows,
         )
 
+        for i in 0..RIM * RIM - 1 {
+            buffer.writef32(ways.nowhere, i * 4, FAR)
+        }
+
         ways.renew = || ways.mend()
 
         ways.look = |to, block| -> buffer? {
@@ -137,7 +144,9 @@ pub struct Ways {
             walk.blocks[block] ?? ways.work_out(walk, block)
         }
 
+        -- Everything is worked out here, while the game starts, and not in the step that asks first.
         ways.add_floor(corner.Y, open)
+        ways.mend()
         ways
     }
 
@@ -165,16 +174,14 @@ pub struct Ways {
             self.torn.push(self.doors_of.len())
         }
 
-        self.mend()
+        self.read_torn()
     }
 
     -- A way between two places that aren't beside each other, there and back: from the last square of a
     -- stair to the first upstairs, or over a wall. `long` is what it is worth, in studs.
     fn join(self, from: Vector3, to: Vector3, long: number? = nil) {
         -- Which floor a place is on turns on what is open there.
-        if self.torn.len() > 0 {
-            self.fresh()
-        }
+        self.read_torn()
 
         let a = self.square_at(from)
         let b = self.square_at(to)
@@ -661,9 +668,21 @@ pub struct Ways {
         if part == 0 { 0 } else { self.roots[self.part_from[floor * self.blocks + z // SIDE * self.row + x // SIDE + 1] + part] }
     }
 
-    -- Reads the torn blocks again, and works out anew only what hangs on those that are another.
+    -- Works out anew only what hangs on blocks that are another. The first question after a floor, a join or
+    -- a change does it, once for all of them.
     fn mend(self) {
+        self.read_torn()
+
+        if self.tied.len() > 0 {
+            self.link(self.tied)
+            self.tied.clear()
+        }
+    }
+
+    -- Reads the torn blocks again, with their parts and the doors round them.
+    fn read_torn(self) {
         let torn = self.torn
+        let touched = self.tied
         self.torn = []
         let others: [int] = []
 
@@ -671,19 +690,8 @@ pub struct Ways {
             if self.read(block) {
                 self.find_parts(block)
                 others.push(block)
+                touched.push(block)
             }
-        }
-
-        let touched = others.copy()
-
-        for block in self.tied {
-            touched.push(block)
-        }
-
-        self.tied.clear()
-
-        if touched.len() == 0 {
-            return
         }
 
         for block in others {
@@ -707,8 +715,6 @@ pub struct Ways {
                 }
             }
         }
-
-        self.link(touched)
     }
 
     -- Whether a block is another than it was.
@@ -716,17 +722,18 @@ pub struct Ways {
         let first = self.first_of(block)
         let from_x = self.x_of(first)
         let from_z = self.z_of(first)
-        let floor = self.floors[self.floor_of(first) + 1]
+        let open = self.floors[self.floor_of(first) + 1].open
+        let solid = self.solid
         var other = false
 
         for z in 0..SIDE - 1 {
             for x in 0..SIDE - 1 {
                 let real = from_x + x < self.real_wide and from_z + z < self.real_deep
-                let value = if real and floor.open(from_x + x, from_z + z) { 0 } else { 1 }
+                let value = if real and open(from_x + x, from_z + z) { 0 } else { 1 }
                 let square = first + z * self.wide + x
 
-                if buffer.readu8(self.solid, square) != value {
-                    buffer.writeu8(self.solid, square, value)
+                if buffer.readu8(solid, square) != value {
+                    buffer.writeu8(solid, square, value)
                     other = true
                 }
             }
@@ -743,21 +750,24 @@ pub struct Ways {
         let from_x = self.x_of(first)
         let from_z = self.z_of(first)
 
-        for z in math.max(from_z - 1, 0)..math.min(from_z + SIDE, self.deep - 1) {
-            for x in math.max(from_x - 1, 0)..math.min(from_x + SIDE, self.wide - 1) {
-                var free = true
+        let solid = self.solid
+        let room = self.room
+        let wide = self.wide
 
-                for near_z in z - 1..z + 1 {
-                    for near_x in x - 1..x + 1 {
-                        free = free and self.open(near_x, near_z, floor)
-                    }
-                }
+        -- 0 when all three squares in a row from `at` are open.
+        fn closed(at: int) -> int {
+            buffer.readu16(solid, at) + buffer.readu8(solid, at + 2)
+        }
 
-                let square = (floor * self.deep + z) * self.wide + x
-                let value = if free { 1 } else { 0 }
+        -- The squares at the ground's edge have none beyond them, and stay 0.
+        for z in math.max(from_z - 1, 1)..math.min(from_z + SIDE, self.deep - 2) {
+            for x in math.max(from_x - 1, 1)..math.min(from_x + SIDE, wide - 2) {
+                let square = (floor * self.deep + z) * wide + x
+                let near = square - 1
+                let value = if closed(near) + closed(near - wide) + closed(near + wide) == 0 { 1 } else { 0 }
 
-                if buffer.readu8(self.room, square) != value {
-                    buffer.writeu8(self.room, square, value)
+                if buffer.readu8(room, square) != value {
+                    buffer.writeu8(room, square, value)
                     touched.push(self.block_of(square))
                 }
             }
@@ -888,9 +898,11 @@ pub struct Ways {
             door.legs.retain(|leg| not again.has(leg.through))
         }
 
+        let seen: [string: [number]] = [:]
+
         for block in 1..self.doors_of.len() {
             if again.has(block) {
-                self.measure_legs(block)
+                self.measure_legs(block, seen)
             }
         }
 
@@ -970,30 +982,68 @@ pub struct Ways {
         }
     }
 
-    fn measure_legs(self, block: int) {
-        for door in self.doors_of[block] {
+    -- How far a block's doors are from each other. Many blocks look the same, an empty field's all of them,
+    -- so each look is measured once: `seen` holds what came out, from each door to each.
+    fn measure_legs(self, block: int, seen: [string: [number]]) {
+        let doors = self.doors_of[block]
+
+        if doors.len() < 2 {
+            return
+        }
+
+        self.lay(block)
+        let look = self.look_of(block)
+
+        let fars = seen[look] ?? self.between(block, doors)
+        seen[look] = fars
+
+        for (i, door) in doors.enumerate() {
+            for (j, other) in doors.enumerate() {
+                let far = fars[(i - 1) * doors.len() + j]
+
+                if i != j and far < FAR {
+                    door.legs.push(RivetLeg(to: other, through: block, far: far))
+                }
+            }
+        }
+    }
+
+    -- From each door of a block to each, one after the other.
+    fn between(self, block: int, doors: [RivetDoor]) -> [number] {
+        let fars: [number] = []
+
+        for door in doors {
             self.lay(block)
             self.put_door(block, door, 0, nil)
             self.spread(block)
 
-            for other in self.doors_of[block] {
-                let far = self.far_at_door(block, other)
-
-                if other != door and far < FAR {
-                    door.legs.push(RivetLeg(to: other, through: block, far: far + door.far / 2))
-                }
+            for other in doors {
+                fars.push(self.far_at_door(block, other) + door.far / 2)
             }
         }
+
+        fars
+    }
+
+    -- All that the ways between a block's doors hang on, as text. The block is laid out already.
+    fn look_of(self, block: int) -> string {
+        let doors = self.doors_of[block].map(|door| {
+            let on_a = block == door.a
+            "{self.laid(self.end_of(door, on_a))} {door.long} {door.along_x} {on_a} {door.joins} {door.far}"
+        })
+
+        let inner = self.inner[block].map(|door| {
+            "{self.laid(self.end_of(door, true))} {self.laid(self.end_of(door, false))} {door.far}"
+        })
+
+        "{buffer.tostring(self.shut)}{buffer.tostring(self.free)}{doors.join(",")};{inner.join(",")}"
     }
 
     -- Lays a block out to be worked on: closed all round, nothing reached.
     fn lay(self, block: int) {
         let first = self.first_of(block)
         buffer.fill(self.shut, 0, 1)
-
-        for i in 0..RIM * RIM - 1 {
-            buffer.writef32(self.away, i * 4, FAR)
-        }
+        buffer.copy(self.away, 0, self.nowhere)
 
         for z in 0..SIDE - 1 {
             buffer.copy(self.shut, (z + 1) * RIM + 1, self.solid, first + z * self.wide, SIDE)
@@ -1030,7 +1080,7 @@ pub struct Ways {
             let more = if let next = after {
                 ((here - next).Magnitude - (mid - next).Magnitude) / self.cell
             } else {
-                (here - mid).Magnitude / self.cell - 0.5
+                math.abs(i - (door.long - 1) / 2) - 0.5
             }
 
             self.put(inside + out + i * (if door.along_x { 1 } else { RIM }), value + more)
@@ -1056,16 +1106,47 @@ pub struct Ways {
         let shut = self.shut
         let free = self.free
         let queue = self.queue
+        let later = self.later
         var at = 1
+        var most = -FAR
+        var next = FAR
 
-        while at <= queue.len() {
+        -- The nearest first, so that few are reached twice: who is farther than `most` waits.
+        loop {
+            if at > queue.len() {
+                if later.len() == 0 {
+                    break
+                }
+
+                queue.clear()
+                table.move(later, 1, later.len(), 1, queue)
+                later.clear()
+                at = 1
+                most = next + AT_ONCE
+                next = FAR
+            }
+
             let from = queue[at]
+            let here = buffer.readf32(far, from * 4)
             at += 1
+
+            if here > most {
+                next = math.min(next, here)
+                later.push(from)
+                continue
+            }
 
             for step in BESIDE {
                 let square = from + step
 
                 if square < 0 or square >= RIM * RIM or buffer.readu8(shut, square) != 0 {
+                    continue
+                }
+
+                -- One that is nearer already isn't reached over this one.
+                let was = buffer.readf32(far, square * 4)
+
+                if was <= here {
                     continue
                 }
 
@@ -1081,7 +1162,7 @@ pub struct Ways {
                     (across + down + math.sqrt(2 * long * long - apart * apart)) / 2
                 }
 
-                if value < buffer.readf32(far, square * 4) - 0.01 {
+                if value < was - 0.01 {
                     buffer.writef32(far, square * 4, value)
                     queue.push(square)
                 }

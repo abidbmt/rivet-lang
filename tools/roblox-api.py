@@ -569,10 +569,27 @@ def main():
             t += "?"
         return t
 
-    # Services the dump lets any script use, and Roblox gives a game's script
-    # nil for. `PlaceSettings` needs `PluginOrOpenCloud` in its docs, and a
-    # Script on a server got nil (Roblox 0.751.0.7511604, 2026-12-24).
-    NOT_A_GAMES = {"PlaceSettings"}
+    # Services the dump lets any script use, and a game never has: each is
+    # Studio's own, and on a server `GetService` gave nil for it or stopped
+    # with "is not a valid Service name" (Roblox 0.751.0.7511604, 2026-12-24).
+    # `StudioTestService` is left out, since the scripts of a test that a
+    # plugin runs in Studio call it.
+    NOT_A_GAMES = {
+        "BranchService",
+        "DebuggerManager",
+        "DraggerService",
+        "ExplorerServiceVisibilityService",
+        "InstanceFileSyncService",
+        "LanguageService",
+        "LiveSyncService",
+        "PlaceSettings",
+        "PluginDebugService",
+        "PluginService",
+        "RomarkService",
+        "Studio",
+        "StudioDeviceSimulatorService",
+        "StudioService",
+    }
 
     # Which scripts may use a member: "game" for any script, "plugin" for a
     # Studio plugin alone (PluginSecurity), or None.

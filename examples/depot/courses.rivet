@@ -282,6 +282,26 @@ test("a new order ten times a second never stops them") {
     expect(run.wrong(1.5) == "")
 }
 
+test("men who were given one and the same place come to rest beside each other") {
+    let course = course_of(Ground.bare(ACROSS), nil)
+    let men = group(course, 40, WEST, EAST)
+
+    var given = false
+
+    let run = run(course, [men], |_| {
+        if not given and men.units.find(|man| not man.placed) == nil {
+            given = true
+
+            for i in 2..3 {
+                men.units[i].place = men.units[1].place
+            }
+        }
+    })
+
+    expect(given)
+    expect(run.left == 0)
+}
+
 test("cars and men go through a gap together") {
     let course = plain_gap()
     let men = group(course, 60, WEST, EAST)

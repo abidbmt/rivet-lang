@@ -179,6 +179,9 @@ pub struct Fighting {
     -- Seconds from one half of a squad's bound to the other's, and how far one goes, in metres.
     bound_every: number = 11
     bound: number = 32
+
+    -- So many seconds they lie still under fire before they go on in spite of it.
+    patience: number = 70
 }
 
 -- The other side.
@@ -199,6 +202,9 @@ pub struct Wars {
 
     -- Minutes after which an attack that isn't through goes back.
     tries_for: number = 9
+
+    -- And after which a group under fire without a pause gives its place up.
+    holds_for: number = 20
 
     -- Minutes from one truck of theirs to the next, and how many it brings.
     truck_every: number = 9

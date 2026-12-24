@@ -1,0 +1,6 @@
+ok    what this game can't read has its default, and stays saved as it was
+ok    what the game sets is saved over it
+ok    it goes with a thing that is moved, and with a case that changes
+ok    a server older than a save it can't read leaves it alone, and the game hears why
+ok    a server older than a save it can read takes it
+5 tests: 5 passed, 0 failed

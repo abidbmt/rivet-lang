@@ -1,0 +1,91 @@
+use evening_clock.{o_clock}
+use numbers.{numbers}
+use people.{Evening}
+use told.{say}
+use valley.{Place}
+
+-- How an evening ends: the valley is ours, the camp is lost, or it is late. Everybody is told, and sees who they were.
+
+-- Minutes before the end at which everybody hears that it comes.
+let WARNS = 5
+
+pub fn how_it_ended(evening: Evening) -> string? {
+    let ours = |place: Place| evening.owned.find(|owned| owned.place == place)?.side == .South
+
+    if evening.owned.len() == 0 {
+        return nil
+    }
+
+    if not ours(.Camp) {
+        return "The camp is lost."
+    }
+
+    if evening.owned.find(|owned| owned.side == .North) == nil {
+        return "The valley is ours."
+    }
+
+    if evening.clock >= numbers.evening.lasts * 60 { "It is late. The front stays where it is." } else { nil }
+}
+
+pub fn ends_soon(evening: Evening) -> bool {
+    evening.clock >= (numbers.evening.lasts - WARNS) * 60
+}
+
+-- What somebody was this evening, one after the other.
+pub struct Lived {
+    name: string
+    squad: string
+
+    -- Seconds into the evening, `nil` for whoever lives.
+    died: int?
+    cause: string
+}
+
+struct Last {
+    how: string
+    dead: string
+    lives: [Lived]
+}
+
+client var last: Last? = nil
+
+pub client remote fn it_is_over(how: string, ours: int, theirs: int, lives: [Lived]) {
+    last = Last(how: how, dead: "{ours} of ours are dead, and {theirs} of theirs.", lives: lives)
+}
+
+pub client remote fn it_ends_soon() {
+    say("Five more minutes. Then it is over for tonight.", 8)
+}
+
+client fn told_of(life: Lived) -> string {
+    let end = if let died = life.died { "dead at {o_clock(died)} of {life.cause}" } else { "alive" }
+    "{life.name}, {life.squad}: {end}"
+}
+
+client fn words(text: string, size: int) -> TextLabel {
+    TextLabel(
+        Text: text,
+        Size: UDim2(1, 0, 0, size + 8),
+        BackgroundTransparency: 1,
+        TextColor3: Color3.fromRGB(225, 225, 220),
+        TextSize: size,
+        Font: .BuilderSansBold,
+    )
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Name: "Over", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 30, Enabled: last != nil, Parent: gui) {
+        Frame(Size: UDim2.fromScale(1, 1), BackgroundColor3: Color3.new(0, 0, 0)) {
+            UIListLayout(HorizontalAlignment: .Center, VerticalAlignment: .Center, Padding: UDim(0, 8), SortOrder: .LayoutOrder)
+            words(last?.how ?? "", 44)
+            words(last?.dead ?? "", 22)
+            words("You were", 18)
+
+            for life in last?.lives ?? [] {
+                words(told_of(life), 22)
+            }
+        }
+    }
+}

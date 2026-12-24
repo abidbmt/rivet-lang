@@ -208,5 +208,5 @@ test("a match played again from its seed and commands comes out the same") {
     let again = replay(23, ["Computer 1", "Computer 2", "Computer 3"], log, m.tick)
     expect(again.tick == m.tick)
     expect(check_number(again) == first)
-    expect(first == 867074391)
+    expect(first == 1899316859)
 }

@@ -1,5 +1,6 @@
 //! The case tests: every `tests/cases/*.rivet` and `examples/*/main.rivet`,
-//! compiled at every optimization level.
+//! and each more place a game builds, `examples/*/*/main.rivet`, compiled at
+//! every optimization level.
 //!
 //! Beside each file `x.rivet`:
 //! - `x.err`: the compile errors it must give, at every level; or
@@ -88,10 +89,20 @@ fn cases() -> Vec<PathBuf> {
             all.push(p.join("main.rivet"));
         }
     }
-    for entry in std::fs::read_dir(repo().join("examples")).unwrap() {
-        let p = entry.unwrap().path().join("main.rivet");
-        if p.exists() {
-            all.push(p);
+    // A game, and each more place it builds: a folder in it with a main of
+    // its own.
+    let mut games = vec![repo().join("examples")];
+    for depth in 0..2 {
+        for dir in std::mem::take(&mut games) {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let p = entry.unwrap().path();
+                if p.join("main.rivet").exists() {
+                    all.push(p.join("main.rivet"));
+                }
+                if depth == 0 && p.is_dir() {
+                    games.push(p);
+                }
+            }
         }
     }
     all.sort();

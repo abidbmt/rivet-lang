@@ -7,6 +7,7 @@ local remote_buy = Instance.new("RemoteEvent")
 remote_buy.Name = "buy"
 remote_buy.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
+
 local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
 
@@ -114,6 +115,7 @@ end
 
 remote_buy.OnServerEvent:Connect(rivet_thread("remote `buy`", buy, true, nil, 1))
 rivet_said[1] = {"buy", rivet_unpack.buy, "s", "v"}
+rivet_watch(remote_buy, "buy", "a text of more than 200 characters", rivet_unpack.buy)
 
 Players.PlayerAdded:Connect(rivet_thread("`on` at logs.rivet:14", function(player)
 	rivet_logs:Output("{player.Name} joined", { ["player.Name"] = player.Name })

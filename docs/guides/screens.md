@@ -178,6 +178,7 @@ What a property can follow:
 - a [tag struct's](tags.md) field
 - a [`client input struct`'s](input.md) state, `Menu.scores.GetState()`
 - a property of a service: `UserInputService.PreferredInput` and `GuiService.ViewportDisplaySize`
+- who can play, `"{Players.playing().len()} here"`, and whether a player lives, `me.life() == nil`
 - the clock, `Moment.now()`, [every frame](#a-countdown-everyone-sees)
 
 A client can read its copy of a save, not change it. In Luau the copy changes, the server's doesn't, and the screen shows gears the player doesn't have until the next send:

@@ -1,6 +1,6 @@
 use rivet.act.{RATE}
-use aboard.{aboard, carrier, mine}
-use arena.{arena}
+use aboard.{aboard, mine}
+use arena.{arena, screen}
 use battle.{machine_of, mend}
 use crew.{muzzle}
 use drive.{placed}
@@ -16,7 +16,7 @@ use rounds.{EXPLOSIVE, SOLID}
 use seats.{get_out, numbered, sit}
 use shells.{fly, laid, speed_at}
 use story.{able, story}
-use things.{Car, Mover, Seat, man_of}
+use things.{Car, Mover, man_of}
 use truck.{TRUCK}
 use umpire.{give_it_up, hits, station}
 use view.{played}
@@ -131,7 +131,7 @@ client var last = 0.0
 client fn lay_exactly() {
     played = |hands| {
         let (found, _, man) = mine() ?? return
-        let other = aboard(carrier(Seat(car: 0, number: aims_at, place: 1)) ?? return) ?? return
+        let other = aboard(screen.at.thing(aims_at) ?? return) ?? return
         let shell = SOLID
         let car = found.at.Rotation + found.at.Position / METRE
         let (from, points) = muzzle(found.vehicle, car, man.turn, man.lift)
@@ -204,7 +204,7 @@ test("who jumped out of a burning car comes back to its next one, and the driver
     let ana = await join("Ana")
     let ben = await join("Ben")
     await task.wait(1)
-    let number = man_of(mover_of(ana).near)!.seat!.number
+    let number = man_of(mover_of(ana).near)!.seat!.car
     let (_, car) = numbered(number)!
     machine_of(car).burning = true
     await task.wait(1)
@@ -216,7 +216,7 @@ test("who jumped out of a burning car comes back to its next one, and the driver
 
     for (player, place) in [(ana, 1), (ben, 2)] {
         let man = man_of(mover_of(player).near)!
-        expect(man.seat?.number == number and man.seat?.place == place and not man.out)
+        expect(man.seat?.car == number and man.seat?.place == place and not man.out)
     }
 
     expect(not car_now(number).lost and car_now(number).able.drive == 1)

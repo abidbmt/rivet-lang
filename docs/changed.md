@@ -183,6 +183,50 @@ every(1) {
 
 Five more: two players' saves changed one after the other, which `Purse.trade` saves both or neither of; a property set on two lines in a row; a function's ScreenGui with a `Parent` of its own, made inside another Instance's block; `CharacterAutoLoads = false` where the server makes the world, which a player with no character is hardly sent; and a screen that calls a function value, or is made in one, which is set once.
 
+### A screen can show who can play
+
+`Players.playing()` in a screen was an error about a name of Rivet's own framework, and on a client `player.life()` was `nil` for ever unless an `on Players.spawned` had started there. Now both sides hear joins and lives from the start, and both only read, so a screen follows them. [Properties that follow](guides/screens.md#properties-that-follow)
+
+```rivet,before
+client var here = 0
+
+client {
+    on Players.entered |_, stay| {
+        here += 1
+
+        on stay.ended {
+            here -= 1
+        }
+    }
+}
+
+client fn count_label() -> TextLabel {
+    TextLabel(Text: "{here} here")
+}
+```
+
+```rivet,new
+client fn count_label() -> TextLabel {
+    TextLabel(Text: "{Players.playing().len()} here")
+}
+```
+
+### Studio's own services are a plugin's
+
+`StudioService`, `DraggerService` and eleven more that only Studio has were let through in a game, where `GetService` gives `nil` or stops the script. Now each is the error `Selection` was. [plugin](errors.md#plugin-a-studio-plugins-names-used-in-a-game-or-a-games-in-a-plugin)
+
+```text
+main.rivet:1:7: error[plugin]: `StudioService` is there only in a Studio plugin
+```
+
+### A dropped call says so
+
+A server remote drops a call whose values don't fit, such as a text of more than 200 characters, and nothing told you: the button did nothing. In Studio and in a test the server's output now says it, the first time for each remote. A live server stays quiet. A `CFrame` or `Color3` sent alone with a number that isn't a real one in it, as a cheater can, is dropped too; it was let through. [Remotes](guides/remotes.md)
+
+```text
+the server dropped Ana's call of the remote "say": it holds a text of more than 200 characters
+```
+
 ### Rows stay in their list's order
 
 A list that went from Ana, Bo, Cy to Cy, Ana, Bo kept its three rows, and kept them where they were: a leaderboard could show 4, 1, 2, 3. A line an `if` made again came back last. Now every child of a `UIListLayout` or `UIGridLayout` stays in the order written, with no change to your code. Rivet gives them their `LayoutOrder`; where you give one yourself, the order is yours. [Lists and choices](guides/screens.md#lists-and-choices-for-if-and-match-in-the-tree)
@@ -385,6 +429,78 @@ fn fall(player: Player) {
     if await Soldier.save(player) {
         print("{player.Name} is dead, for good")
     }
+}
+```
+
+### What a trade gives comes once it is done
+
+A trade changed both saves at once, and one that couldn't be written put each field back as it was before. In the half second between, a player could spend the coins they were given, and coins they earned were lost with the trade. Now a trade takes at once and gives once it is done, and one that couldn't be written gives back only what it took. No game's code changes. [Trades between players](guides/saving.md#trades-between-players)
+
+```rivet,before
+saved struct Chest {
+    coins: int = 0
+    gems: int = 0
+}
+
+fn sell(seller: Player, buyer: Player) {
+    spawn {
+        -- `false` after ten seconds of a failing data store
+        let _ = await Chest.trade(seller, buyer, |from, to| {
+            from.gems -= 1
+            to.gems += 1
+            from.coins += 10
+            to.coins -= 10
+        })
+    }
+
+    -- The seller had these 10 coins at once, to spend. And this one was gone when the trade was.
+    Chest.of(seller)!.coins += 1
+}
+```
+
+```rivet,new
+saved struct Chest {
+    coins: int = 0
+    gems: int = 0
+}
+
+fn sell(seller: Player, buyer: Player) {
+    spawn {
+        let _ = await Chest.trade(seller, buyer, |from, to| {
+            from.gems -= 1
+            to.gems += 1
+            from.coins += 10
+            to.coins -= 10
+        })
+    }
+
+    -- The gem is gone, the 10 coins are still to come, and this one stays whatever becomes of the trade.
+    Chest.of(seller)!.coins += 1
+}
+```
+
+### No version of a game saves over what it can't read
+
+A value a server couldn't read became the field's default, and the next save wrote that default over it. It happened to players who went from a new server to an old one while an update went round, and to everyone when an update changed a field's type by mistake. Now the value stays saved until the game sets the field, and an older server lets a player go whose save it can't read. [While an update goes round](guides/saving.md#while-an-update-goes-round)
+
+```rivet,before
+-- On a server from before `Legend` was added
+print(Hero.of(player)!.rank)  -- Rookie, and saved as that
+```
+
+```rivet,new
+enum Rank {
+    Rookie
+    Veteran
+}
+
+saved struct Hero {
+    rank: Rank = .Rookie
+}
+
+-- On the same server: there is no save to change, and the game may hear why
+on Hero.not_loaded |player, why| {
+    print("{player.Name} needs a newer server: {why}")
 }
 ```
 

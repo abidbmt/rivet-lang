@@ -134,3 +134,4 @@ remote_hit.OnServerEvent:Connect(rivet_thread("remote `hit`", function(player, r
 end, true, nil, 1))
 
 rivet_said[1] = {"hit", false, "i"}
+rivet_watch(remote_hit, "hit", "an Instance the server doesn't have, as one a client made", function(rock) return (typeof(rock) == "Instance" and rock:IsA("BasePart") and rock:HasTag("Rock")) end)

@@ -1,5 +1,4 @@
-use aboard.{carrier}
-use arena.{arena, me}
+use arena.{arena, me, screen}
 use ground.{my_ground}
 use measure.{Ride, ridden}
 use pilot.{pilot}
@@ -12,7 +11,7 @@ use view.{played}
 client remote fn go(to: number, fastest: number) {
     played = |hands| {
         let seat = man_of((me() ?? return).near)?.seat ?? return
-        let car = car_of((carrier(seat) ?? return).near) ?? return
+        let car = car_of((screen.at.thing(seat.car) ?? return).near) ?? return
         pilot(my_ground, car.model.table(), car, hands, to, fastest: fastest)
     }
 }

@@ -18,7 +18,6 @@ end
 
 local players_in: {any} = {}
 local players_loading: {any} = {}
-local players_heard: boolean = false
 local greeters: {any} = {}
 
 @native local function player_comes(player)
@@ -89,14 +88,9 @@ end
 end
 
 @native local function hear_players()
-	if players_heard then
-		return
-	end
-
-	players_heard = true
 	local always = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
 
-	rivet_tie(Players.PlayerAdded:Connect(rivet_thread("`on` at rivet/players.rivet:81", function(player)
+	rivet_tie(Players.PlayerAdded:Connect(rivet_thread("`on` at rivet/players.rivet:76", function(player)
 		if player.Presence == Enum.PlayerPresence.Connected then
 			player_comes(player)
 		else
@@ -104,7 +98,7 @@ end
 		end
 	end, true)), always)
 
-	rivet_tie(Players.PlayerRemoving:Connect(rivet_thread("`on` at rivet/players.rivet:89", function(player)
+	rivet_tie(Players.PlayerRemoving:Connect(rivet_thread("`on` at rivet/players.rivet:84", function(player)
 		player_leaves(player)
 	end, true)), always)
 
@@ -126,7 +120,7 @@ end
 	local run = g.heard
 	g.stays[player] = stay
 
-	task.spawn(rivet_thread("`spawn` at rivet/players.rivet:112", function()
+	task.spawn(rivet_thread("`spawn` at rivet/players.rivet:107", function()
 		rivet_run(run, player, stay)
 	end))
 end
@@ -134,7 +128,6 @@ end
 hear_players()
 
 local function Players_playing(self)
-	hear_players()
 	return table.clone(players_in)
 end
 

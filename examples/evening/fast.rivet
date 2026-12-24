@@ -90,8 +90,8 @@ fn walk_on(fast: Fast, man: Trooper, to: Vector3, run: bool) {
         return
     }
 
-    let off = (known?.to ?? Vector3.one * math.huge - to).Magnitude
-    let fresh = if off < math.max(METRE, far * 0.06) { known } else { nil }
+    let same = known != nil and (known!.to - to).Magnitude < math.max(METRE, far * 0.06)
+    let fresh = if same { known } else { nil }
     let walk = fresh ?? Walk(to: to, legs: ways.walk(man.at, to))
     fast.walks[man.id] = walk
     var left = pace(man, run) * METRE * STEP
@@ -151,10 +151,10 @@ fn shows(man: Trooper, from: Vector3, clock: number) -> (number, bool) {
             if man.scared > clock {
                 (if covered { 0 } else { 0.3 }, false)
             } else {
-                (if covered { 0.065 } else { 0.75 }, covered)
+                (if covered { 0.065 } else { 0.9 }, covered)
             }
         }
-        _ => (1.25, false)
+        _ => (1.5, false)
     }
 }
 
