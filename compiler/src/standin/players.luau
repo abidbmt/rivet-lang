@@ -657,7 +657,7 @@ return function(S, options)
 		"TextBoxFocusReleased", "WindowFocused", "WindowFocusReleased", "MouseButton1Click",
 		"MouseButton1Down", "MouseButton1Up", "MouseButton2Click", "MouseEnter", "MouseLeave", "MouseMoved",
 		"MouseWheelForward", "MouseWheelBackward", "Focused", "FocusLost", "PromptShown", "PromptHidden",
-		"MenuOpened", "MenuClosed", "Died", "PromptProductPurchaseFinished", "PromptGamePassPurchaseFinished",
+		"MenuOpened", "MenuClosed", "SelectionGained", "SelectionLost", "SelectionChanged", "Died", "PromptProductPurchaseFinished", "PromptGamePassPurchaseFinished",
 	} do
 		DRIVEN[name] = true
 	end
@@ -1060,6 +1060,7 @@ return function(S, options)
 		now("PreSimulation", FRAME)
 		now("PostSimulation", FRAME)
 		I.run_due(side)
+		I.on(side, S.tween, side)
 		now("Heartbeat", FRAME)
 	end
 
@@ -1314,6 +1315,65 @@ return function(S, options)
 		for _, note in notes do
 			I.print(note)
 		end
+	end
+
+	-- Which of what a player's side asks of Roblox (`standin/uses.rs`) isn't
+	-- here, by its place in the list.
+	function sides_api.lacks(asks: { { any } }): { number }
+		local out = {}
+		local ON_SIDES = { Ray = Ray, Font = Font }
+		local values = {
+			CFrame = CFrame.identity, Vector2 = Vector2.new(), Color3 = S.Color3.new(), UDim = S.UDim.new(0, 0),
+			UDim2 = S.UDim2.new(0, 0, 0, 0), Random = S.Random.new(1), DateTime = S.DateTime.now(),
+			NumberRange = S.NumberRange.new(0), Rect = S.Rect.new(0, 0, 0, 0), TweenInfo = S.TweenInfo.new(),
+			Ray = Ray.new(vector.zero, vector.zero), RaycastParams = S.RaycastParams.new(),
+			BrickColor = S.BrickColor.new("White"),
+		}
+		-- What reading it stops with, when that is a gap.
+		local function gone(from: any, key: string): boolean
+			local ok, message = pcall(function()
+				local v = from[key]
+				return v
+			end)
+			return not ok and type(message) == "table" and message.rivet_gap ~= nil
+		end
+		local function lacking(kind: string, of: string, name: string): boolean
+			if kind == "static" then
+				local from = ON_SIDES[of] or S[of]
+				return from ~= nil and gone(from, name)
+			elseif kind == "of" then
+				local v = values[of]
+				if of == "Vector3" then
+					return S.vector_methods[name] == nil and not table.find({ "X", "Y", "Z", "Magnitude", "Unit" }, name)
+				end
+				return v ~= nil and gone(v, name)
+			end
+			local c = I.class(of)
+			if c == nil then
+				return false
+			end
+			for _, n in c.chain do
+				if kind == "method" then
+					local own, all = CLASS_METHODS[n], I.class_methods[n]
+					if own and own[name] or all and all[name] then
+						return false
+					end
+				elseif I.physics_events[n] and I.physics_events[n][name] and not DRIVEN[name] then
+					return true
+				end
+			end
+			if kind == "method" then
+				return methods[name] == nil
+			end
+			return not (I.driven[name] or DRIVEN[name] or name == "Ended" and I.ends[of])
+		end
+		for n, ask in asks do
+			if lacking(ask[1], ask[2], ask[3]) then
+				table.insert(out, n)
+			end
+		end
+		S.on_gap = nil
+		return out
 	end
 
 	-- What random play presses on a screen, and reads of the network.

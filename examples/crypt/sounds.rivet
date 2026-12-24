@@ -1,68 +1,46 @@
+use rivet.sound.{Recording, load_sounds, play}
 use arena.{screen, shows}
 use fighter.{Noise}
 
 -- STAND-IN sounds from Roblox's own library, until the crypt has its own.
 
 asset struct Steel {
-    @id(9120972444, volume: 0.4, range: 125)
+    @id(9120972444)
     swish: Sound
 
-    @id(9120811299, volume: 0.8, range: 140)
+    @id(9120811299)
     stopped: Sound
 
-    @id(9120871244, volume: 0.7, range: 140)
+    @id(9120871244)
     struck: Sound
 }
 
-enum Voice {
-    Swish
-    Stopped
-    Struck
-}
-
-client let luck = Random.new()
-
-client fn play(voice: Voice, at: Vector3, speed: number) {
-    let from = Part(
-        Size: Vector3(0.1, 0.1, 0.1),
-        CFrame: CFrame(at),
-        Anchored: true,
-        CanCollide: false,
-        CanQuery: false,
-        CanTouch: false,
-        Transparency: 1,
-        Parent: workspace,
-    )
-
-    let sound = match voice {
-        Swish => Steel.of(from).swish
-        Stopped => Steel.of(from).stopped
-        Struck => Steel.of(from).struck
-    }
-
-    sound.PlaybackSpeed = speed * luck.NextNumber(0.93, 1.07)
-    sound.Play()
-
-    after(2) {
-        from.Destroy()
-    }
-}
+client let SWISH = Recording(file: Steel.swish, loud: 0.4, differs: 0.07, carries: 35)
+client let STOPPED = Recording(file: Steel.stopped, loud: 0.8, differs: 0.07, carries: 40, says: .Some)
+client let STRUCK = Recording(file: Steel.struck, loud: 0.7, differs: 0.07, carries: 40, says: .Some)
 
 client fn place_of(id: int) -> Vector3? {
     let man = screen.at.thing(id) ?? return nil
     screen.place(man)?.Position
 }
 
+-- A blow is heard where the body is drawn, and goes with it.
+client fn from_man(recording: Recording, id: int, speed: number) {
+    play(recording, follow: || place_of(id), speed: speed, by: id)
+}
+
 client {
+    load_sounds([SWISH, STOPPED, STRUCK])
+
     shows.push(|noise: Noise| {
         match noise {
-            Swish(of, blow) => play(.Swish, place_of(of) ?? return, if blow >= 4 { 0.75 } else { 1 })
-            Hit(of, _, _, _) => play(.Struck, place_of(of) ?? return, 0.9)
-            Block(of, _) => play(.Stopped, place_of(of) ?? return, 0.8)
-            Parry(of, _) => play(.Stopped, place_of(of) ?? return, 1.35)
-            Wind(of, _) => play(.Swish, place_of(of) ?? return, 0.55)
-            Notice(of) => play(.Stopped, place_of(of) ?? return, 0.5)
-            Clank(_, at) => play(.Stopped, at, 0.95)
+            Swish(of, blow) => from_man(SWISH, of, if blow >= 4 { 0.75 } else { 1 })
+            Hit(of, _, _, _) => from_man(STRUCK, of, 0.9)
+            Block(of, _) => from_man(STOPPED, of, 0.8)
+            Parry(of, _) => from_man(STOPPED, of, 1.35)
+            Wind(of, _) => from_man(SWISH, of, 0.55)
+            Notice(of) => from_man(STOPPED, of, 0.5)
+            Clank(_, at) => play(STOPPED, at, speed: 0.95)
         }
     })
 }

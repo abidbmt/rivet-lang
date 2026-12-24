@@ -15,6 +15,10 @@ use crate::tests::Outcome;
 /// The stand-in server.
 pub const SERVER: &str = include_str!("standin/server.luau");
 
+/// More of what a game calls: tweens, parts in a box, groups, stores.
+const CALLS: &str = include_str!("standin/calls.luau");
+const TRIG: &str = include_str!("standin/trig.luau");
+
 /// Each player's side of a test, and the network to it.
 pub const PLAYERS: &str = include_str!("standin/players.luau");
 
@@ -83,7 +87,7 @@ const GLOBALS: &[&str] = &[
     "tick",
     "time",
     "Vector3",
-    "rivet_lerp",
+    "rivet_method",
     "Vector2",
     "CFrame",
     "Color3",
@@ -165,8 +169,11 @@ const ALWAYS: &[&str] = &[
 /// Enums the stand-in's own defaults use, and its test players
 /// (`PlayerPresence`, `Loading` until they can play).
 const ENUMS: &[&str] = &[
+    "EasingDirection",
+    "EasingStyle",
     "Material",
     "PartType",
+    "PlaybackState",
     "PlayerPresence",
     "RaycastFilterType",
     "SurfaceType",
@@ -224,7 +231,7 @@ pub fn task_file_with(
     format!(
         "local rivet_require = require local rivet_s = require(\"./server\") {head}{with}local {names} = {} return rivet_s.run(function() {}end)\n",
         values.join(", "),
-        with_lerp(&starting(&crate::tests::task_script(module, i, false)))
+        with_methods(&starting(&crate::tests::task_script(module, i, false)))
     )
 }
 
@@ -243,21 +250,44 @@ fn starting(task: &str) -> String {
     )
 }
 
-/// `a:Lerp(b, t)` as `rivet_lerp(a, b, t)`, since a Luau vector has no
-/// methods and `a` may be one. Lines and what runs first stay as they were.
-fn with_lerp(text: &str) -> String {
-    const CALL: &str = ":Lerp(";
+/// The methods of a Roblox Vector3 that Rivet writes as methods, and a Luau
+/// vector hasn't (`VECTOR_TWINS` in luau.rs are written as calls already),
+/// then those only a Luau file of its own writes so.
+const METHODS: &[&str] = &[
+    ":Lerp(",
+    ":Min(",
+    ":Max(",
+    ":Angle(",
+    ":FuzzyEq(",
+    ":Dot(",
+    ":Cross(",
+    ":Abs(",
+    ":Ceil(",
+    ":Floor(",
+    ":Sign(",
+];
+
+/// `a:Lerp(b, t)` as `rivet_method(a, "Lerp", b, t)`, since a Luau vector has
+/// no methods and `a` may be one. Lines and what runs first stay as they were.
+fn with_methods(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
-    while let Some(at) = rest.find(CALL) {
+    while let Some((at, call)) = METHODS
+        .iter()
+        .filter_map(|c| rest.find(c).map(|at| (at, *c)))
+        .min()
+    {
         out.push_str(&rest[..at]);
-        rest = &rest[at + CALL.len()..];
+        rest = &rest[at + call.len()..];
         match value_before(&out) {
             Some(start) => {
-                out.insert_str(start, "rivet_lerp(");
-                out.push_str(", ");
+                out.insert_str(start, "rivet_method(");
+                out.push_str(&format!(", \"{}\"", &call[1..call.len() - 1]));
+                if !rest.starts_with(')') {
+                    out.push_str(", ");
+                }
             }
-            None => out.push_str(CALL),
+            None => out.push_str(call),
         }
     }
     out.push_str(rest);
@@ -296,7 +326,7 @@ fn client_file(client: &crate::luau::Luau) -> String {
         "return function(rivet_s) local rivet_require = rivet_s.rivet_require local {} = {} return (function() {}\nend)() end\n",
         all.join(", "),
         values.join(", "),
-        with_lerp(&crate::tests::stand_in_requires(&client.text)),
+        with_methods(&crate::tests::stand_in_requires(&client.text)),
     )
 }
 
@@ -410,14 +440,12 @@ pub fn data(module: &str) -> String {
             add(quoted, &mut wanted);
         }
     }
-    // An Animator's `LoadAnimation` makes an `AnimationTrack`, which no
-    // script names.
-    if api
-        .class_index
-        .get("Animator")
-        .is_some_and(|c| wanted.contains(c))
-    {
-        add("AnimationTrack", &mut wanted);
+    // What a call makes that no script names: an Animator's `LoadAnimation`
+    // an `AnimationTrack`, and TweenService's `Create` a `Tween`.
+    for (of, made) in [("Animator", "AnimationTrack"), ("TweenService", "Tween")] {
+        if api.class_index.get(of).is_some_and(|c| wanted.contains(c)) {
+            add(made, &mut wanted);
+        }
     }
     let mut out = String::from(
         "-- Roblox's API for the stand-in, written by Rivet.\nreturn {\n\tclasses = {\n",
@@ -493,6 +521,13 @@ fn kind(ty: &ApiType) -> char {
     }
 }
 
+/// Writes the server's own files in `dir`.
+fn write_server(dir: &Path) -> std::io::Result<()> {
+    std::fs::write(dir.join("server.luau"), SERVER)?;
+    std::fs::write(dir.join("trig.luau"), TRIG)?;
+    std::fs::write(dir.join("calls.luau"), CALLS)
+}
+
 /// Runs a Luau file on the stand-in as a Luau execution task runs on a real
 /// server, and gives what it printed.
 pub fn run_file(text: &str, luau: &Path) -> Result<String, String> {
@@ -518,10 +553,11 @@ fn run_file_using(
     let names = GLOBALS.join(", ");
     let values: Vec<String> = GLOBALS.iter().map(|g| format!("rivet_s.{g}")).collect();
     let task = format!(
-        "local rivet_require = require local rivet_s = require(\"./server\") {head}local {names} = {} return rivet_s.run(function() {text}\nend)\n",
-        values.join(", ")
+        "local rivet_require = require local rivet_s = require(\"./server\") {head}local {names} = {} return rivet_s.run(function() {}\nend)\n",
+        values.join(", "),
+        with_methods(text)
     );
-    let result = std::fs::write(dir.join("server.luau"), SERVER)
+    let result = write_server(&dir)
         .and_then(|()| std::fs::write(dir.join("data.luau"), data(&format!("{text}{uses}"))))
         .and_then(|()| {
             beside
@@ -613,7 +649,7 @@ pub fn write_files(
 ) -> Result<(), String> {
     let write =
         |name: &str, text: &str| std::fs::write(dir.join(name), text).map_err(|e| e.to_string());
-    write("server.luau", SERVER)?;
+    write_server(dir).map_err(|e| e.to_string())?;
     // The module's text, and what else says which of Roblox's API it uses.
     let mut uses = String::new();
     if !module.kept.is_empty() {
@@ -705,6 +741,96 @@ fn run_in(
         outcomes,
         counting.map(|client| crate::tests::covered(client, &hits)),
     ))
+}
+
+/// What a player's side of the game asks of Roblox that the stand-in lacks,
+/// each with where it is asked first, said before the tests run: the side
+/// stops there, or listens and hears nothing, and either could leave every
+/// test passing. Empty when no test in `module` has a player.
+pub fn lacks(
+    p: &crate::typed::Program,
+    module: &crate::luau::Luau,
+    file: &crate::source::SourceFile,
+    luau: &Path,
+) -> Result<String, String> {
+    if !module.text.contains("rivet_play.join(") {
+        return Ok(String::new());
+    }
+    let uses: Vec<_> = uses::uses(p, &|span| {
+        !file.parts[file.part_at(span.start)]
+            .name
+            .starts_with("rivet/")
+    })
+    .into_iter()
+    .collect();
+    if uses.is_empty() {
+        return Ok(String::new());
+    }
+    // Every class asked of, quoted as `data` finds them.
+    let mut classes = ON_A_SIDE.to_string();
+    let mut asks = Vec::new();
+    for (ask, _) in &uses {
+        let (kind, of, name) = ask.parts();
+        classes.push_str(&format!(" \"{of}\""));
+        asks.push(format!("{{ \"{kind}\", \"{of}\", \"{name}\" }}"));
+    }
+    let task = format!(
+        "local s = require(\"./server\")\n\
+         local sides = require(\"./players\")(s, {{ ping = 0, loss = 0, most = 1 }})\n\
+         for _, n in sides.lacks({{ {} }}) do\n\tprint(n)\nend\n",
+        asks.join(", ")
+    );
+    let dir = std::env::temp_dir().join(format!(
+        "rivet-lacks-{}-{}",
+        std::process::id(),
+        RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let written = write_server(&dir).and_then(|()| {
+        [
+            ("players.luau", PLAYERS),
+            ("data.luau", &data(&classes)),
+            ("task.luau", &task),
+        ]
+        .iter()
+        .try_for_each(|(name, text)| std::fs::write(dir.join(name), text))
+    });
+    let out = written.map_err(|e| e.to_string()).and_then(|()| {
+        Command::new(crate::tests::absolute(luau))
+            .arg("./task.luau")
+            .current_dir(&dir)
+            .output()
+            .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))
+    });
+    let _ = std::fs::remove_dir_all(&dir);
+    let said = crate::tests::printed(&out?);
+    let (mut side, mut unheard) = (Vec::new(), Vec::new());
+    for l in said.lines() {
+        let n: usize = l
+            .parse()
+            .map_err(|_| format!("the stand-in could not say what it lacks:\n{said}"))?;
+        let (ask, span) = &uses[n - 1];
+        let part = &file.parts[file.part_at(span.start)];
+        let line = format!("{ask} ({}:{})", part.name, file.line(span.start));
+        match ask {
+            uses::Ask::Event(..) => unheard.push(line),
+            _ => side.push(line),
+        }
+    }
+    let mut out = String::new();
+    for (what, then, list) in [
+        ("a test player's side has no", "it stops there", side),
+        (
+            "a test player's side never hears",
+            "it goes on without",
+            unheard,
+        ),
+    ] {
+        if !list.is_empty() {
+            out.push_str(&format!("{what} {}: {then}\n", list.join(", ")));
+        }
+    }
+    Ok(out)
 }
 
 /// Takes what the players' sides say of themselves out of what a task
@@ -925,11 +1051,11 @@ pub fn stories(
         // A stop is said, on the first line, so the line map holds.
         let text = format!(
             "game:GetService(\"ScriptContext\").Error:Connect(function(m) print(\"--rivet-stop--\") print(m) end) {}",
-            with_lerp(&module.text.replacen(
+            module.text.replacen(
                 "local rivet_pick = tonumber((...))",
                 &format!("local rivet_pick = {}", n / DEVICES.len() + 1),
                 1
-            ))
+            )
         );
         let head = format!("rivet_s.device = \"{device}\" rivet_s.pictures = {pictures} ");
         run_file_using(
@@ -1257,6 +1383,8 @@ struct KeptWriter {
 }
 
 /// The kind of each value `S.kept` reads, before the value.
+mod uses;
+
 mod tag {
     pub const UNKNOWN: u8 = 0;
     pub const STRING: u8 = 1;
@@ -1449,7 +1577,7 @@ impl KeptWriter {
                     self.u8(tag::STRING);
                     self.string(&s.clone());
                 }
-                None => self.unknown("a `SharedString`"),
+                None => self.unknown("`SharedString`"),
             },
             Value::Bool(b) => self.u8(if *b { tag::TRUE } else { tag::FALSE }),
             Value::Int32(v) => {
@@ -1538,13 +1666,13 @@ impl KeptWriter {
             }
             Value::Ref(Some(_)) => self.unknown("an Instance outside the file it was kept in"),
             Value::Ref(None) | Value::OptionalCFrame(None) => self.unknown("nil"),
-            Value::Content(_) => self.unknown("a `Content` other than a URI"),
-            Value::Ray(_) => self.unknown("a `Ray`"),
-            Value::Faces(_) => self.unknown("a `Faces`"),
-            Value::Axes(_) => self.unknown("an `Axes`"),
-            Value::Vector3int16(_) => self.unknown("a `Vector3int16`"),
-            Value::PhysicalProperties { .. } => self.unknown("a `PhysicalProperties`"),
-            Value::Font { .. } => self.unknown("a `Font`"),
+            Value::Content(_) => self.unknown("`Content` other than a URI"),
+            Value::Ray(_) => self.unknown("`Ray`"),
+            Value::Faces(_) => self.unknown("`Faces`"),
+            Value::Axes(_) => self.unknown("`Axes`"),
+            Value::Vector3int16(_) => self.unknown("`Vector3int16`"),
+            Value::PhysicalProperties { .. } => self.unknown("`PhysicalProperties`"),
+            Value::Font { .. } => self.unknown("`Font`"),
             Value::UniqueId(_)
             | Value::Bytecode(_)
             | Value::SecurityCapabilities(_)

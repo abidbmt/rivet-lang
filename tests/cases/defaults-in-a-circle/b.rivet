@@ -1,0 +1,5 @@
+use a.{Inner}
+
+pub struct Outer {
+    inner: Inner = Inner()
+}

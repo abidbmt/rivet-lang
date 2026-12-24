@@ -1847,7 +1847,11 @@ impl<'a> Linter<'a> {
         let p = self.p;
         let x = p.expr(e);
         let what = match &x.kind {
-            TExprKind::Static(path, _) => pure(path),
+            // `string.gsub` runs the function it is given.
+            TExprKind::Static(path, args) => {
+                let runs = |&a: &TExprId| matches!(p.types.get(p.expr(a).ty), Ty::Fn(..) | Ty::Any);
+                pure(path) && !(path == "string.gsub" && args.get(2).is_some_and(runs))
+            }
             TExprKind::Method(o, _, _) => match p.types.get(p.expr(*o).ty) {
                 Ty::Data(d, _) => {
                     PURE_DATA.contains(&crate::roblox::api().datatypes[*d as usize].name.as_str())

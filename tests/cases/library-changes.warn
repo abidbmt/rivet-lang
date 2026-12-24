@@ -1,0 +1,20 @@
+library-changes.rivet:34:9: warning: a list's own method does `table.remove` in Rivet
+  34 |         table.remove(xs)
+     |         ^^^^^^^^^^^^^^^^
+    help: write `xs.pop()`
+library-changes.rivet:42:9: warning: a list's own method does `table.remove` in Rivet
+  42 |         table.remove(all[1], 1)
+     |         ^^^^^^^^^^^^^^^^^^^^^^^
+    help: write `list.remove(1)`
+library-changes.rivet:52:9: warning: a list's own method does `table.clear` in Rivet
+  52 |         table.clear(xs)
+     |         ^^^^^^^^^^^^^^^
+    help: write `xs.clear()`
+library-changes.rivet:63:9: warning: a map's own method does `table.clear` in Rivet
+  63 |         table.clear(found)
+     |         ^^^^^^^^^^^^^^^^^^
+    help: write `found.clear()`
+library-changes.rivet:72:9: warning: a list's own method does `table.sort` in Rivet
+  72 |         table.sort(xs)
+     |         ^^^^^^^^^^^^^^
+    help: write `xs.sort(|a, b| a < b)`

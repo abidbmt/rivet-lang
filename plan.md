@@ -202,7 +202,7 @@ The rest:
 - **No weak phone has run anything yet.** Grass, soldiers and far shapes are the risk.
 - In 5,809 tries, a crash at any moment never lost a character's death or gave a life back. Nobody has shown permanent death in a war of many weeks.
 - A front over several servers gave no wrong answer. But if every server gives orders everywhere, Roblox's limits are too small.
-- On a PC the whole valley shows, 4 km far, with ground of our own. A careful eye still finds where Roblox's ends and ours begins, at woods and from the air. On a weak phone Roblox leaves far things out, so there a player sees less than on a PC.
+- On a PC the whole valley shows, 4 km far, with ground of our own. A careful eye still finds where Roblox's ends and ours begins, at woods and from the air. At the lowest graphics level Roblox stops at about 450 studs. Shapes of our own can show the whole valley there too, but cost a strong PC a fifth of its frames, so a PC keeps the ordinary way. No phone has tried it.
 - An 8 by 8 km map holds, but far from its middle a gun in the hands shakes unless it is drawn in another way. That way is being tried on a real gun.
 - A critic who saw only pictures gave the farm's first finished corner 4.5 to 6.5 of 10, and Frontlines 8. Six faults are mended since, and nobody has marked it again.
 - Nobody knows yet if agents and free art can make a game this good. The farm is there to find out early.

@@ -176,6 +176,17 @@ ok    the ridge hides the other tank until one of them drives up
 
 The first three are from a real server on 24 December 2026, the last off Roblox on the same day.
 
+## How far a machine draws
+
+Being told of a tank isn't seeing it. Roblox draws less far on a weak machine. Measured in Studio, in a window, on 24 December 2026, with squares that all look equally large:
+
+| Graphics level | 1 | 4 to 10 | 21 |
+|---|---|---|---|
+| Parts, meshes, beams, adornments | 450 studs | 1,300 | 45,000 |
+| Terrain | 600 | 1,300 | 7,000, the farthest tried |
+
+Those are the farthest squares still drawn. The squares stood at 450, 600, 900, 1,300 and 1,800 studs, and on to 45,000, so a true limit lies between one and the next. A real phone was not measured. Test a large map at level 1 before you decide how far a gun reaches. Test it in a window: Studio without one draws as at level 21, whatever level is set.
+
 ## What it doesn't know
 
 - **Walls, houses, bridges and caves.** It knows one height at each place. Inside a town, ask a ray as well.

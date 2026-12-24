@@ -1,0 +1,11 @@
+struct A {
+    b: B = B()
+}
+
+struct B {
+    a: A = A()
+}
+
+struct Own {
+    next: Own? = Own()
+}
