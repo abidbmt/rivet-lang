@@ -1,5 +1,23 @@
 -- Motion as a value: springs, what follows a goal, and curves. Each is solved exactly, so it is the same at 30 frames a
 -- second and at 240, and goes on without a jump when its goal changes on the way.
+--
+--     use rivet.spring.{Glide, eased}
+--
+--     synced var door = Glide()       -- its angle, the same on every screen
+--
+--     door.go(math.rad(90))
+--
+--     client {
+--         let part = Part(Parent: workspace, Anchored: true)
+--
+--         on RunService.PreRender {
+--             part.CFrame = CFrame.Angles(0, door.now(), 0)
+--         }
+--     }
+--
+--     print(eased(0.25))
+--
+-- Change first: `answer`, how fast it follows, and `damping`: 1 comes to rest without a swing, less swings past.
 
 -- A damped spring at one moment: where it is, and how fast it goes there. `settled` moves it on.
 pub struct Spring {

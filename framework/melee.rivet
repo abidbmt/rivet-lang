@@ -1,6 +1,43 @@
 -- A fight with blades: moves, the shield, the parry, and who is struck. One step of it, the same on every side of a
 -- `rivet.act` game. How to use it: docs/guides/swords.md.
 --
+--     use rivet.act.{Nothing, Step, Thing}
+--     use rivet.melee.{Clash, Fight, FightHands, Fighting, Guarding, Paces}
+--     use rivet.moves.{Kit, Move, Way}
+--
+--     let SWORD = Kit(row: [
+--         Move(winds: 0.24, cuts: 0.14, recovers: 0.34, from: Way(left: -115, up: 15), to: Way(left: 95, up: 0), harm: 20, force: 25, staggers: 0.45),
+--     ])
+--
+--     struct Near {
+--         at: Vector3 = Vector3.zero
+--         speed: Vector3 = Vector3.zero
+--         yaw: number = 0
+--         fight: Fighting = Fighting()
+--     }
+--
+--     let fight: Fight[Near, Guarding, Nothing, FightHands, Clash] = Fight(
+--         fighting: |near| near.fight,
+--         guarding: |own| own,
+--         hands: |hands| hands,
+--         kit: |_| SWORD,
+--         at: |near| near.at,
+--         faces: |near| near.yaw,
+--         foes: |_, _| true,
+--         told: |clash| clash,
+--     )
+--
+--     -- The step of the game's `rivet.act`.
+--     pub fn step(man: Thing[Near, Guarding, Nothing, FightHands], at: Step[Near, Guarding, Nothing, FightHands, Clash]) {
+--         let near = man.near
+--         near.speed = fight.step(man, at) ?? fight.stride(near, near.speed, near.yaw, man.hands, Paces(walk: 9, run: 16))
+--         near.yaw = fight.faced(near, near.yaw, man.hands)
+--         near.at = fight.apart(man, near.at + near.speed / 60, at)
+--     }
+--
+-- Change first: The moves of the `Kit` (`rivet.moves`), then `Paces`, then `Fight.how`, a `Fencing`:
+-- `Fencing(parried: 1)`.
+--
 -- Whoever sits at a screen is judged by that screen. A player's blow at an enemy counts where their screen showed the
 -- enemy, and a blow at a player by where that player's screen showed the blade: a shield raised in time there is in
 -- time. There is one judge for all of them, `judge`, and one place that carries out what it says, `land`.

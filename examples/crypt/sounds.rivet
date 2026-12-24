@@ -6,7 +6,7 @@ use takes.{TAKES}
 -- each is here. A blow at the player is loudest, then their own; a fight of others is half as loud, and the room a tenth.
 
 asset struct Sounds {
-    @id(87499647782467)
+    @id(73258720273140)
     sheet: Sound
 }
 
@@ -131,11 +131,13 @@ pub client let MY_GUARD = own(TAKES.guard, 0.25)
 pub client let MY_WALK = own(TAKES.step, 0.09, says: .Little)
 pub client let MY_RUN = own(TAKES.run, 0.14, says: .Little)
 pub client let MY_CREEP = own(TAKES.creep, 0.05, says: .Little)
+pub client let MY_SPLASH = own(TAKES.splash, 0.12, says: .Little)
 pub client let MY_BREATH = own(TAKES.breath, 0.3)
 pub client let MY_HEART = own(TAKES.heart, 0.6)
 pub client let FOUND = own(TAKES.found, 0.4)
 
--- Friends
+-- Others
+pub client let SPLASH = step(TAKES.splash, 0.25, 18)
 pub client let RUNS = step(TAKES.run, 0.2, 18)
 pub client let CALLS = Recording(file: Sounds.sheet, takes: TAKES.man_calls, loud: 0.7, carries: 45, says: .Much)
 

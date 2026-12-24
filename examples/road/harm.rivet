@@ -1,4 +1,5 @@
 use hit.{Machine, State, state}
+use vehicle.{Vehicle}
 use wear.{left}
 
 -- What a hit has left of a vehicle, for every screen: what draws it, what is heard of it, and what its crew reads.
@@ -30,6 +31,17 @@ pub struct Harm {
 
     fn part(self, index: int) -> State {
         if index <= self.parts.len() { self.parts[index] } else { .Whole }
+    }
+
+    -- Whether the engine still runs, whoever is at the wheel.
+    fn runs(self, vehicle: Vehicle) -> bool {
+        for (i, part) in vehicle.parts.enumerate() {
+            if part.job == .Engine and self.part(i) == .Out {
+                return false
+            }
+        }
+
+        self.fuel > 0
     }
 }
 

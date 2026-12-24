@@ -154,6 +154,10 @@ pub enum Sight {
 pub enum Mark {
     Dust
     Spark
+
+    -- It stuck in the plate.
+    Stuck
+
     Hole
     Blast
 }

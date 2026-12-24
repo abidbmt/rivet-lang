@@ -42,6 +42,7 @@ struct Tally {
     into: int = 0
     burned: int = 0
     blew: int = 0
+    either: int = 0
 
     -- Men down at once and within five minutes, and those who died.
     down: int = 0
@@ -140,6 +141,7 @@ fn tally(vehicle: Vehicle, shell: Shell) -> Tally {
         made.into += if stages.any(|stage| if let Met(_, _, _, how) = stage.event { how is .Through } else { false }) { 1 } else { 0 }
         made.burned += if burned { 1 } else { 0 }
         made.blew += if went or one.powder == 1 { 1 } else { 0 }
+        made.either += if burned or went or one.powder == 1 { 1 } else { 0 }
         made.down += down
         made.later += fallen(one)
         made.dead += count_dead(one)
@@ -162,7 +164,7 @@ test("a thousand hits on each vehicle, and what comes of them") {
     for vehicle in [HERON, TRUCK] {
         for shell in [SOLID, EXPLOSIVE] {
             let found = tally(vehicle, shell)
-            print("{vehicle.name}, {shell.name}: 1000 hits of {found.shots}, {found.into} went in, {found.burned} burned, {found.blew} blew up; for each 100 hits {found.down / 10} men down at once, {found.later / 10} after 5 minutes, {found.dead / 10} of them dead")
+            print("{vehicle.name}, {shell.name}: 1000 hits of {found.shots}, {found.into} went in, {found.burned} burned, {found.blew} blew up, {found.either} did either; for each 100 hits {found.down / 10} men down at once, {found.later / 10} after 5 minutes, {found.dead / 10} of them dead")
 
             for (i, comes) in Comes.cases.enumerate() {
                 print("  {found.count[i] / 10} of 100: {comes.says()}. {found.told[i]}")

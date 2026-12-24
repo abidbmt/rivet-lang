@@ -1,0 +1,117 @@
+use rivet.car.{CarMotion}
+
+-- What a car sounds like at a moment: how loud each thing is, in numbers alone, so that a test can ask for them.
+-- `hear.rivet` plays them.
+
+let IDLE = 600              -- turns a minute
+let FAST = 3600
+
+let QUICK = 14              -- metres a second: from here on the wheels are as loud as they get
+let JUMPS = 0.9             -- metres a second up or down, of the wheels: all that is loose rattles
+let KNOCKS = 1.6            -- and one alone that knocks through the hull
+let AGAIN = 0.22            -- seconds between two knocks
+let CRANKED = 0.3           -- radians a second: the turret's cranks as fast as they go
+
+let STUNNED = 0.9           -- seconds until ears that a blast rang in are well again by two thirds
+
+-- `now` on its way to `wish`, there by two thirds in `time` seconds.
+pub fn follow(now: number, wish: number, time: number, dt: number) -> number {
+    math.lerp(wish, now, math.exp(-dt / time))
+}
+
+-- How hard the engine pulls: from 0 off the gas or between two gears, to 1.
+pub fn load_of(motion: CarMotion, gas: number) -> number {
+    if motion.change > 0 or gas * motion.gear <= 0 { 0 } else { math.min(math.abs(gas), 1) }
+}
+
+-- An engine is louder the faster it turns.
+pub fn motor_loud(turns: number) -> number {
+    0.55 + 0.45 * math.clamp((turns - IDLE) / (FAST - IDLE), 0, 1)
+}
+
+-- Brakes grind while they hold a car that rolls: by their own pedal, or by the gas against the way it goes.
+pub fn brakes_loud(motion: CarMotion, gas: number, brake: bool) -> number {
+    let ahead = motion.speed.Dot(motion.at.LookVector)
+    let holds = brake or gas * ahead < -0.5
+    if holds { math.clamp(math.abs(ahead) / QUICK, 0, 1) } else { 0 }
+}
+
+-- What the ear has followed of one car, from the inside.
+pub struct Shaken {
+    -- How far up each wheel was a moment ago.
+    wheels: [number] = []
+
+    speed: number = 0
+    turn: number = 0
+
+    -- From 0 to 1: how loud its wheels roll, how hard they shake it, how fast the turret is cranked, how the ears ring.
+    rolls: number = 0
+    rattles: number = 0
+    cranks: number = 0
+    rings: number = 0
+
+    rests: number = 0
+
+    -- One frame on. Gives how hard a wheel knocked in it, or 0.
+    fn follow(self, motion: CarMotion, turn: number, dt: number) -> number {
+        let speed = motion.speed.Magnitude
+        self.speed = speed
+        self.rolls = follow(self.rolls, math.clamp(speed / QUICK, 0, 1), 0.12, dt)
+        self.rings = follow(self.rings, 0, STUNNED, dt)
+
+        let cranks = math.abs(math.atan2(math.sin(turn - self.turn), math.cos(turn - self.turn))) / math.max(dt, 0.001)
+        self.turn = turn
+        self.cranks = follow(self.cranks, math.clamp(cranks / CRANKED, 0, 1), 0.08, dt)
+
+        let up = motion.bent.map(|wheel| wheel.Z)
+        var all = 0.0
+        var most = 0.0
+
+        if up.len() == self.wheels.len() and up.len() > 0 and dt > 0 {
+            for (i, now) in up.enumerate() {
+                let goes = math.abs(now - self.wheels[i]) / dt
+                all += goes / up.len()
+                most = math.max(most, goes)
+            }
+        }
+
+        self.wheels = up
+
+        -- What stands still doesn't rattle, however its wheels are put.
+        let moves = math.clamp(speed / 2, 0, 1)
+        self.rattles = follow(self.rattles, math.clamp(all / JUMPS, 0, 1) * moves, 0.09, dt)
+        self.rests -= dt
+
+        if most * moves < KNOCKS or self.rests > 0 {
+            return 0
+        }
+
+        self.rests = AGAIN
+        math.clamp(most / KNOCKS / 2.5, 0.4, 1)
+    }
+}
+
+test("the engine pulls on the gas, and not while the gear changes or against its gear") {
+    let motion = CarMotion(gear: 2)
+    expect(load_of(motion, 0.8) == 0.8)
+    expect(load_of(motion, 0) == 0)
+    expect(load_of(motion, -1) == 0)
+    motion.change = 0.3
+    expect(load_of(motion, 0.8) == 0)
+    expect(load_of(CarMotion(gear: -1), -0.5) == 0.5)
+}
+
+test("a wheel knocks once for a stone, and not at all in a car that stands") {
+    for (speed, knocks) in [(10, 1), (0, 0)] {
+        let shaken = Shaken()
+        let motion = CarMotion(speed: Vector3(speed, 0, 0), bent: [Vector3.zero, Vector3.zero])
+        var count = 0
+
+        for frame in 1..60 {
+            motion.bent[1] = Vector3(0, 0, if frame == 30 { 0.06 } else { 0 })
+            count += if shaken.follow(motion, 0, 1 / 60) > 0 { 1 } else { 0 }
+        }
+
+        expect(count == knocks)
+    }
+}

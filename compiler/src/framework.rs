@@ -100,6 +100,11 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/sound.rivet",
         include_str!("../../framework/sound.rivet"),
     ),
+    // After `sound`, which it reads.
+    (
+        "rivet/motor.rivet",
+        include_str!("../../framework/motor.rivet"),
+    ),
     (
         "rivet/spring.rivet",
         include_str!("../../framework/spring.rivet"),
@@ -249,18 +254,27 @@ pub fn file(path: &[String]) -> String {
     }
 }
 
+/// Whether a file is for the framework itself: its first lines say that a
+/// game doesn't read it.
+pub fn inner(text: &str) -> bool {
+    text.lines()
+        .take_while(|l| l.starts_with("--"))
+        .any(|l| l.contains("A game doesn't read it itself."))
+}
+
 /// What a `use` of a file the framework doesn't have hears.
 pub fn missing(file: &str) -> String {
+    let wrong = crate::source::module_of(file);
+    let last = |m: &str| m.rsplit('.').next().unwrap_or("").to_string();
     let have: Vec<String> = FILES
         .iter()
-        .filter(|(f, _)| !GIVEN.contains(f) && *f != NUMBERS)
-        .map(|(f, _)| format!("`{}`", crate::source::module_of(f)))
+        .filter(|(f, text)| !GIVEN.contains(f) && !inner(text))
+        .map(|(f, _)| last(&crate::source::module_of(f)))
         .collect();
-    format!(
-        "Rivet's framework has no `{}`: it has {}",
-        crate::source::module_of(file),
-        have.join(" and ")
-    )
+    let near = crate::check::nearest_name(&last(&wrong), have.iter().map(String::as_str))
+        .map(|n| format!(", and the nearest is `{NAME}.{n}`"))
+        .unwrap_or_default();
+    format!("Rivet's framework has no `{wrong}`{near}. `rivet doc {NAME}` lists what it has")
 }
 
 /// Adds the framework's files to a game's texts. A game's own file named
@@ -273,12 +287,19 @@ pub fn add(all: &[String], texts: &mut HashMap<String, String>) -> Result<(), St
             "{mine}: `{NAME}` is the name of Rivet's own framework: name the file or folder another way"
         ));
     }
-    let other = std::env::var_os("RIVET_FRAMEWORK").map(std::path::PathBuf::from);
-    for (name, text) in FILES {
-        let theirs = other.as_ref().and_then(|folder| {
-            std::fs::read_to_string(folder.join(name.trim_start_matches("rivet/"))).ok()
-        });
-        texts.insert(name.to_string(), theirs.unwrap_or(text.to_string()));
-    }
+    texts.extend(self::texts());
     Ok(())
+}
+
+/// Each file's text by its path in a game: the one built in, or that of the
+/// folder `RIVET_FRAMEWORK` names.
+pub fn texts() -> Vec<(String, String)> {
+    let other = std::env::var_os("RIVET_FRAMEWORK").map(std::path::PathBuf::from);
+    let theirs = |name: &str| {
+        std::fs::read_to_string(other.as_ref()?.join(name.trim_start_matches("rivet/"))).ok()
+    };
+    FILES
+        .iter()
+        .map(|&(name, text)| (name.to_string(), theirs(name).unwrap_or(text.to_string())))
+        .collect()
 }

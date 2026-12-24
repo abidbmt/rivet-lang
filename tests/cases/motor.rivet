@@ -1,0 +1,85 @@
+use rivet.motor.{Held, Motor, MotorSound, run_motor}
+use rivet.sound.{Recording}
+
+asset struct Recorded {
+    @id(1)
+    sheet: Sound
+}
+
+client fn held(from: number, turns: number) -> Held {
+    Held(recording: Recording(file: Recorded.sheet, takes: [(from, from + 1)]), turns: turns)
+}
+
+client let MOTOR = Motor(
+    pulls: [held(1, 1000), held(3, 1500), held(5, 2250)],
+    coasts: [held(7, 1000), held(9, 2000)],
+    misses: held(11, 1500),
+)
+
+var said: [string] = []
+
+server remote fn told(player: Player, line: string) {
+    said.push(line)
+}
+
+client fn rounded(n: number) -> number {
+    math.round(n * 100) / 100
+}
+
+-- What plays, by where in the file it begins: how loud and how fast.
+client fn playing(motor: MotorSound) -> string {
+    let all: [string] = []
+
+    for parts in [motor.pulls, motor.coasts, [motor.misses!]] {
+        for part in parts {
+            let sound = part.sound
+            let (from, _) = sound.recording.takes[1]
+
+            if sound.loud > 0.005 and not sound.ended {
+                all.push("{from}: {rounded(sound.loud)} x{rounded(sound.speed)}")
+            }
+        }
+    }
+
+    all.join(", ")
+}
+
+client remote fn run() {
+    let ear = workspace.CurrentCamera!.CFrame.Position
+    let motor = run_motor(MOTOR, || ear)
+
+    for (turns, load, misses) in [(1000, 1.0, 0), (1500, 1, 0), (1225, 1, 0), (4500, 1, 0), (500, 0, 0), (1000, 0.5, 0), (1500, 1, 1)] {
+        for _ in 1..60 {
+            motor.set(turns, load, misses: misses)
+            await task.wait()
+        }
+
+        told(playing(motor))
+    }
+
+    motor.end()
+    told(playing(motor))
+}
+
+test("a motor fades its recordings into each other, by its turns and by the gas") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    run(ana)
+    await task.wait(9)
+
+    expect(said.len() == 8)
+
+    -- At the speed of a recording it plays alone, and halfway between two both are as loud together as one.
+    expect(said[1] == "1: 1 x1")
+    expect(said[2] == "3: 1 x1")
+    expect(said[3] == "1: 0.71 x1.23, 3: 0.71 x0.82")
+
+    -- Beyond the last one it goes faster, and below the first one slower.
+    expect(said[4] == "5: 1 x2")
+    expect(said[5] == "7: 1 x0.5")
+
+    -- Half on the gas, and one that doesn't fire on a cylinder.
+    expect(said[6] == "1: 0.71 x1, 7: 0.71 x1")
+    expect(said[7] == "11: 1 x1")
+    expect(said[8] == "")
+}

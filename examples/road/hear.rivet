@@ -1,0 +1,476 @@
+use rivet.act.{RATE}
+use rivet.motor.{MotorSound, run_motor}
+use rivet.sound.{Recording, SteadySound, keep, play, play_shot, shut_in}
+use aboard.{Aboard, aboard, gunner, mine}
+use arena.{screen}
+use crew.{turret_at}
+use ground.{Cover, my_ground}
+use numbers.{METRE}
+use said.{say, saw_hit, talk, went_close}
+use sounds.{AIR, BIRDS, BLAZE, BODY, BRAKES, CANNON, CASE, CHANGES, CRANK, DIES, ENGINE, ENGINE_INSIDE, FEED, FIRE_INSIDE, GROUNDS, HISS, JOLT, LOST, OWN_SHOT, POPS, RATTLE, RIM, RINGING, SAYS_LOADED, SHUTS, SPLASH, STARTS, Strike, WIND}
+use things.{Car, Gun, Mark}
+use vehicle.{Place}
+use view.{behind}
+use voice.{Shaken, brakes_loud, follow, load_of, motor_loud}
+
+-- Plays what `voice.rivet` says of the cars. Who looks out hears the country, and who sits inside hears the car. Of all
+-- the engines the player's own is heard and the `OTHERS` nearest: more run into one hum, and cost.
+
+let OTHERS = 3
+let HEARD = 450 * METRE     -- as far as another's engine is heard at all
+let HULL = 2.2              -- walls of stone that the shut hull is like
+let IN_US = 3.5             -- metres from the middle of the car: what strikes there strikes us
+
+let FEEDS = 1.55 * RATE     -- steps before the gun is loaded: the shell goes in, and then the breech shuts
+let CLOSES = 0.22 * RATE
+let COOKS = 25              -- seconds in which the rounds of a lost car go off
+
+-- One of the other engines as it plays. It fades before another takes its place.
+struct Runner {
+    number: int? = nil
+    part: number = 0
+    runs: bool = false
+    motor: MotorSound
+    rolls: SteadySound
+    burns: SteadySound
+}
+
+-- What the wheels roll on, and what share of them does.
+struct Rolled {
+    cover: Cover
+    share: number = 0
+    sound: SteadySound
+}
+
+-- The car that the player sits in.
+struct Cabin {
+    number: int = 0
+    shaken: Shaken = Shaken()
+
+    -- How far shut in he is, from 0 to 1.
+    shut: number = 0
+
+    change: number = 0
+    wait: int = 0
+    wet: bool = false
+    runs: bool = false
+    pull: number = 1
+    hisses: number = 0
+
+    inside: MotorSound
+    outside: MotorSound
+    grounds: [Rolled]
+    body: SteadySound
+    rattle: SteadySound
+    brakes: SteadySound
+    rim: SteadySound
+    crank: SteadySound
+    hiss: SteadySound
+    fire: SteadySound
+    blaze: SteadySound
+    air: SteadySound
+}
+
+client let cars: [int: Aboard] = [:]
+
+-- When each lost car was lost, and when the next of its rounds goes off.
+client let lost: [int: number] = [:]
+client let pops: [int: number] = [:]
+client let luck = Random.new()
+
+client let runners: [Runner] = []
+client var cabin: Cabin? = nil
+client var wind: SteadySound? = nil
+client var birds: SteadySound? = nil
+
+client fn middle_of(number: int?) -> Vector3? {
+    (cars[number ?? return nil] ?? return nil).at.Position
+}
+
+-- A place in a car, in metres from the ground under its middle.
+client fn place_in(number: int?, at: Vector3) -> Vector3? {
+    let found = cars[number ?? return nil] ?? return nil
+    found.world(CFrame(at - found.vehicle.chassis.middle)).Position
+}
+
+client fn engine_of(number: int?) -> Vector3? {
+    let found = cars[number ?? return nil] ?? return nil
+    let engine = found.vehicle.parts.find(|part| part.job == .Engine) ?? return found.at.Position
+    place_in(number, engine.at)
+}
+
+-- Where the breech is, half a metre behind the turret's hinge.
+client fn breech_of(number: int?) -> Vector3? {
+    let found = cars[number ?? return nil] ?? return nil
+    let turret = found.vehicle.turret ?? return nil
+    let back = CFrame(turret.gun + Vector3(0, 0, 0.6))
+    found.world(turret_at(found.vehicle, found.turn) * back).Position
+}
+
+client fn runs(car: Car) -> bool {
+    car.harm.runs(car.model.table()) and not car.lost
+}
+
+client fn burns(car: Car) -> number {
+    if car.lost { 0.9 } else if car.burning { 0.6 } else { 0 }
+}
+
+------------------------------------------------------------------------
+-- The others
+------------------------------------------------------------------------
+
+client fn runner(i: int) -> Runner {
+    Runner(
+        motor: run_motor(ENGINE, || engine_of(runners[i].number)),
+        rolls: keep(GROUNDS[1].recording, || middle_of(runners[i].number), loud: 0),
+        burns: keep(BLAZE, || middle_of(runners[i].number), loud: 0),
+    )
+}
+
+client fn hear_others(own: int?, dt: number) {
+    let ear = workspace.CurrentCamera?.CFrame.Position ?? return
+    let far_off: [int: number] = [:]
+    let nearest: [int] = []
+
+    for (number, found) in cars {
+        let far = (found.at.Position - ear).Magnitude
+
+        if number != own and far < HEARD {
+            far_off[number] = far
+            nearest.push(number)
+        }
+    }
+
+    nearest.sort(|a, b| far_off[a]! < far_off[b]!)
+
+    while nearest.len() > OTHERS {
+        nearest.pop()
+    }
+
+    for one in runners {
+        let stays = nearest.any(|number| number == one.number)
+        one.part = math.clamp(one.part + if stays { dt / 0.25 } else { -dt / 0.25 }, 0, 1)
+
+        if not stays and one.part == 0 {
+            one.number = nearest.find(|number| not runners.any(|taken| taken.number == number))
+            one.runs = if let found = cars[one.number ?? 0] { runs(found.car) } else { false }
+        }
+
+        if let found = cars[one.number ?? 0] {
+            run(one, found)
+        } else {
+            one.motor.set(0, 0, loud: 0)
+        }
+    }
+}
+
+client fn run(one: Runner, found: Aboard) {
+    let car = found.car
+    let motion = car.motion
+    let runs = runs(car)
+
+    if runs != one.runs {
+        one.runs = runs
+        switched(car, runs)
+    }
+
+    let hands = found.mover.hands
+    let loud = if runs { motor_loud(motion.revs) * one.part } else { 0 }
+    one.motor.set(motion.revs, load_of(motion, hands.gas), loud: loud, misses: 1 - motion.pull)
+    one.rolls.set(one.part * 0.5 * math.clamp(motion.speed.Magnitude / 14, 0, 1), 0.85)
+    one.burns.set(one.part * burns(car))
+}
+
+client fn switched(car: Car, runs: bool) {
+    if runs {
+        play(STARTS, follow: || engine_of(car.number))
+    } else if not car.lost {
+        play(DIES, follow: || engine_of(car.number))
+    }
+}
+
+------------------------------------------------------------------------
+-- The player's own car
+------------------------------------------------------------------------
+
+client fn build_cabin() -> Cabin {
+    let engine = || engine_of(cabin?.number)
+    let middle = || middle_of(cabin?.number)
+    let still = |recording: Recording| keep(recording, middle, loud: 0)
+
+    Cabin(
+        inside: run_motor(ENGINE_INSIDE, engine),
+        outside: run_motor(ENGINE, engine),
+        grounds: GROUNDS.map(|ground| Rolled(cover: ground.cover, sound: still(ground.recording))),
+        body: still(BODY),
+        rattle: still(RATTLE),
+        brakes: still(BRAKES),
+        rim: still(RIM),
+        crank: keep(CRANK, || breech_of(cabin?.number), loud: 0),
+        hiss: keep(HISS, engine, loud: 0),
+        fire: keep(FIRE_INSIDE, engine, loud: 0),
+        blaze: still(BLAZE),
+        air: still(AIR),
+    )
+}
+
+-- How much of him is outside: 1 with his head out of the hatch, a little behind a driver's open visor.
+client fn open_at(place: Place) -> number {
+    if behind or place.seen { 1 } else if place.job == .Driver { 0.3 } else { 0 }
+}
+
+-- What is under the wheels, as shares of them.
+client fn hear_ground(cabin: Cabin, found: Aboard, dt: number) {
+    let motion = found.car.motion
+    let chassis = found.vehicle.chassis
+    let under: [Cover: number] = [:]
+    let count = chassis.axles.len() * 2
+
+    for i in 1..count {
+        let wheel = motion.wheel(chassis, i) ?? continue
+        let at = (motion.at * wheel).Position
+        let cover = my_ground.cover(at.X, at.Z)
+        under[cover] += 1 / count
+    }
+
+    for ground in cabin.grounds {
+        ground.share = follow(ground.share, under[ground.cover] ?? 0, 0.1, dt)
+        ground.sound.set(0.75 * math.sqrt(ground.share) * cabin.shaken.rolls, 0.8 + 0.25 * cabin.shaken.rolls)
+    }
+
+    let wet = under[.Stream] != nil
+
+    if wet and not cabin.wet and cabin.shaken.speed > 2 {
+        play(SPLASH, found.at.Position, loud: math.clamp(cabin.shaken.speed / 8, 0.3, 1))
+    }
+
+    cabin.wet = wet
+}
+
+-- What is in the gun, for him who loads as well.
+client fn gun_of(found: Aboard) -> Gun? {
+    if found.vehicle.turret == nil { nil } else { gunner(found)?.gun ?? found.car.gun }
+}
+
+client fn hear_loading(cabin: Cabin, found: Aboard) {
+    let gun = gun_of(found) ?? return
+    let was = cabin.wait
+    let at = || breech_of(cabin.number)
+    cabin.wait = gun.wait
+
+    -- The breech opens after a shot by itself. For another shell it is opened by hand.
+    if gun.wait > was and was > 0 {
+        play(SHUTS, follow: at, loud: 0.6)
+    }
+
+    if was > FEEDS and gun.wait <= FEEDS {
+        play(FEED, follow: at)
+    }
+
+    if was > CLOSES and gun.wait <= CLOSES {
+        play(SHUTS, follow: at)
+    }
+
+    if was > 0 and gun.wait == 0 {
+        say(.Commander, SAYS_LOADED)
+    }
+}
+
+client fn hear_own(cabin: Cabin, found: Aboard, place: Place, dt: number) {
+    let car = found.car
+    let motion = car.motion
+    let shaken = cabin.shaken
+
+    if cabin.number != car.number {
+        cabin.number = car.number
+        cabin.runs = runs(car)
+        cabin.pull = motion.pull
+        cabin.wait = gun_of(found)?.wait ?? 0
+        cabin.hisses = 0
+        shaken.wheels = []
+    }
+
+    let knock = shaken.follow(motion, found.turn, dt)
+    cabin.shut = follow(cabin.shut, 1 - open_at(place), 0.15, dt)
+    shut_in(HULL * cabin.shut + 1.5 * shaken.rings)
+
+    if knock > 0 {
+        play(JOLT, follow: || middle_of(cabin.number), loud: knock * (0.35 + 0.4 * cabin.shut))
+    }
+
+    let runs = runs(car)
+
+    if runs != cabin.runs {
+        cabin.runs = runs
+        switched(car, runs)
+    }
+
+    -- An engine that is hit blows steam for a while.
+    if motion.pull < cabin.pull {
+        cabin.hisses = 1
+    }
+
+    cabin.pull = motion.pull
+    cabin.hisses = math.max(cabin.hisses - dt / 25, 0)
+
+    let hands = found.mover.hands
+    let load = load_of(motion, hands.gas)
+    let loud = if runs { motor_loud(motion.revs) } else { 0 }
+    let ill = 1 - motion.pull
+    cabin.inside.set(motion.revs, load, loud: loud * 0.75 * cabin.shut, knocks: ill)
+    cabin.outside.set(motion.revs, load, loud: loud * 0.8, misses: ill, knocks: ill * 0.7)
+
+    if motion.change > 0 and cabin.change == 0 {
+        play(CHANGES, follow: || engine_of(cabin.number), loud: 0.4 + 0.6 * cabin.shut)
+    }
+
+    cabin.change = motion.change
+    hear_ground(cabin, found, dt)
+
+    let hidden = 0.25 + 0.75 * cabin.shut
+    cabin.body.set(0.35 * shaken.rolls * hidden, 0.75 + 0.35 * shaken.rolls)
+    cabin.rattle.set(0.6 * shaken.rattles * hidden, 0.95 + 0.1 * shaken.rattles)
+    cabin.brakes.set(0.3 * brakes_loud(motion, hands.gas, hands.brake), 0.8 + 0.2 * shaken.rolls)
+    cabin.rim.set(if motion.gone.len() > 0 { 0.8 * shaken.rolls } else { 0 }, 0.6 + 0.6 * shaken.rolls)
+    cabin.crank.set(if place.job == .Driver { 0.2 } else { 0.4 } * shaken.cranks * hidden, 0.75 + 0.35 * shaken.cranks)
+    cabin.hiss.set(0.5 * cabin.hisses)
+    cabin.fire.set(if car.burning { 0.8 * cabin.shut } else { 0 })
+    cabin.blaze.set(burns(car))
+    cabin.air.set(0.5 * (1 - cabin.shut) * shaken.rolls ^ 1.5, 0.8 + 0.3 * shaken.rolls)
+    hear_loading(cabin, found)
+}
+
+client fn leave(cabin: Cabin) {
+    cabin.number = 0
+    cabin.inside.set(0, 0, loud: 0)
+    cabin.outside.set(0, 0, loud: 0)
+
+    for ground in cabin.grounds {
+        ground.sound.set(0)
+    }
+
+    for sound in [cabin.body, cabin.rattle, cabin.brakes, cabin.rim, cabin.crank, cabin.hiss, cabin.fire, cabin.blaze, cabin.air] {
+        sound.set(0)
+    }
+
+    shut_in(0)
+}
+
+------------------------------------------------------------------------
+-- Shots and hits
+------------------------------------------------------------------------
+
+client fn is_us(at: Vector3) -> bool {
+    let (found, _, _) = mine() ?? return false
+    (at - found.at.Position).Magnitude < IN_US * METRE
+}
+
+-- A gun fires at `at`, along `way`. All places in studs.
+pub client fn hear_shot(number: int, at: Vector3, way: Vector3) {
+    play_shot(CANNON, at, way, by: number)
+    let (found, _, _) = mine() ?? return
+
+    if found.car.number == number {
+        let there = || breech_of(number)
+        play(OWN_SHOT, follow: there, loud: 0.3 + 0.7 * (cabin?.shut ?? 0))
+
+        after(0.42) {
+            play(CASE, follow: there)
+        }
+
+        return
+    }
+
+    let to = found.at.Position - at
+    let along = to.Dot(way)
+
+    if along > 0 and (to - way * along).Magnitude < 5 * METRE {
+        went_close()
+    }
+}
+
+-- The sound of a hit: who sits in the car hears it from the inside.
+pub client fn hear_strike(strike: Strike, at: Vector3) {
+    play(if is_us(at) { strike.inside } else { strike.outside }, at)
+}
+
+-- What a shell did, for the ears and for the crew. `ours` is whether we fired it.
+pub client fn hear_struck(at: Vector3, how: Mark, ours: bool) {
+    saw_hit(at, how, ours)
+
+    if how == .Hole and is_us(at) {
+        play(RINGING)
+
+        if let cabin = cabin {
+            cabin.shaken.rings = 1
+        }
+    }
+}
+
+------------------------------------------------------------------------
+
+-- A car that blows up, and then its rounds, one by one.
+client fn burn_out(number: int, found: Aboard) {
+    let now = os.clock()
+    let since = lost[number]
+
+    if since == nil {
+        lost[number] = now
+        pops[number] = now + 2.5
+        play(LOST, found.at.Position)
+    } else if now - since < COOKS and now > pops[number]! {
+        pops[number] = now + luck.NextNumber(0.15, 0.5 + (now - since) / 6)
+        play(POPS, found.at.Position, loud: luck.NextNumber(0.4, 1))
+    }
+}
+
+client fn look_at_cars() {
+    for (number, _) in cars {
+        cars.remove(number)
+    }
+
+    for mover in screen.things() {
+        let found = aboard(mover) ?? continue
+        let number = found.car.number
+        cars[number] = found
+
+        if found.car.lost {
+            burn_out(number, found)
+        } else {
+            lost.remove(number)
+        }
+    }
+}
+
+-- Each frame, once the cars are drawn.
+pub client fn hear(dt: number) {
+    look_at_cars()
+
+    if runners.len() == 0 {
+        for i in 1..OTHERS {
+            runners.push(runner(i))
+        }
+
+        cabin = build_cabin()
+        wind = keep(WIND, loud: 0)
+        birds = keep(BIRDS, loud: 0)
+    }
+
+    let own = cabin ?? return
+
+    if let (found, place, _) = mine() {
+        hear_own(own, found, place, dt)
+        hear_others(found.car.number, dt)
+    } else {
+        if own.number != 0 {
+            leave(own)
+        }
+
+        own.shut = follow(own.shut, 0, 0.15, dt)
+        hear_others(nil, dt)
+    }
+
+    wind?.set(0.3)
+    birds?.set(0.14)
+    talk()
+}

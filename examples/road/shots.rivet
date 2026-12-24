@@ -1,13 +1,14 @@
-use rivet.sound.{play, play_shot}
+use rivet.sound.{play}
 use aboard.{aboard, mine}
 use arena.{screen}
 use ground.{my_ground}
+use hear.{hear_shot, hear_strike, hear_struck}
 use hit.{hit, new_machine}
 use numbers.{METRE}
 use rays.{meets}
 use rivet.effect.{Effect, Flare, fire, show, smoke, sparks}
 use shells.{Shell, fly}
-use sounds.{BLAST, CANNON, EARTH_HIT, GLANCED, PIERCED}
+use sounds.{BURSTS, COMES_IN, EARTH_HIT, GLANCES, STICKS}
 use things.{Mark, Sight, car_of}
 
 -- What is seen and heard of a shot: the flash, the shell on its way, and where it meets something. It flies here by the
@@ -37,8 +38,17 @@ client let GLANCED_OFF = Effect(
     bursts: [fire(0.8 * METRE, Color3.fromRGB(255, 250, 235)), sparks(30, 60)],
     no_smaller: 30 * METRE,
     flare: Flare(reach: 6 * METRE),
-    sound: |at| play(GLANCED, at),
+    sound: |at| hear_strike(GLANCES, at),
     shake: 0.8,
+)
+
+client let STUCK_IN = Effect(
+    matters: .Much,
+    bursts: [fire(0.9 * METRE), sparks(14, 30), smoke(0.9 * METRE, 1)],
+    no_smaller: 30 * METRE,
+    flare: Flare(reach: 6 * METRE),
+    sound: |at| hear_strike(STICKS, at),
+    shake: 1,
 )
 
 client let WENT_IN = Effect(
@@ -46,7 +56,7 @@ client let WENT_IN = Effect(
     bursts: [fire(1.1 * METRE), sparks(24, 40), smoke(1.6 * METRE, 1.6)],
     no_smaller: 30 * METRE,
     flare: Flare(bright: 6, reach: 8 * METRE),
-    sound: |at| play(PIERCED, at),
+    sound: |at| hear_strike(COMES_IN, at),
     shake: 1.4,
 )
 
@@ -55,7 +65,7 @@ client let BURST_OPEN = Effect(
     bursts: [fire(1.8 * METRE), smoke(3.4 * METRE, 2, count: 16)],
     no_smaller: 30 * METRE,
     flare: Flare(bright: 8, reach: 14 * METRE, lasts: 0.15),
-    sound: |at| play(BLAST, at),
+    sound: |at| play(BURSTS, at),
     shake: 1.6,
     felt: 35 * METRE,
 )
@@ -80,7 +90,7 @@ pub client fn see(sight: Sight) {
     match sight {
         Shot(number, at, way, fast, shell) => {
             show(FIRED, at * METRE, way)
-            play_shot(CANNON, at * METRE, way, by: number)
+            hear_shot(number, at * METRE, way)
             let ours = mine_in(number)
             show(if ours { OWN_SMOKE } else { GUN_SMOKE }, (at + way * if ours { 4 } else { 1 }) * METRE, way)
 
@@ -105,13 +115,33 @@ pub client fn see(sight: Sight) {
             let effect = match how {
                 Dust => STRUCK_EARTH
                 Spark => GLANCED_OFF
+                Stuck => STUCK_IN
                 Hole => WENT_IN
                 Blast => BURST_OPEN
             }
 
             show(effect, at * METRE)
+            hear_struck(at * METRE, how, ours_at(at))
         }
     }
+}
+
+-- Where our last shell ended here, and when: the server's word of it comes a moment sooner or later.
+client var ended = Vector3.zero
+client var ended_at = -math.huge
+
+client fn ours_at(at: Vector3) -> bool {
+    if os.clock() - ended_at < 1 and (ended - at).Magnitude < 12 {
+        return true
+    }
+
+    for tracer in Tracer {
+        if mine_in(tracer.number) and (tracer.at - at).Magnitude < tracer.velocity.Magnitude * 0.3 {
+            return true
+        }
+    }
+
+    false
 }
 
 -- Whether it meets a vehicle where that is drawn, on the next stretch of its way.
@@ -161,8 +191,14 @@ pub client fn draw_shots(dt: number) {
         }
 
         if not flies {
+            if mine_in(tracer.number) {
+                ended = tracer.at
+                ended_at = os.clock()
+            }
+
             tracer.part.Destroy()
             Tracer.remove(tracer)
+
             continue
         }
 

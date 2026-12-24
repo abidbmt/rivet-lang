@@ -1,6 +1,6 @@
 # The crypt
 
-The slice of the plan with swords (step 7): three friends, a crypt under a chapel, and a rush of forty. The fighters are boxes until the fight feels right; the crypt round them is stone. It holds the fight, from the steps to the chest, through the rush and out, and what you carry out of it.
+The slice of the plan with swords (step 7): three friends, a crypt under a chapel, and a rush of forty. The fighters are skins on bones, and the crypt round them is stone. It holds the fight, from the steps to the chest, through the rush and out, and what you carry out of it.
 
 You are not a Roblox character. A fighter is a thing of [rivet.act](../../framework/act.md): one step moves it, 60 times a second, on the server and at once on your own machine. An enemy is the same thing, whose keys the server presses.
 
@@ -41,7 +41,10 @@ The fight itself is every game's: [rivet.moves](../../framework/moves.rivet) is 
 | [friends.rivet](friends.rivet) | The friends the game plays for whoever is missing |
 | [arena.rivet](arena.rivet) | The fighters on the server and on each screen |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [hud.rivet](hud.rivet), [signs.rivet](signs.rivet) | The controls, the camera, what you are told, the marks at the edge of sight |
-| [bodies.rivet](bodies.rivet), [blows.rivet](blows.rivet) | The fighters as boxes, and what each end of a blow looks like |
+| [strokes.rivet](strokes.rivet) | How a body goes in each blow, in a fall and in coming up, as numbers measured from recordings of people |
+| [carriage.rivet](carriage.rivet), [feet.rivet](feet.rivet) | How a fighter carries their body, from what they do; where their feet stand, which never slide |
+| [pose.rivet](pose.rivet), [builds.rivet](builds.rivet), [figure.rivet](figure.rivet) | Every bone worked out from that, how long each body's bones are, and all of it from frame to frame, with its tests in [figured.rivet](figured.rivet) |
+| [bodies.rivet](bodies.rivet), [blows.rivet](blows.rivet) | The fighters on the screen, and what each end of a blow looks like |
 | [sounds.rivet](sounds.rivet) | Every sound, how loud it is and how far it carries, and what each kind of fighter sounds of |
 | [bodies_heard.rivet](bodies_heard.rivet) | The warning before a blow, steps, falls, the player's own breath, and where their ears are |
 | [fight_heard.rivet](fight_heard.rivet), [room_heard.rivet](room_heard.rivet) | What each end of a blow sounds of; torches, drips, the wind, and the rush as it comes |
@@ -60,7 +63,7 @@ W, A, S and D walk, Shift runs, the mouse turns you. The left button cuts, up to
 
 | What | Maker | License | Taken |
 |---|---|---|---|
-| The sounds, cut and layered from 95 recordings, each in [sound/credits.md](sound/credits.md) | 42 makers, in the Sonniss GameAudioGDC bundles | Sonniss GameAudioGDC, free in games | 24 December 2026 |
+| The sounds, cut and layered from 96 recordings, each in [sound/credits.md](sound/credits.md) | 43 makers, in the Sonniss GameAudioGDC bundles | Sonniss GameAudioGDC, free in games | 24 December 2026 |
 
 The crypt's stones, vaults, graves and bones are Rivet's own, shaped by [art/place/src](art/place/src/export.py). Its pictures, the chest and the figure come from Poly Haven, each with its line in [credits.toml](credits.toml). Made again from the files Poly Haven gives, in a folder for each:
 
