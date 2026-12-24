@@ -158,6 +158,31 @@ fn wrong_steps_are_told() {
     }
 }
 
+/// The nightly hunt and the planted mistakes replace lines of the library, so a change of those lines says so
+/// here, and not in the night.
+#[test]
+fn the_hunt_and_the_mistakes_find_their_lines() {
+    for call in [
+        "act-at-once/library_mistakes.py --lines",
+        "others/mistakes.py --lines",
+        "act-attack/hunt.py --first 40 --games 2 --jobs 1",
+    ] {
+        let mut words = call.split(' ');
+        let out = Command::new("python3")
+            .arg(repo().join("tests").join(words.next().unwrap()))
+            .args(words)
+            .env("RIVET", env!("CARGO_BIN_EXE_rivet"))
+            .output()
+            .expect("python3 runs it");
+        assert!(
+            out.status.success(),
+            "{call}:\n{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+}
+
 /// Each game is a project of its own, so each has the test network's file.
 #[test]
 fn the_network_is_one_file() {

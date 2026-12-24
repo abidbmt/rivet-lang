@@ -81,6 +81,15 @@ end)
 
 Each field has a default, which a new player starts with.
 
+Most changes need nothing more: set the field, and Rivet writes it. Four moments ask for more:
+
+| When | Write |
+|---|---|
+| It must be in the store before you go on: a death for good, a prize | [`await Garden.save(player)`](#saving-at-once) |
+| Their body stays in the game after they leave | [`await Garden.hold(player, until: body)`](#a-body-that-stays-when-its-player-leaves) |
+| The player may be on another server, or not playing | [`saved remote fn gift(garden: Garden, coins: int)`](#somebody-on-another-server-or-on-none) |
+| Two players' saves change together, both or neither | [`await Garden.trade(a, b, \|x, y\| { ... })`](#trades-between-players) |
+
 ## When it loads and saves
 
 A `saved struct` loads when the player joins, and is saved:

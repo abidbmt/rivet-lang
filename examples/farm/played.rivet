@@ -14,6 +14,7 @@ use look_over.{wall_here}
 use harm.{Hit, hits, launch}
 use measure.{pressed, struck}
 use numbers.{METRE, numbers}
+use pose.{Drawn, draw_body}
 use shapes.{shapes}
 use others.{stance_of}
 use soldier.{Hands, Near, Soldier, facing, fallen, start}
@@ -596,6 +597,52 @@ test("a stone wall stops a bullet, and a hedge lets it through") {
     expect(field.struck(metres(0, 1.3, 12), metres(0, 1.3, 8)) == nil)
     expect(field.struck(metres(-40, 1.2, 6), metres(-40, 1.2, 0)) == nil)
     expect(field.struck(metres(-3.4, 1.4, 41), metres(-3.4, 1.4, 25))?.stuff == .Steel)
+}
+
+-- Roblox gives frames of 0 seconds, several in a row, before a body has moved and after.
+test("a frame of no length, and a number that is none, leave no trace in a soldier's legs") {
+    let near = Near()
+    let figure = Drawn()
+
+    fn draw(dt: number, speed: number) {
+        near.body.velocity = Vector3(0, 0, -speed)
+        near.body.at += near.body.velocity * dt
+        near.body.stride += dt * 1.5
+
+        for joint in draw_body(figure, Stance(feet: near.body.at, near: near), field, dt).joints {
+            expect(math.isfinite(joint.X + joint.Y + joint.Z + joint.LookVector.X))
+        }
+    }
+
+    fn walk() {
+        let before = figure.feet.left.print.Position
+
+        for _ in 1..60 {
+            draw(1 / 60, 8)
+        }
+
+        expect((figure.feet.left.print.Position - before).Magnitude > 4)
+    }
+
+    for lengths in [[0.0, 0, 0], [1 / 60, 0, 0, 1 / 60, 0]] {
+        for dt in lengths {
+            draw(dt, 0)
+        }
+
+        for dt in lengths {
+            draw(dt, 8)
+        }
+
+        walk()
+    }
+
+    let none = 0 / 0
+    figure.feet.gains = Vector3(none, 0, 0)
+    walk()
+    figure.feet.right.step = none
+    walk()
+    figure.hit.speed = Vector3(0, none, 0)
+    walk()
 }
 
 test("whoever crouches behind a stone wall is hidden by it") {

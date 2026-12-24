@@ -40,7 +40,7 @@ BATCH = 40
 
 # The games are small, and one message holds all of a step's news. In every second batch it holds 60 bytes, so it
 # takes several, as on a full server, and some of them get lost.
-CUT_WHERE = "if size + buffer.len(part) > MOST_BYTES and"
+CUT_WHERE = "self.put_rows(viewer, moving, holds, start, MOST_BYTES)"
 
 
 def play(first, count, cut=False, every_kind=False):

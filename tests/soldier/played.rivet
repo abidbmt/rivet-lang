@@ -1,6 +1,7 @@
 use rivet.bullet.{Cartridge, reach}
+use rivet.hands.{flash}
 use arena.{arena, screen}
-use field.{METRE}
+use field.{METRE, my_field}
 use soldier.{Hands, numbers, stand}
 use view.{gaze}
 
@@ -69,6 +70,40 @@ test("a shot down the sight strikes who stands 25 metres off, who falls and stan
     expect(target.near.doing == .Fallen)
     await task.wait(6)
     expect(target.near.doing == .Up)
+}
+
+-- How many particles each flash has, and whether it has a light: from where this player stands, by day and by night.
+var flashes: [string] = []
+
+server remote fn tell(player: Player, seen: [string]) {
+    flashes = seen
+}
+
+client remote fn guns_fire(muzzles: [Vector3]) {
+    let seen: [string] = []
+
+    for night in [false, true] {
+        for at in muzzles {
+            let shown = flash(CFrame(at * METRE), |from, to| my_field.sees(from, to), night: night)
+            let light = if shown?.lamp != nil { " and a light" } else { "" }
+            seen.push("{shown?.particles ?? 0}{light}")
+        }
+    }
+
+    tell(seen)
+}
+
+test("the flash of another's gun is seen from afar, by night with a light, and never through a wall or a bush") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+    stand(arena.of(ana)[1], Vector3(0, 0, -5))
+    play(ana, Vector2.zero, false, false, 0, false, false)
+    await task.wait(1)
+
+    -- Far off in the open, behind the wall, and behind the bush.
+    guns_fire(ana, [Vector3(-2, 1.4, -400), Vector3(9, 1.4, -18), Vector3(0, 1.2, -25)])
+    await task.wait(0.5)
+    expect("{flashes}" == "[\"3\", \"0\", \"0\", \"3 and a light\", \"0\", \"0\"]")
 }
 
 test("the bullet falls as the Army's manual draws it") {

@@ -430,13 +430,14 @@ fn in_text(n: int) -> string {
     if n == 0 { "0" } else { "{n}" }
 }
 fn lot_text() -> string {
-    "{in_text(total_bid)} {in_text(lot.bid)} {lot.by.map(|n| in_text(n)).join(" ")} {lot.goal == .Idle} {math.round(lot.weight * 8)}"
+    "{in_text(total_bid)} {in_text(lot.bid)} {lot.by.map(|n| in_text(n)).join(" ")} {lot.goal is .Idle} {math.round(lot.weight * 8)}"
 }
 fn all_text(p: Player) -> string {
     let stats = Stats.of(p) ?? return ""
     "{lot_text()} {in_text(stats.hits)} {stats.runs.map(|n| in_text(n)).join(" ")}"
 }
 let saw: [string: string] = [:]
+@limit(text: 5000)
 server remote fn sees(player: Player, text: string) {
     saw[player.Name] = text
 }
