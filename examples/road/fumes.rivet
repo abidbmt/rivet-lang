@@ -1,0 +1,170 @@
+use aboard.{Aboard, aboard}
+use arena.{screen}
+use harm.{Harm}
+use numbers.{METRE}
+use vehicle.{Job, Vehicle}
+
+-- What comes out of a vehicle that was hit, for whoever looks: flames and black smoke, steam from a hot engine, what runs
+-- out under it, and the jet of burning powder over the roof.
+
+let LEAKS_ON = 4         -- seconds after the last hundredth was lost, that it is still taken to run
+
+struct Fumes {
+    base: Part
+    flames: ParticleEmitter
+    smoke: ParticleEmitter
+    jet: ParticleEmitter
+    steam: ParticleEmitter
+    glow: PointLight
+    drops: [ParticleEmitter]
+
+    -- What there was of water, oil and fuel, and until when each is taken to run.
+    was: [number] = [1, 1, 1]
+    runs: [number] = [0, 0, 0]
+}
+
+asset struct Looks {
+    @id("rbxasset://textures/particles/fire_main.dds")
+    flame: Image
+
+    @id("rbxasset://textures/particles/smoke_main.dds")
+    cloud: Image
+}
+
+client let all: [int: Fumes] = [:]
+
+fn place_of(vehicle: Vehicle, job: Job) -> Vector3 {
+    let part = vehicle.parts.find(|part| part.job == job) ?? return Vector3.zero
+    part.at
+}
+
+client fn emits(at: Vector3, base: Part, picture: string, color: ColorSequence, lasts: (number, number), speed: (number, number)) -> ParticleEmitter {
+    let (short, long) = lasts
+    let (slow, fast) = speed
+
+    ParticleEmitter(
+        Enabled: false,
+        Texture: picture,
+        Color: color,
+        Lifetime: NumberRange.new(short, long),
+        Speed: NumberRange.new(slow, fast),
+        SpreadAngle: Vector2(12, 12),
+        Rotation: NumberRange.new(0, 360),
+        Parent: Attachment(Position: at * METRE, Parent: base),
+    )
+}
+
+client fn made(vehicle: Vehicle) -> Fumes {
+    let base = Part(
+        Name: "Fumes",
+        Size: Vector3.one,
+        Transparency: 1,
+        Anchored: true,
+        CanCollide: false,
+        CanTouch: false,
+        CanQuery: false,
+        Parent: workspace,
+    )
+
+    let engine = place_of(vehicle, .Engine)
+    let hot = ColorSequence.new(Color3.fromRGB(255, 190, 100), Color3.fromRGB(230, 70, 20))
+    let flames = emits(engine + Vector3(0, 0.6, 0), base, Looks.flame, hot, (0.4, 0.8), (5, 9))
+    flames.LightEmission = 1
+    flames.LightInfluence = 0
+    flames.Transparency = NumberSequence.new(0.1, 1)
+
+    let black = ColorSequence.new(Color3.fromRGB(38, 35, 32), Color3.fromRGB(70, 66, 62))
+    let smoke = emits(engine + Vector3(0, 1, 0), base, Looks.cloud, black, (3, 6), (8, 14))
+    smoke.Transparency = NumberSequence.new(0.35, 1)
+    smoke.Acceleration = Vector3(3, 2, 0)
+
+    let powder = place_of(vehicle, .Ammunition)
+    let jet = emits(powder + Vector3(0, 1.4, 0), base, Looks.flame, hot, (0.3, 0.6), (40, 70))
+    jet.LightEmission = 1
+    jet.LightInfluence = 0
+    jet.Size = NumberSequence.new(3, 7)
+    jet.Transparency = NumberSequence.new(0, 1)
+
+    let white = ColorSequence.new(Color3.fromRGB(225, 228, 230))
+    let steam = emits(place_of(vehicle, .Radiator) + Vector3(0, 0.4, 0), base, Looks.cloud, white, (0.8, 1.8), (5, 10))
+    steam.Size = NumberSequence.new(1, 6)
+    steam.Transparency = NumberSequence.new(0.5, 1)
+
+    let jobs: [(Job, Color3)] = [
+        (.Radiator, Color3.fromRGB(170, 185, 190)),
+        (.Engine, Color3.fromRGB(28, 22, 16)),
+        (.Fuel, Color3.fromRGB(190, 140, 70)),
+    ]
+
+    let drops: [ParticleEmitter] = []
+
+    for (job, color) in jobs {
+        let drop = emits(place_of(vehicle, job) - Vector3(0, 0.4, 0), base, Looks.cloud, ColorSequence.new(color), (0.35, 0.5), (0, 1))
+        drop.Size = NumberSequence.new(0.4, 0.25)
+        drop.Transparency = NumberSequence.new(0.1)
+        drop.Acceleration = Vector3(0, -40, 0)
+        drop.Rate = 30
+        drops.push(drop)
+    }
+
+    let glow = PointLight(Enabled: false, Color: Color3.fromRGB(255, 140, 60), Range: 12 * METRE, Shadows: false, Parent: base)
+    Fumes(base: base, flames: flames, smoke: smoke, jet: jet, steam: steam, glow: glow, drops: drops)
+}
+
+fn any(harm: Harm) -> bool {
+    harm.water < 1 or harm.oil < 1 or harm.fuel < 1 or harm.heat > 0 or harm.fire > 0 or harm.powder > 0
+}
+
+client fn put(fumes: Fumes, found: Aboard) {
+    let harm = found.car.harm
+    let now = os.clock()
+    fumes.base.CFrame = found.world(CFrame(-found.vehicle.chassis.middle))
+
+    fumes.flames.Enabled = harm.fire > 0
+    fumes.flames.Rate = 12 + 50 * harm.fire
+    fumes.flames.Size = NumberSequence.new((0.5 + 1.8 * harm.fire) * METRE, 0.3)
+
+    fumes.smoke.Enabled = harm.fire > 0.05
+    fumes.smoke.Rate = 4 + 14 * harm.fire
+    fumes.smoke.Size = NumberSequence.new((0.4 + 0.6 * harm.fire) * METRE, (2 + 5 * harm.fire) * METRE)
+
+    fumes.glow.Enabled = harm.fire > 0 or harm.powder > 0
+    fumes.glow.Brightness = 1 + 3 * math.max(harm.fire, harm.powder)
+
+    fumes.jet.Enabled = harm.powder > 0 and not found.car.lost
+    fumes.jet.Rate = 10 + 120 * harm.powder
+
+    fumes.steam.Enabled = harm.heat > 0.25 and harm.fire == 0 and not found.car.lost
+    fumes.steam.Rate = 25 * harm.heat
+
+    for (i, share) in [harm.water, harm.oil, harm.fuel].enumerate() {
+        if share < fumes.was[i] {
+            fumes.runs[i] = now + LEAKS_ON
+        }
+
+        fumes.was[i] = share
+        fumes.drops[i].Enabled = now < fumes.runs[i] and share > 0
+    }
+}
+
+pub client fn draw_fumes() {
+    for (number, gone) in all {
+        if screen.at.thing(number) == nil {
+            gone.base.Destroy()
+            all.remove(number)
+        }
+    }
+
+    for mover in screen.things() {
+        let found = aboard(mover) ?? continue
+        let number = found.car.number
+
+        if all[number] == nil and not any(found.car.harm) {
+            continue
+        }
+
+        let fumes = all[number] ?? made(found.vehicle)
+        all[number] = fumes
+        put(fumes, found)
+    }
+}

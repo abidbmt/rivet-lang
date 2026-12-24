@@ -26,6 +26,7 @@ let FORGETS = 8          -- seconds after he last saw it
 let FAR_OFF = 0.24
 let SPEED_OFF = 0.35
 let HOLDS = 0.0016
+let BLIND = 4            -- how many times worse he holds it without his sight
 let LEARNS = 0.5         -- what is left of a mistake after a shot he saw land
 let SHOWS_EVERY = 8      -- seconds
 let SETTLES = 0.75       -- and how much steadier a bad hand is with each
@@ -147,7 +148,7 @@ pub fn meet(fighter: Fighter, number: int) {
     fighter.loose = fighter.errs
     fighter.far_off = bell(luck) * FAR_OFF * fighter.errs
     fighter.speed_off = bell(luck) * SPEED_OFF * fighter.errs
-    hold(fighter)
+    hold(fighter, 1)
     fighter.held = 0
 }
 
@@ -204,10 +205,11 @@ pub fn learn(fighter: Fighter) {
     fighter.loose = math.max(fighter.loose * SETTLES, 1)
 }
 
--- No two shots are held alike.
-fn hold(fighter: Fighter) {
-    fighter.aside = bell(luck) * HOLDS * fighter.loose
-    fighter.high = bell(luck) * HOLDS * fighter.loose
+-- No two shots are held alike, and without a sight he aims along the barrel.
+fn hold(fighter: Fighter, sees: number) {
+    let off = HOLDS * fighter.loose * math.lerp(BLIND, 1, sees)
+    fighter.aside = bell(luck) * off
+    fighter.high = bell(luck) * off
 }
 
 -- Whether the gun, lower than his eye, has nothing before it. If not he aims higher, or gets nearer to going elsewhere.
@@ -275,7 +277,7 @@ fn lay(fighter: Fighter, car: Car, gunner: Mover, man: Man, turret: Turret, tick
         hands.fire.press()
         fighter.shots += 1
         fighter.lands = tick + math.ceil((takes + 0.5) * RATE)
-        hold(fighter)
+        hold(fighter, car.able.sees)
     }
 }
 

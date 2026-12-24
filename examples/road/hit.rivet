@@ -55,6 +55,9 @@ pub struct Machine {
     bare: [bool] = []
     men: [int: Wounds] = [:]
 
+    -- Which part each place's man is.
+    sits: [int] = []
+
     -- The men whose hands are on something else.
     busy: Set[int] = Set([])
     turn: number = 0
@@ -90,6 +93,14 @@ pub fn new_machine(vehicle: Vehicle) -> Machine {
 
         if part.job.man() {
             made.men[i] = Wounds()
+        }
+    }
+
+    for place in vehicle.places {
+        for (i, part) in vehicle.parts.enumerate() {
+            if part.name == place.name {
+                made.sits.push(i)
+            }
         }
     }
 

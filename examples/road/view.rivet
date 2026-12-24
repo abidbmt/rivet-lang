@@ -104,12 +104,23 @@ client fn from_seat(_: number) -> View? {
     View(from: eye(found, place, man), way: gaze.frame(), rides: head, wide: WIDE, of: seat, inside: true)
 }
 
--- The steps of what he can look through.
+-- The steps of what he can look through. A cracked sight has only the first, and a broken one none.
 client fn zooms() -> [number]? {
-    let (_, place, _) = mine() ?? return nil
+    let (found, place, _) = mine() ?? return nil
 
     match place.job {
-        Gunner => aimed()?.narrow
+        Gunner => {
+            let steps = aimed()?.narrow ?? return nil
+            let sees = found.car.able.sees
+
+            if sees == 1 {
+                steps
+            } else if sees > 0 {
+                [steps[1]]
+            } else {
+                nil
+            }
+        }
         Commander => GLASSES
         _ => nil
     }
@@ -117,7 +128,8 @@ client fn zooms() -> [number]? {
 
 client fn through_sight(dt: number) -> View? {
     let (found, _, _) = mine() ?? return nil
-    let steps = zooms() ?? return nil
+    let steps = zooms() ?? []
+    zoom = math.min(zoom, steps.len())
 
     if zoom == 0 {
         return nil

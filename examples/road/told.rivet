@@ -109,15 +109,15 @@ client fn state(found: Aboard) -> string {
     } else if car.burning {
         "IT BURNS     E: jump out"
     } else if not car.able.steers {
-        "The driver is out.     1: take the wheel"
+        "Nobody steers.     1: take the wheel"
     } else if car.able.drive == 0 {
-        "It won't drive again.     R: leave it"
+        "It doesn't drive.     R: leave it"
     } else if os.clock() < back_at and car.motion.speed.Magnitude < SLOW {
         "Back on the road in {math.ceil(back_at - os.clock())} s"
     } else if car.able.shoot == 0 and found.vehicle.turret != nil {
         "The gun can't fire."
-    } else if car.able.aim < 1 and (found.vehicle.turret?.steadied ?? 0) > 0 {
-        "The turret is hit: nothing steadies the gun."
+    } else if math.min(car.able.aim, car.able.power) < 1 and (found.vehicle.turret?.steadied ?? 0) > 0 {
+        "Nothing steadies the gun."
     } else {
         ""
     }

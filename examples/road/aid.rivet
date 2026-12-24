@@ -102,16 +102,27 @@ pub fn deeds(who: Mover) -> [Deed] {
 }
 
 fn bandages(who: Mover, man: Man, car: Car?, found: [Deed]) {
-    let hurt: [Mover] = []
+    let near: [Mover] = []
 
-    for other in arena.at.things() {
-        let its = man_of(other.near) ?? continue
-        let mates = other.id == who.id or (car != nil and its.seat?.car == car.number) or (its.seat == nil and man.seat == nil and (its.body.at - man.body.at).Magnitude < 2.5)
+    for (mate, _) in crew_of(car?.number ?? 0) {
+        near.push(mate)
+    }
 
-        if mates and its.wounds.bleeds > BLEEDS and not its.wounds.dead() {
-            hurt.push(other)
+    -- On foot, those who stand beside him as well.
+    if man.seat == nil {
+        for other in arena.at.things() {
+            let its = man_of(other.near) ?? continue
+
+            if its.seat == nil and (its.body.at - man.body.at).Magnitude < 2.5 {
+                near.push(other)
+            }
         }
     }
+
+    let hurt = near.filter(|other| {
+        let wounds = man_of(other.near)!.wounds
+        wounds.bleeds > BLEEDS and not wounds.dead()
+    })
 
     hurt.sort(|a, b| man_of(a.near)!.wounds.bleeds > man_of(b.near)!.wounds.bleeds)
 
@@ -121,10 +132,10 @@ fn bandages(who: Mover, man: Man, car: Car?, found: [Deed]) {
 
     -- The doctor at home.
     if car != nil and man.seat == nil and at_home(car) {
-        for other in arena.at.things() {
-            let its = man_of(other.near) ?? continue
+        for other in near {
+            let its = man_of(other.near)!
 
-            if (other.id == who.id or its.seat?.car == car.number) and its.wounds.hurt() and not its.wounds.dead() {
+            if (other.id == who.id or its.seat != nil) and its.wounds.hurt() and not its.wounds.dead() {
                 found.push(Deed(task: .Care, of: other.id))
             }
         }

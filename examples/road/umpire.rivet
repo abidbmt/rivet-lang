@@ -241,7 +241,7 @@ fn wear_on(mover: Mover, car: Car) {
     let machine = machine_of(car)
 
     if ails(machine) {
-        wear(with_crew(car), math.abs(mover.hands.gas) * math.sign(car.able.drive), power_of(machine.vehicle), EVERY / RATE, luck)
+        wear(machine, math.abs(mover.hands.gas) * math.sign(car.able.drive), power_of(machine.vehicle), EVERY / RATE, luck)
     }
 
     settle(car)
@@ -269,8 +269,9 @@ pub fn umpire(tick: int) {
         judge(report)
     }
 
-    if tick % EVERY == 0 {
-        for mover in arena.at.things() {
+    -- In each step a sixth of them.
+    for mover in arena.at.things() {
+        if (tick + mover.id) % EVERY == 0 {
             match mover.near.what {
                 Car(car) => wear_on(mover, car)
                 Man(_) => mind_man(mover)

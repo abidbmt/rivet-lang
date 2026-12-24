@@ -1,6 +1,7 @@
 use rivet.goals.{Ask, RivetGoals, goals, teach}
 use aboard.{Aboard, mine}
 use arena.{arena, screen}
+use battle.{mend}
 use fleet.{Model}
 use keys.{Keys}
 use numbers.{METRE}
@@ -201,6 +202,9 @@ test("whoever comes to the road learns each thing when it is needed, in any orde
             camp = start
             tank.motion.at = start
             tank.motion.speed = Vector3.zero
+
+            -- The crew shoots at the truck all the while: it is whole again for each lesson.
+            mend(truck.number)
 
             if not lessons.knows(player, lesson) {
                 await learn(player, lesson)

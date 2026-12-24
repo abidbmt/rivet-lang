@@ -55,11 +55,15 @@ pub fn others(number: int) -> [Car] {
     found
 }
 
+-- Who took a seat in each vehicle, so that nobody has to look through all the men for them.
+let riders: [int: Set[int]] = [:]
+
 -- Who is in a vehicle, and in which place.
 pub fn crew_of(number: int) -> [(Mover, int)] {
     let found: [(Mover, int)] = []
 
-    for mover in arena.at.things() {
+    for id in riders[number] ?? return found {
+        let mover = arena.at.thing(id) ?? continue
         let seat = man_of(mover.near)?.seat ?? continue
 
         if seat.car == number {
@@ -72,12 +76,23 @@ pub fn crew_of(number: int) -> [(Mover, int)] {
 
 pub fn sits_in(car: Mover, place: int) -> Mover? {
     let seat = Seat(car: car.id, place: place)
-    arena.at.things().find(|mover| man_of(mover.near)?.seat == seat)
+
+    for id in riders[car.id] ?? return nil {
+        let mover = arena.at.thing(id) ?? continue
+
+        if man_of(mover.near)?.seat == seat {
+            return mover
+        }
+    }
+
+    nil
 }
 
 -- Up from his seat. The turret stays as it is, and a car without a driver rolls on by itself.
-fn rise(man: Man) {
+fn rise(who: Mover) {
+    let man = man_of(who.near) ?? return
     let seat = man.seat ?? return
+    riders[seat.car]?.remove(who.id)
     let mover = arena.at.thing(seat.car) ?? return
     let car = car_of(mover.near) ?? return
     let job = car.model.table().places[seat.place].job
@@ -121,8 +136,8 @@ pub fn sit(who: Mover, number: int, place: int) -> bool {
         }
 
         -- For a moment nobody sits in either seat.
-        rise(his)
-        rise(man)
+        rise(there)
+        rise(who)
 
         if mates {
             put(there, number, mine!.place)
@@ -130,7 +145,7 @@ pub fn sit(who: Mover, number: int, place: int) -> bool {
             arena.remove(there)
         }
     } else {
-        rise(man)
+        rise(who)
     }
 
     put(who, number, place)
@@ -144,6 +159,9 @@ fn put(who: Mover, number: int, place: int) {
     let seat = vehicle.places[place]
     let gunner = seat.job == .Gunner
     man.seat = Seat(car: number, place: place)
+    let here = riders[number] ?? Set([])
+    here.add(who.id)
+    riders[number] = here
     who.kept().got_out_of = 0
     man.body.at = seat.at - vehicle.chassis.middle
     man.body.velocity = Vector3.zero
@@ -179,7 +197,7 @@ pub fn get_out(who: Mover) {
 
     let look = car.motion.at.LookVector
     who.kept().got_out_of = seat.car
-    rise(man)
+    rise(who)
     man.body.at = Vector3(to.X, math.max(ground.earth(to.X, to.Z), to.Y), to.Z)
     man.body.velocity = Vector3.zero
     man.body.yaw = math.atan2(-look.X, -look.Z)

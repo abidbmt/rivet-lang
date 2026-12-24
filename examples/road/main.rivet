@@ -1,6 +1,7 @@
 use ailing.{draw_ails}
 use arena.{arena, screen}
 use drawn.{draw_all}
+use fumes.{draw_fumes}
 use ground.{my_ground}
 use measure.{note}
 use picture.{draw_picture}
@@ -64,6 +65,7 @@ client {
     screen.drawn = |dt| {
         note(dt)
         draw_all()
+        draw_fumes()
         draw_shots(dt)
         look(dt)
         draw_picture(dt)

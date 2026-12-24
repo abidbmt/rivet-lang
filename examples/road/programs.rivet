@@ -118,6 +118,13 @@ fn walkers_of(number: int) -> [Mover] {
     arena.at.things().filter(|mover| mover.player != nil and mover.kept().got_out_of == number)
 }
 
+-- Each crew in a step of its own.
+fn look_after(number: int, tick: int) {
+    if (tick + number) % LOOKS == 0 {
+        mind_crew(number, tick, calm(number))
+    }
+}
+
 pub fn run_programs(tick: int) {
     now = tick
 
@@ -183,14 +190,12 @@ pub fn run_programs(tick: int) {
         }
     }
 
-    if tick % LOOKS == 0 {
-        for fighter in fighters {
-            mind_crew(fighter.number, tick, calm(fighter.number))
-        }
+    for fighter in fighters {
+        look_after(fighter.number, tick)
+    }
 
-        for trip in trips {
-            mind_crew(trip.number, tick, calm(trip.number))
-        }
+    for trip in trips {
+        look_after(trip.number, tick)
     }
 
     lend_hands(tick, calm)

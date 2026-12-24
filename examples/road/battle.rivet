@@ -7,7 +7,6 @@ use rays.{meets}
 use seats.{crew_of, numbered}
 use shells.{Shell, fly}
 use things.{Car, Fired, Seen, man_of}
-use vehicle.{Vehicle}
 use wounds.{Limb}
 
 -- The shells in the air and what they meet. The server alone decides that. A shell meets the vehicles where they were on
@@ -69,19 +68,6 @@ pub fn mend(number: int) {
 pub fn move_wreck(from: int, to: int) {
     machines[to] = machines[from] ?? return
     machines.remove(from)
-}
-
--- Which part of a vehicle a man in one of its places is.
-pub fn part_of(vehicle: Vehicle, place: int) -> int? {
-    let name = vehicle.places[place].name
-
-    for (i, part) in vehicle.parts.enumerate() {
-        if part.name == name {
-            return i
-        }
-    }
-
-    nil
 }
 
 -- One step for every shell. Gives what was hit.
@@ -227,13 +213,12 @@ pub fn with_crew(car: Car) -> Machine {
     let machine = machine_of(car)
     machine.busy.clear()
 
-    for i in 1..machine.vehicle.places.len() {
-        let index = part_of(machine.vehicle, i) ?? continue
-        machine.empty[index] = true
+    for part in machine.sits {
+        machine.empty[part] = true
     }
 
     for (man, place) in crew_of(car.number) {
-        let index = part_of(machine.vehicle, place) ?? continue
+        let index = machine.sits[place]
         machine.empty[index] = false
         let its = man_of(man.near) ?? continue
         machine.men[index] = its.wounds
