@@ -219,7 +219,7 @@ on RunService.Heartbeat |dt| {
 begin_battle()
 
 every(1) {
-    if Side.cases.find(|side| units_of(side).len() == 0) != nil {
+    if Side.cases.any(|side| units_of(side).len() == 0) {
         begin_battle()
     }
 }

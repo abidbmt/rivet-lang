@@ -1,0 +1,155 @@
+struct Man {
+    name: string
+    plan: int = 0
+    mate: Man? = nil
+
+    fn up(self) -> bool {
+        self.plan > 0
+    }
+}
+
+let men: [string: Man] = ["Ana": Man(name: "Ana", plan: 1), "Bo": Man(name: "Bo")]
+men["Ana"]!.mate = men["Bo"]
+
+fn both(who: string) -> bool {
+    let man = men[who]
+    man != nil and man.up() and man.name == who
+}
+
+fn either(man: Man?) -> string {
+    if man == nil or not man.up() {
+        return "nobody up"
+    }
+
+    man.name
+}
+
+fn flipped(man: Man?) -> int {
+    if nil != man { man.plan } else { -1 }
+}
+
+fn turned(man: Man?) -> int {
+    if not (man == nil) { man.plan } else { -1 }
+}
+
+fn neither(a: Man?, b: Man?) -> string {
+    if a == nil {
+        "no a"
+    } else if b == nil {
+        "no b, but {a.name}"
+    } else {
+        "{a.name} and {b.name}"
+    }
+}
+
+fn together(a: Man?, b: Man?) -> string {
+    if not (a != nil and b != nil) {
+        return "one is missing"
+    }
+
+    "{a.name}, {b.name}"
+}
+
+fn names() -> [string] {
+    let out: [string] = []
+
+    for who in ["Ana", "Cy", "Bo"] {
+        let man = men[who]
+
+        if man == nil {
+            out.push("no {who}")
+            continue
+        }
+
+        out.push(man.name)
+    }
+
+    out
+}
+
+fn by_match(kind: int, man: Man?) -> string {
+    match kind {
+        1 => {
+            if man == nil {
+                return "1 without"
+            }
+        }
+        2 if man != nil => print("2 with {man.name}")
+        _ => return "other"
+    }
+
+    "came by"
+}
+
+fn all_arms(kind: int, man: Man?) -> string {
+    match kind {
+        1 => {
+            if man == nil {
+                return "1 without"
+            }
+        }
+        _ => {
+            assert(man != nil)
+        }
+    }
+
+    man.name
+}
+
+fn held(man: Man?) -> fn() -> string {
+    if man == nil {
+        return || "nobody"
+    }
+
+    || man.name
+}
+
+fn counts(man: Man?) -> int {
+    var n = 0
+
+    while man != nil and n < man.plan + 2 {
+        n += man.plan + 1
+    }
+
+    n
+}
+
+fn has(man: Man?) -> string {
+    if let one = man {
+        print("one {one.name} is {man.name}")
+    } else {
+        return "none"
+    }
+
+    man.name
+}
+
+fn parted() -> string {
+    let (a, b): (Man?, int?) = (men["Ana"], nil)
+    if a != nil and b == nil { a.name } else { "?" }
+}
+
+print(both("Ana"))
+print(both("Bo"))
+print(both("Cy"))
+print(either(men["Ana"]))
+print(either(men["Bo"]))
+print(either(nil))
+print([flipped(men["Ana"]), flipped(nil), turned(men["Ana"]), turned(nil)])
+print(neither(nil, nil))
+print(neither(men["Ana"], nil))
+print(neither(men["Ana"], men["Bo"]))
+print(together(men["Ana"], nil))
+print(together(men["Ana"], men["Bo"]))
+print(names())
+print(by_match(1, nil))
+print(by_match(1, men["Bo"]))
+print(by_match(2, men["Bo"]))
+print(all_arms(1, men["Bo"]))
+print(all_arms(2, men["Ana"]))
+print(held(nil)())
+print(held(men["Ana"])())
+print(counts(men["Ana"]))
+print(has(men["Ana"]))
+print(has(nil))
+print(parted())

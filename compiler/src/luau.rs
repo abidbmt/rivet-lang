@@ -708,6 +708,7 @@ fn write_with(
         case_consts,
         declared_cases: HashMap::new(),
         once_values: HashMap::new(),
+        walk: None,
         kept: HashMap::new(),
         checks: Vec::new(),
         kid_reads: Vec::new(),
@@ -2529,6 +2530,21 @@ fn text_cap(func: &Function, l: LocalId) -> u32 {
     said.map_or(crate::typed::STRING_CAP, |c| c.1)
 }
 
+/// Whether a list's function is a loop in the Luau: every one but `first()`
+/// and `last()`, whose test always holds.
+fn loops_there(p: &Program, e: TExprId) -> bool {
+    let always = |b: &Block| {
+        b.stmts.is_empty()
+            && b.tail
+                .is_some_and(|t| matches!(p.expr(t).kind, TExprKind::Bool(true)))
+    };
+    match p.expr(e).kind {
+        TExprKind::Retain(..) => true,
+        TExprKind::ListFn(..) => !p.in_place_fn(e).is_some_and(always),
+        _ => false,
+    }
+}
+
 fn has_loop(p: &Program, b: &Block) -> bool {
     let mut found = false;
     walk_own(p, b, &mut |s| {
@@ -2539,7 +2555,7 @@ fn has_loop(p: &Program, b: &Block) -> bool {
     });
     if !found {
         p.each_expr_in_block(b, &mut |e| {
-            found |= matches!(p.expr(e).kind, TExprKind::Retain(..));
+            found |= loops_there(p, e);
         });
     }
     found
@@ -2836,24 +2852,31 @@ fn native_fns(p: &Program) -> HashSet<FnId> {
     loop {
         let mut more = Vec::new();
         for &f in &native {
+            let mut called = |body: &Block| {
+                p.each_expr_in_block(body, &mut |e| {
+                    if let TExprKind::Call(c, _) = &p.expr(e).kind
+                        && let TExprKind::Fn(g) = p.expr(*c).kind
+                        && !native.contains(&g)
+                    {
+                        more.push(g);
+                    }
+                });
+            };
             for b in crate::effects::blocks_within(p, &p.fns[f as usize].body) {
                 for s in &b.stmts {
-                    let body = match s {
+                    match s {
                         TStmt::While { body, .. }
                         | TStmt::Range { body, .. }
-                        | TStmt::Each { body, .. } => body,
-                        _ => continue,
-                    };
-                    p.each_expr_in_block(body, &mut |e| {
-                        if let TExprKind::Call(c, _) = &p.expr(e).kind
-                            && let TExprKind::Fn(g) = p.expr(*c).kind
-                            && !native.contains(&g)
-                        {
-                            more.push(g);
-                        }
-                    });
+                        | TStmt::Each { body, .. } => called(body),
+                        _ => {}
+                    }
                 }
             }
+            p.each_expr_in_block(&p.fns[f as usize].body, &mut |e| {
+                if let Some(body) = p.in_place_fn(e) {
+                    called(body);
+                }
+            });
         }
         if more.is_empty() {
             return native;
@@ -3554,6 +3577,9 @@ enum Tail {
     Return,
     /// Put it in this local.
     Assign(String),
+    /// What a list's function says of an item, written into the loop over
+    /// the list (`Writer::walk`).
+    Item,
 }
 
 /// Luau's operator levels, loosest first.
@@ -3743,6 +3769,8 @@ struct Writer<'a> {
     /// field: a read of one is its Luau local while nothing has run since
     /// that could move it (`quiet_stmt`).
     kept: HashMap<LocalId, Vec<(u32, String)>>,
+    /// The loop over a list whose function's lines are being written into it.
+    walk: Option<ListWalk>,
     /// The types with children such a `let` checks with a function of their
     /// own, `rivet_is_Character`, which gives what it found.
     checks: Vec<StructId>,
@@ -3945,6 +3973,22 @@ impl Turn {
 
 /// A block being written, for `defer`: a jump out of it runs what it
 /// deferred.
+/// A loop over a list that a list's function is written into.
+struct ListWalk {
+    which: ListFn,
+    /// What the loop is for: the item found, the new list, the count.
+    out: String,
+    item: String,
+    /// `filter`'s length so far, or `least`'s least number so far.
+    more: String,
+    /// Whether `least`'s are numbers, so the first is less than `math.huge`.
+    numbers: bool,
+    /// The item's place, for `map`.
+    place: String,
+    /// The function's last line, after which the loop goes on by itself.
+    end: Option<TExprId>,
+}
+
 enum Frame {
     /// A function's body begins: `return` leaves the blocks up to here.
     Function,
@@ -5677,6 +5721,100 @@ impl Writer<'_> {
         one(a, b).or_else(|| one(b, a))
     }
 
+    /// Whether a value that may be nil is read where it is by both halves of
+    /// `x ~= nil and x[1] == "Down"`.
+    fn asked_twice(&self, x: TExprId) -> bool {
+        self.rereadable(x)
+            && !matches!(&self.p.expr(x).kind, TExprKind::Field(o, f) if self.false_column(*o, f))
+    }
+
+    /// Whether a value a case is compared with can stand after an `and`,
+    /// where it may not run.
+    fn asked_late(&self, v: TExprId) -> bool {
+        self.rereadable(v)
+            || matches!(
+                self.p.expr(v).kind,
+                TExprKind::String(_)
+                    | TExprKind::Bool(_)
+                    | TExprKind::Nil
+                    | TExprKind::EnumItem(..)
+                    | TExprKind::NewCase(..)
+            )
+    }
+
+    /// `x is .Down` and `x == .Put(which)`, or with `not` their opposites:
+    /// the case's name compared, which a flat field and a case's table both
+    /// hold as text, then each value it must hold.
+    fn is_case(&mut self, x: TExprId, case: u32, holds: &[TExprId], not: bool) -> Val {
+        let ty = self.p.expr(x).ty;
+        let Ty::OwnEnum(en, _) = self.p.types.get(self.p.types.strip_optional(ty)) else {
+            unreachable!("only an enum's value is one of its cases")
+        };
+        let name = self.p.enums[*en as usize].cases[case as usize].name.clone();
+        // What runs lines of its own runs them after the value is read.
+        let lines = holds.iter().any(|&h| !self.asked_late(h));
+        // What says which case it is, where each value is read, and whether
+        // the value may be nil.
+        let (tag, slots, maybe) = if let TExprKind::Field(o, f) = &self.p.expr(x).kind
+            && let Some(slots) = self.flat(*o, f)
+        {
+            let (o, f) = (*o, f.clone());
+            let v = self.value(o);
+            let ov = if holds.is_empty() || self.rereadable(o) {
+                v.at_atom()
+            } else {
+                self.held(o, v)
+            };
+            let mut reads = vec![self.field_at(o, &ov, &f)];
+            reads.extend(
+                slots[..holds.len()]
+                    .iter()
+                    .map(|k| self.field_at(o, &ov, k)),
+            );
+            if lines {
+                reads = reads
+                    .into_iter()
+                    .map(|r| self.hold(Val::atom(r)).text)
+                    .collect();
+            }
+            (reads.remove(0), reads, None)
+        } else {
+            let maybe = self.p.types.is_optional(ty);
+            let v = self.value(x);
+            let v = if !lines && (!maybe && holds.is_empty() || self.asked_twice(x)) {
+                v.at_atom()
+            } else {
+                self.held(x, v)
+            };
+            let slots = (0..holds.len())
+                .map(|i| format!("{v}[{}]", i + 2))
+                .collect();
+            (format!("{v}[1]"), slots, maybe.then_some(v))
+        };
+        let mut wanted = Vec::new();
+        for &h in holds {
+            let v = self.value(h);
+            wanted.push(if self.asked_late(h) { v } else { self.hold(v) });
+        }
+        let (sym, word) = if not { ("~=", " or ") } else { ("==", " and ") };
+        let mut parts: Vec<String> = Vec::new();
+        if let Some(v) = maybe {
+            parts.push(format!("{v} {} nil", if not { "==" } else { "~=" }));
+        }
+        parts.push(format!("{tag} {sym} \"{name}\""));
+        for (slot, v) in slots.iter().zip(wanted) {
+            parts.push(format!("{slot} {sym} {}", v.at(P_CMP + 1)));
+        }
+        Val {
+            prec: match (parts.len(), not) {
+                (1, _) => P_CMP,
+                (_, false) => P_AND,
+                (_, true) => P_OR,
+            },
+            text: parts.join(word),
+        }
+    }
+
     /// A flat field read whole: its case's table again. A case with no
     /// values is the file's one table for it, so `==` still holds.
     fn whole_case(&mut self, o: TExprId, f: &str, slots: &[String]) -> Val {
@@ -6803,6 +6941,22 @@ impl Writer<'_> {
             {
                 self.needs_stmts(o)
             }
+            TExprKind::IsCase(x, _, holds) => {
+                let place = match &self.p.expr(*x).kind {
+                    TExprKind::Field(o, f) if self.flat(*o, f).is_some() => {
+                        self.needs_stmts(*o) || !holds.is_empty() && !self.rereadable(*o)
+                    }
+                    _ => {
+                        let once =
+                            holds.is_empty() && !self.p.types.is_optional(self.p.expr(*x).ty);
+                        self.needs_stmts(*x) || !once && !self.asked_twice(*x) && !self.stable(*x)
+                    }
+                };
+                place
+                    || holds
+                        .iter()
+                        .any(|&h| !self.asked_late(h) || self.needs_stmts(h))
+            }
             TExprKind::Field(o, f) if self.flat(*o, f).is_some() => {
                 !self.rereadable(*o) || self.needs_stmts(*o)
             }
@@ -6847,6 +7001,27 @@ impl Writer<'_> {
 
     /// A branch that is one value and nothing else, which a Luau
     /// `if ... then ... else` expression can hold.
+    /// `man.mate?.doing is .Down`: a test of a value that may be missing,
+    /// and what a missing one answers, for `it ~= nil and it.doing == "Down"`.
+    fn test_inside(&self, e: TExprId) -> Option<(TExprId, bool)> {
+        let TExprKind::If {
+            bind: Some(_),
+            then,
+            els: Some(els),
+            ..
+        } = &self.p.expr(e).kind
+        else {
+            return None;
+        };
+        let TExprKind::Bool(missing) = self.p.expr(els.tail?).kind else {
+            return None;
+        };
+        (els.stmts.is_empty()
+            && self.simple_branch(then)
+            && self.p.expr(then.tail?).ty == crate::types::BOOL)
+            .then(|| (then.tail.unwrap(), missing))
+    }
+
     fn simple_branch(&self, b: &Block) -> bool {
         b.stmts.is_empty()
             && b.tail
@@ -7012,6 +7187,7 @@ impl Writer<'_> {
                     | TExprKind::Index(..)
                     | TExprKind::ListIndex(..)
                     | TExprKind::ListLen(_)
+                    | TExprKind::IsCase(..)
                     | TExprKind::Binary(..)
                     | TExprKind::Neg(_)
                     | TExprKind::Not(_)
@@ -7264,6 +7440,7 @@ impl Writer<'_> {
     fn fn_block(&mut self, b: &Block, tail: &Tail) {
         // The things in groups being written are out of its reach.
         let outer = std::mem::take(&mut self.ent);
+        let walk = self.walk.take();
         self.frames.push(Frame::Function);
         let k = self.regions.len();
         let first = self.map.lines.len() as u32 + 1;
@@ -7276,6 +7453,7 @@ impl Writer<'_> {
         self.block(b, tail);
         self.regions[k].1 = self.map.lines.len() as u32;
         self.frames.pop();
+        self.walk = walk;
         self.ent = outer;
     }
 
@@ -7320,6 +7498,7 @@ impl Writer<'_> {
             els,
         } = &x.kind
             && (self.needs_stmts(e) || !matches!(tail, Tail::Return))
+            && self.test_inside(e).is_none()
         {
             self.if_stmt(*cond, *bind, then, els.as_ref(), tail);
         } else if let TExprKind::Match { scrutinee, arms } = &x.kind {
@@ -7334,6 +7513,9 @@ impl Writer<'_> {
                 Tail::Assign(name) => {
                     let v = self.value(e);
                     self.line(&format!("{name} = {}", v.text));
+                }
+                Tail::Item => {
+                    self.item_said(e);
                 }
             }
         }
@@ -8708,6 +8890,7 @@ impl Writer<'_> {
             | K::MapLen(_)
             | K::MapEmpty(..)
             | K::NewCase(..)
+            | K::IsCase(..)
             | K::Coalesce(..)
             | K::If { .. }
             | K::Return(_)
@@ -8877,7 +9060,7 @@ impl Writer<'_> {
                 bind,
                 then,
                 els,
-            } if self.needs_stmts(value) => {
+            } if self.needs_stmts(value) && self.test_inside(value).is_none() => {
                 if declare.is_some() {
                     self.line(&lhs);
                 }
@@ -9775,10 +9958,23 @@ impl Writer<'_> {
                 if self.marked.contains(&e) {
                     self.line("rivet_checked[1] = true");
                 }
-                self.line(&format!(
-                    "if not {} then rivet_expect({at}, {what}) end",
-                    v.at(P_UNARY)
-                ));
+                match args.get(1) {
+                    None => self.line(&format!(
+                        "if not {} then rivet_expect({at}, {what}) end",
+                        v.at(P_UNARY)
+                    )),
+                    Some(&was) => {
+                        self.line(&format!("if not {} then", v.at(P_UNARY)));
+                        self.indent += 1;
+                        let was = self.value(was);
+                        self.line(&format!(
+                            "rivet_expect({at}, {what} .. \"\\n  it was: \" .. {})",
+                            was.at(P_CONCAT + 1)
+                        ));
+                        self.indent -= 1;
+                        self.line("end");
+                    }
+                }
             }
             TExprKind::Builtin(Builtin::ExpectCmp(op), args) => {
                 let (op, args) = (*op, args.clone());
@@ -10133,6 +10329,26 @@ impl Writer<'_> {
     /// `return`, `break` or `continue`. Luau wants each last in its block,
     /// so one that is not gets a `do ... end` of its own.
     fn jump_or_value(&mut self, e: TExprId, last: bool) {
+        // A `return` of a list's function, written into the loop over the
+        // list: what it says of this item, then the next one.
+        if self.walk.is_some()
+            && let TExprKind::Return(Some(v)) = self.p.expr(e).kind
+        {
+            if !last {
+                self.line("do");
+                self.indent += 1;
+            }
+            let left = self.item_said(v);
+            let end = self.walk.as_ref().is_some_and(|w| w.end == Some(e));
+            if !left && !end {
+                self.line("continue");
+            }
+            if !last {
+                self.indent -= 1;
+                self.line("end");
+            }
+            return;
+        }
         let kind = self.p.expr(e).kind.clone();
         let to_loop = matches!(kind, TExprKind::Break(_) | TExprKind::Continue);
         let done = self.leaving(to_loop);
@@ -10290,6 +10506,17 @@ impl Writer<'_> {
                 }
             }
             None => {
+                if let (Tail::Item, Some(other)) = (tail, els)
+                    && self.counts_none(then)
+                {
+                    let test = match self.p.expr(cond).kind {
+                        TExprKind::Not(inner) => self.value(inner).text,
+                        _ => format!("not {}", self.value(cond).at(P_UNARY + 1)),
+                    };
+                    self.line(&format!("if {test} then"));
+                    self.if_rest(other, None, tail);
+                    return;
+                }
                 let c = match self.abs_test(cond) {
                     Some(c) => c,
                     None => self.value(cond).text,
@@ -10297,6 +10524,7 @@ impl Writer<'_> {
                 self.line(&format!("if {c} then"));
             }
         }
+        let els = els.filter(|b| !(matches!(tail, Tail::Item) && self.counts_none(b)));
         self.if_rest(then, els, tail);
     }
 
@@ -10421,7 +10649,10 @@ impl Writer<'_> {
     /// needs lines of its own is worked out only once the pattern fits.
     fn match_stmt(&mut self, scrutinee: TExprId, arms: &[Arm], tail: &Tail) {
         let sty = self.p.expr(scrutinee).ty;
-        let en = match self.p.types.get(sty) {
+        // `if let Down(until) = doing` asks a value that may be missing, which
+        // is no case.
+        let maybe = self.p.types.is_optional(sty);
+        let en = match self.p.types.get(self.p.types.strip_optional(sty)) {
             Ty::OwnEnum(e, _) => Some(*e),
             _ => None,
         };
@@ -10438,6 +10669,13 @@ impl Writer<'_> {
             }
             _ => None,
         };
+        // One case asked for, and the rest: its name is read where it is
+        // asked, not held for arms that don't come.
+        let once = matches!(arms, [one, rest]
+            if matches!(one.pats.as_slice(), [Pattern::Case(..)])
+                && one.guard.is_none_or(|g| !self.needs_stmts(g))
+                && matches!(rest.pats.as_slice(), [Pattern::Any])
+                && rest.guard.is_none());
         let result = matches!(self.p.types.get(sty), Ty::Result(..)).then_some(sty);
         let (sv, tag, reads) = if result.is_some() {
             let v = self.value(scrutinee);
@@ -10446,10 +10684,14 @@ impl Writer<'_> {
         } else if let Some((o, f, slots)) = flat {
             let v = self.value(o);
             let ov = self.held(o, v);
-            let t = self.temp();
-            self.line(&format!("local {t} = {}", self.field_at(o, &ov, &f)));
+            let mut tag = self.field_at(o, &ov, &f);
+            if !once {
+                let t = self.temp();
+                self.line(&format!("local {t} = {tag}"));
+                tag = t;
+            }
             let reads: Vec<String> = slots.iter().map(|k| self.field_at(o, &ov, k)).collect();
-            (t.clone(), t, reads)
+            (tag.clone(), tag, reads)
         } else {
             let v = self.value(scrutinee);
             let sv = self.held(scrutinee, v);
@@ -10463,9 +10705,18 @@ impl Writer<'_> {
             });
             let reads: Vec<String> = (0..most).map(|k| format!("{sv}[{}]", k + 2)).collect();
             let tag = if data && cases {
-                let t = self.temp();
-                self.line(&format!("local {t} = {sv}[1]"));
-                t
+                let read = match (maybe, once) {
+                    (false, _) => format!("{sv}[1]"),
+                    (true, true) => format!("{sv} ~= nil and {sv}[1]"),
+                    (true, false) => format!("{sv} and {sv}[1]"),
+                };
+                if once {
+                    read
+                } else {
+                    let t = self.temp();
+                    self.line(&format!("local {t} = {read}"));
+                    t
+                }
             } else {
                 sv.clone()
             };
@@ -10505,6 +10756,10 @@ impl Writer<'_> {
             // holds for the last arm, as the checker found them covered.
             let covers = arm.guard.is_none() || arm.within.as_ref().is_some_and(|w| !w.guarded);
             if (arm.guard.is_none() && any) || (covers && i + 1 == n && total) {
+                let nothing = arm.body.stmts.is_empty() && arm.body.tail.is_none();
+                if chain && nothing && !matches!(tail, Tail::Return) {
+                    break;
+                }
                 if chain {
                     self.line("else");
                 } else {
@@ -10796,81 +11051,272 @@ impl Writer<'_> {
         self.line("end");
     }
 
-    /// `list.find(test)`, `list.filter(keep)` or `list.map(f)`: a loop over
-    /// the list into a local, which is the value. A function value written
-    /// in place, of one line that needs no statements, is written into the
-    /// loop, as `retain`'s is.
-    fn list_fn(&mut self, which: ListFn, list: TExprId, f: TExprId) -> Val {
-        let inline = match &self.p.expr(f).kind {
-            TExprKind::Closure { params, body }
-                if params.len() == 1
-                    && body.stmts.is_empty()
-                    && body.tail.is_some_and(|t| !self.needs_stmts(t)) =>
-            {
-                Some((params[0], body.tail.unwrap()))
+    /// The parameter and the body of a list's function that is written into
+    /// the loop over the list, where a `return` goes on to the next item: one
+    /// written in place, with no `return` inside a loop of its own and
+    /// nothing else that leaves a function.
+    fn walked(&self, f: TExprId) -> Option<(LocalId, &'_ Block)> {
+        let TExprKind::Closure { params, body } = &self.p.expr(f).kind else {
+            return None;
+        };
+        let &[param] = params.as_slice() else {
+            return None;
+        };
+        if body.stmts.is_empty() && body.tail.is_some_and(|t| !self.needs_stmts(t)) {
+            return Some((param, body));
+        }
+        if self.debug.is_some() || self.p.rebinds.contains_key(&f) {
+            return None;
+        }
+        let mut fits = true;
+        let leaves = |b: &Block| {
+            let mut found = false;
+            self.p.each_expr_in_block(b, &mut |e| {
+                found |= matches!(self.p.expr(e).kind, TExprKind::Return(_));
+            });
+            found
+        };
+        walk_own(self.p, body, &mut |s| match s {
+            TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
+                fits &= !leaves(body);
             }
+            TStmt::Defer { .. } => fits = false,
+            _ => {}
+        });
+        self.p.each_expr_in_block(body, &mut |e| {
+            fits &= !matches!(
+                self.p.expr(e).kind,
+                TExprKind::Try(_)
+                    | TExprKind::TryCall(_)
+                    | TExprKind::Catch(_)
+                    | TExprKind::Return(None)
+            );
+        });
+        fits.then_some((param, body))
+    }
+
+    /// Whether a branch of `least`'s function only says that an item doesn't
+    /// count: `if man.down { nil } else { man.far }`.
+    fn counts_none(&self, b: &Block) -> bool {
+        let least = |w: &ListWalk| w.which == ListFn::Least;
+        self.walk.as_ref().is_some_and(least)
+            && b.stmts.is_empty()
+            && b.tail
+                .is_some_and(|t| matches!(self.p.expr(t).kind, TExprKind::Nil))
+    }
+
+    /// What `v`, which a list's function gives for an item, does in the loop
+    /// over the list, and whether it left the loop for good.
+    fn item_said(&mut self, v: TExprId) -> bool {
+        // `|man| if man.down { nil } else { man.far }`: the loop's own `if`.
+        if let TExprKind::If {
+            cond,
+            bind: None,
+            then,
+            els: Some(els),
+        } = &self.p.expr(v).kind
+            && (self.counts_none(then) || self.counts_none(els))
+        {
+            self.if_stmt(*cond, None, then, Some(els), &Tail::Item);
+            return false;
+        }
+        let Some(w) = self.walk.take() else {
+            unreachable!("a list's function is being written into its loop")
+        };
+        let ty = self.p.expr(v).ty;
+        let said = match self.p.expr(v).kind {
+            TExprKind::Bool(b) => Some(b),
             _ => None,
         };
+        // `least` leaves out an item that gives nil.
+        let skipped = w.which == ListFn::Least && matches!(self.p.expr(v).kind, TExprKind::Nil);
+        let mut left = false;
+        if !skipped {
+            // A stop in it names its own line, not the call's.
+            let outer = self.at;
+            self.at = self.rivet_line(v);
+            let c = self.value(v);
+            left = self.item_lines(&w, c, said, self.p.types.is_optional(ty));
+            self.at = outer;
+        }
+        self.walk = Some(w);
+        left
+    }
+
+    fn item_lines(&mut self, w: &ListWalk, c: Val, said: Option<bool>, maybe: bool) -> bool {
+        let (out, item) = (&w.out, &w.item);
+        // What a test that holds does, and whether the loop is over then.
+        let (lines, stops): (Vec<String>, bool) = match w.which {
+            ListFn::Find => (vec![format!("{out} = {item}")], true),
+            ListFn::Any => (vec![format!("{out} = true")], true),
+            ListFn::All => (vec![format!("{out} = false")], true),
+            ListFn::Count => (vec![format!("{out} += 1")], false),
+            ListFn::Filter => (
+                vec![
+                    format!("{} += 1", w.more),
+                    format!("{out}[{}] = {item}", w.more),
+                ],
+                false,
+            ),
+            ListFn::Map => {
+                self.line(&format!("{out}[{}] = {}", w.place, c.text));
+                return false;
+            }
+            ListFn::Last => return false,
+            ListFn::Least => {
+                let v = if is_plain_text(&c.text) {
+                    c.text
+                } else {
+                    self.hold(c).text
+                };
+                let at = &w.more;
+                let there = match (w.numbers, maybe) {
+                    (true, true) => format!("{v} ~= nil and {v} < {at}"),
+                    (true, false) => format!("{v} < {at}"),
+                    (false, true) => format!("{v} ~= nil and ({at} == nil or {v} < {at})"),
+                    (false, false) => format!("{at} == nil or {v} < {at}"),
+                };
+                self.line(&format!("if {there} then"));
+                self.indent += 1;
+                self.line(&format!("{out}, {at} = {item}, {v}"));
+                self.indent -= 1;
+                self.line("end");
+                return false;
+            }
+        };
+        let when = w.which != ListFn::All;
+        if said.is_some_and(|b| b != when) {
+            return false;
+        }
+        if said.is_none() {
+            let test = if when {
+                c.text
+            } else {
+                format!("not {}", c.at(P_UNARY + 1))
+            };
+            self.line(&format!("if {test} then"));
+            self.indent += 1;
+        }
+        for l in &lines {
+            self.line(l);
+        }
+        if stops {
+            self.line("break");
+        }
+        if said.is_none() {
+            self.indent -= 1;
+            self.line("end");
+        }
+        stops && said.is_some()
+    }
+
+    /// `list.find(test)`, `list.any(test)`, `list.least(f)` and the others: a
+    /// loop over the list into a local, which is the value. A function
+    /// written in place is written into the loop (`walked`).
+    fn list_fn(&mut self, which: ListFn, list: TExprId, f: TExprId) -> Val {
+        let walked = self.walked(f).map(|(param, body)| (param, body.clone()));
         let lv = self.value(list);
         let l = self.held(list, lv);
-        let call = match inline {
+        // `list.first()` and `list.last()`, whose test always holds.
+        if let Some((_, body)) = &walked
+            && body.stmts.is_empty()
+            && body
+                .tail
+                .is_some_and(|t| matches!(self.p.expr(t).kind, TExprKind::Bool(true)))
+        {
+            match which {
+                ListFn::Find => return Val::atom(format!("{l}[1]")),
+                ListFn::Last => return Val::atom(format!("{l}[#{l}]")),
+                _ => {}
+            }
+        }
+        let call = match walked {
             Some(_) => String::new(),
             None => {
                 let fv = self.value(f);
                 self.held(f, fv)
             }
         };
+        // What the function gives: whether it may be nil, and is a number.
+        let (maybe, numbers) = match self.p.types.get(self.p.expr(f).ty) {
+            Ty::Fn(_, r) => {
+                let t = &self.p.types;
+                let of = t.base(t.strip_optional(*r));
+                (t.is_optional(*r), !matches!(t.get(of), Ty::String))
+            }
+            _ => (true, false),
+        };
         let out = self.temp();
-        match which {
-            ListFn::Find => self.line(&format!("local {out} = nil")),
-            ListFn::Filter => self.line(&format!("local {out} = {{}}")),
-            ListFn::Map => self.line(&format!("local {out} = table.create(#{l})")),
-        }
-        let n = match which {
-            ListFn::Filter => {
+        let start = match which {
+            ListFn::Find | ListFn::Last | ListFn::Least => "nil".to_string(),
+            ListFn::Filter => "{}".to_string(),
+            ListFn::Map => format!("table.create(#{l})"),
+            ListFn::Any => "false".to_string(),
+            ListFn::All => "true".to_string(),
+            ListFn::Count => "0".to_string(),
+        };
+        self.line(&format!("local {out} = {start}"));
+        let more = match which {
+            ListFn::Filter | ListFn::Least => {
                 let n = self.temp();
-                self.line(&format!("local {n} = 0"));
+                let from = match which {
+                    ListFn::Filter => "0",
+                    _ if numbers => "math.huge",
+                    _ => "nil",
+                };
+                self.line(&format!("local {n} = {from}"));
                 n
             }
             _ => String::new(),
         };
-        let i = match which {
+        let place = match which {
             ListFn::Map => self.temp(),
             _ => "_".to_string(),
         };
-        let (head, item) = match inline {
-            Some((param, _)) => (self.typed_name(param), self.names[param as usize].clone()),
+        let (head, item) = match &walked {
+            Some((param, _)) => (self.typed_name(*param), self.names[*param as usize].clone()),
             None => {
                 let t = self.temp();
                 (t.clone(), t)
             }
         };
-        self.line(&format!("for {i}, {head} in {l} do"));
+        self.line(&format!("for {place}, {head} in {l} do"));
         self.indent += 1;
-        let line = |c: &str| match which {
-            ListFn::Map => format!("{out}[{i}] = {c}"),
-            _ => format!("if {c} then"),
+        let walk = ListWalk {
+            which,
+            out: out.clone(),
+            item: item.clone(),
+            more,
+            numbers,
+            place,
+            end: walked.as_ref().and_then(|(_, b)| match b.stmts.last() {
+                _ if b.tail.is_some() => b.tail,
+                Some(TStmt::Expr { expr, .. }) => Some(*expr),
+                _ => None,
+            }),
         };
-        match inline {
-            Some((_, body)) => self.written_there(body, line),
-            None => self.line(&line(&format!("{call}({item})"))),
-        }
-        match which {
-            ListFn::Find => {
-                self.indent += 1;
-                self.line(&format!("{out} = {item}"));
-                self.line("break");
-                self.indent -= 1;
-                self.line("end");
+        match walked {
+            Some((_, body)) => {
+                let long = !body.stmts.is_empty() || body.tail.is_some_and(|t| self.needs_stmts(t));
+                if long {
+                    // What was worked out before the loop may change in it.
+                    self.kept.clear();
+                }
+                let outer = self.walk.replace(walk);
+                match body.tail {
+                    Some(t) if !long => {
+                        self.item_said(t);
+                    }
+                    _ => self.loop_block(&body, &Tail::Item),
+                }
+                self.walk = outer;
+                if long {
+                    self.kept.clear();
+                }
             }
-            ListFn::Filter => {
-                self.indent += 1;
-                self.line(&format!("{n} += 1"));
-                self.line(&format!("{out}[{n}] = {item}"));
-                self.indent -= 1;
-                self.line("end");
+            None => {
+                self.item_lines(&walk, Val::atom(format!("{call}({item})")), None, maybe);
             }
-            ListFn::Map => {}
         }
         self.indent -= 1;
         self.line("end");
@@ -11553,6 +11999,10 @@ impl Writer<'_> {
                 let mut vs = vs.into_iter();
                 let (va, vb) = (vs.next().unwrap(), vs.next().unwrap());
                 self.binary_val(e, *op, *b, va, vb)
+            }
+            TExprKind::IsCase(x, c, holds) => self.is_case(*x, *c, holds, false),
+            TExprKind::Not(a) if let TExprKind::IsCase(x, c, holds) = &self.p.expr(*a).kind => {
+                self.is_case(*x, *c, holds, true)
             }
             TExprKind::Not(a) => {
                 let v = self.value(*a);
@@ -12427,7 +12877,28 @@ impl Writer<'_> {
                 then,
                 els,
             } => {
-                if self.needs_stmts(e) {
+                if let Some((t, missing)) = self.test_inside(e) {
+                    let l = bind.unwrap();
+                    let v = self.value(*cond);
+                    let c = if self.held_local(*cond) {
+                        v.at_atom()
+                    } else {
+                        self.hold(v).text
+                    };
+                    let saved = std::mem::replace(&mut self.names[l as usize], c.clone());
+                    let a = self.value(t);
+                    self.names[l as usize] = saved;
+                    match missing {
+                        false => Val {
+                            text: format!("{c} ~= nil and {}", a.at(P_AND)),
+                            prec: P_AND,
+                        },
+                        true => Val {
+                            text: format!("{c} == nil or {}", a.at(P_OR)),
+                            prec: P_OR,
+                        },
+                    }
+                } else if self.needs_stmts(e) {
                     let t = self.temp();
                     self.line(&format!("local {t}"));
                     self.if_stmt(*cond, *bind, then, els.as_ref(), &Tail::Assign(t.clone()));
@@ -12916,7 +13387,7 @@ fn value_pool(p: &Program, s: StructId, native: bool) -> String {
 }
 
 /// The expressions that run often: those of a function written `@native`,
-/// and those inside a loop or a loop's test anywhere.
+/// and those inside a loop, a loop's test or a list's function anywhere.
 fn hot_exprs(p: &Program, native: &HashSet<FnId>) -> HashSet<TExprId> {
     let mut out = HashSet::new();
     for &f in native {
@@ -12934,6 +13405,13 @@ fn hot_exprs(p: &Program, native: &HashSet<FnId>) -> HashSet<TExprId> {
                     out.insert(e);
                 });
             }
+        }
+    }
+    for (e, _) in p.exprs.iter().enumerate() {
+        if let Some(body) = p.in_place_fn(e as TExprId) {
+            p.each_expr_in_block(body, &mut |x| {
+                out.insert(x);
+            });
         }
     }
     out

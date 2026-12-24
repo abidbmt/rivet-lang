@@ -56,7 +56,7 @@ pub fn pace_of(near: Near, raised: number) -> Pace? {
         _ => false
     }
 
-    if near.doing != .Up or near.body.climb != nil or not plain or math.abs(near.body.lean) > 0.15 or near.body.crouch > 0.1 and near.body.crouch < 0.9 {
+    if near.doing is not .Up or near.body.climb != nil or not plain or math.abs(near.body.lean) > 0.15 or near.body.crouch > 0.1 and near.body.crouch < 0.9 {
         return nil
     }
 
@@ -130,6 +130,13 @@ fn make(gait: Gait) {
     near.body.crouch = pace.crouch
     near.arms.low = pace.low
     near.arms.grip = .Ready
+
+    -- Coming into it, the legs may turn as fast as it takes.
+    if gait.made < POSES {
+        gait.figure.feet.left.thigh = Vector3.zero
+        gait.figure.feet.right.thigh = Vector3.zero
+    }
+
     let pose = draw_body(gait.figure, Stance(feet: near.body.at, near: near), flat, dt)
 
     if gait.made >= POSES * 2 {

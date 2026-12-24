@@ -86,6 +86,150 @@ ScreenGui() {
 }
 ```
 
+### A name you tested is there
+
+A `let`, a parameter or a loop's name never changes. Still, after `if mate == nil { return }`, each use of `mate` asked for a `!`, or a second name was made for it. Now it is what the test said it is, with nothing more to write. A `var`, a field and a call can change, so there the error says why and writes the `if let`. [A name you tested](tour/07-nil.md#a-name-you-tested)
+
+```rivet,before
+struct Man {
+    name: string
+    health: int = 100
+}
+
+fn heal(mate: Man?) {
+    if mate == nil {
+        print("nobody is near")
+        return
+    }
+
+    mate!.health += 40
+    print("{mate!.name} has {mate!.health}")
+}
+```
+
+```rivet,new
+struct Man {
+    name: string
+    health: int = 100
+}
+
+fn heal(mate: Man?) {
+    if mate == nil {
+        print("nobody is near")
+        return
+    }
+
+    mate.health += 40
+    print("{mate.name} has {mate.health}")
+}
+```
+
+### `is` asks which case, and `if let` takes what it holds
+
+Asking whether a man is down took a `match` of three lines when `Down` holds a time, and a `let` above the `if` it was for. Now `is` asks for the case, whatever it holds, `is not` the opposite, and `==` asks for the whole value. `if let` takes what one case holds, with `else if let` for the next. An enum whose cases hold nothing is compared with `==` as before. [Asking for one case](tour/06-enums.md#asking-for-one-case)
+
+```rivet,before
+enum Doing {
+    Up
+    Down(ends: number)
+}
+
+struct Man {
+    doing: Doing = .Up
+}
+
+fn step(man: Man, now: number) {
+    let is_down = match man.doing {
+        Down(_) => true
+        _ => false
+    }
+
+    if not is_down {
+        print("walks on")
+    }
+
+    match man.doing {
+        Down(ends) => {
+            if now > ends {
+                man.doing = .Up
+            }
+        }
+        _ => {}
+    }
+}
+```
+
+```rivet,new
+enum Doing {
+    Up
+    Down(ends: number)
+}
+
+struct Man {
+    doing: Doing = .Up
+}
+
+fn step(man: Man, now: number) {
+    if man.doing is not .Down {
+        print("walks on")
+    }
+
+    if let Down(ends) = man.doing {
+        if now > ends {
+            man.doing = .Up
+        }
+    }
+}
+```
+
+### `any`, `all`, `count`, `first`, `last` and `least` on a list
+
+A list had `find`, `filter` and `contains`. So "is anybody down" was `find(...) != nil`, "how many" was a list made to be counted, and the nearest man was two names set in a loop. Each now has its word, and the Luau is the loop you would write. `least` with a `-` before the number finds the greatest. [Lists](tour/08-collections.md#lists)
+
+```rivet,before
+struct Man {
+    name: string
+    away: number
+    down: bool = false
+}
+
+fn who_to_help(men: [Man]) -> Man? {
+    if men.find(|man| man.down) == nil {
+        return nil
+    }
+
+    print("{men.filter(|man| man.down).len()} are down")
+    var best: Man? = nil
+    var nearest = 60.0
+
+    for man in men {
+        if man.down and man.away < nearest {
+            best = man
+            nearest = man.away
+        }
+    }
+
+    best
+}
+```
+
+```rivet,new
+struct Man {
+    name: string
+    away: number
+    down: bool = false
+}
+
+fn who_to_help(men: [Man]) -> Man? {
+    if not men.any(|man| man.down) {
+        return nil
+    }
+
+    print("{men.count(|man| man.down)} are down")
+    men.least(|man| if man.down and man.away < 60 { man.away } else { nil })
+}
+```
+
 ### A save is changed wherever its player is
 
 A game master rules on a player who may be on another server. Before, `Soldier.hold` could take his save only when no server had it, so the ruling failed while he played elsewhere. A `saved remote fn` runs on the server that has the save, and its answer comes back. `nil` means that no server did it, and that nothing was changed or will be. [Somebody on another server](guides/saving.md#somebody-on-another-server-or-on-none)

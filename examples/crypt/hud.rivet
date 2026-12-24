@@ -52,7 +52,7 @@ client fn prompt_for(me: Fighter, friends: [Fighter]) -> string {
         }
     }
 
-    if visit.stage == .Explore and (chest_at() - me.near.at).Magnitude < OPEN_NEAR {
+    if visit.stage is .Explore and (chest_at() - me.near.at).Magnitude < OPEN_NEAR {
         return "{pressed("E", "X", "Help")} opens the chest"
     }
 

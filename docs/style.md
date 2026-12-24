@@ -134,7 +134,7 @@ cart = add_loads(cart, Load(stone: 1, iron: 4))
 
 ## Values that may be missing
 
-Leave early with `?? return`, `?? continue` or `?? break`, so the rest of the block reads straight. Use `if let` when both cases do something. Read through a chain with `?.`. Give a default with `??`.
+Leave early with `?? return`, `?? continue` or `?? break` when nothing else happens there, and with `if x == nil { ... return }` when something does: past it, `x` is there. Use `if let` for a `var`, a field or a call, and when both sides do something. Read through a chain with `?.`. Give a default with `??`.
 
 ```rivet
 fn heal_all(amount: number) {
@@ -148,6 +148,17 @@ fn heal_all(amount: number) {
 fn speed_of(player: Player) -> number {
     player.Character?.Humanoid.WalkSpeed ?? 16
 }
+
+fn greet(player: Player) {
+    let character = player.Character
+
+    if character == nil {
+        print("{player.Name} has nobody yet")
+        return
+    }
+
+    print("{player.Name} is at {character.GetPivot().Position}")
+}
 ```
 
 ```rivet,avoid
@@ -160,34 +171,7 @@ fn speed_of(player: Player) -> number {
 }
 ```
 
-`!` says "this is never `nil`, and a stop names the line if it is": in a test, and for `Players.LocalPlayer` on a client. Never test for `nil` and then use `!`.
-
-The best of a list so far is an optional, compared through `?.` and `??`:
-
-```rivet
-struct Catch {
-    who: string
-    fish: int
-}
-
-fn top_catch(rows: [Catch]) -> Catch? {
-    var top: Catch? = nil
-
-    for row in rows {
-        if row.fish > (top?.fish ?? 0) {
-            top = row
-        }
-    }
-
-    top
-}
-```
-
-```rivet,avoid
-if row.fish > 0 and (top == nil or row.fish > top!.fish) {
-    top = row
-}
-```
+`!` says "this is never `nil`, and a stop names the line if it is": in a test, and for `Players.LocalPlayer` on a client. A name a test already found there needs none.
 
 One `??` a line: a line that may leave from two places is two lines, each with a name for what it found.
 
@@ -294,7 +278,49 @@ fn weapon_name(weapon: Weapon) -> string {
 }
 ```
 
-In a `match` on an enum, name every case and write no `_`: the day a case is added, the compiler names each `match` it belongs in. `_` is for numbers and text, which have no list of cases. An `if` that chooses between two cases is a `match` too, since its `else` takes the third without a word. A question about one case, `order == .Dig`, stays one: any other is a no. An arm that reads none of a case's values names it alone, `Haul`, not `Haul(_, _)`. `rivet uses Chore` lists each `_` and `else` that would take a new case, and `rivet uses Chore.Dig` those that take `Dig`.
+Where cases hold values, `is` asks which one it is, and `if let` takes what it holds. A `match` is for two cases or more that do different things.
+
+```rivet
+enum Guest {
+    Waiting(since: number)
+    Seated(table: int)
+    Gone
+}
+
+struct Visit {
+    who: string
+    guest: Guest = .Gone
+}
+
+fn seat(visit: Visit, table: int) {
+    if visit.guest is not .Waiting {
+        return
+    }
+
+    visit.guest = .Seated(table)
+}
+
+fn waited(visit: Visit, now: number) -> number {
+    if let Waiting(since) = visit.guest { now - since } else { 0 }
+}
+```
+
+```rivet,avoid
+fn seat(visit: Visit, table: int) {
+    let waits = match visit.guest {
+        Waiting(_) => true
+        _ => false
+    }
+
+    if not waits {
+        return
+    }
+
+    visit.guest = .Seated(table)
+}
+```
+
+In a `match` on an enum, name every case and write no `_`: the day a case is added, the compiler names each `match` it belongs in. `_` is for numbers and text, which have no list of cases. An `if` that chooses between two cases is a `match` too, since its `else` takes the third without a word. A question about one case, `order is .Dig`, stays one: any other is a no. An arm that reads none of a case's values names it alone, `Haul`, not `Haul(_, _)`. `rivet uses Chore` lists each `_` and `else` that would take a new case, and `rivet uses Chore.Dig` those that take `Dig`.
 
 ```rivet
 enum Chore {
@@ -538,23 +564,29 @@ laps_each[2] = laps_each[2] + 1
 
 An entry that must be there, where a missing one is a mistake, says so with `!`: `in_degree[child] = in_degree[child]! + 1` stops, naming the line, where `+=` would start it at 0.
 
-Look an item up with `find`, ask with `contains`, and make a new list with `filter` or `map`, rather than a loop that returns from inside or pushes into an empty list. `pop` takes the last item off.
+Look an item up with `find`, ask with `contains`, `any` or `all`, count with `count`, and make a new list with `filter` or `map`, rather than a loop that returns from inside or pushes into an empty list. `first` and `last` give the ends, and `pop` takes the last item off. The nearest, the cheapest or the weakest is `least`, and the most of anything `least` with a `-` before the number, rather than two names set in a loop. All of them cost what the loop would.
 
 ```rivet
-struct Haul {
+struct Catch {
     who: string
     fish: int
 }
 
-let hauls = [Haul(who: "Ana", fish: 2), Haul(who: "Bo", fish: 5)]
+let hauls = [Catch(who: "Ana", fish: 2), Catch(who: "Bo", fish: 5)]
+
+fn top_catch(rows: [Catch]) -> Catch? {
+    rows.least(|c| -c.fish)
+}
 
 fn fish_caught_by(who: string) -> int {
     hauls.find(|c| c.who == who)?.fish ?? 0
 }
 
 let fishers = hauls.map(|c| c.who)
-let landed_any = hauls.filter(|c| c.fish > 0)
-print(fishers.contains("Bo"))
+let landed = hauls.filter(|c| c.fish > 0)
+let big = hauls.count(|c| c.fish > 4)
+print("{fishers.contains("Bo")}, {hauls.any(|c| c.fish == 0)}, {big} of {landed.len()}")
+print("{top_catch(hauls)?.who ?? "nobody"} caught the most")
 ```
 
 ```rivet,avoid
@@ -572,6 +604,18 @@ let fishers: [string] = []
 
 for c in hauls {
     fishers.push(c.who)
+}
+
+fn top_catch(rows: [Catch]) -> Catch? {
+    var top: Catch? = nil
+
+    for row in rows {
+        if row.fish > (top?.fish ?? 0) {
+            top = row
+        }
+    }
+
+    top
 }
 ```
 

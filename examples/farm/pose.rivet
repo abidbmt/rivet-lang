@@ -4,7 +4,7 @@ use rivet.walk.{Climbing}
 use arms.{FRONT, gives, reloading}
 use body.{Stance}
 use fall.{Fall, begin, dropped, fall_on, joints_of, points}
-use feet.{Feet, Foot, ankle_of, climb_feet, short, walk_feet}
+use feet.{Feet, Foot, ankle_of, climb_feet, short, throw_feet, walk_feet}
 use field.{Field}
 use numbers.{METRE, numbers}
 use skeleton.{ANKLE_AT, ARM_AT, BELLY_AT, CHEST_AT, COLLAR_AT, EYE_AT, FOREARM, HEAD_AT, NECK_AT, SHIN, THIGH, THIGH_AT, UPPER_ARM, bent, limb, mirrored}
@@ -42,6 +42,9 @@ pub struct Goals {
 
 let TAU = 2 * math.pi
 
+-- How fast a thigh or a shin turns at most while its foot is in the air, in radians a second.
+let TURNS = 15
+
 -- The eye behind the sight, against the gun's own middle.
 let EYE = Vector3(0, 0.789, 0.576)
 let SHOULDER = Vector3(0, 0.45, 1.15)
@@ -69,7 +72,7 @@ pub fn upper(body: Stance, goals: Goals, low: number) {
     let speed = flat.Magnitude / METRE
     let moves = math.min(speed / walking.walk_speed, 1.4)
     let runs = smooth(3.3, 4.6, speed)
-    let phase = near.body.stride * TAU
+    let phase = (near.body.stride + body.ahead) * TAU
 
     let bob = Vector3(0, -0.07 * math.cos(2 * phase), 0) * moves
     let eye = near.body.eye(body.feet, near.body.lean, numbers.man.walking) + bob
@@ -100,11 +103,12 @@ pub fn lower(body: Stance, goals: Goals, feet: Feet) {
     let near = body.near
     let speed = Vector3(near.body.velocity.X, 0, near.body.velocity.Z).Magnitude / METRE
     let moves = math.min(speed / numbers.man.walking.walk_speed, 1.4)
-    let swing = math.cos(near.body.stride * TAU)
+    let phase = (near.body.stride + feet.ahead) * TAU
+    let swing = math.cos(phase)
     let down = eased(near.body.crouch)
     let lean = near.body.lean * -9
     let tips = turned(-4 - (if near.body.pitch > 0 { 0.25 } else { 0.1 }) * math.deg(near.body.pitch) - 24 * down - 8 * smooth(0.1, 0.6, moves) * down - 6 * math.min(moves, 1), 6 * swing * moves, 0)
-    goals.hips = CFrame.Angles(0, near.body.yaw, 0) * turned(0, 0, lean) * CFrame.Angles(0, feet.hips - near.body.yaw, 0) * tips * turned(0, 0, 3 * math.sin(near.body.stride * TAU) * moves)
+    goals.hips = CFrame.Angles(0, near.body.yaw, 0) * turned(0, 0, lean) * CFrame.Angles(0, feet.hips - near.body.yaw, 0) * tips * turned(0, 0, 3 * math.sin(phase) * moves)
 }
 
 -- The neck and the chest hang from the head.
@@ -264,10 +268,38 @@ fn leg(joints: [CFrame], hips: CFrame, foot: Foot, way: Vector3, climbs: bool, d
         pole = CFrame.fromAxisAngle(along, math.clamp(turn, -10 * dt, 10 * dt)) * from
     }
 
-    let (bends, end) = bent(hip, there.Position, THIGH, SHIN, pole)
-    let knee = over_ground(bends, hip, end, print.Y + 0.24)
+    var (knee, end) = bent(hip, there.Position, THIGH, SHIN, pole)
+    knee = over_ground(knee, hip, end, print.Y + 0.24)
+    var hinge = (knee - (hip + end) / 2).Cross(hip - end)
+
+    -- A foot in the air goes no faster than the leg can turn, and comes down later.
+    let most = TURNS * dt
+
+    if (foot.step >= 0 or foot.lands) and foot.thigh != Vector3.zero {
+        let turn = math.max((knee - hip).Angle(foot.thigh), (end - knee).Angle(foot.shin), hinge.Angle(foot.hinge))
+
+        if turn > most {
+            let off = (hip + foot.ankle - there.Position) * (1 - most / turn)
+            let back = Vector3(off.X, math.max(off.Y, 0), off.Z)
+            foot.print += back
+            there += back
+            pole = foot.hinge.Lerp(hinge.Unit * foot.hinge.Magnitude, most / turn).Cross(there.Position - hip)
+            let (bends, ends) = bent(hip, there.Position, THIGH, SHIN, pole)
+            knee = over_ground(bends, hip, ends, print.Y + 0.24)
+            end = ends
+            hinge = (knee - (hip + end) / 2).Cross(hip - end)
+
+            if foot.lands {
+                foot.step = 0.97
+            }
+        }
+    }
+
+    foot.thigh = knee - hip
+    foot.shin = end - knee
+    foot.hinge = hinge
+    foot.ankle = end - hip
     foot.knee = hips.VectorToObjectSpace(knee - (hip + along * (knee - hip).Dot(along)))
-    let hinge = (knee - (hip + end) / 2).Cross(hip - end)
     joints.push(limb(hip, hip - knee, hinge))
     joints.push(limb(knee, knee - end, hinge))
     joints.push(there.Rotation + end)
@@ -494,6 +526,7 @@ pub fn shot_by(figure: Drawn, way: Vector3) {
 pub fn struck_by(figure: Drawn, way: Vector3, number: int) {
     let by = figure.goals.chest.Rotation.Inverse() * way.Unit
     let side = if number % 2 == 0 { 1 } else { -1 }
+    throw_feet(figure.feet, way)
     figure.hit.speed += Vector3(-by.Z * -540 - 80, 270 * side, -by.X * 460 + 120 * side)
 }
 
@@ -513,7 +546,7 @@ fn on_stairs(figure: Drawn, feet: Vector3, dt: number) -> Vector3 {
     -- And when it slows down fast, they brace.
     let speed = figure.feet.way.Magnitude
     let slows = if speed > 0.1 { math.max(-figure.feet.way.Dot(figure.feet.gains) / speed, 0) } else { 0 }
-    let goal = math.clamp(figure.rises * 0.07, -0.4, 0) - math.min(slows * 0.006, 0.5)
+    let goal = math.clamp(figure.rises * 0.1, -0.6, 0) - math.min(slows * 0.006, 0.5)
     figure.gives = math.lerp(goal, figure.gives, math.exp(-14 * dt))
     Vector3(feet.X, figure.height + figure.gives, feet.Z)
 }
@@ -521,9 +554,8 @@ fn on_stairs(figure: Drawn, feet: Vector3, dt: number) -> Vector3 {
 pub fn draw_body(figure: Drawn, body: Stance, field: Field, dt: number) -> Pose {
     let near = body.near
 
-    match near.doing {
-        Fallen(way) => return lie(figure, body, field, way, dt)
-        _ => {}
+    if let Fallen(way) = near.doing {
+        return lie(figure, body, field, way, dt)
     }
 
     if figure.fall != nil {
@@ -557,7 +589,7 @@ pub fn draw_body(figure: Drawn, body: Stance, field: Field, dt: number) -> Pose 
         figure.pose.magazine = CFrame()
     } else {
         walk_feet(feet, body, field, dt)
-        let over = Stance(feet: on_stairs(figure, body.feet, dt), near: near)
+        let over = Stance(feet: on_stairs(figure, body.feet, dt), near: near, ahead: feet.ahead)
         upper(over, goals, figure.carry.at.Y)
         lower(over, goals, feet)
         let up = figure.carry.at.Z / 90

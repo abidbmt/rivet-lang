@@ -175,7 +175,7 @@ fn chase(guard: Guard, thief: Player) {
 -- the sound; after a thief, they run until they catch or lose them; searching, they walk to where
 -- the thief was last seen.
 fn step(guard: Guard, dt: number) {
-    let speed = guard.watch.speed() * if alarm == .Quiet { 1 } else { ALARMED }
+    let speed = guard.watch.speed() * if alarm is .Quiet { 1 } else { ALARMED }
 
     match guard.watch {
         Patrol(stop) => {
@@ -253,17 +253,11 @@ on RunService.Heartbeat |dt| {
 }
 
 fn listening(guard: Guard) -> bool {
-    match guard.watch {
-        Listen(_) => true
-        _ => false
-    }
+    guard.watch is .Listen
 }
 
 fn searching(guard: Guard) -> bool {
-    match guard.watch {
-        Search(_) => true
-        _ => false
-    }
+    guard.watch is .Search
 }
 
 test("a guard sees a thief in front, runs after them and puts them out, and the alarm rings") {
@@ -273,12 +267,12 @@ test("a guard sees a thief in front, runs after them and puts them out, and the 
     await task.wait(0.1)
     expect(guard.watch.mark() == "!")
     expect(guard.lantern.Color == ALERT)
-    expect(alarm != .Quiet)
+    expect(alarm is not .Quiet)
     await task.wait(2)
     expect(tell.last(ana) == "A guard caught you and put you out")
     expect(guard.watch.mark() == "")
     await task.wait(ALARM)
-    expect(alarm == .Quiet)
+    expect(alarm is .Quiet)
 }
 
 test("a guard hears a thief who doesn't sneak, listens, then searches where they were") {
@@ -293,7 +287,7 @@ test("a guard hears a thief who doesn't sneak, listens, then searches where they
     expect(searching(guard))
     await task.wait(SEARCH)
     expect(guard.watch.mark() == "")
-    expect(alarm == .Quiet)
+    expect(alarm is .Quiet)
 }
 
 test("a guard neither hears nor sees a thief who sneaks behind them") {

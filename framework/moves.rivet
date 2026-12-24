@@ -113,7 +113,7 @@ pub struct Kit {
 
     fn throws(self) -> bool {
         let does = |move: Move| move.throws != nil
-        self.row.find(does) != nil or self.heavy.find(does) != nil or self.also.find(does) != nil
+        self.row.any(does) or self.heavy.any(does) or self.also.any(does)
     }
 
     fn first_heavy(self) -> int {
