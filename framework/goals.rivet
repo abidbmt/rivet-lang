@@ -1,10 +1,11 @@
+-- What a game asks of a player in their first minutes. A goal is one case of the game's own enum: it is said when it is
+-- first needed, goes once it was done, and is never said again to whoever has done it. What is done is saved with the
+-- player, and how many come to each goal and how many get through it is counted in Roblox's own analytics. How to use it:
+-- docs/guides/first-minutes.md.
+
 use rivet.keycap.{keycap}
 use rivet.seen.{seen}
 use rivet.window.{fit, room}
-
--- What a game asks of a player in their first minutes. A goal is one case of the game's own enum: it is said when it is
--- first needed, goes once it was done, and is never said again to whoever has done it. What is done is saved with the
--- player, and how many come to each goal and how many get through it is counted in Roblox's own analytics.
 
 -- One goal: what is asked, when, and how one sees that it is done.
 pub struct Ask[G] {

@@ -631,6 +631,11 @@ local function from_mat(x, y, z, m)
 	local p = create(x, y, z)
 	return setmetatable({ p.x, p.y, p.z, m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9] }, CF)
 end
+-- A CFrame's rotation at another place.
+local function moved_to(c, x, y, z)
+	local p = create(x, y, z)
+	return setmetatable({ p.x, p.y, p.z, c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11], c[12] }, CF)
+end
 local function rot_of(c)
 	return { c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11], c[12] }
 end
@@ -691,12 +696,13 @@ local function look_at(at: vector, target: vector)
 	local x = unit(cross(unit(up - z * dot(up, z)), z))
 	return by_axes(at, x, cross(z, x), z)
 end
-local TURNS = { X = { rot_x }, Y = { rot_y }, Z = { rot_z } }
 -- The turns about x, y and z, one after another in the order named.
 local function by_angles(order: string, rx: number, ry: number, rz: number)
-	local by = { X = rx, Y = ry, Z = rz }
-	local a, b, c = string.sub(order, 1, 1), string.sub(order, 2, 2), string.sub(order, 3, 3)
-	return mat_mul(mat_mul({ TURNS[a][1](by[a]) }, { TURNS[b][1](by[b]) }), { TURNS[c][1](by[c]) })
+	local function turned(nth: number)
+		local axis = string.byte(order, nth)
+		return if axis == 88 then { rot_x(rx) } elseif axis == 89 then { rot_y(ry) } else { rot_z(rz) }
+	end
+	return mat_mul(mat_mul(turned(1), turned(2)), turned(3))
 end
 -- The other way round: the angles about x, y and z that make this rotation
 -- in that order. Turned a quarter about the middle axis, the first says it all.
@@ -783,11 +789,12 @@ function CFrame.new(...)
 	if n == 0 then
 		return cf(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1)
 	elseif n == 1 then
-		return cf(a.x, a.y, a.z, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+		return setmetatable({ a.x, a.y, a.z, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, CF)
 	elseif n == 2 then
 		return look_at(a, b)
 	elseif n == 3 then
-		return cf(a, b, c, 1, 0, 0, 0, 1, 0, 0, 0, 1)
+		local p = create(a, b, c)
+		return setmetatable({ p.x, p.y, p.z, 1, 0, 0, 0, 1, 0, 0, 0, 1 }, CF)
 	elseif n == 7 then
 		local x, y, z, qx, qy, qz, qw = ...
 		return from_mat(x, y, z, quat_mat({ f32(qx), f32(qy), f32(qz), f32(qw) }))
@@ -994,7 +1001,7 @@ CF.__index = function(c, k)
 	elseif k == "ZVector" then
 		return vector.create(c[6], c[9], c[12])
 	elseif k == "Rotation" then
-		return from_mat(0, 0, 0, rot_of(c))
+		return moved_to(c, 0, 0, 0)
 	end
 	local m = cf_methods[k]
 	if m then
@@ -1006,14 +1013,20 @@ CF.__mul = function(a, b)
 	if type(b) == "vector" then
 		return apply(a, b)
 	end
-	local p = apply(a, vector.create(b[1], b[2], b[3]))
-	return from_mat(p.x, p.y, p.z, mat_mul(rot_of(a), rot_of(b)))
+	-- `mat_mul` and `apply` at once: a game's screens ask this most of all.
+	local a1, a2, a3, a4, a5, a6, a7, a8, a9 = a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], a[12]
+	local b1, b2, b3 = create(b[4], b[5], b[6]), create(b[7], b[8], b[9]), create(b[10], b[11], b[12])
+	local x = b1 * a1 + b2 * a2 + b3 * a3
+	local y = b1 * a4 + b2 * a5 + b3 * a6
+	local z = b1 * a7 + b2 * a8 + b3 * a9
+	local p = create(a1, a4, a7) * b[1] + create(a2, a5, a8) * b[2] + create(a3, a6, a9) * b[3] + create(a[1], a[2], a[3])
+	return setmetatable({ p.x, p.y, p.z, x.x, x.y, x.z, y.x, y.y, y.z, z.x, z.y, z.z }, CF)
 end
 CF.__add = function(a, v)
-	return from_mat(a[1] + v.x, a[2] + v.y, a[3] + v.z, rot_of(a))
+	return moved_to(a, a[1] + v.x, a[2] + v.y, a[3] + v.z)
 end
 CF.__sub = function(a, v)
-	return from_mat(a[1] - v.x, a[2] - v.y, a[3] - v.z, rot_of(a))
+	return moved_to(a, a[1] - v.x, a[2] - v.y, a[3] - v.z)
 end
 CF.__eq = function(a, b)
 	for i = 1, 12 do
@@ -1877,6 +1890,7 @@ local function kept_as_read(v): boolean
 	return type(v) == "table" and getmetatable(v) == KEPT_AS_READ
 end
 local rec = setmetatable({}, { __mode = "k" }) -- each Instance's record
+S.near = require("./near")(rec)
 local instance_meta = {}
 
 local function record(i)
@@ -1949,10 +1963,9 @@ local function changed(i, prop: string, value: any)
 	if touched ~= nil and r.side == server then
 		touched(i, r, prop)
 	end
-	if is_a(r.class, "ValueBase") and prop == "Value" then
-		fire(i, "Changed", value)
-	else
-		fire(i, "Changed", prop)
+	local heard = r.signals.Changed
+	if heard ~= nil then
+		heard.fire(if prop == "Value" and r.class.is.ValueBase then value else prop)
 	end
 	local s = r.prop_signals[prop]
 	if s ~= nil then
@@ -2027,11 +2040,12 @@ local function set_parent(i, parent)
 		moved(i)
 		each_below(i, moved)
 	end
+	S.near.parent(i, parent)
 	changed(i, "Parent")
 end
 
 local function rotation_of(c)
-	return from_mat(0, 0, 0, rot_of(c))
+	return moved_to(c, 0, 0, 0)
 end
 
 -- Where a part is, when Roblox's physics can't have moved it. In random play
@@ -2130,7 +2144,8 @@ function get(i, r, key: string)
 	if key == "MoveDirection" and r.unsure_move then
 		gap("can't say `Humanoid.MoveDirection` after a `Move` in a direction not one long")
 	end
-	if is_a(c, "Attachment") then
+	local is = c.is
+	if is.Attachment then
 		-- An attachment is where its part puts it.
 		local at = r.props.CFrame or CFrame.identity
 		if key == "Position" then
@@ -2140,7 +2155,7 @@ function get(i, r, key: string)
 			return if key == "WorldCFrame" then world else world.Position
 		end
 	end
-	if is_a(c, "BasePart") then
+	if is.BasePart then
 		if key == "CFrame" then
 			return where_part(i, r, key)
 		elseif key == "Position" then
@@ -2197,7 +2212,8 @@ local function set(i, r, key: string, v: any)
 	elseif key == "ClassName" then
 		fail("Unable to assign property ClassName. Property is read only")
 	end
-	if is_a(c, "Attachment") then
+	local is = c.is
+	if is.Attachment and (key == "Position" or key == "WorldCFrame" or key == "WorldPosition") then
 		local at = r.props.CFrame or CFrame.identity
 		local part = under(r.parent)
 		if key == "Position" then
@@ -2208,7 +2224,7 @@ local function set(i, r, key: string, v: any)
 			v, key = CFrame.new(part:PointToObjectSpace(v)) * rotation_of(at), "CFrame"
 		end
 	end
-	if is_a(c, "BasePart") then
+	if is.BasePart then
 		local at = r.props.CFrame or CFrame.identity
 		if key == "Position" then
 			v, key = CFrame.new(v) * rotation_of(at), "CFrame"
@@ -2228,7 +2244,7 @@ local function set(i, r, key: string, v: any)
 	if key == "FontFace" and rawget(v, "font") ~= nil then
 		r.props.Font = rawget(v, "font")
 	end
-	if is_a(c, "Humanoid") then
+	if is.Humanoid then
 		if key == "Health" then
 			v = math.clamp(v, 0, get(i, r, "MaxHealth"))
 		elseif key == "MaxHealth" then
@@ -2242,6 +2258,9 @@ local function set(i, r, key: string, v: any)
 	end
 	local old = r.props[key]
 	r.props[key] = if v == nil then NIL else v
+	if r.near ~= nil and (key == "CFrame" or key == "Size" or key == "Anchored") then
+		S.near.moved(r.near)
+	end
 	if old ~= v then
 		changed(i, key, v)
 	end
@@ -2925,11 +2944,8 @@ local function first_met(world, origin: vector, direction: vector, reach: number
 	end
 	local best, best_t, best_n, best_p = nil, math.huge, vector.zero, nil
 	local long = vector.dot(direction, direction)
-	each_below(world, function(i)
+	local function meet(i)
 		local r = rec[i]
-		if not r.class.is.BasePart or r.class.name == "Terrain" then
-			return
-		end
 		-- An anchored part whose middle is further from the line than half
 		-- its size corner to corner can't be met.
 		local props = r.props
@@ -2962,10 +2978,14 @@ local function first_met(world, origin: vector, direction: vector, reach: number
 				gap(`can't cast at a {named}`)
 			end
 		end
-		if t ~= nil and t < best_t then
+		-- Of two met at once, the first in the tree.
+		if t ~= nil and (t < best_t or t == best_t and S.near.before(i, best)) then
 			best, best_t, best_n, best_p = i, t, n, p
 		end
-	end)
+	end
+	for _, i in S.near.along(world, origin, direction, reach) do
+		meet(i)
+	end
 	if best == nil then
 		return nil
 	end

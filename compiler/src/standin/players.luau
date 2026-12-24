@@ -511,6 +511,9 @@ return function(S, options)
 			-- As the server keeps it: worked out there already.
 			if r.props[key] ~= v then
 				r.props[key] = v
+				if r.near ~= nil then
+					S.near.moved(r.near)
+				end
 				local said = if v == I.NIL then nil else v
 				I.changed(i, key, said)
 				if key == "Health" and I.is_a(r.class, "Humanoid") then

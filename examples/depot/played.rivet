@@ -64,3 +64,22 @@ test("a player picks everybody and sends them, with the keys") {
     press(ana, .H)
     await task.wait(0.5)
 }
+
+test("a click on the very edge of the map is an order like any other") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+    let men: [int] = []
+
+    for unit in Unit {
+        if unit.side == .West {
+            men.push(unit.id)
+        }
+    }
+
+    for x in [148, 160, 60] {
+        command(ana, men, .Walk(Vector3(x, 0, 0)), false)
+        await task.wait(3)
+    }
+
+    expect(men.count(|id| everyone[id]!.going) > 300)
+}

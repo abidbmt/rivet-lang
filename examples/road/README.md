@@ -34,13 +34,13 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [rough.rivet](rough.rivet), [played.rivet](played.rivet), [walked.rivet](walked.rivet), [measure.rivet](measure.rivet) | The crew over a bad connection, at other frame rates, at their own keys, and getting in and out |
 | [friends.rivet](friends.rivet) | Programs in the seats that no player has |
 
-E gets in and out, and 1, 2 and 3 are the seats: driver, gunner, commander. The mouse looks round, or turns the turret; left Shift looks through the sight, or the commander's glasses; V goes behind the car.
+A new player begins at the wheel, on a straight road of 150 metres, and with W alone stays on it for 230. E gets in and out, and 1, 2 and 3 are the seats: driver, gunner, commander. The mouse looks round, or turns the turret; left Shift looks through the sight, or the commander's glasses; V goes behind the car.
 
-The driver: W and S are the pedal, and against the way it rolls, it brakes. A and D steer, Space is the brake, and R puts a car that stands still back on the road, after 3 seconds, so that it is no way to dodge a shell. On foot, the same keys walk.
+The driver: W and S are the pedal, and against the way it rolls, it brakes. A and D steer: half a second from the middle all the way, so that a tap is a small correction. Space is the brake, and R puts a car that stands still back on the road, after 3 seconds, so that it is no way to dodge a shell. On foot, the same keys walk.
 
 The gunner: the left button fires, and F puts the other shell in. The sight's lines say where a shell comes down at 400, 600, 800 and 1,000 metres. The solid shell goes through armour. The explosive one bursts on it, and is for trucks, wheels and men. The commander loads, so without him it takes 6 seconds instead of 2.7. Q shows the crew what is in the middle of the picture, and how far it is.
 
-A program among them does what Q says: at an enemy's car, the driver stops and the gunner fires at it; at a place, the driver goes there along the road and waits there for half a minute. Left alone, they drive to the farm and back, and fight whom they meet. A program changes places with whoever wants its seat. When no player is in the car, it stays where it is.
+A program among them does what Q says: at an enemy's car, the driver stops and the gunner fires at it; at a place, the driver goes there along the road and waits there for half a minute. Left alone, they drive to the farm and back, and fight whom they meet. A program changes places with whoever wants its seat. When no player is in the car, it stays where it is. When a player gets out, it stops and waits for them, until somebody in it says with Q where to go.
 
 What a shell goes through, the car loses: its engine, its gearbox, a wheel, the turret's ring, the gun. A man who is hit is out for 12 seconds, and another can take his seat meanwhile. A car is lost when more than half of its crew is out at once, when its ammunition is hit, or 14 seconds after its fuel is. Its crew has a new one 8 seconds later, also those who jumped out. R leaves a car that won't drive again, which is for its driver to say when that is a player.
 

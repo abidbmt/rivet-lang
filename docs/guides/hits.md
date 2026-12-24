@@ -1,5 +1,10 @@
 # A hammer hits a stone
 
+<!-- guide 180
+job: what a hit looks, sounds and feels like, said once and shown in one frame
+luau: `ParticleEmitter`, `PointLight`, `Sound` and a camera shake, each started and cleaned up by hand
+-->
+
 A stone that takes five blows, first as a counter that works, then as something you want to do again. In Luau, each hit is a `ParticleEmitter`, a light, a sound, a tween and a camera shake, each started and cleaned up by hand, often a few frames apart. In Rivet, a hit is said once, as an `Effect`, and `show` lets all of it happen in one frame.
 
 ## It works, and nobody would do it twice

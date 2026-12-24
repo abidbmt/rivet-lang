@@ -1,5 +1,10 @@
 # Lifetimes and cleanup
 
+<!-- guide 190
+job: handlers, timers and parts that end with a round
+luau: Maid, Janitor, Trove
+-->
+
 A round makes parts, connects handlers and starts timers. When the round ends, all of it must go, or the next round runs with the last one's handlers still firing. In Luau, that is a Maid, Janitor or Trove you fill by hand and remember to clean. In Rivet, a handler, timer or thread says what it ends with, and the compiler makes sure it says.
 
 Three tools:

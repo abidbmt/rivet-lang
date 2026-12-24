@@ -173,7 +173,7 @@ Rivet is private, and nothing in it is stable until its owner says it goes publi
 - **You want it on your computer.** [Get started](start.md): install it, make a game, see it in Studio.
 - **You are building something specific.** The [guides](guides/README.md) take one job each: players, remotes, saving, screens, input, tests.
 - **You need one answer.** Search, at the top of the list of pages, by Rivet's word, by Luau's (`RemoteEvent`, `task.wait`) or by an error's text. The [reference](reference/README.md) has every form, command and file, and [Errors explained](errors.md) what the common errors mean.
-- **You want to see what the language has.** [What Rivet has today](today.md) shows every form in a few lines each, with where it is taught. [What changed](changed.md) has every change to how Rivet looks, before and after, newest first.
+- **You want to see what the language has.** [What Rivet has today](today.md) shows every form in a few lines each, with where it is taught. [What changed](changed/README.md) has every change to how Rivet looks, before and after, newest first.
 - **You add to a game that is there.** `rivet uses <game> <name>` lists every place that uses a name. For an enum it also lists each `_`, `else` and test that would take a new case without a word, which a text search can't tell you. [Its page](reference/commands.md#rivet-uses-project-name).
 - **You want it to read well.** [The style guide](style.md) says how good Rivet is written.
 
@@ -201,9 +201,9 @@ Rivet is private, and nothing in it is stable until its owner says it goes publi
 14. [Tests](tour/14-tests.md)
 15. [A whole game](tour/15-a-whole-game.md)
 
-**[Guides](guides/README.md)**: [players](guides/players.md), [remotes](guides/remotes.md), [state every client sees](guides/synced.md), [saving](guides/saving.md), [acting at once](guides/at-once.md), [what others move](guides/others-move.md), [a car on a hilly field](guides/cars.md), [a soldier with a rifle](guides/soldier.md), [a sword fight](guides/swords.md), [bad connections](guides/bad-connections.md), [screens](guides/screens.md), [text for players](guides/text.md), [input](guides/input.md), [the first minutes](guides/first-minutes.md), [animations and sounds](guides/assets.md), [tags and attributes](guides/tags.md), [areas and hits](guides/areas.md), [a camera](guides/camera.md), [lifetimes and cleanup](guides/lifetimes.md), [many things at once](guides/entities.md), [a number with several causes](guides/causes.md), [a crowd that finds its way](guides/crowds.md), [what a hill hides](guides/seeing.md), [hour, light and weather](guides/sky.md), [testing](guides/testing.md), [finding a bug](guides/finding-a-bug.md), [speed](guides/speed.md), [a big game's files](guides/big-games.md), [several places](guides/places.md), [working in a team](guides/teams.md), [packages and Luau](guides/packages.md), [shipping](guides/shipping.md).
+**[Guides](guides/README.md)**: one job each, from what a player keeps to a sword fight, tests and shipping.
 
-**[What Rivet has today](today.md)** and **[What changed](changed.md)**.
+**[What Rivet has today](today.md)** and **[What changed](changed/README.md)**.
 
 **[Reference](reference/README.md)**: [every form](../language.md), [every command](reference/commands.md), [a game's files](reference/project.md).
 

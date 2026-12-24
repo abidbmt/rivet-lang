@@ -1,5 +1,10 @@
 # The first minutes
 
+<!-- guide 135
+job: the one key a new player doesn't find, shown when they need it and never again
+luau: a flag for each hint in the save, a picture of the key for each device, an analytics call at each step
+-->
+
 A new player decides within minutes whether a game is for them. They skip pages of text, and they find W, the mouse and the left click without you. What they don't find is the key that makes your game good. `rivet.goals` tells them that one key at the moment they need it, and never again.
 
 ```rivet

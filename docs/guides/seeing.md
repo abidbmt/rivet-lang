@@ -1,5 +1,10 @@
 # What a hill hides
 
+<!-- guide 230
+job: each player told only of what they can see, over a large ground
+luau: a ray for each pair of players, or every position sent to everyone
+-->
+
 A battlefield 5,000 studs long, a hundred players, forty tanks. If the server tells every player where every tank is, a cheat draws them all through the hills, and most of what is sent is about things nobody can see. This guide tells each player only of what they can see.
 
 `rivet.skyline` keeps the ground as a grid of heights and answers one question: does a hill, or a wood, stand between an eye and a thing?

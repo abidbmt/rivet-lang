@@ -1,5 +1,5 @@
--- Where a player looks, for a camera of the game's own: the mouse and the right stick turn it in the same
--- frame. `gaze.run(Keys)`, then the camera takes `gaze.frame()` and the hands take `gaze.yaw`.
+-- Where a player looks, for `rivet.camera` or a camera of the game's own: the mouse and the right stick turn it in
+-- the same frame. `gaze.run(Keys)`, then the camera takes `gaze.frame()` and the hands take `gaze.yaw`.
 
 pub struct Gaze {
     -- Degrees for each point the mouse moves, and for a second of the stick held all the way.

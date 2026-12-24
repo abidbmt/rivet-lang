@@ -1,5 +1,10 @@
 # Bad connections
 
+<!-- guide 100
+job: what breaks for a player far from the server, seen in a test, and what to write instead
+luau: playing with a friend abroad, `WaitForChild`, `pcall` around `InvokeServer`
+-->
+
 On your own computer, a message is there at once. For a player it takes time, each one a little different, and now and then one is lost and sent again. Players call it lag. Code that works in Studio then breaks, for them alone.
 
 This guide shows how to see that before they do, and what to write for the five jobs it breaks.

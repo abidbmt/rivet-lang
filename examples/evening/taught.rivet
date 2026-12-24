@@ -2,7 +2,7 @@ use rivet.goals.{Ask, RivetGoals, goals, teach}
 use arena.{arena, screen}
 use evening.{Mine, choose, evening, plan, who_is}
 use evening_clock.{seconds, truck_run}
-use first.{begin, first_words}
+use first.{begin, first_words, way}
 use keys.{Keys, hand_key, reading}
 use north.{at_peace}
 use numbers.{METRE, numbers}
@@ -88,7 +88,7 @@ every(1) {
 client fn free() -> Soldier? {
     let me = screen.own() ?? return nil
     let mine = Mine.mine
-    let busy = mine.word != "fit" or mine.helps or mine.carries or first_words() != "" or line != ""
+    let busy = mine.state != .Fit or mine.helps or mine.carries or first_words() != "" or line != ""
     let on_foot = me.near.doing is .Up and me.near.body.climb == nil
 
     if busy or reading() or played != nil or not on_foot { nil } else { me }
@@ -133,17 +133,6 @@ client fn to_truck() -> Vector3? {
     if truck_stands() { truck_at() - me.near.body.at } else { nil }
 }
 
--- Where something is, as somebody would say it who looks where the player looks.
-client fn way(to: Vector3?) -> string {
-    let off = CFrame.Angles(0, -(screen.own()?.near.body.yaw ?? 0), 0) * (to ?? Vector3.zero)
-
-    if math.abs(off.X) > math.abs(off.Z) {
-        if off.X > 0 { "to your right" } else { "to your left" }
-    } else {
-        if off.Z > 0 { "behind you" } else { "ahead" }
-    }
-}
-
 -- As a soldier says a distance.
 client fn tens(to: Vector3?) -> int {
     math.round((to?.Magnitude ?? 0) / METRE / 10) * 10
@@ -174,7 +163,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
             wait: 5,
         )
         Follow => Ask(
-            text: Taught.Follow(name: Led.mine.name, way: way(to_leader()), metres: tens(to_leader())),
+            text: Taught.Follow(name: Led.mine.name, way: way(to_leader() ?? Vector3.zero), metres: tens(to_leader())),
             needed: || {
                 let me = free() ?? return false
                 let off = to_leader() ?? return false
@@ -191,7 +180,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
             wait: 0.5,
         )
         Truck => Ask(
-            text: if (to_truck()?.Magnitude ?? 0) < BESIDE * METRE { Taught.Board(key: hand_key()) } else { Taught.Truck(way: way(to_truck())) },
+            text: if (to_truck()?.Magnitude ?? 0) < BESIDE * METRE { Taught.Board(key: hand_key()) } else { Taught.Truck(way: way(to_truck() ?? Vector3.zero)) },
             needed: || {
                 let off = to_truck() ?? return false
                 free() != nil and Led.mine.by != 0 and Led.mine.far and off.Magnitude < NEAR * METRE
@@ -231,7 +220,7 @@ test fn put(id: int, at: Vector3) {
 
 -- The first words are for whoever waits an hour here. These are over once they were read.
 client remote fn read_shorter_words() {
-    begin("Somebody.", .Rifleman, "", .Gone)
+    begin("Somebody.", .Rifleman, "", 0, .Gone)
 }
 
 -- Until the player has read them, and walked.

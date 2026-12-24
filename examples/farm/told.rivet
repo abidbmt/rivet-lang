@@ -1,5 +1,6 @@
 use arena.{screen}
 use loading.{loading}
+use rivet.window.{fit, room}
 
 -- The one line of words on the screen. Everything else a player has to see or hear for themselves.
 
@@ -19,23 +20,32 @@ pub client fn silent() {
     line = ""
 }
 
-client {
-    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+client fn told() -> ScreenGui {
+    ScreenGui(Name: "Told", ResetOnSpawn: false, IgnoreGuiInset: true) {
+        fit()
 
-    ScreenGui(Name: "Told", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
+        -- Between a phone's thumbstick and its jump button.
         TextLabel(
             Text: line,
             Visible: line != "",
             AnchorPoint: Vector2(0.5, 0.5),
             Position: UDim2.fromScale(0.5, 0.82),
-            Size: UDim2(0, 760, 0, 40),
+            Size: UDim2(1, if room().X < 600 { -24 } else { -300 }, 0, 0),
+            AutomaticSize: .Y,
             BackgroundTransparency: 1,
+            TextWrapped: true,
             TextColor3: Color3.fromRGB(235, 235, 230),
             TextStrokeTransparency: 0.2,
             TextSize: 28,
             Font: .BuilderSansBold,
         )
     }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    told().Parent = gui
 
     spawn {
         while loading or screen.own() == nil {
@@ -58,4 +68,9 @@ client {
             silent()
         }
     }
+}
+
+story("whose side you are on") {
+    line = "Your side wears blue. Shoot who wears sand."
+    told()
 }

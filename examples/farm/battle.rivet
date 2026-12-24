@@ -112,13 +112,13 @@ test("nobody walks through a player") {
         var least = 100.0
         let began = arena.at.tick
 
-        while arena.at.tick < began + 8 * RATE and (bot.man.near.body.at - ways.spots[bot.goal].at).Magnitude > METRE {
+        while arena.at.tick < began + 8 * RATE and not fallen(player.near) and (bot.man.near.body.at - ways.spots[bot.goal].at).Magnitude > METRE {
             await task.wait(1 / RATE)
             least = math.min(least, (bot.man.near.body.at - player.near.body.at).Magnitude / METRE)
         }
 
         print("from {from}, the player at {player.near.body.at / METRE}: {short(least)} metres at the least, {short((arena.at.tick - began) / RATE)} seconds to the goal")
-        expect(least > 0.45)
+        expect(least > 0.5)
     }
 }
 

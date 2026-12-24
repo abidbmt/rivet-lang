@@ -12,6 +12,7 @@ use told.{middle, width}
 
 client let READS = 9            -- seconds
 client let WALKS = 3            -- metres
+client let NEAR = 14            -- metres to the leader, who is in the picture then
 client let LEFT = 4             -- seconds that one reads that the squad leaves
 client let SMOOTH = 1 / 15      -- a longer frame than this is a machine that still loads
 
@@ -27,8 +28,27 @@ client fn leaves() -> number {
     numbers.evening.gathers * 60
 }
 
--- What comes next for them, as it is now.
-client fn next_for(role: Role, leader: string, start: Start) -> string {
+-- Where something is, from the player's feet, as somebody would say it who looks where the player looks.
+pub client fn way(to: Vector3) -> string {
+    let seen = CFrame.Angles(0, -(screen.own()?.near.body.yaw ?? 0), 0) * to
+
+    if math.abs(seen.X) > math.abs(seen.Z) {
+        if seen.X > 0 { "to your right" } else { "to your left" }
+    } else {
+        if seen.Z > 0 { "behind you" } else { "ahead" }
+    }
+}
+
+-- Where the leader is. Nothing for one who is near.
+client fn way_to(by: int) -> string {
+    let me = screen.own()?.near.body ?? return ""
+    let off = (screen.at.thing(by)?.near.body.at ?? return "") - me.at
+    let far = math.round(off.Magnitude / METRE)
+    if far < NEAR { "" } else { " {far} metres, {way(off)}." }
+}
+
+-- What comes next for them, as it is now. `by` is the leader's number.
+client fn next_for(role: Role, leader: string, by: int, start: Start) -> string {
     let left = math.ceil(leaves() - seconds())
 
     match role {
@@ -41,13 +61,14 @@ client fn next_for(role: Role, leader: string, start: Start) -> string {
         Gone => "Your squad is at the front. The truck takes you there: {hand_key()} behind it."
         WaitsForOrders => "Go with {leader}, who leads you, as soon as the officer sends you."
         Waits if left > 0 => "Go with {leader}, who leads you. Your squad leaves in {left} {if left == 1 { "second" } else { "seconds" }}."
-        Waits | Goes => "Your squad leaves now. Go with {leader}, who leads you."
+        Waits if left > -LEFT => "Your squad leaves now. Go with {leader}, who leads you."
+        Waits | Goes => "Your squad is on its way. Go with {leader}, who leads you.{way_to(by)}"
     }
 }
 
-pub client fn begin(name: string, role: Role, leader: string, start: Start) {
+pub client fn begin(name: string, role: Role, leader: string, by: int, start: Start) {
     who = "{name} The valley has to be ours before {o_clock(numbers.evening.lasts * 60)}."
-    next = || next_for(role, leader, start)
+    next = || next_for(role, leader, by, start)
     till = if start == .Waits and role != .Officer and role != .Leader { leaves() + LEFT } else { 0 }
     text = ""
     read = 0
@@ -115,7 +136,7 @@ client {
 }
 
 story("the first words of a rifleman") {
-    begin("You are Rasmus Zeller, rifleman of Heron.", .Rifleman, "Wolfgang Petersen", .Waits)
+    begin("You are Rasmus Zeller, rifleman of Heron.", .Rifleman, "Wolfgang Petersen", 0, .Waits)
     text = next!()
     first()
 }
