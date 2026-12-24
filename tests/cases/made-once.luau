@@ -61,21 +61,17 @@ table.insert(rivet_tick_runs, @native function()
 	end
 end)
 
-local function board()
-	local function _8(foe: {any})
-		local _9 = foe.name
-		local _10 = math.ceil(foe.health) + 0
-		if _10 * 0 ~= 0 then rivet_whole("math.ceil") end
-		return `{_9}: {_10}`
+@native local function board()
+	local _8 = table.create(#foes)
+
+	for _9, foe: {any} in foes do
+		local _10 = foe.name
+		local _11 = math.ceil(foe.health) + 0
+		if _11 * 0 ~= 0 then rivet_whole("math.ceil") end
+		_8[_9] = `{_10}: {_11}`
 	end
 
-	local _11 = table.create(#foes)
-
-	for _12, _13 in foes do
-		_11[_12] = _8(_13)
-	end
-
-	local lines: {any} = _11
+	local lines: {any} = _8
 	local lines_shows = rivet_set()
 	table.insert(lines, "the end")
 	rivet_show(lines_shows)
@@ -87,66 +83,66 @@ local function board()
 
 			if health ~= nil then
 				do
+					local _12 = Instance.new("TextLabel")
+					_12.Text = `{health}`
+					_12.Parent = frame_
+				end
+			end
+		end
+
+		local function _13(part: number)
+			if part == 1 then
+				do
 					local _14 = Instance.new("TextLabel")
-					_14.Text = `{health}`
+					_14.Text = rat.name .. " is hurt"
 					_14.Parent = frame_
 				end
 			end
 		end
 
-		local function _15(part: number)
-			if part == 1 then
-				do
-					local _16 = Instance.new("TextLabel")
-					_16.Text = rat.name .. " is hurt"
-					_16.Parent = frame_
-				end
-			end
-		end
-
-		local function _17()
+		local function _15()
 			return if rat.health < 50 then 1 else 0
 		end
 
-		rivet_part(frame_, _17, _15, rivet_shows[2])
+		rivet_part(frame_, _15, _13, rivet_shows[2])
 
 		do
-			local _18 = {}
-			local _19 = 0
+			local _16 = {}
+			local _17 = 0
 
 			for _, foe: {any} in foes do
 				if foe.health > 0 then
-					_19 += 1
-					_18[_19] = foe
+					_17 += 1
+					_16[_17] = foe
 				end
 			end
 
-			for _, foe: {any} in _18 do
+			for _, foe: {any} in _16 do
 				do
-					local _20 = Instance.new("TextLabel")
-					_20.Text = foe.name
-					_20.Parent = frame_
+					local _18 = Instance.new("TextLabel")
+					_18.Text = foe.name
+					_18.Parent = frame_
 				end
 			end
+		end
+
+		do
+			local _19 = Instance.new("TextLabel")
+			local _20 = `{rat.health}`
+			_19.Text = _20
+			rivet_tick(rivet_ticks[1], _19, _20)
+			_19.Parent = frame_
 		end
 
 		do
 			local _21 = Instance.new("TextLabel")
-			local _22 = `{rat.health}`
-			_21.Text = _22
-			rivet_tick(rivet_ticks[1], _21, _22)
-			_21.Parent = frame_
-		end
 
-		do
-			local _23 = Instance.new("TextLabel")
-
-			local function _24()
-				_23.Text = table.concat(lines, " ")
+			local function _22()
+				_21.Text = table.concat(lines, " ")
 			end
 
-			rivet_follow(_23, _24, lines_shows)
-			_23.Parent = frame_
+			rivet_follow(_21, _22, lines_shows)
+			_21.Parent = frame_
 		end
 	end
 
@@ -155,8 +151,8 @@ end
 
 board().Parent = workspace
 
-local function _25()
+local function _23()
 	return worst()
 end
 
-mark(_25(), _25, {}).Parent = workspace
+mark(_23(), _23, {}).Parent = workspace
