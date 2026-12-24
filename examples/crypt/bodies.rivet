@@ -22,6 +22,9 @@ struct Body {
     at: Vector3
     speed: Vector3 = Vector3.zero
 
+    -- How far they lie, 1 for all the way. They get up again as slowly as they fell.
+    lies: number = 0
+
     -- The way the last blow threw them.
     thrown: Vector3 = Vector3.zero
 
@@ -188,8 +191,10 @@ client fn draw(man: Fighter, place: CFrame, dt: number) {
     parts[CHEST].Color = coat.Lerp(struck_in, flinch(man.id, 10))
     parts[HEAD].Color = parts[CHEST].Color
 
-    if not fighting.up() {
-        lay_down(body, at, ahead, age)
+    body.lies = math.clamp(body.lies + if fighting.up() { -dt } else { dt } / 0.5, 0, 1)
+
+    if body.lies > 0 {
+        lay_down(body, at, ahead, eased(body.lies))
     }
 
     -- The light hangs behind the shoulder, since inside the chest it would never reach their own back, and never in a
@@ -200,8 +205,7 @@ client fn draw(man: Fighter, place: CFrame, dt: number) {
 }
 
 -- The whole body turned over backwards about its feet.
-client fn lay_down(body: Body, at: Vector3, ahead: Vector3, age: number) {
-    let t = eased(age / 0.5)
+client fn lay_down(body: Body, at: Vector3, ahead: Vector3, t: number) {
     let turn = CFrame(at + Vector3(0, 0.15 * METRE * t, 0)) * CFrame.fromAxisAngle(ahead.Cross(Vector3.yAxis), t * t * 1.5) * CFrame(-at)
 
     for part in body.parts {
@@ -289,6 +293,10 @@ pub client fn throw(id: int, by: int) {
 -- Where the body of somebody is on the screen.
 pub client fn place_of(id: int) -> Vector3? {
     bodies[id]?.at
+}
+
+pub client fn head_of(id: int) -> Vector3? {
+    bodies[id]?.parts[HEAD].Position
 }
 
 -- Where the sword of somebody is on the screen, in its middle, and their shield and chest.
