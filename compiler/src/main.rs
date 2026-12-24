@@ -46,7 +46,8 @@ usage:
                                     match the code, and write their ids into rivet.lock,
                                     which every build reads. `rivet publish` does it first
   rivet errors <project> [<versions>]
-                                    the live errors of the last versions published from here
+                                    the live errors and crashed servers of the last versions
+                                    published from here
                                     (3 unless given), from server and client logs, named by
                                     the Rivet lines each version was built from
   rivet logs <project> [<versions>]  the live prints and warnings of the same versions, each

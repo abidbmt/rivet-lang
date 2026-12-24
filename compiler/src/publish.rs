@@ -318,7 +318,8 @@ pub fn translate(text: &str, server: Option<&LineMap>, client: Option<&LineMap>)
     }
 }
 
-/// Reads the live errors of every version published from the project.
+/// Reads the live errors of every version published from the project, and
+/// the servers that ran it and crashed.
 pub fn errors(dir: &Path, versions: usize) -> Result<String, String> {
     let build = dir.join("build");
     let records = records(&build);
@@ -330,6 +331,8 @@ pub fn errors(dir: &Path, versions: usize) -> Result<String, String> {
         ));
     }
     let mut report = String::new();
+    // Each place's crash dumps, read once, or why they could not be.
+    let mut dumps: Vec<((u64, u64), Dumps)> = Vec::new();
     for (place, version, universe, folder) in records.into_iter().take(versions) {
         let server = read_map(&folder.join("main.luau.map"));
         let client = read_map(&folder.join("client.luau.map"));
@@ -390,12 +393,24 @@ pub fn errors(dir: &Path, versions: usize) -> Result<String, String> {
         for (log, side) in &logs {
             add(log, side);
         }
+        if !dumps.iter().any(|(k, _)| *k == (universe, place)) {
+            dumps.push(((universe, place), crash_dumps(universe, place)));
+        }
+        let place_dumps = match dumps.iter().find(|(k, _)| *k == (universe, place)) {
+            Some((_, Ok(list))) => list.as_slice(),
+            _ => &[],
+        };
+        let crashes = crashes(&servers, place_dumps, version);
         let count: u64 = seen.iter().map(|s| s.times).sum();
         report.push_str(&format!(
-            "place {place}, version {version}: {} on {} {}, {} {}\n",
+            "place {place}, version {version}: {} on {} {}, {} {}",
             plural(count, "error"),
-            servers,
-            if servers == 1 { "server" } else { "servers" },
+            servers.len(),
+            if servers.len() == 1 {
+                "server"
+            } else {
+                "servers"
+            },
             sessions,
             if sessions == 1 {
                 "play session"
@@ -403,6 +418,18 @@ pub fn errors(dir: &Path, versions: usize) -> Result<String, String> {
                 "play sessions"
             },
         ));
+        if !crashes.is_empty() {
+            let n = crashes.len();
+            report.push_str(&format!(
+                ", {n} {}",
+                if n == 1 { "crash" } else { "crashes" }
+            ));
+        }
+        report.push('\n');
+        for (_, text) in &crashes {
+            report.push('\n');
+            report.push_str(text);
+        }
         seen.sort_by(|a, b| b.last.cmp(&a.last));
         for s in seen {
             let mut lines = s.text.lines();
@@ -420,7 +447,206 @@ pub fn errors(dir: &Path, versions: usize) -> Result<String, String> {
         }
         report.push('\n');
     }
+    for (_, why) in &dumps {
+        if let Err(why) = why
+            && !report.contains(why.as_str())
+        {
+            report.push_str(why);
+            report.push('\n');
+        }
+    }
     Ok(report)
+}
+
+/// A place's crash dumps, or the line that says why they could not be read.
+type Dumps = Result<Vec<Json>, String>;
+
+/// What Roblox calls a server that stopped by itself: one that crashed, and
+/// one that ran out of memory. Its other ends (`shut_down`, `restarted`,
+/// `roblox_restarted`, `developer_restarted`, `moderated`) were asked for.
+fn crashed(status: &str) -> Option<&'static str> {
+    match status {
+        "crashed" => Some("the server crashed"),
+        "out_of_memory" => Some("the server ran out of memory"),
+        _ => None,
+    }
+}
+
+/// The crashes of one version, newest first: each server whose status says
+/// it crashed, with its crash dump when one is near its end, and each dump
+/// of the version that no such server took. Each is its time and its text.
+fn crashes(servers: &[Json], dumps: &[Json], version: u64) -> Vec<(String, String)> {
+    // A dump is a server's when it was written within five minutes of the
+    // server's end: the dump names no server.
+    const NEAR: i64 = 300;
+    let mut dumps: Vec<&Json> = dumps
+        .iter()
+        .filter(|d| cloud::number(d.get("place_version")) == Some(version))
+        .collect();
+    let mut out = Vec::new();
+    for s in servers {
+        let Some(what) = crashed(s.get_str("status").unwrap_or("")) else {
+            continue;
+        };
+        let at = s
+            .get_str("terminationTime")
+            .or_else(|| s.get_str("createTime"))
+            .unwrap_or("")
+            .to_string();
+        let mut text = what.to_string();
+        if let Some(up) = s.get_str("uptime").and_then(uptime) {
+            text.push_str(&format!(" after {up}"));
+        }
+        text.push_str(&format!("\n  at {at}"));
+        if let Some(engine) = s.get_str("engineVersion") {
+            text.push_str(&format!(", engine {engine}"));
+        }
+        if let Some(job) = s.get_str("jobId") {
+            text.push_str(&format!(", job {job}"));
+        }
+        text.push('\n');
+        let near = epoch(&at).and_then(|end| {
+            dumps
+                .iter()
+                .enumerate()
+                .filter_map(|(i, d)| {
+                    let off = (epoch(d.get_str("timestamp")?)? - end).abs();
+                    (off <= NEAR).then_some((i, off))
+                })
+                .min_by_key(|&(_, off)| off)
+                .map(|(i, _)| i)
+        });
+        if let Some(i) = near {
+            let dump = dumps.remove(i);
+            text.push_str(&format!(
+                "  crash dump {}\n",
+                dump.get_str("dump_id").unwrap_or("")
+            ));
+        }
+        out.push((at, text));
+    }
+    for d in dumps {
+        let at = d.get_str("timestamp").unwrap_or("").to_string();
+        let mut text = format!(
+            "a server crashed, by crash dump {}\n  at {at}",
+            d.get_str("dump_id").unwrap_or("")
+        );
+        if let Some(engine) = d.get_str("engine_version") {
+            text.push_str(&format!(", engine {engine}"));
+        }
+        text.push('\n');
+        out.push((at, text));
+    }
+    out.sort_by(|a, b| epoch(&b.0).cmp(&epoch(&a.0)).then_with(|| b.0.cmp(&a.0)));
+    out
+}
+
+/// Every crash dump of a place, through its pages, up to 1,000; or the one
+/// line that says why they could not be read. The endpoint is Experimental
+/// and needs `universe.crash-dump:read`, which a key made before it lacks,
+/// so no answer of it stops `rivet errors`.
+fn crash_dumps(universe: u64, place: u64) -> Dumps {
+    const PATH: &str = "/gameserver-datamodel-dumps/v1/crash-dumps";
+    let mut out = Vec::new();
+    loop {
+        let url = format!(
+            "{}{PATH}?universe_id={universe}&place_id={place}&limit=100&offset={}",
+            cloud::base(),
+            out.len()
+        );
+        let mut wait = 1;
+        let answer = loop {
+            let answer = cloud::send("GET", &url, &Body::None, None)
+                .map_err(|e| format!("Crash dumps were not read: {e}"))?;
+            match answer.status {
+                429 | 500 | 502..=504 if wait < 16 => {
+                    std::thread::sleep(std::time::Duration::from_secs(wait));
+                    wait *= 2;
+                }
+                _ => break answer,
+            }
+        };
+        let page = match answer.status {
+            200..=299 => Json::parse(&answer.text())
+                .map_err(|e| format!("Crash dumps were not read: GET {PATH}: {e}"))?,
+            401 | 403 => {
+                return Err("Crash dumps were not read: the Open Cloud key lacks \
+                     `universe.crash-dump:read` (add it on Creator Hub, under the key's \
+                     Access Permissions), so crashed servers show without their dumps."
+                    .into());
+            }
+            status => {
+                return Err(format!(
+                    "Crash dumps were not read: GET {PATH} answered {status}: {}",
+                    answer.text().trim().replace('\n', " ")
+                ));
+            }
+        };
+        let items = page.at("data").arr();
+        out.extend(items.iter().cloned());
+        let total = cloud::number(page.get("total")).unwrap_or(0) as usize;
+        if items.is_empty() || out.len() >= total || out.len() >= 1000 {
+            return Ok(out);
+        }
+    }
+}
+
+/// How long a server ran, as Roblox writes it, `00:01:18.1180000`, or
+/// `1.02:03:04.5` past a day: `1 min 18 s`, `26 h 3 min`.
+fn uptime(text: &str) -> Option<String> {
+    let (days, clock) = match text.split_once(':') {
+        Some((head, _)) if head.contains('.') => {
+            let (d, rest) = text.split_once('.')?;
+            (d.parse::<u64>().ok()?, rest)
+        }
+        _ => (0, text),
+    };
+    let mut parts = clock.split(':');
+    let h: u64 = parts.next()?.parse().ok()?;
+    let m: u64 = parts.next()?.parse().ok()?;
+    let s: f64 = parts.next()?.parse().ok()?;
+    let (h, s) = (h + days * 24, s as u64);
+    Some(if h > 0 {
+        format!("{h} h {m} min")
+    } else if m > 0 {
+        format!("{m} min {s} s")
+    } else {
+        format!("{s} s")
+    })
+}
+
+/// Seconds since 1970 of a time as Roblox writes it,
+/// `2026-12-22T05:49:31.27+00:00` or `2026-12-14T15:40:00Z`.
+fn epoch(text: &str) -> Option<i64> {
+    let (date, time) = text.split_once('T')?;
+    let mut d = date.split('-').map(|n| n.parse::<i64>());
+    let (y, mo, day) = (d.next()?.ok()?, d.next()?.ok()?, d.next()?.ok()?);
+    let zone_at = time.find(['Z', '+', '-']).unwrap_or(time.len());
+    let (clock, zone) = time.split_at(zone_at);
+    let mut c = clock.split(':');
+    let h: i64 = c.next()?.parse().ok()?;
+    let mi: i64 = c.next()?.parse().ok()?;
+    let s: i64 = c.next()?.split('.').next()?.parse().ok()?;
+    let offset = match zone.as_bytes().first() {
+        Some(b'+') | Some(b'-') => {
+            let (zh, zm) = zone[1..].split_once(':').unwrap_or((&zone[1..], "0"));
+            let off = zh.parse::<i64>().ok()? * 3600 + zm.parse::<i64>().ok()? * 60;
+            if zone.starts_with('-') { -off } else { off }
+        }
+        _ => 0,
+    };
+    // Days from 1970-01-01 to the date, by the civil calendar.
+    let (y, mo) = if mo <= 2 {
+        (y - 1, mo + 9)
+    } else {
+        (y, mo - 3)
+    };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * mo + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(days * 86_400 + h * 3600 + mi * 60 + s - offset)
 }
 
 /// One kind of line, by its template: as many times as it was written.
@@ -467,6 +693,7 @@ pub fn logs(dir: &Path, versions: usize) -> Result<String, String> {
             ),
         ];
         let (servers, sessions, logs) = read_logs(place, version, universe)?;
+        let servers = servers.len();
         let mut lines: Vec<Line> = Vec::new();
         let (mut stops, mut limited) = (0u64, 0u64);
         for (log, side) in &logs {
@@ -668,14 +895,14 @@ fn written_at(luau: &str, map: &LineMap, template: &str, severity: u8) -> Option
 }
 
 /// The logs of one published version: those of every server that ran it,
-/// and of every play session's client on it. Gives the count of servers and
+/// and of every play session's client on it. Gives the servers, the count
 /// of play sessions, and each log with its side.
 #[allow(clippy::type_complexity)]
 fn read_logs(
     place: u64,
     version: u64,
     universe: u64,
-) -> Result<(usize, usize, Vec<(Vec<Json>, &'static str)>), String> {
+) -> Result<(Vec<Json>, usize, Vec<(Vec<Json>, &'static str)>), String> {
     let mut out = Vec::new();
     let servers = pages(
         &format!(
@@ -719,7 +946,7 @@ fn read_logs(
         )?;
         out.push((log, "client"));
     }
-    Ok((servers.len(), sessions.len(), out))
+    Ok((servers, sessions.len(), out))
 }
 
 /// A thread's stop on Roblox is two entries: a warning with all of it, its

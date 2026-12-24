@@ -25,8 +25,8 @@ pub let START = Vector3(0, 3, 46)
 pub let STRIKER_AT = Vector3(-30, 3, 6)
 pub let WINDOW_AT = Vector3(30, 3, 6)
 pub let BOOTH_AT = Vector3(30, 3, -24)
-pub let DIAL_AT = Vector3(-30, 12, -3)
-pub let PUCK_FROM = Vector3(-30, 2, -1)
+pub let DIAL_AT = STRIKER_AT + Vector3(0, 9, -9)
+pub let PUCK_FROM = STRIKER_AT + Vector3(0, -1, -7)
 
 -- An area a player stands in to use it: seen, not in the way.
 fn area(name: string, at: Vector3, parent: Instance) -> Part {
