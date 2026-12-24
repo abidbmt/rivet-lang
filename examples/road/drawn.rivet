@@ -1,0 +1,92 @@
+use arena.{screen}
+use ground.{my_ground}
+use heron.{HERON}
+use numbers.{METRE, studs}
+use shape.{pieces}
+use things.{Car}
+use vehicle.{Vehicle}
+use wheels.{heading, lift}
+
+-- The cars as grey boxes. The hull is where the library has it in this frame; the wheels stand on the ground under it.
+
+struct Shown {
+    parts: [BasePart]
+    offs: [CFrame]
+    wheels: [BasePart]
+}
+
+client let cars: [int: Shown] = [:]
+
+client fn made(vehicle: Vehicle) -> Shown {
+    let folder = Folder(Name: vehicle.name, Parent: workspace)
+    let shown = Shown(parts: [], offs: [], wheels: [])
+
+    for piece in pieces(vehicle) {
+        let part: BasePart = if piece.wedge { WedgePart() } else { Part() }
+        part.Size = piece.size
+        part.Color = piece.shade
+        plain(part, folder)
+        shown.parts.push(part)
+        shown.offs.push(CFrame(-vehicle.chassis.middle * METRE) * piece.at)
+    }
+
+    for _ in vehicle.chassis.wheels {
+        let round = vehicle.chassis.round * 2 * METRE
+        let part = Part(Shape: .Cylinder, Size: Vector3(0.28 * METRE, round, round), Color: Color3.fromRGB(44, 44, 44))
+        plain(part, folder)
+        shown.wheels.push(part)
+
+        -- A bar across it, so that its turning can be seen.
+        let bar = Part(Size: Vector3(0.3 * METRE, round * 0.8, 0.12 * METRE), Color: Color3.fromRGB(110, 110, 110))
+        plain(bar, folder)
+        shown.wheels.push(bar)
+    }
+
+    shown
+}
+
+client fn plain(part: BasePart, folder: Folder) {
+    part.Anchored = true
+    part.CanCollide = false
+    part.CanTouch = false
+    part.CanQuery = false
+    part.Material = .SmoothPlastic
+    part.Parent = folder
+}
+
+-- `at` is the middle of the car's weight, in studs, and `car` what else is known of it in this frame.
+client fn put(shown: Shown, vehicle: Vehicle, at: CFrame, car: Car) {
+    let chassis = vehicle.chassis
+
+    for (i, part) in shown.parts.enumerate() {
+        part.CFrame = at * shown.offs[i]
+    }
+
+    car.at = at.Rotation + at.Position / METRE
+
+    for (i, wheel) in chassis.wheels.enumerate() {
+        let hangs = car.at * (wheel.at - chassis.middle)
+        let (high, _) = lift(my_ground, chassis, hangs, heading(car, wheel.steers))
+        let up = math.clamp(high - hangs.Y, 0, chassis.travel + 0.1)
+        let turned = CFrame.Angles(0, if wheel.steers { -car.steer } else { 0 }, 0) * CFrame.Angles(-car.rolled / chassis.round % (2 * math.pi), 0, 0)
+        let place = studs(car.at * CFrame(wheel.at - chassis.middle + Vector3(0, up, 0)) * turned)
+        shown.wheels[i * 2 - 1].CFrame = place
+        shown.wheels[i * 2].CFrame = place
+    }
+}
+
+pub client fn draw_cars() {
+    for mover in screen.things() {
+        let at = screen.place(mover) ?? continue
+        let shown = cars[mover.id] ?? made(HERON)
+        cars[mover.id] = shown
+        put(shown, HERON, at, screen.near(mover).car)
+    }
+
+    for (id, gone) in cars {
+        if screen.at.thing(id) == nil {
+            gone.parts[1].Parent?.Destroy()
+            cars.remove(id)
+        }
+    }
+}
