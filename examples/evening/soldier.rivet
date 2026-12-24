@@ -1,0 +1,212 @@
+use body.{Part}
+use rivet.act.{Press, Since, Step, Thing}
+use numbers.{numbers}
+use spring.{Spring}
+
+-- What a soldier is, on the server and on every screen.
+
+pub enum Doing {
+    Walking
+    Climbing(from: Vector3, over: Vector3, to: Vector3)
+    Fallen(way: Vector3)
+}
+
+pub enum Side {
+    South
+    North
+}
+
+-- Which way a side looks: ours to the east, theirs to the west.
+pub fn facing(side: Side) -> number {
+    if side == .South { -math.pi / 2 } else { math.pi / 2 }
+}
+
+-- What the hands do with the gun.
+pub enum Grip {
+    Raising
+    Ready
+    Reloading(empty: bool)
+
+    -- The magazine is out, to see how full it is, and goes back in.
+    Looking
+}
+
+-- What everybody is told. `at` is where the feet are; yaw and pitch are radians.
+pub struct Near {
+    at: Vector3 = Vector3(0, 0, 0)
+    velocity: Vector3 = Vector3(0, 0, 0)
+    yaw: number = 0
+    pitch: number = 0
+
+    -- 0 standing to 1 down, and -1 left to 1 right.
+    crouch: number = 0
+    lean: number = 0
+
+    -- 0 to 1: how shaken the arms are, by a hit or a bullet that passed.
+    shaken: number = 0
+
+    -- Blows to come, and the step they land in. It is told ahead, so that the player's machine shakes their arms in
+    -- the same step as the server, and no shot goes elsewhere than their screen said.
+    blows: int = 0
+    blow: int = 0
+    side: Side = .South
+    doing: Doing = .Walking
+    since: Since = Since()
+
+    grip: Grip = .Raising
+    grip_since: Since = Since()
+
+    -- The ground walked so far, in studs: the feet and the gun go by it.
+    stride: number = 0
+}
+
+-- How the gun lies in the hands. A turn is (up, left, roll left) in degrees.
+pub struct Hold {
+    -- X on the sight, Y lowered to run or climb, each 0 to 1; Z the degrees a wall ahead pushes it down.
+    -- It follows `raise`, so that the arms never start all at once.
+    carry: Spring = Spring()
+    raise: Spring = Spring()
+    lag: Spring = Spring()
+    lean: Spring = Spring()
+    jar: Spring = Spring()
+    kick: Spring = Spring()
+
+    -- What the shots did to the view: what comes back, and what stays, as (left, up).
+    climb: Spring = Spring()
+    rest: Vector3 = Vector3.zero
+
+    -- Where the hands looked in the last step, (yaw, pitch) in degrees, and how fast they turned.
+    looked: Vector3? = nil
+    turning: Vector3 = Vector3.zero
+
+    -- How far on the breath and the arms are in their slow waves.
+    breath: number = 0
+    drift: number = 0
+
+    -- Each from 0 to 1: how still the held breath made it, and the air left.
+    still: number = 0
+    air: number = 1
+}
+
+-- What only the soldier's own player knows.
+pub struct Own {
+    -- 0 rested to 1 spent.
+    tired: number = 0
+    hold: Hold = Hold()
+
+    -- Every round in the gun, the one in the chamber too, and in each spare magazine.
+    rounds: int = 31
+    chambered: bool = true
+    spare: [int] = []
+
+    -- One round for each pull of the trigger, or as long as it is held.
+    single: bool = true
+
+    -- Rounds fired in this life, and the seconds until the bolt is back.
+    shots: int = 0
+    next: number = 0
+}
+
+pub struct Kept {
+    health: int = 100
+
+    -- Where a new life begins, and which way it looks.
+    home: Vector3 = Vector3.zero
+    facing: number = 0
+
+    -- Steps from the server's word to when this soldier's player has it.
+    lead: int = 0
+}
+
+-- What a player, or a bot, wants. Without `there` nothing came, and the soldier looks where they looked.
+pub struct Hands {
+    there: bool = false
+    ahead: number = 0
+    side: number = 0
+    yaw: number = 0
+    pitch: number = 0
+    lean: number = 0
+    run: bool = false
+    crouch: bool = false
+    aim: bool = false
+    trigger: bool = false
+    fire: Press = Press(keep: 0.15)
+    reload: Press = Press()
+
+    -- The reload key still held when the magazine comes out: the player wants to see it.
+    look: bool = false
+    switch: Press = Press()
+    climb: Press = Press()
+}
+
+pub enum Noise {
+    Climb(of: int)
+    Dry(of: int)
+    Switch(of: int)
+    Struck(of: int, by: int, number: int, from: Vector3, part: Part, dead: bool)
+    Shot(of: int, number: int, from: Vector3, way: Vector3)
+}
+
+pub type Soldier = Thing[Near, Own, Kept, Hands]
+pub type Now = Step[Near, Own, Kept, Hands, Noise]
+
+pub fn go(man: Soldier, to: Doing) {
+    man.near.doing = to
+    man.near.since.start()
+}
+
+pub fn fallen(near: Near) -> bool {
+    match near.doing {
+        Fallen(_) => true
+        _ => false
+    }
+}
+
+pub fn grip(man: Soldier, to: Grip) {
+    man.near.grip = to
+    man.near.grip_since.start()
+}
+
+-- A new life, at a place and looking a way.
+pub fn start(man: Soldier) {
+    let shooting = numbers.shooting
+    let spare: [int] = []
+
+    for _ in 1..shooting.spare {
+        spare.push(shooting.rounds)
+    }
+
+    let near = man.near
+    near.at = man.kept().home
+    near.velocity = Vector3.zero
+    near.yaw = man.kept().facing
+    near.pitch = 0
+    near.crouch = 0
+    near.lean = 0
+    near.shaken = 0
+    near.blows = 0
+    near.stride = 0
+    man.own_part = Own(rounds: shooting.rounds + 1, spare: spare)
+    man.kept().health = 100
+    go(man, .Walking)
+    grip(man, .Raising)
+}
+
+pub fn ahead_of(yaw: number) -> Vector3 {
+    Vector3(-math.sin(yaw), 0, -math.cos(yaw))
+}
+
+pub fn right_of(yaw: number) -> Vector3 {
+    Vector3(math.cos(yaw), 0, -math.sin(yaw))
+}
+
+-- `t` from 0 to 1, starting and ending slowly.
+pub fn eased(t: number) -> number {
+    let t = math.clamp(t, 0, 1)
+    t * t * (3 - 2 * t)
+}
+
+-- `from` moved towards `to`, by no more than `by`.
+pub fn toward(from: number, to: number, by: number) -> number {
+    from + math.clamp(to - from, -by, by)
+}

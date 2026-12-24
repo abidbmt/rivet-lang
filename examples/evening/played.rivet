@@ -1,0 +1,90 @@
+use evening.{Mine, choose, draw_mark, evening, heard_it, order, tell_officer, who_is}
+use numbers.{METRE, numbers}
+use orders.{send}
+
+-- The evening played by a script, for its tests.
+
+-- What a player's own machine holds of orders, marks and reports: read there, not on the server.
+client remote fn ask_paper() {
+    let paper = Mine.mine.paper
+    say_paper("{paper.role} {paper.orders.len()} {paper.marks.len()} {paper.reports.len()}")
+}
+
+player struct Heard {
+    text: string = "nothing"
+}
+
+server remote fn say_paper(player: Player, text: string) {
+    if let heard = Heard.of(player) {
+        heard.text = text
+    }
+}
+
+fn paper_of(player: Player) -> string {
+    ask_paper(player)
+    await task.wait(0.5)
+    Heard.of(player)?.text ?? "gone"
+}
+
+fn metres(x: number, z: number) -> Vector3 {
+    Vector3(x, 0, z) * METRE
+}
+
+test("an order reaches one leader's machine and no other") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    let cy = await join("Cy")
+    await task.wait(1)
+    choose(ana, .Officer)
+    choose(bo, .Leader)
+    choose(cy, .Leader)
+    await task.wait(1)
+    let bos = who_is(bo)!.squad
+    expect(who_is(cy)!.squad != bos)
+    order(ana, bos, .Hold, [metres(-600, 10), metres(-500, -40), metres(-400, -60)], 15)
+    await task.wait(0.5)
+    expect(await paper_of(ana) == "Officer 1 0 0")
+    expect(await paper_of(bo) == "Leader 1 0 0")
+    expect(await paper_of(cy) == "Leader 0 0 0")
+
+    -- The officer sees that it was understood, and hears a report. Nobody else does.
+    expect(not who_is(ana)!.paper.orders[1].heard)
+    heard_it(bo)
+    tell_officer(bo, .Here, metres(-600, 10))
+    draw_mark(bo, .Danger, metres(-420, -30))
+    await task.wait(0.5)
+    expect(who_is(ana)!.paper.orders[1].heard)
+    expect(await paper_of(ana) == "Officer 1 0 1")
+    expect(await paper_of(bo) == "Leader 1 1 0")
+    expect(await paper_of(cy) == "Leader 0 0 0")
+
+    -- A leader gives no orders, and nobody reports for the officer.
+    order(bo, who_is(cy)!.squad, .Go, [metres(0, 0)], 5)
+    tell_officer(ana, .Taken, metres(0, 0))
+    await task.wait(0.5)
+    expect(await paper_of(cy) == "Leader 0 0 0")
+    expect(await paper_of(ana) == "Officer 1 0 1")
+
+    -- Whoever begins as somebody else knows nothing of it.
+    choose(bo, .Rifleman)
+    await task.wait(1)
+    expect(await paper_of(bo) == "Rifleman 0 0 0")
+}
+
+test("a squad of programs marches along the line drawn for it, and takes cover where it ends") {
+    numbers.evening.gathers = 60
+    await task.wait(1)
+    let officer = evening.officer()!
+    let goal = metres(-560, 2)
+    let there = |squad: int| evening.of_squad(squad).map(|man| math.round((man.at - goal).Magnitude / METRE))
+    let before = there(2)
+    expect(send(evening, officer, 1, .Hold, [metres(-640, 60), goal], 900))
+    await task.wait(6)
+    expect(evening.leader(1)!.paper.orders[1].heard)
+    await task.wait(110)
+    print("metres from the goal: {there(1)}")
+    expect(there(1).filter(|far| far > 32).len() == 0)
+
+    -- The others have heard nothing.
+    expect(there(2)[1] == before[1])
+}

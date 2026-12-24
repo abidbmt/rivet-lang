@@ -1,0 +1,185 @@
+use numbers.{METRE, numbers}
+use rivet.act.{RATE, RivetClock}
+use soldier.{Near, Soldier, ahead_of, right_of, eased}
+use walk.{eye_of, feet_of}
+
+-- A soldier's body as grey boxes: what others see of them, and what a bullet meets. Both come from the same
+-- numbers, so a player hits what the screen showed.
+
+pub enum Part {
+    Head
+    Body
+    Leg
+
+    -- Drawn, and no bullet is stopped by it.
+    Gun
+}
+
+pub struct Limb {
+    part: Part
+    at: CFrame
+    size: Vector3
+}
+
+-- How somebody stood at one moment, seen from outside.
+pub struct Stance {
+    feet: Vector3
+    near: Near
+
+    -- Seconds since they fell, or `nil` while they stand.
+    fallen: number? = nil
+    way: Vector3 = Vector3.zero
+}
+
+let TAU = 2 * math.pi
+
+-- Steps a soldier is drawn on without a word of them.
+let FARTHEST = 8
+
+fn stance(near: Near, tick: int, part: number) -> Stance {
+    let near = near.copy()
+    near.since = near.since.copy()
+    near.since.clock = RivetClock(tick: tick, part: part)
+
+    match near.doing {
+        Fallen(way) => Stance(feet: feet_of(near), near: near, fallen: near.since.age(), way: way)
+        _ => Stance(feet: feet_of(near), near: near)
+    }
+}
+
+-- How a soldier stood at a moment, in steps of the server: straight on between what is known, and past the last
+-- word on at the speed they had. The library's own curve (`screen.place`) gives one CFrame, and a bullet has to
+-- meet the crouch, the lean and the look of that moment too.
+pub fn stood(man: Soldier, moment: number) -> Stance {
+    let track = man.track
+    var i = track.ticks.len()
+
+    while i > 1 and track.ticks[i] > moment {
+        i -= 1
+    }
+
+    if i == 0 {
+        return stance(man.near, 0, 0)
+    }
+
+    let tick = math.floor(moment)
+    let old = stance(track.nears[i], tick, moment - tick)
+
+    if i == track.ticks.len() {
+        if old.near.doing == .Walking {
+            let gone = old.near.velocity * (math.min(moment - track.ticks[i], FARTHEST) / RATE)
+            old.feet += gone
+            old.near.stride += Vector3(gone.X, 0, gone.Z).Magnitude
+        }
+
+        return old
+    }
+
+    -- What stood still was told of only once it moved again, one step or two before the next word.
+    let to = track.ticks[i + 1]
+    let from = math.max(track.ticks[i], to - 2)
+
+    if moment <= from {
+        return old
+    }
+
+    let new = stance(track.nears[i + 1], to, 0)
+
+    if (new.feet - old.feet).Magnitude > METRE {
+        return old
+    }
+
+    let t = (moment - from) / (to - from)
+    let a = old.near
+    let b = new.near
+    a.yaw += ((b.yaw - a.yaw + math.pi) % TAU - math.pi) * t
+    a.pitch = math.lerp(a.pitch, b.pitch, t)
+    a.crouch = math.lerp(a.crouch, b.crouch, t)
+    a.lean = math.lerp(a.lean, b.lean, t)
+    a.stride = math.lerp(a.stride, b.stride, t)
+    a.velocity = a.velocity.Lerp(b.velocity, t)
+    old.feet = old.feet.Lerp(new.feet, t)
+    old
+}
+
+-- A box in metres whose long side runs from one point to another.
+fn between(part: Part, from: Vector3, to: Vector3, side: Vector3, wide: number, deep: number, more: number = 0) -> Limb {
+    let up = (from - to).Unit
+    let back = side.Cross(up).Unit
+    let long = (from - to).Magnitude + more * METRE
+    Limb(part: part, at: CFrame.fromMatrix((from + to) / 2, up.Cross(back), up, back), size: Vector3(wide * METRE, long, deep * METRE))
+}
+
+-- The two boxes of a leg, from the hip to the foot, the knee out ahead.
+fn leg(hip: Vector3, foot: Vector3, ahead: Vector3, side: Vector3) -> [Limb] {
+    let half = 0.46 * METRE
+    let far = math.min((foot - hip).Magnitude, half * 1.99)
+    let foot = hip + (foot - hip).Unit * far
+    let knee = (hip + foot) / 2 + ahead * math.sqrt(half * half - far * far / 4)
+
+    [
+        between(.Leg, hip, knee, side, 0.16, 0.18),
+        between(.Leg, knee, foot, side, 0.13, 0.15),
+    ]
+}
+
+pub fn limbs(body: Stance) -> [Limb] {
+    let near = body.near
+    let walking = numbers.walking
+    let ahead = ahead_of(near.yaw)
+    let side = right_of(near.yaw)
+    let up = Vector3.yAxis
+    let eye = eye_of(near, body.feet, near.lean)
+    let down = eased(near.crouch)
+
+    -- The head sits round the eye; the chest hangs from it down to the hips, which lag behind in a lean.
+    let head = eye - ahead * (0.07 * METRE) + up * (0.03 * METRE)
+    let neck = head - up * (0.16 * METRE)
+    let hips = body.feet + up * (math.lerp(0.94, 0.48, down) * METRE) - ahead * (math.lerp(0.02, 0.2, down) * METRE) + side * (near.lean * walking.lean_far * 0.2 * METRE)
+
+    -- Legs go by the ground covered, the way the soldier goes.
+    let flat = Vector3(near.velocity.X, 0, near.velocity.Z)
+    let speed = flat.Magnitude / METRE
+    let phase = near.stride / (numbers.aiming.pace * METRE) * TAU
+    let long = math.min(speed / walking.walk_speed, 1.5) * 0.36 * METRE
+    let way = if speed > 0.1 { flat.Unit } else { Vector3.zero }
+
+    let foot = |of: number, at: number| {
+        let split = ahead * (of * 0.22 * down * METRE)
+        let stand = body.feet + side * (of * 0.12 * METRE) + split + up * (0.06 * METRE)
+        stand + way * (math.sin(at) * long) + up * (math.max(math.cos(at), 0) * long * 0.35)
+    }
+
+    let look = CFrame(eye) * CFrame.fromOrientation(near.pitch, near.yaw, 0)
+    let hands = look * CFrame(Vector3(0.06, -0.16, -0.42) * METRE)
+
+    let made = [
+        Limb(part: .Head, at: CFrame(head) * CFrame.fromOrientation(near.pitch * 0.7, near.yaw, 0), size: Vector3(0.18, 0.26, 0.22) * METRE),
+        between(.Body, neck, hips, side, 0.42, 0.25, more: 0.06),
+        between(.Gun, neck - up * (0.08 * METRE) + side * (0.2 * METRE), hands.Position, side, 0.1, 0.1),
+        between(.Gun, neck - up * (0.08 * METRE) - side * (0.2 * METRE), hands * Vector3(-0.02 * METRE, 0, -0.2 * METRE), side, 0.1, 0.1),
+        Limb(part: .Gun, at: look * CFrame(Vector3(0.06, -0.1, -0.5) * METRE), size: Vector3(0.05, 0.12, 0.82) * METRE),
+    ]
+
+    for limb in leg(hips + side * (0.1 * METRE), foot(1, phase), ahead, side) {
+        made.push(limb)
+    }
+
+    for limb in leg(hips - side * (0.1 * METRE), foot(-1, phase + math.pi), ahead, side) {
+        made.push(limb)
+    }
+
+    let age = body.fallen ?? return made
+
+    -- Hit, the body goes over the way the bullet went, and lies.
+    let over = eased(age / 0.55) * eased(age / 0.55) * math.rad(84)
+    let to = Vector3(body.way.X, 0, body.way.Z)
+    let axis = if to.Magnitude > 0.01 { up.Cross(to.Unit) } else { side }
+    let turn = CFrame(body.feet + up * (0.12 * METRE * eased(age / 0.55))) * CFrame.fromAxisAngle(axis, over) * CFrame(-body.feet)
+
+    for limb in made {
+        limb.at = turn * limb.at
+    }
+
+    made
+}

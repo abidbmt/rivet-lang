@@ -1,0 +1,507 @@
+use arena.{heard, screen}
+use bullet.{shot}
+use clip.{JOINTS, pose, read}
+use clips.{IDLE, RAISE, RELOAD, RELOAD_EMPTY}
+use field.{Stuff}
+use valley.{my_field}
+use gun.{by_feel}
+use hold.{LENS, MUZZLE}
+use measure.{answered, struck}
+use numbers.{METRE, numbers}
+use others.{gun_of, stance_of}
+use rounds.{Hit, Met, Round, flies, flies_on}
+use sounds.{load_sounds, one_of, play}
+use soldier.{Grip, Near, Soldier, eased, fallen}
+use told.{say}
+use view.{gun, shown}
+
+-- What a player sees and hears of the guns: the carbine in their own hands, the flash, what a bullet
+-- strikes. Nothing here decides anything.
+
+type Flash = BasePart {
+    Face: BillboardGui {
+        Picture: ImageLabel
+    }
+
+    Light: PointLight
+    Smoke: ParticleEmitter
+}
+
+type Carbine = Folder {
+    Hands: Model {
+        RootPart: BasePart {
+            root: Bone
+        }
+    }
+
+    Flash: Flash
+    Dot: BasePart
+    Tube: BasePart
+    Voice: Sound
+}
+
+type Store = ReplicatedStorage {
+    Carbine: Carbine?
+}
+
+struct Hand {
+    carbine: Carbine
+    taken: number = os.clock()
+    root: BasePart
+    bones: [Bone] = []
+
+    -- What takes off each bone's own place, before a clip's goes on.
+    off: [CFrame] = []
+    flash: Flash
+    dot: BasePart
+    tube: BasePart
+
+    -- What the clip that plays shows more than the pose before it, which fades.
+    was: [CFrame] = []
+    from: [CFrame] = []
+    plays: string = ""
+    changed: number = 0
+}
+
+client var hand: Hand? = nil
+client let idle = read(IDLE)
+client let raise = read(RAISE)
+client let reload = read(RELOAD)
+client let reload_empty = read(RELOAD_EMPTY)
+client let rest = pose(idle, 0)[1].Inverse()
+
+client let GUN = 1
+client let MAGAZINE = 2
+client let BULLET = 3
+client let BOLT = 4
+client let TRIGGER = 9
+client let LEFT_ARM = 11
+client let FINGER = 36
+
+-- The red dot, in studs: twice the width of a hand at a hundred metres. The least that can still be seen.
+client let DOT = 0.002
+
+-- How far the hand holds a magazine up to look at it.
+client let LOOKED_AT = Vector3(-0.4, 0.3, -0.1)
+
+client fn take_up() {
+    let store = ReplicatedStorage as? Store ?? return
+    let carbine = await store.Carbine ?? return
+    let root = carbine.Hands.RootPart
+    let base = root.root
+    let flash = carbine.Flash.Clone() as? Flash ?? return
+    let made = Hand(carbine: carbine, root: root, flash: flash, dot: carbine.Dot, tube: carbine.Tube)
+    carbine.Hands.Parent = workspace
+    flash.Parent = workspace
+    made.dot.Parent = workspace
+    made.tube.Parent = workspace
+
+    for name in JOINTS {
+        let bone = (base.FindFirstChild(name, true) as? Bone)!
+        made.bones.push(bone)
+        made.off.push(if name == "gun" or name == "L_arm" or name == "R_arm" { (base.CFrame * bone.CFrame).Inverse() } else { bone.CFrame.Inverse() })
+    }
+
+    load_sounds(carbine.Voice)
+    made.dot.Size = Vector3.one * DOT
+
+    -- Heard and seen once by nobody: Roblox loads a picture or a sound only when it is first wanted, and the
+    -- first shot would come without its flash and late to the ear.
+    play("shot1", 0)
+    hand = made
+}
+
+------------------------------------------------------------------------
+-- The gun in the hands
+------------------------------------------------------------------------
+
+-- The last shot of the player's own gun.
+client var shot_at = -10.0
+client var flashes = 1.0
+
+-- How far back the bolt is, 0 to 1, so long after a shot: back in 14 ms, home by 58.
+client fn bolt_back(since: number, stays: bool) -> number {
+    if since < 0.014 {
+        math.sin(math.max(since, 0) / 0.014 * math.pi / 2)
+    } else if since < 0.022 or stays {
+        1
+    } else {
+        let t = math.min((since - 0.022) / 0.036, 1)
+        1 - t * t
+    }
+}
+
+client fn name_of(grip: Grip) -> string {
+    match grip {
+        Ready => "Ready"
+        Raising => "Raising"
+        Reloading(empty) => if empty { "Empty" } else { "Reloading" }
+        Looking => "Looking"
+    }
+}
+
+-- A look at the magazine is the reload's own clip: out it comes, the hand holds it up, and in it goes.
+client let HELD = 0.66
+client let HELD_FOR = 1.2
+client let BACK_FROM = 1.62
+
+client fn looking(age: number) -> [CFrame] {
+    let now = pose(reload, math.min(0.6 + age, HELD))
+    let then = pose(reload, BACK_FROM + math.max(age - HELD_FOR, 0))
+    let goes = eased((age - HELD_FOR + 0.2) / 0.2)
+
+    for (i, joint) in then.enumerate() {
+        now[i] = now[i].Lerp(joint, goes)
+    }
+
+    -- Up to where the eye can see the rounds in it.
+    let up = eased(age / 0.35) * (1 - goes)
+    let hand = CFrame(LOOKED_AT * up)
+    let gun = now[GUN]
+    now[LEFT_ARM] = hand * now[LEFT_ARM]
+
+    for part in [MAGAZINE, BULLET] {
+        now[part] = gun.Inverse() * hand * gun * now[part]
+    }
+
+    now
+}
+
+client fn clip_pose(near: Near) -> [CFrame] {
+    let age = near.grip_since.age()
+
+    match near.grip {
+        Raising => pose(raise, age)
+        Ready => pose(idle, 0)
+        Reloading(empty) => pose(if empty { reload_empty } else { reload }, age)
+        Looking => looking(age)
+    }
+}
+
+-- A new clip starts at once, and what the old pose was off by dies away, so nothing jumps.
+client fn posed(hand: Hand, near: Near) -> [CFrame] {
+    let now = clip_pose(near)
+
+    if name_of(near.grip) != hand.plays {
+        hand.plays = name_of(near.grip)
+        hand.changed = os.clock()
+        hand.from = []
+
+        for (i, was) in hand.was.enumerate() {
+            hand.from.push(now[i].Inverse() * was)
+        }
+    }
+
+    let t = (os.clock() - hand.changed) * 17
+    let left = (1 + t) * math.exp(-t)
+
+    if left > 0.01 and hand.from.len() > 0 {
+        for (i, from) in hand.from.enumerate() {
+            now[i] *= CFrame.identity.Lerp(from, left)
+        }
+    }
+
+    hand.was = now
+    now
+}
+
+-- While the magazine is changed the gun comes up and tips over, so it can be seen: 0 to 1.
+client fn lifted(near: Near) -> number {
+    let age = near.grip_since.age()
+
+    match near.grip {
+        Reloading(empty) => eased(age / 0.3) * (1 - eased((age - if empty { 2.2 } else { 1.8 }) / 0.35))
+        Looking => 1 - eased((age - 1.35) / 0.35)
+        _ => 0
+    }
+}
+
+pub client fn draw_gun() {
+    let hand = hand ?? return
+    let man = screen.own() ?? return
+    let own = man.own()
+
+    if fallen(shown) {
+        hand.root.CFrame = CFrame(0, -500, 0)
+        hand.dot.CFrame = CFrame(0, -500, 0)
+        hand.tube.CFrame = CFrame(0, -500, 0)
+        return
+    }
+
+    let joints = posed(hand, shown)
+    let since = os.clock() - shot_at
+    let back = bolt_back(since, own.rounds == 0 and not own.chambered)
+    joints[BOLT] *= CFrame(0, -0.3289 * back, 0)
+
+    -- A magazine shot empty shows no round.
+    if own.rounds <= 1 and shown.grip == .Ready {
+        joints[BULLET] = joints[BOLT] * CFrame(0, -1.2, 0)
+    }
+
+    let pulls = if screen.hands.trigger and shown.grip == .Ready { 1 } else { 0 }
+    joints[TRIGGER] *= CFrame.Angles(math.rad(-14) * pulls, 0, 0)
+
+    for i in FINGER..FINGER + 2 {
+        joints[i] *= CFrame.Angles(math.rad(5) * pulls, 0, 0)
+    }
+
+    let up = lifted(shown)
+    let gun = gun * CFrame(Vector3(-0.12, 0.4, -0.1) * up) * CFrame.fromOrientation(math.rad(11 * up), math.rad(-5 * up), math.rad(-20 * up))
+    hand.root.CFrame = gun
+
+    for (i, bone) in hand.bones.enumerate() {
+        bone.Transform = hand.off[i] * joints[i]
+    }
+
+    -- A red dot shows where the gun points, wherever the eye is: it is seen along the gun's own line.
+    let there = gun * joints[GUN] * rest
+    let eye = workspace.CurrentCamera!.CFrame.Position
+    let seen: Vector3 = (there * CFrame(LENS)).PointToObjectSpace(eye)
+    let lit = Vector3(seen.X, seen.Y, 0).Magnitude < 0.047
+    hand.dot.CFrame = if lit { there * CFrame(LENS + Vector3(seen.X, seen.Y, 0.012)) } else { CFrame(0, -500, 0) }
+    hand.tube.CFrame = there * CFrame(LENS + Vector3(0, 0, -0.04))
+
+    -- The flash lives 45 ms.
+    let bright = if since < 0.045 { math.max(math.exp(-since / 0.016), 0.2) } else { 0 }
+    hand.flash.CFrame = there * CFrame(MUZZLE + Vector3(0, 0, -0.1))
+    let loads = os.clock() - hand.taken < 3
+    hand.flash.Face.Enabled = bright > 0.05 or loads
+    hand.flash.Face.Size = UDim2.fromScale(1.3 * flashes, 1.3 * flashes)
+    hand.flash.Face.Picture.ImageTransparency = 1 - math.clamp(bright * 1.5, if loads { 0.02 } else { 0 }, 1)
+    hand.flash.Light.Enabled = bright > 0.05
+    hand.flash.Light.Brightness = 2.2 * bright * flashes
+}
+
+-- The sounds of a change of magazine, and of the arms, as their moments pass.
+client let CUES = [
+    ("Reloading", [("gear", 0.0), ("magOut", 0.33), ("magIn", 1.80), ("cloth", 2.10), ("magTap", 2.15)]),
+    ("Empty", [("gear", 0.0), ("magOut", 0.46), ("magIn", 1.95), ("magTap", 2.32), ("boltHome", 2.55), ("cloth", 2.63)]),
+    ("Looking", [("cloth", 0.1), ("magIn", 1.38), ("cloth", 1.6), ("magTap", 1.72)]),
+    ("Raising", [("cloth", 0.0), ("gear", 0.23)]),
+]
+
+client var heard_until = -1.0
+client var heard_of = ""
+
+client fn hear_hands() {
+    let name = name_of(shown.grip)
+
+    if name != heard_of {
+        heard_of = name
+        heard_until = -1
+
+        if name == "Looking" {
+            after(0.4) {
+                say(by_feel(screen.own()!.own()), 1.6)
+            }
+        }
+    }
+
+    let now = shown.grip_since.age()
+
+    for (of, cues) in CUES {
+        if of == name {
+            for (sound, at) in cues {
+                if at > heard_until and at <= now {
+                    play(sound, 1)
+                }
+            }
+        }
+    }
+
+    heard_until = now
+}
+
+------------------------------------------------------------------------
+-- Shots
+------------------------------------------------------------------------
+
+struct Flying {
+    round: Round
+    due: number = 1
+}
+
+client var flying: [Flying] = []
+
+-- A mark, and the dust that comes off.
+client fn strike(stuff: Stuff, at: Vector3, side: Vector3, number: int) {
+    let kind = match stuff {
+        Steel => "steel"
+        Wood => "wood"
+        _ => "stone"
+    }
+
+    play(one_of(kind, 3), 0.9, at: at, carries: if kind == "steel" { 150 } else { 60 })
+    let carbine = hand?.carbine ?? return
+    let face = CFrame.lookAt(at, at + side, if math.abs(side.Y) > 0.9 { Vector3.xAxis } else { Vector3.yAxis })
+    let burst = (carbine.FindFirstChild("Hit-{kind}")!.Clone() as? BasePart)!
+    let hole = (carbine.FindFirstChild("Hole-{kind}")!.Clone() as? BasePart)!
+    burst.CFrame = face
+    burst.Parent = workspace
+    hole.CFrame = face * CFrame(0, 0, -0.004 - number % 30 * 0.0002) * CFrame.Angles(0, 0, number * 2.4)
+    hole.Parent = workspace
+
+    for child in burst.GetDescendants() {
+        if let dust = child as? ParticleEmitter {
+            dust.Emit(child.GetAttribute("Count") as? int ?? 5)
+        }
+    }
+
+    after(2) {
+        burst.Destroy()
+    }
+
+    after(40) {
+        hole.Destroy()
+    }
+}
+
+client fn land(round: Round, met: Met) {
+    match met {
+        Wall(stuff, at, side) => strike(stuff, at, side, round.number)
+        Man(man, _, at) => {
+            play(one_of("wood", 3), 0.5, at: at)
+
+            if round.of == screen.own()?.id {
+                struck.push(Hit(of: round.of, number: round.number, who: man.id))
+            }
+        }
+    }
+}
+
+-- A bullet that passes this player's own head is faster than its sound: it cracks.
+client fn crack(round: Round, man: Soldier) {
+    let eye = workspace.CurrentCamera!.CFrame.Position
+
+    if man.id == screen.own()?.id {
+        play(one_of("shot", 6), 0.4, at: eye + (round.came - eye).Unit * METRE, speed: 2.6)
+    }
+}
+
+-- The half paces each soldier has gone, as this screen shows them.
+client let paces: [int: int] = [:]
+
+-- A foot that comes down is heard: a run over the yard, a crouched step hardly over a room.
+client fn hear_steps() {
+    let me = screen.own()
+
+    for man in screen.things() {
+        let mine = man.id == me?.id
+        let near = if mine { shown } else { stance_of(man).near }
+        let gone = math.floor(near.stride / (numbers.aiming.pace * METRE / 2))
+
+        if gone == (paces[man.id] ?? gone) or fallen(near) {
+            paces[man.id] = gone
+            continue
+        }
+
+        paces[man.id] = gone
+        let speed = near.velocity.Magnitude / METRE
+        let loud = math.clamp(speed / numbers.walking.run_speed, 0.1, 1) * if near.crouch > 0.5 { 0.4 } else { 1 }
+
+        if mine {
+            play(one_of("step", 4), 0.5 * loud)
+            continue
+        }
+
+        let carries = 8 + 42 * loud
+
+        if (man.near.at - shown.at).Magnitude < carries * METRE {
+            play(one_of("step", 4), 1.6 * loud, at: man.near.at, carries: carries)
+        }
+    }
+
+    for (id, _) in paces {
+        if screen.at.thing(id) == nil {
+            paces.remove(id)
+        }
+    }
+}
+
+-- Bullets fly on screen as they do on the server, among the others as this screen drew them.
+pub client fn draw_shots(dt: number) {
+    flying.retain(|one| {
+        one.due += dt * 60
+
+        while one.due >= 1 {
+            one.due -= 1
+
+            if let met = flies(my_field, one.round, screen.things(), stance_of, |man| crack(one.round, man)) {
+                land(one.round, met)
+                return false
+            }
+
+            if not flies_on(one.round) {
+                return false
+            }
+        }
+
+        true
+    })
+
+    hear_hands()
+    hear_steps()
+}
+
+client fn flash_of(id: int) {
+    let there = gun_of(id) ?? return
+    let flash = hand?.carbine.Flash.Clone() as? Flash ?? return
+    flash.CFrame = there * CFrame(0, 0, -0.6 * METRE)
+    flash.Parent = workspace
+
+    after(0.05) {
+        flash.Destroy()
+    }
+}
+
+client fn hear_shot(of: int, number: int, from: Vector3, way: Vector3) {
+    if of == screen.own()?.id {
+        shot_at = os.clock()
+        flashes = 0.4 + 0.6 * math.random() ^ 3
+        answered()
+        play(one_of("shot", 6), 1)
+        play("tail", 0.6)
+        play("bolt", 0.9)
+
+        if let hand = hand {
+            hand.flash.Face.Picture.ImageRectOffset = Vector2(number % 3 * 256, number // 3 % 2 * 256)
+            hand.flash.Face.Picture.Rotation = number * 77 % 360
+            hand.flash.Smoke.Emit(1)
+        }
+    } else {
+        flash_of(of)
+        play(one_of("shot", 6), 1, at: from, carries: 400, near: 8)
+        play("tail", 0.6, at: from, carries: 400, near: 8)
+    }
+
+    flying.push(Flying(round: Round(of: of, number: number, flight: shot(from, way), came: from)))
+}
+
+client {
+    heard.push(|sound| {
+        match sound {
+            Shot(of, number, from, way) => hear_shot(of, number, from, way)
+            Dry(of) => {
+                if of == screen.own()?.id {
+                    play("dry", 1)
+                }
+            }
+            Climb(of) => {
+                if of == screen.own()?.id {
+                    answered()
+                    play("cloth", 2)
+                }
+            }
+            Switch(of) => {
+                if of == screen.own()?.id {
+                    play("dry", 0.6)
+                }
+            }
+            Struck(_, _, _, _, _, _) => {}
+        }
+    })
+
+    spawn {
+        await take_up()
+    }
+}

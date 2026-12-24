@@ -1,0 +1,35 @@
+use arena.{arena, screen}
+use evening.{gather, pass, sit_in, walk_out}
+use field.{build}
+use map.{draw_map}
+use measure.{drawn}
+use others.{draw_others}
+use shown.{draw_gun, draw_shots}
+use valley.{field}
+use view.{draw}
+
+let _ = build(field)
+gather()
+arena.run()
+arena.before = |tick| pass(tick)
+
+on Players.entered |player, stay| {
+    sit_in(player, .Rifleman)
+
+    on stay.ended {
+        walk_out(player)
+    }
+}
+
+client {
+    screen.drawn = |dt| {
+        draw_others()
+        draw(dt)
+        draw_gun()
+        draw_shots(dt)
+        draw_map()
+        drawn(dt)
+    }
+
+    screen.run()
+}
