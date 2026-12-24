@@ -1,0 +1,57 @@
+use rivet.sound.{Recording}
+
+-- The F-16's recordings, all in one file. What each is cut from: credits.toml. Written by a script, from the list of its
+-- stretches in seconds.
+
+asset struct Flown {
+    @id(91379637884992)
+    sheet: Sound
+}
+
+-- One that goes on. It plays from beside the head, as loud as it gets: `voice.rivet` says how loud that is, also for a
+-- jet far away.
+client fn steady(from: number, to: number) -> Recording {
+    Recording(file: Flown.sheet, takes: [(from, to)], near: 70, carries: 400, differs: 0)
+}
+
+-- The engine in the seat: its compressor, itself through the frame, its push at full dry power, and the burner.
+pub client let WHINE = steady(0.35, 4.95)
+pub client let HUM = steady(5.2, 10.7)
+pub client let PULL = steady(10.95, 15.14998)
+pub client let BURN = steady(15.39998, 19.79998)
+
+-- The air at the canopy, deep and high, and the strakes' vortex.
+pub client let AIR = steady(20.04998, 25.64998)
+pub client let HISS = steady(25.89998, 30.49998)
+pub client let RUSH = steady(30.74998, 35.94998)
+
+-- The wing near its most, and past it.
+pub client let SHAKE = steady(36.19998, 42.17998)
+pub client let TEARS = steady(42.42998, 48.40998)
+pub client let BRAKE = steady(48.65998, 54.63998)
+
+-- Too slow.
+pub client let HORN = steady(73.53998, 75.53998)
+
+-- A jet from outside: from before its nose, from behind, its burner, and the deep of it from far away.
+pub client let NOSE = steady(54.88998, 58.98998)
+pub client let ROAR = steady(59.23998, 63.63998)
+pub client let RIP = steady(63.88998, 68.13998)
+pub client let FAR = steady(68.38998, 73.28998)
+
+-- The burner lights, and goes out.
+pub client let LIGHT = Recording(file: Flown.sheet, takes: [(75.68998, 77.08998)], differs: 0.04)
+pub client let OUT = Recording(file: Flown.sheet, takes: [(77.28998, 78.08998)], differs: 0.04)
+
+-- Breath in a mask: in, out, changed in half a second against a pull, and panting after it.
+pub client let IN = Recording(file: Flown.sheet, takes: [(78.28998, 79.2056), (82.49706, 83.44046), (86.44825, 87.39165)], differs: 0.04)
+pub client let PUFF = Recording(file: Flown.sheet, takes: [(79.4056, 80.36285), (83.64046, 84.38937), (87.59165, 88.50723)], differs: 0.04)
+pub client let STRAIN = Recording(file: Flown.sheet, takes: [(80.56285, 81.08712), (84.58937, 85.12317), (88.70723, 89.24102)], differs: 0.04)
+pub client let PANT = Recording(file: Flown.sheet, takes: [(81.28712, 82.29706), (85.32317, 86.24825), (89.44102, 90.4461)], differs: 0.04)
+
+-- Too low, and little fuel.
+pub client let WHOOP = Recording(file: Flown.sheet, takes: [(93.8461, 94.6061)], says: .Danger, differs: 0)
+pub client let FUEL = Recording(file: Flown.sheet, takes: [(94.8061, 95.4661)], says: .Much, differs: 0)
+
+-- One faster than its own sound has gone by.
+pub client let BOOM = Recording(file: Flown.sheet, takes: [(90.6461, 93.6461)], near: 60, carries: 6000, says: .Danger, differs: 0.04)
