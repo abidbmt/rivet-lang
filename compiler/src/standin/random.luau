@@ -158,8 +158,9 @@ return function(S, args, load_script)
 	-- What Rivet itself warns of when a game's data goes wrong; a game's own
 	-- warnings are its own.
 	local WARNED = {
-		"did not load, so it starts fresh", "was not saved:", "a value was NaN, infinite or not UTF%-8",
-		"was taken by another server",
+		"has not loaded", "did not load in", "holds what this game can't read", "was not saved",
+		"a value was NaN, infinite or not UTF%-8", "was taken by another server",
+		"was still open on another server",
 	}
 	local warned = {}
 	function S.on_warning(text: string)

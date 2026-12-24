@@ -972,8 +972,8 @@ return function(S, options)
 		local root = methods.FindFirstChild(body, "HumanoidRootPart")
 		local at = root and rec[root].props.CFrame
 		local first = rec[side.player].props.CameraMode == S.Enum.CameraMode.LockFirstPerson
-		if at ~= nil and (at ~= side.followed or first ~= side.first) then
-			side.followed, side.first = at, first
+		if at ~= nil and (at ~= side.followed or first ~= side.at_eyes) then
+			side.followed, side.at_eyes = at, first
 			local eyes = at * CFrame.new(0, 1.5, 0)
 			if first then
 				set(side.camera, rec[side.camera], "CFrame", eyes)

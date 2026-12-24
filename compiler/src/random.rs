@@ -1342,7 +1342,8 @@ pub fn run(
         .into_iter()
         .zip(shorts)
         .filter(|(f, short)| {
-            !matches!(f.kind.as_str(), "long" | "step") || short.as_ref().is_some_and(|s| s.again)
+            !matches!(f.kind.as_str(), "long" | "step" | "never")
+                || short.as_ref().is_some_and(|s| s.again)
         })
         .unzip();
 
