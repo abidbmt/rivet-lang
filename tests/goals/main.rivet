@@ -225,6 +225,13 @@ test("a line nobody heeds goes by itself, and comes three times a visit at most"
 
     expect(times == 3)
     expect(heard(ana) == "Ana Shield Came")
+
+    -- They find it by themselves, later.
+    scene.foe = true
+    await task.wait(1)
+    press(ana, .MouseRightButton)
+    await task.wait(0.5)
+    expect(heard(ana) == "Ana Shield Came, Ana Shield Done")
 }
 
 test("nobody claims a goal the game doesn't have") {
