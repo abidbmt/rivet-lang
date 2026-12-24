@@ -11,11 +11,13 @@ struct Runner {
 }
 
 fn half(x: number) -> number {
-    x / 2 + 1
+    let part = x / 2
+    part + 1
 }
 
 fn twice(x: number) -> number {
-    x * 2 + 1
+    let both = x * 2
+    both + 1
 }
 
 fn far(x: number) -> number {
@@ -23,7 +25,11 @@ fn far(x: number) -> number {
 }
 
 fn least(x: number) -> number {
-    math.max(x, 0.5)
+    if x < 0.5 {
+        return 0.5
+    }
+
+    x
 }
 
 fn slower(x: number) -> number {

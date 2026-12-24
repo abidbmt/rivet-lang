@@ -1,0 +1,233 @@
+use rivet.spring.{eased}
+use numbers.{METRE}
+use pose.{Print, Row}
+
+-- Where the feet of a fighter stand. A foot that is down stays where it is until its step comes, so it never slides:
+-- walking, a step goes to where the body will be; in a blow, to where the blow wants the foot.
+
+struct Foot {
+    -- -1 the left one, 1 the right one.
+    side: number
+    at: Vector3 = Vector3.zero
+    yaw: number = 0
+    heel: number = 0
+
+    -- Where its step began, how far it is, 0 to 1 or -1 while the foot is down, and how high it is.
+    from: Vector3 = Vector3.zero
+    step: number = -1
+    lift: number = 0
+}
+
+pub struct Feet {
+    left: Foot = Foot(side: -1)
+    right: Foot = Foot(side: 1)
+
+    -- Strides walked: at 0 the left foot comes down, and half of one later the right.
+    cycle: number = 0
+    walks: bool = false
+    there: bool = false
+
+    -- Which foot came down in this frame, or 0.
+    lands: number = 0
+}
+
+-- Where the fighter is, how they go, and what their feet should do.
+pub struct Goes {
+    place: CFrame
+    velocity: Vector3
+    size: number
+
+    -- The stance they should stand in: a row of strokes.rivet.
+    stance: Row
+
+    -- In a blow: where its cut carries them yet, and how fast a foot has to be.
+    carried: Vector3 = Vector3.zero
+    hurry: number = 0
+}
+
+let WALKS = 0.4 * METRE
+
+-- How far a foot may be off its stance before it steps after it.
+let OFF = 0.13 * METRE
+let OFF_TURN = 0.6
+
+-- A foot is never further from under the body.
+let LUNGE = 0.74 * METRE
+let CM = METRE / 100
+
+fn turn_from(from: number, to: number) -> number {
+    (to - from + math.pi) % (2 * math.pi) - math.pi
+}
+
+fn flat(at: Vector3) -> Vector3 {
+    Vector3(at.X, 0, at.Z)
+}
+
+-- Where the stance has a foot, in the world, and which way it points.
+fn stance_of(foot: Foot, goes: Goes, yaw: number) -> (Vector3, number) {
+    let first = if foot.side < 0 { 16 } else { 21 }
+    let row = goes.stance
+    let one = CM * goes.size
+    (goes.place * (Vector3(row[first], 0, row[first + 2]) * one) + goes.carried, yaw + row[first + 3] / 100)
+}
+
+fn put(foot: Foot, at: Vector3, yaw: number) {
+    foot.at = at
+    foot.yaw = yaw
+    foot.heel = 0
+    foot.lift = 0
+    foot.step = -1
+}
+
+-- A foot in the air, `t` of its way to where it lands.
+fn swing(foot: Foot, to: Vector3, yaw: number, t: number, high: number) {
+    -- So much of what is left of the way: where it lands may change until it does.
+    let done = eased(foot.step)
+    let share = if t >= 1 { 1 } else { (eased(t) - done) / (1 - done) }
+    foot.at = foot.at.Lerp(to, share)
+    foot.yaw += turn_from(foot.yaw, yaw) * share
+    foot.lift = math.sin(math.pi * t) * high
+    foot.step = t
+}
+
+fn begin(foot: Foot) {
+    foot.from = foot.at
+    foot.step = 0
+}
+
+-- One frame of a walk or a run. A foot is down for a share of each stride, and the faster, the less.
+fn walk(feet: Feet, foot: Foot, goes: Goes, yaw: number, dt: number, seconds: number, down: number) {
+    let speed = goes.velocity.Magnitude / METRE / goes.size
+    let phase = (feet.cycle + if foot.side < 0 { 0 } else { 0.5 }) % 1
+    let ahead = math.max(goes.velocity.Unit.Dot(goes.place.LookVector), -0.4)
+
+    if phase < down {
+        if foot.step >= 0 {
+            foot.step = -1
+            foot.lift = 0
+            feet.lands = foot.side
+        }
+
+        -- The toes come down, and at the end the heel goes up.
+        let rises = math.max((phase / down - 0.55) / 0.45, 0) * 0.55 * math.max(ahead, 0.25)
+        foot.heel = if phase < down / 2 { foot.heel * math.exp(-22 * dt) } else { rises }
+        return
+    }
+
+    if foot.step < 0 {
+        begin(foot)
+    }
+
+    let t = (phase - down) / (1 - down)
+    let left = (1 - phase) * seconds
+    let beside = goes.place.RightVector * (foot.side * 0.1 * METRE * goes.size)
+    let to = goes.place.Position + beside + goes.velocity * (left + down * seconds * 0.5)
+    swing(foot, to, yaw - foot.side * 0.1, math.max(t, foot.step), (0.05 + 0.035 * speed) * METRE * goes.size)
+    foot.heel = math.lerp(0.55 * math.max(ahead, 0.25), -0.28 * math.max(ahead, 0), eased(t * 1.2))
+}
+
+-- One frame of standing: whichever foot is further off its stance steps after it, one at a time.
+fn stand(feet: Feet, goes: Goes, yaw: number, dt: number) {
+    let takes = if goes.hurry > 0 { goes.hurry } else { 0.24 }
+    var worst: Foot? = nil
+
+    -- One foot in the air is enough.
+    var worst_off = if feet.left.step >= 0 or feet.right.step >= 0 { math.huge } else { 1.0 }
+
+    for foot in [feet.left, feet.right] {
+        let (to, to_yaw) = stance_of(foot, goes, yaw)
+
+        if foot.step >= 0 {
+            let long = flat(to - foot.from).Magnitude
+
+            -- Sent further on at the last moment, it takes a little longer.
+            if foot.step > 0.5 and flat(to - foot.at).Magnitude > 0.35 * METRE * goes.size {
+                foot.step = 0.5
+            }
+
+            let t = math.min(foot.step + dt / takes, 1)
+            swing(foot, to, to_yaw, t, math.min(0.03 * METRE + long * 0.12, 0.12 * METRE) * goes.size)
+            foot.heel = math.sin(math.pi * math.min(t * 1.1, 1)) * 0.3
+
+            if t >= 1 {
+                put(foot, to, to_yaw)
+                feet.lands = foot.side
+            }
+        } else {
+            foot.heel *= math.exp(-18 * dt)
+
+            -- In a long lunge the toes behind are drawn after.
+            let off_place = flat(foot.at - goes.place.Position)
+            let far = LUNGE * goes.size
+
+            if off_place.Magnitude > far {
+                foot.at -= off_place.Unit * (off_place.Magnitude - far)
+            }
+
+            let off = math.max(flat(to - foot.at).Magnitude / (OFF * goes.size), math.abs(turn_from(foot.yaw, to_yaw)) / OFF_TURN) * if goes.hurry > 0 { 1.8 } else { 1 }
+
+            if off > worst_off {
+                worst = foot
+                worst_off = off
+            }
+        }
+    }
+
+    if let foot = worst {
+        begin(foot)
+    }
+}
+
+pub fn step(feet: Feet, goes: Goes, dt: number) {
+    let look = goes.place.LookVector
+    let yaw = math.atan2(-look.X, -look.Z)
+    feet.lands = 0
+
+    if not feet.there or flat(feet.left.at - goes.place.Position).Magnitude > 2 * METRE * goes.size {
+        feet.there = true
+
+        for foot in [feet.left, feet.right] {
+            let (at, to_yaw) = stance_of(foot, goes, yaw)
+            put(foot, at, to_yaw)
+        }
+    }
+
+    let speed = goes.velocity.Magnitude / METRE / goes.size
+    let walks = goes.hurry == 0 and goes.velocity.Magnitude > WALKS * if feet.walks { 0.7 } else { 1 }
+
+    if walks {
+        let seconds = 1.12 - 0.1 * math.min(speed, 5)
+        let down = math.clamp(0.66 - 0.075 * speed, 0.32, 0.62)
+
+        if not feet.walks {
+            -- The foot that is further behind goes first.
+            let behind = (feet.left.at - feet.right.at).Dot(goes.velocity) < 0
+            feet.cycle = if behind { down } else { down + 0.5 }
+        }
+
+        feet.cycle = (feet.cycle + dt / (seconds * math.sqrt(goes.size))) % 1
+        walk(feet, feet.left, goes, yaw, dt, seconds, down)
+        walk(feet, feet.right, goes, yaw, dt, seconds, down)
+    } else {
+        stand(feet, goes, yaw, dt)
+    }
+
+    feet.walks = walks
+
+    for foot in [feet.left, feet.right] {
+        foot.at = Vector3(foot.at.X, goes.place.Position.Y, foot.at.Z)
+    }
+}
+
+-- A foot as its fighter's own place sees it.
+pub fn print_of(foot: Foot, place: CFrame) -> Print {
+    let look = place.LookVector
+    let yaw = math.atan2(-look.X, -look.Z)
+
+    Print(
+        at: place.PointToObjectSpace(foot.at) + Vector3(0, foot.lift, 0),
+        yaw: turn_from(yaw, foot.yaw),
+        heel: foot.heel,
+        flies: foot.step >= 0,
+    )
+}

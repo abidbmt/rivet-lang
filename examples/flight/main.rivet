@@ -1,13 +1,16 @@
 use rivet.act.{host, screen_of, Nothing}
-use cockpit.{cockpit}
-use hear.{build_sound, listen}
-use jet.{Jet, enlarge, jet, paint}
+use cockpit.{Cockpit, SEAT, cockpit, hide_cockpit, show_cockpit}
+use glass.{show_glass}
+use hear.{build_sound, listen, seat_of}
+use jet.{Jet, jet, show_jet, sit_in}
 use chase.{Eased, carried, flown_on}
-use dials.{Seen, build_dials, show_dark, show_dials}
+use dials.{Seen, Shown, build_dials, show_dark, show_dials}
 use flight.{Body, Stick, axes}
 use pilot.{Grey, Helper, fly_to, grey_pilot}
 use plane.{Near, begin, rules}
 use sense.{Wake, dark, felt, leave, tremble}
+use screens.{show_screens}
+use voice.{too_low, too_slow}
 use world.{build_world, move_world, place_of}
 use units.{STUD, studs}
 
@@ -129,7 +132,7 @@ client var nearer = 0.0
 client let others: [int: Jet] = [:]
 client let eases: [int: Eased] = [:]
 client var mine: Jet? = nil
-client var office: Model? = nil
+client var office: Cockpit? = nil
 client let tone = ColorCorrectionEffect(Parent: Lighting)
 
 -- For the output: frames, the longest, and how far the other's news moved it.
@@ -249,6 +252,9 @@ client fn move_aim(camera: Camera) {
 
     chasing = false
     mouse_went += by.Magnitude
+
+    -- So the circle goes as far on the screen as the mouse does.
+    let wide = math.tan(math.rad(camera.FieldOfView) / 2) * 2
     let fine = camera.FieldOfView / 74
 
     if grips {
@@ -259,7 +265,7 @@ client fn move_aim(camera: Camera) {
 
     -- The circle goes the way the mouse does on the screen, also while the head looks elsewhere.
     let across = aim.Cross(camera.CFrame.UpVector).Unit
-    aim = (aim + (across * by.X - across.Cross(aim) * by.Y) * 0.0022 * fine).Unit
+    aim = (aim + (across * by.X - across.Cross(aim) * by.Y) * wide / math.max(camera.ViewportSize.Y, 200)).Unit
 
     -- Never farther from the nose than one still sees it: 15 degrees already ask for all.
     if let plane = screen.own() {
@@ -276,16 +282,6 @@ client fn move_aim(camera: Camera) {
 
 client fn wave(at: number) -> number {
     math.noise(at, 3.7) * 2
-}
-
-client fn another(hunted: bool) -> Jet {
-    let made = jet(if hunted { 70 } else { 150 })
-
-    if hunted {
-        paint(made)
-    }
-
-    made
 }
 
 client fn draw(dt: number) {
@@ -327,24 +323,14 @@ client fn draw(dt: number) {
             continue
         }
 
-        let its = others[thing.id] ?? another(thing.player == nil)
+        let its = others[thing.id] ?? jet(thing.player == nil)
         others[thing.id] = its
         let eased = eases[thing.id] ?? Eased()
         eases[thing.id] = eased
         let shown = eased.draw(flown_on, thing.track.near, thing.track.tick, clock, dt)
         let metres = (shown.at - body.at).Magnitude * STUD
         heard.push((thing.id, shown))
-        enlarge(its, metres)
-        its.model.PivotTo(place_of(shown))
-        its.flame.Transparency = if shown.power > 78 { 0.35 } else { 1 }
-
-        for trail in its.trails {
-            trail.Enabled = shown.pull.Magnitude > 25
-
-            if far {
-                trail.Clear()
-            }
-        }
+        show_jet(its, place_of(shown), shown, thing.track.near.inside, metres, far, dt)
 
         let wake = wakes[thing.id] ?? Wake()
         wakes[thing.id] = wake
@@ -396,7 +382,7 @@ client fn draw(dt: number) {
 
     nearer = math.lerp(nearer, if Keys.zoom.GetState() { 1 } else { 0 }, 1 - math.exp(-dt * 12))
     lean = lean.Lerp(want, 1 - math.exp(-dt * 9))
-    let eye = at * CFrame(0, 3.4, -13)
+    let eye = at * CFrame(SEAT)
 
     if inside_view {
         camera.CFrame = eye * CFrame(0, -math.clamp(load - 1, -2, 8) * 0.012, 0) * lean * trembles
@@ -407,21 +393,35 @@ client fn draw(dt: number) {
         camera.FieldOfView = math.lerp(70, 28, nearer)
     }
 
-    -- Seen nearer, the cockpit would only stand in the way of the numbers.
-    office?.PivotTo(if inside_view and nearer < 0.3 { eye } else { CFrame(0, -30000, 0) })
-    mine?.model.PivotTo(if inside_view { CFrame(0, -30000, 0) } else { at })
-
     if let own = mine {
-        own.flame.Transparency = if body.power > 78 { 0.35 } else { 1 }
+        sit_in(own, inside_view)
+        show_jet(own, at, body, near.inside, 0, far, dt)
+    }
+
+    let felt_now = Near(body: body, inside: near.inside, stick: near.stick, pilot: near.pilot)
+
+    if let around = office {
+        if inside_view {
+            let seat = seat_of(felt_now)
+            show_cockpit(around, eye, near.stick, dt)
+            show_glass(eye, camera.CFrame.Position, body, near.inside, seen)
+            show_screens(body, near.inside, seen, too_low(seat) or too_slow(seat), dt)
+        } else {
+            hide_cockpit(around)
+        }
     }
 
     -- A long pull takes the colours, the rim of the sight, then all of it.
     let (rim, middle) = dark(near.pilot)
     tone.Saturation = -rim * 0.9
     show_dark(rim, middle)
-    listen(Near(body: body, inside: near.inside, stick: near.stick, pilot: near.pilot), at, heard, inside_view, dt)
+    listen(felt_now, at, heard, inside_view, dt)
     let help = help_text(by_mouse, grips, friends)
-    show_dials(camera, body, near.inside, throttle, if by_mouse and not grips { aim } else { nil }, if by_mouse and grips { grip } else { nil }, seen, help, dt)
+
+    -- The numbers lie on the glass while one looks through it, and in the helmet when one looks elsewhere.
+    let through = camera.CFrame.LookVector.Angle(at.LookVector) < math.rad(26)
+    let shown_on = if not inside_view { Shown.Outside } else if through { Shown.Glass } else { Shown.Helmet }
+    show_dials(shown_on, camera, body, near.inside, throttle, if by_mouse and not grips { aim } else { nil }, if by_mouse and grips { grip } else { nil }, seen, help, dt)
 
     drawn_tick = screen.at.tick
 
@@ -452,7 +452,7 @@ client {
     build_world()
     await build_dials()
     office = cockpit()
-    mine = jet(150)
+    mine = jet(false)
     build_sound()
     UserInputService.MouseIconEnabled = false
     screen.read = hold

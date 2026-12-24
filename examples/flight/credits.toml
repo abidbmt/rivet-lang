@@ -1,7 +1,23 @@
 [[credit]]
+files = ["art/jet.glb"]
+name = "The F-16, its shape measured from NASA TP-1538, figure 2"
+maker = "Claude, for this game, by art/jet.py"
+source = "https://ntrs.nasa.gov/citations/19800005879"
+license = "the game's own"
+taken = "2026-12-24"
+
+[[credit]]
 files = ["sounds.rivet"]
 name = "The F-16's sounds, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2020"
 maker = "Airborne Sound, Digital Rain Lab, Gamemaster Audio, Ivo Vicic, Pole Position Production, ShapingWaves, Sound Ex Machina, Soundopolis, Soundrangers, Timothy McHugh, toneglowlibraries"
 source = "https://sonniss.com/gameaudiogdc"
 license = "Sonniss GameAudioGDC, free in games"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/cockpit.glb", "art/glow.png"]
+name = "What the pilot has around, and a round soft light"
+maker = "Claude, for this game, by art/cockpit.py and art/jet.py"
+source = "by the angles an F-16's pilot sees at: 15 degrees down over the nose, 40 over the side, the seat leaned back 30"
+license = "the game's own"
 taken = "2026-12-24"

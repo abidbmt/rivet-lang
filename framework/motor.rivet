@@ -1,0 +1,137 @@
+-- What a motor sounds like, by how fast it turns and how hard it has to pull: a few recordings, each held at its own
+-- speed on the gas or off it, that fade into each other. The same voice for a car, a tank and a boat.
+-- How to use it: docs/guides/sounds.md, "A motor".
+--
+--     use rivet.motor.{Held, Motor, run_motor}
+--     use rivet.sound.{Recording}
+--
+--     asset struct Truck {
+--         @id(9118173739)
+--         motor: Sound
+--     }
+--
+--     client {
+--         let slow = Recording(file: Truck.motor, takes: [(0.5, 4.5)], near: 6, carries: 400)
+--         let fast = Recording(file: Truck.motor, takes: [(5, 9)], near: 6, carries: 400)
+--         let motor = run_motor(
+--             Motor(pulls: [Held(recording: slow, turns: 900), Held(recording: fast, turns: 1400)]),
+--             || Vector3(0, 4, 0),
+--         )
+--
+--         on RunService.PreRender {
+--             motor.set(1100, 0.7)
+--         }
+--     }
+--
+-- Change first: the `turns` each recording holds, and in `set` the turns a minute now, how hard it pulls and `loud`.
+
+use rivet.sound.{Recording, SteadySound, keep}
+
+let TURNS_IN = 0.05         -- seconds until the ear hears two thirds of a change
+let GAS_IN = 0.04
+
+-- A recording of a motor that goes round, held at one speed: so many turns a minute.
+pub struct Held {
+    recording: Recording
+    turns: number
+}
+
+pub struct Motor {
+    -- On the gas, and off it, the slowest first. Neighbours lie less than twice apart, or the ear hears one recording go
+    -- too fast and the next too slow.
+    pulls: [Held]
+    coasts: [Held] = []
+
+    -- One cylinder doesn't fire, and something in it knocks.
+    misses: Held? = nil
+    knocks: Held? = nil
+}
+
+struct RivetPart {
+    of: Held
+    sound: SteadySound
+}
+
+-- A motor that is heard, until its `end`.
+pub struct MotorSound {
+    pulls: [RivetPart]
+    coasts: [RivetPart]
+    misses: RivetPart?
+    knocks: RivetPart?
+
+    -- What the ear has followed so far.
+    turns: number? = nil
+    load: number = 0
+    at: number = 0
+
+    -- Each frame: how fast it turns, how hard it pulls, from 0 off the gas to 1, and how loud all of it is. How ill it is,
+    -- from 0 to 1 each.
+    fn set(self, turns: number, load: number, loud: number = 1, misses: number = 0, knocks: number = 0) {
+        let now = os.clock()
+        let dt = now - self.at
+        self.at = now
+        let was = self.turns ?? turns
+        let turns = math.lerp(turns, was, math.exp(-dt / TURNS_IN))
+        self.turns = turns
+        self.load = math.lerp(math.clamp(load, 0, 1), self.load, math.exp(-dt / GAS_IN))
+
+        let gas = if self.coasts.len() == 0 { 1 } else { self.load }
+        let well = loud * math.sqrt(1 - math.clamp(misses, 0, 1))
+        sound_out(self.pulls, turns, well * math.sqrt(gas))
+        sound_out(self.coasts, turns, well * math.sqrt(1 - gas))
+
+        for (part, much) in [(self.misses, misses), (self.knocks, knocks)] {
+            if let part = part {
+                part.sound.set(loud * math.sqrt(math.clamp(much, 0, 1)), turns / part.of.turns)
+            }
+        }
+    }
+
+    fn end(self) {
+        for part in self.pulls {
+            part.sound.end()
+        }
+
+        for part in self.coasts {
+            part.sound.end()
+        }
+
+        self.misses?.sound.end()
+        self.knocks?.sound.end()
+    }
+}
+
+-- How loud one of the recordings is at so many turns. The two beside it share it, so that together they are as loud as one
+-- alone. `held` is how fast each was recorded.
+fn share_of(held: [number], i: int, turns: number) -> number {
+    let own = held[i]
+    let beside = if turns < own { i - 1 } else { i + 1 }
+
+    if beside < 1 or beside > held.len() {
+        return 1
+    }
+
+    math.cos(math.clamp(math.log(math.max(turns, 1) / own) / math.log(held[beside] / own), 0, 1) * math.pi / 2)
+}
+
+client fn sound_out(parts: [RivetPart], turns: number, loud: number) {
+    let held = parts.map(|part| part.of.turns)
+
+    for (i, part) in parts.enumerate() {
+        let share = share_of(held, i, turns)
+        part.sound.set(if share < 0.01 { 0 } else { loud * share }, turns / part.of.turns)
+    }
+}
+
+-- Plays a motor where `place` says it is. It is silent until its first `set`.
+pub client fn run_motor(motor: Motor, place: fn() -> Vector3?) -> MotorSound {
+    let part = |held: Held| RivetPart(of: held, sound: keep(held.recording, place, loud: 0, speed: 1))
+    let maybe = |held: Held?| if let there = held { part(there) } else { nil }
+
+    MotorSound(
+        pulls: motor.pulls.map(part),
+        coasts: motor.coasts.map(part),
+        misses: maybe(motor.misses),
+        knocks: maybe(motor.knocks),
+    )
+}

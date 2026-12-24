@@ -428,7 +428,14 @@ pub fn load_repaired(
             }),
             // It parses now, and a `use` of it is wrong.
             Some((written, mut r)) if r.diags.len() < 50 => {
-                let w = repair::without(text, diag.span, (**diag).clone());
+                let mut w = repair::without(text, diag.span, (**diag).clone());
+                // A line that was told already isn't told twice.
+                if r.diags
+                    .iter()
+                    .any(|d| w.blanked[0].start <= d.span.start && d.span.start <= w.blanked[0].end)
+                {
+                    w.diags.clear();
+                }
                 r.add(w);
                 Some((written, r))
             }
@@ -696,7 +703,8 @@ pub struct Use {
 
 /// The files a file uses, in order, or why it doesn't parse.
 pub fn uses_of(text: &str) -> Result<Vec<Use>, crate::diag::Diagnostic> {
-    let tree = crate::syntax::parse(text)?;
+    // A mended text's too; a file as written is read strictly after this.
+    let tree = crate::syntax::parse_mended(text)?;
     let mut out = Vec::new();
     for &id in &tree.top {
         if let crate::syntax::tree::StmtKind::Decl {
@@ -784,18 +792,13 @@ pub fn uses_of(text: &str) -> Result<Vec<Use>, crate::diag::Diagnostic> {
     Ok(out)
 }
 
-/// `load_with`, asking `uses` for each file's `use`s: the editor keeps
-/// them, so a file not changed is not read again.
-pub fn load_using(
+/// The files of the game a folder is, or is a place of.
+fn files_of(
+    game: &Game,
     dir: &Path,
-    given: &std::collections::HashMap<String, String>,
-    uses: &mut dyn FnMut(&str) -> Result<Vec<Use>, crate::diag::Diagnostic>,
-) -> Result<SourceFile, LoadError> {
-    let game = game_of(dir).map_err(LoadError::Io)?;
+    installed: &crate::packages::Installed,
+) -> Result<Files, LoadError> {
     let root = &game.root;
-    crate::version::check(root).map_err(LoadError::Io)?;
-    let installed = crate::packages::installed(root).map_err(LoadError::Io)?;
-    let scopes = installed.scopes();
     // Each file by its name in the place, which `use` reads, and its path
     // in the game's folder, which `given` and errors name: a place sees the
     // game's shared files as if they were in its own folder.
@@ -829,6 +832,37 @@ pub fn load_using(
         rivet_files(root, &at, &[], &mut own).map_err(LoadError::Io)?;
         files.add(own, "");
     }
+    Ok(files)
+}
+
+/// The text of each file of a game, by its path in the game's folder, as it
+/// is written: whether it parses or not.
+pub fn texts(dir: &Path) -> Result<Vec<(String, String)>, String> {
+    let game = game_of(dir)?;
+    let installed = crate::packages::installed(&game.root).unwrap_or_default();
+    let files = files_of(&game, dir, &installed).map_err(|e| e.render())?;
+    let read = |real: &String| {
+        let path = game.root.join(real);
+        let text =
+            std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok((real.clone(), text))
+    };
+    files.real.values().map(read).collect()
+}
+
+/// `load_with`, asking `uses` for each file's `use`s: the editor keeps
+/// them, so a file not changed is not read again.
+pub fn load_using(
+    dir: &Path,
+    given: &std::collections::HashMap<String, String>,
+    uses: &mut dyn FnMut(&str) -> Result<Vec<Use>, crate::diag::Diagnostic>,
+) -> Result<SourceFile, LoadError> {
+    let game = game_of(dir).map_err(LoadError::Io)?;
+    let root = &game.root;
+    crate::version::check(root).map_err(LoadError::Io)?;
+    let installed = crate::packages::installed(root).map_err(LoadError::Io)?;
+    let scopes = installed.scopes();
+    let mut files = files_of(&game, dir, &installed)?;
     for path in given.keys() {
         if let Some(name) = game.name_of(path)
             && !files.real.contains_key(&name)

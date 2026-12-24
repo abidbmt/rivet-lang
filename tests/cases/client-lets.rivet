@@ -5,11 +5,17 @@ let LIFT = Vector3(0, 9, -9)
 let DIAL_AT = BASE_AT + LIFT
 let FAR = 40
 let SEEN = FAR * 2
+let MARKS = [(1.5, "near"), (4, "far")]
 let SERVER_ONLY = FAR * 3
 
 print(SERVER_ONLY)
+print(MARKS.len())
 
 client {
     print(DIAL_AT)
     print(SEEN)
+
+    for (at, name) in MARKS {
+        print("{name} at {at}")
+    }
 }

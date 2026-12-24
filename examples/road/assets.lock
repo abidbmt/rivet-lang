@@ -1,6 +1,0 @@
-# Written by rivet: each file an asset struct names, and its id on Roblox. Keep it beside rivet.toml.
-
-[[asset]]
-file = "sounds/engine.ogg"
-hash = "27dbda9189c46fdceb426bbb8bd1f1bd436f0b574422c3d051621d0ec739131c"
-id = 108317469160243
