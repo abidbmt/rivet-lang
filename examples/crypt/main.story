@@ -13,8 +13,30 @@ a friend is down beside you
       UIListLayout
       TextLabel  text "Find the chest at the end of the crypt"  size {1, 0}, {0, 0}
       TextLabel  text "You found: Whetted edge. C shows what it does"  size {1, 0}, {0, 0}
+      TextLabel  text ""  size {1, 0}, {0, 0}  hidden
     Frame  at {0.5, 0}, {0.68, 0}  size {1, -24}, {0, 0}
       TextLabel  text "Hold E to raise them: 40 of 100"  size {1, 0}, {0, 0}
+what felled you
+  ScreenGui  "Crypt"
+    UIScale
+    Frame  at {0, 28}, {1, -40}  size {0, 260}, {0, 10}
+      Frame  size {1, 0}, {1, 0}
+    Frame  at {0, 28}, {1, -24}  size {0, 260}, {0, 10}
+      Frame  size {1, 0}, {1, 0}
+    Frame  at {0, 28}, {1, -80}  size {0, 130}, {0, 10}  hidden
+      Frame  size {0, 0}, {1, 0}
+    Frame  at {0, 28}, {1, -64}  size {0, 130}, {0, 10}  hidden
+      Frame  size {0, 0}, {1, 0}
+    Frame  at {0.5, 0}, {0, 0}  size {1, -380}, {0, 0}
+      UIListLayout
+      TextLabel  text ""  size {1, 0}, {0, 0}  hidden
+      TextLabel  text ""  size {1, 0}, {0, 0}  hidden
+      TextLabel  text "What felled you:
+  26 the Warden's cut
+  34 the Brute's sweep
+  90: 60 the Brute's heavy blow, +30 you stood open"  size {1, 0}, {0, 0}
+    Frame  at {0.5, 0}, {0.68, 0}  size {1, -24}, {0, 0}
+      TextLabel  text ""  size {1, 0}, {0, 0}  hidden
 the bag of someone who has everything
   ScreenGui  "Things"
     UIScale
