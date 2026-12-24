@@ -534,9 +534,10 @@ pub fn build(field: Field) -> Folder {
 
     world.Parent = workspace
 
-    -- An even grey day: without the sky's blue in every shadow, so the two sides' colours can be told apart.
+    -- An even grey day: without the sky's blue in every shadow, so the two sides' colours can be told apart,
+    -- and light enough in the house to see who stands there.
     Lighting.EnvironmentDiffuseScale = 0.15
-    Lighting.Ambient = Color3.fromRGB(96, 94, 90)
+    Lighting.Ambient = Color3.fromRGB(150, 147, 141)
     Lighting.OutdoorAmbient = Color3.fromRGB(132, 130, 124)
     world
 }

@@ -36,6 +36,9 @@ client let SHEET = [
 -- A shot is far louder than all else, and two at once must fit in what the speakers can give.
 let LOUD = 0.62
 
+-- How much of a sound from the side the other ear gets.
+let BOTH = 0.3
+
 -- How far a sound goes, in metres: a rifle over the whole farm, a step over a room.
 let CARRIES = 45
 
@@ -60,8 +63,8 @@ pub client fn one_of(name: string, count: int) -> string {
 }
 
 -- Heard in the player's own head without `at`, and from a place with it, as far as `carries` metres and as
--- late as sound takes to come.
-pub client fn play(name: string, volume: number, at: Vector3? = nil, carries: number = CARRIES, speed: number = 1) {
+-- late as sound takes to come. Within `near` metres it is as loud as it gets.
+pub client fn play(name: string, volume: number, at: Vector3? = nil, carries: number = CARRIES, speed: number = 1, near: number = 2.5) {
     let made = template?.Clone() ?? return
     let (from, to) = SHEET[name]!
     made.PlaybackRegion = NumberRange.new(from, to)
@@ -69,7 +72,7 @@ pub client fn play(name: string, volume: number, at: Vector3? = nil, carries: nu
     made.PlaybackSpeed = speed + luck.NextNumber(-0.05, 0.05)
     made.Volume = volume * LOUD
     made.RollOffMode = .InverseTapered
-    made.RollOffMinDistance = 2.5 * METRE
+    made.RollOffMinDistance = near * METRE
     made.RollOffMaxDistance = carries * METRE
     let long = (to - from) / made.PlaybackSpeed + 0.2
 
@@ -78,12 +81,19 @@ pub client fn play(name: string, volume: number, at: Vector3? = nil, carries: nu
         let far = (workspace.CurrentCamera!.CFrame.Position - place).Magnitude / METRE
         made.Parent = there
 
+        -- Roblox gives a sound from the side to one ear alone, and no real one does that: some of it is in both.
+        let both = made.Clone() ?? return
+        both.Volume = made.Volume * BOTH * math.min(near / math.max(far, 0.1), 1)
+        both.Parent = SoundService
+
         after(far / 340) {
             made.Play()
+            both.Play()
         }
 
         after(far / 340 + long) {
             there.Destroy()
+            both.Destroy()
         }
     } else {
         made.Parent = SoundService
