@@ -155,9 +155,8 @@ struct Score {
     shots: int = 0
     hits: int = 0
 
-    -- How far the car had gone on from where the shell met it, in seconds of its way, at the most and all together.
-    late: number = 0
-    all_late: number = 0
+    -- How far behind the middle of the car a shell still struck it, in metres.
+    behind: number = 0
 }
 
 enum Who {
@@ -169,8 +168,9 @@ enum Who {
     Behind
 }
 
--- A car that drives to and fro at 36 km/h, and somebody who fires at it from so far away for a minute.
-fn gunnery(ben: Player, who: Who, far: number) {
+-- A car that drives to and fro at 36 km/h, and somebody who fires at it from so far away for a minute. How far behind its
+-- middle a shell still struck it, in metres.
+fn gunnery(ben: Player, who: Who, far: number) -> number {
     let number = station(.Heron, -600)
     let target = station(.Heron, 0, side: .East)
     let score = Score()
@@ -210,9 +210,7 @@ fn gunnery(ben: Player, who: Who, far: number) {
             if one.number == target and one.from == number {
                 score.hits += 1
                 let there: Vector3 = car.at.PointToObjectSpace(one.at)
-                let gone = math.abs(there.Z) / math.max(car.speed.Magnitude, 3)
-                score.late = math.max(score.late, gone)
-                score.all_late += gone
+                score.behind = math.max(score.behind, there.Z)
                 mend(target)
             }
         }
@@ -238,37 +236,40 @@ fn gunnery(ben: Player, who: Who, far: number) {
 
     await task.wait(60)
     print("+ {who} at {far} m: seconds 60, shots {score.shots}, hits {score.hits}")
-    print("{who}: the car was {score.all_late / math.max(score.hits, 1)} s farther on in the middle, {score.late} at most")
+    print("{who}: the farthest hit was {math.round(score.behind * 10) / 10} m behind the middle of the car, which is {HERON.hull.Z} m long")
+    score.behind
 }
 
 test("aim: a program at 150 metres") {
     let ben = await join("Ben")
     await task.wait(1)
-    await gunnery(ben, .Program, 150)
+    let _ = await gunnery(ben, .Program, 150)
 }
 
 test("aim: a machine at 150 metres") {
     let ben = await join("Ben")
     await task.wait(1)
-    await gunnery(ben, .Machine, 150)
+    let _ = await gunnery(ben, .Machine, 150)
 }
 
 test("aim: a program at 400 metres") {
     let ben = await join("Ben")
     await task.wait(1)
-    await gunnery(ben, .Program, 400)
+    let _ = await gunnery(ben, .Program, 400)
 }
 
 test("aim: a machine at 400 metres") {
     let ben = await join("Ben")
     await task.wait(1)
-    await gunnery(ben, .Machine, 400)
+    let _ = await gunnery(ben, .Machine, 400)
 }
 
 test("late: a machine that says it is behind, at 150 metres") {
     let ben = await join("Ben")
     await task.wait(1)
-    await gunnery(ben, .Behind, 150)
+
+    -- It goes 2 m in the fifth of a second that the road allows, and half of it is another 2.
+    expect(await gunnery(ben, .Behind, 150) < 4.5)
 }
 
 ------------------------------------------------------------------------

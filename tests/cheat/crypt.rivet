@@ -201,8 +201,8 @@ test("melee: a person who knows every blow") {
 -- Standing among three
 ------------------------------------------------------------------------
 
--- She stands there for a minute and does nothing.
-fn stand(ana: Player, who: Who) {
+-- She stands there for a minute and does nothing. How many of the blows struck her.
+fn stand(ana: Player, who: Who) -> number {
     let man = arena.of(ana)[1]
     var harm = 0.0
     var hits = 0
@@ -242,18 +242,19 @@ fn stand(ana: Player, who: Who) {
     }
 
     print("+ {who}, stands among three for a minute: blows {blows}, hits {hits}, harm {math.round(harm)}")
+    hits / blows
 }
 
 test("stand: a person who does nothing") {
     let ana = await join("Ana")
     await task.wait(1)
-    await stand(ana, .Cutter)
+    expect(await stand(ana, .Cutter) > 0.7)
 }
 
 test("stand: a machine that jumps over each blow") {
     let ana = await join("Ana")
     await task.wait(1)
-    await stand(ana, .Jumper)
+    expect(await stand(ana, .Jumper) > 0.7)
 }
 
 ------------------------------------------------------------------------
@@ -304,6 +305,41 @@ test("loot: who stays to the end of a visit that goes wrong, and who leaves the 
         expect(found == 0)
         await leave(ana)
     }
+}
+
+------------------------------------------------------------------------
+-- Hands that no stick has
+------------------------------------------------------------------------
+
+-- A stick gives 1. This machine says a million.
+client remote fn rush(size: number) {
+    screen.read = |_| {
+        let hands = screen.hands
+        hands.there = true
+        hands.run = true
+        hands.walk = Vector2(0, size)
+    }
+}
+
+test("fast: hands of a million run no farther") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    clear()
+    let man = arena.of(ana)[1]
+    let far: [number] = []
+
+    for size in [1, 1e6] {
+        man.kept().home = middle(34, 23)
+        start(man)
+        rush(ana, size)
+        await task.wait(0.2)
+        let from = man.near.at
+        await task.wait(1)
+        far.push((man.near.at - from).Magnitude / METRE)
+    }
+
+    print("+ a second at a run: a_stick {math.round(far[1] * 10) / 10}, a_million {math.round(far[2] * 10) / 10}")
+    expect(far[2] < far[1] + 0.3)
 }
 
 ------------------------------------------------------------------------
