@@ -11,8 +11,6 @@ pub struct Looking {
     -- Degrees for each point the mouse moves.
     mouse: number = 0.12
     stick: number = 150
-    view: number = 70
-    sight_view: number = 62
 }
 
 -- Wounds, and what others do about them.

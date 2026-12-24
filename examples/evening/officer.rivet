@@ -1,4 +1,4 @@
-use carers.{front}
+use carers.{front_line}
 use numbers.{METRE, numbers}
 use orders.{send}
 use people.{Evening, Squad, Trooper}
@@ -18,7 +18,7 @@ let SIDES = [(-10, -16), (-10, 16), (-4, 0), (6, 22)]
 pub fn officer_thinks(evening: Evening, ways: Ways) {
     let officer = evening.officer() ?? return
 
-    if officer.player != nil or not officer.up() or evening.clock < numbers.evening.gathers * 60 {
+    if officer.player != nil or not officer.on_foot() or evening.clock < numbers.evening.gathers * 60 {
         return
     }
 
@@ -39,44 +39,44 @@ pub fn officer_thinks(evening: Evening, ways: Ways) {
     }
 
     evening.plans = evening.clock + 20
-    let front = front(evening)
+    let front = front_line(evening)
     go_forward(officer, front, ways)
     let target = Place.cases.find(|place| place.at().X > front.at().X) ?? return
-    let ready = evening.squads.filter(|squad| strong(evening, squad) >= 6)
+    let strong_squads = evening.squads.filter(|squad| strong(evening, squad) >= 6)
     let last = evening.owned.find(|owned| owned.place == front)?.changed ?? 0
 
     -- A squad that isn't there by its time is not waited for.
-    let away = evening.squads.filter(|squad| {
+    let on_the_way = evening.squads.filter(|squad| {
         let order = officer.paper.orders.find(|order| order.squad == squad.number)
-        not squad.there and order != nil and order.by > evening.clock
+        not squad.arrived and order != nil and order.by > evening.clock
     })
 
-    let held = front == .Camp or evening.clock - last > REST
-    let due = away.len() == 0 or evening.clock - evening.went > PUSH
+    let rested = front == .Camp or evening.clock - last > REST
+    let all_there = on_the_way.len() == 0 or evening.clock - evening.pushed_at > PUSH
 
     -- What was taken is held for some minutes before the next place, until the squads are full again. Then all go but
     -- one, and when it takes long, all go once more with another one staying: nobody waits a whole evening.
-    if held and due and ready.len() >= 3 {
-        let stays = if front == .Camp { nil } else { weakest(evening, evening.squads.filter(|squad| squad.number != evening.rests)) }
-        evening.rests = stays?.number ?? 0
-        evening.went = evening.clock
+    if rested and all_there and strong_squads.len() >= 3 {
+        let holder = if front == .Camp { nil } else { weakest(evening, evening.squads.filter(|squad| squad.number != evening.holds_front)) }
+        evening.holds_front = holder?.number ?? 0
+        evening.pushed_at = evening.clock
         evening.sent += 1
 
         for squad in evening.squads {
-            sends(evening, officer, squad, if squad == stays { front } else { target }, ways)
+            sends(evening, officer, squad, if squad == holder { front } else { target }, ways)
         }
     }
 
-    -- No push for so long: whoever rests goes forward all the same, and another one comes back.
-    if front != .Camp and evening.clock - evening.went > RELIEF {
-        let rested = evening.squads.find(|squad| squad.number == evening.rests)
-        let spent = weakest(evening, evening.squads.filter(|squad| squad != rested)) ?? return
-        evening.rests = spent.number
-        evening.went = evening.clock
-        sends(evening, officer, spent, front, ways)
+    -- No push for so long: whoever holds the front goes on all the same, and another one comes back to it.
+    if front != .Camp and evening.clock - evening.pushed_at > RELIEF {
+        let goes_on = evening.squads.find(|squad| squad.number == evening.holds_front)
+        let comes_back = weakest(evening, evening.squads.filter(|squad| squad != goes_on)) ?? return
+        evening.holds_front = comes_back.number
+        evening.pushed_at = evening.clock
+        sends(evening, officer, comes_back, front, ways)
 
-        if let rested = rested {
-            sends(evening, officer, rested, target, ways)
+        if let goes_on = goes_on {
+            sends(evening, officer, goes_on, target, ways)
         }
     }
 
@@ -121,7 +121,7 @@ fn go_forward(officer: Trooper, front: Place, ways: Ways) {
 
 fn strong(evening: Evening, squad: Squad) -> int {
     let leader = evening.leader(squad.number) ?? return 0
-    evening.of_squad(squad.number).count(|man| man.up() and (man.at - leader.at).Magnitude < 120 * METRE)
+    evening.of_squad(squad.number).count(|man| man.on_foot() and (man.at - leader.at).Magnitude < 120 * METRE)
 }
 
 -- A line as somebody draws it on a map: a point where the way turns.

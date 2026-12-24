@@ -21,7 +21,16 @@ local function name_of(id: User)
 	return name
 end
 
-Players.PlayerAdded:Connect(rivet_thread("`on` at try-roblox.rivet:11", function(player)
+local function coins_of(store, key: string)
+	local _6, _7, _8 = pcall(store.GetAsync, store, key)
+	if not _6 then return {rivet_err, tostring(_7)} end
+	local _5 = {_7, _8}
+	local coins, info = _5[1], _5[2]
+	print(info ~= nil)
+	return (if type(coins) == "number" and coins % 1 == 0 then coins else nil) or 0
+end
+
+Players.PlayerAdded:Connect(rivet_thread("`on` at try-roblox.rivet:17", function(player)
 	local head
 	local it = rivet_as_kids(player.Character, rivet_kids_Character, false)
 
@@ -37,13 +46,13 @@ Players.PlayerAdded:Connect(rivet_thread("`on` at try-roblox.rivet:11", function
 		it_:Destroy()
 	end
 
-	local _5 = shown(player, "hello")
+	local _9 = shown(player, "hello")
 
-	if type(_5) ~= "table" then
-		local text = _5
+	if type(_9) ~= "table" then
+		local text = _9
 		print(text)
 	else
-		local why = _5[2]
+		local why = _9[2]
 		rivet_logs:Output("filter failed: {why}", { why = why })
 	end
 
@@ -54,4 +63,15 @@ Players.PlayerAdded:Connect(rivet_thread("`on` at try-roblox.rivet:11", function
 	end
 
 	print(name)
+	local store = DataStoreService:GetDataStore("Coins")
+
+	if store ~= nil then
+		local _10 = coins_of(store, `{player.UserId}`)
+
+		if type(_10) == "table" then
+			_10 = 0
+		end
+
+		print(_10)
+	end
 end))

@@ -11,6 +11,10 @@ a gunner's sight
       UICorner
       UIStroke
     Frame  size {1, 0}, {1, 0}
+    Frame  at {0.5, 0}, {0, 20}  size {1, -300}, {0, 0}
+      UIListLayout
+      TextLabel  text "Take the ford: 1 left"  size {1, 0}, {0, 0}
+      TextLabel  text "We have the bend. Now the ford."  size {1, 0}, {0, 0}
     Frame  at {0.5, 0}, {1, -16}  size {1, -300}, {0, 0}
       UIListLayout
       TextLabel  text "The driver is out.     1: take the wheel"  size {1, 0}, {0, 0}
@@ -25,6 +29,7 @@ a gunner's sight
     TextLabel  text "800"  at {0.5, -84}, {0.57, 0}  size {0, 0}, {0, 0}
     Frame  at {0.5, 0}, {0.61, 0}  size {0, 60}, {0, 1}
     TextLabel  text "1000"  at {0.5, 84}, {0.61, 0}  size {0, 0}, {0, 0}
+    TextLabel  text ""  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}  hidden
     TextLabel  text "1200 m ►"  at {0.9, 0}, {0.5, 0}  size {0, 0}, {0, 0}
     Frame  at {0.5, 0}, {0.5, 0}  size {0, 18}, {0, 18}  hidden
       UICorner

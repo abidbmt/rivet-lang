@@ -429,7 +429,9 @@ pub fn ways_of(field: Field) -> Ways {
             let b = spots[j]
 
             -- Each two once, and from the country's side where they are a spot of each.
-            if inside and (b.place == nil or j <= i) or not inside and b.place == nil and j <= i {
+            let other_way_round = if inside { b.place == nil or j <= i } else { b.place == nil and j <= i }
+
+            if other_way_round {
                 continue
             }
 

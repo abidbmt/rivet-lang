@@ -101,7 +101,7 @@ pub fn words_for(at: Vector3) -> string {
 
 -- The road, and the stream that comes down from the north, under the bridge at the ford.
 pub fn flats() -> [Flat] {
-    let road = road()
+    let points = road()
 
     let made = [
         strip(-440, -300, -404, -170, 9, .Water),
@@ -110,8 +110,8 @@ pub fn flats() -> [Flat] {
         strip(-430, 130, -420, 300, 9, .Water),
     ]
 
-    for i in 2..road.len() {
-        made.push(strip(road[i - 1].X, road[i - 1].Z, road[i].X, road[i].Z, 5, .Road))
+    for i in 2..points.len() {
+        made.push(strip(points[i - 1].X, points[i - 1].Z, points[i].X, points[i].Z, 5, .Road))
     }
 
     made

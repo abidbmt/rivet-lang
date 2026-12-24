@@ -115,7 +115,7 @@ fn moves(fast: Fast) {
     let evening = fast.evening
 
     for man in evening.men {
-        if not man.up() {
+        if not man.on_foot() {
             continue
         }
 
@@ -174,7 +174,7 @@ fn shoots(fast: Fast) {
     let fighting = numbers.fighting
 
     for man in evening.men.copy() {
-        if man.foe == 0 or not man.foe_seen or not man.up() or man.carries != 0 or man.helps != 0 or man.scared > clock {
+        if man.foe == 0 or not man.foe_seen or not man.on_foot() or man.carries != 0 or man.helps != 0 or man.scared > clock {
             continue
         }
 

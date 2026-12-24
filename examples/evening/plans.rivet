@@ -26,7 +26,7 @@ pub fn foes_of(evening: Evening, squad: Squad, about: Vector3, within: number) -
     for (id, known) in squad.known {
         let foe = evening.man(id)
 
-        if foe == nil or not foe.up() {
+        if foe == nil or not foe.on_foot() {
             squad.known.remove(id)
             fell(evening, squad, foe)
         } else if evening.clock - known.seen > numbers.fighting.reckons {
@@ -59,7 +59,7 @@ fn free(man: Trooper) -> bool {
 
 -- Whether an enemy is near enough to stop for. One farther off stops nobody.
 fn pressed(evening: Evening, man: Trooper) -> bool {
-    man.up() and man.fights(evening.clock) and (man.foe_at - man.at).Magnitude < numbers.fighting.stops * METRE
+    man.on_foot() and man.fights(evening.clock) and (man.foe_at - man.at).Magnitude < numbers.fighting.stops * METRE
 }
 
 pub fn contact(evening: Evening, men: [Trooper]) -> bool {
@@ -68,8 +68,8 @@ pub fn contact(evening: Evening, men: [Trooper]) -> bool {
 
 -- Whether so few are left, against so many, that they had better go.
 pub fn too_few(evening: Evening, men: [Trooper], side: Side, at: Vector3, share: number) -> bool {
-    let up = men.count(|man| man.up())
-    let theirs = evening.men.count(|man| man.side != side and man.up() and (man.at - at).Magnitude < 130 * METRE)
+    let up = men.count(|man| man.on_foot())
+    let theirs = evening.men.count(|man| man.side != side and man.on_foot() and (man.at - at).Magnitude < 130 * METRE)
     up <= share or theirs > up * 3
 }
 

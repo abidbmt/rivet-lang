@@ -1,0 +1,44 @@
+meant-brackets.rivet:4:13: error[syntax]: this `(` is never closed
+  4 |     math.max(a, math.min(b, 3)
+    |             ^
+   help: `math.max(a, math.min(b, 3))`
+meant-brackets.rivet:8:18: error[syntax]: this `[` is never closed
+  8 |     let places = [1, 2, 3
+    |                  ^
+   help: `let places = [1, 2, 3]`
+meant-brackets.rivet:17:9: error[syntax]: expected `)` or `,`, found a number
+  17 |         30,
+     |         ^^
+    help: a `,` goes between two values: `20,`
+meant-brackets.rivet:22:14: error[syntax]: this `{` is never closed
+  22 |     if n > 3 {
+     |              ^
+    help: write its `}` on a line of its own after `return 0`
+meant-brackets.rivet:29:14: error[syntax]: this `{` is never closed
+  29 |     if n > 3 {
+     |              ^
+    help: write its `}` before the `else`: `} else {`
+meant-brackets.rivet:37:13: error[syntax]: expected `{`, found the end of the line
+  37 |     if n > 3
+     |             ^
+    help: `if n > 3 {`
+meant-brackets.rivet:44:13: error[syntax]: expected `{`, found the end of the line
+  44 | struct Miner
+     |             ^
+    help: `struct Miner {`
+meant-brackets.rivet:50:16: error[syntax]: this `)` closes nothing
+  50 |     math.abs(n))
+     |                ^
+    help: take it away, or write the `(` it was to close
+meant-brackets.rivet:55:2: error[syntax]: this `}` closes nothing
+  55 | }}
+     |  ^
+    help: take it away
+meant-brackets.rivet:58:13: error[syntax]: a `(` is missing here
+  58 |     math.abs n)
+     |             ^
+    help: `math.abs(n)`
+meant-brackets.rivet:61:30: error[syntax]: this `{` is never closed
+  61 | fn last(miner: Miner) -> int {
+     |                              ^
+    help: write its `}` on a line of its own, after the last line of the block

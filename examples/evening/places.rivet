@@ -71,7 +71,7 @@ pub fn place_for(evening: Evening, ways: Ways, man: Trooper, need: Need, foes: [
     let taken: [Vector3] = []
 
     for other in evening.men {
-        if other.id != man.id and other.up() and (other.place() - need.about).Magnitude < (need.within + 10) * METRE {
+        if other.id != man.id and other.on_foot() and (other.place() - need.about).Magnitude < (need.within + 10) * METRE {
             taken.push(other.place())
         }
     }

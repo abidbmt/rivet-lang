@@ -119,6 +119,6 @@ pub fn fell(evening: Evening, squad: Squad, foe: Trooper?) {
         return
     }
 
-    let mate = evening.of_squad(squad.number).filter(|man| man.player == nil and man.up()).least(|man| (man.at - by.at).Magnitude) ?? return
+    let mate = evening.of_squad(squad.number).filter(|man| man.player == nil and man.on_foot()).least(|man| (man.at - by.at).Magnitude) ?? return
     order(evening, squad, mate, "Good shot, {by.last_name()}!")
 }

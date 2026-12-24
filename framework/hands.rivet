@@ -16,7 +16,9 @@
 -- The model is a folder made of the parts `Carbine` names, and the clips move its 48 joints.
 
 use rivet.effect.{Burst, Effect, Flare, Happening, Scar, show}
+use rivet.metre.{METRE}
 use rivet.rifle.{Arms, Grip, Gun, Rifle, Shooting}
+use rivet.scope.{Scope}
 use rivet.sound.{Gunshot, Recording, load_sounds, play}
 use rivet.spring.{Spring, eased, settled}
 
@@ -89,8 +91,6 @@ client let JOINTS = [
     "R_arm", "R_elbow", "R_wrist", "R_thumb1", "R_thumb2", "R_thumb3", "R_point1", "R_point2", "R_point3",
     "R_middle1", "R_middle2", "R_middle3", "R_palm", "R_ring1", "R_ring2", "R_ring3", "R_pink1", "R_pink2", "R_pink3",
 ]
-
-let METRE = 1 / 0.28        -- studs
 
 -- Frames a second, and numbers a joint has in each: its place, in 4096ths of a stud, and its turn.
 client let FRAMES = 30
@@ -321,6 +321,11 @@ pub struct Hand {
     lay: Vector3? = nil
     drawn: number = os.clock()
 
+    -- The scope, where the gun was drawn for it, and when.
+    scope: Scope = Scope()
+    lies: CFrame = CFrame()
+    looked: number = os.clock()
+
     fn clip_pose(self, arms: Arms) -> [CFrame] {
         let age = arms.since.age()
 
@@ -392,6 +397,7 @@ pub struct Hand {
 
         -- A red dot shows where the gun points, wherever the eye is: it is seen along the gun's own line.
         let there = gun * joints[GUN] * self.rest
+        self.lies = there
         let eye = workspace.CurrentCamera!.CFrame.Position
         let seen: Vector3 = (there * CFrame(how.lens)).PointToObjectSpace(eye)
         let lit = Vector3(seen.X, seen.Y, 0).Magnitude < 0.047
@@ -407,6 +413,19 @@ pub struct Hand {
         self.flash.Face.Picture.ImageTransparency = 1 - math.clamp(bright * 1.5, if loads { 0.02 } else { 0 }, 1)
         self.flash.Light.Enabled = bright > 0.05
         self.flash.Light.Brightness = 2.2 * bright * self.bright
+    }
+
+    -- After `hold_up`, for a rifle that has a scope: `scoped` when it is folded in, and `through` from `at_scope`.
+    fn look_through(self, scoped: bool, through: number, how: Gun) {
+        let dt = math.clamp(os.clock() - self.looked, 0, 0.1)
+        self.looked = os.clock()
+
+        if self.scope.draw(self.lies, how, scoped, through, dt) {
+            -- The flash too: four times nearer it would fill the picture.
+            for part in [self.root, self.dot, self.tube, self.flash] {
+                part.CFrame = CFrame(0, -500, 0)
+            }
+        }
     }
 
     -- The arms between the body and the gun: the elbows come after the hands do.
@@ -429,6 +448,7 @@ pub struct Hand {
         self.root.CFrame = CFrame(0, -500, 0)
         self.dot.CFrame = CFrame(0, -500, 0)
         self.tube.CFrame = CFrame(0, -500, 0)
+        self.scope.put_away()
 
         -- A flash that was lit goes out with the gun.
         self.flash.Face.Enabled = false

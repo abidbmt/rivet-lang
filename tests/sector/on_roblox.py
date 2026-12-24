@@ -24,8 +24,14 @@ workspace:SetAttribute("Run", RUN)
 workspace:SetAttribute("Role", ROLE)
 local count = { read = 0, write = 0, publish = 0, heard = 0, told = 0, failed = 0 }
 local real = game
+-- As Roblox's own is: with methods, and not a table.
+local function a_thing(methods)
+	local thing = newproxy(true)
+	getmetatable(thing).__index = methods
+	return thing
+end
 local function counted(store)
-	return {
+	return a_thing({
 		GetAsync = function(_, ...) count.read += 1; return store:GetAsync(...) end,
 		UpdateAsync = function(_, ...)
 			count.read += 1; count.write += 1
@@ -33,7 +39,7 @@ local function counted(store)
 			if math.random() < 0.1 and not workspace:GetAttribute("Quiet") then count.told += 1; error("504: made up, after it was written", 0) end
 			return table.unpack(got, 1, got.n)
 		end,
-	}
+	})
 end
 local stores = {}
 local services = {

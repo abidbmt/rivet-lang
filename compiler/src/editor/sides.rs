@@ -22,6 +22,8 @@ pub struct Mark {
 /// checker works out the clients' half too, but only for a program with no
 /// mistakes, and an editor asks while there are some.
 pub fn reach(p: &Program) -> Vec<[bool; 2]> {
+    let less = crate::on_client::left_out(p);
+    let runs = [p, less.as_ref().unwrap_or(p)];
     let mut seen = vec![[false, false]; p.fns.len()];
     let mut exprs: Vec<(usize, TExprId)> = Vec::new();
     // What each plain value both sides have is worked out from: a client
@@ -38,7 +40,8 @@ pub fn reach(p: &Program) -> Vec<[bool; 2]> {
                     Side::Both => continue,
                 };
                 seen[*f as usize][side] = true;
-                p.each_expr_in_block(&func.body, &mut |e| exprs.push((side, e)));
+                let body = &runs[side].fns[*f as usize].body;
+                runs[side].each_expr_in_block(body, &mut |e| exprs.push((side, e)));
                 continue;
             }
             TStmt::Let { local, value, .. } => match p.locals[*local as usize].side {
@@ -51,23 +54,24 @@ pub fn reach(p: &Program) -> Vec<[bool; 2]> {
             },
             _ => 0,
         };
-        p.each_expr_in_stmt(s, &mut |e| exprs.push((side, e)));
+        runs[side].each_expr_in_stmt(s, &mut |e| exprs.push((side, e)));
     }
     // What those lines call, and what that calls in turn.
     while let Some((side, e)) = exprs.pop() {
-        match p.expr(e).kind {
+        match runs[side].expr(e).kind {
             TExprKind::Fn(f) => {
                 let func = &p.fns[f as usize];
                 if func.side == Side::Both
                     && func.remote == Remote::No
                     && !std::mem::replace(&mut seen[f as usize][side], true)
                 {
-                    p.each_expr_in_block(&func.body, &mut |e| exprs.push((side, e)));
+                    let body = &runs[side].fns[f as usize].body;
+                    runs[side].each_expr_in_block(body, &mut |e| exprs.push((side, e)));
                 }
             }
             TExprKind::Local(l) if side == 1 => {
                 if let Some(value) = shared.remove(&l) {
-                    p.each_expr(value, &mut |e| exprs.push((1, e)));
+                    runs[1].each_expr(value, &mut |e| exprs.push((1, e)));
                 }
             }
             _ => {}

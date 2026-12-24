@@ -405,7 +405,7 @@ pub struct Placed[T] {
             return
         }
 
-        if deal.comes and not done or deal.goes and done {
+        if (deal.comes and not done) or (deal.goes and done) {
             self.drop()
             return
         }
@@ -1522,7 +1522,7 @@ pub struct World {
         -- A player who left has no bag here any more, and it was this one that was written.
         let now = of(player)
 
-        if not saving.kept or now != nil and now != bag {
+        if not saving.kept or (now != nil and now != bag) {
             return false
         }
 
@@ -1738,6 +1738,11 @@ pub struct World {
     -- The server closes: everything is written, and then others may have the squares.
     fn close(self) {
         self.closing = true
+
+        if not self.store().lasts() {
+            return
+        }
+
         let ends = Moment.now() + CLOSING
 
         for (_, square) in self.squares {
@@ -1758,7 +1763,9 @@ pub struct World {
             await task.wait(0.1)
         }
 
-        let _ = await self.servers(nil)
+        while await self.servers(nil) != "" and Moment.now() < ends {
+            await task.wait(1)
+        }
     }
 }
 

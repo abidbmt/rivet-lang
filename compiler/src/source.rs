@@ -98,6 +98,14 @@ pub fn package_of(name: &str) -> Option<&str> {
     Some(rest.split('/').next().unwrap_or(rest))
 }
 
+/// Whether two files, by their paths in the game, share what is `@private`:
+/// a file and itself, two of the framework, two of one package.
+pub fn together(a: &str, b: &str) -> bool {
+    a == b
+        || crate::framework::owns(a) && crate::framework::owns(b)
+        || package_of(a).is_some() && package_of(a) == package_of(b)
+}
+
 /// A file's name after `use`, by its path in the game.
 pub fn module_of(name: &str) -> String {
     let plain = name.trim_end_matches(".rivet");
@@ -113,6 +121,13 @@ pub fn module_of(name: &str) -> String {
     }
 }
 
+fn line_starts(text: &str) -> Vec<u32> {
+    let ends = text.bytes().enumerate().filter(|(_, b)| *b == b'\n');
+    std::iter::once(0)
+        .chain(ends.map(|(i, _)| i as u32 + 1))
+        .collect()
+}
+
 impl SourceFile {
     /// What adds to Roblox's API while this compiles: its Luau packages, and
     /// the Luau modules of the place its files use (`crate::modules`).
@@ -124,12 +139,7 @@ impl SourceFile {
 
     pub fn new(name: impl Into<String>, text: impl Into<String>) -> SourceFile {
         let text = text.into();
-        let mut line_starts = vec![0];
-        for (i, b) in text.bytes().enumerate() {
-            if b == b'\n' {
-                line_starts.push(i as u32 + 1);
-            }
-        }
+        let line_starts = line_starts(&text);
         let name: String = name.into();
         let module = name.trim_end_matches(".rivet").replace('/', ".");
         SourceFile {
@@ -211,6 +221,18 @@ impl SourceFile {
         let mut file = SourceFile::new(name, text);
         file.parts = parts;
         file
+    }
+
+    /// Puts a part's text back as it was written, where `long` bytes of one
+    /// repaired stand for it (`crate::editor::repair`).
+    pub fn as_written(&mut self, part: usize, long: usize, text: &str) {
+        let from = self.parts[part].start as usize;
+        let mut text = text.to_string();
+        if text.len() < long {
+            text.push('\n');
+        }
+        self.text.replace_range(from..from + long, &text);
+        self.line_starts = line_starts(&self.text);
     }
 
     /// The index of the part, the file, that holds a byte offset.
