@@ -231,6 +231,27 @@ pub const NONZERO: &str = r#"local function rivet_nonzero(n: number, op: string,
 	return n
 end"#;
 
+/// `math.lerp` and `vector.lerp`, as Luau's bytecode works them out. Its
+/// native code multiplies and adds in one rounding
+/// (`CodeGen/src/IrTranslateBuiltins.cpp`, Luau 0.751), where bytecode rounds
+/// twice, so a server and a player's screen would differ in the last digit.
+pub const LERPS: &[(&str, &str, &str)] = &[
+    (
+        "math.lerp",
+        "rivet_lerp",
+        r#"local function rivet_lerp(a: number, b: number, t: number): number
+	return if t == 1 then b else a + (b - a) * t
+end"#,
+    ),
+    (
+        "vector.lerp",
+        "rivet_lerp_vector",
+        r#"local function rivet_lerp_vector(a: vector, b: vector, t: number): vector
+	return if t == 1 then b else a + (b - a) * t
+end"#,
+    ),
+];
+
 /// `math.floor`, `ceil` and `round` give an int, so an infinity or NaN
 /// stops where it would become one. The writer tests the value in place and
 /// calls this only to stop.

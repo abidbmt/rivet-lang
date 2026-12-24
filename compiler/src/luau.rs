@@ -977,6 +977,12 @@ fn write_with(
     if used.iter().any(|&e| checked_division(program, e)) {
         w.lines(crate::runtime::NONZERO);
     }
+    for (path, _, text) in crate::runtime::LERPS {
+        let is = |e: TExprId| matches!(&program.expr(e).kind, TExprKind::Static(p, _) if p == path);
+        if used.iter().any(|&e| is(e)) {
+            w.lines(text);
+        }
+    }
     if used.iter().any(|&e| whole_call(program, e)) {
         w.lines(crate::runtime::WHOLE);
     }
@@ -11663,7 +11669,9 @@ impl Writer<'_> {
             TExprKind::Static(path, args) => {
                 let vs = self.values(args);
                 let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
-                let text = format!("{path}({})", args.join(", "));
+                let own = crate::runtime::LERPS.iter().find(|(p, ..)| p == path);
+                let name = own.map_or(path.as_str(), |(_, name, _)| name);
+                let text = format!("{name}({})", args.join(", "));
                 if self.one_zero.contains(&e) {
                     Val {
                         text: format!("{text} + 0"),
