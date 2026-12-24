@@ -1,0 +1,8 @@
+defaults-without-end.rivet:6:12: error[values]: making `A` here makes another, without end
+  6 |     a: A = A()
+    |            ^^^
+   help: let one have none: `b: B? = nil`
+defaults-without-end.rivet:10:18: error[values]: making `Own` here makes another, without end
+  10 |     next: Own? = Own()
+     |                  ^^^^^
+    help: let one have none: `next: Own? = nil`

@@ -11,7 +11,7 @@ This guide makes one dash, start to finish. [Every part of it](../../framework/a
 First, plain values: what a runner is now, what their player presses, and what others hear.
 
 ```rivet
-use rivet.act.{host, screen_of, Nothing, Packet, Press, Rules, Since, Step, Thing}
+use rivet.act.{host, screen_of, Nothing, Press, Rules, Since, Step, Thing}
 
 let DASH = 0.25    -- seconds
 
@@ -66,7 +66,7 @@ let rules = Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(),
 
 ## The two sides
 
-The client has a `screen`, and the server a `host`. Between them is one remote, `show`, which each game writes the same way. A `Packet` is all one player is told at once: each `Near` that changed, and what they hear.
+The client has a `screen`, and the server a `host`. They send each other what they need by themselves: the keys one way, and the other way what changed in each `Near` and what a player hears.
 
 ```rivet
 client let screen = screen_of(rules, Players.LocalPlayer!, |sound| {
@@ -75,11 +75,7 @@ client let screen = screen_of(rules, Players.LocalPlayer!, |sound| {
     }
 })
 
-client remote fn show(packet: Packet[Near, Nothing, Sound]) {
-    screen.hear(packet)
-}
-
-let runners = host(rules, |player, packet| show(player, packet))
+let runners = host(rules)
 runners.run()
 
 on Players.entered |player, stay| {

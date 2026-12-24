@@ -5,10 +5,10 @@ use rivet.effect.{Burst, Effect, Flare, show, sparks}
 
 -- What each end of a blow looks like, and how far it throws the player's picture.
 
-client let CUT = Effect(matters: .Much, bursts: [Burst(count: 8, size: (0.35, 0), lasts: (0.1, 0.25), speed: (6, 14))])
+client let CUT = Effect(matters: .Much, bursts: [Burst(count: 14, size: (0.7, 0), lasts: (0.12, 0.3), speed: (6, 16), falls: 40, bright: 0.6, front: 1.5)])
 client let BLOCKED = Effect(bursts: [sparks(10)])
 
-client let PARRIED = Effect(matters: .Much, bursts: [sparks(40)], flare: Flare(bright: 5, reach: 18, lasts: 0.12))
+client let PARRIED = Effect(matters: .Much, bursts: [sparks(40)], flare: Flare(color: Color3.fromRGB(255, 244, 230), bright: 2, reach: 11, lasts: 0.12))
 client let CLANKED = Effect(matters: .Little, bursts: [sparks(14)])
 
 client {

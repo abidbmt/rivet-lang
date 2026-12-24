@@ -1,4 +1,5 @@
 use sight.{TILE, TILES, circle, tile_of}
+use look.{drawn}
 use shown.{shown, my_side, step_now}
 
 -- The dark over what a side doesn't see. A client works it out from its own units, so the server never
@@ -76,21 +77,10 @@ client {
     let into = Folder(Name: "Fog", Parent: workspace)
 
     for i in 0..TILES * TILES - 1 {
-        tiles.push(Part(
-            Name: "Fog",
-            Size: Vector3(TILE, 0.1, TILE),
-            Position: Vector3((i % TILES + 0.5) * TILE, 0.06, (i // TILES + 0.5) * TILE),
-            Color: Color3(0, 0, 0),
-            Material: .SmoothPlastic,
-            Transparency: DARK,
-            CastShadow: false,
-            Anchored: true,
-            CanCollide: false,
-            CanQuery: false,
-            CanTouch: false,
-            Parent: into,
-        ))
-
+        let tile = drawn("Fog", Vector3(TILE, 0.1, TILE), Color3(0, 0, 0), into)
+        tile.Position = Vector3((i % TILES + 0.5) * TILE, 0.06, (i // TILES + 0.5) * TILE)
+        tile.Transparency = DARK
+        tiles.push(tile)
         dark.push(1)
         goal.push(1)
     }

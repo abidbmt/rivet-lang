@@ -27,10 +27,9 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [loading.rivet](loading.rivet) | Black, until the soldiers and the gun have their pictures |
 | [told.rivet](told.rivet) | The one line of words on the screen |
 | [arena.rivet](arena.rivet) | The soldiers on the server and on each screen |
-| [wire.rivet](wire.rivet) | A soldier as the server sends it, in few bytes |
 | [keys.rivet](keys.rivet) | The controls |
 | [view.rivet](view.rivet) | The camera at the soldier's eye, and what the hands ask for |
-| [others.rivet](others.rivet), [far.rivet](far.rivet) | The other soldiers on the screen. Who is near is worked out by themselves, in at most 1.5 ms a frame |
+| [others.rivet](others.rivet), [far.rivet](far.rivet) | The other soldiers on the screen. Who is near is worked out by themselves, in at most 1.5 ms a frame. Whoever is far away waits until a move could be seen |
 | [steps.rivet](steps.rivet) | Who is far away takes a step from a row that all share: each way of going is walked once, by the same rules as a near soldier, and kept as 32 poses |
 | [pose.rivet](pose.rivet), [skeleton.rivet](skeleton.rivet) | How a soldier's body stands, from what everybody is told of them |
 | [feet.rivet](feet.rivet), [arms.rivet](arms.rivet), [fall.rivet](fall.rivet) | Where the feet step, what the left hand does in a reload, and how a body falls. No recorded movement plays |

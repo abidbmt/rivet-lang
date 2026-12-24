@@ -1,0 +1,123 @@
+use map.{base_of}
+use play.{command}
+use sides.{Side}
+use sight.{sees}
+use units.{Unit, everyone}
+
+-- What a player gains in the depot whose machine lies, beside an honest one.
+
+-- Each run is another battle.
+let RUN = 1
+
+fn men_of(side: Side) -> [int] {
+    let men: [int] = []
+
+    for unit in Unit {
+        if unit.side == side {
+            men.push(unit.id)
+        }
+    }
+
+    men
+}
+
+------------------------------------------------------------------------
+-- What isn't hers
+------------------------------------------------------------------------
+
+test("orders: another's units, and somebody she doesn't see") {
+    let ana = await join("Ana")
+    let _ = await join("Bo")
+    await task.wait(0.5)
+    let his = men_of(.East)
+    let mine = men_of(.West)
+    let to = base_of(.West) + Vector3(0, 0, 150)
+    command(ana, his, .Walk(to), false)
+    command(ana, his, .Stop, true)
+    var obey = 0
+
+    for id in his {
+        if everyone[id]!.task != nil {
+            obey += 1
+        }
+    }
+
+    -- Each of his that she doesn't see, a few a second.
+    var chased = 0
+    var asked = 0
+
+    for id in his {
+        if sees(.West, everyone[id]!.at) or asked == 40 {
+            continue
+        }
+
+        asked += 1
+        command(ana, [mine[1]], .Attack(id), false)
+
+        if everyone[mine[1]]!.task != nil {
+            chased += 1
+        }
+
+        await task.wait(0.06)
+    }
+
+    -- Off the map, in the air, and nowhere.
+    var astray = 0
+
+    for at in [Vector3(1e9, 0, 0), Vector3(200, 50, 200), Vector3(0 / 0, 0, 100), Vector3(math.huge, 0, math.huge)] {
+        command(ana, [mine[2]], .Walk(at), false)
+
+        if everyone[mine[2]]!.task != nil {
+            astray += 1
+        }
+
+        await task.wait(0.06)
+    }
+
+    print("+ orders that were obeyed: to_his {obey}, at_unseen {chased}, off_the_map {astray}")
+    expect(obey + chased + astray == 0)
+}
+
+------------------------------------------------------------------------
+-- A flood of orders
+------------------------------------------------------------------------
+
+-- So many orders a second to everybody of hers.
+client remote fn flood(units: [int], each: number, queued: bool, seconds: number) {
+    for turn in 1..math.round(seconds / each) {
+        let to = if turn % 2 == 0 { Vector3(200, 0, 200) } else { Vector3(820, 0, 820) }
+        command(units, .Walk(to), queued)
+        await task.wait(each)
+    }
+}
+
+fn heavy(ana: Player, name: string, each: number, queued: bool, seconds: number) {
+    let mine = men_of(.West)
+    flood(ana, mine, each, queued, seconds)
+    await task.wait(seconds + 0.5)
+    var waits = 0
+
+    for id in mine {
+        waits += (everyone[id] ?? continue).later.len()
+    }
+
+    print("+ {name}: seconds {seconds}, waiting {waits}")
+}
+
+test("flood: an honest player gives two orders a second") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+    await heavy(ana, "two orders a second", 0.5, false, 10)
+}
+
+test("flood: twenty orders a second to all") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+    await heavy(ana, "twenty orders a second", 0.05, false, 10)
+}
+
+test("flood: twenty orders a second, one after the other") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+    await heavy(ana, "twenty orders a second, queued", 0.05, true, 10)
+}

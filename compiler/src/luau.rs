@@ -25,6 +25,7 @@ mod entities;
 pub mod exports;
 mod hides;
 pub mod limits;
+mod sending;
 mod top;
 pub(crate) mod wire;
 
@@ -754,6 +755,7 @@ fn write_with(
         native: native_fns(program),
         bounds: crate::ranges::int_fields(program),
         unsent: HashMap::new(),
+        sends: false,
         fuses: HashMap::new(),
         fuse: None,
         hears: HashMap::new(),
@@ -1014,13 +1016,29 @@ fn write_with(
             w.lines(text);
         }
     }
-    let made: BTreeSet<StructId> = used
+    let used_static = |name: &str| {
+        used.iter()
+            .any(|&e| matches!(&program.expr(e).kind, TExprKind::Static(path, _) if path == name))
+    };
+    let mut made: BTreeSet<StructId> = used
         .iter()
         .filter_map(|&e| match program.expr(e).kind {
             TExprKind::NewStruct(s, _) if program.structs[s as usize].value => Some(s),
             _ => None,
         })
         .collect();
+    // A `Sending` makes those it reads: no remote carries one.
+    let reads: BTreeSet<StructId> = if used_static("rivet_sends") {
+        let carried = program.carried.keys();
+        let structs = carried.filter_map(|&ty| match *program.types.get(ty) {
+            Ty::Struct(s, _) if program.structs[s as usize].value => Some(s),
+            _ => None,
+        });
+        structs.collect()
+    } else {
+        BTreeSet::new()
+    };
+    made.extend(&reads);
     if !made.is_empty() {
         let used_set: HashSet<TExprId> = used.iter().copied().collect();
         let once: Vec<&(String, Vec<TExprId>)> = once
@@ -1033,11 +1051,12 @@ fn write_with(
         w.lines(crate::runtime::VALUE_POOL);
         for &s in &made {
             // Made where code runs often: native, as the code there is.
-            let native = used.iter().any(|&e| {
-                matches!(program.expr(e).kind, TExprKind::NewStruct(x, _) if x == s)
-                    && hot.contains(&e)
-                    && !made_once.contains(&e)
-            });
+            let native = reads.contains(&s)
+                || used.iter().any(|&e| {
+                    matches!(program.expr(e).kind, TExprKind::NewStruct(x, _) if x == s)
+                        && hot.contains(&e)
+                        && !made_once.contains(&e)
+                });
             w.lines(&value_pool(program, s, native));
         }
         for (name, es) in once {
@@ -1231,10 +1250,7 @@ fn write_with(
     }
     // `let glow = Highlight(...) until round`: an Instance tied, to a
     // `Lifetime` or to another Instance, in a table that destroys it.
-    let used_static = |name: &str| {
-        used.iter()
-            .any(|&e| matches!(&program.expr(e).kind, TExprKind::Static(path, _) if path == name))
-    };
+    w.sends = used_static("rivet_sends");
     let until = uses_until(program, &body)
         || used_static("rivet_until")
         || !followed.is_empty()
@@ -1608,12 +1624,15 @@ fn write_with(
         .inputs
         .iter()
         .any(|d| program.structs[d.sid as usize].input == Some(Side::Server));
-    if (!remotes.is_empty() || heard) && !testing && !story {
+    if (!remotes.is_empty() || heard) && !testing {
         w.note_unsent();
         w.fuses = w.plan_fuses(&remotes);
         w.hears = w.plan_hears(&remotes);
         w.remotes(&remotes);
         w.wire(&remotes);
+    } else if w.sends {
+        w.note_unsent();
+        w.wire(&[]);
     }
     if !program.inputs.is_empty() && !testing {
         w.inputs();
@@ -3792,6 +3811,8 @@ struct Writer<'a> {
     /// What each field that no remote sends holds on the other side: its
     /// default, by its struct and its name.
     unsent: HashMap<(StructId, String), String>,
+    /// Whether this side's code reads a `Sending`.
+    sends: bool,
     /// The client remotes whose own function reads the buffer
     /// (`wire::Fuse`), by function.
     fuses: HashMap<FnId, wire::Fuse>,
@@ -4275,12 +4296,7 @@ impl Writer<'_> {
         let vr = defs
             .iter()
             .any(|d| d.actions.iter().any(|a| a.vr.is_some()));
-        // A story's screen has its buttons, and no server hears them.
-        let posed = if self.story {
-            Vec::new()
-        } else {
-            self.pose_structs()
-        };
+        let posed = self.pose_structs();
         self.lines(&crate::runtime::input_client(vr, !posed.is_empty()));
         let aims = |d: &InputDef| d.actions.iter().any(|a| a.kind == ActionKind::Aim);
         if defs.iter().any(aims) {
@@ -4293,7 +4309,7 @@ impl Writer<'_> {
         for d in &defs {
             let def = &self.p.structs[d.sid as usize];
             let name = def.name.clone();
-            let server = def.input == Some(Side::Server) && !self.story;
+            let server = def.input == Some(Side::Server);
             let sends_poses = posed.contains(&name);
             // Its heads and hands first, so a press sends where they are.
             if poses(d) {
@@ -6222,17 +6238,18 @@ impl Writer<'_> {
         });
         self.line(&format!("for {name} = 1, {m} do"));
         self.indent += 1;
-        let cond = match body.tail {
-            _ if let Some(f) = &asked => format!("{f}({name})"),
-            Some(t) if body.stmts.is_empty() && !self.needs_stmts(t) => self.value(t).text,
+        match body.tail {
+            _ if let Some(f) = &asked => self.line(&format!("if {f}({name}) then")),
+            Some(t) if body.stmts.is_empty() && !self.needs_stmts(t) => {
+                self.written_there(t, |c| format!("if {c} then"));
+            }
             _ => {
                 let k = self.temp();
                 self.line(&format!("local {k}"));
                 self.fn_block(body, &Tail::Assign(k.clone()));
-                k
+                self.line(&format!("if {k} then"));
             }
-        };
-        self.line(&format!("if {cond} then"));
+        }
         self.indent += 1;
         self.line(&format!("{n} += 1"));
         for k in &keys {
@@ -10653,6 +10670,16 @@ impl Writer<'_> {
         v
     }
 
+    /// What a function written in place gives, in the line `text` makes
+    /// with it: a line of the function's, which a stop in it names.
+    fn written_there(&mut self, body: TExprId, text: impl FnOnce(&str) -> String) {
+        let outer = self.at;
+        self.at = self.rivet_line(body);
+        let v = self.value(body);
+        self.line(&text(&v.text));
+        self.at = outer;
+    }
+
     /// `list.retain(keep)`: the kept values move down in order, and the
     /// places left over are cleared. A function value written in place is
     /// written into the loop.
@@ -10696,8 +10723,7 @@ impl Writer<'_> {
             Some((param, body)) => {
                 let pn = self.names[param as usize].clone();
                 self.line(&format!("local {pn} = {l}[{i}]"));
-                let c = self.value(body);
-                self.line(&format!("if {} then", c.text));
+                self.written_there(body, |c| format!("if {c} then"));
                 pn
             }
             None => {
@@ -10774,13 +10800,16 @@ impl Writer<'_> {
         };
         self.line(&format!("for {i}, {head} in {l} do"));
         self.indent += 1;
-        let c = match inline {
-            Some((_, body)) => self.value(body),
-            None => Val::atom(format!("{call}({item})")),
+        let line = |c: &str| match which {
+            ListFn::Map => format!("{out}[{i}] = {c}"),
+            _ => format!("if {c} then"),
         };
+        match inline {
+            Some((_, body)) => self.written_there(body, line),
+            None => self.line(&line(&format!("{call}({item})"))),
+        }
         match which {
             ListFn::Find => {
-                self.line(&format!("if {} then", c.text));
                 self.indent += 1;
                 self.line(&format!("{out} = {item}"));
                 self.line("break");
@@ -10788,14 +10817,13 @@ impl Writer<'_> {
                 self.line("end");
             }
             ListFn::Filter => {
-                self.line(&format!("if {} then", c.text));
                 self.indent += 1;
                 self.line(&format!("{n} += 1"));
                 self.line(&format!("{out}[{n}] = {item}"));
                 self.indent -= 1;
                 self.line("end");
             }
-            ListFn::Map => self.line(&format!("{out}[{i}] = {}", c.text)),
+            ListFn::Map => {}
         }
         self.indent -= 1;
         self.line("end");

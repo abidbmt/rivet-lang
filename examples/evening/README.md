@@ -35,7 +35,7 @@ Whoever is within 60 metres hears a player's own voice from that character's mou
 - **The truck** waits at the camp. It leaves 45 seconds after the first got in, or full, drives along the road to where the squad is, and comes back for the next, or with the wounded for the doctor.
 - **The next in line** leads at once, and knows none of the orders. They ask the officer for them.
 - **The dead player** sees black, a name, a place, a cause and from where the shot came, and is a recruit at the camp 8 seconds later, with another name and an empty map.
-- Whoever leaves the game leaves their body in it until its clock has ended. The rules and the records are the ones tried 6,000 times in the trial of a life.
+- Whoever leaves the game leaves their body in it until its clock has ended, and is in it again when they come back. A life is saved by Rivet, on one server at a time, and nobody is told of a death before the store has it.
 
 ## Forty against a hundred
 
@@ -52,7 +52,7 @@ Two and a half men of theirs for each seat of ours hold the five places. They gi
 | 95 of 100 steps under | 3.3 ms |
 | The longest of 600 | 4.3 ms |
 
-A step has 16.7 ms. Sending to forty players isn't in it, since a test on Roblox has none. Off Roblox each player is sent 7 KB a second at the camp and 52 KB in a fight of 76 men.
+A step has 16.7 ms. Sending to forty players isn't in it, since a test on Roblox has none. Off Roblox each player is sent about 2 KB a second at the camp. In a fight of 76 men it was 52 KB while every change was sent whole, and it is not counted again yet.
 
 An evening can also be played in fast time ([fast.rivet](fast.rivet)): the same rules, walls and minds with dice for the bullets, ninety minutes in some fifteen seconds. The dice are set so that an attack and a defence come out as they do with real bullets.
 
@@ -89,7 +89,8 @@ A rifleman's ninety minutes, on average: 55 fighting, 22 waiting, 9 walking, 1 r
 | [carers.rivet](carers.rivet) | What programs do for them, and when the truck drives |
 | [truck.rivet](truck.rivet), [evening_clock.rivet](evening_clock.rivet) | Where the truck is, which follows from when it left: nobody has to be told of it as it drives |
 | [near_me.rivet](near_me.rivet), [death.rivet](death.rivet) | What a player can do for whoever lies near, and what they see at the end |
-| [kept.rivet](kept.rivet) | The only file that knows how a player's life is kept. Behind it, from the trial: [life.rivet](life.rivet), [keeper.rivet](keeper.rivet), [papers.rivet](papers.rivet), [shelf.rivet](shelf.rivet), [rolls.rivet](rolls.rivet) |
+| [kept.rivet](kept.rivet), [life.rivet](life.rivet) | How a player's life is kept: `saved struct Person`, and a body that stays when its player leaves. A life's own rules |
+| [lived.rivet](lived.rivet) | What stays of a life when lines are lost, the store fails and servers end, as tests |
 | [north.rivet](north.rivet) | The other side: where it is, when it gives up, and when it comes again |
 | [eyes.rivet](eyes.rivet), [fighters.rivet](fighters.rivet), [aimers.rivet](aimers.rivet) | What a program sees, where it takes cover, and what its hands do with the gun |
 | [voice.rivet](voice.rivet) | Whose voice is heard where, and the radio |
@@ -102,7 +103,7 @@ A rifleman's ninety minutes, on average: 55 fighting, 22 waiting, 9 walking, 1 r
 | [arms.rivet](arms.rivet) | The gun of whoever has no player, without the springs only a screen shows |
 | [played.rivet](played.rivet), [cared.rivet](cared.rivet), [fights.rivet](fights.rivet) | The tests |
 
-The rest is the farm's, copied: the soldier and how he walks, the gun, the bullets, the view, the sounds. What both keep goes to the framework later: `wire`, `walk`, `hold`, `body`, `rounds`, `field`'s boxes, `sounds`.
+The rest is the farm's, copied: the soldier and how he walks, the gun, the bullets, the view, the sounds. What both keep goes to the framework later: `walk`, `hold`, `body`, `rounds`, `field`'s boxes, `sounds`.
 
 ## Whose work is in it
 

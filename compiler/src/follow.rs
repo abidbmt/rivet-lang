@@ -87,7 +87,7 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
             mk.extend(type_keys(p, ty));
         }
     }
-    let mk = &mk;
+    let mk = &Sent::new(p, mk);
 
     // What each function changes and reads, through what it calls. A
     // function's own names are new on each call, so a caller follows none of
@@ -759,7 +759,7 @@ fn outside_keys(mut t: Touch, top: &HashSet<LocalId>) -> Touch {
 /// own item, which is compared instead.
 struct Made_<'a> {
     p: &'a Program,
-    mk: &'a BTreeSet<ShowKey>,
+    mk: &'a Sent,
     item: LocalId,
 }
 
@@ -779,10 +779,8 @@ impl Made_<'_> {
 
     fn expr(&self, e: TExprId, t: &mut Touch) {
         let p = self.p;
-        if !self.through_item(e)
-            && let Some(k) = read_key(p, self.mk, e)
-        {
-            t.keys.insert(k);
+        if !self.through_item(e) {
+            t.keys.extend(read_keys(p, self.mk, e));
         }
         match &p.expr(e).kind {
             TExprKind::Fn(g) => {
@@ -822,9 +820,8 @@ impl Made_<'_> {
                 // thread runs.
                 TStmt::On { .. } | TStmt::After { .. } | TStmt::Spawn { .. } => {}
                 TStmt::Each { list, .. } => {
-                    let k = each_key(self.p, *list);
-                    if self.mk.contains(&k) && !self.through_item(*list) {
-                        t.keys.insert(k);
+                    if !self.through_item(*list) {
+                        t.keys.extend(each_keys(self.p, self.mk, *list));
                     }
                     for inner in stmt_blocks(s) {
                         self.block(inner, t);
@@ -1124,56 +1121,127 @@ fn resolve(t: &Touch, by_fn: &[Touch]) -> Touch {
     out
 }
 
-/// The key a name, field, list or map read gives, if a write can change it.
-fn read_key(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<ShowKey> {
+/// What players are sent, and what each player has: the keys whose changes
+/// are told.
+struct Sent {
+    keys: BTreeSet<ShowKey>,
+    /// Each list, map or set some code changes that is surely none of these,
+    /// though it may have the type of one.
+    others: HashSet<TExprId>,
+}
+
+impl Sent {
+    fn new(p: &Program, keys: BTreeSet<ShowKey>) -> Sent {
+        let table = |k: &ShowKey| matches!(k, ShowKey::List(_) | ShowKey::Map(_));
+        if !keys.iter().any(table) {
+            return Sent {
+                keys,
+                others: HashSet::new(),
+            };
+        }
+        let made = made::Made::new(p);
+        let mut held: BTreeSet<TExprId> = made.cases().collect();
+        for &(l, _) in &p.synced {
+            held.extend(made.local(l));
+        }
+        for k in &keys {
+            if let ShowKey::Field(s, f) = k {
+                held.extend(made.field(*s, f));
+            }
+        }
+        let others = made.spared(&held);
+        Sent { keys, others }
+    }
+
+    fn contains(&self, k: &ShowKey) -> bool {
+        self.keys.contains(k)
+    }
+}
+
+/// The keys a change in the list, map or set `table` changes.
+fn table_keys(p: &Program, mk: &Sent, table: TExprId) -> Vec<ShowKey> {
+    if mk.others.contains(&table) {
+        return Vec::new();
+    }
+    if is_table(p, table) {
+        return known(p, mk, table_key(p, table));
+    }
+    // An `any` may be a list, a map or a set of any type.
+    let is_of = |k: &&ShowKey| matches!(k, ShowKey::List(_) | ShowKey::Map(_));
+    mk.keys.iter().filter(is_of).cloned().collect()
+}
+
+/// The keys followed that a read of `k` is of: a list, map or set also under
+/// the other types it may be known by, as in a generic function.
+fn known(p: &Program, mk: &Sent, k: ShowKey) -> Vec<ShowKey> {
+    let all: Vec<ShowKey> = match k {
+        ShowKey::List(ty) => p.types.known_by(ty).map(ShowKey::List).collect(),
+        ShowKey::Map(ty) => p.types.known_by(ty).map(ShowKey::Map).collect(),
+        k => vec![k],
+    };
+    all.into_iter().filter(|k| mk.contains(k)).collect()
+}
+
+/// The keys a name, field, list or map read gives, if a write can change it.
+fn read_keys(p: &Program, mk: &Sent, e: TExprId) -> Vec<ShowKey> {
     let k = match &p.expr(e).kind {
         TExprKind::Local(l) => {
             let local = &p.locals[*l as usize];
-            return (local.mutable && local.made == Made::No).then_some(ShowKey::Local(*l));
+            let follows = local.mutable && local.made == Made::No;
+            return follows.then_some(ShowKey::Local(*l)).into_iter().collect();
         }
         TExprKind::Field(o, f) => match p.types.get(p.expr(*o).ty) {
             Ty::Struct(s, _) | Ty::Entity(s) => ShowKey::Field(*s, f.clone()),
             _ => match &p.expr(*o).kind {
                 TExprKind::Service(service) if !holds_instance(p, p.expr(e).ty) => {
-                    return Some(ShowKey::Prop(service.clone(), f.clone()));
+                    return vec![ShowKey::Prop(service.clone(), f.clone())];
                 }
-                _ => return heard::key(p, *o, f),
+                _ => return heard::key(p, *o, f).into_iter().collect(),
             },
         },
-        TExprKind::ListIndex(l, _) | TExprKind::ListLen(l) | TExprKind::Join(l, _) => {
-            ShowKey::List(p.expr(*l).ty)
-        }
-        TExprKind::Index(m, _) | TExprKind::MapLen(m) | TExprKind::MapEmpty(m, _) => {
-            ShowKey::Map(p.expr(*m).ty)
-        }
+        TExprKind::ListIndex(t, _)
+        | TExprKind::ListLen(t)
+        | TExprKind::Join(t, _)
+        | TExprKind::ListFn(_, t, _)
+        | TExprKind::Contains(t, _)
+        | TExprKind::NewSet(t)
+        | TExprKind::Index(t, _)
+        | TExprKind::MapLen(t)
+        | TExprKind::MapEmpty(t, _) => table_key(p, *t),
         // Any side, or Studio, may change these: each is seen through its
         // signal.
         TExprKind::Attr(_, s, i) | TExprKind::AttrWait(_, s, i) => {
-            return Some(ShowKey::Attr(*s, *i));
+            return vec![ShowKey::Attr(*s, *i)];
         }
-        TExprKind::Tagged(s) => return Some(ShowKey::Tagged(*s)),
+        TExprKind::Tagged(s) => return vec![ShowKey::Tagged(*s)],
         // Roblox changes these, and says so through a signal.
-        TExprKind::InputState(s, i) => return Some(ShowKey::Input(*s, *i)),
+        TExprKind::InputState(s, i) => return vec![ShowKey::Input(*s, *i)],
         // The clock moves every frame.
-        TExprKind::Static(path, _) if path == "rivet_now" => return Some(ShowKey::Clock),
-        _ => return None,
+        TExprKind::Static(path, _) if path == "rivet_now" => return vec![ShowKey::Clock],
+        // `sub`, `table.concat` and Roblox read what they are given.
+        TExprKind::Static(_, args)
+        | TExprKind::Method(_, _, args)
+        | TExprKind::Builtin(_, args) => {
+            let tables = args.iter().filter(|&&a| is_table(p, a));
+            return tables
+                .flat_map(|&a| known(p, mk, table_key(p, a)))
+                .collect();
+        }
+        _ => return Vec::new(),
     };
-    mk.contains(&k).then_some(k)
+    known(p, mk, k)
 }
 
 /// Whether a read counts: the key it gives, and where.
 type Counts<'a> = &'a dyn Fn(&ShowKey, TExprId) -> bool;
 
-fn reads_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
+fn reads_expr(p: &Program, mk: &Sent, e: TExprId, t: &mut Touch) {
     reads_of(p, mk, &|_, _| true, e, t);
 }
 
-fn reads_of(p: &Program, mk: &BTreeSet<ShowKey>, counts: Counts, e: TExprId, t: &mut Touch) {
-    if let Some(k) = read_key(p, mk, e)
-        && counts(&k, e)
-    {
-        t.keys.insert(k);
-    }
+fn reads_of(p: &Program, mk: &Sent, counts: Counts, e: TExprId, t: &mut Touch) {
+    let keys = read_keys(p, mk, e);
+    t.keys.extend(keys.into_iter().filter(|k| counts(k, e)));
     if let TExprKind::Fn(g) = p.expr(e).kind {
         t.calls.insert(g);
     }
@@ -1198,30 +1266,38 @@ fn reads_of(p: &Program, mk: &BTreeSet<ShowKey>, counts: Counts, e: TExprId, t: 
 }
 
 /// What a `for` reads as it goes: a list's items, or a map's entries.
-fn each_key(p: &Program, list: TExprId) -> ShowKey {
-    let ty = p.expr(list).ty;
+fn each_keys(p: &Program, mk: &Sent, list: TExprId) -> Vec<ShowKey> {
+    known(p, mk, table_key(p, list))
+}
+
+fn is_table(p: &Program, e: TExprId) -> bool {
+    let ty = p.types.get(p.expr(e).ty);
+    matches!(ty, Ty::List(_) | Ty::Map(..) | Ty::Set(_))
+}
+
+/// The key of what is in a list, map or set.
+fn table_key(p: &Program, table: TExprId) -> ShowKey {
+    let ty = p.expr(table).ty;
     match p.types.get(ty) {
         Ty::Map(..) | Ty::Set(_) => ShowKey::Map(ty),
         _ => ShowKey::List(ty),
     }
 }
 
-fn reads_block(p: &Program, mk: &BTreeSet<ShowKey>, b: &Block) -> Touch {
+fn reads_block(p: &Program, mk: &Sent, b: &Block) -> Touch {
     let mut t = Touch::default();
     reads_in(p, mk, &|_, _| true, b, &mut t);
     t
 }
 
-fn reads_in(p: &Program, mk: &BTreeSet<ShowKey>, counts: Counts, b: &Block, t: &mut Touch) {
+fn reads_in(p: &Program, mk: &Sent, counts: Counts, b: &Block, t: &mut Touch) {
     for s in &b.stmts {
         for e in crate::effects::stmt_roots(s) {
             reads_of(p, mk, counts, e, t);
         }
         if let TStmt::Each { list, .. } = s {
-            let k = each_key(p, *list);
-            if mk.contains(&k) && counts(&k, *list) {
-                t.keys.insert(k);
-            }
+            let keys = each_keys(p, mk, *list);
+            t.keys.extend(keys.into_iter().filter(|k| counts(k, *list)));
         }
         for inner in stmt_blocks(s) {
             reads_in(p, mk, counts, inner, t);
@@ -1266,8 +1342,8 @@ fn chain_var(p: &Program, mut e: TExprId) -> Option<LocalId> {
 
 /// What a write into `target` changes besides its own key: the `var` it is
 /// reached from.
-fn with_chain(p: &Program, own: Option<ShowKey>, target: TExprId) -> Vec<ShowKey> {
-    let mut out: Vec<ShowKey> = own.into_iter().collect();
+fn with_chain(p: &Program, own: Vec<ShowKey>, target: TExprId) -> Vec<ShowKey> {
+    let mut out = own;
     if let Some(v) = chain_var(p, target) {
         out.push(ShowKey::Local(v));
     }
@@ -1275,12 +1351,7 @@ fn with_chain(p: &Program, own: Option<ShowKey>, target: TExprId) -> Vec<ShowKey
 }
 
 /// The keys an assignment changes, and the object it writes into.
-fn place_keys(
-    p: &Program,
-    mk: &BTreeSet<ShowKey>,
-    place: &Place,
-) -> (Vec<ShowKey>, Option<TExprId>) {
-    let typed = |k: ShowKey| mk.contains(&k).then_some(k);
+fn place_keys(p: &Program, mk: &Sent, place: &Place) -> (Vec<ShowKey>, Option<TExprId>) {
     match place {
         Place::Local(l) => {
             let local = &p.locals[*l as usize];
@@ -1289,48 +1360,51 @@ fn place_keys(
         }
         Place::Field(o, f) => {
             let own = match p.types.get(p.expr(*o).ty) {
-                Ty::Struct(s, _) | Ty::Entity(s) => typed(ShowKey::Field(*s, f.clone())),
+                Ty::Struct(s, _) | Ty::Entity(s) => known(p, mk, ShowKey::Field(*s, f.clone())),
                 // An Instance tells itself.
                 _ if p.types.class_of(p.expr(*o).ty).is_some() => return (Vec::new(), None),
-                _ => None,
+                _ => Vec::new(),
             };
             (with_chain(p, own, *o), Some(*o))
         }
-        Place::Index(m, _) => (
-            with_chain(p, typed(ShowKey::Map(p.expr(*m).ty)), *m),
-            Some(*m),
-        ),
-        Place::ListIndex(l, _) => (
-            with_chain(p, typed(ShowKey::List(p.expr(*l).ty)), *l),
-            Some(*l),
-        ),
+        Place::Index(m, _) => (with_chain(p, table_keys(p, mk, *m), *m), Some(*m)),
+        Place::ListIndex(l, _) => (with_chain(p, table_keys(p, mk, *l), *l), Some(*l)),
     }
 }
 
-/// The list or map an expression changes, if it changes one.
-fn changed(p: &Program, e: TExprId) -> Option<(ShowKey, TExprId)> {
+/// The lists, maps and sets an expression changes: the one it is a change of,
+/// and each one a Luau package's code is given.
+fn changed(p: &Program, e: TExprId) -> Vec<TExprId> {
+    let may = |t: &TExprId| {
+        is_table(p, *t) || matches!(p.types.get(p.expr(*t).ty), Ty::Any | Ty::Param(_))
+    };
+    let tables = |given: &[TExprId]| given.iter().copied().filter(may).collect();
     match &p.expr(e).kind {
-        TExprKind::Clear(m) if matches!(p.types.get(p.expr(*m).ty), Ty::Map(..) | Ty::Set(_)) => {
-            Some((ShowKey::Map(p.expr(*m).ty), *m))
-        }
         TExprKind::Push(l, _)
         | TExprKind::Clear(l)
         | TExprKind::Retain(l, _)
         | TExprKind::Sort(l, _)
         | TExprKind::ListRemove(l, _)
-        | TExprKind::Pop(l) => Some((ShowKey::List(p.expr(*l).ty), *l)),
-        TExprKind::Remove(m, _) | TExprKind::SetAdd(m, _) => {
-            Some((ShowKey::Map(p.expr(*m).ty), *m))
+        | TExprKind::Pop(l)
+        | TExprKind::Remove(l, _)
+        | TExprKind::SetAdd(l, _) => vec![*l],
+        TExprKind::Static(_, args) | TExprKind::Method(_, _, args)
+            if crate::effects::in_package(p, e) =>
+        {
+            tables(args)
         }
-        _ => None,
+        _ => tables(crate::effects::changes_given(p, e).as_slice()),
     }
 }
 
-/// The keys a list or map change changes, and the list or map.
-fn change_keys(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<(Vec<ShowKey>, TExprId)> {
-    let (k, target) = changed(p, e)?;
-    let own = mk.contains(&k).then_some(k);
-    Some((with_chain(p, own, target), target))
+/// The keys a list or map change changes, and the lists or maps.
+fn change_keys(p: &Program, mk: &Sent, e: TExprId) -> (Vec<ShowKey>, Vec<TExprId>) {
+    let targets = changed(p, e);
+    let keys = targets
+        .iter()
+        .flat_map(|&t| with_chain(p, table_keys(p, mk, t), t))
+        .collect();
+    (keys, targets)
 }
 
 /// A named function's parameter: what a call through it changes is counted
@@ -1357,10 +1431,8 @@ fn life_keys(p: &Program, s: StructId) -> Vec<ShowKey> {
         .collect()
 }
 
-fn writes_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
-    if let Some((ks, _)) = change_keys(p, mk, e) {
-        t.keys.extend(ks);
-    }
+fn writes_expr(p: &Program, mk: &Sent, e: TExprId, t: &mut Touch) {
+    t.keys.extend(change_keys(p, mk, e).0);
     match &p.expr(e).kind {
         TExprKind::Call(f, _) => match p.expr(*f).kind {
             TExprKind::Fn(g) if p.fns[g as usize].remote == Remote::No => {
@@ -1418,8 +1490,8 @@ fn writes_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
         | TExprKind::ListFn(..)
         | TExprKind::Error => {}
         // What these change is Roblox's or the runtime's, which no screen
-        // follows, or is counted where the function they run is written; what
-        // handlers change while they wait, in the handlers.
+        // follows, or is counted by `changed` or where the function they run
+        // is written; what handlers change while they wait, in the handlers.
         TExprKind::Method(..)
         | TExprKind::Static(..)
         | TExprKind::Builtin(..)
@@ -1464,7 +1536,7 @@ fn writes_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
     }
 }
 
-fn writes_block(p: &Program, mk: &BTreeSet<ShowKey>, b: &Block) -> Touch {
+fn writes_block(p: &Program, mk: &Sent, b: &Block) -> Touch {
     let mut t = Touch::default();
     for s in &b.stmts {
         for e in crate::effects::stmt_roots(s) {
@@ -1632,7 +1704,7 @@ fn each_write(p: &Program, b: &Block, f: &mut dyn FnMut(TExprId, Span)) {
                 Place::Field(o, _) | Place::Index(o, _) | Place::ListIndex(o, _) => f(*o, *span),
             },
             TStmt::Expr { expr, span } => {
-                if let Some((_, target)) = changed(p, *expr) {
+                for target in changed(p, *expr) {
                     f(target, *span);
                 }
             }
@@ -1705,12 +1777,22 @@ struct Mark<'a> {
     index: &'a HashMap<ShowKey, u32>,
     held: &'a [(StructId, BTreeSet<ShowKey>)],
     synced: &'a [(LocalId, BTreeSet<ShowKey>)],
-    mk: &'a BTreeSet<ShowKey>,
+    mk: &'a Sent,
     /// Each set a kept row joins, with each field its rows set by themselves.
     patch_fields: &'a HashSet<(u32, String)>,
     /// The `var`s a statement, loop or last line changes through another
     /// name, by [`held::id_of`].
     told: &'a HashMap<TExprId, Vec<u32>>,
+}
+
+/// What some code changes that a screen follows or a client is sent.
+#[derive(Default)]
+struct Changed {
+    keys: Vec<ShowKey>,
+    /// The object, list or map changed, when it is only one.
+    target: Option<TExprId>,
+    /// The sets of what follows a `var` changed through another name.
+    told: Vec<u32>,
 }
 
 impl Mark<'_> {
@@ -1729,159 +1811,310 @@ impl Mark<'_> {
                 | TStmt::Defer { body, .. } => self.block(p, body),
                 _ => {}
             }
-            let (keys, target, span) = match &s {
-                TStmt::Assign { place, span, .. } => {
-                    let (k, t) = place_keys(p, self.mk, place);
-                    (k, t, *span)
-                }
-                TStmt::Expr { expr, span }
-                    if let TExprKind::PlayerReset(sid) = p.expr(*expr).kind =>
-                {
-                    (reset_keys(p, sid), None, *span)
-                }
-                // One player's: the record is the one that changed.
-                TStmt::Expr { expr, span }
-                    if let TExprKind::PlayerLifeReset(sid, record) = p.expr(*expr).kind =>
-                {
-                    (life_keys(p, sid), Some(record), *span)
-                }
-                TStmt::Expr { expr, span } => match change_keys(p, self.mk, *expr) {
-                    Some((k, t)) => (k, Some(t), *span),
-                    None => (Vec::new(), None, *span),
-                },
-                _ => (Vec::new(), None, s.span()),
-            };
-            let item = one_item(p, &s);
             let told = held::id_of(&s).and_then(|e| self.told.get(&e));
-            if let TStmt::Expr { expr, span } = s
-                && let Some(shows) = told
-                && let TExprKind::Return(value) = p.expr(expr).kind
-            {
-                // The value, what follows the change, then the `return`.
-                if let Some(v) = value {
-                    let v = kept_value(p, v, &mut out);
-                    p.exprs[expr as usize].kind = TExprKind::Return(v);
+            let mut told = told.cloned().unwrap_or_default();
+            let span = s.span();
+            // The part a statement works out first, and what follows its
+            // changes, before the rest leaves or waits.
+            match &mut s {
+                TStmt::Let { value, .. }
+                | TStmt::Assign {
+                    place: Place::Local(_),
+                    value,
+                    ..
+                } => self.first(p, value, &mut told, &mut out),
+                TStmt::Expr { expr, .. } => self.first(p, expr, &mut told, &mut out),
+                TStmt::Each { list, .. } => self.kept(p, list, Vec::new(), &mut out),
+                TStmt::Range { from, to, .. } => {
+                    self.kept(p, from, Vec::new(), &mut out);
+                    self.kept(p, to, Vec::new(), &mut out);
                 }
-                show(p, shows, span, &mut out);
-                out.push(TStmt::Expr { expr, span });
-                continue;
+                TStmt::While { cond, body, .. } => {
+                    let mut c = self.nested(p, *cond);
+                    c.told = told.clone();
+                    if self.any(&c) && (jump_out(p, body, 1).is_some() || waits(p, body)) {
+                        let mut first = Vec::new();
+                        self.tell(p, &c, None, span, &mut first);
+                        body.stmts.splice(0..0, first);
+                    }
+                }
+                _ => {}
             }
+            let mut c = Changed::default();
+            for e in crate::effects::stmt_roots(&s) {
+                c.add(self.nested(p, e));
+            }
+            match &s {
+                TStmt::Assign { place, .. } => {
+                    let (keys, target) = place_keys(p, self.mk, place);
+                    let first = c.keys.is_empty();
+                    c.keys.extend(keys);
+                    c.target = target.filter(|_| first);
+                }
+                TStmt::Expr { expr, .. } => match p.expr(*expr).kind {
+                    TExprKind::PlayerReset(sid) => c.keys.extend(reset_keys(p, sid)),
+                    // One player's: the record is the one that changed.
+                    TExprKind::PlayerLifeReset(sid, record) => {
+                        c.keys.extend(life_keys(p, sid));
+                        c.target = Some(record);
+                    }
+                    _ => {}
+                },
+                _ => {}
+            }
+            c.told = told;
+            let item = one_item(p, &s);
             out.push(s);
-            let mut shows: Vec<u32> = keys
-                .iter()
-                .filter_map(|k| self.index.get(k).copied())
-                .collect();
-            for &i in told.into_iter().flatten() {
-                if !shows.contains(&i) {
-                    shows.push(i);
-                }
-            }
-            if !shows.is_empty() {
-                // `first = top` then `last = bottom`: one show after both, so
-                // nothing that follows them is made with one new and one old.
-                // Only when the second's value can't see the screen.
-                let n = out.len();
-                if n >= 2
-                    && let TStmt::Assign {
-                        place: Place::Local(_),
-                        value,
-                        ..
-                    } = &out[n - 1]
-                    && !p.has_effects(*value)
-                    && let TStmt::Expr { expr: prev, .. } = &out[n - 2]
-                    && let TExprKind::Show(before) = &p.expr(*prev).kind
-                {
-                    let mut all = before.clone();
-                    all.extend(shows);
-                    all.sort();
-                    all.dedup();
-                    shows = all;
-                    out.remove(n - 2);
-                }
-                let kind = match item {
-                    Some((list, index, field))
-                        if shows
-                            .iter()
-                            .any(|&i| self.patch_fields.contains(&(i, field.clone()))) =>
-                    {
-                        let (lt, it) = (p.expr(list).ty, p.expr(index).ty);
-                        let (lk, ik) = (p.expr(list).kind.clone(), p.expr(index).kind.clone());
-                        let list = p.add(lk, lt, span);
-                        let index = p.add(ik, it, span);
-                        TExprKind::ShowItem(shows, list, index, field)
-                    }
-                    _ => TExprKind::Show(shows),
-                };
-                let e = p.add(kind, crate::types::UNIT, span);
-                out.push(TStmt::Expr { expr: e, span });
-            }
-            for (s, held) in self.held {
-                if !keys.iter().any(|k| held.contains(k)) {
-                    continue;
-                }
-                let root = target.and_then(|t| {
-                    let mut e = t;
-                    loop {
-                        if let Ty::Struct(r, _) = p.types.get(p.expr(e).ty)
-                            && r == s
-                        {
-                            return Some(e);
-                        }
-                        match &p.expr(e).kind {
-                            TExprKind::Field(o, _)
-                            | TExprKind::Index(o, _)
-                            | TExprKind::ListIndex(o, _) => e = *o,
-                            _ => return None,
-                        }
-                    }
-                });
-                // The record itself when a name holds it; else every record
-                // of the kind.
-                let record = root.and_then(|r| match p.expr(r).kind {
-                    TExprKind::Local(l) => {
-                        let ty = p.expr(r).ty;
-                        Some(p.add(TExprKind::Local(l), ty, span))
-                    }
-                    _ => None,
-                });
-                let e = p.add(TExprKind::Dirty(*s, record), crate::types::UNIT, span);
-                out.push(TStmt::Expr { expr: e, span });
-            }
-            for (l, held) in self.synced {
-                if keys.iter().any(|k| held.contains(k)) {
-                    // `race.left = 29` then `race.leader = name`: one mark
-                    // after both, when nothing between can stop. It only
-                    // says to send once the code running now is done.
-                    let n = out.len();
-                    if n >= 2
-                        && let TStmt::Assign { value, .. } = &out[n - 1]
-                        && !p.has_effects(*value)
-                        && let TStmt::Expr { expr: prev, .. } = &out[n - 2]
-                        && p.expr(*prev).kind == TExprKind::Synced(*l)
-                    {
-                        out.remove(n - 2);
-                    }
-                    let e = p.add(TExprKind::Synced(*l), crate::types::UNIT, span);
-                    out.push(TStmt::Expr { expr: e, span });
-                }
-            }
+            self.tell(p, &c, item, span, &mut out);
         }
         // A last line that gives the block's value: the value, what follows
         // the change, then the value given.
-        if let Some(t) = b.tail
-            && let Some(shows) = self.told.get(&t)
-        {
-            let span = p.expr(t).span;
-            b.tail = kept_value(p, t, &mut out);
-            show(p, shows, span, &mut out);
+        if let Some(mut t) = b.tail {
+            let mut told = self.told.get(&t).cloned().unwrap_or_default();
+            self.first(p, &mut t, &mut told, &mut out);
+            b.tail = Some(t);
+            let mut c = self.nested(p, t);
+            c.told = told;
+            if self.any(&c) {
+                let span = p.expr(t).span;
+                b.tail = kept_value(p, t, &mut out);
+                self.tell(p, &c, None, span, &mut out);
+            }
         }
         b.stmts = out;
     }
+
+    /// What an expression changes itself, as it is worked out: all but what
+    /// the lines of its blocks change, which are told there.
+    fn nested(&self, p: &Program, e: TExprId) -> Changed {
+        let mut c = Changed::default();
+        let (keys, targets) = change_keys(p, self.mk, e);
+        c.keys = keys;
+        c.target = <[TExprId; 1]>::try_from(targets).ok().map(|[t]| t);
+        if let TExprKind::Closure { .. } = p.expr(e).kind {
+            return c;
+        }
+        for x in p.children(e) {
+            c.add(self.nested(p, x));
+        }
+        if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
+            for g in arms.iter().filter_map(|a| a.guard) {
+                c.add(self.nested(p, g));
+            }
+        }
+        c
+    }
+
+    /// Whether anything follows what changes.
+    fn any(&self, c: &Changed) -> bool {
+        !c.told.is_empty()
+            || c.keys.iter().any(|k| {
+                self.index.contains_key(k)
+                    || self.held.iter().any(|(_, held)| held.contains(k))
+                    || self.synced.iter().any(|(_, held)| held.contains(k))
+            })
+    }
+
+    /// `if list.pop() == nil { return }`, `next(list.pop()) ?? return`, and
+    /// `return list.pop()`: what is worked out first is, on a line of its
+    /// own, and what follows its changes, before the rest leaves or waits.
+    fn first(&self, p: &mut Program, e: &mut TExprId, told: &mut Vec<u32>, out: &mut Vec<TStmt>) {
+        if !leaves(p, *e) || !self.any(&self.nested(p, *e)) && told.is_empty() {
+            return;
+        }
+        let kind = p.expr(*e).kind.clone();
+        let mut kind = match kind {
+            TExprKind::Return(None) => return,
+            kind => kind,
+        };
+        match &mut kind {
+            TExprKind::If { cond: v, .. }
+            | TExprKind::Match { scrutinee: v, .. }
+            | TExprKind::Coalesce(v, _)
+            | TExprKind::OrElse(v, _)
+            | TExprKind::Try(v) => {
+                self.first(p, v, told, out);
+                self.kept(p, v, std::mem::take(told), out);
+            }
+            TExprKind::Return(value) => {
+                let mut v = value.unwrap();
+                self.first(p, &mut v, told, out);
+                let mut c = self.nested(p, v);
+                c.told = std::mem::take(told);
+                if self.any(&c) {
+                    let span = p.expr(v).span;
+                    *value = kept_value(p, v, out);
+                    self.tell(p, &c, None, span, out);
+                } else {
+                    *value = Some(v);
+                }
+            }
+            _ => return,
+        }
+        p.exprs[*e as usize].kind = kind;
+    }
+
+    /// Works `e` out on a line of its own, when something follows what it
+    /// changes, and what follows that after it.
+    fn kept(&self, p: &mut Program, e: &mut TExprId, told: Vec<u32>, out: &mut Vec<TStmt>) {
+        let mut c = self.nested(p, *e);
+        c.told = told;
+        if !self.any(&c) {
+            return;
+        }
+        let span = p.expr(*e).span;
+        if let Some(v) = kept_value(p, *e, out) {
+            *e = v;
+        }
+        self.tell(p, &c, None, span, out);
+    }
+
+    /// Runs what follows a change, and says what to send, after the last
+    /// statement of `out`. `item`: the list item it sets a field of.
+    fn tell(
+        &self,
+        p: &mut Program,
+        c: &Changed,
+        item: Option<(TExprId, TExprId, String)>,
+        span: Span,
+        out: &mut Vec<TStmt>,
+    ) {
+        let mut shows: Vec<u32> = Vec::new();
+        for i in c
+            .keys
+            .iter()
+            .filter_map(|k| self.index.get(k))
+            .chain(&c.told)
+        {
+            if !shows.contains(i) {
+                shows.push(*i);
+            }
+        }
+        if !shows.is_empty() {
+            // `first = top` then `last = bottom`: one show after both, so
+            // nothing that follows them is made with one new and one old.
+            // Only when the second's value can't see the screen.
+            let n = out.len();
+            if n >= 2
+                && let TStmt::Assign {
+                    place: Place::Local(_),
+                    value,
+                    ..
+                } = &out[n - 1]
+                && !p.has_effects(*value)
+                && let TStmt::Expr { expr: prev, .. } = &out[n - 2]
+                && let TExprKind::Show(before) = &p.expr(*prev).kind
+            {
+                let mut all = before.clone();
+                all.extend(shows);
+                all.sort();
+                all.dedup();
+                shows = all;
+                out.remove(n - 2);
+            }
+            let kind = match item {
+                Some((list, index, field))
+                    if shows
+                        .iter()
+                        .any(|&i| self.patch_fields.contains(&(i, field.clone()))) =>
+                {
+                    let (lt, it) = (p.expr(list).ty, p.expr(index).ty);
+                    let (lk, ik) = (p.expr(list).kind.clone(), p.expr(index).kind.clone());
+                    let list = p.add(lk, lt, span);
+                    let index = p.add(ik, it, span);
+                    TExprKind::ShowItem(shows, list, index, field)
+                }
+                _ => TExprKind::Show(shows),
+            };
+            let e = p.add(kind, crate::types::UNIT, span);
+            out.push(TStmt::Expr { expr: e, span });
+        }
+        for (s, held) in self.held {
+            if !c.keys.iter().any(|k| held.contains(k)) {
+                continue;
+            }
+            let root = c.target.and_then(|t| {
+                let mut e = t;
+                loop {
+                    if let Ty::Struct(r, _) = p.types.get(p.expr(e).ty)
+                        && r == s
+                    {
+                        return Some(e);
+                    }
+                    match &p.expr(e).kind {
+                        TExprKind::Field(o, _)
+                        | TExprKind::Index(o, _)
+                        | TExprKind::ListIndex(o, _) => e = *o,
+                        _ => return None,
+                    }
+                }
+            });
+            // The record itself when a name holds it; else every record
+            // of the kind.
+            let record = root.and_then(|r| match p.expr(r).kind {
+                TExprKind::Local(l) => {
+                    let ty = p.expr(r).ty;
+                    Some(p.add(TExprKind::Local(l), ty, span))
+                }
+                _ => None,
+            });
+            let e = p.add(TExprKind::Dirty(*s, record), crate::types::UNIT, span);
+            out.push(TStmt::Expr { expr: e, span });
+        }
+        for (l, held) in self.synced {
+            if c.keys.iter().any(|k| held.contains(k)) {
+                // `race.left = 29` then `race.leader = name`: one mark
+                // after both, when nothing between can stop. It only
+                // says to send once the code running now is done.
+                let n = out.len();
+                if n >= 2
+                    && let TStmt::Assign { value, .. } = &out[n - 1]
+                    && !p.has_effects(*value)
+                    && let TStmt::Expr { expr: prev, .. } = &out[n - 2]
+                    && p.expr(*prev).kind == TExprKind::Synced(*l)
+                {
+                    out.remove(n - 2);
+                }
+                let e = p.add(TExprKind::Synced(*l), crate::types::UNIT, span);
+                out.push(TStmt::Expr { expr: e, span });
+            }
+        }
+    }
 }
 
-fn show(p: &mut Program, shows: &[u32], span: Span, out: &mut Vec<TStmt>) {
-    let expr = p.add(TExprKind::Show(shows.to_vec()), crate::types::UNIT, span);
-    out.push(TStmt::Expr { expr, span });
+impl Changed {
+    fn add(&mut self, other: Changed) {
+        if self.keys.is_empty() {
+            self.target = other.target;
+        } else if !other.keys.is_empty() {
+            self.target = None;
+        }
+        self.keys.extend(other.keys);
+        self.told.extend(other.told);
+    }
+}
+
+/// Whether working `e` out may leave the lines around it, or wait.
+fn leaves(p: &Program, e: TExprId) -> bool {
+    let mut wait = false;
+    p.walk_expr(e, &mut |at| {
+        let At::Expr(x) = at else {
+            return !wait;
+        };
+        wait |= matches!(p.expr(x).kind, TExprKind::Await(_));
+        !wait && !matches!(p.expr(x).kind, TExprKind::Closure { .. })
+    });
+    wait || jump_from(p, e, 0).is_some()
+}
+
+/// Whether a block waits.
+fn waits(p: &Program, b: &Block) -> bool {
+    let mut found = false;
+    p.walk_block(b, &mut |at| {
+        found |= matches!(at, At::Expr(e) if matches!(p.expr(e).kind, TExprKind::Await(_)));
+        !found
+    });
+    found
 }
 
 /// `value`, worked out on a line of its own: the name that holds it, or
@@ -2085,7 +2318,7 @@ enum Spot {
 /// function that works it out again and what it follows.
 fn through(
     p: &Program,
-    mk: &BTreeSet<ShowKey>,
+    mk: &Sent,
     written: &BTreeSet<ShowKey>,
     fn_reads: &[Touch],
     fn_writes: &[Touch],
