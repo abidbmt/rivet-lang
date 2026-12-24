@@ -159,6 +159,8 @@ pub fn check_names(
     c.p.body = body;
     c.hidden_params();
     c.heard();
+    c.helpers_in_tests();
+    c.top_lines();
     c.changed_tables();
     c.below_sides();
     if c.diags.is_empty() {
@@ -528,8 +530,14 @@ fn fn_mods(mods: &[tree::Name]) -> Option<(Side, Remote)> {
         ["client"] => Some((Side::Client, Remote::No)),
         ["server", "remote"] => Some((Side::Server, Remote::Server)),
         ["client", "remote"] => Some((Side::Client, Remote::Client)),
+        ["test"] => Some((Side::Server, Remote::No)),
         _ => None,
     }
+}
+
+/// `test fn`: a helper that only tests call.
+fn is_helper(mods: &[tree::Name]) -> bool {
+    mods.len() == 1 && mods[0].text == "test"
 }
 
 /// `event fn`: an event of the game's own.
@@ -1234,7 +1242,7 @@ impl<'a> Checker<'a> {
                 match self.top_of(m).get(name.as_str()) {
                     Some(Binding::Fn(f)) => {
                         let def = &self.p.fns[*f as usize];
-                        if def.test.is_none()
+                        if !def.tests()
                             && def.remote == Remote::No
                             && !def.event
                             && def.generics.is_empty()
@@ -3648,6 +3656,9 @@ impl<'a> Checker<'a> {
                 }
                 if let Some(fid) = self.fn_signature_as(f, side, remote, is_product) {
                     self.p.fns[fid as usize].event = event;
+                    if is_helper(split_pub(mods).0) {
+                        self.p.fns[fid as usize].helper = Some(tree.stmt(id).span);
+                    }
                     self.limit(attrs, fid);
                     self.latest(attrs, fid);
                     self.p.fns[fid as usize].product = product;
@@ -5849,6 +5860,8 @@ impl<'a> Checker<'a> {
             caps: Vec::new(),
             product: None,
             test: None,
+            helper: None,
+            empty: false,
             latest: false,
             event: false,
         });
@@ -6552,6 +6565,8 @@ impl<'a> Checker<'a> {
             latest: false,
             event: false,
             test: None,
+            helper: None,
+            empty: false,
         });
         Some(fid)
     }
@@ -7840,6 +7855,9 @@ impl<'a> Checker<'a> {
                 TExprKind::SavedSave(..) => Some(
                     "it gives whether the store has it: `if await ... { ... }`, or `let _ = await ...` when nothing waits for it",
                 ),
+                TExprKind::SavedHold(..) => Some(
+                    "it gives the save, or nil where this server can't have it: `let person = await ... ?? return`, or `let _ = await ...` where it is here already",
+                ),
                 _ => None,
             };
             let mut d = Diagnostic::new(span, "this value is not used");
@@ -8103,7 +8121,9 @@ impl<'a> Checker<'a> {
                         return;
                     }
                 };
+                self.in_test = self.p.fns[fid as usize].helper.is_some();
                 self.fn_body(fid, body);
+                self.in_test = false;
                 out.stmts.push(TStmt::Fn { f: fid, span });
             }
             DeclKind::Struct {
@@ -8733,6 +8753,8 @@ impl<'a> Checker<'a> {
             latest: false,
             event: false,
             test: None,
+            helper: None,
+            empty: false,
         });
         self.p.synced.push((local, fid));
         out.stmts.push(TStmt::Fn { f: fid, span });
@@ -9877,6 +9899,24 @@ impl<'a> Checker<'a> {
             };
             self.error(u.word.span, msg);
         }
+        // `empty: true`: none of the game's own top lines have run.
+        let mut args = args;
+        let mut empty = false;
+        if let [first, second] = args
+            && let Some(n) = &second.name
+            && n.text == "empty"
+        {
+            empty = matches!(self.tree.expr(second.value).kind, ExprKind::Bool(true));
+            if !empty {
+                self.diags.push(
+                    Diagnostic::new(
+                        n.span.to(self.tree.expr(second.value).span),
+                        format!("a `{word}` begins with an empty game by `empty: true`, and in the game as it is without it"),
+                    ),
+                );
+            }
+            args = std::slice::from_ref(first);
+        }
         let name = match args {
             [
                 Arg {
@@ -9948,6 +9988,8 @@ impl<'a> Checker<'a> {
             latest: false,
             event: false,
             test: Some(name),
+            helper: None,
+            empty,
         });
         if bench {
             self.p.benches.push(fid);
@@ -10061,6 +10103,8 @@ impl<'a> Checker<'a> {
             product: None,
             latest: false,
             test: Some(name),
+            helper: None,
+            empty: false,
             event: false,
         });
         self.p.stories.push(fid);
@@ -10659,7 +10703,12 @@ impl<'a> Checker<'a> {
     /// `until owner`: an Instance, whose destruction ends the handler, timer
     /// or thread.
     fn until(&mut self, u: &tree::Until) -> TExprId {
-        let o = self.expr(u.owner, None);
+        self.until_owner(u.owner)
+    }
+
+    /// What something lasts until: an Instance or a `Lifetime`.
+    fn until_owner(&mut self, owner: ExprId) -> TExprId {
+        let o = self.expr(owner, None);
         let ty = self.p.expr(o).ty;
         if let Ty::OwnEnum(eid, _) = *self.p.types.get(ty)
             && self.p.enums[eid as usize].machine
@@ -10682,7 +10731,7 @@ impl<'a> Checker<'a> {
                     self.sure_of("x")
                 ))
             } else {
-                self.until_event(d, u.owner, ty)
+                self.until_event(d, owner, ty)
             };
             self.diags.push(d);
         }
@@ -12750,7 +12799,7 @@ impl<'a> Checker<'a> {
                     }
                     self.error(
                         field.span,
-                        format!("a saved struct has `{n}.of(player)`, `{n}.added`, `{n}.not_loaded` and, on a client, `{n}.mine`"),
+                        format!("a saved struct has `{n}.of(player)`, `{n}.save(player)`, `{n}.hold(player, until: body)`, `{n}.trade(a, b, |x, y| ...)`, `{n}.added`, `{n}.not_loaded` and, on a client, `{n}.mine`"),
                     );
                     return self.err_expr(span);
                 }
@@ -14474,11 +14523,14 @@ impl<'a> Checker<'a> {
                     if method.text == "trade" {
                         return self.saved_trade(sid, n, args, span);
                     }
+                    if method.text == "hold" {
+                        return self.saved_hold(sid, n, args, span);
+                    }
                     let save = method.text == "save";
                     if method.text != "of" && !save {
                         self.error(
                             method.span,
-                            format!("a saved struct has `{n}.of(player)`, `{n}.save(player)`, `{n}.trade(a, b, |x, y| ...)`, `{n}.added`, `{n}.not_loaded` and, on a client, `{n}.mine`"),
+                            format!("a saved struct has `{n}.of(player)`, `{n}.save(player)`, `{n}.hold(player, until: body)`, `{n}.trade(a, b, |x, y| ...)`, `{n}.added`, `{n}.not_loaded` and, on a client, `{n}.mine`"),
                         );
                         return self.err_expr(span);
                     }
@@ -14488,16 +14540,12 @@ impl<'a> Checker<'a> {
                             if save {
                                 format!("`{n}.save` takes the player whose save is written now: `await {n}.save(player)`")
                             } else {
-                                format!("`{n}.of` takes one value, the player")
+                                format!("`{n}.of` takes one value: the player, or a user id")
                             },
                         );
                         return self.err_expr(span);
                     }
-                    let player = self
-                        .p
-                        .types
-                        .add(Ty::Class(api.class("Player").unwrap() as u32));
-                    let p = self.expr_to(args[0].value, player);
+                    let p = self.saved_user(args[0].value);
                     let me = self.p.types.add(Ty::Struct(sid, Vec::new()));
                     let ty = self.p.types.optional(me);
                     if save {
@@ -14590,14 +14638,29 @@ impl<'a> Checker<'a> {
                 return self.play_pose(args, span);
             }
             ExprKind::Name(name)
-                if self.lookup(name).is_none() && (name == "join" || name == "leave") =>
+                if self.lookup(name).is_none()
+                    && matches!(
+                        name.as_str(),
+                        "join"
+                            | "leave"
+                            | "press"
+                            | "hold"
+                            | "release"
+                            | "tilt"
+                            | "pose"
+                            | "crash"
+                            | "outage"
+                    ) =>
             {
-                for a in args {
-                    self.expr(a.value, None);
-                }
+                let what = match name.as_str() {
+                    "join" | "leave" => "plays a test player",
+                    "crash" | "outage" => "stops a test's saves",
+                    _ => "presses a test player's keys",
+                };
+                // A value may be `.Space`, which only `press` itself knows.
                 self.diags.push(
-                    Diagnostic::new(span, format!("`{name}` plays a test player, in a `test`"))
-                        .help("a test that plays players runs on real Roblox, with `rivet test --roblox`"),
+                    Diagnostic::new(span, format!("`{name}` {what}, and goes in a `test`"))
+                        .help(self.in_a_helper()),
                 );
                 return self.err_expr(span);
             }
@@ -16246,6 +16309,42 @@ impl<'a> Checker<'a> {
             .add(TExprKind::Play(Play::Outage, vec![seconds]), UNIT, span)
     }
 
+    /// Whose save: a player, or a user id, for one who may not be here.
+    fn saved_user(&mut self, who: ExprId) -> TExprId {
+        let player = self
+            .p
+            .types
+            .add(Ty::Class(api().class("Player").unwrap() as u32));
+        let e = self.expr(who, Some(player));
+        if self.p.expr(e).ty != INT {
+            self.expect_from(e, player, Some(who));
+        }
+        e
+    }
+
+    /// `Garden.hold(user, until: body)`.
+    fn saved_hold(&mut self, sid: StructId, n: &str, args: &[Arg], span: Span) -> TExprId {
+        let until = |a: &Arg| a.name.as_ref().is_some_and(|name| name.text == "until");
+        if args.len() != 2 || args[0].name.is_some() || !until(&args[1]) {
+            for a in args {
+                self.expr(a.value, None);
+            }
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    format!("`{n}.hold` takes a player, or a user id, and what it lasts until"),
+                )
+                .help(format!("`await {n}.hold(player, until: body)`: this server keeps the save until `body` is destroyed, with the player here or not; `until` can be a `Lifetime` too")),
+            );
+            return self.err_expr(span);
+        }
+        let user = self.saved_user(args[0].value);
+        let ends = self.until_owner(args[1].value);
+        let me = self.p.types.add(Ty::Struct(sid, Vec::new()));
+        let ty = self.p.types.optional(me);
+        self.p.add(TExprKind::SavedHold(sid, user, ends), ty, span)
+    }
+
     /// `Hoard.trade(a, b, |x, y| { ... })`: two players' saves changed
     /// together, kept whole or not at all wherever the server stops. It
     /// waits, and gives whether the trade was kept.
@@ -16615,6 +16714,20 @@ impl<'a> Checker<'a> {
         )
     }
 
+    /// How to say, of a word only tests have, where else it goes.
+    fn in_a_helper(&self) -> String {
+        let name = self
+            .fns
+            .last()
+            .and_then(|c| c.id)
+            .map(|f| self.p.fns[f as usize].name.as_str())
+            .filter(|n| !n.contains('.'));
+        match name {
+            Some(n) => format!("if only tests call `{n}`, make it a `test fn {n}`"),
+            None => "or in a helper that tests call: `test fn check(run: Run) { ... }`".into(),
+        }
+    }
+
     fn builtin(&mut self, b: Builtin, args: &[Arg], span: Span) -> TExprId {
         let name = b.name();
         if args.len() != 1 || args[0].name.is_some() {
@@ -16630,8 +16743,10 @@ impl<'a> Checker<'a> {
         if b == Builtin::Expect && !self.in_test {
             self.expr(args[0].value, None);
             self.diags.push(
-                Diagnostic::new(span, "`expect` goes in a `test`".to_string())
-                    .help("to stop the game when something is wrong, use `error(\"...\")`"),
+                Diagnostic::new(span, "`expect` goes in a `test`".to_string()).help(format!(
+                    "{}; to stop the game when something is wrong, use `error(\"...\")`",
+                    self.in_a_helper()
+                )),
             );
             return self.err_expr(span);
         }
@@ -19634,6 +19749,84 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// A `test fn` the game itself names: only tests, and other `test fn`s,
+    /// may call one, since the game is built without it.
+    fn helpers_in_tests(&mut self) {
+        let p = &self.p;
+        let mut found: Vec<(Span, FnId)> = Vec::new();
+        for s in &p.body.stmts {
+            if matches!(s, TStmt::Fn { f, .. } if p.fns[*f as usize].tests()) {
+                continue;
+            }
+            p.each_expr_in_stmt(s, &mut |e| {
+                if let TExprKind::Fn(g) = p.expr(e).kind
+                    && p.fns[g as usize].helper.is_some()
+                {
+                    found.push((p.expr(e).span, g));
+                }
+            });
+        }
+        for (span, g) in found {
+            let name = &self.p.fns[g as usize].name;
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    format!("`{name}` is a `test fn`, which only a test calls, and this is the game's"),
+                )
+                .help(format!(
+                    "the game is built without it: a plain `fn {name}` can be called here too, with no `expect`, `join` or `press` in it"
+                )),
+            );
+        }
+    }
+
+    /// The game's own top lines, which an empty test begins without: the
+    /// framework's and a package's stay, since the game's names need them. An
+    /// empty test has no players: what makes a newcomer a player of the game
+    /// is in those lines.
+    fn top_lines(&mut self) {
+        for &id in &self.tree.top {
+            let st = self.tree.stmt(id);
+            let part = &self.parts[self.module_of(st.span)].name;
+            let names = match &st.kind {
+                StmtKind::Decl {
+                    decl: DeclKind::Let { pat, .. },
+                    ..
+                } => !matches!(&self.tree.pat(*pat).kind, PatKind::Name(n) if n == "_"),
+                StmtKind::Decl { .. } => true,
+                _ => false,
+            };
+            if !names && !crate::framework::owns(part) && crate::source::package_of(part).is_none()
+            {
+                self.p.top_lines.push(st.span);
+            }
+        }
+        let p = &self.p;
+        let mut joins = Vec::new();
+        for f in p.fns.iter().filter(|f| f.empty) {
+            let mut look = |e: TExprId| {
+                if matches!(p.expr(e).kind, TExprKind::Play(Play::Join, _)) {
+                    joins.push(p.expr(e).span);
+                }
+            };
+            p.each_expr_in_block(&f.body, &mut look);
+            for h in crate::tests::helpers(p, &f.body) {
+                p.each_expr_in_block(&p.fns[h as usize].body, &mut look);
+            }
+        }
+        joins.sort_by_key(|s| s.start);
+        joins.dedup();
+        for span in joins {
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    "`join` plays a test player, and an empty game has none: nothing in it hears them come",
+                )
+                .help("leave out `empty: true`, and clear away what the test doesn't want"),
+            );
+        }
+    }
+
     /// What the server hears of each action of an `input struct`, from what
     /// the game reads of it on the server, its tests aside: each client
     /// sends that and no more. A test that reads or presses what the game
@@ -19646,7 +19839,7 @@ impl<'a> Checker<'a> {
         let mut read: HashSet<(StructId, u32)> = HashSet::new();
         let mut handed: HashSet<StructId> = HashSet::new();
         for s in &p.body.stmts {
-            let test = matches!(s, TStmt::Fn { f, .. } if p.fns[*f as usize].test.is_some());
+            let test = matches!(s, TStmt::Fn { f, .. } if p.fns[*f as usize].tests());
             p.each_expr_in_stmt(s, &mut |e| {
                 let (sid, i, which) = match p.expr(e).kind {
                     TExprKind::InputSignal(sid, i, which) => (sid, i, which),
@@ -20035,6 +20228,7 @@ impl<'a> Checker<'a> {
                     TExprKind::SavedOf(sid, _)
                     | TExprKind::SavedTrade(sid, ..)
                     | TExprKind::SavedSave(sid, _)
+                    | TExprKind::SavedHold(sid, ..)
                     | TExprKind::SavedLoaded(sid)
                     | TExprKind::SavedNotLoaded(sid)
                         if side != Side::Server =>
@@ -20072,7 +20266,7 @@ impl<'a> Checker<'a> {
                 let func = &self.p.fns[i];
                 func.side == Side::Both
                     && func.remote == Remote::No
-                    && func.test.is_none()
+                    && !func.tests()
                     && !func.event
                     && !seen[i][0]
                     && crate::framework::GIVEN

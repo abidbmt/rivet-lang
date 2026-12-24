@@ -1,0 +1,9 @@
+-- What a held save lasts until is one of the call's values.
+saved struct Person {
+    wounds: int = 0
+}
+
+fn lie(player: Player, body: Part) {
+    let person = await Person.hold(player) until body ?? return
+    person.wounds += 1
+}

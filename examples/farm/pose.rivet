@@ -120,8 +120,8 @@ fn solve(goals: Goals, feet: Feet, pose: Pose, climbs: bool, dt: number) {
     pose.joints = [hips, belly, chest, neck, head]
     pose.twist_left = arm(pose.joints, chest, goals.left, -1, pose.twist_left, dt)
     pose.twist_right = arm(pose.joints, chest, goals.right, 1, pose.twist_right, dt)
-    leg(pose.joints, hips, feet.left, climbs, dt)
-    leg(pose.joints, hips, feet.right, climbs, dt)
+    leg(pose.joints, hips, feet.left, feet.way, climbs, dt)
+    leg(pose.joints, hips, feet.right, feet.way, climbs, dt)
     pose.gun = goals.gun
 }
 
@@ -177,7 +177,7 @@ fn over_ground(knee: Vector3, hip: Vector3, end: Vector3, low: number) -> Vector
     middle + out * math.cos(turn) + side * math.sin(turn)
 }
 
-fn leg(joints: [CFrame], hips: CFrame, foot: Foot, climbs: bool, dt: number) {
+fn leg(joints: [CFrame], hips: CFrame, foot: Foot, way: Vector3, climbs: bool, dt: number) {
     let hip = hips * mirrored(THIGH_AT, foot.side)
     let print = foot.print
 
@@ -207,11 +207,11 @@ fn leg(joints: [CFrame], hips: CFrame, foot: Foot, climbs: bool, dt: number) {
     let pitch = foot.pitch + foot.heel
     var there = ankle_of(foot, pitch)
 
-    -- Left behind for good, or as high behind as on stairs that go down. A foot that has just landed ahead only needs
-    -- its heel down.
-    let short = math.min((ankle_of(foot, -1.3).Position - hip).Magnitude, (there.Position - hip).Magnitude)
+    -- Left behind for good, or as high behind as on stairs that go down.
     let behind = hip - there.Position
-    foot.far = foot.step < 0 and (pitch < -1.0 and foot.heel < -0.3 or short > reach or behind.Dot(hips.LookVector) > behind.Y)
+    let by = behind.Dot(if way.Magnitude > 1 { way.Unit } else { hips.LookVector })
+    foot.short = foot.step < 0 and math.min((ankle_of(foot, -1.3).Position - hip).Magnitude, behind.Magnitude) > reach
+    foot.far = foot.step < 0 and by > 0 and (pitch < -1.0 and foot.heel < -0.3 or foot.short or by > behind.Y)
 
     -- A foot in the air stays off the hip, or the leg would fold and spin.
     if foot.step >= 0 {

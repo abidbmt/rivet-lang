@@ -1,8 +1,9 @@
-use arena.{screen, shows}
+use arena.{screen}
 use blade.{blade, way_of}
-use fighter.{Fighter, Near, Noise, ahead_of, eased, kind_of, right_of}
+use fighter.{Fighter, Near, ahead_of, eased, kind_of, right_of}
 use numbers.{METRE}
 use person.{shown_near}
+use rivet.effect.{flinch}
 use walk.{facing}
 
 -- The fighters on the screen, as grey boxes. Each frame their pose comes from what they do and since when.
@@ -15,9 +16,6 @@ struct Body {
     stride: number = 0
     at: Vector3
     speed: Vector3 = Vector3.zero
-
-    -- Seconds since the last blow reached it, for a jolt and a flash.
-    struck: number = 9
     hides: bool = false
 }
 
@@ -119,13 +117,12 @@ client fn draw(man: Fighter, near: Near, place: CFrame, dt: number) {
     }
 
     body.at = at
-    body.struck += dt
     let age = near.since.age()
     let sword = blade(kind, way_of(near), at, yaw)
 
     -- The chest leans the way the sword goes, back when it is struck, and down when it lies.
     let toward_sword = (sword.hand - at - up * (1.3 * one)) * 0.16
-    let jolt = ahead * (-0.16 * one * math.exp(-body.struck * 14))
+    let jolt = ahead * (-0.16 * one * flinch(man.id))
     var bent = ahead * (0.04 * one) + toward_sword + jolt
 
     match near.doing {
@@ -175,7 +172,7 @@ client fn draw(man: Fighter, near: Near, place: CFrame, dt: number) {
     body.trail.Enabled = cutting
 
     -- White for a moment where a blow went in, and pale while they stand open.
-    let flash = math.exp(-body.struck * 18)
+    let flash = flinch(man.id, 18)
 
     let open = match near.doing {
         Stagger(_, open) => open
@@ -233,47 +230,15 @@ pub client fn draw_bodies(dt: number) {
     }
 }
 
--- Sparks where steel meets steel, more for a parry.
-client fn sparks(at: Vector3, count: int) {
-    let burst = part(Vector3(0.1, 0.1, 0.1), Color3.fromRGB(255, 255, 255))
-    burst.Transparency = 1
-    burst.CFrame = CFrame(at)
-
-    let flying = ParticleEmitter(
-        Rate: 0,
-        Speed: NumberRange.new(8, 22),
-        Lifetime: NumberRange.new(0.1, 0.35),
-        Size: NumberSequence.new(0.22, 0),
-        SpreadAngle: Vector2(180, 180),
-        Acceleration: Vector3(0, -50, 0),
-        LightEmission: 1,
-        Parent: burst,
-    )
-
-    flying.Emit(count)
-
-    after(0.6) {
-        burst.Destroy()
-    }
-}
-
--- Where the sword of somebody is on the screen, in its middle.
-client fn sword_of(id: int) -> Vector3? {
+-- Where the sword of somebody is on the screen, in its middle, and their shield and chest.
+pub client fn sword_of(id: int) -> Vector3? {
     bodies[id]?.parts[SWORD].Position
 }
 
-client {
-    shows.push(|noise: Noise| {
-        match noise {
-            Hit(of, _, _, _) => {
-                if let body = bodies[of] {
-                    body.struck = 0
-                }
-            }
-            Block(_, by) => sparks(sword_of(by) ?? return, 10)
-            Parry(of, _) => sparks((bodies[of] ?? return).parts[SHIELD].Position, 40)
-            Clank(_, at) => sparks(at, 14)
-            _ => {}
-        }
-    })
+pub client fn shield_of(id: int) -> Vector3? {
+    bodies[id]?.parts[SHIELD].Position
+}
+
+pub client fn chest_of(id: int) -> Vector3? {
+    bodies[id]?.parts[CHEST].Position
 }

@@ -182,6 +182,8 @@ impl Checker<'_> {
                     latest: false,
                     event: false,
                     test: None,
+                    helper: None,
+                    empty: false,
                 });
                 self.names.defs.push((f.name.span, Sym::Fn(fid)));
                 Some(fid)
@@ -547,6 +549,8 @@ impl Checker<'_> {
             latest: false,
             event: false,
             test: None,
+            helper: None,
+            empty: false,
         });
         self.owner_methods_mut(owner).push((mname, fid));
         self.defaulted.push((owner, tid, j, fid));

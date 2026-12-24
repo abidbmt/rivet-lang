@@ -5,8 +5,8 @@ use numbers.{METRE}
 use soldier.{Near, eased}
 use told.{say}
 
--- What a player sees when they are hit, and when their character ends: black, the name, and where and of what. Then
--- they are somebody else.
+-- What a player sees when they are hit, and when their character ends: black, the name, where and of what, and from where
+-- the shot came. Then they are somebody else.
 
 struct End {
     name: string
@@ -15,6 +15,9 @@ struct End {
 }
 
 client var end: End? = nil
+
+-- Where the last shot that hit this player came from, in words.
+client var shot = ""
 
 -- The eye of somebody on the ground, on somebody's shoulders or on the truck, who still looks where they want.
 pub client fn low_eye(near: Near, feet: Vector3, yaw: number, pitch: number) -> CFrame {
@@ -44,6 +47,7 @@ client fn side_of(from: Vector3, near: Near) -> string {
 client {
     begin_as = |name, squad, role| {
         end = nil
+        shot = ""
         say("You are {name}, {role} of {squad}. All you know is that.", 6)
     }
 
@@ -58,12 +62,16 @@ client {
             Struck(of, _, _, from, part) => {
                 let me = screen.own() ?? return
 
-                if of != me.id or part == .Head {
+                if of != me.id {
                     return
                 }
 
-                let where = if part == .Body { "in the chest" } else { "in the leg" }
-                say("Hit {where}, {side_of(from, me.near)}", 3.4)
+                let side = side_of(from, me.near)
+                shot = "The shot came {side}, from {math.round((from - me.near.at).Magnitude / METRE)} metres."
+
+                if part != .Head {
+                    say("Hit {if part == .Body { "in the chest" } else { "in the leg" }}, {side}", 3.4)
+                }
             }
             _ => {}
         }
@@ -73,7 +81,7 @@ client {
 
     ScreenGui(Name: "End", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 20, Enabled: end != nil, Parent: gui) {
         Frame(Size: UDim2.fromScale(1, 1), BackgroundColor3: Color3.new(0, 0, 0)) {
-            for (text, y, size) in [(end?.name ?? "", 0.46, 44), (end?.text ?? "", 0.53, 22), ("A recruit is on the way.", 0.6, 18)] {
+            for (text, y, size) in [(end?.name ?? "", 0.46, 44), (end?.text ?? "", 0.53, 22), (shot, 0.575, 22), ("A recruit is on the way.", 0.65, 18)] {
                 TextLabel(
                     Text: text,
                     AnchorPoint: Vector2(0.5, 0.5),
