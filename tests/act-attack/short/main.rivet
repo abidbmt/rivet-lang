@@ -298,36 +298,41 @@ test("a press in the first moment of the server's standing still sounds once") {
     expect(wrong.len() == 0)
 }
 
-test("what her step tells by the clock is heard once, also when the server stood still for a second") {
+test("what her step tells by the clock is heard once, also when the server stood still for a second, twice") {
     let ana = await join("Ana")
 
-    let r = rig(ana, || rules(|one, at| {
-        if at.tick % 30 == 0 {
-            at.tell(.Tick(at.tick))
+    for ping in [0.1, 0.3] {
+        let r = rig(ana, || rules(|one, at| {
+            if at.tick % 30 == 0 {
+                at.tell(.Tick(at.tick))
+            }
+        }), ping: ping)
+
+        let _ = r.server.add(ana)
+        r.run(120)
+
+        for then in [30, 300] {
+            for _ in 1..60 {
+                r.screen.frame(1 / 60)
+                r.wire.now += 1 / 60
+            }
+
+            r.run(then)
         }
-    }))
 
-    let _ = r.server.add(ana)
-    r.run(100)
+        let times: [int: int] = [:]
 
-    for _ in 1..60 {
-        r.screen.frame(1 / 60)
-        r.wire.now += 1 / 60
-    }
-
-    r.run(300)
-    let times: [int: int] = [:]
-
-    for sound in r.heard {
-        match sound {
-            Tick(n) => { times[n] += 1 }
-            _ => {}
+        for sound in r.heard {
+            match sound {
+                Tick(n) => { times[n] += 1 }
+                _ => {}
+            }
         }
-    }
 
-    let ticks = times.len()
-    print("{r.heard.len()} sounds of {ticks} ticks")
-    expect(ticks > 10 and r.heard.len() == ticks)
+        let ticks = times.len()
+        print("{r.heard.len()} sounds of {ticks} ticks")
+        expect(ticks > 10 and r.heard.len() == ticks)
+    }
 }
 
 test("a press right after her machine stood still sounds once, also while she goes on at every step") {
