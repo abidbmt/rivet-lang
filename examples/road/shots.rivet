@@ -25,14 +25,16 @@ client entity struct Tracer {
 }
 
 client let STRUCK_EARTH = Effect(
-    bursts: [smoke(1.6 * METRE, color: Color3.fromRGB(112, 96, 74), count: 10)],
+    bursts: [smoke(1.8 * METRE, 1.6, Color3.fromRGB(94, 77, 55))],
+    no_smaller: 30 * METRE,
     sound: |at| play("earth", 3, at / METRE, volume: 0.6, speed: 0.6, near: 6, carries: 250),
     shake: 0.5,
 )
 
 client let GLANCED_OFF = Effect(
     matters: .Much,
-    bursts: [sparks(30, 60)],
+    bursts: [fire(0.8 * METRE, Color3.fromRGB(255, 250, 235)), sparks(30, 60)],
+    no_smaller: 30 * METRE,
     flare: Flare(reach: 6 * METRE),
     sound: |at| play("steel", 3, at / METRE, volume: 0.9, speed: 0.8, near: 6, carries: 500),
     shake: 0.8,
@@ -40,7 +42,8 @@ client let GLANCED_OFF = Effect(
 
 client let WENT_IN = Effect(
     matters: .Much,
-    bursts: [fire(METRE), sparks(24, 40), smoke(1.4 * METRE, count: 6)],
+    bursts: [fire(1.1 * METRE), sparks(24, 40), smoke(1.6 * METRE, 1.6)],
+    no_smaller: 30 * METRE,
     flare: Flare(bright: 6, reach: 8 * METRE),
     sound: |at| play("steel", 3, at / METRE, volume: 1, speed: 0.55, near: 8, carries: 600),
     shake: 1.4,
@@ -48,7 +51,8 @@ client let WENT_IN = Effect(
 
 client let BURST_OPEN = Effect(
     matters: .Much,
-    bursts: [fire(1.8 * METRE), smoke(3 * METRE, 1.8, count: 14)],
+    bursts: [fire(1.8 * METRE), smoke(3.4 * METRE, 2, count: 16)],
+    no_smaller: 30 * METRE,
     flare: Flare(bright: 8, reach: 14 * METRE, lasts: 0.15),
     sound: |at| play("gun", 4, at / METRE, volume: 0.9, speed: 0.4, near: 10, carries: 900),
     shake: 1.6,
