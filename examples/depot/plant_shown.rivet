@@ -111,7 +111,7 @@ client fn place_labels(plant: Plant) {
 
     for (i, label) in labels.enumerate() {
         let top = plant.at(plant.factory.works[i]) + Vector3(0, 11, 0)
-        let at: Vector3 = camera.WorldToViewportPoint(top)
+        let (at, _) = camera.WorldToViewportPoint(top)
         label.Visible = at.Z > 0 and label.Text != "" and at.Z < READS
         label.Position = UDim2.fromOffset(at.X, at.Y)
     }
