@@ -385,20 +385,16 @@ fn own(a: &Analysis, name: &str) -> Option<String> {
         let _ = &mut out;
         return Some(out);
     }
-    if let Some(i) = p.structs.iter().position(|s| s.name == name) {
-        let mut out = found(Sym::Struct(i as u32))?;
-        let methods: Vec<String> = p
-            .fns
+    // Each file's own, when several have a type of this name.
+    let mut all = Vec::new();
+    for i in a.structs_named(name, None) {
+        let mut out = found(Sym::Struct(i))?;
+        let methods: Vec<String> = p.structs[i as usize]
+            .methods
             .iter()
-            .enumerate()
-            .filter(|(_, f)| {
-                f.name
-                    .strip_prefix(name)
-                    .is_some_and(|m| m.starts_with('.'))
-            })
-            .map(|(i, _)| {
-                let d = a.describe(&Meaning::Own(Sym::Fn(i as u32)));
-                match a.doc(Sym::Fn(i as u32)) {
+            .map(|&(_, f)| {
+                let d = a.describe(&Meaning::Own(Sym::Fn(f)));
+                match a.doc(Sym::Fn(f)) {
                     Some(doc) => format!("    {d}\n        {}\n", summary(&doc)),
                     None => format!("    {d}\n"),
                 }
@@ -408,10 +404,13 @@ fn own(a: &Analysis, name: &str) -> Option<String> {
             out.push_str("\nmethods\n");
             out.push_str(&methods.concat());
         }
-        return Some(out);
+        all.push(out);
     }
-    if let Some(i) = p.enums.iter().position(|e| e.name == name) {
-        return found(Sym::Enum(i as u32));
+    for i in (0..p.enums.len()).filter(|&e| p.enums[e].name == name) {
+        all.push(found(Sym::Enum(i as u32))?);
+    }
+    if !all.is_empty() {
+        return Some(all.join("\n"));
     }
     let (owner, member) = name.rsplit_once('.')?;
     if let Some(s) = p.structs.iter().position(|s| s.name == owner) {
