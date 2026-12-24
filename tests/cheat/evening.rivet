@@ -184,38 +184,44 @@ fn eye_at(man: Soldier) -> Vector3 {
 
 test("told: what a player's machine knows of enemies that nobody could see") {
     real_players = false
+    let ana = await join("Ana")
     await task.wait(60)
     var all = 0
+    var near = 0
     var told = 0
     var hidden = 0
+    var missed = 0
 
-    for _ in 1..60 {
-        await task.wait(2)
+    for _ in 1..120 {
+        await task.wait(1)
+        let one = arena.of(ana).find(|_| true) ?? continue
+        let eye = eye_at(one)
 
-        for one in arena.at.things() {
-            for other in arena.at.things() {
-                if one.near.side == other.near.side or fallen(one.near) or fallen(other.near) {
-                    continue
-                }
+        for other in arena.at.things() {
+            if one.near.side == other.near.side or fallen(one.near) or fallen(other.near) {
+                continue
+            }
 
-                all += 1
+            all += 1
 
-                if (one.near.body.at - other.near.body.at).Magnitude > (SEEN + 20) * METRE {
-                    continue
-                }
+            if (one.near.body.at - other.near.body.at).Magnitude > (SEEN + 20) * METRE {
+                continue
+            }
 
+            near += 1
+            let head = eye_at(other)
+            let chest = other.near.body.feet(numbers.man.walking).Lerp(head, 0.74)
+            let covered = field.seen(eye, chest, head) == nil
+            let knows = arena.viewers.find(|viewer| viewer.player == ana)?.knows[other.id] != nil
+
+            if knows {
                 told += 1
-                let eye = eye_at(one)
-                let head = eye_at(other)
-
-                let chest = other.near.body.feet(numbers.man.walking).Lerp(head, 0.74)
-
-                if field.seen(eye, chest, head) == nil {
-                    hidden += 1
-                }
+                hidden += if covered { 1 } else { 0 }
+            } else if not covered {
+                missed += 1
             }
         }
     }
 
-    print("+ pairs of enemies: all {all}, told {told}, behind_something {hidden}")
+    print("+ enemies of one player: all {all}, near {near}, told {told}, behind_something {hidden}, in_sight_and_not_told {missed}")
 }

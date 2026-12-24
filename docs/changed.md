@@ -5,6 +5,52 @@ Every change to how Rivet code looks, newest first: what was written before, wha
 
 ## 24 December 2026
 
+### A save is changed wherever its player is
+
+A game master rules on a player who may be on another server. Before, `Soldier.hold` could take his save only when no server had it, so the ruling failed while he played elsewhere. A `saved remote fn` runs on the server that has the save, and its answer comes back. `nil` means that no server did it, and that nothing was changed or will be. [Somebody on another server](guides/saving.md#somebody-on-another-server-or-on-none)
+
+```rivet,before
+saved struct Soldier {
+    lives: int = 3
+    rulings: [string] = []
+}
+
+fn strike(user: int, why: string) -> int? {
+    let ruling = Lifetime()
+
+    defer {
+        ruling.end()
+    }
+
+    let soldier = await Soldier.hold(user, until: ruling) ?? return nil
+    soldier.lives -= 1
+    soldier.rulings.push(why)
+
+    if not await Soldier.save(user) {
+        return nil
+    }
+
+    soldier.lives
+}
+```
+
+```rivet,new
+saved struct Soldier {
+    lives: int = 3
+    rulings: [string] = []
+}
+
+saved remote fn strike(soldier: Soldier, why: string) -> int {
+    soldier.lives -= 1
+    soldier.rulings.push(why)
+    soldier.lives
+}
+
+server remote fn rule(judge: Player, user: int, why: string) -> int? {
+    await strike(user, why)
+}
+```
+
 ### Who takes a new case without a word
 
 Two helpers added a case to a game's enum, and code that asked for one case took the new one as "the other". No form changes. `rivet uses Verb` now lists each such place, the editor shows them on a case, and `rivet check` says how many there are when a new case breaks a `match`. In a `match` on an enum, name the cases and leave `_` out. [Writing Rivet well](style.md#choices)

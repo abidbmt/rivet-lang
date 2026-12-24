@@ -123,7 +123,7 @@ pub struct Evenings {
     a_squad: int = 9
 
     -- Minutes at the camp before the first order goes out.
-    gathers: number = 1
+    gathers: number = 0.7
 
     -- What the clock on the wall says when it begins, in hours.
     begins: int = 19

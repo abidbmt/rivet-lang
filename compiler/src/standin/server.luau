@@ -1549,17 +1549,17 @@ local function class(name: string)
 	for _, n in c.chain do
 		c.is[n] = true
 	end
-	for prop, t in string.gmatch(d[2], "(%w+):(%a)") do
+	for prop, t in string.gmatch(d[2], "([%w_]+):(%a)") do
 		c.kind[prop] = "p"
 		c.ty[prop] = t
 	end
-	for word in string.gmatch(d[3], "%w+") do
+	for word in string.gmatch(d[3], "[%w_]+") do
 		c.kind[word] = "e"
 	end
-	for word in string.gmatch(d[4], "%w+") do
+	for word in string.gmatch(d[4], "[%w_]+") do
 		c.kind[word] = "m"
 	end
-	for word in string.gmatch(d[5], "%w+") do
+	for word in string.gmatch(d[5], "[%w_]+") do
 		c.kind[word] = "c"
 	end
 	classes[name] = c
@@ -3515,6 +3515,21 @@ function methods.GetRequestBudgetForRequestType()
 	return 100
 end
 
+-- MessagingService: this is the one server there is, which hears what it says
+-- itself, a frame later.
+local topics = {}
+function methods.PublishAsync(_, topic: string, message: any)
+	task.wait()
+	if topics[topic] then
+		topics[topic].fire({ Data = copy(message), Sent = now_ms() / 1000 })
+	end
+end
+function methods.SubscribeAsync(_, topic: string, f)
+	task.wait()
+	topics[topic] = topics[topic] or signal(topic)
+	return signal_meta.Connect(topics[topic], f)
+end
+
 ---------------------------------------------------------------------------
 -- The DataModel
 ---------------------------------------------------------------------------
@@ -3530,7 +3545,7 @@ local function new_game()
 	for _, name in {
 		"Workspace", "Players", "Lighting", "ReplicatedFirst", "ReplicatedStorage", "ServerScriptService",
 		"ServerStorage", "StarterGui", "StarterPack", "StarterPlayer", "Teams", "SoundService",
-		"CollectionService", "RunService", "DataStoreService", "HttpService", "ScriptContext",
+		"CollectionService", "RunService", "DataStoreService", "HttpService", "MessagingService", "ScriptContext",
 	} do
 		methods.GetService(game, name)
 	end

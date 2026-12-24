@@ -310,7 +310,7 @@ fn mods_built(mods: &[tree::Name], decl: &DeclKind) -> bool {
     let words: Vec<&str> = mods.iter().map(|m| m.text.as_str()).collect();
     match decl {
         _ if words.is_empty() => true,
-        DeclKind::Fn(_) => fn_mods(mods).is_some() || is_event(mods),
+        DeclKind::Fn(_) => fn_mods(mods).is_some() || is_event(mods) || is_ruling(mods),
         DeclKind::Struct { .. } => matches!(
             words.as_slice(),
             ["saved"]
@@ -547,6 +547,11 @@ fn is_helper(mods: &[tree::Name]) -> bool {
 /// `event fn`: an event of the game's own.
 fn is_event(mods: &[tree::Name]) -> bool {
     mods.len() == 1 && mods[0].text == "event"
+}
+
+/// `saved remote fn`: it runs on the server that has the player's save.
+fn is_ruling(mods: &[tree::Name]) -> bool {
+    matches!(mods, [a, b] if a.text == "saved" && b.text == "remote")
 }
 
 /// A loop's name, `outer` in `outer: for ...`.
@@ -3804,8 +3809,10 @@ impl<'a> Checker<'a> {
                 && attrs_built(attrs, split_pub(mods).0, decl)
                 && let Some((side, remote)) = fn_mods(split_pub(mods).0)
                     .or_else(|| is_event(split_pub(mods).0).then_some((Side::Both, Remote::No)))
+                    .or_else(|| is_ruling(split_pub(mods).0).then_some((Side::Server, Remote::No)))
             {
                 let event = is_event(split_pub(mods).0);
+                let ruling = is_ruling(split_pub(mods).0);
                 self.enter(self.module_of(tree.stmt(id).span));
                 if !self.not_operator(&f.name) {
                     self.turned_away.push(f.name.span);
@@ -3818,7 +3825,7 @@ impl<'a> Checker<'a> {
                     );
                     continue;
                 }
-                if remote != Remote::No && !self.game_name(&f.name, "a remote") {
+                if (remote != Remote::No || ruling) && !self.game_name(&f.name, "a remote") {
                     self.turned_away.push(f.name.span);
                     continue;
                 }
@@ -3836,8 +3843,16 @@ impl<'a> Checker<'a> {
                     self.turned_away.push(f.name.span);
                     continue;
                 }
-                if let Some(fid) = self.fn_signature_as(f, side, remote, is_product) {
+                let kind = match remote {
+                    _ if is_product => "a product",
+                    Remote::No if !ruling => "",
+                    _ => "a remote",
+                };
+                if let Some(fid) = self.fn_signature_as(f, side, remote, kind) {
                     self.p.fns[fid as usize].event = event;
+                    if ruling {
+                        self.ruling(f, fid);
+                    }
                     if is_helper(split_pub(mods).0) {
                         self.p.fns[fid as usize].helper = Some(tree.stmt(id).span);
                     }
@@ -6046,6 +6061,7 @@ impl<'a> Checker<'a> {
             empty: false,
             latest: false,
             event: false,
+            ruling: None,
         });
         self.names.defs.push((f.name.span, Sym::Fn(fid)));
         self.owner_methods_mut(owner)
@@ -6659,11 +6675,13 @@ impl<'a> Checker<'a> {
         f: &tree::FnDecl,
         side: Side,
         remote: Remote,
-        product: bool,
+        kind: &str,
     ) -> Option<FnId> {
         let generics = self.fn_type_params(&f.generics);
         self.type_params = self.named_params(&generics);
-        if !generics.is_empty() && remote != Remote::No {
+        // What crosses to another server or side, whose values are all given.
+        let crosses = kind == "a remote";
+        if !generics.is_empty() && crosses {
             self.error(
                 f.name.span,
                 "a remote can't be generic: Roblox sends it values of types named in full",
@@ -6671,17 +6689,13 @@ impl<'a> Checker<'a> {
         }
         let mut params = Vec::new();
         let mut defaults = Vec::new();
-        let refuse = match remote {
-            _ if product => Some("a product"),
-            Remote::No => None,
-            _ => Some("a remote"),
-        };
+        let refuse = (!kind.is_empty()).then_some(kind);
         for (i, p) in f.params.iter().enumerate() {
             if p.is_self {
                 self.planned(p.name.span, "`self`");
                 return None;
             }
-            if p.default.is_some() && remote != Remote::No {
+            if p.default.is_some() && crosses {
                 self.planned(p.name.span, "a default value for a remote's parameter");
             }
             let ty = match p.ty {
@@ -6705,17 +6719,12 @@ impl<'a> Checker<'a> {
                 made: Made::No,
             });
             params.push(id);
-            if remote == Remote::No {
+            if !crosses && remote == Remote::No {
                 defaults.push(self.param_default(p, ty));
             }
         }
         let ret = f.ret.map_or(UNIT, |r| self.ty(r));
-        let until = self.lasts_until(
-            f,
-            &mut params,
-            &mut defaults,
-            remote != Remote::No || product,
-        );
+        let until = self.lasts_until(f, &mut params, &mut defaults, !kind.is_empty());
         if until && !generics.is_empty() {
             self.planned(f.name.span, "a generic function that lasts `until`");
         }
@@ -6723,7 +6732,7 @@ impl<'a> Checker<'a> {
             defaults.clear();
         }
         self.type_params.clear();
-        if product {
+        if kind == "a product" {
             self.product_signature(f, &params, ret);
         } else if remote != Remote::No {
             self.remote_signature(f, remote, &params, ret);
@@ -6746,11 +6755,111 @@ impl<'a> Checker<'a> {
             product: None,
             latest: false,
             event: false,
+            ruling: None,
             test: None,
             helper: None,
             empty: false,
         });
         Some(fid)
+    }
+
+    /// A `saved remote fn`, `fid`: it changes the save it is given first, by
+    /// a player's name for it, and what else goes to it and comes back goes
+    /// through a data store. Makes the event `on` hears, which gives the
+    /// player, where they are here, the save and those values.
+    fn ruling(&mut self, f: &tree::FnDecl, fid: FnId) {
+        let name = &f.name.text;
+        let func = &self.p.fns[fid as usize];
+        let (params, ret) = (func.params.clone(), func.ret);
+        let of =
+            params
+                .first()
+                .and_then(|&l| match self.p.types.get(self.p.locals[l as usize].ty) {
+                    Ty::Struct(s, _) if self.p.structs[*s as usize].saved => Some(*s),
+                    _ => None,
+                });
+        let Some(of) = of else {
+            let save = self
+                .p
+                .structs
+                .iter()
+                .find(|s| s.saved)
+                .map_or("Person".to_string(), |s| s.name.clone());
+            self.diags.push(
+                Diagnostic::new(
+                    params.first().map_or(f.name.span, |&l| self.p.locals[l as usize].span),
+                    "a `saved remote fn` changes a player's save, wherever that is, so its first value is the save",
+                )
+                .help(format!(
+                    "`saved remote fn {name}({}: {save}, ...)`, called as `await {name}(player, ...)`",
+                    save.to_lowercase()
+                )),
+            );
+            return;
+        };
+        for &l in &params[1..] {
+            let local = &self.p.locals[l as usize];
+            let Some((what, help)) = self.unsavable(local.ty, &mut Vec::new()) else {
+                continue;
+            };
+            let player = self
+                .p
+                .types
+                .class_of(local.ty)
+                .is_some_and(|c| api().classes[c as usize].name == "Player");
+            let msg = format!(
+                "`{}` goes to the server that has the save through a data store, which keeps no {}",
+                local.name,
+                self.name_of(what)
+            );
+            let help = if player {
+                format!("give their user id: `{}: int`", local.name)
+            } else {
+                help
+            };
+            self.diags.push(Diagnostic::new(local.span, msg).help(help));
+        }
+        if ret != UNIT {
+            let at = f.ret.map_or(f.name.span, |r| self.tree.ty(r).span);
+            if matches!(self.p.types.get(ret), Ty::Optional(_)) {
+                self.diags.push(
+                    Diagnostic::new(
+                        at,
+                        "a `saved remote fn` gives back no `?`: nil says that no server did it",
+                    )
+                    .help("give a bool or an enum's case that says so"),
+                );
+            } else if let Some((what, help)) = self.unsavable(ret, &mut Vec::new()) {
+                let msg = format!(
+                    "what `{name}` gives back comes from the server that has the save through a data store, which keeps no {}",
+                    self.name_of(what)
+                );
+                self.diags.push(Diagnostic::new(at, msg).help(help));
+            }
+        }
+        // `on strike |player, person, ...|`.
+        let player = self
+            .p
+            .types
+            .add(Ty::Class(api().class("Player").unwrap() as u32));
+        let player = self.p.types.optional(player);
+        let mut heard = vec![self.p.locals.len() as LocalId];
+        self.p.locals.push(Local {
+            name: "player".to_string(),
+            ty: player,
+            mutable: false,
+            span: f.name.span,
+            side: Side::Both,
+            made: Made::No,
+        });
+        heard.extend(&params);
+        let done = self.p.fns.len() as FnId;
+        let mut event = self.p.fns[fid as usize].clone();
+        event.params = heard;
+        event.ret = UNIT;
+        event.event = true;
+        self.p.fns.push(event);
+        self.p.fns[fid as usize].ruling = Some(Ruling { of, done });
     }
 
     /// `@latest` on a client remote, which takes nothing, and whose values
@@ -8040,6 +8149,12 @@ impl<'a> Checker<'a> {
                 TExprKind::SavedHold(..) => Some(
                     "it gives the save, or nil where this server can't have it: `let person = await ... ?? return`, or `let _ = await ...` where it is here already",
                 ),
+                TExprKind::SavedAsk(f, ..) if self.p.fns[*f as usize].ret == UNIT => Some(
+                    "it gives whether it was done: `if not await ... { tell(player, \"...\") }`",
+                ),
+                TExprKind::SavedAsk(..) => Some(
+                    "it gives nil when no server did it, and then nothing was changed: `let done = await ... ?? return`",
+                ),
                 _ => None,
             };
             let mut d = Diagnostic::new(span, "this value is not used");
@@ -8306,6 +8421,9 @@ impl<'a> Checker<'a> {
                 self.in_test = self.p.fns[fid as usize].helper.is_some();
                 self.fn_body(fid, body);
                 self.in_test = false;
+                if let Some(r) = self.p.fns[fid as usize].ruling {
+                    out.stmts.push(TStmt::Fn { f: r.done, span });
+                }
                 out.stmts.push(TStmt::Fn { f: fid, span });
             }
             DeclKind::Struct {
@@ -8934,6 +9052,7 @@ impl<'a> Checker<'a> {
             product: None,
             latest: false,
             event: false,
+            ruling: None,
             test: None,
             helper: None,
             empty: false,
@@ -10169,6 +10288,7 @@ impl<'a> Checker<'a> {
             product: None,
             latest: false,
             event: false,
+            ruling: None,
             test: Some(name),
             helper: None,
             empty,
@@ -10288,6 +10408,7 @@ impl<'a> Checker<'a> {
             helper: None,
             empty: false,
             event: false,
+            ruling: None,
         });
         self.p.stories.push(fid);
         self.fn_body(fid, block);
@@ -11997,6 +12118,8 @@ impl<'a> Checker<'a> {
                 return self.err_expr(span);
             }
             Some(Binding::Fn(f)) => {
+                // `on strike` and `await strike` hear that it was done.
+                let f = self.p.fns[f as usize].ruling.map_or(f, |r| r.done);
                 let f_ = &self.p.fns[f as usize];
                 let params = f_
                     .params
@@ -13714,6 +13837,9 @@ impl<'a> Checker<'a> {
                 self.err_expr(span)
             }
             B::Add | B::Sub | B::Mul | B::Div | B::FloorDiv | B::Mod | B::Pow => {
+                // Whole numbers divide as whole ones wherever the answer goes:
+                // a `number` it is for would make one of an `if` with `nil`.
+                let hint = hint.filter(|&t| self.p.types.strip_optional(t) != NUMBER);
                 let a = self.expr(a, hint);
                 let b = self.expr(b, hint);
                 self.arith(op, a, b, span)
@@ -14578,6 +14704,13 @@ impl<'a> Checker<'a> {
             && self.p.fns[f as usize].remote != Remote::No
         {
             return self.remote_call(f, callee, args, span);
+        }
+        if let ExprKind::Name(name) = &c.kind
+            && let Some(Binding::Fn(f)) = self.lookup(name)
+            && self.p.fns[f as usize].ruling.is_some()
+        {
+            self.saw(callee);
+            return self.saved_ask(f, args, span);
         }
         if let ExprKind::Field(obj, method) = &c.kind
             && method.text == "GetState"
@@ -16525,6 +16658,62 @@ impl<'a> Checker<'a> {
         let me = self.p.types.add(Ty::Struct(sid, Vec::new()));
         let ty = self.p.types.optional(me);
         self.p.add(TExprKind::SavedHold(sid, user, ends), ty, span)
+    }
+
+    /// `strike(player, why)`: a `saved remote fn`, called with whose save it
+    /// changes in the save's place.
+    fn saved_ask(&mut self, f: FnId, args: &[Arg], span: Span) -> TExprId {
+        let func = &self.p.fns[f as usize];
+        let (name, ret, of) = (func.name.clone(), func.ret, func.ruling.unwrap().of);
+        let params: Vec<TypeId> = func
+            .params
+            .iter()
+            .map(|&l| self.p.locals[l as usize].ty)
+            .collect();
+        if args.len() != params.len() {
+            let rest: Vec<String> = func.params[1..]
+                .iter()
+                .map(|&l| format!("`{}`", self.p.locals[l as usize].name))
+                .collect();
+            let rest = match rest.as_slice() {
+                [] => String::new(),
+                all => format!(", then {}", all.join(", ")),
+            };
+            for a in args {
+                self.expr(a.value, None);
+            }
+            self.error(
+                span,
+                format!("`{name}` takes whose save it is, a player or a user id{rest}"),
+            );
+            return self.err_expr(span);
+        }
+        let me = self.p.types.add(Ty::Struct(of, Vec::new()));
+        let first = self.expr(args[0].value, None);
+        let user = if self.p.types.strip_optional(self.p.expr(first).ty) == me {
+            let mut d = Diagnostic::new(
+                self.p.expr(first).span,
+                format!(
+                    "`{name}` takes whose save it is, a player or a user id, and gets the save itself where it runs"
+                ),
+            );
+            if let TExprKind::Local(_) = self.p.expr(first).kind {
+                let rest: Vec<String> = args[1..].iter().map(|a| self.text_of(a.value)).collect();
+                let rest: String = rest.iter().map(|a| format!(", {a}")).collect();
+                d = d.help(format!("`await {name}(player{rest})`"));
+            }
+            self.diags.push(d);
+            self.err_expr(span)
+        } else {
+            self.saved_user(args[0].value)
+        };
+        let values = self.args_to(&params[1..], &args[1..], span);
+        let ty = if ret == UNIT {
+            BOOL
+        } else {
+            self.p.types.optional(ret)
+        };
+        self.p.add(TExprKind::SavedAsk(f, user, values), ty, span)
     }
 
     /// `Hoard.trade(a, b, |x, y| { ... })`: two players' saves changed
@@ -20557,6 +20746,16 @@ impl<'a> Checker<'a> {
                                 format!("`{name}` is saved on the server, and this runs on {here}"),
                             )
                             .help(format!("a client reads its own player's as `{name}.mine`")),
+                        );
+                    }
+                    TExprKind::SavedAsk(f, ..) if side != Side::Server => {
+                        let name = &p.fns[*f as usize].name;
+                        errors.push(
+                            Diagnostic::new(
+                                x.span,
+                                format!("`{name}` changes a save, which a server asks for, and this runs on {here}"),
+                            )
+                            .help("a client asks its own server in a `server remote fn`, which looks whether the player may, and calls this"),
                         );
                     }
                     // What a client reads of its player struct is what the

@@ -102,9 +102,13 @@ def hoist(root, uid, rng):
         nonlocal room
         whole = True
         shows = any('"' in p for p in e.parts if isinstance(p, str))
+        inside = any("grid[" in p for p in e.parts if isinstance(p, str))
         for kid in always(e):
             if shows and kid.type in CHANGES:
                 whole = False  # text shows it as it is before the next value is worked out
+                break
+            if inside:
+                whole = False  # its list in the list is read before the next value is worked out
                 break
             new = flat(kid, False)
             if new is None:
