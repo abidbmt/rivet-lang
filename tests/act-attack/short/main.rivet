@@ -649,20 +649,29 @@ test("a car that becomes a person who stands is shown as it was told, not as it 
 
 test("a second after the server stood still, cars are drawn where they are again") {
     let ana = await join("Ana")
-    let r = rig(ana, cars, ping: 0.04)
-    let _ = r.server.add(ana)
-    let _ = r.server.add()
-    r.run(300)
+    let wrong: [string] = []
 
-    for _ in 1..36 {
-        r.screen.frame(1 / 60)
-        r.wire.now += 1 / 60
+    for steps in [10, 15, 20, 25, 30, 36, 50] {
+        let r = rig(ana, cars, ping: 0.04)
+        let _ = r.server.add(ana)
+        let _ = r.server.add()
+        r.run(300)
+
+        for _ in 1..steps {
+            r.screen.frame(1 / 60)
+            r.wire.now += 1 / 60
+        }
+
+        r.run(60)
+        let ahead = r.screen.present - r.server.at.tick
+
+        if math.abs(ahead) > 5 {
+            wrong.push("{string.format("%.1f", ahead)} steps ahead after {steps}")
+        }
     }
 
-    r.run(60)
-    let ahead = r.screen.present - r.server.at.tick
-    print("cars are drawn {string.format("%.1f", ahead)} steps ahead of the server")
-    expect(math.abs(ahead) < 6)
+    print("cars are drawn: {wrong.join(", ")}")
+    expect(wrong.len() == 0)
 }
 
 test("the hands that were sent before the clock went back are what the server had") {

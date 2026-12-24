@@ -2525,7 +2525,10 @@ pub struct Screen[N, O, K, H, E] {
         let soon = math.floor(now + self.add + 0.5)
         self.least = math.min(self.least, soon - math.max(math.ceil(self.stride - 0.1) - 2, 0))
         self.margins += 1
-        self.early = if let early = self.early { early + (now - early) / 20 } else { now }
+
+        -- All at once later or earlier by a lot: the server stood still.
+        let early = self.early ?? now
+        self.early = if math.abs(now - early) > MOST_SLOWLY { now } else { early + (now - early) / 20 }
         var by = 0
 
         if self.least < 2 {

@@ -756,9 +756,12 @@ fn is_near(game: Game, seat: Sitter, id: int) -> bool {
     let one = server.at.thing(id) ?? return false
     let there = at_place(server.at.things(), one) ?? return false
 
+    -- What is told is half a second old at most.
+    let sure = reach - 25 - math.abs(one.near.speed) / 2
+
     for mine in server.of(seat.player) {
         if let here = at_place(server.at.things(), mine) {
-            if (here.Position - there.Position).Magnitude < reach - 25 {
+            if (here.Position - there.Position).Magnitude < sure - math.abs(mine.near.speed) / 2 {
                 return true
             }
         }
@@ -816,6 +819,21 @@ fn judge(game: Game) {
             heard[name_of(sound)] += 1
         }
 
+        -- Her side told it, and the server only did half a second later or more: hit just then, or her
+        -- clock had just been put right. What was heard can't be taken back.
+        for all in [seat.told, seat.told_own] {
+            for told in all {
+                let name = name_of(told.what)
+
+                for (i, sound) in seat.heard.enumerate() {
+                    if (heard[name] ?? 0) > 1 and name_of(sound) == name and told.tick - seat.heard_at[i] > 30 {
+                        heard[name] -= 1
+                        break
+                    }
+                }
+            }
+        }
+
         for told in seat.told {
             if told.tick < math.min(math.floor(screen.shown), screen.view) {
                 let name = name_of(told.what)
@@ -840,19 +858,6 @@ fn judge(game: Game) {
         for one in things {
             if one.near.dashes > game.dashes[who] or one.near.shots > game.fires[who] {
                 game.fault("more acts than presses: {one.near.dashes} dashes of {game.dashes[who]}, {one.near.shots} shots of {game.fires[who]}, player {who}")
-            }
-        }
-
-        -- Her side told it, and the server didn't: hit just then, she only did it later. What was
-        -- heard can't be taken back.
-        for told in seat.told_own {
-            let name = name_of(told.what)
-
-            for (i, sound) in seat.heard.enumerate() {
-                if name_of(sound) == name and told.tick - seat.heard_at[i] > 30 {
-                    heard[name] -= 1
-                    break
-                }
             }
         }
 
