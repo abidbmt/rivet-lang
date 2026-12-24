@@ -6,7 +6,7 @@ use friends.{companions}
 use kinds.{kind_named}
 use map.{middle}
 use numbers.{METRE}
-use sounds.{voice_of}
+use sounds.{MY_CREEP, MY_RUN, MY_WALK, voice_of}
 
 -- The crypt played by a script, for the tests of what a player hears.
 
@@ -79,6 +79,10 @@ client remote fn ask_reached() {
 
 client remote fn ask_heard() {
     tell_heard(heard.map(|it| {
+        if [MY_CREEP, MY_WALK, MY_RUN].contains(it.recording) {
+            return "own step"
+        }
+
         let voice = voice_of((screen.at.thing(it.by) ?? return "other").near)
 
         if it.recording == voice.light.at_me or it.recording == voice.heavy.at_me {
@@ -163,5 +167,26 @@ test("a warning breaks off when whoever gives it is struck") {
 
     if told.len() > 0 {
         expect(told.contains("broken off"))
+    }
+}
+
+test("a player's own steps are heard as they walk, and not while they stand") {
+    let (ana, _) = await alone("Ana")
+    ask_heard(ana)
+    await task.wait(0.3)
+    let before = told.count(|line| line == "own step")
+    await task.wait(1.5)
+    ask_heard(ana)
+    await task.wait(0.3)
+    let stood = told.count(|line| line == "own step") - before
+    hold(ana, .W)
+    await task.wait(2)
+    release(ana, .W)
+    ask_heard(ana)
+    await task.wait(0.3)
+    let walked = told.count(|line| line == "own step") - before - stood
+
+    if told.len() > 0 {
+        expect(stood == 0 and walked >= 4 and walked <= 8)
     }
 }

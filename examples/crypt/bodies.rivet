@@ -36,6 +36,10 @@ struct Body {
     size: int = 0
     sword: BasePart
     shield: BasePart?
+
+    -- From the hand to the part of each.
+    sword_seat: CFrame
+    shield_seat: CFrame
     bones: [Bone]
 
     -- What takes off each bone's own place.
@@ -82,8 +86,8 @@ client let places: [CFrame] = []
 
 let CROWD = 4 * METRE
 
--- How white the player gets there: their own colours still show.
-let GLOWS = 0.25
+-- How clear the player's line is there, 0 to 1: they must stand out, and never look like glass.
+let LINE = 0.5
 
 -- Within how many metres the skin is the finest, and the middle one.
 let FINE = 7
@@ -101,7 +105,12 @@ client fn model_for(kind: Kind) -> Model {
     }
 }
 
-client fn made(near: Near) -> Body {
+-- From where the hand holds a loose thing to its part: its mesh came half round from its file, about the part's middle.
+fn seat(part: BasePart) -> CFrame {
+    CFrame.fromOrientation(0, math.pi, 0) * part.PivotOffset.Inverse()
+}
+
+client fn made(id: int, near: Near) -> Body {
     let kind = kind_of(near)
     let model = model_for(kind)
     let part = |name: string| model.FindFirstChild(name) as? BasePart
@@ -119,8 +128,10 @@ client fn made(near: Near) -> Body {
     }
 
     let sword = part("Sword")!
-    let low = Attachment(Position: Vector3(0, 0, -0.35 * METRE), Parent: sword)
-    let tip = Attachment(Position: Vector3(0, 0, -kind.kit.blade), Parent: sword)
+    let shield = part("Shield")
+    let hilt = seat(sword).Inverse()
+    let low = Attachment(Position: hilt * Vector3(0, 0, -0.35 * METRE), Parent: sword)
+    let tip = Attachment(Position: hilt * Vector3(0, 0, -kind.kit.blade), Parent: sword)
 
     let trail = Trail(
         Attachment0: low,
@@ -161,12 +172,14 @@ client fn made(near: Near) -> Body {
         root: root,
         skins: skins,
         sword: sword,
-        shield: part("Shield"),
+        shield: shield,
+        sword_seat: seat(sword),
+        shield_seat: if let shield = shield { seat(shield) } else { CFrame() },
         bones: bones,
         off: off,
         trail: trail,
         lamp: lamp,
-        figure: figure(kind, near.at),
+        figure: figure(kind, near.at, id),
         at: near.at,
         head: near.at,
         chest: near.at,
@@ -199,7 +212,7 @@ client fn waits_for(at: Vector3, eye: CFrame) -> int {
 client fn draw(man: Fighter, place: CFrame, eye: CFrame, dt: number) {
     let near = man.near
     let fighting = fight.drawn(screen, man)
-    let body = bodies[man.id] ?? made(near)
+    let body = bodies[man.id] ?? made(man.id, near)
     bodies[man.id] = body
     let kind = kind_of(near)
     let one = METRE * body.figure.build.size
@@ -232,10 +245,10 @@ client fn draw(man: Fighter, place: CFrame, eye: CFrame, dt: number) {
 
     let shown = drawn ?? return
     go_to(body.root, place)
-    go_to(body.sword, place * shown.sword)
+    go_to(body.sword, place * shown.sword * body.sword_seat)
 
     if let shield = body.shield {
-        go_to(shield, place * shown.shield)
+        go_to(shield, place * shown.shield * body.shield_seat)
     }
 
     body.head = place * shown.joints[HEAD].Position
@@ -277,7 +290,6 @@ client fn show_skin(body: Body, metres: number) {
 
 client fn outlined(body: Body) -> Highlight {
     Highlight(
-        FillColor: Color3.new(1, 1, 1),
         FillTransparency: 1,
         OutlineColor: Color3.new(1, 1, 1),
         OutlineTransparency: 1,
@@ -325,12 +337,10 @@ pub client fn draw_bodies(dt: number) {
     moved.clear()
     places.clear()
 
-    -- With two others or more around them the player has a white line and a little light on them, so they find themselves.
-    -- It comes and goes slowly.
+    -- With two others or more around them the player has a thin pale line, so they find themselves. It comes and goes slowly.
     if let outline = bodies[me?.id ?? 0]?.outline {
-        let to = if near >= 2 { 0 } else { 1 }
+        let to = if near >= 2 { LINE } else { 1 }
         outline.OutlineTransparency = math.lerp(to, outline.OutlineTransparency, math.exp(-4 * dt))
-        outline.FillTransparency = 1 - GLOWS * (1 - outline.OutlineTransparency)
     }
 
     for (id, gone) in bodies {
@@ -404,6 +414,11 @@ test("every body has its bones, its three skins and its sword") {
         let ankle = model.FindFirstChild("RFoot", true) as? Bone
         let toe = model.FindFirstChild("RToe", true) as? Bone
         expect(toe!.CFrame.Z < ankle!.CFrame.Z)
+
+        -- The hand has the grip, and the blade goes ahead of it.
+        let sword = (model.FindFirstChild("Sword") as? BasePart)!
+        expect(seat(sword).Position.Z < -0.3 * METRE)
+        expect(seat(sword).Position.Z - sword.Size.Z / 2 < -0.9 * METRE)
         expect(root!.CFrame.LookVector.Z > 0.9)
     }
 }

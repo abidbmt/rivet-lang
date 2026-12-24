@@ -1,5 +1,6 @@
 use rivet.sound.{Recording, hear_from, play, stop}
 use arena.{screen}
+use bodies.{lands}
 use fight_heard.{from_chest}
 use fighter.{Fighter, fight, kind_of}
 use map.{square}
@@ -20,8 +21,6 @@ let FACES = 70          -- degrees
 let BEHIND = 1.4
 let VIEW = 46           -- degrees
 
-let WALKS = 0.75        -- metres between two steps, and while running
-let RUNS_FAR = 1.1
 let RUNNING = 3.3       -- metres a second
 let CREEPING = 1.4
 let JUMPS = 1 * METRE   -- in one frame nobody walks so far: they were put there
@@ -33,7 +32,6 @@ struct Body {
     up: bool = true
     guards: bool = false
     at: Vector3
-    walked: number = 0
     speed: number = 0
 
     -- When one who lies there calls next.
@@ -124,21 +122,12 @@ client fn foot(man: Fighter, own: bool, at: Vector3, speed: number) {
     }
 }
 
-client fn walk(man: Fighter, own: bool, body: Body, at: Vector3, dt: number) {
+client fn pace(body: Body, at: Vector3, dt: number) {
     let gone = (at - body.at).Magnitude
     body.at = at
 
-    if gone > JUMPS or not man.near.fight.up() {
-        return
-    }
-
-    body.speed = math.lerp(body.speed, gone / METRE / dt, math.min(dt * 10, 1))
-    body.walked += gone / METRE / (kind_of(man.near).kit.high / (1.8 * METRE))
-    let far = if body.speed > RUNNING { RUNS_FAR } else { WALKS }
-
-    if body.walked > far {
-        body.walked = 0
-        foot(man, own, at, body.speed)
+    if gone < JUMPS {
+        body.speed = math.lerp(body.speed, gone / METRE / dt, math.min(dt * 10, 1))
     }
 }
 
@@ -211,6 +200,15 @@ client fn head() -> CFrame? {
 client {
     hear_from(head)
 
+    lands.push(|id| {
+        let man = screen.at.thing(id) ?? return
+        let body = bodies[id] ?? return
+
+        if man.near.fight.up() {
+            foot(man, id == screen.own()?.id, body.at, body.speed)
+        }
+    })
+
     on RunService.PreRender |dt| {
         let me = screen.own() ?? return
         let mine = screen.place(me)?.Position ?? return
@@ -222,7 +220,7 @@ client {
             bodies[man.id] = body
             let own = man.id == me.id
             warn(man, me, body, at, mine)
-            walk(man, own, body, at, dt)
+            pace(body, at, dt)
             stand(man, own, body, now)
 
             if own {
