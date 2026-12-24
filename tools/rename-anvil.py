@@ -4,9 +4,19 @@
     python3 tools/rename-anvil.py            rename the working tree (git mv and rewrite), then list what is left
     python3 tools/rename-anvil.py --left     only list the lines still saying rivet
     python3 tools/rename-anvil.py --repo     only move links to abidbmt/rivet-lang to anvil-lang/anvil
+    python3 tools/rename-anvil.py --branch   bring this branch up to main, across the rename
 
 The same every time on the same tree, so it can run again on a newer main,
-and on a branch that began before the rename (tools/catch-up.py does both).
+and on a branch that began before the rename. `--branch` does both. On a
+branch that began before it: main merged up to just before the rename, this
+script run on the branch and committed, then the rest of main merged. On the
+rename's own branch, while main has the old name: main merged with this script
+run on it. A merge that conflicts stops for you: settle it, commit, and run it
+again. Run main's copy of this file, since an older branch may not have it:
+
+    git fetch origin main && git show origin/main:tools/rename-anvil.py > /tmp/rename-anvil.py
+    python3 /tmp/rename-anvil.py --branch
+
 What it does:
 
 - a file or folder named `x.rivet` becomes `x.av`; any other name holding
@@ -25,6 +35,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 ROOT = subprocess.run(
     ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True
@@ -167,9 +178,53 @@ def text_of(path):
         return None
 
 
+RENAMED = 'name = "anvil"'
+
+
 def already_renamed():
-    toml = text_of("compiler/Cargo.toml") or ""
-    return 'name = "anvil"' in toml
+    return RENAMED in (text_of("compiler/Cargo.toml") or "")
+
+
+def renamed_at(ref):
+    return RENAMED in git("show", f"{ref}:compiler/Cargo.toml")
+
+
+def merge(ref):
+    out = subprocess.run(["git", "merge", "--no-edit", ref], cwd=ROOT)
+    if out.returncode != 0:
+        sys.exit("rename-anvil.py: settle this merge, commit it, and run --branch again")
+
+
+def commit(message, cwd=ROOT):
+    subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", message], cwd=cwd, check=True)
+
+
+def branch():
+    """This branch brought up to main, where one of them has the new name."""
+    if git("status", "--porcelain", "--untracked-files=no"):
+        sys.exit("rename-anvil.py: commit or stash your changes first")
+    git("fetch", "-q", "origin", "main")
+    main_renamed = renamed_at("origin/main")
+    if main_renamed and not already_renamed():
+        line = git("log", "--format=%H", "--reverse", "--first-parent", "origin/main", "--", "compiler/Cargo.toml")
+        first = next(c for c in line.split() if renamed_at(c))
+        merge(f"{first}^")
+        rename()
+        commit("This branch, renamed to Anvil by tools/rename-anvil.py")
+        merge("origin/main")
+    elif already_renamed() and not main_renamed:
+        tree = tempfile.mkdtemp(prefix="renamed-main-")
+        git("worktree", "add", "-q", "--detach", tree, "origin/main")
+        try:
+            subprocess.run([sys.executable, os.path.abspath(__file__)], cwd=tree, check=True, capture_output=True)
+            commit("Main, with tools/rename-anvil.py run on it", tree)
+            renamed = subprocess.run(["git", "rev-parse", "HEAD"], cwd=tree, capture_output=True, text=True,
+                                     check=True).stdout.strip()
+        finally:
+            git("worktree", "remove", "--force", tree)
+        merge(renamed)
+    else:
+        merge("origin/main")
 
 
 def left():
@@ -227,6 +282,9 @@ def main():
     args = sys.argv[1:]
     if args == ["--repo"]:
         move_repo()
+        return
+    if args == ["--branch"]:
+        branch()
         return
     if args not in ([], ["--left"]):
         sys.exit(__doc__)

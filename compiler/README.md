@@ -113,7 +113,7 @@ cargo run -- add ../examples/hedge daemon6109/astar-pathfinding as astar   # a p
 python3 ../tools/roblox-run.py ../examples/hello          # run it on real Roblox
 ```
 
-Bison, for the grammar test: `apt-get install bison` (3.8).
+The grammar test takes minutes, so `cargo test` leaves it out. After a change to the grammar, the lexer or the parser: `cargo test --test syntax -- --ignored`, with bison 3.8 (`apt-get install bison`).
 
 ## Tests
 

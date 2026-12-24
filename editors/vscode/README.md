@@ -16,7 +16,7 @@ macOS and Linux:
 curl -fsSL https://raw.githubusercontent.com/abidbmt/rivet-lang/main/install.sh | sh
 ```
 
-Every merge to main is a numbered release, [Rivet 0.2.N](https://github.com/abidbmt/rivet-lang/releases/latest), with `rivet-windows.zip`, `rivet-macos.zip` and `rivet-linux.zip` (`.github/workflows/release.yml`). Unzip yours and run `rivet setup` there: rivet and luau go on your PATH and this extension is installed, replacing an older one. After that, `rivet update` moves to each newer release. The `.vsix` for each system is also on the release alone: in VS Code, Extensions, `...`, Install from VSIX. It carries its own `rivet`. Then open a game's folder, such as `examples/beacons`.
+Main is released once a day, numbered, [Rivet 0.2.N](https://github.com/abidbmt/rivet-lang/releases/latest), with `rivet-windows.zip`, `rivet-macos.zip` and `rivet-linux.zip` (`.github/workflows/release.yml`). Unzip yours and run `rivet setup` there: rivet and luau go on your PATH and this extension is installed, replacing an older one. After that, `rivet update` moves to each newer release. The `.vsix` for each system is also on the release alone: in VS Code, Extensions, `...`, Install from VSIX. It carries its own `rivet`. Then open a game's folder, such as `examples/beacons`.
 
 To use another `rivet`, set `rivet.path`. Without the setting, the extension uses the one inside it, then `rivet` on the PATH.
 
