@@ -571,6 +571,7 @@ end
 
 remote_launch.OnServerEvent:Connect(rivet_thread("remote `launch`", launch, true, nil, 1))
 rivet_said[1] = {"launch", rivet_unpack.launch, "v"}
+rivet_watch(remote_launch, "launch", "a text of more than 200 characters, a list of more than 200 items, or a number that isn't a real one", rivet_unpack.launch)
 
 local function mark(player, rivet_b, rivet_x)
 	if not remote_mark_limit(player) then
@@ -766,3 +767,4 @@ end
 
 remote_mark.OnServerEvent:Connect(rivet_thread("remote `mark`", mark, true, nil, 2))
 rivet_said[2] = {"mark", rivet_unpack.mark, "v", "v", "c"}
+rivet_watch(remote_mark, "mark", "a list of more than 500 items, a number that isn't a real one, a map of more than 200 items, or a text of more than 200 characters", rivet_unpack.mark)

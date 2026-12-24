@@ -570,7 +570,7 @@ Say in `rules.close` when a guess was near enough, `|mine, told| -> bool`, or ea
 
 ## Rules
 
-`near`, `own`, `kept`, `hands` are what each thing starts with; `Nothing()` where there is none. `step` is the step. `place` gives where a thing stands on this side now, `kind` what it is, and `nearer` how much later people are drawn than they are known ([Drawing](#drawing)). `reach` is how many studs away a thing is told, 0 for everywhere, which is what it is when a game doesn't say. `name` tells two hosts of one game apart: two that run need two names. `careful` is on in Studio and in `rivet test`, and off in a game.
+`near`, `own`, `kept`, `hands` are what each thing starts with; `Nothing()` where there is none. `step` is the step. `place` gives where a thing stands on this side now, `kind` what it is, and `nearer` how much later people are drawn than they are known ([Drawing](#drawing)). `reach` is how many studs away a thing is told, 0 for everywhere, which is what it is when a game doesn't say. `sees` keeps back what a player can't see: `|player, from, thing| -> bool`, asked on the server four times a second with the place of the player's own thing; [what a hill hides](../docs/guides/seeing.md) has an answer ready. A thing that isn't told isn't on that player's machine at all, and who sits in it goes with it. `name` tells two hosts of one game apart: two that run need two names. `careful` is on in Studio and in `rivet test`, and off in a game.
 
 `rules` is a `let` of both sides, each with its own copy. A game whose sides differ, such as a step that shoots at one map on the server and at another on the client, writes a function that gives a `Rules`, and calls it on each.
 

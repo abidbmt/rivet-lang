@@ -13,18 +13,18 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LIBRARY = (HERE.parent.parent / 'framework/act.rivet').read_text()
 LATE = ['--ping', '150', '--loss', '2']
-GAMES = [('edges', []), ('stops', []), ('../act-attack/short', []), ('dash', []), ('fight', LATE)]
+GAMES = [('edges', []), ('stops', []), ('../act-attack/short', []), ('dash', []), ('fight', LATE), ('../act-attack/games', [])]
 
 # What it breaks, the library's line, and the wrong one.
 MISTAKES = [
     ('never goes back','        if wrong {\n            self.must = false\n            self.go_back(tick)','        if self.must {\n            self.must = false\n            self.go_back(tick)'),
-    ('own() not put back','            thing.own_part = copy_if(known)\n','            thing.own_part = thing.own_part ?? copy_if(known)\n'),
-    ('presses not put back','            hold_again(thing.presses, track.held)\n            wind(thing.near, self.mine, tick)','            wind(thing.near, self.mine, tick)'),
+    ('own() not put back','        thing.own_part = copy_if(known)\n','        thing.own_part = thing.own_part ?? copy_if(known)\n'),
+    ('presses not put back','        hold_again(thing.presses, track.held)\n        wind(thing.near, self.mine, tick)','        wind(thing.near, self.mine, tick)'),
     ('own() not compared',' and self.own_near_enough(memory.own, track.own)',''),
     ('held not compared','(thing.player != self.me or differs(memory.held, track.held) == nil)','true'),
     ('steps not run again','            self.run_step(self.at.tick, true)','            self.mine.tick = self.at.tick'),
     ('events told again','told.loose = told.loose or math.max(told.tick, told.was) > from','told.loose = false'),
-    ('server events never claimed','                told.was = tick\n                return','                told.was = tick'),
+    ('server events never claimed','        if let told = self.same_event(what, from, tick, again: false) {','        if let told = self.same_event(what, -1, tick, again: false) {'),
     ('view may go back','math.max(sample.view, viewer.view)','sample.view'),
     ('no cap on messages','if viewer.messages > 150 {','if viewer.messages > 1e9 {'),
     ('not finite let in','value == value and math.abs(value) < math.huge','true'),
@@ -63,12 +63,12 @@ MISTAKES = [
     ('age of an earlier press unknown','sample.pressed.push(heard.tick - buffer.readu8(b, at + 1))','sample.pressed.push(heard.tick - i + 1)'),
     ('a number that is none sent','if finite(sent) { sent } else { 0 }','sent'),
     ('the step before a jump forgotten','math.min(math.abs(told.tick - tick), math.abs(told.was - tick))','math.abs(told.tick - tick)'),
-    ('an event claimed at the wrong step','                told.claimed = true\n                told.tick = tick\n                told.was = tick\n','                told.claimed = true\n'),
+    ('an event claimed at the wrong step','            told.claimed = true\n            told.tick = tick\n            told.was = tick\n','            told.claimed = true\n'),
     ('an error in a sound stops the message','        spawn { self.heard(what) }','        self.heard(what)'),
     ('early hands of who has no thing left','            } else {\n                -- Nobody says any more how early her hands would come.\n                self.early = nil\n','            } else {\n'),
     ('a car without a place stays','        track.drawn = if run.places[tick] == nil { nil } else { track.drawn }\n',''),
     ('a late clock made up for in parts','by = 3 - self.least','by = math.min(12, 3 - self.least)'),
-    ('a sound before its step forgotten','            self.told.push(RivetTold(what: what, tick: tick, was: tick, loose: tick > self.at.tick, claimed: true))\n',''),
+    ('a sound before its step forgotten','            self.told.push(RivetTold(from: from, what: what, tick: tick, was: tick, loose: tick > self.at.tick, claimed: true))\n',''),
     ('old margins believed','if tick < self.wait or tick + margin < self.first or tick + margin > self.at.tick + 4 {','if false {'),
     ('a margin of the last frame not believed','self.at.tick + 4 {','self.at.tick {'),
     ('a margin of the hands sent now not believed','math.min(tick + margin, self.at.tick)','tick + margin'),
@@ -84,6 +84,12 @@ MISTAKES = [
     ('what every screen begins to run is as it was shown','            thing.near = copy_of(track.near)\n            wind(thing.near, self.mine, tick)\n        }\n','        }\n'),
     ('what every screen ran looks changed','                        track.showing = known.near\n',''),
     ('a guess stays when a car is none','        if track.runs_on and not self.rules.is_vehicle(thing) {\n            track.shows = -1\n        }\n\n',''),
+    ('a press that comes late is lost','            } else if i == 1 {\n','            } else if false {\n'),
+    ('one known much later is waited for',' and thing.track.tick < tick + 5 {',' {'),
+    ('one known later never joins','                if thing.track.tick == self.at.tick {','                if false {'),
+    ('who gets into a car far off is alone','if stays[under!.id] != nil {','if known {'),
+    ('a sound the server told moves with the guess','            if not told.claimed {\n','            if true {\n'),
+    ('a sound forgotten by the step it moved to','math.max(told.tick, told.was) > math.min','told.tick > math.min'),
     ('a press waits for its step','        if due == 0 and self.left >= 0 and self.has_new_press() {','        if false {'),
     ('a step more for each press','            due = 1\n            self.left -= 1\n','            due = 1\n'),
     ('an early step is a jump','                    here = from\n','                    here = here\n'),

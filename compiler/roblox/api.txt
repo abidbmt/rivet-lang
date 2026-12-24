@@ -994,23 +994,23 @@ class BoxHandleAdornment HandleAdornment creatable
   prop DoubleSided: bool
   prop Shading: Enum.AdornShading
   prop Size: Vector3
-class BranchService Instance service
-  fn ArchiveBranchAsync(branchPlaceId: int) -> () yields
-  fn CancelMerge() -> ()
-  fn CompleteMerge() -> ()
-  fn CreateBranchAsync(sourcePlaceId: int, sourceVersionNumber: any, name: string) -> any yields
-  fn FindInstanceByIdentity(identity: any) -> Instance?
-  fn GetBranchesAsync(placeId: int, archived: bool) -> any yields
-  fn GetInstanceConflicts() -> any
-  fn GetMergeChanges() -> DataModelDiff?
-  fn GetMergeDetailsAsync(identities: any, maxValueBytes: any) -> any yields
-  fn GetMergeResolution(identity: any, propName: any) -> Enum.MergeResolution
-  fn GetMergeSideCopyAsync(identity: any, side: Enum.MergeResolution) -> Instance? yields
-  fn GetMergeStatus() -> Enum.MergeStatus
-  fn RestoreBranchAsync(branchPlaceId: int) -> () yields
-  fn SetMergeResolution(identity: any, propName: any, resolution: Enum.MergeResolution) -> ()
-  fn StartMergeAsync(sourcePlaceId: int, ancestorVersion: int) -> () yields
-  fn UpdateBranchAsync(branchPlaceId: int, status: Enum.BranchStatus, name: string) -> any yields
+class BranchService Instance service plugin
+  fn ArchiveBranchAsync(branchPlaceId: int) -> () yields plugin
+  fn CancelMerge() -> () plugin
+  fn CompleteMerge() -> () plugin
+  fn CreateBranchAsync(sourcePlaceId: int, sourceVersionNumber: any, name: string) -> any yields plugin
+  fn FindInstanceByIdentity(identity: any) -> Instance? plugin
+  fn GetBranchesAsync(placeId: int, archived: bool) -> any yields plugin
+  fn GetInstanceConflicts() -> any plugin
+  fn GetMergeChanges() -> DataModelDiff? plugin
+  fn GetMergeDetailsAsync(identities: any, maxValueBytes: any) -> any yields plugin
+  fn GetMergeResolution(identity: any, propName: any) -> Enum.MergeResolution plugin
+  fn GetMergeSideCopyAsync(identity: any, side: Enum.MergeResolution) -> Instance? yields plugin
+  fn GetMergeStatus() -> Enum.MergeStatus plugin
+  fn RestoreBranchAsync(branchPlaceId: int) -> () yields plugin
+  fn SetMergeResolution(identity: any, propName: any, resolution: Enum.MergeResolution) -> () plugin
+  fn StartMergeAsync(sourcePlaceId: int, ancestorVersion: int) -> () yields plugin
+  fn UpdateBranchAsync(branchPlaceId: int, status: Enum.BranchStatus, name: string) -> any yields plugin
 class Breakpoint Instance creatable
 class BrickColorValue ValueBase creatable
   event Changed(value: BrickColor)
@@ -1559,13 +1559,13 @@ class DebuggerBreakpoint Instance
 class DebuggerConnection Instance
 class DebuggerConnectionManager Instance service
 class DebuggerLuaResponse Instance
-class DebuggerManager Instance service
-  event DebuggerAdded(debugger: Instance)
-  event DebuggerRemoved(debugger: Instance)
-  fn AddDebugger(script: Instance) -> Instance?
-  fn GetDebuggers() -> any
-  fn Resume() -> ()
-  prop DebuggingEnabled: bool readonly
+class DebuggerManager Instance service plugin
+  event DebuggerAdded(debugger: Instance) plugin
+  event DebuggerRemoved(debugger: Instance) plugin
+  fn AddDebugger(script: Instance) -> Instance? plugin
+  fn GetDebuggers() -> any plugin
+  fn Resume() -> () plugin
+  prop DebuggingEnabled: bool readonly plugin
 class DebuggerUIService Instance service
 class DebuggerVariable Instance
 class DebuggerWatch Instance creatable
@@ -1720,22 +1720,22 @@ class Dragger Instance creatable
   fn MouseDown(mousePart: Instance, pointOnMousePart: Vector3, parts: [Instance]) -> ()
   fn MouseMove(mouseRay: Ray) -> ()
   fn MouseUp() -> ()
-class DraggerService Instance service
-  prop AlignDraggedObjects: bool
-  prop AngleSnapEnabled: bool
-  prop AngleSnapIncrement: number
-  prop AnimateHover: bool
-  prop CollisionsEnabled: bool
-  prop DraggerCoordinateSpace: Enum.DraggerCoordinateSpace
-  prop DraggerMovementMode: Enum.DraggerMovementMode
-  prop GeometrySnapColor: Color3
-  prop HoverAnimateFrequency: number
-  prop HoverThickness: number
-  prop JointsEnabled: bool
-  prop LinearSnapEnabled: bool
-  prop LinearSnapIncrement: number
-  prop ShowHover: bool
-  prop ShowPivotIndicator: bool
+class DraggerService Instance service plugin
+  prop AlignDraggedObjects: bool plugin
+  prop AngleSnapEnabled: bool plugin
+  prop AngleSnapIncrement: number plugin
+  prop AnimateHover: bool plugin
+  prop CollisionsEnabled: bool plugin
+  prop DraggerCoordinateSpace: Enum.DraggerCoordinateSpace plugin
+  prop DraggerMovementMode: Enum.DraggerMovementMode plugin
+  prop GeometrySnapColor: Color3 plugin
+  prop HoverAnimateFrequency: number plugin
+  prop HoverThickness: number plugin
+  prop JointsEnabled: bool plugin
+  prop LinearSnapEnabled: bool plugin
+  prop LinearSnapIncrement: number plugin
+  prop ShowHover: bool plugin
+  prop ShowPivotIndicator: bool plugin
 class DynamicRotate JointInstance
   prop BaseAngle: number
 class EchoSoundEffect SoundEffect creatable
@@ -1893,8 +1893,8 @@ class ExperienceStateCaptureService Instance service
 class ExperienceStateRecordingService Instance service
 class ExplorerFilter Instance creatable
 class ExplorerFilterAutocompleter Instance
-class ExplorerServiceVisibilityService Instance service
-  fn GetServiceVisibility(service: Instance) -> bool
+class ExplorerServiceVisibilityService Instance service plugin
+  fn GetServiceVisibility(service: Instance) -> bool plugin
 class Explosion Instance creatable
   event Hit(part: BasePart, distance: number)
   prop BlastPressure: number
@@ -2821,14 +2821,14 @@ class Instance Object
 class InstanceAdornment GuiBase3d
   prop Adornee: Instance?
 class InstanceExtensionsService Instance service
-class InstanceFileSyncService Instance service
+class InstanceFileSyncService Instance service plugin
   event StatusChanged(instance: Instance, status: Enum.InstanceFileSyncStatus) plugin
   fn GetAllInstances() -> [Instance] plugin
   fn GetStatus(instance: Instance) -> Enum.InstanceFileSyncStatus plugin
   fn GetSyncedInstance(filePath: string) -> Instance? plugin
-  fn ResumeSyncAsync(instance: Instance, conflictResolution: Enum.SyncConflictResolution = default) -> string yields
-  fn StartSyncAsync(instance: Instance, path: string, conflictResolution: Enum.SyncConflictResolution = default) -> string yields
-  fn StopSyncAsync(instance: Instance) -> () yields
+  fn ResumeSyncAsync(instance: Instance, conflictResolution: Enum.SyncConflictResolution = default) -> string yields plugin
+  fn StartSyncAsync(instance: Instance, path: string, conflictResolution: Enum.SyncConflictResolution = default) -> string yields plugin
+  fn StopSyncAsync(instance: Instance) -> () yields plugin
 class InstanceRegistryService Instance service
   fn GetIdentity(scopeRoot: Instance, instance: Instance) -> any
 class IntConstrainedValue ValueBase creatable deprecated
@@ -2882,8 +2882,8 @@ class KeyframeSequenceProvider Instance service
   fn GetKeyframeSequenceAsync(assetId: any) -> Instance? yields
   fn RegisterActiveKeyframeSequence(keyframeSequence: Instance) -> any
   fn RegisterKeyframeSequence(keyframeSequence: Instance) -> any
-class LanguageService Instance service
-  fn GetCapabilitiesUsedInPackageAsync(instances: any) -> any yields
+class LanguageService Instance service plugin
+  fn GetCapabilitiesUsedInPackageAsync(instances: any) -> any yields plugin
 class LayerCollector GuiBase2d
   fn GetGuiObjectsAtPosition(x: int, y: int) -> any
   prop Enabled: bool
@@ -2961,10 +2961,10 @@ class LinkedInstanceService Instance service
   fn Unlink(root: Instance) -> ()
 class LinkingService Instance service
 class LiveScriptingService Instance service
-class LiveSyncService Instance service
-  event SyncStatusChanged(instance: Instance)
-  fn GetSyncState(instance: Instance) -> any
-  prop HasSyncedInstances: bool readonly
+class LiveSyncService Instance service plugin
+  event SyncStatusChanged(instance: Instance) plugin
+  fn GetSyncState(instance: Instance) -> any plugin
+  prop HasSyncedInstances: bool readonly plugin
 class LoadedFile Object
 class LoadedFileService Instance service
 class LocalDebuggerConnection DebuggerConnection
@@ -3836,11 +3836,11 @@ class PluginConnectionService Instance service
   event Connected(conn: PluginConnection) plugin
   fn CanHaveConnectionType(type: Enum.PluginConnectionTargetType) -> bool plugin
   fn GetPluginConnectionsOfType(type: Enum.PluginConnectionTargetType) -> [PluginConnection] plugin
-class PluginDebugService Instance service
-  fn DebugPluginAsync(pluginId: string) -> () yields
-  fn DiscardPluginAsync(pluginId: string) -> () yields
-  fn ReloadPluginAsync(pluginId: string) -> () yields
-  fn SavePluginAsync(pluginId: string, expectedRevision: any) -> any yields
+class PluginDebugService Instance service plugin
+  fn DebugPluginAsync(pluginId: string) -> () yields plugin
+  fn DiscardPluginAsync(pluginId: string) -> () yields plugin
+  fn ReloadPluginAsync(pluginId: string) -> () yields plugin
+  fn SavePluginAsync(pluginId: string, expectedRevision: any) -> any yields plugin
 class PluginDragEvent Instance
   prop Data: string readonly
   prop MimeType: string readonly
@@ -3876,15 +3876,15 @@ class PluginMenu Instance
 class PluginMouse Mouse
   event DragEnter(instances: any) plugin
 class PluginPolicyService Instance service
-class PluginService Instance service
-  fn CreatePluginAsync(name: string) -> string yields
-  fn DeleteLocalPluginAsync(pluginId: string, expectedRevision: string) -> () yields
-  fn GetLocalPluginRevisionAsync(pluginId: string) -> string yields
-  fn InstallCloudPluginAsync(assetId: int) -> () yields
-  fn ListBuiltInPluginsAsync() -> [string] yields
-  fn ListCloudPluginsAsync() -> [string] yields
-  fn ListLocalPluginsAsync() -> [string] yields
-  fn UninstallCloudPluginAsync(pluginId: string) -> () yields
+class PluginService Instance service plugin
+  fn CreatePluginAsync(name: string) -> string yields plugin
+  fn DeleteLocalPluginAsync(pluginId: string, expectedRevision: string) -> () yields plugin
+  fn GetLocalPluginRevisionAsync(pluginId: string) -> string yields plugin
+  fn InstallCloudPluginAsync(assetId: int) -> () yields plugin
+  fn ListBuiltInPluginsAsync() -> [string] yields plugin
+  fn ListCloudPluginsAsync() -> [string] yields plugin
+  fn ListLocalPluginsAsync() -> [string] yields plugin
+  fn UninstallCloudPluginAsync(pluginId: string) -> () yields plugin
 class PluginToolbar Instance
   fn CreateButton(buttonId: string, tooltip: string, iconname: string, text: string = default) -> PluginToolbarButton? plugin
 class PluginToolbarButton Instance
@@ -4149,8 +4149,8 @@ class RodConstraint Constraint creatable
 class RolloutValidation Instance
 class RolloutValidationService Instance service
 class RomarkRbxAnalyticsService Instance service
-class RomarkService Instance service
-  fn EndRemoteRomarkTest() -> ()
+class RomarkService Instance service plugin
+  fn EndRemoteRomarkTest() -> () plugin
 class RootImportData BaseImportData
   prop AddModelToInventory: bool
   prop Anchored: bool
@@ -4729,7 +4729,7 @@ class StopWatchReporter Instance service
 class StringValue ValueBase creatable
   event Changed(value: string)
   prop Value: string
-class Studio Instance service
+class Studio Instance service plugin
   event ThemeChanged() plugin
   fn GetAvailableThemes() -> any plugin
   prop "TODO" Color: Color3 plugin
@@ -4789,7 +4789,7 @@ class Studio Instance service
   prop InformationColor: Color3 plugin
   prop Keyword Color: Color3 plugin
   prop Line Thickness: number plugin
-  prop LocalAssetsFolder: any readonly
+  prop LocalAssetsFolder: any readonly plugin
   prop LuaDebuggerEnabled: bool plugin
   prop LuaDebuggerEnabledAtStartup: bool readonly plugin
   prop Luau Keyword Color: Color3 plugin
@@ -4863,7 +4863,7 @@ class StudioCaptureService Instance service
   fn RequestScreenshotPermissionAsync() -> bool yields plugin
 class StudioData Instance service
 class StudioDeviceEmulatorService Instance service
-class StudioDeviceSimulatorService Instance service
+class StudioDeviceSimulatorService Instance service plugin
   event ConfigurationChanged() plugin
   fn CreateDeviceAsync(config: any) -> string yields plugin
   fn GetDeviceAsync() -> string yields plugin
@@ -4873,14 +4873,14 @@ class StudioDeviceSimulatorService Instance service
   fn GetPixelDensityAsync() -> number yields plugin
   fn GetResolutionAsync() -> Vector2 yields plugin
   fn GetScalingModeAsync() -> Enum.DeviceSimulatorScalingMode yields plugin
-  fn GetSimulatorStateAsync(simulatorName: string) -> any yields
+  fn GetSimulatorStateAsync(simulatorName: string) -> any yields plugin
   fn RemoveDeviceAsync(deviceId: string) -> () yields plugin
   fn SetDeviceAsync(deviceId: string) -> () yields plugin
   fn SetOrientationAsync(orientation: Enum.ScreenOrientation) -> () yields plugin
   fn SetPixelDensityAsync(density: number) -> () yields plugin
   fn SetResolutionAsync(width: int, height: int) -> () yields plugin
   fn SetScalingModeAsync(mode: Enum.DeviceSimulatorScalingMode) -> () yields plugin
-  fn SetSimulatorControlAsync(simulatorName: string, controlId: string, value: any) -> () yields
+  fn SetSimulatorControlAsync(simulatorName: string, controlId: string, value: any) -> () yields plugin
   fn StopSimulationAsync() -> () yields plugin
   fn UpdateDeviceAsync(deviceId: string, config: any) -> () yields plugin
 class StudioObjectBase Instance
@@ -4897,7 +4897,7 @@ class StudioScreenshotCapture Instance
   prop UICaptureMode: Enum.UICaptureMode readonly plugin
 class StudioScriptDebugEventListener Instance service
 class StudioSdkService Instance service
-class StudioService Instance service
+class StudioService Instance service plugin
   event AccessRevoked(path: string) plugin
   fn GetClassIcon(className: string) -> any plugin
   fn GetUserId() -> int plugin
@@ -4906,13 +4906,13 @@ class StudioService Instance service
   fn PromptAccessFilesAsync(reason: string, mountDir: string, options: any = default) -> any yields plugin
   fn PromptImportFileAsync(fileTypeFilter: any = default) -> Instance? yields plugin
   fn PromptImportFilesAsync(fileTypeFilter: any = default) -> [Instance] yields plugin
-  prop ActiveScript: Instance? readonly
-  prop DraggerSolveConstraints: bool readonly
-  prop GridSize: number readonly
-  prop RotateIncrement: number readonly
-  prop ShowConstraintDetails: bool readonly
-  prop StudioLocaleId: string readonly
-  prop UseLocalSpace: bool
+  prop ActiveScript: Instance? readonly plugin
+  prop DraggerSolveConstraints: bool readonly plugin
+  prop GridSize: number readonly plugin
+  prop RotateIncrement: number readonly plugin
+  prop ShowConstraintDetails: bool readonly plugin
+  prop StudioLocaleId: string readonly plugin
+  prop UseLocalSpace: bool plugin
 class StudioTestService Instance service
   fn AddPlayers(numPlayers: int) -> ()
   fn CanLeaveTest() -> bool

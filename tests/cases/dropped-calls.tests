@@ -1,0 +1,9 @@
+FAIL  a call that holds too much is dropped, and says so once
+      stopped with an error: dropped-calls.rivet:80: this shows what was printed
+      it printed:
+      Ana: one
+      [warning] the server dropped Ana's call of the remote "keep": it holds a text of more than 200 characters
+      [warning] the server dropped Ana's call of the remote "name_it": it holds a text of more than 20 characters, or a number that isn't a real one
+      [warning] the server dropped Ana's call of the remote "note": it holds a text of more than 200 characters, a list of more than 200 items, or a number that isn't a real one
+      [warning] the server dropped Ana's call of the remote "aim": it holds a number that isn't a real one
+1 test: 0 passed, 1 failed
