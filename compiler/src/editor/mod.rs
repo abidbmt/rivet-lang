@@ -5,9 +5,11 @@
 //! edits; `outline.rs` lists what a file declares; `repair.rs` reads code half
 //! written; `complete.rs` says what fits at the cursor; `sides.rs` where each
 //! line runs; `sent.rs` what a remote and told state send, where state changes;
-//! `forms.rs` what the docs say of Rivet's own words.
+//! `forms.rs` what the docs say of Rivet's own words; `cases.rs` who takes a
+//! case of an enum without naming it.
 
 pub mod analysis;
+pub mod cases;
 pub mod complete;
 pub mod fixes;
 pub mod forms;

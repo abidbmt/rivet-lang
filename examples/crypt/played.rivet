@@ -865,6 +865,34 @@ bench("a kind with three things worn") {
     expect(all > 0)
 }
 
+-- The screens a player sees.
+var on_screen: [string] = []
+
+server remote fn tell_screens(player: Player, names: [string]) {
+    on_screen = names
+}
+
+client remote fn ask_screens() {
+    let gui = Players.LocalPlayer?.FindFirstChildOfClass("PlayerGui") ?? return
+    let shown: [string] = []
+
+    for part in gui.GetChildren() {
+        let screen = part as? ScreenGui ?? continue
+
+        if screen.Enabled {
+            shown.push(screen.Name)
+        }
+    }
+
+    tell_screens(shown)
+}
+
+fn sees(player: Player, name: string) -> bool {
+    ask_screens(player)
+    await task.wait(0.3)
+    on_screen.contains(name)
+}
+
 test("a player's own keys walk, cut, raise the shield and open what they own") {
     clear()
     let ana = await join("Ana")
@@ -891,10 +919,12 @@ test("a player's own keys walk, cut, raise the shield and open what they own") {
     hold(ana, .MouseRightButton)
     await task.wait(0.5)
     expect(man.near.doing == .Guard)
+    expect(not await sees(ana, "Things"))
 
     -- With their things open they stand with the shield down, and a click cuts nobody.
     press(ana, .C)
     await task.wait(0.5)
+    expect(await sees(ana, "Things"))
     expect(man.near.doing == .Ready)
     press(ana, .MouseLeftButton)
     await task.wait(0.5)

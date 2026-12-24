@@ -2,6 +2,7 @@
 -- same step and decides, and a client that was wrong goes back and runs its steps again.
 -- How to use it: framework/act.md.
 
+use rivet.motion.{turn_between, turned}
 use rivet.motion.{RivetEven, RivetMoment, RivetMoves, RivetPace, RivetPath, RivetShown, run_on}
 use rivet.motion.{FADE, FADE_LONG, GUESS, SLOW_TURN}
 use rivet.numbers.{numbers_at}
@@ -522,6 +523,9 @@ pub struct Step[N, O, K, H, E] {
 
     -- The same for the vehicles, which a screen shows at a later step than people.
     present: number = 0
+
+    -- On a screen: runs a vehicle's own step that was too small to tell until now.
+    whole: (fn(Thing[N, O, K, H]))? = nil
     me: Thing[N, O, K, H]? = nil
     all: [Thing[N, O, K, H]] = []
     by_id: [int: Thing[N, O, K, H]] = [:]
@@ -599,6 +603,10 @@ pub struct Step[N, O, K, H, E] {
 
         if me != nil and (me!.id == of.id or me!.player != nil and me!.player == of.player) or me == nil and self.server
             or not self.server and self.rules.is_vehicle(of) {
+                if let whole = self.whole {
+                    whole(of)
+                }
+
                 return near_now(of.near, self.tick, 0)
             }
 
@@ -746,12 +754,16 @@ fn copied(value: any) -> any {
         return value
     }
 
-    let to: [string: any] = [:]
+    let to = from.copy()
 
     for (key, item) in from {
-        if key != "clock" or from["thaws"] == nil {
+        if item as? [string: any] != nil {
             to[key] = copied(item)
         }
+    }
+
+    if from["thaws"] != nil {
+        to.remove("clock")
     }
 
     to
@@ -883,7 +895,9 @@ fn wind(value: any, clock: RivetClock, tick: int) {
     }
 
     for (_, item) in fields {
-        wind(item, clock, tick)
+        if item as? [string: any] != nil {
+            wind(item, clock, tick)
+        }
     }
 }
 
@@ -1841,7 +1855,7 @@ pub struct Host[N, O, K, H, E] {
             let news = RivetNews(row: RivetRow(id: thing.id, near: with_near, goes_on: track.goes_on), track: track)
 
             if track.turned {
-                news.row.player = thing.player?.UserId
+                news.row.player = id_of(thing.player)
                 news.row.led = thing.led
             }
 
@@ -1988,7 +2002,7 @@ pub struct Host[N, O, K, H, E] {
                 self.told[thing.id]?.push(viewer)
                 let row = row_of(thing, theirs, true, theirs)
 
-                row.player = thing.player?.UserId
+                row.player = id_of(thing.player)
                 row.led = thing.led
 
                 if self.rules.moves_itself(thing) and not theirs {
@@ -2173,6 +2187,13 @@ fn row_of[N, O, K, H](thing: Thing[N, O, K, H], theirs: bool, near: bool, own: b
     )
 }
 
+-- Who has left leads their thing still, but on the screens it is nobody's: who comes back has the same id, and
+-- another Player.
+fn id_of(player: Player?) -> int? {
+    let player = player ?? return nil
+    if player.Parent == nil { nil } else { player.UserId }
+}
+
 -- Whether it is within `reach` of one of these places, which it is where there are none.
 fn is_near(there: Vector3, from: [Vector3], reach: number) -> bool {
     for at in from {
@@ -2290,6 +2311,95 @@ struct RivetRun[N, O, K, H] {
 
     -- The step it is drawn at, with its part.
     moment: number = 0
+
+    -- Too small on the screen to tell: from where the newest word had it, at the speed and the turning
+    -- a second that it came there with, taken over so many steps.
+    small: bool = false
+    from: CFrame? = nil
+    from_tick: int = -1
+    speed: Vector3 = Vector3.zero
+    turning: Vector3 = Vector3.zero
+    over: number = 0
+
+    -- It is drawn from one place to the next, from this moment until so many steps later.
+    here: CFrame = CFrame()
+    next: CFrame = CFrame()
+    since: number = 0
+    ends: number = 0
+
+    -- How much further it would come than the next place, at the speed it leaves at.
+    leaves: Vector3 = Vector3.zero
+
+    -- A step of this side asked for its `near`: whole until this frame.
+    whole_until: int = 0
+
+    -- Where a small one is drawn at a moment, and how fast it goes there.
+    fn along(self, moment: number) -> CFrame {
+        let t = math.clamp((moment - self.since) / (self.ends - self.since), 0, 1.5)
+        self.here.Lerp(self.next, t) + self.leaves * (t * (1 - t) * (1 - t))
+    }
+
+    fn went(self, moment: number) -> Vector3 {
+        let time = self.ends - self.since
+
+        if time <= 0 {
+            return self.speed
+        }
+
+        let t = math.min((moment - self.since) / time, 1.5)
+        let way = self.next.Position - self.here.Position
+        (way + self.leaves * (1 - 4 * t + 3 * t * t)) * (RATE / time)
+    }
+}
+
+-- How a player looks at the world: from where, how many degrees high the view is, and how many pixels
+-- high and wide.
+pub struct RivetEyes {
+    at: CFrame
+    view: number
+    high: number
+    wide: number
+}
+
+-- How large things are on the screen: how many pixels a stud is at one stud, how many it is without a
+-- sight, and how far off the middle, as a cosine, something still shows.
+struct RivetSharp {
+    at: CFrame = CFrame()
+    fine: number = math.huge
+    plain: number = math.huge
+    edge: number = -1
+    sight: bool = false
+}
+
+-- A vehicle's own step runs on a player's screen where a stud is at least so many pixels.
+let TELLS = 2
+
+-- The view of a game without a sight, at the most, in degrees.
+let PLAIN = 70
+
+-- In the middle of the view, as a cosine: 3 degrees off.
+let MIDDLE = 0.9986
+
+-- So often, in steps, does a small one look at what is new.
+let LOOKS = 6
+
+-- One whose `near` a step asks for stays whole for so many frames.
+let ASKED = 60
+
+-- So many vehicles at once start to run their own step in a frame, from the newest word of them on.
+let STARTS = 6
+
+fn sharp_of(eyes: RivetEyes, usual: number) -> RivetSharp {
+    let half = math.tan(math.rad(eyes.view) / 2)
+    let corner = half * math.sqrt(1 + eyes.wide * eyes.wide / eyes.high / eyes.high)
+
+    RivetSharp(
+        at: eyes.at,
+        fine: eyes.high / 2 / half,
+        plain: eyes.high / 2 / math.tan(math.rad(math.max(eyes.view, PLAIN)) / 2),
+        edge: math.cos(math.min(math.atan(corner) * 1.3, math.pi)),
+        sight: eyes.view < usual * 0.9,
+    )
 }
 
 -- A hand that goes as a key does, and what it is while nothing is pressed.
@@ -2352,6 +2462,21 @@ pub struct Screen[N, O, K, H, E] {
     present_clock: RivetClock = RivetClock()
     guess: Step[N, O, K, H, E]
     guess_clock: RivetClock = RivetClock()
+
+    -- How the player looks at the world: the camera's, once it runs on Roblox. With `nil` every vehicle
+    -- is whole.
+    eyes: RivetEyes? = nil
+    sharp: RivetSharp = RivetSharp()
+
+    -- How high the view is without a sight: the widest of late.
+    usual_view: number = 0
+
+    -- The view jumped in this frame, as into a sight: nobody can tell that a thing did.
+    jumped: bool = false
+
+    -- The present of the frame before.
+    drawn_at: number = 0
+    starts: int = 0
     runs: [int: RivetRun[N, O, K, H]] = [:]
     frames: int = 0
     vehicles: bool = false
@@ -2574,6 +2699,11 @@ pub struct Screen[N, O, K, H, E] {
         }
 
         on RunService.PreRender until life |dt| {
+            if let camera = workspace.CurrentCamera {
+                let size = camera.ViewportSize
+                self.eyes = RivetEyes(at: camera.CFrame, view: camera.FieldOfView, high: size.Y, wide: size.X)
+            }
+
             self.frame(dt)
         }
     }
@@ -2723,6 +2853,13 @@ pub struct Screen[N, O, K, H, E] {
             let (row, after) = rules.row_sends.read(data, place, RivetRow(id: last))
             place = after
             last = row.id
+
+            -- Only who leads a thing is told its `own`: this one is somebody else's who had the same id, the player
+            -- before they left and came back.
+            if row.player == self.me.UserId and not row.own {
+                row.player = nil
+            }
+
             let track_then = self.known[row.id]?.track
             let near_then = if row.whole { nil } else { track_then?.past_near?.at(since) }
             let own_then = if row.whole { nil } else { track_then?.past_own?.at(since) }
@@ -3264,6 +3401,7 @@ pub struct Screen[N, O, K, H, E] {
         }
 
         self.shown = self.moment.frame(dt)
+        self.drawn_at = self.present
         self.follow_present(dt)
         self.frames += 1
         self.vehicles = false
@@ -3291,6 +3429,8 @@ pub struct Screen[N, O, K, H, E] {
         for thing in self.led() {
             stand(thing.track, self.at.tick + 1, self.place_now(thing))
         }
+
+        self.run_vehicles(dt)
 
         for thing in self.at.all {
             let _ = self.draw(thing, dt)
@@ -3510,19 +3650,76 @@ pub struct Screen[N, O, K, H, E] {
         }
     }
 
-    -- Another's vehicle: its own step run on from the newest word, up to the server's present.
-    fn draw_vehicle(self, thing: Thing[N, O, K, H], dt: number) {
+    -- Whether nobody could tell its own step from its last speed: by how large it is on the screen, and
+    -- not only by how far it is. In a sight it is whole.
+    fn is_small(self, run: RivetRun[N, O, K, H], at: CFrame?) -> bool {
+        let at = at ?? return false
+        let sharp = self.sharp
+
+        if sharp.fine == math.huge or run.whole_until >= self.frames {
+            return false
+        }
+
+        let way = at.Position - sharp.at.Position
+        let far = way.Magnitude
+
+        -- One that is whole stays so for a while, and doesn't change at each step to and fro.
+        let least = far * if run.small { TELLS } else { TELLS / 1.15 }
+
+        if least <= math.min(sharp.fine, sharp.plain) {
+            return false
+        }
+
+        -- While a sight goes up they are whole before it is there.
+        least > sharp.fine * (if sharp.sight { 4 } else { 1 }) or sharp.at.LookVector.Dot(way) < sharp.edge * far
+    }
+
+    -- It runs its own step from now on. The one in the middle of the view does so in this very frame, and
+    -- where the view jumped, as into a sight, nothing has to be eased over.
+    fn start_whole(self, run: RivetRun[N, O, K, H], track: RivetTrack[N, O]) {
+        let sharp = self.sharp
+        let way = run.next.Position - sharp.at.Position
+        let far = way.Magnitude
+        self.starts += 1
+        run.small = self.starts > STARTS and sharp.at.LookVector.Dot(way) < MIDDLE * far
+        run.put = run.put or not run.small and self.jumped
+    }
+
+    -- What a word of it says, and how far it has run on by now.
+    fn ready_vehicle(self, thing: Thing[N, O, K, H]) -> RivetRun[N, O, K, H] {
         let track = thing.track
         let run = self.run_of(thing)
         let base = track.tick
+        let was_small = run.small
+        run.small = self.is_small(run, track.drawn ?? self.rules.place_of(thing))
 
-        if let word = run.word {
-            run.word = nil
+        if was_small and not run.small {
+            if run.whole_until < self.frames {
+                self.start_whole(run, track)
+            }
+
+            if not run.small {
+                self.go_whole(run, track)
+            }
+        }
+
+        let word = run.word
+        run.word = nil
+
+        if word != nil {
             run.base = base
 
             -- It had slowed for want of news: it jumps ahead now.
             run.news = run.news or run.pace < 1
+        }
 
+        if run.small {
+            run.hands = word ?? run.hands
+            self.go_on(run, thing, not was_small)
+            return run
+        }
+
+        if word != nil or was_small {
             let same = if let mine = run.nears[base] {
                 self.near_enough(mine, track.near) and differs(run.hands, word) == nil
             } else {
@@ -3537,7 +3734,8 @@ pub struct Screen[N, O, K, H, E] {
             run.first = base
 
             if not same {
-                run.hands = word
+                let hands = word ?? run.hands
+                run.hands = hands
                 run.news = true
                 run.till = base
                 run.nears = [base: track.near]
@@ -3545,9 +3743,179 @@ pub struct Screen[N, O, K, H, E] {
                 run.ghost.near = copy_of(track.near)
                 wind(run.ghost.near, self.guess_clock, base)
                 self.note_place(run, base, run.ghost)
-                hold_again(run.ghost.presses, word.held)
-                wear(run.ghost.hands, run.ghost.presses, self.layout, sample_from(word), base)
+                hold_again(run.ghost.presses, hands.held)
+                wear(run.ghost.hands, run.ghost.presses, self.layout, sample_from(hands), base)
             }
+        }
+
+        let (ran, pace) = run_on(math.max(self.present - run.base, 0))
+        run.pace = pace
+        run.moment = run.base + ran
+        run
+    }
+
+    -- A small vehicle goes on from where it is drawn to where it will be some steps later. With `begins`
+    -- its own step ran it until now.
+    fn go_on(self, run: RivetRun[N, O, K, H], thing: Thing[N, O, K, H], begins: bool) {
+        let track = thing.track
+        let shown = track.screen
+        let base = track.tick
+        let steps = base - run.from_tick
+        run.ghost.near = track.near
+        let at = self.rules.place_of(run.ghost)
+        let was = run.from
+
+        if begins {
+            run.speed = (shown.next.Position - shown.here.Position) * RATE
+            run.turning = turn_between(shown.here, shown.next) * RATE
+            run.over = 0
+            run.nears = [:]
+            run.places = [:]
+        } else if at == nil or was == nil {
+            run.speed = Vector3.zero
+            run.turning = Vector3.zero
+        } else if steps > 0 and not run.put {
+            run.speed = (at!.Position - was!.Position) * (RATE / steps)
+            run.turning = turn_between(was!, at!) * (RATE / steps)
+            run.over = steps
+        }
+
+        run.from = at
+        run.from_tick = base
+        run.moment = base
+        self.show_vehicle(thing, track.near, base)
+
+        -- The first time, not in the same frame as all the others.
+        let looks = LOOKS + if begins { thing.id % LOOKS } else { 0 }
+        let (ran, _) = run_on(math.max(self.present + looks - base, 0))
+        let next = if at == nil { nil } else if track.more or self.view <= base { self.place_on(run, ran) } else { at }
+        let here = track.drawn ?? next ?? CFrame()
+        let jumps = run.put or next != nil and (next!.Position - here.Position - run.speed * (looks / RATE)).Magnitude > math.max(PUT, run.speed.Magnitude / 4)
+
+        let left = if begins { run.speed } else { run.went(self.drawn_at) }
+        run.next = next ?? here
+        run.here = if jumps { run.next } else { here }
+        run.since = if jumps { self.present } else { self.drawn_at }
+        run.ends = self.present + looks
+        run.put = false
+
+        let way = run.next.Position - run.here.Position
+        let time = (run.ends - run.since) / RATE
+        run.leaves = if jumps { Vector3.zero } else { left * time - way }
+        track.inside = 0
+        shown.space = 0
+        shown.ease.cut()
+        track.drawn = if next == nil { nil } else { run.here }
+        track.seat = track.drawn
+    }
+
+    -- One whose own step runs again goes on from where it was drawn, as fast as it went.
+    fn go_whole(self, run: RivetRun[N, O, K, H], track: RivetTrack[N, O]) {
+        let shown = track.screen
+        shown.at = track.drawn
+        shown.here = track.drawn ?? run.next
+        shown.next = shown.here + run.went(self.drawn_at) / RATE
+        shown.pace = 1
+        run.news = true
+    }
+
+    -- Where a small vehicle is so many steps after the newest word of it: round the bend it was in.
+    fn place_on(self, run: RivetRun[N, O, K, H], steps: number) -> CFrame? {
+        let from = run.from ?? return nil
+        let far = steps / RATE
+
+        if run.turning.Magnitude < 1e-3 {
+            return from + run.speed * far
+        }
+
+        let speed = turned(run.turning * ((run.over + steps) / 2 / RATE)) * run.speed
+        turned(run.turning * far) * from.Rotation + (from.Position + speed * far)
+    }
+
+    -- An error in one vehicle's step ends that `spawn`, and the next one goes on with the others.
+    fn run_vehicles(self, dt: number) {
+        self.starts = 0
+
+        if let eyes = self.eyes {
+            self.usual_view = math.max(eyes.view, self.usual_view - dt * 2)
+            let before = self.sharp.fine
+            self.sharp = sharp_of(eyes, self.usual_view)
+            self.jumped = self.sharp.fine > before * 1.5
+        } else {
+            self.sharp = RivetSharp()
+        }
+
+        let due: [RivetRun[N, O, K, H]] = []
+
+        for thing in self.at.all {
+            if thing.track.runs_on and not self.leads(thing) {
+                -- Between two looks a small one is only drawn on, but a sight is raised in any frame.
+                if let known = self.runs[thing.id] {
+                    if known.small and self.present < known.ends and (not self.sharp.sight or self.is_small(known, thing.track.drawn)) {
+                        continue
+                    }
+                }
+
+                let run = self.ready_vehicle(thing)
+
+                if not run.small and run.till <= run.moment and (thing.track.more or self.view <= run.base) {
+                    due.push(run)
+                }
+            }
+        }
+
+        var i = 1
+
+        while i <= due.len() {
+            spawn {
+                while i <= due.len() {
+                    let run = due[i]
+                    i += 1
+                    self.run_on(run)
+                }
+            }
+        }
+    }
+
+    fn run_on(self, run: RivetRun[N, O, K, H]) {
+        while run.till <= run.moment {
+            for press in run.ghost.presses {
+                hear_press(press, press.heard, run.till, run.till + 1)
+            }
+
+            self.run_ghost(run)
+            run.nears[run.till] = copy_of(run.ghost.near)
+            self.note_place(run, run.till, run.ghost)
+        }
+    }
+
+    -- A step of this side reads a small vehicle's `near`: it runs its own step from here on, for as long
+    -- as it is asked for.
+    fn make_whole(self, thing: Thing[N, O, K, H]) {
+        let run = self.runs[thing.id] ?? return
+        run.whole_until = self.frames + ASKED
+
+        if run.small and thing.track.more {
+            let _ = self.ready_vehicle(thing)
+            self.run_on(run)
+            self.show_vehicle(thing, run.nears[math.floor(run.moment)] ?? thing.track.near, math.floor(run.moment))
+        }
+    }
+
+    -- Another's vehicle, at the server's present: where its own step had it, run on from the newest word, or
+    -- where a small one goes on to.
+    fn draw_vehicle(self, thing: Thing[N, O, K, H], dt: number) {
+        let track = thing.track
+        let run = self.run_of(thing)
+
+        if run.small {
+            if track.drawn != nil and run.here != run.next {
+                let drawn = run.along(self.present)
+                track.drawn = drawn
+                track.seat = drawn
+            }
+
+            return
         }
 
         let cuts = run.put and run.news
@@ -3576,25 +3944,9 @@ pub struct Screen[N, O, K, H, E] {
             return
         }
 
-        let (ran, pace) = run_on(math.max(self.present - run.base, 0))
-        run.pace = pace
-        let moment = run.base + ran
-        run.moment = moment
+        let moment = run.moment
+        let pace = run.pace
         let tick = math.floor(moment)
-
-        if run.till <= tick {
-            spawn {
-                while run.till <= tick {
-                    for press in run.ghost.presses {
-                        hear_press(press, press.heard, run.till, run.till + 1)
-                    }
-
-                    self.run_ghost(run)
-                    run.nears[run.till] = copy_of(run.ghost.near)
-                    self.note_place(run, run.till, run.ghost)
-                }
-            }
-        }
 
         self.show_vehicle(thing, run.nears[tick] ?? track.near, tick)
         track.drawn = if run.places[tick] == nil { nil } else { track.drawn }
@@ -3610,8 +3962,12 @@ pub struct Screen[N, O, K, H, E] {
             track.shows = tick
             track.showing = near
             wind(near, self.present_clock, tick)
-            thing.near = if self.careful { copy_of(near) } else { near }
-            wind(thing.near, self.present_clock, tick)
+            thing.near = near
+
+            if self.careful {
+                thing.near = copy_of(near)
+                wind(thing.near, self.present_clock, tick)
+            }
         }
     }
 
@@ -4105,6 +4461,7 @@ pub fn screen_of[N, O, K, H, E](
     )
 
     at.say = |what| made.say(what)
+    at.whole = |thing| made.make_whole(thing)
 
     -- In a test the other side is what the test puts there.
     if me == Players.LocalPlayer {
