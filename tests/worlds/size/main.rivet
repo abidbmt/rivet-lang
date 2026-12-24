@@ -1,0 +1,89 @@
+-- A world of a square kilometre with as many pieces as `Count` says: what one costs to keep, to change and to
+-- read again. `../on_roblox.py size` runs it on a real server.
+
+use rivet.worlds.{World, things}
+
+let PIECES = workspace.GetAttribute("Count") as? int ?? 1000
+let SIDE = 1000
+
+struct Wall {
+    at: Vector3
+    turned: number = 0
+    kind: string = "sandbags"
+    health: int = 100
+    by: int = 0
+}
+
+let valley = World(name: "Size", square: 125)
+let walls = things(valley, "wall", Wall(at: Vector3.zero), |wall| wall.at, ends: .Most(4000))
+let always = Lifetime()
+let dice = Random.new(7)
+
+fn a_wall() -> Wall {
+    Wall(
+        at: Vector3(dice.NextNumber(1, SIDE - 1), dice.NextNumber(0, 30), dice.NextNumber(1, SIDE - 1)),
+        turned: dice.NextInteger(0, 359),
+        health: dice.NextInteger(20, 100),
+        by: dice.NextInteger(10000000, 9000000000),
+    )
+}
+
+fn sizes() -> string {
+    var most = 0
+    var all = 0
+
+    for (_, square) in valley.squares {
+        most = math.max(most, square.bytes)
+        all += square.bytes
+    }
+
+    "{valley.squares.len()} squares, {all} characters, the largest {most}"
+}
+
+let started = os.clock()
+valley.hold(Vector3(0, 0, 0), Vector3(SIDE - 1, 0, SIDE - 1)) until always
+
+spawn {
+    await valley.loaded()
+    print("loaded {walls.len()} pieces after {os.clock() - started} s: {sizes()}")
+
+    if walls.len() == 0 {
+        print("phase put")
+        var spent = 0.0
+
+        for i in 1..PIECES {
+            let wall = a_wall()
+            let began = os.clock()
+            let _ = walls.put(wall)
+            spent += os.clock() - began
+
+            if i % 100 == 0 {
+                await task.wait()
+            }
+        }
+
+        print("put {PIECES}, {spent / PIECES * 1000000} us each: {sizes()}")
+        let began = os.clock()
+        let kept = await valley.saved()
+        print("saved {kept} after {os.clock() - began} s")
+
+        -- An evening's work of 40 people: 40 changes a second, in ten squares.
+        let near = walls.all().filter(|wall| wall.now.at.X < 5 * 125 and wall.now.at.Z < 2 * 125)
+        await task.wait()
+        print("phase work")
+
+        for _ in 1..60 {
+            for _ in 1..40 {
+                near[dice.NextInteger(1, near.len())].change(|wall| { wall.health -= 1 })
+            }
+
+            await task.wait(1)
+        }
+
+        print("behind {valley.behind()} s")
+        let _ = await valley.saved()
+        print("phase over")
+    }
+
+    workspace.SetAttribute("Over", true)
+}

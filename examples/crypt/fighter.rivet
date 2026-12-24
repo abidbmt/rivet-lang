@@ -1,21 +1,12 @@
-use rivet.act.{Later, Press, Since, Step, Thing}
+use rivet.act.{Step, Thing}
 use items.{DRESSED}
 use kinds.{KINDS, Kind}
-use numbers.{RAISED_WITH}
+use map.{struck}
+use rivet.melee.{Clash, Fight, FightHands, Fighting, Guarding}
+use numbers.{FENCING}
+use rivet.turns.{Mind}
 
 -- What a fighter is, a player's as well as an enemy, on the server and on every screen.
-
-pub enum Doing {
-    Ready
-
-    -- A blow: which of the kind's.
-    Cut(blow: int)
-    Guard
-
-    -- Beaten back; `open` to more harm.
-    Stagger(seconds: number, open: bool)
-    Fallen
-}
 
 -- What everybody is told. `at` is where the feet are, and `yaw` where the body faces, in radians.
 pub struct Near {
@@ -33,17 +24,7 @@ pub struct Near {
     @sent(nearest: 0.0005)
     yaw: number = 0
 
-    @sent(nearest: 0.1)
-    health: number = 100
-
-    doing: Doing = .Ready
-    since: Since = Since()
-
-    -- How often in a row light blows staggered them.
-    flinched: int = 0
-
-    -- The blows begun so far, so that each is met once.
-    blows: int = 0
+    fight: Fighting = Fighting()
 
     -- How far a friend has raised whoever lies here, of 100.
     raised: int = 0
@@ -52,44 +33,9 @@ pub struct Near {
     wears: [int] = []
 }
 
--- What this player's blow did to somebody. It shows at once here, and until the screen shows the step it
--- was done in.
-pub struct Answer {
-    of: int
-    tick: int
-    harm: number = 0
-    doing: Doing? = nil
-    since: Since = Since()
-}
-
--- The last blow of somebody that this fighter met.
-pub struct Met {
-    of: int
-    blow: int
-}
-
 -- What only the fighter's own player knows.
 pub struct Own {
-    @sent(nearest: 0.1)
-    shield: number = 100
-
-    -- Since they were last hurt.
-    hurt: Since = Since()
-
-    -- Since the shield last took a blow, and since it is down.
-    rest: Since = Since()
-    down: Since = Since()
-
-    -- Whether the shield came up after a rest, and so parries at first.
-    fresh: bool = false
-
-    -- Whom this blow has struck, and the last blow of each that struck here.
-    hit: [int] = []
-    met: [Met] = []
-    answers: [Answer] = []
-
-    -- How long each parry of another player throws them back, and when.
-    thrown: Later[number] = Later()
+    guard: Guarding = Guarding()
 }
 
 pub struct Kept {
@@ -101,35 +47,23 @@ pub struct Kept {
     helped: number = 0
 }
 
--- What a player or an enemy wants. Without `there` nothing came, and the body faces where it faced.
+-- What a player or an enemy wants: to walk and to fight, and to raise a friend.
 pub struct Hands {
-    there: bool = false
-
-    -- To the right, and ahead.
-    walk: Vector2 = Vector2.zero
-    yaw: number = 0
-    run: bool = false
-    guard: bool = false
+    fight: FightHands = FightHands()
     help: bool = false
-    cut: Press = Press(keep: 0.35)
-    heavy: Press = Press(keep: 0.35)
 }
 
 pub enum Noise {
-    Swish(of: int, blow: int)
+    Fight(clash: Clash)
 
-    -- An enemy begins a blow, and has just become aware of somebody.
-    Wind(of: int, blow: int)
+    -- An enemy has just become aware of somebody.
     Notice(of: int)
-
-    -- `through` where a shield was beaten aside.
-    Hit(of: int, by: int, harm: number, through: bool)
-    Block(of: int, by: int)
-    Parry(of: int, by: int)
-    Clank(of: int, at: Vector3)
 }
 
 pub type Fighter = Thing[Near, Own, Kept, Hands]
+
+-- One whom the game plays: an enemy, or a friend for whoever is missing.
+pub type Led = Mind[Near, Own, Kept, Hands]
 pub type Now = Step[Near, Own, Kept, Hands, Noise]
 
 -- What somebody is like, with all they wear.
@@ -142,59 +76,32 @@ pub fn body_of(near: Near) -> Kind {
     KINDS[near.kind]
 }
 
-pub fn go(man: Fighter, to: Doing) {
-    man.near.doing = to
-    man.near.since.start()
-}
+-- Whoever is on another side is struck. Everything else of the fight is in kinds.rivet and numbers.rivet.
+pub let fight: Fight[Near, Own, Kept, Hands, Noise] = Fight(
+    fighting: |near| near.fight,
+    guarding: |own| own.guard,
+    hands: |hands| hands.fight,
+    kit: |near| kind_of(near).kit,
+    round: |near| body_of(near).kit.round,
+    at: |near| near.at,
+    faces: |near| near.yaw,
+    foes: |near, other| near.side != other.side,
+    told: |clash| .Fight(clash),
+    free: struck,
+    how: FENCING,
+)
 
 -- A new life, where it begins.
 pub fn start(man: Fighter) {
-    let near = man.near
-    let kind = kind_of(near)
-    near.at = man.kept().home
-    near.velocity = Vector3.zero
-    near.yaw = man.kept().facing
-    near.health = kind.health
-    near.raised = 0
-    man.kept().helped = 0
-    man.own_part = Own(shield: kind.shield)
-    go(man, .Ready)
+    man.near.at = man.kept().home
+    man.near.velocity = Vector3.zero
+    man.near.yaw = man.kept().facing
+    rise(man, 1)
 }
 
--- Up again where they lay, with a part of their health.
-pub fn rise(man: Fighter) {
-    man.near.health = kind_of(man.near).health * RAISED_WITH
+-- Up again where they lay, with a share of their health.
+pub fn rise(man: Fighter, share: number) {
     man.near.raised = 0
     man.kept().helped = 0
-    man.own_part = Own(shield: kind_of(man.near).shield)
-    go(man, .Ready)
-}
-
-pub fn ahead_of(yaw: number) -> Vector3 {
-    Vector3(-math.sin(yaw), 0, -math.cos(yaw))
-}
-
-pub fn right_of(yaw: number) -> Vector3 {
-    Vector3(math.cos(yaw), 0, -math.sin(yaw))
-}
-
--- The turn that looks a way.
-pub fn yaw_to(way: Vector3) -> number {
-    math.atan2(-way.X, -way.Z)
-}
-
--- The way from one turn to another, the short way round.
-pub fn turned(from: number, to: number) -> number {
-    (to - from + math.pi) % (2 * math.pi) - math.pi
-}
-
--- `t` from 0 to 1, starting and ending slowly.
-pub fn eased(t: number) -> number {
-    let t = math.clamp(t, 0, 1)
-    t * t * (3 - 2 * t)
-}
-
--- `from` moved towards `to`, by no more than `by`.
-pub fn toward(from: number, to: number, by: number) -> number {
-    from + math.clamp(to - from, -by, by)
+    fight.start(man, share)
 }

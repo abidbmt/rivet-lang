@@ -53,6 +53,9 @@ usage:
   rivet logs <project> [<versions>]  the live prints and warnings of the same versions, each
                                     kind once by its template, with how many, the latest
                                     values and the Rivet line that writes it
+  rivet assets <project>            what each file an asset struct names with @file costs a
+                                    phone, whose it is and where it stands: a model's
+                                    triangles, a picture's memory, and the fullest view
   rivet assets <project> <place id>  upload each file an asset struct names with @file that
                                     isn't on Roblox yet, or changed, as the owner of the
                                     place's game, and keep its id in assets.lock; `rivet
@@ -286,6 +289,7 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             }
             _ => Err(USAGE.to_string()),
         },
+        ["assets", dir] => rivet::assets::report(Path::new(dir)).map(|r| print!("{r}")),
         ["assets", dir, place] => match place.parse() {
             Ok(place) => rivet::assets::upload(Path::new(dir), place).map(|r| print!("{r}")),
             _ => Err(USAGE.to_string()),
