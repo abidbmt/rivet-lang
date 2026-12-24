@@ -221,7 +221,10 @@ pub struct RivetEase {
         self.turn += turn
         self.turning += turning
 
-        if self.off.Magnitude > math.max(FAR, going / 4) {
+        let sum = (self.off + self.speed + self.turn + self.turning).Magnitude
+
+        -- Too far, or from a place that is no number.
+        if self.off.Magnitude > math.max(FAR, going / 4) or not (sum < math.huge) {
             self.cut()
         }
     }

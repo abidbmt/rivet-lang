@@ -1,4 +1,4 @@
-use rivet.act.{host, screen_of, Host, Screen, Press, Rules, Step, Thing}
+use rivet.act.{host, screen_of, Host, Screen, Press, Rules, Step, Thing, ThingKind}
 use wire.{Wire, connect}
 
 -- Faults that `rivet.act` had, a short game for each. All were found by reading it or by the random games
@@ -403,6 +403,149 @@ test("a car that has no place any more isn't drawn") {
     expect(r.screen.place(r.screen.at.thing(car.id)!) == nil)
 }
 
+test("a car that every screen runs and that becomes a person sounds once") {
+    let ana = await join("Ana")
+    let wrong: [string] = []
+
+    for after in 1..20 {
+        let make = || {
+            let made = cars()
+            made.kind = |one| if one.near.out { .Person } else { .Together }
+            made.place = |one| CFrame(one.near.x, 0, 0)
+
+            made.step = |one, at| {
+                if at.tick == 220 {
+                    at.tell(.Bang(one.id))
+                }
+            }
+
+            made
+        }
+
+        let r = rig(ana, make)
+        let _ = r.server.add(ana)
+        let car = r.server.add()
+        r.run(205 + after)
+        car.near.out = true
+        r.run(100)
+
+        if r.heard.len() != 2 {
+            wrong.push("{205 + after}: {r.heard.len()} of 2")
+        }
+    }
+
+    print("sounds, by the step at which it became a person: {wrong.join(", ")}")
+    expect(wrong.len() == 0)
+}
+
+test("a thing that every screen runs now and then stops no step") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+
+    -- Only its own player and the server run it while it is a person, so there it may read `own()`.
+    let make = || {
+        let made = rules(|one, _| { one.near.x += if one.near.out { 1 } else { one.own().apart } })
+        made.kind = |one| if one.near.out { .Together } else { .Person }
+        made.place = |one| CFrame(one.near.x, 0, 0)
+        made.careful = true
+        made
+    }
+
+    for seed in 1..12 {
+        let r = rig(ana, make, jitter: 0.08, seed: seed, newest: true)
+        let _ = r.server.add(ana)
+        let his = r.server.add(bo)
+        r.run(60)
+
+        for n in 1..8 {
+            his.near.out = n % 2 == 1
+            r.run(25)
+        }
+    }
+}
+
+test("who sits in a car goes with it when it drives out of reach") {
+    let ana = await join("Ana")
+
+    -- `acts` is the car that one sits in.
+    let make = || {
+        let made = rules(|one, _| { one.near.x += if one.player == nil and one.near.acts == 0 { 1 } else { 0 } })
+        made.reach = 100
+        made.kind = |one| if one.near.acts > 0 { .Rider(one.near.acts) } else { .Together }
+        made.place = |one| if one.near.acts > 0 { CFrame(0, 2, 0) } else { CFrame(one.near.x, 0, 0) }
+        made
+    }
+
+    let r = rig(ana, make)
+    let _ = r.server.add(ana)
+    let who = r.server.add()
+    let car = r.server.add()
+    who.near.acts = car.id
+    var alone = 0
+
+    for _ in 1..200 {
+        r.run(1)
+
+        if let there = r.screen.at.thing(who.id) {
+            if r.screen.at.tick > 40 and r.screen.place(there) == nil {
+                alone += 1
+            }
+        }
+    }
+
+    print("drawn nowhere for {alone} frames, there at the end: {r.screen.at.thing(who.id) != nil}")
+    expect(alone == 0 and r.screen.at.thing(who.id) == nil)
+}
+
+test("what stood at no number for a while is drawn where it is again") {
+    let ana = await join("Ana")
+    let wrong: [string] = []
+
+    for kind in [ThingKind.Person, .Vehicle, .Together, .Character] {
+        for bad in [math.huge, -math.huge, 0 / 0, 1e38] {
+            let make = || {
+                let made = rules(|one, _| { one.near.x += if one.near.acts == 0 { 0.2 } else { 0 } })
+                made.kind = |_| kind
+                made.place = |one| CFrame(one.near.x, 0, 0)
+                made
+            }
+
+            let r = rig(ana, make)
+            let _ = r.server.add(ana)
+            let foe = r.server.add()
+            r.run(100)
+            foe.near.x = bad
+            r.run(30)
+            foe.near.x = 5
+            r.run(120)
+            let there = r.screen.place(r.screen.at.thing(foe.id)!)?.Position?.X ?? 0 / 0
+
+            if not (math.abs(there - foe.near.x) < 3) {
+                wrong.push("{kind} after {bad}: {there}")
+            }
+        }
+    }
+
+    print("wrong: {wrong.join("; ")}")
+    expect(wrong.len() == 0)
+}
+
+test("a sound that only she heard doesn't take the place of another's") {
+    let ana = await join("Ana")
+
+    let r = rig(ana, || rules(|one, at| {
+        if at.tick == 195 and one.player == nil or at.tick == 200 and one.player != nil and not at.server {
+            at.tell(.Tick(1))
+        }
+    }))
+
+    let _ = r.server.add(ana)
+    let _ = r.server.add()
+    r.run(300)
+    print("{r.heard.len()} sounds of 2")
+    expect(r.heard.len() == 2)
+}
+
 test("a connection that gets slower by a third of a second each way is made up for in one go") {
     let ana = await join("Ana")
     let r = rig(ana)
@@ -446,6 +589,21 @@ test("a sound that comes before her own step tells it is heard once") {
     r.server.newest = newest
     r.screen.frame(1 / 3)
     r.run(100)
+    expect(r.heard.len() == 1)
+}
+
+test("what the server says three seconds late isn't heard again") {
+    let ana = await join("Ana")
+    let r = rig(ana)
+    let _ = r.server.add(ana)
+    r.run(200)
+    r.screen.hands.go.press()
+    r.run(5)
+    r.wire.ping = 6
+    r.run(15)
+    r.wire.ping = 0.1
+    r.run(400)
+    print("one press, and {r.heard.len()} sounds")
     expect(r.heard.len() == 1)
 }
 
@@ -517,20 +675,29 @@ test("a car that becomes a person who stands is shown as it was told, not as it 
 
 test("a second after the server stood still, cars are drawn where they are again") {
     let ana = await join("Ana")
-    let r = rig(ana, cars, ping: 0.04)
-    let _ = r.server.add(ana)
-    let _ = r.server.add()
-    r.run(300)
+    let wrong: [string] = []
 
-    for _ in 1..36 {
-        r.screen.frame(1 / 60)
-        r.wire.now += 1 / 60
+    for steps in [10, 15, 20, 25, 30, 36, 50] {
+        let r = rig(ana, cars, ping: 0.04)
+        let _ = r.server.add(ana)
+        let _ = r.server.add()
+        r.run(300)
+
+        for _ in 1..steps {
+            r.screen.frame(1 / 60)
+            r.wire.now += 1 / 60
+        }
+
+        r.run(60)
+        let ahead = r.screen.present - r.server.at.tick
+
+        if math.abs(ahead) > 5 {
+            wrong.push("{string.format("%.1f", ahead)} steps ahead after {steps}")
+        }
     }
 
-    r.run(60)
-    let ahead = r.screen.present - r.server.at.tick
-    print("cars are drawn {string.format("%.1f", ahead)} steps ahead of the server")
-    expect(math.abs(ahead) < 6)
+    print("cars are drawn: {wrong.join(", ")}")
+    expect(wrong.len() == 0)
 }
 
 test("the hands that were sent before the clock went back are what the server had") {

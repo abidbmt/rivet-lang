@@ -19,9 +19,9 @@ python3 tests/act-attack/hunt.py --seed 7010                  # one game again, 
 
 ## What a random game has
 
-- One to three players at 10 to 360 frames a second, foes and cars. They dash, shoot, drive, get in and out, are stunned, turn into cars, die and come back.
+- One to three players at 10 to 360 frames a second, foes and cars. They dash, shoot, drive, get in and out, are stunned, turn into cars, die and come back. In one game of three every screen runs the cars (`.Together`), and they push each other.
 - 20 to 400 ms there and back and up to 100 ms more by chance. Up to 15% of what may be lost is lost, and up to 10% comes twice.
-- Second-long silences, and machines, the server's too, that stand still for as long. The server does once in two seconds at most, and no network gets worse just after.
+- Second-long silences, and machines, the server's too, that stand still for as long. The server does once in two seconds at most, on no network that loses more than 10%, and none gets worse just after.
 
 After the last of it nothing more is lost. A second and twice the way there and back later, this must be so:
 
