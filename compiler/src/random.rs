@@ -1185,6 +1185,8 @@ pub fn run(
         .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
     let mut on = vec![true; all.len()];
     let mut sized = true;
+    // What a value names that its remote's file doesn't use, by that file.
+    let mut uses: BTreeSet<(usize, String)> = BTreeSet::new();
     // An action the checker refuses, such as a key nothing hears, is left
     // out, and the rest are tried again.
     let (played_file, plan) = loop {
@@ -1193,6 +1195,9 @@ pub fn run(
             for (part, text) in sizes(&program, file) {
                 more.entry(part).or_default().push_str(&text);
             }
+        }
+        for (part, line) in &uses {
+            more.entry(*part).or_default().push_str(line);
         }
         more.entry(file.parts.len() - 1)
             .or_default()
@@ -1204,6 +1209,7 @@ pub fn run(
             Err(diags) => diags,
         };
         let mut off = false;
+        let had = uses.clone();
         for d in &diags {
             let at = d.span.start as usize;
             let Some(from) = new.text[..at.min(new.text.len())].rfind("test(\"rivet:") else {
@@ -1216,6 +1222,13 @@ pub fn run(
             if let Ok(k) = digits.parse::<usize>()
                 && on[k]
             {
+                if let Some(from) = use_of(file, &d.message)
+                    && !had.contains(&(all[k].part, from.clone()))
+                {
+                    uses.insert((all[k].part, from));
+                    off = true;
+                    continue;
+                }
                 on[k] = false;
                 off = true;
                 let again = all
@@ -1446,6 +1459,26 @@ fn length(seconds: f64) -> String {
     } else {
         format!("{:.1} h", seconds / 3600.0)
     }
+}
+
+/// The `use` that gives a file the struct or enum an error says it doesn't
+/// know, when another file of the game has it for others.
+fn use_of(file: &SourceFile, message: &str) -> Option<String> {
+    let name = message.strip_prefix("no name `")?.strip_suffix("` here")?;
+    let part = file.parts.iter().enumerate().find(|(i, part)| {
+        let end = file
+            .parts
+            .get(i + 1)
+            .map_or(file.text.len(), |n| n.start as usize);
+        file.text[part.start as usize..end].lines().any(|line| {
+            let mut words = line.split(|c: char| !c.is_alphanumeric() && c != '_');
+            line.starts_with("pub ")
+                && words.by_ref().any(|w| w == "struct" || w == "enum")
+                && words.next() == Some(name)
+        })
+    })?;
+    let part = part.1;
+    Some(format!("\nuse {}.{{{name}}}\n", part.module))
 }
 
 /// How often each thing plays left behind was looked into.
