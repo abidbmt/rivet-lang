@@ -759,6 +759,7 @@ fn write_again(p: &mut Program, kept: Vec<Kept>) {
                 product: None,
                 latest: false,
                 event: false,
+                ruling: None,
                 test: None,
                 helper: None,
                 empty: false,
@@ -898,7 +899,10 @@ impl Uses {
                 // What a kept value is made of is read by its readers.
                 TStmt::Let { value, .. } => w.kept(*value),
                 TStmt::Fn { f, .. } if p.fns[*f as usize].tests() => {}
-                TStmt::Fn { f, .. } if p.fns[*f as usize].remote != Remote::No => {
+                TStmt::Fn { f, .. }
+                    if p.fns[*f as usize].remote != Remote::No
+                        || p.fns[*f as usize].ruling.is_some() =>
+                {
                     w.call(*f, true);
                 }
                 s => w.stmt(s, false),
