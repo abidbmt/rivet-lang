@@ -11,11 +11,15 @@ pub struct Country {
     land: fn(number, number) -> number
     way: fn(number) -> number
 
-    -- Metres east: the stream and its mill, the cottage near it, the chapel, the cross at the sharpest bend.
+    -- Metres east: the stream and its mill, the white cottage near it, the chapel, the cross at the sharpest bend, a barn in
+    -- the fields, a house that fell in, and the power line across it all. One knows by them where one is.
     ford: int
     cottage: int
     chapel: int
     cross: int
+    shed: int
+    ruin: int
+    pylons: int
 
     stretches: [Stretch]
 
@@ -79,6 +83,9 @@ pub fn home() -> Country {
         cottage: -120,
         chapel: 150,
         cross: 406,
+        shed: -470,
+        ruin: -345,
+        pylons: 322,
         stretches: [
             Stretch(from: -750, cover: .Paved, ruts: 0, rough: 0.002),
             Stretch(from: -690, ruts: 0.06, rough: 0.03, ditch: 0.3),
@@ -93,6 +100,8 @@ pub fn home() -> Country {
             Stretch(from: 650, cover: .Paved, ruts: 0, rough: 0.002),
         ],
         known: with_ends([
+            Field(from: -515, to: -430, side: -1, far: false, land: .Meadow),
+            Field(from: -385, to: -310, side: 1, far: false, land: .Pasture),
             Field(from: -205, to: -145, side: 1, far: false, land: .Pasture),
             Field(from: -145, to: -85, side: 1, far: false, land: .Orchard),
             Field(from: -85, to: 0, side: 1, far: false, land: .Stubble),
@@ -161,6 +170,11 @@ pub fn found(seed: int) -> Country {
     let chapel = best(-480, 460, [Away(at: ford, far: 100)], |x| on_road(x))
     let cottage = best(math.max(ford - 260, -480), math.min(ford + 260, 460), [Away(at: ford, far: 110), Away(at: chapel, far: 130)], |x| -steep(x, way(x) + 20))
     let cross = best(-450, 470, [Away(at: ford, far: 50), Away(at: chapel, far: 40), Away(at: cottage, far: 60)], |x| math.abs(way(x + 6) - 2 * way(x) + way(x - 6)))
+    let flat = |x: int, z: number| -steep(x, way(x) + z)
+    let shed = best(-560, 480, [Away(at: ford, far: 90), Away(at: chapel, far: 90), Away(at: cross, far: 40)], |x| flat(x, -25))
+    let ruin = best(-560, 480, [Away(at: ford, far: 90), Away(at: cottage, far: 140), Away(at: shed, far: 90), Away(at: chapel, far: 60)], |x| flat(x, 20))
+    let crowd = [ford, chapel, cottage, cross, shed, ruin].map(|at| Away(at: at, far: 45))
+    let pylons = best(-560, 480, crowd, |x| math.abs(x - ford))
     let mud = best(-480, 440, [Away(at: ford, far: 90), Away(at: chapel, far: 60)], |x| -on_road(x))
 
     -- The wood lies on the steeper side, over the steepest 400 metres, with a piece of it down to the road.
@@ -183,9 +197,14 @@ pub fn found(seed: int) -> Country {
     known.push(Field(from: cottage - 85, to: cottage - 25, side: 1, far: false, land: .Pasture))
     known.push(Field(from: cottage - 25, to: cottage + 35, side: 1, far: false, land: .Orchard))
     known.push(Field(from: chapel - 35, to: chapel + 35, side: -1, far: false, land: .Meadow))
+    known.push(Field(from: shed - 45, to: shed + 40, side: -1, far: false, land: .Meadow))
+    known.push(Field(from: ruin - 40, to: ruin + 35, side: 1, far: false, land: .Pasture))
     known.push(Field(from: wood, to: wood + 400, side: side, far: true, land: Land.Wood))
-    let near = best(wood, wood + 340, [Away(at: ford - 30, far: 80), Away(at: chapel - 30, far: 80), Away(at: cottage - 60, far: 140)], |x| steep(x + 30, way(x + 30) + side * 50))
-    known.push(Field(from: near, to: near + 60, side: side, far: false, land: .Wood))
+    let near = best(wood, wood + 340, [Away(at: ford - 30, far: 80)], |x| steep(x + 30, way(x + 30) + side * 50))
+
+    if not known.any(|one| one.side == side and not one.far and one.from < near + 60 and near < one.to) {
+        known.push(Field(from: near, to: near + 60, side: side, far: false, land: .Wood))
+    }
 
     let stretches = [Stretch(from: -750, cover: .Paved, ruts: 0, rough: 0.002)]
 
@@ -206,6 +225,9 @@ pub fn found(seed: int) -> Country {
         cottage: cottage,
         chapel: chapel,
         cross: cross,
+        shed: shed,
+        ruin: ruin,
+        pylons: pylons,
         stretches: stretches,
         known: known,
         lows: [(cottage - 85, cottage - 26, 11), (chapel + 40, chapel + 100, -11.5)],

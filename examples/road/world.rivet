@@ -1,4 +1,4 @@
-use beyond.{beyond, trees_beyond}
+use beyond.{beyond, line_beyond, trees_beyond}
 use dust.{draw_dust}
 use fields.{Land, Skin}
 use grass.{draw_grass}
@@ -6,7 +6,7 @@ use ground.{Valley}
 use kit.{copied, copies, far_shape, skin_of}
 use numbers.{METRE, SIDE, WEST}
 use stands.{Stood}
-use surface.{Face, Surface, patches, surface}
+use surface.{Face, Surface, patches, surface, under}
 
 -- The valley as each player's machine makes it for itself: the server needs none of it.
 
@@ -224,6 +224,8 @@ pub client fn build(land: Valley) {
         Parent: world,
     )
 
+    await draw(world, under(land), .Turf)
+
     -- A stretch at a time, or the first second would stand still.
     var x = WEST
 
@@ -239,6 +241,11 @@ pub client fn build(land: Valley) {
     }
 
     await plant(world, land.stood)
+
+    for one in line_beyond(land) {
+        copies(one, world)
+    }
+
     let country = beyond(land.country)
 
     for skin in Skin.cases {

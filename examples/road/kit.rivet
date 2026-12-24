@@ -36,6 +36,15 @@ asset struct Grain {
     @file("art/valley/grain/wall-rough.jpg")
     wall_rough: Image
 
+    @file("art/valley/grain/lime-color.jpg")
+    lime_color: Image
+
+    @file("art/valley/grain/lime-normal.jpg")
+    lime_normal: Image
+
+    @file("art/valley/grain/lime-rough.jpg")
+    lime_rough: Image
+
     @file("art/valley/grain/rubble-color.jpg")
     rubble_color: Image
 

@@ -118,13 +118,82 @@ def road(name, bed, track, middle, edge, ruts, ragged=1.0, light_track=-0.22):
     return out
 
 
+# The light grey limestone of the country, as the farm's house is built of it, and how much of each there is.
+LIME = np.float32([[0.55, 0.53, 0.48], [0.58, 0.55, 0.48], [0.49, 0.48, 0.45], [0.60, 0.57, 0.52], [0.44, 0.44, 0.42], [0.55, 0.50, 0.42]])
+SHARE = [0.32, 0.2, 0.2, 0.12, 0.1, 0.06]
+
+
+def cut(rng, whole, least, most):
+    """Lengths that fill the whole."""
+    out = []
+    while sum(out) < whole:
+        out.append(rng.uniform(least, most))
+    return np.array(out) * whole / sum(out)
+
+
+def coursed(metres=4.0):
+    """A wall laid stone by stone in rough courses: some stones as high as their course, some two to it."""
+    rng = np.random.default_rng(12)
+    grain = Ground('rock_08', 0.5, keep=0.25, contrast=0.8, flat=8, bump=0.8)
+    out = object.__new__(Ground)
+    dot = metres / SIZE
+    tone, high = np.zeros((SIZE, SIZE, 3), np.float32), np.zeros((SIZE, SIZE), np.float32)
+    rag = (noise(21, 48) - 0.5) * 0.03 + (noise(22, 14) - 0.5) * 0.03
+    top = 0.0
+    for tall in cut(rng, metres, 0.24, 0.44):
+        x = rng.uniform(0, metres)
+        for wide in cut(rng, metres, 0.26, 0.66):
+            split = [(0.0, tall)] if tall < 0.29 or rng.random() < 0.6 else [(0.0, tall * 0.5), (tall * 0.5, tall)]
+            for a, b in split:
+                i = np.arange(int((top + a) / dot), int((top + b) / dot) + 1)
+                j = np.arange(int(x / dot), int((x + wide) / dot) + 1)
+                at = np.ix_(i % SIZE, j % SIZE)
+                y, z = i[:, None] * dot - top - a, j[None] * dot - x
+                edge = np.minimum(np.minimum(y, b - a - y), np.minimum(z, wide - z)) + rag[at] * 0.7
+                up = step(edge, 0.002, 0.035)
+                color = light(LIME[rng.choice(6, p=SHARE)]) * rng.uniform(0.78, 1.14)
+                tone[at] = color * (0.22 + 0.78 * step(edge, 0.0, 0.022))[..., None]
+                high[at] = up * rng.uniform(0.7, 1.0) + (y / (b - a) - 0.5) * rng.uniform(-0.2, 0.2)
+            x += wide
+        top += tall
+    color = tone * (grain.color / grain.color.mean())
+    # Grey on the whole: the shape's own colour says which stone it is.
+    color = 0.42 * color / color.mean((0, 1))
+    out.color = color
+    out.high = high
+    k = 0.022 / dot
+    v = np.stack([(np.roll(high, 1, 1) - np.roll(high, -1, 1)) * k / 2, (np.roll(high, -1, 0) - np.roll(high, 1, 0)) * k / 2, np.ones_like(high)], -1)
+    v[..., :2] += grain.normal[..., :2]
+    out.normal = v / np.linalg.norm(v, axis=-1, keepdims=True)
+    out.rough = np.clip(0.94 - 0.12 * high, 0, 1)
+    return out
+
+
+def limed(wall):
+    """The same wall under many coats of whitewash: its stones show as soft bumps, and it is grey where rain runs."""
+    out = object.__new__(Ground)
+    stain = noise(31, 5) * 0.6 + noise(32, 30) * 0.4
+    white = np.float32([0.80, 0.79, 0.75]) * (1.04 - 0.2 * step(stain, 0.5, 0.95))[..., None]
+    out.color = white * (0.86 + 0.14 * np.clip(wall.high, 0, 1))[..., None]
+    out.color = out.color * 0.74 / (out.color @ GREY).mean()
+    v = wall.normal.copy()
+    v[..., :2] *= 0.4
+    out.normal = v / np.linalg.norm(v, axis=-1, keepdims=True)
+    out.rough = np.full((SIZE, SIZE), 0.9, np.float32)
+    return out
+
+
 if __name__ == '__main__':
+    wall = coursed()
+    wall.save('wall')
+    limed(wall).save('lime')
+    if 'walls' in sys.argv:
+        sys.exit()
     turf().save('turf')
     Ground('withered_grass', 0.48, keep=0.6, tint=(1.0, 0.95, 0.76), contrast=1.3, flat=3, bump=1.4, rough=(0.3, 0.7)).save('stubble')
     Ground('brown_mud_03', 0.27, keep=0.6, tint=(1.04, 0.97, 0.84), contrast=0.8, flat=4, bump=1.2, rough=(0.5, 0.45)).save('soil')
     Ground('grass_path_3', 0.33, keep=0.5, tint=(1.08, 0.98, 0.8), contrast=0.8, bump=0.8, rough=(0.3, 0.7)).save('yard')
     Ground('forest_leaves_03', 0.3, keep=0.8, contrast=0.8, rough=(0.4, 0.6)).save('litter')
-    Ground('castle_wall_slates', 0.42, keep=0.55, contrast=0.85, flat=3, rough=(0.5, 0.5)).save('wall')
     Ground('broken_wall', 0.42, keep=0.35, contrast=0.9, flat=3, rough=(0.5, 0.5)).save('rubble')
     Ground('grey_roof_01', 0.4, keep=0.3, contrast=0.8, flat=8, rough=(0.6, 0.35)).save('slate')
     Ground('weathered_planks', 0.42, keep=0.35, contrast=0.8, flat=4, rough=(0.5, 0.5)).save('planks')

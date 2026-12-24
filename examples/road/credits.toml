@@ -23,10 +23,10 @@ license = "ours"
 taken = "2026-12-24"
 
 [[credit]]
-files = ["art/valley/grain/wall-color.jpg", "art/valley/grain/wall-normal.jpg", "art/valley/grain/wall-rough.jpg"]
-name = "castle_wall_slates, changed"
+files = ["art/valley/grain/wall-color.jpg", "art/valley/grain/wall-normal.jpg", "art/valley/grain/wall-rough.jpg", "art/valley/grain/lime-color.jpg", "art/valley/grain/lime-normal.jpg", "art/valley/grain/lime-rough.jpg"]
+name = "rock_08, cut into stones by art/valley/src/pictures.py"
 maker = "Rob Tuytel"
-source = "https://polyhaven.com/a/castle_wall_slates"
+source = "https://polyhaven.com/a/rock_08"
 license = "CC0"
 taken = "2026-12-24"
 

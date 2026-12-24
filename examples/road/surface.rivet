@@ -1,6 +1,6 @@
 use fields.{Land, Skin, VERGE, land_at}
 use ground.{Cover, Valley}
-use numbers.{SIDE}
+use numbers.{SIDE, WEST}
 
 -- The ground as one surface of triangles that share their corners, from the numbers the wheels use: a stretch at a time,
 -- from the wall in the north to the one in the south. Along the road the corners lie in rows across it, close where the
@@ -176,4 +176,44 @@ fn sew(made: Surface, land: Valley, west: [int], east: [int], edge: [int]) {
     }
 
     made.three(land, a, b, edge[half])
+}
+
+-- Under the ground lies the same ground once more, coarse and a little lower. Two stretches meet with a hair between them
+-- here and there, and through it one would see the sky as a dot of light, from far off and through a sight above all.
+let COARSE = 10
+
+pub fn under(land: Valley) -> Surface {
+    let made = Surface()
+    let row = SIDE * 2 // COARSE + 1
+
+    for i in 0..-WEST * 2 // COARSE {
+        for j in 0..row - 1 {
+            let (x, z) = (WEST + i * COARSE, j * COARSE - SIDE)
+            made.points.push(Vector3(x, lowest(land, x, z) - 0.3, z))
+            made.ups.push(Vector3.yAxis)
+            made.offs.push(0)
+            made.alongs.push(0)
+
+            if i > 0 and j > 0 {
+                let a = made.points.len()
+                made.face(a, a - 1, a - row - 1, .Turf, .Wood)
+                made.face(a, a - row - 1, a - row, .Turf, .Wood)
+            }
+        }
+    }
+
+    made
+}
+
+-- The lowest place near a corner of it, a rut and the ditch among them.
+fn lowest(land: Valley, x: number, z: number) -> number {
+    var least = math.huge
+
+    for i in -2..2 {
+        for j in -2..2 {
+            least = math.min(least, land.earth(x + i * COARSE / 4, z + j * COARSE / 4))
+        }
+    }
+
+    least
 }

@@ -11,7 +11,7 @@ from heap import Heap
 STUD = 1 / 0.28
 OUT, GRAIN = sys.argv[1:3]
 # How bright each grain is on the whole, which a point's colour is lifted by.
-MEAN = dict(ValleyWall=0.42, ValleyRubble=0.42, ValleySlate=0.4, ValleyPlanks=0.42, ValleyBark=0.4, ValleyStraw=0.42, ValleyEarth=0.3, ValleyIron=0.42, ValleyCloth=0.45)
+MEAN = dict(ValleyWall=0.42, ValleyLime=0.74, ValleyRubble=0.42, ValleySlate=0.4, ValleyPlanks=0.42, ValleyBark=0.4, ValleyStraw=0.42, ValleyEarth=0.3, ValleyIron=0.42, ValleyCloth=0.45)
 CUT = ('leaves', 'weeds', 'corn', 'far')
 
 

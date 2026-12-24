@@ -10,7 +10,8 @@ METRE = 1 / 0.28
 
 # A material's name, its pictures, the material it is one of, and how many metres a picture covers.
 MATERIALS = [
-    ("ValleyWall", "wall", STONE, 2.6),
+    ("ValleyWall", "wall", STONE, 4),
+    ("ValleyLime", "lime", STONE, 4),
     ("ValleyRubble", "rubble", STONE, 2.4),
     ("ValleySlate", "slate", SLATE, 5),
     ("ValleyPlanks", "planks", WOOD, 2),

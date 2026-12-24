@@ -25,6 +25,7 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [seats.rivet](seats.rivet) | Who sits where: in, out, and from seat to seat |
 | [outline.rivet](outline.rivet), [shape.rivet](shape.rivet) | The corners of the armour, and the grey body cut from them |
 | [aboard.rivet](aboard.rivet) | A vehicle and its crew as this screen draws them |
+| [country.rivet](country.rivet) | What makes this valley another than the next: its land, its road's line, its ford, where people settled. `home()` is the game's, `found(7)` another whole one |
 | [fields.rivet](fields.rivet), [stands.rivet](stands.rivet) | Whose land is what, and what stands on it: the box that stops something, and the shape that shows it |
 | [surface.rivet](surface.rivet), [beyond.rivet](beyond.rivet) | The ground as one surface of triangles, from the numbers the wheels use, and the hills round the valley |
 | [kit.rivet](kit.rivet), [art/valley/](art/valley) | The shapes the valley is put together from, and the scripts that made them |
@@ -39,7 +40,7 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [proof.rivet](proof.rivet), [shot.rivet](shot.rivet) | The car and the gun against their figures |
 | [rough.rivet](rough.rivet), [played.rivet](played.rivet), [walked.rivet](walked.rivet), [measure.rivet](measure.rivet) | The crew over a bad connection, at other frame rates, at their own keys, and getting in and out |
 | [friends.rivet](friends.rivet) | Programs in the seats that no player has |
-| [seen.rivet](seen.rivet), [cover.rivet](cover.rivet) | The ground one sees against the ground one drives on; what hides a car and what stops a shell |
+| [seen.rivet](seen.rivet), [cover.rivet](cover.rivet), [others.rivet](others.rivet) | The ground one sees against the ground one drives on; what hides a car and what stops a shell; other valleys than the game's |
 | [steady.rivet](steady.rivet) | The gun and the picture, while the car drives over the ruts |
 
 A new player begins at the wheel, on a straight road of 150 metres, and with W alone stays on it for 230. E gets in and out, and 1, 2 and 3 are the seats: driver, gunner, commander. The mouse looks round, or turns the turret. The right mouse button looks through the sight, or the commander's glasses: held, or a tap for each of their two steps, and the wheel goes between them. V goes behind the car, and the gunner aims from there too, at the middle of the picture; the ring is where the gun points.
@@ -54,13 +55,13 @@ What a shell goes through, the car loses: its engine, its gearbox, a wheel, the 
 
 Each player's machine makes the ground when the game starts, with Roblox's `EditableMesh`. Studio needs nothing for it. Before the game is published, turn on "Allow Mesh / Image APIs" for it, in the Creator Hub under Experience Settings, Security: without it there is no ground to see.
 
-The valley is Normandy late in the summer of 1944. What each thing stops:
+The valley lies in the country of the farm and the evening, late in a summer of today. One knows where one is by what stands there, from the camp to the farm: a barn full of bales at the first bend, a ruin at the second, the mill and the broken bridge at the ford, the white house, the chapel on the hill, the power line over the mud, the poplars along the ruts. What each thing stops:
 
 | | A car | A shell | A look |
 |---|---|---|---|
 | A wall, a house, a trunk, the bank of a high hedge | yes | yes | yes |
 | A hedge | slows it | no | yes, a hull; a gunner looks over a low one |
-| A tent, a pole, crates | yes | no | yes |
+| A tent, a pole, crates, a round bale | yes | no | yes |
 
 A ditch runs along the road, 30 to 45 centimetres deep.
 
