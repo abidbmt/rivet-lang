@@ -23,6 +23,7 @@ fn tidy(value: number, places: int = 1) -> string {
 
 struct Seen {
     backs: int
+    middle: number
     largest: number
     jump: number
 }
@@ -163,7 +164,7 @@ fn ride(players: [Player], this: Ride) -> Seen {
     course.folder.Destroy()
     copies.Destroy()
     real.Destroy()
-    Seen(backs: backs.len(), largest: up_to(backs, 1), jump: up_to(jumps, 1))
+    Seen(backs: backs.len(), middle: up_to(backs, 0.5), largest: up_to(backs, 1), jump: up_to(jumps, 1))
 }
 
 test("a minute's drive over kerbs, ruts and a ramp") {
@@ -172,8 +173,9 @@ test("a minute's drive over kerbs, ruts and a ramp") {
     for (ping, loss) in [(0.1, 0), (0.2, 2)] {
         let seen = await ride([ana], Ride(name: "alone", seconds: 60, ping: ping, loss: loss))
 
-        -- What is sent is rounded, so it drifts from the server by a few millimetres, and is eased back unseen.
-        expect(seen.backs <= 15 and seen.largest < 2)
+        -- What is sent is rounded, so it drifts from the server by a few millimetres, and is eased back unseen. A key
+        -- that was lost on the way costs more, once.
+        expect(seen.backs <= 15 and seen.middle < 2 and seen.largest < 15)
     }
 }
 
