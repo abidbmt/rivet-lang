@@ -1,0 +1,55 @@
+-- A list's function finds each thing's place once, and never uses it past a line that may remove one.
+entity struct Man {
+    at: number
+    side: int = 1
+    out: bool = false
+}
+
+fn stand() -> [Man] {
+    [Man.add(at: 4), Man.add(at: 1, side: 2), Man.add(at: 7), Man.add(at: 2, out: true)]
+}
+
+fn nearest(men: [Man], me: Man) -> Man? {
+    men.least(|man| {
+        let far = math.abs(man.at - me.at)
+        if man == me or man.out or man.side != me.side { nil } else { far }
+    })
+}
+
+fn beside(men: [Man], me: Man) -> [Man] {
+    men.filter(|man| Man.has(man) and man.side == me.side and not man.out and man.at != me.at)
+}
+
+let men = stand()
+print(nearest(men, men[1])?.at)
+print(beside(men, men[1]).len())
+print(men.any(|man| man.at > 6 and man.side == 1))
+print(men.all(|man| man.at > 0 and man.side < 3))
+print(men.count(|man| man.at < 5 and not man.out))
+
+-- One that removes the thing it is asked about, or the one it asks from.
+fn fall(men: [Man], me: Man) -> int {
+    men.count(|man| {
+        if Man.has(me) and man.at > me.at {
+            Man.remove(me)
+            return true
+        }
+
+        Man.has(me) and man.at < me.at
+    })
+}
+
+print(fall(men, men[1]))
+print("{Man.len()} {Man.has(men[1])}")
+Man.add(at: 50, side: 9)
+
+-- Its place is another's now: a read of it stops at its line, and isn't the other's.
+men.retain(|man| Man.has(man) and man.at < 5 and man.side < 3)
+print(men.len())
+
+let all = stand()
+Man.remove(all[2])
+Man.add(at: 60)
+print(all.map(|man| if Man.has(man) { man.at + man.side } else { -1 }))
+print(beside(all, all[1]).len())
+print(not all.any(|man| man.at == 60 and man.side == 1))
