@@ -10,6 +10,8 @@ game/habits.rivet:42:20: Take the `??` away
 game/habits.rivet:44:5: Write `spawn`
 game/habits.rivet:48:5: Write `after(3)`
 game/habits.rivet:53:7: Write `saved struct`
+game/habits.rivet:58:5: Take the `!` away
+game/habits.rivet:69:9: Write `Open | Ajar`
 game/main.rivet:7:11: Write `on Garden.added`
 game/main.rivet:30:22: Write `coin_pack.buy()`
 game/main.rivet:61:11: Write `pad.players()`
@@ -27,4 +29,4 @@ game/habits.rivet:14:7: Write `else if`
 game/main.rivet:44:22: Write `>`
 game/main.rivet:48:5: Write `math.lerp(low, high, 0.5)`
 game/main.rivet:57:21: Write `Step.cases`
-rewrote 26 old forms and 3 warnings in 3 files
+rewrote 28 old forms and 3 warnings in 3 files

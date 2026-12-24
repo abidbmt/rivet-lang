@@ -5,7 +5,7 @@ other-languages.rivet:6:5: error[syntax]: `!` before a value is `not` in Rivet
 other-languages.rivet:10:9: error[syntax]: two names in a `for` go in `( )` in Rivet
   10 |     for i, name in names {
      |         ^^^^^^^
-    help: a list's items with their places: `for (i, name) in names.enumerate() {`; a map's keys and values: `for (i, name) in names {`
+    help: a list's items, each after its place: `for (i, name) in names.enumerate() {`; a map's keys and values: `for (i, name) in names {`
 other-languages.rivet:16:9: error[syntax]: two names in a `for` go in `( )` in Rivet
   16 |     for i, name in ipairs(names) {
      |         ^^^^^^^
