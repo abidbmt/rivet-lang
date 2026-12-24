@@ -87,3 +87,13 @@ fn a_test_whose_side_stopped_is_not_ok() {
         "{said}"
     );
 }
+
+#[test]
+fn a_player_points_at_what_is_close_by() {
+    let game = "tests/random-play/close-by.rivet";
+    let (passed, said) = rivet(&["test", "--random", "--play", "7", game]);
+    assert!(!passed, "{said}");
+    assert!(said.contains("no apple for "), "{said}");
+    // Whoever finds it bare, it is one fault.
+    assert!(!said.contains("fault 2:"), "{said}");
+}

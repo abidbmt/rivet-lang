@@ -851,7 +851,7 @@ local BrickColor = {
 			end
 			gap("has no BrickColor near this Color3")
 		end
-		return bricks[x] or gap(`has no BrickColor \`{x}\``)
+		return bricks[x] or bricks[S.on_brick] or gap(`has no BrickColor \`{x}\``)
 	end,
 	Red = function()
 		return bricks["Bright red"]
@@ -1721,6 +1721,11 @@ local function get(i, r, key: string)
 	if c.ty[key] == "o" then
 		return nil
 	end
+	-- What Roblox works out itself, near enough for random play to go on.
+	local near = S.on_read and S.on_read(i, key)
+	if near ~= nil then
+		return near
+	end
 	gap(`can't read \`{c.name}.{key}\` before the game sets it`)
 end
 
@@ -1858,7 +1863,8 @@ instance_meta.__index = function(i, key)
 				needs_physics(`fire \`{c.name}.{key}\``)
 			end
 		end
-		if not driven[key] and not r.side.driven[key] and not (key == "Ended" and ends[c.name]) then
+		local quiet = S.random_fires ~= nil and S.random_fires[key]
+		if not quiet and not driven[key] and not r.side.driven[key] and not (key == "Ended" and ends[c.name]) then
 			gap(`never fires \`{c.name}.{key}\`: Roblox fires it on its own`)
 		end
 		return event(i, key)

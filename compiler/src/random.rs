@@ -76,6 +76,8 @@ enum After {
     Nothing,
     /// `at:` a point.
     Aim,
+    /// `at:` a part close by.
+    Part,
     /// A trigger's number, or a stick's Vector2.
     Trigger,
     Stick,
@@ -483,6 +485,10 @@ impl Writer<'_> {
                 let rest = match after {
                     After::Nothing => String::new(),
                     After::Aim => format!(", at: {}", self.vector(mode, true)?),
+                    After::Part => {
+                        let n = whole(mode, 1, 1000);
+                        format!(", at: (rivet_by(rivet_p, {n}) ?? return)")
+                    }
                     After::Trigger => {
                         let all: Vec<String> = ["1", "0.5", "0", "-1", "-0.3"]
                             .iter()
@@ -564,6 +570,9 @@ fn actions(p: &Program, file: &SourceFile, w: &Writer) -> (Vec<Action>, Vec<Stri
                         };
                         if a.kind.button() {
                             add("press", key.clone(), aim);
+                            if aim == After::Aim {
+                                add("press", key.clone(), After::Part);
+                            }
                         }
                         if key.contains("Thumbstick") {
                             add("tilt", key, After::Stick);
@@ -589,7 +598,13 @@ fn actions(p: &Program, file: &SourceFile, w: &Writer) -> (Vec<Action>, Vec<Stri
 /// The helpers a line may call, by the names it uses.
 fn helpers(text: &str, prefix: &str) -> String {
     let mut out = String::new();
-    if text.contains(&format!("{prefix}at(")) {
+    let by = text.contains(&format!("{prefix}by("));
+    if by {
+        out.push_str(&format!(
+            "\nfn {prefix}by(player: Player, n: int) -> BasePart? {{\n    let here = {prefix}at(player)\n    var near: [BasePart] = []\n\n    for it in workspace.GetDescendants() {{\n        if let part = it as? BasePart {{\n            let close = (part.Position - here).Magnitude < 24 and part.Size.Magnitude < 60\n            let limb = part.Name != \"HumanoidRootPart\" and part.Parent?.FindFirstChild(\"Humanoid\") != nil\n\n            if close and not limb {{\n                near.push(part)\n            }}\n        }}\n    }}\n\n    if near.len() == 0 {{\n        return nil\n    }}\n\n    near[n % near.len() + 1]\n}}\n"
+        ));
+    }
+    if by || text.contains(&format!("{prefix}at(")) {
         out.push_str(&format!(
             "\nfn {prefix}at(player: Player) -> Vector3 {{\n    player.Character?.HumanoidRootPart?.Position ?? Vector3.zero\n}}\n"
         ));
@@ -837,10 +852,30 @@ fn ticking(text: &str) -> String {
             out.push_str(line.trim_end_matches(['\n', '\r']));
             out.push_str(" rivet_loops();\n");
         } else {
-            out.push_str(line);
+            out.push_str(&angled(line));
         }
     }
     out
+}
+
+/// `way:Angle(to)` as `rivet_s.rivet_angle(way, to)`: outside Roblox, a Luau
+/// vector has none of a Vector3's methods.
+fn angled(line: &str) -> String {
+    let mut out = String::new();
+    let mut rest = line;
+    while let Some(at) = rest.find(":Angle(") {
+        let (before, after) = (&rest[..at], &rest[at + 7..]);
+        let name = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '.';
+        let of = before.trim_end_matches(name).len();
+        if of == before.len() {
+            out.push_str(&rest[..at + 7]);
+        } else {
+            let (head, of) = before.split_at(of);
+            out.push_str(&format!("{head}rivet_s.rivet_angle({of}, "));
+        }
+        rest = after;
+    }
+    out + rest
 }
 
 /// How often each line of Luau ran: the server's module, and the client's.
@@ -1113,10 +1148,7 @@ fn key_of(kind: &str, message: &str) -> String {
             out.push(c);
         }
     }
-    for name in ["Ana", "Bo", "Cy", "Di", "Eli", "Fay", "Gus", "Hal", "P#"] {
-        out = out.replace(&format!(" {name} "), " P ");
-        out = out.replace(&format!("for {name}:"), "for P:");
-    }
+    let mut out = nameless(&out);
     if matches!(kind, "long" | "never")
         && let Some(at) = lines.next()
     {
@@ -1947,9 +1979,11 @@ fn as_test(w: &Writer, all: &[Action], short: &Short, id: &str) -> (String, bool
                 match w.line(&all[k], &v, &mut Mode::Show(&mut drawn)) {
                     Some(line) => lines.push(
                         line.replace("rivet_p)", &format!("{v})"))
+                            .replace("rivet_p,", &format!("{v},"))
                             .replace("rivet_", "")
                             .replace(" ?? return)", ")!")
                             .replace("(pick_", "pick_")
+                            .replace("(by(", "by(")
                             .replace("))!", ")!"),
                     ),
                     None => runs = false,
@@ -2142,7 +2176,29 @@ fn totals(
     out
 }
 
-/// A line with each number in it as `#`, so two that differ in one are one.
+/// A line with each player's name in it as `P`: whoever it happened to, it is
+/// the same.
+fn nameless(text: &str) -> String {
+    let mut out = String::new();
+    let mut word = String::new();
+    for c in text.chars().chain(['\n']) {
+        if c.is_ascii_alphanumeric() || c == '_' || c == '#' {
+            word.push(c);
+            continue;
+        }
+        out.push_str(match word.as_str() {
+            "Ana" | "Bo" | "Cy" | "Di" | "Eli" | "Fay" | "Gus" | "Hal" | "P#" => "P",
+            w => w,
+        });
+        word.clear();
+        out.push(c);
+    }
+    out.pop();
+    out
+}
+
+/// A line with each number in it as `#`, and each player as `P`, so two that
+/// differ in one are one.
 fn numberless(text: &str) -> String {
     let mut out = String::new();
     for c in text.chars() {
@@ -2152,11 +2208,15 @@ fn numberless(text: &str) -> String {
             out.push('#');
         }
     }
-    out.replace(" -#", " #")
+    nameless(&out.replace(" -#", " #"))
 }
 
 fn short_of(why: &str) -> String {
-    let lines: Vec<&str> = why.lines().filter(|l| !l.trim().is_empty()).collect();
+    let ours = |l: &&str| !["", "--rivet--", "error"].contains(&l.trim());
+    let lines: Vec<&str> = why
+        .lines()
+        .filter(|l| ours(l) && !l.starts_with("Coverage dump written"))
+        .collect();
     lines[lines.len().saturating_sub(6)..].join("\n  ")
 }
 
