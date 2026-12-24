@@ -1,21 +1,4 @@
---!nocheck
---!nolint
---!optimize 2
--- Written by Rivet from rich-labels.rivet at -O1. Edit the Rivet file, not this one.
-local rivet_rich
-
-do
-	local escapes = {["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;"}
-
-	function rivet_rich(text: string): string
-		return (string.gsub(text, "[&<>\"']", escapes))
-	end
-end
-
-local function rivet_hex(colour: Color3): string
-	return string.format("#%02x%02x%02x", math.floor(colour.R * 255 + 0.5), math.floor(colour.G * 255 + 0.5), math.floor(colour.B * 255 + 0.5))
-end
-
+-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local GOLD: Color3 = Color3.fromRGB(255, 215, 0)
 
 local function shout(name: string)
@@ -68,5 +51,3 @@ if plain ~= nil then
 	plain.AutoLocalize = false
 	plain.Text = shout("Eve")
 end
-
-return nil
