@@ -145,13 +145,14 @@ fn random_games() {
 #[test]
 fn wrong_steps_are_told() {
     let (passed, said) = play(PERFECT, "stops");
-    assert!(!passed && said.contains("0 passed, 5 failed"), "{said}");
+    assert!(!passed && said.contains("0 passed, 6 failed"), "{said}");
     for part in [
         "gave another `near.x`",
         "a step on a player's side changed `near.x` of thing 2",
         "the three did 59, 60 and 60 steps",
         "her screen went on: true",
         "her screen has 1 of 1 things, and x is 5 of 5",
+        "the others were 2 steps behind at most, and 0 are wrong once it is over",
     ] {
         assert!(said.contains(part), "no `{part}` in:\n{said}");
     }
