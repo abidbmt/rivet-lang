@@ -437,3 +437,20 @@ test("what was said of hands from before the clock changed doesn't change it aga
     print("her clock is {least} to {most} steps ahead of the server's")
     expect(least > 10 and most < 22)
 }
+
+test("at 10 frames a second her clock goes back too when the server stood still") {
+    let ana = await join("Ana")
+    let r = rig(ana, ping: 0.04)
+    let _ = r.server.add(ana)
+    r.run(300, each: 6)
+
+    for _ in 1..10 {
+        r.screen.frame(1 / 10)
+        r.wire.now += 1 / 10
+    }
+
+    r.run(120, each: 6)
+    let ahead = r.screen.at.tick - r.server.at.tick
+    print("two seconds later it is {ahead} steps ahead of the server's")
+    expect(ahead < 20)
+}

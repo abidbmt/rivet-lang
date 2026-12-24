@@ -69,7 +69,8 @@ MISTAKES = [
     ('a car without a place stays','        track.drawn = if run.places[tick] == nil { nil } else { track.drawn }\n',''),
     ('a late clock made up for in parts','by = 3 - self.least','by = math.min(12, 3 - self.least)'),
     ('a sound before its step forgotten','            self.told.push(RivetTold(what: what, tick: tick, was: tick, loose: tick > self.at.tick, claimed: true))\n',''),
-    ('old margins believed','if tick < self.wait or tick + margin < self.first or tick + margin > self.at.tick {','if false {'),
+    ('old margins believed','if tick < self.wait or tick + margin < self.first or tick + margin > self.at.tick + 4 {','if false {'),
+    ('a margin of the last frame not believed','self.at.tick + 4 {','self.at.tick {'),
     ('others as they are now','        while i > 1 and track.ticks[i] > tick {','        while false {'),
 ]
 

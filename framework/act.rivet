@@ -2259,8 +2259,9 @@ pub struct Screen[N, O, K, H, E] {
     -- The hands must be there a step or two before the server needs them, also when one message is
     -- lost, and those of a long frame's first step too. A step is added or left out until they are.
     fn keep_ahead(self, tick: int, margin: int) {
-        -- Of hands sent before the clock was changed last, it says nothing of how it goes now.
-        if tick < self.wait or tick + margin < self.first or tick + margin > self.at.tick {
+        -- Of hands sent before the clock was changed last, it says nothing of how it goes now. A margin
+        -- may be a few steps older than the message that has it.
+        if tick < self.wait or tick + margin < self.first or tick + margin > self.at.tick + 4 {
             return
         }
 
@@ -2657,6 +2658,8 @@ pub struct Screen[N, O, K, H, E] {
 
             if let at = self.rules.place_of(thing) {
                 self.put(thing, self.rules.carrier(thing), at, at, 0, 1, news or not run.still, dt)
+            } else {
+                track.drawn = nil
             }
 
             run.still = true
