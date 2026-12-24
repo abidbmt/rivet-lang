@@ -74,7 +74,7 @@ pub client remote fn see_plant(side: Side, step: int, belts: [BeltView], whys: [
 
 client fn put_on(belt: Belt, step: int) {
     belt.put.push(step)
-    let color = item_color(belt.from.recipe.gives ?? .Ore)
+    let color = item_color(belt.item() ?? .Ore)
     let part = spare.pop() ?? drawn("Thing", Vector3(1.6, 1.2, 1.6), color, into)
     part.Color = color
     things[belt.number].push(part)

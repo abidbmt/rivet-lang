@@ -110,16 +110,18 @@ pub fn sit(who: Mover, number: int, place: int) -> bool {
     }
 
     if let there = sits_in(mover, place) {
-        let its = man_of(there.near) ?? return false
+        let his = man_of(there.near) ?? return false
+        let program = there.kept().stands_in
         let mine = man.seat
         let mates = mine?.car == number
-        let changes = mates and (its.out or there.kept().makes_room)
+        let gives_way = if mates { program or his.out } else { program and not his.out }
 
-        if not changes and not makes_room(there) {
+        if not gives_way {
             return false
         }
 
-        rise(its)
+        -- For a moment nobody sits in either seat.
+        rise(his)
         rise(man)
 
         if mates {
@@ -142,7 +144,7 @@ fn put(who: Mover, number: int, place: int) {
     let seat = vehicle.places[place]
     let gunner = seat.job == .Gunner
     man.seat = Seat(car: number, place: place)
-    who.kept().left = 0
+    who.kept().got_out_of = 0
     man.body.at = seat.at - vehicle.chassis.middle
     man.body.velocity = Vector3.zero
     let (yaw, pitch) = if gunner { in_valley(car.motion.at, car.turn, car.lift) } else { (0, 0) }
@@ -176,7 +178,7 @@ pub fn get_out(who: Mover) {
     }
 
     let look = car.motion.at.LookVector
-    who.kept().left = seat.car
+    who.kept().got_out_of = seat.car
     rise(man)
     man.body.at = Vector3(to.X, math.max(ground.earth(to.X, to.Z), to.Y), to.Z)
     man.body.velocity = Vector3.zero
@@ -200,8 +202,9 @@ pub fn free(mover: Mover, vehicle: Vehicle) -> int? {
     nil
 }
 
+-- Whether somebody from outside can have his seat.
 fn makes_room(mover: Mover) -> bool {
-    mover.kept().makes_room and man_of(mover.near)?.out == false
+    mover.kept().stands_in and man_of(mover.near)?.out == false
 }
 
 -- Into the nearest vehicle with a seat free, or out of the one he is in.

@@ -89,6 +89,10 @@ pub struct Belt {
     put: [int] = []
     taken: int = -1000
 
+    fn item(self) -> Item? {
+        self.from.recipe.gives
+    }
+
     fn travel(self) -> int {
         math.ceil(self.long / SPEED)
     }
@@ -98,12 +102,12 @@ pub struct Belt {
     }
 
     -- The step from which the first thing on it can be taken.
-    fn ready(self) -> int {
+    fn ready_from(self) -> int {
         math.max(self.put[1] + self.travel(), self.taken + GAP)
     }
 
     -- The step from which the next can be put on it.
-    fn free(self) -> int {
+    fn free_from(self) -> int {
         if self.put.len() == 0 { 0 } else { self.put[self.put.len()] + GAP }
     }
 
@@ -129,7 +133,7 @@ pub struct Works {
     done: int = 0               -- the step in which its work is done, 0 when it does none
     wakes: int = 0              -- the next step it wakes in, 0 for none
     why: Why = .Works
-    moved: int = -1000          -- the last step in which something came or went
+    last_moved: int = -1000     -- the last step in which something came or went
 }
 
 pub struct Factory {
@@ -200,11 +204,13 @@ pub struct Factory {
             works.made += recipe.made
         }
 
-        self.give(works)
-        self.take(works)
+        self.put_out(works)
+        self.take_in(works)
         self.start(works)
-        self.take(works)
-        self.give(works)
+
+        -- What it started with left room for more, and what takes no time is made already.
+        self.take_in(works)
+        self.put_out(works)
         self.explain(works)
 
         if works.done != 0 {
@@ -230,7 +236,7 @@ pub struct Factory {
     }
 
     -- Puts what it made on its belts, each in turn.
-    fn give(self, works: Works) {
+    fn put_out(self, works: Works) {
         for _ in works.out {
             if works.made == 0 {
                 return
@@ -243,43 +249,43 @@ pub struct Factory {
                 continue        -- whoever takes from it wakes this one
             }
 
-            if belt.free() > self.step {
-                self.wake(works, belt.free())
+            if belt.free_from() > self.step {
+                self.wake(works, belt.free_from())
                 continue
             }
 
             belt.put.push(self.step)
             self.puts.push(belt.number)
             works.made -= 1
-            works.moved = self.step
+            works.last_moved = self.step
 
             if belt.put.len() == 1 {
-                self.wake(belt.to, belt.ready())
+                self.wake(belt.to, belt.ready_from())
             }
 
             if works.made > 0 {
-                self.wake(works, belt.free())
+                self.wake(works, belt.free_from())
             }
         }
     }
 
-    fn take(self, works: Works) {
+    fn take_in(self, works: Works) {
         for belt in works.into {
             if belt.put.len() == 0 or works.held >= works.recipe.holds {
                 continue
             }
 
-            if belt.ready() <= self.step {
+            if belt.ready_from() <= self.step {
                 belt.put.remove(1)
                 belt.taken = self.step
                 self.takes.push(belt.number)
                 works.held += 1
-                works.moved = self.step
+                works.last_moved = self.step
                 self.wake(belt.from, self.step + 1)
             }
 
             if belt.put.len() > 0 {
-                self.wake(works, belt.ready())
+                self.wake(works, belt.ready_from())
             }
         }
     }
@@ -312,14 +318,21 @@ pub struct Factory {
             Why.Works
         }
 
-        let speaks = works.moved + CALM
+        -- It may be over in a moment: only after a while of calm does a machine say why it stands.
+        let calm_from = works.last_moved + CALM
+        let waits = why is not .Works and why is not .NoFoe
 
-        if why is not .Works and why is not .NoFoe and speaks > self.step {
-            self.wake(works, speaks)
-            self.say(works, .Works)
+        if waits and calm_from > self.step {
+            self.wake(works, calm_from)
+            self.say_nothing(works)
         } else {
             self.say(works, why)
         }
+    }
+
+    -- A machine that works has an empty label.
+    fn say_nothing(self, works: Works) {
+        self.say(works, .Works)
     }
 
     fn say(self, works: Works, why: Why) {

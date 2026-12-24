@@ -85,7 +85,8 @@ let luck = Random()
 
 -- The program that sits there, if one does and he can do anything.
 fn program(car: Mover, vehicle: Vehicle, job: Job) -> (Mover, Man)? {
-    let mover = sits_in(car, vehicle.place_for(job) ?? return nil) ?? return nil
+    let place = vehicle.place_for(job) ?? return nil
+    let mover = sits_in(car, place) ?? return nil
     let man = man_of(mover.near) ?? return nil
     if mover.player == nil and not man.out { (mover, man) } else { nil }
 }

@@ -190,7 +190,12 @@ def cut_arch(h, seed, y0, y1, ys, wide, w, l, r, bottom, spring, rise, voussoir=
                 stone(h, rng, p, a0, a, b, flat, c, out=out, open_left=True, d=out * 0.6)
             if R:
                 stone(h, rng, b0, q, a, b, flat, c, out=out, open_right=True, d=out * 0.6)
-    # behind what the stones leave open beside the arch
+    # mortar behind what the stones leave open beside the arch
+    x = np.r_[-half_w, m + np.linspace(-1, 1, 15) * (half + voussoir * 0.5), half_w]
+    foot = np.r_[y0, spring + arch(np.linspace(-1, 1, 15) * half, half, rise + voussoir * 0.5), y0]
+    for i in range(16):
+        a, b = (y0, y0) if i in (0, 15) else foot[i : i + 2]
+        quad(h, (x[i], a, -0.015), (x[i + 1], b, -0.015), (x[i + 1], y1, -0.015), (x[i], y1, -0.015), STONE * 0.62)
     n = 14
     t = np.linspace(-1, 1, n + 1) * half
     Y = arch(t, half, rise)
@@ -389,13 +394,16 @@ def mouth(seed):
             (t[i], SPRING + Y[i], -0.5),
         ]
         h.add(P, [(3, 2, 1, 0)], c * 0.8)
+    for i in range(n):
+        quad(h, (t[i], O[i] - 0.1, -0.015), (t[i + 1], O[i + 1] - 0.1, -0.015), (t[i + 1], TOP, -0.015), (t[i], TOP, -0.015), STONE * 0.62)
     ys = [4.0, 4.55, 5.1, 5.65, TOP]
     ys = [SPRING + 0.3] + ys
     for a, b in zip(ys, ys[1:]):
-        g = np.linspace(-half, half, 5)
-        g[1:-1] += rng.uniform(-0.12, 0.12, 3)
+        beside = a < SPRING + 1.36 + vo  # narrow stones that step down along the arch, wide ones over it
+        g = np.linspace(-half, half, 10 if beside else 5)
+        g[1:-1] += rng.uniform(-0.05, 0.05, len(g) - 2) * (1 if beside else 2.4)
         for p, q in zip(g, g[1:]):
-            low = max(a, SPRING + min(arch(p, half, 1.36 + vo), arch(q, half, 1.36 + vo)) - 0.02)
+            low = max(a, SPRING + max(arch(p, half, 1.36 + vo), arch(q, half, 1.36 + vo)) - 0.05)
             if b - low > 0.08:
                 stone(h, rng, p, q, low, b, flat, pick(rng), out=0.022)
     return h.shade(damp)

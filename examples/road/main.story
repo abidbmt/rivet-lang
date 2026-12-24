@@ -6,16 +6,16 @@ where a shell went in
 a gunner's sight
   ScreenGui  "Told"
     UIScale
+    Frame  at {0.5, 0}, {0.5, 0}  size {0.94, 0}, {0.94, 0}
+      UIAspectRatioConstraint
+      UICorner
+      UIStroke
     Frame  size {1, 0}, {1, 0}
     Frame  at {0.5, 0}, {1, -16}  size {1, -300}, {0, 0}
       UIListLayout
       TextLabel  text "The driver is out.     1: take the wheel"  size {1, 0}, {0, 0}
       TextLabel  text "turret 34 right     loading: armour piercing, 4 s     38 km/h"  size {1, 0}, {0, 0}
       TextLabel  text "1 Driver: program     2 Gunner: you     3 Loader: Rasmus Zeller     4 Commander: free"  size {1, 0}, {0, 0}
-    Frame  at {0.5, 0}, {0.5, 0}  size {0.94, 0}, {0.94, 0}
-      UIAspectRatioConstraint
-      UICorner
-      UIStroke
     Frame  at {0.5, 0}, {0.5, 0}  size {0, 4}, {0, 4}
     Frame  at {0.5, 0}, {0.52, 0}  size {0, 60}, {0, 1}
     TextLabel  text "400"  at {0.5, -36}, {0.52, 0}  size {0, 0}, {0, 0}

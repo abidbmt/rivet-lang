@@ -27,6 +27,7 @@ let HIGH = 1.62          -- the eye of a man on foot
 let WIDE = 70            -- degrees from the top of the picture to the bottom
 let NEARLY = 0.03        -- radians beside a vehicle that still point at it
 let GLASSES = [8.0, 4.0]  -- and in the commander's glasses, for each step of their zoom
+pub let ROUND = 0.94     -- how much of the picture's height the sight's round one takes
 let HOLDS = 0.3          -- seconds: the sight's button held for longer is let go to lower it
 let FAR = 1000           -- metres: where the gun and the picture from behind meet when there is nothing in the way
 
@@ -184,7 +185,8 @@ client fn settle(man: Man) {
 }
 
 pub client fn look(dt: number) {
-    let man = man_of(screen.near(me() ?? return)) ?? return
+    let my_mover = me() ?? return
+    let man = man_of(screen.near(my_mover)) ?? return
     settle(man)
     let aims = aimed() != nil
 
@@ -202,7 +204,7 @@ pub client fn look(dt: number) {
         wish = hits_at()
     } else if aims {
         points = (gaze.yaw, gaze.pitch)
-        wish = wished(between(man.body.yaw, gaze.yaw), gaze.pitch - man.body.pitch)
+        wish = wished(between(man.body.yaw, screen.hands.turn), screen.hands.lift - man.body.pitch)
     }
 }
 
@@ -235,8 +237,14 @@ client fn wished(turn: number, lift: number) -> Vector2? {
 
     let high = math.tan(math.rad(views.wide) / 2) * 2
     let size = (workspace.CurrentCamera ?? return nil).ViewportSize
-    let wide = high * size.X / math.max(size.Y, 1)
-    Vector2(math.clamp(-math.tan(turn) / wide, -0.49, 0.49), math.clamp(-math.tan(lift) / high, -0.49, 0.49))
+    let shape = size.X / math.max(size.Y, 1)
+
+    -- As shares of the picture's height.
+    let at = Vector2(-math.tan(turn), -math.tan(lift)) / high
+
+    -- Never on the black round the sight.
+    let at = if zoom > 0 and at.Magnitude > ROUND * 0.48 { at.Unit * ROUND * 0.48 } else { at }
+    Vector2(math.clamp(at.X / shape, -0.49, 0.49), math.clamp(at.Y, -0.49, 0.49))
 }
 
 client fn step_zoom(by: int, round: bool = false) {
