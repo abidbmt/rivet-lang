@@ -3,6 +3,7 @@ use bullet.{shot}
 use clip.{JOINTS, pose, read}
 use clips.{IDLE, RAISE, RELOAD, RELOAD_EMPTY}
 use field.{Stuff, my_field}
+use gun.{by_feel}
 use hold.{LENS, MUZZLE}
 use measure.{answered, struck}
 use numbers.{METRE}
@@ -10,6 +11,7 @@ use others.{gun_of, stance_of}
 use rounds.{Hit, Met, Round, flies, flies_on}
 use sounds.{load_sounds, one_of, play}
 use soldier.{Grip, Near, Soldier, eased, fallen}
+use told.{say}
 use view.{gun, shown}
 
 -- What a player sees and hears of the guns: the carbine in their own hands, the flash, what a bullet
@@ -67,10 +69,15 @@ client let reload_empty = read(RELOAD_EMPTY)
 client let rest = pose(idle, 0)[1].Inverse()
 
 client let GUN = 1
+client let MAGAZINE = 2
 client let BULLET = 3
 client let BOLT = 4
 client let TRIGGER = 9
+client let LEFT_ARM = 11
 client let FINGER = 36
+
+-- How far the hand holds a magazine up to look at it.
+client let LOOKED_AT = Vector3(-0.4, 0.3, -0.1)
 
 client fn take_up() {
     let store = ReplicatedStorage as? Store ?? return
@@ -119,7 +126,35 @@ client fn name_of(grip: Grip) -> string {
         Ready => "Ready"
         Raising => "Raising"
         Reloading(empty) => if empty { "Empty" } else { "Reloading" }
+        Looking => "Looking"
     }
+}
+
+-- A look at the magazine is the reload's own clip: out it comes, the hand holds it up, and in it goes.
+client let HELD = 0.66
+client let HELD_FOR = 1.2
+client let BACK_FROM = 1.62
+
+client fn looking(age: number) -> [CFrame] {
+    let now = pose(reload, math.min(0.6 + age, HELD))
+    let then = pose(reload, BACK_FROM + math.max(age - HELD_FOR, 0))
+    let goes = eased((age - HELD_FOR + 0.2) / 0.2)
+
+    for (i, joint) in then.enumerate() {
+        now[i] = now[i].Lerp(joint, goes)
+    }
+
+    -- Up to where the eye can see the rounds in it.
+    let up = eased(age / 0.35) * (1 - goes)
+    let hand = CFrame(LOOKED_AT * up)
+    let gun = now[GUN]
+    now[LEFT_ARM] = hand * now[LEFT_ARM]
+
+    for part in [MAGAZINE, BULLET] {
+        now[part] = gun.Inverse() * hand * gun * now[part]
+    }
+
+    now
 }
 
 client fn clip_pose(near: Near) -> [CFrame] {
@@ -129,6 +164,7 @@ client fn clip_pose(near: Near) -> [CFrame] {
         Raising => pose(raise, age)
         Ready => pose(idle, 0)
         Reloading(empty) => pose(if empty { reload_empty } else { reload }, age)
+        Looking => looking(age)
     }
 }
 
@@ -165,6 +201,7 @@ client fn lifted(near: Near) -> number {
 
     match near.grip {
         Reloading(empty) => eased(age / 0.3) * (1 - eased((age - if empty { 2.2 } else { 1.8 }) / 0.35))
+        Looking => 1 - eased((age - 1.35) / 0.35)
         _ => 0
     }
 }
@@ -228,6 +265,7 @@ pub client fn draw_gun() {
 client let CUES = [
     ("Reloading", [("gear", 0.0), ("magOut", 0.33), ("magIn", 1.80), ("cloth", 2.10), ("magTap", 2.15)]),
     ("Empty", [("gear", 0.0), ("magOut", 0.46), ("magIn", 1.95), ("magTap", 2.32), ("boltHome", 2.55), ("cloth", 2.63)]),
+    ("Looking", [("cloth", 0.1), ("magIn", 1.38), ("cloth", 1.6), ("magTap", 1.72)]),
     ("Raising", [("cloth", 0.0), ("gear", 0.23)]),
 ]
 
@@ -240,6 +278,12 @@ client fn hear_hands() {
     if name != heard_of {
         heard_of = name
         heard_until = -1
+
+        if name == "Looking" {
+            after(0.4) {
+                say(by_feel(screen.own()!.own()), 1.6)
+            }
+        }
     }
 
     let now = shown.grip_since.age()
@@ -394,6 +438,11 @@ client {
                 if of == screen.own()?.id {
                     answered()
                     play("cloth", 2)
+                }
+            }
+            Switch(of) => {
+                if of == screen.own()?.id {
+                    play("dry", 0.6)
                 }
             }
             Struck(_, _, _, _, _, _) => {}

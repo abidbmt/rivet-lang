@@ -23,4 +23,7 @@ pub client input struct Keys {
 
     @keys(.R, .ButtonX, touch: "Reload")
     reload: bool
+
+    @keys(.V, .ButtonY, touch: "Single")
+    switch: bool
 }

@@ -85,6 +85,7 @@ pub struct OwnSent {
     hold: Hold?
     rounds: int
     chambered: bool
+    single: bool
     spare: [int]
     shots: int
     next: int
@@ -104,6 +105,7 @@ pub fn own_sent(own: Own, whole: bool) -> OwnSent {
         hold: if whole { own.hold } else { nil },
         rounds: math.clamp(own.rounds, 0, 255),
         chambered: own.chambered,
+        single: own.single,
         spare: own.spare,
         shots: own.shots,
         next: math.clamp(math.round(own.next * 1000), 0, 255),
@@ -117,7 +119,7 @@ pub fn own_sent(own: Own, whole: bool) -> OwnSent {
 fn agree(sent: OwnSent, mine: Own) -> bool {
     let turned = mine.hold.rest + mine.hold.climb.at
 
-    if sent.rounds != mine.rounds or sent.chambered != mine.chambered or sent.shots != mine.shots or sent.spare.len() != mine.spare.len()
+    if sent.rounds != mine.rounds or sent.chambered != mine.chambered or sent.single != mine.single or sent.shots != mine.shots or sent.spare.len() != mine.spare.len()
         or math.abs(sent.tired / 250 - mine.tired) > 0.02 or math.abs(sent.next / 1000 - math.clamp(mine.next, 0, 0.255)) > 0.002
         or math.abs(sent.breath / 1000 - mine.hold.breath) > 0.002 or math.abs(sent.drift / 1000 - mine.hold.drift) > 0.002
         or math.abs(sent.left / 200 - turned.X) > 0.02 or math.abs(sent.up / 200 - turned.Y) > 0.02 {
@@ -155,6 +157,7 @@ pub fn own_heard(sent: OwnSent, mine: Own?) -> Own {
         hold: hold,
         rounds: sent.rounds,
         chambered: sent.chambered,
+        single: sent.single,
         spare: sent.spare,
         shots: sent.shots,
         next: sent.next / 1000,

@@ -21,7 +21,8 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [bots.rivet](bots.rivet) | The bots: what they see and hear, what they plan, what their hands do |
 | [ways.rivet](ways.rivet) | Where a bot can stand, walk, climb and hide, worked out from the field |
 | [sides.rivet](sides.rivet) | Who stands on which side |
-| [death.rivet](death.rivet), [places.rivet](places.rivet) | What a player is told of their death, and what each part of the farm is called |
+| [death.rivet](death.rivet), [places.rivet](places.rivet) | What a player sees and is told when they die, and what each part of the farm is called |
+| [told.rivet](told.rivet) | The one line of words on the screen |
 | [arena.rivet](arena.rivet) | The soldiers on the server and on each screen |
 | [wire.rivet](wire.rivet) | A soldier as the server sends it, in few bytes |
 | [keys.rivet](keys.rivet) | The controls |
@@ -33,7 +34,7 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [played.rivet](played.rivet) | The farm played by a script, for its tests. In Studio the 2 key plays a tour and the 3 key fights |
 | [battle.rivet](battle.rivet) | The bots fight each other, and the numbers say what kind of fight it is |
 
-W, A, S and D walk, Shift runs, C crouches, Q and E lean, Space climbs what is up to your chest. The left button fires, the right one brings the sight up, and Shift then holds your breath. R changes the magazine.
+W, A, S and D walk, Shift runs, C crouches, Q and E lean, Space climbs what is up to your chest. The left button fires, the right one brings the sight up, and Shift then holds your breath. R changes the magazine; hold it to take the magazine out and see how much is in it. V switches between single shots, which is how you begin, and automatic.
 
 ## Whose work is in it
 

@@ -75,6 +75,7 @@ client fn ask() {
     hands.aim = Keys.aim.GetState()
     hands.crouch = crouched
     hands.trigger = Keys.fire.GetState()
+    hands.look = Keys.reload.GetState()
     hands.yaw = yaw
     hands.pitch = pitch
 
@@ -171,6 +172,11 @@ client {
         screen.hands.fire.press()
         at_once()
         pressed()
+    }
+
+    on Keys.switch.Pressed {
+        screen.hands.switch.press()
+        at_once()
     }
 
     on Keys.reload.Pressed {

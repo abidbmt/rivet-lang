@@ -2,8 +2,9 @@ use arena.{heard, screen}
 use numbers.{METRE}
 use places.{place_name}
 use soldier.{eased}
+use told.{say, silent}
 
--- What a player is told: when they die, where the shot came from, and in their first life who is who.
+-- What a player sees and is told when they die: where the shot came from.
 
 struct Death {
     from: Vector3
@@ -11,7 +12,6 @@ struct Death {
 }
 
 client var death: Death? = nil
-pub client var line = ""
 
 -- The eye of who was hit: it goes down, and turns to where the shot came from. How far it has turned too.
 pub client fn dying(eye: CFrame) -> (CFrame, number) {
@@ -28,17 +28,7 @@ pub client fn dying(eye: CFrame) -> (CFrame, number) {
 pub client fn alive_again() {
     if death != nil {
         death = nil
-        line = ""
-    }
-}
-
-client fn say(text: string, seconds: number) {
-    line = text
-
-    after(seconds) {
-        if line == text {
-            line = ""
-        }
+        silent()
     }
 }
 
@@ -68,29 +58,4 @@ client {
             _ => {}
         }
     })
-
-    let gui = await Players.LocalPlayer!.PlayerGui ?? return
-
-    ScreenGui(Name: "Told", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
-        TextLabel(
-            Text: line,
-            Visible: line != "",
-            AnchorPoint: Vector2(0.5, 0.5),
-            Position: UDim2.fromScale(0.5, 0.82),
-            Size: UDim2(0, 760, 0, 40),
-            BackgroundTransparency: 1,
-            TextColor3: Color3.fromRGB(235, 235, 230),
-            TextStrokeTransparency: 0.6,
-            TextSize: 24,
-            Font: .BuilderSansBold,
-        )
-    }
-
-    while screen.own() == nil {
-        await task.wait(0.2)
-    }
-
-    let colour = if screen.own()!.near.side == .South { "blue" } else { "sand" }
-    let theirs = if colour == "blue" { "sand" } else { "blue" }
-    say("Your side wears {colour}. Shoot who wears {theirs}.", 7)
 }
