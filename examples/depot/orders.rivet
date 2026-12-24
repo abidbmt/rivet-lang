@@ -107,7 +107,7 @@ fn marches_to(field: Field, units: [Unit], goal: Vector3) -> [Kind: March] {
     let marches: [Kind: March] = [:]
     let taken = taken_by_others(units)
     let from = middle_of(units)
-    var facing: Vector3? = nil
+    var comes_by: Vector3? = nil
     var behind = 0.0
 
     for kind in Kind.cases {
@@ -119,10 +119,11 @@ fn marches_to(field: Field, units: [Unit], goal: Vector3) -> [Kind: March] {
             continue
         }
 
-        let bend = last_bend(ways, from, end)
+        -- All kinds come the way of the first.
+        let bend = comes_by ?? last_bend(ways, from, end)
+        comes_by = bend
         let coming = end - bend
-        let front = facing ?? if coming.Magnitude > 1 { coming.Unit } else { Vector3(0, 0, 1) }
-        facing = front
+        let front = if coming.Magnitude > 1 { coming.Unit } else { Vector3(0, 0, 1) }
 
         -- As many rows as half a block of so many, in front of the middle one and behind it.
         let deep = math.sqrt(count / 8) * kind.round() * 2 * APART
@@ -140,14 +141,14 @@ fn marches_to(field: Field, units: [Unit], goal: Vector3) -> [Kind: March] {
 fn last_bend(ways: Ways, from: Vector3, goal: Vector3) -> Vector3 {
     var at = from
 
-    for _ in 1..200 {
+    for _ in 1..100 {
         if ways.straight(at, goal) {
             break
         }
 
         let way = ways.heading(at, goal) ?? break
 
-        at = ways.slide(at, at + way * CELL)
+        at = ways.slide(at, at + way * CELL * 2)
     }
 
     at

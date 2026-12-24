@@ -301,14 +301,18 @@ pub struct Ways {
     -- Whether any way leads from one place to another. It costs next to nothing.
     fn leads(self, from: Vector3, to: Vector3) -> bool {
         self.fresh()
+        var here = self.root_at(from)
+        var there = self.root_at(to)
 
-        if not self.inside(from) or not self.inside(to) {
-            return false
+        -- In a wall: from beside it, and to the open place nearest to it.
+        if here == 0 and self.inside(from) {
+            here = self.root_at(self.middle(self.standing(self.square_at(from))))
         }
 
-        let here = self.root_of(self.standing(self.square_at(from)))
-        let goal = self.square_at(to)
-        let there = if self.root_of(goal) == 0 { self.root_of(self.nearest(goal) ?? goal) } else { self.root_of(goal) }
+        if there == 0 and self.inside(to) {
+            there = self.root_at(self.nearest_open(to))
+        }
+
         here != 0 and here == there
     }
 
@@ -634,9 +638,20 @@ pub struct Ways {
         best
     }
 
-    fn root_of(self, square: int) -> int {
-        let part = buffer.readu8(self.parts, square)
-        if part == 0 { 0 } else { self.roots[self.part_from[self.block_of(square)] + part] }
+    -- What all places share that hang together, or 0 where it is closed.
+    fn root_at(self, at: Vector3) -> int {
+        let x = math.floor((at.X - self.corner.X) / self.cell)
+        let z = math.floor((at.Z - self.corner.Z) / self.cell)
+        let wide = self.wide
+        let deep = self.deep
+
+        if x < 0 or z < 0 or x >= wide or z >= deep {
+            return 0
+        }
+
+        let floor = if self.floors.len() == 1 { 0 } else { self.floor_under(at, z * wide + x) }
+        let part = buffer.readu8(self.parts, (floor * deep + z) * wide + x)
+        if part == 0 { 0 } else { self.roots[self.part_from[floor * self.blocks + z // SIDE * self.row + x // SIDE + 1] + part] }
     }
 
     -- Reads the torn blocks again, and works out anew only what hangs on those that are another.
