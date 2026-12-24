@@ -48,7 +48,12 @@ pub fn build() {
 
                 -- A name of its own: a part made by a function follows a `var` it is given.
                 let at = Vector3(from * CELL + long / 2, HIGH / 2, (row + 0.5) * CELL)
-                let _ = block("Wall", at, Vector3(long, HIGH, CELL), 135, crypt)
+                let wall = block("Wall", at, Vector3(long, HIGH, CELL), 135, crypt)
+
+                if long == CELL and not is_stone(from, row - 1) and not is_stone(from, row + 1) {
+                    wall.AddTag("Pillar")
+                }
+
                 from = -1
             }
         }

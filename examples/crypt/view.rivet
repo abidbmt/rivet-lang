@@ -33,7 +33,7 @@ client fn shoulder(dt: number) -> View? {
     View(from: at.Position + over, way: gaze.frame(), aside: 0.75 * METRE, back: 3.4 * METRE, wide: 72, of: man.id)
 }
 
-client let views = Views(rules: [("shoulder", shoulder)], free: struck)
+client let views = Views(rules: [("shoulder", shoulder)], free: struck, clears: "Pillar")
 
 pub client fn draw_view(dt: number) {
     views.draw(dt, shake: shaken())

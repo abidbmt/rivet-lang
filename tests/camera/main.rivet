@@ -249,6 +249,29 @@ test("Roblox's parts are walls, but not those one sees through") {
     wall.Destroy()
 }
 
+test("a pillar between the camera and the player turns see-through, and solid again after") {
+    let pillar = Part(Size: Vector3(4, 20, 4), Position: Vector3(600, 5, 6), Anchored: true, Parent: workspace)
+    pillar.AddTag("Pillar")
+    let view = View(from: Vector3(600, 5, 0), way: CFrame.identity, back: 12)
+    let views = Views(rules: [("behind", |_| view)], free: |_, _| 1, clears: "Pillar")
+
+    for _ in 1..60 {
+        views.move(1 / 60)
+        views.see_past(views.at.Position, 1 / 60)
+    }
+
+    near(pillar.LocalTransparencyModifier, 0.8)
+    pillar.Position += Vector3(8, 0, 0)
+
+    for _ in 1..60 {
+        views.move(1 / 60)
+        views.see_past(views.at.Position, 1 / 60)
+    }
+
+    near(pillar.LocalTransparencyModifier, 0)
+    pillar.Destroy()
+}
+
 test("from above it stays over its ground") {
     let above = Above(focus: Vector3(50, 0, 50), height: 100, from: Vector3.zero, to: Vector3(100, 0, 100))
 
