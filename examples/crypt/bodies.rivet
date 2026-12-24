@@ -135,7 +135,7 @@ client fn made(near: Near) -> Body {
     let lamp = Attachment(Parent: root)
 
     if near.side == 1 {
-        PointLight(Range: 11 * METRE, Brightness: 0.9, Color: Color3.fromRGB(255, 226, 190), Parent: lamp)
+        PointLight(Range: 11 * METRE, Brightness: 0.45, Color: Color3.fromRGB(255, 226, 190), Parent: lamp)
     }
 
     for part in model.GetDescendants() {
