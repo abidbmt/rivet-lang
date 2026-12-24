@@ -1,0 +1,15 @@
+[[credit]]
+files = ["art/"]
+name = "Boxes with names"
+maker = "Rivet"
+source = "tests/art/make.py"
+license = "ours"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["sounds/chime.wav"]
+name = "Chime"
+maker = "Rivet"
+source = "a tone, made for the tests"
+license = "ours"
+taken = "2026-12-15"

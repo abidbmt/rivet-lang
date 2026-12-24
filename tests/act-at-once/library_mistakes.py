@@ -25,7 +25,7 @@ MISTAKES = [
     ('steps not run again','            self.run_step(self.at.tick, true)','            self.mine.tick = self.at.tick'),
     ('events told again','told.loose = told.loose or math.max(told.tick, told.was) > from','told.loose = false'),
     ('server events never claimed','        if let told = self.same_event(what, from, tick, again: false) {','        if let told = self.same_event(what, -1, tick, again: false) {'),
-    ('view may go back','math.max(sample.view, viewer.view)','sample.view'),
+    ('view may go back','before + PACE, before + LEAP','0, before + LEAP'),
     ('no cap on messages','if viewer.messages > 150 {','if viewer.messages > 1e9 {'),
     ('not finite let in','value == value and math.abs(value) < math.huge','true'),
     ('any tick taken','if heard.tick > now + RATE * 3 or heard.tick < now - RATE * 3 {','if false {'),
@@ -51,13 +51,13 @@ MISTAKES = [
     ('freeze: the last wins','} else if thaws > self.thaws {','} else {'),
     ('beat in a freeze','steps > 0 and not self.frozen() and','steps > 0 and'),
     ('careful does nothing','if self.careful and not again {','if false {'),
-    ('error in a step stops the rest','            spawn {\n                while next <= all.len() {\n                    next += 1\n                    self.step_one(all[next - 1])\n                }\n            }','            next += 1\n            self.step_one(all[next - 1])'),
+    ('error in a step stops the rest','    while next <= all.len() {\n        var over','    if next <= all.len() {\n        var over'),
     ('presses kept on add','                    press.heard = sample.presses[i]','                    press.heard = press.heard'),
     ('clock never slowed','by = if self.least > 4 { 4 - self.least } else { 0 }','by = 0'),
     ('server place now','        } else if not self.server or me == nil {','        } else if true {'),
     ('told between two steps, it goes back','            if thing.track.newest {\n                tick','            if false {\n                tick'),
     ('an older count is a press','if newer > 0 and newer < 128 {','if newer > 0 {'),
-    ('a screen may stand still','    viewer.view += PACE\n',''),
+    ('a screen may stand still','before + PACE, before + LEAP','before, before + LEAP'),
     ('a long frame not made up for','soon - math.max(math.ceil(self.stride - 0.1) - 2, 0)','margin'),
     ('a long frame not sent whole','math.min(due + AGAIN,','math.min(1 + AGAIN,'),
     ('age of an earlier press unknown','sample.pressed.push(heard.tick - buffer.readu8(b, at + 1))','sample.pressed.push(heard.tick - i + 1)'),
@@ -108,15 +108,20 @@ MISTAKES = [
     ('told from what the screen never had','        let knows = holds >= 0 and holds >= (viewer.knows[row.id] ?? holds + 1) and','        let knows = holds >= 0 and'),
     ('all of a step held too early','if self.tallied == self.moving_all and self.tally_count == self.count {','if self.tally_count == self.count {'),
     ('the second message of a step goes on from the first','                part = self.bytes_of(viewer, one, holds, 0)','                part = self.bytes_of(viewer, one, holds, last)'),
+    ('gone, and there again','if not thing.gone and self.at.by_id[thing.id] == nil {','if self.at.by_id[thing.id] == nil {'),
+    ('there as it was before it was hers','if not thing.gone and self.at.by_id[thing.id] == nil {','if not thing.gone {'),
     ('a step held before what is never lost','if self.tallied == self.moving_all and self.tally_count == self.count {','if self.tallied == self.moving_all {'),
     ('nobody says what they hold','            viewer.holds = math.max(viewer.holds, heard.tick - behind)\n',''),
     ('who only watches says nothing','                    self.say_hands([])\n','                    let _ = self.watched\n'),
     ('what was told is taken as it is rounded','self.rules.own_sends.filled(told, mine)','told'),
     ('what messages still go on from is thrown away','self.ticks[2] <= since','self.ticks[2] <= since + HOLDS'),
     ('what comes twice is counted twice','            if tick > track.counted and not makes {','            if not makes {'),
-    ('what is thrown away is counted','                if not makes or near == nil {\n                    continue','                if not makes or near == nil {\n                    taken += 1\n                    continue'),
+    ('what is thrown away is counted','                if not makes or near == nil {\n                    return','                if not makes or near == nil {\n                    taken += 1\n                    return'),
     ('an older message is the newest','            if tick < track.tick or not makes','            if not makes'),
     ('a frozen machine holds what comes','if self.holds < 0 or ago < 0 or ago > 255 { 255 }','if self.holds < 0 or ago > 255 { 255 }'),
+    ('what stopped halfway is never told','            let turned = track.turned\n            track.turned = true\n','            let turned = track.turned\n'),
+    ('who stopped at the first look is never seen','(asks or self.stopped.len() > 0) and','asks and'),
+    ('told of before its row is made','            if near and not known {\n','            if near and not known {\n                viewer.knows[thing.id] = self.at.tick\n'),
 ]
 
 
@@ -140,12 +145,13 @@ def failed(game, network, library):
     if not re.search(r'\d+ tests?:', said):
         sys.exit(f'{game} does not build:\n{said[-900:]}')
     if game == 'stops':
-        # Each of its tests must fail, and the last two say that the rest went on.
+        # Each of its tests must fail, and the last three say that the rest went on.
         return [line for line in STOPS if line not in said]
     return [line[6:].strip()[:60] for line in said.splitlines() if line.startswith('FAIL')]
 
 
-STOPS = ['another `near.x`', "which isn't theirs", 'the three did 59, 60 and 60 steps', 'her screen has 1 of 1 things, and x is 5 of 5']
+STOPS = ['another `near.x`', "which isn't theirs", 'the three did 59, 60 and 60 steps', 'her screen has 1 of 1 things, and x is 5 of 5',
+         'the others were 2 steps behind at most, and 0 are wrong once it is over']
 
 
 def one(number):

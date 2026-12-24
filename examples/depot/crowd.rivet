@@ -22,11 +22,15 @@ let HANDS = 4               -- times that one who stood is sent on: without an e
 let GIVES_UP = 5            -- looks without getting anywhere
 let WAITS = 20              -- and as many for whoever sees their place
 let LOST = 12               -- studs from the end of the march
+let LONERS = 100            -- at most so many at once: `rivet.ways` keeps the ways to 128 places, and works out all others again
 let LOOK_FAR = 160          -- studs
 let FIRM = 4                -- times as hard to push, when told to hold
 
 -- Everybody, by where they stood when this step pushed them apart.
 let people: Crowd[Unit] = Crowd(cell: 5)
+
+-- How many find a way of their own.
+var alone = 0
 
 fn look(unit: Unit, march: March) {
     let ways = march.ways
@@ -41,19 +45,22 @@ fn look(unit: Unit, march: March) {
         unit.leg = .ToPlace
     }
 
-    let slow = unit.speed.Magnitude < unit.kit.pace / 2
     let sees = ways.straight(unit.at, unit.place)
 
     -- Whoever got nowhere for two seconds this near the end stands where they are. Whoever sees their place
     -- waits longer for the way to clear.
     unit.stuck = if unit.speed.Magnitude < 2 { unit.stuck + 1 } else { 0 }
 
+    -- At the first look, everybody who has only just been told to go still stands.
+    let slow = unit.speed.Magnitude < unit.kit.pace / 2 and unit.stuck != 1
+
     if unit.stuck >= if sees { WAITS } else { GIVES_UP } {
         unit.place = unit.at
         unit.leg = .Straight
     } else if sees {
         unit.leg = .Straight
-    } else if unit.leg == .Alone or slow or (unit.at - march.goal).Magnitude < LOST {
+    } else if unit.leg == .Alone or alone < LONERS and (slow or (unit.at - march.goal).Magnitude < LOST) {
+        alone += if unit.leg == .Alone { 0 } else { 1 }
         unit.leg = .Alone
         hand_on(unit, march)
     } else {
@@ -74,7 +81,7 @@ fn wish(unit: Unit, tick: int) -> Vector3 {
         return Vector3(0, 0, 0)
     }
 
-    let pace = unit.kit.pace
+    let pace = math.min(unit.kit.pace, unit.march?.pace ?? math.huge)
 
     if let march = unit.march {
         if march.prey != nil {
@@ -88,7 +95,7 @@ fn wish(unit: Unit, tick: int) -> Vector3 {
             far < LOOK_FAR or (unit.at - march.goal).Magnitude < LOST
         }
 
-        if looks and tick % LOOK_EVERY == 0 {
+        if looks and (tick + unit.id) % LOOK_EVERY == 0 {
             look(unit, march)
         }
 
@@ -132,6 +139,14 @@ fn facing(unit: Unit, wish: Vector3) -> Vector3 {
 }
 
 fn head(tick: int) {
+    alone = 0
+
+    for unit in Unit {
+        if unit.going and unit.leg == .Alone {
+            alone += 1
+        }
+    }
+
     for unit in Unit {
         if not unit.going {
             unit.speed = Vector3(0, 0, 0)

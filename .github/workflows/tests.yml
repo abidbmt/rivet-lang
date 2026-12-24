@@ -10,8 +10,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# A push to a pull request ends its run that is still going; every merge to
-# main runs to the end.
+# A push to a pull request ends its run that is still going. On main the newest
+# merge is checked, and the first of each ten minutes: a run takes half an hour
+# of machines, GitHub gives twenty at a time, and many threads merge at once.
 concurrency:
   group: tests-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
@@ -22,9 +23,33 @@ env:
   CARGO_INCREMENTAL: 0
 
 jobs:
+  # On main alone: whether this merge is checked, or a newer one speaks for it.
+  needed:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.newest.outputs.run }}
+    steps:
+      - id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          # The ten minutes a commit was made in, counted from 1970.
+          tenth() { echo $(( $(date -d "$(gh api "repos/$REPO/commits/$1" --jq .commit.committer.date)" +%s) / 600 )); }
+          newest=$(gh api "repos/$REPO/commits/main" --jq .sha)
+          before=$(gh api "repos/$REPO/commits/$GITHUB_SHA" --jq '.parents[0].sha')
+          if [ "$newest" = "$GITHUB_SHA" ] || [ "$(tenth "$GITHUB_SHA")" != "$(tenth "$before")" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not checked by itself: the run of $newest speaks for it."
+          fi
+
   # Four machines side by side: the cases, the tests written in Rivet (every
   # game's), the framework's, and all others. Each compiles for a minute.
   tests:
+    needs: needed
+    if: ${{ !cancelled() && (github.event_name != 'push' || needs.needed.outputs.run == 'true') }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -59,27 +84,32 @@ jobs:
       - name: Luau, at the release in tools/luau-version
         run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
 
-      # The longest tests (LONG in tests/cases.rs) run on main, and in a pull
-      # request for the games it changes: its merge has main as first parent.
-      - name: The tests written in Rivet, every game's too, and the cheaters in them
-        if: matrix.part == 'games'
-        working-directory: compiler
+      # The longest tests (LONG in tests/cases.rs) and the cheaters run on main,
+      # and in a pull request for the games it changes: its merge has main as
+      # first parent.
+      - name: The games it changes
+        if: matrix.part == 'games' || matrix.part == 'cases'
         env:
           PR: ${{ github.event.pull_request.number }}
         run: |
           RIVET_LONG=1
           if [ -n "$PR" ]; then
-            RIVET_LONG=$(git diff --name-only HEAD^1 HEAD -- ../examples | cut -d/ -f2 | sort -u | paste -sd, -)
+            RIVET_LONG=$(git diff --name-only HEAD^1 HEAD -- examples | cut -d/ -f2 | sort -u | paste -sd, -)
             echo "The longest tests of: ${RIVET_LONG:-no game}"
           fi
-          export RIVET_LONG
-          cargo test --test cases tests_written_in_rivet
-          cargo test --test cheat
+          echo "RIVET_LONG=$RIVET_LONG" >> "$GITHUB_ENV"
 
-      - name: The case tests
+      - name: The tests written in Rivet, every game's too
+        if: matrix.part == 'games'
+        working-directory: compiler
+        run: cargo test --test cases tests_written_in_rivet
+
+      - name: The case tests, and the cheaters in the games
         if: matrix.part == 'cases'
         working-directory: compiler
-        run: cargo test --test cases -- --skip tests_written_in_rivet
+        run: |
+          cargo test --test cases -- --skip tests_written_in_rivet
+          cargo test --test cheat
 
       # `servers` mostly waits, so it runs beside the rest.
       - name: The framework's tests, and those of a run on Roblox's servers
@@ -113,6 +143,8 @@ jobs:
           compiler/target/debug/rivet place examples/hello --archive
 
   lint:
+    needs: needed
+    if: ${{ !cancelled() && (github.event_name != 'push' || needs.needed.outputs.run == 'true') }}
     runs-on: ubuntu-latest
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
@@ -155,6 +187,8 @@ jobs:
         run: sh tools/check.sh --starters
 
   editor:
+    needs: needed
+    if: ${{ !cancelled() && (github.event_name != 'push' || needs.needed.outputs.run == 'true') }}
     runs-on: ubuntu-latest
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
@@ -208,6 +242,8 @@ jobs:
           xvfb-run -a npm test
 
   neovim:
+    needs: needed
+    if: ${{ !cancelled() && (github.event_name != 'push' || needs.needed.outputs.run == 'true') }}
     runs-on: ubuntu-latest
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
