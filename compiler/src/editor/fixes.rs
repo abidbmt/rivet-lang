@@ -14,6 +14,15 @@ pub fn edits(text: &str, at: Span, fix: &Fix) -> Option<Vec<(Span, String)>> {
         } => {
             let old = text.get(span.start as usize..span.end as usize)?;
             // A name is put in place of a name, never of more.
+            // `&&` becomes a word, `and`, which stands apart from the rest.
+            let word = crate::syntax::lexer::keywords().any(|w| w == new);
+            if word {
+                let named = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
+                let before = named(text[..span.start as usize].chars().next_back());
+                let after = named(text[span.end as usize..].chars().next());
+                let gap = |yes: bool| if yes { " " } else { "" };
+                return Some(vec![(*span, format!("{}{new}{}", gap(before), gap(after)))]);
+            }
             if is_name(new) && !is_name(old) {
                 return None;
             }

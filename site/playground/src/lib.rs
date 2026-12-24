@@ -106,13 +106,10 @@ fn answer(input: &str) -> Json {
         let (name, text) = files.pop().unwrap();
         SourceFile::alone(name, text)
     } else {
-        match rivet::project::load_files(files) {
+        match rivet::project::load_files_or_mistakes(files) {
             Ok(f) => f,
-            Err(rivet::project::LoadError::At { file, text, diag }) => {
-                let one = SourceFile::new(file, text);
-                return errors(&[*diag], &one);
-            }
-            Err(rivet::project::LoadError::Io(e)) => return failed(&e),
+            Err(rivet::project::Mistakes::In(file, diags)) => return errors(&diags, &file),
+            Err(rivet::project::Mistakes::Io(e)) => return failed(&e),
         }
     };
     match rivet::compile_sides(&file, level) {
