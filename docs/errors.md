@@ -1050,6 +1050,28 @@ main.rivet:3:5: error[save]: a data store can't keep `shed`: it holds Part
 
 A saved field holds what a data store can keep: numbers, strings, bools, enums, `Vector3`, `CFrame`, `Color3`, and lists, sets, maps and structs of these. Save what the game needs to make the Instance again, such as where it was.
 
+### a `saved remote fn` is given what a save can hold
+
+```rivet,fails
+saved struct Soldier {
+    lives: int = 3
+}
+
+saved remote fn strike(soldier: Soldier, by: Player) {
+    soldier.lives -= 1
+    print("struck by {by.Name}")
+}
+```
+
+```text
+main.rivet:5:42: error[save]: `by` goes to the server that has the save through a data store, which keeps no Player
+  5 | saved remote fn strike(soldier: Soldier, by: Player) {
+    |                                          ^^
+   help: give their user id: `by: int`
+```
+
+The server that has the save may be another one, so what goes there lies in the data store for a moment. A Player is only here: send their user id, or their name. What it gives back has the same limits, and no `?`: `nil` is the answer when no server did it.
+
 ### a saved field needs a default
 
 ```rivet,fails

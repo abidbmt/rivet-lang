@@ -1608,6 +1608,54 @@ fn a_hover_says_what_is_sent_and_where_state_changes() {
     e.close();
 }
 
+/// `strike` is one name: what is declared, what a call takes and gives, and
+/// what `on strike` hears.
+#[test]
+fn a_saved_remote_shows_who_it_is_called_with_and_where_it_runs() {
+    let mut e = Editor::on("../tests/cases/save-asked", "asked");
+    e.open("main.rivet");
+    let text = e.text("main.rivet");
+    let uri = e.uri("main.rivet");
+    let mut show = |what: &str, by: u32| {
+        let (line, col) = e.find("main.rivet", what, 0);
+        let h = e.request("textDocument/hover", &e.at("main.rivet", line, col + by));
+        let said = h.at("contents.value").str().unwrap_or("").to_string();
+        said.replace(&uri, "")
+    };
+    let declared = show("fn strike", 3);
+    assert!(
+        declared.starts_with(
+            "```rivet\nsaved remote fn strike(person: Person, name: string, blow: Blow) -> Verdict\n```"
+        ) && declared.contains("Runs on the server that has the save, wherever that is.\n\nCalled at"),
+        "{declared}"
+    );
+    assert_eq!(show("await strike(user", 6), declared);
+    assert_eq!(show("on strike", 3), declared);
+    assert!(show("saved remote", 1).ends_with("#somebody-on-another-server-or-on-none)"));
+
+    let mut label = |what: &str| {
+        let (line, col) = position_of(&text, what);
+        let r = e.request(
+            "textDocument/signatureHelp",
+            &e.at("main.rivet", line, col + what.len() as u32),
+        );
+        r.at("signatures").arr()[0]
+            .at("label")
+            .str()
+            .unwrap_or("")
+            .to_string()
+    };
+    assert_eq!(
+        label("await strike("),
+        "strike(person: Player, name: string, blow: Blow) -> Verdict?"
+    );
+    assert_eq!(
+        label("await give("),
+        "give(person: Player, gift: string, coins: int, note: string?) -> bool"
+    );
+    e.close();
+}
+
 /// The marks of the last `rivet/sides`, each `from-to side`, from line 1.
 fn marks(e: &mut Editor) -> Vec<String> {
     let uri = e.uri("main.rivet");

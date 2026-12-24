@@ -148,6 +148,8 @@ client fn turned(engine: SteadySound, revs: number) {
 - **Rooms.** A closed room rings, by its size.
 - **What matters plays.** At most 24 sounds from a place play at once, and 6 in the player's own head. A new one takes the place of the one that says least. `says` counts first, and then how loud it is.
 
+`sounds_carry(0.3)` lets every sound go only so much of its way, as in heavy rain: [the sky](sky.md) says how much.
+
 `sound_out` is the fader all of it comes out of: a volume setting is `sound_out.Volume = 0.5`.
 
 ## In a test

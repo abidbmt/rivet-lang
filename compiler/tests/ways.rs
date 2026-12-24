@@ -1,7 +1,9 @@
 //! `rivet.ways` and `rivet.crowd`: `tests/ways/` has grounds made of chance,
 //! with floors, stairs, ladders and walls that come and go, each answer held
 //! against one worked out the slow way. And `rivet.skyline`, who sees what over
-//! hills and through woods, in `tests/skyline/`, held against a slow look.
+//! hills and through woods, in `tests/skyline/`, held against a slow look. And
+//! `rivet.sky` and `rivet.daylight`, one hour and weather on every side, in
+//! `tests/sky/`.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -49,4 +51,9 @@ fn many_find_their_way() {
 #[test]
 fn a_hill_hides_what_is_behind_it() {
     passes("tests/skyline");
+}
+
+#[test]
+fn one_sky_for_every_side() {
+    passes("tests/sky");
 }

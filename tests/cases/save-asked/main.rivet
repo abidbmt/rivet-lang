@@ -1,0 +1,183 @@
+-- What a game master rules on a player, who may be on another server or on none.
+enum Verdict {
+    Struck(left: int)
+    Dead
+    Unknown
+}
+
+struct Life {
+    left: int = 3
+    why: [string] = []
+}
+
+struct Blow {
+    by: int
+    why: string
+    hard: int = 1
+}
+
+struct Medal {
+    name: string
+    bars: int = 0
+}
+
+saved struct Person {
+    lives: [string: Life] = ["Ana": Life()]
+    coins: int = 0
+    gifts: Set[string] = Set([])
+    medals: [Medal] = []
+}
+
+saved remote fn strike(person: Person, name: string, blow: Blow) -> Verdict {
+    let life = person.lives[name] ?? return .Unknown
+
+    if life.left == 0 {
+        return .Dead
+    }
+
+    life.left = math.max(0, life.left - blow.hard)
+
+    life.why.push(blow.why)
+    Verdict.Struck(left: life.left)
+}
+
+fn ruled(user: int, name: string, why: string, hard: int) -> string {
+    match await strike(user, name, Blow(by: 7, why: why, hard: hard)) ?? return "nobody" {
+        Struck(left) => "{left} left"
+        Dead => "dead"
+        Unknown => "unknown"
+    }
+}
+
+-- A gift comes once, however often it is sent.
+saved remote fn give(person: Person, gift: string, coins: int, note: string?) {
+    if person.gifts.has(gift) {
+        return
+    }
+
+    person.gifts.add(gift)
+    person.coins += coins
+
+    if note == "nothing left" {
+        error("a gift of nothing")
+    }
+}
+
+-- A bar is a new medal in the old one's place.
+saved remote fn decorate(person: Person, name: string) {
+    let last = person.medals.pop() ?? Medal(name: name, bars: -1)
+    person.medals.push(Medal(name: last.name, bars: last.bars + 1))
+    person.coins += 100
+}
+
+var seen: [string] = []
+
+on strike |player, _, name, blow| {
+    seen.push("{player?.Name ?? "nobody here"}: {name} {blow.why}")
+}
+
+on give |_, person, gift, coins, note| {
+    seen.push("{gift} {coins} {note ?? "-"} of {person.coins}")
+}
+
+test("a player who is here is struck, and the game hears it once the store has it") {
+    let ana = await join("Ana")
+    expect(await ruled(ana.UserId, "Ana", "fell", 1) == "2 left")
+    await task.wait(0.1)
+    expect(seen.len() == 1 and seen[1] == "Ana: Ana fell")
+    expect(Person.of(ana)!.lives["Ana"]!.why[1] == "fell")
+    crash()
+    expect(Person.of(await join("Ana"))!.lives["Ana"]!.left == 2)
+}
+
+test("one that changes nothing gives its answer, and nobody hears of it") {
+    let ana = await join("Ana")
+    expect(await ruled(ana.UserId, "Bo", "fell", 1) == "unknown")
+    expect(await ruled(ana.UserId, "Ana", "burned", 9) == "0 left")
+    expect(await ruled(ana.UserId, "Ana", "drowned", 1) == "dead")
+    await task.wait(0.1)
+    expect(seen.len() == 1 and seen[1] == "Ana: Ana burned")
+}
+
+test("a player who is nowhere is struck too, and joins as one") {
+    let ana = await join("Ana")
+    let id = ana.UserId
+    await leave(ana)
+    expect(await ruled(id, "Ana", "slept", 1) == "2 left")
+    await task.wait(0.1)
+    expect(seen.len() == 1 and seen[1] == "nobody here: Ana slept")
+    await task.wait(3)
+    expect(Person.of(id) == nil)
+    expect(Person.of(await join("Ana"))!.lives["Ana"]!.why[1] == "slept")
+}
+
+test("one that joins as the ruling is made has it too") {
+    let ana = await join("Ana")
+    let id = ana.UserId
+    await leave(ana)
+
+    spawn {
+        expect(await give(id, "egg", 5, nil))
+    }
+
+    let person = Person.of(await join("Ana"))!
+    await task.wait(4)
+    expect(person.coins == 5 and person.gifts.has("egg"))
+}
+
+test("fifty at once are each done, in the order they were asked") {
+    let ana = await join("Ana")
+    var done = 0
+
+    for i in 1..50 {
+        spawn {
+            if await give(ana, "gift {i}", i, "from Bo") {
+                done += 1
+            }
+        }
+    }
+
+    await task.wait(4)
+    expect(done == 50)
+    expect(Person.of(ana)!.coins == 1275)
+    expect(seen.len() == 50 and seen[1] == "gift 1 1 from Bo of 1275")
+}
+
+test("a gift sent again is done, and gives nothing more") {
+    let ana = await join("Ana")
+    expect(await give(ana, "hat", 10, nil))
+    expect(await give(ana, "hat", 10, nil))
+    expect(Person.of(ana)!.coins == 10)
+}
+
+test("a server that stops as soon as the store has it did it whole") {
+    let ana = await join("Ana")
+    crash(after_writes: 1)
+
+    spawn {
+        let _ = await give(ana, "hat", 10, nil)
+        expect(false)
+    }
+
+    await task.wait(3)
+    let person = Person.of(await join("Ana"))!
+    expect(person.coins == 10 and person.gifts.has("hat"))
+}
+
+test("until the store has it, what it gives isn't there, and nothing it changes is missing") {
+    let ana = await join("Ana")
+    let person = Person.of(ana)!
+    expect(await decorate(ana, "cross"))
+    outage(seconds: 5)
+
+    spawn {
+        expect(await decorate(ana, "cross"))
+    }
+
+    await task.wait(2)
+    expect(person.coins == 100)
+    expect(person.medals.len() == 1 and person.medals[1].bars == 1)
+    await task.wait(20)
+    expect(person.coins == 200)
+    expect(person.medals.len() == 1 and person.medals[1].bars == 1)
+}

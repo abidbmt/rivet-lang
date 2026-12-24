@@ -1314,8 +1314,9 @@ fn keeps_name(a: &Analysis, s: u32) -> bool {
 pub fn top_names(a: &Analysis) -> Vec<(String, Kind, String)> {
     let p = &a.program;
     let mut out: Vec<(String, Kind, String)> = Vec::new();
+    let dones: HashSet<_> = p.dones().collect();
     for (i, f) in p.fns.iter().enumerate() {
-        if f.test.is_none() {
+        if f.test.is_none() && !dones.contains(&(i as u32)) {
             out.push((
                 f.name.clone(),
                 Kind::Function,
