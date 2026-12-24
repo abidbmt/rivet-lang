@@ -85,6 +85,14 @@ client fn mine_in(number: int) -> bool {
 pub client fn see(sight: Sight) {
     match sight {
         Shot(number, at, way, fast, shell) => {
+            puff(at, 0.8, 0.06, FIRE, bright: true)
+
+            -- The crew's own smoke is small, or they would see nothing else.
+            let ours = mine_in(number)
+            puff(at + way * if ours { 4 } else { 1 }, if ours { 0.7 } else { 1.8 }, if ours { 0.35 } else { 0.9 }, SMOKE)
+            play_shot(CANNON, at * METRE, way, by: number)
+
+            -- A car behind a hill isn't known here, and neither is its shell. It is only heard.
             let mover = screen.at.thing(number) ?? return
             let kind = car_of(mover.near)?.model.table().turret?.shells[shell] ?? return
 
@@ -100,12 +108,6 @@ pub client fn see(sight: Sight) {
             )
 
             Tracer.add(number: number, shell: kind, at: at, velocity: way * fast, part: part)
-            puff(at, 0.8, 0.06, FIRE, bright: true)
-
-            -- The crew's own smoke is small, or they would see nothing else.
-            let ours = mine_in(number)
-            puff(at + way * if ours { 4 } else { 1 }, if ours { 0.7 } else { 1.8 }, if ours { 0.35 } else { 0.9 }, SMOKE)
-            play_shot(CANNON, at * METRE, way, by: number)
         }
         Struck(at, how) => struck(at, how)
     }

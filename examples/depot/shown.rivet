@@ -12,8 +12,8 @@ use map.{base_of}
 -- where it should be within a few frames.
 
 let SLIDES = 10             -- how fast it slides over: the larger the faster
-let STEADY = 3              -- how fast it takes to a new way: the smaller the calmer it turns
-let SURE = 0.6              -- of its pace: slower than this for a while, and it keeps facing as it did
+let TURNS = 3               -- how fast it turns to a new way: the smaller the calmer
+let TURNS_AT_ONCE = 12      -- and at a click, or to somebody it fires at
 let STRIDE = 0.55           -- how far through a step of the legs each stud takes it
 let LEADS = 0.35            -- seconds that a unit follows a click before the server has spoken
 
@@ -36,7 +36,6 @@ pub struct Shown {
 
     -- How far it is drawn from where it should be, and which way it faces.
     off: Vector3 = Vector3(0, 0, 0)
-    going: Vector3 = Vector3(0, 0, 0)
     face: number = 0
     turned: CFrame = CFrame()
     stride: number = 0
@@ -225,22 +224,13 @@ pub client fn paint(id: int, picked: bool) {
 }
 
 client fn turn(unit: Shown, dt: number) {
-    let pace = unit.kind.pace()
-
-    -- In a crowd a man is pushed this way and that: he faces where he has been going for a while, and a slow
-    -- step tells little of that. A click he obeys at once.
-    if let lead = unit.lead {
-        unit.going = lead
-    } else {
-        let share = math.min(unit.speed.Magnitude / pace, 1)
-        unit.going = unit.going.Lerp(unit.speed, math.min(dt * STEADY * share * share, 1))
-    }
-
-    var way = unit.going
+    var way = unit.lead ?? unit.speed
+    var fast = if unit.lead == nil { TURNS } else { TURNS_AT_ONCE }
 
     if let foe = shown[unit.foe] {
         way = foe.part.Position - unit.part.Position
-    } else if way.Magnitude < pace * SURE {
+        fast = TURNS_AT_ONCE
+    } else if way.Magnitude == 0 {
         return
     }
 
@@ -248,7 +238,7 @@ client fn turn(unit: Shown, dt: number) {
     let left = (math.atan2(way.Z, way.X) - unit.face + math.pi) % round - math.pi
 
     if math.abs(left) > 0.02 {
-        unit.face += left * math.min(dt * 12, 1)
+        unit.face += left * math.min(dt * fast, 1)
         unit.turned = CFrame.Angles(0, -unit.face, 0)
     }
 }

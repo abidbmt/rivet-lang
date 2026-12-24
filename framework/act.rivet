@@ -3041,7 +3041,7 @@ pub struct Screen[N, O, K, H, E] {
                 self.meet(thing)
             } else if let what = ahead.what {
                 events.push(what)
-            } else if self.known[ahead.gone] == nil {
+            } else if self.at.by_id[ahead.gone] != self.known[ahead.gone] {
                 self.lose(ahead.gone)
             }
         }
