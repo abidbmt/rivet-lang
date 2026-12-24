@@ -4,6 +4,7 @@ use fighter.{Fighter, Hands, Kept, Near, Noise, Own, kind_of, rise, start}
 use rivet.melee.{Fighting}
 use rivet.moves.{turn_from}
 use kinds.{KINDS, kind_named}
+use bodies.{head_of}
 use friends.{companions}
 use items.{DRESSED, ITEMS}
 use pack.{Pack, find, settle_up, wear}
@@ -295,6 +296,55 @@ test("nobody who walks into a player moves them, and a blow does, the way it cam
     }
 
     clear()
+}
+
+-- The furthest that the player's picture and their head went from one frame to the next, in studs.
+var jumped = 100.0
+
+server remote fn tell_jumped(_: Player, most: number) {
+    jumped = most
+}
+
+client var most = 0.0
+client var eye = Vector3.zero
+client var head = Vector3.zero
+
+client {
+    on RunService.PostSimulation {
+        let now = workspace.CurrentCamera!.CFrame.Position
+        let above = head_of(screen.own()?.id ?? return) ?? return
+        most = math.max(most, (now - eye).Magnitude, (above - head).Magnitude)
+        eye = now
+        head = above
+    }
+}
+
+client remote fn watch_jumps() {
+    most = 0
+}
+
+client remote fn ask_jumped() {
+    tell_jumped(most)
+}
+
+test("whoever is helped up gets up where they lie, without a jump") {
+    clear()
+    let ana = await join("Ana")
+    let man = arena.of(ana)[1]
+    man.kept().home = middle(34, 14)
+    start(man)
+    await task.wait(1)
+    let from = man.near.at
+    man.near.fight.go(.Fallen)
+    await task.wait(1.5)
+    watch_jumps(ana)
+    await task.wait(0.5)
+    rise(man, 0.4)
+    await task.wait(1.5)
+    ask_jumped(ana)
+    await task.wait(0.5)
+    expect((man.near.at - from).Magnitude < 0.01)
+    expect(jumped > 0.01 and jumped < 0.7)
 }
 
 test("a player gets out of a corner with five round them") {
