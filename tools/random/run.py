@@ -103,7 +103,7 @@ def played(source, level):
     out = re.sub(r"^sent.*\n", "", out, flags=re.M)
     if "skip  random" in out:
         return "refused", "the stand-in can't run it: " + "".join(out.splitlines()[1:2])
-    if "stack overflow" in out or "waited past a day" in out:
+    if any(end in out for end in ("stack overflow", "the test still ran after", "waited past a day")):
         return "slow", ""
     if "FAIL  random" in out and "random.rivet" not in out:
         return "a stop names no line", out
