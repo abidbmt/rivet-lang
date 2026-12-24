@@ -335,7 +335,7 @@ def pillar():
 
     def shaft(x, z, r, n):
         rings = [(r * 1.28, 0.34, 0.7), (r * 1.3, 0.4, 1), (r * 1.12, 0.46, 0.8), (r * 1.12, 0.5, 1), (r, 0.56, 0.9)]
-        ys = np.arange(0.56, 2.62, 0.413)
+        ys = np.arange(0.56, 2.64, 0.413)
         for i, (a, b) in enumerate(zip(ys, ys[1:])):
             rings += [(r, a + 0.006, cs[i][0] / 0.56), (r, b - 0.006, cs[i][0] / 0.56 * 0.97), (r - 0.008, b, 0.4)]
         rings += [
@@ -418,7 +418,7 @@ def tiles(seed, turned):
     for i in range(n):
         for j in range(n):
             red = (i + j + turned) % 2
-            c = np.array([0.42, 0.24, 0.17] if red else [0.62, 0.56, 0.44]) * rng.uniform(0.8, 1.1)
+            c = np.array([0.33, 0.21, 0.17] if red else [0.47, 0.43, 0.36]) * rng.uniform(0.8, 1.1)
             s = W / n
             stone(
                 h,
@@ -449,10 +449,10 @@ def earth(seed):
     n = 7
     g = np.linspace(-H, H, n)
     bump = np.zeros((n, n))
-    bump[1:-1, 1:-1] = rng.uniform(-0.035, 0.0, (n - 2, n - 2))
+    bump[1:-1, 1:-1] = rng.uniform(-0.012, 0.0, (n - 2, n - 2))
     P = [(g[i], bump[i, j], g[j]) for i in range(n) for j in range(n)]
     F = [(i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j) for i in range(n - 1) for j in range(n - 1)]
-    C = [np.array([0.40, 0.32, 0.24]) * (1 + bump[i, j] * 9) for i in range(n) for j in range(n)]
+    C = [np.array([0.33, 0.31, 0.27]) * (1 + bump[i, j] * 26) for i in range(n) for j in range(n)]
     h.add(P, F, C)
     return h
 
