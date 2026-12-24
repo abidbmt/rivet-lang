@@ -7,6 +7,7 @@
 //! → build folder and place (`project`, `place`), and Roblox Archives
 //! (`archive`).
 
+pub mod again;
 pub mod archive;
 pub mod assets;
 pub mod board;
@@ -34,6 +35,7 @@ pub mod luau;
 pub mod modules;
 pub mod names;
 pub mod next;
+pub mod numbers;
 pub mod opening;
 pub mod optimize;
 pub mod packages;
@@ -60,6 +62,7 @@ pub mod sync;
 pub mod syntax;
 pub mod tests;
 pub mod text;
+pub mod tune;
 pub mod typed;
 pub mod types;
 pub mod update;
@@ -87,6 +90,10 @@ pub struct Sides {
     /// Each saved struct's data store and its name, which a build keeps in
     /// saves.lock (`saves.rs`).
     pub saves: Vec<(String, String)>,
+    /// In a play build, the numbers `rivet dev` can change while a match
+    /// runs, and the name of the code around them (`numbers::code`).
+    pub numbers: Vec<numbers::Number>,
+    pub code: String,
 }
 
 /// One Rivet file to the Luau of each side.
@@ -150,11 +157,25 @@ fn compile_sides_now(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagn
         )
     });
     past_limits(std::iter::once(&mut server).chain(client.as_mut()))?;
+    let code = (!program.numbers.is_empty()).then(|| {
+        let texts: Vec<&str> = std::iter::once(&server)
+            .chain(client.as_ref())
+            .map(|l| l.text.as_str())
+            .collect();
+        numbers::code(&texts)
+    });
+    if let Some(code) = &code {
+        for side in std::iter::once(&mut server).chain(client.as_mut()) {
+            side.text = side.text.replacen(numbers::CODE, code, 1);
+        }
+    }
     Ok(Sides {
         server,
         client,
         warnings,
         saves: saves::of(&program),
+        numbers: program.numbers,
+        code: code.unwrap_or_default(),
     })
 }
 
@@ -285,9 +306,11 @@ fn checked(file: &SourceFile) -> Result<(typed::Program, Vec<Diagnostic>), Vec<D
     }
     let warnings = lints::lint(&tree, &program, &names, file);
     program.erase_distinct();
+    program.carry();
     // How entity structs are kept is chosen before any optimization level,
     // so every level keeps them the same way.
     program.grouped = entities::grouped(&program);
+    numbers::ready(&mut program, file);
     Ok((program, warnings))
 }
 

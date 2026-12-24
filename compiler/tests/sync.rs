@@ -160,17 +160,19 @@ fn the_plugin_is_one_script_that_compiles() {
     };
     let compile = Path::new(&luau).with_file_name("luau-compile");
     let file = std::env::temp_dir().join(format!("rivet-plugin-{}.luau", std::process::id()));
-    std::fs::write(&file, rivet::sync::PLUGIN_SOURCE).unwrap();
-    let out = Command::new(compile)
-        .arg("--text")
-        .arg(&file)
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
+    for source in [rivet::sync::PLUGIN_SOURCE, rivet::sync::PANEL_SOURCE] {
+        std::fs::write(&file, source).unwrap();
+        let out = Command::new(&compile)
+            .arg("--text")
+            .arg(&file)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
     let _ = std::fs::remove_file(&file);
 }
 
@@ -273,7 +275,8 @@ fn dev_sends_each_build_to_studio() {
     assert_eq!(owns[0], ["ServerScriptService", "Rivet"]);
     assert_eq!(owns[1], ["StarterPlayer", "StarterPlayerScripts", "Rivet"]);
 
-    // A line changes: build 2, with the new line in the server's script.
+    // A number changes: build 2, with the new one in each script's table of
+    // the game's numbers, and the same code.
     let arena = tmp.join("arena.rivet");
     let text = std::fs::read_to_string(&arena).unwrap();
     assert!(text.contains("let BASE_X = 130"));
@@ -283,14 +286,16 @@ fn dev_sends_each_build_to_studio() {
     )
     .unwrap();
     let line = out.wait_for("built beacons");
-    assert!(line.ends_with("main changed"), "{line}");
+    assert!(line.ends_with("main and client changed"), "{line}");
     let (_, second) = ask(port, "GET", "/sync?after=1&good=1&place=My%20Place", "");
     let second = json(&second);
     assert_eq!(second.at("good").num(), Some(2.0));
     let model = Dom::read(&unbase64(second.get_str("model").unwrap())).unwrap();
     let changed = source(&model, &["1", "Rivet", "main"]);
     assert!(changed.contains("9371") && !main.contains("9371"));
-    assert_eq!(source(&model, &["2", "Rivet", "client"]), client);
+    let of = |text: &str| rivet::numbers::code(&[text]);
+    assert_eq!(of(&source(&model, &["2", "Rivet", "client"])), of(&client));
+    assert_eq!(of(&changed), of(&main));
 
     // A mistake: its errors, and no model, since the plugin has build 2.
     std::fs::write(&arena, format!("{text}\nlet = 3\n")).unwrap();
@@ -513,6 +518,10 @@ fn dev_keeps_what_studio_builds() {
     let _ = std::fs::remove_dir_all(&top);
 }
 
+/// Two of the tests take turns: `rivet dev` has five ports, and Studio may
+/// use some of them beside the tests.
+static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// `rivet` started with its output read a line at a time.
 fn start(args: &[&str], dir: &Path, envs: &[(&str, &Path)]) -> (Running, Output) {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_rivet"));
@@ -640,6 +649,7 @@ fn play_opens_studio_and_names_rivet_lines_in_its_output() {
 /// each isn't on Roblox yet stays.
 #[test]
 fn dev_shows_files_not_uploaded_from_studios_content_folder() {
+    let _one = ONE.lock().unwrap();
     let top = std::env::temp_dir().join(format!("rivet-dev-files-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&top);
     let tmp = top.join("Bell Tower");
@@ -690,5 +700,181 @@ fn dev_shows_files_not_uploaded_from_studios_content_folder() {
     let luau = std::fs::read_to_string(built.build.join("luau/main.luau")).unwrap();
     assert!(!luau.contains("rbxasset://rivet/"), "{luau}");
     assert!(built.in_studio.is_empty());
+    let _ = std::fs::remove_dir_all(&top);
+}
+
+/// The game's numbers while a match runs: a save that changes only numbers
+/// leaves it running, any other says in a line why it starts again; a number
+/// the panel turns goes to the match at once and into its file, nothing else
+/// of which changes; and two sets are kept to compare.
+#[test]
+fn dev_changes_numbers_in_a_match() {
+    let _one = ONE.lock().unwrap();
+    let top = std::env::temp_dir().join(format!("rivet-dev-numbers-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&top);
+    let game = top.join("coins");
+    std::fs::create_dir_all(&game).unwrap();
+    let main = game.join("main.rivet");
+    let read = || std::fs::read_to_string(&main).unwrap();
+    let save = |from: &str, to: &str| {
+        let text = read();
+        assert!(text.contains(from), "{text}");
+        std::fs::write(&main, text.replace(from, to)).unwrap();
+    };
+    std::fs::write(
+        &main,
+        "-- How fast coins fall.
+let FALL = 2.5    -- studs a second
+
+let COINS = 3
+
+for i in 1..COINS {
+    let coin = Part(Name: \"Coin\", Position: Vector3(i * 4, 30, 0), Parent: workspace)
+    every(0.1) {
+        coin.Position -= Vector3(0, FALL / 10, 0)
+    }
+}
+",
+    )
+    .unwrap();
+    let plugins = top.join("Plugins");
+    let (child, mut out) = start(&["dev"], &game, &[("RIVET_PLUGINS_DIR", &plugins)]);
+    let line = out.wait_for("syncing with Studio on 127.0.0.1:");
+    let port: u16 = line
+        .split("127.0.0.1:")
+        .nth(1)
+        .and_then(|l| l.split(':').next())
+        .unwrap()
+        .parse()
+        .unwrap();
+    out.wait_for("watching");
+
+    let version = std::cell::Cell::new(1);
+    let starts = std::cell::Cell::new(0);
+    // What a playtest that last started at `starts` hears of the next build.
+    let sync = || {
+        let (status, body) = ask(
+            port,
+            "GET",
+            &format!(
+                "/sync?after={}&good=0&playtest=1&starts={}&place=Play",
+                version.get(),
+                starts.get()
+            ),
+            "",
+        );
+        assert_eq!(status, 200);
+        let build = json(&body);
+        version.set(build.at("version").num().unwrap() as usize);
+        assert!(build.get("error").is_none(), "{body}");
+        let again = build.at("starts").num().unwrap() as usize;
+        assert_eq!(build.get("model").is_some(), again > starts.get());
+        if again > starts.get() {
+            starts.set(again);
+            format!("again: {}", build.get_str("why").unwrap())
+        } else {
+            build.get_str("said").unwrap().to_string()
+        }
+    };
+    let numbers = |after: usize, have: usize| {
+        let (status, body) = ask(
+            port,
+            "GET",
+            &format!("/numbers?after={after}&have={have}"),
+            "",
+        );
+        assert_eq!(status, 200);
+        json(&body)
+    };
+    let post = |path: &str, body: String| ask(port, "POST", path, &body).0;
+
+    let first = numbers(0, 0);
+    let list = first.at("list").arr();
+    assert_eq!(list.len(), 2, "{}", first.write());
+    assert_eq!(first.get_str("values"), Some("2.5 3"));
+    assert_eq!(list[0].get_str("name"), Some("FALL"));
+    assert_eq!(list[0].get_str("when"), Some("now"));
+    assert_eq!(list[0].get_str("above"), Some("How fast coins fall."));
+    assert_eq!(list[0].get_str("beside"), Some("studs a second"));
+    assert_eq!(list[1].get_str("when"), Some("start"));
+    let code = first.get_str("code").unwrap().to_string();
+    let seq = |j: &Json| j.at("seq").num().unwrap() as usize;
+    let turn = |n: usize, value: f64| {
+        let body = format!(r#"{{"code":"{code}","n":{n},"value":{value},"done":true}}"#);
+        assert_eq!(post("/number", body), 200);
+    };
+
+    // The panel: the match has it before the file does, and the build that
+    // follows has nothing to say.
+    turn(1, 14.0);
+    let now = numbers(seq(&first), usize::MAX);
+    assert_eq!(now.get_str("values"), Some("14 3"));
+    assert!(now.get("list").is_none());
+    out.wait_for("FALL (main.rivet:2): 2.5 to 14");
+    assert!(read().contains("\nlet FALL = 14.0   -- studs a second\n"));
+    assert_eq!(sync(), "");
+    assert_eq!(numbers(0, usize::MAX).get_str("values"), Some("14 3"));
+
+    // Saves.
+    save("14.0", "5");
+    assert_eq!(
+        sync(),
+        "FALL (main.rivet:2) is now 5, and the match goes on"
+    );
+    save("-- How fast coins fall.", "-- How fast they fall.");
+    assert_eq!(sync(), "");
+    save("COINS = 3", "COINS = 4");
+    assert_eq!(
+        sync(),
+        "again: COINS (main.rivet:4) is read only as the match starts"
+    );
+    save("FALL / 10", "FALL / 12");
+    assert_eq!(
+        sync(),
+        "again: main.rivet:9 changes a number inside the code"
+    );
+    save("\"Coin\"", "\"Gold\"");
+    assert_eq!(sync(), "again: main.rivet:7 changes more than a number");
+    assert_eq!(
+        post("/number", r#"{"code":"old","n":1,"value":9}"#.into()),
+        409
+    );
+
+    // Two sets.
+    let code = numbers(0, 0).get_str("code").unwrap().to_string();
+    let turn = |n: usize, value: f64| {
+        let body = format!(r#"{{"code":"{code}","n":{n},"value":{value},"done":true}}"#);
+        assert_eq!(post("/number", body), 200);
+    };
+    assert_eq!(post("/compare", "{}".into()), 200);
+    turn(1, 8.0);
+    let b = numbers(0, usize::MAX);
+    assert_eq!(b.get_str("playing"), Some("B"));
+    assert_eq!(b.get_str("values"), Some("8 4"));
+    assert_eq!(b.at("other").write(), r#"{"1":5}"#);
+    out.wait_for("FALL (main.rivet:2): 5 to 8");
+    assert_eq!(sync(), "");
+    assert_eq!(post("/compare", "{}".into()), 200);
+    let a = numbers(0, usize::MAX);
+    assert_eq!(a.get_str("playing"), Some("A"));
+    assert_eq!(a.get_str("values"), Some("5 4"));
+    assert_eq!(a.at("other").write(), r#"{"1":8}"#);
+    out.wait_for("FALL (main.rivet:2): 8 to 5");
+    assert_eq!(sync(), "");
+    assert_eq!(post("/compare", r#"{"one":true}"#.into()), 200);
+    assert!(numbers(0, usize::MAX).get("other").is_none());
+
+    // A number the match read as it started, and the button that starts it
+    // again: with the number in it.
+    turn(2, 6.0);
+    assert_eq!(
+        numbers(0, usize::MAX).at("due").write(),
+        "true",
+        "a restart is due"
+    );
+    assert_eq!(post("/restart", "{}".into()), 200);
+    assert_eq!(sync(), "again: you asked for it");
+    assert!(read().contains("let COINS = 6\n"));
+    drop(child);
     let _ = std::fs::remove_dir_all(&top);
 }

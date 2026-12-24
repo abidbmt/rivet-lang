@@ -111,7 +111,7 @@ fn rules() -> Rules[Near, Nothing, Nothing, Hands, Nothing] {
 
 | `kind` | Where the others see it |
 |---|---|
-| `.Person` | Where it was a moment ago, about 170 ms on a rough connection, on a smooth curve |
+| `.Person` | Where it was a moment ago, about 190 ms on a rough connection, on a smooth curve |
 | `.Vehicle` | Where the server has it now: their machines run its step on from the last word of it |
 | `.Rider(car.id)` | In the car, wherever that is drawn |
 

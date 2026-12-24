@@ -2,7 +2,7 @@ use rivet.act.{host, screen_of, RATE}
 use arena.{arena, heard, screen, rules}
 use field.{field, my_field}
 use bullet.{shot}
-use body.{limbs}
+use body.{Stance, limbs}
 use told.{line}
 use gun.{by_feel}
 use harm.{hits, launch}
@@ -11,7 +11,7 @@ use measure.{pressed, struck}
 use numbers.{METRE, numbers}
 use rounds.{Hit}
 use others.{stance_of}
-use soldier.{Hands, Soldier, eased, facing, fallen, start}
+use soldier.{Hands, Near, Soldier, eased, facing, fallen, start}
 use view.{at_once, gun, held, played, shown}
 use walk.{eye_of, feet_of}
 
@@ -158,6 +158,7 @@ client fn enemy_seen(me: Soldier, eye: Vector3) -> Vector3? {
 -- with a hand's speed and shot at, one round at a time.
 client fn fight() {
     var next = 1
+    var goes = 1
     var wait = 0.0
 
     played = |hands, dt| {
@@ -167,6 +168,7 @@ client fn fight() {
 
         if fallen(me.near) {
             next = 1
+            goes = 1
             return
         }
 
@@ -175,8 +177,15 @@ client fn fight() {
         let there = metres(x, 0, z)
         let off = Vector3(there.X - me.near.at.X, 0, there.Z - me.near.at.Z)
 
-        if off.Magnitude < 0.6 * METRE and next < way.len() {
-            next += 1
+        if off.Magnitude < 0.6 * METRE {
+            next += goes
+
+            -- From one end of the way back to the other, but not to the wall they woke at.
+            if next == way.len() {
+                goes = -1
+            } else if next == 2 {
+                goes = 1
+            }
         }
 
         let to = (enemy ?? (eye + off)) - if enemy == nil { eye } else { gun * MUZZLE }
@@ -520,6 +529,21 @@ test("a stone wall stops a bullet, and a hedge lets it through") {
     expect(field.struck(metres(-3.4, 1.4, 41), metres(-3.4, 1.4, 25))?.stuff == .Steel)
 }
 
+test("whoever crouches behind a stone wall is hidden by it") {
+    let near = Near(crouch: 1)
+
+    for look in [-0.6, 0, 0.6] {
+        near.pitch = look
+
+        for limb in limbs(Stance(feet: Vector3.zero, near: near)) {
+            let turn = limb.at
+            let half = limb.size / 2
+            let top = turn.Y + math.abs(turn.RightVector.Y) * half.X + math.abs(turn.UpVector.Y) * half.Y + math.abs(turn.LookVector.Y) * half.Z
+            expect(limb.part == .Gun or top < 1.15 * METRE)
+        }
+    }
+}
+
 test("a magazine is fired in two and a quarter seconds, and changed in three") {
     -- The game's own lines run only for a test that needs Roblox.
     expect(workspace.FindFirstChild("Farm") != nil)
@@ -579,9 +603,13 @@ test("two shots to the chest kill, and he is back at his place four seconds late
     expect(fallen(bot.near))
     await task.wait(4)
     expect(not fallen(bot.near) and bot.kept().health == 100 and (bot.near.at - home).Magnitude < 0.01)
+
+    -- Two at once in the head: he falls once.
+    fire(home + metres(0, 1.66, 0))
     fire(home + metres(0, 1.66, 0))
     await task.wait(0.3)
-    expect(fallen(bot.near))
+    expect(fallen(bot.near) and hits.len() == 4)
+    expect(hits.filter(|hit| hit.dead).len() == 2)
 }
 
 test("the magazine comes out to be looked at, and goes back in with what it held") {
@@ -843,28 +871,51 @@ server remote fn tell_tally(player: Player, tally: Tally) {
     tallies[player.Name] = tally
 }
 
-test("two players fight among the bots") {
-    let ana = await join("Ana")
-    let ben = await join("Ben")
-    await task.wait(1.5)
-    expect(arena.at.all.len() == numbers.fighting.a_side * 2)
-    fight_on(ana)
-    fight_on(ben)
-    let men = [arena.of(ana)[1], arena.of(ben)[1]]
-    let first = hits.len()
-    await task.wait(40)
-    ask_tally(ana)
-    ask_tally(ben)
-    await task.wait(0.5)
+-- These players fight for so many seconds, and each one's screen is held against the server. Gives how many
+-- shots were heard twice.
+fn all_fight(players: [Player], seconds: number) -> int {
+    var twice = 0
 
-    for man in men {
-        let name = man.player!.Name
-        let screens = tallies[name] ?? Tally(shots: 0, twice: 0, hits: 0, backs: 0)
-        let mine = hits.filter(|hit| hit.of == man.id)
-        let deaths = hits.filter(|hit| hit.who == man.id and hit.dead).len()
-        print("{name}: {mine.len()} hits, {mine.filter(|hit| hit.dead).len()} kills, {deaths} deaths; the screen: {screens}")
-        expect(screens.twice == 0)
+    for player in players {
+        fight_on(player)
     }
 
-    print("{hits.len() - first} hits in all")
+    await task.wait(seconds)
+
+    for player in players {
+        ask_tally(player)
+    }
+
+    await task.wait(0.5)
+
+    for player in players {
+        let screens = tallies[player.Name]!
+        let id = arena.of(player)[1].id
+        let mine = hits.filter(|hit| hit.of == id)
+        let deaths = hits.filter(|hit| hit.who == id and hit.dead).len()
+        print("{player.Name}: {mine.len()} hits, {mine.filter(|hit| hit.dead).len()} kills, {deaths} deaths; the screen: {screens}")
+        twice += screens.twice
+    }
+
+    twice
+}
+
+test("two players fight among the bots") {
+    let players = [await join("Ana"), await join("Ben")]
+    await task.wait(1.5)
+    expect(arena.at.all.len() == numbers.fighting.a_side * 2)
+    expect(await all_fight(players, 40) == 0)
+}
+
+test("eight players fight among twelve bots") {
+    numbers.fighting.a_side = 10
+    let players: [Player] = []
+
+    for name in ["Ana", "Ben", "Cem", "Dee", "Eli", "Fay", "Gus", "Hal"] {
+        players.push(await join(name))
+    }
+
+    await task.wait(1.5)
+    expect(arena.at.all.len() == 20)
+    expect(await all_fight(players, 8) == 0)
 }

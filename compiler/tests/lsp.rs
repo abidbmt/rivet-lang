@@ -293,12 +293,12 @@ fn a_mistake_shows_as_it_is_typed_and_goes_when_fixed() {
     assert_eq!(errs[1].3, "no name `side_name` here");
     assert_eq!(e.errors("rules.rivet"), vec![]);
 
-    // A line that doesn't read yet: one error, where the text stops making
-    // sense, and the other files' errors wait until it reads.
+    // A line that doesn't read yet is told, and hides no other error.
     let half = good.replacen("finish()\n", "finish(\n", 1);
     e.change("round.rivet", &half);
     let errs = e.errors("round.rivet");
-    assert_eq!(errs.len(), 1, "{errs:?}");
+    assert_eq!(errs.len(), 3, "{errs:?}");
+    assert_eq!(errs[2].3, "this `(` is never closed");
     e.close();
 }
 
@@ -653,7 +653,8 @@ fn rename_in_a_tag_struct_keeps_studio_attributes() {
 }
 
 fn labels(r: &Json) -> Vec<String> {
-    r.arr()
+    r.at("items")
+        .arr()
         .iter()
         .map(|i| i.at("label").str().unwrap().to_string())
         .collect()
@@ -719,7 +720,7 @@ fn completion_knows_what_can_go_here() {
         "RoundView",
         "print",
         "math",
-        "Workspace",
+        "workspace",
         "while",
     ] {
         assert!(got.contains(&n.to_string()), "{n} in {got:?}");
@@ -761,6 +762,92 @@ fn completion_knows_what_can_go_here() {
     for f in ["stage", "seconds", "winner"] {
         assert!(got.contains(&f.to_string()), "{f} in {got:?}");
     }
+    e.close();
+}
+
+/// The likeliest first, and nothing that can't go there.
+#[test]
+fn what_fits_comes_first() {
+    let mut e = Editor::on("tests/editor/game", "fits");
+    e.open("round.rivet");
+    let text = e.text("round.rivet");
+    let mut ask = |line: &str| {
+        let typed = text.replacen(
+            "fn finish() {\n",
+            &format!("fn finish() {{\n    {line}\n"),
+            1,
+        );
+        e.change("round.rivet", &typed);
+        let at = typed.find("fn finish() {").unwrap();
+        let n = typed[..at].matches('\n').count() as u32 + 1;
+        let r = e.request(
+            "textDocument/completion",
+            &e.at("round.rivet", n, 4 + line.len() as u32),
+        );
+        labels(&r)
+    };
+    // An Instance's properties, those games set most first, and those given
+    // already left out.
+    let got = ask("let pad = Part(");
+    assert!(got[..5].contains(&"Anchored".to_string()), "{got:?}");
+    assert!(!got.contains(&"print".to_string()), "{got:?}");
+    assert!(!ask("let pad = Part(Anchored: true, ").contains(&"Anchored".to_string()));
+    // A struct's fields.
+    let got = ask("let v = RoundView(");
+    assert!(got.contains(&"seconds".to_string()), "{got:?}");
+    assert!(!got.contains(&"print".to_string()), "{got:?}");
+    // An enum's cases, without those the `match` has.
+    let got = ask("let side: Side = .");
+    assert_eq!(got[..2].len(), 2);
+    assert!(got.contains(&"Red".to_string()) && !got.contains(&"print".to_string()));
+    let got = ask("match Side.cases[1] { ");
+    assert!(got[..2].contains(&"Red".to_string()), "{got:?}");
+    // After a whole value, only what goes on from it.
+    let got = ask("if left > 2 ");
+    assert!(
+        got.contains(&"and".to_string()) && got.len() < 10,
+        "{got:?}"
+    );
+    // `let` makes a name up, and a comment is no code.
+    assert_eq!(ask("let "), Vec::<String>::new());
+    assert_eq!(ask("-- the "), Vec::<String>::new());
+    assert_eq!(ask("print(\"the "), Vec::<String>::new());
+
+    // A `use`: the game's files, then what one gives.
+    let typed = format!("use \n{text}");
+    e.change("round.rivet", &typed);
+    let got = labels(&e.request("textDocument/completion", &e.at("round.rivet", 0, 4)));
+    assert!(got.contains(&"rules".to_string()), "{got:?}");
+    assert!(!got.contains(&"print".to_string()), "{got:?}");
+    let typed = format!("use rules.{{\n{text}");
+    e.change("round.rivet", &typed);
+    let got = labels(&e.request("textDocument/completion", &e.at("round.rivet", 0, 11)));
+    assert!(got.contains(&"side_name".to_string()), "{got:?}");
+    assert!(!got.contains(&"print".to_string()), "{got:?}");
+    e.close();
+}
+
+/// A name of another file: its `use` is a quick fix, and comes with the name
+/// when it is completed.
+#[test]
+fn a_missing_use_is_added() {
+    let mut e = Editor::on("tests/editor/game", "missing-use");
+    e.open("round.rivet");
+    let text = e.text("round.rivet").replacen("side_name", "Side", 1);
+    let text = text.replacen("Side, Side", "Side", 1);
+    e.change("round.rivet", &text);
+    let at = position_of(&text, "side_name");
+    let fixes = e.fixes("round.rivet", at, at);
+    assert_eq!(
+        fixes[0].at("title").str(),
+        Some("Add `use rules.{side_name}`"),
+        "{fixes:?}"
+    );
+    let fixed = fix_applied(&text, &e.uri("round.rivet"), &fixes[0]);
+    assert!(
+        fixed.lines().next().unwrap().contains("side_name"),
+        "{fixed}"
+    );
     e.close();
 }
 

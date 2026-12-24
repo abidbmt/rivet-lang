@@ -13,6 +13,7 @@ pub struct Near {
 
 pub struct Own {
     left: int = 3
+    tired: number = 0
 }
 
 pub struct Kept {
@@ -720,4 +721,46 @@ test("who sends too much isn't read, and steps far ahead aren't kept") {
     -- She is heard again once she sends as others do.
     r.run(1000)
     expect(one.near.x > 60)
+}
+
+test("an `own` that a message rounds doesn't go back where `close_own` says it is near enough") {
+    let ana = await join("Ana")
+
+    for close in [true, false] {
+        let act = || {
+            let act = rules(|one, _| { one.own().tired += 1 / 7 })
+
+            if close {
+                act.close_own = |mine, told| mine.left == told.left and math.abs(mine.tired - told.tired) < 0.01
+            }
+
+            act
+        }
+
+        let r = rig(ana, act(), act())
+        let show = r.server.show
+
+        r.server.show = |player, packet, near, own, heard| {
+            show(player, packet, near, own.map(|one| Own(left: one.left, tired: math.round(one.tired * 100) / 100)), heard)
+        }
+
+        let one = r.server.add(ana)
+        r.run(60)
+        let backs = r.screen.backs
+        r.run(60)
+
+        if not close {
+            expect(r.screen.backs > backs + 30)
+            continue
+        }
+
+        expect(r.screen.backs == backs)
+
+        -- Sent back for something else, it keeps its own and not the rounded one.
+        let was = r.screen.own()!.own().tired * 7 - r.screen.at.tick
+        one.near.x += 5
+        r.run(30)
+        expect(r.screen.backs == backs + 1)
+        expect(math.abs(r.screen.own()!.own().tired * 7 - r.screen.at.tick - was) < 1e-6)
+    }
 }

@@ -1,0 +1,366 @@
+# Speed
+
+A server runs a game's code 60 times a second, so all of it together has 16.7 ms each time. When it takes longer, every player feels it. This guide shows how to find what costs, and the two changes that help most: do it less often, and send less.
+
+Rivet writes the fast Luau for you, so there is nothing to tune in how a line is written ([Fast by default](shipping.md#fast-by-default)). What is left is what the game does, and how often.
+
+## What real games cost
+
+| What | On a real Roblox server, a step | Measured |
+|---|---|---|
+| [The farm](../../examples/farm): 20 riflemen, all bots | 2.1 ms in the middle, 1.6 of it what the bots think; 4.2 ms at most in 99 steps of 100 | 24 December 2026 |
+| 200 fighters over `rivet.act`, all in a fight | 3.0 to 3.3 ms, and 4.3 with their messages | 24 December 2026 |
+| 200 soldiers with rifles | 4.8 ms on one core | 24 December 2026 |
+
+The farm's own limit is 4 ms in 99 steps of 100, which it is just over. Players watching cost more on top: eight of them about 0.8 ms (weighed off Roblox). Set a limit for your game too, early: it is easier to stay under a number than to get back under it.
+
+## Find what costs
+
+Don't guess. In the farm, moving, aiming, bullets and hits for twenty men together take 0.5 ms. The bots' thoughts take three times as much.
+
+- **While you play,** Rivet warns when a handler, a timer or a remote runs longer than 4 ms in one go, and names it: ``slow: the remote `crunch` ran 17.6 ms in one go``.
+- **`rivet profile`** says where the time went, by Rivet's names and lines. Record in Studio's Script Profiler, export the file, and give it that. With no file it runs the program off Roblox, for code that needs no Roblox.
+
+Here is a crowd of bots, each looking for the nearest other one in every step:
+
+```rivet
+struct Bot {
+    at: Vector3
+    enemy: int = 0
+}
+
+-- The nearest other bot, by its place in the list.
+fn nearest(bots: [Bot], me: int) -> int {
+    var best = 0
+    var closest = math.huge
+
+    for (i, other) in bots.enumerate() {
+        let away = (other.at - bots[me].at).Magnitude
+
+        if i != me and away < closest {
+            best = i
+            closest = away
+        }
+    }
+
+    best
+}
+
+fn think(bots: [Bot]) {
+    for (i, bot) in bots.enumerate() {
+        bot.enemy = nearest(bots, i)
+    }
+}
+
+fn crowd(count: int) -> [Bot] {
+    let bots: [Bot] = []
+
+    for i in 1..count {
+        bots.push(Bot(at: Vector3(i * 7 % 101, 0, i * 13 % 97)))
+    }
+
+    bots
+}
+```
+
+```luau,beside
+type Bot = { at: Vector3, enemy: number }
+
+-- The nearest other bot, by its place in the list.
+local function nearest(bots: { Bot }, me: number): number
+	local best = 0
+	local closest = math.huge
+	local here = bots[me].at
+
+	for i, other in bots do
+		local away = (other.at - here).Magnitude
+
+		if i ~= me and away < closest then
+			best = i
+			closest = away
+		end
+	end
+
+	return best
+end
+
+local function think(bots: { Bot })
+	for i, bot in bots do
+		bot.enemy = nearest(bots, i)
+	end
+end
+
+local function crowd(count: number): { Bot }
+	local bots = table.create(count)
+
+	for i = 1, count do
+		bots[i] = { at = Vector3.new(i * 7 % 101, 0, i * 13 % 97), enemy = 0 }
+	end
+
+	return bots
+end
+```
+
+With a line that runs `think(crowd(200))` two hundred times, `rivet profile` says:
+
+```text
+$ rivet profile range
+243.6 ms profiled by luau --profile
+   all   self
+100.0%   0.5%  the top level, main.rivet
+ 97.7%  97.7%  nearest, main.rivet:7
+  1.8%   1.5%  crowd, main.rivet:38
+         0.3%  Luau's collector, freeing what the game no longer holds
+```
+
+`all` is the time in a function and all it calls, `self` the time in its own lines. Here one function is nearly everything. Read `self` from the top, and leave the rest alone.
+
+## Do it less often
+
+`nearest` looks at every bot for every bot: 200 bots make 40,000 looks in a step. The first thing to ask is not how to make a look faster, but who needs an answer 60 times a second. Nobody changes their mind that often. So let a sixth of them think in each step:
+
+```rivet
+-- Each bot thinks ten times a second, a sixth of them in each step.
+fn think_in_turn(bots: [Bot], tick: int) {
+    for (i, bot) in bots.enumerate() {
+        if (i + tick) % 6 == 0 {
+            bot.enemy = nearest(bots, i)
+        }
+    }
+}
+```
+
+```luau,beside
+-- Each bot thinks ten times a second, a sixth of them in each step.
+local function thinkInTurn(bots: { Bot }, tick: number)
+	for i, bot in bots do
+		if (i + tick) % 6 == 0 then
+			bot.enemy = nearest(bots, i)
+		end
+	end
+end
+```
+
+`(i + tick) % 6` is what spreads them. With `tick % 6 == 0` all would think in the same step, and that step would be as slow as before.
+
+The farm goes further. Its bots look around in turns like these, and make a plan only every quarter to half a second, each at its own moment. A person takes about as long to react, so nobody can tell.
+
+## Time one thing
+
+A `bench` stands beside a test, and times what is in its `measure`:
+
+```rivet
+bench("200 bots, each thinking in every step") {
+    let bots = crowd(200)
+
+    measure {
+        think(bots)
+    }
+
+    expect(bots[1].enemy > 0)
+}
+
+bench("200 bots, a sixth of them in each step") {
+    let bots = crowd(200)
+    var tick = 0
+
+    measure {
+        think_in_turn(bots, tick)
+        tick += 1
+    }
+
+    expect(tick > 0)
+}
+```
+
+```luau,beside
+-- Run with Luau's own command, away from the game.
+local function measure(name: string, runs: number, step: (number) -> ())
+	local start = os.clock()
+
+	for run = 1, runs do
+		step(run)
+	end
+
+	print(name, (os.clock() - start) / runs * 1e6, "µs a run")
+end
+
+local bots = crowd(200)
+
+measure("200 bots, each thinking in every step", 1000, function()
+	think(bots)
+end)
+
+measure("200 bots, a sixth of them in each step", 1000, function(run)
+	thinkInTurn(bots, run)
+end)
+```
+
+```text
+$ rivet bench range
+200 bots, each thinking in every step
+      interpreted   1.20 ms a run   ±1.5%   803 runs
+      native        1.13 ms a run   ±0.9%   861 runs
+200 bots, a sixth of them in each step
+      interpreted    200 µs a run   ±1.2%   4,943 runs
+      native         198 µs a run   ±10%   4,799 runs
+```
+
+A sixth of the work, a sixth of the time. Your numbers will differ: these are from one machine on one day, so compare only what you time on the same machine, one right after the other. `native` is how a Roblox server runs the functions Rivet marks for it.
+
+A bench runs off Roblox and is only as good as its question. Whether the whole game holds is measured on a real server, with as many players as it will have.
+
+## Send less
+
+A message costs the server time to send, and each player's connection to receive. `rivet test --verbose` counts the bytes. Here forty trucks are parked, and four of them drive:
+
+```rivet,new
+struct Truck {
+    id: int
+    at: Vector3
+}
+
+let trucks: [Truck] = []
+client var shown: [int: Vector3] = [:]
+
+client remote fn show_trucks(trucks: [Truck]) {
+    for truck in trucks {
+        shown[truck.id] = truck.at
+    }
+}
+
+test("all forty, twenty times a second") {
+    await join("Ana")
+    park()
+
+    for tick in 1..60 {
+        drive(tick)
+        show_trucks.all(trucks)
+        await task.wait(1 / 20)
+    }
+}
+
+fn park() {
+    for i in 1..40 {
+        trucks.push(Truck(id: i, at: Vector3(i * 10, 0, 0)))
+    }
+}
+
+fn drive(tick: int) {
+    trucks[tick % 4 + 1].at += Vector3(0, 0, 1)
+}
+```
+
+```text
+$ rivet test range --verbose
+ok    all forty, twenty times a second
+      it printed:
+      sent: 9974 bytes a second to each of 1 players, most 9974, in 18.7 calls a second, over 3.2 s
+      sent most: show_trucks 9974
+      Ana's side: 16 Instances, 60 calls heard, 0 sent, 0 lost
+1 test: 1 passed, 0 failed
+```
+
+Send a truck when it has moved, and all of them once to a player who joins:
+
+```rivet
+var sent: [int: Vector3] = [:]
+
+fn send_moved() {
+    let moved = trucks.filter(|truck| sent[truck.id] != truck.at)
+
+    if moved.len() > 0 {
+        show_trucks.all(moved)
+    }
+
+    for truck in moved {
+        sent[truck.id] = truck.at
+    }
+}
+
+on Players.entered |player| {
+    show_trucks(player, trucks)
+}
+
+test("those that moved, twenty times a second") {
+    await join("Ana")
+    park()
+
+    for tick in 1..60 {
+        drive(tick)
+        send_moved()
+        await task.wait(1 / 20)
+    }
+}
+```
+
+```luau,beside
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+type Truck = { id: number, at: Vector3 }
+local trucks: { Truck } = {}
+local sent: { [number]: Vector3 } = {}
+
+local showTrucks = Instance.new("RemoteEvent")
+showTrucks.Name = "ShowTrucks"
+showTrucks.Parent = ReplicatedStorage
+
+local function sendMoved()
+	local moved: { Truck } = {}
+
+	for _, truck in trucks do
+		if sent[truck.id] ~= truck.at then
+			sent[truck.id] = truck.at
+			table.insert(moved, truck)
+		end
+	end
+
+	if #moved > 0 then
+		showTrucks:FireAllClients(moved)
+	end
+end
+
+Players.PlayerAdded:Connect(function(player)
+	showTrucks:FireClient(player, trucks)
+end)
+```
+
+```text
+$ rivet test range --verbose
+ok    all forty, twenty times a second
+      it printed:
+      sent: 9978 bytes a second to each of 1 players, most 9978, in 19.1 calls a second, over 3.2 s
+      sent most: show_trucks 9978
+      Ana's side: 16 Instances, 61 calls heard, 0 sent, 0 lost
+ok    those that moved, twenty times a second
+      it printed:
+      sent: 612 bytes a second to each of 1 players, most 612, in 19.1 calls a second, over 3.2 s
+      sent most: show_trucks 612
+      Ana's side: 16 Instances, 61 calls heard, 0 sent, 0 lost
+2 tests: 2 passed, 0 failed
+```
+
+[Salient](../../examples/salient), a war for 200 players, found the same. Its first draft sent each player 11,730 bytes a second. It sent every squad to the whole side each time somebody joined one, and every truck twenty times a second. Sending each squad once for each change, and a parked truck once a second, made it 2,639 (off Roblox, 15 December 2026).
+
+What to ask of each message, in this order:
+
+1. Does this player need it at all? Someone behind a hill, two hundred studs away, may not. `rivet.act` has `reach` for that.
+2. Has it changed since they were told?
+3. How often do they need it? [`@latest`](remotes.md#state-that-only-needs-its-newest-value) is for what changes all the time.
+
+How the values are packed into bytes is Rivet's work.
+
+## In a step of `rivet.act`
+
+[A step](at-once.md) runs 60 times a second for each thing, and again for a player whose screen went back. So keep a step to what its own thing does. A look at every other thing, `at.things()`, costs as `nearest` does above: do it only while a blow is out or a shot is fired. What a bot thinks belongs in `arena.before`, a few bots at a time.
+
+## Thousands of things
+
+A list of structs is right for a few hundred things. For bullets, sparks or units by the thousand there is the `entity struct`, which Rivet keeps in a faster shape: [Many things at once](entities.md). [Frontier](../../examples/frontier) steps 1,600 units at war in 3.3 to 3.5 ms with it (off Roblox, native, 22 December 2026).
+
+## Where to go next
+
+- [Shipping](shipping.md#slow-code): the profile and the warnings of a live game.
+- [Testing](testing.md#a-full-server): a full server in a test.
+- [Many things at once](entities.md) and [Acting at once](at-once.md).

@@ -20,6 +20,9 @@ pub let GUESS = 6
 -- A vehicle that nothing is heard of runs on for so many steps, then slower, to a stop.
 let RUN_ON = 21
 
+-- A clock so many steps off from where it was going has jumped.
+let JUMPED = 3
+
 -- How a correction goes: a spring's smooth time in seconds, a vehicle's longer. One larger than FAR
 -- studs isn't slid, or than a quarter of a second's way for a fast thing.
 pub let FADE = 0.1
@@ -368,11 +371,42 @@ pub struct RivetPath {
         self.more = moves.more
         self.fresh = math.min(self.fresh, step - told)
 
+        let last = if self.points.len() > 0 { self.points[self.points.len()] } else { nil }
+
         if told == 0 {
             let zero = Vector3.zero
-            self.put(RivetPoint(step: step, at: at, before: zero, after: zero, turn_before: zero, turn_after: zero))
+
+            self.put(RivetPoint(
+                step: step,
+                at: at,
+                before: zero,
+                after: zero,
+                turn_before: zero,
+                turn_after: zero,
+                put: last != nil and last!.step < step and (at.Position - last!.at.Position).Magnitude > FAR,
+            ))
+
             return
         }
+
+        self.put_told(step, at, moves)
+
+        -- Further than its speeds explain: it was put elsewhere in a step that nobody told of.
+        if let last = last {
+            let oldest = self.points.find(|point| point.step > last.step) ?? return
+            let way = (oldest.at.Position - last.at.Position).Magnitude
+            let speed = math.max(last.after.Magnitude, oldest.after.Magnitude)
+
+            if way > FAR + 3 * speed * (oldest.step - last.step) / RATE {
+                oldest.put = true
+                self.cut = self.cut or oldest.step <= self.moment
+            }
+        }
+    }
+
+    fn put_told(self, step: int, at: CFrame, moves: RivetMoves) {
+        let told = moves.speeds.len()
+        let newest = if self.points.len() > 0 { self.points[self.points.len()].step } else { step }
 
         -- Backwards from its place now. In the step that put it here it had no speed of its own.
         var place = at
@@ -518,7 +552,18 @@ pub struct RivetPath {
         }
 
         self.fresh = math.huge
+        let was = self.place
         self.go(moment, known)
+
+        -- The clock jumped, and nobody moved.
+        if math.abs(moment - self.moment - dt * RATE) > JUMPED {
+            if let was = was {
+                let now = self.place!
+                let off = was.Position + self.speed * dt - now.Position
+                self.ease.add(off, Vector3.zero, turn_between(now, was), Vector3.zero, 0)
+            }
+        }
+
         self.moment = moment
         self.forget(moment)
         self.ease.draw(self.place!, dt)
@@ -552,7 +597,7 @@ fn speed_in(speeds: [Vector3], i: int, put: int, near: int) -> Vector3 {
 -- The moment runs this much faster or slower to come where it belongs: nobody sees it. So many steps
 -- off, it goes there at once.
 let HURRY = 0.05
-let LOST = 30
+let LOST = 8
 
 -- A clock that comes to where it should be so gently that nobody sees it, or at once from far off.
 pub struct RivetEven {
@@ -601,6 +646,7 @@ pub struct RivetMoment {
     -- The lateness of a message that is neither quick nor slow.
     usual: number = 0
     started: bool = false
+    froze: bool = false
     waiting: [int] = []
     late: [number] = []
     came: [number] = []
@@ -615,8 +661,12 @@ pub struct RivetMoment {
         let steps = dt * RATE
         self.time += steps
 
-        -- After a frame that took long its messages waited for us: only the newest says how late they are.
-        if steps > 15 and self.waiting.len() > 0 {
+        -- After a frame that took long its messages waited for us, and they may be here a frame later: only
+        -- the newest says how late they are.
+        self.froze = self.froze or steps > 15
+
+        if self.froze and self.waiting.len() > 0 {
+            self.froze = false
             self.waiting = [self.waiting[self.waiting.len()]]
             self.late = []
             self.came = []

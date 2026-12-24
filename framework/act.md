@@ -258,14 +258,15 @@ What must go back together is one thing. Two cars that crash into each other are
 
 `step(thing, at)` runs 60 times a second for each thing: on the server for all, and on a player's machine for their own. It is the same function on both.
 
-- **It keeps what it changes in its own thing.** Anything else isn't put back when the server disagrees. A `var` of the file is refused by the compiler, since it lives on one side and the step runs on both.
-- **In Studio, `careful` finds the rest.** Each step on a player's machine runs twice from the same start, and stops with an error naming the field that came out different: `math.random()` does that. It can't see three things, so look for them yourself: something kept outside that never changes the thing or its events, such as a count; the machine's clock; and another thing's `near` read straight where `at.seen(other)` was meant.
-- **What it does to others goes under `if at.server`.** On a player's machine, a step that changes another's thing stops with an error in `careful`.
+- **It keeps what it changes in its own thing.** Anything else isn't put back when the server disagrees, so the compiler refuses it, in the step and in each function it calls. It refuses a clock, `math.random()` and an Instance too, which say something else when the step runs again: `at.now()`, `Random(at.tick)` and `at.place(thing)` say the same. A `let`, what a ray meets and a player's `UserId` may be read.
+- **In Studio, `careful` finds what the compiler can't look into:** a function value from elsewhere, a trait's method, a Luau package. Each step on a player's machine runs twice from the same start, and stops with an error naming the field that came out different. Nothing finds another thing's `near` read straight where `at.seen(other)` was meant.
+- **What it does to others goes under `if at.server`.** On a player's machine, a step that changes another's thing stops with an error in `careful`. The player's own things may change one another, since all of them go back together: a walker sets the wheel of the car they lead. Set a value there, don't count one up, which `careful` doesn't see.
 - **It may guess at what the server will decide for its own thing,** such as that a parry staggers it. A wrong guess is put back. What only the server can know goes under `if at.server`.
 - **No chance, clock or Instance in it.** Use `at.now()` for the time.
 - `at.things()`, `at.thing(id)`: the things this side knows, the oldest first on every side.
-- `at.seen(other)`: a copy of another thing as the player's screen showed it when they acted. Judge a hit by it: its `near` and the age of each `Since` are theirs. Change `other`, not the copy. The server's `other` may have died since: test that too, under `at.server`.
+- `at.seen(other)`: a copy of another thing as the player's screen showed it when they acted, by the steps that screen was told of. Judge a hit by it: its `near` and the age of each `Since` are theirs. Change `other`, not the copy. The server's `other` may have died since: test that too, under `at.server`.
 - `at.place(thing)`: where it stood on that screen, to a part of a step, or where the step's own thing stands now. `nil` where `rules.place` gave none. Aim at this, not at a place read from `at.seen(other).near`, which is of a whole step.
+- `at.near(thing)`: its `near` as that screen drew it, a copy between two steps: how far it crouched and leaned when the shot met it.
 - `at.tell(event)`: everybody near hears it once: this player at once, the others from the server. The function given to `screen_of` plays it. The two sides' tellings are one event when they are within half a second and hold the same, places within 4 studs and numbers with a fraction within a tenth.
 
 ## Since
@@ -322,6 +323,9 @@ use rivet.act.{Nothing, ThingKind}
 
 pub struct Post {
     at: CFrame = CFrame()
+
+    -- 0 stands, 1 is down on one knee.
+    crouch: number = 0
 }
 
 fn guard_rules() -> Rules[Post, Nothing, Nothing, Nothing, Nothing] {
@@ -332,6 +336,7 @@ fn guard_rules() -> Rules[Post, Nothing, Nothing, Nothing, Nothing] {
         hands: Nothing(),
         step: |guard, at| {
             guard.near.at = CFrame(math.sin(at.now()) * 20, 3, 0)
+            guard.near.crouch = math.abs(math.sin(at.now() / 4))
         },
         place: |guard| guard.near.at,
         kind: |_| .Person,
@@ -420,9 +425,9 @@ A vehicle is drawn some tenths of a second later than people are, so the server 
 
 | `nearer` | Behind the server, at 100 ms, 20 ms of jitter and 2% lost | Off a strafing player's true way: half of the time, and 95 of 100 |
 |---|---|---|
-| 0 | 171 ms | 0.00 and 0.02 studs |
-| 3 | 121 ms | 0.04 and 0.6 studs |
-| 6 | 71 ms | 0.6 and 2 studs |
+| 0 | 188 ms | 0.00 and 0.02 studs |
+| 3 | 138 ms | 0.04 and 0.6 studs |
+| 6 | 88 ms | 0.6 and 2 studs |
 
 What happens then, with nothing to write:
 
@@ -430,13 +435,32 @@ What happens then, with nothing to write:
 |---|---|
 | It comes near | It is there from the moment it was first told of, already moving |
 | It goes away or is removed | It goes once the screen shows that moment, a vehicle at once. A rider comes and goes with what carries it |
+| `place` gives `nil` | It isn't drawn, and `screen.place` gives `nil`. It comes back without a way between |
+| What carries it is gone | It isn't drawn until it says it is elsewhere, so let the server get everybody out first |
 | It is put somewhere else | It is there in the next frame, and never between. A step of over 2 studs, unlike the one before and after, is one |
 | A message is late or lost | It goes on at its speed, and eases over in a tenth of a second when it was wrong |
 | Nothing comes for longer | After 0.1 s it slows and stands, a vehicle after 0.35 s. More than 12 studs wrong afterwards, it is put right at once; a fast vehicle, more than a quarter of a second's way |
+| A machine or the server stands still | What moved on without it eases over; nobody jumps back |
 | Somebody gets in or out | They ease over from where they were drawn |
 | It dies, shoots, or stops | The state, the event and the place come in one frame |
 
 Give `host` its third function, below: what moves is told 30 times a second, and a lost message holds nothing up.
+
+**A body** needs more than a place: how far somebody crouches, leans and has walked in this very frame. `screen.near(thing)` gives a copy of its `near` between two steps, for your own thing, for others and for cars, and `at.near(thing)` gives the server the same one for the shot:
+
+```rivet
+-- From the feet to the eyes, in studs.
+client fn eyes_of(guard: Thing[Post, Nothing, Nothing, Nothing]) -> number {
+    5 - 2 * guards.near(guard).crouch
+}
+```
+
+Numbers, `Vector3`s and `CFrame`s in it are on their way from one step to the next, and an angle that passes a whole turn goes the short way. A whole number, a text and a case stay until the step that changed them. Where it stands is `screen.place`, which is smoother. With `nearer`, a body is so many steps older than its place: only the place is guessed.
+
+Two things are yours to watch:
+
+- **`place` is worked out from what `near` holds and the step changes.** A place that comes from a `since.age()` moves on without anybody being told, so the others see it stand.
+- **`near` goes whole each time.** A walker with a `CFrame` in it is about 90 bytes, so 2.8 KB a second to each player near enough. A `Vector3` and a number for where they look are 35 bytes less.
 
 ## What changes at every step
 
@@ -449,7 +473,7 @@ client remote fn show_newest(packet: Packet, near: [Near], own: [Own]) {
 }
 ```
 
-Say in `rules.close` when a guess was near enough, `|mine, told| -> bool`, or each rounding sends it back. When it still goes back, `screen.moved = |thing, before| { ... }` gives its `near` as it was, to ease the drawn car over.
+Say in `rules.close` when a guess was near enough, `|mine, told| -> bool`, or each rounding sends it back, and in `rules.close_own` the same of `own`. When it still goes back, `screen.moved = |thing, before| { ... }` gives its `near` as it was, to ease the drawn car over.
 
 ## Rules
 
@@ -465,6 +489,6 @@ The functions `show` and `screen_of`'s last need the game's own types, so each g
 
 - Each player has one screen for each host, and a step runs only for their own things, and for others' vehicles. A pet that a player leads is theirs too: `arena.add(player)` twice.
 - A thing remembers 1 second for `seen`. Someone further behind than that is judged by what they saw 1 second ago. The player's own machine says how far behind it is, and may not say less than before: a cheat can play as somebody a second behind, no more.
-- An error in one thing's step doesn't stop the others'. That thing stands still until its step runs through again.
+- An error in one thing's step doesn't stop the others', nor the screen of its player. That thing stands still until its step runs through again.
 - When the server or a player's machine stands still for half a second or more, that player's hands count again within about a second.
 - It needs no Server Authority, and doesn't use it.

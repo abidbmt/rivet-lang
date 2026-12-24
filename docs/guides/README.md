@@ -19,7 +19,12 @@ Each guide takes one job a Roblox game does, and shows the Rivet for it, start t
 | [Areas and hits](areas.md) | lava, a hill to hold, a ray or a swing that hits a player | `Touched` and `GetPlayerFromCharacter`, ZonePlus, `RaycastParams` by hand |
 | [Lifetimes and cleanup](lifetimes.md) | handlers, timers and parts that end with a round | Maid, Janitor, Trove |
 | [Many things at once](entities.md) | thousands of bullets, motes or enemies | one table per field by hand, pools |
+| [Change a number while you play](tuning.md) | how fast, how far, how hard: tried in the match, and kept in the file | attributes read again everywhere, and copied back by hand |
 | [Testing](testing.md) | tests off Roblox, with players, and on real servers | TestEZ, Jest-Lua, playing in Studio |
 | [Finding a bug](finding-a-bug.md) | from what a player says to a test that shows it, and the fix | `print`, Studio's debugger, the Error Report |
+| [Speed](speed.md) | what a step costs, where the time and the bytes go, and the two changes that help most | the MicroProfiler and `os.clock()`, by hand |
+| [A big game's files](big-games.md) | one job a file, the numbers in one place, rules that know little | ModuleScripts, load order, a `Utils` that grows |
+| [Several places](places.md) | a lobby and its matches, one folder with shared files | a project for each place, and code copied between them |
+| [Working in a team](teams.md) | git, a check on each change, the map in Studio | Team Create, Rojo, Selene and StyLua |
 | [Packages and Luau](packages.md) | code by others, and Luau already in the place | Wally, pesde, Rojo |
 | [Shipping](shipping.md) | your own place, publishing, live errors, profiling | Studio by hand, the Error Report in Luau lines |

@@ -241,7 +241,7 @@ test("a rider comes and goes with the car, however far off its own numbers are")
     }
 
     expect(both > 60 * 3)
-    expect(r.drawn(rider.id) == nil and r.drawn(car.id) == nil)
+    expect(r.shown(rider.id) == nil and r.shown(car.id) == nil)
 }
 
 test("the server judges a car and who sits in it by where her screen drew them") {
@@ -376,7 +376,7 @@ test("people drawn nearer to now: guessed, but without a pop") {
         }
 
         print("{nearer} steps nearer: {string.format("%.0f", behind)} ms behind, half within {string.format("%.3f", quantile(off, 0.5))} studs, 95 of 100 within {string.format("%.2f", quantile(off, 0.95))}, largest pop {string.format("%.2f", pop)}")
-        expect(math.abs(behind - (171 - nearer * 1000 / 60)) < 5)
+        expect(math.abs(behind - (188 - nearer * 1000 / 60)) < 5)
         expect(quantile(off, 0.95) < nearer * 0.45 + 0.1)
         expect(pop < 0.9)
     }

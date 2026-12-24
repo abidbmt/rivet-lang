@@ -1,0 +1,73 @@
+use arena.{screen}
+use blade.{blow_of}
+use fighter.{turned, yaw_to}
+use numbers.{SIGN_NEAR}
+use person.{shown_near}
+
+-- A mark at the edge of sight for each enemy who winds up where the player can't see them, on the side they
+-- come from.
+
+let MOST = 4
+
+client fn arrow() -> Frame {
+    Frame(
+        Size: UDim2(0, 560, 0, 560),
+        AnchorPoint: Vector2(0.5, 0.5),
+        Position: UDim2(0.5, 0, 0.5, 0),
+        BackgroundTransparency: 1,
+        Visible: false,
+    ) {
+        Frame(
+            Name: "Bar",
+            Size: UDim2(0, 120, 0, 8),
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, 0, 0, 0),
+            BackgroundColor3: Color3.fromRGB(255, 255, 255),
+            BorderSizePixel: 0,
+        )
+    }
+}
+
+client let marks = [arrow(), arrow(), arrow(), arrow()]
+
+pub client fn draw_signs() {
+    let me = screen.own() ?? return
+    let camera = workspace.CurrentCamera ?? return
+    let look = yaw_to(camera.CFrame.LookVector)
+    var used = 0
+
+    for foe in screen.things() {
+        let at = screen.place(foe)?.Position ?? continue
+        let near = shown_near(foe)
+        let (blow, _) = blow_of(near) ?? continue
+        let age = near.since.age()
+
+        if used == MOST or near.side == me.near.side or age > blow.wind + blow.live or (at - me.near.at).Magnitude > SIGN_NEAR {
+            continue
+        }
+
+        if math.abs(turned(look, yaw_to(at - camera.CFrame.Position))) < math.rad(46) {
+            continue
+        }
+
+        -- Thicker the nearer the blow is.
+        used += 1
+        let mark = marks[used]
+        mark.Visible = true
+        mark.Rotation = -math.deg(turned(look, yaw_to(at - me.near.at)))
+        mark.Size = UDim2(0, 560, 0, math.lerp(620, 520, math.min(age / blow.wind, 1)))
+    }
+
+    for i in used + 1..MOST {
+        marks[i].Visible = false
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+    let signs = ScreenGui(Name: "Signs", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui)
+
+    for mark in marks {
+        mark.Parent = signs
+    }
+}

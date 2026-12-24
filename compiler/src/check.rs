@@ -162,6 +162,17 @@ pub fn check_names(
     }
     if c.diags.is_empty() {
         c.sides();
+        // A step that keeps something outside what it is given: the mistake
+        // to tell where the name's side is wrong too, since `client let`
+        // would not mend it.
+        let (again, names) = crate::again::check(&c.p, parts);
+        c.diags.retain(|d| {
+            !names.iter().any(|&l| {
+                let name = &c.p.locals[l as usize].name;
+                d.message.starts_with(&format!("`{name}` lives on "))
+            })
+        });
+        c.diags.extend(again);
     }
     // A call its function's first lines surely stop, `every(0)`.
     let stops = crate::opening::check(&c.p);
@@ -3083,6 +3094,8 @@ impl<'a> Checker<'a> {
                         children: None,
                         was: Vec::new(),
                         life: Vec::new(),
+                        again: Vec::new(),
+                        once: Vec::new(),
                         kept_as: None,
                         entity,
                         params,
@@ -3364,6 +3377,7 @@ impl<'a> Checker<'a> {
                         self.in_defaults = false;
                         fields.push((name.text.clone(), t, d));
                         self.leaderboard_attr(sid, attrs, t, Some(*ty), name);
+                        self.again_attr(sid, attrs, t, name);
                         if let Some(u) = until
                             && self.field_until(sid, name, u)
                         {
@@ -3604,6 +3618,8 @@ impl<'a> Checker<'a> {
             children: Some(class),
             was: Vec::new(),
             life: Vec::new(),
+            again: Vec::new(),
+            once: Vec::new(),
             kept_as: None,
             entity: None,
             params: Vec::new(),
@@ -3649,6 +3665,8 @@ impl<'a> Checker<'a> {
             children: None,
             was: vec![None, None],
             life: Vec::new(),
+            again: Vec::new(),
+            once: Vec::new(),
             kept_as: None,
             entity: None,
             params: Vec::new(),
@@ -5469,7 +5487,7 @@ impl<'a> Checker<'a> {
     fn was(&mut self, attrs: &[tree::Attr]) -> Option<(String, Span)> {
         let mut found = None;
         for a in attrs {
-            if a.name.text == "leaderboard" {
+            if matches!(a.name.text.as_str(), "leaderboard" | "again" | "once") {
                 continue;
             }
             if a.name.text != "was" {
@@ -5836,6 +5854,46 @@ impl<'a> Checker<'a> {
             return false;
         }
         true
+    }
+
+    /// `@again` before a field that holds a function the struct's owner runs
+    /// again after going back, and `@once` before a bool that is true where
+    /// it never runs again (`crate::again`).
+    fn again_attr(&mut self, sid: StructId, attrs: &[tree::Attr], ty: TypeId, name: &tree::Name) {
+        for a in attrs {
+            let again = match a.name.text.as_str() {
+                "again" => true,
+                "once" => false,
+                _ => continue,
+            };
+            let held = self.p.types.strip_optional(ty);
+            let (fits, msg, help) = if again {
+                (
+                    matches!(self.p.types.get(held), Ty::Fn(..) | Ty::Error),
+                    "`@again` goes before a field that holds a function",
+                    "`@again step: fn(Car)`: what is given to it may change only what it is given, since it runs again after going back",
+                )
+            } else {
+                (
+                    held == ty && matches!(self.p.types.get(ty), Ty::Bool | Ty::Error),
+                    "`@once` goes before a bool",
+                    "`@once server: bool`: under `if at.server`, a function that `@again` marks never runs again",
+                )
+            };
+            if !fits {
+                self.diags
+                    .push(Diagnostic::new(a.span, msg.to_string()).help(help));
+                continue;
+            }
+            if a.args.is_some() {
+                let msg = format!("`@{}` takes no values", a.name.text);
+                self.error(a.span, msg);
+                continue;
+            }
+            let def = &mut self.p.structs[sid as usize];
+            let list = if again { &mut def.again } else { &mut def.once };
+            list.push(name.text.clone());
+        }
     }
 
     /// `@leaderboard` before a field or a method of a saved or player
@@ -6592,36 +6650,27 @@ impl<'a> Checker<'a> {
 
     /// Whether the server can send a value of this type to a client, which
     /// takes it as the server's: Roblox copies lists and string-keyed tables.
-    fn sendable_to_client(&self, ty: TypeId, seen: &mut Vec<TypeId>) -> bool {
-        match self.p.types.get(self.p.types.base(ty)) {
-            Ty::List(t) | Ty::Optional(t) => self.sendable_to_client(*t, seen),
+    fn sendable_to_client(&mut self, ty: TypeId, seen: &mut Vec<TypeId>) -> bool {
+        match *self.p.types.get(self.p.types.base(ty)) {
+            Ty::List(t) | Ty::Optional(t) => self.sendable_to_client(t, seen),
             Ty::Map(k, v) => {
-                let key = match self.p.types.get(*k) {
+                let key = match self.p.types.get(k) {
                     Ty::String => true,
                     Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
                     _ => false,
                 };
-                key && self.sendable_to_client(*v, seen)
+                key && self.sendable_to_client(v, seen)
             }
-            Ty::Struct(..) | Ty::OwnEnum(..) if seen.contains(&ty) => false,
-            Ty::Struct(s, _) if self.p.structs[*s as usize].per_player => false,
-            Ty::Struct(s, _) if self.p.structs[*s as usize].value => false,
-            Ty::Struct(s, _) => {
-                seen.push(ty);
-                let ok = self.p.structs[*s as usize]
-                    .fields
-                    .iter()
-                    .all(|(_, t, _)| self.sendable_to_client(*t, seen));
-                seen.pop();
-                ok
+            Ty::Struct(s, _)
+                if self.p.structs[s as usize].per_player || self.p.structs[s as usize].value =>
+            {
+                false
             }
-            Ty::OwnEnum(e, _) => {
+            Ty::Struct(..) | Ty::OwnEnum(..) if self.holds_itself(ty, seen) => false,
+            Ty::Struct(..) | Ty::OwnEnum(..) => {
                 seen.push(ty);
-                let ok = self.p.enums[*e as usize]
-                    .cases
-                    .iter()
-                    .flat_map(|c| c.fields.iter())
-                    .all(|(_, t)| self.sendable_to_client(*t, seen));
+                let held = self.p.held(ty);
+                let ok = held.iter().all(|&t| self.sendable_to_client(t, seen));
                 seen.pop();
                 ok
             }
@@ -6629,38 +6678,46 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// Whether a type found inside those `seen` goes on for ever: it is one
+    /// of them, or a generic one that holds itself with another type each
+    /// time, `struct Node[T] { next: Node[[T]]? }`.
+    fn holds_itself(&self, ty: TypeId, seen: &[TypeId]) -> bool {
+        let generic = |t: TypeId| match self.p.types.get(t) {
+            Ty::Struct(_, args) | Ty::OwnEnum(_, args) => !args.is_empty(),
+            _ => false,
+        };
+        seen.contains(&ty) || seen.iter().filter(|&&t| generic(t)).count() > 12
+    }
+
     /// A case in a remote's answer with a value that may be `nil`, which
     /// Roblox's copy of the case's list would cut short: the answer goes as
     /// it is, not packed as a remote's values are.
-    fn cut_reply(&self, ty: TypeId, seen: &mut Vec<TypeId>) -> Option<String> {
-        match self.p.types.get(ty) {
-            Ty::List(t) | Ty::Optional(t) => self.cut_reply(*t, seen),
-            Ty::Map(k, v) => self
-                .cut_reply(*k, seen)
-                .or_else(|| self.cut_reply(*v, seen)),
-            Ty::Struct(..) | Ty::OwnEnum(..) if seen.contains(&ty) => None,
-            Ty::Struct(s, _) => {
+    fn cut_reply(&mut self, ty: TypeId, seen: &mut Vec<TypeId>) -> Option<String> {
+        match *self.p.types.get(ty) {
+            Ty::List(t) | Ty::Optional(t) => self.cut_reply(t, seen),
+            Ty::Map(k, v) => self.cut_reply(k, seen).or_else(|| self.cut_reply(v, seen)),
+            Ty::Struct(..) | Ty::OwnEnum(..) if self.holds_itself(ty, seen) => None,
+            Ty::Struct(..) => {
                 seen.push(ty);
-                let found = self.p.structs[*s as usize]
-                    .fields
-                    .iter()
-                    .find_map(|(_, t, _)| self.cut_reply(*t, seen));
+                let held = self.p.held(ty);
+                let found = held.iter().find_map(|&t| self.cut_reply(t, seen));
                 seen.pop();
                 found
             }
             Ty::OwnEnum(e, _) => {
                 seen.push(ty);
-                let def = &self.p.enums[*e as usize];
-                let found = def.cases.iter().find_map(|c| {
-                    if c.fields
-                        .iter()
-                        .any(|f| matches!(self.p.types.get(f.1), Ty::Optional(_)))
-                    {
-                        Some(format!("{}.{}", def.name, c.name))
-                    } else {
-                        c.fields.iter().find_map(|f| self.cut_reply(f.1, seen))
-                    }
+                let held = self.p.held(ty);
+                let def = &self.p.enums[e as usize];
+                let mut values = held.iter();
+                let cut = def.cases.iter().find(|c| {
+                    // All of the case's values are passed over, found or not.
+                    let own = values.by_ref().take(c.fields.len());
+                    own.filter(|&&t| self.p.types.is_optional(t)).count() > 0
                 });
+                let found = match cut {
+                    Some(c) => Some(format!("{}.{}", def.name, c.name)),
+                    None => held.iter().find_map(|&t| self.cut_reply(t, seen)),
+                };
                 seen.pop();
                 found
             }
@@ -6670,31 +6727,18 @@ impl<'a> Checker<'a> {
 
     /// Why a client can't send a value of this type to the server, which
     /// checks all of it by its type before the remote runs; `None` if it can.
-    fn unsendable_from_client(&self, ty: TypeId, seen: &mut Vec<TypeId>) -> Option<String> {
+    fn unsendable_from_client(&mut self, ty: TypeId, seen: &mut Vec<TypeId>) -> Option<String> {
         let other = || "a client sends values the server can check by their type".to_string();
-        match self.p.types.get(self.p.types.base(ty)) {
+        match *self.p.types.get(self.p.types.base(ty)) {
             Ty::Entity(_) => Some(
                 "an entity's handle means nothing on the other side: send what it holds".into(),
             ),
-            Ty::OwnEnum(e, _) => {
-                if seen.contains(&ty) {
-                    return Some(other());
-                }
-                seen.push(ty);
-                let why = self.p.enums[*e as usize]
-                    .cases
-                    .iter()
-                    .flat_map(|c| c.fields.iter())
-                    .find_map(|(_, t)| self.unsendable_from_client(*t, seen));
-                seen.pop();
-                why
-            }
             Ty::Rich => Some(
                 "a player's text is a `string`: the server can't trust a client's tags, so it puts the text into a `Rich` where it is shown, `\"<b>{name}</b>\"`".into(),
             ),
-            Ty::List(t) | Ty::Optional(t) => self.unsendable_from_client(*t, seen),
+            Ty::List(t) | Ty::Optional(t) => self.unsendable_from_client(t, seen),
             Ty::Map(k, v) => {
-                let key = match self.p.types.get(*k) {
+                let key = match self.p.types.get(k) {
                     Ty::String => true,
                     Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
                     _ => false,
@@ -6702,25 +6746,21 @@ impl<'a> Checker<'a> {
                 if !key {
                     return Some("a map a client sends is keyed by strings, or by an enum whose cases hold nothing".into());
                 }
-                self.unsendable_from_client(*v, seen)
+                self.unsendable_from_client(v, seen)
             }
-            Ty::Struct(s, _) => {
-                let def = &self.p.structs[*s as usize];
-                if def.saved || def.per_player {
-                    let what = if def.saved { "saved" } else { "a player's own" };
-                    return Some(format!(
-                        "`{}` is {what}, so only the server makes one: send the values it should change",
-                        def.name
-                    ));
-                }
-                if seen.contains(&ty) {
-                    return Some(other());
-                }
+            Ty::Struct(s, _) if self.p.structs[s as usize].saved || self.p.structs[s as usize].per_player => {
+                let def = &self.p.structs[s as usize];
+                let what = if def.saved { "saved" } else { "a player's own" };
+                Some(format!(
+                    "`{}` is {what}, so only the server makes one: send the values it should change",
+                    def.name
+                ))
+            }
+            Ty::Struct(..) | Ty::OwnEnum(..) if self.holds_itself(ty, seen) => Some(other()),
+            Ty::Struct(..) | Ty::OwnEnum(..) => {
                 seen.push(ty);
-                let why = def
-                    .fields
-                    .iter()
-                    .find_map(|(_, t, _)| self.unsendable_from_client(*t, seen));
+                let held = self.p.held(ty);
+                let why = held.iter().find_map(|&t| self.unsendable_from_client(t, seen));
                 seen.pop();
                 why
             }
@@ -10827,6 +10867,7 @@ impl<'a> Checker<'a> {
             return self.p.add(x.kind, x.ty, x.span);
         }
         self.saw(id);
+        self.names.wanted(self.tree.expr(id).span, hint);
         if let Some(q) = self.opt_below(id) {
             let span = self.tree.expr(id).span;
             return self.opt_chain(id, q, hint, span);

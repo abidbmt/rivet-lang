@@ -1409,6 +1409,24 @@ fn step(
 }
 ```
 
+### A function a library runs again
+
+For who writes such a library: `@again` before the field that holds a game's function, and `@once` before the bool that is true where it never runs again. The compiler then refuses a function that changes what isn't put back. [Functions that run again](../language.md#functions-that-run-again)
+
+```rivet,new
+struct Turn {
+    @once
+    server: bool
+
+    tick: int
+}
+
+struct Replay[T] {
+    @again
+    step: fn(T, Turn)
+}
+```
+
 ### Luau already in the place
 
 Its own types are read, so a wrong call is an error. [Luau already in the place](guides/packages.md#luau-already-in-the-place)

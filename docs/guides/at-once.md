@@ -254,7 +254,7 @@ end)
 
 ## The usual slip
 
-A step runs on both sides and may run again, so it keeps what it changes in its own thing, never in a `var` of the file. The compiler refuses this one, since the `var` is on the server and the step runs on the client too:
+A step runs on both sides and may run again, so it keeps what it changes in its own thing. A `var` of the file isn't put back when the server disagrees, and the compiler refuses it:
 
 ```rivet,fails
 use rivet.act.{screen_of, Nothing, Press, Rules, Since, Step, Thing}
@@ -307,19 +307,29 @@ client let screen = screen_of(rules(), Players.LocalPlayer!, |sound| {
 ```
 
 ```text
-main.rivet:32:9: error[side]: `dashes` lives on the server, and this runs on the client
+main.rivet:32:9: error[again]: `step` can go back and run this again, and `dashes` doesn't go back with it
   32 |         dashes += 1
-     |         ^^^^^^
-    help: give the client its own with `client let`, or send it in a client remote
+     |         ^^^^^^^^^^^
+    help: keep it in `runner`, which does
 ```
 
-A `client var` is refused too, on the server. `math.random()` gets past the compiler, and would give each side its own number. So in Studio each step on a player's machine runs twice from the same start, and stops when the two come out different. For a dash with a random `speed` in `Near`:
+It refuses the rest of what would come out different the second time, and says what to write:
+
+| In a step | Write |
+|---|---|
+| `os.clock()`, `Moment.now()` | `at.now()`, or a `Since` |
+| `math.random()` | `Random(at.tick).NextNumber()` |
+| `runner.player?.Character` | `at.place(runner)`, or a value the server put in `kept` or `near` |
+| a sound, a remote, a new Part | `at.tell(...)`, and make it where the screen hears it |
+| what only the server does: damage, a coin | the same line, under `if at.server` |
+
+The compiler can't look into a function value the step gets from elsewhere, such as one kept in a struct, nor into a Luau package. So in Studio and in `rivet test` each step on a player's machine also runs twice from the same start, and stops when the two come out different:
 
 ```text
 a step run twice from the same start gave another `near.speed`: it reads or changes something outside its thing, which isn't put back when the server disagrees
 ```
 
-Put a value the step changes in `Near`, and let the server roll the dice outside the step. For the time, use `at.now()`, never `os.clock()`: the check misses a clock, since both runs read almost the same time. `rivet test` checks this too.
+One slip neither finds: another thing's `near` read straight, where `at.seen(other).near` was meant, what the player saw when they acted.
 
 ## Test it with a slow connection
 

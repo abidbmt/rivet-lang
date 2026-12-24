@@ -9,6 +9,8 @@
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::optimize::Level;
@@ -84,8 +86,8 @@ fn step(dir: &Path, level: Level) -> (String, Result<project::Built, String>) {
 }
 
 /// The program's tests, run off Roblox: a line when all pass, the report
-/// when one fails, nothing when there are none.
-fn tests(dir: &Path, level: Level, luau: &Path) -> String {
+/// when one fails, nothing when there are none, or once `stop` is set.
+fn tests(dir: &Path, level: Level, luau: &Path, stop: &AtomicBool) -> String {
     let file = match project::load(dir) {
         Ok(f) => f,
         Err(e) => return e,
@@ -96,8 +98,9 @@ fn tests(dir: &Path, level: Level, luau: &Path) -> String {
         Err(d) => return crate::diag::render_all(&d, &file),
     };
     let off = match &plan.off {
-        Some(module) => match crate::tests::run(module, luau) {
+        Some(module) => match crate::tests::run_until(module, luau, stop) {
             Ok(o) => o,
+            Err(_) if stop.load(Ordering::Relaxed) => return String::new(),
             Err(e) => return format!("tests not run: {e}\n"),
         },
         None => Vec::new(),
@@ -115,22 +118,61 @@ fn tests(dir: &Path, level: Level, luau: &Path) -> String {
     }
 }
 
-/// Gives a build to the plugin: the build, or its errors.
-fn send(server: &Option<sync::Server>, dir: &Path, outcome: &Result<project::Built, String>) {
+/// For tests that nothing ends early.
+static NEVER: AtomicBool = AtomicBool::new(false);
+
+/// How long the tests wait after a build that brings only what the panel in
+/// Studio turned: they shouldn't run beside a match whose numbers are still
+/// being tried.
+const TURNING: Duration = Duration::from_secs(3);
+
+/// The tests of what was just built, beside the watching, so the next save
+/// is built at once: setting what this gives ends them, unprinted.
+fn tests_beside(dirs: Vec<PathBuf>, level: Level, luau: &Path, wait: Duration) -> Arc<AtomicBool> {
+    let stop = Arc::new(AtomicBool::new(false));
+    let (luau, stopped) = (luau.to_path_buf(), stop.clone());
+    std::thread::spawn(move || {
+        let until = Instant::now() + wait;
+        while Instant::now() < until && !stopped.load(Ordering::Relaxed) {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        for dir in dirs {
+            if stopped.load(Ordering::Relaxed) {
+                return;
+            }
+            let said = tests(&dir, level, &luau, &stopped);
+            if !stopped.load(Ordering::Relaxed) {
+                print!("{said}");
+                let _ = std::io::stdout().flush();
+            }
+        }
+    });
+    stop
+}
+
+/// Gives a build to the plugin: the build, or its errors. Says whether it
+/// brings only what the panel turned.
+fn send(
+    server: &Option<sync::Server>,
+    dir: &Path,
+    outcome: &Result<project::Built, String>,
+) -> bool {
     let Some(server) = server else {
-        return;
+        return false;
     };
     let result = match outcome {
-        Ok(built) => project::place_settings(dir)
-            .and_then(|authority| server.built(&built.layout, authority)),
+        Ok(built) => {
+            project::place_settings(dir).and_then(|authority| server.built(built, authority))
+        }
         Err(e) => {
             server.failed(e);
-            Ok(())
+            Ok(false)
         }
     };
-    if let Err(e) = result {
+    result.unwrap_or_else(|e| {
         println!("not sent to Studio: {e}");
-    }
+        false
+    })
 }
 
 /// A path as a person types it: Windows' canonical paths start with `\\?\`.
@@ -208,7 +250,7 @@ fn plugin(dir: &Path, level: Level, luau: &Path) -> ! {
             install(&outcome)
         );
         if outcome.is_ok() {
-            let _ = write!(stdout, "{}", tests(dir, level, luau));
+            let _ = write!(stdout, "{}", tests(dir, level, luau, &NEVER));
         }
         if first {
             let _ = writeln!(
@@ -279,33 +321,36 @@ pub fn run_with(dir: &Path, level: Level, luau: &Path, play: bool) -> ! {
     let mut seen = snapshot(&root);
     for (i, watched) in places.iter().enumerate() {
         let dir = watched.dir.as_path();
-        let (text, outcome) = step(dir, level);
-        send(&watched.server, dir, &outcome);
-        let _ = write!(stdout, "{text}");
-        if outcome.is_ok() {
-            let _ = write!(stdout, "{}", tests(dir, level, luau));
-        }
-        let build = outcome
-            .as_ref()
-            .map(|b| b.build.clone())
-            .unwrap_or_else(|_| dir.join("build"));
+        // The game's place first, when it has none: it is written with the
+        // game's own build, and Studio's is the one build/ keeps, whose line
+        // maps name the lines of what Studio runs.
+        let build = dir.join("build");
         let place = project::PLACE_FILES[..2]
             .iter()
             .map(|f| build.join(f))
             .find(|p| p.exists());
-        let place = match place {
-            Some(p) => Some(p),
-            None if outcome.is_ok() => match project::place(dir, level, None, false) {
-                Ok(made) => {
-                    println!("made {}", shown(&made.place));
-                    Some(made.place)
-                }
-                Err(e) => {
-                    println!("no place made: {e}");
-                    None
-                }
-            },
-            None => None,
+        let made = match &place {
+            Some(_) => None,
+            None => Some(project::place(dir, level, None, false)),
+        };
+        let (text, outcome) = step(dir, level);
+        send(&watched.server, dir, &outcome);
+        let _ = write!(stdout, "{text}");
+        if outcome.is_ok() {
+            let _ = write!(stdout, "{}", tests(dir, level, luau, &NEVER));
+        }
+        let place = match made {
+            None => place,
+            // The build above has said why.
+            Some(_) if outcome.is_err() => None,
+            Some(Ok(made)) => {
+                println!("made {}", shown(&made.place));
+                Some(made.place)
+            }
+            Some(Err(e)) => {
+                println!("no place made: {e}");
+                None
+            }
         };
         if let Some(server) = &watched.server {
             let open = place
@@ -346,20 +391,27 @@ pub fn run_with(dir: &Path, level: Level, luau: &Path, play: bool) -> ! {
     }
     let _ = writeln!(stdout, "watching {} (Ctrl+C stops)", root.display());
     let _ = stdout.flush();
+    let mut testing: Option<Arc<AtomicBool>> = None;
     loop {
         next_save(&mut seen, &root);
+        if let Some(stop) = testing.take() {
+            stop.store(true, Ordering::Relaxed);
+        }
         let _ = writeln!(stdout);
+        let mut quiet = true;
+        let mut good = Vec::new();
         for watched in &places {
             let dir = watched.dir.as_path();
             let (text, outcome) = step(dir, level);
             // The build is the plugin's before the line saying so is printed.
-            send(&watched.server, dir, &outcome);
+            quiet &= send(&watched.server, dir, &outcome);
             let _ = write!(stdout, "{text}");
             let _ = stdout.flush();
             if outcome.is_ok() {
-                let _ = write!(stdout, "{}", tests(dir, level, luau));
+                good.push(dir.to_path_buf());
             }
-            let _ = stdout.flush();
         }
+        let wait = if quiet { TURNING } else { Duration::ZERO };
+        testing = Some(tests_beside(good, level, luau, wait));
     }
 }
