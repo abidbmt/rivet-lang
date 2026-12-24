@@ -11003,7 +11003,11 @@ impl Writer<'_> {
             Some((param, body)) => {
                 let pn = self.names[param as usize].clone();
                 self.line(&format!("local {pn} = {l}[{i}]"));
+                let slot = self.handle_slot(param, &[], Some(body), false);
                 self.written_there(body, |c| format!("if {c} then"));
+                if slot {
+                    self.drop_handle(param);
+                }
                 pn
             }
             None => {
@@ -11274,7 +11278,8 @@ impl Writer<'_> {
             }),
         };
         match walked {
-            Some((_, body)) => {
+            Some((param, body)) => {
+                let slot = self.handle_slot(param, &body.stmts, body.tail, false);
                 let long = !body.stmts.is_empty() || body.tail.is_some_and(|t| self.needs_stmts(t));
                 if long {
                     // What was worked out before the loop may change in it.
@@ -11288,6 +11293,9 @@ impl Writer<'_> {
                     _ => self.loop_block(&body, &Tail::Item),
                 }
                 self.walk = outer;
+                if slot {
+                    self.drop_handle(param);
+                }
                 if long {
                     self.kept.clear();
                 }
