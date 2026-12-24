@@ -248,16 +248,34 @@ fn stand_out(player: Player) {
         .filter(|spot| field.seen(kept.home + head, spot + chest, spot + head) != nil)
 
     let spot = spots.find(alone) ?? spots.find(|_| true) ?? return
-    start(man)
     start(bot.man)
     bot.alive = false
     man.near.body.at = spot
+    man.near.body.velocity = Vector3.zero
+}
+
+-- They stand out again before another bot, with the wounds they have, until one has shot them.
+fn shot_soon(player: Player) {
+    let man = arena.of(player).find(|_| true) ?? return
+    start(man)
+
+    for _ in 1..12 {
+        stand_out(player)
+
+        for _ in 1..20 {
+            await task.wait(0.25)
+
+            if fallen(man.near) {
+                return
+            }
+        }
+    }
 }
 
 @limit(per_second: 1)
 server remote fn fall(player: Player) {
     if RunService.IsStudio() {
-        stand_out(player)
+        spawn { await shot_soon(player) }
     }
 }
 
@@ -996,6 +1014,25 @@ fn what_shows(player: Player) -> Shows {
     showed!
 }
 
+test("the key that brings a death does so within seconds, wherever the fight is") {
+    let ana = await join("Ana")
+    await task.wait(1.5)
+    let hers = arena.of(ana)[1]
+    let took: [number] = []
+
+    for _ in 1..6 {
+        let from = os.clock()
+        await shot_soon(ana)
+        expect(fallen(hers.near))
+        took.push(os.clock() - from)
+        await task.wait(12)
+    }
+
+    took.sort(|a, b| a < b)
+    print("fallen after {took}")
+    expect(took[3] < 6 and took[6] < 20)
+}
+
 test("who dies sees it again with both pairs of eyes, and any key brings them back") {
     -- Where everybody's eyes were, by step.
     let eyes: [int: [int: CFrame]] = [:]
@@ -1011,13 +1048,7 @@ test("who dies sees it again with both pairs of eyes, and any key brings them ba
     let ana = await join("Ana")
     await task.wait(1.5)
     let hers = arena.of(ana)[1]
-
-    stand_out(ana)
-
-    while not fallen(hers.near) {
-        await task.wait(0.1)
-    }
-
+    await shot_soon(ana)
     await task.wait(1)
     let death = deaths[deaths.len()]
     print(death)
