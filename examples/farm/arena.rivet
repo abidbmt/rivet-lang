@@ -22,8 +22,13 @@ pub struct Work {
 }
 
 fn step(field: Field, man: Soldier, at: Now, work: Work) {
-    work.fly(man, at)
+    act(field, man, at, work)
 
+    -- A bullet flies in the step it is fired in, as it does on the shooter's screen.
+    work.fly(man, at)
+}
+
+fn act(field: Field, man: Soldier, at: Now, work: Work) {
     if at.server and fallen(man.near) and man.near.since.age() > 4 and at.tick >= man.kept().watches {
         start(man)
         return
