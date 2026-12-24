@@ -1,0 +1,11 @@
+fn tagged(text: string) -> bool {
+    string.find(text, "#", 1, true) != nil
+}
+
+fn untagged(text: string) -> bool {
+    nil == string.find(text, "#", 1, true)
+}
+
+print(tagged("ore#3"))
+print(tagged("ore"))
+print(untagged("ore"))

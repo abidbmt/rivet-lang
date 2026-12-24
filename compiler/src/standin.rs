@@ -179,7 +179,7 @@ pub fn task_file(module: &crate::luau::Luau, i: usize, sides: Option<&Sides>) ->
             if module.beside.is_empty() {
                 "nil"
             } else {
-                "require(\"./packages\")"
+                "require(\"./side_packages\")"
             },
         ),
     };
@@ -248,7 +248,7 @@ fn client_file(client: &crate::luau::Luau) -> String {
 }
 
 /// The game's Luau packages for the players' sides: each file a function of
-/// its `require`, and `packages.luau`, which gives a side its own copy of
+/// its `require`, and `side_packages.luau`, which gives a side its own copy of
 /// each module it asks for, since Luau's own `require` gives everyone one.
 fn side_packages(beside: &[(String, String)]) -> Vec<(String, String)> {
     let mut out = Vec::new();
@@ -274,7 +274,9 @@ fn side_packages(beside: &[(String, String)]) -> Vec<(String, String)> {
         list.push_str(&format!("\t[\"{path}\"] = \"./side/{n}\",\n"));
     }
     out.push((
-        "packages.luau".into(),
+        // Not `packages.luau`: on Windows and macOS that is the folder
+        // `Packages` too, and Luau's `require` can't tell which is meant.
+        "side_packages.luau".into(),
         format!("local files = {{\n{list}}}\n{SIDE_REQUIRE}"),
     ));
     out

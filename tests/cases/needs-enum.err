@@ -1,0 +1,17 @@
+needs-enum.rivet:20:13: error[needs-type]: `.Weapon` needs to know its enum here
+  20 | let gear = [.Weapon: Stack(item: .Stick)]
+     |             ^^^^^^^
+    help: give the map its type, `[Slot: Stack]`, or write the key whole, `Slot.Weapon`
+needs-enum.rivet:21:13: error[needs-type]: `.Armor` needs to know its enum here
+  21 | let worn = [.Armor: 1, .Weapon: 2]
+     |             ^^^^^^
+    help: give the map its type, `[Slot: int]`, or write the key whole, `Slot.Armor`
+needs-enum.rivet:22:14: error[needs-type]: `.Neon` needs to know its enum here: write it whole, `Enum.Material.Neon`
+  22 | let ground = .Neon
+     |              ^^^^^
+needs-enum.rivet:23:11: error[needs-type]: `.Struck` needs to know its enum here: write it whole, `Hit.Struck(...)`
+  23 | let hit = .Struck(3)
+     |           ^^^^^^^^^^
+needs-enum.rivet:24:12: error[needs-type]: `.Nowhere` needs to know its enum here: write its enum's name before it, as in `Goal.Nowhere`
+  24 | let lost = .Nowhere
+     |            ^^^^^^^^
