@@ -40,7 +40,7 @@ python3 tools/random/run.py --check                     # the 120 programs `carg
 | `tree.py` | The tree a program is made of. |
 | `run.py` | Runs them, side by side, and reports. |
 
-To cover a new form of Rivet, add a line for it to the list of its type in `Maker`, or a function that uses it to `COMMON`. Then run a minute: the end of the report counts the programs Rivet refused, by error, which shows a form written wrong.
+To cover a new form of Rivet, add a line for it to the list of its type in `Maker`, or a function that uses it to `COMMON`. Then run a minute: the end of the report counts the programs Rivet refused, by error, which shows a form written wrong. More than one in twenty refused fails the run, a pull request's too: a form that Rivet dropped is still written here.
 
 What it can't write yet, so nothing here has looked for a bug in it:
 

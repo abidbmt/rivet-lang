@@ -10,53 +10,26 @@ use voice.{real_players, speak}
 -- The evening played by a script, for its tests.
 
 -- What a player's own machine holds of orders, marks and reports: read there, not on the server.
-client remote fn ask_paper() {
+client remote fn paper_here() -> string {
     let paper = Mine.mine.paper
-    say_paper("{paper.role} {paper.orders.len()} {paper.marks.len()} {paper.reports.len()}")
+    "{paper.role} {paper.orders.len()} {paper.marks.len()} {paper.reports.len()}"
 }
 
-player struct Heard {
-    text: string = "nothing"
-}
-
-server remote fn say_paper(player: Player, text: string) {
-    if let heard = Heard.of(player) {
-        heard.text = text
-    }
-}
-
-fn paper_of(player: Player) -> string {
-    ask_paper(player)
+test fn paper_of(player: Player) -> string {
     await task.wait(0.5)
-    Heard.of(player)?.text ?? "gone"
+    await paper_here(player)
 }
 
--- The screens a player sees.
-var on_screen: [string] = []
-
-server remote fn tell_screens(player: Player, names: [string]) {
-    on_screen = names
+-- Whether a screen of this name shows on the player's.
+client remote fn has_screen(name: string) -> bool {
+    let gui = Players.LocalPlayer?.FindFirstChildOfClass("PlayerGui") ?? return false
+    let screen = gui.FindFirstChild(name) as? ScreenGui ?? return false
+    screen.Enabled
 }
 
-client remote fn ask_screens() {
-    let gui = Players.LocalPlayer?.FindFirstChildOfClass("PlayerGui") ?? return
-    let shown: [string] = []
-
-    for part in gui.GetChildren() {
-        let screen = part as? ScreenGui ?? continue
-
-        if screen.Enabled {
-            shown.push(screen.Name)
-        }
-    }
-
-    tell_screens(shown)
-}
-
-fn sees(player: Player, name: string) -> bool {
-    ask_screens(player)
+test fn sees(player: Player, name: string) -> bool {
     await task.wait(0.3)
-    on_screen.contains(name)
+    await has_screen(player, name)
 }
 
 fn metres(x: number, z: number) -> Vector3 {

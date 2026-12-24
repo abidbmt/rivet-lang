@@ -266,7 +266,7 @@ pub fn walk_feet(feet: Feet, body: Stance, field: Field, dt: number) {
     feet.throws -= dt
     feet.flies = if feet.left.step >= 0 and feet.right.step >= 0 { feet.flies + dt } else { 0 }
 
-    if feet.known {
+    if feet.known and dt > 0 {
         feet.gains = feet.gains.Lerp((flat - feet.way) / dt, 1 - math.exp(-30 * dt))
     }
 

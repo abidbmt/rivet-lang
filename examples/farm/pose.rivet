@@ -355,6 +355,19 @@ pub struct Drawn {
     late: number = 0
     at: Vector3 = Vector3.zero
     moved: Vector3 = Vector3.zero
+
+    -- Whether all that the next frame goes on from are numbers. One that is none would stay, and spread.
+    fn is_sound(self) -> bool {
+        let feet = self.feet
+        var all = feet.hips + feet.turning + feet.walks + feet.ahead + self.height + self.rises + self.gives
+        let turns = feet.way + feet.gains + feet.under + self.carry.at + self.carry.speed + self.kick.at + self.kick.speed + self.hit.at + self.hit.speed
+
+        for foot in [feet.left, feet.right] {
+            all += foot.step + foot.remains + foot.pitch + foot.lift + foot.heel + foot.kneels + foot.print.X + foot.print.Y + foot.print.LookVector.X + foot.knee.X
+        }
+
+        math.isfinite(all + turns.X + turns.Y + turns.Z)
+    }
 }
 
 fn does(near: Near) -> string {
@@ -555,12 +568,15 @@ pub fn draw_body(figure: Drawn, body: Stance, field: Field, dt: number) -> Pose 
         return lie(figure, body, field, way, dt)
     }
 
-    if figure.fall != nil {
-        -- A new life.
+    -- A new life begins from nothing, and so does one whose numbers are none.
+    if figure.fall != nil or not figure.is_sound() {
         figure.fall = nil
         figure.feet = Feet()
         figure.known = false
         figure.changed = 1
+        figure.gives = 0
+        figure.kick = Spring()
+        figure.hit = Spring()
     }
 
     let goals = figure.goals
