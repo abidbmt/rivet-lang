@@ -99,7 +99,7 @@ pub struct Gun {
     behind_lens: number = 0.74
 
     -- Across the chest, to run and to climb.
-    low_turn: Vector3 = Vector3(45, 36, -10)
+    low_turn: Vector3 = Vector3(40, 35, -9)
     low_move: Vector3 = Vector3(0.65, -1.35, -0.85)
 
     -- Held up across the chest, where a wall leaves no room for it.
