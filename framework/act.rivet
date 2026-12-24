@@ -2518,13 +2518,16 @@ pub struct Screen[N, O, K, H, E] {
 
         -- What the clock was changed by since those hands counts for what they say, and so does what is on
         -- its way: else a machine that stands still while its clock is held back stays late for seconds.
-        let since = self.turned - (self.turns[tick + margin] ?? return)
+        let since = self.turned - (self.turns[math.min(tick + margin, self.at.tick)] ?? return)
         let now = margin + since
         let soon = math.floor(now + self.add + 0.5)
         self.least = math.min(self.least, soon - math.max(math.ceil(self.stride - 0.1) - 2, 0))
         self.margins += 1
         self.early = if let early = self.early { early + (now - early) / 20 } else { now }
         var by = 0
+
+        -- The first ones run far ahead, and nobody goes fast yet.
+        let slowly = if self.settled { HOLD_BACK } else { CATCH_UP * 2 }
 
         if self.least < 2 {
             by = 3 - self.least
@@ -2544,7 +2547,7 @@ pub struct Screen[N, O, K, H, E] {
             -- Hands that came too late were lost: at once. Else over many frames, since at 700 km/h a whole
             -- step is 11 studs.
             self.at_once = self.add > MOST_SLOWLY
-            self.pace = if self.add > 3 { CATCH_UP * 2 } else if self.add > 0 { CATCH_UP } else { HOLD_BACK }
+            self.pace = if self.add > 3 { CATCH_UP * 2 } else if self.add > 0 { CATCH_UP } else { slowly }
 
             if self.at_once {
                 self.first = self.at.tick + math.floor(self.add)
