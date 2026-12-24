@@ -7,7 +7,7 @@
     python3 tools/random/run.py --programs 1 --seed 7010    one program again
     python3 tools/random/run.py --off await,defer    programs without these kinds of code
 
-Each program (programs.py) runs at -O0 and at -O1, and beside a twin (twins.py)
+Each program (programs.py) runs at -O0 and at -O1, there in native code too, and beside a twin (twins.py)
 that is written another way and must print the same; every fourth has players,
 saves, tags and synced values, and runs on the stand-in server. A difference, a crash of
 the compiler, or Luau that Luau refuses is a finding, cut down (cut.py) to a
@@ -85,7 +85,7 @@ def write(text, scratch):
     return game / "main.rivet"
 
 
-def run(text, level, scratch, seconds=SLOW):
+def run(text, level, scratch, seconds=SLOW, native=()):
     """What a program did at one level: `(how it went, what it said)`."""
     source, script = write(text, scratch), scratch / "random.luau"
     made = start(RIVET, "luau", source, level, seconds=HANGS)
@@ -100,7 +100,7 @@ def run(text, level, scratch, seconds=SLOW):
         return played(source, level, seconds)
     luau = made.stdout.split("\n", 1)[1]
     script.write_text(f"local function program()\n{luau}end\n{STAND_IN}")
-    ran = start(LUAU, "-O2", script, seconds=seconds)
+    ran = start(LUAU, "-O2", *native, script, seconds=seconds)
     if not ran:
         return "slow", ""
     if "stack overflow" in ran.stdout:
@@ -170,6 +170,12 @@ def look(root, changes, scratch, how=None):
             return f"{other} at -O0", [(text, zero)]
         if other == "ran" and stops(zero) != stops(plain):
             return "the levels differ", [(text, zero), (text, plain)]
+    if not on_server(text) and (how is None or "native" in how):
+        other, said = run(text, "-O1", scratch, native=("--codegen",))
+        if other not in ("ran", *HEAVY):
+            return f"{other} in native code", [(text, said)]
+        if other == "ran" and stops(said) != stops(plain):
+            return "native code differs", [(text, plain), (text, said)]
     if changes and (how is None or "twin" in how):
         copy, made = twins.twin(root, changes)
         if made:

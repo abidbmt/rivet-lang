@@ -1,10 +1,7 @@
+use rivet.hands.{ClipData}
+
 -- The hands' and the carbine's clips from "fps animated carbine" by DJMaesen, CC BY 4.0: 48 joints, 30 frames
 -- a second, seven 16-bit numbers for each joint, in base64. Written from rivet/overhaul/trials/gun/src/clips.
-
-pub struct ClipData {
-    frames: int
-    data: string
-}
 
 pub let IDLE = ClipData(
     frames: 2,

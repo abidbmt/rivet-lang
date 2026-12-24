@@ -156,7 +156,7 @@ pub fn kept_passes(men: [Trooper]) {
 
         -- Whoever still moves their man is there, whatever their machine says of itself: else it falls silent, plays on,
         -- and no shot can kill it.
-        if body.player != nil and arena.at.thing(man?.id ?? 0)?.hands?.there == true {
+        if body.player != nil and arena.at.thing(man?.id ?? 0)?.hands?.legs.there == true {
             heard_from(user)
         }
 

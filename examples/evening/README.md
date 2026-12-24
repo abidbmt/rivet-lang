@@ -101,10 +101,9 @@ A rifleman's ninety minutes, on average: 55 fighting, 22 waiting, 9 walking, 1 r
 | [valley.rivet](valley.rivet), [farm.rivet](farm.rivet), [field.rivet](field.rivet) | The camp and five places, and the list of boxes they are |
 | [ways.rivet](ways.rivet) | Where a man can stand, walk and hide, and the way from anywhere to anywhere |
 | [map.rivet](map.rivet) | The map in a player's hands |
-| [arms.rivet](arms.rivet) | The gun of whoever has no player, without the springs only a screen shows |
 | [played.rivet](played.rivet), [cared.rivet](cared.rivet), [fights.rivet](fights.rivet) | The tests |
 
-The rest is the farm's, copied: the soldier and how he walks, the gun, the bullets, the view, the sounds. What both keep goes to the framework later: `walk`, `hold`, `body`, `rounds`, `field`'s boxes, `sounds`.
+A soldier who walks, holds a rifle and fires is the library's, the same as the farm's: `rivet.walk`, `rivet.rifle`, `rivet.bullet`, `rivet.boxes` and `rivet.hands`. [soldier.rivet](soldier.rivet) and [arena.rivet](arena.rivet) say what one is here, and [numbers.rivet](numbers.rivet) how it feels. [The guide](../../docs/guides/soldier.md) makes one from nothing.
 
 ## Whose work is in it
 

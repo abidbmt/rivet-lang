@@ -189,7 +189,7 @@ do
 
 				local v4 = vector.create(buffer.readf32(b, at), buffer.readf32(b, at + 4), buffer.readf32(b, at + 8))
 
-				if (v4.X + v4.Y + v4.Z) * 0 ~= 0 then
+				if vector.dot(v4, v4) * 0 ~= 0 then
 					return false
 				end
 
@@ -607,7 +607,7 @@ local function mark(player, rivet_b, rivet_x)
 
 			local rivet_v4 = vector.create(buffer.readf32(rivet_b, rivet_at), buffer.readf32(rivet_b, rivet_at + 4), buffer.readf32(rivet_b, rivet_at + 8))
 
-			if (rivet_v4.X + rivet_v4.Y + rivet_v4.Z) * 0 ~= 0 then
+			if vector.dot(rivet_v4, rivet_v4) * 0 ~= 0 then
 				return
 			end
 

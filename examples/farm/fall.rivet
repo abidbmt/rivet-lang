@@ -1,7 +1,8 @@
+use rivet.spring.{eased}
+use rivet.walk.{ahead_of}
 use field.{Field}
 use numbers.{METRE}
 use skeleton.{ARM_AT, COLLAR_AT, FOREARM, SHIN, THIGH, THIGH_AT, UPPER_ARM, limb, mirrored}
-use soldier.{ahead_of, eased}
 
 -- A body that falls. The hips drop first and the trunk goes over after them, along a way worked out from how the
 -- body stood to where the server says it lies. The arms, the legs and the gun hang from that by rods, and fall by

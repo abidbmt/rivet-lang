@@ -76,7 +76,7 @@ client fn free() -> Soldier? {
     let mine = Mine.mine
     let busy = mine.word != "fit" or mine.helps or mine.carries
 
-    if busy or reading or played != nil or line != "" or me.near.doing != .Walking { nil } else { me }
+    if busy or reading or played != nil or line != "" or me.near.doing != .Up or me.near.body.climb != nil { nil } else { me }
 }
 
 client fn in_camp(at: Vector3) -> bool {
@@ -86,12 +86,12 @@ client fn in_camp(at: Vector3) -> bool {
 client fn in_danger(me: Soldier) -> bool {
     let camera = workspace.CurrentCamera ?? return true
 
-    me.near.shaken > 0 or screen.things().find(|man| {
-        if man.near.side == me.near.side or fallen(man.near) or (man.near.at - me.near.at).Magnitude > DANGER * METRE {
+    me.near.arms.shaken > 0 or screen.things().find(|man| {
+        if man.near.side == me.near.side or fallen(man.near) or (man.near.body.at - me.near.body.at).Magnitude > DANGER * METRE {
             return false
         }
 
-        let (_, on_screen) = camera.WorldToViewportPoint(man.near.at + Vector3(0, METRE, 0))
+        let (_, on_screen) = camera.WorldToViewportPoint(man.near.body.at + Vector3(0, METRE, 0))
         on_screen
     }) != nil
 }
@@ -100,12 +100,12 @@ client fn in_danger(me: Soldier) -> bool {
 client fn to_leader() -> Vector3? {
     let me = screen.own() ?? return nil
     let leader = screen.at.thing(Led.mine.by) ?? return nil
-    if in_camp(leader.near.at) { nil } else { leader.near.at - me.near.at }
+    if in_camp(leader.near.body.at) { nil } else { leader.near.body.at - me.near.body.at }
 }
 
 -- Where the leader is, as somebody would say it who looks where the player looks.
 client fn way_to_leader() -> string {
-    let off = CFrame.Angles(0, -(screen.own()?.near.yaw ?? 0), 0) * (to_leader() ?? Vector3.zero)
+    let off = CFrame.Angles(0, -(screen.own()?.near.body.yaw ?? 0), 0) * (to_leader() ?? Vector3.zero)
 
     if math.abs(off.X) > math.abs(off.Z) {
         if off.X > 0 { "to your right" } else { "to your left" }
@@ -120,7 +120,7 @@ client fn truck_stands() -> bool {
 }
 
 client fn rides() -> bool {
-    match screen.own()?.near.doing ?? .Walking {
+    match screen.own()?.near.doing ?? .Up {
         Riding(_) => true
         _ => false
     }
@@ -133,7 +133,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
             key: Keys.map,
             needed: || {
                 let me = free() ?? return false
-                me.near.velocity.Magnitude < METRE / 2 and not in_danger(me)
+                me.near.body.velocity.Magnitude < METRE / 2 and not in_danger(me)
             },
             done: || reading,
             wait: 5,
@@ -151,15 +151,15 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
         Breath => Ask(
             text: Taught.Breath,
             key: Keys.run,
-            needed: || (free()?.own().hold.carry.at.X ?? 0) > 0.9,
-            done: || (screen.own()?.own().hold.still ?? 0) > 0.5,
+            needed: || (free()?.own().rifle.hold.carry.at.X ?? 0) > 0.9,
+            done: || (screen.own()?.own().rifle.hold.still ?? 0) > 0.5,
             wait: 0.5,
         )
         Truck => Ask(
             text: Taught.Truck,
             needed: || {
                 let me = free() ?? return false
-                Led.mine.by != 0 and Led.mine.far and in_camp(me.near.at) and truck_stands()
+                Led.mine.by != 0 and Led.mine.far and in_camp(me.near.body.at) and truck_stands()
             },
             done: rides,
 
@@ -192,8 +192,8 @@ test fn comes_to(player: Player, lesson: Lesson) {
 -- Puts somebody down somewhere, as nobody in the game can.
 test fn put(id: int, at: Vector3) {
     let body = arena.at.thing(id)!
-    body.near.at = at
-    body.near.velocity = Vector3.zero
+    body.near.body.at = at
+    body.near.body.velocity = Vector3.zero
 }
 
 test fn learn(player: Player, lesson: Lesson) {
@@ -255,7 +255,7 @@ test("a recruit learns the map, the squad, the breath and the truck in any order
         await task.wait(14)
 
         -- On Roblox a test's player has no screen.
-        if not arena.of(player)[1].hands.there {
+        if not arena.of(player)[1].hands.legs.there {
             return
         }
 

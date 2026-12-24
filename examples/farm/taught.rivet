@@ -1,4 +1,5 @@
 use rivet.goals.{Ask, RivetGoals, goals, teach}
+use rivet.walk.{climb_from}
 use arena.{arena, screen}
 use field.{my_field}
 use keys.{Keys}
@@ -7,7 +8,6 @@ use numbers.{METRE, numbers}
 use soldier.{Soldier, fallen, start}
 use told.{line}
 use view.{away, played}
-use walk.{climb_from}
 
 -- What the farm teaches: a key and a few words, once, when there is time to read them. Never a number that the game
 -- keeps to itself, and nothing while anybody could be shot.
@@ -42,12 +42,12 @@ client fn free() -> Soldier? {
 client fn in_danger(me: Soldier) -> bool {
     let camera = workspace.CurrentCamera ?? return true
 
-    me.near.shaken > 0 or screen.things().find(|man| {
-        if man.near.side == me.near.side or fallen(man.near) or (man.near.at - me.near.at).Magnitude > DANGER * METRE {
+    me.near.arms.shaken > 0 or screen.things().find(|man| {
+        if man.near.side == me.near.side or fallen(man.near) or (man.near.body.at - me.near.body.at).Magnitude > DANGER * METRE {
             return false
         }
 
-        let (_, on_screen) = camera.WorldToViewportPoint(man.near.at + Vector3(0, METRE, 0))
+        let (_, on_screen) = camera.WorldToViewportPoint(man.near.body.at + Vector3(0, METRE, 0))
         on_screen
     }) != nil
 }
@@ -68,18 +68,15 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
         Climb => Ask(
             text: Taught.Climb,
             key: Keys.climb,
-            needed: || calm(|me| me.near.doing == .Walking and climb_from(my_field, me.near) != nil),
-            done: || is_so(|me| match me.near.doing {
-                Climbing(_, _, _) => true
-                _ => false
-            }),
+            needed: || calm(|me| me.near.body.climb == nil and climb_from(me.near.body, my_field, numbers.man.walking) != nil),
+            done: || is_so(|me| me.near.body.climb != nil),
             wait: 2,
         )
         Breath => Ask(
             text: Taught.Breath,
             key: Keys.run,
-            needed: || (free()?.own().hold.carry.at.X ?? 0) > 0.9,
-            done: || is_so(|me| me.own().hold.still > 0.5),
+            needed: || (free()?.own().rifle.hold.carry.at.X ?? 0) > 0.9,
+            done: || is_so(|me| me.own().rifle.hold.still > 0.5),
             wait: 0.5,
         )
         Lean => Ask(
@@ -87,20 +84,20 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
             key: Keys.lean,
 
             -- Crouched and still, behind something as a rule.
-            needed: || calm(|me| me.near.crouch > 0.9 and me.near.velocity.Magnitude < METRE / 2),
-            done: || is_so(|me| math.abs(me.near.lean) > 0.5),
+            needed: || calm(|me| me.near.body.crouch > 0.9 and me.near.body.velocity.Magnitude < METRE / 2),
+            done: || is_so(|me| math.abs(me.near.body.lean) > 0.5),
         )
         Magazine => Ask(
             text: Taught.Magazine,
             key: Keys.reload,
-            needed: || calm(|me| me.own().rounds < numbers.shooting.rounds * 2 / 3),
-            done: || is_so(|me| me.near.grip == .Looking),
+            needed: || calm(|me| me.own().rifle.rounds < numbers.man.shooting.rounds * 2 / 3),
+            done: || is_so(|me| me.near.arms.grip == .Looking),
         )
         Automatic => Ask(
             text: Taught.Automatic,
             key: Keys.switch,
-            needed: || calm(|me| me.own().shots >= 5),
-            done: || is_so(|me| not me.own().single),
+            needed: || calm(|me| me.own().rifle.shots >= 5),
+            done: || is_so(|me| not me.own().rifle.single),
         )
     }
 }
@@ -193,7 +190,7 @@ test("each lesson of the farm is asked when there is time for it, and done, in a
         await task.wait(9)
 
         -- On Roblox a test's player has no screen.
-        if not arena.of(back)[1].hands.there {
+        if not arena.of(back)[1].hands.legs.there {
             return
         }
 
