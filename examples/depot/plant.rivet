@@ -1,0 +1,161 @@
+use ground.{CELL}
+use factory.{Factory, Machine, Works, Belt}
+
+-- Where each side's machines stand, and which belt goes where: 20 to a side, in two lines. It is written
+-- here for the west; the east has the same, turned round.
+
+pub let SIZE = 3            -- squares across a machine
+
+pub struct Site {
+    kind: Machine
+    x: int                  -- its first square
+    z: int
+}
+
+struct Link {
+    from: int
+    to: int
+}
+
+let SITES: [Site] = [
+    -- The northern line: three mines, two smelters, a press, a store, and a splitter to two guns.
+    Site(kind: .Mine, x: 2, z: 24),
+    Site(kind: .Mine, x: 2, z: 30),
+    Site(kind: .Mine, x: 2, z: 36),
+    Site(kind: .Smelter, x: 9, z: 27),
+    Site(kind: .Smelter, x: 9, z: 36),
+    Site(kind: .Press, x: 16, z: 31),
+    Site(kind: .Store, x: 22, z: 31),
+    Site(kind: .Splitter, x: 28, z: 31),
+    Site(kind: .Gun, x: 34, z: 28),
+    Site(kind: .Gun, x: 34, z: 35),
+
+    -- The southern line.
+    Site(kind: .Mine, x: 2, z: 88),
+    Site(kind: .Mine, x: 2, z: 94),
+    Site(kind: .Mine, x: 2, z: 100),
+    Site(kind: .Smelter, x: 9, z: 88),
+    Site(kind: .Smelter, x: 9, z: 97),
+    Site(kind: .Press, x: 16, z: 92),
+    Site(kind: .Store, x: 22, z: 92),
+    Site(kind: .Splitter, x: 28, z: 92),
+    Site(kind: .Gun, x: 33, z: 86),
+    Site(kind: .Gun, x: 33, z: 99),
+]
+
+-- From which site to which, by their places in the list; the second line has the same, ten on.
+let LINKS: [Link] = [
+    Link(from: 1, to: 4),
+    Link(from: 2, to: 4),
+    Link(from: 3, to: 5),
+    Link(from: 4, to: 6),
+    Link(from: 5, to: 6),
+    Link(from: 6, to: 7),
+    Link(from: 7, to: 8),
+    Link(from: 8, to: 9),
+    Link(from: 8, to: 10),
+]
+
+pub fn sites_of(side: int, across: int) -> [Site] {
+    if side == 1 {
+        return SITES.copy()
+    }
+
+    SITES.map(|site| Site(kind: site.kind, x: across - site.x - SIZE, z: across - site.z - SIZE))
+}
+
+fn links() -> [Link] {
+    let all = LINKS.copy()
+
+    for link in LINKS {
+        all.push(Link(from: link.from + 10, to: link.to + 10))
+    }
+
+    all
+}
+
+fn middle_of(site: Site) -> Vector3 {
+    Vector3((site.x + SIZE / 2) * CELL, 0, (site.z + SIZE / 2) * CELL)
+}
+
+-- One belt's corners: out of one machine's front, over, and into the back of the next.
+pub fn path(from: Site, to: Site) -> [Vector3] {
+    let a = middle_of(from)
+    let b = middle_of(to)
+    let half = SIZE * CELL / 2
+    let ahead = if b.X > a.X { half } else { -half }
+    let out = a + Vector3(ahead, 0, 0)
+    let into = b - Vector3(ahead, 0, 0)
+    let turn = (out.X + into.X) / 2
+    [out, Vector3(turn, 0, out.Z), Vector3(turn, 0, into.Z), into]
+}
+
+fn length(path: [Vector3]) -> number {
+    var long = 0.0
+
+    for i in 2..path.len() {
+        long += (path[i] - path[i - 1]).Magnitude
+    }
+
+    long
+}
+
+-- A side's machines, and where each stands.
+pub struct Plant {
+    factory: Factory
+    sites: [Site]
+    paths: [[Vector3]]          -- of each belt
+
+    fn of(side: int, across: int) -> Plant {
+        let factory = Factory()
+        let sites = sites_of(side, across)
+        let paths: [[Vector3]] = []
+        let works = sites.map(|site| factory.add(site.kind))
+
+        for link in links() {
+            let path = path(sites[link.from], sites[link.to])
+            paths.push(path)
+            factory.join(works[link.from], works[link.to], length(path))
+        }
+
+        Plant(factory: factory, sites: sites, paths: paths)
+    }
+
+    fn at(self, works: Works) -> Vector3 {
+        middle_of(self.sites[works.number])
+    }
+
+    -- Where on the ground a thing `far` along a belt is.
+    fn point(self, belt: Belt, far: number) -> Vector3 {
+        let path = self.paths[belt.number]
+        var left = far
+
+        for i in 2..path.len() {
+            let way = path[i] - path[i - 1]
+
+            if left <= way.Magnitude and way.Magnitude > 0 {
+                return path[i - 1] + way.Unit * left
+            }
+
+            left -= way.Magnitude
+        }
+
+        path[path.len()]
+    }
+}
+
+test("both sides' plants make shells, and each gun gets some") {
+    for side in 1..2 {
+        let plant = Plant.of(side, 128)
+
+        for step in 1..1200 {
+            plant.factory.run(step)
+        }
+
+        for works in plant.factory.works {
+            if works.kind == .Gun {
+                expect(works.held > 0)
+            }
+        }
+    }
+}

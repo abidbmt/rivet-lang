@@ -49,6 +49,9 @@ pub struct Foe {
 }
 
 pub var foes: [Foe] = []
+
+-- What is to be done when one falls.
+pub let fell: [fn(Foe)] = []
 var luck = Random.new()
 
 -- For a test: the same fights again.
@@ -115,6 +118,10 @@ pub fn think(tick: int) {
             give_back(foe.man)
             foe.plan = .Rest
             foe.mind.of = nil
+
+            for tell in fell {
+                tell(foe)
+            }
         }
     }
 }

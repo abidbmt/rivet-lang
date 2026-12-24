@@ -1,5 +1,7 @@
+-- A Script has no `PlaceSettings`: Rivet's driver holds what it says.
 fn new_audio_by_default() -> bool {
-    PlaceSettings.GetRolloutState("AudioApiByDefault") == Enum.RolloutState.Enabled
+    let switches = ServerStorage.FindFirstChild("Switches", true) as? StringValue
+    string.find(switches?.Value ?? "", "AudioApiByDefault Enum.RolloutState.Enabled") != nil
 }
 
 fn crate(at: Vector3) -> Part {

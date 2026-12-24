@@ -51,6 +51,7 @@ pub mod repl;
 pub mod roblox;
 pub mod runtime;
 pub mod saves;
+pub mod servers;
 pub mod setup;
 pub mod share;
 pub mod source;

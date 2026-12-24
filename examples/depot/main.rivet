@@ -1,1 +1,5 @@
-print("The depot: `rivet test` runs its courses")
+Players.CharacterAutoLoads = false
+
+-- The template's own ground lies where this one's does.
+workspace.FindFirstChild("Baseplate")?.Destroy()
+workspace.FindFirstChild("SpawnLocation")?.Destroy()

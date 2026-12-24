@@ -1,0 +1,100 @@
+use battle.{muster, clear_battle, see_and_fire, walk, tick}
+use map.{FIELD, base_of}
+use units.{Unit}
+use orders.{give}
+use wire.{compare}
+use factory.{Factory}
+use guns.{plants}
+
+-- What a step costs the server, measured where it counts: `rivet test --roblox` runs this on a real one.
+
+fn at_most(times: [number], share: number) -> string {
+    times.sort(|a, b| a < b)
+    "{math.round(times[math.ceil(times.len() * share)] * 100000) / 100} ms"
+}
+
+test("the cost of a battle's step, on a real server") {
+    let server = workspace.DistributedGameTime
+    clear_battle()
+
+    for side in 1..2 {
+        let east = if side == 1 { 1 } else { -1 }
+        let base = base_of(side)
+        muster(side, .Rifleman, 480, base + Vector3(east * 62, 0, 0))
+        muster(side, .Gunners, 100, base + Vector3(east * 8, 0, 0))
+        muster(side, .Car, 20, base - Vector3(east * 26, 0, 0))
+    }
+
+    let clicks: [number] = []
+
+    for side in 1..2 {
+        let units: [Unit] = []
+
+        for unit in Unit {
+            unit.health = 1000000
+
+            if unit.side == side {
+                units.push(unit)
+            }
+        }
+
+        let start = os.clock()
+        give(FIELD, units, .Fight(base_of(3 - side)))
+        clicks.push(os.clock() - start)
+    }
+
+    let fires: [number] = []
+    let walks: [number] = []
+    let tells: [number] = []
+    let steps: [number] = []
+    var told = 0
+
+    for _ in 1..500 {
+        let start = os.clock()
+        see_and_fire()
+        let fired = os.clock()
+        walk()
+        let walked = os.clock()
+        told += compare(tick).len()
+        let ended = os.clock()
+        fires.push(fired - start)
+        walks.push(walked - fired)
+        tells.push(ended - walked)
+        steps.push(ended - start)
+    }
+
+    print("an order to 600: {at_most(clicks, 1)}")
+    print("see and fire: half under {at_most(fires, 0.5)}, 95 of 100 under {at_most(fires, 0.95)}")
+    print("walk: half under {at_most(walks, 0.5)}, 95 of 100 under {at_most(walks, 0.95)}")
+    print("compare: half under {at_most(tells, 0.5)}, 95 of 100 under {at_most(tells, 0.95)}")
+    print("all of a step: half under {at_most(steps, 0.5)}, 95 of 100 under {at_most(steps, 0.95)}")
+    print("{told / 500} units told of in a step, {Unit.len()} left, {server >= 0}")
+}
+
+test("what 20,000 machines that stand still cost, on a real server") {
+    let server = workspace.DistributedGameTime
+    let idle = Factory()
+
+    for _ in 1..20000 {
+        idle.add(.Smelter)
+    }
+
+    let still: [number] = []
+    let works: [number] = []
+
+    for step in 1..1000 {
+        let start = os.clock()
+        idle.run(step)
+        let between = os.clock()
+
+        for plant in plants {
+            plant.factory.run(step)
+        }
+
+        still.push(between - start)
+        works.push(os.clock() - between)
+    }
+
+    print("20,000 machines that stand still: under {at_most(still, 0.95)} in 95 of 100, all of 1,000 steps under {at_most(still, 1)}")
+    print("two plants of 20 at work: under {at_most(works, 0.95)} in 95 of 100, {server >= 0}")
+}

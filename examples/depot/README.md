@@ -1,27 +1,75 @@
 # Depot: hundreds of units that do as they are told
 
-The grey boxes of a war game: two sides of 600 units, the orders one gives them, and the factory that
-feeds the guns. Built in parts, each played before the next (plan step 7). Built so far: the crowd.
+The grey boxes of a war game: two sides of 600 units, the orders a player gives them, the fog between them,
+and the machines that feed each side's four big guns. Built in parts, each played before the next (plan
+step 7).
 
-A crowd of men sent to a place walks one way, worked out once for all of them. Near its end each takes
-a place of their own, the first to come the farthest, so that nobody stands in the way of the next.
-Nobody ever waits: whoever is too near is pushed apart, a little softly, so a crowd flows through a gap
-like sand.
+One player commands a side, two play each other, and a side without a player sends waves by itself.
+
+| | |
+|---|---|
+| Pick | drag a box, click one, G for all; Shift adds |
+| Send | right click: walk there, and fire on the way |
+| Fight on the way | F, then click: they stand while there is somebody to fire at |
+| Attack | right click on one of the others |
+| Hold, stop | H, X |
+| One after another | hold Shift while sending |
+| Look | W A S D or the screen's edge, and the wheel |
+
+The ring at the mouse is red, with "Can't get there", where a click would do nothing.
+
+## How it works
+
+**One way for all.** An order finds the way once, for everybody it is for. Near its end each takes a place
+of their own, the first to come the farthest, so that nobody stands in the way of the next. Nobody ever
+waits: whoever is too near is pushed apart, a little softly, so a crowd flows through a gap like sand.
+
+**At once.** A client starts the units it sends at the click, by its own map, and slides them over to where
+the server says a third of a second later. The server starts them in its next step.
+
+**Few bytes.** A client moves each unit straight on at the pace it was last told, and the server does the
+same sum: it speaks only of those who are no longer there. A side is never told of a unit it doesn't see.
+
+**Machines that sleep.** Mines dig ore, smelters make plates, presses make shells, and a store and a splitter
+hand them to the guns, all on belts. A machine sleeps until the step in which it has something to do, and a
+belt is only a list of when each thing was put on it: where it lies follows from that, on the server and on
+the clients. So what stands still costs nothing, and a client hears only what goes on a belt or comes off. A
+machine that stands still says why.
 
 | File | What it holds |
 |---|---|
 | [ground.rivet](ground.rivet) | The squares of the map, open and closed, and whether a straight line is clear |
-| [ways.rivet](ways.rivet) | The way from anywhere to one place: blocks of squares, the doors between them, and headings filled in as somebody comes by |
-| [units.rivet](units.rivet) | A unit, its kinds, and a march |
-| [crowd.rivet](crowd.rivet) | A step of everybody: heading, pushing apart, changing places, standing |
-| [orders.rivet](orders.rivet) | An order to walk: the way, and a place for each |
-| [courses.rivet](courses.rivet) | The tests: gaps, corners, crowds that cross, one in the way |
+| [ways.rivet](ways.rivet), [slate.rivet](slate.rivet) | The way from anywhere to one place: blocks of squares, the doors between them, and headings worked out as somebody comes by |
+| [map.rivet](map.rivet), [scene.rivet](scene.rivet) | The one map as a table, and its parts |
+| [units.rivet](units.rivet) | A unit, its kinds, what it can be told, and a march |
+| [crowd.rivet](crowd.rivet) | Where each goes in a step, who takes which place, and who stands |
+| [press.rivet](press.rivet) | Pushing apart, and keeping out of walls |
+| [orders.rivet](orders.rivet) | What an order does, and what comes after it |
+| [sight.rivet](sight.rivet), [fight.rivet](fight.rivet) | What a side sees, and who fires at whom |
+| [factory.rivet](factory.rivet), [plant.rivet](plant.rivet) | Machines and belts, and where each side's stand |
+| [guns.rivet](guns.rivet) | The big guns, and what a shell does |
+| [battle.rivet](battle.rivet) | A step of all of it, with the tests of orders |
+| [play.rivet](play.rivet), [foe.rivet](foe.rivet) | The game on the server, and the side nobody commands |
+| [wire.rivet](wire.rivet) | What a client is told |
+| [shown.rivet](shown.rivet), [fog.rivet](fog.rivet), [view.rivet](view.rivet), [look.rivet](look.rivet) | What a player sees of the units and the ground |
+| [plant_shown.rivet](plant_shown.rivet) | What a player sees of the belts, and the shells in the air |
+| [controls.rivet](controls.rivet) | Picking and sending |
+| [courses.rivet](courses.rivet), [played.rivet](played.rivet), [measure.rivet](measure.rivet), [meter.rivet](meter.rivet) | The tests of the crowd, of the game, and what it costs |
 
 ## How well they walk
 
-`rivet test` runs 12 random maps with a gap four men wide; `MAPS` in courses.rivet makes it more. On
-1,000 maps (24 December 2026, off Roblox) nobody of the 200 was ever left behind. The last one stood
-after 0.99 times the ideal time on average, and on two maps later than 1.5 times it: 1.55 and 1.71. The
-ideal is four abreast, straight there, at full pace. All stood within 0.8 seconds of the last one's coming.
+`rivet test` runs 12 random maps with a gap four men wide; `MAPS` in courses.rivet makes it more. On 800
+maps (24 December 2026, off Roblox) nobody of the 200 was left behind. The last one stood after 1.00 times
+the ideal time on average and 1.45 times at worst, where the ideal is four abreast, straight there, at full
+pace. All stood within 0.8 seconds of the last one's coming.
 
 They squeeze in a gap: there, two men may come within half a man's width of each other.
+
+## What it costs
+
+On a real Roblox server (24 December 2026, `rivet test --roblox`), with 600 a side in one battle, nobody
+falling, and all 40 machines at work: a step takes 5.7 ms, and under 7.6 ms in 95 of 100. It is spread over
+three frames, ten times a second. An order to 600 takes 4.4 ms. In a step about 310 of the 1,200 units need a
+word, 6 bytes each: 19 KB a second to a player who sees them all. A side's belts are about 90 bytes a second.
+
+The 40 machines take 0.01 ms of a step, and 20,000 more that stand still 0.02 ms.
