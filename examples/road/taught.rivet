@@ -1,0 +1,214 @@
+use rivet.goals.{Ask, RivetGoals, goals, teach}
+use aboard.{Aboard, mine}
+use arena.{arena, screen}
+use fleet.{Model}
+use keys.{Keys}
+use numbers.{METRE}
+use seats.{others, park}
+use things.{Car, Man, car_of, man_of}
+use vehicle.{Job}
+use view.{played, sighted}
+
+-- What the road teaches: to drive, to show the crew an enemy, and the gun with its sight and its two shells.
+
+pub enum Lesson {
+    Drive
+    Show
+    Gun
+    Sight
+    Shell
+}
+
+pub text Taught in English {
+    Drive => "Drive"
+    Show => "Show your crew the enemy"
+    Gun => "Take the gun"
+    Sight => "Through the sight"
+    Shell => "For a truck, the other shell"
+}
+
+pub let lessons = goals(Lesson.cases, |lesson| "{lesson}")
+
+-- What an enemy is worth showing within, in metres.
+let NEAR = 900
+
+-- What the player does aboard, while they are well and play it themselves.
+client fn working(job: Job) -> (Aboard, Man)? {
+    let (found, place, man) = mine() ?? return nil
+    let car = found.car
+
+    if place.job != job or man.out or car.lost or car.burning or played != nil { nil } else { (found, man) }
+}
+
+-- An enemy's vehicle in the picture. What a hill hides, this machine isn't told of.
+client fn enemy_seen(fits: fn(Car) -> bool = |_| true) -> bool {
+    let camera = workspace.CurrentCamera ?? return false
+
+    for mover in screen.things() {
+        let car = car_of(mover.near) ?? continue
+
+        if car.side == .West or car.lost or not fits(car) {
+            continue
+        }
+
+        let (at, on_screen) = camera.WorldToViewportPoint(car.motion.at.Position * METRE)
+
+        if on_screen and at.Z < NEAR * METRE {
+            return true
+        }
+    }
+
+    false
+}
+
+client fn speed_of(found: Aboard) -> number {
+    found.car.motion.speed.Magnitude
+}
+
+client fn ask(lesson: Lesson) -> Ask[Lesson] {
+    match lesson {
+        Drive => Ask(
+            text: Taught.Drive,
+            key: Keys.gas,
+            needed: || {
+                let (found, _) = working(.Driver) ?? return false
+                found.car.able.drive > 0 and speed_of(found) < 1
+            },
+            done: || {
+                let (found, _) = working(.Driver) ?? return false
+                speed_of(found) > 3
+            },
+            wait: 5,
+        )
+        Show => Ask(
+            text: Taught.Show,
+            key: Keys.point,
+            needed: || working(.Driver) != nil and enemy_seen(),
+            wait: 2,
+        )
+        Gun => Ask(
+            text: Taught.Gun,
+            key: Keys.second,
+            needed: || working(.Driver) != nil and enemy_seen(),
+            done: || working(.Gunner) != nil,
+            after: .Show,
+            wait: 6,
+        )
+        Sight => Ask(
+            text: Taught.Sight,
+            key: Keys.sight,
+            needed: || working(.Gunner) != nil,
+            done: || working(.Gunner) != nil and sighted,
+        )
+        Shell => Ask(
+            text: Taught.Shell,
+            key: Keys.swap,
+            needed: || {
+                let (_, man) = working(.Gunner) ?? return false
+                man.gun.shell == 1 and enemy_seen(|car| car.model == .Truck)
+            },
+            wait: 2,
+        )
+    }
+}
+
+client {
+    teach(Lesson.cases, ask)
+}
+
+------------------------------------------------------------------------
+-- A player who does each
+------------------------------------------------------------------------
+
+test fn comes_to(player: Player, lesson: Lesson) {
+    var waits = 0
+
+    while not RivetGoals.of(player)!.came.has("{lesson}") and waits < 150 {
+        await task.wait(0.1)
+        waits += 1
+    }
+
+    expect(waits < 150)
+    await task.wait(6.5)
+}
+
+test fn learn(player: Player, lesson: Lesson) {
+    match lesson {
+        Drive | Show | Gun => press(player, .One)
+        Sight | Shell => press(player, .Two)
+    }
+
+    match lesson {
+        Drive => {
+            await comes_to(player, lesson)
+            hold(player, .W)
+            await task.wait(3)
+            release(player, .W)
+            hold(player, .Space)
+            await task.wait(3)
+            release(player, .Space)
+        }
+        Show => {
+            await comes_to(player, lesson)
+            press(player, .Q)
+        }
+        Gun => {
+            if not lessons.knows(player, .Show) {
+                await learn(player, .Show)
+            }
+
+            await comes_to(player, lesson)
+            press(player, .Two)
+        }
+        Sight => {
+            await comes_to(player, lesson)
+            hold(player, .LeftShift)
+            await task.wait(0.5)
+            release(player, .LeftShift)
+        }
+        Shell => {
+            await task.wait(1)
+
+            -- The program that sat here has loaded for the truck already.
+            if man_of(arena.of(player)[1].near)!.gun.shell == 2 {
+                press(player, .F)
+            }
+
+            await comes_to(player, lesson)
+            press(player, .F)
+        }
+    }
+
+    await task.wait(1)
+}
+
+test("whoever comes to the road learns each thing when it is needed, in any order, and is told of none twice") {
+    let luck = Random.new(3)
+
+    let truck = car_of(park(Model.Truck, -655, side: .East).near)!
+    var camp: CFrame? = nil
+
+    for name in ["Ana", "Bo", "Cy"] {
+        let player = await join(name)
+        await task.wait(2)
+        let order = Lesson.cases.copy()
+        luck.Shuffle(order)
+
+        for lesson in order {
+            -- The program that drives while the player shoots takes the tank on, to the mines at last.
+            let tank = others(truck.number)[1]
+            let start = camp ?? tank.motion.at
+            camp = start
+            tank.motion.at = start
+            tank.motion.speed = Vector3.zero
+
+            if not lessons.knows(player, lesson) {
+                await learn(player, lesson)
+            }
+
+            expect(lessons.knows(player, lesson))
+        }
+
+        await leave(player)
+    }
+}
