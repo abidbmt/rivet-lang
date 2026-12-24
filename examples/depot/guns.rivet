@@ -1,0 +1,117 @@
+use map.{ACROSS}
+use units.{Unit}
+use factory.{Works}
+use plant.{Plant}
+use sight.{sees}
+use fight.{hurt}
+use crowd.{STEP}
+
+-- The big guns, fed by the belts. One fires when it has a shell and its side sees somebody in range, and the
+-- shell lands where they will be by then.
+
+let RANGE = 320             -- studs
+let RELOAD = 30             -- steps
+let FLIES = 13              -- studs a step
+let REACH = 11              -- studs round where it lands
+let DAMAGE = 70             -- in the middle of it, and a third of that at its rim
+
+pub struct Shell {
+    side: int
+    from: Vector3
+    to: Vector3
+    fired: int
+    lands: int
+}
+
+pub let plants = [Plant.of(1, ACROSS), Plant.of(2, ACROSS)]
+
+-- The shells of this step, for the clients, and all that are in the air.
+pub let fired: [Shell] = []
+var flying: [Shell] = []
+
+-- The step in which each gun can fire again, by side and number.
+let ready: [int: int] = [:]
+
+fn nearest_foe(side: int, at: Vector3) -> Unit? {
+    var best: Unit? = nil
+    var best_far: number = RANGE
+
+    for unit in Unit {
+        if unit.side != side {
+            let far = (unit.at - at).Magnitude
+
+            if far < best_far and sees(side, unit.at) {
+                best = unit
+                best_far = far
+            }
+        }
+    }
+
+    best
+}
+
+fn aim(side: int, plant: Plant, gun: Works, tick: int) {
+    if gun.held == 0 or tick < (ready[side * 100 + gun.number] ?? 0) {
+        return
+    }
+
+    let at = plant.at(gun)
+
+    if let foe = nearest_foe(side, at) {
+        shoot(side, plant, gun, foe, tick)
+    } else {
+        plant.factory.say(gun, .NoFoe)
+        ready[side * 100 + gun.number] = tick + 5
+    }
+}
+
+fn shoot(side: int, plant: Plant, gun: Works, foe: Unit, tick: int) {
+    let at = plant.at(gun)
+    let steps = math.ceil((foe.at - at).Magnitude / FLIES)
+    let to = foe.at + foe.speed * (steps * STEP)
+    let shell = Shell(side: side, from: at, to: to, fired: tick, lands: tick + steps)
+    plant.factory.use_shell(gun)
+    plant.factory.say(gun, .Works)
+    ready[side * 100 + gun.number] = tick + RELOAD
+    fired.push(shell)
+    flying.push(shell)
+}
+
+fn land(shell: Shell) {
+    for unit in Unit {
+        let far = (unit.at - shell.to).Magnitude - unit.round
+
+        if unit.side != shell.side and far < REACH {
+            hurt(unit, math.round(DAMAGE * (1 - math.max(far, 0) / REACH * 2 / 3)))
+        }
+    }
+}
+
+pub fn run_plants(tick: int) {
+    fired.clear()
+
+    for shell in flying {
+        if tick >= shell.lands {
+            land(shell)
+        }
+    }
+
+    flying = flying.filter(|shell| tick < shell.lands)
+
+    for (side, plant) in plants.enumerate() {
+        plant.factory.run(tick)
+
+        for works in plant.factory.works {
+            if works.kind == .Gun {
+                aim(side, plant, works, tick)
+            }
+        }
+    }
+}
+
+pub fn new_plants() {
+    plants[1] = Plant.of(1, ACROSS)
+    plants[2] = Plant.of(2, ACROSS)
+    flying.clear()
+    ready.clear()
+}
