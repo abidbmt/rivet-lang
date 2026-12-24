@@ -260,8 +260,30 @@ test("the server judges by where her screen drew them") {
     let drawn: [number] = []
 
     for seed in 1..4 {
-        for off in apart(ana, seed) {
-            drawn.push(off)
+        let way = strafe(5, 60 * 20)
+        let hers: [int: Vector3] = [:]
+        let its: [int: Vector3] = [:]
+
+        let r = rig(ana, |walker, at| {
+            if walker.id == 2 {
+                walker.near.at = way[at.tick]
+                return
+            }
+
+            let other = at.thing(2) ?? return
+            let place = at.place(other) ?? return
+            let to = if at.server { its } else { hers }
+            to[at.tick] = place.Position
+        }, wire: Wire(random: Random.new(seed)), fps: 144)
+
+        let _ = r.server.add(ana)
+        let _ = r.server.add()
+        r.run(18)
+
+        for (tick, place) in its {
+            if tick > 300 {
+                drawn.push((place - (hers[tick] ?? continue)).Magnitude)
+            }
         }
     }
 
@@ -270,36 +292,4 @@ test("the server judges by where her screen drew them") {
     print("{drawn.len()} steps: 98 of 100 within {string.format("%.3f", most)} studs, the furthest {string.format("%.3f", drawn[drawn.len()])}")
     expect(drawn.len() > 2400)
     expect(most < 0.35)
-}
-
--- How far the server's judging of a strafe is from what her screen drew, for each of her steps.
-fn apart(ana: Player, seed: int) -> [number] {
-    let way = strafe(5, 60 * 20)
-    let hers: [int: Vector3] = [:]
-    let its: [int: Vector3] = [:]
-
-    let r = rig(ana, |walker, at| {
-        if walker.id == 2 {
-            walker.near.at = way[at.tick]
-            return
-        }
-
-        let other = at.thing(2) ?? return
-        let place = at.place(other) ?? return
-        let to = if at.server { its } else { hers }
-        to[at.tick] = place.Position
-    }, wire: Wire(random: Random.new(seed)), fps: 144)
-
-    let _ = r.server.add(ana)
-    let _ = r.server.add()
-    let drawn: [number] = []
-    r.run(18)
-
-    for (tick, place) in its {
-        if tick > 300 {
-            drawn.push((place - (hers[tick] ?? continue)).Magnitude)
-        }
-    }
-
-    drawn
 }
