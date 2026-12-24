@@ -50,7 +50,7 @@ GAMES = {
     "road": "examples/road",
     "crypt": "examples/crypt",
     "depot": "examples/depot",
-    "racer": os.path.join(SOURCES, "racer"),
+    "racer": os.path.join(CACHE, "racer"),
     "flight": os.path.join(SOURCES, "flight"),
 }
 
@@ -115,7 +115,14 @@ def pull_request(commit):
 
 
 def source(name):
-    return os.path.join(MAIN, GAMES[name])
+    folder = os.path.join(MAIN, GAMES[name])
+    if name == "racer":
+        # Its trial keeps the game and what is played of it apart, and its thread still works there.
+        trial = os.path.join(FILES, "overhaul/trials/racer")
+        shutil.rmtree(folder, ignore_errors=True)
+        for part in ("game", "play"):
+            shutil.copytree(os.path.join(trial, part), folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns("wire.rivet"))
+    return folder
 
 
 def libraries(folder):
