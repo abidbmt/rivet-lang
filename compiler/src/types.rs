@@ -249,6 +249,14 @@ impl Types {
         }
     }
 
+    /// Whether a type is Roblox's Vector3.
+    pub fn is_vector3(&self, t: TypeId) -> bool {
+        matches!(self.get(t), Ty::Data(d, _) if crate::roblox::api()
+            .datatypes
+            .get(*d as usize)
+            .is_some_and(|d| d.name == "Vector3"))
+    }
+
     /// `T` for `T?`, else the type itself.
     pub fn strip_optional(&self, id: TypeId) -> TypeId {
         match self.get(id) {

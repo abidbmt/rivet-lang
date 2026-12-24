@@ -746,7 +746,7 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
             };
             let on = plan.roblox.as_ref().map(|(module, names)| {
                 // Each player who joins has the client's program running too.
-                let client = rivet::compile_sides(&file, level).ok().unwrap().client;
+                let client = rivet::compile_test_sides(&file, level).ok().unwrap().client;
                 let sides = rivet::standin::Sides {
                     client: client.as_ref(),
                     ..Default::default()
