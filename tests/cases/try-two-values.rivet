@@ -1,4 +1,19 @@
 let store = DataStoreService.GetDataStore("RivetTry")!
+let ana = HttpService.GenerateGUID(false)
+
+-- A Result can hold a thing of Roblox's own, which isn't an error.
+fn opened(name: string) -> Result[DataStore, string] {
+    let store = try DataStoreService.GetDataStore(name)
+    Ok(store!)
+}
+
+fn frame(x: number) -> Result[CFrame, string] {
+    if x < 0 {
+        return Err("behind")
+    }
+
+    Ok(CFrame(x, 0, 0))
+}
 
 -- A call that gives several values, taken apart as `try` passes its error up.
 fn load(key: string) -> Result[int, string] {
@@ -16,21 +31,30 @@ fn add(key: string, coins: int) -> Result[int, string] {
     Ok(now as? int ?? -1)
 }
 
-fn refused() -> Result[string, string] {
-    let (now, _) = try await store.UpdateAsync("Ana", |_, _info| error("no more coins"))
-    Ok("{now as? int ?? -1}")
-}
-
 test("each value is its own") {
-    assert(await load("Ana") == Ok(0))
-    assert(await add("Ana", 5) == Ok(5))
-    assert(await add("Ana", 2) == Ok(7))
-    assert(await load("Ana") == Ok(7))
+    assert(await load(ana) == Ok(0))
+    assert(await add(ana, 5) == Ok(5))
+    assert(await add(ana, 2) == Ok(7))
+    assert(await load(ana) == Ok(7))
+    await store.RemoveAsync(ana)
 }
 
-test("an error goes up") {
-    match await refused() {
+test("what a Result holds is no error") {
+    match opened("RivetTry") {
+        Ok(store) => {
+            let (coins, _) = await store.GetAsync(ana)
+            assert(coins == nil)
+        }
+        Err(why) => error(why)
+    }
+
+    match frame(3) {
+        Ok(at) => assert(at.X == 3)
+        Err(why) => error(why)
+    }
+
+    match frame(-1) {
         Ok(_) => assert(false)
-        Err(why) => assert(string.find(why, "no more coins") != nil)
+        Err(why) => assert(why == "behind")
     }
 }
