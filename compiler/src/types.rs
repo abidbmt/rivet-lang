@@ -1,7 +1,8 @@
 //! Rivet's types. Each is stored once and named by a `TypeId`, so comparing
 //! two types is comparing two numbers.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::Mutex;
 
 use crate::roblox::{Api, ApiType, api};
 
@@ -116,6 +117,9 @@ pub struct Types {
     /// For each of the game's files, what its messages call a type whose
     /// name alone would not say which is meant there (`check/whose.rs`).
     pub called: Vec<HashMap<Named, String>>,
+    /// The types an `any` was taken for: a function may be hidden in one
+    /// (`effects::unknown_values`).
+    any_as: Mutex<BTreeSet<TypeId>>,
 }
 
 /// A type by what it is, for `Types::called`.
@@ -156,6 +160,7 @@ impl Default for Types {
             distinct_names: Vec::new(),
             distinct_bases: Vec::new(),
             called: Vec::new(),
+            any_as: Mutex::default(),
         };
         for ty in [
             Ty::Error,
@@ -290,7 +295,11 @@ impl Types {
         }
         match (self.get(from), self.get(to)) {
             (Ty::Error | Ty::Never, _) | (_, Ty::Error) => true,
-            (Ty::Any, _) | (_, Ty::Any) => true,
+            (Ty::Any, _) => {
+                self.any_as.lock().unwrap().insert(to);
+                true
+            }
+            (_, Ty::Any) => true,
             (Ty::Int, Ty::Number) => true,
             // `Coins` is an int, so it fits where any int does; an int is
             // not Coins.
@@ -320,6 +329,71 @@ impl Types {
             }
             _ => false,
         }
+    }
+
+    /// Whether a call of a function value of type `called` may run one made
+    /// with type `made`: `fits` one step after another, so only what every
+    /// step keeps is asked: how many values it takes, and roughly which it
+    /// takes and gives.
+    /// `put` are the types put in the place of a type parameter anywhere.
+    pub fn may_run(&self, made: TypeId, called: TypeId, put: &HashSet<TypeId>) -> bool {
+        let (Ty::Fn(a, gives), Ty::Fn(b, wants)) = (self.get(made), self.get(called)) else {
+            return true;
+        };
+        let param = |t| matches!(self.get(self.strip_optional(t)), Ty::Param(_));
+        let stands = |(&a, &b): (&TypeId, &TypeId)| match (param(a), param(b)) {
+            (true, false) => put.iter().any(|&t| self.alike(t, b)),
+            (false, true) => put.iter().any(|&t| self.alike(a, t)),
+            _ => self.alike(a, b),
+        };
+        // One that gives a value back may be called for none.
+        a.len() == b.len()
+            && (*wants == UNIT || stands((gives, wants)))
+            && a.iter().zip(b).all(stands)
+    }
+
+    /// Whether a value of one type may be used as another after any number
+    /// of steps of `fits`, the one way or the other, by the outermost of
+    /// what each is made of.
+    fn alike(&self, a: TypeId, b: TypeId) -> bool {
+        let (a, b) = (self.strip_optional(a), self.strip_optional(b));
+        let open = |t| {
+            matches!(
+                self.get(t),
+                Ty::Param(_) | Ty::Any | Ty::Error | Ty::Never | Ty::Nil | Ty::Distinct(_)
+            )
+        };
+        if a == b || open(a) || open(b) {
+            return true;
+        }
+        match (self.get(a), self.get(b)) {
+            (Ty::Int, Ty::Number) | (Ty::Number, Ty::Int) => true,
+            (Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_), Ty::Class(_) | Ty::Tag(_) | Ty::Kids(_)) => {
+                true
+            }
+            (Ty::Struct(s, _), Ty::Struct(t, _)) => s == t,
+            (Ty::OwnEnum(s, _), Ty::OwnEnum(t, _)) => s == t,
+            (Ty::Data(s, _), Ty::Data(t, _)) => s == t,
+            (Ty::Entity(s), Ty::Entity(t)) => s == t,
+            (Ty::Enum(s), Ty::Enum(t)) => s == t,
+            (Ty::Fn(a, _), Ty::Fn(b, _)) => a.len() == b.len(),
+            (a, b) => std::mem::discriminant(a) == std::mem::discriminant(b),
+        }
+    }
+
+    /// Each type a generic struct, enum or data type was given for a type
+    /// parameter of its own: `int` for `Signal[int]`.
+    pub fn given_to_params(&self) -> impl Iterator<Item = TypeId> + '_ {
+        let given = self.list.iter().filter_map(|t| match t {
+            Ty::Struct(_, ts) | Ty::OwnEnum(_, ts) | Ty::Data(_, ts) => Some(ts),
+            _ => None,
+        });
+        given.flatten().copied()
+    }
+
+    /// Each type an `any` was used as so far.
+    pub fn any_as(&self) -> Vec<TypeId> {
+        self.any_as.lock().unwrap().iter().copied().collect()
     }
 
     /// The type both branches of an `if` or a `??` fit, if there is one.
