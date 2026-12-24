@@ -18,6 +18,9 @@ struct Fit {
 
     -- So many on top of each other.
     layers: int = 1
+
+    -- And so many beside each other.
+    across: int = 1
 }
 
 let BALE = Vector3(1.3, 1.2, 1.3)
@@ -33,7 +36,7 @@ let FITS = [
     Fit(box: Vector3(1.3, 0.85, 1.3), names: ["Pallet", "Sacks"], own: Vector3(1.3, 0.85, 1.3)),
     Fit(box: Vector3(2.4, 0.9, 1.1), names: ["Stones"], own: Vector3(2.4, 0.9, 1.1)),
     Fit(box: Vector3(1.9, 1.05, 0.9), names: ["Stones"], own: Vector3(2.4, 0.9, 1.1)),
-    Fit(box: Vector3(2.6, 1.3, 1), names: ["StackEnds", "StackBark", "StackRoof"], own: Vector3(3.3, 1.44, 1)),
+    Fit(box: Vector3(4.2, 2.3, 1.2), names: ["Bale"], own: BALE, layers: 2, across: 3),
     Fit(box: Vector3(1.7, 0.95, 0.9), names: ["StackEnds", "StackBark"], own: Vector3(3.3, 1.38, 1)),
     Fit(box: Vector3(4.8, 0.15, 4.4), names: ["ShedRoof"], own: Vector3(4.8, 0.15, 4.4)),
     Fit(box: Vector3(0.5, 0.7, 0.03), names: ["TargetPlate"], own: Vector3(0.5, 0.7, 0.03)),
@@ -58,24 +61,27 @@ pub fn fitted(all: [Stood], box: Box[Stuff]) {
     let fit = fit_of(box) ?? return
     let foot = Vector3(box.at.X, box.bottom, box.at.Z) / METRE - Vector3.yAxis * fit.up
     let turned = CFrame.Angles(0, box.turn, 0)
-    let size = fit.box / fit.own / Vector3(1, fit.layers, 1)
+    let size = fit.box / fit.own / Vector3(fit.across, fit.layers, 1)
+    let wide = fit.box.X / fit.across
 
     for name in fit.names {
         for layer in 1..fit.layers {
-            let at = foot + Vector3.yAxis * (fit.box.Y / fit.layers * (layer - 1))
+            for i in 1..fit.across {
+                let at = foot + turned.RightVector * (wide * (i - 0.5) - fit.box.X / 2) + Vector3.yAxis * (fit.box.Y / fit.layers * (layer - 1))
 
-            let one = match name {
-                -- No two bales beside each other are the same side up.
-                "Bale" => {
-                    let roll = chance(at.X, at.Z, 30 + layer)
-                    let way = CFrame.Angles(0, math.pi / 2 * math.floor(roll * 4), 0)
-                    Stood(name: one_of(["Bale0", "Bale1"], chance(at.X, at.Z, 40 + layer)), at: turned * way + at, size: size)
+                let one = match name {
+                    -- No two bales beside each other are the same side up.
+                    "Bale" => {
+                        let roll = chance(at.X, at.Z, 30 + layer)
+                        let way = CFrame.Angles(0, math.pi / 2 * math.floor(roll * 4), 0)
+                        Stood(name: one_of(["Bale0", "Bale1"], chance(at.X, at.Z, 40 + layer)), at: turned * way + at, size: size)
+                    }
+                    "TargetPost" => Stood(name: name, at: upright(at, Vector3.zAxis), size: Vector3(size.Y, 1, 1))
+                    _ => Stood(name: name, at: turned + at, size: size)
                 }
-                "TargetPost" => Stood(name: name, at: upright(at, Vector3.zAxis), size: Vector3(size.Y, 1, 1))
-                _ => Stood(name: name, at: turned + at, size: size)
-            }
 
-            all.push(one)
+                all.push(one)
+            }
         }
     }
 }

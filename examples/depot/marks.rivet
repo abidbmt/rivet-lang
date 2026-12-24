@@ -1,0 +1,128 @@
+use map.{base_of}
+use sides.{Side}
+use places.{Place, ROUND}
+use camp.{AT_BASE}
+use news.{standing, owner_of, Taking}
+use shown.{my_side}
+use look.{drawn, side_color, STENCIL, PAPER}
+
+-- What there is to fight for, seen on the ground itself: a ring as wide as the place, in its owner's color, a flag,
+-- and over it the name, what it is good for, and how far somebody is with taking it.
+
+pub let NOBODY = Color3.fromRGB(190, 190, 180)
+let POLE = 34               -- studs
+
+fn use_of(place: Place) -> string {
+    match place {
+        Lookout => "guns see far"
+        Crossroads => "new men and shells"
+        OreField => "ore for cars"
+    }
+}
+
+pub client fn color_of(place: Place) -> Color3 {
+    if let owner = owner_of(place) { side_color(owner) } else { NOBODY }
+}
+
+struct Mark {
+    ring: Part
+    cloth: Part
+}
+
+client fn mark_at(at: Vector3, round: number) -> Mark {
+    let ring = drawn("Place", Vector3(0.1, round * 2, round * 2), NOBODY, workspace)
+    ring.Shape = .Cylinder
+    ring.Transparency = 0.82
+    ring.CFrame = CFrame(at + Vector3(0, 0.14, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+    let pole = drawn("Pole", Vector3(1, POLE, 1), STENCIL, workspace)
+    pole.Position = at + Vector3(0, POLE / 2, 0)
+    let cloth = drawn("Flag", Vector3(13, 8, 0.6), NOBODY, workspace)
+    cloth.Position = at + Vector3(7, POLE - 4, 0)
+    Mark(ring: ring, cloth: cloth)
+}
+
+client fn paint(mark: Mark, color: Color3) {
+    mark.ring.Color = color
+    mark.cloth.Color = color
+}
+
+client fn words(text: string, size: int) -> TextLabel {
+    TextLabel(
+        Text: text,
+        Size: UDim2(1, 0, 0, 0),
+        AutomaticSize: .Y,
+        TextWrapped: true,
+        BackgroundTransparency: 1,
+        TextColor3: STENCIL,
+        TextStrokeTransparency: 0.4,
+        TextStrokeColor3: PAPER,
+        TextSize: size,
+        Font: .Sarpanch,
+    )
+}
+
+client fn bar(taking: Taking) -> Frame {
+    Frame(Size: UDim2(0, 90, 0, 6), BackgroundColor3: PAPER, BorderSizePixel: 0) {
+        Frame(Size: UDim2(taking.share / 100, 0, 1, 0), BackgroundColor3: side_color(taking.by), BorderSizePixel: 0)
+    }
+}
+
+client fn board(cloth: Part) -> BillboardGui {
+    BillboardGui(Adornee: cloth, Size: UDim2(0, 220, 0, 60), StudsOffset: Vector3(0, 12, 0), AlwaysOnTop: true, MaxDistance: 900) {
+        UIListLayout(HorizontalAlignment: .Center, VerticalAlignment: .Bottom, Padding: UDim(0, 2))
+    }
+}
+
+client fn of_place(place: Place) -> Frame {
+    Frame(AutomaticSize: .Y, Size: UDim2(1, 0, 0, 0), BackgroundTransparency: 1) {
+        UIListLayout(HorizontalAlignment: .Center, Padding: UDim(0, 2))
+        words(place.name(), 18)
+        words(use_of(place), 14)
+
+        if let now = standing.taken[place] {
+            bar(now)
+        }
+    }
+}
+
+client fn of_base(side: Side) -> Frame {
+    Frame(AutomaticSize: .Y, Size: UDim2(1, 0, 0, 0), BackgroundTransparency: 1) {
+        UIListLayout(HorizontalAlignment: .Center, Padding: UDim(0, 2))
+        words(if side == my_side { "Our base" } else { "Their base" }, 18)
+        words(if side == my_side { "don't lose it" } else { "outnumber them in it, and you win" }, 14)
+
+        if let now = standing.falling[side] {
+            bar(now)
+        }
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui
+    let marks = Place.cases.map(|place| mark_at(place.at(), ROUND))
+
+    for (i, place) in Place.cases.enumerate() {
+        let sign = board(marks[i].cloth)
+        of_place(place).Parent = sign
+        sign.Parent = gui
+    }
+
+    for side in Side.cases {
+        let mark = mark_at(base_of(side), AT_BASE)
+        paint(mark, side_color(side))
+        let sign = board(mark.cloth)
+        of_base(side).Parent = sign
+        sign.Parent = gui
+    }
+
+    every(0.5) {
+        for (i, place) in Place.cases.enumerate() {
+            paint(marks[i], color_of(place))
+        }
+    }
+}
+
+story("a place that is being taken") {
+    standing.taken[.OreField] = Taking(by: .East, share: 60)
+    of_place(.OreField)
+}

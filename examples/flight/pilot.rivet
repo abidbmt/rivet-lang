@@ -1,4 +1,5 @@
 use flight.{Body, Stick, axes, bank, fly, PARTS}
+use gun.{Rounds, hurts, meets, shoot, sight}
 use plane.{Aircraft, Near, ahead_of, put}
 use units.{GRAVITY, STUD, studs}
 
@@ -18,6 +19,9 @@ let FEET = 8.0
 
 -- What of that it does for the smallest bit to the side, where a real pilot leans a wing a little and waits.
 let GENTLY = 0.5
+
+-- But not for one who keeps the circle on something that turns, from so many radians a second on.
+let FOLLOWS = 0.04
 
 -- What it takes for a hand's miss: a change of less than half a g it follows slowly, and one over six g at once
 -- (parts of the way in each step). Sideways it also asks how long it lasts: a turn is one from 2 g on that stays,
@@ -70,8 +74,9 @@ pub fn fly_to(near: Near, aim: Vector3, stick: Stick, helper: Helper? = nil) {
     -- The turn: so much for each degree it is off, and near the end no more than can still be stopped in time.
     let quick = math.min(off * QUICK, math.sqrt(2 * STOP * off))
     let turns = to * quick
-    let gently = turns.Dot(wide) * (1 - GENTLY) * math.clamp(1 - off / 0.2, 0, 1) * level
     let rate = if let hand = helper { turning(hand, aim) } else { Vector3.zero }
+    let follows = math.clamp((rate.Magnitude - FOLLOWS) / FOLLOWS, 0, 1)
+    let gently = turns.Dot(wide) * (1 - GENTLY) * math.clamp(1 - off / 0.2, 0, 1) * level * (1 - follows)
     var asked = (turns - wide * gently + rate - nose * rate.Dot(nose)) * (pace / GRAVITY)
 
     if let hand = helper {
@@ -113,8 +118,12 @@ pub fn fly_to(near: Near, aim: Vector3, stick: Stick, helper: Helper? = nil) {
 pub fn hunted(near: Near, tick: int, stick: Stick) {
     let body = near.body
     let height = body.at.Y * STUD
-    let second = tick / 60 % 48
-    let around = tick / 60 / 48
+
+    -- The first is easy to follow. Each time it was brought down, the next one turns harder, and changes its mind sooner.
+    let skill = math.min(near.gun.lost, 6)
+    let time = tick / 60 * (1 + 0.5 * skill)
+    let second = time % 48
+    let around = time / 48
     let speed = body.speed.Magnitude
 
     -- Where it wants to go: a heading and a climb that wander.
@@ -129,7 +138,7 @@ pub fn hunted(near: Near, tick: int, stick: Stick) {
     fly_to(near, aim, stick)
 
     if turn != 0 {
-        stick.pitch = math.min(stick.pitch, 0.7)
+        stick.pitch = math.min(stick.pitch, math.min(0.3 + 0.12 * skill, 0.8))
     }
 
     stick.throttle = if speed < 190 { 1 } else if speed < 260 { 0.8 } else { 0.5 }
@@ -419,4 +428,62 @@ test("the hunted one's pilot") {
 
     print("20 minutes: {one(low)} to {one(high)} m, {one(slow)} to {one(fast)} m/s, most {one(load)} g, over 4 g {one(hard / 72000 * 100)}% of the time, {one(near.body.at.X * STUD / 1000)} {one(near.body.at.Z * STUD / 1000)} km away")
     expect(low > 500)
+}
+
+-- Somebody who holds the circle so that the sight lies on the hunted one, misses by `miss` degrees, and shoots when it
+-- nearly does. Says how many seconds it takes.
+fn duel(lost: int, miss: number, since: int) -> number {
+    let near = Near(body: Body(at: Vector3(0, 2500 / STUD, 0), speed: Vector3(0, 0, -250), power: 60))
+    let its = Near(body: Body(at: Vector3(0, 2500 / STUD, -600 / STUD), speed: Vector3(0, 0, -230), power: 60))
+    its.gun.lost = lost
+    let stick = Stick(throttle: 0.8)
+    let other = Stick(throttle: 0.77)
+    let helper = Helper()
+    let rounds = Rounds()
+    var aim = Vector3(0, 0, -1)
+    var before = aim
+
+    for tick in 1..60 * 120 {
+        hunted(its, tick + since, other)
+        fly(its.body, its.inside, other, 1 / 60, PARTS)
+        let t = tick / 60
+        let (points, beside) = sight(near.body, its.body)
+        let (right, up, _) = axes(near.body)
+        let to = (its.body.at - near.body.at).Unit
+        let far = (its.body.at - near.body.at).Magnitude * STUD
+        let off = right * (math.rad(miss) * math.sin(t * 3.7)) + up * (math.rad(miss) * math.sin(t * 5.1))
+
+        -- A hand moves with the ring it follows, and is late by a fifth of a second for the rest.
+        let ring = if far < 1500 { points } else { to }
+        aim = (aim + ring - before + (ring + off - aim) * (5 / 60)).Unit
+        before = ring
+        fly_to(near, aim, stick, helper)
+        let want = its.body.speed.Magnitude + (far - 350) * 0.12
+        stick.throttle = math.clamp(0.72 + (want - near.body.speed.Magnitude) / 40, 0.1, 1)
+        stick.brake = want < near.body.speed.Magnitude - 20
+        fly(near.body, near.inside, stick, 1 / 60, PARTS)
+
+        shoot(near.gun, rounds, near.body, beside < 10 and far < 900, tick)
+
+        if near.gun.left == 0 {
+            near.gun.left = 511
+        }
+
+        if hurts(its.gun, meets(rounds, its.body, tick)) {
+            return t
+        }
+    }
+
+    999
+}
+
+test("the hunted one can be brought down, the first soon, a later one after more work") {
+    for lost in [0, 1, 2, 5] {
+        for miss in [0.5, 1.5] {
+            let took = [330, 700, 1100, 1500, 1900, 2300, 2700].map(|since: int| duel(lost, miss, since))
+            took.sort(|a, b| a < b)
+            print("brought down {lost} times before, a hand that misses by {one(miss)} degrees: {took.map(|it| one(it)).join(", ")} s")
+            expect(took[4] < 30)
+        }
+    }
 }

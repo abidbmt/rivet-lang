@@ -49,6 +49,13 @@ pub fn holder(place: Place) -> Side? {
     held.find(|one| one.place == place)?.by
 }
 
+-- Who is taking a place, and how much of the time it needs is over, of 100.
+pub fn taking(place: Place) -> (Side, int)? {
+    let one = held.find(|one| one.place == place) ?? return nil
+    let taker = one.taker ?? return nil
+    if one.taken == 0 { nil } else { (taker, one.taken * 100 // TAKES) }
+}
+
 pub fn places_of(side: Side) -> int {
     held.count(|one| one.by == side)
 }

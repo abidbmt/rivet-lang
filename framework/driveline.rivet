@@ -1,0 +1,243 @@
+-- From an engine to four driven wheels, for a game that steps its own tyres: a gearbox that changes in a blink, a limiter,
+-- and up to three differentials. It is given how fast each wheel turns, and says how hard it is turned.
+-- How to use it: docs/guides/cars.md.
+--
+--     use rivet.driveline.{Driveline, DrivelineNow, Shafts}
+--     use rivet.engine.{Engine}
+--
+--     let RACER = Driveline(
+--         engine: Engine(curve: [(3000, 500), (9000, 700), (12000, 600)], idle: 2000, heft: 0.08),
+--         gears: [9, 6.5, 5, 4],
+--         front: 0.4,
+--     )
+--
+--     let now = DrivelineNow()
+--     let shafts = Shafts()
+--     RACER.step(now, gas: 1, gear: nil, spins: [20, 20, 20, 20], heavy: 1.5, dt: 1 / 60, shafts: shafts)
+--     print(shafts.turned)
+
+use rivet.engine.{Engine, Sheet, pull_at, sheet_of}
+
+let RPM = math.pi / 30       -- radians a second
+
+let CUTS = 0.05              -- seconds the limiter keeps the spark away: what one hears as its stutter
+let UP = 0.99                -- of the last turns with the most power: there it changes up by itself
+let DOWN = 0.86              -- and it changes down once the lower gear would turn slower than that
+let LIGHT = 0.5              -- the same with the pedal half down
+let STARTS = 0.45            -- of its strongest turns, where the clutch holds the engine with the pedal down at a stand
+let BLIPS = 0.7              -- of the pedal, while it changes down
+let CLOSES = 0.5             -- of what two shafts turn apart, what a lock takes away in a step
+
+-- What a differential does against its two sides turning apart, in what it holds them together with.
+pub struct Locks {
+    always: number = 0       -- newton metres at the wheels, whatever the engine does
+    gas: number = 0          -- of what goes through it, with the pedal down: 0 is open, and 1 as good as locked
+    coast: number = 0        -- the same while the engine holds the car back
+}
+
+pub struct Driveline {
+    engine: Engine
+    gears: [number]          -- turns of the engine for one of the wheels, first gear first
+    changes: number = 0.05   -- seconds from one gear to the next
+
+    -- What goes to the front wheels: 0 drives the rear ones alone, and 1 the front ones.
+    front: number = 0
+
+    middle: Locks = Locks()
+    front_axle: Locks = Locks()
+    rear_axle: Locks = Locks()
+    spare: number = 0.92     -- of the engine's work that reaches the wheels
+
+    -- One step. `gas` is from 0 to 1. `gear` is the driver's: 0 is none, and below 0 backwards; with `nil` it changes by
+    -- itself. `spins` is how fast the wheels turn, in radians a second: front right, front left, rear right, rear left.
+    -- `heavy` is how hard one of them is to turn, in kg m². `able` is what is left of the engine, from 0 to 1.
+    fn step(self, now: DrivelineNow, gas: number, gear: int?, spins: [number], heavy: number, dt: number, shafts: Shafts, able: number = 1) {
+        let engine = self.engine
+        let sheet = shafts.sheet_for(engine)
+        let ahead = (spins[1] + spins[2]) / 2
+        let behind = (spins[3] + spins[4]) / 2
+        let shaft = ahead * self.front + behind * (1 - self.front)
+        now.pedal += (gas - now.pedal) * math.min(dt / engine.answers, 1)
+        self.choose(now, sheet, gas, gear, math.abs(shaft))
+
+        for i in 1..4 {
+            shafts.turned[i] = 0
+            shafts.heavier[i] = 0
+        }
+
+        let ratio = if now.gear == 0 { 0 } else { self.gears[math.abs(now.gear)] * math.sign(now.gear) }
+        let turns = shaft * ratio / RPM
+
+        if now.change > 0 or now.gear == 0 {
+            self.lets_go(now, sheet, gas, turns, dt)
+            return
+        }
+
+        let pull = self.pull(now, sheet, able, dt)
+        let starts = engine.idle + (math.max(sheet.strong * STARTS, engine.idle) - engine.idle) * now.pedal
+        var gives = pull
+
+        if turns < starts {
+            -- The clutch slips. It holds the engine at the turns it starts with, and gives the wheels what that leaves.
+            now.revs += (starts - now.revs) * math.min(dt / 0.08, 1)
+            gives = math.max(pull, 0)
+        } else {
+            -- It is closed, so the wheels have the engine's own weight to turn as well.
+            now.revs = turns
+            let own = engine.heft * ratio * ratio / 2
+            shafts.heavier[1] = own * self.front
+            shafts.heavier[2] = own * self.front
+            shafts.heavier[3] = own * (1 - self.front)
+            shafts.heavier[4] = own * (1 - self.front)
+        }
+
+        self.share(shafts, gives * ratio * (if gives > 0 { self.spare } else { 1 }), spins, ahead, behind, heavy, dt)
+    }
+
+    -- What the engine turns its shaft with, in newton metres, with its limiter.
+    fn pull(self, now: DrivelineNow, sheet: Sheet, able: number, dt: number) -> number {
+        let engine = self.engine
+        let holds = sheet.best * engine.drags * math.min(0.5 + now.revs / sheet.most / 2, 1)
+        now.cut = math.max(now.cut - dt, 0)
+
+        if now.revs >= sheet.most {
+            now.cut = CUTS
+        }
+
+        if now.cut > 0 {
+            now.load = 0
+            return -holds
+        }
+
+        var full = pull_at(engine, now.revs) * able
+
+        if let turbo = engine.turbo {
+            let to = now.pedal * math.clamp((now.revs - engine.idle) / (turbo.from - engine.idle), 0, 1)
+            now.boost += (to - now.boost) * math.min(dt / turbo.spools, 1)
+            full *= 1 - turbo.share * (1 - now.boost)
+        }
+
+        now.load = now.pedal
+        now.pedal * full - (1 - now.pedal) * (if now.revs > engine.idle { holds } else { 0 })
+    }
+
+    -- Which gear, by the driver's hand or by itself.
+    fn choose(self, now: DrivelineNow, sheet: Sheet, gas: number, gear: int?, shaft: number) {
+        if now.change > 0 {
+            return
+        }
+
+        var to = now.gear
+
+        if let gear = gear {
+            to = math.clamp(gear, -1, self.gears.len())
+
+            -- A gear that would tear the engine apart doesn't go in.
+            if to > 0 and to < now.gear and shaft * self.gears[to] / RPM > sheet.most * 1.03 {
+                to = now.gear
+            }
+        } else if now.gear < 1 {
+            to = 1
+        } else {
+            let turns = shaft * self.gears[now.gear] / RPM
+            let down = sheet.fast * (if gas > 0.05 { math.lerp(LIGHT, DOWN, gas) } else { DOWN })
+
+            if turns > sheet.fast * UP and gas > 0.05 and now.gear < self.gears.len() {
+                to += 1
+            } else if now.gear > 1 and shaft * self.gears[now.gear - 1] / RPM < down {
+                to -= 1
+            }
+        }
+
+        if to != now.gear {
+            now.blips = to < now.gear and to > 0
+            now.gear = to
+            now.change = self.changes
+        }
+    }
+
+    -- Between two gears, or in none. Going up the gas is lifted, and going down it is blipped, so that the engine meets the
+    -- new gear's turns just as that goes in.
+    fn lets_go(self, now: DrivelineNow, sheet: Sheet, gas: number, turns: number, dt: number) {
+        if now.gear == 0 {
+            let to = math.lerp(self.engine.idle, sheet.most, gas)
+            now.revs += (to - now.revs) * math.min(dt / 0.15, 1)
+            now.load = gas * 0.3
+            return
+        }
+
+        let to = math.clamp(turns, self.engine.idle, sheet.most)
+        now.revs += (to - now.revs) * math.min(dt / math.max(now.change, dt), 1)
+        now.load = if now.blips { BLIPS } else { 0 }
+        now.change = if now.change > dt * 1.5 { now.change - dt } else { 0 }
+    }
+
+    -- Through the differentials to the wheels.
+    fn share(self, shafts: Shafts, all: number, spins: [number], ahead: number, behind: number, heavy: number, dt: number) {
+        var front = all * self.front
+        var rear = all - front
+
+        if self.front > 0 and self.front < 1 {
+            let over = held(self.middle, all, ahead - behind, heavy, dt)
+            front -= over
+            rear += over
+        }
+
+        let across = held(self.front_axle, front, spins[1] - spins[2], heavy / 2, dt)
+        let along = held(self.rear_axle, rear, spins[3] - spins[4], heavy / 2, dt)
+        shafts.turned[1] = front / 2 - across
+        shafts.turned[2] = front / 2 + across
+        shafts.turned[3] = rear / 2 - along
+        shafts.turned[4] = rear / 2 + along
+    }
+}
+
+-- What a lock takes from the side that turns faster, and gives to the other. It never takes more than what makes both
+-- alike within a step or two, so that they never swing.
+fn held(locks: Locks, through: number, apart: number, heavy: number, dt: number) -> number {
+    let most = locks.always + math.abs(through) * (if through > 0 { locks.gas } else { locks.coast })
+    if most == 0 { 0 } else { math.clamp(apart * heavy * CLOSES / dt, -most, most) }
+}
+
+-- How it is now: plain numbers, all that lasts from one step to the next.
+pub struct DrivelineNow {
+    @sent(nearest: 8)
+    revs: number = 0
+
+    gear: int = 1
+
+    -- Seconds left of a change, and of the limiter's cut.
+    @sent(nearest: 1 / 240)
+    change: number = 0
+
+    @sent(nearest: 1 / 240)
+    cut: number = 0
+
+    -- Whether the change goes down, with a blip.
+    blips: bool = false
+
+    -- How far the pedal has come, and how fast the turbo spins, from 0 to 1.
+    @sent(nearest: 1 / 120)
+    pedal: number = 0
+
+    @sent(nearest: 1 / 120)
+    boost: number = 0
+
+    -- How hard it works, from 0 to 1: for the sound. Each step finds it anew.
+    @sent(never)
+    load: number = 0
+}
+
+-- What a step says of the wheels, in the order of `spins`: how hard each is turned, in newton metres, and how much heavier
+-- the engine makes it to turn, in kg m². One will do for all cars of a kind, since each step writes it anew.
+pub struct Shafts {
+    turned: [number] = [0, 0, 0, 0]
+    heavier: [number] = [0, 0, 0, 0]
+    read: Sheet? = nil
+
+    fn sheet_for(self, engine: Engine) -> Sheet {
+        let sheet = self.read ?? sheet_of(engine)
+        self.read = sheet
+        sheet
+    }
+}

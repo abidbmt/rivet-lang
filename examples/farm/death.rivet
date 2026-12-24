@@ -1,10 +1,14 @@
-use arena.{heard, screen}
-use numbers.{METRE}
+use arena.{arena, heard, screen}
+use harm.{launch}
+use rivet.bullet.{shot}
+use numbers.{METRE, numbers}
 use places.{place_name}
 use rivet.spring.{eased}
-use told.{say, silent}
+use soldier.{Near, fallen}
+use told.{line, say, silent}
 
--- What a player sees and is told when they die: where the shot came from.
+-- What a player sees and is told when they die: that they did, and where the shot came from. The picture goes dark
+-- before a new life, and comes back at their wall.
 
 struct Death {
     from: Vector3
@@ -25,16 +29,65 @@ pub client fn dying(eye: CFrame) -> (CFrame, number) {
     (falls.Lerp(there, turned), turned)
 }
 
-pub client fn alive_again() {
-    if death != nil {
-        death = nil
-        silent()
+-- Seconds the picture takes to go dark, and to come back.
+let DARK_IN = 0.4
+let LIGHT_IN = 0.8
+
+-- After so many lives they know that one begins at their wall.
+let LIVES_TOLD = 2
+
+client var lives = 0
+
+-- From 0, all is seen, to 1.
+client var dark = 0.0
+
+-- Each frame while they lie there and watch nothing.
+pub client fn darken(near: Near) {
+    dark = math.clamp((near.since.age() - numbers.fighting.back_in) / DARK_IN + 1, 0, 1)
+}
+
+pub client fn alive_again(at: Vector3) {
+    if death == nil {
+        return
+    }
+
+    death = nil
+    silent()
+    lives += 1
+
+    if lives <= LIVES_TOLD {
+        after(LIGHT_IN) {
+            say("A new life, back at {place_name(at)}", 3)
+        }
+    }
+}
+
+-- Each frame while they live.
+pub client fn lighten(dt: number) {
+    dark = math.max(0, dark - dt / LIGHT_IN)
+}
+
+-- Under every word on the screen.
+client fn night() -> ScreenGui {
+    ScreenGui(Name: "Night", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: -1) {
+        Frame(
+            Size: UDim2.fromScale(1, 1),
+            BorderSizePixel: 0,
+            BackgroundColor3: Color3.new(0, 0, 0),
+            BackgroundTransparency: 1 - dark,
+            Visible: dark > 0,
+        )
     }
 }
 
 client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+    night().Parent = gui
+}
+
+client {
     heard.push(|sound| {
-        if let Struck(of, _, _, from, part, dead) = sound {
+        if let Struck(of, by, _, from, part, dead) = sound {
             let me = screen.own() ?? return
 
             if of != me.id or not dead {
@@ -44,9 +97,63 @@ client {
             death = Death(from: from, at: os.clock())
             let far = math.round((from - me.near.body.at).Magnitude / METRE)
 
+            let friend = screen.things().find(|man| man.id == by)?.near.side == me.near.side
+
             after(0.7) {
-                say("Hit in the {part.called()}, from {place_name(from)}, {far} metres away", 3.4)
+                say(if friend {
+                    "You died: your own side hit you in the {part.called()}"
+                } else {
+                    "You died: hit in the {part.called()}, from {place_name(from)}, {far} metres away"
+                }, 3.4)
             }
         }
     })
+}
+
+struct Seen {
+    dark: number
+    line: string
+}
+
+client remote fn what_is_seen() -> Seen {
+    Seen(dark: dark, line: line)
+}
+
+test("who dies reads it, sees the picture go dark, and wakes at their wall") {
+    numbers.fighting.a_side = 0
+    let ana = await join("Ana")
+    await task.wait(9)
+    let man = arena.of(ana)[1]
+
+    -- On Roblox a test's player has no screen.
+    if not man.hands.legs.there {
+        return
+    }
+
+    let enemy = arena.add()
+    enemy.near.side = man.near.side.other()
+    let from = Vector3(-2.8, 1.6, 8) * METRE
+    let chest = man.near.body.at + Vector3(0, 1.2, 0) * METRE
+
+    for _ in 1..2 {
+        launch(enemy, shot(from, (chest - from).Unit, numbers.man.shooting.cartridge))
+        await task.wait(0.2)
+    }
+
+    expect(fallen(man.near))
+    await task.wait(1)
+    let told = await what_is_seen(ana)
+    expect(told.dark == 0 and string.find(told.line, "You died") != nil)
+    var darkest = 0.0
+
+    while fallen(man.near) {
+        await task.wait(0.05)
+        darkest = math.max(darkest, (await what_is_seen(ana)).dark)
+    }
+
+    expect(darkest > 0.6)
+    await task.wait(1.5)
+    let again = await what_is_seen(ana)
+    print(again)
+    expect(again.dark == 0 and string.find(again.line, "A new life, back at the south wall") != nil)
 }
