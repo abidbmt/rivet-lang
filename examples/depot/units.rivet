@@ -53,7 +53,7 @@ pub struct March {
 
 -- What a kind of unit is like. A new kind is a line in `Kind` and one of these.
 pub struct Kit {
-    radius: number          -- studs from its middle to where the next may stand
+    radius: number          -- studs: two stand as far apart as their two together
     pace: number            -- studs a second
     weight: number          -- how hard it is to push aside
     health: int

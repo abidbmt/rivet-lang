@@ -113,7 +113,9 @@ pub fn sit(who: Mover, number: int, place: int) -> bool {
         let program = there.kept().stands_in
         let mine = man.seat
         let mates = mine?.car == number
-        let gives_way = if mates { program or his.out } else { program and not his.out }
+
+        -- Somebody unconscious is moved by his own mates alone. A program that is awake gives way to any player.
+        let gives_way = if his.out { mates } else { program }
 
         if not gives_way {
             return false

@@ -12,6 +12,7 @@ use view.{played}
 
 -- Getting in and out, changing seats while it rolls, and standing in the bed of a truck.
 
+-- From now on this player's hands do that, whatever keys are pressed.
 client remote fn set_hands(gas: number, steer: number, turn: number) {
     played = |hands| {
         hands.gas = gas
