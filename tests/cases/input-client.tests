@@ -1,0 +1,6 @@
+ok    a press the client alone hears
+ok    a key held while another is pressed
+ok    a stick and keys the client reads each frame
+ok    one key for the client and the server
+ok    a shot goes where the test aims it
+5 tests: 5 passed, 0 failed

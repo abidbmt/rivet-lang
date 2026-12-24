@@ -356,14 +356,11 @@ pub client let screen = screen_of(rules(place_seen), Players.LocalPlayer!, |soun
     }
 })
 
-client remote fn show(packet: Packet, near: [Near], own: [Own], heard: [Sound]) {
-    screen.hear(packet, near, own, heard)
+client remote fn show(packet: Packet[Near, Own, Sound]) {
+    screen.hear(packet)
 }
 
-pub let arena = host(
-    rules(place_of),
-    |player, packet, near, own, heard| show(player, packet, near, own, heard),
-)
+pub let arena = host(rules(place_of), |player, packet| show(player, packet))
 
 arena.run()
 

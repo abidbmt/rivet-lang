@@ -69,29 +69,6 @@ vim.api.nvim_create_autocmd("LspAttach", {
   end,
 })
 
--- :RivetChanges lists each line that changes the state under the cursor, or
--- sends the remote there, in the quickfix list, and goes to the first.
-vim.api.nvim_create_user_command("RivetChanges", function()
-  local client = vim.lsp.get_clients({ bufnr = 0, name = "rivet" })[1]
-  if not client then
-    vim.notify("No Rivet language server here", vim.log.levels.ERROR)
-    return
-  end
-  local at = vim.lsp.util.make_position_params(0, client.offset_encoding)
-  client:request("rivet/changes", at, function(_, found)
-    if not found or #found == 0 then
-      vim.notify("Nothing changes or sends this")
-      return
-    end
-    local items = vim.lsp.util.locations_to_items(found, client.offset_encoding)
-    vim.fn.setqflist({}, " ", { title = "Changes or sends it", items = items })
-    vim.cmd.cfirst()
-    if #items > 1 then
-      vim.cmd("botright copen | wincmd p")
-    end
-  end)
-end, { desc = "List where the state under the cursor changes, or the remote is sent" })
-
 -- :RivetPlay runs `rivet play` for the game of the current file in a terminal
 -- below: Studio opens on the game's place, or the Studio that has it plays,
 -- and Studio's output shows there, where `gF` on `main.rivet:12` goes to it.

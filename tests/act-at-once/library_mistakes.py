@@ -17,9 +17,9 @@ GAMES = [('edges', []), ('stops', []), ('dash', []), ('fight', LATE)]
 # What it breaks, the library's line, and the wrong one.
 MISTAKES = [
     ('never goes back','        if wrong {\n            self.must = false\n            self.go_back(tick)','        if self.must {\n            self.must = false\n            self.go_back(tick)'),
-    ('own() not put back','            thing.own_part = copy_if(track.own)\n','            thing.own_part = thing.own_part ?? copy_if(track.own)\n'),
+    ('own() not put back','            thing.own_part = copy_if(known)\n','            thing.own_part = thing.own_part ?? copy_if(known)\n'),
     ('presses not put back','            hold_again(thing.presses, track.held)\n            wind(thing.near, self.mine, tick)','            wind(thing.near, self.mine, tick)'),
-    ('own() not compared',' and differs(memory.own, track.own, ROUNDED) == nil',''),
+    ('own() not compared',' and self.own_near_enough(memory.own, track.own)',''),
     ('held not compared',' and differs(memory.held, track.held) == nil',''),
     ('steps not run again','            self.run_step(self.at.tick, true)','            self.mine.tick = self.at.tick'),
     ('events told again','told.loose = told.loose or not told.claimed and told.tick > tick - SAME_EVENT or told.tick > tick','told.loose = false'),
@@ -49,7 +49,7 @@ MISTAKES = [
     ('no steady','if self.newest != nil and track.streak >= 4','if false and track.streak >= 4'),
     ('freeze: the last wins','} else if thaws > self.thaws {','} else {'),
     ('beat in a freeze','steps > 0 and not self.frozen() and','steps > 0 and'),
-    ('careful does nothing','if self.rules.careful and not again {','if false {'),
+    ('careful does nothing','if self.careful and not again {','if false {'),
     ('error in a step stops the rest','            spawn {\n                while next <= all.len() {\n                    next += 1\n                    self.step_one(all[next - 1])\n                }\n            }','            next += 1\n            self.step_one(all[next - 1])'),
     ('presses kept on add','                    press.heard = sample.presses[i]','                    press.heard = press.heard'),
     ('clock never slowed','by = if self.least > 4 { 4 - self.least } else { 0 }','by = 0'),

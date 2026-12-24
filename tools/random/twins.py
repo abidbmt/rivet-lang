@@ -408,9 +408,49 @@ def renamed(root, uid, rng):
     return True
 
 
+MADE = re.compile(r"[a-z]+\d+")  # a name programs.py made, unlike every other in the program
+BINDS = re.compile(r"\bif let (\w+) =|\bfor (\w+) in|\bfor \((\w+), (\w+)\) in|\|(\w+)(?:, (\w+))?[|:]|\b[A-Z]\w*\((\w+)(?:, (?:since: )?(\w+))?\)(?= if | =>)")
+
+
+def hidden(root, uid, rng):
+    """A name of a line's own given the name of something outside that its lines don't use: `if let d3 = d2` as `if let d2 = d2`."""
+    path = path_to(root, uid)
+    fn = next((n for n in path or [] if n.kind == "fn"), None)
+    if fn is None:
+        return False
+    node = path[-1]
+    own, value, region = [], "", []
+    for i, p in enumerate(node.parts):
+        before = node.parts[i - 1] if i else ""
+        if isinstance(p, str):
+            own += [n for m in BINDS.findall(p) for n in m if MADE.fullmatch(n)]
+            region.append(p)
+        elif isinstance(before, str) and re.search(r"\bif let \w+ = $", before):
+            value = p.text()  # worked out before the name is there
+        else:
+            region.append(p.text())
+    if not own:
+        return False
+    name = rng.choice(own)
+    used = set(re.findall(r"\w+", " ".join(region)))
+    whole = fn.text()
+    names = {n for m in BINDS.findall(whole) for n in m if MADE.fullmatch(n)}
+    names |= {n for n in re.findall(r"\b(?:let|var) (\w+)", whole) if MADE.fullmatch(n)}
+    names |= {n for n, _ in GLOBALS}
+    names -= used
+    near = names & set(re.findall(r"\w+", value))
+    if not names:
+        return False
+    new = rng.choice(sorted(near if near and rng.random() < 0.7 else names))
+    find = re.compile(rf"\b{name}\b")
+    for n in node.walk():
+        n.parts = [find.sub(new, p) if isinstance(p, str) else p for p in n.parts]
+    return True
+
+
 TWINS = {
     f.__name__: f
-    for f in (hoist, never_changed, unused, once, swap, by_place, by_count, in_full, in_fn, same, if_truth, spelled, named, written_out, renamed)
+    for f in (hoist, never_changed, unused, once, swap, by_place, by_count, in_full, in_fn, same, if_truth, spelled, named, written_out, hidden, renamed)
 }
 
 

@@ -166,16 +166,13 @@ check("hover shows what a name is", async () => {
   assert.ok(text.includes("fn orb_damage(level: int, flown: number) -> int"), text);
 });
 
-check("each file is told where its lines run, and where state changes is a jump away", async () => {
+check("each file is told where its lines run", async () => {
   const doc = await vscode.workspace.openTextDocument(file("round.rivet"));
-  const editor = await vscode.window.showTextDocument(doc);
+  await vscode.window.showTextDocument(doc);
   const { sides } = vscode.extensions.getExtension("rivet-lang.rivet").exports;
   const marks = await until("the marks", () => sides.get(doc.uri.toString()));
   assert.ok(marks.every((m) => ["server", "client", "both"].includes(m.side) && m.from <= m.to), JSON.stringify(marks));
   assert.ok(marks.some((m) => m.side === "server" && m.from === find(doc, "pub fn run_round").line), JSON.stringify(marks));
-  const at = find(doc, "left -= dt");
-  editor.selection = new vscode.Selection(at, at);
-  await vscode.commands.executeCommand("rivet.changes");
 });
 
 check("format puts the file in Rivet's layout", async () => {

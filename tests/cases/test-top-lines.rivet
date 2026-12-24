@@ -1,0 +1,86 @@
+-- A test starts once the game's top lines have run, on a server and off
+-- Roblox alike: off it, those that may change what the test reads run first.
+struct Bot {
+    name: string
+    hp: int = 5
+}
+
+entity struct Mote {
+    at: int
+}
+
+let bots: [Bot] = []
+let names: [string] = ["Ana", "Bo"]
+var clock = 0
+var rung = 0
+var greeted = 0
+var late = 0
+
+event fn bell(n: int)
+
+fn arrive(name: string) {
+    bots.push(Bot(name: name))
+}
+
+for name in names {
+    arrive(name)
+}
+
+for i in 1..3 {
+    Mote.add(at: i)
+}
+
+bots[2].hp = 9
+
+every(1) {
+    clock += 1
+}
+
+on bell |n| {
+    rung += n
+}
+
+-- No test reads what this changes, and it needs Roblox.
+workspace.Gravity = 100
+
+on Players.PlayerAdded |_| {
+    greeted += 1
+}
+
+spawn {
+    await task.wait(2)
+    late = clock
+}
+
+test("the game's lines have run") {
+    expect(bots.len() == 2)
+    expect(bots[2].name == "Bo" and bots[2].hp == 9)
+    expect(Mote.len() == 3)
+}
+
+test("its timers run") {
+    await task.wait(3.5)
+    expect(clock == 3)
+    expect(late == 1 or late == 2)
+}
+
+test("a handler that no one calls changes nothing") {
+    expect(greeted == 0)
+}
+
+test("a test of its own names alone") {
+    let one = Bot(name: "Cy")
+    expect(one.hp == 5)
+}
+
+test("the same on a server") {
+    expect(workspace.Gravity == 100)
+    expect(bots.len() == 2)
+    expect(bots[2].name == "Bo" and bots[2].hp == 9)
+    expect(Mote.len() == 3)
+    bell(2)
+    expect(rung == 2)
+    await task.wait(3.5)
+    expect(clock == 3)
+    expect(late == 1 or late == 2)
+}

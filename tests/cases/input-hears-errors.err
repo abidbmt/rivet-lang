@@ -6,11 +6,11 @@ input-hears-errors.rivet:20:8: error[input]: the game never listens to `Moves.sw
   20 |     on Moves.swing.Released |_| {
      |        ^^^^^^^^^^^^^^^^^^^^
     help: the game hears `Moves.swing` pressed, and no more: test what a press does
-input-hears-errors.rivet:24:16: error[input]: no action the server hears is bound to `.H`
+input-hears-errors.rivet:24:16: error[input]: no action the game reads is bound to `.H`
   24 |     press(ana, .H)
      |                ^^
-    help: it moves `Moves.wave`, which the game never listens to, so no client sends it
-input-hears-errors.rivet:25:16: error[input]: no action the server hears has a touch button `"Wave"`
+    help: it moves `Moves.wave`, which the game never reads
+input-hears-errors.rivet:25:16: error[input]: no action the game reads has a touch button `"Wave"`
   25 |     press(ana, "Wave")
      |                ^^^^^^
-    help: it moves `Moves.wave`, which the game never listens to, so no client sends it
+    help: it moves `Moves.wave`, which the game never reads

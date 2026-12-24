@@ -17,7 +17,7 @@ A game writes the values and one `step`, and the library runs it on both sides:
 | `Rules` | what a new thing starts with, and the step. Both sides are made from the same one |
 | `host(rules, show)` | the server's side, called `arena` below, and `runners` in the game |
 | `screen_of(rules, player, play)` | a client's side, called `screen` below. `play` is given each sound or other event once |
-| `Packet` | what the server sends a screen, through the game's own remote `show`. Pass it on as it is |
+| `Packet[Near, Own, Sound]` | what the server sends a screen, through the game's own remote `show`. Pass it on as it is |
 
 ## A whole game
 
@@ -145,30 +145,28 @@ fn place(runner: Runner) -> CFrame? {
     runner.player?.Character?.HumanoidRootPart?.CFrame
 }
 
-fn rules() -> Rules[Near, Own, Kept, Hands, Sound] {
-    Rules(
-        near: Near(),
-        own: Own(),
-        kept: Kept(),
-        hands: Hands(),
-        step: step,
-        place: place,
-        reach: 200,
-    )
-}
+let rules = Rules(
+    near: Near(),
+    own: Own(),
+    kept: Kept(),
+    hands: Hands(),
+    step: step,
+    place: place,
+    reach: 200,
+)
 
-pub client let screen = screen_of(rules(), Players.LocalPlayer!, |sound| {
+pub client let screen = screen_of(rules, Players.LocalPlayer!, |sound| {
     match sound {
         Swish(of) => print("swish {of}")
         Bump(of) => print("bump {of}")
     }
 })
 
-client remote fn show(packet: Packet, near: [Near], own: [Own], heard: [Sound]) {
-    screen.hear(packet, near, own, heard)
+client remote fn show(packet: Packet[Near, Own, Sound]) {
+    screen.hear(packet)
 }
 
-pub let runners = host(rules(), |player, packet, near, own, heard| show(player, packet, near, own, heard))
+pub let runners = host(rules, |player, packet| show(player, packet))
 
 runners.run()
 
@@ -360,26 +358,24 @@ pub struct Post {
     crouch: number = 0
 }
 
-fn guard_rules() -> Rules[Post, Nothing, Nothing, Nothing, Nothing] {
-    Rules(
-        near: Post(),
-        own: Nothing(),
-        kept: Nothing(),
-        hands: Nothing(),
-        step: |guard, at| {
-            guard.near.at = CFrame(math.sin(at.now()) * 20, 3, 0)
-            guard.near.crouch = math.abs(math.sin(at.now() / 4))
-        },
-        place: |guard| guard.near.at,
-        kind: |_| .Person,
-    )
-}
+let guard_rules: Rules[Post, Nothing, Nothing, Nothing, Nothing] = Rules(
+    near: Post(),
+    own: Nothing(),
+    kept: Nothing(),
+    hands: Nothing(),
+    step: |guard, at| {
+        guard.near.at = CFrame(math.sin(at.now()) * 20, 3, 0)
+        guard.near.crouch = math.abs(math.sin(at.now() / 4))
+    },
+    place: |guard| guard.near.at,
+    kind: |_| .Person,
+)
 ```
 
 and draw each thing where `screen.place` has it:
 
 ```rivet
-client let guards = screen_of(guard_rules(), Players.LocalPlayer!, |_| {})
+client let guards = screen_of(guard_rules, Players.LocalPlayer!, |_| {})
 client let bodies: [int: Model] = [:]
 
 client {
@@ -500,8 +496,8 @@ A car changes at each step. Give `host` a third function, an `@latest` remote, s
 
 ```rivet
 @latest
-client remote fn show_newest(packet: Packet, near: [Near], own: [Own]) {
-    screen.hear_newest(packet, near, own)
+client remote fn show_newest(packet: Packet[Near, Own, Sound]) {
+    screen.hear_newest(packet)
 }
 ```
 
@@ -511,7 +507,9 @@ Say in `rules.close` when a guess was near enough, `|mine, told| -> bool`, or ea
 
 `near`, `own`, `kept`, `hands` are what each thing starts with; `Nothing()` where there is none. `step` is the step. `place` gives where a thing stands on this side now, `kind` what it is, and `nearer` how much later people are drawn than they are known ([Drawing](#drawing)). `reach` is how many studs away a thing is told, 0 for everywhere, which is what it is when a game doesn't say. `name` tells two hosts of one game apart: two that run need two names. `careful` is on in Studio and in `rivet test`, and off in a game.
 
-The functions `show` and `screen_of`'s last need the game's own types, so each game writes them as above.
+`rules` is a `let` of both sides, each with its own copy. A game whose sides differ, such as a step that shoots at one map on the server and at another on the client, writes a function that gives a `Rules`, and calls it on each.
+
+`show` is a remote of the game's own, since only a game knows its types. One that packs its `near` or `own` smaller sends `repacked(packet, near_sent, own_sent)`, and its screen hears `repacked(packet, near_heard, own_heard)`: [the farm](../examples/farm/arena.rivet) does.
 
 ## Testing
 
