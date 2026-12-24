@@ -96,7 +96,7 @@ With `--template <place.rbxl>`, the place is that file as it is, the owner's tes
 ## Commands
 
 ```sh
-eval "$(sh tools/build-luau.sh)"                         # Luau 0.750 for the tests, in ~/.cache
+eval "$(sh tools/build-luau.sh)"                         # Luau 0.751 for the tests, in ~/.cache
 cd compiler && cargo test                                 # every case, at every level
 cargo run -- test ../examples/beacons                    # a program's tests, off Roblox
 cargo run -- profile ../bench/wave-step/main.rivet       # where the time went, in Rivet's names; or give it a Script Profiler export
