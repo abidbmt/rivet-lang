@@ -10,15 +10,15 @@ use vehicle.{Vehicle}
 
 let REACH = 5            -- metres to the middle of a vehicle
 
--- A vehicle on the road, at a place, looking at the other side.
-pub fn park(model: Model, x: number, side: Side = .West) -> Mover {
+-- A vehicle on the road, at a place, looking east with `way` 1 and west with -1: at the other side, when nobody says.
+pub fn park(model: Model, x: number, side: Side = .West, way: number? = nil) -> Mover {
     let mover = arena.add()
-    mover.near.what = .Car(fresh(model, mover.id, x, side))
+    mover.near.what = .Car(fresh(model, mover.id, x, side, way ?? if side == .West { 1 } else { -1 }))
     mover
 }
 
-pub fn fresh(model: Model, number: int, x: number, side: Side) -> Car {
-    let car = placed(ground, model, x, ground.on_road(x).Z, ground.heading(x) + if side == .East { math.pi } else { 0 })
+pub fn fresh(model: Model, number: int, x: number, side: Side, way: number) -> Car {
+    let car = placed(ground, model, x, ground.on_road(x).Z, ground.heading(x) + if way < 0 { math.pi } else { 0 })
     car.model = model
     car.number = number
     car.side = side
