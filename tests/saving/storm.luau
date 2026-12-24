@@ -22,7 +22,7 @@ local function new_world(seed: number)
 	math.randomseed(seed)
 	local w = {
 		now = 0, order = 0, heap = {},
-		stores = {}, servers = {}, at = {}, sure = {}, loaded = {}, waiting = {}, faults = {}, log = {},
+		stores = {}, servers = {}, at = {}, locales = {}, sure = {}, loaded = {}, waiting = {}, faults = {}, log = {},
 		steps = 0, kinds = {}, ids = 0,
 		tally = {
 			writes = 0, yes = 0, no = 0, crashes = 0, closes = 0, trades = 0, kicks = 0, loads = 0, fails = 0,
@@ -444,8 +444,9 @@ local function new_server(w, studio: boolean?, refusal: string?, build: any, ver
 		if server.players[user] then
 			server.leave(user)
 		end
-		local p = { UserId = user, Name = `P{user}`, Parent = Players }
+		local p = { UserId = user, Name = `P{user}`, Parent = Players, LocaleId = w.locales[user] or "en-us" }
 		function p.Kick(_, why: string)
+			assert(#why <= 500, "Roblox shows its own message for one longer than 500 bytes")
 			w.tally.kicks += 1
 			w.say(`{server.name} lets P{user} go: {why}`)
 			p.kicked = why
@@ -1254,6 +1255,36 @@ elseif MODE == "edges" then
 		check("no save is made up", s.kind.saves[p] == nil and p.kicked == nil)
 		w.run(20)
 		check("they are asked to join again", p.kicked ~= nil and w.at[1] == nil)
+	end
+
+	-- Each reads it in their language: the game's own words where it wrote them, Rivet's else, English last.
+	do
+		local w = storm_world(1, 1)
+		local reads = {
+			{ "en-us", "Your progress is safe, but it can't be loaded" },
+			{ "es-mx", "La tienda de Roblox no responde" },
+			{ "pt-br", "Seu progresso está seguro" },
+			{ "zh-cn", "现在无法加载" },
+			{ "zh-tw", "現在無法載入" },
+			{ "zh-hant-hk", "現在無法載入" },
+			{ "zh-hans-cn", "现在无法加载" },
+			{ "tl-ph", "Ligtas ang progress mo" },
+			{ "FR-FR", "Votre progression" },
+			{ "no-no", "Your progress is safe" },
+			{ "", "Your progress is safe" },
+		}
+		local s = new_server(w, false, "403: Forbidden")
+		local players = {}
+		for user, line in reads do
+			w.locales[user] = line[1]
+			w.connect(user, s)
+			players[user] = s.players[user]
+		end
+		w.run(70)
+		for user, line in reads do
+			local why = players[user].kicked
+			check(`{line[1]} reads {why}`, why ~= nil and string.find(why, line[2], 1, true) ~= nil)
+		end
 	end
 
 	-- What no saved struct wrote is left as it is.

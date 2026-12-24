@@ -39,8 +39,10 @@ end
 ## In three steps
 
 1. Run `rivet dev my-game`, open the place it names, and press Play.
-2. Press **Numbers** in Studio's Plugins tab, and pull a slider.
+2. Press **Shift+F4**, and pull a slider in the panel that opens on the game's screen.
 3. Your file has the new number half a second after you let go.
+
+The **Numbers** button in Studio's Plugins tab opens the panel too, and before you play, in a window of its own, which you can dock. A mouse your game holds is free while the panel is open.
 
 Saving the file does the same. When only numbers changed, the match goes on:
 
@@ -77,7 +79,7 @@ A number in the middle of a function has no name, so it isn't in the panel, and 
 
 Press F4 while you play. From then on there are two sets, A and B, equal at first. Change numbers in B, then go back and forth with F4 and feel the difference. Every player changes with you, and the name of the set shows on the screen for a moment.
 
-Your files hold the set you are playing. A yellow mark on a slider is where the other set has it. **Keep only** ends the comparing. The key can be another one: press the button beside A and B.
+Your files hold the set you are playing. A yellow mark on a slider is where the other set has it. **Keep only** ends the comparing. The key can be another one: press the button beside A and B. With Shift, the same key opens and closes the panel.
 
 ## On every screen at the same step
 

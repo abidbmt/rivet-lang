@@ -1,0 +1,126 @@
+use rivet.car.{CarMotion, Pedals}
+
+-- A lap to drive, and somebody who drives it with four keys. Places are in metres.
+
+pub let METRE = 1 / 0.28
+
+pub struct Course {
+    folder: Folder
+
+    fn put(self, size: Vector3, at: CFrame, material: Enum.Material = .Asphalt) -> Part {
+        Part(Anchored: true, Size: size * METRE, CFrame: at.Rotation + at.Position * METRE, Material: material, Parent: self.folder)
+    }
+}
+
+-- What stands loose, or is moved by a script, and the same as a driver's machine has it: told of it late.
+struct Heard {
+    time: number
+    at: CFrame
+    speed: Vector3
+    spin: Vector3
+}
+
+pub struct Loose {
+    real: Part
+    copy: Part
+    told: [Heard] = []
+
+    fn follow(self, now: number, late: number) {
+        self.told.push(Heard(time: now, at: self.real.CFrame, speed: self.real.AssemblyLinearVelocity, spin: self.real.AssemblyAngularVelocity))
+
+        while self.told.len() > 1 and self.told[2].time <= now - late {
+            let _ = self.told.remove(1)
+        }
+
+        let then = self.told[1]
+        self.copy.CFrame = then.at
+
+        if not self.copy.Anchored {
+            self.copy.AssemblyLinearVelocity = then.speed
+            self.copy.AssemblyAngularVelocity = then.spin
+        }
+    }
+}
+
+-- `real` stands among the server's own, and its copy among those of the driver's machine.
+pub fn loose(real: Part, copies: Folder) -> Loose {
+    let copy = real.Clone()!
+    copy.CanCollide = false
+    copy.Parent = copies
+    Loose(real: real, copy: copy)
+}
+
+let LAP = [Vector3(0, 0, -40), Vector3(-14, 0, -62), Vector3(-45, 0, -62), Vector3(-60, 0, -40), Vector3(-60, 0, 40), Vector3(-45, 0, 62), Vector3(-14, 0, 62), Vector3(0, 0, 40)]
+
+-- A kerb across, ruts, a ramp up onto a slab and down again, grass, and posts beside the way.
+pub fn course(name: string) -> Course {
+    let course = Course(folder: Folder(Name: name, Parent: workspace))
+    let _ = course.put(Vector3(200, 1, 200), CFrame(-30, -0.5, 0))
+    let _ = course.put(Vector3(40, 0.04, 14), CFrame(-30, 0.02, -62), .Grass)
+
+    for i in 0..14 {
+        let _ = course.put(Vector3(3, 0.12, 0.5), CFrame(if i % 2 == 0 { -1.6 } else { 1.6 }, 0, 25 - i * 1.7) * CFrame.Angles(0, 0.2, 0), .Concrete)
+    }
+
+    let _ = course.put(Vector3(10, 0.24, 6), CFrame(0, 0, -20), .Concrete)
+    let up = CFrame.Angles(math.rad(-11), 0, 0)
+    let _ = course.put(Vector3(8, 0.4, 10.4), CFrame(-60, 0.8, -15) * up, .Concrete)
+    let _ = course.put(Vector3(8, 0.4, 10), CFrame(-60, 1.78, -5), .Concrete)
+
+    for z in [-30, 20, 30] {
+        let _ = course.put(Vector3(0.12, 2, 0.12), CFrame(-64, 1, z), .Metal)
+    }
+
+    course
+}
+
+-- Presses W, A, S and D by what is on the screen, and is a fifth of a second late.
+pub struct Driver {
+    next: int = 1
+    fast: number = 55
+    seen: [(CFrame, number)] = []
+    steer: number = 0
+    held: int = 0
+    stuck: int = 0
+
+    fn keys(self, at: CFrame, speed: number) -> Pedals {
+        self.seen.push((at, speed))
+        let (then, goes) = if self.seen.len() > 12 { self.seen.remove(1) } else { self.seen[1] }
+        let to = LAP[self.next] * METRE
+        let there: Vector3 = then.PointToObjectSpace(to)
+
+        if Vector3(there.X, 0, there.Z).Magnitude < 9 * METRE {
+            self.next = self.next % LAP.len() + 1
+        }
+
+        let off = math.deg(math.atan2(there.X, -there.Z))
+        let wants = if off > 7 { 1.0 } else if off < -7 { -1.0 } else { 0.0 }
+
+        -- Nobody lets go of a key within a tenth of a second.
+        self.held += 1
+
+        if wants != self.steer and self.held > 6 {
+            self.steer = wants
+            self.held = 0
+        }
+
+        -- Against something: back, the other way round.
+        self.stuck = if self.stuck > 60 { self.stuck + 1 } else if goes < 3 { self.stuck + 1 } else { 0 }
+
+        if self.stuck > 60 {
+            if self.stuck > 170 {
+                self.stuck = 0
+            }
+
+            return Pedals(gas: -1, steer: if off > 0 { -1 } else { 1 })
+        }
+
+        let kmh = goes / METRE * 3.6
+        let most = if math.abs(off) > 25 { self.fast * 0.5 } else { self.fast }
+        Pedals(gas: if kmh < most { 1 } else if kmh > most * 1.4 { -1 } else { 0 }, steer: self.steer)
+    }
+}
+
+pub fn put_at(motion: CarMotion, place: Vector3, yaw: number = 0) {
+    motion.at = CFrame.new(place * METRE) * CFrame.Angles(0, math.rad(yaw), 0)
+}

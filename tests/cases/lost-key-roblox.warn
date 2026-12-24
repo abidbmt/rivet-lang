@@ -1,0 +1,8 @@
+lost-key-roblox.rivet:2:33: warning: a map finds a key only by the very one that was put in, and each `Color3` is a new one, so this is not found again
+  2 | let colors: [Color3: string] = [Color3(1, 0, 0): "red"]
+    |                                 ^^^^^^^^^^^^^^^
+   help: a `value struct` is found by its values: `value struct Cell { x: int, y: int }`, and `[Cell: ...]`
+lost-key-roblox.rivet:5:30: warning: a set finds a value only by the very one that was put in, and each `Vector2` is a new one, so this is not found again
+  5 | let lit: Set[Vector2] = Set([Vector2(1, 2)])
+    |                              ^^^^^^^^^^^^^
+   help: a `value struct` is found by its values: `value struct Cell { x: int, y: int }`, and `Set[Cell]`

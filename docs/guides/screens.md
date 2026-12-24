@@ -178,8 +178,86 @@ What a property can follow:
 - a [tag struct's](tags.md) field
 - a [`client input struct`'s](input.md) state, `Menu.scores.GetState()`
 - a property of a service: `UserInputService.PreferredInput` and `GuiService.ViewportDisplaySize`
+- a property of any Instance: [`humanoid.Health`](#a-health-bar), `camera.ViewportSize`, another label's `Text`
 - who can play, `"{Players.playing().len()} here"`, and whether a player lives, `me.life() == nil`
 - the clock, `Moment.now()`, [every frame](#a-countdown-everyone-sees)
+
+### A health bar
+
+Roblox changes a Humanoid's `Health`, not your code. A property that reads it follows it all the same, and goes on with the next character when the player comes back:
+
+```rivet
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(ResetOnSpawn: false, Parent: gui) {
+        TextLabel(Text: "{me.Character?.Humanoid.Health ?? 0}", Size: UDim2.fromOffset(200, 40))
+    }
+}
+```
+
+```luau,beside
+-- In a LocalScript
+local Players = game:GetService("Players")
+local me = Players.LocalPlayer
+
+local screen = Instance.new("ScreenGui")
+screen.ResetOnSpawn = false
+
+local label = Instance.new("TextLabel")
+label.Size = UDim2.fromOffset(200, 40)
+label.Parent = screen
+screen.Parent = me:WaitForChild("PlayerGui")
+
+local function follow(character)
+	local humanoid = character:WaitForChild("Humanoid")
+
+	local function show()
+		label.Text = tostring(humanoid.Health)
+	end
+
+	show()
+	humanoid.HealthChanged:Connect(show)
+end
+
+me.CharacterAdded:Connect(follow)
+
+if me.Character then
+	follow(me.Character)
+end
+```
+
+Roblox changes a few properties without a signal: a Part's `Position` and `CFrame`, a sound's `TimePosition`, `mouse.X`. In Luau a label of one shows the first value for good, unless a loop sets it. In Rivet it is read again every frame, as the clock is, and set when what it shows changed:
+
+```rivet
+let lift = Part(Name: "Lift", Anchored: true, Parent: workspace)
+
+SurfaceGui(Parent: lift) {
+    TextLabel(Text: "{math.round(lift.Position.Y)} m", Size: UDim2.fromScale(1, 1))
+}
+```
+
+A `for`, `if` or `match` that reads one would be made again every frame, so it is an error. Read it in a property:
+
+```rivet,fails
+let lift = Part(Name: "Lift", Anchored: true, Parent: workspace)
+
+SurfaceGui(Parent: lift) {
+    if lift.Position.Y > 50 {
+        TextLabel(Text: "High", Size: UDim2.fromScale(1, 1))
+    }
+}
+```
+
+```text
+main.rivet:4:5: error[screen]: this block reads `Part.Position`, which Roblox changes without telling, so it would be made again every frame
+  4 |     if lift.Position.Y > 50 {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+   help: read it in a property, which is set again every frame: `Visible: part.Position.Y < 0`
+```
+
+Roblox says of no property which of the two it is, so all of them were tried on a real server: 1,552 told, and [the others are listed](../../compiler/roblox/tells.txt).
 
 ### What is built in the world stays
 
@@ -551,7 +629,7 @@ A `let` anywhere else keeps the value it was given, and so does a `Moment`: `let
 
 ## Seeing a screen without playing
 
-A `story` shows one screen on its own, with the values it reads made up: `rivet story` prints it, an Instance a line, and `rivet test` shows each once, so a screen that stops fails.
+A `story` shows one screen on its own, with the values it reads made up. `rivet story` prints it, an Instance a line, and says what is wrong with it on a phone held either way, a tablet, a computer and a TV. `rivet story my-game --pictures shots` draws it on each. `rivet test` shows each once, so a screen that stops, or is cut off somewhere, fails.
 
 ```rivet
 story("a card titled Pages") {
@@ -561,11 +639,17 @@ story("a card titled Pages") {
 
 ```text
 $ rivet story my-game
-a card titled Pages
+FAIL  a card titled Pages
   ScreenGui  "Story"
     Frame  size {0, 200}, {0, 100}
       UIListLayout
       TextLabel  text "Pages"  size {0, 0}, {0, 0}
+
+  wrong  every device: "Pages" is cut off by the screen's left edge: 16 of its 31 pixels
+  wrong  every device: "Pages" runs out of its box: it is 31 wide, and the box 0
+  wrong  every device with the largest text and longer words: "Paagees" is under Roblox's own buttons, in the corner
+  small  every device: "Pages" is 8 high, too small to read there
+
 ```
 
 ## A screen for each device

@@ -1158,6 +1158,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
                         | "os"
                         | "time"
                         | "rivet_now"
+                        | "rivet_see"
                 );
             if !plain {
                 d.roblox = true;

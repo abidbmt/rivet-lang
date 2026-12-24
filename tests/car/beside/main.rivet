@@ -1,0 +1,195 @@
+use rivet.act.{RATE, host, screen_of}
+use rivet.car.{CarMotion, Land, Pedals, drive}
+use arena.{rules}
+use garage.{JEEP}
+use roblox.{Sprung, sprung}
+use wire.{Wire, connect}
+
+-- Our car beside Roblox's own, in one place, on the same road, with the same keys: rivet test tests/car/beside --roblox
+
+let METRE = 1 / 0.28
+
+-- A player's keys for a lap of some 8 s: held and let go of, never half.
+fn keys(time: number) -> (number, number) {
+    let at = time % 8
+    let gas = if at < 5.1 { 1 } else if at < 5.6 { 0 } else { 0.6 }
+    let steer = if at < 1.3 { 0 } else if at < 2.1 { 1 } else if at < 2.4 { 0 } else if at < 3.6 { -1 } else if at < 6 { 0 } else { 1 }
+    (gas, steer)
+}
+
+fn real() -> bool {
+    if game.PlaceId == 1 {
+        return false
+    }
+
+    for item in workspace.GetChildren() {
+        if not (item is Terrain) and (item is BasePart or item is Model or item is Folder) {
+            item.Destroy()
+        }
+    }
+
+    true
+}
+
+-- Flat, with a low step every 20 m.
+fn road() -> Folder {
+    let folder = Folder(Name: "Road", Parent: workspace)
+    let _ = Part(Anchored: true, Size: Vector3(2000, 4, 2000), CFrame: CFrame(0, -2, 0), Material: .Asphalt, Parent: folder)
+
+    for i in -12..12 {
+        let _ = Part(Anchored: true, Size: Vector3(2000, 0.5, 3), CFrame: CFrame(0, 0, i * 20 * METRE), Material: .Concrete, Parent: folder)
+    }
+
+    folder
+}
+
+fn start(i: int) -> CFrame {
+    CFrame((i % 8) * 60 - 240, 3, (i // 8) * 70 - 200)
+}
+
+fn middle(list: [number], share: number = 0.5) -> number {
+    list.sort(|a, b| a < b)
+    list[math.max(1, math.ceil(list.len() * share))]
+}
+
+fn tidy(value: number, places: int = 2) -> string {
+    string.format("%.{places}f", value)
+}
+
+fn fixed_sum() -> number {
+    let from = os.clock()
+    var sum = 0.0
+
+    for i in 1..5000000 {
+        sum += math.sqrt(i)
+    }
+
+    if sum < 0 { 0 } else { (os.clock() - from) * 1000 }
+}
+
+test("what the server's step costs") {
+    if not real() {
+        return
+    }
+
+    let folder = road()
+    let land = Land.of([folder])
+    PhysicsService.RegisterCollisionGroup("Apart")
+    PhysicsService.CollisionGroupSetCollidable("Apart", "Apart", false)
+    print("a fixed sum: {tidy(fixed_sum())} ms")
+
+    for count in [0, 1, 10, 40] {
+        for ours in [true, false] {
+            let motions: [CarMotion] = []
+            let sprungs: [Sprung] = []
+
+            for i in 1..count {
+                if ours {
+                    motions.push(CarMotion(at: start(i)))
+                } else {
+                    sprungs.push(sprung(start(i)))
+                }
+            }
+
+            let script: [number] = []
+            let physics: [number] = []
+            var time = 0.0
+
+            for i in 1..5 * RATE {
+                let (gas, steer) = keys(time)
+                let from = os.clock()
+
+                for motion in motions {
+                    drive(motion, JEEP, Pedals(gas: gas, steer: steer), land)
+                }
+
+                for one in sprungs {
+                    one.press(gas, steer)
+                }
+
+                if i > RATE {
+                    script.push((os.clock() - from) * 1000)
+                    physics.push(Stats.PhysicsStepTime)
+                }
+
+                time += await task.wait()
+            }
+
+            let speed = if motions.len() > 0 { motions[1].speed.Magnitude } else if sprungs.len() > 0 { sprungs[1].base.AssemblyLinearVelocity.Magnitude } else { 0 }
+            print("{count} of {if ours { "ours" } else { "Roblox's" }}: script {tidy(middle(script), 3)} ms, {tidy(middle(script, 0.99), 3)} at the slow end; physics {tidy(middle(physics) * 1000, 3)} ms; {tidy(speed, 0)} studs a second")
+
+            for one in sprungs {
+                one.model.Destroy()
+            }
+
+            await task.wait(0.3)
+        }
+    }
+
+    print("a fixed sum: {tidy(fixed_sum())} ms")
+    folder.Destroy()
+}
+
+test("what a driver's screen costs") {
+    if not real() {
+        return
+    }
+
+    let folder = road()
+    let ana = await join("Ana")
+
+    for (count, together) in [(1, true), (4, true), (8, true), (10, false), (40, false)] {
+        let server = host(rules(JEEP, Land.of([folder]), together), |_, _| {}, |_, _| {})
+        let screen = screen_of(rules(JEEP, Land.of([folder]), together), ana, |_| {})
+        let wire = Wire(ping: 0.1, jitter: 0.02)
+        connect(wire, server, screen)
+        server.add(ana).near.at = start(1)
+
+        for i in 2..count {
+            server.add().near.at = start(i)
+        }
+
+        let frames: [number] = []
+        let turns: [number] = []
+        var now = 0.0
+
+        for i in 1..6 * RATE {
+            wire.deliver(now)
+            let (gas, steer) = keys(now)
+            screen.hands.gas = gas
+            screen.hands.steer = steer
+            let from = os.clock()
+            screen.frame(1 / RATE)
+            let took = os.clock() - from
+
+            for car in server.at.things() {
+                if car.player == nil {
+                    let (gas, steer) = keys(now + car.id % 5 * 0.7)
+                    car.hands.gas = gas
+                    car.hands.steer = steer
+                }
+            }
+
+            now += 0.5 / RATE
+            wire.deliver(now)
+            let then = os.clock()
+            server.turn()
+
+            if i > RATE * 2 {
+                frames.push(took * 1000)
+                turns.push((os.clock() - then) * 1000)
+            }
+
+            now += 0.5 / RATE
+
+            if i % 20 == 0 {
+                await task.wait()
+            }
+        }
+
+        print("{count} cars{if together { " that touch" } else { "" }} at 100 ms: a frame {tidy(middle(frames))} ms, {tidy(middle(frames, 0.9))} in 9 of 10, {tidy(middle(frames, 1))} at most; the server's turn {tidy(middle(turns))} ms")
+        server.leave(ana)
+    }
+
+    folder.Destroy()
+}

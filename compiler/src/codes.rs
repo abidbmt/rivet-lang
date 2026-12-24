@@ -115,6 +115,9 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "no whole count is `*` in *",
             "a count in * can be *",
             "`pub` goes where the lines *",
+            "`pub` goes where lines are declared*",
+            "a line of `*` is *",
+            "`SentAway` is what a player reads *",
             "`*` doesn't go before a `text` block*",
             "a line is shown in *",
         ],
@@ -490,7 +493,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "screen",
         &[
-            "this block reads the clock*",
+            "this block reads *, so it would be made again*",
+            "this reads *, so the block would be made again*",
             "* follows *, so it is worked out again*",
             "this block is made again each time*",
             "* follows `*`, so it is worked out again*",

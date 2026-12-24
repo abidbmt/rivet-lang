@@ -1,0 +1,137 @@
+-- A screen follows what Roblox changes: a Humanoid's health, a character that
+-- comes back, and a place that has no signal, read again every frame.
+
+fn share(humanoid: Humanoid) -> number {
+    humanoid.Health / humanoid.MaxHealth
+}
+
+fn bar(value: number) -> Frame {
+    Frame(Name: "Bar", Size: UDim2.fromScale(value, 1))
+}
+
+fn health_of(player: Player) -> number {
+    let body = player.Character ?? return 0
+    body.Humanoid.Health
+}
+
+fn screen(humanoid: Humanoid, player: Player) -> Frame {
+    let is_hurt = humanoid.Health < 20
+
+    Frame(Parent: workspace) {
+        TextLabel(Name: "Health", Text: "{humanoid.Health}")
+        bar(share(humanoid))
+        TextLabel(Name: "Mine", Text: "{health_of(player)}")
+        TextLabel(Name: "Here", Text: "{player.Character?.Humanoid.Health ?? 0}")
+
+        if is_hurt {
+            TextLabel(Name: "Hurt", Text: "Hurt")
+        }
+    }
+}
+
+fn dummy() -> Humanoid {
+    Humanoid(Parent: Model(Parent: workspace))
+}
+
+fn text(screen: Frame, name: string) -> string {
+    (screen.FindFirstChild(name, true) as? TextLabel)?.Text ?? "none"
+}
+
+test("a health bar follows a Humanoid") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    let humanoid = dummy()
+    let shown = screen(humanoid, ana)
+    let bar = (shown.FindFirstChild("Bar") as? Frame)!
+    expect(text(shown, "Health") == "100")
+    expect(text(shown, "Hurt") == "none")
+    humanoid.Health = 50
+    await task.wait()
+    expect(text(shown, "Health") == "50")
+    expect(bar.Size.X.Scale == 0.5)
+    humanoid.MaxHealth = 200
+    await task.wait()
+    expect(bar.Size.X.Scale == 0.25)
+    humanoid.Health = 10
+    await task.wait()
+    expect(text(shown, "Hurt") == "Hurt")
+    humanoid.Health = 90
+    await task.wait()
+    expect(text(shown, "Hurt") == "none")
+}
+
+test("a character that comes back is followed") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    let shown = screen(dummy(), ana)
+    expect(text(shown, "Mine") == "100")
+    ana.Character!.Humanoid.Health = 33
+    await task.wait()
+    expect(text(shown, "Mine") == "33")
+    expect(text(shown, "Here") == "33")
+    await ana.LoadCharacterAsync()
+    await task.wait()
+    expect(text(shown, "Mine") == "100")
+    expect(text(shown, "Here") == "100")
+    ana.Character!.Humanoid.Health = 7
+    await task.wait()
+    expect(text(shown, "Mine") == "7")
+    expect(text(shown, "Here") == "7")
+}
+
+let part = Part(Name: "Lift", Anchored: true, Parent: workspace)
+
+SurfaceGui(Parent: part) {
+    TextLabel(Name: "Height", Text: "{math.round(part.Position.Y)} m")
+}
+
+test("what has no signal is read again every frame") {
+    let label = (part.FindFirstChild("Height", true) as? TextLabel)!
+    part.Position = Vector3(0, 20, 0)
+    await task.wait(0.1)
+    expect(label.Text == "20 m")
+}
+
+-- A row that is gone, and a board that is, listen to nothing: working one out
+-- again would stop here, as its name is gone too.
+var names = ["Ana": "Ana", "Bo": "Bo", "Cy": "Cy"]
+
+struct Row {
+    humanoid: Humanoid
+    name: string
+}
+
+var rows: [Row] = []
+
+fn shown_of(row: Row) -> string {
+    "{names[row.name]!} {row.humanoid.Health}"
+}
+
+test("a row that is gone listens to nothing") {
+    for name in ["Ana", "Bo", "Cy"] {
+        rows.push(Row(humanoid: dummy(), name: name))
+    }
+
+    let board = Frame(Parent: workspace) {
+        for row in rows {
+            TextLabel(Name: row.name, Text: shown_of(row))
+        }
+    }
+
+    let ana = rows[1].humanoid
+    let bo = rows[2].humanoid
+    bo.Health = 50
+    await task.wait()
+    expect(text(board, "Bo") == "Bo 50")
+    rows.remove(2)
+    names.remove("Bo")
+    bo.Health = 40
+    await task.wait()
+    ana.Health = 10
+    await task.wait()
+    expect(text(board, "Ana") == "Ana 10")
+    expect(text(board, "Bo") == "none")
+    board.Destroy()
+    await task.wait()
+    names.clear()
+    ana.Health = 5
+    await task.wait()
+}
