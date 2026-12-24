@@ -284,7 +284,7 @@ test("whoever has nothing to do goes at the foes their side sees, and who is tol
     give(FIELD, guards, .Hold)
     run(12)
     expect(living(foes).len() == 0)
-    expect(men.find(|unit| Unit.has(unit) and unit.at.X > WEST.X + 12) != nil)
+    expect(men.any(|unit| Unit.has(unit) and unit.at.X > WEST.X + 12))
 
     for (i, unit) in guards.enumerate() {
         expect((unit.at - stood[i]).Magnitude < 1)

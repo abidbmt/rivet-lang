@@ -127,7 +127,6 @@ impl Checker<'_> {
             test: None,
             helper: None,
             empty: false,
-            ruling: None,
         });
         self.walk_fns.insert((walk, ty), fid);
         self.show_order.push(fid);
