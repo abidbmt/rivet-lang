@@ -26,7 +26,7 @@ pub let HERON = Vehicle(
     ),
 
     places: [
-        Place(name: "driver", job: .Driver, at: Vector3(0, 0.62, -1.5), high: 1),
+        Place(name: "driver", job: .Driver, at: Vector3(0, 0.6, -1.23), high: 1),
         Place(name: "gunner", job: .Gunner, at: Vector3(-0.35, 1.1, 0.2), high: 0.9, turns: true),
         Place(name: "commander", job: .Commander, at: Vector3(0.3, 1.4, 0.35), high: 1.35, turns: true, seen: true),
     ],

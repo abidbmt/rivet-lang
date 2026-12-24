@@ -1,6 +1,7 @@
 use rivet.act.{RATE}
 use arena.{arena}
 use battle.{Report, fly_on, mend, part_of, with_crew}
+use dents.{MOST, dent_of}
 use fleet.{Model}
 use ground.{ground}
 use hit.{FALLS, Machine, SORE, state}
@@ -101,6 +102,12 @@ fn judge(report: Report) {
     let (mover, car) = numbered(report.number) ?? return
     let machine = with_crew(car)
     arena.tell(mover, .Struck(report.at, mark(report)))
+
+    if let dent = dent_of(report.stages[1], mark(report), machine.vehicle, machine.turn, report.way) {
+        if car.dents.len() < MOST {
+            car.dents.push(dent)
+        }
+    }
 
     if car.lost {
         return

@@ -26,10 +26,10 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [things.rivet](things.rivet), [arena.rivet](arena.rivet) | What a car and a man are, and all of them on the server and on each screen |
 | [seats.rivet](seats.rivet) | Who sits where: in, out, and from seat to seat |
 | [outline.rivet](outline.rivet), [shape.rivet](shape.rivet) | The corners of the armour, and the plain body cut from them for the picture of a hit |
-| [skin.rivet](skin.rivet) | The finished models, made from the same armour, and a test that holds them against it |
 | [aboard.rivet](aboard.rivet) | A vehicle and its crew as this screen draws them |
 | [surface.rivet](surface.rivet) | The ground as one surface of triangles, from the numbers the wheels use |
 | [world.rivet](world.rivet), [drawn.rivet](drawn.rivet) | The valley, and the vehicles and men where they are |
+| [skin.rivet](skin.rivet), [inside.rivet](inside.rivet) | The finished models, made from the same armour, with a test that holds them against it; and what a driver has round him: the flap, the wheel in his hands, five dials |
 | [men.rivet](men.rivet), [crewman.rivet](crewman.rivet), [skeleton.rivet](skeleton.rivet) | The men on the screen: the farm's soldier in his side's uniform, and how he stands, looks out of a hatch, drives, and hangs when he was hit |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [told.rivet](told.rivet) | The controls, what is seen from each seat, and the instruments |
 | [taught.rivet](taught.rivet) | What the road teaches, a key and a few words once: to drive, to show the crew an enemy, the gun, its sight and its other shell |
@@ -74,6 +74,7 @@ The Heron and the Marten are Rivet's own models, built by [art/vehicles/src](art
 ```sh
 python3 art/vehicles/src/heron.py art/vehicles/heron.glb    # five minutes; --draft makes the shape alone, in ten seconds
 python3 art/vehicles/src/truck.py art/vehicles/truck.glb
+python3 art/vehicles/src/cabin.py art/vehicles/cabin.glb    # what the Heron's driver sees round him
 python3 art/vehicles/src/look.py /tmp/heron heron out.png front back    # pictures of it, without Roblox
 rivet assets . <place id>
 ```
