@@ -1,4 +1,4 @@
--- A player's frames may be 0 seconds long, up to three in a row, as Roblox gives them: a speed that divides by one is none.
+-- A player's frames may be 0 seconds long, as Roblox may tell them: a speed that divides by one is none.
 
 client var frames: [number] = []
 client var speed: number = 0

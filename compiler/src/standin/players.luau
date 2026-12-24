@@ -1050,10 +1050,13 @@ return function(S, options)
 		end
 		run_deferred()
 		follow(side)
-		-- Roblox tells a game's first frames as 0 seconds long, up to three in a row, on the owner's PC (2026-12-24):
-		-- here a side's first three, and three more when what it drew first stands there. A server's aren't (Open Cloud).
+		-- Roblox may tell a player's frame as 0 seconds long (platform/roblox.md). How often isn't known, so here it is
+		-- a side's first three frames, and three more when what it drew first stands there. All lengths add up to the
+		-- time that passed, as Roblox's do, so the next frame has theirs. A server's aren't 0.
 		side.frames = (side.frames or 0) + 1
-		local dt = if side.frames <= 3 or side.frames > 30 and side.frames <= 33 then 0 else FRAME
+		side.untold = (side.untold or 0) + FRAME
+		local dt = if side.frames <= 3 or side.frames > 30 and side.frames <= 33 then 0 else side.untold
+		side.untold -= dt
 		for _, b in table.clone(side.bound) do
 			I.resume_on(side, coroutine.create(b.f), dt)
 		end
