@@ -35,7 +35,7 @@ Whoever is within 60 metres hears a player's own voice from that character's mou
 - **The truck** waits at the camp. It leaves 45 seconds after the first got in, or full, drives along the road to where the squad is, and comes back for the next, or with the wounded for the doctor.
 - **The next in line** leads at once, and knows none of the orders. They ask the officer for them.
 - **The dead player** sees black, a name, a place, a cause and from where the shot came, and is a recruit at the camp 8 seconds later, with another name and an empty map.
-- Whoever leaves the game leaves their body in it until its clock has ended. The rules and the records are the ones tried 6,000 times in the trial of a life.
+- Whoever leaves the game leaves their body in it until its clock has ended, and is in it again when they come back. A life is saved by Rivet, on one server at a time, and nobody is told of a death before the store has it.
 
 ## Forty against a hundred
 
