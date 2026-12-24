@@ -258,6 +258,28 @@ test("what changes at every step goes away, though its last messages come late")
     expect(math.abs(r.own().x - one.near.x) <= 10)
 }
 
+test("what changes at every step doesn't go back for the events between its messages") {
+    let ana = await join("Ana")
+
+    let step = |one: One, at: Now| {
+        if at.tick % 7 == 0 {
+            at.tell(.Did(at.tick // 7))
+        }
+
+        one.near.x += 1
+    }
+
+    let r = rig(ana, rules(step), rules(step), newest: true)
+    let one = r.server.add(ana)
+    r.run(200)
+    expect(one.track.steady)
+    let backs = r.screen.backs
+    let heard = r.heard.len()
+    r.run(210)
+    expect(r.screen.backs == backs)
+    expect(r.heard.len() == heard + 30)
+}
+
 test("only who is near is told, from each of their things, also when their body is gone") {
     let ana = await join("Ana")
     var body = true
@@ -593,7 +615,7 @@ test("whatever a client sends, the game goes on") {
         r.run(2)
         let bytes = buffer.fromstring(real[1])
         buffer.writeu32(bytes, 0, r.server.at.tick + 1)
-        buffer.writef32(bytes, 9, lean)
+        buffer.writef32(bytes, 10, lean)
         r.server.hear(ana, buffer.readstring(bytes, 0, buffer.len(bytes)))
         r.server.turn()
         expect(one.hands.lean == 0)
@@ -623,7 +645,7 @@ test("a client can't say that its screen went back") {
     -- Her machine says now that it showed long ago what it showed.
     for step in 1..120 {
         if step % 2 == 0 {
-            r.screen.view -= 40
+            r.screen.shown -= 40
             r.run(1)
         } else {
             r.run(1)

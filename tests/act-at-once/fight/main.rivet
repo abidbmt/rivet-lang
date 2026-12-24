@@ -363,7 +363,7 @@ test("11. at once, and the server decides") {
     }
 
     -- The foe is staggered on her screen only once the server has said so.
-    let (_, hurt) = first_shown(scene, ana, "Bo", "stagger")
+    let (hurt, _) = first_shown(scene, ana, "Bo", "stagger")
     expect(hurt >= 42)
     let (frames, wrong) = wrong_poses(scene, ana, "Bo", if lag < 9 { 2 } else { 14 })
     expect(frames > 100)

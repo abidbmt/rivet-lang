@@ -1,0 +1,94 @@
+use rivet.act.{host, screen_of, Host, Nothing, Packet, Rules, Screen, Since, Step, Thing}
+use wire.{Wire, connect}
+
+pub enum Doing {
+    Up
+    Dead
+}
+
+pub struct Near {
+    at: CFrame = CFrame()
+    doing: Doing = .Up
+    since: Since = Since()
+}
+
+pub struct Eye {
+    x: number = 0
+}
+
+pub enum Sound {
+    Bang(of: int)
+}
+
+pub type Walker = Thing[Near, Nothing, Nothing, Eye]
+type Now = Step[Near, Nothing, Nothing, Eye, Sound]
+type Act = Rules[Near, Nothing, Nothing, Eye, Sound]
+
+pub fn rules(step: fn(Walker, Now)) -> Act {
+    Rules(
+        near: Near(),
+        own: Nothing(),
+        kept: Nothing(),
+        hands: Eye(),
+        step: step,
+        place: |walker| walker.near.at,
+        kind: |_| .Person,
+    )
+}
+
+-- One server and one screen, a network between them. The screen's frames lie anywhere between the
+-- server's steps.
+pub struct Rig {
+    wire: Wire
+    server: Host[Near, Nothing, Nothing, Eye, Sound]
+    screen: Screen[Near, Nothing, Nothing, Eye, Sound]
+    heard: [Sound]
+    fps: number
+    steps: int = 0
+    frames: int = 0
+
+    -- On to the end of the next frame. `turned` is called after each step of the server.
+    fn frame(self, turned: fn(int) = |_| {}) {
+        self.frames += 1
+        let now = self.frames / self.fps
+
+        while (self.steps + 0.37) / 60 <= now {
+            self.wire.deliver((self.steps + 0.37) / 60)
+            self.steps += 1
+            self.server.turn()
+            turned(self.server.at.tick)
+        }
+
+        self.wire.deliver(now)
+        self.screen.frame(1 / self.fps)
+    }
+
+    fn run(self, seconds: number, turned: fn(int) = |_| {}) {
+        for _ in 1..math.round(seconds * self.fps) {
+            self.frame(turned)
+        }
+    }
+
+    -- How many of the server's steps ago the others were as they are drawn.
+    fn behind(self) -> number {
+        self.frames / self.fps * 60 - 0.37 - self.screen.shown
+    }
+
+    fn shown(self, id: int) -> Walker? {
+        self.screen.at.thing(id)
+    }
+
+    fn drawn(self, id: int) -> CFrame? {
+        self.screen.place(self.shown(id) ?? return nil)
+    }
+}
+
+pub fn rig(player: Player, step: fn(Walker, Now), wire: Wire = Wire(), fps: number = 60, reach: number = 0) -> Rig {
+    let heard: [Sound] = []
+    let act = rules(step)
+    act.reach = reach
+    let server = host(act, |_: Player, _: Packet, _: [Near], _: [Nothing], _: [Sound]| {}, |_, _, _, _| {})
+    let screen = screen_of(rules(step), player, |sound| heard.push(sound))
+    connect(wire, server, screen)
+    Rig(wire: wire, server: server, screen: screen, heard: heard, fps: fps)
+}

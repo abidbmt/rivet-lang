@@ -453,7 +453,7 @@ client {
         screen.hands.block = held
     }
 
-    on RunService.PreRender {
+    screen.drawn = |_| {
         for f in screen.things() {
             pose(f.id, clip_of(f), f.near.since.age(), f.near.since.clock?.tick ?? 0)
         }

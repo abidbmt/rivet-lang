@@ -1,0 +1,83 @@
+-- The ways things go in these tests, a place for each step of the server.
+let STEP = 1 / 60
+
+pub fn heading(yaw: number) -> CFrame {
+    CFrame.Angles(0, yaw, 0)
+}
+
+-- A shooter's strafe: left, right, a stop, turns of the head, and a jump now and then.
+pub fn strafe(seed: int, steps: int) -> [CFrame] {
+    let random = Random.new(seed)
+    let chance = |a: number, b: number| a + (b - a) * random.NextNumber()
+    let way: [CFrame] = []
+    var at = Vector3.zero
+    var speed = Vector3.zero
+    var side = 18.0
+    var ahead = 0.0
+    var until_side = 0.5
+    var yaw = 0.0
+    var from = 0.0
+    var to = 0.0
+    var began = 0.0
+    var length = 0.12
+    var until_look = 0.6
+
+    for step in 1..steps {
+        let time = step * STEP
+
+        if time >= until_side {
+            let u = random.NextNumber()
+            side = if u < 0.15 { 0.0 } else if side < 0 { 18.0 } else { -18.0 }
+            ahead = if random.NextNumber() < 0.6 { 0.0 } else { chance(-12, 12) }
+            until_side = time + chance(0.22, 0.8)
+
+            if at.Y == 0 and random.NextNumber() < 0.12 {
+                speed = Vector3(speed.X, 50, speed.Z)
+            }
+        }
+
+        let most = 160 * STEP
+        let x = speed.X + math.clamp(side - speed.X, -most, most)
+        let z = speed.Z + math.clamp(ahead - speed.Z, -most, most)
+        speed = Vector3(x, speed.Y, z)
+        at += speed * STEP
+
+        if at.Y > 0 {
+            speed -= Vector3(0, 196.2 * STEP, 0)
+        } else if speed.Y != 0 {
+            at = Vector3(at.X, 0, at.Z)
+            speed = Vector3(speed.X, 0, speed.Z)
+        }
+
+        if time >= until_look {
+            from = yaw
+            to = yaw + chance(-1, 1) * (if random.NextNumber() < 0.25 { 2.2 } else { 0.5 })
+            began = time
+            length = chance(0.09, 0.22)
+            until_look = time + chance(0.3, 1.1)
+        }
+
+        let s = math.min((time - began) / length, 1)
+        yaw = from + (to - from) * s * s * s * (10 - 15 * s + 6 * s * s)
+        way.push(heading(yaw) + at)
+    }
+
+    way
+}
+
+-- Straight on at one speed.
+pub fn walk(speed: number, steps: int) -> [CFrame] {
+    let way: [CFrame] = []
+
+    for step in 1..steps {
+        way.push(CFrame(speed * step * STEP, 0, 0))
+    }
+
+    way
+}
+
+-- Where a thing on this way was at a moment, straight between two steps.
+pub fn along(way: [CFrame], moment: number) -> Vector3 {
+    let step = math.clamp(math.floor(moment), 1, way.len() - 1)
+    way[step].Position.Lerp(way[step + 1].Position, math.clamp(moment - step, 0, 1))
+}

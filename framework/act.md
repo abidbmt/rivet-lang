@@ -2,7 +2,7 @@
 
 `use rivet.act` runs a player's own actions at once on their machine and also on the server, which decides. When the server disagrees, everything goes back together and the steps since run again. No sound comes twice.
 
-Use it for what a player leads: a fighter, a car, a dash. It doesn't move characters: how Roblox walks them stays, and a car's step does its own moving.
+Use it for what a player leads: a fighter, a car, a dash. It doesn't move Roblox's characters: how Roblox walks them stays. What a step moves itself, a soldier or a car, it draws smoothly on every other screen ([Drawing](#drawing)).
 
 ## A whole game
 
@@ -209,7 +209,7 @@ client {
         heal()
     }
 
-    on RunService.PreRender {
+    screen.drawn = |_| {
         for runner in screen.things() {
             let body = runner.player?.Character ?? continue
             let since = runner.near.since.age()
@@ -249,7 +249,7 @@ What must go back together is one thing. Two cars that crash into each other are
 - **No chance, clock or Instance in it.** Use `at.now()` for the time.
 - `at.things()`, `at.thing(id)`: the things this side knows, the oldest first on every side.
 - `at.seen(other)`: a copy of another thing as the player's screen showed it when they acted. Judge a hit by it: its `near` and the age of each `Since` are theirs. Change `other`, not the copy. The server's `other` may have died since: test that too, under `at.server`.
-- `at.place(thing)`: where it stood on that screen, or where the step's own thing stands now. `nil` where `rules.place` gave none.
+- `at.place(thing)`: where it stood on that screen, to a part of a step, or where the step's own thing stands now. `nil` where `rules.place` gave none. Aim at this, not at a place read from `at.seen(other).near`, which is of a whole step.
 - `at.tell(event)`: everybody near hears it once: this player at once, the others from the server. The function given to `screen_of` plays it. The two sides' tellings are one event when they are within half a second and hold the same, places within 4 studs and numbers with a fraction within a tenth.
 
 ## Since
@@ -291,7 +291,49 @@ A client asks for such a change through a `server remote` of the game's own, and
 
 ## Drawing
 
-`screen.things()` holds every thing this player knows, `screen.own()` theirs. Read them each frame and set the pose from the state and its `age()`. Don't start an animation once and leave it: after going back the state may be another. Others are shown a little in the past, evenly. `at.place` of another is where `rules.place` said they stood on this screen, so draw them where Roblox has them. `screen.view` is the step they are shown at, sent with the player's hands: it is what `at.seen` goes by on the server.
+Draw in `screen.drawn = |dt| { ... }`, which runs once a frame after the library has done its part. (In a `PreRender` handler of your own you may draw a frame late: Roblox may run it first.)
+
+`screen.things()` holds every thing this player knows, `screen.own()` theirs. Set the pose from the state and its `age()`. Don't start an animation once and leave it: after going back the state may be another.
+
+**Others are shown a moment in the past, evenly:** who is there, what they do, their events and their places all belong to one moment, `screen.shown`, a step of the server with its part. It is as far back as this player's connection needs and no further: about 70 ms more than a message takes on a rough one. It goes with the player's hands, and `at.seen` and `at.place` on the server go by it.
+
+**What a step moves itself,** say so and say where it is:
+
+```rivet
+Rules(
+    ...
+    place: |soldier| soldier.near.at,
+    kind: |_| .Person,
+)
+```
+
+and draw each thing where `screen.place` has it:
+
+```rivet
+screen.drawn = |_| {
+    for soldier in screen.things() {
+        bodies[soldier.id]?.PivotTo(screen.place(soldier) ?? continue)
+    }
+}
+```
+
+| `kind` | What it is | How others see it |
+|---|---|---|
+| `.Character` | Roblox moves it. What a thing is when a game doesn't say | Where Roblox has it |
+| `.Person` | A person, a creature or a thrown thing that its step moves | On a curve that keeps its speed, sharp where the speed breaks |
+
+What happens then, with nothing to write:
+
+| When | Then |
+|---|---|
+| It comes near | It is there from the moment it was first told of, already moving |
+| It goes away or is removed | It goes once the screen shows that moment |
+| It is put somewhere else | It is there in the next frame, and never between. A step of over 2 studs, unlike the one before and after, is one |
+| A message is late or lost | It goes on at its speed, and eases over in a tenth of a second when it was wrong |
+| Nothing comes for longer | After 0.1 s it slows and stands. More than 12 studs wrong afterwards, it is put right at once |
+| It dies, shoots, or stops | The state, the event and the place come in one frame |
+
+Give `host` its third function, below: what moves is told 30 times a second, and a lost message holds nothing up.
 
 ## What changes at every step
 
@@ -308,7 +350,7 @@ Say in `rules.close` when a guess was near enough, `|mine, told| -> bool`, or ea
 
 ## Rules
 
-`near`, `own`, `kept`, `hands` are what each thing starts with; `Nothing()` where there is none. `place` gives where a thing stands on this side now. `reach` is how many studs away a thing is told, 0 for everywhere, which is what it is when a game doesn't say. `name` tells two hosts of one game apart: two that run need two names.
+`near`, `own`, `kept`, `hands` are what each thing starts with; `Nothing()` where there is none. `place` gives where a thing stands on this side now, and `kind` what it is ([Drawing](#drawing)). `reach` is how many studs away a thing is told, 0 for everywhere, which is what it is when a game doesn't say. `name` tells two hosts of one game apart: two that run need two names.
 
 The functions `show` and `screen_of`'s last need the game's own types, so each game writes them as above.
 
