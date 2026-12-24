@@ -505,13 +505,7 @@ impl Debuggee {
             }
         }
         let result = result.unwrap_or_else(|| format!("error\n{}", printed.join("\n")));
-        let (passed, detail) = match result.split_once('\n') {
-            None if result == "ok" => (true, String::new()),
-            Some(("ok", _)) => (true, String::new()),
-            Some(("expect", why)) => (false, why.to_string()),
-            Some(("error", why)) => (false, crate::tests::stopped(why)),
-            _ => (false, result.clone()),
-        };
+        let (passed, unchecked, detail) = crate::tests::went(&result);
         Ok(Run {
             printed,
             halt,
@@ -521,7 +515,7 @@ impl Debuggee {
                 detail,
                 on_roblox: false,
                 skipped: false,
-                physics: false,
+                unchecked,
                 part: false,
             },
         })

@@ -1,7 +1,7 @@
 use body.{Part, stood}
 use bullet.{Flight}
 use field.{field}
-use numbers.{numbers}
+use numbers.{METRE, numbers}
 use rounds.{Hit, Met, Round, flies, flies_on}
 use soldier.{Now, Soldier, fallen, go, grip}
 
@@ -11,32 +11,40 @@ use soldier.{Now, Soldier, fallen, go, grip}
 -- has reached cover is safe a fifth of a second later.
 let LATEST = 12
 
-var flying: [Round] = []
+-- By whose they are.
+let flying: [int: [Round]] = [:]
 
 -- Every bullet that struck somebody, for the tests.
 pub var hits: [Hit] = []
 
 pub fn launch(man: Soldier, flight: Flight) {
-    flying.push(Round(of: man.id, number: man.own().shots, flight: flight, came: flight.at))
+    let round = Round(of: man.id, number: man.own().shots, flight: flight, came: flight.at)
+
+    if let mine = flying[man.id] {
+        mine.push(round)
+    } else {
+        flying[man.id] = [round]
+    }
 }
 
 -- A shooter's bullets on by one step, in the shooter's own step: while they fly, the moment they are judged by
 -- goes on as the shooter's screen does.
 pub fn fly_on(man: Soldier, at: Now) {
+    let mine = flying[man.id] ?? return
     let moment = math.max(math.min(at.view, at.tick - 1), at.tick - LATEST)
 
-    flying.retain(|round| {
-        if round.of != man.id {
-            return at.thing(round.of) != nil
-        }
-
-        match flies(field, round, at.all, |other| stood(other, moment), |other| shake(other, at.tick)) ?? return flies_on(round) {
+    mine.retain(|round| {
+        match flies(field, round, at.all, |other| stood(other, moment, at.near(other)), |other| shake(other, at)) ?? return flies_on(round) {
             Man(other, part, _) => hurt(other, part, round, at)
             _ => {}
         }
 
         false
     })
+
+    if mine.len() == 0 {
+        flying.remove(man.id)
+    }
 }
 
 fn hurt(man: Soldier, part: Part, round: Round, at: Now) {
@@ -53,7 +61,7 @@ fn hurt(man: Soldier, part: Part, round: Round, at: Now) {
     kept.health -= match part {
         Head => shooting.head
         Body => shooting.body
-        Leg | Gun => shooting.leg
+        Leg => shooting.leg
     }
 
     let dead = kept.health <= 0
@@ -61,21 +69,17 @@ fn hurt(man: Soldier, part: Part, round: Round, at: Now) {
     at.tell(.Struck(of: man.id, by: round.of, number: round.number, from: round.came, part: part, dead: dead))
 
     if dead {
+        -- The body goes over the way the bullet went, unless it was on its way elsewhere.
+        let over = round.flight.velocity.Unit * 1.2 + man.near.velocity / (2 * METRE)
         man.near.velocity = Vector3.zero
-        go(man, .Fallen(round.flight.velocity.Unit))
+        go(man, .Fallen(over.Unit))
         grip(man, .Raising)
     } else {
-        shake(man, at.tick)
+        shake(man, at)
     }
 }
 
--- A bullet that hit or passed shakes the arms, once their player can know of it.
-fn shake(man: Soldier, tick: int) {
-    let near = man.near
-
-    if near.blows == 0 {
-        near.blow = tick + man.kept().lead
-    }
-
-    near.blows = math.min(near.blows + 1, 3)
+-- A bullet that hit or passed shakes the arms, as soon as their player can know of it.
+fn shake(man: Soldier, at: Now) {
+    man.own().blows.add(1, at.reach(man))
 }

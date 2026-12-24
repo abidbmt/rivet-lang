@@ -1,0 +1,158 @@
+-- A name made inside a block hides the file's own of that name there, and nowhere else.
+
+struct Box {
+    n: int
+}
+
+enum Way {
+    Still
+    Going(at: int, by: int)
+}
+
+var n = 1
+var at = 2
+var box: Box? = Box(n: 3)
+var boxes: [Box] = [Box(n: 4), Box(n: 5)]
+var way: Way = .Going(at: 6, by: 7)
+let held: [string: int] = ["a": 8]
+let marks = [5, 1, 4, 2]
+
+-- A `match` names a part as the file's own name.
+fn by_match() -> int {
+    let got = match way {
+        Going(at, by: n) => {
+            at * 10 + n
+        }
+        _ => 0
+    }
+
+    at += 10
+    n += 100
+    got
+}
+
+-- A loop's name, a tuple's names, a function value's.
+fn by_loop() -> int {
+    var sum = 0
+
+    for n in boxes {
+        sum += n.n
+    }
+
+    for (at, n) in held {
+        sum += n
+        print(at)
+    }
+
+    for n in 1..2 {
+        sum += n
+    }
+
+    n += 1
+    at += 1
+    let plus = |n: int| n + at
+    sum + plus(n) + n
+}
+
+-- A list's own function, whose name for an item is the list's.
+fn by_list(own: [int]) -> int {
+    marks.retain(|marks| high(marks))
+    own.retain(|own| own > 1)
+    let first = marks.find(|marks| high(marks)) ?? 0
+    let more = marks.map(|marks| marks * 2).filter(|more| more > 8)
+    own.sort(|own, marks| own > marks)
+    var sum = 0
+
+    for (sum, marks) in marks.enumerate() {
+        print("{sum}: {marks}")
+    }
+
+    for own in own {
+        sum += own
+    }
+
+    print("{marks} {own} {more}")
+    first * 100 + sum
+}
+
+fn high(n: int) -> bool {
+    n > 1
+}
+
+fn two() -> (int, int) {
+    (20, 21)
+}
+
+fn by_tuple() -> int {
+    let old = n + at
+
+    if old > 0 {
+        let (n, at) = two()
+        print("{n} {at}")
+    }
+
+    n = 0
+    at = 0
+    old
+}
+
+fn by_guard(box: Box?) -> int {
+    let box = box ?? return -1
+    box.n
+}
+
+fn by_while() -> int {
+    var rounds = 0
+
+    while let box = box {
+        rounds += 1
+        n = box.n
+
+        if rounds == 2 {
+            break
+        }
+
+        next()
+    }
+
+    box = Box(n: 50)
+    rounds
+}
+
+fn next() {
+    box = if n == 3 { Box(n: 9) } else { nil }
+}
+
+fn by_else() -> int {
+    if let n = held["b"] {
+        n
+    } else if let n = held["a"] {
+        n + 1
+    } else {
+        n
+    }
+}
+
+fn asked(n: int) -> Result[int, string] {
+    if n > 5 { Ok(n) } else { Err("low") }
+}
+
+fn by_result(way: int) -> string {
+    let said = match asked(way) {
+        Ok(n) => "{n} {at}"
+        Err(box) => box
+    }
+
+    n += 1000
+    box = Box(n: way)
+    said
+}
+
+print("{by_match()} {n} {at}")
+print("{by_loop()} {n} {at}")
+print("{by_list([1, 7, 9])}")
+print("{by_tuple()} {n} {at}")
+print("{by_guard(nil)} {by_guard(box)}")
+print("{by_while()} {n} {box!.n}")
+print("{by_else()} {n}")
+print("{by_result(3)} {box!.n} {by_result(8)} {box!.n} {n} {at}")

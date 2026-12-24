@@ -17,4 +17,8 @@ pub client input struct Keys {
     -- Raises a friend, and opens the chest.
     @keys(.E, .ButtonX, touch: "Help")
     help: bool
+
+    -- What you own, and what it does.
+    @keys(.C, .ButtonY, touch: "Things")
+    things: bool
 }

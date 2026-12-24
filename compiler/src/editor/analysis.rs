@@ -6,7 +6,7 @@
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 
-use super::repair::{self, Repaired};
+use super::repair;
 use super::spot::MODIFIERS;
 use crate::diag::Diagnostic;
 use crate::names::{Names, Recv, Sym, Want};
@@ -49,11 +49,7 @@ struct Index {
 /// repaired, and `repairs` says how, each by its part. The program is what
 /// the checker makes of the rest, and `Analysis::file` holds the text as it
 /// was written.
-pub fn analyze_broken(
-    file: SourceFile,
-    repairs: &[(usize, String, Repaired)],
-    at: Option<u32>,
-) -> Analysis {
+pub fn analyze_broken(file: SourceFile, repairs: &[repair::InPart], at: Option<u32>) -> Analysis {
     let mut a = analyze(file, at);
     if repairs.is_empty() || !a.parsed {
         return a;
@@ -238,8 +234,8 @@ fn lines_head(tokens: &[crate::syntax::lexer::Token], i: usize) -> bool {
 /// Names Rivet itself gives a meaning, besides Roblox's.
 pub const BUILTINS: &[&str] = &[
     "print", "warn", "error", "expect", "assert", "join", "leave", "press", "hold", "release",
-    "tilt", "pose", "crash", "spawn", "after", "defer", "test", "bench", "measure", "story",
-    "client", "Ok", "Err", "time", "require", "Lifetime", "Moment", "Rich",
+    "tilt", "pose", "crash", "outage", "spawn", "after", "defer", "test", "bench", "measure",
+    "story", "client", "Ok", "Err", "time", "require", "Lifetime", "Moment", "Rich",
 ];
 
 impl Analysis {
@@ -598,7 +594,10 @@ impl Analysis {
                         Kind::Method,
                         format!("{n}.trade(a, b, fn({n}, {n})) -> bool"),
                     )),
-                    "added" | "removed" => Some((Kind::Event, format!("{n}.{name}"))),
+                    "save" => Some((Kind::Method, format!("{n}.save(player) -> bool"))),
+                    "added" | "removed" | "not_loaded" => {
+                        Some((Kind::Event, format!("{n}.{name}")))
+                    }
                     "mine" => Some((Kind::Property, format!("{n}.mine: {n}"))),
                     _ => None,
                 }
@@ -1330,7 +1329,9 @@ impl Analysis {
                         .map(String::from)
                         .to_vec()
                 } else if d.saved {
-                    ["of", "trade", "added", "mine"].map(String::from).to_vec()
+                    ["of", "save", "trade", "added", "not_loaded", "mine"]
+                        .map(String::from)
+                        .to_vec()
                 } else if d.per_player {
                     ["of", "added", "reset", "mine"].map(String::from).to_vec()
                 } else {

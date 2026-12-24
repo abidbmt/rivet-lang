@@ -10,16 +10,21 @@
 
 use super::lexer::{Tok, Token, lex};
 use super::tree::*;
-use crate::diag::Diagnostic;
+use crate::diag::{Diagnostic, Fix};
 use crate::source::Span;
 
 pub fn parse(text: &str) -> Result<Tree, Diagnostic> {
-    parse_tokens(lex(text)?)
+    parse_with(lex(text)?, text)
 }
 
 /// Parses tokens as `lex` gives them, ending with `Tok::Eof`. The grammar
 /// test changes tokens one at a time and hands them here.
 pub fn parse_tokens(tokens: Vec<Token>) -> Result<Tree, Diagnostic> {
+    parse_with(tokens, "")
+}
+
+/// `text` is what the tokens were read from, which only messages quote.
+fn parse_with(tokens: Vec<Token>, text: &str) -> Result<Tree, Diagnostic> {
     assert!(
         matches!(tokens.last(), Some(Token { tok: Tok::Eof, .. })),
         "the tokens end with Eof"
@@ -28,6 +33,7 @@ pub fn parse_tokens(tokens: Vec<Token>) -> Result<Tree, Diagnostic> {
         tokens,
         pos: 0,
         tree: Tree::default(),
+        text,
     };
     let top = p.body(&Tok::Eof)?;
     p.tree.top = top;
@@ -47,13 +53,20 @@ const L_UNARY: u8 = 10;
 const L_POW: u8 = 11;
 const L_POSTFIX: u8 = 12;
 
-struct Parser {
+struct Parser<'a> {
     tokens: Vec<Token>,
     pos: usize,
     tree: Tree,
+    text: &'a str,
 }
 
 type R<T> = Result<T, Diagnostic>;
+
+/// What another language writes, or a word where it can't be. Its words may
+/// come from the program, so its code is given.
+fn slip(span: Span, says: impl Into<String>) -> Diagnostic {
+    Diagnostic::new(span, says).coded("syntax")
+}
 
 fn starts_expr(t: &Tok) -> bool {
     starts_postfix(t)
@@ -119,7 +132,7 @@ fn assign_op(t: &Tok) -> Option<AssignOp> {
     })
 }
 
-impl Parser {
+impl Parser<'_> {
     // ---- Tokens ----
 
     fn peek(&self) -> &Tok {
@@ -173,18 +186,425 @@ impl Parser {
 
     /// `Frame(...) { ... } until round`: `until` goes before the block, as
     /// it does in `after(5) until arena { ... }`.
-    fn until_after_block(&self) -> Diagnostic {
-        Diagnostic::new(self.span(), "`until` goes before the block, not after it").help(
-            "write `Frame(...) until round { ... }`, as `after(5) until arena { ... }` is written",
-        )
+    fn until_after_block(&mut self, head: Span) -> Diagnostic {
+        let at = self.bump().span;
+        let head = self.quote(head).to_string();
+        let owner = match self.postfix() {
+            Ok(owner) => self.quote(self.tree.expr(owner).span),
+            Err(_) => "...",
+        };
+        Diagnostic::new(at, "`until` goes before the block, not after it").help(format!(
+            "write `{head} until {owner} {{ ... }}`, as `after(5) until arena {{ ... }}` is written"
+        ))
     }
 
     fn expect(&mut self, t: &Tok, what: &str) -> R<Span> {
         if self.at(t) {
             Ok(self.bump().span)
         } else {
-            Err(self.expected(what))
+            Err(self.habit().unwrap_or_else(|| self.expected(what)))
         }
+    }
+
+    // ---- What other languages write ----
+
+    fn tok(&self, n: usize) -> &Tok {
+        &self.tokens[(self.pos + n).min(self.tokens.len() - 1)].tok
+    }
+
+    /// The code at `span`, to quote in a message: `...` when it is long, or
+    /// when nothing is known of the text.
+    fn quote(&self, span: Span) -> &str {
+        match self.text.get(span.start as usize..span.end as usize) {
+            Some(t) if !t.is_empty() && t.len() <= 48 && !t.contains('\n') => t,
+            _ => "...",
+        }
+    }
+
+    /// `text` in place of the code at `span`, when the code is known.
+    fn write(&self, d: Diagnostic, span: Span, text: String, sure: bool) -> Diagnostic {
+        if self.text.is_empty() {
+            return d;
+        }
+        let shown = text.trim();
+        let fix = Fix::Replace {
+            title: if shown.len() <= 48 && !shown.contains('\n') {
+                format!("Write `{shown}`")
+            } else {
+                "Write it as Rivet does".to_string()
+            },
+            span,
+            text,
+        };
+        if sure { d.old_form(fix) } else { d.fix(fix) }
+    }
+
+    /// What a message marks: `whole`, the code it is about, from before the
+    /// token the parser stops at. The grammar test gives tokens alone and
+    /// asks where the parser stops, so there it is `stop`.
+    fn mark(&self, whole: Span, stop: Span) -> Span {
+        if self.text.is_empty() { stop } else { whole }
+    }
+
+    /// The token here as another language uses it, where Rivet has a form of
+    /// its own for the job.
+    fn habit(&self) -> Option<Diagnostic> {
+        let span = self.span();
+        let says = |m: String| slip(span, m);
+        Some(match self.peek() {
+            Tok::Name(w) if w == "then" || w == "do" => says(format!(
+                "a block goes in `{{ }}` in Rivet, with no `{w}` and no `end`"
+            ))
+            .help(if w == "then" {
+                "`if ready { start() }`"
+            } else {
+                "`while waiting { ... }`, `for item in list { ... }`"
+            }),
+            Tok::Name(w) if matches!(w.as_str(), "elseif" | "elif") => self.write(
+                says(format!("`{w}` is `else if` in Rivet")),
+                span,
+                "else if".to_string(),
+                true,
+            ),
+            Tok::Name(w) if w == "end" => {
+                says("a block ends with `}` in Rivet, not with `end`".to_string())
+            }
+            // `a || b`: a closure with no values where none can be.
+            Tok::Pipe if *self.peek2() == Tok::Pipe && self.tok_touches(1) => self.write(
+                says("`||` is `or` in Rivet".to_string()),
+                span.to(self.tokens[self.pos + 1].span),
+                "or".to_string(),
+                true,
+            ),
+            // `part:Destroy()`
+            Tok::Colon if matches!(self.peek2(), Tok::Name(_)) && *self.tok(2) == Tok::LParen => {
+                let Tok::Name(m) = self.peek2() else {
+                    return None;
+                };
+                self.write(
+                    says(format!("a method is called with `.` in Rivet: `.{m}(...)`")),
+                    span,
+                    ".".to_string(),
+                    true,
+                )
+            }
+            _ => return None,
+        })
+    }
+
+    /// Whether the token `n` on starts where the one before it ends.
+    fn tok_touches(&self, n: usize) -> bool {
+        self.pos + n > 0
+            && self
+                .tokens
+                .get(self.pos + n)
+                .is_some_and(|t| t.span.start == self.tokens[self.pos + n - 1].span.end)
+    }
+
+    /// `local x = 1`, `const x = 1` and `function f()`.
+    fn other_decl(&self, mods: &[Name]) -> Option<Diagnostic> {
+        let mods = match mods.first() {
+            Some(m) if m.text == "pub" => &mods[1..],
+            _ => mods,
+        };
+        let first = mods.first()?;
+        let at = |i: usize| mods.get(i).map(|m| m.text.as_str());
+        let d = match (first.text.as_str(), at(1)) {
+            ("local", Some("function")) => (first.span.to(mods[1].span), "fn", true),
+            ("function" | "func" | "def", _) => (first.span, "fn", true),
+            ("const", Some(_)) if self.at(&Tok::Eq) => (first.span, "let", true),
+            ("local", Some(_)) if matches!(self.peek(), Tok::Eq | Tok::Colon) => {
+                let d = slip(
+                    first.span,
+                    "`local` is `let` in Rivet, or `var` for a name that changes",
+                );
+                return Some(self.write(d, first.span, "let".to_string(), false));
+            }
+            _ => return None,
+        };
+        let (span, word, sure) = d;
+        let was = self.quote(span);
+        let d = slip(span, format!("`{was}` is `{word}` in Rivet"));
+        Some(self.write(d, span, word.to_string(), sure))
+    }
+
+    /// `Red, Blue => ...`: cases of one arm go with `|` between them.
+    fn comma_cases(&mut self, head: Span) -> Option<Diagnostic> {
+        let (at, stop) = (self.pos, self.span());
+        let mut commas = Vec::new();
+        while self.at(&Tok::Comma) {
+            commas.push(self.bump().span);
+            if self.or_pattern().is_err() {
+                break;
+            }
+        }
+        if !matches!(self.peek(), Tok::FatArrow | Tok::If) {
+            self.pos = at;
+            return None;
+        }
+        let whole = self.from(head);
+        let d = slip(
+            self.mark(whole, stop),
+            "cases that do the same go with `|` between them in Rivet",
+        );
+        let mut text = self
+            .text
+            .get(whole.start as usize..whole.end as usize)
+            .unwrap_or("")
+            .to_string();
+        for c in commas.iter().rev() {
+            let i = (c.start - whole.start) as usize;
+            if i < text.len() {
+                text.replace_range(i..i + 1, " |");
+            }
+        }
+        let d = if text.len() <= 60 && !text.contains('\n') {
+            d.help(format!("`{text} => ...`"))
+        } else {
+            d
+        };
+        Some(self.write(d, whole, text, true))
+    }
+
+    /// `.Fine` on a line of its own, after a line it goes on with.
+    fn case_alone(&self) -> Option<Diagnostic> {
+        let Tok::Name(case) = self.peek2() else {
+            return None;
+        };
+        let is_case = case.starts_with(|c: char| c.is_ascii_uppercase());
+        if !self.at(&Tok::Dot) || self.tok_touches(0) || !is_case {
+            return None;
+        }
+        Some(
+            slip(
+                self.span(),
+                "a line that begins with `.` goes on with the line above it",
+            )
+            .help(format!("write the enum's name first, as in `Goal.{case}`")),
+        )
+    }
+
+    /// `!ready`, which is `not ready`.
+    fn bang(&mut self) -> Diagnostic {
+        let bang = self.bump().span;
+        let d = |v: &str| {
+            slip(bang, "`!` before a value is `not` in Rivet").help(format!("write `not {v}`"))
+        };
+        let Ok(value) = self.postfix() else {
+            return d("ready");
+        };
+        let d = d(self.quote(self.tree.expr(value).span));
+        // `not` takes a whole comparison, where `!` took the value alone.
+        let alone = !matches!(
+            self.peek(),
+            Tok::EqEq | Tok::Ne | Tok::Lt | Tok::Le | Tok::Gt | Tok::Ge | Tok::Is
+        );
+        self.write(d, bang, "not ".to_string(), alone)
+    }
+
+    /// `for i, item in list` and `for i = 1, 3`, as Luau writes them.
+    fn luau_for(&mut self, first: PatId) -> Option<Diagnostic> {
+        let first = self.tree.pat(first).span;
+        let at = self.pos;
+        let stop = self.span();
+        let d = match (self.peek().clone(), self.peek2().clone()) {
+            (Tok::Comma, Tok::Name(_)) if *self.tok(2) == Tok::In => {
+                let names = first.to(self.tokens[self.pos + 1].span);
+                self.pos += 3;
+                // A list's walk is told by `ipairs`, or by nothing; a map's
+                // by `pairs`. The type isn't known here, so both are shown.
+                let over = self.expr().ok()?;
+                let (mut over, mut kind) = (over, "");
+                if let ExprKind::Call(f, args) = &self.tree.expr(over).kind
+                    && let ExprKind::Name(n) = &self.tree.expr(*f).kind
+                    && let [arg] = args.as_slice()
+                {
+                    if n == "ipairs" {
+                        (over, kind) = (arg.value, "list");
+                    } else if n == "pairs" {
+                        (over, kind) = (arg.value, "map");
+                    }
+                }
+                let from = names;
+                let to = self.from(names);
+                let pair = self.quote(from).to_string();
+                let of = self.quote(self.tree.expr(over).span).to_string();
+                // The place comes first, whichever way round they were.
+                let placed = |n: &str| {
+                    matches!(
+                        n,
+                        "i" | "j" | "k" | "n" | "idx" | "index" | "place" | "position"
+                    )
+                };
+                let turned = match pair.split_once(',').map(|(a, b)| (a.trim(), b.trim())) {
+                    Some((item, place)) if placed(place) && !placed(item) => {
+                        format!("{place}, {item}")
+                    }
+                    _ => pair.clone(),
+                };
+                let list = format!("for ({turned}) in {of}.enumerate()");
+                let map = format!("for ({pair}) in {of}");
+                let d = slip(
+                    self.mark(names, stop),
+                    "two names in a `for` go in `( )` in Rivet",
+                );
+                let (d, text) = match kind {
+                    "map" => (d.help(format!("`{map} {{`")), map),
+                    "list" => (d.help(format!("`{list} {{`")), list),
+                    _ => (
+                        d.help(format!(
+                            "a list's items, each after its place: `{list} {{`; a map's keys and values: `{map} {{`"
+                        )),
+                        list,
+                    ),
+                };
+                self.write(d, to, text["for ".len()..].to_string(), false)
+            }
+            (Tok::Eq, _) => {
+                self.bump();
+                let from = self.expr().ok()?;
+                if !self.eat(&Tok::Comma) {
+                    self.pos = at;
+                    return None;
+                }
+                let to = self.expr().ok()?;
+                let span = first.to(self.tree.expr(to).span);
+                let name = self.quote(first);
+                let a = self.quote(self.tree.expr(from).span);
+                let b = self.quote(self.tree.expr(to).span);
+                let line = format!("{name} in {a}..{b}");
+                let steps = self.at(&Tok::Comma);
+                let d = slip(
+                    self.mark(span, stop),
+                    "a `for` that counts is written `for i in 1..3`",
+                );
+                if steps {
+                    d.help("a range counts up by 1; for other steps count with a `var` and `while`")
+                } else {
+                    self.write(d.help(format!("`for {line} {{`")), span, line, true)
+                }
+            }
+            _ => return None,
+        };
+        Some(d)
+    }
+
+    /// `|s| left = s`: a change is a line, so it goes in a block.
+    fn closure_sets(&mut self, params: Span, left: ExprId) -> Diagnostic {
+        let at = self.span();
+        self.bump();
+        let start = self.tree.expr(left).span;
+        let d = slip(at, "a function that sets a name has its line in `{ }`");
+        if self.expr().is_err() {
+            return d.help("`|value| { left = value }`");
+        }
+        let whole = self.from(start);
+        let line = self.quote(whole);
+        let text = format!("{{ {line} }}");
+        let d = d.help(format!("`{} {text}`", self.quote(params)));
+        if line == "..." {
+            d
+        } else {
+            self.write(d, whole, text, true)
+        }
+    }
+
+    /// A `{` where a value goes: a table as Luau writes one, or a block
+    /// after `??`.
+    fn brace_value(&mut self) -> Diagnostic {
+        let start = self.span();
+        let after_or = self.pos > 0 && self.tokens[self.pos - 1].tok == Tok::QQ;
+        if after_or {
+            return slip(
+                start,
+                "`??` is followed by a value, or by `return`, `continue` or `break`, not by a block",
+            )
+            .help("do the lines first: `if found == nil { ... }`, and then `let it = found ?? return`");
+        }
+        self.bump();
+        self.eat(&Tok::Newline);
+        if self.at(&Tok::RBrace) {
+            return slip(start, "`{}` is no value in Rivet: `{ }` holds lines of code")
+                .help("an empty list is `[]`, and an empty map `[:]`, each with its type: `let names: [string] = []`");
+        }
+        let none = slip(start, "`{ }` holds lines of code in Rivet, not values")
+            .help("a list is `[1, 2]`, a map `[\"wood\": 5]`, and a struct is made by its name: `Gun(rounds: 5)`");
+        let mut entries = Vec::new();
+        let keyed = matches!(self.peek2(), Tok::Colon | Tok::Eq);
+        while !self.at(&Tok::RBrace) {
+            let key = match self.peek().clone() {
+                Tok::Name(n) if keyed => format!("\"{n}\""),
+                Tok::String(_) if keyed => self.quote(self.span()).to_string(),
+                _ if keyed => return none,
+                _ => String::new(),
+            };
+            if keyed {
+                self.bump();
+                if !matches!(self.peek(), Tok::Colon | Tok::Eq) {
+                    return none;
+                }
+                self.bump();
+            }
+            let Ok(value) = self.expr() else {
+                return none;
+            };
+            let value = self.quote(self.tree.expr(value).span).to_string();
+            entries.push(if keyed {
+                format!("{key}: {value}")
+            } else {
+                value
+            });
+            self.eat(&Tok::Newline);
+            if !self.eat(&Tok::Comma) {
+                break;
+            }
+            self.eat(&Tok::Newline);
+        }
+        if !self.eat(&Tok::RBrace) {
+            return none;
+        }
+        let whole = self.from(start);
+        let text = format!("[{}]", entries.join(", "));
+        let d = slip(
+            start,
+            if keyed {
+                "`{ }` holds lines of code in Rivet: a map is in `[ ]`"
+            } else {
+                "`{ }` holds lines of code in Rivet: a list is in `[ ]`"
+            },
+        );
+        if text.contains("...") {
+            return d.help(if keyed {
+                "`[\"Size\": size, \"Position\": at]`"
+            } else {
+                "`[1, 2, 3]`"
+            });
+        }
+        let d = d.help(format!("write `{text}`"));
+        self.write(d, whole, text, false)
+    }
+
+    /// A word of Rivet's own where a name goes.
+    fn own_word(&self) -> Option<Diagnostic> {
+        let word = super::lexer::KEYWORDS
+            .iter()
+            .find(|(_, t)| t == self.peek())
+            .map(|(w, _)| *w)?;
+        let other = match word {
+            "on" => "is_on",
+            "type" => "kind",
+            "match" => "game",
+            _ => "",
+        };
+        let d = slip(
+            self.span(),
+            format!("`{word}` is a word of Rivet's own, so nothing else can be named it"),
+        );
+        Some(if other.is_empty() {
+            d.help("choose another name")
+        } else {
+            d.help(format!("choose another name, such as `{other}`"))
+        })
     }
 
     fn name(&mut self, what: &str) -> R<Name> {
@@ -193,7 +613,7 @@ impl Parser {
                 let span = self.bump().span;
                 Ok(Name { text, span })
             }
-            _ => Err(self.expected(what)),
+            _ => Err(self.own_word().unwrap_or_else(|| self.expected(what))),
         }
     }
 
@@ -215,7 +635,10 @@ impl Parser {
                 return Ok(stmts);
             }
             if !self.eat(&Tok::Newline) {
-                return Err(self.expected("the end of the line"));
+                return Err(self
+                    .habit()
+                    .or_else(|| self.case_alone())
+                    .unwrap_or_else(|| self.expected("the end of the line")));
             }
             if self.at(end) {
                 return Ok(stmts);
@@ -291,6 +714,9 @@ impl Parser {
                 .add_stmt(StmtKind::Decl { attrs, mods, decl }, span));
         }
         if !decl_keyword(self.peek()) {
+            if let Some(d) = self.other_decl(&mods) {
+                return Err(d);
+            }
             let what = if mods.is_empty() {
                 "a declaration after the attributes: `fn`, `struct`, `let` or the like"
             } else {
@@ -376,7 +802,7 @@ impl Parser {
                             None
                         };
                         if children.is_some() && until.is_none() && self.at(&Tok::Until) {
-                            return Err(self.until_after_block());
+                            return Err(self.until_after_block(self.tree.expr(left).span));
                         }
                         return Ok(DeclKind::Let {
                             pat,
@@ -484,7 +910,11 @@ impl Parser {
                             m.attrs = attrs;
                             Member::Method(m)
                         } else {
-                            return Err(self.expected("a field, a method or `}`"));
+                            let named = *self.peek2() == Tok::Colon;
+                            return Err(self
+                                .own_word()
+                                .filter(|_| named)
+                                .unwrap_or_else(|| self.expected("a field, a method or `}`")));
                         };
                     members.push(member);
                     if !self.sep()? {
@@ -917,6 +1347,13 @@ impl Parser {
             Tok::For => {
                 self.bump();
                 let pat = self.pattern_after("for")?;
+                if !self.at(&Tok::In) {
+                    let at = self.pos;
+                    if let Some(d) = self.luau_for(pat) {
+                        return Err(d);
+                    }
+                    self.pos = at;
+                }
                 self.expect(&Tok::In, "`in`")?;
                 let iter = self.expr()?;
                 StmtKind::For(pat, iter, self.block()?)
@@ -926,6 +1363,12 @@ impl Parser {
                 StmtKind::Loop(self.block()?)
             }
             Tok::Name(_) if matches!(self.peek2(), Tok::Colon) => {
+                // `part:Destroy()`, with no space: `outer: go()` is a name.
+                let called = matches!(self.tok(2), Tok::Name(_)) && *self.tok(3) == Tok::LParen;
+                if called && self.tok_touches(2) && !self.text.is_empty() {
+                    self.bump();
+                    return Err(self.habit().unwrap_or_else(|| self.expected("`.`")));
+                }
                 let name = self.name("a loop's name")?;
                 self.bump();
                 if !matches!(self.peek(), Tok::For | Tok::While | Tok::Loop) {
@@ -949,7 +1392,7 @@ impl Parser {
                     }
                     let (params, block) = self.passed()?;
                     if until.is_none() && self.at(&Tok::Until) {
-                        return Err(self.until_after_block());
+                        return Err(self.until_after_block(self.tree.expr(left).span));
                     }
                     StmtKind::Passed {
                         callee: left,
@@ -995,6 +1438,11 @@ impl Parser {
                 }
             }
             t if starts_expr(t) => StmtKind::Expr(self.expr()?),
+            Tok::Bang => return Err(self.bang()),
+            Tok::SlashSlash => {
+                let d = slip(self.span(), "a comment starts with `--` in Rivet");
+                return Err(self.write(d, self.span(), "--".to_string(), true));
+            }
             _ => return Err(self.expected("a statement")),
         };
         let span = self.from(start);
@@ -1023,6 +1471,12 @@ impl Parser {
             None
         };
         if !self.at(&Tok::LBrace) {
+            // `a || b`, read as a block's names between bars.
+            if params.as_ref().is_some_and(Vec::is_empty) {
+                let bars = self.tokens[self.pos - 2].span.to(self.prev_end());
+                let d = slip(self.mark(bars, self.span()), "`||` is `or` in Rivet");
+                return Err(self.write(d, bars, "or".to_string(), true));
+            }
             return Err(self.expected("`{` and the block"));
         }
         Ok((params, self.block()?))
@@ -1128,7 +1582,13 @@ impl Parser {
                     TypeKind::Tuple(items)
                 }
             }
-            _ => return Err(self.expected("a type")),
+            // `Lying(until: Moment)`: a value's name, not a type.
+            _ => {
+                return Err(self
+                    .own_word()
+                    .filter(|_| *self.peek2() == Tok::Colon)
+                    .unwrap_or_else(|| self.expected("a type")));
+            }
         };
         let span = self.from(start);
         Ok(self.tree.add_type(kind, span))
@@ -1148,7 +1608,9 @@ impl Parser {
             | Tok::False
             | Tok::Nil
             | Tok::LParen => self.pattern(),
-            _ => Err(self.expected(&format!("a name after `{word}`"))),
+            _ => Err(self
+                .own_word()
+                .unwrap_or_else(|| self.expected(&format!("a name after `{word}`")))),
         }
     }
 
@@ -1248,7 +1710,16 @@ impl Parser {
                     _ => d,
                 });
             }
-            _ => return Err(self.expected("a pattern")),
+            _ => {
+                let named = matches!(
+                    self.peek2(),
+                    Tok::Comma | Tok::RParen | Tok::Colon | Tok::FatArrow
+                );
+                return Err(self
+                    .own_word()
+                    .filter(|_| named)
+                    .unwrap_or_else(|| self.expected("a pattern")));
+            }
         };
         self.bump();
         Ok(lit)
@@ -1275,7 +1746,12 @@ impl Parser {
                 } else if self.at(&Tok::LBrace) {
                     (None, ClosureBody::Block(self.block()?))
                 } else {
-                    (None, ClosureBody::Expr(self.expr()?))
+                    let head = self.from(start);
+                    let body = self.expr()?;
+                    if assign_op(self.peek()).is_some() {
+                        return Err(self.closure_sets(head, body));
+                    }
+                    (None, ClosureBody::Expr(body))
                 };
                 let span = self.from(start);
                 Ok(self.tree.add(ExprKind::Closure { params, ret, body }, span))
@@ -1518,6 +1994,20 @@ impl Parser {
                             }
                             break;
                         }
+                        Tok::Colon => {
+                            let value = match pieces.last() {
+                                Some(Piece::Expr(e)) => self.tree.expr(*e).span,
+                                _ => start,
+                            };
+                            let value = self.quote(value);
+                            return Err(slip(
+                                self.span(),
+                                "a value in a string has no format after it",
+                            )
+                            .help(format!(
+                                "one decimal is `{{string.format(\"%.1f\", {value})}}`"
+                            )));
+                        }
                         _ => return Err(self.expected("`}` to end the value in the string")),
                     }
                 }
@@ -1612,7 +2102,13 @@ impl Parser {
                 self.expect(&Tok::LBrace, "`{`")?;
                 let mut arms = Vec::new();
                 while !self.at(&Tok::RBrace) {
+                    let head = self.span();
                     let pats = self.or_pattern()?;
+                    if self.at(&Tok::Comma)
+                        && let Some(d) = self.comma_cases(head)
+                    {
+                        return Err(d);
+                    }
                     let guard = if self.eat(&Tok::If) {
                         Some(self.expr()?)
                     } else {
@@ -1628,7 +2124,24 @@ impl Parser {
                 self.expect(&Tok::RBrace, "`}`")?;
                 ExprKind::Match { scrutinee, arms }
             }
-            _ => return Err(self.expected("a value")),
+            Tok::Bang => return Err(self.bang()),
+            Tok::LBrace => return Err(self.brace_value()),
+            Tok::On => {
+                return Err(slip(
+                    self.span(),
+                    "`on` starts a line of its own, not a value among others",
+                )
+                .help(
+                    "name what it hears first, `let button = TextButton(...)`, and on a line after that one `on button.Activated { ... }`",
+                ));
+            }
+            _ => {
+                let named = *self.peek() == Tok::Until || *self.peek2() == Tok::Colon;
+                return Err(self
+                    .own_word()
+                    .filter(|_| named)
+                    .unwrap_or_else(|| self.expected("a value")));
+            }
         };
         let span = self.from(start);
         Ok(self.tree.add(kind, span))

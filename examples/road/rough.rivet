@@ -1,0 +1,259 @@
+use rivet.act.{Host, Nothing, Packet, Screen, host, repacked, screen_of}
+use arena.{rules}
+use drive.{placed}
+use ground.{Valley, ground}
+use heron.{HERON}
+use measure.{Shakes}
+use numbers.{METRE}
+use pilot.{pilot}
+use things.{Hands, Man, Near, Seat, car_of, man_of}
+use wire.{near_heard, near_sent}
+
+-- One server and the screens of some players inside a program, with a network between them, at any number of frames a second.
+
+type Place = Host[Near, Nothing, Nothing, Hands, Nothing]
+type Window = Screen[Near, Nothing, Nothing, Hands, Nothing]
+
+struct Due {
+    at: number
+    order: int
+    run: fn()
+}
+
+pub struct Wire {
+    -- One way, and what a message takes on top at most, in seconds; how many of a hundred are lost.
+    way: number = 0.05
+    jitter: number = 0.02
+    loss: number = 2
+    chance: Random = Random(1)
+    now: number = 0
+    made: int = 0
+    due: [Due] = []
+    held: number = 0
+
+    -- `sure` ones all come and keep their order: one lost at first holds up those after it.
+    fn send(self, sure: bool, run: fn()) {
+        let lost = self.chance.NextNumber() * 100 < self.loss
+
+        if not lost or sure {
+            self.made += 1
+            let late = self.way + self.chance.NextNumber() * self.jitter + if lost { self.way * 2 } else { 0 }
+            var at = self.now + late
+
+            if sure {
+                at = math.max(at, self.held)
+                self.held = at
+            }
+
+            self.due.push(Due(at: at, order: self.made, run: run))
+        }
+    }
+
+    fn deliver(self, now: number) {
+        self.now = now
+        self.due.sort(|a, b| if a.at == b.at { a.order < b.order } else { a.at < b.at })
+
+        while self.due.len() > 0 and self.due[1].at <= now {
+            self.due.remove(1).run()
+        }
+    }
+}
+
+-- What the other side gets is a copy.
+fn apart(value: any) -> any {
+    let from = value as? [string: any] ?? return value
+
+    if table.isfrozen(from) or value is CFrame or from["UserId"] != nil {
+        return value
+    }
+
+    let to: [string: any] = [:]
+
+    for (key, item) in from {
+        to[key] = apart(item)
+    }
+
+    to
+}
+
+pub struct Rig {
+    wire: Wire
+    server: Place
+    screens: [Window]
+    fps: number
+    steps: int = 0
+    frames: int = 0
+
+    fn frame(self, turned: fn(int) = |_| {}) {
+        self.frames += 1
+        let now = self.frames / self.fps
+
+        while (self.steps + 0.37) / 60 <= now {
+            self.wire.deliver((self.steps + 0.37) / 60)
+            self.steps += 1
+            self.server.turn()
+            turned(self.server.at.tick)
+        }
+
+        self.wire.deliver(now)
+
+        for screen in self.screens {
+            screen.frame(1 / self.fps)
+        }
+    }
+}
+
+pub fn rig(players: [Player], land: Valley, fps: number, wire: Wire = Wire()) -> Rig {
+    let server = host(rules(land), |_, _| {}, |_, _| {})
+    let screens: [string: Window] = [:]
+    let newest: [string: int] = [:]
+    let beats: [string: int] = [:]
+
+    for player in players {
+        let screen = screen_of(rules(land, me: player), player, |_| {})
+        screens[player.Name] = screen
+        server.leave(player)
+        server.join(player)
+        screen.send = |text| wire.send(false, || server.hear(player, text))
+    }
+
+    server.show = |player, packet| {
+        let its: Packet[Near, Nothing, Nothing] = apart(repacked(repacked(packet, near_sent, |own| own), near_heard, |own| own))
+        wire.send(true, || screens[player.Name]!.hear(its))
+    }
+
+    server.newest = |player, packet| {
+        let its: Packet[Near, Nothing, Nothing] = apart(repacked(repacked(packet, near_sent, |own| own), near_heard, |own| own))
+
+        wire.send(false, || {
+            if its.tick > (newest[player.Name] ?? 0) {
+                newest[player.Name] = its.tick
+                screens[player.Name]!.hear_newest(its)
+            }
+        })
+    }
+
+    server.beat = |player, _, tick, count, margin| {
+        wire.send(false, || {
+            if tick > (beats[player.Name] ?? 0) {
+                beats[player.Name] = tick
+                screens[player.Name]!.beat(tick, count, margin)
+            }
+        })
+    }
+
+    Rig(wire: wire, server: server, screens: players.map(|player| screens[player.Name]!), fps: fps)
+}
+
+struct Driven {
+    path: [Vector3]
+
+    -- In studs, the farthest, for the driver.
+    jump: number
+}
+
+-- Ana drives from a place on the road, and Ben turns the turret. Gives where each step of the server had the car.
+fn driven(ana: Player, ben: Player, fps: number, way: number, seconds: number, from: number, shove: bool) -> Driven {
+    let r = rig([ana, ben], ground, fps, wire: Wire(way: way))
+    let hers = r.screens[1]
+    let his = r.screens[2]
+    let mover = r.server.add(ana)
+    mover.near.what = .Car(placed(ground, HERON, from, ground.on_road(from).Z, ground.heading(from)))
+    let gunner = r.server.add(ben)
+    gunner.near.what = .Man(Man(at: HERON.places[2].at - HERON.chassis.middle, seat: Seat(car: mover.id, number: 0, place: 2)))
+    let path: [Vector3] = []
+    let drives = Shakes()
+    let rides = Shakes()
+    var turret = 0.0
+    var points = 0.0
+    var start = 0
+
+    -- The keys go by the step they are for, so that each run gets the same ones.
+    hers.read = |tick| {
+        if start == 0 {
+            start = tick
+        }
+
+        if let car = car_of((hers.at.thing(mover.id) ?? return).near) {
+            pilot(ground, HERON, car, hers.hands, 720)
+
+            if tick - start < 90 {
+                hers.hands.gas = 0
+            }
+        }
+    }
+
+    his.read = |tick| {
+        his.hands.place = 2
+        his.hands.turn = 0.8 * math.sin(tick / 60)
+        his.hands.lift = 0.1 * math.sin(tick / 40)
+    }
+
+    for _ in 1..math.round(seconds * fps) {
+        r.frame(|_| {
+            let car = car_of(mover.near)!
+            path.push(car.at.Position)
+
+            if shove and path.len() % 240 == 0 {
+                car.speed += car.at.RightVector * if path.len() % 480 == 0 { 3 } else { -3 }
+                car.spin += Vector3(0, 0.4, 0)
+            }
+        })
+
+        if r.frames < fps * 1.5 {
+            continue
+        }
+
+        for (screen, shakes) in [(hers, drives), (his, rides)] {
+            let thing = screen.at.thing(mover.id) ?? continue
+            let car = car_of(screen.near(thing))!
+            let at = screen.place(thing)!
+            shakes.note(at.Rotation + at.Position / METRE, car.speed, car.spin, 1 / fps)
+        }
+
+        -- His turret on his own screen: a crank's pace and no faster.
+        let turn = man_of(his.near(his.at.thing(gunner.id) ?? continue))!.turn
+
+        if r.frames > fps * 2 {
+            turret = math.max(turret, math.abs(math.deg(turn - points)) * fps)
+        }
+
+        points = turn
+    }
+
+    let drove = drives.ride(hers.backs)
+    let rode = rides.ride(his.backs)
+    print("{fps} frames, {way * 2000} ms{if shove { ", shoved" } else { "" }}, at {car_of(mover.near)!.at.X}")
+    print("    the driver: put right {drove.backs} times, jumps {drove.usual * METRE} studs in 99 of 100, {drove.jump * METRE} at most, turns {drove.turned} degrees")
+    print("    the gunner: put right {rode.backs} times, jumps {rode.usual * METRE} studs in 99 of 100, {rode.jump * METRE} at most, turns {rode.turned_usual} degrees in 99 of 100, {rode.turned} at most; his turret {turret} degrees a second at most")
+    Driven(path: path, jump: math.max(drove.jump, if shove { 0 } else { rode.jump }) * METRE)
+}
+
+test("the same way at 30, 60 and 240 frames, and at any ping") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    let first = driven(ana, ben, 60, 0.05, 16, -650, false)
+
+    for (fps, way) in [(30, 0.05), (240, 0.05), (60, 0), (60, 0.1)] {
+        let drive = driven(ana, ben, fps, way, 16, -650, false)
+        expect(drive.jump < 0.2)
+        var most = 0.0
+
+        for (i, at) in drive.path.enumerate() {
+            most = math.max(most, (at - first.path[math.min(i, first.path.len())]).Magnitude)
+        }
+
+        print("    {most} m from the first at most")
+        expect(most < 0.01)
+    }
+}
+
+-- Three metres a second sideways, and round: far more than a hit or another car does.
+test("a shove that the driver can't foresee is eased over") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+
+    for (fps, way) in [(60, 0.05), (30, 0.05), (240, 0.05), (60, 0.1)] {
+        expect(driven(ana, ben, fps, way, 16, -650, true).jump * fps < 24)
+    }
+}

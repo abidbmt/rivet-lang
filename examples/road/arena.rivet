@@ -1,0 +1,130 @@
+use rivet.act.{Nothing, Packet, Rules, host, repacked, screen_of}
+use crew.{crew}
+use drive.{drive, placed}
+use ground.{Valley, WEST, ground, my_ground}
+use numbers.{METRE, studs}
+use things.{Car, Hands, What, Man, Mover, Near, Now, car_of, kind_of, man_of, same_seat}
+use touch.{Other, seen_as}
+use wire.{NearSent, near_heard, near_sent}
+
+-- What moves on the server and on each screen: one step for each, 60 times a second, on the server and on the machine
+-- of the player who leads it at once.
+
+let NEAR = 9             -- metres between two middles
+
+-- `me` is the player whose machine this is, `nil` on the server.
+fn step(land: Valley, me: Player?, mover: Mover, at: Now) {
+    match mover.near.what {
+        Car(car) => {
+            if mover.hands.back.take() {
+                let x = math.clamp(car.at.X, WEST + 20, -WEST - 20)
+                let east = if car.at.LookVector.X < 0 { math.pi } else { 0 }
+                let fresh = placed(land, car.model.table(), x, land.on_road(x).Z, land.heading(x) + east)
+                fresh.model = car.model
+                fresh.number = car.number
+                fresh.turn = car.turn
+                fresh.lift = car.lift
+                mover.near.what = .Car(fresh)
+            } else {
+                drive(land, car.model.table(), car, mover.hands, others: if at.server or mover.player == me { others(mover, car, at) } else { [] })
+            }
+        }
+        Man(man) => crew(land, mover, man, at)
+    }
+}
+
+-- The vehicles near enough to run into, as the player whose step this is sees them. Another's car, whose step this
+-- machine only runs on until the next word of it, meets nobody: where the rest were at that step isn't known here.
+fn others(mover: Mover, car: Car, at: Now) -> [Other] {
+    let found: [Other] = []
+
+    for thing in at.things() {
+        let its = car_of(thing.near) ?? continue
+
+        if thing.id == mover.id or (its.at.Position - car.at.Position).Magnitude > NEAR {
+            continue
+        }
+
+        found.push(seen_as(car_of(at.near(thing)) ?? continue))
+    }
+
+    found
+}
+
+-- Where a thing is drawn: somebody in a vehicle, in the space of that vehicle, looking where he looks.
+fn place(mover: Mover) -> CFrame {
+    match mover.near.what {
+        Car(car) => studs(car.at)
+        Man(man) => CFrame(man.at * METRE) * CFrame.Angles(0, man.turn, 0) * CFrame.Angles(if man.seat == nil { 0 } else { man.lift }, 0, 0)
+    }
+}
+
+-- Whether what a player's machine worked out is near enough to what the server did: by less than anybody can see, and
+-- by more than is lost where the places are rounded to be sent.
+fn close(mine: Near, told: Near) -> bool {
+    match mine.what {
+        Car(car) => match told.what {
+            Car(its) => close_car(car, its)
+            Man(_) => false
+        }
+        Man(man) => match told.what {
+            Man(its) => close_man(man, its)
+            Car(_) => false
+        }
+    }
+}
+
+fn close_car(a: Car, b: Car) -> bool {
+    (a.at.Position - b.at.Position).Magnitude < 0.01
+        and (a.speed - b.speed).Magnitude < 0.05
+        and (a.spin - b.spin).Magnitude < 0.02
+        and a.at.LookVector.Dot(b.at.LookVector) > 0.999998
+        and a.at.UpVector.Dot(b.at.UpVector) > 0.999998
+        and a.gear == b.gear
+        and math.abs(a.steer - b.steer) < 0.003
+        and math.abs(a.turn - b.turn) < 0.001
+        and math.abs(a.lift - b.lift) < 0.001
+}
+
+fn close_man(a: Man, b: Man) -> bool {
+    same_seat(a.seat, b.seat) and a.seat?.car == b.seat?.car
+        and (a.at - b.at).Magnitude < 0.01
+        and (a.speed - b.speed).Magnitude < 0.05
+        and math.abs(a.turn - b.turn) < 0.001
+        and math.abs(a.lift - b.lift) < 0.001
+}
+
+pub fn rules(land: Valley, me: Player? = nil) -> Rules[Near, Nothing, Nothing, Hands, Nothing] {
+    Rules(
+        near: Near(),
+        own: Nothing(),
+        kept: Nothing(),
+        hands: Hands(),
+        step: |mover, at| step(land, me, mover, at),
+        place: place,
+        kind: kind_of,
+        close: close,
+    )
+}
+
+pub client let screen = screen_of(rules(my_ground, me: Players.LocalPlayer), Players.LocalPlayer!, |_| {})
+
+client remote fn show(packet: Packet[NearSent, Nothing, Nothing]) {
+    screen.hear(repacked(packet, near_heard, |own| own))
+}
+
+@latest
+client remote fn show_newest(packet: Packet[NearSent, Nothing, Nothing]) {
+    screen.hear_newest(repacked(packet, near_heard, |own| own))
+}
+
+pub let arena = host(
+    rules(ground),
+    |player, packet| show(player, repacked(packet, near_sent, |own| own)),
+    |player, packet| show_newest(player, repacked(packet, near_sent, |own| own)),
+)
+
+-- The player's own man.
+pub client fn me() -> Mover? {
+    screen.things().find(|mover| mover.player == screen.me and man_of(mover.near) != nil)
+}

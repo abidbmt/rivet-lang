@@ -1,4 +1,5 @@
-use rivet.act.{Press, Since, Step, Thing}
+use rivet.act.{Later, Press, Since, Step, Thing}
+use items.{ITEMS, dressed}
 use kinds.{KINDS, Kind}
 use numbers.{RAISED_WITH}
 
@@ -37,6 +38,9 @@ pub struct Near {
 
     -- How far a friend has raised whoever lies here, of 100.
     raised: int = 0
+
+    -- What they wear, by its place in `ITEMS`.
+    wears: [int] = []
 }
 
 -- What this player's blow did to somebody. It shows at once here, and until the screen shows the step it
@@ -53,12 +57,6 @@ pub struct Answer {
 pub struct Met {
     of: int
     blow: int
-}
-
--- That somebody parried this player's blow, told ahead of the step at which it throws them back.
-pub struct Thrown {
-    tick: int
-    seconds: number
 }
 
 -- What only the fighter's own player knows.
@@ -79,16 +77,15 @@ pub struct Own {
     hit: [int] = []
     met: [Met] = []
     answers: [Answer] = []
-    thrown: Thrown? = nil
+
+    -- How long each parry of another player throws them back, and when.
+    thrown: Later[number] = Later()
 }
 
 pub struct Kept {
     -- Where a new life begins, and which way it looks.
     home: Vector3 = Vector3.zero
     facing: number = 0
-
-    -- How many steps ago what this player's screen shows happened.
-    lag: int = 0
 
     -- How many seconds friends have helped them up.
     helped: number = 0
@@ -124,7 +121,14 @@ pub enum Noise {
 pub type Fighter = Thing[Near, Own, Kept, Hands]
 pub type Now = Step[Near, Own, Kept, Hands, Noise]
 
+-- What somebody is like, with all they wear.
 pub fn kind_of(near: Near) -> Kind {
+    let kind = KINDS[near.kind]
+    if near.wears.len() == 0 { kind } else { dressed(kind, near.wears.map(|i| ITEMS[i])) }
+}
+
+-- Their body, which nothing worn changes.
+pub fn body_of(near: Near) -> Kind {
     KINDS[near.kind]
 }
 

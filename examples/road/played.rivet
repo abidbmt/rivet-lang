@@ -1,0 +1,80 @@
+use aboard.{carrier}
+use arena.{arena, me}
+use ground.{my_ground}
+use measure.{Ride, ridden}
+use pilot.{pilot}
+use things.{Man, car_of, man_of}
+use view.{played}
+
+-- The road driven, and the turret turned, by a program at each player's own keys, for the tests: every number is taken
+-- where a player sees it.
+
+client remote fn go(to: number, fastest: number) {
+    played = |hands| {
+        let seat = man_of((me() ?? return).near)?.seat ?? return
+        let car = car_of((carrier(seat) ?? return).near) ?? return
+        pilot(my_ground, car.model.table(), car, hands, to, fastest: fastest)
+    }
+}
+
+-- Round and round with the turret, up and down with the gun.
+client remote fn aim() {
+    played = |hands| {
+        let man = man_of((me() ?? return).near) ?? return
+        hands.turn = man.turn + 0.25
+        hands.lift = 0.1 * math.sin(time())
+    }
+}
+
+client remote fn ask() {
+    tell(ridden())
+}
+
+let rides: [string: Ride] = [:]
+
+server remote fn tell(player: Player, ride: Ride) {
+    rides[player.Name] = ride
+}
+
+fn man(player: Player) -> Man? {
+    for mover in arena.of(player) {
+        if let man = man_of(mover.near) {
+            return man
+        }
+    }
+
+    nil
+}
+
+test("Ana drives, Ben turns the turret and Cleo looks out, over the ruts and through the ford") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    let cleo = await join("Cleo")
+    let all = [ana, ben, cleo]
+    await task.wait(1.5)
+    aim(ben)
+    go(ana, 720, 22)
+    await task.wait(1)
+
+    for player in all {
+        ask(player)
+    }
+
+    for _ in 1..7 {
+        await task.wait(8)
+
+        for player in all {
+            ask(player)
+        }
+
+        await task.wait(0.3)
+        let seat = man(ana)!.seat!
+        let car = car_of(arena.at.thing(seat.car)!.near)!
+        print("{math.round(car.at.X)}: Ana {rides["Ana"]!}, Ben {rides["Ben"]!}, Cleo {rides["Cleo"]!}")
+
+        for player in all {
+            expect(man(player)!.seat!.car == seat.car)
+            expect(rides[player.Name]!.jump * (1 / 0.28) < 0.2)
+        }
+    }
+}

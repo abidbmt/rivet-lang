@@ -27,6 +27,9 @@ let LOW_MOVE = Vector3(-0.1, -0.1, 0.06)
 let UP_TURN = Vector3(90, 35, 0)
 let UP_MOVE = Vector3(0.3, -1.6, -0.7)
 
+-- How far ahead of the eye its muzzle is, at the hip.
+let REACHES = 3.4
+
 let TAU = 2 * math.pi
 
 fn turned(turn: Vector3) -> CFrame {
@@ -54,6 +57,12 @@ fn wander(near: Near, hold: Hold, tired: number) -> (number, number) {
     (chest * stance, arms * stance)
 }
 
+-- How far a wall ahead pushes the muzzle up, in degrees.
+pub fn pushed_up(field: Field, near: Near) -> number {
+    let fits = (3.95 - in_the_way(field, near)) / 3.57
+    math.deg(math.acos(math.clamp(fits, 0, 1)))
+}
+
 -- One step of the hands, or the part of one until this frame. Between steps the hands still turn as they did.
 pub fn carried(field: Field, near: Near, was: Hold, tired: number, hands: Hands, dt: number, step: bool = false) -> Hold {
     let aiming = numbers.aiming
@@ -72,8 +81,7 @@ pub fn carried(field: Field, near: Near, was: Hold, tired: number, hands: Hands,
     }
 
     -- Near a wall the muzzle goes up until the gun fits in front of the shoulder.
-    let fits = (3.95 - in_the_way(field, near)) / 3.57
-    let wall = math.deg(math.acos(math.clamp(fits, 0, 1)))
+    let wall = pushed_up(field, near)
     let ready = near.grip == .Ready and not climbing and not running
     let aims = ready and hands.aim and wall < 14
     let answer = aiming.raise + 2 * near.crouch - aiming.raise_tired * tired
@@ -135,21 +143,14 @@ fn in_the_way(field: Field, near: Near) -> number {
     let flat = math.cos(near.pitch)
     let look = ahead_of(near.yaw) * flat + Vector3(0, math.sin(near.pitch), 0)
 
-    for i in 1..8 {
-        let at = eye + look * (i * 0.42)
-
-        if field.blocked(at, 0.1, at.Y - 0.1, at.Y + 0.1) {
-            return 3.4 - i * 0.42
-        }
-    }
-
-    0
+    let wall = field.struck(eye, eye + look * REACHES) ?? return 0
+    if wall.stuff == .Ground { 0 } else { REACHES * (1 - wall.share) }
 }
 
 -- Where the eye is and how it is turned, for a look of (yaw, pitch) in radians.
 pub fn eye_frame(near: Near, hold: Hold, feet: Vector3, yaw: number, pitch: number) -> CFrame {
     let amount = math.min(hold.lean.at.Magnitude, 1.3)
-    let phase = near.stride / (numbers.aiming.pace * METRE) * TAU
+    let phase = near.stride * TAU
     let bob = Vector3(0.045 * math.sin(phase), -0.07 * math.cos(2 * phase), 0) * amount
     let dip = Vector3(0, hold.jar.at.X * 0.03, 0)
     let tilt = -math.rad(near.lean * numbers.walking.lean_tilt + hold.lean.at.X * 0.55)
@@ -167,7 +168,7 @@ pub fn gun_at(eye: CFrame, near: Near, hold: Hold, tired: number) -> CFrame {
     let (chest, arms) = wander(near, hold, tired)
 
     let amount = math.min(hold.lean.at.Magnitude, 1.3) * aiming.stride * quiet
-    let phase = near.stride / (aiming.pace * METRE) * TAU
+    let phase = near.stride * TAU
     let swing = math.sin(phase)
     let b = hold.breath
     let t = hold.drift

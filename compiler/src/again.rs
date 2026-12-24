@@ -17,6 +17,9 @@
 //!
 //! A step written in a test may note what it saw in the test's own names.
 //!
+//! A map comes in another order on each side, so a loop over one may only do
+//! what comes out the same in any order: `order`.
+//!
 //! What it can't see: a function value that comes from outside, such as one in
 //! a struct's field or a trait's method; what a Luau package does; and what a
 //! ray meets, which is as it was only where the world stands still. For those
@@ -25,6 +28,8 @@
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+
+mod order;
 
 use crate::diag::Diagnostic;
 use crate::roblox::api;
@@ -143,6 +148,8 @@ struct Known {
     /// The names a `test` declares: a step written in a test may note there
     /// what it saw.
     tests: HashMap<LocalId, Vec<Source>>,
+    /// The lists that something sorts.
+    sorted: HashSet<LocalId>,
 }
 
 impl Known {
@@ -166,6 +173,7 @@ impl Known {
                 k.calls.entry(g).or_default().push(args.clone());
             }
         }
+        order::sorted(p, &mut k);
         while let Some(b) = blocks.pop() {
             for s in &b.stmts {
                 match s {
@@ -481,6 +489,7 @@ enum Kind {
     Undone,
     Sent,
     Later,
+    Order,
 }
 
 struct Walk<'a> {
@@ -747,8 +756,43 @@ impl Walk<'_> {
         if let TStmt::Assign { place, span, .. } = s {
             self.assign(place, *span, frame);
         }
+        if let TStmt::Each {
+            key,
+            var,
+            list,
+            body,
+            ..
+        } = s
+        {
+            self.order(&[*key, *var], *list, body, frame);
+        }
         if let Some(b) = stmt_blocks(s) {
             self.block(b, frame);
+        }
+    }
+
+    /// A loop over a map or a set, which have no set order.
+    fn order(
+        &mut self,
+        names: &[Option<LocalId>; 2],
+        list: TExprId,
+        body: &Block,
+        frame: &Rc<Frame>,
+    ) {
+        let ty = self.p.types.strip_optional(self.p.expr(list).ty);
+        let (what, keys) = match self.p.types.get(ty) {
+            Ty::Map(..) => ("map", "its keys"),
+            Ty::Set(_) => ("set", "its values"),
+            _ => return,
+        };
+        let span = self.p.expr(list).span;
+        if !self.own(&span) {
+            return;
+        }
+        if let Some(left) = self.by_order(names, body, frame) {
+            let what = format!("a {what} comes in no set order, so {left}");
+            let help = format!("put {keys} in a list, `sort` it, and go through that");
+            self.tell(span, Kind::Order, &what, help);
         }
     }
 
@@ -831,7 +875,8 @@ impl Walk<'_> {
             }
             TExprKind::PlayerReset(s)
             | TExprKind::PlayerLifeReset(s, _)
-            | TExprKind::SavedTrade(s, ..) => self.changes(Outside::Struct(*s), span, frame),
+            | TExprKind::SavedTrade(s, ..)
+            | TExprKind::SavedSave(s, _) => self.changes(Outside::Struct(*s), span, frame),
 
             // The engine's things.
             TExprKind::Field(o, f) => {
@@ -928,6 +973,7 @@ impl Walk<'_> {
             | TExprKind::NewCase(..)
             | TExprKind::SavedOf(..)
             | TExprKind::SavedLoaded(_)
+            | TExprKind::SavedNotLoaded(_)
             | TExprKind::SavedMine(_)
             | TExprKind::PlayerOf(..)
             | TExprKind::PlayerAdded(_)
@@ -1235,23 +1281,25 @@ impl Walk<'_> {
         self.tell(span, Kind::Chance, &what, help);
     }
 
+    /// Whether this is the game's own code: not the framework's or a package's.
+    fn own(&self, s: &Span) -> bool {
+        let i = self
+            .parts
+            .iter()
+            .rposition(|part| part.start <= s.start)
+            .unwrap_or(0);
+        self.parts.get(i).is_none_or(|part| {
+            !crate::framework::owns(&part.name) && !part.name.starts_with("packages/")
+        })
+    }
+
     /// The mistake, at the game's own line: in the framework or a package, at
     /// the call that led there.
     fn tell(&mut self, span: Span, kind: Kind, what: &str, help: String) {
-        let own = |s: &Span| {
-            let i = self
-                .parts
-                .iter()
-                .rposition(|part| part.start <= s.start)
-                .unwrap_or(0);
-            self.parts.get(i).is_none_or(|part| {
-                !crate::framework::owns(&part.name) && !part.name.starts_with("packages/")
-            })
-        };
-        let (at, line) = if own(&span) {
+        let (at, line) = if self.own(&span) {
             (span, self.line)
         } else {
-            match self.calls.iter().rev().find(|s| own(s)) {
+            match self.calls.iter().rev().find(|s| self.own(s)) {
                 Some(&s) => (s, s),
                 None => return,
             }

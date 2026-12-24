@@ -1,0 +1,206 @@
+use drive.{spun}
+use ground.{Valley}
+use things.{Car}
+use vehicle.{Chassis, Vehicle}
+
+-- What a car's hull runs into: the ground, boxes that stand, and other vehicles. Each touch pushes at one place until nothing goes
+-- farther in.
+
+let RUBS = 0.45
+let ROUNDS = 5
+
+-- Another vehicle that is near enough to touch.
+pub struct Other {
+    frame: CFrame          -- of its hull
+    size: Vector3
+    middle: Vector3        -- of its weight
+    speed: Vector3
+    spin: Vector3
+    weight: number
+}
+
+pub fn seen_as(car: Car) -> Other {
+    let vehicle = car.model.table()
+
+    Other(
+        frame: car.at * CFrame(vehicle.hull_at - vehicle.chassis.middle),
+        size: vehicle.hull,
+        middle: car.at.Position,
+        speed: car.speed,
+        spin: car.spin,
+        weight: vehicle.chassis.weight,
+    )
+}
+
+pub struct Touch {
+    -- From the middle of the car's weight.
+    arm: Vector3
+    normal: Vector3
+    deep: number
+
+    -- How fast the place it touches goes on.
+    goes: Vector3 = Vector3.zero
+    push: number = 0
+    rub: Vector3 = Vector3.zero
+}
+
+-- The corners of the hull, as a box.
+fn half(vehicle: Vehicle) -> Vector3 {
+    vehicle.hull / 2
+}
+
+pub fn touches(ground: Valley, vehicle: Vehicle, car: Car, others: [Other]) -> [Touch] {
+    let found: [Touch] = []
+    let half = half(vehicle)
+    let middle = car.at * (vehicle.hull_at - vehicle.chassis.middle)
+    let boxes = ground.near(middle.X, middle.Z)
+
+    for x in [-half.X, half.X] {
+        for z in [-half.Z, 0, half.Z] {
+            for y in [-half.Y, half.Y] {
+                let arm = car.at.VectorToWorldSpace(Vector3(x, y, z)) + middle - car.at.Position
+                let point = car.at.Position + arm
+                let high = ground.earth(point.X, point.Z)
+
+                if point.Y < high {
+                    found.push(Touch(arm: arm, normal: Vector3.yAxis, deep: high - point.Y))
+                }
+            }
+        }
+    }
+
+    for box in boxes {
+        if (box.at - middle).Magnitude < (box.size.Magnitude + vehicle.hull.Magnitude) / 2 {
+            meet(vehicle, car, middle, box.frame(), box.size, found)
+        }
+    }
+
+    for other in others {
+        let first = found.len() + 1
+        meet(vehicle, car, middle, other.frame, other.size, found)
+
+        -- Each gives way by its weight: together they go on as one would that weighs as much as both.
+        for i in first..found.len() {
+            let touch = found[i]
+            let at = car.at.Position + touch.arm
+            let mine = car.speed + car.spin.Cross(touch.arm)
+            let its = other.speed + other.spin.Cross(at - other.middle)
+            let share = other.weight / (other.weight + vehicle.chassis.weight)
+            touch.goes = mine.Lerp(its, share)
+        }
+    }
+
+    found
+}
+
+-- How far a box goes from its middle, along a way.
+fn reach(sides: [Vector3], half: Vector3, way: Vector3) -> number {
+    half.X * math.abs(sides[1].Dot(way)) + half.Y * math.abs(sides[2].Dot(way)) + half.Z * math.abs(sides[3].Dot(way))
+}
+
+-- The shallowest way out of a box, and the corners of each that are in the other.
+fn meet(vehicle: Vehicle, car: Car, middle: Vector3, frame: CFrame, size: Vector3, found: [Touch]) {
+    let half = half(vehicle)
+    let other = size / 2
+    let mine = car.at.Rotation + middle
+    let apart = middle - frame.Position
+    let a = [mine.RightVector, mine.UpVector, mine.LookVector]
+    let b = [frame.RightVector, frame.UpVector, frame.LookVector]
+    var normal = Vector3.zero
+    var least = math.huge
+
+    for way in [a[1], a[3], b[1], b[3], b[2]] {
+        let gap = apart.Dot(way)
+        let deep = reach(a, half, way) + reach(b, other, way) - math.abs(gap)
+
+        if deep <= 0 {
+            return
+        }
+
+        if deep < least {
+            least = deep
+            normal = if gap < 0 { -way } else { way }
+        }
+    }
+
+    var any = false
+
+    for (from, to, size, room) in [(mine, frame, half, other), (frame, mine, other, half)] {
+        for x in [-1, 1] {
+            for y in [-1, 1] {
+                for z in [-1, 1] {
+                    let point = from * (size * Vector3(x, y, z))
+                    let there: Vector3 = to.PointToObjectSpace(point)
+                    let inside = there.Abs() - room
+
+                    if inside.X < 0.05 and inside.Y < 0.05 and inside.Z < 0.05 {
+                        any = true
+                        found.push(Touch(arm: point - car.at.Position, normal: normal, deep: least))
+                    }
+                }
+            }
+        }
+    }
+
+    if not any {
+        let there: Vector3 = frame.PointToObjectSpace(middle)
+
+        let nearest = frame * Vector3(
+            math.clamp(there.X, -other.X, other.X),
+            math.clamp(there.Y, -other.Y, other.Y),
+            math.clamp(there.Z, -other.Z, other.Z),
+        )
+
+        found.push(Touch(arm: nearest - car.at.Position, normal: normal, deep: least))
+    }
+}
+
+fn kick(chassis: Chassis, car: Car, arm: Vector3, by: Vector3) {
+    car.speed += by / chassis.weight
+    car.spin += spun(chassis, car, arm.Cross(by))
+}
+
+-- How hard it is to move the car at a place, in a direction, in kilograms.
+fn heft(chassis: Chassis, car: Car, arm: Vector3, way: Vector3) -> number {
+    1 / (1 / chassis.weight + spun(chassis, car, arm.Cross(way)).Cross(arm).Dot(way))
+}
+
+pub fn untangle(chassis: Chassis, car: Car, found: [Touch]) {
+    let hefts = found.map(|touch| heft(chassis, car, touch.arm, touch.normal))
+
+    for _ in 1..ROUNDS {
+        for (i, touch) in found.enumerate() {
+            let speed = car.speed + car.spin.Cross(touch.arm) - touch.goes
+            let into = speed.Dot(touch.normal)
+            let before = touch.push
+            touch.push = math.max(before - into * hefts[i], 0)
+            kick(chassis, car, touch.arm, touch.normal * (touch.push - before))
+
+            let slides = speed - touch.normal * into
+            let way = if slides.Magnitude > 1e-6 { slides.Unit } else { Vector3.zero }
+            let along = math.min(heft(chassis, car, touch.arm, way), hefts[i] * 0.5)
+            var rub = touch.rub - slides * along
+            let most = RUBS * touch.push
+
+            if rub.Magnitude > most {
+                rub = if most > 0 { rub.Unit * most } else { Vector3.zero }
+            }
+
+            kick(chassis, car, touch.arm, rub - touch.rub)
+            touch.rub = rub
+        }
+    }
+
+    -- Out of what it is in, a part of the way each time.
+    var out = Vector3.zero
+
+    for touch in found {
+        let by = math.clamp((touch.deep - 0.01) * 0.2, 0, 0.1) - out.Dot(touch.normal)
+
+        if by > 0 {
+            out += touch.normal * by
+        }
+    }
+
+    car.at += out
+}

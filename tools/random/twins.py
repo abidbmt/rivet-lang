@@ -307,6 +307,24 @@ def same(root, uid, rng):
     return replace(root, uid, lambda e: None if "?" in e.type or e.text() == "[:]" else Node("call", ["same(", e, ")"], e.type))
 
 
+AS_ANY = {"int": "any_int", "int?": "any_maybe", "bool": "any_bool", "string": "any_text", "[int]": "any_list", "P": "any_p"}
+
+
+def as_any(root, uid, rng):
+    """A value kept as an `any`, then used as what it is again; `let (a, b) = both(n)` too."""
+    path = path_to(root, uid)
+    line = path[-1] if path else None
+    if line is not None and line.kind == "raw" and isinstance(line.parts[0], str) and line.parts[0].endswith(" = both("):
+        names = line.parts[0].removesuffix(" = both(")
+        if rng.random() < 0.5:
+            line.parts[0] = f"{names}: (int, int) = two_as_any("
+        else:
+            line.parts[0] = f"{names} = any_two(both("
+            line.parts[-1] += ")"
+        return True
+    return replace(root, uid, lambda e: Node("call", [f"{AS_ANY[e.type]}(", e, ")"], e.type) if e.type in AS_ANY and e.text() != "[:]" else None)
+
+
 def if_truth(root, uid, rng):
     """`if truth { value } else { another }`."""
 
@@ -419,16 +437,21 @@ def hidden(root, uid, rng):
     if fn is None:
         return False
     node = path[-1]
-    own, value, region = [], "", []
+    own, value, region = [], "", []  # value: what is worked out before the name is there
+    before_it = set()
+    is_for = isinstance(node.parts[0], str) and re.match(r"(\w+: )?for .* in ", node.parts[0])
     for i, p in enumerate(node.parts):
         before = node.parts[i - 1] if i else ""
         if isinstance(p, str):
             own += [n for m in BINDS.findall(p) for n in m if MADE.fullmatch(n)]
             region.append(p)
-        elif isinstance(before, str) and re.search(r"\bif let \w+ = $", before):
-            value = p.text()  # worked out before the name is there
+        elif isinstance(before, str) and re.search(r"\bif let \w+ = $", before) or is_for and p is not node.parts[-1]:
+            value += p.text() + " "
+            before_it |= {id(n) for n in p.walk()}
         else:
             region.append(p.text())
+    if len(path) > 1 and isinstance(node.parts[0], str) and node.parts[0].startswith("|"):
+        value = " ".join(p if isinstance(p, str) else p.text() for p in path[-2].parts if p is not node)
     if not own:
         return False
     name = rng.choice(own)
@@ -444,13 +467,14 @@ def hidden(root, uid, rng):
     new = rng.choice(sorted(near if near and rng.random() < 0.7 else names))
     find = re.compile(rf"\b{name}\b")
     for n in node.walk():
-        n.parts = [find.sub(new, p) if isinstance(p, str) else p for p in n.parts]
+        if id(n) not in before_it:
+            n.parts = [find.sub(new, p) if isinstance(p, str) else p for p in n.parts]
     return True
 
 
 TWINS = {
     f.__name__: f
-    for f in (hoist, never_changed, unused, once, swap, by_place, by_count, in_full, in_fn, same, if_truth, spelled, named, written_out, hidden, renamed)
+    for f in (hoist, never_changed, unused, once, swap, by_place, by_count, in_full, in_fn, same, as_any, if_truth, spelled, named, written_out, hidden, renamed)
 }
 
 

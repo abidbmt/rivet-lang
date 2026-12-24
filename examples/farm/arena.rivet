@@ -1,4 +1,4 @@
-use rivet.act.{host, screen_of, Packet, Rules}
+use rivet.act.{host, repacked, screen_of, Packet, Rules}
 use field.{Field, field, my_field}
 use gun.{Launch, gun}
 use harm.{fly_on, launch}
@@ -21,11 +21,7 @@ pub struct Work {
 fn step(field: Field, man: Soldier, at: Now, work: Work) {
     work.fly(man, at)
 
-    if at.server and man.player != nil {
-        man.kept().lead = at.tick - math.floor(at.view) + 4
-    }
-
-    if at.server and fallen(man.near) and man.near.since.age() > 4 {
+    if at.server and fallen(man.near) and man.near.since.age() > 4 and at.tick >= man.kept().watches {
         start(man)
         return
     }
@@ -57,7 +53,6 @@ fn close(mine: Near, told: Near) -> bool {
         and (mine.velocity - told.velocity).Magnitude < 0.3
         and math.abs(mine.crouch - told.crouch) < 0.02
         and math.abs(mine.lean - told.lean) < 0.02
-        and mine.blows == told.blows and (told.blows == 0 or mine.blow == told.blow)
         and math.abs(mine.shaken - told.shaken) < 0.03
         and same(mine.doing, told.doing)
 }
@@ -88,21 +83,17 @@ client fn mine(tick: int) -> Own? {
     screen.own()?.track.memories[tick]?.own
 }
 
-client remote fn show(packet: Packet, near: [NearSent], own: [OwnSent], sounds: [Noise]) {
-    screen.hear(packet, near.map(near_heard), own.map(|one| own_heard(one, mine(packet.tick))), sounds)
+client remote fn show(packet: Packet[NearSent, OwnSent, Noise]) {
+    screen.hear(repacked(packet, near_heard, |own| own_heard(own, mine(packet.tick))))
 }
 
 @latest
-client remote fn show_newest(packet: Packet, near: [NearSent], own: [OwnSent]) {
-    screen.hear_newest(packet, near.map(near_heard), own.map(|one| own_heard(one, mine(packet.tick))))
+client remote fn show_newest(packet: Packet[NearSent, OwnSent, Noise]) {
+    screen.hear_newest(repacked(packet, near_heard, |own| own_heard(own, mine(packet.tick))))
 }
 
 pub let arena = host(
     rules(field, Work(launch: launch, fly: fly_on)),
-    |player, packet, near, own, sounds| {
-        show(player, packet, near.map(near_sent), own.map(|one| own_sent(one, true)), sounds)
-    },
-    |player, packet, near, own| {
-        show_newest(player, packet, near.map(near_sent), own.map(|one| own_sent(one, surprised(packet, near))))
-    },
+    |player, packet| show(player, repacked(packet, near_sent, |own| own_sent(own, true))),
+    |player, packet| show_newest(player, repacked(packet, near_sent, |own| own_sent(own, surprised(packet)))),
 )

@@ -1,0 +1,225 @@
+use map.{ACROSS}
+use plant.{Plant}
+use factory.{Item, Why, Belt}
+use shown.{step_now}
+use crowd.{STEP}
+use look.{item_color, SHOT}
+
+-- What a player sees of the machines: their own side's belts with what lies on them, why a machine stands
+-- still, and the shells in the air. The server says only what was put on a belt or taken from it; where each
+-- thing lies this client works out by itself.
+
+pub struct BeltView {
+    put: [int]
+    taken: int
+}
+
+pub struct ShellView {
+    from: Vector3
+    to: Vector3
+    steps: int
+}
+
+let READS = 260             -- studs from which a label is still read
+
+struct Flying {
+    part: Part
+    from: Vector3
+    to: Vector3
+    start: number
+    lasts: number
+}
+
+client var plant: Plant? = nil
+
+-- The last step it was told of.
+client var told = 0
+client let into = Folder(Name: "Plant", Parent: workspace)
+client let signs = ScreenGui(Name: "Signs", IgnoreGuiInset: true, ResetOnSpawn: false)
+client let labels: [TextLabel] = []
+
+-- For each belt, a part for each thing on it, the farthest first.
+client let things: [[Part]] = []
+client var spare: [Part] = []
+client var flying: [Flying] = []
+
+pub client remote fn see_plant(side: int, step: int, belts: [BeltView], whys: [Why]) {
+    let mine = Plant.of(side, ACROSS)
+    into.ClearAllChildren()
+    things.clear()
+    spare.clear()
+    labels.clear()
+    signs.ClearAllChildren()
+
+    for (i, view) in belts.enumerate() {
+        let belt = mine.factory.belts[i]
+        belt.taken = view.taken
+        things.push([])
+
+        for step in view.put {
+            put_on(belt, step)
+        }
+    }
+
+    for works in mine.factory.works {
+        let label = new_label()
+        label.Text = whys[works.number].text()
+        labels.push(label)
+    }
+
+    plant = mine
+    told = step
+}
+
+client fn put_on(belt: Belt, step: int) {
+    belt.put.push(step)
+    let part = spare.pop() ?? new_thing()
+    part.Color = item_color(belt.from.recipe.gives ?? .Ore)
+    things[belt.number].push(part)
+}
+
+client fn new_thing() -> Part {
+    Part(
+        Name: "Thing",
+        Size: Vector3(1.6, 1.2, 1.6),
+        Material: .SmoothPlastic,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        CastShadow: false,
+        Parent: into,
+    )
+}
+
+client fn new_label() -> TextLabel {
+    TextLabel(
+        AnchorPoint: Vector2(0.5, 0.5),
+        Size: UDim2.fromOffset(140, 18),
+        BackgroundTransparency: 1,
+        Font: .GothamBold,
+        TextSize: 14,
+        TextColor3: Color3(1, 0.85, 0.5),
+        TextStrokeTransparency: 0.4,
+        Parent: signs,
+    )
+}
+
+-- Each label over its machine, on the screen.
+client fn place_labels(plant: Plant) {
+    let camera = workspace.CurrentCamera ?? return
+
+    for (i, label) in labels.enumerate() {
+        let top = plant.at(plant.factory.works[i]) + Vector3(0, 11, 0)
+        let (at, _) = camera.WorldToViewportPoint(top)
+        label.Visible = at.Z > 0 and label.Text != "" and at.Z < READS
+        label.Position = UDim2.fromOffset(at.X, at.Y)
+    }
+}
+
+pub client remote fn see_belts(step: int, puts: [int], takes: [int], stopped: [int], whys: [Why]) {
+    let mine = plant ?? return
+
+    if step <= told {
+        return
+    }
+
+    told = step
+
+    for number in takes {
+        let belt = mine.factory.belts[number]
+
+        if belt.put.len() > 0 {
+            belt.put.remove(1)
+            belt.taken = step
+            let part = things[number].remove(1)
+            part.CFrame = CFrame(0, -200, 0)
+            spare.push(part)
+        }
+    }
+
+    for number in puts {
+        put_on(mine.factory.belts[number], step)
+    }
+
+    for (i, number) in stopped.enumerate() {
+        labels[number].Text = whys[i].text()
+    }
+}
+
+pub client remote fn see_shells(shells: [ShellView]) {
+    for shell in shells {
+        flying.push(Flying(
+            part: Part(
+                Name: "Shell",
+                Shape: .Ball,
+                Size: Vector3(2.4, 2.4, 2.4),
+                Color: SHOT,
+                Material: .Neon,
+                Anchored: true,
+                CanCollide: false,
+                CanQuery: false,
+                CanTouch: false,
+                CastShadow: false,
+                Parent: workspace,
+            ),
+            from: shell.from,
+            to: shell.to,
+            start: os.clock(),
+            lasts: shell.steps * STEP,
+        ))
+    }
+}
+
+-- A shell flies in a bow, and where it lands a ball of fire grows and is gone.
+client fn draw_shell(shell: Flying) -> bool {
+    let share = (os.clock() - shell.start) / shell.lasts
+
+    if share < 1 {
+        let high = (shell.to - shell.from).Magnitude / 3
+        shell.part.Position = shell.from.Lerp(shell.to, share) + Vector3(0, 6 + high * 4 * share * (1 - share), 0)
+        return true
+    }
+
+    let burns = (share - 1) * shell.lasts / 0.35
+
+    if burns > 1 {
+        shell.part.Destroy()
+        return false
+    }
+
+    let wide = 4 + 18 * math.sqrt(burns)
+    shell.part.Size = Vector3(wide, wide, wide)
+    shell.part.Position = shell.to
+    shell.part.Transparency = burns
+    true
+}
+
+client {
+    let parts: [Instance] = []
+    let frames: [CFrame] = []
+
+    on RunService.PreRender {
+        flying = flying.filter(draw_shell)
+        let mine = plant ?? return
+        place_labels(mine)
+        let now = step_now()
+        parts.clear()
+        frames.clear()
+
+        for belt in mine.factory.belts {
+            for (i, part) in things[belt.number].enumerate() {
+                parts.push(part)
+                frames.push(CFrame(mine.point(belt, belt.along(i, now)) + Vector3(0, 1.4, 0)))
+            }
+        }
+
+        if parts.len() > 0 {
+            workspace.BulkMoveTo(parts, frames, .FireCFrameChanged)
+        }
+    }
+}
+
+client {
+    signs.Parent = await Players.LocalPlayer!.PlayerGui
+}

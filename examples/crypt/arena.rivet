@@ -1,4 +1,4 @@
-use rivet.act.{host, screen_of, Packet, Rules}
+use rivet.act.{host, repacked, screen_of, Packet, Rules}
 use fight.{step}
 use fighter.{Near, Own, Kept, Hands, Noise, turned}
 use walk.{frame}
@@ -15,42 +15,41 @@ fn close(mine: Near, told: Near) -> bool {
         and mine.blows == told.blows
         and mine.since.began == told.since.began
         and mine.since.thaws == told.since.thaws
+        and "{mine.wears}" == "{told.wears}"
         and "{mine.doing}" == "{told.doing}"
 }
 
-pub fn rules() -> Rules[Near, Own, Kept, Hands, Noise] {
-    Rules(
-        near: Near(),
-        own: Own(),
-        kept: Kept(),
-        hands: Hands(),
-        step: step,
-        place: |man| frame(man.near.at, man.near.yaw),
-        kind: |_| .Person,
-        close: close,
-    )
-}
+pub let rules = Rules(
+    near: Near(),
+    own: Own(),
+    kept: Kept(),
+    hands: Hands(),
+    step: step,
+    place: |man| frame(man.near.at, man.near.yaw),
+    kind: |_| .Person,
+    close: close,
+)
 
 -- What the fighters' doings sound and look like, one function for each file that shows some.
 pub client let shows: [fn(Noise)] = []
 
-pub client let screen = screen_of(rules(), Players.LocalPlayer!, |noise| {
+pub client let screen = screen_of(rules, Players.LocalPlayer!, |noise| {
     for show in shows {
         show(noise)
     }
 })
 
-client remote fn show(packet: Packet, near: [NearSent], own: [Own], noises: [Noise]) {
-    screen.hear(packet, near.map(heard), own, noises)
+client remote fn show(packet: Packet[NearSent, Own, Noise]) {
+    screen.hear(repacked(packet, heard, |own| own))
 }
 
 @latest
-client remote fn show_newest(packet: Packet, near: [NearSent], own: [Own]) {
-    screen.hear_newest(packet, near.map(heard), own)
+client remote fn show_newest(packet: Packet[NearSent, Own, Noise]) {
+    screen.hear_newest(repacked(packet, heard, |own| own))
 }
 
 pub let arena = host(
-    rules(),
-    |player, packet, near, own, noises| show(player, packet, near.map(sent), own, noises),
-    |player, packet, near, own| show_newest(player, packet, near.map(sent), own),
+    rules,
+    |player, packet| show(player, repacked(packet, sent, |own| own)),
+    |player, packet| show_newest(player, repacked(packet, sent, |own| own)),
 )

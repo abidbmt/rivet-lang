@@ -142,6 +142,30 @@ fn unhook() {
 fn same[T](x: T) -> T {
     x
 }
+fn any_int(x: any) -> int {
+    x
+}
+fn any_maybe(x: any) -> int? {
+    x
+}
+fn any_bool(x: any) -> bool {
+    x
+}
+fn any_text(x: any) -> string {
+    x
+}
+fn any_list(x: any) -> [int] {
+    x
+}
+fn any_p(x: any) -> P {
+    x
+}
+fn any_two(x: any) -> (int, int) {
+    x
+}
+fn two_as_any(n: int) -> any {
+    both(n)
+}
 fn pick[T](first: T, second: T, yes: bool) -> T {
     if yes { first } else { second }
 }
@@ -1004,7 +1028,7 @@ class Maker:
             ("open", 2, lambda: n("raw", "if hall.door == .Shut ", block(n("raw", "hall.door = .Open(", v("int"), ")")))),
             ("shut", 3, lambda: n("raw", "if hall.door != .Shut ", block(n("raw", "hall.door = .Shut")))),
             ("lock", 1, lambda: n("raw", "if hall.door == .Shut ", block(n("raw", "hall.door = .Locked(key: ", v("int"), ")")))),
-            ("set-chief", 2, lambda: n("set", "chief", r.choice([".a = ", ".b += ", ".a -= "]), self.small(s))),
+            ("set-chief", 2, lambda: n("set", name("chief", "P"), r.choice([".a = ", ".b += ", ".a -= "]), self.small(s))),
             ("new-chief", 1, lambda: n("raw", "chief = ", v("P"))),
             ("set-rooms", 1, lambda: n("set", "hall.rooms += ", self.small(s))),
             ("set-grown", 2, lambda: n("set", r.choice(["ups[", "downs["]), v("int", 1), r.choice(["] = ", "] += "]), self.small(s))),
@@ -1281,7 +1305,7 @@ class Maker:
         own = [
             lambda: Node("set", [f"{n}.x = ", self.small(inner)]),
             lambda: Node("set", [f"{n}.hp -= ", self.number(0, 3)]),
-            lambda: Node("set", [f"{n}.goal = .Hunt({n}.x, since: ", self.int(inner, 1), ")"]),
+            lambda: Node("set", [f"{n}.goal = .Hunt(", self.call("int", name(n, "Foe"), ".x"), ", since: ", self.int(inner, 1), ")"]),
             lambda: Node("raw", [f"{n}.goal = .Idle"]),
             lambda: Node("raw", [f'print("foe {{{n}.x}} {{{n}.hp}} {{{n}.goal}}")']),
             lambda: Node("raw", [f"if {n}.goal == .Idle ", block([Node("set", [f"{n}.goal = .Rest(", self.int(inner, 1), ")"])])]),

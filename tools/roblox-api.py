@@ -327,6 +327,105 @@ OVERRIDES = {
     ("TextChatService", "DisplayBubble"): [
         "DisplayBubble(partOrCharacter: Instance, message: Rich) -> ()",
     ],
+    # Calls that give two values or more, which the dump calls a `Tuple` and
+    # leaves untyped. What each gives is in the docs' "Returns", and was asked
+    # of Roblox 0.751.0.7511598 on 2026-12-24. Those left `any` are a
+    # RemoteFunction's and a BindableFunction's, which give what the other side
+    # returns, a callback's, and those of services few games call.
+    #
+    # "A Vector3 whose X and Y components represent the offset of the
+    # worldPoint from the top left corner of the screen"; "a boolean indicating
+    # if the worldPoint is within the bounds of the screen".
+    ("Camera", "WorldToScreenPoint"): [
+        "WorldToScreenPoint(worldPoint: Vector3) -> (Vector3, bool)",
+    ],
+    ("Camera", "WorldToViewportPoint"): [
+        "WorldToViewportPoint(worldPoint: Vector3) -> (Vector3, bool)",
+    ],
+    # "A tuple of two Vector2 values describing the current specified GUI inset."
+    ("GuiService", "GetGuiInset"): [
+        "GetGuiInset() -> (Vector2, Vector2)",
+    ],
+    # "Whether you can modify or read the network ownership and the reason": no
+    # reason when you can.
+    ("BasePart", "CanSetNetworkOwnership"): [
+        "CanSetNetworkOwnership() -> (bool, string?)",
+    ],
+    # "The content URL of a user thumbnail", "and a bool describing if the image
+    # is ready to be used or not". Roblox gives a third, `false`, which the docs
+    # don't name.
+    ("Players", "GetUserThumbnailAsync"): [
+        "GetUserThumbnailAsync(userId: User, thumbnailType: Enum.ThumbnailType, thumbnailSize: Enum.ThumbnailSize) -> (string, bool)",
+    ],
+    # "An array of item values read from the queue"; "a string identifier that
+    # should be passed to RemoveAsync". An empty queue gives neither.
+    ("MemoryStoreQueue", "ReadAsync"): [
+        "ReadAsync(count: int, allOrNothing: bool = default, waitTimeout: number = default) -> ([any]?, string?)",
+    ],
+    # "Key value, or `nil` if there's no item with the specified key"; "sort key,
+    # or `nil`". An update gives "the last value and sort key returned by the
+    # transform function".
+    ("MemoryStoreSortedMap", "GetAsync"): [
+        "GetAsync(key: string) -> (any, any)",
+    ],
+    ("MemoryStoreSortedMap", "UpdateAsync"): [
+        "UpdateAsync(key: string, transformFunction: any, expiration: int) -> (any, any)",
+    ],
+    # "The first result is the listener's ListenerType and the second result is
+    # dependent on that type": nothing, a CFrame or a BasePart.
+    ("SoundService", "GetListener"): [
+        "GetListener() -> (Enum.ListenerType, any)",
+    ],
+    # "The delta describing the amount of rotation that last happened, and the
+    # CFrame of the device's current rotation".
+    ("UserInputService", "GetDeviceRotation"): [
+        "GetDeviceRotation() -> (any, CFrame)",
+    ],
+    # "Raw voxel data as two 3D arrays", each with a `Size` beside its places,
+    # which no Rivet type says. A slot's Material, MaterialVariant name and
+    # Color3; "`nil` if the slot has not been configured".
+    ("Terrain", "ReadVoxels"): [
+        "ReadVoxels(region: Region3, resolution: number) -> (any, any)",
+    ],
+    ("Terrain", "GetMaterialSlot"): [
+        "GetMaterialSlot(slotIndex: int) -> (Enum.Material?, string?, Color3?)",
+    ],
+    # "Force, Torque and CenterOfPressure".
+    ("FluidForceSensor", "EvaluateAsync"): [
+        "EvaluateAsync(linearVelocity: Vector3, angularVelocity: Vector3, cframe: CFrame) -> (Vector3, Vector3, Vector3)",
+    ],
+    # "The face ID, point on the mesh in local object space, the barycentric
+    # coordinate of the position within the face, and the 3 vertex IDs that the
+    # barycentric coordinate weights". A ray that meets nothing gives none.
+    ("EditableMesh", "FindClosestPointOnSurface"): [
+        "FindClosestPointOnSurface(point: Vector3) -> (int?, Vector3?, Vector3?, int?, int?, int?)",
+    ],
+    ("EditableMesh", "RaycastLocal"): [
+        "RaycastLocal(origin: Vector3, direction: Vector3) -> (int?, Vector3?, Vector3?, int?, int?, int?)",
+    ],
+    # "A bool indicating if the user was found in the current instance"; "an
+    # error message in the event of the lookup failing"; the PlaceId and the
+    # JobId "of the server the user is in".
+    ("TeleportService", "GetPlayerPlaceInstanceAsync"): [
+        "GetPlayerPlaceInstanceAsync(userId: User) -> (bool, string?, int, string)",
+    ],
+    # "TextSource and `true` if a new TextSource is created", "or `nil` and
+    # `false` if the user has chat off or is not in this server".
+    ("TextChannel", "AddUserAsync"): [
+        "AddUserAsync(userId: User) -> (TextSource?, bool)",
+    ],
+    # "The CreateAssetResult and asset ID pair if successful"; the docs' sample
+    # reads the second as an error's text when it isn't. A version's number the
+    # same. "A CreateContentResult", "and the resulting" Content.
+    ("AssetService", "CreateAssetAsync"): [
+        "CreateAssetAsync(object: Object, assetType: Enum.AssetType, requestParameters: any = default) -> (Enum.CreateAssetResult, any)",
+    ],
+    ("AssetService", "CreateAssetVersionAsync"): [
+        "CreateAssetVersionAsync(object: Object, assetType: Enum.AssetType, assetId: int, requestParameters: any = default) -> (Enum.CreateAssetResult, any)",
+    ],
+    ("AssetService", "CreateDataModelContentAsync"): [
+        "CreateDataModelContentAsync(content: Content, options: any) -> (Enum.CreateContentResult, Content?)",
+    ],
 }
 
 # Properties whose text Roblox shows as rich text, typed `Rich`, from the
@@ -470,6 +569,11 @@ def main():
             t += "?"
         return t
 
+    # Services the dump lets any script use, and Roblox gives a game's script
+    # nil for. `PlaceSettings` needs `PluginOrOpenCloud` in its docs, and a
+    # Script on a server got nil (Roblox 0.751.0.7511604, 2026-12-24).
+    NOT_A_GAMES = {"PlaceSettings"}
+
     # Which scripts may use a member: "game" for any script, "plugin" for a
     # Studio plugin alone (PluginSecurity), or None.
     def usable(m):
@@ -509,13 +613,15 @@ def main():
             line += " service"
         if "Deprecated" in tags:
             line += " deprecated"
+        if c["Name"] in NOT_A_GAMES:
+            line += " plugin"
         w(line)
         for m in sorted(c["Members"], key=lambda m: (m["MemberType"], m["Name"])):
             who = usable(m)
             if not who:
                 continue
             # A member only a Studio plugin may use ends in ` plugin`.
-            only = " plugin" if who == "plugin" else ""
+            only = " plugin" if who == "plugin" or c["Name"] in NOT_A_GAMES else ""
             kind, name = m["MemberType"], m["Name"]
             if kind == "Property":
                 t = dump_type(m["ValueType"])

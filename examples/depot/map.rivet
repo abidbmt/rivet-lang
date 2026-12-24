@@ -1,0 +1,90 @@
+use ground.{Ground, middle, CELL}
+use units.{Field}
+use plant.{sites_of, SIZE}
+
+-- The one map, the same for both sides: half of it is written here, and the other half is that half turned
+-- round. The server and every client work it out alike.
+
+pub let ACROSS = 128        -- squares
+
+struct Block {
+    x: int
+    z: int
+    wide: int
+    deep: int
+}
+
+-- The ridge down the middle has three ways through: four squares wide in the north and the south, and
+-- twelve in the middle. In front of it stand rocks and ruins.
+pub let BLOCKS: [Block] = [
+    Block(x: 62, z: 0, wide: 4, deep: 24),
+    Block(x: 62, z: 28, wide: 4, deep: 30),
+    Block(x: 44, z: 14, wide: 6, deep: 8),
+    Block(x: 40, z: 40, wide: 3, deep: 16),
+    Block(x: 46, z: 54, wide: 6, deep: 3),
+    Block(x: 50, z: 78, wide: 4, deep: 10),
+    Block(x: 36, z: 92, wide: 10, deep: 4),
+    Block(x: 46, z: 108, wide: 5, deep: 8),
+    Block(x: 30, z: 20, wide: 4, deep: 6),
+    Block(x: 28, z: 68, wide: 4, deep: 4),
+]
+
+fn turned(block: Block) -> Block {
+    Block(
+        x: ACROSS - block.x - block.wide,
+        z: ACROSS - block.z - block.deep,
+        wide: block.wide,
+        deep: block.deep,
+    )
+}
+
+pub fn all_blocks() -> [Block] {
+    let all = BLOCKS.copy()
+
+    for block in BLOCKS {
+        all.push(turned(block))
+    }
+
+    all
+}
+
+pub let HEIGHT = 9          -- studs: rocks and the ridge
+
+pub fn on_rock(at: Vector3) -> bool {
+    let x = at.X / CELL
+    let z = at.Z / CELL
+    all_blocks().find(|block| x >= block.x and z >= block.z and x < block.x + block.wide and z < block.z + block.deep) != nil
+}
+
+pub fn make_field() -> Field {
+    let ground = Ground.bare(ACROSS)
+
+    for block in all_blocks() {
+        ground.close(block.x, block.z, wide: block.wide, deep: block.deep)
+    }
+
+    for side in 1..2 {
+        for site in sites_of(side, ACROSS) {
+            ground.close(site.x, site.z, wide: SIZE, deep: SIZE)
+        }
+    }
+
+    Field.of(ground)
+}
+
+-- The server's. A client makes its own.
+pub let FIELD = make_field()
+
+-- Where a side starts: 1 in the west, 2 in the east.
+pub fn base_of(side: int) -> Vector3 {
+    if side == 1 { middle(14, 64) } else { middle(ACROSS - 15, 63) }
+}
+
+test("a way leads from base to base, through each gap of the ridge") {
+    let from = base_of(1)
+
+    for goal in [base_of(2), middle(64, 26), middle(64, 64), middle(64, 101)] {
+        expect(FIELD.ways.area_at(goal) == FIELD.ways.area_at(from))
+        expect(FIELD.wide.area_at(goal) == FIELD.wide.area_at(from))
+    }
+}

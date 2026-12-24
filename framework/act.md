@@ -17,7 +17,7 @@ A game writes the values and one `step`, and the library runs it on both sides:
 | `Rules` | what a new thing starts with, and the step. Both sides are made from the same one |
 | `host(rules, show)` | the server's side, called `arena` below, and `runners` in the game |
 | `screen_of(rules, player, play)` | a client's side, called `screen` below. `play` is given each sound or other event once |
-| `Packet` | what the server sends a screen, through the game's own remote `show`. Pass it on as it is |
+| `Packet[Near, Own, Sound]` | what the server sends a screen, through the game's own remote `show`. Pass it on as it is |
 
 ## A whole game
 
@@ -145,30 +145,28 @@ fn place(runner: Runner) -> CFrame? {
     runner.player?.Character?.HumanoidRootPart?.CFrame
 }
 
-fn rules() -> Rules[Near, Own, Kept, Hands, Sound] {
-    Rules(
-        near: Near(),
-        own: Own(),
-        kept: Kept(),
-        hands: Hands(),
-        step: step,
-        place: place,
-        reach: 200,
-    )
-}
+let rules = Rules(
+    near: Near(),
+    own: Own(),
+    kept: Kept(),
+    hands: Hands(),
+    step: step,
+    place: place,
+    reach: 200,
+)
 
-pub client let screen = screen_of(rules(), Players.LocalPlayer!, |sound| {
+pub client let screen = screen_of(rules, Players.LocalPlayer!, |sound| {
     match sound {
         Swish(of) => print("swish {of}")
         Bump(of) => print("bump {of}")
     }
 })
 
-client remote fn show(packet: Packet, near: [Near], own: [Own], heard: [Sound]) {
-    screen.hear(packet, near, own, heard)
+client remote fn show(packet: Packet[Near, Own, Sound]) {
+    screen.hear(packet)
 }
 
-pub let runners = host(rules(), |player, packet, near, own, heard| show(player, packet, near, own, heard))
+pub let runners = host(rules, |player, packet| show(player, packet))
 
 runners.run()
 
@@ -267,7 +265,38 @@ What must go back together is one thing. Two cars that crash into each other are
 - `at.seen(other)`: a copy of another thing as the player's screen showed it when they acted, by the steps that screen was told of. Judge a hit by it: its `near` and the age of each `Since` are theirs. Change `other`, not the copy. The server's `other` may have died since: test that too, under `at.server`.
 - `at.place(thing)`: where it stood on that screen, to a part of a step, or where the step's own thing stands now. `nil` where `rules.place` gave none. Aim at this, not at a place read from `at.seen(other).near`, which is of a whole step.
 - `at.near(thing)`: its `near` as that screen drew it, a copy between two steps: how far it crouched and leaned when the shot met it.
-- `at.tell(event)`: everybody near hears it once: this player at once, the others from the server. The function given to `screen_of` plays it. The two sides' tellings are one event when they are within half a second and hold the same, places within 4 studs and numbers with a fraction within a tenth.
+- `at.tell(event)`: everybody near hears it once: this player at once, the others from the server. The function given to `screen_of` plays it. The two sides' tellings are one event when they are within half a second and hold the same, places within 4 studs and numbers with a fraction within a tenth. Where each of a quick row must be heard, such as shots, put their count in the event. An error in that function is reported, and stops nothing else.
+
+## A blow from outside
+
+What one player's step does to another player is in that one's past: their own screen has run on since. They are put back, and what they did meanwhile is undone. A shove or a stagger they shouldn't miss a step of goes in a `Later` in their `own`, for the first step they still hear of in time, `at.reach(them)`. Both sides take it out at that step:
+
+```rivet
+use rivet.act.{Later}
+
+pub struct Pain {
+    staggers: Later[number] = Later()
+}
+
+type Boxer = Thing[Near, Pain, Kept, Hands]
+type Ring = Step[Near, Pain, Kept, Hands, Sound]
+
+-- The one who hits, on the server.
+fn hit(foe: Boxer, at: Ring) {
+    if at.server {
+        foe.own().staggers.add(0.4, at.reach(foe))
+    }
+}
+
+-- In the step of the one who is hit, on both sides.
+fn feel(boxer: Boxer, at: Ring) {
+    for seconds in boxer.own().staggers.take(at.tick) {
+        print("{boxer.id} staggers for {seconds} s")
+    }
+}
+```
+
+It comes as much later as their connection needs: 0.19 s at a ping of 100 ms, at most half a second, and at once for what no player leads. From a trap, outside a step, it is `arena.at.reach(them)`. What must not wait, such as a death, is set straight away.
 
 ## Since
 
@@ -288,8 +317,9 @@ Times are whole steps: 0.2 s is 12. A step that begins with `if near.since.froze
 What a player presses and holds: a struct of `Press`es, bools, numbers and Vector3s. The client sets `screen.hands`, at any time, or in `screen.read = |tick| { ... }`, which runs before each step.
 
 - `press()` on the client, `take()` in the step: one press is taken once, and one never taken is gone after `keep` seconds. `waits()` looks without taking.
+- A press is answered in the very next frame, also between two steps: the step due next runs at once, and the frames after wait for it, so nothing runs more often. Sounds and cases are there in that frame, and places go on evenly.
 - When hands come late, the server repeats the last ones for 0.1 s, then takes none held. A press isn't lost with a message, unless it is older than `keep` by the time it comes. A press with no thing of the player's to do it is none.
-- Numbers come as the client sent them. Clamp them in the step.
+- Numbers come as the client sent them, but one that is none (`0 / 0`) or has no end is 0. Clamp them in the step.
 
 ## The server, outside a step
 
@@ -314,7 +344,7 @@ Draw in `screen.drawn = |dt| { ... }`, which runs once a frame after the library
 
 `screen.things()` holds every thing this player knows, `screen.own()` theirs. Set the pose from the state and its `age()`. Don't start an animation once and leave it: after going back the state may be another.
 
-**Others are shown a moment in the past, evenly** (a vehicle isn't, below)**:** who is there, what they do, their events and their places all belong to one moment, `screen.shown`, a step of the server with its part. It is as far back as this player's connection needs and no further: about 70 ms more than a message takes on a rough one. It goes with the player's hands, and `at.seen` and `at.place` on the server go by it.
+**Others are shown a moment in the past, evenly** (a vehicle isn't, below)**:** who is there, what they do, their events and their places all belong to one moment, `screen.shown`, a step of the server with its part. It is as far back as this player's connection needs and no further: about 70 ms more than a message takes on a rough one. It goes with the player's hands, and `at.seen` and `at.place` on the server go by it. A cheat's machine can claim an older moment, a second at most, and what it claims goes on at least three quarters as fast as time.
 
 **What a step moves itself,** say so and say where it is:
 
@@ -328,26 +358,24 @@ pub struct Post {
     crouch: number = 0
 }
 
-fn guard_rules() -> Rules[Post, Nothing, Nothing, Nothing, Nothing] {
-    Rules(
-        near: Post(),
-        own: Nothing(),
-        kept: Nothing(),
-        hands: Nothing(),
-        step: |guard, at| {
-            guard.near.at = CFrame(math.sin(at.now()) * 20, 3, 0)
-            guard.near.crouch = math.abs(math.sin(at.now() / 4))
-        },
-        place: |guard| guard.near.at,
-        kind: |_| .Person,
-    )
-}
+let guard_rules: Rules[Post, Nothing, Nothing, Nothing, Nothing] = Rules(
+    near: Post(),
+    own: Nothing(),
+    kept: Nothing(),
+    hands: Nothing(),
+    step: |guard, at| {
+        guard.near.at = CFrame(math.sin(at.now()) * 20, 3, 0)
+        guard.near.crouch = math.abs(math.sin(at.now() / 4))
+    },
+    place: |guard| guard.near.at,
+    kind: |_| .Person,
+)
 ```
 
 and draw each thing where `screen.place` has it:
 
 ```rivet
-client let guards = screen_of(guard_rules(), Players.LocalPlayer!, |_| {})
+client let guards = screen_of(guard_rules, Players.LocalPlayer!, |_| {})
 client let bodies: [int: Model] = [:]
 
 client {
@@ -365,6 +393,7 @@ client {
 | `.Character` | Roblox moves it. What a thing is when a game doesn't say | Where Roblox has it |
 | `.Person` | A person, a creature or a thrown thing that its step moves | A moment in the past, on a curve that keeps its speed, sharp where the speed breaks |
 | `.Vehicle` | A car, a ship, a plane that its step moves | Where the server has it now: each screen runs its step on from the newest word |
+| `.Together` | What touches others of its kind, or is hunted at close range: cars in a race, jets in a dogfight | At the player's own moment, beside their own car: every screen runs all of them, touches too |
 | `.Rider(id)` | Whatever another thing carries: who sits in the car, a held lamp | In the space of the thing with that id, wherever that is drawn |
 
 **The player's own thing** is drawn at their own step, evenly between two of them, at any frame rate. Put right by the server, it eases over.
@@ -421,6 +450,67 @@ fn sit(who: Mover, car: Mover) {
 
 A vehicle is drawn some tenths of a second later than people are, so the server knows two moments of each screen, `at.view` and `at.present`. `at.seen` and `at.place` take the one of the thing they are asked for, and a rider's place is their seat in the car as that screen drew it.
 
+**Things that touch.** Two cars side by side at 700 km/h can't each be drawn where the server last had them: they would touch on no screen. So every screen runs all `.Together` things itself, at its own player's step, from the hands the server tells ahead, and runs them again when the server says otherwise. The step is the game's own, with one rule: read the others through `at.near` and `at.place`, which give each as it was after the step before. Then it doesn't matter which of them steps first, and both sides work out the same push:
+
+```rivet
+pub struct Racing {
+    at: Vector3 = Vector3.zero
+    speed: Vector3 = Vector3.zero
+}
+
+type Racer = Thing[Racing, Nothing, Nothing, Pedals]
+type Track = Step[Racing, Nothing, Nothing, Pedals, Nothing]
+
+let WIDE = 6.5
+
+fn race(car: Racer, at: Track) {
+    let near = car.near
+    let here = near.at
+    var push = Vector3(car.hands.steer * 160 - near.speed.X * 4, 0, car.hands.throttle * 190 - near.speed.Z * 0.27)
+
+    for other in at.things() {
+        if other.id != car.id {
+            let there = at.near(other)
+            let off = here - there.at
+            let deep = WIDE - off.Magnitude
+
+            -- A spring, and a damper: what one gets, the other gets the other way.
+            if deep > 0 {
+                push += off.Unit * math.max(420 * deep - 9 * (near.speed - there.speed).Dot(off.Unit), 0)
+            }
+        }
+    }
+
+    near.speed += push / 60
+    near.at += near.speed / 60
+}
+
+fn racing() -> Rules[Racing, Nothing, Nothing, Pedals, Nothing] {
+    Rules(
+        near: Racing(),
+        own: Nothing(),
+        kept: Nothing(),
+        hands: Pedals(),
+        step: race,
+        place: |car| CFrame.new(car.near.at),
+        kind: |_| .Together,
+        close: |mine, told| (mine.at - told.at).Magnitude < 0.03 and (mine.speed - told.speed).Magnitude < 0.3,
+        name: "racing",
+    )
+}
+```
+
+| At 700 km/h, 20 ms of jitter and 2% lost | 100 ms | 200 ms |
+|---|---|---|
+| The other car in place at the first touch, within half its width | 228 of 228 | 225 of 226 |
+| How far off it was then: half of the touches, and the worst | 0.04 and 0.9 studs | 0.15 and 4.0 |
+| The largest jump of another car in 999 of 1,000 frames | 0.21 studs | 0.39 |
+
+- It costs each player's machine: eight cars take 0.6 ms a frame on a Roblox server's processor, since each word that corrects one runs all of them again. For cars that people stand beside and shoot at, `.Vehicle` is cheaper.
+- Give it wheels, a stick, that take time to turn. A car that can go from full left to full right in one step is wrong on the others' screens until they hear of it.
+- An event in the step, a crash, sounds at once on every screen, and once.
+- Its step reads its `near`, its hands and the others of its kind. What it does to a person goes under `if at.server`.
+
 **People nearer to now.** `Rules(nearer: 6)` draws them so many steps later than what was told of them, and guesses the rest. Shots are judged less far back, and somebody who turns is drawn wrong until the word of it comes:
 
 | `nearer` | Behind the server, at 100 ms, 20 ms of jitter and 2% lost | Off a strafing player's true way: half of the time, and 95 of 100 |
@@ -468,8 +558,8 @@ A car changes at each step. Give `host` a third function, an `@latest` remote, s
 
 ```rivet
 @latest
-client remote fn show_newest(packet: Packet, near: [Near], own: [Own]) {
-    screen.hear_newest(packet, near, own)
+client remote fn show_newest(packet: Packet[Near, Own, Sound]) {
+    screen.hear_newest(packet)
 }
 ```
 
@@ -479,7 +569,9 @@ Say in `rules.close` when a guess was near enough, `|mine, told| -> bool`, or ea
 
 `near`, `own`, `kept`, `hands` are what each thing starts with; `Nothing()` where there is none. `step` is the step. `place` gives where a thing stands on this side now, `kind` what it is, and `nearer` how much later people are drawn than they are known ([Drawing](#drawing)). `reach` is how many studs away a thing is told, 0 for everywhere, which is what it is when a game doesn't say. `name` tells two hosts of one game apart: two that run need two names. `careful` is on in Studio and in `rivet test`, and off in a game.
 
-The functions `show` and `screen_of`'s last need the game's own types, so each game writes them as above.
+`rules` is a `let` of both sides, each with its own copy. A game whose sides differ, such as a step that shoots at one map on the server and at another on the client, writes a function that gives a `Rules`, and calls it on each.
+
+`show` is a remote of the game's own, since only a game knows its types. One that packs its `near` or `own` smaller sends `repacked(packet, near_sent, own_sent)`, and its screen hears `repacked(packet, near_heard, own_heard)`: [the farm](../examples/farm/arena.rivet) does.
 
 ## Testing
 

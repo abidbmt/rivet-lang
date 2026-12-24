@@ -24,11 +24,26 @@ let LIKELY = 0.1
 -- How much of an unreliable message, which holds 997 bytes, the things in it fill.
 let MOST_BYTES = 940
 
--- Which hands go in each message: the newest steps' again, so one lost message costs nothing.
-let AGAIN = 5
+-- Which hands go in each message: this frame's, and so many steps' before it again, so one lost message
+-- costs nothing. They fill no more than MOST_BYTES.
+let AGAIN = 4
+
+-- How much faster or slower a screen's steps run while its clock is put right: fast when hands are about
+-- to come too late, and hardly to be seen when they come too early.
+let CATCH_UP = 0.1
+let HOLD_BACK = 0.05
+
+-- More steps than this are made up for at once: until then hands come too late and are lost.
+let MOST_SLOWLY = 6
+
+-- So many steps later than others do slow messages come.
+let SLOW = 10
 
 -- So many steps too early or too late, and a client no longer moves its clock step by step.
 let FAR = 30
+
+-- What a screen shows goes on at least so fast, in steps a step, whatever its player's machine says.
+let PACE = 0.75
 
 -- The margin of a player whose hands didn't come since the last message.
 let UNHEARD = 1000000
@@ -41,6 +56,16 @@ let NOWHERE = -1
 
 -- So many things may carry one another, one on the other.
 let DEEP = 8
+
+-- So many steps' hands to come are told at the most of what every screen runs.
+let COMING = 12
+
+-- Another's hands that differ by no more than this from what they were taken for change nothing yet: the
+-- word on the thing itself says when they did.
+let HARDLY = 0.02
+
+-- A blow comes so many steps later at the most, however far behind its player is.
+let LATEST = 30
 
 -- A thing that comes so many studs further in one step was put there.
 let PUT = 8
@@ -157,6 +182,32 @@ pub struct Press {
 -- For a part of a thing that a game has nothing in.
 pub struct Nothing {}
 
+struct RivetBlow[T] {
+    tick: int
+    what: T
+}
+
+-- What comes to a thing from outside, such as a blow: put in for the step that `at.reach` gives, and
+-- taken out at that step, on both sides. It belongs in `own`, so its player knows of it before it comes.
+pub struct Later[T] {
+    waits: [RivetBlow[T]] = []
+
+    fn add(self, what: T, tick: int) {
+        self.waits.push(RivetBlow(tick: tick, what: what))
+    }
+
+    -- What was put in for this step, in the order it was put in.
+    fn take(self, tick: int) -> [T] {
+        let due = self.waits.filter(|blow| blow.tick <= tick).map(|blow| blow.what)
+
+        if due.len() > 0 {
+            self.waits.retain(|blow| blow.tick > tick)
+        }
+
+        due
+    }
+}
+
 -- What a thing is, which says how the others' screens are shown it.
 pub enum ThingKind {
     -- Moved by Roblox: a character, a part. Roblox draws it on every screen.
@@ -169,6 +220,11 @@ pub enum ThingKind {
     -- A car, a ship, a plane: drawn where the server has it now. Each screen runs its step on from the
     -- newest word of it, so its step reads no more than its `near` and its hands.
     Vehicle
+
+    -- What touches others of its kind, such as cars that race side by side: every screen runs all of
+    -- them, at its own player's step. Its step reads of itself what a vehicle's does, and the others
+    -- through `at.near` and `at.place`, which give them as they were after the step before.
+    Together
 
     -- Whatever another thing carries, a passenger, a held thing: `place` says where it is in the space
     -- of the thing with this id, and it is drawn there.
@@ -194,20 +250,46 @@ pub struct RivetRow {
     moves: RivetMoves? = nil
     hands: RivetHands? = nil
 
+    -- Of what every screen runs: its hands at this step, and at those to come that the server has, as a
+    -- player's own machine sends them.
+    coming: string = ""
+
     -- What changes next goes in messages that may be lost, so silence about it isn't agreement.
     goes_on: bool = false
 }
 
--- What goes with each message from the server: its step, how many messages of `show` it sent this
--- player by then, how many steps early their hands came, what is in the lists beside it, which
--- things are gone, and whose step told each event.
-pub struct Packet {
+-- An event, and whose step told it.
+pub struct RivetSaid[E] {
+    from: int
+    what: E
+}
+
+-- A message from the server: its step, how many messages of `show` it sent this player by then, how
+-- many steps early their hands came, what it says of each thing, with the `near` and the `own` of
+-- those that have one in it, which things are gone, and the events.
+pub struct Packet[N, O, E] {
     tick: int
     count: int
     margin: int
     rows: [RivetRow] = []
+    near: [N] = []
+    own: [O] = []
     gone: [int] = []
-    from: [int] = []
+    said: [RivetSaid[E]] = []
+}
+
+-- The same message with each `near` and each `own` in another form, for a game that packs its own.
+pub fn repacked[N, O, E, A, B](packet: Packet[N, O, E], near: fn(N) -> A, own: fn(O) -> B) -> Packet[A, B, E] {
+    Packet(
+        tick: packet.tick,
+        count: packet.count,
+        margin: packet.margin,
+        rows: packet.rows,
+        near: packet.near.map(near),
+        own: packet.own.map(own),
+        gone: packet.gone,
+        said: packet.said,
+    )
 }
 
 -- What a client remembers of its own thing at a step.
@@ -229,7 +311,7 @@ struct RivetWay {
 -- whether it was told that way, so that the one after it is a way from it and not a jump. `showing` is the `near` on the
 -- screen now, and of which step. `under` is what carried it at each step that `places` holds, and `ways` a
 -- client's: its way in the space of each carrier it had, from which step.
-struct RivetTrack[N, O] {
+pub struct RivetTrack[N, O] {
     near: N
     own: O? = nil
     held: [int] = []
@@ -255,7 +337,23 @@ struct RivetTrack[N, O] {
     drawn: CFrame? = nil
     screen: RivetShown = RivetShown()
     frame: int = 0
+
+    -- How many steps its player's hands are ahead of what the server's word has reached them.
+    lag: int = 0
     runs_on: bool = false
+
+    -- Every screen runs it: its hands by step as they were told, the last of them, and those used.
+    together: bool = false
+    hands: [int: RivetSample] = [:]
+    last_hands: RivetSample? = nil
+    used: [int: RivetSample] = [:]
+
+    -- The server put it elsewhere, which the next going back tells.
+    put: bool = false
+
+    -- Where it was drawn in the space of what carries it, `inside`.
+    inside: int = 0
+    seat: CFrame? = nil
     moves: bool = false
     showing: N? = nil
     shows: int = -1
@@ -290,7 +388,7 @@ pub struct Thing[N, O, K, H] {
 -- away it is told, 0 for everywhere; `nearer` draws people so many steps nearer to now than what was
 -- told of them, the rest guessed; `close` and `close_own` whether what a client guessed of `near` and
 -- of `own` is near enough to what the server told; `careful` runs each step on a player's side twice, to find what it keeps outside its
--- thing.
+-- thing, as it does in Studio and in tests when a game doesn't say.
 pub struct Rules[N, O, K, H, E] {
     near: N
     own: O
@@ -306,7 +404,7 @@ pub struct Rules[N, O, K, H, E] {
     nearer: int = 0
     close: (fn(N, N) -> bool)? = nil
     close_own: (fn(O, O) -> bool)? = nil
-    careful: bool = RunService.IsStudio() or game.PlaceId == TESTED
+    careful: bool? = nil
     name: string = "act"
 
     -- Whether a thing is moved by its step, and so drawn by `Screen.place`.
@@ -318,6 +416,11 @@ pub struct Rules[N, O, K, H, E] {
     fn is_vehicle(self, thing: Thing[N, O, K, H]) -> bool {
         let kind = self.kind ?? return false
         kind(thing) == .Vehicle
+    }
+
+    fn is_together(self, thing: Thing[N, O, K, H]) -> bool {
+        let kind = self.kind ?? return false
+        kind(thing) == .Together
     }
 
     -- The id of what carries it, 0 for nothing.
@@ -366,6 +469,12 @@ pub struct Step[N, O, K, H, E] {
         self.say(what)
     }
 
+    -- The first step that its player still hears of in time. What is done to it before that is in their
+    -- past: they are put back, and see what they did since undone.
+    fn reach(self, of: Thing[N, O, K, H]) -> int {
+        self.tick + of.track.lag
+    }
+
     -- Every thing this side knows, the oldest first.
     fn things(self) -> [Thing[N, O, K, H]] {
         self.all
@@ -377,14 +486,26 @@ pub struct Step[N, O, K, H, E] {
 
     -- The step of the server at which that screen showed this thing.
     fn shown(self, of: Thing[N, O, K, H]) -> number {
-        if self.rules.is_vehicle(of) { self.present } else { self.view }
+        if self.rules.is_together(of) {
+            self.tick - 1
+        } else if self.rules.is_vehicle(of) {
+            self.present
+        } else {
+            self.view
+        }
+    }
+
+    -- One that every screen runs, after the step before this one: the same whichever steps first. One copy
+    -- for all who read it, with its clocks at that step.
+    fn stood(self, of: Thing[N, O, K, H]) -> N {
+        if self.server { of.track.near } else { of.track.memories[self.tick - 1]?.near ?? of.near }
     }
 
     -- A copy of a thing as the screen of the player whose step this is showed it: its `near`, and
     -- how long each `Since` in it had run.
     fn seen(self, of: Thing[N, O, K, H]) -> Thing[N, O, K, H] {
         let view = math.floor(self.shown(of))
-        let near = copy_of(near_at(of.track, view) ?? of.near)
+        let near = copy_of(if self.rules.is_together(of) { self.stood(of) } else { near_at(of.track, view) ?? of.near })
         wind(near, RivetClock(tick: view), view)
 
         Thing(
@@ -402,6 +523,10 @@ pub struct Step[N, O, K, H, E] {
     -- `nearer`, others are so many steps older here than where they are drawn, so nothing is guessed.
     fn near(self, of: Thing[N, O, K, H]) -> N {
         let me = self.me
+
+        if me?.id != of.id and self.rules.is_together(of) {
+            return self.stood(of)
+        }
 
         if me != nil and (me!.id == of.id or me!.player != nil and me!.player == of.player) or me == nil and self.server
             or not self.server and self.rules.is_vehicle(of) {
@@ -427,8 +552,9 @@ pub struct Step[N, O, K, H, E] {
             return self.carried(rules.carrier(of), rules.place_of(of), deep)
         }
 
-        -- A player's own things are all at the step that runs, on both sides.
-        let own = me != nil and me!.player != nil and me!.player == of.player
+        -- A player's own things are all at the step that runs, on both sides, and so is what every
+        -- screen runs.
+        let own = me != nil and me!.player != nil and me!.player == of.player or rules.is_together(of)
 
         if not self.server and own {
             return self.carried(rules.carrier(of), of.track.places[self.tick % BACK], deep)
@@ -606,20 +732,16 @@ fn blended(a: any, b: any, t: number) -> any {
     }
 
     let to: [string: any] = [:]
+    var another = false
 
     for (key, item) in from {
         let after = next[key]
         let place: any = key
-
-        -- Another case.
-        if place == 1 and item as? string != nil and item != after {
-            return copied(a)
-        }
-
+        another = another or place == 1 and item as? string != nil and item != after
         to[key] = if after == nil { copied(item) } else { blended(item, after, t) }
     }
 
-    to
+    if another { copied(a) } else { to }
 }
 
 fn blend_of[T](a: T, b: T, t: number) -> T {
@@ -729,6 +851,11 @@ struct RivetLayout {
     flags: [string] = []
     numbers: [string] = []
     vectors: [string] = []
+
+    -- How many bytes the hands of one step take.
+    fn size(self) -> int {
+        self.presses.len() * 2 + self.flags.len() + self.numbers.len() * 4 + self.vectors.len() * 12
+    }
 }
 
 -- The hands of one step, and which step of the server their player's screen showed, of people and of
@@ -788,11 +915,16 @@ fn presses_of(hands: any, layout: RivetLayout) -> [Press] {
     })
 }
 
--- A number as it is sent, which the player's own step uses too.
+-- A number as it is sent, which the player's own step uses too. One that is none, or has no end, is 0.
 fn as_sent(value: number) -> number {
     let b = buffer.create(4)
     buffer.writef32(b, 0, value)
-    buffer.readf32(b, 0)
+    let sent = buffer.readf32(b, 0)
+    if finite(sent) { sent } else { 0 }
+}
+
+fn vector_sent(value: Vector3) -> Vector3 {
+    if finite(value.X + value.Y + value.Z) { value } else { Vector3.zero }
 }
 
 fn sample_of(
@@ -818,7 +950,7 @@ fn sample_of(
         pressed: pressed,
         flags: layout.flags.map(|name| fields[name] as? bool ?? false),
         numbers: layout.numbers.map(|name| as_sent(fields[name] as? number ?? 0)),
-        vectors: layout.vectors.map(|name| fields[name] as? Vector3 ?? Vector3(0, 0, 0)),
+        vectors: layout.vectors.map(|name| vector_sent(fields[name] as? Vector3 ?? Vector3.zero)),
     )
 }
 
@@ -851,11 +983,11 @@ fn sample_from(hands: RivetHands) -> RivetSample {
     sample
 }
 
-fn same_hands(a: RivetSample, b: RivetSample) -> bool {
+fn same_hands(a: RivetSample, b: RivetSample, apart: number = 0) -> bool {
     differs(a.presses, b.presses) == nil
         and differs(a.flags, b.flags) == nil
-        and differs(a.numbers, b.numbers) == nil
-        and differs(a.vectors, b.vectors) == nil
+        and differs(a.numbers, b.numbers, apart) == nil
+        and differs(a.vectors, b.vectors, apart) == nil
 }
 
 -- Puts the hands of a step on a thing. With none, they hold nothing.
@@ -897,8 +1029,11 @@ fn wear(hands: any, presses: [Press], layout: RivetLayout, sample: RivetSample?,
     }
 }
 
+-- An older count is no press: hands may come after later ones.
 fn hear_press(press: Press, count: int, pressed: int, tick: int) {
-    if count != press.heard {
+    let newer = (count - press.heard) % 256
+
+    if newer > 0 and newer < 128 {
         press.heard = count
         press.at = math.max(pressed, 0)
     }
@@ -937,21 +1072,17 @@ fn hold_again(presses: [Press], held: [int]) {
     }
 }
 
--- The newest step's hands and the few before it, as bytes: the step, how many, how many steps ago each
--- press was made last, and for each step how far behind it the screen was, in 256ths of a step, with
--- the top bit set where the hands are those of the step after it. Where the screen has vehicles, the
--- top bit of how many is set, and how much later they were shown comes before the steps.
+-- The newest step's hands and the few before it, as bytes: the step, how many, and for each step how far
+-- behind it the screen was, in 256ths of a step, with the top bit set where the hands are those of the
+-- step after it. Each press is its count and how many steps before the newest it was made. Where the
+-- screen has vehicles, the top bit of how many is set, and how much later they were shown comes before
+-- the steps.
 fn written(samples: [RivetSample], tick: int) -> string {
     let b = buffer.create(1000)
     let later = math.clamp(math.round((samples[1].present - samples[1].view) * 256), 0, 65535)
     buffer.writeu32(b, 0, tick)
     buffer.writeu8(b, 4, if later > 0 { samples.len() + 128 } else { samples.len() })
     var at = 5
-
-    for pressed in samples[1].pressed {
-        buffer.writeu8(b, at, math.clamp(tick - pressed, 0, 255))
-        at += 1
-    }
 
     if later > 0 {
         buffer.writeu16(b, at, later)
@@ -968,9 +1099,10 @@ fn written(samples: [RivetSample], tick: int) -> string {
             continue
         }
 
-        for count in sample.presses {
+        for (place, count) in sample.presses.enumerate() {
             buffer.writeu8(b, at, count)
-            at += 1
+            buffer.writeu8(b, at + 1, math.clamp(tick - sample.pressed[place], 0, 255))
+            at += 2
         }
 
         for flag in sample.flags {
@@ -1012,25 +1144,18 @@ fn read_hands(data: string, layout: RivetLayout) -> RivetHeard? {
         return nil
     }
 
-    let whole = layout.presses.len() + layout.flags.len() + layout.numbers.len() * 4 + layout.vectors.len() * 12
+    let whole = layout.size()
     let heard = RivetHeard(tick: buffer.readu32(b, 0), samples: [])
     let count = buffer.readu8(b, 4) % 128
     let vehicles = buffer.readu8(b, 4) >= 128
-    let pressed: [int] = []
     var at = 5
-
-    if size < at + layout.presses.len() + (if vehicles { 2 } else { 0 }) {
-        return nil
-    }
-
-    for _ in layout.presses {
-        pressed.push(heard.tick - buffer.readu8(b, at))
-        at += 1
-    }
-
     var later = 0.0
 
     if vehicles {
+        if size < at + 2 {
+            return nil
+        }
+
         later = buffer.readu16(b, at) / 256
         at += 2
     }
@@ -1070,14 +1195,10 @@ fn read_hands(data: string, layout: RivetLayout) -> RivetHeard? {
 
         let sample = RivetSample(view: view, present: view + later)
 
-        for (place, last) in pressed.enumerate() {
-            let presses = buffer.readu8(b, at)
-
-            -- One before the last that never came: made by this step, and no more is known of it.
-            let known = heard.samples.len() == 0 or heard.samples[1].presses[place] == presses
-            sample.presses.push(presses)
-            sample.pressed.push(if known { last } else { heard.tick - i + 1 })
-            at += 1
+        for _ in layout.presses {
+            sample.presses.push(buffer.readu8(b, at))
+            sample.pressed.push(heard.tick - buffer.readu8(b, at + 1))
+            at += 2
         }
 
         for _ in layout.flags {
@@ -1136,8 +1257,7 @@ struct RivetViewer[N, O, E] {
     near: [N] = []
     own: [O] = []
     gone: [int] = []
-    heard: [E] = []
-    from: [int] = []
+    said: [RivetSaid[E]] = []
     steady_rows: [RivetRow] = []
     steady_near: [N] = []
     steady_own: [O] = []
@@ -1149,8 +1269,8 @@ let running: [string: bool] = [:]
 
 pub struct Host[N, O, K, H, E] {
     rules: Rules[N, O, K, H, E]
-    show: fn(Player, Packet, [N], [O], [E])
-    newest: (fn(Player, Packet, [N], [O]))?
+    show: fn(Player, Packet[N, O, E])
+    newest: (fn(Player, Packet[N, O, E]))?
     beat: fn(Player, string, int, int, int)
     at: Step[N, O, K, H, E]
     clock: RivetClock
@@ -1158,6 +1278,11 @@ pub struct Host[N, O, K, H, E] {
 
     -- Called before each step, with its number: what the game does once a step.
     before: (fn(int))? = nil
+
+    -- For what the framework builds on it: called after each step, with its number, and at each event,
+    -- with its thing's id, whether anybody is near or not.
+    after: [fn(int)] = []
+    overheard: [fn(int, E)] = []
 
     viewers: [RivetViewer[N, O, E]] = []
 
@@ -1243,10 +1368,13 @@ pub struct Host[N, O, K, H, E] {
     -- An event from outside a step, or about another thing than the one whose step runs: everybody
     -- near `thing` hears it.
     fn tell(self, thing: Thing[N, O, K, H], what: E) {
+        for overheard in self.overheard {
+            overheard(thing.id, what)
+        }
+
         for viewer in self.viewers {
             if viewer.knows[thing.id] != nil {
-                viewer.heard.push(what)
-                viewer.from.push(thing.id)
+                viewer.said.push(RivetSaid(from: thing.id, what: what))
             } else if viewer.fresh {
                 viewer.maybe.push((thing.id, what))
             }
@@ -1356,6 +1484,10 @@ pub struct Host[N, O, K, H, E] {
         at.me = nil
         self.collect()
 
+        for after in self.after {
+            after(at.tick)
+        }
+
         for viewer in self.viewers {
             self.look_round(viewer)
             self.send(viewer)
@@ -1379,12 +1511,20 @@ pub struct Host[N, O, K, H, E] {
             if let sample = viewer.now {
                 at.view = math.clamp(math.max(sample.view, viewer.view), at.tick - BACK + 2, at.tick - 1)
                 at.present = math.clamp(math.max(sample.present, viewer.present), at.view, at.tick - 1)
+                thing.track.lag = math.min(math.ceil(at.tick - at.view) + self.rules.nearer, LATEST)
             }
         } else if thing.player != nil {
             wear(thing.hands, thing.presses, self.layout, nil, at.tick)
         } else {
             for press in thing.presses {
                 hear_press(press, press.count, at.tick, at.tick)
+            }
+
+            -- The hands of a computer's car are what the screens are told, to the last digit.
+            if self.rules.is_together(thing) {
+                let sample = self.sample_here(thing)
+                thing.track.last_hands = sample
+                wear(thing.hands, [], self.layout, sample, at.tick)
             }
         }
 
@@ -1398,7 +1538,9 @@ pub struct Host[N, O, K, H, E] {
         for thing in self.at.all {
             let track = thing.track
             let near = differs(thing.near, track.near) != nil
-            let own = differs(thing.own_part, track.own) != nil
+
+            -- Of what no player leads nobody is told it.
+            let own = thing.player != nil and differs(thing.own_part, track.own) != nil
             let hands = not holds(thing.presses, track.held)
 
             if near {
@@ -1408,6 +1550,10 @@ pub struct Host[N, O, K, H, E] {
             }
 
             wind(thing.kept_part, self.clock, tick)
+
+            if self.rules.is_together(thing) {
+                wind(track.near, RivetClock(tick: tick), tick)
+            }
 
             let moves = self.rules.moves_itself(thing)
 
@@ -1428,6 +1574,8 @@ pub struct Host[N, O, K, H, E] {
             if own {
                 wind(thing.own_part, self.clock, tick)
                 track.own = copy_if(thing.own_part)
+            } else if thing.player == nil {
+                wind(thing.own_part, self.clock, tick)
             }
 
             if hands {
@@ -1517,11 +1665,37 @@ pub struct Host[N, O, K, H, E] {
         }
     }
 
+    -- The hands of what no player leads, as a player's machine would send them.
+    fn sample_here(self, thing: Thing[N, O, K, H]) -> RivetSample {
+        let tick = self.at.tick
+        sample_of(thing.hands, self.layout, tick - 1, tick - 1, thing.track.last_hands, tick)
+    }
+
     -- What the others' screens need to draw it between two messages.
     fn say_moves(self, row: RivetRow, thing: Thing[N, O, K, H], more: bool) {
         if self.rules.is_vehicle(thing) {
             row.moves = thing.track.pace.told_short(more)
             row.hands = hands_of(thing.hands, self.layout, thing.track.held)
+        } else if self.rules.is_together(thing) {
+            row.moves = thing.track.pace.told_short(more)
+            row.held = thing.track.held
+            let viewer = self.viewer_of(thing.player)
+            let tick = self.at.tick
+            let most = math.min(COMING, MOST_BYTES // (self.layout.size() + 2) - 1)
+            var till = 0
+
+            while till < most and viewer?.samples[tick + till + 1] != nil {
+                till += 1
+            }
+
+            let samples: [RivetSample] = []
+
+            for back in 0..till - 1 {
+                samples.push(viewer?.samples[tick + till - back] ?? break)
+            }
+
+            samples.push(viewer?.now ?? thing.track.last_hands ?? self.sample_here(thing))
+            row.coming = written(samples, tick + till)
         } else {
             row.moves = thing.track.pace.told(more)
         }
@@ -1607,8 +1781,7 @@ pub struct Host[N, O, K, H, E] {
         -- Told of a thing before this player was told that it is there.
         for (id, what) in viewer.maybe {
             if viewer.knows[id] != nil {
-                viewer.heard.push(what)
-                viewer.from.push(id)
+                viewer.said.push(RivetSaid(from: id, what: what))
             }
         }
 
@@ -1617,7 +1790,7 @@ pub struct Host[N, O, K, H, E] {
 
     fn send(self, viewer: RivetViewer[N, O, E]) {
         let tick = self.at.tick
-        let news = viewer.rows.len() + viewer.gone.len() + viewer.heard.len() > 0
+        let news = viewer.rows.len() + viewer.gone.len() + viewer.said.len() > 0
 
         if news {
             viewer.count += 1
@@ -1627,18 +1800,19 @@ pub struct Host[N, O, K, H, E] {
                 count: viewer.count,
                 margin: viewer.margin,
                 rows: viewer.rows,
+                near: viewer.near,
+                own: viewer.own,
                 gone: viewer.gone,
-                from: viewer.from,
+                said: viewer.said,
             )
 
-            self.show(viewer.player, packet, viewer.near, viewer.own, viewer.heard)
+            self.show(viewer.player, packet)
             viewer.margin = UNHEARD
             viewer.rows = []
             viewer.near = []
             viewer.own = []
             viewer.gone = []
-            viewer.heard = []
-            viewer.from = []
+            viewer.said = []
         }
 
         if tick % 2 != 0 {
@@ -1662,32 +1836,28 @@ pub struct Host[N, O, K, H, E] {
     -- and one that is longer goes the way on which a lost message holds up those after it.
     fn send_newest(self, viewer: RivetViewer[N, O, E], tick: int) {
         let newest = self.newest ?? return
-        var packet = Packet(tick: tick, count: viewer.count, margin: viewer.margin)
-        var near: [N] = []
-        var own: [O] = []
+        var packet: Packet[N, O, E] = Packet(tick: tick, count: viewer.count, margin: viewer.margin)
         var bytes = 0
         var owns = 0
 
         for (i, row) in viewer.steady_rows.enumerate() {
             if packet.rows.len() > 0 and bytes + viewer.steady_bytes[i] > MOST_BYTES {
-                newest(viewer.player, packet, near, own)
+                newest(viewer.player, packet)
                 packet = Packet(tick: tick, count: viewer.count, margin: UNHEARD)
-                near = []
-                own = []
                 bytes = 0
             }
 
             packet.rows.push(row)
-            near.push(viewer.steady_near[i])
+            packet.near.push(viewer.steady_near[i])
             bytes += viewer.steady_bytes[i]
 
             if row.own {
                 owns += 1
-                own.push(viewer.steady_own[owns])
+                packet.own.push(viewer.steady_own[owns])
             }
         }
 
-        newest(viewer.player, packet, near, own)
+        newest(viewer.player, packet)
     }
 
     -- Runs it on Roblox: a step 60 times a second, for every player who can play.
@@ -1754,11 +1924,12 @@ fn stand[N, O](track: RivetTrack[N, O], tick: int, place: CFrame?) {
 -- The hands of this step: those that came, the last ones again for a tenth of a second, then none.
 fn take_sample[N, O, E](viewer: RivetViewer[N, O, E], tick: int) {
     viewer.messages = math.max(viewer.messages - 2, 0)
+    viewer.view += PACE
+    viewer.present += PACE
 
     if let sample = viewer.samples[tick] {
         viewer.samples.remove(tick)
 
-        -- What a screen shows never goes back, whatever its player's machine says.
         viewer.view = math.max(viewer.view, math.min(sample.view, tick - 1))
         viewer.present = math.max(viewer.present, math.min(sample.present, tick - 1))
         viewer.now = sample
@@ -1799,8 +1970,8 @@ client remote fn act_beat(name: string, tick: int, count: int, margin: int) {
 -- every step, such as a car.
 pub fn host[N, O, K, H, E](
     rules: Rules[N, O, K, H, E],
-    show: fn(Player, Packet, [N], [O], [E]),
-    newest: (fn(Player, Packet, [N], [O]))? = nil,
+    show: fn(Player, Packet[N, O, E]),
+    newest: (fn(Player, Packet[N, O, E]))? = nil,
 ) -> Host[N, O, K, H, E] {
     let at: Step[N, O, K, H, E] = Step(rules: rules, server: true, say: |_| {})
 
@@ -1827,11 +1998,12 @@ pub fn host[N, O, K, H, E](
 -- A player's side
 ------------------------------------------------------------------------
 
--- An event this side told: at which step, whether a step that runs again may be the one that told
--- it, and whether the server has told it since.
+-- An event this side told: at which step, and at which before this side's clock jumped, whether a step
+-- that runs again may be the one that told it, and whether the server has told it since.
 struct RivetTold[E] {
     what: E
     tick: int
+    was: int
     loose: bool = false
     claimed: bool = false
 }
@@ -1858,6 +2030,9 @@ struct RivetRun[N, O, K, H] {
     word: RivetHands? = nil
     put: bool = false
     news: bool = false
+
+    -- The last step that put it elsewhere, or into another space.
+    whole: int = -1
     still: bool = false
     pace: number = 1
 
@@ -1867,6 +2042,7 @@ struct RivetRun[N, O, K, H] {
 
 pub struct Screen[N, O, K, H, E] {
     rules: Rules[N, O, K, H, E]
+    careful: bool
     heard: fn(E)
     send: fn(string)
     me: Player
@@ -1900,6 +2076,9 @@ pub struct Screen[N, O, K, H, E] {
     moment: RivetMoment = RivetMoment()
     now: RivetEven = RivetEven(pull: 0.03)
 
+    -- How many steps a frame has, on average.
+    stride: number = 1
+
     -- How many steps early this side's hands come, on average.
     early: number? = nil
     present_clock: RivetClock = RivetClock()
@@ -1920,17 +2099,31 @@ pub struct Screen[N, O, K, H, E] {
     moving: bool = false
     left: number = 0
     add: number = 0
+    at_once: bool = false
+    pace: number = CATCH_UP
+
+    -- How many steps it was put right by in all, now and when each step ran.
+    turned: number = 0
+    turns: [int: number] = [:]
     least: int = UNHEARD
     margins: int = 0
     settled: bool = false
+
+    -- The first step of the clock as it goes now, and the server's from which on its hands are of it.
+    first: int = 0
     wait: int = 0
 
     fn things(self) -> [Thing[N, O, K, H]] {
         self.at.all
     }
 
-    fn own_things(self) -> [Thing[N, O, K, H]] {
-        self.at.all.filter(|thing| thing.player == self.me)
+    -- What this side runs at its own step.
+    fn leads(self, thing: Thing[N, O, K, H]) -> bool {
+        thing.player == self.me or thing.track.together
+    }
+
+    fn led(self) -> [Thing[N, O, K, H]] {
+        self.at.all.filter(|thing| self.leads(thing))
     }
 
     -- The player's own thing, the oldest if there are several.
@@ -1948,7 +2141,13 @@ pub struct Screen[N, O, K, H, E] {
     fn near(self, thing: Thing[N, O, K, H]) -> N {
         let run = self.runs[thing.id]
 
-        if thing.player == self.me {
+        if self.leads(thing) {
+            -- The step ran early: cases and texts are the new ones at once, and numbers on their way there.
+            if self.left < 0 {
+                let before = thing.track.memories[self.at.tick - 1]?.near ?? thing.near
+                return at_moment(blend_of(thing.near, before, -self.left), self.at.tick, self.left)
+            }
+
             let next = if run != nil and run!.first == self.at.tick { run!.ghost.near } else { thing.near }
             return at_moment(blend_of(thing.near, next, self.left), self.at.tick, self.left)
         } else if let run = run {
@@ -1975,7 +2174,7 @@ pub struct Screen[N, O, K, H, E] {
     }
 
     -- What changed, as the server's `show` sent it.
-    fn hear(self, packet: Packet, near: [N], own: [O], heard: [E]) {
+    fn hear(self, packet: Packet[N, O, E]) {
         self.count = packet.count
         self.start(packet)
 
@@ -1985,17 +2184,17 @@ pub struct Screen[N, O, K, H, E] {
             self.moment.hear(packet.tick)
         }
 
-        self.take(packet, near, own, true)
+        self.take(packet, true)
 
-        for (i, what) in heard.enumerate() {
-            self.hear_event(what, packet.from[i], packet.tick)
+        for said in packet.said {
+            self.hear_event(said.what, said.from, packet.tick)
         }
 
         for id in packet.gone {
             let thing = self.known[id] ?? continue
             self.known.remove(id)
 
-            if thing.player == self.me or self.is_present(thing) {
+            if self.leads(thing) or self.is_present(thing) and self.at.by_id[id] != nil {
                 self.lose(id)
             } else {
                 self.ahead.push(RivetAhead(tick: packet.tick, gone: id))
@@ -2030,14 +2229,14 @@ pub struct Screen[N, O, K, H, E] {
     }
 
     -- The things that change at every step, as the server's `newest` sent them.
-    fn hear_newest(self, packet: Packet, near: [N], own: [O]) {
+    fn hear_newest(self, packet: Packet[N, O, E]) {
         if self.view == 0 {
             return
         }
 
         self.heard_newest = packet.tick
         self.moment.hear(packet.tick)
-        self.take(packet, near, own, false)
+        self.take(packet, false)
         self.know(packet.tick, packet.count, packet.margin)
     }
 
@@ -2055,7 +2254,7 @@ pub struct Screen[N, O, K, H, E] {
 
     fn know(self, tick: int, count: int, margin: int) {
         if margin < UNHEARD {
-            self.keep_ahead(margin)
+            self.keep_ahead(tick, margin)
         }
 
         if count == self.count and tick >= self.view {
@@ -2066,7 +2265,7 @@ pub struct Screen[N, O, K, H, E] {
 
     -- This side's steps run ahead of the server's by the way there and back. The first ones are far
     -- enough ahead for nearly everybody: hands that come early wait, and those that come late are lost.
-    fn start(self, packet: Packet) {
+    fn start(self, packet: Packet[N, O, E]) {
         if self.view > 0 {
             return
         }
@@ -2077,11 +2276,11 @@ pub struct Screen[N, O, K, H, E] {
         self.moment.nearer = self.rules.nearer
         self.theirs.tick = packet.tick
         self.at.tick = packet.tick + 20
-        self.wait = self.at.tick
+        self.first = self.at.tick
     }
 
     -- Only the messages that are never lost make a thing: one of the others may come after it is gone.
-    fn take(self, packet: Packet, near: [N], own: [O], makes: bool) {
+    fn take(self, packet: Packet[N, O, E], makes: bool) {
         var nears = 0
         var owns = 0
 
@@ -2101,14 +2300,14 @@ pub struct Screen[N, O, K, H, E] {
                     continue
                 }
 
-                let made = self.make(row, near[nears], packet.tick)
+                let made = self.make(row, packet.near[nears], packet.tick)
                 self.known[row.id] = made
 
-                if made.player == self.me {
+                if made.player == self.me or row.coming != "" {
                     self.must = true
                     self.meet(made)
                 } else if self.rules.is_vehicle(made) or self.rules.carrier(made) != 0 {
-                    made.track.showing = near[nears]
+                    made.track.showing = packet.near[nears]
                     self.meet(made)
                 } else {
                     self.ahead.push(RivetAhead(tick: packet.tick, thing: made))
@@ -2128,22 +2327,70 @@ pub struct Screen[N, O, K, H, E] {
             track.newest = not makes or row.goes_on
 
             if row.near {
-                track.near = near[nears]
+                track.near = packet.near[nears]
                 remember_near(track, packet.tick, track.near, not makes)
 
-                if known.player != self.me {
+                if row.coming != "" {
+                    self.join(known, packet.tick, row)
+                } else if known.player != self.me {
+                    track.together = false
                     self.follow(known, packet.tick, row)
                 }
             }
 
             if row.own {
-                track.own = own[owns]
+                track.own = packet.own[owns]
             }
 
             if known.player == self.me {
                 track.held = row.held
             }
         }
+    }
+
+    -- Another's thing that every screen runs. Where its hands are others than this side took them for, its
+    -- steps run again.
+    fn join(self, thing: Thing[N, O, K, H], tick: int, row: RivetRow) {
+        let track = thing.track
+
+        if not track.together {
+            track.together = true
+            track.moves = true
+            track.runs_on = false
+            track.ways = []
+            self.runs.remove(thing.id)
+            self.must = true
+        }
+
+        track.held = row.held
+        track.put = track.put or (row.moves?.put ?? 0) > 0
+
+        let heard = read_hands(row.coming, self.layout) ?? return
+        track.last_hands = heard.samples[1]
+
+        for (i, sample) in heard.samples.enumerate() {
+            track.hands[heard.tick - i + 1] = sample
+        }
+
+        for (at, used) in track.used {
+            if at <= tick {
+                track.used.remove(at)
+                track.hands.remove(at)
+            } else if not same_hands(used, track.hands[at] ?? track.last_hands!, HARDLY) {
+                self.must = true
+            }
+        }
+    }
+
+    -- The hands of a thing this side runs, at a step: its own player's, or another's as told, and the last
+    -- ones again where nothing is told yet.
+    fn hands_at(self, thing: Thing[N, O, K, H], tick: int) -> RivetSample? {
+        if thing.player == self.me {
+            return self.samples[tick]
+        }
+
+        let track = thing.track
+        track.hands[tick] ?? track.last_hands
     }
 
     -- What a message says of another's place, which its `near` holds, goes on the way it is drawn along.
@@ -2226,9 +2473,11 @@ pub struct Screen[N, O, K, H, E] {
     }
 
     -- The hands must be there a step or two before the server needs them, also when one message is
-    -- lost. A step is added or left out until they are.
-    fn keep_ahead(self, margin: int) {
-        if self.at.tick < self.wait {
+    -- lost, and those of a long frame's first step too. A step is added or left out until they are.
+    fn keep_ahead(self, tick: int, margin: int) {
+        -- Of hands sent before the clock was changed last, it says nothing of how it goes now. A margin
+        -- may be a few steps older than the message that has it.
+        if tick < self.wait or tick + margin < self.first or tick + margin > self.at.tick + 4 {
             return
         }
 
@@ -2237,8 +2486,10 @@ pub struct Screen[N, O, K, H, E] {
             let by = 3 - margin
             self.at.tick += by
             self.samples = [:]
+            self.turns = [:]
 
             for told in self.told {
+                told.was = told.tick
                 told.tick += by
             }
 
@@ -2250,19 +2501,26 @@ pub struct Screen[N, O, K, H, E] {
             self.early = nil
             self.least = UNHEARD
             self.margins = 0
-            self.wait = self.at.tick + 60
+            self.first = self.at.tick
+            self.wait = self.first + SLOW
             self.must = true
             self.settle = self.view
             return
         }
 
-        self.least = math.min(self.least, margin)
+        -- What the clock was changed by since those hands counts for what they say, and so does what is on
+        -- its way: else a machine that stands still while its clock is held back stays late for seconds.
+        let since = self.turned - (self.turns[tick + margin] ?? return)
+        let now = margin + since
+        let soon = math.floor(now + self.add + 0.5)
+        self.least = math.min(self.least, soon - math.max(math.ceil(self.stride - 0.1) - 2, 0))
         self.margins += 1
-        self.early = if let early = self.early { early + (margin - early) / 20 } else { margin }
+        self.early = if let early = self.early { early + (now - early) / 20 } else { now }
         var by = 0
 
         if self.least < 2 {
-            by = math.min(12, 3 - self.least)
+            by = 3 - self.least
+            self.early = self.least - self.add
         } else if self.margins >= (if self.settled { 60 } else { 10 }) {
             self.settled = true
             by = if self.least > 4 { 4 - self.least } else { 0 }
@@ -2274,8 +2532,32 @@ pub struct Screen[N, O, K, H, E] {
             self.add += by
             self.least = UNHEARD
             self.margins = 0
-            self.wait = self.at.tick + by + 45
+
+            -- Hands that came too late were lost: at once. Else over many frames, since at 700 km/h a whole
+            -- step is 11 studs.
+            self.at_once = self.add > MOST_SLOWLY
+            self.pace = if self.add > 3 { CATCH_UP * 2 } else if self.add > 0 { CATCH_UP } else { HOLD_BACK }
+
+            if self.at_once {
+                self.first = self.at.tick + math.floor(self.add)
+                self.wait = self.first + SLOW
+            }
         }
+    }
+
+    -- Whether a key went down since the last step.
+    fn has_new_press(self) -> bool {
+        if self.own() == nil {
+            return false
+        }
+
+        for (i, press) in presses_of(self.hands, self.layout).enumerate() {
+            if press.count != (self.last?.presses[i] ?? 0) {
+                return true
+            }
+        }
+
+        false
     }
 
     -- Each frame, before it is drawn.
@@ -2287,25 +2569,43 @@ pub struct Screen[N, O, K, H, E] {
         self.theirs.part = 0
         self.check()
         self.left += dt * RATE
-        var due = math.floor(self.left + 1e-6)
-        self.left = math.max(self.left - due, 0)
+
+        if self.add != 0 and not self.at_once {
+            let by = math.clamp(self.add, -dt * RATE * self.pace, dt * RATE * self.pace)
+            self.left += by
+            self.add -= by
+            self.turned += by
+            self.early = if let early = self.early { early + by } else { nil }
+        }
+
+        var due = math.max(math.floor(self.left + 1e-6), 0)
+
+        if due > 0 {
+            self.left = math.max(self.left - due, 0)
+        }
+
         due = math.min(due, 10)
         var by = 0
 
-        if self.add >= 1 {
-            by = math.floor(math.min(self.add, 2))
-        } else if self.add <= -1 and due > 0 {
-            by = -1
+        if self.at_once and self.add >= 1 {
+            by = math.floor(math.min(self.add, math.max(due, 2)))
         }
 
         if by != 0 {
             due += by
             self.add -= by
+            self.turned += by
             self.early = if let early = self.early { early + by } else { nil }
 
             for (_, run) in self.runs {
                 run.news = true
             }
+        }
+
+        -- A press is answered in this frame: the step due next runs now, and the frames after wait for it.
+        if due == 0 and self.left >= 0 and self.has_new_press() {
+            due = 1
+            self.left -= 1
         }
 
         for _ in 1..due {
@@ -2325,14 +2625,24 @@ pub struct Screen[N, O, K, H, E] {
 
             let sample = sample_of(self.hands, self.layout, self.shown, self.present, self.last, tick)
             self.samples[tick] = sample
+            self.turns[tick] = self.turned
             self.last = sample
             self.samples.remove(tick - REMEMBERED)
+            self.turns.remove(tick - REMEMBERED)
             self.stand_all(tick)
             self.run_step(tick, false)
         }
 
-        if due > 0 and self.own() != nil {
-            self.send_hands()
+        if due > 0 {
+            self.stride += (due - self.stride) / 10
+
+            -- Who only watches sends theirs too: they say how far ahead of the server this side runs.
+            if self.led().len() > 0 {
+                self.send_hands(due)
+            } else {
+                -- Nobody says any more how early her hands would come.
+                self.early = nil
+            }
         }
 
         self.told.retain(|told| told.tick > self.at.tick - REMEMBERED)
@@ -2372,6 +2682,11 @@ pub struct Screen[N, O, K, H, E] {
         self.guess.all = self.at.all
         self.guess.by_id = self.at.by_id
 
+        -- The step to come reads where the others are now.
+        for thing in self.led() {
+            stand(thing.track, self.at.tick + 1, self.place_now(thing))
+        }
+
         for thing in self.at.all {
             let _ = self.draw(thing, dt)
         }
@@ -2381,7 +2696,7 @@ pub struct Screen[N, O, K, H, E] {
         }
 
         for what in events {
-            self.heard(what)
+            self.play(what)
         }
     }
 
@@ -2412,7 +2727,7 @@ pub struct Screen[N, O, K, H, E] {
         if track.frame != self.frames {
             track.frame = self.frames
 
-            if thing.player == self.me {
+            if self.leads(thing) {
                 track.moves = self.rules.moves_itself(thing)
 
                 if track.moves {
@@ -2470,6 +2785,8 @@ pub struct Screen[N, O, K, H, E] {
 
         screen.space = under
         let place = screen.ease.draw(at, dt)
+        track.inside = under
+        track.seat = place
         track.drawn = if let base = base { base * place } else { place }
     }
 
@@ -2505,19 +2822,36 @@ pub struct Screen[N, O, K, H, E] {
             wind(ghost.near, self.guess_clock, tick)
             wind(ghost.own_part, self.guess_clock, tick)
             hold_again(ghost.presses, held_of(thing.presses))
-            wear(ghost.hands, ghost.presses, self.layout, self.last, tick + 1)
+            let hands = if thing.player == self.me { self.last } else { self.hands_at(thing, tick + 1) }
+            wear(ghost.hands, ghost.presses, self.layout, hands, tick + 1)
             spawn { self.run_ghost(run) }
             self.note_place(run, 2, ghost)
         }
 
         thing.track.drawn = if run.places[1] == nil { nil } else { thing.track.drawn }
-        let here = run.places[1] ?? return
+        var here = run.places[1] ?? return
 
         var next = run.places[2] ?? here
 
         -- The step to come gets in, gets out, or puts it elsewhere: there is no way between.
         if self.rules.carrier(run.ghost) != self.rules.carrier(thing) or puts(thing.track.places[tick % BACK], here, next) {
             next = here
+        }
+
+        var part = self.left
+
+        -- The step ran early, and it is still on its way there.
+        if part < 0 {
+            let places = thing.track.places
+            let from = places[tick % BACK]
+            next = here
+            part += 1
+
+            if let from = from {
+                if run.whole != tick and not puts(places[(tick - 1) % BACK], from, here) {
+                    here = from
+                }
+            }
         }
 
         let news = run.news and not run.put
@@ -2528,8 +2862,8 @@ pub struct Screen[N, O, K, H, E] {
 
         run.news = false
         run.put = false
-        thing.track.screen.ease.time = FADE
-        self.put(thing, self.rules.carrier(thing), here, next, self.left, 1, news, dt)
+        thing.track.screen.ease.time = if thing.player == self.me { FADE } else { FADE_LONG }
+        self.put(thing, self.rules.carrier(thing), here, next, part, 1, news, dt)
     }
 
     -- One step more of a copy. What it tells is nobody's to hear.
@@ -2614,6 +2948,8 @@ pub struct Screen[N, O, K, H, E] {
 
             if let at = self.rules.place_of(thing) {
                 self.put(thing, self.rules.carrier(thing), at, at, 0, 1, news or not run.still, dt)
+            } else {
+                track.drawn = nil
             }
 
             run.still = true
@@ -2642,6 +2978,7 @@ pub struct Screen[N, O, K, H, E] {
         }
 
         self.show_vehicle(thing, run.nears[tick] ?? track.near, tick)
+        track.drawn = if run.places[tick] == nil { nil } else { track.drawn }
         let here = run.places[tick] ?? return
         self.put(thing, 0, here, run.places[tick + 1] ?? here, moment - tick, pace, news or run.still, dt)
         run.still = false
@@ -2654,7 +2991,7 @@ pub struct Screen[N, O, K, H, E] {
             track.shows = tick
             track.showing = near
             wind(near, self.present_clock, tick)
-            thing.near = if self.rules.careful { copy_of(near) } else { near }
+            thing.near = if self.careful { copy_of(near) } else { near }
             wind(thing.near, self.present_clock, tick)
         }
     }
@@ -2673,7 +3010,7 @@ pub struct Screen[N, O, K, H, E] {
             let near = track.nears[i]
             track.showing = near
             wind(near, self.theirs, track.shows)
-            thing.near = if self.rules.careful { copy_of(near) } else { near }
+            thing.near = if self.careful { copy_of(near) } else { near }
             wind(thing.near, self.theirs, track.shows)
         }
     }
@@ -2681,20 +3018,32 @@ pub struct Screen[N, O, K, H, E] {
     fn stand_all(self, tick: int) {
         if let place = self.rules.place {
             for thing in self.at.all {
-                if thing.player == self.me or not self.rules.moves_itself(thing) {
+                if self.leads(thing) or not self.rules.moves_itself(thing) {
                     stand(thing.track, tick, place(thing))
                 } else {
-                    stand(thing.track, tick, thing.track.drawn)
+                    stand(thing.track, tick, self.sits(thing) ?? thing.track.drawn)
                 }
             }
         }
     }
 
-    fn send_hands(self) {
+    -- Where somebody sits in what this side runs: it has moved on since the frame they were drawn in.
+    fn sits(self, thing: Thing[N, O, K, H]) -> CFrame? {
+        let carrier = self.at.by_id[thing.track.inside] ?? return nil
+
+        if not self.leads(carrier) or self.rules.carrier(carrier) != 0 or thing.track.drawn == nil {
+            return nil
+        }
+
+        let place = self.place_now(carrier) ?? return nil
+        place * (thing.track.seat ?? return nil)
+    }
+
+    fn send_hands(self, due: int) {
         let tick = self.at.tick
         let samples: [RivetSample] = []
 
-        for back in 0..AGAIN - 1 {
+        for back in 0..math.min(due + AGAIN, MOST_BYTES // (self.layout.size() + 2)) - 1 {
             samples.push(self.samples[tick - back] ?? break)
         }
 
@@ -2703,7 +3052,7 @@ pub struct Screen[N, O, K, H, E] {
 
     -- Whether the server's word on a step is this side's too. Where it isn't, back to it.
     fn check(self) {
-        let tick = self.settle
+        var tick = self.settle
 
         if tick < 0 {
             return
@@ -2711,14 +3060,24 @@ pub struct Screen[N, O, K, H, E] {
 
         self.settle = -1
         var wrong = self.must
+        let things = self.led()
 
-        for thing in self.own_things() {
-            let track = thing.track
-
-            -- Told by the messages at every other step, it isn't known at a step between them.
-            if track.tick > tick or track.newest and track.tick < tick {
-                continue
+        -- What is told by the messages at every other step is known at theirs, and not between them.
+        for thing in things {
+            if thing.track.newest {
+                tick = math.min(tick, thing.track.tick)
             }
+        }
+
+        -- One is known at a later step than all the rest: that step's word is still on its way.
+        for thing in things {
+            if thing.track.tick > tick {
+                return
+            }
+        }
+
+        for thing in things {
+            let track = thing.track
 
             if let memory = track.memories[tick] {
                 wrong = wrong or not self.agrees(thing, memory)
@@ -2737,7 +3096,8 @@ pub struct Screen[N, O, K, H, E] {
         let track = thing.track
 
         self.near_enough(memory.near, track.near)
-            and self.own_near_enough(memory.own, track.own) and differs(memory.held, track.held) == nil
+            and self.own_near_enough(memory.own, track.own)
+            and (thing.player != self.me or differs(memory.held, track.held) == nil)
     }
 
     fn own_near_enough(self, mine: O?, theirs: O?) -> bool {
@@ -2758,7 +3118,7 @@ pub struct Screen[N, O, K, H, E] {
     fn go_back(self, tick: int) {
         self.backs += 1
         let now = math.max(self.at.tick, tick)
-        let things = self.own_things()
+        let things = self.led()
         let before = things.map(|thing| thing.near)
         let stood: [int: CFrame] = [:]
 
@@ -2771,7 +3131,8 @@ pub struct Screen[N, O, K, H, E] {
         self.moving = false
 
         for told in self.told {
-            told.loose = told.loose or not told.claimed and told.tick > tick - SAME_EVENT or told.tick > tick
+            let from = if told.claimed { tick } else { tick - SAME_EVENT }
+            told.loose = told.loose or math.max(told.tick, told.was) > from
         }
 
         self.mine.tick = tick
@@ -2788,12 +3149,16 @@ pub struct Screen[N, O, K, H, E] {
 
             if let run = self.runs[thing.id] {
                 run.news = true
+                run.put = run.put or track.put
             }
+
+            track.put = false
 
             hold_again(thing.presses, track.held)
             wind(thing.near, self.mine, tick)
             wind(thing.own_part, self.mine, tick)
             track.memories = [:]
+            wind(track.near, RivetClock(tick: tick), tick)
             track.memories[tick] = RivetMemory(near: track.near, own: known, held: track.held)
         }
 
@@ -2804,6 +3169,7 @@ pub struct Screen[N, O, K, H, E] {
 
         if tick > self.at.tick {
             self.samples = [:]
+            self.first = tick
         }
 
         self.at.tick = tick
@@ -2816,7 +3182,9 @@ pub struct Screen[N, O, K, H, E] {
 
         if let moved = self.moved {
             for (i, thing) in things.enumerate() {
-                moved(thing, before[i])
+                if thing.player == self.me {
+                    moved(thing, before[i])
+                }
             }
         }
     }
@@ -2836,9 +3204,29 @@ pub struct Screen[N, O, K, H, E] {
         self.at.view = sample?.view ?? self.shown
         self.at.present = sample?.present ?? self.present
 
+        let things = self.led()
+
+        if again and self.moving {
+            for thing in self.at.all {
+                if self.leads(thing) {
+                    stand(thing.track, tick, self.place_now(thing))
+                } else if let place = self.sits(thing) {
+                    stand(thing.track, tick, place)
+                }
+            }
+        }
+
         -- An error in one thing's step ends that `spawn`, and the others and the screen go on.
-        for thing in self.own_things() {
-            spawn { self.step_own(thing, tick, sample, again) }
+        for thing in things {
+            let hands = self.hands_at(thing, tick)
+
+            if thing.player != self.me {
+                if let hands = hands {
+                    thing.track.used[tick] = hands
+                }
+            }
+
+            spawn { self.step_own(thing, tick, hands, again) }
         }
 
         self.at.me = nil
@@ -2849,13 +3237,9 @@ pub struct Screen[N, O, K, H, E] {
         let stood = self.rules.place_of(thing)
         let carrier = self.rules.carrier(thing)
 
-        if again and self.moving {
-            stand(thing.track, tick, self.place_now(thing))
-        }
-
         wear(thing.hands, thing.presses, self.layout, sample, tick)
 
-        if self.rules.careful and not again {
+        if self.careful and not again {
             self.run_twice(thing)
         } else {
             self.rules.step(thing, self.at)
@@ -2870,6 +3254,10 @@ pub struct Screen[N, O, K, H, E] {
             held: held_of(thing.presses),
         )
 
+        if thing.track.together or self.rules.is_together(thing) {
+            wind(thing.track.memories[tick]?.near, RivetClock(tick: tick), tick)
+        }
+
         thing.track.memories.remove(tick - REMEMBERED)
 
         -- Not where it was to be: the hands changed.
@@ -2880,11 +3268,20 @@ pub struct Screen[N, O, K, H, E] {
                 run.news = run.news or place != run.places[2]
             }
 
+            if carrier != self.rules.carrier(thing) {
+                run.whole = tick
+                return
+            }
+
             -- Its own step put it elsewhere.
-            if not again and carrier == self.rules.carrier(thing) {
+            if not again {
                 let from = stood ?? return
                 let to = self.rules.place_of(thing) ?? return
-                run.put = run.put or puts(thing.track.places[(tick - 1) % BACK], from, to)
+
+                if puts(thing.track.places[(tick - 1) % BACK], from, to) {
+                    run.put = true
+                    run.whole = tick
+                }
             }
         }
     }
@@ -2933,12 +3330,17 @@ pub struct Screen[N, O, K, H, E] {
         }
 
         for other in self.at.all {
-            if other.player != self.me {
+            if not self.leads(other) {
                 if let there = differs(other.near, other.track.showing) {
                     error("a step on a player's side changed `near{there}` of thing {other.id}, which isn't theirs: do it where `at.server`")
                 }
             }
         }
+    }
+
+    -- In a `spawn`, so an error in the game's own sound ends that alone.
+    fn play(self, what: E) {
+        spawn { self.heard(what) }
     }
 
     -- An event told in a step here: heard at once, unless a step that ran before told it.
@@ -2948,24 +3350,31 @@ pub struct Screen[N, O, K, H, E] {
         if let told = self.same_event(what, tick, again: true) {
             told.loose = false
             told.tick = tick
+            told.was = tick
             return
         }
 
-        self.told.push(RivetTold(what: what, tick: tick))
-        self.heard(what)
+        self.told.push(RivetTold(what: what, tick: tick, was: tick))
+        self.play(what)
     }
 
     -- An event the server told: heard, unless this side told it itself.
     fn hear_event(self, what: E, from: int, tick: int) {
-        if self.known[from]?.player == self.me {
+        let thing = self.known[from]
+
+        if thing?.player == self.me or thing?.track?.together == true {
             if let told = self.same_event(what, tick, again: false) {
                 told.claimed = true
+                told.tick = tick
+                told.was = tick
                 return
             }
 
-            self.heard(what)
-        } else if self.known[from]?.track?.runs_on == true {
-            self.heard(what)
+            -- After her machine stood still, the step here that tells it may be still to run.
+            self.told.push(RivetTold(what: what, tick: tick, was: tick, loose: tick > self.at.tick, claimed: true))
+            self.play(what)
+        } else if thing?.track?.runs_on == true {
+            self.play(what)
         } else {
             self.ahead.push(RivetAhead(tick: tick, what: what))
         }
@@ -2978,7 +3387,7 @@ pub struct Screen[N, O, K, H, E] {
         var least = SAME_EVENT + 1
 
         for told in self.told {
-            let far = math.abs(told.tick - tick)
+            let far = math.min(math.abs(told.tick - tick), math.abs(told.was - tick))
             let open = if again { told.loose } else { not told.claimed }
 
             if open and far < least and differs(told.what, what, LIKELY) == nil {
@@ -3002,6 +3411,7 @@ pub fn screen_of[N, O, K, H, E](
 
     let made = Screen(
         rules: rules,
+        careful: rules.careful ?? (RunService.IsStudio() or game.PlaceId == TESTED),
         heard: heard,
         send: |_| {},
         me: me,

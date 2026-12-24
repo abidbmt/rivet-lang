@@ -1,0 +1,172 @@
+use map.{ACROSS, FIELD}
+use ground.{CELL}
+use units.{Unit, remove_unit}
+use sight.{sees, put_out}
+
+-- Who fires at whom. Everybody looks for the nearest foe in range twice a second, a few in each step, and
+-- fires at them until they fall, go out of range or behind a wall.
+
+let LOOK_EVERY = 5      -- steps
+let PLOT = 32           -- studs a side: units are kept by plots to find those near
+let PLOTS = ACROSS * CELL // PLOT
+
+pub struct Shot {
+    from: int
+    at: int
+    from_known: int
+    at_known: int
+}
+
+-- The shots of this step, for the clients to draw.
+pub let shots: [Shot] = []
+
+-- Who fell in this step: what they were known by, and to whom.
+pub struct Loss {
+    id: int
+    known: int
+}
+
+pub let fallen: [Loss] = []
+
+-- Each side's units, by plot.
+let plots: [[[Unit]]] = [[], []]
+
+fn plot_of(at: Vector3) -> int {
+    math.floor(at.Z / PLOT) * PLOTS + math.floor(at.X / PLOT) + 1
+}
+
+fn sort_by_plot() {
+    for of_side in plots {
+        for i in 1..PLOTS * PLOTS {
+            if i > of_side.len() {
+                of_side.push([])
+            } else {
+                of_side[i].clear()
+            }
+        }
+    }
+
+    for unit in Unit {
+        plots[unit.side][plot_of(unit.at)].push(unit)
+    }
+}
+
+fn can_hit(unit: Unit, foe: Unit) -> bool {
+    (foe.at - unit.at).Magnitude <= unit.kind.range() + foe.round
+        and sees(unit.side, foe.at)
+        and FIELD.ways.clear(unit.at, foe.at)
+}
+
+-- The nearest foe that it can hit.
+fn find_foe(unit: Unit) -> Unit? {
+    let reach = math.ceil(unit.kind.range() / PLOT)
+    let x = math.floor(unit.at.X / PLOT)
+    let z = math.floor(unit.at.Z / PLOT)
+    let foes = plots[3 - unit.side]
+    var best: Unit? = nil
+    var best_far = unit.kind.range() + 5
+
+    for near_z in math.max(z - reach, 0)..math.min(z + reach, PLOTS - 1) {
+        for near_x in math.max(x - reach, 0)..math.min(x + reach, PLOTS - 1) {
+            for other in foes[near_z * PLOTS + near_x + 1] {
+                -- One may have fallen since the plots were filled.
+                if not Unit.has(other) {
+                    continue
+                }
+
+                let far = (other.at - unit.at).Magnitude
+
+                if far < best_far and can_hit(unit, other) {
+                    best = other
+                    best_far = far
+                }
+            }
+        }
+    }
+
+    best
+}
+
+fn choose(unit: Unit) {
+    -- Whom it was told to attack comes before all others.
+    if let prey = unit.march?.prey {
+        if Unit.has(prey) and can_hit(unit, prey) {
+            unit.foe = prey
+            return
+        }
+    }
+
+    if let foe = unit.foe {
+        if can_hit(unit, foe) {
+            return
+        }
+    }
+
+    unit.foe = find_foe(unit)
+}
+
+-- Whether it stops walking to fire.
+fn stops(unit: Unit) -> bool {
+    let foe = unit.foe ?? return false
+    let task = unit.task ?? return true
+
+    match task.order {
+        Walk(_) => false
+        Fight(_) => true
+        Attack(prey) => foe == prey
+        _ => true
+    }
+}
+
+let dying: [Unit] = []
+
+pub fn fire(tick: int) {
+    shots.clear()
+    fallen.clear()
+
+    if tick % LOOK_EVERY == 1 {
+        sort_by_plot()
+    }
+
+    for unit in Unit {
+        if let foe = unit.foe {
+            if not Unit.has(foe) {
+                unit.foe = nil
+            }
+        }
+
+        if (tick + unit.id) % LOOK_EVERY == 0 {
+            choose(unit)
+        }
+
+        unit.stands = stops(unit)
+        let foe = unit.foe ?? continue
+
+        if tick < unit.ready {
+            continue
+        }
+
+        unit.ready = tick + unit.kind.reload()
+        shots.push(Shot(from: unit.id, at: foe.id, from_known: unit.known, at_known: foe.known))
+        hurt(foe, unit.kind.damage())
+    }
+}
+
+pub fn hurt(unit: Unit, by: int) {
+    unit.health -= by
+
+    if unit.health <= 0 and unit.health + by > 0 {
+        dying.push(unit)
+    }
+}
+
+-- Takes out the fallen, once all of a step's shots are fired: whoever falls still fires in that step.
+pub fn bury() {
+    for unit in dying {
+        fallen.push(Loss(id: unit.id, known: unit.known))
+        put_out(unit)
+        remove_unit(unit)
+    }
+
+    dying.clear()
+}

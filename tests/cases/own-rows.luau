@@ -14,6 +14,7 @@ local function panel(name: string)
 	do
 		do
 			local _2 = Instance.new("UIListLayout")
+			_2.SortOrder = Enum.SortOrder.LayoutOrder
 			_2.Parent = frame
 		end
 	end
@@ -41,7 +42,7 @@ local function window(name: string)
 			end
 		end
 
-		rivet_rows(list, _3, true, "deep", first_shows, last_shows)
+		rivet_rows(list, _3, true, "deep", 0, first_shows, last_shows)
 	end
 
 	local function _7(top: number)

@@ -1,0 +1,327 @@
+use life.{Life}
+use numbers.{METRE, numbers}
+use people.{Deed, Due, Evening, Grave, Role, Trooper}
+use valley.{Place}
+
+-- What becomes of somebody who is hit, and what others may do for them: treat, lift, lay down. The rules of the life
+-- itself are in life.rivet; here is who stands where.
+
+-- Where the doctor works.
+pub let AID = Place.Camp.at() + Vector3(8, 0, 2) * METRE
+
+pub fn hurt(evening: Evening, man: Trooper, wound: string, deadly: bool) {
+    do_to(evening, man, .Hit(wound, deadly))
+    settle(evening, man)
+}
+
+fn do_to(evening: Evening, man: Trooper, deed: Deed) {
+    if man.player != nil {
+        let _ = evening.kept(man, deed)
+        return
+    }
+
+    match deed {
+        Hit(wound, deadly) => {
+            let _ = man.life.hit(wound, deadly, true)
+        }
+        Treat => {
+            let _ = man.life.treat()
+        }
+    }
+}
+
+-- What follows once a life has become another one. Nothing, if it hasn't.
+pub fn settle(evening: Evening, man: Trooper) {
+    let word = man.life.hold.word()
+
+    if word == man.word {
+        return
+    }
+
+    man.word = word
+
+    if word != "fit" {
+        man.helps = 0
+        man.goes_to = 0
+        lower(evening, man)
+    }
+
+    if man.up() or man.carried_by != 0 and word != "dying" {
+        put_down(evening, man)
+    }
+
+    evening.turned(man)
+
+    if word == "dead" {
+        bury(evening, man)
+    }
+
+    succeed(evening)
+}
+
+fn bury(evening: Evening, man: Trooper) {
+    let cause = match man.life.hold {
+        Dead(cause) => cause
+        _ => "nobody knows"
+    }
+
+    evening.graves.push(Grave(
+        name: man.name,
+        squad: man.squad,
+        role: man.role,
+        side: man.side,
+        player: man.player != nil,
+        clock: evening.clock,
+        at: man.at,
+        cause: cause,
+    ))
+
+    gone(evening, man)
+
+    if man.side == .South {
+        evening.due.push(Due(clock: evening.clock + numbers.caring.recruit_in, player: man.player))
+    }
+}
+
+-- Out of the evening. Whoever carried them has free hands again.
+pub fn gone(evening: Evening, man: Trooper) {
+    lower(evening, man)
+    put_down(evening, man)
+
+    if man.seat != 0 {
+        evening.truck.seats[man.seat] = 0
+        man.seat = 0
+    }
+
+    evening.men.retain(|other| other.id != man.id)
+}
+
+-- Who comes next is known before it is needed: a squad is never without a leader while one of it stands, nor the side
+-- without an officer. They know nothing of what the one before them knew.
+pub fn succeed(evening: Evening) {
+    let officer = evening.officer()
+
+    if not (officer?.up() ?? false) {
+        if let next = evening.men.find(|man| man.leads() and man.side == .South and man.up()) {
+            if let down = officer {
+                evening.promote(down, .Rifleman)
+            }
+
+            evening.promote(next, .Officer)
+            next.squad = 0
+            next.paper.squad = 0
+        }
+    }
+
+    for squad in evening.squads {
+        let leader = evening.leader(squad.number)
+
+        if leader?.up() ?? false {
+            continue
+        }
+
+        let men = evening.of_squad(squad.number).filter(|man| man.up())
+        let next = men.find(|man| man.role == .Rifleman and man.fit()) ?? men.find(|man| man.role == .Rifleman) ?? men.find(|_| true) ?? continue
+
+        if let down = leader {
+            evening.promote(down, .Rifleman)
+        }
+
+        evening.promote(next, .Leader)
+        squad.order = 0
+        squad.there = false
+        squad.stands = evening.clock
+        squad.trail = []
+        squad.asks = evening.clock + 5
+    }
+}
+
+------------------------------------------------------------------------
+-- What one does for another
+------------------------------------------------------------------------
+
+fn near(a: Trooper, b: Trooper) -> bool {
+    (a.at - b.at).Magnitude <= numbers.caring.reach * METRE
+}
+
+pub fn heals(role: Role) -> bool {
+    role == .Medic or role == .Doctor
+}
+
+pub fn free_hands(man: Trooper) -> bool {
+    man.up() and man.helps == 0 and man.carries == 0
+}
+
+-- A medic begins with somebody. It goes on while both stay where they are.
+pub fn help(evening: Evening, medic: Trooper, man: Trooper) -> bool {
+    let needs = man.word == "wounded" or man.word == "dying"
+
+    if not heals(medic.role) or not free_hands(medic) or medic.id == man.id or not needs or man.carried_by != 0 or not near(medic, man) {
+        return false
+    }
+
+    if evening.men.find(|other| other.helps == man.id) != nil {
+        return false
+    }
+
+    medic.goes_to = 0
+    medic.helps = man.id
+    medic.helped = evening.clock
+    medic.stood = medic.at
+    true
+}
+
+-- How long it takes, in seconds.
+pub fn work(man: Trooper) -> number {
+    if man.down() { numbers.caring.lying } else { numbers.caring.standing }
+}
+
+fn go_on_helping(evening: Evening, medic: Trooper) {
+    let whom = medic.helps
+    medic.helps = 0
+    let man = evening.man(whom) ?? return
+
+    if man.fit() or not near(medic, man) or (medic.at - medic.stood).Magnitude > 0.8 * METRE {
+        return
+    }
+
+    medic.helps = whom
+
+    if evening.clock - medic.helped >= work(man) {
+        medic.helps = 0
+        do_to(evening, man, .Treat)
+        settle(evening, man)
+    }
+}
+
+-- Onto the shoulders: only somebody who can't walk.
+pub fn lift(evening: Evening, by: Trooper, man: Trooper) -> bool {
+    if not free_hands(by) or not by.fit() or not man.down() or man.carried_by != 0 or man.seat != 0 or not near(by, man) or by.id == man.id {
+        return false
+    }
+
+    by.goes_to = 0
+    by.carries = man.id
+    man.carried_by = by.id
+    evening.turned(man)
+    evening.turned(by)
+    true
+}
+
+-- Lays down whom somebody carries.
+pub fn lower(evening: Evening, by: Trooper) {
+    if by.carries == 0 {
+        return
+    }
+
+    let man = evening.man(by.carries)
+    by.carries = 0
+    evening.turned(by)
+
+    if let man = man {
+        man.carried_by = 0
+        man.at = by.at
+        evening.turned(man)
+    }
+}
+
+-- The other way round: whoever carries this one lets go.
+fn put_down(evening: Evening, man: Trooper) {
+    if man.carried_by != 0 {
+        if let by = evening.man(man.carried_by) {
+            lower(evening, by)
+        }
+
+        man.carried_by = 0
+    }
+}
+
+------------------------------------------------------------------------
+-- The truck's seats
+------------------------------------------------------------------------
+
+let STEP_UP = 4.5 * METRE
+
+fn at_tail(evening: Evening, man: Trooper) -> bool {
+    evening.truck.stands(evening.clock) and (man.at - evening.truck.tail(evening.clock)).Magnitude < STEP_UP
+}
+
+pub fn sit(evening: Evening, man: Trooper) -> bool {
+    if not free_hands(man) or not at_tail(evening, man) {
+        return false
+    }
+
+    take_seat(evening, man)
+}
+
+fn take_seat(evening: Evening, man: Trooper) -> bool {
+    let seat = evening.truck.free() ?? return false
+    evening.truck.seats[seat] = man.id
+    man.seat = seat
+    man.boards = false
+    evening.turned(man)
+    true
+}
+
+-- Whom somebody carries, onto the truck.
+pub fn load(evening: Evening, by: Trooper) -> bool {
+    let man = evening.man(by.carries) ?? return false
+
+    if not at_tail(evening, by) or evening.truck.free() == nil {
+        return false
+    }
+
+    lower(evening, by)
+    take_seat(evening, man)
+}
+
+-- Off the truck, to a point.
+pub fn get_off(evening: Evening, man: Trooper, to: Vector3? = nil) -> bool {
+    if man.seat == 0 or not evening.truck.stands(evening.clock) {
+        return false
+    }
+
+    let row = (man.seat - 1) // 2
+    let side = if man.seat % 2 == 1 { -1 } else { 1 }
+    let beside = evening.truck.place(evening.clock) * CFrame(Vector3(side * 0.8, 0, 4.2 + row * 0.9) * METRE)
+    evening.truck.seats[man.seat] = 0
+    man.seat = 0
+    man.at = to ?? beside.Position
+    evening.turned(man)
+    true
+}
+
+------------------------------------------------------------------------
+-- As time passes
+------------------------------------------------------------------------
+
+pub fn care_passes(evening: Evening, seconds: number) {
+    for man in evening.men.copy() {
+        if man.player == nil and man.life.pass(seconds, true, man.carried_by != 0) {
+            die(man.life)
+        }
+
+        settle(evening, man)
+
+        if man.helps != 0 {
+            go_on_helping(evening, man)
+        }
+    }
+
+    evening.due.retain(|due| {
+        if evening.clock < due.clock {
+            return true
+        }
+
+        evening.arrives(due)
+        false
+    })
+}
+
+-- A program's time is up. A player's death is the records' to write.
+fn die(life: Life) {
+    match life.hold {
+        Dying(_, _) => life.hold = .Dead(cause: if life.wounds.len() > 0 { life.wounds[life.wounds.len()] } else { "exhaustion" })
+        _ => {}
+    }
+}

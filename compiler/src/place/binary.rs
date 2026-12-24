@@ -578,13 +578,6 @@ impl Out {
 
 /// Writes the instances reachable from the roots, as a place or a model.
 pub fn write(dom: &Dom) -> Result<Vec<u8>, String> {
-    // A property Roblox once saved as a string and now saves as a shared
-    // one, as `Tags` is, can meet both ways in one place: a 2019 world put
-    // into today's template. One column holds one type, so the fewer take
-    // the type of the more; the bytes are the same either way.
-    if let Some(fixed) = one_string_type(dom) {
-        return write(&fixed);
-    }
     // Referents in depth-first order from the roots.
     let mut order = Vec::new();
     let mut stack: Vec<usize> = dom.roots.iter().rev().copied().collect();
@@ -598,16 +591,27 @@ pub fn write(dom: &Dom) -> Result<Vec<u8>, String> {
     }
     let ref_of = |i: Option<usize>| i.map_or(-1, |i| referent[i]);
 
-    // Classes, sorted by name, each with its instances in referent order.
-    let mut classes: Vec<(String, Vec<usize>)> = Vec::new();
+    // Instances of one class that set the same properties, sorted by class,
+    // each with its instances in referent order. The file gives a property
+    // for every instance under one number, so a class goes in under as many
+    // numbers as it has sets of properties: a part from an older model that
+    // says nothing of `CanQuery` stays silent beside one that does, and
+    // Roblox gives it its own default.
+    let mut classes: Vec<(&str, Vec<usize>)> = Vec::new();
     {
-        let mut by: std::collections::BTreeMap<&str, Vec<usize>> = Default::default();
+        type Sets<'a> = std::collections::BTreeMap<(&'a str, Vec<(&'a str, u8)>), Vec<usize>>;
+        let mut by: Sets = Default::default();
         for &i in &order {
-            by.entry(&dom.instances[i].class).or_default().push(i);
+            let inst = &dom.instances[i];
+            let mut names: Vec<(&str, u8)> = inst
+                .props
+                .iter()
+                .map(|(n, v)| (n.as_str(), v.type_id()))
+                .collect();
+            names.sort_unstable();
+            by.entry((&inst.class, names)).or_default().push(i);
         }
-        for (k, v) in by {
-            classes.push((k.to_string(), v));
-        }
+        classes.extend(by.into_iter().map(|((class, _), list)| (class, list)));
     }
 
     // Shared strings in the order first used.
@@ -622,19 +626,6 @@ pub fn write(dom: &Dom) -> Result<Vec<u8>, String> {
                 shared.push(*s);
             }
         }
-    }
-
-    // An instance that sets no SharedString its class has gives the empty
-    // string: one the file holds already, or a new one.
-    if !shared.is_empty() {
-        let empty = shared
-            .iter()
-            .position(|&s| dom.shared.get(s).is_some_and(|(_, t)| t.is_empty()));
-        let at = empty.unwrap_or_else(|| {
-            shared.push(usize::MAX);
-            shared.len() - 1
-        });
-        shared_at.insert(usize::MAX, at as u32);
     }
 
     let mut file = Vec::new();
@@ -658,22 +649,9 @@ pub fn write(dom: &Dom) -> Result<Vec<u8>, String> {
         c.u32(0);
         c.u32(shared.len() as u32);
         for &s in &shared {
-            // A SharedString an instance did not set is the empty string,
-            // whose MD5 is d41d8cd9...
-            const EMPTY: [u8; 16] = [
-                0xd4, 0x1d, 0x8c, 0xd9, 0x8f, 0x00, 0xb2, 0x04, 0xe9, 0x80, 0x09, 0x98, 0xec, 0xf8,
-                0x42, 0x7e,
-            ];
-            match dom.shared.get(s) {
-                Some((hash, text)) => {
-                    c.0.extend_from_slice(hash);
-                    c.string(text);
-                }
-                None => {
-                    c.0.extend_from_slice(&EMPTY);
-                    c.string(b"");
-                }
-            }
+            let (hash, text) = &dom.shared[s];
+            c.0.extend_from_slice(hash);
+            c.string(text);
         }
         chunk(&mut file, b"SSTR", &c.0);
     }
@@ -693,34 +671,18 @@ pub fn write(dom: &Dom) -> Result<Vec<u8>, String> {
         }
         chunk(&mut file, b"INST", &c.0);
     }
-    for (id, (class, list)) in classes.iter().enumerate() {
-        // Every instance of a class gives every property any of them has;
-        // one that has none gives the type's plain value.
-        let mut names: Vec<(&str, u8)> = Vec::new();
-        for &i in list {
-            for (name, v) in &dom.instances[i].props {
-                match names.iter().find(|(n, _)| n == name) {
-                    Some((_, t)) if *t != v.type_id() => {
-                        return Err(format!(
-                            "{class}.{name} holds values of two types in one file"
-                        ));
-                    }
-                    Some(_) => {}
-                    None => names.push((name, v.type_id())),
-                }
+    for (id, (_, list)) in classes.iter().enumerate() {
+        let props = &dom.instances[list[0]].props;
+        for (at, (name, v)) in props.iter().enumerate() {
+            if props[..at].iter().any(|(n, _)| n == name) {
+                continue;
             }
-        }
-        for (name, ty) in names {
-            let plain = Value::plain_for(name, ty);
+            let ty = v.type_id();
+            let same = |p: &&(String, Value)| p.0 == *name && p.1.type_id() == ty;
             let values: Vec<&Value> = list
                 .iter()
-                .map(|&i| {
-                    dom.instances[i]
-                        .props
-                        .iter()
-                        .find(|(n, _)| n == name)
-                        .map_or(&plain, |(_, v)| v)
-                })
+                .filter_map(|&i| dom.instances[i].props.iter().find(same))
+                .map(|(_, v)| v)
                 .collect();
             let mut c = Out::default();
             c.u32(id as u32);
@@ -959,55 +921,6 @@ fn write_values(
     }
 }
 
-/// The place with each property that holds both strings and shared strings
-/// across one class's instances given one of the two, the one more of them
-/// hold; `None` when none does.
-fn one_string_type(dom: &Dom) -> Option<Dom> {
-    use std::collections::HashMap;
-    let mut counts: HashMap<(&str, &str), (usize, usize)> = HashMap::new();
-    for inst in &dom.instances {
-        for (name, v) in &inst.props {
-            let c = counts.entry((&inst.class, name)).or_default();
-            match v {
-                Value::String(_) => c.0 += 1,
-                Value::SharedString(_) => c.1 += 1,
-                _ => {}
-            }
-        }
-    }
-    let mixed: HashMap<(String, String), bool> = counts
-        .into_iter()
-        .filter(|(_, (a, b))| *a > 0 && *b > 0)
-        .map(|((class, name), (a, b))| ((class.to_string(), name.to_string()), b > a))
-        .collect();
-    if mixed.is_empty() {
-        return None;
-    }
-    let mut out = dom.clone();
-    for i in 0..out.instances.len() {
-        let class = out.instances[i].class.clone();
-        for p in 0..out.instances[i].props.len() {
-            let name = out.instances[i].props[p].0.clone();
-            let Some(&shared) = mixed.get(&(class.clone(), name)) else {
-                continue;
-            };
-            let value = match &out.instances[i].props[p].1 {
-                Value::String(bytes) if shared => {
-                    // Hashed as rbx-dom hashes a shared string, the first 16
-                    // bytes of its BLAKE3, which Roblox reads from Rojo's files.
-                    let hash: [u8; 16] = crate::archive::blake3(bytes)[..16].try_into().unwrap();
-                    out.shared.push((hash, bytes.clone()));
-                    Value::SharedString(out.shared.len() - 1)
-                }
-                Value::SharedString(s) if !shared => Value::String(out.shared[*s].1.clone()),
-                _ => continue,
-            };
-            out.instances[i].props[p].1 = value;
-        }
-    }
-    Some(out)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1071,30 +984,56 @@ mod tests {
     }
 
     #[test]
-    fn one_property_one_string_type() {
-        // A 2019 world's Camera.Tags is a String, today's template's a
-        // SharedString: in one file, the one more of them hold.
+    fn each_instance_keeps_its_own_properties() {
+        // Models from Studios years apart, in one place: an old part that
+        // says nothing of `CanQuery` beside one that sets it, a mesh as
+        // `MeshId` beside `MeshContent`, `Tags` as a string and as a shared
+        // one. Roblox reads each with its own defaults, asked of 0.751 on
+        // 2026-12-24. One that gave `CanQuery` for the old part too would
+        // take its hits away, and Studio opens no file whose `MeshId` and
+        // `MeshContent` differ.
+        let link = |s: &str| Value::Content(crate::place::Content::Uri(s.into()));
         let mut dom = Dom::default();
-        for (name, shared) in [("A", false), ("B", true), ("C", true)] {
-            let mut cam = Instance::new("Camera", name);
-            let tags = if shared {
-                dom.shared.push(([0; 16], b"x".to_vec()));
-                Value::SharedString(dom.shared.len() - 1)
-            } else {
-                Value::String(b"y".to_vec())
-            };
-            cam.set("Tags", tags);
-            dom.add(cam, None);
+        dom.shared.push(([0; 16], b"Hero".to_vec()));
+        let sets = [
+            (
+                "Part",
+                "Old",
+                vec![("Tags", Value::String(b"Foe".to_vec()))],
+            ),
+            (
+                "Part",
+                "New",
+                vec![
+                    ("CanQuery", Value::Bool(true)),
+                    ("Tags", Value::SharedString(0)),
+                ],
+            ),
+            (
+                "MeshPart",
+                "OldMesh",
+                vec![("MeshId", Value::String(b"rbxassetid://1".to_vec()))],
+            ),
+            (
+                "MeshPart",
+                "NewMesh",
+                vec![("MeshContent", link("rbxassetid://2"))],
+            ),
+            ("Part", "Older", vec![("Tags", Value::String(Vec::new()))]),
+            ("Folder", "Empty", vec![]),
+        ];
+        for (class, name, props) in sets {
+            let mut i = Instance::new(class, name);
+            for (n, v) in props {
+                i.set(n, v);
+            }
+            dom.add(i, None);
         }
-        let back = Dom::read(&write(&dom).unwrap()).unwrap();
-        let tags: Vec<_> = back
-            .instances
-            .iter()
-            .map(|i| match i.get("Tags") {
-                Some(Value::SharedString(s)) => back.shared[*s].1.clone(),
-                _ => panic!("not one type"),
-            })
-            .collect();
-        assert_eq!(tags, [b"y".to_vec(), b"x".to_vec(), b"x".to_vec()]);
+        let back = Dom::read(&dom.write().unwrap()).unwrap();
+        assert_eq!(back.roots.len(), dom.roots.len());
+        for (&a, &b) in back.roots.iter().zip(&dom.roots) {
+            assert_eq!(back.instances[a].class, dom.instances[b].class);
+            assert_eq!(back.instances[a].props, dom.instances[b].props);
+        }
     }
 }

@@ -65,6 +65,54 @@ main.rivet:1:8: error[syntax]: this `(` is never closed
 
 A bracket left open, a word Rivet doesn't have, a string with no closing quote. The mark points at where reading stopped making sense, which may be a little before the real slip. `rivet fmt` and the editor's colours show where the text stops reading as you meant.
 
+The rest of the file is still checked, so one line that can't be read doesn't hide the mistakes in the others. What may only follow from that line isn't told.
+
+### what Luau or another language writes
+
+```rivet,fails
+let names = ["Ana", "Bo"]
+
+fn greet(asleep: bool) {
+    for i, name in names {
+        print("{i}. {name}")
+    }
+
+    if !asleep {
+        print("Good morning")
+    }
+}
+```
+
+```text
+main.rivet:4:9: error[syntax]: two names in a `for` go in `( )` in Rivet
+  4 |     for i, name in names {
+    |         ^^^^^^^
+   help: a list's items, each after its place: `for (i, name) in names.enumerate() {`; a map's keys and values: `for (i, name) in names {`
+main.rivet:8:8: error[syntax]: `!` before a value is `not` in Rivet
+  8 |     if !asleep {
+    |        ^
+   help: write `not asleep`
+```
+
+`!`, `&&`, `||`, `~=`, `#list`, `elseif`, `function`, `then` and `end`, `part:Destroy()`, `'text'` and a table's `{ }` each name what Rivet writes. Where there is only one way to write it, `rivet fix` does.
+
+### a word of Rivet's own as a name
+
+```rivet,fails
+struct Lamp {
+    on: bool = false
+}
+```
+
+```text
+main.rivet:2:5: error[syntax]: `on` is a word of Rivet's own, so nothing else can be named it
+  2 |     on: bool = false
+    |     ^^
+   help: choose another name, such as `is_on`
+```
+
+`on` starts a handler, so a field, a `let` or a function needs another name. The same goes for `type`, `match`, `in`, `use` and the rest of [Rivet's words](reference/README.md).
+
 ## `no-name`: a name that isn't there
 
 ```rivet,fails
@@ -175,9 +223,10 @@ fn open(now: number) -> Opening {
 ```
 
 ```text
-main.rivet:10:10: error[no-member]: () has no field `Rewarded`
+main.rivet:10:10: error[no-member]: a line that begins with `.` goes on with the line above it
   10 |         .Rewarded
      |          ^^^^^^^^
+    help: write `Opening.Rewarded`
 ```
 
 A line that starts with `.` goes on from the line before, so `.Rewarded` here reads as `print(ready).Rewarded`. `rivet fmt`, which the editor runs on every save, shows it by indenting the line as a continuation. Write the case in full, `Opening.Rewarded`, at the start of a line.
@@ -382,6 +431,25 @@ main.rivet:2:1: error[maybe-nil]: `found` may be nil (BasePart?), so it has no `
 ```
 
 Handle the `nil` first, or read through it with `?.`, which gives `nil` instead of stopping: `found?.Transparency`.
+
+### `??` is for a value that may be nil
+
+```rivet,fails
+on Players.entered |player| {
+    let body = player.Character ?? return
+    let humanoid = body.Humanoid ?? return
+    humanoid.WalkSpeed = 20
+}
+```
+
+```text
+main.rivet:3:20: error[maybe-nil]: `??` is for a value that may be nil, and this Humanoid never is
+  3 |     let humanoid = body.Humanoid ?? return
+    |                    ^^^^^^^^^^^^^
+   help: write `body.Humanoid`, with nothing after it
+```
+
+A character has a `Humanoid`, so there is nothing to handle. The same goes for `!` and `?.` after a value that is always there. `rivet fix` takes them out.
 
 ### a field read through `?.` can't be set
 
@@ -701,6 +769,43 @@ main.rivet:2:8: error[event]: this event never ends, and these lines can run mor
 
 Each call of `start_match` would add another handler, and none would ever be removed. Say what it ends with: `on RunService.Heartbeat until arena |dt|`, with an Instance or a `Lifetime` ([lifetimes and cleanup](guides/lifetimes.md)). A handler at the top level runs once, so it needs none.
 
+### an event used as a property
+
+```rivet,fails
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Parent: gui) {
+        TextButton(Text: "Buy", Activated: || print("bought"))
+    }
+}
+```
+
+```text
+main.rivet:5:33: error[event]: `Activated` is an event, not a property: `on` hears it
+  5 |         TextButton(Text: "Buy", Activated: || print("bought"))
+    |                                 ^^^^^^^^^
+   help: give it a name, `let button = TextButton(...)`, and on a line after that one `on button.Activated { print("bought") }`
+```
+
+An Instance is made with its properties; what happens to it is heard with `on`, which needs to know whose event it is. So the button gets a name first:
+
+```rivet,new
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Parent: gui) {
+        let button = TextButton(Text: "Buy")
+
+        on button.Activated {
+            print("bought")
+        }
+    }
+}
+```
+
+`on Activated { ... }` in the button's own block, `button.Activated.Connect(...)` and `await tween.Completed` say the same.
+
 ## `lifetime`: `until`, `defer` and `Lifetime`
 
 ```rivet,fails
@@ -820,6 +925,71 @@ main.rivet:14:26: error[again]: `step` can go back and run this again, and `math
 
 [`rivet.act`](guides/at-once.md) runs a `step` on the player's machine at once. When the server disagrees, it puts back what the step was given and runs the step again. Anything else it changed stays changed, and a clock, a random number or an Instance says something else the second time. So a step changes only its own thing, and reads the time from `at.now()`, a place from `at.place(thing)` and chance from a `Random` with a seed. What is done once, on the server, goes under `if at.server`.
 
+A map or a set comes in no set order: the same keys can come one way on the server and another way on the player's machine. A step may still go through one for what is the same in any order: each item by itself, a sum, the most or the least. Where the order matters, it is an error:
+
+```rivet,fails
+use rivet.act.{Nothing, Rules, Step, Thing}
+
+struct Near {
+    charge: int = 40
+    foes: [int: int] = [:]    -- each one's health
+}
+
+type Tower = Thing[Near, Nothing, Nothing, Nothing]
+type Now = Step[Near, Nothing, Nothing, Nothing, string]
+
+fn step(tower: Tower, at: Now) {
+    let near = tower.near
+
+    for (id, health) in near.foes {
+        let hit = math.min(near.charge, health)
+        near.foes[id] = health - hit
+        near.charge -= hit
+    }
+}
+
+let rules: Rules[Near, Nothing, Nothing, Nothing, string] = Rules(
+    near: Near(),
+    own: Nothing(),
+    kept: Nothing(),
+    hands: Nothing(),
+    step: step,
+)
+```
+
+```text
+main.rivet:14:25: error[again]: `step` can go back and run this again, and a map comes in no set order, so `tower.near.charge` may be another for each item
+  14 |     for (id, health) in near.foes {
+     |                         ^^^^^^^^^
+    help: put its keys in a list, `sort` it, and go through that
+```
+
+Whoever comes first takes the most. With the keys in a list that is sorted, that is the same one everywhere:
+
+```rivet
+struct Tower {
+    charge: int = 40
+    foes: [int: int] = [:]
+}
+
+fn shoot(tower: Tower) {
+    let ids: [int] = []
+
+    for (id, _) in tower.foes {
+        ids.push(id)
+    }
+
+    ids.sort(|a, b| a < b)
+
+    for id in ids {
+        let health = tower.foes[id] ?? continue
+        let hit = math.min(tower.charge, health)
+        tower.foes[id] = health - hit
+        tower.charge -= hit
+    }
+}
+```
+
 The error is told in the function that has the line, also when the step calls that function. A library of your own marks its function with [`@again`](../language.md#functions-that-run-again).
 
 ## `remote`: what a remote sends and takes
@@ -837,7 +1007,7 @@ main.rivet:1:18: error[remote]: a server remote's first value is the player who 
    help: `server remote fn buy(player: Player, ...)`
 ```
 
-Roblox says which player called, so the server always knows, and a client can't claim to be another player. A client calls `buy("sword")`, and the server's function takes `(player: Player, item: string)`. The same code covers what a remote can send: values a client can't fake into something else, and `@limit` on how often it may be called ([remotes](guides/remotes.md)). A remote gives back an Instance alone, `-> Part`, which its `await` waits for, and not in a list or a struct, where nothing would ([an Instance the player may not have yet](guides/remotes.md#an-instance-the-player-may-not-have-yet)).
+Roblox says which player called, so the server always knows, and a client can't claim to be another player. A client calls `buy("sword")`, and the server's function takes `(player: Player, item: string)`. The same code covers what a remote can send: values a client can't fake into something else, and `@limit` on how often it may be called ([remotes](guides/remotes.md)). A remote can give back an Instance by itself, `-> Part`: its `await` waits until the client has it. Inside a list or a struct nothing would wait for it, so that is an error ([an Instance the player may not have yet](guides/remotes.md#an-instance-the-player-may-not-have-yet)).
 
 ## `synced`: a synced var changed where it can't be
 
@@ -1317,7 +1487,7 @@ main.rivet:1:7: error[plugin]: `plugin` is there only in a Studio plugin
    help: a Studio plugin is a folder whose rivet.toml has `[plugin]`
 ```
 
-A Studio plugin is a folder whose rivet.toml has `[plugin]`. Only a plugin has `plugin`, `Selection` and Studio's other tools, and a plugin has no players, client or saves, so `client`, `saved struct` and remotes have nothing to do in one.
+A Studio plugin is a folder whose rivet.toml has `[plugin]`. Only a plugin has `plugin`, `Selection` and Studio's other tools. `PlaceSettings` is one of them: Roblox gives a game's script `nil` for it, so a game can't read its place's switches. A plugin has no players, client or saves, so `client`, `saved struct` and remotes have nothing to do in one.
 
 ## `files`: files, `use`, `pub` and packages
 
@@ -1409,6 +1579,7 @@ A warning marks code that checks but is likely a slip. It never stops a build, a
 | a value nothing keeps | a call that only gives back a value | keep it, or drop the call |
 | `Color3.new(255, 0, 0)` | `Color3.new` takes 0 to 1 | `Color3.fromRGB(255, 0, 0)` |
 | `TextLabel(Text: title)`, where `let title = announce("Round {round}")` changes something | a screen reads a value worked out once, so it won't follow what that value read; so does `label(announce(...))`, and a value given to a parameter that takes many | work the value out without changing anything, or set the property where it can follow what it reads |
+| `Part(Position: Vector3(x, 0, 0))` in a loop that sets `x` again before anything waits | each Part follows `x`, so all of them end at its last value | the `let` it shows, on the line before, which keeps the value as it is now |
 | `Moment.now() < (gift ?? Moment.now())` | `Moment.now()` read on both sides: on Roblox the two reads may differ or not | `let now = Moment.now()`, then `now < (gift ?? now)` |
 | a sort's function that is one `>=` or `<=` | it puts a tie both ways, so the sort turns tied items around | `>` or `<`, which `rivet fix` writes |
 | `"<b>{name}</b> won"` | a rich text tag in a string shows as written: a string's tags are plain text | a `Rich`: `let line: Rich = "..."`, `fn line() -> Rich`, or a label's `Text` with `RichText: true` |

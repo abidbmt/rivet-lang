@@ -5,6 +5,268 @@ Every change to how Rivet code looks, newest first: what was written before, wha
 
 ## 24 December 2026
 
+### Rows stay in their list's order
+
+A list that went from Ana, Bo, Cy to Cy, Ana, Bo kept its three rows, and kept them where they were: a leaderboard could show 4, 1, 2, 3. A line an `if` made again came back last. Now every child of a `UIListLayout` or `UIGridLayout` stays in the order written, with no change to your code. Rivet gives them their `LayoutOrder`; where you give one yourself, the order is yours. [Lists and choices](guides/screens.md#lists-and-choices-for-if-and-match-in-the-tree)
+
+```rivet,before
+struct Score {
+    name: string
+    coins: int
+}
+
+fn board(scores: [Score]) -> Frame {
+    Frame() {
+        UIListLayout()
+
+        for (i, score) in scores.enumerate() {
+            TextLabel(Text: "{i}. {score.name}", LayoutOrder: i)
+        }
+
+        TextLabel(Text: "Play a round to get on the board", LayoutOrder: 1_000)
+    }
+}
+```
+
+```rivet,new
+struct Score {
+    name: string
+    coins: int
+}
+
+fn board(scores: [Score]) -> Frame {
+    Frame() {
+        UIListLayout()
+
+        for (i, score) in scores.enumerate() {
+            TextLabel(Text: "{i}. {score.name}")
+        }
+
+        TextLabel(Text: "Play a round to get on the board")
+    }
+}
+```
+
+### A list shows its children in the order written
+
+Roblox sorts what a `UIListLayout` or `UIGridLayout` lays out by name unless it is told otherwise, so every Frame came above every TextLabel, and ten of our games showed a title below its rows. `SortOrder` is `.LayoutOrder` now where the code says none; `SortOrder: .Name` sorts by name. [Lists and choices](guides/screens.md#lists-and-choices-for-if-and-match-in-the-tree)
+
+```rivet,before
+fn board() -> Frame {
+    Frame() {
+        UIListLayout(SortOrder: .LayoutOrder)  -- without it, the bar shows above the title
+        TextLabel(Text: "Best times")
+        Frame(Name: "Bar")
+    }
+}
+```
+
+```rivet,new
+fn board() -> Frame {
+    Frame() {
+        UIListLayout()
+        TextLabel(Text: "Best times")
+        Frame(Name: "Bar")
+    }
+}
+```
+
+### A loop's Instances that all follow one `var` warn
+
+A property follows a `var`, so when a loop sets it again before anything waits, every Instance the loop made moves to the last value. A map's walls, a sea and a river's water were each drawn in one place, and nothing said so. The warning shows the line that keeps the value. [Screens](guides/screens.md#properties-that-follow)
+
+```rivet,before
+fn sea() {
+    var x = 0
+
+    while x < 1024 {
+        Part(Name: "Sea", Position: Vector3(x, 0, 0), Anchored: true, Parent: workspace)
+        x += 64
+    }
+}
+```
+
+```rivet,new
+fn sea() {
+    var x = 0
+
+    while x < 1024 {
+        let position = Vector3(x, 0, 0)
+        Part(Name: "Sea", Position: position, Anchored: true, Parent: workspace)
+        x += 64
+    }
+}
+
+sea()
+```
+
+### A Roblox call that gives two values gives both
+
+`camera.WorldToViewportPoint` gives a place and whether it is on the screen, and it was `any`, so the second was lost, and taking both apart stopped in the game. It and nineteen more, such as `Players.GetUserThumbnailAsync` and `part.CanSetNetworkOwnership`, give a tuple now. [Types](../language.md#types)
+
+```rivet,before
+client {
+    let camera = workspace.CurrentCamera!
+    let point: Vector3 = camera.WorldToViewportPoint(Vector3(0, 5, 0))
+    print("{point.X}")
+}
+```
+
+```rivet,new
+client {
+    let camera = workspace.CurrentCamera!
+    let (point, on_screen) = camera.WorldToViewportPoint(Vector3(0, 5, 0))
+    print("{point.X} {on_screen}")
+}
+```
+
+### `rivet.act` sends one packet
+
+One `rules` serves both sides, and the server sends one `Packet`, which holds all it says. A game took a message apart into four values, passed each through its remote by hand, and named the types of its rules a second time. The setup below was 12 lines and is 10. [Acting at once](guides/at-once.md#the-two-sides)
+
+```rivet,before
+fn rules() -> Rules[Near, Nothing, Nothing, Hands, Sound] {
+    Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
+}
+
+client let screen = screen_of(rules(), Players.LocalPlayer!, |sound| {
+    match sound {
+        Swish(runner) => print("swish {runner}")
+    }
+})
+
+client remote fn show(packet: Packet, near: [Near], own: [Nothing], heard: [Sound]) {
+    screen.hear(packet, near, own, heard)
+}
+
+let runners = host(rules(), |player, packet, near, own, heard| show(player, packet, near, own, heard))
+```
+
+```rivet,new
+use rivet.act.{host, screen_of, Nothing, Packet, Press, Rules, Step, Thing}
+
+struct Near {
+    dashes: int = 0
+}
+
+struct Hands {
+    dash: Press = Press()
+}
+
+enum Sound {
+    Swish(runner: int)
+}
+
+fn step(runner: Thing[Near, Nothing, Nothing, Hands], at: Step[Near, Nothing, Nothing, Hands, Sound]) {
+    if runner.hands.dash.take() {
+        runner.near.dashes += 1
+        at.tell(.Swish(runner.id))
+    }
+}
+
+let rules = Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
+
+client let screen = screen_of(rules, Players.LocalPlayer!, |sound| {
+    match sound {
+        Swish(runner) => print("swish {runner}")
+    }
+})
+
+client remote fn show(packet: Packet[Near, Nothing, Sound]) {
+    screen.hear(packet)
+}
+
+let runners = host(rules, |player, packet| show(player, packet))
+```
+
+### Save at once, and know it worked
+
+A save is written once a minute, and a game couldn't ask for one or hear that it was written. So a death that is for good, or a prize, was told up to a minute before it was kept, and a server that stopped in that minute took it back. `await Soldier.save(player)` gives `true` once the store has it. [Saving at once](guides/saving.md#saving-at-once)
+
+```rivet,before
+saved struct Soldier {
+    dead: bool = false
+}
+
+fn fall(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+    soldier.dead = true
+    print("{player.Name} is dead, for good")
+}
+```
+
+```rivet,new
+saved struct Soldier {
+    dead: bool = false
+}
+
+fn fall(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+    soldier.dead = true
+
+    if await Soldier.save(player) {
+        print("{player.Name} is dead, for good")
+    }
+}
+```
+
+### A save that doesn't load is never a new player's
+
+When the data store failed as a player joined, `Soldier.of(player)` gave them a fresh soldier that was never saved, and the game couldn't tell. Now it stays `nil` while Rivet keeps asking, and after a minute the player is asked to join again. A game that wants to tell them itself hears `not_loaded`, and keeps them. In a test, `outage` makes the store fail. [When a save doesn't load](guides/saving.md#when-a-save-doesnt-load)
+
+```rivet,new
+saved struct Soldier {
+    kills: int = 0
+}
+
+on Soldier.not_loaded |player, why| {
+    print("{player.Name} waits for their soldier: {why}")
+}
+
+test("a soldier is there after an outage") {
+    let ana = await join("Ana")
+    Soldier.of(ana)!.kills = 3
+    await leave(ana)
+    outage(seconds: 30)
+    let back = await join("Ana")
+    expect(Soldier.of(back) == nil)
+    await task.wait(45)
+    expect(Soldier.of(back)!.kills == 3)
+}
+```
+
+### A `let` that holds a function is on both sides
+
+As one of plain values is. A name with a function in it was the server's alone, so a client had to make its own. What the function uses is checked on each side that reads the name. [Server and client](../language.md#server-and-client)
+
+```rivet,before
+struct Rule {
+    reach: number
+    fits: fn(number) -> bool
+}
+
+fn rule() -> Rule {
+    Rule(reach: 12, fits: |far| far < 12)
+}
+
+client {
+    print("{rule().fits(4)}")
+}
+```
+
+```rivet,new
+struct Rule {
+    reach: number
+    fits: fn(number) -> bool
+}
+
+let rule = Rule(reach: 12, fits: |far| far < 12)
+
+client {
+    print("{rule.fits(4)}")
+}
+```
+
 ### A client remote waits for the Instance it is sent
 
 A part sent the moment it was made arrived as `nil`, though its type said `Part`. Now the function runs once it is there, for 10 seconds, and nothing in a game changes. `Model?` runs at once. A list of Instances can't be given back by a remote or held by a `synced var`, since nothing would wait for them. [Remotes](guides/remotes.md#an-instance-the-player-may-not-have-yet)
@@ -116,6 +378,8 @@ fn step(
     }
 }
 ```
+
+A step that goes through a map or a set is an error too where the order matters, as when the first one it comes to takes the most: the same keys come in another order on each side. [What to write](errors.md#again-a-function-that-runs-again-which-keeps-or-reads-what-doesnt-go-back)
 
 A library of your own says the same with two marks: [`@again` and `@once`](../language.md#functions-that-run-again).
 

@@ -175,13 +175,15 @@ pub fn call_waits(p: &Program, waits: &Waits, e: TExprId) -> bool {
         TExprKind::EventWait(..) => true,
         // `await Hoard.trade(a, b, ...)` waits until both saves are written.
         TExprKind::SavedTrade(..) => true,
+        // `await Hoard.save(player)` waits until the store has it.
+        TExprKind::SavedSave(..) => true,
         // A test player's join waits for their saves to load, a leave for
         // them to be written.
         TExprKind::Play(Play::Join | Play::Leave, _) => true,
         // A test player's call of a remote that gives back a value waits
         // for it.
         TExprKind::Play(Play::Call(f), _) => p.fns[*f as usize].ret != crate::types::UNIT,
-        TExprKind::Play(Play::Last(_) | Play::Input(..) | Play::Crash, _) => false,
+        TExprKind::Play(Play::Last(_) | Play::Input(..) | Play::Crash | Play::Outage, _) => false,
         gives_kinds!() | asks_kinds!() => false,
         TExprKind::NewMap(_)
         | TExprKind::NewSet(_)
@@ -454,7 +456,7 @@ impl Check<'_> {
                         x.span,
                         "a function value can't wait: it may run where nothing can",
                     )
-                    .help("write a named `fn`, or wait outside the `|...|`"),
+                    .help("lines that run on their own go in `spawn { ... }`, which can wait; else write a named `fn`, or wait outside the `|...|`"),
                 );
             } else if self.defer {
                 self.diags
@@ -505,7 +507,7 @@ impl Check<'_> {
                 )
             } else if in_closure {
                 d.help(
-                    "a function value can't wait: write a named `fn`, or wait outside the `|...|`",
+                    "a function value can't wait: lines that run on their own go in `spawn { ... }`, which can; else write a named `fn`, or wait outside the `|...|`",
                 )
             } else if self.defer {
                 Diagnostic::new(x.span, DEFER_WAITS).help(DEFER_WAITS_HELP)

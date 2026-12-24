@@ -20,6 +20,10 @@ client var crouched = false
 -- What plays instead of the player's own keys, in a test or a film.
 pub client var played: (fn(Hands, number))? = nil
 
+-- Whether the player watches a death again: their hands are off their soldier, and what goes on now is
+-- neither seen nor heard.
+pub client var away = false
+
 -- The soldier the view belongs to now.
 client var mine = 0
 client var down = false
@@ -31,20 +35,11 @@ pub client var held = Hold()
 -- Where the gun is, against no wobble of the camera's own: the bullets leave along it.
 pub client var gun = CFrame()
 
--- The soldier before the last step, how much of a step ran early for a press, and how far a correction
--- moved the soldier, which the view takes back little by little.
+-- The soldier before the last step, and how far a correction moved them, which the view takes back little by
+-- little.
 client var before = Near()
 client var held_before = Hold()
-client var early = 0.0
 client var shift = Vector3.zero
-
--- A press is answered in the next frame drawn: the step due next runs now, and the frames after it wait.
-pub client fn at_once() {
-    if early == 0 {
-        early += 1 - screen.left
-        screen.left = 1
-    }
-}
 
 -- The mouse turns by the same share of the picture on the sight as at the hip.
 client fn turn(by: Vector2) {
@@ -68,6 +63,17 @@ client fn ask() {
         return
     }
 
+    if away {
+        hands.ahead = 0
+        hands.side = 0
+        hands.lean = 0
+        hands.run = false
+        hands.aim = false
+        hands.trigger = false
+        hands.look = false
+        return
+    }
+
     hands.ahead = walk.Y
     hands.side = walk.X
     hands.lean = Keys.lean.GetState()
@@ -86,10 +92,6 @@ client fn ask() {
 
 -- After them: the soldier as they are at this very moment, and the camera at their eye.
 pub client fn draw(dt: number) {
-    -- A step that ran early is made up for in the frames after, half a frame's time at the most in each.
-    let back = math.clamp(screen.left + dt * RATE / 2, 0, early)
-    early -= back
-    screen.left -= back
     shift *= math.exp(-12 * dt)
     let man = screen.own() ?? return
 
@@ -103,7 +105,9 @@ pub client fn draw(dt: number) {
     }
 
     down = fallen(man.near)
-    let since = screen.left - early
+
+    -- Below zero when a press ran the step early: it is still on its way there.
+    let since = screen.left
     let hands = screen.hands
     shown = if since < 0 { before.copy() } else { man.near.copy() }
     let more = (if since < 0 { 1 + since } else { since }) / RATE
@@ -154,36 +158,50 @@ client {
     }
 
     on UserInputService.InputChanged |input| {
-        if input.UserInputType == .MouseMovement {
+        if input.UserInputType == .MouseMovement and not away {
             turn(Vector2(input.Delta.X, input.Delta.Y) * numbers.looking.mouse)
         }
     }
 
     on Keys.crouch.Pressed {
-        crouched = not crouched
+        if not away {
+            crouched = not crouched
+        }
     }
 
     on Keys.climb.Pressed {
+        if away {
+            return
+        }
+
         screen.hands.climb.press()
-        at_once()
         pressed()
     }
 
     on Keys.fire.Pressed {
+        if away {
+            return
+        }
+
         -- Whoever clicks plays: a script that a stray key started stops.
         played = nil
         screen.hands.fire.press()
-        at_once()
         pressed()
     }
 
     on Keys.switch.Pressed {
+        if away {
+            return
+        }
+
         screen.hands.switch.press()
-        at_once()
     }
 
     on Keys.reload.Pressed {
+        if away {
+            return
+        }
+
         screen.hands.reload.press()
-        at_once()
     }
 }

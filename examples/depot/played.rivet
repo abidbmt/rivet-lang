@@ -1,0 +1,66 @@
+use map.{base_of}
+use units.{Unit, everyone}
+use play.{command, Seat}
+
+-- The game as a player has it, on a server of its own.
+
+test("a player commands a side, and its men start in the next step") {
+    let ana = await join("Ana")
+    expect(Seat.of(ana)!.side == 1)
+    await task.wait(0.5)
+    expect(Unit.len() == 1200)
+    let men: [int] = []
+
+    for unit in Unit {
+        if unit.side == 1 and men.len() < 100 {
+            men.push(unit.id)
+        }
+    }
+
+    command(ana, men, .Walk(base_of(1) + Vector3(0, 0, 150)), false)
+    await task.wait(0.15)
+    expect(men.filter(|id| everyone[id]!.speed.Magnitude > 5).len() > 50)
+}
+
+test("nobody commands the other side's men, or sends any into a wall") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    expect(Seat.of(bo)!.side == 2)
+    await task.wait(0.5)
+    let man = everyone[1]!
+    expect(man.side == 1)
+    command(bo, [1], .Walk(base_of(2)), false)
+    command(ana, [1], .Walk(Vector3(252, 0, 20)), false)
+    expect(man.task == nil)
+}
+
+test("a battle goes on by itself for half a minute, watched by one who came late") {
+    await join("Ana")
+    await task.wait(10)
+    await join("Bo")
+    await task.wait(20)
+    expect(Unit.len() > 0)
+}
+
+test("a player picks everybody and sends them, with the keys") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    press(ana, .G)
+    await task.wait(0.2)
+    press(ana, .MouseRightButton)
+    await task.wait(0.5)
+    var walk = 0
+
+    for unit in Unit {
+        if unit.side == 1 and unit.task != nil {
+            walk += 1
+        }
+    }
+
+    expect(walk == 600)
+    hold(ana, .MouseLeftButton)
+    await task.wait(0.2)
+    release(ana, .MouseLeftButton)
+    press(ana, .H)
+    await task.wait(0.5)
+}

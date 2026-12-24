@@ -3,7 +3,7 @@ use arena.{screen, shows}
 use blade.{blade, blow_of, touches, way_of}
 use fighter.{Fighter, Near, Noise, ahead_of, kind_of, turned, yaw_to}
 use kinds.{KINDS}
-use numbers.{METRE, PARRY, RAISE_NEAR, SIGN_NEAR}
+use numbers.{METRE, RAISE_NEAR, SIGN_NEAR}
 use rivet.act.{RATE}
 use walk.{facing}
 
@@ -330,7 +330,7 @@ client fn watch(dt: number) {
             seen.touched += 1
             seen.warned = math.min(seen.warned, clock - (signs[foe.id]?.at ?? 0))
 
-            if me.near.doing == .Guard and me.own().fresh and me.near.since.age() < PARRY and math.abs(turned(me.near.yaw, yaw_to(place.Position - at))) < 1.2 {
+            if me.near.doing == .Guard and me.own().fresh and me.near.since.age() < kind_of(me.near).parry and math.abs(turned(me.near.yaw, yaw_to(place.Position - at))) < 1.2 {
                 seen.in_time += 1
             }
         }

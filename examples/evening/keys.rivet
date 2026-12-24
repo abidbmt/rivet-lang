@@ -1,0 +1,42 @@
+pub client input struct Keys {
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    walk: Vector2
+
+    @keys((.Q, .E), (.DPadLeft, .DPadRight), touch: nil)
+    lean: number
+
+    -- On the sight it holds the breath.
+    @keys(.LeftShift, .ButtonL3, touch: "Run")
+    run: bool
+
+    @keys(.C, .ButtonB, touch: "Crouch")
+    crouch: bool
+
+    @keys(.Space, .ButtonA, touch: "Climb")
+    climb: bool
+
+    @keys(.MouseRightButton, .ButtonL2, touch: "Aim")
+    aim: bool
+
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Fire")
+    fire: bool
+
+    @keys(.R, .ButtonX, touch: "Reload")
+    reload: bool
+
+    @keys(.V, .ButtonY, touch: "Single")
+    switch: bool
+
+    -- For what lies near: a medic's work, and the truck's step.
+    @keys(.F, .DPadUp, touch: "Help")
+    hand: bool
+
+    @keys(.G, .DPadDown, touch: "Carry")
+    shoulder: bool
+
+    @keys(.M, .ButtonSelect, touch: "Map")
+    map: bool
+}
+
+-- Whether the player reads the map: then the mouse is for the map, and the gun stays down.
+pub client var reading = false

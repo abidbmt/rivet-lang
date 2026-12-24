@@ -1,0 +1,122 @@
+-- One block of the ground while the ways through it are worked out: what is closed, and how far each of
+-- its squares is from where the walk goes.
+
+pub let SIDE = 16               -- squares across a block
+pub let RIM = SIDE + 2          -- and one more on each side
+pub let FAR = 1e6               -- as far as nowhere
+pub let TURNS = 240             -- directions a square can name
+let BESIDE = [1, -1, RIM, -RIM]
+
+pub struct Slate {
+    shut: buffer
+    far: buffer
+    queue: [int] = []
+
+    fn blank() -> Slate {
+        Slate(shut: buffer.create(RIM * RIM), far: buffer.create(RIM * RIM * 4))
+    }
+
+    -- Closed all round, nothing reached.
+    fn wipe(self) {
+        buffer.fill(self.shut, 0, 1)
+
+        for i in 0..RIM * RIM - 1 {
+            buffer.writef32(self.far, i * 4, FAR)
+        }
+    }
+
+    fn far_of(self, square: int) -> number {
+        buffer.readf32(self.far, square * 4)
+    }
+
+    fn put(self, square: int, value: number) {
+        if value < self.far_of(square) {
+            buffer.writef32(self.far, square * 4, value)
+            self.queue.push(square)
+        }
+    }
+
+    -- Spreads from the squares already put until every open one has its distance: as the crow flies, not
+    -- along the squares, so that men don't walk in stairs.
+    fn spread(self) {
+        let far = self.far
+        let shut = self.shut
+        let queue = self.queue
+        var at = 1
+
+        while at <= queue.len() {
+            let from = queue[at]
+            at += 1
+
+            for step in BESIDE {
+                let square = from + step
+
+                if square < 0 or square >= RIM * RIM or buffer.readu8(shut, square) != 0 {
+                    continue
+                }
+
+                let across = math.min(buffer.readf32(far, square * 4 - 4), buffer.readf32(far, square * 4 + 4))
+                let down = math.min(buffer.readf32(far, (square - RIM) * 4), buffer.readf32(far, (square + RIM) * 4))
+                let apart = across - down
+
+                let value = if math.abs(apart) >= 1 {
+                    math.min(across, down) + 1
+                } else {
+                    (across + down + math.sqrt(2 - apart * apart)) / 2
+                }
+
+                if value < buffer.readf32(far, square * 4) - 0.01 {
+                    buffer.writef32(far, square * 4, value)
+                    queue.push(square)
+                }
+            }
+        }
+
+        queue.clear()
+    }
+
+    -- The heading that brings a square nearer fastest: 1 to TURNS, or 0 when nothing does.
+    fn downhill(self, square: int) -> int {
+        let here = self.far_of(square)
+        var x = 0.0
+        var z = 0.0
+
+        if here < FAR {
+            let east = self.far_of(square + 1)
+            let west = self.far_of(square - 1)
+            let south = self.far_of(square + RIM)
+            let north = self.far_of(square - RIM)
+            x = math.max(here - east, here - west, 0)
+            z = math.max(here - south, here - north, 0)
+
+            if west < east {
+                x = -x
+            }
+
+            if north < south {
+                z = -z
+            }
+        } else {
+            -- Pushed onto a square it can't walk on: out, to the nearest one it can.
+            var best = FAR
+
+            for dz in -1..1 {
+                for dx in -1..1 {
+                    let near = self.far_of(square + dz * RIM + dx)
+
+                    if near < best {
+                        best = near
+                        x = dx
+                        z = dz
+                    }
+                }
+            }
+        }
+
+        if x == 0 and z == 0 {
+            return 0
+        }
+
+        math.round(math.atan2(z, x) / (2 * math.pi) * TURNS) % TURNS + 1
+    }
+}

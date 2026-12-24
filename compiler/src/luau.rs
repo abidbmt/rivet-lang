@@ -707,11 +707,13 @@ fn write_with(
         row_each: None,
         row: None,
         patch_rows: false,
+        order_rows: false,
         spilled: spill.inner.keys().copied().collect(),
         regions: Vec::new(),
         lets: Vec::new(),
         tables,
         testing,
+        marked: HashSet::new(),
         voices: false,
         story,
         play: tests.is_some_and(|r| r.on_roblox),
@@ -720,7 +722,7 @@ fn write_with(
             .map(|_| crate::debug::scopes(program)),
         stops: Vec::new(),
         covered: HashSet::new(),
-        many_ret: false,
+        gives: crate::types::UNIT,
         analysis: std::cell::OnceCell::new(),
         fresh: HashSet::new(),
         rows: HashMap::new(),
@@ -808,6 +810,27 @@ fn write_with(
         if !program.benches.is_empty() {
             w.lines(crate::runtime::BENCH_ONCE);
         }
+    }
+    // The tests that can end without checking anything: what each says of
+    // it, after its function in the tests' list.
+    let mut unsure: HashMap<&str, String> = HashMap::new();
+    if testing || w.play {
+        for s in &body.stmts {
+            if let TStmt::Fn { f, .. } = s
+                && !program.benches.contains(f)
+                && let Some(name) = &program.fns[*f as usize].test
+                && let Some(checks) = unsure_checks(program, &program.fns[*f as usize].body)
+            {
+                let first = checks.iter().map(|&e| program.expr(e).span);
+                let first = first.min_by_key(|s| s.start).unwrap();
+                let at = w.place_of(first);
+                unsure.insert(name, format!(", false, {at}, rivet_checked"));
+                w.marked.extend(checks);
+            }
+        }
+    }
+    if !unsure.is_empty() {
+        w.line("local rivet_checked = { false }");
     }
     for s in services(program, &used) {
         w.line(&format!("local {s} = game:GetService(\"{s}\")"));
@@ -1058,16 +1081,19 @@ fn write_with(
     let mut mirrored: Vec<StructId> = Vec::new();
     let mut keyed_rows = false;
     let mut patch_rows = false;
+    let mut order_rows = false;
     for &e in &used {
         match &program.expr(e).kind {
             TExprKind::Remake {
                 shows,
                 keyed: true,
                 fields,
+                order,
                 ..
             } if !shows.is_empty() => {
                 keyed_rows = true;
                 patch_rows |= !fields.is_empty();
+                order_rows |= order.is_some();
                 followed.extend(shows.iter().copied())
             }
             TExprKind::Follow(shows, _)
@@ -1090,6 +1116,7 @@ fn write_with(
         .iter()
         .any(|&i| matches!(program.shows[i as usize], ShowKey::Clock));
     w.patch_rows = patch_rows;
+    w.order_rows = order_rows;
     // A followed `var` of a function or block has a set of its own; the
     // top level's are in `rivet_shows`, made once.
     let top: HashSet<LocalId> = program
@@ -1242,7 +1269,7 @@ fn write_with(
             w.lines(crate::runtime::GIVEN);
         }
         if keyed_rows {
-            w.lines(&crate::runtime::rows(patch_rows));
+            w.lines(&crate::runtime::rows(patch_rows, order_rows));
         }
         w.plan_ticks(&body);
         if !w.tick_order.is_empty() {
@@ -1715,7 +1742,8 @@ fn write_with(
             if bench {
                 w.line(&format!("{{{n}, {f}, true}},"));
             } else {
-                w.line(&format!("{{{n}, {f}}},"));
+                let checks = unsure.get(name).map_or("", |s| s.as_str());
+                w.line(&format!("{{{n}, {f}{checks}}},"));
             }
         }
         w.indent -= 1;
@@ -1815,7 +1843,8 @@ fn write_with(
         for (name, f) in tests {
             let mut n = String::new();
             string(&mut n, name);
-            w.line(&format!("{{{n}, {f}}},"));
+            let checks = unsure.get(name).map_or("", |s| s.as_str());
+            w.line(&format!("{{{n}, {f}{checks}}},"));
         }
         w.indent -= 1;
         w.line("}");
@@ -2192,6 +2221,55 @@ fn saves_set(p: &Program, kept: &[bool]) -> bool {
         .iter()
         .zip(kept)
         .any(|(s, &k)| k && s.fields.iter().any(|(_, ty, _)| has(p, *ty)))
+}
+
+/// The `expect`s of a test that can end without running one: none of them
+/// is a line of the test's own that every way through it reaches, as when it
+/// may `return` first or holds them all in an `if`. Nothing for a test that
+/// always checks something, or that holds no `expect`: that one checks that
+/// nothing stops.
+fn unsure_checks(p: &Program, body: &Block) -> Option<Vec<TExprId>> {
+    let is = |e: TExprId| {
+        matches!(
+            p.expr(e).kind,
+            TExprKind::Builtin(Builtin::Expect | Builtin::ExpectCmp(_), _)
+        )
+    };
+    let mut checks = Vec::new();
+    p.each_expr_in_block(body, &mut |e| {
+        if is(e) {
+            checks.push(e);
+        }
+    });
+    let leaves = std::cell::Cell::new(false);
+    let mut look = |e: TExprId| {
+        if matches!(
+            p.expr(e).kind,
+            TExprKind::Return(_) | TExprKind::Try(_) | TExprKind::TryCall(_)
+        ) {
+            leaves.set(true);
+        }
+    };
+    for s in &body.stmts {
+        p.each_expr_in_stmt(s, &mut look);
+        if leaves.get() {
+            break;
+        }
+        if let TStmt::Expr { expr, .. } = s
+            && is(*expr)
+        {
+            return None;
+        }
+    }
+    if let Some(e) = body.tail
+        && is(e)
+    {
+        p.each_expr(e, &mut look);
+        if !leaves.get() {
+            return None;
+        }
+    }
+    (!checks.is_empty()).then_some(checks)
 }
 
 /// Whether the program needs Roblox to run: an Instance, a service, an
@@ -3081,7 +3159,9 @@ fn uses_roblox(p: &Program) -> bool {
         | TExprKind::FireAll(..)
         | TExprKind::SavedOf(..)
         | TExprKind::SavedTrade(..)
+        | TExprKind::SavedSave(..)
         | TExprKind::SavedLoaded(_)
+        | TExprKind::SavedNotLoaded(_)
         | TExprKind::AsTag(..)
         | TExprKind::AsKids(..)
         | TExprKind::AsKidsSure(..)
@@ -3541,6 +3621,9 @@ struct Writer<'a> {
     /// Some kept rows on this side set a field's properties again by
     /// themselves (`rivet_field`), told the item and field that changed.
     patch_rows: bool,
+    /// Some kept rows on this side are laid out by a list, which shows them
+    /// by `LayoutOrder`.
+    order_rows: bool,
     /// Locals kept in a table of their function's, which are
     /// set, not declared.
     spilled: HashSet<LocalId>,
@@ -3552,6 +3635,9 @@ struct Writer<'a> {
     tables: HashMap<usize, String>,
     /// Writing the tests' module, which runs off Roblox.
     testing: bool,
+    /// Each `expect` that says it ran, of the tests that can end without
+    /// one (`unsure_checks`).
+    marked: HashSet<TExprId>,
     /// This side reads an asset struct's sound, so `Play` and `Stop` on a
     /// `Sound` go through `rivet_sound_play` and `rivet_sound_stop`
     /// (`runtime::VOICES`).
@@ -3571,8 +3657,8 @@ struct Writer<'a> {
     /// `math.floor` calls and sums of them inside a sum being written,
     /// which that sum's one test covers (`whole_chain`).
     covered: HashSet<TExprId>,
-    /// The function being written gives back a tuple, as several values.
-    many_ret: bool,
+    /// What the function being written gives back: a tuple as several values.
+    gives: crate::types::TypeId,
     /// The functions written `@native` (`native_fns`).
     native: HashSet<FnId>,
     /// The bounds of each struct's int field whose every value the program
@@ -7088,10 +7174,9 @@ impl Writer<'_> {
                     .map(|w| w.sums.clone())
                     .unwrap_or_default();
                 self.covered.extend(sums.iter().copied());
-                let many = gives_many(self.p, func.ret);
-                let outer = std::mem::replace(&mut self.many_ret, many);
+                let outer = std::mem::replace(&mut self.gives, func.ret);
                 self.fn_block(&func.body, &tail);
-                self.many_ret = outer;
+                self.gives = outer;
                 for c in &sums {
                     self.covered.remove(c);
                 }
@@ -8282,13 +8367,18 @@ impl Writer<'_> {
         let TExprKind::Closure { body, .. } = &x.kind else {
             unreachable!("a function value")
         };
-        let (gives, many) = match self.p.types.get(x.ty) {
-            Ty::Fn(_, r) => (*r != crate::types::UNIT, gives_many(self.p, *r)),
-            _ => (false, false),
+        let gives = match self.p.types.get(x.ty) {
+            Ty::Fn(_, r) => *r,
+            _ => crate::types::UNIT,
         };
-        let outer = std::mem::replace(&mut self.many_ret, many);
-        self.fn_block(body, if gives { &Tail::Return } else { &Tail::Discard });
-        self.many_ret = outer;
+        let outer = std::mem::replace(&mut self.gives, gives);
+        let tail = if gives == crate::types::UNIT {
+            Tail::Discard
+        } else {
+            Tail::Return
+        };
+        self.fn_block(body, &tail);
+        self.gives = outer;
         self.indent -= 1;
         self.line("end");
     }
@@ -9087,6 +9177,7 @@ impl Writer<'_> {
                 body,
                 keyed,
                 fields,
+                order,
             } => {
                 let (owner, body) = (*owner, *body);
                 let TExprKind::Closure { body: b, .. } = &self.p.expr(body).kind else {
@@ -9148,6 +9239,11 @@ impl Writer<'_> {
                     let f = self.value(body);
                     self.row_each = None;
                     if rows {
+                        let order = match order {
+                            _ if !self.order_rows => String::new(),
+                            Some(n) => format!("{}, ", self.value(*n).text),
+                            None => "nil, ".to_string(),
+                        };
                         // The fields a row sets again by itself; a field kept
                         // in several slots is not one key of the item.
                         let fields: Vec<String> = match b.stmts.as_slice() {
@@ -9170,7 +9266,7 @@ impl Writer<'_> {
                             format!("{{ {} }}, ", named.join(", "))
                         };
                         self.line(&format!(
-                            "rivet_rows({}, {}, {}, \"{}\", {fields}{})",
+                            "rivet_rows({}, {}, {}, \"{}\", {order}{fields}{})",
                             o.text,
                             f.text,
                             listed.is_some(),
@@ -9230,6 +9326,9 @@ impl Writer<'_> {
                 let at = self.place_of(x.span);
                 let what = self.source_of(x.span);
                 let v = self.value(args[0]);
+                if self.marked.contains(&e) {
+                    self.line("rivet_checked[1] = true");
+                }
                 self.line(&format!(
                     "if not {} then rivet_expect({at}, {what}) end",
                     v.at(P_UNARY)
@@ -9259,6 +9358,9 @@ impl Writer<'_> {
                     let (sym, _) = op_info(op);
                     format!("{l} {sym} {r}")
                 };
+                if self.marked.contains(&e) {
+                    self.line("rivet_checked[1] = true");
+                }
                 self.line(&format!(
                     "if not ({test}) then rivet_expect({at}, {what}, {l}, {r}, \"{a}\", \"{b}\") end"
                 ));
@@ -10189,7 +10291,16 @@ impl Writer<'_> {
         self.line("do");
         self.indent += 1;
         let lv = self.value(list);
-        let l = self.held(list, lv);
+        let mut l = self.held(list, lv);
+        // `names.retain(|names| ...)`: the loop reads the list by its name,
+        // which the item would hide.
+        if let Some((item, _)) = inline
+            && self.names[item as usize] == l
+        {
+            let whole = self.temp();
+            self.line(&format!("local {whole} = {l}"));
+            l = whole;
+        }
         let f = match inline {
             Some(_) => String::new(),
             None => {
@@ -10437,7 +10548,7 @@ impl Writer<'_> {
             .iter()
             .map(|l| l.map_or("_".to_string(), |l| self.typed_name(l)))
             .collect();
-        let v = self.spread(*value);
+        let v = self.spread(*value, arity);
         self.line(&format!("local {} = {v}", names.join(", ")));
         Some(k)
     }
@@ -10450,7 +10561,11 @@ impl Writer<'_> {
             return Val::atom(name.clone());
         }
         let before = self.lines;
+        // A block inside it writes lines of its own; what follows is the
+        // statement's again.
+        let line = self.at;
         let v = self.value_as_it_comes(e);
+        self.at = line;
         if self.lines != before && !self.needs_stmts(e) {
             self.surprises.insert(e);
         }
@@ -10483,9 +10598,10 @@ impl Writer<'_> {
         optional_tuple(self.p, ty)
     }
 
-    /// A tuple's values, as a list Luau gives back or puts in several
-    /// locals: `a, b`, or a call's own.
-    fn spread(&mut self, e: TExprId) -> String {
+    /// A tuple's `n` values, as a list Luau gives back or puts in several
+    /// locals: `a, b`, or a call's own. An `any` that holds a tuple holds
+    /// its table.
+    fn spread(&mut self, e: TExprId, n: usize) -> String {
         if self.is_many(e) {
             return self.value_raw(e).text;
         }
@@ -10498,10 +10614,6 @@ impl Writer<'_> {
                 .collect::<Vec<_>>()
                 .join(", ");
         }
-        let n = match self.p.types.get(self.p.expr(e).ty) {
-            Ty::Tuple(ts) => ts.len(),
-            _ => 1,
-        };
         let v = self.value(e);
         let t = if v.prec == P_ATOM && !v.text.contains('(') {
             v.text
@@ -10516,18 +10628,32 @@ impl Writer<'_> {
             .join(", ")
     }
 
+    /// The type a value given back is written by: its own, where the function
+    /// gives Luau's several values, and the function's for an `any`. Where it
+    /// gives one value, never a tuple.
+    fn given_back(&self, e: TExprId) -> crate::types::TypeId {
+        let own = self.p.expr(e).ty;
+        if !gives_many(self.p, self.gives) {
+            crate::types::ANY
+        } else if own == crate::types::ANY {
+            self.gives
+        } else {
+            own
+        }
+    }
+
     /// What a function gives back, after `return`: a tuple as its values,
     /// and an optional one as its values or one `nil`.
     fn returned(&mut self, e: TExprId) -> String {
-        let ty = self.p.expr(e).ty;
-        if self.many_ret && matches!(self.p.types.get(ty), Ty::Tuple(_)) {
-            return self.spread(e);
+        let own = self.p.expr(e).ty;
+        let ty = self.given_back(e);
+        if let Ty::Tuple(ts) = self.p.types.get(ty) {
+            return self.spread(e, ts.len());
         }
-        if self.many_ret
-            && let Some(k) = self.optional_tuple(ty)
-        {
-            // A call's values, or its one nil, go through as they come.
-            if is_call(self.p, e) {
+        if let Some(k) = self.optional_tuple(ty) {
+            // A call's values, or its one nil, go through as they come; one
+            // that gives an `any` gives a table.
+            if is_call(self.p, e) && own != crate::types::ANY {
                 return self.value_raw(e).text;
             }
             let v = self.value(e);
@@ -10550,10 +10676,10 @@ impl Writer<'_> {
     /// A held value given back after what is deferred runs, `return` and
     /// all: a tuple's from the table it is held in.
     fn returned_held(&self, r: &str, e: TExprId) -> String {
-        let ty = self.p.expr(e).ty;
+        let ty = self.given_back(e);
         match self.p.types.get(ty) {
-            Ty::Tuple(ts) if self.many_ret => format!("return {}", parts_of(r, ts.len())),
-            _ if self.many_ret && self.optional_tuple(ty).is_some() => format!(
+            Ty::Tuple(ts) => format!("return {}", parts_of(r, ts.len())),
+            _ if self.optional_tuple(ty).is_some() => format!(
                 "if {r} == nil then return nil end return {}",
                 parts_of(r, self.optional_tuple(ty).unwrap())
             ),
@@ -11507,6 +11633,7 @@ impl Writer<'_> {
                         "rivet_play.crash({})",
                         args.first().cloned().unwrap_or_else(|| "0".into())
                     ),
+                    Play::Outage => format!("rivet_play.outage({})", args[0]),
                     // Each action the key is bound to gets what that
                     // player's client would send for it. One the server
                     // hears nothing of goes to that client by its name.
@@ -11624,6 +11751,14 @@ impl Writer<'_> {
             }
             TExprKind::SavedLoaded(sid) => {
                 Val::atom(format!("{}.loaded", self.struct_names[*sid as usize]))
+            }
+            TExprKind::SavedNotLoaded(sid) => {
+                Val::atom(format!("{}.not_loaded", self.struct_names[*sid as usize]))
+            }
+            TExprKind::SavedSave(sid, player) => {
+                let v = self.value(*player);
+                let name = &self.struct_names[*sid as usize];
+                Val::atom(format!("{name}:save({})", v.text))
             }
             TExprKind::SavedMine(sid) => {
                 Val::atom(format!("{}.record", self.struct_names[*sid as usize]))

@@ -24,15 +24,17 @@ result-errors.rivet:37:5: error[match]: this `match` misses `Err`
   37 |     match check("x") {
      |     ^^^^^^^^^^^^^^^^^^
     help: add `Err(_) => ...`
-result-errors.rivet:43:5: error[maybe-nil]: `?.` reads through a value that may be nil, and this is int: write `.`
+result-errors.rivet:43:5: error[maybe-nil]: `?.` is for a value that may be nil, and this int never is
   43 |     x?.foo ?? 1
-     |     ^^^^^^
+     |     ^
+    help: write a plain `.` here, with no `?`
 result-errors.rivet:43:8: error[no-member]: int has no field `foo`
   43 |     x?.foo ?? 1
      |        ^^^
-result-errors.rivet:47:5: error[maybe-nil]: `!` goes after a value that may be nil, and this is int
+result-errors.rivet:47:5: error[maybe-nil]: `!` is for a value that may be nil, and this int never is
   47 |     x!
-     |     ^^
+     |     ^
+    help: write `x`, with no `!`
 result-errors.rivet:50:12: error[match]: two Result[string, Why] values are compared with `match`
   50 | let same = check("a") == check("b")
      |            ^^^^^^^^^^^^^^^^^^^^^^^^

@@ -1,0 +1,186 @@
+use aboard.{Aboard, eye, mine}
+use arena.{me, screen}
+use crew.{between}
+use ground.{my_ground}
+use keys.{Keys}
+use numbers.{METRE}
+use seats.{in_or_out, take_seat}
+use things.{Hands, Man, Seat, man_of, same_seat}
+use vehicle.{Place}
+
+-- What the player sees from his seat, through the gun's sight, on foot or from behind; and what his hands ask for.
+
+-- How much of the car's rocking the neck takes up.
+let STEADY = 0.5
+
+-- How far ahead of the turret the gunner's wish can be, in radians.
+let AHEAD = 1.2
+let HIGH = 1.62          -- the eye of a man on foot
+
+let WIDE = 70
+let SIGHT = 21           -- what the 2-pounder's telescope showed, in degrees
+
+pub client var behind = false
+
+-- Where the gunner wants the gun, as a share of the picture from its middle. `nil` when it is there, or for the others.
+pub client var wish: Vector2? = nil
+client var sighted = false
+
+-- Where the mouse has turned him: from north on foot, from the front of what he is in.
+client var yaw = 0.0
+client var pitch = 0.0
+client var sat: Seat? = nil
+client var chase = 0.0
+
+-- What drives instead of the player's own keys, in a test or a film.
+pub client var played: (fn(Hands))? = nil
+
+client fn heading_of(at: CFrame) -> number {
+    let ahead = at.LookVector
+    math.atan2(-ahead.X, -ahead.Z)
+}
+
+client fn ask() {
+    let hands = screen.hands
+    hands.place = sat?.place ?? 0
+
+    if let play = played {
+        play(hands)
+        return
+    }
+
+    hands.gas = Keys.gas.GetState()
+    hands.steer = Keys.steer.GetState()
+    hands.brake = Keys.brake.GetState()
+    hands.turn = yaw
+    hands.lift = pitch
+}
+
+-- In another seat, or out of one, he looks the way that seat does.
+client fn settle(man: Man) {
+    if same_seat(man.seat, sat) {
+        return
+    }
+
+    if man.seat == nil {
+        yaw = heading_of((workspace.CurrentCamera ?? return).CFrame)
+        pitch = 0
+    } else {
+        let (found, place, _) = mine() ?? return
+        yaw = if place.job == .Gunner { found.turn } else { 0 }
+        pitch = if place.job == .Gunner { found.lift } else { 0 }
+    }
+
+    behind = false
+    sighted = false
+    sat = man.seat
+}
+
+pub client fn look(dt: number) {
+    let camera = workspace.CurrentCamera ?? return
+    let mover = me() ?? return
+    let man = man_of(screen.near(mover)) ?? return
+    camera.CameraType = .Scriptable
+    wish = nil
+    settle(man)
+
+    if man.seat == nil {
+        let at = screen.place(mover) ?? return
+        camera.FieldOfView = WIDE
+        camera.CFrame = CFrame(at.Position + Vector3(0, HIGH * METRE, 0)) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)
+        return
+    }
+
+    let (found, place, man) = mine() ?? return
+
+    if place.job == .Gunner {
+        yaw = man.turn + math.clamp(between(man.turn, yaw), -AHEAD, AHEAD)
+        let turret = found.vehicle.turret ?? return
+        pitch = math.clamp(pitch, -math.rad(turret.down), math.rad(turret.up))
+    }
+
+    if behind {
+        from_behind(camera, found, dt)
+        return
+    }
+
+    chase = heading_of(found.at)
+
+    if place.job == .Gunner {
+        let sight = found.vehicle.turret?.sight ?? return
+        camera.FieldOfView = if sighted { SIGHT } else { WIDE }
+        camera.CFrame = found.gun() * CFrame(sight * METRE)
+        wish = wished(camera, between(man.turn, yaw), pitch - man.lift)
+        return
+    }
+
+    camera.FieldOfView = if sighted { SIGHT } else { WIDE }
+    camera.CFrame = from_seat(found, place, man)
+}
+
+client fn wished(camera: Camera, turn: number, lift: number) -> Vector2? {
+    if math.abs(turn) + math.abs(lift) < 0.004 {
+        return nil
+    }
+
+    let high = math.tan(math.rad(camera.FieldOfView) / 2) * 2
+    let size = camera.ViewportSize
+    let wide = high * size.X / math.max(size.Y, 1)
+    Vector2(math.clamp(-math.tan(turn) / wide, -0.49, 0.49), math.clamp(-math.tan(lift) / high, -0.49, 0.49))
+}
+
+client fn from_seat(found: Aboard, place: Place, man: Man) -> CFrame {
+    let level = CFrame.Angles(0, heading_of(found.at), 0)
+    let head = found.at.Rotation.Lerp(level, STEADY)
+    (head + eye(found, place, man)) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)
+}
+
+client fn from_behind(camera: Camera, found: Aboard, dt: number) {
+    chase += between(chase, heading_of(found.at)) * (1 - math.exp(-5 * dt))
+    let far = found.vehicle.hull.Z + 5
+    let round = CFrame(found.at.Position + Vector3(0, 1.4, 0) * METRE) * CFrame.Angles(0, chase + yaw, 0) * CFrame.Angles(pitch - 0.16, 0, 0)
+    let from = (round * CFrame(0, 0, far * METRE)).Position
+    let floor = (my_ground.earth(from.X / METRE, from.Z / METRE) + 0.5) * METRE
+    camera.FieldOfView = 65
+    camera.CFrame = round.Rotation + Vector3(from.X, math.max(from.Y, floor), from.Z)
+}
+
+client {
+    screen.read = |_| ask()
+
+    on UserInputService.InputChanged |input| {
+        if input.UserInputType == .MouseMovement {
+            let fine = if sighted { 0.06 } else { 0.2 }
+            yaw -= math.rad(input.Delta.X) * fine
+            pitch = math.clamp(pitch - math.rad(input.Delta.Y) * fine, -1.2, 1.2)
+        }
+    }
+
+    on Keys.view.Pressed {
+        behind = not behind
+    }
+
+    on Keys.sight.StateChanged |held| {
+        sighted = held
+    }
+
+    on Keys.back.Pressed {
+        screen.hands.back.press()
+    }
+
+    on Keys.seat.Pressed {
+        in_or_out()
+    }
+
+    on Keys.first.Pressed {
+        take_seat(1)
+    }
+
+    on Keys.second.Pressed {
+        take_seat(2)
+    }
+
+    on Keys.third.Pressed {
+        take_seat(3)
+    }
+}

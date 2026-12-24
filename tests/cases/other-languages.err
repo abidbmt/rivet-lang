@@ -1,0 +1,86 @@
+other-languages.rivet:6:5: error[syntax]: `!` before a value is `not` in Rivet
+  6 |     !open
+    |     ^
+   help: write `not open`
+other-languages.rivet:10:9: error[syntax]: two names in a `for` go in `( )` in Rivet
+  10 |     for i, name in names {
+     |         ^^^^^^^
+    help: a list's items, each after its place: `for (i, name) in names.enumerate() {`; a map's keys and values: `for (i, name) in names {`
+other-languages.rivet:16:9: error[syntax]: two names in a `for` go in `( )` in Rivet
+  16 |     for i, name in ipairs(names) {
+     |         ^^^^^^^
+    help: `for (i, name) in names.enumerate() {`
+other-languages.rivet:22:9: error[syntax]: a `for` that counts is written `for i in 1..3`
+  22 |     for i = 1, 3 {
+     |         ^^^^^^^^
+    help: `for i in 1..3 {`
+other-languages.rivet:28:9: error[syntax]: a `for` that counts is written `for i in 1..3`
+  28 |     for i = 1, 9, 2 {
+     |         ^^^^^^^^
+    help: a range counts up by 1; for other steps count with a `var` and `while`
+other-languages.rivet:34:29: error[syntax]: a function that sets a name has its line in `{ }`
+  34 |     let set = |n: int| left = n
+     |                             ^
+    help: `|n: int| { left = n }`
+other-languages.rivet:39:5: error[syntax]: `on` is a word of Rivet's own, so nothing else can be named it
+  39 |     on: bool = false
+     |     ^^
+    help: choose another name, such as `is_on`
+other-languages.rivet:42:10: error[syntax]: `type` is a word of Rivet's own, so nothing else can be named it
+  42 | fn named(type: string) {
+     |          ^^^^
+    help: choose another name, such as `kind`
+other-languages.rivet:47:16: error[syntax]: `{ }` holds lines of code in Rivet: a map is in `[ ]`
+  47 |     let goal = { Size: 3, Position: 4 }
+     |                ^
+    help: write `["Size": 3, "Position": 4]`
+other-languages.rivet:52:15: error[syntax]: `{ }` holds lines of code in Rivet: a list is in `[ ]`
+  52 |     let few = { 1, 2 }
+     |               ^
+    help: write `[1, 2]`
+other-languages.rivet:57:16: error[syntax]: `{}` is no value in Rivet: `{ }` holds lines of code
+  57 |     let none = {}
+     |                ^
+    help: an empty list is `[]`, and an empty map `[:]`, each with its type: `let names: [string] = []`
+other-languages.rivet:62:23: error[syntax]: `??` is followed by a value, or by `return`, `continue` or `break`, not by a block
+  62 |     let it = found ?? {
+     |                       ^
+    help: do the lines first: `if found == nil { ... }`, and then `let it = found ?? return`
+other-languages.rivet:71:11: error[syntax]: a value in a string has no format after it
+  71 |     "{time:.1} s"
+     |           ^
+    help: one decimal is `{string.format("%.1f", time)}`
+other-languages.rivet:75:7: error[syntax]: `&&` is `and` in Rivet
+  75 |     a && b
+     |       ^^
+other-languages.rivet:79:7: error[syntax]: `||` is `or` in Rivet
+  79 |     a || b
+     |       ^^
+other-languages.rivet:83:7: error[syntax]: `~=` is `!=` in Rivet
+  83 |     a ~= b
+     |       ^^
+other-languages.rivet:87:5: error[syntax]: how many a list holds is `list.len()` in Rivet
+  87 |     #names
+     |     ^^^^^^
+other-languages.rivet:91:10: error[syntax]: a block goes in `{ }` in Rivet, with no `then` and no `end`
+  91 |     if a then print(1) end
+     |          ^^^^
+    help: `if ready { start() }`
+other-languages.rivet:97:7: error[syntax]: `elseif` is `else if` in Rivet
+  97 |     } elseif b {
+     |       ^^^^^^
+other-languages.rivet:103:11: error[syntax]: a string is in `"` in Rivet, and shows a value in `{ }`
+  103 |     print('Ana')
+      |           ^^^^^
+other-languages.rivet:107:9: error[syntax]: a method is called with `.` in Rivet: `.Destroy(...)`
+  107 |     part:Destroy()
+      |         ^
+other-languages.rivet:110:1: error[syntax]: `local` is `let` in Rivet, or `var` for a name that changes
+  110 | local coins = 3
+      | ^^^^^
+other-languages.rivet:112:1: error[syntax]: `function` is `fn` in Rivet
+  112 | function late() {
+      | ^^^^^^^^
+other-languages.rivet:118:5: error[wrong-type]: expected int, and this is string
+  118 |     "three"
+      |     ^^^^^^^

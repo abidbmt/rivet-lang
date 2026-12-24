@@ -1,0 +1,146 @@
+use rivet.act.{Host, Screen, Packet}
+
+-- A network inside one program, both ways between a server's things and one player's screen, drawn from
+-- a seed: a way that takes so long, more by chance as the motion test had it, and messages lost in runs.
+struct Due {
+    at: number
+    order: int
+    run: fn()
+}
+
+-- What the other side gets is a copy, so neither sees the other's tables.
+pub fn apart(value: any) -> any {
+    let from = value as? [string: any] ?? return value
+
+    if table.isfrozen(from) or value is CFrame or from["UserId"] != nil {
+        return value
+    }
+
+    let to: [string: any] = [:]
+
+    for (key, item) in from {
+        to[key] = apart(item)
+    }
+
+    to
+}
+
+-- One of the ways that messages go: how many went, the newest that came, whether it is losing them.
+pub struct Way {
+    last: number = 0
+    sent: int = 0
+    heard: int = 0
+    losing: bool = false
+    at: number = -1
+    comes: number = 0
+}
+
+pub struct Wire {
+    -- One way, and what a message takes on top on average, in seconds; how many of a hundred are lost.
+    way: number = 0.1
+    jitter: number = 0.02
+    loss: number = 2
+    random: Random = Random.new(1)
+
+    -- Set, nothing that may be lost comes through.
+    silent: bool = false
+    now: number = 0
+    made: int = 0
+    due: [Due] = []
+
+    fn late(self) -> number {
+        let a = 1 - self.random.NextNumber()
+        let b = 1 - self.random.NextNumber()
+        self.now + self.way - math.log(a * b) * self.jitter / 2
+    }
+
+    fn put(self, at: number, run: fn()) {
+        self.made += 1
+        self.due.push(Due(at: at, order: self.made, run: run))
+    }
+
+    -- Whether the next one is lost: one and a half in a row on average.
+    fn loses(self, way: Way) -> bool {
+        let share = self.loss / 100
+        let roll = self.random.NextNumber()
+        way.losing = if way.losing { roll > 1 / 1.5 } else { roll < share / 1.5 / (1 - share) }
+        way.losing or self.silent
+    }
+
+    -- What is sent in one moment comes in one.
+    fn loose(self, way: Way, run: fn()) {
+        if way.at != self.now {
+            way.at = self.now
+            way.comes = self.late()
+        }
+
+        let at = way.comes
+
+        if not self.loses(way) {
+            self.put(at, run)
+        }
+    }
+
+    -- What has come by `now`.
+    fn deliver(self, now: number) {
+        self.now = now
+        self.due.sort(|a, b| if a.at == b.at { a.order < b.order } else { a.at < b.at })
+
+        while self.due.len() > 0 and self.due[1].at <= now {
+            let due = self.due.remove(1)
+            due.run()
+        }
+    }
+}
+
+pub fn connect[N, O, K, H, E](wire: Wire, server: Host[N, O, K, H, E], screen: Screen[N, O, K, H, E]) {
+    let me = screen.me
+    let all = Way()
+    let newest = Way()
+    let beats = Way()
+    let down = Way()
+    let up = Way()
+    server.leave(me)
+    server.join(me)
+
+    server.show = |_, packet| {
+        -- A lost one is sent again, and those after it wait.
+        var at = wire.late()
+
+        while wire.random.NextNumber() * 100 < wire.loss {
+            at += wire.way * 2
+        }
+
+        at = math.max(at, all.last)
+        all.last = at
+        let its: Packet[N, O, E] = apart(packet)
+        wire.put(at, || screen.hear(its))
+    }
+
+    server.newest = |_, packet| {
+        newest.sent += 1
+        let number = newest.sent
+        let its: Packet[N, O, E] = apart(packet)
+
+        wire.loose(down, || {
+            if number > newest.heard {
+                newest.heard = number
+                screen.hear_newest(its)
+            }
+        })
+    }
+
+    server.beat = |_, _, tick, count, margin| {
+        beats.sent += 1
+        let number = beats.sent
+
+        wire.loose(down, || {
+            if number > beats.heard {
+                beats.heard = number
+                screen.beat(tick, count, margin)
+            }
+        })
+    }
+
+    screen.send = |text| wire.loose(up, || server.hear(me, text))
+}

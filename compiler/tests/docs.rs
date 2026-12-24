@@ -46,7 +46,8 @@
 //! says it today; read the diff. `RIVET_DOCS=tour/03` checks only the pages
 //! whose path holds it.
 //!
-//! framework/act.md is a page of the reference, and is read as those are.
+//! framework/act.md, sector.md and witness.md are pages of the reference, and
+//! are read as those are.
 //!
 //! docs/style.md is the style thread's, and checks its own samples.
 
@@ -55,6 +56,7 @@ use std::process::Command;
 
 use rivet::lints::Lint;
 use rivet::optimize::Level;
+use rivet::project::Mistakes;
 use rivet::source::SourceFile;
 use rivet::syntax::format::format;
 
@@ -112,6 +114,8 @@ fn pages() -> Vec<PathBuf> {
     let mut out = Vec::new();
     walk(&repo().join("docs"), &mut out);
     out.push(repo().join("framework/act.md"));
+    out.push(repo().join("framework/sector.md"));
+    out.push(repo().join("framework/witness.md"));
     // RIVET_DOCS=tour/03 checks only the pages whose path holds it.
     if let Some(only) = std::env::var_os("RIVET_DOCS") {
         let only = only.to_string_lossy().into_owned();
@@ -562,7 +566,8 @@ fn every_sample_in_the_docs_is_true() {
                     only.add(&b.text);
                     Ok(only.source())
                 } else {
-                    rivet::project::load_files(vec![("main.rivet".to_string(), b.text.clone())])
+                    let files = vec![("main.rivet".to_string(), b.text.clone())];
+                    rivet::project::load_files_or_mistakes(files)
                 };
                 let expected = match next {
                     Some(n) if n.info.first().map(String::as_str) == Some("text") => {
@@ -578,10 +583,8 @@ fn every_sample_in_the_docs_is_true() {
                     }
                 };
                 let said = match loaded {
-                    Err(rivet::project::LoadError::At { file, text, diag }) => {
-                        diag.render(&SourceFile::new(file, text))
-                    }
-                    Err(rivet::project::LoadError::Io(e)) => panic!("{e}"),
+                    Err(Mistakes::In(file, diags)) => rivet::diag::render_all(&diags, &file),
+                    Err(Mistakes::Io(e)) => panic!("{e}"),
                     Ok(file) => what_rivet_says(&file, flags.contains(&"fails")),
                 };
                 if said == "it compiles\n" {

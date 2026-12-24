@@ -1,0 +1,31 @@
+pub client input struct Keys {
+    @keys((.S, .W), (.ButtonL2, .ButtonR2), touch: nil)
+    gas: number
+
+    @keys((.A, .D), (.DPadLeft, .DPadRight), touch: nil)
+    steer: number
+
+    @keys(.Space, .ButtonA, touch: "Brake")
+    brake: bool
+
+    @keys(.R, .ButtonL3, touch: "Back")
+    back: bool
+
+    @keys(.V, .ButtonX, touch: "View")
+    view: bool
+
+    @keys(.E, .ButtonY, touch: "In or out")
+    seat: bool
+
+    @keys(.One, .DPadUp, touch: nil)
+    first: bool
+
+    @keys(.Two, .DPadDown, touch: nil)
+    second: bool
+
+    @keys(.Three, .ButtonB, touch: nil)
+    third: bool
+
+    @keys(.LeftShift, .ButtonR3, touch: "Sight")
+    sight: bool
+}

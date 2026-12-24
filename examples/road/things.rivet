@@ -1,0 +1,109 @@
+use rivet.act.{Nothing, Press, Step, Thing, ThingKind}
+use fleet.{Model}
+
+-- What there is on the road, on the server and on every screen. Places are in metres, and turns in radians, to the left.
+
+-- A vehicle on its way. `at` is the middle of its weight.
+pub struct Car {
+    model: Model = .Heron
+
+    -- Its own, whoever drives it.
+    number: int = 0
+    at: CFrame = CFrame()
+    speed: Vector3 = Vector3.zero
+    spin: Vector3 = Vector3.zero
+
+    -- To the right.
+    steer: number = 0
+
+    -- Below 0 is backwards. While it changes, the seconds left.
+    gear: int = 1
+    change: number = 0
+    revs: number = 600
+
+    -- How steep the way has been, 1 for straight up: the gearbox goes by it.
+    climb: number = 0
+
+    -- How far the ground has pulled each tyre out of shape, forwards and to the right.
+    bent: [Vector3] = []
+
+    -- For how many steps it has stood still.
+    still: int = 0
+
+    -- Metres rolled, for the wheels that are drawn.
+    rolled: number = 0
+
+    -- Where the last gunner left the turret and the gun.
+    turn: number = 0
+    lift: number = 0
+}
+
+-- `car` is the thing that carries him, and `number` the vehicle's own, which another driver doesn't change.
+pub struct Seat {
+    car: int
+    number: int
+    place: int
+}
+
+pub fn same_seat(a: Seat?, b: Seat?) -> bool {
+    a?.number == b?.number and a?.place == b?.place
+}
+
+pub struct Man {
+    -- His feet: in the valley, or in the space of the vehicle he is in, from the middle of its weight.
+    at: Vector3 = Vector3.zero
+    speed: Vector3 = Vector3.zero
+
+    -- Where he looks, from north or from the vehicle's front. The gunner's turret and gun are where he looks.
+    turn: number = 0
+    lift: number = 0
+    seat: Seat? = nil
+}
+
+pub enum What {
+    Car(Car)
+    Man(Man)
+}
+
+pub struct Near {
+    what: What = .Man(Man())
+}
+
+pub struct Hands {
+    -- Forwards or back, and to the right: -1 to 1. The pedal and the wheel, or a man's own legs.
+    gas: number = 0
+    steer: number = 0
+    brake: bool = false
+
+    -- Back onto the middle of the road, on its wheels.
+    back: Press = Press()
+
+    -- Where he wants to look, or the turret to point.
+    turn: number = 0
+    lift: number = 0
+
+    -- The place he asks it from, 0 on foot. What he asked in another seat is nothing to this one.
+    place: number = 0
+}
+
+pub type Mover = Thing[Near, Nothing, Nothing, Hands]
+pub type Now = Step[Near, Nothing, Nothing, Hands, Nothing]
+
+pub fn car_of(near: Near) -> Car? {
+    match near.what {
+        Car(car) => car
+        Man(_) => nil
+    }
+}
+
+pub fn man_of(near: Near) -> Man? {
+    match near.what {
+        Man(man) => man
+        Car(_) => nil
+    }
+}
+
+pub fn kind_of(mover: Mover) -> ThingKind {
+    let man = man_of(mover.near) ?? return .Vehicle
+    if let seat = man.seat { .Rider(seat.car) } else { .Person }
+}

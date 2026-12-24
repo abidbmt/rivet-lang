@@ -514,7 +514,7 @@ return function(S, options)
 					if said <= 0 and died ~= nil and #died.list > 0 and S.on_gap ~= nil then
 						fire(i, "Died")
 					elseif said <= 0 and died ~= nil and #died.list > 0 then
-						side.gap = side.gap or { "needs physics to fire `Humanoid.Died`", "" }
+						side.gap = side.gap or { "runs no physics, so it can't fire `Humanoid.Died`", "" }
 					end
 				end
 			end

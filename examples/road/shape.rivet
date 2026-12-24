@@ -1,0 +1,108 @@
+use numbers.{METRE}
+use outline.{corners}
+use vehicle.{Moves, Plate, Vehicle, facing}
+
+-- A vehicle's grey body, cut from the same table as its armour: each plate is there, where a shell meets it. Pieces are
+-- in studs, around the point on the ground under the vehicle's middle.
+
+pub struct Piece {
+    at: CFrame
+    size: Vector3
+    wedge: bool = false
+    moves: Moves = .Hull
+    shade: Color3
+}
+
+let THIN = 0.03 * METRE
+let GREEN = Color3.fromRGB(96, 104, 92)
+let DARK = Color3.fromRGB(58, 60, 58)
+
+pub fn pieces(vehicle: Vehicle) -> [Piece] {
+    let made: [Piece] = []
+
+    for body in vehicle.bodies {
+        let found = corners(body)
+        let moves: Moves = if body.turns { .Turret } else { .Hull }
+
+        for (i, plate) in body.plates.enumerate() {
+            if plate.open {
+                continue
+            }
+
+            let shade = GREEN.Lerp(Color3.new(0, 0, 0), i % 4 * 0.05)
+            let edge: [Vector3] = []
+
+            for corner in found.filter(|corner| corner.plates.contains(plate.name)) {
+                if edge.find(|at| (at - corner.at).Magnitude < 0.01) == nil {
+                    edge.push(corner.at)
+                }
+            }
+
+            let edge = round(edge, plate)
+
+            for k in 2..edge.len() - 1 {
+                triangle(made, edge[1] * METRE, edge[k] * METRE, edge[k + 1] * METRE, moves, shade)
+            }
+        }
+    }
+
+    for part in vehicle.parts {
+        if part.outside and part.job != .Wheel {
+            made.push(Piece(at: CFrame(part.at * METRE), size: part.size * METRE, moves: if part.job == .Gun { .Gun } else if part.turns { .Turret } else { .Hull }, shade: DARK))
+        }
+    }
+
+    made
+}
+
+-- The corners of a plate, one after the other around it.
+fn round(corners: [Vector3], plate: Plate) -> [Vector3] {
+    var middle = Vector3.zero
+
+    for at in corners {
+        middle += at / corners.len()
+    }
+
+    let normal = facing(plate)
+    let first = (corners[1] - middle).Unit
+    let second = normal.Cross(first)
+    let angle = |at: Vector3| math.atan2((at - middle).Dot(second), (at - middle).Dot(first))
+    let sorted = corners.copy()
+    sorted.sort(|a, b| angle(a) < angle(b))
+    sorted
+}
+
+-- A triangle is two wedges, back to back along the line from its widest corner.
+fn triangle(made: [Piece], a: Vector3, b: Vector3, c: Vector3, moves: Moves, shade: Color3) {
+    let ab = (b - a).Magnitude
+    let bc = (c - b).Magnitude
+    let ca = (a - c).Magnitude
+
+    -- Turned until the longest side is from b to c.
+    if ab > bc and ab >= ca {
+        triangle(made, c, a, b, moves, shade)
+        return
+    } else if ca > bc and ca > ab {
+        triangle(made, b, c, a, moves, shade)
+        return
+    }
+
+    let along = (c - b).Unit
+    let foot = b + along * (a - b).Dot(along)
+    let up = (a - foot).Unit
+    let high = (a - foot).Magnitude
+
+    if high < 0.01 {
+        return
+    }
+
+    for (corner, look) in [(b, -along), (c, along)] {
+        let wide = (corner - foot).Magnitude
+
+        if wide > 0.01 {
+            let middle = (corner + a) / 2
+            let at = CFrame.fromMatrix(middle, look.Cross(up), up)
+            made.push(Piece(at: at, size: Vector3(THIN, high, wide), wedge: true, moves: moves, shade: shade))
+        }
+    }
+}

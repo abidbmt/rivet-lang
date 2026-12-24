@@ -1,0 +1,72 @@
+pub fn ready(open: bool, waiting: bool) -> bool {
+    !open && !waiting
+}
+
+pub fn count(names: [string]) -> int {
+    var all = 0
+
+    for i = 1, #names {
+        all += i
+    }
+
+    if all ~= 0 {
+        all
+    } elseif names.contains('Ana') {
+        1
+    } else {
+        0
+    }
+}
+
+pub function set_it() -> int {
+    var left = 3
+    let set = |n: int| left = n
+    set(4)
+    left
+}
+
+pub fn gone(part: Part) {
+    part:Destroy()
+}
+
+pub fn either(a: bool, b: bool) -> bool {
+    a || b
+}
+
+pub fn say(name: string) {
+    print(`{name} is here`)
+}
+
+pub fn heal(player: Player) {
+    let body = player.Character ?? return
+    let humanoid = body.Humanoid ?? return
+
+    task.spawn {
+        humanoid.Health = 100
+    }
+
+    task.delay(3) {
+        print(body.Head!.Position)
+    }
+}
+
+saved player struct Purse {
+    coins: int = 0
+}
+
+pub fn first(names: [string]) -> string {
+    names[1]!
+}
+
+enum Door {
+    Open
+    Ajar
+    Shut
+}
+
+pub fn passes(door: Door) -> bool {
+    match door {
+        Open, Ajar => true
+        Shut => false
+    }
+}

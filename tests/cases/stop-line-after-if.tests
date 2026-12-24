@@ -1,0 +1,3 @@
+FAIL  past the end
+      stopped with an error: stop-line-after-if.rivet:13: no place 2 in a list of 1
+1 test: 0 passed, 1 failed

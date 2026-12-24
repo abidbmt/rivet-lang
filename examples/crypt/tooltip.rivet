@@ -1,0 +1,88 @@
+use fighter.{Near}
+use items.{Item, Measure, Sum, base_of, sum_of}
+use kinds.{KINDS, Kind}
+use numbers.{METRE}
+
+-- What a tooltip says of a thing: each number it changes, what it is made of, and what it was. The parts are
+-- rounded so that those shown always add up to the total shown.
+
+pub struct Line {
+    what: string
+    before: string
+    after: string
+
+    -- "20 yours", "+4 Whetted edge"
+    parts: [string]
+}
+
+struct Shown {
+    what: string
+    unit: string = ""
+
+    -- What one of it is in the unit shown, and how many digits after the point.
+    times: number = 1
+    digits: int = 0
+}
+
+fn shown_as(measure: Measure) -> Shown {
+    match measure {
+        Harm => Shown(what: "First blow", unit: " harm", digits: 1)
+        Time => Shown(what: "First blow, start to end", unit: " s", digits: 2)
+        Reach => Shown(what: "Reach", unit: " m", times: 1 / METRE, digits: 2)
+        Health => Shown(what: "Health")
+        Mends => Shown(what: "Health back, a second", digits: 1)
+        Shield => Shown(what: "The shield takes")
+        Gains => Shown(what: "The shield regains, a second", digits: 1)
+        Parry => Shown(what: "A parry counts for", unit: " s", digits: 2)
+        Pace => Shown(what: "Running", unit: " m a second", times: 1 / METRE, digits: 2)
+    }
+}
+
+-- Each part and the total in whole steps of the last digit shown. A part is what the rounded total moves by as it
+-- joins, so they add up whatever the numbers are.
+pub fn steps_of(sum: Sum, times: number, digits: int) -> ([int], int) {
+    let parts: [int] = []
+    var so_far = 0.0
+    var told = 0
+
+    for part in sum.parts {
+        so_far += part.by
+        let now = math.round(so_far * times * 10 ^ digits)
+        parts.push(now - told)
+        told = now
+    }
+
+    (parts, told)
+}
+
+fn written(steps: int, digits: int) -> string {
+    match digits {
+        0 => "{steps}"
+        1 => string.format("%.1f", steps / 10)
+        _ => string.format("%.2f", steps / 100)
+    }
+}
+
+-- `others` is what else is worn, without whatever this thing takes the place of.
+pub fn explain(item: Item, others: [Item], near: Near) -> [Line] {
+    let kind = KINDS[near.kind]
+    let with = others.copy()
+    with.push(item)
+    item.changes.map(|change| line(kind, change.of, others, with))
+}
+
+fn line(kind: Kind, measure: Measure, others: [Item], with: [Item]) -> Line {
+    let shown = shown_as(measure)
+    let base = base_of(kind, measure)
+    let (_, before) = steps_of(sum_of(measure, base, others), shown.times, shown.digits)
+    let sum = sum_of(measure, base, with)
+    let (steps, after) = steps_of(sum, shown.times, shown.digits)
+    let parts: [string] = []
+
+    for (i, part) in sum.parts.enumerate() {
+        let sign = if i > 1 and steps[i] >= 0 { "+" } else { "" }
+        parts.push("{sign}{written(steps[i], shown.digits)} {part.from}")
+    }
+
+    Line(what: shown.what, before: written(before, shown.digits), after: "{written(after, shown.digits)}{shown.unit}", parts: parts)
+}

@@ -997,7 +997,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                         detail: if s.passed { String::new() } else { s.detail },
                         on_roblox: false,
                         skipped: false,
-                        physics: false,
+                        unchecked: false,
                         part: false,
                     })
                     .collect(),
@@ -1066,22 +1066,23 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                         path.parent().unwrap_or(path)
                     };
                     let place = place()?;
-                    // A test that needs physics needs it there too, since a
-                    // Luau execution task runs none: it stays skipped. One
-                    // that presses what only a client hears has run already:
-                    // a task has no client.
+                    // A test that presses what only a client hears has run
+                    // already: a test server has no client.
                     let clients = rivet::tests::on_clients(&plan.program);
                     let (mut here, stand_in): (Vec<_>, Vec<_>) = stand_in
                         .into_iter()
-                        .partition(|s| s.physics || clients.contains_key(&s.name));
+                        .partition(|s| clients.contains_key(&s.name));
                     for s in &mut here {
-                        if let (Some(action), false) = (clients.get(&s.name), s.skipped) {
-                            s.detail.push_str(&format!(
-                                "{}on the stand-in server alone: only the player's own client hears \
-                                 `{action}`, and a Luau execution task has none",
-                                if s.detail.is_empty() { "" } else { "\n" }
-                            ));
+                        let action = &clients[&s.name];
+                        if s.skipped {
+                            // Neither server can run it.
+                            s.detail = s.detail.replacen("runs on Roblox, with --roblox: ", "", 1);
                         }
+                        s.detail.push_str(&format!(
+                            "{}on the stand-in server alone: only the player's own client hears \
+                             `{action}`, and a test server has none",
+                            if s.detail.is_empty() { "" } else { "\n" }
+                        ));
                     }
                     let picks: Vec<usize> = (0..names.len())
                         .filter(|&i| !here.iter().any(|s| s.name == names[i]))
@@ -1261,7 +1262,7 @@ fn test_next(
         let (mut outcomes, server) =
             rivet::tests::run_picked(module, names, picks, trial.place, Some(version), &[])?;
         let failed: Vec<usize> = (0..outcomes.len())
-            .filter(|&k| !outcomes[k].passed)
+            .filter(|&k| !outcomes[k].passed && !outcomes[k].skipped)
             .collect();
         if failed.is_empty() {
             return Ok((outcomes, server));
@@ -1274,7 +1275,7 @@ fn test_next(
             let (alone, _) =
                 rivet::tests::run_picked(module, names, &again, trial.place, Some(version), &[])?;
             for (n, o) in alone.iter().enumerate() {
-                if !o.passed {
+                if !o.passed && !o.skipped {
                     needs[n].push(switch.to_string());
                 }
             }

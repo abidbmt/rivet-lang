@@ -2,7 +2,7 @@ use rivet.act.{RATE}
 use arena.{arena}
 use field.{field}
 use numbers.{METRE, numbers}
-use soldier.{Soldier, Side, fallen, start, ahead_of, right_of}
+use soldier.{Near, Soldier, Side, fallen, start, ahead_of, right_of}
 use spring.{Spring, settled}
 use walk.{eye_of, feet_of}
 use ways.{Ways, ways_of}
@@ -11,6 +11,9 @@ use ways.{Ways, ways_of}
 -- the same hands as a player, with the same body and the same gun.
 
 let TAU = 2 * math.pi
+
+-- Steps from one look about to the next.
+let LOOK_EVERY = 10
 
 -- Through the barn, past the house or by the field in the east, as X in metres: each pair takes another way each
 -- minute.
@@ -94,6 +97,12 @@ pub var bots: [Bot] = []
 var ways: Ways? = nil
 let luck = Random.new()
 
+-- Who stands in this step, of the south and of the north.
+var standing: [[Soldier]] = [[], []]
+
+-- How many fire at each enemy.
+let firing: [int: int] = [:]
+
 -- How many rounds each soldier had fired by the last step.
 var shots: [int: int] = [:]
 
@@ -120,12 +129,12 @@ pub fn remove_bot(side: Side) -> bool {
     false
 }
 
-fn mates(bot: Bot) -> [Bot] {
-    bots.filter(|other| other.man.id != bot.man.id and other.man.near.side == bot.man.near.side and other.alive)
+fn mates(bot: Bot, other: Bot) -> bool {
+    other.man.near.side == bot.man.near.side and other.alive and other.man.id != bot.man.id
 }
 
 fn partner(bot: Bot) -> Bot? {
-    mates(bot).find(|other| other.pair == bot.pair) ?? mates(bot).find(|_| true)
+    bots.find(|other| other.pair == bot.pair and mates(bot, other)) ?? bots.find(|other| mates(bot, other))
 }
 
 fn eye(man: Soldier) -> Vector3 {
@@ -143,37 +152,37 @@ fn target_of(bot: Bot) -> Known? {
 -- What they see and hear
 ------------------------------------------------------------------------
 
--- What of a soldier can be seen from a place, the chest first, or `nil`.
+-- What of a soldier can be seen from a place, or `nil`.
 fn mark_on(from: Vector3, other: Soldier) -> Vector3? {
-    let near = other.near
     let head = eye(other)
-    let chest = feet_of(near).Lerp(head, 0.74)
-
-    for at in [chest, head] {
-        if field.struck(from, at) == nil and not field.hidden(from, at) {
-            return at
-        }
-    }
-
-    nil
+    field.seen(from, feet_of(other.near).Lerp(head, 0.74), head)
 }
 
+-- Who left the game is no more to be minded than who fell.
+let GONE = Near(doing: .Fallen(Vector3.zero))
+
+-- As many as a look takes in. Of more enemies, the rest wait for the looks after it.
+let AT_A_LOOK = 6
+
 -- A sixth of a second of looking about.
-fn look_round(bot: Bot, tick: int, dt: number) {
+fn look_round(bot: Bot, tick: int) {
     let fighting = numbers.fighting
     let from = eye(bot.man)
     let ahead = ahead_of(bot.man.near.yaw)
+    let me = bot.man.near.at
+    let enemies = standing[if bot.man.near.side == .South { 2 } else { 1 }]
+    let looks = math.ceil(enemies.len() / AT_A_LOOK)
+    let look = tick // LOOK_EVERY
 
-    for other in arena.at.all {
-        if other.near.side == bot.man.near.side {
+    for other in enemies {
+        -- Who is near, and whom they fight, they always mind.
+        let minds = other.id == bot.target or (other.near.at - me).Magnitude < 10 * METRE
+
+        if not minds and (other.id + look) % looks != 0 {
             continue
         }
 
-        if fallen(other.near) {
-            bot.known.remove(other.id)
-            continue
-        }
-
+        let dt = LOOK_EVERY / RATE * if minds { 1 } else { looks }
         let off = eye(other) - from
         let far = off.Magnitude / METRE
         let known = bot.known[other.id]
@@ -247,6 +256,11 @@ fn choose(bot: Bot, tick: int) {
     var least = math.huge
 
     for (id, known) in bot.known {
+        if fallen(arena.at.thing(id)?.near ?? GONE) {
+            bot.known.remove(id)
+            continue
+        }
+
         if known.last == 0 {
             continue
         }
@@ -278,7 +292,7 @@ fn go_to(bot: Bot, plan: Plan, goal: int, why: string, seconds: number) {
 }
 
 fn taken(bot: Bot, spot: int) -> bool {
-    mates(bot).find(|other| other.goal == spot) != nil
+    bots.find(|other| other.goal == spot and mates(bot, other)) != nil
 }
 
 -- The best spot with something between it and an enemy: `side` asks for one from which the enemy is seen from
@@ -292,7 +306,7 @@ fn cover_from(bot: Bot, ways: Ways, enemy: Vector3, least: number, most: number,
         let cover = spot.cover ?? continue
         let walk = (spot.at - me).Magnitude / METRE
 
-        if walk < least or walk > most or taken(bot, i) {
+        if walk < least or walk > most {
             continue
         }
 
@@ -311,7 +325,7 @@ fn cover_from(bot: Bot, ways: Ways, enemy: Vector3, least: number, most: number,
             worth += math.max(angle, -0.2) * 30
         }
 
-        if worth < cost and field.struck(spot.at + Vector3(0, 1.6 * METRE, 0), enemy + Vector3(0, 1.3 * METRE, 0)) == nil {
+        if worth < cost and not taken(bot, i) and field.struck(spot.at + Vector3(0, 1.6 * METRE, 0), enemy + Vector3(0, 1.3 * METRE, 0)) == nil {
             best = i
             cost = worth
         }
@@ -330,7 +344,7 @@ fn next_place(bot: Bot, ways: Ways) -> int {
     var least = math.huge
 
     for (i, spot) in ways.spots.enumerate() {
-        if spot.cover == nil and spot.at.Y < 1 or taken(bot, i) or i == bot.goal {
+        if spot.cover == nil and spot.at.Y < 1 or i == bot.goal {
             continue
         }
 
@@ -349,7 +363,7 @@ fn next_place(bot: Bot, ways: Ways) -> int {
             worth += math.abs((spot.at - mate.man.near.at).Magnitude / METRE - 9) * 0.5
         }
 
-        if worth < least {
+        if worth < least and not taken(bot, i) {
             best = i
             least = worth
         }
@@ -384,7 +398,7 @@ fn decide(bot: Bot, ways: Ways, tick: int) {
     let known = known!
     let enemy = known.at
     let knee = bot.man.near.at + Vector3(0, 0.9 * METRE, 0)
-    bot.low = known.seen and (enemy - knee).Magnitude > 15 * METRE and field.struck(knee, known.mark) == nil and not field.hidden(knee, known.mark)
+    bot.low = known.seen and (enemy - knee).Magnitude > 15 * METRE and field.sees(knee, known.mark)
     let cover = ways.spots[bot.goal].cover
     let covered = there and cover != nil and (enemy - bot.man.near.at).Unit.Dot(cover!) > 0.5
 
@@ -442,14 +456,18 @@ fn decide(bot: Bot, ways: Ways, tick: int) {
 
 -- How many mates fire at the same one.
 fn others_firing(bot: Bot) -> int {
-    mates(bot).filter(|other| other.target == bot.target and other.burst > 0).len()
+    (firing[bot.target] ?? 0) - if bot.burst > 0 { 1 } else { 0 }
 }
 
 -- Whether a mate stands where the bullet goes.
 fn mate_ahead(bot: Bot, from: Vector3, to: Vector3) -> bool {
     let way = to - from
 
-    mates(bot).find(|other| {
+    bots.find(|other| {
+        if not mates(bot, other) {
+            return false
+        }
+
         let middle = other.man.near.at + Vector3(0, 1.1 * METRE, 0)
         let along = math.clamp((middle - from).Dot(way) / way.Dot(way), 0, 1)
         along > 0 and (from + way * along - middle).Magnitude < 0.9 * METRE
@@ -651,6 +669,8 @@ fn act(bot: Bot, ways: Ways, tick: int) {
         if not known.seen {
             bot.burst = math.min(bot.burst, 2)
         }
+
+        firing[bot.target] += 1
     }
 
     if own.next <= 0 and turned < wide * 2 {
@@ -669,12 +689,26 @@ pub fn think(tick: int) {
     ways = there
     let ways = there
 
+    standing = [[], []]
+
     for man in arena.at.all {
+        if not fallen(man.near) {
+            standing[if man.near.side == .South { 1 } else { 2 }].push(man)
+        }
+
         if man.own().shots > (shots[man.id] ?? 0) {
             hear_shot(man, tick)
         }
 
         shots[man.id] = man.own().shots
+    }
+
+    firing.clear()
+
+    for bot in bots {
+        if bot.burst > 0 and bot.alive {
+            firing[bot.target] += 1
+        }
     }
 
     for (i, bot) in bots.enumerate() {
@@ -698,8 +732,8 @@ pub fn think(tick: int) {
             bot.look = Spring(at: Vector3(man.near.yaw, 0, 0))
         }
 
-        if (tick + i) % 10 == 0 {
-            look_round(bot, tick, 10 / RATE)
+        if (tick + i) % LOOK_EVERY == 0 {
+            look_round(bot, tick)
             choose(bot, tick)
         }
 

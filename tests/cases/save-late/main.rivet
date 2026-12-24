@@ -1,0 +1,30 @@
+saved struct Papers {
+    name: string = ""
+}
+
+var waiting: [string] = []
+
+-- The game tells them itself, so they stay until their save is there.
+on Papers.not_loaded |player, _| {
+    waiting.push(player.Name)
+}
+
+on Papers.added |player, _| {
+    waiting.retain(|name| name != player.Name)
+}
+
+test("a game that hears of it keeps the player") {
+    let ana = await join("Ana")
+    Papers.of(ana)!.name = "Karl"
+    await leave(ana)
+    outage(seconds: 120)
+    let back = await join("Ana")
+    expect(waiting.len() == 1)
+    await task.wait(110)
+    expect(Players.playing().len() == 1)
+    expect(Papers.of(back) == nil)
+    expect(waiting.len() == 1)
+    await task.wait(30)
+    expect(Papers.of(back)!.name == "Karl")
+    expect(waiting.len() == 0)
+}

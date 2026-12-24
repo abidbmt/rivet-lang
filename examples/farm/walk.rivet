@@ -138,7 +138,7 @@ pub fn move(field: Field, near: Near, hands: Hands, tired: number, dt: number) {
     -- Out of whatever is in the way, twice, since a corner has two walls.
     for _ in 1..2 {
         for box in field.near(at.X, at.Z) {
-            if box.top() <= low or box.bottom() >= up {
+            if box.top <= low or box.bottom >= up {
                 continue
             }
 
@@ -169,7 +169,8 @@ pub fn move(field: Field, near: Near, hands: Hands, tired: number, dt: number) {
         }
     }
 
-    near.stride += Vector3(at.X - near.at.X, 0, at.Z - near.at.Z).Magnitude
+    let gone = Vector3(at.X - near.at.X, 0, at.Z - near.at.Z).Magnitude / METRE
+    near.stride += gone / walking.pace(velocity.Magnitude / METRE, near.crouch)
     near.at = Vector3(at.X, y, at.Z)
     near.velocity = Vector3(velocity.X, fall, velocity.Z)
 }
@@ -209,6 +210,9 @@ pub fn climb_from(field: Field, near: Near) -> (Vector3, Vector3)? {
         }
 
         if not field.blocked(past, round, edge - 0.25 * METRE, edge) {
+            -- A little further, where there is room, so that the hips clear the edge too.
+            let clear = past + ahead * (0.45 * METRE)
+            let past = if field.blocked(clear, round, edge - 0.25 * METRE, edge + room) { past } else { clear }
             let floor = field.floor(past, round, edge - 0.25 * METRE)
             return (Vector3(over.X, edge, over.Z), Vector3(past.X, math.max(floor, edge - 1.4 * METRE), past.Z))
         }
@@ -233,7 +237,7 @@ pub fn feet_of(near: Near) -> Vector3 {
                 Vector3(flat.X, math.lerp(from.Y, over.Y, eased(t)), flat.Z)
             } else {
                 let t = math.min((age - walking.climb_up_in) / walking.climb_over_in, 1)
-                let flat = over.Lerp(to, t)
+                let flat = over.Lerp(to, t * (1.6 - 0.6 * t))
                 Vector3(flat.X, math.lerp(over.Y, to.Y, t * t), flat.Z)
             }
         }

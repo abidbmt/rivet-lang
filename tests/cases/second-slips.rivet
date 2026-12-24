@@ -1,0 +1,152 @@
+-- What newcomers wrote next, once the first slips were told: each with the line it should be.
+use Lighting
+
+enum Phase {
+    Waiting
+    Hiding
+    Seeking
+    Over(by: string)
+}
+
+struct Runner {
+    name: string
+    best: number? = nil
+}
+
+let runners: [Runner] = []
+var phase = Phase.Waiting
+
+fn places() {
+    for runner, i in runners {
+        print("{i}. {runner.name}")
+    }
+}
+
+fn says() -> string {
+    match phase {
+        Waiting => "wait",
+        Hiding, Seeking => {
+            let left = 3
+            "{left} left"
+        }
+        Over(by) => by
+    }
+}
+
+enum Flag {
+    Home
+    Lying(until: Moment)
+}
+
+fn flag_says(flag: Flag) -> string {
+    match flag {
+        Home => "home"
+        Lying(until) => {
+            let left = 3
+            "back in {left}"
+        }
+    }
+}
+
+fn screen(gui: PlayerGui) {
+    ScreenGui(Parent: gui) {
+        TextButton(
+            Text: "Buy",
+            on Activated {
+                print("bought")
+            }
+        )
+    }
+}
+
+fn blinks(lamp: PointLight) {
+    every(1) {
+        lamp.Enabled = not lamp.Enabled
+    } until lamp
+}
+
+fn lasts(life: Lifetime) {
+    spawn until life.ended {
+        print("on")
+    }
+}
+
+fn next(pushed: bool) -> Phase {
+    if pushed {
+        runners.push(Runner(name: "Ana"))
+    }
+    .Hiding
+}
+
+fn every_phase() {
+    for flag in Flag.all {
+        print(flag)
+    }
+}
+
+fn first_two() {
+    let first = runners[1]!
+    let one = runners[math.random(1, runners.len())] ?? return
+    print("{first.name} {one.name}")
+}
+
+fn faster(a: Runner, b: Runner) -> bool {
+    a.best < b.best
+}
+
+fn told(asked: Phase?) -> string {
+    match asked {
+        nil => "nothing"
+        Waiting | Hiding => "soon"
+        _ => "now"
+    }
+}
+
+fn paint(body: Model) {
+    for thing in body.GetDescendants() {
+        let part = thing as BasePart
+        print(part)
+    }
+}
+
+fn on_ground(line: string) -> bool {
+    line.contains("on the ground")
+}
+
+fn loops() {
+    task.spawn(|| {
+        while true {
+            await task.wait(1)
+        }
+    })
+}
+
+server remote fn buy(player: Player) {
+    print("{player.Name} buys")
+}
+
+test("buys") {
+    let ana = await join("Ana")
+    buy.from(ana)
+}
+
+test("alone") {
+    let bo = await join("Bo")
+    expect(runners.len() == 0)
+}
+
+fn fine(open: bool) -> Phase {
+    for i in 1..3 {
+        print(i)
+    }
+    .Hiding
+}
+
+input struct Hero {
+    jump: Press = .Space
+}
+
+test("a prompt") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    press(ana, .E)
+}

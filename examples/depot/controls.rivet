@@ -1,0 +1,333 @@
+use shown.{shown, ground, my_side, lead, stop_leading, paint, step_now, Shown}
+use view.{ground_at, height}
+use map.{HEIGHT, on_rock}
+use look.{CAN, CANNOT, AIM, PICKED}
+use play.{command, Command}
+
+-- Picking units and telling them what to do. The mouse says beforehand what a click would do, and the units
+-- start on it at the click.
+
+let DRAG = 6                -- pixels that a press moves before it draws a box
+
+client input struct Hand {
+    @keys(.MouseLeftButton, .ButtonA, touch: "Pick")
+    pick: bool
+
+    @keys(.MouseRightButton, .ButtonB, touch: "Send")
+    send: bool
+
+    @keys(.F, .ButtonX, touch: "Fight")
+    fight: bool
+
+    @keys(.H, .ButtonY, touch: "Hold")
+    hold: bool
+
+    @keys(.X, .ButtonL1, touch: "Stop")
+    stop: bool
+
+    @keys(.G, .ButtonR1, touch: "All")
+    all: bool
+
+    @keys(.LeftShift, .ButtonL2, touch: nil)
+    also: bool
+}
+
+pub client var picked: [int] = []
+client var fighting = false             -- F was pressed: the next click sends them to fight
+client var box_from: Vector2? = nil
+client var box_to = Vector2(0, 0)
+
+-- What a click would do, where the mouse is.
+enum Aim {
+    Nothing
+    Go
+    Fight
+    Attack(prey: int)
+    NoWay
+}
+
+client var aim = Aim.Nothing
+client var aim_at = Vector3(0, 0, 0)
+
+client fn pick(ids: [int]) {
+    for id in picked {
+        paint(id, false)
+    }
+
+    picked = ids
+
+    for id in picked {
+        paint(id, true)
+    }
+}
+
+client fn mine() -> [Shown] {
+    let units: [Shown] = []
+
+    for (_, unit) in shown {
+        if unit.side == my_side {
+            units.push(unit)
+        }
+    }
+
+    units
+}
+
+client fn drawn_at(unit: Shown) -> Vector3 {
+    unit.should_be(step_now()) + unit.off
+}
+
+-- The unit under a point of the ground, or the nearest within a stud or two.
+client fn unit_at(point: Vector3) -> Shown? {
+    var best: Shown? = nil
+    var best_far = 1.5
+
+    for (_, unit) in shown {
+        let far = (drawn_at(unit) - point).Magnitude - unit.kind.round()
+
+        if far < best_far {
+            best = unit
+            best_far = far
+        }
+    }
+
+    best
+}
+
+client fn in_box(a: Vector2, b: Vector2) -> [int] {
+    let camera = workspace.CurrentCamera ?? return []
+    let low = a.Min(b)
+    let high = a.Max(b)
+    let ids: [int] = []
+
+    for unit in mine() {
+        let (point, _) = camera.WorldToViewportPoint(drawn_at(unit) + Vector3(0, 2, 0))
+
+        if point.Z > 0 and point.X >= low.X and point.Y >= low.Y and point.X <= high.X and point.Y <= high.Y {
+            ids.push(unit.id)
+        }
+    }
+
+    ids
+}
+
+client fn look_ahead() {
+    picked = picked.filter(|id| shown[id] != nil)
+    let mouse = UserInputService.GetMouseLocation()
+    let top = ground_at(mouse, HEIGHT) ?? aim_at
+    aim_at = ground_at(mouse) ?? aim_at
+
+    if on_rock(top) {
+        aim_at = top
+    }
+
+    if picked.len() == 0 {
+        aim = .Nothing
+        return
+    }
+
+    if let unit = unit_at(aim_at) {
+        if unit.side != my_side {
+            aim = .Attack(unit.id)
+            return
+        }
+    }
+
+    aim = if not can_reach() { .NoWay } else if fighting { .Fight } else { .Go }
+}
+
+-- Whether the first of them could walk there.
+client fn can_reach() -> bool {
+    let unit = shown[picked[1]] ?? return false
+    let ways = ground.ways
+    let area = ways.area_at(aim_at)
+    area != 0 and area == ways.area_at(ways.nearest_open(drawn_at(unit)))
+}
+
+client fn send() {
+    look_ahead()
+    let queued = Hand.also.GetState()
+
+    match aim {
+        Nothing | NoWay => return
+        Go => command(picked, .Walk(aim_at), queued)
+        Fight => command(picked, .Fight(aim_at), queued)
+        Attack(prey) => command(picked, .Attack(prey), queued)
+    }
+
+    if not queued {
+        lead(picked, aim_at)
+    }
+
+    show_mark()
+    fighting = false
+}
+
+-- The ring at the mouse: green where they can go, orange to fight, red where they can't.
+client fn ring() -> Part {
+    Part(
+        Name: "Ring",
+        Shape: .Cylinder,
+        Material: .Neon,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        CastShadow: false,
+        Transparency: 1,
+        Parent: workspace,
+    )
+}
+
+client let cursor = ring()
+client let mark = ring()
+client var marked = 0.0
+
+client fn show_mark() {
+    marked = os.clock()
+    mark.Color = aim_color()
+    mark.CFrame = flat(aim_at)
+    mark.Size = Vector3(0.2, height * 0.05, height * 0.05)
+}
+
+fn flat(at: Vector3) -> CFrame {
+    CFrame(at + Vector3(0, 0.15, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+}
+
+client fn aim_color() -> Color3 {
+    match aim {
+        Nothing | Go => CAN
+        Fight => AIM
+        Attack(_) => AIM
+        NoWay => CANNOT
+    }
+}
+
+client fn aim_text() -> string {
+    match aim {
+        Nothing | Go => ""
+        Fight => "Fight on the way"
+        Attack(_) => "Attack"
+        NoWay => "Can't get there"
+    }
+}
+
+fn joined(ids: [int], more: [int]) -> [int] {
+    let all = Set(ids)
+    let both = ids.copy()
+
+    for id in more {
+        if not all.has(id) {
+            both.push(id)
+        }
+    }
+
+    both
+}
+
+client var mouse_at = Vector2(0, 0)
+
+client {
+    on Hand.pick.Pressed {
+        if fighting {
+            send()
+            return
+        }
+
+        box_from = UserInputService.GetMouseLocation()
+    }
+
+    on Hand.pick.Released {
+        let from = box_from ?? return
+        box_from = nil
+        let to = UserInputService.GetMouseLocation()
+
+        if (to - from).Magnitude > DRAG {
+            let ids = in_box(from, to)
+            pick(if Hand.also.GetState() { joined(picked, ids) } else { ids })
+            return
+        }
+
+        let point = ground_at(to) ?? return
+        let id = unit_at(point)?.id ?? 0
+        pick(if shown[id]?.side == my_side { [id] } else { [] })
+    }
+
+    on Hand.send.Pressed {
+        send()
+    }
+
+    on Hand.fight.Pressed {
+        fighting = picked.len() > 0
+    }
+
+    on Hand.hold.Pressed {
+        command(picked, .Hold, false)
+        stop_leading(picked)
+    }
+
+    on Hand.stop.Pressed {
+        command(picked, .Stop, false)
+        stop_leading(picked)
+    }
+
+    on Hand.all.Pressed {
+        pick(mine().map(|unit| unit.id))
+    }
+
+    on RunService.PreRender {
+        mouse_at = UserInputService.GetMouseLocation()
+        look_ahead()
+        box_to = mouse_at
+
+        -- Where nobody can go it lies above the rocks, so that it is seen.
+        let above = if aim == .NoWay { ground_at(mouse_at, HEIGHT + 0.2) } else { nil }
+        cursor.CFrame = flat(above ?? aim_at)
+        cursor.Size = Vector3(0.2, height * 0.035, height * 0.035)
+        cursor.Color = aim_color()
+        cursor.Transparency = if aim == .Nothing { 1 } else { 0.35 }
+        mark.Transparency = math.min((os.clock() - marked) * 1.6, 1)
+    }
+}
+
+client {
+    let me = Players.LocalPlayer ?? return
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Hand", IgnoreGuiInset: true, ResetOnSpawn: false, Parent: gui) {
+        TextLabel(
+            Position: UDim2.fromOffset(mouse_at.X + 20, mouse_at.Y + 14),
+            Size: UDim2.fromOffset(180, 22),
+            BackgroundTransparency: 1,
+            Font: .GothamBold,
+            TextSize: 16,
+            TextStrokeTransparency: 0.4,
+            TextXAlignment: .Left,
+            TextColor3: aim_color(),
+            Text: aim_text(),
+        )
+
+        if let from = box_from {
+            Frame(
+                Position: UDim2.fromOffset(math.min(from.X, box_to.X), math.min(from.Y, box_to.Y)),
+                Size: UDim2.fromOffset(math.abs(from.X - box_to.X), math.abs(from.Y - box_to.Y)),
+                BackgroundTransparency: 0.85,
+                BackgroundColor3: PICKED,
+                BorderColor3: PICKED,
+            )
+        }
+
+        TextLabel(
+            AnchorPoint: Vector2(0, 1),
+            Position: UDim2(0, 16, 1, -14),
+            Size: UDim2.fromOffset(620, 44),
+            BackgroundTransparency: 1,
+            Font: .Gotham,
+            TextSize: 15,
+            TextXAlignment: .Left,
+            TextStrokeTransparency: 0.6,
+            TextColor3: Color3(1, 1, 1),
+            Text: "{picked.len()} picked.  Drag to pick, G for all. Right click to send, F and click to fight on the way.\nH to hold, X to stop. Shift for one order after another. W A S D and the wheel move the view.",
+        )
+    }
+}
