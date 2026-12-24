@@ -1636,7 +1636,7 @@ pub struct Scene[N, O, K, H, E] {
 
     fn halfway(self, reel: RivetReel[N], near: N, tick: int) {
         let last = reel.ticks.len()
-        let track: RivetTrack[N, O] = RivetTrack(near: near, ticks: [reel.ticks[last], tick], nears: [reel.nears[last], near], evens: [true, false])
+        let track: RivetTrack[N, O] = RivetTrack(near: near, walks: self.rules.near_walks, ticks: [reel.ticks[last], tick], nears: [reel.nears[last], near], evens: [true, false])
         let thing: Thing[N, O, K, H] = Thing(id: 0, near: near, hands: self.rules.hands, track: track)
         self.step.view = tick - 2
         reel.nears.push(self.step.near(thing))
@@ -1722,7 +1722,7 @@ pub struct Scene[N, O, K, H, E] {
             return nil
         }
 
-        let track: RivetTrack[N, O] = RivetTrack(near: self.rules.near)
+        let track: RivetTrack[N, O] = RivetTrack(near: self.rules.near, walks: self.rules.near_walks)
         let thing: Thing[N, O, K, H] = Thing(id: id, near: self.rules.near, hands: self.rules.hands, track: track)
 
         self.fill(reel, thing, tick, tick + BLOCK)
