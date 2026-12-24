@@ -6,6 +6,12 @@
     python3 tools/places.py news                  what is new in each since the one the owner has
     python3 tools/places.py look                  what a new player reads in the first half minute of each,
                                                   off Roblox at 100 ms; fails on one who reads nothing
+    python3 tools/places.py keys farm             what each of its keys changes on a new player's screen, pressed
+                                                  12 seconds after they came; --at 90 presses later. A key
+                                                  that changes nothing says so in the game, or isn't offered
+    python3 tools/places.py long farm             near four minutes of it: whether a side holds ever more
+                                                  Instances. Real frames after ten minutes, and how long
+                                                  Studio takes to stop, only the PC can say
     python3 tools/places.py pass farm             the newest farm was played and is fit: it is the owner's now,
                                                   under the path they know, and the one before is farm-old
     python3 tools/places.py list                  what lies there
@@ -239,21 +245,28 @@ def build(names, commit):
         sys.exit(f"not built: {', '.join(failed)}")
 
 
-def look_one(name):
-    """What stands on a new player's screen in the first 30 seconds: (second, words) at each change."""
-    folder = os.path.join(CACHE, "look", name)
+def bare_copy(name, folder):
+    """The game without its tests, with a mouse that stays where it is: the stand-in has none."""
     shutil.rmtree(folder, ignore_errors=True)
     shutil.copytree(source(name), folder, ignore=shutil.ignore_patterns("build"))
     for file in os.listdir(folder):
         if file.endswith(".rivet"):
             path = os.path.join(folder, file)
             code = open(path).read()
-            # Only the look's own test runs. The stand-in has no mouse, so it stays where it is.
             code = re.sub(r"\n(@\w+[^\n]*\n)*(test|bench|story)(\(| fn )[^\n]*\{\n.*?\n\}(?=\n)", "\n", code, flags=re.S)
             open(path, "w").write(code.replace("UserInputService.GetMouseDelta()", "Vector2(0, 0)"))
+
+
+def rivet_test(*args):
+    return [os.path.join(MAIN, "compiler/target/release/rivet"), "test", "--verbose", *args]
+
+
+def look_one(name):
+    """What stands on a new player's screen in the first 30 seconds: (second, words) at each change."""
+    folder = os.path.join(CACHE, "look", name)
+    bare_copy(name, folder)
     shutil.copyfile(os.path.join(ROOT, "tools/places-look.rivet"), os.path.join(folder, "places_look.rivet"))
-    rivet = os.path.join(MAIN, "compiler/target/release/rivet")
-    out = subprocess.run([rivet, "test", "--verbose", "--ping", "100", folder], capture_output=True, text=True)
+    out = subprocess.run(rivet_test("--ping", "100", folder), capture_output=True, text=True)
     seen, last = [], None
     for second, words in re.findall(r"LOOK (\d+) ?(.*)", out.stdout):
         # A number that counts isn't a change.
@@ -261,6 +274,59 @@ def look_one(name):
             seen.append((int(second), words))
             last = plain
     return seen, out.stdout + out.stderr
+
+
+def keys(name, at):
+    """Presses each key of a game in a play of its own, and says what differs from a play without."""
+    folder = os.path.join(CACHE, "keys", name)
+    bare_copy(name, folder)
+    # What a key is for: the name of the field under it.
+    offered = {}
+    for file in sorted(os.listdir(folder)):
+        if file.endswith(".rivet"):
+            code = open(os.path.join(folder, file)).read()
+            for listed, field in re.findall(r"@keys\((.*)\)\n\s+(\w+):", code):
+                group = re.match(r"\(([^)]*)\)|(\.\w+)", listed)
+                for key in re.findall(r"\.(\w+)", group[0] if group else ""):
+                    offered[key] = field
+    code = open(os.path.join(ROOT, "tools/places-keys.rivet")).read()
+    for number, key in enumerate(["", ""] + list(offered)):
+        press = f"    hold(ana, .{key})\n    await task.wait(0.4)\n    release(ana, .{key})\n" if key else "    await task.wait(0.4)\n"
+        code += (f'test("KEY {number}") {{\n    let ana = await join("Ana")\n    await task.wait({at})\n'
+                 f'    print("PRESS {key}.")\n{press}    await task.wait(1.6)\n}}\n\n')
+    open(os.path.join(folder, "places_keys.rivet"), "w").write(code)
+    out = subprocess.run(rivet_test(folder), capture_output=True, text=True)
+    plays = []
+    for line in out.stdout.splitlines():
+        if pressed := re.search(r"PRESS (\w*)\.", line):
+            plays.append((pressed[1], []))
+        elif "SEEN " in line and plays and len(plays[-1][1]) < 8:
+            plays[-1][1].append(line.split("SEEN ", 1)[1].split("~~"))
+    if len(plays) != len(offered) + 2 or not plays[0][1]:
+        sys.exit(f"{name}: its plays didn't run\n" + (out.stdout + out.stderr)[-1500:])
+    quiet = plays[0][1]
+    if plays[1][1] != quiet:
+        print(f"{name}: two plays without a key differ, so what follows is a guess")
+    print(f"\n{name}, {at} s after they came")
+    for key, seen in plays[2:]:
+        changed = [what for i, what in enumerate(("words", "view", "things", "sounds"))
+                   if any(a[i] != b[i] for a, b in zip(quiet, seen))]
+        print(f"  {key:18} {offered[key]:10} {', '.join(changed) or 'NOTHING changes'}")
+
+
+def long(name):
+    """Near four minutes of a game, the most a test may take: what each side holds every 20 seconds."""
+    folder = os.path.join(CACHE, "long", name)
+    bare_copy(name, folder)
+    shutil.copyfile(os.path.join(ROOT, "tools/places-long.rivet"), os.path.join(folder, "places_long.rivet"))
+    out = subprocess.Popen(rivet_test("--ping", "100", folder), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    held = {"her": [], "server": []}
+    for line in out.stdout:
+        if found := re.search(r"HELD (her|server) (\d+)", line):
+            held[found[1]].append(int(found[2]))
+        elif " error" in line or "stopped early" in line:
+            print(f"{name}: {line.strip()[:200]}")
+    return held
 
 
 def look(names):
@@ -280,6 +346,15 @@ def look(names):
                 silent.append(name)
     if silent:
         sys.exit(f"nothing to read in the first 5 seconds: {', '.join(silent)}")
+
+
+def long_all(names):
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+        for name, held in zip(names, pool.map(long, names)):
+            print(f"\n{name}, Instances every 20 seconds")
+            for side, counts in held.items():
+                grows = len(counts) > 5 and min(counts[-3:]) > max(counts[2:5]) * 1.1
+                print(f"  {side:7} {' '.join(map(str, counts)) or 'did not run'}{'   GROWS' if grows else ''}")
 
 
 def try_out(folder, out, baseplate):
@@ -340,10 +415,11 @@ def passed(names):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", choices=["build", "news", "look", "pass", "list", "try"])
+    parser.add_argument("what", choices=["build", "news", "look", "keys", "long", "pass", "list", "try"])
     parser.add_argument("names", nargs="*", metavar="place")
     parser.add_argument("--from", dest="commit", help="another commit than main's newest that passed its checks")
     parser.add_argument("--baseplate", action="store_true", help="try: keep the template's baseplate")
+    parser.add_argument("--at", type=int, default=12, help="keys: seconds after the player came")
     args = parser.parse_args()
     if args.what == "try":
         if len(args.names) != 2 or not args.names[1].endswith(".rbxl"):
@@ -357,6 +433,11 @@ def main():
         news(args.names)
     elif args.what == "look":
         look(args.names)
+    elif args.what == "keys":
+        for name in args.names or GAMES:
+            keys(name, args.at)
+    elif args.what == "long":
+        long_all(args.names or list(GAMES))
     elif args.what == "pass":
         passed(args.names or parser.error("name the places that passed"))
     else:

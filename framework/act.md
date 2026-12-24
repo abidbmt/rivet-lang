@@ -293,17 +293,38 @@ It comes as much later as their connection needs: 0.19 s at a ping of 100 ms, at
 
 ## Since
 
-A state is a value and a `Since`: set the value and call `start()` together, as `go` does above. A new `Since()` starts by itself in the step it is put in a thing, or in the next step when a remote puts it there.
+A state is a value and a `Since`: set the value and call `start()` together, as `go` does above. A new `Since()` starts by itself in the step it is put in a thing, or in the next step when a remote puts it there. Nobody tells it the time: it counts wherever a thing holds it, in a list, a case or a struct in a struct, on the server and on every screen.
 
 | Call | Gives |
 |---|---|
 | `since.age()` | seconds run, in the frame drawn too |
+| `since.start()` | from now on |
+| `since.start(ago: 2)` | as if it had run for 2 seconds already, also where the server is younger than that. A stretch or a beat it jumps over doesn't come |
+| `since.age_at(at.view)` | its age at another moment, in steps of the server |
 | `since.phase(0.2, 0.1, 0.3)` | which stretch it is in, 1 to 4 here, and whether this is that stretch's first step |
 | `since.beat(0.5)` | whether a beat falls on this step, the first after 0.5 s |
-| `since.freeze(0.06)` | stands still from the next step on, for so long. The longest wins, and a `start()` during it counts from its end. On a `Since()` that a remote made just now it stops with an error: `start()` the old one instead |
+| `since.freeze(0.06)` | stands still from the next step on, for so long. The longest wins, and a `start()` during it counts from its end |
 | `since.frozen()` | whether it stands still in this step |
 
 Times are whole steps: 0.2 s is 12. A step that begins with `if near.since.frozen() { return }` leaves presses waiting until it ends.
+
+What somebody is at takes twice as long from now on, and goes on from where it is:
+
+```rivet
+fn slow(boxer: Boxer) {
+    let since = boxer.near.since
+    since.start(ago: since.age() * 2)
+}
+```
+
+A game that draws or strikes a thing at a moment of its own asks the thing: `thing.near_at(moment)` is a copy of what was told of it by then, and each `Since` in it is as old as it was at that moment. In `thing.track.nears`, the words themselves, a `Since` has no age, and asking for it stops with an error.
+
+```rivet
+-- Whether they had just begun it, a tenth of a second before what the screen shows.
+fn began(boxer: Boxer, shown: number) -> bool {
+    boxer.near_at(shown - 6).since.age() < 0.3
+}
+```
 
 ## Hands
 
