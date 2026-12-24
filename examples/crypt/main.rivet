@@ -38,7 +38,7 @@ fn leave(man: Fighter) {
 }
 
 fn playing() -> int {
-    arena.at.things().filter(|man| man.player != nil).len()
+    arena.at.things().count(|man| man.player != nil)
 }
 
 -- Three go down, players or not.

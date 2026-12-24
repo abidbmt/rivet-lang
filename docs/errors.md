@@ -432,6 +432,30 @@ main.rivet:2:1: error[maybe-nil]: `found` may be nil (BasePart?), so it has no `
 
 Handle the `nil` first, or read through it with `?.`, which gives `nil` instead of stopping: `found?.Transparency`.
 
+### `x` may be nil again when it is read
+
+```rivet,fails
+struct Rider {
+    name: string
+    horse: string? = nil
+}
+
+fn say(rider: Rider) {
+    if rider.horse != nil {
+        print("{rider.name} rides {string.upper(rider.horse)}")
+    }
+}
+```
+
+```text
+main.rivet:8:49: error[maybe-nil]: expected string, and this is string?
+  8 |         print("{rider.name} rides {string.upper(rider.horse)}")
+    |                                                 ^^^^^^^^^^^
+   help: a field can change after the test, so it isn't sure: name it first, `let horse = rider.horse`, and test `horse`
+```
+
+A `let`, a parameter and a loop's name never change, so where a test said one is there, it is ([a name you tested](tour/07-nil.md#a-name-you-tested)). A `var`, a field and a call may give something else the next time. `if let` reads the value once and names it.
+
 ### `??` is for a value that may be nil
 
 ```rivet,fails
@@ -516,6 +540,27 @@ main.rivet:8:5: error[match]: this `match` misses `Staff`
 ```
 
 A `match` must handle every case, so a case added later can't be forgotten anywhere. Add the arm, or `_ => ...` for every case not named, if the rest really are all alike.
+
+### `is` asks which case one is
+
+```rivet,fails
+enum Goal {
+    Walking
+    Stunned(ends: number)
+}
+
+fn can_act(goal: Goal) -> bool {
+    goal != .Stunned
+}
+```
+
+```text
+main.rivet:7:5: error[match]: `is not` asks which case a `Goal` is: `goal is not .Stunned`
+  7 |     goal != .Stunned
+    |     ^^^^^^^^^^^^^^^^
+```
+
+A `Stunned` holds a time, so there are many of them, and `==` asks for one: `goal == .Stunned(ends: 12)`. `is` asks only which case it is. An enum whose cases hold nothing is compared with `==` alone, and `is` there is this error too. `rivet fix` writes the right one ([asking for one case](tour/06-enums.md#asking-for-one-case)).
 
 ## `goes`: a state set to a case its case doesn't go to
 

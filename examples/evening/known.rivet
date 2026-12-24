@@ -1,12 +1,13 @@
 use field.{Stuff}
 use numbers.{METRE, numbers}
 use rivet.boxes.{Box, meets}
+use rivet.sky.{sees_from}
 use soldier.{Soldier}
 use valley.{field}
 
 -- Which enemies a player's machine is told of, asked on the server four times a second. A machine that lies can show
 -- all that it is told, so of an enemy behind a house it is told nothing. Whoever could step out before word of him gets
--- there counts as seen already.
+-- there counts as seen already. Nor is it told of one whom the dusk hides.
 
 let TALL = 1.7 * METRE          -- behind a low wall one can stand up at any moment
 let EYE_STEPS = 2 * METRE       -- how far a player gets before word comes back
@@ -16,6 +17,7 @@ let CHEST = 0.74                -- of the way from the feet to the eye
 let WAYS = 8
 let MOVED = 0.3 * METRE
 let AGAIN = 1.0                 -- seconds: what is seen is known so long
+let AHEAD = 10 * METRE          -- told so much before the air lets him through
 let FORGETS = 30                -- seconds
 
 -- Where a head can be in a moment: here, and a few steps off each way, no farther than a wall lets it.
@@ -118,6 +120,10 @@ fn sweep(now: number) {
 pub fn may_see(player: Player, from: Vector3, man: Soldier) -> bool {
     if man.near.side == .South {
         return true
+    }
+
+    if (man.near.body.at - from).Magnitude > sees_from(from) + AHEAD {
+        return false
     }
 
     let now = os.clock()

@@ -150,6 +150,18 @@ pub enum ListFn {
     Filter,
     /// A new list of what the function gives for each item, in order.
     Map,
+    /// Whether one fits.
+    Any,
+    /// Whether each fits: yes for an empty list.
+    All,
+    /// How many fit.
+    Count,
+    /// `list.last()`: the last item, or nil. Its function is `|_| true`, as
+    /// is the `Find` that `list.first()` is.
+    Last,
+    /// The item its function gives the least number for, the first of equals;
+    /// one it gives nil for doesn't count.
+    Least,
 }
 
 impl ListFn {
@@ -158,6 +170,11 @@ impl ListFn {
             ListFn::Find => "find",
             ListFn::Filter => "filter",
             ListFn::Map => "map",
+            ListFn::Any => "any",
+            ListFn::All => "all",
+            ListFn::Count => "count",
+            ListFn::Last => "last",
+            ListFn::Least => "least",
         }
     }
 }
@@ -920,6 +937,7 @@ macro_rules! gives_kinds {
             | TExprKind::MapEmpty(..)
             | TExprKind::Interp(_)
             | TExprKind::NewCase(..)
+            | TExprKind::IsCase(..)
             | TExprKind::EnumItem(..)
             | TExprKind::Tuple(_)
             | TExprKind::TupleGet(..)
@@ -1050,6 +1068,11 @@ pub enum TExprKind {
     Interp(Vec<Piece>),
     /// A case of a Rivet enum, by its index, with its values.
     NewCase(EnumId, u32, Vec<TExprId>),
+    /// `x is .Down`: whether an enum's value, which may be nil, is this case,
+    /// whatever the case holds. `x == .Put(which)` gives the values it must
+    /// hold too, every one of them. A case that holds nothing is one value,
+    /// compared with `Binary`.
+    IsCase(TExprId, u32, Vec<TExprId>),
     Match {
         scrutinee: TExprId,
         arms: Vec<Arm>,
@@ -2033,6 +2056,9 @@ impl Program {
                     Piece::Text(_) => None,
                 })
                 .collect(),
+            TExprKind::IsCase(x, _, values) => {
+                std::iter::once(*x).chain(values.iter().copied()).collect()
+            }
             TExprKind::Match { scrutinee, .. } => vec![*scrutinee],
             TExprKind::Coalesce(a, b) | TExprKind::OrElse(a, b) => vec![*a, *b],
             TExprKind::MakeOk(a) => a.iter().copied().collect(),

@@ -96,6 +96,8 @@ print(steps * 10 + step())
 
 `==` asks whether two are the same value. A number, string, bool, enum case that holds nothing, Vector3, Instance or value struct is the same as another that holds the same; a Result is by what it holds. A list, map, set or plain struct is the same only as itself: two names for one list are `==`, and two lists that hold the same items are not. So one just made, `[:]`, `[1, 2]`, `Set([])`, `Spot(...)`, `copy()`, `filter`, `map` or `list[a..b]`, is never `==` to another, and comparing with it is an error (`same`) whose help writes what is meant: `carried.len() == 0`, or the items, entries or fields one by one. `contains` and a set's `has` ask `==` too. A map's or set's `len()` compared with 0 asks whether it is empty without counting its keys.
 
+`is` asks what kind of thing a value is, and `is not` the opposite: a class or a tag, `part is not Model`, or a case of an enum whose cases hold values, whatever that one holds, `goal is .Stunned` ([Enums and match](#enums-and-match)). `==` compares values.
+
 ```rivet
 let carried: [string: string] = [:]
 let held = carried
@@ -405,7 +407,7 @@ spawn {
 
 ### Control flow
 
-`if` gives a value. `1..10` counts from 1 to 10, both ends included. `while let` runs while a value that may be `nil` is there, taking it, or a tuple's parts, each time. A loop named before it, `rows: for ...`, is left with `break rows` and goes on to its next turn with `continue rows`, from a loop inside it too.
+`if` gives a value. `1..10` counts from 1 to 10, both ends included. `while let` runs while a value that may be `nil` is there, taking it, or a tuple's parts, each time, or while a value is the case it names. A loop named before it, `rows: for ...`, is left with `break rows` and goes on to its next turn with `continue rows`, from a loop inside it too.
 
 ```rivet
 if coins > 10 {
@@ -670,7 +672,7 @@ for n in Countdown(left: 3) {
 
 `[a, b]` makes a list; an empty one needs its type. `list[i]` counts from 1 and stops with an error past either end, so it gives a value, never `nil`. A list cannot hold `nil`. `list[i] += x` changes a place in place, as `x += 1` does a name, with each of `-= *= /= //= %= ^=`: `list` and `i` are worked out once, and the place stops past either end as `list[i]` does. `retain` keeps the items its function says yes to. `remove(i)` takes the item at `i` out and gives it, moving the rest down, and stops past either end as `list[i]` does. `pop()` takes the last item out and gives it, or `nil` when there is none. `join(sep)` makes one string of a list of strings. `copy()` makes a new list of the same items, and `list[a..b]` a new list of the items at `a` to `b`, as `for i in a..b` counts them: a range that counts nothing gives an empty list, and past either end it stops as `list[i]` does. `sort(|a, b| ...)` puts the list in order, `a` before `b` where the function says yes; items it puts neither way keep the order they had.
 
-`find(|x| ...)` gives the first item its function says yes to, or `nil`. `contains(x)` asks whether an item is `==` to `x`. `filter(|x| ...)` makes a new list of the items its function says yes to, and `map(|x| ...)` a new list of what it gives for each, in order. Each goes over the list as `for` does, and a function written in place runs in place, as a loop's body.
+`first()` and `last()` give the item at that end, or `nil` when there is none. `contains(x)` asks whether an item is `==` to `x`, `any(|x| ...)` whether its function says yes to one, `all(|x| ...)` whether it does to each, and yes for an empty list, and `count(|x| ...)` gives how many it says yes to. `find(|x| ...)` gives the first item its function says yes to, or `nil`, and `least(|x| ...)` the item its function gives the least number for, the first of equals, or `nil` when there is none: one it gives `nil` or `math.huge` for doesn't count, and a `-` before the number finds the greatest. `filter(|x| ...)` makes a new list of the items its function says yes to, and `map(|x| ...)` a new list of what it gives for each, in order. Each goes over the list as `for` does, and a function written in place runs in place, as a loop's body, so it costs what the loop would. `find(...) != nil`, `filter(...).len()` and `find(|_| true)` warn, and `rivet fix` writes the word there is.
 
 `for x in list` walks the items. `for (i, x) in list.enumerate()` walks each item with its place, counted from 1, so `list[i]` is `x`: the same walk, an item pushed on the way reached at its place. Either half may be `_`, and the item may be taken apart, `(i, (name, score))`. `enumerate()` is a walk, not a list, so it is written only after `for ... in`.
 
@@ -699,6 +701,20 @@ spots.clear()
 let prices = ["wall": 5, "turret": 20]
 let big = kept.find(|p| p > 5) ?? 0
 let has_bo = names.contains("Bo")
+let has_long = names.any(|name| string.len(name) > 9)
+let all_odd = kept.all(|p| p % 2 == 1)
+let large = kept.count(|p| p > 5)
+let opener = names.first() ?? "nobody"
+let nearest = spots.least(|spot| spot.Magnitude)
+
+let shortest = names.least(|name| {
+    if name == "Bo" {
+        return nil
+    }
+
+    return string.len(name)
+})
+
 let odd = kept.filter(|p| p % 2 == 1)
 let shouts = names.map(|name| "{name}!")
 let newest = kept.pop() ?? 0
@@ -712,7 +728,7 @@ for (place, name) in names.enumerate() {
 
 ### Enums and match
 
-An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `==` compares with a case that holds nothing. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, in order or by name, `Hitting(next_swing: t)`, which takes only those it names; a name one of the case's values has, written alone, stands at that value's place, so `Hitting(next_swing, wall)` is an error, where a struct's pattern would take each by its name; test with `if`; and join patterns with `|`. Among a case's values, a case of that value's enum is named alone too, as in `Hitting(Sword, swing)` or `Err(TooPoor)`, and any other name takes the value; a capitalised name that is no case is an error. `match` gives a value. An enum's functions go inside it, after its cases, as a struct's do: `self` is the case, and one without `self` is called on the enum's name. `Tool.cases` is every case of an enum whose cases hold nothing, in the order written: a new list each read, which `for` walks without making it. A list of every case written out warns, and `fn cases` is Rivet's own. Before a case is added to a game's enum, `rivet uses <game> Tool` lists each `_`, `else` and test that would take it without a word. An enum is a trait's as a struct is, `enum Rank: Priced`.
+An enum's cases can hold values. A case is made as `Goal.Stunned(ends: 2)`, or `.Walking` where the type is known; values go in order, and their names may be written. `goal is .Stunned` asks which case a value is, whatever the case holds, and `is not` the opposite; `goal == .Stunned(2)` asks whether it is that case with just that in it. An enum whose cases hold nothing is compared as a number is, `side == .South`, and each form written for the other's enum is an error whose fix writes the right one. `if let Stunned(ends) = goal { ... }` takes what one case holds, with an `else` for every other value, a `nil` among them, and `else if let` for the next case; its pattern is one a `match` takes, a Result's `Err(why)` too. `match` picks the first arm that fits, and must cover every case; an arm can bind a case's values, in order or by name, `Hitting(next_swing: t)`, which takes only those it names; a name one of the case's values has, written alone, stands at that value's place, so `Hitting(next_swing, wall)` is an error, where a struct's pattern would take each by its name; test with `if`; and join patterns with `|`. Among a case's values, a case of that value's enum is named alone too, as in `Hitting(Sword, swing)` or `Err(TooPoor)`, and any other name takes the value; a capitalised name that is no case is an error. `match` gives a value. An enum's functions go inside it, after its cases, as a struct's do: `self` is the case, and one without `self` is called on the enum's name. `Tool.cases` is every case of an enum whose cases hold nothing, in the order written: a new list each read, which `for` walks without making it. A list of every case written out warns, and `fn cases` is Rivet's own. Before a case is added to a game's enum, `rivet uses <game> Tool` lists each `_`, `else` and test that would take it without a word. An enum is a trait's as a struct is, `enum Rank: Priced`.
 
 ```rivet
 enum Tool {
@@ -753,9 +769,17 @@ let wall = Wall()
 var goal = Goal.Hitting(wall, next_swing: 3)
 goal = .Walking
 
-if goal == .Walking {
+if goal is .Walking {
     goal = Goal.Stunned(ends: 2)
 }
+
+if let Stunned(ends) = goal {
+    print(ends)
+} else if let Hitting(target, _) = goal {
+    print(target.health)
+}
+
+print(goal is not .Hitting and goal == .Stunned(2))
 
 match goal {
     Walking => print("walking")
@@ -784,7 +808,7 @@ let saved = Outcome.Done(5)
 let lost: Outcome[string] = .Failed("busy")
 ```
 
-A case says where it may go with `->`: `Patrol(stop: int) -> Listen | Chase`. An enum whose cases say so is a state machine, and a case without `->` is an end, which goes nowhere. Every set of a field, a `var` or a list's place that holds one is a move, checked: where Rivet knows the case, in a `match` arm, after a set, in an `if` that compared it with `==`, or in a block tied `until` the place, a move its case doesn't name is an error (`goes`), and a right one costs nothing. Elsewhere the place may hold any case: a move every case may make is right, one no case makes is an error, and the rest are checked as they happen, a wrong one stopping at its line, `` `guard.watch` can't go from Chase to Listen: Chase goes to Search or Patrol ``. A map's entries are not checked. A move to its own case is named too, `Ringing -> Ringing`.
+A case says where it may go with `->`: `Patrol(stop: int) -> Listen | Chase`. An enum whose cases say so is a state machine, and a case without `->` is an end, which goes nowhere. Every set of a field, a `var` or a list's place that holds one is a move, checked: where Rivet knows the case, in a `match` arm, after a set, in an `if` that asked with `is` or `==`, or in a block tied `until` the place, a move its case doesn't name is an error (`goes`), and a right one costs nothing. Elsewhere the place may hold any case: a move every case may make is right, one no case makes is an error, and the rest are checked as they happen, a wrong one stopping at its line, `` `guard.watch` can't go from Chase to Listen: Chase goes to Search or Patrol ``. A map's entries are not checked. A move to its own case is named too, `Ringing -> Ringing`.
 
 ```rivet
 enum Watch {
@@ -812,7 +836,11 @@ fn give_up(guard: Guard, at: Vector3) {
 
 ### Optional values and maps
 
-`T?` is a `T` or `nil`. Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `m[k] += x` and `m[k] -= x` change a map of ints or numbers in place, and a missing entry starts at 0, so a count kept per key is one line; any other change reads the entry first, `m[k] = (m[k] ?? 1) * 2`. `len` counts its keys, one by one, but `len() == 0` asks whether it is empty without counting, and `copy()` makes a new map of the same entries. `for (key, value) in m` goes over each entry, in no set order, and over the map as it was when the loop began, so the loop can set and remove keys. `??` gives a value for a `nil`, or leaves with `return`, or with `continue` or `break` in a loop, or stops with `error`. A map named with `let` can still change its entries: the name always holds the same map. A key written twice in one map is an error. A key made of parts is a `value struct`, found by its values: a tuple, a Vector2, a Color3 or another of Roblox's kinds of values but Vector3 is a new one each time it is made, so a map never finds it again, and one as a key warns, as does a plain struct, a list or a case with values made where the map is read.
+`T?` is a `T` or `nil`. Where a test said a `let`, a parameter or a loop's name isn't `nil`, it is a `T`, with no `!`: inside `if mate != nil { ... }`, past `if mate == nil { return }`, after the `and` of `mate != nil and mate.near`, and past `assert(mate != nil)`. Such a name never changes, so what was asked holds. A `var`, a field and a call may give something else the next time, so a test says nothing of them: `if let best = best { ... }` takes the value once, and the error where one is used says so.
+
+There are three ways to handle one that is missing. `let mate = nearest(at) ?? return` where nothing else happens then, `if mate == nil { ... return }` where something does, and `if let` for a `var`, a field or a call, or where both sides do something.
+
+Reading a map gives an optional value; `remove` takes one key out, and `clear` all of them. `m[k] += x` and `m[k] -= x` change a map of ints or numbers in place, and a missing entry starts at 0, so a count kept per key is one line; any other change reads the entry first, `m[k] = (m[k] ?? 1) * 2`. `len` counts its keys, one by one, but `len() == 0` asks whether it is empty without counting, and `copy()` makes a new map of the same entries. `for (key, value) in m` goes over each entry, in no set order, and over the map as it was when the loop began, so the loop can set and remove keys. `??` gives a value for a `nil`, or leaves with `return`, or with `continue` or `break` in a loop, or stops with `error`. A map named with `let` can still change its entries: the name always holds the same map. A key written twice in one map is an error. A key made of parts is a `value struct`, found by its values: a tuple, a Vector2, a Color3 or another of Roblox's kinds of values but Vector3 is a new one each time it is made, so a map never finds it again, and one as a key warns, as does a plain struct, a list or a case with values made where the map is read.
 
 ```rivet
 let ages: [string: int] = [:]
@@ -851,6 +879,18 @@ if let age = ages["Ana"] {
     print(age)
 } else {
     print("no age")
+}
+
+fn older(one: string, other: string) -> bool {
+    let a = ages[one]
+    let b = ages[other]
+
+    if a == nil {
+        print("no age for {one}")
+        return false
+    }
+
+    b == nil or a > b
 }
 ```
 
@@ -2980,11 +3020,11 @@ a lot Ana leads
 
 Code that checks but is likely a slip gives a warning: a name nothing reads, a `var` nothing sets again, a function nothing calls, a `use` of a name the file never uses, a line that never runs, a `match` arm that never runs, an `else if` that tests what a test above it did, an `if` whose branches are the same, `if true` and `while false`, an empty block, `x = x`, a swap that loses a value, `for i in 10..1`, a call whose value only gives back a value and nothing keeps it, `Color3.new(255, 0, 0)`, a sort's function that is one `>=` or `<=`, which puts a tie both ways and so turns ties around (`>` or `<`), a rich text tag in a string, `"<b>{name}</b>"`, which shows as written (a `Rich`), a screen that reads a value worked out once because working it out changes something, which won't follow what that value read, and an Instance made each turn of a loop that follows a `var` the loop sets again before anything waits, `TextLabel(Position: UDim2.fromOffset(0, y))` then `y += 30`: each follows `y`, so all of them end at its last value (`let position = UDim2.fromOffset(0, y)` on the line before). So do lines that run and do something else than they say: a `loop` that waits and never ends, straight in a file, after which no line runs and no test begins (`every(5) { ... }`); an `else if` whose numbers a test above takes already, `if n >= 1` then `else if n >= 5`; an item taken out of a list by a loop that walks it and goes on, which passes over the next (`retain`, or a loop over `list.copy()`); a property set on two lines in a row, or a `Position` before the `CFrame` that moves the part; a function's ScreenGui with a `Parent` of its own, made as a line of another Instance's block; two players' saves changed one after the other, one up and one down (`Purse.trade`); `CharacterAutoLoads = false` where the server makes the world, most of which a player with no character isn't sent; two actions of one `input struct` with the same key or button, which one press does both of (those never wanted at once go in an `input struct` each); and a screen that calls a function value, `|| "{coins} coins"`, or is made in one, which is set once (a function of the file is followed through). A warning never stops a build, a test or the editor; every command shows them, and the editor shows each beside its name, faded when it marks code that does nothing. `rivet check` lists them, and fails on any, for CI. Nothing turns one off: a name that starts with `_` is unused on purpose, and a handler may leave out the values its event gives. A game gives no warnings.
 
-Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` and `list[i] = list[i] + 1` (`+=`), a count kept by hand, `m[k] = (m[k] ?? 0) + 1` (`m[k] += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a lerp written out, `a + (b - a) * t` (`math.lerp(a, b, t)`, exact at both ends), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`if let`, `?.`, `??`), a file's map keyed by `Player` (`player struct`), `Players.GetPlayers()` (`Players.playing()`), `Players.GetPlayerFromCharacter` given a part's `Parent`, which an accessory's handle doesn't have as its character (`on part.entered`, or `player_of(part)` from `rivet.hits`), `workspace.GetServerTimeNow()` (`Moment.now()`), `type PlayerId = int`, a second name any int passes for (`type PlayerId: int`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId`, or an image's id written where it shows, such as an `ImageLabel`'s `Image` or a `Decal`'s `Texture` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), a mouse's `Hit` or `Target` (an `Aim`), `WaitForChild` (`await x as? T`), CollectionService's `GetTagged` or `GetInstanceAddedSignal` (`tag struct`), `task.spawn` or `task.delay` (`spawn`, `after`), a `spawn` whose `loop` waits first (`every`), an Instance destroyed by hand in an `on life.ended` block of the block that made it (`until life` after it), a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`), every case of an enum written out in order, `[.Sword, .Bow]` (`Tool.cases`), and `for i in 1..list.len()` reading `list[i]` (`for x in list`, or with the place, `list.enumerate()`), where the loop writes no item and nothing changes the list on the way.
+Code written the way Luau would, where Rivet has a form for the job, warns too, and the warning names the form, as [docs/style.md](docs/style.md) does: `x = x + 1` and `list[i] = list[i] + 1` (`+=`), a count kept by hand, `m[k] = (m[k] ?? 0) + 1` (`m[k] += 1`), text joined with `+` (`"{a} and {b}"`), `math.floor(a / b)` of two ints (`a // b`), a lerp written out, `a + (b - a) * t` (`math.lerp(a, b, t)`, exact at both ends), a bool compared with `true` or `false`, an `if` chain comparing one value with a written one three times or more (`match`), `x!` after a test that `x != nil` (`x` for a name, `if let`, `?.` or `??` for the rest), a `match` that asks for one case, `Down(_) => true` and `_ => false` (`is .Down`), or takes only what one holds (`if let Down(ends) = ...`), `find(...) != nil` (`any`), `filter(...).len()` (`count`), `find(|_| true)` (`first()`), a file's map keyed by `Player` (`player struct`), `Players.GetPlayers()` (`Players.playing()`), `Players.GetPlayerFromCharacter` given a part's `Parent`, which an accessory's handle doesn't have as its character (`on part.entered`, or `player_of(part)` from `rivet.hits`), `workspace.GetServerTimeNow()` (`Moment.now()`), `type PlayerId = int`, a second name any int passes for (`type PlayerId: int`), a `leaderstats` folder (`@leaderboard`), a `SoundId` or `AnimationId`, or an image's id written where it shows, such as an `ImageLabel`'s `Image` or a `Decal`'s `Texture` (`asset struct`), `UserInputService.InputBegan` or a mouse's `Button1Down` (`input struct`), a mouse's `Hit` or `Target` (an `Aim`), `WaitForChild` (`await x as? T`), CollectionService's `GetTagged` or `GetInstanceAddedSignal` (`tag struct`), `task.spawn` or `task.delay` (`spawn`, `after`), a `spawn` whose `loop` waits first (`every`), an Instance destroyed by hand in an `on life.ended` block of the block that made it (`until life` after it), a `table` call a list or map has a method for, `table.insert(list, x)` (`list.push(x)`), every case of an enum written out in order, `[.Sword, .Bow]` (`Tool.cases`), and `for i in 1..list.len()` reading `list[i]` (`for x in list`, or with the place, `list.enumerate()`), where the loop writes no item and nothing changes the list on the way.
 
 An Instance made with no `Parent`, its children put in it one by one, then it put in its parent, warns too: one tree, `Model(..., Parent: workspace) { ... }`, says it, and the names made in it are seen after it.
 
-`rivet fix` makes the fix of a warning whose fix is sure, as it rewrites an old form: a sort's `>=` becomes `>`, a lerp written out `math.lerp`, and every case written out `Tool.cases`.
+`rivet fix` makes the fix of a warning whose fix is sure, as it rewrites an old form: a sort's `>=` becomes `>`, a lerp written out `math.lerp`, every case written out `Tool.cases`, a `match` for one case `is` or `if let`, and `find(...) != nil` `any(...)`.
 
 ```rivet
 struct Racer {

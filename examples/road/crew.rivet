@@ -80,10 +80,10 @@ fn crank(turret: Turret, man: Man, hands: Hands, able: number) {
 fn loading(turret: Turret, car: Car, at: Now) -> int {
     let loader = car.model.table().place_for(.Commander)
 
-    let helped = loader != nil and at.things().find(|other| {
+    let helped = loader != nil and at.things().any(|other| {
         let its = man_of(other.near) ?? return false
-        its.seat == Seat(car: car.number, place: loader!) and not its.out
-    }) != nil
+        its.seat == Seat(car: car.number, place: loader) and not its.out
+    })
 
     math.round((if helped { turret.loads } else { turret.alone }) / math.max(car.able.shoot, 0.25) * RATE)
 }

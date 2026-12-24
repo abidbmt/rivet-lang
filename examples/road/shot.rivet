@@ -279,7 +279,7 @@ test("at 100 ms a shell hits what the gunner's screen had in its way, while both
             }
         }
 
-        hidden += falls.filter(|fall| fall.from == number and (fall.at - car.motion.at.Position / METRE).Magnitude > 40).len()
+        hidden += falls.count(|fall| fall.from == number and (fall.at - car.motion.at.Position / METRE).Magnitude > 40)
     }
 
     put(target, -480, ground.on_road(-480).Z, ground.heading(-480) + math.pi)

@@ -1052,7 +1052,7 @@ pub struct Witness[N, O, K, H, E] {
             let seen: [int: bool] = [:]
 
             for id in ids {
-                if hides == nil or not hides!(id, block * BLOCK) {
+                if hides == nil or not hides(id, block * BLOCK) {
                     seen[id] = true
                 }
             }
@@ -1204,7 +1204,7 @@ fn lay(
             let long = buffer.readu16(events, at + 1)
             let (of, _) = read_int(events, at + 5)
 
-            if buffer.readu8(events, at) <= till and (ids == nil or ids![math.floor(of)] != nil) {
+            if buffer.readu8(events, at) <= till and (ids == nil or ids[math.floor(of)] != nil) {
                 heard.push(at)
                 heard_size += long
             }
@@ -1829,6 +1829,12 @@ pub fn scene_of[N, O, K, H, E](rules: Rules[N, O, K, H, E]) -> Scene[N, O, K, H,
         own_sends: rules.own_sends,
         head_sends: rules.head_sends,
         row_sends: rules.row_sends,
+        near_walks: rules.near_walks,
+        own_walks: rules.own_walks,
+        kept_walks: rules.kept_walks,
+        hands_walks: rules.hands_walks,
+        near_blends: rules.near_blends,
+        own_blends: rules.own_blends,
     )
 
     Scene(rules: rules, step: Step(rules: plain, server: false, say: |_| {}))

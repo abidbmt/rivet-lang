@@ -276,7 +276,7 @@ pub struct Placed[T] {
             return
         }
 
-        if self.deals.find(|deal| deal.ready) != nil {
+        if self.deals.any(|deal| deal.ready) {
             self.leaves = true
             return
         }
@@ -397,7 +397,7 @@ pub struct Placed[T] {
         self.square.set_text(self.slot, if self.sure == nil { "" } else { self.kind.text_of(self.sure, self.till) })
         self.again()
 
-        if self.deals.find(|other| other.ready) == nil {
+        if not self.deals.any(|other| other.ready) {
             let later = self.later
             self.later = []
 
@@ -734,7 +734,7 @@ struct RivetSquare {
             deal.within = false
         }
 
-        if batch.find(|deal| deal.answer == .Waits) != nil {
+        if batch.any(|deal| deal.answer == .Waits) {
             self.touch()
             self.must = self.asked
         }
@@ -776,7 +776,7 @@ struct RivetSquare {
 
                 -- One that needs an earlier trade to be over first waits for the next write, and so does the
                 -- one that takes the thing away.
-                let early = deal.goes and piece.deals.find(|other| not other.within and other != deal) != nil
+                let early = deal.goes and piece.deals.any(|other| not other.within and other != deal)
                 let next = if early { nil } else if deal.comes { piece.now } else { made_by(deal, state) }
 
                 if next != nil {
@@ -943,7 +943,7 @@ struct RivetSquare {
                 let items: [string: any] = value
                 var fresh = false
 
-                for (field, start) in kind!.first {
+                for (field, start) in kind.first {
                     if items[field] == nil and not (known[name]?.has(field) ?? false) {
                         items[field] = start
                         fresh = true
@@ -951,11 +951,11 @@ struct RivetSquare {
                 }
 
                 let thing = unpacked(items, frozen: true)
-                let kept = self.stand(kind!, thing, text, ends, true)
+                let kept = self.stand(kind, thing, text, ends, true)
 
                 -- From now on the key says that this kind has the field, so each has to have it.
                 if fresh {
-                    self.set_text(kept.slot, kind!.text_of(thing, ends))
+                    self.set_text(kept.slot, kind.text_of(thing, ends))
                     self.touch()
                 }
             }
@@ -1372,23 +1372,20 @@ pub struct World {
     -- anything, so one that took something and wasn't seen after that has ended.
     fn over_with(self, server: string, since: Moment) -> bool {
         let last = self.seen[server]
-        since + MARGIN < self.seen_at and (last == nil or last! + MARGIN < self.seen_at)
+        since + MARGIN < self.seen_at and (last == nil or last + MARGIN < self.seen_at)
     }
 
     -- Looks whether the servers that have squares this one wants are still there. When one has ended, its
     -- squares are asked for at once.
     fn ask_after(self) {
-        match await self.store().get("servers") {
-            Ok(value) => {
-                self.look_at_servers(value ?? [:])
+        if let Ok(value) = await self.store().get("servers") {
+            self.look_at_servers(value ?? [:])
 
-                for (_, wanted) in self.wanted {
-                    if wanted.by != "" and self.over_with(wanted.by, wanted.since) {
-                        wanted.at = Moment.now()
-                    }
+            for (_, wanted) in self.wanted {
+                if wanted.by != "" and self.over_with(wanted.by, wanted.since) {
+                    wanted.at = Moment.now()
                 }
             }
-            Err(_) => {}
         }
     }
 
@@ -1449,7 +1446,7 @@ pub struct World {
 
             if square == nil {
                 self.over.retain(|other| other != one)
-            } else if square!.kept >= (one.forgotten ?? math.huge) {
+            } else if square.kept >= (one.forgotten ?? math.huge) {
                 one.bag.over.remove(one.id)
                 self.over.retain(|other| other != one)
             }
@@ -1464,7 +1461,7 @@ pub struct World {
                     continue
                 }
 
-                if self.over.find(|one| one.id == id) == nil {
+                if not self.over.any(|one| one.id == id) {
                     self.over.push(RivetOver(square: past.square, id: id, player: player, bag: bag, at: now))
                 }
             }
@@ -1513,7 +1510,7 @@ pub struct World {
         for one in over {
             if let square = self.squares[one.square] {
                 -- The square hasn't heard yet that this one was written.
-                if self.busy.find(|piece| piece.deals.find(|deal| deal.id == one.id) != nil) != nil {
+                if self.busy.any(|piece| piece.deals.any(|deal| deal.id == one.id)) {
                     one.at = Moment.now()
                     continue
                 }
@@ -1566,7 +1563,7 @@ pub struct World {
             return refuse(.NoBag)
         }
 
-        if piece.gone or piece.leaves or piece.deals.find(|deal| deal.goes) != nil {
+        if piece.gone or piece.leaves or piece.deals.any(|deal| deal.goes) {
             return refuse(.Gone)
         }
 
