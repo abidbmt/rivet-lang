@@ -2367,7 +2367,7 @@ end"#;
 /// The saving runtime, with `trade` only for a game that trades, and `hold`
 /// for one that holds saves.
 /// A test's build has `crash`; a game's has none.
-pub fn saved(trades: bool, holds: bool, play: bool) -> String {
+pub fn saved(trades: bool, holds: bool, play: bool, said: &[crate::text::away::Said]) -> String {
     let mut out = String::new();
     let mut skip = false;
     for line in SAVED.lines() {
@@ -2377,6 +2377,7 @@ pub fn saved(trades: bool, holds: bool, play: bool) -> String {
             "--rivet:end trade" | "--rivet:end hold" | "--rivet:end play" => skip = false,
             "--rivet:play" => skip = !play,
             "--rivet:else play" => skip = play,
+            "--rivet:away" => out.push_str(&crate::text::away::luau(said)),
             _ if !skip => {
                 out.push_str(line);
                 out.push('\n');
@@ -2612,12 +2613,26 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			end
 		end
 	end
+	-- What a player reads when they are sent away over a save, by the
+	-- language of their Roblox account.
+	--rivet:away
 	-- This server has no save for a player who is here, so they can't stay:
 	-- what they did would be lost, or they would start from nothing.
 	local function let_go(session, why: string)
-		if here(session) then
-			session.player:Kick(why)
+		if not here(session) then
+			return
 		end
+		local id = string.lower(session.player.LocaleId)
+		local code = string.match(id, "^%a+") or "en"
+		local where = string.match(id, "^zh%-(%a+)")
+		if where == "tw" or where == "hant" or where == "hk" or where == "mo" then
+			code = "zh-Hant"
+		elseif code == "no" then
+			code = "nb"
+		elseif code == "tl" then
+			code = "fil"
+		end
+		session.player:Kick(AWAY[why][code] or AWAY[why].en)
 	end
 	--rivet:play
 	local function stop()
@@ -2747,7 +2762,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			warn(`{saved.name} for {session.name} was taken by another server, so this one stops saving it`)
 			if saved.sessions[session.user] == session then
 				forget(saved, session)
-				let_go(session, "Your progress is in use on another server, so you can't go on here. Please join again.")
+				let_go(session, "Elsewhere")
 			end
 		else
 			warn(`{saved.name} for {session.name} was not saved, and is tried again: {err}`)
@@ -3023,12 +3038,10 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 						end
 					end
 					if #saved.waiting == 0 and newer ~= nil then
-						let_go(session, "This server runs an older version of the game than your progress. None of it is lost. Please join again.")
+						let_go(session, "OldServer")
 					elseif #saved.waiting == 0 and os.clock() - session.since >= patience then
 						warn(`{saved.name} for {session.name} did not load in {patience} s, so they are asked to join again`)
-						let_go(session, if away
-							then "Your progress is still in use on another server, so you can't play here yet. None of it is lost. Please join again in a few minutes."
-							else "Your progress could not be loaded, so you can't play yet. None of it is lost. Please join again in a few minutes.")
+						let_go(session, if away then "Elsewhere" else "Unreachable")
 						over = true
 					end
 				end

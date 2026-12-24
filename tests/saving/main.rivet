@@ -27,6 +27,13 @@ fn give(from: Player, to: Player) -> bool {
     })
 }
 
+-- Who reads Spanish is sent away in the game's own words, everyone else in Rivet's.
+text SentAway in Spanish {
+    Elsewhere => "Tu bolsa está abierta en otro servidor. ¡Vuelve en unos minutos!"
+    OldServer => "Este servidor es de antes de la actualización. ¡Vuelve a entrar!"
+    Unreachable => "La tienda de Roblox no responde. ¡Vuelve en unos minutos!"
+}
+
 fn stay(player: Player, body: Lifetime) {
     let purse = await Purse.hold(player, until: body) ?? return
     purse.count += 1

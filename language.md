@@ -1449,6 +1449,16 @@ A `saved struct` is kept for each player between visits. Each field has a defaul
 
 A save that can't be loaded is never a new player's: `Garden.of(player)` stays `nil` while the server keeps asking, and after a minute the player is let go with a message that asks them to join again. `on Garden.not_loaded |player, why|` runs once, when the first tries have failed; a game that hears it keeps the player and tells them itself.
 
+A player let go over a save reads why in the language of their Roblox account: Rivet has the words in 18 languages, and English is for the rest. `text SentAway in English { ... }` gives the game's own in place of Rivet's in that language, a line for each reason: `Elsewhere`, when another server has the save; `OldServer`, when this one runs an older version of the game than the save; and `Unreachable`, when Roblox can't load it. Each is text alone, of 500 bytes at most.
+
+```rivet
+text SentAway in English {
+    Elsewhere => "Your garden is still open on another server. Come back in a few minutes!"
+    OldServer => "We've just updated, and this server hasn't. Join again!"
+    Unreachable => "Your garden is safe, but Roblox can't open it now. Come back in a few minutes!"
+}
+```
+
 While one server has a player's save, no other loads it: a second server waits for the first to let go, and takes it over after 30 seconds; the first then lets its player go, since nothing more they do there is kept. A saved value that no longer fits its field, after the struct changed, loads as the field's default, and stays saved as it was until the game sets the field; an item of a list, map or set that doesn't fit is left out of what the game reads, and stays saved; a field the struct no longer has is kept in the save. A server that runs an older version of the place than the save's takes it only when it can read all of it: else it leaves the save alone, `on Garden.not_loaded` hears why, and a game that doesn't hear it lets the player go, to join a newer server. `@was(old)` loads a renamed field from its old name. `@was(Plot)` before `saved struct Garden` keeps the saves of a struct renamed from `Plot`: they stay in the data store `Plot`, so servers on the game before the rename and after it share them. Each build writes the game's saves.lock, which names every saved struct's data store: a store an earlier build had that no saved struct keeps now is an error, so a rename without `@was` is caught before the game runs, and a store's line taken out of the lock lets its saves go. In Studio, saves are kept apart from players': every saved struct and trade lives in the data stores' scope `"studio"`, so a playtest never loads, holds or writes a live player's save, and `rivet data … --studio` reads them. Studio without access to data stores (File, Experience Settings, Security) keeps a playtest's saves in memory and says so once, `Studio has no access to data stores (File, Experience Settings, Security), so this playtest's saves go when it ends`. An enum's case is saved by its name, and its values by theirs. A set is saved as the map it is in Luau, each value a key to `true`, so a field that was a map to `bool` loads as a set of the keys that were `true`, and one that was a list as a set of its items.
 
 ```rivet

@@ -1,0 +1,6 @@
+-- With nothing saved, nobody is sent away over a save.
+text SentAway in English {
+    Elsewhere => "Your garden is still open on another server."
+    OldServer => "This server is older than your garden."
+    Unreachable => "Your garden can't be opened now."
+}

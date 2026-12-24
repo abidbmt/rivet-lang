@@ -1608,7 +1608,12 @@ fn write_with(
         .iter()
         .any(|e| matches!(e.kind, TExprKind::SavedHold(..)));
     if side == Side::Server && !saved.is_empty() && !testing {
-        w.lines(&crate::runtime::saved(trades, holds, w.play));
+        w.lines(&crate::runtime::saved(
+            trades,
+            holds,
+            w.play,
+            &program.sent_away,
+        ));
     }
     if codec {
         w.shapes(&kept, &cases);
