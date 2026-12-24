@@ -19,6 +19,16 @@ fn buy(coins: int, price: int) -> Result[int, BuyError] {
 }
 ```
 
+```luau,beside
+local function buy(coins: number, price: number): (number?, string?)
+	if price > coins then
+		return nil, "TooPoor"
+	end
+
+	return coins - price, nil
+end
+```
+
 ## Looking at a Result
 
 `match` takes it apart, and an arm can name the error's case:
@@ -31,6 +41,18 @@ match buy(25, 10) {
 }
 ```
 
+```luau,beside
+local left, why = buy(25, 10)
+
+if left ~= nil then
+	print(`bought, {left} left`)
+elseif why == "TooPoor" then
+	print("too poor")
+elseif why == "SoldOut" then
+	print("sold out")
+end
+```
+
 `Err(why)` takes any error, to pass it on or show it.
 
 `??` gives a value instead of an error, as it does for `nil`:
@@ -38,6 +60,11 @@ match buy(25, 10) {
 ```rivet
 let left = buy(5, 10) ?? 5
 print(left)
+```
+
+```luau,beside
+local leftOr = buy(5, 10) or 5
+print(leftOr)
 ```
 
 A Result nobody looks at is a compile error, since what went wrong would be lost:
@@ -70,6 +97,20 @@ fn buy_two(coins: int) -> Result[int, BuyError] {
 print(buy_two(25) ?? 0)
 ```
 
+```luau,beside
+local function buyTwo(coins: number): (number?, string?)
+	local afterFirst, problem = buy(coins, 10)
+
+	if afterFirst == nil then
+		return nil, problem
+	end
+
+	return buy(afterFirst, 10)
+end
+
+print(buyTwo(25) or 0)
+```
+
 The function's own errors must be of the same type, so the error type tells you every way it can fail.
 
 ## Stopping on purpose
@@ -86,6 +127,16 @@ fn price_of(item: string) -> int {
 }
 
 print(price_of("wall"))
+```
+
+```luau,beside
+local PRICES = { wall = 5, turret = 20 }
+
+local function priceOf(item: string): number
+	return PRICES[item] or error(`no price for {item}`)
+end
+
+print(priceOf("wall"))
 ```
 
 A stop in a game shows the Rivet lines it passed through, not the Luau's ([chapter 11](11-events.md)).
@@ -108,12 +159,30 @@ fn name_of(id: User) -> Result[string, string] {
 }
 ```
 
+```luau,beside
+local function nameOf(id: number): (boolean, string)
+	return pcall(function()
+		return Players:GetNameFromUserIdAsync(id)
+	end)
+end
+```
+
 `catch` gives it where the call is, as a `Result[T, string]`:
 
 ```rivet
 fn shown_name(id: User) -> string {
     catch await Players.GetNameFromUserIdAsync(id) ?? "someone"
 }
+```
+
+```luau,beside
+local function shownName(id: number): string
+	local ok, name = pcall(function()
+		return Players:GetNameFromUserIdAsync(id)
+	end)
+
+	return if ok then name else "someone"
+end
 ```
 
 `await` is there because the call waits for Roblox's answer; [chapter 11](11-events.md) is about waiting.

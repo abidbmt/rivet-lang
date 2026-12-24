@@ -22,6 +22,23 @@ test("a newcomer joins the smaller side") {
 }
 ```
 
+```luau,beside
+-- ReplicatedStorage/Rules.spec.luau, with TestEZ
+return function()
+	local Rules = require(script.Parent.Rules)
+
+	describe("pickSide", function()
+		it("puts a newcomer on the smaller side", function()
+			expect(Rules.pickSide(3, 2)).to.equal("Blue")
+			expect(Rules.pickSide(2, 2)).to.equal("Red")
+		end)
+	end)
+end
+
+-- ServerScriptService/RunTests.server.luau, run in Studio:
+-- TestEZ.TestBootstrap:run({ ReplicatedStorage })
+```
+
 ```text
 $ rivet test my-game
 ok    a newcomer joins the smaller side
@@ -31,6 +48,30 @@ ok    a newcomer joins the smaller side
 The game never runs a test, and its Luau leaves them out. Each test runs on its own, in a fresh copy of the program: it sees the functions it calls, and each top-level `let` and `var` with the value it is declared with. The game's other top-level lines don't run.
 
 Keep the rules a game's tests check in functions with no Roblox in them, such as a price, a damage curve or who wins. Those tests run on Luau alone, the fastest way.
+
+A comparison is checked before it runs. In Luau, a side compared with `"blue"` fails the test with nothing pointing at the comparison:
+
+```rivet,fails
+enum Side {
+    Red
+    Blue
+}
+
+fn pick_side(red: int, blue: int) -> Side {
+    if blue < red { .Blue } else { .Red }
+}
+
+test("a newcomer joins the smaller side") {
+    expect(pick_side(3, 2) == "Blue")
+}
+```
+
+```text
+main.rivet:11:12: error[wrong-type]: Side and string are never equal
+  11 |     expect(pick_side(3, 2) == "Blue")
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: a case of Side is written with a dot: `.Blue`
+```
 
 ## Time that jumps
 
@@ -54,6 +95,19 @@ test("a shield lasts its time") {
     await task.wait(0.2)
     expect(not shield_up)
 }
+```
+
+```luau,beside
+-- With TestEZ, a test waits as long as the game does: over 10 seconds here
+return function()
+	it("lasts its time", function()
+		Shield.raise(10)
+		task.wait(9.9)
+		expect(Shield.up).to.equal(true)
+		task.wait(0.2)
+		expect(Shield.up).to.equal(false)
+	end)
+end
 ```
 
 A stop in any of those threads fails the test, naming the thread. A wait that nothing will ever end fails it too, and so does a day of game time.
@@ -136,6 +190,22 @@ test("a claim pays, is limited, and is kept after leaving") {
     let back = await join("Ana")
     expect(Wallet.of(back)!.coins == 20)
 }
+```
+
+```luau,beside
+-- A test can't make a Player, so the players, the saves and the remotes are
+-- stand-ins written by hand, and the rate limit reads a clock the test fakes.
+return function()
+	it("pays, is limited, and tells the player", function()
+		local ana = Fake.player("Ana")
+		Profiles.fake(ana, { coins = 0 })
+		Claim.onEvent(ana)
+		Claim.onEvent(ana)
+		Claim.onEvent(ana)
+		expect(Profiles.dataOf(ana).coins).to.equal(20)
+		expect(Fake.lastSent(ana, "Say")).to.equal("20 coins")
+	end)
+end
 ```
 
 ```text

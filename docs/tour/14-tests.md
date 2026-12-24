@@ -18,6 +18,21 @@ test("a hit is hardest up close") {
 }
 ```
 
+```luau,beside
+-- ReplicatedStorage/Damage.spec.luau, with TestEZ, run in Studio
+return function()
+	local damage = require(script.Parent.Damage)
+
+	describe("damage", function()
+		it("is hardest up close", function()
+			expect(damage(1)).to.equal(14)
+			expect(damage(10)).to.equal(8)
+			expect(damage(50)).to.equal(3)
+		end)
+	end)
+end
+```
+
 ```text
 $ rivet test tour
 ok    a hit is hardest up close
@@ -74,6 +89,35 @@ test("a round counts down to 0") {
 }
 ```
 
+```luau,beside
+-- With TestEZ. The round takes its wait as a value, so a test can fake it.
+local function startRound(seconds: number, wait: (number) -> ())
+	local round = { left = seconds }
+
+	task.spawn(function()
+		while round.left > 0 do
+			wait(1)
+			round.left -= 1
+		end
+	end)
+
+	return round
+end
+
+return function()
+	it("counts down to 0", function()
+		local waits = 0
+
+		local round = startRound(60, function()
+			waits += 1
+		end)
+
+		expect(round.left).to.equal(0)
+		expect(waits).to.equal(60)
+	end)
+end
+```
+
 ```text
 $ rivet test tour
 ok    a round counts down to 0
@@ -114,6 +158,25 @@ test("each player is welcomed, and a wave reaches everyone") {
 }
 ```
 
+```luau,beside
+-- A test can't make a Player, so it hands the code tables that look like one,
+-- and the remotes are played by hand in Studio with two clients.
+return function()
+	it("welcomes each player", function()
+		local sent = {}
+
+		local remote = {
+			FireClient = function(_, player, text)
+				sent[player.Name] = text
+			end,
+		}
+
+		Welcome.onPlayer({ Name = "Ana" }, remote)
+		expect(sent.Ana).to.equal("Welcome, Ana, visitor 1")
+	end)
+end
+```
+
 ```text
 $ rivet test tour
 ok    each player is welcomed, and a wave reaches everyone
@@ -121,5 +184,20 @@ ok    each player is welcomed, and a wave reaches everyone
 ```
 
 `await leave(ana)` waits until her saves are written, and the same name joins again as the same player, so a test can check that progress survives a visit. `press(ana, .ButtonR2)` presses a key or button for her. [Testing](../guides/testing.md) has all of it, with coverage and runs on real Roblox.
+
+Leaving out the `await` is an error. In Luau, the test goes on before the player is in, so it passes some runs and fails others:
+
+```rivet,fails
+test("a player joins") {
+    let ana = join("Ana")
+    expect(ana.Name == "Ana")
+}
+```
+
+```text
+main.rivet:2:15: error[await]: `join` can wait, and other code runs meanwhile: write `await` before the call
+  2 |     let ana = join("Ana")
+    |               ^^^^^^^^^^^
+```
 
 Next: [a whole game](15-a-whole-game.md).

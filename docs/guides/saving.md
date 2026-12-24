@@ -16,6 +16,64 @@ saved struct Garden {
 }
 ```
 
+```luau,beside
+local Players = game:GetService("Players")
+local ServerScriptService = game:GetService("ServerScriptService")
+local ProfileStore = require(ServerScriptService.ProfileStore)
+
+-- A data store holds JSON: a Vector3 is saved as three numbers, by hand.
+local TEMPLATE = {
+	coins = 40,
+	bestWave = 0,
+	plants = {} :: { { seed: string, spot: { number } } },
+	seeds = { carrot = 3 } :: { [string]: number },
+}
+
+local store = ProfileStore.New("Garden", TEMPLATE)
+local profiles: { [Player]: any } = {}
+
+local function onPlayerAdded(player: Player)
+	local profile = store:StartSessionAsync(tostring(player.UserId), {
+		Cancel = function()
+			return player.Parent ~= Players
+		end,
+	})
+
+	if profile == nil then
+		player:Kick("Your data could not be loaded. Please rejoin.")
+		return
+	end
+
+	profile:AddUserId(player.UserId)
+	profile:Reconcile()
+
+	profile.OnSessionEnd:Connect(function()
+		profiles[player] = nil
+		player:Kick("Your data was loaded on another server. Please rejoin.")
+	end)
+
+	if player.Parent == Players then
+		profiles[player] = profile
+	else
+		profile:EndSession()
+	end
+end
+
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayerAdded, player)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+
+Players.PlayerRemoving:Connect(function(player)
+	local profile = profiles[player]
+
+	if profile ~= nil then
+		profile:EndSession()
+	end
+end)
+```
+
 Each field has a default, which a new player starts with.
 
 ## When it loads and saves
@@ -48,12 +106,31 @@ fn pay(player: Player, amount: int) {
 }
 ```
 
+```luau,beside
+local function pay(player: Player, amount: number)
+	local profile = profiles[player]
+
+	if profile == nil then
+		return
+	end
+
+	profile.Data.coins += amount
+end
+```
+
 Change it as any struct; the next save writes it. `on Garden.added` runs once a player's save has loaded, with the save, as `on X.added` runs for each player struct and each tagged Instance as it comes:
 
 ```rivet
 on Garden.added |player, garden| {
     print("{player.Name} has {garden.coins} coins")
 }
+```
+
+```luau,beside
+-- At the end of onPlayerAdded, once the session has started
+local function onLoaded(player: Player)
+	print(`{player.Name} has {profiles[player].Data.coins} coins`)
+end
 ```
 
 On a client, `Garden.mine` is the client's own player's save, as the server last sent it. It is never `nil` there, read-only, and a screen that reads it follows it:
@@ -69,7 +146,53 @@ client {
 }
 ```
 
+```luau,beside
+-- On the server: called after every change to the coins
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local coinsRemote = Instance.new("RemoteEvent")
+coinsRemote.Name = "Coins"
+coinsRemote.Parent = ReplicatedStorage
+
+local function sendCoins(player: Player)
+	coinsRemote:FireClient(player, profiles[player].Data.coins)
+end
+
+-- In a LocalScript
+local screen = Instance.new("ScreenGui")
+screen.Name = "Purse"
+
+local label = Instance.new("TextLabel")
+label.Parent = screen
+screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+local coinsSent = ReplicatedStorage:WaitForChild("Coins") :: RemoteEvent
+
+coinsSent.OnClientEvent:Connect(function(coins: number)
+	label.Text = `{coins} coins`
+end)
+```
+
 A field marked `@leaderboard` is shown on Roblox's leaderboard as well: [Players](players.md#the-leaderboard).
+
+The save may not have loaded, and Rivet doesn't let code forget it. In Luau, the same line stops with "attempt to index nil" for the first player who is quick enough:
+
+```rivet,fails
+saved struct Garden {
+    coins: int = 40
+}
+
+fn pay(player: Player, amount: int) {
+    Garden.of(player).coins += amount
+}
+```
+
+```text
+main.rivet:6:5: error[maybe-nil]: `Garden.of(player)` may be nil (Garden?), so it has no `coins` to set
+  6 |     Garden.of(player).coins += amount
+    |     ^^^^^^^^^^^^^^^^^
+   help: handle the nil first: `let garden = Garden.of(player) ?? return`
+```
 
 ## What a field can hold
 
@@ -89,6 +212,74 @@ main.rivet:3:5: error[save]: a data store can't keep `shed`: it holds Part
    help: an Instance can't be saved: save what makes it, such as its position
 ```
 
+Whole coins stay whole. In Luau, coins become 7.5, and the half coin is saved and shown with no word:
+
+```rivet,fails
+saved struct Garden {
+    coins: int = 0
+}
+
+fn sell(garden: Garden, price: int) {
+    garden.coins += price * 1.5
+}
+```
+
+```text
+main.rivet:6:5: error[numbers]: `garden.coins` is an int, and this change makes it a number
+  6 |     garden.coins += price * 1.5
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   help: make the change whole: `garden.coins += math.round(price * 1.5)`
+```
+
+A `Moment` can be saved too: a time on the clock every server and client shares, so a gift that is due tomorrow is due at the same moment on whichever server the player joins:
+
+```rivet
+saved struct Keeper {
+    coins: int = 0
+    gift: Moment? = nil
+}
+
+@limit(per_second: 2)
+server remote fn open_gift(player: Player) {
+    let keeper = Keeper.of(player) ?? return
+
+    if let due = keeper.gift {
+        if Moment.now() < due {
+            return
+        }
+    }
+
+    keeper.coins += 50
+    keeper.gift = Moment.now() + 72000
+}
+```
+
+```luau,beside
+local GIFT_EVERY = 72000 -- seconds
+
+local openGift = Instance.new("RemoteEvent")
+openGift.Name = "OpenGift"
+openGift.Parent = ReplicatedStorage
+
+openGift.OnServerEvent:Connect(function(player)
+	-- ...and at most 2 a second from each player, as in the remotes guide
+	local profile = profiles[player]
+
+	if profile == nil then
+		return
+	end
+
+	local data = profile.Data
+
+	if data.gift and os.time() < data.gift then -- os.time, since os.clock is each server's own
+		return
+	end
+
+	data.coins += 50
+	data.gift = os.time() + GIFT_EVERY
+end)
+```
+
 ## Changing a save's shape
 
 Games change, and old saves must still load.
@@ -105,6 +296,22 @@ saved struct Garden {
     @was(gold)
     coins: int = 40
 }
+```
+
+```luau,beside
+-- The store keeps its old name for good: a new name starts every player fresh.
+local renamed = ProfileStore.New("Plot", { coins = 40 })
+
+local function onRenamedLoaded(profile)
+	local data = profile.Data
+
+	if data.gold ~= nil then -- before Reconcile, which would fill coins with 40
+		data.coins = data.gold
+		data.gold = nil
+	end
+
+	profile:Reconcile()
+end
 ```
 
 A saved struct's saves are in the data store of its name, and a renamed one's stay in the store of its old name, `Plot`. Nothing is moved, so servers still on the game before the rename and those after it share one store, and a player who comes back a year later still has their save.
@@ -128,6 +335,49 @@ client {
 }
 ```
 
+```luau,beside
+local MarketplaceService = game:GetService("MarketplaceService")
+local SEED_PACK = 3746135600 -- copied from Creator Hub
+
+-- By hand beside ProfileStore: waitFor waits for a player's session, and
+-- saveNow saves and waits for the answer.
+MarketplaceService.ProcessReceipt = function(receipt)
+	if receipt.ProductId ~= SEED_PACK then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	local profile = player and Profiles.waitFor(player, 60)
+
+	if profile == nil then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+
+	local data = profile.Data
+
+	if table.find(data.receipts, receipt.PurchaseId) then
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+
+	data.coins += 250
+	table.insert(data.receipts, receipt.PurchaseId)
+
+	if #data.receipts > 100 then
+		table.remove(data.receipts, 1)
+	end
+
+	-- Granted only once the save went through, or the player could lose it.
+	if not Profiles.saveNow(profile) then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
+-- In a LocalScript
+MarketplaceService:PromptProductPurchase(Players.LocalPlayer, SEED_PACK)
+```
+
 The purchase is recorded in the save, and the save is written before Roblox hears that it was given. So a purchase that Roblox asks about again, on this server or another after a crash, is never given twice: the hardest part of `ProcessReceipt`, done. Its lines can't wait.
 
 Nobody copies an id from Creator Hub. `rivet products` makes the product in your game through Open Cloud, or changes it there to match the code, and writes its id into products.lock, where every build reads it; `rivet publish` does it first:
@@ -141,6 +391,47 @@ made "250 seeds" for 25 Robux: product 3746135600
 ```
 
 A product of that name made by hand is taken up, not made again. One the code no longer declares is taken off sale. Until a product is made, its button warns that it isn't on Roblox yet. The key needs Developer Products read and write.
+
+A product whose lines get no save has nowhere to record the purchase, so it is an error. In Luau, a grant that isn't saved with its purchase's id is given again when Roblox retries, or lost when the server stops:
+
+```rivet,fails
+saved struct Garden {
+    coins: int = 40
+}
+
+@product("250 seeds", robux: 25)
+server remote fn seed_pack(player: Player) {
+    print("{player.Name} bought seeds")
+}
+```
+
+```text
+main.rivet:6:18: error[product]: a product's values are the player who paid, and their saved struct, which records the purchase
+  6 | server remote fn seed_pack(player: Player) {
+    |                  ^^^^^^^^^
+   help: `server remote fn seed_pack(player: Player, garden: Garden)`
+```
+
+And so is a wait between the grant and the save, when the player could leave:
+
+```rivet,fails
+saved struct Garden {
+    coins: int = 40
+}
+
+@product("250 seeds", robux: 25)
+server remote fn seed_pack(player: Player, garden: Garden) {
+    await task.wait(1)
+    garden.coins += 250
+}
+```
+
+```text
+main.rivet:7:5: error[await]: `seed_pack` is a product, which can't wait: its save is written as soon as its lines end, so the purchase is given exactly once
+  7 |     await task.wait(1)
+    |     ^^^^^^^^^^^^^^^^^^
+   help: wait in a `spawn { }`, which runs on after the save
+```
 
 ## Trades between players
 
@@ -164,6 +455,85 @@ fn sell(seller: Player, buyer: Player, gems: int, price: int) -> bool {
         to.coins -= price
     })
 }
+```
+
+```luau,beside
+local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
+
+local Trades = DataStoreService:GetDataStore("Trades")
+
+-- What the trade came to: the first of "done" and "undone" to be written.
+local function settle(id: string, status: string): string?
+	local final
+
+	while true do
+		local ok = pcall(function()
+			Trades:UpdateAsync(id, function(old)
+				final = if old == "pending" then status else old
+				return if old == "pending" then status else nil
+			end)
+		end)
+
+		if ok then
+			return final
+		end
+
+		task.wait(1) -- neither save may be used until this is known
+	end
+end
+
+local function sell(seller: Player, buyer: Player, gems: number, price: number): boolean
+	local from, to = Profiles.of(seller), Profiles.of(buyer)
+
+	if from == nil or to == nil then
+		return false
+	end
+
+	local id = HttpService:GenerateGUID(false)
+
+	if not pcall(Trades.SetAsync, Trades, id, "pending") then
+		return false
+	end
+
+	-- Checked after the wait, since either save may have changed in it.
+	if from.Data.trade or to.Data.trade or from.Data.gems < gems or to.Data.coins < price then
+		return false
+	end
+
+	-- Each save keeps what it held before, for a server that stops halfway.
+	from.Data.trade = { id = id, coins = from.Data.coins, gems = from.Data.gems }
+	to.Data.trade = { id = id, coins = to.Data.coins, gems = to.Data.gems }
+	from.Data.gems -= gems
+	to.Data.gems += gems
+	from.Data.coins += price
+	to.Data.coins -= price
+
+	local saved = Profiles.saveNow(from) and Profiles.saveNow(to)
+	local done = settle(id, if saved then "done" else "undone") == "done"
+
+	for _, profile in { from, to } do
+		if not done then
+			profile.Data.coins = profile.Data.trade.coins
+			profile.Data.gems = profile.Data.trade.gems
+		end
+
+		profile.Data.trade = nil
+	end
+
+	return done
+end
+
+-- On every load, before the game reads the save
+local function onTradeLoaded(profile)
+	local trade = profile.Data.trade
+
+	if trade and settle(trade.id, "undone") ~= "done" then
+		profile.Data.coins, profile.Data.gems = trade.coins, trade.gems
+	end
+
+	profile.Data.trade = nil
+end
 ```
 
 Wherever the server stops, both saves hold the trade or neither does. The trade is marked "pending" in a data store of its own, `RivetTrades`, first; then each save is written holding it, with what it changed as it was before; then the mark says "done", and is removed. A save that holds a trade loads as it was before the trade unless the trade is done, and a server that loads one while its trade is still pending marks it "undone", so the server that began it can't finish it after. Five writes in all, and one more read when a save that holds a trade loads.
@@ -205,6 +575,28 @@ test("a sale stopped halfway is in neither save") {
 }
 ```
 
+A trade whose answer nobody reads is an error, since the players would never hear that it didn't happen:
+
+```rivet,fails
+saved struct Coffer {
+    gems: int = 0
+}
+
+fn give(from: Player, to: Player) {
+    await Coffer.trade(from, to, |a, b| {
+        a.gems -= 1
+        b.gems += 1
+    })
+}
+```
+
+```text
+main.rivet:6:11: error[flow]: this value is not used
+  6 |     await Coffer.trade(from, to, |a, b| {
+    |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   help: a trade gives whether it was kept: `if not await ... { tell(player, "...") }`
+```
+
 ## Data stores by hand
 
 For data that isn't one player's, such as a global board, Roblox's data stores are there, typed as Roblox's docs say. `GetAsync`, `UpdateAsync`, `RemoveAsync` and `IncrementAsync` give the key's value and its `DataStoreKeyInfo?`. The value is `any`, so a `let` names its type, or `as?` asks:
@@ -225,6 +617,30 @@ fn wins_of(key: string) -> int {
     let (saved, _) = await store.GetAsync(key)
     saved as? int ?? 0
 }
+```
+
+```luau,beside
+local board = DataStoreService:GetDataStore("Board")
+
+local function addWin(key: string): number
+	local ok, wins = pcall(function()
+		return board:UpdateAsync(key, function(old: number?, info: DataStoreKeyInfo?)
+			local ids = if info then info:GetUserIds() else {}
+			local metadata = if info then info:GetMetadata() else {}
+			return (old or 0) + 1, ids, metadata
+		end)
+	end)
+
+	return if ok then wins else 0
+end
+
+local function winsOf(key: string): number
+	local ok, saved = pcall(function()
+		return board:GetAsync(key)
+	end)
+
+	return if ok and type(saved) == "number" then saved else 0
+end
 ```
 
 A data store call can fail; wrap it in `catch` to handle the failure where it happens ([chapter 9](../tour/09-results.md)).
@@ -281,6 +697,20 @@ test("coins stay after leaving") {
     let back = await join("Ana")
     expect(Garden.of(back)!.coins == 50)
 }
+```
+
+```luau,beside
+-- With TestEZ in Studio: a test can't make a Player or a real save, so both
+-- are stand-ins, and the real thing is leaving and joining by hand.
+return function()
+	it("coins stay after leaving", function()
+		local saved = { coins = 40 }
+		local ana = { Name = "Ana", UserId = -1 }
+		Profiles.fake(ana, saved)
+		Garden.pay(ana, 10)
+		expect(saved.coins).to.equal(50)
+	end)
+end
 ```
 
 ```text

@@ -2,7 +2,7 @@
 //! fmt's layout, and what a page says a sample prints, fails with or reports
 //! is what Rivet prints, fails with and reports today.
 //!
-//! How a page's code blocks are read (docs/README.md says the same for
+//! How a page's code blocks are read (docs/CLAUDE.md says the same for
 //! writers):
 //!
 //! - ```` ```rivet ```` adds to the page's program, which starts empty; every
@@ -31,6 +31,12 @@
 //!   first line is `-- place/ReplicatedStorage/Pets.luau` is that file of
 //!   the game's place/ folder, for the next ```` ```rivet ```` block's
 //!   program and those after it, which read it with `use "@game/..."`.
+//! - ```` ```luau,beside ```` is the Luau a careful hand writes for the
+//!   `rivet` block it stands right after, or, on a page that starts from the
+//!   Luau, right before; the site shows the two side by side. Where the
+//!   page's program is run with `$ rivet run`, those blocks run too, one
+//!   after another as one script, and each that prints must print what the
+//!   Rivet beside it prints.
 //! - A link to a file of the repository goes to one that is there.
 //!
 //! `RIVET_ACCEPT=1` writes each block of what Rivet says again as Rivet
@@ -354,6 +360,113 @@ fn command(program: &Program, said: &str, scratch: &Path) -> Result<String, Stri
         + &String::from_utf8_lossy(&out.stderr).replace("\r\n", "\n"))
 }
 
+fn luau_compiles(text: &str, scratch: &Path) -> Result<(), String> {
+    let file = scratch.join("sample.luau");
+    std::fs::create_dir_all(scratch).unwrap();
+    std::fs::write(&file, text).unwrap();
+    let run = Command::new(luau_compile())
+        .arg("--null")
+        .arg(&file)
+        .output()
+        .unwrap();
+    if run.status.success() {
+        return Ok(());
+    }
+    Err(format!(
+        "this Luau doesn't compile:\n{}{}",
+        String::from_utf8_lossy(&run.stdout),
+        String::from_utf8_lossy(&run.stderr)
+    ))
+}
+
+/// A `luau,beside` block touches the `rivet` block it stands beside: the
+/// one before it, or else the one after.
+fn has_its_rivet(all: &[Block], at: usize) -> Result<(), String> {
+    let rivet = |b: Option<&Block>| {
+        b.is_some_and(|b| {
+            b.info.first().map(String::as_str) == Some("rivet")
+                && !b.info.iter().any(|f| f == "fails" || f == "warns")
+        })
+    };
+    if at > 0 && rivet(all.get(at - 1)) || rivet(all.get(at + 1)) {
+        return Ok(());
+    }
+    Err("a `luau,beside` block stands right after its `rivet` block, or right before it".into())
+}
+
+/// The blocks of a page's program, each with the Luau beside it.
+#[derive(Default)]
+struct Pairs {
+    /// The Rivet, its Luau, and the page's line of the Luau.
+    blocks: Vec<(String, Option<(String, usize)>)>,
+}
+
+impl Pairs {
+    fn add(&mut self, rivet: &str, luau: Option<(&str, usize)>) {
+        self.blocks
+            .push((rivet.into(), luau.map(|(t, line)| (t.into(), line))));
+    }
+
+    /// Each Luau block that prints something else than the Rivet it stands
+    /// beside: both run as one script, with a line between blocks.
+    fn differ(&self, scratch: &Path) -> Vec<(usize, String)> {
+        let Some(first) = self.blocks.iter().find_map(|(_, l)| l.as_ref()) else {
+            return Vec::new();
+        };
+        const MARK: &str = "-- the next block";
+        let mut rivet = String::new();
+        let mut luau = String::new();
+        for (r, l) in &self.blocks {
+            rivet.push_str(&format!("{r}\nprint(\"{MARK}\")\n\n"));
+            let l = l.as_ref().map_or("", |(t, _)| t.as_str());
+            luau.push_str(&format!("{l}\nprint(\"{MARK}\")\n"));
+        }
+        std::fs::create_dir_all(scratch).unwrap();
+        let printed = |mut run: Command, what: &str| -> Result<Vec<String>, String> {
+            let out = run
+                .current_dir(scratch)
+                .env("RIVET_LUAU", luau_binary())
+                .output()
+                .map_err(|e| e.to_string())?;
+            let text = String::from_utf8_lossy(&out.stdout).replace("\r\n", "\n");
+            if !out.status.success() {
+                return Err(format!(
+                    "the page's {what}, run as one script, stops:\n{text}{}",
+                    String::from_utf8_lossy(&out.stderr)
+                ));
+            }
+            Ok(text.split(&format!("{MARK}\n")).map(String::from).collect())
+        };
+        std::fs::write(scratch.join("beside.rivet"), &rivet).unwrap();
+        std::fs::write(scratch.join("beside.luau"), &luau).unwrap();
+        let mut run = Command::new(env!("CARGO_BIN_EXE_rivet"));
+        run.args(["run", "beside.rivet"]);
+        let rivet = match printed(run, "Rivet") {
+            Ok(r) => r,
+            Err(e) => return vec![(first.1, e)],
+        };
+        let mut run = Command::new(luau_binary());
+        run.arg("beside.luau");
+        let luau = match printed(run, "Luau") {
+            Ok(l) => l,
+            Err(e) => return vec![(first.1, e)],
+        };
+        let mut wrong = Vec::new();
+        for ((_, l), (r, said)) in self.blocks.iter().zip(rivet.iter().zip(&luau)) {
+            if let Some((_, line)) = l
+                && !said.is_empty()
+                && said != r
+            {
+                wrong.push((
+                    *line,
+                    format!("this Luau prints\n{said}and the Rivet beside it prints\n{r}"),
+                ));
+            }
+        }
+        wrong
+    }
+}
+
 #[test]
 fn every_sample_in_the_docs_is_true() {
     let scratch = std::env::temp_dir().join(format!("rivet-docs-{}", std::process::id()));
@@ -369,6 +482,8 @@ fn every_sample_in_the_docs_is_true() {
         let mut program = Program::default();
         // place/ files shown before the program that reads them starts.
         let mut place: Vec<(String, String)> = Vec::new();
+        // The page's Rivet beside its Luau, since its program started.
+        let mut pairs = Pairs::default();
         let mut i = 0;
         while i < all.len() {
             let b = &all[i];
@@ -391,21 +506,13 @@ fn every_sample_in_the_docs_is_true() {
                 continue;
             }
             if lang == "luau" {
-                let file = scratch.join("sample.luau");
-                std::fs::create_dir_all(&scratch).unwrap();
-                std::fs::write(&file, &b.text).unwrap();
-                let run = Command::new(luau_compile())
-                    .arg("--null")
-                    .arg(&file)
-                    .output()
-                    .unwrap();
-                if !run.status.success() {
-                    wrong.push(format!(
-                        "{}: this Luau doesn't compile:\n{}{}",
-                        at(&page, b.line),
-                        String::from_utf8_lossy(&run.stdout),
-                        String::from_utf8_lossy(&run.stderr)
-                    ));
+                if flags.contains(&"beside")
+                    && let Err(e) = has_its_rivet(&all, i - 1)
+                {
+                    wrong.push(format!("{}: {e}", at(&page, b.line)));
+                }
+                if let Err(e) = luau_compiles(&b.text, &scratch) {
+                    wrong.push(format!("{}: {e}", at(&page, b.line)));
                 }
                 if let Some(name) = b
                     .text
@@ -435,8 +542,17 @@ fn every_sample_in_the_docs_is_true() {
             if alone {
                 // Read as `rivet check` reads a game of one main.rivet, with
                 // Rivet's framework.
-                let loaded =
-                    rivet::project::load_files(vec![("main.rivet".to_string(), b.text.clone())]);
+                // With `kits`, their packages too.
+                let loaded = if flags.contains(&"kits") {
+                    let mut only = Program {
+                        kits: true,
+                        ..Program::default()
+                    };
+                    only.add(&b.text);
+                    Ok(only.source())
+                } else {
+                    rivet::project::load_files(vec![("main.rivet".to_string(), b.text.clone())])
+                };
                 let expected = match next {
                     Some(n) if n.info.first().map(String::as_str) == Some("text") => {
                         i += 1;
@@ -485,6 +601,7 @@ fn every_sample_in_the_docs_is_true() {
             }
             if flags.contains(&"new") {
                 program = Program::default();
+                pairs = Pairs::default();
             }
             if flags.contains(&"kits") {
                 program.kits = true;
@@ -501,8 +618,24 @@ fn every_sample_in_the_docs_is_true() {
                 wrong.push(e);
                 continue;
             }
+            // Its Luau may stand between it and the commands after it.
+            let luau = all.get(i).filter(|n| n.info == ["luau", "beside"]);
+            pairs.add(&b.text, luau.map(|l| (l.text.as_str(), l.line)));
+            let after = i + usize::from(luau.is_some());
+            if all
+                .get(after)
+                .is_some_and(|n| n.text.starts_with("$ rivet run "))
+            {
+                wrong.extend(
+                    pairs
+                        .differ(&scratch)
+                        .into_iter()
+                        .map(|(line, e)| format!("{}: {e}", at(&page, line))),
+                );
+            }
             // The commands right after it, one block each, are run in turn.
-            while let Some(n) = all.get(i)
+            let mut beside = luau.is_some();
+            while let Some(n) = all.get(i + usize::from(beside))
                 && n.info.first().map(String::as_str) == Some("text")
                 && [
                     "$ rivet run ",
@@ -516,6 +649,13 @@ fn every_sample_in_the_docs_is_true() {
                 // A line `...` marks an excerpt of another program's run.
                 && !n.text.lines().any(|l| l == "...")
             {
+                if std::mem::take(&mut beside) {
+                    // Checked as the loop's own turn checks it.
+                    if let Err(e) = luau_compiles(&all[i].text, &scratch) {
+                        wrong.push(format!("{}: {e}", at(&page, all[i].line)));
+                    }
+                    i += 1;
+                }
                 i += 1;
                 let (said, expected) = n.text.split_once('\n').unwrap();
                 match command(&program, said, &scratch) {

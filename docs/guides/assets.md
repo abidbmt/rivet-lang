@@ -15,6 +15,27 @@ asset struct Axe {
 }
 ```
 
+```luau,beside
+-- ReplicatedStorage/Assets.luau
+local Axe = {}
+
+local chop = Instance.new("Animation")
+chop.AnimationId = "rbxassetid://522635514"
+Axe.chop = chop
+
+local swish = Instance.new("Sound")
+swish.Name = "swish"
+swish.SoundId = "rbxassetid://9120972444"
+swish.Volume = 0.6
+swish.RollOffMaxDistance = 60
+Axe.swish = swish
+
+local slash = Instance.new("Sound")
+slash.Name = "slash"
+slash.SoundId = "rbxasset://sounds/swordslash.wav"
+Axe.slash = slash
+```
+
 An id is a number, or a `"rbxasset://..."` path for one of Roblox's own files. Options go after it:
 
 | Asset | Options |
@@ -82,6 +103,22 @@ FAIL  4 asset ids, each one Roblox has, of its field's kind, on Roblox
 
 An id written by hand where an image shows, `ImageLabel(Image: "rbxassetid://...")` or `decal.Texture = "rbxassetid://..."`, warns, as a written `SoundId` or `AnimationId` does: name it in an asset struct and show it by name.
 
+An id is its number. Written as the string Luau takes, it is an error whose help gives the number:
+
+```rivet,fails
+asset struct Forest {
+    @id("rbxassetid://9120811299", volume: 0.9)
+    fall: Sound
+}
+```
+
+```text
+main.rivet:2:9: error[asset]: an asset id is written as its number
+  2 |     @id("rbxassetid://9120811299", volume: 0.9)
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^
+   help: `@id(9120811299)`
+```
+
 ## Playing them
 
 `Axe.of(body).chop` is the animation loaded on a character or rig, an `AnimationTrack`: loaded the first time it is read, and the same track after. It finds the rig's `Animator`, and on the server makes one if there is none.
@@ -101,7 +138,83 @@ client {
 }
 ```
 
+```luau,beside
+local SoundService = game:GetService("SoundService")
+
+local tracks: { [Model]: { [Animation]: AnimationTrack } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function trackOf(body: Model, animation: Animation, priority: Enum.AnimationPriority): AnimationTrack?
+	local humanoid = body:FindFirstChildOfClass("Humanoid")
+
+	if humanoid == nil then
+		return nil
+	end
+
+	local animator = humanoid:FindFirstChildOfClass("Animator")
+
+	if animator == nil then
+		animator = Instance.new("Animator")
+		animator.Parent = humanoid
+	end
+
+	local loaded = tracks[body] or {}
+	tracks[body] = loaded
+
+	if loaded[animation] == nil then -- once a body: each load is a new track
+		local track = (animator :: Animator):LoadAnimation(animation)
+		track.Priority = priority
+		loaded[animation] = track
+	end
+
+	return loaded[animation]
+end
+
+local function soundIn(x: Instance, sound: Sound): Sound
+	local copy = x:FindFirstChild(sound.Name)
+
+	if copy == nil then
+		copy = sound:Clone()
+		copy.Parent = x
+	end
+
+	return copy :: Sound
+end
+
+local function swing(body: Model)
+	local track = trackOf(body, Axe.chop, Enum.AnimationPriority.Action)
+
+	if track then
+		track:Play()
+	end
+
+	soundIn(body, Axe.swish):Play() -- played again while it plays, it starts over
+end
+
+-- In a LocalScript
+soundIn(SoundService, Axe.slash):Play()
+```
+
 `Axe.chop` is the `Animation` or `Sound` itself, made once and never loaded, for where Roblox wants the asset, not a track.
+
+A misspelt name is an error. In Luau, `Assets.Swihs` is `nil`, and the swing stops when it lands:
+
+```rivet,fails
+asset struct Axe {
+    @id(9120972444, volume: 0.6)
+    swish: Sound
+}
+
+fn swing(body: Character) {
+    Axe.of(body).swihs.Play()
+}
+```
+
+```text
+main.rivet:7:18: error[asset]: `Axe` has no asset `swihs`
+  7 |     Axe.of(body).swihs.Play()
+    |                  ^^^^^
+   help: did you mean `swish`?
+```
 
 ## A character's walk, run and idle
 
@@ -123,6 +236,58 @@ fn carry(body: Character, log: Part) {
     Heavy.animate(body) until log
     body.Humanoid.WalkSpeed = 9
 }
+```
+
+```luau,beside
+local HEAVY: { [string]: { name: string, id: number } } = {
+	walk = { name = "WalkAnim", id = 616168032 },
+	run = { name = "RunAnim", id = 616163682 },
+	idle = { name = "Animation1", id = 616158929 },
+}
+
+local function carry(body: Model, log: Part)
+	local animate = body:FindFirstChild("Animate")
+	local humanoid = body:FindFirstChildOfClass("Humanoid")
+
+	if animate == nil or humanoid == nil then
+		return
+	end
+
+	local old: { [string]: { Instance } } = {}
+
+	for move, heavy in HEAVY do
+		local value = animate:FindFirstChild(move)
+
+		if value then
+			old[move] = value:GetChildren()
+
+			for _, animation in old[move] do
+				animation.Parent = nil
+			end
+
+			local animation = Instance.new("Animation")
+			animation.Name = heavy.name
+			animation.AnimationId = `rbxassetid://{heavy.id}`
+			animation.Parent = value
+		end
+	end
+
+	humanoid.WalkSpeed = 9
+
+	log.Destroying:Once(function() -- and the character's own moves back
+		for move, animations in old do
+			local value = animate:FindFirstChild(move)
+
+			if value then
+				value:ClearAllChildren()
+
+				for _, animation in animations do
+					animation.Parent = value
+				end
+			end
+		end
+	end)
+end
 ```
 
 `Heavy.animate(body) until log` swaps them into the character's `Animate`, and puts its own back when `log` is destroyed, or when a [`Lifetime`](lifetimes.md) given to `until` ends. Without `until`, they last as long as the character. Several at once take turns: the newest wins each move, and the next shows when it ends. `Heavy.animates(body)` asks whether they are given now. Both run on the server, since every player sees a character's moves.

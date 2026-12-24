@@ -19,6 +19,18 @@ let coin = Part(
 )
 ```
 
+```luau,beside
+local coin = Instance.new("Part")
+coin.Name = "Coin"
+coin.Shape = Enum.PartType.Cylinder
+coin.Size = Vector3.new(1, 4, 4)
+coin.Color = Color3.fromRGB(255, 200, 40)
+coin.Material = Enum.Material.Neon
+coin.Anchored = true
+coin.Position = Vector3.new(0, 3, 0)
+coin.Parent = workspace -- last, by hand, so nobody sees it half made
+```
+
 Properties are set in the order written, with `Parent` always last, so the part is whole before anyone sees it. Each name and value is checked against Roblox's API: a property the class doesn't have, a value of the wrong type, or an enum item with a typo is a compile error.
 
 ```rivet,fails
@@ -62,6 +74,29 @@ Model(Name: "Tree", Parent: workspace) {
 }
 ```
 
+```luau,beside
+local tree = Instance.new("Model")
+tree.Name = "Tree"
+
+local trunk = Instance.new("Part")
+trunk.Name = "Trunk"
+trunk.Size = Vector3.new(2, 10, 2)
+trunk.Position = Vector3.new(20, 5, 0)
+trunk.Anchored = true
+trunk.Parent = tree
+
+local leaves = Instance.new("Part")
+leaves.Name = "Leaves"
+leaves.Shape = Enum.PartType.Ball
+leaves.Size = Vector3.new(8, 8, 8)
+leaves.Position = Vector3.new(20, 12, 0)
+leaves.Color = Color3.fromRGB(60, 150, 70)
+leaves.Anchored = true
+leaves.Parent = tree
+
+tree.Parent = workspace
+```
+
 A `let` in the block names a child, and the name is seen after the block too, so the parts a game keeps are named where they are made. A line in the block can set the Instance's own properties before it goes in:
 
 ```rivet
@@ -75,6 +110,23 @@ let door = Model(Name: "Door", Parent: workspace) {
 
     door.PrimaryPart = panel
 }
+
+panel.Transparency = 0.5
+```
+
+```luau,beside
+local door = Instance.new("Model")
+door.Name = "Door"
+
+local panel = Instance.new("Part")
+panel.Name = "Panel"
+panel.Size = Vector3.new(4, 7, 0.5)
+panel.Position = Vector3.new(0, 3.5, 10)
+panel.Anchored = true
+panel.Parent = door
+
+door.PrimaryPart = panel
+door.Parent = workspace
 
 panel.Transparency = 0.5
 ```
@@ -94,6 +146,15 @@ for child in workspace.GetChildren() {
 }
 ```
 
+```luau,beside
+coin.Position += Vector3.new(0, 2, 0)
+coin.Transparency = 0.2
+
+for _, child in workspace:GetChildren() do
+	print(child.Name)
+end
+```
+
 Services are names: `Players`, `RunService`, `ReplicatedStorage`, and the rest. Rivet fetches each once, at the top of the Luau it writes. `workspace` is the Workspace.
 
 A method with several forms in Roblox's docs takes the one its values fit: `BrickColor.new("Really red")`, or `Random.new(7).NextNumber()`.
@@ -110,6 +171,19 @@ fn paint_tree(color: Color3) {
 }
 ```
 
+```luau,beside
+local function paintTree(color: Color3)
+	local tree = workspace:FindFirstChild("Tree")
+	local leaves = tree and tree:FindFirstChild("Leaves")
+
+	if leaves == nil or not leaves:IsA("BasePart") then
+		return
+	end
+
+	leaves.Color = color
+end
+```
+
 `x.Clone()` gives the same class as `x`, as an optional:
 
 ```rivet
@@ -117,6 +191,12 @@ if let spare = coin.Clone() {
     spare.Position = Vector3(5, 3, 0)
     spare.Parent = workspace
 }
+```
+
+```luau,beside
+local spare = coin:Clone()
+spare.Position = Vector3.new(5, 3, 0)
+spare.Parent = workspace
 ```
 
 ## Roblox's own children are typed
@@ -132,6 +212,28 @@ fn heal(player: Player, amount: number) {
     let humanoid = player.Character?.Humanoid ?? return
     humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
 }
+```
+
+```luau,beside
+local function humanoidOf(player: Player): Humanoid?
+	local character = player.Character
+	return if character then character:FindFirstChildOfClass("Humanoid") else nil
+end
+
+local function speedOf(player: Player): number
+	local humanoid = humanoidOf(player)
+	return if humanoid then humanoid.WalkSpeed else 16
+end
+
+local function heal(player: Player, amount: number)
+	local humanoid = humanoidOf(player)
+
+	if humanoid == nil then
+		return
+	end
+
+	humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
+end
 ```
 
 `player.Character` is `nil` while the player has no character, and also when one of those parts is missing, so code that has a `Character` has all of it.
@@ -159,6 +261,33 @@ on workspace.ChildAdded |child| {
         glow.Enabled = true
     }
 }
+```
+
+```luau,beside
+workspace.ChildAdded:Connect(function(chest)
+	if not chest:IsA("Model") then
+		return
+	end
+
+	local lid = chest:FindFirstChild("Lid")
+	local hinge = lid and lid:FindFirstChild("Hinge")
+	local open = chest:FindFirstChild("Open")
+
+	if not (lid and lid:IsA("BasePart") and hinge and hinge:IsA("HingeConstraint")) then
+		return
+	end
+
+	if not (open and open:IsA("Animation")) then
+		return
+	end
+
+	hinge.TargetAngle = 90
+	local glow = chest:FindFirstChild("Glow")
+
+	if glow and glow:IsA("PointLight") then
+		glow.Enabled = true
+	end
+end)
 ```
 
 `child as? Chest` checks the class and every child not marked `?`, down the tree, once. After it, `chest.Lid.Hinge` is there, with its type, and a misspelt child is a compile error. A child marked `?` reads `nil` when it is missing, so it is set inside an `if let`.
