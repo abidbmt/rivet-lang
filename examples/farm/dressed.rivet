@@ -1,0 +1,179 @@
+use field.{Field, my_field}
+use kit.{Shapes, copied, finished, place_of, shape}
+use numbers.{METRE}
+use soil.{Soil, soil_at}
+use stands.{lights, stood, tuft_at}
+
+-- The farm as it looks. Each player's own machine puts it up over the boxes, and the server only lays the ground.
+
+let AT_ONCE = 250       -- things put up in a frame, while the screen is still black
+
+-- Tufts stand on squares so wide, as far round the eye as `NEAR`, in metres.
+let SQUARE = 1.1
+let NEAR = 20
+
+-- The ground is written in cells of four studs: so many from the middle to each side.
+let CELLS = 60
+let CELL = 4
+
+-- What a soil is among the materials that a ground can have.
+fn slot(soil: Soil) -> int {
+    match soil {
+        Grass => 40
+        Dry => 41
+        Mud => 42
+        Track => 43
+    }
+}
+
+-- Four layers of cells, the third half full, so that the ground is at 0.
+pub fn lay_ground() {
+    let terrain = workspace.Terrain ?? return
+    let white = Color3.new(1, 1, 1)
+    terrain.SetMaterialSlot(slot(.Grass), .LeafyGrass, "Turf", Color3.fromRGB(205, 235, 175))
+    terrain.SetMaterialSlot(slot(.Dry), .LeafyGrass, "Turf", Color3.fromRGB(220, 232, 180))
+    terrain.SetMaterialSlot(slot(.Mud), .Mud, "Mud", white)
+    terrain.SetMaterialSlot(slot(.Track), .Ground, "Track", white)
+
+    let kinds: [[[int]]] = []
+    let fulls: [[[number]]] = []
+
+    for i in 1..CELLS * 2 {
+        let kind: [[int]] = [[], [], [], []]
+        let full: [[number]] = [[], [], [], []]
+
+        for j in 1..CELLS * 2 {
+            let x = (i - CELLS - 0.5) * CELL / METRE
+            let z = (j - CELLS - 0.5) * CELL / METRE
+            let soil = slot(soil_at(x, z, 1))
+
+            -- The house has a floor of its own.
+            let floored = x > 4.2 and x < 15.8 and z > -9.8 and z < -2.2
+
+            for y in 1..4 {
+                kind[y].push(if y == 4 { 0 } else { soil })
+                full[y].push(if y < 3 { 1 } else if y == 4 { 0 } else if floored { 0.25 } else { 0.5 })
+            }
+        }
+
+        kinds.push(kind)
+        fulls.push(full)
+    }
+
+    let half = CELLS * CELL
+    let region = Region3.new(Vector3(-half, -12, -half), Vector3(half, 4, half))
+    let channels: [string: any] = ["SolidMaterialIndex": kinds, "SolidOccupancy": fulls]
+    terrain.WriteVoxelChannels(region, CELL, channels)
+}
+
+-- Roblox carries no light round corners by itself, so a little of it falls in at each window and door.
+client fn let_light_in(world: Folder) {
+    for (at, wide, high) in lights(my_field) {
+        Part(
+            Name: "Daylight",
+            Size: Vector3(wide * METRE, high * METRE, 0.05),
+            CFrame: at.Rotation + at.Position * METRE,
+            Anchored: true,
+            CanCollide: false,
+            CanTouch: false,
+            CanQuery: false,
+            CastShadow: false,
+            Transparency: 1,
+            Parent: world,
+        ) {
+            SurfaceLight(
+                Face: .Front,
+                Angle: 120,
+                Range: 22,
+                Brightness: if at.Y < 2.5 { 0.75 } else { 0.5 },
+                Color: Color3.new(0.9, 0.94, 1),
+                Shadows: at.Y < 2.5,
+            )
+        }
+    }
+}
+
+-- All that stands. `true` when it is up.
+pub client fn put_up() {
+    let world = Folder(Name: "Dressed")
+
+    for model in [Shapes.house.Clone(), Shapes.land.Clone()] {
+        for one in model.GetDescendants() {
+            if let part = one as? BasePart {
+                finished(part)
+            }
+        }
+
+        model.Parent = world
+    }
+
+    let_light_in(world)
+    world.Parent = workspace
+
+    for (i, one) in stood(my_field).enumerate() {
+        if i % AT_ONCE == 0 {
+            await task.wait()
+        }
+
+        if let part = copied(one) {
+            part.Parent = world
+        }
+    }
+}
+
+struct Tuft {
+    name: string
+    part: MeshPart
+}
+
+client let bed = Folder(Name: "Tufts")
+client let grown: [Vector3: Tuft] = [:]
+client let spare: [string: [Tuft]] = [:]
+client var stands_at = Vector3(1e6, 0, 0)
+
+client fn plant(square: Vector3, field: Field) {
+    let one = tuft_at(field, square.X * SQUARE, square.Z * SQUARE) ?? return
+
+    if let old = spare[one.name]?.pop() {
+        let from = shape(one.name) ?? return
+        old.part.Size = from.Size * one.size
+        old.part.CFrame = place_of(from, one)
+        grown[square] = old
+    } else if let part = copied(one) {
+        part.Parent = bed
+        grown[square] = Tuft(name: one.name, part: part)
+    }
+}
+
+-- The tufts go along with the eye: those left behind come up again before it.
+pub client fn draw_tufts() {
+    let eye = workspace.CurrentCamera?.CFrame.Position ?? return
+    let square = Vector3(math.floor(eye.X / METRE / SQUARE), 0, math.floor(eye.Z / METRE / SQUARE))
+
+    if square == stands_at {
+        return
+    }
+
+    stands_at = square
+    bed.Parent = workspace
+    let reach = math.floor(NEAR / SQUARE)
+
+    for (where, tuft) in grown {
+        if (where - square).Magnitude > reach + 1.5 {
+            grown.remove(where)
+            let list = spare[tuft.name] ?? []
+            list.push(tuft)
+            spare[tuft.name] = list
+        }
+    }
+
+    for i in -reach..reach {
+        for j in -reach..reach {
+            let where = square + Vector3(i, 0, j)
+
+            if (where - square).Magnitude <= reach and grown[where] == nil {
+                plant(where, my_field)
+            }
+        }
+    }
+}

@@ -1,0 +1,10 @@
+<roblox version="4">
+  <Item class="MaterialVariant" referent="RBX14">
+    <Properties>
+      <string name="Name">Climber</string>
+      <token name="BaseMaterial">1280</token>
+      <float name="StudsPerTile">8</float>
+      <token name="MaterialPattern">0</token>
+    </Properties>
+  </Item>
+</roblox>
