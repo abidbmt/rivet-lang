@@ -2,6 +2,8 @@ use rivet.act.{RATE}
 use rivet.sound.{play}
 use aboard.{Aboard, gunner, mine, worker}
 use arena.{SLOW, me, screen}
+use front.{orders}
+use ground.{my_ground}
 use numbers.{METRE}
 use pointing.{pointed, points_until}
 use rivet.window.{fit, room}
@@ -21,10 +23,22 @@ client var crew = ""
 let FAR = [400, 600, 800, 1000]
 client var marks: [number] = []
 
+let NEARLY = 0.06        -- radians beside the middle of the picture that are still aimed at
+
 -- Where the place that somebody points at is in the picture, and how far off.
 client var points: Vector2? = nil
 client var points_far = ""
 client var dark = 0.0
+
+-- What is to be done, and the last thing that happened, for some seconds.
+client var goal = ""
+client var word = ""
+client var word_was = ""
+client var word_until = 0.0
+
+-- The next place to take, in the picture, and how far off.
+client var place_at: Vector2? = nil
+client var place_far = ""
 
 -- How thick the black round the sight is, in pixels, 0 without one.
 client var tube = 0.0
@@ -102,7 +116,23 @@ client fn near_by() -> string {
     ""
 }
 
-client fn state(found: Aboard) -> string {
+-- The explosive shell bursts on armour and does it nothing: whoever has it in the gun and an armoured car before it is told.
+client fn wrong_shell(found: Aboard) -> bool {
+    let camera = workspace.CurrentCamera ?? return false
+    let gun = gun_of(found) ?? return false
+
+    if found.vehicle.turret?.shells[gun.shell].kind != .Thin {
+        return false
+    }
+
+    screen.things().any(|mover| {
+        let car = car_of(mover.near) ?? return false
+        let toward = car.motion.at.Position * METRE - camera.CFrame.Position
+        car.side == .East and not car.lost and car.model.table().turret != nil and camera.CFrame.LookVector.Angle(toward) < NEARLY
+    })
+}
+
+client fn state(found: Aboard, aims: bool) -> string {
     let car = found.car
 
     if car.lost {
@@ -119,6 +149,8 @@ client fn state(found: Aboard) -> string {
         "The gun can't fire."
     } else if car.able.aim < 1 and (found.vehicle.turret?.steadied ?? 0) > 0 {
         "The turret is hit: nothing steadies the gun."
+    } else if aims and wrong_shell(found) {
+        "This shell does nothing to armour.     F: the solid one"
     } else {
         ""
     }
@@ -146,19 +178,49 @@ client fn show_point(camera: Camera) {
         return
     }
 
+    let (there, far) = shown(camera, at)
+    points = there
+    points_far = far
+}
+
+-- A way to something: where it is in the picture, or on which side of it, with how far it is.
+client fn shown(camera: Camera, at: Vector3) -> (Vector2, string) {
     let (there, seen) = camera.WorldToViewportPoint(at * METRE)
     let size = camera.ViewportSize
     let far = "{math.round((at - camera.CFrame.Position / METRE).Magnitude / 10) * 10} m"
 
-    -- Outside the picture: on which side of it.
+    if seen {
+        return (Vector2(there.X / size.X, there.Y / size.Y), "▼ {far}")
+    }
+
     let aside: Vector3 = camera.CFrame.PointToObjectSpace(at * METRE)
-    let left = aside.X < 0
-    points = if seen { Vector2(there.X / size.X, there.Y / size.Y) } else { Vector2(if left { 0.1 } else { 0.9 }, if touched() { 0.74 } else { 0.5 }) }
-    points_far = if seen { "▼ {far}" } else if left { "◄ {far}" } else { "{far} ►" }
+    let high = if touched() { 0.74 } else { 0.5 }
+    if aside.X < 0 { (Vector2(0.1, high), "◄ {far}") } else { (Vector2(0.9, high), "{far} ►") }
+}
+
+client fn show_orders(camera: Camera) {
+    if orders.word != word_was {
+        word_was = orders.word
+        word_until = os.clock() + 9
+    }
+
+    word = if os.clock() < word_until { orders.word } else { "" }
+    goal = if orders.left > 0 { "Take {orders.name}: {orders.left} left" } else { "" }
+    place_at = nil
+
+    -- Near it, and through the sight, he looks at them and not at a mark.
+    let at = my_ground.on_road(orders.at) + Vector3(0, 7, 0)
+
+    if orders.left > 0 and zoom == 0 and (at - camera.CFrame.Position / METRE).Magnitude > 60 {
+        let (there, far) = shown(camera, at)
+        place_at = there
+        place_far = "{orders.name}\n{far}"
+    }
 }
 
 pub client fn tell() {
     let camera = workspace.CurrentCamera ?? return
+    show_orders(camera)
     marks = []
     dark = if os.clock() - began < 1.5 { 1 } else { 0 }
     broken = ""
@@ -166,7 +228,7 @@ pub client fn tell() {
     show_point(camera)
 
     if let (found, place, man) = mine() {
-        broken = state(found)
+        broken = state(found, aims: place.job == .Gunner)
         hear_loading(found)
         dark = if man.out { math.max(dark, 0.6) } else { dark }
 
@@ -226,6 +288,22 @@ client fn aside(i: int) -> number {
     }
 }
 
+-- Words over a place in the picture, or at its side.
+client fn mark(at: Vector2?, words: string, color: Color3) -> TextLabel {
+    TextLabel(
+        Visible: at != nil,
+        Text: words,
+        AnchorPoint: Vector2(math.clamp(at?.X ?? 0.5, 0, 1), 1),
+        Position: UDim2.fromScale(at?.X ?? 0.5, at?.Y ?? 0.5),
+        AutomaticSize: .XY,
+        BackgroundTransparency: 1,
+        TextColor3: color,
+        TextStrokeTransparency: 0.2,
+        TextSize: if low() { 16 } else { 18 },
+        Font: .BuilderSansBold,
+    )
+}
+
 client fn told() -> ScreenGui {
     ScreenGui(Name: "Told", ResetOnSpawn: false, IgnoreGuiInset: true) {
         fit()
@@ -245,11 +323,15 @@ client fn told() -> ScreenGui {
 
         Frame(Size: UDim2.fromScale(1, 1), BackgroundColor3: Color3.new(0, 0, 0), BackgroundTransparency: 1 - dark)
 
-        -- A phone has no room for all of it under the sight, so the car's own state goes over it.
-        if low() {
-            lines(UDim2(0.5, if room().X < 600 { 0 } else { -20 }, 0, if room().X < 600 { 92 } else { 8 }), 0) {
-                text(broken, 18)
+        -- What is to be done stands at the top. A phone has no room for the car's own state under the sight, so that goes
+        -- here too.
+        lines(UDim2(0.5, if low() and room().X >= 600 { -20 } else { 0 }, 0, if room().X < 600 { 92 } else if low() { 8 } else { 20 }), 0) {
+            if low() {
+                text(if broken != "" { broken } else if word != "" { word } else { goal }, 18)
                 text(line, 18)
+            } else {
+                text(goal, 24)
+                text(word, 24)
             }
         }
 
@@ -292,18 +374,8 @@ client fn told() -> ScreenGui {
             )
         }
 
-        TextLabel(
-            Visible: points != nil,
-            Text: points_far,
-            AnchorPoint: Vector2(math.clamp(points?.X ?? 0.5, 0, 1), 1),
-            Position: UDim2.fromScale(points?.X ?? 0.5, points?.Y ?? 0.5),
-            AutomaticSize: .XY,
-            BackgroundTransparency: 1,
-            TextColor3: Color3.fromRGB(255, 214, 120),
-            TextStrokeTransparency: 0.2,
-            TextSize: if low() { 16 } else { 18 },
-            Font: .BuilderSansBold,
-        )
+        mark(place_at, place_far, Color3.fromRGB(235, 235, 230))
+        mark(points, points_far, Color3.fromRGB(255, 214, 120))
 
         -- Where the gunner's hands want the gun, until the cranks have brought it there.
         Frame(
@@ -335,5 +407,7 @@ story("a gunner's sight") {
     points = Vector2(0.9, if touched() { 0.74 } else { 0.5 })
     tube = 1200
     points_far = "1200 m ►"
+    goal = "Take the ford: 1 left"
+    word = "We have the bend. Now the ford."
     told()
 }

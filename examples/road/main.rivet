@@ -1,9 +1,10 @@
 use arena.{arena, screen}
 use drawn.{draw_all}
+use front.{new_car, run_front}
 use ground.{my_ground}
 use measure.{note}
 use picture.{draw_picture}
-use programs.{convoy, enemy, friend, run_programs}
+use programs.{run_programs}
 use seats.{free, get_out, numbered, sit}
 use shots.{draw_shots, see}
 use things.{Mover}
@@ -12,23 +13,19 @@ use umpire.{umpire}
 use view.{look}
 use world.{build}
 
--- Three to a car, a truck that a program drives to the farm and back, and an armoured car and a truck that come the other way.
+-- Three to a car, and a road to the farm that the other side holds.
 
 arena.before = |tick| {
     umpire(tick)
+    run_front(tick)
     run_programs(tick)
 }
 
 arena.run()
 let herons: [int] = []
 
--- Where cars stand in the camp and on the road out of it, metres east.
-let CAMP = [-712, -720, -728, -670, -660, -650, -640, -630]
-let _ = convoy(-690, 680, 11)
-let _ = convoy(690, -150, 7, side: .East)
-let _ = enemy(420, 105)
-
--- The first seat without a player, in a new car when all are full. Programs take the others.
+-- The first seat without a player. Programs take the others. Whoever gets a new car begins at its gun, with somebody to
+-- fire at.
 fn seat(who: Mover) {
     for number in herons {
         let (mover, car) = numbered(number) ?? continue
@@ -44,9 +41,9 @@ fn seat(who: Mover) {
         }
     }
 
-    let number = friend(CAMP[herons.len() % CAMP.len() + 1], 640)
+    let number = new_car()
     herons.push(number)
-    sit(who, number, 1)
+    sit(who, number, 2)
 }
 
 on Players.entered |player, stay| {
