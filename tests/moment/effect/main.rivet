@@ -157,3 +157,34 @@ test("what matters least goes first, and a warning never") {
     expect(room[3] == 0)
     expect(room[4] == 100)
 }
+
+client remote fn mark_the_wall() {
+    let miss = Effect(matters: .Little, scar: Scar())
+    let wound = Effect(matters: .Much, scar: Scar(size: 2))
+    let most = budget.scars
+    budget.scars = 3
+
+    for _ in 1..5 {
+        show(miss, ahead(8))
+    }
+
+    let misses = seen().marks
+
+    for _ in 1..5 {
+        show(wound, ahead(8))
+    }
+
+    -- Nothing that matters less takes the place of a wound.
+    show(miss, ahead(8))
+    let wounds = workspace.GetChildren().filter(|it| if let part = it as? Part { part.Size.X == 2 } else { false }).len()
+    budget.scars = most
+    tell_room([misses, seen().marks, wounds])
+}
+
+test("the oldest mark that matters least makes room for a new one") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    mark_the_wall(ana)
+    await task.wait(1)
+    expect("{room}" == "[3, 3, 3]")
+}
