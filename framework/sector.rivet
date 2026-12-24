@@ -2,6 +2,8 @@
 -- the sector is, who runs it, and the last order taken from each server.
 -- How to use it: framework/sector.md.
 
+use rivet.stored.{RivetStore, at_close, packed, unpacked}
+
 -- In seconds. How long a turn lasts, how often its runner renews it, and how much longer the others wait,
 -- since servers' clocks differ.
 let LEASE = 30
@@ -40,111 +42,6 @@ let TESTED = 1
 -- This server, by a name no other has.
 let SERVER = HttpService.GenerateGUID(false)
 
--- What a data store keeps of a value. A map whose keys aren't all text, a `Vector3`, a `CFrame` and a
--- `Color3` go in a table with one key, which starts with `#` and says what it is. What would come back as
--- something else stops here, with its place.
-fn packed(value: any, place: string) -> any {
-    if let text = value as? string {
-        let length: any = utf8.len(text)
-
-        if length == nil {
-            error("{place} is text that isn't UTF-8, which a data store can't keep")
-        }
-
-        return text
-    }
-
-    if let n = value as? number {
-        if n != n or math.abs(n) == math.huge {
-            error("{place} is {n}, which a data store can't keep")
-        }
-
-        return n
-    }
-
-    if value is bool {
-        return value
-    }
-
-    if let v = value as? Vector3 {
-        return ["#v": [v.X, v.Y, v.Z]]
-    }
-
-    if let v = value as? Color3 {
-        return ["#c": [v.R, v.G, v.B]]
-    }
-
-    if let v = value as? CFrame {
-        let parts = [v.Position, v.XVector, v.YVector, v.ZVector]
-        return ["#f": parts.map(|part| packed(part, place))]
-    }
-
-    let items = value as? [string: any] ?? error("{place} holds something that a data store can't keep")
-
-    if table.isfrozen(items) {
-        error("{place} holds an enum's case that has no values, of an enum whose other cases have some: from a data store, `==` wouldn't know it again. Give it a value, or keep it as an enum of its own")
-    }
-
-    var count = 0
-    var places = 0
-    var last = 0
-    var texts = 0
-
-    for (key, _) in items {
-        let k: any = key
-        count += 1
-
-        if let at = k as? int {
-            if at >= 1 {
-                places += 1
-                last = math.max(last, at)
-            }
-        } else if let text = k as? string {
-            packed(text, "a key of {place}")
-
-            if string.sub(text, 1, 1) != "#" {
-                texts += 1
-            }
-        }
-    }
-
-    if texts == count {
-        let out: [string: any] = [:]
-
-        for (key, item) in items {
-            out[key] = packed(item, "{place}.{key}")
-        }
-
-        return out
-    }
-
-    -- A list, or a map by whole numbers that looks like one, and comes back as the same.
-    if places == count and last == count {
-        let out: [any] = []
-
-        for (at, item) in (value as? [any])!.enumerate() {
-            out.push(packed(item, "{place}[{at}]"))
-        }
-
-        return out
-    }
-
-    let pairs: [any] = []
-
-    for (key, item) in items {
-        let k: any = key
-
-        if not (k is string or k is number) {
-            error("{place} has a key that a data store can't keep")
-        }
-
-        pairs.push(packed(k, place))
-        pairs.push(packed(item, "{place}[{key}]"))
-    }
-
-    ["#m": pairs]
-}
-
 -- An order, whose own case may have no values: a game reads it with `match`.
 fn packed_order(order: any) -> any {
     if let parts = order as? [any] {
@@ -154,39 +51,6 @@ fn packed_order(order: any) -> any {
     }
 
     packed(order, "an order")
-}
-
--- The value again, a new one each time. What a game only reads is frozen, so that a change to it stops
--- instead of being lost.
-fn unpacked(value: any, frozen: bool = false) -> any {
-    let items = value as? [string: any] ?? return value
-
-    if let v = items["#v"] as? [any] {
-        return Vector3(v[1] as? number ?? 0, v[2] as? number ?? 0, v[3] as? number ?? 0)
-    }
-
-    if let v = items["#c"] as? [any] {
-        return Color3(v[1] as? number ?? 0, v[2] as? number ?? 0, v[3] as? number ?? 0)
-    }
-
-    if let v = items["#f"] as? [any] {
-        let parts = v.map(|part| unpacked(part) as? Vector3 ?? Vector3.zero)
-        return CFrame.fromMatrix(parts[1], parts[2], parts[3], parts[4])
-    }
-
-    let out: [any: any] = [:]
-
-    if let pairs = items["#m"] as? [any] {
-        for i in 1..pairs.len() // 2 {
-            out[pairs[2 * i - 1]] = unpacked(pairs[2 * i], frozen)
-        }
-    } else {
-        for (key, item) in items {
-            out[key] = unpacked(item, frozen)
-        }
-    }
-
-    if frozen { table.freeze(out) } else { out }
 }
 
 -- The number after `last`, and never one from before now: a key deleted or put back to an older version
@@ -498,7 +362,7 @@ pub struct Sector[T, O] {
         var write: RivetSectorWrite? = nil
 
         -- Roblox runs this again when another server wrote first, so it starts over each time.
-        let message = await self.front.update(self.name, |old| {
+        let message = await self.front.store().update(self.name, |old| {
             let done = self.worked(old, batch, arrived, turn, leaving, takes)
             write = done
             if done.writes { done.key } else { nil }
@@ -792,7 +656,7 @@ pub struct Sector[T, O] {
 
         self.reading = true
 
-        match await self.front.get(self.name) {
+        match await self.front.store().get(self.name) {
             Ok(old) => {
                 self.take(self.key_from(old))
                 self.bring(BRINGING)
@@ -1014,8 +878,7 @@ pub struct Front[T, O] {
     started: bool = false
     closing: bool = false
 
-    -- In a Studio without access to data stores: the keys, for this playtest alone.
-    alone: [string: any]? = nil
+    kept: RivetStore? = nil
 
     -- A sector as it is now, and from now on: `now` follows it until the server ends.
     fn open(self, name: string) -> Sector[T, O] {
@@ -1120,92 +983,17 @@ pub struct Front[T, O] {
         names
     }
 
-    fn store(self) -> DataStore {
-        DataStoreService.GetDataStore("Front {self.name}", if RunService.IsStudio() { "studio" } else { "global" })!
+    fn store(self) -> RivetStore {
+        if let store = self.kept {
+            return store
+        }
+
+        let store = RivetStore(name: "Front {self.name}", called: "the front {self.name}")
+        self.kept = store
+        store
     }
 
     fn topic_of(self, sector: string) -> string {
         "{self.name}/{sector}"
     }
-
-    -- Writes what `work` makes of a sector's key, unless it gives `nil`, and gives what went wrong, or "".
-    fn update(self, sector: string, work: fn(any) -> any) -> string {
-        if let keys = self.alone {
-            let made = work(copied(keys[sector]))
-
-            if made != nil {
-                keys[sector] = copied(made)
-            }
-
-            return ""
-        }
-
-        match catch await self.store().UpdateAsync(sector, |old, _info| {
-            let made = work(old)
-
-            if made == nil {
-                return nil
-            }
-
-            (made, [], [:])
-        }) {
-            Ok(_) => ""
-            Err(message) => {
-                if not self.no_access(message) {
-                    return message
-                }
-
-                await self.update(sector, work)
-            }
-        }
-    }
-
-    fn get(self, sector: string) -> Result[any, string] {
-        if let keys = self.alone {
-            return Ok(copied(keys[sector]))
-        }
-
-        match catch await self.store().GetAsync(sector, DataStoreGetOptions(UseCache: false)) {
-            Ok((old, _)) => Ok(old)
-            Err(message) => {
-                if not self.no_access(message) {
-                    return Err(message)
-                }
-
-                await self.get(sector)
-            }
-        }
-    }
-
-    fn no_access(self, message: string) -> bool {
-        if not RunService.IsStudio() or not (string.find(message, "403") != nil or string.find(message, "publish") != nil) {
-            return false
-        }
-
-        if self.alone == nil {
-            let keys: [string: any] = [:]
-            self.alone = keys
-            warn("Studio has no access to data stores (File, Experience Settings, Security), so the front {self.name} starts fresh and is not kept")
-        }
-
-        true
-    }
-}
-
-fn copied(value: any) -> any {
-    let items = value as? [string: any] ?? return value
-    let out: [string: any] = [:]
-
-    for (key, item) in items {
-        out[key] = copied(item)
-    }
-
-    out
-}
-
--- Runs lines that wait as the server closes, which Roblox waits for.
-fn at_close(last: block()) {
-    let plain: any = last
-    let call: fn() = plain
-    game.BindToClose(call)
 }

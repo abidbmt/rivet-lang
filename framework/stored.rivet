@@ -1,0 +1,252 @@
+-- How `rivet.sector` and `rivet.worlds` keep things in a data store: what it can hold, and a store that a
+-- Studio without access to data stores has in memory. A game doesn't read it itself.
+
+-- What a data store keeps of a value. A map whose keys aren't all text, a `Vector3`, a `CFrame` and a
+-- `Color3` go in a table with one key, which starts with `#` and says what it is. What would come back as
+-- something else stops here, with its place. With `short`, a place in the world is kept to a thousandth of a
+-- stud and a turn to a hundred-thousandth, in half the characters.
+pub fn packed(value: any, place: string, short: bool = false) -> any {
+    if let text = value as? string {
+        let length: any = utf8.len(text)
+
+        if length == nil {
+            error("{place} is text that isn't UTF-8, which a data store can't keep")
+        }
+
+        return text
+    }
+
+    if let n = value as? number {
+        if n != n or math.abs(n) == math.huge {
+            error("{place} is {n}, which a data store can't keep")
+        }
+
+        return n
+    }
+
+    if value is bool {
+        return value
+    }
+
+    if let v = value as? Vector3 {
+        return ["#v": if short { [rounded(v.X, 1000), rounded(v.Y, 1000), rounded(v.Z, 1000)] } else { [v.X, v.Y, v.Z] }]
+    }
+
+    if let v = value as? Color3 {
+        return ["#c": [v.R, v.G, v.B]]
+    }
+
+    if let v = value as? CFrame {
+        if short {
+            let parts: [any] = [packed(v.Position, place, short: true)]
+
+            for part in [v.XVector, v.YVector, v.ZVector] {
+                parts.push(["#v": [rounded(part.X, 100000), rounded(part.Y, 100000), rounded(part.Z, 100000)]])
+            }
+
+            return ["#f": parts]
+        }
+
+        let parts = [v.Position, v.XVector, v.YVector, v.ZVector]
+        return ["#f": parts.map(|part| packed(part, place))]
+    }
+
+    let items = value as? [string: any] ?? error("{place} holds something that a data store can't keep")
+
+    if table.isfrozen(items) {
+        error("{place} holds an enum's case that has no values, of an enum whose other cases have some: from a data store, `==` wouldn't know it again. Give it a value, or keep it as an enum of its own")
+    }
+
+    var count = 0
+    var places = 0
+    var last = 0
+    var texts = 0
+
+    for (key, _) in items {
+        let k: any = key
+        count += 1
+
+        if let at = k as? int {
+            if at >= 1 {
+                places += 1
+                last = math.max(last, at)
+            }
+        } else if let text = k as? string {
+            packed(text, "a key of {place}")
+
+            if string.sub(text, 1, 1) != "#" {
+                texts += 1
+            }
+        }
+    }
+
+    if texts == count {
+        let out: [string: any] = [:]
+
+        for (key, item) in items {
+            out[key] = packed(item, "{place}.{key}", short)
+        }
+
+        return out
+    }
+
+    -- A list, or a map by whole numbers that looks like one, and comes back as the same.
+    if places == count and last == count {
+        let out: [any] = []
+
+        for (at, item) in (value as? [any])!.enumerate() {
+            out.push(packed(item, "{place}[{at}]", short))
+        }
+
+        return out
+    }
+
+    let pairs: [any] = []
+
+    for (key, item) in items {
+        let k: any = key
+
+        if not (k is string or k is number) {
+            error("{place} has a key that a data store can't keep")
+        }
+
+        pairs.push(packed(k, place))
+        pairs.push(packed(item, "{place}[{key}]", short))
+    }
+
+    ["#m": pairs]
+}
+
+fn rounded(n: number, parts: int) -> number {
+    math.round(n * parts) / parts
+}
+
+-- The value again, a new one each time. What a game only reads is frozen, so that a change to it stops
+-- instead of being lost.
+pub fn unpacked(value: any, frozen: bool = false) -> any {
+    let items = value as? [string: any] ?? return value
+
+    if let v = items["#v"] as? [any] {
+        return Vector3(v[1] as? number ?? 0, v[2] as? number ?? 0, v[3] as? number ?? 0)
+    }
+
+    if let v = items["#c"] as? [any] {
+        return Color3(v[1] as? number ?? 0, v[2] as? number ?? 0, v[3] as? number ?? 0)
+    }
+
+    if let v = items["#f"] as? [any] {
+        let parts = v.map(|part| unpacked(part) as? Vector3 ?? Vector3.zero)
+        return CFrame.fromMatrix(parts[1], parts[2], parts[3], parts[4])
+    }
+
+    let out: [any: any] = [:]
+
+    if let pairs = items["#m"] as? [any] {
+        for i in 1..pairs.len() // 2 {
+            out[pairs[2 * i - 1]] = unpacked(pairs[2 * i], frozen)
+        }
+    } else {
+        for (key, item) in items {
+            out[key] = unpacked(item, frozen)
+        }
+    }
+
+    if frozen { table.freeze(out) } else { out }
+}
+
+-- A data store of the game, apart for playtests in Studio.
+pub struct RivetStore {
+    name: string
+
+    -- What a warning calls it.
+    called: string
+
+    -- In a Studio without access to data stores: the keys, for this playtest alone.
+    alone: [string: any]? = nil
+
+    fn store(self) -> DataStore {
+        DataStoreService.GetDataStore(self.name, if RunService.IsStudio() { "studio" } else { "global" })!
+    }
+
+    -- Writes what `work` makes of a key, unless it gives `nil`, and gives what went wrong, or "".
+    fn update(self, key: string, work: fn(any) -> any) -> string {
+        if let keys = self.alone {
+            let made = work(copied(keys[key]))
+
+            if made != nil {
+                keys[key] = copied(made)
+            }
+
+            return ""
+        }
+
+        match catch await self.store().UpdateAsync(key, |old, _info| {
+            let made = work(old)
+
+            if made == nil {
+                return nil
+            }
+
+            (made, [], [:])
+        }) {
+            Ok(_) => ""
+            Err(message) => {
+                if not self.no_access(message) {
+                    return message
+                }
+
+                await self.update(key, work)
+            }
+        }
+    }
+
+    fn get(self, key: string) -> Result[any, string] {
+        if let keys = self.alone {
+            return Ok(copied(keys[key]))
+        }
+
+        match catch await self.store().GetAsync(key, DataStoreGetOptions(UseCache: false)) {
+            Ok((old, _)) => Ok(old)
+            Err(message) => {
+                if not self.no_access(message) {
+                    return Err(message)
+                }
+
+                await self.get(key)
+            }
+        }
+    }
+
+    fn no_access(self, message: string) -> bool {
+        if not RunService.IsStudio() or not (string.find(message, "403") != nil or string.find(message, "publish") != nil) {
+            return false
+        }
+
+        if self.alone == nil {
+            let keys: [string: any] = [:]
+            self.alone = keys
+            warn("Studio has no access to data stores (File, Experience Settings, Security), so {self.called} starts fresh and is not kept")
+        }
+
+        true
+    }
+}
+
+-- A value again, that shares no table with it.
+pub fn copied(value: any) -> any {
+    let items = value as? [string: any] ?? return value
+    let out: [string: any] = [:]
+
+    for (key, item) in items {
+        out[key] = copied(item)
+    }
+
+    out
+}
+
+-- Runs lines that wait as the server closes, which Roblox waits for.
+pub fn at_close(last: block()) {
+    let plain: any = last
+    let call: fn() = plain
+    game.BindToClose(call)
+}

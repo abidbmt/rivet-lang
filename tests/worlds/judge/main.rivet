@@ -1,0 +1,159 @@
+-- What one server of the storm does: its players build walls out of sandbags, take them down, and fill and
+-- empty crates, all at once. `../storm.luau` runs several of these over one store that fails, and counts.
+
+use rivet.worlds.{Bag, End, Kept, Refusal, World, things}
+
+let A_WALL = 3
+let ROTS = 90
+
+struct Wall {
+    id: string
+    at: Vector3
+    hits: int = 0
+}
+
+struct Wreck {
+    id: string
+    at: Vector3
+    ends: number
+}
+
+struct Crate {
+    id: string
+    at: Vector3
+    shells: int = 100
+    seen: [string: bool] = [:]
+}
+
+saved struct Soldier {
+    bag: Bag = Bag(things: ["sandbag": 30, "shell": 20])
+}
+
+let valley = World(name: "Valley", square: 100)
+let walls = things(valley, "wall", Wall(id: "", at: Vector3.zero), |wall| wall.at, ends: .Most(40))
+let wrecks = things(valley, "wreck", Wreck(id: "", at: Vector3.zero, ends: 0), |wreck| wreck.at, ends: .After(ROTS))
+let crates = things(valley, "crate", Crate(id: "", at: Vector3.zero), |crate| crate.at, ends: .Most(2))
+let always = Lifetime()
+var count = 0
+
+valley.bags(|player| Soldier.of(player)?.bag) |saving| {
+    saving.kept = await Soldier.save(saving.player)
+}
+
+fn next_id() -> string {
+    count += 1
+    "{game.JobId}-{count}"
+}
+
+fn spot() -> Vector3 {
+    Vector3(math.random(-99, 99), 0, 50)
+}
+
+fn quiet() -> bool {
+    workspace.GetAttribute("Quiet") == true
+}
+
+fn seconds() -> number {
+    let now: any = Moment.now()
+    now as? number ?? 0
+}
+
+fn act(player: Player) {
+    let bricks = walls.all()
+
+    match math.random(1, 9) {
+        1 | 2 => {
+            let id = next_id()
+            print("asked {id}")
+            let done = await walls.build(player, Wall(id: id, at: spot()), |bag| { bag["sandbag"] -= A_WALL })
+
+            match done {
+                Ok(_) => print("built {id}")
+                Err(why) => print("not {id} {why.text()}")
+            }
+        }
+        3 | 4 => {
+            if bricks.len() == 0 {
+                return
+            }
+
+            let wall = bricks[math.random(1, bricks.len())]
+            let id = wall.now.id
+            print("takes {id}")
+
+            match await wall.take(player, |bag| { bag["sandbag"] += A_WALL }) {
+                Ok(_) => print("took {id}")
+                Err(why) => print("left {id} {why.text()}")
+            }
+        }
+        5 | 6 | 7 => {
+            for crate in crates.all() {
+                let n = math.random(-6, 6)
+
+                let _ = await crate.trade(player, |crate, bag| {
+                    if crate.shells < n {
+                        return
+                    }
+
+                    crate.shells -= n
+                    bag["shell"] += n
+                })
+            }
+        }
+        8 => {
+            if bricks.len() > 0 {
+                bricks[math.random(1, bricks.len())].change(|wall| { wall.hits += 1 })
+            }
+
+            for crate in crates.all() {
+                crate.change(|crate| { crate.seen[player.Name] = true })
+            }
+        }
+        _ => {
+            let id = next_id()
+
+            match wrecks.put(Wreck(id: id, at: spot(), ends: seconds() + ROTS)) {
+                Ok(wreck) => {
+                    if await wreck.saved() {
+                        print("wreck {id}")
+                    }
+                }
+                Err(_) => {}
+            }
+        }
+    }
+}
+
+on Soldier.added |player, soldier| {
+    print("bag {player.UserId}")
+
+    while player.Parent != nil and not quiet() {
+        spawn {
+            await act(player)
+        }
+
+        await task.wait(math.random() * 4)
+    }
+}
+
+walls.added() until always |wall, life| {
+    print("stands {wall.now.id}")
+
+    on life.ended {
+        print("falls {wall.now.id}")
+    }
+}
+
+valley.hold(Vector3(-100, 0, 0), Vector3(99, 0, 99)) until always
+
+spawn {
+    await valley.loaded()
+    print("loaded")
+
+    for x in [-50, 50] {
+        -- The first server ever puts the crates.
+        if crates.all().find(|crate| crate.now.at.X == x) == nil {
+            let _ = crates.put(Crate(id: "crate {x}", at: Vector3(x, 0, 50)))
+        }
+    }
+}
