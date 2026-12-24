@@ -1,0 +1,6 @@
+3
+whole-as-number.rivet:6: an int // by 0
+stacktrace:
+[C] function error
+Rivet's own Luau function rivet_nonzero
+whole-as-number.rivet:6

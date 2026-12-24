@@ -10,8 +10,19 @@ let CUT = false
 -- Kinds of faults left out while they are open, so that others show. Repairing one deletes its line.
 let KNOWN: [string] = []
 
+-- Who plays, and the same three as somebody new when they come back.
+test fn everybody() -> [Player] {
+    let players: [Player] = []
+
+    for name in ["Ana", "Bo", "Cy", "Ana", "Bo", "Cy"] {
+        players.push(await join(name))
+    }
+
+    players
+}
+
 test("random games") {
-    let players = [await join("Ana"), await join("Bo"), await join("Cy")]
+    let players = await everybody()
     let kinds: [string: int] = [:]
     var wrong = 0
 
@@ -42,7 +53,7 @@ test("random games") {
 -- One that went wrong once and is hard to write shorter: her clock jumped just after a dash, and her steps ran
 -- again twice, once from before the dash and once from after it.
 test("a dash just before the clock jumps sounds once") {
-    let players = [await join("Ana"), await join("Bo"), await join("Cy")]
+    let players = await everybody()
     let fault = tried(Plan(seed: 2817, players: 2, fps: [15, 240, 60], uneven: 0.15981522042295673, ping: 0.1, jitter: 0, loss: 10, twice: 0, foes: 3, cars: 0, pets: false, reach: 0, nearer: 0, careful: false, together: false, takes_back: false, seconds: 1, acts: [Act(at: 1.0867716245148225, what: .Fire(who: 2)), Act(at: 1.2823909435644358, what: .Dash(who: 2)), Act(at: 1.3292989917100992, what: .Stall(who: 1, seconds: 0.988823881670285)), Act(at: 1.5234086956787312, what: .Way(who: 1, net: Net(ping: 0.4, jitter: 0.03329098738417541, loss: 10, twice: 5, silent: -1))), Act(at: 1.7928296407455766, what: .Fire(who: 2)), Act(at: 2.398554135566112, what: .Fire(who: 2)), Act(at: 2.571725500438994, what: .Halt(seconds: 0.19380808046264947)), Act(at: 3.0650549943079746, what: .Dash(who: 1))]), players)
     print(fault ?? "nothing wrong")
     expect(fault == nil)

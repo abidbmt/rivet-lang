@@ -1,0 +1,357 @@
+#!/usr/bin/env python3
+"""Builds the places the owner plays from main, and says what is new in each.
+
+    python3 tools/places.py build                 every place that changed since its last build
+    python3 tools/places.py build farm crypt      these, changed or not
+    python3 tools/places.py news                  what is new in each since the one the owner has
+    python3 tools/places.py look                  what a new player reads in the first half minute of each,
+                                                  off Roblox at 100 ms; fails on one who reads nothing
+    python3 tools/places.py pass farm             the newest farm was played and is fit: it is the owner's now,
+                                                  under the path they know, and the one before is farm-old
+    python3 tools/places.py list                  what lies there
+    python3 tools/places.py try my-game out.rbxl  a place for a film or a test: any game's folder, built
+                                                  with this checkout into the owner's template
+
+A place that anybody looks at is built with `build` or `try`, never without the template: a bare place
+has no sky, and a floor of its own in the plane of the game's.
+
+`build` takes main's newest commit whose checks passed. A place is named by the newest pull request in it, farm-489.rbxl, and says so in play too:
+workspace:GetAttribute("Version"). A new one is nobody's until `pass`. The owner's settings come fresh from the test place each time.
+
+What is new is the titles of the pull requests that touched the game or a library it uses. For each,
+words.json holds the owner's words, by pull request and game: {"474": {"crypt": "..."}}; "" is
+something nobody can see. One without words is listed by its title, marked with a star.
+"""
+
+import argparse
+import concurrent.futures
+import datetime
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CACHE = os.path.expanduser("~/.cache/rivet-places")
+MAIN = os.path.join(CACHE, "main")
+FILES = "/mnt/project-files/rivet"
+PLACES = os.path.join(FILES, "games")
+SOURCES = os.path.join(FILES, "overhaul/trials/whole/src")
+
+# Each place, and where its code is: a game of examples/, or a trial's own folder. The corner is made
+# from the farm by its script, which puts the finished art over the farm's boxes.
+GAMES = {
+    "farm": "examples/farm",
+    "farm-corner": "examples/farm",
+    "evening": "examples/evening",
+    "road": "examples/road",
+    "crypt": "examples/crypt",
+    "depot": "examples/depot",
+    "racer": os.path.join(CACHE, "racer"),
+    "flight": os.path.join(SOURCES, "flight"),
+}
+
+# Where the owner opens each, under rivet/: these paths stay, whatever lies there.
+KNOWN = {
+    "farm": "overhaul/trials/farm/places/farm.rbxl",
+    "farm-corner": "overhaul/trials/corner/places/farm-corner-12.rbxl",
+    "evening": "games/evening.rbxl",
+    "road": "games/road.rbxl",
+    "crypt": "overhaul/trials/crypt/places/crypt.rbxl",
+    "depot": "overhaul/trials/depot/depot.rbxl",
+    "racer": "overhaul/trials/racer/places/race.rbxl",
+    "flight": "overhaul/trials/flight/places/fly.rbxl",
+}
+
+# Files of a game that only its tests need.
+LEFT_OUT = {"depot": ["courses.rivet"]}
+
+# What every game has without a `use`.
+ALWAYS = ["prelude", "parts", "players", "lives"]
+
+
+def run(*args, cwd=ROOT, env=None):
+    out = subprocess.run(args, cwd=cwd, capture_output=True, text=True, env=env)
+    if out.returncode != 0:
+        raise RuntimeError(f"{' '.join(args)} failed:\n{out.stdout[-2000:]}{out.stderr[-4000:]}")
+    return out.stdout
+
+
+def read(name):
+    path = os.path.join(PLACES, name)
+    return json.load(open(path)) if os.path.exists(path) else {}
+
+
+def write(name, value):
+    path = os.path.join(PLACES, name)
+    with open(path + ".new", "w") as f:
+        json.dump(value, f, indent=2, sort_keys=True)
+        f.write("\n")
+    os.replace(path + ".new", path)
+
+
+def main_checkout(commit):
+    """A checkout of `commit` of its own, with its compiler built."""
+    run("git", "fetch", "-q", "origin", "main")
+    commit = run("git", "rev-parse", commit).strip()
+    if not os.path.exists(os.path.join(MAIN, ".git")):
+        os.makedirs(CACHE, exist_ok=True)
+        run("git", "worktree", "prune")
+        run("git", "worktree", "add", "-q", "--detach", "--force", MAIN, commit)
+    else:
+        run("git", "checkout", "-q", "--detach", "--force", commit, cwd=MAIN)
+    subprocess.run(["cargo", "build", "-q", "--release"], cwd=os.path.join(MAIN, "compiler"), check=True)
+    return commit
+
+
+def newest_green():
+    """Main's newest commit whose checks all passed."""
+    run("git", "fetch", "-q", "origin", "main")
+    for commit in run("git", "log", "-30", "--format=%H", "origin/main").split():
+        path = f"repos/abidbmt/rivet-lang/commits/{commit}/check-runs?per_page=100"
+        ends = [one["conclusion"] for one in json.loads(run("gh", "api", path))["check_runs"]]
+        if ends and all(end in ("success", "skipped", "neutral") for end in ends):
+            return commit
+    raise RuntimeError("none of main's last 30 commits passed its checks")
+
+
+def pull_request(commit):
+    """The highest pull request in `commit`: they don't land in their order."""
+    found = re.findall(r"\(#(\d+)\)$", run("git", "log", "-50", "--format=%s", commit), re.M)
+    if not found:
+        raise RuntimeError(f"no pull request in the last 50 commits of {commit}")
+    return max(map(int, found))
+
+
+def source(name):
+    folder = os.path.join(MAIN, GAMES[name])
+    if name == "racer":
+        # Its trial keeps the game and what is played of it apart, and its thread still works there.
+        trial = os.path.join(FILES, "overhaul/trials/racer")
+        shutil.rmtree(folder, ignore_errors=True)
+        for part in ("game", "play"):
+            shutil.copytree(os.path.join(trial, part), folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns("wire.rivet"))
+    return folder
+
+
+def libraries(folder):
+    """The framework's files a game uses, and those they use."""
+    found, left = set(), list(ALWAYS)
+    for file in os.listdir(folder):
+        if file.endswith(".rivet"):
+            left += re.findall(r"\brivet\.(\w+)", open(os.path.join(folder, file)).read())
+    while left:
+        path = f"framework/{left.pop()}.rivet"
+        if path not in found and os.path.exists(os.path.join(MAIN, path)):
+            found.add(path)
+            left += re.findall(r"^use rivet\.(\w+)", open(os.path.join(MAIN, path)).read(), re.M)
+    return sorted(found)
+
+
+def copy_of(name):
+    """The game's code in a folder of its own, ready to build."""
+    folder = os.path.join(CACHE, "games", name)
+    shutil.rmtree(folder, ignore_errors=True)
+    if name == "farm-corner":
+        # The script works in /tmp/corner, where its trial did.
+        shutil.rmtree("/tmp/corner", ignore_errors=True)
+        shutil.copytree(os.path.join(FILES, "overhaul/trials/corner"), "/tmp/corner",
+                        ignore=shutil.ignore_patterns("places", "pictures", "props", "aim", "*.png", "__pycache__"))
+        run(sys.executable, "src/game.py", cwd="/tmp/corner", env={**os.environ, "FARM": source(name)})
+        shutil.copytree("/tmp/corner/game", folder, ignore=shutil.ignore_patterns("build"))
+    else:
+        shutil.copytree(source(name), folder, ignore=shutil.ignore_patterns("build", "*.luau.map"))
+    for file in LEFT_OUT.get(name, []):
+        if os.path.exists(os.path.join(folder, file)):
+            os.remove(os.path.join(folder, file))
+    return folder
+
+
+def digest(folder):
+    """What the game is, whatever its version: the Luau written for it, and what it keeps of its place."""
+    sums = hashlib.sha256()
+    for top in ("build/luau", "place"):
+        for where, folders, files in os.walk(os.path.join(folder, top)):
+            folders.sort()
+            for file in sorted(files):
+                if not file.endswith(".map"):
+                    path = os.path.join(where, file)
+                    sums.update(os.path.relpath(path, folder).encode())
+                    sums.update(open(path, "rb").read())
+    return sums.hexdigest()[:16]
+
+
+def build_one(name, version, template, known, wanted):
+    rivet = os.path.join(MAIN, "compiler/target/release/rivet")
+    folder = copy_of(name)
+    run(rivet, "build", folder)
+    luau = digest(folder)
+    if os.path.isabs(GAMES[name]):
+        # A trial's own code changes without a pull request, so the hour tells its builds apart.
+        version = f"{version}-{datetime.datetime.now(datetime.timezone.utc):%H%M}"
+    if not wanted and any(one["luau"] == luau for one in known.get(name, {}).values()):
+        return None
+    with open(os.path.join(folder, "version.rivet"), "w") as f:
+        f.write(f'workspace.SetAttribute("Version", "{name}-{version}")\n')
+    run(rivet, "place", folder, "--template", template)
+    file = f"{name}-{version}.rbxl"
+    shutil.copyfile(os.path.join(folder, "build/place.rbxl"), os.path.join(PLACES, file))
+    return {"file": file, "version": version, "luau": luau,
+            "built": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}
+
+
+def fresh_template():
+    template = os.path.join(CACHE, "template")
+    run(sys.executable, os.path.join(ROOT, "tools/roblox-template.py"), template)
+    return template
+
+
+def build(names, commit):
+    commit = main_checkout(commit or newest_green())
+    version = pull_request(commit)
+    print(f"from main at #{version}")
+    template = fresh_template()
+    known, failed = read("places.json"), []
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        jobs = {name: pool.submit(build_one, name, version, template, known, bool(names)) for name in names or GAMES}
+    known = read("places.json")
+    for name, job in jobs.items():
+        if job.exception():
+            failed.append(name)
+            print(f"{name}: not built\n{job.exception()}\n")
+        elif made := job.result():
+            known.setdefault(name, {})["new"] = {**made, "commit": commit}
+            print(f"{name}: {made['file']}")
+        else:
+            print(f"{name}: the same as before")
+    write("places.json", known)
+    if failed:
+        sys.exit(f"not built: {', '.join(failed)}")
+
+
+def look_one(name):
+    """What stands on a new player's screen in the first 30 seconds: (second, words) at each change."""
+    folder = os.path.join(CACHE, "look", name)
+    shutil.rmtree(folder, ignore_errors=True)
+    shutil.copytree(source(name), folder, ignore=shutil.ignore_patterns("build"))
+    for file in os.listdir(folder):
+        if file.endswith(".rivet"):
+            path = os.path.join(folder, file)
+            code = open(path).read()
+            # Only the look's own test runs. The stand-in has no mouse, so it stays where it is.
+            code = re.sub(r"\n(@\w+[^\n]*\n)*(test|bench|story)(\(| fn )[^\n]*\{\n.*?\n\}(?=\n)", "\n", code, flags=re.S)
+            open(path, "w").write(code.replace("UserInputService.GetMouseDelta()", "Vector2(0, 0)"))
+    shutil.copyfile(os.path.join(ROOT, "tools/places-look.rivet"), os.path.join(folder, "places_look.rivet"))
+    rivet = os.path.join(MAIN, "compiler/target/release/rivet")
+    out = subprocess.run([rivet, "test", "--verbose", "--ping", "100", folder], capture_output=True, text=True)
+    seen, last = [], None
+    for second, words in re.findall(r"LOOK (\d+) ?(.*)", out.stdout):
+        # A number that counts isn't a change.
+        if (plain := re.sub(r"[\d.:]+", "0", words)) != last:
+            seen.append((int(second), words))
+            last = plain
+    return seen, out.stdout + out.stderr
+
+
+def look(names):
+    if not os.path.exists(MAIN):
+        sys.exit("nothing is built yet: python3 tools/places.py build")
+    silent = []
+    # The corner is the farm with other walls.
+    names = [name for name in names or GAMES if name != "farm-corner"]
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        for name, (seen, out) in zip(names, pool.map(look_one, names)):
+            print(f"\n{name}")
+            for second, words in seen:
+                print(f"  {second:2} s  {words[:300] or '(nothing)'}")
+            if not seen:
+                print("  its player's side didn't run:\n" + out[-400:])
+            if not any(words and second <= 5 for second, words in seen):
+                silent.append(name)
+    if silent:
+        sys.exit(f"nothing to read in the first 5 seconds: {', '.join(silent)}")
+
+
+def try_out(folder, out):
+    """Any game's folder as a place, with this checkout's compiler."""
+    subprocess.run(["cargo", "build", "-q", "--release"], cwd=os.path.join(ROOT, "compiler"), check=True)
+    copy = os.path.join(CACHE, "try", os.path.basename(os.path.abspath(folder)))
+    shutil.rmtree(copy, ignore_errors=True)
+    shutil.copytree(folder, copy, ignore=shutil.ignore_patterns("build"))
+    run(os.path.join(ROOT, "compiler/target/release/rivet"), "place", copy, "--template", fresh_template())
+    shutil.copyfile(os.path.join(copy, "build/place.rbxl"), out)
+    print(out)
+
+
+def news(names):
+    known, words = read("places.json"), read("words.json")
+    if not os.path.exists(MAIN):
+        sys.exit("nothing is built yet: python3 tools/places.py build")
+    for name in names or GAMES:
+        has = known.get(name, {})
+        if "new" not in has:
+            print(f"\n{name}: nothing new since {has['owner']['file'] if 'owner' in has else 'ever'}")
+            continue
+        new, old = has["new"], has.get("owner")
+        print(f"\n{new['file']}, since {old['file'] if old else 'the first'}")
+        if not old:
+            continue
+        paths = libraries(source(name)) + ([GAMES[name]] if not os.path.isabs(GAMES[name]) else [])
+        for line in run("git", "log", "--format=%s", f"{old['commit']}..{new['commit']}", "--", *paths).splitlines():
+            found = re.search(r"^(.*) \(#(\d+)\)$", line)
+            title, number = (found[1], found[2]) if found else (line, "?")
+            said = words.get(number, {}).get(name)
+            if said is None:
+                print(f"  * {number}: {title}")
+            elif said:
+                print(f"  {number}: {said}")
+
+
+def passed(names):
+    known = read("places.json")
+    for name in names:
+        new = known.get(name, {}).get("new") or sys.exit(f"{name}: nothing new is built")
+        theirs = os.path.join(FILES, KNOWN[name])
+        before = theirs.replace(".rbxl", "-old.rbxl")
+        if os.path.exists(theirs):
+            os.replace(theirs, before)
+        shutil.copyfile(os.path.join(PLACES, new["file"]), theirs)
+        known[name] = {"owner": new}
+        write("places.json", known)
+        # Builds that nobody will open again.
+        for file in os.listdir(PLACES):
+            if re.fullmatch(rf"{name}(-\d+)+\.rbxl", file) and file != new["file"]:
+                os.remove(os.path.join(PLACES, file))
+        print(f"{name}: {KNOWN[name]} is {new['file']} now, the one before is {os.path.basename(before)}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("what", choices=["build", "news", "look", "pass", "list", "try"])
+    parser.add_argument("names", nargs="*", metavar="place")
+    parser.add_argument("--from", dest="commit", help="another commit than main's newest that passed its checks")
+    args = parser.parse_args()
+    if args.what == "try":
+        if len(args.names) != 2 or not args.names[1].endswith(".rbxl"):
+            parser.error("try takes a game's folder and the file to write: try my-game out.rbxl")
+        return try_out(*args.names)
+    if wrong := [name for name in args.names if name not in GAMES]:
+        parser.error(f"no place {', '.join(wrong)}; there are {', '.join(GAMES)}")
+    if args.what == "build":
+        build(args.names, args.commit)
+    elif args.what == "news":
+        news(args.names)
+    elif args.what == "look":
+        look(args.names)
+    elif args.what == "pass":
+        passed(args.names or parser.error("name the places that passed"))
+    else:
+        for name, has in read("places.json").items():
+            print(f"{name}: " + ", ".join(f"{who} {one['file']}, {one['built']}" for who, one in sorted(has.items())))
+
+
+if __name__ == "__main__":
+    main()

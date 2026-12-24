@@ -16,6 +16,8 @@ let ARRIVES = 2             -- of its size from its place: so near it no longer 
 let SETTLES = 8             -- after so many steps there
 let GIVES_WAY = 40          -- and after so many even inside another
 let TIGHT = 0.8             -- of the room two need: nearer than that they are inside each other
+let PASSES = 3              -- through all of them in a step: a car pushed away may come upon the next
+let BESIDE = 14             -- studs: cars farther apart than this don't touch in a step
 let HANDS = 4               -- times that one who stood is sent on: without an end, some would never stand
 let GIVES_UP = 5            -- looks without getting anywhere
 let WAITS = 20              -- and as many for whoever sees their place
@@ -273,6 +275,53 @@ fn press_apart(field: Field) {
     })
 }
 
+-- Two cars that may touch in this step.
+struct Pair {
+    one: Unit
+    other: Unit
+}
+
+-- Men slip past each other where two crowds meet. Two cars would be seen inside each other.
+fn keep_cars_apart(field: Field) {
+    let cars: [Unit] = []
+
+    for unit in Unit {
+        if unit.kind == .Car {
+            cars.push(unit)
+        }
+    }
+
+    let near: [Pair] = []
+
+    for (i, one) in cars.enumerate() {
+        let at = one.at
+
+        for k in i + 1..cars.len() {
+            if (cars[k].at - at).Magnitude < BESIDE {
+                near.push(Pair(one: one, other: cars[k]))
+            }
+        }
+    }
+
+    for _ in 1..PASSES {
+        for pair in near {
+            part_cars(field, pair.one, pair.other)
+        }
+    }
+}
+
+fn part_cars(field: Field, car: Unit, other: Unit) {
+    let apart = car.at - other.at
+    let far = apart.Magnitude
+    let over = car.kit.round + other.kit.round - far
+
+    if over > 0 and far > 0.01 and (car.going or other.going) {
+        let push = apart * (over / far / 2)
+        car.at = field.wide.slide(car.at, car.at + push)
+        other.at = field.wide.slide(other.at, other.at - push)
+    }
+}
+
 -- Who walks to a place in sight looks whether one beside them would rather have it.
 fn trade(tick: int) {
     for unit in Unit {
@@ -296,6 +345,7 @@ pub fn step_crowd(field: Field, tick: int) {
 
     head(tick)
     press_apart(field)
+    keep_cars_apart(field)
     trade(tick)
 
     for unit in Unit {

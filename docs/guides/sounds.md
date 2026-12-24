@@ -115,7 +115,7 @@ client remote fn shot(number: int, muzzle: Vector3, way: Vector3) {
 
 `near` is the gun beside you, `mid` at some 50 metres, `far` at some 300, and `rings` what rings after it. Only `near` is needed; the others make a far gun sound far, which a quiet near one doesn't. `flies: 80` says how many metres the bullet went before something stopped it. `by` is whose gun it is, by any number of the game's own: its next shot cuts the ring of its last, so a burst stays clear.
 
-A bullet that passes within 4 metres of the player is `.Danger`: it always plays, and the others hush for a moment.
+A bullet that passes within 4 metres of the player is `.Danger`: it always plays, the others hush for a moment, and the more of them there are, the louder it is.
 
 ## An engine
 
@@ -147,6 +147,8 @@ client fn turned(engine: SteadySound, revs: number) {
 - **Walls.** What is behind one is duller, and stays where it is. A wall is an anchored part that collides and is larger than a person; a hedge of `LeafyGrass` is none.
 - **Rooms.** A closed room rings, by its size.
 - **What matters plays.** At most 24 sounds from a place play at once, and 6 in the player's own head. A new one takes the place of the one that says least. `says` counts first, and then how loud it is.
+
+`sounds_carry(0.3)` lets every sound go only so much of its way, as in heavy rain: [the sky](sky.md) says how much.
 
 `sound_out` is the fader all of it comes out of: a volume setting is `sound_out.Volume = 0.5`.
 

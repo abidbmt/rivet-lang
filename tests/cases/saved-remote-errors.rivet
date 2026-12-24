@@ -1,0 +1,75 @@
+struct Blow {
+    by: Player
+    hard: int
+}
+
+saved struct Person {
+    coins: int = 0
+    struck: Set[string] = Set([])
+}
+
+-- Its first value is the save.
+saved remote fn lonely() {
+    print("whose?")
+}
+
+saved remote fn nameless(coins: int) {
+    print("{coins}")
+}
+
+-- What goes there and comes back goes through a data store.
+saved remote fn blame(person: Person, by: Player, hit: Part, blow: Blow) -> Player {
+    person.coins -= blow.hard
+    by
+}
+
+saved remote fn maybe(person: Person) -> int? {
+    person.coins
+}
+
+-- It can't wait.
+saved remote fn slow(person: Person, why: string) {
+    await task.wait(1)
+    person.struck.add(why)
+}
+
+saved remote fn many[T](person: Person, coins: int..., why: string = "none") {
+    person.coins += 1
+}
+
+@limit(per_second: 3)
+saved remote fn often(person: Person) {
+    person.coins += 1
+}
+
+saved remote fn strike(person: Person, why: string) -> bool {
+    person.struck.add(why)
+    true
+}
+
+saved remote fn pay(person: Person, coins: int) {
+    person.coins += coins
+}
+
+on Person.added |player, person| {
+    -- The save itself, too few values, none, and one of another type.
+    let a = await strike(person, "fell")
+    let b = await strike(player)
+    let c = await strike()
+    let d = await strike(player, 5)
+    let e = await strike("Ana", "fell")
+
+    -- It waits, and says whether it was done.
+    let f = strike(player, "fell")
+    await strike(player, "fell")
+    await pay(player, 5)
+
+    if await strike(player, "fell") {
+        print("struck")
+    }
+}
+
+-- The game hears each once it is done, with the player where they are here.
+on strike |player, person| {
+    print(player.Name)
+}

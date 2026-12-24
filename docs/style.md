@@ -1184,6 +1184,37 @@ client fn slammed(door: BasePart) {
 }
 ```
 
+## Hour and weather
+
+The hour, fog and rain are `rivet.sky`'s, set once on the server, and `show_sky` draws them on every screen. Who can make out whom is `shows(eye, at)`, never a distance of the game's own beside a fog of Roblox's: the two would soon say different things. A loop never sets `ClockTime`.
+
+```rivet
+use rivet.daylight.{show_sky}
+use rivet.sky.{MIST, shows, sky}
+
+sky.go(hour: 6, pace: 12)
+sky.turn(MIST, over: 600)
+
+fn spots(guard: Vector3, thief: Vector3) -> bool {
+    shows(guard, thief)
+}
+
+client {
+    show_sky(soaks: [workspace])
+}
+```
+
+```rivet,avoid
+every(1) {
+    Lighting.ClockTime += 0.02
+    Lighting.FogEnd = 1800
+}
+
+fn spots(guard: Vector3, thief: Vector3) -> bool {
+    (thief - guard).Magnitude < 1500
+}
+```
+
 ## Areas and hits
 
 A player coming into a part is `on part.entered |player, stay|`, and what lasts while they are in it is tied to `stay`; `part.players()` is who is in it now. A part that only marks an area is `CanCollide: false` and `CanQuery: false`, so rays pass it. A shot that lands at once, a laser or a gun, is `rivet.hits`' `ray`, skipping the shooter's body; who is around a point is `players_near`; and the player whose character holds a part is `player_of(part)`, never `Players.GetPlayerFromCharacter` of the part's `Parent`, which an accessory's handle doesn't have as its character.
@@ -1329,7 +1360,7 @@ end)
 
 ## Players
 
-What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. Both are read with `X.of(player)`, and what runs as each player's is there is `on X.added`, not a `PlayerAdded` handler that looks it up. A field the leaderboard shows says `@leaderboard`. What lasts one life ends `until life`, not a `Died` handler that sets it back by hand. A developer product is a `@product` remote, and a client opens its purchase prompt with `coin_pack.buy()`, not `MarketplaceService.PromptProductPurchase`. A saved struct renamed says `@was(Racer)` above it and keeps its saves where they are, not a new data store and a copy of every save into it. What can't be taken back, such as a prize or a death for good, is told once `await Racer.save(player)` says it is kept, not before. A body that stays after its player left holds their save, `await Racer.hold(player, until: body)`, not a copy of it in a table.
+What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. Both are read with `X.of(player)`, and what runs as each player's is there is `on X.added`, not a `PlayerAdded` handler that looks it up. A field the leaderboard shows says `@leaderboard`. What lasts one life ends `until life`, not a `Died` handler that sets it back by hand. A developer product is a `@product` remote, and a client opens its purchase prompt with `coin_pack.buy()`, not `MarketplaceService.PromptProductPurchase`. A saved struct renamed says `@was(Racer)` above it and keeps its saves where they are, not a new data store and a copy of every save into it. What can't be taken back, such as a prize or a death for good, is told once `await Racer.save(player)` says it is kept, not before. A body that stays after its player left holds their save, `await Racer.hold(player, until: body)`, not a copy of it in a table. What changes the save of somebody who may be on another server, or on none, is a `saved remote fn`, not a message through `MessagingService` or a data store of its own.
 
 ```rivet
 player struct Runner {
@@ -1369,6 +1400,20 @@ on Racer.added |player, racer| {
 @product("500 coins", robux: 40)
 server remote fn coin_pack(player: Player, racer: Racer) {
     racer.coins += 500
+}
+
+saved remote fn open_track(racer: Racer, track: string) {
+    racer.tracks.add(track)
+}
+
+let JUDGES: Set[int] = Set([1001, 1002])
+
+server remote fn award(judge: Player, user: int, track: string) -> bool {
+    if JUDGES.has(judge.UserId) {
+        await open_track(user, track)
+    } else {
+        false
+    }
 }
 
 client fn shop_button() -> TextButton {
@@ -1802,6 +1847,34 @@ client fn parried(at: Vector3) {
     after(0.6) {
         flash.Destroy()
     }
+}
+```
+
+## A number with several causes
+
+A number that two causes or more meet in, and that one of them leaves again, is worked out from what holds now, with `rivet.causes`. Never change the field and change it back: that leaves a rest behind, and the tooltip needs a sum of its own. A number with one cause stays a plain field. [The guide](guides/causes.md) has the rest.
+
+```rivet
+use rivet.causes.{Cause, Causes, Change}
+
+enum Trait {
+    Pace
+}
+
+let TRAITS: Causes[Trait] = Causes(all: || [
+    Cause(name: "Boots", changes: [Change(of: .Pace, share: 0.1)]),
+    Cause(name: "Mud", changes: [Change(of: .Pace, times: 0.7)]),
+])
+
+fn walking_pace(holds: [int]) -> number {
+    TRAITS.total(holds, .Pace, 16)
+}
+```
+
+```rivet,avoid
+on mud.entered |player, stay| {
+    pace *= 0.7
+    on stay.ended { pace /= 0.7 }
 }
 ```
 
