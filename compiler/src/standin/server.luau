@@ -1549,17 +1549,17 @@ local function class(name: string)
 	for _, n in c.chain do
 		c.is[n] = true
 	end
-	for prop, t in string.gmatch(d[2], "(%w+):(%a)") do
+	for prop, t in string.gmatch(d[2], "([%w_]+):(%a)") do
 		c.kind[prop] = "p"
 		c.ty[prop] = t
 	end
-	for word in string.gmatch(d[3], "%w+") do
+	for word in string.gmatch(d[3], "[%w_]+") do
 		c.kind[word] = "e"
 	end
-	for word in string.gmatch(d[4], "%w+") do
+	for word in string.gmatch(d[4], "[%w_]+") do
 		c.kind[word] = "m"
 	end
-	for word in string.gmatch(d[5], "%w+") do
+	for word in string.gmatch(d[5], "[%w_]+") do
 		c.kind[word] = "c"
 	end
 	classes[name] = c

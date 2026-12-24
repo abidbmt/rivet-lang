@@ -1,0 +1,309 @@
+-- One sky for everybody: the hour, cloud, fog, rain and wind as one value of the server's, which every screen works out
+-- for itself from one message, and the rules ask too. How to use it: docs/guides/sky.md.
+--
+-- How far one sees is one number for fog and dark together. The picture fades to nothing where the rules say that
+-- nothing is seen, so a machine can be told no more than its player sees. All lengths in here are metres, but places,
+-- which are studs as everywhere in Roblox.
+
+let METRE = 1 / 0.28        -- studs
+
+let DAY = 1e6               -- metres: by day the light sets no bound
+let TILT = 23.5             -- degrees of latitude at which Roblox's sun stands straight overhead at noon
+
+let NIGHT = 500             -- metres one makes out a person when the sun is 6 degrees down, and it falls on until 12
+let STARS = 70              -- by the stars alone
+let MOON = 180              -- and so much farther under a full moon
+
+let SOAKS = 900             -- seconds in which rain of 1 mm an hour wets dry ground
+let DRIES = 1500            -- seconds in which wet ground dries under a clear sky
+let PARTS = 48              -- in which a change of weather is added up
+
+let GUSTS = 0.35            -- of the wind
+let GUST = 6                -- seconds
+
+let FALLS = 2.2             -- metres a second, a flare under its parachute
+let BRIGHT = 600            -- metres one sees by a flare
+let KEPT = 0.1              -- seconds that what the rules ask is worked out for
+
+-- What a sky can be like. `sees` is how many metres one sees in it by day, `rain` millimetres an hour, of which 2 are
+-- light, 8 much and 25 a cloudburst, and `wind` metres a second and which way it blows.
+pub struct Weather {
+    cloud: number = 0.2     -- 0 to 1
+    sees: number = 12000
+    rain: number = 0
+    wind: Vector3 = Vector3(2, 0, 1)
+}
+
+pub let CLEAR = Weather()
+pub let GREY = Weather(cloud: 0.95, sees: 8000, wind: Vector3(4, 0, 2))
+pub let MIST = Weather(cloud: 0.6, sees: 500, wind: Vector3(1, 0, 0))
+pub let FOG = Weather(cloud: 0.7, sees: 90, wind: Vector3(0.5, 0, 0))
+pub let RAIN = Weather(cloud: 1, sees: 2500, rain: 6, wind: Vector3(5, 0, 2))
+pub let STORM = Weather(cloud: 1, sees: 800, rain: 25, wind: Vector3(13, 0, 5))
+
+-- A light under a parachute, which sinks and goes with the wind it was shot into.
+pub struct SkyFlare {
+    from: Vector3
+    drift: Vector3
+    since: Moment = Moment.now()
+    lasts: number = 40
+    reach: number = 250     -- metres round it in which it is no longer dark
+
+    fn at(self, when: Moment = Moment.now()) -> Vector3 {
+        self.from + (self.drift - Vector3(0, FALLS, 0)) * (math.max(when - self.since, 0) * METRE)
+    }
+
+    -- From 0 to 1, as it catches and as it burns out.
+    fn glow(self, when: Moment = Moment.now()) -> number {
+        let age = when - self.since
+        math.clamp(age / 0.6, 0, 1) * math.clamp((self.lasts - age) / 3, 0, 1)
+    }
+
+    -- How much of its light is about an eye.
+    fn lights(self, eye: Vector3, when: Moment) -> number {
+        let away = (eye - self.at(when)) / METRE
+        self.glow(when) * math.clamp((1.8 - Vector3(away.X, 0, away.Z).Magnitude / self.reach) / 0.8, 0, 1)
+    }
+}
+
+-- The sky at one moment.
+pub struct SkyAir {
+    hour: number            -- 0 to 24
+    clock: number           -- the same as Roblox's `ClockTime`, whose sun rises at 6 and sets at 18
+    sun: number             -- degrees above the horizon, or below it
+    cloud: number
+    rain: number            -- millimetres an hour
+    wet: number             -- the ground, 0 to 1
+    wind: Vector3           -- metres a second, with its gusts
+    fog: number             -- metres one would see by day
+    dark: number            -- metres one would see in clear air
+
+    -- Metres one sees, `lit` by a flare from 0 to 1.
+    fn sees(self, lit: number = 0) -> number {
+        let dark = between(self.dark, math.max(BRIGHT, self.dark), lit)
+        1 / (1 / self.fog + 1 / dark)
+    }
+
+    -- How much of the way sounds carry in still, dry air they carry in this: 1 is all of it.
+    fn hush(self) -> number {
+        1 / (1 + self.rain / 12 + (self.wind.Magnitude / 14) ^ 2 / 2)
+    }
+}
+
+-- 0 to 1, slow at both ends.
+fn eased(share: number) -> number {
+    let t = math.clamp(share, 0, 1)
+    t * t * (3 - 2 * t)
+}
+
+-- From one number to another by equal factors, as eyes and ears count.
+fn between(from: number, to: number, share: number) -> number {
+    from ^ (1 - share) * to ^ share
+}
+
+-- How many metres one makes out a person by the light there is, in clear air.
+fn sees_by_light(sun: number, cloud: number, moon: number) -> number {
+    if sun >= 6 {
+        DAY
+    } else if sun >= 0 {
+        between(4000, DAY, sun / 6)
+    } else if sun >= -6 {
+        between(NIGHT, 4000, (sun + 6) / 6)
+    } else {
+        between(STARS + MOON * moon * (1 - 0.85 * cloud), NIGHT, math.max(sun + 12, 0) / 6)
+    }
+}
+
+-- What the server says of the sky: one message, from which every side works out every moment.
+pub struct RivetSky {
+    -- The hour at `since`, and how many hours of the sky pass in one: 0 stands still, 24 is a day in an hour.
+    hour: number = 12
+    pace: number = 0
+    since: Moment = Moment.now()
+
+    rises: number = 6       -- the hours of the sun
+    sets: number = 18
+    latitude: number = 45   -- how low the sun stays: at 23.5 it stands overhead at noon
+    moon: number = 0.6      -- 0 is none, 1 is full
+
+    -- From one weather to another, beginning at `begins`, in `over` seconds. `wet` is the ground as it began.
+    from: Weather = Weather()
+    to: Weather = Weather()
+    begins: Moment = Moment.now()
+    over: number = 0
+    wet: number = 0
+
+    flares: [SkyFlare] = []
+    began: Moment = Moment.now()    -- what its gusts go by
+
+    fn hour_at(self, when: Moment = Moment.now()) -> number {
+        (self.hour + (when - self.since) / 3600 * self.pace) % 24
+    }
+
+    -- Roblox's `ClockTime`, on which the day is from 6 to 18.
+    fn clock_of(self, hour: number) -> number {
+        let day = self.sets - self.rises
+
+        if hour >= self.rises and hour <= self.sets {
+            6 + (hour - self.rises) / day * 12
+        } else {
+            (18 + (hour - self.sets) % 24 / (24 - day) * 12) % 24
+        }
+    }
+
+    -- Degrees above the horizon, as Roblox's own sun stands.
+    fn sun_of(self, clock: number) -> number {
+        math.deg(math.asin(-math.cos(clock * math.pi / 12) * math.cos(math.rad(self.latitude - TILT))))
+    }
+
+    fn weather_at(self, share: number) -> Weather {
+        let t = eased(share)
+        let (from, to) = (self.from, self.to)
+
+        -- Clouds come before the rain and stay after it.
+        let pours = if to.rain > from.rain { eased(share * 2 - 1) } else { eased(share * 2) }
+
+        Weather(
+            cloud: math.lerp(from.cloud, to.cloud, t),
+            sees: between(from.sees, to.sees, t),
+            rain: math.lerp(from.rain, to.rain, pours),
+            wind: from.wind.Lerp(to.wind, t),
+        )
+    }
+
+    fn share_at(self, when: Moment) -> number {
+        if self.over > 0 { math.clamp((when - self.begins) / self.over, 0, 1) } else if when < self.begins { 0 } else { 1 }
+    }
+
+    -- How wet the ground is: added up while the weather changes, and even before and after.
+    fn wet_at(self, when: Moment) -> number {
+        let age = when - self.begins
+        var wet = self.wet
+
+        if age <= 0 {
+            return wet
+        }
+
+        let changing = math.min(age, self.over)
+
+        if changing > 0 {
+            for part in 1..PARTS {
+                let weather = self.weather_at((part - 0.5) / PARTS * changing / self.over)
+                wet = math.clamp(wet + soaking(weather) * changing / PARTS, 0, 1)
+            }
+        }
+
+        math.clamp(wet + soaking(self.to) * (age - changing), 0, 1)
+    }
+
+    fn gusty(self, wind: Vector3, when: Moment) -> Vector3 {
+        wind * (1 + GUSTS * math.noise((when - self.began) / GUST, 0.5, 0.5) * 2)
+    }
+
+    -- Metres a second and which way, with its gusts: what a bullet or smoke is given.
+    fn wind(self, when: Moment = Moment.now()) -> Vector3 {
+        self.gusty(self.from.wind.Lerp(self.to.wind, eased(self.share_at(when))), when)
+    }
+
+    -- All of it at one moment.
+    fn air(self, when: Moment = Moment.now()) -> SkyAir {
+        let hour = self.hour_at(when)
+        let clock = self.clock_of(hour)
+        let sun = self.sun_of(clock)
+        let weather = self.weather_at(self.share_at(when))
+
+        SkyAir(
+            hour: hour,
+            clock: clock,
+            sun: sun,
+            cloud: weather.cloud,
+            rain: weather.rain,
+            wet: self.wet_at(when),
+            wind: self.gusty(weather.wind, when),
+            fog: weather.sees,
+            dark: sees_by_light(sun, weather.cloud, self.moon),
+        )
+    }
+
+    -- How much a flare lights the air about an eye, 0 to 1.
+    fn lit(self, eye: Vector3, when: Moment = Moment.now()) -> number {
+        var most = 0.0
+
+        for flare in self.flares {
+            most = math.max(most, flare.lights(eye, when))
+        }
+
+        most
+    }
+
+    -- To another weather, in `over` seconds, from what it is like now.
+    fn turn(self, to: Weather, over: number = 120) {
+        let now = Moment.now()
+        let wet = self.wet_at(now)
+        self.from = self.weather_at(self.share_at(now))
+        self.to = to
+        self.wet = wet
+        self.begins = now
+        self.over = over
+    }
+
+    -- Another hour at once, or another pace from now on.
+    fn go(self, hour: number? = nil, pace: number? = nil) {
+        let now = Moment.now()
+        self.hour = hour ?? self.hour_at(now)
+        self.pace = pace ?? self.pace
+        self.since = now
+    }
+
+    -- A flare that bursts at a place, in studs.
+    fn flare(self, at: Vector3, lasts: number = 40, reach: number = 250) {
+        let now = Moment.now()
+        self.flares.retain(|flare| now - flare.since < flare.lasts)
+        self.flares.push(SkyFlare(from: at, drift: self.wind(now) * 0.6, lasts: lasts, reach: reach))
+    }
+}
+
+-- How much wetter ground gets in a second.
+fn soaking(weather: Weather) -> number {
+    weather.rain / SOAKS - (1 - 0.7 * weather.cloud) / DRIES
+}
+
+-- The sky over this server. The server changes it, and every client has it.
+pub synced var sky = RivetSky()
+
+-- What the rules ask is worked out anew ten times a second, however many ask.
+var known = sky.air()
+var known_at = -math.huge
+
+server fn air_now() -> SkyAir {
+    let now = os.clock()
+
+    if now - known_at > KEPT {
+        known = sky.air()
+        known_at = now
+    }
+
+    known
+}
+
+-- How many studs one sees from an eye: in fog, in the dark, and by a flare.
+pub server fn sees_from(eye: Vector3) -> number {
+    air_now().sees(sky.lit(eye)) * METRE
+}
+
+-- Whether anything of what is at a place can be made out from an eye, as far as air and light go. What stands between
+-- is for `rivet.skyline` or a ray to say.
+pub server fn shows(eye: Vector3, at: Vector3) -> bool {
+    (at - eye).Magnitude <= sees_from(eye)
+}
+
+-- How much of a thing's contrast is left, as on the screen: from 1 beside the eye to 0 where one sees no farther. It
+-- says how surely a program makes it out.
+pub server fn contrast(eye: Vector3, at: Vector3) -> number {
+    math.max(1 - (at - eye).Magnitude / sees_from(eye), 0)
+}
+
+-- How far a sound carries now that carries so far in still, dry air.
+pub server fn carries(far: number) -> number {
+    far * air_now().hush()
+}
