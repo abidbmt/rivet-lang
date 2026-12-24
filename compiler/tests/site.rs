@@ -1,11 +1,11 @@
-//! The owner's pages (site/README.md): for each game, its key lines beside
+//! The owner's pages (site/README.md): for each large game, its key lines beside
 //! the Luau Rivet writes for them and the Luau a careful hand would write,
 //! and a few common slips with what Rivet says to each.
 //!
 //! `site/games/<game>.md` names them; this test reads the game, compiles it,
 //! and makes what the pages show. A line a page names that is gone from the
-//! game fails here, and so does a slip that compiles. `site/build.sh` keeps
-//! what it makes: with RIVET_PAGES=<file> the test writes it there.
+//! game fails here, and so does a slip that compiles. `site/page.py build`
+//! keeps what it makes: with RIVET_PAGES=<file> the test writes it there.
 
 use std::path::{Path, PathBuf};
 

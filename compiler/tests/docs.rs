@@ -2,7 +2,7 @@
 //! fmt's layout, and what a page says a sample prints, fails with or reports
 //! is what Rivet prints, fails with and reports today.
 //!
-//! How a page's code blocks are read (docs/README.md says the same for
+//! How a page's code blocks are read (docs/CLAUDE.md says the same for
 //! writers):
 //!
 //! - ```` ```rivet ```` adds to the page's program, which starts empty; every
@@ -544,8 +544,10 @@ fn every_sample_in_the_docs_is_true() {
                 // Rivet's framework.
                 // With `kits`, their packages too.
                 let loaded = if flags.contains(&"kits") {
-                    let mut only = Program::default();
-                    only.kits = true;
+                    let mut only = Program {
+                        kits: true,
+                        ..Program::default()
+                    };
                     only.add(&b.text);
                     Ok(only.source())
                 } else {
