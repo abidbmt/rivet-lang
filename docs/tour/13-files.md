@@ -57,7 +57,7 @@ print(Shop.price("Shield"))
 
 There is no `require` and no load order to manage. A file runs after the files it uses, every file is part of the game, and `main.rivet` runs last. Functions, structs and enums can be used both ways around a circle of `use`s. Structs, enums and remotes have one name in the whole game.
 
-A big game splits by what each part does: `rules.rivet` for the numbers and the logic its tests check, `round.rivet` for the round, `shop.rivet`, `screens.rivet`. Game 7, [the keep](../../examples/keep), is seven files.
+A big game splits by what each part does: `rules.rivet` for the numbers and the logic its tests check, `round.rivet` for the round, `shop.rivet`, `screens.rivet`. Game 7, [the keep](../../examples/keep), is seven files. [A big game's files](../guides/big-games.md) shows how thirty fit together.
 
 ## Rivet's framework
 
