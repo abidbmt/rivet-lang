@@ -218,6 +218,7 @@ pub fn ask(files: &[File], question: &str) -> Option<String> {
         }
     }
     let mut guides = Vec::new();
+    let mut forms = Vec::new();
     for (path, text) in PAGES {
         for (n, (title, body)) in written::sections(text).into_iter().enumerate() {
             let place = if n == 0 {
@@ -226,14 +227,21 @@ pub fn ask(files: &[File], question: &str) -> Option<String> {
                 format!("{path}#{}", written::slug(title))
             };
             let mut section = Answer::new(path, place, &[(title, 3.0), (body, 1.0)]);
-            section.uses = uses(body, files);
-            guides.push(section);
+            match *path {
+                "language.md" => forms.push(section),
+                "docs/style.md" => {}
+                _ => {
+                    section.uses = uses(body, files);
+                    guides.push(section);
+                }
+            }
         }
     }
     let asked: HashSet<String> = words(question).into_iter().collect();
     let things = weighed(&things, &asked);
     let heads = weighed(&heads, &asked);
     let guides = weighed(&guides, &asked);
+    let forms = weighed(&forms, &asked);
     if things.is_empty() && heads.is_empty() && guides.is_empty() {
         return None;
     }
@@ -277,11 +285,19 @@ pub fn ask(files: &[File], question: &str) -> Option<String> {
     if !guides.is_empty() {
         out.push_str("In the guides:\n");
         for (_, a) in guides.iter().take(SECTIONS) {
-            out.push_str(&format!("    {}\n", a.said));
+            out.push_str(&format!("    rivet doc {}\n", a.said));
         }
         out.push('\n');
     }
-    out.push_str("`rivet doc <name>` shows each of these names.\n");
+    if let Some((_, a)) = forms.first() {
+        out.push_str(&format!(
+            "How Rivet is written:\n    rivet doc {}\n\n",
+            a.said
+        ));
+    }
+    out.push_str(
+        "`rivet doc <name>` shows each of these names, and `rivet doc rivet` lists every part.\n",
+    );
     Some(out)
 }
 
