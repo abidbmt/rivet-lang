@@ -650,8 +650,14 @@ pub fn unexpected(why: &str) -> String {
     let (what, came) = why.split_at(at);
     let (lines, own) = passed_through(came.trim_start_matches('\n'));
     let mut out = what.to_string();
-    // The first is the `expect`'s own line, which it begins with.
-    for l in lines.iter().skip(1).filter(|_| !own) {
+    // The first is the `expect`'s own line, which it begins with, but where
+    // Luau copied `rivet_expect` into the helper, as Roblox's servers do.
+    let itself = what
+        .split_once(": ")
+        .map(|(at, _)| format!("  at {at},"))
+        .unwrap_or_default();
+    let named = lines.first().is_some_and(|l| l.starts_with(&itself));
+    for l in lines.iter().skip(named as usize).filter(|_| !own) {
         out.push('\n');
         out.push_str(l);
     }

@@ -7422,6 +7422,11 @@ impl Writer<'_> {
                     params.push(get);
                     params.push(sets);
                 }
+                // Luau copies no function with `...` into the one that calls
+                // it, so a failed `expect` still finds the test's line.
+                if func.helper.is_some() {
+                    params.push("...: any".to_string());
+                }
                 let head = format!(
                     "{}{}function {}({})",
                     if self.native.contains(f) {
