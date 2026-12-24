@@ -186,4 +186,5 @@ Those are the farthest squares still drawn. The squares stood at 450, 600, 900, 
 ## What it doesn't know
 
 - **Walls, houses, bridges and caves.** It knows one height at each place. Inside a town, ask a ray as well.
+- **Fog and dark.** [`rivet.sky`](sky.md) knows those: `shows(eye, at) and skyline.knows(...)`.
 - **What gives a thing away otherwise.** An engine's sound, a shell or a mark on the map tells where a tank is. Send those on purpose, or not at all.

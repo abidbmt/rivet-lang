@@ -1,6 +1,7 @@
 use arena.{arena, screen}
 use evening.{gather, pass}
 use field.{build}
+use first.{read_first}
 use map.{draw_map}
 use measure.{drawn}
 use near_me.{look_near}
@@ -24,6 +25,7 @@ client {
         draw_shots(dt)
         draw_map()
         look_near()
+        read_first(dt)
         drawn(dt)
     }
 

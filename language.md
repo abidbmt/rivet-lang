@@ -1554,6 +1554,28 @@ fn sell_garden(seller: Player, buyer: Player, price: int) -> bool {
 }
 ```
 
+A `saved remote fn` changes a player's save wherever it is. It is written with the save as its first value and called with the player, or a user id, in its place. It runs on the server that has the save, this one or another; when none has it, this one loads the save, runs it there and lets the save go. `await strike(user, ...)` gives what the function gave, once the store holds what it did. It gives `nil` when no server did it: nothing was changed then, and nothing will be later. This server's log says why: the server that has the save didn't answer in 30 seconds, its version of the game has no `saved remote fn`, or the function stopped with an error there. One that gives nothing back answers with a `bool`, whether it was done. Its lines can't wait. What it is given and what it gives back is what a saved field can hold, and what it gives back has no `?`, since `nil` is the answer of no server. `on strike |player, garden, ...|` runs on the server that did it, once the store holds it, when the save changed; `player` is `nil` when they aren't there. What is asked, what it did and its answer all lie in the save's own key, so one write holds them or none does, wherever a server stops. Until that write is there, what the function takes from the save is gone, and what it gives (more of a number, an item, an entry) isn't there yet, as in a trade; a field or a place it sets has its new value. An answer from another server takes about half a second. All that is asked of one save at the same time goes in one write, and a save is written five times in a row, then once every 6 seconds.
+
+```rivet
+saved remote fn strike(garden: Garden, crop: Tool, why: string) -> int {
+    let left = garden.seeds[crop] ?? 0
+    garden.seeds[crop] = math.max(0, left - 1)
+    garden.seeds[crop]!
+}
+
+on strike |player, garden, crop, why| {
+    print("{player?.Name ?? "somebody who left"} lost a seed: {why}")
+}
+
+fn rule(judge: Player, user: int) {
+    if let left = await strike(user, .Sword, "it was stolen") {
+        print("{judge.Name}, it is done: {left} left")
+    } else {
+        print("{judge.Name}, no server did it. Try again.")
+    }
+}
+```
+
 Roblox's data stores can be called by hand too, typed as Roblox's docs say. `GetAsync`, `UpdateAsync`, `RemoveAsync` and `IncrementAsync` give the key's value and its `DataStoreKeyInfo?`, which is `nil` for a key that isn't there and always in an `OrderedDataStore`. The value is `any`, so a `let` names its type. `UpdateAsync`'s function is given the same two and gives back the new value, the key's user ids and its metadata, or `nil` to leave the key as it was: a value given back alone would clear the other two.
 
 ```rivet

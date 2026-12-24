@@ -6,7 +6,8 @@
     python3 tools/places.py news                  what is new in each since the one the owner has
     python3 tools/places.py look                  what a new player reads in the first half minute of each,
                                                   off Roblox at 100 ms; fails on one who reads nothing
-    python3 tools/places.py pass farm             the newest farm was played and is fit: it is the owner's now
+    python3 tools/places.py pass farm             the newest farm was played and is fit: it is the owner's now,
+                                                  under the path they know, and the one before is farm-old
     python3 tools/places.py list                  what lies there
     python3 tools/places.py try my-game out.rbxl  a place for a film or a test: any game's folder, built
                                                   with this checkout into the owner's template
@@ -15,8 +16,7 @@ A place that anybody looks at is built with `build` or `try`, never without the 
 has no sky, and a floor of its own in the plane of the game's.
 
 `build` takes main's newest commit whose checks passed. A place is named by the newest pull request in it, farm-489.rbxl, and says so in play too:
-workspace:GetAttribute("Version"). A new one lies beside the owner's until `pass`, which moves the
-older ones to old/. The owner's settings come fresh from the test place each time.
+workspace:GetAttribute("Version"). A new one is nobody's until `pass`. The owner's settings come fresh from the test place each time.
 
 What is new is the titles of the pull requests that touched the game or a library it uses. For each,
 words.json holds the owner's words, by pull request and game: {"474": {"crypt": "..."}}; "" is
@@ -52,6 +52,18 @@ GAMES = {
     "depot": "examples/depot",
     "racer": os.path.join(CACHE, "racer"),
     "flight": os.path.join(SOURCES, "flight"),
+}
+
+# Where the owner opens each, under rivet/: these paths stay, whatever lies there.
+KNOWN = {
+    "farm": "overhaul/trials/farm/places/farm.rbxl",
+    "farm-corner": "overhaul/trials/corner/places/farm-corner-12.rbxl",
+    "evening": "games/evening.rbxl",
+    "road": "games/road.rbxl",
+    "crypt": "overhaul/trials/crypt/places/crypt.rbxl",
+    "depot": "overhaul/trials/depot/depot.rbxl",
+    "racer": "overhaul/trials/racer/places/race.rbxl",
+    "flight": "overhaul/trials/flight/places/fly.rbxl",
 }
 
 # Files of a game that only its tests need.
@@ -107,11 +119,11 @@ def newest_green():
 
 
 def pull_request(commit):
-    """The newest pull request in `commit`."""
-    for line in run("git", "log", "-50", "--format=%s", commit).splitlines():
-        if found := re.search(r"\(#(\d+)\)$", line):
-            return int(found[1])
-    raise RuntimeError(f"no pull request in the last 50 commits of {commit}")
+    """The highest pull request in `commit`: they don't land in their order."""
+    found = re.findall(r"\(#(\d+)\)$", run("git", "log", "-50", "--format=%s", commit), re.M)
+    if not found:
+        raise RuntimeError(f"no pull request in the last 50 commits of {commit}")
+    return max(map(int, found))
 
 
 def source(name):
@@ -146,9 +158,10 @@ def copy_of(name):
     if name == "farm-corner":
         # The script works in /tmp/corner, where its trial did.
         shutil.rmtree("/tmp/corner", ignore_errors=True)
-        shutil.copytree(os.path.join(SOURCES, "corner"), "/tmp/corner")
+        shutil.copytree(os.path.join(FILES, "overhaul/trials/corner"), "/tmp/corner",
+                        ignore=shutil.ignore_patterns("places", "pictures", "props", "aim", "*.png", "__pycache__"))
         run(sys.executable, "src/game.py", cwd="/tmp/corner", env={**os.environ, "FARM": source(name)})
-        shutil.copytree("/tmp/corner/game", folder)
+        shutil.copytree("/tmp/corner/game", folder, ignore=shutil.ignore_patterns("build"))
     else:
         shutil.copytree(source(name), folder, ignore=shutil.ignore_patterns("build", "*.luau.map"))
     for file in LEFT_OUT.get(name, []):
@@ -299,16 +312,20 @@ def news(names):
 
 def passed(names):
     known = read("places.json")
-    old = os.path.join(PLACES, "old")
-    os.makedirs(old, exist_ok=True)
     for name in names:
         new = known.get(name, {}).get("new") or sys.exit(f"{name}: nothing new is built")
-        for file in os.listdir(PLACES):
-            if re.fullmatch(rf"{name}(-\d+)*\.rbxl", file) and file != new["file"]:
-                shutil.move(os.path.join(PLACES, file), os.path.join(old, file))
+        theirs = os.path.join(FILES, KNOWN[name])
+        before = theirs.replace(".rbxl", "-old.rbxl")
+        if os.path.exists(theirs):
+            os.replace(theirs, before)
+        shutil.copyfile(os.path.join(PLACES, new["file"]), theirs)
         known[name] = {"owner": new}
         write("places.json", known)
-        print(f"{name}: {new['file']} is the owner's now")
+        # Builds that nobody will open again.
+        for file in os.listdir(PLACES):
+            if re.fullmatch(rf"{name}(-\d+)+\.rbxl", file) and file != new["file"]:
+                os.remove(os.path.join(PLACES, file))
+        print(f"{name}: {KNOWN[name]} is {new['file']} now, the one before is {os.path.basename(before)}")
 
 
 def main():

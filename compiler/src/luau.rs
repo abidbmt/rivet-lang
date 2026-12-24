@@ -598,6 +598,7 @@ fn write_with(
     let mut fn_taken = reserved.clone();
     let mut fn_order: Vec<usize> = (0..program.fns.len()).collect();
     fn_order.sort_by_key(|&i| framework(program.fns[i].span));
+    let dones: HashSet<FnId> = program.dones().collect();
     let mut fn_named: Vec<(usize, String)> = fn_order
         .into_iter()
         .map(|i| (i, &program.fns[i]))
@@ -620,6 +621,8 @@ fn write_with(
                 }
                 _ => f.name.replace('.', "_"),
             };
+            let done = f.ruling.is_none() && dones.contains(&(i as FnId));
+            let name = if done { format!("{name}_done") } else { name };
             let n = free_name(&game_name(&name, &own), &fn_taken, &HashSet::new());
             fn_taken.insert(n.clone());
             (i, n)
@@ -1686,11 +1689,15 @@ fn write_with(
         .exprs
         .iter()
         .any(|e| matches!(e.kind, TExprKind::SavedHold(..)));
+    let asks = program.fns.iter().any(|f| f.ruling.is_some());
     if side == Side::Server && !saved.is_empty() && !testing {
         w.lines(&crate::runtime::saved(
-            trades,
-            holds,
-            w.play,
+            &crate::runtime::Saving {
+                trades,
+                holds,
+                asks,
+                play: w.play,
+            },
             &program.sent_away,
         ));
     }
@@ -1699,7 +1706,7 @@ fn write_with(
     }
     if side == Side::Server && !saved.is_empty() && !testing {
         for &s in &saved {
-            w.saved(s, mine.contains(&s), trades);
+            w.saved(s, mine.contains(&s), trades || asks);
         }
     }
     let per_player: Vec<StructId> = (0..program.structs.len() as StructId)
@@ -1743,6 +1750,7 @@ fn write_with(
             TStmt::Fn { f, .. } if program.fns[*f as usize].event => Some(*f),
             _ => None,
         })
+        .filter(|&f| !dones.contains(&f) || heard_done(program, f))
         .collect();
     if !events.is_empty() {
         w.lines(crate::runtime::EVENTS);
@@ -1909,6 +1917,7 @@ fn write_with(
             let line = format!("rivet_play.kinds = {{{}}}", kinds.join(", "));
             w.line(&line);
         }
+        w.rulings();
         // A test's `crash` reaches the saves through `rivet_play`.
         let play = if w.play { ", rivet_play" } else { "" };
         if products.is_empty() {
@@ -2187,7 +2196,7 @@ fn uses_threads(p: &Program, body: &Block, side: Side) -> bool {
             matches!(
                 (f.remote, side),
                 (Remote::Server, Side::Server) | (Remote::Client, Side::Client)
-            )
+            ) || f.ruling.is_some() && side == Side::Server
         })
 }
 
@@ -2298,9 +2307,16 @@ fn has_list_write(p: &Program, b: &Block) -> bool {
     found
 }
 
+/// Whether the game hears that a `saved remote fn` was done, `on strike`.
+fn heard_done(p: &Program, done: FnId) -> bool {
+    p.exprs
+        .iter()
+        .any(|e| matches!(e.kind, TExprKind::Fn(f) if f == done))
+}
+
 /// Whether a data store keeps a set, or `.mine` sends one: a field of a kept
 /// struct, or a player struct's field a client reads, holds one, inside an
-/// optional, a list or a map.
+/// optional, a list or a map; or a `saved remote fn` is given or gives one.
 fn saves_set(p: &Program, kept: &[bool], cases: &[EnumId]) -> bool {
     fn has(p: &Program, ty: crate::types::TypeId) -> bool {
         match p.types.get(ty) {
@@ -2321,6 +2337,7 @@ fn saves_set(p: &Program, kept: &[bool], cases: &[EnumId]) -> bool {
         held.into_iter().any(|(_, ty)| has(p, *ty))
     });
     mine || in_case
+        || p.asked().into_iter().any(|ty| has(p, ty))
         || p.structs
             .iter()
             .zip(kept)
@@ -3168,6 +3185,7 @@ fn whole_fns(p: &Program, file: &SourceFile) -> HashMap<FnId, WholeFn> {
         if f.ret != crate::types::INT
             || as_value.contains(&g)
             || f.remote != Remote::No
+            || f.ruling.is_some()
             || f.product.is_some()
             || f.test.is_some()
             || !f.generics.is_empty()
@@ -3297,6 +3315,7 @@ fn uses_roblox(p: &Program) -> bool {
         | TExprKind::SavedTrade(..)
         | TExprKind::SavedSave(..)
         | TExprKind::SavedHold(..)
+        | TExprKind::SavedAsk(..)
         | TExprKind::SavedLoaded(_)
         | TExprKind::SavedNotLoaded(_)
         | TExprKind::AsTag(..)
@@ -4522,6 +4541,51 @@ impl Writer<'_> {
             ));
         }
         self.at = outer;
+    }
+
+    /// Each `saved remote fn`, in its saved struct's `asks` by name: what it
+    /// does, the shapes of what it is given and gives, and what tells the
+    /// game's `on strike` that it was done.
+    fn rulings(&mut self) {
+        for f in 0..self.p.fns.len() {
+            let Some(r) = self.p.fns[f].ruling else {
+                continue;
+            };
+            let func = &self.p.fns[f];
+            let of = self.struct_names[r.of as usize].clone();
+            let given: Vec<String> = func.params[1..]
+                .iter()
+                .map(|&l| {
+                    let local = &self.p.locals[l as usize];
+                    format!("{{\"{}\", {}}}", local.name, self.shape(local.ty))
+                })
+                .collect();
+            let gives = if func.ret == crate::types::UNIT {
+                "nil".to_string()
+            } else {
+                self.shape(func.ret)
+            };
+            let heard = heard_done(self.p, r.done);
+            let name = func.name.clone();
+            let mut started = String::new();
+            string(&mut started, &format!("saved remote `{name}`"));
+            self.line(&format!("{of}.asks.{name} = {{"));
+            self.indent += 1;
+            self.line(&format!("given = {{ {} }},", given.join(", ")));
+            self.line(&format!("gives = {gives},"));
+            self.line(&format!(
+                "run = rivet_thread({started}, function(out, ...) out[1] = {}(...) end, true),",
+                self.fn_names[f]
+            ));
+            if heard {
+                self.line(&format!(
+                    "done = function(...) rivet_fire({}, ...) end,",
+                    self.fn_names[r.done as usize]
+                ));
+            }
+            self.indent -= 1;
+            self.line("}");
+        }
     }
 
     /// A player struct's registration: a fresh one, and the Luau keys a
@@ -12153,6 +12217,19 @@ impl Writer<'_> {
                     format!("{}.Destroying", vs[1].at_atom())
                 };
                 Val::atom(format!("{name}:hold({}, {ends})", vs[0].text))
+            }
+            TExprKind::SavedAsk(f, user, values) => {
+                let of = self.p.fns[*f as usize].ruling.unwrap().of;
+                let all: Vec<TExprId> = std::iter::once(*user).chain(values.iter().copied()).collect();
+                let vs = self.values(&all);
+                let mut given = vec![vs[0].text.clone(), String::new()];
+                string(&mut given[1], &self.p.fns[*f as usize].name);
+                given.extend(vs[1..].iter().map(|v| v.text.clone()));
+                Val::atom(format!(
+                    "{}:ask({})",
+                    self.struct_names[of as usize],
+                    given.join(", ")
+                ))
             }
             TExprKind::SavedMine(sid) => {
                 Val::atom(format!("{}.record", self.struct_names[*sid as usize]))

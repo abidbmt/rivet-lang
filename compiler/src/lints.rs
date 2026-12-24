@@ -2188,7 +2188,7 @@ impl<'a> Linter<'a> {
         let p = self.p;
         let mut called: HashSet<FnId> = HashSet::new();
         let mut note = |e: TExprId, own: Option<FnId>| match &p.expr(e).kind {
-            TExprKind::Fn(f) | TExprKind::FireAll(f, _) => {
+            TExprKind::Fn(f) | TExprKind::FireAll(f, _) | TExprKind::SavedAsk(f, ..) => {
                 if own != Some(*f) {
                     called.insert(*f);
                 }
@@ -2217,6 +2217,7 @@ impl<'a> Linter<'a> {
             }
         }
         let synced: HashSet<FnId> = p.synced.iter().map(|(_, f)| *f).collect();
+        let dones: HashSet<FnId> = p.dones().collect();
         // A file's `pub` functions and its types' methods are Luau's to call
         // too, through the file's typed module.
         let luau: HashSet<FnId> = p
@@ -2236,6 +2237,7 @@ impl<'a> Linter<'a> {
                 || f.test.is_some()
                 || f.product.is_some()
                 || synced.contains(&id)
+                || dones.contains(&id)
                 || f.name.starts_with('_')
                 || f.span.end <= f.span.start
             {

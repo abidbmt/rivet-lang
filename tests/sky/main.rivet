@@ -1,0 +1,257 @@
+use rivet.sky.{sky, SkyAir, CLEAR, FOG, GREY, MIST, RAIN, STORM, RivetSky, Weather, carries, contrast, sees_from, shows}
+use rivet.daylight.{show_sky}
+
+-- `rivet.sky` is one sky on every side, and the picture fades to nothing where the rules say nothing is seen.
+
+client {
+    -- A place has these. The stand-in server has none until a game sets them.
+    Lighting.Ambient = Color3(0.4, 0.4, 0.4)
+    Lighting.OutdoorAmbient = Color3(0.5, 0.5, 0.5)
+    Lighting.Brightness = 3
+    Lighting.ColorShift_Top = Color3(0, 0, 0)
+    Lighting.EnvironmentDiffuseScale = 0
+    Lighting.EnvironmentSpecularScale = 0
+    workspace.CurrentCamera!.CFrame = CFrame(0, 6, 0)
+    show_sky(soaks: [workspace])
+}
+
+let answers: [SkyAir] = []
+
+server remote fn told(_: Player, air: SkyAir) {
+    answers.push(air)
+}
+
+client remote fn say_air(when: Moment) {
+    told(sky.air(when))
+}
+
+fn same(a: number, b: number, within: number) -> bool {
+    math.abs(a - b) <= within
+}
+
+fn alike(a: SkyAir, b: SkyAir) -> bool {
+    same(a.clock, b.clock, 0.001)
+        and same(a.cloud, b.cloud, 0.001)
+        and same(a.rain, b.rain, 0.01)
+        and same(a.wet, b.wet, 0.001)
+        and same(a.fog / b.fog, 1, 0.001)
+        and same(a.dark / b.dark, 1, 0.001)
+        and (a.wind - b.wind).Magnitude < 0.01
+}
+
+test("two players and one who joins late have the same sky") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    sky.go(hour: 17, pace: 60)
+    sky.turn(STORM, over: 30)
+    await task.wait(20)
+    sky.turn(CLEAR, over: 40)
+    await task.wait(15)
+    let cy = await join("Cy")
+
+    for _ in 1..6 {
+        await task.wait(4)
+        let when = Moment.now()
+        answers.clear()
+        say_air(ana, when)
+        say_air(bo, when)
+        say_air(cy, when)
+        await task.wait(0.5)
+        expect(answers.len() == 3)
+
+        for air in answers {
+            expect(alike(air, sky.air(when)))
+        }
+    }
+}
+
+test("the sun stands where Roblox's does") {
+    -- `GetSunDirection().Y` on a Roblox server, 24 December 2026.
+    for (latitude, clock, high) in [(0.0, 9.0, 0.64846), (23.5, 17.5, 0.13053), (41.733, 5, -0.24582), (52, 12, 0.87881), (52, 18, 0), (-30, 21, -0.42063)] {
+        let there = RivetSky(latitude: latitude)
+        expect(same(math.sin(math.rad(there.sun_of(clock))), high, 0.0002))
+    }
+}
+
+test("the day is as long as the game says") {
+    let north = RivetSky(rises: 4, sets: 21)
+    expect(north.clock_of(4) == 6)
+    expect(north.clock_of(12.5) == 12)
+    expect(north.clock_of(21) == 18)
+    expect(north.clock_of(0.5) == 0)
+    expect(same(north.sun_of(north.clock_of(21)), 0, 0.001))
+}
+
+test("it gets dark without a jump, and light again") {
+    let day = RivetSky(rises: 5, sets: 20, pace: 1, hour: 0)
+    let start = Moment.now()
+    var before = day.air(start)
+
+    for minute in 1..24 * 60 {
+        let air = day.air(start + minute * 60)
+        expect(air.sees() / before.sees() < 1.4 and before.sees() / air.sees() < 1.4)
+        expect(air.dark <= before.dark or air.hour < 12.5)
+        before = air
+    }
+
+    expect(day.air(start + 12.5 * 3600).sees() > 10000)
+    expect(day.air(start + 23 * 3600).sees() < 250)
+}
+
+-- The same sky in small steps, the slow way.
+test("the ground gets as wet as the rain that fell") {
+    let one = RivetSky()
+    let start = Moment.now()
+    one.from = GREY
+    one.to = RAIN
+    one.begins = start
+    one.over = 300
+    var wet = 0.0
+
+    for second in 0..899 {
+        let weather = one.weather_at(one.share_at(start + second + 0.5))
+        wet = math.clamp(wet + weather.rain / 900 - (1 - 0.7 * weather.cloud) / 1500, 0, 1)
+
+        if second % 50 == 49 {
+            expect(same(one.wet_at(start + second + 1), wet, 0.02))
+        }
+    }
+
+    expect(wet == 1)
+}
+
+test("a change on top of a change goes on from where the sky is") {
+    sky.turn(STORM, over: 60)
+    await task.wait(35)
+    let before = sky.air()
+    sky.turn(MIST, over: 20)
+    expect(alike(before, sky.air()))
+    await task.wait(25)
+    expect(sky.air().fog == MIST.sees)
+}
+
+test("fog, the dark and a flare say how far one sees") {
+    sky.go(hour: 12)
+    sky.turn(FOG, over: 0)
+    await task.wait(0.2)
+    let eye = Vector3(0, 6, 0)
+    let metre = 1 / 0.28
+    expect(shows(eye, Vector3(60 * metre, 0, 0)))
+    expect(not shows(eye, Vector3(100 * metre, 0, 0)))
+    expect(same(contrast(eye, eye + Vector3(sees_from(eye) / 2, 0, 0)), 0.5, 0.001))
+    expect(contrast(eye, eye + Vector3(sees_from(eye) * 2, 0, 0)) == 0)
+
+    sky.go(hour: 0)
+    sky.turn(CLEAR, over: 0)
+    await task.wait(0.2)
+    let night = sees_from(eye)
+    expect(night > 70 * metre and night < 250 * metre)
+    sky.flare(Vector3(100, 300, 0), lasts: 20)
+    await task.wait(2)
+    expect(sees_from(eye) > night * 2)
+    expect(same(sees_from(Vector3(3000, 6, 0)), night, 1))
+    await task.wait(20)
+    expect(same(sees_from(eye), night, 1))
+}
+
+test("rain covers a step") {
+    sky.turn(CLEAR, over: 0)
+    await task.wait(0.2)
+    expect(carries(40) > 38)
+    sky.turn(STORM, over: 0)
+    await task.wait(0.2)
+    expect(carries(40) < 16)
+}
+
+struct Drawn {
+    clock: number
+    fades: number           -- studs to where all is fog
+    pours: int
+    over_roof: int
+    through: int
+    floor: Color3
+    under: Color3
+}
+
+let drawings: [Drawn] = []
+
+server remote fn drew(_: Player, drawn: Drawn) {
+    drawings.push(drawn)
+}
+
+client fn tint(name: string) -> Color3 {
+    (workspace.FindFirstChild(name) as? Part)?.Color ?? Color3(1, 0, 1)
+}
+
+client remote fn say_drawn() {
+    var pours = 0
+    var over_roof = 0
+    var through = 0
+
+    for one in workspace.FindFirstChild("RivetRain")?.GetChildren() ?? [] {
+        let cloud = one as? Part ?? continue
+        let drops = cloud.FindFirstChildOfClass("ParticleEmitter") as? ParticleEmitter ?? continue
+
+        if drops.EmissionDirection != .Bottom or drops.Rate == 0 {
+            continue
+        }
+
+        pours += 1
+
+        -- Each corner's drops, where they reach the roof's height and where they end.
+        let falls = -cloud.CFrame.UpVector * (drops.Lifetime.Max * drops.Speed.Max * 0.99)
+
+        for (x, z) in [(1, 1), (1, -1), (-1, 1), (-1, -1)] {
+            let from = cloud.CFrame.PointToWorldSpace(Vector3(cloud.Size.X * x / 2, 0, cloud.Size.Z * z / 2))
+            let at_roof = from + falls * ((from.Y - 12.5) / -falls.Y)
+
+            if math.abs(at_roof.X) < 19.9 and math.abs(at_roof.Z) < 19.9 {
+                over_roof += 1
+                through += if (from + falls).Y < 11 { 1 } else { 0 }
+            }
+        }
+    }
+
+    drew(Drawn(clock: Lighting.ClockTime, fades: Lighting.FogEnd, pours: pours, over_roof: over_roof, through: through, floor: tint("Floor"), under: tint("Under")))
+}
+
+test("the picture fades where the rules say, no rain falls through a roof, and what lies under it stays dry") {
+    let grey = Color3.fromRGB(128, 128, 128)
+    Part(Name: "Floor", Anchored: true, Size: Vector3(400, 2, 400), Position: Vector3(0, -1, 100), Color: grey, Parent: workspace)
+    Part(Name: "Roof", Anchored: true, Size: Vector3(40, 1, 40), Position: Vector3(0, 12, 0), Parent: workspace)
+    Part(Name: "Under", Anchored: true, Size: Vector3(4, 1, 4), Position: Vector3(0, 2, 0), Color: grey, Parent: workspace)
+    let ana = await join("Ana")
+    await task.wait(1)
+    sky.latitude = 52
+    sky.go(hour: 15)
+
+    for weather in [FOG, MIST, STORM] {
+        sky.turn(weather, over: 0)
+        await task.wait(3)
+        drawings.clear()
+        say_drawn(ana)
+        await task.wait(0.5)
+        let drawn = drawings[1]
+        expect(same(drawn.fades, sees_from(Vector3(0, 6, 0)), 1))
+        expect(same(drawn.clock, 15, 0.01))
+        expect((drawn.pours > 40) == (weather == STORM))
+        expect(drawn.through == 0)
+    }
+
+    expect(drawings[1].over_roof > 8)
+    sky.wet = 1
+    await task.wait(3)
+    drawings.clear()
+    say_drawn(ana)
+    await task.wait(0.5)
+    expect(drawings[1].floor.R < 0.4)
+    expect(same(drawings[1].under.R, 0.5, 0.01))
+}
+
+-- Weather a game writes for itself.
+let ASH = Weather(cloud: 1, sees: 300, wind: Vector3(3, 0, 0))
+
+test("a game's own weather") {
+    sky.turn(ASH, over: 0)
+    expect(sky.air().fog == 300)
+}
