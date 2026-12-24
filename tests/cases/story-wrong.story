@@ -58,3 +58,5 @@ FAIL  under a touch button
 
   wrong  phone, phone upright, tablet: "80 m" is under the touch button "Use"
 
+FAIL  a button that stops
+  as "The last" was pressed, it stopped: story-wrong.rivet:63: no place 0 in a list of 0
