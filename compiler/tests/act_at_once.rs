@@ -124,6 +124,13 @@ fn a_machine_that_lies() {
     assert!(passed, "{said}");
 }
 
+/// `tests/act-attack/values`: random values, sent as what changed in them.
+#[test]
+fn random_values() {
+    let (passed, said) = play_at(PERFECT, "tests/act-attack/values");
+    assert!(passed, "{said}");
+}
+
 /// `tests/act-attack/games`, the first 60. `hunt.py` there plays others, and
 /// cuts one that goes wrong down.
 #[test]
