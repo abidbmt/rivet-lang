@@ -1,0 +1,150 @@
+-- A block whose head reads the clock, a property Roblox changes without
+-- telling, or what the code of each frame changes: its head is worked out
+-- every frame, and it is made again only when the answer changes.
+
+enum Mood { Calm, Angry, Asleep }
+
+struct Foe {
+    name: string
+    health: number = 100
+    mood: Mood = .Calm
+}
+
+let rat = Foe(name: "Rat")
+let foes = [rat, Foe(name: "Bat")]
+
+fn hurt(foe: Foe, by: number) {
+    foe.health -= by
+
+    if foe.health < 50 {
+        foe.mood = .Angry
+    }
+
+    if foe.health < 20 {
+        foe.mood = .Asleep
+    }
+}
+
+on RunService.Heartbeat |dt| {
+    hurt(rat, dt * 60)
+}
+
+-- What a function is given reaches its block's head.
+fn boxed(is_early: bool) -> Frame {
+    Frame(Name: "Boxed") {
+        if is_early {
+            TextLabel(Name: "In", Text: "in")
+        } else {
+            TextLabel(Name: "Out", Text: "out")
+        }
+    }
+}
+
+fn hud(ends: Moment, mark: Part) -> Frame {
+    Frame(Parent: workspace) {
+        if Moment.now() < ends {
+            TextLabel(Name: "Early", Text: "early")
+        } else if rat.health < 30 {
+            TextLabel(Name: "Low", Text: "low")
+        } else {
+            TextLabel(Name: "Late", Text: "late")
+        }
+
+        match rat.mood {
+            Calm => TextLabel(Name: "Mood", Text: "calm")
+            Angry | Asleep => TextLabel(Name: "Mood", Text: "not calm")
+        }
+
+        for foe in foes.filter(|foe| foe.health > 40) {
+            TextLabel(Name: foe.name, Text: "{math.ceil(foe.health)}")
+        }
+
+        if mark.Position.Y > 5 {
+            TextLabel(Name: "High", Text: "high")
+        }
+
+        boxed(Moment.now() < ends)
+    }
+}
+
+fn shown(screen: Frame) -> string {
+    var out = ""
+
+    for part in screen.GetDescendants() {
+        if let label = part as? TextLabel {
+            out = "{out}{label.Name}: {label.Text}, "
+        }
+    }
+
+    out
+}
+
+test("a block is made again only when its answer changes") {
+    let mark = Part(Anchored: true, Parent: workspace)
+    let screen = hud(Moment.now() + 0.3, mark)
+    expect(shown(screen) == "Early: early, Mood: calm, Rat: 100, Bat: 100, In: in, ")
+    let mood = screen.FindFirstChild("Mood")
+    let rat_row = screen.FindFirstChild("Rat")
+    await task.wait(0.2)
+    expect(rat.health < 100 and screen.FindFirstChild("Mood") == mood)
+    expect(screen.FindFirstChild("Rat") == rat_row)
+    expect((rat_row as? TextLabel)?.Text != "100")
+    await task.wait(0.8)
+    expect(screen.FindFirstChild("Mood") != mood and text_of(screen, "Mood") == "not calm")
+    expect(screen.FindFirstChild("Late") != nil and screen.FindFirstChild("Out", true) != nil)
+    expect(screen.FindFirstChild("In", true) == nil and screen.FindFirstChild("High") == nil)
+    mark.Position = Vector3(0, 10, 0)
+    await task.wait(0.4)
+    expect(screen.FindFirstChild("Low") != nil and screen.FindFirstChild("Rat") == nil)
+    expect(screen.FindFirstChild("High") != nil)
+}
+
+fn text_of(screen: Frame, name: string) -> string {
+    (screen.FindFirstChild(name) as? TextLabel)?.Text ?? "none"
+}
+
+-- A block is made again before anything in it reads what its head asked for,
+-- also where that follows something else that is told at once.
+struct Guard {
+    target: Foe? = nil
+}
+
+let guard = Guard(target: rat)
+var steps = 0
+
+on RunService.Heartbeat {
+    if steps == 5 {
+        guard.target = nil
+    }
+
+    steps += 1
+}
+
+fn line(text: string) -> TextLabel {
+    TextLabel(Name: "Given", Text: text)
+}
+
+fn target_name() -> string {
+    guard.target?.name ?? error("nobody")
+}
+
+test("what a block holds waits for the block") {
+    steps = 0
+    guard.target = rat
+
+    let screen = Frame(Parent: workspace) {
+        if guard.target != nil {
+            TextLabel(Name: "Target", Text: target_name())
+            TextLabel(Name: "Step", Text: "{steps}: {target_name()}")
+            line("{steps}: {target_name()}")
+        }
+    }
+
+    expect(shown(screen) == "Target: Rat, Step: 0: Rat, Given: 0: Rat, ")
+
+    while steps < 10 {
+        await task.wait()
+    }
+
+    expect(shown(screen) == "")
+}

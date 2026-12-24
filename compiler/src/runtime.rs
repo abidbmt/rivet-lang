@@ -4853,6 +4853,26 @@ pub fn follow(hears: bool) -> String {
     pick(FOLLOW, hears)
 }
 
+/// An `if` or `match` among an Instance's children whose head is worked out
+/// every frame: the head gives the number of the part to make, and the
+/// children are made again only when it gives another.
+pub const PART: &str = r#"local function rivet_part(owner: Instance, head: () -> number, body: (number) -> (), ...: RivetSet)
+	local part = -1
+	local turned = rivet_set()
+	-- Before the block is made, so that a change makes it again before
+	-- anything in it reads what its head asked for.
+	rivet_follow(owner, function()
+		local now = head()
+		if now ~= part then
+			part = now
+			rivet_show(turned)
+		end
+	end, ...)
+	rivet_remake(owner, function()
+		body(part)
+	end, turned)
+end"#;
+
 /// A text's lines, those after `@hear ` where a screen listens to Roblox's
 /// own Instances, and those after `@plain ` where none does.
 fn pick(text: &str, hears: bool) -> String {
@@ -4949,17 +4969,18 @@ local function rivet_tick_end()
 		end
 	end
 end
--- A frame that stopped on an error ends its rows first.
+-- A frame that stopped on an error ends its rows first. Blocks are made again
+-- before the rows, some of which may go with them.
 @native local function rivet_tick_all(set: RivetSet)
 	rivet_tick_end()
+	if #set.list > 0 then
+		rivet_show(set)
+	end
 	rivet_ticking = true
 	for i = 1, #rivet_tick_runs do
 		rivet_tick_runs[i]()
 	end
 	rivet_tick_end()
-	if #set.list > 0 then
-		rivet_show(set)
-	end
 end"##;
 
 /// Rows kept by their item: `for x in list` among an Instance's children, when
@@ -4978,8 +4999,8 @@ end"##;
 ///
 /// `fields` names the item's fields a row reads only in properties made with
 /// `rivet_field`: a change to one of them in one item (`rivet_show` with the
-/// item and the field) sets those properties of that item's row again and
-/// keeps the row.
+/// item and the field), or in any the list still holds as it runs again,
+/// sets those properties of that item's row again and keeps the row.
 ///
 /// `order` is given where a list lays the rows out: they take the numbers
 /// after it as their `LayoutOrder`, each higher than the row's before it, so
@@ -5092,26 +5113,72 @@ end
 			end
 		end
 @fields-begin
-		table.clear(by_item)
+		local was = by_item
+		by_item = {}
 		local function keep(r, item)
 			by_item[item] = if by_item[item] == nil then r else false
 			table.insert(new, r)
+		end
+		-- The same item, with other values only in fields that nothing but
+		-- its row's properties reads: they are set again, and the row stays.
+		local function patch(r, item): boolean
+			local copy, changed = r.item, nil
+			if fields == nil or type(copy) ~= "table" then
+				return false
+			end
+			for k, v in item do
+				if not rivet_same(copy[k], v) then
+					if not fields[k] then
+						return false
+					end
+					changed = changed or {}
+					table.insert(changed, k)
+				end
+			end
+			for k in copy do
+				if item[k] == nil then
+					if not fields[k] then
+						return false
+					end
+					changed = changed or {}
+					table.insert(changed, k)
+				end
+			end
+			if changed ~= nil then
+				for _, k in changed do
+					copy[k] = if flat then item[k] else rivet_copy(item[k], 1)
+				end
+				for _, k in changed do
+					local set = r.fields and r.fields[k]
+					if set ~= nil then
+						set(item)
+					end
+				end
+			end
+			return true
 		end
 @fields-end
 		-- A row is kept while its item is the same, and over `enumerate()`
 		-- its place too.
 		local function row(item: any, make: (any, any, number?) -> (), place: number?)
-			local at = #new + 1
-			local r = old[at]
-			if r ~= nil and not taken[at] and r.place == place and rivet_same(r.item, item) then
-				taken[at] = true
+			local r = old[#new + 1]
+			if r ~= nil and not taken[r] and r.place == place and rivet_same(r.item, item) then
+				taken[r] = true
 @fields 				keep(r, item)
 @plain 				table.insert(new, r)
 				return
 			end
-			for i, r in old do
-				if not taken[i] and r.place == place and rivet_same(r.item, item) then
-					taken[i] = true
+@fields-begin
+			r = was[item]
+			if r and not taken[r] and r.place == place and patch(r, item) then
+				taken[r] = true
+				keep(r, item)
+				return
+			end
+@fields-end
+			for _, r in old do
+				if not taken[r] and r.place == place and rivet_same(r.item, item) then
+					taken[r] = true
 @fields 					keep(r, item)
 @plain 					table.insert(new, r)
 					return
@@ -5139,8 +5206,8 @@ end
 		local ok, err = pcall(body)
 		rivet_row, rivet_scope = outer, scope
 		rows = new
-		for i, r in old do
-			if not taken[i] then
+		for _, r in old do
+			if not taken[r] then
 				clear(r)
 			end
 		end

@@ -1977,7 +1977,7 @@ on mud.entered |player, stay| {
 
 ## Screens
 
-A screen is written once, as a tree of Instances whose properties read the game's state; when a `var` they read changes, they are set again. A `for` or `if` in the tree is made again when what it reads changes. Write the tree, never a handler that sets `.Text`.
+A screen is written once, as a tree of Instances whose properties read the game's state; when what they read changes, they are set again, whatever name holds it: `tag(foe)` shows its foe's health. A `for` or `if` in the tree is made again when what it reads changes. Write the tree, never a handler that sets `.Text`.
 
 ```rivet
 client var picked = Weapon.Blaster

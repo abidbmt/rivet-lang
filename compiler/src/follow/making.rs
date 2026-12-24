@@ -134,3 +134,40 @@ impl Making<'_> {
         }
     }
 }
+
+/// Whether a walk goes into this: not into what runs later.
+pub fn runs(at: At, later: &HashSet<TExprId>) -> bool {
+    match at {
+        At::Stmt(s) => !matches!(s, TStmt::On { .. } | TStmt::After { .. } | TStmt::Fn { .. }),
+        At::Expr(e) => !later.contains(&e),
+    }
+}
+
+/// The function values that run later: each given to a function that names
+/// that parameter only in handlers.
+pub fn later(p: &Program) -> HashSet<TExprId> {
+    let mut out = HashSet::new();
+    for x in &p.exprs {
+        let TExprKind::Call(f, args) = &x.kind else {
+            continue;
+        };
+        let TExprKind::Fn(g) = p.expr(*f).kind else {
+            continue;
+        };
+        let func = &p.fns[g as usize];
+        for (&a, &param) in args.iter().zip(&func.params) {
+            if !matches!(p.expr(a).kind, TExprKind::Closure { .. }) {
+                continue;
+            }
+            let mut now = false;
+            p.walk_block(&func.body, &mut |at| {
+                now |= matches!(at, At::Expr(e) if p.expr(e).kind == TExprKind::Local(param));
+                runs(at, &HashSet::new())
+            });
+            if !now {
+                out.insert(a);
+            }
+        }
+    }
+    out
+}

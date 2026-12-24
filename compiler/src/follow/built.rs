@@ -32,6 +32,9 @@ pub(super) struct Built<'a> {
     mk: &'a Sent,
     top: &'a HashSet<LocalId>,
     spots: HashSet<TExprId>,
+    /// Each value, `NumberValue(Value: ore.worth)`: a number kept, though
+    /// the ore's may change.
+    kept: HashSet<TExprId>,
     /// Each `var` a handler sets.
     handled: HashSet<LocalId>,
     fn_reads: Vec<Touch>,
@@ -44,6 +47,7 @@ impl<'a> Built<'a> {
             mk,
             top,
             spots: HashSet::new(),
+            kept: HashSet::new(),
             handled: HashSet::new(),
             fn_reads: Vec::new(),
         };
@@ -79,6 +83,12 @@ impl<'a> Built<'a> {
         self.spots.contains(&e)
     }
 
+    /// Whether this Instance keeps the value it was made with, whatever
+    /// changes in what this name of a function holds.
+    pub fn keeps(&self, e: TExprId, l: LocalId) -> bool {
+        self.kept.contains(&e) && !self.top.contains(&l)
+    }
+
     /// What a value reads that may change it later.
     pub fn reads(&self, e: TExprId) -> BTreeSet<ShowKey> {
         let mut t = Touch::default();
@@ -95,7 +105,7 @@ impl<'a> Built<'a> {
             | ShowKey::Prop(..)
             | ShowKey::Input(..)
             | ShowKey::Clock => true,
-            ShowKey::Of(..) | ShowKey::Heard | ShowKey::Given(_) => false,
+            ShowKey::Of(..) | ShowKey::Heard | ShowKey::Often(_) | ShowKey::Given(_) => false,
             ShowKey::Field(..) | ShowKey::List(_) | ShowKey::Map(_) => self.rooted(at),
         }
     }
@@ -191,6 +201,13 @@ impl<'a> Built<'a> {
             }
             false
         };
+        let value = |e: TExprId| match p.types.get(p.expr(e).ty) {
+            Ty::Class(c) => api()
+                .class("ValueBase")
+                .is_some_and(|v| api().is_a(*c as usize, v)),
+            _ => false,
+        };
+        self.kept = all.iter().copied().filter(|&e| value(e)).collect();
         self.spots = all
             .into_iter()
             .filter(|&e| match &p.expr(e).kind {

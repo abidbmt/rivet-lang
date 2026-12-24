@@ -1260,6 +1260,11 @@ pub enum TExprKind {
         owner: TExprId,
         shows: Vec<u32>,
         body: TExprId,
+        /// Of an `if` or `match` whose head is worked out every frame, as it
+        /// reads the clock: that head, a function value that gives the number
+        /// of the part to make, which `body` then takes. The children are
+        /// made again only when it gives another.
+        part: Option<TExprId>,
         /// A `for x in list` whose rows depend only on `x`: a row whose item
         /// is the same as before is kept rather than made again.
         keyed: bool,
@@ -1409,6 +1414,9 @@ pub enum ShowKey {
     /// The clock, read by `Moment.now()`: what follows it is worked out
     /// again every frame.
     Clock,
+    /// What a `let` holds that the code of each frame changes: read again
+    /// every frame, as the clock is.
+    Often(LocalId),
     /// What a function's parameter was given to follow: the sets its call
     /// gives beside its value, none when the value follows nothing.
     Given(LocalId),
@@ -1489,6 +1497,9 @@ pub struct Program {
     /// The warnings of what a screen reads that it can't follow, for the
     /// lints (`crate::follow`).
     pub follow_warnings: Vec<crate::diag::Diagnostic>,
+    /// The fields code changes in what a screen follows through a name that
+    /// holds it, `foe.health`: a row of a frame's loop reads them again.
+    pub changing: HashSet<(StructId, String)>,
     /// For each player struct a client reads with `.mine`, the fields its
     /// code there reads, in the struct's order: only these are sent.
     pub mine_fields: Vec<(StructId, Vec<String>)>,
@@ -2111,8 +2122,15 @@ impl Program {
             | TExprKind::Again(v) => vec![*v],
             TExprKind::ShowItem(_, l, i, _) => vec![*l, *i],
             TExprKind::Remake {
-                owner, body, order, ..
-            } => [*owner, *body].into_iter().chain(*order).collect(),
+                owner,
+                body,
+                part,
+                order,
+                ..
+            } => {
+                let more = part.iter().chain(order).copied();
+                [*owner, *body].into_iter().chain(more).collect()
+            }
             TExprKind::Dirty(_, r) => r.iter().copied().collect(),
             TExprKind::PlayerLifeReset(_, r) => vec![*r],
         }
