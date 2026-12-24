@@ -1,46 +1,39 @@
-use arena.{arena, field, screen}
-use field.{build}
+use arena.{arena, screen}
+use field.{build, field}
 use measure.{drawn}
-use view.{ask, draw, shown}
+use bots.{bot, think}
+use numbers.{METRE}
+use soldier.{start}
+use others.{draw_others}
+use shown.{draw_gun, draw_shots}
+use view.{draw}
 
 let _ = build(field)
+arena.before = think
 arena.run()
+bot(-9, 14, math.pi)
+bot(-14, 21, math.pi, strafes: true)
 
 on Players.entered |player, stay| {
     let man = arena.add(player)
-    man.near.at = Vector3(-10, 0, 146)
+    man.kept().home = Vector3(-2.8, 0, 40.9) * METRE
+    start(man)
 
     on stay.ended {
         arena.remove(man)
     }
 }
 
--- Roblox runs an event's handlers newest first, so whichever of these two comes second in a frame draws,
--- once `screen` has run its steps between them.
-client var asked = false
-
-client fn frame(dt: number) {
-    if asked {
-        draw()
-        drawn(dt, shown.doing != .Walking)
-    } else {
-        ask(dt)
-    }
-
-    asked = not asked
-}
-
 client {
-    on RunService.PreRender |dt| {
-        frame(dt)
+    screen.drawn = |dt| {
+        draw_others()
+        draw(dt)
+        draw_gun()
+        draw_shots(dt)
+        drawn(dt)
     }
 
     screen.run()
-
-    on RunService.PreRender |dt| {
-        frame(dt)
-    }
-
     UserInputService.MouseBehavior = .LockCenter
     UserInputService.MouseIconEnabled = false
 }

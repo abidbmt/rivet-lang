@@ -74,9 +74,62 @@ pub struct Box {
         Vector3(by_x * self.cos + by_z * self.sin, 0, by_z * self.cos - by_x * self.sin)
     }
 
+    -- `v` as the box sees it, and back.
+    fn inward(self, v: Vector3) -> Vector3 {
+        Vector3(v.X * self.cos - v.Z * self.sin, v.Y, v.X * self.sin + v.Z * self.cos)
+    }
+
+    fn outward(self, v: Vector3) -> Vector3 {
+        Vector3(v.X * self.cos + v.Z * self.sin, v.Y, v.Z * self.cos - v.X * self.sin)
+    }
+
     fn touches(self, x: number, z: number, round: number) -> bool {
         self.push(x, z, round) != nil
     }
+}
+
+-- Where a line meets a box that lies along the axes round (0, 0, 0): how far along, 0 to 1, and the side it
+-- comes in by, or `nil`.
+pub fn meets(start: Vector3, way: Vector3, half: Vector3) -> (number, Vector3)? {
+    var first = 0.0
+    var last = 1.0
+    var side = Vector3.zero
+
+    for (at, by, far, axis) in [
+        (start.X, way.X, half.X, Vector3.xAxis),
+        (start.Y, way.Y, half.Y, Vector3.yAxis),
+        (start.Z, way.Z, half.Z, Vector3.zAxis),
+    ] {
+        if math.abs(by) < 1e-9 {
+            if math.abs(at) > far {
+                return nil
+            }
+
+            continue
+        }
+
+        let enters = (-far * math.sign(by) - at) / by
+        last = math.min(last, (far * math.sign(by) - at) / by)
+
+        if enters > first {
+            first = enters
+            side = axis * -math.sign(by)
+        }
+
+        if first > last {
+            return nil
+        }
+    }
+
+    (first, side)
+}
+
+-- What a bullet struck.
+pub struct Struck {
+    stuff: Stuff
+    at: Vector3
+    side: Vector3
+    share: number
 }
 
 -- A door or a window in a wall: how far along its middle is, how wide, and from what height to what.
@@ -168,6 +221,44 @@ pub struct Field {
         }
 
         best
+    }
+
+    -- The first thing a bullet meets on a straight way, or `nil`.
+    fn struck(self, from: Vector3, to: Vector3) -> Struck? {
+        let way = to - from
+        var best = 1.0
+        var found: Struck? = nil
+
+        if from.Y > 0 and to.Y <= 0 {
+            best = from.Y / (from.Y - to.Y)
+            found = Struck(stuff: .Ground, at: from + way * best, side: Vector3.yAxis, share: best)
+        }
+
+        -- A look into the cells on the way, near enough to one another that none is passed over.
+        let looks = math.ceil(way.Magnitude / REACH)
+        var last = -1
+
+        for i in 0..looks {
+            let at = from + way * (i / math.max(looks, 1))
+            let cell = math.floor(at.X / CELL) * 1000 + math.floor(at.Z / CELL)
+
+            if cell == last {
+                continue
+            }
+
+            last = cell
+
+            for box in self.near(at.X, at.Z) {
+                if let (share, side) = meets(box.inward(from - box.at), box.inward(way), box.size / 2) {
+                    if share < best {
+                        best = share
+                        found = Struck(stuff: box.stuff, at: from + way * share, side: box.outward(side), share: share)
+                    }
+                }
+            }
+        }
+
+        found
     }
 
     -- A wall along X or Z from one point to another, in metres, with its holes left out.
@@ -374,6 +465,13 @@ fn fields(field: Field) {
         field.box(x, 0, z, 1.3, 1.2, 1.3, .Wood, turn: turn)
     }
 
+    -- Steel plates on posts, 15, 40 and 80 metres from the wall you wake at.
+    for plate in [(-3.4, 26, 1.1), (-7.4, 1, 1.3), (-25, -36, 2.8)] {
+        let (x, z, y) = plate
+        field.box(x, 0, z, 0.12, y, 0.12, .Wood)
+        field.box(x, y, z, 0.5, 0.7, 0.03, .Steel)
+    }
+
     let edge = 60.5
     field.wall(-61, -edge, 61, -edge, 0, 2.6, 1, .Stone)
     field.wall(-61, edge, 61, edge, 0, 2.6, 1, .Stone)
@@ -415,3 +513,7 @@ pub fn build(field: Field) -> Folder {
     world.Parent = workspace
     world
 }
+
+-- The place, worked out on each side from the same list.
+pub let field = farm()
+pub client let my_field = farm()

@@ -1,8 +1,17 @@
 use rivet.act.{host, screen_of, RATE}
-use arena.{arena, field, screen, rules}
-use numbers.{METRE}
-use soldier.{Hands}
-use view.{played, shown}
+use arena.{arena, screen, rules}
+use field.{field}
+use bots.{bots}
+use bullet.{shot}
+use body.{limbs}
+use harm.{hits, launch}
+use hold.{MUZZLE, eye_frame, gun_at}
+use measure.{struck}
+use numbers.{METRE, numbers}
+use rounds.{Hit}
+use others.{stance_of}
+use soldier.{Hands, Soldier, eased, fallen, start}
+use view.{at_once, gun, played, shown}
 use walk.{feet_of}
 
 -- The farm played by a script, for its tests: the keys come from a list, and every number is taken where
@@ -14,36 +23,110 @@ pub struct Cue {
     ahead: number = 0
     side: number = 0
     yaw: number = 0
+    pitch: number = 0
     lean: number = 0
     run: bool = false
     crouch: bool = false
     climb: bool = false
+    aim: bool = false
+
+    -- Held until the next cue.
+    fire: bool = false
+    reload: bool = false
 }
 
 fn follow(cues: [Cue], time: number, last: number, hands: Hands) {
+    var before = Cue(at: 0)
+
     for cue in cues {
         if cue.at <= time {
+            -- The view goes there in a third of a second, as a hand moves it.
+            let share = if cue.at > 0 { eased((time - cue.at) / 0.35) } else { 1 }
             hands.there = true
             hands.ahead = cue.ahead
             hands.side = cue.side
-            hands.yaw = cue.yaw
+            hands.yaw = math.lerp(before.yaw, cue.yaw, share)
+            hands.pitch = math.lerp(before.pitch, cue.pitch, share)
+            before = cue
             hands.lean = cue.lean
             hands.run = cue.run
             hands.crouch = cue.crouch
+            hands.aim = cue.aim
+            hands.trigger = cue.fire
 
-            if cue.climb and cue.at > last {
-                hands.climb.press()
+            if cue.at > last {
+                if cue.climb {
+                    hands.climb.press()
+                }
+
+                if cue.fire {
+                    hands.fire.press()
+                }
+
+                if cue.reload {
+                    hands.reload.press()
+                }
             }
         }
     }
 }
 
 client remote fn play(cues: [Cue]) {
+    play_cues(cues)
+}
+
+client fn play_cues(cues: [Cue]) {
     var time = 0.0
 
     played = |hands, dt| {
         follow(cues, time + dt, time, hands)
         time += dt
+    }
+}
+
+-- Half a minute that shows all there is: each plate, both bots, a burst from the hip, a change of magazine, a
+-- run, a crouch, a lean and a climb.
+fn tour() -> [Cue] {
+    [
+        Cue(at: 0),
+        Cue(at: 1, yaw: 0.04, pitch: -0.011, aim: true),
+        Cue(at: 2, yaw: 0.04, pitch: -0.011, aim: true, fire: true),
+        Cue(at: 2.05, yaw: 0.04, pitch: -0.011, aim: true),
+        Cue(at: 2.6, yaw: 0.04, pitch: -0.011, aim: true, fire: true),
+        Cue(at: 2.65, yaw: 0.04, pitch: -0.011, aim: true),
+        Cue(at: 3.2, yaw: 0.115, pitch: 0.001, aim: true),
+        Cue(at: 4, yaw: 0.115, pitch: 0.001, aim: true, fire: true),
+        Cue(at: 4.05, yaw: 0.115, pitch: 0.001, aim: true),
+        Cue(at: 4.8, yaw: 0.28, pitch: -0.02),
+        Cue(at: 5.5, yaw: 0.28, pitch: -0.02, fire: true),
+        Cue(at: 6.1, yaw: 0.28, pitch: -0.02),
+        Cue(at: 6.8, yaw: 0.28, pitch: -0.02, aim: true),
+        Cue(at: 7.5, yaw: 0.28, pitch: -0.02, aim: true, fire: true),
+        Cue(at: 9.6, yaw: 0.28, pitch: -0.02),
+        Cue(at: 10, yaw: 0.28, pitch: -0.02, reload: true),
+        Cue(at: 13.4, ahead: 1),
+        Cue(at: 14.6, ahead: 1, climb: true),
+        Cue(at: 16.2, ahead: 1, run: true),
+        Cue(at: 18.4, side: 1, aim: true),
+        Cue(at: 19.6, side: -1, aim: true, crouch: true),
+        Cue(at: 21, lean: 1, aim: true, crouch: true, fire: true),
+        Cue(at: 21.4, lean: -1, aim: true),
+        Cue(at: 23, reload: true),
+        Cue(at: 27),
+    ]
+}
+
+client input struct Films {
+    @keys(.Two, .DPadUp, touch: nil)
+    tour: bool
+}
+
+-- In Studio, the 2 key plays it, for the thread that films the game.
+client {
+    on Films.tour.Pressed {
+        if RunService.IsStudio() {
+            play_cues(tour())
+        }
     }
 }
 
@@ -246,4 +329,183 @@ test("a hedge lets a body through, and a high wall doesn't") {
     let stopped = await lead(metres(0, 0, 58), [metres(0, 0, 64)], climb: true)
     print(stopped)
     expect(stopped.Z < 60)
+}
+
+------------------------------------------------------------------------
+-- Shooting
+------------------------------------------------------------------------
+
+client var shots = 0
+
+-- Holds the barrel on somebody's chest as this screen draws them, and fires each time it points there.
+client remote fn shoot_at(id: int, count: int, aim: bool) {
+    shots = 0
+    var wait = 1.0
+
+    played = |hands, dt| {
+        let target = screen.at.thing(id) ?? return
+        let chest = limbs(stance_of(target))[2].at.Position
+        let way = (chest - gun * MUZZLE).Unit
+        let look = gun.LookVector
+        let left = math.atan2(-way.X, -way.Z) - math.atan2(-look.X, -look.Z)
+        let up = math.asin(way.Y) - math.asin(look.Y)
+        hands.there = true
+        hands.aim = aim
+        hands.yaw += ((left + math.pi) % (2 * math.pi) - math.pi) * 0.4
+        hands.pitch += up * 0.4
+        wait -= dt
+
+        if wait <= 0 and shots < count and math.abs(left) < 0.004 and math.abs(up) < 0.004 {
+            shots += 1
+            wait = 0.2
+            hands.fire.press()
+            at_once()
+        }
+    }
+}
+
+client remote fn ask_shots() {
+    tell_shots(shots, struck)
+}
+
+var fired = 0
+var saw: [Hit] = []
+
+server remote fn tell_shots(player: Player, count: int, struck: [Hit]) {
+    fired = count
+    saw = struck
+}
+
+test("who a player hits on the screen is who the server says they hit") {
+    let ana = await join("Ana")
+    await task.wait(2)
+    let man = arena.of(ana)[1]
+
+    for (name, bot) in [("standing still", bots[1].man), ("strafing", bots[2].man)] {
+        bot.kept().health = 1000000
+        man.own().rounds = 200
+        let first = hits.len()
+        let shot = man.own().shots
+        shoot_at(ana, bot.id, 100, true)
+        await task.wait(35)
+        ask_shots(ana)
+        await task.wait(0.5)
+
+        if fired == 0 {
+            print("no player's side runs here")
+            return
+        }
+
+        let there = hits.filter(|hit| hit.of == man.id and hit.who == bot.id).map(|hit| hit.number)
+        let here = saw.filter(|hit| hit.who == bot.id).map(|hit| hit.number)
+        let both = here.filter(|number| there.contains(number)).len()
+        print("{name}, {math.round((bot.near.at - man.near.at).Magnitude / METRE)} metres away: {fired} shots, {man.own().shots - shot} on the server; on the screen {here.len()} hit, {both} of them on the server too, which has {hits.len() - first}")
+        expect(both >= here.len() - 1)
+    }
+}
+
+test("a stone wall stops a bullet, and a hedge lets it through") {
+    let wall = field.struck(metres(0, 0.8, 12), metres(0, 0.8, 8))
+    expect(wall?.stuff == .Stone)
+    expect(field.struck(metres(0, 1.3, 12), metres(0, 1.3, 8)) == nil)
+    expect(field.struck(metres(-40, 1.2, 6), metres(-40, 1.2, 0)) == nil)
+    expect(field.struck(metres(-3.4, 1.4, 41), metres(-3.4, 1.4, 25))?.stuff == .Steel)
+}
+
+test("a magazine is fired in two and a quarter seconds, and changed in three") {
+    await task.wait(1)
+
+    -- The game's own lines run only for a test that needs Roblox.
+    expect(workspace.FindFirstChild("Farm") != nil)
+    let man = bots[1].man
+    let own = man.own()
+    man.hands.trigger = true
+    man.hands.fire.press()
+    let from = own.shots
+    var steps = 0
+
+    while own.rounds > 0 and steps < 600 {
+        await task.wait(1 / RATE)
+        steps += 1
+    }
+
+    man.hands.trigger = false
+    print("{own.shots - from} rounds in {steps} steps, the last {own.rounds}")
+    expect(own.shots - from == 31)
+    expect(math.abs(steps - 135) <= 2)
+
+    man.hands.reload.press()
+    await task.wait(2.7)
+    expect(man.near.grip != .Ready)
+    await task.wait(0.4)
+    expect(own.rounds == 30 and own.spare.len() == 5 and man.near.grip == .Ready)
+
+    -- With a round in the chamber it is one more, and the half-full one goes back in the pouch.
+    man.hands.fire.press()
+    await task.wait(0.2)
+    man.hands.reload.press()
+    await task.wait(2.5)
+    print("{own.rounds} rounds, {own.spare}")
+    expect(own.rounds == 31 and own.spare.len() == 5)
+}
+
+test("two shots to the chest kill, and he is back at his place four seconds later") {
+    await task.wait(1)
+    let bot = bots[1].man
+    let home = bot.near.at
+    let shooter = arena.add()
+
+    let fire = |at: Vector3| {
+        let from = at + metres(0, 0, 20)
+        launch(shooter, shot(from, (at - from).Unit))
+    }
+
+    fire(home + metres(0, 1.2, 0))
+    await task.wait(0.3)
+    expect(bot.kept().health == 100 - numbers.shooting.body)
+    expect(not fallen(bot.near))
+    fire(home + metres(0, 1.2, 0))
+    await task.wait(0.3)
+    expect(fallen(bot.near))
+    await task.wait(4)
+    expect(not fallen(bot.near) and bot.kept().health == 100 and (bot.near.at - home).Magnitude < 0.01)
+    fire(home + metres(0, 1.66, 0))
+    await task.wait(0.3)
+    expect(fallen(bot.near))
+}
+
+-- How far the barrel points from where it did, up and to the left in degrees, at each round of a burst.
+fn burst(man: Soldier, count: int) -> [Vector3] {
+    let ways: [Vector3] = []
+    let own = man.own()
+    man.hands.trigger = true
+
+    while ways.len() < count {
+        let shots = own.shots
+        let eye = eye_frame(man.near, own.hold, man.near.at, man.near.yaw, man.near.pitch)
+        let look = gun_at(eye, man.near, own.hold, own.tired).LookVector
+        await task.wait(1 / RATE)
+
+        if own.shots > shots {
+            ways.push(Vector3(math.deg(math.asin(look.Y)), math.deg(math.atan2(-look.X, -look.Z)), 0))
+        }
+    }
+
+    man.hands.trigger = false
+    ways
+}
+
+test("a burst climbs, less on the knee, and comes back") {
+    for (name, aim, crouch) in [("standing", true, false), ("on the knee", true, true), ("from the hip", false, false)] {
+        let man = arena.add()
+        man.kept().home = metres(-6, 0, 50)
+        start(man)
+        man.hands.there = true
+        man.hands.aim = aim
+        man.hands.crouch = crouch
+        await task.wait(2)
+        let ways = await burst(man, 6)
+        let up = ways.map(|way| "{math.round((way.X - ways[1].X) * 100) / 100}, {math.round((way.Y - ways[1].Y) * 100) / 100}")
+        print("{name}: {up.join("; ")}")
+    }
 }

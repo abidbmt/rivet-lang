@@ -1,18 +1,31 @@
 use rivet.act.{host, screen_of, Packet, Rules}
-use field.{Field, farm}
-use soldier.{Near, Own, Kept, Hands, Sound, Soldier, Now}
-use walk.{walk}
+use field.{Field, field, my_field}
+use gun.{Launch, gun}
+use harm.{fly_on, launch}
+use soldier.{Near, Own, Kept, Hands, Noise, Soldier, Now, fallen, start}
+use walk.{feet_of, walk}
 
 -- The soldiers: one step for each, 60 times a second, on the server and on their own player's machine.
 
--- The place, worked out on each side from the same list.
-pub let field = farm()
-pub client let my_field = farm()
+-- What only the server does in a step: a bullet that leaves a gun, and those in the air.
+pub struct Work {
+    launch: Launch = |_, _| {}
+    fly: fn(Soldier, Now) = |_, _| {}
+}
 
-fn step(field: Field, man: Soldier, at: Now) {
+fn step(field: Field, man: Soldier, at: Now, work: Work) {
+    work.fly(man, at)
+
+    if at.server and fallen(man.near) and man.near.since.age() > 4 {
+        start(man)
+        return
+    }
+
     if walk(field, man) {
         at.tell(.Climb(man.id))
     }
+
+    gun(field, man, at, work.launch)
 }
 
 -- Whether what a player's machine worked out is near enough to what the server did.
@@ -24,12 +37,21 @@ fn close(mine: Near, told: Near) -> bool {
         and "{mine.doing}" == "{told.doing}"
 }
 
-pub fn rules(field: Field) -> Rules[Near, Own, Kept, Hands, Sound] {
-    Rules(near: Near(), own: Own(), kept: Kept(), hands: Hands(), step: |man, at| step(field, man, at), close: close)
+pub fn rules(field: Field, work: Work = Work()) -> Rules[Near, Own, Kept, Hands, Noise] {
+    Rules(
+        near: Near(),
+        own: Own(),
+        kept: Kept(),
+        hands: Hands(),
+        step: |man, at| step(field, man, at, work),
+        place: |man| CFrame(feet_of(man.near)),
+        kind: |_| .Person,
+        close: close,
+    )
 }
 
 -- What a soldier's doings sound like, one function for each file that plays some.
-pub client let heard: [fn(Sound)] = []
+pub client let heard: [fn(Noise)] = []
 
 pub client let screen = screen_of(rules(my_field), Players.LocalPlayer!, |sound| {
     for play in heard {
@@ -37,7 +59,7 @@ pub client let screen = screen_of(rules(my_field), Players.LocalPlayer!, |sound|
     }
 })
 
-client remote fn show(packet: Packet, near: [Near], own: [Own], sounds: [Sound]) {
+client remote fn show(packet: Packet, near: [Near], own: [Own], sounds: [Noise]) {
     screen.hear(packet, near, own, sounds)
 }
 
@@ -47,7 +69,7 @@ client remote fn show_newest(packet: Packet, near: [Near], own: [Own]) {
 }
 
 pub let arena = host(
-    rules(field),
+    rules(field, Work(launch: launch, fly: fly_on)),
     |player, packet, near, own, sounds| show(player, packet, near, own, sounds),
     |player, packet, near, own| show_newest(player, packet, near, own),
 )

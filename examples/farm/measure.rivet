@@ -1,7 +1,11 @@
 use arena.{screen}
+use rounds.{Hit}
 
 -- What a playtest in Studio measures, printed on the server every five seconds: how many frames pass
 -- from a press to the frame that shows it, how often the server put this player right, and the frames.
+
+-- The player's own bullets that struck somebody on this screen.
+pub client var struck: [Hit] = []
 
 struct Measured {
     pressed: number? = nil
@@ -12,6 +16,7 @@ struct Measured {
 
 client var measured = Measured()
 client var waited = 0
+client var answers = false
 
 -- The player pressed something that a frame has to answer.
 pub client fn pressed() {
@@ -19,13 +24,17 @@ pub client fn pressed() {
     waited = 0
 }
 
--- A frame was drawn. `answered` says whether it showed what the press asked for.
-pub client fn drawn(dt: number, answered: bool) {
+-- What the press asked for is in the frame about to be drawn.
+pub client fn answered() {
+    answers = true
+}
+
+pub client fn drawn(dt: number) {
     measured.frames += 1
     measured.slowest = math.max(measured.slowest, dt)
 
     if measured.pressed != nil {
-        if answered {
+        if answers {
             measured.answers.push(waited)
             measured.pressed = nil
         }
@@ -36,6 +45,8 @@ pub client fn drawn(dt: number, answered: bool) {
             measured.pressed = nil
         }
     }
+
+    answers = false
 }
 
 @limit(per_second: 1)

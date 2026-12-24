@@ -43,15 +43,89 @@ pub struct Walking {
     tired_slow: number = 0.3
 }
 
+-- How the gun lies in the hands. The bullets leave along the barrel, so what moves it moves them.
+pub struct Aiming {
+    -- How fast it comes to the eye, rested, and how much of that a spent soldier loses.
+    raise: number = 15
+    raise_tired: number = 4
+
+    -- The breath and the arms, in degrees, for a rested soldier who stands. The rest are shares of it.
+    breath: number = 0.12
+    arms: number = 0.11
+    crouched: number = 0.55
+    tired: number = 2.6
+    walking: number = 1.4
+    shaken: number = 3.2
+    held: number = 0.4
+    hip: number = 1.6
+
+    hold_breath_for: number = 6
+    breath_back_in: number = 5
+
+    -- The gun arrives after the view does.
+    lag: number = 1
+    stride: number = 1
+    on_sight: number = 0.3
+
+    -- A bullet that passes within so many metres shakes the arms, by this much, for so long.
+    passes_within: number = 1.6
+    shaken_by: number = 0.4
+    calm_in: number = 2.5
+    flinch: number = 26
+
+    -- Metres of ground for two steps.
+    pace: number = 1.7
+}
+
+-- The carbine, measured against an M4 with M855.
+pub struct Shooting {
+    rounds: int = 30
+    spare: int = 6
+    per_minute: number = 800
+
+    bullet_speed: number = 880
+    drag_g7: number = 0.151
+    zero: number = 100
+
+    -- One sigma of rifle and ammunition, in degrees.
+    stray: number = 0.017
+
+    -- Degrees a second that one round gives the body behind the gun, and what makes it more or less.
+    climb: number = 28.3
+    climb_back: number = 8
+    climb_crouched: number = 0.72
+    climb_walking: number = 1.2
+    to_right: number = 0.3
+    luck_up: number = 0.16
+    luck_side: number = 0.2
+    wander_up: number = 0.32
+    wander_side: number = 0.45
+
+    -- What the view never gives back, in degrees a round.
+    lasting: number = 0.07
+
+    -- The kick of the gun in the hands, at the hip and on the sight.
+    kick_hip: number = 96
+    kick_sight: number = 52
+
+    -- Of a hundred.
+    head: int = 100
+    body: int = 65
+    leg: int = 40
+}
+
 pub struct Looking {
     -- Degrees for each point the mouse moves.
     mouse: number = 0.12
     stick: number = 150
     view: number = 70
+    sight_view: number = 62
 }
 
 pub struct Numbers {
     walking: Walking = Walking()
+    aiming: Aiming = Aiming()
+    shooting: Shooting = Shooting()
     looking: Looking = Looking()
 }
 

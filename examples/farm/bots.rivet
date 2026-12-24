@@ -1,0 +1,35 @@
+use arena.{arena}
+use numbers.{METRE}
+use rivet.act.{RATE}
+use soldier.{Soldier, start}
+
+-- Two to shoot at: one who stands still, and one who strafes. They don't shoot back yet.
+
+pub struct Bot {
+    man: Soldier
+    strafes: bool
+}
+
+pub var bots: [Bot] = []
+
+pub fn bot(x: number, z: number, facing: number, strafes: bool = false) -> Soldier {
+    let man = arena.add()
+    man.kept().home = Vector3(x, 0, z) * METRE
+    man.kept().facing = facing
+    start(man)
+    bots.push(Bot(man: man, strafes: strafes))
+    man
+}
+
+-- What the bots' hands do in this step.
+pub fn think(tick: int) {
+    for bot in bots {
+        let hands = bot.man.hands
+        hands.there = true
+        hands.yaw = bot.man.kept().facing
+
+        if bot.strafes {
+            hands.side = if tick // (RATE * 3 // 2) % 2 == 0 { 1 } else { -1 }
+        }
+    }
+}
