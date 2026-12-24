@@ -50,7 +50,7 @@ New squads walk to the crossroads by themselves when it is ours. Men run where n
 `courses.rivet` plays whole wars between programs. On 24 December 2026, 18 wars of up to 12 minutes, both ways
 round: the side with a plan won, or was far ahead, in all of them. Against one that sits at home it won 3 and was
 ahead in 3, against one that sits at the crossroads it won 5 and was ahead in 1, and against one that sends everybody
-at the other base again and again it won 6. The guns did 15 of 100 losses, and 34 in the war where they did most.
+at the other base again and again it won 6. The guns did 12 of 100 losses, and 34 in the war where they did most.
 
 ## How it works
 
