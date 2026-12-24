@@ -12,13 +12,14 @@ use rivet.bullet.{Round, flies, shot}
 use rivet.daylight.{flash_far}
 use rivet.effect.{Moments}
 use rivet.hands.{Carbine, Clips, Hand, by_feel, flash, load_of, take_up}
+use rivet.rifle.{at_scope}
 use rivet.sky.{sky}
 use rivet.sound.{play, play_shot}
 use soldier.{Soldier}
 use sounds.{CASE, SELECT, SOUNDS, THEIRS, WHINE}
 use told.{say}
 use valley.{my_field}
-use view.{gun, shown}
+use view.{gun, held, shown}
 
 -- What a player sees and hears of the guns: the carbine in their own hands, the flash, what a bullet
 -- strikes. Nothing here decides anything.
@@ -40,6 +41,7 @@ pub client fn draw_gun() {
     }
 
     hand.hold_up(shown.arms, gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at)
+    hand.look_through(rifle.scope, at_scope(held, rifle.scope), numbers.man.gun)
 
     if hand.sounds(shown.arms) {
         after(0.4) {
