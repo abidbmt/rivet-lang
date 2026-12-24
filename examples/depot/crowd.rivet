@@ -306,16 +306,25 @@ pub fn step_crowd(field: Field, tick: int) {
 -- Who stands so near that the two are seen inside each other.
 fn who_is_inside(unit: Unit) -> Unit? {
     people.nearest(unit.at, (unit.round + Kind.Car.round()) * TIGHT, |other| {
-        other != unit and (other.at - unit.at).Magnitude < (unit.round + other.round) * TIGHT
+        other != unit and not other.going and (other.at - unit.at).Magnitude < (unit.round + other.round) * TIGHT
     })
 }
 
--- Its place is beside the other from now on, on the side where it is already.
-fn step_beside(unit: Unit, other: Unit) {
+-- Lets it stand where it is, or sends it on beside whoever it would stand inside of.
+fn rest(unit: Unit) {
+    unit.going = false
     let march = unit.march ?? return
+
+    if unit.close >= GIVES_WAY {
+        return
+    }
+
+    let other = who_is_inside(unit) ?? return
     let off = unit.at - other.at
     let way = if off.Magnitude > 0.01 { off.Unit } else { unit.way }
     unit.place = march.ways.slide(unit.at, other.at + way * (unit.round + other.round))
+    unit.close += 1
+    unit.going = true
 }
 
 -- What came of the step: the speed a unit really had, and whether it is there.
@@ -329,24 +338,20 @@ fn settle(unit: Unit) {
         unit.at = unit.place
 
         if unit.going {
-            unit.going = false
-            unit.close = 0
+            rest(unit)
         }
     } else if unit.going {
-        -- Two whose places are too near each other would push for ever: where they are is their place now.
         unit.close = if far < unit.round * NEAR { unit.close + 1 } else { 0 }
 
-        let inside = if unit.close >= SETTLES and unit.close < GIVES_WAY { who_is_inside(unit) } else { nil }
-
-        if let other = inside {
-            step_beside(unit, other)
-        } else if unit.close >= SETTLES {
-            unit.close = SETTLES
+        -- Two whose places are too near each other would push for ever: where they are is their place now.
+        if unit.close >= SETTLES {
             unit.place = unit.at
-            unit.going = false
+            rest(unit)
         }
-    } else {
+    } else if far >= if unit.close >= SETTLES { unit.round * NEAR } else { THERE } {
         -- Somebody pushed it: back it goes, once it is worth a walk.
-        unit.going = far >= if unit.close == SETTLES { unit.round * NEAR } else { THERE }
+        unit.going = true
+    } else if unit.at != unit.was {
+        rest(unit)
     }
 }

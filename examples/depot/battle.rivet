@@ -30,17 +30,24 @@ pub fn walk() {
     step_crowd(FIELD, tick)
 }
 
--- Puts `count` of a kind in a block round `heart`, twice as long from north to south as it is wide.
+-- Puts `count` of a kind in a block round `heart`, twice as long from north to south as it is wide. Nobody
+-- starts in stone: whoever would, stands behind the last row instead.
 pub fn muster(side: int, kind: Kind, count: int, heart: Vector3) -> [Unit] {
     let apart = kind.round() * 2.5
     let wide = math.ceil(math.sqrt(count / 2))
     let deep = math.ceil(count / wide)
     let units: [Unit] = []
+    var i = 0
 
-    for i in 0..count - 1 {
+    while units.len() < count {
         let across = i % wide - (wide - 1) / 2
         let down = i // wide - (deep - 1) / 2
-        units.push(add_unit(side, kind, heart + Vector3(across * apart, 0, down * apart)))
+        let at = heart + Vector3(across * apart, 0, down * apart)
+        i += 1
+
+        if FIELD.ways_for(kind).open_at(at) {
+            units.push(add_unit(side, kind, at))
+        }
     }
 
     units
@@ -185,14 +192,16 @@ bench("a step of a battle, 600 a side") {
     }
 }
 
-test("cars keep out of the stone, and come to rest beside each other") {
+test("cars keep out of the stone, and all come to rest beside each other") {
     clear_battle()
     muster(1, .Rifleman, 480, base_of(1) + Vector3(62, 0, 0))
     muster(1, .Gunners, 100, base_of(1) + Vector3(8, 0, 0))
     let cars = muster(1, .Car, 20, base_of(1) - Vector3(26, 0, 0))
     let everybody: [Unit] = []
 
+    -- Nobody starts in stone either: from there they would never get out.
     for unit in Unit {
+        expect(FIELD.ways_for(unit.kind).open_at(unit.at))
         everybody.push(unit)
     }
 
@@ -207,11 +216,11 @@ test("cars keep out of the stone, and come to rest beside each other") {
         }
     }
 
-    for car in cars {
-        expect(not car.going)
+    for unit in everybody {
+        expect(not unit.going)
 
-        for other in cars {
-            expect(other == car or (other.at - car.at).Magnitude > car.round * 1.5)
+        for other in everybody {
+            expect(other == unit or (other.at - unit.at).Magnitude > (unit.round + other.round) * 0.75)
         }
     }
 }
