@@ -1011,6 +1011,8 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
                 }
             }
         }
+        // A play build's numbers change here, wherever the game keeps them.
+        TExprKind::Static(path, _) if path == crate::numbers::STEP => d.all = true,
         TExprKind::Static(path, _) => {
             let lib = path.split('.').next().unwrap();
             let plain = api.datatype_index.contains_key(lib)

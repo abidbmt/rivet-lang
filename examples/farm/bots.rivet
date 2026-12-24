@@ -72,6 +72,9 @@ pub struct Bot {
     off: number = 1
     sway: number = 0
 
+    -- Whether they would see the enemy from the knee too, in the open.
+    low: bool = false
+
     -- Steps until the next thought, the end of this plan, and of being up or down behind something.
     thinks: int = 0
     ends: int = 0
@@ -380,6 +383,8 @@ fn decide(bot: Bot, ways: Ways, tick: int) {
 
     let known = known!
     let enemy = known.at
+    let knee = bot.man.near.at + Vector3(0, 0.9 * METRE, 0)
+    bot.low = known.seen and (enemy - knee).Magnitude > 15 * METRE and field.struck(knee, known.mark) == nil and not field.hidden(knee, known.mark)
     let cover = ways.spots[bot.goal].cover
     let covered = there and cover != nil and (enemy - bot.man.near.at).Unit.Dot(cover!) > 0.5
 
@@ -590,7 +595,10 @@ fn act(bot: Bot, ways: Ways, tick: int) {
     }
 
     let hidden = covered and (bot.down or changes or own.rounds == 0)
-    hands.crouch = hidden or there and known == nil and goal.cover != nil and tick // (RATE * 4) % 3 == 0
+
+    -- Nobody stands about: who waits is on the knee, and looks over what is there one time in three.
+    let waits = there and known == nil and (goal.cover == nil or tick // (RATE * 3) % 3 != bot.pair % 3)
+    hands.crouch = hidden or waits or bot.low and fights and not covered
     let ahead = ahead_of(near.yaw)
     let right = right_of(near.yaw)
     hands.ahead = way.Dot(ahead)

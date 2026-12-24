@@ -1,0 +1,86 @@
+use ground.{Ground}
+use ways.{Ways, Route}
+
+-- The ground as each kind of unit walks it: a car needs more room.
+pub struct Field {
+    ways: Ways
+    wide: Ways
+
+    fn of(ground: Ground) -> Field {
+        Field(ways: Ways.of(ground), wide: Ways.of(ground, wide: true))
+    }
+
+    fn ways_for(self, kind: Kind) -> Ways {
+        if kind == .Car { self.wide } else { self.ways }
+    }
+}
+
+-- One order to walk: a way for everybody it is for, and the places at its end that nobody took yet,
+-- the farthest first.
+pub struct March {
+    route: Route
+    facing: Vector3
+    free: [Vector3]
+}
+
+-- In the order they stand at the end of a march, from the front.
+pub enum Kind {
+    Rifleman
+    Gunners
+    Car
+
+    -- Studs from its middle to where the next may stand.
+    fn round(self) -> number {
+        match self {
+            Rifleman => 2
+            Gunners => 2.4
+            Car => 5
+        }
+    }
+
+    -- Studs a second.
+    fn pace(self) -> number {
+        match self {
+            Rifleman => 14
+            Gunners => 11
+            Car => 26
+        }
+    }
+
+    -- How hard it is to push aside.
+    fn weight(self) -> number {
+        match self {
+            Rifleman => 1
+            Gunners => 1.5
+            Car => 12
+        }
+    }
+}
+
+pub entity struct Unit {
+    side: int
+    kind: Kind = .Rifleman
+    round: number = 2
+    weight: number = 1
+    at: Vector3
+    was: Vector3
+    speed: Vector3 = Vector3(0, 0, 0)
+
+    -- Where it goes: to the end of its march, and once it sees that, to a place of its own there. Those
+    -- of one march may change places among themselves.
+    march: March? = nil
+    place: Vector3
+    placed: bool = false
+    sees_place: bool = false
+
+    -- Its own way there, for one that came to the end of the march and still doesn't see its place.
+    way: Route? = nil
+    stuck: int = 0          -- looks since it last got anywhere
+    close: int = 0          -- steps that it has been all but there
+    handed: int = 0         -- times it was sent on for another
+    going: bool = false
+}
+
+pub fn add_unit(side: int, kind: Kind, at: Vector3) -> Unit {
+    Unit.add(side: side, kind: kind, round: kind.round(), weight: kind.weight(), at: at, was: at, place: at)
+}

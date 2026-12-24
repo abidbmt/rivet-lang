@@ -894,7 +894,7 @@ fn hover_shows_what_a_name_is() {
     };
     assert_eq!(
         show("rules.rivet", "orb_damage", 0, 1),
-        "```rivet\nfn orb_damage(level: int, flown: number) -> int\n```\n\nAn orb's damage: full for the first stretch, then less, down to half at its reach."
+        "```rivet\nfn orb_damage(level: int, flown: number) -> int\n```\n\nAn orb's damage: full for the first stretch, then less, down to half at its reach.\n\nRuns on the server."
     );
     assert_eq!(
         show("rules.rivet", "let full", 0, 5),
@@ -1381,4 +1381,208 @@ fn what_only_a_build_refuses_shows_a_moment_later() {
     assert!(said[0].3.contains("more than 200 values"), "{said:?}");
     e.change("main.rivet", &good);
     assert_eq!(e.errors("main.rivet"), Vec::new());
+}
+
+/// A game that sends in every way a remote can be weighed: what a hover says
+/// of each is what `rivet test --verbose` weighs a call at.
+const SENDS: &str = r#"
+enum Side { North, South }
+enum Doing { Idle, Walk(speed: number), Look(at: Vector3) }
+struct Small { side: Side, low: bool, ammo: int, at: Vector3, far: int }
+struct Placed { at: CFrame, lit: bool, color: Color3 }
+
+synced var round = 1
+client var heard = 0.0
+
+fn worth(x: number) -> number {
+    x + 1
+}
+
+fn close(x: number) -> number {
+    worth(x) * 2
+}
+
+client remote fn small(one: Small, turn: number) {
+    heard += close(one.at.X + turn)
+}
+
+client remote fn placed(it: Placed) {
+    heard += it.at.X + it.color.R
+    heard += if it.lit { 1 } else { 0 }
+}
+
+client remote fn moved(to: Vector2, side: Side) {
+    heard += to.X
+    heard += if side == .North { 1 } else { 0 }
+}
+
+client remote fn doing(what: Doing) {
+    print(what)
+}
+
+server remote fn fire(player: Player, at: Vector3) {
+    print("{player.Name} {at} {worth(1)}")
+    round += 1
+}
+
+client {
+    on RunService.PreSimulation |dt| {
+        if dt > 1 {
+            fire(Vector3.zero)
+        }
+    }
+}
+
+test("weigh") {
+    let ana = await join("Ana")
+
+    for i in 1..100 {
+        small(ana, Small(side: .South, low: i > 3, ammo: 30, at: Vector3(1, 2, 3), far: 9000), 2)
+        placed(ana, Placed(at: CFrame.identity, lit: true, color: Color3.new(1, 1, 1)))
+        moved(ana, Vector2(1, 2), .North)
+        await task.wait(0.02)
+    }
+}
+"#;
+
+fn sends(tag: &str) -> Editor {
+    let dir = std::env::temp_dir().join(format!("rivet-lsp-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("main.rivet"), SENDS).unwrap();
+    let mut e = Editor::start(dir);
+    e.open("main.rivet");
+    e
+}
+
+#[test]
+fn a_hover_weighs_a_remote_as_a_test_does() {
+    let mut e = sends("weigh");
+    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        .args(["test", "--verbose"])
+        .arg(&e.dir)
+        .output()
+        .unwrap();
+    let out = String::from_utf8_lossy(&out.stdout).into_owned();
+    let after = |head: &str| {
+        let at = out.find(head).unwrap_or_else(|| panic!("{head}: {out}"));
+        &out[at + head.len()..]
+    };
+    let number = |s: &str| -> f64 {
+        let end = s.find(|c: char| c != '.' && !c.is_ascii_digit());
+        s[..end.unwrap_or(s.len())].parse().unwrap()
+    };
+    // Three remotes, each called as often.
+    let calls = number(after(", in ")) / 3.0;
+    for name in ["small", "placed", "moved"] {
+        let a_call = number(after(&format!(" {name} "))) / calls;
+        let (line, col) = e.find("main.rivet", &format!("{name}("), 0);
+        let h = e.request("textDocument/hover", &e.at("main.rivet", line, col));
+        let h = h.at("contents.value").str().unwrap().to_string();
+        let told = number(h.split("**").nth(1).unwrap());
+        // Nine bytes go with every call, one with the buffer its values are
+        // packed in, and one says how long that is.
+        assert!(
+            (a_call - 11.0 - told).abs() < 0.5,
+            "{name}: {told} told, {a_call} weighed\n{h}\n{out}"
+        );
+    }
+    e.close();
+}
+
+#[test]
+fn a_hover_says_what_is_sent_and_where_state_changes() {
+    let mut e = sends("sent");
+    let mut show = |what: &str, by: u32| {
+        let (line, col) = e.find("main.rivet", what, 0);
+        let h = e.request("textDocument/hover", &e.at("main.rivet", line, col + by));
+        let said = h.at("contents.value").str().unwrap_or("").to_string();
+        let uri = e.uri("main.rivet");
+        said.split("```").last().unwrap().trim().replace(&uri, "")
+    };
+    assert_eq!(
+        show("fire(player", 0),
+        "A client sends the server **12 bytes**.\n\n\
+         Sent at [main.rivet:44](#L44), in `on RunService.PreSimulation`, every frame."
+    );
+    assert_eq!(
+        show("doing(what", 0),
+        "The server sends a client **1 to 13 bytes**.\n\nSent nowhere."
+    );
+    assert_eq!(
+        show("round = 1", 0),
+        "The server sends every client **1 to 8 bytes**, whole, each time it changed, \
+         and once to a player who joins.\n\nChanged at [main.rivet:38](#L38)."
+    );
+    assert_eq!(
+        show("worth(x: number)", 0),
+        "Runs on both the server and each client."
+    );
+    assert_eq!(show("close(x: number)", 0), "Runs on the client.");
+    assert!(show("synced var", 0).ends_with("docs/guides/synced.md#state-every-client-sees)"));
+    let (line, col) = e.find("main.rivet", "heard = 0.0", 0);
+    let r = e.request("rivet/changes", &e.at("main.rivet", line, col));
+    let lines: Vec<f64> = r
+        .arr()
+        .iter()
+        .map(|l| l.at("range.start.line").num().unwrap() + 1.0)
+        .collect();
+    assert_eq!(lines, [19.0, 23.0, 24.0, 28.0, 29.0]);
+    e.close();
+}
+
+/// The marks of the last `rivet/sides`, each `from-to side`, from line 1.
+fn marks(e: &mut Editor) -> Vec<String> {
+    let uri = e.uri("main.rivet");
+    let _ = e.request(
+        "textDocument/documentSymbol",
+        &format!(r#"{{"textDocument":{{"uri":"{uri}"}}}}"#),
+    );
+    let mine = |m: &&Json| m.at("method").str() == Some("rivet/sides");
+    let Some(last) = e.notes.iter().rev().find(mine) else {
+        return Vec::new();
+    };
+    let marks = last.at("params.marks").arr().iter().map(|m| {
+        format!(
+            "{}-{} {}",
+            m.at("from").num().unwrap() + 1.0,
+            m.at("to").num().unwrap() + 1.0,
+            m.at("side").str().unwrap()
+        )
+    });
+    marks.collect()
+}
+
+#[test]
+fn each_line_is_marked_with_where_it_runs() {
+    let mut e = sends("sides");
+    // An editor that doesn't ask is told nothing.
+    assert_eq!(marks(&mut e), Vec::<String>::new());
+    e.request(
+        "initialize",
+        r#"{"processId":null,"capabilities":{},"initializationOptions":{"sides":true}}"#,
+    );
+    e.change("main.rivet", SENDS);
+    let all = [
+        "8-8 client",
+        "10-12 both",
+        "14-16 client",
+        "18-20 client",
+        "22-25 client",
+        "27-30 client",
+        "32-34 client",
+        "36-39 server",
+        "41-47 client",
+    ];
+    let told = marks(&mut e);
+    assert_eq!(told, all);
+    e.notes.clear();
+    // A line half written leaves them as they were.
+    e.change("main.rivet", &SENDS.replace("worth(x) * 2", "worth(x) * ("));
+    assert_eq!(marks(&mut e), Vec::<String>::new());
+    // One call fewer, and `worth` is the client's alone.
+    e.change("main.rivet", &SENDS.replace(" {worth(1)}", ""));
+    let told = marks(&mut e);
+    assert!(told[1].ends_with("client"), "{told:?}");
+    e.close();
 }
