@@ -2440,7 +2440,9 @@ pub struct Screen[N, O, K, H, E] {
             if let led = row.led {
                 if led != known.led {
                     known.led = led
-                    self.turn(known, row, if row.near { packet.near[nears] } else { track.near })
+                    let near = if row.near { packet.near[nears] } else { track.near }
+                    let own = if row.own { packet.own[owns] } else { nil }
+                    self.turn(known, packet.tick, row, near, own)
                 }
             }
 
@@ -2480,7 +2482,7 @@ pub struct Screen[N, O, K, H, E] {
     }
 
     -- Somebody else leads a thing now. It goes on from where it is drawn, and eases over.
-    fn turn(self, thing: Thing[N, O, K, H], row: RivetRow, near: N) {
+    fn turn(self, thing: Thing[N, O, K, H], tick: int, row: RivetRow, near: N, own: O?) {
         let track = thing.track
         let mine = thing.player == self.me
         thing.player = row.player
@@ -2506,13 +2508,17 @@ pub struct Screen[N, O, K, H, E] {
             track.places = [:]
             track.memories = [:]
             track.held = row.held
-            thing.own_part = nil
             thing.presses = presses_of(thing.hands, self.layout)
+
+            -- It may run some steps before it is put right for the first time.
+            thing.own_part = copy_if(own)
+            wind(thing.own_part, self.mine, tick)
             self.meet(thing)
             self.must = true
 
             if not track.together {
                 thing.near = copy_of(near)
+                wind(thing.near, self.mine, tick)
             }
         } else if mine {
             track.own = nil
@@ -3448,7 +3454,8 @@ pub struct Screen[N, O, K, H, E] {
 
         -- An error in one thing's step ends that `spawn`, and the others and the screen go on.
         for thing in things {
-            if again and thing.track.tick >= tick {
+            -- One that is new here waits until it is put right for the first time.
+            if again and thing.track.tick >= tick or thing.track.memories.len() == 0 {
                 continue
             }
 
