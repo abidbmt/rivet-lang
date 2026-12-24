@@ -1591,6 +1591,7 @@ A warning marks code that checks but is likely a slip. It never stops a build, a
 | `buyer.coins -= cost` then `seller.coins += cost`, two players' saves | a server that stops between the two saves loses the coins or doubles them | `Purse.trade(a, b, \|x, y\| { ... })`, which saves both or neither |
 | `Players.CharacterAutoLoads = false` in a game whose server makes the world | Roblox sends a player with no character only what is near the world's middle | the player's `ReplicationFocus`, or scenery each client makes |
 | `Moment.now() < (gift ?? Moment.now())` | `Moment.now()` read on both sides: on Roblox the two reads may differ or not | `let now = Moment.now()`, then `now < (gift ?? now)` |
+| `hits[(1, 2)] += 1`; a Vector2, a Color3 or a CFrame as a key; `spots[Spot(x: 1)]`, a struct made there | a map finds a key, and a set a value, only by the very one that was put in, and each of these is a new one: two hits leave two entries of 1 | a `value struct`, found by its values: `hits[Cell(x: 1, y: 2)] += 1` |
 | a sort's function that is one `>=` or `<=` | it puts a tie both ways, so the sort turns tied items around | `>` or `<`, which `rivet fix` writes |
 | `"<b>{name}</b> won"` | a rich text tag in a string shows as written: a string's tags are plain text | a `Rich`: `let line: Rich = "..."`, `fn line() -> Rich`, or a label's `Text` with `RichText: true` |
 | `type PlayerId = int` | another name for an int, which any int passes for | a type of its own: `type PlayerId: int` |

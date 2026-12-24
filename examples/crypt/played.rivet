@@ -688,7 +688,9 @@ test("whoever falls reads what felled them, and it adds up") {
 
     print("{read}")
     let rows = string.split(read, "\n")
-    expect(rows.len() == math.min(lost.len(), 3) + 1)
+
+    -- One of more than eight seconds ago is no longer there.
+    expect(rows.len() > 1 and rows.len() <= lost.len() + 1)
 
     -- The last blow took more than was left.
     for i in 2..rows.len() - 1 {

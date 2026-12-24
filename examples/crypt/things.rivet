@@ -1,22 +1,33 @@
 use arena.{screen}
+use fighter.{Near}
 use items.{ITEMS}
 use keys.{Keys, Menu}
 use pack.{Owned, Pack, ask_to_wear, item_named}
+use rivet.window.{Window, finger, room, window}
 use tooltip.{Line, explain}
 
--- The screen of what the player owns: what this visit gave, what is in the stash, and why a thing is worth wearing.
--- C opens and closes it.
+-- What the player owns: what this visit gave, what is in the stash, and why a thing is worth wearing. C opens and
+-- closes it.
 
-client var shows = false
-client var over: Owned? = nil
+pub let STONE = Color3.fromRGB(27, 24, 21)
+pub let BONE = Color3.fromRGB(233, 223, 201)
+pub let DUST = Color3.fromRGB(179, 168, 147)
+let SLAB = Color3.fromRGB(46, 41, 36)
+let BRONZE = Color3.fromRGB(112, 82, 44)
 
-let PALE = Color3.fromRGB(240, 240, 240)
-let DIM = Color3.fromRGB(190, 195, 203)
+client let bag = Window(keys: Keys)
+
+-- The number of the thing it explains.
+client var over = 0
+
+client fn shown() -> Owned? {
+    Pack.mine.things.find(|thing| thing.number == over)
+}
 
 client fn lines_for(thing: Owned?) -> [Line] {
     let thing = thing ?? return []
     let item = item_named(thing.name) ?? return []
-    let near = screen.own()?.near ?? return []
+    let near = screen.own()?.near ?? Near()
     let others: [int] = []
 
     for other in Pack.mine.things {
@@ -30,94 +41,178 @@ client fn lines_for(thing: Owned?) -> [Line] {
     explain(item, others, near)
 }
 
-client fn words(text: string, size: int, color: Color3) -> TextLabel {
+client fn words(text: string, size: int, color: Color3, font: Enum.Font = .Garamond) -> TextLabel {
     TextLabel(
         Text: text,
-        Size: UDim2(1, 0, 0, size + 8),
+        Size: UDim2(1, 0, 0, 0),
+        AutomaticSize: .Y,
         BackgroundTransparency: 1,
+        TextWrapped: true,
         TextXAlignment: .Left,
         TextColor3: color,
         TextSize: size,
-        Font: .GothamMedium,
+        Font: font,
     )
 }
 
-client fn row(thing: Owned) -> TextButton {
-    let button = TextButton(
-        Text: "  {thing.name}{if thing.worn { "   worn" } else { "" }}",
-        Size: UDim2(1, 0, 0, 36),
-        BackgroundColor3: if thing.worn { Color3.fromRGB(52, 78, 112) } else { Color3.fromRGB(44, 46, 50) },
+client fn button(text: string, color: Color3) -> TextButton {
+    TextButton(
+        Text: text,
+        Size: UDim2(1, 0, 0, finger()),
+        AutomaticSize: .Y,
+        BackgroundColor3: color,
         BorderSizePixel: 0,
+        TextWrapped: true,
         TextXAlignment: .Left,
-        TextColor3: PALE,
-        TextSize: 20,
-        Font: .GothamMedium,
-    )
-
-    on button.Activated {
-        over = thing
-        ask_to_wear(thing.number)
+        TextColor3: BONE,
+        TextSize: 22,
+        Font: .Garamond,
+    ) {
+        UIPadding(PaddingLeft: UDim(0, 12), PaddingRight: UDim(0, 12))
     }
-
-    on button.MouseEnter {
-        over = thing
-    }
-
-    button
 }
 
-client fn column(title: string, across: number, found: bool) -> Frame {
-    Frame(Size: UDim2(0, 250, 1, 0), Position: UDim2(0, across, 0, 0), BackgroundTransparency: 1) {
-        UIListLayout(Padding: UDim(0, 6), SortOrder: .LayoutOrder)
-        words(title, 18, DIM)
+-- The mouse or the gamepad explains a thing before it is worn. A finger does it with its first tap.
+client fn row(thing: Owned) -> TextButton {
+    let pick = button(if thing.worn { "{thing.name}, worn" } else { thing.name }, if thing.worn { BRONZE } else { SLAB })
 
-        for thing in Pack.mine.things {
-            if thing.found == found {
+    on pick.MouseEnter {
+        over = thing.number
+    }
+
+    on pick.SelectionGained {
+        over = thing.number
+    }
+
+    on pick.Activated {
+        if over == thing.number {
+            ask_to_wear(thing.number)
+        }
+
+        over = thing.number
+    }
+
+    pick
+}
+
+client fn part(at: UDim2, size: UDim2) -> ScrollingFrame {
+    ScrollingFrame(
+        Position: at,
+        Size: size,
+        BackgroundTransparency: 1,
+        BorderSizePixel: 0,
+        CanvasSize: UDim2(0, 0, 0, 0),
+        AutomaticCanvasSize: .Y,
+        ScrollingDirection: .Y,
+        ScrollBarThickness: 6,
+        ScrollBarImageColor3: BRONZE,
+        Selectable: false,
+    ) {
+        UIListLayout(Padding: UDim(0, 6))
+        UIPadding(PaddingRight: UDim(0, 14))
+    }
+}
+
+client fn list(at: UDim2, size: UDim2) -> ScrollingFrame {
+    part(at, size) {
+        for (title, found) in [("Found in this visit", true), ("Yours", false)] {
+            let things = Pack.mine.things.filter(|thing| thing.found == found)
+
+            if things.len() > 0 {
+                words(title, 20, DUST)
+            }
+
+            for thing in things {
                 row(thing)
             }
         }
     }
 }
 
-client fn tooltip() -> Frame {
-    Frame(Size: UDim2(0, 420, 1, 0), Position: UDim2(0, 550, 0, 0), BackgroundTransparency: 1) {
-        UIListLayout(Padding: UDim(0, 2), SortOrder: .LayoutOrder)
-        words(over?.name ?? "Point at a thing to see what it does", 22, PALE)
+client fn explained(at: UDim2, size: UDim2) -> ScrollingFrame {
+    part(at, size) {
+        words(shown()?.name ?? "Pick a thing to see what it does", 28, BONE, font: .GrenzeGotisch)
 
-        for line in lines_for(over) {
-            words("{line.what}: {line.before} → {line.after}", 20, PALE)
+        for line in lines_for(shown()) {
+            words("{line.what}: {line.before} → {line.after}", 22, BONE)
 
             for part in line.parts {
-                words("      {part}", 18, DIM)
+                words("      {part}", 20, DUST)
+            }
+        }
+
+        if let thing = shown() {
+            let wear = button(if thing.worn { "Take it off" } else { "Wear it" }, BRONZE)
+
+            on wear.Activated {
+                ask_to_wear(thing.number)
+            }
+        }
+    }
+}
+
+client fn things() -> ScreenGui {
+    window("Things", bag) {
+        Frame(
+            Size: UDim2(1, -24, 1, -24),
+            Position: UDim2(0.5, 0, 0.5, 0),
+            AnchorPoint: Vector2(0.5, 0.5),
+            BackgroundColor3: STONE,
+            BackgroundTransparency: 0.04,
+            BorderSizePixel: 0,
+        ) {
+            UISizeConstraint(MaxSize: Vector2(900, 600))
+            UIStroke(Color: BRONZE, Thickness: 2)
+            UIPadding(PaddingLeft: UDim(0, 16), PaddingRight: UDim(0, 16), PaddingTop: UDim(0, 8), PaddingBottom: UDim(0, 12))
+
+            Frame(Size: UDim2(1, -52, 0, 44), BackgroundTransparency: 1) {
+                words("What you carry", 32, BONE, font: .GrenzeGotisch)
+            }
+
+            let close = TextButton(
+                Text: "✕",
+                AnchorPoint: Vector2(1, 0),
+                Position: UDim2(1, 0, 0, 0),
+                Size: UDim2(0, 44, 0, 44),
+                BackgroundTransparency: 1,
+                TextColor3: DUST,
+                TextSize: 26,
+            )
+
+            on close.Activated {
+                bag.hide()
+            }
+
+            if room().X < 600 {
+                list(UDim2(0, 0, 0, 52), UDim2(1, 0, 0.55, -56))
+                explained(UDim2(0, 0, 0.55, 8), UDim2(1, 0, 0.45, -8))
+            } else {
+                list(UDim2(0, 0, 0, 52), UDim2(0.45, -10, 1, -52))
+                explained(UDim2(0.45, 10, 0, 52), UDim2(0.55, -10, 1, -52))
             }
         }
     }
 }
 
 client {
-    let gui = await Players.LocalPlayer!.PlayerGui ?? return
-
-    ScreenGui(Name: "Things", ResetOnSpawn: false, Enabled: shows, Parent: gui) {
-        Frame(
-            Size: UDim2(0, 1000, 0, 500),
-            Position: UDim2(0.5, 0, 0.5, 0),
-            AnchorPoint: Vector2(0.5, 0.5),
-            BackgroundColor3: Color3.fromRGB(24, 25, 28),
-            BackgroundTransparency: 0.1,
-            BorderSizePixel: 0,
-        ) {
-            UIPadding(PaddingLeft: UDim(0, 20), PaddingTop: UDim(0, 16), PaddingBottom: UDim(0, 16))
-            column("Found in this visit", 0, true)
-            column("Yours", 270, false)
-            tooltip()
-        }
-    }
+    things().Parent = await Players.LocalPlayer!.PlayerGui
 
     on Menu.things.Pressed {
-        shows = not shows
-        Keys.Enabled = not shows
-        over = nil
-        UserInputService.MouseBehavior = if shows { .Default } else { .LockCenter }
-        UserInputService.MouseIconEnabled = shows
+        bag.toggle()
     }
+}
+
+story("the bag of someone who has everything") {
+    for (i, item) in ITEMS.enumerate() {
+        Pack.mine.things.push(Owned(number: i, name: item.name, found: i <= 3, worn: i % 5 == 0))
+    }
+
+    over = 3
+    bag.show()
+    things()
+}
+
+story("an empty bag") {
+    bag.show()
+    things()
 }

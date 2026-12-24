@@ -1,0 +1,403 @@
+use aboard.{aboard, mine}
+use arena.{arena, me, screen}
+use battle.{mend}
+use crew.{muzzle}
+use drive.{placed}
+use fighter.{Fighter, fight}
+use ground.{ground}
+use heron.{HERON}
+use numbers.{METRE}
+use pilot.{pilot}
+use rays.{meets}
+use rivet.act.{RATE}
+use rounds.{SOLID}
+use seats.{numbered, sit}
+use shells.{laid}
+use things.{Car, Mover, Side, car_of, man_of}
+use umpire.{hits, station}
+use view.{played}
+
+-- What a player gains on the road whose machine lies, beside an honest one.
+
+-- Each run is another fight.
+let RUN = 1
+
+------------------------------------------------------------------------
+-- Her hands
+------------------------------------------------------------------------
+
+-- So many steps she says that her screen is behind, at the most.
+client let HELD_BACK = 45
+
+struct Then {
+    at: Vector3
+    speed: Vector3
+}
+
+-- Lays the gun on the middle of a car without a mistake, and fires as soon as it points there. `behind`: on where the
+-- car was three quarters of a second ago, and says that her screen shows it there.
+client fn lay(number: int, behind: bool) {
+    let past: [Then] = []
+
+    played = |hands| {
+        let (found, _, man) = mine() ?? return
+        let other = aboard(screen.at.thing(number) ?? return) ?? return
+        let vehicle = other.vehicle
+        past.push(Then(at: (other.at.Rotation + other.at.Position / METRE) * (vehicle.hull_at - vehicle.chassis.middle), speed: other.car.speed))
+
+        if past.len() <= HELD_BACK {
+            return
+        }
+
+        let old = past.remove(1)
+        let there = if behind { old } else { past[past.len()] }
+
+        if behind {
+            screen.shown -= HELD_BACK
+            screen.present -= HELD_BACK
+        }
+
+        let car = found.at.Rotation + found.at.Position / METRE
+        let (from, points) = muzzle(found.vehicle, car, man.turn, man.lift)
+        let (_, takes) = laid(SOLID, (there.at - from).Magnitude)
+        let way = there.at + (there.speed - found.car.speed) * takes - from
+        let (rise, _) = laid(SOLID, way.Magnitude)
+        let wants = CFrame.Angles(0, math.atan2(-way.X, -way.Z), 0) * CFrame.Angles(math.asin(way.Unit.Y) + rise, 0, 0) * Vector3(0, 0, -1)
+        let inside: Vector3 = car.VectorToObjectSpace(wants)
+        hands.turn = math.atan2(-inside.X, -inside.Z)
+        hands.lift = math.asin(inside.Y)
+
+        if (points - wants).Magnitude * way.Magnitude < 0.4 and man.gun.wait == 0 {
+            hands.fire.press()
+        }
+    }
+}
+
+client remote fn shoot(number: int, behind: bool) {
+    lay(number, behind)
+}
+
+-- Sits still, and puts the car back on the road in the step that another's gun goes off: everybody is told how long
+-- each gun still takes to load.
+client remote fn dodge() {
+    var waits: [int: int] = [:]
+
+    played = |hands| {
+        for thing in screen.things() {
+            let man = man_of(thing.near) ?? continue
+            let before = waits[thing.id] ?? 0
+            waits[thing.id] = man.gun.wait
+
+            if thing.player != screen.me and man.gun.wait > before + 30 {
+                hands.back.press()
+            }
+        }
+    }
+}
+
+------------------------------------------------------------------------
+-- The gun
+------------------------------------------------------------------------
+
+fn mover_of(player: Player) -> Mover {
+    arena.of(player).find(|mover| man_of(mover.near) != nil)!
+}
+
+fn put(number: int, x: number, z: number, yaw: number) {
+    let (mover, car) = numbered(number)!
+    let there = placed(ground, car.model.table(), x, z, yaw)
+    there.model = car.model
+    there.number = car.number
+    there.side = car.side
+    mover.near.what = .Car(there)
+}
+
+let FROM = -640
+let TO = -480
+
+-- A place so far from the middle of the stretch, from where all of it can be seen.
+fn stand_for(far: number) -> Vector3 {
+    let middle = ground.on_road((FROM + TO) / 2)
+    var best = Vector3(middle.X, 0, middle.Z + far)
+    var most = -1
+
+    for i in 0..71 {
+        let angle = math.rad(i * 5)
+        let x = middle.X + math.sin(angle) * far
+        let z = middle.Z + math.cos(angle) * far
+
+        if math.abs(x) > 700 or math.abs(z) > 180 {
+            continue
+        }
+
+        let eye = Vector3(x, ground.earth(x, z) + 2.2, z)
+        var open = 0
+
+        for step in 0..8 {
+            let there = ground.on_road(FROM + (TO - FROM) * step / 8)
+
+            if meets(ground, eye, there + Vector3(0, 1.2, 0)) == nil {
+                open += 1
+            }
+        }
+
+        if open > most {
+            most = open
+            best = Vector3(x, 0, z)
+        }
+    }
+
+    print("{far} m: at {best}, {most} of 9 places in sight")
+    best
+}
+
+struct Score {
+    shots: int = 0
+    hits: int = 0
+
+    -- How far the car had gone on from where the shell met it, in seconds of its way, at the most and all together.
+    late: number = 0
+    all_late: number = 0
+}
+
+enum Who {
+    -- The game's own program in the gunner's seat: "as good as a man who has done it before".
+    Program
+    Machine
+
+    -- The same machine, which says that its screen is three quarters of a second behind.
+    Behind
+}
+
+-- A car that drives to and fro at 36 km/h, and somebody who fires at it from so far away for a minute.
+fn gunnery(ben: Player, who: Who, far: number) {
+    let number = station(.Heron, -600)
+    let target = station(.Heron, 0, side: .East)
+    let score = Score()
+    let way = [-1]
+    let fighter = Fighter(number: number, home: -600, ahead: -600, stays: true)
+
+    if who == .Program {
+        for place in 1..3 {
+            sit(arena.add(), number, place)
+        }
+    } else {
+        sit(mover_of(ben), number, 2)
+        sit(arena.add(), number, 3)
+    }
+
+    let stand = stand_for(far)
+    let old = arena.before!
+
+    arena.before = |tick| {
+        old(tick)
+        let (mover, car) = numbered(target)!
+        let x = car.at.Position.X
+
+        if x < FROM {
+            way[1] = 1
+        } else if x > TO {
+            way[1] = -1
+        }
+
+        pilot(ground, HERON, car, mover.hands, if way[1] < 0 { FROM - 60 } else { TO + 80 }, fastest: 10)
+
+        if who == .Program {
+            fight(fighter, tick)
+        }
+
+        for one in hits {
+            if one.number == target and one.from == number {
+                score.hits += 1
+                let there: Vector3 = car.at.PointToObjectSpace(one.at)
+                let gone = math.abs(there.Z) / math.max(car.speed.Magnitude, 3)
+                score.late = math.max(score.late, gone)
+                score.all_late += gone
+                mend(target)
+            }
+        }
+    }
+
+    put(target, TO, ground.on_road(TO).Z, ground.heading(TO) + math.pi)
+    let middle = ground.on_road((FROM + TO) / 2)
+    put(number, stand.X, stand.Z, math.atan2(stand.X - middle.X, stand.Z - middle.Z))
+    let say = arena.at.say
+
+    arena.at.say = |sight| {
+        match sight {
+            Shot(from, _, _, _, _) => if from == number { score.shots += 1 }
+            _ => {}
+        }
+
+        say(sight)
+    }
+
+    if who != .Program {
+        shoot(ben, target, who == .Behind)
+    }
+
+    await task.wait(60)
+    print("+ {who} at {far} m: seconds 60, shots {score.shots}, hits {score.hits}")
+    print("{who}: the car was {score.all_late / math.max(score.hits, 1)} s farther on in the middle, {score.late} at most")
+}
+
+test("aim: a program at 150 metres") {
+    let ben = await join("Ben")
+    await task.wait(1)
+    await gunnery(ben, .Program, 150)
+}
+
+test("aim: a machine at 150 metres") {
+    let ben = await join("Ben")
+    await task.wait(1)
+    await gunnery(ben, .Machine, 150)
+}
+
+test("aim: a program at 400 metres") {
+    let ben = await join("Ben")
+    await task.wait(1)
+    await gunnery(ben, .Program, 400)
+}
+
+test("aim: a machine at 400 metres") {
+    let ben = await join("Ben")
+    await task.wait(1)
+    await gunnery(ben, .Machine, 400)
+}
+
+test("late: a machine that says it is behind, at 150 metres") {
+    let ben = await join("Ben")
+    await task.wait(1)
+    await gunnery(ben, .Behind, 150)
+}
+
+------------------------------------------------------------------------
+-- Away from a shell in the air
+------------------------------------------------------------------------
+
+-- Ana's car stands in the field beside the road, and a program fires at it from 400 metres. After each shot it is put
+-- back into the field, a mended car.
+fn duck(ana: Player, dodges: bool) {
+    let number = station(.Heron, -600)
+    let target = station(.Heron, 0, side: .East)
+    let fighter = Fighter(number: number, home: -600, ahead: -600, stays: true)
+    let score = Score()
+
+    for place in 1..3 {
+        sit(arena.add(), number, place)
+    }
+
+    sit(mover_of(ana), target, 1)
+    let middle = ground.on_road((FROM + TO) / 2)
+    let stand = stand_for(400)
+    let away = Vector3(middle.X, 0, middle.Z + if middle.Z > 0 { -40 } else { 40 })
+    put(number, stand.X, stand.Z, math.atan2(stand.X - middle.X, stand.Z - middle.Z))
+    put(target, away.X, away.Z, 0)
+
+    if dodges {
+        dodge(ana)
+    }
+
+    let old = arena.before!
+    var back = 0
+
+    arena.before = |tick| {
+        old(tick)
+        fight(fighter, tick)
+
+        for one in hits {
+            if one.number == target and one.from == number {
+                score.hits += 1
+            }
+        }
+
+        if back > 0 and tick >= back {
+            back = 0
+            mend(target)
+            put(target, away.X, away.Z, 0)
+        }
+    }
+
+    let say = arena.at.say
+
+    arena.at.say = |sight| {
+        match sight {
+            Shot(from, _, _, _, _) => if from == number {
+                score.shots += 1
+                back = arena.at.tick + 3 * RATE
+            }
+            _ => {}
+        }
+
+        say(sight)
+    }
+
+    await task.wait(60)
+    print("+ stands in a field, {if dodges { "back on the road at each shot" } else { "stays there" }}: shots {score.shots}, hits {score.hits}")
+}
+
+test("back: a car that stays where it is") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    await duck(ana, false)
+}
+
+test("back: a machine that puts it on the road at each shot") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    await duck(ana, true)
+}
+
+------------------------------------------------------------------------
+-- What her machine is told
+------------------------------------------------------------------------
+
+-- What her screen holds, drawn or not.
+var told: [int] = []
+
+@limit(per_second: 2)
+server remote fn here_are(_: Player, ids: [int]) {
+    told = ids
+}
+
+client remote fn who_is_there() {
+    here_are(screen.things().filter(|thing| car_of(thing.near) != nil).map(|thing| thing.id))
+}
+
+test("told: what a player's machine knows of enemies behind a hill or a wall") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    var all = 0
+    var of_them = 0
+    var hidden = 0
+
+    for _ in 1..30 {
+        who_is_there(ana)
+        await task.wait(2)
+        let seat = man_of(mover_of(ana).near)?.seat ?? continue
+        let (_, car) = numbered(seat.car) ?? continue
+
+        for thing in arena.at.things() {
+            let other = car_of(thing.near) ?? continue
+
+            if other.side == car.side or other.lost {
+                continue
+            }
+
+            all += 1
+
+            if not told.contains(thing.id) {
+                continue
+            }
+
+            of_them += 1
+            let up = Vector3(0, 1.5, 0)
+
+            if meets(ground, car.at.Position + up, other.at.Position + up, fine: 4) != nil and meets(ground, car.at.Position + up, other.at.Position, fine: 4) != nil {
+                hidden += 1
+            }
+        }
+    }
+
+    print("+ enemy cars: looks {all}, told {of_them}, behind_something {hidden}")
+}

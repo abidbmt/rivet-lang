@@ -40,6 +40,7 @@ machine that stands still says why.
 |---|---|
 | [ground.rivet](ground.rivet) | The squares of the map, open and closed. The ways over them are [rivet.ways](../../framework/ways.rivet)' |
 | [map.rivet](map.rivet), [scene.rivet](scene.rivet) | The one map as a table, and its parts |
+| [sides.rivet](sides.rivet) | The two sides, and what each has one of |
 | [units.rivet](units.rivet) | A unit, its kinds, what it can be told, and a march |
 | [crowd.rivet](crowd.rivet) | Where each goes in a step, who takes which place, and who stands. [rivet.crowd](../../framework/crowd.rivet) pushes them apart |
 | [orders.rivet](orders.rivet) | What an order does, and what comes after it |

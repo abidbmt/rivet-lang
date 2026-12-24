@@ -1,0 +1,218 @@
+use arena.{arena, screen}
+use care.{hurt}
+use evening.{choose, evening, lend_hand, order, plan, shoulder, who_is}
+use field.{SEEN}
+use lies.{talks}
+use north.{at_peace}
+use numbers.{METRE, numbers}
+use soldier.{fallen}
+use valley.{field}
+use voice.{real_players}
+use walk.{eye_of, feet_of}
+
+-- What a player gains in the evening whose machine lies, beside an honest one.
+
+------------------------------------------------------------------------
+-- One life
+------------------------------------------------------------------------
+
+-- A lost line spares a man: who goes down while his machine is silent is taken alive. This machine falls silent and
+-- plays on.
+client remote fn hush(quiet: bool) {
+    talks = not quiet
+}
+
+-- And this one has really lost its line, for all that the server hears.
+client remote fn lose_line(lost: bool) {
+    talks = not lost
+
+    screen.read = if lost {
+        |_| {
+            screen.hands.there = false
+        }
+    } else {
+        nil
+    }
+}
+
+enum Line {
+    Fine
+    Silent
+    Lost
+
+    fn word(self) -> string {
+        match self {
+            Fine => "a player"
+            Silent => "a machine that falls silent and plays on"
+            Lost => "a player whose line is lost"
+        }
+    }
+}
+
+fn head_shots(ana: Player, line: Line, times: int) -> int {
+    numbers.caring.one_wound = 0
+    numbers.caring.recruit_in = 1
+    at_peace(evening, plan)
+    real_players = false
+    await task.wait(2)
+    var died = 0
+    var spared = 0
+
+    for _ in 1..times {
+        match line {
+            Fine => {}
+            Silent => hush(ana, true)
+            Lost => lose_line(ana, true)
+        }
+
+        await task.wait(3)
+        let man = who_is(ana) ?? break
+        hurt(evening, man, "a shot in the head", true)
+        await task.wait(0.1)
+
+        -- She is heard again as soon as she is down.
+        match line {
+            Fine => {}
+            Silent => hush(ana, false)
+            Lost => lose_line(ana, false)
+        }
+
+        await task.wait(4)
+
+        if man.word == "dead" {
+            died += 1
+        } else {
+            spared += 1
+        }
+
+        -- And if somebody helps her, she is as good as new.
+        for _ in 1..2 {
+            let _ = evening.kept(man, .Treat)
+        }
+
+        await task.wait(6)
+    }
+
+    print("+ shot in the head, {line.word()}: times {died + spared}, died {died}, lives {spared}")
+    died
+}
+
+test("life: a player is shot in the head") {
+    expect(await head_shots(await join("Ana"), .Fine, 10) == 10)
+}
+
+test("life: a machine that falls silent and plays on is shot in the head") {
+    expect(await head_shots(await join("Ana"), .Silent, 10) == 10)
+}
+
+test("life: a player whose line is lost is shot in the head") {
+    expect(await head_shots(await join("Ana"), .Lost, 10) == 0)
+}
+
+------------------------------------------------------------------------
+-- Another's place
+------------------------------------------------------------------------
+
+test("choose: how far a player gets by trading places") {
+    at_peace(evening, plan)
+    real_players = false
+    let ana = await join("Ana")
+    await task.wait(2)
+    var far = 0.0
+    var farthest = 0.0
+
+    for turn in 1..20 {
+        let before = who_is(ana)!.at
+        choose(ana, if turn % 2 == 0 { .Leader } else { .Medic })
+        await task.wait(1.1)
+        let went = (who_is(ana)!.at - before).Magnitude / METRE
+        far += went
+        farthest = math.max(farthest, went)
+    }
+
+    choose(ana, .Officer)
+    await task.wait(1.1)
+    let squad = evening.men.find(|man| man.role == .Leader)!.squad
+    order(ana, squad, .Go, [Vector3(-500, 0, 0) * METRE], 10)
+    await task.wait(0.5)
+    print("+ trading places, 20 times in 22 seconds: metres {math.round(far)}, farthest {math.round(farthest)}, orders_given {who_is(ana)!.paper.orders.len()}")
+}
+
+------------------------------------------------------------------------
+-- What isn't hers to do
+------------------------------------------------------------------------
+
+test("asks: help, lift and order from where she can't") {
+    at_peace(evening, plan)
+    numbers.caring.one_wound = 0
+    real_players = false
+    let ana = await join("Ana")
+    await task.wait(2)
+    choose(ana, .Medic)
+    await task.wait(1.2)
+    let me = who_is(ana)!
+    let far = evening.men.filter(|man| (man.at - me.at).Magnitude > 10 * METRE and man.up())
+    var helped = 0
+    var lifted = 0
+    var ordered = 0
+
+    for i in 1..math.min(far.len(), 10) {
+        hurt(evening, far[i], "a shot in the leg", false)
+        lend_hand(ana, far[i].id)
+        await task.wait(0.3)
+        helped += if me.helps != 0 { 1 } else { 0 }
+        hurt(evening, far[i], "a shot in the leg", false)
+        shoulder(ana, far[i].id)
+        await task.wait(0.3)
+        lifted += if me.carries != 0 { 1 } else { 0 }
+        order(ana, far[i].squad, .Go, [Vector3.zero], 10)
+        await task.wait(0.3)
+        ordered += me.paper.orders.len()
+    }
+
+    print("+ asked from far away: asked {math.min(far.len(), 10)}, helped {helped}, lifted {lifted}, ordered {ordered}")
+    expect(helped + lifted + ordered == 0)
+}
+
+------------------------------------------------------------------------
+-- What her machine is told
+------------------------------------------------------------------------
+
+test("told: what a player's machine knows of enemies that nobody could see") {
+    real_players = false
+    await task.wait(60)
+    var all = 0
+    var told = 0
+    var hidden = 0
+
+    for _ in 1..60 {
+        await task.wait(2)
+
+        for one in arena.at.things() {
+            for other in arena.at.things() {
+                if one.near.side == other.near.side or fallen(one.near) or fallen(other.near) {
+                    continue
+                }
+
+                all += 1
+
+                if (one.near.at - other.near.at).Magnitude > (SEEN + 20) * METRE {
+                    continue
+                }
+
+                told += 1
+                let eye = eye_of(one.near, feet_of(one.near), one.near.lean)
+                let head = eye_of(other.near, feet_of(other.near), other.near.lean)
+
+                let chest = feet_of(other.near).Lerp(head, 0.74)
+                let covers = |to: Vector3| field.struck(eye, to) != nil or field.hidden(eye, to)
+
+                if covers(head) and covers(chest) {
+                    hidden += 1
+                }
+            }
+        }
+    }
+
+    print("+ pairs of enemies: all {all}, told {told}, behind_something {hidden}")
+}

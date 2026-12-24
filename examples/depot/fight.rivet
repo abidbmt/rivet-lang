@@ -1,6 +1,7 @@
 use rivet.crowd.{Crowd}
 use map.{FIELD}
-use units.{Unit, remove_unit}
+use sides.{Both}
+use units.{Unit, prey_of, remove_unit}
 use sight.{sees, put_out}
 
 -- Who fires at whom. Everybody looks for the nearest foe in range twice a second, a few in each step, and
@@ -27,20 +28,19 @@ pub struct Loss {
 pub let fallen: [Loss] = []
 
 -- Each side's units, by where they stand.
-let sides: [Crowd[Unit]] = [Crowd(cell: 32), Crowd(cell: 32)]
+let sides: Both[Crowd[Unit]] = Both(west: Crowd(cell: 32), east: Crowd(cell: 32))
 
 fn sort_by_side() {
-    for of_side in sides {
-        of_side.clear()
-    }
+    sides.west.clear()
+    sides.east.clear()
 
     for unit in Unit {
-        sides[unit.side].put(unit, unit.at)
+        sides.of(unit.side).put(unit, unit.at)
     }
 }
 
 fn can_hit(unit: Unit, foe: Unit) -> bool {
-    (foe.at - unit.at).Magnitude <= unit.kind.range() + foe.round
+    (foe.at - unit.at).Magnitude <= unit.kit.range + foe.kit.round
         and sees(unit.side, foe.at)
         and FIELD.ways.straight(unit.at, foe.at)
 }
@@ -48,13 +48,13 @@ fn can_hit(unit: Unit, foe: Unit) -> bool {
 -- The nearest foe that it can hit.
 fn find_foe(unit: Unit) -> Unit? {
     -- One may have fallen since they were put in.
-    sides[3 - unit.side].nearest(unit.at, unit.kind.range() + 5, |foe| Unit.has(foe) and can_hit(unit, foe))
+    sides.of(unit.side.other()).nearest(unit.at, unit.kit.range + 5, |foe| Unit.has(foe) and can_hit(unit, foe))
 }
 
 fn choose(unit: Unit) {
     -- Whom it was told to attack comes before all others.
-    if let prey = unit.march?.prey {
-        if Unit.has(prey) and can_hit(unit, prey) {
+    if let prey = prey_of(unit) {
+        if can_hit(unit, prey) {
             unit.foe = prey
             return
         }
@@ -76,9 +76,8 @@ fn stops(unit: Unit) -> bool {
 
     match task.order {
         Walk(_) => false
-        Fight(_) => true
         Attack(prey) => foe == prey
-        _ => true
+        Fight(_) | Hold | Stop => true
     }
 }
 
@@ -93,12 +92,6 @@ pub fn fire(tick: int) {
     }
 
     for unit in Unit {
-        if let foe = unit.foe {
-            if not Unit.has(foe) {
-                unit.foe = nil
-            }
-        }
-
         if (tick + unit.id) % LOOK_EVERY == 0 {
             choose(unit)
         }
@@ -110,9 +103,9 @@ pub fn fire(tick: int) {
             continue
         }
 
-        unit.ready = tick + unit.kind.reload()
+        unit.ready = tick + unit.kit.reload
         shots.push(Shot(from: unit.id, at: foe.id, from_known: unit.known, at_known: foe.known))
-        hurt(foe, unit.kind.damage())
+        hurt(foe, unit.kit.damage)
     }
 }
 
@@ -126,6 +119,10 @@ pub fn hurt(unit: Unit, by: int) {
 
 -- Takes out the fallen, once all of a step's shots are fired: whoever falls still fires in that step.
 pub fn bury() {
+    if dying.len() == 0 {
+        return
+    }
+
     for unit in dying {
         fallen.push(Loss(id: unit.id, known: unit.known))
         put_out(unit)
@@ -133,4 +130,12 @@ pub fn bury() {
     }
 
     dying.clear()
+
+    for unit in Unit {
+        if let foe = unit.foe {
+            if not Unit.has(foe) {
+                unit.foe = nil
+            }
+        }
+    }
 }

@@ -711,6 +711,11 @@ fn check_frame(game: Game, frame: Frame) {
         game.fault("shows cars where they aren't yet: {present}, and the server is at {frame.server}, player {frame.who}")
     }
 
+    -- Without a car both are the same moment.
+    if present > shown and frame.view > present + 3 {
+        game.fault("shows cars later than it knows them: {present}, and it knows {frame.view}, player {frame.who}")
+    }
+
     let shot = game.shots[shown] ?? return
     let after = game.shots[shown + 1] ?? return
     let now = game.shots[present] ?? return

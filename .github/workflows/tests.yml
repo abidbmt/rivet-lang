@@ -61,7 +61,7 @@ jobs:
 
       # The longest tests (LONG in tests/cases.rs) run on main, and in a pull
       # request for the games it changes: its merge has main as first parent.
-      - name: The tests written in Rivet, every game's too
+      - name: The tests written in Rivet, every game's too, and the cheaters in them
         if: matrix.part == 'games'
         working-directory: compiler
         env:
@@ -74,6 +74,7 @@ jobs:
           fi
           export RIVET_LONG
           cargo test --test cases tests_written_in_rivet
+          cargo test --test cheat
 
       - name: The case tests
         if: matrix.part == 'cases'
@@ -94,7 +95,7 @@ jobs:
         if: matrix.part == 'others'
         working-directory: compiler
         run: |
-          others=$(ls tests/*.rs | sed 's|tests/\(.*\)\.rs|\1|' | grep -v -x -E 'cases|act_at_once|random|sector|servers|ways' | sed 's|^|--test |')
+          others=$(ls tests/*.rs | sed 's|tests/\(.*\)\.rs|\1|' | grep -v -x -E 'cases|cheat|act_at_once|random|sector|servers|ways' | sed 's|^|--test |')
           cargo test --lib --bins $others
           cargo test --doc
 
