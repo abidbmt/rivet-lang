@@ -136,7 +136,7 @@ fn every_part_names_a_guide_that_is_there() {
             .split_whitespace()
             .next()
             .unwrap()
-            .trim_end_matches('.');
+            .trim_end_matches(['.', ',']);
         assert!(
             rivet::doc::written::page(path, false).is_some(),
             "{name} names {path}"
