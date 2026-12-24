@@ -20,13 +20,24 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [art/](art/jet.py) | The F-16's shape and paint, made by a script |
 | [cockpit.rivet](cockpit.rivet) | What the pilot has around |
 | [world.rivet](world.rivet) | The sea, the islands and the specks in the air, kept near the player |
-| [hear.rivet](hear.rivet) | The wind and the engine |
+| [voice.rivet](voice.rivet) | What the aircraft sounds like at a moment, in the seat and from outside: only numbers |
+| [hear.rivet](hear.rivet) | Plays that round the pilot's head, and the others from where they are heard |
+| [sounds.rivet](sounds.rivet) | The recordings, and where in their file each is |
 | [boxes.rivet](boxes.rivet) | What the grey models are made of |
 | [envelope.rivet](envelope.rivet) | The model against published figures |
 
 Move the mouse, and the aircraft flies to the white circle. S pulls, W pushes, A and D roll, Q and E are the rudder. Left Shift gives power and Z takes it away, since Ctrl with A, S or W is a command of Studio's. Space is the brake, C looks at the other aircraft, the right mouse button brings it nearer, V goes behind the aircraft, R starts anew behind the grey one, and T beside another player.
 
 The grey one flies wide turns before somebody new until they steer. Then it turns hard, and comes back when it gets too far from everybody.
+
+## What the pilot hears
+
+- **The engine** goes up and down with its real power, seconds after the throttle. The burner lights with a blow, from power 50 on.
+- **The air** by its force on the aircraft: loud when fast and low, nearly gone high up.
+- **The wing:** a rush that grows with the angle, then a tremble, then a tearing when it lets go. Ease the pull when it trembles.
+- **The breath** above 4 g: held for three seconds, changed in half a second, and a pant after it.
+- **Warnings:** a steady horn for too slow, a rising whoop for too low, two beeps for little fuel.
+- **Another's jet** comes nearly silent and roars once it has gone by. One faster than sound comes with a bang.
 
 ## Whose numbers
 
@@ -48,7 +59,9 @@ The published turns are pilots' readings of their own charts, on f-16.net's foru
 
 ## Whose work is in it
 
-The sound is Roblox's own `action_falling`, slowed down. The mist's picture is Roblox's own `smoke_main`. The aircraft is ours, measured from the three-view in NASA TP-1538 (figure 2); [credits.toml](credits.toml) has its line. It has no maker's emblem and no air force's. Made again with Python, NumPy, SciPy and Pillow, then uploaded:
+The sounds are cut and layered from free recordings of the Sonniss GameAudioGDC bundles: [credits.toml](credits.toml) has their makers. The hiss of the air, the horn and the two other warnings are made by a script.
+
+The mist's picture is Roblox's own `smoke_main`. The aircraft is ours, measured from the three-view in NASA TP-1538 (figure 2); [credits.toml](credits.toml) has its line. It has no maker's emblem and no air force's. Made again with Python, NumPy, SciPy and Pillow, then uploaded:
 
 ```sh
 python3 examples/flight/art/jet.py examples/flight/art/jet.glb 4096

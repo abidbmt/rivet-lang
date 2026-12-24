@@ -44,7 +44,7 @@ fn look(unit: Unit, march: March) {
             return
         }
 
-        unit.place = if march.free.len() > 0 { march.free.remove(1) } else { march.goal }
+        unit.place = if march.places_left.len() > 0 { march.places_left.remove(1) } else { march.goal }
         unit.leg = .ToPlace
     }
 
@@ -62,7 +62,7 @@ fn look(unit: Unit, march: March) {
         unit.leg = .Straight
     } else if sees {
         unit.leg = .Straight
-    } else if unit.leg == .Alone or alone < LONERS and (slow or (unit.at - march.goal).Magnitude < LOST) {
+    } else if unit.leg == .Alone or (alone < LONERS and (slow or (unit.at - march.goal).Magnitude < LOST)) {
         alone += if unit.leg == .Alone { 0 } else { 1 }
         unit.leg = .Alone
         hand_on(unit, march)
@@ -130,7 +130,7 @@ fn chase(unit: Unit, march: March, tick: int) -> Vector3 {
 
 -- Whoever is all but at their place faces as the march came: a step aside and back there turns nobody.
 fn facing(unit: Unit, wish: Vector3) -> Vector3 {
-    let near = unit.leg == .Straight and (unit.place - unit.at).Magnitude < unit.kit.round * ARRIVES
+    let near = unit.leg == .Straight and (unit.place - unit.at).Magnitude < unit.kit.radius * ARRIVES
 
     if near and unit.march?.front != nil {
         unit.march!.front!
@@ -156,9 +156,9 @@ fn head(tick: int) {
             continue
         }
 
-        let wish = wish(unit, tick)
-        unit.way = facing(unit, wish)
-        let turn = wish - unit.speed
+        let wanted = wish(unit, tick)
+        unit.way = facing(unit, wanted)
+        let turn = wanted - unit.speed
         let most = GRIP * STEP
         unit.speed += if turn.Magnitude > most { turn.Unit * most } else { turn }
         unit.at += unit.speed * STEP
@@ -275,7 +275,7 @@ fn press_apart(field: Field) {
 
     for unit in Unit {
         let weight = if unit.holds { unit.kit.weight * FIRM } else { unit.kit.weight }
-        people.put(unit, unit.at, radius: unit.kit.round, weight: weight, was: unit.was)
+        people.put(unit, unit.at, radius: unit.kit.radius, weight: weight, was: unit.was)
     }
 
     -- A car's long side needs more room before a wall than others do.
@@ -331,7 +331,7 @@ fn keep_cars_apart(field: Field) {
 fn part_cars(field: Field, car: Unit, other: Unit) -> bool {
     let apart = car.at - other.at
     let far = apart.Magnitude
-    let need = car.kit.round + other.kit.round
+    let need = car.kit.radius + other.kit.radius
 
     if need - far < TOUCH or far < 0.01 {
         return false
@@ -345,18 +345,18 @@ fn part_cars(field: Field, car: Unit, other: Unit) -> bool {
 
 -- However hard the crowd pushes, nobody is pressed into a car. Twice, for whoever is pushed off one into the next.
 fn keep_men_off(field: Field, cars: [Unit]) {
-    let near = cars.map(|car| people.within(car.at, car.kit.round + BODY + REACH))
+    let near = cars.map(|car| people.within(car.at, car.kit.radius + BODY + REACH))
 
     for _ in 1..2 {
         for (i, car) in cars.enumerate() {
-            let round = car.kit.round + BODY
+            let touches = car.kit.radius + BODY
 
             for man in near[i] {
                 let off = man.at - car.at
                 let far = off.Magnitude
 
-                if far < round and far > 0.01 and man.kind != .Car {
-                    man.at = field.ways.slide(man.at, car.at + off * (round / far))
+                if far < touches and far > 0.01 and man.kind != .Car {
+                    man.at = field.ways.slide(man.at, car.at + off * (touches / far))
                 }
             }
         }
@@ -370,7 +370,7 @@ fn trade(tick: int) {
             continue
         }
 
-        for other in people.within(unit.at, unit.kit.round * 2 + 0.5, except: unit) {
+        for other in people.within(unit.at, unit.kit.radius * 2 + 0.5, except: unit) {
             if other.march == unit.march {
                 touch(unit, other)
             }
@@ -396,8 +396,8 @@ pub fn step_crowd(field: Field, tick: int) {
 
 -- Who stands so near that the two are seen inside each other.
 fn who_is_inside(unit: Unit) -> Unit? {
-    people.nearest(unit.at, (unit.kit.round + Kind.Car.kit().round) * TIGHT, |other| {
-        other != unit and not other.going and (other.at - unit.at).Magnitude < (unit.kit.round + other.kit.round) * TIGHT
+    people.nearest(unit.at, (unit.kit.radius + Kind.Car.kit().radius) * TIGHT, |other| {
+        other != unit and not other.going and (other.at - unit.at).Magnitude < (unit.kit.radius + other.kit.radius) * TIGHT
     })
 }
 
@@ -413,7 +413,7 @@ fn rest(unit: Unit) {
     let other = who_is_inside(unit) ?? return
     let off = unit.at - other.at
     let way = if off.Magnitude > 0.01 { off.Unit } else { unit.way }
-    unit.place = march.ways.slide(unit.at, other.at + way * (unit.kit.round + other.kit.round))
+    unit.place = march.ways.slide(unit.at, other.at + way * (unit.kit.radius + other.kit.radius))
     unit.close += 1
     unit.going = true
 }
@@ -432,14 +432,14 @@ fn settle(unit: Unit) {
             rest(unit)
         }
     } else if unit.going {
-        unit.close = if far < unit.kit.round * NEAR { unit.close + 1 } else { 0 }
+        unit.close = if far < unit.kit.radius * NEAR { unit.close + 1 } else { 0 }
 
         -- Two whose places are too near each other would push for ever: where they are is their place now.
         if unit.close >= SETTLES {
             unit.place = unit.at
             rest(unit)
         }
-    } else if far >= if unit.close >= SETTLES { unit.kit.round * NEAR } else { THERE } {
+    } else if far >= if unit.close >= SETTLES { unit.kit.radius * NEAR } else { THERE } {
         -- Somebody pushed it: back it goes, once it is worth a walk.
         unit.going = true
     } else if unit.at != unit.was {

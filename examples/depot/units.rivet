@@ -30,8 +30,7 @@ pub enum Order {
     Stop
 }
 
--- An order as it was given, shared by everybody it was given to. The first who gets to it works out the
--- marches for all of them.
+-- An order as it was given, shared by everybody it was given to.
 pub struct Task {
     order: Order
     units: [Unit]
@@ -40,11 +39,12 @@ pub struct Task {
     looked: int = 0         -- the step in which the way to a prey that moves was last worked out
 }
 
--- The way for all of one kind, and the places at its end that nobody took yet, the farthest first.
+-- The way for all of one kind, and the places at its end that nobody took yet, the farthest first. Whoever takes a
+-- place takes it out of the march, so a march is walked once: the way back needs a new one.
 pub struct March {
     ways: Ways
     goal: Vector3
-    free: [Vector3]
+    places_left: [Vector3]
     count: int
     pace: number = math.huge -- studs a second at most: cars sent along with men don't leave them behind
     prey: Unit? = nil       -- whom it chases, instead of going to places
@@ -53,7 +53,7 @@ pub struct March {
 
 -- What a kind of unit is like. A new kind is a line in `Kind` and one of these.
 pub struct Kit {
-    round: number           -- studs from its middle to where the next may stand
+    radius: number          -- studs from its middle to where the next may stand
     pace: number            -- studs a second
     weight: number          -- how hard it is to push aside
     health: int
@@ -62,9 +62,9 @@ pub struct Kit {
     reload: int             -- steps from a shot to the next
 }
 
-let RIFLEMAN = Kit(round: 2, pace: 14, weight: 1, health: 100, range: 56, damage: 4, reload: 12)
-let GUNNERS = Kit(round: 2.4, pace: 11, weight: 1.5, health: 140, range: 72, damage: 2, reload: 3)
-let CAR = Kit(round: 5, pace: 26, weight: 12, health: 1500, range: 64, damage: 25, reload: 25)
+let RIFLEMAN = Kit(radius: 2, pace: 14, weight: 1, health: 100, range: 56, damage: 4, reload: 12)
+let GUNNERS = Kit(radius: 2.4, pace: 11, weight: 1.5, health: 140, range: 72, damage: 2, reload: 3)
+let CAR = Kit(radius: 5, pace: 26, weight: 12, health: 1500, range: 64, damage: 25, reload: 25)
 
 -- In the order they stand at the end of a march, from the front.
 pub enum Kind {
