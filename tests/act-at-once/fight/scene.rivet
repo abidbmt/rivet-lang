@@ -1,5 +1,7 @@
-use fight.{Fighter, arena, screen, clip_of, pace}
-use world.{Part, Script, Seen, Fact, parts, now, there, seen, mine, others}
+use rivet.act.{Screen, screen_of}
+use fight.{Fighter, Near, Own, Kept, Hands, Sound, arena, screen, rules, clip_of, pace}
+use world.{Part, Script, Seen, Fact, Eyes, eyes, parts, now}
+use wire.{Wire, connect}
 
 -- A scene: each player has a script, everybody starts anew, and the server's word on every step is
 -- written down. Step 0 comes a while after the start, when every client's clock has settled.
@@ -109,24 +111,16 @@ fn write_down(tick: int) {
 
 arena.before = write_down
 
-client var backs_before = 0
+type Watched = Screen[Near, Own, Kept, Hands, Sound]
 
-client remote fn learn(parts: [Part]) {
-    for part in parts {
-        there[part.name] = part
-    }
-
-    seen = Seen()
-    backs_before = screen.backs
-}
-
-client {
+-- A player's hands follow their script.
+fn follow(eyes: Eyes, screen: Watched) {
     screen.rules.careful = true
 
     screen.read = |tick| {
-        mine = tick
-        others = screen.view
-        let part = there[Players.LocalPlayer!.Name] ?? return
+        eyes.mine = tick
+        eyes.others = screen.view
+        let part = eyes.there[eyes.name] ?? return
         let step = tick - part.base
 
         for at in part.script.attack {
@@ -151,18 +145,9 @@ client {
     }
 }
 
-client remote fn ask_seen() {
-    let all = seen
-    var from = 1
-
-    while from <= all.poses.len() {
-        tell_seen(Seen(poses: all.poses[from..math.min(from + 199, all.poses.len())]))
-        from += 200
-    }
-
-    let facts: [Fact] = []
-
-    for f in screen.things() {
+-- What a screen knows of each fighter now.
+fn facts_of(screen: Watched) -> [Fact] {
+    screen.things().map(|f| {
         var left = -1.0
 
         if let own = f.own_part {
@@ -173,7 +158,7 @@ client remote fn ask_seen() {
             }
         }
 
-        facts.push(Fact(
+        Fact(
             of: f.id,
             health: f.near.health,
             pace: pace(f),
@@ -182,11 +167,32 @@ client remote fn ask_seen() {
             stacks: f.near.slow?.stacks ?? 0,
             burns: f.near.burn != nil,
             ward: f.near.ward != nil,
-        ))
+        )
+    })
+}
+
+client var backs_before = 0
+
+client remote fn learn(parts: [Part]) {
+    eyes.learn(parts)
+    backs_before = screen.backs
+}
+
+client {
+    follow(eyes, screen)
+}
+
+client remote fn ask_seen() {
+    let all = eyes.seen
+    var from = 1
+
+    while from <= all.poses.len() {
+        tell_seen(Seen(poses: all.poses[from..math.min(from + 199, all.poses.len())]))
+        from += 200
     }
 
-    tell_seen(Seen(facts: facts, noises: all.noises, backs: screen.backs - backs_before, again: screen.again))
-    seen = Seen()
+    tell_seen(Seen(facts: facts_of(screen), noises: all.noises, backs: screen.backs - backs_before, again: screen.again))
+    eyes.seen = Seen()
 }
 
 @limit(per_second: 200)
@@ -209,6 +215,73 @@ server remote fn tell_seen(player: Player, part: Seen) {
     whole.again += part.again
 }
 
+-- On a real server no player's program runs, so each player's screen runs here, over a network of its
+-- own: the same steps, as fast as they go. Its luck is fixed: a test says what a screen showed at an
+-- exact step, which no longer holds where the message for just that step is lost and sent again.
+pub let REAL = game.PlaceId != 1
+let NETWORK = Wire(ping: 0.15, loss: 2, random: Random.new(2))
+
+struct Rig {
+    player: Player
+    eyes: Eyes
+    screen: Watched
+    backs: int = 0
+}
+
+let rigs: [Rig] = []
+
+fn rig_up() {
+    -- The steps are this file's to run, not the clock's.
+    arena.time = -1e9
+
+    for player in Players.playing {
+        if rigs.find(|rig| rig.player == player) != nil {
+            continue
+        }
+
+        let eyes = Eyes(name: player.Name)
+
+        let screen = screen_of(rules(|f| eyes.place(f)), player, |sound| {
+            match sound {
+                Whoosh(of) => eyes.play("whoosh", of)
+                Thud(of) => eyes.play("thud", of)
+                Clang(of) => eyes.play("clang", of)
+            }
+        })
+
+        follow(eyes, screen)
+        connect(NETWORK, arena, screen)
+        rigs.push(Rig(player: player, eyes: eyes, screen: screen))
+    }
+}
+
+fn settle() {
+    if rigs.len() == 0 {
+        rig_up()
+
+        for _ in 1..240 {
+            turn_all()
+        }
+    }
+}
+
+-- One step of every side, a frame on each screen.
+fn turn_all() {
+    let time = NETWORK.now
+
+    for rig in rigs {
+        rig.screen.frame(1 / 60)
+
+        for f in rig.screen.things() {
+            rig.eyes.pose(f.id, clip_of(f), f.near.since.age(), f.near.since.clock?.tick ?? 0)
+        }
+    }
+
+    NETWORK.deliver(time + 1 / 120)
+    arena.turn()
+    NETWORK.deliver(time + 1 / 60)
+}
+
 pub fn fighter(name: string) -> Fighter {
     for f in arena.at.things() {
         if f.player?.Name == name {
@@ -221,6 +294,10 @@ pub fn fighter(name: string) -> Fighter {
 
 -- Starts a scene with a script for each player there.
 pub fn play_scene(scripts: [string: Script], cues: (fn(int))? = nil) -> Scene {
+    if REAL {
+        settle()
+    }
+
     scene = Scene(base: arena.at.tick + WARM)
     cue = cues
     let list: [Part] = []
@@ -237,20 +314,61 @@ pub fn play_scene(scripts: [string: Script], cues: (fn(int))? = nil) -> Scene {
         list.push(part)
     }
 
-    learn.all(list)
+    if REAL {
+        for rig in rigs {
+            rig.eyes.learn(list)
+            rig.backs = rig.screen.backs
+        }
+    } else {
+        learn.all(list)
+    }
+
     await go(scene, 0)
     scene
 }
 
 -- Runs a scene until its step `till`.
 pub fn go(scene: Scene, till: int) {
+    if REAL {
+        rig_up()
+    }
+
     while scene.last() < till {
-        await task.wait(1 / 60)
+        if not REAL {
+            await task.wait(1 / 60)
+            continue
+        }
+
+        turn_all()
+
+        if arena.at.tick % 200 == 0 {
+            await task.wait()
+        }
+    }
+
+    -- The casts a test asks for next count by the clock: five a second at most.
+    if REAL {
+        await task.wait(0.21)
     }
 }
 
 -- What a player's screen showed in this scene.
 pub fn screen_seen(player: Player) -> Seen {
+    if REAL {
+        let rig = rigs.find(|rig| rig.player == player) ?? error("{player.Name} has no screen")
+
+        for _ in 1..72 {
+            turn_all()
+        }
+
+        let seen = rig.eyes.seen
+        seen.facts = facts_of(rig.screen)
+        seen.backs = rig.screen.backs - rig.backs
+        seen.again = rig.screen.again
+        rig.eyes.seen = Seen()
+        return seen
+    }
+
     let report = Seen()
     reports[player.Name] = report
     ask_seen(player)
@@ -260,6 +378,10 @@ pub fn screen_seen(player: Player) -> Seen {
 
 -- How many steps ago what a player's screen shows happened.
 pub fn lag_of(player: Player) -> int {
+    if REAL {
+        settle()
+    }
+
     arena.at.tick - (arena.viewer_of(player)?.now?.view ?? arena.at.tick)
 }
 

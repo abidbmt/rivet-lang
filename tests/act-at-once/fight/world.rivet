@@ -89,21 +89,48 @@ pub struct Seen {
     again: int = 0
 }
 
-pub client let there: [string: Part] = [:]
-pub client var seen = Seen()
-pub client var mine = 0
-pub client var others = 0
+-- What one player's machine holds of the scene: the scripts, its own step, the server's step it shows
+-- the others at, and what it showed.
+pub struct Eyes {
+    name: string
+    there: [string: Part] = [:]
+    seen: Seen = Seen()
+    mine: int = 0
+    others: int = 0
 
--- This side's own player stands where their step says, the others where the screen shows them.
+    -- This side's own player stands where their step says, the others where the screen shows them.
+    fn place(self, f: Fighter) -> CFrame? {
+        let name = f.player?.Name ?? ""
+        spot_at(self.there[name], if name == self.name { self.mine } else { self.others })
+    }
+
+    fn pose(self, of: int, clip: string, age: number, tick: int) {
+        self.seen.poses.push(Pose(of: of, clip: clip, age: age, tick: tick, told: self.others))
+    }
+
+    fn play(self, what: string, of: int) {
+        self.seen.noises.push(Noise(what: what, of: of, tick: self.mine))
+    }
+
+    fn learn(self, parts: [Part]) {
+        for part in parts {
+            self.there[part.name] = part
+        }
+
+        self.seen = Seen()
+    }
+}
+
+pub client let eyes = Eyes(name: Players.LocalPlayer!.Name)
+
 pub client fn place_seen(f: Fighter) -> CFrame? {
-    let player = f.player ?? return nil
-    spot_at(there[player.Name], if player == Players.LocalPlayer { mine } else { others })
+    eyes.place(f)
 }
 
 pub client fn pose(of: int, clip: string, age: number, tick: int) {
-    seen.poses.push(Pose(of: of, clip: clip, age: age, tick: tick, told: others))
+    eyes.pose(of, clip, age, tick)
 }
 
 pub client fn play(what: string, of: int) {
-    seen.noises.push(Noise(what: what, of: of, tick: mine))
+    eyes.play(what, of)
 }

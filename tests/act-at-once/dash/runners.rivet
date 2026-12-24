@@ -1,0 +1,214 @@
+use rivet.act.{host, screen_of, Packet, Press, Rules, Since, Step, Thing}
+
+let DASH = 0.25
+let STUN = 0.8
+let STILL = 0.05
+let TOUCH = 5
+
+pub enum Doing {
+    Ready
+    Dash(bumped: [int])
+    Stunned
+}
+
+-- What every player near is told.
+pub struct Near {
+    doing: Doing = .Ready
+    since: Since = Since()
+    lives: int = 3
+}
+
+-- What its own player is told too.
+pub struct Own {
+    dashes: int = 3
+    filling: Since = Since()
+}
+
+-- What the server keeps to itself.
+pub struct Kept {
+    healed_at: number = -100
+}
+
+pub struct Hands {
+    dash: Press = Press(keep: 0.3)
+    brake: bool = false
+}
+
+pub enum Sound {
+    Swish(of: int)
+    Bump(of: int)
+}
+
+pub type Runner = Thing[Near, Own, Kept, Hands]
+type Now = Step[Near, Own, Kept, Hands, Sound]
+
+fn go(runner: Runner, to: Doing) {
+    runner.near.doing = to
+    runner.near.since.start()
+}
+
+fn step(runner: Runner, at: Now) {
+    fill(runner)
+
+    if runner.near.since.frozen() {
+        return
+    }
+
+    match runner.near.doing {
+        Ready => {
+            if runner.own().dashes > 0 and not runner.hands.brake and runner.hands.dash.take() {
+                runner.own().dashes -= 1
+                go(runner, .Dash([]))
+                at.tell(.Swish(runner.id))
+            }
+        }
+        Dash(bumped) => {
+            bump(runner, at, bumped)
+
+            if runner.near.since.age() >= DASH {
+                go(runner, .Ready)
+            }
+        }
+        Stunned => {
+            if runner.near.since.age() >= STUN {
+                go(runner, .Ready)
+            }
+        }
+    }
+}
+
+-- A dash comes back every two seconds, up to three.
+fn fill(runner: Runner) {
+    let own = runner.own()
+
+    if own.dashes >= 3 {
+        own.filling.start()
+    } else if own.filling.beat(2) {
+        own.dashes += 1
+    }
+}
+
+-- Each runner once a dash, where the dasher saw them.
+fn bump(runner: Runner, at: Now, bumped: [int]) {
+    let here = at.place(runner) ?? return
+
+    for other in at.things() {
+        let there = at.place(other) ?? continue
+
+        if other.id == runner.id or bumped.contains(other.id) or (there.Position - here.Position).Magnitude > TOUCH {
+            continue
+        }
+
+        if at.seen(other).near.doing == .Stunned {
+            continue
+        }
+
+        bumped.push(other.id)
+        at.tell(.Bump(other.id))
+        runner.near.since.freeze(STILL)
+
+        if at.server {
+            other.near.lives = math.max(other.near.lives - 1, 0)
+            other.near.since.freeze(STILL)
+            go(other, .Stunned)
+        }
+    }
+}
+
+fn place(runner: Runner) -> CFrame? {
+    runner.player?.Character?.HumanoidRootPart?.CFrame
+}
+
+fn rules() -> Rules[Near, Own, Kept, Hands, Sound] {
+    Rules(
+        near: Near(),
+        own: Own(),
+        kept: Kept(),
+        hands: Hands(),
+        step: step,
+        place: place,
+        reach: 200,
+    )
+}
+
+pub client let screen = screen_of(rules(), Players.LocalPlayer!, |sound| {
+    match sound {
+        Swish(of) => print("swish {of}")
+        Bump(of) => print("bump {of}")
+    }
+})
+
+client remote fn show(packet: Packet, near: [Near], own: [Own], heard: [Sound]) {
+    screen.hear(packet, near, own, heard)
+}
+
+pub let runners = host(rules(), |player, packet, near, own, heard| show(player, packet, near, own, heard))
+
+runners.run()
+
+on Players.entered |player, stay| {
+    let runner = runners.add(player)
+
+    on stay.ended {
+        runners.remove(runner)
+    }
+}
+
+@limit(per_second: 2)
+pub server remote fn heal(player: Player) {
+    for runner in runners.of(player) {
+        if runner.near.lives < 3 and runners.now() - runner.kept().healed_at >= 10 {
+            runner.kept().healed_at = runners.now()
+            runner.near.lives += 1
+        }
+    }
+}
+
+client input struct Keys {
+    @keys(.Q, .ButtonX, touch: "Dash")
+    dash: bool
+
+    @keys(.LeftShift, .ButtonL2, touch: "Brake")
+    brake: bool
+
+    @keys(.H, .ButtonY, touch: "Heal")
+    heal: bool
+}
+
+fn pace(runner: Runner) -> number {
+    match runner.near.doing {
+        Ready => 16
+        Dash(_) => 70
+        Stunned => 0
+    }
+}
+
+client {
+    screen.run()
+
+    on Keys.dash.Pressed {
+        screen.hands.dash.press()
+    }
+
+    on Keys.brake.StateChanged |held| {
+        screen.hands.brake = held
+    }
+
+    on Keys.heal.Pressed {
+        heal()
+    }
+
+    on RunService.PreRender {
+        for runner in screen.things() {
+            let body = runner.player?.Character ?? continue
+            let since = runner.near.since.age()
+            body.Humanoid.HipHeight = if runner.near.doing == .Stunned { 2 - math.min(since * 5, 1) } else { 2 }
+        }
+
+        if let runner = screen.own() {
+            if let body = runner.player?.Character {
+                body.Humanoid.WalkSpeed = pace(runner)
+            }
+        }
+    }
+}

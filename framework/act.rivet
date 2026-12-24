@@ -294,9 +294,16 @@ fn remember_near[N, O](track: Track[N, O], tick: int, near: N) {
 -- Any plain value: copied, compared, and its clocks found
 ------------------------------------------------------------------------
 
+-- What a struct, a list, a map or a case holds. Roblox's own values are one piece, also in `rivet test`,
+-- where some are tables, and so is a player who joined.
+fn fields_of(value: any) -> [string: any]? {
+    let fields = value as? [string: any] ?? return nil
+    if value is CFrame or value is Color3 or fields["UserId"] != nil { nil } else { fields }
+}
+
 -- A case that holds nothing is one frozen table for the whole program, and stays that one.
 fn copied(value: any) -> any {
-    let from = value as? [string: any] ?? return value
+    let from = fields_of(value) ?? return value
 
     if table.isfrozen(from) {
         return value
@@ -334,8 +341,8 @@ fn differs(a: any, b: any) -> string? {
         return if math.abs(x - y) <= 1e-6 * math.max(1, math.abs(x)) or x != x and y != y { nil } else { "" }
     }
 
-    let x = a as? [string: any] ?? return ""
-    let y = b as? [string: any] ?? return ""
+    let x = fields_of(a) ?? return ""
+    let y = fields_of(b) ?? return ""
 
     for (key, item) in x {
         if key != "clock" {
@@ -356,7 +363,7 @@ fn differs(a: any, b: any) -> string? {
 
 -- Gives each `Since` in a value the clock it runs on; one just made begins now.
 fn wind(value: any, clock: Clock, tick: int) {
-    let fields = value as? [string: any] ?? return
+    let fields = fields_of(value) ?? return
 
     if fields["thaws"] != nil and fields["froze"] != nil {
         let since: Since = value
@@ -396,13 +403,13 @@ struct Sample {
 }
 
 fn is_press(value: any) -> bool {
-    let fields = value as? [string: any] ?? return false
+    let fields = fields_of(value) ?? return false
     fields["keep"] != nil and fields["heard"] != nil
 }
 
 fn layout_of(hands: any) -> Layout {
     let layout = Layout()
-    let fields = hands as? [string: any] ?? [:]
+    let fields = fields_of(hands) ?? [:]
     let names: [string] = []
 
     for (name, _) in fields {
@@ -431,7 +438,7 @@ fn layout_of(hands: any) -> Layout {
 }
 
 fn presses_of(hands: any, layout: Layout) -> [Press] {
-    let fields = hands as? [string: any] ?? [:]
+    let fields = fields_of(hands) ?? [:]
 
     layout.presses.map(|name| {
         let press: Press = fields[name]
@@ -447,7 +454,7 @@ fn as_sent(value: number) -> number {
 }
 
 fn sample_of(hands: any, layout: Layout, view: int) -> Sample {
-    let fields = hands as? [string: any] ?? [:]
+    let fields = fields_of(hands) ?? [:]
 
     Sample(
         view: view,
@@ -467,7 +474,7 @@ fn same_hands(a: Sample, b: Sample) -> bool {
 
 -- Puts the hands of a step on a thing. With none, they hold nothing.
 fn wear(hands: any, presses: [Press], layout: Layout, sample: Sample?, tick: int) {
-    let fields = hands as? [string: any] ?? return
+    let fields = fields_of(hands) ?? return
 
     if let sample = sample {
         for (i, press) in presses.enumerate() {
@@ -524,6 +531,17 @@ fn held_of(presses: [Press]) -> [int] {
     }
 
     held
+}
+
+-- Whether the presses are still as `held_of` gave them.
+fn holds(presses: [Press], held: [int]) -> bool {
+    for (i, press) in presses.enumerate() {
+        if press.at != held[i * 2 - 1] or press.heard != held[i * 2] {
+            return false
+        }
+    }
+
+    true
 }
 
 fn hold_again(presses: [Press], held: [int]) {
@@ -702,7 +720,7 @@ pub struct Host[N, O, K, H, E] {
     rules: Rules[N, O, K, H, E]
     show: fn(Player, Packet, [N], [O], [E])
     newest: (fn(Player, Packet, [N], [O]))?
-    beat: fn(Player, string, Packet)
+    beat: fn(Player, string, int, int, int)
     at: Step[N, O, K, H, E]
     clock: Clock
     layout: Layout
@@ -711,6 +729,7 @@ pub struct Host[N, O, K, H, E] {
     before: (fn(int))? = nil
 
     viewers: [Viewer[N, O, E]] = []
+    by_user: [int: Viewer[N, O, E]] = [:]
     time: number = 0
     next_id: int = 1
 
@@ -799,17 +818,20 @@ pub struct Host[N, O, K, H, E] {
 
     fn viewer_of(self, player: Player?) -> Viewer[N, O, E]? {
         let who = player ?? return nil
-        self.viewers.find(|viewer| viewer.player == who)
+        self.by_user[who.UserId]
     }
 
     fn join(self, player: Player) {
         if self.viewer_of(player) == nil {
-            self.viewers.push(Viewer(player: player))
+            let viewer: Viewer[N, O, E] = Viewer(player: player)
+            self.viewers.push(viewer)
+            self.by_user[player.UserId] = viewer
         }
     }
 
     fn leave(self, player: Player) {
         self.viewers = self.viewers.filter(|viewer| viewer.player != player)
+        self.by_user.remove(player.UserId)
     }
 
     -- A player's hands, as their client sent them.
@@ -874,27 +896,17 @@ pub struct Host[N, O, K, H, E] {
             }
         }
 
-        for thing in at.all {
-            if thing.gone or thing.made == at.tick {
-                continue
-            }
+        let all = at.all
+        var next = 1
 
-            at.me = thing
-            at.view = at.tick - 1
-
-            if let viewer = self.viewer_of(thing.player) {
-                wear(thing.hands, thing.presses, self.layout, viewer.now, at.tick)
-
-                if let sample = viewer.now {
-                    at.view = math.clamp(sample.view, at.tick - BACK + 2, at.tick - 1)
-                }
-            } else {
-                for press in thing.presses {
-                    hear_press(press, press.count, at.tick)
+        -- An error in one thing's step ends that `spawn`, and another goes on with the things after it.
+        while next <= all.len() {
+            spawn {
+                while next <= all.len() {
+                    next += 1
+                    self.step_one(all[next - 1])
                 }
             }
-
-            self.rules.step(thing, at)
         }
 
         at.me = nil
@@ -906,6 +918,31 @@ pub struct Host[N, O, K, H, E] {
         }
     }
 
+    fn step_one(self, thing: Thing[N, O, K, H]) {
+        let at = self.at
+
+        if thing.gone or thing.made == at.tick {
+            return
+        }
+
+        at.me = thing
+        at.view = at.tick - 1
+
+        if let viewer = self.viewer_of(thing.player) {
+            wear(thing.hands, thing.presses, self.layout, viewer.now, at.tick)
+
+            if let sample = viewer.now {
+                at.view = math.clamp(sample.view, at.tick - BACK + 2, at.tick - 1)
+            }
+        } else {
+            for press in thing.presses {
+                hear_press(press, press.count, at.tick)
+            }
+        }
+
+        self.rules.step(thing, at)
+    }
+
     -- What changed in this step, for each player who knows the thing.
     fn collect(self) {
         let tick = self.at.tick
@@ -914,8 +951,7 @@ pub struct Host[N, O, K, H, E] {
             let track = thing.track
             let near = differs(thing.near, track.near) != nil
             let own = differs(thing.own_part, track.own) != nil
-            let held = held_of(thing.presses)
-            let hands = thing.player != nil and differs(held, track.held) != nil
+            let hands = not holds(thing.presses, track.held)
 
             if near {
                 wind(thing.near, self.clock, tick)
@@ -928,7 +964,10 @@ pub struct Host[N, O, K, H, E] {
                 track.own = copy_if(thing.own_part)
             }
 
-            track.held = held
+            if hands {
+                track.held = held_of(thing.presses)
+            }
+
             let changed = near or own
 
             if changed {
@@ -952,6 +991,10 @@ pub struct Host[N, O, K, H, E] {
                 track.steady = false
                 track.streak = 0
                 settled = true
+            }
+
+            if not (near or own or hands or settled or track.steady and tick % 2 == 0) {
+                continue
             }
 
             for viewer in self.viewers {
@@ -998,13 +1041,8 @@ pub struct Host[N, O, K, H, E] {
 
         viewer.fresh = false
         let tick = self.at.tick % BACK
-        var here: CFrame? = nil
-
-        for thing in self.at.all {
-            if thing.player == viewer.player {
-                here = here ?? thing.track.places[tick]
-            }
-        }
+        let own = self.at.all.find(|thing| thing.player == viewer.player)
+        let here = own?.track.places[tick]?.Position
 
         for thing in self.at.all {
             let theirs = thing.player == viewer.player
@@ -1014,7 +1052,7 @@ pub struct Host[N, O, K, H, E] {
             if reach > 0 and not theirs {
                 if let from = here {
                     if let there = thing.track.places[tick] {
-                        near = (there.Position - from.Position).Magnitude <= (if known { reach * 1.1 } else { reach })
+                        near = (there.Position - from).Magnitude <= (if known { reach * 1.1 } else { reach })
                     }
                 }
             }
@@ -1078,7 +1116,7 @@ pub struct Host[N, O, K, H, E] {
             viewer.steady_near = []
             viewer.steady_own = []
         } else if not news {
-            self.beat(viewer.player, self.rules.name, Packet(tick: tick, count: viewer.count, margin: viewer.margin))
+            self.beat(viewer.player, self.rules.name, tick, viewer.count, viewer.margin)
             viewer.margin = 127
         }
     }
@@ -1143,16 +1181,16 @@ fn take_sample[N, O, E](viewer: Viewer[N, O, E], tick: int) {
     }
 }
 
-client var beats: [string: fn(Packet)] = [:]
+client var beats: [string: fn(int, int, int)] = [:]
 
-client fn hear_beats(name: string, hear: fn(Packet)) {
+client fn hear_beats(name: string, hear: fn(int, int, int)) {
     beats[name] = hear
 }
 
 @latest
-client remote fn act_beat(name: string, packet: Packet) {
+client remote fn act_beat(name: string, tick: int, count: int, margin: int) {
     if let hear = beats[name] {
-        hear(packet)
+        hear(tick, count, margin)
     }
 }
 
@@ -1170,7 +1208,7 @@ pub fn host[N, O, K, H, E](
         rules: rules,
         show: show,
         newest: newest,
-        beat: |player, name, packet| act_beat(player, name, packet),
+        beat: |player, name, tick, count, margin| act_beat(player, name, tick, count, margin),
         at: at,
         clock: Clock(),
         layout: layout_of(rules.hands),
@@ -1248,7 +1286,7 @@ pub struct Screen[N, O, K, H, E] {
 
     -- Runs it on Roblox: each frame, before it is drawn.
     fn run(self) until life {
-        hear_beats(self.rules.name, |packet| self.beat(packet))
+        hear_beats(self.rules.name, |tick, count, margin| self.beat(tick, count, margin))
 
         spawn until life {
             let wire = await ReplicatedStorage.WaitForChild("Hands of {self.rules.name}") as? UnreliableRemoteEvent ?? return
@@ -1274,7 +1312,7 @@ pub struct Screen[N, O, K, H, E] {
             }
         }
 
-        self.beat(packet)
+        self.beat(packet.tick, packet.count, packet.margin)
 
         for (i, what) in heard.enumerate() {
             self.hear_event(what, packet.from[i], packet.tick)
@@ -1288,23 +1326,23 @@ pub struct Screen[N, O, K, H, E] {
         }
 
         self.take(packet, near, own)
-        self.beat(packet)
+        self.beat(packet.tick, packet.count, packet.margin)
     }
 
     -- How far the server is. Once every message sent before it is here, this side knows all there is
     -- to know of that step.
-    fn beat(self, packet: Packet) {
+    fn beat(self, tick: int, count: int, margin: int) {
         if self.view == 0 {
             return
         }
 
-        if packet.margin < 127 {
-            self.keep_ahead(packet.margin)
+        if margin < 127 {
+            self.keep_ahead(margin)
         }
 
-        if packet.count == self.count and packet.tick >= self.view {
-            self.view = packet.tick
-            self.settle = math.max(self.settle, packet.tick)
+        if count == self.count and tick >= self.view {
+            self.view = tick
+            self.settle = math.max(self.settle, tick)
         }
     }
 

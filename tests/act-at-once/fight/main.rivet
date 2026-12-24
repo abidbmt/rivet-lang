@@ -1,6 +1,7 @@
 use fight.{chill, ignite, cast_shield, cast_ward}
+use cost.{measure}
 use world.{Script, Spot, Span, Seen}
-use scene.{play_scene, go, screen_seen, count_of, near, fighter, lag_of, wrong_poses, first_shown}
+use scene.{REAL, play_scene, go, screen_seen, count_of, near, fighter, lag_of, wrong_poses, first_shown}
 
 -- Every line of the checklist of the sword fight, played by players whose own clients run it.
 struct Three {
@@ -958,4 +959,14 @@ test("W3. a burn passes a ward by") {
     cast_ward(all.ana, id("Ana"))
     await go(waits, 500)
     expect(waits.health("Ana") == 82)
+}
+
+test("what 200 fighters cost") {
+    let players: [Player] = []
+
+    for i in 1.. (if REAL { 200 } else { 20 }) {
+        players.push(await join("P{i}"))
+    }
+
+    await measure(players)
 }

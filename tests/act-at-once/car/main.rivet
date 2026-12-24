@@ -1,0 +1,118 @@
+use rivet.act.{host, screen_of}
+use car.{rules}
+use drawn.{Drawn}
+use meter.{Meter, part}
+use rigid.{Body}
+use road.{build, ray_on}
+use spec.{STEP, SECTIONS, SHOVES, keys_at, parked_at}
+use wire.{Wire, connect}
+
+struct Driving {
+    drive: int
+    hard: number
+}
+
+-- The trial's drive: the server steps half a step after the driver, whose rays are off by up to 2
+-- thousandths of a stud.
+fn trial(player: Player, ping: number, loss: number, sections: [int]) -> Meter {
+    let road = build()
+    let meter = Meter()
+    let drawn = Drawn()
+    let wire = Wire(ping: ping, jitter: 0.02, loss: loss)
+    let server = host(rules(ray_on(road)), |_, _, _, _, _| {}, |_, _, _, _| {})
+    var off = 0.0
+    let theirs = rules(ray_on(road, off: 0.002))
+    let close = theirs.close!
+
+    theirs.close = |mine, told| {
+        off = if mine.section == told.section { (mine.car.at.Position - told.car.at.Position).Magnitude } else { 0 }
+        close(mine, told)
+    }
+
+    let screen = screen_of(theirs, player, |_| {})
+    connect(wire, server, screen)
+    let car = server.add(player)
+    var size = -1.0
+
+    screen.moved = |driven, before| {
+        if driven.near.section == before.section {
+            drawn.moved(driven, before.car.at)
+            size = (driven.near.car.at.Position - before.car.at.Position).Magnitude
+        } else {
+            drawn.cut()
+        }
+    }
+
+    var now = 0.0
+    var frames = 0
+    var cost = 0.0
+
+    for section in sections {
+        let it = SECTIONS[section]
+        car.near.section = section
+        car.near.car = Body(at: it.start)
+        car.near.parked = Body(at: parked_at(section))
+        var time = 0.0
+
+        while time < it.length {
+            wire.deliver(now)
+            let there = screen.own()?.near.section == section
+            let (throttle, steer) = if there { keys_at(section, time) } else { (0, 0) }
+            screen.hands.throttle = throttle
+            screen.hands.steer = steer
+            size = -1
+            let began = os.clock()
+            screen.frame(STEP)
+            let took = os.clock() - began
+
+            if let driven = screen.own() {
+                drawn.frame(driven, screen.at.tick)
+
+                if there {
+                    if size >= 0 and time > 1.2 {
+                        meter.fix(it.kind, size, off, took * 1000)
+                    }
+
+                    meter.frame(section, it.kind, time, drawn.at, driven.near.car.velocity, throttle)
+
+                    if section == 6 {
+                        for shove in SHOVES {
+                            if time < shove.time and time + STEP >= shove.time {
+                                car.near.car.velocity += shove.velocity
+                                car.near.car.spin += shove.spin
+                            }
+                        }
+                    }
+
+                    time += STEP
+                }
+            }
+
+            now += STEP / 2
+            wire.deliver(now)
+            let turned = os.clock()
+            server.turn()
+            cost += os.clock() - turned
+            now += STEP / 2
+            frames += 1
+
+            if frames % 200 == 0 {
+                await task.wait()
+            }
+        }
+    }
+
+    road.Destroy()
+    print("ping {ping * 1000} ms, {loss}% lost: ahead by {screen.at.tick - server.at.tick} steps, went back {screen.backs} times, server {math.round(cost / frames * 1e6)} us a step")
+    meter.report()
+    meter
+}
+
+test("the car at 100 ms") {
+    let meter = await trial(await join("Ana"), 0.1, 0, [1, 2, 3, 4, 5, 6])
+    let drive = meter.kinds["drive"]!
+    let shove = meter.kinds["shove"]!
+    expect(part(drive.jumps, 1) <= 0.0805)
+    expect(shove.offs.filter(|off| off > 0.5).len() / 30 <= 0.0701)
+    expect(shove.fixes >= 3)
+}

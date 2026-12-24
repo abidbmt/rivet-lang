@@ -333,7 +333,7 @@ pub server fn ignite(f: Fighter) {
     }
 }
 
-fn rules(place: fn(Fighter) -> CFrame?) -> Rules[Near, Own, Kept, Hands, Sound] {
+pub fn rules(place: fn(Fighter) -> CFrame?) -> Rules[Near, Own, Kept, Hands, Sound] {
     Rules(near: Near(), own: Own(), kept: Kept(), hands: Hands(), step: step, place: place)
 }
 

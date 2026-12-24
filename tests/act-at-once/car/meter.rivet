@@ -1,0 +1,87 @@
+use spec.{STEP}
+
+-- What was drawn, frame by frame, and each time the driver's car was put right.
+pub struct Kind {
+    frames: int = 0
+    jumps: [number] = []
+    hard: [number] = []
+    fixes: int = 0
+    sizes: [number] = []
+    offs: [number] = []
+    replays: [number] = []
+}
+
+pub struct Meter {
+    kinds: [string: Kind] = ["drive": Kind(), "crash": Kind(), "shove": Kind()]
+    section: int = 0
+    last: CFrame = CFrame()
+    velocity: Vector3 = Vector3.zero
+    since: int = 0
+    moved: bool = true
+    answers: [int] = []
+
+    fn frame(self, section: int, kind: string, time: number, at: CFrame, velocity: Vector3, throttle: number) {
+        if section != self.section {
+            self.section = section
+            self.since = 0
+            self.moved = false
+        } else if time > 1.2 {
+            let k = self.kinds[kind] ?? error("no kind {kind}")
+            let way = at.Position - self.last.Position
+            let jump = (way - (velocity + self.velocity) / 2 * STEP).Magnitude
+            k.frames += 1
+
+            -- A landing or a crash changes the speed within one step: kept apart.
+            if (velocity - self.velocity).Magnitude > 8 {
+                k.hard.push(jump)
+            } else {
+                k.jumps.push(jump)
+            }
+
+            if throttle > 0 and not self.moved {
+                self.since += 1
+
+                if way.Dot(at.LookVector) > 0.008 {
+                    self.moved = true
+                    self.answers.push(self.since)
+                }
+            }
+        }
+
+        self.last = at
+        self.velocity = velocity
+    }
+
+    fn fix(self, kind: string, size: number, off: number, replay: number) {
+        let k = self.kinds[kind] ?? error("no kind {kind}")
+        k.fixes += 1
+        k.sizes.push(size)
+        k.offs.push(off)
+        k.replays.push(replay)
+    }
+
+    fn report(self) {
+        for name in ["drive", "crash", "shove"] {
+            let k = self.kinds[name] ?? continue
+            let far = k.offs.filter(|off| off > 0.5).len() / 30
+            print("{name}: jump p99 {part(k.jumps, 0.99)} most {part(k.jumps, 1)}, at impacts {part(k.hard, 1)}; put right {k.fixes} times in {math.round(k.frames * STEP)} s, by {part(k.sizes, 1)} at most, apart {part(k.offs, 1)} at most, over half a stud for {thousandths(far)} s; replay {part(k.replays, 1)} ms at most")
+        }
+
+        print("key to movement: {self.answers} frames")
+    }
+}
+
+fn thousandths(value: number) -> number {
+    math.round(value * 1000) / 1000
+}
+
+-- The value so far up the list, 1 for the most.
+pub fn part(list: [number], up: number) -> number {
+    if list.len() == 0 {
+        return 0
+    }
+
+    let sorted = list.copy()
+    sorted.sort(|a, b| a < b)
+    thousandths(sorted[math.max(1, math.ceil(sorted.len() * up))])
+}

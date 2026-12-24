@@ -1,0 +1,320 @@
+use road.{Cast}
+
+use spec.{
+    STEP, GRAVITY, SIZE, MASS, BODY_FRICTION, TRAVEL, REACH, MOUNTS, SPRING, DAMPING, GRIP, PEAK, SLIDE, LIFT, POWER,
+        TOP, BRAKE, STEER_SLOW, STEER_FAST, STEER_RATE,
+}
+
+-- Two cars as numbers: wheels as rays, springs and tyres, and corners against the world and each other.
+pub struct Body {
+    at: CFrame = CFrame()
+    velocity: Vector3 = Vector3.zero
+    spin: Vector3 = Vector3.zero
+    steer: number = 0
+    still: bool = false
+}
+
+struct Contact {
+    a: Body
+    b: Body?
+    arm_a: Vector3
+    arm_b: Vector3
+    normal: Vector3
+    depth: number
+    push: number = 0
+    rub: Vector3 = Vector3.zero
+    heft: number
+}
+
+let HALF = SIZE / 2
+let EASE = 1 / MASS
+
+let INERTIA = Vector3(
+    12 * EASE / (SIZE.Y ^ 2 + SIZE.Z ^ 2),
+    12 * EASE / (SIZE.X ^ 2 + SIZE.Z ^ 2),
+    12 * EASE / (SIZE.X ^ 2 + SIZE.Y ^ 2),
+)
+
+fn corners() -> [Vector3] {
+    let all: [Vector3] = []
+
+    for x in [-1, 1] {
+        for y in [-1, 1] {
+            for z in [-1, 1] {
+                all.push(HALF * Vector3(x, y, z))
+            }
+        }
+    }
+
+    all
+}
+
+let CORNERS = corners()
+let QUARTER = MASS / 4
+let STIFF = QUARTER * SPRING ^ 2
+let DAMP = 2 * DAMPING * SPRING * QUARTER
+
+fn turned(body: Body, turn: Vector3) -> Vector3 {
+    let inside: Vector3 = body.at.VectorToObjectSpace(turn)
+    body.at.VectorToWorldSpace(inside * INERTIA)
+}
+
+fn contact(a: Body, b: Body?, point: Vector3, normal: Vector3, depth: number) -> Contact {
+    let arm_a = point - a.at.Position
+    var arm_b = Vector3.zero
+    var heft = EASE + turned(a, arm_a.Cross(normal)).Cross(arm_a).Dot(normal)
+
+    if let b = b {
+        arm_b = point - b.at.Position
+        heft += EASE + turned(b, arm_b.Cross(normal)).Cross(arm_b).Dot(normal)
+    }
+
+    Contact(
+        a: a,
+        b: b,
+        arm_a: arm_a,
+        arm_b: arm_b,
+        normal: normal,
+        depth: depth,
+        heft: 1 / heft,
+    )
+}
+
+fn kick(c: Contact, impulse: Vector3) {
+    c.a.velocity += impulse * EASE
+    c.a.spin += turned(c.a, c.arm_a.Cross(impulse))
+
+    if let b = c.b {
+        b.velocity -= impulse * EASE
+        b.spin -= turned(b, c.arm_b.Cross(impulse))
+    }
+}
+
+-- The shallowest way out of `b` for `a`, and how deep it is. Up and down count for more, since cars
+-- stand beside each other far more often than on each other.
+fn overlap(a: Body, b: Body) -> (Vector3, number)? {
+    let apart = a.at.Position - b.at.Position
+    let ways = [a.at.RightVector, a.at.LookVector, b.at.RightVector, b.at.LookVector, a.at.UpVector, b.at.UpVector]
+    var best = Vector3.zero
+    var least = 0.0
+    var cost = math.huge
+
+    for (i, way) in ways.enumerate() {
+        let wide = HALF.X * (math.abs(ways[1].Dot(way)) + math.abs(ways[3].Dot(way)))
+        let high = HALF.Y * (math.abs(ways[5].Dot(way)) + math.abs(ways[6].Dot(way)))
+        let long = HALF.Z * (math.abs(ways[2].Dot(way)) + math.abs(ways[4].Dot(way)))
+        let gap = apart.Dot(way)
+        let deep = wide + high + long - math.abs(gap)
+
+        if deep <= 0 {
+            return nil
+        }
+
+        let price = if i > 4 { deep * 2 + 1 } else { deep }
+
+        if price < cost {
+            best = if gap < 0 { -way } else { way }
+            least = deep
+            cost = price
+        }
+    }
+
+    (best, least)
+}
+
+-- The corners of either car inside the other, all pushed the same way.
+fn meet(list: [Contact], a: Body, b: Body) {
+    let (normal, depth) = overlap(a, b) ?? return
+    let before = list.len()
+
+    for (one, other) in [(a, b), (b, a)] {
+        for corner in CORNERS {
+            let point = one.at * corner
+            let inside: Vector3 = other.at.PointToObjectSpace(point)
+            let out = inside.Abs() - HALF
+
+            if out.X < 0.1 and out.Y < 0.4 and out.Z < 0.1 {
+                list.push(contact(a, b, point, normal, depth))
+            }
+        }
+    }
+
+    if list.len() == before {
+        list.push(contact(a, b, (a.at.Position + b.at.Position) / 2, normal, depth))
+    }
+}
+
+fn steered(now: number, wish: number, speed: number) -> number {
+    let most = math.lerp(STEER_SLOW, STEER_FAST, math.min(1, math.abs(speed) / 80))
+    now + math.clamp(-wish * most - now, -STEER_RATE * STEP, STEER_RATE * STEP)
+}
+
+-- Four rays, springs and tyres: the force and the turning force on a car in one step.
+fn forces(body: Body, throttle: number, parked: bool, ray: Cast) -> (Vector3, Vector3) {
+    var force = Vector3.zero
+    var turn = Vector3.zero
+    let middle = body.at.Position
+    let up = body.at.UpVector
+    let straight = body.at.LookVector
+    let right = body.at.RightVector
+
+    for (i, mount) in MOUNTS.enumerate() {
+        let top = body.at * mount
+        let (hit, normal) = ray(top, up * -REACH) ?? continue
+        let arm = hit - middle
+        let moving = body.velocity + body.spin.Cross(arm)
+        let pressed = REACH - (top - hit).Magnitude
+        var load = STIFF * pressed - DAMP * moving.Dot(normal)
+
+        if pressed > TRAVEL {
+            load += STIFF * 6 * (pressed - TRAVEL)
+        }
+
+        if load <= 0 {
+            continue
+        }
+
+        let wheel = if i <= 2 { straight * math.cos(body.steer) - right * math.sin(body.steer) } else { straight }
+        let ahead = (wheel - normal * wheel.Dot(normal)).Unit
+        let side = ahead.Cross(normal)
+        let along = moving.Dot(ahead)
+        let across = moving.Dot(side)
+
+        -- Sideways: most grip at PEAK, less when sliding. Near standstill, what stops it.
+        let slip = math.abs(across) / math.max(math.abs(along), 6)
+        let curve = if slip < PEAK { slip / PEAK } else { math.max(SLIDE, 1 - (slip - PEAK) * 0.7) }
+        let most = GRIP * load
+        var sideways = -math.sign(across) * math.min(curve * most, math.abs(across) * QUARTER / STEP * 0.4)
+
+        var forward = if parked {
+            -math.clamp(along * QUARTER / STEP * 0.4, -most, most)
+        } else if throttle == 0 {
+            -along * QUARTER * 0.4
+        } else if throttle * along > -1 {
+            throttle * POWER * QUARTER * math.max(0, 1 - math.abs(along) / (if throttle > 0 { TOP } else { TOP * 0.3 }))
+        } else {
+            -math.sign(along) * math.min(BRAKE * QUARTER, math.abs(along) * QUARTER / STEP * 0.4)
+        }
+
+        let pull = math.sqrt(forward ^ 2 + sideways ^ 2)
+
+        if pull > most {
+            forward *= most / pull
+            sideways *= most / pull
+        }
+
+        let tyre = ahead * forward + side * sideways
+        force += normal * load + tyre
+
+        -- Grip acts partway up to the middle, or the car would roll over in a turn.
+        turn += arm.Cross(normal * load) + (arm - up * (arm.Dot(up) * LIFT)).Cross(tyre)
+    }
+
+    (force, turn)
+}
+
+fn drive(body: Body, throttle: number, wish: number, parked: bool, ray: Cast, list: [Contact]) {
+    body.steer = steered(body.steer, wish, body.velocity.Dot(body.at.LookVector))
+    let (force, turn) = forces(body, throttle, parked, ray)
+    body.velocity += (force * EASE + GRAVITY) * STEP
+    body.spin += turned(body, turn) * STEP
+    let middle = body.at.Position
+
+    for corner in CORNERS {
+        let point = body.at * corner
+        let (hit, normal) = ray(middle, point - middle) ?? continue
+        list.push(contact(body, nil, point, normal, (hit - point).Dot(normal)))
+    }
+}
+
+fn press(c: Contact) {
+    var moving = c.a.velocity + c.a.spin.Cross(c.arm_a)
+
+    if let b = c.b {
+        moving -= b.velocity + b.spin.Cross(c.arm_b)
+    }
+
+    let toward = moving.Dot(c.normal)
+    let before = c.push
+    c.push = math.max(0, before - toward * c.heft)
+    kick(c, c.normal * (c.push - before))
+    let sliding = moving - c.normal * toward
+    var wanted = c.rub - sliding * (c.heft * 0.6)
+    let most = BODY_FRICTION * c.push
+
+    if wanted.Magnitude > most {
+        wanted = wanted.Unit * most
+    }
+
+    kick(c, wanted - c.rub)
+    c.rub = wanted
+}
+
+-- Turning a little at each step, a CFrame's three ways drift from square.
+fn squared(at: CFrame) -> CFrame {
+    let right = at.RightVector.Unit
+    let back = right.Cross(at.UpVector).Unit
+    CFrame.fromMatrix(at.Position, right, back.Cross(right), back)
+}
+
+pub fn move(car: Body, parked: Body, throttle: number, wish: number, ray: Cast) {
+    let list: [Contact] = []
+    drive(car, throttle, wish, false, ray, list)
+
+    if (car.at.Position - parked.at.Position).Magnitude < 20 {
+        let before = list.len()
+        meet(list, car, parked)
+
+        if list.len() > before {
+            parked.still = false
+        }
+    }
+
+    if not parked.still {
+        drive(parked, 0, 0, true, ray, list)
+    }
+
+    for _ in 1..6 {
+        for c in list {
+            press(c)
+        }
+    }
+
+    -- Out of what it sits in, a part of the way each step. Between two cars the deepest corner counts.
+    var pushed = false
+
+    for c in list {
+        let out = math.min(0.6, math.max(0, c.depth - 0.03) * 0.25)
+
+        if let b = c.b {
+            if not pushed {
+                c.a.at += c.normal * (out / 2)
+                b.at -= c.normal * (out / 2)
+            }
+
+            pushed = true
+        } else {
+            c.a.at += c.normal * out
+        }
+    }
+
+    for body in [car, parked] {
+        if body.still {
+            continue
+        }
+
+        let turn = body.spin.Magnitude * STEP
+
+        if turn > 1e-7 {
+            body.at = CFrame.fromAxisAngle(body.spin.Unit, turn) * body.at.Rotation + body.at.Position
+        }
+
+        body.at = squared(body.at) + body.velocity * STEP
+    }
+
+    if not parked.still and parked.velocity.Magnitude < 0.15 and parked.spin.Magnitude < 0.02 {
+        parked.still = true
+        parked.velocity = Vector3.zero
+        parked.spin = Vector3.zero
+    }
+}

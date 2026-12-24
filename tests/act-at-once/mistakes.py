@@ -1,7 +1,7 @@
 """Puts one small mistake at a time into the fight and says which tests notice, on each network."""
 import subprocess, tempfile, os, sys, shutil
 from concurrent.futures import ThreadPoolExecutor
-here = sys.argv[1]
+here = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fight')
 s = open(here + '/fight.rivet').read()
 M = [
  ('attack: Press = Press(keep: 0.35)', 'attack: Press = Press(keep: 1.0)'),
@@ -47,7 +47,7 @@ M = [
  ('by.near.doing != .Dead and target.near.doing != .Dead and ', ''),
  ('            if began {\n                at.tell(.Whoosh(f.id))\n            }', '            at.tell(.Whoosh(f.id))'),
 ]
-only = [int(n) for n in sys.argv[2:]]
+only = [int(n) for n in sys.argv[1:]]
 SECRET = s.replace('pub struct Own {\n    soaks: [Soak] = []\n}', 'pub struct Own {}').replace('    shields: [Shield] = []\n', '    shields: [Shield] = []\n    soaks: [Soak] = []\n').replace('.own().soaks', '.near.soaks')
 M.append((s, SECRET))
 def run(job):
@@ -56,11 +56,18 @@ def run(job):
     d = tempfile.mkdtemp()
     shutil.copytree(here, d + '/g')
     open(d + '/g/fight.rivet', 'w').write(s.replace(a, b, 1))
+    if b == SECRET:
+        # The harness then finds the soaks where they are told.
+        scene = open(d + '/g/scene.rivet').read()
+        for old, new in [('if let own = f.own_part {', 'if f.near.health >= 0 {'), ('own.soaks', 'f.near.soaks')]:
+            assert old in scene
+            scene = scene.replace(old, new)
+        open(d + '/g/scene.rivet', 'w').write(scene)
     out = subprocess.run(['rivet', 'test', d + '/g'] + net, capture_output=True, text=True)
     shutil.rmtree(d)
     text = out.stdout + out.stderr
     bad = [l.split('  ')[1].split('.')[0].strip() for l in text.splitlines() if l.startswith('FAIL')]
-    if not bad and 'tests:' not in text: bad = ['stops: ' + text[-200:]]
+    if 'tests:' not in text: sys.exit(text[-600:])
     return i, net, bad
 jobs = [(i, m, net) for i, m in enumerate(M) if not only or i in only for net in ([], ['--ping', '150', '--loss', '2'])]
 missed = {(): 0, 1: 0}
