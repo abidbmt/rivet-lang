@@ -34,17 +34,22 @@ def digest(*paths):
     return h.hexdigest()[:16]
 
 
+# The pages of the reference that aren't in docs/, and their names in the address.
+OUTSIDE = {"framework/act.md": "docs-reference-act"}
+
+
 def doc_paths():
     """The pages of the docs in the sidebar's order: those docs/README.md starts with, then each
     part's in the order its README links them, then the rest."""
     found = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "docs").rglob("*.md")
                    if p.name != "CLAUDE.md")
+    outside = ["language.md", *OUTSIDE]
 
     def linked(readme):
         out = []
         for link in re.findall(r"\]\(([^)#]+\.md)", (ROOT / readme).read_text("utf-8")):
             p = os.path.normpath(os.path.join(os.path.dirname(readme), link))
-            if p in found + ["language.md"] and p not in out:
+            if p in found + outside and p not in out:
                 out.append(p)
         return out
 
@@ -53,7 +58,7 @@ def doc_paths():
     for part in ("tour", "guides", "reference"):
         readme = f"docs/{part}/README.md"
         order.append(readme)
-        order += [p for p in linked(readme) if p not in order and (p.startswith(f"docs/{part}/") or p == "language.md")]
+        order += [p for p in linked(readme) if p not in order and (p.startswith(f"docs/{part}/") or p in outside)]
         order += [f for f in found if f.startswith(f"docs/{part}/") and f not in order]
     order += [f for f in ("docs/from-luau.md", "docs/errors.md") if f not in order]
     return order + [f for f in found if f not in order]
@@ -61,6 +66,8 @@ def doc_paths():
 
 def doc_id(path):
     """A page's name in the address, as page/index.html makes it."""
+    if path in OUTSIDE:
+        return OUTSIDE[path]
     return "docs-forms" if path == "language.md" else re.sub(r"(/README)?\.md$", "", path).replace("/", "-")
 
 
