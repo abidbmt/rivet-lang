@@ -109,6 +109,17 @@ fn parts_and_their_files() {
     );
     let (said, _) = doc(&dir, &["docs/guides/swords.md#a-move-said-once"]);
     assert!(said.contains("pub let SWORD = Kit("), "{said}");
+    let (code, _) = doc(
+        &dir,
+        &["--source", "docs/guides/swords.md#a-move-said-once"],
+    );
+    assert_eq!(code, said);
+    for page in ["language.md", "docs/style.md"] {
+        let (said, found) = doc(&dir, &[page]);
+        assert!(found && said.starts_with(page), "{said}");
+    }
+    let (said, _) = doc(&dir, &["language.md#waiting-and-lifetimes"]);
+    assert!(said.contains("await"), "{said}");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -143,6 +154,11 @@ fn a_question() {
         ("the engine has no fuel", "rivet.car"),
         ("fog and rain", "rivet.sky"),
         ("camera shake", "rivet.effect"),
+        // Asked by readers who had only the command.
+        ("show a number with commas", "rivet.text"),
+        ("tutorial", "rivet.goals"),
+        ("give the camera back to Roblox", "rivet.camera"),
+        ("make it rain", "rivet.sky"),
     ] {
         let words: Vec<&str> = question.split(' ').collect();
         let (said, found) = doc(&dir, &words);
@@ -151,6 +167,9 @@ fn a_question() {
             "{question}: {said}"
         );
     }
+    // A word of Rivet's own is no name misspelt, and its form has a section.
+    let (said, _) = doc(&dir, &["Moment"]);
+    assert!(said.contains("rivet doc language.md#the-clock\n"), "{said}");
     let (said, found) = doc(&dir, &["xyzzy"]);
     assert!(!found && said.contains("`rivet doc rivet` lists"), "{said}");
     let _ = std::fs::remove_dir_all(dir);

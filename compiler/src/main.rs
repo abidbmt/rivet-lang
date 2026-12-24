@@ -323,6 +323,10 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
         ["check", path] => return check(Path::new(path), level),
         ["explain"] => rivet::codes::explain(None).map(|r| print!("{r}")),
         ["explain", code] => rivet::codes::explain(Some(code)).map(|r| print!("{r}")),
+        ["help"] => {
+            println!("{USAGE}");
+            return ExitCode::SUCCESS;
+        }
         ["doc", words @ ..] => return doc(words),
         ["uses", name] => uses(Path::new("."), name),
         ["uses", dir, name] => uses(Path::new(dir), name),
