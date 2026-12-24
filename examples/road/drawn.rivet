@@ -1,10 +1,11 @@
+use rivet.sound.{SteadySound, keep, play}
 use aboard.{Aboard, aboard, mine}
 use arena.{me, screen}
 use crew.{turret_at}
 use ground.{my_ground}
 use numbers.{METRE, studs}
 use shape.{pieces}
-use sounds.{engine_in, play, turn_engine}
+use sounds.{ENGINE, LOST}
 use things.{Man, Mover, Side, man_of}
 use vehicle.{Moves, Vehicle}
 use view.{behind}
@@ -21,7 +22,7 @@ struct Shown {
     offs: [CFrame]
     moves: [Moves]
     wheels: [BasePart]
-    engine: Sound?
+    engine: SteadySound?
 }
 
 struct Figure {
@@ -75,7 +76,8 @@ client fn made(vehicle: Vehicle, side: Side) -> Shown {
         shown.wheels.push(bar)
     }
 
-    shown.engine = engine_in(shown.parts[1])
+    let hull = shown.parts[1]
+    shown.engine = keep(ENGINE, || hull.Position)
 
     shown
 }
@@ -108,13 +110,14 @@ client fn put(shown: Shown, found: Aboard) {
 
     let car = found.car
 
-    turn_engine(shown.engine!, car.revs, runs: car.able.drive > 0 and not car.lost)
+    let runs = car.able.drive > 0 and not car.lost
+    shown.engine?.set(loud: if runs { 0.2 + 0.4 * math.clamp(car.revs / 2800, 0, 1) } else { 0 }, speed: math.max(car.revs, 400) / 1500)
 
     if car.lost != shown.lost {
         shown.lost = car.lost
 
         if car.lost {
-            play("gun", 4, found.at.Position / METRE, volume: 1, speed: 0.3, near: 15, carries: 1200)
+            play(LOST, found.at.Position)
         }
 
         for (i, part) in shown.parts.enumerate() {
@@ -219,6 +222,7 @@ client fn draw_cars() {
     for (number, gone) in cars {
         if seen[number] == nil {
             gone.folder.Destroy()
+            gone.engine?.end()
             cars.remove(number)
         }
     }

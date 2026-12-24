@@ -1,0 +1,4 @@
+ok    each change of a synced list reaches the player
+ok    a list Roblox shuffles is read again, and reaches the player
+ok    each change of a client's own list shows
+3 tests: 3 passed, 0 failed

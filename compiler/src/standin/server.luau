@@ -1226,6 +1226,10 @@ local defaults = {
 		return bricks.White
 	end,
 	["Team.AutoAssignable"] = true,
+	["AudioPlayer.IsReady"] = true,
+	["AudioPlayer.TimeLength"] = 1,
+	["AudioPlayer.Volume"] = 1,
+	["AudioPlayer.Asset"] = "",
 	["Sound.Volume"] = 0.5,
 	["Sound.Looped"] = false,
 	["Sound.PlaybackSpeed"] = 1,
@@ -2317,6 +2321,23 @@ class_methods.Sound = {
 		set(i, rec[i], "Playing", true)
 	end,
 }
+-- The newer audio objects: a file is never fetched here, so an `AudioPlayer`
+-- is never ready, and what would play waits, as on a player's machine before
+-- the file has come.
+class_methods.AudioPlayer = {
+	Play = function() end,
+	Stop = function() end,
+}
+class_methods.AudioEmitter = {
+	SetDistanceAttenuation = function() end,
+}
+class_methods.AudioListener = {
+	SetDistanceAttenuation = function() end,
+}
+-- On Roblox it was 2^32 seconds below 0 as a place began (measured 2026-12-24), so a time that starts at 0 is wrong there.
+function methods.GetMixerTime(_)
+	return frame * FRAME - 4294967296
+end
 -- An animation track a server plays: playing from `Play` until `Stop`,
 -- which fires `Stopped` a frame later. Its priority, whether it loops and
 -- its length come from the animation's asset, which the stand-in never

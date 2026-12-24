@@ -15,9 +15,11 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use super::made::Made;
-use super::{Through, Touch, changed, jump_out, merge, reads_block, reads_expr, type_keys};
+use super::{
+    Sent, Through, Touch, changed, jump_out, merge, reads_block, reads_expr, type_keys, waits,
+};
 use crate::typed::Remote;
-use crate::typed::{At, Block, Builtin, FnId, ListFn, LocalId, Made as MadeBy, Place, Program};
+use crate::typed::{Block, Builtin, FnId, ListFn, LocalId, Made as MadeBy, Place, Program};
 use crate::typed::{ShowKey, StructId, TExprId, TExprKind, TStmt};
 use crate::types::Ty;
 
@@ -130,7 +132,10 @@ fn read(
     found: &Through,
     made: &Made,
 ) -> HashMap<LocalId, Whats> {
-    let all: BTreeSet<ShowKey> = holds.values().flatten().cloned().collect();
+    let all = Sent {
+        keys: holds.values().flatten().cloned().collect(),
+        others: HashSet::new(),
+    };
     let mut by_fn: Vec<Touch> = p
         .fns
         .iter()
@@ -315,7 +320,7 @@ impl<'a> Walk<'a> {
                 | TStmt::Each { body, .. } => {
                     // Its next turn may change what this one gave away.
                     self.gives_block(body);
-                    let once = !self.waits(body) && jump_out(self.p, body, 1).is_none();
+                    let once = !waits(self.p, body) && jump_out(self.p, body, 1).is_none();
                     self.block(body, after.or(id.filter(|_| once)));
                 }
                 TStmt::On { body, .. }
@@ -351,7 +356,7 @@ impl<'a> Walk<'a> {
     /// `here`: where what it changes is told. `said` when it is a line of its
     /// own, whose change of a `var` by name `Mark` tells itself.
     fn expr(&mut self, e: TExprId, here: Option<TExprId>, after: Option<TExprId>, said: bool) {
-        if let Some((_, target)) = changed(self.p, e) {
+        for target in changed(self.p, e) {
             self.change_in(target, here, said);
         }
         match &self.p.expr(e).kind {
@@ -430,16 +435,6 @@ impl<'a> Walk<'a> {
         }
     }
 
-    fn waits(&self, b: &Block) -> bool {
-        let mut found = false;
-        self.p.walk_block(b, &mut |at| {
-            found |=
-                matches!(at, At::Expr(e) if matches!(self.p.expr(e).kind, TExprKind::Await(_)));
-            !found
-        });
-        found
-    }
-
     /// What was made here and is given to something else: a `var` may hold
     /// it from now on. `through` when only a field of it, or a place in it,
     /// is read or set.
@@ -448,7 +443,7 @@ impl<'a> Walk<'a> {
             return;
         }
         let x = self.p.expr(e);
-        let target = changed(self.p, e).map(|(_, t)| t);
+        let targets = changed(self.p, e);
         match &x.kind {
             TExprKind::Local(l) => {
                 if !through {
@@ -477,7 +472,7 @@ impl<'a> Walk<'a> {
             }
             _ => {
                 for c in self.p.children(e) {
-                    self.gives(c, Some(c) == target);
+                    self.gives(c, targets.contains(&c));
                 }
                 for b in self.p.inner_blocks(e) {
                     self.gives_block(b);
