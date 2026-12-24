@@ -377,7 +377,7 @@ client fn crack(round: Round, man: Soldier) {
     }
 }
 
--- The half paces each soldier has gone, as this screen shows them.
+-- The steps each soldier has gone, as this screen shows them.
 client let paces: [int: int] = [:]
 
 -- A foot that comes down is heard: a run over the yard, a crouched step hardly over a room.
@@ -387,7 +387,7 @@ client fn hear_steps() {
     for man in screen.things() {
         let mine = man.id == me?.id
         let near = if mine { shown } else { stance_of(man).near }
-        let gone = math.floor(near.stride / (numbers.aiming.pace * METRE / 2))
+        let gone = math.floor(near.stride * 2)
 
         if gone == (paces[man.id] ?? gone) or fallen(near) {
             paces[man.id] = gone
@@ -445,7 +445,7 @@ pub client fn draw_shots(dt: number) {
 client fn flash_of(id: int) {
     let there = gun_of(id) ?? return
     let flash = hand?.carbine.Flash.Clone() as? Flash ?? return
-    flash.CFrame = there * CFrame(0, 0, -0.6 * METRE)
+    flash.CFrame = there * CFrame(MUZZLE)
     flash.Parent = workspace
 
     after(0.05) {

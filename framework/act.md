@@ -393,6 +393,7 @@ client {
 | `.Character` | Roblox moves it. What a thing is when a game doesn't say | Where Roblox has it |
 | `.Person` | A person, a creature or a thrown thing that its step moves | A moment in the past, on a curve that keeps its speed, sharp where the speed breaks |
 | `.Vehicle` | A car, a ship, a plane that its step moves | Where the server has it now: each screen runs its step on from the newest word |
+| `.Together` | What touches others of its kind, or is hunted at close range: cars in a race, jets in a dogfight | At the player's own moment, beside their own car: every screen runs all of them, touches too |
 | `.Rider(id)` | Whatever another thing carries: who sits in the car, a held lamp | In the space of the thing with that id, wherever that is drawn |
 
 **The player's own thing** is drawn at their own step, evenly between two of them, at any frame rate. Put right by the server, it eases over.
@@ -448,6 +449,67 @@ fn sit(who: Mover, car: Mover) {
 ```
 
 A vehicle is drawn some tenths of a second later than people are, so the server knows two moments of each screen, `at.view` and `at.present`. `at.seen` and `at.place` take the one of the thing they are asked for, and a rider's place is their seat in the car as that screen drew it.
+
+**Things that touch.** Two cars side by side at 700 km/h can't each be drawn where the server last had them: they would touch on no screen. So every screen runs all `.Together` things itself, at its own player's step, from the hands the server tells ahead, and runs them again when the server says otherwise. The step is the game's own, with one rule: read the others through `at.near` and `at.place`, which give each as it was after the step before. Then it doesn't matter which of them steps first, and both sides work out the same push:
+
+```rivet
+pub struct Racing {
+    at: Vector3 = Vector3.zero
+    speed: Vector3 = Vector3.zero
+}
+
+type Racer = Thing[Racing, Nothing, Nothing, Pedals]
+type Track = Step[Racing, Nothing, Nothing, Pedals, Nothing]
+
+let WIDE = 6.5
+
+fn race(car: Racer, at: Track) {
+    let near = car.near
+    let here = near.at
+    var push = Vector3(car.hands.steer * 160 - near.speed.X * 4, 0, car.hands.throttle * 190 - near.speed.Z * 0.27)
+
+    for other in at.things() {
+        if other.id != car.id {
+            let there = at.near(other)
+            let off = here - there.at
+            let deep = WIDE - off.Magnitude
+
+            -- A spring, and a damper: what one gets, the other gets the other way.
+            if deep > 0 {
+                push += off.Unit * math.max(420 * deep - 9 * (near.speed - there.speed).Dot(off.Unit), 0)
+            }
+        }
+    }
+
+    near.speed += push / 60
+    near.at += near.speed / 60
+}
+
+fn racing() -> Rules[Racing, Nothing, Nothing, Pedals, Nothing] {
+    Rules(
+        near: Racing(),
+        own: Nothing(),
+        kept: Nothing(),
+        hands: Pedals(),
+        step: race,
+        place: |car| CFrame.new(car.near.at),
+        kind: |_| .Together,
+        close: |mine, told| (mine.at - told.at).Magnitude < 0.03 and (mine.speed - told.speed).Magnitude < 0.3,
+        name: "racing",
+    )
+}
+```
+
+| At 700 km/h, 20 ms of jitter and 2% lost | 100 ms | 200 ms |
+|---|---|---|
+| The other car in place at the first touch, within half its width | 228 of 228 | 225 of 226 |
+| How far off it was then: half of the touches, and the worst | 0.04 and 0.9 studs | 0.15 and 4.0 |
+| The largest jump of another car in 999 of 1,000 frames | 0.21 studs | 0.39 |
+
+- It costs each player's machine: eight cars take 0.6 ms a frame on a Roblox server's processor, since each word that corrects one runs all of them again. For cars that people stand beside and shoot at, `.Vehicle` is cheaper.
+- Give it wheels, a stick, that take time to turn. A car that can go from full left to full right in one step is wrong on the others' screens until they hear of it.
+- An event in the step, a crash, sounds at once on every screen, and once.
+- Its step reads its `near`, its hands and the others of its kind. What it does to a person goes under `if at.server`.
 
 **People nearer to now.** `Rules(nearer: 6)` draws them so many steps later than what was told of them, and guesses the rest. Shots are judged less far back, and somebody who turns is drawn wrong until the word of it comes:
 
