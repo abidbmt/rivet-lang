@@ -690,10 +690,16 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                 Some(module) => rivet::tests::run(module, &luau_binary()).unwrap(),
                 None => Vec::new(),
             };
-            let on = plan
-                .roblox
-                .as_ref()
-                .map(|(module, names)| rivet::standin::run(module, names, &luau_binary()).unwrap());
+            let on = plan.roblox.as_ref().map(|(module, names)| {
+                // Each player who joins has the client's program running too.
+                let client = rivet::compile_sides(&file, level).ok().unwrap().client;
+                let sides = rivet::standin::Sides {
+                    client: client.as_ref(),
+                    ..Default::default()
+                };
+                let ran = rivet::standin::run_with(module, Some(&sides), names, &luau_binary());
+                ran.unwrap().0
+            });
             let outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, on);
             let report = rivet::tests::report(&outcomes);
             let is_example = path.starts_with(repo().join("examples"));

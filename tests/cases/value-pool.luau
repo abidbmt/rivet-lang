@@ -61,5 +61,5 @@ local none: number = 0 / 0
 local odd: {any} = rivet_make_Mark(rivet_make_Cell(1, 1), nil, none)
 print(odd == rivet_make_Mark(rivet_make_Cell(1, 1), nil, none))
 print(odd == rivet_make_Mark(rivet_make_Cell(1, 1), "", none))
-print(rivet_make_Mark(rivet_make_Cell(1, 1), "", 0) == rivet_make_Mark(rivet_make_Cell(1, 1), "", -0))
+print(rivet_make_Mark(rivet_make_Cell(1, 1), "", 0) == rivet_make_Mark(rivet_make_Cell(1, 1), "", 0))
 print(rivet_make_Mark(rivet_make_Cell(1, 1), nil, 2) ~= rivet_make_Mark(rivet_make_Cell(1, 2), nil, 2))

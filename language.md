@@ -67,7 +67,7 @@ let poem = """
 
 From loosest to tightest: `??`, `or`, `and`, `not`, comparisons (`== != < <= > >=`), `+ -`, `* / // %`, `as` and `as?`, unary `-`, `^`, then calls, indexes and fields. `+` adds numbers and joins strings. On two ints, `+ - * // %` give an int; `/` and `^` always give a number. `and`, `or`, `not` and `if` take a `bool`, never a number or a value that may be `nil`.
 
-An int is always a whole number. An int `//` or `%` by 0 stops, naming the line, and by a written `0` it is a compile error. `math.floor`, `math.ceil` and `math.round` turn a number into an int, and stop on an infinity or NaN; `math.max`, `min`, `abs`, `clamp` and `sign` give an int when every value given is one. Every `bit32` call but `btest`, `buffer.len` and `buffer`'s integer reads give an int.
+An int is always a whole number. An int `//` or `%` by 0 stops, naming the line, and by a written `0` it is a compile error. `math.floor`, `math.ceil` and `math.round` turn a number into an int, and stop on an infinity or NaN. A little less than 0 rounds to `0`, and `-n` with `n` 0 is `0`, never Luau's `-0`; a product keeps its sign as a `number` does, so `0 * -3` equals `0` and shows as `-0`. `math.max`, `min`, `abs`, `clamp` and `sign` give an int when every value given is one. Every `bit32` call but `btest`, `buffer.len` and `buffer`'s integer reads give an int.
 
 ```rivet
 let share = -(coins + 2) * 3 / 4
@@ -997,7 +997,7 @@ on workspace.ChildAdded |child| {
 
 ### Game forms
 
-`on` runs its block each time an event fires, with the event's values named between bars. The event may be one a method gives, such as `GetPropertyChangedSignal` or `GetAttributeChangedSignal`. An event that gives any count of values, as a `BindableEvent`'s or a Luau `RemoteEvent`'s does, gives each name an `any`, and a method that takes any count, such as `Fire` or `FireAllClients`, takes them as written. `after(n)` runs its block once, `n` seconds later.
+`on` runs its block each time an event fires, with the event's values named between bars. The event may be one a method gives, such as `GetPropertyChangedSignal` or `GetAttributeChangedSignal`. An event that gives any count of values, as a `BindableEvent`'s or a Luau `RemoteEvent`'s does, gives each name an `any`, and a method that takes any count, such as `Fire` or `FireAllClients`, takes them as written. Blocks that hear one event of Roblox's run newest first, the last one connected before the others, as Roblox runs any event's handlers: lines that must run in an order go in one block. `after(n)` runs its block once, `n` seconds later.
 
 `every(n)` runs its block every `n` seconds, the first `n` seconds on, on a schedule kept from its start: each turn runs in the first frame after it is due, so the 40th turn of `every(0.25)` is as close to 10 seconds as the first is to 0.25. One turn runs at a time: a turn that waits holds up the next, and the next is the first due after it ends, so turns that a stall or a long turn missed are skipped, not run in a heap. A stop in one turn ends that turn alone, as in an `on` block. `n` is read once, and must be more than 0. It never ends by itself, so inside a function it says `until` what it lasts. It is Rivet's framework's, written in Rivet as a function given a block that lasts `until` (Functions), and every game reads it without `use`.
 

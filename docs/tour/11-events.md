@@ -398,7 +398,7 @@ local function firstJar()
 end
 ```
 
-`pub event fn` lets the game's other files fire and hear it, so a shop and a quest need not know each other. The handlers run inside the call, oldest first, before it returns. A handler inside a function says `until` what it lasts, as for any event that never ends.
+`pub event fn` lets the game's other files fire and hear it, so a shop and a quest need not know each other. The handlers run inside the call, oldest first, before it returns. (Roblox runs its own events' handlers newest first.) A handler inside a function says `until` what it lasts, as for any event that never ends.
 
 A call with the wrong values is an error, where a signal library passes them on, and the handler stops somewhere else:
 

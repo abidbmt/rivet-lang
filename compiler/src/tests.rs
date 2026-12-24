@@ -1162,6 +1162,9 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
             "rivet_require(\"./kept\")(rivet_s)"
         };
         head.push_str(&PUT_KEPT.replace("KEPT", from));
+        if on_roblox {
+            head.push_str(&service_settings(&module.kept));
+        }
     }
     let server = if on_roblox { SERVER_HEAD } else { "" };
     format!(
@@ -1180,14 +1183,65 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
     )
 }
 
+/// The settings of a service the game keeps, `place/Players.rbxmx`, set as
+/// the task starts, on its first line: each a script can set, and leaves the
+/// task with what Roblox doesn't let it. A value of many parts, such as a
+/// `ColorSequence`, is left out.
+fn service_settings(kept: &[crate::project::Kept]) -> String {
+    use crate::place::Value;
+    let api = crate::roblox::base_for(true);
+    let mut out = String::new();
+    for k in kept.iter().filter(|k| k.path.len() == 1) {
+        let service = &k.dom.instances[k.dom.roots[0]];
+        let Some(class) = api.class(&service.class) else {
+            continue;
+        };
+        for (name, value) in &service.props {
+            let set = matches!(
+                api.member(class, name),
+                Some((
+                    _,
+                    crate::roblox::Member::Prop {
+                        readonly: false,
+                        ..
+                    }
+                ))
+            );
+            let v = match value {
+                Value::Bool(b) => b.to_string(),
+                Value::Int32(n) => n.to_string(),
+                Value::Int64(n) => n.to_string(),
+                Value::Float32(n) if n.is_finite() => n.to_string(),
+                Value::Float64(n) if n.is_finite() => n.to_string(),
+                // Roblox takes an item's number for the item.
+                Value::Enum(n) => n.to_string(),
+                Value::String(s) => match std::str::from_utf8(s) {
+                    Ok(s) => crate::luau::quoted(s),
+                    Err(_) => continue,
+                },
+                Value::Color3([r, g, b]) => format!("Color3.new({r}, {g}, {b})"),
+                Value::Vector3([x, y, z]) => format!("Vector3.new({x}, {y}, {z})"),
+                _ => continue,
+            };
+            if set && name != "Name" {
+                out.push_str(&format!(
+                    "pcall(function() game:GetService(\"{}\").{name} = {v} end) ",
+                    k.path[0]
+                ));
+            }
+        }
+    }
+    out
+}
+
 /// Puts each instance a game keeps of its place (`project::input_model`) in
 /// the task's world before the game runs, as a place built by Rivet holds it
 /// (`project::put_kept`): in its service, under Folders made where a name on
 /// the way isn't there, in place of anything of its name. What Roblox won't
 /// let go, such as `StarterPlayer.StarterCharacterScripts`, gets the kept
-/// instance's children instead. One line, so the game's lines keep their
-/// numbers.
-const PUT_KEPT: &str = "for _, k in KEPT:GetChildren() do local path = string.split(k.Name, \"/\") local at = game:GetService(path[1]) for j = 2, #path - 1 do local c = at:FindFirstChild(path[j]) if c == nil then c = Instance.new(\"Folder\") c.Name = path[j] c.Parent = at end at = c end local new, old = k:GetChildren()[1], at:FindFirstChild(path[#path]) while old and pcall(old.Destroy, old) do old = at:FindFirstChild(path[#path]) end if old then for _, c in new:GetChildren() do c.Parent = old end else new.Parent = at end end; ";
+/// instance's children instead, and so does a service, `place/Lighting.rbxmx`.
+/// One line, so the game's lines keep their numbers.
+const PUT_KEPT: &str = "local function rivet_put(at, name, new) local old = at:FindFirstChild(name) while old and pcall(old.Destroy, old) do old = at:FindFirstChild(name) end if old then for _, c in new:GetChildren() do c.Parent = old end else new.Parent = at end end for _, k in KEPT:GetChildren() do local path = string.split(k.Name, \"/\") local at, new = game:GetService(path[1]), k:GetChildren()[1] if #path == 1 then for _, c in new:GetChildren() do rivet_put(at, c.Name, c) end continue end for j = 2, #path - 1 do local c = at:FindFirstChild(path[j]) if c == nil then c = Instance.new(\"Folder\") c.Name = path[j] c.Parent = at end at = c end rivet_put(at, path[#path], new) end; ";
 
 /// `require(script.Parent.Packages.name)` as the stand-in server finds it:
 /// `rivet_require("./Packages/name")`, the tests' copy beside the task.
