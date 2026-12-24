@@ -9,6 +9,8 @@ Each guide takes one job a Roblox game does, and shows the Rivet for it, start t
 | [State every client sees](synced.md) | a round, a scoreboard, a lot on sale, on every screen | a remote per change, or ReplicaService, Replion |
 | [Saving](saving.md) | coins and progress kept between visits; Robux purchases | ProfileStore, DataStore retries, `ProcessReceipt` |
 | [Acting at once](at-once.md) | a dash, a blow or a car that shows at once on its player's screen, while the server decides | the same rule written once a side, and the code that undoes a wrong guess |
+| [What others move, on your screen](others-move.md) | people, cars and who sits in them, drawn evenly on every screen, however late the messages | interpolation buffers and network ownership, by hand for each kind of thing |
+| [Bad connections](bad-connections.md) | what breaks for a player far from the server, seen in a test, and what to write instead | playing with a friend abroad, `WaitForChild`, `pcall` around `InvokeServer` |
 | [Screens](screens.md) | a screen that shows the game's state and keeps up with it | `Instance.new` chains, React or Fusion |
 | [Text for players](text.md) | names, prices, counts and places, in rich text that can't break | `gsub` of `<` and `&`, `addCommas`, `if n == 1 then` for plurals |
 | [Input](input.md) | controls for keyboard, gamepad and touch, written once | `UserInputService` per device, ContextActionService |
@@ -18,5 +20,6 @@ Each guide takes one job a Roblox game does, and shows the Rivet for it, start t
 | [Lifetimes and cleanup](lifetimes.md) | handlers, timers and parts that end with a round | Maid, Janitor, Trove |
 | [Many things at once](entities.md) | thousands of bullets, motes or enemies | one table per field by hand, pools |
 | [Testing](testing.md) | tests off Roblox, with players, and on real servers | TestEZ, Jest-Lua, playing in Studio |
+| [Finding a bug](finding-a-bug.md) | from what a player says to a test that shows it, and the fix | `print`, Studio's debugger, the Error Report |
 | [Packages and Luau](packages.md) | code by others, and Luau already in the place | Wally, pesde, Rojo |
 | [Shipping](shipping.md) | your own place, publishing, live errors, profiling | Studio by hand, the Error Report in Luau lines |

@@ -61,12 +61,12 @@ pub client fn one_of(name: string, count: int) -> string {
 
 -- Heard in the player's own head without `at`, and from a place with it, as far as `carries` metres and as
 -- late as sound takes to come.
-pub client fn play(name: string, volume: number, at: Vector3? = nil, carries: number = CARRIES) {
+pub client fn play(name: string, volume: number, at: Vector3? = nil, carries: number = CARRIES, speed: number = 1) {
     let made = template?.Clone() ?? return
     let (from, to) = SHEET[name]!
     made.PlaybackRegion = NumberRange.new(from, to)
     made.PlaybackRegionsEnabled = true
-    made.PlaybackSpeed = 1 + luck.NextNumber(-0.05, 0.05)
+    made.PlaybackSpeed = speed + luck.NextNumber(-0.05, 0.05)
     made.Volume = volume * LOUD
     made.RollOffMode = .InverseTapered
     made.RollOffMinDistance = 2.5 * METRE

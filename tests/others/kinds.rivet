@@ -1,0 +1,383 @@
+use rig.{Now, Walker, drive, rig}
+use wire.{Wire}
+use ways.{strafe}
+
+-- What a driver does: throttle and steer, changed now and then.
+fn driver(seed: int) -> fn(Walker) {
+    let random = Random.new(seed)
+
+    |car| {
+        if random.NextNumber() < 1 / 40 {
+            car.hands.throttle = random.NextNumber(-0.6, 1)
+        }
+
+        if random.NextNumber() < 1 / 30 {
+            car.hands.steer = random.NextNumber(-1, 1)
+        }
+    }
+}
+
+-- The largest change of speed from one frame to the next, in studs a frame.
+struct Pops {
+    before: Vector3? = nil
+    last: Vector3? = nil
+    most: number = 0
+
+    fn see(self, at: Vector3?) {
+        if at != nil and self.last != nil and self.before != nil {
+            self.most = math.max(self.most, (at! - self.last! * 2 + self.before!).Magnitude)
+        }
+
+        self.before = self.last
+        self.last = at
+    }
+}
+
+fn step(walker: Walker, _: Now) {
+    if walker.near.what == .Vehicle {
+        drive(walker)
+    }
+}
+
+fn quantile(values: [number], part: number) -> number {
+    values.sort(|a, b| a < b)
+    values[math.ceil(values.len() * part)]
+}
+
+test("a car is drawn where the server has it now") {
+    let ana = await join("Ana")
+
+    for fps in [30, 60, 144] {
+        let off: [number] = []
+        let clock: [number] = []
+        var pop = 0.0
+
+        for seed in 1..6 {
+            let r = rig(ana, step, wire: Wire(random: Random.new(seed)), fps: fps)
+            let _ = r.server.add(ana)
+            let car = r.server.add()
+            car.near.what = .Vehicle
+            let hold = driver(seed)
+            let stood: [int: CFrame] = [:]
+            let pops = Pops()
+
+            for frame in 1..20 * fps {
+                r.frame(|tick| {
+                    stood[tick] = car.near.at
+                    hold(car)
+                })
+
+                let now = math.floor(r.now())
+
+                if frame > 3 * fps {
+                    let truth = stood[now]!.Position + stood[now]!.LookVector * (car.near.speed / 60 * (r.now() - now))
+                    let at = r.drawn(car.id)!.Position
+                    off.push((at - truth).Magnitude)
+                    clock.push(math.abs(r.screen.present - r.now()))
+                    pops.see(at - truth)
+                }
+            }
+
+            pop = math.max(pop, pops.most)
+        }
+
+        print("{fps} frames a second: half within {string.format("%.2f", quantile(off, 0.5))} studs, 95 of 100 within {string.format("%.2f", quantile(off, 0.95))}, the furthest {string.format("%.2f", quantile(off, 1))}; the clock off by {string.format("%.1f", quantile(clock, 0.95))} steps; largest pop {string.format("%.2f", pop)}")
+        expect(quantile(off, 0.95) < 2)
+        expect(quantile(clock, 0.95) < 2)
+        expect(pop < 9 / fps)
+    }
+}
+
+test("a car nobody hears of runs on, slows and stands, and comes back without a pop") {
+    let ana = await join("Ana")
+
+    for silence in [0.1, 0.3, 3] {
+        let r = rig(ana, step, wire: Wire(jitter: 0.002, loss: 0))
+        let _ = r.server.add(ana)
+        let car = r.server.add()
+        car.near.what = .Vehicle
+        car.hands.throttle = 0.3
+        r.run(6)
+        let speed = car.near.speed
+        let from = r.drawn(car.id)!.Position
+        let pops = Pops()
+        r.wire.silent = true
+
+        for _ in 1..math.round(silence * 60) {
+            r.frame()
+            pops.see(r.drawn(car.id)?.Position)
+        }
+
+        let gone = (r.drawn(car.id)!.Position - from).Magnitude
+
+        -- The way of the silence, and of half a second at most.
+        expect(gone < speed * 0.55)
+        expect(silence > 0.3 or math.abs(gone - speed * silence) < 0.5)
+        expect(pops.most < 0.1)
+        r.wire.silent = false
+
+        if silence > 1 {
+            r.run(0.5)
+        } else {
+            for _ in 1..60 {
+                r.frame()
+                pops.see(r.drawn(car.id)?.Position)
+            }
+
+            expect(pops.most < 0.1)
+        }
+
+        r.run(1)
+        let truth = car.near.at.Position
+        expect((r.drawn(car.id)!.Position - truth).Magnitude < speed / 60 * 2)
+    }
+}
+
+test("a car put somewhere else is there at once, and one that is gone is gone") {
+    let ana = await join("Ana")
+
+    for seed in 1..6 {
+        let r = rig(ana, step, wire: Wire(random: Random.new(seed)))
+        let car = r.server.add()
+        car.near.what = .Vehicle
+        car.hands.throttle = 0.2
+        r.run(5)
+        car.near.at += Vector3(9, 0, 0)
+
+        for _ in 1..60 {
+            r.frame()
+            let x = r.drawn(car.id)!.X
+            expect(math.abs(x) < 0.01 or math.abs(x - 9) < 0.01)
+        }
+
+        expect(math.abs(r.drawn(car.id)!.X - 9) < 0.01)
+        r.server.remove(car)
+        r.run(1)
+        expect(r.drawn(car.id) == nil)
+        expect(r.screen.runs[car.id] == nil)
+    }
+}
+
+test("who rides is drawn in the car, gets in and out without a pop, and both come and go together") {
+    let ana = await join("Ana")
+    let r = rig(ana, step, wire: Wire(random: Random.new(4)), fps: 144)
+    let car = r.server.add()
+    car.near.what = .Vehicle
+    let rider = r.server.add()
+    rider.near.at = CFrame(3, 0, 0)
+    r.run(3)
+    let hold = driver(9)
+    let seat = CFrame(1, 2, -1)
+
+    -- In: from beside the car to its seat.
+    rider.near.what = .Rider(car.id)
+    rider.near.at = seat
+    var last = r.drawn(rider.id)!.Position
+    var most = 0.0
+
+    for _ in 1..144 {
+        r.frame()
+        let at = r.drawn(rider.id)!.Position
+        most = math.max(most, (at - last).Magnitude)
+        last = at
+    }
+
+    -- Three studs in a fifth of a second or so.
+    expect(most < 0.25)
+    expect((last - (car.near.at * seat).Position).Magnitude < 0.05)
+
+    for _ in 1..144 * 10 {
+        r.frame(|_| hold(car))
+        let off = r.drawn(car.id)!.Inverse() * r.drawn(rider.id)!
+        expect((off.Position - seat.Position).Magnitude < 0.02)
+    }
+
+    -- Out at a walk's speed, beside the door.
+    car.hands.throttle = 0
+    car.near.speed = 0
+    r.run(1)
+    rider.near.what = .Person
+    rider.near.at = car.near.at * CFrame(-4, 0, 0)
+    last = r.drawn(rider.id)!.Position
+    most = 0
+
+    for _ in 1..144 {
+        r.frame()
+        let at = r.drawn(rider.id)!.Position
+        most = math.max(most, (at - last).Magnitude)
+        last = at
+    }
+
+    expect(most < 0.5)
+    expect((last - rider.near.at.Position).Magnitude < 0.05)
+}
+
+test("a rider comes and goes with the car, however far off its own numbers are") {
+    let ana = await join("Ana")
+
+    let r = rig(ana, |walker, at| {
+        if walker.near.what == .Vehicle {
+            walker.near.at = CFrame(at.tick * 60 / 60 - 300, 0, 0)
+        }
+    }, wire: Wire(jitter: 0.002, loss: 0), reach: 100)
+
+    let _ = r.server.add(ana)
+    let rider = r.server.add()
+    let car = r.server.add()
+    car.near.what = .Vehicle
+    rider.near.what = .Rider(car.id)
+    rider.near.at = CFrame(0, 5, 0)
+    var both = 0
+
+    for _ in 1..60 * 9 {
+        r.frame()
+        let at = r.drawn(rider.id)
+
+        if let place = at {
+            both += 1
+            expect(place.Y == 5)
+            expect(math.abs(place.X) < 125)
+        }
+    }
+
+    expect(both > 60 * 3)
+    expect(r.drawn(rider.id) == nil and r.drawn(car.id) == nil)
+}
+
+test("the server judges a car and who sits in it by where her screen drew them") {
+    let ana = await join("Ana")
+    let hers: [int: [Vector3]] = [:]
+    let its: [int: [Vector3]] = [:]
+    let hold = driver(2)
+
+    let r = rig(ana, |walker, at| {
+        if walker.near.what == .Vehicle {
+            if at.server {
+                hold(walker)
+            }
+
+            drive(walker)
+        } else if walker.player != nil {
+            let to = if at.server { its } else { hers }
+
+            to[at.tick] = [2, 3].map(|id| {
+                at.place(at.thing(id) ?? return Vector3.zero)?.Position ?? Vector3.zero
+            })
+        }
+    }, wire: Wire(random: Random.new(3)), fps: 144)
+
+    let _ = r.server.add(ana)
+    let car = r.server.add()
+    let rider = r.server.add()
+    car.near.what = .Vehicle
+    rider.near.what = .Rider(car.id)
+    rider.near.at = CFrame(0, 3, 2)
+    r.run(20)
+
+    for i in 1..2 {
+        let off: [number] = []
+
+        for (tick, places) in its {
+            if tick > 300 {
+                off.push((places[i] - (hers[tick] ?? continue)[i]).Magnitude)
+            }
+        }
+
+        print("{if i == 1 { "the car" } else { "who rides" }}: {off.len()} steps, half within {string.format("%.2f", quantile(off, 0.5))} studs, 95 of 100 within {string.format("%.2f", quantile(off, 0.95))}")
+        expect(off.len() > 600)
+        expect(quantile(off, 0.5) < 0.3)
+        expect(quantile(off, 0.95) < 1.5)
+    }
+}
+
+test("her own thing moves evenly between two steps, and is put right without a pop") {
+    let ana = await join("Ana")
+
+    for fps in [47, 60, 144, 240] {
+        var pushed = false
+
+        let r = rig(ana, |walker, at| {
+            walker.near.at += Vector3(walker.hands.x * 18 / 60, 0, 0)
+
+            if at.server and at.tick == 400 {
+                walker.near.at += Vector3(0, 0, 2)
+                pushed = true
+            }
+        }, wire: Wire(jitter: 0.005, loss: 0), fps: fps)
+
+        let mine = r.server.add(ana)
+        r.run(2)
+        r.screen.hands.x = 1
+        r.run(1)
+        let pops = Pops()
+
+        for _ in 1..2 * fps {
+            r.frame()
+            pops.see(r.drawn(mine.id)?.Position)
+        }
+
+        expect(pops.most < 0.02)
+
+        -- The server moves her by two studs, and then she turns round.
+        for frame in 1..5 * fps {
+            if frame == 4 * fps {
+                r.screen.hands.x = -1
+            }
+
+            r.frame()
+            pops.see(r.drawn(mine.id)?.Position)
+        }
+
+        expect(pushed)
+        expect(pops.most < 36 / fps + 0.03)
+        r.run(1)
+        expect(math.abs(r.drawn(mine.id)!.Z - 2) < 1e-3)
+    }
+}
+
+test("people drawn nearer to now: guessed, but without a pop") {
+    let ana = await join("Ana")
+
+    for nearer in [0, 3, 6, 9] {
+        let off: [number] = []
+        var behind = 0.0
+        var pop = 0.0
+
+        for seed in 1..4 {
+            let way = strafe(seed, 60 * 15)
+
+            let truth = |moment: number| {
+                let at = math.floor(moment)
+                way[at].Position.Lerp(way[at + 1].Position, moment - at)
+            }
+
+            let r = rig(
+                ana,
+                |walker, at| { walker.near.at = way[math.min(at.tick, way.len())] },
+                wire: Wire(random: Random.new(seed)),
+                nearer: nearer,
+            )
+
+            let other = r.server.add()
+            let pops = Pops()
+
+            for frame in 1..60 * 14 {
+                r.frame()
+
+                if frame > 180 {
+                    let at = r.drawn(other.id)!.Position
+                    off.push((at - truth(r.screen.shown)).Magnitude)
+                    pops.see(at)
+                    behind += r.behind() / 60 * 1000 / (4 * 11 * 60)
+                }
+            }
+
+            pop = math.max(pop, pops.most)
+        }
+
+        print("{nearer} steps nearer: {string.format("%.0f", behind)} ms behind, half within {string.format("%.3f", quantile(off, 0.5))} studs, 95 of 100 within {string.format("%.2f", quantile(off, 0.95))}, largest pop {string.format("%.2f", pop)}")
+        expect(math.abs(behind - (171 - nearer * 1000 / 60)) < 5)
+        expect(quantile(off, 0.95) < nearer * 0.45 + 0.1)
+        expect(pop < 0.9)
+    }
+}
