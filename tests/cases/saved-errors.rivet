@@ -12,7 +12,13 @@ struct Loose {
     count: int = 0
 }
 
+enum Slot[T] {
+    Empty
+    Full(T)
+}
+
 saved struct Bad {
+    slot: Slot[int] = .Empty
     part: Part? = nil
     goal: Goal = .Walking
     spots: [Vector3: int] = [:]
