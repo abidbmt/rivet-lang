@@ -1,4 +1,4 @@
-use rivet.sound.{Gunshot, Recording, hear_from, heard, keep, play, play_shot, stop}
+use rivet.sound.{Gunshot, Recording, hear_from, heard, keep, play, play_shot, shut_in, stop}
 
 asset struct Recorded {
     @id(1)
@@ -242,4 +242,27 @@ test("a game puts the ears at a head, and ends one sound of one body") {
     expect(lines[1] == "2 metres, stopped false")
     expect(lines[2] == "10 metres, stopped false")
     expect(lines[3] == "10 metres, stopped true")
+}
+
+client let OWN_ENGINE = Recording(file: Recorded.sheet, takes: [(12, 12.4)], aboard: true)
+
+client remote fn listen_from_inside() {
+    let ear = workspace.CurrentCamera!.CFrame.Position
+    let there = ear + Vector3(2, 0, 0) * METRE
+
+    for walls in [0, 2, 0] {
+        shut_in(walls)
+        play(LID, there)
+        play(OWN_ENGINE, there)
+    }
+
+    told(heard.map(|it| "walls {it.walls}, loud {rounded(it.loud)}"))
+}
+
+test("inside something, what is outside is dull, and what is aboard is not") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    listen_from_inside(ana)
+    await task.wait(1)
+    expect(lines.join(" | ") == "walls 0, loud 1 | walls 0, loud 1 | walls 2, loud 0.5 | walls 0, loud 1 | walls 0, loud 1 | walls 0, loud 1")
 }

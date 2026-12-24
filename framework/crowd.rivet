@@ -1,5 +1,24 @@
--- Who is near: things kept by the squares they stand in, so that nobody looks at everybody. And pushing
+-- Who is near, in a crowd: things kept by the squares they stand in, so that nobody looks at everybody. And pushing
 -- them apart where they stand too close. How to use it: docs/guides/crowds.md.
+--
+--     use rivet.crowd.{Crowd}
+--
+--     let crowd: Crowd[Player] = Crowd()
+--
+--     every(0.2) {
+--         crowd.clear()
+--
+--         for player in Players.playing() {
+--             let body = player.Character ?? continue
+--             crowd.put(player, body.GetPivot().Position)
+--         }
+--
+--         for player in crowd.within(Vector3.zero, 30) {
+--             print("{player.Name} is near the middle")
+--         }
+--     }
+--
+-- Change first: `Crowd(cell: 8)`: about as many studs as is mostly asked for.
 
 use rivet.ways.{Ways}
 

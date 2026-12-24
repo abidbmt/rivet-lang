@@ -14,7 +14,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LIBRARY = (HERE.parent.parent / 'framework/act.rivet').read_text()
 LATE = ['--ping', '150', '--loss', '2']
-GAMES = [('edges', []), ('stops', []), ('../act-attack/short', []), ('dash', []), ('fight', LATE), ('../act-attack/games', [])]
+GAMES = [('edges', []), ('since', []), ('stops', []), ('../act-attack/short', []), ('dash', []), ('fight', LATE), ('../act-attack/games', [])]
 
 # What it breaks, the library's line, and the wrong one.
 MISTAKES = [
@@ -49,7 +49,7 @@ MISTAKES = [
     ('small changes untold','let near = rules.near_sends.differs(thing.near, track.near)','let near = not rules.near_sends.agrees(thing.near, track.near)'),
     ('told too early lost','            } else if viewer.fresh {','            } else if false {'),
     ('no steady','if track.streak >= 4','if false and track.streak >= 4'),
-    ('freeze: the last wins','} else if thaws > self.thaws {','} else {'),
+    ('freeze: the last wins','if thaws <= runs_from {','if false {'),
     ('beat in a freeze','steps > 0 and not self.frozen() and','steps > 0 and'),
     ('careful does nothing','if self.careful and not again {','if false {'),
     ('error in a step stops the rest','    while next <= all.len() {\n        var over','    if next <= all.len() {\n        var over'),
@@ -130,6 +130,11 @@ MISTAKES = [
     ('a rider a frame behind the car of all', 'self.sits(thing) ?? thing.track.drawn', 'thing.track.drawn'),
     ('a crash heard twice', 'thing?.player == self.me or thing?.track?.together == true {', 'thing?.player == self.me {'),
     ('the step to come finds the others where they stood long ago','            self.stand_all(self.at.tick + 1)\n',''),
+    ('begun earlier, in a freeze from now','self.began = math.max(tick, self.thaws) - steps','self.began = tick - steps'),
+    ('a freeze that is over counts for what began before it','if self.thaws <= tick and self.began < self.thaws {','if false {'),
+    ('an age before a freeze leaves it out','now + self.thaws - self.froze','math.max(now, self.thaws)'),
+    ('one in no thing yet has no age','let now = if self.began < NO_STEP { UNPUT } else { moment }','let now = moment'),
+    ('what was told of it, itself and no copy','walks.copy(near_at(self.track, tick) ?? self.near)','near_at(self.track, tick) ?? self.near'),
 ]
 
 

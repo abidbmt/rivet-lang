@@ -1,0 +1,20 @@
+-- Put into a copy of a game by tools/places.py: what each side holds every 20 seconds, with one player who does nothing.
+
+fn held() -> int {
+    game.GetDescendants().len()
+}
+
+client {
+    every(20) {
+        print("HELD her {held()}")
+    }
+}
+
+every(20) {
+    print("HELD server {held()}")
+}
+
+test("LONG: near four minutes, the most a test may take") {
+    let _ = await join("Ana")
+    await task.wait(221)
+}
