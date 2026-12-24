@@ -45,7 +45,7 @@ fn decisions_md_takes_no_new_entries() {
     assert!(
         late.is_empty(),
         "decisions.md is closed; an entry goes in decisions/ as a file of its own \
-         (decisions/README.md), and `python3 tools/catch-up.py` moves these:\n{}",
+         (decisions/README.md), so move these there:\n{}",
         late.join("\n")
     );
 }

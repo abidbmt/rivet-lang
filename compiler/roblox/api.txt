@@ -1,7 +1,6 @@
 -- Roblox's API, as the Rivet compiler reads it. Written by tools/roblox-api.py; do not edit.
--- Roblox 0.751.0.7511587: Roblox's API dump of that build, from the Roblox-Client-Tracker,
--- and Roblox Creator Documentation (github.com/Roblox/creator-docs) of Studio 0.750.0.7502041,
--- CC BY 4.0, Roblox Corporation.
+-- Roblox 0.751.0.7511598 (version-f4c79f07a7ec40d0): Roblox's API dump of that build,
+-- and Roblox Creator Documentation (github.com/Roblox/creator-docs), CC BY 4.0, Roblox Corporation.
 
 class Accessory Accoutrement creatable
   prop AccessoryType: Enum.AccessoryType
@@ -3882,9 +3881,9 @@ class PluginService Instance service
   fn DeleteLocalPluginAsync(pluginId: string, expectedRevision: string) -> () yields
   fn GetLocalPluginRevisionAsync(pluginId: string) -> string yields
   fn InstallCloudPluginAsync(assetId: int) -> () yields
-  fn ListBuiltInPluginsAsync() -> any yields
-  fn ListCloudPluginsAsync() -> any yields
-  fn ListLocalPluginsAsync() -> any yields
+  fn ListBuiltInPluginsAsync() -> [string] yields
+  fn ListCloudPluginsAsync() -> [string] yields
+  fn ListLocalPluginsAsync() -> [string] yields
   fn UninstallCloudPluginAsync(pluginId: string) -> () yields
 class PluginToolbar Instance
   fn CreateButton(buttonId: string, tooltip: string, iconname: string, text: string = default) -> PluginToolbarButton? plugin

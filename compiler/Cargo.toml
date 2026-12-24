@@ -14,5 +14,10 @@ path = "src/main.rs"
 
 [dependencies]
 
+# A compiler that is optimized a little runs the tests in two thirds of the
+# time, for half a second more a build.
+[profile.dev]
+opt-level = 1
+
 [profile.release]
 debug = 1
