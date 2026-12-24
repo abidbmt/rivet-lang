@@ -8,7 +8,7 @@ let PLACES = 256      -- to a stud
 let SPEEDS = 32
 let TURNS = 2600      -- to a radian: a fiftieth of a degree
 let SHARES = 100
-let STRIDES = 16
+let STRIDES = 100     -- to a stride: one or two centimetres
 let WIDE = 300        -- studs from the middle
 
 pub struct NearSent {
@@ -23,6 +23,7 @@ pub struct NearSent {
     crouch: int
     lean: int
     shaken: int
+    low: bool
     side: Side
     stride: int
     since: int
@@ -46,6 +47,7 @@ pub fn near_sent(near: Near) -> NearSent {
         crouch: math.clamp(math.round(near.crouch * SHARES), 0, SHARES),
         lean: math.clamp(math.round(near.lean * SHARES), -SHARES, SHARES),
         shaken: math.clamp(math.round(near.shaken * SHARES), 0, SHARES),
+        low: near.low,
         side: near.side,
         stride: math.clamp(math.round(near.stride * STRIDES), 0, 1048575),
         since: near.since.began,
@@ -64,6 +66,7 @@ pub fn near_heard(sent: NearSent) -> Near {
         crouch: sent.crouch / SHARES,
         lean: sent.lean / SHARES,
         shaken: sent.shaken / SHARES,
+        low: sent.low,
         side: sent.side,
         stride: sent.stride / STRIDES,
         since: Since(began: sent.since),

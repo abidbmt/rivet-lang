@@ -1,6 +1,8 @@
 use arena.{screen}
 use body.{Limb, Stance, limbs, stood}
 use soldier.{Side, Soldier}
+use truck.{seat_at}
+use truck_seen.{truck_now}
 
 -- The other soldiers, as grey boxes.
 
@@ -8,6 +10,10 @@ struct Figure {
     parts: [Part]
     limbs: [Limb]
 }
+
+-- Where this player's own shoulders are, in this frame.
+pub client var shoulders = Vector3.zero
+pub client var shoulders_yaw = 0.0
 
 client var figures: [int: Figure] = [:]
 
@@ -34,7 +40,25 @@ client fn figure(limbs: [Limb], side: Side) -> Figure {
 
 -- How this screen shows a soldier in this frame.
 pub client fn stance_of(man: Soldier) -> Stance {
-    stood(man, screen.shown)
+    let stance = stood(man, screen.shown)
+
+    match man.near.doing {
+        Riding(seat) => {
+            let there = truck_now() * seat_at(seat)
+            stance.feet = there.Position
+            stance.near.yaw = math.atan2(-there.LookVector.X, -there.LookVector.Z)
+        }
+        Carried(by) => {
+            -- On this player's own shoulders they are where the player is, not where that was a moment ago.
+            if by == screen.own()?.id {
+                stance.feet = shoulders
+                stance.near.yaw = shoulders_yaw
+            }
+        }
+        _ => {}
+    }
+
+    stance
 }
 
 pub client fn draw_others() {
@@ -54,6 +78,9 @@ pub client fn draw_others() {
             shown.parts[i].CFrame = limb.at
             shown.parts[i].Size = limb.size
         }
+
+        -- A medic is known by a white helmet.
+        shown.parts[1].Color = if man.near.medic { Color3.fromRGB(242, 242, 240) } else { Color3.fromRGB(128, 126, 118) }
     }
 
     for (id, gone) in figures {

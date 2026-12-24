@@ -16037,8 +16037,9 @@ impl<'a> Checker<'a> {
                 format!("no action is bound to `.{what}`")
             };
             self.diags.push(
-                Diagnostic::new(key.span, msg)
-                    .help("a test presses what the game's `input struct`s name in `@keys(...)`"),
+                Diagnostic::new(key.span, msg).help(
+                    "a test presses what the game's `input struct`s name in `@keys(...)`; it can't use a `ProximityPrompt` or a `ClickDetector`, so it calls the function their `on` calls",
+                ),
             );
             return self.err_expr(span);
         }

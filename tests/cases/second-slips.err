@@ -70,3 +70,14 @@ second-slips.rivet:130:9: error[no-member]: fn(Player) has no method `from`
   130 |     buy.from(ana)
       |         ^^^^
      help: a function is called by its name alone, the player who asks first: `buy(ana)`
+second-slips.rivet:142:5: error[syntax]: a line that begins with `.` goes on with the line above it
+  142 |     .Hiding
+      |     ^
+     help: write the enum's name first, as in `Goal.Hiding`
+second-slips.rivet:146:11: error[no-name]: no type `Press`
+  146 |     jump: Press = .Space
+      |           ^^^^^
+second-slips.rivet:151:16: error[input]: no action is bound to `.E`
+  151 |     press(ana, .E)
+      |                ^^
+     help: a test presses what the game's `input struct`s name in `@keys(...)`; it can't use a `ProximityPrompt` or a `ClickDetector`, so it calls the function their `on` calls

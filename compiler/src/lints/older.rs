@@ -982,13 +982,28 @@ impl<'a> Linter<'a> {
         if ![a, b, t].into_iter().all(numeric) || !quiet(p, b) || !(in_order || quiet(p, t)) {
             return;
         }
-        let new = format!(
-            "math.lerp({}, {}, {})",
-            self.text(p.expr(a).span),
+        let place = self.text(p.expr(a).span);
+        let lerp = format!(
+            "math.lerp({place}, {}, {})",
             self.text(p.expr(b).span),
             self.text(p.expr(t).span)
         );
-        let span = self.grouped(p.expr(e).span);
+        // `a += (b - a) * t` is a whole line, which sets `a`.
+        let whole = p.expr(e).span;
+        let sets = p.expr(a).span.end <= whole.end
+            && self
+                .text(Span {
+                    start: p.expr(a).span.end,
+                    end: whole.end,
+                })
+                .trim_start()
+                .starts_with("+=");
+        let new = if sets {
+            format!("{place} = {lerp}")
+        } else {
+            lerp
+        };
+        let span = self.grouped(whole);
         self.warn_sure(
             Lint::LerpByHand,
             span,

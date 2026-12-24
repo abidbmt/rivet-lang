@@ -1,6 +1,6 @@
 # The farm
 
-The first slice of the plan (step 4): a rifle fight around a farmhouse, everything in grey boxes until the fight feels right. Slow and deadly: no crosshair, no hit mark, no count of rounds.
+The first slice of the plan (step 4): a rifle fight around a farmhouse, the farm in grey boxes until the fight feels right. Slow and deadly: no crosshair, no hit mark, no count of rounds.
 
 You are not a Roblox character. A soldier is a thing of [rivet.act](../../framework/act.md): one step moves it, 60 times a second, on the server and at once on your own machine. The same step moves a bot.
 
@@ -16,7 +16,8 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [gun.rivet](gun.rivet) | The carbine: the trigger, the kick, the magazine |
 | [spring.rivet](spring.rivet), [bullet.rivet](bullet.rivet) | A damped spring, and a bullet's flight |
 | [rounds.rivet](rounds.rivet) | The bullets in the air, and what they meet |
-| [body.rivet](body.rivet) | A soldier as boxes: what others see, and what a bullet can hit |
+| [body.rivet](body.rivet) | How a soldier stood at one moment, for the picture and for a bullet |
+| [shapes.rivet](shapes.rivet) | What a bullet meets of them |
 | [harm.rivet](harm.rivet) | What a hit does, and a bullet that passes |
 | [bots.rivet](bots.rivet) | The bots: what they see and hear, what they plan, what their hands do |
 | [ways.rivet](ways.rivet) | Where a bot can stand, walk, climb and hide, worked out from the field |
@@ -27,7 +28,10 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [wire.rivet](wire.rivet) | A soldier as the server sends it, in few bytes |
 | [keys.rivet](keys.rivet) | The controls |
 | [view.rivet](view.rivet) | The camera at the soldier's eye, and what the hands ask for |
-| [others.rivet](others.rivet) | The other soldiers on the screen |
+| [others.rivet](others.rivet), [far.rivet](far.rivet) | The other soldiers on the screen, worked out less often when they are far |
+| [pose.rivet](pose.rivet), [skeleton.rivet](skeleton.rivet) | How a soldier's body stands, from what everybody is told of them |
+| [feet.rivet](feet.rivet), [arms.rivet](arms.rivet), [fall.rivet](fall.rivet) | Where the feet step, what the left hand does in a reload, and how a body falls. No recorded movement plays |
+| [worn.rivet](worn.rivet) | The body that wears the pose, in its side's colours |
 | [shown.rivet](shown.rivet), [sounds.rivet](sounds.rivet) | The gun in your hands, the flash, the marks, the sounds |
 | [clip.rivet](clip.rivet), [clips.rivet](clips.rivet) | The hands' clips |
 | [measure.rivet](measure.rivet) | What a playtest in Studio logs |
@@ -40,5 +44,6 @@ W, A, S and D walk, Shift runs, C crouches, Q and E lean, Space climbs what is u
 
 | What | Maker | License | Taken |
 |---|---|---|---|
+| The soldier's body and pictures, from Military_Male_04 of [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), changed; and the heights of a foot in one step of its walk and its run | Microsoft | [MIT](ROCKETBOX-LICENSE.txt) | 24 December 2026 |
 | The carbine, the hands and their clips, from ["fps animated carbine"](https://sketchfab.com/3d-models/fps-animated-carbine-62977bb4c53047a185b9f3a0cdf56b87), changed | DJMaesen, who must be named wherever the gun is shown | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 24 December 2026 |
 | The sounds, each cut and layered from recordings in the Sonniss GameAudioGDC bundles of 2015 to 2020: Coll Anderson, 3maze, Audiobeast, Levan Nadashvili, Pole Position Production, Double Trouble Audio, Gamemaster Audio, Soundrangers, BlueZone, Olivier Girardot, SculpTunes | as named | Sonniss GameAudioGDC, free in games | 24 December 2026 |

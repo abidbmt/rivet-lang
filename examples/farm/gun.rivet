@@ -4,7 +4,7 @@ use field.{Field}
 use hold.{MUZZLE, barrel, carried, eye_frame, gun_at, jar, kicked}
 use numbers.{METRE, numbers}
 use soldier.{Soldier, Now, Own, grip}
-use walk.{feet_of}
+use walk.{feet_of, runs}
 
 -- What a step does with a bullet that leaves a gun. Only the server's flies on.
 pub type Launch = fn(Soldier, Flight)
@@ -31,9 +31,9 @@ pub fn gun(field: Field, man: Soldier, at: Now, launch: Launch) {
     let near = man.near
     let own = man.own()
     let hands = man.hands
-    let stood = near.stride
-    let pace = numbers.aiming.pace * METRE / 2
+    let stood = near.stride * 2
     own.next -= DT
+    near.low = near.doing == .Walking and runs(near, hands)
     near.shaken = math.max(near.shaken - DT / numbers.aiming.calm_in, 0)
 
     for _ in own.blows.take(at.tick) {
@@ -50,10 +50,11 @@ pub fn gun(field: Field, man: Soldier, at: Now, launch: Launch) {
     }
 
     -- Each foot that comes down is felt in the hands.
-    let fast = near.velocity.Magnitude * DT
+    let fast = near.velocity.Magnitude / METRE
+    let gone = fast * DT / numbers.walking.pace(fast, near.crouch) * 2
 
-    if stood // pace > (stood - fast) // pace {
-        let side = if stood // pace % 2 == 0 { 1 } else { -1 }
+    if stood // 1 > (stood - gone) // 1 {
+        let side = if stood // 1 % 2 == 0 { 1 } else { -1 }
         jar(man, Vector3(-9, 3 * side, 7 * side) * math.min(own.hold.lean.at.Magnitude, 1.5) * numbers.aiming.stride)
     }
 

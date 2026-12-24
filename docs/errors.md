@@ -1579,6 +1579,7 @@ A warning marks code that checks but is likely a slip. It never stops a build, a
 | a value nothing keeps | a call that only gives back a value | keep it, or drop the call |
 | `Color3.new(255, 0, 0)` | `Color3.new` takes 0 to 1 | `Color3.fromRGB(255, 0, 0)` |
 | `TextLabel(Text: title)`, where `let title = announce("Round {round}")` changes something | a screen reads a value worked out once, so it won't follow what that value read; so does `label(announce(...))`, and a value given to a parameter that takes many | work the value out without changing anything, or set the property where it can follow what it reads |
+| `Part(Position: Vector3(x, 0, 0))` in a loop that sets `x` again before anything waits | each Part follows `x`, so all of them end at its last value | the `let` it shows, on the line before, which keeps the value as it is now |
 | `Moment.now() < (gift ?? Moment.now())` | `Moment.now()` read on both sides: on Roblox the two reads may differ or not | `let now = Moment.now()`, then `now < (gift ?? now)` |
 | a sort's function that is one `>=` or `<=` | it puts a tie both ways, so the sort turns tied items around | `>` or `<`, which `rivet fix` writes |
 | `"<b>{name}</b> won"` | a rich text tag in a string shows as written: a string's tags are plain text | a `Rich`: `let line: Rich = "..."`, `fn line() -> Rich`, or a label's `Text` with `RichText: true` |

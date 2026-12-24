@@ -109,11 +109,6 @@ pub struct Shooting {
     -- The kick of the gun in the hands, at the hip and on the sight.
     kick_hip: number = 96
     kick_sight: number = 52
-
-    -- Of a hundred.
-    head: int = 100
-    body: int = 65
-    leg: int = 40
 }
 
 pub struct Looking {
@@ -122,9 +117,33 @@ pub struct Looking {
     stick: number = 150
     view: number = 70
     sight_view: number = 62
+}
 
-    -- When a death turns the view to where the shot came from.
-    death_view: number = 34
+-- Wounds, and what others do about them.
+pub struct Caring {
+    -- How near one has to be to somebody to help them or lift them.
+    reach: number = 2.4
+
+    -- Seconds of a medic's work for somebody who lies, and for somebody wounded who stands.
+    lying: number = 10
+    standing: number = 12
+
+    -- How fast the wounded walk, and whoever carries somebody.
+    limp: number = 1.6
+    carry: number = 1.5
+
+    -- Seconds from a death to the recruit who comes for it.
+    recruit_in: number = 15
+}
+
+pub struct Driving {
+    -- Metres a second on the road, and seconds until it is that fast.
+    speed: number = 11
+    full_speed_in: number = 6
+
+    -- How long it waits after the first who got in, and at the front.
+    waits: number = 45
+    turns_in: number = 25
 }
 
 -- The evening itself.
@@ -144,6 +163,8 @@ pub struct Numbers {
     aiming: Aiming = Aiming()
     shooting: Shooting = Shooting()
     evening: Evenings = Evenings()
+    caring: Caring = Caring()
+    driving: Driving = Driving()
     looking: Looking = Looking()
 }
 

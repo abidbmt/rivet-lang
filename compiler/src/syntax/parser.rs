@@ -294,9 +294,11 @@ impl Parser<'_> {
 
     /// Whether the token `n` on starts where the one before it ends.
     fn tok_touches(&self, n: usize) -> bool {
-        self.tokens
-            .get(self.pos + n)
-            .is_some_and(|t| t.span.start == self.tokens[self.pos + n - 1].span.end)
+        self.pos + n > 0
+            && self
+                .tokens
+                .get(self.pos + n)
+                .is_some_and(|t| t.span.start == self.tokens[self.pos + n - 1].span.end)
     }
 
     /// `local x = 1`, `const x = 1` and `function f()`.
@@ -362,6 +364,24 @@ impl Parser<'_> {
             d
         };
         Some(self.write(d, whole, text, true))
+    }
+
+    /// `.Fine` on a line of its own, after a line it goes on with.
+    fn case_alone(&self) -> Option<Diagnostic> {
+        let Tok::Name(case) = self.peek2() else {
+            return None;
+        };
+        let is_case = case.starts_with(|c: char| c.is_ascii_uppercase());
+        if !self.at(&Tok::Dot) || self.tok_touches(0) || !is_case {
+            return None;
+        }
+        Some(
+            slip(
+                self.span(),
+                "a line that begins with `.` goes on with the line above it",
+            )
+            .help(format!("write the enum's name first, as in `Goal.{case}`")),
+        )
     }
 
     /// `!ready`, which is `not ready`.
@@ -617,6 +637,7 @@ impl Parser<'_> {
             if !self.eat(&Tok::Newline) {
                 return Err(self
                     .habit()
+                    .or_else(|| self.case_alone())
                     .unwrap_or_else(|| self.expected("the end of the line")));
             }
             if self.at(end) {

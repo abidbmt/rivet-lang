@@ -1,61 +1,90 @@
 use arena.{heard, screen}
+use evening.{begin_as, end_as, tell_why}
+use map.{o_clock}
 use numbers.{METRE}
-use soldier.{eased}
-use told.{say, silent}
-use valley.{words_for}
+use soldier.{Near, eased}
+use told.{say}
 
--- What a player sees and is told when they die: where the shot came from.
+-- What a player sees when they are hit, and when their character ends: black, the name, and where and of what. Then
+-- they are somebody else.
 
-struct Death {
-    from: Vector3
+struct End {
+    name: string
+    text: string
     at: number
 }
 
-client var death: Death? = nil
+client var end: End? = nil
 
--- The eye of who was hit: it goes down, and turns to where the shot came from. How far it has turned too.
-pub client fn dying(eye: CFrame) -> (CFrame, number) {
-    let death = death ?? return (eye, 0)
-    let age = os.clock() - death.at
-    let down = eased(age / 0.5)
-    let turned = eased((age - 0.35) / 0.8)
-    let at = eye.Position - Vector3(0, 0.35 * METRE * down, 0)
-    let there = CFrame.lookAt(at, death.from) * CFrame.Angles(0, 0, math.rad(16))
-    let falls = eye.Rotation * CFrame.Angles(math.rad(-14 * down), 0, math.rad(16 * down)) + at
-    (falls.Lerp(there, turned), turned)
+-- The eye of somebody on the ground, on somebody's shoulders or on the truck, who still looks where they want.
+pub client fn low_eye(near: Near, feet: Vector3, yaw: number, pitch: number) -> CFrame {
+    let look = CFrame.fromOrientation(pitch, yaw, 0)
+
+    match near.doing {
+        Down(_) | Fallen(_) => {
+            let down = eased(near.since.age() / 0.5)
+            CFrame(feet + Vector3(0, math.lerp(1.5, 0.32, down) * METRE, 0)) * look * CFrame.Angles(0, 0, math.rad(38 * down))
+        }
+        Carried(_) => CFrame(feet + Vector3(0, 1.5 * METRE, 0)) * look * CFrame.Angles(0, 0, math.rad(24))
+        _ => CFrame(feet + Vector3(0, 1.15 * METRE, 0)) * look
+    }
 }
 
-pub client fn alive_again() {
-    if death != nil {
-        death = nil
-        silent()
+-- From which side something came, as somebody would say it who looks along `yaw`.
+client fn side_of(from: Vector3, near: Near) -> string {
+    let off = CFrame.Angles(0, -near.yaw, 0) * (from - near.at)
+
+    if math.abs(off.X) > math.abs(off.Z) {
+        if off.X > 0 { "from the right" } else { "from the left" }
+    } else {
+        if off.Z > 0 { "from behind" } else { "from ahead" }
     }
 }
 
 client {
+    begin_as = |name, squad, role| {
+        end = nil
+        say("You are {name}, {role} of {squad}. All you know is that.", 6)
+    }
+
+    end_as = |name, squad, clock, where, of| {
+        end = End(name: name, text: "{squad}. {o_clock(clock)}, {where}. Dead of {of}.", at: os.clock())
+    }
+
+    tell_why = |why| say(why, 4)
+
     heard.push(|sound| {
         match sound {
-            Struck(of, _, _, from, part, dead) => {
+            Struck(of, _, _, from, part) => {
                 let me = screen.own() ?? return
 
-                if of != me.id or not dead {
+                if of != me.id or part == .Head {
                     return
                 }
 
-                death = Death(from: from, at: os.clock())
-                let far = math.round((from - me.near.at).Magnitude / METRE)
-
-                let where = match part {
-                    Head => "in the head"
-                    Body => "in the chest"
-                    Leg | Gun => "in the leg"
-                }
-
-                after(0.7) {
-                    say("Hit {where}, from {words_for(from)}, {far} metres away", 3.4)
-                }
+                let where = if part == .Body { "in the chest" } else { "in the leg" }
+                say("Hit {where}, {side_of(from, me.near)}", 3.4)
             }
             _ => {}
         }
     })
+
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Name: "End", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 20, Enabled: end != nil, Parent: gui) {
+        Frame(Size: UDim2.fromScale(1, 1), BackgroundColor3: Color3.new(0, 0, 0)) {
+            for (text, y, size) in [(end?.name ?? "", 0.46, 44), (end?.text ?? "", 0.53, 22), ("A recruit is on the way.", 0.6, 18)] {
+                TextLabel(
+                    Text: text,
+                    AnchorPoint: Vector2(0.5, 0.5),
+                    Position: UDim2.fromScale(0.5, y),
+                    Size: UDim2(1, 0, 0, size + 8),
+                    BackgroundTransparency: 1,
+                    TextColor3: Color3.fromRGB(225, 225, 220),
+                    TextSize: size,
+                    Font: .BuilderSansBold,
+                )
+            }
+        }
+    }
 }

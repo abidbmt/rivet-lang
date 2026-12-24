@@ -13,6 +13,17 @@ pub fn officer_thinks(evening: Evening, ways: Ways) {
         return
     }
 
+    -- Whoever asks for orders has never heard any: the same once more.
+    for report in officer.paper.reports.copy() {
+        if report.word == .Orders and evening.clock - report.clock > 8 {
+            officer.paper.reports.retain(|other| other != report)
+
+            if let order = officer.paper.orders.find(|order| order.squad == report.squad) {
+                let _ = send(evening, officer, order.squad, order.verb, order.way, order.by)
+            }
+        }
+    }
+
     for squad in evening.squads {
         let leader = evening.leader(squad.number) ?? continue
 

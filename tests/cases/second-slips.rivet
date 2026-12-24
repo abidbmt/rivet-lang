@@ -134,3 +134,19 @@ test("alone") {
     let bo = await join("Bo")
     expect(runners.len() == 0)
 }
+
+fn fine(open: bool) -> Phase {
+    for i in 1..3 {
+        print(i)
+    }
+    .Hiding
+}
+
+input struct Hero {
+    jump: Press = .Space
+}
+
+test("a prompt") {
+    let ana = await join("Ana", at: Vector3(0, 3, 0))
+    press(ana, .E)
+}
