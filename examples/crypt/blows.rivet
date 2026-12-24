@@ -22,14 +22,14 @@ client {
         }
 
         match clash {
-            Hits(of, by, _, _) => {
+            Hits(of, by, harm, _) => {
                 throw(of, by)
 
                 if of == me {
                     struck_from(place_of(by) ?? place_of(of) ?? return)
                 }
 
-                show(CUT, chest_of(of) ?? return, who: of, shake: if of == me { 1.6 } else if by == me { 0.5 } else { 0 })
+                show(CUT, chest_of(of) ?? return, who: of, shake: if of == me { 1.6 } else if by == me { math.clamp(harm / 35, 0.5, 1.5) } else { 0 })
             }
             Blocks(of, by) => {
                 show(BLOCKED, sword_of(by) ?? return, shake: if of == me or by == me { 0.9 } else { 0 })

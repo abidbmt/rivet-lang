@@ -11,7 +11,7 @@ pub let FENCING = Fencing(
     feint: 0.4,
     recovered: 0.5,
     heavy_again: true,
-    hit_stop: 0.06,
+    hit_stop: 0.08,
     bounced: 0.45,
     cut_short: 0.7,
     parry_rest: 0.35,

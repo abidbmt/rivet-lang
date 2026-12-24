@@ -35,6 +35,6 @@ pub client input struct Keys {
     @keys(.Three, .ButtonB, touch: nil)
     third: bool
 
-    @keys(.LeftShift, .ButtonR3, touch: "Sight")
+    @keys(.MouseRightButton, .ButtonR3, touch: "Sight")
     sight: bool
 }

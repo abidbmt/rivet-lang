@@ -50,7 +50,7 @@ pub value struct Seat {
 
 pub struct Man {
     -- In the valley, or in the space of the vehicle he is in: from the middle of its weight, and turned from its front.
-    -- The gunner's turret and gun are where he looks.
+    -- The gunner looks where his gun points: his yaw and pitch are the valley's, not the vehicle's.
     body: Walker = Walker()
     seat: Seat? = nil
 
@@ -86,11 +86,11 @@ pub struct Kept {
     seen: [Seen] = []
     waits: bool = false
 
-    -- A program that a player finds in the seat he wants makes room.
-    makes_room: bool = false
+    -- A program that only keeps a seat taken: it goes when a player wants the seat.
+    stands_in: bool = false
 
     -- The car that a player got out of. It waits for him.
-    left: int = 0
+    got_out_of: int = 0
 
     -- The step at which a car is put back onto the road, 0 for none.
     put_back: int = 0
@@ -119,7 +119,7 @@ pub struct Hands {
     -- Back onto the middle of the road, on its wheels.
     back: Press = Press()
 
-    -- Where he wants to look, or the turret to point.
+    -- Where he wants to look, or the gun to point: that in the valley, as his gunner's body says it.
     turn: number = 0
     lift: number = 0
 

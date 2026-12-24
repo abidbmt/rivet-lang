@@ -1,18 +1,75 @@
-use map.{CELL, DEEP, HIGH, WIDE, is_stone, marked}
+use chest.{draw_chests}
+use lamps.{light_up}
+use map.{CELL, DEEP, WIDE, is_stone}
+use masonry.{Piece, Plan, SPRING, TOP, plan_crypt, square_key}
 use numbers.{METRE}
+use rooms.{Room}
 
--- The crypt as grey parts, made from the map.
+-- The crypt, made from the map: dark blocks inside the walls on the server, which rays and light stop at, and the
+-- cut stone before them on each screen. The blocks collide, since that is a wall to rivet.sound; fighters go by the map.
 
-fn block(name: string, at: Vector3, size: Vector3, grey: int, parent: Instance) -> Part {
+pub asset struct Masonry {
+    @file("art/place/kit.glb")
+    kit: Model
+}
+
+-- The grains of the stone, which the kit's own colours are laid on: place/MaterialService/ shows them, by the ids that
+-- `python3 art/place/materials.py` takes from assets.lock.
+asset struct Grain {
+    @file("art/place/grain/stone-color.jpg")
+    stone_color: Image
+
+    @file("art/place/grain/stone-normal.jpg")
+    stone_normal: Image
+
+    @file("art/place/grain/stone-rough.jpg")
+    stone_rough: Image
+
+    @file("art/place/grain/floor-normal.jpg")
+    floor_normal: Image
+
+    @file("art/place/grain/floor-rough.jpg")
+    floor_rough: Image
+
+    @file("art/place/grain/earth-color.jpg")
+    earth_color: Image
+
+    @file("art/place/grain/earth-normal.jpg")
+    earth_normal: Image
+
+    @file("art/place/grain/earth-rough.jpg")
+    earth_rough: Image
+
+    @file("art/place/grain/bone-color.jpg")
+    bone_color: Image
+
+    @file("art/place/grain/bone-normal.jpg")
+    bone_normal: Image
+
+    @file("art/place/grain/bone-rough.jpg")
+    bone_rough: Image
+}
+
+-- What is no stone.
+let CLOTH = ["Banner", "Candles", "Beds1Linen", "Beds2Linen", "RingLinen"]
+let IRON = ["Torch", "Ring"]
+
+-- What throws a shadow. The walls, the floor and the roof do it with their dark blocks: did each stone throw its own, the
+-- joints would be black.
+let SHADED = ["Pillar", "Drum", "Corbel", "Shrine", "Grave", "Dead", "Beds1", "Beds2", "Steps"]
+let IN_THE_WAY = ["Pillar", "Drum", "Torch", "Ring"]
+
+let INSET = 0.014 * METRE       -- how far the blocks lie behind the walls one sees: their joints
+
+fn block(name: string, at: Vector3, size: Vector3, parent: Instance) -> Part {
     Part(
         Name: name,
         Size: size,
         CFrame: CFrame(at),
         Anchored: true,
-        CanCollide: false,
         CanTouch: false,
-        Color: Color3.fromRGB(grey, grey, grey),
-        Material: .Concrete,
+        Color: Color3.fromRGB(84, 76, 66),
+        Material: .Slate,
         Parent: parent,
     )
 }
@@ -28,12 +85,20 @@ fn seen(column: int, row: int) -> bool {
     false
 }
 
+-- Whether a stone square shows its dark block: not where something is let into it, nor inside a pillar.
+fn shows(plan: Plan, column: int, row: int) -> bool {
+    let alone = not is_stone(column - 1, row) and not is_stone(column + 1, row) and not is_stone(column, row - 1) and not is_stone(column, row + 1)
+    not alone and not plan.hollow.has(square_key(column, row))
+}
+
 pub fn build() {
+    workspace.FindFirstChild("Baseplate")?.Destroy()
+    let plan = plan_crypt()
     let crypt = Folder(Name: "Crypt", Parent: workspace)
     let wide = WIDE * CELL
     let deep = DEEP * CELL
-    let _ = block("Floor", Vector3(wide / 2, -1, deep / 2), Vector3(wide, 2, deep), 105, crypt)
-    let _ = block("Roof", Vector3(wide / 2, HIGH + 1, deep / 2), Vector3(wide, 2, deep), 70, crypt)
+    let _ = block("Floor", Vector3(wide / 2, -1 - INSET, deep / 2), Vector3(wide, 2, deep), crypt)
+    let _ = block("Roof", Vector3(wide / 2, TOP + 1, deep / 2), Vector3(wide, 2, deep), crypt)
 
     for row in 0..DEEP - 1 {
         var from = -1
@@ -41,47 +106,122 @@ pub fn build() {
         for column in 0..WIDE {
             let stone = column < WIDE and is_stone(column, row) and seen(column, row)
 
-            if stone and from < 0 {
-                from = column
-            } else if not stone and from >= 0 {
+            if from >= 0 and (not stone or shows(plan, column, row) != shows(plan, from, row)) {
                 let long = (column - from) * CELL
+                let at = Vector3(from * CELL + long / 2, TOP / 2, (row + 0.5) * CELL)
+                let wall = block("Wall", at, Vector3(long - 2 * INSET, TOP, CELL - 2 * INSET), crypt)
 
-                -- A name of its own: a part made by a function follows a `var` it is given.
-                let at = Vector3(from * CELL + long / 2, HIGH / 2, (row + 0.5) * CELL)
-                let wall = block("Wall", at, Vector3(long, HIGH, CELL), 135, crypt)
-
-                if long == CELL and not is_stone(from, row - 1) and not is_stone(from, row + 1) {
-                    wall.AddTag("SeeThrough")
+                if not shows(plan, from, row) {
+                    wall.Transparency = 1
+                    wall.CastShadow = false
                 }
 
                 from = -1
             }
+
+            if stone and plan.closed.has(square_key(column, row)) {
+                let at = Vector3((column + 0.5) * CELL, (SPRING + TOP) / 2, (row + 0.5) * CELL)
+                let _ = block("Lintel", at, Vector3(CELL - 2 * INSET, TOP - SPRING, CELL - 2 * INSET), crypt)
+            }
+
+            if stone and from < 0 {
+                from = column
+            }
+        }
+    }
+}
+
+-- The camera clears what stands before the player: a box it finds, round a shape that is cleared with it.
+client fn clear_with(shape: MeshPart, parent: Instance) {
+    let box = Part(
+        Name: "Clears",
+        Size: shape.Size,
+        CFrame: shape.CFrame,
+        Anchored: true,
+        CanCollide: false,
+        CanTouch: false,
+        CastShadow: false,
+        Transparency: 1,
+        Parent: parent,
+    )
+
+    box.AddTag("SeeThrough")
+
+    on box.GetPropertyChangedSignal("LocalTransparencyModifier") {
+        shape.LocalTransparencyModifier = box.LocalTransparencyModifier
+    }
+}
+
+-- One shape of the kit, where the plan has it.
+client fn set(piece: Piece, name: string, parent: Instance) {
+    let shape = (Masonry.kit.FindFirstChild(name) as? MeshPart)!
+    let part = shape.Clone() ?? return
+    part.Size = shape.Size * piece.stretch
+    part.CFrame = piece.at * CFrame(shape.Position * piece.stretch) * shape.CFrame.Rotation
+    part.Color = piece.tint
+    part.Anchored = true
+    part.CanCollide = false
+    part.CanTouch = false
+    part.CanQuery = false
+    part.CastShadow = SHADED.contains(name)
+
+    if CLOTH.contains(name) {
+        part.Material = .Fabric
+    } else if IRON.contains(name) {
+        part.Material = .Metal
+    }
+
+    part.Parent = parent
+
+    if IN_THE_WAY.contains(name) {
+        clear_with(part, parent)
+    }
+}
+
+-- Water over the floor of a room, as deep as a finger.
+client fn flood(rooms: [Room], parent: Instance) {
+    for room in rooms {
+        if not room.look.water {
+            continue
+        }
+
+        let size = Vector3(room.right - room.left + 1, 0, room.bottom - room.top + 1) * CELL
+
+        Part(
+            Name: "Water",
+            Size: size + Vector3(0, 0.1, 0),
+            Position: Vector3(room.left, 0, room.top) * CELL + size / 2,
+            Anchored: true,
+            CanCollide: false,
+            CanTouch: false,
+            CanQuery: false,
+            CastShadow: false,
+            Material: .SmoothPlastic,
+            Color: Color3.fromRGB(16, 30, 28),
+            Transparency: 0.4,
+            Parent: parent,
+        )
+    }
+}
+
+pub client fn draw_crypt() {
+    let plan = plan_crypt()
+    let crypt = Folder(Name: "Stone", Parent: workspace)
+
+    for piece in plan.pieces {
+        set(piece, piece.name, crypt)
+
+        for more in ["Bones", "Linen"] {
+            if Masonry.kit.FindFirstChild(piece.name + more) != nil {
+                set(Piece(name: piece.name, at: piece.at, tint: Color3.new(1, 1, 1)), piece.name + more, crypt)
+            }
         }
     }
 
-    for at in marked("*") {
-        let torch = Part(
-            Name: "Torch",
-            Size: Vector3(0.6, 0.6, 0.6),
-            CFrame: CFrame(at + Vector3(0, 2.4 * METRE, 0)),
-            Anchored: true,
-            CanCollide: false,
-            Material: .Neon,
-            Color: Color3.fromRGB(255, 214, 170),
-            Parent: crypt,
-        )
+    flood(plan.rooms, crypt)
+    light_up(plan, crypt)
 
-        torch.AddTag("SeeThrough")
-        PointLight(Range: 13 * METRE, Brightness: 1.1, Color: Color3.fromRGB(255, 214, 170), Parent: torch)
+    if let shrine = plan.shrine {
+        draw_chests(shrine, crypt)
     }
-
-    for at in marked("c") {
-        let chest = block("Chest", at + Vector3(0, 0.35, 0) * METRE, Vector3(0.7, 0.7, 1.2) * METRE, 160, crypt)
-        PointLight(Range: 7 * METRE, Brightness: 1.6, Color: Color3.fromRGB(255, 214, 120), Parent: chest)
-    }
-
-    Lighting.Ambient = Color3.fromRGB(70, 72, 78)
-    Lighting.OutdoorAmbient = Color3.fromRGB(70, 72, 78)
-    Lighting.Brightness = 0
-    Lighting.ClockTime = 0
 }

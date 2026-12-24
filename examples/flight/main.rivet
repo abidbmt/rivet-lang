@@ -1,0 +1,570 @@
+use rivet.act.{host, screen_of, Nothing}
+use cockpit.{cockpit}
+use hear.{build_sound, listen}
+use jet.{Jet, enlarge, jet, paint}
+use chase.{Eased, carried, flown_on}
+use dials.{Seen, build_dials, show_dark, show_dials}
+use flight.{Body, Stick, axes}
+use pilot.{Grey, Helper, fly_to, grey_pilot}
+use plane.{Near, begin, rules}
+use sense.{Wake, dark, felt, leave, tremble}
+use world.{build_world, move_world, place_of}
+use units.{STUD, studs}
+
+-- One F-16 to fly, and a grey one to hunt.
+
+Players.CharacterAutoLoads = false
+
+client let screen = screen_of(rules(), Players.LocalPlayer!, |_: Nothing| {})
+
+let sky = host(rules())
+let grey = sky.add()
+grey.near.body.at = Vector3(0, studs(2500), studs(-600))
+
+let mood = Grey()
+
+-- The grey one's pilot, with a tank that never empties.
+sky.before = |tick| {
+    let stick = Stick()
+    grey_pilot(mood, grey.near, tick, stick, sky.at.things().filter(|thing| thing.player != nil))
+    grey.hands.pitch = stick.pitch
+    grey.hands.roll = stick.roll
+    grey.hands.yaw = stick.yaw
+    grey.hands.throttle = stick.throttle
+    grey.hands.brake = stick.brake
+    grey.near.inside.fuel = 1500
+}
+
+sky.run()
+
+on Players.entered |player, stay| {
+    let mine = sky.add(player)
+    begin(mine, sky.at.things(), true)
+
+    on stay.ended {
+        sky.remove(mine)
+    }
+}
+
+client input struct Keys {
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    stick: Vector2
+
+    @keys((.Q, .E), (.ButtonL2, .ButtonR2), touch: nil)
+    rudder: number
+
+    -- Not Ctrl: with A, S or W it is a command of Studio's.
+    @keys((.Z, .LeftShift), (.ButtonL1, .ButtonR1), touch: nil)
+    power: number
+
+    @keys(.Space, .ButtonB, touch: "Brake")
+    brake: bool
+
+    @keys(.V, .ButtonY, touch: "View")
+    view: bool
+
+    @keys(.C, .ButtonX, touch: "Look")
+    look: bool
+
+    @keys(.MouseRightButton, .ButtonL3, touch: nil)
+    zoom: bool
+
+    @keys(.R, .ButtonStart, touch: "Again")
+    again: bool
+
+    @keys(.T, .DPadDown, touch: "Friend")
+    meet: bool
+
+    @keys(.Two, .DPadUp, touch: nil)
+    chase: bool
+
+    @keys(.M, .DPadLeft, touch: nil)
+    way: bool
+}
+
+-- What to press. The way to the other player is told only while there is one.
+fn help_text(mouse: bool, grips: bool, friends: int) -> string {
+    if mouse {
+        let meet = if friends > 0 { "   T: to the other player" } else { "" }
+        let moves = if grips { "The mouse is the stick: back pulls, sideways rolls   M: fly to a circle" } else { "The aircraft flies to the white circle: move the mouse   M: the mouse is the stick" }
+        return "{moves}   R: behind the grey one{meet}\nS pull, W push, A/D roll, Q/E rudder   Shift/Z power   Space brake   C: look at the other   hold right mouse: nearer   V view"
+    }
+
+    let meet = if friends > 0 { "   D-pad down: to the other player" } else { "" }
+    "Left stick flies: pull back to climb   Start: behind the grey one{meet}\nLT/RT rudder   LB/RB power   B brake   X: look at the other   press the left stick: nearer   Y view"
+}
+
+-- How far the circle goes from the nose, in radians.
+client let LEASH = math.rad(55)
+
+client var throttle = 0.77
+client var aim = Vector3(0, 0, -1)
+client var aimed = false
+
+-- What the helper remembers of this hand.
+client var helper = Helper()
+
+-- How far the mouse has gone since the last start, and whether that or a key counts as steering.
+client var mouse_went = 0.0
+client var steers = false
+client var by_mouse = true
+
+-- The mouse as the stick itself, and where it stands: right, and back.
+client var grips = false
+client var grip = Vector2.zero
+
+-- Whether the head turns to the other, and for how long that one has been behind the seat.
+client var looks = false
+client var behind_for = 0.0
+client let wakes: [int: Wake] = [:]
+client var inside_view = true
+client var chasing = false
+client var keys = Vector2.zero
+client var clock = 0.0
+client var ease = Vector3.zero
+client var lean = CFrame()
+client var behind = CFrame()
+client var shake = 0.0
+client var nearer = 0.0
+client let others: [int: Jet] = [:]
+client let eases: [int: Eased] = [:]
+client var mine: Jet? = nil
+client var office: Model? = nil
+client let tone = ColorCorrectionEffect(Parent: Lighting)
+
+-- For the output: frames, the longest, and how far the other's news moved it.
+client var frames = 0
+client var longest = 0.0
+client var work = 0.0
+client var since = 0.0
+client var began = os.clock()
+
+-- The step at the last frame: news that finds another one set the clock.
+client var drawn_tick = 0
+client var by_clock = 0
+client var told_backs = 0
+
+-- What a correction changed: how far, how fast, how turned, and the steps the clock was set by.
+client fn tell_back(now: Near, before: Near) {
+    let steps = screen.at.tick - drawn_tick
+    let set = drawn_tick > 0 and math.abs(steps) > 3
+
+    if set {
+        by_clock += 1
+    }
+
+    told_backs += 1
+
+    if told_backs <= 30 {
+        let off = (now.body.at - before.body.at).Magnitude * STUD
+        let faster = (now.body.speed - before.body.speed).Magnitude
+        let turned = (now.body.turned - before.body.turned).Magnitude * 2
+        let stick = Vector3(now.stick.pitch - before.stick.pitch, now.stick.roll - before.stick.roll, now.stick.yaw - before.stick.yaw)
+        print("put right {told_backs}: {if set { "the clock was set by {steps} steps" } else { "same step" }}, {string.format("%.4f m, %.5f m/s, %.6f rad, stick %.5f, life %d", off, faster, turned, stick.Magnitude, now.life - before.life)}")
+    }
+}
+
+client fn bend(value: number) -> number {
+    value * (0.45 + 0.55 * value * value)
+}
+
+-- The hands, just before each step.
+client fn hold(tick: int) {
+    let plane = screen.own() ?? return
+    let dt = 1 / 60
+    let push = Keys.stick.GetState()
+    let hands = screen.hands
+    throttle = math.clamp(throttle + Keys.power.GetState() * dt * 0.5, 0, 1)
+    hands.throttle = throttle
+    hands.brake = Keys.brake.GetState()
+    hands.again = Keys.again.GetState()
+    hands.meet = Keys.meet.GetState()
+    steers = steers or push.Magnitude > 0.2 or mouse_went > 150 or chasing
+    hands.steers = steers
+
+    -- The circle starts at the nose.
+    if not aimed {
+        aimed = true
+        let (_, _, back) = axes(plane.near.body)
+        aim = back * -1
+    }
+
+    if not by_mouse {
+        hands.pitch = bend(-push.Y)
+        hands.roll = bend(push.X)
+        hands.yaw = bend(Keys.rudder.GetState()) * 0.6
+        return
+    }
+
+    -- A key is all or nothing: a hand would take a fifth of a second.
+    keys += (push - keys) * 0.16
+    let stick = Stick()
+    let (_, _, back) = axes(plane.near.body)
+
+    if chasing {
+        for thing in screen.things() {
+            if thing.player == nil {
+                let to = thing.track.near.body.at - plane.near.body.at
+                aim = to.Unit
+
+                -- Its speed, and a little more or less to be 220 m behind.
+                let want = thing.track.near.body.speed.Magnitude + (to.Magnitude * STUD - 220) * 0.12
+                let short = want - plane.near.body.speed.Magnitude
+                throttle = math.clamp(0.72 + short / 40, 0.1, 1)
+                hands.brake = short < -20
+            }
+        }
+    }
+
+    if grips and not chasing {
+        -- Sideways it springs back, as a hand lets go of a roll; how hard it pulls stays.
+        grip = Vector2(grip.X * math.exp(-dt / 0.35), grip.Y)
+        stick.roll = bend(grip.X)
+        stick.pitch = if math.abs(grip.Y) < 0.04 { 0 } else { bend(grip.Y) }
+        aim = back * -1
+        helper = Helper()
+    } else {
+        fly_to(plane.near, aim, stick, helper)
+    }
+
+    -- A held key takes the stick, and the circle comes along with the nose.
+    if push.Magnitude > 0.1 or keys.Magnitude > 0.15 {
+        stick.pitch = -keys.Y
+        stick.roll = keys.X
+        aim = back * -1
+        helper = Helper()
+    }
+
+    hands.pitch = stick.pitch
+    hands.roll = stick.roll
+    hands.yaw = math.clamp(stick.yaw + Keys.rudder.GetState() * 0.6, -1, 1)
+}
+
+client fn move_aim(camera: Camera) {
+    let by = UserInputService.GetMouseDelta()
+
+    if by.Magnitude == 0 {
+        return
+    }
+
+    chasing = false
+    mouse_went += by.Magnitude
+    let fine = camera.FieldOfView / 74
+
+    if grips {
+        let to = grip + Vector2(by.X / 260, by.Y / 420) * fine
+        grip = Vector2(math.clamp(to.X, -1, 1), math.clamp(to.Y, -0.6, 1))
+        return
+    }
+
+    -- The circle goes the way the mouse does on the screen, also while the head looks elsewhere.
+    let across = aim.Cross(camera.CFrame.UpVector).Unit
+    aim = (aim + (across * by.X - across.Cross(aim) * by.Y) * 0.0022 * fine).Unit
+
+    -- Never farther from the nose than one still sees it: 15 degrees already ask for all.
+    if let plane = screen.own() {
+        let (_, _, back) = axes(plane.near.body)
+        let nose = back * -1
+        let off = math.acos(math.clamp(aim.Dot(nose), -1, 1))
+        let side = aim - nose * aim.Dot(nose)
+
+        if off > LEASH and side.Magnitude > 0.001 {
+            aim = nose * math.cos(LEASH) + side.Unit * math.sin(LEASH)
+        }
+    }
+}
+
+client fn wave(at: number) -> number {
+    math.noise(at, 3.7) * 2
+}
+
+client fn another(hunted: bool) -> Jet {
+    let made = jet(if hunted { 70 } else { 150 })
+
+    if hunted {
+        paint(made)
+    }
+
+    made
+}
+
+client fn draw(dt: number) {
+    let from = os.clock()
+    let camera = workspace.CurrentCamera ?? return
+    let plane = screen.own() ?? return
+    let near = plane.near
+    by_mouse = UserInputService.PreferredInput != .Gamepad
+    UserInputService.MouseBehavior = .LockCenter
+    camera.CameraType = .Scriptable
+
+    -- The step clock skips one now and then to stay ahead of the server: what is drawn doesn't.
+    let now = screen.at.tick + screen.mine.part
+    clock += dt * 60
+    let gap = now - clock
+    clock = if math.abs(gap) > 30 { now } else { clock + gap * (1 - math.exp(-dt * 2)) }
+    let body = carried(near.body, (clock - screen.at.tick) / 60)
+    ease *= math.exp(-dt / 0.06)
+    body.at += ease
+
+    if by_mouse {
+        move_aim(camera)
+    }
+
+    let far = move_world(body.at, body.speed)
+    let at = place_of(body)
+
+    -- The others, ahead to the same moment.
+    var other: Vector3? = nil
+    var range = 0.0
+    var closest = 1e9
+    var stirred = 0.0
+    var friends = 0
+    let seen: [Seen] = []
+    let heard: [(int, Body)] = []
+
+    for thing in screen.things() {
+        if thing.id == plane.id {
+            continue
+        }
+
+        let its = others[thing.id] ?? another(thing.player == nil)
+        others[thing.id] = its
+        let eased = eases[thing.id] ?? Eased()
+        eases[thing.id] = eased
+        let shown = eased.draw(flown_on, thing.track.near, thing.track.tick, clock, dt)
+        let metres = (shown.at - body.at).Magnitude * STUD
+        heard.push((thing.id, shown))
+        enlarge(its, metres)
+        its.model.PivotTo(place_of(shown))
+        its.flame.Transparency = if shown.power > 78 { 0.35 } else { 1 }
+
+        for trail in its.trails {
+            trail.Enabled = shown.pull.Magnitude > 25
+
+            if far {
+                trail.Clear()
+            }
+        }
+
+        let wake = wakes[thing.id] ?? Wake()
+        wakes[thing.id] = wake
+        leave(wake, shown, clock / 60)
+        stirred = math.max(stirred, felt(wake, body.at, clock / 60))
+        let to = shown.at - body.at
+        seen.push(Seen(id: thing.id, way: to.Unit, metres: metres, name: thing.player?.DisplayName))
+
+        if thing.player != nil {
+            friends += 1
+        }
+
+        if to.Magnitude < closest {
+            closest = to.Magnitude
+            other = to.Unit
+            range = to.Magnitude * STUD
+        }
+    }
+
+    -- The head: it leans to where the mouse aims, sinks under load, and trembles with the air.
+    let load = near.inside.load
+    shake = math.lerp(shake, tremble(body, near.inside, stirred), 1 - math.exp(-dt * 12))
+    let t = os.clock() * 11
+    let trembles = CFrame.Angles(wave(t) * shake, wave(t + 40) * shake, wave(t + 80) * shake)
+    var want = CFrame()
+
+    -- It turns to the other as far as a neck does, 140 degrees. Longer behind the seat than a second, it lets go.
+    if let to = other {
+        let there: Vector3 = at.VectorToObjectSpace(to)
+        let hidden = there.Z > math.cos(math.rad(40))
+        behind_for = if hidden { behind_for + dt } else { 0 }
+
+        if behind_for > 1 {
+            looks = false
+        }
+
+        if looks and not hidden {
+            want = CFrame.lookAt(Vector3.zero, there, Vector3.yAxis)
+        } else if looks {
+            want = lean
+        }
+    } else {
+        looks = false
+    }
+
+    if not looks and by_mouse {
+        want = if grips { CFrame.Angles(math.max(grip.Y, 0) * 0.12, 0, 0) } else { CFrame().Lerp(CFrame.lookAt(Vector3.zero, at.VectorToObjectSpace(aim), Vector3.yAxis), 0.45) }
+    }
+
+    nearer = math.lerp(nearer, if Keys.zoom.GetState() { 1 } else { 0 }, 1 - math.exp(-dt * 12))
+    lean = lean.Lerp(want, 1 - math.exp(-dt * 9))
+    let eye = at * CFrame(0, 3.4, -13)
+
+    if inside_view {
+        camera.CFrame = eye * CFrame(0, -math.clamp(load - 1, -2, 8) * 0.012, 0) * lean * trembles
+        camera.FieldOfView = math.lerp(74 + math.clamp(body.speed.Magnitude / 340, 0, 1.5) * 4, 28, nearer)
+    } else {
+        behind = CFrame().Lerp(at.Rotation, 1)
+        camera.CFrame = CFrame(at.Position) * behind * lean * CFrame(0, 13, 62) * trembles
+        camera.FieldOfView = math.lerp(70, 28, nearer)
+    }
+
+    -- Seen nearer, the cockpit would only stand in the way of the numbers.
+    office?.PivotTo(if inside_view and nearer < 0.3 { eye } else { CFrame(0, -30000, 0) })
+    mine?.model.PivotTo(if inside_view { CFrame(0, -30000, 0) } else { at })
+
+    if let own = mine {
+        own.flame.Transparency = if body.power > 78 { 0.35 } else { 1 }
+    }
+
+    -- A long pull takes the colours, the rim of the sight, then all of it.
+    let (rim, middle) = dark(near.pilot)
+    tone.Saturation = -rim * 0.9
+    show_dark(rim, middle)
+    listen(Near(body: body, inside: near.inside, stick: near.stick, pilot: near.pilot), at, heard, inside_view, dt)
+    let help = help_text(by_mouse, grips, friends)
+    show_dials(camera, body, near.inside, throttle, if by_mouse and not grips { aim } else { nil }, if by_mouse and grips { grip } else { nil }, seen, help, dt)
+
+    drawn_tick = screen.at.tick
+
+    -- One line every five seconds, for the machine that plays it.
+    frames += 1
+    longest = math.max(longest, dt)
+    work += os.clock() - from
+    since += dt
+
+    if since > 5 {
+        var moved = 0.0
+
+        for (_, eased) in eases {
+            moved = math.max(moved, eased.most)
+            eased.most = 0
+        }
+
+        print("flight: {math.round(frames / since)} frames a second, longest {math.round(longest * 1000)} ms, drawing {string.format("%.2f", work / frames * 1000)} ms, put right {screen.backs} times, {by_clock} of them by setting the clock, the frames' lengths add up to {string.format("%.2f", since / math.max(os.clock() - began, 0.001))} of the time, news moved the other by {string.format("%.2f", moved)} m at most, {math.round(range)} m to the other, {string.format("%.1f", load)} g, {math.round(body.speed.Magnitude)} m/s, {math.round(body.at.Y * STUD)} m high")
+        frames = 0
+        longest = 0
+        work = 0
+        since = 0
+        began = os.clock()
+    }
+}
+
+client {
+    build_world()
+    await build_dials()
+    office = cockpit()
+    mine = jet(150)
+    build_sound()
+    UserInputService.MouseIconEnabled = false
+    screen.read = hold
+    screen.drawn = draw
+
+    screen.moved = |plane, before| {
+        tell_back(plane.near, before)
+        ease += before.body.at - plane.near.body.at
+
+        -- Put somewhere else: nothing to ease.
+        if ease.Magnitude > 200 or plane.near.life != before.life {
+            ease = Vector3.zero
+            let (_, _, back) = axes(plane.near.body)
+            aim = back * -1
+            helper = Helper()
+            grip = Vector2.zero
+            looks = false
+            clock = 0
+            mouse_went = 0
+            steers = false
+        }
+    }
+
+    on Keys.view.Pressed {
+        inside_view = not inside_view
+    }
+
+    on Keys.look.Pressed {
+        looks = not looks
+        behind_for = 0
+    }
+
+    -- The other way to hold the mouse: from the circle to the stick, or back.
+    on Keys.way.Pressed {
+        grips = not grips
+        grip = Vector2.zero
+        helper = Helper()
+    }
+
+    on Keys.chase.Pressed {
+        chasing = not chasing
+    }
+
+    screen.run()
+}
+
+test("it runs: a player flies, the other is there") {
+    let ana = await join("Ana")
+    let from = sky.of(ana)[1].near.body.at
+    await task.wait(10)
+    let plane = sky.of(ana)[1]
+    let gone = (plane.near.body.at - from).Magnitude * STUD
+    print("flown {math.round(gone)} m in 10 s, {math.round(plane.near.body.at.Y * STUD)} m high, the grey one {math.round((grey.near.body.at - plane.near.body.at).Magnitude * STUD)} m away")
+    expect(gone > 1500)
+}
+
+test("who joins late starts level, high and near the friend, and flies on without a key") {
+    let ana = await join("Ana")
+
+    for wait in [7, 13, 22, 31] {
+        await task.wait(wait)
+        let bo = await join("Bo{wait}")
+        let mine = sky.of(bo)[1].near.body
+        let hers = sky.of(ana)[1].near.body
+        let apart = (mine.at - hers.at).Magnitude * STUD
+        let high = mine.at.Y * STUD
+        var low = 1e9
+
+        for _ in 1..30 {
+            await task.wait(1)
+            low = math.min(low, sky.of(bo)[1].near.body.at.Y * STUD)
+        }
+
+        print("joined {math.round(apart)} m from Ana, {math.round(high)} m high, climbing {math.round(mine.speed.Y)} m/s; the lowest in 30 s without a key {math.round(low)} m, then {math.round((sky.of(bo)[1].near.body.at - sky.of(ana)[1].near.body.at).Magnitude * STUD)} m from her")
+        expect(apart < 600)
+        expect(high > 1900)
+        expect(low > 1700)
+    }
+}
+
+test("a start behind the grey one is level, whatever it does then") {
+    let ana = await join("Ana")
+
+    for _ in 1..12 {
+        await task.wait(4.3)
+        let plane = sky.of(ana)[1]
+        begin(plane, sky.at.things(), false)
+        let its = grey.near.body
+        expect((plane.near.body.at - its.at).Magnitude * STUD < 900)
+        expect(plane.near.body.speed.Y == 0)
+    }
+}
+
+test("the grey one waits before who doesn't steer, whenever they come") {
+    let ana = await join("Ana")
+
+    for start in 1..3 {
+        let plane = sky.of(ana)[1]
+        begin(plane, sky.at.things(), false)
+
+        for _ in 1..30 {
+            await task.wait(1)
+            let to = grey.near.body.at - plane.near.body.at
+            let ahead = to.Unit.Dot(plane.near.body.speed.Unit)
+            expect(to.Magnitude * STUD < 1000)
+            expect(ahead > 0.8)
+        }
+
+        -- Then it is hunted for a while, and is somewhere else each time. (Off Roblox a test player's engine is
+        -- off, so theirs glides slower and slower; with the engine on, the grey one stays within 500 m.)
+        plane.hands.steers = true
+        await task.wait(14 * start)
+        plane.hands.steers = false
+    }
+}

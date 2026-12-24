@@ -1,6 +1,6 @@
 use rivet.act.{RATE}
 use rivet.gaze.{Gaze}
-use rivet.rifle.{Hold, STEEP, gun_at, own_eye}
+use rivet.rifle.{Hold, STEEP, gun_at, own_eye, shoulders_at}
 use rivet.walk.{Settle}
 use arena.{screen}
 use death.{alive_again, dying}
@@ -34,6 +34,9 @@ pub client var held = Hold()
 
 -- Where the gun is, against no wobble of the camera's own: the bullets leave along it.
 pub client var gun = CFrame()
+
+-- And their shoulders, which the arms give from.
+pub client var shoulders = CFrame()
 
 -- Before each step, after the keys: what else the hands ask for.
 client fn ask() {
@@ -100,6 +103,7 @@ pub client fn draw(dt: number) {
     let at = settle.place(body, dt)
     let eye = own_eye(body, held, at, gaze.yaw, gaze.pitch, how.walking)
     gun = gun_at(eye, body, shown.arms, held, man.own().tired, how)
+    shoulders = shoulders_at(eye, held, how.gun)
 
     let kick = math.rad(held.rest.Y)
     gaze.mouse = if away { 0 } else { numbers.looking.mouse }

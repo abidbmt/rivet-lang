@@ -11,7 +11,7 @@
 | `build-luau.sh` | Luau for the tests |
 | `roblox-run.py` | A run on real Roblox, for some seconds, or of a Luau file |
 | `roblox-template.py` | The test place as the owner saved it, the template of every place they get |
-| `places.py` | Every place the owner plays, built from main with its version in the name; what is new in each; and which build is theirs. `look` lists what a new player reads in the first half minute. `try my-game out.rbxl` makes any place for a film or a test: always with this, since a place without the owner's template has no sky and two floors |
+| `places.py` | Every place the owner plays, built from main with its version in the name; what is new in each; and which build is theirs. `look` lists what a new player reads in the first half minute. `try my-game out.rbxl` makes any place for a film or a test: always with this, since a place without the owner's template has no sky, and the template's baseplate is taken out here, for a game with its own ground (`--baseplate` keeps it) |
 | `roblox-archive-run.py` | A game built into an archive, run by Roblox from a saved version of the test place, which it then saves back |
 | `roblox-api.py` | Roblox's API for the compiler, [compiler/roblox/](../compiler/roblox/README.md) |
 | `roblox-tells.py` | Which of Roblox's properties tell when they change, asked of a real server, for `compiler/roblox/tells.txt` |

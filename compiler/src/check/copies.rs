@@ -4,8 +4,10 @@
 //! was made, so the `let` is that side's, as one changed by name is the
 //! server's.
 //!
-//! What code on both sides changes, each in its own, is each side's to keep:
-//! a shell that works out how it flies the first time it is asked.
+//! Only where the other side reads what is changed. What code on both sides
+//! changes, each in its own, is each side's to keep: a shell that works out
+//! how it flies the first time it is asked. So is what something else holds
+//! too, a list or a field: it can be changed there by a name not seen here.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -36,22 +38,30 @@ struct Changes {
     /// Each other name for what is at a place: where, and the name. A
     /// function's parameter, for what it is given, has the function too.
     hands: Vec<(TExprId, LocalId, Option<FnId>)>,
+    /// Each read by a name.
+    reads: Vec<(TExprId, LocalId, Part)>,
+    /// Each name for what something else holds too: put into a list or a
+    /// field, given back, or handed to what isn't followed.
+    held: BTreeSet<LocalId>,
 }
 
 impl Changes {
     fn new(p: &Program) -> Changes {
         let mut out = Changes::default();
-        let table = |l: LocalId| {
-            let ty = p.types.strip_optional(p.locals[l as usize].ty);
+        let table = |ty: TypeId| {
             matches!(
-                p.types.get(p.types.base(ty)),
+                p.types.get(p.types.base(p.types.strip_optional(ty))),
                 Ty::List(_) | Ty::Map(..) | Ty::Set(_) | Ty::Struct(..)
             )
         };
+        // What is only read or changed where it stands, or is followed by its
+        // other name.
+        let mut seen: HashSet<TExprId> = HashSet::new();
         let mut hand = |e: TExprId, l: LocalId, f: Option<FnId>| {
-            if table(l) {
+            if table(p.locals[l as usize].ty) {
                 out.hands.push((e, l, f));
             }
+            seen.insert(e);
         };
         for x in &p.exprs {
             if let TExprKind::Call(f, args) = &x.kind
@@ -61,20 +71,34 @@ impl Changes {
                     hand(a, l, Some(g));
                 }
             }
+            if let TExprKind::ListFn(_, list, f)
+            | TExprKind::Retain(list, f)
+            | TExprKind::Sort(list, f) = &x.kind
+                && let TExprKind::Closure { params, .. } = &p.expr(*f).kind
+            {
+                for &l in params {
+                    hand(*list, l, None);
+                }
+            }
         }
+        let mut stands: Vec<TExprId> = Vec::new();
         for b in crate::follow::blocks(p) {
             for s in &b.stmts {
                 match s {
                     TStmt::Let { local, value, .. } => hand(*value, *local, None),
                     TStmt::Each {
                         var: Some(v), list, ..
-                    } => hand(*list, *v, None),
+                    } => {
+                        hand(*list, *v, None);
+                        stands.push(*list);
+                    }
                     TStmt::Assign { place: at, .. } => {
                         let (o, field) = match at {
                             Place::Field(o, f) => (*o, Some(f.clone())),
                             Place::Index(o, _) | Place::ListIndex(o, _) => (*o, None),
                             _ => continue,
                         };
+                        stands.push(o);
                         if let Some((l, part)) = place(p, o) {
                             out.own.push((o, l, part.or(field)));
                         }
@@ -100,14 +124,66 @@ impl Changes {
             {
                 out.own.push((o, l, part));
             }
+            stands.extend(o);
+            match &p.expr(e).kind {
+                TExprKind::Field(o, _)
+                | TExprKind::Index(o, _)
+                | TExprKind::ListIndex(o, _)
+                | TExprKind::ListLen(o)
+                | TExprKind::MapLen(o)
+                | TExprKind::MapEmpty(o, _)
+                | TExprKind::Contains(o, _)
+                | TExprKind::Join(o, _)
+                | TExprKind::ListFn(_, o, _) => stands.push(*o),
+                _ => {}
+            }
+        }
+        seen.extend(&stands);
+        for &e in &stands {
+            if let Some((l, part)) = place(p, e) {
+                out.reads.push((e, l, part));
+            }
+        }
+        for e in 0..p.exprs.len() as TExprId {
+            let Some((l, part)) = place(p, e) else {
+                continue;
+            };
+            if part.is_some() {
+                out.reads.push((e, l, part));
+            }
+            if table(p.expr(e).ty) && !seen.contains(&e) {
+                out.held.insert(l);
+            }
         }
         out
     }
 
-    /// What each name's things are changed in, through any other name.
-    fn all(&self, p: &Program) -> HashMap<LocalId, BTreeSet<Part>> {
+    /// Each name whose things something else holds too, by any other name.
+    fn held(&self, p: &Program) -> BTreeSet<LocalId> {
+        let mut held = self.held.clone();
+        loop {
+            let before = held.len();
+            for (e, to, _) in &self.hands {
+                if let Some((l, _)) = place(p, *e)
+                    && held.contains(to)
+                {
+                    held.insert(l);
+                }
+            }
+            if held.len() == before {
+                return held;
+            }
+        }
+    }
+
+    /// What each name's things are changed or read in, through any other name.
+    fn all(
+        &self,
+        p: &Program,
+        by_name: &[(TExprId, LocalId, Part)],
+    ) -> HashMap<LocalId, BTreeSet<Part>> {
         let mut all: HashMap<LocalId, BTreeSet<Part>> = HashMap::new();
-        for (_, l, part) in &self.own {
+        for (_, l, part) in by_name {
             all.entry(*l).or_default().insert(part.clone());
         }
         loop {
@@ -154,7 +230,8 @@ impl Checker<'_> {
             .stmts
             .iter()
             .filter_map(|s| match s {
-                TStmt::Let { local, .. } => Some(*local),
+                // Another name for what one before it holds is no copy.
+                TStmt::Let { local, value, .. } if place(p, *value).is_none() => Some(*local),
                 _ => None,
             })
             .filter(|&l| {
@@ -168,15 +245,36 @@ impl Checker<'_> {
             return;
         }
         let changes = Changes::new(p);
-        let all = changes.all(p);
-        // What the code of a side changes of each, and where first. What
-        // stands under `if at.server` is none of a client's.
+        let held = changes.held(p);
+        let all = changes.all(p, &changes.own);
+        let read = changes.all(p, &changes.reads);
+        // What stands under `if at.server` is none of a client's.
         let less = crate::on_client::left_out(p);
+        let runs = |side: Side| match &less {
+            Some(less) if side == Side::Client => runs_on(less, side),
+            _ => runs_on(p, side),
+        };
+        // What the code of a side reads of each.
+        let reads = |side: Side| {
+            let runs = runs(side);
+            let mut out: HashMap<LocalId, BTreeSet<Part>> = HashMap::new();
+            for (e, l, part) in &changes.reads {
+                if runs.contains(e) {
+                    out.entry(*l).or_default().insert(part.clone());
+                }
+            }
+            for (e, to, _) in &changes.hands {
+                if runs.contains(e)
+                    && let Some((l, parts)) = through(p, *e, read.get(to))
+                {
+                    out.entry(l).or_default().extend(parts);
+                }
+            }
+            out
+        };
+        // What the code of a side changes of each, and where first.
         let on = |side: Side| {
-            let runs = match &less {
-                Some(less) if side == Side::Client => runs_on(less, side),
-                _ => runs_on(p, side),
-            };
+            let runs = runs(side);
             let mut out: HashMap<LocalId, BTreeMap<Part, String>> = HashMap::new();
             for (e, to, f) in &changes.hands {
                 if !runs.contains(e) {
@@ -201,20 +299,28 @@ impl Checker<'_> {
             out
         };
         let (server, client) = (on(Side::Server), on(Side::Client));
+        let (server_reads, client_reads) = (reads(Side::Server), reads(Side::Client));
         let mut one: Vec<(LocalId, Side, String)> = Vec::new();
-        for (side, here, there) in [
-            (Side::Server, &server, &client),
-            (Side::Client, &client, &server),
+        for (side, here, there, their_reads) in [
+            (Side::Server, &server, &client, &client_reads),
+            (Side::Client, &client, &server, &server_reads),
         ] {
             for (&l, parts) in here {
                 // Where each side changes something else, the server's counts.
-                if one.iter().any(|(given, ..)| *given == l) {
+                if held.contains(&l) || one.iter().any(|(given, ..)| *given == l) {
                     continue;
                 }
+                // All of it changed is each part of it changed.
+                let reads = |part: &Part| match (part, their_reads.get(&l)) {
+                    (_, None) => false,
+                    (None, Some(_)) => true,
+                    (part, Some(read)) => read.contains(part),
+                };
                 let theirs = there.get(&l);
                 let mut alone = parts
                     .iter()
-                    .filter(|(part, _)| theirs.is_none_or(|t| !t.contains_key(*part)));
+                    .filter(|(part, _)| theirs.is_none_or(|t| !t.contains_key(*part)))
+                    .filter(|(part, _)| reads(part));
                 if let Some((_, how)) = alone.next() {
                     one.push((l, side, how.clone()));
                 }

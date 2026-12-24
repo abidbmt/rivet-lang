@@ -42,7 +42,7 @@ client {
             box(works.kind.name(), at + Vector3(0, height / 2, 0), Vector3(SIZE * CELL - 1, height, SIZE * CELL - 1), machine_color(works.kind))
 
             if works.kind == .Gun {
-                let barrel = box("Barrel", at + Vector3(side.ahead() * 9, 6, 0), Vector3(16, 2, 2), machine_color(.Gun))
+                let barrel = box("Barrel", at + Vector3(side.ahead() * 9, 8.5, 0), Vector3(16, 2, 2), machine_color(.Gun))
                 barrel.CFrame = CFrame(barrel.Position) * CFrame.Angles(0, 0, side.ahead() * 0.45)
             }
         }

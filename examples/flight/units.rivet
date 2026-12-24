@@ -1,0 +1,55 @@
+-- The only place where units meet. The model counts in metres, seconds, kilograms and radians; the
+-- world in studs. One stud is Roblox's own 0.28 m, so everything here is full size.
+
+pub let STUD = 0.28             -- metres
+pub let GRAVITY = 9.80665
+
+pub fn knots(speed: number) -> number {
+    speed / 0.514444
+}
+
+pub fn from_knots(knots: number) -> number {
+    knots * 0.514444
+}
+
+pub fn feet(metres: number) -> number {
+    metres / 0.3048
+}
+
+pub fn from_feet(feet: number) -> number {
+    feet * 0.3048
+}
+
+pub fn studs(metres: number) -> number {
+    metres / STUD
+}
+
+-- The air at a height: how dense it is, its pressure and the speed of sound in it.
+pub struct Air {
+    density: number
+    pressure: number
+    sound: number
+}
+
+pub fn air_at(height: number) -> Air {
+    let low = math.min(height, 11000)
+    let warmth = 288.15 - 0.0065 * low
+    let thin = if height > 11000 { math.exp((11000 - height) / 6341.62) } else { 1.0 }
+    let pressure = 101325 * (warmth / 288.15) ^ 5.25588 * thin
+    Air(density: pressure / (287.053 * warmth), pressure: pressure, sound: math.sqrt(401.874 * warmth))
+}
+
+-- What the speed dial shows for a speed through the air, m/s.
+pub fn dial(speed: number, height: number) -> number {
+    let air = air_at(height)
+    let mach = speed / air.sound
+    let ram = (1 + 0.2 * mach * mach) ^ 3.5 - 1
+    340.294 * math.sqrt(5 * ((ram * air.pressure / 101325 + 1) ^ (2 / 7) - 1))
+}
+
+-- The speed through the air behind what the dial shows. Both below the speed of sound.
+pub fn from_dial(dialled: number, height: number) -> number {
+    let air = air_at(height)
+    let ram = ((1 + 0.2 * (dialled / 340.294) ^ 2) ^ 3.5 - 1) * 101325 / air.pressure
+    air.sound * math.sqrt(5 * ((ram + 1) ^ (2 / 7) - 1))
+}

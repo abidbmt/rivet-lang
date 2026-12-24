@@ -85,7 +85,7 @@ client fn unit_at(point: Vector3) -> Shown? {
     var best_far = 1.5
 
     for (_, unit) in shown {
-        let far = (drawn_at(unit) - point).Magnitude - unit.kind.kit().round
+        let far = (drawn_at(unit) - point).Magnitude - unit.kind.kit().radius
 
         if far < best_far {
             best = unit

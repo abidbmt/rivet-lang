@@ -1,6 +1,7 @@
 use rivet.sound.{Gunshot, Recording}
 
--- The engine, which goes round, and all the others in one file. The recordings are of rifles: slower is deeper.
+-- The engine, which goes round, and all the others in one file. The recordings are of rifles: slower is deeper. How `near`
+-- one is at its loudest, and how far it `carries`, is in metres.
 
 asset struct Recorded {
     @id(89584015883763)
