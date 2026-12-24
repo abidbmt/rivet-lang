@@ -577,7 +577,7 @@ local function storm_world(seed: number, users: number)
 		for user = 1, users do
 			w.connect(user, up)
 		end
-		w.run(60)
+		w.run(75)
 		for user = 1, users do
 			local s = w.at[user]
 			if s == nil then
@@ -658,6 +658,8 @@ local function storm(seed: number, mild: boolean): any
 		end
 		return out
 	end
+	-- In half the storms they keep to one server, where they trade.
+	local together = seed % 2 == 1
 	for _ = 1, 400 do
 		w.run(1)
 		local servers = up()
@@ -665,7 +667,7 @@ local function storm(seed: number, mild: boolean): any
 		local server = w.at[user]
 		local roll = w.pick(1, 100)
 		if server == nil then
-			w.connect(user, servers[w.pick(1, #servers)])
+			w.connect(user, servers[if together then 1 else w.pick(1, #servers)])
 		elseif roll <= 35 then
 			server.count(user)
 		elseif roll <= 45 then
@@ -773,6 +775,36 @@ function scenes.traded(w, one, two)
 	two.count(1)
 	w.run(20)
 end
+-- One side has used up its writes at once, so the other's is in the store seconds before it.
+function scenes.traded_far_apart(w, one, two)
+	w.connect(1, one)
+	w.connect(2, one)
+	w.run(2)
+	for _ = 1, 6 do
+		one.count(1)
+		w.run(0.6)
+	end
+	one.give(1, 2)
+	w.run(9)
+	w.disconnect(2, 0)
+	w.connect(2, two)
+	w.run(45)
+	two.count(2)
+	w.run(20)
+end
+-- The trade is done, and the server stops before either save is written again.
+function scenes.traded_then_crashed(w, one, two)
+	w.connect(1, one)
+	w.connect(2, one)
+	w.run(2)
+	one.give(1, 2)
+	w.run(4)
+	w.fail(one)
+	w.run(50)
+	w.connect(1, two)
+	w.connect(2, two)
+	w.run(40)
+end
 function scenes.closed(w, one, two)
 	w.connect(1, one)
 	w.run(2)
@@ -786,7 +818,7 @@ function scenes.closed(w, one, two)
 end
 
 local function play(scene: string, pull: string?, at: number?)
-	local w = storm_world(1, if scene == "traded" then 2 else 1)
+	local w = storm_world(1, if string.find(scene, "traded") then 2 else 1)
 	local one, two = new_server(w), new_server(w)
 	if pull then
 		w.at_step = function(step, server, what)

@@ -7438,7 +7438,12 @@ impl<'a> Checker<'a> {
             | TExprKind::PlayerReset(_)
             | TExprKind::PlayerLifeReset(..)
             | TExprKind::Play(
-                Play::Join | Play::Leave | Play::Call(_) | Play::Input(..) | Play::Crash | Play::Outage,
+                Play::Join
+                | Play::Leave
+                | Play::Call(_)
+                | Play::Input(..)
+                | Play::Crash
+                | Play::Outage,
                 _,
             )
             | TExprKind::Try(_)

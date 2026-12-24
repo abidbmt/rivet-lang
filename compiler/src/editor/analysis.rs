@@ -238,8 +238,8 @@ fn lines_head(tokens: &[crate::syntax::lexer::Token], i: usize) -> bool {
 /// Names Rivet itself gives a meaning, besides Roblox's.
 pub const BUILTINS: &[&str] = &[
     "print", "warn", "error", "expect", "assert", "join", "leave", "press", "hold", "release",
-    "tilt", "pose", "crash", "outage", "spawn", "after", "defer", "test", "bench", "measure", "story",
-    "client", "Ok", "Err", "time", "require", "Lifetime", "Moment", "Rich",
+    "tilt", "pose", "crash", "outage", "spawn", "after", "defer", "test", "bench", "measure",
+    "story", "client", "Ok", "Err", "time", "require", "Lifetime", "Moment", "Rich",
 ];
 
 impl Analysis {
