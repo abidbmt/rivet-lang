@@ -1,3 +1,4 @@
+use rivet.seen.{seen}
 use rivet.window.{fit}
 
 -- What a game asks of a player in their first minutes. A goal is one case of the game's own enum: it is said when it is
@@ -388,7 +389,7 @@ client {
 
     every(0.1) {
         if ready {
-            let clock = os.clock()
+            let clock = seen()
             course.look(clock)
             let line = course.shown(clock)
 
