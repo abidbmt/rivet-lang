@@ -1,0 +1,37 @@
+-- What a list lays out shows in the order written: Roblox's own way is by
+-- name, which puts a Frame above the TextLabel written before it.
+
+fn board() -> Frame {
+    Frame() {
+        UIListLayout(Padding: UDim(0, 4))
+        TextLabel(Text: "Best times")
+        Frame(Name: "Rows")
+    }
+}
+
+fn bag() -> Frame {
+    Frame() {
+        UIGridLayout()
+        TextButton(Text: "Use")
+        ImageLabel(LayoutOrder: 1)
+    }
+}
+
+-- One that says how it sorts keeps that.
+fn named() -> Frame {
+    Frame() {
+        UIListLayout(SortOrder: .Name)
+        TextLabel(Name: "b")
+        TextLabel(Name: "a")
+    }
+}
+
+fn sorted(all: Frame) -> Enum.SortOrder {
+    (all.FindFirstChildWhichIsA("UIGridStyleLayout") as? UIGridStyleLayout)!.SortOrder
+}
+
+test("a list shows its children as written, unless it says otherwise") {
+    expect(sorted(board()) == .LayoutOrder)
+    expect(sorted(bag()) == .LayoutOrder)
+    expect(sorted(named()) == .Name)
+}

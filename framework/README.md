@@ -18,6 +18,7 @@ What every game wrote again, written once in Rivet (plan step 13). A game reads 
 | [round.rivet](round.rivet) | `count_down(seconds, shown)`, a second at a time to 0, each shown on the whole second from its start, and `wait_for_players(count)` |
 | [text.rivet](text.rivet) | `grouped(n)` as `12,345`, `places: 2` for `1,234.50`; `short(n)` as `1.23K` or `45.6M`, rounded down; `count(n, "egg")` as `1 egg` or `3 eggs`, the plural named when it isn't `s` added; `ordinal(n)` as `22nd`; `listed(names)` as `Ana, Bo and Cy`; each in any language, `language: .Spanish`; `plural(n, language)`; `language_of(player)`, and a client's own, `language_here()` |
 | [time.rivet](time.rivet) | `clock(seconds)` as `2:05` or `1:02:05`, `places: 2` for `0:41.37`; `clock_to(ends)` counts down to a `Moment`, `clock_since(start)` up from one |
+| [witness.rivet](witness.rivet) | Keeps the last minutes of a `rivet.act` arena with one line, and plays any stretch again on a player's screen, as the server had it or as somebody's screen showed it. [witness.md](witness.md) has every part and a whole game |
 
 What the compiler can check or make faster went into the language instead: `player struct`, `@leaderboard`, `list.sort`, `synced var` and `Moment` (language.md). Why each piece sits where it does is in decisions.md, 2026-12-15.
 

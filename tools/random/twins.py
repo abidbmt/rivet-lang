@@ -437,16 +437,19 @@ def hidden(root, uid, rng):
     if fn is None:
         return False
     node = path[-1]
-    own, value, region = [], "", []
+    own, value, region = [], "", []  # value: what is worked out before the name is there
+    is_for = isinstance(node.parts[0], str) and re.match(r"(\w+: )?for .* in ", node.parts[0])
     for i, p in enumerate(node.parts):
         before = node.parts[i - 1] if i else ""
         if isinstance(p, str):
             own += [n for m in BINDS.findall(p) for n in m if MADE.fullmatch(n)]
             region.append(p)
-        elif isinstance(before, str) and re.search(r"\bif let \w+ = $", before):
-            value = p.text()  # worked out before the name is there
+        elif isinstance(before, str) and re.search(r"\bif let \w+ = $", before) or is_for and p is not node.parts[-1]:
+            value += p.text() + " "
         else:
             region.append(p.text())
+    if len(path) > 1 and isinstance(node.parts[0], str) and node.parts[0].startswith("|"):
+        value = " ".join(p if isinstance(p, str) else p.text() for p in path[-2].parts if p is not node)
     if not own:
         return False
     name = rng.choice(own)

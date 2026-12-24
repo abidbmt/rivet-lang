@@ -10277,7 +10277,16 @@ impl Writer<'_> {
         self.line("do");
         self.indent += 1;
         let lv = self.value(list);
-        let l = self.held(list, lv);
+        let mut l = self.held(list, lv);
+        // `names.retain(|names| ...)`: the loop reads the list by its name,
+        // which the item would hide.
+        if let Some((item, _)) = inline
+            && self.names[item as usize] == l
+        {
+            let whole = self.temp();
+            self.line(&format!("local {whole} = {l}"));
+            l = whole;
+        }
         let f = match inline {
             Some(_) => String::new(),
             None => {

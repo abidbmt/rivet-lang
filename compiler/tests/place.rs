@@ -219,24 +219,26 @@ fn every_type_round_trips() {
     assert_eq!(back.write().unwrap(), bytes);
 }
 
-/// A property only some instances of a class set: the others give the
-/// type's plain value, and Roblox's default where that differs.
+/// A property only some instances of a class set: the file says nothing of it
+/// for the others, and Roblox gives them its default.
 #[test]
-fn a_missing_property_takes_its_default() {
+fn a_missing_property_stays_missing() {
     let mut dom = Dom::default();
     let mut a = Instance::new("ModuleScript", "a");
     a.set("SourceAssetId", Value::Int64(5));
     a.set("Tags", Value::SharedString(0));
     dom.shared.push(([0; 16], b"tag".to_vec()));
+    let a_props = a.props.clone();
     dom.add(a, None);
     dom.add(Instance::new("ModuleScript", "b"), None);
     let back = Dom::read(&dom.write().unwrap()).unwrap();
-    let b = back.instances.iter().find(|i| i.name() == "b").unwrap();
-    assert_eq!(b.get("SourceAssetId"), Some(&Value::Int64(-1)));
-    let Some(Value::SharedString(s)) = b.get("Tags") else {
-        panic!()
+    let of = |name: &str| {
+        let i = back.instances.iter().find(|i| i.name() == name);
+        i.unwrap().props.clone()
     };
-    assert_eq!(back.shared[*s].1, b"");
+    assert_eq!(of("a"), a_props);
+    assert_eq!(of("b"), [("Name".into(), Value::String(b"b".to_vec()))]);
+    assert_eq!(back.shared.len(), 1);
 }
 
 fn folder_of(dom: &Dom, i: usize) -> Vec<(String, String, Vec<u8>)> {
