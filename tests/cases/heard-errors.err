@@ -1,0 +1,12 @@
+heard-errors.rivet:5:5: error: this block reads `Part.Position`, which Roblox changes without telling, so it would be made again every frame
+  5 |     if part.Position.Y > 50 {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+   help: read it in a property, which is set again every frame: `Visible: part.Position.Y < 0`
+heard-errors.rivet:20:6: error: this reads `Part.Position`, which Roblox changes without telling, and `mark` makes a block from it, so the block would be made again every frame
+  20 | mark(part.Position.Y > 5).Parent = workspace
+     |      ^^^^^^^^^^^^^^^^^^^
+    help: read it in a property, which is set again every frame: `Visible: part.Position.Y < 0`
+heard-errors.rivet:21:6: error: this reads the clock, and `mark` makes a block from it, so the block would be made again every frame
+  21 | mark(Moment.now() < ends).Parent = workspace
+     |      ^^^^^^^^^^^^^^^^^^^
+    help: read the clock in a property, which is set again every frame: `Visible: Moment.now() < ends`

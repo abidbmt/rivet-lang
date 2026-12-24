@@ -1,0 +1,21 @@
+let part = Part(Anchored: true, Parent: workspace)
+let ends = Moment.now() + 60
+
+SurfaceGui(Parent: part) {
+    if part.Position.Y > 50 {
+        TextLabel(Text: "High")
+    }
+
+    TextLabel(Text: "Up", Visible: part.Position.Y > 50)
+}
+
+fn mark(is_high: bool) -> Frame {
+    Frame() {
+        if is_high {
+            TextLabel(Text: "High")
+        }
+    }
+}
+
+mark(part.Position.Y > 5).Parent = workspace
+mark(Moment.now() < ends).Parent = workspace
