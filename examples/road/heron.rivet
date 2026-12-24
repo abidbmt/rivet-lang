@@ -1,4 +1,4 @@
-use vehicle.{Body, Chassis, Part, Plate, Vehicle, Wheel}
+use vehicle.{Body, Chassis, Part, Place, Plate, Turret, Vehicle, Wheel}
 
 -- An armoured car of our own, by the figures of the Daimler Mk I of 1941 (README.md, "Whose numbers").
 pub let HERON = Vehicle(
@@ -24,6 +24,22 @@ pub let HERON = Vehicle(
         brakes: 0.62,
         air: 3.7,
         turns: 26,
+    ),
+
+    places: [
+        Place(name: "driver", job: .Driver, at: Vector3(0, 0.62, -1.5), high: 1),
+        Place(name: "gunner", job: .Gunner, at: Vector3(-0.35, 1.1, 0.2), high: 0.9, turns: true),
+        Place(name: "commander", job: .Commander, at: Vector3(0.3, 1.4, 0.35), high: 1.35, turns: true, seen: true),
+    ],
+
+    turret: Turret(
+        gun: Vector3(0, 2, -0.4),
+        sight: Vector3(-0.3, 2.22, -1),
+        long: 2,
+        up: 25,
+        down: 15,
+        turns: 18,
+        lifts: 10,
     ),
 
     hull_at: Vector3(0, 0.98, -0.05),

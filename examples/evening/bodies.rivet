@@ -1,15 +1,16 @@
 use rivet.act.{RATE}
 use arena.{arena}
 use numbers.{METRE}
-use people.{Task, Trooper}
-use soldier.{Soldier, ahead_of, right_of, start}
+use people.{Evening, Task, Trooper}
+use soldier.{Doing, Soldier, ahead_of, go, right_of, start}
+use truck.{seat_at}
 use ways.{Leg, ways}
 
 -- The bodies of the programs: what a task asks for, done by the same hands a player has.
 
 let TAU = 2 * math.pi
 
-pub struct Body {
+pub struct Walker {
     who: Trooper
     man: Soldier
 
@@ -23,7 +24,7 @@ pub struct Body {
     stuck: int = 0
 }
 
-pub let bodies: [int: Body] = [:]
+pub let bodies: [int: Walker] = [:]
 
 pub fn embody(who: Trooper, facing: number) -> Soldier {
     let man = arena.at.thing(who.id)!
@@ -31,19 +32,80 @@ pub fn embody(who: Trooper, facing: number) -> Soldier {
     man.kept().home = who.at
     man.kept().facing = facing
     start(man)
+    posture(who)
 
     if who.player == nil {
-        bodies[who.id] = Body(who: who, man: man, was: who.at)
+        bodies[who.id] = Walker(who: who, man: man, was: who.at)
     }
 
     man
 }
 
--- Everybody's place, for the evening's rules.
-pub fn look_where(men: [Trooper]) {
-    for who in men {
+-- What somebody's body does follows from what the evening's rules say of them.
+pub fn posture(who: Trooper) {
+    let man = arena.at.thing(who.id) ?? return
+    let near = man.near
+    let way = man.kept().way
+
+    let to: Doing = if who.word == "dead" {
+        .Fallen(way)
+    } else if who.carried_by != 0 {
+        .Carried(who.carried_by)
+    } else if who.seat != 0 {
+        .Riding(who.seat)
+    } else if who.word == "dying" or who.word == "captured" {
+        .Down(way)
+    } else {
+        .Walking
+    }
+
+    near.hurt = who.word == "wounded"
+    near.burden = who.carries != 0
+    near.medic = who.role == .Medic or who.role == .Doctor
+
+    match near.doing {
+        Walking | Climbing(_, _, _) if to == .Walking => return
+        Riding(_) | Carried(_) => {
+            near.at = who.at
+            near.velocity = Vector3.zero
+        }
+        _ => {}
+    }
+
+    go(man, to)
+
+    if let body = bodies[who.id] {
+        body.goal = nil
+    }
+}
+
+-- Everybody's place, for the evening's rules. Whoever is on the truck is where it is.
+pub fn look_where(evening: Evening) {
+    let truck = evening.truck.place(evening.clock)
+
+    for who in evening.men {
         if let man = arena.at.thing(who.id) {
+            if who.seat != 0 {
+                man.near.at = (truck * seat_at(who.seat)).Position
+            }
+
             who.at = man.near.at
+        }
+    }
+}
+
+-- Whoever is carried is where the one who carries them is, in each step.
+fn carry_on(evening: Evening) {
+    for who in evening.men {
+        if who.carries != 0 {
+            let by = arena.at.thing(who.id) ?? continue
+            let man = arena.at.thing(who.carries) ?? continue
+
+            if man.near.at != by.near.at or man.near.yaw != by.near.yaw {
+                man.near.at = by.near.at
+                man.near.yaw = by.near.yaw
+                man.near.velocity = by.near.velocity
+            }
         }
     }
 }
@@ -51,8 +113,9 @@ pub fn look_where(men: [Trooper]) {
 -- How many walks are worked out in one step.
 let WALKS = 3
 
-pub fn move_bodies(tick: int) {
+pub fn move_bodies(evening: Evening, tick: int) {
     var walks = 0
+    carry_on(evening)
 
     for (id, body) in bodies {
         let man = body.man
@@ -62,10 +125,22 @@ pub fn move_bodies(tick: int) {
         hands.side = 0
         hands.run = false
 
+        if not body.who.up() {
+            continue
+        }
+
         match body.who.task {
             Rest => {
                 hands.crouch = false
                 body.goal = nil
+            }
+            Kneel(look) => {
+                hands.crouch = true
+                body.goal = nil
+
+                if look.Magnitude > 0.1 {
+                    turn(body, look)
+                }
             }
             Go(to, run) => {
                 hands.crouch = false
@@ -94,7 +169,7 @@ pub fn move_bodies(tick: int) {
 }
 
 -- Works out the walk to a point, if it isn't the one they are on. Gives whether it did.
-fn head_for(body: Body, to: Vector3) -> bool {
+fn head_for(body: Walker, to: Vector3) -> bool {
     if let goal = body.goal {
         if (goal - to).Magnitude < METRE {
             return false
@@ -107,7 +182,7 @@ fn head_for(body: Body, to: Vector3) -> bool {
     true
 }
 
-fn turn(body: Body, way: Vector3) {
+fn turn(body: Walker, way: Vector3) {
     let hands = body.man.hands
     let to = math.atan2(-way.X, -way.Z)
     let off = (to - hands.yaw + math.pi) % TAU - math.pi
@@ -115,7 +190,7 @@ fn turn(body: Body, way: Vector3) {
 }
 
 -- On along the legs. Gives whether they are there.
-fn walk_on(body: Body, run: bool, tick: int) -> bool {
+fn walk_on(body: Walker, run: bool, tick: int) -> bool {
     let near = body.man.near
     let hands = body.man.hands
 

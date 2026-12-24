@@ -11,7 +11,7 @@ use numbers.{METRE, numbers}
 use others.{gun_of, stance_of}
 use rounds.{Hit, Met, Round, flies, flies_on}
 use sounds.{load_sounds, one_of, play}
-use soldier.{Grip, Near, Soldier, eased, fallen}
+use soldier.{Grip, Near, Soldier, eased, fallen, still_legs}
 use told.{say}
 use view.{gun, shown}
 
@@ -221,7 +221,7 @@ pub client fn draw_gun() {
     let man = screen.own() ?? return
     let own = man.own()
 
-    if fallen(shown) {
+    if still_legs(shown) {
         hand.root.CFrame = CFrame(0, -500, 0)
         hand.dot.CFrame = CFrame(0, -500, 0)
         hand.tube.CFrame = CFrame(0, -500, 0)
@@ -497,7 +497,7 @@ client {
                     play("dry", 0.6)
                 }
             }
-            Struck(_, _, _, _, _, _) => {}
+            Struck(_, _, _, _, _) => {}
         }
     })
 

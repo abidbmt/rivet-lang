@@ -26,9 +26,20 @@ pub struct Stance {
     feet: Vector3
     near: Near
 
-    -- Seconds since they fell, or `nil` while they stand.
-    fallen: number? = nil
-    way: Vector3 = Vector3.zero
+    pose: Pose = .Stands
+}
+
+pub enum Pose {
+    Stands
+
+    -- So many seconds after they went down, the way they fell.
+    Lies(age: number, way: Vector3, dead: bool)
+
+    -- Across somebody's shoulders.
+    Slung
+
+    -- On the truck.
+    Sits
 }
 
 let TAU = 2 * math.pi
@@ -42,7 +53,10 @@ fn stance(near: Near, tick: int, part: number) -> Stance {
     near.since.clock = RivetClock(tick: tick, part: part)
 
     match near.doing {
-        Fallen(way) => Stance(feet: feet_of(near), near: near, fallen: near.since.age(), way: way)
+        Fallen(way) => Stance(feet: near.at, near: near, pose: .Lies(near.since.age(), way, true))
+        Down(way) => Stance(feet: near.at, near: near, pose: .Lies(near.since.age(), way, false))
+        Carried(_) => Stance(feet: near.at, near: near, pose: .Slung)
+        Riding(_) => Stance(feet: near.at, near: near, pose: .Sits)
         _ => Stance(feet: feet_of(near), near: near)
     }
 }
@@ -125,6 +139,11 @@ fn leg(hip: Vector3, foot: Vector3, ahead: Vector3, side: Vector3) -> [Limb] {
 
 pub fn limbs(body: Stance) -> [Limb] {
     let near = body.near
+
+    if body.pose == .Sits {
+        near.crouch = 0.55
+    }
+
     let walking = numbers.walking
     let ahead = ahead_of(near.yaw)
     let side = right_of(near.yaw)
@@ -169,13 +188,17 @@ pub fn limbs(body: Stance) -> [Limb] {
         made.push(limb)
     }
 
-    let age = body.fallen ?? return made
-
-    -- Hit, the body goes over the way the bullet went, and lies.
-    let over = eased(age / 0.55) * eased(age / 0.55) * math.rad(84)
-    let to = Vector3(body.way.X, 0, body.way.Z)
-    let axis = if to.Magnitude > 0.01 { up.Cross(to.Unit) } else { side }
-    let turn = CFrame(body.feet + up * (0.12 * METRE * eased(age / 0.55))) * CFrame.fromAxisAngle(axis, over) * CFrame(-body.feet)
+    let turn = match body.pose {
+        Stands | Sits => return made
+        Slung => CFrame(body.feet + up * (1.52 * METRE) - ahead * (0.24 * METRE)) * CFrame.fromAxisAngle(ahead, math.rad(90)) * CFrame(-(body.feet + up * METRE))
+        Lies(age, way, _) => {
+            -- Hit, the body goes over the way the bullet went, and lies.
+            let over = eased(age / 0.55) * eased(age / 0.55) * math.rad(84)
+            let to = Vector3(way.X, 0, way.Z)
+            let axis = if to.Magnitude > 0.01 { up.Cross(to.Unit) } else { side }
+            CFrame(body.feet + up * (0.12 * METRE * eased(age / 0.55))) * CFrame.fromAxisAngle(axis, over) * CFrame(-body.feet)
+        }
+    }
 
     for limb in made {
         limb.at = turn * limb.at

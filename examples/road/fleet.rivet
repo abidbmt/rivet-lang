@@ -1,0 +1,16 @@
+use heron.{HERON}
+use truck.{TRUCK}
+use vehicle.{Vehicle}
+
+-- Every vehicle there is. A new one is a table in a file of its own, and a line here.
+pub enum Model {
+    Heron
+    Truck
+
+    fn table(self) -> Vehicle {
+        match self {
+            Heron => HERON
+            Truck => TRUCK
+        }
+    }
+}

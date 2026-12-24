@@ -76,8 +76,10 @@ pub fn flies(field: Field, round: Round, men: [Soldier], stance: fn(Soldier) -> 
 
         let body = stance(man)
 
-        if body.fallen != nil {
-            continue
+        match body.pose {
+            Sits => continue
+            Lies(_, _, dead) if dead => continue
+            _ => {}
         }
 
         let all = limbs(body)
