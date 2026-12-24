@@ -22,11 +22,75 @@ on Lava.added |lava| {
 }
 ```
 
+```luau,beside
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local function inside(part: BasePart, root: BasePart): boolean
+	local offset = part.CFrame:PointToObjectSpace(root.Position)
+	local half = part.Size / 2 + Vector3.new(1, 3, 1)
+	return math.abs(offset.X) <= half.X and math.abs(offset.Y) <= half.Y and math.abs(offset.Z) <= half.Z
+end
+
+-- Touched fires many times a step, and TouchEnded as a walking leg lifts,
+-- so each frame asks who stands in it.
+local function burn(lava: BasePart, dt: number)
+	local damage = lava:GetAttribute("burn")
+
+	if type(damage) ~= "number" then
+		damage = 40
+	end
+
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+
+		if root and root:IsA("BasePart") and humanoid and humanoid.Health > 0 and inside(lava, root) then
+			humanoid:TakeDamage(damage * dt)
+		end
+	end
+end
+
+RunService.Heartbeat:Connect(function(dt)
+	for _, lava in CollectionService:GetTagged("Lava") do
+		if lava:IsA("BasePart") then
+			burn(lava, dt)
+		end
+	end
+end)
+```
+
 A player is in a part while their body overlaps the part's box. The body is a box as wide and deep as their root part, from half a stud under their feet up to their head, so standing on a part counts. Only a living character counts. Rivet works this out each frame from where the bodies and the parts are, not from `Touched`, so an anchored part, a part moved by code, or one that is `CanCollide: false` counts the same.
 
 A body can go through a thin part between two frames: a player falling at 120 studs a second moves 2 studs a frame. Rivet follows the way each body went since the last frame, so a fall through a finish line, a dash or a car still comes in, and goes out in the same frame: `entered` runs and its `stay` ends at once. A body put somewhere by code, by `PivotTo` or a spawn, moves without the speed to get there, so a teleport comes into nothing on the way.
 
 A part is its box: a ball or a cylinder counts as the box around it. A part outside the Workspace holds nobody.
+
+A handler that names a value the event doesn't give is an error. In Luau, `part` is `nil`, and the handler stops at its first use:
+
+```rivet,fails
+tag struct Lava: Part {
+    burn: number = 40
+}
+
+on Lava.added |lava| {
+    on lava.entered |player, stay, part| {
+        print("{player.Name} is in {part.Name}")
+    }
+}
+```
+
+```text
+main.rivet:6:36: error[event]: this event gives 2 values
+  6 |     on lava.entered |player, stay, part| {
+    |                                    ^^^^
+main.rivet:7:37: error[no-name]: no name `part` here
+  7 |         print("{player.Name} is in {part.Name}")
+    |                                     ^^^^
+   help: `Part` is a type: a value of it is named first, as a function's value `part: Part` or with `let part = ...`
+```
 
 ## Who is in it now
 
@@ -53,6 +117,36 @@ fn holder() -> Player? {
 }
 ```
 
+```luau,beside
+local crown = Instance.new("Part")
+crown.Size = Vector3.new(14, 6, 14)
+crown.Position = Vector3.new(0, 3, 0)
+crown.Anchored = true
+crown.CanCollide = false
+crown.CanQuery = false
+crown.Parent = workspace
+
+local function holder(): Player?
+	local found: Player? = nil
+
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+
+		if root and root:IsA("BasePart") and humanoid and humanoid.Health > 0 and inside(crown, root) then
+			if found then
+				return nil -- two in it
+			end
+
+			found = player
+		end
+	end
+
+	return found
+end
+```
+
 A part that only marks an area says `CanCollide: false`, so players walk through it, and `CanQuery: false`, so rays pass through it.
 
 ## Pays once
@@ -75,6 +169,33 @@ fn drop_coin(at: Vector3) {
         print("{player.Name} took a coin")
     }
 }
+```
+
+```luau,beside
+local function dropCoin(at: Vector3)
+	local coin = Instance.new("Part")
+	coin.Shape = Enum.PartType.Ball
+	coin.Size = Vector3.new(2, 2, 2)
+	coin.Position = at
+	coin.Anchored = true
+	coin.CanCollide = false
+	coin.Parent = workspace
+
+	local taken = false -- several parts of a body touch it in the same step
+
+	coin.Touched:Connect(function(hit)
+		local character = hit:FindFirstAncestorOfClass("Model")
+		local player = character and Players:GetPlayerFromCharacter(character)
+
+		if taken or player == nil then
+			return
+		end
+
+		taken = true
+		coin:Destroy()
+		print(`{player.Name} took a coin`)
+	end)
+end
 ```
 
 ## Rays and swings
@@ -107,7 +228,91 @@ fn shove(player: Player) {
 }
 ```
 
+```luau,beside
+local function rootOf(player: Player): BasePart?
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") then root else nil
+end
+
+local function sling(player: Player)
+	local root = rootOf(player)
+
+	if root == nil then
+		return
+	end
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { player.Character :: Instance }
+	local hit = workspace:Raycast(root.Position, root.CFrame.LookVector * 90, params)
+
+	if hit == nil then
+		return
+	end
+
+	-- An accessory's Handle is deeper: walk up to a character
+	local model = hit.Instance:FindFirstAncestorOfClass("Model")
+	local other = model and Players:GetPlayerFromCharacter(model)
+
+	if other then
+		print(`{player.Name} hit {other.Name}`)
+	end
+end
+
+local function shove(player: Player)
+	local root = rootOf(player)
+
+	if root == nil then
+		return
+	end
+
+	local at = root.Position + root.CFrame.LookVector * 3
+	local near: { { player: Player, studs: number } } = {}
+
+	for _, other in Players:GetPlayers() do
+		local there = rootOf(other)
+		local character = other.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+
+		if other ~= player and there and humanoid and humanoid.Health > 0 then
+			local studs = (there.Position - at).Magnitude
+
+			if studs <= 3.5 then
+				table.insert(near, { player = other, studs = studs })
+			end
+		end
+	end
+
+	table.sort(near, function(a, b)
+		return a.studs < b.studs
+	end)
+
+	for _, each in near do
+		print(`{player.Name} shoves {each.player.Name}`)
+	end
+end
+```
+
 `workspace.Raycast` is there too, for what `ray` doesn't do. It gives a `RaycastResult?`, and a `RaycastParams`' fields are set as an Instance's are.
+
+A ray may meet nothing, so its hit is optional:
+
+```rivet,fails
+use rivet.hits.{ray}
+
+fn sling(from: Vector3, to: Vector3) {
+    let hit = ray(from, to)
+    print(hit.part.Name)
+}
+```
+
+```text
+main.rivet:5:11: error[maybe-nil]: `hit` may be nil (Hit?), so it has no `part`
+  5 |     print(hit.part.Name)
+    |           ^^^
+   help: handle the nil where `hit` is made: `let hit = ray(from, to) ?? return`
+```
 
 ## Testing it
 

@@ -23,6 +23,14 @@ coins -= 1
 print(coins)
 ```
 
+```luau,beside
+local name = "Ana"
+local coins = 10
+coins += 5
+coins -= 1
+print(coins)
+```
+
 Setting a `let` again is a compile error, not a surprise later:
 
 ```rivet,fails
@@ -48,11 +56,21 @@ print("{name} has {coins} coins")
 print("{name} will have {coins * 2} after the bonus")
 ```
 
+```luau,beside
+print(`{name} has {coins} coins`)
+print(`{name} will have {coins * 2} after the bonus`)
+```
+
 `\n` is a new line, `\t` a tab, `\"` a quote, and `\{` a brace. `+` joins two strings, though a string with `{ }` reads better.
 
 ```rivet
 let title = "Captain {name}"
 print("{title}\n\t\"ahoy\" \{not a value}")
+```
+
+```luau,beside
+local title = `Captain {name}`
+print(`{title}\n\t"ahoy" \{not a value}`)
 ```
 
 ## Comments and lines
@@ -67,6 +85,14 @@ let rich = coins > 100
 
 let total = coins +
     25
+```
+
+```luau,beside
+local rich = coins > 100
+	or name == "Ana"
+
+local total = coins +
+	25
 ```
 
 ```text

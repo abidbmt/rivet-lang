@@ -112,7 +112,7 @@ pre.code{margin:0;flex:1;background:var(--code);border-radius:6px;padding:12px 1
 .toc .part a[aria-current]{background:none;color:var(--accent)}
 .found a small{display:block;color:var(--soft);font-size:13px}
 .found p{color:var(--soft);font-size:14px;padding:0 10px}
-.doc{padding:30px 44px 90px;max-width:940px}
+.doc{padding:30px 44px 90px;max-width:1080px}
 .doc h1{font-size:40px;line-height:1.1;margin:0 0 16px;letter-spacing:-.02em}
 .doc h2{font-size:26px;line-height:1.2;margin:44px 0 10px;padding-top:10px;border-top:1px solid var(--line)}
 .doc h3{font-size:20px;margin:30px 0 8px}
@@ -127,6 +127,12 @@ pre.code{margin:0;flex:1;background:var(--code);border-radius:6px;padding:12px 1
 .doc th,.doc td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
 .doc th{background:var(--code)}
 .snip{margin:14px 0 18px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 18px}
+pre.wrapped{white-space:pre-wrap;overflow-wrap:anywhere}.wrapped div{padding-left:var(--in);text-indent:calc(-1*var(--in))}
+.pair .snip{margin:0;display:flex;flex-direction:column}.pair pre.code{max-height:560px;overflow:auto}
+.pair .snip-head{align-items:center;min-height:36px}.pair .snip-head span{font-weight:600}
+.pair .snip:first-child .snip-head span{color:var(--accent)}.pair .snip:first-child pre.code{border-color:var(--accent)}
+@media(max-width:1100px){.pair{grid-template-columns:minmax(0,1fr);gap:8px}.pair .snip:last-child pre.code{max-height:320px}}
 .snip-head{display:flex;justify-content:space-between;align-items:end;gap:10px;font-size:13px;color:var(--soft);margin-bottom:4px;min-height:22px}
 .snip-head b{color:var(--ink);font-family:"JetBrains Mono",monospace;font-weight:600}
 .snip-head button{font-size:13px;min-height:32px;padding:4px 10px}
@@ -421,6 +427,18 @@ function hl(text, mode) {
   CodeMirror.runMode(text.replace(/\n$/, ''), mode, el);
   return el.outerHTML;
 }
+// The same, each line a block of its own: a line too long for the box goes on under itself,
+// further in, so no code is cut off and none has to be scrolled sideways.
+function wrapped(text, mode) {
+  text = text.replace(/\t/g, '    ');
+  const lines = [''];
+  CodeMirror.runMode(text.replace(/\n$/, ''), mode, (t, style) => {
+    if (t === '\n') lines.push('');
+    else lines[lines.length - 1] += style ? `<span class="${style.split(' ').map(c => 'cm-' + c).join(' ')}">${esc(t)}</span>` : esc(t);
+  });
+  const indent = text.split('\n').map(l => l.match(/^\s*/)[0].length + 4);
+  return `<pre class="code cm-s-default wrapped">${lines.map((l, k) => `<div style="--in:${indent[k]}ch">${l || ' '}</div>`).join('')}</pre>`;
+}
 const count = t => t ? t.replace(/\n$/, '').split('\n').length : 0;
 function gamePage(g) {
   const p = pages.games.find(x => x.game === g);
@@ -535,6 +553,7 @@ function programs(page) {
     const [lang, ...flags] = info.split(',');
     if (lang === 'luau' && /^-- place\/\S+\.luau\n/.test(text)) placed = true;
     if (lang !== 'rivet' || flags.includes('avoid')) return null;
+    if (flags.includes('fails') && flags.includes('kits')) return null;   // the playground doesn't have its packages
     if (alone || flags.includes('fails') || flags.includes('warns')) return {files: {'main.rivet': text}, open: 'main.rivet', line: 1};
     if (flags.includes('new') || flags.includes('starter')) { files = {}; playable = true; }
     if (flags.includes('kits') || placed) playable = false;   // its packages and its place aren't in the playground
@@ -558,6 +577,7 @@ function render(page) {
   const samples = [];
   const seen = {};
   let html = '', i = 0, after = '';
+  let last = null, waiting = '';   // the sample just shown, or the Luau whose Rivet comes next
   const isBlock = l => /^(```|~~~|#{1,6}\s|\||\s*([-*]|\d+\.)\s)/.test(l);
   while (i < lines.length) {
     const l = lines[i];
@@ -575,16 +595,27 @@ function render(page) {
         let run = program(info, text);
         // language.md's forms are pieces: one that isn't a program alone stays on the page.
         if (run && page.path === 'language.md' && (!wasm || !compile(Object.entries(run.files)).ok)) run = null;
+        // The Luau beside a sample goes into one row with it, the Rivet first.
+        if (flags.includes('beside')) {
+          const luau = `<div class="snip"><div class="snip-head"><span>Luau</span></div>${wrapped(text, 'lua')}</div>`;
+          if (last) { const {at, rivet} = last; html = `${html.slice(0, at)}<div class="pair">${rivet}${luau}</div>`; last = null; }
+          else waiting = luau;
+          continue;
+        }
         const head = lang === 'rivet' ? (text.match(/^-- (\S+\.rivet)\n/) || [])[1] : null;
         const label = flags.includes('avoid') ? 'Avoid: Luau habits written in Rivet' : flags.includes('fails') ? 'Doesn’t compile' : flags.includes('warns') ? 'Compiles, with a warning' : lang === 'luau' ? 'Luau' : lang === 'toml' ? 'TOML' : '';
         const button = run ? `<button data-sample="${samples.push(run) - 1}" title="Open this sample, with the page's samples before it, in the playground">Open in the playground</button>` : '';
-        html += `<div class="snip ${esc(flags.join(' '))}"><div class="snip-head"><span>${head ? `<b>${esc(head)}</b>` : esc(label)}</span>${button}</div>`
-          + hl(text, lang === 'rivet' ? 'rivet' : lang === 'luau' ? 'lua' : 'text/plain') + '</div>';
+        const snip = `<div class="snip ${esc(flags.join(' '))}"><div class="snip-head"><span>${head ? `<b>${esc(head)}</b>` : esc(label)}</span>${button}</div>`
+          + (lang === 'rivet' || lang === 'luau' ? wrapped(text, lang === 'rivet' ? 'rivet' : 'lua') : hl(text, 'text/plain')) + '</div>';
+        last = lang === 'rivet' && !waiting ? {at: html.length, rivet: snip.replace('<span></span>', '<span>Rivet</span>')} : null;
+        html += waiting && lang === 'rivet' ? `<div class="pair">${snip.replace('<span></span>', '<span>Rivet</span>')}${waiting}</div>` : snip;
+        waiting = '';
       }
       after = lang === 'rivet' && (flags.includes('fails') || flags.includes('warns')) ? lang : '';
       continue;
     }
     after = '';
+    if (l.trim()) last = null;
     const h = l.match(/^(#{1,6})\s+(.*)$/);
     if (h) {
       const n = h[1].length, words = inline(h[2], page.path);

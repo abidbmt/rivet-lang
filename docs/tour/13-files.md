@@ -23,10 +23,34 @@ fn markup() -> int {
 }
 ```
 
+```luau,beside
+-- ReplicatedStorage/Shop.luau
+local Shop = {}
+
+export type Item = "Sword" | "Shield"
+
+local function markup(): number
+	return 3
+end
+
+function Shop.price(item: Item): number
+	return if item == "Sword" then 40 else markup() * 10
+end
+
+return Shop
+```
+
 ```rivet
 use shop.{Item, price}
 
 print(price(.Shield))
+```
+
+```luau,beside
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shop = require(ReplicatedStorage.Shop)
+
+print(Shop.price("Shield"))
 ```
 
 `markup` has no `pub`, so it stays inside `shop.rivet`. A file in a folder is named by its path: `use shared.look.{GOLD}` reads `shared/look.rivet`.
@@ -55,6 +79,26 @@ fn start() {
 ```
 
 So no file or folder of a game is named `rivet`. The framework's files are in [framework/](../../framework/README.md).
+
+A name a file doesn't have is an error at the `use`, for the framework's files and your own. In Luau, `Note.tel` is `nil`, and the script stops when it first calls it:
+
+```rivet,fails
+use rivet.note.{tel}
+
+on Players.entered |player| {
+    tel(player, "Welcome")
+}
+```
+
+```text
+main.rivet:1:17: error[files]: rivet/note.rivet has no `tel`
+  1 | use rivet.note.{tel}
+    |                 ^^^
+   help: did you mean `tell`?
+main.rivet:4:5: error[no-name]: no name `tel` here
+  4 |     tel(player, "Welcome")
+    |     ^^^
+```
 
 ## Packages
 

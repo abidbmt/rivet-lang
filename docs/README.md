@@ -7,7 +7,7 @@ Rivet is private, and nothing in it is stable until its owner says it goes publi
 ## Where to start
 
 - **New to Rivet?** [Get started](start.md): install it, make a game, and see it in Studio. Then take [the tour](tour/README.md).
-- **You know Luau?** Read [Coming from Luau](from-luau.md) beside the tour: each Luau habit, and what Rivet writes instead.
+- **You know Luau?** The tour and the guides put the Luau each form replaces beside it. [Coming from Luau](from-luau.md) has the most common ones on one page.
 - **Building something specific?** The [guides](guides/README.md) take one job each: players, remotes, saving, screens, input, tests.
 - **Looking something up?** The [reference](reference/README.md) has every form, every command and every file of a game.
 - **Stuck on an error?** [Errors explained](errors.md) has the common ones: what each means and how to fix it.
@@ -51,6 +51,7 @@ Rivet is private, and nothing in it is stable until its owner says it goes publi
 - ```` ```rivet,new ```` starts a new program with that block.
 - ```` ```rivet,fails ```` is a program on its own that must not compile; the ```` ```text ```` block after it is exactly what Rivet says. ```` ```rivet,warns ```` is the same for warnings.
 - A ```` ```text ```` block right after a ```` ```rivet ```` block that starts `$ rivet run`, `$ rivet test` or `$ rivet check` is run, on the program as it stands, and must print the rest of the block.
+- ```` ```luau,beside ```` right after a ```` ```rivet ```` block is the Luau a careful hand writes for it, and [the site](https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5) shows the two side by side. On a page that runs its program with `$ rivet run`, that Luau runs too and must print what the Rivet beside it prints. Write the Luau you would be proud of, with today's Roblox calls: a bad version flatters Rivet and teaches nobody.
 - ```` ```luau ```` blocks compile with Luau's own compiler. One whose first line is `-- place/ReplicatedStorage/Pets.luau` is that file of the game's `place/` folder, for the programs after it that `use` it.
 - Every block is in `rivet fmt`'s layout, and every link to a file goes to one that is there.
 - The [commands' reference](reference/commands.md) has a section for each command `rivet` lists.

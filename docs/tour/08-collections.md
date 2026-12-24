@@ -17,6 +17,12 @@ print(primes[1])
 print(primes.len())
 ```
 
+```luau,beside
+local primes = { 2, 3, 5, 7 }
+print(primes[1])
+print(#primes)
+```
+
 A list counts from 1, as Luau and Roblox do. Reading past either end stops with an error naming the line, so `primes[i]` is always a value, never `nil`, and a list never holds `nil` or has holes.
 
 An empty list needs its type, since there is nothing in it to tell:
@@ -39,12 +45,26 @@ names.push("Cy")
 print(names.join(", "))
 ```
 
+```luau,beside
+local names: { string } = {}
+table.insert(names, "Ana")
+table.insert(names, "Bo")
+table.insert(names, "Cy")
+print(table.concat(names, ", "))
+```
+
 A list named with `let` can still change its items: the name always holds the same list. A place changes in place with `+=`, as a name does:
 
 ```rivet
 let laps = [0, 0, 0]
 laps[2] += 1
 print(laps)
+```
+
+```luau,beside
+local laps = { 0, 0, 0 }
+laps[2] += 1
+print(`[{table.concat(laps, ", ")}]`) -- print(laps) shows an address
 ```
 
 The methods:
@@ -83,6 +103,32 @@ for p in primes {
 print(sum)
 ```
 
+```luau,beside
+local first = table.remove(names, 1)
+
+for i = #names, 1, -1 do -- backwards, since each removal moves the rest
+	if names[i] == "Cy" then
+		table.remove(names, i)
+	end
+end
+
+print(`{first}, then {table.concat(names, ", ")}`)
+
+local scores = { 40, 75, 10 }
+table.sort(scores, function(a, b)
+	return a > b
+end)
+print(`best {scores[1]}`)
+
+local sum = 0
+
+for _, p in primes do
+	sum += p
+end
+
+print(sum)
+```
+
 `find`, `filter` and `map` take the place of most loops that look for something or build a list. A function written in place runs in place, as a loop's body would, so they cost no more than the loop:
 
 ```rivet
@@ -90,6 +136,34 @@ let big = primes.find(|p| p > 4) ?? 0
 let odd = primes.filter(|p| p % 2 == 1)
 let labels = primes.map(|p| "#{p}")
 print("{big}, {odd}, {labels}, has 5: {primes.contains(5)}")
+```
+
+```luau,beside
+local big = 0
+
+for _, p in primes do
+	if p > 4 then
+		big = p
+		break
+	end
+end
+
+local odd = {}
+
+for _, p in primes do
+	if p % 2 == 1 then
+		table.insert(odd, p)
+	end
+end
+
+local labels = {}
+
+for _, p in primes do
+	table.insert(labels, `"#{p}"`)
+end
+
+local hasFive = table.find(primes, 5) ~= nil
+print(`{big}, [{table.concat(odd, ", ")}], [{table.concat(labels, ", ")}], has 5: {hasFive}`)
 ```
 
 When the place matters too, as a row's number, `enumerate()` gives each item with its place, counted from 1, so `names[i]` is `name`. It walks the list as `for name in names` does, and it is written only after `for ... in`:
@@ -100,12 +174,24 @@ for (i, name) in names.enumerate() {
 }
 ```
 
+```luau,beside
+for i, name in names do
+	print(`{i}. {name}`)
+end
+```
+
 `list[a..b]` is a new list of the items at `a` to `b`, counted as `for i in a..b` counts. A range that counts nothing gives an empty list; a place past either end stops, as `list[i]` does:
 
 ```rivet
 let middle = primes[2..3]
 let all_but_last = primes[1..primes.len() - 1]
 print("{middle}, {all_but_last}")
+```
+
+```luau,beside
+local middle = table.move(primes, 2, 3, 1, {})
+local allButLast = table.move(primes, 1, #primes - 1, 1, {})
+print(`[{table.concat(middle, ", ")}], [{table.concat(allButLast, ", ")}]`)
 ```
 
 ## Maps
@@ -123,6 +209,17 @@ for (item, price) in prices {
 }
 ```
 
+```luau,beside
+local prices: { [string]: number } = { wall = 5, turret = 20 }
+prices["mine"] = 12
+print(prices["turret"] or 0)
+prices["wall"] = nil
+
+for item, price in prices do
+	print(`{item} costs {price}`)
+end
+```
+
 A count kept per key is `+=`: a missing entry starts at 0, so there is nothing to test first. `-=` does the same. Any other change reads the entry with `??` first, `bonus[k] = (bonus[k] ?? 1) * 2`, since there is no number to start from.
 
 ```rivet
@@ -133,6 +230,16 @@ for fish in ["cod", "eel", "cod"] {
 }
 
 print(caught)
+```
+
+```luau,beside
+local caught: { [string]: number } = {}
+
+for _, fish in { "cod", "eel", "cod" } do
+	caught[fish] = (caught[fish] or 0) + 1
+end
+
+print(`["cod": {caught.cod}, "eel": {caught.eel}]`)
 ```
 
 `for` goes over a map's entries in no set order, over the map as it was when the loop began, so the loop can set and remove keys. `len()` counts the keys, `copy()` and `clear()` work as for lists. A key written twice in one map is a compile error, since one value would be lost.
@@ -149,6 +256,21 @@ print(visited.has("cave"))
 print(visited.len())
 ```
 
+```luau,beside
+local visited: { [string]: true } = { spawn = true }
+visited["cave"] = true
+visited["cave"] = true
+print(visited["cave"] == true)
+
+local count = 0
+
+for _ in visited do -- # counts a list, not a set
+	count += 1
+end
+
+print(count)
+```
+
 `add`, `remove`, `has`, `len`, `copy`, `clear`, and `for x in set`. In the Luau, a set is the table you would write, `{[value] = true}`.
 
 ## The same one
@@ -161,6 +283,14 @@ let walked = route
 let planned = route.copy()
 print(walked == route)
 print(planned.len() == route.len() and planned[2] == route[2])
+```
+
+```luau,beside
+local route = { "spawn", "cave" }
+local walked = route
+local planned = table.clone(route)
+print(walked == route)
+print(#planned == #route and planned[2] == route[2])
 ```
 
 So one written out in place is never `==` to another, and Rivet says so:
@@ -202,6 +332,28 @@ print("{low} to {high}")
 for (who, points) in [("Ana", 3), ("Bo", 5)] {
     print("{who}: {points}")
 }
+```
+
+```luau,beside
+local function lowHigh(items: { number }): (number, number)
+	local low = items[1]
+	local high = items[1]
+
+	for _, n in items do
+		low = math.min(low, n)
+		high = math.max(high, n)
+	end
+
+	return low, high
+end
+
+local low, high = lowHigh({ 4, 9, 2 })
+print(`{low} to {high}`)
+
+for _, entry in { { "Ana", 3 }, { "Bo", 5 } } :: { { any } } do
+	local who, points = entry[1], entry[2]
+	print(`{who}: {points}`)
+end
 ```
 
 A tuple is Luau's several return values, so nothing is made for it. When a tuple grows past three or four values, or its parts need names, make it a struct.
