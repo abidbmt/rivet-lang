@@ -1016,6 +1016,12 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
             return Ok(stories.iter().all(|o| o.passed));
         };
         eprint!("{}", rivet::diag::render_all(&plan.warnings, &f));
+        for line in rivet::standin::lacks(&plan.program, &plan.reach, &f, &luau_binary())? {
+            println!("LACKS {line}");
+        }
+        if std::env::var_os("CENSUS").is_some() {
+            return Ok(true);
+        }
         // What the game keeps of its place is in the world its tests on
         // Roblox start in, as in the place it builds.
         if path.is_dir() {

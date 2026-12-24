@@ -1311,6 +1311,65 @@ return function(S, options)
 		end
 	end
 
+	-- Which of what a program asks of Roblox (`standin/uses.rs`) isn't here:
+	-- the places in the list, from what a side or the server would reach.
+	function sides_api.lacks(asks: { { any } }): { number }
+		local out = {}
+		local ON_SIDES = { Ray = Ray, Font = Font }
+		local values = {
+			CFrame = CFrame.identity, Vector2 = Vector2.new(), Color3 = S.Color3.new(), UDim = S.UDim.new(0, 0),
+			UDim2 = S.UDim2.new(0, 0, 0, 0), Random = S.Random.new(1), DateTime = S.DateTime.now(),
+			NumberRange = S.NumberRange.new(0), Rect = S.Rect.new(0, 0, 0, 0), TweenInfo = S.TweenInfo.new(),
+			Ray = Ray.new(vector.zero, vector.zero), RaycastParams = S.RaycastParams.new(),
+			BrickColor = S.BrickColor.new("White"),
+		}
+		-- What reading it stops with, when that is a gap.
+		local function gone(from: any, key: string): boolean
+			local ok, message = pcall(function()
+				local v = from[key]
+				return v
+			end)
+			return not ok and type(message) == "table" and message.rivet_gap ~= nil
+		end
+		local function lacking(kind: string, of: string, name: string, on_side: boolean): boolean
+			if kind == "static" then
+				local from = on_side and ON_SIDES[of] or S[of]
+				return from ~= nil and gone(from, name)
+			elseif kind == "of" then
+				local v = values[of]
+				if of == "Vector3" then
+					return S.vector_methods[name] == nil and not table.find({ "X", "Y", "Z", "Magnitude", "Unit" }, name)
+				end
+				return v ~= nil and gone(v, name)
+			end
+			local c = I.class(of)
+			if c == nil then
+				return false
+			end
+			for _, n in c.chain do
+				if kind == "method" then
+					local own, all = on_side and CLASS_METHODS[n], I.class_methods[n]
+					if own and own[name] or all and all[name] then
+						return false
+					end
+				elseif I.physics_events[n] and I.physics_events[n][name] and not (on_side and DRIVEN[name]) then
+					return true
+				end
+			end
+			if kind == "method" then
+				return methods[name] == nil
+			end
+			return not (I.driven[name] or on_side and DRIVEN[name] or name == "Ended" and I.ends[of])
+		end
+		for n, ask in asks do
+			if lacking(ask[1], ask[2], ask[3], ask[4]) then
+				table.insert(out, n)
+			end
+		end
+		S.on_gap = nil
+		return out
+	end
+
 	-- What random play presses on a screen, and reads of the network.
 	sides_api.sides = sides
 	S.sides = sides_api

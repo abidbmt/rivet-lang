@@ -908,14 +908,27 @@ fn stories_show_their_screens() {
 /// again and writes them to `probe.roblox`).
 #[test]
 fn the_stand_in_answers_as_roblox_did() {
-    let probe = std::fs::read_to_string(repo().join("tests/standin/probe.luau")).unwrap();
-    let roblox = std::fs::read_to_string(repo().join("tests/standin/probe.roblox")).unwrap();
+    answers_as_roblox_did("probe");
+}
+
+/// The same of the math of CFrame, Vector3 and Vector2, to the last digit.
+#[test]
+fn the_stand_ins_math_is_robloxs() {
+    answers_as_roblox_did("math");
+}
+
+fn answers_as_roblox_did(name: &str) {
+    let read = |end| {
+        std::fs::read_to_string(repo().join(format!("tests/standin/{name}.{end}"))).unwrap()
+    };
+    let (probe, roblox) = (read("luau"), read("roblox"));
     let out = rivet::standin::run_file(&probe, &luau_binary()).unwrap();
     // Where an error was raised names a different file on each side.
     let answers: Vec<String> = out
         .lines()
         .map(|line| match line.split_once(" = ") {
             Some((q, a)) => {
+                let (stops, a) = a.split_at(if a.starts_with("stops: ") { 7 } else { 0 });
                 let a = match a.split_once(": ") {
                     Some((at, rest))
                         if at.rsplit_once(':').is_some_and(|(_, n)| {
@@ -926,7 +939,7 @@ fn the_stand_in_answers_as_roblox_did() {
                     }
                     _ => a,
                 };
-                format!("{q} = {a}")
+                format!("{q} = {stops}{a}")
             }
             None => line.to_string(),
         })

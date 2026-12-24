@@ -405,12 +405,260 @@ local Vector3 = {
 	xAxis = vector.create(1, 0, 0),
 	yAxis = vector.create(0, 1, 0),
 	zAxis = vector.create(0, 0, 1),
+	FromNormalId = function(side): vector
+		local ways = {
+			Right = vector.create(1, 0, 0), Top = vector.create(0, 1, 0), Back = vector.create(0, 0, 1),
+			Left = vector.create(-1, 0, 0), Bottom = vector.create(0, -1, 0), Front = vector.create(0, 0, -1),
+		}
+		return ways[side.Name]
+	end,
+	FromAxis = function(axis): vector
+		return vector.create(
+			if axis.Name == "X" then 1 else 0,
+			if axis.Name == "Y" then 1 else 0,
+			if axis.Name == "Z" then 1 else 0
+		)
+	end,
 }
 setmetatable(Vector3, {
 	__index = function(_, k)
 		gap(`has no \`Vector3.{k}\``)
 	end,
 })
+
+-- Roblox's own arithmetic, to its last digit (`tests/standin/math.luau` asks
+-- both): 32-bit floats, a step at a time, and the C library's functions of
+-- them, which now and then round the last digit the other way than Luau's in
+-- 64 bits do. Written after glibc's sinf, atanf, asinf and acosf.
+local function sinf_poly(x: number, x2: number, cosine: boolean): number
+	if cosine then
+		local x4 = x2 * x2
+		local c2 = -0.001388676379437604 + x2 * 2.4390450703564542e-05
+		local c1 = 1 + x2 * -0.49999999725108224
+		return c1 + x4 * 0.041666623324344516 + x4 * x2 * c2
+	end
+	local x3 = x * x2
+	local s1 = 0.008332178146138854 + x2 * -0.00019517298981385725
+	return x + x3 * -0.16666654943701084 + x3 * x2 * s1
+end
+local function sincosf(x: number, cosine: boolean): number
+	x = f32(x)
+	if x ~= x or math.abs(x) >= 120 then
+		return f32(if cosine then math.cos(x) else math.sin(x))
+	elseif math.abs(x) < math.pi / 4 then
+		if not cosine and math.abs(x) < 2 ^ -12 then
+			return x
+		end
+		return f32(sinf_poly(x, x * x, cosine))
+	end
+	local n = math.floor(x * (2 / math.pi) + 0.5)
+	x -= n * 1.5707963267948966
+	if cosine then
+		n += 1
+	end
+	local v = sinf_poly(x, x * x, n % 2 == 1)
+	return f32(if n % 4 >= 2 then -v else v)
+end
+local function sinf(x: number): number
+	return sincosf(x, false)
+end
+local function cosf(x: number): number
+	return sincosf(x, true)
+end
+local function sum(a: number, b: number): number
+	return f32(a + b)
+end
+local function times(a: number, b: number): number
+	return f32(a * b)
+end
+-- `c[1] + x * (c[2] + x * ...)`, in 32 bits.
+local function poly(x: number, c: { number }): number
+	local v = f32(c[#c])
+	for i = #c - 1, 1, -1 do
+		v = sum(f32(c[i]), times(x, v))
+	end
+	return v
+end
+local ATAN = {
+	{ 0, 0 },
+	{ 0.46364760399, 5.0121582440e-09 },
+	{ 0.78539812565, 3.7748947079e-08 },
+	{ 0.98279368877, 3.4473217170e-08 },
+	{ 1.5707962513, 7.5497894159e-08 },
+}
+local ATAN_EVEN = { 0.33333334327, 0.14285714924, 0.090908870101, 0.066610731184, 0.049768779427, 0.016285819933 }
+local ATAN_ODD = { -0.20000000298, -0.11111110449, -0.076918758452, -0.058335702866, -0.036531571299 }
+local function atanf(x: number): number
+	x = f32(x)
+	local far = math.abs(x)
+	if x ~= x then
+		return x
+	elseif far >= 2 ^ 34 then
+		return if x > 0 then f32(math.pi / 2) else -f32(math.pi / 2)
+	elseif far < 2 ^ -29 then
+		return x
+	end
+	local part = nil
+	local v = x
+	if far >= 0.4375 then
+		if far < 0.6875 then
+			part, v = ATAN[2], f32(sum(times(2, far), -1) / sum(2, far))
+		elseif far < 1.1875 then
+			part, v = ATAN[3], f32(sum(far, -1) / sum(far, 1))
+		elseif far < 2.4375 then
+			part, v = ATAN[4], f32(sum(far, -1.5) / sum(1, times(1.5, far)))
+		else
+			part, v = ATAN[5], f32(-1 / far)
+		end
+	end
+	local z = times(v, v)
+	local w = times(z, z)
+	local s1 = times(z, poly(w, ATAN_EVEN))
+	local s2 = times(w, poly(w, ATAN_ODD))
+	if part == nil then
+		return sum(v, -times(v, sum(s1, s2)))
+	end
+	local r = sum(f32(part[1]), -sum(sum(times(v, sum(s1, s2)), -f32(part[2])), -v))
+	return if x < 0 then -r else r
+end
+local function atan2f(y: number, x: number): number
+	y, x = f32(y), f32(x)
+	if x ~= x or y ~= y then
+		return 0 / 0
+	elseif y == 0 then
+		-- Without telling 0 from -0 but for the side it is on.
+		return if x < 0 or 1 / x < 0 then (if 1 / y < 0 then -1 else 1) * f32(math.pi) else y
+	elseif x == 0 or math.abs(y / x) > 2 ^ 60 then
+		return if y > 0 then f32(math.pi / 2) else -f32(math.pi / 2)
+	end
+	local z = if x < 0 and math.abs(y / x) < 2 ^ -60 then 0 else atanf(math.abs(f32(y / x)))
+	if x > 0 then
+		return if y > 0 then z else -z
+	end
+	-- Pi's own tail, past 32 bits.
+	z = sum(z, 8.7422776573e-08)
+	return if y > 0 then sum(f32(math.pi), -z) else sum(z, -f32(math.pi))
+end
+-- A float without its last 12 bits.
+local scratch = buffer.create(4)
+local function cut(x: number): number
+	buffer.writef32(scratch, 0, x)
+	buffer.writeu32(scratch, 0, bit32.band(buffer.readu32(scratch, 0), 0xfffff000))
+	return buffer.readf32(scratch, 0)
+end
+local ASIN = { 0.1666675248, 0.07495297643, 0.04547037598, 0.02417951451, 0.0421663088 }
+local function asinf(x: number): number
+	x = f32(x)
+	local far = math.abs(x)
+	if far >= 1 then
+		return if far == 1 then x * f32(math.pi / 2) else 0 / 0
+	elseif far < 0.5 then
+		if far < 2 ^ -27 then
+			return x
+		end
+		local t = times(x, x)
+		return sum(x, times(x, times(t, poly(t, ASIN))))
+	end
+	local HIGH, LOW, QUARTER = 1.57079637050628662109375, -4.37113900018624283e-8, 0.785398185253143310546875
+	local t = times(sum(1, -far), 0.5)
+	local p = times(t, poly(t, ASIN))
+	local s = f32(math.sqrt(t))
+	if far >= 0.975 then
+		t = sum(HIGH, -sum(times(2, sum(s, times(s, p))), -f32(LOW)))
+	else
+		local w = f32(cut(s))
+		local c = f32(sum(t, -times(w, w)) / sum(s, w))
+		local r = p
+		p = sum(times(times(2, s), r), -sum(f32(LOW), -times(2, c)))
+		local q = sum(QUARTER, -times(2, w))
+		t = sum(QUARTER, -sum(p, -q))
+	end
+	return if x > 0 then t else -t
+end
+local ACOS_TOP = { 0.16666667163, -0.32556581497, 0.20121252537, -0.040055535734, 0.00079153501429, 0.000034793309169 }
+local ACOS_LOW = { 1, -2.4033949375, 2.0209457874, -0.68828397989, 0.077038154006 }
+local function acosf(x: number): number
+	x = f32(x)
+	local far = math.abs(x)
+	local HIGH, LOW = 1.5707962513, 7.5497894159e-08
+	if far >= 1 then
+		return if x == 1 then 0 elseif x == -1 then f32(math.pi) else 0 / 0
+	elseif far < 0.5 then
+		if far <= 2 ^ -26 then
+			return sum(HIGH, LOW)
+		end
+		local z = times(x, x)
+		local r = f32(times(z, poly(z, ACOS_TOP)) / poly(z, ACOS_LOW))
+		return sum(f32(HIGH), -sum(x, -sum(f32(LOW), -times(x, r))))
+	end
+	local z = times(sum(1, -far), 0.5)
+	local r = f32(times(z, poly(z, ACOS_TOP)) / poly(z, ACOS_LOW))
+	local s = f32(math.sqrt(z))
+	if x < 0 then
+		local w = sum(times(r, s), -f32(LOW))
+		return sum(f32(3.1415925026), -times(2, sum(s, w)))
+	end
+	local d = f32(cut(s))
+	local c = f32(sum(z, -times(d, d)) / sum(s, d))
+	return times(2, sum(d, sum(times(r, s), c)))
+end
+-- One long, as Roblox makes it: times one over its length.
+local function unit(v: vector): vector
+	return v * f32(1 / f32(math.sqrt(vector.dot(v, v))))
+end
+
+local FUZZY = 1e-5
+local function near(a: number, b: number, eps: number): boolean
+	return a == b or f32(math.abs(f32(a - b))) <= times(eps, sum(math.abs(a), 1))
+end
+local function fuzzy(eps: number?, wide: boolean?): number
+	local e = f32(eps or FUZZY)
+	if not (e > 0 and (wide or e <= f32(0.1))) then
+		fail("The eps value provided to FuzzyEq should be a small positive value <= 0.1")
+	end
+	return e
+end
+
+-- The methods of a Vector3 that a Luau vector hasn't: `standin::with_methods`
+-- writes each call as a call of `rivet_vector`.
+local vector_methods = {
+	-- Luau's own ends at `b` itself, and keep the other value beside a NaN.
+	Lerp = function(a: vector, b: vector, t: number): vector
+		return a + (b - a) * t
+	end,
+	Min = function(a: vector, ...: vector): vector
+		local x, y, z = a.x, a.y, a.z
+		for _, b in { ... } do
+			x = if x < b.x then x else b.x
+			y = if y < b.y then y else b.y
+			z = if z < b.z then z else b.z
+		end
+		return vector.create(x, y, z)
+	end,
+	Max = function(a: vector, ...: vector): vector
+		local x, y, z = a.x, a.y, a.z
+		for _, b in { ... } do
+			x = if x > b.x then x else b.x
+			y = if y > b.y then y else b.y
+			z = if z > b.z then z else b.z
+		end
+		return vector.create(x, y, z)
+	end,
+	Angle = function(a: vector, b: vector, axis: vector?): number
+		local c = vector.cross(a, b)
+		if c == vector.zero and vector.dot(a, b) < 0 then
+			return math.pi
+		end
+		local angle = atan2f(f32(math.sqrt(vector.dot(c, c))), vector.dot(a, b))
+		return if axis ~= nil and vector.dot(c, axis) < 0 then -angle else angle
+	end,
+	FuzzyEq = function(a: vector, b: vector, eps: number?): boolean
+		local e = fuzzy(eps, true)
+		return near(a.x, b.x, e) and near(a.y, b.y, e) and near(a.z, b.z, e)
+	end,
+	Abs = vector.abs, Ceil = vector.ceil, Floor = vector.floor, Sign = vector.sign,
+	Cross = vector.cross, Dot = vector.dot,
+}
 
 local V2 = typed("Vector2")
 local Vector2
@@ -419,20 +667,67 @@ Vector2 = {
 		return setmetatable({ X = f32(x or 0), Y = f32(y or 0) }, V2)
 	end,
 }
+setmetatable(Vector2, {
+	__index = function(_, k)
+		gap(`has no \`Vector2.{k}\``)
+	end,
+})
 Vector2.zero = Vector2.new(0, 0)
 Vector2.one = Vector2.new(1, 1)
+Vector2.xAxis = Vector2.new(1, 0)
+Vector2.yAxis = Vector2.new(0, 1)
+-- Its numbers as a Luau vector, for Luau's 32-bit arithmetic.
+local function wide(v): vector
+	return vector.create(v.X, v.Y, 0)
+end
+local function all_wide(a: any, ...): ...vector
+	if a == nil then
+		return
+	end
+	return wide(a), all_wide(...)
+end
+local function each_of(f)
+	return function(a)
+		return Vector2.new(f(a.X), f(a.Y))
+	end
+end
+local v2_methods = {
+	Dot = function(a, b): number
+		return vector.dot(wide(a), wide(b))
+	end,
+	Cross = function(a, b): number
+		return vector.cross(wide(a), wide(b)).z
+	end,
+	Abs = each_of(math.abs), Ceil = each_of(math.ceil), Floor = each_of(math.floor), Sign = each_of(math.sign),
+	Angle = function(a, b, signed: boolean?): number
+		local turn = vector.cross(wide(a), wide(b)).z
+		return atan2f(if signed then turn else math.abs(turn), vector.dot(wide(a), wide(b)))
+	end,
+	Lerp = function(a, b, t: number)
+		local v = vector_methods.Lerp(wide(a), wide(b), t)
+		return Vector2.new(v.x, v.y)
+	end,
+	FuzzyEq = function(a, b, eps: number?): boolean
+		local e = fuzzy(eps)
+		return near(a.X, b.X, e) and near(a.Y, b.Y, e)
+	end,
+	Min = function(a, ...)
+		local v = vector_methods.Min(wide(a), all_wide(...))
+		return Vector2.new(v.x, v.y)
+	end,
+	Max = function(a, ...)
+		local v = vector_methods.Max(wide(a), all_wide(...))
+		return Vector2.new(v.x, v.y)
+	end,
+}
 V2.__index = function(v, k)
 	if k == "Magnitude" then
-		return math.sqrt(v.X * v.X + v.Y * v.Y)
+		return f32(math.sqrt(vector.dot(wide(v), wide(v))))
 	elseif k == "Unit" then
-		local m = math.sqrt(v.X * v.X + v.Y * v.Y)
-		return Vector2.new(v.X / m, v.Y / m)
-	elseif k == "Dot" then
-		return function(a, b)
-			return a.X * b.X + a.Y * b.Y
-		end
+		local u = unit(wide(v))
+		return Vector2.new(u.x, u.y)
 	end
-	gap(`has no \`Vector2.{k}\``)
+	return v2_methods[k] or gap(`has no \`Vector2.{k}\``)
 end
 V2.__add = function(a, b)
 	return Vector2.new(a.X + b.X, a.Y + b.Y)
@@ -454,6 +749,12 @@ V2.__div = function(a, b)
 	end
 	return Vector2.new(a.X / b.X, a.Y / b.Y)
 end
+V2.__idiv = function(a, b)
+	if type(b) == "number" then
+		return Vector2.new(a.X // b, a.Y // b)
+	end
+	return Vector2.new(a.X // b.X, a.Y // b.Y)
+end
 V2.__unm = function(a)
 	return Vector2.new(-a.X, -a.Y)
 end
@@ -472,18 +773,15 @@ local function cf(x, y, z, a, b, c, d, e, f, g, h, i)
 end
 -- Rotations are worked out in 32-bit floats, a step at a time, as Roblox's are.
 local function rot_x(t)
-	t = f32(t)
-	local c, s = f32(math.cos(t)), f32(math.sin(t))
+	local c, s = cosf(t), sinf(t)
 	return 1, 0, 0, 0, c, -s, 0, s, c
 end
 local function rot_y(t)
-	t = f32(t)
-	local c, s = f32(math.cos(t)), f32(math.sin(t))
+	local c, s = cosf(t), sinf(t)
 	return c, 0, s, 0, 1, 0, -s, 0, c
 end
 local function rot_z(t)
-	t = f32(t)
-	local c, s = f32(math.cos(t)), f32(math.sin(t))
+	local c, s = cosf(t), sinf(t)
 	return c, -s, 0, s, c, 0, 0, 0, 1
 end
 local function dot3(a, b, c, d, e, f)
@@ -540,23 +838,109 @@ local function exact_inverse(c)
 	local z = -(r[7] * c[1] + r[8] * c[2] + r[9] * c[3])
 	return cf(x, y, z, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9])
 end
-local function look_at(at: vector, target: vector, up: vector?)
-	local look = vector.normalize(target - at)
-	local right = vector.normalize(vector.cross(look, up or vector.create(0, 1, 0)))
-	local up2 = vector.cross(right, look)
-	return cf(at.x, at.y, at.z, right.x, up2.x, -look.x, right.y, up2.y, -look.y, right.z, up2.z, -look.z)
+-- A CFrame at a place, by its three axes.
+local function by_axes(at: vector, x: vector, y: vector, z: vector)
+	return setmetatable({ at.x, at.y, at.z, x.x, y.x, z.x, x.y, y.y, z.y, x.z, y.z, z.z }, CF)
 end
-local function angles_xyz(rx, ry, rz)
-	return mat_mul(mat_mul({ rot_x(rx or 0) }, { rot_y(ry or 0) }), { rot_z(rz or 0) })
+local function look_along(at: vector, way: vector, up: vector?)
+	local z = -unit(way)
+	local right = vector.cross(if up then unit(up) else vector.create(0, 1, 0), z)
+	-- Looking along `up` itself: from the x axis, or along it, the y axis.
+	if vector.magnitude(right) < 2 ^ -21 then
+		right = vector.cross(vector.create(1, 0, 0), z)
+		if vector.magnitude(right) < 2 ^ -21 then
+			right = vector.cross(vector.create(0, 1, 0), z)
+		end
+	end
+	local x = unit(right)
+	return by_axes(at, x, vector.cross(z, x), z)
 end
-local function angles_yxz(rx, ry, rz)
-	return mat_mul(mat_mul({ rot_y(ry or 0) }, { rot_x(rx or 0) }), { rot_z(rz or 0) })
+-- `CFrame.new(at, target)`, whose steps are others.
+local function look_at(at: vector, target: vector)
+	local z = -unit(target - at)
+	local up = if math.abs(z.y) > f32(0.99) then vector.create(1, 0, 0) else vector.create(0, 1, 0)
+	local x = unit(vector.cross(unit(up - z * vector.dot(up, z)), z))
+	return by_axes(at, x, vector.cross(z, x), z)
+end
+local TURNS = { X = { rot_x }, Y = { rot_y }, Z = { rot_z } }
+-- The turns about x, y and z, one after another in the order named.
+local function by_angles(order: string, rx: number, ry: number, rz: number)
+	local by = { X = rx, Y = ry, Z = rz }
+	local a, b, c = string.sub(order, 1, 1), string.sub(order, 2, 2), string.sub(order, 3, 3)
+	return mat_mul(mat_mul({ TURNS[a][1](by[a]) }, { TURNS[b][1](by[b]) }), { TURNS[c][1](by[c]) })
+end
+-- The other way round: the angles about x, y and z that make this rotation
+-- in that order. Turned a quarter about the middle axis, the first says it all.
+local ROW = { X = 1, Y = 2, Z = 3 }
+local function angles_of(m, order: string): (number, number, number)
+	local i, j, k = ROW[string.sub(order, 1, 1)], ROW[string.sub(order, 2, 2)], ROW[string.sub(order, 3, 3)]
+	local s = if (j - i) % 3 == 1 then 1 else -1
+	local function at(row, column)
+		return m[row * 3 - 3 + column]
+	end
+	local out = {}
+	local middle = s * at(i, k)
+	if middle >= 1 or middle <= -1 then
+		out[j] = if middle > 0 then f32(math.pi / 2) else -f32(math.pi / 2)
+		out[i] = atan2f(s * at(k, j), at(j, j))
+		out[k] = 0
+	else
+		out[j] = asinf(middle)
+		out[i] = atan2f(-s * at(j, k), at(k, k))
+		out[k] = atan2f(-s * at(i, j), at(i, i))
+	end
+	return out[1], out[2], out[3]
+end
+-- A quaternion { x, y, z, w } one long, and as a rotation, which makes it so.
+local function quat_unit(q: { number }): { number }
+	local n = sum(sum(times(q[1], q[1]), times(q[2], q[2])), sum(times(q[3], q[3]), times(q[4], q[4])))
+	local k = f32(1 / f32(math.sqrt(n)))
+	return { times(q[1], k), times(q[2], k), times(q[3], k), times(q[4], k) }
+end
+local function quat_mat(q: { number }): { number }
+	q = quat_unit(q)
+	local x, y, z, w = q[1], q[2], q[3], q[4]
+	local xx, yy, zz = times(x, x), times(y, y), times(z, z)
+	local xy, xz, yz = times(x, y), times(x, z), times(y, z)
+	local wx, wy, wz = times(x, w), times(y, w), times(z, w)
+	local function off(a, b)
+		return 2 * sum(a, b)
+	end
+	return {
+		sum(1, -off(yy, zz)), off(xy, -wz), off(xz, wy),
+		off(xy, wz), sum(1, -off(xx, zz)), off(yz, -wx),
+		off(xz, -wy), off(yz, wx), sum(1, -off(xx, yy)),
+	}
+end
+local function quat_of(m): { number }
+	local a, b, c = m[1], m[5], m[9]
+	local trace = sum(sum(a, b), c)
+	if trace > 0 then
+		local r = f32(math.sqrt(sum(trace, 1)))
+		local k = f32(0.5 / r)
+		return { times(sum(m[8], -m[6]), k), times(sum(m[3], -m[7]), k), times(sum(m[4], -m[2]), k), r / 2 }
+	end
+	local i = if a > b and a > c then 1 elseif b > c then 2 else 3
+	local j, k = i % 3 + 1, (i + 1) % 3 + 1
+	local function at(row, column)
+		return m[row * 3 - 3 + column]
+	end
+	local n = if i == 1
+		then sum(sum(sum(1, a), -b), -c)
+		elseif i == 2 then sum(sum(sum(1, b), -a), -c)
+		else sum(sum(sum(1, c), -a), -b)
+	local r = f32(math.sqrt(n))
+	local q = { 0, 0, 0, 0 }
+	q[i] = r / 2
+	r = f32(0.5 / r)
+	q[4] = times(sum(at(k, j), -at(j, k)), r)
+	q[j] = times(sum(at(j, i), at(i, j)), r)
+	q[k] = times(sum(at(k, i), at(i, k)), r)
+	return q
 end
 -- The angles Roblox shows as Orientation, in degrees to three places.
 local function orientation(c): vector
-	local rx = math.asin(math.clamp(-c[9], -1, 1))
-	local ry = math.atan2(c[6], c[12])
-	local rz = math.atan2(c[7], c[8])
+	local rx, ry, rz = angles_of(rot_of(c), "YXZ")
 	local function deg(r)
 		return math.round(math.deg(r) * 1000) / 1000 + 0
 	end
@@ -577,45 +961,59 @@ function CFrame.new(...)
 		return cf(a, b, c, 1, 0, 0, 0, 1, 0, 0, 0, 1)
 	elseif n == 7 then
 		local x, y, z, qx, qy, qz, qw = ...
-		local m = math.sqrt(qx * qx + qy * qy + qz * qz + qw * qw)
-		qx, qy, qz, qw = qx / m, qy / m, qz / m, qw / m
-		return cf(
-			x, y, z,
-			1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw),
-			2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw),
-			2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)
-		)
+		return from_mat(x, y, z, quat_mat({ f32(qx), f32(qy), f32(qz), f32(qw) }))
 	elseif n == 12 then
 		return cf(...)
 	end
 	error("Invalid number of arguments: " .. n, 2)
 end
 CFrame.identity = CFrame.new()
-function CFrame.Angles(rx, ry, rz)
-	return from_mat(0, 0, 0, angles_xyz(rx, ry, rz))
+function CFrame.Angles(rx: number, ry: number, rz: number)
+	return from_mat(0, 0, 0, by_angles("XYZ", rx, ry, rz))
 end
 CFrame.fromEulerAnglesXYZ = CFrame.Angles
-function CFrame.fromOrientation(rx, ry, rz)
-	return from_mat(0, 0, 0, angles_yxz(rx, ry, rz))
+function CFrame.fromOrientation(rx: number, ry: number, rz: number)
+	return from_mat(0, 0, 0, by_angles("YXZ", rx, ry, rz))
 end
 CFrame.fromEulerAnglesYXZ = CFrame.fromOrientation
-function CFrame.lookAt(at, target, up)
-	return look_at(at, target, up)
+function CFrame.fromEulerAngles(rx: number, ry: number, rz: number, order: any)
+	return from_mat(0, 0, 0, by_angles(if order then order.Name else "XYZ", rx, ry, rz))
+end
+function CFrame.lookAt(at: vector, target: vector, up: vector?)
+	return look_along(at, target - at, up)
+end
+function CFrame.lookAlong(at: vector, way: vector, up: vector?)
+	return look_along(at, way, up)
 end
 function CFrame.fromAxisAngle(axis: vector, t: number)
-	local u = vector.normalize(axis)
-	local c, s = math.cos(t), math.sin(t)
-	local k = 1 - c
+	local u = unit(axis)
+	local c, s = cosf(t), sinf(t)
+	local k = sum(1, -c)
+	local x, y, z = u.x, u.y, u.z
+	local xy, xz, yz = times(times(x, y), k), times(times(x, z), k), times(times(y, z), k)
+	local xs, ys, zs = times(x, s), times(y, s), times(z, s)
 	return cf(
 		0, 0, 0,
-		c + u.x * u.x * k, u.x * u.y * k - u.z * s, u.x * u.z * k + u.y * s,
-		u.y * u.x * k + u.z * s, c + u.y * u.y * k, u.y * u.z * k - u.x * s,
-		u.z * u.x * k - u.y * s, u.z * u.y * k + u.x * s, c + u.z * u.z * k
+		sum(times(times(x, x), k), c), xy - zs, xz + ys,
+		xy + zs, sum(times(times(y, y), k), c), yz - xs,
+		xz - ys, yz + xs, sum(times(times(z, z), k), c)
 	)
 end
 function CFrame.fromMatrix(p: vector, x: vector, y: vector, z: vector?)
-	local zz = z or vector.cross(x, y)
-	return cf(p.x, p.y, p.z, x.x, y.x, zz.x, x.y, y.y, zz.y, x.z, y.z, zz.z)
+	return by_axes(p, x, y, z or unit(vector.cross(x, y)))
+end
+function CFrame.fromRotationBetweenVectors(from: vector, to: vector)
+	local c = vector.dot(from, to)
+	local long = f32(math.sqrt(times(vector.dot(from, from), vector.dot(to, to))))
+	local v, w = vector.cross(from, to), sum(c, long)
+	if w < 1e-5 * long then
+		-- Half a turn, about an axis across the first.
+		v = if math.abs(from.x) > math.abs(from.y)
+			then vector.create(-from.z, 0, from.x)
+			else vector.create(0, -from.z, from.y)
+		w = 0
+	end
+	return from_mat(0, 0, 0, quat_mat(quat_unit({ v.x, v.y, v.z, w })))
 end
 setmetatable(CFrame, {
 	__index = function(_, k)
@@ -647,36 +1045,104 @@ local cf_methods = {
 	end),
 	PointToWorldSpace = each(apply),
 	PointToObjectSpace = each(function(c, v)
-		return apply(inverse(c), v)
+		return turn(inverse(c), v - create(c[1], c[2], c[3]))
 	end),
 	VectorToWorldSpace = each(turn),
 	VectorToObjectSpace = each(function(c, v)
 		return turn(inverse(c), v)
 	end),
 	ToOrientation = function(c)
-		return math.asin(math.clamp(-c[9], -1, 1)), math.atan2(c[6], c[12]), math.atan2(c[7], c[8])
+		return angles_of(rot_of(c), "YXZ")
 	end,
 	ToEulerAnglesXYZ = function(c)
-		return math.atan2(-c[9], c[12]), math.asin(math.clamp(c[6], -1, 1)), math.atan2(-c[5], c[4])
+		return angles_of(rot_of(c), "XYZ")
+	end,
+	ToEulerAngles = function(c, order: any)
+		return angles_of(rot_of(c), if order then order.Name else "XYZ")
+	end,
+	ToAxisAngle = function(c): (vector, number)
+		local a, b, d = c[4], c[8], c[12]
+		local angle = f32(math.acos(math.clamp(times(sum(sum(sum(a, b), d), -1), 0.5), -1, 1)))
+		if angle == 0 then
+			return vector.create(1, 0, 0), 0
+		elseif angle < f32(math.pi) then
+			return unit(vector.create(c[11] - c[9], c[6] - c[10], c[7] - c[5])), angle
+		end
+		-- Half a turn, whose axis the matrix says only twice over.
+		local function long(p, q, r)
+			return times(f32(math.sqrt(sum(sum(sum(p, -q), -r), 1))), 0.5)
+		end
+		if a >= b and a >= d then
+			local x = long(a, b, d)
+			local k = f32(0.5 / x)
+			return vector.create(x, k * c[5], k * c[6]), angle
+		elseif a < b and b >= d then
+			local y = long(b, a, d)
+			local k = f32(0.5 / y)
+			return vector.create(k * c[5], y, k * c[9]), angle
+		end
+		local z = long(d, a, b)
+		local k = f32(0.5 / z)
+		return vector.create(k * c[6], k * c[9], z), angle
+	end,
+	-- In 64 bits, unlike the rest.
+	AngleBetween = function(c, o): number
+		local dot = 0
+		for i = 4, 12 do
+			dot += c[i] * o[i]
+		end
+		return math.acos(math.clamp((dot - 1) / 2, -1, 1))
+	end,
+	FuzzyEq = function(c, o, eps: number?): boolean
+		local e = fuzzy(eps)
+		if not (near(c[1], o[1], e) and near(c[2], o[2], e) and near(c[3], o[3], e)) then
+			return false
+		end
+		local off = 0
+		for i = 4, 12 do
+			off += (c[i] - o[i]) ^ 2
+		end
+		return off <= 2 * e * e
+	end,
+	-- Its axes made one long and square to each other, x first.
+	Orthonormalize = function(c)
+		local x = unit(vector.create(c[4], c[7], c[10]))
+		local y, z = vector.create(c[5], c[8], c[11]), vector.create(c[6], c[9], c[12])
+		y = unit(y - x * vector.dot(x, y))
+		z = unit(z - (x * vector.dot(x, z) + y * vector.dot(y, z)))
+		return by_axes(vector.create(c[1], c[2], c[3]), x, y, z)
+	end,
+	-- Part of the way to another: the place straight, and the turn at one speed
+	-- the short way about, or straight too where the two are 2 degrees apart.
+	Lerp = function(a, b, t: number)
+		t = f32(t)
+		if t == 0 or t == 1 then
+			return if t == 0 then a else b
+		end
+		local p = vector.create(a[1], a[2], a[3])
+		p += (vector.create(b[1], b[2], b[3]) - p) * t
+		local from, to = quat_of(rot_of(a)), quat_of(rot_of(b))
+		local c = sum(
+			sum(times(from[1], to[1]), times(from[2], to[2])),
+			sum(times(from[3], to[3]), times(from[4], to[4]))
+		)
+		local side = if c < 0 then -1 else 1
+		c *= side
+		local fa, fb = sum(1, -t), t
+		if c < 0.9998104 then
+			local angle = acosf(c)
+			local k = f32(1 / f32(math.sqrt(sum(1, -times(c, c)))))
+			fa, fb = times(sinf(times(fa, angle)), k), times(sinf(times(t, angle)), k)
+		end
+		fb *= side
+		local q = {}
+		for i = 1, 4 do
+			q[i] = sum(times(from[i], fa), times(to[i], fb))
+		end
+		return from_mat(p.x, p.y, p.z, quat_mat(if c < 0.9998104 then q else quat_unit(q)))
 	end,
 }
--- Part of the way from one to another: the place straight, and the turn about
--- the one axis that takes the first to the second.
-function cf_methods.Lerp(a, b, t: number)
-	local p = vector.create(a[1], a[2], a[3])
-	p += (vector.create(b[1], b[2], b[3]) - p) * t
-	local d = mat_mul({ a[4], a[7], a[10], a[5], a[8], a[11], a[6], a[9], a[12] }, rot_of(b))
-	local axis = vector.create(d[8] - d[6], d[3] - d[7], d[4] - d[2])
-	local s, c = vector.magnitude(axis) / 2, (d[1] + d[5] + d[9] - 1) / 2
-	if s < 1e-6 then
-		if c < 0 then
-			gap("can't say which way `CFrame:Lerp` turns between two that face apart")
-		end
-		return from_mat(p.x, p.y, p.z, rot_of(if t < 0.5 then a else b))
-	end
-	local part = CFrame.fromAxisAngle(axis, math.atan2(s, c) * t)
-	return from_mat(p.x, p.y, p.z, mat_mul(rot_of(a), rot_of(part)))
-end
+cf_methods.components = cf_methods.GetComponents
 cf_methods.toWorldSpace = cf_methods.ToWorldSpace
 cf_methods.toObjectSpace = cf_methods.ToObjectSpace
 cf_methods.inverse = cf_methods.Inverse
@@ -2795,8 +3261,13 @@ S.time = function()
 	return frame * FRAME
 end
 S.Vector3 = Vector3
-S.rivet_lerp = function(from, to, t: number)
-	return if type(from) == "vector" then vector.lerp(from, to, t) else from:Lerp(to, t)
+S.vector_methods = vector_methods
+-- `v:Min(w)` in a module, where `v` may be a vector.
+S.rivet_method = function(v: any, name: string, ...): ...any
+	if type(v) == "vector" then
+		return vector_methods[name](v, ...)
+	end
+	return v[name](v, ...)
 end
 S.Vector2 = Vector2
 S.CFrame = CFrame
@@ -3052,7 +3523,7 @@ end
 -- What the players' sides are built on (`players.luau`).
 S.inside = {
 	FRAME = FRAME, NIL = NIL, server = server, rec = rec, own_sources = own_sources, methods = methods,
-	class_methods = class_methods,
+	class_methods = class_methods, driven = driven, physics_events = physics_events, ends = ends,
 	class = class, is_a = is_a, make = make, get = get, set = set, set_parent = set_parent, changed = changed,
 	event = event, fire = fire, signal = signal, in_game = in_game, new_game = new_game, gap = gap, fail = fail,
 	handle_of = handle_of, handle_meta = handle_meta, add_tag = add_tag, remove_tag = remove_tag,
