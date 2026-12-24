@@ -83,20 +83,9 @@
         "command": "rivet.play",
         "title": "Rivet: Play in Studio",
         "icon": "$(play)"
-      },
-      {
-        "command": "rivet.changes",
-        "title": "Rivet: Go to Where It Changes or Is Sent"
       }
     ],
     "menus": {
-      "editor/context": [
-        {
-          "command": "rivet.changes",
-          "when": "resourceLangId == rivet",
-          "group": "navigation@9"
-        }
-      ],
       "editor/title": [
         {
           "command": "rivet.play",

@@ -85,27 +85,6 @@ function showSides() {
   }
 }
 
-// Rivet: Go to Where It Changes. Each line that changes the state under the
-// cursor, or sends the remote there.
-async function goToChanges() {
-  const editor = vscode.window.activeTextEditor;
-  if (!client || !editor || editor.document.languageId !== "rivet") return;
-  const at = editor.selection.active;
-  const found = await client.sendRequest(
-    "rivet/changes",
-    client.code2ProtocolConverter.asTextDocumentPositionParams(editor.document, at),
-  );
-  const places = found.map((l) => client.protocol2CodeConverter.asLocation(l));
-  await vscode.commands.executeCommand(
-    "editor.action.goToLocations",
-    editor.document.uri,
-    at,
-    places,
-    "peek",
-    "Nothing changes or sends this.",
-  );
-}
-
 // The game a file is in: the nearest folder above it holding main.rivet.
 function gameOf(file) {
   let dir = path.dirname(file);
@@ -179,7 +158,6 @@ async function activate(context) {
     vscode.window.onDidChangeVisibleTextEditors(showSides),
     vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration("rivet.marks") && showSides()),
     vscode.workspace.onDidCloseTextDocument((d) => sides.delete(d.uri.toString())),
-    vscode.commands.registerCommand("rivet.changes", goToChanges),
     vscode.commands.registerCommand("rivet.restart", async () => {
       if (client) await client.stop();
       await start(context);
