@@ -1010,12 +1010,23 @@ local DateTime = setmetatable({
 	end,
 })
 
--- Random: the same numbers each run, though not Roblox's numbers.
+-- Random: the same numbers each run, though not Roblox's numbers. Park and
+-- Miller's: every product stays below 2^53, so none loses its last bits, and
+-- the 2,147,483,646 states make one circle.
 local RN = typed("Random")
 local Random
 local function next_state(r)
-	r.state = (r.state * 1103515245 + 12345) % 2147483648
-	return r.state / 2147483648
+	r.state = r.state * 48271 % 2147483647
+	return r.state / 2147483647
+end
+-- Where a seed starts, never at 0, which stays 0. Seeds side by side start
+-- far apart, as Roblox's do: 1, 2 and 3 as states would all begin near 0.
+local function first_state(seed)
+	local s = math.floor(seed) % 4294967296
+	for _ = 1, 3 do
+		s = (bit32.bxor(s, bit32.rshift(s, 15)) + 1013904223) * 48271 % 2147483647
+	end
+	return math.max(s, 1)
 end
 RN.__index = function(_, k)
 	local m = Random[k]
@@ -1026,7 +1037,7 @@ RN.__index = function(_, k)
 end
 Random = {
 	new = function(seed: number?)
-		return setmetatable({ state = math.floor(seed or S.luck or 1) % 2147483648 }, RN)
+		return setmetatable({ state = first_state(seed or S.luck or 1) }, RN)
 	end,
 	NextNumber = function(r, a, b)
 		local x = next_state(r)
@@ -2055,6 +2066,12 @@ function methods.WaitForChild(i, name: string, timeout: number?)
 		local k = methods.FindFirstChild(i, name)
 		if k then
 			return k
+		end
+		-- A story has no server: what its screen would send one is heard by nobody.
+		if S.device ~= nil and (name == "RivetRemotes" or rec[i].props.Name == "RivetRemotes") then
+			local made = make(if name == "RivetRemotes" then "Folder" else "RemoteEvent", i, true)
+			rec[made].props.Name = name
+			return made
 		end
 		local waited = (frame - started) * FRAME
 		if timeout ~= nil and waited >= timeout then
@@ -3250,10 +3267,11 @@ S.story_player = function()
 		"MouseEnter", "MouseLeave", "MouseMoved", "MouseButton1Click", "MouseButton1Down", "MouseButton1Up", "MouseButton2Click",
 		"InputBegan", "InputChanged", "InputEnded", "SelectionGained", "SelectionLost", "SelectionChanged", "Focused", "FocusLost", "DragStart",
 		"DragContinue", "DragEnd", "TouchTap", "TouchSwipe", "TouchLongPress", "TouchPan", "MouseWheelForward", "MouseWheelBackward",
-		"LastInputTypeChanged", "PreRender", "RenderStepped", "ReturnPressedFromOnScreenKeyboard", "Pressed", "Released", "StateChanged",
+		"LastInputTypeChanged", "OnClientEvent", "PreRender", "RenderStepped", "ReturnPressedFromOnScreenKeyboard", "Pressed", "Released", "StateChanged",
 	} do
 		server.driven[name] = true
 	end
+	methods.FireServer = function() end
 	local player = make("Player", nil, true)
 	rec[player].props.Name = "You"
 	rec[player].props.DisplayName = "You"
@@ -3278,6 +3296,34 @@ S.story_player = function()
 	gui.ReducedMotionEnabled, gui.PreferredTransparency = false, 1
 	gui.TopbarInset = Rect.new(device.insets[1] + shown.buttons, device.insets[2], device.w - device.insets[3], device.insets[2] + shown.top)
 	return player
+end
+-- Presses every button of a story's screen as its device's player would: the mouse goes over it first, and a gamepad
+-- picks it. What stops says which button did it.
+S.story_pressed = function(root)
+	local device = shown.devices[S.device or "computer"]
+	local gui = methods.GetService(game, "GuiService")
+	for _, x in methods.GetDescendants(root) do
+		local r = rec[x]
+		if is_a(r.class, "GuiButton") and x.Visible and x.Active and x.Interactable and methods.IsDescendantOf(x, root) then
+			print(`--rivet-press--\n{if is_a(r.class, "TextButton") and x.Text ~= "" then x.Text else x.Name}`)
+			local at = x.AbsolutePosition + x.AbsoluteSize / 2
+			if device.input == "Gamepad" then
+				set(gui, rec[gui], "SelectedObject", x)
+				fire(x, "SelectionGained")
+			elseif device.input == "KeyboardAndMouse" then
+				fire(x, "MouseEnter", at.X, at.Y)
+			end
+			S.task.wait()
+			fire(x, "Activated", nil, 1)
+			S.task.wait()
+			if device.input == "Gamepad" then
+				fire(x, "SelectionLost")
+			elseif device.input == "KeyboardAndMouse" then
+				fire(x, "MouseLeave", at.X, at.Y)
+			end
+			S.task.wait()
+		end
+	end
 end
 -- What a story's screen looks like on its device and what is wrong with it, twice: as it is, and with Roblox's largest
 -- text and words 40% longer.
@@ -3321,6 +3367,7 @@ S.story_shown = function(root)
 			print(`picture\t{shown.draw(at, device, found, others)}`)
 		end
 	end
+	S.story_pressed(root)
 end
 S.Instance = Instance
 S.workspace = workspace

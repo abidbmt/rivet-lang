@@ -1,6 +1,7 @@
 use map.{ACROSS, HEIGHT, all_blocks}
 use ground.{CELL}
 use look.{GRASS, ROCK, BELT, machine_color, machine_height}
+use sides.{Side}
 use plant.{Plant, SIZE}
 
 -- The ground and what stands on it. Each client makes its own: the server needs no parts, and Roblox streams
@@ -29,7 +30,7 @@ client {
         box("Rock", corner + size / 2, size, ROCK)
     }
 
-    for side in 1..2 {
+    for side in Side.cases {
         let plant = Plant.of(side, ACROSS)
 
         for works in plant.factory.works {
@@ -38,9 +39,8 @@ client {
             box(works.kind.name(), at + Vector3(0, height / 2, 0), Vector3(SIZE * CELL - 1, height, SIZE * CELL - 1), machine_color(works.kind))
 
             if works.kind == .Gun {
-                let ahead = if side == 1 { 9 } else { -9 }
-                let barrel = box("Barrel", at + Vector3(ahead, 6, 0), Vector3(16, 2, 2), machine_color(.Gun))
-                barrel.CFrame = CFrame(barrel.Position) * CFrame.Angles(0, 0, if side == 1 { 0.45 } else { -0.45 })
+                let barrel = box("Barrel", at + Vector3(side.ahead() * 9, 6, 0), Vector3(16, 2, 2), machine_color(.Gun))
+                barrel.CFrame = CFrame(barrel.Position) * CFrame.Angles(0, 0, side.ahead() * 0.45)
             }
         }
 
