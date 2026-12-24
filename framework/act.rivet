@@ -1470,7 +1470,9 @@ pub struct Host[N, O, K, H, E] {
         for thing in self.at.all {
             let track = thing.track
             let near = differs(thing.near, track.near) != nil
-            let own = differs(thing.own_part, track.own) != nil
+
+            -- Of what no player leads nobody is told it.
+            let own = thing.player != nil and differs(thing.own_part, track.own) != nil
             let hands = not holds(thing.presses, track.held)
 
             if near {
@@ -1500,6 +1502,8 @@ pub struct Host[N, O, K, H, E] {
             if own {
                 wind(thing.own_part, self.clock, tick)
                 track.own = copy_if(thing.own_part)
+            } else if thing.player == nil {
+                wind(thing.own_part, self.clock, tick)
             }
 
             if hands {

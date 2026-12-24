@@ -15,6 +15,7 @@ pub struct Own {
     left: int = 3
     tired: number = 0
     blows: Later[int] = Later()
+    rest: Since = Since()
 }
 
 pub struct Kept {
@@ -852,6 +853,15 @@ fn thrown(late: bool) -> Act {
     }
 
     act
+}
+
+test("a new `Since` in the own part of what no player leads runs too") {
+    let r = rig(await join("Ana"))
+    let one = r.server.add()
+    r.run(10)
+    one.own().rest = Since()
+    r.run(61)
+    expect(one.own().rest.steps() == 60)
 }
 
 test("what is built on a host hears of every step and every event") {
