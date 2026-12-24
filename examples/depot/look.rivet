@@ -1,3 +1,4 @@
+use sides.{Side}
 use units.{Kind}
 use factory.{Item, Machine}
 
@@ -12,8 +13,8 @@ pub let CAN = Color3.fromRGB(130, 220, 140)
 pub let CANNOT = Color3.fromRGB(230, 80, 70)
 pub let AIM = Color3.fromRGB(240, 150, 60)
 
-pub fn side_color(side: int) -> Color3 {
-    if side == 1 { Color3.fromRGB(84, 122, 168) } else { Color3.fromRGB(168, 88, 76) }
+pub fn side_color(side: Side) -> Color3 {
+    if side == .West { Color3.fromRGB(84, 122, 168) } else { Color3.fromRGB(168, 88, 76) }
 }
 
 -- Long from back to front along x, the way a unit faces.
@@ -25,19 +26,26 @@ fn size_of(kind: Kind) -> Vector3 {
     }
 }
 
-pub client fn body_of(kind: Kind, side: int, into: Folder) -> Part {
+-- A part that is only there to be seen: nothing touches it, and it throws no shadow.
+pub client fn drawn(name: string, size: Vector3, color: Color3, into: Instance, material: Enum.Material = .SmoothPlastic) -> Part {
     Part(
-        Name: "Unit",
-        Size: size_of(kind),
-        Color: side_color(side),
-        Material: .SmoothPlastic,
+        Name: name,
+        Size: size,
+        Color: color,
+        Material: material,
         Anchored: true,
         CanCollide: false,
         CanQuery: false,
         CanTouch: false,
-        CastShadow: kind == .Car,
+        CastShadow: false,
         Parent: into,
     )
+}
+
+pub client fn body_of(kind: Kind, side: Side, into: Folder) -> Part {
+    let body = drawn("Unit", size_of(kind), side_color(side), into)
+    body.CastShadow = kind == .Car
+    body
 }
 
 pub fn item_color(item: Item) -> Color3 {

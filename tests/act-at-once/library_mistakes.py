@@ -98,6 +98,7 @@ MISTAKES = [
     ('cars are drawn later than told','        if self.view > self.server_now.at + 2 {','        if false {'),
     ('what the server did before her side comes twice','loose: true, claimed: true','loose: tick > self.at.tick, claimed: true'),
     ('taken back, and never there again','            if told.undone {\n                self.play(what)\n            }\n',''),
+    ('told again from before a jump of the clock','if math.abs(told.tick - tick) <= math.abs(told.was - tick) {','if true {'),
     ('a press waits for its step','        if due == 0 and self.left >= 0 and self.has_new_press() {','        if false {'),
     ('a step more for each press','            due = 1\n            self.left -= 1\n','            due = 1\n'),
     ('an early step is a jump','                    here = from\n','                    here = here\n'),

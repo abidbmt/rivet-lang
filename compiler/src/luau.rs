@@ -1621,7 +1621,7 @@ fn write_with(
         .inputs
         .iter()
         .any(|d| program.structs[d.sid as usize].input == Some(Side::Server));
-    if (!remotes.is_empty() || heard) && !testing && !story {
+    if (!remotes.is_empty() || heard) && !testing {
         w.note_unsent();
         w.fuses = w.plan_fuses(&remotes);
         w.hears = w.plan_hears(&remotes);
@@ -4277,12 +4277,7 @@ impl Writer<'_> {
         let vr = defs
             .iter()
             .any(|d| d.actions.iter().any(|a| a.vr.is_some()));
-        // A story's screen has its buttons, and no server hears them.
-        let posed = if self.story {
-            Vec::new()
-        } else {
-            self.pose_structs()
-        };
+        let posed = self.pose_structs();
         self.lines(&crate::runtime::input_client(vr, !posed.is_empty()));
         let aims = |d: &InputDef| d.actions.iter().any(|a| a.kind == ActionKind::Aim);
         if defs.iter().any(aims) {
@@ -4295,7 +4290,7 @@ impl Writer<'_> {
         for d in &defs {
             let def = &self.p.structs[d.sid as usize];
             let name = def.name.clone();
-            let server = def.input == Some(Side::Server) && !self.story;
+            let server = def.input == Some(Side::Server);
             let sends_poses = posed.contains(&name);
             // Its heads and hands first, so a press sends where they are.
             if poses(d) {

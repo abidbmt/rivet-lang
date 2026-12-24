@@ -1,0 +1,33 @@
+-- The two sides, and what each of them has one of.
+
+pub enum Side {
+    West
+    East
+
+    fn other(self) -> Side {
+        if self == .West { .East } else { .West }
+    }
+
+    -- Which way along x the other side lies.
+    fn ahead(self) -> int {
+        if self == .West { 1 } else { -1 }
+    }
+
+    -- What it adds to a number that says which sides know a thing: 0 for none, 3 for both.
+    fn bit(self) -> int {
+        if self == .West { 1 } else { 2 }
+    }
+
+    fn is_in(self, known: int) -> bool {
+        known // self.bit() % 2 == 1
+    }
+}
+
+pub struct Both[T] {
+    west: T
+    east: T
+
+    fn of(self, side: Side) -> T {
+        if side == .West { self.west } else { self.east }
+    }
+}

@@ -1029,25 +1029,44 @@ fn shown(name: &str, on: &[String]) -> Shown {
     all
 }
 
-/// Why a story that gave no screen gave none, from what it printed.
+/// Why a story that gave no screen gave none, from what it printed, or which
+/// of its buttons stopped as it was pressed.
 fn why_not(printed: &str) -> String {
-    match printed.rsplit_once("--rivet-gap--\n") {
-        Some((_, gap)) => {
-            let mut lines = gap.lines();
-            let what = lines.next().unwrap_or("");
-            let at = lines
+    let pressed = printed
+        .split_once("--rivet-press--\n")
+        .map(|(_, rest)| {
+            let before = rest
+                .split("--rivet-stop--\n")
                 .next()
-                .map(|a| format!(", at {a}"))
-                .unwrap_or_default();
-            format!("the stand-in server {what}{at}")
-        }
-        None => match printed.split_once("--rivet-stop--\n") {
-            Some((_, stop)) => {
-                format!("it stopped: {}", stop.lines().next().unwrap_or("").trim())
+                .unwrap_or(rest)
+                .split("--rivet-gap--\n")
+                .next()
+                .unwrap_or(rest);
+            let last = before.rsplit("--rivet-press--\n").next().unwrap_or("");
+            format!(
+                "as \"{}\" was pressed, ",
+                last.lines().next().unwrap_or("").trim()
+            )
+        })
+        .unwrap_or_default();
+    pressed
+        + &match printed.rsplit_once("--rivet-gap--\n") {
+            Some((_, gap)) => {
+                let mut lines = gap.lines();
+                let what = lines.next().unwrap_or("");
+                let at = lines
+                    .next()
+                    .map(|a| format!(", at {a}"))
+                    .unwrap_or_default();
+                format!("the stand-in server {what}{at}")
             }
-            None => "it stopped before it gave its screen".to_string(),
-        },
-    }
+            None => match printed.split_once("--rivet-stop--\n") {
+                Some((_, stop)) => {
+                    format!("it stopped: {}", stop.lines().next().unwrap_or("").trim())
+                }
+                None => "it stopped before it gave its screen".to_string(),
+            },
+        }
 }
 
 impl Shown {
