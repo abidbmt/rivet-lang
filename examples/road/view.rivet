@@ -36,6 +36,7 @@ let INTO = 1 / 0.55 / RATE
 let BACK = 1 / 0.2 / RATE
 
 pub client var behind = false
+client var lost = false
 
 -- As a share of the picture from its middle: where the gunner wants the gun, or from behind, where the gun points. `nil`
 -- when it is there, or for the others.
@@ -184,10 +185,22 @@ client fn settle(man: Man) {
     sat = man.seat
 }
 
+-- A car that is lost he sees from outside, so that he knows what became of it. In the next one he sits as before.
+client fn see_loss() {
+    let gone = if let (found, _, _) = mine() { found.car.lost } else { false }
+
+    if gone != lost {
+        lost = gone
+        behind = gone
+        zoom = 0
+    }
+}
+
 pub client fn look(dt: number) {
     let my_mover = me() ?? return
     let man = man_of(screen.near(my_mover)) ?? return
     settle(man)
+    see_loss()
     let aims = aimed() != nil
 
     -- From the sight, the gun has to come along before he can look further on.
