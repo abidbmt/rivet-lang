@@ -7,10 +7,11 @@ use clouds.{show_clouds}
 use chase.{Eased, carried, flown_on}
 use dials.{Seen, Shown, build_dials, show_dark, show_dials, show_news, show_sight}
 use flight.{Body, Stick, axes}
+use hints.{Hint, Hints, Stands, next, words}
 use pilot.{Grey, Helper, fly_to, grey_pilot}
 use gun.{REACH, sight}
-use plane.{Near, Said, begin, rules}
-use sense.{Wake, dark, felt, leave, tremble}
+use plane.{Near, Said, begin, put, rules, start}
+use sense.{Wake, dark, eased, felt, leave, tremble}
 use screens.{show_screens}
 use voice.{too_low, too_slow}
 use world.{build_world, drawn_at, move_world, place_of, show_air}
@@ -91,9 +92,12 @@ client input struct Keys {
 
     @keys(.M, .DPadLeft, touch: nil)
     way: bool
+
+    @keys(.H, .DPadRight, touch: "Keys")
+    help: bool
 }
 
--- What to press. The way to the other player is told only while there is one.
+-- Every key, for who asks. The way to the other player is told only while there is one.
 fn help_text(mouse: bool, grips: bool, friends: int) -> string {
     if mouse {
         let meet = if friends > 0 { "   T: to the other player" } else { "" }
@@ -143,6 +147,13 @@ client var hit_at = -1.0
 client var struck_at = -10.0
 client var news = ""
 client var news_until = 0.0
+
+-- What to say to a newcomer, for how long the other wasn't on the screen, and whether all keys are shown.
+client let hints = Hints()
+client var unseen = 0.0
+client var under = false
+client var flown = 0.0
+client var all_keys = false
 client let others: [int: Jet] = [:]
 client let eases: [int: Eased] = [:]
 client var mine: Jet? = nil
@@ -243,11 +254,12 @@ client fn hold(tick: int) {
         helper = Helper()
     } else {
         fly_to(plane.near, aim, stick, helper)
+        stick.pitch = eased(plane.near.pilot, stick.pitch)
     }
 
     -- A held key takes the stick, and the circle comes along with the nose.
     if push.Magnitude > 0.1 or keys.Magnitude > 0.15 {
-        stick.pitch = -keys.Y
+        stick.pitch = eased(plane.near.pilot, -keys.Y)
         stick.roll = keys.X
         aim = back * -1
         helper = Helper()
@@ -323,6 +335,21 @@ client fn hears(said: Said) {
             }
         }
     }
+}
+
+-- The way to look for one who is `there`, both seen from the seat: no lower than the canopy's sill, or one would see
+-- the floor. In front the panel is in the way, and at the sides one looks down farther.
+client fn over_sill(there: Vector3) -> Vector3 {
+    let side = math.abs(there.X) / math.max(Vector2(there.X, there.Z).Magnitude, 0.01)
+    let lowest = -math.sin(math.rad(8 + 24 * side))
+
+    if there.Y >= lowest {
+        return there
+    }
+
+    let flat = Vector3(there.X, 0, there.Z)
+    let level = if flat.Magnitude > 0.05 { flat.Unit } else { Vector3(0, 0, -1) }
+    level * math.sqrt(1 - lowest * lowest) + Vector3(0, lowest, 0)
 }
 
 client fn wave(at: number) -> number {
@@ -423,13 +450,16 @@ client fn draw(dt: number) {
         let there: Vector3 = at.VectorToObjectSpace(to)
         let hidden = there.Z > math.cos(math.rad(40))
         behind_for = if hidden { behind_for + dt } else { 0 }
+        under = inside_view and there.Y < over_sill(there).Y - 0.12
+        let (_, sees) = camera.WorldToViewportPoint(camera.CFrame.Position + to * 100)
+        unseen = if sees { 0 } else { unseen + dt }
 
         if behind_for > 1 {
             looks = false
         }
 
         if looks and not hidden {
-            want = CFrame.lookAt(Vector3.zero, there, Vector3.yAxis)
+            want = CFrame.lookAt(Vector3.zero, if inside_view { over_sill(there) } else { there }, Vector3.yAxis)
         } else if looks {
             want = lean
         }
@@ -479,7 +509,6 @@ client fn draw(dt: number) {
     tone.Saturation = -rim * 0.9
     show_dark(rim, middle)
     listen(felt_now, at, heard, inside_view, dt)
-    let help = help_text(by_mouse, grips, friends)
 
     -- The goal stands there until one steers, and then for some seconds more.
     if not steers {
@@ -487,7 +516,7 @@ client fn draw(dt: number) {
         news_until = os.clock() + 6
     }
 
-    show_news(if os.clock() < news_until { news } else { "" })
+    flown = if steers { flown + dt } else { 0 }
     var points: Vector3? = nil
     var its: Vector3? = nil
     var beside = 0.0
@@ -502,15 +531,16 @@ client fn draw(dt: number) {
     }
 
     -- Until somebody's first hit: what the ring is.
-    if points != nil and hit_at < 0 and steers and os.clock() >= news_until {
-        show_news("Point the nose at the ring and shoot")
-    }
+    let ring_says = if points != nil and hit_at < 0 { "Point the nose at the ring and shoot" } else { "" }
+    let warning = if near.gun.falls > 0 { "SHOT DOWN" } else if near.pilot.out > 0 { "YOU FAINTED: too hard a pull for too long" } else if near.pilot.tired > 0.4 and load > 5 { "EASE OFF: {math.round(load)} g" } else { "" }
+    show_news(if os.clock() < news_until { news } else { ring_says }, warning)
 
     show_sight(camera, points, its, beside, near.gun, os.clock() - hit_at)
 
     -- The numbers lie on the glass while one looks through it, and in the helmet when one looks elsewhere.
     let through = camera.CFrame.LookVector.Angle(at.LookVector) < math.rad(26)
     let shown_on = if not inside_view { Shown.Outside } else if through { Shown.Glass } else { Shown.Helmet }
+    let help = if all_keys { help_text(by_mouse, grips, friends) } else { hint_of(near, body, target, range, at, dt) }
     show_dials(shown_on, camera, body, near.inside, throttle, if by_mouse and not grips { aim } else { nil }, if by_mouse and grips { grip } else { nil }, seen, help, dt)
 
     drawn_tick = screen.at.tick
@@ -536,6 +566,45 @@ client fn draw(dt: number) {
         since = 0
         began = os.clock()
     }
+}
+
+-- The line for a newcomer, if one is of use now. What they have done is told no more.
+client fn hint_of(near: Near, body: Body, target: Body?, range: number, at: CFrame, dt: number) -> string {
+    if near.gun.falls > 0 or near.pilot.out > 0 {
+        return ""
+    }
+
+    let push = Keys.power.GetState()
+    let their = target ?? body
+    let way = their.at - body.at
+
+    let stands = Stands(
+        steers: steers,
+        mouse: by_mouse,
+        range: range,
+        faster: body.speed.Magnitude - their.speed.Magnitude,
+        off: if way.Magnitude > 1 { math.deg(at.LookVector.Angle(way)) } else { 0 },
+        unseen: unseen,
+        below: under and looks,
+        throttle: throttle,
+        rounds: near.gun.left,
+        flown: flown,
+    )
+
+    let now = hints.now
+
+    if push > 0 and now == .Faster or push < 0 and now == .Slower or near.stick.brake and now == .Brake {
+        hints.done.add(now!)
+    }
+
+    for (did, hint) in [(looks, Hint.Look), (grips, .Grip), (not inside_view, .Outside), (nearer > 0.5, .Nearer)] {
+        if did {
+            hints.done.add(hint)
+        }
+    }
+
+    let hint = next(hints, stands, dt)
+    if let hint = hint { "{words(hint, by_mouse)}        {if by_mouse { "H" } else { "D-pad right" }}: all keys" } else { "" }
 }
 
 client {
@@ -580,6 +649,10 @@ client {
         grips = not grips
         grip = Vector2.zero
         helper = Helper()
+    }
+
+    on Keys.help.Pressed {
+        all_keys = not all_keys
     }
 
     on Keys.chase.Pressed {
@@ -668,11 +741,12 @@ test("the gun brings down who flies before it, who starts anew, whole") {
     await task.wait(1)
     let prey = sky.of(ana)[1]
 
-    -- The grey one shoots here, since the server holds its hands. Ana flies level, 400 m before its nose.
+    -- The grey one shoots here, since the server holds its hands. Ana flies level, 250 m before its nose.
     let hunter = grey
+    put(hunter.near, start())
     let (_, _, back) = axes(hunter.near.body)
     prey.near.body = hunter.near.body.copy()
-    prey.near.body.at -= back * studs(400)
+    prey.near.body.at -= back * studs(250)
     hunter.hands.fire = true
     await task.wait(2.5)
     hunter.hands.fire = false

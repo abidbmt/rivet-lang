@@ -97,7 +97,8 @@ pub fn begin(plane: Aircraft, all: [Aircraft], meet: bool) {
     put(plane.near, if let ahead = leader { ahead_of(ahead.near.body, -400, side) } else { start() })
     let grey = leader ?? return
 
-    -- Nobody else hunts it: it too starts anew, level and as fast, so it is there to follow.
+    -- Nobody else hunts it: it too starts anew, level and as fast, so it is there to follow. A little to the side: one
+    -- has to steer to hit it.
     if grey.player == nil {
         for other in all {
             if other.id != plane.id and other.hands.steers and (other.near.body.at - grey.near.body.at).Magnitude < studs(2500) {
@@ -105,7 +106,7 @@ pub fn begin(plane: Aircraft, all: [Aircraft], meet: bool) {
             }
         }
 
-        put(grey.near, ahead_of(plane.near.body, 430, 0))
+        put(grey.near, ahead_of(plane.near.body, 430, 100))
     }
 }
 

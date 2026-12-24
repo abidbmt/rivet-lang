@@ -16,6 +16,7 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [gun.rivet](gun.rivet) | The gun: how a round flies, whom it meets, and where to point for that |
 | [tracers.rivet](tracers.rivet) | The rounds as one sees them, the flash, and the smoke of who was hit |
 | [sense.rivet](sense.rivet) | What the pilot feels: the trembling wing, a long pull, another's wake |
+| [hints.rivet](hints.rivet) | What a newcomer is told, one line at a time, when it is of use |
 | [chase.rivet](chase.rivet) | Another's aircraft, flown on to this moment |
 | [main.rivet](main.rivet) | The keys, the camera, and each frame |
 | [dials.rivet](dials.rivet) | The green lines and numbers on the glass, and the frames round the others |
@@ -38,12 +39,15 @@ Move the mouse, and the aircraft flies to the white circle: the farther it is fr
 
 The grey one flies wide turns before somebody new until they steer. Then it turns, and comes back when it gets too far from everybody. Within 1,500 m of it a ring shows where to point the nose, and is red when the gun would hit. Each time the grey one was brought down, the next turns harder and changes its mind sooner.
 
+H shows every key. Until then one line at a time says what is of use just now, and never again once it was done.
+
 ## What it tells the pilot
 
 | What | When | From |
 |---|---|---|
 | The aircraft trembles | from 6° between wing and air, plain at 15°, and more to 36° | NASA TP-1538, figure 67 |
 | The sight goes, the rim first | over 5 g: black after 43 s at 7 g, 20 s at 8 g, 10 s at 9 g | NASA TP-1538, appendix C |
+| The pilot eases off by themselves, to 5 g | when the rim is a third dark, for who flies to the circle or by the keys; who holds the stick itself, by M or a gamepad, is only warned | ours |
 | The pilot faints | 15% longer than that | [FAA AC 91-61](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC%2091-61.pdf): 4.7 g for the sight, 5.4 for the mind |
 | The air moves | always a little, and on a tenth of the way ten times as much | [NASA TM-4511](https://ntrs.nasa.gov/citations/19940010351), table 2-79b, light and moderate |
 | Another's wake shakes | within some 10 m of where it flew in the last 20 s | a pair of rolls as in [NASA 20140003974](https://ntrs.nasa.gov/citations/20140003974) |

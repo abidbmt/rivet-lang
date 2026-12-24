@@ -131,7 +131,6 @@ pub client fn build_dials() {
     cross.Rotation = 45
     cross.Parent = screen
     words("gun", UDim2(0.5, 0, 1, -84), .Center, 24).Parent = screen
-    words("news", UDim2(0.5, 0, 0.16, 0), .Center, 34).Parent = screen
 
     words("speed", UDim2(0.5, -300, 0.5, -6), .Right, 40).Parent = screen
     words("left", UDim2(0.5, -300, 0.5, 38), .Right, 24).Parent = screen
@@ -139,12 +138,18 @@ pub client fn build_dials() {
     words("right", UDim2(0.5, 300, 0.5, 38), .Left, 24).Parent = screen
     words("ahead", UDim2(), .Center, 20).Parent = screen
     words("power", UDim2(0.5, -300, 0.5, 72), .Right, 24).Parent = screen
-    let help = words("help", UDim2(0.5, 0, 1, -36), .Center, 20)
-    help.Size = UDim2(0, 0, 0, 50)
-    help.TextColor3 = Color3.fromRGB(230, 230, 230)
-    help.Parent = screen
+    let help = words("help", UDim2(0.5, 0, 1, -40), .Center, 26)
+    help.TextColor3 = Color3.fromRGB(240, 240, 240)
     dials.screen = screen
     build_dark(gui)
+
+    -- What one has to read stays readable, however dark it gets.
+    let over = ScreenGui(Name: "Over", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 6, Parent: gui)
+    help.Parent = over
+    words("news", UDim2(0.5, 0, 0.16, 0), .Center, 34).Parent = over
+    let warning = words("warning", UDim2(0.5, 0, 0.3, 0), .Center, 40)
+    warning.TextColor3 = RED
+    warning.Parent = over
 }
 
 -- The sight that goes: black from each side to the middle, over all else.
@@ -398,6 +403,11 @@ pub client fn show_dials(on_what: Shown, camera: Camera, body: Body, inside: Ins
 
     say("help", help)
 
+    if let label = dials.words["help"] {
+        label.Visible = help != ""
+        label.Size = UDim2(0, 0, 0, if string.find(help, "\n") != nil { 60 } else { 34 })
+    }
+
     for name in ["speed", "left", "height", "right", "power"] {
         if let label = dials.words[name] {
             label.Visible = outside or on_what == .Helmet and name != "right" and name != "power"
@@ -405,12 +415,14 @@ pub client fn show_dials(on_what: Shown, camera: Camera, body: Body, inside: Ins
     }
 }
 
--- What is written large above the middle.
-pub client fn show_news(text: string) {
-    say("news", text)
+-- What is written large above the middle, and what has to change at once, in red.
+pub client fn show_news(news: string, warning: string) {
+    for (name, text) in [("news", news), ("warning", warning)] {
+        say(name, text)
 
-    if let label = dials.words["news"] {
-        label.Visible = text != ""
+        if let label = dials.words[name] {
+            label.Visible = text != ""
+        }
     }
 }
 
