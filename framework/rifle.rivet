@@ -686,14 +686,18 @@ pub fn carried[G: Walls](
     let tip = Vector3(walks.Dot(right_of(body.yaw)), walks.Dot(ahead_of(body.yaw)), 0)
     hold.lean = settled(was.lean, 10, 0.7, tip, dt)
     hold.jar = settled(was.jar, 24, 0.55, Vector3.zero, dt)
-    hold.tip = settled(was.tip, 16, 0.58, Vector3(body.lean, 0, 0), dt)
+
+    let aim = math.clamp(was.carry.at.X, 0, 1)
+
+    -- Nobody holds a lean quite still, but behind the sight they do.
+    let wavers = 1 + (0.035 * math.sin(was.drift * 2.3) + 0.03 * math.sin(was.drift * 3.7 + 1)) * (1 - aim) * aiming.weight
+    hold.tip = settled(was.tip, 16, 0.5, Vector3(body.lean * wavers, 0, 0), dt)
     let (bow, head) = moved_by(hold, body, arms, how)
     hold.bow = settled(was.bow, 15, 0.7, bow, dt)
     let runs = eased((hold.lean.at.Magnitude - 1.05) / 0.5) * how.gun.one_handed
     let single = if climbing { 1 } else { runs * math.clamp(hold.raise.at.Y, 0, 1) }
-    hold.single = settled(was.single, if climbing { 22 } else { 11 }, 0.75, Vector3(single * aiming.weight, 0, 0), dt)
+    hold.single = settled(was.single, if climbing { 45 } else { 11 }, 0.75, Vector3(single * aiming.weight, 0, 0), dt)
     hold.head = settled(was.head, 13, 0.6, head, dt)
-    let aim = math.clamp(was.carry.at.X, 0, 1)
     hold.kick = settled(was.kick, math.lerp(40, 60, aim), math.lerp(0.55, 0.72, aim), Vector3.zero, dt)
     hold.climb = settled(hold.climb, shooting.climb_back, 1, Vector3.zero, dt)
     hold.hang = settled(was.hang, 11, math.lerp(0.48, 0.7, aim), hangs(hold, body), dt)
@@ -735,7 +739,11 @@ fn moved_by(hold: Hold, body: Walker, arms: Arms, how: Handling) -> (Vector3, Ve
         _ => Vector3.zero
     }
 
-    (Vector3.zero, (hands + head_in_run(body.stride * TAU) * runs) * weight)
+    -- And it is never quite still: it breathes, and in a lean the neck works to hold it.
+    let t = hold.drift
+    let breathes = Vector3(0.14 * math.sin(hold.breath + 0.3), 0.1 * math.sin(t * 0.61), 0.12 * math.sin(t * 0.83))
+    let leans = Vector3(0.3 * math.sin(t * 1.9), 0.25 * math.sin(t * 1.3 + 2), 0.7 * math.sin(t * 2.3 + 1)) * math.abs(hold.tip.at.X)
+    (Vector3.zero, (hands + head_in_run(body.stride * TAU) * runs + breathes + leans) * weight)
 }
 
 -- What the head does by itself, for the camera alone: `camera.CFrame = eye * head_of(hold)`. It turns on the neck, and
@@ -757,12 +765,12 @@ pub struct FreeHand {
 -- Beside the chest in a run, and on the wall while its owner climbs. For an eye there; `Hand.hold_up` takes it.
 pub fn free_hand(eye: CFrame, body: Walker, hold: Hold, how: Handling) -> FreeHand {
     -- It lets go as the gun goes down, and comes back with it.
-    let by = eased((hold.single.at.X - 0.15) / 0.7)
+    let by = eased((math.min(hold.single.at.X, hold.carry.at.Y) - 0.15) / 0.7)
     let side = eye * pumped(body.stride * TAU)
-    let climb = body.climb ?? return FreeHand(at: side, by: by)
+    let climb = body.climb ?? return FreeHand(at: side, by: by, open: 0.16 + 0.16 * math.sin(body.stride * TAU + 1.2))
     let holds = on_wall(climb.share(how.walking)) * how.aiming.weight
     let ahead = ahead_of(body.yaw)
-    let edge = climb.over - ahead * 0.2 - right_of(body.yaw) * 1.05 + Vector3(0, 0.12, 0)
+    let edge = climb.over - ahead * 0.2 - right_of(body.yaw) * 1.05 + Vector3(0, 0.07, 0)
     let on_edge = hand_at(edge, ahead + right_of(body.yaw) * 0.35, Vector3(0, -1, 0))
     FreeHand(at: side.Lerp(on_edge, holds), by: math.max(by, holds), open: holds)
 }

@@ -157,8 +157,10 @@ client let LAST_FINGER = 29
 client let RIGHT_ARM = 30
 client let FINGER = 36
 
--- The red dot, in studs: twice the width of a hand at a hundred metres. The least that can still be seen.
-client let DOT = 0.002
+-- The red dot and the shine around it, in studs: over a hundred metres, the dot is as wide as a man's shoulders are
+-- deep. A part this small isn't drawn at all, so a picture stands in its place.
+client let DOT = 0.0026
+client let SHINE = 0.0085
 
 -- What a gun looks like by the rounds in it: a magazine shot empty shows none, and the bolt stays back after
 -- the last.
@@ -166,6 +168,20 @@ pub enum Load {
     Full
     Last
     Empty
+}
+
+-- One round of the red dot: how wide in its picture, and how much is seen through it.
+client fn round(wide: number, clear: number) -> Frame {
+    Frame(
+        AnchorPoint: Vector2(0.5, 0.5),
+        Position: UDim2.fromScale(0.5, 0.5),
+        Size: UDim2.fromScale(wide, wide),
+        BackgroundColor3: Color3.fromRGB(255, 34, 20),
+        BackgroundTransparency: clear,
+        BorderSizePixel: 0,
+    ) {
+        UICorner(CornerRadius: UDim(0.5, 0))
+    }
 }
 
 pub fn load_of(rifle: Rifle) -> Load {
@@ -278,7 +294,7 @@ client fn worked(arms: Arms) -> (Vector3, Vector3) {
 }
 
 -- About where that is all the while, for the hand that is off the gun.
-client let WORKED = CFrame(-0.13, 0.36, -0.07) * turned(Vector3(11, -5, -18))
+client let WORKED = CFrame(-0.13, 0.36, -0.07) * CFrame.fromOrientation(math.rad(11), math.rad(-5), math.rad(-18))
 
 -- The sounds of a change of magazine, and of the arms, as their moments pass.
 fn cues(grip: Grip, sounds: GunSounds) -> [(Recording, number)] {
@@ -482,7 +498,7 @@ pub struct Hand {
 
             -- Its elbow hangs below and outside.
             let elbow = (joints[LEFT_ARM] * joints[LEFT_ARM + 1]).Position
-            let hint = (shoulder + there.Position) / 2 + gun.VectorToObjectSpace(body.VectorToWorldSpace(Vector3(-0.6, -1, 0.35)))
+            let hint = (shoulder + there.Position) / 2 + gun.VectorToObjectSpace(body.VectorToWorldSpace(Vector3(-0.6, -1, 0.35).Lerp(Vector3(-1, 0.5, 0.6), free.open)))
             hangs = slack.Lerp(hint - elbow, free.by)
             let flat = pose(self.reload, OPEN)
 
@@ -660,7 +676,16 @@ pub client fn take_up(carbine: Carbine, clips: Clips, sounds: GunSounds) -> Hand
         made.off.push(if name == "gun" or name == "L_arm" or name == "R_arm" { (base.CFrame * bone.CFrame).Inverse() } else { bone.CFrame.Inverse() })
     }
 
-    made.dot.Size = Vector3.one * DOT
+    BillboardGui(
+        Parent: made.dot,
+        Size: UDim2.fromScale(SHINE, SHINE),
+        LightInfluence: 0,
+        Brightness: 2,
+        ResetOnSpawn: false,
+    ) {
+        round(1, 0.86)
+        round(DOT / SHINE, 0)
+    }
 
     -- Heard and seen once by nobody: Roblox loads a picture or a sound only when it is first wanted, and the
     -- first shot would come without its flash and late to the ear.
