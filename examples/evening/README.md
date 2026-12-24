@@ -58,7 +58,7 @@ An evening can also be played in fast time ([fast.rivet](fast.rivet)): the same 
 
 ## A whole evening
 
-The clock on the wall says 19:00 when it begins and 20:30 when it ends. It ends sooner when all five places are ours, or when the camp is lost. Everybody hears of the last five minutes, and then sees how it went, how many died, and each person they were.
+The clock on the wall says 19:00 when it begins and 20:30 when it ends. The sun is down by twenty to eight, and at the end it is night: one sees 450 metres at first and some 80 at last, players and programs alike. An enemy the dark hides isn't told to a player's machine, but his shot is heard and its flash seen. It ends sooner when all five places are ours, or when the camp is lost. Everybody hears of the last five minutes, and then sees how it went, how many died, and each person they were.
 
 - **A leader calls out** what he does and what he sees, and only his own squad hears it, within 60 metres.
 - **Pouches fill** at the camp, behind the truck and at every place that is held, a magazine every three seconds, while there is nobody to shoot at.
@@ -97,6 +97,7 @@ A rifleman's ninety minutes, on average: 55 fighting, 22 waiting, 9 walking, 1 r
 | [lived.rivet](lived.rivet) | What stays of a life when lines are lost, the store fails and servers end, as tests |
 | [north.rivet](north.rivet) | The other side: where it is, when it gives up, and when it comes again |
 | [eyes.rivet](eyes.rivet), [fighters.rivet](fighters.rivet), [aimers.rivet](aimers.rivet) | What a program sees, where it takes cover, and what its hands do with the gun |
+| [weather.rivet](weather.rivet) | The hour, the haze and how far one sees by them, from [rivet.sky](../../framework/sky.rivet) |
 | [voice.rivet](voice.rivet) | Whose voice is heard where, and the radio |
 | [over.rivet](over.rivet), [tally.rivet](tally.rivet) | How an evening ends, and what it was for each who played it |
 | [fast.rivet](fast.rivet) | An evening without bodies, a second a step |

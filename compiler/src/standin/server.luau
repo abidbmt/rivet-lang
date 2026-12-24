@@ -1659,6 +1659,32 @@ local defaults = {
 		return Color3.fromRGB(27, 42, 53)
 	end,
 }
+-- The light of a new place of Studio's, asked of Roblox on a server (2026-12-24).
+for _, name in { "Ambient", "OutdoorAmbient" } do
+	defaults["Lighting." .. name] = function()
+		return Color3.fromRGB(70, 70, 70)
+	end
+end
+for _, name in { "ColorShift_Top", "ColorShift_Bottom" } do
+	defaults["Lighting." .. name] = function()
+		return Color3.new(0, 0, 0)
+	end
+end
+defaults["Lighting.FogColor"] = function()
+	return Color3.fromRGB(192, 192, 192)
+end
+defaults["Lighting.FogStart"] = 0
+defaults["Lighting.FogEnd"] = 100000
+defaults["Lighting.Brightness"] = 4
+defaults["Lighting.ExposureCompensation"] = 0
+defaults["Lighting.EnvironmentDiffuseScale"] = 1
+defaults["Lighting.EnvironmentSpecularScale"] = 1
+defaults["Lighting.ClockTime"] = 14.5
+defaults["Lighting.GeographicLatitude"] = 0
+defaults["Lighting.GlobalShadows"] = true
+defaults["ColorCorrectionEffect.Contrast"] = 0
+defaults["ColorCorrectionEffect.Brightness"] = 0
+defaults["ColorCorrectionEffect.Saturation"] = 0
 for _, class in { "TextLabel", "TextButton", "TextBox" } do
 	defaults[class .. ".TextScaled"] = false
 	defaults[class .. ".TextSize"] = 8

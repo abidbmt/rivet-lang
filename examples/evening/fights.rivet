@@ -8,8 +8,10 @@ use numbers.{METRE, numbers}
 use orders.{send}
 use people.{Evening, Trooper}
 use soldier.{Side}
-use valley.{Place}
+use rivet.sky.{sky}
+use valley.{Place, field}
 use voice.{real_players}
+use weather.{light}
 
 -- A small fight with bodies and bullets, and an evening with dice.
 
@@ -93,6 +95,43 @@ test("a player's machine is told nothing of an enemy behind a wall") {
     -- Seen for a second more, and then no longer; and there again as soon as he steps out.
     expect(not await is_told(ana, metres(640, -90), man, metres(640, -70), 30))
     expect(await is_told(ana, metres(640, -90), man, metres(630, -95), 5))
+}
+
+test("the dusk hides whom the day shows, from players and programs alike") {
+    at_peace(evening, plan)
+    real_players = false
+    let ana = await join("Ana")
+    await task.wait(1)
+    let _ = add_band(evening, .Depot, Place.Depot.at(), 1)
+    let here = metres(640, -90)
+
+    for _ in 1..30 {
+        arena.of(ana)[1].near.body.at = here
+        await task.wait(0.1)
+    }
+
+    let man = evening.men.find(|man| man.side == .North)!
+
+    -- Somewhere in the open, 150 metres off.
+    let up = Vector3(0, METRE, 0)
+    var there = here
+
+    for turn in 0..71 {
+        let at = here + CFrame.Angles(0, turn * math.pi / 36, 0).LookVector * (150 * METRE)
+
+        if field.sees(here + up, at + up) {
+            there = at
+        }
+    }
+
+    expect(there != here)
+    expect(await is_told(ana, here, man, there, 5))
+    expect(light(0) > 0.95)
+
+    sky.go(hour: numbers.evening.begins + 1.4)
+    expect(light(0) < 0.3)
+    expect(not await is_told(ana, here, man, there, 10))
+    expect(await is_told(ana, here, man, here + (there - here) * 0.3, 5))
 }
 
 test("their men are there before anybody can see them, places change hands, and they come again") {
