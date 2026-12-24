@@ -102,16 +102,30 @@ fn border(valley: Valley, from: Vector3, to: Vector3, high: bool, chance: Random
     }
 }
 
+-- What hides a car under a tree and behind it: from how high its leaves hang, to where, and how wide, at a size of 1.
+fn leaves(name: string) -> (number, number, number) {
+    match string.sub(name, 1, 3) {
+        "Oak" => (2.3, 9, 6)
+        "App" => (1.9, 4, 3.4)
+        "Wil" => (1.9, 7.4, 6.4)
+        _ => (1.9, 13, 2.4)
+    }
+}
+
 -- A trunk that stops a car, and the tree on it.
 fn tree(valley: Valley, name: string, x: number, z: number, size: number, chance: Random) {
     let turn = chance.NextNumber(0, 360)
     let thick = 0.62 * size
-    valley.stand(x, z, thick, 5 * size, thick, turn: turn, kind: .Trunk)
+    let (low, high, wide) = leaves(name)
+    valley.stand(x, z, thick, low * size + 1, thick, turn: turn, kind: .Trunk)
+    valley.put(x, valley.earth(x, z) + math.max(low * size, 1.9), z, wide * size, (high - low) * size, wide * size, turn: turn, kind: .Hedge)
     show(valley, name, x, z, turn: turn, size: size)
 }
 
-fn bush(valley: Valley, x: number, z: number, chance: Random) {
-    show(valley, "Bush{chance.NextInteger(1, 2)}", x, z, turn: chance.NextNumber(0, 360), size: chance.NextNumber(0.6, 1.1))
+-- So large that at 1 it hides a car's hull.
+fn bush(valley: Valley, x: number, z: number, size: number, chance: Random) {
+    valley.stand(x, z, 2.3 * size, 1.9 * size, 2.3 * size, kind: .Hedge)
+    show(valley, "Bush{chance.NextInteger(1, 2)}", x, z, turn: chance.NextNumber(0, 360), size: size)
 }
 
 -- A place beside the road, so many metres south of its middle.
@@ -207,6 +221,11 @@ fn roadside(valley: Valley, chance: Random) {
     }
 }
 
+-- Where a wood begins, seen from the road.
+fn edge_of(valley: Valley, field: Field, x: number) -> number {
+    if field.far { FAR_NORTH } else { valley.on_road(x).Z - VERGE - 1 }
+}
+
 fn woods(valley: Valley, chance: Random) {
     for row in valley.fields {
         for field in row {
@@ -214,29 +233,38 @@ fn woods(valley: Valley, chance: Random) {
                 continue
             }
 
-            let near = if field.far { FAR_NORTH } else { valley.on_road(field.from).Z - VERGE - 3 }
             let far = if field.far { -SIDE + 8 } else { FAR_NORTH }
 
-            -- Trees a man walks between and a car hardly does, thicker at the edge that is seen.
+            -- Its edge is brushwood, which a car breaks through and hides behind.
+            for i in 0..math.floor((field.to - field.from) / 2.7) - 1 {
+                let x = field.from + 1.5 + i * 2.7
+                let z = edge_of(valley, field, x) - chance.NextNumber(0.5, 3)
+
+                if chance.NextNumber() < 0.88 {
+                    bush(valley, x, z, chance.NextNumber(1, 1.5), chance)
+                }
+            }
+
+            -- Behind it are trees that a man walks between and a car hardly does.
             var x = field.from + 3.0
 
             while x < field.to - 2 {
-                var z = near - 2
+                let near = edge_of(valley, field, x)
+                var z = near - 6
 
                 while z > far {
                     let at_x = x + chance.NextNumber(-2.6, 2.6)
                     let at_z = z + chance.NextNumber(-2.6, 2.6)
-                    let deep = near - at_z
 
                     if land_at(valley, at_x, at_z) == .Wood {
                         tree(valley, "Oak{chance.NextInteger(1, 3)}", at_x, at_z, chance.NextNumber(0.75, 1.15), chance)
 
-                        if deep < 6 and chance.NextNumber() < 0.75 {
-                            bush(valley, at_x + 3.2, at_z + 1.5, chance)
+                        if chance.NextNumber() < 0.45 {
+                            bush(valley, at_x + 3.4, at_z + 1.5, chance.NextNumber(0.7, 1.1), chance)
                         }
                     }
 
-                    z -= if deep < 14 { 7 } else { 13 }
+                    z -= if near - z < 14 { 7 } else { 13 }
                 }
 
                 x += 7.5

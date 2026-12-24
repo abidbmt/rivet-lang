@@ -1,4 +1,4 @@
-use fields.{VERGE, land_at}
+use fields.{FAR_NORTH, VERGE, land_at}
 use ground.{ground}
 use numbers.{SIDE, WEST}
 use rays.{meets}
@@ -35,6 +35,24 @@ test("a low hedge hides a hull and not a turret, and a shell goes through it") {
     expect(asked >= 5)
 }
 
+test("ten metres into a wood a car is hidden from the road") {
+    var hull = 0
+    var turret = 0
+
+    for i in 0..199 {
+        let x = -60 + i * 3
+        let z = FAR_NORTH - 10
+        let from = ground.on_road(x - 40) + Vector3(0, 2.2, 0)
+        let at = Vector3(x, ground.earth(x, z), z)
+        hull += if meets(ground, from, at + Vector3(0, 0.9, 0), looks: true) != nil { 1 } else { 0 }
+        turret += if meets(ground, from, at + Vector3(0, 1.9, 0), looks: true) != nil { 1 } else { 0 }
+    }
+
+    print("hidden: hull {hull // 2} %, turret {turret // 2} %")
+    expect(hull > 180)
+    expect(turret > 150)
+}
+
 test("nothing stands on the road, and nobody gets out of the valley") {
     var blocked = 0
 
@@ -45,7 +63,7 @@ test("nothing stands on the road, and nobody gets out of the valley") {
             let high = ground.earth(x, z)
 
             for box in ground.near(x, z) {
-                if box.covers(x, z) and box.top() > high + 0.3 {
+                if box.covers(x, z) and box.top() > high + 0.3 and box.bottom() < high + 3.5 {
                     print("{box.kind} {box.size} at {x}, {off}")
                     blocked += 1
                 }

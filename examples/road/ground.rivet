@@ -84,6 +84,10 @@ pub struct Box {
         self.at.Y + self.size.Y / 2
     }
 
+    fn bottom(self) -> number {
+        self.at.Y - self.size.Y / 2
+    }
+
     fn frame(self) -> CFrame {
         CFrame(self.at) * CFrame.Angles(0, math.atan2(self.sin, self.cos), 0)
     }
@@ -370,7 +374,7 @@ pub struct Valley: CarGround {
         let deep = math.clamp(self.deep(at.X, at.Y - chassis.middle.Y), 0, 1.5)
         var back = if deep > 0 { 0.5 * 1000 * 0.8 * 2.2 * deep * speed.Magnitude } else { 0 }
 
-        if self.near(at.X, at.Z).any(|box| box.kind == .Hedge and box.covers(at.X, at.Z)) {
+        if self.near(at.X, at.Z).any(|box| box.kind == .Hedge and box.covers(at.X, at.Z) and box.bottom() < at.Y) {
             back += HOLDS
         }
 
