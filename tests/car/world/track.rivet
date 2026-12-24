@@ -1,0 +1,81 @@
+use rivet.act.{RATE}
+use rivet.car.{CarGround, CarMotion, Chassis, Land, Pedals, drive}
+
+-- A stretch of Roblox's world to drive on. Places are in metres and speeds in km/h.
+
+pub let METRE = 1 / 0.28
+
+pub struct Track {
+    folder: Folder
+
+    fn put(self, size: Vector3, at: CFrame, material: Enum.Material = .Asphalt, loose: bool = false) -> Part {
+        let part = Part(Material: material, Anchored: not loose)
+        self.add(part, size, at)
+        part
+    }
+
+    fn add(self, part: BasePart, size: Vector3, at: CFrame) {
+        part.Size = size * METRE
+        part.CFrame = at.Rotation + at.Position * METRE
+        part.Parent = self.folder
+    }
+
+    fn land(self) -> Land {
+        Land.of([self.folder, workspace.Terrain!])
+    }
+}
+
+pub fn track(name: string, floor: bool = true) -> Track {
+    let track = Track(folder: Folder(Name: name, Parent: workspace))
+
+    if floor {
+        let _ = track.put(Vector3(300, 1, 560), CFrame(0, -0.5, 0))
+    }
+
+    track
+}
+
+pub fn standing[G: CarGround](chassis: Chassis, land: G, x: number = 0, z: number = 0, yaw: number = 0, high: number = 0, kmh: number = 0) -> CarMotion {
+    let at = CFrame(x, high, z) * CFrame.Angles(0, math.rad(yaw), 0) * CFrame(chassis.middle)
+    let car = CarMotion(at: at.Rotation + at.Position * METRE)
+    go(chassis, car, land, Pedals(), 3)
+    car.speed = car.at.LookVector * (kmh / 3.6 * METRE)
+    car
+}
+
+-- As fast as it can be worked out: what stands loose doesn't move meanwhile.
+pub fn go[G: CarGround](chassis: Chassis, car: CarMotion, land: G, pedals: Pedals, seconds: number, each: fn(number) = |_| {}) {
+    for i in 1..math.round(seconds * RATE) {
+        drive(car, chassis, pedals, land)
+        each(i / RATE)
+    }
+}
+
+-- As a game does, a step for each of the server's own.
+pub fn go_live[G: CarGround](chassis: Chassis, car: CarMotion, land: G, pedals: Pedals, seconds: number, each: fn(number) = |_| {}) {
+    var owed = 0.0
+    var done = 0
+
+    while done < seconds * RATE {
+        owed += await task.wait()
+
+        while owed >= 1 / RATE {
+            owed -= 1 / RATE
+            done += 1
+            drive(car, chassis, pedals, land)
+            each(done / RATE)
+        }
+    }
+}
+
+pub fn kmh(car: CarMotion) -> number {
+    car.speed.Magnitude / METRE * 3.6
+}
+
+pub fn at(car: CarMotion) -> Vector3 {
+    car.at.Position / METRE
+}
+
+pub fn tidy(value: number, places: int = 1) -> string {
+    string.format("%.{places}f", value)
+}

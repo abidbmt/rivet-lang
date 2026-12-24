@@ -280,7 +280,7 @@ test("two who take the wheel at once, and one after the other: every screen soon
 
     for kind in KINDS {
         for way in [0.05, 0.1] {
-            for seed in 2..3 {
+            for seed in 2..(if kind == .Together { 9 } else { 3 }) {
                 let (t, car, _) = full_car(players, kind, way, seed)
                 let server = t.rigs[1].server
                 var worst = 0.0
@@ -477,12 +477,17 @@ test("a new driver's own keys work at once, a key pressed before is no press, an
     expect(truck.own().left == left and heard[1].len() == before)
     his.hands.honk.press()
     his.hands.gas = true
+    let from = his.at.tick
     run(1)
     expect(its.own().left == left - 1)
     run(9)
     his.hands.gas = false
+
+    -- Ten frames are nine steps or eleven when his clock is put right in them.
+    let gone = his.at.tick - from
     run(60)
-    expect(truck.own().left == left - 10 and its.own().left == left - 10)
+    expect(math.abs(gone - 10) <= 1)
+    expect(truck.own().left == left - gone and its.own().left == left - gone)
     expect(heard[1].len() == before + 1 and heard[1][before + 1] == "Ben")
     expect(his.backs <= 3)
 
@@ -491,5 +496,5 @@ test("a new driver's own keys work at once, a key pressed before is no press, an
     truck.hands.gas = true
     run(60)
     expect(his.own()?.id == far.id and his.at.thing(truck.id) == nil)
-    expect(truck.own().left == left - 10)
+    expect(truck.own().left == left - gone)
 }

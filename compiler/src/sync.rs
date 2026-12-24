@@ -26,7 +26,7 @@
 //! POST /play                      `rivet play` or the editor asks for a
 //!                                 playtest: the next `/sync` answer carries
 //!                                 `play`, which one place takes
-//! POST /output                    `{"side":…,"lines":[{"text":…,"kind":…}]}`:
+//! POST /output                    `{"lines":[{"side":…,"text":…,"kind":…}]}`:
 //!                                 Studio's output in a playtest, which
 //!                                 `rivet dev` prints with Rivet's lines
 //! GET  /output?after=N            waits up to 15 s for the lines `rivet dev`
@@ -728,6 +728,7 @@ fn answer(shared: &Shared, request: &Request) -> (u16, String) {
             for line in sent.at("lines").arr() {
                 let text = line.get_str("text").unwrap_or("");
                 let kind = line.get_str("kind").unwrap_or("");
+                let side = line.get_str("side").unwrap_or(side);
                 for l in output_lines(side, kind, text, maps[0].as_ref(), maps[1].as_ref()) {
                     shared.tell(l);
                 }
