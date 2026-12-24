@@ -4,6 +4,8 @@
     python3 tools/places.py build                 every place that changed since its last build
     python3 tools/places.py build farm crypt      these, changed or not
     python3 tools/places.py news                  what is new in each since the one the owner has
+    python3 tools/places.py look                  what a new player reads in the first half minute of each,
+                                                  off Roblox at 100 ms; fails on one who reads nothing
     python3 tools/places.py pass farm             the newest farm was played and is fit: it is the owner's now
     python3 tools/places.py list                  what lies there
     python3 tools/places.py try my-game out.rbxl  a place for a film or a test: any game's folder, built
@@ -207,6 +209,49 @@ def build(names, commit):
         sys.exit(f"not built: {', '.join(failed)}")
 
 
+def look_one(name):
+    """What stands on a new player's screen in the first 30 seconds: (second, words) at each change."""
+    folder = os.path.join(CACHE, "look", name)
+    shutil.rmtree(folder, ignore_errors=True)
+    shutil.copytree(source(name), folder, ignore=shutil.ignore_patterns("build"))
+    for file in os.listdir(folder):
+        if file.endswith(".rivet"):
+            path = os.path.join(folder, file)
+            code = open(path).read()
+            # Only the look's own test runs. The stand-in has no mouse, so it stays where it is.
+            code = re.sub(r"\n(@\w+[^\n]*\n)*(test|bench|story)(\(| fn )[^\n]*\{\n.*?\n\}(?=\n)", "\n", code, flags=re.S)
+            open(path, "w").write(code.replace("UserInputService.GetMouseDelta()", "Vector2(0, 0)"))
+    shutil.copyfile(os.path.join(ROOT, "tools/places-look.rivet"), os.path.join(folder, "places_look.rivet"))
+    rivet = os.path.join(MAIN, "compiler/target/release/rivet")
+    out = subprocess.run([rivet, "test", "--verbose", "--ping", "100", folder], capture_output=True, text=True)
+    seen, last = [], None
+    for second, words in re.findall(r"LOOK (\d+) ?(.*)", out.stdout):
+        # A number that counts isn't a change.
+        if (plain := re.sub(r"[\d.:]+", "0", words)) != last:
+            seen.append((int(second), words))
+            last = plain
+    return seen, out.stdout + out.stderr
+
+
+def look(names):
+    if not os.path.exists(MAIN):
+        sys.exit("nothing is built yet: python3 tools/places.py build")
+    silent = []
+    # The corner is the farm with other walls.
+    names = [name for name in names or GAMES if name != "farm-corner"]
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        for name, (seen, out) in zip(names, pool.map(look_one, names)):
+            print(f"\n{name}")
+            for second, words in seen:
+                print(f"  {second:2} s  {words[:300] or '(nothing)'}")
+            if not seen:
+                print("  its player's side didn't run:\n" + out[-400:])
+            if not any(words and second <= 5 for second, words in seen):
+                silent.append(name)
+    if silent:
+        sys.exit(f"nothing to read in the first 5 seconds: {', '.join(silent)}")
+
+
 def try_out(folder, out):
     """Any game's folder as a place, with this checkout's compiler."""
     subprocess.run(["cargo", "build", "-q", "--release"], cwd=os.path.join(ROOT, "compiler"), check=True)
@@ -258,7 +303,7 @@ def passed(names):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", choices=["build", "news", "pass", "list", "try"])
+    parser.add_argument("what", choices=["build", "news", "look", "pass", "list", "try"])
     parser.add_argument("names", nargs="*", metavar="place")
     parser.add_argument("--from", dest="commit", help="another commit than main's newest that passed its checks")
     args = parser.parse_args()
@@ -272,6 +317,8 @@ def main():
         build(args.names, args.commit)
     elif args.what == "news":
         news(args.names)
+    elif args.what == "look":
+        look(args.names)
     elif args.what == "pass":
         passed(args.names or parser.error("name the places that passed"))
     else:
