@@ -180,6 +180,7 @@ pub fn who_is(player: Player) -> Trooper? {
 pub client var begin_as: fn(string, string, Role, string, int, Start) = |_, _, _, _, _, _| {}
 pub client var end_as: fn(string, string, int, string, string) = |_, _, _, _, _| {}
 pub client var tell_why: fn(string) = |_| {}
+pub client var speaks: fn(int, string) = |_, _| {}
 
 -- Where a player's squad is when they come: in the camp until a program sends it, or until a player does, or gone.
 pub enum Start {
@@ -213,8 +214,9 @@ client remote fn you_died(name: string, squad: string, minute: int, at: Vector3,
     end_as(name, squad, minute, words_for(at), of)
 }
 
-client remote fn hears(name: string, text: string) {
+client remote fn hears(who: int, name: string, text: string) {
     say("{name}: {text}", 5)
+    speaks(who, text)
 }
 
 client remote fn shot_own(name: string, spared: bool) {
@@ -371,7 +373,7 @@ evening.body = |side| {
 evening.says = |who, text| {
     for man in evening.men {
         if man.squad == who.squad and man.side == who.side and not man.down() and (man.at - who.at).Magnitude < HEARD {
-            hears(man.player ?? continue, who.name, text)
+            hears(man.player ?? continue, who.id, who.name, text)
         }
     }
 }

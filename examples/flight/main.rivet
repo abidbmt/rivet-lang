@@ -3,6 +3,7 @@ use cockpit.{Cockpit, SEAT, cockpit, hide_cockpit, show_cockpit}
 use glass.{show_glass}
 use hear.{build_sound, listen, seat_of}
 use jet.{Jet, jet, show_jet, sit_in}
+use clouds.{show_clouds}
 use chase.{Eased, carried, flown_on}
 use dials.{Seen, Shown, build_dials, show_dark, show_dials}
 use flight.{Body, Stick, axes}
@@ -11,7 +12,7 @@ use plane.{Near, begin, rules}
 use sense.{Wake, dark, felt, leave, tremble}
 use screens.{show_screens}
 use voice.{too_low, too_slow}
-use world.{build_world, move_world, place_of}
+use world.{build_world, move_world, place_of, show_air}
 use units.{STUD, studs}
 
 -- One F-16 to fly, and a grey one to hunt.
@@ -393,6 +394,8 @@ client fn draw(dt: number) {
         camera.FieldOfView = math.lerp(70, 28, nearer)
     }
 
+    show_air(show_clouds(camera.CFrame))
+
     if let own = mine {
         sit_in(own, inside_view)
         show_jet(own, at, body, near.inside, 0, far, dt)
@@ -511,13 +514,17 @@ test("it runs: a player flies, the other is there") {
 
 test("who joins late starts level, high and near the friend, and flies on without a key") {
     let ana = await join("Ana")
+    let friends = [ana]
 
     for wait in [7, 13, 22, 31] {
         await task.wait(wait)
         let bo = await join("Bo{wait}")
         let mine = sky.of(bo)[1].near.body
-        let hers = sky.of(ana)[1].near.body
-        let apart = (mine.at - hers.at).Magnitude * STUD
+
+        -- From the nearest friend, whom one starts behind.
+        let nearest = friends.least(|friend| (mine.at - sky.of(friend)[1].near.body.at).Magnitude)!
+        let apart = (mine.at - sky.of(nearest)[1].near.body.at).Magnitude * STUD
+        friends.push(bo)
         let high = mine.at.Y * STUD
         var low = 1e9
 
@@ -526,7 +533,7 @@ test("who joins late starts level, high and near the friend, and flies on withou
             low = math.min(low, sky.of(bo)[1].near.body.at.Y * STUD)
         }
 
-        print("joined {math.round(apart)} m from Ana, {math.round(high)} m high, climbing {math.round(mine.speed.Y)} m/s; the lowest in 30 s without a key {math.round(low)} m, then {math.round((sky.of(bo)[1].near.body.at - sky.of(ana)[1].near.body.at).Magnitude * STUD)} m from her")
+        print("joined {math.round(apart)} m from a friend, {math.round(high)} m high, climbing {math.round(mine.speed.Y)} m/s; the lowest in 30 s without a key {math.round(low)} m, then {math.round((sky.of(bo)[1].near.body.at - sky.of(ana)[1].near.body.at).Magnitude * STUD)} m from her")
         expect(apart < 600)
         expect(high > 1900)
         expect(low > 1700)

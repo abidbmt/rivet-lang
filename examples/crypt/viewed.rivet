@@ -1,0 +1,58 @@
+use kinds.{KINDS}
+use map.{CELL, struck}
+use numbers.{METRE}
+use view.{behind}
+use rivet.camera.{Views}
+
+-- The camera on a run through every passage of the crypt.
+
+fn at(column: number, row: number) -> Vector3 {
+    Vector3(column, 0, row) * CELL
+}
+
+test("out of no door the picture lurches, and no stone comes near it for nothing") {
+    let paces = KINDS[1].paces
+    let eyes = Vector3(0, 1.9 * METRE, 0)
+
+    for (name, from, to) in [
+        ("into the hall", at(9, 12), at(27, 12)),
+        ("into the treasury", at(42, 16), at(55, 16)),
+        ("up the stair", at(6, 13), at(6, 31)),
+        ("into the vault", at(33, 20), at(33, 31)),
+        ("past the bones", at(6, 33), at(29, 33)),
+    ] {
+        let ahead = (to - from).Unit
+        let side = ahead.Cross(Vector3.yAxis) * CELL
+
+        -- In the middle and along both walls, there and back, and looking straight on or a little to a side.
+        for off in [-0.8, 0, 0.8] {
+            for back in [false, true] {
+                for turned in [-15, 0, 15] {
+                    let start = if back { to } else { from } + side * off + eyes
+                    let goes = if back { -ahead } else { ahead }
+                    let way = CFrame.lookAt(Vector3.zero, goes) * CFrame.Angles(0, math.rad(turned), 0) * CFrame.Angles(-0.2, 0, 0)
+                    var head = start
+                    let views = Views(rules: [("shoulder", |_| behind(head, way, 1))], free: struck)
+                    var last: CFrame? = nil
+
+                    for i in 0..math.floor((to - from).Magnitude / paces.run * 60) {
+                        head = start + goes * (paces.run * i / 60)
+                        views.move(1 / 60)
+                        let now = views.shown! - head
+
+                        if let last = last {
+                            let step = (now.Position - last.Position).Magnitude
+                            let turn = math.deg(math.acos(math.clamp(last.LookVector.Dot(now.LookVector), -1, 1)))
+
+                            if step > 1.3 or turn > 5 {
+                                error("{name}, {off} aside, {turned} turned, frame {i}: {step} studs and {turn} degrees in one frame")
+                            }
+                        }
+
+                        last = now
+                    }
+                }
+            }
+        }
+    }
+}

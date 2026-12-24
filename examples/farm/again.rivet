@@ -403,7 +403,7 @@ client fn look_at(me: int, other: int, tick: int) -> Look? {
     let theirs = body_in(other, view) ?? return nil
     let eye = head_of(mine)
     let way = CFrame.fromOrientation(mine.near.body.pitch, mine.near.body.yaw, 0).Inverse() * (chest_of(theirs) - eye)
-    let half = math.tan(math.rad(numbers.looking.view / 2))
+    let half = math.tan(math.rad(numbers.man.sight.view / 2))
     let inside = way.Z < 0 and math.abs(way.Y / way.Z) < half and math.abs(way.X / way.Z) < half * 16 / 9
     Look(inside: inside, sight: sight(eye, theirs), way: way)
 }
@@ -1011,14 +1011,14 @@ client fn look_through(now: Showing, id: int, body: Stance) {
 
     if hold == nil {
         camera.CFrame = CFrame(body.feet + Vector3(0, 0.4 * METRE, 0)) * CFrame.fromOrientation(near.body.pitch, near.body.yaw, math.rad(16))
-        camera.FieldOfView = numbers.looking.view
+        camera.FieldOfView = numbers.man.sight.view
         hand?.put_away()
         return
     }
 
     let eye = eye_frame(near.body, hold, body.feet, near.body.yaw, near.body.pitch, numbers.man.walking)
     camera.CFrame = eye
-    camera.FieldOfView = math.lerp(numbers.looking.view, numbers.looking.sight_view, math.clamp(hold.carry.at.X, 0, 1))
+    camera.FieldOfView = math.lerp(numbers.man.sight.view, numbers.man.sight.on_sight, math.clamp(hold.carry.at.X, 0, 1))
 
     -- At the end the rifle goes down out of the picture, and then the eye turns.
     if now.held < LOWERS {
@@ -1027,6 +1027,7 @@ client fn look_through(now: Showing, id: int, body: Stance) {
         let gun = lower * gun_at(eye, near.body, near.arms, hold, tired, numbers.man)
         let since = since_shot(id, tick) + now.held
         hand?.hold_up(near.arms, gun, numbers.man.gun, .Full, since < 0.1, since, lower * shoulders_at(eye, hold, numbers.man.gun))
+        hand?.look_through(false, 0, numbers.man.gun)
         let _ = hand?.sounds(near.arms)
     } else {
         hand?.put_away()
@@ -1043,6 +1044,7 @@ client fn look_as_seen(now: Showing, seen: Seen) {
         hand?.put_away()
     } else {
         hand?.hold_up(seen.near.arms, seen.gun, numbers.man.gun, seen.load, seen.pulled, seen.since, seen.shoulders)
+        hand?.look_through(seen.scoped, seen.through, numbers.man.gun)
         let _ = hand?.sounds(seen.near.arms)
     }
 }

@@ -157,6 +157,49 @@ print(token:worth(2))
 
 There is no `:` beside `.` as in Luau, so there is no call that forgets `self`.
 
+A field that only the struct's own methods should change says `@private`. The file the struct is in reads and sets it, and no other does:
+
+```rivet
+struct Fuel {
+    @private
+    litres: number = 0
+
+    fn fill(self, litres: number) {
+        self.litres = math.min(self.litres + litres, 50)
+    }
+
+    fn left(self) -> number {
+        self.litres
+    }
+}
+
+let tank = Fuel()
+tank.fill(80)
+print(tank.left())
+```
+
+```luau,beside
+local Fuel = {}
+Fuel.__index = Fuel
+
+function Fuel.new()
+	-- The `_` asks others not to touch it. Nothing stops them.
+	return setmetatable({ _litres = 0 }, Fuel)
+end
+
+function Fuel:fill(litres: number)
+	self._litres = math.min(self._litres + litres, 50)
+end
+
+function Fuel:left(): number
+	return self._litres
+end
+
+local tank = Fuel.new()
+tank:fill(80)
+print(tank:left())
+```
+
 ## Generic structs
 
 A struct can take type parameters, as a function does:
@@ -484,6 +527,7 @@ $ rivet run tour/main.rivet
 2 and 3
 12
 0
+50
 2
 13
 13 coins
