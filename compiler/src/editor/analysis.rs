@@ -612,6 +612,10 @@ impl Analysis {
                         format!("{n}.trade(a, b, fn({n}, {n})) -> bool"),
                     )),
                     "save" => Some((Kind::Method, format!("{n}.save(player) -> bool"))),
+                    "hold" => Some((
+                        Kind::Method,
+                        format!("{n}.hold(player, until: body) -> {n}?"),
+                    )),
                     "added" | "removed" | "not_loaded" => {
                         Some((Kind::Event, format!("{n}.{name}")))
                     }
