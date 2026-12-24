@@ -1,0 +1,4 @@
+case-asked-parens.rivet:7:21: error[match]: `is` asks only which case it is, and `.Down(` says what it holds too
+  7 | print(doing is .Down(5))
+    |                     ^
+   help: ask for the whole value with `==`: `== .Down(...)`

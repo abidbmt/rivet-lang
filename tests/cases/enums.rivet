@@ -38,14 +38,14 @@ print(kind != Kind.Wall)
 
 let enemy = Enemy(name: "Grub")
 print(describe(enemy.goal))
-print(enemy.goal == .Walking)
+print(enemy.goal is .Walking)
 enemy.goal = .Hitting("the wall", next_swing: 3)
 print(describe(enemy.goal))
 enemy.goal = Goal.Hitting("the gate", 12)
 print(describe(enemy.goal))
 enemy.goal = .Stunned(ends: 2.5)
 print(describe(enemy.goal))
-print(enemy.goal == .Walking)
+print(enemy.goal is .Walking)
 enemy.health -= 6
 enemy.name += " the Second"
 print("{enemy.name} has {enemy.health} health")
@@ -63,9 +63,8 @@ print("{size(0)} {size(2)} {size(30)}")
 var count = 0
 
 for goal in [Goal.Walking, .Stunned(ends: 1), .Walking] {
-    match goal {
-        Walking => count += 1
-        _ => {}
+    if goal is .Walking {
+        count += 1
     }
 }
 

@@ -43,9 +43,7 @@ do
 end
 
 local function heard(opening: {any}, count: number)
-	local _1 = opening[1]
-
-	if _1 == "Wait" then
+	if opening[1] == "Wait" then
 		local seconds = opening[2]
 		rivet_logs:Output("heard wait {seconds} and {count}", { seconds = seconds, count = count })
 	else
@@ -58,24 +56,23 @@ remote_heard.OnClientEvent:Connect(rivet_thread("remote `heard`", function(...)
 end, true))
 
 do
-	local _2 = rivet_ask(remote_open_chest, "open_chest", "gold")
-	local _3 = _2[1]
+	local _1 = rivet_ask(remote_open_chest, "open_chest", "gold")
+	local _2 = _1[1]
 
-	if _3 == "Rewarded" then
+	if _2 == "Rewarded" then
 		print("rewarded")
-	elseif _3 == "Wait" then
-		local seconds = _2[2]
+	elseif _2 == "Wait" then
+		local seconds = _1[2]
 		rivet_logs:Output("wait {seconds}", { seconds = seconds })
 	else
-		local why = _2[2]
+		local why = _1[2]
 		rivet_logs:Output("refused: {why}", { why = why })
 	end
 
-	local _4 = rivet_ask(remote_open_chest, "open_chest", "gold")
-	local _5 = _4[1]
+	local _3 = rivet_ask(remote_open_chest, "open_chest", "gold")
 
-	if _5 == "Wait" then
-		local seconds = _4[2]
+	if _3[1] == "Wait" then
+		local seconds = _3[2]
 		rivet_logs:Output("wait {seconds}", { seconds = seconds })
 	else
 		print("not a wait")

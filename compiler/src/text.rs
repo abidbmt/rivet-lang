@@ -1205,7 +1205,8 @@ fn exprs_in(t: &Tree, e: ExprId, out: &mut Vec<ExprId>) {
             exprs_in(t, *b, out);
         }
         ExprKind::Prefix(_, x)
-        | ExprKind::Is(x, _)
+        | ExprKind::Is(x, _, _)
+        | ExprKind::IsCase(x, _, _)
         | ExprKind::As(x, _)
         | ExprKind::AsOpt(x, _)
         | ExprKind::Field(x, _)

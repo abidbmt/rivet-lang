@@ -30,7 +30,7 @@ first-slips.rivet:36:25: error[no-member]: a list has no method `get`
 first-slips.rivet:37:25: error[no-member]: a list has no method `wobble`
   37 |     let odd = bag.items.wobble()
      |                         ^^^^^^
-    help: it has `len`, `push`, `pop`, `remove`, `clear`, `contains`, `find`, `filter`, `map`, `sort`, `retain`, `join` and `copy`
+    help: it has `len`, `push`, `pop`, `remove`, `clear`, `first`, `last`, `contains`, `find`, `any`, `all`, `count`, `least`, `filter`, `map`, `sort`, `retain`, `join` and `copy`
 first-slips.rivet:38:28: error[no-member]: a map has no method `has`
   38 |     let there = bag.counts.has("Wood")
      |                            ^^^
@@ -51,10 +51,6 @@ first-slips.rivet:47:18: error[maybe-nil]: `?.` is for a value that may be nil, 
   47 |     let height = places[1]?.Y ?? return
      |                  ^^^^^^^^^
     help: a list's `[ ]` counts from 1 and stops past the end: ask first, `if 1 <= places.len() { ... }`
-first-slips.rivet:52:18: error[wrong-type]: a `{value}` in a string is never nil, and this is string?
-  52 |         return "{winner} wins!"
-     |                  ^^^^^^
-    help: `winner != nil` doesn't make it sure: write `if let winner = winner { ... }`
 first-slips.rivet:60:14: error[no-member]: Instance has no `TakeDamage`
   60 |     humanoid.TakeDamage(5)
      |              ^^^^^^^^^^
