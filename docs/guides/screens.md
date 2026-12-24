@@ -216,6 +216,8 @@ The button hides once the bow is picked, since `Visible` reads `picked`.
 
 ## Lists and choices: for, if and match in the tree
 
+A `UIListLayout` or `UIGridLayout` lays the children out in the order written. In Roblox one sorts them by name unless its `SortOrder` says otherwise, so a list's Frames show above the title written before them; Rivet sets `SortOrder` to `LayoutOrder` where you write none.
+
 A `for`, `if` or `match` in the tree is made again when what its head reads changes:
 
 ```rivet
