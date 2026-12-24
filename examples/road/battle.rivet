@@ -31,6 +31,7 @@ entity struct Flying {
 
 pub struct Fall {
     from: int              -- the vehicle it came from
+    first: Vector3         -- and the place
     at: Vector3
 }
 
@@ -133,7 +134,7 @@ fn advance(land: Valley, flying: Flying, seen: [Seen]) -> bool {
     }
 
     if let far = wall {
-        falls.push(Fall(from: flying.number, at: from + (to - from).Unit * far))
+        falls.push(Fall(from: flying.number, first: flying.from, at: from + (to - from).Unit * far))
 
         if flying.shell.bursts > 0 {
             splash(flying, from + (to - from).Unit * (far - 0.1), seen)

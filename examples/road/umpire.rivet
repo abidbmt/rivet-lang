@@ -1,11 +1,12 @@
 use rivet.act.{RATE}
 use aid.{homes, restock}
 use arena.{arena}
-use battle.{Report, fly_on, machine_of, mend, move_wreck, with_crew}
+use battle.{Report, falls, fly_on, machine_of, mend, move_wreck, with_crew}
 use fleet.{Model}
 use ground.{ground}
 use harm.{harm_of}
 use hit.{Machine, state}
+use miss.{tell_misses}
 use picture.{Picture, picture_of, show_picture}
 use seats.{crew_of, free, fresh, man_led_by, numbered, park, sit}
 use story.{able, story}
@@ -302,6 +303,8 @@ pub fn umpire(tick: int) {
     for report in hits {
         judge(report)
     }
+
+    tell_misses(falls)
 
     -- In each step a twelfth of them.
     for mover in arena.at.things() {

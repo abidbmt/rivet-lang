@@ -3,17 +3,19 @@ use rivet.act.{RATE}
 use aboard.{aboard, mine}
 use aid.{stores_of}
 use arena.{arena, screen}
-use battle.{falls, machine_of, mend}
+use battle.{Fall, falls, machine_of, mend}
 use crew.{muzzle, way_of}
 use drive.{placed}
 use fighter.{Fighter, learn, meet, wants}
 use ground.{ground}
 use heron.{HERON}
 use hit.{hit, new_machine}
+use miss.{reason}
 use numbers.{METRE}
 use outline.{mistakes}
 use pilot.{Driver, pilot}
 use plate.{limit}
+use programs.{holder}
 use rounds.{EXPLOSIVE, SOLID}
 use front.{peace}
 use seats.{get_out, led_by, man_led_by, numbered, sit, take_seat}
@@ -289,4 +291,18 @@ test("at 100 ms a shell hits what the gunner's screen had in its way, while both
     let shots = await shots_fired(ben)
     print("{shots} fired, {hidden} into the ground on the way, {struck.len()} hit")
     expect(struck.len() >= 4 and struck.len() >= shots - hidden - 1)
+}
+
+test("a miss says where the shell came down") {
+    peace = true
+    let (_, car) = numbered(holder(.Heron, -300, -290))!
+    let at = car.motion.at.Position
+    let first = at + Vector3(-200, 1, 0)
+    let fall = |x: number, z: number| reason(Fall(from: 0, first: first, at: at + Vector3(x, 0, z)))
+
+    expect(fall(-14, 0) == "The ground stopped it, 14 m before the Heron armoured car.")
+    expect(fall(30, 0) == "Over the Heron armoured car, into the ground 30 m behind it.")
+    expect(fall(0, 4) == "4 m to the right of the Heron armoured car.")
+    expect(fall(0, -4) == "4 m to the left of the Heron armoured car.")
+    expect(fall(0, 40) == nil)
 }

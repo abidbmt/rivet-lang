@@ -25,6 +25,7 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [harm.rivet](harm.rivet), [fumes.rivet](fumes.rivet), [ailing.rivet](ailing.rivet) | What every screen is told of it, the flames, steam and drops, and what the crew reads |
 | [deeds.rivet](deeds.rivet), [aid.rivet](aid.rivet), [mates.rivet](mates.rivet) | What a crew can do about it with their hands, and what programs do |
 | [umpire.rivet](umpire.rivet) | When a vehicle is lost, the wreck it leaves, and a new one for its crew |
+| [miss.rivet](miss.rivet) | Why a shell missed |
 | [pointing.rivet](pointing.rivet) | One of the crew shows the others a place |
 | [things.rivet](things.rivet), [arena.rivet](arena.rivet) | What a car and a man are, and all of them on the server and on each screen |
 | [seats.rivet](seats.rivet) | Who sits where: in, out, and from seat to seat |
@@ -59,9 +60,9 @@ A hit begins something. A holed radiator loses its water, and minutes later the 
 
 A man is hurt where he was hit: the head, the chest, the arms or the legs. Bad arms load and aim slowly, bad legs brake badly, and whoever bleeds has so many seconds. No clock heals him. A player whose man is down goes on as another of the crew, with 1, 2 or 3.
 
-The crew's list at the left edge says what is wrong, the worst first, and one held key does something about it: H for what is most urgent, and G for something else. In a seat: the extinguisher, a bandage, a new glass for the sight. Beside the car: a hole plugged, water filled up, the spare wheel. At home, within 45 metres of where the car began, everything can be mended and everybody seen to. Whoever does it does nothing else meanwhile. Programs do the same, the loader first, then the gunner, and the driver last. At home the driver helps the loader outside. They take the seat of one who is down, drive home with a car that leaks, and jump out of one that is about to blow.
+The crew's list at the left edge says what is wrong, the worst first, and one held key does something about it: H for what is most urgent, and G for something else. In a seat: the extinguisher, a bandage, a new glass for the sight. Beside the car: a hole plugged, water filled up, the spare wheel. At home, within 45 metres of where a new car of theirs would begin, which moves up with the front, everything can be mended and everybody seen to. Whoever does it does nothing else meanwhile. Programs do the same, the loader first, then the gunner, and the driver last. At home the driver helps the loader outside. They take the seat of one who is down, drive home with a car that leaks, and jump out of one that is about to blow.
 
-A car is lost when its powder blows, when all of it burns, or when nobody in it can do anything more. It stays where it stopped, as a wreck. Its crew has a new one 8 seconds later, also those who jumped out. R leaves a car that doesn't drive, which is for its driver to say when that is a player.
+A car is lost when its powder blows, when all of it burns, or when nobody in it can do anything more. It stays where it stopped, as a wreck, up to six of them. Its crew has a new one 8 seconds later, also those who jumped out. R leaves a car that doesn't drive, which is for its driver to say when that is a player.
 
 Each player's machine makes the ground when the game starts, with Roblox's `EditableMesh`. Studio needs nothing for it. Before the game is published, turn on "Allow Mesh / Image APIs" for it, in the Creator Hub under Experience Settings, Security: without it there is no ground to see.
 

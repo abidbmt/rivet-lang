@@ -195,6 +195,13 @@ pub client fn draw_picture(dt: number) {
     }
 }
 
+-- Roblox gives a label that was hidden the height of one line, so it has at least the height counted here: a letter is about
+-- 8 wide.
+client fn lines(words: string) -> int {
+    let wide = if room().X < 600 { room().X - 32 } else { room().X * 0.34 }
+    math.ceil(utf8.len(words) * 7.4 / wide + 0.2)
+}
+
 client fn picture() -> ScreenGui {
     -- The touch buttons are at the right.
     let left = UserInputService.PreferredInput == .Touch
@@ -215,7 +222,7 @@ client fn picture() -> ScreenGui {
             TextLabel(
                 Text: said,
                 Position: UDim2.fromScale(0, 1),
-                Size: UDim2(1, 0, 0, 0),
+                Size: UDim2(1, 0, 0, lines(said) * 20 + 8),
                 AutomaticSize: .Y,
                 BackgroundColor3: Color3.fromRGB(24, 28, 27),
                 BackgroundTransparency: 0.25,
@@ -223,6 +230,7 @@ client fn picture() -> ScreenGui {
                 TextColor3: Color3.fromRGB(235, 235, 230),
                 TextSize: 18,
                 TextWrapped: true,
+                TextYAlignment: .Top,
                 Font: .BuilderSansMedium,
             )
         }
@@ -238,6 +246,6 @@ client {
 
 story("where a shell went in") {
     age = 0
-    said = "Through the side of the hull, 60 mm at 34 degrees. The driver is out, and the gun can't fire."
+    said = "We were hit. The solid shell from 63 m went through the driver's plate, 16 mm at 58°, and came out through the back. Knocked out: driver and radiator. Damaged: gunner and fuel tank. Fuel runs out: 85 s. Water runs out: 10 s. It can't drive."
     picture()
 }

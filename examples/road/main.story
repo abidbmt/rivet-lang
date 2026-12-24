@@ -12,11 +12,14 @@ what is wrong after a hit
       TextLabel  text "Hold H: put the fire out     G: something else"  size {1, 0}, {0, 0}
       Frame  size {0, 220}, {0, 6}
         Frame  size {0.4, 0}, {1, 0}
-where a shell went in
+FAIL  where a shell went in
   ScreenGui  "Picture"
     UIScale
     Frame  "Hit"  at {1, -16}, {0, 60}  size {0.34, 0}, {0.36, 0}
-      TextLabel  text "Through the side of the hull, 60 mm at 34 degrees. The driver is out, and the gun can't fire."  at {0, 0}, {1, 0}  size {1, 0}, {0, 0}
+      TextLabel  text "We were hit. The solid shell from 63 m went through the driver's plate, 16 mm at 58°, and came out through the back. Knocked out: driver and radiator. Damaged: gunner and fuel tank. Fuel runs out: 85 s. Water runs out: 10 s. It can't drive."  at {0, 0}, {1, 0}  size {1, 0}, {0, 68}
+
+  wrong  phone with the largest text and longer words: "We weeree hiit. Thee sooliid sheelll fro..." is cut off by the screen's bottom edge: 244 of its 432 pixels
+
 a gunner's sight
   ScreenGui  "Told"
     UIScale

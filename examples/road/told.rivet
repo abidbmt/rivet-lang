@@ -3,6 +3,7 @@ use aboard.{Aboard, gunner, mine, worker}
 use arena.{SLOW, me, screen}
 use front.{orders}
 use ground.{my_ground}
+use miss.{why_missed}
 use numbers.{METRE}
 use pointing.{pointed, points_until}
 use rivet.window.{fit, room}
@@ -138,7 +139,7 @@ client fn state(found: Aboard, aims: bool) -> string {
     } else if aims and wrong_shell(found) {
         "This shell does nothing to armour.     F: the solid one"
     } else {
-        ""
+        why_missed()
     }
 }
 
