@@ -1,7 +1,7 @@
 -- A camp that players build, and that is there the next evening: walls out of their sandbags, crates that
 -- everybody takes shells from, and wrecks that rot.
 
-use rivet.worlds.{Bag, World, things}
+use rivet.worlds.{Goods, World, things}
 
 let EVENING = 86400
 
@@ -21,7 +21,7 @@ struct Crate {
 }
 
 saved struct Soldier {
-    bag: Bag = Bag(things: ["sandbag": 10])
+    bag: Goods = Goods(things: ["sandbag": 10])
 }
 
 let valley = World(name: "Valley", square: 128)
@@ -112,22 +112,18 @@ test("shells go from a crate into a bag, and are never there twice") {
 test("a wreck is gone after three evenings") {
     await valley.loaded()
     let _ = wrecks.put(Wreck(at: Vector3(-40, 0, 0), kind: "tank"))
-    await task.wait(2 * EVENING)
-    await valley.reopen()
+    await valley.reopen(later: 2 * EVENING)
     expect(wrecks.len() == 1)
-    await task.wait(EVENING)
+    await valley.reopen(later: EVENING)
     expect(wrecks.len() == 0)
 }
 
 test("a square holds so many walls and no more") {
     await valley.loaded()
 
-    for _ in 1..300 {
+    for _ in 1..301 {
         let _ = walls.put(Wall(at: Vector3(5, 0, 5)))
     }
 
-    match walls.put(Wall(at: Vector3(5, 0, 5))) {
-        Ok(_) => expect(false)
-        Err(why) => print(why.text())
-    }
+    expect(walls.len() == 300)
 }

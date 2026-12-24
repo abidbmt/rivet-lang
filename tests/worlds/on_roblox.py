@@ -125,7 +125,9 @@ local function a_server(role, players)
 			stores[name] = stores[name] or counted(real:GetService("DataStoreService"):GetDataStore(name .. RUN, scope))
 			return stores[name]
 		end, GetRequestBudgetForRequestType = function(_, kind)
+			local t = os.clock()
 			local left = real:GetService("DataStoreService"):GetRequestBudgetForRequestType(kind)
+			start = math.max(start, os.clock() - t)
 			least = math.min(least, left)
 			return left
 		end },
@@ -197,7 +199,7 @@ local function join(user)
 	players.PlayerAdded.fire(p)
 end
 local function at(t) task.wait(math.max(0, T0 + t - workspace:GetServerTimeNow())) end
-if ROLE > 1 then at(35 * (ROLE - 1)) end
+at(FROM)
 local closers = a_server(ROLE, players)
 for _, step in PLAN do
 	at(step[1])
@@ -230,10 +232,11 @@ end
 
 # When who is where, in seconds. The second server wants the squares that the first one has, and dies with
 # them. The third waits until it counts as dead, and everybody comes back to it.
+BEGINS = [0, 35, 125]
 PLANS = [
     [(0, 'join', u) for u in (1, 2, 3, 4)] + [(45, 'leave', 1), (75, 'leave', 2), (90, 'close')],
-    [(46, 'join', 1), (75, 'join', 2), (92, 'join', 3), (93, 'join', 4), (128, 'die')],
-    [(130 + u, 'join', u) for u in (1, 2, 3, 4)] + [(215, 'quiet'), (325, 'close')],
+    [(46, 'join', 1), (75, 'join', 2), (92, 'join', 3), (93, 'join', 4), (140, 'die')],
+    [(142 + u, 'join', u) for u in (1, 2, 3, 4)] + [(240, 'quiet'), (345, 'close')],
 ]
 
 
@@ -244,11 +247,11 @@ def storm():
     scripts = []
     for i, plan in enumerate(PLANS):
         steps = ', '.join('{%s}' % ', '.join(json.dumps(part) for part in step) for step in plan)
-        scripts.append(f'local RUN, ROLE, T0, FAULTS = "{run}", {i + 1}, {began}, 0.1\nlocal PLAN = {{{steps}}}\n' + game + WORLD + STORM)
+        scripts.append(f'local RUN, ROLE, FROM, T0, FAULTS = "{run}", {i + 1}, {BEGINS[i]}, {began}, 0.1\nlocal PLAN = {{{steps}}}\n' + game + WORLD + STORM)
 
     def later(i):
         # A task may run for five minutes, so the last one starts later.
-        time.sleep(35 * i)
+        time.sleep(BEGINS[i])
         return server(scripts[i])
 
     with ThreadPoolExecutor(len(scripts)) as pool:
@@ -264,7 +267,7 @@ def judge(said):
             if line.startswith('key '):
                 name, value = line[4:].split('\t', 1)
                 keys[name] = json.loads(value)
-            elif line.startswith('> ') and len(line.split(' ')) > 2:
+            elif line.startswith('> ') and line[2] != ' ' and len(line.split(' ')) > 2:
                 lines.append((float(line.split(' ')[1]), i + 1, line.split(' ')[2:]))
             elif line.startswith(('count', '---')):
                 print(line)

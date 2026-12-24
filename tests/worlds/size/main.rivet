@@ -1,7 +1,7 @@
 -- A world of a square kilometre with as many pieces as `Count` says: what one costs to keep, to change and to
 -- read again. `../on_roblox.py size` runs it on a real server.
 
-use rivet.worlds.{End, World, things}
+use rivet.worlds.{World, things}
 
 let PIECES = workspace.GetAttribute("Count") as? int ?? 1000
 let SIDE = 1000

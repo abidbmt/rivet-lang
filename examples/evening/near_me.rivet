@@ -1,5 +1,5 @@
 use arena.{screen}
-use evening.{Mine, lend_hand, shoulder}
+use evening.{Mine, fill_bags, lend_hand, shoulder}
 use evening_clock.{seconds, truck_run}
 use keys.{Keys, reading}
 use numbers.{METRE, numbers}
@@ -103,6 +103,8 @@ pub client fn look_near() {
 
     if at_truck(me) {
         hint = "F  get on"
+    } else if me.near.crouch > 0.5 {
+        hint = "B  lay sandbags here"
     }
 }
 
@@ -128,6 +130,10 @@ client {
 
     on Keys.hand.Pressed {
         lend_hand(whom)
+    }
+
+    on Keys.bags.Pressed {
+        fill_bags()
     }
 
     on Keys.shoulder.Pressed {

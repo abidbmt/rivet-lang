@@ -57,7 +57,7 @@ let ever = Lifetime()
 let SERVER = HttpService.GenerateGUID(false)
 
 -- How a kind of thing ends. Each has to, or the square it is in would grow for ever.
-pub enum End {
+pub enum RivetEnd {
     -- So many seconds after it came, whether anybody is there or not.
     After(seconds: number)
 
@@ -66,7 +66,7 @@ pub enum End {
 }
 
 -- Why something can't be done.
-pub enum Refusal {
+pub enum RivetRefusal {
     -- The square holds as many of this kind as it may.
     Full(most: int)
 
@@ -119,7 +119,7 @@ pub struct RivetPast {
 }
 
 -- What a player carries, in their save: how many of each thing.
-pub struct Bag {
+pub struct Goods {
     things: [string: int] = [:]
 
     -- Trades that aren't known to be done, by number.
@@ -130,7 +130,7 @@ pub struct Bag {
 }
 
 -- A player whose save has to be written now: `saving.kept = await Soldier.save(saving.player)`.
-pub struct Saving {
+pub struct RivetSaving {
     player: Player
     kept: bool = false
 }
@@ -166,7 +166,7 @@ enum RivetAnswer {
 -- Half of a trade: what it does to a thing. It counts once the square's key has it.
 struct RivetDeal {
     id: string
-    piece: Kept[any]
+    piece: Placed[any]
 
     -- Whether the thing comes with it, or goes.
     comes: bool = false
@@ -199,7 +199,7 @@ struct RivetOver {
     square: string
     id: string
     player: Player
-    bag: Bag
+    bag: Goods
     at: Moment
 
     -- The change of the square that forgets it.
@@ -207,7 +207,7 @@ struct RivetOver {
 }
 
 -- One thing that somebody left, as this server has it.
-pub struct Kept[T] {
+pub struct Placed[T] {
     -- The thing as it is now. It is frozen: `change` changes it.
     now: T
 
@@ -289,17 +289,17 @@ pub struct Kept[T] {
 
     -- Changes it together with a player's bag: both, or neither, whatever server stops. The things it
     -- takes are gone at once, and what it gives is there when it is done.
-    fn trade(self, player: Player, lines: fn(T, [string: int])) -> Result[bool, Refusal] {
+    fn trade(self, player: Player, lines: fn(T, [string: int])) -> Result[bool, RivetRefusal] {
         let plain: any = lines
         await self.square.world.deal(player, self.plain(), plain, comes: false, goes: false)
     }
 
     -- Takes it away together with a change to a player's bag.
-    fn take(self, player: Player, lines: fn([string: int])) -> Result[bool, Refusal] {
+    fn take(self, player: Player, lines: fn([string: int])) -> Result[bool, RivetRefusal] {
         await self.square.world.deal(player, self.plain(), |_, bag| lines(bag), comes: false, goes: true)
     }
 
-    fn plain(self) -> Kept[any] {
+    fn plain(self) -> Placed[any] {
         let me: any = self
         me
     }
@@ -432,8 +432,8 @@ struct RivetKind {
     first: [string: any]
     fields: string
     at: fn(any) -> Vector3
-    ends: End
-    all: [Kept[any]] = []
+    ends: RivetEnd
+    all: [Placed[any]] = []
     heard: [RivetHeard] = []
 
     fn text_of(self, thing: any, till: Moment?) -> string {
@@ -443,7 +443,7 @@ struct RivetKind {
         "{self.name}|{ends}|{turned(text)}"
     }
 
-    fn gain(self, kept: Kept[any]) {
+    fn gain(self, kept: Placed[any]) {
         self.all.push(kept)
         kept.nth = self.all.len()
 
@@ -452,14 +452,14 @@ struct RivetKind {
         }
     }
 
-    fn tell(self, one: RivetHeard, kept: Kept[any]) {
+    fn tell(self, one: RivetHeard, kept: Placed[any]) {
         spawn until one.life {
-            let lines: block(Kept[any], Lifetime) = one.lines
+            let lines: block(Placed[any], Lifetime) = one.lines
             await lines(kept, kept.life)
         }
     }
 
-    fn lose(self, kept: Kept[any]) {
+    fn lose(self, kept: Placed[any]) {
         let last = self.all[self.all.len()]
         self.all[kept.nth] = last
         last.nth = kept.nth
@@ -468,33 +468,33 @@ struct RivetKind {
 }
 
 -- The things of one kind.
-pub struct Things[T] {
+pub struct RivetThings[T] {
     kind: RivetKind
 
     -- Puts one where it stands, at once. The store has it a few seconds later.
-    fn put(self, thing: T) -> Result[Kept[T], Refusal] {
+    fn put(self, thing: T) -> Result[Placed[T], RivetRefusal] {
         let square = try self.room(thing)
         let plain: any = square.gain(self.kind, thing, true)
         square.touch()
-        let kept: Kept[T] = plain
+        let kept: Placed[T] = plain
         Ok(kept)
     }
 
     -- Puts one for something out of a player's bag: both, or neither, whatever server stops. It stands
     -- there at once, and goes again if the trade couldn't be done.
-    fn build(self, player: Player, thing: T, lines: fn([string: int])) -> Result[Kept[T], Refusal] {
+    fn build(self, player: Player, thing: T, lines: fn([string: int])) -> Result[Placed[T], RivetRefusal] {
         let square = try self.room(thing)
         let piece = square.gain(self.kind, thing, false)
         let _ = try await self.kind.world.deal(player, piece, |_, bag| lines(bag), comes: true, goes: false)
         let plain: any = piece
-        let kept: Kept[T] = plain
+        let kept: Placed[T] = plain
         Ok(kept)
     }
 
     -- Every one this server has now.
-    fn all(self) -> [Kept[T]] {
+    fn all(self) -> [Placed[T]] {
         let all: any = self.kind.all
-        let mine: [Kept[T]] = all
+        let mine: [Placed[T]] = all
         mine.copy()
     }
 
@@ -503,7 +503,7 @@ pub struct Things[T] {
     }
 
     -- Runs these lines for each one there is and each that comes, with a life that ends when it goes.
-    fn added(self, lines: block(Kept[T], Lifetime)) until life {
+    fn added(self, lines: block(Placed[T], Lifetime)) until life {
         let plain: any = lines
         let one = RivetHeard(lines: plain, life: life)
         self.kind.heard.push(one)
@@ -517,7 +517,7 @@ pub struct Things[T] {
         }
     }
 
-    fn room(self, thing: T) -> Result[RivetSquare, Refusal] {
+    fn room(self, thing: T) -> Result[RivetSquare, RivetRefusal] {
         let world = self.kind.world
         let square = world.squares[world.square_at(self.kind.at(thing))] ?? return Err(.Elsewhere)
 
@@ -549,7 +549,7 @@ struct RivetSquare {
 
     -- What the key holds of each thing, and the thing. A thing whose trade isn't done has "".
     texts: [string] = []
-    pieces: [Kept[any]] = []
+    pieces: [Placed[any]] = []
 
     -- Things of kinds this game doesn't know, and what fields theirs had.
     strange: [string] = []
@@ -607,9 +607,9 @@ struct RivetSquare {
     }
 
     -- A thing comes. One that isn't sure is written only with its trade.
-    fn gain(self, kind: RivetKind, thing: any, sure: bool) -> Kept[any] {
+    fn gain(self, kind: RivetKind, thing: any, sure: bool) -> Placed[any] {
         let till = match kind.ends {
-            After(seconds) => Moment.now() + seconds
+            After(seconds) => self.world.today() + seconds
             Most(_) => nil
         }
 
@@ -619,11 +619,11 @@ struct RivetSquare {
         self.stand(kind, frozen(own), if sure { text } else { "" }, till, sure)
     }
 
-    fn stand(self, kind: RivetKind, thing: any, text: string, till: Moment?, sure: bool) -> Kept[any] {
+    fn stand(self, kind: RivetKind, thing: any, text: string, till: Moment?, sure: bool) -> Placed[any] {
         self.texts.push(text)
         self.bytes += string.len(text)
 
-        let kept: Kept[any] = Kept(
+        let kept: Placed[any] = Placed(
             now: thing,
             life: Lifetime(),
             sure: if sure { thing } else { nil },
@@ -644,7 +644,7 @@ struct RivetSquare {
         kept
     }
 
-    fn lose(self, kept: Kept[any]) {
+    fn lose(self, kept: Placed[any]) {
         self.set_text(kept.slot, "")
         let end = self.texts.len()
         let last = self.pieces[end]
@@ -870,14 +870,13 @@ struct RivetSquare {
     }
 
     fn ends_at(self, till: Moment) {
-        if self.first_end == nil or till < self.first_end! {
-            self.first_end = till
-        }
+        let first = self.first_end ?? till
+        self.first_end = if till < first { till } else { first }
     }
 
     -- Reads what the key holds, some of it each frame.
     fn load(self, key: RivetSquareKey) {
-        let now = Moment.now()
+        let now = self.world.today()
         var began = os.clock()
 
         for (id, at) in key.done {
@@ -1001,22 +1000,26 @@ pub struct World {
     reading: bool = false
     left: number = AT_ONCE
     filled: Moment = Moment.now()
+
+    -- How far a test is ahead of the clock.
+    ahead: number = 0
+
     look_at: Moment = Moment.now()
     ask_at: Moment = Moment.now()
 
     -- How a player's bag is found, and written.
-    bag_of: (fn(Player) -> Bag?)? = nil
-    save: (block(Saving))? = nil
+    bag_of: (fn(Player) -> Goods?)? = nil
+    save: (block(RivetSaving))? = nil
 
     -- Things with a trade under way, trades this server works on by number, and those that are over.
-    busy: [Kept[any]] = []
-    mine: [string: Bag] = [:]
+    busy: [Placed[any]] = []
+    mine: [string: Goods] = [:]
     settling: Set[string] = Set([])
     over: [RivetOver] = []
 
     -- Says where a player's bag is, and how their save is written:
     -- `valley.bags(|player| Soldier.of(player)?.bag) |saving| { saving.kept = await Soldier.save(saving.player) }`.
-    fn bags(self, of: fn(Player) -> Bag?, save: block(Saving)) {
+    fn bags(self, of: fn(Player) -> Goods?, save: block(RivetSaving)) {
         self.bag_of = of
         self.save = save
     }
@@ -1097,8 +1100,9 @@ pub struct World {
         all
     }
 
-    -- Writes everything, lets go of it, and reads it again, as the next evening's server does: for a test.
-    fn reopen(self) {
+    -- Writes everything, lets go of it, and reads it again, as the server of another evening does: for a test.
+    -- `later` is how many seconds have gone by for what ends.
+    fn reopen(self, later: number = 0) {
         await self.loaded()
 
         let before = self.squares.copy()
@@ -1112,6 +1116,8 @@ pub struct World {
                 await task.wait()
             }
         }
+
+        self.ahead += later
 
         await self.loaded()
     }
@@ -1127,6 +1133,10 @@ pub struct World {
         }
 
         most
+    }
+
+    fn today(self) -> Moment {
+        Moment.now() + self.ahead
     }
 
     fn square_at(self, at: Vector3) -> string {
@@ -1248,12 +1258,22 @@ pub struct World {
             return
         }
 
+        var room: number? = nil
+
         for (name, wanted) in self.wanted {
-            if self.running >= AT_ONCE or self.store().room() - self.running <= FREE {
+            if self.running >= AT_ONCE or (room ?? math.huge) <= FREE {
                 return
             }
 
             if self.squares[name] == nil and not wanted.asking and now >= wanted.at {
+                -- Asked once each time, since Roblox takes a while over it.
+                let left = room ?? self.store().room()
+
+                if left <= FREE {
+                    return
+                }
+
+                room = left - 1
                 wanted.asking = true
                 self.running += 1
 
@@ -1377,6 +1397,12 @@ pub struct World {
             }
         }
 
+        if due.len() == 0 {
+            return
+        }
+
+        var room = if self.closing { math.huge } else { self.store().room() }
+
         -- Those that somebody waits for first, then the longest without a write.
         due.sort(|a, b| {
             let waits = a.kept < a.must
@@ -1388,9 +1414,11 @@ pub struct World {
                 return
             }
 
-            if not self.closing and (self.left < 1 or self.store().room() - self.running <= FREE) {
+            if not self.closing and (self.left < 1 or room <= FREE) {
                 return
             }
+
+            room -= 1
 
             self.left -= 1
             self.running += 1
@@ -1406,7 +1434,7 @@ pub struct World {
     fn look(self, now: Moment, players: [Player]) {
         for (_, square) in self.squares {
             if square.loaded {
-                square.sweep(now)
+                square.sweep(self.today())
             }
         }
 
@@ -1458,7 +1486,7 @@ pub struct World {
     }
 
     -- Writes a player's save, and gives whether the store has the bag as it is now.
-    fn write_bag(self, player: Player, bag: Bag) -> bool {
+    fn write_bag(self, player: Player, bag: Goods) -> bool {
         let of = self.bag_of ?? return false
         let save = self.save ?? return false
 
@@ -1467,7 +1495,7 @@ pub struct World {
         }
 
         let over = self.over.filter(|one| one.bag == bag and one.forgotten == nil)
-        let saving = Saving(player: player)
+        let saving = RivetSaving(player: player)
         await save(saving)
 
         -- A player who left has no bag here any more, and it was this one that was written.
@@ -1500,11 +1528,11 @@ pub struct World {
         true
     }
 
-    fn deal(self, player: Player, piece: Kept[any], lines: fn(any, [string: int]), comes: bool, goes: bool) -> Result[bool, Refusal] {
+    fn deal(self, player: Player, piece: Placed[any], lines: fn(any, [string: int]), comes: bool, goes: bool) -> Result[bool, RivetRefusal] {
         let square = piece.square
 
         -- A thing that comes with the trade goes when it can't be done.
-        fn refuse(why: Refusal) -> Result[bool, Refusal] {
+        fn refuse(why: RivetRefusal) -> Result[bool, RivetRefusal] {
             if comes and not piece.gone {
                 piece.drop()
             }
@@ -1612,7 +1640,7 @@ pub struct World {
         Err(if written { .Refused } else { .NoBag })
     }
 
-    fn close_mark(self, bag: Bag, id: string, mark: RivetMark, done: bool) {
+    fn close_mark(self, bag: Goods, id: string, mark: RivetMark, done: bool) {
         self.mine.remove(id)
 
         if bag.open[id] != nil {
@@ -1626,7 +1654,7 @@ pub struct World {
     }
 
     -- Ends each trade of a bag that another server began, or this one in an earlier visit.
-    fn settle_all(self, bag: Bag) {
+    fn settle_all(self, bag: Goods) {
         for (id, mark) in bag.open {
             if self.mine[id] == bag {
                 continue
@@ -1658,7 +1686,6 @@ pub struct World {
         var known = false
 
         while not known {
-
             let message = await store.update(mark.square, |old| {
                 done = false
                 let key: RivetSquareKey = old ?? return nil
@@ -1711,7 +1738,7 @@ pub struct World {
 
 -- A kind of thing that this world keeps: its name in the store, one as an example, whose fields fill those that
 -- an older one doesn't have, where one stands, and how it ends.
-pub fn things[T](world: World, name: string, like: T, at: fn(T) -> Vector3, ends: End) -> Things[T] {
+pub fn things[T](world: World, name: string, like: T, at: fn(T) -> Vector3, ends: RivetEnd) -> RivetThings[T] {
     if world.started {
         error("the world {world.name} is held already: say what it keeps before `hold`")
     }
@@ -1731,7 +1758,7 @@ pub fn things[T](world: World, name: string, like: T, at: fn(T) -> Vector3, ends
     let place: any = at
     let kind = RivetKind(name: name, world: world, first: first, fields: fields.join(","), at: place, ends: ends)
     world.kinds[name] = kind
-    Things(kind: kind)
+    RivetThings(kind: kind)
 }
 
 -- A moment as whole seconds, as a square's key has it.
@@ -1740,7 +1767,7 @@ fn seconds_of(at: Moment) -> int {
     math.ceil(seconds as? number ?? 0)
 }
 
-fn most_of(ends: End) -> int? {
+fn most_of(ends: RivetEnd) -> int? {
     match ends {
         After(_) => nil
         Most(count) => count
@@ -1782,7 +1809,7 @@ fn with_all(one: [string: int], other: [string: int]) -> [string: int] {
     all
 }
 
-fn add_to(bag: Bag, goods: [string: int], times: int) {
+fn add_to(bag: Goods, goods: [string: int], times: int) {
     for (what, n) in goods {
         let now = (bag.things[what] ?? 0) + n * times
 

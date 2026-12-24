@@ -1,6 +1,6 @@
 -- The storm's game before two updates: it knows no wrecks and no crates, and its walls have no `hits`.
 
-use rivet.worlds.{End, World, things}
+use rivet.worlds.{World, things}
 
 struct Wall {
     id: string

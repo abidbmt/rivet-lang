@@ -309,7 +309,7 @@ fn scatter(field: Field, seed: int, round: number, count: int) {
 }
 
 -- How far a point is from the road, in metres.
-fn from_road(road: [Vector3], x: number, z: number) -> number {
+pub fn from_road(road: [Vector3], x: number, z: number) -> number {
     let here = Vector3(x, 0, z)
     var least = math.huge
 

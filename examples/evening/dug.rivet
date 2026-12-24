@@ -1,0 +1,81 @@
+use arena.{arena}
+use bags.{dig, digging, ground, laid, rows}
+use evening.{evening, plan, who_is}
+use north.{at_peace}
+use numbers.{METRE, numbers}
+use orders.{send}
+use soldier.{ahead_of}
+use valley.{field, my_field}
+use ways.{ways}
+
+-- Sandbags, tried by a script.
+
+-- A shot from ten metres before a man, so many metres above his feet.
+fn stopped(at: Vector3, look: Vector3, up: number) -> bool {
+    let high = Vector3(0, up * METRE, 0)
+    field.struck(at + look * 10 * METRE + high, at + high) != nil
+}
+
+-- What a player's own machine says of a shot there.
+client remote fn ask_shot(from: Vector3, to: Vector3) {
+    say_shot(my_field.struck(from, to) != nil)
+}
+
+var hers = false
+
+server remote fn say_shot(_player: Player, stopped: bool) {
+    hers = stopped
+}
+
+test("a row of sandbags stops a bullet, and lies there the next evening") {
+    at_peace(evening, plan)
+    let ana = await join("Ana")
+    await ground.loaded()
+    await task.wait(3)
+    let man = who_is(ana)!
+    let clock = evening.clock
+    expect(dig(evening, man))
+    await task.wait(numbers.bags.takes + 2)
+    print("a row after {math.round(evening.clock - clock)} seconds")
+    expect(not digging(man) and rows.len() == 1)
+
+    let row = rows.all()[1].now
+    let look = ahead_of(row.yaw)
+    expect(row.by == man.name)
+    expect(stopped(man.at, look, 0.6))
+    expect(not stopped(man.at, look, 1.5))
+    let low = man.at + Vector3(0, 0.6 * METRE, 0)
+    ask_shot(ana, low + look * 10 * METRE, low)
+    await task.wait(1)
+    expect(hers)
+    expect(ways.spots.find(|spot| spot.cover != nil and (spot.at - row.at).Magnitude < METRE) != nil)
+
+    await ground.reopen()
+    expect(rows.len() == 1 and (rows.all()[1].now.at - row.at).Magnitude < 0.01)
+    expect(laid.len() == 1)
+}
+
+test("whoever steps away has filled nothing") {
+    at_peace(evening, plan)
+    let ana = await join("Ana")
+    await ground.loaded()
+    await task.wait(3)
+    let man = who_is(ana)!
+    expect(dig(evening, man))
+    arena.at.thing(man.id)!.near.at += Vector3(METRE, 0, 0)
+    await task.wait(1)
+    expect(not digging(man) and rows.len() == 0)
+}
+
+test("a squad of programs digs in where it stops, and lays no more than its rows") {
+    at_peace(evening, plan)
+    numbers.evening.gathers = 60
+    await ground.loaded()
+    await task.wait(1)
+    let goal = Vector3(-622, 0, 10) * METRE
+    expect(send(evening, evening.officer()!, 1, .Hold, [Vector3(-664, 0, 40) * METRE, goal], 900))
+    await task.wait(230)
+    let near = rows.all().filter(|row| (row.now.at - goal).Magnitude < 60 * METRE)
+    print("{near.len()} rows, {math.round(ground.behind())} seconds behind")
+    expect(near.len() >= 3 and near.len() <= numbers.bags.a_squad)
+}
