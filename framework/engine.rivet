@@ -182,8 +182,9 @@ pub struct EngineNow {
     @sent(nearest: 1 / 100)
     wear: number = 0
 
-    -- Where the pedal has come to, how fast the turbo spins, and how hard it works: from 0 to 1.
-    @sent(never)
+    -- Where the pedal has come to, how fast the turbo spins, and how hard it works: from 0 to 1. Who sits beside the driver
+    -- isn't told the driver's hands, and hears by the pedal how hard it pulls.
+    @sent(nearest: 1 / 16)
     pedal: number = 0
 
     @sent(never)

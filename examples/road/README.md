@@ -70,7 +70,7 @@ Inside, the car: its engine under load and off the gas, the gear changes, the wh
 
 A gunner knows by ear when he can fire: the shell slides in, the breech shuts, and the commander says "Loaded." A shell that glances off whines away, one that sticks is a single deep blow, and one that comes in tears, rings in the ears and lets pieces fall. The crew says the same words for the same thing, one at a time, and whoever is out says nothing.
 
-Of all engines, the player's own is heard and the three nearest of the others.
+The engine is heard as it is: how hard it pulls, a cylinder that fails, a knock when it is worn, too hot or without oil. Of all engines, the player's own is heard and the three nearest of the others.
 
 The Heron and the Marten are Rivet's own models, built by [art/vehicles/src](art/vehicles/src/heron.py) with Blender's Python (`pip install bpy numpy pillow`) from the plates in their tables. After a change to a table, make its model again and send it:
 
