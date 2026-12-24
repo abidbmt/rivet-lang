@@ -27,4 +27,4 @@ What every game wrote again, written once in Rivet (plan step 13). A game reads 
 
 What the compiler can check or make faster went into the language instead: `player struct`, `@leaderboard`, `list.sort`, `synced var` and `Moment` (language.md). Why each piece sits where it does is in decisions.md, 2026-12-15.
 
-A file here is plain Rivet, laid out by `rivet fmt` and checked by `cargo test` like a game's. A struct a file keeps to itself is named `Rivet…`, `RivetBody`, since a game names each struct once and may write its own `Body`. Changing one changes every game that uses it: run `cargo test` and the games' Roblox checks that use it.
+A file here is plain Rivet, laid out by `rivet fmt` and checked by `cargo test` like a game's. A `pub`, tag, `player` or `saved` struct here is named `Rivet…`, `RivetTrack`, since a game names each of those once and may write its own `Track`. Any other is its file's own. Changing one changes every game that uses it: run `cargo test` and the games' Roblox checks that use it.

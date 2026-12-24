@@ -12,6 +12,11 @@ pub enum Tool {
     Lamp
 }
 
+pub value struct Coat {
+    tone: string
+    worn: number
+}
+
 pub struct Near {
     at: Vector3 = Vector3.zero
     look: CFrame = CFrame()
@@ -22,6 +27,7 @@ pub struct Near {
     name: string = "a"
     bag: [int] = []
     fine: number = 0
+    coat: Coat = Coat(tone: "red", worn: 0)
 }
 
 pub enum Sound {
@@ -42,6 +48,7 @@ struct Was {
     name: string
     bag: int
     age: number
+    coat: Coat
 }
 
 type Man = Thing[Near, Nothing, Nothing, Nothing]
@@ -94,12 +101,14 @@ fn was(man: Man, tick: int) -> Was {
         name: near.name,
         bag: near.bag.len(),
         age: near.since.age(),
+        coat: near.coat,
     )
 }
 
 fn same(a: Was, b: Was) -> bool {
     (a.at - b.at).Magnitude < 0.001 and math.abs(a.fine - b.fine) < 0.0002 and math.abs(a.turned - b.turned) < 0.001 and a.up == b.up
         and a.times == b.times and a.lamp == b.lamp and a.tall == b.tall and a.name == b.name and a.bag == b.bag and math.abs(a.age - b.age) < 1e-6
+        and a.coat == b.coat
 }
 
 -- Everything of a thing changes, each at its own time.
@@ -125,6 +134,7 @@ fn busy(man: Man, at: Now) {
         near.tall = not near.tall
         near.name = "at {at.tick}"
         near.bag.push(at.tick)
+        near.coat = Coat(tone: if near.tall { "red" } else { "blue" }, worn: at.tick / 700)
         at.tell(.Quiet)
     }
 }
@@ -136,7 +146,6 @@ fn turn(stage: Stage, steps: int, each: fn(int) = |_| {}) {
         each(stage.server.at.tick)
     }
 }
-
 
 test("what a scene shows is what the things were, whatever is in them") {
     let ana = await join("Ana")

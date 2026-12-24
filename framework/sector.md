@@ -216,7 +216,7 @@ If the lines of `run` stop with an error, the server keeps the sector. Its battl
 Numbers, text, `bool`, structs, lists, maps, enums, `Vector3`, `CFrame` and `Color3`.
 
 - **No Instance or function.** The order stops with an error that names the field, and nothing has changed.
-- **No value struct.** It comes back as a plain table that `==` doesn't know. Nothing warns of this.
+- **No value struct.** The order stops with an error: from the store, `==` wouldn't know it again.
 - **No empty case of an enum whose other cases hold something,** such as `.Free` beside `.Held(by: Side)`. The order stops with an error. An enum whose cases are all empty is fine, and an order may be any case.
 
 After the first evening, the sectors in the store are older than the game:

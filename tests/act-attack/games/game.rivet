@@ -39,6 +39,10 @@ pub struct Kept {
     calm: Since = Since()
 }
 
+pub struct Feet {
+    go: Vector2 = Vector2(0, 0)
+}
+
 pub struct Hands {
     dash: Press = Press(keep: 0.3)
     fire: Press = Press(keep: 0.15)
@@ -46,6 +50,7 @@ pub struct Hands {
     throttle: number = 0
     steer: number = 0
     aim: Vector3 = Vector3(0, 0, -1)
+    feet: Feet = Feet()
 }
 
 -- Each has its number, a press's own where a press made it, so that one heard twice is known from two.
@@ -273,7 +278,7 @@ fn walk(one: One, at: Now) {
         Stunned => 0
     }
 
-    near.at += Vector3(math.clamp(hands.steer, -1, 1), 0, math.clamp(hands.throttle, -1, 1)) * (pace / 60)
+    near.at += Vector3(math.clamp(hands.feet.go.X, -1, 1), 0, math.clamp(hands.feet.go.Y, -1, 1)) * (pace / 60)
 }
 
 pub fn ridden(one: One) -> int? {

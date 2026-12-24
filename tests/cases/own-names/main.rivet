@@ -1,0 +1,123 @@
+use shop.{opened, shop}
+
+struct Body: Shown {
+    name: string
+    side: Side = .Down
+
+    fn show(self) -> string {
+        "main body {self.name}"
+    }
+
+    fn told(self) -> string {
+        "told {self.name}"
+    }
+
+    fn +(self, other: Body) -> Body {
+        Body(name: self.name + other.name)
+    }
+}
+
+value struct Spot {
+    x: string
+    y: string
+}
+
+enum Side {
+    Up(by: string)
+    Down
+
+    fn show(self) -> string {
+        match self {
+            Up(by) => "main up {by}"
+            Down => "main down"
+        }
+    }
+}
+
+struct Box[T] {
+    held: [T]
+}
+
+trait Shown {
+    fn told(self) -> string
+}
+
+entity struct Crate {
+    lid: bool
+}
+
+type Chest = Model {
+    Lid: Part
+}
+
+saved struct Pack {
+    bodies: [string: Body] = [:]
+}
+
+pub struct Coin {
+    worth: int
+}
+
+fn show[T: Shown](x: T) -> string {
+    x.told()
+}
+
+server remote fn stow(player: Player, body: Body) {
+    let pack = Pack.of(player) ?? return
+    pack.bodies["one"] = body
+}
+
+fn chest_of(model: Model) -> string {
+    if let chest = model as? Chest {
+        "lid {chest.Lid.Name}"
+    } else {
+        "no chest"
+    }
+}
+
+test("the other file's") {
+    let lines = shop()
+    expect(lines[1] == "shop body 1")
+    expect(lines[2] == "shop body 2")
+    expect(lines[3] == "shop body 3")
+    expect(lines[4] == "shown 2")
+    expect(lines[5] == "1 spot, true")
+    expect(lines[6] == "shop left, shop right 4")
+    expect(lines[7] == "box 3")
+    expect(lines[8] == "shop crate 2")
+}
+
+test("this file's") {
+    let bodies = [Body(name: "a"), Body(name: "b")]
+    expect((bodies[1] + bodies[2]).show() == "main body ab")
+    expect(show(bodies[2]) == "told b")
+    expect(Spot(x: "a", y: "b") == Spot(x: "a", y: "b"))
+    expect(Side.Down.show() == "main down")
+    expect(Side.Up(by: "me").show() == "main up me")
+    expect(Box(held: ["a"]).held.len() == 1)
+    expect(Coin(worth: 5).worth == 5)
+
+    Crate.add(lid: true)
+
+    for crate in Crate {
+        expect(crate.lid)
+    }
+}
+
+test("what is sent, saved and found") {
+    let ann = await join("Ann")
+    stow(ann, Body(name: "rope", side: .Up(by: "me")))
+    let body = Pack.of(ann)!.bodies["one"]!
+    expect(body.show() == "main body rope")
+    expect(body.side.show() == "main up me")
+
+    let one = Model(Name: "one")
+    let lid = Model(Name: "Lid", Parent: one)
+    Part(Name: "Lock", Parent: lid)
+    let two = Model(Name: "two")
+    Part(Name: "Lid", Parent: two)
+    expect(opened(one) == "lock Lock")
+    expect(opened(two) == "no chest")
+    expect(chest_of(one) == "no chest")
+    expect(chest_of(two) == "lid Lid")
+}

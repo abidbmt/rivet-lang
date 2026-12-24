@@ -61,6 +61,9 @@ pub struct Sig {
     /// `...: T`: any number of `T` after the named ones.
     pub rest: Option<ApiType>,
     pub ret: ApiType,
+    /// `-> ...T`: a `T` for each value it is given, as
+    /// `CFrame.PointToObjectSpace` gives.
+    pub each: bool,
     /// The method may yield: other code can run before it returns.
     pub yields: bool,
     /// A package's generic function: its type parameters, which its types
@@ -608,6 +611,10 @@ fn name_and_sig(text: &str) -> Result<(String, Sig), String> {
     };
     let close = matching(text, open).ok_or("no `)`")?;
     let ret = text[close + 1..].strip_prefix(" -> ").ok_or("no `->`")?;
+    let (each, ret) = match ret.strip_prefix("...") {
+        Some(ret) => (true, ret),
+        None => (false, ret),
+    };
     let mut params = Vec::new();
     let mut rest = None;
     for p in split_top(&text[open + 1..close]) {
@@ -632,6 +639,7 @@ fn name_and_sig(text: &str) -> Result<(String, Sig), String> {
         params,
         rest,
         ret: ty_of(ret)?,
+        each,
         yields: false,
         generics: Vec::new(),
     };

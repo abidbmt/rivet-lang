@@ -916,7 +916,7 @@ pub fn node(p: &Program, ty: TypeId, v: &Json) -> Node {
         Ty::Entity(s) => leaf(
             format!(
                 "{} {}",
-                p.structs[*s as usize].name,
+                p.types.struct_names[*s as usize],
                 scalar(v).unwrap_or_default()
             ),
             name,
