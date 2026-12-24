@@ -1,8 +1,7 @@
 -- One step of a match, a tenth of a second, and the number that checks it came out the same.
 
-use state.{Match, Unit, fill_buckets, new_match}
+use state.{Match, Unit, place_units, new_match}
 use halls.{settle}
-use paths.{forget_fields}
 use computer.{Mind, think}
 use units.{act, spread, fly}
 use halls.{work_buildings}
@@ -17,14 +16,14 @@ pub fn step(m: Match, log: Log) {
     m.shots.clear()
     m.cleared.clear()
     carry_out(log, m)
-    fill_buckets(m)
+    place_units(m)
     work_buildings(m)
 
     for unit in m.units {
         act(m, unit)
     }
 
-    fill_buckets(m)
+    place_units(m)
     spread(m)
     fly(m)
     bury(m)
@@ -147,7 +146,6 @@ pub fn play_computers(seed: int, sides: int, most: int) -> (Match, Log) {
     }
 
     let m = new_match(seed, names, teams, computers)
-    forget_fields()
 
     for side in m.sides {
         settle(m, side)
@@ -183,7 +181,6 @@ test("two computers play: they gather, build, train and fight") {
 -- Plays a match again from its seed and the commands its log kept, each at the step it was done.
 pub fn replay(seed: int, names: [string], kept: Log, steps: int) -> Match {
     let m = new_match(seed, names, names.map(|_| 0), names.map(|_| true))
-    forget_fields()
 
     for side in m.sides {
         settle(m, side)
@@ -211,5 +208,5 @@ test("a match played again from its seed and commands comes out the same") {
     let again = replay(23, ["Computer 1", "Computer 2", "Computer 3"], log, m.tick)
     expect(again.tick == m.tick)
     expect(check_number(again) == first)
-    expect(first == 297359551)
+    expect(first == 867074391)
 }

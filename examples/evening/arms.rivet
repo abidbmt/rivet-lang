@@ -15,6 +15,9 @@ let CHANGE = 2.9        -- seconds for a magazine
 let TO_EYE = 0.35       -- seconds until the gun is up
 let TAU = 2 * math.pi
 
+-- Nobody can tell how shaken a program is at every step, so it is not told at every step either.
+let CALMS = 20
+
 pub fn arms(field: Field, man: Soldier, at: Now, launch: Launch) {
     let near = man.near
     let own = man.own()
@@ -27,8 +30,10 @@ pub fn arms(field: Field, man: Soldier, at: Now, launch: Launch) {
 
     let blows = own.blows.take(at.tick).len()
 
-    if near.shaken > 0 or blows > 0 {
-        near.shaken = math.min(math.max(near.shaken - DT / aiming.calm_in, 0) + aiming.shaken_by * blows, 1)
+    let calms = near.shaken > 0 and at.tick % CALMS == man.id % CALMS
+
+    if calms or blows > 0 {
+        near.shaken = math.min(math.max(near.shaken - if calms { CALMS * DT / aiming.calm_in } else { 0 }, 0) + aiming.shaken_by * blows, 1)
     }
 
     if hands.there and near.doing == .Walking {

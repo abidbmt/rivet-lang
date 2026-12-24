@@ -4,11 +4,13 @@ use body.{Part}
 use bodies.{bodies, embody, look_where, move_bodies, posture}
 use care.{care_passes, gone, heals, help, hurt, lift, load, lower, settle, sit, get_off, succeed}
 use carers.{carers_think, truck_thinks}
+use eyes.{eyes_look}
 use evening_clock.{HOME, drives, seconds}
 use harm.{strikes}
 use keeper.{News}
 use kept.{keeper, kept_deed, kept_passes, told}
 use life.{Life}
+use north.{Plan, deploy, north_thinks}
 use numbers.{METRE, numbers}
 use officer.{officer_thinks}
 use orders.{mark, report, rub_out, send, understood}
@@ -16,7 +18,7 @@ use people.{Due, Evening, Paper, Role, Sign, Squad, Trooper, Verb, Word, squad_n
 use soldier.{Soldier, go}
 use squads.{squads_think}
 use truck.{Run, Truck}
-use valley.{Place, words_for}
+use valley.{Place, field, words_for}
 use ways.{ways}
 
 -- The evening as it is played: who is there, and what a player may ask of it.
@@ -40,13 +42,6 @@ fn hand_over(man: Trooper) {
     mine.paper = man.paper
 }
 
-pub let evening = Evening(truck: Truck(run: Run(from: HOME, to: HOME, began: -1000)), luck: Random.new(), wrote: |man| hand_over(man), turned: |man| posture(man), kept: kept_deed)
-
--- Where somebody new stands in the camp.
-fn berth(squad: int, i: int) -> Vector3 {
-    Place.Camp.at() + Vector3(if squad == 0 { -10 } else { -16 + squad * 7 }, 0, 1 + (i % 5) * 2.2 + i // 5 * 1.1) * METRE
-}
-
 -- The dead lie where they fell, for a while.
 struct Corpse {
     man: Soldier
@@ -55,6 +50,33 @@ struct Corpse {
 
 let corpses: [Corpse] = []
 let LIE = 6 * 60
+
+-- Somebody's body does what the rules say of them. The other side's men get theirs here, and a dead program's body stays
+-- behind.
+fn follows(who: Trooper) {
+    if who.player == nil and who.word != "dead" and bodies[who.id] == nil and who.side == .North {
+        let _ = embody(who, math.pi / 2)
+    }
+
+    posture(who)
+
+    if who.word == "dead" and who.player == nil {
+        bodies.remove(who.id)
+
+        if let man = arena.at.thing(who.id) {
+            corpses.push(Corpse(man: man, clock: seconds()))
+        }
+    }
+}
+
+pub let plan = Plan()
+
+pub let evening = Evening(truck: Truck(run: Run(from: HOME, to: HOME, began: -1000)), luck: Random.new(), wrote: |man| hand_over(man), turned: |man| follows(man), kept: kept_deed)
+
+-- Where somebody new stands in the camp.
+fn berth(squad: int, i: int) -> Vector3 {
+    Place.Camp.at() + Vector3(if squad == 0 { -10 } else { -16 + squad * 7 }, 0, 1 + (i % 5) * 2.2 + i // 5 * 1.1) * METRE
+}
 
 -- What is left of a player is no longer theirs.
 fn leave_body(man: Soldier) {
@@ -94,9 +116,15 @@ fn drop(who: Trooper) {
     }
 }
 
+let FULL = 2 + numbers.evening.squads * numbers.evening.a_squad
+
 pub fn gather() {
     let _ = add(.Officer, 0)
     let _ = add(.Doctor, 0)
+
+    if numbers.war.scale > 0 {
+        deploy(evening, plan, FULL)
+    }
 
     for number in 1..numbers.evening.squads {
         evening.squads.push(Squad(number: number))
@@ -137,8 +165,6 @@ client remote fn wait_for(why: string) {
 fn player_of(user: int) -> Player? {
     Players.playing().find(|player| player.UserId == user)
 }
-
-let FULL = 2 + numbers.evening.squads * numbers.evening.a_squad
 
 fn full() -> bool {
     evening.men.filter(|man| man.side == .South).len() >= FULL
@@ -254,6 +280,20 @@ fn hear(news: News) {
 
 told = hear
 
+evening.body = |side| {
+    let man = arena.add()
+    man.near.side = side
+    man.id
+}
+
+evening.clears = |who| {
+    bodies.remove(who.id)
+
+    if let man = arena.at.thing(who.id) {
+        arena.remove(man)
+    }
+}
+
 evening.arrives = |due| {
     if let player = due.player {
         if player_of(player.UserId) != nil {
@@ -307,34 +347,44 @@ fn tell_bodies() {
 }
 
 pub fn pass(tick: int) {
-    if tick % (RATE // 2) == 0 {
-        evening.clock = seconds()
-        let run = evening.truck.run
-        look_where(evening)
-        officer_thinks(evening, ways)
-        squads_think(evening, ways)
-        carers_think(evening)
-        truck_thinks(evening)
+    eyes_look(evening, field, tick % RATE, RATE)
 
-        if evening.truck.run != run {
-            drives(evening.truck.run)
+    -- The rest twice a second, and no two heavy things in the same step.
+    match tick % (RATE // 2) {
+        0 => {
+            evening.clock = seconds()
+            look_where(evening)
+            officer_thinks(evening, ways)
         }
+        6 => squads_think(evening, ways)
+        12 => north_thinks(evening, plan, 0.5, ways)
+        18 => {
+            let run = evening.truck.run
+            carers_think(evening)
+            truck_thinks(evening)
 
-        if tick % RATE == 0 {
-            kept_passes(evening.men)
+            if evening.truck.run != run {
+                drives(evening.truck.run)
+            }
         }
-
-        care_passes(evening, 0.5)
-        tell_bodies()
-
-        corpses.retain(|corpse| {
-            if evening.clock - corpse.clock < LIE {
-                return true
+        24 => {
+            if tick % RATE == 24 {
+                kept_passes(evening.men)
             }
 
-            arena.remove(corpse.man)
-            false
-        })
+            care_passes(evening, 0.5)
+            tell_bodies()
+
+            corpses.retain(|corpse| {
+                if evening.clock - corpse.clock < LIE {
+                    return true
+                }
+
+                arena.remove(corpse.man)
+                false
+            })
+        }
+        _ => {}
     }
 
     move_bodies(evening, tick)

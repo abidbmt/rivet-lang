@@ -242,6 +242,7 @@ end
 The answer is about the save as it was when you asked: everything in it by then is written.
 
 - **It waits as long as it takes.** While the store is down it keeps trying, for minutes if it must, and answers when it is written. So nothing has to be put back: the death stands, and is told late.
+- **As a player leaves,** `on Players.PlayerRemoving` still has the save. What it changes there is in the last save, and asking there is answered too.
 - **`false` means this server doesn't have the save:** it hasn't loaded yet, the player has left and the server couldn't write their last save before it closed, or another server took it over. Nothing more can be kept here, so say nothing.
 - **A server that stops before the answer** never reaches the next line. The save then holds the change or doesn't, and nobody was told.
 
@@ -304,7 +305,7 @@ A player who is already in the game when the store fails plays on. What they do 
 
 ## What a field can hold
 
-Ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, sets of what such a map's keys are, and structs of these. Anything else, such as an Instance, is a compile error, rather than a save that quietly loses it:
+Ints, numbers, strings, bools, enums, with whatever their cases hold, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, sets of what such a map's keys are, and structs of these. Anything else, such as an Instance, is a compile error, rather than a save that quietly loses it:
 
 ```rivet,fails
 saved struct Garden {
@@ -318,6 +319,61 @@ main.rivet:3:5: error[save]: a data store can't keep `shed`: it holds Part
   3 |     shed: Part? = nil
     |     ^^^^
    help: an Instance can't be saved: save what makes it, such as its position
+```
+
+What a thing is right now is often one of a few cases, each with its own values. The save holds it as it is:
+
+```rivet,new
+enum Hold {
+    Fit
+    Down(left: number)
+    Carried(by: string)
+}
+
+saved struct Soldier {
+    hold: Hold = .Fit
+}
+
+fn hit(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+    soldier.hold = .Down(left: 60)
+}
+
+on Soldier.added |player, soldier| {
+    match soldier.hold {
+        Fit => print("{player.Name} stands")
+        Down(left) => print("{player.Name} lies here, with {left} s left")
+        Carried(by) => print("{player.Name} is on {by}'s back")
+    }
+}
+```
+
+```luau,beside
+-- A tag and every case's values side by side, each to be set and cleared by hand.
+local TEMPLATE = {
+	hold = "Fit",
+	left = nil :: number?,
+	by = nil :: string?,
+}
+
+local function hit(player: Player)
+	local data = profiles[player].Data
+	data.hold = "Down"
+	data.left = 60
+	data.by = nil
+end
+
+local function onSoldierLoaded(player: Player)
+	local data = profiles[player].Data
+
+	if data.hold == "Fit" then
+		print(`{player.Name} stands`)
+	elseif data.hold == "Down" then
+		print(`{player.Name} lies here, with {data.left} s left`)
+	elseif data.hold == "Carried" then
+		print(`{player.Name} is on {data.by}'s back`)
+	end
+end
 ```
 
 Whole coins stay whole. In Luau, coins become 7.5, and the half coin is saved and shown with no word:
@@ -395,6 +451,7 @@ Games change, and old saves must still load.
 - **A new field** loads as its default for a save that doesn't have it.
 - **A value that no longer fits** its field, after the type changed, loads as the default.
 - **A map to `bool` that became a set** loads as a set of the keys that were `true`, and **a list that became a set** as a set of its items. A set is saved as the map it is in Luau, each value a key to `true`.
+- **An enum's case** is kept by its name, and its values by theirs, so cases can be added and put in another order. A value a case gains is `nil` for an older save when it may be, `by: string?`; else that case no longer fits, and neither does one that is gone or renamed.
 - **A field the struct no longer has** is kept in the save, so taking it out and putting it back loses nothing.
 - **A renamed field** loads from its old name with `@was(old)`, and **a renamed struct** keeps its saves with `@was(old)` above it:
 

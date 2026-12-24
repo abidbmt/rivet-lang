@@ -1,7 +1,8 @@
 use life.{Life}
-use numbers.{METRE}
+use numbers.{METRE, numbers}
 use soldier.{Side}
 use truck.{Truck}
+use valley.{Place}
 
 -- Everybody of an evening, as the evening's rules know them. The same rules run in the game, where each has a body in the
 -- arena, and in an evening played in fast time, where nobody has one.
@@ -118,8 +119,15 @@ pub enum Task {
     -- Down on the knee over somebody.
     Kneel(look: Vector3)
 
-    -- There, behind what is there, looking a way.
-    Post(at: Vector3, look: Vector3)
+    -- There, looking a way: behind what is there, or on the knee in the open.
+    Post(at: Vector3, look: Vector3, behind: bool)
+}
+
+-- What somebody saw of another when both stood where they stood then.
+pub struct View {
+    from: Vector3
+    to: Vector3
+    up: number?
 }
 
 pub struct Trooper {
@@ -151,6 +159,22 @@ pub struct Trooper {
     seat: int = 0
     boards: bool = false
 
+    -- The enemy a program has in mind: where, whether they see them now, since when, and when they last did.
+    foe: int = 0
+    foe_at: Vector3 = Vector3.zero
+    foe_up: number = 1.2
+    foe_seen: bool = false
+    foe_since: number = 0
+    views: [int: View] = [:]
+    foe_last: number = -1000
+
+    -- Until when a bullet that passed keeps them down, when they last fired, and when they last looked for a place to
+    -- fire from.
+    scared: number = -1000
+    fired: number = -1000
+    shots: int = 0
+    placed: number = -1000
+
     fn leads(self) -> bool {
         self.role == .Leader
     }
@@ -162,6 +186,11 @@ pub struct Trooper {
     -- On their feet, wounded or not.
     fn up(self) -> bool {
         (self.word == "fit" or self.word == "wounded") and self.carried_by == 0 and self.seat == 0
+    }
+
+    -- Whether they have an enemy in mind that is worth firing at.
+    fn fights(self, clock: number) -> bool {
+        self.foe != 0 and clock - self.foe_last < numbers.fighting.remember_for
     }
 
     fn down(self) -> bool {
@@ -182,17 +211,28 @@ pub fn squad_name(number: int) -> string {
 
 pub struct Squad {
     number: int
+    side: Side = .South
+
+    -- The way it goes, and which point of it is next.
+    way: [Vector3] = []
 
     -- Where its leader went, a point every two metres, the newest last.
     trail: [Vector3] = []
 
-    -- The order its program leader follows, and which point of its way is next.
+    -- The order its program leader follows.
     order: int = 0
     leg: int = 1
     there: bool = false
 
     -- When a leader who knows no order asks for one, on the evening's clock.
     asks: number? = nil
+
+    -- In a fight: which half goes next, and when.
+    half: int = 0
+    bounds: number = 0
+
+    -- Where it falls back to, when too few of it are left.
+    back: Vector3? = nil
 
     -- Since when its leader stands, on the evening's clock.
     stands: number = 0
@@ -222,15 +262,55 @@ pub struct Due {
     player: Player?
 }
 
+-- What a group of the other side is about.
+pub enum Want {
+    Hold
+    Attack
+    Back
+}
+
+-- A group of the other side. Far from any of ours it is a number and a place; near them it is men.
+pub struct Band {
+    squad: Squad
+    place: Place
+    want: Want = .Hold
+    at: Vector3
+    count: int
+    strength: int
+    real: bool = false
+
+    -- Since when it has been fighting on its way.
+    since: number = 0
+}
+
+pub struct Owned {
+    place: Place
+    side: Side = .North
+
+    -- Since when only the other side is there, and when it last changed hands.
+    lost: number? = nil
+    changed: number = 0
+}
+
 pub struct Evening {
     clock: number = 0
     men: [Trooper] = []
     squads: [Squad] = []
+    bands: [Band] = []
+    owned: [Owned] = []
     graves: [Grave] = []
     due: [Due] = []
     truck: Truck
     luck: Random
+
+    -- When a program that is the officer looks at the map again, and how often it sent the squads on.
+    plans: number = 0
+    sent: int = 0
     ids: int = 0
+
+    -- Rounds fired by programs, and bullets that hit somebody, of ours and of theirs.
+    fired: [int] = [0, 0]
+    hits: [int] = [0, 0]
 
     -- Somebody's paper changed.
     wrote: fn(Trooper) = |_| {}
@@ -244,6 +324,10 @@ pub struct Evening {
     -- A place is free: the new man for it, or `nil` for a player, who comes once the records have them.
     arrives: fn(Due) = |_| {}
 
+    -- Gives a number to somebody new of the other side, and takes somebody out of sight.
+    body: fn(Side) -> int = |_| 0
+    clears: fn(Trooper) = |_| {}
+
     fn new_id(self) -> int {
         self.ids += 1
         self.ids
@@ -254,11 +338,11 @@ pub struct Evening {
     }
 
     fn of_squad(self, number: int) -> [Trooper] {
-        self.men.filter(|man| man.squad == number and man.side == .South)
+        self.men.filter(|man| man.squad == number)
     }
 
     fn leader(self, number: int) -> Trooper? {
-        self.men.find(|man| man.squad == number and man.role == .Leader and man.side == .South)
+        self.men.find(|man| man.squad == number and man.role == .Leader)
     }
 
     fn officer(self) -> Trooper? {
@@ -266,11 +350,12 @@ pub struct Evening {
     }
 
     -- Somebody new, who knows their name, their squad and what they are, and nothing else.
-    fn enlist(self, id: int, role: Role, squad: int, at: Vector3, player: Player? = nil, life: Life? = nil) -> Trooper {
+    fn enlist(self, id: int, role: Role, squad: int, at: Vector3, player: Player? = nil, life: Life? = nil, side: Side = .South) -> Trooper {
         let name = life?.name ?? self.new_name()
 
         let man = Trooper(
             id: id,
+            side: side,
             name: name,
             squad: squad,
             role: role,

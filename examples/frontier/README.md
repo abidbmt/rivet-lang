@@ -85,7 +85,7 @@ In the lobby, press Ready; a player alone plays the computer, and more computers
 | [rules.rivet](rules.rivet) | Resources and costs, units, buildings, research, and the blows each deals |
 | [map.rivet](map.rivet) | The map from a seed: land, what is left to gather, what stands where |
 | [state.rivet](state.rivet) | A match: its sides, units, buildings, arrows, and the buckets units are found by |
-| [paths.rivet](paths.rivet) | Flow fields, walked out only as far as a unit needs, at most 4,000 cells a step, and sliding along what blocks |
+| [paths.rivet](paths.rivet) | Where a unit goes next, by [rivet.ways](../../framework/ways.rivet), and sliding along what blocks |
 | [sight.rivet](sight.rivet) | Fog of war, stamped and unstamped as units move |
 | [units.rivet](units.rivet) | Walking, fighting, arrows, towers, and pushing apart |
 | [work.rivet](work.rivet) | Gathering, carrying, building, farming |

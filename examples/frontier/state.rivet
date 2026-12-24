@@ -1,6 +1,8 @@
 -- A match as the server holds it: sides, buildings, units and the map. Nothing here touches Roblox,
 -- so a whole match runs the same in a test as on a server.
 
+use rivet.crowd.{Crowd}
+use rivet.ways.{Ways}
 use numbers.{FINE, SIZE, Dice, cell_of, mid_x, mid_z, root, apart}
 use rules.{Kind, Build, Tech, Res, Stock, Learned}
 use map.{Ground}
@@ -137,6 +139,14 @@ pub struct Building {
         self.cz * FINE + self.size() * FINE // 2
     }
 
+    fn corner(self) -> Vector3 {
+        Vector3(self.cx, 0, self.cz) * FINE
+    }
+
+    fn far_corner(self) -> Vector3 {
+        self.corner() + Vector3(1, 0, 1) * (self.size() * FINE - 1)
+    }
+
     fn cell(self) -> int {
         cell_of(self.mid_x(), self.mid_z())
     }
@@ -174,12 +184,10 @@ pub struct Match {
     next_id: int = 1
     next_number: int = 1
 
-    -- Steps the walls and buildings changed: a flow field made before is made again.
-    shape: int = 0
+    ways: Ways
 
-    -- Each bucket's units this step, and the buckets that have any.
-    buckets: [[Unit]]
-    filled: [int] = []
+    -- Every unit where it stands in this step.
+    crowd: Crowd[Unit]
 
     -- Each bucket's buildings.
     halls: [[Building]]
@@ -245,22 +253,14 @@ pub fn bucket_of(x: int, z: int) -> int {
     math.clamp(z // BUCKET, 0, BUCKETS - 1) * BUCKETS + math.clamp(x // BUCKET, 0, BUCKETS - 1) + 1
 }
 
--- Puts every living unit in its bucket, for this step.
-pub fn fill_buckets(m: Match) {
-    for b in m.filled {
-        m.buckets[b].clear()
-    }
-
-    m.filled.clear()
+-- Puts every unit where it stands, for this step.
+pub fn place_units(m: Match) {
+    m.crowd.clear()
 
     for unit in m.units {
-        let b = bucket_of(unit.x, unit.z)
-
-        if m.buckets[b].len() == 0 {
-            m.filled.push(b)
-        }
-
-        m.buckets[b].push(unit)
+        -- A unit at work is pushed less, so it holds its place at a tree.
+        let weight = if unit.act == STILL or unit.act == WALK { 1 } else { 3 }
+        m.crowd.put(unit, Vector3(unit.x, 0, unit.z), radius: unit.kind.radius(), weight: weight)
     }
 }
 
@@ -282,20 +282,21 @@ pub fn new_match(seed: int, names: [string], teams: [int], computers: [bool]) ->
         ))
     }
 
-    let buckets: [[Unit]] = []
     let halls: [[Building]] = []
 
     for _ in 1..BUCKETS * BUCKETS {
-        buckets.push([])
         halls.push([])
     }
 
+    let ground = Ground.make(seed, names.len())
+
     Match(
         seed: seed,
-        ground: Ground.make(seed, names.len()),
+        ground: ground,
+        ways: Ways.of(SIZE, SIZE, FINE, |x, z| ground.open(x, z)),
         dice: Dice.seeded(seed + 1),
         sides: sides,
-        buckets: buckets,
+        crowd: Crowd(cell: BUCKET),
         halls: halls,
     )
 }

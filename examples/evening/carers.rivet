@@ -8,6 +8,7 @@ use valley.{Place, place_at}
 
 let CALLS = 250 * METRE         -- how far a medic goes
 let CARRIES = 120 * METRE       -- how far a mate comes to lift somebody
+let UNDER_FIRE = 30 * METRE     -- and how far either goes while somebody shoots at them
 let RIDES = 200 * METRE         -- who is farther than this from their leader waits for the truck
 
 pub fn carers_think(evening: Evening) {
@@ -65,6 +66,10 @@ fn nearest(evening: Evening, man: Trooper, within: number, fits: fn(Trooper) -> 
         }
 
         let far = (other.at - man.at).Magnitude
+
+        if far > UNDER_FIRE and other.fights(evening.clock) {
+            continue
+        }
 
         if far < least {
             least = far
@@ -130,23 +135,25 @@ fn bring(evening: Evening, man: Trooper) {
 -- The truck
 ------------------------------------------------------------------------
 
--- Whether our side has a place to itself.
-pub fn held(evening: Evening, place: Place) -> bool {
-    let there = evening.men.filter(|man| man.up() and (man.at - place.at()).Magnitude < place.round() + 10 * METRE)
-    there.len() > 0 and there.find(|man| man.side == .North) == nil
-}
-
--- The place farthest from the camp that is ours.
+-- The place farthest from the camp that is ours, with everything before it.
 pub fn front(evening: Evening) -> Place {
     var best = Place.Camp
 
-    for place in Place.cases {
-        if place != .Camp and held(evening, place) {
-            best = place
+    for owned in evening.owned {
+        if owned.place != .Camp {
+            if owned.side == .North {
+                break
+            }
+
+            best = owned.place
         }
     }
 
     best
+}
+
+pub fn ours(evening: Evening, place: Place) -> bool {
+    evening.owned.find(|owned| owned.place == place)?.side == .South
 }
 
 fn far_from_squad(evening: Evening, man: Trooper) -> bool {
@@ -219,7 +226,7 @@ fn at_camp(evening: Evening, front: Place) {
     if front != .Camp and (evening.clock - since >= numbers.driving.waits or truck.free() == nil) {
         let leader = evening.leader(sits[1].squad)
         let theirs = if let leader = leader { place_at(leader.at) } else { front }
-        truck.drive(if held(evening, theirs) and theirs != .Camp { theirs } else { front }, evening.clock)
+        truck.drive(if ours(evening, theirs) and theirs != .Camp { theirs } else { front }, evening.clock)
     }
 }
 
