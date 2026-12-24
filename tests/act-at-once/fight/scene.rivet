@@ -234,7 +234,7 @@ fn rig_up() {
     -- The steps are this file's to run, not the clock's.
     arena.time = -1e9
 
-    for player in Players.playing {
+    for player in Players.playing() {
         if rigs.find(|rig| rig.player == player) != nil {
             continue
         }
@@ -302,7 +302,7 @@ pub fn play_scene(scripts: [string: Script], cues: (fn(int))? = nil) -> Scene {
     cue = cues
     let list: [Part] = []
 
-    for player in Players.playing {
+    for player in Players.playing() {
         for f in arena.of(player) {
             arena.remove(f)
         }

@@ -635,3 +635,67 @@ test("a client can't say that its screen went back") {
 
     expect(worst <= 0)
 }
+
+test("a message that is lost was sent again with the next four") {
+    let ana = await join("Ana")
+
+    let leans = rules(|one, _| {
+        one.near.x += one.hands.lean
+    })
+
+    let r = rig(ana, leans, leans)
+    let one = r.server.add(ana)
+    r.run(200)
+    r.wire.loss = 10
+    let backs = r.screen.backs
+
+    for step in 1..400 {
+        r.screen.hands.lean = step % 7 + step % 3
+        r.run(1)
+    }
+
+    r.screen.hands.lean = 0
+    r.run(60)
+    expect(one.near.x > 1000)
+    expect(r.own().x == one.near.x)
+    expect(r.screen.backs - backs <= 3)
+}
+
+test("who sends too much isn't read, and steps far ahead aren't kept") {
+    let ana = await join("Ana")
+    let r = rig(ana)
+    let one = r.server.add(ana)
+    r.run(100)
+    let real = [""]
+    let send = r.screen.send
+
+    r.screen.send = |text| {
+        real[1] = text
+        send(text)
+    }
+
+    r.run(5)
+    let viewer = r.server.viewers[1]
+
+    for ahead in 1..100 {
+        let bytes = buffer.fromstring(real[1])
+        buffer.writeu32(bytes, 0, r.server.at.tick + ahead * 1000)
+        r.server.hear(ana, buffer.readstring(bytes, 0, buffer.len(bytes)))
+    }
+
+    expect(viewer.samples.len() < 60)
+    r.run(100)
+
+    -- A thousand at once, then what her hands do now: it isn't read.
+    for _ in 1..1000 {
+        r.server.hear(ana, real[1])
+    }
+
+    r.screen.hands.hold = true
+    r.run(30)
+    expect(one.near.x == 0)
+
+    -- She is heard again once she sends as others do.
+    r.run(1000)
+    expect(one.near.x > 60)
+}

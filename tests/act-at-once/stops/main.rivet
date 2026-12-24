@@ -1,0 +1,95 @@
+use rivet.act.{host, screen_of, Nothing, Press, Rules, Step, Thing}
+
+-- Steps that are wrong on purpose. Every test here must fail with what its name says:
+-- `compiler/tests/act_at_once.rs` reads the report.
+pub struct Near {
+    x: int = 0
+}
+
+pub struct Hands {
+    go: Press = Press()
+}
+
+type One = Thing[Near, Nothing, Nothing, Hands]
+type Now = Step[Near, Nothing, Nothing, Hands, Nothing]
+type Act = Rules[Near, Nothing, Nothing, Hands, Nothing]
+
+fn rules(step: fn(One, Now)) -> Act {
+    Rules(
+        near: Near(),
+        own: Nothing(),
+        kept: Nothing(),
+        hands: Hands(),
+        step: step,
+        careful: true,
+    )
+}
+
+-- One server and one screen with nothing between them, and three things of hers, for `steps` steps.
+fn play(player: Player, act: Act, steps: int = 60) -> [One] {
+    let server = host(act, |_, _, _, _, _| {})
+    let screen = screen_of(act, player, |_| {})
+    server.join(player)
+    server.show = |_, packet, near, own, heard| screen.hear(packet, near, own, heard)
+    server.beat = |_, _, tick, count, margin| screen.beat(tick, count, margin)
+    screen.send = |text| server.hear(player, text)
+    let all = [server.add(player), server.add(player), server.add(player)]
+
+    for _ in 1..steps {
+        screen.frame(1 / 60)
+        server.turn()
+    }
+
+    all
+}
+
+test("`careful` stops a step that counts in a variable of its own") {
+    var count = 0
+
+    play(await join("Ana"), rules(|one, at| {
+        if not at.server {
+            count += 1
+            one.near.x = count
+        }
+    }))
+}
+
+test("`careful` stops a step on a player's side that changes another's thing") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+
+    let act = rules(|one, at| {
+        for other in at.all {
+            if not at.server and other != one {
+                other.near.x += 1
+            }
+        }
+    })
+
+    let server = host(act, |_, _, _, _, _| {})
+    let screen = screen_of(act, ana, |_| {})
+    server.join(ana)
+    server.show = |_, packet, near, own, heard| screen.hear(packet, near, own, heard)
+    server.beat = |_, _, tick, count, margin| screen.beat(tick, count, margin)
+    server.add(ana)
+    server.add(ben)
+
+    for _ in 1..60 {
+        screen.frame(1 / 60)
+        server.turn()
+    }
+}
+
+test("an error in one thing's step doesn't stop the others'") {
+    let all = play(await join("Ana"), rules(|one, at| {
+        if at.server and one.id == 1 and at.tick == 30 {
+            error("broken on purpose")
+        }
+
+        if at.server {
+            one.near.x += 1
+        }
+    }))
+
+    print("the three did {all[1].near.x}, {all[2].near.x} and {all[3].near.x} steps")
+}

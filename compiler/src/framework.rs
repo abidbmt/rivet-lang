@@ -24,10 +24,7 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/parts.rivet",
         include_str!("../../framework/parts.rivet"),
     ),
-    (
-        "rivet/act.rivet",
-        include_str!("../../framework/act.rivet"),
-    ),
+    ("rivet/act.rivet", include_str!("../../framework/act.rivet")),
     (
         "rivet/hits.rivet",
         include_str!("../../framework/hits.rivet"),

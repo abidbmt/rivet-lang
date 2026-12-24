@@ -920,7 +920,6 @@ pub struct Host[N, O, K, H, E] {
             return
         }
 
-
         for (i, sample) in heard.samples.enumerate() {
             let tick = heard.tick - i + 1
 
