@@ -5,7 +5,7 @@ use field.{LONG, WIDE}
 use keys.{Keys, reading}
 use numbers.{METRE}
 use people.{Mark, Order, Report, Role, Sign, Verb, Word, squad_name}
-use valley.{Place, my_field, words_for}
+use valley.{Place, flats, my_field, words_for}
 
 -- The map in a player's hands. It holds what their character knows: the officer draws orders on it, a leader finds his
 -- own order there, and whatever anybody else marks on theirs stays with them.
@@ -154,7 +154,7 @@ client fn row(y: int) -> Frame {
 -- The ground: every wall and house that shows at this size, the road, the stream and the woods.
 client fn ground() -> Frame {
     Frame(Name: "Ground", Size: UDim2.fromScale(1, 1), BackgroundTransparency: 1) {
-        for flat in my_field.flats {
+        for flat in flats() {
             Frame(
                 AnchorPoint: Vector2(0.5, 0.5),
                 Position: at(flat.at),
@@ -390,7 +390,7 @@ pub client fn draw_map() {
 
     if reading {
         if let me = screen.own() {
-            here = words_for(me.near.at)
+            here = words_for(me.near.body.at)
         }
     }
 }

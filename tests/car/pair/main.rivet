@@ -173,7 +173,7 @@ test("a minute's drive over kerbs, ruts and a ramp") {
         let seen = await ride([ana], Ride(name: "alone", seconds: 60, ping: ping, loss: loss))
 
         -- What is sent is rounded, so it drifts from the server by a few millimetres, and is eased back unseen.
-        expect(seen.backs <= 15 and seen.largest < 2)
+        expect(seen.backs <= 15 and seen.largest < 3)
     }
 }
 

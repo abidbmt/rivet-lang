@@ -59,7 +59,7 @@ client fn lay(number: int, behind: bool) {
         }
 
         let car = found.at.Rotation + found.at.Position / METRE
-        let (from, points) = muzzle(found.vehicle, car, man.turn, man.lift)
+        let (from, points) = muzzle(found.vehicle, car, man.body.yaw, man.body.pitch)
         let (_, takes) = laid(SOLID, (there.at - from).Magnitude)
         let way = there.at + (there.speed - found.car.speed) * takes - from
         let (rise, _) = laid(SOLID, way.Magnitude)
@@ -366,7 +366,7 @@ test("asks: the gunner is shown the end of the world") {
 
         for thing in arena.at.things() {
             if let man = man_of(thing.near) {
-                if not (math.abs(man.turn) < 100 and math.abs(man.lift) < 100) {
+                if not (math.abs(man.body.yaw) < 100 and math.abs(man.body.pitch) < 100) {
                     odd += 1
                 }
             }

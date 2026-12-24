@@ -1,0 +1,35 @@
+-- One button for two actions of an `input struct`: one press does both.
+input struct Gunner {
+    @keys(.Q, .ButtonL1, touch: "Swap")
+    swap: bool
+
+    @keys(.R, .ButtonL1, touch: "Reload")
+    reload: bool
+}
+
+-- Another struct's: the two are never wanted at once.
+input struct Driver {
+    @keys(.L, .ButtonL1, touch: "Lock")
+    lock: bool
+}
+
+var done: [string] = []
+
+on Gunner.swap.Pressed {
+    done.push("swap")
+}
+
+on Gunner.reload.Pressed {
+    done.push("reload")
+}
+
+on Driver.lock.Pressed {
+    done.push("lock")
+}
+
+test("one press does all that its button is given") {
+    let ana = await join("Ana")
+    press(ana, .ButtonL1)
+    done.sort(|a, b| a < b)
+    expect(done.join(" ") == "lock reload swap")
+}

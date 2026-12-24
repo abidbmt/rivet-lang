@@ -407,6 +407,11 @@ client {
 | `.Together` | What touches others of its kind, or is hunted at close range: cars in a race, jets in a dogfight | At the player's own moment, beside their own car: every screen runs all of them, touches too |
 | `.Rider(id)` | Whatever another thing carries: who sits in the car, a held lamp | In the space of the thing with that id, wherever that is drawn |
 
+**A vehicle too small to tell** runs no step of its own on that screen, which would cost the most of all: it goes on from its last speed, evenly, and takes in what is new ten times a second. Too small is where a stud is less than 2 pixels, further than about 385 studs on a screen 1,080 pixels high. It goes by the size on the screen and not by how far it is, so a car in a sight is where its step has it, from the first frame. 200 vehicles over a map of 2,000 studs cost 0.7 to 1 ms a frame on a Roblox server's processor. Each that isn't small costs its own step there and about 9 µs.
+
+- Draw the body by `screen.place(car)`. A small car's `near` is the newest word of it, as old as a message takes.
+- In a player's step ask `at.place(car)` first for how far it is. `at.near(car)` makes it run its own step for the next second.
+
 **The player's own thing** is drawn at their own step, evenly between two of them, at any frame rate. Put right by the server, it eases over.
 
 **A car and who sits in it.** A vehicle's step reads its `near` and its hands, and nothing else: that is all another player's screen has of it. A rider's `place` is where it is in the car:

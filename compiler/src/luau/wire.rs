@@ -247,6 +247,17 @@ fn whole(n: f64) -> String {
     format!("{}", n as i64)
 }
 
+/// What the squares of a vector's numbers may come to. Roblox's vectors are 32
+/// bits, and the length of a longer one is infinite, though its numbers are not.
+pub(super) const FAR: f64 = 3.4e38;
+
+/// Whether numbers read are no vector with a length: one is not a number, or
+/// they are too far apart. `far` is `FAR` in the numbers' own steps.
+fn endless(numbers: &[String], far: f64) -> String {
+    let squares: Vec<String> = numbers.iter().map(|n| format!("{n} * {n}")).collect();
+    format!("not ({} < {far:e})", squares.join(" + "))
+}
+
 /// What `@sent(nearest: ...)` rounds: a number, or a value made of them.
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Rounded {
@@ -684,7 +695,10 @@ impl Gen<'_, '_> {
             // whether any is; a client's is also a number that ends.
             let missing: Vec<String> = ns.iter().map(|n| format!("{n} == nil")).collect();
             self.fail(&missing.join(" or "));
-            self.fail(&format!("({}) * 0 ~= 0", ns.join(" + ")));
+            self.fail(&match what {
+                Rounded::Number => format!("{} * 0 ~= 0", ns[0]),
+                _ => endless(&ns, FAR / (step.0 * step.0)),
+            });
         }
         let values: Vec<String> = ns.iter().map(|n| step.value(n)).collect();
         match what {
@@ -722,7 +736,7 @@ impl Gen<'_, '_> {
                         .collect();
                     self.line(&format!("local {} = {}", cs.join(", "), reads.join(", ")));
                     if self.guarded {
-                        self.fail(&format!("({}) * 0 ~= 0", cs.join(" + ")));
+                        self.fail(&endless(&cs, FAR));
                     }
                     self.line(&format!(
                         "local {v} = CFrame.new({}, {})",
@@ -1182,9 +1196,9 @@ impl Gen<'_, '_> {
                     Shape::Vector3 => (
                         "vector.create",
                         3,
-                        Some(format!("({v}.X + {v}.Y + {v}.Z) * 0 ~= 0")),
+                        Some(format!("vector.dot({v}, {v}) * 0 ~= 0")),
                     ),
-                    Shape::Vector2 => ("Vector2.new", 2, Some(format!("({v}.X + {v}.Y) * 0 ~= 0"))),
+                    Shape::Vector2 => ("Vector2.new", 2, None),
                     Shape::Color3 => (
                         "Color3.new",
                         3,
@@ -1197,10 +1211,11 @@ impl Gen<'_, '_> {
                     .map(|k| format!("buffer.readf32({b}, {})", self.here(k * 4)))
                     .collect();
                 if check.is_none() && self.guarded {
-                    // A CFrame's twelve numbers are checked before it is made.
+                    // A CFrame's twelve numbers, and a Vector2's two, are checked
+                    // before it is made.
                     let cs: Vec<String> = (0..n).map(|_| self.name("c")).collect();
                     self.line(&format!("local {} = {}", cs.join(", "), reads.join(", ")));
-                    self.fail(&format!("({}) * 0 ~= 0", cs.join(" + ")));
+                    self.fail(&endless(&cs, FAR));
                     self.line(&format!("local {v} = {make}({})", cs.join(", ")));
                 } else {
                     self.line(&format!("local {v} = {make}({})", reads.join(", ")));
@@ -2019,14 +2034,14 @@ impl Writer<'_> {
                         reads.push(format!("buffer.readf32(rivet_b, {})", g.here(k as u32 * 4)));
                         let _ = local;
                     }
-                    let names: Vec<&str> = parts.iter().map(|(_, n)| n.as_str()).collect();
+                    let names: Vec<String> = parts.iter().map(|(_, n)| n.clone()).collect();
                     g.line(&format!(
                         "local {} = {}",
                         names.join(", "),
                         reads.join(", ")
                     ));
                     g.pend += 12;
-                    g.fail(&format!("({}) * 0 ~= 0", names.join(" + ")));
+                    g.fail(&endless(&names, FAR));
                 }
                 None => g.unpack(&self.names[l as usize], s),
             }

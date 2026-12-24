@@ -48,8 +48,8 @@ pub client fn aboard(mover: Mover) -> Aboard? {
         if place.job == .Gunner {
             if let gunner = worker(car, i) {
                 let man = man_of(screen.near(gunner)) ?? continue
-                found.turn = man.turn
-                found.lift = man.lift
+                found.turn = man.body.yaw
+                found.lift = man.body.pitch
             }
         }
     }

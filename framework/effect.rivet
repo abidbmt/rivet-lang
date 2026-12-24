@@ -11,7 +11,6 @@ pub enum Matters {
 
 let SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 let SMOKE = "rbxasset://textures/particles/smoke_main.dds"
-let FIRE = "rbxasset://textures/particles/fire_main.dds"
 
 -- Particles that all start at once, along the way that `show` is given. Sizes and speeds are in studs, and two numbers
 -- are the first and the last, or the least and the most.
@@ -48,22 +47,22 @@ pub fn sparks(count: int, fast: number = 22) -> Burst {
 }
 
 -- Smoke, or with the color of the ground its dust: a cloud that grows until it is about so many studs wide.
-pub fn smoke(wide: number, lasts: number = 1.2, color: Color3 = Color3.fromRGB(150, 148, 142), count: int = 8) -> Burst {
+pub fn smoke(wide: number, lasts: number = 1.2, color: Color3 = Color3.fromRGB(122, 119, 113), count: int = 10) -> Burst {
     Burst(
         count: count,
         picture: SMOKE,
         color: color,
-        size: (wide * 0.3, wide),
-        lasts: (lasts * 0.6, lasts),
-        speed: (wide * 0.3, wide * 1.4),
+        size: (wide * 0.35, wide),
+        lasts: (lasts * 0.7, lasts),
+        speed: (wide * 0.2, wide),
         slows: 4,
-        clear: 0.35,
+        clear: 0.1,
     )
 }
 
--- A flash of fire, about so many studs wide.
-pub fn fire(wide: number, count: int = 6) -> Burst {
-    Burst(count: count, picture: FIRE, color: Color3.fromRGB(255, 196, 96), size: (wide, wide * 0.4), lasts: (0.06, 0.14), speed: (4, 14), bright: 1)
+-- A flash about so many studs wide: of fire, or white where steel met steel. It is seen by day too, when a light isn't.
+pub fn fire(wide: number, color: Color3 = Color3.fromRGB(255, 190, 70), count: int = 4) -> Burst {
+    Burst(count: count, picture: SMOKE, color: color, size: (wide, wide * 0.5), lasts: (0.12, 0.2), speed: (1, 5), bright: 0.5, front: 0.5)
 }
 
 pub struct Flare {
@@ -94,6 +93,10 @@ pub struct Effect {
     -- How far it throws the picture: 1 is about two degrees. Felt whole at the place, and no more `felt` studs off.
     shake: number = 0
     felt: number = 60
+
+    -- From farther than so many studs its particles look no smaller than from there, for what a player has to see from
+    -- afar, such as where their shot struck. Through a sight they are as they are.
+    no_smaller: number = math.huge
 }
 
 -- The most there is at once. What matters little may use half of it, `Some` three quarters, `Much` nearly all.
@@ -116,6 +119,9 @@ struct RivetJet {
     emitter: ParticleEmitter
     at: Attachment
     free: number = 0
+
+    -- By how much its particles are larger than the burst says.
+    big: number = 1
 }
 
 struct RivetLamp {
@@ -244,6 +250,18 @@ client fn holder() -> Attachment {
     Attachment(Parent: made)
 }
 
+-- A cloud is soon near its full size, and what shrinks does so evenly.
+fn sizes(burst: Burst, big: number) -> NumberSequence {
+    let (first, last) = burst.size
+    let soon = math.lerp(first, last, if last > first { 0.7 } else { 0.25 })
+
+    NumberSequence.new([
+        NumberSequenceKeypoint.new(0, first * big),
+        NumberSequenceKeypoint.new(0.25, soon * big),
+        NumberSequenceKeypoint.new(1, last * big),
+    ])
+}
+
 client fn emitter_of(burst: Burst, at: Attachment) -> ParticleEmitter {
     if let like = burst.like {
         let made = like.Clone()!
@@ -253,7 +271,6 @@ client fn emitter_of(burst: Burst, at: Attachment) -> ParticleEmitter {
         return made
     }
 
-    let (first, last) = burst.size
     let (short, long) = burst.lasts
     let (slow, fast) = burst.speed
 
@@ -262,8 +279,12 @@ client fn emitter_of(burst: Burst, at: Attachment) -> ParticleEmitter {
         Rate: 0,
         Texture: burst.picture,
         Color: ColorSequence.new(burst.color),
-        Size: NumberSequence.new(first, last),
-        Transparency: NumberSequence.new(burst.clear, 1),
+        Size: sizes(burst, 1),
+        Transparency: NumberSequence.new([
+            NumberSequenceKeypoint.new(0, burst.clear),
+            NumberSequenceKeypoint.new(0.5, math.lerp(burst.clear, 1, 0.2)),
+            NumberSequenceKeypoint.new(1, 1),
+        ]),
         Lifetime: NumberRange.new(short, long),
         Speed: NumberRange.new(slow, fast),
         SpreadAngle: Vector2(burst.spread, burst.spread),
@@ -331,7 +352,7 @@ pub client fn show(effect: Effect, at: Vector3, way: Vector3 = Vector3.yAxis, wh
 
     if begun < budget.begun * share {
         begun += 1
-        burst_out(made, way, now, share)
+        burst_out(made, way, now, share, math.max(far * narrowed() / effect.no_smaller, 1))
 
         if let flare = effect.flare {
             made.lamp = lit(flare, effect.matters, at, now)
@@ -346,7 +367,7 @@ pub client fn show(effect: Effect, at: Vector3, way: Vector3 = Vector3.yAxis, wh
     made
 }
 
-client fn burst_out(made: Happening, way: Vector3, now: number, share: number) {
+client fn burst_out(made: Happening, way: Vector3, now: number, share: number, big: number) {
     let up = if way.Magnitude > 0 { way.Unit } else { Vector3.yAxis }
     let aside = up.Cross(if math.abs(up.Y) > 0.9 { Vector3.xAxis } else { Vector3.yAxis }).Unit
     let frame = CFrame.fromMatrix(made.at, aside, up)
@@ -364,6 +385,12 @@ client fn burst_out(made: Happening, way: Vector3, now: number, share: number) {
         let jet = jet_of(burst, now)
         jet.free = till
         jet.at.CFrame = frame
+
+        if burst.like == nil and jet.big != big {
+            jet.big = big
+            jet.emitter.Size = sizes(burst, big)
+        }
+
         jet.emitter.Emit(count)
         made.jets.push((jet, till))
         made.particles += count
@@ -487,7 +514,7 @@ client fn forget(mark: RivetMarked) {
     }
 }
 
--- What nothing needs any more, a few times a second.
+-- What nothing needs any more, a few times a second and a few at a time.
 client fn tidy() {
     let now = os.clock()
 
@@ -505,7 +532,11 @@ client fn tidy() {
     }
 
     for burst in used {
-        while burst.jets.len() > 2 and burst.jets[1].free < now - 3 {
+        for _ in 1..10 {
+            if burst.jets.len() <= 2 or burst.jets[1].free > now - 3 {
+                break
+            }
+
             burst.jets.remove(1).at.Destroy()
         }
     }
@@ -516,6 +547,12 @@ client fn tidy() {
 pub client fn flinch(who: int, fades: number = 14) -> number {
     let since = hits[who] ?? return 0
     math.exp(-fades * (os.clock() - since))
+}
+
+-- How much of the usual picture the camera sees: 1, or less through a sight.
+client fn narrowed() -> number {
+    let view = workspace.CurrentCamera?.FieldOfView ?? 70
+    math.min(math.tan(math.rad(view / 2)) / math.tan(math.rad(35)), 1)
 }
 
 -- What everything that shakes does to the picture now: `camera.CFrame = eye * shaken()`. Only the picture: a gun points
@@ -535,8 +572,7 @@ pub client fn shaken() -> CFrame {
         roll += left * math.cos(24 * age) * throw.side
     }
 
-    let view = workspace.CurrentCamera?.FieldOfView ?? 70
-    let share = math.min(math.tan(math.rad(view / 2)) / math.tan(math.rad(35)), 1)
+    let share = narrowed()
     CFrame.fromOrientation(math.clamp(nod, -2, 2) * 0.03 * share, 0, math.clamp(roll, -2, 2) * 0.02 * share)
 }
 
