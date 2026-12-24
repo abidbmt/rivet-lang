@@ -27,7 +27,8 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [skin.rivet](skin.rivet) | The finished models, made from the same armour, and a test that holds them against it |
 | [aboard.rivet](aboard.rivet) | A vehicle and its crew as this screen draws them |
 | [surface.rivet](surface.rivet) | The ground as one surface of triangles, from the numbers the wheels use |
-| [world.rivet](world.rivet), [drawn.rivet](drawn.rivet) | The valley and the men as grey boxes, and the vehicles |
+| [world.rivet](world.rivet), [drawn.rivet](drawn.rivet) | The valley, and the vehicles and men where they are |
+| [men.rivet](men.rivet), [crewman.rivet](crewman.rivet), [skeleton.rivet](skeleton.rivet) | The men on the screen: the farm's soldier in his side's uniform, and how he stands, looks out of a hatch, drives, and hangs when he was hit |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [told.rivet](told.rivet) | The controls, what is seen from each seat, and the instruments |
 | [taught.rivet](taught.rivet) | What the road teaches, a key and a few words once: to drive, to show the crew an enemy, the gun, its sight and its other shell |
 | [shots.rivet](shots.rivet), [sounds.rivet](sounds.rivet) | What is seen and heard of a shot |

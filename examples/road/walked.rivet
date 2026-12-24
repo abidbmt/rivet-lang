@@ -39,11 +39,11 @@ client fn in_the_bed() {
         let found = aboard(truck) ?? continue
         let body = men[mover.id] ?? continue
 
-        if found.vehicle.places[seat.place].room == nil or body.legs.Parent?.Parent == nil {
+        if found.vehicle.places[seat.place].room == nil or body.model.Parent == nil {
             continue
         }
 
-        let there: Vector3 = found.at.PointToObjectSpace(body.legs.Position)
+        let there: Vector3 = found.at.PointToObjectSpace(body.root.Position)
         let first = stood[mover.id] ?? there
         stood[mover.id] = first
         slips = math.max(slips, (there - first).Magnitude)

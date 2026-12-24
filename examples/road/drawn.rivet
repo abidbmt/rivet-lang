@@ -3,11 +3,13 @@ use rivet.sound.{SteadySound, keep, play}
 use aboard.{Aboard, aboard, mine}
 use arena.{me, screen}
 use crew.{turret_at}
+use crewman.{Does}
 use ground.{my_ground}
+use men.{Figure, Seen, figure, hide, stand}
 use numbers.{METRE, studs}
 use skin.{Skin, burn, dress}
 use sounds.{ENGINE, LOST}
-use things.{Man, Mover, man_of}
+use things.{Man, Mover, Side, car_of, man_of}
 use view.{behind}
 
 -- The vehicles and the men. The hull is where the library has it in this frame; the wheels stand on the
@@ -20,29 +22,11 @@ struct Shown {
     engine: SteadySound? = nil
 }
 
-struct Figure {
-    folder: Folder
-    legs: Part
-    chest: Part
-    head: Part
-}
-
 let WEST = Color3.fromRGB(78, 82, 56)
 let EAST = Color3.fromRGB(150, 128, 92)
-let CLOTH = Color3.fromRGB(122, 116, 98)
-let SKIN = Color3.fromRGB(176, 150, 130)
 
 client let cars: [int: Shown] = [:]
 pub client let men: [int: Figure] = [:]
-
-client fn plain(part: BasePart, folder: Folder) {
-    part.Anchored = true
-    part.CanCollide = false
-    part.CanTouch = false
-    part.CanQuery = false
-    part.Material = .SmoothPlastic
-    part.Parent = folder
-}
 
 client fn made(found: Aboard) -> Shown {
     let folder = Folder(Name: found.vehicle.name, Parent: workspace)
@@ -107,72 +91,66 @@ client fn put(shown: Shown, found: Aboard) {
     }
 }
 
-client fn figure() -> Figure {
-    let folder = Folder(Name: "Man", Parent: workspace)
-
-    let body = Figure(
-        folder: folder,
-        legs: Part(Size: Vector3(0.36, 0.85, 0.26) * METRE, Color: CLOTH.Lerp(Color3.new(0, 0, 0), 0.25)),
-        chest: Part(Size: Vector3(0.48, 0.62, 0.28) * METRE, Color: CLOTH),
-        head: Part(Size: Vector3(0.2, 0.26, 0.23) * METRE, Color: SKIN),
-    )
-
-    for part in [body.legs, body.chest, body.head] {
-        plain(part, folder)
-    }
-
-    body
-}
-
--- `at` is at his feet, or at what he sits on, and `high` how far his eye is over it.
-client fn stand(body: Figure, at: CFrame, high: number) {
-    body.head.CFrame = at * CFrame(0, high * METRE, 0)
-    body.chest.CFrame = at * CFrame(0, (high - 0.46) * METRE, 0)
-    body.legs.CFrame = at * CFrame(0, (high - 1.195) * METRE, 0)
-}
-
--- Where a man is drawn. `nil` for one that nobody sees from outside, and for the player's own eyes.
-client fn stands_at(mover: Mover, man: Man) -> (CFrame, number)? {
+-- Where a man is drawn, and what he does there. `nil` for one that nobody sees from outside.
+client fn seen(mover: Mover, man: Man) -> Seen? {
     let seat = man.seat
 
     if seat == nil {
-        return ((screen.place(mover) ?? return nil), 1.62)
+        let at = screen.place(mover) ?? return nil
+        let does: Does = if man.out { .Lies } else { .Stands }
+        return Seen(does: does, at: at, high: 1.62, speed: man.body.velocity / METRE, look: Vector2(0, man.body.pitch))
     }
 
-    let car = screen.at.thing(seat.car) ?? return nil
-    let found = aboard(car) ?? return nil
+    let found = aboard(screen.at.thing(seat.car) ?? return nil) ?? return nil
     let place = found.vehicle.places[seat.place]
-
-    if not place.seen {
-        return nil
-    }
+    let hangs = man.out or found.car.lost
 
     if place.turns {
-        return (found.world(turret_at(found.vehicle, found.turn) * CFrame(place.at)), place.high)
+        if not place.seen {
+            return nil
+        }
+
+        let at = found.world(turret_at(found.vehicle, found.turn) * CFrame(place.at))
+        let look = Vector2(man.body.yaw - found.turn, man.body.pitch)
+        return Seen(does: if hangs { .Hangs } else { .Looks_out }, at: at, high: place.high, look: look)
     }
 
-    (found.world(CFrame(man.body.at) * CFrame.Angles(0, man.body.yaw, 0)), place.high)
+    if place.job == .Driver {
+        -- The Heron's sits behind his flap.
+        if found.vehicle.turret != nil {
+            return nil
+        }
+
+        return Seen(does: if hangs { .Hangs } else { .Drives }, at: found.world(CFrame(place.at - found.vehicle.chassis.middle)), high: place.high)
+    }
+
+    let at = found.world(CFrame(man.body.at) * CFrame.Angles(0, man.body.yaw, 0))
+    Seen(does: if hangs { .Hangs } else { .Stands }, at: at, high: place.high, look: Vector2(0, man.body.pitch))
 }
 
-client fn draw_men() {
+client fn side_of(man: Man) -> Side {
+    let seat = man.seat ?? return .West
+    car_of((screen.at.thing(seat.car) ?? return .West).near)?.side ?? .West
+}
+
+client fn draw_men(dt: number) {
     for mover in screen.things() {
         let man = man_of(screen.near(mover)) ?? continue
-        let shown = men[mover.id] ?? figure()
+        let shown = men[mover.id] ?? figure(side_of(man))
         men[mover.id] = shown
 
         if mover.id == me()?.id {
-            shown.folder.Parent = nil
-        } else if let (at, high) = stands_at(mover, man) {
-            shown.folder.Parent = workspace
-            stand(shown, at, high)
+            hide(shown)
+        } else if let there = seen(mover, man) {
+            stand(shown, there, dt)
         } else {
-            shown.folder.Parent = nil
+            hide(shown)
         }
     }
 
     for (id, gone) in men {
         if screen.at.thing(id) == nil {
-            gone.folder.Destroy()
+            gone.model.Destroy()
             men.remove(id)
         }
     }
@@ -199,7 +177,7 @@ client fn draw_cars() {
     }
 }
 
-pub client fn draw_all() {
+pub client fn draw_all(dt: number) {
     draw_cars()
-    draw_men()
+    draw_men(dt)
 }
