@@ -691,7 +691,7 @@ pub fn carried[G: Walls](
     hold.bow = settled(was.bow, 15, 0.7, bow, dt)
     let runs = eased((hold.lean.at.Magnitude - 1.05) / 0.5) * how.gun.one_handed
     let single = if climbing { 1 } else { runs * math.clamp(hold.raise.at.Y, 0, 1) }
-    hold.single = settled(was.single, if climbing { 22 } else { 13 }, 0.75, Vector3(single * aiming.weight, 0, 0), dt)
+    hold.single = settled(was.single, if climbing { 22 } else { 11 }, 0.75, Vector3(single * aiming.weight, 0, 0), dt)
     hold.head = settled(was.head, 13, 0.6, head, dt)
     let aim = math.clamp(was.carry.at.X, 0, 1)
     hold.kick = settled(was.kick, math.lerp(40, 60, aim), math.lerp(0.55, 0.72, aim), Vector3.zero, dt)
@@ -868,7 +868,7 @@ pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, 
         Vector3(hang.Y * 14, -hang.X * 16, 0) * loose +
         Vector3(-comes.X * 0.3 * loose, 0, comes.X * 0.5 - comes.Y * 0.7) +
         Vector3(0, tips * 0.9, tips * 2.4 - tip * 6) * loose +
-        Vector3(1.5 - 3.8 * down, 4.5 * math.sin(phase + 0.3), 6 * math.sin(phase + 0.8)) * runs
+        Vector3(1.5 - 3.8 * down, 7 * math.sin(phase + 0.3), 8.5 * math.sin(phase + 0.8)) * runs
 
     let move = Vector3(lag.Y * 0.012, lag.X * 0.01, 0) +
         Vector3(0.045 * swing, -0.028 * math.cos(2 * phase) - 0.012, 0.02 * math.sin(2 * phase + 0.6)) * amount +
@@ -880,7 +880,7 @@ pub fn gun_at(eye: CFrame, body: Walker, arms: Arms, hold: Hold, tired: number, 
         gun.low_move.Lerp(gun.one_move, single) * low +
         Vector3(hang.X * moves_by, hang.Y * moves_by, hang.Z * math.lerp(1, 0.5, calm)) +
         Vector3(tip * 0.06, -0.03 * math.abs(tip), 0) * loose +
-        Vector3(0.08 * math.sin(phase), 0.04 - 0.11 * down, 0.1 * math.sin(phase - 0.5)) * runs
+        Vector3(0.13 * math.sin(phase), 0.04 - 0.11 * down, 0.15 * math.sin(phase - 0.5)) * runs
 
     let hip = turned(gun.hip_turn) * CFrame(-gun.hip)
     let sight = CFrame(-gun.lens - Vector3(0, 0, gun.behind_lens))
