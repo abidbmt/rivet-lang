@@ -1,0 +1,108 @@
+-- The slips of people new to Rivet, each told with the line it should be.
+player struct Runner {
+    laps: int = 0
+}
+
+struct Bag {
+    items: [string] = []
+    counts: [string: int] = [:]
+}
+
+input struct Keys {
+    @keys(.R)
+    reload: Press
+}
+
+fn go(times: int) {
+    print(times)
+}
+
+fn block_words() {
+    after(3, go)
+
+    task.spawn {
+        go(1)
+    }
+
+    task.delay(2) {
+        go(2)
+    }
+}
+
+fn lists(bag: Bag) {
+    let copy = bag.items.clone()
+    let place = bag.items.find_index(|item| item == "Wood")
+    let few = bag.items.take(5)
+    let one = bag.items.get(1)
+    let odd = bag.items.wobble()
+    let there = bag.counts.has("Wood")
+}
+
+fn sure(player: Player, places: [Vector3]) {
+    let body = player.Character ?? return
+    let humanoid = body.Humanoid ?? return
+    let head = body.Head!
+    let at = body.HumanoidRootPart?.Position ?? return
+    let second = places[2] ?? Vector3(0, 1, 0)
+    let height = places[1]?.Y ?? return
+}
+
+fn winner_line(winner: string?) -> string {
+    if winner != nil {
+        return "{winner} wins!"
+    }
+
+    "Nobody"
+}
+
+fn hurt(model: Model) {
+    let humanoid = model.FindFirstChildOfClass("Humanoid") ?? return
+    humanoid.TakeDamage(5)
+
+    if humanoid.Health <= 0 {
+        print("gone")
+    }
+}
+
+fn slide(door: Part) {
+    let tween = TweenService.Create(door, TweenInfo(1), ["Transparency": 1]) ?? return
+    tween.Play()
+    await tween.Completed.Wait()
+    await tween.Completed
+}
+
+fn moved(door: Part) {
+    await slide(door)
+}
+
+let pad = Part(Parent: workspace)
+pad.Touched = go
+pad.Touched.Connect(|hit| print(hit))
+
+on pad.Touched |hit| {
+    let body = hit.Parent ?? return
+    let player = Players.GetPlayerFromCharacter(body) ?? return
+    player.LoadCharacter()
+}
+
+let made = Instance.new("Part")
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Parent: gui) {
+        TextButton(Text: "Buy", Activated: || go(1))
+
+        TextButton(Text: "Sell") {
+            on Activated {
+                go(2)
+            }
+        }
+    }
+}
+
+test("laps") {
+    let runner = Runner()
+    let ana = await join("Ana")
+    print(ana.PlayerGui!.Range)
+}
