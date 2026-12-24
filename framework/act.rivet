@@ -104,7 +104,7 @@ pub struct RivetFrames {
     wrong: number = 0
 
     fn length(self, told: number, now: number) -> number {
-        self.wrong += now - (self.last ?? now - told) - told
+        self.wrong += now - (self.last ?? (now - told)) - told
         self.last = now
         let part = math.max(self.wrong - math.clamp(self.wrong, -SLACK, SLACK), -told)
         self.wrong -= part
