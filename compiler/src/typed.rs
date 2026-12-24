@@ -865,6 +865,7 @@ macro_rules! gives_kinds {
             | TExprKind::Closure { .. }
             // Rivet's own events and tables, made before the game's lines.
             | TExprKind::SavedLoaded(_)
+            | TExprKind::SavedNotLoaded(_)
             | TExprKind::SavedMine(_)
             | TExprKind::PlayerAdded(_)
             | TExprKind::PlayerLife(_)
@@ -995,8 +996,14 @@ pub enum TExprKind {
     /// by the function, kept whole or not at all. Waits; gives whether it was
     /// kept.
     SavedTrade(StructId, TExprId, TExprId, TExprId),
+    /// `Progress.save(player)`: the player's save is written now. Waits;
+    /// gives whether the store has it.
+    SavedSave(StructId, TExprId),
     /// `Progress.added`: fires when a player's saved struct has loaded.
     SavedLoaded(StructId),
+    /// `Progress.not_loaded`: fires when a player's saved struct did not
+    /// load at the first tries.
+    SavedNotLoaded(StructId),
     /// `Ready.of(player)`: the player's `player struct`, while they are in
     /// the game.
     PlayerOf(StructId, TExprId),
@@ -1228,6 +1235,9 @@ pub enum Play {
     /// to a data store, as if Roblox lost it: nothing more is written and
     /// its locks stay.
     Crash,
+    /// `outage(seconds: 90)`: the data stores fail every request of a saved
+    /// struct for that long.
+    Outage,
 }
 
 /// What a test does with a key: presses it and lets go, holds it down, lets
@@ -1689,6 +1699,7 @@ impl Program {
             | TExprKind::Global(_)
             | TExprKind::Service(_)
             | TExprKind::SavedLoaded(_)
+            | TExprKind::SavedNotLoaded(_)
             | TExprKind::SavedMine(_)
             | TExprKind::PlayerAdded(_)
             | TExprKind::PlayerReset(_)
@@ -1730,6 +1741,7 @@ impl Program {
             | TExprKind::NewSet(a)
             | TExprKind::Clear(a)
             | TExprKind::SavedOf(_, a)
+            | TExprKind::SavedSave(_, a)
             | TExprKind::PlayerOf(_, a)
             | TExprKind::InputOf(_, _, a)
             | TExprKind::AssetOf(_, _, a)

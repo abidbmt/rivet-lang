@@ -46,11 +46,11 @@ first-slips.rivet:45:14: error[maybe-nil]: `?.` is for a value that may be nil, 
 first-slips.rivet:46:18: error[maybe-nil]: `??` is for a value that may be nil, and this Vector3 never is
   46 |     let second = places[2] ?? Vector3(0, 1, 0)
      |                  ^^^^^^^^^
-    help: a list's `[ ]` stops past the end instead: ask first, `if 2 <= places.len() { ... }`
+    help: a list's `[ ]` counts from 1 and stops past the end: ask first, `if 2 <= places.len() { ... }`
 first-slips.rivet:47:18: error[maybe-nil]: `?.` is for a value that may be nil, and this Vector3 never is
   47 |     let height = places[1]?.Y ?? return
      |                  ^^^^^^^^^
-    help: a list's `[ ]` stops past the end instead: ask first, `if 1 <= places.len() { ... }`
+    help: a list's `[ ]` counts from 1 and stops past the end: ask first, `if 1 <= places.len() { ... }`
 first-slips.rivet:52:18: error[wrong-type]: a `{value}` in a string is never nil, and this is string?
   52 |         return "{winner} wins!"
      |                  ^^^^^^

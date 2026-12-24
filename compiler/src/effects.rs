@@ -305,6 +305,7 @@ pub fn does(p: &Program, e: TExprId) -> Does {
         | TExprKind::AssetOf(..)
         | TExprKind::Animate(..)
         | TExprKind::SavedTrade(..)
+        | TExprKind::SavedSave(..)
         | TExprKind::PlayerReset(_)
         | TExprKind::PlayerLifeReset(..)
         | TExprKind::Dirty(..)
@@ -781,7 +782,10 @@ fn on_the_clock(p: &Program, body: &Block) -> bool {
 fn between_steps(p: &Program, signal: TExprId) -> bool {
     let api = api();
     match &p.expr(signal).kind {
-        TExprKind::SavedLoaded(_) | TExprKind::PlayerAdded(_) | TExprKind::PlayerLife(_) => true,
+        TExprKind::SavedLoaded(_)
+        | TExprKind::SavedNotLoaded(_)
+        | TExprKind::PlayerAdded(_)
+        | TExprKind::PlayerLife(_) => true,
         // A handler of the game's own event runs inside its call, which
         // counts it (`Analysis::new`), and after a wait as any handler does.
         TExprKind::Fn(f) if p.fns[*f as usize].event => true,
@@ -832,7 +836,7 @@ pub fn only_listens(p: &Program, signal: TExprId) -> bool {
         TExprKind::Field(o, _) => p.types.class_of(p.expr(*o).ty).is_some(),
         TExprKind::Fn(f) => p.fns[*f as usize].event,
         TExprKind::InputSignal(..) => true,
-        TExprKind::SavedLoaded(_) | TExprKind::PlayerLife(_) => true,
+        TExprKind::SavedLoaded(_) | TExprKind::SavedNotLoaded(_) | TExprKind::PlayerLife(_) => true,
         TExprKind::Static(path, _) => path == "rivet_entered",
         _ => false,
     }
@@ -1187,12 +1191,12 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
                 d.all = true;
                 d.yields = true;
             }
-            Play::Call(_) | Play::Input(..) | Play::Crash => d.all = true,
+            Play::Call(_) | Play::Input(..) | Play::Crash | Play::Outage => d.all = true,
             Play::Last(_) => {}
         },
         // A trade changes two players' saves, and waits for them to be
-        // written.
-        TExprKind::SavedTrade(..) => {
+        // written, as `save` does for one; other code runs meanwhile.
+        TExprKind::SavedTrade(..) | TExprKind::SavedSave(..) => {
             d.all = true;
             d.yields = true;
         }

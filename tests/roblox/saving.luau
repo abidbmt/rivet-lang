@@ -150,11 +150,60 @@ elseif PART == "two" then
 	print(string.format("taken over after %.0f s", os.clock() - started))
 	GB.saves[r].gold = 500
 	GA.saves[q].gold = 1000
+	check("the old server's save says no", GA:save(q) == false)
+	check("and lets its player go, while the new one keeps them", q.kicked ~= nil and r.kicked == nil)
 	A.leave(q)
 	task.wait(4)
 	B.leave(r)
 	wait_for(unlocked(9001), 20)
 	local v = read(9001)
 	check("the old server's late save is refused", v.gold == 500)
+elseif PART == "three" then
+	-- `await Garden.save(player)`: a yes is in the store.
+	store:RemoveAsync("player_9004")
+	store:RemoveAsync("player_9005")
+	local p = player(9004, "Dee")
+	A.join(p)
+	check("not loaded yet, there is no save to write", GA:save(p) == false)
+	wait_for(function() return GA.saves[p] ~= nil end, 15)
+	GA.saves[p].gold = 900
+	local started = os.clock()
+	local yes = GA:save(p)
+	print(string.format("answered after %.2f s", os.clock() - started))
+	local v, m = read(9004)
+	check("a yes is in the store, and the save is still held", yes and v.gold == 900 and m.rivet_lock ~= nil)
+
+	-- A hundred asked in ten seconds: a few writes answer them all.
+	local answered, right = 0, 0
+	started = os.clock()
+	for i = 1, 100 do
+		GA.saves[p].gold = 1000 + i
+		task.spawn(function()
+			if GA:save(p) then
+				right += 1
+			end
+			answered += 1
+		end)
+		task.wait(0.1)
+	end
+	check("a hundred are all answered yes", wait_for(function() return answered == 100 end, 60) and right == 100)
+	print(string.format("the last after %.1f s", os.clock() - started))
+	v = read(9004)
+	check("and the store has the last", v.gold == 1100)
+	A.leave(p)
+	wait_for(unlocked(9004), 20)
+	check("a player who left has no save to write", GA:save(p) == false)
+
+	-- What no saved struct wrote is no new player's save, and is left alone.
+	store:SetAsync("player_9005", 12)
+	local q = player(9005, "Eve")
+	B.join(q)
+	task.wait(8)
+	check("a key that holds a number gives no save", GB.saves[q] == nil and GB:save(q) == false)
+	check("and after a minute their player is let go", wait_for(function() return q.kicked ~= nil end, 70))
+	B.leave(q)
+	v = read(9005)
+	check("and the number is still there", v == 12)
+	store:RemoveAsync("player_9005")
 end
 print(if failed == 0 then "all passed" else `{failed} failed`)

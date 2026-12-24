@@ -1,0 +1,64 @@
+-- Mistakes with a save asked for at once, and with one that doesn't load.
+saved struct Soldier {
+    kills: int = 0
+}
+
+player struct Ready {
+    ready: bool = false
+}
+
+fn unread(player: Player) {
+    await Soldier.save(player)
+}
+
+fn unwaited(player: Player) {
+    if Soldier.save(player) {
+        print("kept")
+    }
+}
+
+fn no_player() {
+    let kept = await Soldier.save()
+}
+
+fn the_save_itself(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+    let kept = await Soldier.save(soldier)
+}
+
+fn on_the_save(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+    let kept = await soldier.save()
+}
+
+fn not_saved(player: Player) {
+    let kept = await Ready.save(player)
+}
+
+fn misspelt(player: Player) {
+    let kept = await Soldier.store(player)
+}
+
+on Soldier.not_loaded |player| {
+    print("{player.Name} waits")
+}
+
+on Soldier.not_loaded |player, soldier| {
+    print("{player.Name} has {soldier.kills}")
+}
+
+on Soldier.failed |player| {
+    print("{player.Name} waits")
+}
+
+fn in_game() {
+    outage(seconds: 30)
+}
+
+test("an outage without how long") {
+    outage()
+}
+
+test("an outage of words") {
+    outage(seconds: "long")
+}
