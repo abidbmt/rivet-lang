@@ -317,7 +317,7 @@ It refuses the rest of what would come out different the second time, and says w
 | `math.random()` | `Random(at.tick).NextNumber()` |
 | `runner.player?.Character` | `at.place(runner)`, or a value the server put in `kept` or `near` |
 | a sound, a remote, a new Part | `at.tell(...)`, and make it where the screen hears it |
-| `for (id, foe) in near.foes`, a map, where the first one counts | its keys in a list, sorted: a map comes in another order on each side |
+| `for (id, foe) in near.foes`, when it matters who comes first | its keys in a list, sorted: a map has another order on each side |
 | what only the server does: damage, a coin | the same line, under `if at.server` |
 
 The compiler can't look into a function value the step gets from elsewhere, such as one kept in a struct, nor into a Luau package. So in Studio and in `rivet test` each step on a player's machine also runs twice from the same start, and stops when the two come out different:
