@@ -16,6 +16,7 @@ What every game wrote again, written once in Rivet (plan step 13). A game reads 
 | [prelude.rivet](prelude.rivet) | What every game reads without `use`: `every(seconds) { ... }`, a block on a schedule kept from its start, until its `until` |
 | [random.rivet](random.rivet) | `pick(items, chance, roll)`, one of `items`, each as likely as its `chance`, from a roll between 0 and 1; `nil` for an empty list |
 | [round.rivet](round.rivet) | `count_down(seconds, shown)`, a second at a time to 0, each shown on the whole second from its start, and `wait_for_players(count)` |
+| [sector.rivet](sector.rivet) | One front over several servers and evenings: `Front`, whose sectors each have one runner and one key, orders that count once whatever fails, and supplies that move from one to another. [sector.md](sector.md) has every part |
 | [text.rivet](text.rivet) | `grouped(n)` as `12,345`, `places: 2` for `1,234.50`; `short(n)` as `1.23K` or `45.6M`, rounded down; `count(n, "egg")` as `1 egg` or `3 eggs`, the plural named when it isn't `s` added; `ordinal(n)` as `22nd`; `listed(names)` as `Ana, Bo and Cy`; each in any language, `language: .Spanish`; `plural(n, language)`; `language_of(player)`, and a client's own, `language_here()` |
 | [time.rivet](time.rivet) | `clock(seconds)` as `2:05` or `1:02:05`, `places: 2` for `0:41.37`; `clock_to(ends)` counts down to a `Moment`, `clock_since(start)` up from one |
 
