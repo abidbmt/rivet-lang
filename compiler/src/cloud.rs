@@ -402,11 +402,35 @@ pub fn universe_of(place: u64) -> Result<u64, String> {
 /// read 2026-12-15:
 /// <https://create.roblox.com/docs/cloud/reference/features/luau-execution>
 pub fn luau_task(universe: u64, place: u64, script: &str) -> Result<String, String> {
+    run_task(universe, place, script, None)
+}
+
+/// `luau_task` of a script that returns `{ BinaryOutput = ... }`, whose bytes
+/// are downloaded to `to`.
+pub fn luau_task_bytes(
+    universe: u64,
+    place: u64,
+    script: &str,
+    to: &Path,
+) -> Result<String, String> {
+    run_task(universe, place, script, Some(to))
+}
+
+fn run_task(universe: u64, place: u64, script: &str, to: Option<&Path>) -> Result<String, String> {
     const SCOPE: &str = "universe.place.luau-execution-session:write";
-    let body = Json::Obj(vec![
+    let mut body = Json::Obj(vec![
         ("script".into(), Json::Str(script.to_string())),
         ("timeout".into(), Json::Str("60s".into())),
     ]);
+    if to.is_some() {
+        body = match body {
+            Json::Obj(mut fields) => {
+                fields.push(("enableBinaryOutput".into(), Json::Bool(true)));
+                Json::Obj(fields)
+            }
+            other => other,
+        };
+    }
     let mut task = call(
         "POST",
         &format!("/cloud/v2/universes/{universe}/places/{place}/luau-execution-session-tasks"),
@@ -459,7 +483,18 @@ pub fn luau_task(universe: u64, place: u64, script: &str) -> Result<String, Stri
         }
     }
     match task.get_str("state") {
-        Some("COMPLETE") => Ok(printed),
+        Some("COMPLETE") => {
+            if let Some(to) = to {
+                let from = task
+                    .get_str("binaryOutputUri")
+                    .ok_or("Open Cloud gave the task's file no address")?;
+                let answer = send("GET", from, &Body::None, Some(to))?;
+                if answer.status != 200 {
+                    return Err(format!("the task's file: status {}", answer.status));
+                }
+            }
+            Ok(printed)
+        }
         state => Err(format!(
             "the task {}: {}\n{printed}",
             state.unwrap_or("ended").to_lowercase(),

@@ -102,6 +102,9 @@ pub fn rules(land: Valley, me: Player? = nil, sees: (fn(Player, Vector3, Mover) 
         step: |mover, at| step(land, me, mover, at),
         place: place,
         kind: kind_of,
+
+        -- Who has driven behind something is safe three tenths of a second later.
+        oldest: 18,
         sees: sees,
     )
 }

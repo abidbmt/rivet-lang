@@ -56,7 +56,7 @@ client fn ask() {
     hands.gun.look = Keys.reload.GetState()
 
     -- Over the map the mouse is the map's.
-    if reading {
+    if reading() {
         hands.legs.aim = false
         hands.gun.trigger = false
         hands.gun.fire.take()
@@ -84,7 +84,7 @@ pub client fn draw(dt: number) {
     gun = gun_at(eye, body, shown.arms, held, man.own().tired, how)
 
     let kick = math.rad(held.rest.Y)
-    gaze.mouse = if reading { 0 } else { numbers.looking.mouse }
+    gaze.mouse = if reading() { 0 } else { numbers.looking.mouse }
     gaze.view = numbers.looking.view
     gaze.low = -STEEP - kick
     gaze.high = STEEP - kick
@@ -130,7 +130,7 @@ client {
     }
 
     on Keys.fire.Pressed {
-        if not reading {
+        if not reading() {
             -- Whoever clicks plays: a script that a stray key started stops.
             played = nil
             pressed()

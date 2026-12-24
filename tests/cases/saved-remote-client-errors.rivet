@@ -1,0 +1,12 @@
+saved struct Person {
+    struck: Set[string] = Set([])
+}
+
+saved remote fn strike(person: Person, why: string) -> bool {
+    person.struck.add(why)
+    true
+}
+
+client {
+    let struck = await strike(Players.LocalPlayer!, "fell")
+}

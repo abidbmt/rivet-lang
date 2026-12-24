@@ -1549,17 +1549,17 @@ local function class(name: string)
 	for _, n in c.chain do
 		c.is[n] = true
 	end
-	for prop, t in string.gmatch(d[2], "(%w+):(%a)") do
+	for prop, t in string.gmatch(d[2], "([%w_]+):(%a)") do
 		c.kind[prop] = "p"
 		c.ty[prop] = t
 	end
-	for word in string.gmatch(d[3], "%w+") do
+	for word in string.gmatch(d[3], "[%w_]+") do
 		c.kind[word] = "e"
 	end
-	for word in string.gmatch(d[4], "%w+") do
+	for word in string.gmatch(d[4], "[%w_]+") do
 		c.kind[word] = "m"
 	end
-	for word in string.gmatch(d[5], "%w+") do
+	for word in string.gmatch(d[5], "[%w_]+") do
 		c.kind[word] = "c"
 	end
 	classes[name] = c
@@ -1705,6 +1705,10 @@ for name, value in {
 	["UIAspectRatioConstraint.AspectRatio"] = 1, ["UIFlexItem.GrowRatio"] = 0, ["UIFlexItem.ShrinkRatio"] = 0,
 	["UIStroke.Thickness"] = 1, ["UIStroke.Transparency"] = 0, ["UIStroke.Enabled"] = true, ["UIGradient.Rotation"] = 0,
 	["UIGradient.Enabled"] = true, ["UIDragDetector.Enabled"] = true,
+	["ProximityPrompt.ActionText"] = "Interact", ["ProximityPrompt.ObjectText"] = "", ["ProximityPrompt.Enabled"] = true,
+	["ProximityPrompt.HoldDuration"] = 0, ["ProximityPrompt.MaxActivationDistance"] = 10,
+	["ProximityPrompt.RequiresLineOfSight"] = true, ["ProximityPrompt.ClickablePrompt"] = true,
+	["ProximityPrompt.AutoLocalize"] = true, ["ClickDetector.MaxActivationDistance"] = 32, ["ClickDetector.CursorIcon"] = "",
 } do
 	defaults[name] = value
 end
@@ -1719,6 +1723,12 @@ local function item(enum: string, name: string)
 	end
 end
 for name, value in {
+	["ProximityPrompt.KeyboardKeyCode"] = item("KeyCode", "E"), ["ProximityPrompt.GamepadKeyCode"] = item("KeyCode", "ButtonX"),
+	["ProximityPrompt.Exclusivity"] = item("ProximityPromptExclusivity", "OnePerButton"),
+	["ProximityPrompt.Style"] = item("ProximityPromptStyle", "Default"),
+	["ProximityPrompt.UIOffset"] = function()
+		return Vector2.new(0, 0)
+	end,
 	["GuiObject.AutomaticSize"] = item("AutomaticSize", "None"), ["GuiObject.SizeConstraint"] = item("SizeConstraint", "RelativeXY"),
 	["GuiObject.BorderColor3"] = function()
 		return Color3.fromRGB(27, 42, 53)
@@ -2056,7 +2066,23 @@ local function laid(i, r, key: string)
 	return Vector2.new(at.w, at.h)
 end
 
-local function get(i, r, key: string)
+local get
+
+-- What an attachment in `p` moves with: a part's place, or a bone's, moved as
+-- its animation moves it (Roblox 0.751, 24 December 2026).
+local function under(p)
+	local at = p ~= nil and rec[p]
+	if not at then
+		return CFrame.identity
+	elseif is_a(at.class, "BasePart") then
+		return get(p, at, "CFrame")
+	elseif is_a(at.class, "Bone") then
+		return get(p, at, "WorldCFrame") * (at.props.Transform or CFrame.identity)
+	end
+	return CFrame.identity
+end
+
+function get(i, r, key: string)
 	local c = r.class
 	if LAID[key] and r.side.screen ~= nil and (is_a(c, "GuiBase2d") or is_a(c, "UILayout")) then
 		return laid(i, r, key)
@@ -2079,8 +2105,7 @@ local function get(i, r, key: string)
 		if key == "Position" then
 			return at.Position
 		elseif key == "WorldCFrame" or key == "WorldPosition" then
-			local p = r.parent
-			local world = if p ~= nil and is_a(rec[p].class, "BasePart") then get(p, rec[p], "CFrame") * at else at
+			local world = under(r.parent) * at
 			return if key == "WorldCFrame" then world else world.Position
 		end
 	end
@@ -2143,8 +2168,7 @@ local function set(i, r, key: string, v: any)
 	end
 	if is_a(c, "Attachment") then
 		local at = r.props.CFrame or CFrame.identity
-		local p = r.parent
-		local part = if p ~= nil and is_a(rec[p].class, "BasePart") then get(p, rec[p], "CFrame") else CFrame.identity
+		local part = under(r.parent)
 		if key == "Position" then
 			v, key = CFrame.new(v) * rotation_of(at), "CFrame"
 		elseif key == "WorldCFrame" then
@@ -3405,6 +3429,21 @@ function methods.GetRequestBudgetForRequestType()
 	return 100
 end
 
+-- MessagingService: this is the one server there is, which hears what it says
+-- itself, a frame later.
+local topics = {}
+function methods.PublishAsync(_, topic: string, message: any)
+	task.wait()
+	if topics[topic] then
+		topics[topic].fire({ Data = copy(message), Sent = now_ms() / 1000 })
+	end
+end
+function methods.SubscribeAsync(_, topic: string, f)
+	task.wait()
+	topics[topic] = topics[topic] or signal(topic)
+	return signal_meta.Connect(topics[topic], f)
+end
+
 ---------------------------------------------------------------------------
 -- The DataModel
 ---------------------------------------------------------------------------
@@ -3420,7 +3459,7 @@ local function new_game()
 	for _, name in {
 		"Workspace", "Players", "Lighting", "ReplicatedFirst", "ReplicatedStorage", "ServerScriptService",
 		"ServerStorage", "StarterGui", "StarterPack", "StarterPlayer", "Teams", "SoundService",
-		"CollectionService", "RunService", "DataStoreService", "HttpService", "ScriptContext",
+		"CollectionService", "RunService", "DataStoreService", "HttpService", "MessagingService", "ScriptContext",
 	} do
 		methods.GetService(game, name)
 	end

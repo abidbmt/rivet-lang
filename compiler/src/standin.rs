@@ -156,6 +156,7 @@ const ALWAYS: &[&str] = &[
     "RunService",
     "DataStoreService",
     "HttpService",
+    "MessagingService",
     "ScriptContext",
     "Folder",
     "Model",
@@ -490,6 +491,18 @@ pub fn data(module: &str) -> String {
         if let Some(&e) = api.enum_index.get(&name) {
             enums.insert(&api.enums[e].name);
         }
+    }
+    // A prompt says its keys and its look in enums the code may not name.
+    if api
+        .class_index
+        .get("ProximityPrompt")
+        .is_some_and(|c| wanted.contains(c))
+    {
+        enums.extend([
+            "KeyCode",
+            "ProximityPromptExclusivity",
+            "ProximityPromptStyle",
+        ]);
     }
     for name in enums {
         let Some(&e) = api.enum_index.get(name) else {

@@ -660,6 +660,7 @@ fn with_text(file: &SourceFile, more: &HashMap<usize, String>) -> SourceFile {
     out.scopes = file.scopes.clone();
     out.products = file.products.clone();
     out.assets = file.assets.clone();
+    out.found = file.found.clone();
     out.in_studio = file.in_studio.clone();
     out.saves = file.saves.clone();
     out.dir = file.dir.clone();
@@ -1415,12 +1416,13 @@ pub fn run(
         }
     });
     let shorts = shorts.into_inner().unwrap();
-    // Time taken once, and not when played again, was this machine's.
+    // Time taken once, and not when played again, was this machine's; and what
+    // grows without end grows again.
     let (faults, shorts): (Vec<Fault>, Vec<Option<Short>>) = faults
         .into_iter()
         .zip(shorts)
         .filter(|(f, short)| {
-            !matches!(f.kind.as_str(), "long" | "step" | "never")
+            !matches!(f.kind.as_str(), "long" | "step" | "never" | "grows")
                 || short.as_ref().is_some_and(|s| s.again)
         })
         .unzip();

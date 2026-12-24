@@ -10,6 +10,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::assets::found::{Found, Holds};
+use crate::assets::model;
 use crate::diag::{Diagnostic, Fix};
 use crate::names::{Names, Recv, Sym, Want as Wanted};
 use crate::roblox::{self, Member, Sig, api};
@@ -101,6 +103,7 @@ pub fn check_names(
         product_names: HashMap::new(),
         in_test: false,
         plays: Vec::new(),
+        screen_presses: Vec::new(),
         loop_names: Vec::new(),
         escapes: Vec::new(),
         looping: None,
@@ -116,6 +119,7 @@ pub fn check_names(
         conforms: HashMap::new(),
         iterators: HashSet::new(),
         moves: HashSet::new(),
+        asset_kids: HashMap::new(),
         defaulted: Vec::new(),
         show_fns: HashMap::new(),
         show_order: Vec::new(),
@@ -310,7 +314,7 @@ fn mods_built(mods: &[tree::Name], decl: &DeclKind) -> bool {
     let words: Vec<&str> = mods.iter().map(|m| m.text.as_str()).collect();
     match decl {
         _ if words.is_empty() => true,
-        DeclKind::Fn(_) => fn_mods(mods).is_some() || is_event(mods),
+        DeclKind::Fn(_) => fn_mods(mods).is_some() || is_event(mods) || is_ruling(mods),
         DeclKind::Struct { .. } => matches!(
             words.as_slice(),
             ["saved"]
@@ -549,6 +553,11 @@ fn is_event(mods: &[tree::Name]) -> bool {
     mods.len() == 1 && mods[0].text == "event"
 }
 
+/// `saved remote fn`: it runs on the server that has the player's save.
+fn is_ruling(mods: &[tree::Name]) -> bool {
+    matches!(mods, [a, b] if a.text == "saved" && b.text == "remote")
+}
+
 /// A loop's name, `outer` in `outer: for ...`.
 struct LoopName {
     name: String,
@@ -687,6 +696,8 @@ struct Checker<'a> {
     /// `Program::input_plays`, the key's span and what it names, which
     /// `heard` checks once the game is read.
     plays: Vec<(u32, Span, String, bool)>,
+    /// Each `press` of what a player's screen shows, by its words.
+    screen_presses: Vec<Span>,
     /// The loops named around the line being checked, `outer: for ...`,
     /// innermost last.
     loop_names: Vec<LoopName>,
@@ -729,6 +740,9 @@ struct Checker<'a> {
     /// Each asset struct that says it is `Moves`: a character's moves, which
     /// `Heavy.animate(body)` gives it.
     moves: HashSet<StructId>,
+    /// What an asset struct's model holds, and each part and point of it
+    /// that holds more: the file it came from.
+    asset_kids: HashMap<StructId, String>,
     /// A struct's or enum's method made for a trait's default,
     /// `Item.label`, with its owner, trait and the method's place, whose
     /// body is made last.
@@ -3125,6 +3139,9 @@ impl<'a> Checker<'a> {
                 self.names.scope = Some((Wanted::Type, seen));
             }
         }
+        if let Some(t) = self.asset_type(names, span) {
+            return t;
+        }
         match names {
             ["int"] => INT,
             ["number"] => NUMBER,
@@ -3519,6 +3536,13 @@ impl<'a> Checker<'a> {
         }
         self.name_again(named);
         self.imports(Stage::Types);
+        // An asset struct's models first: `Rifle.gun` is a type anywhere.
+        for (sid, members, _, m) in &structs {
+            if self.p.structs[*sid as usize].asset {
+                self.enter(*m);
+                self.asset_fields(*sid, members);
+            }
+        }
         for aid in 0..self.aliases.len() as u32 {
             self.alias_type(aid);
         }
@@ -3618,15 +3642,14 @@ impl<'a> Checker<'a> {
                         default,
                         until,
                     } => {
-                        // An asset struct's `Image` is the image's content id.
-                        let image = self.p.structs[sid as usize].asset
-                            && matches!(&self.tree.ty(*ty).kind,
-                                TypeKind::Path(p, a) if a.is_empty() && p.len() == 1 && p[0].text == "Image");
-                        let t = if image {
-                            self.p.types.add(Ty::String)
-                        } else {
-                            self.ty(*ty)
-                        };
+                        // An asset struct's are read already.
+                        if self.p.structs[sid as usize].asset {
+                            let done = self.p.structs[sid as usize].fields[fields.len()].clone();
+                            fields.push(done);
+                            was.push(None);
+                            continue;
+                        }
+                        let t = self.ty(*ty);
                         let fi = fields.len() as u32;
                         self.names.defs.push((name.span, Sym::Field(sid, fi)));
                         if fields
@@ -3634,12 +3657,6 @@ impl<'a> Checker<'a> {
                             .any(|(n, _, _): &(String, _, _)| *n == name.text)
                         {
                             self.error(name.span, format!("`{}` is already a field", name.text));
-                        }
-                        if self.p.structs[sid as usize].asset {
-                            self.asset_item(sid, attrs, name, t, *default);
-                            fields.push((name.text.clone(), t, None));
-                            was.push(None);
-                            continue;
                         }
                         if self.p.structs[sid as usize].input.is_some() {
                             // An `Aim`'s state is whether it is held.
@@ -3804,8 +3821,10 @@ impl<'a> Checker<'a> {
                 && attrs_built(attrs, split_pub(mods).0, decl)
                 && let Some((side, remote)) = fn_mods(split_pub(mods).0)
                     .or_else(|| is_event(split_pub(mods).0).then_some((Side::Both, Remote::No)))
+                    .or_else(|| is_ruling(split_pub(mods).0).then_some((Side::Server, Remote::No)))
             {
                 let event = is_event(split_pub(mods).0);
+                let ruling = is_ruling(split_pub(mods).0);
                 self.enter(self.module_of(tree.stmt(id).span));
                 if !self.not_operator(&f.name) {
                     self.turned_away.push(f.name.span);
@@ -3818,7 +3837,7 @@ impl<'a> Checker<'a> {
                     );
                     continue;
                 }
-                if remote != Remote::No && !self.game_name(&f.name, "a remote") {
+                if (remote != Remote::No || ruling) && !self.game_name(&f.name, "a remote") {
                     self.turned_away.push(f.name.span);
                     continue;
                 }
@@ -3836,8 +3855,16 @@ impl<'a> Checker<'a> {
                     self.turned_away.push(f.name.span);
                     continue;
                 }
-                if let Some(fid) = self.fn_signature_as(f, side, remote, is_product) {
+                let kind = match remote {
+                    _ if is_product => "a product",
+                    Remote::No if !ruling => "",
+                    _ => "a remote",
+                };
+                if let Some(fid) = self.fn_signature_as(f, side, remote, kind) {
                     self.p.fns[fid as usize].event = event;
+                    if ruling {
+                        self.ruling(f, fid);
+                    }
                     if is_helper(split_pub(mods).0) {
                         self.p.fns[fid as usize].helper = Some(tree.stmt(id).span);
                     }
@@ -4395,9 +4422,75 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// `@was(old)` on a field: the name a save kept it under before.
+    /// An `asset struct`'s fields, each with its asset.
+    fn asset_fields(&mut self, sid: StructId, members: &[tree::Member]) {
+        for m in members {
+            let tree::Member::Field {
+                attrs,
+                name,
+                ty,
+                default,
+                ..
+            } = m
+            else {
+                continue;
+            };
+            // An `Image` is the image's content id.
+            let image = matches!(&self.tree.ty(*ty).kind,
+                TypeKind::Path(p, a) if a.is_empty() && p.len() == 1 && p[0].text == "Image");
+            let t = if image { STRING } else { self.ty(*ty) };
+            let fields = &self.p.structs[sid as usize].fields;
+            let fi = fields.len() as u32;
+            if fields.iter().any(|(n, _, _)| *n == name.text) {
+                self.error(name.span, format!("`{}` is already a field", name.text));
+            }
+            self.names.defs.push((name.span, Sym::Field(sid, fi)));
+            let t = self.asset_item(sid, attrs, name, t, *default);
+            self.p.structs[sid as usize]
+                .fields
+                .push((name.text.clone(), t, None));
+        }
+    }
+
+    /// `Rifle.gun`, or `Rifle.gun.Body`, as a type: a copy of that model, or
+    /// a part of one. `None` when the first name is no asset struct.
+    fn asset_type(&mut self, names: &[&str], span: Span) -> Option<TypeId> {
+        let (first, rest) = names.split_first()?;
+        let Some(&Binding::Struct(mut sid)) = self.top.get(*first) else {
+            return None;
+        };
+        if rest.is_empty() || !self.p.structs[sid as usize].asset {
+            return None;
+        }
+        self.names.uses.push((
+            Span::new(span.start as usize, span.start as usize + first.len()),
+            Sym::Struct(sid),
+        ));
+        let mut t = ERROR;
+        for (k, name) in rest.iter().enumerate() {
+            let def = &self.p.structs[sid as usize];
+            let Some(f) = def.fields.iter().find(|f| f.0 == *name) else {
+                let d = Diagnostic::new(span, format!("`{}` has no `{name}`", def.name));
+                let near = Self::nearest(name, def.fields.iter().map(|f| f.0.as_str()));
+                self.diags.push(match near {
+                    Some(near) => d.help(format!("did you mean `{}.{near}`?", def.name)),
+                    None => d,
+                });
+                return Some(ERROR);
+            };
+            t = f.1;
+            match self.p.types.get(t) {
+                Ty::Kids(s) => sid = *s,
+                _ if k + 1 == rest.len() => {}
+                _ => return Some(ERROR),
+            }
+        }
+        Some(t)
+    }
+
     /// An `asset struct`'s field: an `Animation` or a `Sound`, whose `@id`
-    /// says which asset it is and what to set on each track or sound.
+    /// says which asset it is and what to set on each track or sound, or a
+    /// `Model` whose `@file` says what it holds. Gives the field's type.
     fn asset_item(
         &mut self,
         sid: StructId,
@@ -4405,7 +4498,7 @@ impl<'a> Checker<'a> {
         name: &tree::Name,
         ty: TypeId,
         default: Option<ExprId>,
-    ) {
+    ) -> TypeId {
         let n = &name.text;
         let class = self
             .p
@@ -4417,20 +4510,22 @@ impl<'a> Checker<'a> {
             _ if image => false,
             Some("Animation") if matches!(self.p.types.get(ty), Ty::Class(_)) => false,
             Some("Sound") if matches!(self.p.types.get(ty), Ty::Class(_)) => true,
+            Some(c) if SHAPES.contains(&c) && matches!(self.p.types.get(ty), Ty::Class(_)) => false,
             _ => {
                 self.diags.push(
                     Diagnostic::new(
                         name.span,
                         format!(
-                            "an asset struct holds `Animation`s, `Sound`s and `Image`s: `{n}` is a `{}`",
+                            "an asset struct holds `Model`s, `MeshPart`s, `Folder`s, `Animation`s, `Sound`s and `Image`s: `{n}` is a `{}`",
                             self.p.types.name(ty)
                         ),
                     )
-                    .help("`@id(522635514)` before `chop: Animation`, or `@id(9114725984)` before `thunk: Sound`"),
+                    .help("`@id(522635514)` before `chop: Animation`, or `@file(\"art/axe.glb\")` before `axe: Model`"),
                 );
-                return;
+                return ty;
             }
         };
+        let model = class.as_deref().is_some_and(|c| SHAPES.contains(&c));
         if let Some(d) = default {
             self.diags.push(
                 Diagnostic::new(
@@ -4448,8 +4543,14 @@ impl<'a> Checker<'a> {
         }
         if self.moves.contains(&sid) {
             let sname = self.p.structs[sid as usize].name.clone();
-            if sound || image {
-                let what = if sound { "a sound" } else { "an image" };
+            if sound || image || model {
+                let what = if sound {
+                    "a sound"
+                } else if model {
+                    "a model"
+                } else {
+                    "an image"
+                };
                 self.diags.push(
                     Diagnostic::new(
                         name.span,
@@ -4478,16 +4579,20 @@ impl<'a> Checker<'a> {
             "a sound"
         } else if image {
             "an image"
+        } else if model {
+            "a model"
         } else {
             "an animation"
         };
         let options: &[&str] = if sound {
             &["volume", "looped", "speed", "range"]
-        } else if image {
+        } else if image || model {
             &[]
         } else {
-            &["priority", "looped"]
+            &["priority", "looped", "animation"]
         };
+        let mut animation: Option<(String, Span)> = None;
+        let mut path_at = name.span;
         let mut id: Option<String> = None;
         let mut file: Option<String> = None;
         let mut at_attr = name.span;
@@ -4508,6 +4613,16 @@ impl<'a> Checker<'a> {
             found = true;
             at_attr = a.span;
             let by_file = a.name.text == "file";
+            if model && !by_file {
+                self.diags.push(
+                    Diagnostic::new(
+                        a.span,
+                        format!("a model is a file of the game, so its parts have names: `{n}` can't be an `@id`"),
+                    )
+                    .help("`@file(\"art/axe.glb\")`, or save the model from Studio as an .rbxm in the game's folder: right-click it, Save to File"),
+                );
+                return ERROR;
+            }
             for (k, arg) in a.args.as_deref().unwrap_or(&[]).iter().enumerate() {
                 let at = self.tree.expr(arg.value).span;
                 let value = self.tree.expr(arg.value).kind.clone();
@@ -4524,8 +4639,9 @@ impl<'a> Checker<'a> {
                         continue;
                     }
                     if by_file {
-                        match asset_file(&value, sound, image) {
+                        match asset_file(&value, sound, image, model) {
                             Ok(path) => {
+                                path_at = at;
                                 id = Some(String::new());
                                 file = Some(path);
                             }
@@ -4565,15 +4681,30 @@ impl<'a> Checker<'a> {
                 if !options.contains(&option.text.as_str()) {
                     self.diags.push(
                         Diagnostic::new(option.span, format!("{kind} has no `{}:`", option.text))
-                            .help(format!(
-                                "{kind} takes {}",
-                                options
-                                    .iter()
-                                    .map(|o| format!("`{o}:`"))
-                                    .collect::<Vec<_>>()
-                                    .join(", ")
-                            )),
+                            .help(if options.is_empty() {
+                                format!("{kind} takes only its file")
+                            } else {
+                                format!(
+                                    "{kind} takes {}",
+                                    options
+                                        .iter()
+                                        .map(|o| format!("`{o}:`"))
+                                        .collect::<Vec<_>>()
+                                        .join(", ")
+                                )
+                            }),
                     );
+                    continue;
+                }
+                if option.text == "animation" {
+                    match value {
+                        ExprKind::String(text) => animation = Some((text, at)),
+                        _ => self.error(
+                            at,
+                            "`animation:` is the animation's name in the file, in quotes"
+                                .to_string(),
+                        ),
+                    }
                     continue;
                 }
                 let set = match option.text.as_str() {
@@ -4653,14 +4784,16 @@ impl<'a> Checker<'a> {
                     name.span,
                     format!(
                         "`{n}` doesn't say which {} it is",
-                        if sound { "sound" } else { "animation" }
+                        kind.split_once(' ').unwrap().1
                     ),
                 )
-                .help(format!(
-                    "`@id(...)` before it, with the id Creator Hub shows for {kind}"
-                )),
+                .help(if model {
+                    "`@file(\"art/axe.glb\")` before it, a file in the game's folder".to_string()
+                } else {
+                    format!("`@id(...)` before it, with the id Creator Hub shows for {kind}")
+                }),
             );
-            return;
+            return if model { ERROR } else { ty };
         }
         let Some(id) = id else {
             if found
@@ -4675,12 +4808,43 @@ impl<'a> Checker<'a> {
                         .help("`@id(522635514)`"),
                 );
             }
-            return;
+            return if model { ERROR } else { ty };
         };
+        // What its file holds, where the game's folder is known; in a file
+        // alone, a model holds nothing anybody can name.
+        let mut t = ty;
+        if model && file.is_some() && crate::assets::found::here().is_none() {
+            let name = format!("{}.{n}", self.p.structs[sid as usize].name);
+            let class = self.p.types.class_of(ty).unwrap();
+            let kids = self.new_kids(&name, class);
+            t = self.p.types.add(Ty::Kids(kids));
+            self.asset_kids.insert(kids, file.clone().unwrap());
+        }
+        if let Some(path) = &file
+            && let Some(found) = crate::assets::found::here()
+        {
+            match self.asset_opens(&found, path, path_at) {
+                None if model => t = ERROR,
+                None => {}
+                Some(read) if model => {
+                    t = self.asset_model(sid, n, class.as_deref().unwrap(), path, &read, path_at);
+                }
+                Some(read) if !sound && !image => {
+                    let moves = read.moves();
+                    if let Some(i) = self.asset_move(n, path, &moves, animation.as_ref(), path_at)
+                        && matches!(read.holds, Holds::Glb(..))
+                    {
+                        file = Some(format!("{path}#{}", moves[i]));
+                    }
+                }
+                Some(_) => {}
+            }
+        }
         let item = AssetItem {
             name: n.clone(),
             sound,
             image,
+            model,
             id,
             file,
             at: at_attr,
@@ -4692,6 +4856,293 @@ impl<'a> Checker<'a> {
                 sid,
                 items: vec![item],
             }),
+        }
+        t
+    }
+
+    /// The file an `@file` names, read: an error when it isn't there, which
+    /// says where it went if the game still has it, or can't be read.
+    fn asset_opens(
+        &mut self,
+        found: &Found,
+        path: &str,
+        at: Span,
+    ) -> Option<std::sync::Arc<crate::assets::found::File>> {
+        let Some(read) = found.file(path) else {
+            let d = Diagnostic::new(
+                at,
+                format!("there is no file `{path}` in the game's folder"),
+            );
+            let d = if let Some(now) = found.renamed(path) {
+                d.help(format!("the same file is `{now}` now"))
+                    .fix(Fix::Replace {
+                        title: format!("Change to `{now}`"),
+                        span: at,
+                        text: format!("\"{now}\""),
+                    })
+            } else if let Some(near) =
+                nearest_name(path, found.beside(path).iter().map(String::as_str))
+            {
+                d.help(format!("did you mean `{near}`?")).fix(Fix::Replace {
+                    title: format!("Change to `{near}`"),
+                    span: at,
+                    text: format!("\"{near}\""),
+                })
+            } else {
+                d.help(
+                    "put it there, or write the path it has, from the folder that holds rivet.toml",
+                )
+            };
+            self.diags.push(d);
+            return None;
+        };
+        if let Holds::Bad(why) = &read.holds {
+            self.diags.push(Diagnostic::new(
+                at,
+                format!("`{path}` can't be read: {why}"),
+            ));
+            return None;
+        }
+        Some(read.clone())
+    }
+
+    /// A model's type: its class, and its parts and points by the names the
+    /// file gives them.
+    fn asset_model(
+        &mut self,
+        sid: StructId,
+        n: &str,
+        class: &str,
+        path: &str,
+        read: &crate::assets::found::File,
+        at: Span,
+    ) -> TypeId {
+        let tree = match &read.holds {
+            Holds::Glb(_, m) => &m.root,
+            Holds::Roblox(_, tree) => tree,
+            _ => return ERROR,
+        };
+        // `wall: MeshPart` is the one part of a file that holds one.
+        let tree = match tree.children.as_slice() {
+            [only] if class == "MeshPart" && tree.class == "Model" && only.class == "MeshPart" => {
+                only
+            }
+            _ => tree,
+        };
+        let api = api();
+        let is = api.class(tree.class);
+        if !is.is_some_and(|c| api.is_a(c, api.class(class).unwrap())) {
+            let mut d = Diagnostic::new(
+                at,
+                format!(
+                    "`{n}` is a `{class}`, and `{path}` holds a `{}`",
+                    tree.class
+                ),
+            );
+            if tree.class == "Model" {
+                d = d.help(format!("`{n}: Model`, whose parts have the file's names"));
+            }
+            self.diags.push(d);
+            return ERROR;
+        }
+        let name = format!("{}.{n}", self.p.structs[sid as usize].name);
+        self.asset_piece(&name, tree, path)
+    }
+
+    fn asset_piece(&mut self, name: &str, p: &model::Piece, path: &str) -> TypeId {
+        let api = api();
+        let class = api
+            .class(p.class)
+            .unwrap_or_else(|| api.class("Instance").unwrap());
+        let sid = self.new_kids(name, class as u32);
+        self.asset_kids.insert(sid, path.to_string());
+        let mut fields = Vec::new();
+        for c in &p.children {
+            // Two of one name, or one its class has a member of, is reached
+            // with FindFirstChild, as in any model.
+            if !crate::luau::is_name(&c.name)
+                || p.children.iter().filter(|o| o.name == c.name).count() > 1
+                || api.member(class, &c.name).is_some()
+            {
+                continue;
+            }
+            let t = self.asset_piece(&format!("{name}.{}", c.name), c, path);
+            fields.push((c.name.clone(), t, None));
+        }
+        self.p.structs[sid as usize].fields = fields;
+        self.p.types.add(Ty::Kids(sid))
+    }
+
+    /// Which of a file's animations a field is: the one `animation:` names,
+    /// the one of the field's own name, or the only one.
+    fn asset_move(
+        &mut self,
+        n: &str,
+        path: &str,
+        moves: &[String],
+        named: Option<&(String, Span)>,
+        at: Span,
+    ) -> Option<usize> {
+        let plain = |s: &str| s.replace(['_', ' ', '-'], "").to_lowercase();
+        let (is, at) = match named {
+            Some((name, at)) => (moves.iter().position(|m| m == name), *at),
+            None => (
+                moves
+                    .iter()
+                    .position(|m| plain(m) == plain(n))
+                    .or((moves.len() == 1).then_some(0)),
+                at,
+            ),
+        };
+        if is.is_some() {
+            return is;
+        }
+        let list: Vec<String> = moves.iter().map(|m| format!("`{m}`")).collect();
+        let asked = named.map_or(n, |(name, _)| name);
+        let d = Diagnostic::new(at, format!("`{path}` has no animation `{asked}`"));
+        self.diags.push(match moves {
+            [] => d.help("it holds none: in Blender, export with Animation ticked"),
+            _ => d.help(format!(
+                "it holds {}: name the field so, or write `@file(\"{path}\", animation: \"{}\")`",
+                list.join(", "),
+                moves[0]
+            )),
+        });
+        None
+    }
+
+    /// `Rifle.reload.moments.mag_out`, `Rifle.reload.moments` and
+    /// `Rifle.reload.length`: when an animation's moments come and when it
+    /// ends, in seconds, as its file says. `None` for any other read.
+    fn asset_time(&mut self, obj: ExprId, field: &tree::Name, span: Span) -> Option<TExprId> {
+        let is_moments = |c: &Self, e: ExprId| match &c.tree.expr(e).kind {
+            ExprKind::Field(of, m) if m.text == "moments" => Some(*of),
+            _ => None,
+        };
+        let (of, one) = match is_moments(self, obj) {
+            Some(of) => (of, true),
+            None if field.text == "moments" || field.text == "length" => (obj, false),
+            None => return None,
+        };
+        let ExprKind::Field(inner, asset) = self.tree.expr(of).kind.clone() else {
+            return None;
+        };
+        // `Rifle.of(hands).reload.moments.mag_out` is heard, on that track.
+        let (named, track) = match &self.tree.expr(inner).kind {
+            ExprKind::Name(_) => (inner, false),
+            ExprKind::Call(callee, _) => match &self.tree.expr(*callee).kind {
+                ExprKind::Field(n, m) if m.text == "of" => (*n, true),
+                _ => return None,
+            },
+            _ => return None,
+        };
+        let ExprKind::Name(n) = &self.tree.expr(named).kind else {
+            return None;
+        };
+        let Some(Binding::Struct(sid)) = self.lookup(n) else {
+            return None;
+        };
+        let i = self.p.structs[sid as usize]
+            .fields
+            .iter()
+            .position(|f| f.0 == asset.text)?;
+        if !self.p.structs[sid as usize].asset
+            || self.asset_image(sid, i as u32)
+            || self.asset_sound(sid, i as u32)
+            || self.asset_shape(sid, i as u32)
+            || track && !one
+        {
+            return None;
+        }
+        self.saw(named);
+        self.member(asset.span, Recv::Struct(sid));
+        let item = self
+            .p
+            .assets
+            .iter()
+            .find(|d| d.sid == sid)
+            .and_then(|d| d.items.iter().find(|a| a.name == asset.text));
+        let file = item.and_then(|a| a.file.clone());
+        let what = format!("{n}.{}", asset.text);
+        let Some(file) = file else {
+            self.diags.push(
+                Diagnostic::new(
+                    field.span,
+                    format!(
+                        "`{what}` is an `@id`, so when its moments come isn't in the game's folder"
+                    ),
+                )
+                .help("name its file: `@file(\"art/carbine.glb\")`"),
+            );
+            return Some(self.err_expr(span));
+        };
+        let (path, name) = file.split_once('#').unwrap_or((&file, ""));
+        let found = crate::assets::found::here();
+        let Some(read) = found.as_ref().and_then(|f| f.file(path)) else {
+            return Some(self.err_expr(span));
+        };
+        let moves = read.moves();
+        let at = moves.iter().position(|m| m == name).unwrap_or(0);
+        if moves.is_empty() {
+            return Some(self.err_expr(span));
+        }
+        let timing = read.timing(at);
+        if !one {
+            if field.text == "length" {
+                return Some(self.p.add(TExprKind::Number(timing.length), NUMBER, span));
+            }
+            let pair = self.p.types.add(Ty::Tuple(vec![STRING, NUMBER]));
+            let mut items = Vec::new();
+            for (name, time) in timing.moments {
+                let name = self.p.add(TExprKind::String(name), STRING, span);
+                let time = self.p.add(TExprKind::Number(time), NUMBER, span);
+                items.push(self.p.add(TExprKind::Tuple(vec![name, time]), pair, span));
+            }
+            let ty = self.p.types.add(Ty::List(pair));
+            return Some(self.p.add(TExprKind::NewList(items), ty, span));
+        }
+        let Some((_, time)) = timing.moments.iter().find(|m| m.0 == field.text) else {
+            let d = Diagnostic::new(
+                field.span,
+                format!("`{what}` has no moment `{}`", field.text),
+            );
+            let near = Self::nearest(&field.text, timing.moments.iter().map(|m| m.0.as_str()));
+            let list: Vec<String> = timing
+                .moments
+                .iter()
+                .map(|m| format!("`{}`", m.0))
+                .collect();
+            self.diags.push(match near {
+                Some(near) => d.did_you_mean(&near),
+                None if list.is_empty() => d.help(format!(
+                    "`{path}` marks none: in Blender, give the action a custom property of that name, whose value is the second it comes at"
+                )),
+                None => d.help(format!("`{path}` marks {}", list.join(", "))),
+            });
+            return Some(self.err_expr(span));
+        };
+        if track {
+            let track = self.expr(of, None);
+            let ty = self.p.types.add(Ty::Signal(vec![STRING], false));
+            let name = self
+                .p
+                .add(TExprKind::String(field.text.clone()), STRING, span);
+            return Some(self.p.add(
+                TExprKind::Method(track, "GetMarkerReachedSignal".into(), vec![name]),
+                ty,
+                span,
+            ));
+        }
+        Some(self.p.add(TExprKind::Number(*time), NUMBER, span))
+    }
+
+    /// Whether an asset struct's field is a model of the game's own.
+    fn asset_shape(&self, sid: StructId, i: u32) -> bool {
+        let t = self.p.structs[sid as usize].fields[i as usize].1;
+        match self.p.types.get(t) {
+            Ty::Kids(_) => true,
+            Ty::Class(c) => SHAPES.contains(&api().classes[*c as usize].name.as_str()),
+            _ => false,
         }
     }
 
@@ -4843,6 +5294,19 @@ impl<'a> Checker<'a> {
                     ),
                 )
                 .help(format!("`label.Image = {n}.{}`", field.text)),
+            );
+            return self.err_expr(span);
+        }
+        if i.is_some_and(|i| self.asset_shape(sid, i)) {
+            for a in args {
+                self.expr(a.value, None);
+            }
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    format!("`{n}.{}` is a model, which nothing plays", field.text),
+                )
+                .help(format!("a copy of it is `{n}.{}.Clone()`", field.text)),
             );
             return self.err_expr(span);
         }
@@ -6046,6 +6510,7 @@ impl<'a> Checker<'a> {
             empty: false,
             latest: false,
             event: false,
+            ruling: None,
         });
         self.names.defs.push((f.name.span, Sym::Fn(fid)));
         self.owner_methods_mut(owner)
@@ -6659,11 +7124,13 @@ impl<'a> Checker<'a> {
         f: &tree::FnDecl,
         side: Side,
         remote: Remote,
-        product: bool,
+        kind: &str,
     ) -> Option<FnId> {
         let generics = self.fn_type_params(&f.generics);
         self.type_params = self.named_params(&generics);
-        if !generics.is_empty() && remote != Remote::No {
+        // What crosses to another server or side, whose values are all given.
+        let crosses = kind == "a remote";
+        if !generics.is_empty() && crosses {
             self.error(
                 f.name.span,
                 "a remote can't be generic: Roblox sends it values of types named in full",
@@ -6671,17 +7138,13 @@ impl<'a> Checker<'a> {
         }
         let mut params = Vec::new();
         let mut defaults = Vec::new();
-        let refuse = match remote {
-            _ if product => Some("a product"),
-            Remote::No => None,
-            _ => Some("a remote"),
-        };
+        let refuse = (!kind.is_empty()).then_some(kind);
         for (i, p) in f.params.iter().enumerate() {
             if p.is_self {
                 self.planned(p.name.span, "`self`");
                 return None;
             }
-            if p.default.is_some() && remote != Remote::No {
+            if p.default.is_some() && crosses {
                 self.planned(p.name.span, "a default value for a remote's parameter");
             }
             let ty = match p.ty {
@@ -6705,17 +7168,12 @@ impl<'a> Checker<'a> {
                 made: Made::No,
             });
             params.push(id);
-            if remote == Remote::No {
+            if !crosses && remote == Remote::No {
                 defaults.push(self.param_default(p, ty));
             }
         }
         let ret = f.ret.map_or(UNIT, |r| self.ty(r));
-        let until = self.lasts_until(
-            f,
-            &mut params,
-            &mut defaults,
-            remote != Remote::No || product,
-        );
+        let until = self.lasts_until(f, &mut params, &mut defaults, !kind.is_empty());
         if until && !generics.is_empty() {
             self.planned(f.name.span, "a generic function that lasts `until`");
         }
@@ -6723,7 +7181,7 @@ impl<'a> Checker<'a> {
             defaults.clear();
         }
         self.type_params.clear();
-        if product {
+        if kind == "a product" {
             self.product_signature(f, &params, ret);
         } else if remote != Remote::No {
             self.remote_signature(f, remote, &params, ret);
@@ -6746,11 +7204,111 @@ impl<'a> Checker<'a> {
             product: None,
             latest: false,
             event: false,
+            ruling: None,
             test: None,
             helper: None,
             empty: false,
         });
         Some(fid)
+    }
+
+    /// A `saved remote fn`, `fid`: it changes the save it is given first, by
+    /// a player's name for it, and what else goes to it and comes back goes
+    /// through a data store. Makes the event `on` hears, which gives the
+    /// player, where they are here, the save and those values.
+    fn ruling(&mut self, f: &tree::FnDecl, fid: FnId) {
+        let name = &f.name.text;
+        let func = &self.p.fns[fid as usize];
+        let (params, ret) = (func.params.clone(), func.ret);
+        let of =
+            params
+                .first()
+                .and_then(|&l| match self.p.types.get(self.p.locals[l as usize].ty) {
+                    Ty::Struct(s, _) if self.p.structs[*s as usize].saved => Some(*s),
+                    _ => None,
+                });
+        let Some(of) = of else {
+            let save = self
+                .p
+                .structs
+                .iter()
+                .find(|s| s.saved)
+                .map_or("Person".to_string(), |s| s.name.clone());
+            self.diags.push(
+                Diagnostic::new(
+                    params.first().map_or(f.name.span, |&l| self.p.locals[l as usize].span),
+                    "a `saved remote fn` changes a player's save, wherever that is, so its first value is the save",
+                )
+                .help(format!(
+                    "`saved remote fn {name}({}: {save}, ...)`, called as `await {name}(player, ...)`",
+                    save.to_lowercase()
+                )),
+            );
+            return;
+        };
+        for &l in &params[1..] {
+            let local = &self.p.locals[l as usize];
+            let Some((what, help)) = self.unsavable(local.ty, &mut Vec::new()) else {
+                continue;
+            };
+            let player = self
+                .p
+                .types
+                .class_of(local.ty)
+                .is_some_and(|c| api().classes[c as usize].name == "Player");
+            let msg = format!(
+                "`{}` goes to the server that has the save through a data store, which keeps no {}",
+                local.name,
+                self.name_of(what)
+            );
+            let help = if player {
+                format!("give their user id: `{}: int`", local.name)
+            } else {
+                help
+            };
+            self.diags.push(Diagnostic::new(local.span, msg).help(help));
+        }
+        if ret != UNIT {
+            let at = f.ret.map_or(f.name.span, |r| self.tree.ty(r).span);
+            if matches!(self.p.types.get(ret), Ty::Optional(_)) {
+                self.diags.push(
+                    Diagnostic::new(
+                        at,
+                        "a `saved remote fn` gives back no `?`: nil says that no server did it",
+                    )
+                    .help("give a bool or an enum's case that says so"),
+                );
+            } else if let Some((what, help)) = self.unsavable(ret, &mut Vec::new()) {
+                let msg = format!(
+                    "what `{name}` gives back comes from the server that has the save through a data store, which keeps no {}",
+                    self.name_of(what)
+                );
+                self.diags.push(Diagnostic::new(at, msg).help(help));
+            }
+        }
+        // `on strike |player, person, ...|`.
+        let player = self
+            .p
+            .types
+            .add(Ty::Class(api().class("Player").unwrap() as u32));
+        let player = self.p.types.optional(player);
+        let mut heard = vec![self.p.locals.len() as LocalId];
+        self.p.locals.push(Local {
+            name: "player".to_string(),
+            ty: player,
+            mutable: false,
+            span: f.name.span,
+            side: Side::Both,
+            made: Made::No,
+        });
+        heard.extend(&params);
+        let done = self.p.fns.len() as FnId;
+        let mut event = self.p.fns[fid as usize].clone();
+        event.params = heard;
+        event.ret = UNIT;
+        event.event = true;
+        self.p.fns.push(event);
+        self.p.fns[fid as usize].ruling = Some(Ruling { of, done });
     }
 
     /// `@latest` on a client remote, which takes nothing, and whose values
@@ -8010,6 +8568,7 @@ impl<'a> Checker<'a> {
                 | Play::Leave
                 | Play::Call(_)
                 | Play::Input(..)
+                | Play::Screen
                 | Play::Crash
                 | Play::Outage,
                 _,
@@ -8039,6 +8598,12 @@ impl<'a> Checker<'a> {
                 ),
                 TExprKind::SavedHold(..) => Some(
                     "it gives the save, or nil where this server can't have it: `let person = await ... ?? return`, or `let _ = await ...` where it is here already",
+                ),
+                TExprKind::SavedAsk(f, ..) if self.p.fns[*f as usize].ret == UNIT => Some(
+                    "it gives whether it was done: `if not await ... { tell(player, \"...\") }`",
+                ),
+                TExprKind::SavedAsk(..) => Some(
+                    "it gives nil when no server did it, and then nothing was changed: `let done = await ... ?? return`",
                 ),
                 _ => None,
             };
@@ -8306,6 +8871,9 @@ impl<'a> Checker<'a> {
                 self.in_test = self.p.fns[fid as usize].helper.is_some();
                 self.fn_body(fid, body);
                 self.in_test = false;
+                if let Some(r) = self.p.fns[fid as usize].ruling {
+                    out.stmts.push(TStmt::Fn { f: r.done, span });
+                }
                 out.stmts.push(TStmt::Fn { f: fid, span });
             }
             DeclKind::Struct {
@@ -8934,6 +9502,7 @@ impl<'a> Checker<'a> {
             product: None,
             latest: false,
             event: false,
+            ruling: None,
             test: None,
             helper: None,
             empty: false,
@@ -10169,6 +10738,7 @@ impl<'a> Checker<'a> {
             product: None,
             latest: false,
             event: false,
+            ruling: None,
             test: Some(name),
             helper: None,
             empty,
@@ -10288,6 +10858,7 @@ impl<'a> Checker<'a> {
             helper: None,
             empty: false,
             event: false,
+            ruling: None,
         });
         self.p.stories.push(fid);
         self.fn_body(fid, block);
@@ -10803,7 +11374,7 @@ impl<'a> Checker<'a> {
         matches!(&x.kind, TExprKind::Method(_, m, _) if m == "Clone")
             && matches!(
                 self.p.types.get(self.p.types.strip_optional(x.ty)),
-                Ty::Class(_)
+                Ty::Class(_) | Ty::Kids(_)
             )
     }
 
@@ -11997,6 +12568,8 @@ impl<'a> Checker<'a> {
                 return self.err_expr(span);
             }
             Some(Binding::Fn(f)) => {
+                // `on strike` and `await strike` hear that it was done.
+                let f = self.p.fns[f as usize].ruling.map_or(f, |r| r.done);
                 let f_ = &self.p.fns[f as usize];
                 let params = f_
                     .params
@@ -12809,12 +13382,35 @@ impl<'a> Checker<'a> {
         };
         let mut d = Diagnostic::new(
             field.span,
-            format!(
-                "`{}` has no {what} `{}`, and {} has no `{}`",
-                def.name, field.text, api.classes[base].name, field.text
-            ),
+            match self.asset_kids.get(&sid) {
+                Some(path) if crate::assets::found::here().is_none() => format!(
+                    "what `{}` holds is in `{path}`, which is read with the whole game, and this is one file of it",
+                    def.name
+                ),
+                Some(path) => format!("`{}` has no `{}` in `{path}`", def.name, field.text),
+                None => format!(
+                    "`{}` has no {what} `{}`, and {} has no `{}`",
+                    def.name, field.text, api.classes[base].name, field.text
+                ),
+            },
         );
-        if let Some(near) = near {
+        // A point of a model that is in another of its parts.
+        let elsewhere = self.asset_kids.get(&sid).and_then(|path| {
+            let model: Vec<&str> = def.name.splitn(3, '.').take(2).collect();
+            let inside = format!("{}.", model.join("."));
+            self.p.structs.iter().zip(0..).find_map(|(s, id)| {
+                (self.asset_kids.get(&id) == Some(path)
+                    && format!("{}.", s.name).starts_with(&inside)
+                    && s.fields.iter().any(|f| f.0 == field.text))
+                .then(|| s.name.clone())
+            })
+        });
+        if let Some(within) = elsewhere {
+            d = d.help(format!(
+                "`{}` is in `{within}`: `{within}.{}`",
+                field.text, field.text
+            ));
+        } else if let Some(near) = near {
             d = d.did_you_mean(&near);
         } else if def.children.is_some() && !def.fields.is_empty() {
             let kids: Vec<String> = def
@@ -12842,6 +13438,9 @@ impl<'a> Checker<'a> {
     ) -> TExprId {
         let api = api();
         self.saw(obj);
+        if let Some(e) = self.asset_time(obj, field, span) {
+            return e;
+        }
         if let ExprKind::Name(n) = &self.tree.expr(obj).kind {
             if let Some(Binding::Struct(sid)) = self.lookup(n) {
                 self.member(field.span, Recv::Struct(sid));
@@ -12877,6 +13476,12 @@ impl<'a> Checker<'a> {
                     };
                     if self.asset_image(sid, i) {
                         let ty = self.p.types.add(Ty::String);
+                        return self.p.add(TExprKind::AssetTemplate(sid, i), ty, span);
+                    }
+                    if self.asset_shape(sid, i)
+                        || self.p.structs[sid as usize].fields[i as usize].1 == ERROR
+                    {
+                        let ty = self.p.structs[sid as usize].fields[i as usize].1;
                         return self.p.add(TExprKind::AssetTemplate(sid, i), ty, span);
                     }
                     let class = if self.asset_sound(sid, i) {
@@ -14581,6 +15186,13 @@ impl<'a> Checker<'a> {
             && self.p.fns[f as usize].remote != Remote::No
         {
             return self.remote_call(f, callee, args, span);
+        }
+        if let ExprKind::Name(name) = &c.kind
+            && let Some(Binding::Fn(f)) = self.lookup(name)
+            && self.p.fns[f as usize].ruling.is_some()
+        {
+            self.saw(callee);
+            return self.saved_ask(f, args, span);
         }
         if let ExprKind::Field(obj, method) = &c.kind
             && method.text == "GetState"
@@ -16530,6 +17142,62 @@ impl<'a> Checker<'a> {
         self.p.add(TExprKind::SavedHold(sid, user, ends), ty, span)
     }
 
+    /// `strike(player, why)`: a `saved remote fn`, called with whose save it
+    /// changes in the save's place.
+    fn saved_ask(&mut self, f: FnId, args: &[Arg], span: Span) -> TExprId {
+        let func = &self.p.fns[f as usize];
+        let (name, ret, of) = (func.name.clone(), func.ret, func.ruling.unwrap().of);
+        let params: Vec<TypeId> = func
+            .params
+            .iter()
+            .map(|&l| self.p.locals[l as usize].ty)
+            .collect();
+        if args.len() != params.len() {
+            let rest: Vec<String> = func.params[1..]
+                .iter()
+                .map(|&l| format!("`{}`", self.p.locals[l as usize].name))
+                .collect();
+            let rest = match rest.as_slice() {
+                [] => String::new(),
+                all => format!(", then {}", all.join(", ")),
+            };
+            for a in args {
+                self.expr(a.value, None);
+            }
+            self.error(
+                span,
+                format!("`{name}` takes whose save it is, a player or a user id{rest}"),
+            );
+            return self.err_expr(span);
+        }
+        let me = self.p.types.add(Ty::Struct(of, Vec::new()));
+        let first = self.expr(args[0].value, None);
+        let user = if self.p.types.strip_optional(self.p.expr(first).ty) == me {
+            let mut d = Diagnostic::new(
+                self.p.expr(first).span,
+                format!(
+                    "`{name}` takes whose save it is, a player or a user id, and gets the save itself where it runs"
+                ),
+            );
+            if let TExprKind::Local(_) = self.p.expr(first).kind {
+                let rest: Vec<String> = args[1..].iter().map(|a| self.text_of(a.value)).collect();
+                let rest: String = rest.iter().map(|a| format!(", {a}")).collect();
+                d = d.help(format!("`await {name}(player{rest})`"));
+            }
+            self.diags.push(d);
+            self.err_expr(span)
+        } else {
+            self.saved_user(args[0].value)
+        };
+        let values = self.args_to(&params[1..], &args[1..], span);
+        let ty = if ret == UNIT {
+            BOOL
+        } else {
+            self.p.types.optional(ret)
+        };
+        self.p.add(TExprKind::SavedAsk(f, user, values), ty, span)
+    }
+
     /// `Hoard.trade(a, b, |x, y| { ... })`: two players' saves changed
     /// together, kept whole or not at all wherever the server stops. It
     /// waits, and gives whether the trade was kept.
@@ -16637,7 +17305,7 @@ impl<'a> Checker<'a> {
                 "`tilt` takes the player, a stick or trigger, and where it is: `tilt(ana, .Thumbstick1, Vector2(0, 1))`, `tilt(ana, .ButtonR2, 0.5)`"
             }
             InputVerb::Press => {
-                "`press` takes the player and a key, or a touch button's text, and for an `Aim` where it aims: `press(ana, .ButtonA)`, `press(ana, \"Jump\")`, `press(ana, .MouseLeftButton, at: Vector3(0, 0, 20))`"
+                "`press` takes the player and a key, or the words on a button they see, and for an `Aim` where it aims: `press(ana, .ButtonA)`, `press(ana, \"Jump\")`, `press(ana, .MouseLeftButton, at: Vector3(0, 0, 20))`"
             }
             InputVerb::Hold => {
                 "`hold` takes the player and a key, or a touch button's text: `hold(ana, .LeftShift)`"
@@ -16671,7 +17339,32 @@ impl<'a> Checker<'a> {
                 self.key_member(k.span);
                 (k.text.clone(), false)
             }
-            ExprKind::String(t) if verb != InputVerb::Tilt => (t.clone(), true),
+            // Words no touch button has are a button's of a screen.
+            ExprKind::String(t)
+                if verb != InputVerb::Tilt
+                    && (verb != InputVerb::Press
+                        || self.p.inputs.iter().any(|def| {
+                            def.actions
+                                .iter()
+                                .any(|a| a.touch.as_deref() == Some(t.as_str()))
+                        })) =>
+            {
+                (t.clone(), true)
+            }
+            _ if verb == InputVerb::Press && at_arg.is_none() => {
+                let words = self.expr(args[1].value, Some(STRING));
+                let ty = self.p.expr(words).ty;
+                if !self.p.types.fits(ty, STRING) {
+                    if !matches!(self.p.types.get(ty), Ty::Error) {
+                        self.error(key.span, usage.to_string());
+                    }
+                    return self.err_expr(span);
+                }
+                self.screen_presses.push(key.span);
+                return self
+                    .p
+                    .add(TExprKind::Play(Play::Screen, vec![who, words]), UNIT, span);
+            }
             _ => {
                 self.error(key.span, usage.to_string());
                 return self.err_expr(span);
@@ -16703,7 +17396,7 @@ impl<'a> Checker<'a> {
             };
             self.diags.push(
                 Diagnostic::new(key.span, msg).help(
-                    "a test presses what the game's `input struct`s name in `@keys(...)`; it can't use a `ProximityPrompt` or a `ClickDetector`, so it calls the function their `on` calls",
+                    "a test presses what the game's `input struct`s name in `@keys(...)` and what a player's screen shows, by its words; it can't use a `ClickDetector`, so it calls the function its `on` calls",
                 ),
             );
             return self.err_expr(span);
@@ -17589,6 +18282,19 @@ impl<'a> Checker<'a> {
                 return self.err_expr(span);
             }
             found = Ty::Class(base);
+        }
+        // A copy of a model from a file holds what the model does, and Roblox
+        // always makes it.
+        if let Ty::Kids(sid) = found
+            && self.asset_kids.contains_key(&sid)
+            && name.text == "Clone"
+            && args.is_empty()
+        {
+            return self.p.add(
+                TExprKind::Method(o, name.text.clone(), Vec::new()),
+                oty,
+                span,
+            );
         }
         if let Ty::Kids(sid) = found {
             let def = &self.p.structs[sid as usize];
@@ -20250,6 +20956,16 @@ impl<'a> Checker<'a> {
             let help = alone(h, &def.name, action);
             self.diags.push(Diagnostic::new(x.span, msg).help(help));
         }
+        // Only a client's code makes a screen.
+        let presses = std::mem::take(&mut self.screen_presses);
+        if !crate::luau::has_client(&self.p) {
+            for span in presses {
+                self.diags.push(
+                    Diagnostic::new(span, "no player sees a button: the game has no client code, nor a touch button with these words")
+                        .help("a touch button is an action's, `@keys(.Space, .ButtonA, touch: \"Jump\")`; a screen's own is made in a `client` block"),
+                );
+            }
+        }
         for (k, span, what, touch) in std::mem::take(&mut self.plays) {
             let moves = std::mem::take(&mut self.p.input_plays[k as usize]);
             // A head or hand is the server's to hear. A key moves what each
@@ -20562,6 +21278,16 @@ impl<'a> Checker<'a> {
                             .help(format!("a client reads its own player's as `{name}.mine`")),
                         );
                     }
+                    TExprKind::SavedAsk(f, ..) if side != Side::Server => {
+                        let name = &p.fns[*f as usize].name;
+                        errors.push(
+                            Diagnostic::new(
+                                x.span,
+                                format!("`{name}` changes a save, which a server asks for, and this runs on {here}"),
+                            )
+                            .help("a client asks its own server in a `server remote fn`, which looks whether the player may, and calls this"),
+                        );
+                    }
                     // What a client reads of its player struct is what the
                     // server sends it.
                     TExprKind::Field(o, name) if side == Side::Client => {
@@ -20833,12 +21559,23 @@ pub(crate) fn given_methods(class: u32) -> Vec<(&'static str, &'static str)> {
     out
 }
 
+/// What of an asset struct is a file's own Instances: a model, one part, or a
+/// folder of things that belong together, saved from Studio.
+const SHAPES: [&str; 3] = ["Model", "MeshPart", "Folder"];
+
 /// The file `@file` names, checked: a path in the game's folder, with `/`
 /// between folders, of a kind Open Cloud uploads as that asset (Assets API,
 /// read 2026-12-15: audio as .mp3, .ogg, .wav or .flac; an image as .png,
 /// .jpeg, .bmp or .tga). An error is its message and its help.
-fn asset_file(value: &ExprKind, sound: bool, image: bool) -> Result<String, (String, String)> {
-    let example = if image {
+fn asset_file(
+    value: &ExprKind,
+    sound: bool,
+    image: bool,
+    model: bool,
+) -> Result<String, (String, String)> {
+    let example = if model {
+        "`@file(\"art/axe.glb\")`"
+    } else if image {
         "`@file(\"images/coin.png\")`"
     } else {
         "`@file(\"sounds/thunk.ogg\")`"
@@ -20849,12 +21586,6 @@ fn asset_file(value: &ExprKind, sound: bool, image: bool) -> Result<String, (Str
             example.into(),
         ));
     };
-    if !sound && !image {
-        return Err((
-            "an animation is made in Studio's Animation Editor, so it is named by `@id`, not `@file`".into(),
-            "`@id(522635514)`, the id Studio gives it when it is saved to Roblox".into(),
-        ));
-    }
     let parts: Vec<&str> = path.split('/').collect();
     if path.is_empty()
         || path.contains('\\')
@@ -20877,17 +21608,34 @@ fn asset_file(value: &ExprKind, sound: bool, image: bool) -> Result<String, (Str
             &["mp3", "ogg", "wav", "flac"],
             "a sound is a .mp3, .ogg, .wav or .flac file",
         )
-    } else {
+    } else if image {
         (
             &["png", "jpg", "jpeg", "bmp", "tga"],
             "an image is a .png, .jpg, .bmp or .tga file",
+        )
+    } else {
+        (
+            &["glb", "rbxm", "rbxmx"],
+            if model {
+                "a model is a .glb file, which Blender writes with File, Export, glTF 2.0, or a .rbxm file, which Studio writes with Save to File"
+            } else {
+                "an animation is in a .glb file, which Blender writes with File, Export, glTF 2.0, or a .rbxm file of the Animation Editor's KeyframeSequence, which Studio writes with Save to File"
+            },
         )
     };
     if !ext.as_deref().is_some_and(|e| kinds.contains(&e)) {
         return Err((
             format!(
                 "Roblox can't take `{path}` as {}",
-                if sound { "a sound" } else { "an image" }
+                if sound {
+                    "a sound"
+                } else if image {
+                    "an image"
+                } else if model {
+                    "a model"
+                } else {
+                    "an animation"
+                }
             ),
             what.into(),
         ));

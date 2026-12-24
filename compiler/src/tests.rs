@@ -598,6 +598,10 @@ impl Walk<'_> {
                 let name = &self.p.structs[*s as usize].name;
                 return self.stop(format!("a player's `{name}`"), span);
             }
+            TExprKind::SavedAsk(f, ..) => {
+                let name = &self.p.fns[*f as usize].name;
+                return self.stop(format!("the saved remote `{name}`"), span);
+            }
             TExprKind::EnumItem(en, item) => {
                 return self.stop(format!("`Enum.{en}.{item}`"), span);
             }
@@ -640,7 +644,7 @@ impl Walk<'_> {
                         Play::Last(f) => {
                             format!("the remote `{}`", self.p.fns[*f as usize].name)
                         }
-                        Play::Input(..) => "a player's input".into(),
+                        Play::Input(..) | Play::Screen => "a player's input".into(),
                         Play::Crash => "`crash`".into(),
                         Play::Outage => "`outage`".into(),
                     },
@@ -724,14 +728,21 @@ pub fn on_clients(p: &Program) -> HashMap<String, String> {
     for def in &p.fns {
         let Some(name) = &def.test else { continue };
         let mut look = |e: TExprId| {
-            let TExprKind::Play(Play::Input(_, k), _) = p.expr(e).kind else {
-                return;
+            let k = match p.expr(e).kind {
+                TExprKind::Play(Play::Input(_, k), _) => k,
+                TExprKind::Play(Play::Screen, _) => {
+                    out.entry(name.clone())
+                        .or_insert_with(|| "a press on their screen".into());
+                    return;
+                }
+                _ => return,
             };
             for &(sid, i, _) in &p.input_plays[k as usize] {
                 let a = &p.input(sid).actions[i as usize];
                 if a.hears == Hears::Nothing {
-                    out.entry(name.clone())
-                        .or_insert_with(|| format!("{}.{}", p.structs[sid as usize].name, a.name));
+                    out.entry(name.clone()).or_insert_with(|| {
+                        format!("`{}.{}`", p.structs[sid as usize].name, a.name)
+                    });
                 }
             }
         };
@@ -1304,6 +1315,8 @@ pub fn asset_ids(program: &Program) -> Vec<AssetId> {
                 id,
                 kind: if item.image {
                     "Image"
+                } else if item.model {
+                    "Model"
                 } else if item.sound {
                     "Sound"
                 } else {
@@ -2238,7 +2251,7 @@ fn percent(share: f64) -> String {
 }
 
 /// A count with its thousands apart: `276,479`.
-fn thousands(n: u64) -> String {
+pub(crate) fn thousands(n: u64) -> String {
     let digits = n.to_string();
     let mut out = String::new();
     for (i, c) in digits.chars().enumerate() {

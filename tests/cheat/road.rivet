@@ -8,6 +8,7 @@ use ground.{ground}
 use heron.{HERON}
 use numbers.{METRE}
 use pilot.{pilot}
+use pointing.{point_at}
 use rays.{meets}
 use rivet.act.{RATE}
 use rounds.{SOLID}
@@ -154,9 +155,8 @@ struct Score {
     shots: int = 0
     hits: int = 0
 
-    -- How far the car had gone on from where the shell met it, in seconds of its way, at the most and all together.
-    late: number = 0
-    all_late: number = 0
+    -- How far behind the middle of the car a shell still struck it, in metres.
+    behind: number = 0
 }
 
 enum Who {
@@ -168,8 +168,9 @@ enum Who {
     Behind
 }
 
--- A car that drives to and fro at 36 km/h, and somebody who fires at it from so far away for a minute.
-fn gunnery(ben: Player, who: Who, far: number) {
+-- A car that drives to and fro at 36 km/h, and somebody who fires at it from so far away for a minute. How far behind its
+-- middle a shell still struck it, in metres.
+fn gunnery(ben: Player, who: Who, far: number) -> number {
     let number = station(.Heron, -600)
     let target = station(.Heron, 0, side: .East)
     let score = Score()
@@ -209,9 +210,7 @@ fn gunnery(ben: Player, who: Who, far: number) {
             if one.number == target and one.from == number {
                 score.hits += 1
                 let there: Vector3 = car.motion.at.PointToObjectSpace(one.at)
-                let gone = math.abs(there.Z) / math.max(car.motion.speed.Magnitude, 3)
-                score.late = math.max(score.late, gone)
-                score.all_late += gone
+                score.behind = math.max(score.behind, there.Z)
                 mend(target)
             }
         }
@@ -237,37 +236,40 @@ fn gunnery(ben: Player, who: Who, far: number) {
 
     await task.wait(60)
     print("+ {who} at {far} m: seconds 60, shots {score.shots}, hits {score.hits}")
-    print("{who}: the car was {score.all_late / math.max(score.hits, 1)} s farther on in the middle, {score.late} at most")
+    print("{who}: the farthest hit was {math.round(score.behind * 10) / 10} m behind the middle of the car, which is {HERON.chassis.hull.Z} m long")
+    score.behind
 }
 
 test("aim: a program at 150 metres") {
     let ben = await join("Ben")
     await task.wait(1)
-    await gunnery(ben, .Program, 150)
+    let _ = await gunnery(ben, .Program, 150)
 }
 
 test("aim: a machine at 150 metres") {
     let ben = await join("Ben")
     await task.wait(1)
-    await gunnery(ben, .Machine, 150)
+    let _ = await gunnery(ben, .Machine, 150)
 }
 
 test("aim: a program at 400 metres") {
     let ben = await join("Ben")
     await task.wait(1)
-    await gunnery(ben, .Program, 400)
+    let _ = await gunnery(ben, .Program, 400)
 }
 
 test("aim: a machine at 400 metres") {
     let ben = await join("Ben")
     await task.wait(1)
-    await gunnery(ben, .Machine, 400)
+    let _ = await gunnery(ben, .Machine, 400)
 }
 
 test("late: a machine that says it is behind, at 150 metres") {
     let ben = await join("Ben")
     await task.wait(1)
-    await gunnery(ben, .Behind, 150)
+
+    -- It goes 3 m in the three tenths of a second that the road allows, and half of it is another 2.
+    expect(await gunnery(ben, .Behind, 150) < 5.5)
 }
 
 ------------------------------------------------------------------------
@@ -345,6 +347,39 @@ test("back: a machine that puts it on the road at each shot") {
     let ana = await join("Ana")
     await task.wait(1)
     await duck(ana, true)
+}
+
+------------------------------------------------------------------------
+-- A place so far off that its distance isn't a number any more
+------------------------------------------------------------------------
+
+test("asks: the gunner is shown the end of the world") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    let seat = man_of(mover_of(ana).near)!.seat!
+    var odd = 0
+
+    for at in [Vector3(1e30, 0, 1e30), Vector3(-3e38, 3e38, 3e38), Vector3(1e6, 0, 0)] {
+        point_at(ana, at)
+        await task.wait(3)
+
+        for thing in arena.at.things() {
+            if let man = man_of(thing.near) {
+                if not (math.abs(man.body.yaw) < 100 and math.abs(man.body.pitch) < 100) {
+                    odd += 1
+                }
+            }
+        }
+
+        let (_, car) = numbered(seat.car)!
+
+        if not (car.motion.at.Position.Magnitude < 1e6) {
+            odd += 1
+        }
+    }
+
+    print("+ shown the end of the world: guns_astray {odd}")
+    expect(odd == 0)
 }
 
 ------------------------------------------------------------------------
