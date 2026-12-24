@@ -241,23 +241,17 @@ fn seat_for() -> (Role, int) {
         return no_doctor()
     }
 
-    var best: Trooper? = nil
-    var most = -1
-
-    for man in evening.men {
+    let free = evening.men.least(|man| {
         let here = (man.at - Place.Camp.at()).Magnitude < Place.Camp.round()
 
         if man.player == nil and man.role == .Rifleman and man.side == .South and man.up() and here {
-            let friends = evening.of_squad(man.squad).count(|other| other.player != nil)
-
-            if friends > most {
-                most = friends
-                best = man
-            }
+            -evening.of_squad(man.squad).count(|other| other.player != nil)
+        } else {
+            nil
         }
-    }
+    })
 
-    if let man = best {
+    if let man = free {
         drop(man)
         return (man.role, man.squad)
     }
