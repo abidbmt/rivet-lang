@@ -79,7 +79,7 @@ MISTAKES = [
     ('a new body without its own part','                    made.own_part = self.rules.copy_own(own)\n',''),
     ('a sound forgotten before the server spoke of it','math.min(self.at.tick - REMEMBERED, self.view - SAME_EVENT)','self.at.tick - REMEMBERED'),
     ('a sound of any thing is the one it told','open and told.from == from and far < least','open and far < least'),
-    ('a passenger stays when the car is gone',' or carrier?.together == true or under > 0',' or under > 0'),
+    ('a passenger stays when the car is gone',' or carrier?.together == true or (under > 0',' or (under > 0'),
     ('how early hands come is learnt slowly','if math.abs(now - early) > MOST_SLOWLY { now } else {','if false { now } else {'),
     ('what every screen begins to run is as it was shown','            thing.near = self.rules.near_walks.copy(track.near)\n            self.rules.near_walks.wind(thing.near, self.mine, tick)\n        }\n','        }\n'),
     ('what every screen ran looks changed','                        track.showing = known.near\n',''),
