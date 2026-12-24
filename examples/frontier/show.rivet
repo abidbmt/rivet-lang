@@ -45,9 +45,6 @@ client entity struct Flying {
 pub client var ground: Ground? = nil
 pub client var shown: [int: Shown] = [:]
 pub client var known: [int: Known] = [:]
-
--- Bumped when a building is seen, changes or goes, so screens that list them follow.
-pub client var buildings_changed = 0
 client var map_parts: [int: Part] = [:]
 client var world: Folder? = nil
 client var fog: [Part] = []
@@ -288,7 +285,6 @@ pub client remote fn begin_match(seed: int, sides: int) {
 
     shown.clear()
     known.clear()
-    buildings_changed += 1
     await draw_map(seed, sides)
 }
 
@@ -399,8 +395,6 @@ pub client remote fn see_buildings(gone: [int], changed: [HallView]) {
             ground?.mark(view.cx, view.cz, view.kind.size(), view.number, view.kind.blocks())
         }
     }
-
-    buildings_changed += 1
 }
 
 pub client remote fn see_shots(shots: [ShotView]) {
