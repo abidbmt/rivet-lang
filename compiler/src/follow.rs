@@ -648,6 +648,7 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
         }
         p.exprs[i].kind = kind;
     }
+    crate::order::number(p);
     diags
 }
 

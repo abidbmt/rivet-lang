@@ -185,13 +185,14 @@ do
 				end
 			end
 
-			rivet_rows(frame_, _9, true, "flat", rivet_shows[6])
+			rivet_rows(frame_, _9, true, "flat", 0, rivet_shows[6])
 
 			local function _13()
 				if #board == 0 then
 					do
 						local _14 = Instance.new("TextLabel")
 						_14.Text = "Nobody yet"
+						_14.LayoutOrder = 10001
 						_14.Parent = frame_
 					end
 				end

@@ -707,6 +707,7 @@ fn write_with(
         row_each: None,
         row: None,
         patch_rows: false,
+        order_rows: false,
         spilled: spill.inner.keys().copied().collect(),
         regions: Vec::new(),
         lets: Vec::new(),
@@ -1080,16 +1081,19 @@ fn write_with(
     let mut mirrored: Vec<StructId> = Vec::new();
     let mut keyed_rows = false;
     let mut patch_rows = false;
+    let mut order_rows = false;
     for &e in &used {
         match &program.expr(e).kind {
             TExprKind::Remake {
                 shows,
                 keyed: true,
                 fields,
+                order,
                 ..
             } if !shows.is_empty() => {
                 keyed_rows = true;
                 patch_rows |= !fields.is_empty();
+                order_rows |= order.is_some();
                 followed.extend(shows.iter().copied())
             }
             TExprKind::Follow(shows, _)
@@ -1112,6 +1116,7 @@ fn write_with(
         .iter()
         .any(|&i| matches!(program.shows[i as usize], ShowKey::Clock));
     w.patch_rows = patch_rows;
+    w.order_rows = order_rows;
     // A followed `var` of a function or block has a set of its own; the
     // top level's are in `rivet_shows`, made once.
     let top: HashSet<LocalId> = program
@@ -1264,7 +1269,7 @@ fn write_with(
             w.lines(crate::runtime::GIVEN);
         }
         if keyed_rows {
-            w.lines(&crate::runtime::rows(patch_rows));
+            w.lines(&crate::runtime::rows(patch_rows, order_rows));
         }
         w.plan_ticks(&body);
         if !w.tick_order.is_empty() {
@@ -3616,6 +3621,9 @@ struct Writer<'a> {
     /// Some kept rows on this side set a field's properties again by
     /// themselves (`rivet_field`), told the item and field that changed.
     patch_rows: bool,
+    /// Some kept rows on this side are laid out by a list, which shows them
+    /// by `LayoutOrder`.
+    order_rows: bool,
     /// Locals kept in a table of their function's, which are
     /// set, not declared.
     spilled: HashSet<LocalId>,
@@ -9169,6 +9177,7 @@ impl Writer<'_> {
                 body,
                 keyed,
                 fields,
+                order,
             } => {
                 let (owner, body) = (*owner, *body);
                 let TExprKind::Closure { body: b, .. } = &self.p.expr(body).kind else {
@@ -9230,6 +9239,11 @@ impl Writer<'_> {
                     let f = self.value(body);
                     self.row_each = None;
                     if rows {
+                        let order = match order {
+                            _ if !self.order_rows => String::new(),
+                            Some(n) => format!("{}, ", self.value(*n).text),
+                            None => "nil, ".to_string(),
+                        };
                         // The fields a row sets again by itself; a field kept
                         // in several slots is not one key of the item.
                         let fields: Vec<String> = match b.stmts.as_slice() {
@@ -9252,7 +9266,7 @@ impl Writer<'_> {
                             format!("{{ {} }}, ", named.join(", "))
                         };
                         self.line(&format!(
-                            "rivet_rows({}, {}, {}, \"{}\", {fields}{})",
+                            "rivet_rows({}, {}, {}, \"{}\", {order}{fields}{})",
                             o.text,
                             f.text,
                             listed.is_some(),
