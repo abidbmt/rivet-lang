@@ -1,7 +1,7 @@
 use body.{Part, stood}
 use bullet.{Flight}
 use field.{field}
-use numbers.{numbers}
+use numbers.{METRE, numbers}
 use rounds.{Hit, Met, Round, flies, flies_on}
 use soldier.{Now, Soldier, fallen, go, grip}
 
@@ -34,7 +34,7 @@ pub fn fly_on(man: Soldier, at: Now) {
     let moment = math.max(math.min(at.view, at.tick - 1), at.tick - LATEST)
 
     mine.retain(|round| {
-        match flies(field, round, at.all, |other| stood(other, moment), |other| shake(other, at)) ?? return flies_on(round) {
+        match flies(field, round, at.all, |other| stood(other, moment, at.near(other)), |other| shake(other, at)) ?? return flies_on(round) {
             Man(other, part, _) => hurt(other, part, round, at)
             _ => {}
         }
@@ -61,7 +61,7 @@ fn hurt(man: Soldier, part: Part, round: Round, at: Now) {
     kept.health -= match part {
         Head => shooting.head
         Body => shooting.body
-        Leg | Gun => shooting.leg
+        Leg => shooting.leg
     }
 
     let dead = kept.health <= 0
@@ -69,8 +69,10 @@ fn hurt(man: Soldier, part: Part, round: Round, at: Now) {
     at.tell(.Struck(of: man.id, by: round.of, number: round.number, from: round.came, part: part, dead: dead))
 
     if dead {
+        -- The body goes over the way the bullet went, unless it was on its way elsewhere.
+        let over = round.flight.velocity.Unit * 1.2 + man.near.velocity / (2 * METRE)
         man.near.velocity = Vector3.zero
-        go(man, .Fallen(round.flight.velocity.Unit))
+        go(man, .Fallen(over.Unit))
         grip(man, .Raising)
     } else {
         shake(man, at)

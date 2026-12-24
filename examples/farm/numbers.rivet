@@ -43,6 +43,11 @@ pub struct Walking {
     tired_in: number = 30
     rested_in: number = 25
     tired_slow: number = 0.3
+
+    -- Metres of ground for two steps, at a speed in metres a second.
+    fn pace(self, speed: number, crouch: number) -> number {
+        (0.75 + 0.5 * math.max(speed, 0.6)) * (1 - 0.2 * crouch)
+    }
 }
 
 -- How the gun lies in the hands. The bullets leave along the barrel, so what moves it moves them.
@@ -74,9 +79,6 @@ pub struct Aiming {
     shaken_by: number = 0.4
     calm_in: number = 2.5
     flinch: number = 26
-
-    -- Metres of ground for two steps.
-    pace: number = 1.7
 }
 
 -- The carbine, measured against an M4 with M855.
