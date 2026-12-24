@@ -1,4 +1,4 @@
-use rivet.sound.{Gunshot, Recording, heard, keep, play, play_shot}
+use rivet.sound.{Gunshot, Recording, hear_from, heard, keep, play, play_shot, stop}
 
 asset struct Recorded {
     @id(1)
@@ -144,4 +144,28 @@ test("the others hush for a shot at the player, and no longer") {
     expect(lines[2] == "crack: played true, hushed false")
     expect(lines[lines.len() - 1] == "step: played true, hushed true")
     expect(lines[lines.len()] == "step: played true, hushed false")
+}
+
+client remote fn listen_from_a_head() {
+    let camera = workspace.CurrentCamera!.CFrame
+    hear_from(|| camera + Vector3(0, 0, -10) * METRE)
+    await task.wait(0.1)
+    play(STEP, camera.Position + Vector3(0, 0, -12) * METRE)
+
+    play(STEP, camera.Position, by: 1)
+    play(STEP, camera.Position, by: 2)
+    await task.wait(0.1)
+    stop(STEP, 2)
+    await task.wait(0.5)
+    told(heard.map(|it| "{rounded(it.late * 340.3)} metres, stopped {it.stopped}"))
+}
+
+test("a game puts the ears at a head, and ends one sound of one body") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    listen_from_a_head(ana)
+    await task.wait(2)
+    expect(lines[1] == "2 metres, stopped false")
+    expect(lines[2] == "10 metres, stopped false")
+    expect(lines[3] == "10 metres, stopped true")
 }

@@ -1,0 +1,84 @@
+use rivet.sound.{Recording, play}
+use arena.{screen, shows}
+use fighter.{Noise, kind_of}
+use numbers.{METRE}
+use rivet.melee.{Clash}
+use sounds.{BLOCK, BLOCK_WEAK, BROKEN, CLANK, HEAVE, MY_EFFORT, MY_HURT, ON_ME, PARRY, PARRY_THERE, SWISH, voice_of}
+
+-- What each end of a blow sounds of, in the frame it is seen.
+
+let CHEST = Vector3(0, 1.25 * METRE, 0)
+let WEAK = 0.35         -- of the shield: from here on a block sounds of wood that gives way
+let OTHERS = 0.5        -- how loud a blow between two others is, against the player's own
+let CRIES = 0.6         -- how often somebody struck cries out
+
+client let luck = Random.new()
+
+pub client fn chest_at_of(id: int) -> Vector3? {
+    let man = screen.at.thing(id) ?? return nil
+    (screen.place(man) ?? return nil).Position + CHEST * (kind_of(man.near).kit.high / (1.8 * METRE))
+}
+
+-- From somebody's body, and with it.
+pub client fn from_chest(recording: Recording, id: int, loud: number = 1, speed: number = 1) {
+    play(recording, follow: || chest_at_of(id), loud: loud, speed: speed, by: id)
+}
+
+client fn my_shield_is_weak() -> bool {
+    let me = screen.own() ?? return false
+    me.own().guard.shield < kind_of(me.near).kit.shield * WEAK
+}
+
+client fn sounds(clash: Clash) {
+    let me = screen.own()?.id
+
+    match clash {
+        -- A warning goes by what is drawn (bodies_heard.rivet), which has no message to wait for.
+        Winds(_, _) => {}
+        Swings(of, place) => {
+            let man = screen.at.thing(of) ?? return
+            let heavy = place >= kind_of(man.near).kit.first_heavy()
+            from_chest(if heavy { HEAVE } else { SWISH }, of, loud: if of == me { 0.8 } else { 1 })
+
+            if of == me and not heavy and luck.NextNumber() < 0.4 {
+                play(MY_EFFORT)
+            }
+        }
+        Hits(of, by, _, through) => {
+            if through {
+                from_chest(BROKEN, of)
+            }
+
+            if of == me {
+                play(ON_ME)
+                play(MY_HURT)
+                return
+            }
+
+            let voice = voice_of((screen.at.thing(of) ?? return).near)
+            let share = if by == me { 1 } else { OTHERS }
+            from_chest(voice.met, of, loud: share)
+
+            if luck.NextNumber() < CRIES {
+                from_chest(voice.hurt, of, loud: share)
+            }
+        }
+        Blocks(of, by) => {
+            let weak = of == me and my_shield_is_weak()
+            from_chest(if weak { BLOCK_WEAK } else { BLOCK }, of, loud: if of == me or by == me { 1 } else { OTHERS })
+        }
+        Parries(of, by) => {
+            from_chest(if of == me or by == me { PARRY } else { PARRY_THERE }, of)
+        }
+        Clanks(_, at) => play(CLANK, at)
+    }
+}
+
+client {
+    shows.push(|noise: Noise| {
+        match noise {
+            Notice(of) => from_chest(voice_of((screen.at.thing(of) ?? return).near).wakes, of)
+            Fight(clash) => sounds(clash)
+        }
+    })
+}

@@ -151,7 +151,8 @@ client fn settle(man: Man) {
 }
 
 pub client fn look(dt: number) {
-    let man = man_of(screen.near(me() ?? return)) ?? return
+    let my_mover = me() ?? return
+    let man = man_of(screen.near(my_mover)) ?? return
     settle(man)
     let turret = aimed()
 
