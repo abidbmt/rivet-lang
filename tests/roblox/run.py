@@ -22,6 +22,7 @@
     python3 tests/roblox/run.py answers   # remotes that give back a value: answered, dropped, stopped
     python3 tests/roblox/run.py latest    # @latest remotes: lost and late calls, the newest still arrives
     python3 tests/roblox/run.py synced    # synced names: sent once per moment, only when changed, to who joins
+    python3 tests/roblox/run.py party     # a player struct's client copy holding players, sent as user ids and found again
     python3 tests/roblox/run.py gavel     # game 17: two test players at an auction, every screen on the same lot
     python3 tests/roblox/run.py fireflies # game 19: input actions pressed through Roblox, each press sent alone and heard by the server, cheats dropped
     python3 tests/roblox/run.py timber    # game 20: a real R15 character chops, lifts and saws; its moves swapped and given back
@@ -76,6 +77,7 @@ CHECKS = {
     "answers": ("tests/cases/answers.rivet", "", ["one"]),
     "latest": ("tests/cases/latest.rivet", "", ["one"]),
     "synced": ("tests/cases/synced.rivet", "", ["one"]),
+    "party": ("tests/cases/players-mine-party.rivet", "Partying", ["one"]),
     "gavel": ("examples/gavel/main.rivet", "Collector", ["one"]),
     "fireflies": ("examples/fireflies/main.rivet", "", ["one"]),
     "timber": ("examples/timber/main.rivet", "", ["one"]),

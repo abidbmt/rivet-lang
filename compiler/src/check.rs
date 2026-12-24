@@ -3957,6 +3957,24 @@ impl<'a> Checker<'a> {
     /// The first type inside `ty` that a data store can't keep, with a line
     /// on what to do. A struct is kept field by field.
     fn unsavable(&self, ty: TypeId, seen: &mut Vec<StructId>) -> Option<(TypeId, String)> {
+        self.unkept(ty, seen, false)
+    }
+
+    /// Why a client's copy of a player struct, `.mine`, can't hold a value
+    /// of this type: what a save holds, and a `Player`, which every client
+    /// has and which goes as its user id.
+    fn unmirrored(&self, ty: TypeId) -> Option<(TypeId, String)> {
+        self.unkept(ty, &mut Vec::new(), true)
+    }
+
+    /// What a data store keeps, or with `players` what a client's `.mine`
+    /// holds: the same, and a `Player`.
+    fn unkept(
+        &self,
+        ty: TypeId,
+        seen: &mut Vec<StructId>,
+        players: bool,
+    ) -> Option<(TypeId, String)> {
         let kept = "a saved field holds ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, lists, sets, maps and structs of these";
         match self.p.types.get(self.p.types.base(ty)) {
             Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Rich | Ty::Bool | Ty::Error => {
@@ -3980,19 +3998,19 @@ impl<'a> Checker<'a> {
                     None
                 }
             }
-            Ty::Optional(t) | Ty::List(t) => self.unsavable(*t, seen),
+            Ty::Optional(t) | Ty::List(t) => self.unkept(*t, seen, players),
             Ty::Map(k, v) => {
-                if !self.saved_key(*k) {
+                if !self.saved_key(*k, players) {
                     return Some((
                         ty,
                         "a saved map's keys are ints, strings or an enum's cases".to_string(),
                     ));
                 }
-                self.unsavable(*v, seen)
+                self.unkept(*v, seen, players)
             }
             // Kept as the map it is in Luau, so it holds what a saved map's
             // keys are.
-            Ty::Set(t) => (!self.saved_key(*t)).then(|| {
+            Ty::Set(t) => (!self.saved_key(*t, players)).then(|| {
                 (
                     ty,
                     "a saved set holds ints, strings or an enum's cases".to_string(),
@@ -4016,12 +4034,13 @@ impl<'a> Checker<'a> {
                 }
                 seen.push(*s);
                 for (_, t, _) in &self.p.structs[*s as usize].fields.clone() {
-                    if let Some(found) = self.unsavable(*t, seen) {
+                    if let Some(found) = self.unkept(*t, seen, players) {
                         return Some(found);
                     }
                 }
                 None
             }
+            Ty::Class(c) if players && api().classes[*c as usize].name == "Player" => None,
             Ty::Class(_) => Some((
                 ty,
                 "an Instance can't be saved: save what makes it, such as its position".to_string(),
@@ -4035,10 +4054,12 @@ impl<'a> Checker<'a> {
     }
 
     /// Whether a data store keeps `ty` as a map's key: by its digits, as
-    /// the string itself, or by its case's name.
-    fn saved_key(&self, ty: TypeId) -> bool {
+    /// the string itself, or by its case's name; and with `players`, a
+    /// client's `.mine` a `Player`, by their user id's digits.
+    fn saved_key(&self, ty: TypeId, players: bool) -> bool {
         match self.p.types.get(self.p.types.base(ty)) {
             Ty::Int | Ty::String | Ty::Error => true,
+            Ty::Class(c) => players && api().classes[*c as usize].name == "Player",
             Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
             _ => false,
         }
@@ -19121,7 +19142,7 @@ impl<'a> Checker<'a> {
 
     /// The fields of each player struct its client reads, through `.mine`:
     /// only these are sent, so each must hold what a client's copy can,
-    /// which is what a save can.
+    /// which is what a save can, and players.
     fn mine_fields(&mut self, reads: Vec<(StructId, String, Span)>) {
         let mut out: Vec<(StructId, Vec<String>)> = Vec::new();
         let mut told: Vec<(StructId, String)> = Vec::new();
@@ -19130,7 +19151,7 @@ impl<'a> Checker<'a> {
             let Some(&(_, ty, _)) = def.fields.iter().find(|f| f.0 == name) else {
                 continue;
             };
-            if self.unsavable(ty, &mut Vec::new()).is_some() {
+            if self.unmirrored(ty).is_some() {
                 if !told.contains(&(s, name.clone())) {
                     told.push((s, name.clone()));
                     let n = &self.p.structs[s as usize].name;
@@ -19138,9 +19159,9 @@ impl<'a> Checker<'a> {
                     self.diags.push(
                         Diagnostic::new(
                             span,
-                            format!("`{n}.mine` can't hold `{name}`, a `{held}`: a client's copy holds what a save can"),
+                            format!("`{n}.mine` can't hold `{name}`, a `{held}`: a client's copy holds what a save can, and players"),
                         )
-                        .help("ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, and lists, sets, maps and structs of these; send the rest with a client remote"),
+                        .help("ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, Player, and lists, sets, maps and structs of these; send the rest with a client remote"),
                     );
                 }
                 continue;

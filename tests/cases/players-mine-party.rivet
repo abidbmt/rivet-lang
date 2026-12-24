@@ -1,0 +1,127 @@
+-- A party whose client reads its players as they are: the members, who is
+-- ready, what each put in the pot and who asked them in. Each goes to the
+-- client as its user id, and the client finds the player again.
+struct Invite {
+    from: Player
+    at: Moment
+}
+
+player struct Partying {
+    members: [Player] = []
+    ready: Set[Player] = Set([])
+    pot: [Player: int] = [:]
+    invite: Invite? = nil
+    leader: Player? = nil
+}
+
+struct Party {
+    members: [Player]
+    ready: Set[Player]
+    pot: [Player: int]
+}
+
+let parties: [Party] = []
+
+fn party_of(player: Player) -> Party? {
+    parties.find(|party| party.members.contains(player))
+}
+
+fn show(party: Party) {
+    for member in party.members {
+        let partying = Partying.of(member) ?? continue
+        partying.members = party.members.copy()
+        partying.ready = party.ready.copy()
+        partying.pot = party.pot.copy()
+        partying.leader = party.members[1]
+    }
+}
+
+@limit(per_second: 2)
+server remote fn invite(player: Player, who: Player) {
+    let theirs = Partying.of(who) ?? return
+
+    if who == player or party_of(who) != nil {
+        return
+    }
+
+    theirs.invite = Invite(from: player, at: Moment.now())
+}
+
+@limit(per_second: 2)
+server remote fn accept(player: Player) {
+    let partying = Partying.of(player) ?? return
+    let invite = partying.invite ?? return
+    partying.invite = nil
+
+    if let party = party_of(invite.from) {
+        party.members.push(player)
+        show(party)
+    } else {
+        let party = Party(members: [invite.from, player], ready: Set([]), pot: [:])
+        parties.push(party)
+        show(party)
+    }
+}
+
+@limit(per_second: 2)
+server remote fn chip_in(player: Player, coins: int) {
+    let party = party_of(player) ?? return
+    party.pot[player] += math.clamp(coins, 0, 100)
+    party.ready.add(player)
+    show(party)
+}
+
+on Players.PlayerRemoving |player| {
+    let party = party_of(player) ?? return
+    party.members.retain(|member| member != player)
+    party.ready.remove(player)
+    party.pot.remove(player)
+    show(party)
+}
+
+client fn row(member: Player) -> TextLabel {
+    let mine = Partying.mine
+    let coins = mine.pot[member] ?? 0
+    let leads = mine.leader == member
+
+    TextLabel(
+        Name: member.Name,
+        Text: "{member.DisplayName}{if leads { " (leader)" } else { "" }}: {coins} coins",
+        TextColor3: if mine.ready.has(member) { Color3(0, 1, 0) } else { Color3(1, 1, 1) },
+    )
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Name: "Party", Parent: gui) {
+        TextLabel(
+            Name: "Invite",
+            Text: if let invite = Partying.mine.invite { "{invite.from.Name} asks you in" } else { "" },
+        )
+
+        Frame(Name: "Members") {
+            for member in Partying.mine.members {
+                row(member)
+            }
+        }
+    }
+}
+
+test("a party's players reach the client copy as they are") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    invite(ana, bo)
+    expect(Partying.of(bo)!.invite?.from == ana)
+    accept(bo)
+    chip_in(bo, 30)
+    let partying = Partying.of(ana)!
+    expect(partying.members.len() == 2 and partying.members[2] == bo)
+    expect(partying.leader == ana)
+    expect(partying.ready.has(bo))
+    expect(partying.pot[bo] == 30)
+    await leave(bo)
+    expect(partying.members.len() == 1 and partying.members[1] == ana)
+    expect(not partying.ready.has(bo))
+}

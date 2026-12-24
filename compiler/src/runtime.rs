@@ -2034,9 +2034,10 @@ fn part(text: &str, name: &str, keep: bool) -> String {
     out
 }
 
-/// The codec, with a set's lines only for a game that saves one.
-pub fn codec(sets: bool) -> String {
-    part(CODEC, "set", sets)
+/// The codec, with a set's lines only for a game that saves one, and a
+/// player's only for one whose client copies hold one.
+pub fn codec(sets: bool, players: bool) -> String {
+    part(&part(CODEC, "set", sets), "player", players)
 }
 
 /// `.mine` on a client, with a set's lines only for a game that saves one.
@@ -2050,6 +2051,9 @@ pub fn mine(sets: bool) -> String {
 const CODEC: &str = r#"-- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
 -- shape gives false.
+--rivet:player
+local rivet_codec_players = game:GetService("Players")
+--rivet:end player
 local function rivet_decode(shape: any, raw: any): (boolean, any)
 	if type(shape) == "string" then
 		if shape == "int" then
@@ -2060,6 +2064,13 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 			return type(raw) == "string" and utf8.len(raw) ~= nil, raw
 		elseif shape == "bool" then
 			return type(raw) == "boolean", raw
+--rivet:player
+		elseif shape == "Player" then
+			-- Only in a client's copy: a player by their user id, which fits
+			-- while they are in the game.
+			local player = if type(raw) == "number" then rivet_codec_players:GetPlayerByUserId(raw) else nil
+			return player ~= nil, player
+--rivet:end player
 		end
 		local count = if shape == "CFrame" then 12 else 3
 		if type(raw) ~= "table" or #raw ~= count then
@@ -2102,7 +2113,11 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	elseif shape.map then
 		local out = {}
 		for k, item in raw do
+--rivet:player
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" or shape.key == "Player" then tonumber(k) else k)
+--rivet:else player
 			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
+--rivet:end player
 			local fits, value = rivet_decode(shape.map, item)
 			if key_fits and fits and value ~= nil then
 				out[key] = value
@@ -2117,7 +2132,11 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		for k, item in raw do
 			local fits, value
 			if item == true then
+--rivet:player
+				fits, value = rivet_decode(shape.key, if shape.key == "int" or shape.key == "Player" then tonumber(k) else k)
+--rivet:else player
 				fits, value = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
+--rivet:end player
 			elseif item ~= false then
 				fits, value = rivet_decode(shape.key, item)
 			end
@@ -2157,6 +2176,10 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			return utf8.len(v) ~= nil, v
 		elseif shape == "bool" then
 			return true, v
+--rivet:player
+		elseif shape == "Player" then
+			return true, v.UserId
+--rivet:end player
 		end
 		local out = if shape == "Vector3" then { v.X, v.Y, v.Z }
 			elseif shape == "Color3" then { v.R, v.G, v.B }
@@ -2192,7 +2215,13 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
+--rivet:player
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1]
+				elseif shape.key == "Player" then tostring(k.UserId)
+				else tostring(k)] = value
+--rivet:else player
 			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
+--rivet:end player
 		end
 		return true, out
 --rivet:set
@@ -2202,7 +2231,13 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			if shape.key == "string" and utf8.len(k) == nil then
 				return false, nil
 			end
+--rivet:player
+			out[if type(shape.key) == "table" then shape.key.cases[k + 1]
+				elseif shape.key == "Player" then tostring(k.UserId)
+				else tostring(k)] = true
+--rivet:else player
 			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = true
+--rivet:end player
 		end
 		return true, out
 --rivet:end set
