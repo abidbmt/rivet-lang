@@ -1,3 +1,9 @@
 -- A metre in studs, for whoever reckons in metres: Roblox counts a stud as 0.28 metres.
+--
+--     use rivet.metre.{METRE}
+--
+--     let WALL_HIGH = 3 * METRE
+--
+--     Part(Parent: workspace, Anchored: true, Size: Vector3(METRE, WALL_HIGH, METRE))
 
 pub let METRE = 1 / 0.28    -- studs
