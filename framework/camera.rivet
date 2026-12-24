@@ -22,9 +22,9 @@ pub struct View {
     aside: number = 0
     back: number = 0
 
-    -- With a wall close behind, the camera climbs and looks down at a place so many studs before the head: for a fight seen
-    -- from behind, where the player must see their own body among others. Not for aiming, since it tilts the look.
-    climbs: number = 0
+    -- With a wall close behind, the camera climbs, looks down and takes in more: for a fight seen from behind, where the
+    -- player must see their own body and all who stand before it. Not for aiming, since it tilts the look.
+    climbs: bool = false
 
     -- Degrees from the top of the picture to the bottom.
     wide: number = 70
@@ -68,8 +68,11 @@ let LOOKS_DOWN = 0.5
 -- And with `climbs` it goes up by so much of what is missing behind.
 let CLIMBS = 0.4
 
--- And looks lower by so much of how high it went.
-let LOWER = 0.6
+-- Up there the picture is so many degrees wider, and the camera looks down only until the player's shoulders, so many studs
+-- under `from`, are so many degrees above its lower edge: the rest is for whoever stands before them.
+let OPENS = 14
+let SHOULDERS = 1.5
+let EDGE = 7
 
 type Free = fn(Vector3, Vector3) -> number
 
@@ -281,6 +284,9 @@ pub struct Views {
     -- How far the camera is behind it now, in studs. Up close a game may hide the player's own body.
     out: number = 0
 
+    -- How far it has climbed with a wall behind, from 0 to 1.
+    climbed: number = 0
+
     -- What the frame before showed, without the shake.
     shown: CFrame? = nil
     wide: number = 70
@@ -451,6 +457,7 @@ pub struct Views {
 
     -- Where the camera of a view stands now.
     fn stand(self, view: View, dt: number) -> CFrame {
+        self.climbed = 0
         let rides = self.ride(view, dt)
         let way = rides * view.way
         let was = self.out
@@ -475,22 +482,28 @@ pub struct Views {
         let aside = math.abs(view.aside)
         let room = if aside == 0 { 0 } else { self.side.reach(free, from, right, way.UpVector, aside, dt) }
         let beside = from + right * room
-        let misses = if view.climbs > 0 { math.max((view.back - was) * CLIMBS, aside - room) } else { math.min(aside - room, was * LOOKS_DOWN) }
-        let head = beside + Vector3(0, self.rise(free, beside, way.LookVector * -was, misses, if view.climbs > 0 { 9 } else { 5 }, dt), 0)
+        let misses = if view.climbs { math.max((view.back - was) * CLIMBS, aside - room) } else { math.min(aside - room, was * LOOKS_DOWN) }
+        let head = beside + Vector3(0, self.rise(free, beside, way.LookVector * -was, misses, if view.climbs { 9 } else { 5 }, dt), 0)
         self.from = beside
         self.out = if view.back == 0 { 0 } else { self.arm.reach(free, head, -way.LookVector, way.UpVector, view.back, dt) }
         let at = head - way.LookVector * self.out
 
-        if view.climbs == 0 or head.Y - beside.Y < 0.01 {
+        if not view.climbs {
             return way + at
         }
 
-        -- As much lower as that place lies from up here; to the side the hand's way stays. The higher it is, the lower it looks,
-        -- so the feet stay in the picture too.
-        let lower = Vector3(0, (head.Y - beside.Y) * LOWER, 0)
-        let to = beside + way.LookVector * view.climbs - lower - at
-        let down = math.atan2(-to.Y, math.sqrt(to.X ^ 2 + to.Z ^ 2)) - math.asin(-way.LookVector.Y)
-        way * CFrame.Angles(-math.clamp(down, 0, 1.2), 0, 0) + at
+        -- To the side the hand's way stays.
+        self.climbed = math.clamp((head.Y - beside.Y) / (view.back * CLIMBS), 0, 1)
+        let ahead = Vector3(way.LookVector.X, 0, way.LookVector.Z)
+        let me = math.atan2(at.Y - from.Y + SHOULDERS, math.max((from - at).Dot(ahead.Unit), 0))
+        let lowest = me - math.rad(self.lens(view) / 2 - EDGE)
+        let down = math.max(lowest - math.asin(math.clamp(-way.LookVector.Y, -1, 1)), 0)
+        way * CFrame.Angles(-down, 0, 0) + at
+    }
+
+    -- Degrees from the top of the picture to the bottom, as far as it has climbed.
+    fn lens(self, view: View) -> number {
+        view.wide + OPENS * self.climbed
     }
 
     -- Without room beside the head it looks over it, or the player's own back stands before all they look at. How far up:
@@ -566,7 +579,7 @@ pub struct Views {
 
         self.round = (heading(shown) - heading(self.at) + math.pi) % (2 * math.pi) - math.pi
         self.turn = (CFrame.Angles(0, self.round, 0) * self.at).Rotation.Inverse() * shown.Rotation
-        self.zoom = narrow(self.wide) - narrow(view.wide)
+        self.zoom = narrow(self.wide) - narrow(self.lens(view))
         self.left = Spring(at: Vector3.xAxis)
 
         -- Farther takes longer, but not by as much.
@@ -579,7 +592,7 @@ pub struct Views {
         if left < 0.001 {
             self.left = Spring()
             self.shown = self.at
-            self.wide = view.wide
+            self.wide = self.lens(view)
             return
         }
 
@@ -596,7 +609,7 @@ pub struct Views {
         }
 
         self.shown = (CFrame.Angles(0, self.round * left, 0) * self.at.Rotation * share_of(self.turn, left)).Rotation + at
-        self.wide = math.deg(math.atan(math.exp(narrow(view.wide) + self.zoom * left))) * 2
+        self.wide = math.deg(math.atan(math.exp(narrow(self.lens(view)) + self.zoom * left))) * 2
         self.left = settled(self.left, 6 / self.comes, 1, Vector3.zero, dt)
     }
 
