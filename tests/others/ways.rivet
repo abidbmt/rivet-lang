@@ -1,14 +1,14 @@
 -- The ways things go in these tests, a place for each step of the server.
 let STEP = 1 / 60
 
-pub fn heading(yaw: number) -> CFrame {
+fn heading(yaw: number) -> CFrame {
     CFrame.Angles(0, yaw, 0)
 }
 
 -- A shooter's strafe: left, right, a stop, turns of the head, and a jump now and then.
 pub fn strafe(seed: int, steps: int) -> [CFrame] {
     let random = Random.new(seed)
-    let chance = |a: number, b: number| a + (b - a) * random.NextNumber()
+    let chance = |a: number, b: number| math.lerp(a, b, random.NextNumber())
     let way: [CFrame] = []
     var at = Vector3.zero
     var speed = Vector3.zero
@@ -60,17 +60,6 @@ pub fn strafe(seed: int, steps: int) -> [CFrame] {
         let s = math.min((time - began) / length, 1)
         yaw = from + (to - from) * s * s * s * (10 - 15 * s + 6 * s * s)
         way.push(heading(yaw) + at)
-    }
-
-    way
-}
-
--- Straight on at one speed.
-pub fn walk(speed: number, steps: int) -> [CFrame] {
-    let way: [CFrame] = []
-
-    for step in 1..steps {
-        way.push(CFrame(speed * step * STEP, 0, 0))
     }
 
     way

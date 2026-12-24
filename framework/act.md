@@ -1,8 +1,23 @@
-# Acting at once
+# Acting at once, every part
 
 `use rivet.act` runs a player's own actions at once on their machine and also on the server, which decides. When the server disagrees, everything goes back together and the steps since run again. No sound comes twice.
 
 Use it for what a player leads: a fighter, a car, a dash. It doesn't move Roblox's characters: how Roblox walks them stays. What a step moves itself, a soldier or a car, it draws smoothly on every other screen ([Drawing](#drawing)).
+
+New to it? [The guide](../docs/guides/at-once.md) makes one dash, a piece at a time. This page has every part.
+
+## The parts
+
+A game writes the values and one `step`, and the library runs it on both sides:
+
+| Part | What it is |
+|---|---|
+| `Thing[Near, Own, Kept, Hands]` | what a step changes, such as a runner: what others see of it, what only its player knows, what only the server knows, and what its player presses. `Nothing` where a game has none |
+| `step(thing, at)` | the game's rule. `at` is the moment it runs at: its time, the other things, and which side it is on |
+| `Rules` | what a new thing starts with, and the step. Both sides are made from the same one |
+| `host(rules, show)` | the server's side, called `arena` below, and `runners` in the game |
+| `screen_of(rules, player, play)` | a client's side, called `screen` below. `play` is given each sound or other event once |
+| `Packet` | what the server sends a screen, through the game's own remote `show`. Pass it on as it is |
 
 ## A whole game
 
@@ -231,7 +246,7 @@ A **thing** is what a step changes. `arena.add(player)` makes one, led by that p
 
 | Part | Who knows it | Read elsewhere |
 |---|---|---|
-| `thing.near` | every player within `reach`, and the server | |
+| `thing.near` | every player within `reach`, and the server | the thing isn't there |
 | `thing.own()` | its own player and the server | stops with an error |
 | `thing.kept()` | the server | stops with an error |
 
@@ -243,7 +258,8 @@ What must go back together is one thing. Two cars that crash into each other are
 
 `step(thing, at)` runs 60 times a second for each thing: on the server for all, and on a player's machine for their own. It is the same function on both.
 
-- **It reads and changes only its own thing.** Whatever else it keeps, such as a `var` of the file, isn't put back when the server disagrees. In Studio (`careful`) each step runs twice from the same start, and stops with an error naming the field that came out different. It can't see three things, so look for them yourself: a `var` that never changes the thing or its events, such as a count; the machine's clock; and another thing's `near` read straight where `at.seen(other)` was meant.
+- **It keeps what it changes in its own thing.** Anything else isn't put back when the server disagrees. A `var` of the file is refused by the compiler, since it lives on one side and the step runs on both.
+- **In Studio, `careful` finds the rest.** Each step on a player's machine runs twice from the same start, and stops with an error naming the field that came out different: `math.random()` does that. It can't see three things, so look for them yourself: something kept outside that never changes the thing or its events, such as a count; the machine's clock; and another thing's `near` read straight where `at.seen(other)` was meant.
 - **What it does to others goes under `if at.server`.** On a player's machine, a step that changes another's thing stops with an error in `careful`.
 - **It may guess at what the server will decide for its own thing,** such as that a parry staggers it. A wrong guess is put back. What only the server can know goes under `if at.server`.
 - **No chance, clock or Instance in it.** Use `at.now()` for the time.
@@ -300,19 +316,39 @@ Draw in `screen.drawn = |dt| { ... }`, which runs once a frame after the library
 **What a step moves itself,** say so and say where it is:
 
 ```rivet
-Rules(
-    ...
-    place: |soldier| soldier.near.at,
-    kind: |_| .Person,
-)
+use rivet.act.{Nothing}
+
+pub struct Post {
+    at: CFrame = CFrame()
+}
+
+fn guard_rules() -> Rules[Post, Nothing, Nothing, Nothing, Nothing] {
+    Rules(
+        near: Post(),
+        own: Nothing(),
+        kept: Nothing(),
+        hands: Nothing(),
+        step: |guard, at| {
+            guard.near.at = CFrame(math.sin(at.now()) * 20, 3, 0)
+        },
+        place: |guard| guard.near.at,
+        kind: |_| .Person,
+    )
+}
 ```
 
 and draw each thing where `screen.place` has it:
 
 ```rivet
-screen.drawn = |_| {
-    for soldier in screen.things() {
-        bodies[soldier.id]?.PivotTo(screen.place(soldier) ?? continue)
+client let guards = screen_of(guard_rules(), Players.LocalPlayer!, |_| {})
+client let bodies: [int: Model] = [:]
+
+client {
+    guards.drawn = |_| {
+        for guard in guards.things() {
+            let at = guards.place(guard) ?? continue
+            bodies[guard.id]?.PivotTo(at)
+        }
     }
 }
 ```
@@ -350,7 +386,7 @@ Say in `rules.close` when a guess was near enough, `|mine, told| -> bool`, or ea
 
 ## Rules
 
-`near`, `own`, `kept`, `hands` are what each thing starts with; `Nothing()` where there is none. `place` gives where a thing stands on this side now, and `kind` what it is ([Drawing](#drawing)). `reach` is how many studs away a thing is told, 0 for everywhere, which is what it is when a game doesn't say. `name` tells two hosts of one game apart: two that run need two names.
+`near`, `own`, `kept`, `hands` are what each thing starts with; `Nothing()` where there is none. `step` is the step. `place` gives where a thing stands on this side now, and `kind` what it is ([Drawing](#drawing)). `reach` is how many studs away a thing is told, 0 for everywhere, which is what it is when a game doesn't say. `name` tells two hosts of one game apart: two that run need two names. `careful` is on in Studio and in `rivet test`, and off in a game.
 
 The functions `show` and `screen_of`'s last need the game's own types, so each game writes them as above.
 

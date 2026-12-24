@@ -64,6 +64,10 @@ pub struct Luau {
     /// Luau name.
     regions: Vec<(u32, u32)>,
     lets: Vec<(u32, u32, LocalId, String)>,
+    /// Values that took lines of their own where `needs_stmts` had said they
+    /// don't, so what was written before them may be in the wrong order: the
+    /// module is written again, knowing.
+    surprises: HashSet<TExprId>,
 }
 
 /// Vector3's methods written with Luau's vector library, which Roblox runs as
@@ -280,6 +284,12 @@ fn write_module(
     let mut round = 0;
     loop {
         let mut out = write_with(program, storage, file, header, side, &spill, tests);
+        if !out.surprises.is_empty() {
+            // What was written before such a value may run after it, so it
+            // is written again, knowing.
+            spill.takes_lines.extend(out.surprises.drain());
+            continue;
+        }
         let mut read = limits::Read::new(&out.text);
         let moves = top::choose(&mut read, ROOM);
         if moves != spill.top && (moves || !sure) {
@@ -412,6 +422,9 @@ struct Spill {
     inner: HashMap<LocalId, usize>,
     /// Each such block's table, by the name of its function.
     tables: HashMap<usize, String>,
+    /// Values that turned out to take lines of their own, where
+    /// `needs_stmts` had said they don't (`Luau::surprises`).
+    takes_lines: HashSet<TExprId>,
 }
 
 impl Spill {
@@ -705,7 +718,7 @@ fn write_with(
         stops: Vec::new(),
         covered: HashSet::new(),
         many_ret: false,
-        analysis: None,
+        analysis: std::cell::OnceCell::new(),
         fresh: HashSet::new(),
         rows: HashMap::new(),
         columns: HashMap::new(),
@@ -719,6 +732,10 @@ fn write_with(
         input_watches: Vec::new(),
         frames: Vec::new(),
         given: HashMap::new(),
+        lines: 0,
+        takes_lines: &spill.takes_lines,
+        surprises: HashSet::new(),
+        set_from_inside: crate::effects::set_from_inside(program),
         functions: Vec::new(),
         native: native_fns(program),
         bounds: crate::ranges::int_fields(program),
@@ -1640,6 +1657,7 @@ fn write_with(
             past: Vec::new(),
             stops: Vec::new(),
             regions: w.regions,
+            surprises: w.surprises,
             lets: w.lets,
         };
     }
@@ -1694,6 +1712,7 @@ fn write_with(
             past: Vec::new(),
             stops: w.stops,
             regions: w.regions,
+            surprises: w.surprises,
             lets: w.lets,
         };
     }
@@ -1843,6 +1862,7 @@ fn write_with(
         past: Vec::new(),
         stops: Vec::new(),
         regions: w.regions,
+        surprises: w.surprises,
         lets: w.lets,
     }
 }
@@ -3049,8 +3069,6 @@ fn reserved_names(p: &Program) -> HashSet<String> {
 /// `name`, or `name_`, `name__`... until it is neither reserved nor another
 /// Rivet name, nor the shape of a temporary.
 fn free_name(name: &str, reserved: &HashSet<String>, rivet: &HashSet<&str>) -> String {
-    let is_temp =
-        |n: &str| n.len() > 1 && n.starts_with('_') && n[1..].bytes().all(|b| b.is_ascii_digit());
     if !reserved.contains(name) && !is_temp(name) {
         return name.to_string();
     }
@@ -3059,6 +3077,12 @@ fn free_name(name: &str, reserved: &HashSet<String>, rivet: &HashSet<&str>) -> S
         n.push('_');
     }
     n
+}
+
+/// Whether text is a temporary's name, `_12`: set once, before anything
+/// reads it, so it never needs holding.
+fn is_temp(text: &str) -> bool {
+    text.len() > 1 && text.starts_with('_') && text[1..].bytes().all(|b| b.is_ascii_digit())
 }
 
 /// How the names the writer makes for itself begin: the runtime's and most
@@ -3488,7 +3512,7 @@ struct Writer<'a> {
     hear: Option<wire::Hear>,
     /// What code changes, for loops over entity structs; made when first
     /// needed.
-    analysis: Option<crate::effects::Analysis>,
+    analysis: std::cell::OnceCell<crate::effects::Analysis>,
     /// Names of a thing whose field is read or set at the slot in hand, or
     /// that a call passes on with its slot (`crate::entities`).
     fresh: HashSet<TExprId>,
@@ -3551,6 +3575,33 @@ struct Writer<'a> {
     /// same expression reads: the list and index of `list[i] += v`, read
     /// again for the value.
     given: HashMap<TExprId, String>,
+    /// How many lines are written, but for those that only make a function
+    /// value, which do nothing where they stand.
+    lines: usize,
+    /// Values known to take lines of their own, and those found to on this
+    /// writing (`Luau::surprises`).
+    takes_lines: &'a HashSet<TExprId>,
+    surprises: HashSet<TExprId>,
+    /// Names set from inside a function or a handler (`read_late`).
+    set_from_inside: HashSet<LocalId>,
+}
+
+/// A value to work out in its turn (`Writer::in_turn`).
+enum Turn {
+    Value(TExprId),
+    /// One whose text is read twice, or out of its turn: always in a local.
+    Held(TExprId),
+    /// `o.field`, a field kept flat, as its case and each of its slots.
+    Slots(TExprId, String, Vec<String>),
+}
+
+impl Turn {
+    /// What it works out: for `Slots`, the owner.
+    fn expr(&self) -> TExprId {
+        match self {
+            Turn::Value(e) | Turn::Held(e) | Turn::Slots(e, ..) => *e,
+        }
+    }
 }
 
 /// A block being written, for `defer`: a jump out of it runs what it
@@ -4769,10 +4820,7 @@ impl Writer<'_> {
         if has_loop(self.p, &func.body) {
             return false;
         }
-        if self.analysis.is_none() {
-            self.analysis = Some(crate::effects::Analysis::new(self.p));
-        }
-        let d = self.analysis.as_ref().unwrap().block(self.p, &func.body);
+        let d = self.analysis().block(self.p, &func.body);
         if d.roblox || d.yields || d.all || d.given || !d.calls.is_empty() {
             return false;
         }
@@ -4902,6 +4950,7 @@ impl Writer<'_> {
         self.text.push_str(text);
         self.text.push('\n');
         self.map.push(self.at);
+        self.lines += 1;
     }
 
     /// Spaces the parts of the Luau written apart (`space_luau`), and moves
@@ -5243,12 +5292,9 @@ impl Writer<'_> {
                     continue;
                 };
                 let sid = *sid;
-                if self.analysis.is_none() {
-                    self.analysis = Some(crate::effects::Analysis::new(self.p));
-                }
                 let fresh = crate::entities::fresh_reads(
                     self.p,
-                    self.analysis.as_ref().unwrap(),
+                    self.analysis(),
                     l,
                     sid,
                     &func.body,
@@ -5376,18 +5422,8 @@ impl Writer<'_> {
         if self.p.grouped.contains(&sid) {
             return false;
         }
-        if self.analysis.is_none() {
-            self.analysis = Some(crate::effects::Analysis::new(self.p));
-        }
-        let (fresh, first) = crate::entities::fresh_reads_after(
-            self.p,
-            self.analysis.as_ref().unwrap(),
-            v,
-            sid,
-            stmts,
-            tail,
-            made,
-        );
+        let (fresh, first) =
+            crate::entities::fresh_reads_after(self.p, self.analysis(), v, sid, stmts, tail, made);
         // One read that runs once is no faster at a slot found first.
         if fresh.is_empty()
             || fresh.len() == 1 && !crate::entities::read_in_loop(self.p, stmts, tail, &fresh)
@@ -5453,18 +5489,7 @@ impl Writer<'_> {
         let own = self.struct_names[s as usize].clone();
         let fresh = match var {
             Some(v) if self.storage.entity_rows => {
-                if self.analysis.is_none() {
-                    self.analysis = Some(crate::effects::Analysis::new(self.p));
-                }
-                crate::entities::fresh_reads(
-                    self.p,
-                    self.analysis.as_ref().unwrap(),
-                    v,
-                    s,
-                    body,
-                    true,
-                )
-                .0
+                crate::entities::fresh_reads(self.p, self.analysis(), v, s, body, true).0
             }
             _ => HashSet::new(),
         };
@@ -5691,69 +5716,63 @@ impl Writer<'_> {
         enum Part {
             Plain(String),
             Case(String, Vec<String>, String, usize),
-            Copy(String, Vec<String>, TExprId, String, Vec<String>),
+            Copy(String, Vec<String>),
             Whole(String, Vec<String>),
         }
         let mut parts = Vec::new();
-        let mut es = Vec::new();
-        let mut force = Vec::new();
+        let mut turns = Vec::new();
         for (n, v) in fields {
             match self.storage.flat.get(&(s, n.clone())).cloned() {
                 None => {
                     parts.push(Part::Plain(n.clone()));
-                    es.push(*v);
-                    force.push(false);
+                    turns.push(Turn::Value(*v));
                 }
                 Some(slots) => match &self.p.expr(*v).kind {
                     TExprKind::NewCase(en, c, vals) => {
                         let name = self.p.enums[*en as usize].cases[*c as usize].name.clone();
                         parts.push(Part::Case(n.clone(), slots, name, vals.len()));
-                        for &x in vals {
-                            es.push(x);
-                            force.push(false);
-                        }
+                        turns.extend(vals.iter().map(|&x| Turn::Value(x)));
                     }
                     TExprKind::Field(o2, f2) if self.flat(*o2, f2).is_some() => {
                         let slots2 = self.flat(*o2, f2).unwrap();
-                        parts.push(Part::Copy(n.clone(), slots, *o2, f2.clone(), slots2));
-                        es.push(*o2);
-                        force.push(!self.rereadable(*o2));
+                        parts.push(Part::Copy(n.clone(), slots));
+                        turns.push(Turn::Slots(*o2, f2.clone(), slots2));
                     }
                     _ => {
                         parts.push(Part::Whole(n.clone(), slots));
-                        es.push(*v);
-                        force.push(true);
+                        turns.push(Turn::Held(*v));
                     }
                 },
             }
         }
-        let mut vs = self.values_forced(&es, &force).into_iter();
+        let mut vs = self.in_turn(&turns).into_iter();
         let mut out = Vec::new();
         for part in parts {
             match part {
-                Part::Plain(n) => out.push((n, vs.next().unwrap().text)),
+                Part::Plain(n) => out.push((n, vs.next().unwrap().remove(0).text)),
                 Part::Case(n, slots, name, count) => {
                     out.push((n, format!("\"{name}\"")));
                     for (i, k) in slots.into_iter().enumerate() {
                         // Slots past the case's values hold `false`, so the
                         // table is made with room for every slot.
                         let v = if i < count {
-                            vs.next().unwrap().text
+                            vs.next().unwrap().remove(0).text
                         } else {
                             "false".to_string()
                         };
                         out.push((k, v));
                     }
                 }
-                Part::Copy(n, slots, o2, f2, slots2) => {
-                    let ov = vs.next().unwrap().at_atom();
-                    out.push((n, self.field_at(o2, &ov, &f2)));
-                    for (k, k2) in slots.into_iter().zip(slots2) {
-                        out.push((k, self.field_at(o2, &ov, &k2)));
-                    }
+                Part::Copy(n, slots) => {
+                    let read = vs.next().unwrap();
+                    out.extend(
+                        std::iter::once(n)
+                            .chain(slots)
+                            .zip(read.into_iter().map(|v| v.text)),
+                    );
                 }
                 Part::Whole(n, slots) => {
-                    let t = vs.next().unwrap().text;
+                    let t = vs.next().unwrap().remove(0).text;
                     out.push((n, format!("{t}[1]")));
                     for (i, k) in slots.into_iter().enumerate() {
                         out.push((k, format!("{t}[{}]", i + 2)));
@@ -5766,38 +5785,236 @@ impl Writer<'_> {
 
     /// `values`, with the values `force` names put in a local in any case.
     fn values_forced(&mut self, es: &[TExprId], force: &[bool]) -> Vec<Val> {
-        let last = es
+        let turns: Vec<Turn> = es
             .iter()
             .zip(force)
-            .rposition(|(&e, &f)| f || self.needs_stmts(e));
+            .map(|(&e, &f)| if f { Turn::Held(e) } else { Turn::Value(e) })
+            .collect();
+        self.in_turn(&turns).into_iter().flatten().collect()
+    }
+
+    /// Works values out in the order written, and gives the text of each, to
+    /// put in one line in that order. This is where Rivet's order is kept: a
+    /// value is worked out before the next one starts, whatever the next
+    /// does. So a value goes into a local first when what reads it in the
+    /// line would come too late:
+    ///
+    /// - a later value takes lines of its own, which run before the line;
+    /// - it is a bare name a later value may set, since Luau reads a local
+    ///   only when the operator, the index or the call it is in runs.
+    fn in_turn(&mut self, turns: &[Turn]) -> Vec<Vec<Val>> {
+        let es: Vec<TExprId> = turns.iter().map(Turn::expr).collect();
+        let last = turns.iter().rposition(|t| match t {
+            Turn::Value(e) => self.needs_stmts(*e),
+            Turn::Held(e) => !self.stable(*e),
+            Turn::Slots(o, ..) => !self.rereadable(*o) || self.needs_stmts(*o),
+        });
         let mut out = Vec::new();
-        for (i, (&e, &f)) in es.iter().zip(force).enumerate() {
+        for (i, turn) in turns.iter().enumerate() {
+            let e = es[i];
             let v = self.value(e);
-            if f || (last.is_some_and(|l| i < l) && !self.stable(e)) {
-                if f && self.stable(e) {
-                    out.push(Val::atom(v.at(P_ATOM)));
-                    continue;
+            let lines_after = last.is_some_and(|l| i < l);
+            let late = self.read_late(e, &es[i + 1..]);
+            out.push(match turn {
+                Turn::Value(_) if late || (lines_after && !self.stable(e)) => vec![self.hold(v)],
+                Turn::Value(_) => vec![v],
+                Turn::Held(_) if self.stable(e) => vec![Val::atom(v.at(P_ATOM))],
+                Turn::Held(_) => vec![self.hold(v)],
+                Turn::Slots(o, f, slots) => {
+                    let ov = if !self.rereadable(e) {
+                        self.hold(v).text
+                    } else {
+                        v.at_atom()
+                    };
+                    let mut vs = vec![Val::atom(self.field_at(*o, &ov, f))];
+                    vs.extend(slots.iter().map(|k| Val::atom(self.field_at(*o, &ov, k))));
+                    if lines_after {
+                        let held: Vec<String> = vs.iter().map(|_| self.temp()).collect();
+                        let read: Vec<String> = vs.into_iter().map(|v| v.text).collect();
+                        self.line(&format!("local {} = {}", held.join(", "), read.join(", ")));
+                        vs = held.into_iter().map(Val::atom).collect();
+                    }
+                    vs
                 }
-                let t = self.temp();
-                self.line(&format!("local {t} = {}", v.text));
-                out.push(Val::atom(t));
-            } else {
-                out.push(v);
-            }
+            });
         }
         out
+    }
+
+    /// Whether `e` is a bare name that one of `later`, which run after it,
+    /// may set. A name only its own function's lines set is set in lines of
+    /// their own, which `needs_stmts` sees; one a function value, a handler
+    /// or another function sets (`effects::set_from_inside`) may be set by
+    /// any call.
+    fn read_late(&self, e: TExprId, later: &[TExprId]) -> bool {
+        let TExprKind::Local(l) = self.p.expr(unawaited(self.p, e)).kind else {
+            return false;
+        };
+        !self.given.contains_key(&e)
+            && self.set_from_inside.contains(&l)
+            && later.iter().any(|&x| {
+                crate::effects::may_change(self.p, x)
+                    && self.analysis().expr(self.p, x).sets_local(l)
+            })
+    }
+
+    /// Whether one of these is a bare name a later one may set.
+    fn some_late(&self, es: &[TExprId]) -> bool {
+        (0..es.len()).any(|i| self.read_late(es[i], &es[i + 1..]))
+    }
+
+    /// What code changes, worked out when it is first asked for.
+    fn analysis(&self) -> &crate::effects::Analysis {
+        self.analysis
+            .get_or_init(|| crate::effects::Analysis::new(self.p))
+    }
+
+    /// `place = value`: what the place names first, then the value, then the
+    /// place is set. A place that isn't there, past a list's end or on an
+    /// entity removed, stops only then.
+    fn assign(&mut self, place: &Place, value: TExprId) {
+        if let Place::Field(o, f) = place
+            && self.ent_key_write(*o, f, value)
+        {
+            return;
+        }
+        if let Some((o, k)) = self.index_compound(place, value) {
+            self.assign_index_compound(place, o, k, value);
+            return;
+        }
+        if let Some((op, rhs)) = self.compound(place, value) {
+            let target = match place {
+                Place::Field(o, f) => {
+                    let ov = self.value(*o);
+                    let ov = if self.read_late(*o, &[rhs]) {
+                        self.held(*o, ov)
+                    } else {
+                        ov.at_atom()
+                    };
+                    self.field_at(*o, &ov, f)
+                }
+                _ => self.place_name(place),
+            };
+            let v = self.value(rhs);
+            self.line(&format!("{target} {op}= {}", v.text));
+            return;
+        }
+        // `o.f += v` that Luau's `+=` can't write names `o` twice: worked
+        // out once, and read again for the value.
+        if let Place::Field(o, _) = place
+            && !self.rereadable(*o)
+            && self.reads_again(value, *o)
+        {
+            let ov = self.value(*o);
+            let name = self.held(*o, ov);
+            self.given.insert(*o, name);
+            self.assign(place, value);
+            self.given.remove(o);
+            return;
+        }
+        let mut made = None;
+        let (target, v) = match place {
+            Place::Local(l) => (self.names[*l as usize].clone(), self.value(value)),
+            Place::Field(o, f) if let Some(slots) = self.flat(*o, f) => {
+                self.assign_flat(*o, f, &slots, value);
+                return;
+            }
+            Place::Field(o, f) => {
+                // An entity's slot is found where the line starts, so a
+                // value that may remove it, or stop itself, runs first.
+                let first = self.may_be_gone(*o, f) && crate::effects::acts(self.p, value);
+                let mut vs = self.values_forced(&[*o, value], &[false, first]);
+                let v = vs.pop().unwrap();
+                let mut v = if matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Class(_)) {
+                    self.to_roblox(value, v)
+                } else {
+                    v
+                };
+                let mut ov = vs.pop().unwrap().at_atom();
+                if self.false_column(*o, f) {
+                    v = self.or_false(value, v);
+                }
+                // A row names what it puts in its owner.
+                if f == "Parent"
+                    && instance(self.p, *o)
+                    && let Some(row) = self.made_in_owner(value)
+                {
+                    if !is_name(&ov) {
+                        let t = self.temp();
+                        self.line(&format!("local {t} = {ov}"));
+                        ov = t;
+                    }
+                    made = Some(format!("rivet_made({row}, {ov})"));
+                }
+                (self.field_at(*o, &ov, f), v)
+            }
+            Place::Index(o, k) => {
+                let mut vs = self.values(&[*o, *k, value]);
+                let v = vs.pop().unwrap();
+                let k = vs.pop().unwrap();
+                let o = vs.pop().unwrap();
+                (format!("{}[{}]", o.at_atom(), k.text), v)
+            }
+            Place::ListIndex(o, k) => {
+                // The place must hold a value already: a list has no holes.
+                let (o_e, k_e) = (o, k);
+                let vs = self.values(&[*o, *k, value]);
+                let mut it = vs.into_iter();
+                let (ov, kv, vv) = (it.next().unwrap(), it.next().unwrap(), it.next().unwrap());
+                let o = self.held(*o, ov);
+                let k = self.held(*k, kv);
+                let v = if self.p.has_effects(value) && !self.stable(value) {
+                    let t = self.temp();
+                    self.line(&format!("local {t} = {}", vv.text));
+                    Val::atom(t)
+                } else {
+                    vv
+                };
+                if !self.tested_place(*o_e, *k_e) && !self.p.proven.in_range_set.contains(k_e) {
+                    self.line(&format!(
+                        "if {o}[{k}] == nil then rivet_past_end({o}, {k}) end"
+                    ));
+                }
+                (format!("{o}[{k}]"), v)
+            }
+        };
+        self.line(&format!("{target} = {}", v.text));
+        if let Some(made) = made {
+            self.line(&made);
+        }
+    }
+
+    /// Whether `value` works out `o`, the same expression, again.
+    fn reads_again(&self, value: TExprId, o: TExprId) -> bool {
+        let mut found = false;
+        self.p.each_expr(value, &mut |x| found |= x == o);
+        found
+    }
+
+    /// Whether setting `o.field` may find an entity removed, and stop.
+    fn may_be_gone(&self, o: TExprId, field: &str) -> bool {
+        let entity = matches!(self.p.types.get(self.p.expr(o).ty), Ty::Entity(_));
+        let in_hand = || {
+            self.fresh.contains(&o)
+                && !self.unchecked.contains(&o)
+                && matches!(self.p.expr(o).kind, TExprKind::Local(l)
+                    if self.rows.get(&l).is_some_and(|(_, _, cols)| cols.contains_key(field)))
+        };
+        entity && self.ent_at(o).is_none() && !in_hand()
     }
 
     /// `o.f = value` for a field that keeps its enum's case in the struct's
     /// own fields: the case's name and each of its values, set at once once
     /// all are worked out.
     fn assign_flat(&mut self, o: TExprId, f: &str, slots: &[String], value: TExprId) {
+        // As in `assign`: a value that acts runs before the entity is found.
+        let first = self.may_be_gone(o, f) && crate::effects::acts(self.p, value);
         let (ov, values) = match &self.p.expr(value).kind {
             TExprKind::NewCase(en, c, vals) => {
                 let name = self.p.enums[*en as usize].cases[*c as usize].name.clone();
                 let mut es = vec![o];
                 es.extend(vals.iter().copied());
-                let mut force = vec![false; es.len()];
+                let mut force = vec![first; es.len()];
                 force[0] = !self.stable(o);
                 let mut it = self.values_forced(&es, &force).into_iter();
                 let ov = it.next().unwrap().at_atom();
@@ -5812,7 +6029,7 @@ impl Writer<'_> {
                 // when the code runs.
                 let (o2, f2) = (*o2, f2.clone());
                 let slots2 = self.flat(o2, &f2).unwrap();
-                let force = [!self.stable(o), !self.rereadable(o2)];
+                let force = [!self.stable(o), first || !self.rereadable(o2)];
                 let vs = self.values_forced(&[o, o2], &force);
                 let o2v = vs[1].at_atom();
                 let mut values = vec![self.field_at(o2, &o2v, &f2)];
@@ -5897,10 +6114,15 @@ impl Writer<'_> {
         Val::atom(t)
     }
 
-    /// Whether writing `e` takes statements before the line that uses it.
+    /// Whether writing `e` takes statements before the line that uses it: a
+    /// guess that may be wrong only by saying too often that it does. Where
+    /// it says too seldom, `value` finds out and the module is written again.
     fn needs_stmts(&self, e: TExprId) -> bool {
         if self.given.contains_key(&e) {
             return false;
+        }
+        if self.takes_lines.contains(&e) {
+            return true;
         }
         let x = self.p.expr(e);
         match &x.kind {
@@ -5985,8 +6207,37 @@ impl Writer<'_> {
                 values
                     .iter()
                     .any(|(_, v)| (!sorted && !self.stable(*v)) || self.needs_stmts(*v))
+                    || self.some_late(&self.p.children(e))
             }
-            _ => self.p.children(e).into_iter().any(|c| self.needs_stmts(c)),
+            TExprKind::NewStruct(..) if self.once_values.contains_key(&e) => false,
+            TExprKind::NewStruct(s, fields) => {
+                // A value struct is made with its fields in the order
+                // declared (`value_pool`).
+                let def = &self.p.structs[*s as usize];
+                let sorted = !def.value
+                    || def
+                        .fields
+                        .iter()
+                        .map(|(n, _, _)| n)
+                        .eq(fields.iter().map(|(n, _)| n));
+                fields.iter().any(|(n, v)| {
+                    let flat = self.storage.flat.contains_key(&(*s, n.clone()));
+                    let takes = match &self.p.expr(*v).kind {
+                        TExprKind::NewCase(_, _, vs) if flat => {
+                            return vs.iter().any(|&x| self.needs_stmts(x) || !sorted);
+                        }
+                        TExprKind::Field(o, f) if flat && self.flat(*o, f).is_some() => {
+                            !self.rereadable(*o)
+                        }
+                        _ => flat && !self.stable(*v),
+                    };
+                    takes || self.needs_stmts(*v) || (!sorted && !self.stable(*v))
+                }) || self.some_late(&self.p.children(e))
+            }
+            _ => {
+                let parts = self.p.children(e);
+                parts.iter().any(|&c| self.needs_stmts(c)) || self.some_late(&parts)
+            }
         }
     }
 
@@ -6024,7 +6275,14 @@ impl Writer<'_> {
         }
         let same = match (place, &self.p.expr(*current).kind) {
             (Place::Local(l), TExprKind::Local(m)) => l == m && !self.p.has_effects(*rhs),
-            (Place::Field(o, f), TExprKind::Field(p, g)) => o == p && f == g,
+            (Place::Field(o, f), TExprKind::Field(p, g)) => {
+                // Luau finds an entity's slot once, before `v`, which may
+                // remove the entity.
+                let removes = matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Entity(s)
+                    if crate::effects::may_change(self.p, *rhs)
+                        && self.analysis().expr(self.p, *rhs).removes(*s));
+                o == p && f == g && !removes
+            }
             _ => false,
         };
         same.then_some((op, *rhs))
@@ -6067,11 +6325,7 @@ impl Writer<'_> {
         let (ov, kv) = (it.next().unwrap(), it.next().unwrap());
         // Read again as written when nothing between can change it: a name,
         // a struct's field, a case, a sum of ints.
-        let again = |w: &Self, e: TExprId| {
-            w.stable(e)
-                || (quiet && w.rereadable(e))
-                || matches!(&w.p.expr(e).kind, TExprKind::NewCase(_, _, vs) if vs.is_empty())
-        };
+        let again = |w: &Self, e: TExprId| w.stable(e) || (quiet && w.rereadable(e));
         let ot = if again(self, o) {
             ov.at(P_ATOM)
         } else {
@@ -6217,6 +6471,8 @@ impl Writer<'_> {
             | TExprKind::EnumItem(..) => true,
             TExprKind::Global(g) => !g.contains('.') || g.starts_with("math."),
             TExprKind::Local(l) => !self.p.locals[*l as usize].mutable,
+            // A case that holds nothing is a number, or the file's one table.
+            TExprKind::NewCase(_, _, vs) => vs.is_empty(),
             _ => false,
         }
     }
@@ -6253,22 +6509,9 @@ impl Writer<'_> {
         )
     }
 
-    /// Writes several values that run in order. If a later one needs
-    /// statements, the earlier ones go into locals first.
+    /// Writes several values that run in order (`in_turn`).
     fn values(&mut self, es: &[TExprId]) -> Vec<Val> {
-        let last = es.iter().rposition(|&e| self.needs_stmts(e));
-        let mut out = Vec::new();
-        for (i, &e) in es.iter().enumerate() {
-            let v = self.value(e);
-            if last.is_some_and(|l| i < l) && !self.stable(e) {
-                let t = self.temp();
-                self.line(&format!("local {t} = {}", v.text));
-                out.push(Val::atom(t));
-            } else {
-                out.push(v);
-            }
-        }
-        out
+        self.values_forced(es, &vec![false; es.len()])
     }
 
     // ---- Blocks and statements ----
@@ -6533,101 +6776,7 @@ impl Writer<'_> {
                     .is_some_and(|z| z.aliases.contains_key(local)) => {}
             TStmt::Let { local, value, .. } => self.let_(*local, *value),
             TStmt::Expr { expr, .. } => self.expr_stmt(*expr, last),
-            TStmt::Assign { place, value, .. } => {
-                if let Place::Field(o, f) = place
-                    && self.ent_key_write(*o, f, *value)
-                {
-                    return;
-                }
-                if let Some((o, k)) = self.index_compound(place, *value) {
-                    self.assign_index_compound(place, o, k, *value);
-                    return;
-                }
-                if let Some((op, rhs)) = self.compound(place, *value) {
-                    let target = match place {
-                        Place::Field(o, f) => {
-                            let ov = self.value(*o).at_atom();
-                            self.field_at(*o, &ov, f)
-                        }
-                        _ => self.place_name(place),
-                    };
-                    let v = self.value(rhs);
-                    self.line(&format!("{target} {op}= {}", v.text));
-                    return;
-                }
-                let mut made = None;
-                let (target, v) = match place {
-                    Place::Local(l) => (self.names[*l as usize].clone(), self.value(*value)),
-                    Place::Field(o, f) if let Some(slots) = self.flat(*o, f) => {
-                        self.assign_flat(*o, f, &slots, *value);
-                        return;
-                    }
-                    Place::Field(o, f) => {
-                        let mut vs = self.values(&[*o, *value]);
-                        let v = vs.pop().unwrap();
-                        let mut v = if matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Class(_))
-                        {
-                            self.to_roblox(*value, v)
-                        } else {
-                            v
-                        };
-                        let mut ov = vs.pop().unwrap().at_atom();
-                        if self.false_column(*o, f) {
-                            v = self.or_false(*value, v);
-                        }
-                        // A row names what it puts in its owner.
-                        if f == "Parent"
-                            && instance(self.p, *o)
-                            && let Some(row) = self.made_in_owner(*value)
-                        {
-                            if !is_name(&ov) {
-                                let t = self.temp();
-                                self.line(&format!("local {t} = {ov}"));
-                                ov = t;
-                            }
-                            made = Some(format!("rivet_made({row}, {ov})"));
-                        }
-                        (self.field_at(*o, &ov, f), v)
-                    }
-                    Place::Index(o, k) => {
-                        let mut vs = self.values(&[*o, *k, *value]);
-                        let v = vs.pop().unwrap();
-                        let k = vs.pop().unwrap();
-                        let o = vs.pop().unwrap();
-                        (format!("{}[{}]", o.at_atom(), k.text), v)
-                    }
-                    Place::ListIndex(o, k) => {
-                        // The place must hold a value already: a list has no
-                        // holes. The value is worked out before the test.
-                        let (o_e, k_e) = (o, k);
-                        let vs = self.values(&[*o, *k, *value]);
-                        let mut it = vs.into_iter();
-                        let (ov, kv, vv) =
-                            (it.next().unwrap(), it.next().unwrap(), it.next().unwrap());
-                        let o = self.held(*o, ov);
-                        let k = self.held(*k, kv);
-                        let v = if self.p.has_effects(*value) && !self.stable(*value) {
-                            let t = self.temp();
-                            self.line(&format!("local {t} = {}", vv.text));
-                            Val::atom(t)
-                        } else {
-                            vv
-                        };
-                        if !self.tested_place(*o_e, *k_e)
-                            && !self.p.proven.in_range_set.contains(k_e)
-                        {
-                            self.line(&format!(
-                                "if {o}[{k}] == nil then rivet_past_end({o}, {k}) end"
-                            ));
-                        }
-                        (format!("{o}[{k}]"), v)
-                    }
-                };
-                self.line(&format!("{target} = {}", v.text));
-                if let Some(made) = made {
-                    self.line(&made);
-                }
-            }
+            TStmt::Assign { place, value, .. } => self.assign(place, *value),
             TStmt::While { cond, body, .. } => {
                 self.enter_loop(body);
                 if self.needs_stmts(*cond) {
@@ -6760,10 +6909,7 @@ impl Writer<'_> {
                 // taking out the key it is on.
                 let lty = self.p.expr(*list).ty;
                 let mut over = if matches!(self.p.types.get(lty), Ty::Map(..) | Ty::Set(_)) && {
-                    if self.analysis.is_none() {
-                        self.analysis = Some(crate::effects::Analysis::new(self.p));
-                    }
-                    let changes = self.analysis.as_ref().unwrap().block(self.p, body);
+                    let changes = self.analysis().block(self.p, body);
                     match (key, self.p.types.get(lty)) {
                         (Some(k), Ty::Map(..)) => changes.sets_map_besides(lty, *k),
                         (None, Ty::Set(_)) => match var {
@@ -7088,10 +7234,18 @@ impl Writer<'_> {
         if self.stable(e) {
             v.at(P_ATOM)
         } else {
-            let t = self.temp();
-            self.line(&format!("local {t} = {}", v.text));
-            t
+            self.hold(v).text
         }
+    }
+
+    /// A value in a local of its own, unless it is in one already.
+    fn hold(&mut self, v: Val) -> Val {
+        if is_temp(&v.text) {
+            return v;
+        }
+        let t = self.temp();
+        self.line(&format!("local {t} = {}", v.text));
+        Val::atom(t)
     }
 
     /// A client remote's function that reads its buffer itself
@@ -7269,10 +7423,7 @@ impl Writer<'_> {
             return Vec::new();
         }
         let p = self.p;
-        if self.analysis.is_none() {
-            self.analysis = Some(crate::effects::Analysis::new(p));
-        }
-        let d = self.analysis.as_ref().unwrap().block(p, body);
+        let d = self.analysis().block(p, body);
         if d.roblox || d.yields || d.all || d.given || !d.calls.is_empty() {
             return Vec::new();
         }
@@ -7999,6 +8150,14 @@ impl Writer<'_> {
         found
     }
 
+    /// `local_function`, before the line that uses it: its lines do nothing
+    /// there, so nothing written earlier needs a local for them.
+    fn made_function(&mut self, name: &str, e: TExprId) {
+        let lines = self.lines;
+        self.local_function(name, e);
+        self.lines = lines;
+    }
+
     /// `local function name(...) ... end`, for the function value `e`; a
     /// block given after a call goes through `rivet_thread`, as an `on`
     /// block does, named for the function it is given to.
@@ -8139,9 +8298,19 @@ impl Writer<'_> {
         self.line(&format!("{decl} = Instance.new(\"{class}\")"));
         let saved = self.at;
         let mut parent = None;
-        for (prop, v) in props {
+        for (i, (prop, v)) in props.iter().enumerate() {
             if prop == "Parent" {
-                parent = Some(*v);
+                // Set last, but worked out in its turn where that shows.
+                let later = &props[i + 1..];
+                let changes = |v: TExprId| crate::effects::may_change(self.p, v);
+                let turn = !later.is_empty() && changes(*v)
+                    || later.iter().any(|(_, x)| changes(*x)) && !self.stable(*v);
+                let held = turn.then(|| {
+                    self.at = self.rivet_line(*v);
+                    let val = self.value(*v);
+                    self.hold(val)
+                });
+                parent = Some((*v, held));
                 continue;
             }
             self.at = self.rivet_line(*v);
@@ -8205,9 +8374,9 @@ impl Writer<'_> {
             let val = self.to_roblox(*v, val);
             self.line(&format!("{target} = {}", val.text));
         }
-        if let Some(v) = parent {
+        if let Some((v, held)) = parent {
             self.at = self.rivet_line(v);
-            let val = self.value(v);
+            let val = held.unwrap_or_else(|| self.value(v));
             let val = self.to_roblox(v, val);
             self.line(&format!("{name}.Parent = {}", val.text));
             if let Some(made) = self.made_in_owner(v) {
@@ -10199,6 +10368,15 @@ impl Writer<'_> {
         if let Some(name) = self.given.get(&e) {
             return Val::atom(name.clone());
         }
+        let before = self.lines;
+        let v = self.value_as_it_comes(e);
+        if self.lines != before && !self.needs_stmts(e) {
+            self.surprises.insert(e);
+        }
+        v
+    }
+
+    fn value_as_it_comes(&mut self, e: TExprId) -> Val {
         if self.is_many(e) {
             let v = self.value_raw(e);
             return Val::atom(format!("{{{}}}", v.text));
@@ -10405,6 +10583,8 @@ impl Writer<'_> {
                 Piece::Text(_) => None,
             })
             .collect();
+        // Between two readings of one name, another value may change it.
+        let quiet = !es.iter().any(|&v| crate::effects::may_change(self.p, v));
         let mut template = String::new();
         let mut taken: Vec<(String, String)> = Vec::new();
         let mut values = Vec::new();
@@ -10425,7 +10605,7 @@ impl Writer<'_> {
                     at += 1;
                     let mut n = 1;
                     while let Some((_, was)) = taken.iter().find(|(k, _)| *k == key) {
-                        if *was == value && self.rereadable(*v) {
+                        if *was == value && quiet && self.rereadable(*v) {
                             break;
                         }
                         n += 1;
@@ -10531,7 +10711,7 @@ impl Writer<'_> {
             TExprKind::Given(shows, f) => {
                 let (shows, f) = (shows.clone(), *f);
                 let t = self.temp();
-                self.local_function(&t, f);
+                self.made_function(&t, f);
                 let sets = self.given_sets(&shows);
                 self.given_fns.insert(e, (t.clone(), sets));
                 Val::atom(format!("{t}()"))
@@ -11198,7 +11378,7 @@ impl Writer<'_> {
             }
             TExprKind::Closure { .. } => {
                 let t = self.temp();
-                self.local_function(&t, e);
+                self.made_function(&t, e);
                 Val::atom(t)
             }
             TExprKind::FireAll(f, args) => {
@@ -11393,16 +11573,20 @@ impl Writer<'_> {
             }
             TExprKind::Animate(sid, x, until) => {
                 let (sid, x, until) = (*sid, *x, *until);
-                let v = self.value(x);
                 let name = self.p.structs[sid as usize].name.clone();
-                let call = format!("rivet_animate(asset_{name}, {})", v.text);
                 match until {
                     Some(u) => {
                         let tie = self.tie(u);
-                        let o = self.value(u);
-                        Val::atom(format!("{tie}({call}, {})", o.text))
+                        let vs = self.values(&[x, u]);
+                        Val::atom(format!(
+                            "{tie}(rivet_animate(asset_{name}, {}), {})",
+                            vs[0].text, vs[1].text
+                        ))
                     }
-                    None => Val::atom(call),
+                    None => {
+                        let v = self.value(x);
+                        Val::atom(format!("rivet_animate(asset_{name}, {})", v.text))
+                    }
                 }
             }
             TExprKind::Animates(sid, x) => {

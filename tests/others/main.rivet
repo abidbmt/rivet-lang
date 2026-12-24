@@ -1,7 +1,7 @@
 use judge.{Film, Looks}
 use rig.{Rig, rig}
 use wire.{Wire}
-use ways.{along, heading, strafe, walk}
+use ways.{strafe}
 
 fn rounded(value: number) -> string {
     string.format("%.2f", value)

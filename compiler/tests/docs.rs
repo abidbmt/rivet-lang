@@ -46,6 +46,8 @@
 //! says it today; read the diff. `RIVET_DOCS=tour/03` checks only the pages
 //! whose path holds it.
 //!
+//! framework/act.md is a page of the reference, and is read as those are.
+//!
 //! docs/style.md is the style thread's, and checks its own samples.
 
 use std::path::{Path, PathBuf};
@@ -109,6 +111,7 @@ fn pages() -> Vec<PathBuf> {
     }
     let mut out = Vec::new();
     walk(&repo().join("docs"), &mut out);
+    out.push(repo().join("framework/act.md"));
     // RIVET_DOCS=tour/03 checks only the pages whose path holds it.
     if let Some(only) = std::env::var_os("RIVET_DOCS") {
         let only = only.to_string_lossy().into_owned();

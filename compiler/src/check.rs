@@ -8928,12 +8928,11 @@ impl<'a> Checker<'a> {
         out.stmts.push(TStmt::Assign { place, value, span });
     }
 
-    /// A state machine's place set: `guard.watch = .Chase(thief)`. The
-    /// change is checked first, `Builtin::Go`, against the case the place
-    /// holds and the one it is given; then set; then what was tied to the
-    /// case it held ends, `Builtin::Went`. What the place is read through,
-    /// and a value that isn't a case made here, are named once first, so
-    /// each is worked out once.
+    /// A state machine's place set: `guard.watch = .Chase(thief)`. What the
+    /// place is read through and the value are worked out first, as for any
+    /// place set; then the change is checked, `Builtin::Go`, against the case
+    /// the place holds and the one it is given; then set; then what was tied
+    /// to the case it held ends, `Builtin::Went`.
     #[allow(clippy::too_many_arguments)]
     fn machine_assign(
         &mut self,
@@ -8977,16 +8976,22 @@ impl<'a> Checker<'a> {
             }
             p => p,
         };
-        let new = match self.p.expr(value).kind {
-            TExprKind::NewCase(_, ci, _) => {
-                Some(self.p.add(TExprKind::Number(ci as f64 + 1.0), INT, span))
+        let (value, new) = match self.p.expr(value).kind.clone() {
+            TExprKind::NewCase(en, ci, vs) => {
+                // A case made here is made where it is set; only what it
+                // holds may do something before the check.
+                let acts = vs.iter().any(|&v| crate::effects::acts(&self.p, v));
+                let value = if acts {
+                    let vs = vs.into_iter().map(|v| held(self, v, out)).collect();
+                    let vspan = self.p.expr(value).span;
+                    self.p.add(TExprKind::NewCase(en, ci, vs), ty, vspan)
+                } else {
+                    value
+                };
+                let new = TExprKind::Number(ci as f64 + 1.0);
+                (value, Some(self.p.add(new, INT, span)))
             }
-            _ => None,
-        };
-        let value = if new.is_some() {
-            value
-        } else {
-            held(self, value, out)
+            _ => (held(self, value, out), None),
         };
         let read = match &place {
             Place::Local(l) => self.p.add(TExprKind::Local(*l), ty, span),

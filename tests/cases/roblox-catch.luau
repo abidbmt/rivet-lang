@@ -23,19 +23,18 @@ local function load(key: string)
 
 	local _3, _4, _5 = pcall(store.GetAsync, store, key)
 	local _2 = if _3 then {_4, _5} else {rivet_err, tostring(_4)}
-	local _6 = _2
 
-	if not (type(_6) == "table" and _6[1] == rivet_err) then
+	if not (type(_2) == "table" and _2[1] == rivet_err) then
 		return 1
 	else
-		local message = _6[2]
+		local message = _2[2]
 		rivet_logs:Warn("not loaded: {message}", { message = message })
 		return 0
 	end
 end
 
-local _7, found = pcall(workspace.FindFirstChild, workspace, "Box")
-if not _7 then found = {rivet_err, tostring(found)} end
+local _6, found = pcall(workspace.FindFirstChild, workspace, "Box")
+if not _6 then found = {rivet_err, tostring(found)} end
 
 if type(found) ~= "table" then
 	local box = found
@@ -45,8 +44,8 @@ else
 	print(message)
 end
 
-local _8, bad = pcall(HttpService.JSONDecode, HttpService, "{not json")
-if not _8 then bad = {rivet_err, tostring(bad)} end
+local _7, bad = pcall(HttpService.JSONDecode, HttpService, "{not json")
+if not _7 then bad = {rivet_err, tostring(bad)} end
 
 if not (type(bad) == "table" and bad[1] == rivet_err) then
 	print("decoded")
@@ -55,8 +54,8 @@ else
 	rivet_logs:Output("failed: {string.len(message) > 0}", { ["string.len(message) > 0"] = tostring(string.len(message) > 0) })
 end
 
-local _9, _10, _11 = pcall(model.GetBoundingBox, model)
-local size = if _9 then {_10, _11} else {rivet_err, tostring(_10)}
+local _8, _9, _10 = pcall(model.GetBoundingBox, model)
+local size = if _8 then {_9, _10} else {rivet_err, tostring(_9)}
 
 if not (type(size) == "table" and size[1] == rivet_err) then
 	local frame_extent = size
@@ -68,11 +67,10 @@ else
 	print(message)
 end
 
-local _13, _12 = pcall(Players.GetUserIdFromNameAsync, Players, "")
-if not _13 then _12 = {rivet_err, tostring(_12)} end
-local _14 = _12
+local _12, _11 = pcall(Players.GetUserIdFromNameAsync, Players, "")
+if not _12 then _11 = {rivet_err, tostring(_11)} end
 
-if type(_14) ~= "table" then
+if type(_11) ~= "table" then
 	print("found nobody")
 else
 	print("no such player")

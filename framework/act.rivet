@@ -28,6 +28,9 @@ let FAR = 30
 -- The margin of a player whose hands didn't come since the last message.
 let UNHEARD = 1000000
 
+-- The place of the server that `rivet test` plays on, off Roblox.
+let TESTED = 1
+
 -- A thing that comes so many studs further in one step was put there.
 let PUT = 8
 
@@ -247,7 +250,7 @@ pub struct Rules[N, O, K, H, E] {
     kind: (fn(Thing[N, O, K, H]) -> ThingKind)? = nil
     reach: number = 0
     close: (fn(N, N) -> bool)? = nil
-    careful: bool = RunService.IsStudio()
+    careful: bool = RunService.IsStudio() or game.PlaceId == TESTED
     name: string = "act"
 
     -- Whether a thing is moved by its step, and so drawn by `Screen.place`.
