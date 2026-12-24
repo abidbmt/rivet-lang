@@ -1,0 +1,1046 @@
+-- Cars, trucks and tanks that drive on their own numbers over Roblox's real world, the same on the server and on every
+-- screen. A game writes a `Chassis`, keeps a `CarMotion` in its thing's `near`, and calls `drive` in its step.
+-- How to use it: docs/guides/cars.md.
+--
+-- All that a game writes of a car is in kilograms, metres, newtons and watts, since that is how real cars are written
+-- of. Where a car is and how fast it goes is in studs, or in what its ground counts in.
+
+use rivet.act.{RATE}
+
+-- A step is worked out in two halves, or a wheel at speed would jump over the bumps.
+let DT = 1 / RATE / 2
+
+let METRE = 1 / 0.28         -- studs
+let MASS = 21.952            -- kilograms, one of Roblox's
+
+let ROLLS_OFF = 0.4          -- metres rolled until a bent tyre has let go
+let STIFF = 14               -- what a tyre holds for each metre it is bent, as a share of its load
+let BUMP = 5                 -- how much harder the last of a spring's travel is
+let LEADS = 0.12             -- how much less the leading axle holds, so that a slide straightens itself
+let SCRUBS = 0.55            -- of its grip, what a track holds sideways while it turns on the spot
+
+let RUBS = 0.45              -- of a hull against what it runs into
+let ROUNDS = 5               -- times that all touches of a step are gone through
+let SHOVES = 24              -- steps that a screen goes by what it gave a loose thing
+let CORE = 0.1               -- the box that looks for touches begins so small
+let LOOK = Vector3(0, -0.001, 0)
+let UNSET = 1e-7
+
+-- What a game writes of a car
+
+-- Two wheels beside each other: where the middle of the right one hangs when nothing holds it up. The left one is its
+-- mirror. As all places in a chassis: from the ground under the car's middle, in metres, X right, Y up, and ahead is -Z.
+pub struct Axle {
+    at: Vector3
+    steers: bool = false
+    drives: bool = true
+}
+
+-- The engine pulls hardest at `strong` turns a minute, and is at its most powerful at `fast`.
+pub struct Gearbox {
+    pull: number             -- newton metres
+    strong: number = 1600
+    power: number            -- watts
+    fast: number
+    gears: [number]          -- turns of the engine for one of the wheels, first gear first
+    spare: number = 0.86     -- of the engine's work that reaches the ground
+    heft: number = 0.35      -- how hard the engine itself is to spin
+}
+
+pub enum Motor {
+    -- Pulls with so many newtons until that takes all its watts: an electric car, or any car nobody shifts.
+    Straight(pull: number, power: number)
+    Geared(Gearbox)
+}
+
+pub enum Turning {
+    -- The axles that steer turn so many degrees at most, and so many a second.
+    Wheels(most: number, fast: number)
+
+    -- One side goes faster than the other: so many degrees a second on the spot.
+    Tracks(fast: number)
+}
+
+pub struct Chassis {
+    weight: number
+
+    -- What runs into things: a box, by its middle and its size.
+    hull_at: Vector3
+    hull: Vector3
+
+    -- The middle of the weight, and the size of the box that turns as hard as it does: the hull, when a game doesn't say.
+    middle: Vector3
+    heavy: Vector3? = nil
+
+    axles: [Axle]
+    round: number            -- of a wheel, from its middle to the ground
+    wide: number = 0.25      -- of a wheel
+    travel: number = 0.3     -- of a wheel, up and down
+    sinks: number = 0.15     -- how far the springs give under the car's own weight
+    damped: number = 0.3     -- of what lets it swing no more
+
+    motor: Motor
+    turning: Turning = .Wheels(most: 33, fast: 60)
+    brakes: number = 0.8     -- the most they hold, as a share of its weight
+    grip: number = 1         -- the tyres, against the usual ones
+    air: number = 1          -- what the air holds: its front in square metres, by how blunt it is
+    press: number = 0        -- how hard the air presses it down, in newtons at 1 m/s
+    gravity: number = 9.81
+
+    -- How hard it is to turn about each of its own ways: one over it.
+    fn light(self) -> Vector3 {
+        let size = self.heavy ?? self.hull
+        let one = 12 / self.weight
+        Vector3(one / (size.Y * size.Y + size.Z * size.Z), one / (size.X * size.X + size.Z * size.Z), one / (size.X * size.X + size.Y * size.Y))
+    }
+}
+
+pub struct Pedals {
+    -- Forwards or back, and to the right: -1 to 1. Against the way it rolls, the pedal is the brake.
+    gas: number = 0
+    steer: number = 0
+    brake: bool = false
+}
+
+-- How a car goes
+
+pub struct CarMotion {
+    -- The middle of its weight.
+    @sent(nearest: 1 / 512, turn: 1 / 5000)
+    at: CFrame = CFrame()
+
+    @sent(nearest: 1 / 128)
+    speed: Vector3 = Vector3.zero
+
+    @sent(nearest: 1 / 256)
+    spin: Vector3 = Vector3.zero
+
+    -- How far its wheels are turned, in radians to the right; of tracks, the lever.
+    @sent(nearest: 1 / 4096)
+    steer: number = 0
+
+    -- Below 0 is backwards. While it changes, the seconds left.
+    gear: int = 1
+
+    @sent(nearest: 1 / 120)
+    change: number = 0
+
+    @sent(nearest: 4)
+    revs: number = 600
+
+    -- How steep the way has been, 1 for straight up: the gearbox goes by it.
+    @sent(nearest: 1 / 128)
+    climb: number = 0
+
+    -- How far the ground has pulled each tyre out of shape, forwards and to the right, and how far it has pushed the wheel
+    -- up, in metres. The right wheel of the first axle, the left one, the right one of the second.
+    @sent(nearest: 1 / 2048)
+    bent: [Vector3] = []
+
+    -- For how many steps it has stood still.
+    still: int = 0
+
+    -- Metres rolled, for the wheels that are drawn.
+    @sent(nearest: 1 / 64)
+    rolled: number = 0
+
+    -- What is left of the engine, from 0 to 1, whether anybody can hold the wheel, and the wheels that are gone, by
+    -- their numbers.
+    @sent(nearest: 1 / 128)
+    pull: number = 1
+
+    steers: bool = true
+    gone: [int] = []
+
+    -- How fast the loose thing goes that it last ran into, and for how many steps its driver's screen goes by that: what
+    -- the server gave the thing is seen there only a moment later.
+    @sent(nearest: 1 / 16)
+    shoved: Vector3 = Vector3.zero
+
+    shoves: int = 0
+
+    -- The right wheel of the first axle is 1, the left one 2, the right one of the second 3.
+    fn lose_wheel(self, wheel: int) {
+        if not self.gone.contains(wheel) {
+            self.gone.push(wheel)
+            self.still = 0
+        }
+    }
+
+    -- Whether two sides came to the same: closer than anybody sees, and no closer than places are rounded to be sent.
+    -- For `close` in a game's `Rules`.
+    fn close(self, other: CarMotion) -> bool {
+        (self.at.Position - other.at.Position).Magnitude < 0.04
+            and (self.speed - other.speed).Magnitude < 0.2
+            and (self.spin - other.spin).Magnitude < 0.03
+            and self.at.LookVector.Dot(other.at.LookVector) > 0.999998
+            and self.at.UpVector.Dot(other.at.UpVector) > 0.999998
+            and self.gear == other.gear
+            and math.abs(self.steer - other.steer) < 0.003
+            and self.steers == other.steers
+            and math.abs(self.pull - other.pull) < 0.01
+            and self.gone.len() == other.gone.len()
+    }
+
+    -- Where a wheel is, from the middle of the car's weight and in metres: for the model that is drawn. `nil` when it is
+    -- gone.
+    fn wheel(self, chassis: Chassis, wheel: int) -> CFrame? {
+        if self.gone.contains(wheel) {
+            return nil
+        }
+
+        let axle = chassis.axles[(wheel + 1) // 2]
+        let up = if wheel > self.bent.len() { chassis.sinks } else { math.clamp(self.bent[wheel].Z, 0, chassis.travel + 0.1) }
+        let turned = if axle.steers { -self.steer } else { 0 }
+        let rolls = -self.rolled / chassis.round % (2 * math.pi)
+        CFrame(mirrored(axle.at, wheel) - chassis.middle + Vector3(0, up, 0)) * CFrame.Angles(0, turned, 0) * CFrame.Angles(rolls, 0, 0)
+    }
+}
+
+fn mirrored(at: Vector3, wheel: int) -> Vector3 {
+    if wheel % 2 == 1 { at } else { Vector3(-at.X, at.Y, at.Z) }
+}
+
+-- What is under and around it
+
+-- What the ground does to a wheel: how far it pushes it up along the car's own up, where it holds it, and how its
+-- surface stands there. Then what it is made of, as shares of the load: how hard a tyre holds at most and when it
+-- slides, and how much it takes to roll.
+pub struct Foot {
+    high: number
+    at: Vector3
+    normal: Vector3
+    holds: number
+    slides: number
+    rolls: number
+}
+
+-- One place at which a car runs into something: where, which way out, and how deep it is in.
+pub struct CarTouch {
+    at: Vector3
+    normal: Vector3
+    deep: number
+
+    -- How fast the other goes there, and what it weighs. What weighs nothing gives no way.
+    goes: Vector3 = Vector3.zero
+    weight: number? = nil
+    part: BasePart? = nil
+
+    -- This side is told how it goes only later.
+    late: bool = false
+
+    -- What the step pushed the car with there, in newton seconds.
+    push: number = 0
+    rub: Vector3 = Vector3.zero
+}
+
+-- What a car asks of the world, in metres. `Land` answers from Roblox's own parts and terrain. A game whose ground is
+-- worked out from a rule answers itself.
+pub trait CarGround {
+    -- How much of what `CarMotion.at` counts in makes a metre.
+    fn metre(self) -> number
+
+    -- The ground under a wheel that hangs with its middle at `hangs`, or `nil` when it doesn't reach it. `ahead` is the
+    -- way it rolls.
+    fn under(self, chassis: Chassis, hangs: Vector3, up: Vector3, ahead: Vector3) -> Foot?
+
+    -- What a hull is in, added to `found`: its middle and its ways, and its size.
+    fn meets(self, hull: CFrame, size: Vector3, found: [CarTouch])
+
+    -- What the air and the water push with, in newtons, beside the air every car meets.
+    fn slows(self, _chassis: Chassis, _at: CFrame, _speed: Vector3) -> Vector3 {
+        Vector3.zero
+    }
+
+    -- A step ran into this, and pushed back.
+    fn struck(self, _touch: CarTouch) {}
+}
+
+-- Another car that is near enough to run into.
+pub struct CarOther {
+    frame: CFrame            -- of its hull, in metres
+    size: Vector3
+    middle: Vector3          -- of its weight
+    speed: Vector3
+    spin: Vector3
+    weight: number
+}
+
+-- A car as another one meets it. `metre` is its ground's.
+pub fn seen_as(chassis: Chassis, motion: CarMotion, metre: number = METRE) -> CarOther {
+    let at = motion.at.Rotation + motion.at.Position / metre
+
+    CarOther(
+        frame: at * CFrame(chassis.hull_at - chassis.middle),
+        size: chassis.hull,
+        middle: at.Position,
+        speed: motion.speed / metre,
+        spin: motion.spin,
+        weight: chassis.weight,
+    )
+}
+
+-- How fast a car's hull comes at somebody whose middle is at `place`, as `CarMotion.at` counts, or `nil` when it isn't that
+-- near. `room` is how many metres a person takes to each side. People don't slow a car: what happens to them is the game's.
+pub fn runs_over(chassis: Chassis, motion: CarMotion, place: Vector3, metre: number = METRE, room: number = 0.3) -> Vector3? {
+    let hull = motion.at.Rotation + motion.at.Position / metre
+    let there: Vector3 = (hull * CFrame(chassis.hull_at - chassis.middle)).PointToObjectSpace(place / metre)
+    let half = chassis.hull / 2
+
+    if math.abs(there.X) > half.X + room or math.abs(there.Z) > half.Z + room or math.abs(there.Y) > half.Y + 0.9 {
+        return nil
+    }
+
+    motion.speed + motion.spin.Cross(place - motion.at.Position)
+}
+
+-- The step
+
+-- One step of a car: its motor, springs and tyres, the air, and what it runs into. The same on the server and on every
+-- screen, from what `motion` and the pedals hold alone. `push` is what else drives it, in newtons: a jet, the wind.
+pub fn drive[G: CarGround](
+    motion: CarMotion,
+    chassis: Chassis,
+    pedals: Pedals,
+    ground: G,
+    others: [CarOther] = [],
+    push: Vector3 = Vector3.zero,
+) {
+    -- Nobody holds the wheel.
+    let pedals = if motion.steers { pedals } else { Pedals() }
+
+    let metre = ground.metre()
+
+    if rests(motion, pedals, others) and push == Vector3.zero and not moved(motion, chassis, ground, metre) {
+        return
+    }
+
+    while motion.bent.len() < chassis.axles.len() * 2 {
+        motion.bent.push(Vector3.zero)
+    }
+
+    motion.at = motion.at.Rotation + motion.at.Position / metre
+    motion.speed /= metre
+
+    -- A slow car asks what is around it once a step: until the next one its wheels stay on the same planes.
+    let fine = motion.speed.Magnitude * DT > chassis.round / 4
+    var feet = feet_of(motion, chassis, ground)
+    let hit = half(motion, chassis, pedals, ground, others, push, feet, true, true)
+    feet = if fine { feet_of(motion, chassis, ground) } else { still_on(motion, chassis, feet) }
+    let _ = half(motion, chassis, pedals, ground, others, push, feet, fine or hit, false)
+
+    motion.at = motion.at.Rotation + motion.at.Position * metre
+    motion.speed *= metre
+}
+
+-- A car that has stood still for a moment stays so until something moves it: nothing of it is worked out, or sent.
+fn rests(motion: CarMotion, pedals: Pedals, others: [CarOther]) -> bool {
+    let moves = motion.speed.Magnitude > 0.07 or motion.spin.Magnitude > 0.02 or pedals.gas != 0 or math.abs(motion.steer) > 0.001 or pedals.steer != 0
+    let pushed = others.find(|other| other.speed.Magnitude > 0.1) != nil
+
+    if moves or pushed {
+        motion.still = 0
+        return false
+    }
+
+    if motion.still >= RATE {
+        return true
+    }
+
+    motion.still += 1
+
+    if motion.still == RATE {
+        motion.speed = Vector3.zero
+        motion.spin = Vector3.zero
+    }
+
+    false
+}
+
+-- Whether something has come into a car that stands still: a crate that slides, a gate that shuts.
+fn moved[G: CarGround](motion: CarMotion, chassis: Chassis, ground: G, metre: number) -> bool {
+    let found: [CarTouch] = []
+    let at = motion.at.Rotation + motion.at.Position / metre
+    ground.meets(at * CFrame(chassis.hull_at - chassis.middle), chassis.hull, found)
+    let hit = found.find(|touch| touch.deep > 0.03 or touch.goes.Magnitude > 0.2) != nil
+
+    if hit {
+        motion.still = 0
+    }
+
+    hit
+}
+
+fn half[G: CarGround](motion: CarMotion, chassis: Chassis, pedals: Pedals, ground: G, others: [CarOther], push: Vector3, feet: [RivetWheel], looks: bool, first: bool) -> bool {
+    let swings = swings_of(chassis, motion.at)
+    let look = motion.at.LookVector
+    let along = motion.speed.Dot(look)
+    let gas = math.clamp(pedals.gas, -1, 1)
+    var holds = 0.0
+    var rolls = 0.0
+
+    for wheel in feet {
+        if let foot = wheel.foot {
+            holds = math.max(holds, foot.holds * chassis.grip)
+            rolls = math.max(rolls, foot.rolls)
+        }
+    }
+
+    steer(motion, chassis, math.clamp(pedals.steer, -1, 1), along, if holds > 0 { holds } else { 0.5 })
+
+    -- The pedal against the way it rolls is the brake, and a car that stands is held.
+    let (drives, drags, spins) = motor(chassis, motion, gas, along, rolls)
+    let against = gas * along < 0 and math.abs(along) > 0.3
+    let stands = gas == 0 and math.abs(along) < 0.4
+
+    let brakes = if pedals.brake or stands or motion.change > 0 and math.abs(along) < 0.4 {
+        1
+    } else if against {
+        math.abs(gas)
+    } else {
+        0
+    }
+
+    let held = brakes * chassis.brakes * chassis.weight * chassis.gravity + drags
+    let (force, turn) = tyres(chassis, motion, feet, if brakes > 0 { 0 } else { drives * motion.pull }, held)
+    let fast = motion.speed.Magnitude
+    let air = motion.speed * (-0.6 * chassis.air * fast) - motion.at.UpVector * (chassis.press * fast * fast)
+    let all = force + air + push + ground.slows(chassis, motion.at, motion.speed)
+    let gained = all / chassis.weight - Vector3(0, chassis.gravity, 0)
+
+    -- To gain speed the engine has to spin up too, unless the brakes hold the car against it.
+    let spins = if brakes > 0 { 0 } else { spins }
+    motion.speed += (gained - look * (gained.Dot(look) * spins / (chassis.weight + spins))) * DT
+    motion.spin += spun(swings, turn) * DT
+
+    let found: [CarTouch] = []
+    let hull = motion.at * CFrame(chassis.hull_at - chassis.middle)
+
+    if looks {
+        ground.meets(hull, chassis.hull, found)
+
+        -- What gives way is pushed once a step, or it would get in both halves what it has to take in one.
+        if first {
+            for other in others {
+                bump(chassis, hull, other, found)
+            }
+        } else {
+            found.retain(|touch| touch.weight == nil)
+        }
+    }
+
+    if first and motion.shoves > 0 {
+        motion.shoves -= 1
+    }
+
+    if found.len() > 0 {
+        for touch in found {
+            if touch.late and motion.shoves > 0 {
+                touch.goes = motion.shoved
+            }
+        }
+
+        untangle(chassis, motion, swings, found)
+
+        for touch in found {
+            if touch.push > 0 {
+                ground.struck(touch)
+
+                if touch.part != nil {
+                    motion.shoved = motion.speed + motion.spin.Cross(touch.at - motion.at.Position)
+                    motion.shoves = SHOVES
+                }
+            }
+        }
+    }
+
+    motion.rolled = (motion.rolled + along * DT) % 1000
+    let turned = motion.spin.Magnitude * DT
+    let to = motion.at.Position + motion.speed * DT
+    let at = if turned > UNSET { CFrame.fromAxisAngle(motion.spin.Unit, turned) * motion.at.Rotation } else { motion.at }
+
+    -- Square again, since each turn leaves it a hair skewed.
+    let ahead = at.LookVector.Unit
+    let right = ahead.Cross(at.UpVector).Unit
+    motion.at = CFrame.fromMatrix(to, right, right.Cross(ahead))
+    found.len() > 0
+}
+
+-- The three ways that a car turns about, each as long as the root of how easily it does.
+struct RivetSwings {
+    right: Vector3
+    up: Vector3
+    look: Vector3
+}
+
+fn swings_of(chassis: Chassis, at: CFrame) -> RivetSwings {
+    let light = chassis.light()
+    RivetSwings(right: at.RightVector * math.sqrt(light.X), up: at.UpVector * math.sqrt(light.Y), look: at.LookVector * math.sqrt(light.Z))
+}
+
+-- What a turning push does to the spin, in radians a second, each second.
+fn spun(swings: RivetSwings, turn: Vector3) -> Vector3 {
+    swings.right * swings.right.Dot(turn) + swings.up * swings.up.Dot(turn) + swings.look * swings.look.Dot(turn)
+}
+
+-- How far the wheels turn: as far as they go when slow, and at speed what the tyres hold.
+fn steer(motion: CarMotion, chassis: Chassis, wish: number, along: number, holds: number) {
+    match chassis.turning {
+        Wheels(most, fast) => {
+            var base = 0.0
+
+            for axle in chassis.axles {
+                base = math.max(base, math.abs(axle.at.Z) * 2)
+            }
+
+            -- Backwards the axle that steers comes last, and less of it swings the car round.
+            let holds = if along < 0 { holds * 0.5 } else { holds }
+            let pulls = holds * (chassis.gravity + chassis.press * along * along / chassis.weight)
+            let most = math.min(math.rad(most), math.atan(base * pulls / math.max(along * along, 1)))
+            let to = wish * most
+            let rate = math.rad(fast) * DT * if math.abs(to) < math.abs(motion.steer) { 1.6 } else { 1 }
+            motion.steer += math.clamp(to - motion.steer, -rate, rate)
+        }
+        Tracks(_) => motion.steer += math.clamp(wish - motion.steer, -4 * DT, 4 * DT)
+    }
+}
+
+-- Springs and tyres. A tyre is a spring too, along the ground: the ground pulls it out of shape until it holds, and
+-- rolling lets it go again. So a slide begins softly, and a braked car on a slope stands still for good, held by bent
+-- tyres.
+
+struct RivetWheel {
+    hangs: Vector3
+    ahead: Vector3
+    foot: Foot?
+
+    -- What presses it to the ground, and what drives it.
+    load: number = 0
+    drives: bool = false
+}
+
+fn feet_of[G: CarGround](motion: CarMotion, chassis: Chassis, ground: G) -> [RivetWheel] {
+    let found: [RivetWheel] = []
+    let look = motion.at.LookVector
+    let right = motion.at.RightVector
+    let up = motion.at.UpVector
+    let c = math.cos(motion.steer)
+    let s = math.sin(motion.steer)
+
+    let turned = match chassis.turning {
+        Wheels(_, _) => look * c + right * s
+        Tracks(_) => look
+    }
+
+    for axle in chassis.axles {
+        let ahead = if axle.steers { turned } else { look }
+
+        for side in 1..2 {
+            let wheel = found.len() + 1
+            let hangs = motion.at * (mirrored(axle.at, side) - chassis.middle)
+            let found_foot = if motion.gone.contains(wheel) { nil } else { ground.under(chassis, hangs, up, ahead) }
+            found.push(RivetWheel(hangs: hangs, ahead: ahead, foot: found_foot, drives: axle.drives))
+        }
+    }
+
+    found
+}
+
+-- The same wheels a moment later, each on the plane where it stood.
+fn still_on(motion: CarMotion, chassis: Chassis, feet: [RivetWheel]) -> [RivetWheel] {
+    let up = motion.at.UpVector
+
+    for (i, wheel) in feet.enumerate() {
+        let foot = wheel.foot ?? continue
+        let hangs = motion.at * (mirrored(chassis.axles[(i + 1) // 2].at, i) - chassis.middle)
+        let goes = hangs - wheel.hangs
+        let high = foot.high - goes.Dot(foot.normal) / math.max(up.Dot(foot.normal), 0.3)
+        wheel.hangs = hangs
+
+        wheel.foot = if high < 0 {
+            nil
+        } else {
+            Foot(high: high, at: foot.at + goes + up * (high - foot.high), normal: foot.normal, holds: foot.holds, slides: foot.slides, rolls: foot.rolls)
+        }
+    }
+
+    feet
+}
+
+-- The whole push and turning push on the car, in newtons and newton metres. `push` drives it, `held` slows its wheels.
+fn tyres(chassis: Chassis, motion: CarMotion, feet: [RivetWheel], push: number, held: number) -> (Vector3, Vector3) {
+    let middle = motion.at.Position
+    let up = motion.at.UpVector
+    let share = chassis.weight / feet.len()
+    let swing = math.sqrt(chassis.gravity / chassis.sinks)
+    var all = 0.0
+    var driven_by = 0.0
+
+    for (i, wheel) in feet.enumerate() {
+        if wheel.foot == nil {
+            motion.bent[i] = Vector3.zero
+        }
+
+        let foot = wheel.foot ?? continue
+
+        -- The spring, and what keeps it from swinging: more on the way back than on the way in.
+        let speed = motion.speed + motion.spin.Cross(foot.at - middle)
+        let closes = math.clamp(-speed.Dot(foot.normal) / math.max(up.Dot(foot.normal), 0.3), -4, 4)
+        let damped = if closes > 0 { chassis.damped * 0.7 } else { chassis.damped * 1.3 }
+        var load = share * swing * (swing * foot.high + 2 * damped * closes)
+
+        if foot.high > chassis.travel {
+            load += share * swing * swing * BUMP * (foot.high - chassis.travel)
+        }
+
+        wheel.load = math.max(load, 0)
+        all += wheel.load
+        driven_by += if wheel.drives { wheel.load } else { 0 }
+    }
+
+    let look = motion.at.LookVector
+    let way = math.clamp(motion.speed.Dot(look) / 3, -1, 1)
+    let (tracks, lever) = levers(chassis, motion)
+    var force = Vector3.zero
+    var turn = Vector3.zero
+
+    for (i, wheel) in feet.enumerate() {
+        let foot = wheel.foot ?? continue
+        let load = wheel.load
+
+        if load <= 0 {
+            motion.bent[i] = Vector3(0, 0, foot.high)
+            continue
+        }
+
+        let arm = foot.at - middle
+        let speed = motion.speed + motion.spin.Cross(arm)
+        let ahead = (wheel.ahead - foot.normal * wheel.ahead.Dot(foot.normal)).Unit
+        let aside = ahead.Cross(foot.normal)
+        let along = speed.Dot(ahead)
+        let across = speed.Dot(aside)
+        let most = foot.holds * chassis.grip
+        let less = 1 - LEADS * math.max(-math.sign(chassis.axles[(i + 1) // 2].at.Z) * way, 0)
+        let bent = motion.bent[i]
+        let stiff = STIFF * load
+        let eases = load / chassis.gravity * math.sqrt(STIFF * chassis.gravity)
+
+        -- Along: brakes, engine and soft ground hold the wheel, with no more than they have.
+        let hold = if tracks and lever != 0 { foot.rolls * load } else { math.min(held * load / all + foot.rolls * load, most * load * 1.5) }
+        let far = bent.X + along * DT
+        let slowed = math.clamp(-stiff * far - eases * along, -hold, hold)
+        let bent_along = math.clamp(far, -hold / stiff, hold / stiff)
+
+        -- Across: rolling lets go of what the last metres bent.
+        let scrubs = if tracks { math.lerp(1, SCRUBS, math.min(math.abs(motion.steer), 1)) } else { 1 }
+        let limit = most * scrubs * 1.4 / STIFF
+        let bent_across = math.clamp((bent.Y + across * DT) / (1 + math.abs(along) / ROLLS_OFF * DT), -limit, limit)
+        let aside_most = most * scrubs * load
+        let pulled = math.clamp(-stiff * bent_across - eases * across / (1 + math.abs(along) * 2), -aside_most * 1.4, aside_most * 1.4)
+        motion.bent[i] = Vector3(bent_along, bent_across, foot.high)
+
+        -- Both share one grip, and a tyre that asks for more slides.
+        let side = if i % 2 == 1 { -1 } else { 1 }
+        let grip = most * less * load
+
+        -- The motor gets what sideways leaves of the grip, so that full pedal in a bend doesn't spin the car round.
+        let left = math.sqrt(math.max(grip * grip - pulled * pulled, grip * grip * 0.1))
+        let pushed = if wheel.drives { math.clamp(push * load / math.max(driven_by, 1), -left, left) } else { 0 }
+        let driven = pushed + slowed + lever * side * load / all
+        let asked = math.sqrt(driven * driven + pulled * pulled)
+        let over = asked / grip
+        let grips = if over > 1 { math.lerp(1, foot.slides / foot.holds, math.min((over - 1) * 2, 1)) * grip / asked } else { 1 }
+        let pull = foot.normal * load + (ahead * driven + aside * pulled) * grips
+        force += pull
+        turn += arm.Cross(pull)
+    }
+
+    (force, turn)
+}
+
+-- What the two tracks push against each other with, in newtons, so that the hull turns as fast as the lever says.
+fn levers(chassis: Chassis, motion: CarMotion) -> (bool, number) {
+    match chassis.turning {
+        Tracks(fast) => {
+            if math.abs(motion.steer) < 0.01 {
+                return (true, 0)
+            }
+
+            let turns = -motion.spin.Dot(motion.at.UpVector)
+            let wants = motion.steer * math.rad(fast)
+            let apart = math.abs(chassis.axles[1].at.X)
+            (true, (wants - turns) / chassis.light().Y / 0.1 / apart * motion.pull)
+        }
+        Wheels(_, _) => (false, 0)
+    }
+}
+
+-- The engine and its gearbox, which changes by itself. Between them is a fluid flywheel: it slips, so the car creeps off
+-- without a clutch and never stalls.
+
+let IDLE = 600
+let SLIPS = 1100             -- turns the engine gains on the wheels with the pedal down, at a stand
+let LOW = 900                -- turns under which second gives way to first
+let CHANGES_IN = 0.45
+let STEEP = 0.18             -- what the way has to take for first gear, as a share of the weight
+
+-- What the wheels push with, forwards, and how much the engine holds them back, in newtons; and how many kilograms its
+-- own spinning is worth, which a low gear makes many. `soft` is what the ground takes to roll on, as a share of the
+-- weight.
+fn motor(chassis: Chassis, motion: CarMotion, pedal: number, speed: number, soft: number) -> (number, number, number) {
+    match chassis.motor {
+        Straight(pull, power) => {
+            motion.gear = if speed < -0.3 or pedal < 0 and speed < 0.3 { -1 } else { 1 }
+            motion.revs = math.min(math.abs(speed), 9999)
+            let most = math.min(pull, power / math.max(math.abs(speed), 0.1))
+            (pedal * most * if pedal < 0 { 0.5 } else { 1 }, if pedal == 0 { pull * 0.06 } else { 0 }, 0)
+        }
+        Geared(box) => engine(chassis, box, motion, pedal, speed, soft)
+    }
+}
+
+-- What the engine turns with, in newton metres, at so many turns a minute.
+fn turning(box: Gearbox, revs: number) -> number {
+    let most = box.power / (box.fast * math.pi / 30)
+    let late = math.max(revs - box.strong, 0) / (box.fast - box.strong)
+    let early = math.max(box.strong - revs, 0) / box.strong
+
+    -- Past its best it falls away, and nothing is left a tenth beyond.
+    let over = math.clamp((revs / box.fast - 1) * 10, 0, 1)
+    (box.pull - (box.pull - most) * late * late - box.pull * 0.5 * early * early) * (1 - over)
+}
+
+fn turns_at(chassis: Chassis, box: Gearbox, gear: int, speed: number) -> number {
+    math.abs(speed) / chassis.round * box.gears[math.abs(gear)] * 30 / math.pi
+}
+
+-- What the wheels push with in a gear, in newtons, once the car isn't gaining speed.
+fn pushes(chassis: Chassis, box: Gearbox, gear: int, speed: number) -> number {
+    turning(box, math.max(turns_at(chassis, box, gear, speed), box.strong)) * box.gears[gear] * box.spare / chassis.round
+}
+
+fn engine(chassis: Chassis, box: Gearbox, motion: CarMotion, pedal: number, speed: number, soft: number) -> (number, number, number) {
+    let way = math.sign(motion.gear)
+    let pedal = pedal * way
+    let pressed = math.clamp(pedal, 0, 1)
+    let turns = turns_at(chassis, box, motion.gear, speed)
+    let to = math.max(turns, IDLE + pressed * SLIPS)
+
+    -- It takes the engine a moment to gain turns, and to lose them.
+    motion.revs += math.clamp(to - motion.revs, -4500 * DT, 6000 * DT)
+    let steep = if math.abs(speed) > 1 { motion.speed.Unit.Y } else { motion.at.LookVector.Y * way }
+    motion.climb = math.lerp(motion.climb, steep, math.min(DT / 0.6, 1))
+
+    if motion.change > 0 {
+        motion.change = math.max(motion.change - DT, 0)
+        return (0, 0, 0)
+    }
+
+    if pedal < -0.05 and math.abs(speed) < 0.6 {
+        shift(motion, if way > 0 { -2 } else { 2 })
+        return (0, 0, 0)
+    }
+
+    change_gear(chassis, box, motion, pressed, speed, turns, motion.climb + soft)
+    let ratio = box.gears[math.abs(motion.gear)] / chassis.round
+    let push = pressed * turning(box, math.max(turns, motion.revs)) * ratio * box.spare
+    let holds = (1 - pressed) * box.pull * 0.22 * math.min(turns / box.fast, 1.2) * ratio
+    (push * way, holds, box.heft * ratio * ratio)
+}
+
+fn shift(motion: CarMotion, gear: int) {
+    motion.gear = gear
+    motion.change = CHANGES_IN
+}
+
+fn change_gear(chassis: Chassis, box: Gearbox, motion: CarMotion, pressed: number, speed: number, turns: number, takes: number) {
+    let gear = math.abs(motion.gear)
+    let way = math.sign(motion.gear)
+    let most = if way > 0 { box.gears.len() } else { math.min(3, box.gears.len()) }
+    let down_at = math.lerp(0.28, 0.46, pressed) * box.fast
+    let up_at = math.lerp(0.5, 0.94, pressed) * box.fast
+
+    if gear < most and turns > up_at {
+        -- Only if the next gear still pulls after what the change costs, or it would be back at once.
+        let after = math.max(math.abs(speed) - math.max(takes, 0) * chassis.gravity * CHANGES_IN, 0)
+        let pulls = pushes(chassis, box, gear + 1, after) * math.max(pressed, 0.3)
+
+        if turns_at(chassis, box, gear + 1, after) > (if gear == 1 { LOW } else { down_at }) and pulls > chassis.weight * chassis.gravity * (takes + 0.01) {
+            shift(motion, (gear + 1) * way)
+        }
+
+        return
+    }
+
+    if gear > 2 and turns < down_at or gear == 2 and turns < LOW and pressed > 0.5 and takes > STEEP {
+        shift(motion, (gear - 1) * way)
+    }
+}
+
+-- What the hull runs into
+
+fn bump(chassis: Chassis, hull: CFrame, other: CarOther, found: [CarTouch]) {
+    let first = found.len() + 1
+    meet_box(hull, chassis.hull, other.frame, other.size, found)
+
+    for i in first..found.len() {
+        let touch = found[i]
+        touch.weight = other.weight
+        touch.goes = other.speed + other.spin.Cross(touch.at - other.middle)
+    }
+}
+
+-- How far a box goes from its middle, along a way.
+fn reach(sides: [Vector3], half: Vector3, way: Vector3) -> number {
+    half.X * math.abs(sides[1].Dot(way)) + half.Y * math.abs(sides[2].Dot(way)) + half.Z * math.abs(sides[3].Dot(way))
+}
+
+-- What a hull meets of a box: the shallowest way out of it, at the corners of each that are in the other. For a game's
+-- own `CarGround`, in metres.
+pub fn meet_box(hull: CFrame, hull_size: Vector3, frame: CFrame, size: Vector3, found: [CarTouch]) {
+    let half = hull_size / 2
+    let other = size / 2
+    let apart = hull.Position - frame.Position
+    let a = [hull.RightVector, hull.UpVector, hull.LookVector]
+    let b = [frame.RightVector, frame.UpVector, frame.LookVector]
+    var normal = Vector3.zero
+    var least = math.huge
+
+    for way in [a[1], a[3], b[1], b[3], b[2]] {
+        let gap = apart.Dot(way)
+        let deep = reach(a, half, way) + reach(b, other, way) - math.abs(gap)
+
+        if deep <= 0 {
+            return
+        }
+
+        if deep < least {
+            least = deep
+            normal = if gap < 0 { -way } else { way }
+        }
+    }
+
+    var any = false
+
+    for (from, to, size, room) in [(hull, frame, half, other), (frame, hull, other, half)] {
+        for x in [-1, 1] {
+            for y in [-1, 1] {
+                for z in [-1, 1] {
+                    let point = from * (size * Vector3(x, y, z))
+                    let there: Vector3 = to.PointToObjectSpace(point)
+                    let inside = there.Abs() - room
+
+                    if inside.X < 0.05 and inside.Y < 0.05 and inside.Z < 0.05 {
+                        any = true
+                        found.push(CarTouch(at: point, normal: normal, deep: least))
+                    }
+                }
+            }
+        }
+    }
+
+    if not any {
+        let there: Vector3 = frame.PointToObjectSpace(hull.Position)
+
+        let nearest = frame * Vector3(
+            math.clamp(there.X, -other.X, other.X),
+            math.clamp(there.Y, -other.Y, other.Y),
+            math.clamp(there.Z, -other.Z, other.Z),
+        )
+
+        found.push(CarTouch(at: nearest, normal: normal, deep: least))
+    }
+}
+
+fn kick(chassis: Chassis, motion: CarMotion, swings: RivetSwings, arm: Vector3, by: Vector3) {
+    motion.speed += by / chassis.weight
+    motion.spin += spun(swings, arm.Cross(by))
+}
+
+-- How hard it is to move the car at a place, in a direction, in kilograms.
+fn heft(chassis: Chassis, swings: RivetSwings, arm: Vector3, way: Vector3) -> number {
+    1 / (1 / chassis.weight + spun(swings, arm.Cross(way)).Cross(arm).Dot(way))
+}
+
+-- Each touch pushes at its place until nothing goes farther in.
+fn untangle(chassis: Chassis, motion: CarMotion, swings: RivetSwings, found: [CarTouch]) {
+    let middle = motion.at.Position
+    let hefts: [number] = []
+
+    for touch in found {
+        let arm = touch.at - middle
+        hefts.push(heft(chassis, swings, arm, touch.normal))
+
+        -- What isn't fixed gives way by its weight: together they go on as one would that weighs as much as both.
+        if let weight = touch.weight {
+            let mine = motion.speed + motion.spin.Cross(arm)
+            let share = weight / (weight + chassis.weight)
+
+            -- What stands loose and is already in the hull has to come out by itself.
+            let leaves = if touch.part == nil { 0 } else { math.clamp((touch.deep - 0.01) * 12, 0, 4) }
+            touch.goes = mine.Lerp(touch.goes, share) + touch.normal * (leaves * share)
+        }
+    }
+
+    for _ in 1..ROUNDS {
+        for (i, touch) in found.enumerate() {
+            let arm = touch.at - middle
+            let speed = motion.speed + motion.spin.Cross(arm) - touch.goes
+            let into = speed.Dot(touch.normal)
+            let before = touch.push
+            touch.push = math.max(before - into * hefts[i], 0)
+            kick(chassis, motion, swings, arm, touch.normal * (touch.push - before))
+
+            let slides = speed - touch.normal * into
+            let way = if slides.Magnitude > 1e-6 { slides.Unit } else { Vector3.zero }
+            let along = math.min(heft(chassis, swings, arm, way), hefts[i] * 0.5)
+            var rub = touch.rub - slides * along
+            let most = RUBS * touch.push
+
+            if rub.Magnitude > most {
+                rub = if most > 0 { rub.Unit * most } else { Vector3.zero }
+            }
+
+            kick(chassis, motion, swings, arm, rub - touch.rub)
+            touch.rub = rub
+        }
+    }
+
+    -- Out of what it is in, a part of the way each time. What is lighter than the car moves out of its way instead.
+    var out = Vector3.zero
+
+    for touch in found {
+        let share = if let weight = touch.weight { weight / (weight + chassis.weight) } else { 1 }
+        let by = math.clamp((touch.deep - 0.01) * 0.2, 0, 0.1) * share - out.Dot(touch.normal)
+
+        if by > 0 {
+            out += touch.normal * by
+        }
+    }
+
+    motion.at += out
+}
+
+-- Roblox's world
+
+-- How a tyre holds on a material: at most, once it slides, and what it takes to roll. The usual table's for roads.
+fn cover(material: Enum.Material) -> (number, number, number) {
+    match material {
+        Asphalt | Concrete | Pavement | Brick | Cobblestone => (0.85, 0.75, 0.013)
+        Grass | LeafyGrass | Ground | Snow => (0.55, 0.45, 0.06)
+        Mud => (0.35, 0.3, 0.13)
+        Sand | Sandstone | Salt => (0.5, 0.45, 0.1)
+        Ice | Glacier => (0.12, 0.09, 0.01)
+        Rock | Slate | Basalt | Limestone | Pebble => (0.6, 0.55, 0.02)
+        _ => (0.8, 0.7, 0.015)
+    }
+}
+
+-- What a loose thing weighs against a push at one place of it: less than the whole of it, when the push turns it too.
+fn gives_way(part: BasePart, place: Vector3, way: Vector3) -> number {
+    let arm = place - part.AssemblyCenterOfMass
+    let turns = part.TorqueToAngularAcceleration(arm.Cross(way))
+    1 / (1 / part.AssemblyMass + turns.Cross(arm).Dot(way))
+}
+
+-- What the car has run into, when that moves.
+fn feel_loose(touch: CarTouch, part: BasePart, place: Vector3) {
+    if not part.Anchored {
+        touch.weight = gives_way(part, place, touch.normal) * MASS
+        touch.part = part
+    }
+
+    touch.goes = part.GetVelocityAtPosition(place) / METRE
+}
+
+fn push_loose(touch: CarTouch, part: BasePart) {
+    let (movable, _) = part.CanSetNetworkOwnership()
+
+    if movable and part.GetNetworkOwner() != nil {
+        part.SetNetworkOwner()
+    }
+
+    part.ApplyImpulseAtPosition((touch.normal * touch.push + touch.rub) * (-METRE / MASS), touch.at * METRE)
+}
+
+-- The world as Roblox has it: every part, wedge, mesh and terrain in the folders a game names. What stands loose in them
+-- is pushed on the server, by its own weight. Nothing a car is drawn with belongs in them, and nobody's character.
+pub struct Land: CarGround {
+    wheels: RaycastParams
+    hulls: RaycastParams
+
+    -- How a material holds a tyre: at most, once it slides, and what it takes to roll, as shares of the load.
+    cover: fn(Enum.Material) -> (number, number, number)
+    server: bool
+
+    -- What stands loose is Roblox's: how it goes isn't the car's to put back.
+    feels: fn(CarTouch, BasePart, Vector3)
+    pushes: fn(CarTouch, BasePart)
+
+    fn of(world: [Instance], holds: (fn(Enum.Material) -> (number, number, number))? = nil) -> Land {
+        let wheels = RaycastParams.new()
+        wheels.FilterType = .Include
+        wheels.FilterDescendantsInstances = world
+        wheels.RespectCanCollide = true
+
+        -- A box that grows to its whole size on the spot: what it meets first is what it is in, and how much it had grown
+        -- says how deep.
+        let hulls = RaycastParams.new()
+        hulls.FilterType = .Include
+        hulls.FilterDescendantsInstances = world
+        hulls.RespectCanCollide = true
+        hulls.SizeGradient = 1 / CORE - 1
+        Land(wheels: wheels, hulls: hulls, cover: holds ?? cover, server: RunService.IsServer(), feels: feel_loose, pushes: push_loose)
+    }
+
+    fn metre(self) -> number {
+        METRE
+    }
+
+    -- A ball as big as the wheel, let down from as high as the wheel can be pushed and a wheel more. It rolls over a kerb
+    -- and over a gap between two parts as a wheel does.
+    fn under(self, chassis: Chassis, hangs: Vector3, up: Vector3, ahead: Vector3) -> Foot? {
+        let round = chassis.round * METRE
+        let room = (chassis.travel + chassis.round) * METRE
+        let from = hangs * METRE + up * room
+        var hit = workspace.Spherecast(from, round, up * -room, self.wheels) ?? return nil
+        var high = room - hit.Distance
+        let off = hit.Position - from
+
+        -- Beside a wheel that is narrower than the ball: what is under its middle counts.
+        if math.abs(off.Dot(ahead.Cross(up))) > chassis.wide * METRE {
+            hit = workspace.Raycast(from, up * -(room + round), self.wheels) ?? return nil
+            high = room + round - hit.Distance
+        }
+
+        let (holds, slides, rolls) = self.cover(hit.Material)
+        Foot(high: high / METRE, at: hit.Position / METRE, normal: hit.Normal, holds: holds, slides: slides, rolls: rolls)
+    }
+
+    fn meets(self, hull: CFrame, size: Vector3, found: [CarTouch]) {
+        let at = hull.Rotation + hull.Position * METRE
+        let hit = workspace.Blockcast(at, size * METRE * CORE, LOOK, self.hulls) ?? return
+
+        -- From where it touched as it grew to the same place on the whole hull.
+        let grown = math.lerp(CORE, 1, math.min(hit.Distance / -LOOK.Y, 1))
+        let corner: Vector3 = at.PointToObjectSpace(hit.Position)
+        let place = at * (corner / grown)
+        let part = hit.Instance
+        let touch = CarTouch(at: place / METRE, normal: hit.Normal, deep: (hit.Position - place).Dot(hit.Normal) / METRE)
+
+        touch.late = not self.server
+        self.feels(touch, part, place)
+        found.push(touch)
+    }
+
+    -- Loose things are the server's to move.
+    fn struck(self, touch: CarTouch) {
+        let part = touch.part ?? return
+
+        if not self.server {
+            return
+        }
+
+        self.pushes(touch, part)
+    }
+}
