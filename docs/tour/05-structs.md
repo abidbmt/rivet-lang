@@ -527,6 +527,7 @@ $ rivet run tour/main.rivet
 2 and 3
 12
 0
+50
 2
 13
 13 coins
