@@ -402,11 +402,51 @@ test("a swing on a gamepad") {
 ```
 
 ```text
-main.rivet:12:16: error[input]: no action the server hears is bound to `.ButtonX`
+main.rivet:12:16: error[input]: no action is bound to `.ButtonX`
   12 |     press(ana, .ButtonX)
      |                ^^^^^^^^
-    help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run
+    help: a test presses what the game's `input struct`s name in `@keys(...)`
 ```
+
+The keys of a `client input struct` are pressed the same way. Ana's own client runs in the test, and what it sends the server for a key has arrived by the test's next line. `press` goes down and up at once, so what a client reads each frame with `GetState()` takes a `hold`:
+
+```rivet,new
+client input struct Keys {
+    @keys(.R, .ButtonX, touch: "Reload")
+    reload: bool
+
+    @keys(.LeftShift, .ButtonL3, touch: "Run")
+    run: bool
+}
+
+var reloads = 0
+
+server remote fn reload(player: Player) {
+    reloads += 1
+}
+
+client {
+    on Keys.reload.Pressed {
+        -- Nobody reloads while they run.
+        if not Keys.run.GetState() {
+            reload()
+        }
+    }
+}
+
+test("a runner can't reload") {
+    let ana = await join("Ana")
+    hold(ana, .LeftShift)
+    press(ana, .R)
+    expect(reloads == 0)
+
+    release(ana, .LeftShift)
+    press(ana, .R)
+    expect(reloads == 1)
+}
+```
+
+Such a test runs on the stand-in server with `--roblox` too, since a Luau execution task has no client.
 
 ## Aiming
 

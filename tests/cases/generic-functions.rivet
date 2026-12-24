@@ -1,0 +1,54 @@
+-- A function value teaches a generic function the type it gives back, from its body or from where
+-- the call goes.
+struct Box[A] {
+    items: [A]
+}
+
+fn turned[N, A](box: Box[N], f: fn(N) -> A) -> Box[A] {
+    Box(items: box.items.map(f))
+}
+
+fn half(n: int) -> string {
+    "{n / 2}"
+}
+
+fn take(box: Box[string]) {
+    print("{box.items.len()}")
+}
+
+let ints = Box(items: [1, 2])
+let a = turned(ints, half)
+let b = turned(ints, |n| half(n))
+let c: Box[string] = turned(ints, |n| half(n))
+take(turned(ints, |n| half(n)))
+take(turned(ints, |n| "{n}"))
+let d = turned(ints, |n| n + 1)
+
+enum Shape {
+    Round(int)
+    Flat
+}
+
+fn first_of[N, A](items: [N], f: (fn(N) -> A)? = nil) -> A? {
+    if let f = f { f(items[1]) } else { nil }
+}
+
+let e: Box[Shape] = turned(ints, |n| .Round(n))
+let g: number? = first_of([1, 2], |n| n)
+
+let h = first_of(["a"], |s| {
+    if s == "a" {
+        return 4
+    }
+
+    5
+})
+
+let j: number = h ?? 0
+
+fn both[T](x: T) -> Box[T] {
+    turned(Box(items: [x]), |y| y)
+}
+
+print("{a.items} {b.items} {c.items} {d.items} {both(3).items}")
+print("{g ?? 0} {j} {e.items.len()}")

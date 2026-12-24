@@ -1,1 +1,1 @@
-print("The depot: `rivet test` runs its courses")
+Players.CharacterAutoLoads = false

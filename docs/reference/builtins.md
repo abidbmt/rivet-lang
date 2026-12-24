@@ -48,6 +48,78 @@ assert(ok: bool, why?: string)
     Stops here unless `ok` is true, with `why` if given: for what must hold while the game runs.
 ```
 
+### `join`
+
+```text
+await join(name: string, at?: Vector3, loading?: number, locale?: string) -> Player
+
+    In a `test`: a player joins, and their own client runs. `at:` is where their character stands, `loading:` the seconds they load for first, and `locale:` their Roblox's language. The same name joins again as the same player, so a save loads back.
+```
+
+### `leave`
+
+```text
+await leave(player: Player)
+
+    In a `test`: the player leaves, and the test goes on once their saves are written.
+```
+
+### `press`
+
+```text
+press(player: Player, key: .ButtonR2 or "Swing", at?: Vector3 or BasePart)
+
+    In a `test`: the player presses and lets go of a key or button, or a touch button by its text. It moves each action of the game's `input struct`s bound to it, a `client input struct`'s too. `at:` is where a press of an `Aim` aims.
+```
+
+### `hold`
+
+```text
+hold(player: Player, key: .ButtonR2 or "Swing", at?: Vector3 or BasePart)
+
+    In a `test`: as `press`, without letting go: `release` does.
+```
+
+### `release`
+
+```text
+release(player: Player, key: .ButtonR2 or "Swing")
+
+    In a `test`: the player lets go of what they `hold`.
+```
+
+### `tilt`
+
+```text
+tilt(player: Player, stick: .Thumbstick1 or .ButtonR2, to: Vector2 or number)
+
+    In a `test`: the player moves a stick, or a trigger with a number from 0 to 1, and it stays there.
+```
+
+### `pose`
+
+```text
+pose(player: Player, part: .Head, .LeftHand or .RightHand, to: CFrame)
+
+    In a `test`: the player's head or hand is there in the world, as their headset would say.
+```
+
+### `last`
+
+```text
+a_client_remote.last(player: Player) -> T?
+
+    In a `test`: the value a client remote that sends one value last sent that player, or `nil`: `say.last(ana)`.
+```
+
+### `crash`
+
+```text
+crash(after_writes?: int)
+
+    In a `test`: the server's saves stop at once, as if Roblox lost the server, or just after its next so many writes to a data store.
+```
+
 ### `time`
 
 ```text
@@ -70,6 +142,19 @@ int.parse(text: string) -> int?
 number.parse(text: string) -> number?
 
     The number the text writes, or nil.
+```
+
+## Rivet's types
+
+### `Aim`
+
+```text
+struct Aim {
+    at: Vector3
+    part: BasePart?
+}
+
+    Where a player aims, as the press of an `input struct`'s `Aim` says it: `on Throwing.throw.Pressed |player, aim|`. `at` is the point, and `part` what is there, or nil.
 ```
 
 ## Names every file has

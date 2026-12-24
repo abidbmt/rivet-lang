@@ -283,11 +283,11 @@ test("many things go in messages that may be lost, each short enough for one") {
     var most = 0
     var told = 0
 
-    r.server.newest = |player, packet, near, own| {
+    r.server.newest = |player, packet| {
         most = math.max(most, packet.rows.len())
         told += packet.rows.len()
-        expect(packet.rows.len() == near.len())
-        send(player, packet, near, own)
+        expect(packet.rows.len() == packet.near.len())
+        send(player, packet)
     }
 
     for _ in 1..60 {
