@@ -38,7 +38,7 @@ MISTAKES = [
     ('gone things stay','        for id in packet.gone {','        for id in [0][1..0] {'),
     ('leave does nothing','        self.by_player.remove(player)\n','' ),
     ('newest makes things','if not makes or not row.near {','if not row.near {'),
-    ('kept() not wound','            wind(thing.kept_part, self.clock, tick)\n\n            if own','            if own'),
+    ('kept() not wound','            wind(thing.kept_part, self.clock, tick)\n',''),
     ('hands of one who left','            wear(thing.hands, thing.presses, self.layout, nil, at.tick)\n',''),
     ('age of a press ignored','math.min(sample.pressed[i], tick), tick)','tick, tick)'),
     ('clock never jumps','if math.abs(margin) > FAR {','if false {'),
@@ -53,7 +53,9 @@ MISTAKES = [
     ('error in a step stops the rest','            spawn {\n                while next <= all.len() {\n                    next += 1\n                    self.step_one(all[next - 1])\n                }\n            }','            next += 1\n            self.step_one(all[next - 1])'),
     ('presses kept on add','                    press.heard = sample.presses[i]','                    press.heard = press.heard'),
     ('clock never slowed','by = if self.least > 4 { 4 - self.least } else { 0 }','by = 0'),
-    ('server place now','if self.server and not mine { self.view }','if false { self.view }'),
+    ('server place now','} else if self.server and me.id != of.id {','} else if false {'),
+    ('told between two steps, it goes back','or track.newest and track.tick < tick {','{'),
+    ('others as they are now','        while i > 1 and track.ticks[i] > tick {','        while false {'),
 ]
 
 
@@ -78,7 +80,7 @@ def failed(game, network, library):
             return ['no end']
     said = ran.stdout + ran.stderr
     if not re.search(r'\d+ tests?:', said):
-        sys.exit(f'{game} does not build:\n{said[:600]}')
+        sys.exit(f'{game} does not build:\n{said[-900:]}')
     if game == 'stops':
         # Each of its tests must fail, and the third say that the other two things went on.
         return [line for line in STOPS if line not in said]

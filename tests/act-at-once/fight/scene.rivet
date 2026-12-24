@@ -119,7 +119,7 @@ fn follow(eyes: Eyes, screen: Watched) {
 
     screen.read = |tick| {
         eyes.mine = tick
-        eyes.others = screen.view
+        eyes.others = math.floor(screen.shown)
         let part = eyes.there[eyes.name] ?? return
         let step = tick - part.base
 
@@ -382,7 +382,7 @@ pub fn lag_of(player: Player) -> int {
         settle()
     }
 
-    arena.at.tick - (arena.viewer_of(player)?.now?.view ?? arena.at.tick)
+    math.ceil(arena.at.tick - (arena.viewer_of(player)?.now?.view ?? arena.at.tick))
 }
 
 -- What a screen showed of somebody, held against the server's word on the same step: how many
