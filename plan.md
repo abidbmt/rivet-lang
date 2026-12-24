@@ -89,16 +89,16 @@ What the study of 24 December says about it:
 
 ## Ready to play
 
-In grey boxes: the numbers hold, and nobody but Claude has played them. The owner says what is good.
+In grey boxes: the numbers hold. The owner plays them one by one since the evening of 24 December, and says what is good.
 
 | What | Where it stands on 24 December |
 |---|---|
 | The farm | Final for a first fight. One corner is finished in its art |
 | The road | One armoured car, with programs in the free seats |
-| The crypt | Swords, the rush of 40, loot that stays |
+| The crypt | Swords, the rush of 40, loot that stays. **Played:** enemies shoved the player and slid behind their back, no sound cues, weak models and animations. Mending the movement comes first, then fighters, place and sound |
 | The depot | 1,200 units, up to the server's limit |
 | The first evening | 38 against 100, programs in every free seat. A hundred evenings played by programs held together |
-| Beside the slices | Two cars that touch at 700 km/h, and an F-16 |
+| Beside the slices | Two cars that touch at 700 km/h, and an F-16. **The race, played:** the right direction, not fun to drive yet. Sliding has to be how one takes a corner, and nothing unseen may hold the car. It is built anew, with a look and a sound |
 
 ## The language
 
@@ -172,15 +172,12 @@ The compiler's core takes one thread at a time, in this order:
 
 | # | What | Where |
 |---|---|---|
-| 1 | Say once, at a field, how a value is sent | how fine is on main (`@sent(nearest: 1 / 256)`), the rest in pull request 461 |
-| 2 | What was tested is sure (`mate != nil and mate.plan == .Advance`), one word for one case (`near.doing is .Down`), and `any`, `all`, `count`, `first`, `last`, `least` | designed. Of all that made strangers stumble in our games, these came up most |
-| 3 | As fast as by hand: copying and comparing written out for each type, a thing packed once for all players, native code where the time goes | begins. Hard limit 2 is broken until then, see below |
-| 4 | One step for both sides: the server's own names inside `if at.server`, a value worked out once for both sides, a `Player` in a client's copy | the last on `claude/project-thread-3gxck5` |
-| 5 | Screens as fast as hand-written Luau, if the gap is still there | pull request 258 |
-| 6 | A `Vector3` written with one buffer call, 2.4 times faster | `claude/project-thread-nng388` |
-| 7 | Lists used again each step, if a game's step shows it | `wip/step-lists` |
-| 8 | Models by name, each with its limit and license | the tool is being built, the form waits for its turn here |
-| 9 | Methods with a type of their own, a remote as a value, and asking whether a struct can be stored | not started |
+| 1 | As fast as by hand: native code where the time goes, without running over Luau's limit | pull request 559. Copying written out for each type and rows packed once for all are on main |
+| 2 | One step for both sides: the server's own names inside `if at.server`, a value worked out once for both sides, a `Player` in a client's copy | the last on `claude/project-thread-3gxck5` |
+| 3 | Screens as fast as hand-written Luau, if the gap is still there | pull request 258 |
+| 4 | A `Vector3` written with one buffer call, 2.4 times faster | `claude/project-thread-nng388` |
+| 5 | Lists used again each step, if a game's step shows it | `wip/step-lists` |
+| 6 | Methods with a type of their own, a remote as a value, and asking whether a struct can be stored | not started |
 
 The rest:
 
@@ -199,7 +196,7 @@ The rest:
 
 - On the owner's PC other players are drawn at most 0.7 pixels off their true path, with 0.2 hitches a second (the bars: 1.5 and 0.5). No phone has run it, and no real player's line.
 - A fight's step for 20 fighters takes 0.4 to 0.7 ms on a real server. With 140 it is 5 to 9 ms, by how fast the server is: Roblox's differ by up to 1.7 times. The aim is 6.
-- **Hard limit 2 is broken.** With the sending to every player in it, a step of the evening takes 23 ms, and 7.7 when an expert writes it. The farm takes 18.3 against 10, the road 7.4 against 2.4, the depot 5.1 against 3.1, the crypt 1.3 against 0.9. An evening with 38 real players doesn't fit until number 3 of the compiler's list is done. With programs in the seats it does.
+- **Hard limit 2 is close, not yet held.** With the sending to every player in it, a step takes this long beside one an expert writes, in ms on the same real server: road 2.7 against 2.4, crypt 1.0 against 0.9, depot 4.0 against 3.5, farm 5.4 to 7.2 against 4.3 to 5.3. The evening with 38 players takes 5 to 13 ms, by how fast the server is, and fits. In the morning of 24 December it took 23.
 - A server commands 1,200 units, and that is its limit: 95 of 100 steps take up to 6.8 ms, in a bar of 8.
 - **No weak phone has run anything yet.** Grass, soldiers and far shapes are the risk.
 - **Nobody can stop a machine that aims.** At 200 ms it won 183 of 200 fights in the farm, and a person's program 109. Every other lie we tried gains nothing any more, or little.

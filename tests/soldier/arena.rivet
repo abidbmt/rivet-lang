@@ -2,18 +2,18 @@ use rivet.act.{Rules, host, screen_of}
 use rivet.bullet.{Round, shot}
 use rivet.rifle.{handle}
 use rivet.walk.{lie, walk}
-use field.{field}
+use field.{Field, field, my_field}
 use hits.{fly}
 use soldier.{Hands, Kept, Near, Now, Own, Soldier, Sound, limits, numbers}
 
 -- One step of a soldier, 60 times a second: on the server, and on their own player's machine.
-fn step(man: Soldier, at: Now) {
+fn step(field: Field, man: Soldier, at: Now) {
     let near = man.near
     let own = man.own()
     let limits = limits(near, own.tired)
 
     if at.server {
-        fly(man, at)
+        fly(field, man, at)
     }
 
     match near.doing {
@@ -33,13 +33,13 @@ fn step(man: Soldier, at: Now) {
     }
 }
 
-fn rules() -> Rules[Near, Own, Kept, Hands, Sound] {
+fn rules(field: Field) -> Rules[Near, Own, Kept, Hands, Sound] {
     Rules(
         near: Near(),
         own: Own(),
         kept: Kept(),
         hands: Hands(),
-        step: step,
+        step: |man, at| step(field, man, at),
         place: |man| CFrame(man.near.body.at),
     )
 }
@@ -47,10 +47,10 @@ fn rules() -> Rules[Near, Own, Kept, Hands, Sound] {
 -- What each screen shows of what it hears.
 pub client let heard: [fn(Sound)] = []
 
-pub client let screen = screen_of(rules(), Players.LocalPlayer!, |sound| {
+pub client let screen = screen_of(rules(my_field), Players.LocalPlayer!, |sound| {
     for hear in heard {
         hear(sound)
     }
 })
 
-pub let arena = host(rules())
+pub let arena = host(rules(field))

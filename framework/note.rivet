@@ -1,6 +1,8 @@
 -- A line of text on a player's screen for 4 seconds: `tell(player, text)`, `tell.all(text)` for everyone, and
 -- `note`, the client's line now, a `Rich`.
 
+use rivet.seen.{seen_for}
+
 pub client var note: Rich = ""
 client var notes = 0
 
@@ -8,10 +10,9 @@ pub client remote fn tell(text: Rich) {
     note = text
     notes += 1
     let this_note = notes
+    await seen_for(4)
 
-    after(4) {
-        if notes == this_note {
-            note = ""
-        }
+    if notes == this_note {
+        note = ""
     }
 }

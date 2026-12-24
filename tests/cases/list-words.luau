@@ -185,30 +185,30 @@ end
 
 print(rivet_text_string(_21))
 local _22
-local it____: {any}? = near(men, 1)
+local it___4: {any}? = near(men, 1)
 
-if it____ ~= nil then
-	_22 = it____.name
+if it___4 ~= nil then
+	_22 = it___4.name
 else
 	_22 = nil
 end
 
 print(rivet_text_string(_22))
 local _23
-local it_____: {any}? = near(men, 9)
+local it___5: {any}? = near(men, 9)
 
-if it_____ ~= nil then
-	_23 = it_____.name
+if it___5 ~= nil then
+	_23 = it___5.name
 else
 	_23 = nil
 end
 
 print(rivet_text_string(_23))
 local _24
-local it______: {any}? = near(none, 9)
+local it___6: {any}? = near(none, 9)
 
-if it______ ~= nil then
-	_24 = it______.name
+if it___6 ~= nil then
+	_24 = it___6.name
 else
 	_24 = nil
 end
@@ -226,10 +226,10 @@ for _, _28 in men do
 	end
 end
 
-local it_______: {any}? = _26
+local it___7: {any}? = _26
 
-if it_______ ~= nil then
-	_25 = it_______.name
+if it___7 ~= nil then
+	_25 = it___7.name
 else
 	_25 = nil
 end
@@ -247,10 +247,10 @@ for _, man: {any} in men do
 	end
 end
 
-local it________: {any}? = _31
+local it___8: {any}? = _31
 
-if it________ ~= nil then
-	_30 = it________.name
+if it___8 ~= nil then
+	_30 = it___8.name
 else
 	_30 = nil
 end
@@ -270,10 +270,10 @@ for _, man: {any} in men do
 	end
 end
 
-local it_________: {any}? = _35
+local it___9: {any}? = _35
 
-if it_________ ~= nil then
-	_34 = it_________.name
+if it___9 ~= nil then
+	_34 = it___9.name
 else
 	_34 = nil
 end
@@ -291,10 +291,10 @@ for _, man: {any} in men do
 	end
 end
 
-local it__________: {any}? = _39
+local it___10: {any}? = _39
 
-if it__________ ~= nil then
-	_38 = it__________.name
+if it___10 ~= nil then
+	_38 = it___10.name
 else
 	_38 = nil
 end
@@ -447,10 +447,10 @@ for _, man: {any} in men do
 	end
 end
 
-local it____________: {any}? = _59
+local it___12: {any}? = _59
 
-if it____________ ~= nil then
-	_58 = it____________.name
+if it___12 ~= nil then
+	_58 = it___12.name
 else
 	_58 = nil
 end
@@ -470,10 +470,10 @@ for _, man: {any} in men do
 	end
 end
 
-local it_____________: {any}? = _63
+local it___13: {any}? = _63
 
-if it_____________ ~= nil then
-	_62 = it_____________.name
+if it___13 ~= nil then
+	_62 = it___13.name
 else
 	_62 = nil
 end
@@ -491,10 +491,10 @@ for _, man: {any} in men do
 	end
 end
 
-local it______________: {any}? = _67
+local it___14: {any}? = _67
 
-if it______________ ~= nil then
-	_66 = it______________.name
+if it___14 ~= nil then
+	_66 = it___14.name
 else
 	_66 = nil
 end
@@ -521,20 +521,20 @@ print(rivet_text_string(_66))
 end
 
 local _72
-local it_______________: {any}? = plain(men, 2)
+local it___15: {any}? = plain(men, 2)
 
-if it_______________ ~= nil then
-	_72 = it_______________.name
+if it___15 ~= nil then
+	_72 = it___15.name
 else
 	_72 = nil
 end
 
 print(rivet_text_string(_72))
 local _73
-local it________________: {any}? = plain(men, 9)
+local it___16: {any}? = plain(men, 9)
 
-if it________________ ~= nil then
-	_73 = it________________.name
+if it___16 ~= nil then
+	_73 = it___16.name
 else
 	_73 = nil
 end

@@ -1,0 +1,68 @@
+-- `copy()` copies one level: a write through a copy that changes the first one too warns.
+struct Body {
+    lean: number = 0
+    arms: [int] = [1, 2]
+
+    fn rest(self) {
+        self.lean = 0
+    }
+
+    fn sum(self) -> number {
+        self.lean + self.arms.len()
+    }
+}
+
+struct Man {
+    body: Body
+    spare: Body?
+    names: [string: int] = [:]
+}
+
+let near = Man(body: Body(), spare: Body())
+
+let one = near.copy()
+one.body.lean = 2
+one.body.lean = 3 -- said once
+one.names["a"] = 1
+print("{near.body.lean} {near.names.len()}")
+
+-- Its own body, and the arms are still both's.
+let two = near.copy()
+two.body = near.body.copy()
+two.body.lean = 5
+two.body.arms.push(3)
+print("{near.body.lean} {near.body.arms.len()}")
+
+-- A method that writes to its struct, one that only reads it, and a part that may be nil.
+let three = near.copy()
+print(three.body.sum())
+three.body.rest()
+three.spare!.lean = 4
+
+if near.body.lean == 0 {
+    three.names.clear()
+}
+
+print("{near.body.lean} {near.names.len()} {near.spare!.lean}")
+
+-- A part given another value is its own, with all in it.
+let four = near.copy()
+four.body = Body(arms: near.body.arms.copy())
+four.body.lean = 9
+four.body.arms.push(4)
+four.names = ["b": 2]
+four.names["c"] = 3
+print("{near.body.lean} {near.body.arms.len()} {near.names.len()}")
+
+-- Where both are meant to change, the first one's name says so.
+let five = near.copy()
+near.body.lean = 7
+print(five.body.lean)
+
+fn drawn(near: Man) -> Man {
+    let near = near.copy()
+    near.body.lean = 1
+    near
+}
+
+print(drawn(near).body.lean)

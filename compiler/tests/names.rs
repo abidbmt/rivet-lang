@@ -100,8 +100,14 @@ fn every_name_of_the_framework_is_free_for_a_game() {
             if kind[0] == "pub" {
                 gives.entry(part).or_default().push(name);
             }
+            // A store knows a saved struct by its name, so a game can't have
+            // one of the same: the framework's says that it is Rivet's.
+            if kind.contains(&"saved") {
+                assert!(name.starts_with("Rivet"), "call it `Rivet{name}`");
+                continue;
+            }
             // What Roblox knows by its name alone.
-            if ["remote", "synced", "input", "asset", "saved", "tag"]
+            if ["remote", "synced", "input", "asset", "tag"]
                 .iter()
                 .any(|k| kind.contains(k))
             {

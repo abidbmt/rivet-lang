@@ -1,0 +1,4 @@
+copies.rivet:18:1: warning: `b.tags` is still the one `a` holds, since `copy()` copies one level, so this changes both
+  18 | b.tags.push("shared")
+     | ^^^^^^
+    help: `b.tags = b.tags.copy()` on a line before; where both are meant to change, write to `a.tags`

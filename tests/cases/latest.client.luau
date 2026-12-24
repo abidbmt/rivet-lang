@@ -55,7 +55,7 @@ do
 	end
 end
 
-local function show_score(score: {any})
+@native local function show_score(score: {any})
 	rivet_logs:Output("{Players.LocalPlayer!.Name} sees wave {score.wave}", { ["Players.LocalPlayer!.Name"] = (Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Name, ["score.wave"] = score.wave })
 end
 
@@ -66,7 +66,7 @@ end), true)
 remote_show_score.OnClientEvent:Connect(remote_show_score_heard)
 remote_show_score_sure.OnClientEvent:Connect(remote_show_score_heard)
 
-local function show_names(names_: {any})
+@native local function show_names(names_: {any})
 	rivet_logs:Output("{Players.LocalPlayer!.Name} sees {names.len()} names", { ["Players.LocalPlayer!.Name"] = (Players.LocalPlayer or error("`Players.LocalPlayer` is nil")).Name, ["names.len()"] = #names_ })
 end
 

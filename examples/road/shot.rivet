@@ -178,10 +178,6 @@ fn car_now(number: int) -> Car {
     car
 }
 
-client remote fn leave_it() {
-    give_it_up()
-}
-
 fn put(number: int, x: number, z: number, yaw: number) {
     let (mover, car) = numbered(number)!
     let there = placed(ground, car.model, x, z, yaw)
@@ -223,10 +219,10 @@ test("who jumped out of a burning car comes back to its next one, and the driver
     expect(car_now(number).able.drive == 0 and not car_now(number).lost)
 
     -- Not the gunner's to say while Ana drives.
-    leave_it(ben)
+    give_it_up(ben)
     await task.wait(0.5)
     expect(not car_now(number).lost)
-    leave_it(ana)
+    give_it_up(ana)
     await task.wait(0.5)
     expect(car_now(number).lost)
 }

@@ -112,7 +112,27 @@ print(spawnRing(8, { radius = 20 }))
 print(spawnRing(8, { label = "stars" }))
 ```
 
-A default is worked out at each call, so a default `[]` is a new list every time.
+A default is worked out at each call, so a default `[]` is a new list every time. It can read a `let` whose value is written out, of this file or of another it names with `use`, so a number that several files share is written once:
+
+```rivet
+let RADIUS = 10
+
+fn ring_at(place: string, radius: number = RADIUS * 2) -> string {
+    "{place}: {radius}"
+}
+
+print(ring_at("the gate"))
+```
+
+```luau,beside
+local RADIUS = 10
+
+local function ringAt(place: string, radius: number?): string
+	return `{place}: {if radius == nil then RADIUS * 2 else radius}`
+end
+
+print(ringAt("the gate"))
+```
 
 ## Any number of values
 
@@ -314,6 +334,7 @@ true
 ring: 8 at 10
 ring: 8 at 20
 stars: 8 at 10
+the gate: 20
 9
 0
 7

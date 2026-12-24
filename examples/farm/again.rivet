@@ -1,5 +1,7 @@
 use rivet.act.{RATE}
 use rivet.bullet.{Round, fly, shot}
+use rivet.hands.{flash}
+use rivet.sound.{play}
 use rivet.rifle.{Hold, eye_frame, gun_at}
 use rivet.spring.{eased}
 use rivet.window.{fit, room}
@@ -13,6 +15,7 @@ use others.{gun_of, act_out, draw_one, draw_only}
 use shapes.{shapes}
 use shown.{hand}
 use soldier.{Near, Noise, Side, Soldier, fallen}
+use sounds.{SOUNDS}
 use told.{line, silent}
 use view.{away}
 use worn.{model_of}
@@ -731,13 +734,11 @@ client fn hear_again(me: int, was: SceneView, now: SceneView) {
                 if heard.tick > before and heard.tick <= after {
                     act_out(heard.what)
 
-                    if let hand = hand {
-                        hand.sheet.play(hand.sheet.one_of("shot", 6), 1, at: from, carries: 400, speed: 0.7, near: 8)
+                    play(SOUNDS.shot.near, from, speed: 0.7, by: of)
 
-                        if of != me {
-                            if let gun = gun_of(of) {
-                                hand.flash_at(gun * CFrame(numbers.man.gun.muzzle))
-                            }
+                    if of != me {
+                        if let gun = gun_of(of) {
+                            let _ = flash(gun * CFrame(numbers.man.gun.muzzle), |from, to| my_field.sees(from, to))
                         }
                     }
                 }

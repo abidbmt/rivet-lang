@@ -1,0 +1,10 @@
+use body.{reach, Arm}
+use numbers.{NAME}
+
+struct Named {
+    name: string = "{NAME}!"
+    arm: Arm = Arm()
+}
+
+let one = Named()
+print("{one.name} {one.arm.long} {one.arm.word} {one.arm.asked()} {reach()}")

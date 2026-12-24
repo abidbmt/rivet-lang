@@ -45,6 +45,8 @@ client fn told() -> ScreenGui {
 client {
     let gui = await Players.LocalPlayer!.PlayerGui ?? return
 
+    -- Upright, a phone's touch buttons would cover the gun's sight.
+    gui.ScreenOrientation = .LandscapeSensor
     told().Parent = gui
 
     spawn {
