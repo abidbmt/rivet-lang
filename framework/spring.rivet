@@ -88,7 +88,7 @@ pub struct Glide {
 
     fn now(self, when: Moment = Moment.now()) -> number {
         let (a, b, _, _) = kept(self.answer, self.damping, math.max(when - self.since, 0))
-        math.lerp(self.to, self.from, a) + self.speed * b
+        self.to + (self.from - self.to) * a + self.speed * b
     }
 
     fn speed_now(self, when: Moment = Moment.now()) -> number {
