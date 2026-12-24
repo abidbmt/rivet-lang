@@ -194,6 +194,12 @@ test("each lesson of the farm is asked when there is time for it, and done, in a
             return
         }
 
+        -- The first words stay until the player walks.
+        hold(back, .W)
+        await task.wait(0.5)
+        release(back, .W)
+        await task.wait(6)
+
         let order = Lesson.cases.copy()
         luck.Shuffle(order)
 
