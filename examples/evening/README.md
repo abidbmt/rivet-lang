@@ -63,6 +63,8 @@ The clock on the wall says 19:00 when it begins and 20:30 when it ends. It ends 
 
 - **A leader calls out** what he does and what he sees, and only his own squad hears it, within 60 metres.
 - **Pouches fill** at the camp, behind the truck and at every place that is held, a magazine every three seconds, while there is nobody to shoot at.
+- **The first words** say who one is and what comes next, with the seconds until the squad leaves. They stay until the picture is smooth, the squad has left and the player has walked.
+- **In the camp** a shot at one of ours does no harm, and whoever fired it is told so. Out in the valley it does.
 - **The officer's program** sends all squads but one, and every ten minutes the one that waited changes with another. It goes to the front itself.
 
 A hundred evenings, each played by programs alone, in fast time:
@@ -87,6 +89,8 @@ A rifleman's ninety minutes, on average: 55 fighting, 22 waiting, 9 walking, 1 r
 | [officer.rivet](officer.rivet), [squads.rivet](squads.rivet) | What programs do as the officer, as a leader, and behind one |
 | [evening.rivet](evening.rivet) | The evening as it is played, and what a player may ask of it |
 | [care.rivet](care.rivet) | What becomes of somebody who is hit, and what others may do for them |
+| [first.rivet](first.rivet), [begun.rivet](begun.rivet) | The first words of a life, and the tests of the first minute |
+| [known.rivet](known.rivet) | Which enemies a player's machine is told of: none behind a house |
 | [carers.rivet](carers.rivet) | What programs do for them, and when the truck drives |
 | [truck.rivet](truck.rivet), [evening_clock.rivet](evening_clock.rivet) | Who sits on the truck, where it stops, and in fast time where it is, which follows from when it left |
 | [wheels.rivet](wheels.rivet), [truck_seen.rivet](truck_seen.rivet) | The truck as it drives: its numbers, the program at the wheel, the player's keys, and what a screen draws |
