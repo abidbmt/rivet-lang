@@ -172,7 +172,7 @@ Rivet is private, and nothing in it is stable until its owner says it goes publi
 - **You want it on your computer.** [Get started](start.md): install it, make a game, see it in Studio.
 - **You are building something specific.** The [guides](guides/README.md) take one job each: players, remotes, saving, screens, input, tests.
 - **You need one answer.** Search, at the top of the list of pages, by Rivet's word, by Luau's (`RemoteEvent`, `task.wait`) or by an error's text. The [reference](reference/README.md) has every form, command and file, and [Errors explained](errors.md) what the common errors mean.
-- **You have been here before.** [What changed](changed.md) has every change to how Rivet looks, before and after, newest first.
+- **You want to see what the language has.** [What Rivet has today](today.md) shows every form in a few lines each, with where it is taught. [What changed](changed.md) has every change to how Rivet looks, before and after, newest first.
 - **You want it to read well.** [The style guide](style.md) says how good Rivet is written.
 
 ## The pages
@@ -197,7 +197,9 @@ Rivet is private, and nothing in it is stable until its owner says it goes publi
 14. [Tests](tour/14-tests.md)
 15. [A whole game](tour/15-a-whole-game.md)
 
-**[Guides](guides/README.md)**: [players](guides/players.md), [remotes](guides/remotes.md), [state every client sees](guides/synced.md), [saving](guides/saving.md), [screens](guides/screens.md), [text for players](guides/text.md), [input](guides/input.md), [animations and sounds](guides/assets.md), [tags and attributes](guides/tags.md), [lifetimes and cleanup](guides/lifetimes.md), [many things at once](guides/entities.md), [testing](guides/testing.md), [packages and Luau](guides/packages.md), [shipping](guides/shipping.md).
+**[Guides](guides/README.md)**: [players](guides/players.md), [remotes](guides/remotes.md), [state every client sees](guides/synced.md), [saving](guides/saving.md), [screens](guides/screens.md), [text for players](guides/text.md), [input](guides/input.md), [animations and sounds](guides/assets.md), [tags and attributes](guides/tags.md), [areas and hits](guides/areas.md), [lifetimes and cleanup](guides/lifetimes.md), [many things at once](guides/entities.md), [testing](guides/testing.md), [packages and Luau](guides/packages.md), [shipping](guides/shipping.md).
+
+**[What Rivet has today](today.md)** and **[What changed](changed.md)**.
 
 **[Reference](reference/README.md)**: [every form](../language.md), [every command](reference/commands.md), [a game's files](reference/project.md).
 

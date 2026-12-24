@@ -39,6 +39,9 @@ Rivet compiles to Luau and runs on Roblox's own engine, so everything you know a
 | `counts[k] = (counts[k] or 0) + 1` | `counts[k] += 1`: a missing entry starts at 0 |
 | `list[i] = list[i] + x`, `list[i] += x` | `list[i] += x`, which stops past either end |
 | `local x, y = tile.x, tile.y` | `let Tile(x, y) = tile` |
+| `event:Wait()` | `on event until owner { ... }` for one of Roblox's events; `await scored` waits for a game's own ([events of your own](tour/11-events.md#events-of-your-own)) |
+| `require(script.Parent.Shop)`, a `ModuleScript`'s table | `use shop.{buy}`, and `pub` before what other files may use ([files](tour/13-files.md)) |
+| `_G.round`, a `BindableEvent` between scripts | `pub var round`, `pub event fn scored(player: Player)` ([events of your own](tour/11-events.md#events-of-your-own)) |
 | `setmetatable(t, { __add = add })` | `fn +(self, other: Money) -> Money` inside the struct |
 | `assert(ok, "why")` | `assert(ok, "why")`, or `assert(ok)`, which names the check |
 | `player.Presence == Enum.PlayerPresence.Connected`, waited for on `GetPropertyChangedSignal("Presence")` | `on Players.entered \|player\|`, and `Players.playing()` for who can play now |
@@ -517,6 +520,183 @@ test("a newcomer joins the smaller side") {
 
 `rivet test` runs it off Roblox, with no Studio and nothing to install. Tests can wait without waiting and play players. [Testing](guides/testing.md).
 
+## Debounce
+
+A `Touched` fires many times for one step onto a pad, so Luau code keeps a debounce. `entered` runs once for each time a player comes in, so there is nothing to hold back.
+
+```luau,beside
+local Players = game:GetService("Players")
+local pad = workspace:WaitForChild("Pad") :: BasePart
+local busy: { [Player]: boolean } = {}
+
+pad.Touched:Connect(function(part)
+	local character = part:FindFirstAncestorOfClass("Model")
+	local player = if character then Players:GetPlayerFromCharacter(character) else nil
+
+	if player == nil or busy[player] then
+		return
+	end
+
+	busy[player] = true
+	print(`{player.Name} is on the pad`)
+	task.wait(1)
+	busy[player] = nil
+end)
+```
+
+```rivet,new
+let pad = Part(Name: "Pad", Size: Vector3(12, 1, 12), Anchored: true, Parent: workspace)
+
+on pad.entered |player| {
+    print("{player.Name} is on the pad")
+}
+```
+
+[Areas and hits](guides/areas.md).
+
+## A cooldown
+
+A cooldown is a `Moment` in a `player struct`: when the player may do it again. Nothing has to be emptied when they leave, and their own screen can read it as `Caster.mine.ready`.
+
+```luau,beside
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local castRemote = Instance.new("RemoteEvent")
+castRemote.Name = "Cast"
+castRemote.Parent = ReplicatedStorage
+
+local COOLDOWN = 2
+local readyAt: { [Player]: number } = {}
+
+castRemote.OnServerEvent:Connect(function(player)
+	local now = workspace:GetServerTimeNow()
+
+	if now < (readyAt[player] or 0) then
+		return
+	end
+
+	readyAt[player] = now + COOLDOWN
+	print(`{player.Name} casts`)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	readyAt[player] = nil
+end)
+```
+
+```rivet,new
+let COOLDOWN = 2
+
+player struct Caster {
+    ready: Moment = Moment.now()
+}
+
+@limit(per_second: 4)
+server remote fn cast(player: Player) {
+    let caster = Caster.of(player) ?? return
+    let now = Moment.now()
+
+    if now < caster.ready {
+        return
+    }
+
+    caster.ready = now + COOLDOWN
+    print("{player.Name} casts")
+}
+```
+
+[Players](guides/players.md).
+
+## TweenService
+
+Roblox's own, called as any service. The goal is a map from each property's name to where it ends.
+
+```luau,beside
+local TweenService = game:GetService("TweenService")
+
+local function open(door: Part)
+	local goal = { Position = door.Position + Vector3.new(0, 10, 0) }
+	local tween = TweenService:Create(door, TweenInfo.new(1, Enum.EasingStyle.Quad), goal)
+
+	tween.Completed:Once(function()
+		print("open")
+	end)
+
+	tween:Play()
+end
+```
+
+```rivet,new
+fn open(door: Part) {
+    let goal = ["Position": door.Position + Vector3(0, 10, 0)]
+    let tween = TweenService.Create(door, TweenInfo.new(1, .Quad), goal) ?? return
+
+    on tween.Completed until door {
+        print("open")
+    }
+
+    tween.Play()
+}
+```
+
+## Respawn, teleport and kill
+
+A character's life is one of Rivet's events: `on Players.spawned` runs for each new body, and its `life` ends at the death. The rest is Roblox's own.
+
+```luau,beside
+local Players = game:GetService("Players")
+Players.RespawnTime = 3
+
+local function sendTo(player: Player, spot: CFrame)
+	local character = player.Character
+
+	if character ~= nil then
+		character:PivotTo(spot)
+	end
+end
+
+local function kill(player: Player)
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+
+	if humanoid ~= nil then
+		humanoid.Health = 0
+	end
+end
+
+local function newBody(player: Player)
+	player:LoadCharacterAsync()
+end
+```
+
+```rivet,new
+Players.RespawnTime = 3
+
+fn send_to(player: Player, spot: CFrame) {
+    player.Character?.PivotTo(spot)
+}
+
+fn kill(player: Player) {
+    let body = player.Character ?? return
+    body.Humanoid.Health = 0
+}
+
+fn new_body(player: Player) {
+    await player.LoadCharacterAsync()
+}
+
+on Players.spawned |player, _, life| {
+    print("{player.Name} is back")
+
+    on life.ended {
+        print("{player.Name} is down")
+    }
+}
+```
+
+[A character's life](guides/lifetimes.md#a-characters-life).
+
 ## The toolchain
 
 | Luau | Rivet |
@@ -537,7 +717,7 @@ test("a newcomer joins the smaller side") {
 - **Metatables.** Structs, with methods, cover classes; enums cover tagged tables.
 - **A `nil` anywhere.** Only where a type says `?`.
 - **Truthiness.** `if`, `and`, `or` and `not` take a `bool`, so `0` and `""` don't surprise anyone.
-- **Varargs and several return values.** A function takes named values and gives back one, which may be a tuple.
+- **A bare `...` and several return values.** A function's extra values are a typed list, `prices: int...`, and what it gives back is one value, which may be a tuple.
 
 ## Luau from Rivet
 
