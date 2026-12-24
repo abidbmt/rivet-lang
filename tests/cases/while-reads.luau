@@ -1,11 +1,4 @@
---!nocheck
---!nolint
---!optimize 2
--- Written by Rivet from while-reads.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
-	error(`no place {i} in a list of {#list}`, 2)
-end
-
+-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 @native local function Walk_next(self: {any})
 	if self.row == 0 then
 		local self_shelves: {any} = self.shelves
@@ -54,4 +47,3 @@ for t = 2, 3 do
 end
 
 print(sum)
-return nil

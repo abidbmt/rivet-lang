@@ -1,11 +1,4 @@
---!nocheck
---!nolint
---!optimize 2
--- Written by Rivet from roblox-tuples.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_whole(f: string, ...): never
-	error(`{f} of an infinity or NaN, which no int can hold`, 2)
-end
-
+-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local model = Instance.new("Model")
 model.Name = "m"
 
@@ -26,4 +19,3 @@ print(_2 + rx + rz)
 local box = {model:GetBoundingBox()}
 local where: CFrame, _ = box[1], box[2]
 print(where.Position.Y)
-return nil

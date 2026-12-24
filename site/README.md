@@ -19,7 +19,7 @@ node site/check.js    # after build.sh: every link between pages lands, every sa
 
 ## A game's page
 
-Each finished game has `games/<game>.md`. `cargo test --test site` compiles every game, cuts the lines each `beside` names out of its Rivet and the Luau Rivet writes for them (through the line map), applies each `slip` and checks it fails to compile, and writes it all to `pages.json`, which must match: `RIVET_ACCEPT=1 cargo test --test site` writes it again. So a change to the compiler that changes what a page shows changes `pages.json` in the same pull request.
+Each finished game has `games/<game>.md`. `cargo test --test site` compiles every game, cuts the lines each `beside` names out of its Rivet and the Luau Rivet writes for them (through the line map), applies each `slip` and checks it fails to compile, and makes `pages.json` of it, which `site/build.sh` keeps in `site/build/`. A line or a slip's text that the game no longer has fails the test.
 
 ~~~md
 # Game 7: The keep

@@ -1,7 +1,4 @@
---!nocheck
---!nolint
---!optimize 2
--- Written by Rivet from tree-by-hand.rivet at -O1. Edit the Rivet file, not this one.
+-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local function dummy_by_hand(home: vector)
 	local model = Instance.new("Model")
 	model.Name = "Dummy"
@@ -81,4 +78,3 @@ lamp(stand)
 card(stand)
 tag_by_hand(dummy_by_hand(Vector3.new(0, 3, 0)))
 tag_by_hand(dummy(Vector3.new(5, 3, 0)))
-return nil
