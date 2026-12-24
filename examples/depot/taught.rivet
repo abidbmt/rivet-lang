@@ -1,0 +1,113 @@
+use rivet.goals.{Ask, RivetGoals, goals, teach}
+use controls.{Hand, picked}
+use shown.{my_side, shown}
+
+-- What the depot teaches: to pick your men, to send them, and to have them fight on the way.
+
+pub enum Lesson {
+    Pick
+    Send
+    Fight
+}
+
+pub text Taught in English {
+    Pick => "Drag over your men"
+    Send => "Send them"
+    Fight => "Fight on the way"
+}
+
+pub let lessons = goals(Lesson.cases, |lesson| "{lesson}")
+
+-- Whoever of the other side is shown is seen by somebody.
+client fn sees_the_others() -> bool {
+    for (_, unit) in shown {
+        if unit.side != my_side {
+            return true
+        }
+    }
+
+    false
+}
+
+client fn ask(lesson: Lesson) -> Ask[Lesson] {
+    match lesson {
+        Pick => Ask(
+            text: Taught.Pick,
+            key: Hand.pick,
+            needed: || picked.len() == 0,
+            done: || picked.len() > 0,
+        )
+        Send => Ask(text: Taught.Send, key: Hand.send, needed: || picked.len() > 0)
+        Fight => Ask(
+            text: Taught.Fight,
+            key: Hand.fight,
+            needed: || picked.len() > 0 and sees_the_others(),
+            after: .Send,
+        )
+    }
+}
+
+client {
+    teach(Lesson.cases, ask, high: 0.72)
+}
+
+------------------------------------------------------------------------
+-- A player who does each
+------------------------------------------------------------------------
+
+test fn comes_to(player: Player, lesson: Lesson) {
+    var waits = 0
+
+    while not RivetGoals.of(player)!.came.has("{lesson}") and waits < 400 {
+        await task.wait(0.1)
+        waits += 1
+    }
+
+    expect(waits < 400)
+    await task.wait(3.5)
+}
+
+test fn learn(player: Player, lesson: Lesson) {
+    match lesson {
+        Pick => {
+            await comes_to(player, lesson)
+            press(player, .G)
+        }
+        Send => {
+            press(player, .G)
+            await comes_to(player, lesson)
+            press(player, .MouseRightButton)
+        }
+        Fight => {
+            press(player, .G)
+
+            if not lessons.knows(player, .Send) {
+                await learn(player, .Send)
+            }
+
+            await comes_to(player, lesson)
+            press(player, .F)
+        }
+    }
+
+    await task.wait(0.5)
+}
+
+test("a commander learns to pick, to send and to fight, in any order, and is told of none twice") {
+    let other: [Lesson] = [.Fight, .Pick, .Send]
+
+    for (name, order) in [("Ana", Lesson.cases), ("Bo", other)] {
+        let player = await join(name)
+        await task.wait(1)
+
+        for lesson in order {
+            if not lessons.knows(player, lesson) {
+                await learn(player, lesson)
+            }
+
+            expect(lessons.knows(player, lesson))
+        }
+
+        await leave(player)
+    }
+}

@@ -24,8 +24,11 @@ pub text Taught in English {
 
 pub let lessons = goals(Lesson.cases, |lesson| "{lesson}")
 
--- When an enemy near this player last began a blow, and whether they ever parried one.
+-- When an enemy near this player last began a blow, and when one last held a shield up.
 client var struck_at = -100.0
+client var barred_at = -100.0
+
+-- Whether they ever parried a blow.
 client var parried = false
 
 -- Whether an enemy near the player is like this, as their screen shows it.
@@ -48,6 +51,14 @@ client fn strikes_near() -> bool {
     }
 
     os.clock() - struck_at < 3
+}
+
+client fn bars_the_way() -> bool {
+    if near_me(|foe| foe.doing == .Guard) {
+        barred_at = os.clock()
+    }
+
+    os.clock() - barred_at < 3
 }
 
 client fn swings_heavy() -> bool {
@@ -75,7 +86,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
         Heavy => Ask(
             text: Taught.Heavy,
             key: Keys.heavy,
-            needed: || near_me(|foe| foe.doing == .Guard),
+            needed: bars_the_way,
             done: swings_heavy,
             wait: 1,
         )

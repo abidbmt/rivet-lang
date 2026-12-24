@@ -143,7 +143,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
             needed: || {
                 let me = free() ?? return false
                 let off = to_leader() ?? return false
-                off.Magnitude > WITH * METRE and not in_danger(me)
+                not Led.mine.far and off.Magnitude > WITH * METRE and not in_danger(me)
             },
 
             done: || (to_leader()?.Magnitude ?? math.huge) < WITH * METRE,
