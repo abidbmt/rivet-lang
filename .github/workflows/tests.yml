@@ -33,6 +33,8 @@ jobs:
           if [ -n "$PR" ]; then
             git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"
             git checkout --quiet FETCH_HEAD
+            git log -1 --format='Testing %h: %s'
+          fi
 
       - name: Rust, at the release in rust-toolchain.toml
         run: rustup toolchain install
@@ -77,6 +79,8 @@ jobs:
           if [ -n "$PR" ]; then
             git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"
             git checkout --quiet FETCH_HEAD
+            git log -1 --format='Testing %h: %s'
+          fi
 
       - name: Rust, at the release in rust-toolchain.toml
         run: rustup toolchain install
