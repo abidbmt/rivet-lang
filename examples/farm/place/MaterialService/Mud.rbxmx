@@ -1,0 +1,13 @@
+<roblox version="4">
+  <Item class="MaterialVariant" referent="RBX11">
+    <Properties>
+      <string name="Name">Mud</string>
+      <token name="BaseMaterial">1344</token>
+      <float name="StudsPerTile">9</float>
+      <token name="MaterialPattern">1</token>
+      <Content name="ColorMap"><url>rbxassetid://105883695621040</url></Content>
+      <Content name="NormalMap"><url>rbxassetid://80189653365357</url></Content>
+      <Content name="RoughnessMap"><url>rbxassetid://74320059810001</url></Content>
+    </Properties>
+  </Item>
+</roblox>

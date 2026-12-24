@@ -2,18 +2,18 @@ use rivet.goals.{Ask, RivetGoals, goals, teach}
 use controls.{Hand, picked}
 use shown.{my_side, shown}
 
--- What the depot teaches: to pick your men, to send them, and to have them fight on the way.
+-- What the depot teaches: to pick squads, to send them, and to have the guns fire.
 
 pub enum Lesson {
     Pick
     Send
-    Fight
+    Shell
 }
 
 pub text Taught in English {
-    Pick => "Drag over your men"
+    Pick => "Drag over your squads"
     Send => "Send them"
-    Fight => "Fight on the way"
+    Shell => "Guns: fire at a place"
 }
 
 pub let lessons = goals(Lesson.cases, |lesson| "{lesson}")
@@ -38,10 +38,10 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
             done: || picked.len() > 0,
         )
         Send => Ask(text: Taught.Send, key: Hand.send, needed: || picked.len() > 0)
-        Fight => Ask(
-            text: Taught.Fight,
-            key: Hand.fight,
-            needed: || picked.len() > 0 and sees_the_others(),
+        Shell => Ask(
+            text: Taught.Shell,
+            key: Hand.shell,
+            needed: || sees_the_others(),
             after: .Send,
         )
     }
@@ -78,7 +78,7 @@ test fn learn(player: Player, lesson: Lesson) {
             await comes_to(player, lesson)
             press(player, .MouseRightButton)
         }
-        Fight => {
+        Shell => {
             press(player, .G)
 
             if not lessons.knows(player, .Send) {
@@ -93,8 +93,8 @@ test fn learn(player: Player, lesson: Lesson) {
     await task.wait(0.5)
 }
 
-test("a commander learns to pick, to send and to fight, in any order, and is told of none twice") {
-    let other: [Lesson] = [.Fight, .Pick, .Send]
+test("a commander learns to pick, to send and to fire the guns, in any order, and is told of none twice") {
+    let other: [Lesson] = [.Shell, .Pick, .Send]
 
     for (name, order) in [("Ana", Lesson.cases), ("Bo", other)] {
         let player = await join(name)

@@ -3,6 +3,7 @@ use arena.{PUTS_BACK, me, screen}
 use crew.{angles, between, muzzle}
 use ground.{my_ground}
 use keys.{Keys}
+use lever.{let_go, lever}
 use numbers.{METRE}
 use pointing.{point_at}
 use rays.{meets}
@@ -69,8 +70,11 @@ client fn free_way(from: Vector3, to: Vector3) -> number {
 client fn turn_wheel(hands: Hands) {
     let drives = if let (_, place, _) = mine() { place.job == .Driver } else { false }
 
+    hands.gear = lever
+
     if not drives {
         wheel = 0
+        let_go()
         return
     }
 
@@ -95,10 +99,11 @@ client fn from_seat(_: number) -> View? {
     let (found, place, man) = mine() ?? return nil
     let seat = found.car.number * 10 + man.seat!.place
 
-    -- The gunner looks where the gun does, and the picture stays level.
+    -- The gunner looks where the gun does, and the picture stays level. He is at the sight and away from it at once: a
+    -- moment of black costs him the shot.
     if let turret = aimed() {
         let from = if zoom > 0 { found.gun() * (turret.sight * METRE) } else { found.over(turret) }
-        return View(from: from, way: CFrame.fromOrientation(man.body.pitch, man.body.yaw, 0), wide: WIDE, of: seat, inside: true)
+        return View(from: from, way: CFrame.fromOrientation(man.body.pitch, man.body.yaw, 0), wide: WIDE, of: seat, inside: true, comes: 0)
     }
 
     let head = found.at.Rotation.Lerp(level(found.at), STEADY)
@@ -126,11 +131,11 @@ client fn through_sight(dt: number) -> View? {
 
     let view = from_seat(dt) ?? return nil
     view.wide = steps[zoom]
-    view.comes = 0.12
 
     -- Glasses are held steady, or nobody could see through them.
     if aimed() == nil {
         view.rides = level(found.at)
+        view.comes = 0.12
     }
 
     view

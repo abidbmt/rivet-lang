@@ -245,7 +245,8 @@ fn view_block(p: &Program, b: &Block, out: &mut HashMap<LocalId, TExprId>) {
     for s in &b.stmts {
         if let TStmt::Let { local, value, .. } = s {
             let l = &p.locals[*local as usize];
-            if !l.mutable && l.made == Made::No {
+            // What `let (a, b) = pair` takes apart follows as `pair` does.
+            if !l.mutable && matches!(l.made, Made::No | Made::Parts) {
                 out.insert(*local, *value);
             }
         }

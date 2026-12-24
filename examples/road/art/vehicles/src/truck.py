@@ -6,8 +6,10 @@ import argparse, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from forge import *
+from cabin import board, wheel as wheel_in_hand
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+BOARD = frame((-0.45, 1.449, 1.40), (0, -0.99, 0.14)) @ Matrix.Scale(1.4, 4)
 WHEELS = [(0.85, 2.2), (0.85, -1.2), (0.85, -2.2)]
 HUB = ROUND = 0.45
 
@@ -59,13 +61,9 @@ def body(plates):
     add("Hull", "leather", box((1.7, 0.46, 0.14), (0, 0.72, 1.00)), bevel=0.03, steps=2)
     add("Hull", "leather", box((1.7, 0.12, 0.50), (0, 0.43, 1.32)), bevel=0.03, steps=2)
     add("Hull", "paint", box((1.80, 0.10, 0.20), (0, 1.50, 1.40)), bevel=0.012)
-    for x in (-0.60, -0.45, -0.30):
-        add("Hull", "black", tube([(0, 0.05), (-0.008, 0.046)], 14, "y"), Matrix.Translation((x, 1.45, 1.41)), smooth=30)
+    board("Hull", BOARD)
     column = Matrix.Translation((-0.45, 1.24, 1.36)) @ Matrix.Rotation(math.radians(38), 4, "X")
-    rim = [(0.21 * math.cos(a), 0.21 * math.sin(a), 0) for a in np.linspace(0, 2 * math.pi, 25)]
-    add("Hull", "black", pipe(rim, 0.013, 6, cap=False), column, smooth=60)
-    for a in (0.5, 2.6, 4.71):
-        add("Hull", "black", pipe([(0, 0, -0.02), (0.21 * math.cos(a), 0.21 * math.sin(a), 0)], 0.009, 5), column)
+    wheel_in_hand(0.21)
     add("Hull", "black", pipe([(0, 0, 0), (0, 0, -0.55)], 0.02, 8), column)
     for x, y in ((0.0, 1.2), (0.09, 1.16)):
         add("Hull", "steel", pipe([(x, y + 0.08, 0.66), (x, y, 1.12)], 0.009, 6))
@@ -74,13 +72,13 @@ def body(plates):
     # The bed: boards on a frame, inside the table's plates, with posts, hooks and a gate on chains.
     x, y0, y1, low, high = 1.1, -3.0, -0.2, 1.0, 1.70
     add("Hull", "wood", box((2 * x - 0.06, y1 - y0 - 0.06, 0.04), (0, (y0 + y1) / 2, low + 0.02)))
-    board = (high - low - 0.03) / 4
+    plank = (high - low - 0.03) / 4
     for k in range(4):
-        z = low + 0.02 + board * (k + 0.5)
+        z = low + 0.02 + plank * (k + 0.5)
         for s in (-1, 1):
-            add("Hull", "wood", box((0.028, y1 - y0, board - 0.014), (s * (x - 0.016), (y0 + y1) / 2, z)), bevel=0.003)
+            add("Hull", "wood", box((0.028, y1 - y0, plank - 0.014), (s * (x - 0.016), (y0 + y1) / 2, z)), bevel=0.003)
         for y in (y0 + 0.016, y1 - 0.016):
-            add("Hull", "wood", box((2 * x - 0.06, 0.028, board - 0.014), (0, y, z)), bevel=0.003)
+            add("Hull", "wood", box((2 * x - 0.06, 0.028, plank - 0.014), (0, y, z)), bevel=0.003)
     for s in (-1, 1):
         for y in np.linspace(y0 + 0.05, y1 - 0.05, 6):
             add("Hull", "paint", box((0.022, 0.065, high - low + 0.10), (s * (x + 0.009), y, (low + high) / 2 - 0.05)), bevel=0.004)
@@ -182,7 +180,7 @@ def main():
     under()
     wheel()
     made = joined()
-    save(made, ["Hull", "Glass", "Wheel"], [], said, "truck", HUB, [(x, y, HUB) for a, y in WHEELS for x in (a, -a)])
+    save(made, ["Hull", "Glass", "Steer", "Wheel"], [], said, "truck", HUB, [(x, y, HUB) for a, y in WHEELS for x in (a, -a)])
 
 
 if __name__ == "__main__":

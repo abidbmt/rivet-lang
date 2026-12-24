@@ -1,0 +1,124 @@
+use rivet.car.{CarMotion, engine_in}
+use rivet.dials.{dial, lamp}
+use rivet.engine.{sheet_of}
+use rivet.window.{fit, room}
+use aboard.{Aboard, mine}
+use inside.{drives_inside}
+use lever.{lever}
+
+-- What the driver has before him: how fast, how many turns, how hot, the oil and the fuel, and one lamp.
+
+client var seen = false
+client var speed = 0.0
+client var turns = 0.0
+client var heat = 0.0
+client var oil = 0.0
+client var fuel = 0.0
+client var gear = ""
+client var warns = false
+
+-- As far as each needle goes.
+client let fastest = 100
+client var most = 4000.0
+client var limit = 3600.0
+
+pub client fn gear_name(motion: CarMotion) -> string {
+    let name = if motion.change > 0 { "-" } else if motion.gear == 0 { "N" } else if motion.gear < 0 { "R" } else { "{motion.gear}" }
+    if lever == nil { name } else { "{name} by hand" }
+}
+
+-- What the lamp means, and what helps.
+pub client fn why(found: Aboard) -> string {
+    let engine = found.car.motion.engine
+
+    if engine.state == .Seized {
+        "The engine has seized."
+    } else if engine.fuel <= 0 {
+        "The tank is empty."
+    } else if engine.state == .Starts {
+        "Starting."
+    } else if engine.state == .Stopped {
+        "The engine is off. W starts it."
+    } else if engine.oil < 0.25 {
+        "It has no oil. Stop, or it seizes."
+    } else if engine.water < 0.3 {
+        "Its water is gone. It gets hot."
+    } else if engine.heat > 105 {
+        "It boils. Ease off, or let it stand."
+    } else if engine.fuel < 0.06 {
+        "Hardly any fuel."
+    } else {
+        ""
+    }
+}
+
+pub client fn read_dials() {
+    seen = false
+    let (found, place, _) = mine() ?? return
+    let motion = found.car.motion
+    let engine = engine_in(found.vehicle.chassis) ?? return
+
+    -- With the car's own board before him he reads that, but on a small screen it is too small.
+    if place.job != .Driver or found.car.lost or drives_inside() != nil and not small() {
+        return
+    }
+
+    limit = sheet_of(engine).most
+    seen = true
+    speed = math.round(math.abs(motion.speed.Dot(motion.at.LookVector)) * 3.6)
+    turns = motion.revs
+    heat = motion.engine.heat
+    oil = motion.engine.pressure(engine, motion.revs)
+    fuel = motion.engine.fuel * 100
+    gear = gear_name(motion)
+    warns = motion.engine.warns(engine)
+    most = math.ceil(limit * 1.1 / 1000) * 1000
+}
+
+client fn small() -> bool {
+    room().Y < 500 or room().X < 600
+}
+
+client fn dashboard() -> ScreenGui {
+    ScreenGui(Name: "Dashboard", ResetOnSpawn: false, IgnoreGuiInset: true, Enabled: seen) {
+        fit()
+
+        Frame(
+            AnchorPoint: Vector2(0.5, 1),
+            Position: UDim2(0.5, 0, 1, if small() { -60 } else { -100 }),
+            AutomaticSize: .XY,
+            BackgroundTransparency: 1,
+        ) {
+            UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 10), VerticalAlignment: .Bottom, SortOrder: .LayoutOrder)
+
+            dial("km/h", speed, 0, fastest, says: "{speed}", marks: 5, size: if small() { 92 } else { 128 })
+            dial("turns", turns, 0, most, red_over: limit, says: gear, marks: 4, size: if small() { 92 } else { 128 })
+            dial("water", heat, 40, 140, red_over: 104, marks: 5, size: if small() { 92 } else { 112 })
+
+            -- On a phone the lamp alone speaks for these two.
+            if not small() {
+                dial("oil", oil, 0, 5, red_under: 0.9, marks: 5, size: 112)
+                dial("fuel", fuel, 0, 100, red_under: 10, marks: 4, size: 112)
+            }
+
+            lamp(warns)
+        }
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+    dashboard().Parent = gui
+}
+
+story("the driver's dials, and an engine that boils") {
+    seen = true
+    speed = 12
+    turns = 3400
+    heat = 112
+    oil = 2.6
+    fuel = 71
+    gear = "1"
+    warns = true
+    dashboard()
+}

@@ -8632,7 +8632,7 @@ impl Writer<'_> {
         if let TExprKind::Again(f) = self.p.expr(value).kind
             && let Some((get, _)) = self.again_names.get(&local).cloned()
         {
-            self.local_function(&get, f);
+            self.getter(&get, f);
             if self.spilled.contains(&local) {
                 self.line(&format!("{name} = {get}()"));
             } else if !self.again_unread.contains(&local) {
@@ -8908,10 +8908,24 @@ impl Writer<'_> {
         self.lines = lines;
     }
 
+    /// The function that works out again what a screen reads. It gives one
+    /// value, a tuple as its table: that is what the name it is for holds.
+    fn getter(&mut self, name: &str, e: TExprId) {
+        self.function_giving(name, e, crate::types::ANY);
+    }
+
     /// `local function name(...) ... end`, for the function value `e`; a
     /// block given after a call goes through `rivet_thread`, as an `on`
     /// block does, named for the function it is given to.
     fn local_function(&mut self, name: &str, e: TExprId) {
+        let gives = match self.p.types.get(self.p.expr(e).ty) {
+            Ty::Fn(_, r) => *r,
+            _ => crate::types::UNIT,
+        };
+        self.function_giving(name, e, gives);
+    }
+
+    fn function_giving(&mut self, name: &str, e: TExprId, gives: crate::types::TypeId) {
         let x = self.p.expr(e);
         let TExprKind::Closure { params, body } = &x.kind else {
             unreachable!("a function value")
@@ -8942,10 +8956,6 @@ impl Writer<'_> {
         let x = self.p.expr(e);
         let TExprKind::Closure { body, .. } = &x.kind else {
             unreachable!("a function value")
-        };
-        let gives = match self.p.types.get(x.ty) {
-            Ty::Fn(_, r) => *r,
-            _ => crate::types::UNIT,
         };
         let outer = std::mem::replace(&mut self.gives, gives);
         let tail = if gives == crate::types::UNIT {
@@ -11844,11 +11854,14 @@ impl Writer<'_> {
             TExprKind::Await(a) => self.value_raw(*a),
             // A value given to a parameter a screen follows: the function
             // that works it out, called now, and given beside it with the
-            // sets it follows (`passed_given`).
+            // sets it follows (`passed_given`). Its lines do nothing here, so
+            // nothing written earlier needs a local for them.
             TExprKind::Given(shows, f) => {
                 let (shows, f) = (shows.clone(), *f);
                 let t = self.temp();
-                self.made_function(&t, f);
+                let lines = self.lines;
+                self.getter(&t, f);
+                self.lines = lines;
                 let sets = self.given_sets(&shows);
                 self.given_fns.insert(e, (t.clone(), sets));
                 Val::atom(format!("{t}()"))
@@ -11859,7 +11872,7 @@ impl Writer<'_> {
             TExprKind::Again(f) => {
                 let f = *f;
                 let t = self.temp();
-                self.local_function(&t, f);
+                self.getter(&t, f);
                 Val::atom(format!("{t}()"))
             }
             TExprKind::Tuple(items) => {

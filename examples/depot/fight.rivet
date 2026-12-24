@@ -1,150 +1,249 @@
 use rivet.crowd.{Crowd}
+use ground.{dot}
 use map.{FIELD}
-use sides.{Both}
-use units.{Unit, prey_of, remove_unit}
-use sight.{sees, put_out}
+use sides.{Side, Both}
+use squads.{Squad, walks, breaks, remove_squad}
+use sight.{lit_for, put_out}
+use orders.{flee}
+use march.{STEP}
 
--- Who fires at whom. Everybody looks for the nearest foe in range twice a second, a few in each step, and
--- fires at them until they fall, go out of range or behind a wall.
+-- Who fires at whom, and what it does. Each squad looks twice a second: for the nearest it can hit, whether to
+-- stand and fire, and whether to spread out.
+--
+-- Fire does two things. It kills, and more so from near, from the side and from behind, and it keeps heads down:
+-- who is pinned hardly fires back and hardly moves. So one squad that keeps another's heads down and a second
+-- that comes from its side beat two that stand in a row.
 
 let LOOK_EVERY = 5      -- steps
+let FAR = 0.3           -- the share of its fire that still hits at the end of its range
+let NEAR = 0.3          -- of its range: from here on all of it hits
+let LAID_DOWN = 25      -- steps that men have to stand until they lie down,
+let DUG_IN = 150        -- and until they have dug in
+let LYING = 0.75        -- of the hits on men who lie,
+let IN_HOLES = 0.42     -- on those in their holes,
+let IN_WOOD = 0.5       -- and on those in a wood
+let FROM_SIDE = 1.7     -- times as many
+let FROM_BEHIND = 2.2
+let PACKED = 1.6        -- on a column, from any side
+let GRENADES = 50       -- studs: so near, riflemen can break a car
+let GRENADE = 12        -- times what their rifles do to it
+let PINS = 0.24         -- how much heads go down for each man that so much fire would kill in the open
+let CALMS = 0.09        -- and up again, a second
+let LOUD = 50           -- steps after a shot at it that a squad stays spread out
+let WOOD_HIDES = 65     -- studs from which a squad in a wood is seen
+let BREAKS_AT = 0.4     -- of its men: a pinned squad with no more than that runs home
+let PRESSES = 0.55      -- how pinned a foe is when the others go in
+let RUNS_FOR = 100      -- steps
 
-pub struct Shot {
-    from: int
-    at: int
-    from_known: int
-    at_known: int
-}
+-- Each side's squads, by where they stand.
+let sides: Both[Crowd[Squad]] = Both(west: Crowd(cell: 64), east: Crowd(cell: 64))
 
--- The shots of this step, for the clients to draw.
-pub let shots: [Shot] = []
-
--- Who fell in this step: what they were known by, and to whom.
-pub struct Loss {
-    id: int
-    known: int
-}
-
-pub let fallen: [Loss] = []
-
--- Each side's units, by where they stand.
-let sides: Both[Crowd[Unit]] = Both(west: Crowd(cell: 32), east: Crowd(cell: 32))
+let dice = Random.new()
 
 fn sort_by_side() {
     sides.west.clear()
     sides.east.clear()
 
-    for unit in Unit {
-        sides.of(unit.side).put(unit, unit.at)
+    for squad in Squad {
+        sides.of(squad.side).put(squad, squad.at)
     }
 }
 
-fn can_hit(unit: Unit, foe: Unit) -> bool {
-    (foe.at - unit.at).Magnitude <= unit.kit.range + foe.kit.radius
-        and sees(unit.side, foe.at)
-        and FIELD.ways.straight(unit.at, foe.at)
+-- The nearest squad of a side within so many studs.
+pub fn stands_by(side: Side, at: Vector3, within: number) -> Squad? {
+    sides.of(side).nearest(at, within, |squad| Squad.has(squad))
 }
 
--- The nearest foe that it can hit.
-fn find_foe(unit: Unit) -> Unit? {
-    -- One may have fallen since they were put in.
-    sides.of(unit.side.other()).nearest(unit.at, unit.kit.range + 5, |foe| Unit.has(foe) and can_hit(unit, foe))
+-- Whether a side sees a squad: it lies in its light, and not hidden in a wood.
+pub fn sees(side: Side, squad: Squad) -> bool {
+    lit_for(side, squad.at) and (not FIELD.in_wood(squad.at) or is_near(side, squad.at))
 }
 
--- The nearest foe that a unit's side sees, in range or not.
-pub fn nearest_seen(unit: Unit, within: number) -> Unit? {
-    sides.of(unit.side.other()).nearest(unit.at, within, |foe| Unit.has(foe) and sees(unit.side, foe.at))
+fn is_near(side: Side, at: Vector3) -> bool {
+    stands_by(side, at, WOOD_HIDES) != nil
 }
 
-fn choose(unit: Unit) {
+fn can_hit(squad: Squad, foe: Squad) -> bool {
+    Squad.has(foe)
+        and (foe.at - squad.at).Magnitude <= squad.kit.range
+        and sees(squad.side, foe)
+        and FIELD.ways.straight(squad.at, foe.at)
+}
+
+fn find_foe(squad: Squad) -> Squad? {
     -- Whom it was told to attack comes before all others.
-    if let prey = prey_of(unit) {
-        if can_hit(unit, prey) {
-            unit.foe = prey
-            return
+    if let Attack(prey) = squad.task?.order {
+        if can_hit(squad, prey) {
+            return prey
         }
     }
 
-    if let foe = unit.foe {
-        if can_hit(unit, foe) {
-            return
+    if let foe = squad.foe {
+        if can_hit(squad, foe) {
+            return foe
         }
     }
 
-    unit.foe = find_foe(unit)
-}
+    -- Men fire at men first: they do little to a car, unless it comes close.
+    let foes = sides.of(squad.side.other())
+    let on_foot = not squad.kind.on_wheels()
 
-let CLOSE = 0.6         -- of its range: nobody goes nearer to a foe than this to make room for others
-
--- Whether it stops walking to fire. By a wall it goes on for a while, so that others get through behind it.
-fn stops(unit: Unit) -> bool {
-    let foe = unit.foe ?? return false
-    let task = unit.task ?? return false
-
-    let stops = match task.order {
-        Walk(_) => false
-        Attack(prey) => foe == prey or task.on_guard
-        Fight(_) => true
-        Hold | Stop => return true
+    if on_foot {
+        if let foe = foes.nearest(squad.at, squad.kit.range, |foe| Squad.has(foe) and is_worth_it(foe, squad.at) and can_hit(squad, foe)) {
+            return foe
+        }
     }
 
-    stops and (FIELD.has_room(unit.at) or (foe.at - unit.at).Magnitude < unit.kit.range * CLOSE)
+    foes.nearest(squad.at, squad.kit.range, |foe| can_hit(squad, foe))
 }
 
-let dying: [Unit] = []
+fn is_worth_it(foe: Squad, from: Vector3) -> bool {
+    not foe.kind.on_wheels() or (foe.at - from).Magnitude < GRENADES
+}
+
+-- Whether it stops on its way to fire. Once the foe's heads are down it goes in.
+fn stops(squad: Squad) -> bool {
+    let foe = squad.foe ?? return false
+    let task = squad.task ?? return false
+
+    match task.order {
+        Fight => foe.pinned < PRESSES or squad.pinned > 0.4 or (foe.at - squad.at).Magnitude < squad.kit.range * NEAR
+        Attack(prey) => foe == prey and (foe.at - squad.at).Magnitude < squad.kit.range * 0.75
+        Walk | Shell | Hold | Stop => false
+    }
+}
+
+-- How much of a squad's fire hits, by where the other stands and how.
+fn hits(squad: Squad, foe: Squad) -> number {
+    let kit = squad.kit
+    let way = squad.at - foe.at
+    let far = way.Magnitude
+    let by_range = math.lerp(1, FAR, math.clamp((far / kit.range - NEAR) / (1 - NEAR), 0, 1))
+    let by_walk = if walks(squad) { kit.on_the_move } else { 1 }
+
+    if foe.kind.on_wheels() {
+        let grenades = if squad.kind == .Rifles and far < GRENADES { GRENADE } else { 1 }
+        return by_range * by_walk * kit.on_cars * grenades
+    }
+
+    let ahead = dot(way, foe.front) / math.max(far, 1)
+
+    let by_side = if foe.shape == .Column {
+        PACKED
+    } else if ahead > 0.6 {
+        1
+    } else if ahead > -0.4 {
+        FROM_SIDE
+    } else {
+        FROM_BEHIND
+    }
+
+    let cover = if foe.stood > DUG_IN {
+        IN_HOLES
+    } else if FIELD.in_wood(foe.at) {
+        IN_WOOD
+    } else if foe.stood > LAID_DOWN {
+        LYING
+    } else {
+        1
+    }
+
+    by_range * by_walk * by_side * cover
+}
+
+-- Whether shells hardly touch it.
+pub fn in_cover(squad: Squad) -> bool {
+    squad.stood > DUG_IN or FIELD.in_wood(squad.at)
+}
+
+fn shoot(squad: Squad, foe: Squad, tick: int) {
+    let kit = squad.kit
+    let fire = kit.power * squad.men.len() * (1 - squad.pinned * 0.7) * hits(squad, foe) * (LOOK_EVERY * STEP)
+    foe.fired_at = tick
+    pin(foe, fire / 100 * kit.pins * PINS)
+    hurt(foe, fire * (0.6 + dice.NextNumber() * 0.8), tick)
+}
+
+pub fn pin(squad: Squad, by: number) {
+    if not squad.kind.on_wheels() {
+        squad.pinned = math.min(squad.pinned + by, 1)
+    }
+}
+
+let dying: [Squad] = []
+
+-- Whoever takes so much falls, and what is left hurts the next.
+pub fn hurt(squad: Squad, by: number, tick: int) {
+    squad.hurt += by
+
+    while squad.hurt >= squad.kit.health and squad.men.len() > 0 {
+        squad.hurt -= squad.kit.health
+        fall(squad, squad.men[dice.NextInteger(1, squad.men.len())], tick)
+    }
+}
+
+pub fn fall(squad: Squad, number: int, tick: int) {
+    squad.men.retain(|other| other != number)
+
+    if squad.men.len() == 0 {
+        dying.push(squad)
+    } else if squad.pinned > 0.5 and squad.men.len() <= squad.kit.men * BREAKS_AT and not breaks(squad, tick) and squad.task?.order is not .Hold {
+        flee(squad, tick + RUNS_FOR)
+    }
+}
 
 pub fn fire(tick: int) {
-    shots.clear()
-    fallen.clear()
-
     if tick % LOOK_EVERY == 1 {
         sort_by_side()
     }
 
-    for unit in Unit {
-        if (tick + unit.id) % LOOK_EVERY == 0 {
-            choose(unit)
-        }
+    for squad in Squad {
+        squad.pinned = math.max(squad.pinned - CALMS * STEP, 0)
 
-        unit.stands = stops(unit)
-        let foe = unit.foe ?? continue
-
-        if tick < unit.ready {
+        if (tick + squad.id) % LOOK_EVERY != 0 {
             continue
         }
 
-        unit.ready = tick + unit.kit.reload
-        shots.push(Shot(from: unit.id, at: foe.id, from_known: unit.known, at_known: foe.known))
-        hurt(foe, unit.kit.damage)
+        squad.foe = if squad.kit.range > 0 { find_foe(squad) } else { nil }
+        squad.halts = stops(squad)
+        let hot = squad.foe != nil or tick - squad.fired_at < LOUD
+        let runs = squad.task?.order is .Walk
+        squad.shape = if walks(squad) and (runs or not hot) { .Column } else { .Line }
+
+        if let foe = squad.foe {
+            shoot(squad, foe, tick)
+        }
     }
 }
 
-pub fn hurt(unit: Unit, by: int) {
-    unit.health -= by
-
-    if unit.health <= 0 and unit.health + by > 0 {
-        dying.push(unit)
-    }
+-- Who was lost in this step: what they were known by, and to whom.
+pub struct Loss {
+    id: int
+    known: int
 }
 
--- Takes out the fallen, once all of a step's shots are fired: whoever falls still fires in that step.
+pub let lost: [Loss] = []
+
+-- Takes out those of whom nobody is left, once all of a step's shots are fired.
 pub fn bury() {
+    lost.clear()
+
     if dying.len() == 0 {
         return
     }
 
-    for unit in dying {
-        fallen.push(Loss(id: unit.id, known: unit.known))
-        put_out(unit)
-        remove_unit(unit)
+    for squad in dying {
+        lost.push(Loss(id: squad.id, known: squad.known))
+        put_out(squad)
+        remove_squad(squad)
     }
 
     dying.clear()
 
-    for unit in Unit {
-        if let foe = unit.foe {
-            if not Unit.has(foe) {
-                unit.foe = nil
+    for squad in Squad {
+        if let foe = squad.foe {
+            if not Squad.has(foe) {
+                squad.foe = nil
             }
         }
     }

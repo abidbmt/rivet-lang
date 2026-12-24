@@ -40,6 +40,7 @@ pub struct Car {
     able: Able = Able()
     burning: bool = false
     lost: bool = false
+    dents: [Dent] = []
 }
 
 -- `car` is the number of the thing that carries him.
@@ -111,6 +112,9 @@ pub struct Hands {
     steer: number = 0
     brake: bool = false
 
+    -- The gear he has chosen, `nil` while the gearbox changes by itself.
+    gear: int? = nil
+
     fire: Press = Press()
 
     -- The other shell into the gun.
@@ -145,6 +149,20 @@ pub enum Mark {
 
     Hole
     Blast
+}
+
+-- What a shell left on a plate: where, in the table's metres, and which way it went on. On the turret, as it stands when
+-- it looks ahead.
+pub struct Dent {
+    how: Mark
+
+    @sent(nearest: 1 / 200)
+    at: Vector3
+
+    @sent(nearest: 1 / 50)
+    way: Vector3
+
+    turret: bool
 }
 
 pub type Mover = Thing[Near, Nothing, Kept, Hands]
