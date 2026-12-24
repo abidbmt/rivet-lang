@@ -58,6 +58,11 @@
           "type": "string",
           "default": "",
           "markdownDescription": "The `rivet` command to run as the language server. Empty: the one inside the extension, then `rivet` on the PATH."
+        },
+        "rivet.marks": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Mark in the margin where each line runs: `S` on the server, `C` on each player's client, `SC` on both."
         }
       }
     },
@@ -78,9 +83,20 @@
         "command": "rivet.play",
         "title": "Rivet: Play in Studio",
         "icon": "$(play)"
+      },
+      {
+        "command": "rivet.changes",
+        "title": "Rivet: Go to Where It Changes or Is Sent"
       }
     ],
     "menus": {
+      "editor/context": [
+        {
+          "command": "rivet.changes",
+          "when": "resourceLangId == rivet",
+          "group": "navigation@9"
+        }
+      ],
       "editor/title": [
         {
           "command": "rivet.play",
