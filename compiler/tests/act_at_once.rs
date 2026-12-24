@@ -93,15 +93,16 @@ fn others_move_smoothly() {
 }
 
 /// Steps that are wrong on purpose: `careful` stops two, and an error in the
-/// third doesn't stop the steps of the other things.
+/// other two stops neither the steps of the other things nor the screen.
 #[test]
 fn wrong_steps_are_told() {
     let (passed, said) = play(PERFECT, "stops");
-    assert!(!passed && said.contains("0 passed, 3 failed"), "{said}");
+    assert!(!passed && said.contains("0 passed, 4 failed"), "{said}");
     for part in [
         "gave another `near.x`",
         "a step on a player's side changed `near.x` of thing 2",
         "the three did 59, 60 and 60 steps",
+        "her screen went on: true",
     ] {
         assert!(said.contains(part), "no `{part}` in:\n{said}");
     }

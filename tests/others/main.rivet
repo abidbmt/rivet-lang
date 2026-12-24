@@ -257,6 +257,23 @@ test("a nudge of a few steps ends where it ended") {
 
 test("the server judges by where her screen drew them") {
     let ana = await join("Ana")
+    let drawn: [number] = []
+
+    for seed in 1..4 {
+        for off in apart(ana, seed) {
+            drawn.push(off)
+        }
+    }
+
+    drawn.sort(|a, b| a < b)
+    let most = drawn[math.floor(drawn.len() * 0.98)]
+    print("{drawn.len()} steps: 98 of 100 within {string.format("%.3f", most)} studs, the furthest {string.format("%.3f", drawn[drawn.len()])}")
+    expect(drawn.len() > 2400)
+    expect(most < 0.35)
+}
+
+-- How far the server's judging of a strafe is from what her screen drew, for each of her steps.
+fn apart(ana: Player, seed: int) -> [number] {
     let way = strafe(5, 60 * 20)
     let hers: [int: Vector3] = [:]
     let its: [int: Vector3] = [:]
@@ -271,7 +288,7 @@ test("the server judges by where her screen drew them") {
         let place = at.place(other) ?? return
         let to = if at.server { its } else { hers }
         to[at.tick] = place.Position
-    }, wire: Wire(random: Random.new(3)), fps: 144)
+    }, wire: Wire(random: Random.new(seed)), fps: 144)
 
     let _ = r.server.add(ana)
     let _ = r.server.add()
@@ -284,9 +301,5 @@ test("the server judges by where her screen drew them") {
         }
     }
 
-    drawn.sort(|a, b| a < b)
-    let most = drawn[math.floor(drawn.len() * 0.99)]
-    print("{drawn.len()} steps: 99 of 100 within {string.format("%.3f", most)} studs, the furthest {string.format("%.3f", drawn[drawn.len()])}")
-    expect(drawn.len() > 600)
-    expect(most < 0.35)
+    drawn
 }

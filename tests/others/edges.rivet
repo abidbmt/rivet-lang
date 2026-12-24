@@ -1,0 +1,334 @@
+use rig.{Now, Rig, Walker, drive, rig}
+use wire.{Wire}
+
+-- What a kind that changes, a carrier that leaves, a frozen machine or a broken step do to the drawing.
+
+fn calm() -> Wire {
+    Wire(jitter: 0.002, loss: 0)
+}
+
+fn nothing(_: Walker, _: Now) {}
+
+fn cars_drive(walker: Walker, _: Now) {
+    if walker.near.what == .Vehicle {
+        drive(walker)
+    }
+}
+
+test("a rider who gets down as a Roblox character is judged where he is") {
+    let ana = await join("Ana")
+    var its: Vector3? = nil
+
+    let r = rig(ana, |walker, at| {
+        if walker.player != nil and at.server {
+            its = at.place(at.thing(3) ?? return)?.Position
+        }
+    }, wire: calm())
+
+    let _ = r.server.add(ana)
+    let car = r.server.add()
+    car.near.what = .Vehicle
+    car.near.at = CFrame(100, 0, 0)
+    let rider = r.server.add()
+    rider.near.what = .Rider(car.id)
+    rider.near.at = CFrame(0, 2, 0)
+    r.run(3)
+    expect(its == Vector3(100, 2, 0))
+    rider.near.what = .Character
+    rider.near.at = CFrame(90, 0, 0)
+    r.run(3)
+    expect(its == Vector3(90, 0, 0))
+    expect(r.drawn(rider.id)!.Position == Vector3(90, 0, 0))
+}
+
+test("a car that Roblox moves from now on is where Roblox has it") {
+    let ana = await join("Ana")
+    let r = rig(ana, cars_drive, wire: calm())
+    let car = r.server.add()
+    car.near.what = .Vehicle
+    car.hands.throttle = 0.3
+    r.run(4)
+    car.near.what = .Character
+    car.near.at = CFrame(0, 50, 0)
+    r.run(1)
+    expect(r.shown(car.id)!.near.what == .Character)
+    expect(r.drawn(car.id)!.Position == Vector3(0, 50, 0))
+}
+
+test("a thing with no place isn't drawn, and comes back without a way between") {
+    let ana = await join("Ana")
+
+    for gap in [3, 6, 20, 120] {
+        let r = rig(ana, |walker, at| {
+            walker.near.speed = if at.tick >= 200 and at.tick < 200 + gap { 1 } else { 0 }
+
+            if walker.near.speed == 0 {
+                walker.near.at = CFrame(at.tick * 0.3 + (if at.tick < 200 { 0 } else { 160 }), 0, 0)
+            }
+        }, wire: calm(), fps: 144)
+
+        let hide = |walker: Walker| if walker.near.speed == 1 { nil } else { walker.near.at }
+        r.server.rules.place = hide
+        r.screen.rules.place = hide
+        let walker = r.server.add()
+        var hidden = 0
+
+        for _ in 1..144 * 7 {
+            r.frame()
+
+            if r.shown(walker.id) == nil {
+                continue
+            }
+
+            if let at = r.drawn(walker.id) {
+                let off = at.X - r.screen.shown * 0.3
+                expect(math.abs(off) < 0.7 or math.abs(off - 160) < 0.7)
+            } else {
+                hidden += 1
+            }
+        }
+
+        expect(math.abs(hidden / 144 * 60 - gap) < 3)
+    }
+}
+
+test("who is put somewhere else in a silence is never drawn between") {
+    let ana = await join("Ana")
+
+    for silence in [0.05, 0.1, 0.15, 0.25, 0.4] {
+        let r = rig(ana, |walker, at| {
+            walker.near.at = CFrame(at.tick * 0.3 + (if at.tick >= 300 { 100 } else { 0 }), 0, 0)
+        }, wire: calm(), fps: 144)
+
+        let walker = r.server.add()
+
+        for i in 1..144 * 7 {
+            r.wire.silent = math.abs(i / 144 - 5) < silence / 2
+            r.frame()
+            let off = (r.drawn(walker.id)?.X ?? continue) - r.screen.shown * 0.3
+            expect(off < 6 or off > 94)
+        }
+    }
+}
+
+test("her own thing gets into a car, blinks and falls through a portal without a way between") {
+    let ana = await join("Ana")
+
+    for fps in [60, 144] {
+        for how in ["seat", "portal", "blink"] {
+            let r = rig(ana, |walker, at| {
+                let near = walker.near
+
+                if near.what != .Person or walker.player == nil {
+                    return
+                } else if near.speed == 0 {
+                    near.at = CFrame(5, 3, 0)
+                    near.speed = 1
+                    near.since.start()
+                } else if near.speed == 1 and (if how == "blink" { walker.hands.x > 0 } else { near.since.age() >= 2 }) {
+                    near.speed = 2
+
+                    if how == "seat" {
+                        near.what = .Rider(1)
+                        near.at = CFrame(0, 1.5, 0)
+                    } else {
+                        near.at = CFrame(if how == "blink" { 15 } else { 65 }, 3, 0)
+                    }
+                }
+            }, wire: calm(), fps: fps)
+
+            let car = r.server.add()
+            car.near.what = .Vehicle
+            car.near.at = CFrame(8, 0, 0)
+            let walker = r.server.add(ana)
+            let ends = if how == "seat" { 8 } else if how == "blink" { 15 } else { 65 }
+
+            for i in 1..5 * fps {
+                r.screen.hands.x = if i > 3 * fps { 1 } else { 0 }
+                r.frame()
+                let at = r.drawn(walker.id)?.Position ?? continue
+
+                if r.server.at.tick > 30 {
+                    expect(at.X >= 5 and at.X <= ends and at.Z == 0)
+                    expect(how == "seat" or at.X == 5 or at.X == ends)
+                }
+            }
+
+            expect((r.drawn(walker.id)!.Position - Vector3(ends, if how == "seat" { 1.5 } else { 3 }, 0)).Magnitude < 0.01)
+        }
+    }
+}
+
+test("a player's car finds who sits in it at one place on both sides") {
+    let ana = await join("Ana")
+    var hers = Vector3.zero
+    var its = Vector3.zero
+
+    let r = rig(ana, |walker, at| {
+        if walker.near.what == .Vehicle {
+            let there = at.place(at.thing(2) ?? return) ?? return
+            if at.server { its = there.Position } else { hers = there.Position }
+        }
+    }, wire: calm())
+
+    let car = r.server.add(ana)
+    car.near.what = .Vehicle
+    car.near.at = CFrame(100, 0, 0)
+    let rider = r.server.add(ana)
+    rider.near.what = .Rider(car.id)
+    rider.near.at = CFrame(0, 1.5, 0)
+    r.run(3)
+    expect(its == Vector3(100, 1.5, 0) and hers == its)
+}
+
+test("after a freeze of her machine the others are soon back at the usual moment") {
+    let ana = await join("Ana")
+
+    for freeze in [0.3, 1, 3] {
+        -- What came in the freeze is heard in the frame after the long one.
+        for late in [false, true] {
+            let r = rig(ana, |walker, at| { walker.near.at = CFrame(at.tick * 0.3, 0, 0) }, wire: calm())
+            let walker = r.server.add()
+            r.run(4)
+            let usual = r.behind()
+            r.freeze(freeze, late)
+            r.run(0.2)
+            expect(math.abs(r.behind() - usual) < 4)
+            r.run(1.5)
+            expect(math.abs(r.behind() - usual) < 1.5)
+            expect(math.abs(r.drawn(walker.id)!.X - r.screen.shown * 0.3) < 0.02)
+        }
+    }
+}
+
+test("a server that stood still moves nobody back in one frame") {
+    let ana = await join("Ana")
+
+    for still in [0.3, 0.8, 1.5] {
+        let r = rig(ana, |walker, at| { walker.near.at = CFrame(at.tick * 0.3, 0, 0) }, wire: calm())
+        let walker = r.server.add()
+        let car = r.server.add()
+        car.near.what = .Vehicle
+        car.hands.throttle = 0.1
+        r.run(4)
+
+        -- It runs none of the steps it missed.
+        r.skip(still)
+        var last = r.drawn(walker.id)!.X
+        var last_car = r.drawn(car.id)!.X
+
+        for _ in 1..120 {
+            r.frame()
+            let x = r.drawn(walker.id)!.X
+            let x_car = r.drawn(car.id)!.X
+            expect(x - last > -0.5 and x_car - last_car > -0.5)
+            last = x
+            last_car = x_car
+        }
+
+        expect(math.abs(last - r.screen.shown * 0.3) < 0.02)
+    }
+}
+
+test("things that carry each other are nowhere, and stop nobody") {
+    let ana = await join("Ana")
+    let r = rig(ana, nothing, wire: calm(), reach: 100)
+    let mine = r.server.add(ana)
+    let a = r.server.add()
+    let b = r.server.add()
+    a.near.what = .Rider(b.id)
+    b.near.what = .Rider(a.id)
+    r.run(1)
+    mine.near.at = CFrame(5, 0, 0)
+    r.run(1)
+    expect(r.drawn(mine.id)!.X == 5)
+    expect(r.drawn(a.id) == nil)
+}
+
+test("a car comes and goes with its rider in the same frame, and a rider left behind isn't drawn") {
+    let ana = await join("Ana")
+
+    for seed in 1..4 {
+        let r = rig(ana, |walker, at| {
+            if walker.near.what == .Vehicle {
+                walker.near.at = CFrame(at.tick - 300, 0, 0)
+            }
+        }, wire: Wire(random: Random.new(seed)), reach: 100)
+
+        let _ = r.server.add(ana)
+        let rider = r.server.add()
+        let car = r.server.add()
+        car.near.what = .Vehicle
+        rider.near.what = .Rider(car.id)
+
+        for _ in 1..60 * 9 {
+            r.frame()
+            expect((r.drawn(rider.id) == nil) == (r.drawn(car.id) == nil))
+        }
+
+        let still = r.server.add()
+        rider.near.what = .Rider(still.id)
+        r.run(1)
+        expect(r.drawn(rider.id) != nil)
+        r.server.remove(still)
+        r.run(1)
+        expect(r.drawn(rider.id) == nil)
+    }
+}
+
+test("many things go in messages that may be lost, each short enough for one") {
+    let ana = await join("Ana")
+    let r = rig(ana, |walker, at| { walker.near.at = CFrame(at.tick * 0.3, 0, walker.id) }, wire: calm())
+    let send = r.server.newest!
+    var most = 0
+    var told = 0
+
+    r.server.newest = |player, packet, near, own| {
+        most = math.max(most, packet.rows.len())
+        told += packet.rows.len()
+        expect(packet.rows.len() == near.len())
+        send(player, packet, near, own)
+    }
+
+    for _ in 1..60 {
+        let _ = r.server.add()
+    }
+
+    r.run(3)
+    expect(most >= 4 and most <= 10)
+    expect(told > 60 * 30 * 2)
+
+    for thing in r.server.at.things() {
+        expect(math.abs(r.drawn(thing.id)!.X - r.screen.shown * 0.3) < 0.02)
+    }
+}
+
+test("what a thing does while it moves is judged as her screen showed it") {
+    let ana = await join("Ana")
+    let hers: [int: number] = [:]
+    let its: [int: number] = [:]
+
+    let r = rig(ana, |walker, at| {
+        if walker.player == nil {
+            walker.near.at = CFrame(at.tick * 0.3, 0, 0)
+            walker.near.speed = at.tick // 7
+        } else {
+            let to = if at.server { its } else { hers }
+            to[at.tick] = at.seen(at.thing(2) ?? return).near.speed
+        }
+    }, wire: calm())
+
+    let _ = r.server.add(ana)
+    let _ = r.server.add()
+    r.run(8)
+    var same = 0
+
+    for (tick, speed) in its {
+        if tick > 240 and hers[tick] != nil {
+            expect(hers[tick] == speed)
+            same += 1
+        }
+    }
+
+    expect(same > 200)
+}
