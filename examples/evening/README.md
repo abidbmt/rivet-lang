@@ -27,7 +27,7 @@ Whoever is within 60 metres hears a player's own voice from that character's mou
 
 | He is | He can | It ends |
 |---|---|---|
-| Wounded, 5 minutes | limp, and shoot | a medic: fit. Another hit, or no help: down |
+| Wounded, 5 minutes | limp, and shoot | a medic: fit. Another hit two seconds or more later, or no help: down |
 | Down, 3 minutes | look around | a medic: wounded. No help: dead |
 | Dead | nothing | for good |
 
