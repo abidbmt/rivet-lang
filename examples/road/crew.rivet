@@ -80,13 +80,13 @@ fn crank(turret: Turret, man: Man, hands: Hands, able: number) {
 
 -- How many steps it takes to load: longer without somebody to do it, and with a gun that was hit.
 fn loading(turret: Turret, man: Man, car: Car, at: Now) -> int {
-    let number = man.seat?.number ?? 0
+    let number = man.seat?.car ?? 0
 
     let helped = at.things().find(|other| {
         let its = man_of(other.near) ?? return false
         let seat = its.seat ?? return false
 
-        if seat.number != number or its.out {
+        if seat.car != number or its.out {
             return false
         }
 
@@ -117,11 +117,11 @@ fn shoot(mover: Mover, man: Man, car: Car, turret: Turret, at: Now) {
     let (from, way) = muzzle(car.model.table(), there.Rotation + there.Position / METRE, man.turn, man.lift)
     let velocity = way * shell.speed + car.speed
     gun.wait = loading(turret, man, car, at)
-    at.tell(.Shot(seat.number, from, velocity.Unit, velocity.Magnitude, gun.shell))
+    at.tell(.Shot(seat.car, from, velocity.Unit, velocity.Magnitude, gun.shell))
 
     if at.server {
         let kept = mover.kept()
-        kept.fired.push(Fired(model: car.model, number: seat.number, shell: gun.shell, at: from, velocity: velocity))
+        kept.fired.push(Fired(model: car.model, number: seat.car, shell: gun.shell, at: from, velocity: velocity))
         kept.seen = seen_by(at)
     }
 }
@@ -212,7 +212,7 @@ pub fn seen_by(at: Now) -> [Seen] {
         let car = car_of((at.thing(seat.car) ?? continue).near) ?? continue
 
         if car.model.table().places[seat.place].job == .Gunner {
-            turns[seat.number] = man_of(at.near(thing))?.turn ?? 0
+            turns[seat.car] = man_of(at.near(thing))?.turn ?? 0
         }
     }
 

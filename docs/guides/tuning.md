@@ -81,7 +81,7 @@ Your files hold the set you are playing. A yellow mark on a slider is where the 
 
 ## On every screen at the same step
 
-In [`rivet.act`](at-once.md), a step runs on the player's screen first and on the server after. If the number changed on one side before the other, the screen would be put right for a moment. So the server says from which step it holds, 0.4 seconds ahead, and both sides change there. A step that runs again after that still uses the number it had.
+In [`rivet.act`](at-once.md), a step runs on the player's screen first and on the server after. If the number changed on one side before the other, the screen would be put right for a moment. So the server says from which step it holds, and both sides change there. That is about 0.2 seconds ahead on one PC, and as much more as the slowest player's connection needs. A step that runs again after that still uses the number it had.
 
 Two things to know:
 

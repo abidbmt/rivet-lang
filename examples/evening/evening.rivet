@@ -13,12 +13,14 @@ use life.{Life}
 use north.{Plan, deploy, north_thinks}
 use numbers.{METRE, numbers}
 use officer.{officer_thinks}
+use over.{Lived, ends_soon, how_it_ended, it_ends_soon, it_is_over}
 use orders.{mark, report, rub_out, send, understood}
 use people.{Due, Evening, Paper, Role, Sign, Squad, Trooper, Verb, Word, squad_name}
-use soldier.{Soldier, go}
+use soldier.{Side, Soldier, go}
 use squads.{squads_think}
+use told.{say}
 use truck.{Run, Truck}
-use valley.{Place, field, words_for}
+use valley.{Place, field, place_at, words_for}
 use ways.{ways}
 
 -- The evening as it is played: who is there, and what a player may ask of it.
@@ -34,6 +36,9 @@ pub player struct Mine {
     -- Whether they are helping somebody, or carry one.
     helps: bool = false
     carries: bool = false
+
+    -- Whether their pouches are being filled.
+    fills: bool = false
 }
 
 fn hand_over(man: Trooper) {
@@ -49,6 +54,14 @@ struct Corpse {
 }
 
 let corpses: [Corpse] = []
+
+-- How far a leader is heard.
+let HEARD = 60 * METRE
+
+-- Who each player was before, by their number.
+let ended: [int: [Lived]] = [:]
+var warned = false
+var over = false
 let LIE = 6 * 60
 
 -- Somebody's body does what the rules say of them. The other side's men get theirs here, and a dead program's body stays
@@ -158,6 +171,10 @@ client remote fn you_died(name: string, squad: string, minute: int, at: Vector3,
     end_as(name, squad, minute, words_for(at), of)
 }
 
+client remote fn hears(name: string, text: string) {
+    say("{name}: {text}", 5)
+}
+
 client remote fn wait_for(why: string) {
     tell_why(why)
 }
@@ -174,7 +191,7 @@ fn full() -> bool {
 -- are any.
 fn seat_for() -> (Role, int) {
     if not full() {
-        return evening.vacancy()
+        return no_doctor()
     }
 
     var best: Trooper? = nil
@@ -198,6 +215,18 @@ fn seat_for() -> (Role, int) {
         return (man.role, man.squad)
     }
 
+    no_doctor()
+}
+
+-- The doctor never leaves the camp, which is no evening for anybody: a program takes that place.
+fn no_doctor() -> (Role, int) {
+    let (role, squad) = evening.vacancy()
+
+    if role != .Doctor {
+        return (role, squad)
+    }
+
+    let _ = add(.Doctor, 0)
     evening.vacancy()
 }
 
@@ -258,6 +287,9 @@ fn hear(news: News) {
             man.life = life
             settle(evening, man)
             let grave = evening.graves[evening.graves.len()]
+            let lives = ended[user] ?? []
+            lives.push(Lived(name: man.name, squad: squad_name(man.squad), died: math.floor(evening.clock), cause: grave.cause))
+            ended[user] = lives
 
             if let player = man.player {
                 you_died(player, man.name, squad_name(man.squad), math.floor(evening.clock), man.at, grave.cause)
@@ -284,6 +316,14 @@ evening.body = |side| {
     let man = arena.add()
     man.near.side = side
     man.id
+}
+
+evening.says = |who, text| {
+    for man in evening.men {
+        if man.squad == who.squad and man.side == who.side and not man.down() and (man.at - who.at).Magnitude < HEARD {
+            hears(man.player ?? continue, who.name, text)
+        }
+    }
 }
 
 evening.clears = |who| {
@@ -330,6 +370,34 @@ strikes = |id, part, _| {
     hurt(evening, man, where, part == .Head)
 }
 
+-- Magazines come with the truck, and lie at the camp and at every place that is held. Whoever stands there with nobody
+-- to shoot at fills his pouches, one after the other.
+fn fill_pouches() {
+    let stands = evening.truck.stands(evening.clock)
+
+    for man in evening.men {
+        let body = arena.at.thing(man.id) ?? continue
+        let own = body.own()
+        let lacks = man.up() and man.seat == 0 and own.spare.len() < numbers.shooting.spare
+        let by_truck = man.side == .South and stands and (evening.truck.tail(evening.clock) - man.at).Magnitude < 6 * METRE
+        let fills = lacks and not man.fights(evening.clock) and (by_truck or holds_here(man))
+
+        if fills {
+            own.spare.push(numbers.shooting.rounds)
+        }
+
+        if let mine = Mine.of(man.player ?? continue) {
+            mine.fills = fills
+        }
+    }
+}
+
+fn holds_here(man: Trooper) -> bool {
+    let place = place_at(man.at)
+    let inside = (Vector3(man.at.X, 0, man.at.Z) - place.at()).Magnitude < place.round()
+    inside and evening.owned.find(|owned| owned.place == place)?.side == man.side
+}
+
 -- What each player is told of their own body.
 fn tell_bodies() {
     for man in evening.men {
@@ -346,7 +414,29 @@ fn tell_bodies() {
     }
 }
 
+-- Everybody stands, and every player sees who they were.
+fn finish(how: string) {
+    over = true
+    let dead = |side: Side| evening.graves.filter(|grave| grave.side == side).len()
+
+    for man in evening.men {
+        man.task = .Rest
+        man.foe = 0
+
+        if let player = man.player {
+            let lives = ended[player.UserId] ?? []
+            lives.push(Lived(name: man.name, squad: squad_name(man.squad), died: nil, cause: ""))
+            it_is_over(player, how, dead(.South), dead(.North), lives)
+        }
+    }
+}
+
 pub fn pass(tick: int) {
+    if over {
+        move_bodies(evening, tick)
+        return
+    }
+
     eyes_look(evening, field, tick % RATE, RATE)
 
     -- The rest twice a second, and no two heavy things in the same step.
@@ -372,8 +462,22 @@ pub fn pass(tick: int) {
                 kept_passes(evening.men)
             }
 
+            if not warned and ends_soon(evening) {
+                warned = true
+                it_ends_soon.all()
+            }
+
+            if let how = how_it_ended(evening) {
+                finish(how)
+                return
+            }
+
             care_passes(evening, 0.5)
             tell_bodies()
+
+            if tick % (RATE * 3) == 24 {
+                fill_pouches()
+            }
 
             corpses.retain(|corpse| {
                 if evening.clock - corpse.clock < LIE {

@@ -30,6 +30,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 from pathlib import Path
 
 import cut
@@ -67,10 +68,23 @@ def on_server(text):
     return '\ntest("random")' in text
 
 
+def write(text, scratch):
+    """Writes a program out, a file or two (`twins.in_two`), and gives the one to run."""
+    shared, two, main = text.partition(f"{twins.MAIN}\n")
+    if not two:
+        source = scratch / "random.rivet"
+        source.write_text(text)
+        return source
+    game = scratch / "game"
+    game.mkdir(exist_ok=True)
+    (game / "shared.rivet").write_text(shared)
+    (game / "main.rivet").write_text(main)
+    return game / "main.rivet"
+
+
 def run(text, level, scratch, seconds=SLOW):
     """What a program did at one level: `(how it went, what it said)`."""
-    source, script = scratch / "random.rivet", scratch / "random.luau"
-    source.write_text(text)
+    source, script = write(text, scratch), scratch / "random.luau"
     made = start(RIVET, "luau", source, level, seconds=HANGS)
     if not made:
         return "the compiler hangs", ""
@@ -108,7 +122,7 @@ def played(source, level, seconds):
         return "calls itself too deep", ""
     if any(end in out for end in ("the test still ran after", "waited past a day")):
         return "slow", ""
-    if "FAIL  random" in out and "random.rivet" not in out:
+    if "FAIL  random" in out and ".rivet:" not in out:
         return "a stop names no line", out
     return "ran", out
 
@@ -122,7 +136,7 @@ def stops(out):
 
 def told(out):
     """What a run said, without the lines a twin moves and the code it writes another way."""
-    out = re.sub(r"\brandom\.rivet:\d+: ", "", stops(out))
+    out = re.sub(r"\b(random|main|shared)\.rivet:\d+: ", "", stops(out))
     out = re.sub(r"(error: ).*( can't go from )", r"\1a place\2", out)
     return re.sub(r"`[^`]*` is nil", "nil", out)
 
@@ -173,7 +187,10 @@ FINE = {None, "refused", *HEAVY, "the twin is refused"}
 def one(job):
     seed, off, only, short = job
     rng = random.Random(seed)
-    root = programs.make(rng, off, world=seed % 4 == 0)
+    try:
+        root = programs.make(rng, off, world=seed % 4 == 0)
+    except Exception:
+        return seed, "no program was written", f"## Seed {seed}\n\n```text\n{traceback.format_exc()}```\n"
     changes = twins.choose(root, rng, only)
     with tempfile.TemporaryDirectory() as scratch:
         scratch = Path(scratch)

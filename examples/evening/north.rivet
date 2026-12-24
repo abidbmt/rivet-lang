@@ -202,7 +202,9 @@ fn think_band(evening: Evening, band: Band, seconds: number, ways: Ways) {
     }
 
     -- An attack that gets nowhere is given up too.
-    let stuck = band.want == .Attack and evening.clock - band.since > 60 * numbers.war.tries_for
+    -- And whoever holds a place under fire for that long has nothing left to fire.
+    let fought = evening.clock - band.since
+    let stuck = band.want == .Attack and fought > 60 * numbers.war.tries_for or band.want == .Hold and band.place != .Depot and fought > 60 * numbers.war.holds_for
 
     if stuck or band.want != .Back and fights and band.place != .Depot and too_few(evening, up, .North, band.at, band.strength * numbers.war.gives_up) {
         go(evening, band, next_east(band.place), true, ways)

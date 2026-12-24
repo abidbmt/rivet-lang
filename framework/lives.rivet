@@ -4,8 +4,9 @@
 -- `LoadCharacter`, the player's leaving) or destroyed, whichever comes
 -- first. A body that is not a `Character` yet, a Humanoid and a root short,
 -- begins its life when they come. The lives each `on Players.spawned` gave
--- end first, then the player's own, which `player.life()` reads. The
--- server hears lives from the start; a client from its first `spawned`.
+-- end first, then the player's own, which `player.life()` reads. Lives are
+-- heard before any of the game's own lines run, on the server and on a
+-- client whose code asks for one.
 
 -- One `on Players.spawned`: its lines, and the life it gave each player.
 struct RivetSpawner {
@@ -25,7 +26,6 @@ struct RivetLiving {
 
 var spawners: [RivetSpawner] = []
 var livings: [Player: RivetLiving] = [:]
-var lives_heard = false
 
 -- A life ends: each `spawned`'s first, then the player's own.
 fn life_stops(player: Player, l: RivetLiving) {
@@ -175,11 +175,6 @@ fn lives_come(player: Player, stay: Lifetime) {
 
 -- Lives heard, once on each side.
 fn hear_lives() {
-    if lives_heard {
-        return
-    }
-
-    lives_heard = true
     let always = Lifetime()
 
     on Players.entered until always |player, stay| {
@@ -189,12 +184,15 @@ fn hear_lives() {
 
 hear_lives()
 
+client {
+    hear_lives()
+}
+
 impl Players {
     -- Runs `heard` as each life of a character of a player who can play
     -- begins, first for each living already, with a `Lifetime` that ends at
     -- its death, its removal or the player's leaving, or when it ends.
     fn spawned(self, heard: block(Player, Character, Lifetime)) until life {
-        hear_lives()
         let s = RivetSpawner(heard: heard, lives: [:], live: true)
         spawners.push(s)
 
@@ -210,7 +208,7 @@ impl Players {
 
 impl Player {
     -- The life of their character now, or `nil` while it is dead or not
-    -- there. A client hears lives from its first `spawned`.
+    -- there.
     fn life(self) -> Lifetime? {
         livings[self]?.life
     }

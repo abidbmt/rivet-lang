@@ -1,9 +1,9 @@
 use arena.{screen}
 use evening.{Mine, choose, draw_mark, heard_it, order, rub, tell_officer}
-use evening_clock.{began}
+use evening_clock.{began, o_clock}
 use field.{LONG, WIDE}
 use keys.{Keys, reading}
-use numbers.{METRE, numbers}
+use numbers.{METRE}
 use people.{Mark, Order, Report, Role, Sign, Verb, Word, squad_name}
 use valley.{Place, my_field, words_for}
 
@@ -50,14 +50,6 @@ client var here = ""
 
 client fn at(point: Vector3) -> UDim2 {
     UDim2.fromScale((point.X + LONG) / (LONG * 2), (point.Z + WIDE) / (WIDE * 2))
-}
-
--- What the clock on the wall says, `seconds` into the evening.
-pub client fn o_clock(seconds: number) -> string {
-    let all = math.floor(seconds / 60)
-    let hour = numbers.evening.begins + all // 60
-    let minute = all % 60
-    "{hour}:{if minute < 10 { "0" } else { "" }}{minute}"
 }
 
 client fn stroke(from: Vector3, to: Vector3, color: Color3, thick: int) -> Frame {

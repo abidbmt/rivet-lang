@@ -1,0 +1,35 @@
+-- The game after an update: every field of `older/` holds more than it did.
+enum Rank {
+    Rookie
+    Veteran
+    Legend
+}
+
+enum Hold {
+    Fit
+    Down(left: int, by: string?)
+    Flying(height: int)
+}
+
+struct Item {
+    name: string
+    rank: Rank = .Rookie
+    shine: int = 0
+}
+
+saved struct Purse {
+    count: int = 0
+    gems: int = 10
+    rank: Rank = .Rookie
+    hold: Hold = .Fit
+    bag: [Item] = []
+    best: [string: number] = [:]
+    born: int = 0
+}
+
+fn give(from: Player, to: Player) -> bool {
+    await Purse.trade(from, to, |a, b| {
+        a.gems -= 1
+        b.gems += 1
+    })
+}

@@ -1,10 +1,10 @@
-use aboard.{Aboard, aboard, carrier, mine}
+use aboard.{Aboard, aboard, mine}
 use arena.{me, screen}
 use crew.{turret_at}
 use ground.{my_ground}
 use numbers.{METRE, studs}
 use shape.{pieces}
-use sounds.{engine_in, turn_engine}
+use sounds.{engine_in, play, turn_engine}
 use things.{Man, Mover, Side, man_of}
 use vehicle.{Moves, Vehicle}
 use view.{behind}
@@ -113,6 +113,10 @@ client fn put(shown: Shown, found: Aboard) {
     if car.lost != shown.lost {
         shown.lost = car.lost
 
+        if car.lost {
+            play("gun", 4, found.at.Position / METRE, volume: 1, speed: 0.3, near: 15, carries: 1200)
+        }
+
         for (i, part) in shown.parts.enumerate() {
             part.Color = if car.lost { BURNT } else { shown.shades[i] }
         }
@@ -162,7 +166,7 @@ client fn stands_at(mover: Mover, man: Man) -> (CFrame, number)? {
     }
 
     let seat = man.seat ?? return nil
-    let found = aboard(carrier(seat) ?? return nil) ?? return nil
+    let found = aboard(screen.at.thing(seat.car) ?? return nil) ?? return nil
     let place = found.vehicle.places[seat.place]
 
     if not place.seen {

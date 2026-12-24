@@ -97,10 +97,9 @@ fn numbers_change_in_a_match() {
 
 #[test]
 fn numbers_change_at_one_step_on_a_bad_network() {
-    plays(Network {
-        ping: 150.0,
-        loss: 0.0,
-    });
+    for ping in [50.0, 150.0, 400.0] {
+        plays(Network { ping, loss: 0.0 });
+    }
 }
 
 #[test]
