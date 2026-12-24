@@ -34,6 +34,8 @@ fn step(field: Field, man: Soldier, at: Now, work: Work) {
 
 pub fn rules(field: Field, work: Work = Work()) -> Rules[Near, Own, Kept, Hands, Noise] {
     Rules(
+        -- Who has reached cover is safe three tenths of a second later.
+        oldest: 18,
         near: Near(),
         own: Own(),
         kept: Kept(),

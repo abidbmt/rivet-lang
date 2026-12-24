@@ -22,8 +22,15 @@ pub fn show_crew(number: int, at: Vector3) {
     }
 }
 
+-- Nothing of the valley is so far from its middle, in metres.
+let NOWHERE = 5000
+
 @limit(per_second: 3)
 pub server remote fn point_at(player: Player, at: Vector3) {
+    if at.Magnitude > NOWHERE {
+        return
+    }
+
     let who = arena.of(player).find(|mover| man_of(mover.near) != nil) ?? return
     let seat = man_of(who.near)?.seat ?? return
     asked[seat.car] = at

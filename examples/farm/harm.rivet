@@ -7,10 +7,6 @@ use soldier.{Now, Soldier, fallen, go, grip}
 
 -- The bullets on the server, and what they do to who they hit or only pass. The server alone decides it.
 
--- A shot is judged by what the shooter's screen showed, but never by what is longer ago than this, in steps: who
--- has reached cover is safe a fifth of a second later.
-let LATEST = 12
-
 -- By whose they are.
 let flying: [int: [Round]] = [:]
 
@@ -31,10 +27,9 @@ pub fn launch(man: Soldier, flight: Flight) {
 -- goes on as the shooter's screen does.
 pub fn fly_on(man: Soldier, at: Now) {
     let mine = flying[man.id] ?? return
-    let moment = math.max(math.min(at.view, at.tick - 1), at.tick - LATEST)
 
     mine.retain(|round| {
-        match flies(field, round, at.all, |other| stood(other, moment, at.near(other)), |other| shake(other, at)) ?? return flies_on(round) {
+        match flies(field, round, at.all, |other| stood(other, at.view, at.near(other)), |other| shake(other, at)) ?? return flies_on(round) {
             Man(other, part, _) => hurt(other, part, round, at)
             _ => {}
         }

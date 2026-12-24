@@ -355,7 +355,7 @@ Draw in `screen.drawn = |dt| { ... }`, which runs once a frame after the library
 
 `screen.things()` holds every thing this player knows, `screen.own()` theirs. Set the pose from the state and its `age()`. Don't start an animation once and leave it: after going back the state may be another.
 
-**Others are shown a moment in the past, evenly** (a vehicle isn't, below)**:** who is there, what they do, their events and their places all belong to one moment, `screen.shown`, a step of the server with its part. It is as far back as this player's connection needs and no further: about 70 ms more than a message takes on a rough one. It goes with the player's hands, and `at.seen` and `at.place` on the server go by it. A cheat's machine can claim an older moment, a second at most, and what it claims goes on at least three quarters as fast as time.
+**Others are shown a moment in the past, evenly** (a vehicle isn't, below)**:** who is there, what they do, their events and their places all belong to one moment, `screen.shown`, a step of the server with its part. It is as far back as this player's connection needs and no further: about 70 ms more than a message takes on a rough one. It goes with the player's hands, and `at.seen` and `at.place` on the server go by it. A cheat's machine can claim another moment: a second old at most, or `Rules(oldest: 18)` steps, and what it claims goes on by 0.75 to 3 steps at each step. So a step that looks at the last three steps of a blow has missed none of it.
 
 **What a step moves itself,** say so and say where it is:
 
@@ -618,7 +618,7 @@ A test that puts a network of its own between the two sides sets `arena.show` an
 
 ## Rules
 
-`near`, `own`, `kept`, `hands` are what each thing starts with; `Nothing()` where there is none. `step` is the step. `place` gives where a thing stands on this side now, `kind` what it is, and `nearer` how much later people are drawn than they are known ([Drawing](#drawing)). `reach` is how many studs away a thing is told, 0 for everywhere, which is what it is when a game doesn't say. `sees` keeps back what a player can't see: `|player, from, thing| -> bool`, asked on the server four times a second with the place of the player's own thing; [what a hill hides](../docs/guides/seeing.md) has an answer ready. A thing that isn't told isn't on that player's machine at all, and who sits in it goes with it. `name` tells two hosts of one game apart: two that run need two names. `careful` is on in Studio and in `rivet test`, and off in a game.
+`near`, `own`, `kept`, `hands` are what each thing starts with; `Nothing()` where there is none. `step` is the step. `place` gives where a thing stands on this side now, `kind` what it is, `nearer` how much later people are drawn than they are known ([Drawing](#drawing)), and `oldest` how many steps ago at most a screen may have shown what its player is judged by, a second when a game doesn't say. `reach` is how many studs away a thing is told, 0 for everywhere, which is what it is when a game doesn't say. `sees` keeps back what a player can't see: `|player, from, thing| -> bool`, asked on the server four times a second with the place of the player's own thing; [what a hill hides](../docs/guides/seeing.md) has an answer ready. A thing that isn't told isn't on that player's machine at all, and who sits in it goes with it. `name` tells two hosts of one game apart: two that run need two names. `careful` is on in Studio and in `rivet test`, and off in a game.
 
 `rules` is a `let` of both sides, each with its own copy. A game whose sides differ, such as a step that shoots at one map on the server and at another on the client, writes a function that gives a `Rules`, and calls it on each.
 
@@ -629,7 +629,7 @@ A test that puts a network of its own between the two sides sets `arena.show` an
 ## Limits
 
 - Each player has one screen for each host, and a step runs only for their own things, and for others' vehicles. A pet that a player leads is theirs too: `arena.add(player)` twice. `screen.own()` is the one they have led longest: their person, not the car they took over.
-- A thing remembers 1 second for `seen`. Someone further behind than that is judged by what they saw 1 second ago. The player's own machine says how far behind it is, and may not say less than before: a cheat can play as somebody a second behind, no more.
+- A thing remembers 1 second for `seen`. Someone further behind than that is judged by what they saw 1 second ago. The player's own machine says how far behind it is, so a cheat can play as somebody a second behind, who still hits what has long been behind a wall. In a game with guns say how much of that you allow: `Rules(oldest: 18)` is three tenths of a second, for everything that a step asks of others. Take the farthest player to be fair to, there and back, in steps, and add 6: 18 is for 200 ms ([Cheaters](../docs/guides/cheating.md)).
 - An error in one thing's step doesn't stop the others', nor the screen of its player. That thing stands still until its step runs through again.
 - When the server or a player's machine stands still for half a second or more, that player's hands count again within about a second.
 - It needs no Server Authority, and doesn't use it.

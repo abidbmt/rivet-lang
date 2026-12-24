@@ -137,13 +137,15 @@ ok    nobody orders another's units
 1 test: 1 passed, 0 failed
 ```
 
+**Is it a place at all?** `Vector3(1e30, 0, 0)` is one of real numbers, and its length is infinite, since Roblox measures it in 32 bits. In one of our games a player could point at a place for the others in their car, and with this one all their screens stopped. A line about the map's edge, as above, keeps it out.
+
 **How near are they?** Where a Roblox character stands is no proof. Its physics run on its player's machine, [which says where it is](https://create.roblox.com/docs/physics/network-ownership), so a check of the distance stops only honest players. What moves by `rivet.act` stands where the server worked it out.
 
 ## 2. How often, and how much may wait?
 
 Give every `server remote fn` a `per_second`. To choose it, take the dearest call there can be: in one of our games an order to 600 units took the server 6.5 ms, so a player with 20 calls a second could take an eighth of its time.
 
-The limit counts calls, not what they leave behind. In the same game an order could wait for the one before it, and ten seconds of a machine's orders left 56,000 waiting. That is what `MOST_LATER` is for, above. Whatever a call adds to a list needs such a number.
+The limit counts calls, not what they leave behind. In the same game an order could wait for the one before it, and ten seconds of a machine's orders left 56,748 waiting. That is what `MOST_LATER` is for, above. Whatever a call adds to a list needs such a number.
 
 ## 3. What is each player told?
 
@@ -197,18 +199,20 @@ fn step(shooter: Shooter, at: Now) {
     }
 }
 
-let rules = Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step, oldest: 12)
+let rules = Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step, oldest: 18)
 ```
 
-Fifty times somebody went down behind a wall in our shooter, and we counted who was hit there all the same:
+In our shooter somebody went down behind a wall fifty times, and we counted who was hit there all the same. Then a person fought 600 times against a bot, 200 ms away, with 5% of what may be lost lost:
 
-| | Without `oldest` | `oldest: 12` |
+| | Without `oldest` | `oldest: 18` |
 |---|---|---|
-| a machine that says it is far behind | 36, up to 1.03 s after | 11, up to 0.45 s after |
-| a person, 100 ms away | 0 | 0 |
-| a person, 200 ms away, 5% lost: hits in all | 71 | 76 |
+| a machine that says it is far behind: hits behind the wall | 36, up to 1.03 s after | 16, up to 0.43 s after |
+| a person, 100 ms away: hits behind the wall | 0 | 0 |
+| a person, 200 ms away: fights won of 600 | 386 | 375 |
 
-So 12 costs an honest player nothing up to 200 ms. Someone farther away than that has to aim a little ahead. Leave it out where a late shot does no harm, such as players together against the game's own enemies.
+The 11 fights are within chance. To choose your own number, take the farthest player you want to be fair to, there and back, in steps, and add 6: their screen is that old. For 200 ms that is 12 and 6. We tried 12 as well, and there a careful shot from 200 ms needed two thirds more rounds.
+
+Leave `oldest` out where a late shot does no harm, such as players together against the game's own enemies.
 
 ## 5. What does leaving cost?
 
@@ -261,7 +265,7 @@ A server that crashes takes nothing from anybody: `left` is written only as a pl
 
 ## What nobody can stop
 
-A machine that aims sees what it is told, and presses the same keys as a person. In our shooter it won all of 25 fights against a bot, with one round each and 0.2 seconds a fight; our stand-in for a person won 17, with twelve rounds and four seconds each.
+A machine that aims sees what it is told, and presses the same keys as a person. In our shooter, 200 ms away, it won 563 of 600 fights against a bot, with one round each. Our stand-in for a person won 375, with thirteen rounds each.
 
 What helps is to let it know less (question 3), and to have the rules ask for more than aim: a gun that takes time to come up, a round that takes time to fly. And a server can write down two numbers for each player: rounds for each hit, and the time from first sight to the hit. One quick shot is luck, and a hundred are not. Look at them yourself before anybody is sent away, since a very good player is rare as well.
 

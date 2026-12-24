@@ -8,6 +8,7 @@ use ground.{ground}
 use heron.{HERON}
 use numbers.{METRE}
 use pilot.{pilot}
+use pointing.{point_at}
 use rays.{meets}
 use rivet.act.{RATE}
 use rounds.{SOLID}
@@ -268,8 +269,8 @@ test("late: a machine that says it is behind, at 150 metres") {
     let ben = await join("Ben")
     await task.wait(1)
 
-    -- It goes 2 m in the fifth of a second that the road allows, and half of it is another 2.
-    expect(await gunnery(ben, .Behind, 150) < 4.5)
+    -- It goes 3 m in the three tenths of a second that the road allows, and half of it is another 2.
+    expect(await gunnery(ben, .Behind, 150) < 5.5)
 }
 
 ------------------------------------------------------------------------
@@ -347,6 +348,39 @@ test("back: a machine that puts it on the road at each shot") {
     let ana = await join("Ana")
     await task.wait(1)
     await duck(ana, true)
+}
+
+------------------------------------------------------------------------
+-- A place so far off that its distance isn't a number any more
+------------------------------------------------------------------------
+
+test("asks: the gunner is shown the end of the world") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    let seat = man_of(mover_of(ana).near)!.seat!
+    var odd = 0
+
+    for at in [Vector3(1e30, 0, 1e30), Vector3(-3e38, 3e38, 3e38), Vector3(1e6, 0, 0)] {
+        point_at(ana, at)
+        await task.wait(3)
+
+        for thing in arena.at.things() {
+            if let man = man_of(thing.near) {
+                if not (math.abs(man.turn) < 100 and math.abs(man.lift) < 100) {
+                    odd += 1
+                }
+            }
+        }
+
+        let (_, car) = numbered(seat.car)!
+
+        if not (car.at.Position.Magnitude < 1e6) {
+            odd += 1
+        }
+    }
+
+    print("+ shown the end of the world: guns_astray {odd}")
+    expect(odd == 0)
 }
 
 ------------------------------------------------------------------------
