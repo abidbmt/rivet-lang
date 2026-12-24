@@ -1080,6 +1080,19 @@ test("whoever leads sees a death half a minute later, also from above") {
     let above = await what_shows(ana)
     print(above)
     expect(string.find(above.title, "From above") != nil and above.eye.Position.Y > 5 * METRE)
+
+    -- She falls meanwhile: it isn't told over what she watches.
+    let hers = arena.of(ana)[1]
+    let from = metres(-2.8, 1.6, 8)
+
+    for _ in 1..2 {
+        launch(dummy(-9, 14), shot(from, (hers.near.at + metres(0, 1.2, 0) - from).Unit))
+        await task.wait(0.2)
+    }
+
+    await task.wait(1)
+    let still = await what_shows(ana)
+    expect(fallen(hers.near) and still.title != "" and still.told == "")
     press(ana, .L)
     await task.wait(0.2)
     expect((await what_shows(ana)).title == "")

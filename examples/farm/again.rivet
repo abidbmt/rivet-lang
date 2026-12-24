@@ -13,7 +13,7 @@ use shapes.{shapes}
 use shown.{flash_of, hold_up, put_away}
 use soldier.{Hold, Near, Noise, Side, Soldier, eased, fallen}
 use sounds.{one_of, play}
-use told.{silent}
+use told.{line, silent}
 use view.{away}
 use walk.{eye_of}
 use worn.{model_of}
@@ -940,6 +940,7 @@ pub struct Shows {
     title: string
     why: [string]
     hint: string
+    told: string
     time: number
     line: int
     eye: CFrame
@@ -948,7 +949,7 @@ pub struct Shows {
 pub client fn shows() -> Shows {
     let labels = Players.LocalPlayer!.FindFirstChild("PlayerGui")!.FindFirstChild("Again")!.GetChildren()
     let read = |i: int| (labels[i] as? TextLabel)!.Text
-    Shows(title: read(1), why: string.split(read(2), "\n"), hint: read(3), time: showing?.time ?? 0, line: line_made.len(), eye: workspace.CurrentCamera!.CFrame)
+    Shows(title: read(1), why: string.split(read(2), "\n"), hint: read(3), told: line, time: showing?.time ?? 0, line: line_made.len(), eye: workspace.CurrentCamera!.CFrame)
 }
 
 -- Seconds it stands still at the end.
@@ -982,18 +983,20 @@ pub client fn draw_again(dt: number) -> bool {
         open_up(now)
     }
 
-    draw_scene(now, dt)
-
     if now.held > STANDS {
         if now.eyes == .Mine {
             look_with(now, .Theirs)
         } else if now.place == 0 {
             close()
+            return false
         } else {
             look_with(now, now.eyes)
         }
     }
 
+    -- What the fight outside tells the player isn't shown over it.
+    silent()
+    draw_scene(now, dt)
     true
 }
 
