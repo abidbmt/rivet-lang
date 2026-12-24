@@ -143,7 +143,7 @@ client fn turned(engine: SteadySound, revs: number) {
 ## What Rivet does with it
 
 - **As late as it is far.** Sound goes 340 metres a second: a gun at 200 metres is heard 0.6 seconds after its flash.
-- **Two ears on a head.** Roblox's own sound leaves the far ear silent from 45 degrees on, and sounds the same ahead and behind. `rivet.sound` puts seven speakers round a measured head, so each ear gets a sound as late and as dull as a real one. A listener who got only recordings pointed at 40 of 40 shots within 15 degrees; with Roblox's own sound, at 23.
+- **Two ears on a head.** Roblox's own sound leaves the far ear silent from 45 degrees on, and sounds the same ahead and behind. `rivet.sound` puts seven speakers round a measured head, so each ear gets a sound as late and as dull as a real one. Recorded on real Roblox, a computed listener with a person's limits pointed within 15 degrees at 35 of 40 shots and 15 of 20 people walking; with Roblox's own sound, at 8 and 1.
 - **Walls.** What is behind one is duller, and stays where it is. A wall is an anchored part that collides and is larger than a person; a hedge of `LeafyGrass` is none.
 - **Rooms.** A closed room rings, by its size.
 - **What matters plays.** At most 24 sounds from a place play at once, and 6 in the player's own head. A new one takes the place of the one that says least. `says` counts first, and then how loud it is.
@@ -152,4 +152,4 @@ client fn turned(engine: SteadySound, revs: number) {
 
 ## In a test
 
-`heard` holds the last hundred sounds this player was given: the recording, from where, how `late`, how `loud`, through how much `walls`, and what it `says`. No file is loaded in a test, so none plays there.
+`heard` holds the last hundred sounds this player was given: the recording, from where, how `late`, how `loud`, through how much `walls`, what it `says`, whether it `played` or was left out, and whether it was `hushed`.

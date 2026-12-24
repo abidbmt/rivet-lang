@@ -87,6 +87,9 @@ pub struct HeardSound {
     says: Says
     by: int
     played: bool = false
+
+    -- It began while a shot at the player sounded, and so more quietly.
+    hushed: bool = false
 }
 
 -- A sound that goes on, such as an engine, until `end`.
@@ -163,8 +166,8 @@ fn layers(far: number) -> (number, number, number) {
 
 struct RivetSlot {
     cue: RivetCue? = nil
-    starts: number = 0
-    ends: number = 0
+    starts: number = -math.huge
+    ends: number = -math.huge
 
     -- The start of a sound says more than its ring.
     fn weight(self, now: number) -> number {
@@ -338,6 +341,7 @@ struct RivetVoice {
     wall: AudioFilter? = nil
     place: Attachment? = nil
     cut_at: number? = nil
+    volume: number = 0
 }
 
 struct RivetWaiting {
@@ -352,7 +356,7 @@ struct RivetSteady {
     -- How much wall is between, and how much there was when it last looked.
     walls: number = 0
     seen: number? = nil
-    looks: number = 0
+    looks: number = -math.huge
 }
 
 client let ear = AudioListener(AudioInteractionGroup: "Rivet")
@@ -371,7 +375,9 @@ client let going: [RivetSteady] = []
 client let loading: [string: AudioPlayer] = [:]
 client let last: [Recording: int] = [:]
 client let luck = Random.new()
-client var hushed_until = 0.0
+
+-- The mixer's clock begins some 4 billion seconds below 0, so what comes before any time is not 0.
+client var hushed_until = -math.huge
 
 -- The last hundred sounds, the newest last: what a test asks for.
 pub client let heard: [HeardSound] = []
@@ -576,7 +582,9 @@ client fn start(next: RivetWaiting, now: number) {
     player.PlaybackRegion = NumberRange(from, to)
     player.PlaybackSpeed = speed
     player.TimePosition = from
-    player.Volume = volume_of(cue, now)
+    given.hushed = hushes(given, now)
+    voice.volume = volume_of(cue, now)
+    player.Volume = voice.volume
 
     if let at = given.at {
         voice.place!.WorldPosition = at
@@ -588,9 +596,12 @@ client fn start(next: RivetWaiting, now: number) {
     voice.slot = RivetSlot(cue: cue, starts: next.due, ends: next.due + (to - from) / speed)
 }
 
+client fn hushes(given: HeardSound, now: number) -> bool {
+    given.says != .Danger and given.at != nil and now < hushed_until
+}
+
 client fn volume_of(cue: RivetCue, now: number) -> number {
-    let hushed = cue.heard.says != .Danger and cue.heard.at != nil and now < hushed_until
-    cue.heard.loud * if hushed { HUSH } else { 1 }
+    cue.heard.loud * if hushes(cue.heard, now) { HUSH } else { 1 }
 }
 
 client fn go_on(voice: RivetVoice, now: number) {
@@ -613,7 +624,9 @@ client fn go_on(voice: RivetVoice, now: number) {
 
     let volume = volume_of(cue, now) * left
 
-    if volume != voice.player.Volume {
+    -- A property keeps fewer digits than a number has, so what was set is kept here.
+    if volume != voice.volume {
+        voice.volume = volume
         voice.player.Volume = volume
     }
 

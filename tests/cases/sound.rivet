@@ -117,3 +117,31 @@ test("what reaches a player, how late and how loud") {
     expect(lines[9] == "step: 0.04 s late, loud 0.15, walls 0, says Little, by 0")
     expect(lines[10] == "step: 0.05 s late, loud 0.14, walls 0, says Little, by 0")
 }
+
+client remote fn listen_for_the_hush() {
+    let ear = workspace.CurrentCamera!.CFrame.Position
+    let step = ear + Vector3(5, 0, 0) * METRE
+    play(STEP, step)
+    await task.wait(1)
+
+    play_shot(RIFLE, ear + Vector3(20, 0, 1) * METRE, Vector3(-1, 0, 0), by: 1)
+    await task.wait(0.1)
+    play(STEP, step)
+    await task.wait(1)
+
+    play(STEP, step)
+    await task.wait(0.2)
+    told(heard.map(|it| "{name_of(it.recording)}: played {it.played}, hushed {it.hushed}"))
+}
+
+test("the others hush for a shot at the player, and no longer") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    listen_for_the_hush(ana)
+    await task.wait(4)
+
+    expect(lines[1] == "step: played true, hushed false")
+    expect(lines[2] == "crack: played true, hushed false")
+    expect(lines[lines.len() - 1] == "step: played true, hushed true")
+    expect(lines[lines.len()] == "step: played true, hushed false")
+}

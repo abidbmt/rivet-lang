@@ -1215,8 +1215,8 @@ local defaults = {
 		return bricks.White
 	end,
 	["Team.AutoAssignable"] = true,
-	["AudioPlayer.IsReady"] = false,
-	["AudioPlayer.TimeLength"] = 0,
+	["AudioPlayer.IsReady"] = true,
+	["AudioPlayer.TimeLength"] = 1,
 	["AudioPlayer.Volume"] = 1,
 	["AudioPlayer.Asset"] = "",
 	["Sound.Volume"] = 0.5,
@@ -2132,8 +2132,9 @@ class_methods.AudioEmitter = {
 class_methods.AudioListener = {
 	SetDistanceAttenuation = function() end,
 }
+-- On Roblox it was 2^32 seconds below 0 as a place began (measured 2026-12-24), so a time that starts at 0 is wrong there.
 function methods.GetMixerTime(_)
-	return frame * FRAME
+	return frame * FRAME - 4294967296
 end
 -- An animation track a server plays: playing from `Play` until `Stop`,
 -- which fires `Stopped` a frame later. Its priority, whether it loops and
