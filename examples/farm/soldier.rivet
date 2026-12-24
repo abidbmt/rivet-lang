@@ -50,6 +50,9 @@ pub struct Kept {
 
     -- The step until which a new life waits, for a player who watches their death again.
     watches: int = 0
+
+    -- When its machine had last to know of each enemy, by their ids.
+    knew: [int: int] = [:]
 }
 
 -- What a player, or a bot, wants.
