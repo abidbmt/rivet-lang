@@ -19,6 +19,7 @@ cargo run -- story ../tests/cases/story.rivet   # each `story`'s screen, an Inst
 cargo run -- test ../examples/orchard            # those that reach Roblox too, on Rivet's stand-in server off Roblox
 cargo run -- test ../examples/orchard --roblox   # and those on one server of the test place, one after another, where both must agree; RIVET_ORDER=7 shuffles them, RIVET_ORDER=alone gives each its own server
 cargo run -- test ../tests/roblox/next --roblox --next   # on the coming Roblox: each switch left at Default turned on, a failure's switch named
+RIVET_FRAMEWORK=../framework cargo run -- test ../tests/act-at-once/edges   # with the framework's files in that folder, without building Rivet again
 cargo run -- standin ../tests/standin/probe.luau # Luau on the stand-in server; python3 ../tests/standin/check.py asks Roblox the same
 cargo run -- profile ../examples/wave-defense export.json   # a Script Profiler export from Studio, in Rivet's names
 cargo run --release --example ways_in -- ../examples/depot   # every remote and hand a client can send that game, and what is checked of each
