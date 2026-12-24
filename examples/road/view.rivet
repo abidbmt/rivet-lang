@@ -21,6 +21,7 @@ let AHEAD = 1.2
 let HIGH = 1.62          -- the eye of a man on foot
 
 let WIDE = 70            -- degrees from the top of the picture to the bottom
+let NEARLY = 0.03        -- radians beside a vehicle that still point at it
 let GLASSES = 8          -- and in the commander's glasses
 
 pub client var behind = false
@@ -148,24 +149,27 @@ client fn from_behind(camera: Camera, found: Aboard, dt: number) {
     camera.CFrame = round.Rotation + Vector3(from.X, math.max(from.Y, floor), from.Z)
 }
 
--- Shows the crew what is in the middle of the picture.
+-- Shows the crew what is in the middle of the picture, or a vehicle close to it.
 client fn point() {
     let camera = workspace.CurrentCamera ?? return
     let from = camera.CFrame.Position / METRE
     let way = camera.CFrame.LookVector
-    var far = meets(my_ground, from, from + way * 1500, fine: 3) ?? 1500
+    var at = from + way * (meets(my_ground, from, from + way * 1500, fine: 3) ?? 1500)
+    var nearest = NEARLY
 
     for mover in screen.things() {
         let car = car_of(mover.near) ?? continue
         let toward = car.at.Position - from
-        let along = toward.Dot(way)
+        let off = math.max(way.Angle(toward) - 2 / toward.Magnitude, 0)
+        let seen = meets(my_ground, from, car.at.Position + Vector3(0, 1, 0), fine: 3) == nil
 
-        if along > 8 and along < far + 5 and (toward - way * along).Magnitude < 3 {
-            far = along
+        if toward.Magnitude > 8 and off < nearest and seen {
+            nearest = off
+            at = car.at.Position
         }
     }
 
-    point_at(from + way * far)
+    point_at(at)
 }
 
 client {
