@@ -191,7 +191,7 @@ pub let leaders: [int] = []
 
 -- The one who leads it: whose place it is, whose private server, or anybody in Studio.
 fn leads(player: Player) -> bool {
-    RunService.IsStudio() or leaders.contains(player.UserId) or game.PrivateServerOwnerId == player.UserId or game.CreatorType == .User and game.CreatorId == player.UserId
+    RunService.IsStudio() or leaders.contains(player.UserId) or game.PrivateServerOwnerId == player.UserId or (game.CreatorType == .User and game.CreatorId == player.UserId)
 }
 
 -- Whoever leads asks for a death, the newest first.

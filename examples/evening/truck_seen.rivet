@@ -1,6 +1,6 @@
 use evening_clock.{seconds}
 use numbers.{METRE}
-use weather.{light}
+use weather.{daylight}
 use wheels.{TRUCK, truck_here}
 
 -- The truck as every screen draws it.
@@ -129,7 +129,7 @@ pub client fn draw_truck(dt: number) {
         sound.Volume = 0.16 + fast / 11 * 0.3
     }
 
-    let dark = light(seconds()) < DUSK
+    let dark = daylight(seconds()) < DUSK
 
     if dark != lamps_burn() {
         for lamp in lamps {

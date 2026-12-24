@@ -36,24 +36,29 @@ pub fn launch(man: Soldier, flight: Flight) {
 -- goes on as the shooter's screen does.
 pub fn fly_on(man: Soldier, at: Now) {
     let mine = flying[man.id] ?? return
-    let moment = math.min(at.view, at.tick - 1)
-    let near = numbers.man.aiming.passes_within
-
-    mine.retain(|round| {
-        let met = flies(round, field, at.all, |other| other.near.body.at, |other| limbs_met(stood(other, moment)), |other| shake(other, at), near)
-
-        -- Gone once it met something. Only bodies matter here: a screen shows what it does to a wall.
-        match met ?? return round.flies_on() {
-            Body(other, part, _) => hurt(man, other, part, round, at)
-            Wall(_) => {}
-        }
-
-        false
-    })
+    mine.retain(|round| stays_in_the_air(round, man, at))
 
     if mine.len() == 0 {
         flying.remove(man.id)
     }
+}
+
+-- Moves one on by a step, and hurts whom it meets. Whether it is still in the air then.
+fn stays_in_the_air(round: Round, by: Soldier, at: Now) -> bool {
+    let moment = math.min(at.view, at.tick - 1)
+    let near = numbers.man.aiming.passes_within
+    let met = flies(round, field, at.all, |other| other.near.body.at, |other| limbs_met(stood(other, moment)), |other| shake(other, at), near)
+
+    if met == nil {
+        return round.flies_on()
+    }
+
+    -- Only bodies matter here: a screen shows what it does to a wall.
+    if let Body(other, part, _) = met {
+        hurt(by, other, part, round, at)
+    }
+
+    false
 }
 
 fn hurt(by: Soldier, man: Soldier, part: Part, round: Round, at: Now) {

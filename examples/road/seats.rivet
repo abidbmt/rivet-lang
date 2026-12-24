@@ -94,7 +94,7 @@ fn rise(man: Man) {
     }
 }
 
--- Into a seat that is free. A mate who is out, or a program that makes room, changes places with him, and for somebody who
+-- Into a seat that is free. A mate who is out, or a program that keeps a seat taken, changes places with him, and for somebody who
 -- comes from outside such a program is gone. Gives whether he sits there now.
 pub fn sit(who: Mover, number: int, place: int) -> bool {
     let man = man_of(who.near) ?? return false
@@ -111,10 +111,12 @@ pub fn sit(who: Mover, number: int, place: int) -> bool {
 
     if let there = sits_in(mover, place) {
         let his = man_of(there.near) ?? return false
-        let program = there.kept().stands_in
+        let keeps_it_taken = there.kept().stands_in
         let mine = man.seat
-        let mates = mine?.car == number
-        let gives_way = if mates { program or his.out } else { program and not his.out }
+        let same_crew = mine?.car == number
+
+        -- Who is out is moved by his own crew alone. Who is awake goes only if he is a program that keeps the seat taken.
+        let gives_way = if his.out { same_crew } else { keeps_it_taken }
 
         if not gives_way {
             return false
@@ -124,7 +126,7 @@ pub fn sit(who: Mover, number: int, place: int) -> bool {
         rise(his)
         rise(man)
 
-        if mates {
+        if same_crew {
             put(there, number, mine!.place)
         } else {
             arena.remove(there)

@@ -13,7 +13,7 @@ sky.turn(Weather(cloud: 0.2, sees: 1200, wind: Vector3(3, 0, 1)), over: 0)
 sky.go(hour: numbers.evening.begins, pace: 1)
 
 -- How far one sees so many seconds into the evening, as a share of how far by day.
-pub fn light(clock: number) -> number {
+pub fn daylight(clock: number) -> number {
     math.min(sky.air(sky.since + clock).sees() / SEEN, 1)
 }
 
