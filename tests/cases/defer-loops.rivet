@@ -1,0 +1,30 @@
+-- A loop inside a `defer` can be left: only the `defer` itself runs to its end.
+fn show(xs: [int]) {
+    defer {
+        for x in xs {
+            if x > 1 {
+                break
+            }
+
+            print(x)
+        }
+
+        rows: for x in xs {
+            for y in xs {
+                if y == 2 {
+                    continue rows
+                }
+
+                if x == 3 {
+                    break rows
+                }
+
+                print("{x} {y}")
+            }
+        }
+    }
+
+    print("in")
+}
+
+show([1, 2, 3])

@@ -2484,34 +2484,44 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		local id = HttpService:GenerateGUID(false)
 		ta.id, tb.id = id, id
 		sa.trade, sb.trade = ta, tb
-		local function finish(kept: boolean): boolean
-			if not kept then
+		local kept: boolean? = nil
+		local function finish(did: boolean)
+			if not did then
 				put_back(saved, ra, ta)
 				put_back(saved, rb, tb)
 			end
 			sa.trade, sb.trade = nil, nil
-			return kept
+			kept = did
 		end
-		if not attempt(function()
-			trade_store():SetAsync(id, "pending")
-		end, at) then
-			return finish(false)
-		end
-		wrote(at)
-		ta.marked, tb.marked = true, true
-		local written, left = 0, 2
-		for _, side in { { a, sa }, { b, sb } } do
-			task.spawn(function()
-				if save_now(saved, side[1], side[2]) then
-					written += 1
-				end
-				left -= 1
-			end)
-		end
-		while left > 0 do
+		-- In a thread of its own: what ends the thread that asked, a
+		-- Lifetime or a stop, must not leave the trade half made.
+		task.spawn(function()
+			if not attempt(function()
+				trade_store():SetAsync(id, "pending")
+			end, at) then
+				finish(false)
+				return
+			end
+			wrote(at)
+			ta.marked, tb.marked = true, true
+			local written, left = 0, 2
+			for _, side in { { a, sa }, { b, sb } } do
+				task.spawn(function()
+					if save_now(saved, side[1], side[2]) then
+						written += 1
+					end
+					left -= 1
+				end)
+			end
+			while left > 0 do
+				task.wait()
+			end
+			finish(settle(id, written == 2, at) == "done")
+		end)
+		while kept == nil do
 			task.wait()
 		end
-		return finish(settle(id, written == 2, at) == "done")
+		return kept
 	end
 	for _, saved in kinds do
 		saved.trade = trade

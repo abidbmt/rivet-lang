@@ -1,0 +1,33 @@
+-- A generic function given ints gives an int, wherever the call stands: an
+-- int fits where a number goes, and is still whole there.
+struct Box[T] {
+    held: T
+}
+
+fn same[T](x: T) -> T {
+    x
+}
+
+fn last[T](xs: [T]) -> T? {
+    if xs.len() == 0 {
+        nil
+    } else {
+        xs[xs.len()]
+    }
+}
+
+fn box[T](x: T) -> Box[T] {
+    Box(held: x)
+}
+
+fn half(x: number) -> number {
+    x / 2
+}
+
+let most: int = math.max(same(1), 2)
+let least: int = math.min(last([3, 4]) ?? 5, same(9))
+let near: int = math.clamp(-same(4), 0, same(2) * 3)
+let held: Box[number] = box(1)
+print("{most} {least} {near} {held}")
+print(half((same(3) % 2) * 0.5))
+print(half(same(3)) + half(same(0.5)))

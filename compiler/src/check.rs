@@ -542,7 +542,8 @@ struct FnCtx {
     /// The lines run once, when the program starts: the top level and a
     /// `client` block. Everywhere else they may run again and again.
     once: bool,
-    /// A `defer`'s block, which runs to its end: nothing in it leaves it.
+    /// A `defer`'s block, which runs to its end: nothing in it leaves it, but
+    /// a loop inside it can be left.
     defer: bool,
     /// How many scopes are open in its own block, so a line can tell it is
     /// in that block itself, not a block inside it.
@@ -7206,6 +7207,20 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// Whether a `break` or `continue` leaves a loop of the function or
+    /// `defer` it is in: the one named, or with no name any.
+    fn own_loop(&self, label: Option<&tree::Name>) -> bool {
+        self.fns.last().unwrap().loops > 0
+            && label.is_none_or(|l| {
+                let named = |here: bool| {
+                    self.loop_names
+                        .iter()
+                        .any(|x| x.name == l.text && here == (x.fn_at == self.fns.len()))
+                };
+                named(true) || !named(false)
+            })
+    }
+
     /// `break outer` or `continue outer`: plain when `outer` is the loop
     /// it is in, else a `break` that sets `outer`'s flag on the way out.
     fn jump_to(&mut self, label: &tree::Name, next: bool, word: &str) -> Option<TExprKind> {
@@ -10882,7 +10897,9 @@ impl<'a> Checker<'a> {
                 self.leaves_defer(span, "`return`");
                 self.err_expr(span)
             }
-            ExprKind::Break(_) | ExprKind::Continue(_) if self.fns.last().unwrap().defer => {
+            ExprKind::Break(label) | ExprKind::Continue(label)
+                if self.fns.last().unwrap().defer && !self.own_loop(label.as_ref()) =>
+            {
                 let word = if matches!(e.kind, ExprKind::Break(_)) {
                     "`break`"
                 } else {
@@ -15081,6 +15098,22 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// What the type a generic call must have says of its type parameters.
+    /// Nothing, where the call gives back a `T` its values told: an `int`
+    /// fits where a number goes, and is still whole.
+    fn learn_from_use(
+        &mut self,
+        ret: TypeId,
+        hint: Option<TypeId>,
+        found: &mut HashMap<TypeId, TypeId>,
+    ) {
+        if let Some(h) = hint
+            && !found.contains_key(&self.p.types.strip_optional(ret))
+        {
+            let _ = self.p.types.learn(ret, h, found);
+        }
+    }
+
     /// A call of a generic function. Its type parameters are learned from
     /// the values given, in order, then from the type the call must have;
     /// a function value given (`|c| c.weight`) is checked last, once the
@@ -15191,9 +15224,7 @@ impl<'a> Checker<'a> {
             }
             values[i] = Some(v);
         }
-        if let Some(h) = hint {
-            let _ = self.p.types.learn(ret, h, &mut found);
-        }
+        self.learn_from_use(ret, hint, &mut found);
         let mut ok = true;
         for &t in &generics {
             match found.get(&t).copied() {
@@ -16346,9 +16377,7 @@ impl<'a> Checker<'a> {
             }
             values.push(v);
         }
-        if let Some(h) = hint {
-            let _ = self.p.types.learn(ret, h, &mut found);
-        }
+        self.learn_from_use(ret, hint, &mut found);
         let mut ok = true;
         for &t in &params {
             match found.get(&t).copied() {

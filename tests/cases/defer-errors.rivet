@@ -51,3 +51,13 @@ fn values() {
         print("x")
     }
 }
+
+fn named(items: [int]) {
+    rows: for i in items {
+        defer {
+            for j in items {
+                break rows
+            }
+        }
+    }
+}
