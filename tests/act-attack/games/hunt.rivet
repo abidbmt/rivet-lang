@@ -427,7 +427,7 @@ struct Game {
                     all[n].near.hits += 1
                     all[n].own().counts[0] += 1
 
-                    if all[n].near.kind != .Vehicle {
+                    if all[n].near.kind is not .Vehicle {
                         all[n].near.doing = .Stunned
                         all[n].near.since.start()
                     }
@@ -451,7 +451,7 @@ struct Game {
                 }
             }
             Mount(n, car) => {
-                if n <= all.len() and car <= all.len() and n != car and all[car].near.kind == .Vehicle {
+                if n <= all.len() and car <= all.len() and n != car and all[car].near.kind is .Vehicle {
                     all[n].near.kind = .Rider(all[car].id)
                     all[n].near.at = CFrame(0, 2, 0)
                 }
@@ -705,7 +705,7 @@ fn look(game: Game, seat: Sitter) {
     )
 
     for one in screen.things() {
-        if one.player == seat.player or game.plan.together and one.near.kind == .Vehicle {
+        if one.player == seat.player or game.plan.together and one.near.kind is .Vehicle {
             frame.own.push(one.id)
 
             if game.world.now > game.from + LOOKED / 2 {
@@ -734,7 +734,7 @@ fn look(game: Game, seat: Sitter) {
             }
 
             -- What pushes a car that her screen runs, from past `reach`, it can't know: it is put right.
-            game.pushed[who] = game.pushed[who] or screen.things().find(|car| (car.near.at.Position - one.near.at.Position).Magnitude < 8) != nil
+            game.pushed[who] = game.pushed[who] or screen.things().any(|car| (car.near.at.Position - one.near.at.Position).Magnitude < 8)
         }
     }
 }
@@ -772,7 +772,7 @@ fn check_frame(game: Game, frame: Frame) {
             continue
         }
 
-        let vehicle = was.near.kind == .Vehicle
+        let vehicle = was.near.kind is .Vehicle
 
         -- With `nearer` a screen guesses past what it has heard, and what somebody does can't be guessed.
         if not vehicle and shown <= frame.view {
@@ -797,10 +797,10 @@ fn check_frame(game: Game, frame: Frame) {
             _ => 0
         }
 
-        let rides = shot[under]?.near?.kind == .Vehicle
-        let rode = game.shot_of(shown - 30, under)?.near?.kind == .Vehicle
+        let rides = shot[under]?.near?.kind is .Vehicle
+        let rode = game.shot_of(shown - 30, under)?.near?.kind is .Vehicle
 
-        if rides != rode or rides != (after[under]?.near?.kind == .Vehicle) {
+        if rides != rode or rides != (after[under]?.near?.kind is .Vehicle) {
             continue
         }
 

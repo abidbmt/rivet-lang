@@ -18,7 +18,7 @@ fn eyes(r: Rig, car: Walker, far: number, view: number) {
 -- has it, in studs. `looks` says how she looks at it at a moment.
 fn driven(player: Player, seed: int, fps: int, looks: (fn(number) -> (number, number))?) -> [Vector3] {
     let r = rig(player, |walker, _| {
-        if walker.near.what == .Vehicle {
+        if walker.near.what is .Vehicle {
             drive(walker)
         }
     }, wire: Wire(random: Random.new(seed)), fps: fps)
@@ -102,7 +102,7 @@ test("no step of its own runs for a car too small to tell, until she looks throu
     let steps: [int] = [0]
 
     let r = rig(ana, |walker, at| {
-        if walker.near.what == .Vehicle {
+        if walker.near.what is .Vehicle {
             drive(walker)
 
             if not at.server {
@@ -220,7 +220,7 @@ test("a small car stands where it stopped, is there at once when put elsewhere, 
 
     for seed in 1..6 {
         let r = rig(ana, |walker, _| {
-            if walker.near.what == .Vehicle {
+            if walker.near.what is .Vehicle {
                 drive(walker)
             }
         }, wire: Wire(random: Random.new(seed)))
@@ -279,11 +279,11 @@ test("a step that reads a small car's near has it where the server has it") {
     let read: [Vector3] = []
 
     let r = rig(ana, |walker, at| {
-        if walker.near.what == .Vehicle {
+        if walker.near.what is .Vehicle {
             drive(walker)
         } else if asks[1] and not at.server {
             for other in at.things() {
-                if other.near.what == .Vehicle {
+                if other.near.what is .Vehicle {
                     read.push(at.near(other).at.Position)
                 }
             }
@@ -315,7 +315,7 @@ test("of many cars the one in the middle of the sight is whole at once, and the 
     let ana = await join("Ana")
 
     let r = rig(ana, |walker, _| {
-        if walker.near.what == .Vehicle {
+        if walker.near.what is .Vehicle {
             drive(walker)
         }
     })
@@ -340,7 +340,7 @@ test("of many cars the one in the middle of the sight is whole at once, and the 
     r.screen.eyes = look(15)
     r.frame()
     expect(not r.screen.runs[cars[40].id]!.small)
-    let small = || cars.filter(|car| r.screen.runs[car.id]!.small).len()
+    let small = || cars.count(|car| r.screen.runs[car.id]!.small)
     expect(small() > 10)
     r.run(0.2)
     expect(small() == 0)
@@ -353,7 +353,7 @@ test("a small car that stops at once is seen to stop where it did") {
         let wire = Wire(jitter: 0.002, loss: 0)
 
         let r = rig(ana, |walker, _| {
-            if walker.near.what == .Vehicle {
+            if walker.near.what is .Vehicle {
                 drive(walker)
             }
         }, wire: wire)

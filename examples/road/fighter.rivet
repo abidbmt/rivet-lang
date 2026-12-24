@@ -144,7 +144,7 @@ fn look(fighter: Fighter, car: Car, tick: int) {
         let takes = fighter.errs * math.lerp(1, 6, math.clamp((far - 100) / 900, 0, 1)) * if other.motion.speed.Magnitude > 1 { 0.6 } else { 1.2 }
         fighter.sure = math.min(fighter.sure + LOOKS_EVERY / RATE / takes, 1)
         fighter.last = tick
-    } else if tick - fighter.last > FORGETS * RATE or there.find(|other| other.number == fighter.target) == nil {
+    } else if tick - fighter.last > FORGETS * RATE or not there.any(|other| other.number == fighter.target) {
         fighter.target = 0
         fighter.sure = 0
     }
@@ -250,7 +250,7 @@ fn lay(fighter: Fighter, car: Car, gunner: Mover, man: Man, turret: Turret, tick
         return
     }
 
-    let (_, other) = other!
+    let (_, other) = other
     let vehicle = car.model.table()
     let (from, points) = muzzle(vehicle, car.motion.at, man.body.yaw, man.body.pitch)
     let shell = turret.shells[man.gun.shell]

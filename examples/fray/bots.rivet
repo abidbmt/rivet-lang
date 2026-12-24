@@ -23,7 +23,7 @@ let nearby: [Fighter] = []
 fn alive(f: Fighter?) -> Fighter? {
     let one = f ?? return nil
 
-    if not Fighter.has(one) or one.stance == .Down {
+    if not Fighter.has(one) or one.stance is .Down {
         return nil
     }
 
@@ -69,7 +69,7 @@ fn choose_foe(bot: Fighter) -> Fighter? {
     var best_score = math.huge
 
     for other in nearby {
-        if other.side == bot.side or other.stance == .Down {
+        if other.side == bot.side or other.stance is .Down {
             continue
         }
 
@@ -86,7 +86,7 @@ fn choose_foe(bot: Fighter) -> Fighter? {
     }
 
     for other in Fighter {
-        if other.side == bot.side or other.stance == .Down {
+        if other.side == bot.side or other.stance is .Down {
             continue
         }
 
@@ -311,7 +311,7 @@ pub fn step_bots(dt: number, now: Moment) {
     count_attackers()
 
     for bot in Fighter {
-        if bot.player != nil or bot.stance == .Down {
+        if bot.player != nil or bot.stance is .Down {
             continue
         }
 

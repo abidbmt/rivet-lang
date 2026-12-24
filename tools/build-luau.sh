@@ -19,7 +19,9 @@ if [ ! -x "$dir/build/luau" ] || [ ! -x "$dir/build/luau-compile" ] ||
   mkdir -p "$home"
   git -c advice.detachedHead=false clone -q --depth 1 --branch "$version" https://github.com/luau-lang/luau "$dir" >&2
   log=$home/$version.log
-  if ! { cmake -S "$dir" -B "$dir/build" -DCMAKE_BUILD_TYPE=Release &&
+  # Some machines' compilers join a `*` and a `+` into one step that rounds once, so a vector's length ended on another
+  # digit there. Without that every build rounds twice, as Luau's native code and its released builds do.
+  if ! { cmake -S "$dir" -B "$dir/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-ffp-contract=off &&
          cmake --build "$dir/build" --target Luau.Repl.CLI Luau.Compile.CLI Luau.Analyze.CLI -j"$(nproc 2>/dev/null || echo 2)"; } >"$log" 2>&1; then
     tail -n 30 "$log" >&2
     echo "Luau $version did not build; the whole output is in $log" >&2

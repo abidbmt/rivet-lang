@@ -111,6 +111,72 @@ end
 
 `while let` does the same in a loop ([chapter 4](04-control-flow.md)).
 
+## A name you tested
+
+A `let`, a parameter or a loop's name never changes. So where a test said it isn't `nil`, it is there, and is written as it is:
+
+```rivet
+fn older(one: string, other: string) -> string {
+    let a = ages[one]
+    let b = ages[other]
+
+    if a == nil {
+        print("no age for {one}")
+        return other
+    }
+
+    if b != nil and b > a { other } else { one }
+}
+
+print(older("Ana", "Bo"))
+print(older("Cy", "Bo"))
+```
+
+```luau,beside
+local function older(one: string, other: string): string
+	local a = ages[one]
+	local b = ages[other]
+
+	if a == nil then
+		print(`no age for {one}`)
+		return other
+	end
+
+	return if b ~= nil and b > a then other else one
+end
+
+print(older("Ana", "Bo"))
+print(older("Cy", "Bo"))
+```
+
+A `var`, a field and a call may give something else the next time they are read, so a test says nothing of them, and `if let` takes the value once:
+
+```rivet,fails
+struct Rider {
+    name: string
+    horse: string? = nil
+}
+
+fn say(rider: Rider) {
+    if rider.horse != nil {
+        print("{rider.name} rides {string.upper(rider.horse)}")
+    }
+}
+```
+
+```text
+main.rivet:8:49: error[maybe-nil]: expected string, and this is string?
+  8 |         print("{rider.name} rides {string.upper(rider.horse)}")
+    |                                                 ^^^^^^^^^^^
+   help: a field can change after the test, so it isn't sure: name it first, `let horse = rider.horse`, and test `horse`
+```
+
+So there are three ways, and which one depends on what happens when the value is missing:
+
+- `let age = ages[name] ?? return` when nothing else happens then.
+- `if age == nil { ... return }` when something does, such as a message.
+- `if let` for a `var`, a field or a call, and when both sides do something.
+
 ## A type that may be nil
 
 Write `?` after a type to allow `nil`. A function that might have no answer says so in its type:
@@ -167,6 +233,9 @@ Ana is 9
 Bo is 4
 10
 Bo is 4
+Ana
+no age for Cy
+Bo
 0
 12
 9

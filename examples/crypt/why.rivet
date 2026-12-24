@@ -40,21 +40,19 @@ client var taken: [Taken] = []
 pub client var words = ""
 
 client fn has_fallen() -> bool {
-    screen.own()?.near.fight.doing == .Fallen
+    screen.own()?.near.fight.doing is .Fallen
 }
 
 client {
     shows.push(|noise: Noise| {
-        match noise {
-            Fight(clash) => match clash {
-                Hits(of, by, harm, through) => if of == screen.own()?.id {
+        if let Fight(clash) = noise {
+            if let Hits(of, by, harm, through) = clash {
+                if of == screen.own()?.id {
                     let foe = screen.things().find(|man| man.id == by) ?? return
                     let sum = why(foe.near, harm, through) ?? return
                     taken.push(Taken(at: os.clock(), text: told_of(sum)))
                 }
-                _ => {}
             }
-            _ => {}
         }
     })
 

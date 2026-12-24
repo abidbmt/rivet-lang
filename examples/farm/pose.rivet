@@ -521,9 +521,8 @@ fn on_stairs(figure: Drawn, feet: Vector3, dt: number) -> Vector3 {
 pub fn draw_body(figure: Drawn, body: Stance, field: Field, dt: number) -> Pose {
     let near = body.near
 
-    match near.doing {
-        Fallen(way) => return lie(figure, body, field, way, dt)
-        _ => {}
+    if let Fallen(way) = near.doing {
+        return lie(figure, body, field, way, dt)
     }
 
     if figure.fall != nil {

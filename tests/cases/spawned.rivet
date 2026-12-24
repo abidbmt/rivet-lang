@@ -74,5 +74,5 @@ test("an `on` that starts later runs for each life now, and ends with its lifeti
     await task.wait(0.1)
     await ana.LoadCharacterAsync()
     await task.wait(0.1)
-    expect(seen.filter(|line| line == "hello Ana").len() == 1)
+    expect(seen.count(|line| line == "hello Ana") == 1)
 }
