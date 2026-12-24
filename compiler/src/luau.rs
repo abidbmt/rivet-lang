@@ -745,6 +745,7 @@ fn write_with(
         hear: None,
         ent: Vec::new(),
         whole_fns: whole_fns(program, file),
+        one_zero: one_zero(program),
         heard_row: 0,
         fn_text: 0,
         promoted: Vec::new(),
@@ -2622,6 +2623,53 @@ fn whole_call(p: &Program, e: TExprId) -> bool {
     }
 }
 
+/// The ints Luau would make `-0`, which equals `0` and shows as `-0`, where
+/// Rivet gives `0`: `math.round` and `math.ceil` of a little less than 0,
+/// written with `+ 0` after them, and `-n` with `n` 0, written `0 - n`. Left
+/// out where the two zeros can't be told apart: beside a number other than 0
+/// that it is added to, in a comparison, before a `%`, as a place in a list
+/// or a loop's end.
+fn one_zero(p: &Program) -> HashSet<TExprId> {
+    let int = |e: TExprId| p.types.base(p.expr(e).ty) == crate::types::INT;
+    let written = |e: TExprId| matches!(p.expr(e).kind, TExprKind::Number(n) if n != 0.0);
+    let mut same = HashSet::new();
+    for x in &p.exprs {
+        match &x.kind {
+            TExprKind::Binary(op, a, b) => {
+                use BinOp::*;
+                if matches!(op, Eq | Ne | Lt | Le | Gt | Ge) {
+                    same.extend([*a, *b]);
+                } else if matches!(op, Add | Sub | Mod) && written(*b) {
+                    same.insert(*a);
+                } else if matches!(op, Add | Sub) && written(*a) {
+                    same.insert(*b);
+                }
+            }
+            TExprKind::ListIndex(_, i) => {
+                same.insert(*i);
+            }
+            _ => {}
+        }
+    }
+    for b in crate::effects::all_blocks(p) {
+        for s in &b.stmts {
+            if let TStmt::Range { to, .. } = s {
+                same.insert(*to);
+            }
+        }
+    }
+    (0..p.exprs.len() as TExprId)
+        .filter(|&e| match &p.expr(e).kind {
+            TExprKind::Static(path, args) => {
+                matches!(path.as_str(), "math.round" | "math.ceil") && args.iter().any(|&a| !int(a))
+            }
+            TExprKind::Neg(a) => int(e) && !written(*a),
+            _ => false,
+        })
+        .filter(|e| !same.contains(e))
+        .collect()
+}
+
 /// The most a number can be either way, when it is known to be finite. A
 /// server remote's values are checked finite as they come, and are never
 /// set again; a part of a Vector3 is an f32, as Luau keeps vectors, so at
@@ -3527,6 +3575,8 @@ struct Writer<'a> {
     unchecked: HashSet<TExprId>,
     /// Functions that give their sums back untested: [`WholeFn`].
     whole_fns: HashMap<FnId, WholeFn>,
+    /// The ints whose `-0` is made `0` ([`one_zero`]).
+    one_zero: HashSet<TExprId>,
     /// The length of a row of the last calls the server heard (`runtime::
     /// HEARD`), or 0 on a side that hears no calls.
     heard_row: usize,
@@ -10897,6 +10947,10 @@ impl Writer<'_> {
                     prec: P_UNARY,
                 }
             }
+            TExprKind::Neg(a) if self.one_zero.contains(&e) => Val {
+                text: format!("0 - {}", self.value(*a).at(P_MUL)),
+                prec: P_ADD,
+            },
             TExprKind::Neg(a) => {
                 let inner = self.value(*a).at(P_UNARY);
                 // `--` starts a comment in Luau.
@@ -11100,7 +11154,15 @@ impl Writer<'_> {
             TExprKind::Static(path, args) => {
                 let vs = self.values(args);
                 let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
-                Val::atom(format!("{path}({})", args.join(", ")))
+                let text = format!("{path}({})", args.join(", "));
+                if self.one_zero.contains(&e) {
+                    Val {
+                        text: format!("{text} + 0"),
+                        prec: P_ADD,
+                    }
+                } else {
+                    Val::atom(text)
+                }
             }
             TExprKind::Builtin(..) if self.logs && logged(self.p, e).is_some() => self.log_line(e),
             TExprKind::Builtin(b, args) => {

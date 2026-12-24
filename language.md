@@ -67,7 +67,7 @@ let poem = """
 
 From loosest to tightest: `??`, `or`, `and`, `not`, comparisons (`== != < <= > >=`), `+ -`, `* / // %`, `as` and `as?`, unary `-`, `^`, then calls, indexes and fields. `+` adds numbers and joins strings. On two ints, `+ - * // %` give an int; `/` and `^` always give a number. `and`, `or`, `not` and `if` take a `bool`, never a number or a value that may be `nil`.
 
-An int is always a whole number. An int `//` or `%` by 0 stops, naming the line, and by a written `0` it is a compile error. `math.floor`, `math.ceil` and `math.round` turn a number into an int, and stop on an infinity or NaN; `math.max`, `min`, `abs`, `clamp` and `sign` give an int when every value given is one. Every `bit32` call but `btest`, `buffer.len` and `buffer`'s integer reads give an int.
+An int is always a whole number. An int `//` or `%` by 0 stops, naming the line, and by a written `0` it is a compile error. `math.floor`, `math.ceil` and `math.round` turn a number into an int, and stop on an infinity or NaN. A little less than 0 rounds to `0`, and `-n` with `n` 0 is `0`, never Luau's `-0`; a product keeps its sign as a `number` does, so `0 * -3` equals `0` and shows as `-0`. `math.max`, `min`, `abs`, `clamp` and `sign` give an int when every value given is one. Every `bit32` call but `btest`, `buffer.len` and `buffer`'s integer reads give an int.
 
 ```rivet
 let share = -(coins + 2) * 3 / 4

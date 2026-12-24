@@ -13,7 +13,7 @@ end
 local _, size: vector = model:GetBoundingBox()
 print(size.Y)
 local rx: number, ry: number, rz: number = CFrame.Angles(0, 0.5, 0):ToOrientation()
-local _2 = math.round(ry * 100)
+local _2 = math.round(ry * 100) + 0
 if _2 * 0 ~= 0 then rivet_whole("math.round") end
 print(_2 + rx + rz)
 local box = {model:GetBoundingBox()}
