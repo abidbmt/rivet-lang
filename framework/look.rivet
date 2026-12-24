@@ -1,0 +1,50 @@
+-- Where a player looks, for a camera of the game's own: the mouse and the right stick turn it in the same
+-- frame. `look.run(Keys)`, then the camera takes `look.frame()` and the hands take `look.yaw`.
+
+pub struct Look {
+    -- Degrees for each point the mouse moves, and for a second of the stick held all the way.
+    mouse: number = 0.25
+    stick: number = 170
+
+    -- How far down and up it goes, in radians.
+    low: number = -1.2
+    high: number = 1.2
+
+    -- How wide the camera sees when the mouse turns by that much. Through a sight it turns by the same share of
+    -- the picture.
+    view: number = 70
+
+    -- Radians, left and up.
+    yaw: number = 0
+    pitch: number = 0
+    held: Vector3 = Vector3.zero
+
+    -- So many degrees to the right and down.
+    fn turn(self, right: number, down: number) {
+        let view = workspace.CurrentCamera?.FieldOfView ?? self.view
+        let share = math.tan(math.rad(view / 2)) / math.tan(math.rad(self.view / 2))
+        self.yaw = (self.yaw - math.rad(right) * share + math.pi) % (2 * math.pi) - math.pi
+        self.pitch = math.clamp(self.pitch - math.rad(down) * share, self.low, self.high)
+    }
+
+    fn frame(self) -> CFrame {
+        CFrame.fromOrientation(self.pitch, self.yaw, 0)
+    }
+
+    -- From now on. While `keys` are off, with `Keys.Enabled = false`, nothing turns it.
+    fn run(self, keys: InputContext) until life {
+        on UserInputService.InputChanged until life |input| {
+            if input.KeyCode == .Thumbstick2 {
+                self.held = input.Position
+            } else if input.UserInputType == .MouseMovement and keys.Enabled {
+                self.turn(input.Delta.X * self.mouse, input.Delta.Y * self.mouse)
+            }
+        }
+
+        on RunService.PreRender until life |dt| {
+            if self.held.Magnitude > 0.15 and keys.Enabled {
+                self.turn(self.held.X * self.stick * dt, -self.held.Y * self.stick * 0.6 * dt)
+            }
+        }
+    }
+}

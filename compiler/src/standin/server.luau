@@ -1138,6 +1138,7 @@ end
 
 -- What a property is before the game sets it, as Roblox 0.750 gives it.
 local defaults = {
+	["InputContext.Enabled"] = true,
 	["BasePart.Anchored"] = false,
 	["BasePart.CanCollide"] = true,
 	["BasePart.CanTouch"] = true,

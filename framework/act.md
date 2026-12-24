@@ -208,15 +208,8 @@ fn pace(runner: Runner) -> number {
 }
 
 client {
+    screen.follow(Keys)
     screen.run()
-
-    on Keys.dash.Pressed {
-        screen.hands.dash.press()
-    }
-
-    on Keys.brake.StateChanged |held| {
-        screen.hands.brake = held
-    }
 
     on Keys.heal.Pressed {
         heal()
@@ -316,7 +309,24 @@ Times are whole steps: 0.2 s is 12. A step that begins with `if near.since.froze
 
 ## Hands
 
-What a player presses and holds: a struct of `Press`es, bools, numbers and Vector3s. The client sets `screen.hands`, at any time, or in `screen.read = |tick| { ... }`, which runs before each step.
+What a player presses and holds: a struct of `Press`es, bools, numbers, Vector2s and Vector3s, or of structs of these, one deep.
+
+- `screen.follow(Keys)`, once: each hand goes as the key of its own name in a `client input struct`. A `Press` is pressed; a bool is the button, a number the two keys, a Vector2 the stick. A key without a hand is the game's own, such as `heal` above.
+- `Keys.Enabled = false` lets go of them all, for a menu or a death, and presses are none until it is true again. The key that closes the menu goes in an `input struct` of its own.
+- The rest, where the player looks for instance, the client sets in `screen.hands`, at any time, or in `screen.read = |tick| { ... }`, which runs before each step, after the keys. What `read` sets counts.
+
+- Where the player looks, with a camera of the game's own, is a `Look`: the mouse and the right stick turn it in the same frame, slower through a sight, and not while the keys are off. `look.frame()` is for the camera, `look.yaw` and `look.pitch` for the hands:
+
+```rivet
+use rivet.look.{Look}
+
+-- Degrees for each point of the mouse, and how far down and up it goes, in radians.
+client let look = Look(mouse: 0.25, low: -1.2, high: 0.7)
+
+client {
+    look.run(Keys)
+}
+```
 
 - `press()` on the client, `take()` in the step: one press is taken once, and one never taken is gone after `keep` seconds. `waits()` looks without taking.
 - A press is answered in the very next frame, also between two steps: the step due next runs at once, and the frames after wait for it, so nothing runs more often. Sounds and cases are there in that frame, and places go on evenly.
@@ -547,6 +557,21 @@ client fn eyes_of(guard: Thing[Post, Nothing, Nothing, Nothing]) -> number {
     5 - 2 * guards.near(guard).crouch
 }
 ```
+
+**Your own thing, at this very moment.** A step comes 60 times a second and a frame up to 240 times, so what a step left stands still for some frames. `screen.now(thing)` is a copy of the thing in this frame, on its way from the last step to the one to come: its `near`, and its `own()` where this side knows it. A camera in a soldier's head goes by it, and by `place`:
+
+```rivet
+-- Through the guard's own eyes.
+client fn look_out(mine: Thing[Post, Nothing, Nothing, Nothing]) {
+    let now = guards.now(mine)
+    let at = guards.place(mine) ?? return
+    let camera = workspace.CurrentCamera ?? return
+    camera.CameraType = .Scriptable
+    camera.CFrame = at * CFrame(0, 5 - 2 * now.near.crouch, 0)
+}
+```
+
+For that the library runs the game's step ahead on a copy, whose events nobody hears, so no shot and no climb starts twice. When the server puts the player's own thing right, `place` goes there little by little, and `now` is there at once: draw at `place`.
 
 Numbers, `Vector3`s and `CFrame`s in it are on their way from one step to the next, and an angle that passes a whole turn goes the short way. A whole number, a text and a case stay until the step that changed them. Where it stands is `screen.place`, which is smoother. With `nearer`, a body is so many steps older than its place: only the place is guessed.
 
