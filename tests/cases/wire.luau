@@ -28,6 +28,7 @@ local remote_shown_steps = Instance.new("RemoteEvent")
 remote_shown_steps.Name = "shown_steps"
 remote_shown_steps.Parent = rivet_remotes
 rivet_remotes.Parent = game:GetService("ReplicatedStorage")
+
 local rivet_readuint, rivet_readint
 local rivet_pack, rivet_unpack = {}, {}
 
@@ -920,6 +921,7 @@ end
 
 remote_every.OnServerEvent:Connect(rivet_thread("remote `every`", every, true, nil, 1))
 rivet_said[1] = {"every", rivet_unpack.every, "v", "v", "s", "v", {"Small", "Big"}, "v", "v", "v", "v", "v", "i", "i", "v", "v", {"Small", "Big"}}
+rivet_watch(remote_every, "every", "a number that isn't a real one, a text of more than 200 characters, or an Instance the server doesn't have, as one a client made", rivet_unpack.every)
 
 local function aim(player, rivet_b)
 	if type(rivet_b) ~= "buffer" then
@@ -957,6 +959,7 @@ end
 
 remote_aim.OnServerEvent:Connect(rivet_thread("remote `aim`", aim, true, nil, 2))
 rivet_said[2] = {"aim", rivet_unpack.aim, {"Small", "Big"}, "v", "v"}
+rivet_watch(remote_aim, "aim", "a number that isn't a real one", rivet_unpack.aim)
 
 local function long(player, text: string)
 	rivet_logs:Output("long {string.len(text)}", { ["string.len(text)"] = string.len(text) })
@@ -973,6 +976,7 @@ remote_long.OnServerEvent:Connect(rivet_thread("remote `long`", function(player,
 end, true, nil, 3))
 
 rivet_said[3] = {"long", false, "s"}
+rivet_watch(remote_long, "long", "a text of more than 1000 characters", function(text) return (type(text) == "string" and #text <= 4000 and (utf8.len(text) or 1001) <= 1000) end)
 
 local function cell(k: number)
 	return {a = k % 256, b = k % 256 - 128, c = k % 65536, d = k % 65536 - 32768, e = k % 4294967296, f = k % 4294967296 - 2147483648, at = Vector3.new(k, 1, 2), kind = 1}
@@ -1032,6 +1036,7 @@ end
 
 remote_cells.OnServerEvent:Connect(rivet_thread("remote `cells`", cells, true, nil, 4))
 rivet_said[4] = {"cells", rivet_unpack.cells, "v"}
+rivet_watch(remote_cells, "cells", "a list of more than 200 items, or a number that isn't a real one", rivet_unpack.cells)
 
 local function step(k: number)
 	return {x = k % 2048, z = k * 7 % 2048, at = Vector3.new(k, 0, 1), face = k % 16, ready = k % 2 == 0, kind = if k % 3 == 0 then 1 else 0, hp = math.clamp(k, -50, 50), act = k % 8, name = `s{k}`, far = k % 1000000, near = k * 3 % 1000000, shade = k % 280, note = nil, level = math.clamp(k, 1, 20)}
@@ -1182,6 +1187,7 @@ end
 
 remote_steps.OnServerEvent:Connect(rivet_thread("remote `steps`", steps, true, nil, 5))
 rivet_said[5] = {"steps", rivet_unpack.steps, "v"}
+rivet_watch(remote_steps, "steps", "a list of more than 200 items, a number that isn't a real one, or a text of more than 200 characters", rivet_unpack.steps)
 
 Players.PlayerAdded:Connect(rivet_thread("`on` at wire.rivet:108", function(player)
 	remote_shown_cells:FireClient(player, rivet_pack.shown_cells(1, {cell(7), cell(-9)}))

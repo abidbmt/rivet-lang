@@ -1397,6 +1397,22 @@ pub const LIMIT: &str = r#"local function rivet_limit(per_second: number): (Play
 	end
 end"#;
 
+/// In Studio and in a test, a server remote's call that is dropped says so,
+/// the first time for each remote: what came is checked a second time. A
+/// live server says nothing, since anybody could fill its log.
+/// `RIVET_WATCHED` is whether this is one of those.
+pub const WATCH: &str = r#"local function rivet_watch(remote: RemoteEvent, name: string, why: string, fits: (...any) -> (boolean, ...any))
+	if RIVET_WATCHED then
+		local said = false
+		remote.OnServerEvent:Connect(function(player, ...)
+			if not said and not fits(...) then
+				said = true
+				warn(`the server dropped {player.Name}'s call of the remote "{name}": it holds {why}`)
+			end
+		end)
+	end
+end"#;
+
 /// What every remote's packing and reading shares (`luau/wire.rs`), inside
 /// the block that holds them: one buffer each call packs into, grown when a
 /// call needs more and copied out at the length it reached; counts and ints

@@ -211,6 +211,22 @@ client fn count_label() -> TextLabel {
 }
 ```
 
+### Studio's own services are a plugin's
+
+`StudioService`, `DraggerService` and eleven more that only Studio has were let through in a game, where `GetService` gives `nil` or stops the script. Now each is the error `Selection` was. [plugin](errors.md#plugin-a-studio-plugins-names-used-in-a-game-or-a-games-in-a-plugin)
+
+```text
+main.rivet:1:7: error[plugin]: `StudioService` is there only in a Studio plugin
+```
+
+### A dropped call says so
+
+A server remote drops a call whose values don't fit, such as a text of more than 200 characters, and nothing told you: the button did nothing. In Studio and in a test the server's output now says it, the first time for each remote. A live server stays quiet. A `CFrame` or `Color3` sent alone with a number that isn't a real one in it, as a cheater can, is dropped too; it was let through. [Remotes](guides/remotes.md)
+
+```text
+the server dropped Ana's call of the remote "say": it holds a text of more than 200 characters
+```
+
 ### Rows stay in their list's order
 
 A list that went from Ana, Bo, Cy to Cy, Ana, Bo kept its three rows, and kept them where they were: a leaderboard could show 4, 1, 2, 3. A line an `if` made again came back last. Now every child of a `UIListLayout` or `UIGridLayout` stays in the order written, with no change to your code. Rivet gives them their `LayoutOrder`; where you give one yourself, the order is yours. [Lists and choices](guides/screens.md#lists-and-choices-for-if-and-match-in-the-tree)
