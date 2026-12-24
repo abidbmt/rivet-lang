@@ -100,6 +100,9 @@ struct Seat {
     first: [int: Vector3] = [:]
     last: [Vector3] = []
 
+    -- How many frames ago its clock was last being put right.
+    even: int = 0
+
     -- Steers towards the other car most of the time, and away for the rest, as somebody who fights does.
     fn steer(self) {
         let me = self.screen.own() ?? return
@@ -220,6 +223,8 @@ test("two cars that lean on each other at 700 km/h are in one place on every scr
                         continue
                     }
 
+                    seat.even = if math.abs(screen.add) > 0.01 { 0 } else { seat.even + 1 }
+
                     for (n, car) in things.enumerate() {
                         let at = (screen.place(car) ?? continue).Position
                         let speed = car.near.speed / 60
@@ -232,7 +237,7 @@ test("two cars that lean on each other at 700 km/h are in one place on every scr
                             let jump = (went - was - way * part).Magnitude
 
                             -- While the clock is put right, all of them go faster or slower together.
-                            if math.abs(screen.add) > 0.01 {
+                            if seat.even < 3 {
                                 pushed = math.max(pushed, jump)
                             } else if car.player == screen.me {
                                 own.push(jump)
@@ -241,7 +246,6 @@ test("two cars that lean on each other at 700 km/h are in one place on every scr
                             }
                         }
                     }
-
 
                     seat.last = []
 

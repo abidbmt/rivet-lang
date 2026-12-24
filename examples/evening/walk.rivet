@@ -1,0 +1,248 @@
+use rivet.act.{RATE}
+use field.{Field}
+use numbers.{METRE, numbers}
+use soldier.{Near, Hands, Soldier, go, grip, ahead_of, right_of, eased, toward}
+
+-- How a soldier walks, crouches, leans and climbs: one step, the same on the server and on their own
+-- player's machine.
+
+let DT = 1 / RATE
+let FALL = 9.81 * METRE
+
+-- One step. Whether a climb began in it.
+pub fn walk(field: Field, man: Soldier) -> bool {
+    let near = man.near
+    let hands = man.hands
+    let walking = numbers.walking
+
+    if hands.there {
+        near.yaw = hands.yaw
+    }
+
+    match near.doing {
+        Climbing(_, _, to) => {
+            near.crouch = toward(near.crouch, 0.8, DT / walking.crouch_in)
+            near.lean = toward(near.lean, 0, DT / walking.lean_in)
+
+            if near.since.age() >= walking.climb_up_in + walking.climb_over_in {
+                near.at = to
+                near.velocity = ahead_of(near.yaw) * (walking.walk_speed * METRE / 2)
+                go(man, .Walking)
+            }
+        }
+        Fallen(_) => {
+            near.velocity = Vector3.zero
+            near.at -= Vector3(0, math.min(near.at.Y - field.floor(near.at, 0.1, near.at.Y + 0.1), 0.3), 0)
+        }
+        Walking => {
+            if hands.climb.take() {
+                if let climb = climb_from(field, near) {
+                    let (over, to) = climb
+                    near.velocity = Vector3(0, 0, 0)
+                    go(man, .Climbing(near.at, over, to))
+                    grip(man, .Raising)
+                    return true
+                }
+            }
+
+            stand(field, near, hands, DT)
+            move(field, near, hands, man.own().tired, DT)
+        }
+    }
+
+    tire(man)
+    false
+}
+
+-- Whether the hands ask for a run and the body can.
+pub fn runs(near: Near, hands: Hands) -> bool {
+    hands.run and hands.ahead > 0.5 and not hands.aim and not hands.crouch and near.crouch < 0.5
+}
+
+fn tire(man: Soldier) {
+    let own = man.own()
+    let walking = numbers.walking
+
+    if man.near.doing != .Walking or runs(man.near, man.hands) {
+        own.tired = math.min(own.tired + DT / walking.tired_in, 1)
+    } else {
+        own.tired = math.max(own.tired - DT / walking.rested_in, 0)
+    }
+}
+
+-- Down, up and to the sides, for `dt` seconds.
+pub fn stand(field: Field, near: Near, hands: Hands, dt: number) {
+    let walking = numbers.walking
+    let low = near.at.Y + walking.step_high * METRE
+    let up = near.at.Y + walking.high * METRE
+
+    -- Nobody rises into a ceiling.
+    let down = hands.crouch or near.crouch > 0.3 and field.blocked(near.at, walking.round * METRE * 0.8, low, up)
+    near.crouch = toward(near.crouch, if down { 1 } else { 0 }, dt / walking.crouch_in)
+
+    -- The head goes out only as far as nothing is in its way.
+    var lean = if runs(near, hands) { 0.0 } else { math.clamp(hands.lean, -1, 1) }
+    let eye = eye_of(near, near.at, 0)
+
+    while math.abs(lean) > 0.1 and field.blocked(eye + right_of(near.yaw) * (lean * walking.lean_far * METRE), 0.16 * METRE, eye.Y - 0.1 * METRE, eye.Y + 0.1 * METRE) {
+        lean *= 0.7
+    }
+
+    near.lean = toward(near.lean, if math.abs(lean) > 0.1 { lean } else { 0 }, dt / walking.lean_in)
+}
+
+-- Over the ground, for `dt` seconds.
+pub fn move(field: Field, near: Near, hands: Hands, tired: number, dt: number) {
+    let walking = numbers.walking
+
+    -- What the hands ask for, and how fast this body gives it.
+    let ahead = math.clamp(hands.ahead, -1, 1)
+    let side = math.clamp(hands.side, -1, 1)
+    let share = if ahead < 0 { walking.back_share } else { 1 }
+    var wish = ahead_of(near.yaw) * (ahead * share) + right_of(near.yaw) * (side * walking.side_share)
+
+    if wish.Magnitude > 1 {
+        wish = wish.Unit
+    }
+
+    let running = runs(near, hands)
+
+    let speed = if running {
+        walking.run_speed * (1 - walking.tired_slow * tired)
+    } else {
+        math.lerp(if hands.aim { walking.aim_speed } else { walking.walk_speed }, walking.crouch_speed, near.crouch)
+    }
+
+    wish *= speed * METRE
+
+    var velocity = Vector3(near.velocity.X, 0, near.velocity.Z)
+    var fall = near.velocity.Y
+    let gains = wish.Magnitude > 0 and wish.Dot(velocity) >= velocity.Magnitude * velocity.Magnitude * 0.7
+
+    let change = if gains and running {
+        walking.run_speed / walking.full_run_in
+    } else if gains {
+        walking.walk_speed / walking.full_speed_in
+    } else {
+        walking.walk_speed / walking.stop_in
+    }
+
+    let off = wish - velocity
+    let most = change * METRE * dt
+    velocity = if off.Magnitude <= most { wish } else { velocity + off.Unit * most }
+
+    var at = near.at + velocity * dt
+    let low = near.at.Y + walking.step_high * METRE
+    let up = near.at.Y + math.lerp(walking.high, walking.high - walking.crouch_down, near.crouch) * METRE
+
+    -- Out of whatever is in the way, twice, since a corner has two walls.
+    for _ in 1..2 {
+        for box in field.near(at.X, at.Z) {
+            if box.top() <= low or box.bottom() >= up {
+                continue
+            }
+
+            if let push = box.push(at.X, at.Z, walking.round * METRE) {
+                at += push
+
+                if push.Magnitude > 0 {
+                    velocity -= push.Unit * math.min(velocity.Dot(push.Unit), 0)
+                }
+            }
+        }
+    }
+
+    -- Up and down stairs the feet keep to a pace of their own; past an edge the body falls.
+    let floor = field.floor(at, walking.round * METRE * 0.5, low)
+    let most_up = walking.stairs_speed * METRE * dt
+    var y = near.at.Y
+
+    if fall == 0 and y - floor <= walking.step_high * METRE {
+        y = toward(y, floor, most_up)
+    } else {
+        fall -= FALL * dt
+        y += fall * dt
+
+        if y <= floor {
+            y = floor
+            fall = 0
+        }
+    }
+
+    near.stride += Vector3(at.X - near.at.X, 0, at.Z - near.at.Z).Magnitude
+    near.at = Vector3(at.X, y, at.Z)
+    near.velocity = Vector3(velocity.X, fall, velocity.Z)
+}
+
+-- Where a climb from here goes: onto the edge, and down behind it, or up on top where it is wide. `nil`
+-- where there is nothing to climb.
+pub fn climb_from(field: Field, near: Near) -> (Vector3, Vector3)? {
+    let walking = numbers.walking
+    let feet = near.at.Y
+    let ahead = ahead_of(near.yaw)
+    let round = walking.round * METRE
+    let room = 1.05 * METRE
+    var far = 0.0
+    var edge = feet
+
+    -- The first thing in reach that is high enough.
+    while far <= 1 * METRE and edge < feet + walking.climb_low * METRE {
+        far += 0.1 * METRE
+        edge = field.floor(near.at + ahead * far, 0.05 * METRE, feet + walking.climb_high * METRE)
+    }
+
+    if edge < feet + walking.climb_low * METRE {
+        return nil
+    }
+
+    let over = near.at + ahead * (far + 0.1 * METRE)
+
+    if field.blocked(over, round * 0.8, edge + 0.05 * METRE, edge + room) {
+        return nil
+    }
+
+    for tenth in 2..15 {
+        let past = near.at + ahead * (far + tenth * 0.1 * METRE)
+
+        if field.blocked(past, round * 0.8, edge + 0.05 * METRE, edge + room) {
+            break
+        }
+
+        if not field.blocked(past, round, edge - 0.25 * METRE, edge) {
+            let floor = field.floor(past, round, edge - 0.25 * METRE)
+            return (Vector3(over.X, edge, over.Z), Vector3(past.X, math.max(floor, edge - 1.4 * METRE), past.Z))
+        }
+    }
+
+    let top = near.at + ahead * (far + 0.45 * METRE)
+    (Vector3(over.X, edge, over.Z), Vector3(top.X, edge, top.Z))
+}
+
+-- Where the feet are: on the way over while they climb.
+pub fn feet_of(near: Near) -> Vector3 {
+    match near.doing {
+        Walking => near.at
+        Fallen(_) => near.at
+        Climbing(from, over, to) => {
+            let walking = numbers.walking
+            let age = near.since.age()
+
+            if age < walking.climb_up_in {
+                let t = age / walking.climb_up_in
+                let flat = from.Lerp(over, eased(t * t))
+                Vector3(flat.X, math.lerp(from.Y, over.Y, eased(t)), flat.Z)
+            } else {
+                let t = math.min((age - walking.climb_up_in) / walking.climb_over_in, 1)
+                let flat = over.Lerp(to, t)
+                Vector3(flat.X, math.lerp(over.Y, to.Y, t * t), flat.Z)
+            }
+        }
+    }
+}
+
+-- The eye of a soldier whose feet are at `feet`.
+pub fn eye_of(near: Near, feet: Vector3, lean: number) -> Vector3 {
+    let walking = numbers.walking
+    let high = walking.eye_high - walking.crouch_down * eased(near.crouch) - 0.07 * lean * lean
+    feet + Vector3(0, high * METRE, 0) + right_of(near.yaw) * (lean * walking.lean_far * METRE)
+}

@@ -2101,6 +2101,10 @@ pub struct Screen[N, O, K, H, E] {
     add: number = 0
     at_once: bool = false
     pace: number = CATCH_UP
+
+    -- How many steps it was put right by in all, now and when each step ran.
+    turned: number = 0
+    turns: [int: number] = [:]
     least: int = UNHEARD
     margins: int = 0
     settled: bool = false
@@ -2471,8 +2475,9 @@ pub struct Screen[N, O, K, H, E] {
     -- The hands must be there a step or two before the server needs them, also when one message is
     -- lost, and those of a long frame's first step too. A step is added or left out until they are.
     fn keep_ahead(self, tick: int, margin: int) {
-        -- Of hands sent before the clock was changed last, it says nothing of how it goes now.
-        if tick < self.wait or tick + margin < self.first or tick + margin > self.at.tick {
+        -- Of hands sent before the clock was changed last, it says nothing of how it goes now. A margin
+        -- may be a few steps older than the message that has it.
+        if tick < self.wait or tick + margin < self.first or tick + margin > self.at.tick + 4 {
             return
         }
 
@@ -2481,6 +2486,7 @@ pub struct Screen[N, O, K, H, E] {
             let by = 3 - margin
             self.at.tick += by
             self.samples = [:]
+            self.turns = [:]
 
             for told in self.told {
                 told.was = told.tick
@@ -2502,14 +2508,19 @@ pub struct Screen[N, O, K, H, E] {
             return
         }
 
-        self.least = math.min(self.least, margin - math.max(math.ceil(self.stride - 0.1) - 2, 0))
+        -- What the clock was changed by since those hands counts for what they say, and so does what is on
+        -- its way: else a machine that stands still while its clock is held back stays late for seconds.
+        let since = self.turned - (self.turns[tick + margin] ?? return)
+        let now = margin + since
+        let soon = math.floor(now + self.add + 0.5)
+        self.least = math.min(self.least, soon - math.max(math.ceil(self.stride - 0.1) - 2, 0))
         self.margins += 1
-        self.early = if let early = self.early { early + (margin - early) / 20 } else { margin }
+        self.early = if let early = self.early { early + (now - early) / 20 } else { now }
         var by = 0
 
         if self.least < 2 {
             by = 3 - self.least
-            self.early = self.least
+            self.early = self.least - self.add
         } else if self.margins >= (if self.settled { 60 } else { 10 }) {
             self.settled = true
             by = if self.least > 4 { 4 - self.least } else { 0 }
@@ -2524,11 +2535,13 @@ pub struct Screen[N, O, K, H, E] {
 
             -- Hands that came too late were lost: at once. Else over many frames, since at 700 km/h a whole
             -- step is 11 studs.
-            self.at_once = by > MOST_SLOWLY
-            self.pace = if by > 3 { CATCH_UP * 2 } else if by > 0 { CATCH_UP } else { HOLD_BACK }
-            let over = if self.at_once { 0 } else { math.ceil(math.abs(by) / self.pace) }
-            self.first = self.at.tick + by + over
-            self.wait = self.first + SLOW
+            self.at_once = self.add > MOST_SLOWLY
+            self.pace = if self.add > 3 { CATCH_UP * 2 } else if self.add > 0 { CATCH_UP } else { HOLD_BACK }
+
+            if self.at_once {
+                self.first = self.at.tick + math.floor(self.add)
+                self.wait = self.first + SLOW
+            }
         }
     }
 
@@ -2561,6 +2574,7 @@ pub struct Screen[N, O, K, H, E] {
             let by = math.clamp(self.add, -dt * RATE * self.pace, dt * RATE * self.pace)
             self.left += by
             self.add -= by
+            self.turned += by
             self.early = if let early = self.early { early + by } else { nil }
         }
 
@@ -2580,6 +2594,7 @@ pub struct Screen[N, O, K, H, E] {
         if by != 0 {
             due += by
             self.add -= by
+            self.turned += by
             self.early = if let early = self.early { early + by } else { nil }
 
             for (_, run) in self.runs {
@@ -2610,8 +2625,10 @@ pub struct Screen[N, O, K, H, E] {
 
             let sample = sample_of(self.hands, self.layout, self.shown, self.present, self.last, tick)
             self.samples[tick] = sample
+            self.turns[tick] = self.turned
             self.last = sample
             self.samples.remove(tick - REMEMBERED)
+            self.turns.remove(tick - REMEMBERED)
             self.stand_all(tick)
             self.run_step(tick, false)
         }
@@ -2931,6 +2948,8 @@ pub struct Screen[N, O, K, H, E] {
 
             if let at = self.rules.place_of(thing) {
                 self.put(thing, self.rules.carrier(thing), at, at, 0, 1, news or not run.still, dt)
+            } else {
+                track.drawn = nil
             }
 
             run.still = true

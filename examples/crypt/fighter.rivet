@@ -1,4 +1,4 @@
-use rivet.act.{Press, Since, Step, Thing}
+use rivet.act.{Later, Press, Since, Step, Thing}
 use items.{ITEMS, dressed}
 use kinds.{KINDS, Kind}
 use numbers.{RAISED_WITH}
@@ -59,12 +59,6 @@ pub struct Met {
     blow: int
 }
 
--- That somebody parried this player's blow, told ahead of the step at which it throws them back.
-pub struct Thrown {
-    tick: int
-    seconds: number
-}
-
 -- What only the fighter's own player knows.
 pub struct Own {
     shield: number = 100
@@ -83,16 +77,15 @@ pub struct Own {
     hit: [int] = []
     met: [Met] = []
     answers: [Answer] = []
-    thrown: Thrown? = nil
+
+    -- How long each parry of another player throws them back, and when.
+    thrown: Later[number] = Later()
 }
 
 pub struct Kept {
     -- Where a new life begins, and which way it looks.
     home: Vector3 = Vector3.zero
     facing: number = 0
-
-    -- How many steps ago what this player's screen shows happened.
-    lag: int = 0
 
     -- How many seconds friends have helped them up.
     helped: number = 0

@@ -1,0 +1,142 @@
+use rivet.act.{RATE}
+use arena.{arena}
+use bodies.{bodies, embody, look_where, move_bodies}
+use numbers.{METRE, numbers}
+use officer.{officer_thinks}
+use orders.{mark, report, rub_out, send, understood}
+use people.{Evening, Paper, Role, Sign, Squad, Trooper, Verb, Word}
+use squads.{squads_think}
+use valley.{Place}
+use ways.{ways}
+
+-- The evening as it is played: who is there, and what a player may ask of it.
+
+-- What this player's character knows. No other machine is sent a word of it.
+pub player struct Mine {
+    paper: Paper = Paper()
+}
+
+-- When it began, for the clock on everybody's map.
+pub synced var began = Moment.now()
+
+fn hand_over(man: Trooper) {
+    let player = man.player ?? return
+    let mine = Mine.of(player) ?? return
+    mine.paper = man.paper
+}
+
+pub let evening = Evening(luck: Random.new(), wrote: |man| hand_over(man))
+
+-- Where somebody new stands in the camp.
+fn berth(squad: int, i: int) -> Vector3 {
+    Place.Camp.at() + Vector3(if squad == 0 { -10 } else { -16 + squad * 7 }, 0, 1 + (i % 5) * 2.2 + i // 5 * 1.1) * METRE
+}
+
+-- Somebody new, with a body.
+fn add(role: Role, squad: int, player: Player? = nil) -> Trooper {
+    let body = if let player = player { arena.of(player).find(|_| true) ?? arena.add(player) } else { arena.add() }
+    let who = evening.enlist(body.id, role, squad, berth(squad, evening.of_squad(squad).len()), player: player)
+    let _ = embody(who, -math.pi / 2)
+    who
+}
+
+fn drop(who: Trooper) {
+    evening.men.retain(|man| man.id != who.id)
+    bodies.remove(who.id)
+
+    if let man = arena.at.thing(who.id) {
+        arena.remove(man)
+    }
+}
+
+pub fn gather() {
+    let _ = add(.Officer, 0)
+
+    for number in 1..numbers.evening.squads {
+        evening.squads.push(Squad(number: number))
+        let _ = add(.Leader, number)
+        let _ = add(.Medic, number)
+
+        for _ in 3..numbers.evening.a_squad {
+            let _ = add(.Rifleman, number)
+        }
+    }
+}
+
+pub fn who_is(player: Player) -> Trooper? {
+    evening.men.find(|man| man.player == player)
+}
+
+-- A player takes a program's place, and begins at the camp as somebody new.
+pub fn sit_in(player: Player, role: Role) {
+    let theirs = |man: Trooper| man.player == nil and man.role == role
+    let seat = evening.men.find(theirs) ?? evening.men.find(|man| man.player == nil and man.role == .Rifleman) ?? return
+    drop(seat)
+    let _ = add(seat.role, seat.squad, player)
+}
+
+pub fn walk_out(player: Player) {
+    let man = who_is(player) ?? return
+    drop(man)
+    let _ = add(man.role, man.squad)
+}
+
+pub fn pass(tick: int) {
+    if tick % (RATE // 2) == 0 {
+        evening.clock += 0.5
+        look_where(evening.men)
+        officer_thinks(evening, ways)
+        squads_think(evening, ways)
+    }
+
+    move_bodies(tick)
+}
+
+------------------------------------------------------------------------
+-- What a player asks for
+------------------------------------------------------------------------
+
+@limit(per_second: 1)
+pub server remote fn choose(player: Player, role: Role) {
+    if let man = who_is(player) {
+        if man.role == role {
+            return
+        }
+
+        let back = add(man.role, man.squad)
+        print("{man.name} goes, {back.name} comes")
+        evening.men.retain(|other| other.id != man.id)
+    }
+
+    sit_in(player, role)
+}
+
+@limit(per_second: 4, way: 60)
+pub server remote fn order(player: Player, squad: int, verb: Verb, way: [Vector3], minutes: int) {
+    let man = who_is(player) ?? return
+    let _ = send(evening, man, squad, verb, way, math.floor(evening.clock) + math.clamp(minutes, 1, 60) * 60)
+}
+
+@limit(per_second: 2)
+pub server remote fn heard_it(player: Player) {
+    let man = who_is(player) ?? return
+    let _ = understood(evening, man)
+}
+
+@limit(per_second: 2)
+pub server remote fn tell_officer(player: Player, word: Word, at: Vector3) {
+    let man = who_is(player) ?? return
+    let _ = report(evening, man, word, at)
+}
+
+@limit(per_second: 6)
+pub server remote fn draw_mark(player: Player, sign: Sign, at: Vector3) {
+    let man = who_is(player) ?? return
+    let _ = mark(evening, man, sign, at)
+}
+
+@limit(per_second: 6)
+pub server remote fn rub(player: Player, at: Vector3) {
+    let man = who_is(player) ?? return
+    rub_out(evening, man, at)
+}

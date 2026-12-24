@@ -1,0 +1,482 @@
+use field.{Field, LONG, WIDE}
+use numbers.{METRE}
+use soldier.{Near}
+use valley.{Place, field}
+use walk.{climb_from}
+
+-- Where somebody can stand and walk: spots five metres apart in the places and twenty in the country between, joined
+-- where a man can walk straight from one to the other, and which of them have something to hide behind.
+
+pub struct Spot {
+    at: Vector3
+    next: [Way] = []
+
+    -- The way to what one crouches behind here and fires over, or `nil` in the open.
+    cover: Vector3? = nil
+    place: Place? = nil
+}
+
+pub struct Way {
+    to: int
+    far: number
+
+    -- Over something, and not past it.
+    climb: bool = false
+}
+
+-- One point of a walk.
+pub struct Leg {
+    at: Vector3
+    climb: bool = false
+}
+
+-- A search's open ends, the cheapest first.
+struct Heap {
+    spots: [int] = []
+    costs: [number] = []
+
+    fn push(self, spot: int, cost: number) {
+        let spots = self.spots
+        let costs = self.costs
+        spots.push(spot)
+        costs.push(cost)
+        var i = spots.len()
+
+        while i > 1 and costs[i // 2] > cost {
+            spots[i] = spots[i // 2]
+            costs[i] = costs[i // 2]
+            i //= 2
+        }
+
+        spots[i] = spot
+        costs[i] = cost
+    }
+
+    fn pop(self) -> int? {
+        let spots = self.spots
+        let costs = self.costs
+
+        if spots.len() == 0 {
+            return nil
+        }
+
+        let top = spots[1]
+        let spot = spots.pop()!
+        let cost = costs.pop()!
+        let count = spots.len()
+
+        if count > 0 {
+            var i = 1
+
+            while i * 2 <= count {
+                var j = i * 2
+
+                if j < count and costs[j + 1] < costs[j] {
+                    j += 1
+                }
+
+                if costs[j] >= cost {
+                    break
+                }
+
+                spots[i] = spots[j]
+                costs[i] = costs[j]
+                i = j
+            }
+
+            spots[i] = spot
+            costs[i] = cost
+        }
+
+        top
+    }
+}
+
+let APART = 5 * METRE
+let LONGEST = 8 * METRE
+let COUNTRY = 20 * METRE
+let CELL = 10 * METRE
+
+-- A place's spots go this far past its edge.
+let ROUND = 22 * METRE
+
+pub struct Ways {
+    field: Field
+    spots: [Spot] = []
+    cells: [int: [int]] = [:]
+
+    -- For the search that runs: which search last came to a spot, how far it is, and from where.
+    search: int = 0
+    came: [int] = []
+    far: [number] = []
+    before: [int] = []
+
+    fn add(self, at: Vector3, cover: Vector3?, apart: number, place: Place?) {
+        for i in self.near(at, 1) {
+            let spot = self.spots[i]
+
+            if (spot.at - at).Magnitude < apart * METRE and (cover == nil or spot.cover != nil) {
+                return
+            }
+        }
+
+        if not free(self.field, at, 0.3) {
+            return
+        }
+
+        self.spots.push(Spot(at: at, cover: cover, place: place))
+        self.came.push(0)
+        self.far.push(0)
+        self.before.push(0)
+        let cell = cell_of(at.X, at.Z)
+
+        if let list = self.cells[cell] {
+            list.push(self.spots.len())
+        } else {
+            self.cells[cell] = [self.spots.len()]
+        }
+    }
+
+    -- The spots in the cell of a point and in so many cells round it.
+    fn near(self, at: Vector3, round: int) -> [int] {
+        let found: [int] = []
+
+        for i in -round..round {
+            for j in -round..round {
+                for spot in self.cells[cell_of(at.X + i * CELL, at.Z + j * CELL)] ?? [] {
+                    found.push(spot)
+                }
+            }
+        }
+
+        found
+    }
+
+    fn nearest(self, at: Vector3) -> int {
+        var best = 1
+        var least = math.huge
+
+        for round in [1, 3, 6, 200] {
+            for i in self.near(at, round) {
+                let off = self.spots[i].at - at
+                let far = Vector3(off.X, off.Y * 4, off.Z).Magnitude
+
+                if far < least and (far < 1.5 * METRE or clear(self.field, at, self.spots[i].at)) {
+                    best = i
+                    least = far
+                }
+            }
+
+            if least < math.huge {
+                return best
+            }
+        }
+
+        best
+    }
+
+    -- The way from one point to another, the last one the point itself. Empty where there is none.
+    fn walk(self, from: Vector3, to: Vector3) -> [Leg] {
+        if clear(self.field, from, to) and (to - from).Magnitude < 40 * METRE {
+            return [Leg(at: to)]
+        }
+
+        let start = self.nearest(from)
+        let goal = self.nearest(to)
+        let end = self.spots[goal].at
+        self.search += 1
+        let search = self.search
+        let open = Heap()
+        self.came[start] = search
+        self.far[start] = 0
+        self.before[start] = 0
+        open.push(start, 0)
+
+        while let here = open.pop() {
+            if here == goal {
+                break
+            }
+
+            for way in self.spots[here].next {
+                let long = self.far[here] + way.far
+
+                if self.came[way.to] != search or long < self.far[way.to] - 0.01 {
+                    self.came[way.to] = search
+                    self.far[way.to] = long
+                    self.before[way.to] = here
+                    open.push(way.to, long + (end - self.spots[way.to].at).Magnitude)
+                }
+            }
+        }
+
+        if self.came[goal] != search {
+            return []
+        }
+
+        let back: [Leg] = [Leg(at: to)]
+        var spot = goal
+
+        while spot != 0 {
+            let before = self.before[spot]
+            back.push(Leg(at: self.spots[spot].at, climb: before != 0 and self.climbs(before, spot)))
+            spot = before
+        }
+
+        let legs: [Leg] = []
+
+        while let leg = back.pop() {
+            legs.push(leg)
+        }
+
+        self.straight(from, legs)
+    }
+
+    -- Whether the way from one spot to the next one goes over something.
+    fn climbs(self, from: int, to: int) -> bool {
+        self.spots[from].next.find(|way| way.to == to)?.climb == true
+    }
+
+    -- The same walk without the points that can be passed by. Before a climb each point stays.
+    fn straight(self, from: Vector3, legs: [Leg]) -> [Leg] {
+        let out: [Leg] = []
+        var here = from
+        var i = 1
+
+        while i <= legs.len() {
+            var to = i
+
+            while to < legs.len() and not legs[to].climb and not legs[to + 1].climb and to < i + 8
+                and math.abs(legs[to + 1].at.Y - here.Y) < 0.1 and (legs[to + 1].at - here).Magnitude < 60 * METRE and clear(self.field, here, legs[to + 1].at) {
+                    to += 1
+                }
+
+            out.push(legs[to])
+            here = legs[to].at
+            i = to + 1
+        }
+
+        out
+    }
+
+    -- The spots with something to hide behind within so many metres of a point.
+    fn covers(self, at: Vector3, within: number) -> [Spot] {
+        let round = math.ceil(within * METRE / CELL)
+        let found: [Spot] = []
+
+        for i in self.near(at, round) {
+            let spot = self.spots[i]
+
+            if spot.cover != nil and (spot.at - at).Magnitude <= within * METRE {
+                found.push(spot)
+            }
+        }
+
+        found
+    }
+
+    fn join(self, a: int, b: int, far: number) {
+        self.spots[a].next.push(Way(to: b, far: far))
+        self.spots[b].next.push(Way(to: a, far: far))
+    }
+}
+
+fn cell_of(x: number, z: number) -> int {
+    math.floor(x / CELL) * 1000 + math.floor(z / CELL)
+}
+
+fn free(field: Field, at: Vector3, round: number) -> bool {
+    math.abs(at.X) < LONG - METRE and math.abs(at.Z) < WIDE - METRE
+        and not field.blocked(at, round * METRE, at.Y + 0.35 * METRE, at.Y + 1.75 * METRE)
+        and math.abs(field.floor(at, 0.05 * METRE, at.Y + 0.2 * METRE) - at.Y) < 0.1 * METRE
+}
+
+-- Whether a man's knees get straight from one point to another on one floor.
+pub fn clear(field: Field, from: Vector3, to: Vector3) -> bool {
+    if math.abs(from.Y - to.Y) > 0.5 {
+        return false
+    }
+
+    let off = to - from
+
+    if off.Magnitude < 0.1 {
+        return true
+    }
+
+    let up = Vector3(0, 0.6 * METRE, 0)
+    let side = off.Unit.Cross(Vector3.yAxis) * (0.32 * METRE)
+
+    field.struck(from + up + side, to + up + side) == nil
+        and field.struck(from + up - side, to + up - side) == nil
+        and field.struck(from + up * 2.2, to + up * 2.2) == nil
+}
+
+-- Upstairs, that there is a floor all the way too.
+fn walkable(field: Field, from: Vector3, to: Vector3) -> bool {
+    if from.Y < 0.1 {
+        return clear(field, from, to)
+    }
+
+    let off = to - from
+    let looks = math.ceil(off.Magnitude / (0.35 * METRE))
+
+    for i in 1..looks {
+        if not free(field, from + off * (i / looks), 0.3) {
+            return false
+        }
+    }
+
+    true
+}
+
+-- Behind everything that is as high as a chest: walls, carts, bales, and below windows.
+fn add_covers(ways: Ways) {
+    for box in ways.field.boxes {
+        let high = box.size.Y / METRE
+
+        if not box.stuff.stops() or high < 0.8 or high > 1.4 {
+            continue
+        }
+
+        let place = held_by(box.at)
+
+        for side in [Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis] {
+            let along = Vector3(side.Z, 0, side.X)
+            let half = box.size / 2
+            let long = math.abs(along.Dot(half)) * 2
+            let count = math.floor(long / (2.2 * METRE)) + 1
+
+            if long < 0.9 * METRE {
+                continue
+            }
+
+            for i in 1..count {
+                let off = along * (long * ((i - 0.5) / count - 0.5)) + side * (math.abs(side.Dot(half)) + 0.42 * METRE)
+                let at = box.at + box.outward(off)
+                ways.add(Vector3(at.X, box.bottom(), at.Z), box.outward(-side), 1.2, place)
+            }
+        }
+    }
+}
+
+fn held_by(at: Vector3) -> Place? {
+    Place.cases.find(|place| (place.at() - Vector3(at.X, 0, at.Z)).Magnitude < place.round() + ROUND)
+}
+
+pub fn ways_of(field: Field) -> Ways {
+    let ways = Ways(field: field)
+    let spots = ways.spots
+
+    for (a, b) in field.doors {
+        ways.add(a, nil, 0.5, held_by(a))
+        ways.add(b, nil, 0.5, held_by(b))
+    }
+
+    for (foot, top) in field.flights {
+        ways.add(foot, nil, 0.1, held_by(foot))
+        ways.add(top, nil, 0.1, held_by(top))
+    }
+
+    add_covers(ways)
+
+    for place in Place.cases {
+        let middle = place.at()
+        let count = math.floor((place.round() + ROUND) / APART)
+
+        for i in -count..count {
+            for j in -count..count {
+                ways.add(middle + Vector3(i, 0, j) * APART, nil, 2.5, place)
+            }
+        }
+    }
+
+    -- Closer together upstairs, where the rooms are small.
+    for (_, top) in field.flights {
+        for i in -8..8 {
+            for j in -8..8 {
+                ways.add(top + Vector3(i * 1.2, 0, j * 1.2) * METRE, nil, 0.9, held_by(top))
+            }
+        }
+    }
+
+    for i in -math.floor(LONG / COUNTRY)..math.floor(LONG / COUNTRY) {
+        for j in -math.floor(WIDE / COUNTRY)..math.floor(WIDE / COUNTRY) {
+            let at = Vector3(i, 0, j) * COUNTRY
+
+            if held_by(at) == nil {
+                ways.add(at, nil, 6, nil)
+            }
+        }
+    }
+
+    for (i, a) in spots.enumerate() {
+        let inside = a.place != nil
+
+        for j in ways.near(a.at, if inside { 1 } else { 3 }) {
+            let b = spots[j]
+
+            -- Each two once, and from the country's side where they are a spot of each.
+            if inside and (b.place == nil or j <= i) or not inside and b.place == nil and j <= i {
+                continue
+            }
+
+            let far = (a.at - b.at).Magnitude
+
+            if far < (if inside { LONGEST } else if b.place == nil { COUNTRY * 1.5 } else { COUNTRY }) and math.abs(a.at.Y - b.at.Y) < 0.1 and walkable(field, a.at, b.at) {
+                ways.join(i, j, far)
+            }
+        }
+    }
+
+    -- Over walls and through windows, from one side's cover to the other's.
+    for (i, a) in spots.enumerate() {
+        let cover = a.cover ?? continue
+        let (_, to) = climb_from(field, Near(at: a.at, yaw: math.atan2(-cover.X, -cover.Z))) ?? continue
+
+        for j in ways.near(to, 1) {
+            let b = spots[j]
+
+            if j != i and (b.at - to).Magnitude < 0.6 * METRE and (b.cover ?? Vector3.zero).Dot(cover) < -0.9 {
+                a.next.push(Way(to: j, far: 9 * METRE, climb: true))
+            }
+        }
+    }
+
+    for (foot, top) in field.flights {
+        ways.join(ways.nearest(foot), ways.nearest(top), (top - foot).Magnitude * 1.5)
+    }
+
+    ways
+}
+
+-- The server's, worked out once.
+pub let ways = ways_of(field)
+
+test("every place can be walked to from the camp, and every spot in it") {
+    var lost = 0
+    let camp = Place.Camp.at()
+
+    for (i, spot) in ways.spots.enumerate() {
+        if i % 9 == 0 and ways.walk(camp, spot.at).len() == 0 {
+            lost += 1
+            print("cut off: {spot.at / METRE}")
+        }
+    }
+
+    let covers = ways.spots.filter(|spot| spot.cover != nil).len()
+    let upstairs = ways.spots.filter(|spot| spot.at.Y > 1).len()
+    print("{field.boxes.len()} boxes; {ways.spots.len()} spots, {covers} with cover, {upstairs} upstairs")
+    expect(lost <= 6)
+
+    for place in Place.cases {
+        var here = camp
+        var long = 0.0
+
+        for leg in ways.walk(camp, place.at()) {
+            long += (leg.at - here).Magnitude
+            here = leg.at
+        }
+
+        print("{place}: {math.round(long / METRE)} metres on foot, {math.round((place.at() - camp).Magnitude / METRE)} as the crow flies")
+        expect((here - place.at()).Magnitude < 0.1)
+    }
+}

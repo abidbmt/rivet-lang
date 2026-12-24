@@ -1,0 +1,380 @@
+use farm.{farm, roof}
+use field.{Field, Hole, LONG, Stuff, WIDE, door, window}
+use numbers.{METRE}
+
+-- The valley: the camp in the west and five places along one road, about 280 metres from one to the next.
+
+pub enum Place {
+    Camp
+    Ford
+    Farm
+    Sawmill
+    Hamlet
+    Depot
+
+    fn word(self) -> string {
+        match self {
+            Camp => "the camp"
+            Ford => "the ford"
+            Farm => "the farm"
+            Sawmill => "the sawmill"
+            Hamlet => "the hamlet"
+            Depot => "the depot"
+        }
+    }
+
+    -- Its middle, in studs.
+    fn at(self) -> Vector3 {
+        let (x, z) = match self {
+            Camp => (-690, 30)
+            Ford => (-400, -60)
+            Farm => (-130, 50)
+            Sawmill => (110, -90)
+            Hamlet => (360, 50)
+            Depot => (620, -50)
+        }
+
+        Vector3(x, 0, z) * METRE
+    }
+
+    -- From the middle to where it ends, in studs.
+    fn round(self) -> number {
+        METRE * match self {
+            Camp => 45
+            Farm => 45
+            Ford | Sawmill | Hamlet | Depot => 40
+        }
+    }
+}
+
+-- The road, in metres.
+fn road() -> [Vector3] {
+    let points = [
+        (-720, 36), (-640, 30), (-540, -10), (-470, -52), (-400, -52), (-330, -52), (-262, 0), (-205, 86), (-60, 86), (0, 40),
+        (45, -30), (70, -62), (160, -62), (230, -20), (300, 50), (420, 50), (500, 10), (570, -22), (620, -22), (670, -22),
+    ]
+
+    points.map(|point| {
+        let (x, z) = point
+        Vector3(x, 0, z)
+    })
+}
+
+-- The place that holds a point, or the nearest one.
+pub fn place_at(at: Vector3) -> Place {
+    var best = Place.Camp
+    var least = math.huge
+
+    for place in Place.cases {
+        let far = (place.at() - at).Magnitude - place.round()
+
+        if far < least {
+            best = place
+            least = far
+        }
+    }
+
+    best
+}
+
+-- What somebody would call a point: a place, or how it lies from the nearest one.
+pub fn words_for(at: Vector3) -> string {
+    let place = place_at(at)
+    let off = (Vector3(at.X, 0, at.Z) - place.at()) / METRE
+    let far = off.Magnitude - place.round() / METRE
+
+    if far < 8 {
+        return place.word()
+    }
+
+    let way = if math.abs(off.X) > math.abs(off.Z) {
+        if off.X > 0 { "east" } else { "west" }
+    } else {
+        if off.Z > 0 { "south" } else { "north" }
+    }
+
+    "{math.round(far / 10) * 10} metres {way} of {place.word()}"
+}
+
+pub fn valley() -> Field {
+    let field = Field()
+
+    field.road = road()
+
+    for i in 2..field.road.len() {
+        let from = field.road[i - 1]
+        let to = field.road[i]
+        field.strip(from.X, from.Z, to.X, to.Z, 5, .Road)
+    }
+
+    -- The stream comes down from the north, under the bridge at the ford.
+    field.strip(-440, -300, -404, -170, 9, .Water)
+    field.strip(-404, -170, -400, -20, 9, .Water)
+    field.strip(-400, -20, -430, 130, 9, .Water)
+    field.strip(-430, 130, -420, 300, 9, .Water)
+
+    at(field, .Camp)
+    camp(field)
+    at(field, .Ford)
+    ford(field)
+    at(field, .Farm)
+    farm(field)
+    at(field, .Sawmill)
+    sawmill(field)
+    at(field, .Hamlet)
+    hamlet(field)
+    at(field, .Depot)
+    depot(field)
+    field.from(0, 0)
+    country(field)
+    field
+}
+
+fn at(field: Field, place: Place) {
+    let middle = place.at() / METRE
+    field.from(middle.X, middle.Z)
+}
+
+-- Tents, the aid post, and the place where the truck waits.
+fn camp(field: Field) {
+    for (x, z) in [(-18, -14), (-6, -14), (6, -14), (-18, -26), (-6, -26), (6, -26)] {
+        field.wall(x - 3, z - 2.5, x + 3, z - 2.5, 0, 2.1, 0.12, .Wood, [door(3)])
+        field.wall(x - 3, z + 2.5, x + 3, z + 2.5, 0, 2.1, 0.12, .Wood, [door(3)])
+        field.wall(x - 3, z - 2.4, x - 3, z + 2.4, 0, 2.1, 0.12, .Wood)
+        field.wall(x + 3, z - 2.4, x + 3, z + 2.4, 0, 2.1, 0.12, .Wood)
+        field.box(x, 2.1, z, 6.4, 0.15, 5.4, .Wood)
+    }
+
+    -- The officer's table, under a roof on posts.
+    field.box(-14, 0, 16, 2.4, 0.85, 1.4, .Wood)
+
+    for (x, z) in [(-17, 13), (-11, 13), (-17, 19), (-11, 19)] {
+        field.box(x, 0, z, 0.15, 2.4, 0.15, .Wood)
+    }
+
+    field.box(-14, 2.4, 16, 6.6, 0.12, 6.6, .Wood)
+
+    for i in 0..6 {
+        field.box(18 + i * 1.3, 0, -16 + i % 2 * 1.2, 1.1, if i % 3 == 0 { 1.6 } else { 0.8 }, 1.1, .Wood)
+    }
+
+    field.wall(24, -20, 24, -4, 0, 1.15, 0.6, .Stone)
+    field.wall(24, 14, 24, 28, 0, 1.15, 0.6, .Stone)
+}
+
+-- A bridge over the stream, a house on each bank, and walls along the water.
+fn ford(field: Field) {
+    field.wall(-7, 4.6, 7, 4.6, 0, 1.05, 0.4, .Stone)
+    field.wall(-7, 11.4, 7, 11.4, 0, 1.05, 0.4, .Stone)
+    cottage(field, -20, -4, 8, 6)
+    cottage(field, 20, -6, 9, 6.5)
+    cottage(field, 17, 24, 7, 6)
+    field.wall(8, -26, 8, -2, 0, 1.15, 0.45, .Stone, [Hole(along: 12, wide: 1.6, to: 1.15)])
+    field.wall(8, 14, 8, 34, 0, 1.15, 0.45, .Stone, [Hole(along: 6, wide: 1.6, to: 1.15)])
+    field.wall(-9, 16, -9, 30, 0, 1.15, 0.45, .Stone)
+    field.wall(14, -20, 32, -20, 0, 1.15, 0.45, .Stone, [Hole(along: 8, wide: 1.6, to: 1.15)])
+    field.wall(26, 6, 26, 18, 0, 1.15, 0.45, .Stone)
+    field.wall(12, 32, 34, 32, 0, 1.7, 1.1, .Leaves)
+    scatter(field, 31, 34, 10)
+}
+
+-- Two long open sheds, and logs in stacks as high as a chest.
+fn sawmill(field: Field) {
+    for (x, z) in [(-14, -14), (14, -16)] {
+        field.wall(x - 9, z - 5, x + 9, z - 5, 0, 3.4, 0.2, .Wood, [door(4), window(9), door(14)])
+        field.wall(x - 9, z - 4.9, x - 9, z + 5, 0, 3.4, 0.2, .Wood, [window(5)])
+        field.wall(x + 9, z - 4.9, x + 9, z + 5, 0, 3.4, 0.2, .Wood, [door(5)])
+        field.wall(x - 8.9, z + 5, x + 8.9, z + 5, 0, 0.95, 0.2, .Wood, [Hole(along: 9, wide: 3, to: 0.95)])
+        roof(field, x, 3.4, z, 18.6, 10.6)
+        field.box(x - 3, 0, z, 5, 0.95, 1.2, .Wood)
+        field.box(x + 5, 0, z - 1.5, 1.4, 1.3, 1.4, .Steel)
+    }
+
+    for (x, z, long, turn) in [
+        (-22, 6, 7, 0), (-10, 8, 7, 0), (6, 5, 7, 0), (20, 6, 7, 90), (26, -4, 6, 90), (-28, -8, 6, 90), (-4, 18, 8, 0), (12, 20, 8, 0), (30, 16, 6, 0), (-26, 22, 6, 90),
+    ] {
+        field.box(x, 0, z, long, 1.2, 1.6, .Wood, turn: turn)
+    }
+
+    cottage(field, 30, -26, 8, 6)
+    scatter(field, 47, 36, 8)
+}
+
+-- Six houses about a green, and a chapel with its wall.
+fn hamlet(field: Field) {
+    cottage(field, -24, -12, 9, 7)
+    cottage(field, -8, -14, 8, 6)
+    cottage(field, 10, -13, 9, 7)
+    cottage(field, -22, 14, 8, 7)
+    cottage(field, 22, 15, 9, 6)
+    cottage(field, 28, -10, 7, 7)
+
+    -- The chapel, south of the road.
+    field.wall(-5, 12, 9, 12, 0, 4.6, 0.5, .Stone, [window(3), window(7), window(11)])
+    field.wall(-5, 20, 9, 20, 0, 4.6, 0.5, .Stone, [window(3), window(7), window(11)])
+    field.wall(-5, 12.2, -5, 19.8, 0, 4.6, 0.5, .Stone, [door(3.8, wide: 1.6)])
+    field.wall(9, 12.2, 9, 19.8, 0, 4.6, 0.5, .Stone, [door(1.6)])
+    roof(field, 2, 4.6, 16, 14.8, 8.8)
+
+    for i in 0..2 {
+        field.box(-1 + i * 3.2, 0, 14.6, 1.2, 0.9, 2.6, .Wood)
+        field.box(-1 + i * 3.2, 0, 18, 1.2, 0.9, 2.2, .Wood)
+    }
+
+    field.wall(-9, 26, 14, 26, 0, 1.15, 0.45, .Stone, [Hole(along: 11, wide: 1.8, to: 1.15)])
+    field.wall(-34, -4, -34, 4, 0, 1.15, 0.45, .Stone)
+    field.wall(-16, -5, -2, -5, 0, 1.15, 0.45, .Stone, [Hole(along: 7, wide: 1.6, to: 1.15)])
+    field.wall(4, -5, 18, -5, 0, 1.15, 0.45, .Stone, [Hole(along: 7, wide: 1.6, to: 1.15)])
+    field.wall(-30, -22, 20, -22, 0, 1.7, 1.1, .Leaves, [Hole(along: 24, wide: 2, to: 1.7)])
+    scatter(field, 71, 36, 9)
+}
+
+-- A yard inside a high wall with three gates, two halls, containers.
+fn depot(field: Field) {
+    field.wall(-34, -30, 34, -30, 0, 2.3, 0.35, .Stone, [Hole(along: 20, wide: 3, to: 2.3)])
+    field.wall(-34, 34, 34, 34, 0, 2.3, 0.35, .Stone, [Hole(along: 46, wide: 3, to: 2.3)])
+    field.wall(-34, -29.8, -34, 33.8, 0, 2.3, 0.35, .Stone, [Hole(along: 12, wide: 1.6, to: 2.3), Hole(along: 58, wide: 8, to: 2.3)])
+    field.wall(34, -29.8, 34, 33.8, 0, 2.3, 0.35, .Stone, [Hole(along: 58, wide: 8, to: 2.3)])
+
+    for (x, z) in [(-14, -14), (12, -12)] {
+        field.wall(x - 9, z - 7, x + 9, z - 7, 0, 5, 0.3, .Stone, [window(4), door(9), window(14)])
+        field.wall(x - 9, z + 7, x + 9, z + 7, 0, 5, 0.3, .Stone, [window(3), Hole(along: 9, wide: 3.4, to: 3.4), window(15)])
+        field.wall(x - 9, z - 6.8, x - 9, z + 6.8, 0, 5, 0.3, .Stone, [window(7)])
+        field.wall(x + 9, z - 6.8, x + 9, z + 6.8, 0, 5, 0.3, .Stone, [door(7)])
+        field.box(x, 5, z, 18.6, 0.3, 14.6, .Stone)
+
+        for (i, spot) in [(-5, -3), (-5, 2), (4, -2), (5, 3)].enumerate() {
+            let (dx, dz) = spot
+            field.box(x + dx, 0, z + dz, 1.8, if i % 2 == 0 { 1.2 } else { 1.9 }, 1.2, .Wood)
+        }
+    }
+
+    for (x, z, turn) in [(-22, 8, 0), (-14, 14, 90), (6, 8, 0), (18, 12, 90), (26, 2, 90), (-2, 2, 90)] {
+        field.box(x, 0, z, 6, 2.4, 2.4, .Steel, turn: turn)
+    }
+
+    for (x, z) in [(-26, 18), (-8, 8), (0, 18), (12, 16), (24, 20), (-4, -8), (26, -20)] {
+        field.box(x, 0, z, 2.6, 1.15, 0.9, .Stone, turn: x * 11)
+    }
+}
+
+-- One room with two doors, four windows and a table to stand behind.
+fn cottage(field: Field, x: number, z: number, wide: number, deep: number) {
+    let west = x - wide / 2
+    let east = x + wide / 2
+    let north = z - deep / 2
+    let south = z + deep / 2
+    field.wall(west, south, east, south, 0, 2.9, 0.35, .Stone, [window(1.8), door(wide / 2), window(wide - 1.8)])
+    field.wall(west, north, east, north, 0, 2.9, 0.35, .Stone, [window(1.8), door(wide - 1.6)])
+    field.wall(west, north + 0.17, west, south - 0.17, 0, 2.9, 0.35, .Stone, [window(deep / 2)])
+    field.wall(east, north + 0.17, east, south - 0.17, 0, 2.9, 0.35, .Stone, [window(deep / 2)])
+    roof(field, x, 2.9, z, wide + 0.8, deep + 0.8)
+    field.box(x - 1, 0, z - 0.4, 1.7, 0.85, 0.9, .Wood)
+}
+
+fn tree(field: Field, x: number, z: number) {
+    field.box(x, 0, z, 0.55, 3.2, 0.55, .Wood, turn: x * 7)
+    field.box(x, 2.6, z, 3.4, 3, 3.4, .Leaves, turn: x * 7)
+}
+
+-- Trees and bales on a ring about a place, for whoever comes to it.
+fn scatter(field: Field, seed: int, round: number, count: int) {
+    let luck = Random.new(seed)
+
+    for i in 1..count {
+        let angle = (i + luck.NextNumber(-0.3, 0.3)) / count * 2 * math.pi
+        let far = round + luck.NextNumber(0, 14)
+        let x = math.cos(angle) * far
+        let z = math.sin(angle) * far
+
+        if i % 2 == 0 {
+            tree(field, x, z)
+        } else {
+            field.box(x, 0, z, 1.6, 1.15, 1.1, .Wood, turn: luck.NextNumber(0, 180))
+        }
+    }
+}
+
+-- How far a point is from the road, in metres.
+fn from_road(road: [Vector3], x: number, z: number) -> number {
+    let here = Vector3(x, 0, z)
+    var least = math.huge
+
+    for i in 2..road.len() {
+        let a = road[i - 1]
+        let way = road[i] - a
+        let along = math.clamp((here - a).Dot(way) / way.Dot(way), 0, 1)
+        least = math.min(least, (a + way * along - here).Magnitude)
+    }
+
+    least
+}
+
+-- Between the places: hedges and low walls that cut the open ground into fields, and woods to come through unseen.
+fn country(field: Field) {
+    let luck = Random.new(1944)
+
+    let empty = |x: number, z: number, room: number| {
+        let here = Vector3(x, 0, z) * METRE
+        Place.cases.find(|place| (place.at() - here).Magnitude < place.round() + room * METRE) == nil
+    }
+
+    for i in -11..11 {
+        for j in -4..4 {
+            let x = i * 62 + luck.NextNumber(-16, 16)
+            let z = j * 62 + luck.NextNumber(-16, 16)
+            let long = luck.NextNumber(18, 40)
+            let along = luck.NextNumber() < 0.42
+            let stone = luck.NextNumber() < 0.35
+            let half = long / 2
+
+            if not empty(x, z, 28) or from_road(field.road, x, z) < if along { 9 } else { half + 5 } {
+                continue
+            }
+
+            let gap = Hole(along: half + luck.NextNumber(-6, 6), wide: 2, to: 1.8)
+            let high = if stone { 1.15 } else { 1.8 }
+            let thick = if stone { 0.45 } else { 1.1 }
+            let stuff: Stuff = if stone { .Stone } else { .Leaves }
+
+            if along {
+                field.wall(x - half, z, x + half, z, 0, high, thick, stuff, [gap])
+            } else {
+                field.wall(x, z - half, x, z + half, 0, high, thick, stuff, [gap])
+            }
+        }
+    }
+
+    for (x, z, round, count) in [
+        (-560, 70, 38, 22), (-520, -110, 42, 24), (-300, -120, 40, 22), (-270, 120, 36, 20), (-30, -70, 40, 24), (10, 130, 40, 22),
+        (215, -120, 38, 22), (220, 110, 40, 22), (480, 110, 38, 20), (490, -110, 38, 22), (-620, 200, 50, 20), (-120, -190, 50, 22), (330, -190, 50, 22), (120, 220, 50, 20), (640, 190, 50, 20),
+    ] {
+        for _ in 1..count {
+            let angle = luck.NextNumber(0, 2 * math.pi)
+            let far = round * math.sqrt(luck.NextNumber())
+            let tree_x = x + math.cos(angle) * far
+            let tree_z = z + math.sin(angle) * far
+
+            if from_road(field.road, tree_x, tree_z) > 6 and empty(tree_x, tree_z, 10) {
+                tree(field, tree_x, tree_z)
+
+                if luck.NextNumber() < 0.5 {
+                    -- Undergrowth, as high as a man on the knee.
+                    field.box(tree_x + 2.4, 0, tree_z + 1, 2.6, 1.3, 2.2, .Leaves, turn: far * 9)
+                }
+            }
+        }
+    }
+
+    -- The edge nobody walks past.
+    let long = LONG / METRE
+    let wide = WIDE / METRE
+    field.wall(-long, -wide, long, -wide, 0, 2.6, 1, .Stone)
+    field.wall(-long, wide, long, wide, 0, 2.6, 1, .Stone)
+    field.wall(-long, -wide, -long, wide, 0, 2.6, 1, .Stone)
+    field.wall(long, -wide, long, wide, 0, 2.6, 1, .Stone)
+}
+
+-- The place, worked out on each side from the same list.
+pub let field = valley()
+pub client let my_field = valley()
