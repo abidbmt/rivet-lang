@@ -200,7 +200,7 @@ The rest:
 - A fight's step for 20 fighters takes 0.4 to 0.7 ms on a real server. With 140 it is 5 to 9 ms, by how fast the server is: Roblox's differ by up to 1.7 times. The aim is 6.
 - **Hard limit 2 is close, not yet held.** With the sending to every player in it, a step takes this long beside one an expert writes, in ms on the same real server: road 2.7 against 2.4, crypt 1.0 against 0.9, depot 4.0 against 3.5, farm 5.4 to 7.2 against 4.3 to 5.3. The evening with 38 players takes 5 to 13 ms, by how fast the server is, and fits. In the morning of 24 December it took 23.
 - **Soldiers that are programs don't fight yet.** On 24 December 36 attacked 12 for three minutes. Each walked 201 m to gain 44, and 2,706 shots killed one man.
-- **Reading Rivet is as hard as before.** Ten new strangers made the ten changes of the morning again: no hidden bug (one before), but as many places read twice (23, and 24 before) and as many lines. The library is harder to look into than Luau's.
+- **Reading Rivet is as hard as before.** Ten new strangers made the ten changes of the morning again: no hidden bug (one before), but as many places read twice (23, and 24 before) and as many lines. And 7 of 15 looked in vain for how the library works, which is being mended.
 - A server commands 1,200 units, and that is its limit: 95 of 100 steps take up to 6.8 ms, in a bar of 8.
 - **No weak phone has run anything yet.** Grass, soldiers and far shapes are the risk.
 - **Nobody can stop a machine that aims.** At 200 ms it won 183 of 200 fights in the farm, and a person's program 109. Every other lie we tried gains nothing any more, or little.
