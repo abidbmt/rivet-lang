@@ -82,8 +82,8 @@ id = 137032351589670
 
 [[asset]]
 file = "art/skeleton.glb"
-hash = "dfe446d880c97f15ba2f4782ef77e132ec0d63a6e37ff2d1a3023a7d2dec3744"
-id = 116176846446518
+hash = "8e117b6a3f2bb49b9a51eb0f735dec77a971591f9cfa39ccbcc778723d626291"
+id = 96140616153902
 
 [[mesh]]
 id = 70781684391199
@@ -482,6 +482,10 @@ id = 127718100898535
 triangles = 396
 
 [[mesh]]
+id = 127931618095818
+triangles = 13306
+
+[[mesh]]
 id = 129265089767768
 triangles = 1601
 
@@ -514,6 +518,10 @@ id = 132622408804897
 triangles = 5343
 
 [[mesh]]
+id = 133235296146517
+triangles = 1996
+
+[[mesh]]
 id = 133480731634062
 triangles = 1824
 
@@ -532,6 +540,10 @@ triangles = 17763
 [[mesh]]
 id = 135814816394391
 triangles = 96
+
+[[mesh]]
+id = 135928767065736
+triangles = 5765
 
 [[mesh]]
 id = 136532841657912

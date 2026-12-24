@@ -66,9 +66,22 @@ $ rivet check examples/arena
 examples/arena: no errors, no warnings
 ```
 
-### `rivet doc [<project>] [<name>]`
+### `rivet doc [<project>] [--source] [<name>|<question>]`
 
-Lists the game's structs, enums and functions, file by file, each with the first sentence of its doc comment: the `--` lines right above it, or a comment at the end of its own line. With a name, it shows that one whole, with where it is. The name can be the game's own (`Purse`, `Purse.coins`, `pay`), Roblox's as Rivet types it (`Part`, `Part.Touched`, `math.floor`, `Vector3`, `Enum.Material`) or Rivet's (`list`, `list.sort`). With no game in the folder, it looks up Roblox's and Rivet's alone. The editor shows the same doc when you hover a name.
+Lists the game's structs, enums and functions, file by file, each with the first sentence of its doc comment: the `--` lines right above it, or a comment at the end of its own line. With a name, it shows that one as it was written, with where it is: its comment, its marks, and each field with its default and comment. It reads the text alone, so it answers in a game that has an error too.
+
+| A name | is |
+|---|---|
+| `Purse`, `Purse.coins`, `pay`, `items` | the game's own, or one of its files |
+| `rivet.melee`, `melee` | a part of Rivet's framework: what it is for, its smallest use, and what it gives, a line each |
+| `rivet.melee.Paces`, `Paces`, `Fight.step` | a thing of the framework, whether the game uses it yet or not |
+| `rivet` | every part of the framework |
+| `docs/guides/swords.md` | a guide that a comment names, by its sections |
+| `language.md`, `docs/style.md` | every form of Rivet, and which one to write for a job |
+| `Part`, `Part.Touched`, `math.floor`, `Vector3`, `Enum.Material` | Roblox's, as Rivet types it |
+| `list`, `list.sort`, `print` | Rivet's own |
+
+With no game in the folder, it answers for all but the game's. The editor shows the same comment when you hover a name, and "go to definition" opens the framework's own file.
 
 ```rivet,new
 -- What a player keeps between visits.
@@ -96,15 +109,75 @@ main.rivet
 ```text
 $ rivet doc my-game pay
 main.rivet:8
-fn pay(player: Player, coins: int)
 
-    Gives a player coins. Their purse may not have loaded yet, and then nothing happens.
+-- Gives a player coins. Their purse may not have loaded yet,
+-- and then nothing happens.
+fn pay(player: Player, coins: int)
+```
+
+```text
+$ rivet doc my-game rivet.random
+rivet/random.rivet
+
+A choice by chance: `pick(items, chance, roll)`.
+
+    use rivet.random.{pick}
+
+    struct Prize {
+        name: string
+        chance: number
+    }
+
+    let prizes = [Prize(name: "coin", chance: 9), Prize(name: "gem", chance: 1)]
+
+    if let prize = pick(prizes, |prize| prize.chance, math.random()) {
+        print(prize.name)
+    }
+
+fn pick[T](items: [T], chance: fn(T) -> number, roll: number) -> T? -- One of `items`, each as likely as its `chance` says, from a roll between 0 and 1: `math.random()` in a game, a number in a test.
+
+`rivet doc rivet.random.<name>` shows one whole, and `rivet doc --source rivet.random` the code.
 ```
 
 ```text
 $ rivet doc my-game Part.Touched
 BasePart.Touched: an event giving (otherPart: BasePart)
 ```
+
+`--source` shows the code: `rivet doc --source rivet.random.pick` a function, `rivet doc --source rivet.random` the whole file.
+
+```text
+$ rivet doc my-game --source rivet.random.pick
+rivet/random.rivet:18, `use rivet.random.{pick}`
+
+-- One of `items`, each as likely as its `chance` says, from a roll between 0 and 1: `math.random()`
+-- in a game, a number in a test. `nil` only for an empty list.
+pub fn pick[T](items: [T], chance: fn(T) -> number, roll: number) -> T? {
+    var all = 0.0
+
+    for item in items {
+        all += chance(item)
+    }
+
+    var left = roll * all
+
+    for item in items {
+        left -= chance(item)
+
+        if left < 0 {
+            return item
+        }
+    }
+
+    if items.len() == 0 {
+        return nil
+    }
+
+    items[items.len()]
+}
+```
+
+Words that name nothing are a question, and the answer is the parts, the things in them, and the sections of the guides and of Rivet's forms that say the most of those words: `rivet doc "throw a stone"`, `rivet doc how fast one walks`. A name that is nearly right is answered as the one it is near.
 
 ### `rivet uses [<project>] <name>`
 

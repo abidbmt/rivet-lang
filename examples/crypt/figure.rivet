@@ -19,6 +19,9 @@ pub struct Figure {
     low: number = 0
     elbows: Elbows = Elbows()
 
+    -- Seconds they have been there. No two breathe together.
+    clock: number
+
     -- One frame. `jolt` is how a blow turns them now, about an axis and by so much; `raised` how far a friend has them up.
     fn frame(self, kind: Kind, fighting: Fighting, place: CFrame, jolt: Vector3, raised: number, dt: number) -> Drawn {
         let gone = place.Position - self.at
@@ -28,6 +31,7 @@ pub struct Figure {
         }
 
         self.at = place.Position
+        self.clock += dt
         let build = self.build
         let footing = self.carriage.carry(build, kind, fighting, raised, dt)
 
@@ -93,8 +97,14 @@ pub struct Figure {
         Drawn(joints: pose.joints, sword: CFrame.lookAt(sword.at, sword.at + sword.way, fist.UpVector), shield: shield)
     }
 
-    -- The shoulders go against the hips, and all of it up and down, with each step.
+    -- The chest breathes and the weight goes from foot to foot; with each step the shoulders go against the hips, and all
+    -- of it up and down.
     fn sway(self, row: Row, sword: Hold) {
+        let breath = math.sin(self.clock * 1.9)
+        row[7] += 1.6 * breath
+        row[1] += 1.6 * math.sin(self.clock * 0.55)
+        row[9] += 1.5 * math.sin(self.clock * 0.55 + 0.7)
+
         if not self.feet.walks {
             return
         }
@@ -116,7 +126,8 @@ pub struct Drawn {
     shield: CFrame
 }
 
-pub fn figure(kind: Kind, at: Vector3) -> Figure {
+-- `own` is any number of the fighter's own, by which they stand and breathe unlike the others.
+pub fn figure(kind: Kind, at: Vector3, own: int = 1) -> Figure {
     let build = build_of(kind)
-    Figure(build: build, carriage: standing(build), at: at)
+    Figure(build: build, carriage: standing(build, kind, own), at: at, clock: own * 1.7)
 }

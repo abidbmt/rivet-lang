@@ -19,7 +19,7 @@ lerped({low = 0.1, high = 0.1}, 0.1, 0.1, 0.2)
 local function grown(level: number, start: number, from: number, to: number)
 	print(1 + (level - 1) * 0.12)
 	print(from + (to - from) * level)
-	print(start + (next_goal() - start) * 0.5)
+	print(start + (0.9 - start) * 0.5)
 end
 
 grown(3, 0.2, 2, 6)

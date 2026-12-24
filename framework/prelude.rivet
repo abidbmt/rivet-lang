@@ -1,4 +1,8 @@
 -- What every game reads without `use`: `every(seconds) { ... }`, a block on a schedule kept from its start.
+--
+--     every(5) {
+--         print("five seconds more")
+--     }
 
 -- Runs `turn` every `seconds`, at `seconds`, twice that and on from its start, each turn in the first
 -- frame it is due, so the schedule never drifts. One turn runs at a time: the next is the first due

@@ -7,6 +7,7 @@ use bots.{think}
 use sides.{enlist, fill}
 use soldier.{start}
 use others.{draw_others}
+use remember.{remember}
 use shown.{draw_gun, draw_shots}
 use view.{draw}
 
@@ -39,6 +40,7 @@ client {
         if not draw_again(dt) {
             draw_others(dt)
             draw_gun()
+            remember()
         }
 
         draw_shots(dt)
