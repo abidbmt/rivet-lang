@@ -514,28 +514,27 @@ impl Goes<'_> {
             }
             _ => None,
         };
-        if let Some((op, place, case)) = asked {
-            if let Some(eid) = self.machine(self.p.expr(place).ty)
-                && let Some(path) = self.path_of(place)
-                && case < 64
-            {
-                let now = k.get(&path).map_or(self.all(eid), |f| f.cases);
-                let is = Fact {
-                    eid,
-                    cases: now & (1u64 << case),
-                };
-                let isnt = Fact {
-                    eid,
-                    cases: if whole { now & !(1u64 << case) } else { now },
-                };
-                let (t, f) = if op == BinOp::Eq {
-                    (is, isnt)
-                } else {
-                    (isnt, is)
-                };
-                yes.insert(path.clone(), t);
-                no.insert(path, f);
-            }
+        if let Some((op, place, case)) = asked
+            && let Some(eid) = self.machine(self.p.expr(place).ty)
+            && let Some(path) = self.path_of(place)
+            && case < 64
+        {
+            let now = k.get(&path).map_or(self.all(eid), |f| f.cases);
+            let is = Fact {
+                eid,
+                cases: now & (1u64 << case),
+            };
+            let isnt = Fact {
+                eid,
+                cases: if whole { now & !(1u64 << case) } else { now },
+            };
+            let (t, f) = if op == BinOp::Eq {
+                (is, isnt)
+            } else {
+                (isnt, is)
+            };
+            yes.insert(path.clone(), t);
+            no.insert(path, f);
         }
         (yes, no)
     }

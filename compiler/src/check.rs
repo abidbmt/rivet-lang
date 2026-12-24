@@ -13494,8 +13494,19 @@ impl<'a> Checker<'a> {
                 self.name_of(vty)
             );
             let at = self.p.expr(v).span;
-            self.diags
-                .push(Diagnostic::new(at, msg).help("use `let` and `if`"));
+            let sure = matches!(self.p.expr(v).kind, TExprKind::Local(l) if self.is_sure(l));
+            self.diags.push(if let (true, Some(from)) = (sure, from) {
+                let name = self.text_of(from);
+                Diagnostic::new(
+                    at,
+                    format!("`{name}` is there already: it was tested before this"),
+                )
+                .help(format!(
+                    "take the `if let` away, and read `{name}` as it is"
+                ))
+            } else {
+                Diagnostic::new(at, msg).help("use `let` and `if`")
+            });
         }
         let inner = self.p.types.strip_optional(vty);
         let pat = self.tree.pat(pat_id);
@@ -18003,7 +18014,14 @@ impl<'a> Checker<'a> {
                 let n = args.len();
                 let arity = |c: &mut Self, want: usize, form: &str| {
                     if n != want || args.iter().any(|a| a.name.is_some()) {
-                        c.error(span, format!("`{}` is written `{form}`", name.text));
+                        let msg = format!("`{}` is written `{form}`", name.text);
+                        let mut d = Diagnostic::new(span, msg);
+                        if name.text == "count" {
+                            d = d.help(
+                                "it counts the items that fit: `list.len()` is how many there are",
+                            );
+                        }
+                        c.diags.push(d);
                         false
                     } else {
                         true

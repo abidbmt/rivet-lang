@@ -107,10 +107,7 @@ pub fn connect[N, O, K, H, E](wire: Wire, server: Host[N, O, K, H, E], screen: S
     if show_newest != nil {
         server.newest = |player, packet| {
             if player != me {
-                if let show_newest = show_newest {
-                    show_newest(player, packet)
-                }
-
+                show_newest(player, packet)
                 return
             }
 

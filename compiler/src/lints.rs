@@ -23,6 +23,7 @@ use crate::typed::*;
 use crate::types::Ty;
 
 mod cases;
+mod lists;
 mod older;
 mod silent;
 mod slips;
@@ -82,6 +83,9 @@ pub enum Lint {
     IfChain,
     /// A `match` that asks for one case alone, which `is` and `if let` do.
     OneCase,
+    /// `find(...) != nil` and `filter(...).len()`, which `any` and `count`
+    /// say.
+    ListWord,
     /// `x!` where a test just said `x` is there, which `if let` says.
     TestThenForce,
     /// `math.floor(a / b)` of two ints, which `a // b` says.
@@ -207,6 +211,7 @@ impl Lint {
             Lint::BoolCompare => "bool_compare",
             Lint::IfChain => "if_chain",
             Lint::OneCase => "one_case",
+            Lint::ListWord => "list_word",
             Lint::TestThenForce => "test_then_force",
             Lint::WholeDivision => "whole_division",
             Lint::LerpByHand => "lerp_by_hand",
@@ -261,6 +266,7 @@ pub fn lint(tree: &Tree, p: &Program, names: &Names, file: &SourceFile) -> Vec<D
         names,
         file,
         out: Vec::new(),
+        asked: HashSet::new(),
         uses: HashMap::new(),
         sets: HashSet::new(),
         matches: HashMap::new(),
@@ -303,6 +309,8 @@ struct Linter<'a> {
     uses: HashMap<Sym, Vec<Span>>,
     /// Where a name is set, `x = v` or `x += v`: the name's span.
     sets: HashSet<(u32, u32)>,
+    /// The uses of a list that a warning named already, one inside another.
+    asked: HashSet<TExprId>,
     /// Each `match` of the tree, by its span.
     matches: HashMap<(u32, u32), ExprId>,
     /// The `if`s that are another's `else if`, which their chain's first
@@ -1820,10 +1828,11 @@ impl<'a> Linter<'a> {
         );
     }
 
-    /// The `match`es in an expression, but not in the blocks inside it,
+    /// The `match`es and lists in an expression, but not in the blocks inside it,
     /// which `blocks` gives on their own.
     fn matches_in(&mut self, e: TExprId) {
         let p = self.p;
+        self.list_words(e);
         if let TExprKind::Match { arms, .. } = &p.expr(e).kind {
             self.dead_arms(e);
             for arm in arms {

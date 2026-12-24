@@ -25,18 +25,9 @@ const LIST_HABITS: &[(&[&str], &str)] = &[
         &["get", "at", "nth"],
         "`list[i]` gives the item at `i`, from 1, and stops past the end",
     ),
-    (
-        &["first", "head"],
-        "the first item is `list[1]`, once `list.len() > 0`: it stops when there is none",
-    ),
-    (
-        &["last", "tail"],
-        "the last item is `list[list.len()]`, once `list.len() > 0`",
-    ),
-    (
-        &["length", "size", "count"],
-        "`list.len()` is how many it holds",
-    ),
+    (&["head"], "`list.first()` gives the first item, or nil"),
+    (&["tail"], "`list.last()` gives the last item, or nil"),
+    (&["length", "size"], "`list.len()` is how many it holds"),
     (
         &["is_empty", "isEmpty", "empty"],
         "`list.len() == 0` asks whether it is empty",
@@ -46,8 +37,22 @@ const LIST_HABITS: &[(&[&str], &str)] = &[
         "`list.push(item)` puts an item at the end",
     ),
     (
-        &["has", "includes", "include", "some", "any", "exists"],
-        "`list.contains(item)` asks for one item, and `list.find(|item| ...) != nil` for one that fits",
+        &["has", "includes", "include", "some", "exists"],
+        "`list.contains(item)` asks for one item, and `list.any(|item| ...)` for one that fits",
+    ),
+    (&["every"], "`list.all(|item| ...)` asks whether each fits"),
+    (
+        &[
+            "min", "min_by", "minBy", "smallest", "lowest", "nearest", "closest",
+        ],
+        "`list.least(|item| number)` gives the item with the least number",
+    ),
+    (
+        &[
+            "max", "max_by", "maxBy", "most", "largest", "biggest", "highest", "greatest",
+            "furthest",
+        ],
+        "`list.least(|item| -number)` gives the item with the greatest number: the least, with the number turned round",
     ),
     (
         &["find_index", "findIndex", "index_of", "indexOf", "position"],
@@ -547,7 +552,7 @@ impl Checker<'_> {
             (Some(help), _) => d.help(help),
             (None, Some(near)) => d.did_you_mean(near),
             (None, None) => d.help(
-                "it has `len`, `push`, `pop`, `remove`, `clear`, `contains`, `find`, `filter`, `map`, `sort`, `retain`, `join` and `copy`",
+                "it has `len`, `push`, `pop`, `remove`, `clear`, `first`, `last`, `contains`, `find`, `any`, `all`, `count`, `least`, `filter`, `map`, `sort`, `retain`, `join` and `copy`",
             ),
         };
         self.diags.push(d);

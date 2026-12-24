@@ -416,7 +416,7 @@ pub fn handle_plainly[G: Cover](
     }
 
     let up = rifle.hold.carry.at.X
-    let to = if walk.aim and arms.grip == .Ready { 1 } else { 0 }
+    let to = if walk.aim and arms.grip is .Ready { 1 } else { 0 }
 
     if up != to {
         rifle.hold.carry.at = Vector3(math.clamp(up + math.sign(to - up) * DT / UP_IN, 0, 1), 0, 0)
@@ -546,7 +546,7 @@ pub fn carried[G: Cover](
 
     -- Near a wall the muzzle goes up until the gun fits in front of the shoulder.
     let wall = pushed_up(ground, body, how)
-    let ready = arms.grip == .Ready and not low
+    let ready = arms.grip is .Ready and not low
     let aims = ready and hands.aim and wall < 14
     let answer = aiming.raise + 2 * body.crouch - aiming.raise_tired * tired
     let carry = Vector3(if aims { 1 } else { 0 }, if low { 1 } else { 0 }, wall)

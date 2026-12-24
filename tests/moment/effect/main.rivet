@@ -30,8 +30,8 @@ client let moments: Moments[Blow] = Moments()
 client fn seen() -> Seen {
     Seen(
         heard: heard,
-        lights: (workspace.FindFirstChild("Effects") ?? workspace.CurrentCamera!).GetDescendants().filter(|it| if let light = it as? PointLight { light.Enabled } else { false }).len(),
-        marks: workspace.GetChildren().filter(|it| it.FindFirstChildOfClass("Decal") != nil).len(),
+        lights: (workspace.FindFirstChild("Effects") ?? workspace.CurrentCamera!).GetDescendants().count(|it| if let light = it as? PointLight { light.Enabled } else { false }),
+        marks: workspace.GetChildren().count(|it| it.FindFirstChildOfClass("Decal") != nil),
         thrown: math.abs(shaken().LookVector.Y),
         flinch: flinch(7),
     )

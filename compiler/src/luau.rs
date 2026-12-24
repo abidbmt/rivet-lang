@@ -3882,6 +3882,8 @@ struct ListWalk {
     more: String,
     /// The item's place, for `map`.
     place: String,
+    /// The function's last line, after which the loop goes on by itself.
+    end: Option<TExprId>,
 }
 
 enum Frame {
@@ -10154,7 +10156,9 @@ impl Writer<'_> {
                 self.line("do");
                 self.indent += 1;
             }
-            if !self.item_said(v) {
+            let left = self.item_said(v);
+            let end = self.walk.as_ref().is_some_and(|w| w.end == Some(e));
+            if !left && !end {
                 self.line("continue");
             }
             if !last {
@@ -10931,7 +10935,11 @@ impl Writer<'_> {
             }
             ListFn::Last => return false,
             ListFn::Least => {
-                let v = self.hold(c).text;
+                let v = if is_plain_text(&c.text) {
+                    c.text
+                } else {
+                    self.hold(c).text
+                };
                 let at = &w.more;
                 let there = if maybe {
                     format!("{v} ~= nil and ({at} == nil or {v} < {at})")
@@ -11041,6 +11049,11 @@ impl Writer<'_> {
             item: item.clone(),
             more,
             place,
+            end: walked.as_ref().and_then(|(_, b)| match b.stmts.last() {
+                _ if b.tail.is_some() => b.tail,
+                Some(TStmt::Expr { expr, .. }) => Some(*expr),
+                _ => None,
+            }),
         };
         match walked {
             Some((_, body)) => {

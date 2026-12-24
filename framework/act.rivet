@@ -422,17 +422,17 @@ pub struct Rules[N, O, K, H, E] {
     -- Whether a thing is moved by its step, and so drawn by `Screen.place`.
     fn moves_itself(self, thing: Thing[N, O, K, H]) -> bool {
         let kind = self.kind ?? return false
-        kind(thing) != .Character
+        kind(thing) is not .Character
     }
 
     fn is_vehicle(self, thing: Thing[N, O, K, H]) -> bool {
         let kind = self.kind ?? return false
-        kind(thing) == .Vehicle
+        kind(thing) is .Vehicle
     }
 
     fn is_together(self, thing: Thing[N, O, K, H]) -> bool {
         let kind = self.kind ?? return false
-        kind(thing) == .Together
+        kind(thing) is .Together
     }
 
     -- The id of what carries it, 0 for nothing.
@@ -1858,7 +1858,7 @@ pub struct Host[N, O, K, H, E] {
         }
 
         let sees = self.rules.sees ?? return true
-        from.len() == 0 or from.find(|eye| eye == there or sees(viewer.player, eye, thing)) != nil
+        from.len() == 0 or from.any(|eye| eye == there or sees(viewer.player, eye, thing))
     }
 
     -- Which things a player is told of. A few players look round at each step.
