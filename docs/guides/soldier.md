@@ -40,12 +40,20 @@ pub enum Stuff {
 
 pub let METRE = 1 / 0.28        -- studs
 
-pub let field: Boxes[Stuff] = Boxes(ground: .Grass, stops: |stuff| stuff != .Leaves)
+pub type Field = Boxes[Stuff]
 
 -- By its middle, the ground under it, and its size: a wall to lean on, one to climb over, and a bush.
-field.box(6, 0, -12, wide: 4, high: 2.4, deep: 0.3, stuff: .Wall)
-field.box(-5, 0, -10, wide: 6, high: 0.9, deep: 0.4, stuff: .Wall)
-field.box(0, 0, -20, wide: 3, high: 1.5, deep: 2, stuff: .Leaves)
+fn made() -> Field {
+    let field: Field = Boxes(ground: .Grass, stops: |stuff| stuff != .Leaves)
+    field.box(6, 0, -12, wide: 4, high: 2.4, deep: 0.3, stuff: .Wall)
+    field.box(-5, 0, -10, wide: 6, high: 0.9, deep: 0.4, stuff: .Wall)
+    field.box(0, 0, -20, wide: 3, high: 1.5, deep: 2, stuff: .Leaves)
+    field
+}
+
+-- The server's field, and each player's own, built from the same list.
+pub let field = made()
+pub client let my_field = made()
 
 client fn part(at: CFrame, size: Vector3, stuff: Stuff) {
     Part(Anchored: true, CFrame: at, Size: size, Color: stuff.color(), Parent: workspace)
@@ -54,7 +62,7 @@ client fn part(at: CFrame, size: Vector3, stuff: Stuff) {
 client {
     part(CFrame(0, -0.5, 0), Vector3(600, 1, 600), .Grass)
 
-    for box in field.boxes {
+    for box in my_field.boxes {
         part(CFrame(box.at) * CFrame.Angles(0, box.turn, 0), box.size, box.stuff)
     }
 }
@@ -166,11 +174,11 @@ pub fn stand(man: Soldier, at: Vector3) {
 ```rivet
 -- hits.rivet
 use rivet.bullet.{Limb, flies}
-use field.{field}
+use field.{Field}
 use soldier.{Now, Place, Soldier, limbs}
 
 -- Their bullets on by one step, on the server. Each is judged by what its shooter's screen showed.
-pub fn fly(man: Soldier, at: Now) {
+pub fn fly(field: Field, man: Soldier, at: Now) {
     man.kept().flying.retain(|round| {
         let feet = |other: Soldier| other.near.body.at
 
@@ -206,18 +214,18 @@ use rivet.act.{Rules, host, screen_of}
 use rivet.bullet.{Round, shot}
 use rivet.rifle.{handle}
 use rivet.walk.{lie, walk}
-use field.{field}
+use field.{Field, field, my_field}
 use hits.{fly}
 use soldier.{Hands, Kept, Near, Now, Own, Soldier, Sound, limits, numbers}
 
 -- One step of a soldier, 60 times a second: on the server, and on their own player's machine.
-fn step(man: Soldier, at: Now) {
+fn step(field: Field, man: Soldier, at: Now) {
     let near = man.near
     let own = man.own()
     let limits = limits(near, own.tired)
 
     if at.server {
-        fly(man, at)
+        fly(field, man, at)
     }
 
     match near.doing {
@@ -240,13 +248,13 @@ fn step(man: Soldier, at: Now) {
     }
 }
 
-fn rules() -> Rules[Near, Own, Kept, Hands, Sound] {
+fn rules(field: Field) -> Rules[Near, Own, Kept, Hands, Sound] {
     Rules(
         near: Near(),
         own: Own(),
         kept: Kept(),
         hands: Hands(),
-        step: step,
+        step: |man, at| step(field, man, at),
         place: |man| CFrame(man.near.body.at),
     )
 }
@@ -254,13 +262,13 @@ fn rules() -> Rules[Near, Own, Kept, Hands, Sound] {
 -- What each screen shows of what it hears.
 pub client let heard: [fn(Sound)] = []
 
-pub client let screen = screen_of(rules(), Players.LocalPlayer!, |sound| {
+pub client let screen = screen_of(rules(my_field), Players.LocalPlayer!, |sound| {
     for hear in heard {
         hear(sound)
     }
 })
 
-pub let arena = host(rules())
+pub let arena = host(rules(field))
 ```
 
 Four lines do the work: `walk` for the legs, `lie` when they do nothing, `tired`, and `handle` for the rifle. `handle` says what the rifle did, and you say what comes of it: here a sound for everybody, and on the server a bullet.

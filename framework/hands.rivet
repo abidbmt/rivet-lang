@@ -3,9 +3,9 @@
 --
 -- The model is a folder made of the parts `Carbine` names, and the clips move its 48 joints.
 
-use rivet.effect.{Burst, Effect, Scar, show}
+use rivet.effect.{Burst, Effect, Flare, Happening, Scar, show}
 use rivet.rifle.{Arms, Grip, Gun, Rifle, Shooting}
-use rivet.sheet.{Sheet}
+use rivet.sound.{Gunshot, Recording, load_sounds, play}
 use rivet.spring.{eased}
 
 pub type Flash = BasePart {
@@ -27,7 +27,30 @@ pub type Carbine = Folder {
     Flash: Flash
     Dot: BasePart
     Tube: BasePart
-    Voice: Sound
+}
+
+-- What the gun is heard by, and what its bullets strike.
+pub struct GunSounds {
+    -- Somebody else's shot, for `play_shot`, and one's own: the shot, what rings after it, and the bolt.
+    shot: Gunshot
+    own_shot: Recording
+    tail: Recording
+    bolt: Recording
+
+    -- The hands' own, each at its moment of a clip.
+    bolt_home: Recording
+    dry: Recording
+    gear: Recording
+    cloth: Recording
+    mag_out: Recording
+    mag_in: Recording
+    mag_tap: Recording
+
+    -- A bullet into something, and into somebody.
+    stone: Recording
+    wood: Recording
+    steel: Recording
+    wound: Recording
 }
 
 -- 30 frames a second, seven 16-bit numbers for each joint, in base64.
@@ -51,6 +74,8 @@ client let JOINTS = [
     "R_arm", "R_elbow", "R_wrist", "R_thumb1", "R_thumb2", "R_thumb3", "R_point1", "R_point2", "R_point3",
     "R_middle1", "R_middle2", "R_middle3", "R_palm", "R_ring1", "R_ring2", "R_ring3", "R_pink1", "R_pink2", "R_pink3",
 ]
+
+let METRE = 1 / 0.28        -- studs
 
 -- Frames a second, and numbers a joint has in each: its place, in 4096ths of a stud, and its turn.
 client let FRAMES = 30
@@ -191,17 +216,23 @@ client fn lifted(arms: Arms) -> number {
 }
 
 -- The sounds of a change of magazine, and of the arms, as their moments pass.
-client let CUES = [
-    ("Reloading", [("gear", 0.0), ("magOut", 0.33), ("magIn", 1.80), ("cloth", 2.10), ("magTap", 2.15)]),
-    ("Empty", [("gear", 0.0), ("magOut", 0.46), ("magIn", 1.95), ("magTap", 2.32), ("boltHome", 2.55), ("cloth", 2.63)]),
-    ("Looking", [("cloth", 0.1), ("magIn", 1.38), ("cloth", 1.6), ("magTap", 1.72)]),
-    ("Raising", [("cloth", 0.0), ("gear", 0.23)]),
-]
+fn cues(grip: Grip, sounds: GunSounds) -> [(Recording, number)] {
+    match grip {
+        Ready => []
+        Raising => [(sounds.cloth, 0), (sounds.gear, 0.23)]
+        Looking => [(sounds.cloth, 0.1), (sounds.mag_in, 1.38), (sounds.cloth, 1.6), (sounds.mag_tap, 1.72)]
+        Reloading(empty) => if empty {
+            [(sounds.gear, 0), (sounds.mag_out, 0.46), (sounds.mag_in, 1.95), (sounds.mag_tap, 2.32), (sounds.bolt_home, 2.55), (sounds.cloth, 2.63)]
+        } else {
+            [(sounds.gear, 0), (sounds.mag_out, 0.33), (sounds.mag_in, 1.80), (sounds.cloth, 2.10), (sounds.mag_tap, 2.15)]
+        }
+    }
+}
 
 -- The gun in this player's hands, from `take_up`.
 pub struct Hand {
     carbine: Carbine
-    sheet: Sheet
+    recorded: GunSounds
     taken: number = os.clock()
     root: BasePart
     bones: [Bone] = []
@@ -333,9 +364,9 @@ pub struct Hand {
     fn fires(self, number: int) {
         self.shot_at = os.clock()
         self.bright = 0.4 + 0.6 * math.random() ^ 3
-        self.sheet.play(self.sheet.one_of("shot", 6), 1)
-        self.sheet.play("tail", 0.6)
-        self.sheet.play("bolt", 0.9)
+        play(self.recorded.own_shot)
+        play(self.recorded.tail)
+        play(self.recorded.bolt)
         self.flash.Face.Picture.ImageRectOffset = Vector2(number % 3 * 256, number // 3 % 2 * 256)
         self.flash.Face.Picture.Rotation = number * 77 % 360
         self.flash.Smoke.Emit(1)
@@ -353,29 +384,14 @@ pub struct Hand {
 
         let now = arms.since.age()
 
-        for (of, cues) in CUES {
-            if of == name {
-                for (sound, at) in cues {
-                    if at > self.heard_until and at <= now {
-                        self.sheet.play(sound, 1)
-                    }
-                }
+        for (sound, at) in cues(arms.grip, self.recorded) {
+            if at > self.heard_until and at <= now {
+                play(sound)
             }
         }
 
         self.heard_until = now
         begins and name == "Looking"
-    }
-
-    -- The flash of somebody else's gun, for a moment.
-    fn flash_at(self, there: CFrame) {
-        let flash = self.carbine.Flash.Clone() as? Flash ?? return
-        flash.CFrame = there
-        flash.Parent = workspace
-
-        after(0.05) {
-            flash.Destroy()
-        }
     }
 
     -- A bullet of anybody's strikes stone, wood or steel at `at`, whose surface looks along `side`.
@@ -390,7 +406,7 @@ pub struct Hand {
 }
 
 -- What a bullet does to stone, wood or steel: a mark, the dust and the chips that come off, and the sound.
-client fn blow_on(carbine: Carbine, sheet: Sheet, kind: string) -> Effect {
+client fn blow_on(carbine: Carbine, kind: string, sound: Recording) -> Effect {
     let off: [Burst] = []
 
     for child in carbine.FindFirstChild("Hit-{kind}")!.GetDescendants() {
@@ -402,21 +418,59 @@ client fn blow_on(carbine: Carbine, sheet: Sheet, kind: string) -> Effect {
     Effect(
         bursts: off,
         scar: Scar(like: (carbine.FindFirstChild("Hole-{kind}") as? BasePart)!),
-        sound: |at| sheet.play(sheet.one_of(kind, 3), 0.9, at: at, carries: if kind == "steel" { 150 } else { 60 }),
+        sound: |at| play(sound, at),
     )
 }
 
--- Takes the model up. `stretches` says where each sound lies in its `Voice`.
-pub client fn take_up(carbine: Carbine, clips: Clips, stretches: [string: (number, number)]) -> Hand? {
+-- The flash of somebody else's gun: three puffs of fire along the barrel, for as long as one's own is lit, so two or three
+-- frames. Of all that a shot shows it says where it came from, so it goes last when there is too much. From afar it is
+-- still a few pixels, as the man himself is, and the haze takes both.
+client fn flash_of(wide: number, bright: number, no_smaller: number, flare: Flare? = nil) -> Effect {
+    Effect(
+        matters: .Much,
+        bursts: [
+            Burst(
+                count: 3,
+                picture: "rbxasset://textures/particles/smoke_main.dds",
+                color: Color3.fromRGB(255, 205, 120),
+                size: (wide, wide * 0.6),
+                lasts: (0.045, 0.045),
+                speed: (0, 25),
+                spread: 10,
+                bright: bright,
+            ),
+        ],
+        flare: flare,
+        no_smaller: no_smaller * METRE,
+    )
+}
+
+client let BY_DAY = flash_of(1.3, 0.6, 90)
+client let BY_NIGHT = flash_of(2.2, 1, 60, Flare(color: Color3.fromRGB(255, 212, 168), bright: 3, reach: 8 * METRE, lasts: 0.045))
+
+-- Somebody else's gun fires, with its muzzle at `muzzle`. `sees` is the game's own rule, from the eye to there: nothing
+-- shows of a gun it hides, for a glow round a corner would tell where somebody is whom nobody can see.
+-- By `night` it is wider, and lights what is about it.
+pub client fn flash(muzzle: CFrame, sees: fn(Vector3, Vector3) -> bool, night: bool = false) -> Happening? {
+    let eye = workspace.CurrentCamera?.CFrame.Position ?? return nil
+
+    if not sees(eye, muzzle.Position) {
+        return nil
+    }
+
+    show(if night { BY_NIGHT } else { BY_DAY }, muzzle.Position, muzzle.LookVector)
+}
+
+-- Takes the model up, with what its hands do and how it sounds.
+pub client fn take_up(carbine: Carbine, clips: Clips, sounds: GunSounds) -> Hand? {
     let root = carbine.Hands.RootPart
     let base = root.root
     let flash = carbine.Flash.Clone() as? Flash ?? return nil
     let idle = read(clips.idle)
-    let sheet = Sheet(voice: carbine.Voice, stretches: stretches)
 
     let made = Hand(
         carbine: carbine,
-        sheet: sheet,
+        recorded: sounds,
         root: root,
         flash: flash,
         dot: carbine.Dot,
@@ -427,11 +481,11 @@ pub client fn take_up(carbine: Carbine, clips: Clips, stretches: [string: (numbe
         reload_empty: read(clips.reload_empty),
         rest: pose(idle, 0)[GUN].Inverse(),
         struck: [
-            "stone": blow_on(carbine, sheet, "stone"),
-            "wood": blow_on(carbine, sheet, "wood"),
-            "steel": blow_on(carbine, sheet, "steel"),
+            "stone": blow_on(carbine, "stone", sounds.stone),
+            "wood": blow_on(carbine, "wood", sounds.wood),
+            "steel": blow_on(carbine, "steel", sounds.steel),
         ],
-        wounded: Effect(sound: |at| sheet.play(sheet.one_of("wood", 3), 0.5, at: at)),
+        wounded: Effect(sound: |at| play(sounds.wound, at)),
     )
 
     carbine.Hands.Parent = workspace
@@ -449,7 +503,7 @@ pub client fn take_up(carbine: Carbine, clips: Clips, stretches: [string: (numbe
 
     -- Heard and seen once by nobody: Roblox loads a picture or a sound only when it is first wanted, and the
     -- first shot would come without its flash and late to the ear.
-    made.sheet.play("shot1", 0)
+    load_sounds([sounds.shot.near, sounds.own_shot, sounds.bolt])
     made
 }
 

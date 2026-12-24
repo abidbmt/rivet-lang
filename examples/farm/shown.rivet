@@ -7,10 +7,11 @@ use numbers.{METRE, numbers}
 use others.{gun_of, stance_of}
 use rivet.bullet.{Round, flies, shot}
 use rivet.effect.{Moments}
-use rivet.hands.{Carbine, Clips, Hand, by_feel, load_of, take_up}
+use rivet.hands.{Carbine, Clips, Hand, by_feel, flash, load_of, take_up}
+use rivet.sound.{Recording, play, play_shot}
 use shapes.{limbs_met}
 use soldier.{Soldier, fallen}
-use sounds.{SHEET}
+use sounds.{ON_GRASS, ON_STONE, ON_WOOD, SOUNDS}
 use told.{say}
 use view.{away, gun, shown}
 
@@ -69,23 +70,22 @@ client fn strike_man(round: Round, man: Soldier, at: Vector3) {
     }
 }
 
--- A bullet that passes this player's own head is faster than its sound: it cracks.
-client fn crack(round: Round, man: Soldier) {
-    let eye = workspace.CurrentCamera!.CFrame.Position
-    let sheet = hand?.sheet ?? return
-
-    if man.id == screen.own()?.id {
-        sheet.play(sheet.one_of("shot", 6), 0.4, at: eye + (round.came - eye).Unit * METRE, speed: 2.6)
-    }
-}
-
 -- The steps each soldier has gone, as this screen shows them.
 client let paces: [int: int] = [:]
+
+client fn ground_under(feet: Vector3) -> Recording {
+    let up = Vector3.yAxis * (0.1 * METRE)
+
+    match my_field.struck(feet + up, feet - up)?.stuff ?? .Ground {
+        Stone | Steel => ON_STONE
+        Wood => ON_WOOD
+        _ => ON_GRASS
+    }
+}
 
 -- A foot that comes down is heard: a run over the yard, a crouched step hardly over a room.
 client fn hear_steps() {
     let me = screen.own()
-    let sheet = hand?.sheet ?? return
 
     for man in screen.things() {
         let mine = man.id == me?.id
@@ -103,15 +103,11 @@ client fn hear_steps() {
         let loud = math.clamp(speed / numbers.man.walking.run_speed, 0.1, 1) * if body.crouch > 0.5 { 0.4 } else { 1 }
 
         if mine {
-            sheet.play(sheet.one_of("step", 4), 0.5 * loud)
+            play(ground_under(body.at), loud: 0.08 * loud)
             continue
         }
 
-        let carries = 8 + 42 * loud
-
-        if (man.near.body.at - shown.body.at).Magnitude < carries * METRE {
-            sheet.play(sheet.one_of("step", 4), 1.6 * loud, at: man.near.body.at, carries: carries)
-        }
+        play(ground_under(man.near.body.at), man.near.body.at, loud: loud, by: man.id)
     }
 
     for (id, _) in paces {
@@ -135,7 +131,7 @@ pub client fn draw_shots(dt: number) {
         while one.due >= 1 {
             one.due -= 1
 
-            if let met = flies(round, my_field, screen.things(), |man| man.near.body.at, |man| limbs_met(stance_of(man)), |man| crack(round, man), numbers.man.aiming.passes_within) {
+            if let met = flies(round, my_field, screen.things(), |man| man.near.body.at, |man| limbs_met(stance_of(man))) {
                 moments.show(round.came, || {
                     match met {
                         Wall(wall) => strike(wall.stuff, wall.at, wall.side)
@@ -157,6 +153,9 @@ pub client fn draw_shots(dt: number) {
     hear_steps()
 }
 
+-- How far a bullet's crack is followed, in metres.
+client let HEARD = 600
+
 client fn hear_shot(of: int, number: int, from: Vector3, way: Vector3) {
     if let hand = hand {
         if of == screen.own()?.id {
@@ -164,11 +163,11 @@ client fn hear_shot(of: int, number: int, from: Vector3, way: Vector3) {
             answered()
         } else {
             if let gun = gun_of(of) {
-                hand.flash_at(gun * CFrame(numbers.man.gun.muzzle))
+                let _ = flash(gun * CFrame(numbers.man.gun.muzzle), |from, to| my_field.sees(from, to))
             }
 
-            hand.sheet.play(hand.sheet.one_of("shot", 6), 1, at: from, carries: 400, near: 8)
-            hand.sheet.play("tail", 0.6, at: from, carries: 400, near: 8)
+            let end = my_field.struck(from, from + way * (HEARD * METRE))
+            play_shot(SOUNDS.shot, from, way, flies: (end?.share ?? 1) * HEARD, by: of)
         }
     }
 
@@ -185,12 +184,12 @@ client {
 
         match sound {
             Shot(of, number, from, way) => hear_shot(of, number, from, way)
-            Dry(of) if of == me => hand?.sheet.play("dry", 1)
+            Dry(of) if of == me => play(SOUNDS.dry)
             Climb(of) if of == me => {
                 answered()
-                hand?.sheet.play("cloth", 2)
+                play(SOUNDS.cloth, loud: 2)
             }
-            Switch(of) if of == me => hand?.sheet.play("dry", 0.6)
+            Switch(of) if of == me => play(SOUNDS.dry, loud: 0.6)
             _ => {}
         }
     })
@@ -209,6 +208,6 @@ client {
     spawn {
         let store = ReplicatedStorage as? Store ?? return
         let carbine = await store.Carbine ?? return
-        hand = take_up(carbine, Clips(idle: IDLE, raise: RAISE, reload: RELOAD, reload_empty: RELOAD_EMPTY), SHEET)
+        hand = take_up(carbine, Clips(idle: IDLE, raise: RAISE, reload: RELOAD, reload_empty: RELOAD_EMPTY), SOUNDS)
     }
 }
