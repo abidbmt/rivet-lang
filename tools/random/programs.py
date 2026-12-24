@@ -1028,7 +1028,7 @@ class Maker:
             ("open", 2, lambda: n("raw", "if hall.door == .Shut ", block(n("raw", "hall.door = .Open(", v("int"), ")")))),
             ("shut", 3, lambda: n("raw", "if hall.door != .Shut ", block(n("raw", "hall.door = .Shut")))),
             ("lock", 1, lambda: n("raw", "if hall.door == .Shut ", block(n("raw", "hall.door = .Locked(key: ", v("int"), ")")))),
-            ("set-chief", 2, lambda: n("set", "chief", r.choice([".a = ", ".b += ", ".a -= "]), self.small(s))),
+            ("set-chief", 2, lambda: n("set", name("chief", "P"), r.choice([".a = ", ".b += ", ".a -= "]), self.small(s))),
             ("new-chief", 1, lambda: n("raw", "chief = ", v("P"))),
             ("set-rooms", 1, lambda: n("set", "hall.rooms += ", self.small(s))),
             ("set-grown", 2, lambda: n("set", r.choice(["ups[", "downs["]), v("int", 1), r.choice(["] = ", "] += "]), self.small(s))),
