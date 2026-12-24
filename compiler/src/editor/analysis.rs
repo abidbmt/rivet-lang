@@ -6,6 +6,7 @@
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 
+use super::cases;
 use super::repair;
 use super::spot::MODIFIERS;
 use crate::diag::Diagnostic;
@@ -123,6 +124,7 @@ pub fn analyze(file: SourceFile, at: Option<u32>) -> Analysis {
         diags.extend(crate::plugin::mistakes(&tree));
     }
     diags.extend(crate::saves::lost(&program, &names, &file));
+    cases::tell(&mut diags, &tree, &program, &names, &file);
     // With no errors, the editor shows the warnings `rivet check` gives.
     let diags = if diags.is_empty() && at.is_none() {
         crate::lints::lint(&tree, &program, &names, &file)
@@ -710,6 +712,17 @@ impl Analysis {
         let mut seen = HashSet::new();
         out.retain(|sp| seen.insert(sp.start));
         out
+    }
+
+    /// Each place that takes a case, or one added to the enum now, without
+    /// naming it (`cases.rs`); none for any other name.
+    pub fn takers(&self, sym: Sym) -> Vec<cases::Place> {
+        let (e, case) = match sym {
+            Sym::Case(e, c) => (e, Some(c)),
+            Sym::Enum(e) => (e, None),
+            _ => return Vec::new(),
+        };
+        cases::Cases::new(&self.tree, &self.program, &self.names, &self.file).takers(e, case)
     }
 
     /// The colour a name of the program has, with `declaration` where it is

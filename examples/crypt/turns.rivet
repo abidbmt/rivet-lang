@@ -1,4 +1,5 @@
 use rivet.act.{RATE}
+use arena.{arena}
 use fighter.{Fighter, ahead_of, body_of}
 use numbers.{AT_ONCE, TURN_GAP, TURN_GAP_MORE, UNSEEN_WAITS}
 
@@ -21,7 +22,7 @@ pub fn before_eyes(player: Fighter, man: Fighter) -> bool {
 
 -- Asks for a turn at a player. `waited` is how many steps this one has waited: whoever the player doesn't
 -- see waits longer.
-pub fn may_strike(player: Fighter, man: Fighter, waited: int, tick: int, luck: number) -> bool {
+pub fn may_strike(player: Fighter, man: Fighter, waited: int, luck: number) -> bool {
     let all = turns[player.id] ?? Turns()
     turns[player.id] = all
 
@@ -31,7 +32,7 @@ pub fn may_strike(player: Fighter, man: Fighter, waited: int, tick: int, luck: n
         _ => false
     }
 
-    if down or tick < all.next or not before_eyes(player, man) and waited < UNSEEN_WAITS * RATE {
+    if down or arena.at.tick < all.next or not before_eyes(player, man) and waited < UNSEEN_WAITS * RATE {
         return false
     }
 
@@ -46,7 +47,7 @@ pub fn may_strike(player: Fighter, man: Fighter, waited: int, tick: int, luck: n
     }
 
     all.strikers.push(man)
-    all.next = tick + math.round((TURN_GAP + luck * TURN_GAP_MORE) * RATE)
+    all.next = arena.at.tick + math.round((TURN_GAP + luck * TURN_GAP_MORE) * RATE)
     true
 }
 

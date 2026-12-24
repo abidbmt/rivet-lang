@@ -106,6 +106,44 @@ $ rivet doc my-game Part.Touched
 BasePart.Touched: an event giving (otherPart: BasePart)
 ```
 
+### `rivet uses [<project>] <name>`
+
+Lists every place the game uses a name, one a line: a function (`pay`), a type (`Purse`), a field (`Purse.coins`), a case (`Tool.Bow`) or a top-level `let`. For a case it also lists each `_` and each `else` that takes the case without naming it, and for an enum, those that would take a case added now. Run it before and after you add a case. The editor shows the same when you hover a case, and in "find all references".
+
+```rivet,new
+enum Verb {
+    Go
+    Hold
+}
+
+fn word(verb: Verb) -> string {
+    match verb {
+        Go => "go"
+        Hold => "hold"
+    }
+}
+
+fn urgent(verb: Verb) -> bool {
+    if verb == .Go { true } else { false }
+}
+
+print("{word(.Go)} {urgent(.Hold)}")
+```
+
+```text
+$ rivet uses my-game Verb
+enum Verb, main.rivet:1:6
+
+Named at 2 places:
+  main.rivet:6:15   fn word(verb: Verb) -> string {
+  main.rivet:13:17  fn urgent(verb: Verb) -> bool {
+
+A new case would be taken without a word at 1 place:
+  main.rivet:14:33  `else` of `if verb == .Go`
+```
+
+`word` isn't in the list, since it names each case: once a case is added, `rivet check` says that it misses it. The first such error also says how many places take the new case without naming it. So does the warning about a case that nothing makes yet.
+
 ### `rivet explain [<code>]`
 
 Prints the page for an error's code: what it means, code that gives it, and the fix, from [Errors explained](../errors.md). Every error starts with its code, as in `error[flow]`. With no code, it lists every code.
@@ -135,7 +173,7 @@ Runs the program's tests off Roblox, each on its own: those that need only Luau 
 
 ### `rivet story <project|file.rivet> [<name>] [--pictures <folder>] [-O0|-O1]`
 
-Shows the program's `story` blocks on Rivet's stand-in server, or only the one named: each screen an Instance a line, with its name, text or image, place, size, and whether it is hidden. Then it says what is wrong with it on a phone held either way, a tablet, a computer and a TV, as it is and with the largest text and longer words: words cut off, a button too small for a finger, or one a gamepad can't get to. With `--pictures`, it draws each on every one into that folder, and `index.html` there shows them all. It fails if a story stops or a screen is wrong. `rivet test` shows each once too. See [language.md](../../language.md#stories).
+Shows the program's `story` blocks on Rivet's stand-in server, or only the one named: each screen an Instance a line, with its name, text or image, place, size, and whether it is hidden, and of a long run of bare Frames the first eight. Then it says what is wrong with it on a phone held either way, a tablet, a computer and a TV, as it is and with the largest text and longer words: words cut off, a button too small for a finger, or one a gamepad can't get to. With `--pictures`, it draws each on every one into that folder, and `index.html` there shows them all. It fails if a story stops or a screen is wrong. `rivet test` shows each once too. See [language.md](../../language.md#stories).
 
 ### `rivet bench <project|file.rivet> [-O0|-O1] [--seconds <n>]`
 

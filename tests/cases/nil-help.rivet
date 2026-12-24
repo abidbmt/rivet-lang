@@ -54,9 +54,24 @@ on Players.PlayerAdded |player| {
 let found = workspace.FindFirstChild("Start") as? Part
 print(found.Name)
 
+struct Hand {
+    tool: Tool? = nil
+}
+
+fn holds(hand: Hand) -> string {
+    "holds {hand.tool}"
+}
+
 test("a grower starts with no coins") {
     let ana = await join("Ana")
     let grower = Grower.of(ana)
     expect(grower.coins == 0)
     expect(Grower.of(ana).coins == 0)
+}
+
+-- Never a `!`, which would stop the test just when there is none.
+test("a hand holds nothing at first") {
+    let hand = Hand()
+    print("{holds(hand)}, {hand.tool}")
+    expect(hand.tool == nil)
 }

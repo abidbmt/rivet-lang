@@ -635,6 +635,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* is a Luau package, used whole",
             "* is a package of this game, not used here",
             "* is declared another way in another file",
+            "* of Rivet's own * too, which this game uses*",
             "a file can't use itself",
             "no file `*` here",
             "a value a Luau module's function takes has no default here",
@@ -879,7 +880,12 @@ const PATTERNS: &[(&str, &[&str])] = &[
     ),
     (
         "no-name",
-        &["no name `*` here", "no type `*`", "Roblox has no enum `*`"],
+        &[
+            "no name `*` here",
+            "a default can't read `*`, *",
+            "no type `*`",
+            "Roblox has no enum `*`",
+        ],
     ),
 ];
 

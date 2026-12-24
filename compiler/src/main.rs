@@ -146,6 +146,10 @@ usage:
                                     comments; with a name, that one whole: the game's, Roblox's
                                     (`Part`, `Part.Touched`, `math.floor`, `Enum.Material`) or
                                     Rivet's (`list.sort`)
+  rivet uses [<project>] <name>     every place the game uses a name, `spawn_wave` or
+                                    `Unit.health`, one a line; for a case, `Verb.Hold`, also
+                                    each `_` and `else` that takes it without its name; for
+                                    an enum, `Verb`, those that would take a new case
   rivet explain [<code>]            what an error's code means, the code that gives it, and
                                     the fix: `rivet explain no-name`; with none, every code
   rivet lsp                         Rivet's language server, for an editor, on stdin and stdout
@@ -317,6 +321,8 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
         ["doc", x] if Path::new(x).join("main.rivet").is_file() => return doc(Path::new(x), None),
         ["doc", name] => return doc(Path::new("."), Some(name)),
         ["doc", dir, name] => return doc(Path::new(dir), Some(name)),
+        ["uses", name] => uses(Path::new("."), name),
+        ["uses", dir, name] => uses(Path::new(dir), name),
         ["fmt", paths @ ..] if !paths.is_empty() => return fmt(paths),
         ["fix", paths @ ..] if !paths.is_empty() => return fix(paths),
         ["profile", path] => return profile(Path::new(path), None, level),
@@ -787,6 +793,45 @@ fn doc(dir: &Path, name: Option<&str>) -> ExitCode {
             eprintln!("{e}");
             ExitCode::FAILURE
         }
+    }
+}
+
+/// `rivet uses`: every place a game, or each place of one, uses a name.
+fn uses(path: &Path, name: &str) -> Result<(), String> {
+    let one = |path: &Path| -> Result<String, String> {
+        let file = if path.is_dir() {
+            let root = rivet::project::root_of(path)?;
+            rivet::packages::install(&root, &mut log)?;
+            rivet::project::load(path)?
+        } else {
+            read(path)?
+        };
+        let packages = file.api();
+        rivet::deep(|| {
+            rivet::roblox::with(packages.as_deref(), || {
+                rivet::uses::uses(&rivet::editor::analysis::analyze(file, None), name)
+            })
+        })
+    };
+    let Some(places) = rivet::project::places(path)? else {
+        print!("{}", one(path)?);
+        return Ok(());
+    };
+    // A name may be in some of a game's places only.
+    let mut missing = None;
+    let mut found = false;
+    for place in places {
+        match one(&path.join(&place)) {
+            Ok(said) => {
+                println!("{}{place}:\n\n{said}", if found { "\n" } else { "" });
+                found = true;
+            }
+            Err(e) => missing = Some(e),
+        }
+    }
+    match missing {
+        Some(e) if !found => Err(e),
+        _ => Ok(()),
     }
 }
 
