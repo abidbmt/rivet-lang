@@ -1,6 +1,6 @@
 # The tour
 
-Fifteen short chapters, from a first line to a whole game. Each needs only the ones before it. Each sample is real Rivet that compiles today; on [Rivet's site](https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5) every one opens in the playground, where you can change it and see the Luau it becomes.
+Fifteen short chapters, from a first line to a whole game. ([Rivet in 15 minutes](../in-15-minutes.md) is the short way.) Each needs only the ones before it. Each sample is real Rivet that compiles today; on [Rivet's site](https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5) every one opens in the playground, where you can change it and see the Luau it becomes.
 
 The tour is for people who already program. It says what Rivet does, not what a variable is. Each form stands beside the Luau it replaces, written as a careful Roblox programmer would, and most chapters show what Rivet says to the usual slip. [Coming from Luau](../from-luau.md) has it all in one table.
 

@@ -168,6 +168,7 @@ Rivet is private, and nothing in it is stable until its owner says it goes publi
 
 ## Where to start
 
+- **You have a quarter of an hour.** [Rivet in 15 minutes](in-15-minutes.md) makes a small game, a piece a minute.
 - **You want to try it now.** Take [the tour](tour/README.md): fifteen short chapters, each sample open to change in the playground. It puts the Luau you know beside each form.
 - **You want it on your computer.** [Get started](start.md): install it, make a game, see it in Studio.
 - **You are building something specific.** The [guides](guides/README.md) take one job each: players, remotes, saving, screens, input, tests.
@@ -176,6 +177,8 @@ Rivet is private, and nothing in it is stable until its owner says it goes publi
 - **You want it to read well.** [The style guide](style.md) says how good Rivet is written.
 
 ## The pages
+
+**[Rivet in 15 minutes](in-15-minutes.md)**: a shooting range, from a first line to a test that plays it.
 
 **[Get started](start.md)**: install, `rivet setup`, `rivet new`, `rivet dev`, your editor, and updating.
 
@@ -197,7 +200,7 @@ Rivet is private, and nothing in it is stable until its owner says it goes publi
 14. [Tests](tour/14-tests.md)
 15. [A whole game](tour/15-a-whole-game.md)
 
-**[Guides](guides/README.md)**: [players](guides/players.md), [remotes](guides/remotes.md), [state every client sees](guides/synced.md), [saving](guides/saving.md), [acting at once](guides/at-once.md), [what others move](guides/others-move.md), [screens](guides/screens.md), [text for players](guides/text.md), [input](guides/input.md), [animations and sounds](guides/assets.md), [tags and attributes](guides/tags.md), [areas and hits](guides/areas.md), [lifetimes and cleanup](guides/lifetimes.md), [many things at once](guides/entities.md), [testing](guides/testing.md), [packages and Luau](guides/packages.md), [shipping](guides/shipping.md).
+**[Guides](guides/README.md)**: [players](guides/players.md), [remotes](guides/remotes.md), [state every client sees](guides/synced.md), [saving](guides/saving.md), [acting at once](guides/at-once.md), [what others move](guides/others-move.md), [bad connections](guides/bad-connections.md), [screens](guides/screens.md), [text for players](guides/text.md), [input](guides/input.md), [animations and sounds](guides/assets.md), [tags and attributes](guides/tags.md), [areas and hits](guides/areas.md), [lifetimes and cleanup](guides/lifetimes.md), [many things at once](guides/entities.md), [testing](guides/testing.md), [finding a bug](guides/finding-a-bug.md), [packages and Luau](guides/packages.md), [shipping](guides/shipping.md).
 
 **[What Rivet has today](today.md)** and **[What changed](changed.md)**.
 

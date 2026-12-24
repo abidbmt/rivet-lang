@@ -47,15 +47,9 @@ fn stance(near: Near, tick: int, part: number) -> Stance {
     }
 }
 
--- STAND-IN for the library's drawing of others (`screen.place`). That one is smoother, and shows them 17 steps
--- ago at a ping of 100 ms; whoever reaches cover would then die 0.28 seconds later still. This one shows them
--- about 11 steps ago: on straight lines between what is known, and past the last word on at the speed they had.
--- A body this heavy leaves that way by two centimetres before the next word comes.
-
--- Steps past the library's clock that others are drawn at, and that shots are judged by.
-pub let AHEAD = 6
-
--- How a soldier stood at a moment, in steps of the server.
+-- How a soldier stood at a moment, in steps of the server: straight on between what is known, and past the last
+-- word on at the speed they had. The library's own curve (`screen.place`) gives one CFrame, and a bullet has to
+-- meet the crouch, the lean and the look of that moment too.
 pub fn stood(man: Soldier, moment: number) -> Stance {
     let track = man.track
     var i = track.ticks.len()
