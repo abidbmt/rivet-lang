@@ -551,9 +551,11 @@ async function gamePage(g, anchor) {
 const REPO = 'https://github.com/abidbmt/rivet-lang';
 // A page's view is a plain #name, as the artifact's address keeps it: docs/guides/players.md
 // is #docs-guides-players, and its heading #docs-guides-players--the-leaderboard.
-const docId = path => path === 'language.md' ? 'docs-forms' : path.replace(/(\/README)?\.md$/, '').replace(/\//g, '-');
+// Two pages of the reference aren't in docs/.
+const OUTSIDE = {'language.md': 'docs-forms', 'framework/act.md': 'docs-reference-act'};
+const docId = path => OUTSIDE[path] || path.replace(/(\/README)?\.md$/, '').replace(/\//g, '-');
 const docOf = id => docs.find(d => docId(d.path) === id);
-const partOf = path => path === 'language.md' ? 'reference' : (path.match(/^docs\/(tour|guides|reference)\//) || [])[1] || '';
+const partOf = path => OUTSIDE[path] ? 'reference' : (path.match(/^docs\/(tour|guides|reference)\//) || [])[1] || '';
 const PARTS = {tour: 'The tour', guides: 'Guides', reference: 'Reference'};
 // A heading's id, as GitHub makes it, so links between pages hold on both.
 const slug = raw => raw.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/`|\*\*/g, '').toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s/g, '-');

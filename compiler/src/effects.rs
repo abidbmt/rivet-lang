@@ -26,7 +26,7 @@
 //! may change them, and is marked `engine`. Reading a child, an attribute or
 //! a tag fires nothing, and runs no handler.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::roblox::{Member, api};
 use crate::typed::*;
@@ -48,6 +48,7 @@ const LOOKS: &[&str] = &[
     "GetDescendants",
     "GetFullName",
     "GetPlayers",
+    "GetServerTimeNow",
     "GetTags",
     "HasTag",
     "IsA",
@@ -336,6 +337,91 @@ pub fn may_change(p: &Program, e: TExprId) -> bool {
         found |= does(p, x).changes || p.inner_blocks(x).iter().any(|b| !b.stmts.is_empty());
     });
     found
+}
+
+/// Whether where `e` is worked out counts, among what else can change
+/// something or stop: it may change something itself, stop, or leave.
+pub fn acts(p: &Program, e: TExprId) -> bool {
+    let mut found = false;
+    p.each_expr(e, &mut |x| {
+        found |= does(p, x).in_order() || p.inner_blocks(x).iter().any(|b| !b.stmts.is_empty());
+    });
+    found
+}
+
+/// Names set in a function, a handler or a function value other than the one
+/// that declares them: a call may set one while the line that reads it is
+/// being worked out. Every other name is set only by its own function's
+/// lines.
+pub fn set_from_inside(p: &Program) -> HashSet<LocalId> {
+    /// Each name's body, where a `let` declares it, and the bodies that set
+    /// it: a body is counted as it is reached.
+    #[derive(Default)]
+    struct Bodies {
+        count: usize,
+        declared: HashMap<LocalId, usize>,
+        set: Vec<(LocalId, usize)>,
+    }
+    fn own(p: &Program, b: &Block, out: &mut Bodies) {
+        out.count += 1;
+        block(p, b, out.count, out);
+    }
+    fn block(p: &Program, b: &Block, body: usize, out: &mut Bodies) {
+        for s in &b.stmts {
+            match s {
+                TStmt::Let { local, .. } => {
+                    out.declared.insert(*local, body);
+                }
+                TStmt::Assign {
+                    place: Place::Local(l),
+                    ..
+                } => out.set.push((*l, body)),
+                TStmt::While { body: b, .. }
+                | TStmt::Range { body: b, .. }
+                | TStmt::Each { body: b, .. } => block(p, b, body, out),
+                TStmt::On { body: b, .. }
+                | TStmt::After { body: b, .. }
+                | TStmt::Spawn { body: b, .. }
+                | TStmt::Client { body: b, .. }
+                | TStmt::Defer { body: b, .. } => own(p, b, out),
+                TStmt::Fn { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {}
+            }
+            for e in stmt_roots(s) {
+                expr(p, e, body, out);
+            }
+        }
+        if let Some(t) = b.tail {
+            expr(p, t, body, out);
+        }
+    }
+    fn expr(p: &Program, e: TExprId, body: usize, out: &mut Bodies) {
+        for c in p.children(e) {
+            expr(p, c, body, out);
+        }
+        match &p.expr(e).kind {
+            TExprKind::Closure { body: b, .. } => return own(p, b, out),
+            TExprKind::Match { arms, .. } => {
+                for g in arms.iter().filter_map(|a| a.guard) {
+                    expr(p, g, body, out);
+                }
+            }
+            _ => {}
+        }
+        for b in p.inner_blocks(e) {
+            block(p, b, body, out);
+        }
+    }
+    let mut found = Bodies::default();
+    own(p, &p.body, &mut found);
+    for f in &p.fns {
+        own(p, &f.body, &mut found);
+    }
+    found
+        .set
+        .iter()
+        .filter(|(l, body)| found.declared.get(l) != Some(body))
+        .map(|(l, _)| *l)
+        .collect()
 }
 
 /// Every function's and every handler's changes, with what they call and
@@ -858,7 +944,16 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
             let plain = api.datatype_index.contains_key(lib)
                 || matches!(
                     lib,
-                    "math" | "string" | "table" | "bit32" | "utf8" | "buffer" | "vector" | "os"
+                    "math"
+                        | "string"
+                        | "table"
+                        | "bit32"
+                        | "utf8"
+                        | "buffer"
+                        | "vector"
+                        | "os"
+                        | "time"
+                        | "rivet_now"
                 );
             if !plain {
                 d.roblox = true;

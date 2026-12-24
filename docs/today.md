@@ -1383,6 +1383,32 @@ spawn {
 }
 ```
 
+### Acting at once
+
+A player's own dash or blow shows at once on their screen, and the server decides. The same `step` runs on both. [Acting at once](guides/at-once.md)
+
+```rivet,new
+use rivet.act.{Nothing, Press, Step, Thing}
+
+struct Near {
+    dashes: int = 3
+}
+
+struct Hands {
+    dash: Press = Press()
+}
+
+fn step(
+    runner: Thing[Near, Nothing, Nothing, Hands],
+    at: Step[Near, Nothing, Nothing, Hands, string],
+) {
+    if runner.near.dashes > 0 and runner.hands.dash.take() {
+        runner.near.dashes -= 1
+        at.tell("swish")
+    }
+}
+```
+
 ### Luau already in the place
 
 Its own types are read, so a wrong call is an error. [Luau already in the place](guides/packages.md#luau-already-in-the-place)

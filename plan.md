@@ -64,7 +64,7 @@ Only the owner changes it. Written on 13 December 2026; what they changed since 
 
 1. **Save and cut.** Finished work lands, unfinished work goes to branches, the repository shrinks, the name becomes Anvil.
 2. **Solid ground and eyes.** Large games build, the known bugs go, tests play every player's side with delay, and agents play in Studio.
-3. **Tests that can change this plan:** the sword fight four ways (done), one gun at final quality, one car four ways, 200 and 700 soldiers (done), motion on real Roblox.
+3. **Tests that can change this plan:** the sword fight four ways (done), one gun at final quality, one car four ways, 200 and 700 soldiers (done), motion on real Roblox (done).
 4. **The farm.** The framework is built inside it, each part when the fight needs it.
 5. **The first evening.** The smallest version of the big game, built from the farm.
 6. **The road.**
@@ -91,7 +91,7 @@ What the study of 24 December says about it:
 
 - **The core stays:** functions, structs, enums with `match`, `?? return`, `until`, typed calls over the network. It is cleaned up: `entity` for five kinds of struct, one way for state to reach a player, `ask` and `tell` for remotes, `x is .Starting`.
 - **`client` opens a block or a whole file,** never one line. In front of each line, 334 of 521 marks repeat what the whole file already is.
-- **Library first.** Three ideas start as a library, built for the farm: who is told what, a player's own actions at once with going back, and behaviour in states. In the sword fight test a Luau library did as well as new language. An idea becomes language only when a real game's code is worse without it.
+- **Library first.** Three ideas start as a library, [rivet.act](framework/act.md): who is told what, a player's own actions at once with going back, and behaviour in states. In the sword fight test a Luau library did as well as new language. An idea becomes language only when a real game's code is worse without it. The first such reason is found: only the compiler can refuse a step that keeps something outside its thing.
 - **A new word** is added only when a game is worse without it, and two fresh readers understand it.
 
 ## The framework
@@ -148,7 +148,8 @@ The owner learned Rivet from the docs and from [their page](https://claude.ai/ar
 
 ## What is not proven
 
-- A strafing player is drawn 1.1 pixels off on a real server, against 8.9 with the usual way. It still has 0.8 hitches a second, and the bar is 0.5. Nobody has seen it on a screen yet.
+- The owner picked the new way of drawing motion in all four pairs, without knowing which was which. On their screen a strafing player is 2.0 pixels off, against 9.8 with the usual way, and hitches 1.1 times a second. The bars are 1.5 and 0.5.
+- 200 fighters over `rivet.act` take 3.0 to 3.3 ms a step on a real server, and 4.3 ms with their messages. No real player's machine and no phone has run it yet.
 - 200 soldiers take 4.8 ms a step on one core of a real server. 700 take 11 ms on two, over the bar of 10. Vehicles, game rules and the sending are not in those numbers.
 - Nobody has shown permanent death in a war of many weeks. The first evening tries it with one life for each evening.
 - Nobody knows yet if agents and free art can make a game this good. The farm is there to find out early.

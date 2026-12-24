@@ -81,6 +81,19 @@ let price: int = math.round(coins * 1.5)
 let most: int = math.max(coins, 10)
 ```
 
+Values are worked out in the order written, from the left, each one whole before the next begins: a call's values, a list's items, a struct's fields as they are written, both sides of an operator. So a name keeps the value it had when it was read, even when a call after it sets the name. `and`, `or`, `??` and `if` work out only the side they take. A place is set last: `prices[next()] = cost()` works out `prices`, then `next()`, then `cost()`, and only then sets it, so a place past the list's end, an entity removed or a move a state machine refuses stops after `cost()` has run. `x.f += v` works out `x` once, reads `x.f`, then works out `v`.
+
+```rivet
+var steps = 3
+
+fn step() -> int {
+    steps += 1
+    steps
+}
+
+print(steps * 10 + step())
+```
+
 `==` asks whether two are the same value. A number, string, bool, enum case that holds nothing, Vector3, Instance or value struct is the same as another that holds the same; a Result is by what it holds. A list, map, set or plain struct is the same only as itself: two names for one list are `==`, and two lists that hold the same items are not. So one just made, `[:]`, `[1, 2]`, `Set([])`, `Spot(...)`, `copy()`, `filter`, `map` or `list[a..b]`, is never `==` to another, and comparing with it is an error (`same`) whose help writes what is meant: `carried.len() == 0`, or the items, entries or fields one by one. `contains` and a set's `has` ask `==` too. A map's or set's `len()` compared with 0 asks whether it is empty without counting its keys.
 
 ```rivet
