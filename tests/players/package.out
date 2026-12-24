@@ -1,0 +1,14 @@
+$ rivet test tests/players/package
+FAIL  the client shows the hits
+      main.rivet:24: expect(heard == 1)
+        left:  0
+        right: 1
+1 test: 0 passed, 1 failed
+
+$ rivet test --ping 150 --loss 2 tests/players/package
+FAIL  the client shows the hits
+      main.rivet:24: expect(heard == 1)
+        left:  0
+        right: 1
+1 test: 0 passed, 1 failed
+

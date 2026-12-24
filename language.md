@@ -2607,7 +2607,16 @@ skip  a pad counts each touch
 1 test: 0 passed, 0 failed, 1 needs physics
 ```
 
-`--coverage` adds the lines no test ran, among every function a test could call:
+Each player who joins has the client's program run for them, in a world of their own that holds what the server shows them. A stop there fails the test. `--ping 150 --loss 2` puts every player 150 ms from the server, there and back, with 2% of what is sent lost; the run is the same every time:
+
+```text
+$ rivet test examples/shop --ping 150 --loss 2
+FAIL  every crate bought opens
+      stopped with an error: on Ana's side: main.rivet:10: `workspace.FindFirstChild(name)` is nil
+1 test: 0 passed, 1 failed
+```
+
+`--coverage` adds the lines no test ran, among every function a test could call, and then those of the players' sides:
 
 ```text
 $ rivet test examples/beacons --coverage

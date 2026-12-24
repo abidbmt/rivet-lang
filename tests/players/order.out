@@ -1,0 +1,13 @@
+$ rivet test tests/players/order.rivet
+ok    every crate bought opens
+1 test: 1 passed, 0 failed
+
+$ rivet test --ping 150 --loss 2 tests/players/order.rivet
+FAIL  every crate bought opens
+      stopped with an error: on Ana's side: order.rivet:10: `workspace.FindFirstChild(name)` is nil
+      it printed:
+      [warning] Ana: order.rivet:10: `workspace.FindFirstChild(name)` is nil
+        at order.rivet:10, in bought
+        in the remote `bought`
+1 test: 0 passed, 1 failed
+

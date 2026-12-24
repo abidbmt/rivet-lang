@@ -81,7 +81,7 @@ fn drop_coin(at: Vector3) {
 
 `rivet.hits`, part of Rivet's framework, has three:
 
-- `ray(from, to, except: [body])` gives the first part a ray meets, as a `Hit`: the `part`, the point `at`, the face's `normal`, and the `player` whose body it is, or `nil`. It skips each Instance in `except` and all inside it.
+- `ray(from, to, except: [body])` gives the first part a ray meets, as a `Hit`: the `part`, the point `at`, the face's `normal`, and the `player` whose body it is, or `nil`. It skips each Instance in `except` and all inside it. As on Roblox, a ray passes through a part it starts inside or exactly on the face of, and misses one whose face it ends on; but a point found with a turned part's `CFrame` can be a hair outside its face, so to find what is under a part, put the part in `except`.
 - `player_of(part)` is the player whose character holds a part, however deep.
 - `players_near(at, reach, except: [player])` is every living player whose root is within `reach` studs of `at`, nearest first.
 

@@ -157,10 +157,86 @@ $ rivet test examples/salient --verbose
 ok    a newcomer joins the smaller side
 ok    a shield lasts its time
 ok    a claim pays, is limited, and is kept after leaving
+      Ana's side: 17 Instances, 0 calls heard, 0 sent, 0 lost
+      Ana's side: 17 Instances, 0 calls heard, 0 sent, 0 lost
 3 tests: 3 passed, 0 failed
 ```
 
 A test of a full server joins as many players as one holds and plays the game for a while. On the stand-in its clock is the test's, so the seconds are game seconds; with `--roblox` they are a real server's.
+
+## Each player's side
+
+Each player who joins has the client's program run for them, in a world of their own: what the server puts in the Workspace, ReplicatedStorage and the other services Roblox shows a client, their own copy of every client variable, and nothing else. A stop there fails the test, and says whose side it was on:
+
+```rivet,new
+Folder(Name: "Map", Parent: ServerStorage)
+
+client {
+    let map = ServerStorage.FindFirstChild("Map")!
+    print("playing on {map.Name}")
+}
+
+test("a player sees the map") {
+    await join("Ana")
+    await task.wait(1)
+}
+```
+
+```text
+$ rivet test my-game
+FAIL  a player sees the map
+      stopped with an error: on Ana's side: main.rivet:4: `ServerStorage.FindFirstChild("Map")` is nil
+1 test: 0 passed, 1 failed
+```
+
+What a client changes stays on its side, as on Roblox. A test's own lines are the server's: to check a player's side, have the client send what it has, or read what it printed.
+
+A player is next to the server, unless a run says how far:
+
+```text
+rivet test my-game --ping 150 --loss 2
+```
+
+Everything then takes 75 to 105 ms each way, and 2% of it is lost and sent again, or lost for good when it went by `@latest`. A test's line that calls a remote or presses a key for a player goes on once the server has heard it. The clock is still the test's own, so a run takes no longer, and goes the same way every time. This finds what a fast network hides, such as a call that names a part Roblox hasn't shown the player yet:
+
+```rivet,new
+server remote fn buy(player: Player, name: string) {
+    Part(Name: name, Anchored: true, Parent: workspace)
+    bought(player, name)
+}
+
+client remote fn bought(name: string) {
+    let crate = workspace.FindFirstChild(name)!
+    print("bought {crate.Name}")
+}
+
+test("every crate bought is there") {
+    let ana = await join("Ana")
+
+    for i in 1..20 {
+        buy(ana, "Crate {i}")
+        await task.wait(0.1)
+    }
+}
+```
+
+```text
+$ rivet test my-game --ping 150 --loss 2
+FAIL  every crate bought is there
+      stopped with an error: on Ana's side: main.rivet:7: `workspace.FindFirstChild(name)` is nil
+      it printed:
+      Ana: bought Crate 1
+      Ana: bought Crate 2
+      Ana: bought Crate 3
+      Ana: bought Crate 4
+      Ana: bought Crate 5
+      [warning] Ana: main.rivet:7: `workspace.FindFirstChild(name)` is nil
+        at main.rivet:7, in bought
+        in the remote `bought`
+1 test: 0 passed, 1 failed
+```
+
+Where the stand-in can't say what Roblox does, such as where a loose part falls, that player's side stops there, a line under the test says so, and the test goes on. Roblox lets a client move its own character and sends the server where it is; here the test moves it, on the server. The first 8 players of a test have a side, and the rest are on the server alone. With `--verbose`, a line under each test says how many Instances and calls each player's side got, and what it sent and lost. `--roblox` runs no player's side, since a server started for a test has no real players.
 
 ## What no test ran
 
@@ -173,6 +249,8 @@ coverage: 103 of 163 lines ran
   rules.rivet:57-59     match side {
   rules.rivet:64-68     match weapon {
 ```
+
+The players' sides are counted on their own, after it: `on the players' sides, coverage: 565 of 633 lines ran`.
 
 ## Tests that need physics
 
@@ -215,7 +293,7 @@ To test who stands where, use `part.entered` and `part.players()` ([areas](areas
 
 `rivet dev` runs the tests each time a file is saved. In CI, run `rivet check`, which fails on any error or warning, then `rivet test`, which fails on any failed test.
 
-Some checks need two servers, or real clients, which a test can't have. The repository's own are in `tests/roblox/`, run with `python3 tests/roblox/run.py <name>`.
+Some checks need two servers, or a real Roblox client, which a test can't have. The repository's own are in `tests/roblox/`, run with `python3 tests/roblox/run.py <name>`.
 
 ## Where it is in the reference
 

@@ -1,13 +1,13 @@
 ---
-checked: 2026-12-23
+checked: 2026-12-24
 luau: "0.751"
 roblox: "751"
-announcements_through: 2026-12-23
+announcements_through: 2026-12-24
 rfcs: "ca29938, 2026-12-07"
 rust: "1.100.1"
-docs_through: 2026-12-23
+docs_through: 2026-12-24
 lute: "v1.0.1-nightly.20261219"
-community: 2026-12-23
+community: 2026-12-24
 ---
 # Platform log
 
@@ -18,6 +18,38 @@ Entries before 2026-12-13 were written in the old repository, `abidbmt/rivet`; t
 The lines at the top are the bookmarks. `checked` is the day every source was last read successfully. A session start prints how old it is.
 
 ## Entries, newest first
+
+### 2026-12-24: daily run, a quiet day, a newer build on the servers
+
+One day since the run of 2026-12-23. Every source was read from its bookmark; none was unreadable. **Nothing breaks, nothing opens and nothing is faster**, so nothing was written under "Start now". No Roblox announcement, release note, Luau release, RFC merged, Lute build or Rust release since, so the tests stay on Luau 0.751 and the compiler on Rust 1.100.1. Reference line corrected: `roblox-coming.md` (Headless Studio).
+
+| Source | State | Read how |
+|---|---|---|
+| Luau | **0.751** is still the newest tag, and `master` is at it (`658989e`). | `git ls-remote --tags --refs`. |
+| Luau RFCs | `master` still `ca29938`. 300 pull requests have a head ref and 105 a merge ref, as on 2026-12-23. One has new commits, PR 297 (row below). | `git ls-remote 'refs/pull/*/merge'`; `refs/pull/*/head` fetched blobless and sorted by commit date. |
+| Lute | No tag after `v1.0.1-nightly.20261219`; `HEAD` still `b1d3dca`. | `git ls-remote --tags --refs`. |
+| Roblox release notes | No 752: `release-notes-752` answers 404 and the category has no topic for it. Live counts unchanged: 747 10 of 31, 748 4 of 41, 749 3 of 28, 750 3 of 58, 751 2 of 28. | The release notes category; each page's `__NEXT_DATA__` JSON. |
+| Announcements | No new topic. 18 earlier ones have new replies since the last run, none from Roblox staff; no first post was edited and no title changed. | The category, `t/<id>.json`, `t/<id>/posts.json`. |
+| Luau posts | No new topic. The export beta (t/4988432) has one new reply, not from staff; its first post is unchanged since 2026-12-02. | The Luau category, `t/<id>.json`. |
+| Roblox API changes | The newest is still `0.751.0.7511598`. | `setup-rbxcdn.github.io/ref/updates/index.html`. |
+| Roblox client files | Studio still `0.751.0.7511598` (tracker `b044d34`), players `0.751.0.7511602`. Values in the public feeds unchanged: `LuauBufferVectorFastcalls` True in all five, `LuauNoInline` in Studio only, `LuauCodegenDseStackRange` on PC, Mac and Studio, `LuauFastTableClear`, `LuauNoOverflows` and `LuauToobigErrorDetails` in none. | `git ls-remote`; `clientsettingscdn.roblox.com` for PC, Mac, Studio, Android and iOS. |
+| Today's server | Roblox **0.751.0.7511604**, a newer build than the `0.751.0.7511598` of 2026-12-23; every program met it. `api.txt` stays at `0.751.0.7511598`, since the client tracker has no dump of the newer build yet. 28 programs ran their tests there: 27 pass whole, and Salient passes 30 of 31. "A round flies to an enemy", which failed in the whole run on the two days before, passed this time, so it fails now and then. "A full server of 200 fights over every point" failed again, as on every run since 2026-12-15; its brief in state.md puts it down to the data store budget. The stand-in's probe: 299 answers, 0 differ. | `tools/roblox-watch.py --api`; [roblox-checks.tsv](roblox-checks.tsv). |
+| Open Cloud and Creator Hub | creator-docs moved from `09adc49` to `e5efd26` (2026-12-23): forum and video listings only, no page and no endpoint. No page yet for the week of 2026-12-21 (404). The five pages Rivet relies on are unchanged (body hashes `cd7d2f7850be`, `256084698401`, `873786220507`, `754b5a3b7fef`, `e90bffaaa13c`). | A blobless clone of `Roblox/creator-docs`; each page with `.md`. |
+| Community tools | Unchanged: Rojo `v7.8.1`, Wally `v0.4.0-alpha.1`, pesde `v0.7.6+registry.0.2.4`, luau-lsp `1.71.0`, Alloy `v0.2.1` and `v0.3.0-rc.2` (`HEAD` `3e4db56`), roblox-ts `3.0.0` (npm; `HEAD` still `d850993`), `@flamework/core` `1.3.2` (npm). pesde has unreleased commits, a row below. | `git ls-remote --tags --refs`; the npm registry. |
+| Libraries the pain notes compare | 581 repositories: 40 moved from their census head, 0 unreadable. 8 have a new commit since the run of 2026-12-23 (pesde among them), a row each; the other 32 stand at the commit read then or before. This is the last run over that list: `research/` left the repository today (#282; it is [as it was at `afc07e2e24`](https://github.com/abidbmt/rivet-lang/tree/afc07e2e24/research), and so are the notes the rows below name). `watch.md` now names only the repositories `bench/targets/` mounts: 40, of which only NevermoreEngine moved from its commit, to `0a4956c`, read on 2026-12-22. | `git ls-remote HEAD`; each moved one fetched blobless since 2026-12-12. |
+| Rust | **1.100.1** is still the newest, in `channel-rust-stable.toml` dated 2026-11-27. | The channel file. |
+
+| Date | Item | What changed | Kind: what Rivet can do with it |
+|---|---|---|---|
+| 2026-12-24 | [RFC PR 297](https://github.com/luau-lang/rfcs/pull/297), updated | gaymeowing's metadata on types for user type functions: wording, a note on the type of `types.copy()`, and one more alternative considered. | Nothing for Rivet: Rivet writes no type functions. |
+| 2026-12-24 | [jest-roblox-cli `80e634c`](https://github.com/christopher-buss/jest-roblox-cli/commit/80e634c) | Runs tests in Headless Studio by itself where it finds one (`5d0324c`), type tests with TypeScript 5.6 or later, clearer errors when Studio can't start. Its docs say what Headless Studio needs: the early access program, Studio's channel `zheadlessdaemon`, build `0.752.400.7521754` or later; tests run in the Edit DataModel, so no script of the place starts and `RunService:IsRunning()` is false. | A rival moved (pains 28, 35): the first tool in the collection to run on Headless Studio; `research/testing.md` is read again before its next use. Nothing to build yet: the program is still by application, and `rivet test --roblox` already runs on a server. `roblox-coming.md` corrected; a community source. |
+| 2026-12-23 | [flipbook v2.9.0](https://github.com/flipbook-labs/flipbook/commit/3d74adc) | Stories can hold "journeys": steps that click, type and drag, played in Studio with a cursor and speed control, and the same steps run as Jest tests (#787, #789, #790). A story's error shows the module's source (#776). | A rival moved (pain 28): a `story` in Rivet shows a screen and a `test` clicks through it, apart; one to read before `research/testing.md` is next used. |
+| 2026-12-23 | [Seam v2.1](https://github.com/miagobble/seam/commit/ac8e56f) | New states: `Lerp`, `Hold`, `Delay`, `Derivative`, `Sequenced`, `Match`, `And`, `Or`, `Not`. Two leaks fixed: a state once shown on an Instance was never freed, and each destroyed Instance left an entry on its states. One error in an effect no longer freezes all updates. "About 14%" faster than 2.0 by its author's numbers. | A rival moved (pain 40): in `research/screens.md`, whose reading and times are of an older Seam; read and timed again before that note is next used. |
+| 2026-12-24 | [r-engine v0.37.0 and after `2923a4c` (GPL)](https://github.com/anime-vanguards/roblox-engine-emulator/commit/2923a4c) | About 40 commits closer to Studio: seats, text bounds, `init.meta.json` of a service's folder read as Rojo does. Its parity page now says of every case whether it matches Studio 0.751, differs or isn't measured, with over 700 physics scenarios added. | A rival moved (pains 28, 31): beside Rivet's stand-in server; read only, never copied. |
+| 2026-12-24 | [r-interface v0.33.0 and after `aa95c4a` (GPL)](https://github.com/anime-vanguards/roblox-ui-renderer/commit/aa95c4a) | Its offline play draws terrain that scripts fill, clouds, unions and depth of field; more text checked against Studio. | A rival moved (pain 28): beside `rivet story`; read only. |
+| 2026-12-23 | [pesde `e6d3361`, not released](https://github.com/pesde-pkg/pesde/commit/e6d3361) | A dependency's checksum is kept and checked (`47f8e6e`); older archives unpacked rightly. | A rival moved (pain 34): beside `rivet add` in `research/editors-packages-runtimes.md`; read again at its release. |
+| 2026-12-23 | [Scribe `cda4bab`](https://github.com/ericplane/scribe/commit/cda4bab) | A newer `setup-node` in its CI. | Nothing for Rivet: no code changed. |
+| 2026-12-24 | [KeepBlox `0f11c6c`](https://github.com/XopoIII/KeepBlox/commit/0f11c6c) | A newer `parse5` in its docs site. | Nothing for Rivet: no code changed; `research/saving.md`'s reading stands. |
 
 ### 2026-12-23: daily run, a quiet day, the tests on Luau 0.751
 

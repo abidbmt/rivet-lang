@@ -11423,14 +11423,48 @@ impl<'a> Checker<'a> {
             Some(Ty::OwnEnum(e, _)) => self.new_case(e, name, None, want, span),
             Some(Ty::Error) => self.err_expr(span),
             _ => {
-                self.error(
-                    span,
-                    format!(
-                        "`.{}` needs to know its enum here: write it whole, `Enum.Material.{}`",
-                        name.text, name.text
-                    ),
+                let msg = format!(
+                    "`.{}` needs to know its enum here: {}",
+                    name.text,
+                    self.whole_case(&name.text, "")
                 );
+                self.error(span, msg);
                 self.err_expr(span)
+            }
+        }
+    }
+
+    /// The enums a bare `.Weapon` could mean: this program's that have the
+    /// case, else Roblox's (`roblox` false leaves those out, for a case
+    /// given values).
+    fn case_enums(&self, case: &str, roblox: bool) -> Vec<String> {
+        let own: Vec<String> = self
+            .p
+            .enums
+            .iter()
+            .filter(|d| d.cases.iter().any(|c| c.name == case))
+            .map(|d| d.name.clone())
+            .collect();
+        if !own.is_empty() || !roblox {
+            return own;
+        }
+        api()
+            .enums
+            .iter()
+            .filter(|e| e.items.iter().any(|(n, _)| n == case))
+            .map(|e| format!("Enum.{}", e.name))
+            .collect()
+    }
+
+    /// How to write `.Weapon` whole where nothing says its enum. `call`
+    /// follows the case, `(...)` for one given values.
+    fn whole_case(&self, case: &str, call: &str) -> String {
+        let names = self.case_enums(case, call.is_empty());
+        match names.as_slice() {
+            [one] => format!("write it whole, `{one}.{case}{call}`"),
+            [] => format!("write its enum's name before it, as in `Goal.{case}{call}`"),
+            [first, ..] => {
+                format!("write it whole with the enum you mean, such as `{first}.{case}{call}`")
             }
         }
     }
@@ -12685,6 +12719,10 @@ impl<'a> Checker<'a> {
         )
     }
 
+    fn is_nil(&self, e: TExprId) -> bool {
+        matches!(self.p.expr(e).kind, TExprKind::Nil)
+    }
+
     fn block_type(&self, b: &Block) -> TypeId {
         match b.tail {
             Some(t) => self.p.expr(t).ty,
@@ -12784,7 +12822,12 @@ impl<'a> Checker<'a> {
                         d = d.help(help);
                     }
                     self.diags.push(d);
-                } else if matches!(t.get(t.strip_optional(aty)), Ty::Tuple(_)) {
+                } else if matches!(t.get(t.strip_optional(aty)), Ty::Tuple(_))
+                    && !self.is_nil(a)
+                    && !self.is_nil(b)
+                {
+                    // `string.find(text, "#") != nil` asks only whether there
+                    // is a tuple, which `!= nil` answers.
                     self.diags.push(
                         Diagnostic::new(span, "two tuples are compared value by value")
                             .help("take them apart first: `let (a, b) = pair`"),
@@ -13715,13 +13758,12 @@ impl<'a> Checker<'a> {
                 Some(Ty::OwnEnum(e, _)) => self.new_case(e, name, Some(args), want, span),
                 Some(Ty::Error) => self.err_expr(span),
                 _ => {
-                    self.error(
-                        span,
-                        format!(
-                            "`.{}` needs to know its enum here: write it whole, as in `Goal.{}(...)`",
-                            name.text, name.text
-                        ),
+                    let msg = format!(
+                        "`.{}` needs to know its enum here: {}",
+                        name.text,
+                        self.whole_case(&name.text, "(...)")
                     );
+                    self.error(span, msg);
                     for a in args {
                         self.expr(a.value, None);
                     }
@@ -17244,8 +17286,36 @@ impl<'a> Checker<'a> {
             }
         }
         for &(k, v) in entries {
-            let ke = self.expr(k, kt);
-            let ve = self.expr(v, vt);
+            let key = self.tree.expr(k);
+            let (ke, ve) = match &key.kind {
+                // `[.Weapon: Stack(item: .Stick)]`: nothing says the key's
+                // enum, so the help names the map's type.
+                ExprKind::Case(name) if kt.is_none() => {
+                    let (name, at) = (name.text.clone(), key.span);
+                    let ve = self.expr(v, vt);
+                    let value = self.p.expr(ve).ty;
+                    let keys = self.case_enums(&name, true);
+                    let key_ty = keys.first().map_or("Goal", |n| n.as_str());
+                    let value = if value == ERROR {
+                        "...".to_string()
+                    } else {
+                        self.name_of(value)
+                    };
+                    let help = if keys.len() == 1 {
+                        format!(
+                            "give the map its type, `[{key_ty}: {value}]`, or write the key whole, `{key_ty}.{name}`"
+                        )
+                    } else {
+                        format!("give the map its type, as in `[{key_ty}: {value}]`")
+                    };
+                    self.diags.push(
+                        Diagnostic::new(at, format!("`.{name}` needs to know its enum here"))
+                            .help(help),
+                    );
+                    (self.err_expr(at), ve)
+                }
+                _ => (self.expr(k, kt), self.expr(v, vt)),
+            };
             for (e, slot) in [(ke, &mut kt), (ve, &mut vt)] {
                 let ty = self.p.expr(e).ty;
                 match *slot {

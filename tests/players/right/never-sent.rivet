@@ -1,0 +1,16 @@
+-- The map is where Roblox shows it to every client.
+Folder(Name: "Map", Parent: ReplicatedStorage)
+
+server remote fn arrived(player: Player, name: string) {
+    print("{player.Name} plays on {name}")
+}
+
+client {
+    let map = ReplicatedStorage.FindFirstChild("Map")!
+    arrived(map.Name)
+}
+
+test("a player learns the map") {
+    await join("Ana")
+    await task.wait(1)
+}

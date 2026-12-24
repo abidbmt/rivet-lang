@@ -563,20 +563,7 @@ fn run_each(
             .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
         let mut text = printed(&out);
         if let (Some(dir), Some(hits)) = (counting.filter(|_| count), hits.as_mut()) {
-            text = text
-                .lines()
-                .filter(|l| !l.starts_with("Coverage dump written to"))
-                .map(|l| format!("{l}\n"))
-                .collect();
-            let report = std::fs::read_to_string(dir.join("coverage.out"))
-                .map_err(|e| format!("Luau wrote no coverage ({e})"))?;
-            for (line, n) in report
-                .lines()
-                .filter_map(|l| l.strip_prefix("DA:")?.split_once(','))
-                .filter_map(|(l, n)| Some((l.parse::<u32>().ok()?, n.parse::<u64>().ok()?)))
-            {
-                *hits.entry(line).or_default() += n;
-            }
+            text = count_lines(&text, dir, None, hits)?;
         }
         Ok(module.map.translate(&text, &chunk))
     };
@@ -621,7 +608,7 @@ fn run_each(
 
 /// Luau's counts turned into Rivet lines, leaving out the tests' own lines
 /// and Rivet's own Luau.
-fn covered(module: &crate::luau::Luau, hits: &HashMap<u32, u64>) -> Coverage {
+pub fn covered(module: &crate::luau::Luau, hits: &HashMap<u32, u64>) -> Coverage {
     let mut ran = BTreeSet::new();
     let mut seen = BTreeSet::new();
     for (&luau, &n) in hits {
@@ -695,6 +682,38 @@ fn only_blank_between(file: &SourceFile, a: u32, b: u32) -> bool {
         let t = file.line_text(l).trim();
         t.is_empty() || t.starts_with("--") || t == "}"
     })
+}
+
+/// Adds what a run under Luau's `--coverage` counted, in `coverage.out` in
+/// `dir`, to `hits`: of every file it ran, or of the one named, by its name
+/// without `.luau`. Gives what it printed without Luau's line about it.
+pub fn count_lines(
+    text: &str,
+    dir: &Path,
+    only: Option<&str>,
+    hits: &mut HashMap<u32, u64>,
+) -> Result<String, String> {
+    let report = std::fs::read_to_string(dir.join("coverage.out"))
+        .map_err(|e| format!("Luau wrote no coverage ({e})"))?;
+    let mut counts = only.is_none();
+    for line in report.lines() {
+        if let Some(file) = line.strip_prefix("SF:") {
+            counts = only.is_none_or(|name| {
+                let file = file.rsplit(['/', '\\']).next().unwrap_or(file);
+                file.trim_end_matches(".luau") == name
+            });
+        } else if let Some((l, n)) = line.strip_prefix("DA:").and_then(|l| l.split_once(','))
+            && counts
+            && let (Ok(l), Ok(n)) = (l.parse::<u32>(), n.parse::<u64>())
+        {
+            *hits.entry(l).or_default() += n;
+        }
+    }
+    Ok(text
+        .lines()
+        .filter(|l| !l.starts_with("Coverage dump written to"))
+        .map(|l| format!("{l}\n"))
+        .collect())
 }
 
 /// The report `rivet test` prints:
@@ -1172,7 +1191,7 @@ const PUT_KEPT: &str = "for _, k in KEPT:GetChildren() do local path = string.sp
 
 /// `require(script.Parent.Packages.name)` as the stand-in server finds it:
 /// `rivet_require("./Packages/name")`, the tests' copy beside the task.
-fn stand_in_requires(body: &str) -> String {
+pub fn stand_in_requires(body: &str) -> String {
     const FROM: &str = "require(script.Parent.Packages.";
     let mut out = String::new();
     let mut rest = body;
