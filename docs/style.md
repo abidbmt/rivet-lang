@@ -189,6 +189,31 @@ if row.fish > 0 and (top == nil or row.fish > top!.fish) {
 }
 ```
 
+One `??` a line: a line that may leave from two places is two lines, each with a name for what it found.
+
+```rivet
+player struct Seat {
+    car: int = 0
+}
+
+let cars: [int: string] = [:]
+
+fn car_of(player: Player) -> string? {
+    let seat = Seat.of(player) ?? return nil
+    cars[seat.car]
+}
+
+for player in Players.playing() {
+    print(car_of(player) ?? "on foot")
+}
+```
+
+```rivet,avoid
+fn car_of(player: Player) -> string? {
+    cars[(Seat.of(player) ?? return nil).car] ?? return nil
+}
+```
+
 `while let` runs while a value is there:
 
 ```rivet
@@ -265,6 +290,35 @@ fn weapon_name(weapon: Weapon) -> string {
         Blaster => "Blaster"
         Scatter => "Scatter"
         Lance => "Lance"
+    }
+}
+```
+
+In a `match` on an enum, name every case and write no `_`: the day a case is added, the compiler names each `match` it belongs in. `_` is for numbers and text, which have no list of cases. An `if` that chooses between two cases is a `match` too, since its `else` takes the third without a word. A question about one case, `order == .Dig`, stays one: any other is a no. An arm that reads none of a case's values names it alone, `Haul`, not `Haul(_, _)`. `rivet uses Chore` lists each `_` and `else` that would take a new case, and `rivet uses Chore.Dig` those that take `Dig`.
+
+```rivet
+enum Chore {
+    Dig
+    Haul(crates: int, to: string)
+    Rest
+}
+
+fn chore_color(chore: Chore) -> Color3 {
+    match chore {
+        Dig => Color3.fromRGB(150, 100, 50)
+        Haul => Color3.fromRGB(60, 120, 220)
+        Rest => Color3.fromRGB(150, 150, 150)
+    }
+}
+
+print(chore_color(.Haul(3, to: "the barn")) == chore_color(.Rest))
+```
+
+```rivet,avoid
+fn chore_color(chore: Chore) -> Color3 {
+    match chore {
+        Haul(_, _) => Color3.fromRGB(60, 120, 220)
+        _ => Color3.fromRGB(150, 100, 50)
     }
 }
 ```
@@ -444,7 +498,7 @@ found["spring"] = true
 print(found["cave"] ?? false)
 ```
 
-A key of several parts, such as a square of a board, is a `value struct`: two made with the same values are one, so it is a map's key and a set's value by its values, never a string joined from its parts.
+A key of several parts, such as a square of a board, is a `value struct`: two made with the same values are one, so it is a map's key and a set's value by its values, never a string joined from its parts, nor one number that packs them, `row * 1000 + column`, which every reader has to take apart again without a slip. One exception for now: a grid that every ray of a shot looks up may keep its packed number, since a look by a value struct takes about 1.4 times as long.
 
 ```rivet
 value struct Square {
