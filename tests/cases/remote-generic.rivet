@@ -63,7 +63,7 @@ client remote fn show(news: News[Spot, string], coins: Row[Coins], moods: Word[M
         }
     }
 
-    lines.push("{news.by_name["home"]?.what.at ?? 0} {coins.what} {moods == .Silence}")
+    lines.push("{news.by_name["home"]?.what.at ?? 0} {coins.what} {moods is .Silence}")
     answer(lines, news.rows[1], moods, Row(id: 9, what: "n", more: ["a", "b"]))
 }
 

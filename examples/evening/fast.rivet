@@ -90,7 +90,7 @@ fn walk_on(fast: Fast, man: Trooper, to: Vector3, run: bool) {
         return
     }
 
-    let same = known != nil and (known!.to - to).Magnitude < math.max(METRE, far * 0.06)
+    let same = known != nil and (known.to - to).Magnitude < math.max(METRE, far * 0.06)
     let fresh = if same { known } else { nil }
     let walk = fresh ?? Walk(to: to, legs: ways.walk(man.at, to))
     fast.walks[man.id] = walk

@@ -1,0 +1,12 @@
+let ages: [string: int] = ["Ana": 9]
+let age = ages["Ana"]
+
+if age == nil {
+    error("no Ana")
+}
+
+if age != nil {
+    print(age)
+}
+
+print(if nil == age { 0 } else { age })

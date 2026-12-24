@@ -133,7 +133,7 @@ pub fn succeed(evening: Evening) {
         }
 
         let men = evening.of_squad(squad.number).filter(|man| man.up())
-        let next = men.find(|man| man.role == .Rifleman and man.fit()) ?? men.find(|man| man.role == .Rifleman) ?? men.find(|_| true) ?? continue
+        let next = men.find(|man| man.role == .Rifleman and man.fit()) ?? men.find(|man| man.role == .Rifleman) ?? men.first() ?? continue
 
         if let down = leader {
             evening.promote(down, .Rifleman)
@@ -168,7 +168,7 @@ pub fn help(evening: Evening, medic: Trooper, man: Trooper) -> bool {
         return false
     }
 
-    if evening.men.find(|other| other.helps == man.id) != nil {
+    if evening.men.any(|other| other.helps == man.id) {
         return false
     }
 

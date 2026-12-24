@@ -251,7 +251,7 @@ client fn send_it() {
 
 -- A gamepad has no pointer, so it goes from place to place: each press is one more point of the way.
 client fn step_to(point: Vector3) {
-    if tool == .Draw {
+    if tool is .Draw {
         way.push(point)
     } else {
         press(point)
@@ -376,7 +376,7 @@ client fn orders() -> Frame {
 
 client fn radio() -> Frame {
     group() {
-        let yes = button("Understood", Mine.mine.paper.orders.find(|order| not order.heard) != nil)
+        let yes = button("Understood", Mine.mine.paper.orders.any(|order| not order.heard))
 
         on yes.Activated {
             heard_it()
@@ -451,7 +451,7 @@ client fn tools(place: UDim2, size: UDim2) -> ScrollingFrame {
                 }
             }
 
-            let clean = button("Rub out", tool == .Rub)
+            let clean = button("Rub out", tool is .Rub)
 
             on clean.Activated {
                 tool = .Rub

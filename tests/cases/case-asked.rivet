@@ -1,0 +1,91 @@
+enum Doing {
+    Walking
+    Down(ends: number)
+    Hitting(what: string, next: int)
+}
+
+enum Side { North, South }
+
+struct Man {
+    doing: Doing
+    side: Side
+}
+
+struct Pair {
+    one: Man?
+    other: Man?
+}
+
+fn state(man: Man) -> string {
+    if man.doing is .Down {
+        return "down"
+    }
+
+    if man.doing is .Walking and man.side == .South {
+        return "walking south"
+    }
+
+    if man.doing is not .Hitting {
+        return "not hitting"
+    }
+
+    return "hitting"
+}
+
+fn free(doing: Doing?) -> string {
+    if doing is .Hitting {
+        return "hits"
+    }
+
+    if doing is not .Down {
+        return "not down"
+    }
+
+    return "down"
+}
+
+fn whole(doing: Doing, next: int) -> bool {
+    return doing == .Hitting("tree", next)
+}
+
+let man = Man(doing: .Walking, side: .South)
+print(state(man))
+man.doing = .Down(5)
+print(state(man))
+print(man.doing is .Down)
+print(man.doing is not .Down)
+print(man.doing == .Down(5))
+print(man.doing == .Down(6))
+man.doing = .Hitting("tree", 3)
+print(state(man))
+print(man.doing == .Hitting("tree", 3))
+print(man.doing != .Hitting("tree", 3))
+print(man.doing != .Hitting("tree", 4))
+print(free(nil))
+print(free(.Walking))
+print(free(.Down(1)))
+print(free(.Hitting("a", 1)))
+print(whole(.Hitting("tree", 2), 2))
+print(whole(.Hitting("tree", 2), 3))
+print(whole(.Walking, 1))
+
+fn stir(man: Man) -> int {
+    man.doing = .Walking
+    return 3
+}
+
+print(man.doing == .Hitting("tree", stir(man)))
+print(man.doing is .Walking)
+let mates: [Man] = [man]
+print(mates[1].doing is .Walking)
+let found = mates.find(|m| m.doing is .Walking)
+
+if found?.doing is .Walking {
+    print("found")
+}
+
+let pair = Pair(one: man, other: nil)
+print(pair.one?.doing is .Walking)
+print(pair.other?.doing is .Walking)
+print(pair.other?.doing is not .Walking)
+print(pair.one?.doing == .Down(3))

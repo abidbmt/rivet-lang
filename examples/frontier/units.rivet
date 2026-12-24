@@ -141,7 +141,7 @@ pub fn hurt(m: Match, unit: Unit, damage: int, by_side: int, by_id: int) {
     }
 
     -- An idle soldier hit turns on who hit it.
-    if unit.task == .Idle and unit.kind.army() and by_id > 0 {
+    if unit.task is .Idle and unit.kind.army() and by_id > 0 {
         unit.task = .Strike(at: .Troop(id: by_id))
         unit.own_target = true
         unit.chased = 0

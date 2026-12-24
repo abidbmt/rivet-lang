@@ -90,7 +90,7 @@ test("a fast swing hurts by its speed, once a swing, and the last blow pays") {
     expect(brawler.health == 80 - 45)
     pose(cy, .RightHand, CFrame(2, 4, -1.5))
     await task.wait(0.1)
-    expect(brawler.mind == .Broken)
+    expect(brawler.mind is .Broken)
     expect(Smith.of(cy)!.coins == 5)
 }
 

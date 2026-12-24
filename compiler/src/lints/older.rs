@@ -281,6 +281,9 @@ impl<'a> Linter<'a> {
                 }
                 Some(self.tree.sexp_expr(x))
             }
+            ExprKind::IsCase(x, false, _) => {
+                self.calls_nothing(*x).then(|| self.tree.sexp_expr(*x))
+            }
             ExprKind::Binary(TBinOp::Or, a, b) => {
                 let l = self.compared(*a)?;
                 (self.compared(*b)? == l).then_some(l)
@@ -292,6 +295,7 @@ impl<'a> Linter<'a> {
     fn subject_text(&self, c: ExprId) -> String {
         match &self.tree.expr(c).kind {
             ExprKind::Binary(TBinOp::Or, a, _) => self.subject_text(*a),
+            ExprKind::IsCase(x, ..) => self.text(self.tree.expr(*x).span).to_string(),
             ExprKind::Binary(TBinOp::Eq, a, b) => {
                 let side = if matches!(
                     self.tree.expr(*b).kind,
@@ -420,7 +424,8 @@ impl<'a> Linter<'a> {
                 self.forced_in_expr(*b, p, found);
             }
             ExprKind::Prefix(_, a)
-            | ExprKind::Is(a, _)
+            | ExprKind::Is(a, _, _)
+            | ExprKind::IsCase(a, _, _)
             | ExprKind::As(a, _)
             | ExprKind::AsOpt(a, _)
             | ExprKind::Field(a, _)

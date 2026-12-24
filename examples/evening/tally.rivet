@@ -114,7 +114,7 @@ pub fn watch(tally: Tally, evening: Evening) {
             -- Whoever has looked at the black screen the longest is next.
             let free = tally.seats.filter(|seat| seat.man == 0)
             free.sort(|a, b| a.idle > b.idle)
-            let seat = free.find(|_| true) ?? continue
+            let seat = free.first() ?? continue
             tally.came[man.id] = true
             seat.man = man.id
             seat.at = man.at
@@ -188,11 +188,11 @@ pub fn watch(tally: Tally, evening: Evening) {
         tally.owned[place] = "{owned.side}"
     }
 
-    if tally.won == nil and evening.owned.find(|owned| owned.side == .North) == nil {
+    if tally.won == nil and not evening.owned.any(|owned| owned.side == .North) {
         tally.won = clock
     }
 
-    if tally.lost == nil and evening.owned.find(|owned| owned.side == .South) == nil {
+    if tally.lost == nil and not evening.owned.any(|owned| owned.side == .South) {
         tally.lost = clock
     }
 }
