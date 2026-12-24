@@ -2,6 +2,7 @@ use rivet.act.{RATE}
 use rivet.sound.{play}
 use aboard.{Aboard, gunner, mine, worker}
 use arena.{SLOW, me, screen}
+use dashboard.{why}
 use numbers.{METRE}
 use pointing.{pointed, points_until}
 use rivet.window.{fit, room}
@@ -65,8 +66,7 @@ client fn reads(found: Aboard, place: Place) -> string {
     let speed = "{math.round(math.abs(car.motion.speed.Dot(car.motion.at.LookVector)) * 3.6)} km/h"
 
     if place.job == .Driver {
-        let gear = if car.motion.change > 0 { "-" } else if car.motion.gear < 0 { "R{-car.motion.gear}" } else { "{car.motion.gear}" }
-        return "{speed}     gear {gear}     {math.round(car.motion.revs / 100) * 100} turns"
+        return why(found)
     }
 
     let turret = found.vehicle.turret ?? return speed

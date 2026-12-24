@@ -111,6 +111,9 @@ pub struct Hands {
     steer: number = 0
     brake: bool = false
 
+    -- The gear he has chosen, `nil` while the gearbox changes by itself.
+    gear: int? = nil
+
     fire: Press = Press()
 
     -- The other shell into the gun.

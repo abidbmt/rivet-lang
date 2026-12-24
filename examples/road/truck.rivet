@@ -1,5 +1,5 @@
 use rivet.car.{Axle, Chassis, Gearbox}
-use rivet.engine.{Engine}
+use rivet.engine.{Engine, LivesOn}
 use vehicle.{Body, Part, Place, Plate, Vehicle}
 
 -- A truck of our own, near the size and power of the GMC CCKW of 1941 (README.md, "Whose numbers").
@@ -23,9 +23,12 @@ pub let TRUCK = Vehicle(
         travel: 0.35,
         sinks: 0.2,
         motor: .Geared(Gearbox(
-        engine: Engine(curve: [(600, 254), (1200, 290), (2000, 276), (2750, 236)]),
-        gears: [47, 28, 16.8, 10.2, 6.5],
-    )),
+            engine: Engine(
+                curve: [(600, 254), (1200, 290), (2000, 276), (2750, 236)],
+                lives_on: LivesOn(water: 18, oil: 10, fuel: 150),
+            ),
+            gears: [47, 28, 16.8, 10.2, 6.5],
+        )),
         turning: .Wheels(most: 30, fast: 38),
         brakes: 0.5,
         air: 4.2,

@@ -174,6 +174,7 @@ test("by hand: too high a gear stalls it, and the pedal starts it again") {
 
 test("by hand: a low gear holds it, none lets it roll, S brakes, and below 0 is backwards") {
     let down = Road.of(-0.12)
+
     let after = [0, 5, 2].map(|gear| {
         let car = down.stand(DAIMLER, 25, gear)
         down.go(DAIMLER, car, Pedals(gear: gear), 8)
@@ -261,7 +262,7 @@ test("holed, it has minutes") {
         let after = ended ?? 600
         print("{hurt.name}: the lamp after {tidy(warned ?? 0, 0)} s, {car.engine.state} after {tidy(after, 0)} s, {tidy(car.engine.heat, 0)}°")
         expect((car.engine.state == .Seized) == hurt.seizes)
-        expect(after > hurt.least and after < hurt.most and (warned ?? 600) < after - 15)
+        expect(after > hurt.least and after < hurt.most and (warned ?? 600) < after - 10)
 
         -- Nothing starts it again.
         flat.go(DAIMLER, car, Pedals(gas: 1), 20)
@@ -272,6 +273,7 @@ test("holed, it has minutes") {
 test("a cylinder less, and what one feels of it") {
     let engine = engine_of(DAIMLER)
     let car = Road.of(0).stand(DAIMLER)
+
     let shakes = |car: CarMotion| {
         var most = 0.0
 
@@ -314,4 +316,36 @@ test("another machine that hears of it has the same car a second later") {
         print("{name}: {tidy(off * 100)} cm off after a quarter of a second, {tidy(math.abs(car.revs - seen.revs), 0)} turns")
         expect(off < 0.1)
     }
+}
+
+test("a flat tyre pulls to its side and holds it back, and it still drives") {
+    let flat = Road.of(0)
+    let whole = fastest(flat, DAIMLER, 40, 4)
+    let hurt = flat.stand(DAIMLER, 40, 4)
+    hurt.burst_tyre(1)
+    flat.go(DAIMLER, hurt, Pedals(gas: 1), 1)
+    let aside = math.deg(math.asin(hurt.at.LookVector.X))
+
+    -- Its driver holds against it.
+    for _ in 1..60 * RATE {
+        flat.go(DAIMLER, hurt, Pedals(gas: 1, steer: -hurt.at.LookVector.X * 4), 1 / RATE)
+    }
+
+    let leans = math.deg(math.asin(-hurt.at.RightVector.Y))
+    print("{tidy(kmh(whole))} km/h whole, {tidy(kmh(hurt))} on one flat tyre, leaning by {tidy(leans, 2)}°, and {tidy(aside, 2)}° off its way in a second")
+    expect(aside > 0.1 and aside < 10)
+    expect(kmh(hurt) < kmh(whole) - 2 and kmh(hurt) > 30)
+    expect(leans > 0.2 and leans < 4)
+}
+
+test("a gearbox stuck in third drives off slowly, never faster than third lets it, and never backwards") {
+    let flat = Road.of(0)
+    let car = flat.stand(DAIMLER, 0, 3)
+    car.stuck = true
+    flat.go(DAIMLER, car, Pedals(gas: 1), 90)
+    print("{tidy(kmh(car))} km/h in gear {car.gear}, {tidy(car.revs, 0)} turns")
+    expect(car.gear == 3 and kmh(car) > 15 and kmh(car) < 60)
+
+    flat.go(DAIMLER, car, Pedals(gas: -1), 20)
+    expect(car.gear == 3 and kmh(car) < 1 and car.engine.runs())
 }

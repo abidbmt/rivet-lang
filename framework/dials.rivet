@@ -1,0 +1,102 @@
+-- Round dials with a needle, and a lamp, for whoever sits in a machine: `dial(...)` and `lamp(...)` in a ScreenGui.
+-- How to use it: docs/guides/cars.md.
+
+let ENDS = 125               -- degrees to each side of the top
+let FACE = Color3.fromRGB(18, 19, 20)
+let INK = Color3.fromRGB(232, 230, 220)
+let RED = Color3.fromRGB(226, 62, 44)
+
+fn turned(shows: number, from: number, to: number) -> number {
+    math.lerp(-ENDS, ENDS, math.clamp((shows - from) / (to - from), -0.02, 1.03))
+}
+
+-- A dial from `from` to `to`, whose needle stands at `shows`. The marks over `red_over` and those under `red_under` are
+-- red, and so is the needle there. `says` stands under the needle's middle, and `name` at the bottom.
+pub client fn dial(
+    name: string,
+    shows: number,
+    from: number,
+    to: number,
+    red_over: number = math.huge,
+    red_under: number = -math.huge,
+    says: string = "",
+    marks: int = 6,
+    size: number = 104,
+) -> Frame {
+    let is_red = |at: number| at > red_over or at < red_under
+
+    Frame(Name: name, Size: UDim2.fromOffset(size, size), BackgroundColor3: FACE, BackgroundTransparency: 0.25) {
+        UICorner(CornerRadius: UDim(0.5, 0))
+        UIStroke(Color: INK, Thickness: math.max(size / 70, 1), Transparency: 0.45)
+
+        for i in 0..marks * 2 {
+            let at = math.lerp(from, to, i / marks / 2)
+
+            Frame(Size: UDim2.fromScale(1, 1), BackgroundTransparency: 1, Rotation: turned(at, from, to)) {
+                Frame(
+                    AnchorPoint: Vector2(0.5, 0),
+                    Position: UDim2.fromScale(0.5, 0.05),
+                    Size: UDim2.fromScale(if i % 2 == 0 { 0.028 } else { 0.016 }, if i % 2 == 0 { 0.12 } else { 0.07 }),
+                    BorderSizePixel: 0,
+                    BackgroundColor3: if is_red(at) { RED } else { INK },
+                )
+            }
+        }
+
+        TextLabel(
+            Text: says,
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2.fromScale(0.5, 0.68),
+            Size: UDim2.fromScale(0.6, 0.2),
+            BackgroundTransparency: 1,
+            TextColor3: INK,
+            TextScaled: true,
+            Font: .BuilderSansBold,
+        )
+
+        TextLabel(
+            Text: name,
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2.fromScale(0.5, 0.86),
+            Size: UDim2.fromScale(0.56, 0.17),
+            BackgroundTransparency: 1,
+            TextColor3: INK,
+            TextTransparency: 0.25,
+            TextScaled: true,
+            Font: .BuilderSans,
+        )
+
+        Frame(Size: UDim2.fromScale(1, 1), BackgroundTransparency: 1, Rotation: turned(shows, from, to)) {
+            Frame(
+                AnchorPoint: Vector2(0.5, 1),
+                Position: UDim2.fromScale(0.5, 0.57),
+                Size: UDim2.fromScale(0.03, 0.46),
+                BorderSizePixel: 0,
+                BackgroundColor3: if is_red(shows) { RED } else { INK },
+            )
+        }
+
+        Frame(AnchorPoint: Vector2(0.5, 0.5), Position: UDim2.fromScale(0.5, 0.5), Size: UDim2.fromScale(0.11, 0.11), BackgroundColor3: INK) {
+            UICorner(CornerRadius: UDim(0.5, 0))
+        }
+    }
+}
+
+-- A lamp that is dark until something is wrong.
+pub client fn lamp(lit: bool, size: number = 26) -> Frame {
+    Frame(Name: "Lamp", Size: UDim2.fromOffset(size, size), BackgroundColor3: if lit { RED } else { Color3.fromRGB(58, 20, 16) }) {
+        UICorner(CornerRadius: UDim(0.5, 0))
+        UIStroke(Color: INK, Thickness: 1, Transparency: 0.45)
+
+        Frame(
+            Visible: lit,
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2.fromScale(0.5, 0.5),
+            Size: UDim2.fromScale(1.8, 1.8),
+            BackgroundColor3: RED,
+            BackgroundTransparency: 0.75,
+        ) {
+            UICorner(CornerRadius: UDim(0.5, 0))
+        }
+    }
+}

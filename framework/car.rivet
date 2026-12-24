@@ -6,7 +6,7 @@
 -- of. Where a car is and how fast it goes is in studs, or in what its ground counts in.
 
 use rivet.act.{RATE}
-use rivet.engine.{Between, Engine, EngineNow, Joined, Sheet, live, pull_at, sheet_of, turn}
+use rivet.engine.{Between, Engine, EngineNow, Joined, Sheet, live, pull_at, shaking, sheet_of, turn}
 
 -- A step is worked out in two halves, or a wheel at speed would jump over the bumps.
 let DT = 1 / RATE / 2
@@ -20,6 +20,7 @@ let BUMP = 5                 -- how much harder the last of a spring's travel is
 let LEADS = 0.12             -- how much less the leading axle holds, so that a slide straightens itself
 let SCRUBS = 0.55            -- of its grip, what a track holds sideways while it turns on the spot
 
+let FLAT = 0.16              -- of a wheel's height over the ground, what a flat tyre takes from it
 let RUBS = 0.45              -- of a hull against what it runs into
 let ROUNDS = 5               -- times that all touches of a step are gone through
 let SHOVES = 24              -- steps that a screen goes by what it gave a loose thing
@@ -164,6 +165,10 @@ pub struct CarMotion {
     steers: bool = true
     gone: [int] = []
 
+    -- The wheels whose tyre is flat, and whether the gearbox is stuck in the gear it is in.
+    flat: [int] = []
+    stuck: bool = false
+
     -- How fast the loose thing goes that it last ran into, and for how many steps its driver's screen goes by that: what
     -- the server gave the thing is seen there only a moment later.
     @sent(nearest: 1 / 16)
@@ -193,6 +198,14 @@ pub struct CarMotion {
         }
     }
 
+    -- It rolls on its rim: lower, harder to turn, and with less hold.
+    fn burst_tyre(self, wheel: int) {
+        if not self.flat.contains(wheel) {
+            self.flat.push(wheel)
+            self.still = 0
+        }
+    }
+
     -- Where a wheel is, from the middle of the car's weight and in metres: for the model that is drawn. `nil` when it is
     -- gone.
     fn wheel(self, chassis: Chassis, wheel: int) -> CFrame? {
@@ -209,6 +222,17 @@ pub struct CarMotion {
 
 fn mirrored(at: Vector3, wheel: int) -> Vector3 {
     if wheel % 2 == 1 { at } else { Vector3(-at.X, at.Y, at.Z) }
+}
+
+-- The engine of a car whose motor has one, for its dials and its sound.
+pub fn engine_in(chassis: Chassis) -> Engine? {
+    if let Geared(box) = chassis.motor { box.engine } else { nil }
+}
+
+-- How its engine shakes it at this moment, in metres and from the car's own place: for the body that is drawn, and the eye
+-- of whoever sits in it. `time` is in seconds.
+pub fn shakes(chassis: Chassis, motion: CarMotion, time: number) -> CFrame {
+    if let engine = engine_in(chassis) { shaking(engine, motion.engine, motion.revs, time) } else { CFrame() }
 }
 
 -- What is under and around it
@@ -308,7 +332,7 @@ pub fn runs_over(chassis: Chassis, motion: CarMotion, place: Vector3, metre: num
 
 -- Lets the wheels up and down as the ground is there, for a car that is drawn on a machine that doesn't step it.
 pub fn stand_on[G: CarGround](motion: CarMotion, chassis: Chassis, ground: G) {
-    let there = CarMotion(at: motion.at.Rotation + motion.at.Position / ground.metre(), steer: motion.steer, gone: motion.gone)
+    let there = CarMotion(at: motion.at.Rotation + motion.at.Position / ground.metre(), steer: motion.steer, gone: motion.gone, flat: motion.flat)
     motion.bent = feet_of(there, chassis, ground).map(|wheel| Vector3(0, 0, wheel.foot?.high ?? 0))
 }
 
@@ -579,11 +603,24 @@ fn feet_of[G: CarGround](motion: CarMotion, chassis: Chassis, ground: G) -> [Riv
             let wheel = found.len() + 1
             let hangs = motion.at * (mirrored(axle.at, side) - chassis.middle)
             let found_foot = if motion.gone.contains(wheel) { nil } else { ground.under(chassis, hangs, up, ahead) }
+
+            if motion.flat.len() > 0 and motion.flat.contains(wheel) {
+                run_flat(found_foot, chassis)
+            }
+
             found.push(RivetWheel(hangs: hangs, ahead: ahead, foot: found_foot, drives: axle.drives))
         }
     }
 
     found
+}
+
+fn run_flat(foot: Foot?, chassis: Chassis) {
+    let foot = foot ?? return
+    foot.high = math.max(foot.high - chassis.round * FLAT, 0)
+    foot.holds *= 0.65
+    foot.slides *= 0.65
+    foot.rolls += 0.06
 }
 
 -- How its tyres are bent once they hold it as it stands or drives now, against a slope and out of a bend: for a car that
@@ -772,6 +809,8 @@ fn geared(chassis: Chassis, box: Gearbox, sheet: Sheet, motion: CarMotion, hand:
 
     if motion.change > 0 {
         motion.change = math.max(motion.change - DT, 0)
+    } else if motion.stuck {
+        -- It keeps the gear it has.
     } else if let gear = hand {
         let gear = math.clamp(gear, -box.gears.len(), box.gears.len())
 
