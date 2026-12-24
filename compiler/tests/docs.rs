@@ -755,6 +755,26 @@ fn links(page: &Path, text: &str, wrong: &mut Vec<String>) {
     }
 }
 
+/// docs/today.md shows every form there is, so each part of language.md's Built
+/// has its place there.
+#[test]
+fn every_form_has_its_place_in_what_rivet_has_today() {
+    let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs");
+    let today = std::fs::read_to_string(docs.join("today.md")).unwrap();
+    let forms = std::fs::read_to_string(docs.join("../language.md")).unwrap();
+    let from = forms.find("\n## Built\n").unwrap();
+    let to = forms.find("\n## Planned\n").unwrap();
+    let missing: Vec<String> = headings(&forms[from..to])
+        .into_iter()
+        .filter(|h| h != "built" && !today.contains(&format!("(../language.md#{h})")))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "docs/today.md shows every form as a few lines of code: add an entry for each of these \
+         parts of language.md, and a link to it as (../language.md#name): {missing:?}"
+    );
+}
+
 /// The ids GitHub gives a page's headings, which the site gives them too:
 /// lower case, the marks gone, a space a `-`, and `-1` on a second of one.
 fn headings(text: &str) -> Vec<String> {

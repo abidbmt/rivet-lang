@@ -130,6 +130,13 @@ pre.code{white-space:pre-wrap;overflow-wrap:anywhere}pre.code div{padding-left:v
 .pair .snip-head{align-items:center;min-height:36px}.pair .snip-head span{font-weight:600}
 .pair .snip:first-child:not(.before) .snip-head span,.before+.snip .snip-head span{color:var(--accent)}.pair .snip:first-child:not(.before) pre.code,.before+.snip pre.code{border-color:var(--accent)}
 @media(max-width:1100px){.pair{grid-template-columns:minmax(0,1fr);gap:8px}.pair .snip:last-child pre.code{max-height:320px}}
+/* What Rivet has today: each form a card, two beside each other where there is room */
+.forms{columns:2;column-gap:28px;margin-top:18px}
+.forms section{break-inside:avoid;padding-bottom:22px}
+.forms h3{margin:0 0 2px;font-size:18px}.forms p{margin:0 0 6px;font-size:15px}.forms .snip{margin:0;position:relative}
+.forms .snip-head{min-height:0;margin:0}.forms .snip-head b{margin-bottom:4px}
+.forms .snip-head button{position:absolute;right:6px;bottom:6px;opacity:.85}
+@media(max-width:1100px){.forms{columns:1}}
 .snip-head{display:flex;justify-content:space-between;align-items:end;gap:10px;font-size:13px;color:var(--soft);margin-bottom:4px;min-height:22px}
 .snip-head b{color:var(--ink);font-family:"JetBrains Mono",monospace;font-weight:600}
 .snip-head button{font-size:13px;min-height:32px;padding:4px 10px}
@@ -490,7 +497,19 @@ $('o0').classList.toggle('on', level === '-O0'); $('o1').classList.toggle('on', 
 // further in, so none is cut off and none has to be scrolled sideways.
 function hl(text, lang) {
   const lines = text.replace(/\t/g, '    ').replace(/\n$/, '').split('\n');
-  return `<pre class="code cm-s-default">${lines.map(l => `<div style="--in:${l.match(/^ */)[0].length + 4}ch">${(LOOK[lang] ? paint(l, lang) : esc(l)) || ' '}</div>`).join('')}</pre>`;
+  // A Rivet string of several lines opens with """ at a line's end and closes with it on its own.
+  let open = false;
+  const look = l => {
+    if (!LOOK[lang]) return esc(l);
+    const at = lang === 'rivet' ? l.indexOf('"""') : -1;
+    if (!open && at < 0) return paint(l, lang);
+    const string = t => `<span class="cm-string">${esc(t)}</span>`;
+    if (!open) { open = true; return paint(l.slice(0, at), lang) + string(l.slice(at)); }
+    if (at < 0) return string(l);
+    open = false;
+    return string(l.slice(0, at + 3)) + paint(l.slice(at + 3), lang);
+  };
+  return `<pre class="code cm-s-default">${lines.map(l => `<div style="--in:${l.match(/^ */)[0].length + 4}ch">${look(l) || ' '}</div>`).join('')}</pre>`;
 }
 
 // A game's page: its key lines beside Luau, and its mistakes.
@@ -769,6 +788,7 @@ function showDoc(page, text) {
   $('docs-page').innerHTML = html
     + `<p class="source">Every sample on this page is compiled by <code>cargo test</code>, and what it prints is what Rivet prints today. <a href="${REPO}/blob/main/${page.path}" target="_blank" rel="noopener">This page in the repository</a>.</p>`
     + `<div class="pager">${prev ? `<a href="#${docId(prev.path)}"><small>Before</small><b>${esc(prev.title)}</b></a>` : ''}${next ? `<a class="next" href="#${docId(next.path)}"><small>Next</small><b>${esc(next.title)}</b></a>` : ''}</div>`;
+  if (page.path === 'docs/today.md') formCards($('docs-page'));
   for (const b of $('docs-page').querySelectorAll('[data-sample]')) b.onclick = () => {
     const s = samples[+b.dataset.sample];
     visit('playground');
@@ -779,6 +799,17 @@ function showDoc(page, text) {
   if (small()) $('docs-toc').open = false;
   // Only the compiler knows which of language.md's pieces are programs of their own.
   if (page.path === 'language.md' && !wasm) loadCompiler().then(() => { if (shownDoc === page) { const y = scrollY; showDoc(page, text); scrollTo(0, y); } }, () => {});
+}
+function formCards(doc) {
+  let forms = null, card = null;
+  for (const n of [...doc.children]) {
+    if (n.matches('h1,h2,.source,.pager')) { forms = card = null; continue; }
+    if (n.matches('h3')) {
+      if (!forms) { forms = document.createElement('div'); forms.className = 'forms'; n.before(forms); }
+      card = forms.appendChild(document.createElement('section'));
+    }
+    card?.append(n);
+  }
 }
 const small = () => matchMedia('(max-width:860px)').matches;
 
