@@ -585,6 +585,37 @@ test("who a player hits on the screen is who the server says they hit") {
     }
 }
 
+-- The screen flies a bullet from the frame it leaves in, so a step later on the server would meet people elsewhere.
+test("a bullet flies in the step it is fired in, on the server as on the screen") {
+    let ana = await join("Ana")
+    await task.wait(2)
+    let man = arena.of(ana)[1]
+    let bot = dummy(-9, 14)
+    bot.kept().health = 1000000
+
+    -- Eight metres apart: a bullet flies farther than that in one step.
+    man.near.body.at = bot.near.body.at + metres(0, 0, 8)
+    let shot_at: [int] = []
+    let struck_at: [int] = []
+
+    arena.overheard.push(|_, what| {
+        match what {
+            Shot(of, _, _, _) if of == man.id => shot_at.push(arena.at.tick)
+            Struck => struck_at.push(arena.at.tick)
+            _ => {}
+        }
+    })
+
+    shoot_at(ana, bot.id, 3, true)
+    await task.wait(4)
+    expect(shot_at.len() == 3)
+    print("fired at {shot_at}, struck at {struck_at}")
+
+    for (i, tick) in shot_at.enumerate() {
+        expect(struck_at[i] == tick)
+    }
+}
+
 test("a stone wall stops a bullet, and a hedge lets it through") {
     let wall = field.struck(metres(0, 0.8, 12), metres(0, 0.8, 8))
     expect(wall?.stuff == .Stone)
