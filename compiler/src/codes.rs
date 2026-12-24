@@ -171,6 +171,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`turn` is how fine a CFrame's turn is sent*",
             "the other side fills in `*` with its default*",
             "`*` is never sent*",
+            "`*` can't be sent: *",
         ],
     ),
     ("files", &["Roblox's `OnInvoke`*"]),

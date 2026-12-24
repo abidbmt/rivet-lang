@@ -9,17 +9,24 @@
 pub struct Sending[T] {
     -- Writes a value at a place, and gives the place after it.
     write: fn(int, T, T?) -> int
+
     -- Reads what `write` wrote, given the same `since`. What isn't such bytes is an error.
     read: fn(buffer, int, T?) -> (T, int)
+
     -- Whether two values would arrive as different ones.
     differs: fn(T, T) -> bool
+
     -- Whether a value worked out here may be the one the other side told: each number within four
     -- steps of it, as `@sent` says how fine they are.
     agrees: fn(T, T) -> bool
+
     -- A copy as the other side would have it: what is never sent has its default.
     copy: fn(T) -> T
-    -- A copy of what was told, with what is never sent as it is in this side's own value.
+
+    -- A copy of what was told, the first, with what no message says from this side's own value, the
+    -- second: what is never sent, and what a message rounded away of a number both have.
     filled: fn(T, T) -> T
+
     -- A buffer of the bytes written so far, up to a place.
     taken: fn(int) -> buffer
 }

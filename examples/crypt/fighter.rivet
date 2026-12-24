@@ -35,6 +35,7 @@ pub struct Near {
 
     @sent(nearest: 0.1)
     health: number = 100
+
     doing: Doing = .Ready
     since: Since = Since()
 

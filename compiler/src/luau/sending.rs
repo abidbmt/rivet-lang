@@ -25,6 +25,13 @@ use super::{Writer, field_access, is_luau_name};
 use crate::typed::EnumId;
 use crate::types::TypeId;
 
+/// A struct's fields, or a case's values: how each is read, and its shape.
+type Fields = Vec<(String, Shape)>;
+
+/// What a function does for a case that holds values, by its place, its name
+/// and its values.
+type EachCase<'e, G> = dyn FnMut(&mut G, usize, &str, &[(String, Shape)]) + 'e;
+
 /// Writes the functions of each shape once, those of what it holds first.
 struct Gen<'w, 'a> {
     w: &'w Writer<'a>,
@@ -116,12 +123,12 @@ impl Gen<'_, '_> {
     }
 
     /// A struct's fields, or a case's values, as `made(value)` reads each.
-    fn fields(&self, ty: TypeId) -> Vec<(String, Shape)> {
+    fn fields(&self, ty: TypeId) -> Fields {
         let fields = self.shapes().each_field(ty).into_iter();
         fields.map(|(n, s)| (field_access(&n), s)).collect()
     }
 
-    fn cases(&self, ty: TypeId) -> Vec<(String, Vec<(String, Shape)>)> {
+    fn cases(&self, ty: TypeId) -> Vec<(String, Fields)> {
         let e = self.shapes().enum_of(ty);
         let names = self.w.p.enums[e as usize].cases.iter();
         names
@@ -481,7 +488,11 @@ impl Gen<'_, '_> {
             return masks;
         }
         let zeros = vec!["0"; masks.len()];
-        self.line(&format!("local {} = {}", masks.join(", "), zeros.join(", ")));
+        self.line(&format!(
+            "local {} = {}",
+            masks.join(", "),
+            zeros.join(", ")
+        ));
         let rest = fields.iter().map(|(_, s)| self.most(s)).sum();
         for (i, (f, s)) in fields.iter().enumerate() {
             let (x, y) = (format!("{a}{f}"), format!("{b}{f}"));
@@ -541,7 +552,11 @@ impl Gen<'_, '_> {
         let reads: Vec<String> = (0..masks)
             .map(|i| format!("buffer.readu8(b, at + {i})"))
             .collect();
-        self.line(&format!("local {} = {}", names.join(", "), reads.join(", ")));
+        self.line(&format!(
+            "local {} = {}",
+            names.join(", "),
+            reads.join(", ")
+        ));
         self.line(&format!("at += {masks}"));
         for (i, (f, s)) in fields.iter().enumerate() {
             let head = format!("if bit32.btest({}, {}) then", names[i / 8], bit(i));
@@ -589,7 +604,12 @@ impl Gen<'_, '_> {
 
     fn a_struct(&mut self, s: &Shape, ty: TypeId) {
         let fields = self.fields(ty);
-        let names: Vec<String> = self.shapes().each_field(ty).into_iter().map(|f| f.0).collect();
+        let names: Vec<String> = self
+            .shapes()
+            .each_field(ty)
+            .into_iter()
+            .map(|f| f.0)
+            .collect();
         let zeros: Vec<String> = names
             .iter()
             .zip(&fields)
@@ -635,9 +655,12 @@ impl Gen<'_, '_> {
             }
             g.line(&format!("at += {masks}"));
             let names = g.write_changed(&fields, "v", "s");
-            g.block(&format!("if {} == 0 and not must then", names.join(" + ")), |g| {
-                g.line("return p");
-            });
+            g.block(
+                &format!("if {} == 0 and not must then", names.join(" + ")),
+                |g| {
+                    g.line("return p");
+                },
+            );
             g.write_masks(&names, "p");
             g.line("return at");
         });
@@ -694,21 +717,22 @@ impl Gen<'_, '_> {
             .collect();
         self.zeros(s, &format!("{{{}}}", zeros.join(", ")));
         let zero = self.call("zero", s);
-        let holding: Vec<(usize, &(String, Vec<(String, Shape)>))> = cases
+        let holding: Vec<(usize, &(String, Fields))> = cases
             .iter()
             .enumerate()
             .filter(|(_, (_, values))| !values.is_empty())
             .collect();
-        let chain = |g: &mut Self, test: &dyn Fn(usize, &str) -> String, each: &mut dyn FnMut(&mut Self, usize, &str, &[(String, Shape)])| {
-            for (k, (i, (name, values))) in holding.iter().enumerate() {
-                let word = if k == 0 { "if" } else { "elseif" };
-                g.line(&format!("{word} {} then", test(*i, name)));
-                g.depth += 1;
-                each(g, *i, name, values);
-                g.depth -= 1;
-            }
-            g.line("end");
-        };
+        let chain =
+            |g: &mut Self, test: &dyn Fn(usize, &str) -> String, each: &mut EachCase<'_, Self>| {
+                for (k, (i, (name, values))) in holding.iter().enumerate() {
+                    let word = if k == 0 { "if" } else { "elseif" };
+                    g.line(&format!("{word} {} then", test(*i, name)));
+                    g.depth += 1;
+                    each(g, *i, name, values);
+                    g.depth -= 1;
+                }
+                g.line("end");
+            };
         let named = |_: usize, name: &str| format!("c == \"{name}\"");
 
         self.function("copy", s, "a", |g| {
@@ -723,12 +747,16 @@ impl Gen<'_, '_> {
         self.function("filled", s, "a, mine", |g| {
             g.line("local c = a[1]");
             let copy = g.call("copy", s);
-            g.block("if c ~= mine[1] then", |g| g.line(&format!("return {copy}(a)")));
+            g.block("if c ~= mine[1] then", |g| {
+                g.line(&format!("return {copy}(a)"))
+            });
             chain(g, &named, &mut |g, _, name, values| {
                 let mut parts = vec![format!("\"{name}\"")];
-                parts.extend(values.iter().map(|(f, t)| {
-                    g.filled(&format!("a{f}"), &format!("mine{f}"), t)
-                }));
+                parts.extend(
+                    values
+                        .iter()
+                        .map(|(f, t)| g.filled(&format!("a{f}"), &format!("mine{f}"), t)),
+                );
                 g.line(&format!("return {{{}}}", parts.join(", ")));
             });
             g.line("return a");
@@ -741,7 +769,8 @@ impl Gen<'_, '_> {
                     g.line(&format!("return {}", !agrees));
                 });
                 chain(g, &named, &mut |g, _, _, values| {
-                    let of = |(f, t): &(String, Shape)| (format!("a{f}"), format!("b{f}"), t.clone());
+                    let of =
+                        |(f, t): &(String, Shape)| (format!("a{f}"), format!("b{f}"), t.clone());
                     let fields: Vec<_> = values.iter().map(of).collect();
                     Comparing { g, agrees }.compare(&fields);
                 });
@@ -838,7 +867,9 @@ impl Gen<'_, '_> {
         }
         self.compared(s, |c| {
             let (agrees, g) = (c.agrees, &mut *c.g);
-            g.block("if #a ~= #b then", |g| g.line(&format!("return {}", !agrees)));
+            g.block("if #a ~= #b then", |g| {
+                g.line(&format!("return {}", !agrees))
+            });
             g.block("for i = 1, #a do", |g| {
                 g.line("local x, y = a[i], b[i]");
                 let test = Comparing { g, agrees }.unlike("x", "y", t);

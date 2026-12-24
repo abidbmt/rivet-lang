@@ -244,7 +244,11 @@ pub enum ThingKind {
 pub struct RivetHands {
     held: [int] = []
     flags: [bool] = []
+
+    @sent(nearest: 1 / 1024)
     numbers: [number] = []
+
+    @sent(nearest: 1 / 1024)
     vectors: [Vector3] = []
 }
 

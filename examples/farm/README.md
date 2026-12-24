@@ -27,7 +27,6 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [loading.rivet](loading.rivet) | Black, until the soldiers and the gun have their pictures |
 | [told.rivet](told.rivet) | The one line of words on the screen |
 | [arena.rivet](arena.rivet) | The soldiers on the server and on each screen |
-| [wire.rivet](wire.rivet) | A soldier as the server sends it, in few bytes |
 | [keys.rivet](keys.rivet) | The controls |
 | [view.rivet](view.rivet) | The camera at the soldier's eye, and what the hands ask for |
 | [others.rivet](others.rivet), [far.rivet](far.rivet) | The other soldiers on the screen, worked out less often when they are far |

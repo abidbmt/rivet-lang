@@ -41,6 +41,7 @@ pub struct RivetMoves {
 
     @sent(nearest: 1 / 64)
     turns: [Vector3] = []
+
     put: int = 0
     more: bool = false
 }

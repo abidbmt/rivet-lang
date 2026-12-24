@@ -14,16 +14,20 @@ enum Doing {
 struct Wheel {
     @sent(nearest: 1 / 64)
     turn: number
+
     grips: bool
 }
 
 struct Car {
     @sent(nearest: 1 / 256)
     at: Vector3
+
     @sent(nearest: 1 / 64, turn: 1 / 1000)
     frame: CFrame
+
     @sent(nearest: 0.01)
     aim: Vector2 = Vector2(0, 0)
+
     exact: number = 0
     way: Way = .Left
     doing: Doing = .Idle
@@ -35,6 +39,7 @@ struct Car {
     front: Wheel = Wheel(turn: 0, grips: true)
     spare: Wheel? = nil
     tint: Color3 = Color3(1, 0, 0)
+
     @sent(never)
     seen: [string] = []
 }
@@ -143,12 +148,12 @@ test("a number is rounded once, and stays there") {
     expect(kept.at == whole.at)
 }
 
-test("what this side worked out agrees within a step") {
+test("what this side worked out agrees within four steps") {
     var mine = start()
     var told = start()
-    mine.at = Vector3(10.5 + 1 / 300, 3, -200.25)
+    mine.at = Vector3(10.5 + 3 / 256, 3, -200.25)
     expect(car.agrees(mine, told))
-    mine.at = Vector3(10.5 + 1 / 200, 3, -200.25)
+    mine.at = Vector3(10.5 + 5 / 256, 3, -200.25)
     expect(not car.agrees(mine, told))
 
     mine = start()
@@ -165,6 +170,24 @@ test("what this side worked out agrees within a step") {
     expect(car.agrees(mine, told) and not car.differs(mine, told))
     mine.doing = .Running(1)
     expect(not car.agrees(mine, told))
+}
+
+test("what a message rounded away, or left out, stays as this side had it") {
+    let mine = start()
+    let told = start()
+    mine.seen = ["only here"]
+    mine.at = Vector3(10.5 + 1 / 300, 3, -200.25)
+    mine.exact = 5
+    let filled = car.filled(told, mine)
+    expect(filled.seen.len() == 1)
+    expect(filled.at == mine.at)
+    expect(filled.exact == told.exact)
+
+    -- Further off, what was told holds.
+    mine.at = Vector3(10.5 + 1 / 100, 3, -200.25)
+    expect(car.filled(told, mine).at == told.at)
+    mine.doing = .Running(1)
+    expect(car.filled(told, mine).doing == .Idle)
 }
 
 test("a struct that holds one is given it for its type") {

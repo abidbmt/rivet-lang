@@ -25,8 +25,8 @@ mod entities;
 pub mod exports;
 mod hides;
 pub mod limits;
-mod top;
 mod sending;
+mod top;
 pub(crate) mod wire;
 
 pub use crate::typed::Side;

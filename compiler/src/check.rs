@@ -17868,8 +17868,11 @@ impl<'a> Checker<'a> {
         }
         if let Some((what, why)) = self.not_written(of, self.name_of(of), &mut Vec::new()) {
             self.diags.push(
-                Diagnostic::new(span, format!("{} can't be sent: {what} {why}", self.name_of(of)))
-                    .help("send what it holds, or leave the field out with `@sent(never)`"),
+                Diagnostic::new(
+                    span,
+                    format!("`{}` can't be sent: {what} {why}", self.name_of(of)),
+                )
+                .help("send what it holds, or leave the field out with `@sent(never)`"),
             );
             return self.err_expr(span);
         }
@@ -17910,9 +17913,7 @@ impl<'a> Checker<'a> {
             Ty::Struct(s, _) if self.p.structs[s as usize].value => {
                 no("is a `value struct`, each made once on its own side")
             }
-            Ty::Struct(..) | Ty::OwnEnum(..) if self.p.holds_itself(ty, seen) => {
-                no("holds itself")
-            }
+            Ty::Struct(..) | Ty::OwnEnum(..) if self.p.holds_itself(ty, seen) => no("holds itself"),
             Ty::Struct(s, _) => {
                 let def = &self.p.structs[s as usize];
                 if def.saved || def.per_player || def.children.is_some() || def.tag.is_some() {
@@ -17936,7 +17937,11 @@ impl<'a> Checker<'a> {
                 let def = &self.p.enums[e as usize];
                 let cases = def.cases.iter();
                 let names: Vec<String> = cases
-                    .flat_map(|c| c.fields.iter().map(|_| format!("`{}.{}`", def.name, c.name)))
+                    .flat_map(|c| {
+                        c.fields
+                            .iter()
+                            .map(|_| format!("`{}.{}`", def.name, c.name))
+                    })
                     .collect();
                 seen.push(ty);
                 let held = self.p.held(ty);

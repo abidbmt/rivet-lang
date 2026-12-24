@@ -19,7 +19,7 @@ end)
 ## A whole game
 
 ```rivet
-use rivet.act.{host, screen_of, Nothing, Packet, Rules, Thing, RATE}
+use rivet.act.{host, screen_of, Nothing, Rules, Thing, RATE}
 use rivet.witness.{scene_of, witness_of, ScenePiece}
 
 pub struct Near {
@@ -52,20 +52,11 @@ client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
 -- What of the last minutes is on this player's machine.
 client let scene = scene_of(rules)
 
-client remote fn show(packet: Packet[Near, Nothing, Sound]) {
-    screen.hear(packet)
-}
-
-@latest
-client remote fn show_newest(packet: Packet[Near, Nothing, Sound]) {
-    screen.hear_newest(packet)
-}
-
 client remote fn show_again(piece: ScenePiece[Near, Sound]) {
     scene.hear(piece)
 }
 
-let arena = host(rules, |player, packet| show(player, packet), |player, packet| show_newest(player, packet))
+let arena = host(rules)
 
 -- The one line that keeps the last five minutes.
 let witness = witness_of(arena, |player, piece| show_again(player, piece))

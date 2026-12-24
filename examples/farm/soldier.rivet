@@ -55,6 +55,7 @@ pub struct Near {
     -- 0 to 1: how shaken the arms are, by a hit or a bullet that passed.
     @sent(nearest: 0.01)
     shaken: number = 0
+
     side: Side = .South
     doing: Doing = .Walking
     since: Since = Since()
@@ -127,6 +128,7 @@ pub struct Own {
     -- 0 rested to 1 spent.
     @sent(nearest: 0.01)
     tired: number = 0
+
     hold: Hold = Hold()
 
     -- Every round in the gun, the one in the chamber too, and in each spare magazine.
