@@ -5,47 +5,35 @@ Every change to how Rivet code looks, newest first: what was written before, wha
 
 ## 24 December 2026
 
-### `rivet.act` sends by itself
+### The game's own words for a player sent away over their save
 
-Each game wrote the remotes between its `host` and its `screen`, and most of them packed what went through. Now `host(rules)` is all: each player is told only what changed since what their machine holds, as fine as `@sent` says at the field. The farm's players get 7.3 KB a second instead of 26.4. `close` and `close_own` go too: a guess was near enough within four steps of `nearest`. And one `rules` serves both sides. [What is sent](../framework/act.md#what-is-sent)
+A player whose save couldn't be kept on a server was let go with Rivet's words, in English, whatever language they read. Now they read Rivet's words in 18 languages, and a game says it in its own with a `text` block of three lines. [What a player reads](guides/saving.md#what-a-player-reads-when-they-are-sent-away)
 
-```rivet,before
-client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
-
-client remote fn show(packet: Packet[NearSent, Nothing, Nothing]) {
-    screen.hear(repacked(packet, near_heard, |own| own))
+```luau,before
+local AWAY = {
+	en = "Your garden is still open on another server. Come back in a few minutes!",
+	es = "Tu jardín sigue abierto en otro servidor. ¡Vuelve en unos minutos!",
 }
 
-@latest
-client remote fn show_newest(packet: Packet[NearSent, Nothing, Nothing]) {
-    screen.hear_newest(repacked(packet, near_heard, |own| own))
-}
-
-let sleds = host(
-    rules,
-    |player, packet| show(player, repacked(packet, near_sent, |own| own)),
-    |player, packet| show_newest(player, repacked(packet, near_sent, |own| own)),
-)
+player:Kick(AWAY[string.sub(player.LocaleId, 1, 2)] or AWAY.en)
 ```
 
 ```rivet,new
-use rivet.act.{host, screen_of, Nothing, Rules, Step, Thing}
-
-struct Near {
-    @sent(nearest: 1 / 256)
-    at: Vector3 = Vector3(0, 0, 0)
+saved struct Garden {
+    coins: int = 0
 }
 
-type Sled = Thing[Near, Nothing, Nothing, Nothing]
-
-fn step(sled: Sled, _: Step[Near, Nothing, Nothing, Nothing, Nothing]) {
-    sled.near.at += Vector3(0, 0, -1)
+text SentAway in English {
+    Elsewhere => "Your garden is still open on another server. Come back in a few minutes!"
+    OldServer => "We've just updated, and this server hasn't. Join again!"
+    Unreachable => "Your garden is safe, but Roblox can't open it now. Come back in a few minutes!"
 }
 
-let rules = Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Nothing(), step: step)
-
-client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
-let sleds = host(rules)
+text SentAway in Spanish {
+    Elsewhere => "Tu jardín sigue abierto en otro servidor. ¡Vuelve en unos minutos!"
+    OldServer => "Acabamos de actualizar, y este servidor no. ¡Vuelve a entrar!"
+    Unreachable => "Tu jardín está a salvo, pero Roblox no puede abrirlo ahora. ¡Vuelve en unos minutos!"
+}
 ```
 
 ### `test fn`: a check that several tests share
@@ -219,6 +207,49 @@ fn ends(car: Part) -> number {
     let (front, back) = car.CFrame.PointToWorldSpace(Vector3(0, 0, -6), Vector3(0, 0, 6))
     front.Y - back.Y
 }
+```
+
+### `rivet.act` sends by itself
+
+Each game wrote the remotes between its `host` and its `screen`, and most of them packed what went through. Now `host(rules)` is all: each player is told only what changed since what their machine holds, as fine as `@sent` says at the field. The farm's players get 7.3 KB a second instead of 26.4. `close` and `close_own` go too: a guess was near enough within four steps of `nearest`. And one `rules` serves both sides. [What is sent](../framework/act.md#what-is-sent)
+
+```rivet,before
+client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
+
+client remote fn show(packet: Packet[NearSent, Nothing, Nothing]) {
+    screen.hear(repacked(packet, near_heard, |own| own))
+}
+
+@latest
+client remote fn show_newest(packet: Packet[NearSent, Nothing, Nothing]) {
+    screen.hear_newest(repacked(packet, near_heard, |own| own))
+}
+
+let sleds = host(
+    rules,
+    |player, packet| show(player, repacked(packet, near_sent, |own| own)),
+    |player, packet| show_newest(player, repacked(packet, near_sent, |own| own)),
+)
+```
+
+```rivet,new
+use rivet.act.{host, screen_of, Nothing, Rules, Step, Thing}
+
+struct Near {
+    @sent(nearest: 1 / 256)
+    at: Vector3 = Vector3(0, 0, 0)
+}
+
+type Sled = Thing[Near, Nothing, Nothing, Nothing]
+
+fn step(sled: Sled, _: Step[Near, Nothing, Nothing, Nothing, Nothing]) {
+    sled.near.at += Vector3(0, 0, -1)
+}
+
+let rules = Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Nothing(), step: step)
+
+client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
+let sleds = host(rules)
 ```
 
 ### A field says how fine it is sent

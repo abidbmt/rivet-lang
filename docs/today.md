@@ -1035,6 +1035,22 @@ fn heal(user: int) {
 }
 ```
 
+### What a player reads when they are sent away
+
+The game's own words for a player whose save can't be kept on this server. Rivet has its own in 18 languages. [What a player reads](guides/saving.md#what-a-player-reads-when-they-are-sent-away)
+
+```rivet,new
+saved struct Garden {
+    coins: int = 0
+}
+
+text SentAway in English {
+    Elsewhere => "Your garden is still open on another server. Come back in a few minutes!"
+    OldServer => "We've just updated, and this server hasn't. Join again!"
+    Unreachable => "Your garden is safe, but Roblox can't open it now. Come back in a few minutes!"
+}
+```
+
 ### `@leaderboard`
 
 A column that follows the field. [The leaderboard](guides/players.md#the-leaderboard)

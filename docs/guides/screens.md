@@ -551,7 +551,7 @@ A `let` anywhere else keeps the value it was given, and so does a `Moment`: `let
 
 ## Seeing a screen without playing
 
-A `story` shows one screen on its own, with the values it reads made up: `rivet story` prints it, an Instance a line, and `rivet test` shows each once, so a screen that stops fails.
+A `story` shows one screen on its own, with the values it reads made up. `rivet story` prints it, an Instance a line, and says what is wrong with it on a phone held either way, a tablet, a computer and a TV. `rivet story my-game --pictures shots` draws it on each. `rivet test` shows each once, so a screen that stops, or is cut off somewhere, fails.
 
 ```rivet
 story("a card titled Pages") {
@@ -561,11 +561,17 @@ story("a card titled Pages") {
 
 ```text
 $ rivet story my-game
-a card titled Pages
+FAIL  a card titled Pages
   ScreenGui  "Story"
     Frame  size {0, 200}, {0, 100}
       UIListLayout
       TextLabel  text "Pages"  size {0, 0}, {0, 0}
+
+  wrong  every device: "Pages" is cut off by the screen's left edge: 16 of its 31 pixels
+  wrong  every device: "Pages" runs out of its box: it is 31 wide, and the box 0
+  wrong  every device with the largest text and longer words: "Paagees" is under Roblox's own buttons, in the corner
+  small  every device: "Pages" is 8 high, too small to read there
+
 ```
 
 ## A screen for each device

@@ -96,6 +96,8 @@ MISTAKES = [
     ('the own part of who gets it back is lost','            track.own = own\n',''),
     ('given on twice in one step, once is told','math.max(self.at.tick, thing.led + 1)','self.at.tick'),
     ('cars are drawn later than told','        if self.view > self.server_now.at + 2 {','        if false {'),
+    ('what the server did before her side comes twice','loose: true, claimed: true','loose: tick > self.at.tick, claimed: true'),
+    ('taken back, and never there again','            if told.undone {\n                self.play(what)\n            }\n',''),
     ('a press waits for its step','        if due == 0 and self.left >= 0 and self.has_new_press() {','        if false {'),
     ('a step more for each press','            due = 1\n            self.left -= 1\n','            due = 1\n'),
     ('an early step is a jump','                    here = from\n','                    here = here\n'),
