@@ -401,7 +401,7 @@ To test who stands where, use `part.entered` and `part.players()` ([areas](areas
 
 ## Every save, and in CI
 
-`rivet dev` runs the tests each time a file is saved. In CI, run `rivet check`, which fails on any error or warning, then `rivet test`, which fails on any failed test.
+`rivet dev` runs the tests each time a file is saved, and begins again when you save before they are done. In CI, run `rivet check`, which fails on any error or warning, then `rivet test`, which fails on any failed test.
 
 Some checks need two servers, or a real Roblox client, which a test can't have. The repository's own are in `tests/roblox/`, run with `python3 tests/roblox/run.py <name>`.
 

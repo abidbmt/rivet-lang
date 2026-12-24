@@ -15,6 +15,14 @@
 //!                                 that build, or 204 when none came
 //! POST /synced                    what the plugin did with build G, which
 //!                                 `rivet dev` prints
+//! GET  /numbers?after=S&have=L    waits up to 15 s for the game's numbers to
+//!                                 change after S (`tune.rs`): each one's
+//!                                 value, what a slider needs of each when
+//!                                 the list changed after L, and which of the
+//!                                 two sets is played
+//! POST /number                    the panel turned a number
+//! POST /compare                   play the other set, or keep only this one
+//! POST /restart                   the panel's button: the match starts again
 //! POST /play                      `rivet play` or the editor asks for a
 //!                                 playtest: the next `/sync` answer carries
 //!                                 `play`, which one place takes
@@ -24,6 +32,11 @@
 //! GET  /output?after=N            waits up to 15 s for the lines `rivet dev`
 //!                                 printed after its Nth: `{"next":…,"lines":[…]}`
 //! ```
+//!
+//! A running playtest asks `/sync` with `playtest` and `starts`, the count it
+//! last started at: a build that rose it comes with its model and the reason
+//! (`why`), and any other with what it changed (`said`), while the numbers
+//! themselves come from `/numbers`.
 //!
 //! A build is JSON: its `version` (every build, good or not), `good` (the last
 //! build that compiled), `owns` (where each instance Rivet owns sits in a
@@ -45,9 +58,13 @@ use crate::archive;
 use crate::json::{Json, obj};
 use crate::place::{Dom, Instance, Value};
 use crate::project::{self, Layout};
+use crate::tune::{Build, Tune};
 
 /// The plugin, as Studio runs it.
 pub const PLUGIN_SOURCE: &str = include_str!("sync/plugin.luau");
+
+/// Its panel with the game's numbers, a module inside it.
+pub const PANEL_SOURCE: &str = include_str!("sync/panel.luau");
 
 /// What the plugin and `rivet dev` speak; the plugin's `PROTOCOL` is the same.
 pub const PROTOCOL: u32 = 1;
@@ -89,6 +106,10 @@ pub struct Model {
     /// two folders (`OWNS`), then each instance the game keeps in `place/`.
     pub owns: Vec<Vec<String>>,
     pub whole: Vec<(String, String)>,
+    /// Stands for everything in Rivet's two folders but the game's own code,
+    /// and for what the game keeps in `place/`.
+    pub rest: String,
+    pub kept: String,
 }
 
 /// The hash the plugin compares to know a whole instance changed.
@@ -137,6 +158,26 @@ pub fn model(layout: &Layout) -> Result<Model, String> {
             Some(second),
         );
     }
+    let rest = {
+        let folders: Vec<usize> = (1..=OWNS.len())
+            .filter_map(|i| dom.child(None, &i.to_string()))
+            .collect();
+        let code: Vec<(usize, Value)> = folders
+            .iter()
+            .flat_map(|&f| dom.instances[f].children.clone())
+            .flat_map(|rivet| dom.instances[rivet].children.clone())
+            .filter(|&i| matches!(dom.instances[i].name().as_str(), "main" | "client"))
+            .filter_map(|i| Some((i, dom.instances[i].get("Source")?.clone())))
+            .collect();
+        for (i, _) in &code {
+            dom.instances[*i].set("Source", Value::String(Vec::new()));
+        }
+        let hash = archive::blake3(&dom.write()?);
+        for (i, source) in code {
+            dom.instances[i].set("Source", source);
+        }
+        archive::hex(&hash[..16])
+    };
     let mut whole = Vec::new();
     for (i, path) in OWNS.iter().enumerate() {
         let Some(wrapper) = dom.child(None, &(i + 1).to_string()) else {
@@ -151,6 +192,7 @@ pub fn model(layout: &Layout) -> Result<Model, String> {
         .map(|p| p.iter().map(|n| n.to_string()).collect())
         .collect();
     let api = crate::roblox::base_for(true);
+    let mut kept = String::new();
     for k in &layout.kept {
         // A service's settings and an instance only Roblox makes go into the
         // place `rivet place` writes; Studio can't make a second of either.
@@ -161,12 +203,16 @@ pub fn model(layout: &Layout) -> Result<Model, String> {
         owns.push(k.path.clone());
         let wrapper = dom.add(Instance::new("Folder", &owns.len().to_string()), None);
         dom.graft(&k.dom, k.dom.roots[0], Some(wrapper));
-        whole.push((k.key(), kept_hash(k)?));
+        let hash = kept_hash(k)?;
+        kept.push_str(&hash);
+        whole.push((k.key(), hash));
     }
     Ok(Model {
         bytes: dom.write()?,
         owns,
         whole,
+        rest,
+        kept,
     })
 }
 
@@ -242,6 +288,8 @@ struct State {
     played: usize,
     /// Every line `rivet dev` printed for Studio, for `GET /output`.
     said: Vec<String>,
+    /// The game's numbers, as the match has them.
+    tune: Tune,
 }
 
 struct Shared {
@@ -282,14 +330,19 @@ impl Server {
         dir: &Path,
         say: impl Fn(String) + Send + Sync + 'static,
     ) -> Result<Server, String> {
+        let files = project::game_of(dir).map_or(dir.to_path_buf(), |g| g.root);
+        let build = dir.join("build");
         let shared = Arc::new(Shared {
-            state: Mutex::new(State::default()),
+            state: Mutex::new(State {
+                tune: Tune::new(&files, &build),
+                ..State::default()
+            }),
             changed: Condvar::new(),
             game: game.to_string(),
             dir: shown(dir),
             root: dir.to_path_buf(),
             say: Box::new(say),
-            build: dir.join("build"),
+            build,
         });
         for port in PORTS {
             let Ok(listener) = TcpListener::bind(("127.0.0.1", port)) else {
@@ -302,6 +355,8 @@ impl Server {
                     std::thread::spawn(move || serve(stream, &s));
                 }
             });
+            let s = shared.clone();
+            std::thread::spawn(move || write_numbers(&s));
             return Ok(Server { shared, port });
         }
         Err(format!(
@@ -311,9 +366,10 @@ impl Server {
         ))
     }
 
-    /// A build that compiled: the plugin gets it at once.
-    pub fn built(&self, layout: &Layout, authority: bool) -> Result<(), String> {
-        let model = model(layout)?;
+    /// A build that compiled: the plugin gets it at once. Gives whether it
+    /// brings only what the panel turned, which the match has already.
+    pub fn built(&self, built: &project::Built, authority: bool) -> Result<bool, String> {
+        let model = model(&built.layout)?;
         let mut state = self.shared.state.lock().unwrap();
         state.version += 1;
         state.good = state.version;
@@ -324,8 +380,17 @@ impl Server {
         }));
         state.error = None;
         state.authority = authority;
+        let starts = state.tune.starts;
+        state.tune.built(Build {
+            file: &built.file,
+            numbers: &built.numbers,
+            code: &built.code,
+            rest: &format!("{} {authority}", model.rest),
+            kept: &model.kept,
+        });
+        let quiet = state.good > 1 && state.tune.starts == starts && state.tune.said.is_empty();
         self.shared.changed.notify_all();
-        Ok(())
+        Ok(quiet)
     }
 
     /// Asks the place for a playtest, which it starts once it has the
@@ -348,6 +413,33 @@ impl Server {
         state.version += 1;
         state.error = Some(error.to_string());
         self.shared.changed.notify_all();
+    }
+}
+
+/// Writes what the panel turned into the game's files, once it has been still
+/// for a moment.
+fn write_numbers(shared: &Shared) {
+    let mut state = shared.state.lock().unwrap();
+    loop {
+        state = match state.tune.waits() {
+            None => shared.changed.wait(state).unwrap(),
+            Some(left) if !left.is_zero() => shared.changed.wait_timeout(state, left).unwrap().0,
+            Some(_) => {
+                let said = state.tune.write();
+                if said.is_empty() {
+                    // Its file changed since the build: the next one knows
+                    // where the number is now.
+                    let wait = Duration::from_millis(500);
+                    shared.changed.wait_timeout(state, wait).unwrap().0
+                } else {
+                    drop(state);
+                    for line in said {
+                        shared.tell(line);
+                    }
+                    shared.state.lock().unwrap()
+                }
+            }
+        };
     }
 }
 
@@ -487,13 +579,17 @@ fn serve(mut stream: TcpStream, shared: &Shared) {
 fn answer(shared: &Shared, request: &Request) -> (u16, String) {
     match (request.method.as_str(), request.path.as_str()) {
         ("GET", "/rivet") => {
-            let version = shared.state.lock().unwrap().version;
+            let (version, starts) = {
+                let state = shared.state.lock().unwrap();
+                (state.version, state.tune.starts)
+            };
             let info = obj![
                 ("rivet", 1u32),
                 ("protocol", PROTOCOL),
                 ("game", shared.game.as_str()),
                 ("dir", shared.dir.as_str()),
                 ("version", version),
+                ("starts", starts),
             ];
             (200, info.write())
         }
@@ -504,7 +600,7 @@ fn answer(shared: &Shared, request: &Request) -> (u16, String) {
                     .and_then(|v| v.parse::<usize>().ok())
                     .unwrap_or(0)
             };
-            let (after, good) = (number("after"), number("good"));
+            let (after, mut good) = (number("after"), number("good"));
             let place = request.query("place").unwrap_or("a place").to_string();
             let mut state = shared.state.lock().unwrap();
             if !state.places.contains(&place) {
@@ -529,6 +625,13 @@ fn answer(shared: &Shared, request: &Request) -> (u16, String) {
             if play {
                 state.played = state.play;
             }
+            // A match that goes on needs no model.
+            if playtest
+                && request.query("starts").is_some()
+                && number("starts") == state.tune.starts
+            {
+                good = state.good;
+            }
             let mut body = build_json(shared, &state, good);
             if play {
                 let mut j = crate::json::parse(&body).unwrap_or(Json::Null);
@@ -536,6 +639,66 @@ fn answer(shared: &Shared, request: &Request) -> (u16, String) {
                 body = j.write();
             }
             (200, body)
+        }
+        ("GET", "/numbers") => {
+            let number = |key| {
+                request
+                    .query(key)
+                    .and_then(|v| v.parse::<usize>().ok())
+                    .unwrap_or(0)
+            };
+            let after = number("after");
+            let mut state = shared.state.lock().unwrap();
+            if request.query("began").is_some() {
+                state.tune.began();
+            }
+            let deadline = std::time::Instant::now() + WAIT;
+            while state.tune.seq <= after {
+                let left = deadline.saturating_duration_since(std::time::Instant::now());
+                if left.is_zero() {
+                    return (204, String::new());
+                }
+                state = shared.changed.wait_timeout(state, left).unwrap().0;
+            }
+            (200, state.tune.json(number("have")).write())
+        }
+        ("POST", "/number") => {
+            let Ok(sent) = crate::json::parse(&String::from_utf8_lossy(&request.body)) else {
+                return (400, "{}".into());
+            };
+            let (Some(n), Some(value)) = (sent.at("n").num(), sent.at("value").num()) else {
+                return (400, "{}".into());
+            };
+            let done = matches!(sent.at("done"), Json::Bool(true));
+            let mut state = shared.state.lock().unwrap();
+            let code = sent.get_str("code").unwrap_or("");
+            if n < 1.0 || !state.tune.set(code, n as usize - 1, value, done) {
+                return (
+                    409,
+                    obj![("error", "the game's code changed: turn it again")].write(),
+                );
+            }
+            shared.changed.notify_all();
+            (200, obj![("seq", state.tune.seq)].write())
+        }
+        ("POST", "/compare") => {
+            let sent = crate::json::parse(&String::from_utf8_lossy(&request.body));
+            let mut state = shared.state.lock().unwrap();
+            if sent.is_ok_and(|s| matches!(s.at("one"), Json::Bool(true))) {
+                state.tune.one();
+            } else {
+                state.tune.flip();
+            }
+            shared.changed.notify_all();
+            (200, obj![("seq", state.tune.seq)].write())
+        }
+        ("POST", "/restart") => {
+            let mut state = shared.state.lock().unwrap();
+            if state.tune.restart() {
+                state.version += 1;
+            }
+            shared.changed.notify_all();
+            (200, obj![("starts", state.tune.starts)].write())
         }
         ("POST", "/play") => {
             let mut state = shared.state.lock().unwrap();
@@ -756,6 +919,9 @@ fn build_json(shared: &Shared, state: &State, have: usize) -> String {
         ("game", shared.game.as_str()),
         ("version", state.version),
         ("good", state.good),
+        ("starts", state.tune.starts),
+        ("why", state.tune.why.as_str()),
+        ("said", state.tune.said.as_str()),
         (
             "authority",
             if state.authority {
@@ -808,12 +974,16 @@ pub fn plugins_dir() -> Option<PathBuf> {
     roblox.is_dir().then(|| roblox.join("Plugins"))
 }
 
-/// The plugin as a model file: one Script, which Studio runs as a plugin.
+/// The plugin as a model file: one Script, which Studio runs as a plugin,
+/// with its panel in it.
 pub fn plugin_model() -> Result<Vec<u8>, String> {
     let mut dom = Dom::default();
     let mut script = Instance::new("Script", "Rivet");
     script.set("Source", Value::String(PLUGIN_SOURCE.as_bytes().to_vec()));
-    dom.add(script, None);
+    let script = dom.add(script, None);
+    let mut panel = Instance::new("ModuleScript", "Panel");
+    panel.set("Source", Value::String(PANEL_SOURCE.as_bytes().to_vec()));
+    dom.add(panel, Some(script));
     dom.write()
 }
 
