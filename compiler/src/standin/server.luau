@@ -1279,27 +1279,105 @@ local function as_bytes(c)
 	return color(byte(c.R), byte(c.G), byte(c.B))
 end
 
--- BrickColor: only the colours this server knows; any other is a gap.
+-- BrickColor: every one of Roblox's, by number, name and bytes, then the
+-- numbers of the palette of 128 that `palette` and `random` pick from (0.751,
+-- 2026-12-24).
 local BC = typed("BrickColor")
-local palette = {
-	{ "White", 1, 242, 243, 243 },
-	{ "Medium stone grey", 194, 163, 162, 165 },
-	{ "Bright red", 21, 196, 40, 28 },
-	{ "Bright blue", 23, 13, 105, 172 },
-	{ "Bright yellow", 24, 245, 205, 48 },
-	{ "Black", 26, 27, 42, 53 },
-	{ "Really red", 1004, 255, 0, 0 },
-	{ "Really blue", 1010, 0, 0, 255 },
-	{ "Lime green", 1020, 0, 255, 0 },
-	{ "Institutional white", 1001, 248, 248, 248 },
-}
-local bricks = {}
-for _, p in palette do
+local BRICKS = "1:White:242:243:243|2:Grey:161:165:162|3:Light yellow:249:233:153|5:Brick yellow:215:197:154|\
+6:Light green (Mint):194:218:184|9:Light reddish violet:232:186:200|11:Pastel Blue:128:187:219|\
+12:Light orange brown:203:132:66|18:Nougat:204:142:105|21:Bright red:196:40:28|\
+22:Med. reddish violet:196:112:160|23:Bright blue:13:105:172|24:Bright yellow:245:205:48|\
+25:Earth orange:98:71:50|26:Black:27:42:53|27:Dark grey:109:110:108|28:Dark green:40:127:71|\
+29:Medium green:161:196:140|36:Lig. Yellowich orange:243:207:155|37:Bright green:75:151:75|\
+38:Dark orange:160:95:53|39:Light bluish violet:193:202:222|40:Transparent:236:236:236|\
+41:Tr. Red:205:84:75|42:Tr. Lg blue:193:223:240|43:Tr. Blue:123:182:232|44:Tr. Yellow:247:241:141|\
+45:Light blue:180:210:228|47:Tr. Flu. Reddish orange:217:133:108|48:Tr. Green:132:182:141|\
+49:Tr. Flu. Green:248:241:132|50:Phosph. White:236:232:222|100:Light red:238:196:182|\
+101:Medium red:218:134:122|102:Medium blue:110:153:202|103:Light grey:199:193:183|\
+104:Bright violet:107:50:124|105:Br. yellowish orange:226:155:64|106:Bright orange:218:133:65|\
+107:Bright bluish green:0:143:156|108:Earth yellow:104:92:67|110:Bright bluish violet:67:84:147|\
+111:Tr. Brown:191:183:177|112:Medium bluish violet:104:116:172|113:Tr. Medi. reddish violet:229:173:200|\
+115:Med. yellowish green:199:210:60|116:Med. bluish green:85:165:175|118:Light bluish green:183:215:213|\
+119:Br. yellowish green:164:189:71|120:Lig. yellowish green:217:228:167|\
+121:Med. yellowish orange:231:172:88|123:Br. reddish orange:211:111:76|\
+124:Bright reddish violet:146:57:120|125:Light orange:234:184:146|\
+126:Tr. Bright bluish violet:165:165:203|127:Gold:220:188:129|128:Dark nougat:174:122:89|\
+131:Silver:156:163:168|133:Neon orange:213:115:61|134:Neon green:216:221:86|135:Sand blue:116:134:157|\
+136:Sand violet:135:124:144|137:Medium orange:224:152:100|138:Sand yellow:149:138:115|\
+140:Earth blue:32:58:86|141:Earth green:39:70:45|143:Tr. Flu. Blue:207:226:247|\
+145:Sand blue metallic:121:136:161|146:Sand violet metallic:149:142:163|\
+147:Sand yellow metallic:147:135:103|148:Dark grey metallic:87:88:87|149:Black metallic:22:29:50|\
+150:Light grey metallic:171:173:172|151:Sand green:120:144:130|153:Sand red:149:121:119|\
+154:Dark red:123:46:47|157:Tr. Flu. Yellow:255:246:123|158:Tr. Flu. Red:225:164:194|\
+168:Gun metallic:117:108:98|176:Red flip/flop:151:105:91|178:Yellow flip/flop:180:132:85|\
+179:Silver flip/flop:137:135:136|180:Curry:215:169:75|190:Fire Yellow:249:214:46|\
+191:Flame yellowish orange:232:171:45|192:Reddish brown:105:64:40|193:Flame reddish orange:207:96:36|\
+194:Medium stone grey:163:162:165|195:Royal blue:70:103:164|196:Dark Royal blue:35:71:139|\
+198:Bright reddish lilac:142:66:133|199:Dark stone grey:99:95:98|200:Lemon metalic:130:138:93|\
+208:Light stone grey:229:228:223|209:Dark Curry:176:142:68|210:Faded green:112:149:120|\
+211:Turquoise:121:181:181|212:Light Royal blue:159:195:233|213:Medium Royal blue:108:129:183|\
+216:Rust:144:76:42|217:Brown:124:92:70|218:Reddish lilac:150:112:159|219:Lilac:107:98:155|\
+220:Light lilac:167:169:206|221:Bright purple:205:98:152|222:Light purple:228:173:200|\
+223:Light pink:220:144:149|224:Light brick yellow:240:213:160|225:Warm yellowish orange:235:184:127|\
+226:Cool yellow:253:234:141|232:Dove blue:125:187:221|268:Medium lilac:52:43:117|\
+301:Slime green:80:109:84|302:Smoky grey:91:93:105|303:Dark blue:0:16:176|304:Parsley green:44:101:29|\
+305:Steel blue:82:124:174|306:Storm blue:51:88:130|307:Lapis:16:42:220|308:Dark indigo:61:21:133|\
+309:Sea green:52:142:64|310:Shamrock:91:154:76|311:Fossil:159:161:172|312:Mulberry:89:34:89|\
+313:Forest green:31:128:29|314:Cadet blue:159:173:192|315:Electric blue:9:137:207|316:Eggplant:123:0:123|\
+317:Moss:124:156:107|318:Artichoke:138:171:133|319:Sage green:185:196:177|320:Ghost grey:202:203:209|\
+321:Lilac:167:94:155|322:Plum:123:47:123|323:Olivine:148:190:129|324:Laurel green:168:189:153|\
+325:Quill grey:223:223:222|327:Crimson:151:0:0|328:Mint:177:229:166|329:Baby blue:152:194:219|\
+330:Carnation pink:255:152:220|331:Persimmon:255:89:89|332:Maroon:117:0:0|333:Gold:239:184:56|\
+334:Daisy orange:248:217:109|335:Pearl:231:231:236|336:Fog:199:212:228|337:Salmon:255:148:148|\
+338:Terra Cotta:190:104:98|339:Cocoa:86:36:36|340:Wheat:241:231:199|341:Buttermilk:254:243:187|\
+342:Mauve:224:178:208|343:Sunrise:212:144:189|344:Tawny:150:85:85|345:Rust:143:76:42|\
+346:Cashmere:211:190:150|347:Khaki:226:220:188|348:Lily white:237:234:234|349:Seashell:233:218:218|\
+350:Burgundy:136:62:62|351:Cork:188:155:93|352:Burlap:199:172:120|353:Beige:202:191:163|\
+354:Oyster:187:179:178|355:Pine Cone:108:88:75|356:Fawn brown:160:132:79|357:Hurricane grey:149:137:136|\
+358:Cloudy grey:171:168:158|359:Linen:175:148:131|360:Copper:150:103:102|361:Medium brown:86:66:54|\
+362:Bronze:126:104:63|363:Flint:105:102:92|364:Dark taupe:90:76:66|365:Burnt Sienna:106:57:9|\
+1001:Institutional white:248:248:248|1002:Mid gray:205:205:205|1003:Really black:17:17:17|\
+1004:Really red:255:0:0|1005:Deep orange:255:176:0|1006:Alder:180:128:255|1007:Dusty Rose:163:75:75|\
+1008:Olive:193:190:66|1009:New Yeller:255:255:0|1010:Really blue:0:0:255|1011:Navy blue:0:32:96|\
+1012:Deep blue:33:84:185|1013:Cyan:4:175:236|1014:CGA brown:170:85:0|1015:Magenta:170:0:170|\
+1016:Pink:255:102:204|1017:Deep orange:255:175:0|1018:Teal:18:238:212|1019:Toothpaste:0:255:255|\
+1020:Lime green:0:255:0|1021:Camo:58:125:21|1022:Grime:127:142:100|1023:Lavender:140:91:159|\
+1024:Pastel light blue:175:221:255|1025:Pastel orange:255:201:201|1026:Pastel violet:177:167:255|\
+1027:Pastel blue-green:159:243:233|1028:Pastel green:204:255:204|1029:Pastel yellow:255:255:204|\
+1030:Pastel brown:255:204:153|1031:Royal purple:98:37:209|1032:Hot pink:255:0:191"
+local PALETTE = string.split("141,301,107,26,1012,303,1011,304,28,1018,302,305,306,307,308,1021,309,310,1019,135,102,23,1010,312,313,\
+37,1022,1020,1027,311,315,1023,1031,316,151,317,318,319,1024,314,1013,1006,321,322,104,1008,119,323,324,\
+325,320,11,1026,1016,1032,1015,327,1005,1009,29,328,1028,208,45,329,330,331,1004,21,332,333,24,334,226,\
+1029,335,336,342,343,338,1007,339,133,106,340,341,1001,1,9,1025,337,344,345,1014,105,346,347,348,349,\
+1030,125,101,350,192,351,352,353,354,1002,5,18,217,355,356,153,357,358,359,360,38,361,362,199,194,363,\
+364,365,1003", ",")
+local bricks, brick_list = {}, {}
+for _, row in string.split(BRICKS, "|") do
+	local number, name, r, g, b = table.unpack(string.split(string.gsub(row, "\n", ""), ":"))
 	-- A palette colour is its bytes times 1/255, in 32 bits.
 	local step = f32(1 / 255)
-	local b = setmetatable({ Name = p[1], Number = p[2], Color = color(p[3] * step, p[4] * step, p[5] * step) }, BC)
-	bricks[p[1]] = b
-	bricks[p[2]] = b
+	local c = color(tonumber(r) * step, tonumber(g) * step, tonumber(b) * step)
+	local brick = setmetatable({ Name = name, Number = tonumber(number), Color = c, r = c.R, g = c.G, b = c.B }, BC)
+	table.insert(brick_list, brick)
+	bricks[name] = brick
+	bricks[brick.Number] = brick
+end
+-- Of two with one name, the palette's is called by it.
+for _, n in PALETTE do
+	local brick = bricks[tonumber(n)]
+	bricks[brick.Name] = brick
+end
+-- The nearest BrickColor, by the three channels' differences added up, and
+-- the lowest number of those as near.
+local function nearest_brick(c)
+	local best, near = nil, math.huge
+	for _, b in brick_list do
+		local d = f32(f32(math.abs(b.r - c.R) + math.abs(b.g - c.G)) + math.abs(b.b - c.B))
+		if d < near then
+			best, near = b, d
+		end
+	end
+	return best
 end
 BC.__index = function(_, k)
 	gap(`has no \`BrickColor.{k}\``)
@@ -1308,16 +1386,20 @@ BC.__tostring = function(b)
 	return b.Name
 end
 local BrickColor = {
-	new = function(x)
-		if type(x) == "table" and getmetatable(x) == C3 then
-			for _, b in bricks do
-				if b.Color == as_bytes(x) then
-					return b
-				end
-			end
-			gap("has no BrickColor near this Color3")
+	new = function(x, g, b)
+		if g ~= nil then
+			x = color(x, g, b)
 		end
-		return bricks[x] or gap(`has no BrickColor \`{x}\``)
+		if type(x) == "table" and getmetatable(x) == C3 then
+			return nearest_brick(x)
+		end
+		return bricks[x] or bricks["Medium stone grey"]
+	end,
+	palette = function(n: number)
+		return bricks[tonumber(PALETTE[n + 1])]
+	end,
+	random = function()
+		return bricks[tonumber(PALETTE[math.random(1, 128)])]
 	end,
 	Red = function()
 		return bricks["Bright red"]
@@ -1338,6 +1420,7 @@ local BrickColor = {
 		return bricks["Medium stone grey"]
 	end,
 }
+BrickColor.Random = BrickColor.random
 setmetatable(BrickColor, {
 	__index = function(_, k)
 		gap(`has no \`BrickColor.{k}\``)
@@ -1440,7 +1523,14 @@ local ColorSequence = record_type("ColorSequence", { "Keypoints" }, function(a, 
 end)
 local TweenInfo = record_type(
 	"TweenInfo",
-	{ "Time", "EasingStyle", "EasingDirection", "RepeatCount", "Reverses", "DelayTime" }
+	{ "Time", "EasingStyle", "EasingDirection", "RepeatCount", "Reverses", "DelayTime" },
+	function(time, style, direction, again, back, wait)
+		return {
+			Time = f32(time or 1), EasingStyle = style or S.Enum.EasingStyle.Quad,
+			EasingDirection = direction or S.Enum.EasingDirection.Out, RepeatCount = again or 0,
+			Reverses = back == true, DelayTime = f32(wait or 0),
+		}
+	end
 )
 local PhysicalProperties = record_type(
 	"PhysicalProperties",
@@ -1652,6 +1742,7 @@ local defaults = {
 	["BasePart.CastShadow"] = true,
 	["BasePart.Massless"] = false,
 	["BasePart.Locked"] = false,
+	["BasePart.CollisionGroup"] = "Default",
 	["BasePart.Material"] = function()
 		return Enum.Material.Plastic
 	end,
@@ -1867,7 +1958,8 @@ local driven = {
 	ServerRestartScheduled = true, Activated = true, Deactivated = true, MouseClick = true,
 	RightMouseClick = true, MouseHoverEnter = true, MouseHoverLeave = true, Triggered = true,
 	TriggerEnded = true, PromptButtonHoldBegan = true, PromptButtonHoldEnded = true,
-	PlayerAdded = true, PlayerRemoving = true, Stopped = true, HealthChanged = true,
+	PlayerAdded = true, PlayerRemoving = true, Stopped = true, HealthChanged = true, Event = true,
+	Completed = true,
 }
 -- Events only Roblox's physics fires, by class: this server never does, and
 -- the one `rivet test --roblox` starts does. There (Roblox 0.751, 2026-12-24)
@@ -2263,6 +2355,29 @@ local methods = {}
 local class_methods = {}
 local add_tag, remove_tag
 
+-- What Roblox calls a new Instance whose name isn't its class (0.751,
+-- 2026-12-24).
+local NAMED: { [string]: string } = {}
+for _, row in string.split(string.gsub("Bloom=BloomEffect;Blur=BlurEffect;Body Colors=BodyColors;Clothing=Pants \
+Shirt;ColorCorrection=ColorCorrectionEffect;ColorGrading=ColorGradingEffect;CornerWedge=CornerWedgePart;DepthOfField=DepthOfFieldEffect;Event=BindableEvent;Folder=GeneratedFolder;Function=BindableFunction;Instance=AnimationGraphDefinition \
+AnimationNodeDefinition AnimationValueNodeDefinition AnimationValueOutputDefinition Annotation \
+AudioSearchParams BubbleChatMessageProperties CompositeValueCurve CurveAnimation DataStoreGetOptions \
+DataStoreIncrementOptions DataStoreOptions DataStoreSetOptions EulerRotationCurve \
+ExperienceInviteOptions FloatCurve FunctionalTest GetTextBoundsParams HiddenSurfaceRemovalAsset \
+HumanoidController MarkerCurve PartOperationAsset RotationCurve StateMachineTransitionDefinition \
+TeleportOptions TextChatMessageProperties ValueCurve Vector3Curve VehicleController \
+VisualizationMode VisualizationModeCategory \
+WorkspaceAnnotation;Intersection=IntersectOperation;Mesh=BlockMesh CylinderMesh FileMesh \
+SpecialMesh;Message=Hint;NegativePart=NegateOperation;PlaneConstraint=Plane;Pose=NumberPose;Shirt \
+Graphic=ShirtGraphic;SunRays=SunRaysEffect;Truss=TrussPart;Union=UnionOperation;Value=BinaryStringValue \
+BoolValue BrickColorValue CFrameValue Color3Value DoubleConstrainedValue IntConstrainedValue \
+IntValue NumberValue ObjectValue RayValue StringValue Vector3Value;Wedge=WedgePart", "\n", ""), ";") do
+	local name, classes = table.unpack(string.split(row, "="))
+	for _, c in string.split(classes, " ") do
+		NAMED[c] = name
+	end
+end
+
 local made_count = 0
 local function make(class_name: string, parent: any?, any_class: boolean?)
 	local c = class(class_name)
@@ -2276,7 +2391,7 @@ local function make(class_name: string, parent: any?, any_class: boolean?)
 	end
 	made_count += 1
 	rec[i] = {
-		made = made_count, class = c, props = { Name = class_name }, kids = {}, parent = nil, attrs = {},
+		made = made_count, class = c, props = { Name = NAMED[class_name] or class_name }, kids = {}, parent = nil, attrs = {},
 		tags = {}, signals = {}, prop_signals = {}, attr_signals = {}, locked = false, side = current,
 	}
 	if parent ~= nil then
@@ -2315,6 +2430,11 @@ instance_meta.__index = function(i, key)
 		end
 		return m
 	elseif kind == "e" then
+		-- On a player's side nobody's hands and no physics fire it: it is
+		-- heard and never comes, as the run's first lines said.
+		if r.side ~= server then
+			return event(i, key)
+		end
 		for _, n in c.chain do
 			local own = physics_events[n]
 			if own and own[key] and not r.side.driven[key] then
@@ -2329,7 +2449,7 @@ instance_meta.__index = function(i, key)
 		end
 		return event(i, key)
 	elseif kind == "c" then
-		return r.props[key]
+		fail(`{key} is a callback member of {c.name}; you can only set the callback value, get is not available`)
 	end
 	for _, k in r.kids do
 		if rec[k].props.Name == key then
@@ -2849,6 +2969,7 @@ class_methods.WorldRoot = {
 		local filter = if params then params.FilterDescendantsInstances else {}
 		local include = params ~= nil and params.FilterType == Enum.RaycastFilterType.Include
 		local respect = params ~= nil and params.RespectCanCollide == true
+		local group = if params then params.CollisionGroup else "Default"
 		local function within(i, list)
 			for _, f in list do
 				if i == f or methods.IsDescendantOf(i, f) then
@@ -2887,6 +3008,9 @@ class_methods.WorldRoot = {
 			end
 			local collides = get(i, r, "CanCollide")
 			if (not collides and not get(i, r, "CanQuery")) or (respect and not collides) or skipped(i) then
+				return
+			end
+			if group ~= "Default" and not S.groups_meet(group, get(i, r, "CollisionGroup")) then
 				return
 			end
 			local at = where_part(i, r, "CFrame")
@@ -3391,6 +3515,7 @@ function S.run(main: () -> ())
 			run_deferred()
 		end
 		run_due(server)
+		S.tween(server)
 		stepped.now(frame * FRAME, FRAME)
 		pre.now(FRAME)
 		post.now(FRAME)
@@ -3575,7 +3700,7 @@ S.require = function()
 	gap("can't run a package's `require`")
 end
 for _, name in {
-	"Ray", "OverlapParams", "Region3", "Region3int16", "Vector3int16", "Vector2int16",
+	"Ray", "Region3", "Region3int16", "Vector3int16", "Vector2int16",
 	"Axes", "Faces", "Content", "SharedTable", "CatalogSearchParams", "Path2DControlPoint",
 	"FloatCurveKey", "RotationCurveKey", "ValueCurveKey", "settings", "UserSettings", "stats", "wait",
 	"delay", "spawn", "elapsedTime", "version", "plugin",
@@ -3802,7 +3927,8 @@ end
 -- What the players' sides are built on (`players.luau`).
 S.inside = {
 	FRAME = FRAME, NIL = NIL, server = server, rec = rec, own_sources = own_sources, methods = methods,
-	class_methods = class_methods, driven = driven, physics_events = physics_events, ends = ends,
+	class_methods = class_methods, store_methods = store_methods, doubles = doubles, typed = typed,
+	where_part = where_part, driven = driven, physics_events = physics_events, ends = ends,
 	class = class, is_a = is_a, make = make, get = get, set = set, set_parent = set_parent, changed = changed,
 	event = event, fire = fire, signal = signal, in_game = in_game, new_game = new_game, gap = gap, fail = fail,
 	handle_of = handle_of, handle_meta = handle_meta, add_tag = add_tag, remove_tag = remove_tag,
@@ -3826,5 +3952,7 @@ S.inside = {
 		touched = f
 	end,
 }
+
+require("./calls")(S)
 
 return S

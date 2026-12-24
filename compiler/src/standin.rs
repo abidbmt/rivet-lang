@@ -15,6 +15,9 @@ use crate::tests::Outcome;
 /// The stand-in server.
 pub const SERVER: &str = include_str!("standin/server.luau");
 
+/// More of what a game calls: tweens, parts in a box, groups, stores.
+const CALLS: &str = include_str!("standin/calls.luau");
+
 /// Each player's side of a test, and the network to it.
 pub const PLAYERS: &str = include_str!("standin/players.luau");
 
@@ -165,8 +168,11 @@ const ALWAYS: &[&str] = &[
 /// Enums the stand-in's own defaults use, and its test players
 /// (`PlayerPresence`, `Loading` until they can play).
 const ENUMS: &[&str] = &[
+    "EasingDirection",
+    "EasingStyle",
     "Material",
     "PartType",
+    "PlaybackState",
     "PlayerPresence",
     "RaycastFilterType",
     "SurfaceType",
@@ -433,14 +439,12 @@ pub fn data(module: &str) -> String {
             add(quoted, &mut wanted);
         }
     }
-    // An Animator's `LoadAnimation` makes an `AnimationTrack`, which no
-    // script names.
-    if api
-        .class_index
-        .get("Animator")
-        .is_some_and(|c| wanted.contains(c))
-    {
-        add("AnimationTrack", &mut wanted);
+    // What a call makes that no script names: an Animator's `LoadAnimation`
+    // an `AnimationTrack`, and TweenService's `Create` a `Tween`.
+    for (of, made) in [("Animator", "AnimationTrack"), ("TweenService", "Tween")] {
+        if api.class_index.get(of).is_some_and(|c| wanted.contains(c)) {
+            add(made, &mut wanted);
+        }
     }
     let mut out = String::from(
         "-- Roblox's API for the stand-in, written by Rivet.\nreturn {\n\tclasses = {\n",
@@ -516,6 +520,12 @@ fn kind(ty: &ApiType) -> char {
     }
 }
 
+/// Writes the server's own files in `dir`.
+fn write_server(dir: &Path) -> std::io::Result<()> {
+    std::fs::write(dir.join("server.luau"), SERVER)?;
+    std::fs::write(dir.join("calls.luau"), CALLS)
+}
+
 /// Runs a Luau file on the stand-in as a Luau execution task runs on a real
 /// server, and gives what it printed.
 pub fn run_file(text: &str, luau: &Path) -> Result<String, String> {
@@ -541,16 +551,11 @@ fn run_file_using(
     let names = GLOBALS.join(", ");
     let values: Vec<String> = GLOBALS.iter().map(|g| format!("rivet_s.{g}")).collect();
     let task = format!(
-<<<<<<< HEAD
-        "local rivet_require = require local rivet_s = require(\"./server\") local {names} = {} return rivet_s.run(function() {}\nend)\n",
+        "local rivet_require = require local rivet_s = require(\"./server\") {head}local {names} = {} return rivet_s.run(function() {}\nend)\n",
         values.join(", "),
         with_methods(text)
-=======
-        "local rivet_require = require local rivet_s = require(\"./server\") {head}local {names} = {} return rivet_s.run(function() {text}\nend)\n",
-        values.join(", ")
->>>>>>> origin/main
     );
-    let result = std::fs::write(dir.join("server.luau"), SERVER)
+    let result = write_server(&dir)
         .and_then(|()| std::fs::write(dir.join("data.luau"), data(&format!("{text}{uses}"))))
         .and_then(|()| {
             beside
@@ -642,7 +647,7 @@ pub fn write_files(
 ) -> Result<(), String> {
     let write =
         |name: &str, text: &str| std::fs::write(dir.join(name), text).map_err(|e| e.to_string());
-    write("server.luau", SERVER)?;
+    write_server(dir).map_err(|e| e.to_string())?;
     // The module's text, and what else says which of Roblox's API it uses.
     let mut uses = String::new();
     if !module.kept.is_empty() {
@@ -736,30 +741,34 @@ fn run_in(
     ))
 }
 
-/// What the game or a test asks of Roblox that the stand-in lacks, a line
-/// each with where it is asked first: said before the tests run, since a
-/// test that reaches one is set aside, and a player's side stops there.
+/// What the game or a test asks of Roblox that the stand-in lacks, each with
+/// where it is asked first, said before the tests run: a test that reaches
+/// one is set aside, a player's side stops there, and one that only listens
+/// hears nothing.
 pub fn lacks(
     p: &crate::typed::Program,
     reach: &crate::tests::Reach,
     file: &crate::source::SourceFile,
     luau: &Path,
-) -> Result<Vec<String>, String> {
-    let uses = uses::uses(p, reach);
+) -> Result<String, String> {
+    let uses = uses::uses(p, reach, &|span| {
+        !file.parts[file.part_at(span.start)]
+            .name
+            .starts_with("rivet/")
+    });
     let mut asks = Vec::new();
     // Every class asked of, quoted as `data` finds them.
     let mut classes = ON_A_SIDE.to_string();
     for (ask, at) in &uses {
-        let (kind, of, name) = ask.parts();
+        let (_, of, _) = ask.parts();
         for (span, on_side) in [(at.server, false), (at.side, true)] {
             let Some(span) = span else { continue };
             asks.push((ask, span, on_side));
             classes.push_str(&format!(" \"{of}\""));
-            let _ = (kind, name);
         }
     }
     if asks.is_empty() {
-        return Ok(Vec::new());
+        return Ok(String::new());
     }
     let list: Vec<String> = asks
         .iter()
@@ -780,14 +789,15 @@ pub fn lacks(
         RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let written = [
-        ("server.luau", SERVER),
-        ("players.luau", PLAYERS),
-        ("data.luau", &data(&classes)),
-        ("task.luau", &task),
-    ]
-    .iter()
-    .try_for_each(|(name, text)| std::fs::write(dir.join(name), text));
+    let written = write_server(&dir).and_then(|()| {
+        [
+            ("players.luau", PLAYERS),
+            ("data.luau", &data(&classes)),
+            ("task.luau", &task),
+        ]
+        .iter()
+        .try_for_each(|(name, text)| std::fs::write(dir.join(name), text))
+    });
     let out = written.map_err(|e| e.to_string()).and_then(|()| {
         Command::new(crate::tests::absolute(luau))
             .arg("./task.luau")
@@ -797,21 +807,43 @@ pub fn lacks(
     });
     let _ = std::fs::remove_dir_all(&dir);
     let said = crate::tests::printed(&out?);
-    said.lines()
-        .map(|l| {
-            let n: usize = l
-                .parse()
-                .map_err(|_| format!("the stand-in could not say what it lacks:\n{said}"))?;
-            let (ask, span, on_side) = asks[n - 1];
-            let part = &file.parts[file.part_at(span.start)];
-            Ok(format!(
-                "{ask} {} {}:{}",
-                if on_side { "side" } else { "server" },
-                part.name,
-                file.line(span.start)
-            ))
-        })
-        .collect()
+    let (mut server, mut side, mut unheard) = (Vec::new(), Vec::new(), Vec::new());
+    for l in said.lines() {
+        let n: usize = l
+            .parse()
+            .map_err(|_| format!("the stand-in could not say what it lacks:\n{said}"))?;
+        let (ask, span, on_side) = asks[n - 1];
+        let part = &file.parts[file.part_at(span.start)];
+        let line = format!("{ask} ({}:{})", part.name, file.line(span.start));
+        match (on_side, ask) {
+            (false, _) => server.push(line),
+            (true, uses::Ask::Event(..)) => unheard.push(line),
+            (true, _) => side.push(line),
+        }
+    }
+    let mut out = String::new();
+    for (what, then, list) in [
+        (
+            "the test server has no",
+            "a test that gets there runs only with --roblox",
+            server,
+        ),
+        (
+            "a test's player has no",
+            "their side stops where it gets there",
+            side,
+        ),
+        (
+            "a test's player never hears",
+            "their side goes on without it",
+            unheard,
+        ),
+    ] {
+        if !list.is_empty() {
+            out.push_str(&format!("{what} {}: {then}\n", list.join(", ")));
+        }
+    }
+    Ok(out)
 }
 
 /// Takes what the players' sides say of themselves out of what a task
@@ -1032,11 +1064,11 @@ pub fn stories(
         // A stop is said, on the first line, so the line map holds.
         let text = format!(
             "game:GetService(\"ScriptContext\").Error:Connect(function(m) print(\"--rivet-stop--\") print(m) end) {}",
-            with_lerp(&module.text.replacen(
+            module.text.replacen(
                 "local rivet_pick = tonumber((...))",
                 &format!("local rivet_pick = {}", n / DEVICES.len() + 1),
                 1
-            ))
+            )
         );
         let head = format!("rivet_s.device = \"{device}\" rivet_s.pictures = {pictures} ");
         run_file_using(

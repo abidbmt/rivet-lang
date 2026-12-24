@@ -17,15 +17,16 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-PROBES = ["probe", "math"]
+PROBES = ["probe", "math", "calls"]
 
 
 def answers(text):
     """Each answer, without where an error was raised, which names a different
-    file on each side."""
+    file on each side, and without what Roblox's Output says beside them."""
     return [
         re.sub(r"^([^=]*= (?:stops: )?)\S*:\d+: ", r"\1", line)
         for line in text.splitlines()
+        if not line.startswith(("[ERROR] ", "[WARNING] ", "    "))
     ]
 
 

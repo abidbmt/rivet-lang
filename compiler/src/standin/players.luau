@@ -657,7 +657,7 @@ return function(S, options)
 		"TextBoxFocusReleased", "WindowFocused", "WindowFocusReleased", "MouseButton1Click",
 		"MouseButton1Down", "MouseButton1Up", "MouseButton2Click", "MouseEnter", "MouseLeave", "MouseMoved",
 		"MouseWheelForward", "MouseWheelBackward", "Focused", "FocusLost", "PromptShown", "PromptHidden",
-		"MenuOpened", "MenuClosed", "Died", "PromptProductPurchaseFinished", "PromptGamePassPurchaseFinished",
+		"MenuOpened", "MenuClosed", "SelectionGained", "SelectionLost", "SelectionChanged", "Died", "PromptProductPurchaseFinished", "PromptGamePassPurchaseFinished",
 	} do
 		DRIVEN[name] = true
 	end
@@ -1060,6 +1060,7 @@ return function(S, options)
 		now("PreSimulation", FRAME)
 		now("PostSimulation", FRAME)
 		I.run_due(side)
+		I.on(side, S.tween, side)
 		now("Heartbeat", FRAME)
 	end
 

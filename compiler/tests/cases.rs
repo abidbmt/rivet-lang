@@ -917,10 +917,16 @@ fn the_stand_ins_math_is_robloxs() {
     answers_as_roblox_did("math");
 }
 
+/// The same of tweens, parts in a box, BindableEvents, collision groups,
+/// ordered data stores and BrickColors.
+#[test]
+fn the_stand_in_calls_as_roblox_does() {
+    answers_as_roblox_did("calls");
+}
+
 fn answers_as_roblox_did(name: &str) {
-    let read = |end| {
-        std::fs::read_to_string(repo().join(format!("tests/standin/{name}.{end}"))).unwrap()
-    };
+    let read =
+        |end| std::fs::read_to_string(repo().join(format!("tests/standin/{name}.{end}"))).unwrap();
     let (probe, roblox) = (read("luau"), read("roblox"));
     let out = rivet::standin::run_file(&probe, &luau_binary()).unwrap();
     // Where an error was raised names a different file on each side.

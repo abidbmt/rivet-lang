@@ -40,13 +40,8 @@ impl Ask {
 
 impl std::fmt::Display for Ask {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        match self {
-            Ask::Method(of, name) => write!(f, "`{of}:{name}`"),
-            _ => {
-                let (_, of, name) = self.parts();
-                write!(f, "`{of}.{name}`")
-            }
-        }
+        let (_, of, name) = self.parts();
+        write!(f, "`{of}.{name}`")
     }
 }
 
@@ -57,12 +52,15 @@ pub struct Asked {
     pub side: Option<Span>,
 }
 
-/// Everything the game and its tests on Roblox ask of it.
-pub fn uses(p: &Program, reach: &Reach) -> BTreeMap<Ask, Asked> {
+/// Everything the game and its tests on Roblox ask of it, where `written`
+/// says the game's own code is: Rivet's framework knows what it runs on.
+pub fn uses(p: &Program, reach: &Reach, written: &dyn Fn(Span) -> bool) -> BTreeMap<Ask, Asked> {
     let mut out: BTreeMap<Ask, Asked> = BTreeMap::new();
     let mut add = |e: TExprId, server: bool, side: bool| {
-        let Some(ask) = ask_of(p, e) else { return };
         let span = p.expr(e).span;
+        let Some(ask) = ask_of(p, e).filter(|_| written(span)) else {
+            return;
+        };
         let at = out.entry(ask).or_default();
         if server {
             at.server.get_or_insert(span);
@@ -77,15 +75,32 @@ pub fn uses(p: &Program, reach: &Reach) -> BTreeMap<Ask, Asked> {
             TStmt::Fn { f, .. } if p.fns[*f as usize].test.is_some() => {
                 (reach.roblox.iter().any(|(g, _)| g == f), false)
             }
+            // What both may run is asked on a player's side, which has all the
+            // server has and an input's events besides.
+            TStmt::Fn { f, .. } if on(&p.client_fns, *f) => (false, true),
             TStmt::Fn { f, .. } => (
                 p.fns[*f as usize].side != Side::Client && !on(&p.server_skips, *f),
-                on(&p.client_fns, *f),
+                false,
             ),
             TStmt::Client { .. } => (false, true),
             _ => (true, false),
         };
         if server || side {
             p.each_expr_in_stmt(s, &mut |e| add(e, server, side));
+        }
+    }
+    // What a test's own players, remotes and stores answer themselves.
+    for (ask, at) in &mut out {
+        let (_, of, name) = ask.parts();
+        if matches!(
+            of,
+            "Player" | "Players" | "RemoteEvent" | "UnreliableRemoteEvent"
+        ) && crate::runtime::PLAY.contains(name)
+            || of == "DataStore"
+            // `FilterStringAsync` gives none to a test's player on Roblox either.
+            || of == "TextFilterResult"
+        {
+            at.server = None;
         }
     }
     out
@@ -105,7 +120,8 @@ fn ask_of(p: &Program, e: TExprId) -> Option<Ask> {
         TExprKind::Method(o, name, _) | TExprKind::Field(o, name) => {
             let ty = p.types.strip_optional(p.expr(*o).ty);
             if let Ty::Data(d, _) = p.types.get(ty) {
-                let data = &api.datatypes[*d as usize];
+                // Past Roblox's are what the game's packages and Rivet name.
+                let data = api.datatypes.get(*d as usize)?;
                 return (!data.package).then(|| Ask::Of(data.name.clone(), name.clone()));
             }
             let class = p.types.class_of(ty)? as usize;
