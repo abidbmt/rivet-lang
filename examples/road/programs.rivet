@@ -111,7 +111,7 @@ pub fn run_programs(tick: int) {
         let (_, car) = numbered(fighter.number) ?? continue
 
         for fall in falls {
-            if fall.from != fighter.number and (fall.at - car.at.Position).Magnitude < 25 {
+            if fall.from != fighter.number and (fall.at - car.motion.at.Position).Magnitude < 25 {
                 alarm(fighter, fall.from, tick)
             }
         }
@@ -126,7 +126,7 @@ pub fn run_programs(tick: int) {
             continue
         }
 
-        if math.abs(trip.to - car.at.X) < 6 {
+        if math.abs(trip.to - car.motion.at.X) < 6 {
             let there = trip.to
             trip.to = trip.back
             trip.back = there

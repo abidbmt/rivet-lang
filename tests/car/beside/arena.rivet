@@ -13,7 +13,7 @@ fn others(car: Car, at: Now, chassis: Chassis) -> [CarOther] {
         let place = at.place(other) ?? continue
 
         if other.id != car.id and (place.Position - car.near.at.Position).Magnitude < 40 {
-            near.push(seen_as(chassis, at.near(other)))
+            near.push(seen_as(chassis, at.near(other), at.tick))
         }
     }
 
@@ -26,7 +26,7 @@ pub fn rules(chassis: Chassis, land: Land, together: bool) -> Rules[CarMotion, N
         own: Nothing(),
         kept: Nothing(),
         hands: Pedals(),
-        step: |car, at| drive(car.near, chassis, car.hands, land, others(car, at, chassis)),
+        step: |car, at| drive(car.near, chassis, car.hands, land, others(car, at, chassis), at.tick),
         place: |car| car.near.at,
         kind: |_| if together { .Together } else { .Vehicle },
     )
