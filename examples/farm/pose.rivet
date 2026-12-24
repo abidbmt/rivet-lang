@@ -4,7 +4,7 @@ use rivet.walk.{Climbing}
 use arms.{FRONT, gives, reloading}
 use body.{Stance}
 use fall.{Fall, begin, dropped, fall_on, joints_of, points}
-use feet.{Feet, Foot, ankle_of, climb_feet, short, throw_feet, walk_feet}
+use feet.{Feet, Foot, ankle_of, climb_feet, shorter_way, throw_feet, walk_feet}
 use field.{Field}
 use numbers.{METRE, numbers}
 use skeleton.{ANKLE_AT, ARM_AT, BELLY_AT, CHEST_AT, COLLAR_AT, EYE_AT, FOREARM, HEAD_AT, NECK_AT, SHIN, THIGH, THIGH_AT, UPPER_ARM, bent, limb, mirrored}
@@ -173,7 +173,7 @@ fn arm(joints: [CFrame], chest: CFrame, hand: CFrame, side: number, shrugs: numb
     let fore = limb(elbow, elbow - wrist, hinge)
     let turn = fore.Rotation.Inverse() * hand.Rotation * CFrame.Angles(0, 1.82 * side, 0)
     let now = 2 * math.atan2(-turn.LookVector.X - turn.RightVector.Z, 1 + turn.RightVector.X + turn.UpVector.Y - turn.LookVector.Z)
-    let all = twist + short(now - twist)
+    let all = twist + shorter_way(now - twist)
     let next = twist + math.clamp((if math.abs(all) > 5.4 { now } else { all }) - twist, -20 * dt, 20 * dt)
     joints.push(fore * CFrame.Angles(0, next / 2, 0))
     joints.push(hand.Rotation + wrist)
@@ -236,7 +236,7 @@ fn leg(joints: [CFrame], hips: CFrame, foot: Foot, way: Vector3, climbs: bool, d
     let behind = hip - there.Position
     let by = behind.Dot(if way.Magnitude > 1 { way.Unit } else { hips.LookVector })
     foot.short = foot.step < 0 and math.min((ankle_of(foot, -1.3).Position - hip).Magnitude, behind.Magnitude) > reach
-    foot.far = foot.step < 0 and by > 0 and (pitch < -1.0 and foot.heel < -0.3 or foot.short or by > behind.Y)
+    foot.far = foot.step < 0 and by > 0 and ((pitch < -1.0 and foot.heel < -0.3) or foot.short or by > behind.Y)
 
     -- A foot in the air stays off the hip, or the leg would fold and spin.
     if foot.step >= 0 {

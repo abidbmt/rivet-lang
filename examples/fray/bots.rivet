@@ -182,7 +182,7 @@ fn fight(bot: Fighter, foe: Fighter, now: Moment) {
 
     if math.random() < opening {
         bot.calm_until = now + CALM * (0.6 + math.random() * 0.8)
-        let heavy = shown(foe.stance) == .Blocking and math.random() < 0.6 or math.random() < 0.12
+        let heavy = (shown(foe.stance) == .Blocking and math.random() < 0.6) or math.random() < 0.12
         act(bot, if heavy { .Heavy } else { .Light }, now)
     }
 }

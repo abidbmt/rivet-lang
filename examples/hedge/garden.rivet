@@ -34,7 +34,7 @@ pub fn build_garden(open: Set[Cell]) -> Folder {
             let ring = not cell.inside()
             let gate = cell == Cell(x: MIDDLE, y: SIZE + 1)
 
-            if ring and not gate or not ring and not open.has(cell) {
+            if (ring and not gate) or (not ring and not open.has(cell)) {
                 hedge(cell, garden)
             }
         }

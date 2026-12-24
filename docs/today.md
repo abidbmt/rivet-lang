@@ -1485,7 +1485,7 @@ fn step(
 
 ### A function a library runs again
 
-For who writes such a library: `@again` before the field that holds a game's function, and `@once` before the bool that is true where it never runs again. The compiler then refuses a function that changes what isn't put back. [Functions that run again](../language.md#functions-that-run-again)
+For who writes such a library: `@again` before the field that holds a game's function, and `@once` before the bool that is true on the server alone, where it never runs again. The compiler then refuses a function that changes what isn't put back, and leaves what stands under that bool out of a client's code. [Functions that run again](../language.md#functions-that-run-again)
 
 ```rivet,new
 struct Turn {

@@ -10,17 +10,18 @@ use rivet.causes.{Sum}
 let RECENT = 8      -- seconds
 let ROWS = 3
 
--- What a blow took from whoever it found, by its causes, as the fight worked it out: `through` where it
--- beat a shield aside.
-pub fn why(near: Near, harm: number, through: bool) -> Sum? {
-    let place = match near.fight.doing {
+-- What a blow of the `striker` took from whoever it found, by its causes, as the fight worked it out: `through` where
+-- it beat a shield aside.
+pub fn why(striker: Near, harm: number, through: bool) -> Sum? {
+    -- The move they are in now. A blow lands while its move goes on, so it is the one that struck.
+    let place = match striker.fight.doing {
         Move(place) => place
         _ => return nil
     }
 
-    let kind = KINDS[near.kind]
+    let kind = KINDS[striker.kind]
     let move = kind.kit.move(place)
-    let sum = WORN.sum(near.wears, .Harm, move.harm, "the {kind.name}'s {move.name}")
+    let sum = WORN.sum(striker.wears, .Harm, move.harm, "the {kind.name}'s {move.name}")
     sum.to(if through { "your shield, beaten aside" } else { "you stood open" }, harm)
 }
 

@@ -181,7 +181,7 @@ fn draw_often(figure: Drawn, stance: Stance, field: Field, dt: number, every: in
     figure.late += dt
 
     -- A shot is seen in its own frame, and a fall from its beginning.
-    let now = figure.shot != nil or figure.fall == nil and fallen(stance.near)
+    let now = figure.shot != nil or (figure.fall == nil and fallen(stance.near))
 
     if figure.waits < every and figure.known and not now {
         figure.moved = stance.feet - figure.at
