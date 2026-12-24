@@ -19,7 +19,7 @@ pub struct Gun {
 pub struct Car {
     model: Model = .Heron
 
-    -- Its own, whoever drives it.
+    -- The number of its thing.
     number: int = 0
     side: Side = .West
     at: CFrame = CFrame()
@@ -57,15 +57,14 @@ pub struct Car {
     lost: bool = false
 }
 
--- `car` is the thing that carries him, and `number` the vehicle's own, which another driver doesn't change.
+-- `car` is the number of the thing that carries him.
 pub struct Seat {
     car: int
-    number: int
     place: int
 }
 
 pub fn same_seat(a: Seat?, b: Seat?) -> bool {
-    a?.number == b?.number and a?.place == b?.place
+    a?.car == b?.car and a?.place == b?.place
 }
 
 pub struct Man {
