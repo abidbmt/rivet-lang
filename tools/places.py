@@ -48,11 +48,9 @@ MAIN = os.path.join(CACHE, "main")
 FILES = "/mnt/project-files/rivet"
 PLACES = os.path.join(FILES, "games")
 
-# Each place, and where its code is: a game of examples/, or a trial's own folder. The corner is made
-# from the farm by its script, which puts the finished art over the farm's boxes.
+# Each place, and where its code is: a game of examples/, or a trial's own folder.
 GAMES = {
     "farm": "examples/farm",
-    "farm-corner": "examples/farm",
     "evening": "examples/evening",
     "road": "examples/road",
     "crypt": "examples/crypt",
@@ -64,7 +62,6 @@ GAMES = {
 # Where the owner opens each, under rivet/: these paths stay, whatever lies there.
 KNOWN = {
     "farm": "overhaul/trials/farm/places/farm.rbxl",
-    "farm-corner": "overhaul/trials/corner/places/farm-corner-12.rbxl",
     "evening": "games/evening.rbxl",
     "road": "games/road.rbxl",
     "crypt": "overhaul/trials/crypt/places/crypt.rbxl",
@@ -165,15 +162,7 @@ def copy_of(name):
     """The game's code in a folder of its own, ready to build."""
     folder = os.path.join(CACHE, "games", name)
     shutil.rmtree(folder, ignore_errors=True)
-    if name == "farm-corner":
-        # The script works in /tmp/corner, where its trial did.
-        shutil.rmtree("/tmp/corner", ignore_errors=True)
-        shutil.copytree(os.path.join(FILES, "overhaul/trials/corner"), "/tmp/corner",
-                        ignore=shutil.ignore_patterns("places", "pictures", "props", "aim", "*.png", "__pycache__"))
-        run(sys.executable, "src/game.py", cwd="/tmp/corner", env={**os.environ, "FARM": source(name)})
-        shutil.copytree("/tmp/corner/game", folder, ignore=shutil.ignore_patterns("build"))
-    else:
-        shutil.copytree(source(name), folder, ignore=shutil.ignore_patterns("build", "*.luau.map"))
+    shutil.copytree(source(name), folder, ignore=shutil.ignore_patterns("build", "*.luau.map"))
     for file in LEFT_OUT.get(name, []):
         if os.path.exists(os.path.join(folder, file)):
             os.remove(os.path.join(folder, file))
@@ -333,8 +322,7 @@ def look(names):
     if not os.path.exists(MAIN):
         sys.exit("nothing is built yet: python3 tools/places.py build")
     silent = []
-    # The corner is the farm with other walls.
-    names = [name for name in names or GAMES if name != "farm-corner"]
+    names = names or list(GAMES)
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         for name, (seen, out) in zip(names, pool.map(look_one, names)):
             print(f"\n{name}")
