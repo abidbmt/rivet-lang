@@ -1,0 +1,97 @@
+use field.{Stuff, farm, field}
+use kit.{Shapes}
+use numbers.{METRE}
+use rivet.boxes.{Box}
+use stands.{Shown, shown_as, stood}
+
+-- What is drawn is held against the boxes, which stop a body and a bullet.
+
+test("each wall, hedge and trunk is drawn where it stops a body, as long as its box") {
+    let shapes = stood(field)
+
+    for box in field.boxes {
+        let kind = shown_as(box)
+
+        let start = match kind {
+            Wall => "Wall"
+            Hedge => "HedgeCore"
+            Edge => "EdgeWall"
+            Trunk => "TreeWood"
+            _ => continue
+        }
+
+        let long = math.max(box.size.X, box.size.Z) / METRE
+        var covered = 0.0
+
+        for one in shapes {
+            if string.sub(one.name, 1, string.len(start)) != start {
+                continue
+            }
+
+            let there = box.inward(one.at.Position * METRE - box.at) / METRE
+            let inside = math.abs(there.X) < box.size.X / METRE / 2 + 0.05 and math.abs(there.Z) < box.size.Z / METRE / 2 + 0.05
+
+            if inside {
+                covered += if kind == .Edge { 11 * one.size.X } else if kind == .Trunk { long } else { 2.4 * one.size.X }
+            }
+        }
+
+        if kind == .Trunk {
+            expect(covered == long)
+        } else {
+            expect(math.abs(covered - long) < 0.8)
+        }
+    }
+}
+
+fn within(box: Box[Stuff], at: Vector3) -> bool {
+    let there = box.inward(at - box.at)
+    math.abs(there.X) < box.size.X / 2 and math.abs(there.Y) < box.size.Y / 2 and math.abs(there.Z) < box.size.Z / 2
+}
+
+test("no box is left as a grey box, and what fills one is as large as it is") {
+    for box in field.boxes {
+        expect(shown_as(box) != .Grey)
+    }
+
+    let shapes = stood(field)
+
+    for box in field.boxes.filter(|box| shown_as(box) == .Boards) {
+        var covered = 0.0
+
+        for one in shapes {
+            let up = Vector3.yAxis * (one.size.X * 1.35)
+
+            if string.sub(one.name, 1, 6) == "Boards" and within(box, (one.at.Position + up) * METRE) {
+                covered += 2.7 * one.size.X * 2 * one.size.Z
+            }
+        }
+
+        expect(math.abs(covered * METRE ^ 2 - box.size.Y * math.max(box.size.X, box.size.Z)) < 0.1)
+    }
+}
+
+test("nothing that looks solid is drawn where no box is") {
+    for one in stood(field) {
+        let solid = ["Wall0", "Wall1", "Wall2", "Post", "EdgeWall", "TreeWood", "HedgeCore"].contains(one.name)
+
+        if solid {
+            let at = one.at.Position * METRE
+            expect(field.boxes.any(|box| box.touches(at.X, at.Z, 0.35 * METRE)))
+        }
+    }
+}
+
+test("every shape that the rules name is in the kit") {
+    let names: Set[string] = Set([])
+
+    for one in stood(farm()) {
+        names.add(one.name)
+    }
+
+    for name in names {
+        expect(Shapes.kit.FindFirstChild(name) != nil)
+    }
+
+    print("{stood(field).len()} things, {names.len()} shapes")
+}
