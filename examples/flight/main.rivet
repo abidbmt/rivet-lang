@@ -249,6 +249,9 @@ client fn move_aim(camera: Camera) {
 
     chasing = false
     mouse_went += by.Magnitude
+
+    -- So the circle goes as far on the screen as the mouse does.
+    let wide = math.tan(math.rad(camera.FieldOfView) / 2) * 2
     let fine = camera.FieldOfView / 74
 
     if grips {
@@ -259,7 +262,7 @@ client fn move_aim(camera: Camera) {
 
     -- The circle goes the way the mouse does on the screen, also while the head looks elsewhere.
     let across = aim.Cross(camera.CFrame.UpVector).Unit
-    aim = (aim + (across * by.X - across.Cross(aim) * by.Y) * 0.0022 * fine).Unit
+    aim = (aim + (across * by.X - across.Cross(aim) * by.Y) * wide / math.max(camera.ViewportSize.Y, 200)).Unit
 
     -- Never farther from the nose than one still sees it: 15 degrees already ask for all.
     if let plane = screen.own() {
