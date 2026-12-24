@@ -59,27 +59,32 @@ jobs:
       - name: Luau, at the release in tools/luau-version
         run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
 
-      # The longest tests (LONG in tests/cases.rs) run on main, and in a pull
-      # request for the games it changes: its merge has main as first parent.
-      - name: The tests written in Rivet, every game's too, and the cheaters in them
-        if: matrix.part == 'games'
-        working-directory: compiler
+      # The longest tests (LONG in tests/cases.rs) and the cheaters run on main,
+      # and in a pull request for the games it changes: its merge has main as
+      # first parent.
+      - name: The games it changes
+        if: matrix.part == 'games' || matrix.part == 'cases'
         env:
           PR: ${{ github.event.pull_request.number }}
         run: |
           RIVET_LONG=1
           if [ -n "$PR" ]; then
-            RIVET_LONG=$(git diff --name-only HEAD^1 HEAD -- ../examples | cut -d/ -f2 | sort -u | paste -sd, -)
+            RIVET_LONG=$(git diff --name-only HEAD^1 HEAD -- examples | cut -d/ -f2 | sort -u | paste -sd, -)
             echo "The longest tests of: ${RIVET_LONG:-no game}"
           fi
-          export RIVET_LONG
-          cargo test --test cases tests_written_in_rivet
-          cargo test --test cheat
+          echo "RIVET_LONG=$RIVET_LONG" >> "$GITHUB_ENV"
 
-      - name: The case tests
+      - name: The tests written in Rivet, every game's too
+        if: matrix.part == 'games'
+        working-directory: compiler
+        run: cargo test --test cases tests_written_in_rivet
+
+      - name: The case tests, and the cheaters in the games
         if: matrix.part == 'cases'
         working-directory: compiler
-        run: cargo test --test cases -- --skip tests_written_in_rivet
+        run: |
+          cargo test --test cases -- --skip tests_written_in_rivet
+          cargo test --test cheat
 
       # `servers` mostly waits, so it runs beside the rest.
       - name: The framework's tests, and those of a run on Roblox's servers

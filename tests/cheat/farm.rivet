@@ -243,8 +243,8 @@ test("aim: a hundred fights against one bot") {
 let ROUND = 3 * RATE
 
 -- How often she struck him, and how often of that once he was behind the wall: a quarter of a second after he began
--- to go down, on the server.
-fn peeks(player: Player, who: Who, times: int) {
+-- to go down, on the server. How long after that he was struck at the latest, in seconds.
+fn peeks(player: Player, who: Who, times: int) -> number {
     numbers.fighting.a_side = 0
     await task.wait(2)
     let me = arena.of(player)[1]
@@ -287,19 +287,87 @@ fn peeks(player: Player, who: Who, times: int) {
     }
 
     print("+ {who}, he goes down behind a wall: times {times}, hits {struck}, behind_it {late}")
-    print("{who}: the latest {latest / RATE} s after he began to go down")
+    print("{who}: the latest {math.round(latest / RATE * 100) / 100} s after he began to go down")
+    latest / RATE
 }
 
 test("late: he goes down behind a wall, and a person shoots") {
-    await peeks(await join("Ana"), .Person, 50)
+    let _ = await peeks(await join("Ana"), .Person, 50)
 }
 
 test("late: he goes down behind a wall, and a machine shoots") {
-    await peeks(await join("Ana"), .Machine, 50)
+    let _ = await peeks(await join("Ana"), .Machine, 50)
 }
 
 test("late: he goes down behind a wall, and a machine that says it is behind shoots") {
-    await peeks(await join("Ana"), .Behind, 50)
+    expect(await peeks(await join("Ana"), .Behind, 50) < 0.5)
+}
+
+------------------------------------------------------------------------
+-- Hands that no keyboard has
+------------------------------------------------------------------------
+
+-- A key gives 1. This machine says a million.
+client remote fn rush(size: number) {
+    played = |hands, _| {
+        hands.legs.there = true
+        hands.legs.run = true
+        hands.legs.walk = Vector2(size, size)
+    }
+}
+
+test("fast: hands of a million run no farther") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    let far: [number] = []
+
+    for size in [1, 1e6] {
+        let man = arena.of(ana)[1]
+        rush(ana, size)
+        start(man)
+        await task.wait(0.5)
+        let from = man.near.body.at
+        await task.wait(3)
+        far.push((man.near.body.at - from).Magnitude / METRE)
+    }
+
+    print("+ three seconds at a run: a_key {math.round(far[1] * 10) / 10}, a_million {math.round(far[2] * 10) / 10}")
+    expect(far[2] < far[1] + 0.5)
+}
+
+-- A person presses the trigger and holds it. This machine also presses it anew in each step.
+client remote fn hold(presses: bool) {
+    var first = true
+
+    played = |hands, _| {
+        hands.legs.there = true
+        hands.gun.trigger = true
+
+        if first or presses {
+            hands.gun.fire.press()
+            first = false
+        }
+    }
+}
+
+test("fast: a trigger pressed sixty times a second fires no faster than the rifle") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    let fired: [int] = []
+
+    for presses in [false, true] {
+        let man = arena.of(ana)[1]
+        start(man)
+        await task.wait(0.5)
+        hold(ana, presses)
+        await task.wait(0.2)
+        let from = man.own().rifle.shots
+        await task.wait(1)
+        fired.push(man.own().rifle.shots - from)
+    }
+
+    print("+ a second of fire: held {fired[1]}, pressed_each_step {fired[2]}")
+    expect(fired[2] <= numbers.man.shooting.per_minute / 60 + 1)
 }
 
 ------------------------------------------------------------------------

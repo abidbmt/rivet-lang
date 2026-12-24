@@ -120,7 +120,7 @@ client remote fn shot(number: int, muzzle: Vector3, way: Vector3) {
 
 `near` is the gun beside you, `mid` at some 50 metres, `far` at some 300, and `rings` what rings after it. Only `near` is needed; the others make a far gun sound far, which a quiet near one doesn't. `flies: 80` says how many metres the bullet went before something stopped it. `by` is whose gun it is, by any number of the game's own: its next shot cuts the ring of its last, so a burst stays clear.
 
-A bullet that passes within 4 metres of the player is `.Danger`: it always plays, and the others hush for a moment.
+A bullet that passes within 4 metres of the player is `.Danger`: it always plays, the others hush for a moment, and the more of them there are, the louder it is.
 
 ## An engine
 

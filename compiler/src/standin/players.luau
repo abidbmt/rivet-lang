@@ -850,7 +850,7 @@ return function(S, options)
 				return
 			end
 			side.sent += 1
-			local item = { r = r, own = side.pressed, values = carry_all(...) }
+			local item = { r = r, own = side.pressed, copies = true, values = carry_all(...) }
 			if not send(if reliable then side.up else side.up_quick, item) then
 				side.lost += 1
 			end
@@ -1073,7 +1073,9 @@ return function(S, options)
 			for _, l in { side.up, side.up_quick } do
 				for _, item in arrived(l) do
 					local function find(i)
-						local there = if item.own then i else side.origin[i]
+						-- A test names the server's Instances, and a player's
+						-- program its own copies, also for a key a test pressed.
+						local there = if item.copies then side.origin[i] else i
 						-- A player goes as the test's own.
 						for _, p in listed do
 							if p.rivet_root == there then
