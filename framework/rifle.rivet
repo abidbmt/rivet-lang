@@ -388,7 +388,8 @@ pub fn handle[G: Walls](
     -- The body behind the gun is pushed round and up, and the look with it.
     if walk.there {
         let pushed = rifle.hold.climb.at + rifle.hold.rest
-        body.yaw = walk.yaw + math.rad(pushed.X)
+        body.pushed = math.rad(pushed.X)
+        body.yaw = walk.yaw + body.pushed
         body.pitch = math.clamp(walk.pitch + math.rad(pushed.Y), -STEEP, STEEP)
     }
 

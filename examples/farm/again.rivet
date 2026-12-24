@@ -234,6 +234,9 @@ struct Showing {
     theirs_from: int = 0
     fired: int = 0
 
+    -- Since when the one who shot had them in sight without a break.
+    saw_from: int = 0
+
     -- The moment on the screen, in steps, and the seconds it has stood still at the end.
     time: number = 0
     held: number = 0
@@ -540,6 +543,7 @@ client fn why_theirs(now: Showing) -> [string] {
     let all = looks(death.shooter, death.victim, now.theirs_from, now.fired)
     let hid = all.find(|look| not look.inside or not seen(look.sight))
     let first = if hid == nil { all.len() } else { (table.find(all, hid) ?? 1) - 1 }
+    now.saw_from = math.min(now.fired - first * 4, now.fired - RATE)
 
     lines.push(if all.len() == 0 or first == 0 {
         if all.len() > 0 and all[1].sight == .Leaves { "They fired through the leaves." } else { "They fired at what little they saw of you." }
@@ -910,6 +914,9 @@ client fn open_up(now: Showing) {
     now.theirs_from = life_from(death.shooter, now.fired)
     now.why_mine = why_mine(now)
     now.why_theirs = why_theirs(now)
+
+    -- Before the other one sees them there is only a wall to look at.
+    now.theirs_from = math.max(now.theirs_from, now.saw_from - RATE)
     silent()
     line_parts(0)
     look_with(now, now.eyes)
@@ -1398,23 +1405,35 @@ client fn middle() -> number {
     if room().Y < 500 { -100 } else { 0 }
 }
 
-client fn width() -> UDim2 {
-    UDim2(1, if room().X < 600 { -24 } else { -240 }, 0, 0)
+client fn widest() -> number {
+    if left() { room().X * if room().Y < 500 { 0.62 } else { 0.45 } } else { room().X - if room().X < 600 { 24 } else { 240 } }
 }
 
 client fn words(text: string, size: int, left: bool) -> TextLabel {
     TextLabel(
         Text: text,
-        Size: UDim2(1, 0, 0, 0),
-        AutomaticSize: .Y,
-        BackgroundTransparency: 1,
+        Visible: text != "",
+        AutomaticSize: .XY,
+        BackgroundColor3: Color3.fromRGB(16, 16, 18),
+        BackgroundTransparency: 0.35,
+        BorderSizePixel: 0,
         TextWrapped: true,
         TextXAlignment: if left { .Left } else { .Center },
         TextColor3: Color3.fromRGB(235, 235, 230),
-        TextStrokeTransparency: 0.2,
         TextSize: size,
         Font: .BuilderSansBold,
-    )
+    ) {
+        UICorner(CornerRadius: UDim(0, 8))
+
+        UIPadding(
+            PaddingTop: UDim(0, 6),
+            PaddingBottom: UDim(0, 6),
+            PaddingLeft: UDim(0, 12),
+            PaddingRight: UDim(0, 12),
+        )
+
+        UISizeConstraint(MaxSize: Vector2(widest(), math.huge))
+    }
 }
 
 client fn again_words() -> ScreenGui {
@@ -1424,24 +1443,32 @@ client fn again_words() -> ScreenGui {
         Frame(
             AnchorPoint: Vector2(0.5, 0),
             Position: UDim2(0.5, middle(), 0, if room().X < 600 { 60 } else { 12 }),
-            Size: width(),
+            Size: UDim2.fromOffset(widest(), 0),
             AutomaticSize: .Y,
             BackgroundTransparency: 1,
         ) {
-            words(title, 24, left: false)
+            UIListLayout(HorizontalAlignment: .Center)
+            words(title, if room().Y < 500 { 20 } else { 24 }, left: false)
         }
 
-        -- The reason grows upward, away from the keys under it.
+        -- The reason stands at the bottom and grows upward, away from the keys under it. The key that shows it again
+        -- stands by the line that says how they died.
         Frame(
-            AnchorPoint: Vector2(if left() { 0 } else { 0.5 }, 1),
-            Position: if left() { UDim2(0.03, 0, 1, -12) } else { UDim2(0.5, middle(), 1, -12) },
-            Size: if left() { UDim2.fromScale(if room().Y < 500 { 0.62 } else { 0.45 }, 0) } else { width() },
+            AnchorPoint: Vector2(if left() { 0 } else { 0.5 }, if showing == nil { 0 } else { 1 }),
+            Position: if left() {
+                UDim2(0.03, 0, 1, -12)
+            } else if showing != nil {
+                UDim2(0.5, middle(), 1, -12)
+            } else {
+                UDim2(0.5, middle(), if room().X < 600 { 0.12 } else if room().Y < 500 { 0.46 } else { 0.32 }, 0)
+            },
+            Size: UDim2.fromOffset(widest(), 0),
             AutomaticSize: .Y,
             BackgroundTransparency: 1,
         ) {
-            UIListLayout(Padding: UDim(0, 6))
-            words(why, 24, left: left())
-            words(hint, 20, left: left())
+            UIListLayout(Padding: UDim(0, 6), HorizontalAlignment: if left() { .Left } else { .Center })
+            words(why, if room().Y < 500 { 18 } else { 24 }, left: left())
+            words(hint, 26, left: left())
         }
     }
 }

@@ -41,7 +41,7 @@ pub client fn draw_gun() {
 
     if hand.sounds(shown.arms) {
         after(0.4) {
-            say(by_feel(rifle, numbers.man.shooting), 1.6)
+            say("The magazine: {by_feel(rifle, numbers.man.shooting)}", 2.4)
         }
     }
 }

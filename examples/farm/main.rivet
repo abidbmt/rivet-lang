@@ -2,6 +2,7 @@ use rivet.act.{RATE}
 use again.{draw_again}
 use arena.{arena, screen}
 use field.{build, field}
+use holding.{hold_farm}
 use measure.{drawn}
 use bots.{think}
 use sides.{enlist, fill}
@@ -19,6 +20,8 @@ arena.before = |tick| {
     if tick % RATE == 0 {
         fill()
     }
+
+    hold_farm(tick)
 
     think(tick)
 }

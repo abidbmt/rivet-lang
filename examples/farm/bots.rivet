@@ -138,6 +138,13 @@ pub fn add_bot(side: Side, home: Vector3, facing: number) -> Bot {
     bot
 }
 
+-- All of them begin at their walls again, and know of nobody.
+pub fn begin_all() {
+    for bot in bots {
+        bot.alive = false
+    }
+}
+
 pub fn remove_bot(side: Side) -> bool {
     for (i, bot) in bots.enumerate() {
         if bot.man.near.side == side {
@@ -486,9 +493,14 @@ fn others_firing(bot: Bot) -> int {
     (firing[bot.target] ?? 0) - if bot.burst > 0 { 1 } else { 0 }
 }
 
--- Whether a mate stands where the bullet goes.
+-- How far from its line a bullet may pass a mate, and in how many seconds they may walk into it.
+let ROOM = 1.1
+let STEPS_IN = 0.35
+
+-- Whether a mate stands where the bullet goes, or walks into it. A bullet that misses flies on.
 fn mate_ahead(man: Soldier, from: Vector3, to: Vector3) -> bool {
     let way = to - from
+    let whole = way + way.Unit * 15 * METRE
 
     standing[man.near.side]!.any(|other| {
         if other.id == man.id {
@@ -496,8 +508,12 @@ fn mate_ahead(man: Soldier, from: Vector3, to: Vector3) -> bool {
         }
 
         let middle = other.near.body.at + Vector3(0, 1.1 * METRE, 0)
-        let along = math.clamp((middle - from).Dot(way) / way.Dot(way), 0, 1)
-        along > 0 and (from + way * along - middle).Magnitude < 0.9 * METRE
+
+        [0, STEPS_IN].any(|soon| {
+            let there = middle + other.near.body.velocity * soon
+            let along = math.clamp((there - from).Dot(whole) / whole.Dot(whole), 0, 1)
+            along > 0 and (from + whole * along - there).Magnitude < ROOM * METRE
+        })
     })
 }
 
@@ -798,6 +814,10 @@ fn load(bot: Bot, now: Now) {
     }
 }
 
+fn looks_along(bot: Bot) -> Vector3 {
+    CFrame.fromOrientation(bot.look.at.Y, bot.look.at.X, 0).LookVector
+}
+
 -- The trigger, in bursts: `turned` is how far the hands are off, and within `wide` they hit.
 fn fire(bot: Bot, now: Now, turned: number, wide: number) {
     let man = bot.man
@@ -831,6 +851,13 @@ fn fire(bot: Bot, now: Now, turned: number, wide: number) {
         }
 
         firing[bot.target] += 1
+    }
+
+    -- Where the rifle points now, not where they mean to hit.
+    if mate_ahead(man, now.from, now.from + looks_along(bot) * far * METRE) {
+        bot.burst = 0
+        bot.waits = RATE // 4
+        return
     }
 
     if rifle.next <= 0 and turned < wide * 2 {

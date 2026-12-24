@@ -7,6 +7,7 @@ use rivet.boxes.{Boxes, Hole, door, window}
 pub enum Stuff {
     Ground
     Stone
+    Roof
     Wood
     Steel
     Leaves
@@ -16,13 +17,26 @@ pub enum Stuff {
         self != .Leaves
     }
 
-    fn grey(self) -> Color3 {
+    -- Dull enough that both sides' colours stand out before it.
+    fn colour(self) -> Color3 {
         match self {
-            Ground => Color3.fromRGB(112, 114, 110)
-            Stone => Color3.fromRGB(150, 150, 150)
-            Wood => Color3.fromRGB(128, 124, 119)
+            Ground => Color3.fromRGB(96, 108, 72)
+            Stone => Color3.fromRGB(138, 135, 130)
+            Roof => Color3.fromRGB(78, 80, 88)
+            Wood => Color3.fromRGB(112, 88, 66)
             Steel => Color3.fromRGB(186, 190, 196)
-            Leaves => Color3.fromRGB(92, 100, 91)
+            Leaves => Color3.fromRGB(62, 82, 48)
+        }
+    }
+
+    fn made_of(self) -> Enum.Material {
+        match self {
+            Ground => .Grass
+            Stone => .Cobblestone
+            Roof => .Slate
+            Wood => .WoodPlanks
+            Steel => .Metal
+            Leaves => .LeafyGrass
         }
     }
 }
@@ -93,7 +107,7 @@ fn farmhouse(field: Field) {
 -- Three slabs, each narrower, stand for a pitched roof.
 fn roof(field: Field, x: number, y: number, z: number, wide: number, deep: number) {
     for i in 0..2 {
-        field.box(x, y + i * 0.6, z, wide, 0.6, deep * (1 - i * 0.3), .Stone)
+        field.box(x, y + i * 0.6, z, wide, 0.6, deep * (1 - i * 0.3), .Roof)
     }
 }
 
@@ -209,6 +223,7 @@ fn fields(field: Field) {
 -- The parts players see and bullets meet: what stops one is in `Solid`, what only hides is in `Leaves`.
 pub fn build(field: Field) -> Folder {
     workspace.FindFirstChild("Baseplate")?.Destroy()
+    workspace.FindFirstChildOfClass("SpawnLocation")?.Destroy()
 
     let world = Folder(Name: "Farm") {
         let solid = Folder(Name: "Solid")
@@ -220,8 +235,8 @@ pub fn build(field: Field) -> Folder {
         Size: Vector3(HALF * 2.6, 4, HALF * 2.6),
         CFrame: CFrame(0, -2, 0),
         Anchored: true,
-        Color: Stuff.Ground.grey(),
-        Material: .SmoothPlastic,
+        Color: Stuff.Ground.colour(),
+        Material: Stuff.Ground.made_of(),
         Parent: solid,
     )
 
@@ -231,8 +246,8 @@ pub fn build(field: Field) -> Folder {
             Size: box.size,
             CFrame: CFrame(box.at) * CFrame.Angles(0, box.turn, 0),
             Anchored: true,
-            Color: box.stuff.grey(),
-            Material: .SmoothPlastic,
+            Color: box.stuff.colour(),
+            Material: box.stuff.made_of(),
             CanCollide: box.stuff.stops(),
             Parent: if box.stuff.stops() { solid } else { leaves },
         )

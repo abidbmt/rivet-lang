@@ -281,3 +281,46 @@ test("twenty fight") {
     print("a step: {steps[steps.len() // 2]} ms in the middle, {steps[steps.len() * 99 // 100]} at most in 99 of 100, {steps[steps.len()]} at worst; the bots' thoughts {middle(thoughts)}")
     print("{hits.len()} hits, {hits.count(|hit| hit.dead)} kills")
 }
+
+test("a bot holds its fire while a mate runs through behind the enemy") {
+    numbers.fighting.a_side = 2
+
+    let men = [(17, 57), (-50, 55), (17, 60)].map(|place| {
+        let (x, z) = place
+        let man = arena.add()
+        man.near.side = if z == 60 { .North } else { .South }
+        man.kept().home = Vector3(x, 0, z) * METRE
+        start(man)
+        man
+    })
+
+    let target = men[1]
+    let mate = men[3]
+    await task.wait(1.5)
+    let bot = bots[1]
+    start(bot.man)
+    bot.alive = false
+    mate.hands.legs.there = true
+    mate.hands.legs.yaw = math.pi / 2
+
+    for _ in 1..60 * RATE {
+        target.kept().health = 100
+        mate.kept().health = 100
+        bot.man.near.body.at = Vector3(17, 0, 32) * METRE
+        mate.near.body.at = Vector3(mate.near.body.at.X, 0, 60 * METRE)
+        mate.hands.legs.walk = Vector2(0, 1)
+        mate.hands.legs.run = true
+        let off = mate.near.body.at.X / METRE - 17
+
+        if math.abs(off) > 3 {
+            mate.hands.legs.yaw = if off > 0 { math.pi / 2 } else { -math.pi / 2 }
+        }
+
+        await task.wait(1 / RATE)
+    }
+
+    let its = hits.filter(|hit| hit.of == bot.man.id)
+    let mates = its.count(|hit| hit.who == mate.id)
+    print("{bot.man.own().rifle.shots} shots, {its.len()} hits, {mates} on the mate")
+    expect(its.len() > 2 and mates == 0)
+}

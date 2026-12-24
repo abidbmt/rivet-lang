@@ -32,7 +32,13 @@ pub struct Looking {
 pub struct Fighting {
     -- Bots fill the places that players leave.
     a_side: int = 4
+
+    -- Seconds from a death to a new life.
     back_in: number = 4
+
+    -- Seconds a side must have the farm to win it, and how long until it begins again.
+    holds_for: int = 180
+    begins_again_in: int = 8
 
     -- Seconds until a bot notices who stands in the open 10 metres away, and at 80 metres.
     notice_near: number = 0.25

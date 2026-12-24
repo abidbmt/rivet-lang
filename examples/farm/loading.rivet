@@ -6,6 +6,9 @@ use worn.{both_dressed}
 
 pub client var loading = true
 
+-- Whether the camera is in the soldier's eye yet.
+pub client var begun = false
+
 -- For so many seconds: nothing in Roblox tells when the pictures are on.
 client let SEEN_FOR = 7
 
@@ -39,6 +42,11 @@ client {
     spawn {
         bodies = both_dressed()
         await task.wait(SEEN_FOR)
+
+        while not begun {
+            await task.wait()
+        }
+
         loading = false
         shade.Destroy()
 
