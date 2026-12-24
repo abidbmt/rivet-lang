@@ -1493,7 +1493,17 @@ pub struct Host[N, O, K, H, E] {
         let at = self.at
         at.tick += 1
         self.clock.tick = at.tick
-        numbers_at(self.rules.name, at.tick)
+        numbers_at(self.rules.name, at.tick, || {
+            var most = 0
+
+            for viewer in self.viewers {
+                if viewer.now != nil {
+                    most = math.max(most, math.ceil(at.tick - viewer.view))
+                }
+            }
+
+            most
+        })
 
         if let before = self.before {
             before(at.tick)
