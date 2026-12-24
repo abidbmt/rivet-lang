@@ -1,5 +1,7 @@
+use rivet.car.{engine_in}
 use aboard.{Aboard, mine}
 use crewman.{AtWheel, pose}
+use dashboard.{gear_name}
 use fleet.{Model as Kind}
 use numbers.{METRE, studs}
 use skin.{Skins, still}
@@ -91,6 +93,8 @@ struct Inside {
     wheel: MeshPart? = nil
     needles: [Part] = []
     shows: [number] = [0, 0, 0, 0, 0]
+    gear: TextLabel? = nil
+    lamp: Part? = nil
 }
 
 client var inside: Inside? = nil
@@ -126,13 +130,27 @@ client fn built(kind: Kind) -> Inside {
         made.needles.push(needle)
     }
 
+    -- The gear stands in a small window over the dials, and the red lamp is a real one.
+    let size = cab_of(kind).size * METRE
+    let window = Part(Size: Vector3(0.03, 0.03, 0.004) * size, Color: Color3.fromRGB(16, 18, 17), CastShadow: false)
+    let gear = TextLabel(Size: UDim2.fromScale(1, 1), BackgroundTransparency: 1, TextColor3: Color3.fromRGB(240, 214, 150), TextScaled: true, Font: .BuilderSansBold)
+
+    gear.Parent = SurfaceGui(Face: .Back, CanvasSize: Vector2(60, 60), LightInfluence: 0, Parent: window)
+    let lamp = Part(Shape: .Ball, Size: Vector3.one * (0.017 * size), Color: Color3.fromRGB(255, 60, 40), Material: .Neon, CastShadow: false)
+    still(window, folder)
+    still(lamp, folder)
+    made.needles.push(window)
+    made.gear = gear
+    made.lamp = lamp
     made
 }
 
 fn reads(found: Aboard) -> [number] {
     let motion = found.car.motion
     let speed = math.abs(motion.speed.Dot(motion.at.LookVector)) * 3.6
-    [speed, motion.revs, 82, math.min(motion.revs / 800, 4), 0.8]
+    let engine = engine_in(found.vehicle.chassis)
+    let oil = if engine != nil { motion.engine.pressure(engine, motion.revs) } else { 0 }
+    [speed, motion.revs, motion.engine.heat, oil, motion.engine.fuel]
 }
 
 -- Whether the player looks out from the driver's place, with his board before him.
@@ -174,6 +192,18 @@ pub client fn draw_inside(dt: number) {
     }
 
     let board = under * studs(cab.board)
+    let engine = engine_in(found.vehicle.chassis)
+    shown.needles[6].CFrame = board * CFrame(Vector3(0, 0.073, 0) * (cab.size * METRE))
+
+    if let gear = shown.gear {
+        gear.Text = gear_name(found.car.motion)
+    }
+
+    if let lamp = shown.lamp {
+        lamp.CFrame = board * CFrame(Vector3(-0.03, 0.041, 0.006) * (cab.size * METRE))
+        lamp.Transparency = if engine != nil and found.car.motion.engine.warns(engine) { 0 } else { 1 }
+    }
+
     let share = 1 - math.exp(-dt / SETTLES)
 
     for (i, reading) in reads(found).enumerate() {

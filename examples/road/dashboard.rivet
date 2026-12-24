@@ -3,6 +3,7 @@ use rivet.dials.{dial, lamp}
 use rivet.engine.{sheet_of}
 use rivet.window.{fit, room}
 use aboard.{Aboard, mine}
+use inside.{drives_inside}
 use lever.{lever}
 
 -- What the driver has before him: how fast, how many turns, how hot, the oil and the fuel, and one lamp.
@@ -21,7 +22,7 @@ client let fastest = 100
 client var most = 4000.0
 client var limit = 3600.0
 
-client fn gear_name(motion: CarMotion) -> string {
+pub client fn gear_name(motion: CarMotion) -> string {
     let name = if motion.change > 0 { "-" } else if motion.gear == 0 { "N" } else if motion.gear < 0 { "R" } else { "{motion.gear}" }
     if lever == nil { name } else { "{name} by hand" }
 }
@@ -57,7 +58,8 @@ pub client fn read_dials() {
     let motion = found.car.motion
     let engine = engine_in(found.vehicle.chassis) ?? return
 
-    if place.job != .Driver or found.car.lost {
+    -- With the car's own board before him he reads that, but on a small screen it is too small.
+    if place.job != .Driver or found.car.lost or drives_inside() != nil and not small() {
         return
     }
 
