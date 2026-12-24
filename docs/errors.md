@@ -1395,6 +1395,8 @@ main.rivet:7:17: error[screen]: this block is made again each time `names` chang
 
 A screen's block follows the values it reads and is made again when they change, long after the function that first made it has returned. So it gives the screen and changes nothing else ([screens](guides/screens.md)).
 
+A block that reads the clock, or a property that Roblox changes without telling, such as a Part's `Position`, would be made again every frame. Read it in a property, which is set again instead: `Visible: part.Position.Y < 0`.
+
 ## `rich`: rich text's tags, and a `Rich` where a string goes
 
 ```rivet,fails

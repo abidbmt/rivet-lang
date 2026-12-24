@@ -12,6 +12,7 @@
 | `roblox-template.py` | The test place as the owner saved it, the template of every place they get |
 | `roblox-archive-run.py` | A game built into an archive, run by Roblox from a saved version of the test place, which it then saves back |
 | `roblox-api.py` | Roblox's API for the compiler, [compiler/roblox/](../compiler/roblox/README.md) |
+| `roblox-tells.py` | Which of Roblox's properties tell when they change, asked of a real server, for `compiler/roblox/tells.txt` |
 | `roblox-watch.py` | The daily watch's run on today's server: `api.txt` moved to its build, every game's checks there |
 | `platform-age.py` | The log's age, at session start |
 | `cldr.py` | `framework/language.rivet` and `compiler/src/text/cldr.rs`, each language's plurals, numbers, lists and ordinals, from CLDR |
