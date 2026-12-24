@@ -191,10 +191,7 @@ const AT: &[(&str, &str)] = &[
         "product",
         "@product(\"250 coins\", robux: 25): a developer product",
     ),
-    (
-        "private",
-        "@private: a field only this file reads and sets",
-    ),
+    ("private", "@private: a field only this file reads and sets"),
     ("native", "@native: compiled to machine code"),
     (
         "keys",

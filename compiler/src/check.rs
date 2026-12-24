@@ -6812,6 +6812,13 @@ impl<'a> Checker<'a> {
             if a.args.is_some() {
                 self.error(a.span, "`@private` takes no values".to_string());
             }
+            if self.p.structs[sid as usize].tag.is_some() {
+                self.error(
+                    a.span,
+                    "a tag struct's field is its Instance's attribute, which anything in the place can set, so it can't be `@private`".to_string(),
+                );
+                continue;
+            }
             self.p.structs[sid as usize]
                 .private
                 .push((name.text.clone(), name.span));

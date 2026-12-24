@@ -1,5 +1,5 @@
 -- `@private` before a field: only its own file reads and sets it.
-use meter.{Lock, Meter, Mote, Plain, lock, meter}
+use meter.{Lock, Meter, Mote, Plain, Wallet, lock, meter}
 
 fn all(way: Meter, old: Meter?, box: Lock) {
     print("{way.name} {way.total()} {box.opens(3)}")
@@ -31,3 +31,12 @@ fn all(way: Meter, old: Meter?, box: Lock) {
 }
 
 all(meter(1), nil, lock(3))
+
+on Players.PlayerAdded |player| {
+    let wallet = Wallet.of(player) ?? return
+    wallet.coins += 1
+}
+
+client {
+    print(Wallet.mine.coins)
+}

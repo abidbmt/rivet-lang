@@ -101,6 +101,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
         &[
             "`*` of `*` is private: only *",
             "`*` is made in `*` alone: *",
+            "*so it can't be `@private`",
         ],
     ),
     (

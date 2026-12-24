@@ -47,6 +47,16 @@ pub entity struct Mote {
     speed: number = 1
 }
 
+pub tag struct Lamp: Part {
+    @private
+    lit: bool = false
+}
+
+pub player struct Wallet {
+    @private
+    coins: int = 0
+}
+
 pub struct Plain {
     @private(2)
     left: int = 0
