@@ -5,19 +5,50 @@ use units.{GRAVITY, STUD, studs}
 -- Who holds the stick when no hand does: the helper that flies to where the mouse points, and the
 -- pilot of the grey aircraft one hunts.
 
--- How the helper turns: radians a second for each radian off, how fast it slows a turn down, how fast it
--- rolls for each radian of bank, how hard and how far down it pushes instead of rolling over, and how much rudder it adds.
-let QUICK = 2.8
+-- How the helper turns: radians a second for each radian off, how fast it slows a turn down, how fast it rolls
+-- for each radian of bank and from how much on it rolls in earnest, how hard and how far down it pushes instead
+-- of rolling over, and how much rudder it adds.
+let QUICK = 1.3
 let STOP = 0.8
 let ROLL = 4.0
+let ROLL_FROM = 0.4
 let PUSH = 2.0
 let NEAR_DOWN = 0.35
-let FEET = 4.0
+let FEET = 8.0
 
--- Pitch, roll and a little rudder that turn the nose to `aim`, a direction in the world, which itself turns
--- by `rate` (radians a second, in the world). One rule for near and far: how fast the nose has to turn says
--- how the air must push the aircraft, gravity counted in, and the lift is rolled there and pulled that hard.
-pub fn fly_to(near: Near, aim: Vector3, stick: Stick, rate: Vector3 = Vector3.zero) {
+-- What it takes for a hand's miss: a change of less than half a g it follows slowly, and one over six g at once
+-- (parts of the way in each step). Sideways it also asks how long it lasts: a turn is one from 2 g on that stays,
+-- or from 7 g on at once. For less the wings stay nearly level, as if the lift had so much more to carry.
+let SLOW = 0.03
+let AT_ONCE = 0.3
+let LASTS = 0.012
+let TURN_LONG = 2.0
+let TURN_NOW = 7.0
+let CARRY = 2.0
+
+-- What the helper remembers of one hand: where the circle was, how fast it turns, in radians a second, what it
+-- asked of the lift, in g, and what it has asked for longer.
+pub struct Helper {
+    aim: Vector3? = nil
+    rate: Vector3 = Vector3.zero
+    asked: Vector3 = Vector3.zero
+    long: Vector3 = Vector3.zero
+}
+
+-- How fast the circle itself turns: who keeps it on a turning aircraft gets the nose there, not behind it. A
+-- flick counts as no more than a hard turn, and a slow drift hardly.
+fn turning(helper: Helper, aim: Vector3) -> Vector3 {
+    let moved = (aim - (helper.aim ?? aim)) * 60
+    let rate = if moved.Magnitude > 0.5 { moved.Unit * 0.5 } else { moved }
+    helper.aim = aim
+    helper.rate += (rate - helper.rate) * 0.03
+    helper.rate * (helper.rate.Magnitude / (helper.rate.Magnitude + 0.04))
+}
+
+-- Pitch, roll and a little rudder that turn the nose to `aim`, a direction in the world. The farther off it is,
+-- the harder it pulls: how fast the nose has to turn says how the air must push the aircraft, gravity counted
+-- in, and the lift is rolled there. `helper` is for a hand, whose misses it must not follow.
+pub fn fly_to(near: Near, aim: Vector3, stick: Stick, helper: Helper? = nil) {
     let body = near.body
     let (right, up, back) = axes(body)
     let nose = back * -1
@@ -27,32 +58,45 @@ pub fn fly_to(near: Near, aim: Vector3, stick: Stick, rate: Vector3 = Vector3.ze
     let off = math.atan2(side.Magnitude, ahead)
     let to = if side.Magnitude > 1e-5 { side.Unit } else { up }
 
-    -- The turn: quick for a big angle, and so much less near the end as can still be stopped in time.
+    -- The turn: so much for each degree it is off, and near the end no more than can still be stopped in time.
     let quick = math.min(off * QUICK, math.sqrt(2 * STOP * off))
-    let across = rate - nose * rate.Dot(nose)
-    let wanted = to * quick + across
+    let rate = if let hand = helper { turning(hand, aim) } else { Vector3.zero }
+    var asked = (to * quick + rate - nose * rate.Dot(nose)) * (pace / GRAVITY)
 
-    -- What the lift has to give, in g, seen from the seat: to the right and up. No more than it can.
-    let push = wanted * (pace / GRAVITY) + Vector3.yAxis
-    let x = push.Dot(right)
-    let y = push.Dot(up)
-    let hard = math.sqrt(x * x + y * y)
+    if let hand = helper {
+        let more = asked - hand.asked
+        hand.asked += more * math.lerp(SLOW, AT_ONCE, math.clamp((more.Magnitude - 0.5) / 6, 0, 1))
+        hand.long += (hand.asked - hand.long) * LASTS
+        asked = hand.asked
+    }
 
-    -- A little down is pushed, as far as a pilot likes to hang in the straps. More is rolled over and pulled.
-    let pushes = y < 0 and math.abs(x) < 0.7 * -y and (y > -0.6 or up.Y > 0.5 and off < NEAR_DOWN)
-    let turn = if pushes { math.atan2(-x, -y) } else { math.atan2(x, y) }
+    -- What the lift has to give, in g, against the horizon: to the side and up. A little down is pushed, as far
+    -- as a pilot likes to hang in the straps; more is rolled over and pulled. Straight up or down there is no
+    -- horizon.
+    let push = asked + Vector3.yAxis
+    let steep = Vector3.yAxis - nose * nose.Y
+    let level = math.clamp(steep.Magnitude * 4 - 1, 0, 1)
+    let high = if level > 0 { steep.Unit } else { up }
+    let wide = nose.Cross(high)
+    let small = math.clamp(2 - off / NEAR_DOWN, 0, 1) * level
+    let x = push.Dot(wide)
+    let y = math.max(push.Dot(high), -PUSH - 20 * (1 - small))
 
-    -- With hardly a push there is no right bank: it keeps the one it has.
-    let sure = math.clamp((hard - 0.15) / 0.5, 0, 1)
-
-    -- The roll stops as fast as it starts: so much rate as still brakes in time.
-    let roll = math.clamp(turn * ROLL * sure, -5.4, 5.4)
-    stick.roll = math.clamp(roll / 5.375, -1, 1)
+    -- Where the lift is rolled to: there, or for a miss of the hand nearly up.
+    let long = math.abs((helper?.long ?? asked).Dot(wide))
+    let calm = math.max(1 - math.max(math.abs(x) / TURN_NOW, long / TURN_LONG), 0) * small
+    let lift = wide * x + high * math.lerp(y, math.max(y, 1) + CARRY, calm)
+    let turn = math.atan2(lift.Dot(right), lift.Dot(up))
+    let sure = math.clamp((lift.Magnitude - 0.15) / 0.5, 0, 1) * math.abs(turn) / (math.abs(turn) + ROLL_FROM)
+    stick.roll = math.clamp(turn * ROLL * sure / 5.375, -1, 1)
 
     -- The pull waits until the lift points there, all but a small part.
-    let load = if pushes { y } else { y + (hard - math.abs(y)) * 0.15 * math.max(math.cos(turn), 0) }
+    let pull = wide * x + high * y
+    let along = pull.Dot(up)
+    let load = if along < 0 { along } else { along + (pull.Magnitude - along) * 0.15 * math.max(math.cos(turn), 0) }
+    let least = if math.abs(turn) > 1.2 { 0.0 } else { -PUSH }
     let most = if load > 1 { 8.0 } else { 4.0 }
-    stick.pitch = math.clamp((math.max(load, if pushes { -PUSH } else { 0.0 }) - 1) / most, -1, 1)
+    stick.pitch = math.clamp((math.max(load, least) - 1) / most, -1, 1)
 
     -- The last degrees sideways with the feet, while the wings are still rolling there.
     stick.yaw = math.clamp(aim.Dot(right) * FEET, -0.35, 0.35) * math.clamp(1 - off / 0.2, 0, 1)
@@ -250,6 +294,71 @@ test("the mouse's helper") {
 
             print("{height} m, {speed} m/s, aim {across} across {over} up: there in {one(there)} s, at most {one(worst_after)} deg off after that, {one(past)} at the end, roll turned back {turns} times, most {one(most)} g")
         }
+    }
+}
+
+-- How hard it pulls when the circle stays so many degrees above the nose, or beside it.
+fn held(degrees: number, beside: bool) -> number {
+    let near = Near(body: Body(at: Vector3(0, 2500 / STUD, 0), speed: Vector3(0, 0, -280), power: 90))
+    let stick = Stick(throttle: 0.9)
+    let helper = Helper()
+    var sum = 0.0
+
+    for tick in 1..180 {
+        let (_, up, back) = axes(near.body)
+        let to = if beside { Vector3(back.Z, 0, -back.X).Unit } else { up }
+        fly_to(near, back * -math.cos(math.rad(degrees)) + to * math.sin(math.rad(degrees)), stick, helper)
+        fly(near.body, near.inside, stick, 1 / 60, PARTS)
+
+        if tick > 90 {
+            sum += near.inside.load / 90
+        }
+    }
+
+    sum
+}
+
+test("a little for a little, and all for a lot") {
+    var line = ""
+
+    for degrees in [1, 2, 4, 6, 8, 10, 15] {
+        line = "{line}  {degrees}: {one(held(degrees, false))}"
+    }
+
+    print("above the nose {line} g")
+    expect(held(1, false) < 1.9)
+    expect(math.abs(held(4, false) - 3.7) < 0.8)
+    expect(held(6, false) < 6.5)
+    expect(held(15, false) > 7.5)
+}
+
+-- The circle is held on one who flies straight or turns, with a hand that misses by so many degrees. Says how
+-- fast the wings roll on average, in degrees a second.
+fn rocks(turn: number, miss: number) -> number {
+    let near = Near(body: Body(at: Vector3(0, 2500 / STUD, 0), speed: Vector3(0, 0, -280), power: 90))
+    let stick = Stick(throttle: 0.9)
+    let helper = Helper()
+    var sum = 0.0
+
+    for tick in 1..1200 {
+        let t = tick / 60
+        let aim = aim_at(t * turn + miss * math.sin(t * 3.7), 8 * math.sin(t * 0.5) + miss * math.sin(t * 5.1))
+        fly_to(near, aim, stick, helper)
+        fly(near.body, near.inside, stick, 1 / 60, PARTS)
+
+        if tick > 180 {
+            sum += math.abs(math.deg(near.body.spin.X)) / 1020
+        }
+    }
+
+    sum
+}
+
+test("a hand's small misses don't rock the wings") {
+    for (turn, miss, most) in [(0, 0.7, 8), (0, 1.5, 35), (12, 0.7, 10), (12, 1.5, 20)] {
+        let rolls = rocks(turn, miss)
+        print("behind one who turns {turn} degrees a second, {one(miss)} beside: the wings roll at {one(rolls)} on average")
+        expect(rolls < most)
     }
 }
 
