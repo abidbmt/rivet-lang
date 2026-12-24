@@ -747,6 +747,49 @@ test("a brute gives once, whether it knew of anybody or not") {
     clear()
 }
 
+-- Somebody who comes in, and whether they stand after so many seconds.
+test fn comes_in(name: string, seconds: int) -> bool {
+    let man = arena.of(await join(name))[1]
+
+    for _ in 1..seconds * 10 {
+        await task.wait(0.1)
+
+        if man.near.doing == .Fallen {
+            return false
+        }
+    }
+
+    true
+}
+
+-- The rush, round the steps.
+fn at_the_steps() {
+    for i in 1..12 {
+        let _ = hunter(if i % 6 == 0 { "Brute" } else { "Skeleton" }, middle(3 + i % 6, 31 + i // 6 * 2))
+    }
+}
+
+test("whoever comes in when the visit is lost stands until the next one") {
+    clear()
+    let ana = arena.of(await join("Ana"))[1]
+    at_the_steps()
+    await task.wait(1)
+    go(ana, .Fallen)
+    end(false)
+    expect(await comes_in("Ben", 9))
+    clear()
+}
+
+test("whoever comes in when the enemies are at the steps comes in elsewhere") {
+    clear()
+    await join("Ana")
+    at_the_steps()
+    await task.wait(1)
+    expect(await comes_in("Ben", 4))
+    expect(arena.at.things().find(|man| man.player?.Name == "Ben")?.near.health == 100)
+    clear()
+}
+
 test("what the screen says is yours is there when the server stops that moment") {
     clear()
     let ana = await join("Ana")

@@ -103,6 +103,13 @@ pub fn about(a: &Analysis, sym: Sym, link: Link) -> Option<String> {
                     if func.event {
                         return Some(places(a, "Fired", &calls(a, sym), true, link));
                     }
+                    if func.ruling.is_some() {
+                        out.push(
+                            "Runs on the server that has the save, wherever that is.".to_string(),
+                        );
+                        out.push(places(a, "Called", &calls(a, sym), true, link));
+                        return Some(out.join("\n\n"));
+                    }
                     // A mark says so too, but only where it is declared.
                     if func.side == Side::Both && func.test.is_none() {
                         out.push(match sides::side_of(&sides::reach(p), f)? {
@@ -409,6 +416,9 @@ fn moment(a: &Analysis, at: Span, deep: u32) -> Option<String> {
             match func.remote {
                 Remote::Server => out.push(format!("when a client sends `{}`", func.name)),
                 Remote::Client => out.push(format!("when the server sends `{}`", func.name)),
+                Remote::No if func.ruling.is_some() => {
+                    out.push(format!("when a server calls `{}`", func.name));
+                }
                 Remote::No => {
                     out.push(format!("in `{}`", func.name));
                     let from = calls(a, Sym::Fn(f as FnId));

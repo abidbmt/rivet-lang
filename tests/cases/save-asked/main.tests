@@ -1,0 +1,9 @@
+ok    a player who is here is struck, and the game hears it once the store has it
+ok    one that changes nothing gives its answer, and nobody hears of it
+ok    a player who is nowhere is struck too, and joins as one
+ok    one that joins as the ruling is made has it too
+ok    fifty at once are each done, in the order they were asked
+ok    a gift sent again is done, and gives nothing more
+ok    a server that stops as soon as the store has it did it whole
+ok    until the store has it, what it gives isn't there, and nothing it changes is missing
+8 tests: 8 passed, 0 failed

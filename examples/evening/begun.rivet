@@ -1,0 +1,125 @@
+use arena.{arena}
+use evening.{evening, plan, who_is}
+use first.{first_words}
+use harm.{launch}
+use north.{at_peace}
+use numbers.{METRE, numbers}
+use rivet.bullet.{shot}
+use soldier.{Soldier}
+use valley.{Place}
+use view.{played}
+use voice.{real_players}
+
+-- The first minute of a player, played by a script for its tests.
+
+-- What stands on the player's screen: read there, not on the server.
+client remote fn ask_words() {
+    say_words(first_words())
+}
+
+player struct Read {
+    text: string = ""
+}
+
+server remote fn say_words(player: Player, text: string) {
+    if let read = Read.of(player) {
+        read.text = text
+    }
+}
+
+fn words_of(player: Player) -> string {
+    ask_words(player)
+    await task.wait(0.5)
+    Read.of(player)?.text ?? "gone"
+}
+
+-- The player's hands walk, or run, straight ahead for so many seconds.
+client remote fn go_ahead(yaw: number, run: bool, seconds: number) {
+    played = |hands, _| {
+        hands.legs.yaw = yaw
+        hands.legs.walk = Vector2(0, 1)
+        hands.legs.run = run
+    }
+
+    after(seconds) {
+        played = nil
+    }
+}
+
+fn metres(x: number, z: number) -> Vector3 {
+    Vector3(x, 0, z) * METRE
+}
+
+-- Somebody who does nothing but stand there, and a player five metres west of them.
+fn face(player: Player, at: Vector3) -> Soldier {
+    let me = who_is(player)!
+    let mate = evening.men.find(|man| man.squad == me.squad and man.player == nil and man.role == .Rifleman)!
+
+    for (man, to) in [(me, at - metres(5, 0)), (mate, at)] {
+        let body = arena.at.thing(man.id)!.near.body
+        body.at = to
+        body.velocity = Vector3.zero
+    }
+
+    arena.at.thing(mate.id)!
+}
+
+test("the first words say when the squad leaves, and stay until they were seen") {
+    real_players = false
+    let ana = await join("Ana")
+    await task.wait(15)
+    let leader = evening.leader(who_is(ana)!.squad)!
+    let began = leader.at
+    expect(string.find(await words_of(ana), "leaves in") != nil)
+    expect((leader.at - began).Magnitude < METRE)
+
+    -- She hasn't stirred, and so they still stand there when the others are on their way.
+    await task.wait(numbers.evening.gathers * 60)
+    expect((leader.at - began).Magnitude > 10 * METRE)
+    expect(await words_of(ana) != "")
+    go_ahead(ana, 0, false, 2)
+    await task.wait(3)
+    expect(await words_of(ana) == "")
+}
+
+test("a shot at one of ours does no harm in the camp, and does out there") {
+    numbers.evening.gathers = 60
+    at_peace(evening, plan)
+    real_players = false
+    let ana = await join("Ana")
+    await task.wait(1)
+
+    for (at, word) in [(Place.Camp.at() + metres(10, 6), "fit"), (metres(-560, 40), "wounded")] {
+        let mate = face(ana, at)
+        await task.wait(0.5)
+        let me = arena.of(ana)[1]
+        let from = me.near.body.at + Vector3(0, 1.2 * METRE, 0)
+        launch(me, shot(from, (mate.near.body.at - me.near.body.at).Unit, numbers.man.shooting.cartridge))
+        await task.wait(0.5)
+        expect(evening.man(mate.id)!.word == word)
+    }
+}
+
+test("a program steps out of the way of a player who walks or runs at it") {
+    numbers.evening.gathers = 60
+    at_peace(evening, plan)
+    real_players = false
+    let ana = await join("Ana")
+    await task.wait(1)
+
+    for run in [false, true] {
+        let mate = face(ana, Place.Camp.at() + metres(10, 6))
+        await task.wait(0.5)
+        go_ahead(ana, -math.pi / 2, run, 2.5)
+        var least = math.huge
+
+        for _ in 1..50 {
+            await task.wait(0.05)
+            let off = mate.near.body.at - arena.of(ana)[1].near.body.at
+            least = math.min(least, Vector3(off.X, 0, off.Z).Magnitude / METRE)
+        }
+
+        print("{if run { "running" } else { "walking" }}: {least} metres at the nearest")
+        expect(least > 0.5 and least < 2)
+    }
+}
