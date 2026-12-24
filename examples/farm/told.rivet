@@ -1,5 +1,6 @@
 use arena.{screen}
 use loading.{loading}
+use numbers.{numbers}
 use rivet.window.{fit, room}
 
 -- The one line of words on the screen. Everything else a player has to see or hear for themselves.
@@ -67,7 +68,7 @@ client {
 
         let colour = if screen.own()!.near.side == .South { "blue" } else { "sand" }
         let theirs = if colour == "blue" { "sand" } else { "blue" }
-        let words = "Take the farm with your side, in {colour}. Shoot who wears {theirs}."
+        let words = "Take the farm with your side, in {colour}, and hold it for {numbers.fighting.holds_for // 60} minutes. Shoot who wears {theirs}."
         line = words
 
         -- It stays until they are on their way: who starts the game may still look elsewhere.
@@ -75,7 +76,7 @@ client {
             await task.wait(0.2)
         }
 
-        await task.wait(2.5)
+        await task.wait(1.5)
 
         if line == words {
             silent()

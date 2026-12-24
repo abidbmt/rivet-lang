@@ -1399,7 +1399,7 @@ client {
 
 -- While a replay runs, its words stand on the left, where they leave the gun free.
 client fn left() -> bool {
-    showing != nil and room().X >= 600
+    title != "" and room().X >= 600
 }
 
 -- The words' middle and width. On a phone on its side they stand left of the touch buttons.
@@ -1456,10 +1456,10 @@ client fn again_words() -> ScreenGui {
         -- The reason stands at the bottom and grows upward, away from the keys under it. The key that shows it again
         -- stands by the line that says how they died.
         Frame(
-            AnchorPoint: Vector2(if left() { 0 } else { 0.5 }, if showing == nil { 0 } else { 1 }),
+            AnchorPoint: Vector2(if left() { 0 } else { 0.5 }, if title == "" { 0 } else { 1 }),
             Position: if left() {
                 UDim2(0.03, 0, 1, -12)
-            } else if showing != nil {
+            } else if title != "" {
                 UDim2(0.5, middle(), 1, -12)
             } else {
                 UDim2(0.5, middle(), if room().X < 600 { 0.12 } else if room().Y < 500 { 0.46 } else { 0.32 }, 0)

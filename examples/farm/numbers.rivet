@@ -43,7 +43,7 @@ pub struct Fighting {
     notice_far: number = 4
 
     -- They go on toward whoever is farther than this, in metres, and fire at nobody there.
-    fights_within: number = 42
+    fights_within: number = 34
 
     -- How far off the first shot is meant, in degrees, how far the later ones, and how long that takes.
     first_off: number = 3

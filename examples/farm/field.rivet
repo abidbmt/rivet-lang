@@ -158,7 +158,9 @@ fn yard(field: Field) {
     field.box(12.6, 0, 1.4, 3.2, 1.35, 0.9, .Wood)
     field.box(-14.6, 0, 4.4, 1.3, 0.85, 1.3, .Wood, turn: 12)
     field.box(18.8, 0, -13.4, 2.4, 0.9, 1.1, .Stone, turn: 70)
-    field.box(6.4, 0, -20.5, 2.6, 1.3, 1, .Wood, turn: 8)
+
+    -- High and wide enough that nobody behind the wall north of it sees between the house and the barn.
+    field.box(5.9, 0, -20.5, 4.2, 2.3, 1.2, .Wood, turn: 8)
     field.wall(16.6, -24, 21, -24, 0, 2.4, 0.15, .Wood)
     field.wall(16.6, -20, 21, -20, 0, 2.4, 0.15, .Wood, [door(1.2)])
     field.wall(21, -23.9, 21, -20.1, 0, 2.4, 0.15, .Wood, [window(2)])
