@@ -50,7 +50,7 @@ pub client fn look_near() {
     let heals = mine.paper.role.heals()
 
     state = match mine.state {
-        Wounded => "You are wounded, and limp.{time_left(mine.left)} {if mine.helped { "A medic comes to you: stay where you are." } else { "Go to a white helmet, or back to the camp." }}"
+        Wounded => "You are wounded, and limp.{time_left(mine.left)} {if mine.helped { "A medic comes to you: stay where you are." } else { "Go to a white helmet with a red band, or back to the camp." }}"
         Dying => "You can't get up.{time_left(mine.left)} {if mine.helped { "Somebody is on the way to you." } else { "Nobody can come yet." }}"
         _ => if mine.fills { "You fill your pouches." } else { "" }
     }

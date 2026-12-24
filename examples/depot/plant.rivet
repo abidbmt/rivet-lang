@@ -44,7 +44,10 @@ let SITES: [Site] = [
     Site(kind: .Gun, x: 33, z: 99),
 ]
 
--- From which site to which, by their places in the list; the second line has the same, ten on.
+-- The machines of one line, the northern or the southern.
+let IN_LINE = 10
+
+-- From which site to which in the northern line, by their places in the list. The southern line has the same.
 let LINKS: [Link] = [
     Link(from: 1, to: 4),
     Link(from: 2, to: 4),
@@ -69,7 +72,7 @@ fn links() -> [Link] {
     let all = LINKS.copy()
 
     for link in LINKS {
-        all.push(Link(from: link.from + 10, to: link.to + 10))
+        all.push(Link(from: link.from + IN_LINE, to: link.to + IN_LINE))
     }
 
     all
@@ -114,9 +117,9 @@ pub struct Plant {
         let works = sites.map(|site| factory.add(site.kind))
 
         for link in links() {
-            let path = path(sites[link.from], sites[link.to])
-            paths.push(path)
-            factory.join(works[link.from], works[link.to], length(path))
+            let corners = path(sites[link.from], sites[link.to])
+            paths.push(corners)
+            factory.join(works[link.from], works[link.to], length(corners))
         }
 
         Plant(factory: factory, sites: sites, paths: paths)

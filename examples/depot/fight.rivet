@@ -40,7 +40,7 @@ fn sort_by_side() {
 }
 
 fn can_hit(unit: Unit, foe: Unit) -> bool {
-    (foe.at - unit.at).Magnitude <= unit.kit.range + foe.kit.round
+    (foe.at - unit.at).Magnitude <= unit.kit.range + foe.kit.radius
         and sees(unit.side, foe.at)
         and FIELD.ways.straight(unit.at, foe.at)
 }

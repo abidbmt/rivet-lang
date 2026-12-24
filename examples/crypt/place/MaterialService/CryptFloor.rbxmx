@@ -1,0 +1,13 @@
+<roblox version="4">
+  <Item class="MaterialVariant" referent="RBX0">
+    <Properties>
+      <string name="Name">CryptFloor</string>
+      <token name="BaseMaterial">880</token>
+      <float name="StudsPerTile">5</float>
+      <token name="MaterialPattern">0</token>
+      <Content name="ColorMap"><url>rbxassetid://104004713232170</url></Content>
+      <Content name="NormalMap"><url>rbxassetid://135366821795805</url></Content>
+      <Content name="RoughnessMap"><url>rbxassetid://80182947926839</url></Content>
+    </Properties>
+  </Item>
+</roblox>

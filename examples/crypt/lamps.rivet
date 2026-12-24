@@ -1,0 +1,225 @@
+use masonry.{Plan}
+use map.{marked}
+use numbers.{METRE}
+
+-- The crypt's light. Torches are warm, the way out is cold and blue, the chest is gold: so one finds the way by
+-- looking. The fighters carry a light of their own.
+
+asset struct Motes {
+    @id("rbxasset://textures/particles/fire_main.dds")
+    flame: Image
+
+    @id("rbxasset://textures/particles/sparkles_main.dds")
+    spark: Image
+
+    @id("rbxasset://textures/particles/smoke_main.dds")
+    dust: Image
+}
+
+let FIRE = Color3.fromRGB(255, 184, 124)
+let CANDLE = Color3.fromRGB(255, 206, 156)
+let GOLD = Color3.fromRGB(255, 196, 104)
+let MOON = Color3.fromRGB(150, 186, 255)
+
+-- From the foot of a torch's wall to its flame.
+pub let FLAME = Vector3(0, 2.62, 0.26) * METRE
+
+-- From the floor to the candles of a ring.
+pub let RING = Vector3(0, 3.6, 0) * METRE
+
+-- A place for a light or for particles.
+client fn spot(at: CFrame, parent: Instance, size: Vector3 = Vector3(0.05, 0.05, 0.05)) -> Part {
+    Part(
+        Name: "Light",
+        Size: size,
+        CFrame: at,
+        Anchored: true,
+        CanCollide: false,
+        CanTouch: false,
+        CanQuery: false,
+        CastShadow: false,
+        Transparency: 1,
+        Parent: parent,
+    )
+}
+
+struct Fire {
+    light: PointLight
+    bright: number
+    beat: number
+}
+
+client let fires: [Fire] = []
+
+-- A little light from where one looks from, so that whoever stands against a torch is still seen, and their blow with them.
+client var eyes: PointLight? = nil
+
+client fn burn(at: CFrame, parent: Instance, number: int) {
+    let place = spot(at * CFrame(FLAME), parent)
+    let light = PointLight(Range: 14 * METRE, Brightness: 1.7, Color: FIRE, Shadows: true, Parent: place)
+    fires.push(Fire(light: light, bright: 1.7, beat: number * 7.3))
+
+    ParticleEmitter(
+        Texture: Motes.flame,
+        Rate: 26,
+        Lifetime: NumberRange.new(0.3, 0.55),
+        Speed: NumberRange.new(2, 3.2),
+        SpreadAngle: Vector2(9, 9),
+        Rotation: NumberRange.new(-20, 20),
+        Size: NumberSequence.new(1.6, 0.25),
+        Transparency: NumberSequence.new(0.15, 1),
+        Color: ColorSequence.new(Color3.fromRGB(255, 196, 110), Color3.fromRGB(255, 84, 20)),
+        LightEmission: 1,
+        LightInfluence: 0,
+        Parent: place,
+    )
+
+    ParticleEmitter(
+        Texture: Motes.spark,
+        Rate: 1.5,
+        Lifetime: NumberRange.new(0.8, 1.6),
+        Speed: NumberRange.new(1.5, 4),
+        SpreadAngle: Vector2(35, 35),
+        Acceleration: Vector3(0, 1.5, 0),
+        Size: NumberSequence.new(0.09, 0),
+        Color: ColorSequence.new(Color3.fromRGB(255, 150, 60)),
+        LightEmission: 1,
+        LightInfluence: 0,
+        Parent: place,
+    )
+}
+
+-- Motes that hang in a beam of light.
+client fn dust(at: CFrame, size: Vector3, color: Color3, parent: Instance) {
+    ParticleEmitter(
+        Texture: Motes.dust,
+        Rate: 9,
+        Lifetime: NumberRange.new(6, 10),
+        Speed: NumberRange.new(0.05, 0.25),
+        SpreadAngle: Vector2(180, 180),
+        Size: NumberSequence.new(0.06),
+        Transparency: NumberSequence.new(0.55),
+        Color: ColorSequence.new(color),
+        LightEmission: 0.6,
+        LightInfluence: 0.4,
+        Parent: spot(at, parent, size: size),
+    )
+}
+
+-- A shaft of light one sees in the air, from one place to another.
+client fn shaft(from: Vector3, to: Vector3, wide: number, color: Color3, parent: Instance) {
+    let first = spot(CFrame(from), parent)
+    let last = spot(CFrame(to), parent)
+
+    Beam(
+        Attachment0: Attachment(Parent: first),
+        Attachment1: Attachment(Parent: last),
+        Width0: wide * 0.6,
+        Width1: wide,
+        FaceCamera: true,
+        Color: ColorSequence.new(color),
+        Transparency: NumberSequence.new(0.86, 1),
+        LightEmission: 1,
+        LightInfluence: 0,
+        Segments: 1,
+        Parent: first,
+    )
+}
+
+-- The moon stands at the head of the steps and falls far into the room.
+client fn let_moon_in(steps: CFrame, parent: Instance) {
+    let head = steps * (Vector3(0, 5.3, -3.7) * METRE)
+    let floor = steps * (Vector3(0, 0, 4.5) * METRE)
+
+    SpotLight(Range: 60, Brightness: 9, Angle: 62, Color: MOON, Shadows: true, Face: .Front, Parent: spot(CFrame.lookAt(head, floor), parent))
+    PointLight(Range: 7 * METRE, Brightness: 2.2, Color: MOON, Parent: spot(steps * CFrame(Vector3(0, 4.4, -3) * METRE), parent))
+
+    let sky = spot(steps * CFrame(Vector3(0, 4.5, -4.28) * METRE), parent, size: Vector3(2.7 * METRE, 3 * METRE, 0.2))
+    sky.Name = "Night"
+    sky.Transparency = 0
+    sky.Material = .Neon
+    sky.Color = Color3.fromRGB(34, 48, 88)
+
+    for aside in [-0.7, 0, 0.7] {
+        shaft(steps * (Vector3(aside, 5.2, -3.6) * METRE), steps * (Vector3(aside * 1.8, 0.2, 3.4) * METRE), 1.5 * METRE, MOON, parent)
+    }
+
+    dust(steps * CFrame(Vector3(0, 1.6, 1.6) * METRE), Vector3(3, 3, 4) * METRE, MOON, parent)
+}
+
+client fn gild(shrine: CFrame, parent: Instance) {
+    PointLight(Range: 12 * METRE, Brightness: 2.6, Color: GOLD, Shadows: true, Parent: spot(shrine * CFrame(Vector3(0, 1.9, 0.12) * METRE), parent))
+
+    for chest in marked("c") {
+        let over = chest + Vector3(0, 5.6, 0) * METRE
+        SpotLight(Range: 9 * METRE, Brightness: 5, Angle: 46, Color: GOLD, Face: .Bottom, Shadows: true, Parent: spot(CFrame(over), parent))
+        shaft(over, chest, 1.9 * METRE, GOLD, parent)
+        dust(CFrame(chest + Vector3(0, 2, 0) * METRE), Vector3(2, 4, 2) * METRE, GOLD, parent)
+    }
+}
+
+client fn light_ring(at: CFrame, parent: Instance, number: int) {
+    let light = PointLight(Range: 13 * METRE, Brightness: 1.3, Color: CANDLE, Shadows: true, Parent: spot(at * CFrame(RING), parent))
+    fires.push(Fire(light: light, bright: 1.3, beat: number * 3.1 + 100))
+
+    ParticleEmitter(
+        Texture: Motes.flame,
+        Rate: 40,
+        Lifetime: NumberRange.new(0.15, 0.3),
+        Speed: NumberRange.new(0.5, 0.9),
+        Size: NumberSequence.new(0.42, 0.08),
+        Transparency: NumberSequence.new(0.2, 1),
+        Color: ColorSequence.new(Color3.fromRGB(255, 214, 140)),
+        LightEmission: 1,
+        LightInfluence: 0,
+        Shape: .Cylinder,
+        ShapeStyle: .Surface,
+        ShapeInOut: .Outward,
+        Parent: spot(at * CFrame(RING), parent, size: Vector3(0.1, 1.05 * METRE, 1.05 * METRE)),
+    )
+}
+
+pub client fn light_up(plan: Plan, parent: Instance) {
+    for (i, torch) in plan.torches.enumerate() {
+        burn(torch, parent, i)
+    }
+
+    for (i, ring) in plan.rings.enumerate() {
+        light_ring(ring, parent, i)
+    }
+
+    if let steps = plan.steps {
+        let_moon_in(steps, parent)
+    }
+
+    if let shrine = plan.shrine {
+        gild(shrine, parent)
+    }
+
+    eyes = PointLight(Range: 10 * METRE, Brightness: 0.35, Color: Color3.fromRGB(214, 224, 255), Parent: spot(CFrame(), parent))
+    Lighting.Ambient = Color3.fromRGB(74, 74, 86)
+    Lighting.OutdoorAmbient = Color3.fromRGB(74, 74, 86)
+    Lighting.Brightness = 0
+    Lighting.ClockTime = 0
+    Lighting.EnvironmentDiffuseScale = 0
+    Lighting.EnvironmentSpecularScale = 0.15
+    Lighting.FogColor = Color3.fromRGB(14, 16, 22)
+    Lighting.FogStart = 12 * METRE
+    Lighting.FogEnd = 90 * METRE
+    BloomEffect(Intensity: 0.5, Size: 22, Threshold: 1.4, Parent: Lighting)
+    ColorCorrectionEffect(Contrast: 0.08, Saturation: -0.1, Parent: Lighting)
+}
+
+client {
+    on RunService.RenderStepped {
+        let now = os.clock()
+
+        if let place = eyes?.Parent as? Part {
+            place.CFrame = workspace.CurrentCamera!.CFrame
+        }
+
+        for fire in fires {
+            fire.light.Brightness = fire.bright * (0.92 + 0.16 * math.noise(now * 5, fire.beat))
+        }
+    }
+}

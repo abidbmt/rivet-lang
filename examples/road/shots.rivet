@@ -2,7 +2,7 @@ use rivet.sound.{play, play_shot}
 use aboard.{aboard, mine}
 use arena.{screen}
 use ground.{my_ground}
-use hit.{hit, machine}
+use hit.{hit, new_machine}
 use numbers.{METRE}
 use rays.{meets}
 use rivet.effect.{Effect, Flare, fire, show, smoke, sparks}
@@ -128,7 +128,7 @@ client fn stopped(tracer: Tracer, to: Vector3) -> bool {
         }
 
         let place = (found.at.Rotation + there) * CFrame(-found.vehicle.chassis.middle)
-        let target = machine(found.vehicle)
+        let target = new_machine(found.vehicle)
         target.turn = found.turn
         hit(target, tracer.shell, place.PointToObjectSpace(tracer.at), place.VectorToObjectSpace(tracer.velocity), 1, within: way.Magnitude).len() > 0
     })

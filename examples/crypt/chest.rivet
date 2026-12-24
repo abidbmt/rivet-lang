@@ -1,0 +1,65 @@
+use map.{marked}
+use numbers.{METRE}
+use rivet.spring.{eased}
+use visit.{visit}
+
+-- The chest, whose lid goes up when somebody opens it, and the figure that stands over it.
+
+asset struct Scans {
+    @file("art/place/things.glb")
+    things: Model
+}
+
+let HINGE = Vector3(0, 0.548, 0.321) * METRE
+let OPENS = 105         -- degrees
+let OPENS_IN = 0.9      -- seconds
+
+struct Chest {
+    lid: MeshPart
+    hinge: CFrame
+
+    -- The lid from its hinge, while it is shut.
+    shut: CFrame
+    open: number = 0
+}
+
+client let chests: [Chest] = []
+
+client fn stand(shape: MeshPart, at: CFrame, parent: Instance) {
+    shape.CFrame = at * shape.CFrame
+    shape.Anchored = true
+    shape.CanCollide = false
+    shape.CanTouch = false
+    shape.CanQuery = false
+    shape.Parent = parent
+}
+
+-- `shrine` is the foot of the wall behind the chest, whose front looks away from it.
+pub client fn draw_chests(shrine: CFrame, parent: Instance) {
+    for place in marked("c") {
+        let at = CFrame.lookAt(place, place + shrine.ZVector)
+        stand(Scans.things.Chest.Clone(), at, parent)
+        let hinge = at * CFrame(HINGE)
+        let lid = Scans.things.Lid.Clone()
+        chests.push(Chest(lid: lid, hinge: hinge, shut: lid.CFrame))
+        stand(lid, hinge, parent)
+    }
+
+    let figure = Scans.things.Figure.Clone()
+    figure.Size *= 0.72
+    figure.CFrame = figure.CFrame.Rotation + figure.Position * 0.72
+    stand(figure, shrine * CFrame(Vector3(0, 0.56, -0.5) * METRE) * CFrame.Angles(0, math.pi, 0), parent)
+}
+
+client {
+    on RunService.RenderStepped |dt| {
+        let to = if visit.stage is .Explore { 0 } else { 1 }
+
+        for chest in chests {
+            if chest.open != to {
+                chest.open = math.clamp(chest.open + math.sign(to - chest.open) * dt / OPENS_IN, 0, 1)
+                chest.lid.CFrame = chest.hinge * CFrame.Angles(math.rad(OPENS) * eased(chest.open), 0, 0) * chest.shut
+            }
+        }
+    }
+}

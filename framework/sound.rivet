@@ -24,6 +24,8 @@ let CLOSE_BY = 4            -- metres: a bullet that passes so near was meant fo
 let CRACKS = 40             -- metres from its way that its crack is heard
 let HUSH = 0.25             -- of themselves, for the others while a shot at the player sounds
 let HUSH_FOR = 0.3
+let DRY = 0.15              -- of itself, for the ring of the room meanwhile, and no longer than `DRY_FOR`: an ear finds a place by
+let DRY_FOR = 0.6           -- what comes to it straight, and a ring comes from everywhere
 let LIFT = 1.8              -- and that much more than itself such a shot is, when all the other places are taken
 
 -- How much a sound says. When not all can play, those that say more do.
@@ -91,6 +93,9 @@ pub struct HeardSound {
 
     -- It began while a shot at the player sounded, and so more quietly.
     hushed: bool = false
+
+    -- The game ended it with `stop`.
+    stopped: bool = false
 }
 
 -- A sound that goes on, such as an engine, until `end`.
@@ -367,7 +372,7 @@ client let ear_at = Attachment(Name: "RivetEar")
 -- Where all of it comes out. A game's setting for loudness goes on its `Volume`.
 pub client let sound_out = AudioFader(Name: "RivetSound")
 
-client let room = AudioFader(Name: "RivetRoom")
+client let room = AudioFader(Name: "RivetRoom", Volume: 1)
 client let ring = AudioReverb(DryLevel: -80, WetLevel: -16, DecayTime: 1.5, HighCutFrequency: 3000)
 client let own = AudioFader(Name: "RivetOwn")
 client let placed: [RivetVoice] = []
@@ -380,6 +385,8 @@ client let luck = Random.new()
 
 -- The mixer's clock begins some 4 billion seconds below 0, so what comes before any time is not 0.
 client var hushed_until = -math.huge
+
+client var dry_until = -math.huge
 
 -- Of how far sounds carry in still, dry air.
 client var carried = 1.0
@@ -433,6 +440,14 @@ pub client fn load_sounds(recordings: [Recording]) {
     }
 }
 
+client var ears: (fn() -> CFrame?)? = nil
+
+-- Where the player's ears are, instead of at the camera. A camera behind the player's back hears whoever comes up
+-- behind them ahead of it: give the place of their own head, looking as the camera does.
+pub client fn hear_from(place: fn() -> CFrame?) {
+    ears = place
+}
+
 client fn ear_place() -> Vector3 {
     ear_at.WorldPosition
 }
@@ -473,7 +488,8 @@ client fn hear(recording: Recording, at: Vector3?, late: number, loud: number, s
 -- Plays a sound: from `at`, or in the player's own head without it. `follow` says where it is while it plays, such as
 -- `|| body.Position`, so that it goes with a body as that is drawn. `by` is whose it is, by a number of the game's own.
 pub client fn play(recording: Recording, at: Vector3? = nil, follow: (fn() -> Vector3?)? = nil, loud: number = 1, speed: number = 1, by: int = 0) {
-    let from = at ?? if let place = follow { place() } else { nil }
+    -- What is gone by now makes no sound.
+    let from = if at != nil { at } else if let place = follow { place() ?? return } else { nil }
     let late = if from == nil { 0 } else { (from - ear_place()).Magnitude / STUDS / GOES }
     hear(recording, from, late, loud, recording.says, by, follow, false, speed)
 }
@@ -536,6 +552,30 @@ pub client fn keep(recording: Recording, place: fn() -> Vector3?, loud: number =
     voice.player.Play(nil)
     going.push(RivetSteady(kept: kept, voice: voice))
     kept
+}
+
+-- Ends what plays of a recording for one `by`: a growl breaks off when its owner is struck.
+pub client fn stop(recording: Recording, by: int) {
+    let now = SoundService.GetMixerTime()
+    let is_it = |it: HeardSound| it.recording == recording and it.by == by
+
+    waiting.retain(|next| {
+        let ends = is_it(next.cue.heard)
+        next.cue.heard.stopped = next.cue.heard.stopped or ends
+        not ends
+    })
+
+    for voices in [placed, in_head] {
+        for voice in voices {
+            let cue = voice.slot.cue ?? continue
+
+            if is_it(cue.heard) and voice.cut_at == nil {
+                cue.heard.stopped = true
+                voice.cut_at = now
+                voice.slot.ends = math.min(voice.slot.ends, now + CUT)
+            }
+        }
+    }
 }
 
 -- One of a recording's takes, never the same twice running.
@@ -607,6 +647,10 @@ client fn start(next: RivetWaiting, now: number) {
     player.Play(math.max(next.due, now))
     voice.cut_at = nil
     voice.slot = RivetSlot(cue: cue, starts: next.due, ends: next.due + (to - from) / speed)
+
+    if given.says == .Danger {
+        dry_until = math.max(dry_until, math.min(voice.slot.ends, next.due + DRY_FOR))
+    }
 }
 
 client fn hushes(given: HeardSound, now: number) -> bool {
@@ -722,8 +766,10 @@ client {
     }
 
     on RunService.PreRender {
-        if let camera = workspace.CurrentCamera {
-            ear_at.WorldCFrame = camera.CFrame
+        let head = if let place = ears { place() } else { nil }
+
+        if let place = head ?? workspace.CurrentCamera?.CFrame {
+            ear_at.WorldCFrame = place
         }
 
         let now = SoundService.GetMixerTime()
@@ -740,6 +786,12 @@ client {
             start(next, now)
             false
         })
+
+        let rings = if now < dry_until { DRY } else { 1 }
+
+        if room.Volume != rings {
+            room.Volume = rings
+        }
 
         for voice in placed {
             go_on(voice, now)
