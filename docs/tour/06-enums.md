@@ -225,7 +225,7 @@ if held == "Bow" then
 end
 ```
 
-A case that holds values is taken apart with `match`, or with `if let` ([chapter 7](07-nil.md)).
+A case that holds values is taken apart with `match`, never compared with `==`: the arm names its values, and `_` takes every other case. That goes for a test's `expect` too ([Testing](../guides/testing.md#a-test)).
 
 ## States that go somewhere
 

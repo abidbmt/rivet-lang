@@ -130,6 +130,9 @@ pre.code{white-space:pre-wrap;overflow-wrap:anywhere}pre.code div{padding-left:v
 .pair .snip-head{align-items:center;min-height:36px}.pair .snip-head span{font-weight:600}
 .pair .snip:first-child:not(.before) .snip-head span,.before+.snip .snip-head span{color:var(--accent)}.pair .snip:first-child:not(.before) pre.code,.before+.snip pre.code{border-color:var(--accent)}
 @media(max-width:1100px){.pair{grid-template-columns:minmax(0,1fr);gap:8px}.pair .snip:last-child pre.code{max-height:320px}}
+/* A reader who has seen enough Luau puts it away on every page, and gets it back from any sample. */
+.no-luau .pair:has(.beside){grid-template-columns:minmax(0,1fr)}.no-luau .beside pre{display:none}.no-luau .pair .beside .snip-head{min-height:0}
+.no-luau .pair:has(.beside) pre.code{max-height:none}
 /* What Rivet has today: each form a card, two beside each other where there is room */
 .forms{columns:2;column-gap:28px;margin-top:18px}
 .forms section{break-inside:avoid;padding-bottom:22px}
@@ -677,7 +680,7 @@ function render(page, text) {
         }
         // The Luau beside a sample goes into one row with it, the Rivet first.
         if (flags.includes('beside')) {
-          const luau = `<div class="snip"><div class="snip-head"><span>Luau</span></div>${hl(text, 'lua')}</div>`;
+          const luau = `<div class="snip beside"><div class="snip-head"><span>Luau</span><button data-luau>Hide Luau</button></div>${hl(text, 'lua')}</div>`;
           if (last) { const {at, rivet} = last; html = `${html.slice(0, at)}<div class="pair">${rivet}${luau}</div>`; last = null; }
           else waiting = luau;
           continue;
@@ -789,6 +792,14 @@ function showDoc(page, text) {
     + `<p class="source">Every sample on this page is compiled by <code>cargo test</code>, and what it prints is what Rivet prints today. <a href="${REPO}/blob/main/${page.path}" target="_blank" rel="noopener">This page in the repository</a>.</p>`
     + `<div class="pager">${prev ? `<a href="#${docId(prev.path)}"><small>Before</small><b>${esc(prev.title)}</b></a>` : ''}${next ? `<a class="next" href="#${docId(next.path)}"><small>Next</small><b>${esc(next.title)}</b></a>` : ''}</div>`;
   if (page.path === 'docs/today.md') formCards($('docs-page'));
+  noLuau(store.get('rivet.luau') === 'off');
+  // The sample pressed stays where it is on the screen while the page around it grows or shrinks.
+  for (const b of $('docs-page').querySelectorAll('[data-luau]')) b.onclick = () => {
+    const row = b.closest('.pair'), was = row.getBoundingClientRect().top, off = !$('docs-page').classList.contains('no-luau');
+    store.set('rivet.luau', off ? 'off' : 'on');
+    noLuau(off);
+    scrollBy(0, row.getBoundingClientRect().top - was);
+  };
   for (const b of $('docs-page').querySelectorAll('[data-sample]')) b.onclick = () => {
     const s = samples[+b.dataset.sample];
     visit('playground');
@@ -800,6 +811,10 @@ function showDoc(page, text) {
   // Only the compiler knows which of language.md's pieces are programs of their own.
   if (page.path === 'language.md' && !wasm) loadCompiler().then(() => { if (shownDoc === page) { const y = scrollY; showDoc(page, text); scrollTo(0, y); } }, () => {});
 }
+const noLuau = off => {
+  $('docs-page').classList.toggle('no-luau', off);
+  for (const b of $('docs-page').querySelectorAll('[data-luau]')) b.textContent = off ? 'Show Luau' : 'Hide Luau';
+};
 function formCards(doc) {
   let forms = null, card = null;
   for (const n of [...doc.children]) {

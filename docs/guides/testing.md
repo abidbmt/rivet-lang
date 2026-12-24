@@ -45,6 +45,43 @@ ok    a newcomer joins the smaller side
 1 test: 1 passed, 0 failed
 ```
 
+A case that holds values is looked at with `match`, and any other case fails the test:
+
+```rivet
+enum Answer {
+    Started
+    TooPoor(short: int)
+}
+
+fn judge(coins: int, stake: int) -> Answer {
+    if coins < stake { .TooPoor(stake - coins) } else { .Started }
+}
+
+test("a duel needs its stake") {
+    expect(judge(10, 10) == .Started)
+
+    match judge(4, 10) {
+        TooPoor(short) => expect(short == 6)
+        _ => expect(false)
+    }
+}
+```
+
+```luau,beside
+return function()
+	local Rules = require(script.Parent.Rules)
+
+	it("needs its stake for a duel", function()
+		expect(Rules.judge(10, 10).kind).to.equal("Started")
+		local answer = Rules.judge(4, 10)
+		expect(answer.kind).to.equal("TooPoor")
+		expect(answer.short).to.equal(6)
+	end)
+end
+```
+
+In a test, write `!` where the game writes `?? return`: `Wallet.of(ana)!.coins`. A `nil` there is a failure, and a test that returns early passes without checking anything.
+
 The game never runs a test, and its Luau leaves them out. Each test runs on its own, in a fresh copy of the program: it sees the functions it calls, and each top-level `let` and `var` with the value it is declared with. The game's other top-level lines don't run.
 
 Keep the rules a game's tests check in functions with no Roblox in them, such as a price, a damage curve or who wins. Those tests run on Luau alone, the fastest way.
@@ -158,7 +195,8 @@ Only in a test:
 | `build(ana, .Tower, at)` | a server remote, called as Ana's client would, through its checks and `@limit` |
 | `say.last(ana)` | the last value the client remote `say` sent Ana, or `nil` |
 | `press(ana, .ButtonR2)` | Ana presses and lets go of a key or button |
-| `press(ana, "Swing")` | Ana presses her touch button with that text |
+| `await open_chest(ana)` | a server remote that answers: its answer, as Ana's client would get it |
+| `press(ana, "Swing")` | Ana presses the touch button an `input struct` gives her, by its text. A screen's own `TextButton` can't be pressed in a test: call the remote it calls |
 | `hold(ana, .Space)`, `release(ana, .Space)` | presses without letting go, and lets go |
 | `tilt(ana, .Thumbstick1, Vector2(0, 1))` | moves a stick, or a trigger with a number |
 
@@ -211,9 +249,10 @@ end
 ```text
 $ rivet test my-game
 ok    a newcomer joins the smaller side
+ok    a duel needs its stake
 ok    a shield lasts its time
 ok    a claim pays, is limited, and is kept after leaving
-3 tests: 3 passed, 0 failed
+4 tests: 4 passed, 0 failed
 ```
 
 The third claim in the same second is dropped by `@limit(per_second: 2)`, as it would be from a real client.
@@ -223,13 +262,14 @@ The third claim in the same second is dropped by `@limit(per_second: 2)`, as it 
 `rivet test --verbose` shows what each test printed, and after a test with players that lasted a second or more, the bytes the server sent each player, a second, by the model of Roblox's sends that [bench/wire](../../bench/wire/README.md) uses: 9 bytes a call, each value by its kind. The five remotes that sent most follow. A value it has no size for, such as an Instance, is counted apart:
 
 ```text
-$ rivet test examples/salient --verbose
+$ rivet test my-game --verbose
 ok    a newcomer joins the smaller side
+ok    a duel needs its stake
 ok    a shield lasts its time
 ok    a claim pays, is limited, and is kept after leaving
       Ana's side: 17 Instances, 0 calls heard, 0 sent, 0 lost
       Ana's side: 17 Instances, 0 calls heard, 0 sent, 0 lost
-3 tests: 3 passed, 0 failed
+4 tests: 4 passed, 0 failed
 ```
 
 A test of a full server joins as many players as one holds and plays the game for a while. On the stand-in its clock is the test's, so the seconds are game seconds; with `--roblox` they are a real server's.
@@ -259,7 +299,7 @@ FAIL  a player sees the map
 1 test: 0 passed, 1 failed
 ```
 
-What a client changes stays on its side, as on Roblox. A test's own lines are the server's: to check a player's side, have the client send what it has, or read what it printed.
+What a client changes stays on its side, as on Roblox. A test's own lines are the server's: to check a player's side, have the client send what it has, or read what it printed. To see what a screen shows in each of its states, write a [story](screens.md#seeing-a-screen-without-playing).
 
 A player is next to the server, unless a run says how far:
 
