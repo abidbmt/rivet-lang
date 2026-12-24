@@ -206,7 +206,7 @@ fn loaded(path: &Path) -> Result<SourceFile, String> {
 /// The tests that take a quarter of a minute or more: each game's folder, the
 /// file, and the test's name. They run on main with RIVET_LONG=1, and in a
 /// pull request that changes their game, whose folder RIVET_LONG then names.
-const LONG: [(&str, &str, &str); 9] = [
+const LONG: [(&str, &str, &str); 10] = [
     (
         "crypt",
         "played.rivet",
@@ -216,6 +216,11 @@ const LONG: [(&str, &str, &str); 9] = [
         "evening",
         "cared.rivet",
         "a player who dies is somebody else minutes later, and knows nothing",
+    ),
+    (
+        "evening",
+        "driven.rivet",
+        "a program drives it over the bridge, turns round and comes back",
     ),
     (
         "farm",
