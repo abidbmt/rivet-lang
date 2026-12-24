@@ -37,6 +37,6 @@ print(pair(count, if bump() > 0 {
 }))
 
 let m: [string: int] = [:]
-let got = m["x"] ?? note("d") + note("e")
+let got = m["x"] ?? (note("d") + note("e"))
 print(got)
 print(log)

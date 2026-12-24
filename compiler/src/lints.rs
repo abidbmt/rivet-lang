@@ -24,6 +24,7 @@ use crate::typed::*;
 use crate::types::Ty;
 
 mod cases;
+mod copies;
 mod keys;
 mod lists;
 mod older;
@@ -191,6 +192,9 @@ pub enum Lint {
     /// `list.remove(i)` inside `for x in list`, which then passes over the
     /// next item.
     Skipped,
+    /// `next.body.lean = 2` after `let next = near.copy()`, whose body is
+    /// still `near`'s.
+    CopyShares,
     /// Two players' saves changed one after the other, one up and one down,
     /// which `trade` saves both or neither of.
     Untraded,
@@ -263,6 +267,7 @@ impl Lint {
             Lint::ParentLost => "parent_lost",
             Lint::Covered => "covered",
             Lint::Skipped => "skipped",
+            Lint::CopyShares => "copy_shares",
             Lint::Untraded => "untraded",
             Lint::Unseen => "unseen",
             Lint::SharedKey => "shared_key",
@@ -1808,6 +1813,7 @@ impl<'a> Linter<'a> {
         self.uncalled();
         self.not_uploaded();
         self.asset_files();
+        self.copies();
         self.last_value();
         self.lost_keys();
         self.slips_run();

@@ -253,7 +253,7 @@ client fn look_down(shower: RivetShower, way: Vector3, except: RaycastParams) {
 
     for (x, z) in [(0, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
         let corner = leans.PointToWorldSpace(Vector3(x, 0, z) * (CELL * WIDER / 2))
-        let far = workspace.Raycast(corner, reach, except)?.Distance ?? HIGH * 3
+        let far = workspace.Raycast(corner, reach, except)?.Distance ?? (HIGH * 3)
         highest = math.min(highest, far)
         lowest = math.max(lowest, far)
     }

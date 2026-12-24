@@ -1882,7 +1882,16 @@ impl Parser<'_> {
                     let right = if matches!(self.peek(), Tok::Return | Tok::Break | Tok::Continue) {
                         self.jump()?
                     } else {
-                        self.binary(L_COALESCE)?.0
+                        let (right, level) = self.binary(L_COALESCE)?;
+                        let two = match &self.tree.expr(right).kind {
+                            ExprKind::Binary(op, ..) => *op != BinOp::Coalesce,
+                            ExprKind::Is(..) | ExprKind::IsCase(..) => true,
+                            _ => false,
+                        };
+                        if two && level < L_POSTFIX {
+                            self.tree.unbracketed.insert(right);
+                        }
+                        right
                     };
                     ExprKind::Binary(BinOp::Coalesce, left, right)
                 }

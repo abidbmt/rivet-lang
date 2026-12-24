@@ -26,7 +26,7 @@ on rang |player, took| {
     let keeper = Keeper.of(player) ?? return
     keeper.coins += RING_COINS
 
-    if took < (keeper.best ?? took + 1) {
+    if took < (keeper.best ?? (took + 1)) {
         keeper.best = took
         tell(player, "Your fastest yet: {clock(took, places: 2)}")
     } else {

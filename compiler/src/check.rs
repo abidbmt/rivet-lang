@@ -124,6 +124,7 @@ pub fn check_names(
         bounds: HashMap::new(),
         witnesses: HashMap::new(),
         conforms: HashMap::new(),
+        of_alias: HashMap::new(),
         iterators: HashSet::new(),
         moves: HashSet::new(),
         asset_kids: HashMap::new(),
@@ -390,6 +391,9 @@ const OWN_TYPES: &[&str] = &[
 /// What makes a folder a Studio plugin, said where a game uses what only a
 /// plugin may.
 const PLUGIN_HELP: &str = "a Studio plugin is a folder whose rivet.toml has `[plugin]`";
+
+/// What a default may read, said where it reads something else.
+const DEFAULT_READS: &str = "a default reads a `let` whose value is written out, or worked out from such `let`s: write the value here, or give it where the struct is made";
 
 /// Whether a function's name is an operator, `fn +(self, other: Money)`.
 pub(crate) fn is_operator(name: &str) -> bool {
@@ -758,6 +762,9 @@ struct Checker<'a> {
     /// The function of each method of a trait a struct says it is, in the
     /// trait's order: its own, or one that calls the trait's default.
     conforms: HashMap<(Owner, u32), Vec<FnId>>,
+    /// The types an alias gives its struct, for the call of its function
+    /// about to be read: `Field.of(.Wood)`.
+    of_alias: HashMap<TypeId, TypeId>,
     /// Each struct that says it is an `Iterator`, which `for` walks through
     /// its `fn next(self) -> T?`.
     iterators: HashSet<StructId>,
@@ -1137,12 +1144,21 @@ impl<'a> Checker<'a> {
 
     // ---- Modules ----
 
-    /// A top-level `let` of this file whose value is written out, or worked
-    /// out from values written out and other such `let`s, `let LIMIT = 4 *
-    /// 64`: its value and its written type. A default may read it.
-    fn constant_let(&self, name: &str, depth: u32) -> Option<(ExprId, Option<tree::TypeId>, Span)> {
+    /// A top-level `let` a file has, its own or one it `use`s, whose value is
+    /// written out, or worked out from values written out and other such
+    /// `let`s, `let LIMIT = 4 * 64`: its value and its written type. A
+    /// default may read it, whichever of the two files runs first.
+    fn constant_let(
+        &self,
+        m: usize,
+        name: &str,
+        depth: u32,
+    ) -> Option<(ExprId, Option<tree::TypeId>, Span)> {
         if depth > 32 {
             return None;
+        }
+        if let Some((from, theirs)) = self.brought.get(&(m, name.to_string())) {
+            return self.constant_let(*from, theirs, depth + 1);
         }
         for &s in &self.tree.top {
             let st = self.tree.stmt(s);
@@ -1162,7 +1178,7 @@ impl<'a> Checker<'a> {
             };
             if !matches!(&self.tree.pat(*pat).kind, PatKind::Name(n) if n == name)
                 || mods.iter().any(|m| m.text != "pub")
-                || self.module_of(st.span) != self.cur
+                || self.module_of(st.span) != m
             {
                 continue;
             }
@@ -1183,21 +1199,27 @@ impl<'a> Checker<'a> {
                     && self.constant(*a, depth)
                     && self.constant(*b, depth)
             }
-            ExprKind::Name(n) => self.constant_let(n, depth + 1).is_some(),
+            ExprKind::Name(n) => {
+                let m = self.module_of(self.tree.expr(e).span);
+                self.constant_let(m, n, depth + 1).is_some()
+            }
             _ => false,
         }
     }
 
-    /// What keeps a top-level `let` of this file from being constant: the
+    /// What keeps a top-level `let` a file has from being constant: the
     /// first name in it that isn't.
-    fn unwritten_let(&self, name: &str, depth: u32) -> Option<String> {
+    fn unwritten_let(&self, m: usize, name: &str, depth: u32) -> Option<String> {
+        if let Some((from, theirs)) = self.brought.get(&(m, name.to_string())) {
+            return self.unwritten_let(*from, theirs, depth + 1);
+        }
         let value = self.tree.top.iter().find_map(|&s| {
             let st = self.tree.stmt(s);
             match &st.kind {
                 StmtKind::Decl {
                     decl: DeclKind::Let { pat, value, .. },
                     ..
-                } if self.module_of(st.span) == self.cur
+                } if self.module_of(st.span) == m
                     && matches!(&self.tree.pat(*pat).kind, PatKind::Name(n) if n == name) =>
                 {
                     Some(*value)
@@ -1217,7 +1239,10 @@ impl<'a> Checker<'a> {
             ExprKind::Binary(_, a, b) => self
                 .unwritten(*a, depth)
                 .or_else(|| self.unwritten(*b, depth)),
-            ExprKind::Name(n) => self.unwritten_let(n, depth + 1).or(Some(n.clone())),
+            ExprKind::Name(n) => {
+                let m = self.module_of(self.tree.expr(e).span);
+                self.unwritten_let(m, n, depth + 1).or(Some(n.clone()))
+            }
             _ => None,
         }
     }
@@ -1277,6 +1302,23 @@ impl<'a> Checker<'a> {
         self.parts
             .get(m)
             .map_or("this file".to_string(), |p| p.name.clone())
+    }
+
+    /// Checks something written in another file, with that file's names, and
+    /// comes back.
+    fn in_file<R>(&mut self, m: usize, check: impl FnOnce(&mut Self) -> R) -> R {
+        let here = self.cur;
+        if m == here {
+            return check(self);
+        }
+        let inner = self.scopes.split_off(1);
+        let told = std::mem::take(&mut self.told);
+        self.enter(m);
+        let out = check(self);
+        self.enter(here);
+        self.told = told;
+        self.scopes.extend(inner);
+        out
     }
 
     /// Makes module `m`'s names the ones `top` and `scopes[0]` hold. Only at
@@ -1838,6 +1880,17 @@ impl<'a> Checker<'a> {
                 }
             }
             let public = self.declared[from].get(&n.text).map(|d| d.1);
+            // Known before any default is worked out, which may read a `let`
+            // of another file. The first of two files' names stays, and the
+            // values' stage says that there are two.
+            if stage == Stage::Types
+                && public == Some(true)
+                && !self.declared[self.cur].contains_key(&here.text)
+            {
+                self.brought
+                    .entry((self.cur, here.text.clone()))
+                    .or_insert((from, n.text.clone()));
+            }
             if stage == Stage::Values {
                 let file = self.file_name(from);
                 match public {
@@ -2521,7 +2574,14 @@ impl<'a> Checker<'a> {
         }
         let mut d = Diagnostic::new(span, format!("no name `{name}` here"));
         let elsewhere = self.elsewhere(name);
-        let a_let = self.declared.iter().any(|d| d.contains_key(name));
+        // The file whose name a default reads, and its name there.
+        let given = match self.brought.get(&(self.cur, name.to_string())) {
+            Some(theirs) => Some(theirs.clone()),
+            None if self.declared[self.cur].contains_key(name) => {
+                Some((self.cur, name.to_string()))
+            }
+            None => None,
+        };
         let package = self
             .pkg_lib(name)
             .and_then(|n| api.library_index.get(n.as_str()))
@@ -2543,26 +2603,29 @@ impl<'a> Checker<'a> {
             d = d.help(format!(
                 "`{name}` is made further down: a function inside a block is called after it"
             ));
-        } else if self.in_defaults && a_let {
-            let here = self.declared[self.cur].contains_key(name);
-            let changes = self.tree.top.iter().any(|&s| {
-                let st = self.tree.stmt(s);
-                matches!(&st.kind, StmtKind::Decl { decl: DeclKind::Var { name: n, .. }, .. } if n.text == name)
-                    && self.module_of(st.span) == self.cur
-            });
+        } else if self.in_defaults
+            && let Some((m, theirs)) = given
+        {
+            let has = |is: &dyn Fn(&DeclKind) -> bool| {
+                self.tree.top.iter().any(|&s| {
+                    let st = self.tree.stmt(s);
+                    matches!(&st.kind, StmtKind::Decl { decl, .. } if is(decl))
+                        && self.module_of(st.span) == m
+                })
+            };
+            let changes = has(&|d| matches!(d, DeclKind::Var { name: n, .. } if n.text == theirs));
             let msg = if changes {
                 format!("a default can't read `{name}`, a `var`, which changes")
-            } else if here {
-                format!("a default can't read `{name}`, whose value isn't written out")
+            } else if has(&|d| matches!(d, DeclKind::Fn(f) if f.name.text == theirs)) {
+                format!("a default can't call `{name}`, a function of this game")
             } else {
-                format!("a default can't read `{name}`, which another file makes")
+                format!("a default can't read `{name}`, whose value isn't written out")
             };
-            let by = self.unwritten_let(name, 0).filter(|_| here);
-            d = Diagnostic::new(span, msg).help(match by {
+            d = Diagnostic::new(span, msg).help(match self.unwritten_let(m, &theirs, 0) {
                 Some(n) => format!(
-                    "`{n}` in it isn't. A default reads a `let` of this file whose value is a number, a string or a bool written out, or worked out from such `let`s: write the value here, or give it where the struct is made"
+                    "`{n}` in it isn't. A default reads a `let` whose value is a number, a string or a bool written out, or worked out from such `let`s: write the value here, or give it where the struct is made"
                 ),
-                None => "a default reads a `let` of this file whose value is written out, or worked out from such `let`s: write the value here, or give it where the struct is made".to_string(),
+                None => DEFAULT_READS.to_string(),
             });
         } else if let Some(decl) = self.below_here(name, span) {
             let f = self.fns.iter().rev().find_map(|c| c.id);
@@ -2988,6 +3051,25 @@ impl<'a> Checker<'a> {
         self.p.types.distinct_bases.push(base);
         self.call_distinct(aid, d);
         self.p.types.add(Ty::Distinct(d))
+    }
+
+    /// The plain struct an alias is another name for, `type Field =
+    /// Boxes[Stuff]`, so that `Field()` makes one, and the whole type, where
+    /// it names every type of it.
+    fn alias_struct(&self, aid: u32) -> Option<(StructId, Option<TypeId>)> {
+        let a = &self.aliases[aid as usize];
+        let &Ty::Struct(s, _) = self.p.types.get(a.ty) else {
+            return None;
+        };
+        let def = &self.p.structs[s as usize];
+        let plain = !def.saved
+            && !def.per_player
+            && !def.asset
+            && def.entity.is_none()
+            && def.tag.is_none()
+            && def.input.is_none()
+            && def.children.is_none();
+        (plain && !a.distinct).then(|| (s, a.params.is_empty().then_some(a.ty)))
     }
 
     /// A use of a type alias, with the types given in `[]`.
@@ -6909,8 +6991,8 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// The number that numbers written out, and constant `let`s of this
-    /// file, come to: `1 / 256`.
+    /// The number that numbers written out, and constant `let`s, come to:
+    /// `1 / 256`.
     fn worked_out(&self, e: ExprId, depth: u32) -> Option<f64> {
         match &self.tree.expr(e).kind {
             ExprKind::Number(n, _) => Some(*n),
@@ -6925,7 +7007,8 @@ impl<'a> Checker<'a> {
                 }
             }
             ExprKind::Name(n) => {
-                let (value, _, _) = self.constant_let(n, depth + 1)?;
+                let m = self.module_of(self.tree.expr(e).span);
+                let (value, _, _) = self.constant_let(m, n, depth + 1)?;
                 self.worked_out(value, depth + 1)
             }
             _ => None,
@@ -12590,13 +12673,13 @@ impl<'a> Checker<'a> {
         // wherever and whenever the struct is made.
         if self.in_defaults
             && self.lookup(name).is_none()
-            && let Some((value, ty, at)) = self.constant_let(name, 0)
+            && let Some((value, ty, at)) = self.constant_let(self.cur, name, 0)
         {
             self.const_reads.push((span, at));
-            return match ty.map(|t| self.ty(t)) {
-                Some(t) => self.expr_to(value, t),
-                None => self.expr(value, None),
-            };
+            return self.in_file(self.module_of(at), |c| match ty.map(|t| c.ty(t)) {
+                Some(t) => c.expr_to(value, t),
+                None => c.expr(value, None),
+            });
         }
         match self.lookup(name) {
             Some(Binding::Local(l)) => {
@@ -14644,6 +14727,55 @@ impl<'a> Checker<'a> {
 
     // ---- Operators ----
 
+    /// `left ?? size - 2` is `left ?? (size - 2)`, and is as easily read as
+    /// `(left ?? size) - 2`, which gives a number too. So brackets say which.
+    fn ask_brackets(&mut self, a: ExprId, b: ExprId, span: Span) {
+        if !self.tree.unbracketed.contains(&b) {
+            return;
+        }
+        let (left, right) = (self.text_of(a), self.text_of(b));
+        let new = format!("{left} ?? ({right})");
+        // The other way to read it: the first value alone is the `??`'s. One
+        // that binds looser than what holds it has brackets of its own.
+        let rank = |e: ExprId| match &self.tree.expr(e).kind {
+            ExprKind::Binary(op, l, _) => match op {
+                tree::BinOp::Coalesce => None,
+                tree::BinOp::Or => Some((0, *l)),
+                tree::BinOp::And => Some((1, *l)),
+                tree::BinOp::Range => Some((3, *l)),
+                tree::BinOp::Add | tree::BinOp::Sub => Some((4, *l)),
+                tree::BinOp::Mul | tree::BinOp::Div => Some((5, *l)),
+                tree::BinOp::FloorDiv | tree::BinOp::Mod => Some((5, *l)),
+                tree::BinOp::Pow => Some((6, *l)),
+                _ => Some((2, *l)),
+            },
+            ExprKind::Is(l, ..) | ExprKind::IsCase(l, ..) => Some((2, *l)),
+            _ => None,
+        };
+        let (mut first, mut least) = (b, 0);
+        while let Some((r, left)) = rank(first).filter(|&(r, _)| r >= least) {
+            (first, least) = (left, r);
+        }
+        let mut one = self.text_of(first);
+        if right.starts_with('(') && !one.starts_with('(') {
+            one = format!("({one})");
+        }
+        let rest = right.strip_prefix(&one).unwrap_or_default();
+        let other = format!("({left} ?? {one}){rest}");
+        self.diags.push(
+            Diagnostic::new(
+                span,
+                format!("`??` takes all of `{right}`, so write its brackets: `{new}`"),
+            )
+            .help(format!("or `{other}`, if that is what is meant"))
+            .old_form(Fix::Replace {
+                title: format!("Write `{new}`"),
+                span: self.tree.expr(b).span,
+                text: format!("({right})"),
+            }),
+        );
+    }
+
     fn binary(
         &mut self,
         op: tree::BinOp,
@@ -14655,6 +14787,7 @@ impl<'a> Checker<'a> {
         use tree::BinOp as B;
         match op {
             B::Coalesce => {
+                self.ask_brackets(a, b, span);
                 let hint_a = hint.map(|t| self.p.types.optional(t));
                 let from = a;
                 let a = self.expr(a, hint_a);
@@ -15891,6 +16024,18 @@ impl<'a> Checker<'a> {
                 {
                     return self.struct_fn(sid, callee, method, args, hint, span);
                 }
+                Some(Binding::Alias(a)) if let Some((sid, ty)) = self.alias_struct(a) => {
+                    self.member(method.span, Recv::Struct(sid));
+                    if let Some(ty) = ty
+                        && let Ty::Struct(_, given) = self.p.types.get(ty).clone()
+                    {
+                        let params = self.p.structs[sid as usize].params.clone();
+                        self.of_alias = params.into_iter().zip(given).collect();
+                    }
+                    let made = self.struct_fn(sid, callee, method, args, hint, span);
+                    self.of_alias.clear();
+                    return made;
+                }
                 Some(Binding::Fn(f)) if self.p.fns[f as usize].product.is_some() => {
                     return self.buy(f, *obj, method, args, span);
                 }
@@ -16049,11 +16194,15 @@ impl<'a> Checker<'a> {
                     return self.new_instance(cl, args, span);
                 }
             }
-            ExprKind::Name(name) => {
-                if let Some(Binding::Struct(s)) = self.lookup(name) {
-                    return self.new_struct(s, args, hint, span);
+            ExprKind::Name(name) => match self.lookup(name) {
+                Some(Binding::Struct(s)) => return self.new_struct(s, args, hint, span),
+                Some(Binding::Alias(a)) => {
+                    if let Some((s, ty)) = self.alias_struct(a) {
+                        return self.new_struct(s, args, ty.or(hint), span);
+                    }
                 }
-            }
+                _ => {}
+            },
             ExprKind::OptField(obj, method) => {
                 return self.opt_field(*obj, method, Some(args), span);
             }
@@ -17018,10 +17167,19 @@ impl<'a> Checker<'a> {
             .map(|&(_, f)| f);
         let Some(fid) = found else {
             let near = Self::nearest(&name.text, def.methods.iter().map(|(n, _)| n.as_str()));
-            let mut d = Diagnostic::new(
-                name.span,
-                format!("`{sname}` has no function `{}`", name.text),
-            );
+            // A default is worked out before any function of the game is known.
+            let mut d = if self.in_defaults && def.methods.is_empty() {
+                let msg = format!(
+                    "a default can't call `{sname}.{}`, a function of this game",
+                    name.text
+                );
+                Diagnostic::new(self.tree.expr(callee).span, msg).help(DEFAULT_READS)
+            } else {
+                Diagnostic::new(
+                    name.span,
+                    format!("`{sname}` has no function `{}`", name.text),
+                )
+            };
             if let Some(near) = near {
                 d = d.did_you_mean(&near);
             }
@@ -17118,7 +17276,7 @@ impl<'a> Checker<'a> {
             .iter()
             .map(|&l| self.p.locals[l as usize].ty)
             .collect();
-        let mut found: HashMap<TypeId, TypeId> = HashMap::new();
+        let mut found = std::mem::take(&mut self.of_alias);
         let mut values: Vec<Option<TExprId>> = vec![None; slots.len()];
         // A default is the parameter's own type, checked where it is written.
         let mut told: Vec<bool> = slots

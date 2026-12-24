@@ -207,6 +207,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "rivet fmt would change what this file means*",
             "a `\"\"\"` string starts on the next line",
             "* binds looser than what comes before it*",
+            "`??` takes all of `*",
             "expected *, found *",
             "this `*` is never closed",
             "`*` is not part of Rivet",
@@ -898,6 +899,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
         &[
             "no name `*` here",
             "a default can't read `*`, *",
+            "a default can't call `*`, a function of this game",
             "no type `*`",
             "Roblox has no enum `*`",
         ],
