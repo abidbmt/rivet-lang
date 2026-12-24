@@ -55,6 +55,11 @@ MISTAKES = [
     ('clock never slowed','by = if self.least > 4 { 4 - self.least } else { 0 }','by = 0'),
     ('server place now','        } else if not self.server or me == nil {','        } else if true {'),
     ('told between two steps, it goes back','or track.newest and track.tick < tick {','{'),
+    ('a press waits for its step','        if due == 0 and self.left >= 0 and self.has_new_press() {','        if false {'),
+    ('a step more for each press','            due = 1\n            self.left -= 1\n','            due = 1\n'),
+    ('an early step is a jump','                    here = from\n','                    here = here\n'),
+    ('an early step, by its old case','return at_moment(blend_of(thing.near, before, -self.left)','return at_moment(blend_of(before, thing.near, 1 + self.left)'),
+    ('a blow in their past','        self.tick + of.track.lag\n','        self.tick\n'),
     ('others as they are now','        while i > 1 and track.ticks[i] > tick {','        while false {'),
 ]
 

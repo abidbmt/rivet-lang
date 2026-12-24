@@ -269,6 +269,37 @@ What must go back together is one thing. Two cars that crash into each other are
 - `at.near(thing)`: its `near` as that screen drew it, a copy between two steps: how far it crouched and leaned when the shot met it.
 - `at.tell(event)`: everybody near hears it once: this player at once, the others from the server. The function given to `screen_of` plays it. The two sides' tellings are one event when they are within half a second and hold the same, places within 4 studs and numbers with a fraction within a tenth.
 
+## A blow from outside
+
+What one player's step does to another player is in that one's past: their own screen has run on since. They are put back, and what they did meanwhile is undone. A shove or a stagger they shouldn't miss a step of goes in a `Later` in their `own`, for the first step they still hear of in time, `at.reach(them)`. Both sides take it out at that step:
+
+```rivet
+use rivet.act.Later
+
+pub struct Pain {
+    staggers: Later[number] = Later()
+}
+
+type Boxer = Thing[Near, Pain, Nothing, Hands]
+type Ring = Step[Near, Pain, Nothing, Hands, Sound]
+
+-- The one who hits, on the server.
+fn hit(foe: Boxer, at: Ring) {
+    if at.server {
+        foe.own().staggers.add(0.4, at.reach(foe))
+    }
+}
+
+-- In the step of the one who is hit, on both sides.
+fn feel(boxer: Boxer, at: Ring) {
+    for seconds in boxer.own().staggers.take(at.tick) {
+        print("{boxer.id} staggers for {seconds} s")
+    }
+}
+```
+
+It comes as much later as their connection needs: 0.19 s at a ping of 100 ms, at most half a second, and at once for what no player leads. From a trap, outside a step, it is `arena.at.reach(them)`. What must not wait, such as a death, is set straight away.
+
 ## Since
 
 A state is a value and a `Since`: set the value and call `start()` together, as `go` does above. A new `Since()` starts by itself in the step it is put in a thing, or in the next step when a remote puts it there.
@@ -288,6 +319,7 @@ Times are whole steps: 0.2 s is 12. A step that begins with `if near.since.froze
 What a player presses and holds: a struct of `Press`es, bools, numbers and Vector3s. The client sets `screen.hands`, at any time, or in `screen.read = |tick| { ... }`, which runs before each step.
 
 - `press()` on the client, `take()` in the step: one press is taken once, and one never taken is gone after `keep` seconds. `waits()` looks without taking.
+- A press is answered in the very next frame, also between two steps: the step due next runs at once, and the frames after wait for it, so nothing runs more often. Sounds and cases are there in that frame, and places go on evenly.
 - When hands come late, the server repeats the last ones for 0.1 s, then takes none held. A press isn't lost with a message, unless it is older than `keep` by the time it comes. A press with no thing of the player's to do it is none.
 - Numbers come as the client sent them. Clamp them in the step.
 
