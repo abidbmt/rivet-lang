@@ -27,6 +27,9 @@ let LOW_MOVE = Vector3(-0.1, -0.1, 0.06)
 let UP_TURN = Vector3(90, 35, 0)
 let UP_MOVE = Vector3(0.3, -1.6, -0.7)
 
+-- How far ahead of the eye its muzzle is, at the hip.
+let REACHES = 3.4
+
 let TAU = 2 * math.pi
 
 fn turned(turn: Vector3) -> CFrame {
@@ -135,15 +138,8 @@ fn in_the_way(field: Field, near: Near) -> number {
     let flat = math.cos(near.pitch)
     let look = ahead_of(near.yaw) * flat + Vector3(0, math.sin(near.pitch), 0)
 
-    for i in 1..8 {
-        let at = eye + look * (i * 0.42)
-
-        if field.blocked(at, 0.1, at.Y - 0.1, at.Y + 0.1) {
-            return 3.4 - i * 0.42
-        }
-    }
-
-    0
+    let wall = field.struck(eye, eye + look * REACHES) ?? return 0
+    if wall.stuff == .Ground { 0 } else { REACHES * (1 - wall.share) }
 }
 
 -- Where the eye is and how it is turned, for a look of (yaw, pitch) in radians.

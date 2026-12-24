@@ -1,0 +1,43 @@
+use arena.{arena}
+use ground.{WEST, ground}
+use pilot.{pilot}
+use seats.{numbered, park, sit}
+use things.{car_of}
+
+-- The truck that a program drives to the farm and back, with two men in its bed.
+
+struct Trip {
+    number: int
+    to: number
+    fastest: number
+}
+
+let trips: [Trip] = []
+
+-- Its number.
+pub fn convoy(x: number, fastest: number) -> int {
+    let number = (car_of(park(.Truck, x).near) ?? return 0).number
+
+    for place in [1, 2, 5] {
+        sit(arena.add(), number, place)
+    }
+
+    trips.push(Trip(number: number, to: -WEST - 30, fastest: fastest))
+    number
+}
+
+pub fn drive_convoys() {
+    for trip in trips {
+        let (mover, car) = numbered(trip.number) ?? continue
+
+        if mover.player != nil {
+            continue
+        }
+
+        if math.abs(trip.to - car.at.X) < 6 {
+            trip.to = -trip.to
+        }
+
+        pilot(ground, car.model.table(), car, mover.hands, trip.to, fastest: trip.fastest)
+    }
+}

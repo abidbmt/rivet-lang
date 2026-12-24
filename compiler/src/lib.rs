@@ -274,11 +274,58 @@ pub fn typed_program(file: &SourceFile) -> Result<typed::Program, Vec<Diagnostic
     deep(|| roblox::with(file.api().as_deref(), || checked(file).map(|(p, _)| p)))
 }
 
+/// Every mistake of a program some of whose files were repaired, by place,
+/// and its files as they were written. `None` when what is left of them
+/// can't be read either.
+pub fn mistakes(
+    file: SourceFile,
+    repairs: &[editor::repair::InPart],
+) -> Option<(Vec<Diagnostic>, SourceFile)> {
+    let api = file.api();
+    deep(|| {
+        roblox::with(api.as_deref(), || {
+            let a = editor::analysis::analyze_broken(file, repairs, None);
+            (a.parsed && !a.diags.is_empty()).then_some((a.diags, a.file))
+        })
+    })
+}
+
+/// The mistakes of a file alone that doesn't parse: `first`, where the
+/// parser stopped, and those that are sure in the rest of it.
+fn all_mistakes(file: &SourceFile, first: Diagnostic) -> Vec<Diagnostic> {
+    if file.parts.len() > 1 || file.packages.is_some() {
+        return vec![first];
+    }
+    let Some(r) = editor::repair::repair(&file.text) else {
+        return vec![first];
+    };
+    // Read again as a file alone, since what it uses of the framework is
+    // known only once it parses; those files come before it.
+    let whole = SourceFile::alone(file.name.clone(), r.text.clone());
+    let part = whole.parts.len() - 1;
+    let base = whole.parts[part].start;
+    let Some((diags, _)) = mistakes(whole, &[(part, file.text.clone(), r)]) else {
+        return vec![first];
+    };
+    let to = |s: source::Span| source::Span {
+        start: s.start - base,
+        end: s.end - base,
+    };
+    diags
+        .into_iter()
+        .filter(|d| d.span.start >= base)
+        .map(|d| d.moved(to))
+        .collect()
+}
+
 /// The typed program, and what the lints found in it. The lints read the
 /// program as the checker gave it, before any optimization level, so every
 /// level gives the same warnings.
 fn checked(file: &SourceFile) -> Result<(typed::Program, Vec<Diagnostic>), Vec<Diagnostic>> {
-    let tree = syntax::parse(&file.text).map_err(|d| vec![d])?;
+    let tree = match syntax::parse(&file.text) {
+        Ok(tree) => tree,
+        Err(d) => return Err(all_mistakes(file, d)),
+    };
     let (mut program, mut diags, names) = check::check_names(&tree, &file.parts, None);
     if file.api().is_some_and(|p| p.plugin) {
         diags.extend(plugin::mistakes(&tree));

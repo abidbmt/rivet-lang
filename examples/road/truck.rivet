@@ -1,0 +1,99 @@
+use vehicle.{Body, Chassis, Part, Place, Plate, Vehicle, Wheel}
+
+-- A truck of our own, near the size and power of the GMC CCKW of 1941 (README.md, "Whose numbers").
+let BED = Vector3(0.75, 0.2, 2.6)
+
+pub let TRUCK = Vehicle(
+    name: "Marten 2.5-ton truck",
+
+    chassis: Chassis(
+        weight: 5500,
+        middle: Vector3(0, 1.1, 0.4),
+        heavy: Vector3(2.1, 1.6, 6),
+        wheels: [
+            Wheel(at: Vector3(0.85, 0.25, -2.2), steers: true),
+            Wheel(at: Vector3(-0.85, 0.25, -2.2), steers: true),
+            Wheel(at: Vector3(0.85, 0.25, 1.2)),
+            Wheel(at: Vector3(-0.85, 0.25, 1.2)),
+            Wheel(at: Vector3(0.85, 0.25, 2.2)),
+            Wheel(at: Vector3(-0.85, 0.25, 2.2)),
+        ],
+        round: 0.45,
+        travel: 0.35,
+        sinks: 0.2,
+        pull: 290,
+        strong: 1200,
+        power: 68000,
+        fast: 2750,
+        gears: [47, 28, 16.8, 10.2, 6.5],
+        brakes: 0.5,
+        air: 4.2,
+        turns: 30,
+    ),
+
+    places: [
+        Place(name: "driver", job: .Driver, at: Vector3(-0.45, 1.05, -0.9), high: 0.8),
+        Place(name: "in the bed", job: .Rider, at: Vector3(0.6, 1.02, 0.8), high: 1.62, seen: true, room: BED),
+        Place(name: "in the bed", job: .Rider, at: Vector3(-0.6, 1.02, 0.8), high: 1.62, seen: true, room: BED),
+        Place(name: "in the bed", job: .Rider, at: Vector3(0.6, 1.02, 2), high: 1.62, seen: true, room: BED),
+        Place(name: "in the bed", job: .Rider, at: Vector3(-0.6, 1.02, 2), high: 1.62, seen: true, room: BED),
+    ],
+
+    hull_at: Vector3(0, 1.3, 0.05),
+    hull: Vector3(2.2, 1.3, 5.9),
+
+    bodies: [
+        Body(
+            name: "bonnet",
+            plates: [
+                Plate(name: "radiator grille", faces: 0, out: 2.9, high: 1, thick: 2),
+                Plate(name: "bonnet right", faces: 90, out: 0.5, high: 1, thick: 1),
+                Plate(name: "bonnet left", faces: 270, out: 0.5, high: 1, thick: 1),
+                Plate(name: "bonnet back", faces: 180, out: -1.62, high: 1, thick: 1),
+                Plate(name: "bonnet top", leans: 90, high: 1.5, thick: 1),
+                Plate(name: "engine tray", leans: -90, high: 0.6, thick: 1),
+            ],
+        ),
+        Body(
+            name: "cab",
+            plates: [
+                Plate(name: "firewall", faces: 0, out: 1.6, high: 1, thick: 2),
+                Plate(name: "windscreen", faces: 0, leans: 10, out: 1.6, high: 1.5, thick: 6, made: .Glass),
+                Plate(name: "right door", faces: 90, out: 1, high: 1.4, thick: 1),
+                Plate(name: "left door", faces: 270, out: 1, high: 1.4, thick: 1),
+                Plate(name: "cab back", faces: 180, out: -0.3, high: 1.4, thick: 1),
+                Plate(name: "cab roof", leans: 90, high: 2.2, thick: 1),
+                Plate(name: "cab floor", leans: -90, high: 0.6, thick: 2),
+            ],
+        ),
+        Body(
+            name: "cargo bed",
+            plates: [
+                Plate(name: "bed front", faces: 0, out: 0.2, high: 1.5, thick: 2),
+                Plate(name: "bed right", faces: 90, out: 1.1, high: 1.5, thick: 2),
+                Plate(name: "bed left", faces: 270, out: 1.1, high: 1.5, thick: 2),
+                Plate(name: "tailgate", faces: 180, out: 3, high: 1.5, thick: 2),
+                Plate(name: "bed cover", leans: 90, high: 1.7, thick: 1, open: true),
+                Plate(name: "bed floor", leans: -90, high: 1, thick: 3),
+            ],
+        ),
+    ],
+
+    parts: [
+        Part(name: "driver", job: .Driver, at: Vector3(-0.45, 1.4, -0.8), size: Vector3(0.5, 1.2, 0.6)),
+        Part(name: "engine", job: .Engine, at: Vector3(0, 1.05, -2.3), size: Vector3(0.6, 0.75, 1)),
+        Part(name: "gearbox", job: .Gearbox, at: Vector3(0, 0.8, -1.2), size: Vector3(0.35, 0.3, 0.6)),
+        Part(name: "fuel tank", job: .Fuel, at: Vector3(0.8, 0.75, 0.3), size: Vector3(0.3, 0.4, 0.8), outside: true),
+        Part(name: "ammunition", job: .Ammunition, at: Vector3(0, 1.35, 0.5), size: Vector3(1.2, 0.6, 0.9)),
+        Part(name: "front right soldier", job: .Rider, at: Vector3(0.75, 1.7, 1.6), size: Vector3(0.5, 1.3, 0.5)),
+        Part(name: "front left soldier", job: .Rider, at: Vector3(-0.75, 1.7, 1.6), size: Vector3(0.5, 1.3, 0.5)),
+        Part(name: "back right soldier", job: .Rider, at: Vector3(0.75, 1.7, 2.4), size: Vector3(0.5, 1.3, 0.5)),
+        Part(name: "back left soldier", job: .Rider, at: Vector3(-0.75, 1.7, 2.4), size: Vector3(0.5, 1.3, 0.5)),
+        Part(name: "front right wheel", job: .Wheel, at: Vector3(0.85, 0.45, -2.2), size: Vector3(0.25, 0.9, 0.9), outside: true),
+        Part(name: "front left wheel", job: .Wheel, at: Vector3(-0.85, 0.45, -2.2), size: Vector3(0.25, 0.9, 0.9), outside: true),
+        Part(name: "middle right wheel", job: .Wheel, at: Vector3(0.85, 0.45, 1.2), size: Vector3(0.25, 0.9, 0.9), outside: true),
+        Part(name: "middle left wheel", job: .Wheel, at: Vector3(-0.85, 0.45, 1.2), size: Vector3(0.25, 0.9, 0.9), outside: true),
+        Part(name: "back right wheel", job: .Wheel, at: Vector3(0.85, 0.45, 2.2), size: Vector3(0.25, 0.9, 0.9), outside: true),
+        Part(name: "back left wheel", job: .Wheel, at: Vector3(-0.85, 0.45, 2.2), size: Vector3(0.25, 0.9, 0.9), outside: true),
+    ],
+)

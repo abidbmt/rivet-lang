@@ -22,7 +22,7 @@ roblox-errors.rivet:8:11: error[maybe-nil]: `hit.Parent` may be nil (Instance?),
 roblox-errors.rivet:9:49: error[maybe-nil]: expected Model, and this is Instance?
   9 |     let player = Players.GetPlayerFromCharacter(hit.Parent) ?? return
     |                                                 ^^^^^^^^^^
-   help: it may be another kind of Instance: check with `as? Model`, as in `x as? Model ?? return`
+   help: `on part.entered |player| { ... }` gives the player who steps on a part, with nothing to look up; elsewhere check first, `body as? Model ?? return`
 roblox-errors.rivet:12:6: error[no-member]: `Destroy` is a method: call it, `Destroy(...)`
   12 | part.Destroy
      |      ^^^^^^^

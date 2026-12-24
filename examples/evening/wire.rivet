@@ -1,0 +1,211 @@
+use rivet.act.{Later, RATE, Packet, Since}
+use soldier.{Doing, Grip, Hold, Near, Noise, Own, Side, fallen}
+
+-- What a soldier is as the server sends it, thirty times a second for each: the same as `Near` and `Own`, in
+-- whole numbers as fine as an eye or a bullet can tell. A soldier takes about 24 bytes.
+
+let PLACES = 256      -- to a stud
+let SPEEDS = 32
+let TURNS = 2600      -- to a radian: a fiftieth of a degree
+let SHARES = 100
+let STRIDES = 16
+let EAST = 2700       -- studs from the middle
+let SOUTH = 1100
+
+pub struct NearSent {
+    x: int
+    z: int
+    y: int
+    go_x: int
+    go_z: int
+    go_y: int
+    yaw: int
+    pitch: int
+    crouch: int
+    lean: int
+    shaken: int
+    side: Side
+    hurt: bool
+    burden: bool
+    medic: bool
+    stride: int
+    since: int
+    grip_since: int
+    doing: Doing
+    grip: Grip
+}
+
+pub fn near_sent(near: Near) -> NearSent {
+    let turn = 2 * math.pi
+
+    NearSent(
+        x: math.clamp(math.round((near.at.X + EAST) * PLACES), 0, EAST * 2 * PLACES),
+        z: math.clamp(math.round((near.at.Z + SOUTH) * PLACES), 0, SOUTH * 2 * PLACES),
+        y: math.clamp(math.round(near.at.Y * PLACES), 0, 32 * PLACES - 1),
+        go_x: math.clamp(math.round(near.velocity.X * SPEEDS), -1000, 1000),
+        go_z: math.clamp(math.round(near.velocity.Z * SPEEDS), -1000, 1000),
+        go_y: math.clamp(math.round(near.velocity.Y * SPEEDS), -2000, 2000),
+        yaw: math.clamp(math.round(near.yaw % turn * TURNS), 0, 16383),
+        pitch: math.clamp(math.round(near.pitch * TURNS), -4000, 4000),
+        crouch: math.clamp(math.round(near.crouch * SHARES), 0, SHARES),
+        lean: math.clamp(math.round(near.lean * SHARES), -SHARES, SHARES),
+        shaken: math.clamp(math.round(near.shaken * SHARES), 0, SHARES),
+        side: near.side,
+        hurt: near.hurt,
+        burden: near.burden,
+        medic: near.medic,
+        stride: math.clamp(math.round(near.stride * STRIDES), 0, 1048575),
+        since: near.since.began,
+        grip_since: near.grip_since.began,
+        doing: near.doing,
+        grip: near.grip,
+    )
+}
+
+pub fn near_heard(sent: NearSent) -> Near {
+    Near(
+        at: Vector3(sent.x / PLACES - EAST, sent.y / PLACES, sent.z / PLACES - SOUTH),
+        velocity: Vector3(sent.go_x, sent.go_y, sent.go_z) / SPEEDS,
+        yaw: sent.yaw / TURNS,
+        pitch: sent.pitch / TURNS,
+        crouch: sent.crouch / SHARES,
+        lean: sent.lean / SHARES,
+        shaken: sent.shaken / SHARES,
+        side: sent.side,
+        hurt: sent.hurt,
+        burden: sent.burden,
+        medic: sent.medic,
+        stride: sent.stride / STRIDES,
+        since: Since(began: sent.since),
+        grip_since: Since(began: sent.grip_since),
+        doing: sent.doing,
+        grip: sent.grip,
+    )
+}
+
+-- The hold goes along only when the player's machine can't have worked it out: in a new life, and shaken.
+pub struct OwnSent {
+    tired: int
+    hold: Hold?
+    rounds: int
+    chambered: bool
+    single: bool
+    spare: [int]
+    shots: int
+    next: int
+    left: int
+    up: int
+
+    -- Where the slow waves of the breath and the arms are, in thousandths.
+    breath: int
+    drift: int
+
+    -- The steps at which a blow will be felt.
+    blows: [int]
+}
+
+pub fn own_sent(own: Own, whole: bool) -> OwnSent {
+    let turned = own.hold.rest + own.hold.climb.at
+
+    OwnSent(
+        tired: math.clamp(math.round(own.tired * 250), 0, 250),
+        hold: if whole { own.hold } else { nil },
+        rounds: math.clamp(own.rounds, 0, 255),
+        chambered: own.chambered,
+        single: own.single,
+        spare: own.spare,
+        shots: own.shots,
+        next: math.clamp(math.round(own.next * 1000), 0, 255),
+        left: math.clamp(math.round(turned.X * 200), -200000, 200000),
+        up: math.clamp(math.round(turned.Y * 200), -200000, 200000),
+        breath: math.round(own.hold.breath * 1000),
+        drift: math.round(own.hold.drift * 1000),
+        blows: own.blows.waits.map(|blow| blow.tick),
+    )
+}
+
+fn agree(sent: OwnSent, mine: Own) -> bool {
+    let turned = mine.hold.rest + mine.hold.climb.at
+
+    if sent.rounds != mine.rounds or sent.chambered != mine.chambered or sent.single != mine.single or sent.shots != mine.shots or sent.spare.len() != mine.spare.len()
+        or math.abs(sent.tired / 250 - mine.tired) > 0.02 or math.abs(sent.next / 1000 - math.clamp(mine.next, 0, 0.255)) > 0.002
+        or math.abs(sent.breath / 1000 - mine.hold.breath) > 0.01 or math.abs(sent.drift / 1000 - mine.hold.drift) > 0.01
+        or math.abs(sent.left / 200 - turned.X) > 0.02 or math.abs(sent.up / 200 - turned.Y) > 0.02 {
+            return false
+        }
+
+    let waits = mine.blows.waits
+
+    if sent.blows.len() != waits.len() {
+        return false
+    }
+
+    for (i, tick) in sent.blows.enumerate() {
+        if waits[i].tick != tick {
+            return false
+        }
+    }
+
+    let hold = sent.hold ?? return true
+
+    (hold.jar.speed - mine.hold.jar.speed).Magnitude < 0.05
+        and (hold.kick.speed - mine.hold.kick.speed).Magnitude < 0.05
+        and (hold.carry.at - mine.hold.carry.at).Magnitude < 0.01
+        and (hold.lag.at - mine.hold.lag.at).Magnitude < 0.02
+        and math.abs(hold.air - mine.hold.air) < 0.01
+}
+
+-- `mine` is what the player's machine worked out for that step: it stays where the server's agrees with it.
+pub fn own_heard(sent: OwnSent, mine: Own?) -> Own {
+    let mine = mine ?? Own()
+
+    if agree(sent, mine) {
+        return mine
+    }
+
+    let hold = sent.hold ?? mine.hold.copy()
+
+    -- What the shots did to the look is always the server's.
+    if sent.hold == nil {
+        hold.rest = Vector3(sent.left, sent.up, 0) / 200 - hold.climb.at
+        hold.breath = sent.breath / 1000
+        hold.drift = sent.drift / 1000
+    }
+
+    let blows: Later[int] = Later()
+
+    for tick in sent.blows {
+        blows.add(1, tick)
+    }
+
+    Own(
+        tired: sent.tired / 250,
+        hold: hold,
+        rounds: sent.rounds,
+        chambered: sent.chambered,
+        single: sent.single,
+        spare: sent.spare,
+        shots: sent.shots,
+        next: sent.next / 1000,
+        blows: blows,
+    )
+}
+
+-- Whether the player's machine can't know the hold of the soldier of its own that a message tells of: one
+-- shaken, or in a new life.
+pub fn surprised(packet: Packet[Near, Own, Noise]) -> bool {
+    var i = 0
+
+    for row in packet.rows {
+        if row.near {
+            i += 1
+
+            if row.own {
+                let near = packet.near[i]
+                return near.shaken > 0 or fallen(near) or packet.tick - near.since.began < RATE
+            }
+        }
+    }
+
+    true
+}

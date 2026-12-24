@@ -1,0 +1,129 @@
+use arena.{screen}
+use evening.{Mine, lend_hand, shoulder}
+use evening_clock.{seconds, truck_run}
+use keys.{Keys, reading}
+use numbers.{METRE, numbers}
+use people.{Role}
+use soldier.{Soldier}
+use truck.{my_road, truck_place}
+
+-- What a player can do for whoever lies near, and how they are themselves: a line for each, and two keys.
+
+client var hint = ""
+client var state = ""
+client var whom = 0
+
+-- Whoever lies or limps in reach, those who lie first.
+client fn someone(me: Soldier) -> Soldier? {
+    var best: Soldier? = nil
+    var least = numbers.caring.reach * METRE
+
+    for man in screen.things() {
+        if man.id == me.id or man.near.side != me.near.side {
+            continue
+        }
+
+        let lies = match man.near.doing {
+            Down(_) => true
+            _ => false
+        }
+
+        let far = (man.near.at - me.near.at).Magnitude + if lies { 0 } else { METRE }
+
+        if (lies or man.near.hurt) and far < least {
+            least = far
+            best = man
+        }
+    }
+
+    best
+}
+
+client fn at_truck(me: Soldier) -> bool {
+    let place = truck_place(my_road, truck_run, seconds())
+    let stands = seconds() >= truck_run.began + truck_run.takes()
+    stands and ((place * CFrame(0, 0, 4 * METRE)).Position - me.near.at).Magnitude < 4.3 * METRE
+}
+
+client fn time_left(left: int) -> string {
+    if left > 90 { "{math.ceil(left / 60)} minutes" } else { "{left} seconds" }
+}
+
+pub client fn look_near() {
+    let me = screen.own() ?? return
+    let mine = Mine.mine
+    let heals = mine.paper.role == .Medic or mine.paper.role == .Doctor
+
+    state = match mine.word {
+        "wounded" => "You are wounded, and limp. You have {time_left(mine.left)}. Find a medic."
+        "dying" => "You can't get up. You have {time_left(mine.left)}. Call for a medic."
+        _ => ""
+    }
+
+    whom = 0
+    hint = ""
+
+    match me.near.doing {
+        Riding(_) => {
+            hint = "F  get off"
+            return
+        }
+        Walking => {}
+        _ => return
+    }
+
+    if mine.helps {
+        hint = "Your hands are busy. Stay where you are."
+        return
+    }
+
+    if mine.carries {
+        hint = if at_truck(me) { "G  lay them on the truck" } else { "G  lay them down" }
+        return
+    }
+
+    if let man = someone(me) {
+        whom = man.id
+
+        let lies = match man.near.doing {
+            Down(_) => true
+            _ => false
+        }
+
+        hint = if heals and lies { "F  treat them      G  carry them" } else if heals { "F  treat them" } else if lies { "G  carry them" } else { "" }
+        return
+    }
+
+    if at_truck(me) {
+        hint = "F  get on"
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Name: "Near", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
+        for (text, y) in [(state, 0.9), (hint, 0.74)] {
+            TextLabel(
+                Text: text,
+                Visible: text != "" and not reading,
+                AnchorPoint: Vector2(0.5, 0.5),
+                Position: UDim2.fromScale(0.5, y),
+                Size: UDim2(0, 760, 0, 30),
+                BackgroundTransparency: 1,
+                TextColor3: Color3.fromRGB(235, 235, 230),
+                TextStrokeTransparency: 0.2,
+                TextSize: 22,
+                Font: .BuilderSansBold,
+            )
+        }
+    }
+
+    on Keys.hand.Pressed {
+        lend_hand(whom)
+    }
+
+    on Keys.shoulder.Pressed {
+        shoulder(whom)
+    }
+}

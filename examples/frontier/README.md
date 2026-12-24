@@ -141,6 +141,6 @@ The bytes are counted by the packing the compiler writes for `see_units` (scale.
 - `return f()` where `f` gives nothing is an error, so a function that ends a branch with one takes two lines.
 - `if let Troop(id) = at` and names in `|` patterns aren't built yet: a `match` with an arm each.
 - A struct field's default can't read a constant from another file.
-- `camera.WorldToViewportPoint` gives `any`, so the box select works on the ground instead.
+- `camera.WorldToViewportPoint` gave `any`, so the box select works on the ground instead. It is typed since 24 December 2026: `let (point, in_front) = camera.WorldToViewportPoint(at)`.
 - `Released` of an `Aim` gives no point; the drag box keeps the last one.
 - A `for` in a screen whose rows change what it reads is an error, so the panel has eight fixed buttons.

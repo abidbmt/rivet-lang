@@ -1,0 +1,146 @@
+use rivet.act.{RATE}
+use ground.{Valley}
+use numbers.{METRE, studs}
+use things.{Hands, Man, Mover, Now, car_of}
+use vehicle.{Place, Turret, Vehicle}
+
+-- One step of a man: he walks, stands on what carries him, or turns the turret by its cranks.
+
+let DT = 1 / RATE
+let WALK = 4             -- metres a second: a steady run
+let ON_BOARD = 1.4
+let GAINS = 20
+let ROUND = 0.3          -- from his middle to his side
+let HIGH = 1.75
+let STEP = 0.45          -- what he walks up onto
+let CRANK = 9            -- close to where he wants it he turns slower: by so much of what is left, each second
+
+pub fn crew(land: Valley, mover: Mover, man: Man, at: Now) {
+    let hands = mover.hands
+
+    if let seat = man.seat {
+        let car = car_of((at.thing(seat.car) ?? return).near) ?? return
+        let vehicle = car.model.table()
+        let place = vehicle.places[seat.place]
+
+        if place.job == .Gunner {
+            if let turret = vehicle.turret {
+                if hands.place == seat.place {
+                    crank(turret, man, hands)
+                }
+
+                return
+            }
+        }
+
+        look(man, hands)
+
+        if let room = place.room {
+            let to = man.at + walks(man, hands, ON_BOARD) * DT + vehicle.chassis.middle
+            man.at = Vector3(math.clamp(to.X, -room.X, room.X), to.Y, math.clamp(to.Z, room.Y, room.Z)) - vehicle.chassis.middle
+        }
+
+        return
+    }
+
+    look(man, hands)
+    walk(land, mover, man, at)
+}
+
+fn look(man: Man, hands: Hands) {
+    man.turn = between(0, math.clamp(hands.turn, -100, 100))
+    man.lift = math.clamp(hands.lift, -1.4, 1.4)
+}
+
+-- The way from one angle to another, the short way round.
+pub fn between(from: number, to: number) -> number {
+    (to - from + math.pi) % (2 * math.pi) - math.pi
+}
+
+fn crank(turret: Turret, man: Man, hands: Hands) {
+    let turns = math.rad(turret.turns) * DT
+    let lifts = math.rad(turret.lifts) * DT
+    let wish = math.clamp(hands.lift, -math.rad(turret.down), math.rad(turret.up))
+    man.turn = between(0, man.turn + math.clamp(between(man.turn, math.clamp(hands.turn, -100, 100)) * CRANK * DT, -turns, turns))
+    man.lift += math.clamp((wish - man.lift) * CRANK * DT, -lifts, lifts)
+}
+
+-- What his legs ask for, in metres a second.
+fn walks(man: Man, hands: Hands, speed: number) -> Vector3 {
+    let wish = CFrame.Angles(0, man.turn, 0) * Vector3(math.clamp(hands.steer, -1, 1), 0, -math.clamp(hands.gas, -1, 1))
+    if wish.Magnitude > 1 { wish.Unit * speed } else { wish * speed }
+}
+
+fn walk(land: Valley, mover: Mover, man: Man, at: Now) {
+    let flat = Vector3(man.speed.X, 0, man.speed.Z)
+    let off = walks(man, mover.hands, WALK) - flat
+    let flat = if off.Magnitude < GAINS * DT { flat + off } else { flat + off.Unit * (GAINS * DT) }
+    var to = man.at + flat * DT
+
+    for box in land.near(to.X, to.Z) {
+        to += out_of(box.frame(), box.size / 2, to)
+    }
+
+    for other in at.things() {
+        let car = car_of(other.near) ?? continue
+
+        if (car.at.Position - to).Magnitude > 8 {
+            continue
+        }
+
+        -- The server goes by where it is, since that is where it hits him.
+        let there = if at.server { studs(car.at) } else { at.place(other) ?? continue }
+        let vehicle = car.model.table()
+        let hull = there.Rotation + there.Position / METRE
+        to += out_of(hull * CFrame(vehicle.hull_at - vehicle.chassis.middle), vehicle.hull / 2, to, aside: car.speed.Magnitude > 2)
+    }
+
+    -- On his feet over the ground, or falling onto it.
+    let floor = land.floor(to.X, to.Z, man.at.Y + STEP)
+    var fall = man.speed.Y - 9.81 * DT
+    var y = man.at.Y + fall * DT
+
+    if y < floor or fall < 0 and man.speed.Y == 0 and y - floor < 0.3 {
+        y = floor
+        fall = 0
+    }
+
+    man.at = Vector3(to.X, y, to.Z)
+    man.speed = Vector3(flat.X, fall, flat.Z)
+}
+
+-- The way out of a box for somebody who stands at a place, level. What drives at him throws him aside.
+fn out_of(frame: CFrame, half: Vector3, at: Vector3, aside: bool = false) -> Vector3 {
+    let there: Vector3 = frame.PointToObjectSpace(at)
+    let x = half.X + ROUND - math.abs(there.X)
+    let z = half.Z + ROUND - math.abs(there.Z)
+
+    if x <= 0 or z <= 0 or there.Y > half.Y - STEP or there.Y < -half.Y - HIGH {
+        return Vector3.zero
+    }
+
+    let out: Vector3 = frame.VectorToWorldSpace(if x < z or aside { Vector3(x * math.sign(there.X), 0, 0) } else { Vector3(0, 0, z * math.sign(there.Z)) })
+    Vector3(out.X, 0, out.Z)
+}
+
+-- How the turret is turned, in the space of the vehicle's middle: for what is written of it in the table.
+pub fn turret_at(vehicle: Vehicle, turn: number) -> CFrame {
+    CFrame(vehicle.pivot - vehicle.chassis.middle) * CFrame.Angles(0, turn, 0) * CFrame(-vehicle.pivot)
+}
+
+-- And the gun, which goes up and down in it.
+pub fn gun_at(vehicle: Vehicle, turn: number, lift: number) -> CFrame {
+    let hinge = vehicle.turret?.gun ?? vehicle.pivot
+    turret_at(vehicle, turn) * CFrame(hinge) * CFrame.Angles(lift, 0, 0) * CFrame(-hinge)
+}
+
+-- Where his eye is in the vehicle, from the middle of its weight.
+pub fn eye_in(vehicle: Vehicle, place: Place, man: Man, turn: number) -> Vector3 {
+    let up = Vector3(0, place.high, 0)
+
+    if place.turns {
+        (turret_at(vehicle, turn) * CFrame(place.at + up)).Position
+    } else {
+        man.at + up
+    }
+}
