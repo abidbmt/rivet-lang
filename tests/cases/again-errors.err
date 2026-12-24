@@ -1,0 +1,92 @@
+again-errors.rivet:47:5: error[again]: `step` can go back and run this again, and `steps` doesn't go back with it
+  47 |     steps += 1
+     |     ^^^^^^^^^^
+    help: keep it in `car`, which does
+again-errors.rivet:48:5: error[again]: `step` can go back and run this again, and `seen` doesn't go back with it
+  48 |     seen[car.id] = true
+     |     ^^^^^^^^^^^^^^^^^^^
+    help: keep it in `car`, which does
+again-errors.rivet:49:5: error[again]: `step` can go back and run this again, and `GATES` doesn't go back with it
+  49 |     GATES[2].gates.push(run.tick)
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: keep it in `car`, which does
+again-errors.rivet:52:9: error[again]: `step` can go back and run this again, and `GATES` doesn't go back with it
+  52 |         lap.gates.clear()
+     |         ^^^^^^^^^^^^^^^^^
+    help: keep it in `car`, which does
+again-errors.rivet:55:18: error[again]: `step` can go back and run this again, and `math.random()` is another number then
+  55 |     car.speed += math.random()
+     |                  ^^^^^^^^^^^^^
+    help: a `Random` made from what it is given gives the same each time: `Random(run.tick).NextNumber()`
+again-errors.rivet:56:18: error[again]: `step` can go back and run this again, and `dice` doesn't go back with it
+  56 |     car.speed += dice.NextNumber()
+     |                  ^^^^^^^^^^^^^^^^^
+    help: keep it in `car`, which does
+again-errors.rivet:57:26: error[again]: `step` can go back and run this again, and `os.clock()` is another time then
+  57 |     car.at += Vector3(0, os.clock(), 0)
+     |                          ^^^^^^^^^^
+    help: `run.now()` is the time of the step that runs
+again-errors.rivet:59:16: error[again]: `step` can go back and run this again, and `Moment.now()` is another time then
+  59 |     car.ends = Moment.now() + 5
+     |                ^^^^^^^^^^^^
+    help: `run.now()` is the time of the step that runs
+again-errors.rivet:68:16: error[again]: `step` can go back and run this again, and a Player's `Character` doesn't go back with it
+  68 |     let root = car.player?.Character?.HumanoidRootPart ?? return
+     |                ^^^^^^^^^^^^^^^^^^^^^
+    help: keep it in `car`, which does
+again-errors.rivet:69:14: error[again]: `step` can go back and run this again, and a BasePart's `Position` doesn't go back with it
+  69 |     car.at = root.Position
+     |              ^^^^^^^^^^^^^
+    help: keep it in `car`, which does
+again-errors.rivet:70:5: error[again]: `step` can go back and run this again, and a BasePart's `Anchored` isn't undone
+  70 |     root.Anchored = true
+     |     ^^^^^^^^^^^^^^^^^^^^
+    help: it runs once under `if run.server`
+again-errors.rivet:71:5: error[again]: `step` can go back and run this again, and what a BasePart's `ApplyImpulse()` does isn't undone
+  71 |     root.ApplyImpulse(Vector3(0, 5, 0))
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: it runs once under `if run.server`
+again-errors.rivet:72:13: error[again]: `step` can go back and run this again, and a Part is made each time
+  72 |     let _ = Part(Parent: workspace)
+     |             ^^^^^^^^^^^^^^^^^^^^^^^
+    help: it runs once under `if run.server`
+again-errors.rivet:84:5: error[again]: `step` can go back and run this again, and `GATES` doesn't go back with it
+  84 |     gates.push(1)
+     |     ^^^^^^^^^^^^^
+    help: keep it in `car`, which does
+again-errors.rivet:89:9: error[again]: `step` can go back and run this again, and `crashed` is called each time
+  89 |         crashed(car.id)
+     |         ^^^^^^^^^^^^^^^
+    help: it runs once under `if run.server`
+again-errors.rivet:90:9: error[again]: `step` can go back and run this again, and `flash` is sent each time
+  90 |         flash.all(car.id)
+     |         ^^^^^^^^^^^^^^^^^
+    help: it runs once under `if run.server`
+again-errors.rivet:91:17: error[again]: `step` can go back and run this again, and a Skid is added each time
+  91 |         let _ = Skid.add(at: car.at)
+     |                 ^^^^^^^^^^^^^^^^^^^^
+    help: keep it in `car`, which does
+again-errors.rivet:94:5: error[again]: `step` can go back and run this again, and what `after` started the first time still runs
+  94 |     after(1) {
+     |     ^^^^^^^^^^
+    help: keep in `car` since when, and look at it in each step
+again-errors.rivet:99:9: error[again]: `step` can go back and run this again, and `on` listens once more each time
+  99 |         on workspace.ChildAdded until player {
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: keep in `car` since when, and look at it in each step
+again-errors.rivet:116:9: error[again]: `step` can go back and run this again, and `turns` doesn't go back with it
+  116 |         turns += 1
+      |         ^^^^^^^^^^
+     help: keep it in `car`, which does
+again-errors.rivet:129:9: error[again]: `step` can go back and run this again, and `most` doesn't go back with it
+  129 |         most = math.max(most, car.speed)
+      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     help: keep it in `car`, which does
+again-errors.rivet:132:13: error[again]: `step` can go back and run this again, and `most` doesn't go back with it
+  132 |             most = 5
+      |             ^^^^^^^^
+     help: keep it in `car`, which does
+again-errors.rivet:137:9: error[again]: `step` can go back and run this again, and `most` doesn't go back with it
+  137 |         most = 1
+      |         ^^^^^^^^
+     help: keep it in `car`, which does
