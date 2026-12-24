@@ -711,6 +711,44 @@ test("what the screen says is yours is there when the server stops that moment")
     expect(owned(again) == "1 Red ring")
 }
 
+test("whoever leaves the game loses what they found once the visit is over, and a stopped server takes nothing") {
+    clear()
+    let ana = await join("Ana")
+    await task.wait(1)
+    find(ana, "Red ring")
+    await leave(ana)
+
+    -- Back in the same visit: it goes on.
+    let back = await join("Ana")
+    await task.wait(1)
+    expect(owned(back) == "1 Red ring found")
+    await leave(back)
+
+    -- It went wrong while she was gone.
+    end(false)
+    let late = await join("Ana")
+    await task.wait(1)
+    expect(owned(late) == "")
+
+    -- What was carried out stays, wherever they go.
+    find(late, "Quick ring")
+    end(true)
+    await task.wait(1)
+    find(late, "Oak shield")
+    expect(await Pack.save(late))
+    crash(after_writes: 0)
+    await leave(late)
+    end(false)
+    let after = await join("Ana")
+    await task.wait(40)
+    expect(owned(after) == "2 Quick ring, 3 Oak shield found")
+    await leave(after)
+    end(false)
+    let last = await join("Ana")
+    await task.wait(1)
+    expect(owned(last) == "2 Quick ring")
+}
+
 -- Rounds in which many come, own things and leave, while the server stops after a request of its own choosing in two
 -- of three. What loads next has to be what was there at some moment of the last visit, the last one when nothing
 -- stopped, and nothing twice.

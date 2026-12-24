@@ -1,0 +1,448 @@
+use rivet.act.{RATE}
+use rivet.car.{CarGround, CarMotion, CarTouch, Chassis, Foot, Land, Pedals, drive, runs_over, seen_as}
+use garage.{HERON, JEEP}
+use track.{METRE, at, go, go_live, kmh, standing, tidy, track}
+
+-- The car in Roblox's real world. Only a real server has wedges, unions, meshes, terrain and physics:
+-- rivet test tests/car/world --roblox
+
+-- On the stand-in server these tests pass without a look.
+fn real() -> bool {
+    if game.PlaceId == 1 {
+        return false
+    }
+
+    -- What the test place holds is in the way. Nothing of it is saved.
+    for item in workspace.GetChildren() {
+        if not (item is Terrain) and (item is BasePart or item is Model or item is Folder) {
+            item.Destroy()
+        }
+    }
+
+    workspace.Terrain!.Clear()
+    true
+}
+
+-- How deep the hull is in something now, in centimetres.
+fn deep(chassis: Chassis, car: CarMotion, land: Land) -> number {
+    let found: [CarTouch] = []
+    let at = car.at.Rotation + car.at.Position / METRE
+    land.meets(at * CFrame(chassis.hull_at - chassis.middle), chassis.hull, found)
+    var most = 0.0
+
+    for touch in found {
+        most = math.max(most, touch.deep * 100)
+    }
+
+    most
+}
+
+test("what stands fast: a wedge, a union, a mesh, a pipe, a boulder, seams") {
+    if not real() {
+        return
+    }
+
+    -- Up a wedge onto a platform, and against its high side.
+    let hill = track("Wedge")
+    hill.add(WedgePart(Anchored: true, Material: .Concrete), Vector3(6, 3, 10), CFrame(0, 1.5, -15) * CFrame.Angles(0, math.pi, 0))
+    let _ = hill.put(Vector3(6, 3, 30), CFrame(0, 1.5, -35))
+    let car = standing(JEEP, hill.land(), kmh: 30)
+    go(JEEP, car, hill.land(), Pedals(gas: 0.6), 3)
+    print("up a wedge of 3 m: {tidy(at(car).Y, 2)} m high, {tidy(at(car).Z)} m, {tidy(kmh(car))} km/h")
+    let rest = at(standing(JEEP, hill.land(), x: 20)).Y
+    print("on the flat it stands at {tidy(rest, 2)} m")
+    expect(math.abs(at(car).Y - rest - 3) < 0.03)
+
+    let back = standing(JEEP, hill.land(), z: -62, yaw: 180, kmh: 40)
+    var worst = 0.0
+    go(JEEP, back, hill.land(), Pedals(), 2, |_| { worst = math.max(worst, deep(JEEP, back, hill.land())) })
+    print("its platform's wall at 40 km/h: {tidy(worst)} cm in, then {tidy(kmh(back))} km/h at {tidy(at(back).Z)} m")
+    expect(worst < 25)
+    hill.folder.Destroy()
+
+    -- A wall with a gate cut out of it: a box around it would shut the gate.
+    let gate = track("Gate")
+    let wall = Part(Size: Vector3(8, 4, 0.6) * METRE, CFrame: CFrame(0, 2 * METRE, -20 * METRE), Anchored: true, Parent: workspace)
+    let hole = Part(Size: Vector3(2.4, 5, 2) * METRE, CFrame: CFrame(0, 0, -20 * METRE), Anchored: true, Parent: workspace)
+    let cut = (await wall.SubtractAsync([hole], .PreciseConvexDecomposition) as? BasePart)!
+    cut.Anchored = true
+    cut.Parent = gate.folder
+    wall.Destroy()
+    hole.Destroy()
+
+    let through = standing(JEEP, gate.land(), kmh: 50)
+    go(JEEP, through, gate.land(), Pedals(gas: 0.3), 3)
+    print("a union's gate, 2.4 m wide: {tidy(at(through).Z)} m, {tidy(kmh(through))} km/h")
+    expect(at(through).Z < -30)
+
+    let beside = standing(JEEP, gate.land(), x: 2.2, kmh: 50)
+    var into = 0.0
+    go(JEEP, beside, gate.land(), Pedals(gas: 0.3), 3, |_| { into = math.max(into, deep(JEEP, beside, gate.land())) })
+    print("and beside it: {tidy(at(beside).Z)} m, {tidy(into)} cm in")
+    expect(at(beside).Z > -20)
+    gate.folder.Destroy()
+
+    -- A ramp made of triangles.
+    let made = track("Mesh")
+    let plain: [string: any] = [:]
+    let shape = AssetService.CreateEditableMesh(plain)!
+    let corners = [Vector3(-3, 0, 5), Vector3(3, 0, 5), Vector3(-3, 2, -5), Vector3(3, 2, -5), Vector3(-3, 0, -5), Vector3(3, 0, -5)].map(|c| shape.AddVertex(c * METRE))
+
+    for (a, b, c) in [(1, 2, 4), (1, 4, 3), (3, 4, 6), (3, 6, 5), (1, 3, 5), (2, 6, 4), (1, 5, 6), (1, 6, 2)] {
+        let _ = shape.AddTriangle(corners[a], corners[b], corners[c])
+    }
+
+    let ramp = (await AssetService.CreateMeshPartAsync(Content.fromObject(shape), ["CollisionFidelity": Enum.CollisionFidelity.PreciseConvexDecomposition]))!
+    ramp.Anchored = true
+    ramp.CFrame = CFrame(0, 0, -15 * METRE)
+    ramp.Parent = made.folder
+    let jumps = standing(JEEP, made.land(), kmh: 50)
+    var high = 0.0
+    go(JEEP, jumps, made.land(), Pedals(gas: 0.3), 4, |_| { high = math.max(high, at(jumps).Y - rest) })
+    print("a mesh's ramp, 2 m high: up {tidy(high, 2)} m, down at {tidy(at(jumps).Z)} m, {tidy(kmh(jumps))} km/h, upright {tidy(jumps.at.UpVector.Y, 2)}")
+    expect(high > 1.9 and jumps.at.UpVector.Y > 0.99)
+    made.folder.Destroy()
+
+    -- A pipe on the ground, and a boulder.
+    let round = track("Round")
+    round.add(Part(Shape: .Cylinder, Anchored: true, Material: .Concrete), Vector3(8, 0.3, 0.3), CFrame(0, 0.02, -15))
+    let over = standing(JEEP, round.land(), kmh: 30)
+    var up = 0.0
+    go(JEEP, over, round.land(), Pedals(gas: 0.3), 3, |_| { up = math.max(up, at(over).Y - rest) })
+    print("a pipe 17 cm high at 30 km/h: up {tidy(up * 100)} cm, {tidy(at(over).Z)} m, {tidy(kmh(over))} km/h")
+    expect(at(over).Z < -20)
+
+    round.add(Part(Shape: .Ball, Anchored: true, Material: .Rock), Vector3(3, 3, 3), CFrame(0, 0.6, -60))
+    let boulder = standing(JEEP, round.land(), z: -40, kmh: 50)
+    var hit = 0.0
+    go(JEEP, boulder, round.land(), Pedals(gas: 0.3), 3, |_| { hit = math.max(hit, deep(JEEP, boulder, round.land())) })
+    print("a boulder at 50 km/h: {tidy(hit)} cm in, {tidy(at(boulder).Z)} m, upright {tidy(boulder.at.UpVector.Y, 2)}")
+    expect(hit < 30)
+    round.folder.Destroy()
+
+    -- A road of short slabs: a wheel that felt their seams would lose speed.
+    let seams = track("Seams", floor: false)
+    let whole = track("Whole")
+
+    for i in 0..60 {
+        let _ = seams.put(Vector3(6, 0.4, 2), CFrame(0, -0.2, 10 - i * 2))
+    }
+
+    let one = standing(JEEP, seams.land(), kmh: 60)
+    go(JEEP, one, seams.land(), Pedals(gas: 0.2), 4)
+    let two = standing(JEEP, whole.land(), kmh: 60)
+    go(JEEP, two, whole.land(), Pedals(gas: 0.2), 4)
+    print("on 2 m slabs {tidy(kmh(one), 2)} km/h, on one slab {tidy(kmh(two), 2)}, {tidy((at(one) - at(two)).Magnitude * 1000)} mm apart")
+    expect(math.abs(kmh(one) - kmh(two)) < 0.5)
+    seams.folder.Destroy()
+    whole.folder.Destroy()
+}
+
+-- Hills of earth, some 6 m from the lowest to the highest, made of voxels as a map's are.
+fn hills() {
+    let land = workspace.Terrain!
+    let from = Vector3(-256, -32, -256)
+    let size = 128
+    let tall = 16
+    let stuff = table.create(size, table.create(1, table.create(1, Enum.Material.Air)))
+    let fills = table.create(size, table.create(1, table.create(1, 0.0)))
+
+    for x in 1..size {
+        stuff[x] = []
+        fills[x] = []
+
+        for y in 1..tall {
+            stuff[x].push([])
+            fills[x].push([])
+
+            for z in 1..size {
+                let high = 9 + 4 * math.noise(x / 17, z / 17, 0.5) + 0.5 * math.noise(x / 4, z / 4, 7.5)
+                stuff[x][y].push(if y - 1 < high { Enum.Material.Grass } else { Enum.Material.Air })
+                fills[x][y].push(math.clamp(high - (y - 1), 0, 1))
+            }
+        }
+    }
+
+    land.WriteVoxels(Region3.new(from, from + Vector3(size, tall, size) * 4), 4, stuff, fills)
+}
+
+fn only_terrain() -> RaycastParams {
+    let probe = RaycastParams.new()
+    probe.FilterType = .Include
+    probe.FilterDescendantsInstances = [workspace.Terrain!]
+    probe
+}
+
+test("Roblox's terrain: hills, a minute's drive") {
+    if not real() {
+        return
+    }
+
+    hills()
+    await task.wait(0.5)
+    print("terrain in the middle: {tidy((workspace.Raycast(Vector3(0, 60, 0), Vector3(0, -120, 0), only_terrain())?.Position.Y ?? -99) / METRE)} m")
+    let land = Land.of([workspace.Terrain!])
+    let probe = only_terrain()
+
+    for (name, chassis) in [("jeep", JEEP), ("heron", HERON)] {
+        let car = CarMotion(at: CFrame(0, 60, 0))
+        go(chassis, car, land, Pedals(), 4)
+        var worst = 0.0
+        var under = 0
+        var far = 0.0
+        var fastest = 0.0
+        var tips = 1.0
+        var was = car.at.Position
+
+        for _ in 1..60 * RATE {
+            -- Round the middle of the hills.
+            let ahead = math.atan2(car.at.X, car.at.Z) + 0.35
+            let there: Vector3 = car.at.PointToObjectSpace(Vector3(math.sin(ahead) * 130, 0, math.cos(ahead) * 130))
+            let turn = math.clamp(math.atan2(there.X, -there.Z) * 2, -1, 1)
+            drive(car, chassis, Pedals(gas: if kmh(car) > 45 - 25 * math.abs(turn) { 0 } else { 0.8 }, steer: turn), land)
+            worst = math.max(worst, deep(chassis, car, land))
+            far += (car.at.Position - was).Magnitude / METRE
+            was = car.at.Position
+            fastest = math.max(fastest, kmh(car))
+            tips = math.min(tips, car.at.UpVector.Y)
+
+            if workspace.Raycast(car.at.Position, Vector3(0, 60, 0), probe) != nil {
+                under += 1
+            }
+        }
+
+        print("{name}: {tidy(far)} m in a minute, {tidy(fastest)} km/h at most, the hull {tidy(worst)} cm in the ground at most, leant to {tidy(math.deg(math.acos(tips)))}°, {under} steps under the ground")
+        expect(under == 0)
+        expect(far > 150)
+        expect(worst < 40)
+    }
+
+    workspace.Terrain!.Clear()
+}
+
+struct Hit {
+    name: string
+    size: Vector3
+    dense: number
+    moves: number
+}
+
+test("what stands loose: crates, a car against one that rests, a hinged door, a gate, a person") {
+    if not real() {
+        return
+    }
+
+    let ground = track("Loose")
+    let land = ground.land()
+    await task.wait(0.5)
+
+    -- Head on at 50 km/h, by weight. What the two have of speed times weight stays.
+    for one in [
+        Hit(name: "a carton", size: Vector3(0.6, 0.6, 0.6), dense: 0.1, moves: 5),
+        Hit(name: "a crate", size: Vector3(1, 1, 1), dense: 0.5, moves: 3),
+        Hit(name: "a block of stone", size: Vector3(1.5, 1.5, 1.5), dense: 2.4, moves: 0.05),
+    ] {
+        let crate = ground.put(one.size, CFrame(0, one.size.Y / 2 + 0.02, -12), .Wood, loose: true)
+        crate.CustomPhysicalProperties = PhysicalProperties(one.dense, 0.4, 0.1)
+        await task.wait(0.5)
+        let weight = crate.AssemblyMass * 21.952
+        let car = standing(JEEP, land, kmh: 50)
+        var worst = 0.0
+        var fastest = 0.0
+        var after = 0.0
+
+        await go_live(JEEP, car, land, Pedals(), 2.5, |time| {
+            worst = math.max(worst, deep(JEEP, car, land))
+            fastest = math.max(fastest, crate.AssemblyLinearVelocity.Magnitude / METRE * 3.6)
+
+            if time < 1.3 {
+                after = kmh(car)
+            }
+        })
+
+        let moved = (crate.Position / METRE - Vector3(0, one.size.Y / 2, -12)).Magnitude
+        print("{one.name}, {tidy(weight, 0)} kg: goes {tidy(fastest)} km/h, {tidy(moved)} m far; the car {tidy(after)} km/h, {tidy(worst)} cm in")
+        expect(moved > one.moves)
+        expect(fastest < 60 and worst < 70)
+        crate.Destroy()
+    }
+
+    -- Leant on by a crate that slides into it, a parked car moves a little, and is still again.
+    let parked = standing(JEEP, land)
+    let slider = ground.put(Vector3(1, 1, 1), CFrame(-5, 0.52, 0), .Wood, loose: true)
+    slider.CustomPhysicalProperties = PhysicalProperties(0.7, 0.1, 0.1)
+    slider.AssemblyLinearVelocity = Vector3(12 * METRE, 0, 0)
+    let first = at(parked)
+    await go_live(JEEP, parked, land, Pedals(), 4)
+    print("a parked car, and a crate that slides into it at 43 km/h: moved {tidy((at(parked) - first).Magnitude * 100)} cm, {tidy(kmh(parked), 2)} km/h after")
+    expect((at(parked) - first).Magnitude > 0.02)
+    expect(kmh(parked) < 0.5)
+    slider.Destroy()
+
+    -- A door on a hinge.
+    let post = ground.put(Vector3(0.2, 2.4, 0.2), CFrame(-1.5, 1.2, -10))
+    let door = ground.put(Vector3(2.8, 2.2, 0.12), CFrame(0.05, 1.2, -10), .Wood, loose: true)
+
+    let hinge = HingeConstraint(
+        Attachment0: Attachment(CFrame: CFrame(0.1 * METRE, 0, 0) * CFrame.Angles(0, 0, math.pi / 2), Parent: post),
+        Attachment1: Attachment(CFrame: CFrame(-1.45 * METRE, 0, 0) * CFrame.Angles(0, 0, math.pi / 2), Parent: door),
+        Parent: post,
+    )
+
+    await task.wait(0.5)
+    let opens = standing(JEEP, land, x: 0.3, kmh: 25)
+    var into = 0.0
+    await go_live(JEEP, opens, land, Pedals(gas: 0.3), 3, |_| { into = math.max(into, deep(JEEP, opens, land)) })
+    print("a door on a hinge at 25 km/h: turned {tidy(math.abs(hinge.CurrentAngle), 0)}°, the car at {tidy(at(opens).Z)} m, {tidy(kmh(opens))} km/h, {tidy(into)} cm in")
+    expect(at(opens).Z < -12)
+    post.Destroy()
+    door.Destroy()
+
+    -- A gate that a script slides up, and shuts on a car that stands under it.
+    let gate = ground.put(Vector3(4, 3, 0.3), CFrame(0, 1.5, -10))
+    let waits = standing(JEEP, land)
+
+    await go_live(JEEP, waits, land, Pedals(gas: 0.6), 4, |time| {
+        gate.CFrame = CFrame(0, (1.5 + math.clamp(time, 0, 1) * 2.5) * METRE, -10 * METRE)
+    })
+
+    print("a gate that opens: the car at {tidy(at(waits).Z)} m")
+    expect(at(waits).Z < -10)
+
+    let under = standing(JEEP, land, z: -10)
+    let stood = at(under)
+
+    await go_live(JEEP, under, land, Pedals(), 3, |time| {
+        gate.CFrame = CFrame(0, (4 - math.clamp(time, 0, 1) * 2.5) * METRE, -10 * METRE)
+    })
+
+    print("and shuts on a car: it moved {tidy((at(under) - stood).Magnitude * 100)} cm, {tidy(deep(JEEP, under, land))} cm in")
+    expect((at(under) - stood).Magnitude < 1)
+    gate.Destroy()
+
+    -- Somebody who stands in the way isn't in the world that the car meets. The game asks for each.
+    let somebody = ground.put(Vector3(0.5, 1.7, 0.3), CFrame(0, 0.86, -10), loose: true)
+    somebody.Parent = workspace
+    let runs = standing(JEEP, land, kmh: 40)
+    var met = 0.0
+
+    await go_live(JEEP, runs, land, Pedals(), 1.5, |_| {
+        if let speed = runs_over(JEEP, runs, somebody.Position) {
+            met = math.max(met, speed.Magnitude / METRE * 3.6)
+        }
+    })
+
+    print("somebody at 10 m: met at {tidy(met)} km/h, and the car goes on at {tidy(kmh(runs))}")
+    expect(met > 30 and kmh(runs) > 25)
+    somebody.Destroy()
+    ground.folder.Destroy()
+}
+
+-- Flat for ever, and asks nobody: what is left is the step's own sums.
+struct Plane: CarGround {
+    fn metre(self) -> number {
+        METRE
+    }
+
+    fn under(self, chassis: Chassis, hangs: Vector3, _up: Vector3, _ahead: Vector3) -> Foot? {
+        let high = chassis.round - hangs.Y
+        if high < 0 { nil } else { Foot(high: high, at: Vector3(hangs.X, 0, hangs.Z), normal: Vector3.yAxis, holds: 0.8, slides: 0.7, rolls: 0.015) }
+    }
+
+    fn meets(self, _hull: CFrame, _size: Vector3, _found: [CarTouch]) {}
+}
+
+fn cost[G: CarGround](name: string, chassis: Chassis, ground: G, high: fn(number, number) -> number) {
+    for count in [1, 10, 40] {
+        let cars: [CarMotion] = []
+
+        for i in 0.. (count - 1) {
+            let x = (i % 8) * 24 - 84
+            let z = (i // 8) * 40 - 80
+            cars.push(CarMotion(at: CFrame(x, high(x, z) + 4, z)))
+        }
+
+        for car in cars {
+            go(chassis, car, ground, Pedals(gas: 0.5, steer: 0.3), 1)
+        }
+
+        let took: [number] = []
+
+        for _ in 1..60 {
+            let from = os.clock()
+
+            for car in cars {
+                drive(car, chassis, Pedals(gas: 0.5, steer: 0.3), ground)
+            }
+
+            took.push((os.clock() - from) * 1000000 / count)
+        }
+
+        took.sort(|a, b| a < b)
+        print("{name}, {count} cars: {tidy(took[30])} µs a car a step in the middle, {tidy(took[57])} at the slow end")
+    }
+}
+
+-- A fixed sum, to know how fast the server is that measures.
+fn speed_of_it() -> number {
+    let from = os.clock()
+    var sum = 0.0
+
+    for i in 1..5000000 {
+        sum += math.sqrt(i)
+    }
+
+    let took = (os.clock() - from) * 1000
+    if sum < 0 { 0 } else { took }
+}
+
+test("what a step costs") {
+    if not real() {
+        return
+    }
+
+    let flat = track("Flat")
+    print("a fixed sum: {tidy(speed_of_it())} ms")
+    cost("jeep on a plane, the sums alone", JEEP, Plane(), |_, _| 0)
+    cost("jeep on a slab", JEEP, flat.land(), |_, _| 0)
+    cost("heron on a slab", HERON, flat.land(), |_, _| 0)
+
+    -- Standing cars, and two that push against each other.
+    let still = standing(JEEP, flat.land())
+    go(JEEP, still, flat.land(), Pedals(), 3)
+    let ground = flat.land()
+    let from = os.clock()
+
+    for _ in 1..600 {
+        drive(still, JEEP, Pedals(), ground)
+    }
+
+    print("a parked car: {tidy((os.clock() - from) * 1000000 / 600, 2)} µs a step")
+    let one = standing(JEEP, flat.land(), z: 0)
+    let two = standing(JEEP, flat.land(), z: -3.6, yaw: 180)
+
+    for _ in 1..60 {
+        let was = seen_as(JEEP, two)
+        drive(two, JEEP, Pedals(gas: 1), ground, [seen_as(JEEP, one)])
+        drive(one, JEEP, Pedals(gas: 1), ground, [was])
+    }
+
+    let then = os.clock()
+
+    for _ in 1..60 {
+        let was = seen_as(JEEP, two)
+        drive(two, JEEP, Pedals(gas: 1), ground, [seen_as(JEEP, one)])
+        drive(one, JEEP, Pedals(gas: 1), ground, [was])
+    }
+
+    print("two that push against each other: {tidy((os.clock() - then) * 1000000 / 120)} µs a car a step, {tidy((at(one) - at(two)).Magnitude, 2)} m between them")
+    flat.folder.Destroy()
+    hills()
+    await task.wait(0.5)
+    let probe = only_terrain()
+    let high = |x: number, z: number| workspace.Raycast(Vector3(x, 60, z), Vector3(0, -200, 0), probe)?.Position.Y ?? 0
+    cost("jeep on terrain", JEEP, Land.of([workspace.Terrain!]), high)
+    cost("heron on terrain", HERON, Land.of([workspace.Terrain!]), high)
+    print("a fixed sum: {tidy(speed_of_it())} ms")
+    workspace.Terrain!.Clear()
+}

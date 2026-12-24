@@ -119,8 +119,10 @@ on Lava.added |lava| {
         let body = player.Character ?? return
         tell(player, "Lava! Get out")
 
+        let humanoid = body.Humanoid
+
         on RunService.Heartbeat until stay |dt| {
-            body.Humanoid.TakeDamage(lava.burn * dt)
+            humanoid.TakeDamage(lava.burn * dt)
         }
     }
 }
@@ -137,8 +139,9 @@ on Pool.added |pool| {
         let body = player.Character ?? return
         Sparkles(SparkleColor: WATER, Parent: body.HumanoidRootPart) until stay
 
+        let humanoid = body.Humanoid
+
         on RunService.Heartbeat until stay |dt| {
-            let humanoid = body.Humanoid
             humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + pool.heal * dt)
         }
     }
@@ -164,6 +167,16 @@ test("lava burns while you stand in it, and stops once you step out") {
     let left = humanoid.Health
     await task.wait(1)
     expect(humanoid.Health == left)
+}
+
+test("a new body leaves the pool to the old one") {
+    let bo = await join("Bo", at: START)
+    await task.wait(1.5)
+    put(bo, POOL + Vector3(0, 3, 0))
+    await task.wait(0.5)
+    await bo.LoadCharacterAsync()
+    await task.wait(0.5)
+    expect(bo.Character!.HumanoidRootPart.FindFirstChild("Sparkles") == nil)
 }
 
 test("the pool heals only while you stand in it, sparkling") {

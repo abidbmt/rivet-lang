@@ -57,11 +57,14 @@ pub fn check_names(
     let shown = crate::board::add(tree);
     let tree = shown.as_ref().unwrap_or(tree);
     // `text` blocks gain their enum and methods (`text.rs`).
-    let (texted, text_diags) = crate::text::add(tree, parts);
+    let (texted, said, text_diags) = crate::text::add(tree, parts);
     let tree = texted.as_ref().unwrap_or(tree);
     let mut c = Checker {
         tree,
-        p: Program::default(),
+        p: Program {
+            sent_away: said,
+            ..Program::default()
+        },
         scopes: vec![HashMap::new()],
         top: HashMap::new(),
         diags: Vec::new(),

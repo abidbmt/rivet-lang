@@ -851,7 +851,7 @@ local BrickColor = {
 			end
 			gap("has no BrickColor near this Color3")
 		end
-		return bricks[x] or gap(`has no BrickColor \`{x}\``)
+		return bricks[x] or bricks[S.on_brick] or gap(`has no BrickColor \`{x}\``)
 	end,
 	Red = function()
 		return bricks["Bright red"]
@@ -1289,6 +1289,102 @@ end
 defaults["UIListLayout.Padding"] = function()
 	return UDim.new(0, 0)
 end
+-- What a screen's objects are before the game sets it, asked of Roblox 0.751 on a server (2026-12-24).
+for name, value in {
+	["GuiObject.ClipsDescendants"] = false, ["GuiObject.Selectable"] = false, ["GuiObject.Active"] = false,
+	["GuiObject.Interactable"] = true, ["GuiObject.SelectionOrder"] = 0, ["GuiObject.SelectionGroup"] = false,
+	["GuiButton.Selectable"] = true, ["GuiButton.Active"] = true, ["GuiButton.AutoButtonColor"] = true,
+	["GuiButton.Modal"] = false, ["TextBox.Selectable"] = true, ["TextBox.Active"] = true,
+	["TextBox.PlaceholderText"] = "", ["TextBox.TextEditable"] = true, ["TextBox.ClearTextOnFocus"] = true,
+	["TextBox.MultiLine"] = false, ["CanvasGroup.ClipsDescendants"] = true, ["CanvasGroup.GroupTransparency"] = 0,
+	["ScrollingFrame.ClipsDescendants"] = true, ["ScrollingFrame.Selectable"] = true,
+	["ScrollingFrame.ScrollBarThickness"] = 12, ["ScrollingFrame.ScrollBarImageTransparency"] = 0,
+	["ScrollingFrame.ScrollingEnabled"] = true, ["UIListLayout.Wraps"] = false, ["UIGridLayout.FillDirectionMaxCells"] = 0,
+	["UIScale.Scale"] = 1, ["UITextSizeConstraint.MinTextSize"] = 1, ["UITextSizeConstraint.MaxTextSize"] = 100,
+	["UIAspectRatioConstraint.AspectRatio"] = 1, ["UIFlexItem.GrowRatio"] = 0, ["UIFlexItem.ShrinkRatio"] = 0,
+	["UIStroke.Thickness"] = 1, ["UIStroke.Transparency"] = 0, ["UIStroke.Enabled"] = true, ["UIGradient.Rotation"] = 0,
+	["UIGradient.Enabled"] = true, ["UIDragDetector.Enabled"] = true,
+} do
+	defaults[name] = value
+end
+for _, class in { "TextLabel", "TextButton", "TextBox" } do
+	defaults[class .. ".LineHeight"] = 1
+	defaults[class .. ".MaxVisibleGraphemes"] = -1
+end
+-- And those that are a value of Roblox's own: an enum's item by its name, or made anew each time.
+local function item(enum: string, name: string)
+	return function()
+		return Enum[enum][name]
+	end
+end
+for name, value in {
+	["GuiObject.AutomaticSize"] = item("AutomaticSize", "None"), ["GuiObject.SizeConstraint"] = item("SizeConstraint", "RelativeXY"),
+	["GuiObject.BorderColor3"] = function()
+		return Color3.fromRGB(27, 42, 53)
+	end,
+	["ScreenGui.ScreenInsets"] = item("ScreenInsets", "CoreUISafeInsets"), ["LayerCollector.ZIndexBehavior"] = item("ZIndexBehavior", "Global"),
+	["ImageLabel.ScaleType"] = item("ScaleType", "Stretch"), ["ImageButton.ScaleType"] = item("ScaleType", "Stretch"),
+	["TextLabel.Font"] = item("Font", "Legacy"), ["TextButton.Font"] = item("Font", "Legacy"), ["TextBox.Font"] = item("Font", "Legacy"),
+	["TextLabel.TextTruncate"] = item("TextTruncate", "None"), ["TextButton.TextTruncate"] = item("TextTruncate", "None"),
+	["TextBox.TextTruncate"] = item("TextTruncate", "None"),
+	["TextLabel.TextStrokeColor3"] = function()
+		return Color3.new(0, 0, 0)
+	end,
+	["TextButton.TextStrokeColor3"] = function()
+		return Color3.new(0, 0, 0)
+	end,
+	["TextBox.TextStrokeColor3"] = function()
+		return Color3.new(0, 0, 0)
+	end,
+	["TextBox.PlaceholderColor3"] = function()
+		return Color3.new(0.5, 0.5, 0.5)
+	end,
+	["ScrollingFrame.CanvasSize"] = function()
+		return UDim2.new(0, 0, 2, 0)
+	end,
+	["ScrollingFrame.CanvasPosition"] = function()
+		return Vector2.new(0, 0)
+	end,
+	["ScrollingFrame.AutomaticCanvasSize"] = item("AutomaticSize", "None"),
+	["ScrollingFrame.VerticalScrollBarInset"] = item("ScrollBarInset", "None"),
+	["ScrollingFrame.HorizontalScrollBarInset"] = item("ScrollBarInset", "None"),
+	["ScrollingFrame.ScrollingDirection"] = item("ScrollingDirection", "XY"),
+	["ScrollingFrame.ScrollBarImageColor3"] = function()
+		return Color3.new(1, 1, 1)
+	end,
+	["UIListLayout.FillDirection"] = item("FillDirection", "Vertical"), ["UIGridLayout.FillDirection"] = item("FillDirection", "Horizontal"),
+	["UIGridStyleLayout.HorizontalAlignment"] = item("HorizontalAlignment", "Left"),
+	["UIGridStyleLayout.VerticalAlignment"] = item("VerticalAlignment", "Top"), ["UIGridStyleLayout.SortOrder"] = item("SortOrder", "Name"),
+	["UIListLayout.HorizontalFlex"] = item("UIFlexAlignment", "None"), ["UIListLayout.VerticalFlex"] = item("UIFlexAlignment", "None"),
+	["UIListLayout.ItemLineAlignment"] = item("ItemLineAlignment", "Automatic"),
+	["UIGridLayout.CellSize"] = function()
+		return UDim2.new(0, 100, 0, 100)
+	end,
+	["UIGridLayout.CellPadding"] = function()
+		return UDim2.new(0, 5, 0, 5)
+	end,
+	["UIGridLayout.StartCorner"] = item("StartCorner", "TopLeft"),
+	["UIAspectRatioConstraint.AspectType"] = item("AspectType", "FitWithinMaxSize"),
+	["UIAspectRatioConstraint.DominantAxis"] = item("DominantAxis", "Width"), ["UIFlexItem.FlexMode"] = item("UIFlexMode", "None"),
+	["UIFlexItem.ItemLineAlignment"] = item("ItemLineAlignment", "Automatic"),
+	["UISizeConstraint.MinSize"] = function()
+		return Vector2.new(0, 0)
+	end,
+	["UISizeConstraint.MaxSize"] = function()
+		return Vector2.new(math.huge, math.huge)
+	end,
+	["UIStroke.Color"] = function()
+		return Color3.new(0, 0, 0)
+	end,
+	["UIStroke.ApplyStrokeMode"] = item("ApplyStrokeMode", "Contextual"),
+} do
+	defaults[name] = value
+end
+for _, side in { "Left", "Right", "Top", "Bottom" } do
+	defaults["UIPadding.Padding" .. side] = function()
+		return UDim.new(0, 0)
+	end
+end
 -- Properties Roblox keeps as 64-bit numbers; the rest of the numbers are 32-bit.
 local doubles = { ["NumberValue.Value"] = true, ["DoubleConstrainedValue.Value"] = true }
 
@@ -1402,7 +1498,10 @@ local function tag_signal(list, tag)
 	return s
 end
 
+-- Counts every change, so a screen is laid out again only after one.
+local stir = 0
 local function changed(i, prop: string, value: any)
+	stir += 1
 	local r = rec[i]
 	if touched ~= nil and r.side == server then
 		touched(i, r, prop)
@@ -1507,8 +1606,59 @@ local function where_part(i, r, prop: string)
 	return r.props.CFrame or CFrame.identity
 end
 
+-- Where a screen's objects are and how big, on a side whose screen is known (`side.screen`): `screen.luau` lays the
+-- screen out as Roblox does.
+local LAID = {
+	AbsolutePosition = true, AbsoluteSize = true, AbsoluteContentSize = true, AbsoluteCanvasSize = true,
+	AbsoluteWindowSize = true, TextBounds = true, TextFits = true,
+}
+local layout = nil
+local function laid_out(root, side)
+	local r = rec[root]
+	if r.laid == nil or r.laid_at ~= stir then
+		if layout == nil then
+			layout = require("./screen")(S, require("./letters"))
+		end
+		r.laid = layout.lay(root, side.screen)
+		r.laid_at = stir
+	end
+	return r.laid
+end
+local function laid(i, r, key: string)
+	local root = i
+	while root ~= nil and not is_a(rec[root].class, "ScreenGui") do
+		root = rec[root].parent
+	end
+	if root == nil then
+		return if key == "TextFits" then false else Vector2.new(0, 0)
+	end
+	local all = laid_out(root, r.side)
+	if is_a(r.class, "UILayout") then
+		local up = all.at[r.parent]
+		return up and up.content or Vector2.new(0, 0)
+	end
+	local at = all.at[i]
+	if at == nil then
+		return if key == "TextFits" then false else Vector2.new(0, 0)
+	elseif key == "AbsolutePosition" then
+		return Vector2.new(at.x - all.zero.X, at.y - all.zero.Y)
+	elseif key == "AbsoluteCanvasSize" then
+		return at.canvas
+	elseif key == "AbsoluteWindowSize" then
+		return at.window
+	elseif key == "TextBounds" then
+		return Vector2.new(at.said.wide, at.said.high)
+	elseif key == "TextFits" then
+		return at.said.wide <= at.said.room_w + 0.5 and at.said.high <= at.said.room_h + 0.5 and (at.said.left_out or 0) == 0
+	end
+	return Vector2.new(at.w, at.h)
+end
+
 local function get(i, r, key: string)
 	local c = r.class
+	if LAID[key] and r.side.screen ~= nil and (is_a(c, "GuiBase2d") or is_a(c, "UILayout")) then
+		return laid(i, r, key)
+	end
 	if key == "Name" then
 		return r.props.Name
 	elseif key == "Parent" then
@@ -1571,6 +1721,11 @@ local function get(i, r, key: string)
 	if c.ty[key] == "o" then
 		return nil
 	end
+	-- What Roblox works out itself, near enough for random play to go on.
+	local near = S.on_read and S.on_read(i, key)
+	if near ~= nil then
+		return near
+	end
 	gap(`can't read \`{c.name}.{key}\` before the game sets it`)
 end
 
@@ -1612,6 +1767,9 @@ local function set(i, r, key: string, v: any)
 		if key == "CFrame" and r.side ~= server and r.side.moved ~= nil then
 			r.side.moved(i)
 		end
+	end
+	if key == "FontFace" and rawget(v, "font") ~= nil then
+		r.props.Font = rawget(v, "font")
 	end
 	if is_a(c, "Humanoid") then
 		if key == "Health" then
@@ -1705,7 +1863,8 @@ instance_meta.__index = function(i, key)
 				needs_physics(`fire \`{c.name}.{key}\``)
 			end
 		end
-		if not driven[key] and not r.side.driven[key] and not (key == "Ended" and ends[c.name]) then
+		local quiet = S.random_fires ~= nil and S.random_fires[key]
+		if not quiet and not driven[key] and not r.side.driven[key] and not (key == "Ended" and ends[c.name]) then
 			gap(`never fires \`{c.name}.{key}\`: Roblox fires it on its own`)
 		end
 		return event(i, key)
@@ -1959,6 +2118,11 @@ function methods.SetAttribute(i, name: string, v: any)
 	if t == "Instance" then
 		v = handle_of(v)
 	end
+	-- Where `Workspace.NextGenerationReplication` is on, as in a place Rivet
+	-- builds (asked of 0.752, 2026-12-24).
+	if t == "string" and (utf8.len(v) or #v) > 50 then
+		fail(`Attribute string value exceeds 50 character limit ("{name}")`)
+	end
 	local r = rec[i]
 	if r.attrs[name] == v then
 		return
@@ -1984,7 +2148,24 @@ function methods.GetPropertyChangedSignal(i, name: string)
 		fail(`{name} is not a valid property name.`)
 	end
 	r.prop_signals[name] = r.prop_signals[name] or signal(name)
+	if LAID[name] and r.side.screen ~= nil then
+		r.side.watched = r.side.watched or {}
+		r.side.watched[r.prop_signals[name]] = { i, name, get(i, r, name), stir }
+	end
 	return r.prop_signals[name]
+end
+-- Once a frame: what lies elsewhere on the screen than it did tells whoever listens.
+local function tell_moved(side)
+	for s, w in side.watched or {} do
+		if #s.list > 0 and w[4] ~= stir then
+			local now = get(w[1], rec[w[1]], w[2])
+			w[4] = stir
+			if now ~= w[3] then
+				w[3] = now
+				s.fire()
+			end
+		end
+	end
 end
 function methods.AddTag(i, tag: string)
 	add_tag(i, tag)
@@ -2055,6 +2236,10 @@ local function owned_part(i)
 		fail("Can only call Network Ownership API on a part that is descendant of Workspace")
 	end
 	return r
+end
+-- As `AssemblyLinearVelocity`, of an anchored part: what a game gives it.
+function methods.GetVelocityAtPosition(i, _at: vector): vector
+	return get(i, rec[i], "AssemblyLinearVelocity")
 end
 function methods.SetNetworkOwner(i, player)
 	owned_part(i).owner = player
@@ -2156,7 +2341,8 @@ class_methods.AnimationTrack = {
 -- through it, and one that ends on a face misses it, while one that starts the
 -- least bit outside meets it at once (probe.luau, checked on 0.751). A Block is
 -- its box and a Ball its sphere; a ray that meets the box of any other shape is
--- a gap. Terrain is never met.
+-- a gap. Terrain is never met. A ball and a box let along a line, `Spherecast` and
+-- `Blockcast`, go by the same rules.
 local RaycastResult = record_type("RaycastResult", { "Instance", "Position", "Normal", "Distance", "Material" })
 local function ray_box(o: vector, d: vector, half: vector): (number?, vector)
 	local near, far, normal = -math.huge, math.huge, vector.zero
@@ -2203,86 +2389,242 @@ local function ray_ball(o: vector, d: vector, r: number): (number?, vector)
 	end
 	return t, vector.normalize(o + d * t)
 end
+-- The first part a cast meets: `test` gives how far along it is, from 0 to 1,
+-- the way out of the part and where they touch, for a part's place, size and
+-- shape. `reach` is how far from its line the cast can touch.
+local function first_met(world, origin: vector, direction: vector, reach: number, params, test)
+	local filter = if params then params.FilterDescendantsInstances else {}
+	local include = params ~= nil and params.FilterType == Enum.RaycastFilterType.Include
+	local respect = params ~= nil and params.RespectCanCollide == true
+	local function within(i, list)
+		for _, f in list do
+			if i == f or methods.IsDescendantOf(i, f) then
+				return true
+			end
+		end
+		return false
+	end
+	local function skipped(i)
+		local exclude = if params then rawget(params, "ExcludeInstances") else nil
+		local only = if params then rawget(params, "IncludeInstances") else nil
+		if exclude ~= nil and within(i, exclude) then
+			return true
+		elseif only ~= nil and not within(i, only) then
+			return true
+		end
+		return within(i, filter) ~= include
+	end
+	local best, best_t, best_n, best_p = nil, math.huge, vector.zero, nil
+	local long = vector.dot(direction, direction)
+	each_below(world, function(i)
+		local r = rec[i]
+		if not r.class.is.BasePart or r.class.name == "Terrain" then
+			return
+		end
+		-- An anchored part whose middle is further from the line than half
+		-- its size corner to corner can't be met.
+		local props = r.props
+		local c, s = props.CFrame, props.Size
+		if c ~= nil and s ~= nil and props.Anchored == true then
+			local to = vector.create(c[1], c[2], c[3]) - origin
+			local off = to - direction * (if long > 0 then math.clamp(vector.dot(to, direction) / long, 0, 1) else 0)
+			local near = vector.magnitude(s) * 0.5001 + reach
+			if vector.dot(off, off) > near * near + 0.01 then
+				return
+			end
+		end
+		local collides = get(i, r, "CanCollide")
+		if (not collides and not get(i, r, "CanQuery")) or (respect and not collides) or skipped(i) then
+			return
+		end
+		-- These are Parts too, with a Shape of their own.
+		local named = r.class.name
+		local part = named == "Part" or named == "SpawnLocation" or named == "Seat"
+		local shape = if part then get(i, r, "Shape") else nil
+		local t, n, p = test(where_part(i, r, "CFrame"), get(i, r, "Size"), shape)
+		if t ~= nil and S.random_fires == nil then
+			-- Random play takes any other shape for its box.
+			if shape ~= nil and shape ~= Enum.PartType.Block and shape ~= Enum.PartType.Ball then
+				gap(`can't cast at a part of shape {shape.Name}`)
+			elseif not part and named ~= "VehicleSeat" then
+				gap(`can't cast at a {named}`)
+			end
+		end
+		if t ~= nil and t < best_t then
+			best, best_t, best_n, best_p = i, t, n, p
+		end
+	end)
+	if best == nil then
+		return nil
+	end
+	return RaycastResult.new(
+		best,
+		best_p or origin + direction * best_t,
+		best_n,
+		vector.magnitude(direction) * best_t,
+		get(best, rec[best], "Material")
+	)
+end
+-- A ball let along a line, against a box: goes on by as much as is still
+-- between them until nothing is. One that starts in the box passes through it.
+local function sphere_box(o: vector, d: vector, r: number, half: vector): (number?, vector, vector)
+	local long = vector.magnitude(d)
+	local gone = 0
+	for _ = 1, 200 do
+		local at = o + d * (if long > 0 then gone / long else 0)
+		local near = vector.clamp(at, -half, half)
+		local off = at - near
+		local apart = vector.magnitude(off) - r
+		if apart <= 1e-6 then
+			if gone == 0 then
+				return nil, vector.zero, vector.zero
+			end
+			return gone / long, vector.normalize(off), near
+		end
+		-- Not coming nearer.
+		if vector.dot(off, d) >= 0 then
+			return nil, vector.zero, vector.zero
+		end
+		gone += apart
+		if gone >= long then
+			return nil, vector.zero, vector.zero
+		end
+	end
+	return nil, vector.zero, vector.zero
+end
+local function sides(at): { vector }
+	return { turn(at, vector.create(1, 0, 0)), turn(at, vector.create(0, 1, 0)), turn(at, vector.create(0, 0, 1)) }
+end
+local function reach_of(axes: { vector }, half: vector, way: vector): number
+	return half.x * math.abs(vector.dot(axes[1], way)) + half.y * math.abs(vector.dot(axes[2], way)) + half.z * math.abs(vector.dot(axes[3], way))
+end
+-- The corners of a box that lie farthest along a way.
+local function foremost(at, half: vector, way: vector): { vector }
+	local all, most = {}, -math.huge
+	for x = -1, 1, 2 do
+		for y = -1, 1, 2 do
+			for z = -1, 1, 2 do
+				local corner = apply(at, half * vector.create(x, y, z))
+				local far = vector.dot(corner, way)
+				table.insert(all, { corner, far } :: any)
+				most = math.max(most, far)
+			end
+		end
+	end
+	local found = {}
+	for _, one in all do
+		if one[2] > most - 1e-3 then
+			table.insert(found, one[1])
+		end
+	end
+	return found
+end
+-- A box let along a line, growing by `grows` of its size on the way, against
+-- another: on each of 15 ways, from when to when they overlap. The way that
+-- comes last says when they touch. Where two faces lie on each other, Roblox
+-- gives some place on both; this gives the middle of the corners in reach.
+local function box_box(frame, half: vector, d: vector, grows: number, at, other: vector): (number?, vector, vector)
+	local a, b = sides(frame), sides(at)
+	local gap = vector.create(frame[1] - at[1], frame[2] - at[2], frame[3] - at[3])
+	local ways = { a[1], a[2], a[3], b[1], b[2], b[3] }
+	for _, p in a do
+		for _, q in b do
+			local cross = vector.cross(p, q)
+			if vector.magnitude(cross) > 1e-4 then
+				table.insert(ways, vector.normalize(cross))
+			end
+		end
+	end
+	local enter, leave, normal = -math.huge, math.huge, vector.zero
+	for _, way in ways do
+		local own, room = reach_of(a, half, way), reach_of(b, other, way)
+		for _, out in { way, -way } do
+			-- Apart while gap + d t > room + own (1 + grows t).
+			local over = vector.dot(gap, out) - room - own
+			local closes = own * grows - vector.dot(d, out)
+			if math.abs(closes) < 1e-12 then
+				if over > 0 then
+					return nil, vector.zero, vector.zero
+				end
+			elseif closes > 0 then
+				if over / closes > enter + 1e-6 then
+					enter, normal = over / closes, out
+				end
+			else
+				leave = math.min(leave, over / closes)
+			end
+		end
+	end
+	if enter <= 0 or enter > 1 or enter > leave then
+		return nil, vector.zero, vector.zero
+	end
+	local now = table.clone(frame)
+	now[1] += d.x * enter
+	now[2] += d.y * enter
+	now[3] += d.z * enter
+	local size = half * (1 + grows * enter)
+	local sum, count = vector.zero, 0
+	local function add(from, room, corners)
+		local back = inverse(from)
+		for _, corner in corners do
+			local inside = vector.abs(apply(back, corner)) - room
+			if math.max(inside.x, inside.y, inside.z) < 2e-3 then
+				sum += corner
+				count += 1
+			end
+		end
+	end
+	local mine, theirs = foremost(now, size, -normal), foremost(at, other, normal)
+	add(at, other, mine)
+	add(now, size, theirs)
+	if count == 0 then
+		local near = vector.clamp(apply(inverse(at), vector.create(now[1], now[2], now[3])), -other, other)
+		return enter, normal, apply(at, near)
+	end
+	return enter, normal, sum / count
+end
 class_methods.WorldRoot = {
 	Raycast = function(world, origin: vector, direction: vector, params)
-		local filter = if params then params.FilterDescendantsInstances else {}
-		local include = params ~= nil and params.FilterType == Enum.RaycastFilterType.Include
-		local respect = params ~= nil and params.RespectCanCollide == true
-		local function within(i, list)
-			for _, f in list do
-				if i == f or methods.IsDescendantOf(i, f) then
-					return true
-				end
-			end
-			return false
-		end
-		local function skipped(i)
-			local exclude = if params then rawget(params, "ExcludeInstances") else nil
-			local only = if params then rawget(params, "IncludeInstances") else nil
-			if exclude ~= nil and within(i, exclude) then
-				return true
-			elseif only ~= nil and not within(i, only) then
-				return true
-			end
-			return within(i, filter) ~= include
-		end
-		local best, best_t, best_n = nil, math.huge, vector.zero
-		local long = vector.dot(direction, direction)
-		each_below(world, function(i)
-			local r = rec[i]
-			if not r.class.is.BasePart or r.class.name == "Terrain" then
-				return
-			end
-			-- An anchored part whose middle is further from the ray than half
-			-- its size corner to corner can't be met.
-			local props = r.props
-			local c, s = props.CFrame, props.Size
-			if c ~= nil and s ~= nil and props.Anchored == true then
-				local to = vector.create(c[1], c[2], c[3]) - origin
-				local off = to - direction * (if long > 0 then math.clamp(vector.dot(to, direction) / long, 0, 1) else 0)
-				if vector.dot(off, off) > vector.dot(s, s) * 0.2501 + 0.01 then
-					return
-				end
-			end
-			local collides = get(i, r, "CanCollide")
-			if (not collides and not get(i, r, "CanQuery")) or (respect and not collides) or skipped(i) then
-				return
-			end
-			local at = where_part(i, r, "CFrame")
+		return first_met(world, origin, direction, 0, params, function(at, size: vector, shape)
 			local back = inverse(at)
 			local o, d = apply(back, origin), turn(back, direction)
-			local size: vector = get(i, r, "Size")
-			-- These are Parts too, with a Shape of their own.
-			local named = r.class.name
-			local part = named == "Part" or named == "SpawnLocation" or named == "Seat"
-			local shape = if part then get(i, r, "Shape") else nil
 			local t, n
 			if shape == Enum.PartType.Ball then
 				t, n = ray_ball(o, d, math.min(size.x, size.y, size.z) / 2)
 			else
 				t, n = ray_box(o, d, size / 2)
-				if S.random_fires ~= nil then
-					-- Random play takes any other shape for its box.
-				elseif t ~= nil and shape ~= nil and shape ~= Enum.PartType.Block then
-					gap(`can't cast a ray at a part of shape {shape.Name}`)
-				elseif t ~= nil and not part and named ~= "VehicleSeat" then
-					gap(`can't cast a ray at a {r.class.name}`)
-				end
 			end
-			if t ~= nil and t < best_t then
-				best, best_t, best_n = i, t, turn(at, n)
-			end
+			return t, if t ~= nil then turn(at, n) else n, nil
 		end)
-		if best == nil then
-			return nil
-		end
-		return RaycastResult.new(
-			best,
-			origin + direction * best_t,
-			best_n,
-			vector.magnitude(direction) * best_t,
-			get(best, rec[best], "Material")
-		)
+	end,
+	Spherecast = function(world, origin: vector, radius: number, direction: vector, params)
+		return first_met(world, origin, direction, radius, params, function(at, size: vector, shape)
+			local back = inverse(at)
+			local o, d = apply(back, origin), turn(back, direction)
+			local t, n, p
+			if shape == Enum.PartType.Ball then
+				local ball = math.min(size.x, size.y, size.z) / 2
+				t, n = ray_ball(o, d, ball + radius)
+				p = n * ball
+			else
+				t, n, p = sphere_box(o, d, radius, size / 2)
+			end
+			if t == nil then
+				return nil
+			end
+			return t, turn(at, n), apply(at, p)
+		end)
+	end,
+	Blockcast = function(world, frame, size: vector, direction: vector, params)
+		local grows = if params then params.SizeGradient or 0 else 0
+		local reach = vector.magnitude(size) / 2 * math.max(1, 1 + grows)
+		return first_met(world, vector.create(frame[1], frame[2], frame[3]), direction, reach, params, function(at, other: vector, shape)
+			local t, n, p = box_box(frame, size / 2, direction, grows, at, other / 2)
+			if t ~= nil and shape == Enum.PartType.Ball and S.random_fires == nil then
+				gap("can't cast a box at a ball")
+			end
+			return t, n, p
+		end)
 	end,
 }
 local function nothing() end
@@ -2720,6 +3062,9 @@ end
 -- task has any, hear and run each frame after the server.
 function S.run(main: () -> ())
 	math.randomseed(S.luck or 1) -- random play's begin elsewhere in each play
+	if S.device ~= nil then
+		S.story_player()
+	end
 	local thread = coroutine.create(main)
 	resume(thread)
 	run_deferred()
@@ -2753,6 +3098,18 @@ function S.run(main: () -> ())
 		run_deferred()
 		heartbeat.now(FRAME)
 		run_deferred()
+		-- A story's screen is a player's, so its frames are drawn.
+		if S.device ~= nil then
+			local signals = rec[methods.GetService(game, "RunService")].signals
+			for _, name in { "PreRender", "RenderStepped" } do
+				if signals[name] ~= nil then
+					signals[name].fire(FRAME)
+				end
+			end
+			run_deferred()
+			tell_moved(server)
+			run_deferred()
+		end
 		if S.on_step ~= nil then
 			S.on_step()
 		end
@@ -2768,8 +3125,25 @@ end
 
 S.game = game
 -- The player whose client a story shows (`rivet story`): Players.LocalPlayer,
--- named You, with a PlayerGui.
+-- named You, with a PlayerGui, at the device `S.device` names (`shown.luau`).
+local shown = nil
 S.story_player = function()
+	shown = require("./shown")(S, function(i, name: string): boolean
+		local s = rec[i].signals[name]
+		return s ~= nil and #s.list > 0
+	end)
+	local device = shown.devices[S.device or "computer"]
+	local size = Vector2.new(device.w, device.h)
+	server.screen = { size = size, insets = device.insets, top = shown.top, buttons = shown.buttons }
+	-- What a player does, or Roblox to their screen, never happens in a story: it is only heard.
+	for _, name in {
+		"MouseEnter", "MouseLeave", "MouseMoved", "MouseButton1Click", "MouseButton1Down", "MouseButton1Up", "MouseButton2Click",
+		"InputBegan", "InputChanged", "InputEnded", "SelectionGained", "SelectionLost", "SelectionChanged", "Focused", "FocusLost", "DragStart",
+		"DragContinue", "DragEnd", "TouchTap", "TouchSwipe", "TouchLongPress", "TouchPan", "MouseWheelForward", "MouseWheelBackward",
+		"LastInputTypeChanged", "PreRender", "RenderStepped", "ReturnPressedFromOnScreenKeyboard", "Pressed", "Released", "StateChanged",
+	} do
+		server.driven[name] = true
+	end
 	local player = make("Player", nil, true)
 	rec[player].props.Name = "You"
 	rec[player].props.DisplayName = "You"
@@ -2778,7 +3152,65 @@ S.story_player = function()
 	make("PlayerGui", player, true)
 	set_parent(player, services.Players)
 	rec[services.Players].props.LocalPlayer = player
+	local camera = make("Camera", workspace, true)
+	local seen = rec[camera].props
+	seen.CFrame, seen.FieldOfView, seen.ViewportSize = CFrame.new(0, 20, 20), 70, size
+	seen.CameraType = Enum.CameraType.Custom
+	rec[workspace].props.CurrentCamera = camera
+	local input = rec[methods.GetService(game, "UserInputService")].props
+	input.PreferredInput = Enum.PreferredInput[device.input]
+	input.MouseBehavior, input.MouseIconEnabled = Enum.MouseBehavior.Default, true
+	input.KeyboardEnabled, input.MouseEnabled = device.input == "KeyboardAndMouse", device.input == "KeyboardAndMouse"
+	input.TouchEnabled, input.GamepadEnabled, input.VREnabled = device.input == "Touch", device.input == "Gamepad", false
+	local gui = rec[methods.GetService(game, "GuiService")].props
+	gui.ViewportDisplaySize = Enum.DisplaySize[device.display]
+	gui.PreferredTextSize = Enum.PreferredTextSize.Medium
+	gui.ReducedMotionEnabled, gui.PreferredTransparency = false, 1
+	gui.TopbarInset = Rect.new(device.insets[1] + shown.buttons, device.insets[2], device.w - device.insets[3], device.insets[2] + shown.top)
 	return player
+end
+-- What a story's screen looks like on its device and what is wrong with it, twice: as it is, and with Roblox's largest
+-- text and words 40% longer.
+S.story_shown = function(root)
+	local device = shown.devices[S.device or "computer"]
+	-- What was wrong already isn't said again.
+	local before = {}
+	for _, hard in { false, true } do
+		if hard then
+			server.screen.larger, server.screen.longer = layout.larger.Largest, 0.4
+			set(methods.GetService(game, "GuiService"), rec[methods.GetService(game, "GuiService")], "PreferredTextSize", Enum.PreferredTextSize.Largest)
+			for _ = 1, 3 do
+				S.task.wait()
+			end
+		end
+		local at = laid_out(root, server)
+		-- The touch buttons of the game's own `input struct`s lie over it, unless it is above them.
+		local others = {}
+		for _, gui in rec[rec[root].parent].kids do
+			if gui ~= root and is_a(rec[gui].class, "ScreenGui") and gui.Enabled and gui.DisplayOrder >= root.DisplayOrder then
+				table.insert(others, laid_out(gui, server))
+			end
+		end
+		local found = {}
+		for _, f in shown.faults(at, device, others) do
+			local x = f.node.object
+			before[x] = before[x] or {}
+			if not before[x][f.kind] and not (hard and f.soft) then
+				table.insert(found, f)
+			end
+			before[x][f.kind] = true
+		end
+		print(`--rivet-screen--\n{if hard then "hard" else "plain"}`)
+		for _, what in at.unsure do
+			print(`unsure\t{what}`)
+		end
+		for _, line in shown.said(found) do
+			print(`{if line.kind == "covered" then "covered" elseif line.soft then "soft" else "fault"}\t{line.text}{if line.more > 0 then ` ({line.more} more like it)` else ""}`)
+		end
+		if S.pictures then
+			print(`picture\t{shown.draw(at, device, found, others)}`)
+		end
+	end
 end
 S.Instance = Instance
 S.workspace = workspace
@@ -2833,6 +3265,8 @@ S.RaycastParams = record_type("RaycastParams", {}, function()
 		IgnoreWater = false,
 		RespectCanCollide = false,
 		CollisionGroup = "Default",
+		Margin = 0,
+		SizeGradient = 0,
 	}
 end)
 S.require = function()
@@ -2840,12 +3274,26 @@ S.require = function()
 end
 for _, name in {
 	"Ray", "OverlapParams", "Region3", "Region3int16", "Vector3int16", "Vector2int16",
-	"Axes", "Faces", "Font", "Content", "SharedTable", "CatalogSearchParams", "Path2DControlPoint",
+	"Axes", "Faces", "Content", "SharedTable", "CatalogSearchParams", "Path2DControlPoint",
 	"FloatCurveKey", "RotationCurveKey", "ValueCurveKey", "settings", "UserSettings", "stats", "wait",
 	"delay", "spawn", "elapsedTime", "version", "plugin",
 } do
 	S[name] = gap_value(`\`{name}\``)
 end
+-- A font by its family. One made from `Enum.Font` keeps which, since a screen is laid out by it.
+local Font = record_type("Font", { "Family", "Weight", "Style" })
+do
+	local new = Font.new
+	Font.new = function(family: string, weight, style)
+		return new(family, weight or Enum.FontWeight.Regular, style or Enum.FontStyle.Normal)
+	end
+	Font.fromEnum = function(font)
+		local made = Font.new(`rbxasset://fonts/families/{font.Name}.json`)
+		rawset(made, "font", font)
+		return made
+	end
+end
+S.Font = Font
 -- What a game keeps of its place, from the bytes Rivet writes
 -- (`standin::kept_luau`): a Folder holding, for each kept instance, a Folder
 -- named by its path with the instance in it, made as the place file has it.

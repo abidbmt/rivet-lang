@@ -2367,7 +2367,7 @@ end"#;
 /// The saving runtime, with `trade` only for a game that trades, and `hold`
 /// for one that holds saves.
 /// A test's build has `crash`; a game's has none.
-pub fn saved(trades: bool, holds: bool, play: bool) -> String {
+pub fn saved(trades: bool, holds: bool, play: bool, said: &[crate::text::away::Said]) -> String {
     let mut out = String::new();
     let mut skip = false;
     for line in SAVED.lines() {
@@ -2377,6 +2377,7 @@ pub fn saved(trades: bool, holds: bool, play: bool) -> String {
             "--rivet:end trade" | "--rivet:end hold" | "--rivet:end play" => skip = false,
             "--rivet:play" => skip = !play,
             "--rivet:else play" => skip = play,
+            "--rivet:away" => out.push_str(&crate::text::away::luau(said)),
             _ if !skip => {
                 out.push_str(line);
                 out.push('\n');
@@ -2612,12 +2613,26 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			end
 		end
 	end
+	-- What a player reads when they are sent away over a save, by the
+	-- language of their Roblox account.
+	--rivet:away
 	-- This server has no save for a player who is here, so they can't stay:
 	-- what they did would be lost, or they would start from nothing.
 	local function let_go(session, why: string)
-		if here(session) then
-			session.player:Kick(why)
+		if not here(session) then
+			return
 		end
+		local id = string.lower(session.player.LocaleId)
+		local code = string.match(id, "^%a+") or "en"
+		local where = string.match(id, "^zh%-(%a+)")
+		if where == "tw" or where == "hant" or where == "hk" or where == "mo" then
+			code = "zh-Hant"
+		elseif code == "no" then
+			code = "nb"
+		elseif code == "tl" then
+			code = "fil"
+		end
+		session.player:Kick(AWAY[why][code] or AWAY[why].en)
 	end
 	--rivet:play
 	local function stop()
@@ -2747,7 +2762,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			warn(`{saved.name} for {session.name} was taken by another server, so this one stops saving it`)
 			if saved.sessions[session.user] == session then
 				forget(saved, session)
-				let_go(session, "Your progress is in use on another server, so you can't go on here. Please join again.")
+				let_go(session, "Elsewhere")
 			end
 		else
 			warn(`{saved.name} for {session.name} was not saved, and is tried again: {err}`)
@@ -3023,12 +3038,10 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 						end
 					end
 					if #saved.waiting == 0 and newer ~= nil then
-						let_go(session, "This server runs an older version of the game than your progress. None of it is lost. Please join again.")
+						let_go(session, "OldServer")
 					elseif #saved.waiting == 0 and os.clock() - session.since >= patience then
 						warn(`{saved.name} for {session.name} did not load in {patience} s, so they are asked to join again`)
-						let_go(session, if away
-							then "Your progress is still in use on another server, so you can't play here yet. None of it is lost. Please join again in a few minutes."
-							else "Your progress could not be loaded, so you can't play yet. None of it is lost. Please join again in a few minutes.")
+						let_go(session, if away then "Elsewhere" else "Unreachable")
 						over = true
 					end
 				end
@@ -4699,7 +4712,6 @@ if rivet_pick == nil then
 	end
 	return nil
 end
-rivet_s.story_player()
 local rivet_shown = rivet_stories[rivet_pick][2]()
 if not rivet_shown:IsA("LayerCollector") then
 	local screen = Instance.new("ScreenGui")
@@ -4707,7 +4719,9 @@ if not rivet_shown:IsA("LayerCollector") then
 	rivet_shown.Parent = screen
 	rivet_shown = screen
 end
-rivet_shown.Parent = game:GetService("StarterGui")
+rivet_shown.Parent = game:GetService("Players").LocalPlayer.PlayerGui
+-- What opens with a motion has opened.
+task.wait(1)
 -- A UDim2 as written: a 32-bit scale to 6 digits, so 0.7 shows as 0.7.
 local function rivet_udim2(u: UDim2): string
 	local function scale(x: number): string
@@ -4742,6 +4756,7 @@ local function rivet_line(x: Instance, depth: number)
 end
 print("--rivet-story--")
 rivet_line(rivet_shown, 0)
+rivet_s.story_shown(rivet_shown)
 return nil"#;
 
 /// The end of the tests' module: it runs the test whose number is its first
@@ -6785,8 +6800,8 @@ end"#;
 /// A play build's numbers (`crate::numbers`), after the table that holds
 /// them, `rivet_n`: `rivet dev` changes them while a match runs.
 ///
-/// The server hears what they are to be from Rivet's Studio plugin, in an
-/// attribute, and tells every client in another. Both hold lines whose first
+/// The server hears what they are to be from Rivet's Studio plugin, in a
+/// StringValue of ServerStorage, and tells every client in another. Both hold lines whose first
 /// names the code, so another build's numbers are never taken. A change that comes
 /// while `rivet.act` runs steps holds from a step a little ahead of them all:
 /// `rivet_numbers_at` is told each step before it runs, and puts in what
@@ -6879,14 +6894,10 @@ do
 		end
 	end
 
-	-- What an attribute says, line by line, when it is of this code: its
-	-- first line is the code's name.
-	local function read(name: string): { string }?
-		local text = store:GetAttribute(name)
-		if type(text) ~= "string" then
-			return nil
-		end
-		local lines = string.split(text, "\n")
+	-- What a StringValue says, line by line, when it is of this code: its
+	-- first line is the code's name. An attribute holds 50 characters.
+	local function read(value: StringValue): { string }?
+		local lines = string.split(value.Value, "\n")
 		return if lines[1] == code then lines else nil
 	end
 
@@ -6908,11 +6919,16 @@ const NUMBERS_SERVER: &str = r#"	-- A change waits until the client farthest ahe
 		return table.concat(parts, " ")
 	end
 
-	store:SetAttribute("RivetNumbers", nil)
-	store:SetAttribute("RivetNumbersAsk", nil)
-	store:SetAttribute("RivetCode", code)
-	store:GetAttributeChangedSignal("RivetNumbersAsk"):Connect(function()
-		local said = read("RivetNumbersAsk")
+	local function named(name: string, parent: Instance): StringValue
+		local value = Instance.new("StringValue")
+		value.Name = name
+		value.Parent = parent
+		return value
+	end
+	local told = named("RivetNumbers", store)
+	local asked = named("RivetNumbersAsk", game:GetService("ServerStorage"))
+	asked:GetPropertyChangedSignal("Value"):Connect(function()
+		local said = read(asked)
 		if said == nil then
 			return
 		end
@@ -6951,8 +6967,12 @@ const NUMBERS_SERVER: &str = r#"	-- A change waits until the client farthest ahe
 			end
 			table.insert(lines, table.concat(waits, "\t"))
 		end
-		store:SetAttribute("RivetNumbers", table.concat(lines, "\n"))
-	end)"#;
+		told.Value = table.concat(lines, "\n")
+	end)
+	-- Told last: the plugin asks as soon as it reads it, and once more where a
+	-- match of the same code starts again.
+	store:SetAttribute("RivetCode", nil)
+	store:SetAttribute("RivetCode", code)"#;
 
 const NUMBERS_CLIENT: &str = r#"	local count = nil
 
@@ -6964,8 +6984,8 @@ const NUMBERS_CLIENT: &str = r#"	local count = nil
 		return values
 	end
 
-	local function hear()
-		local said = read("RivetNumbers")
+	local function hear(told: StringValue)
+		local said = read(told)
 		if said == nil then
 			return
 		end
@@ -6989,5 +7009,15 @@ const NUMBERS_CLIENT: &str = r#"	local count = nil
 			end
 		end
 	end
-	store:GetAttributeChangedSignal("RivetNumbers"):Connect(hear)
-	hear()"#;
+	local function found(child: Instance)
+		if child.Name == "RivetNumbers" and child:IsA("StringValue") then
+			child:GetPropertyChangedSignal("Value"):Connect(function()
+				hear(child)
+			end)
+			hear(child)
+		end
+	end
+	store.ChildAdded:Connect(found)
+	for _, child in store:GetChildren() do
+		found(child)
+	end"#;
