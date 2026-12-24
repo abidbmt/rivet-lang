@@ -21,6 +21,7 @@ cargo run -- test ../examples/orchard --roblox   # and those on one server of th
 cargo run -- test ../tests/roblox/next --roblox --next   # on the coming Roblox: each switch left at Default turned on, a failure's switch named
 cargo run -- standin ../tests/standin/probe.luau # Luau on the stand-in server; python3 ../tests/standin/check.py asks Roblox the same
 cargo run -- profile ../examples/wave-defense export.json   # a Script Profiler export from Studio, in Rivet's names
+cargo run --release --example ways_in -- ../examples/depot   # every remote and hand a client can send that game, and what is checked of each
 cargo run -- fmt ../examples/beacons  # the one layout; every Rivet file is in it, and cargo test checks
 cargo run -- fix ../examples          # each form Rivet changed, rewritten as Rivet writes it now
 cargo run -- check ../examples/beacons   # errors, or else warnings; a game gives none, and cargo test checks
