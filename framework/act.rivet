@@ -795,6 +795,9 @@ pub struct Host[N, O, K, H, E] {
     before: (fn(int))? = nil
 
     viewers: [Viewer[N, O, E]] = []
+
+    -- Who knows each thing, by its id: `knows` the other way round.
+    told: [int: [Viewer[N, O, E]]] = [:]
     by_player: [Player: Viewer[N, O, E]] = [:]
     time: number = 0
     next_id: int = 1
@@ -836,6 +839,7 @@ pub struct Host[N, O, K, H, E] {
         self.next_id += 1
         self.at.all.push(thing)
         self.at.by_id[thing.id] = thing
+        self.told[thing.id] = []
 
         for viewer in self.viewers {
             viewer.fresh = true
@@ -853,12 +857,12 @@ pub struct Host[N, O, K, H, E] {
         self.at.by_id.remove(thing.id)
         self.at.all = self.at.all.filter(|other| other.id != thing.id)
 
-        for viewer in self.viewers {
-            if viewer.knows[thing.id] != nil {
-                viewer.knows.remove(thing.id)
-                viewer.gone.push(thing.id)
-            }
+        for viewer in self.told[thing.id] ?? [] {
+            viewer.knows.remove(thing.id)
+            viewer.gone.push(thing.id)
         }
+
+        self.told.remove(thing.id)
     }
 
     -- The moment of the last step, in seconds.
@@ -898,6 +902,10 @@ pub struct Host[N, O, K, H, E] {
     }
 
     fn leave(self, player: Player) {
+        for (id, told) in self.told {
+            self.told[id] = told.filter(|viewer| viewer.player != player)
+        }
+
         self.viewers = self.viewers.filter(|viewer| viewer.player != player)
         self.by_player.remove(player)
     }
@@ -1068,16 +1076,15 @@ pub struct Host[N, O, K, H, E] {
                 continue
             }
 
-            for viewer in self.viewers {
-                if viewer.knows[thing.id] == nil {
-                    continue
-                }
+            -- One row for everybody but its own player.
+            let row = Row(id: thing.id, near: track.steady or settled or near)
 
+            for viewer in self.told[thing.id] ?? [] {
                 let theirs = thing.player == viewer.player
 
                 if track.steady {
                     if tick % 2 == 0 {
-                        viewer.steady_rows.push(row_of(thing, theirs, true, theirs))
+                        viewer.steady_rows.push(if theirs { row_of(thing, true, true, true) } else { row })
                         viewer.steady_near.push(track.near)
 
                         if theirs {
@@ -1087,7 +1094,7 @@ pub struct Host[N, O, K, H, E] {
                 } else if settled or near or theirs and (own or hands) {
                     let with_near = settled or near
                     let with_own = theirs and (settled or own)
-                    viewer.rows.push(row_of(thing, theirs, with_near, with_own))
+                    viewer.rows.push(if theirs { row_of(thing, true, with_near, with_own) } else { row })
 
                     if with_near {
                         viewer.near.push(track.near)
@@ -1140,6 +1147,7 @@ pub struct Host[N, O, K, H, E] {
 
             if near and not known {
                 viewer.knows[thing.id] = true
+                self.told[thing.id]?.push(viewer)
                 let row = row_of(thing, theirs, true, theirs)
                 row.player = thing.player
                 viewer.rows.push(row)
@@ -1151,6 +1159,7 @@ pub struct Host[N, O, K, H, E] {
             } else if known and not near {
                 viewer.knows.remove(thing.id)
                 viewer.gone.push(thing.id)
+                self.told[thing.id] = (self.told[thing.id] ?? []).filter(|other| other != viewer)
             }
         }
 
