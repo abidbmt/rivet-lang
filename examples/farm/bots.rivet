@@ -97,7 +97,9 @@ pub struct Bot {
 }
 
 pub var bots: [Bot] = []
-var ways: Ways? = nil
+
+-- Worked out once, as the server starts: it takes longer than a step has.
+let ways = ways_of(field)
 let luck = Random.new()
 
 -- How near a bot comes to anybody else.
@@ -738,10 +740,6 @@ fn act(bot: Bot, ways: Ways, tick: int) {
 
 -- What the bots do in this step.
 pub fn think(tick: int) {
-    let there = ways ?? ways_of(field)
-    ways = there
-    let ways = there
-
     standing = [[], []]
 
     for man in arena.at.all {

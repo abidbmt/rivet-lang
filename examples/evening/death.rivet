@@ -1,8 +1,8 @@
 use arena.{heard, screen}
 use evening.{begin_as, end_as, tell_why}
 use evening_clock.{o_clock}
-use keys.{hand_key, map_key}
-use numbers.{METRE, numbers}
+use first.{begin}
+use numbers.{METRE}
 use rivet.spring.{eased}
 use soldier.{Near}
 use told.{say}
@@ -47,19 +47,11 @@ client fn side_of(from: Vector3, near: Near) -> string {
 }
 
 client {
-    begin_as = |name, squad, role, leader, far| {
+    begin_as = |name, squad, role, leader, start| {
         end = nil
         shot = ""
 
-        let ends = o_clock(numbers.evening.lasts * 60)
-
-        let task = match role {
-            Officer => "The valley has to be ours before {ends}. {map_key()} opens the map: send the squads."
-            Leader => "Your men go where you go. {map_key()} opens the map, with your orders."
-            _ => if far { "Your squad is at the front. The truck takes you there: {hand_key()} behind it." } else { "The valley has to be ours before {ends}. Go with {leader}, who leads you." }
-        }
-
-        say("You are {name}, {role.word()} of {squad}. {task}", 12)
+        begin("You are {name}, {role.word()} of {squad}.", role, leader, start)
     }
 
     end_as = |name, squad, clock, where, of| {

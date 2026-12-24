@@ -106,7 +106,7 @@ client {
     let gui = await Players.LocalPlayer!.PlayerGui ?? return
 
     ScreenGui(Name: "Near", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
-        for (text, y) in [(state, 0.2), (hint, 0.62)] {
+        for (text, y) in [(state, 0.31), (hint, 0.62)] {
             TextLabel(
                 Text: text,
                 Visible: text != "" and not reading,

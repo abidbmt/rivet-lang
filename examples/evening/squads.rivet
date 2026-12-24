@@ -241,9 +241,17 @@ pub fn follow(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
     }
 
     for (i, man) in others.enumerate() {
+        let steps = trail.len() - math.floor(i * SPACING / (2 * METRE))
+
+        -- He has only begun to walk: they set out one after the other, not all to where he stood.
+        if steps < 1 and (trail[1] - man.at).Magnitude < 25 * METRE {
+            man.task = .Rest
+            continue
+        }
+
         -- One behind the other, now left and now right of his steps.
-        let behind = trail[math.max(trail.len() - math.floor(i * SPACING / (2 * METRE)), 1)]
-        let before = trail[math.max(trail.len() - math.floor(i * SPACING / (2 * METRE)) - 1, 1)]
+        let behind = trail[math.max(steps, 1)]
+        let before = trail[math.max(steps - 1, 1)]
         let way = behind - before
         let side = if way.Magnitude > 0.1 { way.Unit.Cross(Vector3.yAxis) * (if i % 2 == 0 { 1.6 } else { -1.6 }) * METRE } else { Vector3.zero }
         let to = if ways.field.blocked(behind + side, METRE / 2, 1, 5) { behind } else { behind + side }

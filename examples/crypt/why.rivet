@@ -1,0 +1,63 @@
+use arena.{screen, shows}
+use blade.{blow_of}
+use fighter.{Near, Noise}
+use items.{WORN}
+use kinds.{KINDS}
+use rivet.causes.{Sum}
+
+-- Why somebody fell: the last blows, and what each took. The fight tells who struck and how much it took, and the names
+-- are found here, so nothing more is sent.
+
+let RECENT = 8      -- seconds
+let ROWS = 3
+
+-- What a blow took from whoever it found, by its causes, as `harm_of` in fight.rivet worked it out: `through` where it
+-- beat a shield aside.
+pub fn why(near: Near, harm: number, through: bool) -> Sum? {
+    let (_, n) = blow_of(near) ?? return nil
+    let kind = KINDS[near.kind]
+    let blow = kind.blows[n]
+    let sum = WORN.sum(near.wears, .Harm, blow.damage, "the {kind.name}'s {blow.name}")
+    sum.to(if through { "your shield, beaten aside" } else { "you stood open" }, harm)
+}
+
+-- "90: 60 the Brute's heavy blow, +30 you stood open"
+pub fn told_of(sum: Sum) -> string {
+    let (total, lines) = sum.shown()
+    let parts = lines.map(|line| "{line.text} {line.from}")
+    if parts.len() == 1 { parts[1] } else { "{total}: {parts.join(", ")}" }
+}
+
+struct Taken {
+    at: number
+    text: string
+}
+
+client var taken: [Taken] = []
+pub client var words = ""
+
+client fn has_fallen() -> bool {
+    screen.own()?.near.doing is .Fallen
+}
+
+client {
+    shows.push(|noise: Noise| {
+        if let Hit(of, by, harm, through) = noise {
+            if of == screen.own()?.id {
+                let foe = screen.things().find(|man| man.id == by) ?? return
+                let sum = why(foe.near, harm, through) ?? return
+                taken.push(Taken(at: os.clock(), text: told_of(sum)))
+            }
+        }
+    })
+
+    every(0.1) {
+        taken.retain(|blow| has_fallen() or os.clock() - blow.at < RECENT)
+
+        words = if has_fallen() and taken.len() > 0 {
+            "What felled you:\n{taken[math.max(taken.len() - ROWS + 1, 1)..taken.len()].map(|blow| blow.text).join("\n")}"
+        } else {
+            ""
+        }
+    }
+}

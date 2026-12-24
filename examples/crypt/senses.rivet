@@ -16,6 +16,9 @@ pub struct Mind {
 
     -- One of a rush knows where the players are, seen or not.
     hunts: bool = false
+
+    -- The visit is over: it looks for nobody any more.
+    rests: bool = false
 }
 
 -- How many are after each player: a crowd spreads.

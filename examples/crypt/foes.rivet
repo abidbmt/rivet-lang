@@ -110,6 +110,29 @@ pub fn remove(foe: Foe) {
     foes = foes.filter(|other| other != foe)
 }
 
+-- The visit is over: they let go of everybody and walk home.
+pub fn let_go() {
+    for foe in foes {
+        foe.mind.rests = true
+        foe.mind.hunts = false
+        foe.mind.of = nil
+        plan(foe, .Return)
+    }
+}
+
+-- How far the nearest enemy who is after somebody is from a place.
+pub fn danger(at: Vector3) -> number {
+    var least = math.huge
+
+    for foe in foes {
+        if foe.mind.of != nil and foe.man.near.doing is not .Fallen {
+            least = math.min(least, (foe.man.near.at - at).Magnitude)
+        }
+    }
+
+    least
+}
+
 -- What the enemies' hands do in this step.
 pub fn think() {
     if arena.at.tick % 15 == 0 {
@@ -194,7 +217,7 @@ fn want(foe: Foe) {
     hands.guard = false
 
     -- Eyes and ears a few times a second, each in its own step.
-    if (arena.at.tick + man.id) % 8 == 0 and sense(man, mind) {
+    if (arena.at.tick + man.id) % 8 == 0 and not mind.rests and sense(man, mind) {
         arena.tell(man, .Notice(man.id))
         plan(foe, .Notice, NOTICES_IN, NOTICES_IN)
     }

@@ -1,7 +1,7 @@
 use arena.{arena, screen}
 use bodies.{draw_bodies}
 use built.{build}
-use fighter.{Fighter, start}
+use fighter.{Fighter}
 use foes.{think}
 use friends.{add_companion, companions, help_along}
 use hud.{draw_hud}
@@ -13,7 +13,7 @@ use signs.{draw_signs}
 use strain.{feel, unstrained}
 use turns.{forget}
 use view.{draw_view}
-use visit.{begin, go_on}
+use visit.{begin, come_in, go_on}
 
 build()
 arena.run()
@@ -58,7 +58,7 @@ fn fill_up() {
 on Players.entered |player, stay| {
     let man = arena.add(player)
     man.kept().home = home(playing() - 1)
-    start(man)
+    come_in(man)
     fill_up()
 
     on stay.ended {

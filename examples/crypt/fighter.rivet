@@ -1,5 +1,5 @@
 use rivet.act.{Later, Press, Since, Step, Thing}
-use items.{ITEMS, dressed}
+use items.{DRESSED}
 use kinds.{KINDS, Kind}
 use numbers.{RAISED_WITH}
 
@@ -134,8 +134,7 @@ pub type Now = Step[Near, Own, Kept, Hands, Noise]
 
 -- What somebody is like, with all they wear.
 pub fn kind_of(near: Near) -> Kind {
-    let kind = KINDS[near.kind]
-    if near.wears.len() == 0 { kind } else { dressed(kind, near.wears.map(|i| ITEMS[i])) }
+    DRESSED.find(near.wears, near.kind)
 }
 
 -- Their body, which nothing worn changes.

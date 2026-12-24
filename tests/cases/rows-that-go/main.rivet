@@ -92,7 +92,7 @@ client {
         if frame == nil {
             sees("closed")
         } else {
-            let texts = frame!.GetChildren().map(|x| if let b = x as? TextButton { b.Text } else { "?" })
+            let texts = frame.GetChildren().map(|x| if let b = x as? TextButton { b.Text } else { "?" })
             sees(texts.join(" "))
         }
     }

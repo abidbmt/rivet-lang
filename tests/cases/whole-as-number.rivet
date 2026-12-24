@@ -1,0 +1,10 @@
+-- Whole numbers divide as whole ones wherever the answer goes. For a `number`, an `if` with `nil` made the divisor a
+-- `number` too, and a division by 0 gave infinity in place of stopping.
+let left = [2]
+
+fn each(coins: int, is_open: bool) -> number {
+    coins // ((if is_open { left.pop() } else { nil }) ?? 0)
+}
+
+print(each(7, true))
+print(each(7, true))

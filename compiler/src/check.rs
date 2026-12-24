@@ -14224,6 +14224,9 @@ impl<'a> Checker<'a> {
                 self.err_expr(span)
             }
             B::Add | B::Sub | B::Mul | B::Div | B::FloorDiv | B::Mod | B::Pow => {
+                // Whole numbers divide as whole ones wherever the answer goes:
+                // a `number` it is for would make one of an `if` with `nil`.
+                let hint = hint.filter(|&t| self.p.types.strip_optional(t) != NUMBER);
                 let a = self.expr(a, hint);
                 let b = self.expr(b, hint);
                 self.arith(op, a, b, span)
