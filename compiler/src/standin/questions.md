@@ -36,6 +36,8 @@
 | How high is the top bar, and what is `ViewportDisplaySize`, on a computer's 1280 by 720 window? | 58 pixels, and `Medium` |
 | `CFrame:Lerp` between two CFrames that face apart, half a turn: which way round? | A gap: the side stops |
 
+Asked already, of a real client (Studio 0.752, 1 and 105 ms ping, 2026-12-24): **an Instance sent by a remote in the moment it was made arrives as `nil`**, 100 times of 100, and so does one too far away to be streamed in. Sent as an `InstanceHandle`, alone or in a table beside a buffer, `Get()` had it as the handler ran, 300 times of 300; `Wait` gave one put into the Workspace a second later. One in ServerStorage, one destroyed at once and one 6,000 studs away never came. A handle takes the bytes of a plain Instance: 163 of either fit in one unreliable call.
+
 Asked already, of Roblox 0.751 on a server (2026-12-24, `tests/standin/probe.luau`): `CFrame:Lerp` turns about one axis at an even speed, and the answers are in `probe.roblox`.
 
 Asked too, of Roblox 0.751.0.7511604 on a server of the test place (2026-12-24): **an event runs its handlers newest first**, the last one connected before the others. It is so for every event that could be asked about there:

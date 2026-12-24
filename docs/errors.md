@@ -837,7 +837,7 @@ main.rivet:1:18: error[remote]: a server remote's first value is the player who 
    help: `server remote fn buy(player: Player, ...)`
 ```
 
-Roblox says which player called, so the server always knows, and a client can't claim to be another player. A client calls `buy("sword")`, and the server's function takes `(player: Player, item: string)`. The same code covers what a remote can send: values a client can't fake into something else, and `@limit` on how often it may be called ([remotes](guides/remotes.md)).
+Roblox says which player called, so the server always knows, and a client can't claim to be another player. A client calls `buy("sword")`, and the server's function takes `(player: Player, item: string)`. The same code covers what a remote can send: values a client can't fake into something else, and `@limit` on how often it may be called ([remotes](guides/remotes.md)). A remote gives back an Instance alone, `-> Part`, which its `await` waits for, and not in a list or a struct, where nothing would ([an Instance the player may not have yet](guides/remotes.md#an-instance-the-player-may-not-have-yet)).
 
 ## `synced`: a synced var changed where it can't be
 
@@ -857,6 +857,8 @@ main.rivet:4:5: error[synced]: `round_left` is synced from the server to every c
 ```
 
 The server's next send would undo it. Ask the server to change it, through a `server remote fn`.
+
+An Instance it holds may be `nil`, `Model?`: a player may not have it yet, or be too far away for it to be streamed in.
 
 ## `save`: what a saved struct can keep
 
