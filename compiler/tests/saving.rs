@@ -118,6 +118,17 @@ fn storms_over_held_saves_lose_none() {
     holds("bodies", 1, last);
 }
 
+/// What a server asks of a save that another has, or nobody.
+#[test]
+fn storms_of_asks_do_each_once_or_never() {
+    let last = if std::env::var_os("RIVET_LONG").is_some() {
+        400
+    } else {
+        40
+    };
+    holds("asks", 1, last);
+}
+
 #[test]
 fn a_store_that_fails_now_and_then_loses_no_save() {
     holds("mild", 1, 60);

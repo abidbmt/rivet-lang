@@ -169,8 +169,9 @@ pub fn signatures(a: &Analysis, callee: Option<u32>, call: &Call) -> Vec<Sig> {
     }
     let p = &a.program;
     let mut out = Vec::new();
+    let dones: Vec<_> = p.dones().collect();
     for (i, f) in p.fns.iter().enumerate() {
-        if f.test.is_some() {
+        if f.test.is_some() || dones.contains(&(i as u32)) {
             continue;
         }
         let fits = match (&call.receiver, f.name.rsplit_once('.')) {
@@ -221,6 +222,8 @@ fn own(a: &Analysis, sym: Sym, call: &Call) -> Option<Sig> {
                     ""
                 };
                 let shown = match p.types.get(local.ty) {
+                    // Called with whose save it is.
+                    _ if i == 0 && f.ruling.is_some() => "Player".to_string(),
                     // `prices: int...`: any number of values, a list inside.
                     crate::types::Ty::List(e) if f.many && i + 1 == f.params.len() => {
                         format!("{}...", ty(*e))
@@ -229,10 +232,12 @@ fn own(a: &Analysis, sym: Sym, call: &Call) -> Option<Sig> {
                 };
                 l.param(&local.name, &format!("{}: {shown}{default}", local.name));
             }
-            let tail = if f.ret == crate::types::UNIT {
-                String::new()
-            } else {
-                format!(" -> {}", ty(f.ret))
+            let tail = match (f.ruling, f.ret) {
+                // Whether it was done, or what it gave where it was.
+                (Some(_), crate::types::UNIT) => " -> bool".to_string(),
+                (Some(_), ret) => format!(" -> {}?", ty(ret)),
+                (None, crate::types::UNIT) => String::new(),
+                (None, ret) => format!(" -> {}", ty(ret)),
             };
             let mut sig = l.done(&tail);
             sig.rest = f.many;
