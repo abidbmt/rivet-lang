@@ -3710,6 +3710,19 @@ roblox_typeof = function(v: any): string
 	return t
 end
 
+-- `type` as Roblox's: what isn't Luau's own, a CFrame or a data store, is userdata there, and a table only here. A
+-- `Result` that holds one is told from an `Err` by it.
+local function roblox_type(v: any): string
+	local t = type(v)
+	if t == "table" then
+		local m = getmetatable(v)
+		if type(m) == "table" and rawget(m, "__type") ~= nil then
+			return "userdata"
+		end
+	end
+	return t
+end
+
 local function roblox_print(...)
 	local parts = table.pack(...)
 	for k = 1, parts.n do
@@ -3958,6 +3971,7 @@ S.workspace = workspace
 S.task = task
 S.os = os
 S.typeof = roblox_typeof
+S.type = roblox_type
 S.print = roblox_print
 S.warn = roblox_warn
 S.debug = roblox_debug

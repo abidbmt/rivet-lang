@@ -332,6 +332,9 @@ pub struct Evening {
     truck: Truck
     luck: Random
 
+    -- One squad, without an officer and without a doctor.
+    alone: bool = false
+
     -- When a program that is the officer looks at the map again, and how often it sent the squads on.
     plans: number = 0
     sent: int = 0
@@ -421,11 +424,11 @@ pub struct Evening {
 
     -- What the next recruit is, and where: the squad with the fewest, whose medic they are if it has none.
     fn vacancy(self) -> (Role, int) {
-        if self.officer() == nil {
+        if not self.alone and self.officer() == nil {
             return (.Officer, 0)
         }
 
-        if not self.men.any(|man| man.role == .Doctor) {
+        if not self.alone and not self.men.any(|man| man.role == .Doctor) {
             return (.Doctor, 0)
         }
 

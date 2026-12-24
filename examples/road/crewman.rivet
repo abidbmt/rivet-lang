@@ -24,6 +24,14 @@ pub enum Does {
 -- magazine.
 pub type Joints = [CFrame]
 
+-- A driver's place, in studs from where he sits: the steering wheel, whose Z looks at him, and what else holds him.
+pub struct AtWheel {
+    middle: CFrame
+    round: number
+    hips: CFrame
+    feet: Vector3
+}
+
 -- What the limbs reach for.
 struct Goals {
     hips: CFrame
@@ -50,12 +58,13 @@ fn turned(up: number, left: number, roll: number = 0) -> CFrame {
 }
 
 -- `high` is how far his eyes are over the place, in metres. `gone` is how far he has walked, `way` where to against his
--- front, and `fast` how fast, in metres a second. `look` is how far his head is up and to the left, in radians.
-pub fn pose(does: Does, high: number, gone: number = 0, fast: number = 0, way: Vector3 = Vector3(0, 0, -1), look: Vector2 = Vector2.zero, breath: number = 0) -> Joints {
+-- front, and `fast` how fast, in metres a second. `look` is how far his head is up and to the left, in radians. Who
+-- drives has his `wheel`, turned to the left by `turn`.
+pub fn pose(does: Does, high: number, gone: number = 0, fast: number = 0, way: Vector3 = Vector3(0, 0, -1), look: Vector2 = Vector2.zero, breath: number = 0, wheel: AtWheel? = nil, turn: number = 0) -> Joints {
     let goals = match does {
         Stands => stands(high, gone, fast, way, breath)
         Looks_out => looks_out(high, breath)
-        Drives => drives()
+        Drives => if let wheel = wheel { drives(wheel, turn) } else { hangs(high) }
         Hangs => hangs(high)
         Lies => lies()
     }
@@ -125,16 +134,23 @@ fn looks_out(high: number, breath: number) -> Goals {
     )
 }
 
--- At the Marten's bench: its wheel is a metre and a third up, 24 cm before him.
-fn drives() -> Goals {
+-- Hands on the wheel, a little above its middle. They go round with it as far as arms do, and slide on from there.
+fn drives(wheel: AtWheel, turn: number) -> Goals {
+    let round = math.clamp(turn, -0.9, 0.9)
+
+    let hand = |side: number| {
+        let angle = 0.2 + side * round
+        wheel.middle * Vector3(math.cos(angle) * wheel.round * side, math.sin(angle) * wheel.round, 0.28)
+    }
+
     Goals(
-        hips: CFrame(0, 0.12, 0.42) * turned(8, 0),
+        hips: wheel.hips * turned(8, 0),
         chest: turned(3, 0),
         head: turned(-2, 0),
-        left: Vector3(-0.72, 1.32, -1.0),
-        right: Vector3(0.72, 1.32, -1.0),
-        left_foot: Vector3(-0.45, -1.32, -1.75),
-        right_foot: Vector3(0.45, -1.32, -1.95),
+        left: hand(-1),
+        right: hand(1),
+        left_foot: wheel.feet + Vector3(-0.45, 0, 0.1),
+        right_foot: wheel.feet + Vector3(0.45, 0, -0.1),
         knees: Vector3(0, 1, -0.4),
         elbows: Vector3(0, -1, 0.1),
     )
@@ -223,7 +239,7 @@ fn leg(joints: Joints, hips: CFrame, sole: Vector3, pole: Vector3, side: number)
 }
 
 test("no limb is torn off, whatever he does") {
-    for (does, high) in [(Does.Stands, 1.62), (.Stands, 1.3), (.Looks_out, 1.35), (.Drives, 0.8), (.Hangs, 1.62), (.Hangs, 1.35), (.Hangs, 0.8), (.Lies, 1.62)] {
+    for (does, high) in [(Does.Stands, 1.62), (.Stands, 1.3), (.Looks_out, 1.35), (.Hangs, 1.62), (.Hangs, 1.35), (.Hangs, 0.8), (.Lies, 1.62)] {
         for gone in [0, 0.2, 0.5, 0.9, 1.3] {
             let joints = pose(does, high, gone: gone, fast: 2.8)
             expect(joints.len() == 23)

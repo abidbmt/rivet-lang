@@ -13,6 +13,13 @@ asset struct Land {
     @file("art/land.glb")
     shapes: Model
 
+    -- Trees and houses, in squares of 3 km.
+    @file("art/growth.glb")
+    growth: Model
+
+    @file("art/growth.png")
+    greens: Image
+
     @file("art/land-1.jpg")
     first: Image
 
@@ -127,13 +134,23 @@ client fn build_light() {
 
 client fn build_isles() {
     for thing in Land.shapes.GetChildren() {
-        let shape = thing as? MeshPart ?? continue
-        let (picture, at) = about(shape.Name)
-        let part = plain(Vector3.one, Color3(1, 1, 1))
-        part.Name = shape.Name
-        SpecialMesh(MeshType: .FileMesh, MeshId: shape.MeshId, TextureId: picture, Scale: Vector3.one * LARGER, Parent: part)
-        isles.push(Isle(part: part, middle: at / STUD + shape.PivotOffset.Inverse().Position * LARGER))
+        let (picture, at) = about(thing.Name)
+        draw_large(thing, picture, at)
     }
+
+    for thing in Land.growth.GetChildren() {
+        -- `Haven_12` is the twelfth square of Haven's.
+        let (_, at) = about(string.match(thing.Name, "^%a+") ?? "")
+        draw_large(thing, Land.greens, at)
+    }
+}
+
+client fn draw_large(thing: Instance, picture: string, at: Vector3) {
+    let shape = thing as? MeshPart ?? return
+    let part = plain(Vector3.one, Color3(1, 1, 1))
+    part.Name = shape.Name
+    SpecialMesh(MeshType: .FileMesh, MeshId: shape.MeshId, TextureId: picture, Scale: Vector3.one * LARGER, Parent: part)
+    isles.push(Isle(part: part, middle: at / STUD + shape.PivotOffset.Inverse().Position * LARGER))
 }
 
 client fn build_sea() {

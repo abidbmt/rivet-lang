@@ -1,5 +1,5 @@
 use care.{hurt}
-use evening.{Mine, choose, draw_mark, evening, heard_it, order, plan, tell_officer, who_is}
+use evening.{Mine, choose, draw_mark, evening, heard_it, ninety, order, plan, tell_officer, who_is}
 use north.{at_peace}
 use numbers.{METRE, numbers}
 use orders.{send}
@@ -37,6 +37,7 @@ fn metres(x: number, z: number) -> Vector3 {
 }
 
 test("an order reaches one leader's machine and no other") {
+    ninety()
     real_players = false
     let ana = await join("Ana")
     let bo = await join("Bo")
@@ -81,6 +82,7 @@ test("an order reaches one leader's machine and no other") {
 }
 
 test("a squad of programs marches along the line drawn for it, and takes cover where it ends") {
+    ninety()
     at_peace(evening, plan)
     numbers.evening.gathers = 60
     await task.wait(1)
@@ -100,6 +102,7 @@ test("a squad of programs marches along the line drawn for it, and takes cover w
 }
 
 test("an evening ends when the valley is ours, the camp is lost, or it is late") {
+    ninety()
     at_peace(evening, plan)
     await task.wait(1)
     expect(how_it_ended(evening) == nil)
@@ -122,6 +125,7 @@ test("an evening ends when the valley is ours, the camp is lost, or it is late")
 }
 
 test("a radio is heard by whoever has one, and by nobody else") {
+    ninety()
     numbers.caring.one_wound = 0
     at_peace(evening, plan)
     real_players = false
@@ -147,6 +151,7 @@ test("a radio is heard by whoever has one, and by nobody else") {
 }
 
 test("M opens the map and folds it again") {
+    ninety()
     let ana = await join("Ana")
     await task.wait(1)
     expect(not await sees(ana, "Map"))

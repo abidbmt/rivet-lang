@@ -1,0 +1,221 @@
+use rivet.window.{fit, room}
+use arena.{screen}
+use evening.{evening}
+use keys.{hand_key, reading}
+use numbers.{METRE}
+use others.{head_of}
+use taught.{Led}
+use told.{middle}
+use truck_seen.{truck_now}
+use twenty.{now}
+use valley.{Place}
+use view.{held}
+
+-- Where to, what for and who with: a line at the top, a sign over the place itself, and the name of whoever of the squad
+-- one looks at.
+
+-- Metres above the place's middle, and how far a mate's name is read.
+client let OVER = 9
+client let NAMED = 45
+
+-- So near to the middle of the picture is looked at, as a cosine.
+client let LOOKED_AT = math.cos(math.rad(3.5))
+
+-- The names of a player's squad, by their numbers.
+pub player struct Squadmates {
+    names: [int: string] = [:]
+}
+
+every(2) {
+    for man in evening.men {
+        let mates = Squadmates.of(man.player ?? continue) ?? continue
+
+        for mate in evening.of_squad(man.squad) {
+            if mates.names[mate.id] != mate.name {
+                mates.names[mate.id] = mate.name
+            }
+        }
+    }
+}
+
+client var what = ""
+client var how = ""
+client var far = 0
+client var place: Vector3? = nil
+
+client var aims = false
+client var mate: Part? = nil
+client var name = ""
+
+client let post = Part(
+    Name: "Goal",
+    Anchored: true,
+    CanCollide: false,
+    CanQuery: false,
+    CanTouch: false,
+    Transparency: 1,
+    Size: Vector3.one,
+    Parent: workspace,
+)
+
+client fn leader() -> string {
+    if Led.mine.by == 0 { "your squad" } else { Led.mine.name }
+}
+
+-- What there is to do now, in a few words, how one does it, and where.
+client fn words(sits: bool) -> (string, string, Vector3?) {
+    let farm = Place.Farm.at()
+
+    match now.part {
+        Boards if sits => ("To the farm", if now.waits > 0 { "The truck leaves as soon as everybody sits." } else { "The truck leaves now." }, nil)
+        Boards => ("Get on the truck", "It takes your squad to the farm. {hand_key()} at its back.", (truck_now() * CFrame(0, 0, 3 * METRE)).Position)
+        Rides => ("To the farm", "Eight of theirs hold it.", farm)
+        Takes => ("Take the farm", "Go with {leader()}, who leads you.", farm)
+        Quiet => ("Hold the farm", "They come back for it, from the east. Magazines are on the truck.", farm)
+        Comes => ("Hold the farm", "They are here!", farm)
+    }
+}
+
+client fn look_at_mates(me: int) {
+    let eye = workspace.CurrentCamera?.CFrame ?? return
+    var best = LOOKED_AT
+    mate = nil
+    name = ""
+
+    for man in screen.things() {
+        let called = Squadmates.mine.names[man.id] ?? continue
+        let head = head_of(man.id) ?? continue
+        let off = head.Position - eye.Position
+        let looks = eye.LookVector.Dot(off.Unit)
+
+        if man.id != me and man.id != Led.mine.by and off.Magnitude < NAMED * METRE and looks > best {
+            best = looks
+            mate = head
+            name = called
+        }
+    }
+}
+
+pub client fn find_goal() {
+    let me = screen.own()
+
+    if not now.alone or me == nil {
+        what = ""
+        place = nil
+        mate = nil
+        return
+    }
+
+    let (new_what, new_how, at) = words(me.near.doing is .Riding)
+    what = new_what
+    how = new_how
+    place = at
+
+    if let at = at {
+        post.Position = at + Vector3(0, if now.part == .Boards { 3 } else { OVER }, 0) * METRE
+        far = math.round((at - me.near.body.at).Magnitude / METRE / 5) * 5
+    }
+
+    aims = held.carry.at.X > 0.5
+    look_at_mates(me.id)
+}
+
+-- What stands at the top of this screen, for a test.
+pub client fn goal_words() -> string {
+    "{what}. {how}"
+}
+
+client fn text(words: string, size: int, more: UDim2) -> TextLabel {
+    TextLabel(
+        Text: words,
+        Size: more,
+        AutomaticSize: .Y,
+        BackgroundTransparency: 1,
+        TextWrapped: true,
+        TextColor3: Color3.fromRGB(235, 235, 230),
+        TextStrokeTransparency: 0.3,
+        TextSize: size,
+        Font: .BuilderSansBold,
+    )
+}
+
+client fn goal() -> ScreenGui {
+    ScreenGui(Name: "GoalLine", ResetOnSpawn: false, Enabled: what != "" and not reading()) {
+        fit()
+
+        Frame(
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, middle(), 0, 6),
+            Size: UDim2(0, if room().X < 600 { 220 } else { 460 }, 0, 0),
+            AutomaticSize: .Y,
+            BackgroundTransparency: 1,
+        ) {
+            UIListLayout(HorizontalAlignment: .Center)
+            text(what, if room().Y < 500 or room().X < 600 { 18 } else { 24 }, UDim2.fromScale(1, 0))
+            text(how, if room().Y < 500 or room().X < 600 { 16 } else { 20 }, UDim2.fromScale(1, 0))
+        }
+    }
+}
+
+-- The sign over the place, faint while one aims.
+client fn sign() -> BillboardGui {
+    BillboardGui(
+        Name: "GoalSign",
+        ResetOnSpawn: false,
+        Adornee: post,
+        Enabled: place != nil and not reading(),
+        Size: UDim2(0, 90, 0, 40),
+        AlwaysOnTop: true,
+        LightInfluence: 0,
+    ) {
+        Frame(
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, 0, 0, 3),
+            Size: UDim2(0, 11, 0, 11),
+            Rotation: 45,
+            BorderSizePixel: 0,
+            BackgroundColor3: Color3.fromRGB(240, 205, 110),
+            BackgroundTransparency: if aims { 0.75 } else { 0.15 },
+        )
+
+        TextLabel(
+            Text: "{far} m",
+            Position: UDim2(0, 0, 0, 20),
+            Size: UDim2(1, 0, 0, 18),
+            BackgroundTransparency: 1,
+            TextColor3: Color3.fromRGB(240, 220, 160),
+            TextStrokeTransparency: if aims { 0.9 } else { 0.4 },
+            TextTransparency: if aims { 0.75 } else { 0 },
+            TextSize: 15,
+            Font: .BuilderSansBold,
+        )
+    }
+}
+
+client fn mate_name() -> BillboardGui {
+    BillboardGui(
+        Name: "Mate",
+        ResetOnSpawn: false,
+        Adornee: mate,
+        Enabled: mate != nil,
+        Size: UDim2(0, 200, 0, 20),
+        StudsOffsetWorldSpace: Vector3(0, 0.42 * METRE, 0),
+        LightInfluence: 0,
+    ) {
+        text(name, 15, UDim2.fromScale(1, 1))
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    goal().Parent = gui
+    sign().Parent = gui
+    mate_name().Parent = gui
+}
+
+story("where to and what for") {
+    what = "Take the farm"
+    how = "Go with Wolfgang Petersen, who leads you."
+    goal()
+}

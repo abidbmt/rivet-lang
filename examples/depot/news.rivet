@@ -1,0 +1,64 @@
+use sides.{Side}
+use places.{Place}
+
+-- What a client is told of the war as a whole: who holds which place, what comes to its side, and what happened.
+
+pub struct Standing {
+    owners: [Place: Side]
+    comes: int                  -- men in a minute
+    others: int                 -- to the other side in a minute
+}
+
+pub enum News {
+    WeTook(place: Place)
+    TheyTook(place: Place)
+    BaseInDanger
+    TheirBaseFalls
+    Won
+    Lost
+
+    fn text(self) -> string {
+        match self {
+            WeTook(place) => "We hold the {place.name()}"
+            TheyTook(place) => "They took the {place.name()}"
+            BaseInDanger => "They are in our base"
+            TheirBaseFalls => "We are in their base"
+            Won => "The day is ours"
+            Lost => "Our base has fallen"
+        }
+    }
+
+    fn is_good(self) -> bool {
+        match self {
+            WeTook | TheirBaseFalls | Won => true
+            TheyTook | BaseInDanger | Lost => false
+        }
+    }
+}
+
+pub client var standing = Standing(owners: [:], comes: 0, others: 0)
+pub client var last_news: News? = nil
+client var told_at = 0.0
+
+let STAYS = 6               -- seconds that a line of news is up
+
+pub client remote fn see_standing(now: Standing) {
+    standing = now
+}
+
+pub client remote fn see_news(news: News) {
+    last_news = news
+    told_at = os.clock()
+}
+
+pub client fn owner_of(place: Place) -> Side? {
+    standing.owners[place]
+}
+
+client {
+    every(0.5) {
+        if os.clock() - told_at > STAYS {
+            last_news = nil
+        }
+    }
+}

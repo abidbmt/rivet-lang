@@ -4,11 +4,13 @@ use arena.{me, screen}
 use crew.{turret_at}
 use crewman.{Does}
 use ground.{my_ground}
+use dents.{Scratch, scratch}
+use inside.{at_wheel, cab_of, draw_inside, drives_inside, wheel_turn}
 use men.{Figure, Seen, figure, hide, stand}
 use numbers.{METRE, studs}
 use skin.{Skin, burn, dress}
 use things.{Man, Mover, Side, car_of, man_of}
-use view.{behind}
+use view.{behind, zoom}
 
 -- The vehicles and the men. The hull is where the library has it in this frame; the wheels stand on the
 -- ground under it, and the men on what carries them.
@@ -16,6 +18,7 @@ use view.{behind}
 struct Shown {
     folder: Folder
     skin: Skin
+    scratches: [Scratch] = []
     lost: bool = false
 }
 
@@ -55,10 +58,31 @@ client fn put(shown: Shown, found: Aboard) {
         worn.part.CFrame = on_it * worn.off
 
         -- The barrel would swing through the driver's view.
-        worn.part.LocalTransparencyModifier = if drives and worn.moves == .Gun { 1 } else { 0 }
+        worn.part.LocalTransparencyModifier = if drives and (worn.flap or worn.moves == .Gun) { 1 } else { 0 }
+    }
+
+    if let wheel = shown.skin.steer {
+        wheel.CFrame = hull * studs(cab_of(found.car.model).wheel) * CFrame.Angles(0, 0, wheel_turn(found.car.motion.steer)) * wheel.PivotOffset.Inverse()
     }
 
     let car = found.car
+
+    -- A car that is new again has none.
+    if car.dents.len() < shown.scratches.len() {
+        for gone in shown.scratches {
+            gone.part.Destroy()
+        }
+
+        shown.scratches = []
+    }
+
+    for i in shown.scratches.len() + 1..car.dents.len() {
+        shown.scratches.push(scratch(vehicle, car.dents[i], shown.folder) ?? break)
+    }
+
+    for mark in shown.scratches {
+        mark.part.CFrame = (if mark.moves == .Turret { turret } else { hull }) * mark.off
+    }
 
     if car.lost != shown.lost {
         shown.lost = car.lost
@@ -103,20 +127,29 @@ client fn seen(mover: Mover, man: Man) -> Seen? {
 
         let at = found.world(turret_at(found.vehicle, found.turn) * CFrame(place.at))
         let look = Vector2(man.body.yaw - found.turn, man.body.pitch)
-        return Seen(does: if hangs { .Hangs } else { .Looks_out }, at: at, high: place.high, look: look)
+        return Seen(does: if hangs { .Hangs } else { .Looks_out }, at: at, high: place.high, look: look, aboard: true)
     }
 
     if place.job == .Driver {
-        -- The Heron's sits behind his flap.
-        if found.vehicle.turret != nil {
+        let him = drives_inside() != nil and mover.id == me()?.id
+
+        -- The Heron's sits behind his flap, where only he sees his hands.
+        if found.vehicle.turret != nil and not him {
             return nil
         }
 
-        return Seen(does: if hangs { .Hangs } else { .Drives }, at: found.world(CFrame(place.at - found.vehicle.chassis.middle)), high: place.high)
+        return Seen(
+            does: if hangs { .Hangs } else { .Drives },
+            at: found.world(CFrame(place.at - found.vehicle.chassis.middle)),
+            high: place.high,
+            wheel: at_wheel(found.car.model, place.at),
+            turn: wheel_turn(found.car.motion.steer),
+            aboard: true,
+        )
     }
 
     let at = found.world(CFrame(man.body.at) * CFrame.Angles(0, man.body.yaw, 0))
-    Seen(does: if hangs { .Hangs } else { .Stands }, at: at, high: place.high, look: Vector2(0, man.body.pitch))
+    Seen(does: if hangs { .Hangs } else { .Stands }, at: at, high: place.high, look: Vector2(0, man.body.pitch), aboard: true)
 }
 
 client fn side_of(man: Man) -> Side {
@@ -130,9 +163,13 @@ client fn draw_men(dt: number) {
         let shown = men[mover.id] ?? figure(side_of(man))
         men[mover.id] = shown
 
-        if mover.id == me()?.id {
+        -- Of himself the player sees his chest and his hands, unless he looks through a glass or from behind.
+        let mine = mover.id == me()?.id
+
+        if mine and (behind or zoom > 0 or man.out) {
             hide(shown)
         } else if let there = seen(mover, man) {
+            there.looks_out = mine
             stand(shown, there, dt)
         } else {
             hide(shown)
@@ -169,5 +206,6 @@ client fn draw_cars() {
 
 pub client fn draw_all(dt: number) {
     draw_cars()
+    draw_inside(dt)
     draw_men(dt)
 }

@@ -1,3 +1,4 @@
+use rivet.car.{shakes}
 use arena.{me, screen}
 use crew.{eye_in, gun_at, in_turret, turret_at}
 use things.{Car, Man, Mover, Seat, car_of, man_of}
@@ -45,9 +46,13 @@ pub client fn gunner(found: Aboard) -> Man? {
 }
 
 pub client fn aboard(mover: Mover) -> Aboard? {
-    let at = screen.place(mover) ?? return nil
+    let place = screen.place(mover) ?? return nil
     let car = car_of(screen.near(mover)) ?? return nil
     let vehicle = car.model.table()
+
+    -- Its engine shakes it, and all who sit in it.
+    let shake = shakes(vehicle.chassis, car.motion, os.clock())
+    let at = place * (shake.Rotation + shake.Position * METRE)
     let found = Aboard(mover: mover, car: car, vehicle: vehicle, at: at, turn: car.turn, lift: car.lift)
 
     if let man = gunner(found) {

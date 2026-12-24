@@ -25,6 +25,8 @@ end, {
 	{"owned", {key = {cases = {"Trainer", "Jet"}}, set = true}, nil},
 }, rivet_shows[2], rivet_shows[3], rivet_shows[4])
 
+local named
+
 local function rivet_text_Plane(value: number)
 	if value == 0 then
 		return "Trainer"
@@ -114,9 +116,110 @@ local function hud()
 	return frame_
 end
 
+local function dial(red, name, red_get, red_sets, name_get, name_sets)
+	local function word_times_get()
+		local name = if name_get then name_get() else name
+		return name
+	end
+
+	local function word_get()
+		local word_times = word_times_get()
+		return word_times[1]
+	end
+
+	local function times_get()
+		local word_times = word_times_get()
+		return word_times[2]
+	end
+
+	local function ends_get()
+		local times: number = times_get()
+		return {times, times * 2}
+	end
+
+	local function x_twice_get()
+		local ends = ends_get()
+		return ends
+	end
+
+	local x_twice = x_twice_get()
+
+	local function twice_get()
+		local x_twice = x_twice_get()
+		return x_twice[2]
+	end
+
+	local _8 = Instance.new("TextLabel")
+
+	local function _9()
+		local red = if red_get then red_get() else red
+		local word: string = word_get()
+		local times: number = times_get()
+		local twice: number = twice_get()
+		local low_high = red
+
+		if low_high ~= nil then
+			local low: number = low_high[1]
+			local high: number = low_high[2]
+			_8.Text = `{word} x{times}, x{twice}: red from {low} to {high}`
+		else
+			_8.Text = `{word} x{times}`
+		end
+	end
+
+	rivet_follow_given(_8, _9, rivet_given({}, red_sets, name_sets))
+	_8.Size = UDim2.new(0.9, 0, 0, 40)
+	_8.TextScaled = true
+	return _8
+end
+
+local function dials()
+	local frame__ = Instance.new("Frame")
+	frame__.Name = "Dials"
+	frame__.Size = UDim2.new(1, 0, 1, 0)
+
+	do
+		do
+			local _10 = Instance.new("UIListLayout")
+			_10.HorizontalAlignment = Enum.HorizontalAlignment.Center
+			_10.VerticalAlignment = Enum.VerticalAlignment.Center
+			_10.SortOrder = Enum.SortOrder.LayoutOrder
+			_10.Parent = frame__
+		end
+
+		local function _11()
+			return {round, 9}
+		end
+
+		dial(_11(), {"rpm", 1}, _11, { rivet_shows[1] }).Parent = frame__
+
+		local function _12()
+			return if round > 1 then {round, 8} else nil
+		end
+
+		local function _13()
+			return {"km/h", round + 1}
+		end
+
+		dial(_12(), _13(), _12, { rivet_shows[1] }, _13, { rivet_shows[1] }).Parent = frame__
+
+		local function _14()
+			return {named(round)}
+		end
+
+		dial(nil, _14(), nil, nil, _14, { rivet_shows[1] }).Parent = frame__
+	end
+
+	return frame__
+end
+
+function named(times: number)
+	return "turns", times * 10
+end
+
 do
-	local function _8()
-		local gui = rivet_wait_kids(Players.LocalPlayer or error("`Players.LocalPlayer` is nil"), "PlayerGui", "PlayerGui", "screens-given.rivet:62")
+	local function _15()
+		local gui = rivet_wait_kids(Players.LocalPlayer or error("`Players.LocalPlayer` is nil"), "PlayerGui", "PlayerGui", "screens-given.rivet:88")
 
 		if gui == nil then
 			return
@@ -131,11 +234,11 @@ do
 
 		screengui.Parent = gui
 
-		task.delay(60, rivet_thread("`after` at screens-given.rivet:68", function()
+		task.delay(60, rivet_thread("`after` at screens-given.rivet:94", function()
 			round += 1
 			rivet_show(rivet_shows[1])
 		end, true))
 	end
 
-	_8()
+	_15()
 end

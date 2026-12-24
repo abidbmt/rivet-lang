@@ -1,15 +1,19 @@
 use meter.{note}
-use map.{FIELD}
+use map.{FIELD, ACROSS}
+use ground.{CELL}
 use sides.{Side}
-use units.{Unit, Order, everyone, units_of}
+use squads.{Squad, Order, everyone, breaks}
 use orders.{give}
 use battle.{muster_side, clear_battle, see_and_fire, walk, tick}
-use crowd.{STEP}
-use sight.{sees}
-use fight.{shots, fallen}
-use wire.{Fresh, Flash, compare, fresh_of}
-use shown.{see_start, see_moves, see_fresh, see_gone, see_shots}
-use foe.{think}
+use march.{STEP}
+use sight.{lit_for}
+use fight.{lost, sees}
+use wire.{Fresh, compare, word_of}
+use shown.{see_start, see_words, see_fresh, see_gone}
+use foe.{think, forget_plans}
+use places.{Place, holder}
+use camp.{camp_of, men_a_minute, loser}
+use news.{Standing, News, see_standing, see_news}
 use guns.{plants, fired}
 use plant_shown.{BeltView, ShellView, see_plant, see_belts, see_shells}
 
@@ -23,8 +27,15 @@ fn players_of(side: Side) -> [Player] {
     Players.playing().filter(|player| Seat.of(player)?.side == side)
 }
 
+-- Who held each place when the sides were last told.
+let owned: [Place: Side] = [:]
+var over = false
+
 fn begin_battle() {
     clear_battle()
+    forget_plans()
+    owned.clear()
+    over = false
 
     for side in Side.cases {
         muster_side(side)
@@ -47,7 +58,7 @@ fn show_plant(player: Player, side: Side) {
 fn tell_of_plant(side: Side, players: [Player]) {
     let factory = plants.of(side).factory
     let changed = factory.puts.len() + factory.takes.len() + factory.stopped.len() > 0
-    let shells = fired.filter(|shell| shell.side == side or sees(side, shell.to) or sees(side, shell.from))
+    let shells = fired.filter(|shell| shell.side == side or lit_for(side, shell.to) or lit_for(side, shell.from))
 
     for player in players {
         if changed {
@@ -61,6 +72,10 @@ fn tell_of_plant(side: Side, players: [Player]) {
     }
 }
 
+fn fresh_of(squad: Squad) -> Fresh {
+    Fresh(word: word_of(squad), kind: squad.kind, side: squad.side)
+}
+
 -- A newcomer goes to the side with fewer players, and is told of everything it sees.
 on Players.entered |player| {
     let side = if players_of(.West).len() <= players_of(.East).len() { Side.West } else { Side.East }
@@ -70,61 +85,78 @@ on Players.entered |player| {
     show_plant(player, side)
     let known: [Fresh] = []
 
-    for unit in Unit {
-        if side.is_in(unit.known) {
-            known.push(fresh_of(unit, tick))
+    for squad in Squad {
+        if side.is_in(squad.known) {
+            known.push(fresh_of(squad))
         }
     }
 
     see_fresh(player, tick, known)
 }
 
--- An order as a client sends it.
+-- An order as a client sends it. `end` is the other end of a front that was drawn.
 pub enum Command {
-    Walk(at: Vector3)
-    Fight(at: Vector3)
+    Fight(at: Vector3, end: Vector3?)
+    Walk(at: Vector3, end: Vector3?)
     Attack(prey: int)
+    Shell(at: Vector3)
     Hold
     Stop
 }
 
-@limit(per_second: 10, units: 700)
+@limit(per_second: 10, units: 100)
 pub server remote fn command(player: Player, units: [int], to: Command, queued: bool) {
     let side = Seat.of(player)?.side ?? return
-    let told: [Unit] = []
+    let told: [Squad] = []
     let seen: Set[int] = Set([])
 
     for id in units {
-        let unit = everyone[id] ?? continue
+        let squad = everyone[id] ?? continue
 
-        if unit.side == side and not seen.has(id) {
+        if squad.side == side and not seen.has(id) and not breaks(squad, tick) {
             seen.add(id)
-            told.push(unit)
+            told.push(squad)
         }
     }
 
     if told.len() > 0 {
         let start = os.clock()
-        give(FIELD, told, order_of(side, to) ?? return, queued: queued)
+        give(FIELD, told, order_of(side, to) ?? return, queued: queued, end: end_of(to))
         note("order", start)
     }
 }
 
 fn order_of(side: Side, command: Command) -> Order? {
     match command {
-        Walk(at) => if on_map(at) { Order.Walk(at) } else { nil }
-        Fight(at) => if on_map(at) { Order.Fight(at) } else { nil }
+        Fight(at, _) => if on_map(at) { Order.Fight(at) } else { nil }
+        Walk(at, _) => if on_map(at) { Order.Walk(at) } else { nil }
         Attack(prey) => {
             let foe = everyone[prey] ?? return nil
-            if foe.side != side and sees(side, foe.at) { Order.Attack(foe) } else { nil }
+            if foe.side != side and sees(side, foe) { Order.Attack(foe) } else { nil }
         }
+        Shell(at) => if on_map(at) { Order.Shell(at) } else { nil }
         Hold => .Hold
         Stop => .Stop
     }
 }
 
+fn end_of(command: Command) -> Vector3? {
+    let end = match command {
+        Fight(_, end) => end
+        Walk(_, end) => end
+        Attack | Shell | Hold | Stop => nil
+    }
+
+    if end != nil and is_inside(end) { end } else { nil }
+}
+
+fn is_inside(at: Vector3) -> bool {
+    let most = ACROSS * CELL
+    at.Y == 0 and at.X >= 0 and at.Z >= 0 and at.X <= most and at.Z <= most
+}
+
 fn on_map(at: Vector3) -> bool {
-    at.Y == 0 and FIELD.ways.open_at(at)
+    is_inside(at) and FIELD.ways.open_at(at)
 }
 
 -- Tells both sides what they see of this step.
@@ -134,54 +166,82 @@ fn tell() {
     for side in Side.cases {
         let players = players_of(side)
         tell_of_plant(side, players)
-        let gone = fallen.filter(|loss| side.is_in(loss.known)).map(|loss| -loss.id)
+        let gone = lost.filter(|loss| side.is_in(loss.known)).map(|loss| loss.id)
         let fresh: [Fresh] = []
 
-        for unit in Unit {
-            let sees_it = unit.side == side or sees(side, unit.at)
-            let knows = side.is_in(unit.known)
+        for squad in Squad {
+            let is_seen = squad.side == side or sees(side, squad) or tick < squad.seen_until
+            let knows = side.is_in(squad.known)
 
-            if sees_it and not knows {
-                unit.known += side.bit()
-                fresh.push(fresh_of(unit, tick))
-            } else if knows and not sees_it {
-                unit.known -= side.bit()
-                gone.push(unit.id)
+            if is_seen and not knows {
+                squad.known += side.bit()
+                fresh.push(fresh_of(squad))
+            } else if knows and not is_seen {
+                squad.known -= side.bit()
+                gone.push(-squad.id)
             }
         }
 
-        let moves = astray.filter(|one| side.is_in(one.unit.known)).map(|one| one.move)
-        let seen_shots = shots_seen(side)
+        let words = astray.filter(|one| side.is_in(one.squad.known)).map(|one| one.word)
 
         for player in players {
             if fresh.len() > 0 {
                 see_fresh(player, tick, fresh)
             }
 
-            see_moves(player, tick, moves)
-
-            if seen_shots.len() > 0 {
-                see_shots(player, seen_shots)
-            }
+            see_words(player, tick, words)
 
             if gone.len() > 0 {
                 see_gone(player, gone)
             }
         }
     }
+
+    if tick % 10 == 0 {
+        tell_of_war()
+    }
 }
 
--- Who fires is named only to a side that sees them.
-fn shots_seen(side: Side) -> [Flash] {
-    let seen: [Flash] = []
+-- How the war stands, once a second.
+fn tell_of_war() {
+    let now: [Place: Side] = [:]
 
-    for shot in shots {
-        if side.is_in(shot.at_known) and side.is_in(shot.from_known) {
-            seen.push(Flash(from: math.clamp(shot.from, 0, 4095), at: math.clamp(shot.at, 0, 4095)))
+    for place in Place.cases {
+        if let owner = holder(place) {
+            now[place] = owner
+
+            if owned[place] != owner {
+                owned[place] = owner
+                tell_side(owner, .WeTook(place))
+                tell_side(owner.other(), .TheyTook(place))
+            }
+        } else {
+            owned.remove(place)
         }
     }
 
-    seen
+    for side in Side.cases {
+        let danger = camp_of(side).lost
+
+        if danger > 0 and danger <= 10 {
+            tell_side(side, .BaseInDanger)
+            tell_side(side.other(), .TheirBaseFalls)
+        }
+
+        for player in players_of(side) {
+            see_standing(player, Standing(
+                owners: now,
+                comes: men_a_minute(side),
+                others: men_a_minute(side.other()),
+            ))
+        }
+    }
+}
+
+fn tell_side(side: Side, news: News) {
+    for player in players_of(side) {
+        see_news(player, news)
+    }
 }
 
 -- A step takes three frames, one for each part, so that none of them is long.
@@ -191,7 +251,7 @@ var part = 1
 on RunService.Heartbeat |dt| {
     behind = math.min(behind + dt, STEP * 2)
 
-    if part == 1 and behind >= STEP {
+    if part == 1 and behind >= STEP and not over {
         behind -= STEP
         let start = os.clock()
         see_and_fire()
@@ -219,7 +279,17 @@ on RunService.Heartbeat |dt| {
 begin_battle()
 
 every(1) {
-    if Side.cases.any(|side| units_of(side).len() == 0) {
-        begin_battle()
+    if over {
+        return
+    }
+
+    if let side = loser() {
+        over = true
+        tell_side(side, .Lost)
+        tell_side(side.other(), .Won)
+
+        after(10) {
+            begin_battle()
+        }
     }
 }
