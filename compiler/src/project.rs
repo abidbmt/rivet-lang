@@ -338,6 +338,12 @@ pub struct Built {
     /// In `rivet dev`'s build, each `@file` not uploaded yet, and where under
     /// Studio's content folder the build shows it from: `rivet/<game>/<path>`.
     pub in_studio: Vec<(PathBuf, String)>,
+    /// The game's files as they were built, and in `rivet dev`'s build the
+    /// numbers in them a running match can take, with the name of the code
+    /// around them (`numbers::code`).
+    pub file: SourceFile,
+    pub numbers: Vec<crate::numbers::Number>,
+    pub code: String,
 }
 
 /// A project's files as one source, in the order they run: each file after
@@ -1251,6 +1257,9 @@ pub fn build_for(dir: &Path, level: Level, studio: bool) -> Result<Built, String
         changed,
         warnings,
         in_studio,
+        numbers: sides.numbers,
+        code: sides.code,
+        file,
     })
 }
 

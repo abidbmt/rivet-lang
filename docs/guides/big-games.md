@@ -29,6 +29,8 @@ The rest of this page makes a small gun the same way, in five files.
 
 ## Numbers in one place
 
+While `rivet dev` runs, you can [change each of these as you play](tuning.md).
+
 ```rivet
 -- numbers.rivet
 pub struct Shooting {

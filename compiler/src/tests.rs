@@ -12,6 +12,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 use std::process::Command;
+use std::sync::atomic::AtomicBool;
 
 use crate::source::{SourceFile, Span};
 use crate::typed::*;
@@ -483,6 +484,15 @@ pub fn run(module: &crate::luau::Luau, luau: &Path) -> Result<Vec<Outcome>, Stri
     run_counting(module, luau, false).map(|(outcomes, _)| outcomes)
 }
 
+/// `run`, given up after the test it is at once `stop` is set.
+pub fn run_until(
+    module: &crate::luau::Luau,
+    luau: &Path,
+    stop: &AtomicBool,
+) -> Result<Vec<Outcome>, String> {
+    run_in(module, luau, false, Some(stop)).map(|(outcomes, _)| outcomes)
+}
+
 /// Which Rivet lines the tests ran, by the line map's count of lines: a line
 /// ran when any of the Luau written for it did.
 pub struct Coverage {
@@ -496,6 +506,15 @@ pub fn run_counting(
     module: &crate::luau::Luau,
     luau: &Path,
     coverage: bool,
+) -> Result<(Vec<Outcome>, Option<Coverage>), String> {
+    run_in(module, luau, coverage, None)
+}
+
+fn run_in(
+    module: &crate::luau::Luau,
+    luau: &Path,
+    coverage: bool,
+    stop: Option<&AtomicBool>,
 ) -> Result<(Vec<Outcome>, Option<Coverage>), String> {
     let dir = std::env::temp_dir().join(format!(
         "rivet-test-{}-{}",
@@ -511,7 +530,7 @@ pub fn run_counting(
     }
     let result = std::fs::write(&file, &module.text)
         .map_err(|e| e.to_string())
-        .and_then(|()| run_each(module, luau, &file, coverage.then_some(dir.as_path())));
+        .and_then(|()| run_each(module, luau, &file, coverage.then_some(dir.as_path()), stop));
     let _ = std::fs::remove_dir_all(&dir);
     let (outcomes, hits) = result?;
     Ok((outcomes, hits.map(|h| covered(module, &h))))
@@ -537,6 +556,7 @@ fn run_each(
     luau: &Path,
     file: &Path,
     counting: Option<&Path>,
+    stop: Option<&AtomicBool>,
 ) -> Result<(Vec<Outcome>, Option<HashMap<u32, u64>>), String> {
     // Run from the file's own folder, by its bare name, so Luau names it
     // the same on every system and finds the packages beside it: on Windows
@@ -571,6 +591,9 @@ fn run_each(
     let names: Vec<&str> = list.lines().collect();
     let mut outcomes = Vec::new();
     for (i, name) in names.iter().enumerate() {
+        if stop.is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed)) {
+            return Err("stopped".into());
+        }
         let out = go(&[(i + 1).to_string()], true)?;
         let (printed, result) = match out.rsplit_once("--rivet--\n") {
             Some((p, r)) => (p.to_string(), r.trim_end().to_string()),

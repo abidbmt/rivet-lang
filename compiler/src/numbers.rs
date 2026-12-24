@@ -181,9 +181,18 @@ fn open(p: &mut Program, file: &SourceFile) {
         }
     }
     roots.sort_by_key(|r| r.0.start);
+    // A struct made with fewer values than it has fields was given the rest
+    // from its own defaults: those are the defaults' numbers, found under
+    // the names they have there.
+    let mut filled = Vec::new();
     for (span, name, root) in roots {
         if own(file, span) {
-            o.collect(p, root, &name);
+            o.collect(p, root, &name, &mut filled);
+        }
+    }
+    for e in filled {
+        if let Some(&n) = o.by_place.get(&p.expr(e).span.start) {
+            p.exprs[e as usize].kind = TExprKind::Tuned(n, false);
         }
     }
     if o.found.is_empty() {
@@ -221,15 +230,22 @@ fn open(p: &mut Program, file: &SourceFile) {
 }
 
 impl Opening<'_> {
-    /// Opens every number under `e`, a value's outermost expression.
-    fn collect(&mut self, p: &mut Program, e: TExprId, name: &str) {
+    /// Opens every number written under `e`, a value's outermost expression,
+    /// and gives those a default filled in.
+    fn collect(&mut self, p: &mut Program, e: TExprId, name: &str, filled: &mut Vec<TExprId>) {
+        let all = p.expr(e).span;
         let mut inside = Vec::new();
         numbers_in(p, e, name, true, &mut inside);
         if inside.len() > MOST_IN_ONE {
             return;
         }
         for (e, name) in inside {
-            self.number(p, e, name);
+            let at = p.expr(e).span;
+            if all.start <= at.start && at.end <= all.end {
+                self.number(p, e, name);
+            } else {
+                filled.push(e);
+            }
         }
     }
 
