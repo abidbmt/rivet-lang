@@ -6,6 +6,7 @@
 -- of. Where a car is and how fast it goes is in studs, or in what its ground counts in.
 
 use rivet.act.{RATE}
+use rivet.engine.{Between, Engine, EngineNow, Joined, Sheet, live, pull_at, sheet_of, turn}
 
 -- A step is worked out in two halves, or a wheel at speed would jump over the bumps.
 let DT = 1 / RATE / 2
@@ -36,15 +37,13 @@ pub struct Axle {
     drives: bool = true
 }
 
--- The engine pulls hardest at `strong` turns a minute, and is at its most powerful at `fast`.
+-- What the engine turns the wheels through.
 pub struct Gearbox {
-    pull: number             -- newton metres
-    strong: number = 1600
-    power: number            -- watts
-    fast: number
+    engine: Engine
     gears: [number]          -- turns of the engine for one of the wheels, first gear first
+    joined: Joined = .Clutch
+    changes: number = 0.45   -- seconds from one gear to the next
     spare: number = 0.86     -- of the engine's work that reaches the ground
-    heft: number = 0.35      -- how hard the engine itself is to spin
 }
 
 pub enum Motor {
@@ -104,6 +103,10 @@ pub struct Pedals {
     steer: number = 0
 
     brake: bool = false
+
+    -- The gear that the driver's hand is in: 0 for none, and below 0 backwards. Then `gas` below 0 is the brake. With `nil`
+    -- the gearbox changes by itself, and `gas` below 0 also goes backwards.
+    gear: int? = nil
 }
 
 -- How a car goes
@@ -124,14 +127,17 @@ pub struct CarMotion {
     @sent(nearest: 1 / 2048)
     steer: number = 0
 
-    -- Below 0 is backwards. While it changes, the seconds left.
+    -- Below 0 is backwards, and 0 is none. While it changes, the seconds left.
     gear: int = 1
 
     @sent(nearest: 1 / 120)
     change: number = 0
 
-    @sent(nearest: 30)
+    @sent(nearest: 8)
     revs: number = 600
+
+    -- How its engine is, beside its turns: hot, dry, worn.
+    engine: EngineNow = EngineNow()
 
     -- How steep the way has been, 1 for straight up: the gearbox goes by it.
     @sent(nearest: 1 / 60)
@@ -320,6 +326,7 @@ pub fn drive[G: CarGround](
     tick: int = 0,
     push: Vector3 = Vector3.zero,
 ) {
+    let sheet = if let Geared(box) = chassis.motor { sheet_of(box.engine) } else { Sheet() }
     motion.stepped = tick
     motion.was_at = motion.at
     motion.was_speed = motion.speed
@@ -332,6 +339,7 @@ pub fn drive[G: CarGround](
 
     -- A car that stands looks round for what comes into it every fourth step.
     if rests(motion, pedals, others) and push == Vector3.zero and (tick % 4 != 0 or not moved(motion, chassis, ground, metre)) {
+        burn(motion, chassis, sheet)
         return
     }
 
@@ -345,12 +353,22 @@ pub fn drive[G: CarGround](
     -- A slow car asks what is around it once a step: until the next one its wheels stay on the same planes.
     let fine = motion.speed.Magnitude * DT > chassis.round / 4
     var feet = feet_of(motion, chassis, ground)
-    let hit = half(motion, chassis, pedals, ground, others, push, feet, true, true)
+    let hit = half(motion, chassis, sheet, pedals, ground, others, push, feet, true, true)
     feet = if fine { feet_of(motion, chassis, ground) } else { still_on(motion, chassis, feet) }
-    let _ = half(motion, chassis, pedals, ground, others, push, feet, fine or hit, false)
+    let _ = half(motion, chassis, sheet, pedals, ground, others, push, feet, fine or hit, false)
 
+    burn(motion, chassis, sheet)
     motion.at = motion.at.Rotation + motion.at.Position * metre
     motion.speed *= metre
+}
+
+-- What the engine lives on goes on also while the car stands.
+fn burn(motion: CarMotion, chassis: Chassis, sheet: Sheet) {
+    if let Geared(box) = chassis.motor {
+        if box.engine.lives_on != nil {
+            live(box.engine, sheet, motion.engine, motion.revs, motion.speed.Magnitude, DT * 2)
+        }
+    }
 }
 
 -- A car that has stood still for a moment stays so until something moves it: nothing of it is worked out, or sent.
@@ -391,7 +409,7 @@ fn moved[G: CarGround](motion: CarMotion, chassis: Chassis, ground: G, metre: nu
     hit
 }
 
-fn half[G: CarGround](motion: CarMotion, chassis: Chassis, pedals: Pedals, ground: G, others: [CarOther], push: Vector3, feet: [RivetWheel], looks: bool, first: bool) -> bool {
+fn half[G: CarGround](motion: CarMotion, chassis: Chassis, sheet: Sheet, pedals: Pedals, ground: G, others: [CarOther], push: Vector3, feet: [RivetWheel], looks: bool, first: bool) -> bool {
     let swings = swings_of(chassis, motion.at)
     let look = motion.at.LookVector
     let along = motion.speed.Dot(look)
@@ -408,12 +426,14 @@ fn half[G: CarGround](motion: CarMotion, chassis: Chassis, pedals: Pedals, groun
 
     steer(motion, chassis, math.clamp(pedals.steer, -1, 1), along, if holds > 0 { holds } else { 0.5 })
 
-    -- The pedal against the way it rolls is the brake, and a car that stands is held.
-    let (drives, drags, spins) = motor(chassis, motion, gas, along, rolls)
-    let against = gas * along < 0 and math.abs(along) > 0.3
+    -- The pedal against the way it rolls is the brake, and a car that stands is held. So is one that would roll back
+    -- before its engine pulls.
+    let (drives, drags) = motor(chassis, sheet, motion, pedals.gear, gas, along, rolls)
+    let against = if pedals.gear == nil { gas * along < 0 and math.abs(along) > 0.3 } else { gas < 0 }
     let stands = gas == 0 and math.abs(along) < 0.4
+    let slips = gas != 0 and along * math.sign(motion.gear) < -0.02
 
-    let brakes = if pedals.brake or stands or motion.change > 0 and math.abs(along) < 0.4 {
+    let brakes = if pedals.brake or stands or (motion.change > 0 or slips) and math.abs(along) < 0.4 {
         1
     } else if against {
         math.abs(gas)
@@ -426,11 +446,7 @@ fn half[G: CarGround](motion: CarMotion, chassis: Chassis, pedals: Pedals, groun
     let fast = motion.speed.Magnitude
     let air = motion.speed * (-0.6 * chassis.air * fast) - motion.at.UpVector * (chassis.press * fast * fast)
     let all = force + air + push + ground.slows(chassis, motion.at, motion.speed)
-    let gained = all / chassis.weight - Vector3(0, chassis.gravity, 0)
-
-    -- To gain speed the engine has to spin up too, unless the brakes hold the car against it.
-    let spins = if brakes > 0 { 0 } else { spins }
-    motion.speed += (gained - look * (gained.Dot(look) * spins / (chassis.weight + spins))) * DT
+    motion.speed += (all / chassis.weight - Vector3(0, chassis.gravity, 0)) * DT
     motion.spin += spun(swings, turn) * DT
 
     let found: [CarTouch] = []
@@ -718,39 +734,25 @@ fn levers(chassis: Chassis, motion: CarMotion) -> (bool, number) {
     }
 }
 
--- The engine and its gearbox, which changes by itself. Between them is a fluid flywheel: it slips, so the car creeps off
--- without a clutch and never stalls.
+-- The motor, and its gearbox when it changes by itself
 
-let IDLE = 600
-let SLIPS = 1100             -- turns the engine gains on the wheels with the pedal down, at a stand
-let LOW = 900                -- turns under which second gives way to first
-let CHANGES_IN = 0.45
-let STEEP = 0.18             -- what the way has to take for first gear, as a share of the weight
+let CREEPS = 1.2             -- times its idle: turned slower with the pedal up, it is let go
+let LOW = 1.5                -- times its idle, under which second gives way to first
+let STEEP = 0.18             -- what the way has to take for a crawling first gear, as a share of the weight
+let CRAWLS = 4               -- metres a second: a first gear that goes no faster is for hills alone
 
--- What the wheels push with, forwards, and how much the engine holds them back, in newtons; and how many kilograms its
--- own spinning is worth, which a low gear makes many. `soft` is what the ground takes to roll on, as a share of the
--- weight.
-fn motor(chassis: Chassis, motion: CarMotion, pedal: number, speed: number, soft: number) -> (number, number, number) {
+-- What the wheels push with, forwards, and how much the motor holds them back, in newtons. `hand` is the gear that the
+-- driver chose, and `soft` what the ground takes to roll on, as a share of the weight.
+fn motor(chassis: Chassis, sheet: Sheet, motion: CarMotion, hand: int?, pedal: number, speed: number, soft: number) -> (number, number) {
     match chassis.motor {
         Straight(pull, power) => {
             motion.gear = if speed < -0.3 or pedal < 0 and speed < 0.3 { -1 } else { 1 }
             motion.revs = math.min(math.abs(speed), 9999)
             let most = math.min(pull, power / math.max(math.abs(speed), 0.1))
-            (pedal * most * if pedal < 0 { 0.5 } else { 1 }, if pedal == 0 { pull * 0.06 } else { 0 }, 0)
+            (pedal * most * if pedal < 0 { 0.5 } else { 1 }, if pedal == 0 { pull * 0.06 } else { 0 })
         }
-        Geared(box) => engine(chassis, box, motion, pedal, speed, soft)
+        Geared(box) => (geared(chassis, box, sheet, motion, hand, pedal, speed, soft), 0)
     }
-}
-
--- What the engine turns with, in newton metres, at so many turns a minute.
-fn turning(box: Gearbox, revs: number) -> number {
-    let most = box.power / (box.fast * math.pi / 30)
-    let late = math.max(revs - box.strong, 0) / (box.fast - box.strong)
-    let early = math.max(box.strong - revs, 0) / box.strong
-
-    -- Past its best it falls away, and nothing is left a tenth beyond.
-    let over = math.clamp((revs / box.fast - 1) * 10, 0, 1)
-    (box.pull - (box.pull - most) * late * late - box.pull * 0.5 * early * early) * (1 - over)
 }
 
 fn turns_at(chassis: Chassis, box: Gearbox, gear: int, speed: number) -> number {
@@ -758,65 +760,92 @@ fn turns_at(chassis: Chassis, box: Gearbox, gear: int, speed: number) -> number 
 }
 
 -- What the wheels push with in a gear, in newtons, once the car isn't gaining speed.
-fn pushes(chassis: Chassis, box: Gearbox, gear: int, speed: number) -> number {
-    turning(box, math.max(turns_at(chassis, box, gear, speed), box.strong)) * box.gears[gear] * box.spare / chassis.round
+fn pushes(chassis: Chassis, box: Gearbox, sheet: Sheet, gear: int, speed: number) -> number {
+    pull_at(box.engine, math.max(turns_at(chassis, box, gear, speed), sheet.strong)) * box.gears[gear] * box.spare / chassis.round
 }
 
-fn engine(chassis: Chassis, box: Gearbox, motion: CarMotion, pedal: number, speed: number, soft: number) -> (number, number, number) {
+fn geared(chassis: Chassis, box: Gearbox, sheet: Sheet, motion: CarMotion, hand: int?, pedal: number, speed: number, soft: number) -> number {
     let way = math.sign(motion.gear)
-    let pedal = pedal * way
-    let pressed = math.clamp(pedal, 0, 1)
-    let turns = turns_at(chassis, box, motion.gear, speed)
-    let to = math.max(turns, IDLE + pressed * SLIPS)
-
-    -- It takes the engine a moment to gain turns, and to lose them.
-    motion.revs += math.clamp(to - motion.revs, -4500 * DT, 6000 * DT)
-    let steep = if math.abs(speed) > 1 { motion.speed.Unit.Y } else { motion.at.LookVector.Y * way }
+    let steep = if math.abs(speed) > 1 { motion.speed.Unit.Y } else { motion.at.LookVector.Y * if way < 0 { -1 } else { 1 } }
     motion.climb = math.lerp(motion.climb, steep, math.min(DT / 0.6, 1))
+    let pressed = math.clamp(if hand == nil { pedal * way } else { pedal }, 0, 1)
 
     if motion.change > 0 {
         motion.change = math.max(motion.change - DT, 0)
-        return (0, 0, 0)
+    } else if let gear = hand {
+        let gear = math.clamp(gear, -box.gears.len(), box.gears.len())
+
+        if gear != motion.gear {
+            shift(motion, box, gear)
+        }
+    } else if motion.gear == 0 or pedal * way < -0.05 and math.abs(speed) < 0.6 {
+        shift(motion, box, if pedal < 0 { -starting(chassis, box, sheet) } else { starting(chassis, box, sheet) })
+    } else {
+        change_gear(chassis, box, sheet, motion, pressed, speed, turns_at(chassis, box, motion.gear, speed), motion.climb + soft)
     }
 
-    if pedal < -0.05 and math.abs(speed) < 0.6 {
-        shift(motion, if way > 0 { -2 } else { 2 })
-        return (0, 0, 0)
+    let engine = box.engine
+
+    if motion.gear == 0 {
+        let (revs, _) = turn(engine, sheet, motion.engine, motion.revs, pressed, .Neutral, DT)
+        motion.revs = revs
+        return 0
     }
 
-    change_gear(chassis, box, motion, pressed, speed, turns, motion.climb + soft)
+    let way = math.sign(motion.gear)
     let ratio = box.gears[math.abs(motion.gear)] / chassis.round
-    let push = pressed * turning(box, math.max(turns, motion.revs)) * ratio * box.spare
-    let holds = (1 - pressed) * box.pull * 0.22 * math.min(turns / box.fast, 1.2) * ratio
-    (push * way, holds, box.heft * ratio * ratio)
+    let wheels = speed * way * ratio
+
+    let between: Between = if motion.change > 0 {
+        .Changes(wheels)
+    } else if hand == nil and pressed == 0 and wheels < engine.idle * CREEPS * math.pi / 30 {
+        .Neutral
+    } else {
+        .Joined(box.joined, wheels, gains: ratio * ratio * box.spare / chassis.weight, foot: hand == nil or math.abs(motion.gear) <= 2)
+    }
+
+    let (revs, gives) = turn(engine, sheet, motion.engine, motion.revs, pressed, between, DT)
+    motion.revs = revs
+    gives * ratio * box.spare * way
 }
 
-fn shift(motion: CarMotion, gear: int) {
+-- The gear it starts in.
+fn starting(chassis: Chassis, box: Gearbox, sheet: Sheet) -> int {
+    if crawls(chassis, box, sheet) { 2 } else { 1 }
+}
+
+fn crawls(chassis: Chassis, box: Gearbox, sheet: Sheet) -> bool {
+    turns_at(chassis, box, 1, CRAWLS) > sheet.most and box.gears.len() > 1
+}
+
+fn shift(motion: CarMotion, box: Gearbox, gear: int) {
     motion.gear = gear
-    motion.change = CHANGES_IN
+    motion.change = box.changes
 }
 
-fn change_gear(chassis: Chassis, box: Gearbox, motion: CarMotion, pressed: number, speed: number, turns: number, takes: number) {
+fn change_gear(chassis: Chassis, box: Gearbox, sheet: Sheet, motion: CarMotion, pressed: number, speed: number, turns: number, takes: number) {
     let gear = math.abs(motion.gear)
     let way = math.sign(motion.gear)
+    let fast = sheet.fast
+    let low = box.engine.idle * LOW
     let most = if way > 0 { box.gears.len() } else { math.min(3, box.gears.len()) }
-    let down_at = math.lerp(0.28, 0.46, pressed) * box.fast
-    let up_at = math.lerp(0.5, 0.94, pressed) * box.fast
+    let down_at = math.lerp(0.28, 0.46, pressed) * fast
+    let up_at = math.lerp(0.5, 0.94, pressed) * fast
 
     if gear < most and turns > up_at {
         -- Only if the next gear still pulls after what the change costs, or it would be back at once.
-        let after = math.max(math.abs(speed) - math.max(takes + 0.02, 0) * chassis.gravity * CHANGES_IN, 0)
-        let pulls = pushes(chassis, box, gear + 1, after) * math.max(pressed, 0.3)
+        let after = math.max(math.abs(speed) - math.max(takes + 0.02, 0) * chassis.gravity * box.changes, 0)
+        let pulls = pushes(chassis, box, sheet, gear + 1, after) * math.max(pressed, 0.3)
 
-        if turns_at(chassis, box, gear + 1, after) > (if gear == 1 { LOW } else { down_at }) and pulls > chassis.weight * chassis.gravity * (takes + 0.01) {
-            shift(motion, (gear + 1) * way)
+        if turns_at(chassis, box, gear + 1, after) > (if gear == 1 and crawls(chassis, box, sheet) { low } else { down_at }) and pulls > chassis.weight * chassis.gravity * (takes + 0.01) {
+            shift(motion, box, (gear + 1) * way)
         }
 
         return
     }
 
-    if gear > 2 and turns < down_at or gear == 2 and turns < LOW and pressed > 0.5 and takes > STEEP {
-        shift(motion, (gear - 1) * way)
+    if gear > 1 and turns < down_at and (gear > 2 or not crawls(chassis, box, sheet) or turns < low and pressed > 0.5 and takes > STEEP) {
+        shift(motion, box, (gear - 1) * way)
     }
 }
 

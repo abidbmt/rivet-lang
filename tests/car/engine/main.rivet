@@ -1,0 +1,317 @@
+use rivet.act.{RATE}
+use rivet.car.{CarMotion, Chassis, Land, Pedals, drive}
+use rivet.engine.{Engine, shaking}
+use garage.{ARMY_TRUCK, DAIMLER, GTI}
+
+-- An engine against its own papers, and what it does when it is treated badly. Speeds are in km/h, and turns in a minute.
+
+let METRE = 1 / 0.28
+
+-- A road that rises so many metres for each metre ahead. What stands on it is moved back before it reaches its end.
+struct Road {
+    land: Land
+    slope: CFrame
+
+    fn of(rises: number, material: Enum.Material = .Asphalt) -> Road {
+        workspace.FindFirstChild("Road")?.Destroy()
+        let folder = Folder(Name: "Road", Parent: workspace)
+        let slope = CFrame.Angles(math.atan(rises), 0, 0)
+        let _ = Part(Anchored: true, Size: Vector3(400, 4, 24000), CFrame: slope * CFrame(0, -2, 0), Material: material, Parent: folder)
+        Road(land: Land.of([folder]), slope: slope)
+    }
+
+    fn stand(self, chassis: Chassis, fast: number = 0, gear: int = 1) -> CarMotion {
+        let car = CarMotion(at: self.slope * CFrame(chassis.middle * METRE))
+        self.go(chassis, car, Pedals(), 2)
+        car.speed = self.slope.LookVector * (fast / 3.6 * METRE)
+        car.gear = gear
+        car
+    }
+
+    fn go(self, chassis: Chassis, car: CarMotion, pedals: Pedals, seconds: number, each: fn(number) -> bool = |_| true) {
+        for i in 1..math.round(seconds * RATE) {
+            drive(car, chassis, pedals, self.land)
+            let along: number = self.slope.PointToObjectSpace(car.at.Position).Z
+
+            if math.abs(along) > 8000 {
+                car.at += self.slope.LookVector * along
+            }
+
+            if not each(i / RATE) {
+                return
+            }
+        }
+    }
+}
+
+fn engine_of(chassis: Chassis) -> Engine {
+    if let Geared(box) = chassis.motor { box.engine } else { error("no engine") }
+}
+
+fn kmh(car: CarMotion) -> number {
+    car.speed.Magnitude / METRE * 3.6
+}
+
+fn tidy(value: number, places: int = 1) -> string {
+    string.format("%.{places}f", value)
+}
+
+-- How soon it has gone so fast, with the pedal down.
+fn soon(road: Road, chassis: Chassis, fast: number) -> number {
+    let car = road.stand(chassis)
+    var took = 0.0
+
+    road.go(chassis, car, Pedals(gas: 1), 90, |time| {
+        took = time
+        kmh(car) < fast
+    })
+
+    took
+}
+
+fn fastest(road: Road, chassis: Chassis, from: number, gear: int) -> CarMotion {
+    let car = road.stand(chassis, from, gear)
+    road.go(chassis, car, Pedals(gas: 1), 60)
+    car
+}
+
+test("the Daimler: 80 km/h, and 1 in 2 in first gear") {
+    let car = fastest(Road.of(0), DAIMLER, 70, 5)
+    print("{tidy(kmh(car))} km/h in gear {car.gear} at {tidy(car.revs, 0)} turns")
+    expect(math.abs(kmh(car) - 80) < 3)
+    let hill = Road.of(0.5, .Concrete)
+    let climber = hill.stand(DAIMLER)
+    hill.go(DAIMLER, climber, Pedals(gas: 1), 20)
+    print("up 1 in 2: {tidy(kmh(climber))} km/h in gear {climber.gear} at {tidy(climber.revs, 0)} turns")
+    expect(climber.gear == 1 and climber.speed.Y > 0 and kmh(climber) > 3)
+}
+
+test("the army's truck: 94 km/h, and 60 in 100") {
+    let car = fastest(Road.of(0), ARMY_TRUCK, 80, 7)
+    print("{tidy(kmh(car))} km/h in gear {car.gear} at {tidy(car.revs, 0)} turns")
+    expect(math.abs(kmh(car) - 94) < 5)
+    let hill = Road.of(0.6, .Concrete)
+    let climber = hill.stand(ARMY_TRUCK)
+    hill.go(ARMY_TRUCK, climber, Pedals(gas: 1), 20)
+    print("up 60 in 100: {tidy(kmh(climber))} km/h in gear {climber.gear} at {tidy(climber.revs, 0)} turns")
+    expect(climber.gear == 1 and climber.speed.Y > 0 and kmh(climber) > 2)
+}
+
+test("the GTI: 100 km/h in 6.4 s, and 250 km/h") {
+    let flat = Road.of(0)
+    let took = soon(flat, GTI, 100)
+    let car = fastest(flat, GTI, 230, 6)
+    print("100 km/h in {tidy(took, 2)} s, {tidy(kmh(car))} km/h in gear {car.gear} at {tidy(car.revs, 0)} turns")
+    expect(math.abs(took - 6.4) < 0.5)
+    expect(math.abs(kmh(car) - 250) < 8)
+}
+
+test("a turbo comes late") {
+    let flat = Road.of(0)
+    let took: [number] = []
+
+    for boost in [0, 1] {
+        let car = flat.stand(GTI, 40, 3)
+        car.revs = 1870
+        car.engine.boost = boost
+        flat.go(GTI, car, Pedals(gas: 1, gear: 3), 1)
+        took.push(kmh(car) - 40)
+    }
+
+    print("in third from 40 km/h, in a second: {tidy(took[1])} km/h more, and {tidy(took[2])} had the turbo been turning")
+    expect(took[1] < took[2] * 0.85)
+}
+
+test("with W alone nothing stalls, races or is hurt") {
+    for (name, chassis) in [("Daimler", DAIMLER), ("army truck", ARMY_TRUCK), ("GTI", GTI)] {
+        let road = Road.of(0.08)
+        let car = road.stand(chassis)
+        let engine = engine_of(chassis)
+        let random = Random.new(7)
+        var least = 9999.0
+        var most = 0.0
+
+        for _ in 1..60 {
+            let gas = [-1, 0, 0.1, 0.4, 1, 1][random.NextInteger(1, 6)]
+
+            road.go(chassis, car, Pedals(gas: gas), random.NextNumber(0.1, 3), |_| {
+                least = math.min(least, car.revs)
+                most = math.max(most, car.revs)
+                car.engine.runs()
+            })
+
+            expect(car.engine.runs())
+        }
+
+        print("{name}: {tidy(least, 0)} to {tidy(most, 0)} turns, {tidy(car.engine.heat, 0)}°, worn {tidy(car.engine.wear * 100)}%")
+        expect(least > engine.idle * 0.7 and car.engine.wear < 0.01)
+    }
+}
+
+test("by hand: too high a gear stalls it, and the pedal starts it again") {
+    let flat = Road.of(0)
+    let car = flat.stand(GTI, 0, 5)
+    var stalled = 0.0
+
+    flat.go(GTI, car, Pedals(gas: 0.6, gear: 5), 4, |time| {
+        stalled = time
+        car.engine.runs()
+    })
+
+    print("fifth at a stand: off after {tidy(stalled)} s")
+    expect(stalled < 1)
+    flat.go(GTI, car, Pedals(gas: 0.6, gear: 1), 4)
+    print("first, and the pedal: {tidy(kmh(car))} km/h")
+    expect(car.engine.runs() and kmh(car) > 15)
+
+    -- Oil between them lets it labour instead.
+    let heavy = flat.stand(DAIMLER, 0, 5)
+    flat.go(DAIMLER, heavy, Pedals(gas: 1, gear: 5), 4)
+    let knocks = heavy.engine.knocks(engine_of(DAIMLER), heavy.revs)
+    print("the Daimler in fifth: {tidy(kmh(heavy))} km/h after 4 s, {tidy(heavy.revs, 0)} turns, knocks {tidy(knocks, 2)}")
+    expect(heavy.engine.runs() and kmh(heavy) < 12)
+}
+
+test("by hand: a low gear holds it, none lets it roll, S brakes, and below 0 is backwards") {
+    let down = Road.of(-0.12)
+    let after = [0, 5, 2].map(|gear| {
+        let car = down.stand(DAIMLER, 25, gear)
+        down.go(DAIMLER, car, Pedals(gear: gear), 8)
+        (kmh(car), car.revs)
+    })
+
+    for (i, name) in ["none", "fifth", "second"].enumerate() {
+        let (fast, revs) = after[i]
+        print("down 12 in 100 from 25 km/h, in {name}: {tidy(fast)} km/h, {tidy(revs, 0)} turns")
+    }
+
+    let (none, _) = after[1]
+    let (fifth, _) = after[2]
+    let (second, _) = after[3]
+    expect(none > fifth and fifth > second + 10)
+
+    let flat = Road.of(0)
+    let car = flat.stand(GTI, 50, 3)
+    flat.go(GTI, car, Pedals(gas: -1, gear: 3), 3)
+    expect(kmh(car) < 1)
+    flat.go(GTI, car, Pedals(gas: 1, gear: -1), 3)
+    let back: Vector3 = car.at.VectorToObjectSpace(car.speed)
+    print("in reverse: {tidy(back.Z / METRE * 3.6)} km/h")
+    expect(back.Z / METRE * 3.6 > 15)
+}
+
+test("long in first gear uphill makes it hot, and the wind cools it") {
+    let hill = Road.of(0.3)
+    let car = hill.stand(DAIMLER)
+    hill.go(DAIMLER, car, Pedals(gas: 1), 180)
+    let hot = car.engine.heat
+    print("three minutes up 30 in 100: {tidy(hot, 0)}°, in gear {car.gear}")
+    expect(hot > 95 and car.gear == 1)
+
+    let flat = Road.of(0)
+    let cooler = flat.stand(DAIMLER, 60, 5)
+    cooler.engine.heat = hot
+    flat.go(DAIMLER, cooler, Pedals(gas: 0.6), 90)
+    print("then 90 s on the flat: {tidy(cooler.engine.heat, 0)}°")
+    expect(cooler.engine.heat < 90)
+
+    let stands = flat.stand(DAIMLER)
+    flat.go(DAIMLER, stands, Pedals(), 600)
+    print("ten minutes at a stand: {tidy(stands.engine.heat, 0)}°")
+    expect(stands.engine.heat > 60 and stands.engine.heat < 95)
+}
+
+struct Hurt {
+    name: string
+    water: number = 0
+    oil: number = 0
+    fuel: number = 0
+    seizes: bool
+    least: number
+    most: number
+}
+
+test("holed, it has minutes") {
+    for hurt in [
+        Hurt(name: "its radiator", water: 20, seizes: true, least: 120, most: 400),
+        Hurt(name: "its oil", oil: 9, seizes: true, least: 60, most: 200),
+        Hurt(name: "its tank", fuel: 60, seizes: false, least: 90, most: 130),
+    ] {
+        let flat = Road.of(0.04, .Grass)
+        let car = flat.stand(DAIMLER, 25, 3)
+        let engine = engine_of(DAIMLER)
+        car.engine.water_leak = hurt.water
+        car.engine.oil_leak = hurt.oil
+        car.engine.fuel_leak = hurt.fuel
+        var warned: number? = nil
+        var ended: number? = nil
+
+        flat.go(DAIMLER, car, Pedals(gas: 1), 600, |time| {
+            if warned == nil and car.engine.warns(engine) {
+                warned = time
+            }
+
+            if not car.engine.runs() {
+                ended = time
+            }
+
+            car.engine.runs()
+        })
+
+        let after = ended ?? 600
+        print("{hurt.name}: the lamp after {tidy(warned ?? 0, 0)} s, {car.engine.state} after {tidy(after, 0)} s, {tidy(car.engine.heat, 0)}°")
+        expect((car.engine.state == .Seized) == hurt.seizes)
+        expect(after > hurt.least and after < hurt.most and (warned ?? 600) < after - 15)
+
+        -- Nothing starts it again.
+        flat.go(DAIMLER, car, Pedals(gas: 1), 20)
+        expect(not car.engine.runs())
+    }
+}
+
+test("a cylinder less, and what one feels of it") {
+    let engine = engine_of(DAIMLER)
+    let car = Road.of(0).stand(DAIMLER)
+    let shakes = |car: CarMotion| {
+        var most = 0.0
+
+        for i in 1..200 {
+            most = math.max(most, math.abs(shaking(engine, car.engine, car.revs, i / 60).UpVector.X))
+        }
+
+        math.deg(most)
+    }
+
+    let whole = shakes(car)
+    car.engine.lost = 2
+    let rough = shakes(car)
+    print("at idle it rocks by {tidy(whole, 2)}°, and by {tidy(rough, 2)}° without two cylinders; misses {tidy(car.engine.misses(engine), 2)}")
+    expect(rough > whole * 2)
+}
+
+-- As a player's machine has it that has only just heard of the car: what is never sent is as new, the rest as fine as it is
+-- sent.
+fn told_of(car: CarMotion) -> CarMotion {
+    let told = car.copy()
+    told.bent = []
+    told.engine = car.engine.copy()
+    told.engine.pedal = 0
+    told.engine.boost = 0
+    told.engine.load = 0
+    told.revs = math.round(car.revs / 8) * 8
+    told
+}
+
+test("another machine that hears of it has the same car a second later") {
+    for (name, chassis) in [("Daimler", DAIMLER), ("army truck", ARMY_TRUCK), ("GTI", GTI)] {
+        let flat = Road.of(0)
+        let car = flat.stand(chassis, 30, 2)
+        flat.go(chassis, car, Pedals(gas: 1), 1.5)
+        let seen = told_of(car)
+        flat.go(chassis, car, Pedals(gas: 1), 0.25)
+        flat.go(chassis, seen, Pedals(gas: 1), 0.25)
+        let off = (car.at.Position - seen.at.Position).Magnitude / METRE
+        print("{name}: {tidy(off * 100)} cm off after a quarter of a second, {tidy(math.abs(car.revs - seen.revs), 0)} turns")
+        expect(off < 0.1)
+    }
+}

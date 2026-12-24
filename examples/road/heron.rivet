@@ -1,4 +1,5 @@
 use rivet.car.{Axle, Chassis, Gearbox}
+use rivet.engine.{Engine}
 use rounds.{EXPLOSIVE, SOLID}
 use vehicle.{Body, Part, Place, Plate, Turret, Vehicle}
 
@@ -19,7 +20,11 @@ pub let HERON = Vehicle(
         round: 0.52,
         travel: 0.41,
         sinks: 0.25,
-        motor: .Geared(Gearbox(pull: 245, power: 71000, fast: 3600, gears: [88, 49.5, 27.9, 15.7, 8.83])),
+        motor: .Geared(Gearbox(
+        engine: Engine(curve: [(800, 214), (1200, 237), (1600, 245), (2600, 231), (3600, 188)]),
+        gears: [88, 49.5, 27.9, 15.7, 8.83],
+        joined: .Fluid(stalls: 1400),
+    )),
         turning: .Wheels(most: 26, fast: 38),
         brakes: 0.62,
         air: 3.7,
