@@ -1,0 +1,132 @@
+use vehicle.{Body, Job, Part, Plate, Vehicle, facing, point}
+
+-- The corners of a body, and what is wrong with a vehicle's table.
+
+let FAR = 50
+let CLOSE = 0.001
+
+-- A part may stick out this far, since real ones are no boxes.
+let LOOSE = 0.05
+
+-- One corner, and how many plates of the table meet there: a wall far away stands for a plate that is missing.
+pub struct Corner {
+    at: Vector3
+    open: bool
+    plates: [string]
+}
+
+pub fn corners(body: Body) -> [Corner] {
+    let walls = body.plates.copy()
+
+    for faces in [0, 90, 180, 270] {
+        walls.push(Plate(name: "", faces: faces, out: FAR, high: 0, thick: 0))
+    }
+
+    walls.push(Plate(name: "", leans: 90, high: FAR, thick: 0))
+    walls.push(Plate(name: "", leans: -90, high: -FAR, thick: 0))
+    let found: [Corner] = []
+
+    for (i, first) in walls.enumerate() {
+        for (j, second) in walls.enumerate() {
+            for (k, third) in walls.enumerate() {
+                if i < j and j < k {
+                    let at = meet(first, second, third) ?? continue
+
+                    if walls.find(|wall| facing(wall).Dot(at - point(wall)) > CLOSE) == nil {
+                        let names = [first.name, second.name, third.name]
+                        found.push(Corner(at: at, open: names.contains(""), plates: names))
+                    }
+                }
+            }
+        }
+    }
+
+    found
+}
+
+-- Where three plates meet, unless two of them lie along each other.
+fn meet(a: Plate, b: Plate, c: Plate) -> Vector3? {
+    let (u, v, w) = (facing(a), facing(b), facing(c))
+    let across = v.Cross(w)
+    let size = u.Dot(across)
+
+    if math.abs(size) < 1e-6 {
+        return nil
+    }
+
+    (across * u.Dot(point(a)) + w.Cross(u) * v.Dot(point(b)) + u.Cross(v) * w.Dot(point(c))) / size
+}
+
+-- How far inside a body a place is, in metres; below 0 it is outside.
+fn deep(body: Body, at: Vector3) -> number {
+    var least = math.huge
+
+    for plate in body.plates {
+        least = math.min(least, facing(plate).Dot(point(plate) - at))
+    }
+
+    least
+}
+
+fn elsewhere(vehicle: Vehicle, own: Body, at: Vector3) -> bool {
+    vehicle.bodies.find(|body| body.name != own.name and deep(body, at) > CLOSE) != nil
+}
+
+fn sticks_out(vehicle: Vehicle, part: Part) -> bool {
+    for x in [-0.5, 0.5] {
+        for y in [-0.5, 0.5] {
+            for z in [-0.5, 0.5] {
+                let corner = part.at + part.size * Vector3(x, y, z)
+
+                if vehicle.bodies.find(|body| deep(body, corner) > -LOOSE) == nil {
+                    return true
+                }
+            }
+        }
+    }
+
+    false
+}
+
+-- What to put right in a vehicle's table, a line each.
+pub fn mistakes(vehicle: Vehicle) -> [string] {
+    let wrong: [string] = []
+
+    for body in vehicle.bodies {
+        let found = corners(body)
+
+        if found.find(|corner| corner.open) != nil {
+            wrong.push("The {body.name} is open: a plate is missing on one side.")
+        }
+
+        for plate in body.plates {
+            let own = found.filter(|corner| corner.plates.contains(plate.name))
+
+            if own.len() < 3 {
+                wrong.push("The {body.name}'s {plate.name} lies outside its other plates, so nothing can hit it: check its out and high.")
+            } else if own.find(|corner| not elsewhere(vehicle, body, corner.at)) == nil {
+                wrong.push("The {body.name}'s {plate.name} lies inside another body, so it isn't there: check its out, or move the body.")
+            }
+        }
+    }
+
+    for part in vehicle.parts {
+        let held = vehicle.bodies.find(|body| deep(body, part.at) > 0) != nil
+
+        if part.outside and held {
+            wrong.push("The {part.name} says it is outside, and its middle is inside.")
+        } else if not part.outside and not held {
+            wrong.push("The {part.name} is not inside any body: move it, or say outside: true.")
+        } else if not part.outside and sticks_out(vehicle, part) {
+            wrong.push("The {part.name} sticks out through a plate: move it, or make it smaller.")
+        }
+    }
+
+    for job in [Job.Driver, Job.Engine] {
+        if vehicle.parts.find(|part| part.job == job) == nil {
+            wrong.push("Nobody has the job {job}, so the vehicle always drives.")
+        }
+    }
+
+    wrong
+}

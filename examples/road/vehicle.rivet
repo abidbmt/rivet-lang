@@ -1,0 +1,129 @@
+-- What a person writes of a vehicle: bodies made of flat plates, and the parts inside. Metres, on level ground: X to
+-- the right, Y up, and ahead is -Z.
+
+pub enum Stuff {
+    Rolled
+    Cast
+
+    -- Glass cloth in resin, as between the steel plates of a layered nose.
+    Glass
+}
+
+pub struct Layer {
+    -- Millimetres of air in front of it. With none, it lies on the layer before.
+    gap: number = 0
+    thick: number
+    made: Stuff = .Rolled
+}
+
+pub struct Plate {
+    name: string
+
+    -- The way it looks, in degrees: 0 ahead, 90 right, 180 back, 270 left.
+    faces: number = 0
+
+    -- How far it leans back from upright, in degrees: 90 is a roof, -90 a floor.
+    leans: number = 0
+
+    -- A point on it: metres from the vehicle's middle the way it faces, and metres above the ground. For a plate on the far
+    -- side of the middle, `out` is negative: a cab's back wall that stands ahead of the middle.
+    out: number = 0
+    high: number
+
+    -- Millimetres.
+    thick: number
+    made: Stuff = .Rolled
+    behind: [Layer] = []
+}
+
+-- The room that its plates close in. Bodies that overlap are one room, and a plate inside another body isn't there.
+pub struct Body {
+    name: string
+    turns: bool = false
+    plates: [Plate]
+}
+
+pub enum Job {
+    Driver
+    Gunner
+    Loader
+    Commander
+    Rider
+    Engine
+    Gearbox
+    Fuel
+    Ammunition
+    Gun
+    TurretRing
+    Radio
+    Wheel
+}
+
+-- A box: its middle and its size.
+pub struct Part {
+    name: string
+    job: Job
+    at: Vector3
+    size: Vector3
+    turns: bool = false
+    outside: bool = false
+}
+
+-- A wheel: where its middle hangs when nothing holds it up.
+pub struct Wheel {
+    at: Vector3
+    steers: bool = false
+}
+
+-- What makes it drive as it does. Kilograms, metres, newton metres and watts.
+pub struct Chassis {
+    weight: number
+
+    -- The middle of its weight, and the size of the box that turns as hard as it does.
+    middle: Vector3
+    heavy: Vector3
+    wheels: [Wheel]
+    round: number          -- of a wheel, from its middle to the ground
+    travel: number         -- of a wheel, up and down
+    sinks: number          -- how far the springs give under its own weight
+    damped: number = 0.3   -- of what lets it swing no more
+
+    -- The engine pulls hardest at `strong` turns a minute, and is at its most powerful at `fast`.
+    pull: number
+    strong: number = 1600
+    power: number
+    fast: number
+    gears: [number]        -- turns of the engine for one of the wheels, first gear first
+    spare: number = 0.86   -- of the engine's work that reaches the ground
+    heft: number = 0.35    -- how hard the engine itself is to spin
+
+    brakes: number         -- the most they hold, as a share of its weight
+    air: number            -- what the air holds: its front in square metres, by how blunt it is
+    turns: number          -- degrees, the front wheels at most
+    steered: number = 38   -- degrees a second
+}
+
+pub struct Vehicle {
+    name: string
+    chassis: Chassis
+
+    -- What runs into things: a box, by its middle and its size.
+    hull_at: Vector3
+    hull: Vector3
+
+    -- What the turret turns round.
+    pivot: Vector3 = Vector3.zero
+    bodies: [Body]
+    parts: [Part]
+}
+
+pub fn facing(plate: Plate) -> Vector3 {
+    let round = math.rad(plate.faces)
+    let back = math.rad(plate.leans)
+    Vector3(math.sin(round) * math.cos(back), math.sin(back), -math.cos(round) * math.cos(back))
+}
+
+pub fn point(plate: Plate) -> Vector3 {
+    let round = math.rad(plate.faces)
+    Vector3(math.sin(round) * plate.out, plate.high, -math.cos(round) * plate.out)
+}
