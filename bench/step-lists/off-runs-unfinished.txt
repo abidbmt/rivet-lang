@@ -1,0 +1,173 @@
+flag false, -O2, run 1: 1.2893 us a step, made 10
+flag false, -O2, run 1: 0.4496 us a step, kept 10
+flag false, -O2, run 1: 0.4002 us a step, capped 10
+flag false, -O2, run 1: 5.7485 us a step, made 100
+flag false, -O2, run 1: 2.9079 us a step, kept 100
+flag false, -O2, run 1: 4.8667 us a step, capped 100
+flag false, -O2, run 1: 59.1678 us a step, made 1000
+flag false, -O2, run 1: 26.0949 us a step, kept 1000
+flag false, -O2, run 1: 38.6610 us a step, capped 1000
+flag false, -O2, run 1: 1.1248 us a step, made 10 after 1000
+flag false, -O2, run 1: 0.9930 us a step, kept 10 after 1000
+flag false, -O2, run 1: 0.3370 us a step, capped 10 after 1000
+flag false, -O2, run 2: 0.7904 us a step, made 10
+flag false, -O2, run 2: 0.3240 us a step, kept 10
+flag false, -O2, run 2: 0.3324 us a step, capped 10
+flag false, -O2, run 2: 5.8952 us a step, made 100
+flag false, -O2, run 2: 2.6862 us a step, kept 100
+flag false, -O2, run 2: 2.9548 us a step, capped 100
+flag false, -O2, run 2: 38.3402 us a step, made 1000
+flag false, -O2, run 2: 27.4183 us a step, kept 1000
+flag false, -O2, run 2: 38.5325 us a step, capped 1000
+flag false, -O2, run 2: 0.8571 us a step, made 10 after 1000
+flag false, -O2, run 2: 1.0301 us a step, kept 10 after 1000
+flag false, -O2, run 2: 0.3407 us a step, capped 10 after 1000
+flag false, -O2, run 3: 1.4295 us a step, made 10
+flag false, -O2, run 3: 0.6297 us a step, kept 10
+flag false, -O2, run 3: 0.7204 us a step, capped 10
+flag false, -O2, run 3: 4.5279 us a step, made 100
+flag false, -O2, run 3: 3.6109 us a step, kept 100
+flag false, -O2, run 3: 3.9177 us a step, capped 100
+flag false, -O2, run 3: 34.7504 us a step, made 1000
+flag false, -O2, run 3: 26.0556 us a step, kept 1000
+flag false, -O2, run 3: 39.8914 us a step, capped 1000
+flag false, -O2, run 3: 0.7976 us a step, made 10 after 1000
+flag false, -O2, run 3: 1.0277 us a step, kept 10 after 1000
+flag false, -O2, run 3: 0.3308 us a step, capped 10 after 1000
+flag false, -O2, run 4: 1.4320 us a step, made 10
+flag false, -O2, run 4: 0.3241 us a step, kept 10
+flag false, -O2, run 4: 0.9235 us a step, capped 10
+flag false, -O2, run 4: 4.9022 us a step, made 100
+flag false, -O2, run 4: 5.0989 us a step, kept 100
+flag false, -O2, run 4: 2.9279 us a step, capped 100
+flag false, -O2, run 4: 39.5122 us a step, made 1000
+flag false, -O2, run 4: 27.1652 us a step, kept 1000
+flag false, -O2, run 4: 36.2713 us a step, capped 1000
+flag false, -O2, run 4: 0.8524 us a step, made 10 after 1000
+flag false, -O2, run 4: 1.0473 us a step, kept 10 after 1000
+flag false, -O2, run 4: 0.4259 us a step, capped 10 after 1000
+flag false, -O2, run 5: 0.7390 us a step, made 10
+flag false, -O2, run 5: 0.3450 us a step, kept 10
+flag false, -O2, run 5: 0.5598 us a step, capped 10
+flag false, -O2, run 5: 7.1508 us a step, made 100
+flag false, -O2, run 5: 3.1065 us a step, kept 100
+flag false, -O2, run 5: 5.7290 us a step, capped 100
+flag false, -O2, run 5: 54.9219 us a step, made 1000
+flag false, -O2, run 5: 26.7500 us a step, kept 1000
+flag false, -O2, run 5: 36.8446 us a step, capped 1000
+flag false, -O2, run 5: 1.3661 us a step, made 10 after 1000
+flag false, -O2, run 5: 2.3170 us a step, kept 10 after 1000
+flag false, -O2, run 5: 0.4371 us a step, capped 10 after 1000
+flag false, -O2, run 6: 0.7980 us a step, made 10
+flag false, -O2, run 6: 0.6647 us a step, kept 10
+flag false, -O2, run 6: 0.6884 us a step, capped 10
+flag false, -O2, run 6: 4.9168 us a step, made 100
+flag false, -O2, run 6: 2.6407 us a step, kept 100
+flag false, -O2, run 6: 5.9006 us a step, capped 100
+flag false, -O2, run 6: 35.6261 us a step, made 1000
+flag false, -O2, run 6: 28.7473 us a step, kept 1000
+flag false, -O2, run 6: 35.4944 us a step, capped 1000
+flag false, -O2, run 6: 0.7251 us a step, made 10 after 1000
+flag false, -O2, run 6: 1.0147 us a step, kept 10 after 1000
+flag false, -O2, run 6: 0.3340 us a step, capped 10 after 1000
+flag false, -O2, run 7: 0.7563 us a step, made 10
+flag false, -O2, run 7: 0.3222 us a step, kept 10
+flag false, -O2, run 7: 0.3353 us a step, capped 10
+flag false, -O2, run 7: 5.0055 us a step, made 100
+flag false, -O2, run 7: 2.6942 us a step, kept 100
+flag false, -O2, run 7: 2.6558 us a step, capped 100
+flag false, -O2, run 7: 38.1891 us a step, made 1000
+flag false, -O2, run 7: 26.0878 us a step, kept 1000
+flag false, -O2, run 7: 36.8414 us a step, capped 1000
+flag false, -O2, run 7: 0.7625 us a step, made 10 after 1000
+flag false, -O2, run 7: 3.0886 us a step, kept 10 after 1000
+flag false, -O2, run 7: 0.3378 us a step, capped 10 after 1000
+flag false, -O2, run 8: 0.7657 us a step, made 10
+flag false, -O2, run 8: 0.3209 us a step, kept 10
+flag false, -O2, run 8: 0.6245 us a step, capped 10
+flag false, -O2, run 8: 4.7970 us a step, made 100
+flag false, -O2, run 8: 2.7225 us a step, kept 100
+flag false, -O2, run 8: 3.0568 us a step, capped 100
+flag false, -O2, run 8: 84.9871 us a step, made 1000
+flag false, -O2, run 8: 33.7681 us a step, kept 1000
+flag false, -O2, run 8: 37.2790 us a step, capped 1000
+flag false, -O2, run 8: 0.7625 us a step, made 10 after 1000
+flag false, -O2, run 8: 0.9856 us a step, kept 10 after 1000
+flag false, -O2, run 8: 0.3275 us a step, capped 10 after 1000
+flag false, -O2, run 9: 0.7879 us a step, made 10
+flag false, -O2, run 9: 0.3321 us a step, kept 10
+flag false, -O2, run 9: 0.3498 us a step, capped 10
+flag false, -O2, run 9: 4.8271 us a step, made 100
+flag false, -O2, run 9: 2.7264 us a step, kept 100
+flag false, -O2, run 9: 2.8694 us a step, capped 100
+flag false, -O2, run 9: 37.5933 us a step, made 1000
+flag false, -O2, run 9: 26.0763 us a step, kept 1000
+flag false, -O2, run 9: 37.6267 us a step, capped 1000
+flag false, -O2, run 9: 1.1711 us a step, made 10 after 1000
+flag false, -O2, run 9: 1.3537 us a step, kept 10 after 1000
+flag false, -O2, run 9: 0.3266 us a step, capped 10 after 1000
+flag false, --codegen -O2, run 1: 0.6172 us a step, made 10
+flag false, --codegen -O2, run 1: 0.2561 us a step, kept 10
+flag false, --codegen -O2, run 1: 0.2036 us a step, capped 10
+flag false, --codegen -O2, run 1: 3.1846 us a step, made 100
+flag false, --codegen -O2, run 1: 1.5612 us a step, kept 100
+flag false, --codegen -O2, run 1: 1.5027 us a step, capped 100
+flag false, --codegen -O2, run 1: 25.9326 us a step, made 1000
+flag false, --codegen -O2, run 1: 15.5878 us a step, kept 1000
+flag false, --codegen -O2, run 1: 25.5588 us a step, capped 1000
+flag false, --codegen -O2, run 1: 0.6558 us a step, made 10 after 1000
+flag false, --codegen -O2, run 1: 1.0824 us a step, kept 10 after 1000
+flag false, --codegen -O2, run 1: 0.2164 us a step, capped 10 after 1000
+flag false, --codegen -O2, run 2: 1.1532 us a step, made 10
+flag false, --codegen -O2, run 2: 0.1976 us a step, kept 10
+flag false, --codegen -O2, run 2: 0.3434 us a step, capped 10
+flag false, --codegen -O2, run 2: 3.7852 us a step, made 100
+flag false, --codegen -O2, run 2: 2.7060 us a step, kept 100
+flag false, --codegen -O2, run 2: 1.5095 us a step, capped 100
+flag false, --codegen -O2, run 2: 23.1160 us a step, made 1000
+flag false, --codegen -O2, run 2: 14.9505 us a step, kept 1000
+flag false, --codegen -O2, run 2: 30.5873 us a step, capped 1000
+flag false, --codegen -O2, run 2: 0.5836 us a step, made 10 after 1000
+flag false, --codegen -O2, run 2: 1.0590 us a step, kept 10 after 1000
+flag false, --codegen -O2, run 2: 0.2182 us a step, capped 10 after 1000
+flag false, --codegen -O2, run 3: 1.1018 us a step, made 10
+flag false, --codegen -O2, run 3: 0.2548 us a step, kept 10
+flag false, --codegen -O2, run 3: 0.6217 us a step, capped 10
+flag false, --codegen -O2, run 3: 5.7197 us a step, made 100
+flag false, --codegen -O2, run 3: 1.8523 us a step, kept 100
+flag false, --codegen -O2, run 3: 2.3765 us a step, capped 100
+flag false, --codegen -O2, run 3: 34.8262 us a step, made 1000
+flag false, --codegen -O2, run 3: 19.3278 us a step, kept 1000
+flag false, --codegen -O2, run 3: 27.8001 us a step, capped 1000
+flag false, --codegen -O2, run 3: 1.1647 us a step, made 10 after 1000
+flag false, --codegen -O2, run 3: 2.0277 us a step, kept 10 after 1000
+flag false, --codegen -O2, run 3: 0.3343 us a step, capped 10 after 1000
+flag false, --codegen -O2, run 4: 1.1793 us a step, made 10
+flag false, --codegen -O2, run 4: 0.3758 us a step, kept 10
+flag false, --codegen -O2, run 4: 0.2176 us a step, capped 10
+flag false, --codegen -O2, run 4: 5.1167 us a step, made 100
+flag false, --codegen -O2, run 4: 1.7115 us a step, kept 100
+flag false, --codegen -O2, run 4: 4.2422 us a step, capped 100
+flag false, --codegen -O2, run 4: 28.2185 us a step, made 1000
+flag false, --codegen -O2, run 4: 36.6857 us a step, kept 1000
+flag false, --codegen -O2, run 4: 45.1573 us a step, capped 1000
+flag false, --codegen -O2, run 4: 0.6397 us a step, made 10 after 1000
+flag false, --codegen -O2, run 4: 2.9432 us a step, kept 10 after 1000
+flag false, --codegen -O2, run 4: 0.2151 us a step, capped 10 after 1000
+flag false, --codegen -O2, run 5: 0.6544 us a step, made 10
+flag false, --codegen -O2, run 5: 0.2005 us a step, kept 10
+flag false, --codegen -O2, run 5: 0.2028 us a step, capped 10
+flag false, --codegen -O2, run 5: 3.4702 us a step, made 100
+flag false, --codegen -O2, run 5: 1.5418 us a step, kept 100
+flag false, --codegen -O2, run 5: 1.6128 us a step, capped 100
+flag false, --codegen -O2, run 5: 26.1222 us a step, made 1000
+flag false, --codegen -O2, run 5: 14.9879 us a step, kept 1000
+flag false, --codegen -O2, run 5: 27.3272 us a step, capped 1000
+flag false, --codegen -O2, run 5: 0.6448 us a step, made 10 after 1000
+flag false, --codegen -O2, run 5: 1.0639 us a step, kept 10 after 1000
+flag false, --codegen -O2, run 5: 0.2066 us a step, capped 10 after 1000
+flag false, --codegen -O2, run 6: 0.6456 us a step, made 10
+flag false, --codegen -O2, run 6: 0.2045 us a step, kept 10
+flag false, --codegen -O2, run 6: 0.2189 us a step, capped 10
+flag false, --codegen -O2, run 6: 3.7104 us a step, made 100
+flag false, --codegen -O2, run 6: 

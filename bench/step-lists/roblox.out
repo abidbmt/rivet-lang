@@ -1,0 +1,17 @@
+sent 3201 bytes to place 91749230632284 in a Luau execution task
+task COMPLETE after 23 s: universes/10787179085/places/91749230632284/versions/19/luau-execution-sessions/ca1f5c94-f727-497b-9e12-2fb9ab89faf6/tasks/ca1f5c94-f727-497b-9e12-2fb9ab89faf6
+--- what the task printed ---
+0.7774 us a step, made 10
+0.3366 us a step, kept 10
+0.3394 us a step, capped 10
+4.3857 us a step, made 100
+2.7257 us a step, kept 100
+2.6772 us a step, capped 100
+34.5607 us a step, made 1000
+26.8340 us a step, kept 1000
+33.9793 us a step, capped 1000
+0.7831 us a step, made 10 after 1000
+1.5573 us a step, kept 10 after 1000
+0.3326 us a step, capped 10 after 1000
+---
+returned: []
