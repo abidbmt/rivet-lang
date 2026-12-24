@@ -584,7 +584,8 @@ test("a bullet flies in the step it is fired in, on the server as on the screen"
 
     shoot_at(ana, bot.id, 3, true)
     await task.wait(4)
-    expect(shot_at.len() == 3)
+    let (fired, _) = await shots_here(ana)
+    expect(fired == 3 and shot_at.len() == 3)
     print("fired at {shot_at}, struck at {struck_at}")
 
     for (i, tick) in shot_at.enumerate() {
