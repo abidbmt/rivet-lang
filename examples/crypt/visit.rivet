@@ -1,9 +1,11 @@
 use rivet.act.{RATE}
 use arena.{arena}
-use fighter.{Fighter, start}
-use foes.{foes, hunter, post_all, remove}
+use fighter.{Fighter, body_of, start}
+use foes.{fell, foes, hunter, post_all, remove}
+use items.{ITEMS}
 use map.{marked, open_between, square}
 use numbers.{METRE, LEFT_OVER, LULL, LULL_MOST, OPEN_NEAR, OVER_FOR, RUSH_COMES_IN, RUSH_EACH, STRAIN_CALM}
+use pack.{find, settle_up}
 use strain.{relax, worst}
 
 -- One visit to the crypt: down the steps, to the chest, through the rush, and out again.
@@ -35,10 +37,52 @@ let WAVES = [
     [("Skeleton", 13), ("Shield-bearer", 5), ("Brute", 2)],
 ]
 
+let luck = Random.new()
+
+-- What fell to a player last, for their screen.
+player struct Luck {
+    found: string = ""
+    times: int = 0
+}
+
+-- Something for every player, each their own: from the chest, from a brute, and for the rush.
+pub fn give_all() {
+    for man in arena.at.things() {
+        let player = man.player ?? continue
+        let name = ITEMS[luck.NextInteger(1, ITEMS.len())].name
+        find(player, name)
+        let last = Luck.of(player) ?? continue
+        last.found = name
+        last.times += 1
+    }
+}
+
+fell.push(|foe| {
+    if body_of(foe.man.near).gives {
+        give_all()
+    }
+})
+
+pub client fn last_found() -> (string, int) {
+    (Luck.mine.found, Luck.mine.times)
+}
+
+-- Whoever stands at the steps when the visit ends is out; the others have lost what they found.
+fn end(out: bool) {
+    turn(.Over(out))
+
+    for man in arena.at.things() {
+        settle_up(man.player ?? continue, out and man.near.doing != .Fallen)
+    }
+}
+
+fn at_steps(man: Fighter) -> bool {
+    square(man.near.at.X) < 11 and square(man.near.at.Z) > 28
+}
+
 -- The step the stage began at, and who is still to come in this wave.
 var since = 0
 var queue: [string] = []
-let luck = Random.new()
 
 pub fn chest_at() -> Vector3 {
     marked("c")[1]
@@ -99,7 +143,7 @@ pub fn go_on(tick: int) {
     if friends().len() == 0 and arena.at.things().find(|man| man.player != nil) != nil {
         match visit.stage {
             Over(_) => {}
-            _ => turn(.Over(false))
+            _ => end(false)
         }
     }
 
@@ -111,6 +155,7 @@ pub fn go_on(tick: int) {
 
             if opens != nil {
                 turn(.Coming)
+                give_all()
             }
         }
         Coming => {
@@ -125,6 +170,10 @@ pub fn go_on(tick: int) {
 
             if queue.len() == 0 and hunting <= if number == WAVES.len() { 0 } else { LEFT_OVER } {
                 turn(if number == WAVES.len() { .Free } else { .Lull(number) })
+
+                if number == WAVES.len() {
+                    give_all()
+                }
             }
         }
         Lull(number) => {
@@ -133,8 +182,10 @@ pub fn go_on(tick: int) {
             }
         }
         Free => {
-            if friends().find(|man| man.player != nil and square(man.near.at.X) < 11 and square(man.near.at.Z) > 28) != nil {
-                turn(.Over(true))
+            let players = friends().filter(|man| man.player != nil)
+
+            if players.len() > 0 and players.find(|man| not at_steps(man)) == nil {
+                end(true)
             }
         }
         Over(_) => {

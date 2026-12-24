@@ -4,6 +4,7 @@ use keys.{Keys}
 use map.{struck}
 use numbers.{METRE}
 use person.{played, plays}
+use things.{reads}
 
 -- The camera behind the player's shoulder, and what their hands ask for.
 
@@ -23,6 +24,10 @@ client var mine = 0
 client var stick = Vector3.zero
 
 client fn turn(left: number, down: number) {
+    if reads() {
+        return
+    }
+
     yaw = (yaw - math.rad(left) + math.pi) % (2 * math.pi) - math.pi
     pitch = math.clamp(pitch - math.rad(down), -1.2, 0.7)
 }
@@ -34,6 +39,16 @@ client fn ask() {
     }
 
     let hands = screen.hands
+
+    -- With their things open they stand, and look round no more.
+    if reads() {
+        hands.ahead = 0
+        hands.side = 0
+        hands.guard = false
+        hands.help = false
+        return
+    }
+
     let walk = Keys.walk.GetState()
     hands.there = true
     hands.ahead = walk.Y
@@ -106,10 +121,14 @@ client {
     }
 
     on Keys.cut.Pressed {
-        screen.hands.cut.press()
+        if not reads() {
+            screen.hands.cut.press()
+        }
     }
 
     on Keys.heavy.Pressed {
-        screen.hands.heavy.press()
+        if not reads() {
+            screen.hands.heavy.press()
+        }
     }
 }

@@ -24,6 +24,7 @@ pub struct NearSent {
     flinched: int
     blows: int
     raised: int
+    wears: [int]
 }
 
 pub fn sent(near: Near) -> NearSent {
@@ -45,6 +46,7 @@ pub fn sent(near: Near) -> NearSent {
         flinched: math.clamp(near.flinched, 0, 255),
         blows: math.clamp(near.blows, 0, 255),
         raised: math.clamp(near.raised, 0, 100),
+        wears: near.wears,
     )
 }
 
@@ -61,5 +63,6 @@ pub fn heard(sent: NearSent) -> Near {
         flinched: sent.flinched,
         blows: sent.blows,
         raised: sent.raised,
+        wears: sent.wears,
     )
 }

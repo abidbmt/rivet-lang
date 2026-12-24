@@ -1,8 +1,11 @@
 use rivet.act.{Host, RATE, host}
 use arena.{arena, rules, screen}
-use fighter.{Fighter, Hands, Kept, Near, Noise, Own, rise, start}
+use fighter.{Fighter, Hands, Kept, Near, Noise, Own, kind_of, rise, start}
 use kinds.{KINDS, kind_named}
 use friends.{companions}
+use items.{ITEMS, Measure, base_of, dressed, sum_of}
+use pack.{Pack, find, settle_up, wear}
+use tooltip.{explain, steps_of}
 use guide.{hand_over, lead}
 use foes.{foe, foe_at, foes, hunter, remove, seed, think}
 use map.{free, middle, open_between, struck, CELL, WIDE, is_stone, square}
@@ -522,6 +525,7 @@ test("the server's step with forty at once") {
 
     for i in 0..2 {
         friends.push(walker(middle(31 + i, 13 + i)))
+        friends[i + 1].near.wears = [1, 5, 8]
     }
 
     for i in 1..40 {
@@ -583,4 +587,191 @@ test("the server's step with forty at once") {
     for man in friends {
         arena.remove(man)
     }
+}
+
+test("every part of a tooltip adds up, and a ring that comes off leaves nothing behind") {
+    let friend = KINDS[kind_named("Friend")]
+    let plain = "{friend}"
+    let near = Near()
+
+    for (i, one) in ITEMS.enumerate() {
+        for (j, two) in ITEMS.enumerate() {
+            for (k, three) in ITEMS.enumerate() {
+                if one.spot == two.spot or two.spot == three.spot or one.spot == three.spot {
+                    continue
+                }
+
+                let worn = [one, two, three]
+
+                for measure in Measure.cases {
+                    let sum = sum_of(measure, base_of(friend, measure), worn)
+
+                    for digits in 0..2 {
+                        let (parts, total) = steps_of(sum, 1, digits)
+                        var all = 0
+
+                        for part in parts {
+                            all += part
+                        }
+
+                        expect(all == total)
+                    }
+
+                    -- What the tooltip says is what the fight goes by.
+                    expect(math.abs(base_of(dressed(friend, worn), measure) - sum.total) < 1e-9)
+                }
+
+                near.wears = [i, j, k]
+                expect("{kind_of(near)}" != plain)
+            }
+        }
+    }
+
+    near.wears = []
+    expect("{kind_of(near)}" == plain)
+    let lines = explain(ITEMS[2], [ITEMS[11 - 0]], near)
+    print("{lines}")
+}
+
+-- What a player owns, in one line.
+fn owned(player: Player) -> string {
+    let pack = Pack.of(player) ?? return "not loaded"
+    pack.things.map(|thing| "{thing.number} {thing.name}{if thing.found { " found" } else { "" }}{if thing.worn { " worn" } else { "" }}").join(", ")
+}
+
+-- One visit of a player: things are found, put on and off, carried out or lost. What they owned after each.
+fn rummage(player: Player, luck: Random, moments: [string]) {
+    for _ in 1..luck.NextInteger(1, 6) {
+        let pack = Pack.of(player) ?? return
+        moments.push(owned(player))
+
+        match luck.NextInteger(1, 5) {
+            1 | 2 => find(player, ITEMS[luck.NextInteger(1, ITEMS.len())].name)
+            3 | 4 => {
+                if pack.things.len() > 0 {
+                    wear(player, pack.things[luck.NextInteger(1, pack.things.len())].number)
+                }
+            }
+            _ => settle_up(player, luck.NextInteger(1, 3) > 1)
+        }
+
+        moments.push(owned(player))
+        await task.wait(luck.NextNumber(0, 1))
+    }
+}
+
+-- Rounds in which many come, own things and leave, while the server stops after a request of its own choosing in two
+-- of three. What loads next has to be what was there at some moment of the last visit, the last one when nothing
+-- stopped, and nothing twice.
+test("wherever the server stops, no thing is lost and none is there twice") {
+    let rounds = 4
+    let players = 3
+    clear()
+    let luck = Random.new(1)
+    let wrong: [string] = []
+    var stops = 0
+    var visits = 0
+    let had: [int: [string]] = [:]
+    var stopped = false
+
+    for round in 1..rounds + 1 {
+        let here: [int: Player] = [:]
+
+        for i in 1..players {
+            spawn {
+                here[i] = await join("P{i}")
+            }
+        }
+
+        -- A save that a stopped server held is free after half a minute.
+        var loaded = 0
+
+        for _ in 1..50 {
+            await task.wait(1)
+            loaded = 0
+
+            for (_, player) in here {
+                if Pack.of(player) != nil {
+                    loaded += 1
+                }
+            }
+
+            if loaded == players {
+                break
+            }
+        }
+
+        expect(loaded == players)
+
+        for (i, player) in here {
+            let now = owned(player)
+            let seen: Set[int] = Set([])
+
+            for thing in Pack.of(player)?.things ?? [] {
+                if seen.has(thing.number) {
+                    wrong.push("round {round}: P{i} has {thing.number} twice")
+                }
+
+                seen.add(thing.number)
+            }
+
+            if let moments = had[i] {
+                if not moments.contains(now) or not stopped and now != moments[moments.len()] {
+                    wrong.push("round {round}, stopped {stopped}: P{i} has {now}, and had {moments}")
+                }
+            }
+
+            had[i] = [now]
+        }
+
+        if round > rounds {
+            break
+        }
+
+        stopped = luck.NextInteger(1, 3) > 1
+
+        if stopped {
+            crash(after_writes: luck.NextInteger(0, players * 2))
+            stops += 1
+        }
+
+        for (i, player) in here {
+            let own = Random.new(round * 100 + i)
+            let moments = had[i]!
+
+            spawn {
+                await rummage(player, own, moments)
+            }
+
+            visits += 1
+        }
+
+        await task.wait(7)
+
+        for (_, player) in here {
+            await leave(player)
+        }
+
+        await task.wait(1)
+
+        -- With fewer writes than that, it stops now.
+        if stopped {
+            crash(after_writes: 0)
+        }
+    }
+
+    print("{visits} visits, {stops} stops of the server, {wrong.len()} wrong")
+    expect(wrong.join("; ") == "")
+}
+
+bench("a kind with three things worn") {
+    let near = Near()
+    near.wears = [2, 5, 8]
+    var all = 0.0
+
+    measure {
+        all += kind_of(near).health
+    }
+
+    expect(all > 0)
 }
