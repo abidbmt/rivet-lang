@@ -1,0 +1,169 @@
+-- A map comes in another order on each side, so a function that runs again may go through one only for
+-- what comes out the same in any order.
+struct Foe {
+    hp: number = 100
+    level: int = 1
+    at: number = 0
+    hurt: bool = false
+    drops: [int] = []
+}
+
+struct Car {
+    id: int
+    hp: number = 100
+    level: int = 1
+    speed: number = 1
+    at: number = 0
+    foes: [int: Foe] = [:]
+    keys: Set[int] = Set([])
+    hits: [int: number] = [:]
+    near: bool = false
+    last: int = 0
+}
+
+struct Run {
+    @once
+    server: bool
+
+    tick: int = 0
+}
+
+struct Drive {
+    @again
+    step: fn(Car, Run)
+}
+
+fn hurt(foe: Foe, by: number) {
+    foe.hp -= by
+    foe.hurt = true
+}
+
+fn bite(car: Car, foe: Foe) {
+    car.hp -= foe.level
+}
+
+fn mark(car: Car, kind: int) {
+    car.last = kind
+}
+
+-- All of this comes out the same in any order.
+fn fine(car: Car, run: Run) {
+    var sum = 0
+    var least = math.huge
+    var most = 0.0
+    var best = math.huge
+    var nearest: Foe? = nil
+    var any = false
+    let ids: [int] = []
+
+    for (id, foe) in car.foes {
+        -- Each item by itself.
+        hurt(foe, 5)
+        foe.drops.push(id)
+        car.hits[id] = foe.hp
+        let left = foe.hp - 1
+        foe.hp = left
+
+        -- Sums, the least and the most, and what is the same for each.
+        sum += foe.level
+        car.hp = math.max(car.hp - foe.level, 0)
+        car.speed *= 0.5
+        least = math.min(least, foe.hp)
+        most = math.max(most, foe.hp)
+        any = any or foe.hurt
+        bite(car, foe)
+        mark(car, 3)
+
+        if foe.hp <= 0 {
+            car.near = true
+            car.foes.remove(id)
+        }
+
+        -- The nearest: two are never as far but by chance.
+        let far = math.abs(foe.at - car.at)
+
+        if far < best {
+            best = far
+            nearest = foe
+        }
+
+        for drop in foe.drops {
+            if drop == 3 {
+                break
+            }
+
+            foe.level += drop
+        }
+
+        if run.server {
+            car.last = id
+        }
+
+        ids.push(id)
+    }
+
+    -- In order from here on.
+    ids.sort(|a, b| a < b)
+
+    for id in ids {
+        car.last = id
+
+        if id > 3 {
+            break
+        }
+    }
+
+    car.level = sum + if any { 1 } else { 0 }
+    car.speed += least + most + (nearest?.hp ?? 0)
+}
+
+fn has(car: Car, wanted: int) -> bool {
+    for id in car.keys {
+        if id == wanted {
+            return true
+        }
+    }
+
+    false
+}
+
+fn step(car: Car, run: Run) {
+    fine(car, run)
+
+    if has(car, 3) {
+        car.near = false
+    }
+}
+
+-- Two often have as much health, so the key says which.
+fn weakest(car: Car, _: Run) {
+    var least = 1000.0
+    var least_level = 1000
+
+    for (id, foe) in car.foes {
+        if foe.level < least_level or (foe.level == least_level and id < car.last) {
+            least_level = foe.level
+            car.last = id
+        }
+
+        least = math.min(least, foe.hp)
+    }
+
+    car.speed = least
+}
+
+let _ = Drive(step: weakest)
+
+-- A `Random` for each item, by its key.
+fn lucky(car: Car, run: Run) {
+    for (id, foe) in car.foes {
+        let random = Random(run.tick * 1000 + id)
+        foe.hurt = random.NextNumber() < 0.5
+    }
+}
+
+let _ = Drive(step: lucky)
+let drive = Drive(step: step)
+let car = Car(id: 1, foes: [3: Foe(level: 2), 5: Foe(at: 5)])
+drive.step(car, Run(server: false, tick: 1))
+print("{car.hp} {car.level} {car.last} {car.near}")

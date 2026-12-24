@@ -820,6 +820,71 @@ main.rivet:14:26: error[again]: `step` can go back and run this again, and `math
 
 [`rivet.act`](guides/at-once.md) runs a `step` on the player's machine at once. When the server disagrees, it puts back what the step was given and runs the step again. Anything else it changed stays changed, and a clock, a random number or an Instance says something else the second time. So a step changes only its own thing, and reads the time from `at.now()`, a place from `at.place(thing)` and chance from a `Random` with a seed. What is done once, on the server, goes under `if at.server`.
 
+A map or a set comes in no set order: the same keys can come one way on the server and another way on the player's machine. A step may still go through one for what is the same in any order: each item by itself, a sum, the most or the least. Where the order matters, it is an error:
+
+```rivet,fails
+use rivet.act.{Nothing, Rules, Step, Thing}
+
+struct Near {
+    charge: int = 40
+    foes: [int: int] = [:]    -- each one's health
+}
+
+type Tower = Thing[Near, Nothing, Nothing, Nothing]
+type Now = Step[Near, Nothing, Nothing, Nothing, string]
+
+fn step(tower: Tower, at: Now) {
+    let near = tower.near
+
+    for (id, health) in near.foes {
+        let hit = math.min(near.charge, health)
+        near.foes[id] = health - hit
+        near.charge -= hit
+    }
+}
+
+let rules: Rules[Near, Nothing, Nothing, Nothing, string] = Rules(
+    near: Near(),
+    own: Nothing(),
+    kept: Nothing(),
+    hands: Nothing(),
+    step: step,
+)
+```
+
+```text
+main.rivet:14:25: error[again]: `step` can go back and run this again, and a map comes in no set order, so `tower.near.charge` may be another for each item
+  14 |     for (id, health) in near.foes {
+     |                         ^^^^^^^^^
+    help: put its keys in a list, `sort` it, and go through that
+```
+
+Whoever comes first takes the most. With the keys in a list that is sorted, that is the same one everywhere:
+
+```rivet
+struct Tower {
+    charge: int = 40
+    foes: [int: int] = [:]
+}
+
+fn shoot(tower: Tower) {
+    let ids: [int] = []
+
+    for (id, _) in tower.foes {
+        ids.push(id)
+    }
+
+    ids.sort(|a, b| a < b)
+
+    for id in ids {
+        let health = tower.foes[id] ?? continue
+        let hit = math.min(tower.charge, health)
+        tower.foes[id] = health - hit
+        tower.charge -= hit
+    }
+}
+```
+
 The error is told in the function that has the line, also when the step calls that function. A library of your own marks its function with [`@again`](../language.md#functions-that-run-again).
 
 ## `remote`: what a remote sends and takes
