@@ -84,7 +84,7 @@ local function coins_text()
 	return `{Progress.record.coins} coins`
 end
 
-local function row(entry: {any})
+@native local function row(entry: {any})
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.new(1, 0, 0, 30)
 

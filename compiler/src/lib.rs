@@ -35,6 +35,7 @@ pub mod lists;
 pub mod luau;
 pub mod modules;
 pub mod names;
+pub mod native;
 pub mod next;
 pub mod numbers;
 pub mod opening;
