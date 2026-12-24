@@ -1096,6 +1096,23 @@ fn ordered(picks: &[usize]) -> (Vec<usize>, bool) {
     (order, asked.trim() == "alone")
 }
 
+/// The end of the task that puts the driver on a server. It reads the place's
+/// switches for the driver, since `PlaceSettings` is nil to a Script.
+const PUT_DRIVER: &str = r#"local switches = Instance.new("StringValue")
+switches.Name = "Switches"
+pcall(function()
+	local s = game:GetService("PlaceSettings")
+	local lines = {}
+	for _, n in s:GetActiveRollouts() do
+		table.insert(lines, `--rivet-switch-- {n} {tostring(s:GetRolloutState(n))}`)
+	end
+	switches.Value = table.concat(lines, "\n")
+end)
+switches.Parent = driver
+driver.Parent = game:GetService("ServerStorage")
+return true
+"#;
+
 /// The Luau that puts the driver on a server: the driver's Script, with the
 /// tests' Script in it, and in that the game's packages and what it keeps of
 /// its place, sent as models in base64, whose Scripts may be of any length.
@@ -1137,7 +1154,7 @@ fn install_script(
             crate::sync::base64(&crate::project::input_model(m.packages.as_ref(), &m.kept)?)
         ));
     }
-    out.push_str("driver.Parent = game:GetService(\"ServerStorage\")\nreturn true\n");
+    out.push_str(PUT_DRIVER);
     Ok(out)
 }
 

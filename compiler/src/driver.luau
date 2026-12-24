@@ -84,12 +84,8 @@ local function print(line: string)
 	table.insert(said, line)
 end
 print("--rivet-roblox-- " .. version())
-pcall(function()
-	local s = game:GetService("PlaceSettings")
-	for _, n in s:GetActiveRollouts() do
-		print(`--rivet-switch-- {n} {tostring(s:GetRolloutState(n))}`)
-	end
-end)
+-- The task that put this here read the place's switches, which a Script can't.
+print(script:WaitForChild("Switches").Value)
 -- RIVET_ASSETS
 -- The place's own Scripts started with the server, and stop here: a test
 -- meets the game under test alone.

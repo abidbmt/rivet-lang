@@ -193,7 +193,7 @@ Roblox rolls out a change of behaviour in three phases, through a switch on a se
 ```text
 FAIL  sounds are made the old way, on Roblox
       it fails with SoundService.AudioApiByDefault turned on alone
-      main.rivet:16: expect(not new_audio_by_default())
+      main.rivet:18: expect(not new_audio_by_default())
 2 tests: 1 passed, 1 failed, 2 on Roblox 0.751.0.7511587 with 5 switches turned on early
 ```
 
