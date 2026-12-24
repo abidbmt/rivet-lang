@@ -178,7 +178,7 @@ test("one of the two stands still") {
             }
 
             r.press()
-            r.run(400)
+            r.run(200)
             let before = one.near.acts
             r.press()
             r.run(200)

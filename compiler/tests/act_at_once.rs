@@ -4,6 +4,9 @@
 //!
 //! `tests/others/` has how other players are drawn, on a network of its own.
 //!
+//! `tests/act-attack/` has the faults the library once had, and random games on
+//! random networks: a fixed few here, new ones each night.
+//!
 //! The car takes half a minute, so it runs on main alone (`RIVET_LONG`).
 
 use std::path::{Path, PathBuf};
@@ -92,17 +95,41 @@ fn others_move_smoothly() {
     assert!(passed, "{said}");
 }
 
-/// Steps that are wrong on purpose: `careful` stops two, and an error in the
-/// other two stops neither the steps of the other things nor the screen.
+/// `tests/act-attack/short`: the faults that were found by attacking it.
+#[test]
+fn faults_it_once_had() {
+    let (passed, said) = play_at(PERFECT, "tests/act-attack/short");
+    assert!(passed, "{said}");
+}
+
+/// `tests/act-attack/lies`: a machine that lies gains no more than the page says.
+#[test]
+fn a_machine_that_lies() {
+    let (passed, said) = play_at(PERFECT, "tests/act-attack/lies");
+    assert!(passed, "{said}");
+}
+
+/// `tests/act-attack/games`, the first 60. `hunt.py` there plays others, and
+/// cuts one that goes wrong down.
+#[test]
+fn random_games() {
+    let (passed, said) = play_at(PERFECT, "tests/act-attack/games");
+    assert!(passed, "{said}");
+}
+
+/// What is wrong on purpose: `careful` stops two steps, an error in two others
+/// stops neither the steps of the other things nor the screen, and one in the
+/// game's own sound doesn't stop the message it came with.
 #[test]
 fn wrong_steps_are_told() {
     let (passed, said) = play(PERFECT, "stops");
-    assert!(!passed && said.contains("0 passed, 4 failed"), "{said}");
+    assert!(!passed && said.contains("0 passed, 5 failed"), "{said}");
     for part in [
         "gave another `near.x`",
         "a step on a player's side changed `near.x` of thing 2",
         "the three did 59, 60 and 60 steps",
         "her screen went on: true",
+        "her screen has 1 of 1 things, and x is 5 of 5",
     ] {
         assert!(said.contains(part), "no `{part}` in:\n{said}");
     }
@@ -112,10 +139,16 @@ fn wrong_steps_are_told() {
 #[test]
 fn the_network_is_one_file() {
     let of = |game: &str| {
-        std::fs::read_to_string(repo().join(format!("tests/act-at-once/{game}/wire.rivet")))
-            .unwrap()
+        std::fs::read_to_string(repo().join(format!("tests/{game}/wire.rivet"))).unwrap()
     };
-    assert!(of("car") == of("fight") && of("edges") == of("fight"));
+    for game in [
+        "act-at-once/car",
+        "act-at-once/edges",
+        "act-attack/short",
+        "act-attack/lies",
+    ] {
+        assert!(of(game) == of("act-at-once/fight"), "{game}");
+    }
 }
 
 /// `framework/act.md` shows the game that `dash` runs, word for word.

@@ -21,10 +21,6 @@ pub struct Work {
 fn step(field: Field, man: Soldier, at: Now, work: Work) {
     work.fly(man, at)
 
-    if at.server and man.player != nil {
-        man.kept().lead = at.tick - math.floor(at.view) + 4
-    }
-
     if at.server and fallen(man.near) and man.near.since.age() > 4 {
         start(man)
         return
@@ -57,7 +53,6 @@ fn close(mine: Near, told: Near) -> bool {
         and (mine.velocity - told.velocity).Magnitude < 0.3
         and math.abs(mine.crouch - told.crouch) < 0.02
         and math.abs(mine.lean - told.lean) < 0.02
-        and mine.blows == told.blows and (told.blows == 0 or mine.blow == told.blow)
         and math.abs(mine.shaken - told.shaken) < 0.03
         and same(mine.doing, told.doing)
 }
