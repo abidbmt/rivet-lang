@@ -116,7 +116,7 @@ fn driven(ana: Player, ben: Player, fps: number, way: number, seconds: number, f
     let hers = r.screens[1]
     let his = r.screens[2]
     let mover = r.server.add(ana)
-    mover.near.what = .Car(placed(ground, HERON, from, ground.on_road(from).Z, ground.heading(from)))
+    mover.near.what = .Car(placed(ground, .Heron, from, ground.on_road(from).Z, ground.heading(from)))
     let gunner = r.server.add(ben)
     gunner.near.what = .Man(Man(body: Walker(at: HERON.places[2].at - HERON.chassis.middle), seat: Seat(car: mover.id, place: 2)))
     let path: [Vector3] = []
@@ -150,11 +150,11 @@ fn driven(ana: Player, ben: Player, fps: number, way: number, seconds: number, f
     for _ in 1..math.round(seconds * fps) {
         r.frame(|_| {
             let car = car_of(mover.near)!
-            path.push(car.at.Position)
+            path.push(car.motion.at.Position)
 
             if shove and path.len() % 240 == 0 {
-                car.speed += car.at.RightVector * if path.len() % 480 == 0 { 3 } else { -3 }
-                car.spin += Vector3(0, 0.4, 0)
+                car.motion.speed += car.motion.at.RightVector * if path.len() % 480 == 0 { 3 } else { -3 }
+                car.motion.spin += Vector3(0, 0.4, 0)
             }
         })
 
@@ -166,7 +166,7 @@ fn driven(ana: Player, ben: Player, fps: number, way: number, seconds: number, f
             let thing = screen.at.thing(mover.id) ?? continue
             let car = car_of(screen.near(thing))!
             let at = screen.place(thing)!
-            shakes.note(at.Rotation + at.Position / METRE, car.speed, car.spin, 1 / fps)
+            shakes.note(at.Rotation + at.Position / METRE, car.motion.speed, car.motion.spin, 1 / fps)
         }
 
         -- His turret on his own screen: a crank's pace and no faster.
@@ -181,7 +181,7 @@ fn driven(ana: Player, ben: Player, fps: number, way: number, seconds: number, f
 
     let drove = drives.ride(hers.backs)
     let rode = rides.ride(his.backs)
-    print("{fps} frames, {way * 2000} ms{if shove { ", shoved" } else { "" }}, at {car_of(mover.near)!.at.X}")
+    print("{fps} frames, {way * 2000} ms{if shove { ", shoved" } else { "" }}, at {car_of(mover.near)!.motion.at.X}")
     print("    the driver: put right {drove.backs} times, jumps {drove.usual * METRE} studs in 99 of 100, {drove.jump * METRE} at most, turns {drove.turned} degrees")
     print("    the gunner: put right {rode.backs} times, jumps {rode.usual * METRE} studs in 99 of 100, {rode.jump * METRE} at most, turns {rode.turned_usual} degrees in 99 of 100, {rode.turned} at most; his turret {turret} degrees a second at most")
     Driven(path: path, jump: math.max(drove.jump, if shove { 0 } else { rode.jump }) * METRE)

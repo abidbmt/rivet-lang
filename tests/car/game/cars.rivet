@@ -9,9 +9,9 @@ type Now = Step[CarMotion, Nothing, Nothing, Pedals, Nothing]
 fn step(car: Car, at: Now, land: Land) {
     let others = at.things()
         .filter(|other| other.id != car.id and ((at.place(other) ?? CFrame()).Position - car.near.at.Position).Magnitude < 30)
-        .map(|other| seen_as(JEEP, at.near(other)))
+        .map(|other| seen_as(JEEP, at.near(other), at.tick))
 
-    drive(car.near, JEEP, car.hands, land, others)
+    drive(car.near, JEEP, car.hands, land, others, at.tick)
 }
 
 fn rules(land: Land) -> Rules[CarMotion, Nothing, Nothing, Pedals, Nothing] {

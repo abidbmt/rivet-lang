@@ -15,6 +15,7 @@ Each guide takes one job a Roblox game does, and shows the Rivet for it, start t
 | [A soldier with a rifle](soldier.md) | they walk, climb, lean, aim, fire and fall, at once for their player, and the server decides who was hit | a controller, a gun framework and a lag compensator, made to fit |
 | [A sword fight](swords.md) | moves that link, a shield that parries in time on its bearer's screen, stones that fly, and raiders who take turns | a hitbox module, a combat framework and a boss script, each with its own idea of when a blow lands |
 | [Bad connections](bad-connections.md) | what breaks for a player far from the server, seen in a test, and what to write instead | playing with a friend abroad, `WaitForChild`, `pcall` around `InvokeServer` |
+| [What players build is there tomorrow](worlds.md) | walls, wrecks and crates that stay from one evening to the next, and sandbags that are never there twice | a table a square in a data store, session locks and `UpdateAsync` by hand |
 | [Screens](screens.md) | a screen that shows the game's state and keeps up with it | `Instance.new` chains, React or Fusion |
 | [Text for players](text.md) | names, prices, counts and places, in rich text that can't break | `gsub` of `<` and `&`, `addCommas`, `if n == 1 then` for plurals |
 | [Input](input.md) | controls for keyboard, gamepad and touch, written once | `UserInputService` per device, ContextActionService |

@@ -51,7 +51,7 @@ pub fn build() {
                 let wall = block("Wall", at, Vector3(long, HIGH, CELL), 135, crypt)
 
                 if long == CELL and not is_stone(from, row - 1) and not is_stone(from, row + 1) {
-                    wall.AddTag("Pillar")
+                    wall.AddTag("SeeThrough")
                 }
 
                 from = -1
@@ -71,6 +71,7 @@ pub fn build() {
             Parent: crypt,
         )
 
+        torch.AddTag("SeeThrough")
         PointLight(Range: 13 * METRE, Brightness: 1.1, Color: Color3.fromRGB(255, 214, 170), Parent: torch)
     }
 
