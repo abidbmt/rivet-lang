@@ -875,8 +875,12 @@ impl Walk<'_> {
             }
             TExprKind::PlayerReset(s)
             | TExprKind::PlayerLifeReset(s, _)
-            | TExprKind::SavedTrade(s, ..)
-            | TExprKind::SavedSave(s, _) => self.changes(Outside::Struct(*s), span, frame),
+            | TExprKind::SavedTrade(s, ..) => self.changes(Outside::Struct(*s), span, frame),
+            TExprKind::SavedSave(s, _) => {
+                let what = format!("`{}` is saved each time", p.structs[*s as usize].name);
+                let help = self.once_told(frame);
+                self.tell(span, Kind::Undone, &what, help);
+            }
 
             // The engine's things.
             TExprKind::Field(o, f) => {
