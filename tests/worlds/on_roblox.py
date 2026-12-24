@@ -192,7 +192,7 @@ local function leave(user)
 	task.defer(function() p.Parent = nil end)
 end
 local function join(user)
-	local p = { UserId = user, Name = `P{user}`, Parent = workspace }
+	local p = { UserId = user, Name = `P{user}`, Parent = workspace, LocaleId = "en-us" }
 	function p.Kick(_, why) say(`kicked {user} {why}`); leave(user) end
 	here[user] = p
 	say(`joins {user}`)

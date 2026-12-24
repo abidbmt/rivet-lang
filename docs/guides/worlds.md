@@ -176,6 +176,31 @@ ok    a wreck is gone after three evenings
 
 ## What it costs
 
-| | |
-|---|---|
-| To come | |
+A square kilometre in 64 squares, on a real server with Roblox's own store. For a minute, 40 pieces changed each second in ten of the squares, as forty people at work would do. Each number is the slowest of three runs on 2026-12-24.
+
+| Pieces | 1,000 | 10,000 | 100,000 |
+|---|---|---|---|
+| Characters in the store | 101,739 | 1,017,085 | 10,170,099 |
+| The largest square, of the 4,194,304 one key takes | 2,328 | 19,170 | 167,377 |
+| Until everything stands again | 2.2 s | 2.2 s | 8.3 s |
+| The library's part of a frame, at most, during the work | 1.2 ms | 1.4 ms | 2.5 ms |
+| The same while it loads | 1.5 ms | 2.1 ms | 7.4 ms |
+
+With 100,000 pieces, two or three frames of the first eight seconds go over 4 ms. To `put` a piece takes 0.015 ms.
+
+A square that changes is written once in six seconds: ten writes a minute, however much changes in it. All squares together take at most 50 writes a minute and 12 for each player, and none while Roblox has fewer than ten requests left for the server.
+
+| Requests a minute | The world, at most | Roblox gives the server | and the whole game |
+|---|---|---|---|
+| 1 player | 62 | 100 | 320 |
+| 40 players | 530 | 1,660 | 1,100 |
+
+So with one player and sixty squares changing at once, a change can wait a minute for its write.
+
+## Where it ends
+
+- **A square is full.** From 500,000 characters on, about 5,000 walls, nothing new is taken, and `put` and `build` say so. What stands can still change. A smaller `square:` spreads things over more keys.
+- **Roblox's store is down.** The game goes on, changes wait in the server, and trades say no until it works again. `valley.behind()` gives the seconds that the oldest change has waited: show it to yourself.
+- **A thing doesn't move from square to square.** It stays filed where it was put. For what walks or drives, remove it and put it again where it stops.
+- **`.After` counts real time**, not hours played. Three evenings are three days.
+- **Places are rounded.** They are kept to a thousandth of a stud, so tomorrow's `at` may differ from today's in the last digits. Don't compare with `==`.

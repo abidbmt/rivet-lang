@@ -1,6 +1,6 @@
 # What players build is there tomorrow
 
-What [framework/worlds.rivet](../../framework/worlds.rivet) must hold when things fail. `cargo test --test worlds` runs the first four, few times each.
+What [framework/worlds.rivet](../../framework/worlds.rivet) must hold when things fail. `cargo test --test worlds` runs the first four, a few times each.
 
 | Path | What it holds |
 |---|---|

@@ -452,7 +452,7 @@ local function new_server(w, build: any)
 	w.resume(server, coroutine.create(build or program), game, workspace, { new = function() return {} end }, task, clock, date, { DataStoreRequestType = {} }, Vector3, a_typeof, a_math, say, warned)
 	function server.join(user: number)
 		if server.players[user] then server.leave(user) end
-		local p = { UserId = user, Name = `P{user}`, Parent = Players }
+		local p = { UserId = user, Name = `P{user}`, Parent = Players, LocaleId = "en-us" }
 		function p.Kick(_, why: string)
 			w.say(`{server.name} lets P{user} go: {why}`)
 			if w.at[user] == server then w.at[user] = nil end
