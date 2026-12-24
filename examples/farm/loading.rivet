@@ -1,0 +1,50 @@
+use worn.{both_dressed}
+
+-- Black, until the pictures of the soldiers and the gun are there. Roblox shows a body plain white before, can't
+-- load a SurfaceAppearance ahead, and loads one only for what the camera sees: so one of each side stands
+-- before it while nobody sees them.
+
+pub client var loading = true
+
+-- For so many seconds: nothing in Roblox tells when the pictures are on.
+client let SEEN_FOR = 7
+
+client var bodies: [Model] = []
+
+client {
+    on RunService.RenderStepped {
+        let eye = workspace.CurrentCamera?.CFrame ?? return
+
+        if loading {
+            for (i, body) in bodies.enumerate() {
+                body.PivotTo(eye * CFrame(i * 6 - 3, -3, -12))
+            }
+        }
+    }
+
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    let shade = ScreenGui(Name: "Loading", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 10, Parent: gui) {
+        TextLabel(
+            Text: "Loading",
+            Size: UDim2.fromScale(1, 1),
+            BackgroundColor3: Color3.new(0, 0, 0),
+            TextColor3: Color3.fromRGB(235, 235, 230),
+            TextSize: 28,
+            Font: .BuilderSansBold,
+        )
+    }
+
+    -- The rest of the game begins meanwhile.
+    spawn {
+        bodies = await both_dressed()
+        await task.wait(SEEN_FOR)
+        loading = false
+        shade.Destroy()
+
+        -- They stay, far below the ground, so that nothing is thrown out again.
+        for body in bodies {
+            body.PivotTo(CFrame(0, -300, 0))
+        }
+    }
+}

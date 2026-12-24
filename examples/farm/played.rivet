@@ -15,7 +15,7 @@ use rounds.{Hit}
 use shapes.{shapes}
 use others.{stance_of}
 use soldier.{Hands, Near, Soldier, eased, facing, fallen, start}
-use view.{gun, held, played, shown}
+use view.{looking, gun, held, played, shown}
 use walk.{eye_of, feet_of}
 
 -- The farm played by a script, for its tests: the keys come from a list, and every number is taken where
@@ -163,6 +163,7 @@ client fn fight() {
     var next = 1
     var goes = 1
     var wait = 0.0
+    var seen_for = 0.0
 
     played = |hands, dt| {
         let me = screen.own() ?? return
@@ -175,7 +176,10 @@ client fn fight() {
             return
         }
 
-        let enemy = enemy_seen(me, eye)
+        -- They see who shows up as late as a person does.
+        let sees = enemy_seen(me, eye)
+        seen_for = if sees == nil { 0 } else { seen_for + dt }
+        let enemy = if seen_for > 0.6 { sees } else { nil }
         let (x, z) = way[next]
         let there = metres(x, 0, z)
         let off = Vector3(there.X - me.near.at.X, 0, there.Z - me.near.at.Z)
@@ -194,7 +198,7 @@ client fn fight() {
         let to = (enemy ?? (eye + off)) - if enemy == nil { eye } else { gun * MUZZLE }
 
         -- A gun held up at a wall points elsewhere than its soldier looks.
-        let look = if enemy == nil { CFrame.fromOrientation(hands.pitch, hands.yaw, 0).LookVector } else { gun.LookVector }
+        let look = if enemy == nil { looking().LookVector } else { gun.LookVector }
         let left = (math.atan2(-to.X, -to.Z) - math.atan2(-look.X, -look.Z) + math.pi) % (2 * math.pi) - math.pi
         let up = if enemy == nil { -math.asin(look.Y) } else { math.asin(to.Unit.Y) - math.asin(look.Y) }
         let fast = math.rad(200) * dt
