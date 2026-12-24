@@ -1,20 +1,20 @@
 enum Slot {
-    Weapon,
-    Armor,
+    Weapon
+    Armor
 }
 
 enum Item {
-    Stick,
-    Rock,
+    Stick
+    Rock
 }
 
 enum Hit {
-    Struck(damage: int),
+    Struck(damage: int)
 }
 
 struct Stack {
-    item: Item,
-    count: int = 1,
+    item: Item
+    count: int = 1
 }
 
 let gear = [.Weapon: Stack(item: .Stick)]
