@@ -29,3 +29,18 @@ fn grown(level: int, start: number, from: int, to: int) {
 }
 
 grown(3, 0.2, 2, 6)
+
+-- `x += (goal - x) * t` sets `x`, and so does what stands for it.
+struct Hand {
+    at: number = 0
+}
+
+fn eased(goal: number, t: number) {
+    var x = 0.5
+    x += (goal - x) * t
+    let hand = Hand()
+    hand.at += t * (goal - hand.at)
+    print("{x} {hand.at}")
+}
+
+eased(2, 0.5)

@@ -244,6 +244,31 @@ impl Instance {
     }
 }
 
+/// The older names a file may hold an asset's `Content` property under, whose
+/// value is the asset's link alone: `MeshId` for `MeshContent`. Asked of Roblox
+/// 0.751.0.7511598 on 2026-12-24: setting the older sets the newer.
+fn older_names(new: &str) -> Vec<String> {
+    let odd = match new {
+        "AudioContent" => &["SoundId", "Asset"][..],
+        "HSRContent" => &["HSRAssetId"],
+        "SkyboxBackContent" => &["SkyboxBk"],
+        "SkyboxDownContent" => &["SkyboxDn"],
+        "SkyboxFrontContent" => &["SkyboxFt"],
+        "SkyboxLeftContent" => &["SkyboxLf"],
+        "SkyboxRightContent" => &["SkyboxRt"],
+        // A ShirtGraphic's.
+        "TextureContent" => &["Graphic"],
+        _ => &[],
+    };
+    let base = new.strip_suffix("Content").unwrap_or(new);
+    ["", "Id", "ID"]
+        .iter()
+        .map(|end| format!("{base}{end}"))
+        .chain(odd.iter().map(|o| o.to_string()))
+        .filter(|o| rojo::is_link(o))
+        .collect()
+}
+
 impl Dom {
     /// Reads a binary place or model file.
     pub fn read(data: &[u8]) -> Result<Dom, String> {
@@ -252,10 +277,67 @@ impl Dom {
 
     /// Writes the instances reachable from the roots as a binary file.
     pub fn write(&self) -> Result<Vec<u8>, String> {
-        match self.one_string_type() {
-            Some(fixed) => binary::write(&fixed),
-            None => binary::write(self),
+        let typed = self.one_string_type();
+        let dom = typed.as_ref().unwrap_or(self);
+        let named = dom.one_content_name();
+        binary::write(named.as_ref().unwrap_or(dom))
+    }
+
+    /// A copy whose instances of one class name an asset one way, when they
+    /// don't: a model saved by an older Studio holds a mesh part's mesh as
+    /// `MeshId`, a string, and one by a newer Studio as `MeshContent`. A place
+    /// file holds each property for all of a class, so each part would hold
+    /// both, the other one empty, and Studio opens no file whose two differ.
+    /// The newer name holds all the older one can.
+    fn one_content_name(&self) -> Option<Dom> {
+        type Names<'a> = std::collections::HashSet<(&'a str, &'a str)>;
+        let (mut new, mut old): (Names, Names) = Default::default();
+        for i in &self.instances {
+            for (n, v) in &i.props {
+                match v {
+                    Value::Content(_) => new.insert((&i.class, n)),
+                    Value::String(_) => old.insert((&i.class, n)),
+                    _ => continue,
+                };
+            }
         }
+        // Each class's older name with the newer one that stands for it.
+        let both: std::collections::HashMap<(String, String), String> = new
+            .iter()
+            .flat_map(|&(class, n)| older_names(n).into_iter().map(move |o| (class, o, n)))
+            .filter(|(class, o, _)| old.contains(&(*class, o.as_str())))
+            .map(|(class, o, n)| ((class.to_string(), o), n.to_string()))
+            .collect();
+        if both.is_empty() {
+            return None;
+        }
+        let mut out = self.clone();
+        for i in &mut out.instances {
+            for k in (0..i.props.len()).rev() {
+                let Value::String(link) = &i.props[k].1 else {
+                    continue;
+                };
+                let Some(n) = both.get(&(i.class.clone(), i.props[k].0.clone())) else {
+                    continue;
+                };
+                let link = if link.is_empty() {
+                    Value::Content(Content::None)
+                } else {
+                    Value::Content(Content::Uri(link.clone()))
+                };
+                match i.get(n) {
+                    None => i.props[k] = (n.clone(), link),
+                    Some(Value::Content(Content::None)) => {
+                        i.props.remove(k);
+                        i.set(n, link);
+                    }
+                    Some(_) => {
+                        i.props.remove(k);
+                    }
+                }
+            }
+        }
+        Some(out)
     }
 
     /// A copy whose properties of one class hold strings of one type, when
