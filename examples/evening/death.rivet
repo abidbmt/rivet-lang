@@ -4,7 +4,7 @@ use evening_clock.{o_clock}
 use first.{begin}
 use numbers.{METRE}
 use rivet.spring.{eased}
-use rivet.window.{fit}
+use rivet.window.{fit, room}
 use soldier.{Near}
 use told.{say}
 
@@ -55,7 +55,7 @@ client fn the_end() -> ScreenGui {
             UIPadding(PaddingLeft: UDim(0, 24), PaddingRight: UDim(0, 24))
             UIListLayout(VerticalAlignment: .Center, Padding: UDim(0, 14))
 
-            for (text, size) in [(end?.name ?? "", 44), (end?.text ?? "", 24), (shot, 24), ("A recruit is on the way.", 20)] {
+            for (text, size) in [("You died, {end?.name ?? ""}.", 40), (end?.text ?? "", 24), (shot, 24), ("A recruit is on the way: you.", 20)] {
                 TextLabel(
                     Text: text,
                     Visible: text != "",
@@ -64,7 +64,7 @@ client fn the_end() -> ScreenGui {
                     BackgroundTransparency: 1,
                     TextWrapped: true,
                     TextColor3: Color3.fromRGB(225, 225, 220),
-                    TextSize: size,
+                    TextSize: if room().Y < 500 { size * 0.75 } else { size },
                     Font: .BuilderSansBold,
                 )
             }
@@ -74,10 +74,11 @@ client fn the_end() -> ScreenGui {
 
 client {
     begin_as = |name, squad, role, leader, by, start| {
+        let are = if end == nil { "You are" } else { "Now you are" }
         end = nil
         shot = ""
 
-        begin("You are {name}, {role.word()} of {squad}.", role, leader, by, start)
+        begin("{are} {name}, {role.word()} of {squad}.", role, leader, by, start)
     }
 
     end_as = |name, squad, clock, where, of| {

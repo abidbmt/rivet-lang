@@ -749,6 +749,41 @@ test("the magazine comes out to be looked at, and goes back in with what it held
     expect(own.rifle.rounds == 31)
 }
 
+test("others see whether a soldier aims, is at the ready or runs") {
+    let man = dummy(-9, 14)
+    let legs = man.hands.legs
+    let figure = Drawn()
+
+    -- How high the gun is below the eye, and how far its muzzle is up, in degrees, after a second of this.
+    fn held() -> (number, number) {
+        await task.wait(1)
+        let near = man.near.copy()
+        var gun = CFrame()
+
+        for _ in 1..60 {
+            gun = draw_body(figure, Stance(feet: man.near.body.feet(numbers.man.walking), near: near), field, 1 / 60).gun
+        }
+
+        let eye = near.body.eye(near.body.feet(numbers.man.walking), 0, numbers.man.walking)
+        (eye.Y - gun.Y, math.deg(math.asin(gun.LookVector.Y)))
+    }
+
+    let (ready_low, ready_up) = await held()
+    expect(not man.near.arms.aims)
+    expect(ready_up < -10)
+    legs.aim = true
+    let (sight_low, sight_up) = await held()
+    expect(man.near.arms.aims)
+    expect(math.abs(sight_up) < 2)
+    expect(sight_low < ready_low - 0.2)
+
+    -- The hands are at the magazine.
+    man.hands.gun.reload.press()
+    await task.wait(0.5)
+    expect(not man.near.arms.aims)
+    legs.aim = false
+}
+
 test("one pull of the trigger is one shot, until the switch says otherwise") {
     let man = dummy(-9, 14)
     await task.wait(1)

@@ -1,0 +1,47 @@
+use numbers.{METRE}
+use others.{head_of}
+use taught.{Led}
+
+-- The name over the head of whoever leads this player, so that they know whom to go with. No other name is shown.
+
+client let AS_FAR = 90      -- metres
+
+client var head: Part? = nil
+
+pub client fn find_leader() {
+    head = head_of(Led.mine.by)
+}
+
+-- What stands over the leader's head on this screen, or nothing.
+pub client fn leader_named() -> string {
+    if head == nil { "" } else { Led.mine.name }
+}
+
+client fn over_head() -> BillboardGui {
+    BillboardGui(
+        Name: "Leader",
+        ResetOnSpawn: false,
+        Adornee: head,
+        Enabled: head != nil,
+        Size: UDim2(0, 220, 0, 24),
+        StudsOffsetWorldSpace: Vector3(0, 0.45 * METRE, 0),
+        MaxDistance: AS_FAR * METRE,
+        LightInfluence: 0,
+    ) {
+        TextLabel(
+            Text: Led.mine.name,
+            Size: UDim2.fromScale(1, 1),
+            BackgroundTransparency: 1,
+            TextColor3: Color3.fromRGB(235, 235, 230),
+            TextStrokeTransparency: 0.3,
+            TextSize: 18,
+            Font: .BuilderSansBold,
+        )
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    over_head().Parent = gui
+}
