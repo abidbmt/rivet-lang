@@ -1,0 +1,317 @@
+use fight.{Fighter, arena, screen, clip_of, pace}
+use world.{Part, Script, Seen, Fact, parts, now, there, seen, mine, others}
+
+-- A scene: each player has a script, everybody starts anew, and the server's word on every step is
+-- written down. Step 0 comes a while after the start, when every client's clock has settled.
+let WARM = 150
+
+pub struct Line {
+    clip: string
+    age: number
+    health: number
+    pace: number
+}
+
+pub struct Scene {
+    base: int
+    lines: [string: [int: Line]] = [:]
+
+    fn line(self, name: string, tick: int) -> Line {
+        let lines = self.lines[name] ?? error("{name} isn't in the scene")
+        lines[tick] ?? error("nothing written of {name} at {tick}")
+    }
+
+    fn last(self) -> int {
+        arena.at.tick - self.base - 1
+    }
+
+    fn clip(self, name: string, tick: int) -> string {
+        self.line(name, tick).clip
+    }
+
+    fn health(self, name: string) -> number {
+        self.line(name, self.last()).health
+    }
+
+    fn pace(self, name: string, at: int = -1) -> number {
+        self.line(name, if at < 0 { self.last() } else { at }).pace
+    }
+
+    -- The first stretch of a clip from a step on: its first and last step, and how many.
+    fn span(self, name: string, clip: string, from: int = 1) -> (int, int, int) {
+        var first = -1
+        var last = -1
+
+        for tick in from..self.last() {
+            if self.clip(name, tick) == clip {
+                if first < 0 {
+                    first = tick
+                }
+
+                last = tick
+            } else if first >= 0 {
+                break
+            }
+        }
+
+        (first, last, if first < 0 { 0 } else { last - first + 1 })
+    }
+
+    fn did(self, name: string, clip: string) -> bool {
+        let (first, _, _) = self.span(name, clip)
+        first >= 0
+    }
+
+    -- How often a clip started.
+    fn count(self, name: string, clip: string) -> int {
+        var count = 0
+        var was = ""
+
+        for tick in 1..self.last() {
+            let now = self.clip(name, tick)
+
+            if now == clip and was != clip {
+                count += 1
+            }
+
+            was = now
+        }
+
+        count
+    }
+}
+
+var scene = Scene(base: 0)
+let reports: [string: Seen] = [:]
+
+-- Done at the start of a step of the scene, by the server.
+pub var cue: (fn(int))? = nil
+
+fn write_down(tick: int) {
+    now = tick
+
+    for f in arena.at.things() {
+        let name = f.player?.Name ?? continue
+        let lines = scene.lines[name] ?? continue
+
+        lines[tick - scene.base - 1] = Line(
+            clip: clip_of(f),
+            age: f.near.since.age(),
+            health: f.near.health,
+            pace: pace(f),
+        )
+    }
+
+    if let cue = cue {
+        cue(tick - scene.base)
+    }
+}
+
+arena.before = write_down
+
+client var backs_before = 0
+
+client remote fn learn(parts: [Part]) {
+    for part in parts {
+        there[part.name] = part
+    }
+
+    seen = Seen()
+    backs_before = screen.backs
+}
+
+client {
+    screen.rules.careful = true
+
+    screen.read = |tick| {
+        mine = tick
+        others = screen.view
+        let part = there[Players.LocalPlayer!.Name] ?? return
+        let step = tick - part.base
+
+        for at in part.script.attack {
+            if at == step {
+                screen.hands.attack.press()
+            }
+        }
+
+        for at in part.script.dodge {
+            if at == step {
+                screen.hands.dodge.press()
+            }
+        }
+
+        screen.hands.block = false
+
+        for span in part.script.block {
+            if step >= span.from and step <= span.to {
+                screen.hands.block = true
+            }
+        }
+    }
+}
+
+client remote fn ask_seen() {
+    let all = seen
+    var from = 1
+
+    while from <= all.poses.len() {
+        tell_seen(Seen(poses: all.poses[from..math.min(from + 199, all.poses.len())]))
+        from += 200
+    }
+
+    let facts: [Fact] = []
+
+    for f in screen.things() {
+        var left = -1.0
+
+        if let own = f.own_part {
+            left = 0
+
+            for soak in own.soaks {
+                left += soak.left
+            }
+        }
+
+        facts.push(Fact(
+            of: f.id,
+            health: f.near.health,
+            pace: pace(f),
+            left: left,
+            shields: f.near.shields.map(|shield| shield.since.age()),
+            stacks: f.near.slow?.stacks ?? 0,
+            burns: f.near.burn != nil,
+            ward: f.near.ward != nil,
+        ))
+    }
+
+    tell_seen(Seen(facts: facts, noises: all.noises, backs: screen.backs - backs_before, again: screen.again))
+    seen = Seen()
+}
+
+@limit(per_second: 200)
+server remote fn tell_seen(player: Player, part: Seen) {
+    let whole = reports[player.Name] ?? return
+
+    for pose in part.poses {
+        whole.poses.push(pose)
+    }
+
+    for noise in part.noises {
+        whole.noises.push(noise)
+    }
+
+    for fact in part.facts {
+        whole.facts.push(fact)
+    }
+
+    whole.backs += part.backs
+    whole.again += part.again
+}
+
+pub fn fighter(name: string) -> Fighter {
+    for f in arena.at.things() {
+        if f.player?.Name == name {
+            return f
+        }
+    }
+
+    error("no fighter for {name}")
+}
+
+-- Starts a scene with a script for each player there.
+pub fn play_scene(scripts: [string: Script], cues: (fn(int))? = nil) -> Scene {
+    scene = Scene(base: arena.at.tick + WARM)
+    cue = cues
+    let list: [Part] = []
+
+    for player in Players.playing {
+        for f in arena.of(player) {
+            arena.remove(f)
+        }
+
+        let _ = arena.add(player)
+        let part = Part(name: player.Name, base: scene.base, script: scripts[player.Name] ?? Script())
+        parts[player.Name] = part
+        scene.lines[player.Name] = [:]
+        list.push(part)
+    }
+
+    learn.all(list)
+    await go(scene, 0)
+    scene
+}
+
+-- Runs a scene until its step `till`.
+pub fn go(scene: Scene, till: int) {
+    while scene.last() < till {
+        await task.wait(1 / 60)
+    }
+}
+
+-- What a player's screen showed in this scene.
+pub fn screen_seen(player: Player) -> Seen {
+    let report = Seen()
+    reports[player.Name] = report
+    ask_seen(player)
+    await task.wait(1.2)
+    report
+}
+
+-- How many steps ago what a player's screen shows happened.
+pub fn lag_of(player: Player) -> int {
+    arena.at.tick - (arena.viewer_of(player)?.now?.view ?? arena.at.tick)
+}
+
+-- What a screen showed of somebody, held against the server's word on the same step: how many
+-- frames, and how many were another clip or another place in it than the server had within `off`
+-- steps.
+pub fn wrong_poses(scene: Scene, seen: Seen, name: string, off: int) -> (int, int) {
+    let id = fighter(name).id
+    var frames = 0
+    var wrong = 0
+
+    for pose in seen.poses {
+        let step = pose.tick - scene.base
+
+        if pose.of != id or step < 5 or step > scene.last() - 5 {
+            continue
+        }
+
+        frames += 1
+        var right = false
+
+        for tick in math.max(step - off, 1)..math.min(step + off, scene.last()) {
+            let line = scene.line(name, tick)
+            right = right or line.clip == pose.clip and math.abs(line.age - pose.age) <= 0.02 + math.abs(step - tick) / 60
+        }
+
+        if not right {
+            wrong += 1
+        }
+    }
+
+    (frames, wrong)
+}
+
+-- The first step at which a screen showed a clip of somebody, and the newest step of the server it
+-- knew of then.
+pub fn first_shown(scene: Scene, seen: Seen, name: string, clip: string) -> (int, int) {
+    let id = fighter(name).id
+
+    for pose in seen.poses {
+        if pose.of == id and pose.clip == clip {
+            return (pose.tick - scene.base, pose.told - scene.base)
+        }
+    }
+
+    (9999, 9999)
+}
+
+pub fn count_of(seen: Seen, what: string) -> int {
+    seen.noises.filter(|noise| noise.what == what).len()
+}
+
+pub fn near(a: number, b: number, off: number = 0.000001) -> bool {
+    math.abs(a - b) <= off
+}

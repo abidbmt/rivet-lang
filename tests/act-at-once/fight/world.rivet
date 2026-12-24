@@ -1,0 +1,109 @@
+use fight.{Fighter}
+
+-- What is there already in the task: where fighters stand, their clips and their sounds. Here each
+-- player follows a script, which both sides know, and what a screen showed is written down.
+pub let WALK = 16
+pub let REACH = 6
+
+-- Held from one step to another, both ends included.
+pub struct Span {
+    from: int
+    to: int
+}
+
+-- Standing at `x` from this step on.
+pub struct Spot {
+    from: int
+    x: number
+}
+
+-- What a player does, by the step of a scene.
+pub struct Script {
+    spots: [Spot] = []
+    attack: [int] = []
+    dodge: [int] = []
+    block: [Span] = []
+}
+
+-- A script on its way: whose, and the server's step its scene starts at.
+pub struct Part {
+    name: string
+    base: int
+    script: Script
+}
+
+pub fn spot_at(part: Part?, tick: int) -> CFrame? {
+    let part = part ?? return nil
+    var x = 500.0
+
+    for spot in part.script.spots {
+        if tick - part.base >= spot.from {
+            x = spot.x
+        }
+    }
+
+    CFrame(x, 0, 0)
+}
+
+pub let parts: [string: Part] = [:]
+pub var now = 0
+
+pub fn place_of(f: Fighter) -> CFrame? {
+    spot_at(parts[f.player?.Name ?? ""], now)
+}
+
+-- A clip as a screen showed it: whose, at which of the server's steps, and how far into it.
+pub struct Pose {
+    of: int
+    clip: string
+    age: number
+    tick: int
+    told: int
+}
+
+pub struct Noise {
+    what: string
+    of: int
+    tick: int
+}
+
+-- What a side knows of a fighter in the end. `left` is what its shields still soak, -1 where this
+-- side isn't told.
+pub struct Fact {
+    of: int
+    health: number
+    pace: number
+    left: number
+    shields: [number] = []
+    stacks: int = 0
+    burns: bool = false
+    ward: bool = false
+}
+
+-- What a screen showed since its scene started.
+pub struct Seen {
+    facts: [Fact] = []
+    poses: [Pose] = []
+    noises: [Noise] = []
+    backs: int = 0
+    again: int = 0
+}
+
+pub client let there: [string: Part] = [:]
+pub client var seen = Seen()
+pub client var mine = 0
+pub client var others = 0
+
+-- This side's own player stands where their step says, the others where the screen shows them.
+pub client fn place_seen(f: Fighter) -> CFrame? {
+    let player = f.player ?? return nil
+    spot_at(there[player.Name], if player == Players.LocalPlayer { mine } else { others })
+}
+
+pub client fn pose(of: int, clip: string, age: number, tick: int) {
+    seen.poses.push(Pose(of: of, clip: clip, age: age, tick: tick, told: others))
+}
+
+pub client fn play(what: string, of: int) {
+    seen.noises.push(Noise(what: what, of: of, tick: mine))
+}
