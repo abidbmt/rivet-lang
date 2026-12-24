@@ -26,6 +26,9 @@ pub enum Grip {
     Raising
     Ready
     Reloading(empty: bool)
+
+    -- The magazine is out, to see how full it is, and goes back in.
+    Looking
 }
 
 -- What everybody is told. `at` is where the feet are; yaw and pitch are radians.
@@ -96,6 +99,9 @@ pub struct Own {
     chambered: bool = true
     spare: [int] = []
 
+    -- One round for each pull of the trigger, or as long as it is held.
+    single: bool = true
+
     -- Rounds fired in this life, and the seconds until the bolt is back.
     shots: int = 0
     next: number = 0
@@ -126,12 +132,17 @@ pub struct Hands {
     trigger: bool = false
     fire: Press = Press(keep: 0.15)
     reload: Press = Press()
+
+    -- The reload key still held when the magazine comes out: the player wants to see it.
+    look: bool = false
+    switch: Press = Press()
     climb: Press = Press()
 }
 
 pub enum Noise {
     Climb(of: int)
     Dry(of: int)
+    Switch(of: int)
     Struck(of: int, by: int, number: int, from: Vector3, part: Part, dead: bool)
     Shot(of: int, number: int, from: Vector3, way: Vector3)
 }

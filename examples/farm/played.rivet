@@ -3,7 +3,8 @@ use arena.{arena, heard, screen, rules}
 use field.{field, my_field}
 use bullet.{shot}
 use body.{limbs}
-use death.{line}
+use told.{line}
+use gun.{by_feel}
 use harm.{hits, launch}
 use hold.{MUZZLE, eye_frame, gun_at}
 use measure.{pressed, struck}
@@ -37,6 +38,8 @@ pub struct Cue {
     -- Held until the next cue.
     fire: bool = false
     reload: bool = false
+    look: bool = false
+    switch: bool = false
 }
 
 fn follow(cues: [Cue], time: number, last: number, hands: Hands) {
@@ -57,6 +60,7 @@ fn follow(cues: [Cue], time: number, last: number, hands: Hands) {
             hands.crouch = cue.crouch
             hands.aim = cue.aim
             hands.trigger = cue.fire
+            hands.look = cue.look
 
             if cue.at > last {
                 if cue.climb {
@@ -69,6 +73,10 @@ fn follow(cues: [Cue], time: number, last: number, hands: Hands) {
 
                 if cue.reload {
                     hands.reload.press()
+                }
+
+                if cue.switch {
+                    hands.switch.press()
                 }
             }
         }
@@ -89,7 +97,7 @@ client fn play_cues(cues: [Cue]) {
 }
 
 -- Half a minute that shows all there is: each plate, both bots, a burst from the hip, a change of magazine, a
--- run, a crouch, a lean and a climb.
+-- run, a crouch, a lean, a climb and a look at the magazine.
 fn tour() -> [Cue] {
     [
         Cue(at: 0),
@@ -101,7 +109,7 @@ fn tour() -> [Cue] {
         Cue(at: 3.2, yaw: 0.115, pitch: 0.001, aim: true),
         Cue(at: 4, yaw: 0.115, pitch: 0.001, aim: true, fire: true),
         Cue(at: 4.05, yaw: 0.115, pitch: 0.001, aim: true),
-        Cue(at: 4.8, yaw: 0.28, pitch: -0.02),
+        Cue(at: 4.8, yaw: 0.28, pitch: -0.02, switch: true),
         Cue(at: 5.5, yaw: 0.28, pitch: -0.02, fire: true),
         Cue(at: 6.1, yaw: 0.28, pitch: -0.02),
         Cue(at: 6.8, yaw: 0.28, pitch: -0.02, aim: true),
@@ -115,7 +123,7 @@ fn tour() -> [Cue] {
         Cue(at: 19.6, side: -1, aim: true, crouch: true),
         Cue(at: 21, lean: 1, aim: true, crouch: true, fire: true),
         Cue(at: 21.4, lean: -1, aim: true),
-        Cue(at: 23, reload: true),
+        Cue(at: 23, reload: true, look: true),
         Cue(at: 27),
     ]
 }
@@ -518,6 +526,7 @@ test("a magazine is fired in two and a quarter seconds, and changed in three") {
     let man = dummy(-9, 14)
     await task.wait(1)
     let own = man.own()
+    man.own().single = false
     man.hands.trigger = true
     man.hands.fire.press()
     let from = own.shots
@@ -575,10 +584,49 @@ test("two shots to the chest kill, and he is back at his place four seconds late
     expect(fallen(bot.near))
 }
 
+test("the magazine comes out to be looked at, and goes back in with what it held") {
+    let man = dummy(-9, 14)
+    await task.wait(1)
+    let own = man.own()
+    own.rounds = 16
+    man.hands.look = true
+    man.hands.reload.press()
+    await task.wait(1.2)
+    expect(man.near.grip == .Looking)
+    expect(by_feel(own) == "About half, and 6 more on you")
+    man.hands.look = false
+    await task.wait(2)
+    expect(man.near.grip == .Ready)
+    expect(own.rounds == 16)
+
+    -- A tap changes it, unless none holds more.
+    man.hands.reload.press()
+    await task.wait(2.6)
+    expect(own.rounds == 31)
+    man.hands.reload.press()
+    await task.wait(3)
+    expect(own.rounds == 31)
+}
+
+test("one pull of the trigger is one shot, until the switch says otherwise") {
+    let man = dummy(-9, 14)
+    await task.wait(1)
+    let own = man.own()
+    man.hands.trigger = true
+    man.hands.fire.press()
+    await task.wait(0.5)
+    expect(own.shots == 1)
+    man.hands.switch.press()
+    await task.wait(0.5)
+    expect(own.shots > 4)
+    man.hands.trigger = false
+}
+
 -- How far the barrel points from where it did, up and to the left in degrees, at each round of a burst.
 fn burst(man: Soldier, count: int) -> [Vector3] {
     let ways: [Vector3] = []
     let own = man.own()
+    own.single = false
     man.hands.trigger = true
 
     while ways.len() < count {
