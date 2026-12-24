@@ -167,6 +167,35 @@ test("with a wall at the shoulder it looks over the head, and not into a roof") 
     near(above(2.2).Y, 0)
 }
 
+test("backed against a wall the camera climbs, and the player stays in the picture, small") {
+    let w: Boxes[int] = Boxes(ground: 0, stops: |_| true)
+    w.wall(-30, 0, 30, 0, 0, 6, 0.25, 1)
+    var feet = Vector3.zero
+    let views = Views(rules: [("behind", |_| View(from: feet + Vector3(0, 6.8, 0), way: CFrame.Angles(-0.2, 0, 0), aside: 2.7, back: 12, climbs: 4))], free: |a, b| w.free(a, b))
+    var last: CFrame? = nil
+
+    for i in 0..180 {
+        -- Backwards into the wall, and there they stay.
+        feet = Vector3(0, 0, math.min(-20 + i * 0.27, -1.5))
+        views.move(1 / 60)
+        let now = views.shown!
+        let head = now.Inverse() * (feet + Vector3(0, 6, 0))
+        let low = math.deg(math.atan2(-head.Y, -head.Z))
+
+        -- Half the picture is 35 degrees. Only a man who runs into the wall leaves it, for a tenth of a second.
+        expect(-head.Z > 2.5 and low < if i < 62 or i > 90 { 36 } else { 43 })
+
+        if let last = last {
+            expect(math.deg(math.acos(math.clamp(last.LookVector.Dot(now.LookVector), -1, 1))) < 4)
+        }
+
+        last = now
+    }
+
+    -- And the hand still says the way to the side.
+    near(views.shown!.LookVector.X, 0)
+}
+
 test("one sees through whoever stands in the way, and through nobody else") {
     let eye = Vector3(0, 5, 12)
     let me = Vector3(0, 5, 0)

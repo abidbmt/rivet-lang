@@ -31,7 +31,7 @@ client fn shoulder(dt: number) -> View? {
 
     let fallen = if not man.near.fight.up() { eased(man.near.fight.since.age() / 0.6) } else { 0 }
     let over = Vector3(0, 1.9 - 1.1 * fallen, 0) * METRE
-    View(from: at.Position + over, way: gaze.frame(), aside: 0.75 * METRE, back: 3.4 * METRE, wide: 72, of: man.id)
+    View(from: at.Position + over, way: gaze.frame(), aside: 0.75 * METRE, back: 3.4 * METRE, climbs: 4, wide: 72, of: man.id)
 }
 
 client let views = Views(rules: [("shoulder", shoulder)], free: struck, clears: "SeeThrough")
