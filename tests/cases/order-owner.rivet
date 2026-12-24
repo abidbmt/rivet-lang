@@ -1,0 +1,54 @@
+-- `o.f op= v` works `o` out once, whatever `v` or the operator needs.
+struct Money {
+    coins: int
+
+    fn +(self, other: Money) -> Money {
+        Money(coins: self.coins + other.coins)
+    }
+}
+
+enum Mood {
+    Calm
+    Angry(level: int)
+}
+
+struct Purse {
+    coins: int = 10
+    saved: Money = Money(coins: 1)
+    spent: int = 0
+    mood: Mood = .Calm
+}
+
+let purse = Purse()
+var asked = 0
+
+fn the_purse() -> Purse {
+    asked += 1
+    purse
+}
+
+fn split(players: int, more: int?) {
+    the_purse().coins //= players
+    print("{purse.coins} coins, asked {asked}")
+
+    the_purse().coins += more ?? asked
+    print("{purse.coins} coins, asked {asked}")
+
+    the_purse().saved += Money(coins: asked)
+    print("{purse.saved}, asked {asked}")
+
+    the_purse().mood = .Angry(level: asked)
+    print("{purse.mood}, asked {asked}")
+
+    the_purse().spent = if let n = more {
+        asked += 1
+        n
+    } else {
+        asked
+    }
+
+    print("{purse.spent}, asked {asked}")
+}
+
+split(2, nil)
+split(2, 5)

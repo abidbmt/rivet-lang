@@ -1,0 +1,24 @@
+error: order-places.rivet:35: this Spark was removed
+  at order-places.rivet:35
+  in the `spawn` at order-places.rivet:34
+error: order-places.rivet:39: this Spark was removed
+  at order-places.rivet:39
+  in the `spawn` at order-places.rivet:38
+for a spark removed
+error: order-places.rivet:43: this Spark was removed
+  at order-places.rivet:43
+  in the `spawn` at order-places.rivet:42
+for the place
+for the value
+for a place past the end
+error: order-places.rivet:48: no place 3 in a list of 2
+  at order-places.rivet:48
+  in the `spawn` at order-places.rivet:46
+for a door
+for a door
+error: order-places.rivet:53: hall.door can't go from Locked to Locked: Locked goes to Shut
+  at order-places.rivet:53
+  in the `spawn` at order-places.rivet:52
+1
+1
+[1, 2] House(door: Locked(key: 2))
