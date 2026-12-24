@@ -21,7 +21,7 @@ struct Body {
     hides: bool = false
 }
 
-let HIDES = 2.3 * METRE
+let HIDES = 3.1 * METRE
 
 client let bodies: [int: Body] = [:]
 

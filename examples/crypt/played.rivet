@@ -5,7 +5,7 @@ use kinds.{KINDS, kind_named}
 use friends.{companions}
 use guide.{hand_over, lead}
 use foes.{foe, foe_at, foes, hunter, remove, seed, think}
-use map.{free, middle, open_between, struck, CELL, is_stone, square}
+use map.{free, middle, open_between, struck, CELL, WIDE, is_stone, square}
 use numbers.{METRE}
 use strain.{feel, strain_of}
 use visit.{visit}
@@ -31,6 +31,31 @@ test("walls keep a body out and stop a look, and a doorway lets both through") {
     expect(math.abs(struck(middle(8, 11), middle(8, 1)) - 0.45) < 0.001)
     expect(struck(eye, Vector3(0, -1.6 * METRE, 0)) == 0)
     expect(math.abs(struck(middle(8, 12) + eye, middle(8, 12) - eye) - 0.5) < 0.001)
+}
+
+test("a part stands wherever the map has a wall") {
+    let crypt = workspace.FindFirstChild("Crypt") ?? return
+    var wrong = 0
+
+    for row in 6..36 {
+        for column in 1..WIDE - 2 {
+            let at = middle(column, row) + Vector3.yAxis
+
+            let wall = crypt.GetChildren().find(|one| {
+                let part = one as? Part ?? return false
+                let off = at - part.Position
+                part.Name == "Wall" and math.abs(off.X) < part.Size.X / 2 and math.abs(off.Z) < part.Size.Z / 2
+            })
+
+            let edge = not is_stone(column - 1, row) or not is_stone(column + 1, row) or not is_stone(column, row - 1) or not is_stone(column, row + 1)
+
+            if (wall != nil) != (is_stone(column, row) and edge) {
+                wrong += 1
+            }
+        }
+    }
+
+    expect(wrong == 0)
 }
 
 -- A server of the test's own, whose steps run as fast as they go.
