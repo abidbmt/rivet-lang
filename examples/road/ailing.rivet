@@ -200,8 +200,18 @@ client fn key() -> string {
     }
 }
 
+-- A phone has no button for it: there it is the most urgent thing first.
+client fn other() -> string {
+    match UserInputService.PreferredInput {
+        KeyboardAndMouse => "     G: something else"
+        Gamepad => "     ►: something else"
+        _ => ""
+    }
+}
+
 client fn ailing() -> ScreenGui {
     let small = room().X < 600 or room().Y < 500
+    let upright = room().X < 600
 
     ScreenGui(Name: "Ailing", ResetOnSpawn: false, IgnoreGuiInset: true) {
         fit()
@@ -214,7 +224,8 @@ client fn ailing() -> ScreenGui {
         ) {
             UIListLayout(Padding: UDim(0, 2))
 
-            for line in ails {
+            -- A phone held upright has its buttons under the third.
+            for line in if upright { ails[1..math.min(3, ails.len())] } else { ails } {
                 TextLabel(
                     Text: line.text,
                     Size: UDim2(1, 0, 0, 0),
@@ -233,7 +244,7 @@ client fn ailing() -> ScreenGui {
         Frame(
             Visible: helps != "",
             AnchorPoint: Vector2(0.5, 1),
-            Position: UDim2.fromScale(0.5, if small { 0.72 } else { 0.8 }),
+            Position: UDim2.fromScale(0.5, if upright { 0.78 } else if small { 0.72 } else { 0.8 }),
             Size: UDim2(0, if small { 280 } else { 420 }, 0, 0),
             AutomaticSize: .Y,
             BackgroundTransparency: 1,
@@ -241,7 +252,7 @@ client fn ailing() -> ScreenGui {
             UIListLayout(Padding: UDim(0, 4), HorizontalAlignment: .Center)
 
             TextLabel(
-                Text: "{key()}: {helps}{if next { "     G: something else" } else { "" }}",
+                Text: "{key()}: {helps}{if next { other() } else { "" }}",
                 Size: UDim2(1, 0, 0, 0),
                 AutomaticSize: .Y,
                 BackgroundTransparency: 1,

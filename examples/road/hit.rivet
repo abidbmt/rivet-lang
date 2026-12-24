@@ -48,6 +48,7 @@ struct Room {
 pub struct Machine {
     vehicle: Vehicle
     rooms: [Room] = []
+    tough: [Tough] = []
     taken: [number] = []
     holes: [number] = []
     left: [number] = []
@@ -85,6 +86,7 @@ pub fn new_machine(vehicle: Vehicle) -> Machine {
     }
 
     for (i, part) in vehicle.parts.enumerate() {
+        made.tough.push(tough(part.job))
         made.taken.push(0)
         made.holes.push(0)
         made.left.push(1)
@@ -136,7 +138,7 @@ pub fn state(machine: Machine, index: int) -> State {
         return if man.down() { .Out } else if man.hurt() { .Hurt } else { .Whole }
     }
 
-    let its = tough(machine.vehicle.parts[index].job)
+    let its = machine.tough[index]
     let taken = machine.taken[index]
     if taken >= its.out { .Out } else if taken >= its.hurt { .Hurt } else { .Whole }
 }

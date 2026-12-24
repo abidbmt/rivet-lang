@@ -62,7 +62,7 @@ test fn sum_takes() -> number {
     (os.clock() - began) * 1000
 }
 
-test("forty vehicles that leak and burn, and their crews that see to it, take the server under 0.3 ms a step") {
+test("forty vehicles that leak and burn, and their crews that see to it, on the server") {
     let numbers = forty()
     let takes: [number] = []
 

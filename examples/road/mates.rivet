@@ -197,8 +197,9 @@ fn renew(number: int, car: Car, tick: int) {
 -- Those who got out, and everybody's hands
 ------------------------------------------------------------------------
 
--- A program beside its car: it does what is to be done there, runs from a fire, and gets in again.
-fn mind_outside(who: Mover, man: Man, calm: bool) {
+-- A program beside its car: it does what is to be done there, runs from a fire, and gets in again. `looks` is
+-- whether it looks round for something else to do.
+fn mind_outside(who: Mover, man: Man, calm: bool, looks: bool) {
     let hands = who.hands
     hands.gas = 0
     let (mover, car) = numbered(who.kept().got_out_of) ?? return
@@ -211,11 +212,15 @@ fn mind_outside(who: Mover, man: Man, calm: bool) {
         return
     }
 
-    let can = deeds(who)
-    let wants = who.kept().wants
+    if looks {
+        let can = deeds(who)
+        let wants = who.kept().wants
 
-    if wants == nil or not can.contains(wants) {
-        who.kept().wants = can.find(|deed| deed.task.outside() and not done_by_another(car.number, who, deed))
+        if wants == nil or not can.contains(wants) {
+            who.kept().wants = can.find(|deed| deed.task.outside() and not done_by_another(car.number, who, deed))
+        }
+    } else if who.kept().wants == nil {
+        return
     }
 
     if who.kept().wants == nil or not calm or car.motion.speed.Magnitude > STILL {
@@ -242,30 +247,47 @@ fn done_by_another(number: int, who: Mover, deed: Deed) -> bool {
     arena.at.things().any(|other| other.id != who.id and other.kept().got_out_of == number and other.kept().wants == deed)
 }
 
--- One step of what everybody does with their hands. `calm` says it of a car.
+-- One step of what everybody does with their hands. `calm` says it of a car. A program's hands move ten times a second, and
+-- a player's in each step, for their bar to run smoothly.
 pub fn lend_hands(tick: int, calm: fn(int) -> bool) {
     for who in arena.at.things() {
-        let man = man_of(who.near) ?? continue
-        let kept = who.kept()
+        let looks = (tick + who.id) % 6 == 0
 
-        if who.player != nil {
-            if (tick + who.id) % 6 == 0 {
-                man.can = deeds(who)
-            }
-
-            if who.hands.other.take() {
-                kept.choice += 1
-            }
-
-            kept.wants = if who.hands.help and man.can.len() > 0 { man.can[kept.choice % man.can.len() + 1] } else { nil }
-
-            if not who.hands.help and man.does != nil {
-                kept.choice = 0
-            }
-        } else if man.seat == nil and kept.got_out_of != 0 and not man.out and (tick + who.id) % 6 == 0 {
-            mind_outside(who, man, calm(kept.got_out_of))
+        if who.player == nil and not looks {
+            continue
         }
 
-        work(who, kept.wants)
+        let man = man_of(who.near) ?? continue
+
+        if who.player != nil {
+            choose(who, man, looks)
+            work(who, who.kept().wants, 1 / RATE)
+            continue
+        }
+
+        if man.seat == nil and who.kept().got_out_of != 0 and not man.out {
+            mind_outside(who, man, calm(who.kept().got_out_of), looks: (tick + who.id) % 18 == 0)
+        }
+
+        work(who, who.kept().wants, 6 / RATE)
+    }
+}
+
+-- What a player's keys ask for.
+fn choose(who: Mover, man: Man, looks: bool) {
+    let kept = who.kept()
+
+    if looks {
+        man.can = deeds(who)
+    }
+
+    if who.hands.other.take() {
+        kept.choice += 1
+    }
+
+    kept.wants = if who.hands.help and man.can.len() > 0 { man.can[kept.choice % man.can.len() + 1] } else { nil }
+
+    if not who.hands.help and man.does != nil {
+        kept.choice = 0
     }
 }

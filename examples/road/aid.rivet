@@ -1,4 +1,3 @@
-use rivet.act.{RATE}
 use arena.{arena}
 use battle.{machine_of}
 use deeds.{Deed, Doing, Task}
@@ -186,8 +185,8 @@ fn beside(car: Car, found: [Deed]) {
     }
 }
 
--- One step of what a man does: `wants` is what his hands ask for, `nil` for nothing.
-pub fn work(who: Mover, wants: Deed?) {
+-- `dt` seconds of what a man does: `wants` is what his hands ask for, `nil` for nothing.
+pub fn work(who: Mover, wants: Deed?, dt: number) {
     let man = man_of(who.near) ?? return
     let deed = wants
 
@@ -207,22 +206,22 @@ pub fn work(who: Mover, wants: Deed?) {
 
     -- For somebody without hands to spare it takes twice as long, and longer.
     let hands = math.max(man.wounds.hands(), 0.4)
-    doing.done += hands / deed.task.takes() / RATE
+    doing.done += hands / deed.task.takes() * dt
 
     if deed.task == .PutOut {
-        quench(man)
+        quench(man, dt)
     } else if doing.done >= 1 {
         man.does = nil
         finish(man, deed)
     }
 }
 
-fn quench(man: Man) {
+fn quench(man: Man, dt: number) {
     let car = car_by(man) ?? return
     let machine = machine_of(car)
     let its = stores_of(car.number)
-    its.bottle = math.max(its.bottle - 1 / RATE, 0)
-    machine.fire -= QUENCHES / RATE
+    its.bottle = math.max(its.bottle - dt, 0)
+    machine.fire -= QUENCHES * dt
 
     if machine.fire < 0.02 {
         machine.fire = 0
