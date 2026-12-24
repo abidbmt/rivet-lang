@@ -281,7 +281,7 @@ test("two cars that lean on each other at 700 km/h are in one place on every scr
             }
         }
 
-        let near = at_touch.filter(|off| off < WIDE / 2).len() / at_touch.len() * 100
+        let near = at_touch.count(|off| off < WIDE / 2) / at_touch.len() * 100
         print("{way * 2000} ms: {hits} touches, {string.format("%.1f", near)} of 100 in place, half within {string.format("%.2f", quantile(at_touch, 0.5))} studs, the worst {string.format("%.2f", quantile(at_touch, 1))}; 999 of 1000 frames jump under {string.format("%.2f", quantile(jumps, 0.999))}, the worst {string.format("%.2f", quantile(jumps, 1))}, her own {string.format("%.2f", quantile(own, 0.999))} in {jumps.len()} frames, and {string.format("%.2f", pushed)} while the clock is put right; {all_hits} crashes, heard {heard}; went back {backs} times and ran {again} steps again in {steps}")
         expect(near > 98)
 

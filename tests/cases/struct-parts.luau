@@ -43,7 +43,7 @@ end
 
 print(sum)
 
-local function find_tile(want: number)
+@native local function find_tile(want: number)
 	local _1 = nil
 
 	for _, t: {any} in tiles do

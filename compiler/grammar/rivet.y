@@ -255,7 +255,8 @@ not_e: cmp | NOT not_e ;
 cmp: range
    | range EQEQ range | range NE range
    | range LT range | range LE range | range GT range | range GE range
-   | range IS type
+   | range IS type | range IS NOT type
+   | range IS DOT NAME | range IS NOT DOT NAME
    ;
 range: add | add DOTDOT add ;
 add: mul | add PLUS mul | add MINUS mul ;

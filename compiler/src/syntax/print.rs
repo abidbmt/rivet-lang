@@ -95,7 +95,7 @@ fn level(kind: &ExprKind) -> u8 {
         },
         ExprKind::Prefix(PrefixOp::Not, _) => L_NOT,
         ExprKind::Prefix(..) => L_UNARY,
-        ExprKind::Is(..) => L_CMP,
+        ExprKind::Is(..) | ExprKind::IsCase(..) => L_CMP,
         ExprKind::As(..) | ExprKind::AsOpt(..) => L_CAST,
         _ => L_POSTFIX,
     }
@@ -806,10 +806,15 @@ impl Printer<'_> {
                 }
                 self.out.push_str(&text);
             }
-            ExprKind::Is(a, t) => {
+            ExprKind::Is(a, not, t) => {
                 self.expr(*a, L_RANGE);
-                self.out.push_str(" is ");
+                self.out.push_str(if *not { " is not " } else { " is " });
                 self.ty(*t);
+            }
+            ExprKind::IsCase(a, not, case) => {
+                self.expr(*a, L_RANGE);
+                self.out.push_str(if *not { " is not ." } else { " is ." });
+                self.out.push_str(&case.text);
             }
             ExprKind::As(a, t) => {
                 self.expr(*a, L_CAST);

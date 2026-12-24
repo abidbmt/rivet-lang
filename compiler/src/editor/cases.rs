@@ -16,11 +16,16 @@ use crate::diag::{Diagnostic, Fix};
 use crate::names::{Names, Recv, Sym};
 use crate::source::{SourceFile, Span};
 use crate::syntax::tree::PrefixOp;
-use crate::syntax::tree::{Arm, BinOp, Cond, Else, ExprId, ExprKind, PatId, PatKind, Tree};
+use crate::syntax::tree::{
+    Arm, BinOp, Cond, Else, ExprId, ExprKind, PatId, PatKind, StmtKind, Tree,
+};
 use crate::typed::{EnumId, Program};
 
 /// How many places a hover lists before it only counts the rest.
 const SHOWN: usize = 8;
+
+/// Ends what `Cases::tests` calls a value that a case holds.
+const INSIDE: &str = " inside";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Kind {
@@ -46,7 +51,8 @@ pub struct Place {
     /// For `Kind::Rest`, whether it takes what the `match` goes over, and
     /// not a value that one of its cases holds.
     pub top: bool,
-    /// The tests it was read from, `verb == .Go`, for `Kind::Test`.
+    /// The tests it was read from, `verb == .Go`, for `Kind::Test`. That of
+    /// an `if let` is from its `let` on.
     pub tests: Vec<Span>,
 }
 
@@ -62,14 +68,17 @@ pub struct Cases<'a> {
     /// The `if` each test is of, and the `if` each `else if` belongs to.
     test_of: HashMap<ExprId, ExprId>,
     else_of: HashMap<ExprId, ExprId>,
+    /// The pattern each value of an `if let` or `while let` is asked for.
+    let_of: HashMap<ExprId, PatId>,
 }
 
-/// A comparison with a case written out: `order.verb == .Go`.
+/// A question about one case: `order.verb == .Go`, `man.doing is .Down`, or
+/// the pattern of `if let Down(ends) = man.doing`, whose `id` is the value's.
 struct Test {
     id: ExprId,
     /// The case.
     case: u32,
-    /// `==`, not `!=`.
+    /// `==` or `is`, not `!=` or `is not`.
     equal: bool,
 }
 
@@ -99,7 +108,13 @@ impl<'a> Cases<'a> {
             part_of: HashMap::new(),
             test_of: HashMap::new(),
             else_of: HashMap::new(),
+            let_of: HashMap::new(),
         };
+        for s in &tree.stmts {
+            if let StmtKind::While(Cond::Let(pat, value), _) = &s.kind {
+                c.let_of.insert(*value, *pat);
+            }
+        }
         for (id, e) in (0..).zip(&tree.exprs) {
             match &e.kind {
                 ExprKind::Binary(BinOp::And | BinOp::Or, a, b) => {
@@ -110,8 +125,14 @@ impl<'a> Cases<'a> {
                     c.part_of.insert(*a, id);
                 }
                 ExprKind::If { cond, els, .. } => {
-                    if let Cond::Expr(t) = cond {
-                        c.test_of.insert(*t, id);
+                    match cond {
+                        Cond::Expr(t) => {
+                            c.test_of.insert(*t, id);
+                        }
+                        Cond::Let(pat, value) => {
+                            c.test_of.insert(*value, id);
+                            c.let_of.insert(*value, *pat);
+                        }
                     }
                     if let Some(Else::If(next)) = els {
                         c.else_of.insert(*next, id);
@@ -160,6 +181,14 @@ impl<'a> Cases<'a> {
 
     fn span(&self, e: ExprId) -> Span {
         self.tree.expr(e).span
+    }
+
+    /// Where a test is written: for the value of an `if let`, from its `let`
+    /// on.
+    fn asked_at(&self, e: ExprId) -> Span {
+        let at = self.span(e);
+        let word = self.let_of.get(&e).and_then(|p| self.tree.lets.get(p));
+        word.map_or(at, |w| w.to(at))
     }
 
     /// Code on one line, cut to `most` characters.
@@ -319,7 +348,7 @@ impl<'a> Cases<'a> {
         }
     }
 
-    // ---- `==` and `!=` ----
+    // ---- `==`, `is` and `if let` ----
 
     /// The case a value written out is: `.Go`, `Verb.Go`, `.Put(sign)`.
     fn case_expr(&self, e: ExprId) -> Option<(EnumId, u32)> {
@@ -335,30 +364,45 @@ impl<'a> Cases<'a> {
         // `or`: together they say what happens to a case none of them names.
         let mut asked: Vec<((ExprId, String), Vec<Test>)> = Vec::new();
         let mut at: HashMap<(ExprId, String), usize> = HashMap::new();
-        for (id, x) in (0..).zip(&self.tree.exprs) {
-            let ExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b) = &x.kind else {
-                continue;
-            };
-            let (of, (en, c)) = match (self.case_expr(*a), self.case_expr(*b)) {
-                (None, Some(c)) => (*a, c),
-                (Some(c), None) => (*b, c),
-                _ => continue,
-            };
-            if en != e {
-                continue;
-            }
-            let key = (self.head(id), self.short(self.span(of), usize::MAX));
+        let mut ask = |of: String, test: Test| {
+            let key = (self.head(test.id), of);
             let i = *at.entry(key.clone()).or_insert_with(|| {
                 asked.push((key, Vec::new()));
                 asked.len() - 1
             });
-            asked[i].1.push(Test {
-                id,
-                case: c,
-                equal: *op == BinOp::Eq,
-            });
+            asked[i].1.push(test);
+        };
+        let whole = |x: ExprId| self.short(self.span(x), usize::MAX);
+        for (id, x) in (0..).zip(&self.tree.exprs) {
+            let (of, (en, case), equal) = match &x.kind {
+                ExprKind::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b) => {
+                    match (self.case_expr(*a), self.case_expr(*b)) {
+                        (None, Some(c)) => (*a, c, *op == BinOp::Eq),
+                        (Some(c), None) => (*b, c, *op == BinOp::Eq),
+                        _ => continue,
+                    }
+                }
+                ExprKind::IsCase(a, not, n) => match self.named.get(&n.span.start) {
+                    Some(&c) => (*a, c, !not),
+                    None => continue,
+                },
+                _ => continue,
+            };
+            if en == e {
+                ask(whole(of), Test { id, case, equal });
+            }
         }
-        for ((head, _), tests) in &asked {
+        let mut lets: Vec<(ExprId, PatId)> = self.let_of.iter().map(|(&v, &p)| (v, p)).collect();
+        lets.sort();
+        for (id, pat) in lets {
+            let mut named = Vec::new();
+            self.named_in(pat, e, whole(id), &mut named);
+            for (of, case) in named {
+                let equal = true;
+                ask(of, Test { id, case, equal });
+            }
+        }
+        for ((head, of), tests) in &asked {
             if case.is_some() && tests.iter().any(|t| Some(t.case) == case) {
                 continue;
             }
@@ -368,9 +412,32 @@ impl<'a> Cases<'a> {
                 kind: Kind::Test,
                 said,
                 whole: self.span(*head),
-                top: true,
-                tests: tests.iter().map(|t| self.span(t.id)).collect(),
+                top: !of.ends_with(INSIDE),
+                tests: tests.iter().map(|t| self.asked_at(t.id)).collect(),
             });
+        }
+    }
+
+    /// The cases of `e` that the pattern of an `if let` names, each with what
+    /// is asked: the value `of`, or one that a case of it holds.
+    fn named_in(&self, p: PatId, e: EnumId, of: String, out: &mut Vec<(String, u32)>) {
+        if let PatKind::Named(_, q) = &self.tree.pat(p).kind {
+            return self.named_in(*q, e, of, out);
+        }
+        let Some((name, at, args)) = self.case_pat(p) else {
+            return;
+        };
+        if let Some(&(en, c)) = self.named.get(&at)
+            && en == e
+        {
+            out.push((of.clone(), c));
+        }
+        for (i, &a) in args.iter().enumerate() {
+            let i = match &self.tree.pat(a).kind {
+                PatKind::Named(n, _) => self.value_at(at, &n.text),
+                _ => i,
+            };
+            self.named_in(a, e, format!("{of} {name} {i}{INSIDE}"), out);
         }
     }
 
@@ -391,12 +458,12 @@ impl<'a> Cases<'a> {
 
     /// Where tests that don't name the case lead it, and that in words.
     fn led(&self, head: ExprId, tests: &[Test]) -> (Span, String) {
-        let first = self.span(tests[0].id);
+        let first = self.asked_at(tests[0].id);
         let mut last = None;
         let mut e = head;
         loop {
             let ExprKind::If { cond, then, els } = &self.tree.expr(e).kind else {
-                let text = self.short(self.span(e), 70);
+                let text = self.short(self.asked_at(e), 70);
                 let is = match self.says(e, tests) {
                     Some(true) => "is true for it",
                     Some(false) => "is false for it",
@@ -404,18 +471,17 @@ impl<'a> Cases<'a> {
                 };
                 return (first, format!("`{text}` {is}"));
             };
-            if let Cond::Expr(c) = cond
-                && tests.iter().any(|t| self.within(t.id, *c))
-            {
-                let text = self.short(self.span(*c), 60);
+            let (Cond::Expr(c) | Cond::Let(_, c)) = cond;
+            if tests.iter().any(|t| self.within(t.id, *c)) {
+                let text = self.short(self.asked_at(*c), 60);
                 match self.says(*c, tests) {
                     Some(true) => return (then.span, format!("the block of `if {text}`")),
                     // `if verb != .Go and near`: what else is asked decides.
                     None => {
                         let said = format!("`if {text}`, which doesn't name it");
-                        return (self.span(*c), said);
+                        return (self.asked_at(*c), said);
                     }
-                    Some(false) => last = Some((self.span(*c), text)),
+                    Some(false) => last = Some((self.asked_at(*c), text)),
                 }
             }
             match els {

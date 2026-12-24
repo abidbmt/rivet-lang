@@ -31,6 +31,7 @@ mod owners;
 mod rich;
 mod show;
 mod slips;
+mod sure;
 mod traits;
 mod walks;
 mod whose;
@@ -145,7 +146,9 @@ pub fn check_names(
         use_near: HashSet::new(),
         below_reads: Vec::new(),
         promised: HashSet::new(),
-        tested: Vec::new(),
+        told: Vec::new(),
+        left: None,
+        gone: false,
         too_wide: HashSet::new(),
         naming: None,
         top_vars: HashSet::new(),
@@ -803,8 +806,14 @@ struct Checker<'a> {
     /// `did you mean` offered there, so the file's reads of it say nothing
     /// more.
     use_near: HashSet<(usize, String)>,
-    /// Names the `if`s round this line say aren't nil: `if winner != nil`.
-    tested: Vec<String>,
+    /// What the tests before this line said isn't nil (`sure.rs`).
+    told: Vec<sure::Told>,
+    /// What the block checked last learned by its end, or `None` when it
+    /// never comes back.
+    left: Option<Vec<sure::Told>>,
+    /// The lines from here to the block's end never run: every way through
+    /// an `if` above them leaves.
+    gone: bool,
     /// Values, by their code, told to be of a class too wide for what is
     /// asked of them: `humanoid.Health` of an Instance. The next says nothing.
     too_wide: HashSet<(Option<FnId>, String)>,
@@ -1002,7 +1011,7 @@ fn expr_name(e: &ExprKind) -> &'static str {
         ExprKind::Prefix(PrefixOp::Await, _) => "`await`",
         ExprKind::Prefix(PrefixOp::Try, _) => "`try`",
         ExprKind::Prefix(PrefixOp::Catch, _) => "`catch`",
-        ExprKind::Is(..) => "`is`",
+        ExprKind::Is(..) | ExprKind::IsCase(..) => "`is`",
         ExprKind::As(..) => "`as`",
         ExprKind::OptField(..) => "`?.`",
         ExprKind::Unwrap(_) => "`!`",
@@ -1277,6 +1286,8 @@ impl<'a> Checker<'a> {
         std::mem::swap(&mut self.top, &mut self.tops[m]);
         std::mem::swap(&mut self.scopes[0], &mut self.top_scopes[m]);
         self.cur = m;
+        // A file reads nothing of what another tested.
+        self.told.clear();
     }
 
     fn top_of(&self, m: usize) -> &HashMap<String, Binding> {
@@ -2095,23 +2106,19 @@ impl<'a> Checker<'a> {
             let local = &self.p.locals[l as usize];
             let name = local.name.clone();
             let subject = format!("`{name}`");
-            if let Some(&(value, made)) = self
-                .made_by
-                .get(&l)
-                .filter(|_| !local.mutable && !self.tested.contains(&name))
-            {
+            if let Some(&(value, made)) = self.made_by.get(&l).filter(|_| !local.mutable) {
                 let fix = Self::handled(&name, &self.text_of(value), self.postfix(value), made);
                 return Some((
                     subject,
                     format!("handle the nil where `{name}` is made: `{fix}`"),
                 ));
             }
-            // `if winner != nil` asks, and gives no name that is sure.
-            if self.tested.contains(&name) {
+            // `if winner != nil` makes a `let` sure, and not a `var`.
+            if self.was_asked(&name) {
                 return Some((
                     subject,
                     format!(
-                        "`{name} != nil` doesn't make it sure: write `if let {name} = {name} {{ ... }}`"
+                        "a `var` can change after the test, so it isn't sure: `if let {name} = {name} {{ ... }}`"
                     ),
                 ));
             }
@@ -2136,6 +2143,16 @@ impl<'a> Checker<'a> {
         } else {
             "this".to_string()
         };
+        // `if goal.cover != nil`: what it holds can change after the test.
+        if self.was_asked(&text) {
+            let name = self.name_for(t);
+            return Some((
+                subject,
+                format!(
+                    "a field can change after the test, so it isn't sure: name it first, `let {name} = {text}`, and test `{name}`"
+                ),
+            ));
+        }
         if let Some(member) = member
             && self.postfix(t)
         {
@@ -7982,7 +7999,7 @@ impl<'a> Checker<'a> {
             Want::Value(Some(ret))
         };
         let owner = self.owner.take();
-        let mut b = self.block_stmts(&body.stmts, want, body.span);
+        let mut b = self.untold(|c| c.block_stmts(&body.stmts, want, body.span));
         self.owner = owner;
         b.tail = b.tail.map(|t| self.rich_tail(t, ret));
         if ret != UNIT {
@@ -8049,8 +8066,11 @@ impl<'a> Checker<'a> {
                 }
             }
         }
+        let told = self.told.len();
+        let gone = std::mem::replace(&mut self.gone, false);
         for (i, &id) in stmts.iter().enumerate() {
             let last = i + 1 == stmts.len();
+            self.gone |= self.ends_in_jump(&out);
             if last
                 && let Want::Value(hint) = want
                 && let StmtKind::Expr(e) = &self.tree.stmt(id).kind
@@ -8082,9 +8102,16 @@ impl<'a> Checker<'a> {
             if self.at_top() && self.owner.is_none() && self.parts.len() > 1 {
                 self.enter(self.module_of(self.tree.stmt(id).span));
             }
-            self.stmt(id, &mut out);
+            if self.at_top() && self.runs_apart(id) {
+                self.untold(|c| c.stmt(id, &mut out));
+            } else {
+                self.stmt(id, &mut out);
+            }
         }
         self.below.truncate(mark);
+        let gone = std::mem::replace(&mut self.gone, gone) || self.block_type(&out) == NEVER;
+        let learned = self.told.split_off(told);
+        self.left = (!gone).then_some(learned);
         out
     }
 
@@ -8281,33 +8308,18 @@ impl<'a> Checker<'a> {
                 }
             }
             StmtKind::While(cond, body) => {
-                let Cond::Expr(c) = cond else {
-                    // `while let x = v { ... }` is `loop { if let x = v
-                    // { ... } else { break } }`.
-                    self.fns.last_mut().unwrap().loops += 1;
-                    let test = self.if_(cond, body, None, None, false, span);
-                    self.fns.last_mut().unwrap().loops -= 1;
-                    let stop = self.p.add(TExprKind::Break(None), NEVER, span);
-                    if let TExprKind::If { els, .. } = &mut self.p.exprs[test as usize].kind {
-                        *els = Some(Block {
-                            stmts: vec![TStmt::Expr { expr: stop, span }],
-                            tail: None,
-                        });
+                let c = match cond {
+                    Cond::Expr(c) => c,
+                    Cond::Let(pat, value) => {
+                        let v = self.expr(*value, None);
+                        self.while_let(*pat, (v, Some(*value)), body, span, out);
+                        return;
                     }
-                    let always = self.p.add(TExprKind::Bool(true), BOOL, span);
-                    out.stmts.push(TStmt::While {
-                        cond: always,
-                        body: Block {
-                            stmts: vec![TStmt::Expr { expr: test, span }],
-                            tail: None,
-                        },
-                        span,
-                    });
-                    return;
                 };
                 let cond = self.expr_to(*c, BOOL);
+                let (told, _) = self.told_by(*c);
                 self.fns.last_mut().unwrap().loops += 1;
-                let body = self.block(body, Want::Nothing);
+                let body = self.where_told(told, |c| c.block(body, Want::Nothing));
                 self.fns.last_mut().unwrap().loops -= 1;
                 out.stmts.push(TStmt::While { cond, body, span });
             }
@@ -8691,6 +8703,9 @@ impl<'a> Checker<'a> {
                     return;
                 };
                 let (name, name_span) = (name.clone(), pat.span);
+                if children.is_none() && until.is_none() && self.named_again(&name, *value, span) {
+                    return;
+                }
                 if let Some(block) = children {
                     if !self.makes_instance(*value) {
                         let at = self.tree.expr(*value).span;
@@ -11864,23 +11879,39 @@ impl<'a> Checker<'a> {
         let hspan = self.p.expr(held).span;
         let recv = self.p.add(TExprKind::Local(it), hty, hspan);
         let call = self.fn_call(next, Some(recv), hspan, &[], None, hspan);
+        if self.is_case_pat(pat, self.p.expr(call).ty) {
+            self.planned(self.tree.pat(pat).span, "a case after `for`");
+            return;
+        }
+        self.while_let(pat, (call, None), body, span, out);
+    }
+
+    /// `while let x = v { ... }`, `loop { if let x = v { ... } else { break } }`.
+    fn while_let(
+        &mut self,
+        pat: tree::PatId,
+        value: (TExprId, Option<ExprId>),
+        body: &tree::Block,
+        span: Span,
+        out: &mut Block,
+    ) {
         self.fns.last_mut().unwrap().loops += 1;
-        let test = self.if_let(pat, call, body, None, None, false, span);
+        let test = self.if_let(pat, value, Vec::new(), body, None, None, false, span);
         self.fns.last_mut().unwrap().loops -= 1;
-        let stop = self.p.add(TExprKind::Break(None), NEVER, span);
-        if let TExprKind::If { els, .. } = &mut self.p.exprs[test as usize].kind {
-            *els = Some(Block {
-                stmts: vec![TStmt::Expr { expr: stop, span }],
-                tail: None,
-            });
+        let line = |expr| Block {
+            stmts: vec![TStmt::Expr { expr, span }],
+            tail: None,
+        };
+        let stop = line(self.p.add(TExprKind::Break(None), NEVER, span));
+        match &mut self.p.exprs[test as usize].kind {
+            TExprKind::If { els, .. } => *els = Some(stop),
+            TExprKind::Match { arms, .. } => arms[1].body = stop,
+            _ => {}
         }
         let always = self.p.add(TExprKind::Bool(true), BOOL, span);
         out.stmts.push(TStmt::While {
             cond: always,
-            body: Block {
-                stmts: vec![TStmt::Expr { expr: test, span }],
-                tail: None,
-            },
+            body: line(test),
             span,
         });
     }
@@ -12426,14 +12457,16 @@ impl<'a> Checker<'a> {
             }
             ExprKind::As(value, ty) => self.as_kind(*value, *ty, span),
             ExprKind::AsOpt(value, ty) => self.as_opt(*value, *ty, "`as?`", span),
-            ExprKind::Is(value, ty) => {
+            ExprKind::IsCase(value, not, case) => self.is_case(*value, *not, case, span),
+            ExprKind::Is(value, not, ty) => {
                 // `x is T` is `(x as? T) != nil`, which Luau tests in place.
                 let v = self.as_opt(*value, *ty, "`is`", span);
                 if self.p.expr(v).ty == ERROR {
                     return v;
                 }
                 let nil = self.p.add(TExprKind::Nil, NIL, span);
-                self.p.add(TExprKind::Binary(BinOp::Ne, v, nil), BOOL, span)
+                let op = if *not { BinOp::Eq } else { BinOp::Ne };
+                self.p.add(TExprKind::Binary(op, v, nil), BOOL, span)
             }
             ExprKind::Tuple(items) => {
                 let want = hint.map(|h| self.p.types.strip_optional(h));
@@ -12557,7 +12590,10 @@ impl<'a> Checker<'a> {
         }
         match self.lookup(name) {
             Some(Binding::Local(l)) => {
-                let ty = self.p.locals[l as usize].ty;
+                let mut ty = self.p.locals[l as usize].ty;
+                if self.is_sure(l) {
+                    ty = self.p.types.strip_optional(ty);
+                }
                 return self.p.add(TExprKind::Local(l), ty, span);
             }
             Some(Binding::Fn(f)) if !self.p.fns[f as usize].generics.is_empty() => {
@@ -12768,6 +12804,237 @@ impl<'a> Checker<'a> {
                 self.err_expr(span)
             }
         }
+    }
+
+    /// `x is .Down` and `x is not .Down`: which case it is, whatever that
+    /// case holds. An enum whose cases hold nothing is compared with `==`,
+    /// as a number is.
+    fn is_case(&mut self, value: ExprId, not: bool, case: &tree::Name, span: Span) -> TExprId {
+        let v = self.expr(value, None);
+        let ty = self.p.expr(v).ty;
+        let own = self.p.types.strip_optional(ty);
+        let (word, sym) = if not { ("is not", "!=") } else { ("is", "==") };
+        let (en, said) = match self.p.types.get(own) {
+            Ty::OwnEnum(e, _) => (Some(*e), self.p.enums[*e as usize].has_data()),
+            Ty::Enum(_) => (None, false),
+            Ty::Error => return self.err_expr(span),
+            Ty::Result(..) => {
+                let of = self.text_of(value);
+                self.diags.push(
+                    Diagnostic::new(span, "a Result is `Ok` or `Err`, each with what it holds")
+                        .help(format!(
+                            "take it out: `if let Err(why) = {of} {{ ... }}`, or `match` for both"
+                        )),
+                );
+                return self.err_expr(span);
+            }
+            _ => {
+                let msg = format!(
+                    "`{word} .{}` asks which case an enum's value is, and this is {}",
+                    case.text,
+                    self.name_of(ty)
+                );
+                self.error(self.p.expr(v).span, msg);
+                return self.err_expr(span);
+            }
+        };
+        if !said {
+            let at = self.tree.expr(value).span;
+            let name = self.name_of(own);
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    format!("the cases of `{name}` hold nothing, so `{sym}` compares them"),
+                )
+                .old_form(Fix::Replace {
+                    title: format!("Write `{sym}`"),
+                    span: Span {
+                        start: at.end,
+                        end: case.span.start,
+                    },
+                    text: format!(" {sym} ."),
+                }),
+            );
+            return self.err_expr(span);
+        }
+        let e = en.unwrap();
+        let Some(c) = self.case_index(e, &case.text, case.span) else {
+            return self.err_expr(span);
+        };
+        let empty = self.p.enums[e as usize].cases[c as usize].fields.is_empty();
+        let at = case.span;
+        self.ask_inside(v, not, |s, v| {
+            if empty {
+                let it = s.p.add(TExprKind::NewCase(e, c, Vec::new()), own, at);
+                let op = if not { BinOp::Ne } else { BinOp::Eq };
+                return s.compare(op, v, it, span);
+            }
+            s.case_test(v, c, Vec::new(), not, span)
+        })
+    }
+
+    fn case_test(
+        &mut self,
+        v: TExprId,
+        c: u32,
+        holds: Vec<TExprId>,
+        not: bool,
+        span: Span,
+    ) -> TExprId {
+        let is = self.p.add(TExprKind::IsCase(v, c, holds), BOOL, span);
+        match not {
+            true => self.p.add(TExprKind::Not(is), BOOL, span),
+            false => is,
+        }
+    }
+
+    /// A test of a value read through `?.`, asked where that value is: a
+    /// missing one answers `missing` and is never made for the test.
+    fn ask_inside(
+        &mut self,
+        v: TExprId,
+        missing: bool,
+        ask: impl FnOnce(&mut Self, TExprId) -> TExprId,
+    ) -> TExprId {
+        let x = self.p.expr(v);
+        let (ty, span) = (BOOL, x.span);
+        if let TExprKind::If {
+            cond,
+            bind: Some(l),
+            then,
+            els: Some(els),
+        } = &x.kind
+            && let (Some(t), Some(e)) = (then.tail, els.tail)
+            && then.stmts.is_empty()
+            && els.stmts.is_empty()
+            && self.is_nil(e)
+        {
+            let (cond, l) = (*cond, *l);
+            let asked = ask(self, t);
+            let missing = self.p.add(TExprKind::Bool(missing), ty, span);
+            let only = |t| Block {
+                stmts: Vec::new(),
+                tail: Some(t),
+            };
+            return self.p.add(
+                TExprKind::If {
+                    cond,
+                    bind: Some(l),
+                    then: only(asked),
+                    els: Some(only(missing)),
+                },
+                ty,
+                span,
+            );
+        }
+        ask(self, v)
+    }
+
+    /// `x == .Down` asks which case `x` is, which `is` does when the cases of
+    /// its enum hold values: `==` compares whole values. Reported, with the
+    /// fix that writes `is`.
+    fn asks_case(&mut self, ne: bool, x: ExprId, ty: TypeId, case: ExprId, span: Span) -> bool {
+        let Ty::OwnEnum(e, _) = *self.p.types.get(self.p.types.strip_optional(ty)) else {
+            return false;
+        };
+        let def = &self.p.enums[e as usize];
+        let case = match &self.tree.expr(case).kind {
+            ExprKind::Case(n) => n,
+            ExprKind::Field(of, n)
+                if matches!(&self.tree.expr(*of).kind, ExprKind::Name(o)
+                    if matches!(self.lookup(o), Some(Binding::Enum(o)) if o == e)) =>
+            {
+                n
+            }
+            _ => return false,
+        };
+        if !def.has_data() || !def.cases.iter().any(|c| c.name == case.text) {
+            return false;
+        }
+        let word = if ne { "is not" } else { "is" };
+        let new = format!("{} {word} .{}", self.text_of(x), case.text);
+        self.diags.push(
+            Diagnostic::new(
+                span,
+                format!("`{word}` asks which case a `{}` is: `{new}`", def.name),
+            )
+            .old_form(Fix::Replace {
+                title: format!("Write `{word}`"),
+                span,
+                text: new,
+            }),
+        );
+        true
+    }
+
+    /// `tool == .Put(which)`: whether `tool` is that case with just those
+    /// values in it, each compared as `==` compares two of its kind.
+    fn same_case(
+        &mut self,
+        ne: bool,
+        (x, tree): (TExprId, ExprId),
+        made: TExprId,
+        span: Span,
+    ) -> Option<TExprId> {
+        let TExprKind::NewCase(e, c, holds) = &self.p.expr(made).kind else {
+            return None;
+        };
+        let (e, c, holds) = (*e, *c, holds.clone());
+        let t = &self.p.types;
+        let same =
+            matches!(t.get(t.strip_optional(self.p.expr(x).ty)), Ty::OwnEnum(o, _) if *o == e);
+        if holds.is_empty() || !same || matches!(self.p.expr(x).kind, TExprKind::NewCase(..)) {
+            return None;
+        }
+        let case = self.p.enums[e as usize].cases[c as usize].clone();
+        let ExprKind::Call(_, args) = &self.tree.expr(tree).kind else {
+            return None;
+        };
+        let trees: Vec<ExprId> = args.iter().map(|a| a.value).collect();
+        for (i, &h) in holds.iter().enumerate() {
+            let at = self.p.expr(h).span;
+            let ty = self.p.types.strip_optional(self.p.expr(h).ty);
+            let what = match self.p.types.get(ty) {
+                Ty::Tuple(_) => "a tuple, which is taken apart",
+                Ty::Result(..) => "a Result, which is `Ok` or `Err`",
+                Ty::OwnEnum(o, _)
+                    if self.p.enums[*o as usize].has_data()
+                        && !matches!(&self.p.expr(h).kind, TExprKind::NewCase(_, _, vs) if vs.is_empty()) =>
+                {
+                    "an enum's value, which holds values of its own"
+                }
+                _ => {
+                    if let Some(&t) = trees.get(i)
+                        && let Some((made, _)) = self.new_table(h, t)
+                    {
+                        let gives = if ne { "true" } else { "false" };
+                        self.error(
+                            at,
+                            format!("this is always {gives}: {made}, so no other value is it"),
+                        );
+                    }
+                    continue;
+                }
+            };
+            let names: Vec<String> = case
+                .fields
+                .iter()
+                .enumerate()
+                .map(|(i, (n, _))| {
+                    if n.is_empty() {
+                        format!("v{}", i + 1)
+                    } else {
+                        n.clone()
+                    }
+                })
+                .collect();
+            let taken = format!("{}({})", case.name, names.join(", "));
+            let msg = format!("this is {what}, so `==` can't compare it here");
+            self.diags.push(Diagnostic::new(at, msg).help(format!(
+                "take the values out and compare them: `if let {taken} = ...`"
+            )));
+        }
+        Some(self.ask_inside(x, ne, |s, x| s.case_test(x, c, holds, ne, span)))
     }
 
     /// The enums a bare `.Weapon` could mean: this program's that have the
@@ -13901,8 +14168,14 @@ impl<'a> Checker<'a> {
                         | "retain"
                         | "remove"
                         | "join"
-                        | "find"
+                        | "first"
+                        | "last"
                         | "contains"
+                        | "any"
+                        | "all"
+                        | "count"
+                        | "find"
+                        | "least"
                         | "filter"
                         | "map"
                         | "enumerate"
@@ -13960,23 +14233,37 @@ impl<'a> Checker<'a> {
         } else {
             Want::Nothing
         };
-        let (c, bind, then_b) = match cond {
+        match cond {
             Cond::Expr(c) => {
-                let tested = self.tested_name(*c);
-                let c = self.expr_to(*c, BOOL);
-                let was = self.tested.len();
-                self.tested.extend(tested);
-                let then = self.block(then, want);
-                self.tested.truncate(was);
-                (c, None, then)
+                let test = self.expr_to(*c, BOOL);
+                let (yes, no) = self.told_by(*c);
+                let (then_b, then_end) = self.one_way(yes, |c| c.block(then, want));
+                let (els_b, els_end) = self.one_way(no, |c| c.else_block(els, hint, as_value));
+                self.ways_met(vec![then_end, els_end]);
+                self.finish_if(test, None, then_b, els_b, as_value, span)
             }
             Cond::Let(pat, value) => {
                 let v = self.expr(*value, None);
-                return self.if_let(*pat, v, then, els, hint, as_value, span);
+                // `if let near = near`: where it isn't there, the `else`
+                // runs, so past an `else` that leaves, the name is sure.
+                let mut told = self.there(*value);
+                told.retain(|t| matches!(t, sure::Told::Sure(_)));
+                let e = self.if_let(
+                    *pat,
+                    (v, Some(*value)),
+                    told,
+                    then,
+                    els,
+                    hint,
+                    as_value,
+                    span,
+                );
+                if els.is_none() {
+                    self.case_inside(e);
+                }
+                e
             }
-        };
-        let els_b = self.else_block(els, hint, as_value);
-        self.finish_if(c, bind, then_b, els_b, as_value, span)
+        }
     }
 
     /// `if let x = v { ... }`, with `v` already checked: the block runs with
@@ -13986,7 +14273,8 @@ impl<'a> Checker<'a> {
     fn if_let(
         &mut self,
         pat_id: tree::PatId,
-        v: TExprId,
+        (v, from): (TExprId, Option<ExprId>),
+        told: Vec<sure::Told>,
         then: &tree::Block,
         els: Option<&Else>,
         hint: Option<TypeId>,
@@ -13999,14 +14287,28 @@ impl<'a> Checker<'a> {
             Want::Nothing
         };
         let vty = self.p.expr(v).ty;
+        if self.is_case_pat(pat_id, vty) {
+            return self.if_case(pat_id, (v, from), told, then, els, hint, as_value, span);
+        }
         if !self.p.types.is_optional(vty) && vty != ERROR {
             let msg = format!(
                 "`if let` needs a value that may be nil, and this is {}",
                 self.name_of(vty)
             );
             let at = self.p.expr(v).span;
-            self.diags
-                .push(Diagnostic::new(at, msg).help("use `let` and `if`"));
+            let sure = matches!(self.p.expr(v).kind, TExprKind::Local(l) if self.is_sure(l));
+            self.diags.push(if let (true, Some(from)) = (sure, from) {
+                let name = self.text_of(from);
+                Diagnostic::new(
+                    at,
+                    format!("`{name}` is there already: it was tested before this"),
+                )
+                .help(format!(
+                    "take the `if let` away, and read `{name}` as it is"
+                ))
+            } else {
+                Diagnostic::new(at, msg).help("use `let` and `if`")
+            });
         }
         let inner = self.p.types.strip_optional(vty);
         let pat = self.tree.pat(pat_id);
@@ -14023,11 +14325,13 @@ impl<'a> Checker<'a> {
                 };
                 let pspan = pat.span;
                 self.take_apart(pat_id, whole, Side::Both, pspan, &mut parts);
-                let mut b = self.block(then, want);
+                let (mut b, then_end) = self.one_way(told, |c| c.block(then, want));
                 self.scopes.pop();
                 parts.stmts.append(&mut b.stmts);
                 b.stmts = parts.stmts;
-                let els_b = self.else_block(els, hint, as_value);
+                let (els_b, els_end) =
+                    self.one_way(Vec::new(), |c| c.else_block(els, hint, as_value));
+                self.ways_met(vec![then_end, els_end]);
                 return self.finish_if(v, Some(whole), b, els_b, as_value, span);
             }
             _ => {
@@ -14037,10 +14341,187 @@ impl<'a> Checker<'a> {
         };
         self.scopes.push(HashMap::new());
         let l = self.new_local(&name, inner, false, pat.span);
-        let b = self.block(then, want);
+        let (b, then_end) = self.one_way(told, |c| c.block(then, want));
         self.scopes.pop();
-        let els_b = self.else_block(els, hint, as_value);
+        let (els_b, els_end) = self.one_way(Vec::new(), |c| c.else_block(els, hint, as_value));
+        self.ways_met(vec![then_end, els_end]);
         self.finish_if(v, Some(l), b, els_b, as_value, span)
+    }
+
+    /// Whether an `if let` asks for a case: `Down(until)`, or a name that
+    /// is one of the value's cases.
+    fn is_case_pat(&self, pat: tree::PatId, ty: TypeId) -> bool {
+        let of = match self.p.types.get(self.p.types.strip_optional(ty)) {
+            Ty::OwnEnum(e, _) => Some(*e),
+            _ => None,
+        };
+        let known = |n: &str| {
+            of.is_some_and(|e| self.p.enums[e as usize].cases.iter().any(|c| c.name == n))
+        };
+        match &self.tree.pat(pat).kind {
+            PatKind::Name(n) => known(n),
+            PatKind::Case { path, .. } => {
+                path.last().is_some_and(|n| known(&n.text)) || self.struct_pat(pat).is_none()
+            }
+            _ => false,
+        }
+    }
+
+    /// `if let Down(until) = man.doing { ... }`: a `match` with that case's
+    /// arm, and the `else` for every other value, a missing one too.
+    #[allow(clippy::too_many_arguments)]
+    fn if_case(
+        &mut self,
+        pat_id: tree::PatId,
+        (v, from): (TExprId, Option<ExprId>),
+        told: Vec<sure::Told>,
+        then: &tree::Block,
+        els: Option<&Else>,
+        hint: Option<TypeId>,
+        as_value: bool,
+        span: Span,
+    ) -> TExprId {
+        let want = if as_value {
+            Want::Value(hint)
+        } else {
+            Want::Nothing
+        };
+        let vty = self.p.expr(v).ty;
+        let pat = self.tree.pat(pat_id);
+        let inner = self.p.types.strip_optional(vty);
+        let kind = self.p.types.get(inner).clone();
+        match &kind {
+            Ty::Error => return self.err_expr(span),
+            Ty::OwnEnum(e, _) => {
+                let empty = |n: &str| {
+                    let def = &self.p.enums[*e as usize];
+                    let case = def.cases.iter().find(|c| c.name == n);
+                    case.is_some_and(|c| c.fields.is_empty())
+                };
+                let known = |n: &str| {
+                    let cases = &self.p.enums[*e as usize].cases;
+                    cases.iter().any(|c| c.name == n)
+                };
+                let name = match &pat.kind {
+                    PatKind::Name(n) => Some(n.clone()),
+                    PatKind::Case { path, args: None } => path.last().map(|n| n.text.clone()),
+                    PatKind::Case {
+                        path,
+                        args: Some(args),
+                    } => {
+                        let blank = |&a: &tree::PatId| matches!(&self.tree.pat(a).kind, PatKind::Name(n) if n == "_");
+                        path.last()
+                            .map(|n| n.text.clone())
+                            .filter(|n| empty(n) || known(n) && args.iter().all(blank))
+                    }
+                    _ => None,
+                };
+                if let (Some(n), Some(from)) = (name, from) {
+                    let ask = if self.p.enums[*e as usize].has_data() {
+                        "is"
+                    } else {
+                        "=="
+                    };
+                    let new = format!("{} {ask} .{n}", self.text_of(from));
+                    let msg = if empty(&n) {
+                        format!("`{n}` holds nothing to take out: ask for it with `{new}`")
+                    } else {
+                        format!("this takes nothing out of `{n}`: ask for it with `{new}`")
+                    };
+                    let word = self.tree.lets.get(&pat_id).copied().unwrap_or(pat.span);
+                    self.diags
+                        .push(Diagnostic::new(pat.span, msg).old_form(Fix::Replace {
+                            title: format!("Write `{new}`"),
+                            span: word.to(self.tree.expr(from).span),
+                            text: new,
+                        }));
+                    return self.err_expr(span);
+                }
+            }
+            Ty::Result(..) if inner == vty => {}
+            _ => {
+                let msg = format!(
+                    "this is a case of an enum, and the value is {}",
+                    self.name_of(vty)
+                );
+                self.error(pat.span, msg);
+                return self.err_expr(span);
+            }
+        }
+        self.scopes.push(HashMap::new());
+        let outer = std::mem::take(&mut self.prelude);
+        let outer_inner = std::mem::take(&mut self.inner);
+        let outer_locals = std::mem::take(&mut self.inner_locals);
+        let case = self.pattern(pat_id, inner, false);
+        let tests = std::mem::replace(&mut self.inner, outer_inner);
+        self.inner_locals = outer_locals;
+        let prelude = std::mem::replace(&mut self.prelude, outer);
+        let (pats, guard, within) = self.join_inner(vec![case], vec![tests], pat.span);
+        let (mut body, then_end) = self.one_way(told, |c| c.block(then, want));
+        body.stmts.splice(0..0, prelude);
+        self.scopes.pop();
+        let (els_b, els_end) = self.one_way(Vec::new(), |c| c.else_block(els, hint, as_value));
+        self.ways_met(vec![then_end, els_end]);
+        let e = self.finish_if(v, None, body, els_b, as_value, span);
+        let TExprKind::If { then, els, .. } =
+            std::mem::replace(&mut self.p.exprs[e as usize].kind, TExprKind::Nil)
+        else {
+            unreachable!("`finish_if` makes an `if`")
+        };
+        let arms = vec![
+            Arm {
+                pats,
+                guard,
+                body: then,
+                within,
+            },
+            Arm {
+                pats: vec![Pattern::Any],
+                guard: None,
+                body: els.unwrap_or_default(),
+                within: None,
+            },
+        ];
+        self.p.exprs[e as usize].kind = TExprKind::Match { scrutinee: v, arms };
+        e
+    }
+
+    /// `if let Down(until) = man?.doing { ... }`, with no `else`: the case
+    /// asked where the value is, so none is made only to be asked.
+    fn case_inside(&mut self, e: TExprId) {
+        let TExprKind::Match { scrutinee, .. } = self.p.expr(e).kind else {
+            return;
+        };
+        let TExprKind::If {
+            cond,
+            bind: Some(l),
+            then,
+            els: Some(els),
+        } = self.p.expr(scrutinee).kind.clone()
+        else {
+            return;
+        };
+        let (Some(t), Some(nil)) = (then.tail, els.tail) else {
+            return;
+        };
+        if !then.stmts.is_empty() || !els.stmts.is_empty() || !self.is_nil(nil) {
+            return;
+        }
+        let mut x = self.p.expr(e).clone();
+        if let TExprKind::Match { scrutinee, .. } = &mut x.kind {
+            *scrutinee = t;
+        }
+        let span = x.span;
+        let asked = self.p.add(x.kind, x.ty, span);
+        self.p.exprs[e as usize].kind = TExprKind::If {
+            cond,
+            bind: Some(l),
+            then: Block {
+                stmts: vec![TStmt::Expr { expr: asked, span }],
+                tail: None,
+            },
+            els: None,
+        };
     }
 
     /// The `else` of an `if`: a block, or an `if` of its own.
@@ -14059,6 +14540,8 @@ impl<'a> Checker<'a> {
             None => None,
             Some(Else::Block(b)) => Some(self.block(b, want)),
             Some(Else::If(e)) => {
+                let told = self.told.len();
+                let gone = std::mem::replace(&mut self.gone, false);
                 let inner = match &self.tree.expr(*e).kind {
                     ExprKind::If { cond, then, els } => {
                         let s = self.tree.expr(*e).span;
@@ -14066,6 +14549,9 @@ impl<'a> Checker<'a> {
                     }
                     _ => self.expr(*e, hint),
                 };
+                let gone = std::mem::replace(&mut self.gone, gone);
+                let learned = self.told.split_off(told);
+                self.left = (!gone).then_some(learned);
                 Some(Block {
                     stmts: Vec::new(),
                     tail: Some(inner),
@@ -14164,7 +14650,7 @@ impl<'a> Checker<'a> {
                 let a = self.expr(a, hint_a);
                 let aty = self.p.expr(a).ty;
                 if let Ty::Result(inner, _) = *self.p.types.get(aty) {
-                    let b = self.expr(b, Some(hint.unwrap_or(inner)));
+                    let b = self.where_told(Vec::new(), |c| c.expr(b, Some(hint.unwrap_or(inner))));
                     let bty = self.p.expr(b).ty;
                     let ty = match self.p.types.join(inner, bty) {
                         Some(t) => t,
@@ -14185,7 +14671,7 @@ impl<'a> Checker<'a> {
                     self.never_nil("??", a, from, span, text);
                 }
                 let inner = self.p.types.strip_optional(aty);
-                let b = self.expr(b, Some(hint.unwrap_or(inner)));
+                let b = self.where_told(Vec::new(), |c| c.expr(b, Some(hint.unwrap_or(inner))));
                 let bty = self.p.expr(b).ty;
                 let ty = match self.p.types.join(inner, bty) {
                     Some(t) => t,
@@ -14202,8 +14688,10 @@ impl<'a> Checker<'a> {
                 self.p.add(TExprKind::Coalesce(a, b), ty, span)
             }
             B::And | B::Or => {
+                let (yes, no) = self.told_by(a);
+                let told = if op == B::And { yes } else { no };
                 let a = self.expr_to(a, BOOL);
-                let b = self.expr_to(b, BOOL);
+                let b = self.where_told(told, |c| c.expr_to(b, BOOL));
                 let op = if op == B::And { BinOp::And } else { BinOp::Or };
                 self.p.add(TExprKind::Binary(op, a, b), BOOL, span)
             }
@@ -14211,14 +14699,40 @@ impl<'a> Checker<'a> {
                 let (a_tree, b_tree) = (a, b);
                 let a = self.expr(a, None);
                 let aty = self.p.expr(a).ty;
+                if self.asks_case(op == B::Ne, a_tree, aty, b_tree, span) {
+                    return self.err_expr(span);
+                }
                 let b = self.expr(b, Some(aty));
                 let bty = self.p.expr(b).ty;
+                if self.asks_case(op == B::Ne, b_tree, bty, a_tree, span) {
+                    return self.err_expr(span);
+                }
+                if let Some(is) = self.same_case(op == B::Ne, (a, b_tree), b, span) {
+                    return is;
+                }
+                if let Some(is) = self.same_case(op == B::Ne, (b, a_tree), a, span) {
+                    return is;
+                }
                 if self.mixed_kinds(a, b) == Some(true) {
                     self.mixed_error(op.symbol(), a, b, span);
                     return self.err_expr(span);
                 }
+                let sure = |e: TExprId| match self.p.expr(e).kind {
+                    TExprKind::Local(l) => self.is_sure(l),
+                    _ => false,
+                };
                 let t = &self.p.types;
-                if !(t.fits(aty, bty) || t.fits(bty, aty)) {
+                if sure(a) && self.is_nil(b) || self.is_nil(a) && sure(b) {
+                    let name = self.text_of(if self.is_nil(b) { a_tree } else { b_tree });
+                    let way = if op == B::Ne { "holds" } else { "fails" };
+                    self.diags.push(
+                        Diagnostic::new(
+                            span,
+                            format!("`{name}` is there already: it was tested before this"),
+                        )
+                        .help(format!("take the test out: it always {way}")),
+                    );
+                } else if !(t.fits(aty, bty) || t.fits(bty, aty)) {
                     let msg = format!(
                         "{} and {} are never equal",
                         self.name_of(aty),
@@ -14260,15 +14774,11 @@ impl<'a> Checker<'a> {
                 } else if let Ty::OwnEnum(e, _) = t.get(t.strip_optional(aty)).clone()
                     && self.p.enums[e as usize].has_data()
                 {
-                    // A case that holds no values is one value, so `==` tests
-                    // it; cases with values are told apart with `match`.
-                    let plain = |x: TExprId| matches!(&self.p.expr(x).kind, TExprKind::NewCase(_, _, vs) if vs.is_empty());
-                    let whole = !plain(a) && !plain(b);
-                    if whole && !self.is_nil(a) && !self.is_nil(b) {
+                    if !self.is_nil(a) && !self.is_nil(b) {
                         let name = self.name_of(aty);
                         self.diags.push(
                             Diagnostic::new(span, format!("two {name} values are compared with `match`"))
-                                .help("`==` tests a case that holds no values, such as `goal == .Walking`"),
+                                .help("`is` asks which case one is, `goal is .Walking`, and `==` whether it is one written there, `goal == .Hitting(tree)`"),
                         );
                     }
                 } else if let Some(d) = self.never_same(op == B::Ne, (a, a_tree), (b, b_tree), span)
@@ -15478,7 +15988,13 @@ impl<'a> Checker<'a> {
             }
             ExprKind::Name(name) if self.lookup(name).is_none() => {
                 if name == "assert" {
-                    return self.assert(args, span);
+                    let out = self.assert(args, span);
+                    // It stops when the test fails, so past it the test held.
+                    if let Some(a) = args.first() {
+                        let (yes, _) = self.told_by(a.value);
+                        self.told.extend(yes);
+                    }
+                    return out;
                 }
                 if let Some(b) = Builtin::ALL.into_iter().find(|b| b.name() == name) {
                     return self.builtin(b, args, span);
@@ -17740,10 +18256,48 @@ impl<'a> Checker<'a> {
                 span,
             );
         }
+        // A test of a case says what the value was: `expect(man.doing is .Up)`.
+        let was = match b {
+            Builtin::Expect => self.asked_of(args[0].value),
+            _ => None,
+        };
         // `error` never comes back, so it gives no value, as `return` does:
         // `x ?? error("...")` and an `else { error("...") }` fit any type.
         let ty = if b == Builtin::Error { NEVER } else { UNIT };
-        self.p.add(TExprKind::Builtin(b, vec![arg]), ty, span)
+        let values = std::iter::once(arg).chain(was).collect();
+        self.p.add(TExprKind::Builtin(b, values), ty, span)
+    }
+
+    /// The text of the value a test of a case asks about, for the test's
+    /// failure: only of one whose read does nothing, since it is read again.
+    fn asked_of(&mut self, test: ExprId) -> Option<TExprId> {
+        use tree::BinOp as B;
+        fn plain(t: &tree::Tree, e: ExprId) -> bool {
+            match &t.expr(e).kind {
+                ExprKind::Name(_) | ExprKind::SelfValue | ExprKind::Number(..) => true,
+                ExprKind::Field(o, _) | ExprKind::Unwrap(o) => plain(t, *o),
+                ExprKind::Index(o, keys) => plain(t, *o) && keys.iter().all(|&k| plain(t, k)),
+                _ => false,
+            }
+        }
+        let asked = match self.tree.expr(test).kind {
+            ExprKind::IsCase(x, ..) => x,
+            ExprKind::Binary(B::Eq | B::Ne, a, b) => {
+                if matches!(self.tree.expr(b).kind, ExprKind::Call(..)) {
+                    a
+                } else {
+                    b
+                }
+            }
+            _ => return None,
+        };
+        if !plain(self.tree, asked) {
+            return None;
+        }
+        let v = self.expr(asked, None);
+        let ty = self.p.types.strip_optional(self.p.expr(v).ty);
+        let holds = matches!(self.p.types.get(ty), Ty::OwnEnum(..));
+        (holds && self.showable(ty)).then(|| self.shown_text(v))
     }
 
     /// Whether a Result holding this compares with `==`: `Ok` and `Err` are
@@ -18422,7 +18976,14 @@ impl<'a> Checker<'a> {
                 let n = args.len();
                 let arity = |c: &mut Self, want: usize, form: &str| {
                     if n != want || args.iter().any(|a| a.name.is_some()) {
-                        c.error(span, format!("`{}` is written `{form}`", name.text));
+                        let msg = format!("`{}` is written `{form}`", name.text);
+                        let mut d = Diagnostic::new(span, msg);
+                        if name.text == "count" {
+                            d = d.help(
+                                "it counts the items that fit: `list.len()` is how many there are",
+                            );
+                        }
+                        c.diags.push(d);
                         false
                     } else {
                         true
@@ -18466,6 +19027,28 @@ impl<'a> Checker<'a> {
                         self.p
                             .add(TExprKind::ListFn(ListFn::Filter, o, f), oty, span)
                     }
+                    "any" | "all" | "count"
+                        if arity(self, 1, &format!("list.{}(|item| test)", name.text)) =>
+                    {
+                        let test = self.p.types.add(Ty::Fn(vec![t], BOOL));
+                        let f = self.expr_to(args[0].value, test);
+                        let (which, ty) = match name.text.as_str() {
+                            "any" => (ListFn::Any, BOOL),
+                            "all" => (ListFn::All, BOOL),
+                            _ => (ListFn::Count, INT),
+                        };
+                        self.p.add(TExprKind::ListFn(which, o, f), ty, span)
+                    }
+                    "first" | "last" if arity(self, 0, &format!("list.{}()", name.text)) => {
+                        let which = match name.text.as_str() {
+                            "first" => ListFn::Find,
+                            _ => ListFn::Last,
+                        };
+                        self.list_end(o, t, which, span)
+                    }
+                    "least" if arity(self, 1, "list.least(|item| number)") => {
+                        self.list_least(o, t, args[0].value, span)
+                    }
                     "map" if arity(self, 1, "list.map(|item| value)") => {
                         self.list_map(o, t, args[0].value, span)
                     }
@@ -18496,7 +19079,8 @@ impl<'a> Checker<'a> {
                         self.p.add(TExprKind::Join(o, sep), STRING, span)
                     }
                     "len" | "push" | "clear" | "retain" | "sort" | "remove" | "join" | "copy"
-                    | "find" | "filter" | "map" | "contains" | "pop" => self.err_expr(span),
+                    | "find" | "filter" | "map" | "contains" | "pop" | "any" | "all" | "count"
+                    | "first" | "last" | "least" => self.err_expr(span),
                     // A walk, not a list: it is only a `for`'s head.
                     "enumerate" => {
                         self.diags.push(
@@ -18523,6 +19107,12 @@ impl<'a> Checker<'a> {
                                 "find",
                                 "filter",
                                 "map",
+                                "any",
+                                "all",
+                                "count",
+                                "first",
+                                "last",
+                                "least",
                                 "contains",
                                 "pop",
                                 "enumerate",
@@ -18604,28 +19194,69 @@ impl<'a> Checker<'a> {
 
     /// `list.map(|item| value)`: a new list of what the function gives for
     /// each item, its type learned from the function.
-    fn list_map(&mut self, o: TExprId, t: TypeId, arg: ExprId, span: Span) -> TExprId {
-        let f = match &self.tree.expr(arg).kind {
-            ExprKind::Closure { params, ret, body } => {
-                let aspan = self.tree.expr(arg).span;
-                self.closure_with(params, *ret, body, Some(vec![t]), None, aspan)
-            }
-            _ => self.expr(arg, None),
+    /// `list.first()` and `list.last()`: the item at that end, or nil. Every
+    /// item fits, so each is what a `find` from its end gives.
+    fn list_end(&mut self, o: TExprId, t: TypeId, which: ListFn, span: Span) -> TExprId {
+        let item = self.p.locals.len() as LocalId;
+        self.p.locals.push(Local {
+            name: "item".into(),
+            ty: t,
+            mutable: false,
+            span,
+            side: Side::Both,
+            made: Made::Read,
+        });
+        let yes = self.p.add(TExprKind::Bool(true), BOOL, span);
+        let test = self.p.types.add(Ty::Fn(vec![t], BOOL));
+        let f = TExprKind::Closure {
+            params: vec![item],
+            body: Block {
+                stmts: Vec::new(),
+                tail: Some(yes),
+            },
         };
+        let f = self.p.add(f, test, span);
+        let ty = self.p.types.optional(t);
+        self.p.add(TExprKind::ListFn(which, o, f), ty, span)
+    }
+
+    /// `list.least(|item| number)`: the item with the least number, the
+    /// first of equals; one whose function gives nil doesn't count.
+    fn list_least(&mut self, o: TExprId, t: TypeId, arg: ExprId, span: Span) -> TExprId {
+        let f = self.item_fn("least", t, arg);
         let fty = self.p.expr(f).ty;
-        let made = match self.p.types.get(fty).clone() {
-            Ty::Fn(ps, r) if ps.len() == 1 && self.p.types.fits(t, ps[0]) => r,
-            Ty::Error => return self.err_expr(span),
-            _ => {
-                let at = self.p.expr(f).span;
-                let msg = format!(
-                    "`map` takes a function of one {}, and this is {}",
-                    self.name_of(t),
-                    self.name_of(fty)
-                );
-                self.error(at, msg);
-                return self.err_expr(span);
-            }
+        let Ty::Fn(_, given) = self.p.types.get(fty).clone() else {
+            return self.err_expr(span);
+        };
+        let kind = self.p.types.base(self.p.types.strip_optional(given));
+        if !matches!(
+            self.p.types.get(kind),
+            Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Error
+        ) {
+            let at = match &self.p.expr(f).kind {
+                TExprKind::Closure { body, .. } if body.tail.is_some() => {
+                    self.p.expr(body.tail.unwrap()).span
+                }
+                _ => self.p.expr(f).span,
+            };
+            let msg = format!(
+                "`least` looks for the item with the least number, and this gives {}",
+                self.name_of(given)
+            );
+            self.diags.push(Diagnostic::new(at, msg).help(
+                "give the number: `men.least(|man| (man.pos - at).Magnitude)`, and `nil` for one that doesn't count",
+            ));
+            return self.err_expr(span);
+        }
+        let ty = self.p.types.optional(t);
+        self.p.add(TExprKind::ListFn(ListFn::Least, o, f), ty, span)
+    }
+
+    fn list_map(&mut self, o: TExprId, t: TypeId, arg: ExprId, span: Span) -> TExprId {
+        let f = self.item_fn("map", t, arg);
+        let fty = self.p.expr(f).ty;
+        let Ty::Fn(_, made) = self.p.types.get(fty).clone() else {
+            return self.err_expr(span);
         };
         let at = self.p.expr(f).span;
         if !self.list_item_ok(made, at) {
@@ -18633,6 +19264,45 @@ impl<'a> Checker<'a> {
         }
         let ty = self.p.types.add(Ty::List(made));
         self.p.add(TExprKind::ListFn(ListFn::Map, o, f), ty, span)
+    }
+
+    /// A list's function of one item, whatever it gives; one of anything else
+    /// is told of, and is an error.
+    fn item_fn(&mut self, what: &str, t: TypeId, arg: ExprId) -> TExprId {
+        let f = match &self.tree.expr(arg).kind {
+            ExprKind::Closure { params, ret, body } => {
+                let aspan = self.tree.expr(arg).span;
+                // Lines that end in `return` say what they give when told;
+                // `least`'s give a number, or nil.
+                let gives = match body {
+                    tree::ClosureBody::Block(_) if what == "least" => {
+                        Some(self.p.types.optional(NUMBER))
+                    }
+                    _ => None,
+                };
+                self.closure_with(params, *ret, body, Some(vec![t]), gives, aspan)
+            }
+            _ => self.expr(arg, None),
+        };
+        let fty = self.p.expr(f).ty;
+        let at = self.p.expr(f).span;
+        match self.p.types.get(fty).clone() {
+            Ty::Fn(ps, _) if ps.len() == 1 && self.p.types.fits(t, ps[0]) => f,
+            Ty::Error => f,
+            // One written in place with more values is told of already.
+            Ty::Fn(..) if matches!(self.p.expr(f).kind, TExprKind::Closure { .. }) => {
+                self.err_expr(at)
+            }
+            _ => {
+                let msg = format!(
+                    "`{what}` takes a function of one {}, and this is {}",
+                    self.name_of(t),
+                    self.name_of(fty)
+                );
+                self.error(at, msg);
+                self.err_expr(at)
+            }
+        }
     }
 
     /// `Part(Name: "Coin", Parent: workspace)`.
@@ -19437,6 +20107,8 @@ impl<'a> Checker<'a> {
         let mut within: Vec<(u32, usize, EnumId, Vec<u32>)> = Vec::new();
         let mut any = false;
         let mut bools = [false, false];
+        // What holds at the end of each arm.
+        let mut ways = Vec::new();
         for arm in arms {
             self.scopes.push(HashMap::new());
             let mut pats = Vec::new();
@@ -19462,6 +20134,7 @@ impl<'a> Checker<'a> {
             };
             let (pats, inner, arm_within) = self.join_inner(pats, tests, pspan);
             let written = arm.guard.map(|g| self.expr_to(g, BOOL));
+            let told = arm.guard.map_or(Vec::new(), |g| self.told_by(g).0);
             let arm_within = arm_within.map(|w| Within {
                 guarded: written.is_some(),
                 ..w
@@ -19473,7 +20146,8 @@ impl<'a> Checker<'a> {
                 }
                 (a, b) => a.or(b),
             };
-            let mut body = self.arm_body(arm.body, want);
+            let (mut body, end) = self.one_way(told, |c| c.arm_body(arm.body, want));
+            ways.push(end);
             body.stmts.splice(0..0, prelude);
             self.scopes.pop();
             if let Some(w) = &arm_within
@@ -19504,6 +20178,9 @@ impl<'a> Checker<'a> {
                 body,
                 within: arm_within,
             });
+        }
+        if !ways.is_empty() {
+            self.ways_met(ways);
         }
         // A case is covered too when the arms name every case of the enum in
         // one of its values; otherwise the cases they leave are what it misses.
@@ -20666,6 +21343,7 @@ impl<'a> Checker<'a> {
             other => Want::Value(other),
         };
         let owner = self.owner.take();
+        let told = self.told.len();
         let mut b = match body {
             tree::ClosureBody::Expr(e) => {
                 let stmt_like = Block {
@@ -20690,6 +21368,7 @@ impl<'a> Checker<'a> {
             }
             tree::ClosureBody::Block(b) => self.block_stmts(&b.stmts, want, b.span),
         };
+        self.told.truncate(told);
         self.owner = owner;
         self.fns.pop();
         self.scopes.pop();
@@ -20781,6 +21460,7 @@ impl<'a> Checker<'a> {
             | TExprKind::Bool(_)
             | TExprKind::EnumItem(..)
             | TExprKind::NewCase(..)
+            | TExprKind::IsCase(..)
             | TExprKind::Binary(..)
             | TExprKind::Neg(_)
             | TExprKind::Not(_)

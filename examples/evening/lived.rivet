@@ -25,7 +25,7 @@ fn arrives(player: Player) -> string {
 }
 
 fn dead(name: string) -> bool {
-    evening.graves.find(|grave| grave.name == name) != nil
+    evening.graves.any(|grave| grave.name == name)
 }
 
 test("whoever leaves and comes back is in the same body, however hurt") {
@@ -69,9 +69,9 @@ test("a rested player's body goes, and a program comes for it") {
     let men = evening.men.len()
     await leave(ana)
     await task.wait(25)
-    expect(evening.men.find(|man| man.name == name) != nil)
+    expect(evening.men.any(|man| man.name == name))
     await task.wait(8 + numbers.caring.recruit_in)
-    expect(evening.men.find(|man| man.name == name) == nil and not dead(name))
+    expect(not evening.men.any(|man| man.name == name) and not dead(name))
     expect(evening.men.len() == men)
     expect(await arrives(await join("Ana")) == name)
 }

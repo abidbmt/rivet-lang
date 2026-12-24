@@ -26,6 +26,10 @@ pub fn edits(text: &str, at: Span, fix: &Fix) -> Option<Vec<(Span, String)>> {
             if is_name(new) && !is_name(old) {
                 return None;
             }
+            // A value in brackets keeps them: `rides != (car.kind == .Truck)`.
+            if bracketed(old) && in_words(new) {
+                return Some(vec![(*span, format!("({new})"))]);
+            }
             Some(vec![(*span, new.clone())])
         }
         Fix::Arms(pats) => arms(text, at, pats),
@@ -35,6 +39,49 @@ pub fn edits(text: &str, at: Span, fix: &Fix) -> Option<Vec<(Span, String)>> {
         Fix::Use(name) => Some(vec![add_use(text, name)]),
         Fix::Is { name, what, .. } => is(text, *name, what),
     }
+}
+
+/// Whether the whole of `text` is one value in brackets: `(a == b)`, not
+/// `(a) == (b)`.
+fn bracketed(text: &str) -> bool {
+    use crate::syntax::lexer::{Tok, lex};
+    let Ok(toks) = lex(text) else {
+        return false;
+    };
+    let mut depth = 0;
+    let mut closed = None;
+    for (i, t) in toks.iter().enumerate() {
+        match t.tok {
+            Tok::LParen => depth += 1,
+            Tok::RParen => {
+                depth -= 1;
+                if depth == 0 && closed.is_none() {
+                    closed = Some(i);
+                }
+            }
+            _ => {}
+        }
+    }
+    let end = toks.iter().rposition(|t| t.span.end > t.span.start);
+    text.starts_with('(') && closed.is_some() && closed == end
+}
+
+/// Whether a value is written in several words, `x is .Truck`, not as one,
+/// such as `f(a, b)`.
+fn in_words(text: &str) -> bool {
+    use crate::syntax::lexer::{Tok, lex};
+    let mut depth = 0;
+    let mut end = 0;
+    lex(text).unwrap_or_default().iter().any(|t| {
+        let apart = depth == 0 && end > 0 && t.span.start > end && t.span.end > t.span.start;
+        match t.tok {
+            Tok::LParen | Tok::LBracket | Tok::LBrace => depth += 1,
+            Tok::RParen | Tok::RBracket | Tok::RBrace => depth -= 1,
+            _ => {}
+        }
+        end = t.span.end;
+        apart
+    })
 }
 
 /// The edits that make `fix` in a program of several files joined, for a
@@ -411,6 +458,26 @@ mod tests {
             apply(t, e),
             "fn f(s: Side) -> int {\n    match s {\n        Red => 1\n        Blue => error(\"not written yet\")\n    }\n}\n"
         );
+    }
+
+    #[test]
+    fn a_value_in_brackets_keeps_them() {
+        let is = |t: &str, old: &str| {
+            let span = span_of(t, old);
+            let fix = Fix::Replace {
+                title: String::new(),
+                span,
+                text: "k is .Truck".into(),
+            };
+            apply(t, edits(t, span, &fix).unwrap())
+        };
+        assert_eq!(
+            is("a != (k == .Truck)", "(k == .Truck)"),
+            "a != (k is .Truck)"
+        );
+        assert_eq!(is("a and (k) == (b)", "(k) == (b)"), "a and k is .Truck");
+        assert!(in_words("not men.any(|man| man.down)"));
+        assert!(!in_words("men.any(|man| man.down)"));
     }
 
     #[test]

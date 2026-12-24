@@ -62,7 +62,7 @@ fn legs(field: Field, man: Soldier) -> bool {
     let hands = man.hands.legs
     let can = limits(near, own.tired)
 
-    if near.doing == .Up {
+    if near.doing is .Up {
         if walk(body, field, hands, numbers.man.walking, can) {
             return true
         }
@@ -75,7 +75,7 @@ fn legs(field: Field, man: Soldier) -> bool {
         lie(body, field)
     }
 
-    own.tired = numbers.man.walking.tired(own.tired, near.doing != .Up or body.climb != nil or body.runs(hands, can))
+    own.tired = numbers.man.walking.tired(own.tired, near.doing is not .Up or body.climb != nil or body.runs(hands, can))
     false
 }
 
@@ -126,7 +126,7 @@ pub client let screen = screen_of(rules(my_field), Players.LocalPlayer!, hear)
 pub let arena = host(rules(field, Work(launch: launch, fly: fly_on)))
 
 arena.rules.sees = |player, _, man| {
-    let own = arena.of(player).find(|_| true) ?? return true
+    let own = arena.of(player).first() ?? return true
     knows_of(own, man, arena.at.tick)
 }
 

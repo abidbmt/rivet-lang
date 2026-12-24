@@ -181,7 +181,7 @@ fn call(number: int) {
 -- Where the next one comes from: a place that nobody has in view.
 fn unseen() -> Vector3 {
     let eyes = Vector3(0, 1.6 * METRE, 0)
-    let hidden = marked("r").filter(|at| friends().find(|man| open_between(man.near.at + eyes, at + eyes) or (man.near.at - at).Magnitude < 12 * METRE) == nil)
+    let hidden = marked("r").filter(|at| not friends().any(|man| open_between(man.near.at + eyes, at + eyes) or (man.near.at - at).Magnitude < 12 * METRE))
     let all = if hidden.len() > 0 { hidden } else { marked("r") }
     all[luck.NextInteger(1, all.len())]
 }
@@ -202,9 +202,9 @@ pub fn come_in(man: Fighter) {
 }
 
 pub fn go_on() {
-    let hunting = minds.all.filter(|foe| foe.hunts and foe.man.near.fight.up()).len()
+    let hunting = minds.all.count(|foe| foe.hunts and foe.man.near.fight.up())
 
-    if friends().len() == 0 and arena.at.things().find(|man| man.player != nil) != nil {
+    if friends().len() == 0 and arena.at.things().any(|man| man.player != nil) {
         match visit.stage {
             Over(_) => {}
             _ => end(false)
@@ -248,7 +248,7 @@ pub fn go_on() {
         Free => {
             let players = friends().filter(|man| man.player != nil)
 
-            if players.len() > 0 and players.find(|man| not at_steps(man)) == nil {
+            if players.len() > 0 and not players.any(|man| not at_steps(man)) {
                 end(true)
             }
         }
