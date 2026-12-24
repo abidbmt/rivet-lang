@@ -133,8 +133,9 @@ fn carry_on(evening: Evening) {
 -- How many walks are worked out in one step.
 let WALKS = 3
 
--- How near a program comes to a player.
+-- How near a program comes to a player, and from how far off it steps out of the way of one who walks at it.
 let CLEAR = 1 * METRE
+let AWAY = 3.5 * METRE
 
 -- From a soldier to another over the ground, for two who stand on the same floor.
 fn between(man: Soldier, other: Soldier) -> Vector3? {
@@ -143,7 +144,7 @@ fn between(man: Soldier, other: Soldier) -> Vector3? {
 }
 
 fn look_beside(evening: Evening, body: Program) {
-    var least = 2 * METRE
+    var least = AWAY
     body.beside = nil
 
     for man in evening.men {
@@ -161,7 +162,22 @@ fn look_beside(evening: Evening, body: Program) {
 
 -- Round a player, and back from one who comes too near: nobody walks through somebody's eyes.
 fn make_room(body: Program) {
-    let off = between(body.man, body.beside ?? return) ?? return
+    let other = body.beside ?? return
+    let off = between(body.man, other) ?? return
+    let comes = other.near.body.velocity
+
+    -- To the side of whoever walks or runs at them, in time to be out of the way.
+    if comes.Magnitude > METRE and comes.Dot(off) < 0 {
+        let side = comes.Unit.Cross(Vector3.yAxis)
+        let past = -off.Dot(side)
+
+        if math.abs(past) < CLEAR and off.Magnitude < comes.Magnitude * 0.7 {
+            let legs = body.man.hands.legs
+            let to = if past < 0 { -side } else { side }
+            legs.walk = Vector2(to.Dot(right_of(legs.yaw)), to.Dot(ahead_of(legs.yaw)))
+            return
+        }
+    }
 
     if off.Magnitude < 0.01 or off.Magnitude > CLEAR * 1.5 {
         return
@@ -241,6 +257,8 @@ pub fn move_bodies(evening: Evening, tick: int) {
 
         if (tick + id) % 6 == 0 {
             look_beside(evening, body)
+            let to = if body.who.fights(evening.clock) { 0 } else { 1 }
+            man.near.ease = math.clamp(to, man.near.ease - 0.5, man.near.ease + 0.25)
         }
 
         make_room(body)
