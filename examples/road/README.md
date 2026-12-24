@@ -2,19 +2,16 @@
 
 The third slice of the plan (step 6): an armoured car on a rutted road, in grey boxes until it is good to crew. Built in parts, each played before the next. Built so far: one drives, a gunner and a commander ride along, men stand in the bed of a truck, the gun fires two kinds of shell, and a car that programs crew fires back. After each hit both crews see it: through which plate, at what angle, and into what. Programs take the seats that no player has.
 
-The car is a thing of [rivet.act](../../framework/act.md), and so is each man. One step moves it, 60 times a second, on the server and at once on the driver's own machine. It isn't on Roblox's physics: the step works out the engine, the springs, the tyres and what the hull runs into. The turret points where its gunner looks, so it answers him at once whoever drives.
+The car is a thing of [rivet.act](../../framework/act.md), and so is each man. One step moves it, 60 times a second, on the server and at once on the driver's own machine. It isn't on Roblox's physics: the step is [rivet.car](../../docs/guides/cars.md)'s, which works out the engine, the springs, the tyres and what the hull runs into. The valley answers it what is under a wheel and what a hull is in. The turret points where its gunner looks, so it answers him at once whoever drives.
 
 The valley is 1,500 by 400 metres. From the camp in the west the road goes over a kerb, ruts, a ford, a hill of 14 degrees, mud, a sharp bend and the roughest stretch, to the farm in the east.
 
 | File | What it holds |
 |---|---|
-| [ground.rivet](ground.rivet) | The valley: how high the ground is anywhere, what covers it, and the boxes that stand on it |
+| [ground.rivet](ground.rivet) | The valley: how high the ground is anywhere, what covers it, the boxes that stand on it, and what a car asks of it |
 | [vehicle.rivet](vehicle.rivet), [heron.rivet](heron.rivet), [truck.rivet](truck.rivet) | What makes a vehicle; the armoured car and the truck, a table each |
 | [fleet.rivet](fleet.rivet) | The list of them: a new vehicle is a table and a line here |
-| [engine.rivet](engine.rivet) | The engine, the fluid flywheel and the gearbox |
-| [wheels.rivet](wheels.rivet) | The springs and the tyres |
-| [touch.rivet](touch.rivet) | What the hull runs into: the ground, walls, trees and other vehicles |
-| [drive.rivet](drive.rivet) | One step of a car, from all of those |
+| [drive.rivet](drive.rivet) | One step of a car, by `rivet.car`, with what its shells have left it |
 | [crew.rivet](crew.rivet) | One step of a man: on foot, standing in a vehicle, or at the turret's cranks and the trigger |
 | [chance.rivet](chance.rivet) | A number spread as mistakes are |
 | [shells.rivet](shells.rivet), [drag.rivet](drag.rivet), [rounds.rivet](rounds.rivet) | What makes a shell and how it flies; the two shells of the 2-pounder, a table each |
@@ -69,10 +66,10 @@ The sounds of shots and steel are the farm's file, slowed down: see [its list](.
 
 Worked out from those: the gears' ratios, so that first climbs 1 in 2 and fifth reaches 80 km/h. Guessed: how hard the engine pulls below its best, how far the springs give, the brakes, the grip of grass and mud, how fast the turret's cranks turn it, 18 degrees a second, how long the gunner takes to load alone, and that the explosive shell breaks 8 mm. The sight shows 11 degrees instead of the real 21: on a screen, a car 500 metres away would otherwise be 30 dots wide. How long a man is out, and how long a car burns, is for the game. No test of the real car's braking was found, so the braking is held against its grip.
 
-What the tests say: 82 km/h at most, 50 km/h after 23 seconds, 11.6 metres from side to side in its tightest circle, up 1 in 2 at 5 km/h, and less than a millimetre in a minute on 20 degrees. On a Roblox server a step of the car takes 28 microseconds of its 16,667.
+What the tests say: 82 km/h at most, 50 km/h after 23 seconds, 11.6 metres from side to side in its tightest circle, up 1 in 2 at 5 km/h, and less than a millimetre in a minute on 20 degrees. On a Roblox server a step of the car takes 30 microseconds of its 16,667.
 
-At 100 ms with 2 of 100 messages lost, driver, gunner and commander go over the ruts and through the ford: the car is never drawn more than 0.02 studs from where its speed takes it, for any of the three, and men in the truck's bed stay within 0.004 studs of where they stand. Pushing another car along, it is 0.1 studs. When another takes the wheel at speed, no screen shows the car more than 0.11 studs off its way.
+At 100 ms with 2 of 100 messages lost, driver, gunner and commander go over the ruts and through the ford: the car is never drawn more than 3 cm from where its speed takes it, for any of the three, and men in the truck's bed stay within 0.004 studs of where they stand. Pushing another car along, it is 0.1 studs. When another takes the wheel at speed, no screen shows the car more than 0.11 studs off its way.
 
-What a hill hides from a player, their machine isn't told: in the camp it knows 2 of the 5 vehicles in a test, and a cheat can't draw the rest. A vehicle within 80 metres is told anyway, since it is heard. Three players in one car are sent 10 KB a second each; it was 20.
+What a hill hides from a player, their machine isn't told: in the camp it knows 2 of the 5 vehicles in a test, and a cheat can't draw the rest. A vehicle within 80 metres is told anyway, since it is heard. Three players in one car are sent 4 KB a second each.
 
 A shell meets the others where the gunner's screen had them. At 100 ms, a gun laid without a mistake on a car that drives past at up to 36 km/h, 170 to 550 metres away, lands within a metre of where it was aimed. The program guesses: of 100 first shots at the side of a car that stands, 92 hit at 200 metres, 74 at 400, 46 at 600 and 37 at 800. The other side's programs guess two and a half times as badly and take that much longer to see. What a plate stops is a formula fitted to 275 of the US Army's trials; at 1,200 metres it lets the solid shell through 12% more easily than its published figure.

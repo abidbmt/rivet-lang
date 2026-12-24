@@ -1,11 +1,11 @@
 use rivet.act.{Nothing, RATE, Rules, host, screen_of}
+use rivet.car.{CarOther}
 use rivet.skyline.{Skyline}
 use crew.{crew}
-use drive.{drive, placed}
+use drive.{met, placed, roll}
 use ground.{SIDE, Valley, WEST, ground, my_ground}
 use numbers.{METRE, studs}
 use things.{Car, Hands, Kept, Mover, Near, Now, Sight, What, car_of, kind_of, man_of}
-use touch.{Other, seen_as}
 
 -- What moves on the server and on each screen: one step for each, 60 times a second, on the server and on the machine
 -- of the player who leads it at once.
@@ -20,17 +20,17 @@ fn put_back(land: Valley, mover: Mover, car: Car, tick: int) {
     let kept = mover.kept()
     let asked = mover.hands.back.take()
 
-    if car.speed.Magnitude > SLOW or not car.able.steers or car.lost {
+    if car.motion.speed.Magnitude > SLOW or not car.able.steers or car.lost {
         kept.put_back = 0
     } else if asked and kept.put_back == 0 {
         kept.put_back = tick + PUTS_BACK * RATE
     } else if kept.put_back > 0 and tick >= kept.put_back {
-        let x = math.clamp(car.at.X, WEST + 20, -WEST - 20)
-        let east = if car.at.LookVector.X < 0 { math.pi } else { 0 }
-        car.at = placed(land, car.model.table(), x, land.on_road(x).Z, land.heading(x) + east).at
-        car.speed = Vector3.zero
-        car.spin = Vector3.zero
-        car.still = 0
+        let x = math.clamp(car.motion.at.X, WEST + 20, -WEST - 20)
+        let east = if car.motion.at.LookVector.X < 0 { math.pi } else { 0 }
+        car.motion.at = placed(land, car.model, x, land.on_road(x).Z, land.heading(x) + east).motion.at
+        car.motion.speed = Vector3.zero
+        car.motion.spin = Vector3.zero
+        car.motion.still = 0
         kept.put_back = 0
     }
 }
@@ -43,7 +43,7 @@ fn step(land: Valley, me: Player?, mover: Mover, at: Now) {
                 put_back(land, mover, car, at.tick)
             }
 
-            drive(land, car.model.table(), car, mover.hands, others: if at.server or mover.player == me { others(mover, car, at) } else { [] })
+            roll(land, car, mover.hands, others: if at.server or mover.player == me { others(mover, car, at) } else { [] }, tick: at.tick)
         }
         Man(man) => crew(land, mover, man, at)
     }
@@ -51,17 +51,17 @@ fn step(land: Valley, me: Player?, mover: Mover, at: Now) {
 
 -- The vehicles near enough to run into, as the player whose step this is sees them. Another's car, whose step this
 -- machine only runs on until the next word of it, meets nobody: where the rest were at that step isn't known here.
-fn others(mover: Mover, car: Car, at: Now) -> [Other] {
-    let found: [Other] = []
+fn others(mover: Mover, car: Car, at: Now) -> [CarOther] {
+    let found: [CarOther] = []
 
     for thing in at.things() {
         let its = car_of(thing.near) ?? continue
 
-        if thing.id == mover.id or (its.at.Position - car.at.Position).Magnitude > NEAR {
+        if thing.id == mover.id or (its.motion.at.Position - car.motion.at.Position).Magnitude > NEAR {
             continue
         }
 
-        found.push(seen_as(car_of(at.near(thing)) ?? continue))
+        found.push(met(car_of(at.near(thing)) ?? continue, at.tick))
     }
 
     found
@@ -70,7 +70,7 @@ fn others(mover: Mover, car: Car, at: Now) -> [Other] {
 -- Where a thing is drawn: somebody in a vehicle, in the space of that vehicle, looking where he looks.
 fn place(mover: Mover) -> CFrame {
     match mover.near.what {
-        Car(car) => studs(car.at)
+        Car(car) => studs(car.motion.at)
         Man(man) => CFrame(man.body.at * METRE) * CFrame.Angles(0, man.body.yaw, 0) * CFrame.Angles(if man.seat == nil { 0 } else { man.body.pitch }, 0, 0)
     }
 }
