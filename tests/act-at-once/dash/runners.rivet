@@ -198,7 +198,7 @@ client {
         heal()
     }
 
-    on RunService.PreRender {
+    screen.drawn = |_| {
         for runner in screen.things() {
             let body = runner.player?.Character ?? continue
             let since = runner.near.since.age()

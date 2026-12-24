@@ -1,0 +1,268 @@
+use judge.{Film, Looks}
+use rig.{Rig, rig}
+use wire.{Wire}
+use ways.{strafe}
+
+fn rounded(value: number) -> string {
+    string.format("%.2f", value)
+}
+
+-- A strafe seen for so long over a network of this seed.
+fn watch(player: Player, way: [CFrame], seed: int, fps: int, jitter: number = 0.02, loss: number = 2) -> Looks {
+    let r = rig(
+        player,
+        |walker, at| { walker.near.at = way[math.min(at.tick, way.len())] },
+        wire: Wire(jitter: jitter, loss: loss, random: Random.new(seed)),
+        fps: fps,
+    )
+
+    let walker = r.server.add()
+    let film = Film(fps: fps)
+
+    for _ in 1..math.floor((way.len() / 60 - 0.5) * fps) {
+        r.frame()
+
+        if let at = r.drawn(walker.id) {
+            film.take(at.Position, r.screen.shown, r.behind())
+        }
+    }
+
+    film.judge(way)
+}
+
+test("a strafing player moves right at 100 ms, 20 ms of jitter and 2% lost") {
+    let ana = await join("Ana")
+
+    for fps in [30, 60, 144] {
+        let all: [Looks] = []
+
+        for seed in 1..12 {
+            all.push(watch(ana, strafe(seed, 60 * 24), seed + 100, fps))
+        }
+
+        var off = 0.0
+        var hitches = 0.0
+        var worst = 0.0
+        var jump = 0.0
+        var behind = 0.0
+
+        for looks in all {
+            off += looks.off / all.len()
+            hitches += looks.hitches / all.len()
+            worst = math.max(worst, looks.worst)
+            jump = math.max(jump, looks.jump)
+            behind += looks.behind / all.len()
+            expect(looks.hurry < 0.051)
+        }
+
+        let offs = all.map(|looks| looks.off)
+        let hitched = all.map(|looks| looks.hitches)
+        offs.sort(|a, b| a > b)
+        hitched.sort(|a, b| a > b)
+        print("{fps} frames a second: {rounded(off)} pixels off, {rounded(hitches)} hitches a second, {rounded(behind)} ms behind; worst of 12: {rounded(offs[1])} and {rounded(hitched[1])}; furthest off {rounded(worst)}, largest jump {rounded(jump)} pixels")
+        expect(off <= 1.5)
+        expect(hitches <= 0.5)
+        expect(behind <= 208)
+    }
+}
+
+-- The most that a frame moved a thing beyond what its speed explains, in studs.
+struct Watch {
+    speed: number
+    last: Vector3? = nil
+    most: number = 0
+
+    fn see(self, at: CFrame?, r: Rig) {
+        if let at = at {
+            if let last = self.last {
+                self.most = math.max(self.most, (at.Position - last).Magnitude - self.speed / r.fps)
+            }
+        }
+
+        self.last = at?.Position
+    }
+}
+
+fn calm(jitter: number = 0.002) -> Wire {
+    Wire(jitter: jitter, loss: 0)
+}
+
+test("who comes near is there at once, already moving, and goes at the moment they left") {
+    let ana = await join("Ana")
+
+    -- From 200 studs before her to 200 past.
+    let r = rig(ana, |walker, at| {
+        if walker.id == 2 {
+            walker.near.at = CFrame(at.tick * 30 / 60 - 200, 0, 0)
+        }
+    }, wire: calm(), reach: 100)
+
+    let _ = r.server.add(ana)
+    let other = r.server.add()
+    let watch = Watch(speed: 30)
+    let seen: [number] = []
+
+    for _ in 1..60 * 14 {
+        r.frame()
+        let at = r.drawn(other.id)
+        watch.see(at, r)
+
+        if let at = at {
+            seen.push(at.X)
+            expect(math.abs(at.X - (r.screen.shown * 30 / 60 - 200)) < 0.05)
+        }
+    }
+
+    expect(seen[1] > -101 and seen[1] < -90)
+    expect(seen[seen.len()] > 109 and seen[seen.len()] < 120)
+    expect(watch.most < 0.03)
+}
+
+test("who is put somewhere else is never drawn between") {
+    let ana = await join("Ana")
+
+    for seed in 1..6 {
+        for far in [4, 9, 60] {
+            let r = rig(ana, |walker, at| {
+                let x = at.tick * 18 / 60
+                walker.near.at = CFrame(if at.tick < 300 + seed { x } else { x + far }, 0, 0)
+            }, wire: Wire(random: Random.new(seed)))
+
+            let other = r.server.add()
+
+            for _ in 1..60 * 8 {
+                r.frame()
+                let x = r.drawn(other.id)?.X ?? continue
+                let off = x - r.screen.shown * 18 / 60
+                expect(math.abs(off) < 0.75 or math.abs(off - far) < 0.75)
+            }
+        }
+    }
+}
+
+test("a message that is late, and a long silence") {
+    let ana = await join("Ana")
+
+    for silence in [0.05, 0.15, 0.4, 3] {
+        let r = rig(ana, |walker, at| { walker.near.at = CFrame(at.tick * 18 / 60, 0, 0) }, wire: calm())
+        let other = r.server.add()
+        r.run(5)
+        let watch = Watch(speed: 18)
+        r.wire.silent = true
+        let from = r.drawn(other.id)!.X
+
+        for _ in 1..math.round(silence * 60) {
+            r.frame()
+            watch.see(r.drawn(other.id), r)
+        }
+
+        -- It goes on for a tenth of a second past what is known, then slows and stands.
+        let gone = r.drawn(other.id)!.X - from
+        expect(watch.most < 0.01)
+        expect(gone < 18 * 0.35)
+        r.wire.silent = false
+
+        if silence < 1 {
+            -- It eases over to where it belongs, never backwards, never at more than twice the speed or so.
+            for _ in 1..60 {
+                r.frame()
+                watch.see(r.drawn(other.id), r)
+            }
+
+            expect(watch.most < 18 / 60 * (if silence < 0.2 { 0.6 } else { 3 }))
+        } else {
+            -- Too far to slide: there at once.
+            r.run(0.3)
+        }
+
+        r.run(1)
+        expect(math.abs(r.drawn(other.id)!.X - r.screen.shown * 18 / 60) < 0.02)
+    }
+}
+
+test("a death, its place and its bang are shown in one frame") {
+    let ana = await join("Ana")
+
+    let r = rig(ana, |walker, at| {
+        if at.tick <= 400 {
+            walker.near.at = CFrame(at.tick * 18 / 60, 0, 0)
+        }
+
+        if at.tick == 400 {
+            walker.near.doing = .Dead
+            walker.near.since.start()
+            at.tell(.Bang(walker.id))
+        }
+    }, wire: calm(jitter: 0.01))
+
+    let other = r.server.add()
+    var frames = 0
+
+    for _ in 1..60 * 9 {
+        r.frame()
+        let shown = r.shown(other.id) ?? continue
+        let dead = r.screen.shown >= 400
+        expect((shown.near.doing == .Dead) == dead)
+        expect(r.heard.len() == (if dead { 1 } else { 0 }))
+
+        if dead {
+            frames += 1
+            expect(math.abs(r.drawn(other.id)!.X - 120) < 0.2)
+            expect(math.abs(shown.near.since.age() - (r.screen.shown - 400) / 60) < 1e-6)
+        }
+    }
+
+    expect(frames > 60)
+}
+
+test("who stands still stands, and starts and stops at the right moment") {
+    let ana = await join("Ana")
+
+    -- Three seconds still, three on the way, and still again.
+    let where = |moment: number| math.clamp(moment - 180, 0, 180) * 18 / 60
+
+    let r = rig(ana, |walker, at| { walker.near.at = CFrame(where(at.tick), 0, 0) }, wire: calm(jitter: 0.01))
+    let other = r.server.add()
+
+    for _ in 1..60 * 9 {
+        r.frame()
+        let x = r.drawn(other.id)?.X ?? continue
+        expect(math.abs(x - where(r.screen.shown)) < 0.12)
+    }
+}
+
+test("the server judges by where her screen drew them") {
+    let ana = await join("Ana")
+    let way = strafe(5, 60 * 20)
+    let hers: [int: Vector3] = [:]
+    let its: [int: Vector3] = [:]
+
+    let r = rig(ana, |walker, at| {
+        if walker.id == 2 {
+            walker.near.at = way[at.tick]
+            return
+        }
+
+        let other = at.thing(2) ?? return
+        let place = at.place(other) ?? return
+        let to = if at.server { its } else { hers }
+        to[at.tick] = place.Position
+    }, wire: Wire(random: Random.new(3)), fps: 144)
+
+    let _ = r.server.add(ana)
+    let _ = r.server.add()
+    let drawn: [number] = []
+    r.run(18)
+
+    for (tick, place) in its {
+        if tick > 300 {
+            drawn.push((place - (hers[tick] ?? continue)).Magnitude)
+        }
+    }
+
+    drawn.sort(|a, b| a < b)
+    let most = drawn[math.floor(drawn.len() * 0.99)]
+    print("{drawn.len()} steps: 99 of 100 within {string.format("%.3f", most)} studs, the furthest {string.format("%.3f", drawn[drawn.len()])}")
+    expect(drawn.len() > 600)
+    expect(most < 0.35)
+}

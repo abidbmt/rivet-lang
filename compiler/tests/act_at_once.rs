@@ -2,6 +2,8 @@
 //! has the sword fight, the car, the page's game and the library's own edges,
 //! each on a perfect network and on one with 150 ms and 2% lost.
 //!
+//! `tests/others/` has how other players are drawn, on a network of its own.
+//!
 //! The car takes half a minute, so it runs on main alone (`RIVET_LONG`).
 
 use std::path::{Path, PathBuf};
@@ -33,10 +35,14 @@ fn luau_binary() -> PathBuf {
 /// Runs `rivet test <network> tests/act-at-once/<game>`: whether it passed,
 /// and all it said.
 fn play(network: &[&str], game: &str) -> (bool, String) {
+    play_at(network, &format!("tests/act-at-once/{game}"))
+}
+
+fn play_at(network: &[&str], path: &str) -> (bool, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
         .arg("test")
         .args(network)
-        .arg(format!("tests/act-at-once/{game}"))
+        .arg(path)
         .current_dir(repo())
         .env("RIVET_LUAU", luau_binary())
         .output()
@@ -76,6 +82,14 @@ fn the_car() {
     if std::env::var_os("RIVET_LONG").is_some() {
         passes(PERFECT, "car");
     }
+}
+
+/// `tests/others`, the drawing of other players: how close and how even, and
+/// that nothing pops.
+#[test]
+fn others_move_smoothly() {
+    let (passed, said) = play_at(PERFECT, "tests/others");
+    assert!(passed, "{said}");
 }
 
 /// Steps that are wrong on purpose: `careful` stops two, and an error in the

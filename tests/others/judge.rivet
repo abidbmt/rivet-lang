@@ -1,0 +1,76 @@
+use ways.{along}
+
+-- How a thing drawn on a screen looks, against the way it went: in pixels of a 1080p screen, from as
+-- far off as a player usually sees it.
+let PIXELS = 540 / math.tan(math.rad(35))
+
+struct Shot {
+    at: Vector3
+    shown: number
+    behind: number
+}
+
+pub struct Looks {
+    off: number
+    worst: number
+    hitches: number
+    jump: number
+    behind: number
+    hurry: number
+}
+
+pub struct Film {
+    fps: int = 60
+    shots: [Shot] = []
+
+    -- `shown` is the step of the server the screen says it draws, `behind` how many steps ago that was.
+    fn take(self, at: Vector3, shown: number, behind: number) {
+        self.shots.push(Shot(at: at, shown: shown, behind: behind))
+    }
+
+    -- A hitch is a frame whose speed jumps by over a quarter and by over 2 pixels in a sixtieth of a
+    -- second where the true speed didn't. The truth is taken at the moment the screen says, with a clock
+    -- that ran evenly up to it: one that stops and leaps shows as hitches.
+    fn judge(self, way: [CFrame], studs: number = 40, skip: number = 4) -> Looks {
+        let scale = PIXELS / studs
+        let tick = 60 / self.fps
+        let first = math.floor(skip * self.fps) + 3
+        let shots = self.shots
+        var sum = 0.0
+        var worst = 0.0
+        var hitches = 0
+        var jump = 0.0
+        var behind = 0.0
+        var hurry = 0.0
+
+        for i in first..shots.len() {
+            let shot = shots[i]
+            let off = (shot.at - along(way, shot.shown)).Magnitude
+            sum += off * off
+            worst = math.max(worst, off)
+            behind += shot.behind
+            hurry = math.max(hurry, math.abs(shot.shown - shots[i - 1].shown - tick) / tick)
+            let now = shot.at - shots[i - 1].at
+            let before = shots[i - 1].at - shots[i - 2].at
+            let true_now = along(way, shot.shown) - along(way, shot.shown - tick)
+            let true_before = along(way, shot.shown - tick) - along(way, shot.shown - 2 * tick)
+            let gained = ((now - before) - (true_now - true_before)).Magnitude * self.fps
+            jump = math.max(jump, gained)
+
+            if gained / 60 * scale > 2 and gained > 0.25 * math.max(now.Magnitude, true_now.Magnitude) * self.fps {
+                hitches += 1
+            }
+        }
+
+        let frames = shots.len() - first + 1
+
+        Looks(
+            off: math.sqrt(sum / frames) * scale,
+            worst: worst * scale,
+            hitches: hitches * self.fps / frames,
+            jump: jump / 60 * scale,
+            behind: behind / frames / 60 * 1000,
+            hurry: hurry,
+        )
+    }
+}

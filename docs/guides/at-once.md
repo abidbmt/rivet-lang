@@ -104,7 +104,7 @@ client {
         screen.hands.dash.press()
     }
 
-    on RunService.PreRender {
+    screen.drawn = |_| {
         let runner = screen.own() ?? return
         let body = runner.player?.Character ?? return
         body.Humanoid.WalkSpeed = if runner.near.dashing { 70 } else { 16 }
@@ -219,7 +219,7 @@ do
 end
 ```
 
-`screen.hands` is what the player presses. `screen.own()` is their runner, as it is after the last step on their machine, so the next frame already runs at 70.
+`screen.hands` is what the player presses. `screen.own()` is their runner, as it is after the last step on their machine, so the next frame already runs at 70. `screen.drawn` is called once a frame, after the steps.
 
 For one dash, the Luau is work but it holds. It grows with everything that can cut the dash short: a stun or a parry needs its own answer from the server and its own way back on the client. Here, each is a few more lines in `step`.
 
@@ -319,7 +319,7 @@ A `client var` is refused too, on the server. `math.random()` gets past the comp
 a step run twice from the same start gave another `near.speed`: it reads or changes something outside its thing, which isn't put back when the server disagrees
 ```
 
-Put a value the step changes in `Near`, and let the server roll the dice outside the step. For the time, use `at.now()`, never `os.clock()`: the check misses a clock, since both runs read almost the same time. `rivet test` checks this too when the game's `Rules` say `careful: true`.
+Put a value the step changes in `Near`, and let the server roll the dice outside the step. For the time, use `at.now()`, never `os.clock()`: the check misses a clock, since both runs read almost the same time. `rivet test` checks this too.
 
 ## Test it with a slow connection
 
@@ -360,6 +360,6 @@ ok    a dash uses one up, and with none left there is no dash
 
 ## Where to go next
 
-- [Acting at once, every part](../../framework/act.md): what only one player knows, hitting others where the dasher saw them, a freeze on a hit, cars.
+- [Acting at once, every part](../../framework/act.md): what only one player knows, hitting others where the dasher saw them, drawing others smoothly, a freeze on a hit, cars.
 - [Input](input.md), for the keys, and [Remotes](remotes.md), for what need not show at once, such as buying.
 - [Testing](testing.md), for players in a test.
