@@ -1761,15 +1761,15 @@ pub struct Host[N, O, K, H, E] {
         }
     }
 
-    -- Where it is for a player's reach: where its carrier is, so that the two come and go together.
-    fn whereabouts(self, thing: Thing[N, O, K, H]) -> Vector3? {
+    -- What it rides, or itself. A player's reach goes by that, so that the two come and go together.
+    fn lowest(self, thing: Thing[N, O, K, H]) -> Thing[N, O, K, H]? {
         var on_it = thing
 
         for _ in 0..DEEP {
             let under = self.rules.carrier(on_it)
 
             if under == 0 {
-                return on_it.track.last
+                return on_it
             }
 
             on_it = self.at.by_id[under] ?? return nil
@@ -1794,7 +1794,7 @@ pub struct Host[N, O, K, H, E] {
 
         for thing in self.at.all {
             if thing.player == viewer.player {
-                if let at = self.whereabouts(thing) {
+                if let at = self.lowest(thing)?.track?.last {
                     from.push(at)
                 }
             }
@@ -1804,14 +1804,25 @@ pub struct Host[N, O, K, H, E] {
             viewer.from_where = from
         }
 
+        -- Who gets into a car that wasn't near enough yet brings it along.
+        let stays: [int: bool] = [:]
+
+        for thing in self.at.all {
+            if reach > 0 and viewer.knows[thing.id] != nil {
+                stays[self.lowest(thing)?.id ?? 0] = true
+            }
+        }
+
         for thing in self.at.all {
             let theirs = thing.player == viewer.player
             let known = viewer.knows[thing.id] != nil
             var near = true
 
             if reach > 0 and not theirs {
-                if let there = self.whereabouts(thing) {
-                    near = is_near(there, viewer.from_where, if known { reach * 1.1 } else { reach })
+                let under = self.lowest(thing)
+
+                if let there = under?.track?.last {
+                    near = is_near(there, viewer.from_where, if stays[under!.id] != nil { reach * 1.1 } else { reach })
                 }
             }
 
