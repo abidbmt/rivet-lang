@@ -629,7 +629,18 @@ A `let` anywhere else keeps the value it was given, and so does a `Moment`: `let
 
 ## Seeing a screen without playing
 
-A `story` shows one screen on its own, with the values it reads made up. `rivet story` prints it, an Instance a line, and says what is wrong with it on a phone held either way, a tablet, a computer and a TV. `rivet story my-game --pictures shots` draws it on each. `rivet test` shows each once, so a screen that stops, or is cut off somewhere, fails.
+A `story` shows one screen on its own, with the values it reads made up. `rivet story` prints it, an Instance a line. Then it says what is wrong with it on a phone held either way, a tablet, a computer and a TV, each also with Roblox's largest text and words 40% longer:
+
+| It says | When |
+|---|---|
+| is cut off, runs out of its box, has no room | words or a button don't show whole |
+| lies on, is under | words cover words, or lie under Roblox's buttons or the game's touch buttons |
+| a finger needs 44 | a button is too small to tap |
+| a gamepad can't pick it | a gamepad can't reach it, or only a mouse explains it (`MouseEnter` without `SelectionGained`) |
+| it stopped | pressing it stopped with an error, with the line |
+| too small to read | a warning that fails nothing |
+
+`rivet story my-game --pictures shots` draws it on each. `rivet test` shows each once, so a screen that is wrong somewhere fails the game's tests.
 
 ```rivet
 story("a card titled Pages") {
@@ -652,18 +663,29 @@ FAIL  a card titled Pages
 
 ```
 
-## A screen for each device
+## A screen that fits every device
 
-A property of a service is followed too, so a screen fits the device in hand. `UserInputService.PreferredInput` is keyboard and mouse, gamepad or touch, whichever the player used last; `GuiService.ViewportDisplaySize` is `Small` for a phone and `Large` for a TV:
+`rivet.window` holds what a screen needs so that it fits. `fit()` in a ScreenGui draws all of it half as large again on a TV. `room()` is how wide and high the screen is, in the pixels the ScreenGui is written in. `finger()` is the least height of a button: 44 by touch, 34 otherwise.
+
+A property of a service is followed too. `UserInputService.PreferredInput` is keyboard and mouse, gamepad or touch, whichever the player used last:
 
 ```rivet
+use rivet.window.{fit, room}
+
 client {
     let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Fit", ResetOnSpawn: false, Parent: gui) {
-        UIScale(Scale: if GuiService.ViewportDisplaySize == .Large { 1.6 } else { 1 })
-        TextLabel(Text: "Click to buy", Visible: UserInputService.PreferredInput != .Touch)
+        fit()
+
+        TextLabel(
+            Text: if UserInputService.PreferredInput == .Touch { "Tap to buy" } else { "Click to buy" },
+            Size: UDim2(if room().X < 600 { 1 } else { 0.5 }, -24, 0, 0),
+            AutomaticSize: .Y,
+            TextWrapped: true,
+            TextSize: 24,
+        )
     }
 }
 ```
@@ -680,23 +702,145 @@ local scale = Instance.new("UIScale")
 scale.Parent = fitScreen
 
 local hint = Instance.new("TextLabel")
-hint.Text = "Click to buy"
+hint.AutomaticSize = Enum.AutomaticSize.Y
+hint.TextWrapped = true
+hint.TextSize = 24
 hint.Parent = fitScreen
 
+local camera = workspace.CurrentCamera
+
 local function fit()
-	scale.Scale = if GuiService.ViewportDisplaySize == Enum.DisplaySize.Large then 1.6 else 1
+	scale.Scale = if GuiService.ViewportDisplaySize == Enum.DisplaySize.Large then 1.5 else 1
+	local narrow = camera.ViewportSize.X / scale.Scale < 600
+	hint.Size = UDim2.new(if narrow then 1 else 0.5, -24, 0, 0)
 end
 
 local function forDevice()
-	hint.Visible = UserInputService.PreferredInput ~= Enum.PreferredInput.Touch
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	hint.Text = if touch then "Tap to buy" else "Click to buy"
 end
 
 fit()
 forDevice()
+camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 GuiService:GetPropertyChangedSignal("ViewportDisplaySize"):Connect(fit)
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(forDevice)
 fitScreen.Parent = playerGui
 ```
+
+Four habits keep a screen whole on a phone and with Roblox's largest text:
+
+- Words get `TextWrapped: true` and `AutomaticSize: .Y`, not a height of their own.
+- A list that can grow goes in a `ScrollingFrame` with `AutomaticCanvasSize: .Y`.
+- A `UISizeConstraint` keeps a panel from growing on a computer, and its `Size` is a share of the screen.
+- A phone held upright gets one column: `if room().X < 600`.
+
+## A bag, with a mouse, a finger or a gamepad
+
+A window opens over the game. `Window(keys: Keys)` knows whether it is open, and `window("Bag", bag)` is its ScreenGui. While it is open the mouse is free and the game's keys are off, their touch buttons with them. A gamepad always has something in it picked, and B, or Backspace on a keyboard, closes it. One window is open at a time:
+
+```rivet
+use rivet.window.{Window, finger, window}
+
+input struct Keys {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Cut")
+    cut: bool
+}
+
+client input struct Menu {
+    @keys(.C, .ButtonY, touch: "Bag")
+    bag: bool
+}
+
+saved struct Pack {
+    things: [string] = ["Bone grip"]
+    worn: string = "Bone grip"
+}
+
+server remote fn wear(player: Player, name: string) {
+    let pack = Pack.of(player) ?? return
+
+    if pack.things.contains(name) {
+        pack.worn = name
+    }
+}
+
+client let bag = Window(keys: Keys)
+
+client fn row(name: string) -> TextButton {
+    let pick = TextButton(
+        Text: if Pack.mine.worn == name { "{name}, worn" } else { name },
+        Size: UDim2(1, 0, 0, finger()),
+        AutomaticSize: .Y,
+        TextWrapped: true,
+        TextSize: 22,
+    )
+
+    on pick.Activated {
+        wear(name)
+    }
+
+    pick
+}
+
+client fn bag_screen() -> ScreenGui {
+    window("Bag", bag) {
+        Frame(
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2.fromScale(0.5, 0.5),
+            Size: UDim2(1, -24, 1, -24),
+        ) {
+            UISizeConstraint(MaxSize: Vector2(500, 600))
+
+            let close = TextButton(
+                Text: "✕",
+                AnchorPoint: Vector2(1, 0),
+                Position: UDim2(1, 0, 0, 0),
+                Size: UDim2(0, 44, 0, 44),
+                TextSize: 24,
+            )
+
+            on close.Activated {
+                bag.hide()
+            }
+
+            ScrollingFrame(
+                Position: UDim2(0, 0, 0, 52),
+                Size: UDim2(1, 0, 1, -52),
+                CanvasSize: UDim2(0, 0, 0, 0),
+                AutomaticCanvasSize: .Y,
+            ) {
+                UIListLayout(Padding: UDim(0, 6))
+
+                for name in Pack.mine.things {
+                    row(name)
+                }
+            }
+        }
+    }
+}
+
+client {
+    bag_screen().Parent = await Players.LocalPlayer!.PlayerGui
+
+    on Menu.bag.Pressed {
+        bag.toggle()
+    }
+}
+
+story("a full bag") {
+    for i in 1..20 {
+        Pack.mine.things.push("Ring {i}")
+    }
+
+    bag.show()
+    bag_screen()
+}
+```
+
+The story opens the window as the key does. `rivet story` then shows it on each device, with the largest text too, and presses every button in it.
+
+The crypt's bag is this one with its own colours and lettering: [things.rivet](../../examples/crypt/things.rivet). `rivet.window` has no colours, fonts or rounded corners, so two games' windows need not look alike.
 
 ## A countdown everyone sees
 
