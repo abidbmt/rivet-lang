@@ -330,7 +330,8 @@ pub fn drive[G: CarGround](
 
     let metre = ground.metre()
 
-    if rests(motion, pedals, others) and push == Vector3.zero and not moved(motion, chassis, ground, metre) {
+    -- A car that stands looks round for what comes into it every fourth step.
+    if rests(motion, pedals, others) and push == Vector3.zero and (tick % 4 != 0 or not moved(motion, chassis, ground, metre)) {
         return
     }
 
