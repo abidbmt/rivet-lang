@@ -152,7 +152,7 @@ return function(S, args, load_script)
 		elseif string.find(message, "attempt to index vector with '", 1, true) then
 			gapped(`has no Vector3.{string.match(message, "attempt to index vector with '(%w+)'")}`, "")
 		elseif string.find(message, "the server dropped this call to", 1, true) then
-			return -- the answer a refused call gets
+			return -- the answer a refused call gets, or one by a player who left since
 		elseif left_at[string.match(message, "^(%w+).* did not %a+ in 60 s") or ""] ~= nil then
 			return -- they left before they were in
 		elseif cheated[string.match(message, "^on (%w+)'s side: ") or ""] then
@@ -330,6 +330,112 @@ return function(S, args, load_script)
 		return met
 	end
 
+	-----------------------------------------------------------------------
+	-- What each side knows, beside what the server holds
+	-----------------------------------------------------------------------
+
+	-- Each struct a client reads as `.mine`, by its name; each `synced var`; and
+	-- on a side, its own `.mine`s. `random.rs` writes the calls that fill them in.
+	local CALM = 120 -- frames from one look to the next
+	local mirrors, synced = {}, {}
+	local mines = setmetatable({}, { __mode = "k" })
+	function S.mirrored(saved)
+		mirrors[saved.remote.Name] = saved
+	end
+	function S.synced(s)
+		table.insert(synced, s)
+	end
+	function S.mine(name: string, mine)
+		local side = I.running()
+		mines[side] = mines[side] or {}
+		mines[side][name] = mine
+	end
+	local function copy(v)
+		if type(v) ~= "table" or getmetatable(v) ~= nil then
+			return v
+		end
+		local out = {}
+		for k, x in v do
+			out[k] = copy(x)
+		end
+		return out
+	end
+	-- The same, but for the last bits a number loses on its way.
+	local function same(a, b): boolean
+		if a == b or a ~= a and b ~= b then
+			return true
+		elseif type(a) == "number" and type(b) == "number" then
+			return math.abs(a - b) <= 1e-5 * math.max(1, math.abs(a))
+		elseif type(a) == "vector" and type(b) == "vector" then
+			return vector.magnitude(a - b) <= 1e-5 * math.max(1, vector.magnitude(a))
+		elseif type(a) ~= "table" or type(b) ~= "table" then
+			return false
+		elseif getmetatable(a) ~= nil or getmetatable(b) ~= nil then
+			return tostring(a) == tostring(b)
+		end
+		for k, v in a do
+			if not same(v, b[k]) then
+				return false
+			end
+		end
+		for k in b do
+			if a[k] == nil then
+				return false
+			end
+		end
+		return true
+	end
+	local function short(v): string
+		if type(v) ~= "table" or getmetatable(v) ~= nil then
+			return tostring(v)
+		end
+		local n = 0
+		for _ in v do
+			n += 1
+		end
+		return `{n} thing{if n == 1 then "" else "s"}`
+	end
+	-- One player at a time, for three looks: a field that stayed as it was on
+	-- the server from one look to the next, twice, and is something else on the
+	-- player's side at both, never got there.
+	local side, looks, seen, off = nil, 0, {}, {}
+	local behind = {} -- how many looks in a row a `synced var` wasn't sent
+	local function compare()
+		for _, s in synced do
+			local now = s.get()
+			behind[s] = if same(now, s.sent) then nil else (behind[s] or 0) + 1
+			if behind[s] == 2 then
+				local source, line = debug.info(s.get, "sl")
+				fault("differs", `{string.gsub(source, "^@", "")}:{line}: this \`synced var\` changed, and no player was sent it: here {short(now)}, there {short(s.sent)}`)
+			end
+		end
+		if side == nil or looks == 3 or side.gone or side.gap ~= nil then
+			local all = if S.sides then S.sides.sides else {}
+			side, looks, seen, off = if #all > 0 then all[int(#all)] else nil, 0, {}, {}
+		end
+		if side == nil or mines[side] == nil or side.gone or side.gap ~= nil or side.p.Parent == nil then
+			side = nil
+			return
+		end
+		looks += 1
+		for name, mine in mines[side] do
+			local saved = mirrors[name]
+			local record = saved and saved.saves[side.p]
+			if record ~= nil then
+				for _, field in saved.fields do
+					local k = `{name}.{field[1]}`
+					local now, there = record[field[1]], mine.record[field[1]]
+					local still = looks > 1 and same(now, seen[k]) and not same(now, there)
+					off[k] = if still then (off[k] or 0) + 1 else nil
+					if off[k] == 2 then
+						fault("differs", `{k} is {short(there)} on {side.p.Name}'s side, and has been {short(now)} on the server for {CALM / 60 * 2} s`)
+					end
+					seen[k] = copy(now)
+				end
+			end
+		end
+	end
+
 	-- A step of the server: its last 60 frames, less what is done here.
 	local step_began = 0
 	local last, last_at = table.create(60, 0), 0
@@ -349,6 +455,9 @@ return function(S, args, load_script)
 			if sorted[30] > 3 / 60 then
 				fault("step", "a step of the server takes longer than three frames, second after second")
 			end
+		end
+		if began and I.frame() % CALM == 0 then
+			compare()
 		end
 	end
 
@@ -1136,6 +1245,11 @@ return function(S, args, load_script)
 		if n < 5 then
 			return
 		end
+		-- What seems to grow, and how much of it there is in what was `held`.
+		local found = {}
+		local function suspect(message: string, amount: (any) -> number)
+			table.insert(found, { message = message, amount = amount })
+		end
 		-- Each of the last visits left more behind than the one before.
 		local first = math.max(3, n - 3)
 		local function grew(what: string, least: number): number?
@@ -1155,15 +1269,21 @@ return function(S, args, load_script)
 					kind, by = name, d
 				end
 			end
-			fault("grows", `Instances nobody takes away: each visit leaves more behind, most of all {kind}`)
+			suspect(`Instances nobody takes away: each visit leaves more behind, most of all {kind}`, function(h)
+				return h.instances
+			end)
 		end
 		for place, count in left[n].waits do
 			if count - (left[first - 1].waits[place] or 0) > n - first then
-				fault("grows", `threads that wait at {place}: each visit leaves more behind`)
+				suspect(`threads that wait at {place}: each visit leaves more behind`, function(h)
+					return h.waits[place] or 0
+				end)
 			end
 		end
 		if grew("listening", 1) and not more then
-			fault("grows", "`on` blocks that never end: each visit leaves more behind")
+			suspect("`on` blocks that never end: each visit leaves more behind", function(h)
+				return h.listening
+			end)
 		end
 		local named = false
 		for name in left[n].sizes do
@@ -1173,14 +1293,38 @@ return function(S, args, load_script)
 			end
 			if by >= 1 then
 				named = true
-				fault("grows", `{name}: each visit leaves {by} more in it, though nobody is here`)
+				suspect(`{name}: each visit leaves {by} more in it, though nobody is here`, function(h)
+					return h.sizes[name] or 0
+				end)
 			end
 		end
 		-- Tables that fill up grow in jumps, so only 128 bytes for each thing
 		-- done count.
 		local memory = n >= 12 and grew("memory", math.max(24, #script / 8))
 		if memory and not more and not named then
-			fault("grows", "memory: each visit leaves more behind, though nobody is here")
+			suspect("memory: each visit leaves more behind, though nobody is here", function(h)
+				return h.memory
+			end)
+		end
+		-- A timer of minutes is still to come after many visits, and then what
+		-- it holds goes: what grows without end is there once the last one ran.
+		if #found > 0 then
+			local last_at = 0
+			for _, w in I.server.waiting do
+				last_at = math.max(last_at, w[1])
+			end
+			local from, frames = real_clock(), math.min(last_at - I.frame() + 60, 60 * 3600)
+			while frames > 0 and real_clock() - from < 10 do
+				S.task.wait(1)
+				frames -= 60
+			end
+			local later = held(true)
+			for _, f in found do
+				local at_first, at_last = f.amount(left[first - 1]), f.amount(left[n])
+				if frames > 0 or f.amount(later) - at_first > (at_last - at_first) / 2 then
+					fault("grows", f.message)
+				end
+			end
 		end
 		for k, l in left do
 			say("growth", k, l.instances, l.waiting, l.listening, math.floor(l.memory * 10) / 10)
@@ -1253,7 +1397,7 @@ return function(S, args, load_script)
 			if got[1] then
 				return table.unpack(got, 2, got.n)
 			elseif table.find(list, p) == nil then
-				return coroutine.yield() -- nobody waits for an answer once they left
+				error("the server dropped this call to one who left", 0)
 			end
 			error(got[2], 0)
 		end
