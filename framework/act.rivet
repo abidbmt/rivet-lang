@@ -1493,6 +1493,7 @@ pub struct Host[N, O, K, H, E] {
         let at = self.at
         at.tick += 1
         self.clock.tick = at.tick
+
         numbers_at(self.rules.name, at.tick, || {
             var most = 0
 
