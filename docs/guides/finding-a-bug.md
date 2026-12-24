@@ -1,5 +1,10 @@
 # Finding a bug
 
+<!-- guide 270
+job: from what a player says to a test that shows it, and the fix
+luau: `print`, Studio's debugger, the Error Report
+-->
+
 Much of what a Luau game finds out while it runs, Rivet says as you type: a misspelt field, a `nil` nobody looked at, a case forgotten. What is left are the real ones, where the code does what you wrote and not what you meant. This guide finds one, start to finish, and says where to look for the others.
 
 | What you see | Look here |

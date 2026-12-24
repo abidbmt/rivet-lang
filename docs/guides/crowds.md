@@ -1,5 +1,10 @@
 # A crowd that finds its way
 
+<!-- guide 220
+job: a hundred enemies who come through two doors, round walls, and don't stand in each other
+luau: a `Path` of PathfindingService for each enemy, computed again as players move, and bodies that jam
+-->
+
 A hundred enemies, a wall with two doors, and players behind it. This guide makes it from an empty folder in about 15 minutes: they take the door that is nearer to where they go, spread over both, push each other apart, and turn round when a door closes.
 
 Two files of Rivet's framework do the hard part. `rivet.ways` knows the ways through a ground: one search for each goal, however many go there. `rivet.crowd` knows who is near whom, and pushes them apart.

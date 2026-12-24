@@ -1,5 +1,10 @@
 # Shipping
 
+<!-- guide 330
+job: your own place, publishing, live errors, profiling
+luau: Studio by hand, the Error Report in Luau lines
+-->
+
 From a game on your machine to a live one: building into your own place, publishing it, reading its live errors by Rivet line, and finding where the time goes.
 
 ## Building into your own place

@@ -21,6 +21,9 @@ ROOT = HERE.parent
 OUT = HERE / "build"
 STATE = Path("/mnt/project-files/rivet/page.json")
 
+sys.path.insert(0, str(ROOT / "tools"))
+import lists  # noqa: E402
+
 
 def digest(*paths):
     """One hash over every file at or under `paths` that git has or would take."""
@@ -38,22 +41,29 @@ def digest(*paths):
 OUTSIDE = {"framework/act.md": "docs-reference-act", "framework/witness.md": "docs-reference-witness"}
 
 
+def text_of(path):
+    """A page as it is read: the list a README keeps no copy of filled in, a guide's own line in it left out."""
+    folder = path.removesuffix("/README.md")
+    text = lists.filled(folder) if folder in lists.LISTS else (ROOT / path).read_text("utf-8")
+    return lists.GUIDE.sub("\n", text, count=1)
+
+
 def doc_paths():
     """The pages of the docs in the sidebar's order: those docs/README.md starts with, then each
     part's in the order its README links them, then the rest."""
     found = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "docs").rglob("*.md")
-                   if p.name != "CLAUDE.md")
+                   if p.name != "CLAUDE.md" and (p.parent.name != "changed" or p.name == "README.md"))
     outside = ["language.md", *OUTSIDE]
 
     def linked(readme):
         out = []
-        for link in re.findall(r"\]\(([^)#]+\.md)", (ROOT / readme).read_text("utf-8")):
+        for link in re.findall(r"\]\(([^)#]+\.md)", text_of(readme)):
             p = os.path.normpath(os.path.join(os.path.dirname(readme), link))
             if p in found + outside and p not in out:
                 out.append(p)
         return out
 
-    first = ["docs/README.md", "docs/in-15-minutes.md", "docs/start.md", "docs/today.md", "docs/changed.md"]
+    first = ["docs/README.md", "docs/in-15-minutes.md", "docs/start.md", "docs/today.md", "docs/changed/README.md"]
     order = [p for p in first if p in found]
     for part in ("tour", "guides", "reference"):
         readme = f"docs/{part}/README.md"
@@ -103,7 +113,8 @@ def games():
 def sources():
     """What the page is made from: a hash for each page of the docs, and for each other part."""
     return {
-        "docs": {p: digest(p) for p in doc_paths()},
+        "docs": {p: hashlib.sha256(text_of(p).encode()).hexdigest()[:16] if p.removesuffix("/README.md") in lists.LISTS
+                 else digest(p) for p in doc_paths()},
         "the playground's compiler": digest("compiler/src", "compiler/roblox", "compiler/Cargo.toml",
                                             "compiler/Cargo.lock", "framework", "site/playground"),
         "the games": digest(*(f"examples/{g['game']}" for g in games()), "site/games"),
@@ -126,7 +137,7 @@ def build(state):
                              env={**os.environ, "RIVET_PAGES": str(OUT / "pages.json")}, stdout=subprocess.DEVNULL)
     docs = []
     for path in doc_paths():
-        text = (ROOT / path).read_text("utf-8")
+        text = text_of(path)
         title = next((l[2:].strip() for l in text.splitlines() if l.startswith("# ")), path)
         docs.append({"path": path, "title": title, "text": text})
         write(f"docs/{doc_id(path)}.json", text)

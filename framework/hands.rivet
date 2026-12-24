@@ -1,5 +1,6 @@
 -- The rifle in a player's own hands, as they see and hear it: the hands' clips, the bolt, the magazine, the red dot and
--- the flash. Nothing here decides anything. How to use it: docs/guides/soldier.md.
+-- the flash, and what a bullet does to stone, wood or steel. A game with a plain gun needs only `rivet.rifle`. Nothing
+-- here decides anything. How to use it: docs/guides/soldier.md.
 --
 -- The model is a folder made of the parts `Carbine` names, and the clips move its 48 joints.
 

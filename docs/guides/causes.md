@@ -1,5 +1,10 @@
 # A number with several causes
 
+<!-- guide 200
+job: harm, speed or health made of things worn, wounds and mud: the fight, the tooltip and the reason somebody fell from one place
+luau: `WalkSpeed *= 1.1` and later `/= 1.1`, and a tooltip with a sum of its own
+-->
+
 A sword gives 20 harm. An edge adds 4, a ring gives 25% more, and a wounded leg lets nobody run faster than 1.6 metres a second. With plain fields, three things break. A buff that ends leaves a rest behind, the tooltip shows another number than the fight counts, and nobody learns why they lost.
 
 `rivet.causes`, part of Rivet's framework, works such a number out from a list of what holds now. The fight, the number on the screen and the lines under it all ask the same place.
