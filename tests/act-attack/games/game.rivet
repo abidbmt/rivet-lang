@@ -16,6 +16,9 @@ pub struct Near {
     hidden: bool = false
     doing: Doing = .Ready
     since: Since = Since()
+
+    -- Whether its last step came to its end: an error stops one.
+    whole: bool = true
     hums: bool = false
     hum: Since = Since()
     dashes: int = 0
@@ -63,6 +66,12 @@ fn go(one: One, to: Doing) {
 }
 
 pub fn step(one: One, at: Now) {
+    one.near.whole = false
+    act(one, at)
+    one.near.whole = true
+}
+
+fn act(one: One, at: Now) {
     let near = one.near
 
     if near.kind == .Vehicle {

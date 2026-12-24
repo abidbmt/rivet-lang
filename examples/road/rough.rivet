@@ -6,13 +6,13 @@ use heron.{HERON}
 use measure.{Shakes}
 use numbers.{METRE}
 use pilot.{pilot}
-use things.{Hands, Man, Near, Seat, car_of, man_of}
+use things.{Hands, Kept, Man, Near, Seat, Sight, car_of, man_of}
 use wire.{near_heard, near_sent}
 
 -- One server and the screens of some players inside a program, with a network between them, at any number of frames a second.
 
-type Place = Host[Near, Nothing, Nothing, Hands, Nothing]
-type Window = Screen[Near, Nothing, Nothing, Hands, Nothing]
+type Place = Host[Near, Nothing, Kept, Hands, Sight]
+type Window = Screen[Near, Nothing, Kept, Hands, Sight]
 
 struct Due {
     at: number
@@ -118,12 +118,12 @@ pub fn rig(players: [Player], land: Valley, fps: number, wire: Wire = Wire()) ->
     }
 
     server.show = |player, packet| {
-        let its: Packet[Near, Nothing, Nothing] = apart(repacked(repacked(packet, near_sent, |own| own), near_heard, |own| own))
+        let its: Packet[Near, Nothing, Sight] = apart(repacked(repacked(packet, near_sent, |own| own), near_heard, |own| own))
         wire.send(true, || screens[player.Name]!.hear(its))
     }
 
     server.newest = |player, packet| {
-        let its: Packet[Near, Nothing, Nothing] = apart(repacked(repacked(packet, near_sent, |own| own), near_heard, |own| own))
+        let its: Packet[Near, Nothing, Sight] = apart(repacked(repacked(packet, near_sent, |own| own), near_heard, |own| own))
 
         wire.send(false, || {
             if its.tick > (newest[player.Name] ?? 0) {

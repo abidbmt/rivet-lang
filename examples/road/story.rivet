@@ -1,0 +1,166 @@
+use hit.{Machine, Stage, State, state}
+use shells.{Shell}
+use vehicle.{Job}
+
+-- What a vehicle can still do, and one sentence for the whole way of a shell.
+
+-- Each from 0, not at all, to 1, as new. `steers` is whether the driver can hold the wheel.
+pub struct Able {
+    drive: number = 1
+    shoot: number = 1
+    aim: number = 1
+    steers: bool = true
+
+    fn same(self, other: Able) -> bool {
+        self.drive == other.drive and self.shoot == other.shoot and self.aim == other.aim and self.steers == other.steers
+    }
+}
+
+-- How well a job is still done. A gun and its barrel are both needed, and of the rest the best part that has the job will
+-- do. A vehicle without such a part doesn't need it.
+fn works(machine: Machine, job: Job, hurt: number) -> number {
+    var found: number? = nil
+
+    for (i, part) in machine.vehicle.parts.enumerate() {
+        if part.job == job {
+            let works = match state(machine, i) {
+                Whole => 1
+                Hurt => hurt
+                Out => 0
+            }
+
+            found = if job == .Gun { math.min(found ?? 1, works) } else { math.max(found ?? 0, works) }
+        }
+    }
+
+    found ?? 1
+}
+
+pub fn able(machine: Machine) -> Able {
+    if machine.lost {
+        return Able(drive: 0, shoot: 0, aim: 0, steers: false)
+    }
+
+    var rolls = 1.0
+
+    for (i, part) in machine.vehicle.parts.enumerate() {
+        if part.job == .Wheel and state(machine, i) == .Out {
+            rolls *= 0.6
+        }
+    }
+
+    let driver = works(machine, .Driver, 0.7)
+    let gunner = works(machine, .Gunner, 0.8)
+
+    Able(
+        drive: driver * works(machine, .Engine, 0.5) * works(machine, .Gearbox, 0.6) * rolls,
+        shoot: gunner * works(machine, .Gun, 0.6),
+        aim: gunner * works(machine, .TurretRing, 0.4),
+        steers: driver > 0,
+    )
+}
+
+fn listed(names: [string]) -> string {
+    let count = names.len()
+    if count < 2 { names.join("") } else { "{names[1..count - 1].join(", ")} and {names[count]}" }
+}
+
+pub fn story(machine: Machine, shell: Shell, far: number, stages: [Stage]) -> string {
+    let states: [int: State] = [:]
+    var way = ""
+    var after = ""
+    var plates = 0
+    var outside = false
+
+    for stage in stages {
+        match stage.event {
+            Met(plate, thick, angle, how) => {
+                plates += 1
+                let place = "the {plate}, {math.round(thick)} mm at {math.round(angle)}°"
+
+                let first = match how {
+                    Through => "went through {place}"
+                    Glanced => "glanced off {place}"
+                    Stopped(short) => "was stopped by {place}: it had {math.floor(short * 100)}% of the speed it needed"
+                    Broke(short) => "broke up on {place}: it had {math.floor(short * 100)}% of the speed it needed"
+                    Burst => "burst on {place}"
+                }
+
+                let next = match how {
+                    Through => "came out through the {plate}"
+                    Glanced | Stopped | Broke | Burst => "stayed inside"
+                }
+
+                outside = plates == 1 and how == .Burst
+
+                if plates == 1 {
+                    way = first
+                } else {
+                    after = ", and {next}"
+                }
+            }
+            Harmed(part, now) => states[part] = now
+            Burst => if way == "" {
+                way = "burst beside it"
+            } else if plates > 0 and not outside {
+                after = ", and burst inside"
+            }
+            Spent(entered) => if entered {
+                after = ", and stayed inside"
+            } else if plates == 0 {
+                way = "was stopped outside"
+            }
+            Splinter | Left => {}
+        }
+    }
+
+    let named = |wants: State| {
+        let names: [string] = []
+
+        for (i, part) in machine.vehicle.parts.enumerate() {
+            if states[i] == wants {
+                names.push(part.name)
+            }
+        }
+
+        listed(names)
+    }
+
+    if way == "" {
+        way = if named(.Out) == "" and named(.Hurt) == "" { "missed" } else { "only struck what is outside" }
+    }
+
+    let said = ["The {shell.name} from {math.round(far)} m {way}{after}."]
+
+    if named(.Out) != "" {
+        said.push("Knocked out: {named(.Out)}.")
+    }
+
+    if named(.Hurt) != "" {
+        said.push("Damaged: {named(.Hurt)}.")
+    }
+
+    if machine.lost {
+        said.push(if works(machine, .Ammunition, 1) > 0 { "Its crew is beaten: the car is lost." } else { "It blew up." })
+        return said.join(" ")
+    }
+
+    let can = able(machine)
+    let lost: [string] = []
+
+    for (left, what) in [(can.drive, "drive"), (can.shoot, "shoot"), (can.aim, "turn the turret")] {
+        if left == 0 {
+            lost.push(what)
+        }
+    }
+
+    if lost.len() > 0 {
+        said.push("It can't {lost.join(" or ")}.")
+    }
+
+    if machine.burning {
+        said.push("It burns.")
+    }
+
+    said.join(" ")
+}
