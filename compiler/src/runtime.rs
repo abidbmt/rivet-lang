@@ -231,6 +231,27 @@ pub const NONZERO: &str = r#"local function rivet_nonzero(n: number, op: string,
 	return n
 end"#;
 
+/// `math.lerp` and `vector.lerp`, as Luau's bytecode works them out. Its
+/// native code multiplies and adds in one rounding
+/// (`CodeGen/src/IrTranslateBuiltins.cpp`, Luau 0.751), where bytecode rounds
+/// twice, so a server and a player's screen would differ in the last digit.
+pub const LERPS: &[(&str, &str, &str)] = &[
+    (
+        "math.lerp",
+        "rivet_lerp",
+        r#"local function rivet_lerp(a: number, b: number, t: number): number
+	return if t == 1 then b else a + (b - a) * t
+end"#,
+    ),
+    (
+        "vector.lerp",
+        "rivet_lerp_vector",
+        r#"local function rivet_lerp_vector(a: vector, b: vector, t: number): vector
+	return if t == 1 then b else a + (b - a) * t
+end"#,
+    ),
+];
+
 /// `math.floor`, `ceil` and `round` give an int, so an infinity or NaN
 /// stops where it would become one. The writer tests the value in place and
 /// calls this only to stop.
@@ -5923,10 +5944,10 @@ const INPUT_HEARD: &str = r#"@!pose local function rivet_heard(actions: { any })
 @!aim	local rest = { Bool = false, Direction1D = 0, Direction2D = Vector2.zero }
 @aim	local rest = { Bool = false, Aim = false, Direction1D = 0, Direction2D = Vector2.zero }
 @aim
-@aim	-- Where a client says its player aimed: a finite point, and a part or
+@aim	-- Where a client says its player aimed: a point with a length, and a part or
 @aim	-- nothing; the press is dropped otherwise.
 @aim	local function aimed(at, part)
-@aim		if typeof(at) ~= "Vector3" or (at.X + at.Y + at.Z) * 0 ~= 0 then
+@aim		if typeof(at) ~= "Vector3" or vector.dot(at, at) * 0 ~= 0 then
 @aim			return nil
 @aim		elseif part ~= nil and not (typeof(part) == "Instance" and part:IsA("BasePart")) then
 @aim			return nil
@@ -6185,7 +6206,10 @@ const INPUT_HEARD: &str = r#"@!pose local function rivet_heard(actions: { any })
 @pose
 @pose			local x, y, z, a, b, c, d, e, f, g, h, k = v:GetComponents()
 @pose
-@pose			if (x + y + z + a + b + c + d + e + f + g + h + k) * 0 ~= 0 then
+@pose			-- Roblox's vectors are 32 bits: the length of a longer one is infinite.
+@pose			local squares = x * x + y * y + z * z + a * a + b * b + c * c + d * d + e * e + f * f + g * g + h * h + k * k
+@pose
+@pose			if not (squares < 3.4e38) then
 @pose				return
 @pose			end
 @pose		end

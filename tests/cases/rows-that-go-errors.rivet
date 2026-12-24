@@ -1,0 +1,71 @@
+-- What a block does while it is made may not change what it is made from:
+-- itself, in a function it calls or hands on, in a timer that begins as it is
+-- made, or in a handler of what making it sets off.
+var names: [string] = ["Ring", "Sword"]
+
+fn forget() {
+    names.clear()
+}
+
+fn at_once(go: fn()) {
+    go()
+}
+
+fn through(go: fn()) {
+    at_once(|| go())
+}
+
+fn in_a_row() -> Frame {
+    Frame() {
+        for name in names {
+            TextLabel(Text: name)
+            names.push(name)
+        }
+    }
+}
+
+fn through_a_function() -> Frame {
+    Frame() {
+        if names.len() > 1 {
+            forget()
+        }
+    }
+}
+
+fn handed_on() -> Frame {
+    Frame() {
+        if names.len() > 1 {
+            through(|| names.clear())
+        }
+    }
+}
+
+fn handed_by_name() -> Frame {
+    Frame() {
+        if names.len() > 1 {
+            through(forget)
+        }
+    }
+}
+
+fn after_a_while() -> Frame {
+    Frame() {
+        if names.len() > 1 {
+            after(1) {
+                names.push("Helm")
+            }
+        }
+    }
+}
+
+fn as_it_goes() -> Frame {
+    let frame = Frame()
+
+    Frame() {
+        for name in names {
+            on frame.ChildAdded {
+                names.push(name)
+            }
+        }
+    }
+}

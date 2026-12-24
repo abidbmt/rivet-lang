@@ -96,16 +96,15 @@ pub fn build() -> Model {
 pub type Cast = fn(Vector3, Vector3) -> (Vector3, Vector3)?
 
 -- The point and the way up of what a ray meets first. `off` is how far a player's machine may round it
--- another way, in studs.
+-- another way, in studs: the same way each time for the same ray, as a step may run again.
 pub fn ray_on(road: Model, off: number = 0) -> Cast {
     let params = RaycastParams.new()
     params.FilterType = .Include
     params.FilterDescendantsInstances = [road]
-    let rounding = Random.new(5)
 
     |from, way| {
         let hit = workspace.Raycast(from, way, params) ?? return nil
-        let up = if off > 0 { rounding.NextNumber(-off, off) } else { 0 }
+        let up = off * math.sin(1e5 * (from.X + from.Y + from.Z))
         (hit.Position + Vector3(0, up, 0), hit.Normal)
     }
 }

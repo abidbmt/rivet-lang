@@ -1,0 +1,18 @@
+rows-that-go-errors.rivet:20:9: error[screen]: this block is made again each time `names` changes, and it changes that itself
+  20 |         for name in names {
+     |         ^^^^^^^^^^^^^^^^^^^
+rows-that-go-errors.rivet:29:9: error[screen]: this block is made again each time `names` changes, and it changes that itself
+  29 |         if names.len() > 1 {
+     |         ^^^^^^^^^^^^^^^^^^^^
+rows-that-go-errors.rivet:37:9: error[screen]: this block is made again each time `names` changes, and it changes that itself
+  37 |         if names.len() > 1 {
+     |         ^^^^^^^^^^^^^^^^^^^^
+rows-that-go-errors.rivet:45:9: error[screen]: this block is made again each time `names` changes, and it changes that itself
+  45 |         if names.len() > 1 {
+     |         ^^^^^^^^^^^^^^^^^^^^
+rows-that-go-errors.rivet:53:9: error[screen]: this block is made again each time `names` changes, and it changes that itself
+  53 |         if names.len() > 1 {
+     |         ^^^^^^^^^^^^^^^^^^^^
+rows-that-go-errors.rivet:65:9: error[screen]: this block is made again each time `names` changes, and it changes that itself
+  65 |         for name in names {
+     |         ^^^^^^^^^^^^^^^^^^^

@@ -106,7 +106,7 @@ do
 
 		local a6 = vector.create(buffer.readf32(b, at + 2), buffer.readf32(b, at + 6), buffer.readf32(b, at + 10))
 
-		if (a6.X + a6.Y + a6.Z) * 0 ~= 0 then
+		if vector.dot(a6, a6) * 0 ~= 0 then
 			return false
 		end
 
@@ -114,11 +114,13 @@ do
 			return false
 		end
 
-		local a7 = Vector2.new(buffer.readf32(b, at + 14), buffer.readf32(b, at + 18))
+		local c3, c4 = buffer.readf32(b, at + 14), buffer.readf32(b, at + 18)
 
-		if (a7.X + a7.Y) * 0 ~= 0 then
+		if not (c3 * c3 + c4 * c4 < 3.4e38) then
 			return false
 		end
+
+		local a7 = Vector2.new(c3, c4)
 
 		if at + 34 > len then
 			return false
@@ -134,13 +136,13 @@ do
 			return false
 		end
 
-		local c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14 = buffer.readf32(b, at + 34), buffer.readf32(b, at + 38), buffer.readf32(b, at + 42), buffer.readf32(b, at + 46), buffer.readf32(b, at + 50), buffer.readf32(b, at + 54), buffer.readf32(b, at + 58), buffer.readf32(b, at + 62), buffer.readf32(b, at + 66), buffer.readf32(b, at + 70), buffer.readf32(b, at + 74), buffer.readf32(b, at + 78)
+		local c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16 = buffer.readf32(b, at + 34), buffer.readf32(b, at + 38), buffer.readf32(b, at + 42), buffer.readf32(b, at + 46), buffer.readf32(b, at + 50), buffer.readf32(b, at + 54), buffer.readf32(b, at + 58), buffer.readf32(b, at + 62), buffer.readf32(b, at + 66), buffer.readf32(b, at + 70), buffer.readf32(b, at + 74), buffer.readf32(b, at + 78)
 
-		if (c3 + c4 + c5 + c6 + c7 + c8 + c9 + c10 + c11 + c12 + c13 + c14) * 0 ~= 0 then
+		if not (c5 * c5 + c6 * c6 + c7 * c7 + c8 * c8 + c9 * c9 + c10 * c10 + c11 * c11 + c12 * c12 + c13 * c13 + c14 * c14 + c15 * c15 + c16 * c16 < 3.4e38) then
 			return false
 		end
 
-		local a9 = CFrame.new(c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14)
+		local a9 = CFrame.new(c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16)
 		xn += 1
 		local a10 = x[xn]
 
@@ -174,19 +176,19 @@ do
 		end
 
 		local a14
-		local t15 = buffer.readu8(b, at + 82)
+		local t17 = buffer.readu8(b, at + 82)
 		at += 83
 
-		if t15 == 1 then
-			local v16
-			v16, at = readint(b, at, len)
+		if t17 == 1 then
+			local v18
+			v18, at = readint(b, at, len)
 
-			if v16 == nil then
+			if v18 == nil then
 				return false
 			end
 
-			a14 = v16
-		elseif t15 ~= 0 then
+			a14 = v18
+		elseif t17 ~= 0 then
 			return false
 		end
 
@@ -195,23 +197,23 @@ do
 		end
 
 		local a15
-		local t17 = buffer.readu8(b, at)
+		local t19 = buffer.readu8(b, at)
 		at += 1
 
-		if t17 == 1 then
+		if t19 == 1 then
 			if at + 1 > len then
 				return false
 			end
 
-			local v18 = buffer.readu8(b, at)
+			local v20 = buffer.readu8(b, at)
 
-			if v18 > 1 then
+			if v20 > 1 then
 				return false
 			end
 
-			a15 = v18
+			a15 = v20
 			at += 1
-		elseif t17 ~= 0 then
+		elseif t19 ~= 0 then
 			return false
 		end
 
@@ -240,7 +242,7 @@ do
 
 		local a2 = vector.create(buffer.readf32(b, at + 1), buffer.readf32(b, at + 5), buffer.readf32(b, at + 9))
 
-		if (a2.X + a2.Y + a2.Z) * 0 ~= 0 then
+		if vector.dot(a2, a2) * 0 ~= 0 then
 			return false
 		end
 
@@ -473,7 +475,7 @@ do
 				local v9 = buffer.readi32(b, at + 10)
 				local v10 = vector.create(buffer.readf32(b, at + 14), buffer.readf32(b, at + 18), buffer.readf32(b, at + 22))
 
-				if (v10.X + v10.Y + v10.Z) * 0 ~= 0 then
+				if vector.dot(v10, v10) * 0 ~= 0 then
 					return false
 				end
 
@@ -566,7 +568,7 @@ do
 
 				local v7 = vector.create(buffer.readf32(b, at + 3), buffer.readf32(b, at + 7), buffer.readf32(b, at + 11))
 
-				if (v7.X + v7.Y + v7.Z) * 0 ~= 0 then
+				if vector.dot(v7, v7) * 0 ~= 0 then
 					return false
 				end
 
@@ -801,7 +803,7 @@ local function every(player, rivet_b, rivet_x)
 
 	local v = vector.create(buffer.readf32(rivet_b, rivet_at + 2), buffer.readf32(rivet_b, rivet_at + 6), buffer.readf32(rivet_b, rivet_at + 10))
 
-	if (v.X + v.Y + v.Z) * 0 ~= 0 then
+	if vector.dot(v, v) * 0 ~= 0 then
 		return
 	end
 
@@ -809,11 +811,13 @@ local function every(player, rivet_b, rivet_x)
 		return
 	end
 
-	local v2 = Vector2.new(buffer.readf32(rivet_b, rivet_at + 14), buffer.readf32(rivet_b, rivet_at + 18))
+	local rivet_c3, rivet_c4 = buffer.readf32(rivet_b, rivet_at + 14), buffer.readf32(rivet_b, rivet_at + 18)
 
-	if (v2.X + v2.Y) * 0 ~= 0 then
+	if not (rivet_c3 * rivet_c3 + rivet_c4 * rivet_c4 < 3.4e38) then
 		return
 	end
+
+	local v2 = Vector2.new(rivet_c3, rivet_c4)
 
 	if rivet_at + 34 > rivet_len then
 		return
@@ -829,13 +833,13 @@ local function every(player, rivet_b, rivet_x)
 		return
 	end
 
-	local rivet_c3, rivet_c4, rivet_c5, rivet_c6, rivet_c7, rivet_c8, rivet_c9, rivet_c10, rivet_c11, rivet_c12, rivet_c13, rivet_c14 = buffer.readf32(rivet_b, rivet_at + 34), buffer.readf32(rivet_b, rivet_at + 38), buffer.readf32(rivet_b, rivet_at + 42), buffer.readf32(rivet_b, rivet_at + 46), buffer.readf32(rivet_b, rivet_at + 50), buffer.readf32(rivet_b, rivet_at + 54), buffer.readf32(rivet_b, rivet_at + 58), buffer.readf32(rivet_b, rivet_at + 62), buffer.readf32(rivet_b, rivet_at + 66), buffer.readf32(rivet_b, rivet_at + 70), buffer.readf32(rivet_b, rivet_at + 74), buffer.readf32(rivet_b, rivet_at + 78)
+	local rivet_c5, rivet_c6, rivet_c7, rivet_c8, rivet_c9, rivet_c10, rivet_c11, rivet_c12, rivet_c13, rivet_c14, rivet_c15, rivet_c16 = buffer.readf32(rivet_b, rivet_at + 34), buffer.readf32(rivet_b, rivet_at + 38), buffer.readf32(rivet_b, rivet_at + 42), buffer.readf32(rivet_b, rivet_at + 46), buffer.readf32(rivet_b, rivet_at + 50), buffer.readf32(rivet_b, rivet_at + 54), buffer.readf32(rivet_b, rivet_at + 58), buffer.readf32(rivet_b, rivet_at + 62), buffer.readf32(rivet_b, rivet_at + 66), buffer.readf32(rivet_b, rivet_at + 70), buffer.readf32(rivet_b, rivet_at + 74), buffer.readf32(rivet_b, rivet_at + 78)
 
-	if (rivet_c3 + rivet_c4 + rivet_c5 + rivet_c6 + rivet_c7 + rivet_c8 + rivet_c9 + rivet_c10 + rivet_c11 + rivet_c12 + rivet_c13 + rivet_c14) * 0 ~= 0 then
+	if not (rivet_c5 * rivet_c5 + rivet_c6 * rivet_c6 + rivet_c7 * rivet_c7 + rivet_c8 * rivet_c8 + rivet_c9 * rivet_c9 + rivet_c10 * rivet_c10 + rivet_c11 * rivet_c11 + rivet_c12 * rivet_c12 + rivet_c13 * rivet_c13 + rivet_c14 * rivet_c14 + rivet_c15 * rivet_c15 + rivet_c16 * rivet_c16 < 3.4e38) then
 		return
 	end
 
-	local f = CFrame.new(rivet_c3, rivet_c4, rivet_c5, rivet_c6, rivet_c7, rivet_c8, rivet_c9, rivet_c10, rivet_c11, rivet_c12, rivet_c13, rivet_c14)
+	local f = CFrame.new(rivet_c5, rivet_c6, rivet_c7, rivet_c8, rivet_c9, rivet_c10, rivet_c11, rivet_c12, rivet_c13, rivet_c14, rivet_c15, rivet_c16)
 	rivet_xn += 1
 	local m = rivet_x[rivet_xn]
 
@@ -869,19 +873,19 @@ local function every(player, rivet_b, rivet_x)
 	end
 
 	local maybe
-	local rivet_t15 = buffer.readu8(rivet_b, rivet_at + 82)
+	local rivet_t17 = buffer.readu8(rivet_b, rivet_at + 82)
 	rivet_at += 83
 
-	if rivet_t15 == 1 then
-		local rivet_v16
-		rivet_v16, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)
+	if rivet_t17 == 1 then
+		local rivet_v18
+		rivet_v18, rivet_at = rivet_readint(rivet_b, rivet_at, rivet_len)
 
-		if rivet_v16 == nil then
+		if rivet_v18 == nil then
 			return
 		end
 
-		maybe = rivet_v16
-	elseif rivet_t15 ~= 0 then
+		maybe = rivet_v18
+	elseif rivet_t17 ~= 0 then
 		return false
 	end
 
@@ -890,23 +894,23 @@ local function every(player, rivet_b, rivet_x)
 	end
 
 	local none
-	local rivet_t17 = buffer.readu8(rivet_b, rivet_at)
+	local rivet_t19 = buffer.readu8(rivet_b, rivet_at)
 	rivet_at += 1
 
-	if rivet_t17 == 1 then
+	if rivet_t19 == 1 then
 		if rivet_at + 1 > rivet_len then
 			return
 		end
 
-		local rivet_v18 = buffer.readu8(rivet_b, rivet_at)
+		local rivet_v20 = buffer.readu8(rivet_b, rivet_at)
 
-		if rivet_v18 > 1 then
+		if rivet_v20 > 1 then
 			return
 		end
 
-		none = rivet_v18
+		none = rivet_v20
 		rivet_at += 1
-	elseif rivet_t17 ~= 0 then
+	elseif rivet_t19 ~= 0 then
 		return false
 	end
 
@@ -941,7 +945,7 @@ local function aim(player, rivet_b)
 
 	local at_X, at_Y, at_Z = buffer.readf32(rivet_b, rivet_at + 1), buffer.readf32(rivet_b, rivet_at + 5), buffer.readf32(rivet_b, rivet_at + 9)
 
-	if (at_X + at_Y + at_Z) * 0 ~= 0 then
+	if not (at_X * at_X + at_Y * at_Y + at_Z * at_Z < 3.4e38) then
 		return
 	end
 
@@ -1008,7 +1012,7 @@ local function cells(player, rivet_b)
 			local rivet_v9 = buffer.readi32(rivet_b, rivet_at + 10)
 			local rivet_v10 = vector.create(buffer.readf32(rivet_b, rivet_at + 14), buffer.readf32(rivet_b, rivet_at + 18), buffer.readf32(rivet_b, rivet_at + 22))
 
-			if (rivet_v10.X + rivet_v10.Y + rivet_v10.Z) * 0 ~= 0 then
+			if vector.dot(rivet_v10, rivet_v10) * 0 ~= 0 then
 				return
 			end
 
@@ -1080,7 +1084,7 @@ end
 
 			local rivet_v7 = vector.create(buffer.readf32(rivet_b, rivet_at + 3), buffer.readf32(rivet_b, rivet_at + 7), buffer.readf32(rivet_b, rivet_at + 11))
 
-			if (rivet_v7.X + rivet_v7.Y + rivet_v7.Z) * 0 ~= 0 then
+			if vector.dot(rivet_v7, rivet_v7) * 0 ~= 0 then
 				return
 			end
 
