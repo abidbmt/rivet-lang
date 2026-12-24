@@ -150,6 +150,29 @@ pub fn parse_change(p: &Program, saved: usize, text: &str) -> Result<Change, Str
     Ok(change)
 }
 
+/// A value of a case as it is written, with its name when it has one.
+fn value_of(name: &str, value: &str) -> String {
+    if name.is_empty() {
+        value.to_string()
+    } else {
+        format!("{name}: {value}")
+    }
+}
+
+/// How a case is written: `.Fit`, or `.Dying(left: number)` for one that
+/// holds values.
+fn written(p: &Program, case: &crate::typed::CaseDef) -> String {
+    if case.fields.is_empty() {
+        return format!(".{}", case.name);
+    }
+    let held: Vec<String> = case
+        .fields
+        .iter()
+        .map(|(name, ty)| value_of(name, &p.types.name(*ty)))
+        .collect();
+    format!(".{}({})", case.name, held.join(", "))
+}
+
 /// A Rivet value written out, as the game's codec keeps a value of type
 /// `ty` (`runtime.rs` CODEC): JSON, with a case by its name and a Vector3 as
 /// three numbers.
@@ -191,15 +214,46 @@ fn value_json(p: &Program, tree: &Tree, e: u32, ty: TypeId) -> Result<Json, Stri
         },
         Ty::OwnEnum(en, _) => {
             let cases = &p.enums[*en as usize].cases;
-            match kind {
-                ExprKind::Case(c) if cases.iter().any(|k| k.name == c.text) => {
-                    Ok(Json::Str(c.text.clone()))
+            let (name, args): (_, &[_]) = match kind {
+                ExprKind::Case(c) => (Some(c), &[]),
+                ExprKind::Call(callee, args) => match &tree.exprs[*callee as usize].kind {
+                    ExprKind::Case(c) => (Some(c), args),
+                    _ => (None, &[]),
+                },
+                _ => (None, &[]),
+            };
+            match name.and_then(|n| cases.iter().find(|k| k.name == n.text)) {
+                Some(case) if case.fields.is_empty() && args.is_empty() => {
+                    Ok(Json::Str(case.name.clone()))
+                }
+                Some(case) if !case.fields.is_empty() => {
+                    let mut held = Vec::new();
+                    let known = |a: &crate::syntax::tree::Arg| {
+                        let named = a.name.as_ref();
+                        named.is_none_or(|n| case.fields.iter().any(|(f, _)| *f == n.text))
+                    };
+                    if args.len() != case.fields.len() || !args.iter().all(known) {
+                        return Err(format!("this is not `{}`", written(p, case)));
+                    }
+                    let names = case.kept_names();
+                    for (i, ((name, ty), kept)) in case.fields.iter().zip(names).enumerate() {
+                        let given = args
+                            .iter()
+                            .find(|a| a.name.as_ref().is_some_and(|n| n.text == *name))
+                            .or(args.get(i).filter(|a| a.name.is_none()))
+                            .ok_or_else(|| format!("this is not `{}`", written(p, case)))?;
+                        match value_json(p, tree, given.value, *ty)? {
+                            Json::Null => {}
+                            j => held.push((kept, j)),
+                        }
+                    }
+                    Ok(Json::Obj(vec![(case.name.clone(), Json::Obj(held))]))
                 }
                 _ => Err(format!(
                     "this is not one of its cases: {}",
                     cases
                         .iter()
-                        .map(|c| format!("`.{}`", c.name))
+                        .map(|c| format!("`{}`", written(p, c)))
                         .collect::<Vec<_>>()
                         .join(", ")
                 )),
@@ -505,13 +559,24 @@ fn rivet_value(p: &Program, raw: &Json, ty: TypeId) -> Option<String> {
             Json::Bool(b) => Some(b.to_string()),
             _ => None,
         },
+        // A case by its name, or its values by name under it.
         Ty::OwnEnum(en, _) => {
-            let s = raw.str()?;
-            p.enums[*en as usize]
-                .cases
-                .iter()
-                .any(|c| c.name == s)
-                .then(|| format!(".{s}"))
+            let (name, values) = match raw {
+                Json::Obj(pairs) => (pairs.first()?.0.as_str(), Some(&pairs.first()?.1)),
+                _ => (raw.str()?, None),
+            };
+            let cases = &p.enums[*en as usize].cases;
+            let case = cases.iter().find(|c| c.name == name)?;
+            let mut held = Vec::new();
+            for ((field, ty), kept) in case.fields.iter().zip(case.kept_names()) {
+                let v = values.and_then(|v| v.get(&kept)).unwrap_or(&Json::Null);
+                held.push(value_of(field, &rivet_value(p, v, *ty)?));
+            }
+            Some(if held.is_empty() {
+                format!(".{name}")
+            } else {
+                format!(".{name}({})", held.join(", "))
+            })
         }
         Ty::List(item) => {
             let Json::Arr(items) = raw else {
@@ -694,6 +759,68 @@ Garden(
         assert!(e.contains("`.Carrot`, `.Pumpkin`"), "{e}");
         let e = parse_change(&p, saved, "silver = 1").unwrap_err();
         assert!(e.contains("has no field `silver`"), "{e}");
+    }
+
+    const SOLDIER: &str = r#"enum Hold {
+    Fit
+    Down(left: number, by: string?)
+    Told(string, int)
+}
+
+saved struct Soldier {
+    hold: Hold = .Fit
+    before: [Hold] = []
+}
+"#;
+
+    #[test]
+    fn a_case_that_holds_values_is_kept_with_them_by_name() {
+        let p = program(SOLDIER);
+        let saved = saved_struct(&p, "Soldier").unwrap();
+        let answer = Json::parse(
+            r#"{"value":{"hold":{"Down":{"left":4}},"before":["Fit",{"Told":{"1":"ran","2":3}}]},"held":false}"#,
+        )
+        .unwrap();
+        let shown = show(&p, saved, 9101, false, false, &answer);
+        assert!(
+            shown.contains(
+                "    hold: .Down(left: 4, by: nil)\n    before: [.Fit, .Told(\"ran\", 3)]\n"
+            ),
+            "{shown}"
+        );
+        for (written, kept) in [
+            ("hold = .Fit", r#""Fit""#),
+            (
+                "hold = .Down(left: 4, by: \"Ivan\")",
+                r#"{"Down":{"left":4,"by":"Ivan"}}"#,
+            ),
+            ("hold = .Down(4, nil)", r#"{"Down":{"left":4}}"#),
+            (
+                "before = [.Told(\"ran\", 3)]",
+                r#"[{"Told":{"1":"ran","2":3}}]"#,
+            ),
+        ] {
+            let c = parse_change(&p, saved, written).unwrap();
+            assert_eq!(c.set[0].1.write(), kept);
+        }
+        for (written, says) in [
+            (
+                "hold = .Down(4)",
+                "this is not `.Down(left: number, by: string?)`",
+            ),
+            (
+                "hold = .Down(since: 4, by: nil)",
+                "this is not `.Down(left: number, by: string?)`",
+            ),
+            (
+                "hold = .Lost",
+                "not one of its cases: `.Fit`, `.Down(left: number, by: string?)`, `.Told(string, int)`",
+            ),
+            ("hold = .Down(left: \"4\", by: nil)", "this is not a number"),
+        ] {
+            let e = parse_change(&p, saved, written).unwrap_err();
+            assert!(e.contains(says), "{e}");
+        }
     }
 
     const FIGHTER: &str = r#"enum Ability {

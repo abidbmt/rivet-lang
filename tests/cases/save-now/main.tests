@@ -5,6 +5,7 @@ ok    a server that stops after a death was told: he is dead
 ok    while the store fails a death is not told, and it is once the store is back
 ok    leaving while the store fails doesn't undo a death
 ok    many ask at once, and a few writes answer them all
+ok    what changes as a player leaves is in the last save
 ok    a player who left has no save to write
 ok    a save asked for as its player leaves is in the last one
-9 tests: 9 passed, 0 failed
+10 tests: 10 passed, 0 failed
