@@ -29,6 +29,7 @@ if game:GetService("RunService"):IsStudio() then
 				if not live.kept[child]
 					and not child:IsA("Terrain")
 					and not child:IsA("Camera")
+					and child.Name ~= "RivetStudio" -- the plugin's own (plugin.luau)
 					and Players:GetPlayerFromCharacter(child) == nil
 				then
 					child:Destroy()

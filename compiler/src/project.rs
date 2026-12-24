@@ -1389,8 +1389,15 @@ pub const PLACE_FILES: [&str; 4] = [
     crate::plugin::MODEL,
 ];
 
+/// Whether what lies at the top of the build folder isn't a build's: a place,
+/// Studio's lock on one it has open, `place.rbxl.lock`, which nobody else can
+/// remove, and the set of numbers `rivet dev` keeps for comparing.
+fn stays(name: &str) -> bool {
+    PLACE_FILES.contains(&name) || name.ends_with(".lock") || name == crate::tune::COMPARE
+}
+
 /// Makes `folder` hold exactly `files`: each written only when its text
-/// changed, and anything else in the folder removed. Gives the paths that
+/// changed, and anything else in the folder removed but what `stays`. Gives the paths that
 /// changed, written or removed.
 fn write_folder(folder: &Path, files: &[(String, String)]) -> Result<Vec<String>, String> {
     let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
@@ -1427,7 +1434,7 @@ fn write_folder(folder: &Path, files: &[(String, String)]) -> Result<Vec<String>
                 || (at == root
                     && path
                         .file_name()
-                        .is_some_and(|n| PLACE_FILES.iter().any(|f| n == *f)))
+                        .is_some_and(|n| stays(&n.to_string_lossy())))
             {
                 empty = false;
             } else {

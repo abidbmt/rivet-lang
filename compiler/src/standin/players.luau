@@ -790,6 +790,11 @@ return function(S, options)
 				return nil
 			end,
 		},
+		TextBox = {
+			IsFocused = function()
+				return false
+			end,
+		},
 		VRService = {
 			GetUserCFrameEnabled = function()
 				return false

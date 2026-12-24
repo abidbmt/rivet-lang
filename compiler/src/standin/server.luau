@@ -1959,6 +1959,11 @@ function methods.SetAttribute(i, name: string, v: any)
 	if t == "Instance" then
 		v = handle_of(v)
 	end
+	-- Where `Workspace.NextGenerationReplication` is on, as in a place Rivet
+	-- builds (asked of 0.752, 2026-12-24).
+	if t == "string" and (utf8.len(v) or #v) > 50 then
+		fail(`Attribute string value exceeds 50 character limit ("{name}")`)
+	end
 	local r = rec[i]
 	if r.attrs[name] == v then
 		return
