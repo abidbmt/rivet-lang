@@ -31,9 +31,11 @@ local function wide(letter: string, font: Enum.Font): number
 	local low, high = 0, 10
 
 	for _, size in SIZES do
-		-- Several, and what one more adds, so that the space at a text's end counts too.
-		local w = (TextService:GetTextSize("|" .. string.rep(letter, 20) .. "|", size, font, ANY).X
+		-- A space at a text's end doesn't count, so it is asked between two bars. A letter alone: Garamond joins two of `a`
+		-- into one narrower sign.
+		local w = if letter == " " then (TextService:GetTextSize("|" .. string.rep(letter, 20) .. "|", size, font, ANY).X
 			- TextService:GetTextSize("||", size, font, ANY).X) / 20
+			else TextService:GetTextSize(letter, size, font, ANY).X
 		local whole = math.round(w)
 		low = math.max(low, (whole - 1) / size)
 		high = math.min(high, whole / size)
@@ -64,3 +66,37 @@ for _, letter in more do
 end
 
 print("more", table.concat(out, " "))
+
+-- The signs that none of its fonts has, as ranges: Roblox shows an empty box for them, which is as wide as for a letter
+-- nobody has given a meaning yet. Fonts for whole languages, such as Chinese, come to a player when a text needs them, and
+-- a server hasn't them, so only signs are asked about.
+local FONTS = { Enum.Font.BuilderSans, Enum.Font.Legacy, Enum.Font.SourceSans }
+
+local function lacks(c: number): boolean
+	for _, font in FONTS do
+		if TextService:GetTextSize(utf8.char(c), 100, font, ANY).X ~= TextService:GetTextSize("\u{378}", 100, font, ANY).X then
+			return false
+		end
+	end
+
+	return true
+end
+
+local gone = {}
+
+for _, range in { { 0x2000, 0x2BFF }, { 0x1F000, 0x1FAFF } } do
+	local from: number? = nil
+
+	for c = range[1], range[2] + 1 do
+		local is_gone = c <= range[2] and lacks(c)
+
+		if is_gone and from == nil then
+			from = c
+		elseif not is_gone and from ~= nil then
+			table.insert(gone, `{from}-{c - 1}`)
+			from = nil
+		end
+	end
+end
+
+print("lacks", table.concat(gone, " "))

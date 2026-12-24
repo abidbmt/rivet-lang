@@ -1809,7 +1809,7 @@ client {
 }
 ```
 
-A screen for each device reads `UserInputService.PreferredInput` and `GuiService.ViewportDisplaySize`, which it follows too.
+A screen for each device reads `UserInputService.PreferredInput`, which it follows too, and takes `fit()`, `room()` and `finger()` from `rivet.window`. What opens over the game is its `Window`, not an `Enabled` with the mouse and the keys set by hand ([a bag](guides/screens.md#a-bag-with-a-mouse-a-finger-or-a-gamepad)).
 
 A label, button or panel written many times is a function that gives it, called with what it shows: `label("{coins} coins")` follows `coins` as the label written in place would, and a `let` in the function follows what it read.
 
