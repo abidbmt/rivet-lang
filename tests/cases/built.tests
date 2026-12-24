@@ -1,0 +1,6 @@
+ok    walls and the sea stay where they were built
+ok    a let keeps a value as it is now
+ok    a crate stays where it was dropped, and its label follows
+ok    the night turns a lamp on, and a handler opens a door
+ok    what shows follows what it was given
+5 tests: 5 passed, 0 failed
