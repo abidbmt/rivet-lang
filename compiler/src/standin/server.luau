@@ -3316,6 +3316,116 @@ end
 
 -- HttpService
 local guids = 0
+do
+	local OUT = { ['"'] = '\\"', ["\\"] = "\\\\", ["\n"] = "\\n", ["\t"] = "\\t", ["\r"] = "\\r", ["\b"] = "\\b", ["\f"] = "\\f" }
+	local IN = { n = "\n", t = "\t", r = "\r", b = "\b", f = "\f" }
+	local function text_of(s: string): string
+		return '"' .. string.gsub(s, '[%c"\\]', function(c) return OUT[c] or string.format("\\u%04x", string.byte(c)) end) .. '"'
+	end
+	local function encode(v: any): string
+		local t = type(v)
+		if t == "string" then
+			return text_of(v)
+		elseif t == "number" then
+			return if v ~= v then "NaN" elseif math.abs(v) == math.huge then (if v > 0 then "Infinity" else "-Infinity") else string.format("%.17g", v)
+		elseif t == "boolean" then
+			return tostring(v)
+		elseif t ~= "table" or getmetatable(v) ~= nil then
+			return "null"
+		end
+		local parts = {}
+		if #v > 0 then
+			for _, item in ipairs(v) do table.insert(parts, encode(item)) end
+			return "[" .. table.concat(parts, ",") .. "]"
+		end
+		for key, item in v do
+			if type(key) == "string" then table.insert(parts, text_of(key) .. ":" .. encode(item)) end
+		end
+		return if #parts == 0 then "[]" else "{" .. table.concat(parts, ",") .. "}"
+	end
+	local function decode(s: string): any
+		local at = 1
+		local function skip() at = string.find(s, "[^ \n\r\t]", at) or #s + 1 end
+		local function bad(): never error("Can't parse JSON", 0) end
+		local function text(): string
+			local out = {}
+			at += 1
+			while true do
+				local from, to = string.find(s, '^[^"\\]+', at)
+				if from then
+					table.insert(out, string.sub(s, from, to))
+					at = to :: number + 1
+				end
+				local c = string.sub(s, at, at)
+				if c == '"' then
+					at += 1
+					return table.concat(out)
+				elseif c ~= "\\" then
+					bad()
+				end
+				local e = string.sub(s, at + 1, at + 1)
+				at += 2
+				if e == "u" then
+					local code = tonumber(string.sub(s, at, at + 3), 16) or bad()
+					at += 4
+					if code >= 0xD800 and code < 0xDC00 then
+						local low = tonumber(string.sub(s, at + 2, at + 5), 16) or bad()
+						at += 6
+						code = 0x10000 + (code - 0xD800) * 0x400 + (low - 0xDC00)
+					end
+					table.insert(out, utf8.char(code))
+				else
+					table.insert(out, IN[e] or e)
+				end
+			end
+		end
+		local function value(): any
+			skip()
+			local c = string.sub(s, at, at)
+			if c == '"' then return text() end
+			if c == "{" or c == "[" then
+				local out: any, close = {}, if c == "{" then "}" else "]"
+				local n = 0
+				at += 1
+				skip()
+				if string.sub(s, at, at) == close then
+					at += 1
+					return out
+				end
+				while true do
+					if c == "{" then
+						skip()
+						if string.sub(s, at, at) ~= '"' then bad() end
+						local key = text()
+						skip()
+						if string.sub(s, at, at) ~= ":" then bad() end
+						at += 1
+						out[key] = value()
+					else
+						n += 1
+						out[n] = value()
+					end
+					skip()
+					local d = string.sub(s, at, at)
+					at += 1
+					if d == close then return out elseif d ~= "," then bad() end
+				end
+			end
+			local from, to = string.find(s, "^[%w%.%+%-]+", at)
+			if not from then bad() end
+			local word = string.sub(s, from :: number, to :: number)
+			at = to :: number + 1
+			if word == "true" then return true elseif word == "false" then return false elseif word == "null" then return nil end
+			return tonumber(word) or bad()
+		end
+		local out = value()
+		skip()
+		if at <= #s then bad() end
+		return out
+	end
+	function methods.JSONEncode(_, v: any): string return encode(v) end
+	function methods.JSONDecode(_, s: string): any return decode(s) end
+end
 function methods.GenerateGUID(_, braces: boolean?)
 	guids += 1
 	local hex = string.format("%032X", guids)

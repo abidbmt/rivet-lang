@@ -36,6 +36,9 @@ pub client input struct Keys {
     @keys(.G, .DPadDown, touch: "Carry")
     shoulder: bool
 
+    @keys(.B, .ButtonR1, touch: "Sandbags")
+    bags: bool
+
     -- The officer's and the leaders'.
     @keys(.T, .ButtonL1, touch: "Radio")
     radio: bool
@@ -66,6 +69,10 @@ pub client fn hand_key() -> string {
 
 pub client fn shoulder_key() -> string {
     called("G", "D-pad down", "Carry")
+}
+
+pub client fn bags_key() -> string {
+    called("B", "R1", "Sandbags")
 }
 
 pub client fn map_key() -> string {

@@ -148,3 +148,72 @@ test("an error in the game's own sound ends that sound alone") {
 
     print("her screen has {screen.things().len()} of 1 things, and x is {screen.own()?.near.x ?? 0} of 5")
 }
+
+test("an error in one thing's `place` or `kind` leaves out that thing alone, and only as long as it is there") {
+    let ana = await join("Ana")
+    var worst = 0
+    var wrong = 0
+
+    for of_kind in [false, true] {
+        var broken = 0
+        var n = 0
+
+        let act = rules(|one, at| {
+            if at.server and n <= 80 {
+                one.near.x += 1
+            }
+        })
+
+        act.place = |one| {
+            if one.id == broken and not of_kind {
+                error("no such place")
+            }
+
+            CFrame(one.near.x, 0, 0)
+        }
+
+        act.kind = |one| {
+            if one.id == broken and of_kind {
+                error("no such kind")
+            }
+
+            if one.id == 1 { .Person } else { .Vehicle }
+        }
+
+        let server = host(act)
+        let screen = screen_of(act, ana, |_| {})
+        server.join(ana)
+        server.show = |_, data| screen.hear(data)
+        server.newest = |_, data| screen.hear_newest(data)
+        let all = [server.add(ana), server.add(), server.add()]
+
+        while n < 200 {
+            n += 1
+
+            -- First one that is there already, for a while, then one that is made meanwhile.
+            if n == 30 {
+                broken = 2
+            } else if n == 50 {
+                all.push(server.add())
+                broken = 4
+            } else if n == 90 {
+                broken = 0
+            }
+
+            screen.frame(1 / 60)
+            server.turn()
+
+            if n >= 30 and n <= 80 {
+                worst = math.max(worst, n - (screen.at.thing(3)?.near.x ?? 0))
+            }
+        }
+
+        for one in all {
+            if screen.at.thing(one.id)?.near.x != one.near.x {
+                wrong += 1
+            }
+        }
+    }
+
+    print("the others were {worst} steps behind at most, and {wrong} are wrong once it is over")
+}
