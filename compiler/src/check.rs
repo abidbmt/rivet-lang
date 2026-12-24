@@ -26,6 +26,7 @@ use crate::types::{
     UNIT,
 };
 
+mod copies;
 mod lines;
 mod owners;
 mod rich;
@@ -152,6 +153,7 @@ pub fn check_names(
         too_wide: HashSet::new(),
         naming: None,
         top_vars: HashSet::new(),
+        one_side: HashMap::new(),
     };
     c.diags.extend(text_diags);
     c.declared_names();
@@ -182,6 +184,7 @@ pub fn check_names(
     c.helpers_in_tests();
     c.top_lines();
     c.changed_tables();
+    c.changed_on_one();
     c.below_sides();
     if c.diags.is_empty() {
         c.top_level_order();
@@ -830,6 +833,9 @@ struct Checker<'a> {
     /// The `var`s at the top level of a file: `until` takes one that holds
     /// a state machine.
     top_vars: HashSet<LocalId>,
+    /// Each `let` of both sides that is one side's as its code alone changes
+    /// it, and the call that does: `field.box(...)`.
+    one_side: HashMap<LocalId, String>,
 }
 
 /// How the code at a line leaves when a value there is nil.
@@ -21888,7 +21894,18 @@ impl<'a> Checker<'a> {
                     TExprKind::Local(l) => {
                         let local = &p.locals[*l as usize];
                         if local.side != Side::Both && local.side != side {
-                            errors.push(wrong_side(&local.name, local.side, side, x.span));
+                            let mut wrong = wrong_side(&local.name, local.side, side, x.span);
+                            if let Some(how) = self.one_side.get(l) {
+                                wrong = wrong.help(match local.side {
+                                    Side::Client => format!(
+                                        "`{how}` changes a client's own alone: a `server remote fn` changes the server's"
+                                    ),
+                                    _ => format!(
+                                        "`{how}` changes the server's alone. Make it whole in a function, and give the client its own: `client let mine = made()`"
+                                    ),
+                                });
+                            }
+                            errors.push(wrong);
                         } else if side == Side::Client
                             && !std::mem::replace(&mut client_locals[*l as usize], true)
                             && let Some(&value) = shared.get(l)

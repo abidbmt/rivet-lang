@@ -908,6 +908,59 @@ main.rivet:4:11: error[side]: `round` lives on the server, and this runs on the 
 
 A name on one side doesn't exist on the other. Send it: a [`synced var`](guides/synced.md) for state every client shows, a [client remote](guides/remotes.md) for a moment, or `client let` for the client's own.
 
+A `let` of a list or struct is on both sides while no code changes it. The top lines of a file run on the server, so a line that changes it, itself or through a method, makes it the server's:
+
+```rivet,fails
+struct Field {
+    walls: [Vector3] = []
+
+    fn wall(self, at: Vector3) {
+        self.walls.push(at)
+    }
+}
+
+let field = Field()
+field.wall(Vector3(0, 0, 9))
+
+client {
+    print(field.walls.len())
+}
+```
+
+```text
+main.rivet:13:11: error[side]: `field` lives on the server, and this runs on the client
+  13 |     print(field.walls.len())
+     |           ^^^^^
+    help: `field.wall(...)` changes the server's alone. Make it whole in a function, and give the client its own: `client let mine = made()`
+```
+
+Make it whole in a function, and each side has its own, with the walls in it:
+
+```rivet
+struct Field {
+    walls: [Vector3] = []
+
+    fn wall(self, at: Vector3) {
+        self.walls.push(at)
+    }
+}
+
+fn made() -> Field {
+    let field = Field()
+    field.wall(Vector3(0, 0, 9))
+    field
+}
+
+let field = made()
+client let mine = made()
+
+client {
+    print(mine.walls.len())
+}
+
+print(field.walls.len())
+```
+
 ### name the player first
 
 ```rivet,fails

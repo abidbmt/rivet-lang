@@ -1104,6 +1104,40 @@ fn known_by(p: &Program, table: TExprId) -> impl Iterator<Item = TypeId> + '_ {
     p.types.known_by(p.types.strip_optional(p.expr(table).ty))
 }
 
+/// Every expression that may run on this side: those of its own names and of
+/// both sides', and those of the functions they reach.
+pub fn runs_on(p: &Program, side: Side) -> HashSet<TExprId> {
+    let here = |s: Side| s == Side::Both || s == side;
+    let mut todo: Vec<TExprId> = Vec::new();
+    for s in &p.body.stmts {
+        let own = match s {
+            TStmt::Client { .. } => Side::Client,
+            TStmt::Let { local, .. } => p.locals[*local as usize].side,
+            TStmt::Fn { f, .. } => match p.fns[*f as usize].side {
+                // Where it is called.
+                Side::Both => continue,
+                own => own,
+            },
+            _ => Side::Server,
+        };
+        if here(own) {
+            p.each_expr_in_stmt(s, &mut |e| todo.push(e));
+        }
+    }
+    let mut out: HashSet<TExprId> = HashSet::new();
+    let mut fns: HashSet<FnId> = HashSet::new();
+    while let Some(e) = todo.pop() {
+        out.insert(e);
+        if let TExprKind::Fn(g) = p.expr(e).kind
+            && here(p.fns[g as usize].side)
+            && fns.insert(g)
+        {
+            p.each_expr_in_block(&p.fns[g as usize].body, &mut |e| todo.push(e));
+        }
+    }
+    out
+}
+
 /// The list, map or buffer a call into Luau or Roblox changes of what it is
 /// given: `table.insert(list, item)`, and `random.Shuffle(list)`, the only
 /// method of Roblox's that does.
