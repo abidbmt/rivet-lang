@@ -517,7 +517,7 @@ fn the_framework_is_read_where_a_game_uses_it() {
     let missing = error(&[("main.rivet", "use rivet.notes.{tell}\n")]);
     // Not the whole list here: each new file would change this line.
     for part in [
-        "Rivet's framework has no `rivet.notes`: it has `rivet.motion` and `rivet.act` and ",
+        "Rivet's framework has no `rivet.notes`: it has `rivet.metre` and `rivet.motion` and ",
         " and `rivet.note` and ",
         " and `rivet.time`",
     ] {

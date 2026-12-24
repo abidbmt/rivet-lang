@@ -282,13 +282,7 @@ pub fn carry_on(field: Field, tick: int, seen: fn(Side, Vector3) -> bool) {
     for unit in Unit {
         let task = unit.task ?? continue
 
-        -- Its prey may have moved: the first of its units that has one looks for the whole order.
-        if tick >= task.looked + AGAIN {
-            if let prey = prey_of(unit) {
-                task.looked = tick
-                follow(task, prey, seen(unit.side, prey.at))
-            }
-        }
+        look_for_prey(unit, task, tick, seen)
 
         if not is_done(unit, task, seen) {
             continue
@@ -304,6 +298,17 @@ pub fn carry_on(field: Field, tick: int, seen: fn(Side, Vector3) -> bool) {
             }
         }
     }
+}
+
+-- One unit looks for all who hunt with it, once in `AGAIN` steps. An order without a prey has nothing to look for.
+fn look_for_prey(unit: Unit, task: Task, tick: int, seen: fn(Side, Vector3) -> bool) {
+    if tick < task.looked + AGAIN {
+        return
+    }
+
+    let prey = prey_of(unit) ?? return
+    task.looked = tick
+    follow(task, prey, seen(unit.side, prey.at))
 }
 
 -- A prey that nobody sees any more is looked for where it was last.

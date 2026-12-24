@@ -110,8 +110,8 @@ pub fn run_programs(tick: int) {
         let waits = walkers.len() > 0
         friend.stays = waits or not rides
 
-        -- Programs take the free seats once a second, and at once when somebody got out: he may have been the driver, and
-        -- the car has to brake.
+        -- Programs take the free seats once a second, and in every step while somebody is on foot: he may have been the
+        -- driver, and the car has to brake at once.
         if waits or (rides and tick % RATE == 0) {
             fill_seats(friend.number)
         }
