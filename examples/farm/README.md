@@ -31,7 +31,7 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [others.rivet](others.rivet), [far.rivet](far.rivet) | The other soldiers on the screen, worked out less often when they are far |
 | [pose.rivet](pose.rivet), [skeleton.rivet](skeleton.rivet) | How a soldier's body stands, from what everybody is told of them |
 | [feet.rivet](feet.rivet), [arms.rivet](arms.rivet), [fall.rivet](fall.rivet) | Where the feet step, what the left hand does in a reload, and how a body falls. No recorded movement plays |
-| [worn.rivet](worn.rivet) | The body that wears the pose, in its side's colours |
+| [worn.rivet](worn.rivet) | The body that wears the pose, in its side's uniform |
 | [shown.rivet](shown.rivet), [sounds.rivet](sounds.rivet) | The gun in your hands, the flash, the marks, the sounds |
 | [clip.rivet](clip.rivet), [clips.rivet](clips.rivet) | The hands' clips |
 | [measure.rivet](measure.rivet) | What a playtest in Studio logs |
