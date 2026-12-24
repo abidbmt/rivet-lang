@@ -405,7 +405,7 @@ test("a swing on a gamepad") {
 main.rivet:12:16: error[input]: no action is bound to `.ButtonX`
   12 |     press(ana, .ButtonX)
      |                ^^^^^^^^
-    help: a test presses what the game's `input struct`s name in `@keys(...)`; it can't use a `ProximityPrompt` or a `ClickDetector`, so it calls the function their `on` calls
+    help: a test presses what the game's `input struct`s name in `@keys(...)` and what a player's screen shows, by its words; it can't use a `ClickDetector`, so it calls the function its `on` calls
 ```
 
 The keys of a `client input struct` are pressed the same way. Ana's own client runs in the test, and what it sends the server for a key has arrived by the test's next line. `press` goes down and up at once, so what a client reads each frame with `GetState()` takes a `hold`:

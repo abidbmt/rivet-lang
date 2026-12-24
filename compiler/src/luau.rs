@@ -2613,7 +2613,7 @@ fn plain_luau(text: &str) -> bool {
 /// blocks inside it too, but not in a function value, handler, timer, `spawn`
 /// block or declared function.
 /// Whether Luau text is one name, which reads the same each time.
-fn is_name(text: &str) -> bool {
+pub(crate) fn is_name(text: &str) -> bool {
     text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
         && text.starts_with(|c: char| !c.is_ascii_digit())
 }
@@ -4214,6 +4214,13 @@ impl Writer<'_> {
                 } else {
                     format!("{{ {} }}", props.join(", "))
                 };
+                if item.model {
+                    self.line(&format!(
+                        "{} = {{ name = \"{}\", of = \"{name}\" }},",
+                        item.name, item.name
+                    ));
+                    continue;
+                }
                 self.line(&format!(
                     "{} = {{ name = \"{}\", class = \"{}\", id = {id}, props = {props} }},",
                     item.name,
@@ -12095,6 +12102,7 @@ impl Writer<'_> {
                         args.first().cloned().unwrap_or_else(|| "0".into())
                     ),
                     Play::Outage => format!("rivet_play.outage({})", args[0]),
+                    Play::Screen => format!("rivet_play.screen({})", args.join(", ")),
                     // Each action the key is bound to gets what that
                     // player's client would send for it. One the server
                     // hears nothing of goes to that client by its name.

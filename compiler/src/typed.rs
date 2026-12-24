@@ -322,6 +322,9 @@ pub struct AssetItem {
     pub sound: bool,
     /// `true` for an `Image`: its content id, a string.
     pub image: bool,
+    /// `true` for a `Model` or a `MeshPart`, read from its file: it is kept
+    /// in ReplicatedStorage, where `Clone` copies it.
+    pub model: bool,
     /// The content id: `rbxassetid://522635514`, or a file Roblox ships,
     /// `rbxasset://sounds/swordslash.wav`.
     pub id: String,
@@ -331,7 +334,8 @@ pub struct AssetItem {
     pub props: Vec<(String, String)>,
     /// `@file("sounds/thunk.ogg")`: the file in the game's folder whose id
     /// on Roblox `rivet assets` keeps in `assets.lock`. `id` is that id, put
-    /// in from the lock after checking, or empty when it isn't uploaded.
+    /// in from the lock after checking, or empty when it isn't uploaded. An
+    /// animation in a `.glb` has its name after a `#`, as in the lock.
     pub file: Option<String>,
     /// Where its `@id` or `@file` is.
     pub at: crate::source::Span,
@@ -1314,6 +1318,10 @@ pub enum Play {
     /// player's client sends for each action the key or touch button is
     /// bound to (`Program::input_plays`).
     Input(InputVerb, u32),
+    /// `press(ana, "Buy")`, where no action's touch button says so: the
+    /// player presses what their screen shows with those words, a button or
+    /// a `ProximityPrompt`.
+    Screen,
     /// `crash(after_writes: 2)`: the server stops just after its next writes
     /// to a data store, as if Roblox lost it: nothing more is written and
     /// its locks stay.
