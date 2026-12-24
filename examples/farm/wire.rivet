@@ -121,7 +121,7 @@ fn agree(sent: OwnSent, mine: Own) -> bool {
 
     if sent.rounds != mine.rounds or sent.chambered != mine.chambered or sent.single != mine.single or sent.shots != mine.shots or sent.spare.len() != mine.spare.len()
         or math.abs(sent.tired / 250 - mine.tired) > 0.02 or math.abs(sent.next / 1000 - math.clamp(mine.next, 0, 0.255)) > 0.002
-        or math.abs(sent.breath / 1000 - mine.hold.breath) > 0.002 or math.abs(sent.drift / 1000 - mine.hold.drift) > 0.002
+        or math.abs(sent.breath / 1000 - mine.hold.breath) > 0.01 or math.abs(sent.drift / 1000 - mine.hold.drift) > 0.01
         or math.abs(sent.left / 200 - turned.X) > 0.02 or math.abs(sent.up / 200 - turned.Y) > 0.02 {
             return false
         }
