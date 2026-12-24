@@ -24,7 +24,8 @@ def program(library, folder, game='judge', more=''):
     library = library or (REPO / 'framework/sector.rivet').read_text()
     main = (HERE / game / 'main.rivet').read_text().replace('use rivet.sector.', 'use sector.')
     (folder / 'main.rivet').write_text(main + more)
-    (folder / 'sector.rivet').write_text(library)
+    (folder / 'sector.rivet').write_text(library.replace('use rivet.stored.', 'use stored.'))
+    (folder / 'stored.rivet').write_text((REPO / 'framework/stored.rivet').read_text())
     built = subprocess.run([rivet(), 'build', str(folder)], capture_output=True, text=True)
     if built.returncode != 0:
         raise SystemExit(built.stdout + built.stderr)

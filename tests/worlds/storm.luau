@@ -240,6 +240,13 @@ local function copied(v)
 	return out
 end
 
+-- What Roblox gives as one of its own things: with methods, and not a table.
+local function a_thing(methods)
+	local thing = newproxy(true)
+	getmetatable(thing).__index = methods
+	return thing
+end
+
 -- One data store, as a server's line reaches it. What a server has sent goes on without it: a request is the world's
 -- own thread, and the server's waits for the answer.
 local function data_store(w, server, name: string)
@@ -386,8 +393,11 @@ local function event(w, server)
 	return e
 end
 
-local function new_server(w, build: any)
-	local server: any = { dead = false, closing = false, players = {}, name = "" }
+-- With a `refusal` it is a playtest in Studio that has no data stores: Roblox gives that error as soon as a place that
+-- isn't published asks for one, and with each request where Studio only lacks access.
+local function new_server(w, build: any, refusal: string?)
+	local unpublished = refusal ~= nil and string.find(refusal, "publish", 1, true) ~= nil
+	local server: any = { dead = false, closing = false, players = {}, name = "", warned = {} }
 	table.insert(w.servers, server)
 	server.name = `S{#w.servers}`
 	server.line = { slow = 0.1, refuse = 0, silent = 0, late = 0, away = false }
@@ -409,8 +419,14 @@ local function new_server(w, build: any)
 		LogService = {},
 		DataStoreService = {
 			GetDataStore = function(_, name: string, scope: string?)
+				local function refused()
+					task.wait()
+					error(refusal, 0)
+				end
+				if unpublished then error(refusal, 0) end
+				if refusal then return a_thing({ GetAsync = refused, UpdateAsync = refused, RemoveAsync = refused }) end
 				local full = `{scope or "global"}/{name}`
-				stores[full] = stores[full] or data_store(w, server, full)
+				stores[full] = stores[full] or a_thing(data_store(w, server, full))
 				return stores[full]
 			end,
 			-- In every second server the players' saves take all the room, for a while now and again.
@@ -423,10 +439,10 @@ local function new_server(w, build: any)
 			JSONEncode = function(_, v) return encode(v) end,
 			JSONDecode = function(_, s) return decode(s) end,
 		},
-		RunService = { IsStudio = function() return false end, Heartbeat = event(w, server) },
+		RunService = { IsStudio = function() return refusal ~= nil end, Heartbeat = event(w, server) },
 	}
 	local game = {
-		PlaceId = 1, PlaceVersion = 1, JobId = server.name, ServerRestartScheduled = event(w, server),
+		PlaceId = if unpublished then 0 else 1, PlaceVersion = 1, JobId = server.name, ServerRestartScheduled = event(w, server),
 		GetService = function(_, name: string) return services[name] or error(`the storm has no {name}`) end,
 		BindToClose = function(_, f) table.insert(closers, f) end,
 	}
@@ -448,7 +464,10 @@ local function new_server(w, build: any)
 		w.say(`{server.name}: {text}`)
 		w.heard(server, string.split(text, " "))
 	end
-	local function warned(...) w.say(`{server.name} warns: {table.concat({ ... }, " ")}`) end
+	local function warned(...)
+		table.insert(server.warned, table.concat({ ... }, " "))
+		w.say(`{server.name} warns: {server.warned[#server.warned]}`)
+	end
 	w.resume(server, coroutine.create(build or program), game, workspace, { new = function() return {} end }, task, clock, date, { DataStoreRequestType = {} }, Vector3, a_typeof, a_math, say, warned)
 	function server.join(user: number)
 		if server.players[user] then server.leave(user) end
@@ -757,7 +776,37 @@ elseif MODE == "edges" then
 	w.run(120)
 	if w.stores[SQUARES]["0,0"].value.secret ~= 7 or w.stores[SQUARES]["0,0"].turn ~= 1 then w.fault("a newer square was written over") end
 	judge(w, "a newer form")
-	print(`edges 4, wrong {bad}`)
+	-- A playtest in Studio without data stores: everything works for as long as it lasts, and Stop is quick.
+	for seed, refusal in { "You must publish this place to the web to access DataStore.", "403: Cannot write to DataStore from studio" } do
+		w = new_judged(4 + seed)
+		one = new_server(w, nil, refusal)
+		for user = 1, USERS do w.connect(user, one) end
+		w.run(60)
+		if w.tally.built == 0 then w.fault("nobody could build") end
+		if #one.warned ~= 2 then w.fault(`warned {#one.warned} times, not once for the saves and once for the world`) end
+		one.close()
+		w.run(1)
+		if not one.dead then w.fault("Stop takes longer than 1 s") end
+		judge(w, refusal)
+	end
+
+	-- The store is away as a server closes, and comes back after ten seconds: the server waits for it, and nothing that
+	-- its players did is left out.
+	w = new_judged(7)
+	one = new_server(w)
+	for user = 1, USERS do w.connect(user, one) end
+	w.run(60)
+	one.line.away = true
+	w.run(1)
+	one.close()
+	w.run(10)
+	if one.dead then w.fault("the server didn't wait for its store") end
+	one.line.away = false
+	w.run(20)
+	if next(w.stores[SQUARES].servers.value) ~= nil then w.fault("the closed server still has its squares") end
+	w.calm()
+	judge(w, "a store that is away as the server closes")
+	print(`edges 7, wrong {bad}`)
 elseif MODE == "week" then
 	-- Seven evenings of an hour, a server of its own for each.
 	local w = new_judged(FIRST)

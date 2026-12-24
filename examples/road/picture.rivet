@@ -198,7 +198,7 @@ pub client fn draw_picture(dt: number) {
 -- Roblox gives a label that was hidden the height of one line, so it has at least the height counted here: a letter is about
 -- 8 wide.
 client fn lines(words: string) -> int {
-    let wide = if room().X < 600 { room().X - 32 } else { room().X * 0.34 }
+    let wide = if room().X < 600 { room().X - 32 } else { room().X * if room().Y < 500 { 0.6 } else { 0.34 } }
     math.ceil(utf8.len(words) * 7.4 / wide + 0.2)
 }
 
@@ -222,7 +222,7 @@ client fn picture() -> ScreenGui {
             TextLabel(
                 Text: said,
                 Position: UDim2.fromScale(0, 1),
-                Size: UDim2(1, 0, 0, lines(said) * 20 + 8),
+                Size: UDim2(if room().X >= 600 and room().Y < 500 { 0.6 / 0.34 } else { 1 }, 0, 0, lines(said) * 20 + 8),
                 AutomaticSize: .Y,
                 BackgroundColor3: Color3.fromRGB(24, 28, 27),
                 BackgroundTransparency: 0.25,
@@ -246,6 +246,6 @@ client {
 
 story("where a shell went in") {
     age = 0
-    said = "We were hit. The solid shell from 63 m went through the driver's plate, 16 mm at 58°, and came out through the back. Knocked out: driver and radiator. Damaged: gunner and fuel tank. Fuel runs out: 85 s. Water runs out: 10 s. It can't drive."
+    said = "We were hit. The solid shell from 63 m went through the driver's plate, 16 mm at 58°, and came out through the back. Knocked out: driver. Fuel runs out: 85 s."
     picture()
 }

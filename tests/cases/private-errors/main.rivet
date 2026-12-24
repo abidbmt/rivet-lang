@@ -1,0 +1,42 @@
+-- `@private` before a field: only its own file reads and sets it.
+use meter.{Lock, Meter, Mote, Plain, Wallet, lock, meter}
+
+fn all(way: Meter, old: Meter?, box: Lock) {
+    print("{way.name} {way.total()} {box.opens(3)}")
+
+    -- Read, set, added to, and read through a `?.`.
+    print(way.gone)
+    way.gone = 4
+    way.gone += 1
+    way.heard = |far| print(far)
+    print(old?.gone)
+
+    -- Made with it, or without what only its file can give.
+    let made = Meter(gone: 5, name: "road")
+    let open = Lock()
+    let shut = Lock(key: 4)
+
+    -- Taken apart.
+    let Meter(gone, name) = made
+    print("{gone} {name} {open.opens(1)} {shut.opens(1)}")
+
+    -- In a list's functions.
+    let ways = [made, meter(2)]
+    ways.sort(|a, b| a.gone < b.gone)
+
+    -- An entity's.
+    let mote = Mote.add(at: 1, speed: 3)
+    mote.speed = 2
+    print("{mote.at} {Plain(left: 2)}")
+}
+
+all(meter(1), nil, lock(3))
+
+on Players.PlayerAdded |player| {
+    let wallet = Wallet.of(player) ?? return
+    wallet.coins += 1
+}
+
+client {
+    print(Wallet.mine.coins)
+}

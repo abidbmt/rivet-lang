@@ -1508,12 +1508,20 @@ end
 		if n < 64 then
 			buffer.writeu8(out, at, n + n)
 			return at + 1
+		elseif n < 8192 then
+			n += n
+			buffer.writeu16(out, at, n + n - n % 128 + 128)
+			return at + 2
 		elseif n < 4503599627370496 then
 			return uint(out, at, n + n)
 		end
 	elseif n >= -64 then
 		buffer.writeu8(out, at, -n - n - 1)
 		return at + 1
+	elseif n >= -8192 then
+		n = -n - n - 1
+		buffer.writeu16(out, at, n + n - n % 128 + 128)
+		return at + 2
 	elseif n > -4503599627370496 then
 		return uint(out, at, -n - n - 1)
 	end
@@ -1675,9 +1683,11 @@ pub fn wire(steps: bool, turns: bool) -> String {
 pub const SENDING: &str = r#"-- A number in `n` steps to 1, from what it was: how many more. Where it was
 -- 2^22 steps or more, which a Vector3 can't hold to the step, it is told
 -- from 0.
+@native local function steps(at: number, now: number, was: number): number
+	return int(at, now - if math.abs(was) < 4194304 then was else 0)
+end
 @native local function place(at: number, a: number, was: number, n: number): number
-	local k = math.round(was * n)
-	return int(at, math.round(a * n) - if math.abs(k) < 4194304 then k else 0)
+	return steps(at, math.round(a * n), math.round(was * n))
 end
 @native local function readplace(b: buffer, at: number, len: number, was: number, n: number): (number, number)
 	local d, after = readsteps(b, at, len)
@@ -1703,6 +1713,18 @@ end
 			or math.round(a.Y * n) ~= math.round(b.Y * n)
 			or math.round(a.Z * n) ~= math.round(b.Z * n)
 		)
+end
+-- `places` where they are `apart`, else nothing: `at` as it was.
+@native local function moved(at: number, a: Vector3, was: Vector3, n: number): number
+	if a == was then
+		return at
+	end
+	local x, y, z = math.round(a.X * n), math.round(a.Y * n), math.round(a.Z * n)
+	local x2, y2, z2 = math.round(was.X * n), math.round(was.Y * n), math.round(was.Z * n)
+	if x == x2 and y == y2 and z == z2 then
+		return at
+	end
+	return steps(steps(steps(at, x, x2), y, y2), z, z2)
 end
 @native local function near(a: Vector3, b: Vector3, by: number): boolean
 	return not (math.abs(a.X - b.X) > by or math.abs(a.Y - b.Y) > by or math.abs(a.Z - b.Z) > by)
