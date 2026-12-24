@@ -1,6 +1,6 @@
 # The plan
 
-Agreed with the owner on 24 December 2026. It replaces the plan of 13 December, which is at the tag `before-overhaul`: a step number in an older file means that one.
+Agreed with the owner on 24 December 2026. It replaces the plan of 13 December, which is in [the repository as it stood before the overhaul](https://github.com/abidbmt/rivet-lang/tree/afc07e2e24): a step number in an older file means that one.
 
 **The goal: games the owner would call excellent, made by one person with agents, in Rivet.** What the games are is in [games.md](games.md). What Luau makes hard is in [pains.md](pains.md).
 
