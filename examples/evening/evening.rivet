@@ -7,9 +7,8 @@ use carers.{carers_think, truck_thinks}
 use eyes.{eyes_look}
 use evening_clock.{HOME, drives, seconds, truck_run}
 use harm.{strikes}
-use keeper.{News}
-use kept.{keeper, kept_deed, kept_passes, told}
-use life.{Life}
+use kept.{News, enlist, kept_deed, kept_passes, rescue, told}
+use life.{Life, Person}
 use north.{Plan, deploy, north_thinks}
 use numbers.{METRE, numbers}
 use officer.{officer_thinks}
@@ -262,62 +261,55 @@ fn tell_bodies() {
     }
 }
 
-fn comes(user: int, life: Life) {
-    let player = player_of(user) ?? return
+fn comes(player: Player, life: Life) {
     let (role, squad) = seat_for()
     let man = add(role, squad, player, life)
 
     -- Taken by the enemy while they were away, they are back, and hurt.
     if man.word == "captured" {
-        keeper.rescue(user)
+        rescue(player.UserId)
     }
 
     tell_bodies()
     you_are(player, man.name, squad_name(man.squad), man.role.word())
 }
 
-fn enlists(player: Player) {
-    spawn {
-        await keeper.enlist(player.UserId, evening.new_name(), "")
+-- Back before their body was gone: it is theirs again.
+fn wakes(player: Player, man: Trooper) {
+    man.player = player
+
+    if let body = arena.at.thing(man.id) {
+        arena.lead(body, player)
     }
+
+    hand_over(man)
+    tell_bodies()
+    you_are(player, man.name, squad_name(man.squad), man.role.word())
+}
+
+fn enlists(player: Player) {
+    if let life = enlist(player.UserId, evening.new_name()) {
+        comes(player, life)
+    }
+}
+
+fn man_of(user: int) -> Trooper? {
+    evening.men.find(|man| man.player?.UserId == user)
 }
 
 fn hear(news: News) {
     match news {
-        Arrived(user, life) => {
-            if let life = life {
-                if life.open() {
-                    -- Back before the body was gone.
-                    if evening.men.find(|man| man.player?.UserId == user) == nil {
-                        comes(user, life)
-                    }
-
-                    return
-                }
-            }
-
-            if let player = player_of(user) {
+        Arrived(player, life) => {
+            if let man = man_of(player.UserId) {
+                wakes(player, man)
+            } else if let life = life {
+                comes(player, life)
+            } else {
                 enlists(player)
             }
         }
-        Enlisted(user, life) => comes(user, life)
-        Returned(user, life) => {
-            if let man = evening.men.find(|man| man.player?.UserId == user) {
-                man.life = life
-                settle(evening, man)
-            } else {
-                comes(user, life)
-            }
-        }
-        Changed(user, life) => {
-            if let man = evening.men.find(|man| man.player?.UserId == user) {
-                man.life = life
-                settle(evening, man)
-            }
-        }
-        Died(user, life) => {
-            let man = evening.men.find(|man| man.player?.UserId == user) ?? return
-            man.life = life
+        Died(user) => {
+            let man = man_of(user) ?? return
             settle(evening, man)
             let grave = evening.graves[evening.graves.len()]
             let lives = ended[user] ?? []
@@ -329,18 +321,17 @@ fn hear(news: News) {
             }
         }
         Gone(user) => {
-            if let man = evening.men.find(|man| man.player?.UserId == user) {
+            if let man = man_of(user) {
                 drop(man)
                 evening.due.push(Due(clock: evening.clock + numbers.caring.recruit_in, player: nil))
                 succeed(evening)
             }
         }
-        Waiting(user, why) => {
-            if let player = player_of(user) {
-                wait_for(player, why)
-            }
-        }
     }
+}
+
+on Person.not_loaded |player, why| {
+    wait_for(player, why)
 }
 
 told = hear
@@ -380,11 +371,6 @@ evening.arrives = |due| {
         let (role, squad) = evening.vacancy()
         let _ = add(role, squad)
     }
-}
-
--- A player takes a program's place, once the records know who they are.
-pub fn sit_in(player: Player) {
-    await keeper.join(player.UserId)
 }
 
 ------------------------------------------------------------------------
