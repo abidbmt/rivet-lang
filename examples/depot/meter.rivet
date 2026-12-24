@@ -1,0 +1,66 @@
+-- What a playtest in Studio measures, kept as text on the workspace: `Server` what the parts of a step
+-- take there, `Client` what a frame takes here and how long a click waits for the first unit to move.
+
+struct Meter {
+    times: [string: [number]] = [:]
+
+    fn note(self, name: string, milliseconds: number) {
+        if let times = self.times[name] {
+            times.push(milliseconds)
+        } else {
+            self.times[name] = [milliseconds]
+        }
+    }
+
+    -- Half of the times and 95 of 100 were under these; and it starts again.
+    fn told(self) -> string {
+        let lines: [string] = []
+
+        for (name, times) in self.times {
+            times.sort(|a, b| a < b)
+            let half = times[math.ceil(times.len() / 2)]
+            let most = times[math.ceil(times.len() * 0.95)]
+            lines.push("{name} {hundredths(half)} {hundredths(most)}")
+        }
+
+        self.times.clear()
+        lines.join("; ")
+    }
+}
+
+fn hundredths(x: number) -> number {
+    math.round(x * 100) / 100
+}
+
+let meter = Meter()
+client let my_meter = Meter()
+
+pub fn note(name: string, start: number) {
+    if RunService.IsStudio() {
+        meter.note(name, (os.clock() - start) * 1000)
+    }
+}
+
+pub client fn note_here(name: string, start: number) {
+    if RunService.IsStudio() {
+        my_meter.note(name, (os.clock() - start) * 1000)
+    }
+}
+
+if RunService.IsStudio() {
+    every(5) {
+        workspace.SetAttribute("Server", meter.told())
+    }
+}
+
+client {
+    if RunService.IsStudio() {
+        on RunService.PreRender |dt| {
+            my_meter.note("frame", dt * 1000)
+        }
+
+        every(5) {
+            workspace.SetAttribute("Client", my_meter.told())
+        }
+    }
+}

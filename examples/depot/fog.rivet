@@ -1,0 +1,68 @@
+use sight.{TILE, TILES, circle, tile_of}
+use shown.{shown, my_side, step_now}
+
+-- The dark over what a side doesn't see. A client works it out from its own units, so the server never
+-- speaks of it.
+
+let DARK = 0.55             -- how much of the ground one still sees through it
+
+client let sees_round = circle()
+client let tiles: [Part] = []
+client var lit: [bool] = []
+
+client fn clear_up() {
+    let stood: Set[int] = Set([])
+    let sees = table.create(TILES * TILES, false)
+    let now = step_now()
+
+    for (_, unit) in shown {
+        if unit.side == my_side {
+            stood.add(tile_of(unit.should_be(now)))
+        }
+    }
+
+    for tile in stood {
+        for step in sees_round {
+            let x = tile % TILES + step.X
+            let z = tile // TILES + step.Z
+
+            if x >= 0 and z >= 0 and x < TILES and z < TILES {
+                sees[math.round(z * TILES + x) + 1] = true
+            }
+        }
+    }
+
+    for (i, part) in tiles.enumerate() {
+        if sees[i] != lit[i] {
+            lit[i] = sees[i]
+            part.Transparency = if sees[i] { 1 } else { DARK }
+        }
+    }
+}
+
+client {
+    let into = Folder(Name: "Fog", Parent: workspace)
+
+    for i in 0..TILES * TILES - 1 {
+        tiles.push(Part(
+            Name: "Fog",
+            Size: Vector3(TILE, 0.1, TILE),
+            Position: Vector3((i % TILES + 0.5) * TILE, 0.06, (i // TILES + 0.5) * TILE),
+            Color: Color3(0, 0, 0),
+            Material: .SmoothPlastic,
+            Transparency: DARK,
+            CastShadow: false,
+            Anchored: true,
+            CanCollide: false,
+            CanQuery: false,
+            CanTouch: false,
+            Parent: into,
+        ))
+
+        lit.push(false)
+    }
+
+    every(0.2) {
+        clear_up()
+    }
+}
