@@ -1841,7 +1841,7 @@ pub struct Host[N, O, K, H, E] {
             let news = RivetNews(row: RivetRow(id: thing.id, near: with_near, goes_on: track.goes_on), track: track)
 
             if track.turned {
-                news.row.player = thing.player?.UserId
+                news.row.player = id_of(thing.player)
                 news.row.led = thing.led
             }
 
@@ -1988,7 +1988,7 @@ pub struct Host[N, O, K, H, E] {
                 self.told[thing.id]?.push(viewer)
                 let row = row_of(thing, theirs, true, theirs)
 
-                row.player = thing.player?.UserId
+                row.player = id_of(thing.player)
                 row.led = thing.led
 
                 if self.rules.moves_itself(thing) and not theirs {
@@ -2171,6 +2171,13 @@ fn row_of[N, O, K, H](thing: Thing[N, O, K, H], theirs: bool, near: bool, own: b
         held: if theirs { thing.track.held } else { [] },
         goes_on: thing.track.goes_on,
     )
+}
+
+-- Who has left leads their thing still, but on the screens it is nobody's: who comes back has the same id, and
+-- another Player.
+fn id_of(player: Player?) -> int? {
+    let player = player ?? return nil
+    if player.Parent == nil { nil } else { player.UserId }
 }
 
 -- Whether it is within `reach` of one of these places, which it is where there are none.
@@ -2723,6 +2730,13 @@ pub struct Screen[N, O, K, H, E] {
             let (row, after) = rules.row_sends.read(data, place, RivetRow(id: last))
             place = after
             last = row.id
+
+            -- Only who leads a thing is told its `own`: this one is somebody else's who had the same id, the player
+            -- before they left and came back.
+            if row.player == self.me.UserId and not row.own {
+                row.player = nil
+            }
+
             let track_then = self.known[row.id]?.track
             let near_then = if row.whole { nil } else { track_then?.past_near?.at(since) }
             let own_then = if row.whole { nil } else { track_then?.past_own?.at(since) }
