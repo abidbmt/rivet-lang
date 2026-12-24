@@ -405,25 +405,117 @@ Your progress is safe, but it is in use on another server. Please join again in 
 
 So hold a save for as long as the body matters, and no longer: until then its player can play only here.
 
-### Somebody who isn't here
+## Somebody on another server, or on none
 
-`hold` takes a user id too, and loads the save if nobody has it. So a server can change the save of a player who is nowhere: a game master gives back a life, a friend sends a gift.
+A game master strikes a life from a player who fights on the second half of the map, a friend sends a gift to somebody who is asleep. Write the change as a `saved remote fn`: its first value is the save, and it is called with the player or their user id.
 
-```rivet
-fn pardon(user: int) -> bool {
-    let ruling = Lifetime()
+```rivet,new
+saved struct Soldier {
+    lives: int = 3
+    rulings: [string] = []
+}
 
-    defer {
-        ruling.end()
+let JUDGES: Set[int] = Set([1001, 1002])
+
+saved remote fn strike(soldier: Soldier, why: string) -> int {
+    soldier.lives -= 1
+    soldier.rulings.push(why)
+    soldier.lives
+}
+
+server remote fn rule(judge: Player, user: int, why: string) -> string {
+    if not JUDGES.has(judge.UserId) {
+        return "You are no judge."
     }
 
-    let soldier = await Soldier.hold(user, until: ruling) ?? return false
-    soldier.wounds = 0
-    await Soldier.save(user)
+    if let left = await strike(user, why) {
+        "Done. {left} lives left."
+    } else {
+        "No server did it, and nothing is changed. Try again."
+    }
+}
+
+-- On the server that did it, with the player when they are there.
+on strike |player, soldier, _| {
+    let humanoid = player?.Character?.Humanoid ?? return
+
+    if soldier.lives == 0 {
+        humanoid.Health = 0
+    }
 }
 ```
 
-It gives `nil` when this server can't have the save now: another server has it, or the store doesn't answer. Then nothing is changed, so say so, or try again on the server where they play. Somebody who never played has the defaults, as when they first join.
+```luau,beside
+-- With ProfileStore: a message that waits in the player's profile, which
+-- the server that has it reads. Nothing comes back, and nobody hears when
+-- it was never read.
+local function strike(user: number, why: string): boolean
+	return PlayerStore:MessageAsync(`Player_{user}`, {
+		strike = true,
+		why = why,
+	})
+end
+
+local function hear(player: Player, profile: Profile)
+	profile:MessageHandler(function(message, processed)
+		if message.strike then
+			profile.Data.lives -= 1
+			table.insert(profile.Data.rulings, message.why)
+			processed()
+
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+
+			if profile.Data.lives == 0 and humanoid ~= nil then
+				humanoid.Health = 0
+			end
+		end
+	end)
+end
+```
+
+`strike` runs on the server that has the save, wherever that is:
+
+- **This server has it:** it runs here.
+- **Another server has it:** it runs there, and the answer comes back in about half a second.
+- **No server has it:** this one loads the save, runs it and lets the save go. Somebody who never played has the defaults, as when they first join.
+
+**The answer is there once the save is.** What the function did and what it gave back are written in one go, in the player's own save. So when `strike` answers, the life is struck for good, and it is struck once. When it gives `nil`, no server did it: nothing is changed, and nothing will be later. That comes after 30 seconds without an answer, or when the function stopped with an error, and this server's log says which.
+
+A `saved remote fn` that gives nothing back answers with a `bool`, done or not. What the one who asks pays for it is taken and saved first, and comes back when nobody did it. A server that stops in between then loses a life and never makes one:
+
+```rivet
+saved remote fn gain(soldier: Soldier, lives: int) {
+    soldier.lives += lives
+}
+
+fn gift(player: Player, friend: int) -> bool {
+    let soldier = Soldier.of(player) ?? return false
+
+    if soldier.lives < 2 {
+        return false
+    }
+
+    soldier.lives -= 1
+
+    if not await Soldier.save(player) {
+        return false
+    }
+
+    if await gain(friend, 1) {
+        return true
+    }
+
+    let _ = await gain(player, 1)
+    false
+}
+```
+
+Its lines can't wait, and what it is given and gives back is what a save can hold: numbers, strings, structs and so on, but no Player and no Part. Send a user id, not a player.
+
+**Many at once are cheap, one after another are not.** Everything that is asked of one save at the same time goes in one write. A save is written five times in a row, then once every 6 seconds, so a sixth ask in the same breath waits for its turn.
+
+A change to two saves that must happen together is a [trade](#trades-between-players), on one server.
 
 ## What a field can hold
 

@@ -4106,7 +4106,11 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				local state, answered, wrote_it, on = nil, nil, false, nil
 				waiting[id] = false
 				local ok = attempt(function()
-					renew(saved, key)
+					answered = asks_in((renew(saved, key))).done[id]
+					if answered ~= nil then
+						state = "done"
+						return
+					end
 					store(saved):UpdateAsync(key, function(data, info)
 						if over or info == nil then
 							state = "free"
