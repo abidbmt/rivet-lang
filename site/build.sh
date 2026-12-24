@@ -8,7 +8,8 @@ out="$here/build"
 mkdir -p "$out"
 (cd "$here/playground" && cargo build -q --release --target wasm32-unknown-unknown)
 cp "$here/playground/target/wasm32-unknown-unknown/release/rivet_playground.wasm" "$out/rivet.wasm"
-cp "$here/page/index.html" "$here/pages.json" "$out/"
+cp "$here/page/index.html" "$out/"
+(cd "$here/../compiler" && RIVET_PAGES="$out/pages.json" cargo test -q --test site)
 python3 - "$here/../examples" "$out/examples.json" <<'PY'
 import json, os, sys
 root, dest = sys.argv[1], sys.argv[2]

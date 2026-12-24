@@ -1,7 +1,4 @@
---!nocheck
---!nolint
---!optimize 2
--- Written by Rivet from guard-const.rivet at -O1. Edit the Rivet file, not this one.
+-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local Fitting_Lantern = table.freeze({"Lantern"})
 
 local function fits(fitting: {any})
@@ -17,4 +14,3 @@ end
 print(fits({"Sail", 2}))
 print(fits({"Sail", 9}))
 print(fits(Fitting_Lantern))
-return nil

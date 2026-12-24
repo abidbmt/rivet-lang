@@ -1,7 +1,4 @@
---!nocheck
---!nolint
---!optimize 2
--- Written by Rivet from roblox-globals.rivet at -O1. Edit the Rivet file, not this one.
+-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local started: number = time()
 local dice: Random = Random.new(7)
@@ -36,4 +33,3 @@ if module ~= nil then
 end
 
 print(time() - started + roll + wide)
-return nil

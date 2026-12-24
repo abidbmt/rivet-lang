@@ -3,11 +3,9 @@
 //! and a few common slips with what Rivet says to each.
 //!
 //! `site/games/<game>.md` names them; this test reads the game, compiles it,
-//! and writes what the pages show into `site/pages.json`, which must match.
-//! So a page never shows Luau the compiler no longer writes, or an error it
-//! no longer gives: a game that changes fails here until
-//! `RIVET_ACCEPT=1 cargo test --test site` writes the file again. A slip that
-//! compiles fails here too.
+//! and makes what the pages show. A line a page names that is gone from the
+//! game fails here, and so does a slip that compiles. `site/build.sh` keeps
+//! what it makes: with RIVET_PAGES=<file> the test writes it there.
 
 use std::path::{Path, PathBuf};
 
@@ -387,15 +385,7 @@ fn pages_show_what_the_compiler_does() {
     let mut text = String::new();
     pretty(&Json::Obj(vec![("games".into(), games)]), 0, &mut text);
     text.push('\n');
-    let path = repo().join("site/pages.json");
-    if std::env::var_os("RIVET_ACCEPT").is_some() {
-        std::fs::write(&path, &text).unwrap();
-        return;
+    if let Some(path) = std::env::var_os("RIVET_PAGES") {
+        std::fs::write(path, &text).unwrap();
     }
-    let had = std::fs::read_to_string(&path).unwrap_or_default();
-    assert!(
-        had == text,
-        "site/pages.json is not what the games and site/games/*.md give now: \
-         RIVET_ACCEPT=1 cargo test --test site, then read the diff"
-    );
 }

@@ -1,7 +1,4 @@
---!nocheck
---!nolint
---!optimize 2
--- Written by Rivet from as-any.rivet at -O1. Edit the Rivet file, not this one.
+-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local function describe(v)
 	local n: number? = v
 
@@ -70,5 +67,3 @@ if not (typeof(_1) == "EnumItem" and _1.EnumType == Enum.Material) then _1 = nil
 if _1 ~= nil then
 	print(key == Enum.KeyCode.Q)
 end
-
-return nil
