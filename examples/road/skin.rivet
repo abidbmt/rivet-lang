@@ -15,6 +15,10 @@ pub asset struct Skins {
     -- What the Heron's driver sees round him (inside.rivet).
     @file("art/vehicles/cabin.glb")
     cabin: Model
+
+    -- What shells leave on them (dents.rivet).
+    @file("art/vehicles/marks.glb")
+    marks: Model
 }
 
 -- A part of a vehicle, and what it goes with.
