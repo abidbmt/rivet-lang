@@ -14,6 +14,9 @@ let METRE = 1 / 0.28        -- studs
 let DT = 1 / RATE
 let TAU = 2 * math.pi
 
+-- How far up and down anybody looks, in radians.
+pub let STEEP = 1.4
+
 -- What a gun knocks against. `rivet.boxes` is one.
 pub trait Cover {
     -- How much of a straight way is free of what stops a bullet, the ground left out: 1 for all of it.
@@ -323,7 +326,7 @@ pub fn handle[G: Cover](
     if walk.there {
         let pushed = rifle.hold.climb.at + rifle.hold.rest
         body.yaw = walk.yaw + math.rad(pushed.X)
-        body.pitch = math.clamp(walk.pitch + math.rad(pushed.Y), -1.4, 1.4)
+        body.pitch = math.clamp(walk.pitch + math.rad(pushed.Y), -STEEP, STEEP)
     }
 
     -- Each foot that comes down is felt in the hands.
@@ -415,7 +418,7 @@ pub fn handle_plainly[G: Cover](
 
     if walk.there and free {
         body.yaw = walk.yaw
-        body.pitch = math.clamp(walk.pitch, -1.4, 1.4)
+        body.pitch = math.clamp(walk.pitch, -STEEP, STEEP)
     }
 
     let up = rifle.hold.carry.at.X
@@ -612,6 +615,14 @@ pub fn eye_frame(body: Walker, hold: Hold, feet: Vector3, yaw: number, pitch: nu
     let dip = Vector3(0, hold.jar.at.X * 0.03, 0)
     let tilt = -math.rad(body.lean * walking.lean_tilt + hold.lean.at.X * 0.55)
     CFrame(body.eye(feet, body.lean, walking) + dip) * CFrame.fromOrientation(pitch, yaw, tilt) * CFrame(bob)
+}
+
+-- The eye of the player themselves, who looks by (yaw, pitch) in this very frame: what the shots did to the view is
+-- added. `at` is where their body is drawn.
+pub fn own_eye(body: Walker, hold: Hold, at: Vector3, yaw: number, pitch: number, walking: Walking) -> CFrame {
+    let pushed = hold.climb.at + hold.rest
+    let feet = body.feet(walking) + at - body.at
+    eye_frame(body, hold, feet, yaw + math.rad(pushed.X), math.clamp(pitch + math.rad(pushed.Y), -STEEP, STEEP), walking)
 }
 
 -- The gun, for an eye there.

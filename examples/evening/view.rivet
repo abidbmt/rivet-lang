@@ -1,6 +1,6 @@
 use rivet.act.{RATE}
 use rivet.gaze.{Gaze}
-use rivet.rifle.{Hold, eye_frame, gun_at}
+use rivet.rifle.{Hold, STEEP, gun_at, own_eye}
 use arena.{screen}
 use death.{low_eye}
 use keys.{Keys, reading}
@@ -12,9 +12,6 @@ use truck.{seat_at}
 use truck_seen.{truck_now}
 
 -- What a player sees through their soldier's eyes, and what their hands ask for.
-
--- How far down and up a player looks, in radians, with what the shots did to the view.
-let STEEP = 1.4
 
 -- Where the player looks.
 pub client let gaze = Gaze()
@@ -80,11 +77,9 @@ pub client fn draw() {
     held = man.own().rifle.hold
     let body = shown.body
 
-    -- Put right by the server, the view goes there little by little.
-    let late = (screen.place(man) ?? return).Position - body.at
-    let feet = body.feet(how.walking) + late
-    let pushed = held.climb.at + held.rest
-    let eye = eye_frame(body, held, feet, gaze.yaw + math.rad(pushed.X), math.clamp(gaze.pitch + math.rad(pushed.Y), -STEEP, STEEP), how.walking)
+    -- Put right by the server, they are drawn there little by little.
+    let at = (screen.place(man) ?? return).Position
+    let eye = own_eye(body, held, at, gaze.yaw, gaze.pitch, how.walking)
     gun = gun_at(eye, body, shown.arms, held, man.own().tired, how)
 
     let kick = math.rad(held.rest.Y)
@@ -97,14 +92,14 @@ pub client fn draw() {
     camera.CameraType = .Scriptable
     camera.FieldOfView = math.lerp(numbers.looking.view, numbers.looking.sight_view, math.clamp(held.carry.at.X, 0, 1))
     camera.CFrame = eye
-    shoulders = feet
+    shoulders = body.feet(how.walking) + at - body.at
     shoulders_yaw = gaze.yaw
 
     if man.near.doing != .Up {
         let at = match man.near.doing {
             Riding(seat) => (truck_now() * seat_at(seat)).Position
-            Carried(by) => if let who = screen.at.thing(by) { stance_of(who).feet } else { feet }
-            _ => feet
+            Carried(by) => if let who = screen.at.thing(by) { stance_of(who).feet } else { shoulders }
+            _ => shoulders
         }
 
         camera.CFrame = low_eye(man.near, at, gaze.yaw, gaze.pitch)

@@ -1,0 +1,146 @@
+use rivet.act.{Packet, Rules, Since, Step, Thing, host, screen_of}
+use rivet.bullet.{Limb, Round, flies, shot}
+use rivet.rifle.{Arms, Handling, Rifle, RifleHands, handle}
+use rivet.walk.{Limits, WalkHands, Walker, lie, walk}
+use field.{METRE, field}
+
+-- One soldier: what the game says of them, and one step, on the server and on their own player's machine.
+
+-- How they walk, aim and shoot. Every number is the game's: `Handling(walking: Walking(run_speed: 6))`.
+pub synced var numbers = Handling()
+
+-- The game's own states. The body and the arms have theirs.
+pub enum Doing {
+    Up
+    Fallen
+}
+
+pub struct Near {
+    body: Walker = Walker()
+    arms: Arms = Arms()
+    doing: Doing = .Up
+    since: Since = Since()
+}
+
+pub struct Own {
+    tired: number = 0
+    rifle: Rifle = Rifle()
+}
+
+-- What only the server knows.
+pub struct Kept {
+    flying: [Round] = []
+}
+
+pub struct Hands {
+    legs: WalkHands = WalkHands()
+    gun: RifleHands = RifleHands()
+}
+
+pub enum Sound {
+    Shot(by: int, from: Vector3, way: Vector3)
+    Struck(at: Vector3)
+}
+
+pub enum Place {
+    Head
+    Body
+}
+
+pub type Soldier = Thing[Near, Own, Kept, Hands]
+type Now = Step[Near, Own, Kept, Hands, Sound]
+
+pub fn limits(near: Near, tired: number) -> Limits {
+    Limits(tired: tired, may: if near.doing == .Up { .All } else { .Nothing })
+}
+
+fn step(man: Soldier, at: Now) {
+    let near = man.near
+    let own = man.own()
+    let limits = limits(near, own.tired)
+
+    if at.server {
+        fly(man, at)
+    }
+
+    match near.doing {
+        Up => walk(near.body, field, man.hands.legs, numbers.walking, limits)
+        Fallen => lie(near.body, field)
+    }
+
+    own.tired = numbers.walking.tired(own.tired, near.body.runs(man.hands.legs, limits))
+
+    match handle(own.rifle, field, near.body, near.arms, man.hands.legs, man.hands.gun, numbers, limits, man.id, at.tick) {
+        Fired(from, way) => {
+            at.tell(.Shot(man.id, from, way))
+
+            if at.server {
+                let flight = shot(from, way, numbers.shooting.cartridge)
+                man.kept().flying.push(Round(of: man.id, number: own.rifle.shots, flight: flight, came: from))
+            }
+        }
+        _ => {}
+    }
+}
+
+-- What a bullet can strike of somebody, the head first.
+pub fn limbs(near: Near) -> [Limb[Place]] {
+    let at = CFrame(near.body.feet(numbers.walking)) * CFrame.Angles(0, near.body.yaw, 0)
+    let high = if near.doing == .Up { numbers.walking.eye_high - numbers.walking.crouch_down * near.body.crouch } else { 0.3 }
+
+    [
+        Limb(part: .Head, at: at * CFrame(0, high * METRE, 0), size: Vector3(0.2, 0.26, 0.22) * METRE),
+        Limb(part: .Body, at: at * CFrame(0, high * METRE / 2, 0), size: Vector3(0.45, high - 0.2, 0.28) * METRE),
+    ]
+}
+
+-- Their bullets on by one step, on the server. Each is judged by what its shooter's screen showed.
+fn fly(man: Soldier, at: Now) {
+    man.kept().flying.retain(|round| {
+        let met = flies(round, field, at.things(), |other| other.near.body.at, |other| limbs(at.seen(other).near), |_| {}, near: 1.6)
+
+        match met ?? return round.flies_on() {
+            Body(other, _, there) => {
+                other.near.doing = .Fallen
+                other.near.since.start()
+                at.tell(.Struck(there))
+            }
+            Wall(struck) => at.tell(.Struck(struck.at))
+        }
+
+        false
+    })
+}
+
+fn rules() -> Rules[Near, Own, Kept, Hands, Sound] {
+    Rules(
+        near: Near(),
+        own: Own(),
+        kept: Kept(),
+        hands: Hands(),
+        step: step,
+        place: |man| CFrame(man.near.body.at),
+        close: |mine, told| mine.doing == told.doing and mine.body.same(told.body),
+    )
+}
+
+-- What each screen shows of what it hears.
+pub client let heard: [fn(Sound)] = []
+
+pub client let screen = screen_of(rules(), Players.LocalPlayer!, |sound| {
+    for hear in heard {
+        hear(sound)
+    }
+})
+
+client remote fn show(packet: Packet[Near, Own, Sound]) {
+    screen.hear(packet)
+}
+
+pub let arena = host(rules(), |player, packet| show(player, packet))
+
+-- Puts somebody on the field, in metres, with a full rifle.
+pub fn stand(man: Soldier, at: Vector3) {
+    man.near.body.at = at * METRE
+    man.own().rifle = Rifle.full(numbers.shooting)
+}
