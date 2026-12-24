@@ -22,14 +22,14 @@ env:
   CARGO_INCREMENTAL: 0
 
 jobs:
-  # The case tests on one machine and every other test on a second, since most
-  # of the time is compiling.
+  # Four machines side by side: the cases, the tests written in Rivet (every
+  # game's), the framework's, and all others. Each compiles for a minute.
   tests:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        part: [cases, others]
+        part: [cases, games, framework, others]
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
       # A pull request is tested merged with main, as it would land.
@@ -61,8 +61,8 @@ jobs:
 
       # The longest tests (LONG in tests/cases.rs) run on main, and in a pull
       # request for the games it changes: its merge has main as first parent.
-      - name: The case tests
-        if: matrix.part == 'cases'
+      - name: The tests written in Rivet, every game's too
+        if: matrix.part == 'games'
         working-directory: compiler
         env:
           PR: ${{ github.event.pull_request.number }}
@@ -73,13 +73,28 @@ jobs:
             echo "The longest tests of: ${RIVET_LONG:-no game}"
           fi
           export RIVET_LONG
-          cargo test --test cases
+          cargo test --test cases tests_written_in_rivet
+
+      - name: The case tests
+        if: matrix.part == 'cases'
+        working-directory: compiler
+        run: cargo test --test cases -- --skip tests_written_in_rivet
+
+      # `servers` mostly waits, so it runs beside the rest.
+      - name: The framework's tests, and those of a run on Roblox's servers
+        if: matrix.part == 'framework'
+        working-directory: compiler
+        run: |
+          cargo test --no-run --test act_at_once --test random --test sector --test servers --test ways
+          cargo test --test servers &
+          cargo test --test act_at_once --test random --test sector --test ways
+          wait $!
 
       - name: Every other test
         if: matrix.part == 'others'
         working-directory: compiler
         run: |
-          others=$(ls tests/*.rs | sed 's|tests/\(.*\)\.rs|--test \1|' | grep -v -x -e '--test cases')
+          others=$(ls tests/*.rs | sed 's|tests/\(.*\)\.rs|\1|' | grep -v -x -E 'cases|act_at_once|random|sector|servers|ways' | sed 's|^|--test |')
           cargo test --lib --bins $others
           cargo test --doc
 

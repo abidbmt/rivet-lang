@@ -2,7 +2,7 @@
 
     python3 tests/others/mistakes.py [numbers]    # all of them: about 2 minutes
 
-Each is tried on the tests of `kinds.rivet` alone, then of `touch.rivet` and `edges.rivet`, then on the whole folder.
+Each is tried on the tests of `kinds.rivet` alone, then of `touch.rivet`, `edges.rivet` and `lead.rivet`, then on the whole folder.
 """
 import re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -21,7 +21,7 @@ MISTAKES = [
     ('motion', 'far more behind than it needs', 'let SPARE = 2', 'let SPARE = 5'),
     ('motion', 'the clock jumps', 'let HURRY = 0.05', 'let HURRY = 5'),
     ('motion', 'the ease loses its speed', '                    speed_was - speed,', '                    Vector3.zero,'),
-    ('motion', 'far is slid too', 'if self.off.Magnitude > math.max(FAR, going / 4) {', 'if false {'),
+    ('motion', 'far is slid too', 'if self.off.Magnitude > math.max(FAR, going / 4 * self.slow) or not (sum < math.huge) {', 'if false {'),
     ('motion', 'a vehicle runs on for good', '    if steps <= RUN_ON {', '    if steps <= 100000 {'),
     ('act', 'own things step by step', '        var next = run.places[2] ?? here', '        var next = here'),
     ('act', 'a vehicle in the past', '        self.present = math.max(self.now.at, self.shown)', '        self.present = self.shown'),
@@ -60,6 +60,13 @@ MISTAKES = [
     ('act', 'a crash heard twice', 'thing?.player == self.me or thing?.track?.together == true {', 'thing?.player == self.me {'),
     ('act', 'a clock put right at once', 'let MOST_SLOWLY = 6', 'let MOST_SLOWLY = 0'),
     ('act', 'who watches sends nothing', 'if self.led().len() > 0 {', 'if self.own() != nil {'),
+    ('act', "another's hands before the word that they lead", 'or not makes and row.own != (known.player == self.me) {', '{'),
+    ('act', 'a new driver in one frame', '(news or track.turned) and not moved', 'news and not moved'),
+    ('act', 'the speed lost as she takes it', 'track.screen.next = track.screen.here + track.ways[1].path.speed / RATE', 'track.screen.next = track.screen.here'),
+    ('act', 'a key pressed before is a press', '        self.take_over(thing)\n\n        let track = thing.track', '        let track = thing.track'),
+    ('act', 'the oldest of her things first', 'if a.led == b.led { a.id < b.id } else { a.led < b.led }', 'a.id < b.id'),
+    ('act', 'a truck from afar heard of late', '        if let viewer = self.viewer_of(player) {\n            viewer.fresh = true', '        if let viewer = self.viewer_of(player) {\n            viewer.fresh = viewer.fresh'),
+    ('motion', 'a new driver slid as fast as any', 'let SLOW_TURN = 4', 'let SLOW_TURN = 1'),
     ('motion', 'put in a silence', 'if way > FAR + 3 * speed', 'if false and way > FAR + 3 * speed'),
     ('motion', 'the past after a freeze', 'self.froze = self.froze or steps > 15', 'self.froze = false'),
     ('motion', 'back in one frame after a stall', '> JUMPED {', '> JUMPED * 1000 {'),
@@ -90,7 +97,7 @@ def failed(library, alone):
 def one(number):
     file, name, right, wrong = MISTAKES[number]
     library = dict(LIBRARY, **{file: LIBRARY[file].replace(right, wrong, 1)})
-    found = failed(library, 'kinds') or failed(library, 'touch') or failed(library, 'edges') or failed(library, None)
+    found = failed(library, 'kinds') or failed(library, 'touch') or failed(library, 'edges') or failed(library, 'lead') or failed(library, None)
     print(f'{"found  " if found else "MISSED "} {number:2} {name}{": " + found if found else ""}', flush=True)
     return bool(found)
 

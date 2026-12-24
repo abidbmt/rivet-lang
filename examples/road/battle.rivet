@@ -42,6 +42,7 @@ pub struct Report {
     far: number
     stages: [Stage]
     at: Vector3
+    way: Vector3           -- as the vehicle sees it
 }
 
 let luck = Random()
@@ -133,7 +134,7 @@ fn advance(land: Valley, flying: Flying, seen: [Seen]) -> bool {
         let stages = hit(machine, flying.shell, there, going, flying.seed, sway: SWAY, within: clear)
 
         if stages.len() > 0 {
-            report(flying, car, stages, place * stages[1].at)
+            report(flying, car, stages, place * stages[1].at, going.Unit)
             return false
         }
     }
@@ -153,7 +154,7 @@ fn advance(land: Valley, flying: Flying, seen: [Seen]) -> bool {
     true
 }
 
-fn report(flying: Flying, car: Car, stages: [Stage], at: Vector3) {
+fn report(flying: Flying, car: Car, stages: [Stage], at: Vector3, way: Vector3) {
     let machine = machine_of(car)
 
     for (man, place) in crew_of(car.number) {
@@ -167,6 +168,7 @@ fn report(flying: Flying, car: Car, stages: [Stage], at: Vector3) {
         far: (at - flying.from).Magnitude,
         stages: stages,
         at: at,
+        way: way,
     ))
 }
 
@@ -199,7 +201,7 @@ fn splash(flying: Flying, at: Vector3, seen: [Seen]) {
             let stages = near_miss(machine, flying.shell, there, flying.seed)
 
             if stages.len() > 1 {
-                report(flying, car, stages, at)
+                report(flying, car, stages, at, place.VectorToObjectSpace(flying.velocity.Unit))
             }
         }
     }

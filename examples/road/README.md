@@ -1,6 +1,6 @@
 # The road
 
-The third slice of the plan (step 6): an armoured car on a rutted road, in grey boxes until it is good to crew. Built in parts, each played before the next. Built so far: one drives, a gunner and a commander ride along, men stand in the bed of a truck, the gun fires two kinds of shell, and a car that programs crew fires back.
+The third slice of the plan (step 6): an armoured car on a rutted road, in grey boxes until it is good to crew. Built in parts, each played before the next. Built so far: one drives, a gunner and a commander ride along, men stand in the bed of a truck, the gun fires two kinds of shell, and a car that programs crew fires back. After each hit both crews see it: through which plate, at what angle, and into what. Programs take the seats that no player has.
 
 The car is a thing of [rivet.act](../../framework/act.md), and so is each man. One step moves it, 60 times a second, on the server and at once on the driver's own machine. It isn't on Roblox's physics: the step works out the engine, the springs, the tyres and what the hull runs into. The turret points where its gunner looks, so it answers him at once whoever drives.
 
@@ -21,6 +21,7 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [plate.rivet](plate.rivet), [hit.rivet](hit.rivet) | What happens at a plate, and on a shell's whole way through a vehicle |
 | [story.rivet](story.rivet) | What the vehicle can still do, and the sentence that says what happened |
 | [battle.rivet](battle.rivet), [rays.rivet](rays.rivet) | The shells in the air on the server, and what lies on a straight way |
+| [picture.rivet](picture.rivet) | The picture of a hit: the vehicle in glass, the shell's way through it, and what it broke |
 | [umpire.rivet](umpire.rivet) | Who is out and for how long, when a vehicle is lost, and a new one for its crew |
 | [pointing.rivet](pointing.rivet) | One of the crew shows the others a place |
 | [things.rivet](things.rivet), [arena.rivet](arena.rivet) | What a car and a man are, and all of them on the server and on each screen |
@@ -30,10 +31,11 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [aboard.rivet](aboard.rivet) | A vehicle and its crew as this screen draws them |
 | [world.rivet](world.rivet), [drawn.rivet](drawn.rivet) | The valley, the vehicles and the men as grey boxes |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [told.rivet](told.rivet) | The controls, what is seen from each seat, and the instruments |
-| [shots.rivet](shots.rivet) | What is seen of a shot |
+| [shots.rivet](shots.rivet), [sounds.rivet](sounds.rivet) | What is seen and heard of a shot |
 | [pilot.rivet](pilot.rivet), [fighter.rivet](fighter.rivet), [programs.rivet](programs.rivet) | A program that drives along the road, one that sees, aims and misses as a man does, and the vehicles they crew |
 | [proof.rivet](proof.rivet), [shot.rivet](shot.rivet) | The car and the gun against their figures |
 | [rough.rivet](rough.rivet), [played.rivet](played.rivet), [walked.rivet](walked.rivet), [measure.rivet](measure.rivet) | The crew over a bad connection, at other frame rates, at their own keys, and getting in and out |
+| [friends.rivet](friends.rivet) | Programs in the seats that no player has |
 
 E gets in and out, and 1, 2 and 3 are the seats: driver, gunner, commander. The mouse looks round, or turns the turret; left Shift looks through the sight, or the commander's glasses; V goes behind the car.
 
@@ -41,7 +43,13 @@ The driver: W and S are the pedal, and against the way it rolls, it brakes. A an
 
 The gunner: the left button fires, and F puts the other shell in. The sight's lines say where a shell comes down at 400, 600, 800 and 1,000 metres. The solid shell goes through armour. The explosive one bursts on it, and is for trucks, wheels and men. The commander loads, so without him it takes 6 seconds instead of 2.7. Q shows the crew what is in the middle of the picture, and how far it is.
 
+A program among them does what Q says: at an enemy's car, the driver stops and the gunner fires at it; at a place, the driver goes there along the road and waits there for half a minute. Left alone, they drive to the farm and back, and fight whom they meet. A program changes places with whoever wants its seat. When no player is in the car, it stays where it is.
+
 What a shell goes through, the car loses: its engine, its gearbox, a wheel, the turret's ring, the gun. A man who is hit is out for 12 seconds, and another can take his seat meanwhile. A car is lost when more than half of its crew is out at once, when its ammunition is hit, or 14 seconds after its fuel is. Its crew has a new one 8 seconds later, also those who jumped out. R leaves a car that won't drive again.
+
+## Whose work is in it
+
+The sounds of shots and steel are the farm's file, slowed down: see [its list](../farm/README.md#whose-work-is-in-it). The engine's, [engine.ogg](sounds/engine.ogg), is worked out by a program: six cylinders at 1,500 turns, no recording.
 
 ## Whose numbers
 
@@ -65,4 +73,4 @@ What the tests say: 82 km/h at most, 50 km/h after 23 seconds, 11.6 metres from 
 
 At 100 ms with 2 of 100 messages lost, driver, gunner and commander go over the ruts and through the ford: the car is never drawn more than 0.02 studs from where its speed takes it, for any of the three, and men in the truck's bed stay within 0.004 studs of where they stand. Pushing another car along, it is 0.1 studs. When another takes the wheel at speed, the car jumps by about a metre for one frame: that isn't solved.
 
-A shell meets the others where the gunner's screen had them. At 100 ms, a gun laid without a mistake on a car that drives past at up to 36 km/h, 170 to 550 metres away, lands within a metre of where it was aimed. The program guesses: of 100 first shots at the side of a car that stands, 92 hit at 200 metres, 74 at 400, 46 at 600 and 37 at 800. What a plate stops is a formula fitted to 275 of the US Army's trials; at 1,200 metres it lets the solid shell through 12% more easily than its published figure.
+A shell meets the others where the gunner's screen had them. At 100 ms, a gun laid without a mistake on a car that drives past at up to 36 km/h, 170 to 550 metres away, lands within a metre of where it was aimed. The program guesses: of 100 first shots at the side of a car that stands, 92 hit at 200 metres, 74 at 400, 46 at 600 and 37 at 800. The other side's programs guess two and a half times as badly and take that much longer to see. What a plate stops is a formula fitted to 275 of the US Army's trials; at 1,200 metres it lets the solid shell through 12% more easily than its published figure.

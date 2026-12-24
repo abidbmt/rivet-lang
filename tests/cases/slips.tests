@@ -1,0 +1,4 @@
+ok    a screen and a function value
+ok    a loop that takes items out passes over the next
+ok    the rest runs as written
+3 tests: 3 passed, 0 failed

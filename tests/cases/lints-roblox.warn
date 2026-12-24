@@ -18,6 +18,10 @@ lints-roblox.rivet:29:11: warning: `Color3` takes each part from 0 to 1, and 200
   29 | let hot = Color3(200, 40, 0)
      |           ^^^^^^^^^^^^^^^^^^
     help: for parts from 0 to 255, write `Color3.fromRGB(200, 40, 0)`
+lints-roblox.rivet:31:1: warning: line 32 sets `part.Color` again, so this value is lost
+  31 | part.Color = fine
+     | ^^^^^^^^^^^^^^^^^
+    help: remove the line, or set what it was meant for
 lints-roblox.rivet:35:1: warning: `spot.Inverse` only gives back a value, and nothing keeps it
   35 | spot.Inverse()
      | ^^^^^^^^^^^^^^

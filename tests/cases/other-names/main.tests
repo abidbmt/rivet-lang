@@ -1,0 +1,17 @@
+ok    a loop changes each
+ok    one taken by name
+ok    a function changes one
+ok    a function fills the list
+ok    a `let` takes the last out, and what it gives is used
+ok    a call that gives a value, in a condition, a `let` and a last line
+ok    one row in two lists, and a `var` that holds it alone
+ok    a struct a map holds
+ok    a top-level `var`, changed in a function that names it another way
+ok    a loop that waits tells each as it goes
+ok    a row made here is told once it is in the list
+ok    a method that changes its struct, and a function of another file
+ok    lists in a struct, in a map and in a list
+ok    what a screen doesn't read is not told: a block it made stays
+ok    a handler and a function value change it by another name
+ok    an entity a `var` holds, alone, in a list and in a struct
+16 tests: 16 passed, 0 failed
