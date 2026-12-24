@@ -16,8 +16,13 @@ client {
     shows.push(|noise: Noise| {
         let me = screen.own()?.id
 
-        match noise {
-            Hit(of, by, _, _) => {
+        let clash = match noise {
+            Fight(clash) => clash
+            _ => return
+        }
+
+        match clash {
+            Hits(of, by, _, _) => {
                 throw(of, by)
 
                 if of == me {
@@ -26,13 +31,13 @@ client {
 
                 show(CUT, chest_of(of) ?? return, who: of, shake: if of == me { 1.6 } else if by == me { 0.5 } else { 0 })
             }
-            Block(of, by) => {
+            Blocks(of, by) => {
                 show(BLOCKED, sword_of(by) ?? return, shake: if of == me or by == me { 0.9 } else { 0 })
             }
-            Parry(of, _) => {
+            Parries(of, _) => {
                 show(PARRIED, shield_of(of) ?? return, shake: if of == me { 0.8 } else { 0 })
             }
-            Clank(_, at) => {
+            Clanks(_, at) => {
                 show(CLANKED, at)
             }
             _ => {}

@@ -61,16 +61,16 @@ test("programs take the seats that are left, and make room for players") {
 
     -- Where she points, the program drives.
     let (_, car) = numbered(number)!
-    let from = car.at.X
+    let from = car.motion.at.X
     try_point(ana, Vector3(from + 40, 0, 0))
     await task.wait(12)
     let (_, car) = numbered(number)!
-    print("from {from} to {car.at.X}")
-    expect(math.abs(car.at.X - from - 40) < 8)
+    print("from {from} to {car.motion.at.X}")
+    expect(math.abs(car.motion.at.X - from - 40) < 8)
 
     -- With nobody to drive, it stands.
     try_door(ana)
     await task.wait(5)
     let (_, car) = numbered(number)!
-    expect(car.speed.Magnitude < 0.1)
+    expect(car.motion.speed.Magnitude < 0.1)
 }

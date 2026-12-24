@@ -151,7 +151,7 @@ Give `view` what the keys say, as `Pan.move.GetState()`, and call `above.run()` 
 - **Your own ground.** Walls are Roblox's parts that collide and aren't seen through; characters never are. `except: [folder]` leaves out more. A game with its own ground gives `free: |from, to| ...`, how much of the way is free, from 0 to 1.
 - **A shake** goes on top: `views.draw(dt, shake: shaken())`, with [`rivet.effect`](hits.md).
 - **Roblox's camera** is off from the first frame that a rule wants. When no rule wants one, the last picture stays.
-- **Pillars and trees** that stand between the camera and the player turn see-through: give those parts a tag, and name it, `Views(rules: [...], clears: "Pillar")`.
+- **Pillars, trees and lamps** turn see-through while they stand between the camera and the player, or right before the camera: give those parts a tag, and name it, `Views(rules: [...], clears: "Pillar")`.
 - **With a wall at the shoulder** there is no room beside the head, so the camera looks over it instead.
 - **Bodies in the way.** `in_the_way(at, eye, of)` says how much of a body to see through, from 0 to 1: one right before the camera, or one between it and the player. Set it as each part's `LocalTransparencyModifier`, the player's own body among them:
 

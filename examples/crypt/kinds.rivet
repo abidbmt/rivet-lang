@@ -1,174 +1,114 @@
+use rivet.melee.{Paces}
+use rivet.moves.{Kit, Move, Way}
 use numbers.{METRE}
+use rivet.turns.{Habits}
 
 -- Who fights here. A new kind of fighter is one entry of `KINDS`.
 
--- Where a blade points, in degrees: to the left of straight ahead, and up.
-pub struct Way {
-    left: number
-    up: number
-}
-
--- It winds up to `from`, is live on its way to `to`, and recovers.
-pub struct Blow {
-    -- As in "the Brute's sweep".
-    name: string
-    wind: number
-    live: number
-    recover: number
-    from: Way
-    to: Way
-    damage: number
-
-    -- How far it carries whoever strikes.
-    step: number
-
-    -- What it takes from a shield, and whether it beats one aside whole.
-    force: number
-    breaks: bool = false
-
-    -- How long who is struck stands staggered.
-    stagger: number
-
-    -- The blow that another press links to this one, 0 for none, and the one that this one follows.
-    next: int = 0
-    after: int = 0
-}
-
 pub struct Kind {
     name: string
-    health: number
-    walk: number
-    run: number
+    paces: Paces
 
-    -- Seen from above a body is a circle this wide from its middle.
-    round: number
-    high: number
-    arm: number
-    blade: number
-
-    -- How much its shield takes before it is beaten aside, 0 without one.
-    shield: number = 0
-
-    -- A blow of less force than `poise` doesn't stagger it, and a light one only so many times in a row:
-    -- then it strikes back through whatever comes.
-    poise: number = 0
-    patience: int = 99
-
-    -- How much of its health comes back in a second once nobody hurts it, and of its shield's strength.
-    mends: number = 0
-    gains: number = 0
-
-    -- A shield raised no longer ago than this parries.
-    parry: number = 0
-
-    -- What the enemies of this kind do: how often, of one, they hold their shield up while they wait and choose
-    -- the heavy blow, how many light ones they link at most, and how much of a player one of them takes up.
-    guards: number = 0
-    heavies: number = 0
-    row: int = 1
-    weight: int = 1
+    -- What they do when the game plays them.
+    habits: Habits = Habits()
 
     -- Whether something falls to each player when it does.
     gives: bool = false
 
     -- Its letter on the map, where one stands at its post.
     mark: string = ""
-    blows: [Blow]
 
-    -- Which of the blows the heavy one is.
-    heavy: int
-    grey: int
+    -- Their coat: blue for the players' side, rust for the others. A wall is grey, and tan by a torch.
+    coat: Color3
+    kit: Kit
 }
 
 pub let KINDS = [
     Kind(
         name: "Friend",
-        health: 100,
-        walk: 2.9 * METRE,
-        run: 5.2 * METRE,
-        round: 0.3 * METRE,
-        high: 1.8 * METRE,
-        arm: 0.5 * METRE,
-        blade: 1 * METRE,
-        shield: 100,
-        mends: 6,
-        gains: 45,
-        parry: 0.2,
-        grey: 190,
-        heavy: 4,
-        blows: [
-            Blow(name: "cut", wind: 0.24, live: 0.14, recover: 0.34, from: Way(left: -115, up: 15), to: Way(left: 95, up: -5), damage: 20, step: 0.5 * METRE, force: 25, stagger: 0.45, next: 2),
-            Blow(name: "back cut", wind: 0.2, live: 0.14, recover: 0.36, from: Way(left: 115, up: 5), to: Way(left: -95, up: 0), damage: 22, step: 0.5 * METRE, force: 25, stagger: 0.45, next: 3, after: 1),
-            Blow(name: "downward cut", wind: 0.3, live: 0.16, recover: 0.5, from: Way(left: -70, up: 80), to: Way(left: 55, up: -35), damage: 34, step: 0.8 * METRE, force: 40, stagger: 0.7, after: 2),
-            Blow(name: "heavy blow", wind: 0.55, live: 0.15, recover: 0.6, from: Way(left: 0, up: 135), to: Way(left: 0, up: -40), damage: 55, step: 0.9 * METRE, force: 60, breaks: true, stagger: 0.9),
-        ],
+        paces: Paces(walk: 2.9 * METRE, run: 5.2 * METRE),
+        habits: Habits(reads: 0.7, links: 3, rests: 1.1, rests_more: 1.6),
+        coat: Color3.fromRGB(70, 140, 240),
+        kit: Kit(
+            health: 100,
+            round: 0.3 * METRE,
+            high: 1.8 * METRE,
+            arm: 0.5 * METRE,
+            blade: 1 * METRE,
+            shield: 100,
+            mends: 6,
+            gains: 45,
+            parry: 0.2,
+            row: [
+                Move(name: "cut", winds: 0.24, cuts: 0.14, recovers: 0.34, from: Way(left: -115, up: 15), to: Way(left: 95, up: -5), harm: 20, carries: 0.5 * METRE, force: 25, staggers: 0.45),
+                Move(name: "back cut", winds: 0.2, cuts: 0.14, recovers: 0.36, from: Way(left: 115, up: 5), to: Way(left: -95, up: 0), harm: 22, carries: 0.5 * METRE, force: 25, staggers: 0.45),
+                Move(name: "downward cut", winds: 0.3, cuts: 0.16, recovers: 0.5, from: Way(left: -70, up: 80), to: Way(left: 55, up: -35), harm: 34, carries: 0.8 * METRE, force: 40, staggers: 0.7),
+            ],
+            heavy: [Move(name: "heavy blow", winds: 0.55, cuts: 0.15, recovers: 0.6, from: Way(left: 0, up: 135), to: Way(left: 0, up: -40), harm: 55, carries: 0.9 * METRE, force: 60, breaks: true, staggers: 0.9)],
+        ),
     ),
     Kind(
         name: "Skeleton",
         mark: "k",
-        health: 60,
-        walk: 2 * METRE,
-        run: 4 * METRE,
-        round: 0.28 * METRE,
-        high: 1.75 * METRE,
-        arm: 0.5 * METRE,
-        blade: 0.95 * METRE,
-        patience: 2,
-        heavies: 0.25,
-        row: 2,
-        grey: 165,
-        heavy: 3,
-        blows: [
-            Blow(name: "cut", wind: 0.62, live: 0.16, recover: 0.6, from: Way(left: -120, up: 20), to: Way(left: 90, up: -5), damage: 16, step: 0.7 * METRE, force: 25, stagger: 0.4, next: 2),
-            Blow(name: "back cut", wind: 0.56, live: 0.16, recover: 0.75, from: Way(left: 120, up: 10), to: Way(left: -90, up: 0), damage: 16, step: 0.7 * METRE, force: 25, stagger: 0.4, after: 1),
-            Blow(name: "heavy blow", wind: 0.9, live: 0.16, recover: 0.95, from: Way(left: -20, up: 130), to: Way(left: 10, up: -40), damage: 28, step: 1 * METRE, force: 45, stagger: 0.6),
-        ],
+        paces: Paces(walk: 2 * METRE, run: 4 * METRE),
+        habits: Habits(heavies: 0.25, links: 2),
+        coat: Color3.fromRGB(225, 135, 50),
+        kit: Kit(
+            health: 60,
+            round: 0.28 * METRE,
+            high: 1.75 * METRE,
+            arm: 0.5 * METRE,
+            blade: 0.95 * METRE,
+            patience: 2,
+            row: [
+                Move(name: "cut", winds: 0.62, cuts: 0.16, recovers: 0.6, from: Way(left: -120, up: 20), to: Way(left: 90, up: -5), harm: 16, carries: 0.7 * METRE, force: 25, staggers: 0.4),
+                Move(name: "back cut", winds: 0.56, cuts: 0.16, recovers: 0.75, from: Way(left: 120, up: 10), to: Way(left: -90, up: 0), harm: 16, carries: 0.7 * METRE, force: 25, staggers: 0.4),
+            ],
+            heavy: [Move(name: "heavy blow", winds: 0.9, cuts: 0.16, recovers: 0.95, from: Way(left: -20, up: 130), to: Way(left: 10, up: -40), harm: 28, carries: 1 * METRE, force: 45, staggers: 0.6)],
+        ),
     ),
     Kind(
         name: "Shield-bearer",
         mark: "h",
-        health: 100,
-        walk: 1.8 * METRE,
-        run: 3.4 * METRE,
-        round: 0.32 * METRE,
-        high: 1.85 * METRE,
-        arm: 0.5 * METRE,
-        blade: 1 * METRE,
-        shield: 80,
-        gains: 45,
-        patience: 2,
-        guards: 0.8,
-        heavies: 0.3,
-        row: 3,
-        grey: 110,
-        heavy: 4,
-        blows: [
-            Blow(name: "cut", wind: 0.65, live: 0.16, recover: 0.6, from: Way(left: -120, up: 20), to: Way(left: 90, up: -5), damage: 18, step: 0.7 * METRE, force: 30, stagger: 0.4, next: 2),
-            Blow(name: "back cut", wind: 0.56, live: 0.16, recover: 0.65, from: Way(left: 120, up: 10), to: Way(left: -90, up: 0), damage: 18, step: 0.7 * METRE, force: 30, stagger: 0.4, next: 3, after: 1),
-            Blow(name: "downward cut", wind: 0.8, live: 0.17, recover: 0.85, from: Way(left: -65, up: 85), to: Way(left: 55, up: -35), damage: 26, step: 1 * METRE, force: 45, stagger: 0.6, after: 2),
-            Blow(name: "heavy blow", wind: 1, live: 0.17, recover: 1, from: Way(left: 0, up: 140), to: Way(left: 0, up: -40), damage: 38, step: 1.2 * METRE, force: 70, breaks: true, stagger: 0.8),
-        ],
+        paces: Paces(walk: 1.8 * METRE, run: 3.4 * METRE),
+        habits: Habits(guards: 0.8, heavies: 0.3, links: 3),
+        coat: Color3.fromRGB(190, 75, 40),
+        kit: Kit(
+            health: 100,
+            round: 0.32 * METRE,
+            high: 1.85 * METRE,
+            arm: 0.5 * METRE,
+            blade: 1 * METRE,
+            shield: 80,
+            gains: 45,
+            patience: 2,
+            row: [
+                Move(name: "cut", winds: 0.65, cuts: 0.16, recovers: 0.6, from: Way(left: -120, up: 20), to: Way(left: 90, up: -5), harm: 18, carries: 0.7 * METRE, force: 30, staggers: 0.4),
+                Move(name: "back cut", winds: 0.56, cuts: 0.16, recovers: 0.65, from: Way(left: 120, up: 10), to: Way(left: -90, up: 0), harm: 18, carries: 0.7 * METRE, force: 30, staggers: 0.4),
+                Move(name: "downward cut", winds: 0.8, cuts: 0.17, recovers: 0.85, from: Way(left: -65, up: 85), to: Way(left: 55, up: -35), harm: 26, carries: 1 * METRE, force: 45, staggers: 0.6),
+            ],
+            heavy: [Move(name: "heavy blow", winds: 1, cuts: 0.17, recovers: 1, from: Way(left: 0, up: 140), to: Way(left: 0, up: -40), harm: 38, carries: 1.2 * METRE, force: 70, breaks: true, staggers: 0.8)],
+        ),
     ),
     Kind(
         name: "Brute",
         mark: "b",
-        health: 240,
-        walk: 1.7 * METRE,
-        run: 3 * METRE,
-        round: 0.5 * METRE,
-        high: 2.6 * METRE,
-        arm: 0.75 * METRE,
-        blade: 1.5 * METRE,
-        poise: 50,
-        heavies: 0.5,
-        weight: 2,
+        paces: Paces(walk: 1.7 * METRE, run: 3 * METRE),
         gives: true,
-        grey: 80,
-        heavy: 2,
-        blows: [
-            Blow(name: "sweep", wind: 0.95, live: 0.22, recover: 1.1, from: Way(left: -125, up: 0), to: Way(left: 100, up: -25), damage: 34, step: 1 * METRE, force: 70, stagger: 0.7),
-            Blow(name: "heavy blow", wind: 1.35, live: 0.18, recover: 1.5, from: Way(left: 0, up: 140), to: Way(left: 0, up: -48), damage: 60, step: 1.3 * METRE, force: 100, breaks: true, stagger: 1),
-        ],
+        habits: Habits(heavies: 0.5, weight: 2),
+        coat: Color3.fromRGB(130, 20, 40),
+        kit: Kit(
+            health: 240,
+            round: 0.5 * METRE,
+            high: 2.6 * METRE,
+            arm: 0.75 * METRE,
+            blade: 1.5 * METRE,
+            poise: 50,
+            row: [
+                Move(name: "sweep", winds: 0.95, cuts: 0.22, recovers: 1.1, from: Way(left: -125, up: 0), to: Way(left: 100, up: -25), harm: 34, carries: 1 * METRE, force: 70, staggers: 0.7),
+            ],
+            heavy: [Move(name: "heavy blow", winds: 1.35, cuts: 0.18, recovers: 1.5, from: Way(left: 0, up: 140), to: Way(left: 0, up: -48), harm: 60, carries: 1.3 * METRE, force: 100, breaks: true, staggers: 1)],
+        ),
     ),
 ]
 

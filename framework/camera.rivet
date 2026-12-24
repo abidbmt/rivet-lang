@@ -58,6 +58,9 @@ let SOON = [0.1, 0.2, 0.3]
 
 let QUICK = 18
 
+-- Over the head it goes up at most so much of how far behind it is: so the head stays in the picture.
+let LOOKS_DOWN = 0.5
+
 type Free = fn(Vector3, Vector3) -> number
 
 -- How far out the camera is, held in by walls.
@@ -200,9 +203,9 @@ pub fn level(frame: CFrame) -> CFrame {
 }
 
 -- How much a body should be seen through, from 0 to 1: wholly right before the camera's `eye`, and mostly between it and
--- `of`, the player's own head. `at` is the middle of the body.
-pub fn in_the_way(at: Vector3, eye: Vector3, of: Vector3) -> number {
-    let near = math.clamp((7 - (at - eye).Magnitude) / 3.5, 0, 1)
+-- `of`, the player's own head. `at` is the middle of the body, and `wide` half its width in studs, arms and all.
+pub fn in_the_way(at: Vector3, eye: Vector3, of: Vector3, wide: number = 2) -> number {
+    let near = math.clamp((5 + wide - (at - eye).Magnitude) / 3.5, 0, 1)
     let way = of - eye
     let along = (at - eye).Dot(way.Unit)
 
@@ -211,7 +214,7 @@ pub fn in_the_way(at: Vector3, eye: Vector3, of: Vector3) -> number {
     }
 
     let off = (at - eye - way.Unit * along).Magnitude
-    math.max(near, math.clamp((4 - off) / 2, 0, 1) * 0.75)
+    math.max(near, math.clamp((2 + wide - off) / 2, 0, 1) * 0.75)
 }
 
 fn narrow(wide: number) -> number {
@@ -223,7 +226,9 @@ params.IgnoreWater = true
 params.RespectCanCollide = true
 
 let posts = RaycastParams.new()
+let close = OverlapParams.new()
 let CLEAR = 0.8
+let NEAR = 4             -- studs
 
 -- How much of a way is free of Roblox's parts. What one sees through is no wall.
 fn free_of_parts(from: Vector3, to: Vector3) -> number {
@@ -255,7 +260,8 @@ pub struct Views {
     -- With Roblox's rays: what never stands in the way. Characters never do.
     except: [Instance] = []
 
-    -- The tag of what turns see-through while it stands between the camera and the player: pillars, trees.
+    -- The tag of what turns see-through while it stands between the camera and the player, or right before the camera:
+    -- pillars, trees, lamps.
     clears: string = ""
 
     -- The eye that has the picture now, without any glide or shake: for all that is aimed.
@@ -279,9 +285,6 @@ pub struct Views {
     comes: number = 0
     before: string = ""
     was_inside: bool = false
-
-    -- How fast the picture moves.
-    goes: Vector3 = Vector3.zero
 
     view: View? = nil
     side: Arm = Arm(spread: 2)
@@ -338,12 +341,18 @@ pub struct Views {
         if self.reads <= 0 {
             self.reads = 1
             posts.IncludeInstances = CollectionService.GetTagged(self.clears)
+            close.IncludeInstances = posts.IncludeInstances
         }
 
         let view = self.view ?? return
         let side = self.at.RightVector * 1.3
         let body: [Vector3] = if view.back > 0 { [Vector3.zero, side, -side, Vector3(0, -3.5, 0)] } else { [] }
         let before: Set[BasePart] = Set([])
+
+        -- A lamp right before the camera covers the picture, wherever the player is.
+        for part in workspace.GetPartBoundsInRadius(eye, NEAR, close) {
+            before.add(part)
+        }
 
         for part in body {
             let way = view.from + part - eye
@@ -362,7 +371,7 @@ pub struct Views {
 
         for (part, clear) in self.cleared {
             let to = if before.has(part) { CLEAR } else { 0 }
-            let next = to + (clear - to) * math.exp(-10 * dt)
+            let next = math.lerp(to, clear, math.exp(-10 * dt))
             let done = to == 0 and next < 0.01
             part.LocalTransparencyModifier = if done { 0 } else { next }
 
@@ -422,19 +431,12 @@ pub struct Views {
         }
 
         self.clear(dt)
-        let was = self.shown
 
         if self.darkens {
-            -- Until it is dark the picture goes on as it went, or a car drives out from around it.
-            self.shown = (was ?? self.at) + self.goes * dt
             return
         }
 
         self.glide(view, dt)
-
-        if not other and dt > 0 {
-            self.goes = ((self.shown ?? self.at).Position - (was ?? self.at).Position) / dt
-        }
     }
 
     -- Where the camera of a view stands now.
@@ -463,7 +465,7 @@ pub struct Views {
         let aside = math.abs(view.aside)
         let room = if aside == 0 { 0 } else { self.side.reach(free, from, right, way.UpVector, aside, dt) }
         let beside = from + right * room
-        let head = beside + Vector3(0, self.rise(free, beside, way.LookVector * -was, aside, aside - room, dt), 0)
+        let head = beside + Vector3(0, self.rise(free, beside, way.LookVector * -was, aside, math.min(aside - room, was * LOOKS_DOWN), dt), 0)
         self.from = beside
         self.out = if view.back == 0 { 0 } else { self.arm.reach(free, head, -way.LookVector, way.UpVector, view.back, dt) }
         way + head - way.LookVector * self.out
@@ -529,7 +531,13 @@ pub struct Views {
         self.place = shown.Position - self.at.Position
         let far = self.place.Magnitude
 
-        if far > HIDES or shut and far > STEP or not view.through and self.free_way(view.from, shown.Position) < 0.999 {
+        -- At once, and a moment longer: in a car something always hangs right before the eye.
+        if shut and far > STEP {
+            self.dark = 1.25
+            return
+        }
+
+        if far > HIDES or not view.through and self.free_way(view.from, shown.Position) < 0.999 {
             self.darkens = true
             return
         }
@@ -586,7 +594,7 @@ pub struct Views {
     fn show_dark(self) {
         let shade = self.shade ?? make_shade() ?? return
         self.shade = shade
-        shade.BackgroundTransparency = 1 - self.dark
+        shade.BackgroundTransparency = math.max(1 - self.dark, 0)
     }
 
     -- For whoever builds the game, in Studio alone: shows which rule has the picture, what it asks for and what it gets.

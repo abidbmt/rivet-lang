@@ -58,7 +58,7 @@ An evening can also be played in fast time ([fast.rivet](fast.rivet)): the same 
 
 ## A whole evening
 
-The clock on the wall says 19:00 when it begins and 20:30 when it ends. It ends sooner when all five places are ours, or when the camp is lost. Everybody hears of the last five minutes, and then sees how it went, how many died, and each person they were.
+The clock on the wall says 19:00 when it begins and 20:30 when it ends. The sun is down by twenty to eight, and at the end it is night: one sees 450 metres at first and some 80 at last, players and programs alike. An enemy the dark hides isn't told to a player's machine, but his shot is heard and its flash seen. It ends sooner when all five places are ours, or when the camp is lost. Everybody hears of the last five minutes, and then sees how it went, how many died, and each person they were.
 
 - **A leader calls out** what he does and what he sees, and only his own squad hears it, within 60 metres.
 - **Pouches fill** at the camp, behind the truck and at every place that is held, a magazine every three seconds, while there is nobody to shoot at.
@@ -79,6 +79,12 @@ A hundred evenings, each played by programs alone, in fast time:
 
 A rifleman's ninety minutes, on average: 55 fighting, 22 waiting, 9 walking, 1 riding, 1 helping or limping, 2 lying wounded, and a few seconds of black screen. The doctor waits all evening, so no player is given that seat. [tally.rivet](tally.rivet) keeps these counts.
 
+## Sandbags
+
+**B** begins a row where you stand: twelve seconds, 1.8 metres wide and one high. Whoever steps away or is hit has filled nothing. It stops bullets, programs take cover behind it, and a squad of programs that sees no enemy for a minute digs in too, six rows where it stops.
+
+The rows lie there again the next evening. They are kept with [rivet.worlds](../../docs/guides/worlds.md), at most 80 in each square of 200 metres.
+
 ## Files
 
 | File | What it holds |
@@ -97,6 +103,8 @@ A rifleman's ninety minutes, on average: 55 fighting, 22 waiting, 9 walking, 1 r
 | [lived.rivet](lived.rivet) | What stays of a life when lines are lost, the store fails and servers end, as tests |
 | [north.rivet](north.rivet) | The other side: where it is, when it gives up, and when it comes again |
 | [eyes.rivet](eyes.rivet), [fighters.rivet](fighters.rivet), [aimers.rivet](aimers.rivet) | What a program sees, where it takes cover, and what its hands do with the gun |
+| [weather.rivet](weather.rivet) | The hour, the haze and how far one sees by them, from [rivet.sky](../../framework/sky.rivet) |
+| [bags.rivet](bags.rivet) | Sandbags, which stay from one evening to the next |
 | [voice.rivet](voice.rivet) | Whose voice is heard where, and the radio |
 | [over.rivet](over.rivet), [tally.rivet](tally.rivet) | How an evening ends, and what it was for each who played it |
 | [fast.rivet](fast.rivet) | An evening without bodies, a second a step |
@@ -104,7 +112,7 @@ A rifleman's ninety minutes, on average: 55 fighting, 22 waiting, 9 walking, 1 r
 | [valley.rivet](valley.rivet), [farm.rivet](farm.rivet), [field.rivet](field.rivet) | The camp and five places, and the list of boxes they are |
 | [ways.rivet](ways.rivet) | Where a man can stand, walk and hide, and the way from anywhere to anywhere |
 | [map.rivet](map.rivet) | The map in a player's hands |
-| [played.rivet](played.rivet), [cared.rivet](cared.rivet), [fights.rivet](fights.rivet) | The tests |
+| [played.rivet](played.rivet), [cared.rivet](cared.rivet), [fights.rivet](fights.rivet), [dug.rivet](dug.rivet) | The tests |
 
 A soldier who walks, holds a rifle and fires is the library's, the same as the farm's: `rivet.walk`, `rivet.rifle`, `rivet.bullet`, `rivet.boxes` and `rivet.hands`. [soldier.rivet](soldier.rivet) and [arena.rivet](arena.rivet) say what one is here, and [numbers.rivet](numbers.rivet) how it feels. [The guide](../../docs/guides/soldier.md) makes one from nothing.
 

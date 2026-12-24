@@ -69,7 +69,7 @@ python3 ../tools/land.py 217          # merge pull request 217 once its checks p
 
 Work on your thread's branch, with the tests your change touches passing. Push, open a pull request, subscribe to it, and merge it yourself: `python3 tools/land.py <number>` waits for its checks, under three minutes, and merges. A pull request that changes how Rivet looks says so first, with the code before and after. After it lands, update the state file.
 
-**Main is checked after each merge.** `land.py` waits for main's own checks on your merge. When they fail, fix forward at once with a pull request merged the same way: main is red for every thread until then.
+**Main is checked at its newest merge,** and at the first of each ten minutes. `land.py` waits for main's own checks on your merge, or says that a newer one's speak for it. When they fail for you, see to it at once, also when another's merge did it: main is red for every thread until then. Fix forward with a pull request merged the same way.
 
 **The owner's page is published by the thread whose merge changed it.** After a merge that touches docs/, language.md, site/ or a small game, run `python3 site/page.py`. When it says the page is behind, build and publish it as [site/README.md](site/README.md) says, once main's checks pass.
 

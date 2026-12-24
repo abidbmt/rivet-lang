@@ -1,5 +1,6 @@
 use arena.{screen}
-use fighter.{eased, turned}
+use rivet.spring.{eased}
+use rivet.moves.{turn_from}
 use keys.{Keys}
 use map.{struck}
 use numbers.{METRE}
@@ -25,15 +26,15 @@ client fn shoulder(dt: number) -> View? {
 
     if plays() {
         -- In a film the camera comes round after the hands.
-        gaze.yaw += turned(gaze.yaw, screen.hands.yaw) * math.min(dt * 5, 1)
+        gaze.yaw += turn_from(gaze.yaw, screen.hands.fight.yaw) * math.min(dt * 5, 1)
     }
 
-    let fallen = if man.near.doing == .Fallen { eased(man.near.since.age() / 0.6) } else { 0 }
+    let fallen = if not man.near.fight.up() { eased(man.near.fight.since.age() / 0.6) } else { 0 }
     let over = Vector3(0, 1.9 - 1.1 * fallen, 0) * METRE
     View(from: at.Position + over, way: gaze.frame(), aside: 0.75 * METRE, back: 3.4 * METRE, wide: 72, of: man.id)
 }
 
-client let views = Views(rules: [("shoulder", shoulder)], free: struck, clears: "Pillar")
+client let views = Views(rules: [("shoulder", shoulder)], free: struck, clears: "SeeThrough")
 
 pub client fn draw_view(dt: number) {
     views.draw(dt, shake: shaken())
@@ -47,8 +48,8 @@ client {
         if plays() {
             played()
         } else {
-            screen.hands.there = true
-            screen.hands.yaw = gaze.yaw
+            screen.hands.fight.there = true
+            screen.hands.fight.yaw = gaze.yaw
         }
     }
 }

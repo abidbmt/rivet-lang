@@ -245,6 +245,7 @@ struct Game {
     fires: [int] = [0, 0, 0]
     entered: [int] = [0, 0, 0]
     backs: [int] = [0, 0, 0]
+    pushed: [bool] = [false, false, false]
     wrong: string? = nil
 
     -- What is given to others in its next step, and what ever was.
@@ -727,8 +728,13 @@ fn look(game: Game, seat: Sitter) {
     }
 
     for one in game.world.server.at.things() {
-        if screen.at.thing(one.id) == nil and is_near(game, seat, one.id) {
-            game.fault("a thing isn't there: {one.id} for player {who}")
+        if screen.at.thing(one.id) == nil {
+            if is_near(game, seat, one.id) {
+                game.fault("a thing isn't there: {one.id} for player {who}")
+            }
+
+            -- What pushes a car that her screen runs, from past `reach`, it can't know: it is put right.
+            game.pushed[who] = game.pushed[who] or screen.things().find(|car| (car.near.at.Position - one.near.at.Position).Magnitude < 8) != nil
         }
     }
 }
@@ -990,7 +996,7 @@ fn judge(game: Game) {
 
         if game.checked[who] == 0 {
             game.fault("nothing to look at: shown {math.floor(screen.shown)}, the server {server.at.tick}, player {who}")
-        } else if more > 6 {
+        } else if more > 6 and not game.pushed[who] {
             game.fault("goes back in the calm: {more} times, player {who}")
         }
 

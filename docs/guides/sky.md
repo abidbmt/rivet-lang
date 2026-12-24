@@ -80,7 +80,7 @@ fn notices(guard: Vector3, thief: Vector3) -> number {
 
 The picture fades by the same rule. Where `shows` says no, a thing has the colour of the fog on the screen, so nobody can tell it from the air behind it. That holds at the lowest graphics level too: turning the graphics down doesn't show anyone more.
 
-It holds by night as well. Under stars one makes out a person at some 70 metres, under a full moon at 250, and the dark takes what is farther.
+It holds by night as well. Under stars one makes out a person at some 30 metres, under a full moon at 120, and the dark takes what is farther.
 
 A cheat can take the fog off a screen. So tell a player only of whom they can see. With [`rivet.act`](at-once.md) that is one line of the rules, before [the hill is asked](seeing.md):
 
@@ -100,7 +100,7 @@ fn sees(player: Player, from: Vector3, other: Thing[Scout, Nothing, Nothing, Not
 }
 ```
 
-Whoever isn't told of somebody doesn't hear them through `rivet.act` either. A shot from the fog has to be told on purpose, with a remote of its own.
+Whoever isn't told of somebody doesn't hear them through `rivet.act` either. A shot from the fog has to be told on purpose, with a remote of its own. For its flash there is `flash_far(from)` of `rivet.daylight`, which draws it where the fog on the screen would swallow it. [The first evening](../../examples/evening/README.md) does both.
 
 ## 4. Who hears whom
 

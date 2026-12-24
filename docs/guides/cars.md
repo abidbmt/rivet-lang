@@ -105,9 +105,9 @@ type Now = Step[CarMotion, Nothing, Nothing, Pedals, Nothing]
 fn step(car: Car, at: Now, land: Land) {
     let others = at.things()
         .filter(|other| other.id != car.id and ((at.place(other) ?? CFrame()).Position - car.near.at.Position).Magnitude < 30)
-        .map(|other| seen_as(JEEP, at.near(other)))
+        .map(|other| seen_as(JEEP, at.near(other), at.tick))
 
-    drive(car.near, JEEP, car.hands, land, others)
+    drive(car.near, JEEP, car.hands, land, others, at.tick)
 }
 
 fn rules(land: Land) -> Rules[CarMotion, Nothing, Nothing, Pedals, Nothing] {
@@ -161,6 +161,8 @@ on Players.entered |player, stay| {
     }
 }
 ```
+
+Two cars that meet share the blow by their weights. `at.tick` says which step it is, so both go by the same moment, whichever steps first.
 
 `Land.of([])` knows Roblox's terrain. Each folder tagged `Ground` is added on both sides, on a player's machine once it has come. Players have no character here, so each gets a `ReplicationFocus`: Roblox sends them what is near their car.
 
