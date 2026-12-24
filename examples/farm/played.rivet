@@ -96,7 +96,16 @@ test("a walk is the same on the server and on the player's screen") {
     await task.wait(3)
     ask(ana)
     await task.wait(0.5)
+
+    -- `rivet test` runs a player's side for Ana. The compiler's own checks run a game's tests with none, and
+    -- the next test walks the same way there, with both ends beside each other.
+    if told["Ana"] == nil {
+        print("no player's side runs here")
+        return
+    }
+
     let before = told["Ana"]!.backs
+
     play(ana, wander())
     await task.wait(26.5)
     ask(ana)
@@ -134,7 +143,7 @@ fn path(player: Player, frames: int) -> [Vector3] {
         }
     }
 
-    while places.len() < 1500 {
+    while places.len() < 1560 {
         time += 1 / frames
 
         while server.at.tick < math.floor(time * RATE + 1e-6) {
@@ -146,6 +155,13 @@ fn path(player: Player, frames: int) -> [Vector3] {
         }
 
         screen.frame(1 / frames)
+    }
+
+    -- He stands still by now, and the screen has him where the server does.
+    let apart = (feet_of(screen.own()!.near) - feet_of(man.near)).Magnitude
+
+    if apart > 0.03 {
+        error("the player's screen has him {apart} studs from where the server does")
     }
 
     places
