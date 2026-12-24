@@ -915,7 +915,9 @@ client fn draw_scene(now: Showing, dt: number) {
         }
     }
 
-    if now.time >= now.fired and now.eyes != .Above and draw_ghost(other, now.time, others) {
+    let turned = now.time >= now.fired and now.eyes != .Above
+
+    if draw_ghost(other, now.time, if turned { others } else { nil }) {
         hint = "Blue: where the server had them"
     }
 

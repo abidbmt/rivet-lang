@@ -5,8 +5,9 @@ use clips.{IDLE, RAISE, RELOAD, RELOAD_EMPTY}
 use field.{Stuff, my_field}
 use gun.{by_feel}
 use hold.{LENS, MUZZLE}
+use known.{heard_as}
 use measure.{answered, struck}
-use numbers.{METRE, numbers}
+use numbers.{METRE}
 use others.{gun_of, stance_of}
 use rounds.{Hit, Met, Round, flies, flies_on}
 use sounds.{load_sounds, one_of, play}
@@ -417,15 +418,12 @@ client fn hear_steps() {
         }
 
         paces[man.id] = gone
-        let speed = near.velocity.Magnitude / METRE
-        let loud = math.clamp(speed / numbers.walking.run_speed, 0.1, 1) * if near.crouch > 0.5 { 0.4 } else { 1 }
+        let (carries, loud) = heard_as(near)
 
         if mine {
             play(one_of("step", 4), 0.5 * loud)
             continue
         }
-
-        let carries = 8 + 42 * loud
 
         if (man.near.at - shown.at).Magnitude < carries * METRE {
             play(one_of("step", 4), 1.6 * loud, at: man.near.at, carries: carries)

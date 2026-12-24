@@ -27,7 +27,7 @@ let OVER = TALL + Vector3(0, 0.6 * METRE, 0)
 pub fn heard_as(near: Near) -> (number, number) {
     let speed = near.velocity.Magnitude / METRE
     let loud = math.clamp(speed / numbers.walking.run_speed, 0.1, 1) * if near.crouch > 0.5 { 0.4 } else { 1 }
-    (if speed > 0.1 { 8 + 42 * loud } else { 0 }, loud)
+    (8 + 42 * loud, loud)
 }
 
 -- Where somebody may be by then: about this place, and so far to each side, in studs. From standing they get a
@@ -90,7 +90,7 @@ pub fn knows_of(me: Soldier, other: Soldier, tick: int) -> bool {
     let (carries, _) = heard_as(other.near)
     let far = (other.near.at - me.near.at).Magnitude / METRE
 
-    if far < math.max(carries, 6) or may_see(me, other, tick) {
+    if far < carries or may_see(me, other, tick) {
         kept.knew[other.id] = tick
         return true
     }
