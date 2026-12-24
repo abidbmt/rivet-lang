@@ -1,0 +1,64 @@
+sent-errors.rivet:10:5: error[remote]: `@sent` says how fine a field is sent, or that it never is
+  10 |     @sent
+     |     ^^^^^
+    help: `@sent(nearest: 1 / 256)`, `@sent(nearest: 1 / 256, turn: 1 / 1000)` for a CFrame, or `@sent(never)`
+sent-errors.rivet:13:5: error[remote]: `@sent` says how fine a field is sent, or that it never is
+  13 |     @sent(within: 1 / 256)
+     |     ^^^^^^^^^^^^^^^^^^^^^^
+    help: `@sent(nearest: 1 / 256)`, `@sent(nearest: 1 / 256, turn: 1 / 1000)` for a CFrame, or `@sent(never)`
+sent-errors.rivet:16:5: error[remote]: `@sent` says how fine a field is sent, or that it never is
+  16 |     @sent(1 / 256)
+     |     ^^^^^^^^^^^^^^
+    help: `@sent(nearest: 1 / 256)`, `@sent(nearest: 1 / 256, turn: 1 / 1000)` for a CFrame, or `@sent(never)`
+sent-errors.rivet:19:20: error[remote]: how fine a field is sent is a number written out
+  19 |     @sent(nearest: changes)
+     |                    ^^^^^^^
+    help: `@sent(nearest: 1 / 256)`, or `@sent(nearest: FINE)` below `let FINE = 1 / 256`
+sent-errors.rivet:22:20: error[remote]: how fine a field is sent is above 0: from a billionth to a billion
+  22 |     @sent(nearest: 0)
+     |                    ^
+sent-errors.rivet:25:5: error[remote]: `@sent(nearest: ...)` rounds a number, a Vector3, a Vector2 or a CFrame, and `f` is int
+  25 |     @sent(nearest: FINE)
+     |     ^^^^^^^^^^^^^^^^^^^^
+    help: an int is sent whole, in the fewest bytes that hold it: leave `@sent` out
+sent-errors.rivet:28:5: error[remote]: `@sent(nearest: ...)` rounds a number, a Vector3, a Vector2 or a CFrame, and `g` is Spot
+  28 |     @sent(nearest: FINE)
+     |     ^^^^^^^^^^^^^^^^^^^^
+    help: `@sent` goes before the fields that hold the numbers, where they are declared
+sent-errors.rivet:31:5: error[remote]: `@sent(nearest: ...)` rounds a number, a Vector3, a Vector2 or a CFrame, and `h` is string
+  31 |     @sent(nearest: FINE)
+     |     ^^^^^^^^^^^^^^^^^^^^
+    help: without `@sent` it is sent as it is
+sent-errors.rivet:34:5: error[remote]: `turn` is how fine a CFrame's turn is sent, and `i` is Vector3
+  34 |     @sent(nearest: FINE, turn: FINE)
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+sent-errors.rivet:37:5: error[remote]: `@sent` says how fine a field is sent, or that it never is
+  37 |     @sent(turn: FINE)
+     |     ^^^^^^^^^^^^^^^^^
+    help: `@sent(nearest: 1 / 256)`, `@sent(nearest: 1 / 256, turn: 1 / 1000)` for a CFrame, or `@sent(never)`
+sent-errors.rivet:40:5: error[remote]: `k` is never sent, so the other side needs a default for it
+  40 |     @sent(never)
+     |     ^^^^^^^^^^^^
+    help: `k: number = ...`, with a number, a text, `Vector3(0, 0, 0)` or an empty list
+sent-errors.rivet:43:5: error[remote]: the other side fills in `l` with its default, which has to be written out, and this one is worked out
+  43 |     @sent(never)
+     |     ^^^^^^^^^^^^
+    help: `l: number = ...`, with a number, a text, `Vector3(0, 0, 0)` or an empty list
+sent-errors.rivet:47:5: error[remote]: a field takes one `@sent`
+  47 |     @sent(nearest: FINE)
+     |     ^^^^^^^^^^^^^^^^^^^^
+sent-errors.rivet:50:5: error[remote]: `@sent` says how fine a field is sent, or that it never is
+  50 |     @sent(never, nearest: 1)
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `@sent(nearest: 1 / 256)`, `@sent(nearest: 1 / 256, turn: 1 / 1000)` for a CFrame, or `@sent(never)`
+sent-errors.rivet:55:5: error[remote]: `@sent` says how a remote sends a field of a plain struct, and `Progress` is a `saved struct`
+  55 |     @sent(nearest: FINE)
+     |     ^^^^^^^^^^^^^^^^^^^^
+sent-errors.rivet:65:41: error[remote]: `Secret.word` is never sent, and what a remote gives back goes with every field
+  65 | server remote fn ask(player: Player) -> Secret {
+     |                                         ^^^^^^
+    help: give back a struct without it, or send this one with a client remote, which leaves it out
+sent-errors.rivet:70:5: error[remote]: the other side fills in `run` with its default, which has to be written out, and this one is worked out
+  70 |     @sent(never)
+     |     ^^^^^^^^^^^^
+    help: `run: fn() = ...`, with a number, a text, `Vector3(0, 0, 0)` or an empty list

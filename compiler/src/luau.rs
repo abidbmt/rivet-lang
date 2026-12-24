@@ -26,7 +26,7 @@ pub mod exports;
 mod hides;
 pub mod limits;
 mod top;
-mod wire;
+pub(crate) mod wire;
 
 pub use crate::typed::Side;
 
@@ -744,6 +744,7 @@ fn write_with(
         functions: Vec::new(),
         native: native_fns(program),
         bounds: crate::ranges::int_fields(program),
+        unsent: HashMap::new(),
         fuses: HashMap::new(),
         fuse: None,
         hears: HashMap::new(),
@@ -1557,6 +1558,7 @@ fn write_with(
         .iter()
         .any(|d| program.structs[d.sid as usize].input == Some(Side::Server));
     if (!remotes.is_empty() || heard) && !testing && !story {
+        w.note_unsent();
         w.fuses = w.plan_fuses(&remotes);
         w.hears = w.plan_hears(&remotes);
         w.remotes(&remotes);
@@ -3670,6 +3672,9 @@ struct Writer<'a> {
     /// bounds (`ranges::int_fields`): a remote packs it in the bytes they
     /// need, alone or with the fields beside it.
     bounds: HashMap<(StructId, usize), crate::ranges::Bounds>,
+    /// What each field that no remote sends holds on the other side: its
+    /// default, by its struct and its name.
+    unsent: HashMap<(StructId, String), String>,
     /// The client remotes whose own function reads the buffer
     /// (`wire::Fuse`), by function.
     fuses: HashMap<FnId, wire::Fuse>,

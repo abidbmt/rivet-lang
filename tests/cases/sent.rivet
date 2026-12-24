@@ -1,0 +1,183 @@
+-- `@sent` before a field says how fine a remote sends it, or that it never does. The side that sends keeps its own
+-- value as it is.
+let FINE = 1 / 256
+
+type Studs: number
+
+enum Look {
+    Closed
+    Open(Door)
+}
+
+struct Door {
+    @sent(nearest: FINE)
+    at: Vector3
+
+    @sent(nearest: 1 / 256, turn: 1 / 1000)
+    frame: CFrame = CFrame()
+
+    @sent(nearest: 1 / 16)
+    loose: CFrame = CFrame()
+}
+
+struct Car {
+    @sent(nearest: FINE)
+    at: Vector3 = Vector3(0, 0, 0)
+
+    @sent(nearest: 0.01)
+    heat: number = 0
+
+    @sent(nearest: 0.3)
+    odd: number? = nil
+
+    @sent(nearest: 10)
+    far: Studs = 0 as Studs
+
+    @sent(nearest: 1)
+    whole: Vector2 = Vector2(0, 0)
+
+    @sent(nearest: 1 / 8)
+    bent: [Vector3] = []
+
+    @sent(nearest: 1 / 8)
+    named: [string: number] = [:]
+
+    -- What the other side doesn't need to be told.
+    @sent(never)
+    shoved: Vector3 = Vector3(1, 2, 3)
+
+    @sent(never)
+    seen: [int] = []
+
+    @sent(never)
+    done: (fn())? = nil
+
+    look: Look = .Closed
+    gear: int = 0
+}
+
+struct Lamp {
+    @sent(nearest: 1 / 4)
+    at: Vector3
+
+    @sent(never)
+    on_since: number = FINE
+
+    number: int
+}
+
+var heard: [string] = []
+
+server remote fn answer(player: Player, lines: [string], car: Car) {
+    heard = lines
+    heard.push("{player.Name} {car.at} {car.heat} {car.odd == nil} {car.bent} {car.shoved} {car.done == nil} {car.gear}")
+}
+
+client remote fn show(car: Car) {
+    let lines = [
+        "{car.at.X * 256} {car.at.Y * 256} {car.at.Z * 256}",
+        "{car.heat} {car.odd ?? -1} {car.far} {car.whole}",
+        "{car.bent} {car.named["a"] ?? -1}",
+        "{car.shoved} {car.seen.len()} {car.done == nil} {car.gear}",
+    ]
+
+    if let door = opened(car.look) {
+        lines.push("{door.at}")
+
+        -- How far the turn is from what it was, in thousandths of a radian.
+        let meant = turned()
+        lines.push("{(door.frame.LookVector - meant.LookVector).Magnitude < 0.001} {(door.frame.UpVector - meant.UpVector).Magnitude < 0.001}")
+        lines.push("{door.frame.Position} {(door.loose.LookVector - meant.LookVector).Magnitude < 0.00001} {door.loose.Position}")
+    }
+
+    car.done = || print("mine")
+    answer(lines, car)
+}
+
+fn opened(look: Look) -> Door? {
+    match look {
+        Open(door) => door
+        Closed => nil
+    }
+}
+
+fn turned() -> CFrame {
+    CFrame.Angles(0.4, -2.9, 1.3)
+}
+
+-- The loop reads the buffer itself: a field that is never sent is its default there too.
+client remote fn lamps(all: [Lamp]) {
+    for lamp in all {
+        lamp_seen("{lamp.at} {lamp.on_since} {lamp.number}")
+    }
+}
+
+server remote fn lamp_seen(player: Player, line: string) {
+    heard.push("{player.Name} {line}")
+}
+
+test("a field goes as fine as it says, and the sender's stays") {
+    let ana = await join("Ana")
+
+    let car = Car(
+        at: Vector3(1.1, -2.2, 3000.3),
+        heat: 98.7654,
+        odd: 1,
+        far: 1234 as Studs,
+        whole: Vector2(1.6, -2.6),
+        bent: [Vector3(1.05, 0, -0.06), Vector3(0, 0, 0)],
+        named: ["a": 0.3],
+        shoved: Vector3(9, 9, 9),
+        seen: [1, 2],
+        done: || print("the server's"),
+        gear: -3,
+    )
+
+    show(ana, car)
+    await task.wait(1)
+
+    expect(car.heat == 98.7654)
+    expect(car.shoved == Vector3(9, 9, 9))
+    expect(heard[1] == "282 -563 768077")
+    expect(heard[2] == "98.77 0.8999999999999999 1230 2, -3")
+    expect(heard[3] == "[1, 0, 0, 0, 0, 0] 0.25")
+    expect(heard[4] == "1, 2, 3 0 true -3")
+    expect(heard[5] == "Ana 1.1015625, -2.19921875, 3000.30078125 98.77 false [1, 0, 0, 0, 0, 0] 1, 2, 3 true -3")
+}
+
+test("a CFrame goes with its turn, rounded or whole") {
+    let ana = await join("Ana")
+    let frame = turned() + Vector3(10.01, 20, 30)
+
+    show(ana, Car(look: .Open(Door(at: Vector3(0, 0.001, 0), frame: frame, loose: frame))))
+    await task.wait(1)
+
+    expect(heard[5] == "0, 0, 0")
+    expect(heard[6] == "true true")
+    expect(heard[7] == "10.01171875, 20, 30 true 10, 20, 30")
+}
+
+-- A number that never ends is a mistake the client should see too, not a lost message. A client can't send one.
+client remote fn strange(car: Car) {
+    lamp_seen("{car.heat == math.huge} {car.bent[1].Y} {car.gear}")
+    answer([], car)
+}
+
+test("the server's endless number goes as it is, and a client's is dropped") {
+    let ana = await join("Ana")
+
+    strange(ana, Car(heat: math.huge, bent: [Vector3(0 / 0, 1, 0)], gear: 4))
+    await task.wait(1)
+    expect(heard.len() == 1)
+    expect(heard[1] == "Ana true 1 4")
+}
+
+test("a loop over a list reads the default of what is never sent") {
+    let ana = await join("Ana")
+
+    lamps(ana, [Lamp(at: Vector3(0.3, 0, 0), on_since: 7, number: 1), Lamp(at: Vector3(0, 1, 0), number: 2)])
+    await task.wait(1)
+    expect(heard.len() == 2)
+    expect(heard[1] == "Ana 0.25, 0, 0 0.00390625 1")
+    expect(heard[2] == "Ana 0, 1, 0 0.00390625 2")
+}

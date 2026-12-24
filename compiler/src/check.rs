@@ -3149,6 +3149,7 @@ impl<'a> Checker<'a> {
                         was: Vec::new(),
                         life: Vec::new(),
                         again: Vec::new(),
+                        sent: Vec::new(),
                         once: Vec::new(),
                         kept_as: None,
                         entity,
@@ -3432,6 +3433,7 @@ impl<'a> Checker<'a> {
                         fields.push((name.text.clone(), t, d));
                         self.leaderboard_attr(sid, attrs, t, Some(*ty), name);
                         self.again_attr(sid, attrs, t, name);
+                        self.sent_attr(sid, attrs, t, d, name);
                         if let Some(u) = until
                             && self.field_until(sid, name, u)
                         {
@@ -3673,6 +3675,7 @@ impl<'a> Checker<'a> {
             was: Vec::new(),
             life: Vec::new(),
             again: Vec::new(),
+            sent: Vec::new(),
             once: Vec::new(),
             kept_as: None,
             entity: None,
@@ -3720,6 +3723,7 @@ impl<'a> Checker<'a> {
             was: vec![None, None],
             life: Vec::new(),
             again: Vec::new(),
+            sent: Vec::new(),
             once: Vec::new(),
             kept_as: None,
             entity: None,
@@ -5554,13 +5558,16 @@ impl<'a> Checker<'a> {
     fn was(&mut self, attrs: &[tree::Attr]) -> Option<(String, Span)> {
         let mut found = None;
         for a in attrs {
-            if matches!(a.name.text.as_str(), "leaderboard" | "again" | "once") {
+            if matches!(
+                a.name.text.as_str(),
+                "leaderboard" | "again" | "once" | "sent"
+            ) {
                 continue;
             }
             if a.name.text != "was" {
                 self.diags.push(
                     Diagnostic::new(a.span, format!("a field has no `@{}`", a.name.text))
-                        .help("a saved field can say its old name, `@was(coins)`, and a player's field can be on the leaderboard, `@leaderboard`"),
+                        .help("a saved field can say its old name, `@was(coins)`, a player's field can be on the leaderboard, `@leaderboard`, and a sent one can say how fine it goes, `@sent(nearest: 1 / 256)`"),
                 );
                 continue;
             }
@@ -5960,6 +5967,219 @@ impl<'a> Checker<'a> {
             let def = &mut self.p.structs[sid as usize];
             let list = if again { &mut def.again } else { &mut def.once };
             list.push(name.text.clone());
+        }
+    }
+
+    /// `@sent(nearest: 1 / 256)` before a number or a Roblox value made of
+    /// numbers, which says how fine a remote sends it, and `@sent(never)`
+    /// before a field the other side has the default of.
+    fn sent_attr(
+        &mut self,
+        sid: StructId,
+        attrs: &[tree::Attr],
+        ty: TypeId,
+        default: Option<TExprId>,
+        name: &tree::Name,
+    ) {
+        let mut seen = false;
+        for a in attrs.iter().filter(|a| a.name.text == "sent") {
+            if seen {
+                self.error(a.span, "a field takes one `@sent`".to_string());
+                continue;
+            }
+            seen = true;
+            let def = &self.p.structs[sid as usize];
+            let kind = if def.saved {
+                "`saved struct`"
+            } else if def.per_player {
+                "`player struct`"
+            } else if def.tag.is_some() {
+                "`tag struct`"
+            } else if def.entity.is_some() {
+                "`entity struct`"
+            } else if def.value {
+                "`value struct`"
+            } else {
+                ""
+            };
+            if !kind.is_empty() {
+                let msg = format!(
+                    "`@sent` says how a remote sends a field of a plain struct, and `{}` is a {kind}",
+                    def.name
+                );
+                self.error(a.span, msg);
+                continue;
+            }
+            let Some(sent) = self.sent_said(a, ty, default, name) else {
+                continue;
+            };
+            let sent = (name.text.clone(), sent);
+            self.p.structs[sid as usize].sent.push(sent);
+        }
+    }
+
+    fn sent_said(
+        &mut self,
+        a: &tree::Attr,
+        ty: TypeId,
+        default: Option<TExprId>,
+        name: &tree::Name,
+    ) -> Option<Sent> {
+        let args = a.args.as_deref().unwrap_or(&[]);
+        let is_never = |x: &tree::Arg| {
+            x.name.is_none()
+                && matches!(&self.tree.expr(x.value).kind, ExprKind::Name(n) if n == "never")
+        };
+        if let [one] = args
+            && is_never(one)
+        {
+            let left_out = match default {
+                Some(d) => self.p.written_out(d) || self.p.expr(d).ty == ERROR,
+                None => self.p.types.is_optional(ty) || ty == ERROR,
+            };
+            if left_out {
+                return Some(Sent::Never);
+            }
+            let msg = match default {
+                Some(_) => format!(
+                    "the other side fills in `{}` with its default, which has to be written out, and this one is worked out",
+                    name.text
+                ),
+                None => format!(
+                    "`{}` is never sent, so the other side needs a default for it",
+                    name.text
+                ),
+            };
+            let ty = self.name_of(ty);
+            self.diags.push(Diagnostic::new(a.span, msg).help(format!(
+                "`{}: {ty} = ...`, with a number, a text, `Vector3(0, 0, 0)` or an empty list",
+                name.text
+            )));
+            return None;
+        }
+        // How fine each part is, by its name.
+        let (mut nearest, mut turn) = (None, None);
+        for x in args {
+            let said = match x.name.as_ref().map(|n| n.text.as_str()) {
+                Some("nearest") => &mut nearest,
+                Some("turn") => &mut turn,
+                _ => {
+                    self.not_sent_so(a.span);
+                    return None;
+                }
+            };
+            if x.spread || said.is_some() {
+                self.not_sent_so(a.span);
+                return None;
+            }
+            let Some(step) = self.worked_out(x.value, 0) else {
+                let at = self.tree.expr(x.value).span;
+                self.diags.push(
+                    Diagnostic::new(
+                        at,
+                        "how fine a field is sent is a number written out".to_string(),
+                    )
+                    .help("`@sent(nearest: 1 / 256)`, or `@sent(nearest: FINE)` below `let FINE = 1 / 256`"),
+                );
+                return None;
+            };
+            // The names in it are read, for the editor and the lints.
+            self.in_defaults = true;
+            self.expr_to(x.value, NUMBER);
+            self.in_defaults = false;
+            // Finer than this, a double can't count a place's studs in steps.
+            if !(1e-9..=1e9).contains(&step) {
+                let at = self.tree.expr(x.value).span;
+                self.error(
+                    at,
+                    "how fine a field is sent is above 0: from a billionth to a billion"
+                        .to_string(),
+                );
+                return None;
+            }
+            *said = Some(step);
+        }
+        let Some(step) = nearest else {
+            self.not_sent_so(a.span);
+            return None;
+        };
+        let inner = self.each_of(ty);
+        let base = self.p.types.base(inner);
+        let kind = match self.p.types.get(base) {
+            Ty::Number => "number",
+            Ty::Data(d, _) => api().datatypes[*d as usize].name.as_str(),
+            Ty::Error => return None,
+            _ => "",
+        };
+        if !matches!(kind, "number" | "Vector3" | "Vector2" | "CFrame") {
+            let msg = format!(
+                "`@sent(nearest: ...)` rounds a number, a Vector3, a Vector2 or a CFrame, and `{}` is {}",
+                name.text,
+                self.name_of(ty)
+            );
+            let help = match self.p.types.get(base) {
+                Ty::Int => {
+                    "an int is sent whole, in the fewest bytes that hold it: leave `@sent` out"
+                }
+                Ty::Struct(..) | Ty::OwnEnum(..) => {
+                    "`@sent` goes before the fields that hold the numbers, where they are declared"
+                }
+                _ => "without `@sent` it is sent as it is",
+            };
+            self.diags.push(Diagnostic::new(a.span, msg).help(help));
+            return None;
+        }
+        if turn.is_some() && kind != "CFrame" {
+            let msg = format!(
+                "`turn` is how fine a CFrame's turn is sent, and `{}` is {}",
+                name.text,
+                self.name_of(ty)
+            );
+            self.error(a.span, msg);
+            return None;
+        }
+        Some(Sent::Nearest { step, turn })
+    }
+
+    fn not_sent_so(&mut self, at: Span) {
+        self.diags.push(
+            Diagnostic::new(
+                at,
+                "`@sent` says how fine a field is sent, or that it never is".to_string(),
+            )
+            .help("`@sent(nearest: 1 / 256)`, `@sent(nearest: 1 / 256, turn: 1 / 1000)` for a CFrame, or `@sent(never)`"),
+        );
+    }
+
+    /// What a list, a map or an optional holds in the end: `Vector3` for
+    /// `[Vector3?]`.
+    fn each_of(&self, ty: TypeId) -> TypeId {
+        match self.p.types.get(ty) {
+            Ty::Optional(t) | Ty::List(t) | Ty::Map(_, t) => self.each_of(*t),
+            _ => ty,
+        }
+    }
+
+    /// The number that numbers written out, and constant `let`s of this
+    /// file, come to: `1 / 256`.
+    fn worked_out(&self, e: ExprId, depth: u32) -> Option<f64> {
+        match &self.tree.expr(e).kind {
+            ExprKind::Number(n, _) => Some(*n),
+            ExprKind::Binary(op, a, b) => {
+                let (a, b) = (self.worked_out(*a, depth)?, self.worked_out(*b, depth)?);
+                match op {
+                    tree::BinOp::Add => Some(a + b),
+                    tree::BinOp::Sub => Some(a - b),
+                    tree::BinOp::Mul => Some(a * b),
+                    tree::BinOp::Div => Some(a / b),
+                    _ => None,
+                }
+            }
+            ExprKind::Name(n) => {
+                let (value, _, _) = self.constant_let(n, depth + 1)?;
+                self.worked_out(value, depth + 1)
+            }
+            _ => None,
         }
     }
 
@@ -6641,6 +6861,17 @@ impl<'a> Checker<'a> {
                     Diagnostic::new(at, msg)
                         .help("give the case a value that is never `nil`, or give back a struct, whose fields may be"),
                 );
+            } else if let Some(field) = self
+                .answer_parts(ret)
+                .into_iter()
+                .find_map(|t| self.never_sent(t, &mut Vec::new()))
+            {
+                let msg = format!(
+                    "`{field}` is never sent, and what a remote gives back goes with every field"
+                );
+                self.diags.push(Diagnostic::new(at, msg).help(
+                    "give back a struct without it, or send this one with a client remote, which leaves it out",
+                ));
             } else if !self.is_instance(ret)
                 && let Some(ty) = self.needs_instance(ret, &mut Vec::new())
             {
@@ -6735,11 +6966,35 @@ impl<'a> Checker<'a> {
                 .needs_instance(k, seen)
                 .or_else(|| self.needs_instance(v, seen)),
             Ty::Tuple(ts) => ts.iter().find_map(|&t| self.needs_instance(t, seen)),
-            Ty::Struct(..) | Ty::OwnEnum(..) if self.holds_itself(ty, seen) => None,
+            Ty::Struct(..) | Ty::OwnEnum(..) if self.p.holds_itself(ty, seen) => None,
             Ty::Struct(..) | Ty::OwnEnum(..) => {
                 seen.push(ty);
-                let held = self.p.held(ty);
+                let held = self.p.held_sent(ty);
                 let found = held.iter().find_map(|&t| self.needs_instance(t, seen));
+                seen.pop();
+                found
+            }
+            _ => None,
+        }
+    }
+
+    /// The first field a type holds that a remote never sends, as
+    /// `Car.shoved`: what isn't packed, an answer or a player's own values,
+    /// goes with every field.
+    fn never_sent(&mut self, ty: TypeId, seen: &mut Vec<TypeId>) -> Option<String> {
+        match *self.p.types.get(self.p.types.base(ty)) {
+            Ty::Optional(t) | Ty::List(t) | Ty::Map(_, t) => self.never_sent(t, seen),
+            Ty::Struct(..) | Ty::OwnEnum(..) if self.p.holds_itself(ty, seen) => None,
+            Ty::Struct(..) | Ty::OwnEnum(..) => {
+                if let &Ty::Struct(s, _) = self.p.types.get(ty) {
+                    let def = &self.p.structs[s as usize];
+                    if let Some((field, _)) = def.sent.iter().find(|(_, x)| *x == Sent::Never) {
+                        return Some(format!("{}.{field}", def.name));
+                    }
+                }
+                seen.push(ty);
+                let held = self.p.held(ty);
+                let found = held.iter().find_map(|&t| self.never_sent(t, seen));
                 seen.pop();
                 found
             }
@@ -6775,27 +7030,16 @@ impl<'a> Checker<'a> {
             {
                 false
             }
-            Ty::Struct(..) | Ty::OwnEnum(..) if self.holds_itself(ty, seen) => false,
+            Ty::Struct(..) | Ty::OwnEnum(..) if self.p.holds_itself(ty, seen) => false,
             Ty::Struct(..) | Ty::OwnEnum(..) => {
                 seen.push(ty);
-                let held = self.p.held(ty);
+                let held = self.p.held_sent(ty);
                 let ok = held.iter().all(|&t| self.sendable_to_client(t, seen));
                 seen.pop();
                 ok
             }
             _ => self.sendable(ty),
         }
-    }
-
-    /// Whether a type found inside those `seen` goes on for ever: it is one
-    /// of them, or a generic one that holds itself with another type each
-    /// time, `struct Node[T] { next: Node[[T]]? }`.
-    fn holds_itself(&self, ty: TypeId, seen: &[TypeId]) -> bool {
-        let generic = |t: TypeId| match self.p.types.get(t) {
-            Ty::Struct(_, args) | Ty::OwnEnum(_, args) => !args.is_empty(),
-            _ => false,
-        };
-        seen.contains(&ty) || seen.iter().filter(|&&t| generic(t)).count() > 12
     }
 
     /// A case in a remote's answer with a value that may be `nil`, which
@@ -6805,7 +7049,7 @@ impl<'a> Checker<'a> {
         match *self.p.types.get(ty) {
             Ty::List(t) | Ty::Optional(t) => self.cut_reply(t, seen),
             Ty::Map(k, v) => self.cut_reply(k, seen).or_else(|| self.cut_reply(v, seen)),
-            Ty::Struct(..) | Ty::OwnEnum(..) if self.holds_itself(ty, seen) => None,
+            Ty::Struct(..) | Ty::OwnEnum(..) if self.p.holds_itself(ty, seen) => None,
             Ty::Struct(..) => {
                 seen.push(ty);
                 let held = self.p.held(ty);
@@ -6865,10 +7109,10 @@ impl<'a> Checker<'a> {
                     def.name
                 ))
             }
-            Ty::Struct(..) | Ty::OwnEnum(..) if self.holds_itself(ty, seen) => Some(other()),
+            Ty::Struct(..) | Ty::OwnEnum(..) if self.p.holds_itself(ty, seen) => Some(other()),
             Ty::Struct(..) | Ty::OwnEnum(..) => {
                 seen.push(ty);
-                let held = self.p.held(ty);
+                let held = self.p.held_sent(ty);
                 let why = held.iter().find_map(|&t| self.unsendable_from_client(t, seen));
                 seen.pop();
                 why
