@@ -1382,7 +1382,7 @@ main.rivet:1:7: error[plugin]: `plugin` is there only in a Studio plugin
    help: a Studio plugin is a folder whose rivet.toml has `[plugin]`
 ```
 
-A Studio plugin is a folder whose rivet.toml has `[plugin]`. Only a plugin has `plugin`, `Selection` and Studio's other tools, and a plugin has no players, client or saves, so `client`, `saved struct` and remotes have nothing to do in one.
+A Studio plugin is a folder whose rivet.toml has `[plugin]`. Only a plugin has `plugin`, `Selection` and Studio's other tools. `PlaceSettings` is one of them: Roblox gives a game's script `nil` for it, so a game can't read its place's switches. A plugin has no players, client or saves, so `client`, `saved struct` and remotes have nothing to do in one.
 
 ## `files`: files, `use`, `pub` and packages
 

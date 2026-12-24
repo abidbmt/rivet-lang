@@ -470,6 +470,11 @@ def main():
             t += "?"
         return t
 
+    # Services the dump lets any script use, and Roblox gives a game's script
+    # nil for. `PlaceSettings` needs `PluginOrOpenCloud` in its docs, and a
+    # Script on a server got nil (Roblox 0.751.0.7511604, 2026-12-24).
+    NOT_A_GAMES = {"PlaceSettings"}
+
     # Which scripts may use a member: "game" for any script, "plugin" for a
     # Studio plugin alone (PluginSecurity), or None.
     def usable(m):
@@ -509,13 +514,15 @@ def main():
             line += " service"
         if "Deprecated" in tags:
             line += " deprecated"
+        if c["Name"] in NOT_A_GAMES:
+            line += " plugin"
         w(line)
         for m in sorted(c["Members"], key=lambda m: (m["MemberType"], m["Name"])):
             who = usable(m)
             if not who:
                 continue
             # A member only a Studio plugin may use ends in ` plugin`.
-            only = " plugin" if who == "plugin" else ""
+            only = " plugin" if who == "plugin" or c["Name"] in NOT_A_GAMES else ""
             kind, name = m["MemberType"], m["Name"]
             if kind == "Property":
                 t = dump_type(m["ValueType"])

@@ -2256,6 +2256,7 @@ impl<'a> Checker<'a> {
             .fix(Fix::Use(name.to_string()));
         } else if roblox::plugin_base().globals.contains_key(name)
             && !api.globals.contains_key(name)
+            || roblox::plugin_base().class(name).is_some() && api.class(name).is_none()
         {
             d = Diagnostic::new(span, format!("`{name}` is there only in a Studio plugin"))
                 .help(PLUGIN_HELP);
