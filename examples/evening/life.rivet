@@ -38,10 +38,7 @@ pub struct Life {
     history: [Entry] = []
 
     fn dead(self) -> bool {
-        match self.hold {
-            Dead(_) => true
-            _ => false
-        }
+        self.hold is .Dead
     }
 
     fn note(self, what: string) {
@@ -120,13 +117,10 @@ pub struct Life {
 
     -- His time is up.
     fn die(self) {
-        match self.hold {
-            Dying(_, _) => {
-                let cause = if self.wounds.len() > 0 { self.wounds[self.wounds.len()] } else { "exhaustion" }
-                self.hold = .Dead(cause)
-                self.note("died: {cause}")
-            }
-            _ => {}
+        if self.hold is .Dying {
+            let cause = if self.wounds.len() > 0 { self.wounds[self.wounds.len()] } else { "exhaustion" }
+            self.hold = .Dead(cause)
+            self.note("died: {cause}")
         }
     }
 

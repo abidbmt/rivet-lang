@@ -87,35 +87,32 @@ fn name_of(man: Soldier?) -> string {
 }
 
 arena.overheard.push(|_, noise| {
-    match noise {
-        Struck(of, by, number, from, part, dead) => {
-            let man = arena.at.thing(of) ?? return
+    if let Struck(of, by, number, from, part, dead) = noise {
+        let man = arena.at.thing(of) ?? return
 
-            if not dead {
-                hurt[of] = (arena.at.tick, part.called(), by)
-            } else {
-                let (tick, where, whose) = hurt[of] ?? (0, "", 0)
-                hurt.remove(of)
+        if not dead {
+            hurt[of] = (arena.at.tick, part.called(), by)
+        } else {
+            let (tick, where, whose) = hurt[of] ?? (0, "", 0)
+            hurt.remove(of)
 
-                deaths.push(Killed(
-                    tick: arena.at.tick,
-                    victim: of,
-                    shooter: by,
-                    number: number,
-                    from: from,
-                    part: part.called(),
-                    at: man.near.body.at,
-                    hurt: tick,
-                    hurt_part: where,
-                    hurt_by: whose,
-                    who: name_of(man),
-                    by: name_of(arena.at.thing(by)),
-                ))
-            }
-
-            deaths.retain(|death| math.max(death.tick - BEFORE * RATE, 0) >= witness.first())
+            deaths.push(Killed(
+                tick: arena.at.tick,
+                victim: of,
+                shooter: by,
+                number: number,
+                from: from,
+                part: part.called(),
+                at: man.near.body.at,
+                hurt: tick,
+                hurt_part: where,
+                hurt_by: whose,
+                who: name_of(man),
+                by: name_of(arena.at.thing(by)),
+            ))
         }
-        _ => {}
+
+        deaths.retain(|death| math.max(death.tick - BEFORE * RATE, 0) >= witness.first())
     }
 })
 
@@ -137,7 +134,7 @@ fn cast(death: Killed) -> [int] {
 
 -- Whether two shot each other, within half a second.
 fn both(death: Killed) -> bool {
-    deaths.find(|other| other.victim == death.shooter and other.shooter == death.victim and math.abs(other.tick - death.tick) < RATE / 2) != nil
+    deaths.any(|other| other.victim == death.shooter and other.shooter == death.victim and math.abs(other.tick - death.tick) < RATE / 2)
 }
 
 fn send(player: Player, death: Killed, after: int, place: int, count: int) {
@@ -148,7 +145,7 @@ fn send(player: Player, death: Killed, after: int, place: int, count: int) {
 -- A player who lies there asks for their own death.
 @limit(per_second: 2)
 pub server remote fn again(player: Player) {
-    let man = arena.of(player).find(|_| true) ?? return
+    let man = arena.of(player).first() ?? return
 
     if not fallen(man.near) {
         return
@@ -412,7 +409,7 @@ client fn side_in(id: int, tick: int) -> Side? {
 -- Whether the one who shot saw them all the time since the hit before.
 client fn stayed(now: Showing) -> bool {
     let death = now.death
-    looks(death.shooter, death.victim, math.max(death.hurt, now.theirs_from), now.fired).find(|look| not seen(look.sight)) == nil
+    not looks(death.shooter, death.victim, math.max(death.hurt, now.theirs_from), now.fired).any(|look| not seen(look.sight))
 }
 
 -- Who stood behind something, and who didn't.
@@ -505,7 +502,7 @@ client fn why_theirs(now: Showing) -> [string] {
     let lines: [string] = []
     let all = looks(death.shooter, death.victim, now.theirs_from, now.fired)
     let hid = all.find(|look| not look.inside or not seen(look.sight))
-    let first = if hid == nil { all.len() } else { (table.find(all, hid!) ?? 1) - 1 }
+    let first = if hid == nil { all.len() } else { (table.find(all, hid) ?? 1) - 1 }
 
     lines.push(if all.len() == 0 or first == 0 {
         if all.len() > 0 and all[1].sight == .Leaves { "They fired through the leaves." } else { "They fired at what little they saw of you." }
@@ -578,7 +575,7 @@ client fn way_of(now: Showing) -> [Vector3] {
 
     let view = scene.eyes(death.shooter, death.tick)
     let body = body_in(death.victim, view)
-    let there = if body == nil { death.at } else { struck_of(body!, death.part) }
+    let there = if body == nil { death.at } else { struck_of(body, death.part) }
     let far = (there - death.from).Magnitude
 
     if let round = round {

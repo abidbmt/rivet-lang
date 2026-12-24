@@ -68,7 +68,7 @@ walls.added() until evening |wall, life| {
 valley.hold(Vector3(-256, 0, -256), Vector3(255, 0, 255)) until evening
 
 fn parts() -> int {
-    workspace.GetChildren().filter(|one| one.Name == "Wall").len()
+    workspace.GetChildren().count(|one| one.Name == "Wall")
 }
 
 test("a wall stands the next evening, and its sandbags are gone from the bag") {

@@ -128,7 +128,7 @@ fn marches_to(field: Field, units: [Unit], goal: Vector3) -> [Kind: March] {
     for kind in Kind.cases {
         let ways = field.ways_for(kind)
         let end = ways.nearest_open(goal)
-        let count = units.filter(|unit| unit.kind == kind and ways.leads(unit.at, end)).len()
+        let count = units.count(|unit| unit.kind == kind and ways.leads(unit.at, end))
 
         if count == 0 {
             continue
@@ -251,7 +251,7 @@ fn start(field: Field, unit: Unit, task: Task) {
         join(unit, march)
     } else {
         stay(unit)
-        unit.holds = task.order == .Hold
+        unit.holds = task.order is .Hold
     }
 }
 
@@ -313,7 +313,7 @@ fn follow(task: Task, prey: Unit, seen: bool) {
 }
 
 fn is_done(unit: Unit, task: Task, seen: fn(Side, Vector3) -> bool) -> bool {
-    let march = unit.march ?? return task.order != .Hold
+    let march = unit.march ?? return task.order is not .Hold
     let near = (unit.at - march.goal).Magnitude
 
     if march.prey != nil {

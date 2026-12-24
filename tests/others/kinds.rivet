@@ -26,7 +26,7 @@ struct Pops {
 
     fn see(self, at: Vector3?) {
         if at != nil and self.last != nil and self.before != nil {
-            self.most = math.max(self.most, (at! - self.last! * 2 + self.before!).Magnitude)
+            self.most = math.max(self.most, (at - self.last! * 2 + self.before!).Magnitude)
         }
 
         self.before = self.last
@@ -35,7 +35,7 @@ struct Pops {
 }
 
 fn step(walker: Walker, _: Now) {
-    if walker.near.what == .Vehicle or walker.near.what == .Together {
+    if walker.near.what is .Vehicle or walker.near.what is .Together {
         drive(walker)
     }
 }
@@ -222,7 +222,7 @@ test("a rider comes and goes with the car, however far off its own numbers are")
     let ana = await join("Ana")
 
     let r = rig(ana, |walker, at| {
-        if walker.near.what == .Vehicle {
+        if walker.near.what is .Vehicle {
             walker.near.at = CFrame(at.tick * 60 / 60 - 300, 0, 0)
         }
     }, wire: Wire(jitter: 0.002, loss: 0), reach: 100)

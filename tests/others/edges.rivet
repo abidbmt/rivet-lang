@@ -10,7 +10,7 @@ fn calm() -> Wire {
 fn nothing(_: Walker, _: Now) {}
 
 fn cars_drive(walker: Walker, _: Now) {
-    if walker.near.what == .Vehicle {
+    if walker.near.what is .Vehicle {
         drive(walker)
     }
 }
@@ -51,7 +51,7 @@ test("a car that Roblox moves from now on is where Roblox has it") {
     car.near.what = .Character
     car.near.at = CFrame(0, 50, 0)
     r.run(1)
-    expect(r.shown(car.id)!.near.what == .Character)
+    expect(r.shown(car.id)!.near.what is .Character)
     expect(r.drawn(car.id)!.Position == Vector3(0, 50, 0))
 }
 
@@ -119,7 +119,7 @@ test("her own thing gets into a car, blinks and falls through a portal without a
             let r = rig(ana, |walker, at| {
                 let near = walker.near
 
-                if near.what != .Person or walker.player == nil {
+                if near.what is not .Person or walker.player == nil {
                     return
                 } else if near.speed == 0 {
                     near.at = CFrame(5, 3, 0)
@@ -165,7 +165,7 @@ test("a player's car finds who sits in it at one place on both sides") {
     var its = Vector3.zero
 
     let r = rig(ana, |walker, at| {
-        if walker.near.what == .Vehicle {
+        if walker.near.what is .Vehicle {
             let there = at.place(at.thing(2) ?? return) ?? return
             if at.server { its = there.Position } else { hers = there.Position }
         }
@@ -276,7 +276,7 @@ test("a car comes and goes with its rider in the same frame, and a rider left be
 
     for seed in 1..4 {
         let r = rig(ana, |walker, at| {
-            if walker.near.what == .Vehicle {
+            if walker.near.what is .Vehicle {
                 walker.near.at = CFrame(at.tick - 300, 0, 0)
             }
         }, wire: Wire(random: Random.new(seed)), reach: 100)
@@ -481,7 +481,7 @@ test("how her own thing and a car are between two steps") {
     let ana = await join("Ana")
 
     let r = rig(ana, |walker, _| {
-        if walker.near.what == .Vehicle {
+        if walker.near.what is .Vehicle {
             drive(walker)
         } else {
             walker.near.wheel += 0.25

@@ -102,7 +102,7 @@ fn berth(squad: int, player: bool) -> Vector3 {
         let off = if squad == 0 { Vector3(-16 + i * 1.6, 0, 13.5) } else { Vector3(-17 + squad * 9 + ahead + i // 5 * 1.6, 0, 8 + i % 5 * 2.2) }
         let at = camp + off * METRE
 
-        if evening.men.find(|man| (man.at - at).Magnitude < METRE) == nil {
+        if not evening.men.any(|man| (man.at - at).Magnitude < METRE) {
             return at
         }
     }
@@ -231,7 +231,7 @@ fn player_of(user: int) -> Player? {
 }
 
 fn full() -> bool {
-    evening.men.filter(|man| man.side == .South).len() >= FULL
+    evening.men.count(|man| man.side == .South) >= FULL
 }
 
 -- The place a player takes: one that is free, or a program's that is still at the camp, beside other players if there
@@ -248,7 +248,7 @@ fn seat_for() -> (Role, int) {
         let here = (man.at - Place.Camp.at()).Magnitude < Place.Camp.round()
 
         if man.player == nil and man.role == .Rifleman and man.side == .South and man.up() and here {
-            let friends = evening.of_squad(man.squad).filter(|other| other.player != nil).len()
+            let friends = evening.of_squad(man.squad).count(|other| other.player != nil)
 
             if friends > most {
                 most = friends
@@ -284,7 +284,7 @@ fn tell_bodies() {
         mine.word = man.word
         mine.helps = man.helps != 0 or digging(man)
         mine.carries = man.carries != 0
-        mine.helped = not man.fit() and (man.carried_by != 0 or evening.men.find(|other| other.goes_to == man.id or other.helps == man.id) != nil)
+        mine.helped = not man.fit() and (man.carried_by != 0 or evening.men.any(|other| other.goes_to == man.id or other.helps == man.id))
 
         mine.left = match man.life.hold {
             Wounded(left) => math.ceil(left / 5) * 5
@@ -459,7 +459,7 @@ fn holds_here(man: Trooper) -> bool {
 -- Everybody stands, and every player sees who they were.
 fn finish(how: string) {
     over = true
-    let dead = |side: Side| evening.graves.filter(|grave| grave.side == side).len()
+    let dead = |side: Side| evening.graves.count(|grave| grave.side == side)
 
     for man in evening.men {
         man.task = .Rest
