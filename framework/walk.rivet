@@ -148,7 +148,63 @@ pub struct Climbing {
     from: Vector3
     over: Vector3
     to: Vector3
+
+    -- How fast they came, from 0 standing to 1 at a full run.
+    @sent(nearest: 0.01)
+    quick: number = 0
+
     since: Since = Since()
+
+    -- The seconds up onto the edge and down behind it: fewer over a low wall, and fewer at a run.
+    fn takes(self, how: Walking) -> (number, number) {
+        let high = (self.over.Y - self.from.Y) / how.metre
+        let share = math.clamp((high - how.climb_low) / (how.climb_high - how.climb_low), 0, 1)
+        let by = 1 - 0.3 * self.quick
+        (how.climb_up_in * math.lerp(0.6, 1, share) * by, how.climb_over_in * by)
+    }
+
+    fn lasts(self, how: Walking) -> number {
+        let (up, over) = self.takes(how)
+        up + over
+    }
+
+    -- How far along it is, from 0 to 1.
+    fn share(self, how: Walking) -> number {
+        math.clamp(self.since.age() / self.lasts(how), 0, 1)
+    }
+
+    -- The metres a second they come out of it with.
+    fn leaves(self, how: Walking) -> number {
+        how.walk_speed * (0.5 + 0.5 * self.quick)
+    }
+
+    -- Where the feet are. They don't stop on top: the way ahead goes through it at one pace.
+    fn feet(self, how: Walking) -> Vector3 {
+        let Climbing(from, over, to) = self
+        let (up, down) = self.takes(how)
+        let age = self.since.age()
+        let flat = |a: Vector3, b: Vector3| Vector3(b.X - a.X, 0, b.Z - a.Z).Magnitude
+        let (near, far) = (flat(from, over), flat(over, to))
+        let through = (near + far) / (up + down)
+
+        if age < up {
+            -- The knees first, and then the way up, the fastest in its middle.
+            let t = age / up
+            let come = math.min(self.quick * how.run_speed * how.metre * up, near * 1.5)
+            let gone = from.Lerp(over, passed(t, come / near, through * up / near))
+            Vector3(gone.X, math.lerp(from.Y, over.Y, eased((t - 0.1) / 0.85)), gone.Z)
+        } else {
+            let t = math.min((age - up) / down, 1)
+            let gone = over.Lerp(to, passed(t, through * down / far, self.leaves(how) * how.metre * down / far))
+            Vector3(gone.X, math.lerp(over.Y, to.Y, t * t), gone.Z)
+        }
+    }
+}
+
+-- From 0 to 1 while `t` goes there too, which begins at one speed and ends at another.
+fn passed(t: number, begins: number, ends: number) -> number {
+    let back = 1 - t
+    t * t * (3 - 2 * t) + begins * t * back * back - ends * t * t * back
 }
 
 -- What everybody is told of a body. `at` is where the feet are; yaw and pitch are radians.
@@ -193,17 +249,7 @@ pub struct Walker {
     -- Where the feet are: on the way over while they climb.
     fn feet(self, how: Walking) -> Vector3 {
         let climb = self.climb ?? return self.at
-        let age = climb.since.age()
-
-        if age < how.climb_up_in {
-            let t = age / how.climb_up_in
-            let flat = climb.from.Lerp(climb.over, eased(t * t))
-            Vector3(flat.X, math.lerp(climb.from.Y, climb.over.Y, eased(t)), flat.Z)
-        } else {
-            let t = math.min((age - how.climb_up_in) / how.climb_over_in, 1)
-            let flat = climb.over.Lerp(climb.to, t * (1.6 - 0.6 * t))
-            Vector3(flat.X, math.lerp(climb.over.Y, climb.to.Y, t * t), flat.Z)
-        }
+        climb.feet(how)
     }
 
     -- The eye of somebody whose feet are at `feet`, and who leans by `lean`.
@@ -224,11 +270,11 @@ pub fn walk[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
 
     if let climb = body.climb {
         body.crouch = toward(body.crouch, 0.8, DT / how.crouch_in)
-        body.lean = toward(body.lean, 0, DT / how.lean_in)
+        body.lean = leaned(body.lean, 0, DT, how)
 
-        if climb.since.age() >= how.climb_up_in + how.climb_over_in {
+        if climb.share(how) >= 1 {
             body.at = climb.to
-            body.velocity = ahead_of(body.yaw) * (how.walk_speed * how.metre / 2)
+            body.velocity = ahead_of(body.yaw) * (climb.leaves(how) * how.metre)
             body.climb = nil
         }
 
@@ -273,7 +319,12 @@ pub fn stand[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking,
         lean *= 0.7
     }
 
-    body.lean = toward(body.lean, if math.abs(lean) > 0.1 { lean } else { 0 }, dt / how.lean_in)
+    body.lean = leaned(body.lean, if math.abs(lean) > 0.1 { lean } else { 0 }, dt, how)
+}
+
+-- A lean goes out fast and comes to its end slowly.
+fn leaned(lean: number, to: number, dt: number, how: Walking) -> number {
+    toward(lean, to, dt / how.lean_in * (0.45 + 1.6 * math.abs(to - lean)))
 }
 
 -- Over the ground, for `dt` seconds.
@@ -356,6 +407,7 @@ pub fn climb_from[G: Ground](body: Walker, ground: G, how: Walking) -> Climbing?
     let feet = body.at.Y
     let ahead = ahead_of(body.yaw)
     let round = how.round * metre
+    let quick = math.clamp(body.flat_speed() / (how.run_speed * metre), 0, 1)
     let room = 1.05 * metre
     var far = 0.0
     var edge = feet
@@ -390,12 +442,12 @@ pub fn climb_from[G: Ground](body: Walker, ground: G, how: Walking) -> Climbing?
             let clear = past + ahead * (0.45 * metre)
             let past = if ground.blocked(clear, round, edge - 0.25 * metre, edge + room) { past } else { clear }
             let floor = ground.floor(past, round, edge - 0.25 * metre)
-            return Climbing(from: body.at, over: onto, to: Vector3(past.X, math.max(floor, edge - 1.4 * metre), past.Z))
+            return Climbing(from: body.at, over: onto, to: Vector3(past.X, math.max(floor, edge - 1.4 * metre), past.Z), quick: quick)
         }
     }
 
     let top = body.at + ahead * (far + 0.45 * metre)
-    Climbing(from: body.at, over: onto, to: Vector3(top.X, edge, top.Z))
+    Climbing(from: body.at, over: onto, to: Vector3(top.X, edge, top.Z), quick: quick)
 }
 
 -- How a player's own view takes it when the server puts them right: it goes there little by little, and at once where

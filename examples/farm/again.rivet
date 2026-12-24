@@ -1,6 +1,6 @@
 use rivet.act.{RATE}
 use rivet.bullet.{Round, fly, shot}
-use rivet.rifle.{Hold, Rifle, RifleHands, carried, eye_frame, gun_at, handle, shoulders_at}
+use rivet.rifle.{Hold, Rifle, RifleHands, carried, eye_frame, free_hand, gun_at, handle, head_of as moves_head, shoulders_at}
 use rivet.spring.{Spring, eased}
 use rivet.walk.{WalkHands}
 use rivet.window.{fit, room}
@@ -1017,7 +1017,7 @@ client fn look_through(now: Showing, id: int, body: Stance) {
     }
 
     let eye = eye_frame(near.body, hold, body.feet, near.body.yaw, near.body.pitch, numbers.man.walking)
-    camera.CFrame = eye
+    camera.CFrame = eye * moves_head(hold)
     camera.FieldOfView = math.lerp(numbers.man.sight.view, numbers.man.sight.on_sight, math.clamp(hold.carry.at.X, 0, 1))
 
     -- At the end the rifle goes down out of the picture, and then the eye turns.
@@ -1026,7 +1026,7 @@ client fn look_through(now: Showing, id: int, body: Stance) {
         let lower = eye * low * eye.Inverse()
         let gun = lower * gun_at(eye, near.body, near.arms, hold, tired, numbers.man)
         let since = since_shot(id, tick) + now.held
-        hand?.hold_up(near.arms, gun, numbers.man.gun, .Full, since < 0.1, since, lower * shoulders_at(eye, hold, numbers.man.gun))
+        hand?.hold_up(near.arms, gun, numbers.man.gun, .Full, since < 0.1, since, lower * shoulders_at(eye, hold, numbers.man.gun), free_hand(eye, near.body, hold, numbers.man))
         hand?.look_through(false, 0, numbers.man.gun)
         let _ = hand?.sounds(near.arms)
     } else {
@@ -1043,7 +1043,7 @@ client fn look_as_seen(now: Showing, seen: Seen) {
     if now.held > 0 {
         hand?.put_away()
     } else {
-        hand?.hold_up(seen.near.arms, seen.gun, numbers.man.gun, seen.load, seen.pulled, seen.since, seen.shoulders)
+        hand?.hold_up(seen.near.arms, seen.gun, numbers.man.gun, seen.load, seen.pulled, seen.since, seen.shoulders, seen.free)
         hand?.look_through(seen.scoped, seen.through, numbers.man.gun)
         let _ = hand?.sounds(seen.near.arms)
     }

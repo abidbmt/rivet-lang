@@ -1,6 +1,6 @@
 use rivet.act.{RATE}
 use rivet.gaze.{Gaze}
-use rivet.rifle.{Focus, Hold, STEEP, gun_at, own_eye, shoulders_at}
+use rivet.rifle.{Focus, Hold, STEEP, FreeHand, free_hand, gun_at, head_of, own_eye, shoulders_at}
 use rivet.walk.{Settle}
 use arena.{screen}
 use death.{alive_again, dying}
@@ -38,6 +38,9 @@ pub client var gun = CFrame()
 
 -- And their shoulders, which the arms give from.
 pub client var shoulders = CFrame()
+
+-- And where the left hand is while it is off the gun.
+pub client var free = FreeHand()
 
 -- Before each step, after the keys: what else the hands ask for.
 client fn ask() {
@@ -105,6 +108,7 @@ pub client fn draw(dt: number) {
     let eye = own_eye(body, held, at, gaze.yaw, gaze.pitch, how.walking)
     gun = gun_at(eye, body, shown.arms, held, man.own().tired, how)
     shoulders = shoulders_at(eye, held, how.gun)
+    free = free_hand(eye, body, held, how)
 
     let kick = math.rad(held.rest.Y)
     gaze.mouse = if away { 0 } else { numbers.looking.mouse }
@@ -116,7 +120,7 @@ pub client fn draw(dt: number) {
     camera.CameraType = .Scriptable
     let closely = not away and (if shown.arms.aims { Keys.run.GetState() } else { Keys.closely.GetState() })
     camera.FieldOfView = focus.view(how.sight, shown.arms, held, closely, dt, man.own().rifle.scope)
-    camera.CFrame = eye
+    camera.CFrame = eye * head_of(held)
 
     if down {
         let (falls, turned) = dying(eye)
