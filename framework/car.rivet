@@ -139,7 +139,7 @@ pub struct CarMotion {
 
     -- How far the ground has pulled each tyre out of shape, forwards and to the right, and how far it has pushed the wheel
     -- up, in metres. The right wheel of the first axle, the left one, the right one of the second.
-    -- Not sent: within half a metre rolled it is as it was.
+    -- Not sent: `leaning` finds what it has to be.
     @sent(never)
     bent: [Vector3] = []
 
@@ -334,12 +334,12 @@ pub fn drive[G: CarGround](
         return
     }
 
-    while motion.bent.len() < chassis.axles.len() * 2 {
-        motion.bent.push(Vector3.zero)
-    }
-
     motion.at = motion.at.Rotation + motion.at.Position / metre
     motion.speed /= metre
+
+    if motion.bent.len() < chassis.axles.len() * 2 {
+        motion.bent = leaning(motion, chassis)
+    }
 
     -- A slow car asks what is around it once a step: until the next one its wheels stay on the same planes.
     let fine = motion.speed.Magnitude * DT > chassis.round / 4
@@ -567,6 +567,25 @@ fn feet_of[G: CarGround](motion: CarMotion, chassis: Chassis, ground: G) -> [Riv
     }
 
     found
+}
+
+-- How its tyres are bent once they hold it as it stands or drives now, against a slope and out of a bend: for a car that
+-- somebody has only just heard of. From straight tyres it would lean elsewhere until they have bent, and a gun on it with
+-- it.
+fn leaning(motion: CarMotion, chassis: Chassis) -> [Vector3] {
+    let look = motion.at.LookVector
+    let right = motion.at.RightVector
+    let along = math.abs(motion.speed.Dot(look))
+    let pull = motion.spin.Cross(motion.speed) / chassis.gravity + Vector3.yAxis
+    let slips = math.sqrt(STIFF / chassis.gravity) * along / ROLLS_OFF / (1 + along * 2)
+    let bent = Vector3(-pull.Dot(look) / STIFF, -pull.Dot(right) / (STIFF + slips), chassis.sinks)
+    let all: [Vector3] = []
+
+    for _ in 1..chassis.axles.len() * 2 {
+        all.push(bent)
+    }
+
+    all
 }
 
 -- The same wheels a moment later, each on the plane where it stood.

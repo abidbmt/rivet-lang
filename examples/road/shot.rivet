@@ -2,7 +2,7 @@ use rivet.car.{CarMotion}
 use rivet.act.{RATE}
 use aboard.{aboard, mine}
 use arena.{arena, screen}
-use battle.{machine_of, mend}
+use battle.{falls, machine_of, mend}
 use crew.{muzzle}
 use drive.{placed}
 use fighter.{Fighter, learn, meet, wants}
@@ -250,11 +250,13 @@ test("at 100 ms a shell hits what the gunner's screen had in its way, while both
     let number = station(.Heron, -600)
     sit(mover_of(ana), number, 1)
     sit(mover_of(ben), number, 2)
-    let target = station(.Heron, -480, side: .East)
+    let target = station(.Heron, 0, side: .East)
     let struck: [Vector3] = []
     let way = [-1]
+    var hidden = 0
 
-    -- The target drives to and fro on the road, and after each hit it starts again, mended, where nothing hides it.
+    -- The target drives to and fro on the road. After each hit it starts again, mended, half a kilometre off. A shell that
+    -- meets the ground long before it hit what hides it.
     let old = arena.before!
 
     arena.before = |tick| {
@@ -276,17 +278,21 @@ test("at 100 ms a shell hits what the gunner's screen had in its way, while both
                 struck.push(there)
                 print("{math.round(one.far)} m, at {car.motion.speed.Magnitude * 3.6} km/h: {there}")
                 mend(target)
-                put(target, -480, ground.on_road(-480).Z, ground.heading(-480) + math.pi)
+                put(target, 0, ground.on_road(0).Z, ground.heading(0) + math.pi)
+                way[1] = -1
             }
         }
+
+        hidden += falls.filter(|fall| fall.from == number and (fall.at - car.motion.at.Position / METRE).Magnitude > 40).len()
     }
 
+    put(target, -480, ground.on_road(-480).Z, ground.heading(-480) + math.pi)
     put(number, -560, 110, 0)
     roll_to_and_fro(ana)
     shoot_at(ben, target)
     await task.wait(50)
     ask_fired(ben)
     await task.wait(0.5)
-    print("{told_fired} fired, {struck.len()} hit")
-    expect(told_fired >= 5 and struck.len() >= told_fired - 1)
+    print("{told_fired} fired, {hidden} into the ground on the way, {struck.len()} hit")
+    expect(struck.len() >= 4 and struck.len() >= told_fired - hidden - 1)
 }
