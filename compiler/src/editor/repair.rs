@@ -3,13 +3,17 @@
 //! is being typed. A broken file is taken a declaration at a time, and in one
 //! that doesn't parse, the fewest lines that make it parse are blanked: each
 //! byte a space, so every other byte stays where it was. The checker then
-//! reads the rest as it always does.
+//! reads the rest as it always does. Where what was meant is plain, a bracket
+//! or a comma left out, or a word of Rivet's own as a name, the lines are read
+//! so instead (`mend.rs`), and nothing goes.
 
 use std::collections::HashSet;
 
 use crate::diag::Diagnostic;
 use crate::source::Span;
-use crate::syntax::lexer::{Tok, lex_partial};
+use crate::syntax::lexer::{Tok, ends_line, lex_mended, lex_partial};
+use crate::syntax::parse_mended;
+use crate::syntax::parser::{OWN_WORD, OWN_WORD_READ, own_word};
 
 /// A file's text with what doesn't parse blanked.
 #[derive(Default, Clone)]
@@ -28,6 +32,8 @@ pub struct Repaired {
     pub unnamed: Vec<Span>,
     /// Every name in what was blanked: the checker can't know them.
     pub names: HashSet<String>,
+    /// The lines read as they were meant, where that is a guess.
+    pub guesses: Vec<Span>,
 }
 
 /// How one part (file) of a program was repaired: the part, its text as it
@@ -44,6 +50,7 @@ impl Repaired {
         self.shaky.extend(other.shaky);
         self.unnamed.extend(other.unnamed);
         self.names.extend(other.names);
+        self.guesses.extend(other.guesses);
     }
 }
 
@@ -51,26 +58,34 @@ impl Repaired {
 const MOST: usize = 6;
 
 /// Reads a file that doesn't parse. `None` when it does, or when nothing
-/// helps.
+/// helps. The text it gives reads with `parse_mended`, and ends with a line's
+/// end, also where the file's own text doesn't.
 pub fn repair(text: &str) -> Option<Repaired> {
     let whole = crate::syntax::parse(text).err()?;
+    let ended = format!("{}\n", text.strip_suffix('\n').unwrap_or(text));
+    let text = ended.as_str();
     let mut out = Repaired {
         text: text.to_string(),
         ..Repaired::default()
     };
+    // The words of Rivet's own this file uses as names.
+    let mut words = given_words(text);
+    let mut mended = false;
     for (from, to) in declarations(text) {
         let Err(first) = crate::syntax::parse(&text[from..to]) else {
             continue;
         };
         out.decls.push(Span::new(from, to));
         let part = &text[from..to];
-        let (new, diags, blanked) = declaration(part, first);
-        out.text.replace_range(from..to, &new);
+        let d = declaration(part, first, &mut words);
+        mended |= d.mended;
+        out.text.replace_range(from..to, &d.text);
         let astray = |d: &Diagnostic| d.message == "this `}` closes nothing";
-        let mut diags = diags;
-        if diags
-            .iter()
-            .any(|d| astray(d) || d.message == "this `{` is never closed")
+        let mut diags = d.diags;
+        if !d.blanked.is_empty()
+            && diags
+                .iter()
+                .any(|d| astray(d) || d.message == "this `{` is never closed")
         {
             out.shaky.push(Span::new(from, to));
         }
@@ -78,12 +93,13 @@ pub fn repair(text: &str) -> Option<Repaired> {
         if !diags.iter().all(astray) {
             diags.retain(|d| !astray(d));
         }
-        out.diags.extend(
-            diags
-                .into_iter()
-                .map(|d| moved(at_opener(part, d), from as u32)),
-        );
-        for b in blanked {
+        out.diags
+            .extend(diags.into_iter().map(|d| moved(d, from as u32)));
+        for g in d.guesses {
+            out.guesses
+                .push(Span::new(from + g.start as usize, from + g.end as usize));
+        }
+        for b in d.blanked {
             let b = Span::new(from + b.start as usize, from + b.end as usize);
             for t in lex_partial(&text[b.start as usize..b.end as usize]) {
                 match t.tok {
@@ -99,10 +115,13 @@ pub fn repair(text: &str) -> Option<Repaired> {
             out.blanked.push(b);
         }
     }
-    if out.blanked.is_empty() || crate::syntax::parse(&out.text).is_err() {
+    if (out.blanked.is_empty() && !mended) || parse_mended(&out.text).is_err() {
         return None;
     }
-    only_the_name(text, &mut out.diags);
+    only_the_name(&mut out.diags);
+    let mut told = HashSet::new();
+    out.diags
+        .retain(|d| told.insert((d.span.start, d.message.clone())));
     // Mistakes are told as the parser tells them, from the whole file.
     if out.diags.is_empty() {
         out.diags.push(whole);
@@ -110,30 +129,28 @@ pub fn repair(text: &str) -> Option<Repaired> {
     Some(out)
 }
 
-/// `var on = 0` names a value with a word of Rivet's own, and each line that
-/// reads it then is a mistake too, `on += 1`, `{on}`: only the names are
-/// told. A mistake with a message of its own about the word is still told.
-fn only_the_name(text: &str, diags: &mut Vec<Diagnostic>) {
-    let names = |d: &Diagnostic| d.message.contains("` is a word of Rivet's own, so nothing");
-    let at = |s: Span| text.get(s.start as usize..s.end as usize).unwrap_or("");
-    let words: HashSet<&str> = diags
-        .iter()
-        .filter(|d| names(d))
-        .map(|d| at(d.span))
-        .collect();
-    let reads = |d: &Diagnostic| {
-        d.message.starts_with("expected ") || d.message.contains("` starts a line of its own")
+/// The words of Rivet's own a file names a function or a value with, which a
+/// line above may read.
+fn given_words(text: &str) -> HashSet<&'static str> {
+    let toks = lex_partial(text);
+    let names = |t: &[crate::syntax::lexer::Token]| {
+        let gives = matches!(t[0].tok, Tok::Let | Tok::Var | Tok::Fn);
+        let named = matches!(t[2].tok, Tok::Eq | Tok::Colon | Tok::LParen);
+        (gives && named).then(|| own_word(&t[1].tok)).flatten()
     };
-    diags.retain(|d| {
-        if !reads(d) {
-            return true;
-        }
-        let before = text[..d.span.start as usize].trim_end();
-        let last = before
-            .rfind(|c: char| !c.is_ascii_alphanumeric() && c != '_')
-            .map_or(before, |i| &before[i + 1..]);
-        !(words.contains(at(d.span)) || words.contains(last))
-    });
+    toks.windows(3).filter_map(names).collect()
+}
+
+/// `var on = 0` names a value with a word of Rivet's own, and a place that
+/// reads it says so too, `Lamp(on: true)`: only the names given are told, and
+/// of a word nothing in the game names, the first place that reads it.
+pub fn only_the_name(diags: &mut Vec<Diagnostic>) {
+    let word = |d: &Diagnostic, says: &str| {
+        let word = d.message.strip_suffix(says)?.trim_end();
+        Some(word.to_string())
+    };
+    let mut told: HashSet<String> = diags.iter().filter_map(|d| word(d, OWN_WORD)).collect();
+    diags.retain(|d| word(d, OWN_WORD_READ).is_none_or(|w| told.insert(w)));
 }
 
 /// A file with one stretch blanked, as for a `use` of a file that isn't there.
@@ -155,6 +172,7 @@ pub fn without(text: &str, span: Span, d: Diagnostic) -> Repaired {
         shaky: Vec::new(),
         unnamed: Vec::new(),
         names,
+        guesses: Vec::new(),
     }
 }
 
@@ -182,9 +200,13 @@ fn at_opener(text: &str, d: Diagnostic) -> Diagnostic {
 
 /// The first `{` whose `}` starts a line that isn't as far in as the line the
 /// `{` is on.
-fn unmatched(text: &str) -> Option<usize> {
+pub fn unmatched(text: &str) -> Option<usize> {
+    let start = |at: usize| {
+        let ends = text.as_bytes()[..at].iter().rposition(|&b| ends_line(b));
+        ends.map_or(0, |i| i + 1)
+    };
     let deep = |at: usize| {
-        let line = &text[text[..at].rfind('\n').map_or(0, |i| i + 1)..];
+        let line = &text[start(at)..];
         line.len() - line.trim_start_matches(' ').len()
     };
     let mut open: Vec<usize> = Vec::new();
@@ -194,7 +216,7 @@ fn unmatched(text: &str) -> Option<usize> {
             Tok::LBrace => open.push(i),
             Tok::RBrace => {
                 let from = open.pop()?;
-                let first = text[..i].rfind('\n').map_or(0, |i| i + 1) + deep(i) == i;
+                let first = start(i) + deep(i) == i;
                 if first && deep(from) != deep(i) {
                     return Some(from);
                 }
@@ -258,93 +280,121 @@ pub fn next_after(text: &str, at: usize) -> usize {
 /// how far the declaration then reads; and the mistake it stops at.
 type Try = (usize, usize, (bool, usize), Option<Diagnostic>);
 
-/// One declaration that doesn't parse: its text with the fewest lines blanked
-/// that make it parse, each mistake found on the way, and what was blanked.
-fn declaration(text: &str, first: Diagnostic) -> (String, Vec<Diagnostic>, Vec<Span>) {
-    let mut now = text.to_string();
+/// One declaration that doesn't parse, made to.
+struct Read {
+    text: String,
+    /// Each mistake found on the way.
+    diags: Vec<Diagnostic>,
+    blanked: Vec<Span>,
+    guesses: Vec<Span>,
+    /// Whether anything was read as it was meant.
+    mended: bool,
+}
+
+/// One declaration that doesn't parse: read as it was meant where that is
+/// plain, and else with the fewest lines blanked that make it parse.
+fn declaration(text: &str, first: Diagnostic, words: &mut HashSet<&'static str>) -> Read {
+    let mut out = Read {
+        text: text.to_string(),
+        diags: Vec::new(),
+        blanked: Vec::new(),
+        guesses: Vec::new(),
+        mended: false,
+    };
     let mut error = first.clone();
-    let mut diags = vec![first.clone()];
-    let mut blanked: Vec<Span> = Vec::new();
-    for _ in 0..MOST {
-        let at = (error.span.start as usize).min(text.len());
-        let opener = at_opener(&now, error.clone()).span.start as usize;
-        let lexed = crate::syntax::lexer::lex(&now).is_ok();
-        // A `match` arm keeps its block when only its cases can't be read:
-        // blanked, the lines of the block would each seem an arm. An `on`
-        // among values goes with its block, for the same reason.
-        if let Some((tried, gone)) = any_arm(&now, at).or_else(|| on_block(&now, &error)) {
-            let next = crate::syntax::parse(&tried).err();
-            if next.as_ref().is_none_or(|d| d.span.start > gone.end) {
-                now = tried;
-                blanked.push(gone);
-                match next {
-                    None => return (now, diags, blanked),
-                    Some(d) => {
-                        diags.push(d.clone());
-                        error = d;
-                        continue;
-                    }
-                }
+    let mut left = MOST;
+    // Each round reads one place more; a name may be read in many.
+    for _ in 0..400 {
+        if let Some(m) = super::mend::mend(&out.text, &error, words) {
+            out.text = m.text;
+            out.diags.extend(m.told);
+            out.guesses.extend(m.guess);
+            out.mended = true;
+            match m.next {
+                None => return out,
+                Some(d) => error = d,
             }
+            continue;
         }
-        // The stretch after which the declaration parses, else one that
-        // leaves every bracket closed, else the one that gets furthest.
-        let mut best: Option<Try> = None;
-        let mut tries = stretches(&now, opener.min(text.len()));
-        if opener != at {
-            tries.extend(stretches(&now, at));
-            tries.sort_by_key(|s| now[s.0..s.1].lines().count());
-        }
-        for (from, to) in tries {
-            let tried = blank(&now, from, to);
-            match crate::syntax::parse(&tried) {
-                Ok(_) => {
-                    // Two lines gone, each for its own mistake, are better
-                    // than a block that holds both.
-                    let long = |a: usize, b: usize| now[a..b].lines().count();
-                    if best
-                        .as_ref()
-                        .is_none_or(|b| long(from, to) <= long(b.0, b.1).max(2))
-                    {
-                        best = Some((from, to, (true, usize::MAX), None));
-                    }
-                    break;
-                }
-                Err(d) => {
-                    let far = d.span.start as usize;
-                    let closed = crate::syntax::lexer::lex(&tried).is_ok();
-                    let better = far > to.max(at) || (closed && !lexed);
-                    if better && best.as_ref().is_none_or(|b| (closed, far) > b.2) {
-                        best = Some((from, to, (closed, far), Some(d)));
-                    }
-                }
-            }
-        }
-        let Some((from, to, _, next)) = best else {
+        out.diags.push(at_opener(&out.text, error.clone()));
+        left -= 1;
+        let Some((text, gone, next)) = blanked(&out.text, &error) else {
             break;
         };
-        now = blank(&now, from, to);
-        blanked.push(Span::new(from, to));
+        out.text = text;
+        out.blanked.push(gone);
         match next {
-            None => return (now, diags, blanked),
-            Some(d) => {
-                diags.push(d.clone());
-                error = d;
+            None => return out,
+            Some(d) if left == 0 => {
+                out.diags.push(at_opener(&out.text, d));
+                break;
             }
+            Some(d) => error = d,
         }
     }
     // Only its head, when that much reads, so its name is still known.
-    if let Some((from, to)) = body(text) {
-        let tried = blank(text, from, to);
-        if crate::syntax::parse(&tried).is_ok() {
-            return (tried, vec![first], vec![Span::new(from, to)]);
+    let stretch = body(text)
+        .filter(|&(from, to)| crate::syntax::parse(&blank(text, from, to)).is_ok())
+        .unwrap_or((0, text.len()));
+    Read {
+        text: blank(text, stretch.0, stretch.1),
+        diags: vec![out.diags.into_iter().next().unwrap_or(first)],
+        blanked: vec![Span::new(stretch.0, stretch.1)],
+        guesses: Vec::new(),
+        mended: false,
+    }
+}
+
+/// The text without the lines of the mistake it stops at, where they were,
+/// and the mistake it stops at then.
+fn blanked(now: &str, error: &Diagnostic) -> Option<(String, Span, Option<Diagnostic>)> {
+    let at = (error.span.start as usize).min(now.len());
+    let opener = at_opener(now, error.clone()).span.start as usize;
+    let lexed = lex_mended(now).is_ok();
+    // A `match` arm keeps its block when only its cases can't be read:
+    // blanked, the lines of the block would each seem an arm. An `on`
+    // among values goes with its block, for the same reason.
+    if let Some((tried, gone)) = any_arm(now, at).or_else(|| on_block(now, error)) {
+        let next = parse_mended(&tried).err();
+        if next.as_ref().is_none_or(|d| d.span.start > gone.end) {
+            return Some((tried, gone, next));
         }
     }
-    (
-        blank(text, 0, text.len()),
-        vec![first],
-        vec![Span::new(0, text.len())],
-    )
+    // The stretch after which the declaration parses, else one that
+    // leaves every bracket closed, else the one that gets furthest.
+    let mut best: Option<Try> = None;
+    let mut tries = stretches(now, opener.min(now.len()));
+    if opener != at {
+        tries.extend(stretches(now, at));
+        tries.sort_by_key(|s| now[s.0..s.1].lines().count());
+    }
+    for (from, to) in tries {
+        let tried = blank(now, from, to);
+        match parse_mended(&tried) {
+            Ok(_) => {
+                // Two lines gone, each for its own mistake, are better
+                // than a block that holds both.
+                let long = |a: usize, b: usize| now[a..b].lines().count();
+                if best
+                    .as_ref()
+                    .is_none_or(|b| long(from, to) <= long(b.0, b.1).max(2))
+                {
+                    best = Some((from, to, (true, usize::MAX), None));
+                }
+                break;
+            }
+            Err(d) => {
+                let far = d.span.start as usize;
+                let closed = lex_mended(&tried).is_ok();
+                let better = far > to.max(at) || (closed && !lexed);
+                if better && best.as_ref().is_none_or(|b| (closed, far) > b.2) {
+                    best = Some((from, to, (closed, far), Some(d)));
+                }
+            }
+        }
+    }
+    let (from, to, _, next) = best?;
+    Some((blank(now, from, to), Span::new(from, to), next))
 }
 
 /// The `match` arm a byte is in, `Red, Blue => {`, with `_` for its cases,
@@ -492,12 +542,10 @@ fn lines_of(text: &str, from: usize, to: usize) -> (usize, usize) {
 fn blank(text: &str, from: usize, to: usize) -> String {
     let mut out = String::with_capacity(text.len());
     out.push_str(&text[..from]);
-    out.extend(text.as_bytes()[from..to].iter().map(|&b| {
-        if b == b'\n' || b == b'\r' {
-            b as char
-        } else {
-            ' '
-        }
+    out.extend(text.as_bytes()[from..to].iter().map(|&b| match b {
+        b'\r' => '\r',
+        _ if ends_line(b) => '\n',
+        _ => ' ',
     }));
     out.push_str(&text[to..]);
     out
@@ -537,7 +585,7 @@ mod tests {
     fn reads(text: &str) -> Repaired {
         let r = repair(text).expect("it is repaired");
         assert_eq!(r.text.len(), text.len());
-        crate::syntax::parse(&r.text).unwrap();
+        parse_mended(&r.text).unwrap();
         r
     }
 
