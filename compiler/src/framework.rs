@@ -111,6 +111,11 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/window.rivet",
         include_str!("../../framework/window.rivet"),
     ),
+    // It draws with window's `fit`.
+    (
+        "rivet/goals.rivet",
+        include_str!("../../framework/goals.rivet"),
+    ),
     (
         "rivet/witness.rivet",
         include_str!("../../framework/witness.rivet"),

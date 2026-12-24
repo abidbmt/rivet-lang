@@ -1,0 +1,210 @@
+use rivet.goals.{Ask, RivetGoals, goals, teach}
+use arena.{arena, screen}
+use field.{my_field}
+use keys.{Keys}
+use loading.{loading}
+use numbers.{METRE, numbers}
+use soldier.{Soldier, fallen, start}
+use told.{line}
+use view.{away, played}
+use walk.{climb_from}
+
+-- What the farm teaches: a key and a few words, once, when there is time to read them. Never a number that the game
+-- keeps to itself, and nothing while anybody could be shot.
+
+pub enum Lesson {
+    Climb
+    Breath
+    Lean
+    Magazine
+    Automatic
+}
+
+pub text Taught in English {
+    Climb => "Climb over"
+    Breath => "Hold your breath"
+    Lean => "Lean out"
+    Magazine => "Hold: check your magazine"
+    Automatic => "Automatic, or single"
+}
+
+pub let lessons = goals(Lesson.cases, |lesson| "{lesson}")
+
+-- An enemy this near and in the picture is no time for words, in metres.
+let DANGER = 60
+
+-- The player's soldier, while they stand and play it themselves and nothing else is said.
+client fn free() -> Soldier? {
+    let me = screen.own() ?? return nil
+    if loading or away or played != nil or line != "" or fallen(me.near) { nil } else { me }
+}
+
+client fn in_danger(me: Soldier) -> bool {
+    let camera = workspace.CurrentCamera ?? return true
+
+    me.near.shaken > 0 or screen.things().find(|man| {
+        if man.near.side == me.near.side or fallen(man.near) or (man.near.at - me.near.at).Magnitude > DANGER * METRE {
+            return false
+        }
+
+        let (_, on_screen) = camera.WorldToViewportPoint(man.near.at + Vector3(0, METRE, 0))
+        on_screen
+    }) != nil
+}
+
+-- Whether the soldier is like this, and nobody is about.
+client fn calm(like: fn(Soldier) -> bool) -> bool {
+    let me = free() ?? return false
+    like(me) and not in_danger(me)
+}
+
+client fn is_so(like: fn(Soldier) -> bool) -> bool {
+    let me = screen.own() ?? return false
+    like(me)
+}
+
+client fn ask(lesson: Lesson) -> Ask[Lesson] {
+    match lesson {
+        Climb => Ask(
+            text: Taught.Climb,
+            key: Keys.climb,
+            needed: || calm(|me| me.near.doing == .Walking and climb_from(my_field, me.near) != nil),
+            done: || is_so(|me| match me.near.doing {
+                Climbing(_, _, _) => true
+                _ => false
+            }),
+            wait: 2,
+        )
+        Breath => Ask(
+            text: Taught.Breath,
+            key: Keys.run,
+            needed: || (free()?.own().hold.carry.at.X ?? 0) > 0.9,
+            done: || is_so(|me| me.own().hold.still > 0.5),
+            wait: 0.5,
+        )
+        Lean => Ask(
+            text: Taught.Lean,
+            key: Keys.lean,
+
+            -- Crouched and still, behind something as a rule.
+            needed: || calm(|me| me.near.crouch > 0.9 and me.near.velocity.Magnitude < METRE / 2),
+            done: || is_so(|me| math.abs(me.near.lean) > 0.5),
+        )
+        Magazine => Ask(
+            text: Taught.Magazine,
+            key: Keys.reload,
+            needed: || calm(|me| me.own().rounds < numbers.shooting.rounds * 2 / 3),
+            done: || is_so(|me| me.near.grip == .Looking),
+        )
+        Automatic => Ask(
+            text: Taught.Automatic,
+            key: Keys.switch,
+            needed: || calm(|me| me.own().shots >= 5),
+            done: || is_so(|me| not me.own().single),
+        )
+    }
+}
+
+client {
+    teach(Lesson.cases, ask, high: 0.72)
+}
+
+------------------------------------------------------------------------
+-- A player who does each
+------------------------------------------------------------------------
+
+test fn comes_to(player: Player, lesson: Lesson) {
+    var waits = 0
+
+    while not RivetGoals.of(player)!.came.has("{lesson}") and waits < 100 {
+        await task.wait(0.1)
+        waits += 1
+    }
+
+    expect(waits < 100)
+    await task.wait(3.5)
+}
+
+test fn shoots(player: Player) {
+    for _ in 1..13 {
+        press(player, .MouseLeftButton)
+        await task.wait(0.2)
+    }
+}
+
+test fn learn(player: Player, lesson: Lesson) {
+    -- Everybody begins behind the wall.
+    start(arena.of(player)[1])
+    await task.wait(1)
+
+    match lesson {
+        Climb => {
+            hold(player, .W)
+            await comes_to(player, lesson)
+            press(player, .Space)
+            await task.wait(1.5)
+            release(player, .W)
+        }
+        Breath => {
+            hold(player, .MouseRightButton)
+            await comes_to(player, lesson)
+            hold(player, .LeftShift)
+            await task.wait(1.5)
+            release(player, .LeftShift)
+            release(player, .MouseRightButton)
+        }
+        Lean => {
+            press(player, .C)
+            await comes_to(player, lesson)
+            hold(player, .E)
+            await task.wait(1)
+            release(player, .E)
+            press(player, .C)
+        }
+        Magazine => {
+            await shoots(player)
+            await comes_to(player, lesson)
+            hold(player, .R)
+            await task.wait(1.5)
+            release(player, .R)
+            await task.wait(2)
+        }
+        Automatic => {
+            await shoots(player)
+            await comes_to(player, lesson)
+            press(player, .V)
+        }
+    }
+
+    await task.wait(0.5)
+}
+
+test("each lesson of the farm is asked when there is time for it, and done, in any order") {
+    numbers.fighting.a_side = 0
+    let luck = Random.new(3)
+
+    for _ in 1..3 {
+        let ana = await join("Ana")
+        let kept = RivetGoals.of(ana)!
+        kept.done.clear()
+        kept.came.clear()
+        await leave(ana)
+        let back = await join("Ana")
+        await task.wait(9)
+
+        -- On Roblox a test's player has no screen.
+        if not arena.of(back)[1].hands.there {
+            return
+        }
+
+        let order = Lesson.cases.copy()
+        luck.Shuffle(order)
+
+        for lesson in order {
+            await learn(back, lesson)
+            expect(lessons.knows(back, lesson))
+        }
+
+        await leave(back)
+    }
+}

@@ -39,6 +39,7 @@ You are not a Roblox character. A fighter is a thing of [rivet.act](../../framew
 | [wire.rivet](wire.rivet) | A fighter as the server sends it, in few bytes |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [hud.rivet](hud.rivet), [signs.rivet](signs.rivet) | The controls, the camera, what you are told, the marks at the edge of sight |
 | [bodies.rivet](bodies.rivet), [blows.rivet](blows.rivet), [sounds.rivet](sounds.rivet) | The fighters as boxes, what each end of a blow looks like, sounds |
+| [taught.rivet](taught.rivet) | What the crypt teaches, a key and a few words the first time each is needed, never again to whoever has done it |
 | [person.rivet](person.rivet) | Somebody at the keys who sees the screen a fifth to a quarter of a second late, for tests and films |
 | [guide.rivet](guide.rivet) | Shows that script the way through a whole visit |
 | [played.rivet](played.rivet) | The tests |

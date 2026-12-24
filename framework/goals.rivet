@@ -1,0 +1,415 @@
+use rivet.window.{fit}
+
+-- What a game asks of a player in their first minutes. A goal is one case of the game's own enum: it is said when it is
+-- first needed, goes once it was done, and is never said again to whoever has done it. What is done is saved with the
+-- player, and how many come to each goal and how many get through it is counted in Roblox's own analytics.
+
+-- One goal: what is asked, when, and how one sees that it is done.
+pub struct Ask[G] {
+    -- Four words or fewer. The key is drawn before them.
+    text: Rich
+
+    -- The action it speaks of. Without `done`, using it while it is needed is what does it.
+    key: InputAction? = nil
+
+    -- Asked about ten times a second, until the goal is done.
+    needed: fn() -> bool = || true
+
+    -- True once it is done, whether it was asked or not. With neither this nor `key`, the server says so: `finish`.
+    done: (fn() -> bool)? = nil
+
+    -- Said only once this one is done.
+    after: G? = nil
+
+    -- So many seconds it is needed before it is said: whoever knows it already never sees it.
+    wait: number = 3
+}
+
+-- A line stays for so long, and comes back when it is needed again, so often in one visit at most.
+let SHOWN_FOR = 9
+let MOST = 3
+
+-- A need that is back within this many seconds never went.
+let LINGERS = 1.5
+
+------------------------------------------------------------------------
+-- The course: which line is said now
+------------------------------------------------------------------------
+
+struct Line {
+    -- Its place among the game's goals.
+    number: int
+    text: Rich
+    key: InputAction?
+    needed: fn() -> bool
+    done: (fn() -> bool)?
+    after: int?
+    wait: number
+
+    -- When it was needed first, and last, while it is.
+    since: number? = nil
+    last: number = 0
+
+    -- How often it was said, and whether it was said for this need.
+    said: int = 0
+    rests: bool = false
+
+    fn is_done(self) -> bool {
+        let done = self.done ?? return false
+        done()
+    }
+}
+
+struct Course {
+    lines: [Line] = []
+    known: Set[int] = Set([])
+    now: Line? = nil
+    began: number = 0
+
+    -- Somebody comes to a goal, and has done it.
+    asks: fn(int) = |_| {}
+    ends: fn(int) = |_| {}
+
+    fn finish(self, line: Line) {
+        if self.known.has(line.number) {
+            return
+        }
+
+        self.known.add(line.number)
+        self.ends(line.number)
+
+        if self.now == line {
+            self.now = nil
+        }
+    }
+
+    -- Whether it is needed now, by the last look.
+    fn needs(self, line: Line, clock: number) -> bool {
+        if let after = line.after {
+            if not self.known.has(after) {
+                return false
+            }
+        }
+
+        if line.needed() {
+            line.last = clock
+
+            if line.since == nil {
+                line.since = clock
+                self.asks(line.number)
+            }
+        } else if clock - line.last > LINGERS {
+            line.since = nil
+            line.rests = false
+        }
+
+        line.since != nil
+    }
+
+    -- The line to show, which is gone the moment nothing needs it.
+    fn shown(self, clock: number) -> Line? {
+        if self.now?.last == clock { self.now } else { nil }
+    }
+
+    fn look(self, clock: number) {
+        var next: Line? = nil
+
+        if let line = self.now {
+            if self.known.has(line.number) {
+                self.now = nil
+            }
+        }
+
+        for line in self.lines {
+            if self.known.has(line.number) {
+                continue
+            }
+
+            if line.is_done() {
+                self.finish(line)
+                continue
+            }
+
+            let needed = self.needs(line, clock)
+
+            if self.now == line and (not needed or clock - self.began > SHOWN_FOR) {
+                self.now = nil
+                line.rests = needed
+            }
+
+            let ripe = needed and not line.rests and line.said < MOST and clock - (line.since ?? clock) >= line.wait
+
+            if next == nil and ripe {
+                next = line
+            }
+        }
+
+        if self.now == nil {
+            if let line = next {
+                self.now = line
+                self.began = clock
+                line.said += 1
+            }
+        }
+    }
+}
+
+------------------------------------------------------------------------
+-- The server: what each player has done
+------------------------------------------------------------------------
+
+pub saved struct RivetGoals {
+    -- By name. One the game no longer has stays here, and does nothing.
+    came: Set[string] = Set([])
+    done: Set[string] = Set([])
+}
+
+let names: [string] = []
+
+struct Goals[G] {
+    named: fn(G) -> string
+
+    -- On the server: this one is done. True the first time, which is when to give what it gives.
+    fn finish(self, player: Player, goal: G) -> bool {
+        let first = finishes(player, self.named(goal))
+
+        if first {
+            tell_done(player)
+        }
+
+        first
+    }
+
+    fn knows(self, player: Player, goal: G) -> bool {
+        RivetGoals.of(player)?.done.has(self.named(goal)) ?? false
+    }
+}
+
+-- A game's goals, in the order they are asked when several are needed at once. A game has one such list.
+pub fn goals[G](all: [G], named: fn(G) -> string) -> Goals[G] {
+    if names.len() > 0 {
+        error("a game has one list of goals")
+    }
+
+    for goal in all {
+        names.push(named(goal))
+    }
+
+    Goals(named: named)
+}
+
+-- What is counted, for a test to hear. Roblox counts nothing in Studio.
+pub var counted: fn(Player, string, string) = |player, name, step| {
+    if RunService.IsStudio() {
+        return
+    }
+
+    let number = if step == "Came" { 1 } else { 2 }
+    AnalyticsService.LogFunnelStepEvent(player, "Goals", "{player.UserId} {name}", number, step, ["CustomField01": name])
+}
+
+fn finishes(player: Player, name: string) -> bool {
+    let kept = RivetGoals.of(player) ?? return false
+
+    if kept.done.has(name) {
+        return false
+    }
+
+    kept.done.add(name)
+    counted(player, name, "Done")
+    true
+}
+
+-- A player's own word for it: they can only fool themselves.
+@limit(per_second: 10)
+pub server remote fn goal_done(player: Player, number: int) {
+    if number >= 1 and number <= names.len() {
+        let _ = finishes(player, names[number])
+    }
+}
+
+@limit(per_second: 10)
+pub server remote fn goal_came(player: Player, number: int) {
+    let kept = RivetGoals.of(player) ?? return
+
+    if number < 1 or number > names.len() {
+        return
+    }
+
+    let name = names[number]
+
+    if not kept.came.has(name) and not kept.done.has(name) {
+        kept.came.add(name)
+        counted(player, name, "Came")
+    }
+}
+
+fn tell_done(player: Player) {
+    let kept = RivetGoals.of(player) ?? return
+    let done: [int] = []
+
+    for (i, name) in names.enumerate() {
+        if kept.done.has(name) {
+            done.push(i)
+        }
+    }
+
+    goals_known(player, done)
+}
+
+------------------------------------------------------------------------
+-- The player's screen
+------------------------------------------------------------------------
+
+client let course = Course(asks: |number| goal_came(number), ends: |number| goal_done(number))
+
+-- Until the server has said what is done, nothing is asked.
+client var ready = false
+
+-- The place in the game's list of the goal that is asked now, or 0.
+pub client var asking = 0
+client var text: Rich = ""
+client var down = 0.6
+client var key: InputAction? = nil
+
+client remote fn goals_known(done: [int]) {
+    for number in done {
+        course.known.add(number)
+    }
+
+    ready = true
+}
+
+-- The touch button of an action, if it has one.
+client fn button_of(action: InputAction) -> GuiButton? {
+    for one in action.GetChildren() {
+        if let button = (one as? InputBinding)?.UIButton {
+            return button
+        }
+    }
+
+    nil
+}
+
+client var ring: UIStroke? = nil
+
+client fn say(line: Line?) {
+    asking = line?.number ?? 0
+    text = line?.text ?? ""
+    key = line?.key
+    ring?.Destroy()
+    ring = nil
+
+    if let action = line?.key {
+        if let button = button_of(action) {
+            ring = UIStroke(Thickness: 4, Color: Color3.new(1, 1, 1), ApplyStrokeMode: .Border, Parent: button)
+        }
+    }
+}
+
+-- What a goal looks like: its key, and its words.
+client fn drawn(text: Rich, key: InputAction?) -> Frame {
+    Frame(
+        AnchorPoint: Vector2(0.5, 0.5),
+        Position: UDim2.fromScale(0.5, down),
+        AutomaticSize: .XY,
+        BackgroundTransparency: 1,
+        Visible: text != "",
+    ) {
+        UIListLayout(FillDirection: .Horizontal, VerticalAlignment: .Center, Padding: UDim(0, 10))
+
+        InputActionLabel(
+            InputAction: key,
+            Visible: key != nil,
+            Size: UDim2.fromOffset(36, 36),
+            BackgroundTransparency: 1,
+            TextColor3: Color3.fromRGB(235, 235, 230),
+            TextSize: 24,
+        )
+
+        TextLabel(
+            Text: text,
+            AutomaticSize: .XY,
+            BackgroundTransparency: 1,
+            TextColor3: Color3.fromRGB(235, 235, 230),
+            TextStrokeTransparency: 0.3,
+            TextSize: 24,
+            Font: .BuilderSansBold,
+        )
+    }
+}
+
+client fn place_of[G](all: [G], goal: G?) -> int? {
+    let goal = goal ?? return nil
+
+    for (i, one) in all.enumerate() {
+        if one == goal {
+            return i
+        }
+    }
+
+    nil
+}
+
+-- From now on this player is asked what the game's goals ask. `all` is the list that `goals` was given, and `high` how
+-- far down the screen the line stands, from 0 to 1.
+pub client fn teach[G](all: [G], ask: fn(G) -> Ask[G], high: number = 0.6) {
+    down = high
+
+    for (number, goal) in all.enumerate() {
+        let one = ask(goal)
+
+        let line = Line(
+            number: number,
+            text: one.text,
+            key: one.key,
+            needed: one.needed,
+            done: one.done,
+            after: place_of(all, one.after),
+            wait: one.wait,
+        )
+
+        course.lines.push(line)
+
+        if let action = one.key {
+            if one.done == nil {
+                on action.StateChanged |state| {
+                    if line.since != nil and state != false and ready {
+                        course.finish(line)
+                    }
+                }
+            }
+        }
+    }
+}
+
+client {
+    var was: Line? = nil
+
+    every(0.1) {
+        if ready {
+            let clock = os.clock()
+            course.look(clock)
+            let line = course.shown(clock)
+
+            if line != was {
+                was = line
+                say(line)
+            }
+        }
+    }
+
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Name: "Goals", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
+        fit()
+        drawn(text, key)
+    }
+}
+
+on RivetGoals.added |player, _| {
+    tell_done(player)
+}
+
+-- Without its save nobody knows what a player has done, so nothing is asked, and they play on.
+on RivetGoals.not_loaded {}

@@ -2781,6 +2781,15 @@ class_methods.LogService = {
 		say_warning(fill_template(template, context))
 	end,
 }
+-- What a game counts goes to Roblox's dashboard, which nothing in a game reads.
+class_methods.AnalyticsService = {
+	LogCustomEvent = function() end,
+	LogEconomyEvent = function() end,
+	LogFunnelStepEvent = function() end,
+	LogOnboardingFunnelStepEvent = function() end,
+	LogProgressionEvent = function() end,
+}
+
 class_methods.CollectionService = {
 	AddTag = function(_, i, tag)
 		add_tag(i, tag)

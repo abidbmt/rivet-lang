@@ -26,6 +26,7 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [again.rivet](again.rivet) | A death again: K after it shows its last five seconds with both pairs of eyes, the bullet's line and the reason, and any key goes back. L shows whoever leads the evening any death of the last five minutes, also from above: left and right for another, up for other eyes, down for the speed |
 | [loading.rivet](loading.rivet) | Black, until the soldiers and the gun have their pictures |
 | [told.rivet](told.rivet) | The one line of words on the screen |
+| [taught.rivet](taught.rivet) | What the farm teaches: a key and a few words, once, while nobody could be shot |
 | [arena.rivet](arena.rivet) | The soldiers on the server and on each screen |
 | [wire.rivet](wire.rivet) | A soldier as the server sends it, in few bytes |
 | [keys.rivet](keys.rivet) | The controls |

@@ -1,0 +1,356 @@
+use rivet.goals.{Ask, RivetGoals, asking, counted, goals, goal_came, goal_done, teach}
+
+-- A small game that asks for five things, for the tests of rivet.goals.
+
+input struct Keys {
+    @keys(.MouseRightButton, .ButtonL1, touch: "Shield")
+    guard: bool
+
+    @keys(.R, .ButtonR2, touch: "Heavy")
+    heavy: bool
+
+    @keys((.Q, .E), (.DPadLeft, .DPadRight), touch: nil)
+    lean: number
+}
+
+pub enum Lesson {
+    Shield
+    Heavy
+    Lean
+    Run
+    Chest
+}
+
+text Say in English {
+    Shield => "Shield up"
+    Heavy => "Break the shield"
+    Lean => "Lean out"
+    Run => "Run"
+    Chest => "Find the chest"
+}
+
+text Say in German {
+    Shield => "Schild hoch"
+    Heavy => "Schild brechen"
+    Lean => "Hinauslehnen"
+    Run => "Lauf"
+    Chest => "Finde die Truhe"
+}
+
+-- What is there for each player to need, and what they do.
+pub player struct Scene {
+    foe: bool = false
+    bearer: bool = false
+    corner: bool = false
+    runs: bool = false
+}
+
+pub let lessons = goals(Lesson.cases, |lesson| "{lesson}")
+
+client fn ask(lesson: Lesson) -> Ask[Lesson] {
+    match lesson {
+        Shield => Ask(
+            text: Say.Shield,
+            key: Keys.guard,
+            needed: || Scene.mine.foe,
+        )
+        Heavy => Ask(
+            text: Say.Heavy,
+            key: Keys.heavy,
+            needed: || Scene.mine.bearer,
+            after: .Shield,
+        )
+        Lean => Ask(
+            text: Say.Lean,
+            key: Keys.lean,
+            needed: || Scene.mine.corner,
+        )
+        Run => Ask(
+            text: Say.Run,
+            done: || Scene.mine.runs,
+            wait: 10,
+        )
+        Chest => Ask(text: Say.Chest)
+    }
+}
+
+client {
+    teach(Lesson.cases, ask)
+}
+
+-- What each player's screen says now, for the tests.
+player struct Screen {
+    says: string = ""
+}
+
+server remote fn shown(player: Player, number: int) {
+    let screen = Screen.of(player) ?? return
+    screen.says = if number == 0 { "" } else { "{Lesson.cases[number]}" }
+}
+
+client {
+    var was = 0
+
+    on RunService.RenderStepped {
+        if asking != was {
+            was = asking
+            shown(was)
+        }
+    }
+}
+
+-- What Roblox would count.
+let counts: [string] = []
+
+counted = |player, name, step| {
+    counts.push("{player.Name} {name} {step}")
+}
+
+fn heard(player: Player) -> string {
+    counts.filter(|one| string.find(one, player.Name) != nil).join(", ")
+}
+
+-- The rest done, so that a test sees one goal alone.
+test fn only(player: Player, left: [Lesson]) {
+    for lesson in Lesson.cases {
+        if not left.contains(lesson) {
+            expect(lessons.finish(player, lesson))
+        }
+    }
+
+    counts.clear()
+}
+
+test("a key is shown once it is needed for a while, goes when it was used, and never comes back") {
+    let ana = await join("Ana")
+    only(ana, [.Shield])
+    Scene.of(ana)!.foe = true
+    await task.wait(2)
+    expect(Screen.of(ana)!.says == "")
+    await task.wait(2)
+    expect(Screen.of(ana)!.says == "Shield")
+    press(ana, .MouseRightButton)
+    await task.wait(0.5)
+    expect(Screen.of(ana)!.says == "")
+    expect(lessons.knows(ana, .Shield))
+    expect(heard(ana) == "Ana Shield Came, Ana Shield Done")
+    await task.wait(30)
+    expect(Screen.of(ana)!.says == "")
+    await leave(ana)
+
+    let back = await join("Ana")
+    Scene.of(back)!.foe = true
+    await task.wait(30)
+    expect(Screen.of(back)!.says == "")
+    expect(heard(back) == "Ana Shield Came, Ana Shield Done")
+}
+
+test("a gamepad and a finger do it too, and so does a key of two ways") {
+    for (name, uses) in [
+        ("Ana", |player: Player| press(player, .ButtonL1)),
+        ("Bo", |player: Player| press(player, "Shield")),
+    ] {
+        let player = await join(name)
+        only(player, [.Shield])
+        Scene.of(player)!.foe = true
+        await task.wait(4)
+        uses(player)
+        await task.wait(0.5)
+        expect(lessons.knows(player, .Shield))
+    }
+
+    let cy = await join("Cy")
+    only(cy, [.Lean])
+    Scene.of(cy)!.corner = true
+    await task.wait(4)
+    expect(Screen.of(cy)!.says == "Lean")
+    hold(cy, .Q)
+    await task.wait(0.5)
+    expect(Screen.of(cy)!.says == "" and lessons.knows(cy, .Lean))
+}
+
+test("whoever knows it already never sees a word") {
+    let ana = await join("Ana")
+    only(ana, [.Shield, .Run])
+    let scene = Scene.of(ana)!
+    scene.foe = true
+    await task.wait(1)
+    press(ana, .MouseRightButton)
+    scene.runs = true
+    await task.wait(30)
+    expect(Screen.of(ana)!.says == "")
+    expect(lessons.knows(ana, .Shield) and lessons.knows(ana, .Run))
+}
+
+test("one goal waits for another, and one the screen decides nothing about waits for the server") {
+    let ana = await join("Ana")
+    only(ana, [.Shield, .Heavy, .Chest])
+    Scene.of(ana)!.bearer = true
+    await task.wait(5)
+    expect(Screen.of(ana)!.says == "Chest")
+    press(ana, .R)
+    await task.wait(0.5)
+    expect(not lessons.knows(ana, .Heavy))
+    expect(lessons.finish(ana, .Chest))
+    expect(not lessons.finish(ana, .Chest))
+    expect(lessons.finish(ana, .Shield))
+    await task.wait(5)
+    expect(Screen.of(ana)!.says == "Heavy")
+    press(ana, .R)
+    await task.wait(0.5)
+    expect(Screen.of(ana)!.says == "" and lessons.knows(ana, .Heavy))
+}
+
+test("a line nobody heeds goes by itself, and comes three times a visit at most") {
+    let ana = await join("Ana")
+    only(ana, [.Shield])
+    let scene = Scene.of(ana)!
+    var times = 0
+
+    for _ in 1..6 {
+        scene.foe = true
+        await task.wait(5)
+
+        if Screen.of(ana)!.says == "Shield" {
+            times += 1
+        }
+
+        await task.wait(9)
+        expect(Screen.of(ana)!.says == "")
+        await task.wait(20)
+        expect(Screen.of(ana)!.says == "")
+        scene.foe = false
+        await task.wait(3)
+    }
+
+    expect(times == 3)
+    expect(heard(ana) == "Ana Shield Came")
+}
+
+test("nobody claims a goal the game doesn't have") {
+    let ana = await join("Ana")
+    only(ana, [.Heavy])
+    let before = RivetGoals.of(ana)!.done.len()
+    goal_done(ana, 9)
+    goal_came(ana, 9)
+    await task.wait(0.5)
+    expect(RivetGoals.of(ana)!.done.len() == before)
+    expect(heard(ana) == "")
+}
+
+-- What a player does for each: brings it about that it is needed, and does it.
+test fn play(player: Player, lesson: Lesson) {
+    let scene = Scene.of(player)!
+
+    match lesson {
+        Shield => {
+            scene.foe = true
+            await task.wait(4)
+            press(player, .MouseRightButton)
+            scene.foe = false
+        }
+        Heavy => {
+            scene.bearer = true
+            await task.wait(4)
+            press(player, .R)
+            scene.bearer = false
+        }
+        Lean => {
+            scene.corner = true
+            await task.wait(4)
+            hold(player, .E)
+            await task.wait(0.2)
+            release(player, .E)
+            scene.corner = false
+        }
+        Run => {
+            scene.runs = true
+            await task.wait(0.3)
+        }
+        Chest => {
+            let _ = lessons.finish(player, .Chest)
+        }
+    }
+
+    await task.wait(0.3)
+}
+
+-- A player with an old save: which of the goals it holds, as the bits of a number.
+test fn visit(name: string, save: int, order: [Lesson]) {
+    let ana = await join(name)
+    let kept = RivetGoals.of(ana)!
+    kept.done.clear()
+    kept.came.clear()
+
+    -- One that an older version of the game had.
+    kept.done.add("Dance")
+
+    for (i, lesson) in Lesson.cases.enumerate() {
+        if bit32.extract(save, i - 1) == 1 {
+            kept.done.add("{lesson}")
+        }
+    }
+
+    await leave(ana)
+    counts.retain(|one| string.find(one, name) == nil)
+    let back = await join(name)
+
+    -- The heavy blow waits for the shield, so it may take two rounds.
+    for round in 1..2 {
+        for lesson in order {
+            if round == 1 or not lessons.knows(back, lesson) {
+                await play(back, lesson)
+            }
+        }
+    }
+
+    for (i, lesson) in Lesson.cases.enumerate() {
+        let had = bit32.extract(save, i - 1) == 1
+        expect(lessons.knows(back, lesson))
+        expect(counts.filter(|one| one == "{name} {lesson} Done").len() == if had { 0 } else { 1 })
+        expect(not had or not counts.contains("{name} {lesson} Came"))
+    }
+
+    expect(RivetGoals.of(back)!.done.has("Dance"))
+    await leave(back)
+}
+
+-- Eight saves at once, in five orders each.
+test fn visits(first: int) {
+    let luck = Random.new(first)
+
+    for _ in 1..5 {
+        var here = 0
+
+        for save in first..first + 7 {
+            let order = Lesson.cases.copy()
+            luck.Shuffle(order)
+            here += 1
+
+            spawn {
+                await visit("P{save}.", save, order)
+                here -= 1
+            }
+        }
+
+        while here > 0 {
+            await task.wait(0.5)
+        }
+    }
+}
+
+test("every goal is done in any order, and asked of nobody who has done it, from old saves 0 to 7") {
+    await visits(0)
+}
+
+test("from old saves 8 to 15") {
+    await visits(8)
+}
+
+test("from old saves 16 to 23") {
+    await visits(16)
+}
+
+test("from old saves 24 to 31") {
+    await visits(24)
+}
