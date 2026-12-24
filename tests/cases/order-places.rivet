@@ -1,0 +1,61 @@
+-- A place is set last, once its value is worked out: a place that isn't
+-- there stops only then. A value that removes the entity it is for stops
+-- there too, and never sets the one that took its place.
+entity struct Spark {
+    at: int
+}
+
+enum Door {
+    Shut -> Locked
+    Locked(key: int) -> Shut
+}
+
+struct House {
+    door: Door = .Shut
+}
+
+let prices = [1, 2]
+
+fn swap(spark: Spark) -> int {
+    Spark.remove(spark)
+    Spark.add(at: 1)
+    99
+}
+
+fn say(word: string) -> int {
+    print(word)
+    2
+}
+
+let first = Spark.add(at: 5)
+let second = Spark.add(at: 6)
+let hall = House()
+
+spawn {
+    first.at = swap(first)
+}
+
+spawn {
+    second.at += swap(second)
+}
+
+spawn {
+    first.at = say("for a spark removed")
+}
+
+spawn {
+    prices[say("for the place")] = say("for the value")
+    prices[3] = say("for a place past the end")
+}
+
+for _ in 1..2 {
+    spawn {
+        hall.door = .Locked(key: say("for a door"))
+    }
+}
+
+for spark in Spark {
+    print(spark.at)
+}
+
+print("{prices} {hall}")

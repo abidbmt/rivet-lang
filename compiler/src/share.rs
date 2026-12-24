@@ -553,8 +553,9 @@ impl Sharer {
     /// from it, and the reads after read the local. `mob.position += d` then
     /// `mob.position.X` reads the field once, not twice, and native code
     /// knows the local's type (the towers' step, 3.2 to 2.4 ms native). The
-    /// object must be a read that cannot fail, so working the value out
-    /// first changes no order of effects. Whether it did.
+    /// object must be a read that cannot fail and that the value cannot
+    /// change, so working the value out first changes no order. Whether it
+    /// did.
     fn forward(&self, p: &mut Program, b: &mut Block, j: usize) -> bool {
         let Some(TStmt::Assign {
             place: Place::Field(o, f),
@@ -590,7 +591,7 @@ impl Sharer {
         let Some(base) = key(p, o) else {
             return false;
         };
-        if base.fails() {
+        if base.fails() || base.killed_by(&self.a.expr(p, value)) {
             return false;
         }
         let k = Key::Field(Box::new(base), Some(s), f);

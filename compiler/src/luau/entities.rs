@@ -299,7 +299,7 @@ impl Writer<'_> {
 
     /// The loop over an entity struct and the field index of `f`, when `o`
     /// names an entity a loop being written is on.
-    fn ent_at(&self, o: TExprId) -> Option<usize> {
+    pub(super) fn ent_at(&self, o: TExprId) -> Option<usize> {
         let TExprKind::Local(l) = self.p.expr(o).kind else {
             return None;
         };

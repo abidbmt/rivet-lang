@@ -1,0 +1,83 @@
+-- A name read before a call that sets it keeps the value it had, wherever
+-- the two stand: Luau reads a local only when the operator, the index or
+-- the call it is in runs.
+var top = 3
+
+struct Foe {
+    born: int
+    hp: int
+}
+
+value struct Spot {
+    x: int
+    y: int
+}
+
+fn raise() -> int {
+    top += 1
+    1
+}
+
+fn pair(a: int, b: int) -> int {
+    a * 10 + b
+}
+
+fn go() {
+    var x = 3
+
+    let up = || -> int {
+        x += 1
+        1
+    }
+
+    print("a local: {x - up()}, {x}")
+    print("the file's: {top - raise()}, {top}")
+    print("compared: {x < up() + 3}")
+    print("two values: {math.max(x, up())}, {pair(x, up())}")
+
+    let list = [10, 20, 30, 40, 50, 60, 70, 80]
+    print("as an index: {list[x - 6 + up()]}")
+
+    let m: [int: int] = [:]
+    m[x] = up()
+    print("as a key: {m} {x}")
+
+    let whole = x * 2 + if up() > 0 {
+        up()
+        x
+    } else {
+        0
+    }
+
+    print("before lines: {whole}")
+
+    var here = Foe(born: 1, hp: 1)
+    let first = here
+
+    let swap = || -> int {
+        here = Foe(born: 2, hp: 2)
+        50
+    }
+
+    here.hp += swap()
+    print("the owner: {first.hp} {here.hp}")
+    here = first
+    here.hp = swap()
+    print("the owner: {first.hp} {here.hp}")
+}
+
+go()
+
+-- A struct pushed into a list kept field by field, and one made by its pool.
+let foes: [Foe] = []
+
+fn born() {
+    foes.push(Foe(born: top, hp: raise() * 10))
+
+    for foe in foes {
+        print("{foe.born} {foe.hp}")
+    }
+}
+
+born()
+print("{Spot(y: top, x: raise())} {top}")

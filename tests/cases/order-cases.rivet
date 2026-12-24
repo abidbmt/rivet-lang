@@ -1,0 +1,41 @@
+-- A case kept in its struct's fields is read in its turn, as any value is:
+-- before a later value changes it, and after an earlier one did.
+enum Mood {
+    Calm
+    Angry(level: int)
+}
+
+struct Foe {
+    mood: Mood = .Calm
+    hp: int = 1
+}
+
+let boss = Foe()
+let seen: [int: Foe] = [:]
+
+fn anger(level: int) -> int {
+    boss.mood = .Angry(level: level)
+    level
+}
+
+fn go(calm: bool) {
+    seen[anger(1)] = Foe(mood: if calm {
+        .Calm
+    } else {
+        boss.mood
+    })
+
+    let before = Foe(mood: boss.mood, hp: if anger(2) > 0 {
+        anger(3)
+    } else {
+        0
+    })
+
+    let after = Foe(hp: anger(4), mood: boss.mood)
+    print("{seen} {before} {after}")
+
+    boss.mood = .Angry(level: anger(5) + 1)
+    print(boss.mood)
+}
+
+go(false)
