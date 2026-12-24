@@ -1,6 +1,7 @@
 //! How things move and what a hit shows: `tests/moment/`. `spring/` holds
 //! `rivet.spring` against its law, at 30 and at 240 frames a second, and `effect/`
-//! what `rivet.effect` shows, in which frame, and what goes first.
+//! what `rivet.effect` shows, in which frame, and what goes first. And
+//! `rivet.camera`, in `tests/camera/`, past all that makes a camera jump.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -48,4 +49,9 @@ fn motion_is_the_same_at_any_frame_rate() {
 #[test]
 fn a_hit_is_one_moment() {
     passes("tests/moment/effect");
+}
+
+#[test]
+fn a_camera_never_cuts_and_is_never_in_a_wall() {
+    passes("tests/camera");
 }

@@ -98,6 +98,8 @@ pub struct Sides {
     /// runs, and the name of the code around them (`numbers::code`).
     pub numbers: Vec<numbers::Number>,
     pub code: String,
+    /// Its asset structs' models, each where its code finds it.
+    pub models: Vec<project::Kept>,
 }
 
 /// One Rivet file to the Luau of each side.
@@ -197,6 +199,7 @@ fn compile_sides_now(
         server,
         client,
         warnings,
+        models: assets::models(&program, file),
         saves: saves::of(&program),
         numbers: program.numbers,
         code: code.unwrap_or_default(),
@@ -350,7 +353,9 @@ fn checked(file: &SourceFile) -> Result<(typed::Program, Vec<Diagnostic>), Vec<D
         Ok(tree) => tree,
         Err(d) => return Err(all_mistakes(file, d)),
     };
-    let (mut program, mut diags, names) = check::check_names(&tree, &file.parts, None);
+    let (mut program, mut diags, names) = assets::found::with(file.found.as_ref(), || {
+        check::check_names(&tree, &file.parts, None)
+    });
     if file.api().is_some_and(|p| p.plugin) {
         diags.extend(plugin::mistakes(&tree));
     }
@@ -398,6 +403,8 @@ pub struct TestPlan {
     pub roblox: Option<(luau::Luau, Vec<String>)>,
     /// The program's warnings, which never stop its tests.
     pub warnings: Vec<Diagnostic>,
+    /// Its asset structs' models.
+    models: Vec<project::Kept>,
 }
 
 impl TestPlan {
@@ -406,6 +413,7 @@ impl TestPlan {
     pub fn keep(&mut self, dir: &std::path::Path) -> Result<(), String> {
         if let Some((module, _)) = &mut self.roblox {
             module.kept = project::kept(dir)?;
+            module.kept.append(&mut self.models);
         }
         Ok(())
     }
@@ -503,6 +511,7 @@ fn plan_tests_now(
     });
     let mut off = off;
     let mut roblox = roblox;
+    let models = assets::models(&program, file);
     past_limits(off.iter_mut().chain(roblox.iter_mut().map(|(m, _)| m)))?;
     Ok(Some(TestPlan {
         program,
@@ -510,6 +519,7 @@ fn plan_tests_now(
         off,
         roblox,
         warnings,
+        models,
     }))
 }
 

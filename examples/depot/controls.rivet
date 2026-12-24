@@ -1,5 +1,6 @@
 use shown.{shown, ground, my_side, lead, stop_leading, paint, step_now, Shown}
-use view.{ground_at, height}
+use rivet.camera.{ground_at}
+use view.{eye}
 use map.{HEIGHT, on_rock}
 use look.{drawn, CAN, CANNOT, AIM, PICKED}
 use play.{command, Command}
@@ -185,7 +186,7 @@ client fn show_mark() {
     marked = os.clock()
     mark.Color = aim_color()
     mark.CFrame = flat(aim_at)
-    mark.Size = Vector3(0.2, height * 0.05, height * 0.05)
+    mark.Size = Vector3(0.2, eye.height * 0.05, eye.height * 0.05)
 }
 
 fn flat(at: Vector3) -> CFrame {
@@ -281,7 +282,7 @@ client {
         -- Where nobody can go it lies above the rocks, so that it is seen.
         let above = if aim == .NoWay { ground_at(mouse_at, HEIGHT + 0.2) } else { nil }
         cursor.CFrame = flat(above ?? aim_at)
-        cursor.Size = Vector3(0.2, height * 0.035, height * 0.035)
+        cursor.Size = Vector3(0.2, eye.height * 0.035, eye.height * 0.035)
         cursor.Color = aim_color()
         cursor.Transparency = if aim == .Nothing { 1 } else { 0.35 }
         mark.Transparency = math.min((os.clock() - marked) * 1.6, 1)
