@@ -135,6 +135,13 @@ local function a_typeof(v)
 	return if type(v) == "table" and getmetatable(v) == V then "Vector3" else type(v)
 end
 
+-- What Roblox gives as one of its own things: with methods, and not a table.
+local function a_thing(methods)
+	local thing = newproxy(true)
+	getmetatable(thing).__index = methods
+	return thing
+end
+
 local function new_cloud(faults, random)
 	local cloud = { keys = {}, topics = {}, servers = {}, faults = faults, count = { read = 0, write = 0, publish = 0, heard = 0 }, longest = 0 }
 
@@ -162,7 +169,10 @@ local function new_cloud(faults, random)
 		return table.unpack(got, 2, got.n)
 	end
 
-	function cloud.new_server(id)
+	-- With a `refusal` it is a playtest in Studio that has no data stores: Roblox gives that error as soon as a place
+	-- that isn't published asks for one, and with each request where Studio only lacks access.
+	function cloud.new_server(id, refusal: string?)
+		local unpublished = refusal ~= nil and string.find(refusal, "publish", 1, true) ~= nil
 		local server = { id = `s{id}`, alive = true, still = 0, errors = {}, closing = {}, off = between(-0.9, 0.9), said = {}, runs = {}, sees = {}, versions = {} }
 		table.insert(cloud.servers, server)
 
@@ -196,6 +206,7 @@ local function new_cloud(faults, random)
 
 		local cache = {}
 		local function store_of(name, scope)
+			if unpublished then error(refusal, 0) end
 			local at = `{scope}/{name}/`
 			local store = {}
 			function store.GetAsync(_, key, options)
@@ -239,11 +250,19 @@ local function new_cloud(faults, random)
 					if fits then return kept(new, key) end
 				end
 			end
-			return store
+			if refusal then
+				local function refused()
+					task.wait()
+					error(refusal, 0)
+				end
+				store = { GetAsync = refused, UpdateAsync = refused }
+			end
+			return a_thing(store)
 		end
 
 		local messages = {}
 		function messages.PublishAsync(_, topic, message)
+			if refusal then error(refusal, 0) end
 			cloud.count.publish += 1
 			local size = #json(message)
 			if size > 1024 then error("a message holds 1 kB", 0) end
@@ -262,6 +281,7 @@ local function new_cloud(faults, random)
 			end)
 		end
 		function messages.SubscribeAsync(_, topic, f)
+			if refusal then error(refusal, 0) end
 			request(server, false, function()
 				cloud.topics[topic] = cloud.topics[topic] or {}
 				table.insert(cloud.topics[topic], { server = server, f = f })
@@ -277,10 +297,10 @@ local function new_cloud(faults, random)
 				GenerateGUID = function() guids += 1; return `{server.id}-{guids}-{random() * 1e9 // 1}` end,
 				JSONEncode = function(_, v) return json(v) end,
 			},
-			RunService = { IsStudio = function() return false end },
+			RunService = { IsStudio = function() return refusal ~= nil end },
 			LogService = {},
 		}
-		local game = { PlaceId = 2, JobId = server.id }
+		local game = { PlaceId = if unpublished then 0 else 2, JobId = server.id }
 		function game.GetService(_, name) return services[name] or error("the cloud has no " .. name) end
 		function game.BindToClose(_, f) table.insert(server.closing, f) end
 		local workspace = {}
@@ -656,6 +676,26 @@ local function small(seed)
 	for _, s in cloud.servers do if s.alive and s.runs.Mill then cloud.close(s) end end
 	run_until(now + 5)
 	if cloud.keys["global/Front Valley/Mill"].value.runner ~= "another" then bad("a server that closed gave back another's turn") end
+
+	-- A playtest in Studio without data stores: a front of its own, whose orders are answered, and Stop is quick.
+	for _, s in cloud.servers do s.alive = false end
+	cloud.quiet = false
+	for i, refusal in { "You must publish this place to the web to access DataStore.", "403: Cannot write to DataStore from studio" } do
+		orders = {}
+		local alone = cloud.new_server(8 + i, refusal)
+		run_until(now + 60)
+		local done, open = 0, 0
+		for _, o in orders do
+			if o.answer == "done" then done += 1 elseif o.answer == nil and o.at < now - 10 then open += 1 end
+		end
+		if done < 10 or open > 0 then bad(`{refusal}: {done} orders done, {open} without an answer`) end
+		local warned = 0
+		for _, e in alone.errors do if string.sub(e, 1, 7) == "warned:" then warned += 1 end end
+		if warned ~= 1 then bad(`{refusal}: warned {warned} times`) end
+		cloud.close(alone)
+		run_until(now + 1)
+		if alone.alive then bad(`{refusal}: Stop takes longer than 1 s`) end
+	end
 	return wrong, string.format("seen after %.1f s at most, %.0f requests a minute, without a runner %.1f s after a close and %.1f s after a crash, %.1f requests a minute while down", most, rate, gap, death, down)
 end
 

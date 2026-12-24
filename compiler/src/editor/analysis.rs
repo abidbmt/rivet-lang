@@ -423,6 +423,18 @@ impl Analysis {
         }
     }
 
+    /// Whether the file at `at` may name a struct's field: one marked
+    /// `@private` is for its own file or library alone.
+    pub fn open_field(&self, s: u32, i: u32, at: Option<u32>) -> bool {
+        let def = &self.program.structs[s as usize];
+        let name = &def.fields[i as usize].0;
+        let (Some(&(_, home)), Some(at)) = (def.private.iter().find(|(n, _)| n == name), at) else {
+            return true;
+        };
+        let file = |at: u32| &self.file.parts[self.part_of(at)].name;
+        crate::source::together(file(home.start), file(at))
+    }
+
     /// A struct's functions: its methods on a struct, `self` first, or those
     /// called on its name.
     fn struct_fns(&self, s: u32, on_self: bool, out: &mut Vec<(String, Kind, String)>) {
@@ -1184,7 +1196,11 @@ impl Analysis {
                     let fields: Vec<String> = d
                         .fields
                         .iter()
-                        .map(|(n, t, _)| format!("    {n}: {}", ty(*t)))
+                        .map(|(n, t, _)| {
+                            let own = d.private.iter().any(|(p, _)| p == n);
+                            let mark = if own { "@private " } else { "" };
+                            format!("    {mark}{n}: {}", ty(*t))
+                        })
                         .collect();
                     format!("{head} {{\n{}\n}}", fields.join("\n"))
                 }
