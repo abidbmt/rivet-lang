@@ -446,7 +446,7 @@ test("a runner can't reload") {
 }
 ```
 
-Such a test runs on the stand-in server with `--roblox` too, since a Luau execution task has no client.
+Such a test runs on the stand-in server with `--roblox` too, since a test server has no client.
 
 ## Aiming
 

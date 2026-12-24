@@ -1,0 +1,132 @@
+use kinds.{Kind}
+
+-- What can be carried out of the crypt. A new item is one entry of `ITEMS`: where it is worn, and which numbers it
+-- changes by how much.
+
+-- The numbers an item can change.
+pub enum Measure {
+    Harm
+    Time
+    Reach
+    Health
+    Mends
+    Shield
+    Gains
+    Parry
+    Pace
+}
+
+-- One worn at a time in each.
+pub enum Spot {
+    Sword
+    Shield
+    Ring
+}
+
+-- `add` comes first, for all that is worn, and then `share`: 0.15 is 15 in 100 more.
+pub struct Change {
+    of: Measure
+    add: number = 0
+    share: number = 0
+}
+
+pub struct Item {
+    name: string
+    spot: Spot
+    changes: [Change]
+}
+
+pub let ITEMS = [
+    Item(name: "Long blade", spot: .Sword, changes: [Change(of: .Reach, add: 0.6), Change(of: .Time, share: 0.05)]),
+    Item(name: "Lead pommel", spot: .Sword, changes: [Change(of: .Harm, share: 0.2), Change(of: .Time, share: 0.08)]),
+    Item(name: "Whetted edge", spot: .Sword, changes: [Change(of: .Harm, add: 4)]),
+    Item(name: "Bone grip", spot: .Sword, changes: [Change(of: .Time, share: -0.08)]),
+    Item(name: "Oak shield", spot: .Shield, changes: [Change(of: .Shield, add: 40), Change(of: .Pace, share: -0.04)]),
+    Item(name: "Buckler", spot: .Shield, changes: [Change(of: .Parry, add: 0.06), Change(of: .Shield, add: -30)]),
+    Item(name: "Padded strap", spot: .Shield, changes: [Change(of: .Gains, share: 0.5)]),
+    Item(name: "Quick ring", spot: .Ring, changes: [Change(of: .Time, share: -0.12)]),
+    Item(name: "Red ring", spot: .Ring, changes: [Change(of: .Health, add: 30)]),
+    Item(name: "Healer's ring", spot: .Ring, changes: [Change(of: .Mends, share: 1)]),
+    Item(name: "Glass ring", spot: .Ring, changes: [Change(of: .Harm, share: 0.3), Change(of: .Health, add: -35)]),
+    Item(name: "Walker's ring", spot: .Ring, changes: [Change(of: .Pace, share: 0.1)]),
+]
+
+-- What one thing brings to a number.
+pub struct Part {
+    from: string
+    by: number
+}
+
+-- A number, and all it is made of. The fight and the tooltip both take it from here.
+pub struct Sum {
+    parts: [Part]
+    total: number
+}
+
+pub fn sum_of(measure: Measure, base: number, worn: [Item]) -> Sum {
+    let parts = [Part(from: "yours", by: base)]
+    var added = base
+
+    for item in worn {
+        for change in item.changes {
+            if change.of == measure and change.add != 0 {
+                parts.push(Part(from: item.name, by: change.add))
+                added += change.add
+            }
+        }
+    }
+
+    var total = added
+
+    for item in worn {
+        for change in item.changes {
+            if change.of == measure and change.share != 0 {
+                parts.push(Part(from: item.name, by: added * change.share))
+                total += added * change.share
+            }
+        }
+    }
+
+    Sum(parts: parts, total: total)
+}
+
+-- What a number is for a fighter of a kind who wears nothing. For blows it is the first one's.
+pub fn base_of(kind: Kind, measure: Measure) -> number {
+    match measure {
+        Harm => kind.blows[1].damage
+        Time => kind.blows[1].wind + kind.blows[1].live + kind.blows[1].recover
+        Reach => kind.arm + kind.blade
+        Health => kind.health
+        Mends => kind.mends
+        Shield => kind.shield
+        Gains => kind.gains
+        Parry => kind.parry
+        Pace => kind.run
+    }
+}
+
+-- A kind with things worn: every number the fight reads comes from here, worked out anew from the kind as it is
+-- in kinds.rivet, so nothing is left behind when a ring comes off.
+pub fn dressed(kind: Kind, worn: [Item]) -> Kind {
+    let of = |measure: Measure, base: number| sum_of(measure, base, worn).total
+    let made = kind.copy()
+    made.health = of(.Health, kind.health)
+    made.mends = of(.Mends, kind.mends)
+    made.shield = of(.Shield, kind.shield)
+    made.gains = of(.Gains, kind.gains)
+    made.parry = of(.Parry, kind.parry)
+    made.run = of(.Pace, kind.run)
+    made.walk = of(.Pace, kind.walk)
+    made.blade = of(.Reach, kind.arm + kind.blade) - kind.arm
+
+    made.blows = kind.blows.map(|blow| {
+        let made = blow.copy()
+        made.damage = of(.Harm, blow.damage)
+        made.wind = of(.Time, blow.wind)
+        made.live = of(.Time, blow.live)
+        made.recover = of(.Time, blow.recover)
+        made
+    })
+
+    made
+}

@@ -1,6 +1,6 @@
 use rivet.act.{RATE}
 use answers.{as_shown}
-use fighter.{Fighter, Now, ahead_of, right_of, kind_of, turned, yaw_to}
+use fighter.{Fighter, Now, ahead_of, right_of, body_of, kind_of, turned, yaw_to}
 use map.{free}
 use numbers.{FULL_SPEED_IN, STOP_IN, BACK_SHARE, GUARD_SHARE, WIND_SHARE, TURN, WIND_TURN, LIVE_TURN}
 
@@ -77,7 +77,7 @@ pub fn walk(man: Fighter, at: Now) {
 
 -- Out of the others' way: bodies touch and never stand in each other.
 fn apart(man: Fighter, at: Now, to: Vector3) -> Vector3 {
-    let round = kind_of(man.near).round
+    let round = body_of(man.near).round
     var spot = to
 
     for other in at.things() {
@@ -86,7 +86,7 @@ fn apart(man: Fighter, at: Now, to: Vector3) -> Vector3 {
         }
 
         let there = if man.player == nil { other.near.at } else { stands(man, other, at)?.Position ?? continue }
-        let room = round + kind_of(other.near).round
+        let room = round + body_of(other.near).round
         let off = Vector3(spot.X - there.X, 0, spot.Z - there.Z)
         let far = off.Magnitude
 

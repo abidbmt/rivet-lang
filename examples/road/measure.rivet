@@ -1,0 +1,54 @@
+use arena.{screen}
+use numbers.{METRE}
+
+-- What a drive is like on the screen: how far the drawn car jumps, how often the server put it right.
+
+pub struct Drive {
+    frames: int = 0
+
+    -- The farthest the drawn car was from where its speed would have brought it since the last frame, in metres: in
+    -- all, and in 99 of 100 frames.
+    jump: number = 0
+    usual: number = 0
+    backs: int = 0
+    slowest: number = 0
+}
+
+client var jumps: [number] = []
+client var last: Vector3? = nil
+client var before = Vector3.zero
+client var slowest = 0.0
+client var backs = 0
+
+pub client fn note(dt: number) {
+    let mover = screen.own() ?? return
+    let at = (screen.place(mover) ?? return).Position / METRE
+    let speed = screen.near(mover).car.speed
+    slowest = math.max(slowest, dt)
+
+    if let from = last {
+        jumps.push((at - from - (speed + before) / 2 * dt).Magnitude)
+    }
+
+    last = at
+    before = speed
+}
+
+-- What there was since it was last asked.
+pub client fn driven() -> Drive {
+    jumps.sort(|a, b| a < b)
+    let count = jumps.len()
+
+    let drive = Drive(
+        frames: count,
+        jump: if count > 0 { jumps[count] } else { 0 },
+        usual: if count > 0 { jumps[math.ceil(count * 0.99)] } else { 0 },
+        backs: screen.backs - backs,
+        slowest: slowest,
+    )
+
+    jumps = []
+    slowest = 0
+    backs = screen.backs
+    drive
+}

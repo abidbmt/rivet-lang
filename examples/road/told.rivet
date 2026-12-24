@@ -1,0 +1,30 @@
+use arena.{screen}
+
+-- What the driver's instruments say, in one line.
+
+client var line = ""
+
+pub client fn tell() {
+    let car = (screen.own() ?? return).near.car
+    let speed = math.round(math.abs(car.speed.Dot(car.at.LookVector)) * 3.6)
+    let gear = if car.change > 0 { "-" } else if car.gear < 0 { "R{-car.gear}" } else { "{car.gear}" }
+    line = "{speed} km/h     gear {gear}     {math.round(car.revs / 100) * 100} turns"
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Name: "Told", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
+        TextLabel(
+            Text: line,
+            AnchorPoint: Vector2(0.5, 1),
+            Position: UDim2.fromScale(0.5, 0.97),
+            Size: UDim2(0, 760, 0, 36),
+            BackgroundTransparency: 1,
+            TextColor3: Color3.fromRGB(235, 235, 230),
+            TextStrokeTransparency: 0.2,
+            TextSize: 24,
+            Font: .BuilderSansBold,
+        )
+    }
+}

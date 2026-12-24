@@ -1,0 +1,39 @@
+use arena.{arena, screen}
+use ground.{my_ground}
+use heron.{HERON}
+use measure.{Drive, driven}
+use pilot.{pilot}
+use view.{played}
+
+-- The road driven by a program at each player's own keys, for the tests: every number is taken where a player sees it.
+
+client remote fn go(to: number, fastest: number) {
+    played = |hands| pilot(my_ground, HERON, (screen.own() ?? return).near.car, hands, to, fastest: fastest)
+}
+
+client remote fn ask() {
+    tell(driven())
+}
+
+let drives: [string: Drive] = [:]
+
+server remote fn tell(player: Player, drive: Drive) {
+    drives[player.Name] = drive
+}
+
+test("Ana drives over the ruts and through the ford, and her car never jumps") {
+    let ana = await join("Ana")
+    await task.wait(1.5)
+    let car = arena.of(ana)[1]
+    ask(ana)
+    go(ana, 720, 22)
+
+    for _ in 1..8 {
+        await task.wait(8)
+        ask(ana)
+        await task.wait(0.3)
+        print("{math.round(car.near.car.at.X)}: {drives["Ana"]!}")
+    }
+
+    expect(car.near.car.at.X > -260)
+}

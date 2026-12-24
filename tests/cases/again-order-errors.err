@@ -1,0 +1,40 @@
+again-order-errors.rivet:34:21: error[again]: `step` can go back and run this again, and a map comes in no set order, so `left` may be another for each item
+  34 |     for (_, foe) in car.foes {
+     |                     ^^^^^^^^
+    help: put its keys in a list, `sort` it, and go through that
+again-order-errors.rivet:43:20: error[again]: `step` can go back and run this again, and a map comes in no set order, so `car.last` may end as something else
+  43 |     for (id, _) in car.foes {
+     |                    ^^^^^^^^
+    help: put its keys in a list, `sort` it, and go through that
+again-order-errors.rivet:48:15: error[again]: `step` can go back and run this again, and a set comes in no set order, so `car.order` may end as something else
+  48 |     for id in car.keys {
+     |               ^^^^^^^^
+    help: put its values in a list, `sort` it, and go through that
+again-order-errors.rivet:52:15: error[again]: `step` can go back and run this again, and a set comes in no set order, so `car.name` may end as something else
+  52 |     for id in car.keys {
+     |               ^^^^^^^^
+    help: put its values in a list, `sort` it, and go through that
+again-order-errors.rivet:59:21: error[again]: `step` can go back and run this again, and a map comes in no set order, so it may stop at another item
+  59 |     for (_, foe) in car.foes {
+     |                     ^^^^^^^^
+    help: put its keys in a list, `sort` it, and go through that
+again-order-errors.rivet:70:15: error[again]: `step` can go back and run this again, and a set comes in no set order, so it may give back another item
+  70 |     for id in car.keys {
+     |               ^^^^^^^^
+    help: put its values in a list, `sort` it, and go through that
+again-order-errors.rivet:82:21: error[again]: `step` can go back and run this again, and a map comes in no set order, so each item may get another number from `random`
+  82 |     for (_, foe) in car.foes {
+     |                     ^^^^^^^^
+    help: put its keys in a list, `sort` it, and go through that
+again-order-errors.rivet:91:22: error[again]: `step` can go back and run this again, and a map comes in no set order, so `car.last` may end as something else
+  91 |     for (id, foe) in car.foes {
+     |                      ^^^^^^^^
+    help: put its keys in a list, `sort` it, and go through that
+again-order-errors.rivet:104:15: error[again]: `step` can go back and run this again, and a set comes in no set order, so `car.last` may end as something else
+  104 |     for id in car.keys {
+      |               ^^^^^^^^
+     help: put its values in a list, `sort` it, and go through that
+again-order-errors.rivet:108:21: error[again]: `step` can go back and run this again, and a map comes in no set order, so `car.name` may end as something else
+  108 |     for (_, foe) in car.foes {
+      |                     ^^^^^^^^
+     help: put its keys in a list, `sort` it, and go through that
