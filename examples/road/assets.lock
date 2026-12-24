@@ -155,11 +155,6 @@ file = "art/valley/props.glb"
 hash = "3b4b1cb88f8cef3c662cf2ef63b4526e4357a36045a849592ebd623cc39589d3"
 id = 135617092865045
 
-[[asset]]
-file = "sounds/engine.ogg"
-hash = "27dbda9189c46fdceb426bbb8bd1f1bd436f0b574422c3d051621d0ec739131c"
-id = 108317469160243
-
 [[mesh]]
 id = 71853399601360
 triangles = 8

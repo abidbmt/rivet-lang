@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 
 use super::analysis::{self, Analysis, Kind, Meaning, TOKEN_MODIFIERS, TOKEN_TYPES};
 use super::repair;
-use super::{cases, complete, fixes, forms, outline, sent, sides, signature};
+use super::{cases, complete, fixes, forms, library, outline, sent, sides, signature};
 use crate::diag::Diagnostic;
 use crate::json::{self, Json, obj};
 use crate::names::Sym;
@@ -131,6 +131,8 @@ enum UnitKey {
     Project(PathBuf),
     /// A file alone, by its URI.
     File(String),
+    /// Rivet's framework, opened by a jump into it.
+    Framework,
 }
 
 #[derive(Default)]
@@ -338,6 +340,9 @@ impl Server {
         let Some(path) = uri_to_path(uri) else {
             return UnitKey::File(uri.to_string());
         };
+        if library::owns(&path) {
+            return UnitKey::Framework;
+        }
         let mut dir = path.parent();
         while let Some(d) = dir {
             let main = d.join("main.rivet");
@@ -365,6 +370,17 @@ impl Server {
     /// open, and the URI of each; or the one file a mistake stops it at.
     fn load(&self, key: &UnitKey, change: Option<(&str, &str)>) -> Result<Loaded, Stopped> {
         match key {
+            UnitKey::Framework => {
+                let mut files = library::TEXTS.clone();
+                files.push(("main.rivet".into(), String::new()));
+                let file = SourceFile::join(files);
+                let uris = file.parts.iter().map(|p| self.framework_uri(&p.name));
+                Ok(Loaded {
+                    uris: uris.map(Option::unwrap_or_default).collect(),
+                    file,
+                    repairs: Vec::new(),
+                })
+            }
             UnitKey::File(uri) => {
                 let written = match change {
                     Some((u, t)) if u == uri => t.to_string(),
@@ -383,7 +399,8 @@ impl Server {
                     .iter()
                     .map(|p| {
                         if crate::framework::owns(&p.name) {
-                            format!("{dir}/{}", p.name)
+                            self.framework_uri(&p.name)
+                                .unwrap_or_else(|| format!("{dir}/{}", p.name))
                         } else {
                             uri.clone()
                         }
@@ -434,7 +451,10 @@ impl Server {
                         let uris = file
                             .parts
                             .iter()
-                            .map(|p| self.uri_for(&root.join(&p.name)))
+                            .map(|p| {
+                                self.framework_uri(&p.name)
+                                    .unwrap_or_else(|| self.uri_for(&root.join(&p.name)))
+                            })
                             .collect();
                         Ok(Loaded {
                             file,
@@ -456,6 +476,14 @@ impl Server {
                 }
             }
         }
+    }
+
+    /// The URI of a file of Rivet's framework, `rivet/melee.rivet`.
+    fn framework_uri(&self, name: &str) -> Option<String> {
+        if !crate::framework::owns(name) {
+            return None;
+        }
+        Some(self.uri_for(&library::path(name)?))
     }
 
     /// The URI the editor uses for a file: its own, when it is open.
@@ -481,7 +509,11 @@ impl Server {
                 let a = crate::roblox::with(packages.as_deref(), || {
                     analysis::analyze_broken(file, &repairs, None)
                 });
-                sent = diagnostics(&a, &uris);
+                // What a copy of the framework says to its own writer is no
+                // news to who reads it.
+                if *key != UnitKey::Framework {
+                    sent = diagnostics(&a, &uris);
+                }
                 if a.parsed && a.broken.is_empty() && a.diags.iter().all(|d| d.lint.is_some()) {
                     self.unwritten.insert(key.clone());
                 }
@@ -633,6 +665,7 @@ impl Server {
 
     fn location(&self, unit: &Unit, a: &Analysis, span: Span) -> Json {
         let part = a.part_of(span.start);
+        library::write(&a.file.parts[part].name);
         obj![
             ("uri", unit.uris[part].as_str()),
             ("range", range_in(a, span)),
@@ -687,7 +720,11 @@ impl Server {
             return Ok(Json::Null);
         };
         let Some((_, Meaning::Own(sym))) = a.meaning_at(at) else {
-            return Ok(Json::Null);
+            // `use rivet.melee.{Paces}`: a word of its path is the file.
+            return Ok(used_file(a, at).map_or(Json::Null, |i| {
+                let start = a.file.parts[i].start;
+                self.location(unit, a, Span { start, end: start })
+            }));
         };
         Ok(a.def_span(sym)
             .map_or(Json::Null, |sp| self.location(unit, a, sp)))
@@ -721,6 +758,7 @@ impl Server {
     /// click goes to.
     fn link(&self, unit: &Unit, a: &Analysis, span: Span) -> String {
         let part = a.part_of(span.start);
+        library::write(&a.file.parts[part].name);
         let text = a.part_text(part);
         let (line, _) = Lines::new(text).pos(text, span.start - a.file.parts[part].start);
         let line = line + 1;
@@ -1024,6 +1062,21 @@ impl Server {
         a.def_span(sym).is_some_and(|def| a.text(def) != a.text(at))
     }
 
+    /// A name of Rivet's framework keeps it, but where a file calls it
+    /// something itself.
+    fn the_games(a: &Analysis, at: Span, sym: Sym) -> Result<(), Failed> {
+        let theirs = a
+            .def_span(sym)
+            .is_some_and(|def| crate::framework::owns(&a.file.parts[a.part_of(def.start)].name));
+        if theirs && !Self::called_here(a, at, sym) {
+            let name = a.text(at);
+            return Err(Failed(format!(
+                "`{name}` is of Rivet's framework, so it keeps its name: a file calls it another way with `use rivet.x.{{{name} as Other}}`"
+            )));
+        }
+        Ok(())
+    }
+
     /// Every place a rename at `at` changes. A name's own changes wherever it
     /// is said, and leaves what a file calls it; what a file calls it changes
     /// in that file.
@@ -1039,7 +1092,8 @@ impl Server {
         let Some((_, _, a, at)) = self.offset(params) else {
             return Ok(Json::Null);
         };
-        let (span, _) = Self::renamable(a, at)?;
+        let (span, sym) = Self::renamable(a, at)?;
+        Self::the_games(a, span, sym)?;
         Ok(obj![
             ("range", range_in(a, span)),
             (
@@ -1075,6 +1129,7 @@ impl Server {
         }
         let (span, sym) = Self::renamable(a, at)?;
         let called = Self::called_here(a, span, sym);
+        Self::the_games(a, span, sym)?;
         let old_len = span.end - span.start;
         let mut edits: Vec<(usize, Span, String)> = Self::named(a, sym, span, called)
             .into_iter()
@@ -1647,6 +1702,20 @@ fn relative(root: &Path, path: &Path) -> Option<String> {
         .collect();
     let name = parts.join("/");
     (name.ends_with(".rivet") && !parts.iter().any(|p| p == "build")).then_some(name)
+}
+
+/// The file whose name after `use` a byte of the program is in.
+fn used_file(a: &Analysis, at: u32) -> Option<usize> {
+    let part = a.part_of(at);
+    let text = a.part_text(part);
+    let at = (at - a.file.parts[part].start) as usize;
+    let start = text[..at].rfind('\n').map_or(0, |i| i + 1);
+    let line = text[start..].lines().next()?;
+    let path = line.trim_start_matches("pub ").strip_prefix("use ")?;
+    let path = path.split(".{").next()?.split(" as ").next()?.trim();
+    let from = start + line.find(path)?;
+    let here = from <= at && at <= from + path.len();
+    a.file.parts.iter().position(|p| here && p.module == path)
 }
 
 /// A `file:` URI as a path: `file:///c%3A/x/main.rivet` is `c:/x/main.rivet`.

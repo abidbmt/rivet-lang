@@ -1,6 +1,7 @@
 use arena.{arena, screen}
 use drawn.{draw_all}
 use ground.{my_ground}
+use hear.{hear}
 use measure.{note}
 use picture.{draw_picture}
 use programs.{convoy, enemy, friend, run_programs}
@@ -72,6 +73,7 @@ client {
         draw_shots(dt)
         look(dt)
         draw_valley(dt)
+        hear(dt)
         draw_picture(dt)
         tell()
     }

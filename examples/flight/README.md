@@ -28,7 +28,7 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [boxes.rivet](boxes.rivet) | What the grey models are made of |
 | [envelope.rivet](envelope.rivet) | The model against published figures |
 
-Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 10 to 15 degrees that is all it has. M makes the mouse the stick itself: back pulls and stays pulled, sideways rolls and springs back. S pulls, W pushes, A and D roll, Q and E are the rudder. Left Shift gives power and Z takes it away, since Ctrl with A, S or W is a command of Studio's. Space is the brake, C turns the head to the other aircraft until C again or until it is behind the seat, the right mouse button brings it nearer, V goes behind the aircraft, R starts anew behind the grey one, and T beside another player.
+Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 10 to 15 degrees that is all it has. To the side a little only leans it: 4 degrees give some 27 of bank. M makes the mouse the stick itself: back pulls and stays pulled, sideways rolls and springs back. S pulls, W pushes, A and D roll, Q and E are the rudder. Left Shift gives power and Z takes it away, since Ctrl with A, S or W is a command of Studio's. Space is the brake, C turns the head to the other aircraft until C again or until it is behind the seat, the right mouse button brings it nearer, V goes behind the aircraft, R starts anew behind the grey one, and T beside another player.
 
 The grey one flies wide turns before somebody new until they steer. Then it turns hard, and comes back when it gets too far from everybody.
 

@@ -4,13 +4,13 @@ use numbers.{SIDE}
 
 -- The ground as one surface of triangles that share their corners, from the numbers the wheels use: a stretch at a time,
 -- from the wall in the north to the one in the south. Along the road the corners lie in rows across it, close where the
--- ruts are. The fields have the corners the valley is worked out from.
+-- ruts are, and one where the grass begins. The fields have the corners the valley is worked out from.
 
 -- The fields' corners lie so many metres apart, as the valley's do.
 let CELL = 5
 
 -- Where the road's corners lie, from its middle, on each side.
-let ACROSS = [-VERGE, -9, -7, -5.2, -3.6, -2.8, -1.9, -1.45, -1.22, -0.98, -0.74, -0.5, 0, 0.5, 0.74, 0.98, 1.22, 1.45, 1.9, 2.8, 3.6, 5.2, 7, 9, VERGE]
+let ACROSS = [-VERGE, -9, -7, -5.2, -3.9, -3.2, -2.8, -1.9, -1.45, -1.22, -0.98, -0.74, -0.5, 0, 0.5, 0.74, 0.98, 1.22, 1.45, 1.9, 2.8, 3.2, 3.9, 5.2, 7, 9, VERGE]
 
 -- The road's picture is so many metres wide and long. Its edges are the grass beside it.
 let STRIP = 10.4
