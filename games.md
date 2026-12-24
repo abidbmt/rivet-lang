@@ -221,7 +221,29 @@ Also of this kind, listed elsewhere: VR Hands, Heartopia.
 - **It needs** 22 of the 50 pieces from the start, among them the fixed step, acting at once, others moving right, sound, impact, bullets that fly true, seeing far, what each side knows, life far away and damage with reasons. Then flight, wheels and engine, crews and cockpits, the gun, items that can't be copied, and a war over many servers. From CCRPPD come a life that ends and an evening run by people.
 - **It is not a separate project.** Each slice adds something to it. Its smallest version is a slice of its own: "The first evening" in [plan.md](plan.md).
 
-**The racing game.** A realistic racing game with cars like those of the film Speed Racer, as mods for Assetto Corsa and other games have them, but better. It asks for wheels and engine at speeds no real car reaches, tracks with loops and jumps, cars that touch without falling apart in the network, and a camera that keeps up. The film's cars and names belong to their owners, so ours are our own in that spirit.
+**The racing game.** Speed Racer, made realistic. The owner, 24 December 2026:
+
+> A realistic racing game but using Speed Racer (the movie) cars just like the Asseto Corsa mod but preferably better obviously.
+
+The mod is [Assetto T-180](https://github.com/ohyeah2389/Assetto-T-180). What makes its cars drive like the film's, read from its code:
+
+- **Every wheel turns all the way round.** The driver sets how far the car slides, and a computer turns the four wheels to hold that slide. So the car goes sideways at full speed and still goes where it is steered.
+- **A jet pushes where the nose points.** It pulls the car through a slide. It heats up and loses push, so it has to be let go. The car weighs 850 kg, and the Mach 6 has 1,168 hp and passes 700 km/h.
+- **It presses itself to the road, harder the faster it goes.** By its numbers it stays on a ceiling from about 200 km/h.
+- **It jumps on jacks.** Hold to charge for two seconds, let go to jump, with the front, the rear or one side alone.
+
+What ours has to do better:
+
+- **Race against people.** Many cars side by side at 700 km/h, where a tenth of a second is 19 metres. They touch, shove and jump over each other, and everyone sees the same thing.
+- **Drive well on anything.** The mod is made for a steering wheel. Ours has to be as good with a gamepad, a keyboard and a phone.
+- **Have its own tracks,** with loops, corkscrews, half-pipes and jumps, built by us and later by players, as [T-180 track builder](https://github.com/solariz3d/t180-track-builder) lets them do for the mod.
+- **Keep the eye on the race.** The camera turns over with the road and still shows what comes next.
+
+**One warning from the film itself:** its effects team first drove the cars in a real racing simulator, and they fell off the loops. They then painted hints onto the road for the cars to read. Our computer drivers will need the same.
+
+**Its pieces:** wheels and engine, acting at once, others moving right, impact, the camera, live tuning and sound.
+
+**Nothing is copied.** The mod's files can't be used in anything sold. The film's cars and names belong to their owners. So the driving is the film's, and the cars, names and tracks are our own.
 
 **What we know too little about**
 
