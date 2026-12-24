@@ -174,16 +174,16 @@ client fn draw(man: Fighter, near: Near, place: CFrame, dt: number) {
 
     body.trail.Enabled = cutting
 
-    -- White for a moment where a blow went in, and pale while they stand open.
-    let flash = flinch(man.id, 10)
+    -- For a moment white where a blow went in, or red when it struck the players' side. Pale while they stand open.
 
     let open = match near.doing {
         Stagger(_, open) => open
         _ => false
     }
 
-    let grey = math.lerp(kind.grey, 255, math.max(flash, if open { 0.35 } else { 0 }))
-    parts[CHEST].Color = Color3.fromRGB(grey, grey, grey)
+    let grey = if open { math.lerp(kind.grey, 255, 0.35) } else { kind.grey }
+    let struck = if near.side == 1 { Color3.fromRGB(190, 25, 15) } else { Color3.fromRGB(255, 255, 255) }
+    parts[CHEST].Color = Color3.fromRGB(grey, grey, grey).Lerp(struck, flinch(man.id, 10))
     parts[HEAD].Color = parts[CHEST].Color
 
     if near.doing == .Fallen {

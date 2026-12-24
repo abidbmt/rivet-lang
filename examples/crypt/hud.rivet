@@ -121,12 +121,12 @@ client fn bar(share: number, down: number, long: number, color: Color3) -> Frame
 
 -- An edge of the screen that goes red when the player is struck, most on the side the blow came from.
 client fn edge(side: Vector2, turn: number) -> Frame {
-    let red = hurt * (0.25 + 0.65 * math.max(from.Dot(side), 0))
+    let red = hurt * (0.2 + 0.55 * math.max(from.Dot(side), 0))
 
     Frame(
         AnchorPoint: Vector2((side.X + 1) / 2, (1 - side.Y) / 2),
         Position: UDim2((side.X + 1) / 2, 0, (1 - side.Y) / 2, 0),
-        Size: if side.X != 0 { UDim2(0.22, 0, 1, 0) } else { UDim2(1, 0, 0.28, 0) },
+        Size: if side.X != 0 { UDim2(0.22, 0, 1, 0) } else { UDim2(1, 0, 0.24, 0) },
         BackgroundColor3: Color3.fromRGB(170, 12, 8),
         BackgroundTransparency: 1 - red,
         BorderSizePixel: 0,

@@ -19,11 +19,11 @@ a blow from the left
   ScreenGui  "Wound"
     Frame  at {0, 0}, {0.5, 0}  size {0.22, 0}, {1, 0}
       UIGradient
-    Frame  at {0.5, 0}, {0, 0}  size {1, 0}, {0.28, 0}
+    Frame  at {0.5, 0}, {0, 0}  size {1, 0}, {0.24, 0}
       UIGradient
     Frame  at {1, 0}, {0.5, 0}  size {0.22, 0}, {1, 0}
       UIGradient
-    Frame  at {0.5, 0}, {1, 0}  size {1, 0}, {0.28, 0}
+    Frame  at {0.5, 0}, {1, 0}  size {1, 0}, {0.24, 0}
       UIGradient
 the bag of someone who has everything
   ScreenGui  "Things"
