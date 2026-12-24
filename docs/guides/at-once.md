@@ -92,11 +92,8 @@ client input struct Keys {
 }
 
 client {
+    screen.follow(Keys)
     screen.run()
-
-    on Keys.dash.Pressed {
-        screen.hands.dash.press()
-    }
 
     screen.drawn = |_| {
         let runner = screen.own() ?? return
@@ -213,7 +210,7 @@ do
 end
 ```
 
-`screen.hands` is what the player presses. `screen.own()` is their runner, as it is after the last step on their machine, so the next frame already runs at 70. `screen.drawn` is called once a frame, after the steps.
+`screen.hands` is what the player presses: `screen.follow(Keys)` lets each hand go as the key of the same name, `dash` as `dash`. `screen.own()` is their runner, as it is after the last step on their machine, so the next frame already runs at 70. `screen.drawn` is called once a frame, after the steps.
 
 For one dash, the Luau is work but it holds. It grows with everything that can cut the dash short: a stun or a parry needs its own answer from the server and its own way back on the client. Here, each is a few more lines in `step`.
 

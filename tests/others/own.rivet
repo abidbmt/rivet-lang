@@ -1,0 +1,145 @@
+use rivet.act.{host, screen_of, Press, Rules, Step, Thing}
+use wire.{Wire, connect}
+
+-- The player's own side: their thing at the very moment of a frame, and their keys.
+
+-- Whether the server shoves her where her machine can't foresee it.
+var shoves = false
+
+struct Body {
+    at: CFrame = CFrame()
+    jumps: int = 0
+    crouch: number = 0
+}
+
+struct Lungs {
+    air: number = 0
+}
+
+struct Hidden {}
+
+struct Fingers {
+    walk: Vector2 = Vector2.zero
+    lean: number = 0
+    run: bool = false
+    yaw: number = 0
+    jump: Press = Press()
+}
+
+type Mine = Thing[Body, Lungs, Hidden, Fingers]
+type Turn = Step[Body, Lungs, Hidden, Fingers, string]
+
+fn stride(man: Mine, at: Turn) {
+    let (near, hands) = (man.near, man.hands)
+    near.at += Vector3(hands.walk.X, 0, -hands.walk.Y) * (if hands.run { 0.5 } else { 0.25 })
+    near.crouch += 0.1
+    man.own().air += 0.1
+
+    -- What her machine can't foresee.
+    if at.server and shoves and at.tick % 90 == 0 {
+        near.at += Vector3(0, 0, 1)
+    }
+
+    if hands.jump.take() {
+        near.jumps += 1
+        at.tell("jump")
+    }
+}
+
+fn body_rules() -> Rules[Body, Lungs, Hidden, Fingers, string] {
+    Rules(
+        near: Body(),
+        own: Lungs(),
+        kept: Hidden(),
+        hands: Fingers(),
+        step: stride,
+        place: |man| man.near.at,
+        kind: |_| .Person,
+    )
+}
+
+test("your own thing at the moment of a frame: even at any frame rate, and a press shows in its own frame") {
+    let ana = await join("Ana")
+
+    for shoved in [false, true] {
+        shoves = shoved
+
+        for fps in [30, 60, 164] {
+            let server = host(body_rules())
+            let screen = screen_of(body_rules(), ana, |_| {})
+            let wire = Wire(random: Random.new(fps))
+            connect(wire, server, screen)
+            let man = server.add(ana)
+            var now = 0.0
+            var steps = 0
+            var worst = 0.0
+            var worst_place = 0.0
+            var late = 0
+            var asked = 0
+            var last: (number, number, number, number)? = nil
+
+            for frame in 1..fps * 20 {
+                now += 1 / fps
+
+                while (steps + 0.37) / 60 <= now {
+                    wire.deliver((steps + 0.37) / 60)
+                    steps += 1
+                    server.turn()
+                }
+
+                wire.deliver(now)
+                screen.hands.walk = Vector2(0, 1)
+
+                -- Three presses a second, each for itself.
+                let presses = frame % (fps // 3) == 0 and frame > fps * 5
+                let before = screen.own()?.near?.jumps ?? 0
+
+                if presses {
+                    asked += 1
+                    screen.hands.jump.press()
+                }
+
+                screen.frame(1 / fps)
+                let mine = screen.own() ?? continue
+
+                if frame <= fps * 5 {
+                    continue
+                }
+
+                let me = screen.now(mine)
+
+                if presses and me.near.jumps != before + 1 {
+                    late += 1
+                }
+
+                let place = screen.place(mine)!.Position.Z
+                let (z, crouch, air) = (me.near.at.Position.Z, me.near.crouch, me.own().air)
+
+                if let (z0, crouch0, air0, place0) = last {
+                    let went = 60 / fps
+
+                    if not shoved {
+                        worst = math.max(worst, math.abs(z0 - z - went * 0.25), math.abs(z - place))
+                        worst = math.max(worst, math.abs(crouch - crouch0 - went * 0.1), math.abs(air - air0 - went * 0.1))
+                    }
+
+                    worst_place = math.max(worst_place, math.abs(place0 - place - went * 0.25))
+                }
+
+                last = (z, crouch, air, place)
+            }
+
+            print("{if shoved { "shoved, " } else { "" }}{fps} frames: off an even way by {string.format("%.4f", worst)}, {string.format("%.3f", worst_place)} where it is drawn, {late} of {asked} presses late, {screen.backs} times put right")
+            expect(late == 0)
+
+            -- The last one may still be on its way.
+            expect(man.near.jumps >= asked - 1 and man.near.jumps <= asked)
+
+            -- One correction of the clock, a fifth of a step, may fall in it at 30 frames.
+            expect(worst < (if fps == 30 { 0.06 } else { 0.001 }))
+            expect(worst_place < (if shoved { 0.3 } else { 0.06 }))
+        }
+    }
+
+    shoves = false
+}

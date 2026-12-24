@@ -95,6 +95,13 @@ fn others_move_smoothly() {
     assert!(passed, "{said}");
 }
 
+/// `tests/own-hands`, a player's own keys and where they look.
+#[test]
+fn a_players_own_hands() {
+    let (passed, said) = play_at(LATE, "tests/own-hands");
+    assert!(passed, "{said}");
+}
+
 /// `tests/witness`, the last minutes played again: what a scene shows against
 /// what was there, and against what a screen drew.
 #[test]

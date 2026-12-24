@@ -90,6 +90,8 @@ MISTAKES = [
     ('who gets into a car far off is alone','if stays[under!.id] != nil {','if known {'),
     ('a sound the server told moves with the guess','            if not told.claimed {\n','            if true {\n'),
     ('a sound forgotten by the step it moved to','math.max(told.tick, told.was) > math.min','told.tick > math.min'),
+    ('who takes over runs before it is put right',' or thing.track.memories.len() == 0',''),
+    ('who takes over has no own part yet','            thing.own_part = copy_if(own)\n','            thing.own_part = nil\n'),
     ('a press waits for its step','        if due == 0 and self.left >= 0 and self.has_new_press() {','        if false {'),
     ('a step more for each press','            due = 1\n            self.left -= 1\n','            due = 1\n'),
     ('an early step is a jump','                    here = from\n','                    here = here\n'),

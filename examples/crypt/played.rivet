@@ -173,8 +173,8 @@ fn mash(steps: int) -> [string] {
             }
 
             if luck.NextInteger(1, 15) == 1 {
-                hands.ahead = luck.NextNumber(-1, 1)
-                hands.side = luck.NextNumber(-1, 1)
+                let ahead = luck.NextNumber(-1, 1)
+                hands.walk = Vector2(luck.NextNumber(-1, 1), ahead)
                 hands.yaw = luck.NextNumber(-3, 3)
             }
 
@@ -190,8 +190,7 @@ fn mash(steps: int) -> [string] {
 
             for man in men {
                 man.hands.guard = false
-                man.hands.ahead = 0
-                man.hands.side = 0
+                man.hands.walk = Vector2.zero
             }
 
             turns(server, 6)
@@ -256,20 +255,19 @@ test("enemies hear a run and not a creep, see by the light, and lose who hides")
     let man = walker(middle(8, 14) + Vector3(-3, 0, 3.5) * METRE)
     man.hands.there = true
     man.hands.guard = true
-    man.hands.side = 1
+    man.hands.walk = Vector2(1, 0)
     await task.wait(2.5)
     expect(after() == 0)
     man.hands.guard = false
-    man.hands.side = 0
+    man.hands.walk = Vector2(0, 1)
     man.hands.yaw = -1.57
-    man.hands.ahead = 1
     man.hands.run = true
     await task.wait(0.6)
     expect(after() == 1)
 
     -- Out of its sight for good, it looks where it last knew them, and goes home.
     man.near.at = middle(54, 14)
-    man.hands.ahead = 0
+    man.hands.walk = Vector2.zero
     await task.wait(25)
     expect(after() == 0)
     expect((foes[1].man.near.at - middle(8, 14)).Magnitude < 1 * METRE)
@@ -558,7 +556,7 @@ test("the server's step with forty at once") {
                 man.near.health = 100
                 man.hands.there = true
                 man.hands.yaw += 0.03
-                man.hands.ahead = if i == 1 { 0.6 } else { 0 }
+                man.hands.walk = Vector2(0, if i == 1 { 0.6 } else { 0 })
             }
 
             let from = os.clock()

@@ -5,7 +5,7 @@ use bodies.{bodies, embody, look_where, move_bodies, posture}
 use care.{care_passes, gone, heals, help, hurt, lift, load, lower, settle, sit, get_off, succeed}
 use carers.{carers_think, truck_thinks}
 use eyes.{eyes_look}
-use evening_clock.{HOME, drives, seconds}
+use evening_clock.{HOME, drives, seconds, truck_run}
 use harm.{strikes}
 use keeper.{News}
 use kept.{keeper, kept_deed, kept_passes, told}
@@ -39,6 +39,9 @@ pub player struct Mine {
 
     -- Whether their pouches are being filled.
     fills: bool = false
+
+    -- Whom they hear on their radio now, by the player's number.
+    on_air: [int] = []
 }
 
 fn hand_over(man: Trooper) {
@@ -86,9 +89,20 @@ pub let plan = Plan()
 
 pub let evening = Evening(truck: Truck(run: Run(from: HOME, to: HOME, began: -1000)), luck: Random.new(), wrote: |man| hand_over(man), turned: |man| follows(man), kept: kept_deed)
 
--- Where somebody new stands in the camp.
-fn berth(squad: int, i: int) -> Vector3 {
-    Place.Camp.at() + Vector3(if squad == 0 { -10 } else { -16 + squad * 7 }, 0, 1 + (i % 5) * 2.2 + i // 5 * 1.1) * METRE
+-- Where somebody new stands in the camp: beside the road, and where nobody stands yet.
+fn berth(squad: int) -> Vector3 {
+    let camp = Place.Camp.at()
+
+    for i in 0..30 {
+        let off = if squad == 0 { Vector3(-16 + i * 1.6, 0, 13.5) } else { Vector3(-16 + squad * 7 + i // 5 * 1.6, 0, 8 + i % 5 * 2.2) }
+        let at = camp + off * METRE
+
+        if evening.men.find(|man| (man.at - at).Magnitude < METRE) == nil {
+            return at
+        }
+    }
+
+    camp + Vector3(-12, 0, 8) * METRE
 }
 
 -- What is left of a player is no longer theirs.
@@ -114,7 +128,7 @@ fn add(role: Role, squad: int, player: Player? = nil, life: Life? = nil) -> Troo
         body = arena.add()
     }
 
-    let who = evening.enlist(body!.id, role, squad, berth(squad, evening.of_squad(squad).len()), player: player, life: life)
+    let who = evening.enlist(body!.id, role, squad, berth(squad), player: player, life: life)
     let _ = embody(who, -math.pi / 2)
     who
 }
@@ -449,11 +463,10 @@ pub fn pass(tick: int) {
         6 => squads_think(evening, ways)
         12 => north_thinks(evening, plan, 0.5, ways)
         18 => {
-            let run = evening.truck.run
             carers_think(evening)
             truck_thinks(evening)
 
-            if evening.truck.run != run {
+            if evening.truck.run != truck_run {
                 drives(evening.truck.run)
             }
         }

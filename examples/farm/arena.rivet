@@ -9,7 +9,7 @@ use walk.{walk}
 
 -- Steps by which others are shown nearer to now than what was told of them. Whoever reaches cover is safe that
 -- much sooner; a body this heavy leaves the way it had by two centimetres before the next word comes.
-let NEARER = 6
+pub let NEARER = 6
 
 -- What only the server does in a step: a bullet that leaves a gun, and those in the air.
 pub struct Work {

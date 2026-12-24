@@ -23,8 +23,8 @@ struct Near {
 }
 
 struct Hands {
-    ahead: number = 0
-    side: number = 0
+    -- To the right, and ahead.
+    go: Vector2 = Vector2.zero
     seat: Press = Press()
 }
 
@@ -38,7 +38,7 @@ It runs 60 times a second for each thing, on its own player's machine at once an
 
 ```rivet
 fn walk(walker: Mover) {
-    let way = Vector3(walker.hands.side, 0, -walker.hands.ahead)
+    let way = Vector3(walker.hands.go.X, 0, -walker.hands.go.Y)
 
     if way.Magnitude > 0.1 {
         let to = walker.near.at.Position + way.Unit * (WALK / 60)
@@ -51,13 +51,13 @@ fn drive(car: Mover) {
     let near = car.near
 
     if near.driven {
-        near.speed += car.hands.ahead
+        near.speed += car.hands.go.Y
     }
 
     near.speed *= 0.985
 
     if math.abs(near.speed) > 0.05 {
-        let turn = if near.driven { -car.hands.side * near.speed / 2500 } else { 0 }
+        let turn = if near.driven { -car.hands.go.X * near.speed / 2500 } else { 0 }
         near.at *= CFrame.Angles(0, turn, 0) * CFrame(0, 0, -near.speed / 60)
     } else {
         near.speed = 0
@@ -142,7 +142,7 @@ on Players.entered |player, stay| {
 }
 ```
 
-On a player's machine, `screen.place` says where to draw each thing in this frame, their own and the others' alike:
+On a player's machine, `screen.follow(Keys)` lets each hand go as the key of its name, `go` as `go`, and `screen.place` says where to draw each thing in this frame, their own and the others' alike:
 
 ```rivet
 client input struct Keys {
@@ -175,17 +175,8 @@ client fn body_of(mover: Mover) -> Part {
 }
 
 client {
+    screen.follow(Keys)
     screen.run()
-
-    on Keys.seat.Pressed {
-        screen.hands.seat.press()
-    }
-
-    screen.read = |_| {
-        let go = Keys.go.GetState()
-        screen.hands.ahead = go.Y
-        screen.hands.side = go.X
-    }
 
     screen.drawn = |_| {
         for mover in screen.things() {
@@ -224,10 +215,7 @@ client {
 
 ```rivet
 client remote fn hold(ahead: number, side: number, seat: bool) {
-    screen.read = |_| {
-        screen.hands.ahead = ahead
-        screen.hands.side = side
-    }
+    screen.read = |_| { screen.hands.go = Vector2(side, ahead) }
 
     if seat {
         screen.hands.seat.press()

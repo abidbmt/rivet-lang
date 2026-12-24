@@ -1,0 +1,9 @@
+<roblox version="4">
+  <Item class="VoiceChatService" referent="RBX0">
+    <Properties>
+      <string name="Name">VoiceChatService</string>
+      <bool name="EnableDefaultVoice">false</bool>
+      <token name="UseAudioApi">2</token>
+    </Properties>
+  </Item>
+</roblox>

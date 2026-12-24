@@ -1,0 +1,30 @@
+-- Faults no test of its own finds, for `compiler/tests/random_play.rs`.
+
+let PRIZES = ["a hat", "a boat", "a dog"]
+
+pub player struct Bag {
+    prize: string = ""
+}
+
+var visits: [string] = []
+
+on Players.PlayerAdded |player| {
+    visits.push(player.Name)
+}
+
+-- A place in a list, from a number a player sends.
+@limit(per_second: 20)
+server remote fn choose(player: Player, prize: int) {
+    let bag = Bag.of(player) ?? return
+    bag.prize = PRIZES[prize]
+}
+
+client {
+    choose(1)
+}
+
+test("a prize is chosen") {
+    let ana = await join("Ana")
+    choose(ana, 2)
+    expect(Bag.of(ana)!.prize == "a boat")
+}

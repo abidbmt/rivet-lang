@@ -19,6 +19,10 @@ It is built in parts, and each is played before the next:
 
 What a character knows is one `Paper`, sent to their player's machine alone, and it is gone with them. "Be medic" and the like, under the map, trade your place with a program's, for trying each part.
 
+### Talking
+
+Whoever is within 60 metres hears a player's own voice from that character's mouth, fainter with each metre. **T**, held, is the radio: the officer and the leaders carry one, and hear each other wherever they are. The game reads nothing that anybody says. The place needs Roblox's voice switched on, and it has been tried off Roblox only, where nobody has a voice.
+
 ## A man down
 
 | He is | He can | It ends |
@@ -88,6 +92,7 @@ A rifleman's ninety minutes, on average: 41 fighting, 30 waiting, 10 walking, 2 
 | [kept.rivet](kept.rivet) | The only file that knows how a player's life is kept. Behind it, from the trial: [life.rivet](life.rivet), [keeper.rivet](keeper.rivet), [papers.rivet](papers.rivet), [shelf.rivet](shelf.rivet), [rolls.rivet](rolls.rivet) |
 | [north.rivet](north.rivet) | The other side: where it is, when it gives up, and when it comes again |
 | [eyes.rivet](eyes.rivet), [fighters.rivet](fighters.rivet), [aimers.rivet](aimers.rivet) | What a program sees, where it takes cover, and what its hands do with the gun |
+| [voice.rivet](voice.rivet) | Whose voice is heard where, and the radio |
 | [over.rivet](over.rivet), [tally.rivet](tally.rivet) | How an evening ends, and what it was for each who played it |
 | [fast.rivet](fast.rivet) | An evening without bodies, a second a step |
 | [bodies.rivet](bodies.rivet) | The bodies of the programs: a task done by the same hands a player has |
@@ -101,4 +106,4 @@ The rest is the farm's, copied: the soldier and how he walks, the gun, the bulle
 
 ## Whose work is in it
 
-The carbine, the hands, their clips and the sounds are the farm's: see [its list](../farm/README.md#whose-work-is-in-it).
+The carbine, the hands, their clips and the sounds are the farm's: see [its list](../farm/README.md#whose-work-is-in-it). The truck's engine is the [road's](../road/README.md), worked out by a program.
