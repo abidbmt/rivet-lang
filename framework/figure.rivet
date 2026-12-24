@@ -128,13 +128,30 @@ pub fn upper(body: Stance, goals: Goals, low: number, aims: number, level: numbe
     let bend = 11 + 9 * aims * (1 - down) + (35 + 24 * goals.creeps) * down + 14 * runs + 4 * math.min(moves, 1)
     let pitch = math.deg(near.body.pitch)
     let side = near.body.lean * -24
-    goals.chest = CFrame.Angles(0, near.body.yaw, 0) * turned(0, 0, side) * turned(pitch * (if pitch > 0 { 0.35 } else { 0.35 * down }) - bend + 6 * (1 - down) * math.min(below, 1), -17 - 10 * aims + 11 * runs + 3 * swing * moves, 7 * aims)
+    goals.chest = CFrame.Angles(0, near.body.yaw, 0) * turned(0, 0, side) * turned(pitch * (if pitch > 0 { 0.35 } else { 0.35 * down }) - bend + 6 * (1 - down) * math.min(below, 1), -17 - 10 * aims + 11 * runs + 5 * swing * moves, 7 * aims)
     goals.shrugs = aims
 }
 
 -- The shoulders go a part of the way with the hips, turned `hips` from the look: a back only twists so far.
 pub fn follow(goals: Goals, hips: number) {
     goals.chest = CFrame.Angles(0, (hips - HIPS) * if hips > HIPS { 0.4 } else { 0.15 }, 0) * goals.chest
+}
+
+-- How far the trunk leans for each stud a second that he gains in a second, and at most, in radians.
+let LEANS = 0.006
+let MOST_LEAN = 0.17
+
+-- Who sets off leans that way, and who stops leans back: the head stays where it is, and the trunk goes the other way.
+fn lean_into(figure: Drawn, goals: Goals, gains: Vector3, dt: number) {
+    let to = gains * LEANS
+    let goal = if to.Magnitude > MOST_LEAN { to.Unit * MOST_LEAN } else { to }
+    figure.leans = figure.leans.Lerp(goal, 1 - math.exp(-12 * dt))
+    goals.chest = tip(figure.leans) * goals.chest
+}
+
+-- A turn that takes what is up over towards a way, by its length in radians.
+fn tip(way: Vector3) -> CFrame {
+    if way.Magnitude < 1e-4 { CFrame() } else { CFrame.fromAxisAngle(Vector3.yAxis.Cross(way.Unit), way.Magnitude) }
 }
 
 -- The hips, from the chest down to where the legs are.
@@ -146,8 +163,8 @@ pub fn lower(body: Stance, goals: Goals, feet: Feet) {
     let swing = math.cos(phase)
     let down = eased(near.body.crouch)
     let lean = near.body.lean * -9
-    let tips = turned(-4 - (if near.body.pitch > 0 { 0.25 } else { 0.1 }) * math.deg(near.body.pitch) - (30 + 20 * goals.creeps) * down - 6 * math.min(moves, 1), 6 * swing * moves, 0)
-    goals.hips = CFrame.Angles(0, near.body.yaw, 0) * turned(0, 0, lean) * CFrame.Angles(0, feet.hips - near.body.yaw, 0) * tips * turned(0, 0, 3 * math.sin(phase) * moves)
+    let tips = turned(-4 - (if near.body.pitch > 0 { 0.25 } else { 0.1 }) * math.deg(near.body.pitch) - (30 + 20 * goals.creeps) * down - 6 * math.min(moves, 1), 8 * swing * moves, 0)
+    goals.hips = CFrame.Angles(0, near.body.yaw, 0) * turned(0, 0, lean) * CFrame.Angles(0, feet.hips - near.body.yaw, 0) * tips * turned(0, 0, 4 * math.sin(phase) * moves)
 }
 
 -- The neck and the chest hang from the head.
@@ -382,6 +399,9 @@ pub struct Drawn {
     feet: Feet = Feet()
     goals: Goals = Goals()
     pose: Pose = Pose()
+
+    -- Which way the trunk leans, and how far, in radians.
+    leans: Vector3 = Vector3.zero
     known: bool = false
 
     -- What it was doing when last drawn, and how far the goals were from the new ones when that changed. That dies
@@ -844,7 +864,9 @@ fn stand[G: Ground + Walls](figure: Drawn, body: Stance, field: G, dt: number) {
         goals.creeps = if figure.known { goals.creeps + math.clamp(creeps - goals.creeps, -dt / CREEPS_IN, dt / CREEPS_IN) } else { creeps }
         upper(over, goals, figure.carry.at.Y, figure.carry.at.X, level)
         follow(goals, feet.hips - near.body.yaw)
+        lean_into(figure, goals, feet.gains, dt)
         lower(over, goals, feet)
+        goals.hips = tip(figure.leans) * goals.hips
         let up = figure.carry.at.Z / 90
         goals.gun *= CFrame(UP_MOVE * up) * CFrame(SHOULDER) * turned(90 * up, 25 * up, 0) * CFrame(-SHOULDER)
         figure.pose.magazine = handle(body.how.gun, near, goals)

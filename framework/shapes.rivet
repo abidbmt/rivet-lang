@@ -127,7 +127,7 @@ fn upright(body: Stance) -> [Limb[Part]] {
 
     for side in [-1, 1] {
         let hip = hips * mirrored(THIGH_AT, side)
-        let (stand, _) = standing(side, down)
+        let (stand, _) = standing(side, down, yaw - near.body.yaw)
         var ankle = body.feet + turn * stand + Vector3(0, if side > 0 { 0.4 + 0.25 * down } else { 0.4 }, 0)
 
         if speed > 0.3 {

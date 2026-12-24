@@ -82,7 +82,7 @@ pub fn stood(man: Soldier, moment: number) -> Stance {
         if old.near.doing is .Up and body.climb == nil {
             let gone = old.near.body.velocity * (math.min(moment - track.ticks[i], FARTHEST) / RATE)
             old.feet += gone
-            body.stride += Vector3(gone.X, 0, gone.Z).Magnitude / METRE / numbers.man.walking.pace(body.velocity.Magnitude / METRE, body.crouch)
+            body.stride += Vector3(gone.X, 0, gone.Z).Magnitude / METRE / numbers.man.walking.pace(body)
         }
 
         return old
@@ -163,7 +163,7 @@ pub fn limbs(body: Stance) -> [Piece] {
 
     -- A foot on the ground stays where it is: it goes back under the body by a quarter of the ground of two steps to each
     -- side, and at a run somewhat less, since both feet leave the ground.
-    let long = if speed > 0.1 { math.min(walking.pace(speed, near.crouch) / 4, 0.62) * METRE } else { 0 }
+    let long = if speed > 0.1 { math.min(walking.pace(near) / 4, 0.62) * METRE } else { 0 }
     let way = if speed > 0.1 { flat.Unit } else { Vector3.zero }
 
     let foot = |of: number, at: number| {

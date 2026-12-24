@@ -226,18 +226,28 @@ fn over_edges[G: Ground](field: G, from: CFrame, to: CFrame) -> number {
     math.min(most, 1.6)
 }
 
--- Where a foot stands when nothing moves, against the body's middle: apart, the left one ahead; on the knee, the right
--- one under the hip on its toes.
-pub fn standing(side: number, down: number) -> (Vector3, number) {
+-- Where a foot stands when nothing moves, as the hips see it, against the body's middle, and which way it points: apart,
+-- the left one ahead. On the knee he sits on the right foot, right under its hip, and the left shin is upright. `hips` is
+-- how far the hips are turned from the look.
+pub fn standing(side: number, down: number, hips: number) -> (Vector3, number) {
+    -- The middle of the hips on the knee: behind the eyes, since the back is bent.
+    let middle = CFrame.Angles(0, -hips, 0) * Vector3(0.83 * hips - 0.3, 0, 1.94)
+
     if side < 0 {
-        (Vector3(-0.5, 0, -0.55).Lerp(Vector3(-0.55, 0, 0.1), down), 0.05)
+        (Vector3(-0.5, 0, -0.55).Lerp(middle + Vector3(-0.42, 0, -1.8), down), 0.05)
     } else {
-        (Vector3(0.55, 0, 0.65).Lerp(Vector3(0.32, 0, 2.5), down), -0.3)
+        (Vector3(0.55, 0, 0.65).Lerp(middle + Vector3(0.44, 0, 0.51), down), -0.3)
     }
 }
 
--- How far the body goes in some seconds, when it slows down or gathers speed as it does now. It doesn't turn back.
-fn goes_on(feet: Feet, seconds: number) -> Vector3 {
+-- How far the body goes in some seconds, when it slows down or gathers speed as it does now. One who `turns_back` slows
+-- down only to go the other way.
+fn goes_on(feet: Feet, seconds: number, turns_back: bool) -> Vector3 {
+    if turns_back {
+        let time = math.min(seconds, 0.35)
+        return feet.way * time + feet.gains * (time * time / 2)
+    }
+
     let against = -feet.way.Dot(feet.gains)
 
     -- Who gathers speed, or turns back, is further on by then than this speed alone would take him.
@@ -439,7 +449,7 @@ struct Frame[G] {
 
 fn one_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G]) {
     let Frame(feet, body, field, speed, down, dt, turn) = now
-    let (stand, out) = standing(foot.side, if feet.stops and feet.kneels { 1 } else { down })
+    let (stand, out) = standing(foot.side, if feet.stops and feet.kneels { 1 } else { down }, feet.hips - body.near.body.yaw)
     let home = (body.rest?.feet ?? body.feet) + turn * stand
 
     if not feet.known {
@@ -543,8 +553,8 @@ fn step_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G], out: number) {
             let goes = velocity + feet.gains * math.min(in_time + 0.1, 0.25)
             let way = goes / math.max(goes.Magnitude, velocity.Magnitude)
             let beside = turn * Vector3(foot.side * math.lerp(0.3, 0.42, down), 0, 0.05)
-            let gone = goes_on(feet, if round { in_time } else { math.min(in_time - lands_at, 0.5) })
-            let ahead = body.feet + feet.under * (1 - 0.6 * down) + gone + way * (share * each * 0.45 + foot.stairs * (if foot.from.Y > foot.to.Y { 0.2 } else { 0.3 }))
+            let gone = goes_on(feet, if round { in_time } else { math.min(in_time - lands_at, 0.5) }, brakes and body.rest == nil and speed > 0.5)
+            let ahead = body.feet + feet.under * (1 - 0.45 * down) + gone + way * (share * each * 0.45 + foot.stairs * (if foot.from.Y > foot.to.Y { 0.2 } else { 0.3 }))
 
             -- Turning, never across the other foot, or the legs would cross.
             let between = (ahead + beside - other.print.Position).Dot(turn.RightVector) * foot.side
@@ -605,7 +615,7 @@ fn stand_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G], to: CFrame) {
         -- One after the other: the second goes when the first is all but down, the knee's sooner.
         let waits = other.step >= 0 and other.remains > (if feet.kneels and foot.side > 0 { 0.21 } else { 0.05 }) and not foot.short
         let last = feet.kneels and foot.side > 0 and speed > 0.3 and other.step < 0 and (other.print.Position - print.Position).Dot(feet.way) < 0
-        let far = if feet.kneels { NEAR } else if foot.short or feet.throws > -1 { 0.3 } else { 0.95 }
+        let far = if feet.kneels { NEAR } else if foot.short or feet.throws > -1 { 0.3 } else if feet.crouched > 0.01 { 0.4 } else { 0.95 }
 
         if not waits and not last and (off.Magnitude > far or turned > 0.5) {
             let first = speed > 0.3 and other.swing == nil
