@@ -337,7 +337,7 @@ struct Bag[T] {
 }
 let bag: Bag[int] = Bag(all: [2, 3])
 let bytes = buffer.create(64)
-fn add[T](xs: [T], thing: T) {
+fn add_to[T](xs: [T], thing: T) {
     if xs.len() < 30 { xs.push(thing) }
 }
 fn put_first[T](xs: [T], thing: T) {
@@ -429,22 +429,22 @@ fn sent_to(p: Player) -> string {
     "{sent()} {stats.hits} {stats.runs.map(|n| "{n}").join(" ")}"
 }
 let saw: [string: string] = [:]
-server remote fn has(player: Player, text: string) {
+server remote fn sees(player: Player, text: string) {
     saw[player.Name] = text
 }
 client remote fn look() {
     let stats = Stats.mine
-    has("{sent()} {stats.hits} {stats.runs.map(|n| "{n}").join(" ")}")
+    sees("{sent()} {stats.hits} {stats.runs.map(|n| "{n}").join(" ")}")
 }
 fn compare(p: Player) {
-    let before = sent_to(p)
+    let earlier = sent_to(p)
     await task.wait(1)
     look(p)
     await task.wait(1)
-    let after = sent_to(p)
-    let has = saw[p.Name] ?? return
-    if before == after and has != after {
-        print("WRONG: {p.Name} has {has}, not {after}")
+    let later = sent_to(p)
+    let shows = saw[p.Name] ?? return
+    if earlier == later and shows != later {
+        print("WRONG: {p.Name} has {shows}, not {later}")
     }
 }
 server remote fn ask(player: Player, n: int, xs: [int]) {
@@ -1126,8 +1126,8 @@ class Maker:
             ("library", 3, lambda: n("do", "table.", r.choice(["clear", "sort"]), "(", self.owned(s), ")")),
             ("library-remove", 2, lambda: self.remove_first(s)),
             ("move", 2, lambda: self.moved(s)),
-            ("add-to", 4, lambda: n("do", r.choice(["add(", "put_first("]), self.owned(s), ", ", self.small(s), ")")),
-            ("add-other", 2, lambda: n("do", r.choice(["add(", "put_first("]), *r.choice([("team, ", v("P")), ("grid, ", v("[int]"), ".copy()"), ("foes, Foe(x: ", v("int"), ")")]), ")")),
+            ("add-to", 4, lambda: n("do", r.choice(["add_to(", "put_first("]), self.owned(s), ", ", self.small(s), ")")),
+            ("add-other", 2, lambda: n("do", r.choice(["add_to(", "put_first("]), *r.choice([("team, ", v("P")), ("grid, ", v("[int]"), ".copy()"), ("foes, Foe(x: ", v("int"), ")")]), ")")),
             ("turn-over", 2, lambda: n("do", "turn_over(", r.choice([self.owned(s), "team", "foes", "grid"]), ")")),
             ("store", 2, lambda: n("do", *r.choice([("store(", self.map(s), ", ", v("int", 1), ", ", self.small(s)), ("store(kept, ", self.small(s, 1), ", ", v("P"))]), ")")),
             ("write-byte", 2, lambda: n("do", "buffer.writei32(bytes, wire(", v("int"), "), ", self.small(s), ")")),
@@ -1278,7 +1278,7 @@ class Maker:
             one = lambda: self.leaf("int", inner, self.number)
             change = r.choice([
                 lambda: ["table.insert(", xs, ", 1, ", one(), ")"],
-                lambda: ["add(", xs, ", ", one(), ")"],
+                lambda: ["add_to(", xs, ", ", one(), ")"],
                 lambda: ["put_first(", xs, ", ", one(), ")"],
                 lambda: [xs, ".push(", one(), ")"],
                 lambda: ["let _ = grow(", xs, ", ", one(), ")"],
