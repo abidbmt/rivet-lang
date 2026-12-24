@@ -11,6 +11,7 @@ cargo fmt && cargo clippy --all-targets -- -D warnings
 cargo test                            # every case, at -O0 and at -O1, and every program's tests; RIVET_LONG=1 adds the longest, RIVET_LONG=farm the farm's
 cargo test --test syntax -- --ignored # the grammar test, minutes long: after a change to the grammar or the parser
 cargo run -- test ../examples/beacons # a program's tests, off Roblox; --coverage lists the lines none ran
+cargo run -- test --random 1m ../examples/bazaar # a game plays itself and says what broke; --play 12 plays one again
 cargo run -- bench ../examples/hedge  # time its benches, interpreted and native; `rivet test` runs each once
 python3 ../tools/luau-diff.py beacons # what this checkout does to a game's or a case's Luau, against main; no name lists every one that changes
 cargo run -- repl                     # type Rivet, see what it gives, on the stand-in server; :help

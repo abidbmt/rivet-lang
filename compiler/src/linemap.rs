@@ -22,6 +22,7 @@
 
 use crate::source::SourceFile;
 
+#[derive(Clone, Debug)]
 pub struct LineMap {
     pub source: String,
     pub lines: Vec<u32>,
