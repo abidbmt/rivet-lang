@@ -5,6 +5,47 @@ Every change to how Rivet code looks, newest first: what was written before, wha
 
 ## 24 December 2026
 
+### A step that keeps something outside its thing is an error
+
+A `step` of `rivet.act` can go back and run again. What it changes outside its thing isn't put back, so the count below grew by itself, and `math.random()` and `os.clock()` gave each side another number. Studio's check found some of these while the game ran. Now the compiler finds them, and says what to write instead. [Acting at once](guides/at-once.md#the-usual-slip)
+
+```rivet,before
+var dashes = 0
+
+fn step(runner: Runner, at: Now) {
+    if runner.near.left > 0 and runner.hands.dash.take() {
+        dashes += 1
+        runner.near.speed = 60 + math.random() * 5
+    }
+}
+```
+
+```rivet,new
+use rivet.act.{Nothing, Press, Step, Thing}
+
+struct Pace {
+    left: int = 3
+    dashes: int = 0
+    speed: number = 16
+}
+
+struct Pads {
+    dash: Press = Press()
+}
+
+fn step(
+    runner: Thing[Pace, Nothing, Nothing, Pads],
+    at: Step[Pace, Nothing, Nothing, Pads, string],
+) {
+    if runner.near.left > 0 and runner.hands.dash.take() {
+        runner.near.dashes += 1
+        runner.near.speed = 60 + Random(at.tick).NextNumber() * 5
+    }
+}
+```
+
+A library of your own says the same with two marks: [`@again` and `@once`](../language.md#functions-that-run-again).
+
 ### Who is playing, who is in a part, a player's life: calls now
 
 Each works its answer out when asked, and a call says so. They are Rivet code in the framework now, not the compiler's, so their source can be read. `on pad.entered`, `on Players.entered` and `on Players.spawned` read as they did. [Players](guides/players.md) and [Areas](guides/areas.md)

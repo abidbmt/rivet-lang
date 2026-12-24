@@ -165,11 +165,12 @@ pub fn check_names(
         // A step that keeps something outside what it is given: the mistake
         // to tell where the name's side is wrong too, since `client let`
         // would not mend it.
-        let again = crate::again::check(&c.p, parts);
+        let (again, names) = crate::again::check(&c.p, parts);
         c.diags.retain(|d| {
-            again
-                .iter()
-                .all(|a| d.span.start < a.span.start || d.span.end > a.span.end)
+            !names.iter().any(|&l| {
+                let name = &c.p.locals[l as usize].name;
+                d.message.starts_with(&format!("`{name}` lives on "))
+            })
         });
         c.diags.extend(again);
     }
@@ -5492,7 +5493,7 @@ impl<'a> Checker<'a> {
             if a.name.text != "was" {
                 self.diags.push(
                     Diagnostic::new(a.span, format!("a field has no `@{}`", a.name.text))
-                        .help("a saved field can say its old name, `@was(coins)`, a player's field can be on the leaderboard, `@leaderboard`, and a library marks a function it runs again, `@again`, and where it never does, `@once`"),
+                        .help("a saved field can say its old name, `@was(coins)`, and a player's field can be on the leaderboard, `@leaderboard`"),
                 );
                 continue;
             }

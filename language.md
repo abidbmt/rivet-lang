@@ -2446,6 +2446,28 @@ client {
 }
 ```
 
+### Functions that run again
+
+A library that guesses ahead runs a game's function, goes back when the guess was wrong, and runs it again. `@again` before the field that holds the function says so, and `@once` before a bool says that the function never runs again where that bool is true. `rivet.act` marks its `step` and `at.server` so. A game that uses the library writes nothing.
+
+```rivet
+struct Lap {
+    @once
+    server: bool
+
+    tick: int
+}
+
+struct Racing[T] {
+    @again
+    step: fn(T, Lap)
+}
+```
+
+A function given to such a field, and each function it calls by name, changes only what it is given. It is an error to change anything else there, to read a clock, `math.random()` or an Instance, to make, change or send something, and to start `after`, `on` or `spawn`. Under an `if` on the `@once` bool, all of that is fine. It may read a `let`, a `Random` made from a seed it is given, what a ray meets, a player's `UserId` and `Name`, `Players.LocalPlayer` and `workspace.Gravity`.
+
+The rule doesn't look into a function value that comes from outside, a trait's method or a Luau package.
+
 ### Studio plugins
 
 A folder whose `rivet.toml` has `[plugin]` is a Studio plugin, not a game. It may use what Roblox lets only a plugin use, such as `plugin`, `Selection.Get()` and `ChangeHistoryService`; a game that does is told so. A plugin runs in Studio's editor, so `client`, remotes, `saved`, `player`, `synced` and `input` are errors in one. `rivet place` builds `build/plugin.rbxm`, and `rivet dev` puts each build in Studio's plugins folder, named for the folder. Its tests run off Roblox as a game's do.

@@ -32,12 +32,14 @@ use crate::source::{Part, Span};
 use crate::typed::*;
 use crate::types::{Ty, TypeId};
 
-pub fn check(p: &Program, parts: &[Part]) -> Vec<Diagnostic> {
+/// The mistakes, and the names from outside that these functions change.
+pub fn check(p: &Program, parts: &[Part]) -> (Vec<Diagnostic>, HashSet<LocalId>) {
+    let mut names = HashSet::new();
+    let mut out: Vec<Diagnostic> = Vec::new();
     if p.structs.iter().all(|s| s.again.is_empty()) {
-        return Vec::new();
+        return (out, names);
     }
     let known = Known::new(p);
-    let mut out: Vec<Diagnostic> = Vec::new();
     for (field, value) in marked(p, &known) {
         let mut roots = Vec::new();
         known.functions(p, value, &mut HashSet::new(), &mut roots);
@@ -53,9 +55,11 @@ pub fn check(p: &Program, parts: &[Part]) -> Vec<Diagnostic> {
                 line: Span::default(),
                 fuel: Cell::new(0),
                 found: Vec::new(),
+                names: HashSet::new(),
             };
             let frame = Frame::new(p, root, None, None);
             w.body(root, &frame);
+            names.extend(w.names);
             // One step may be given twice, and two may call one function.
             for (_, d) in w.found {
                 if !out.iter().any(|o| o.span.start == d.span.start) {
@@ -64,7 +68,7 @@ pub fn check(p: &Program, parts: &[Part]) -> Vec<Diagnostic> {
             }
         }
     }
-    out
+    (out, names)
 }
 
 /// Each value given to a marked field, with the field's name: where the
@@ -183,13 +187,7 @@ impl Known {
 
     /// The functions a value may be, as far as names, parameters, branches
     /// and what a function gives back tell.
-    fn functions(
-        &self,
-        p: &Program,
-        e: TExprId,
-        seen: &mut HashSet<LocalId>,
-        out: &mut Vec<Code>,
-    ) {
+    fn functions(&self, p: &Program, e: TExprId, seen: &mut HashSet<LocalId>, out: &mut Vec<Code>) {
         let add = |c: Code, out: &mut Vec<Code>| {
             if !out.contains(&c) {
                 out.push(c);
@@ -433,9 +431,7 @@ fn names_of(p: &Program, e: TExprId, out: &mut HashMap<LocalId, Vec<Source>>) {
                 out.entry(*l).or_default();
             }
         }
-        TExprKind::Retain(list, f)
-        | TExprKind::Sort(list, f)
-        | TExprKind::ListFn(_, list, f) => {
+        TExprKind::Retain(list, f) | TExprKind::Sort(list, f) | TExprKind::ListFn(_, list, f) => {
             if let TExprKind::Closure { params, .. } = &p.expr(*f).kind {
                 for l in params {
                     out.entry(*l).or_default().push(Source::ItemOf(*list));
@@ -502,6 +498,8 @@ struct Walk<'a> {
     /// How much `from` has looked at for one question.
     fuel: Cell<u32>,
     found: Vec<((Span, Kind), Diagnostic)>,
+    /// The names from outside it changes.
+    names: HashSet<LocalId>,
 }
 
 impl Walk<'_> {
@@ -511,7 +509,7 @@ impl Walk<'_> {
 
     // ---- Where a value came from ----
 
-    fn from_outside(&self, e: TExprId, frame: &Rc<Frame>) -> Option<Outside> {
+    fn outside_of(&self, e: TExprId, frame: &Rc<Frame>) -> Option<Outside> {
         self.fuel.set(2000);
         self.from(e, &[], frame)
     }
@@ -595,14 +593,10 @@ impl Walk<'_> {
                     (TExprKind::ListFn(ListFn::Filter, l, _) | TExprKind::NewSet(l), _) => {
                         self.from(*l, path, frame)
                     }
-                    (TExprKind::ListFn(ListFn::Map, _, f), Step::Item) => {
-                        match &p.expr(*f).kind {
-                            TExprKind::Closure { body, .. } => {
-                                self.from(body.tail?, rest, frame)
-                            }
-                            _ => None,
-                        }
-                    }
+                    (TExprKind::ListFn(ListFn::Map, _, f), Step::Item) => match &p.expr(*f).kind {
+                        TExprKind::Closure { body, .. } => self.from(body.tail?, rest, frame),
+                        _ => None,
+                    },
                     (TExprKind::Builtin(Builtin::SubList, args), _) => {
                         self.from(*args.first()?, path, frame)
                     }
@@ -831,7 +825,7 @@ impl Walk<'_> {
                 self.tell(span, Kind::Undone, &what, help);
             }
             TExprKind::EntityRemove(s, o) => {
-                if self.from_outside(*o, frame).is_some() {
+                if self.outside_of(*o, frame).is_some() {
                     self.changes(Outside::Struct(*s), span, frame);
                 }
             }
@@ -1006,12 +1000,7 @@ impl Walk<'_> {
         if frame.depth > 40 || !self.seen.insert((code, given)) {
             return;
         }
-        let inner = Frame::new(
-            self.p,
-            code,
-            Some((args.to_vec(), frame.clone())),
-            around,
-        );
+        let inner = Frame::new(self.p, code, Some((args.to_vec(), frame.clone())), around);
         self.calls.push(span);
         let line = self.line;
         self.body(code, &inner);
@@ -1031,7 +1020,7 @@ impl Walk<'_> {
         if !self.can_change(self.p.expr(e).ty) {
             return Given::Fine;
         }
-        match self.from_outside(e, frame) {
+        match self.outside_of(e, frame) {
             Some(o) => Given::Outside(o),
             None => self.made(e, frame).map_or(Given::Fine, Given::Made),
         }
@@ -1094,7 +1083,10 @@ impl Walk<'_> {
         let Some(class) = self.instance(o) else {
             // A `Random` from outside goes on from where it was, and a
             // `RaycastParams` from outside keeps what is put in it.
-            if let Ty::Data(d, _) = self.p.types.get(self.p.types.strip_optional(self.p.expr(o).ty))
+            if let Ty::Data(d, _) = self
+                .p
+                .types
+                .get(self.p.types.strip_optional(self.p.expr(o).ty))
             {
                 let kind = api().datatypes[*d as usize].name.as_str();
                 if kind == "Random" && name != "Clone" || name == "AddToFilter" {
@@ -1170,7 +1162,7 @@ impl Walk<'_> {
 
     /// A change of what `e` is: a mistake when that is from outside.
     fn change(&mut self, e: TExprId, span: Span, frame: &Rc<Frame>) {
-        if let Some(o) = self.from_outside(e, frame) {
+        if let Some(o) = self.outside_of(e, frame) {
             self.changes(o, span, frame);
         }
     }
@@ -1178,7 +1170,10 @@ impl Walk<'_> {
     fn changes(&mut self, o: Outside, span: Span, frame: &Rc<Frame>) {
         let name = match o {
             Outside::Name(l) if self.known.tests.contains_key(&l) => return,
-            Outside::Name(l) => &self.p.locals[l as usize].name,
+            Outside::Name(l) => {
+                self.names.insert(l);
+                &self.p.locals[l as usize].name
+            }
             Outside::Struct(s) => &self.p.structs[s as usize].name,
         };
         let what = format!("`{name}` doesn't go back with it");
@@ -1188,13 +1183,12 @@ impl Walk<'_> {
 
     fn reads(&mut self, what: &str, span: Span, frame: &Rc<Frame>) {
         let what = format!("{what} doesn't go back with it");
-        let mut help = self.keep_it(frame);
-        if let Some((at, s)) = self.ways(frame)
-            && self.has(s, "place")
-        {
-            let thing = self.thing(frame).unwrap_or_else(|| "x".into());
-            help = format!("`{at}.place({thing})` is where it stood then; {help}");
-        }
+        let help = match (self.ways(frame), self.thing(frame)) {
+            (Some((at, s)), Some(f)) if self.has(s, "place") => format!(
+                "`{at}.place({f})` is where it stood then; what else is needed is kept in `{f}`"
+            ),
+            _ => self.keep_it(frame),
+        };
         self.tell(span, Kind::Read, &what, help);
     }
 
@@ -1264,7 +1258,10 @@ impl Walk<'_> {
         if self.found.iter().any(|(k, _)| *k == (line, kind)) {
             return;
         }
-        let message = format!("`{}` can go back and run this again, and {what}", self.field);
+        let message = format!(
+            "`{}` can go back and run this again, and {what}",
+            self.field
+        );
         self.found
             .push(((line, kind), Diagnostic::new(at, message).help(help)));
     }
@@ -1274,9 +1271,7 @@ impl Walk<'_> {
     /// The parameter that is asked about the run, `at`, and its struct: the
     /// one with a marked `@once`, or a `now`.
     fn ways(&self, frame: &Rc<Frame>) -> Option<(String, StructId)> {
-        let asked = |s: StructId| {
-            !self.p.structs[s as usize].once.is_empty() || self.has(s, "now")
-        };
+        let asked = |s: StructId| !self.p.structs[s as usize].once.is_empty() || self.has(s, "now");
         self.struct_param(frame, &asked)
     }
 
@@ -1354,7 +1349,9 @@ impl Walk<'_> {
         match self.ways(frame) {
             Some((at, s)) if self.has(s, "tell") => format!(
                 "`{at}.tell(...)` it, which everyone hears once{}",
-                once.map_or(String::new(), |w| format!("; what only the server does goes under {w}"))
+                once.map_or(String::new(), |w| format!(
+                    "; what only the server does goes under {w}"
+                ))
             ),
             _ => match once {
                 Some(w) => format!("it runs once under {w}"),

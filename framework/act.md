@@ -258,8 +258,8 @@ What must go back together is one thing. Two cars that crash into each other are
 
 `step(thing, at)` runs 60 times a second for each thing: on the server for all, and on a player's machine for their own. It is the same function on both.
 
-- **It keeps what it changes in its own thing.** Anything else isn't put back when the server disagrees. A `var` of the file is refused by the compiler, since it lives on one side and the step runs on both.
-- **In Studio, `careful` finds the rest.** Each step on a player's machine runs twice from the same start, and stops with an error naming the field that came out different: `math.random()` does that. It can't see three things, so look for them yourself: something kept outside that never changes the thing or its events, such as a count; the machine's clock; and another thing's `near` read straight where `at.seen(other)` was meant.
+- **It keeps what it changes in its own thing.** Anything else isn't put back when the server disagrees, so the compiler refuses it, in the step and in each function it calls. It refuses a clock, `math.random()` and an Instance too, which say something else when the step runs again: `at.now()`, `Random(at.tick)` and `at.place(thing)` say the same. A `let`, what a ray meets and a player's `UserId` may be read.
+- **In Studio, `careful` finds what the compiler can't look into:** a function value from elsewhere, a trait's method, a Luau package. Each step on a player's machine runs twice from the same start, and stops with an error naming the field that came out different. Nothing finds another thing's `near` read straight where `at.seen(other)` was meant.
 - **What it does to others goes under `if at.server`.** On a player's machine, a step that changes another's thing stops with an error in `careful`.
 - **It may guess at what the server will decide for its own thing,** such as that a parry staggers it. A wrong guess is put back. What only the server can know goes under `if at.server`.
 - **No chance, clock or Instance in it.** Use `at.now()` for the time.
