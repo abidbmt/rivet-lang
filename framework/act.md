@@ -291,7 +291,7 @@ A client asks for such a change through a `server remote` of the game's own, and
 
 ## Drawing
 
-`screen.things()` holds every thing this player knows, `screen.own()` theirs. Read them each frame and set the pose from the state and its `age()`. Don't start an animation once and leave it: after going back the state may be another. Others are shown a little in the past, evenly. `at.place` of another is where `rules.place` said they stood on this screen, so draw them where Roblox has them.
+`screen.things()` holds every thing this player knows, `screen.own()` theirs. Read them each frame and set the pose from the state and its `age()`. Don't start an animation once and leave it: after going back the state may be another. Others are shown a little in the past, evenly. `at.place` of another is where `rules.place` said they stood on this screen, so draw them where Roblox has them. `screen.view` is the step they are shown at, sent with the player's hands: it is what `at.seen` goes by on the server.
 
 ## What changes at every step
 
