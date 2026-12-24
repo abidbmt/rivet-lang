@@ -229,7 +229,9 @@ After driving ours, the same day:
 
 > The car still seems to be guided through the track, i often dont even need to press and buttons and the game keeps me on the track unless its a corner. The game should feel more realistic and simulated and less fake.
 
-So a computer in the car may turn its wheels and share out its power, and nothing else. It never pushes the car, and never knows where the road goes.
+> I basically want it to feel like a racing simulator like iRacing, Assetto Corsa, Le Mans Ultimate, Forza Horizon, etc. but with speed racer cars just like the Speed Racer mod for Assetto Corsa that i had sent but improved.
+
+So the car is simulated down to its four tyres. A computer in it may turn its wheels and share out its power, never push it, and never know where the road goes. Every help is a setting with a name, off or on. The film's Thunderhead track is built for the owner alone, to compare with the mod, bend by bend.
 
 The mod is [Assetto T-180](https://github.com/ohyeah2389/Assetto-T-180). What makes its cars drive like the film's, read from its code:
 
