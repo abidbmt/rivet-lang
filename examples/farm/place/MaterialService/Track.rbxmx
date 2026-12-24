@@ -1,0 +1,13 @@
+<roblox version="4">
+  <Item class="MaterialVariant" referent="RBX10">
+    <Properties>
+      <string name="Name">Track</string>
+      <token name="BaseMaterial">1360</token>
+      <float name="StudsPerTile">9</float>
+      <token name="MaterialPattern">1</token>
+      <Content name="ColorMap"><url>rbxassetid://110042493055375</url></Content>
+      <Content name="NormalMap"><url>rbxassetid://108424295001118</url></Content>
+      <Content name="RoughnessMap"><url>rbxassetid://128587156245149</url></Content>
+    </Properties>
+  </Item>
+</roblox>
