@@ -1,6 +1,21 @@
 # Written by rivet: each file an asset struct names, and its id on Roblox. Keep it beside rivet.toml.
 
 [[asset]]
+file = "art/bearer.glb"
+hash = "28a20200ebc8f756438fdec9b171ab83928d420b8c3f72c7ab4d6604efca5e8d"
+id = 125573888100085
+
+[[asset]]
+file = "art/brute.glb"
+hash = "243a07b5a7080bc2dd8621acd85ceabee40a5cdb75a8eb8577d9401abf5a5610"
+id = 135727978095370
+
+[[asset]]
+file = "art/knight.glb"
+hash = "1dddd8e35efb12bb91e65e7bb78db6e5224ff6f1226262425cf3e978069361c7"
+id = 128170562888253
+
+[[asset]]
 file = "art/place/grain/bone-color.jpg"
 hash = "ac48510be455a545177b587e89e4f494d40dd9f9be448759c08258d730500fdc"
 id = 83746340422206
@@ -57,13 +72,26 @@ id = 89887578208635
 
 [[asset]]
 file = "art/place/kit.glb"
-hash = "08c80eb8b212394179b5d43987c6d3f485c77bafc7457aa8aea2377aab824e2a"
-id = 120027536827702
+hash = "4e3a568487b4f41a92dd9907f4e7b9d19815963b6d19701c6c7e4ec0a66c3d4b"
+id = 132014236191052
 
 [[asset]]
 file = "art/place/things.glb"
 hash = "6a5e1086c8d5410c13feec8a00d23fdb51b699b3432ed33382c879f7ae6cafbd"
 id = 137032351589670
+
+[[asset]]
+file = "art/skeleton.glb"
+hash = "dfe446d880c97f15ba2f4782ef77e132ec0d63a6e37ff2d1a3023a7d2dec3744"
+id = 116176846446518
+
+[[mesh]]
+id = 70781684391199
+triangles = 9049
+
+[[mesh]]
+id = 70906457706843
+triangles = 292
 
 [[mesh]]
 id = 71463271530076
@@ -72,6 +100,10 @@ triangles = 6999
 [[mesh]]
 id = 71627203375393
 triangles = 670
+
+[[mesh]]
+id = 71722214368318
+triangles = 7480
 
 [[mesh]]
 id = 72408850712152
@@ -114,7 +146,15 @@ id = 76653809960620
 triangles = 600
 
 [[mesh]]
+id = 77031174754979
+triangles = 72
+
+[[mesh]]
 id = 77339648539202
+triangles = 580
+
+[[mesh]]
+id = 77546127589094
 triangles = 580
 
 [[mesh]]
@@ -142,12 +182,28 @@ id = 86204793631853
 triangles = 580
 
 [[mesh]]
+id = 87044053311688
+triangles = 7327
+
+[[mesh]]
 id = 88495352717146
 triangles = 600
 
 [[mesh]]
 id = 88949235694516
 triangles = 1317
+
+[[mesh]]
+id = 89260112659515
+triangles = 742
+
+[[mesh]]
+id = 90291359220478
+triangles = 1537
+
+[[mesh]]
+id = 90836419901177
+triangles = 4644
 
 [[mesh]]
 id = 90922598168800
@@ -162,6 +218,10 @@ id = 92520609262185
 triangles = 1156
 
 [[mesh]]
+id = 92525431882539
+triangles = 72
+
+[[mesh]]
 id = 92936045294542
 triangles = 1349
 
@@ -170,8 +230,28 @@ id = 94307525081150
 triangles = 1348
 
 [[mesh]]
+id = 94497719529120
+triangles = 1997
+
+[[mesh]]
 id = 94747135059551
 triangles = 600
+
+[[mesh]]
+id = 95255244517940
+triangles = 1348
+
+[[mesh]]
+id = 95676895579656
+triangles = 2836
+
+[[mesh]]
+id = 96191408406691
+triangles = 600
+
+[[mesh]]
+id = 96230201413717
+triangles = 598
 
 [[mesh]]
 id = 96292112569263
@@ -190,12 +270,20 @@ id = 97209847768201
 triangles = 742
 
 [[mesh]]
+id = 97471494133358
+triangles = 1233
+
+[[mesh]]
 id = 97554301394471
 triangles = 600
 
 [[mesh]]
 id = 98130251560167
 triangles = 1201
+
+[[mesh]]
+id = 98321299621135
+triangles = 10686
 
 [[mesh]]
 id = 98717755959977
@@ -206,8 +294,16 @@ id = 98830062863179
 triangles = 3600
 
 [[mesh]]
+id = 99486836217442
+triangles = 580
+
+[[mesh]]
 id = 100640330504432
 triangles = 216
+
+[[mesh]]
+id = 101472299884085
+triangles = 556
 
 [[mesh]]
 id = 101602092185742
@@ -218,8 +314,16 @@ id = 102090599117169
 triangles = 600
 
 [[mesh]]
+id = 103236109435621
+triangles = 600
+
+[[mesh]]
 id = 103628777374504
 triangles = 580
+
+[[mesh]]
+id = 104087231187010
+triangles = 372
 
 [[mesh]]
 id = 104676651387060
@@ -230,20 +334,40 @@ id = 105346385769319
 triangles = 176
 
 [[mesh]]
+id = 105704921287601
+triangles = 1180
+
+[[mesh]]
 id = 106260136243029
 triangles = 644
+
+[[mesh]]
+id = 107913249849526
+triangles = 4523
 
 [[mesh]]
 id = 109058302640480
 triangles = 1180
 
 [[mesh]]
+id = 109669429212460
+triangles = 598
+
+[[mesh]]
 id = 110651938004768
 triangles = 1180
 
 [[mesh]]
+id = 111505361711253
+triangles = 1996
+
+[[mesh]]
 id = 111525709004079
 triangles = 1156
+
+[[mesh]]
+id = 111529270169056
+triangles = 580
 
 [[mesh]]
 id = 111912190901015
@@ -258,6 +382,14 @@ id = 113442876473566
 triangles = 198
 
 [[mesh]]
+id = 113668171584382
+triangles = 5765
+
+[[mesh]]
+id = 113719920566599
+triangles = 13306
+
+[[mesh]]
 id = 115225027228705
 triangles = 580
 
@@ -266,12 +398,28 @@ id = 115401264565001
 triangles = 128
 
 [[mesh]]
+id = 116102949395136
+triangles = 372
+
+[[mesh]]
 id = 116658733258843
 triangles = 598
 
 [[mesh]]
+id = 117024577352146
+triangles = 1997
+
+[[mesh]]
+id = 117422041502610
+triangles = 646
+
+[[mesh]]
 id = 117985870733731
 triangles = 1901
+
+[[mesh]]
+id = 118190317687865
+triangles = 1933
 
 [[mesh]]
 id = 118255352349949
@@ -282,6 +430,10 @@ id = 118417291662981
 triangles = 1204
 
 [[mesh]]
+id = 118637612491568
+triangles = 600
+
+[[mesh]]
 id = 119837768644651
 triangles = 324
 
@@ -290,8 +442,20 @@ id = 119931849220582
 triangles = 120
 
 [[mesh]]
+id = 121535776664259
+triangles = 7327
+
+[[mesh]]
 id = 121795819138703
 triangles = 580
+
+[[mesh]]
+id = 122755467407374
+triangles = 17763
+
+[[mesh]]
+id = 123776457279374
+triangles = 1156
 
 [[mesh]]
 id = 124642605007142
@@ -300,6 +464,10 @@ triangles = 244
 [[mesh]]
 id = 124697627509311
 triangles = 598
+
+[[mesh]]
+id = 125750260365912
+triangles = 2892
 
 [[mesh]]
 id = 126830603239495
@@ -312,6 +480,10 @@ triangles = 96
 [[mesh]]
 id = 127718100898535
 triangles = 396
+
+[[mesh]]
+id = 129265089767768
+triangles = 1601
 
 [[mesh]]
 id = 129301013934200
@@ -330,8 +502,16 @@ id = 131636459670663
 triangles = 7448
 
 [[mesh]]
+id = 132025356547970
+triangles = 292
+
+[[mesh]]
 id = 132523916641268
 triangles = 598
+
+[[mesh]]
+id = 132622408804897
+triangles = 5343
 
 [[mesh]]
 id = 133480731634062
@@ -346,6 +526,10 @@ id = 133813943432570
 triangles = 598
 
 [[mesh]]
+id = 135253127187471
+triangles = 17763
+
+[[mesh]]
 id = 135814816394391
 triangles = 96
 
@@ -354,12 +538,32 @@ id = 136532841657912
 triangles = 420
 
 [[mesh]]
+id = 136928227425485
+triangles = 1204
+
+[[mesh]]
 id = 137622762420436
 triangles = 1933
 
 [[mesh]]
+id = 138136098283981
+triangles = 1349
+
+[[mesh]]
+id = 138270097453600
+triangles = 600
+
+[[mesh]]
 id = 138749718592475
 triangles = 420
+
+[[mesh]]
+id = 139615954244512
+triangles = 292
+
+[[mesh]]
+id = 139713039120791
+triangles = 9603
 
 [[mesh]]
 id = 140200174374064

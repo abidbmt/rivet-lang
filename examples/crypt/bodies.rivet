@@ -1,32 +1,71 @@
 use arena.{screen}
 use fighter.{Fighter, Near, fight, kind_of}
-use rivet.moves.{yaw_of}
+use figure.{Drawn, Figure, figure}
+use kinds.{Kind}
 use map.{struck}
 use numbers.{METRE}
+use pose.{BONES, CHEST, HEAD}
 use rivet.camera.{in_the_way}
 use rivet.effect.{flinch}
-use rivet.spring.{eased}
-use rivet.walk.{ahead_of, right_of}
+use rivet.moves.{yaw_of}
+use rivet.walk.{ahead_of}
 
--- The fighters on the screen, as boxes. Each frame their pose comes from what they do and since when.
+-- The fighters on the screen: one skin on bones each, a sword and a shield. Each frame the bones are set to what they do
+-- and since when.
+
+asset struct Models {
+    @file("art/knight.glb")
+    knight: Model
+
+    @file("art/skeleton.glb")
+    skeleton: Model
+
+    @file("art/bearer.glb")
+    bearer: Model
+
+    @file("art/brute.glb")
+    brute: Model
+}
 
 struct Body {
-    parts: [Part]
+    model: Model
+    root: BasePart
+
+    -- The skin, near, further off and far away; and which of them shows.
+    skins: [BasePart]
+    size: int = 0
+    sword: BasePart
+    shield: BasePart?
+    bones: [Bone]
+
+    -- What takes off each bone's own place.
+    off: [CFrame]
     trail: Trail
 
     -- The light they carry.
     lamp: Attachment
+    figure: Figure
 
-    -- The ground walked so far: the legs go by it.
-    stride: number = 0
+    -- What was worked out last, how many frames ago, and how many seconds have gone since.
+    drawn: Drawn? = nil
+    frames: int = 0
+    owed: number = 0
     at: Vector3
-    speed: Vector3 = Vector3.zero
 
-    -- The way the last blow threw them.
-    thrown: Vector3 = Vector3.zero
+    -- Where the head, the chest and the board are, in the world.
+    head: Vector3
+    chest: Vector3
+    board: Vector3
 
-    -- How much of them the camera sees through.
+    -- How the last blow turns them, about an axis, and when one met their shield last: above 0 it gave way, below it
+    -- beat the blade aside.
+    jolt: Vector3 = Vector3.zero
+    met: Moment = Moment.now()
+    gives: number = 0
+
+    -- How much of them the camera sees through, and what they glow with.
     clear: number = 0
+    glow: Highlight
 
     -- The player's own has one.
     outline: Highlight? = nil
@@ -34,214 +73,235 @@ struct Body {
 
 client let bodies: [int: Body] = [:]
 
+-- Told whose foot has just come down.
+pub client let lands: [fn(int)] = []
+
+-- The bodies that move in this frame, and where to: all in one call.
+client let moved: [Instance] = []
+client let places: [CFrame] = []
+
 let CROWD = 4 * METRE
 
 -- How white the player gets there: their own colours still show.
 let GLOWS = 0.25
 
-let HEAD = 1
-let CHEST = 2
-let ARM = 3
-let SHIELD_ARM = 4
-let LEG = 5
-let OTHER_LEG = 6
-let SWORD = 7
-let SHIELD = 8
+-- Within how many metres the skin is the finest, and the middle one.
+let FINE = 7
+let MIDDLE = 18
 
-client fn part(size: Vector3, color: Color3, material: Enum.Material = .SmoothPlastic) -> Part {
-    Part(
-        Size: size,
-        Anchored: true,
-        CanCollide: false,
-        CanQuery: false,
-        CanTouch: false,
-        Color: color,
-        Material: material,
-        Parent: workspace,
-    )
+-- Within how many metres of the camera each frame works them out anew.
+let NEAR_BY = 11
+
+client fn model_for(kind: Kind) -> Model {
+    match kind.name {
+        "Skeleton" => Models.skeleton.Clone()
+        "Shield-bearer" => Models.bearer.Clone()
+        "Brute" => Models.brute.Clone()
+        _ => Models.knight.Clone()
+    }
 }
 
 client fn made(near: Near) -> Body {
     let kind = kind_of(near)
-    let coat = kind.coat
-    let dark = coat.Lerp(Color3.new(), 0.3)
-    let big = kind.kit.high / (1.8 * METRE)
-    let steel = Color3.fromRGB(235, 238, 242)
-    let sword = part(Vector3(0.07, 0.03, 1) * METRE, steel, .Metal)
-    let hilt = Attachment(Position: Vector3(0, 0, -0.1 * METRE), Parent: sword)
-    let point = Attachment(Position: Vector3(0, 0, -kind.kit.blade / 2), Parent: sword)
+    let model = model_for(kind)
+    let part = |name: string| model.FindFirstChild(name) as? BasePart
+    let root = part("RootPart")!
+    let bones: [Bone] = []
+    let off: [CFrame] = []
+
+    -- Roblox turns a skeleton half round as a whole, at the bone that all hang from.
+    let turned = (root.FindFirstChild("root") as? Bone)!.CFrame
+
+    for name in BONES {
+        let bone = (root.FindFirstChild(name, true) as? Bone)!
+        bones.push(bone)
+        off.push((turned * bone.CFrame).Inverse())
+    }
+
+    let sword = part("Sword")!
+    let low = Attachment(Position: Vector3(0, 0, -0.35 * METRE), Parent: sword)
+    let tip = Attachment(Position: Vector3(0, 0, -kind.kit.blade), Parent: sword)
 
     let trail = Trail(
-        Attachment0: hilt,
-        Attachment1: point,
-        Lifetime: 0.12,
-        Color: ColorSequence.new(steel),
-        Transparency: NumberSequence.new(0.35, 1),
-        LightEmission: 0.4,
+        Attachment0: low,
+        Attachment1: tip,
+        Lifetime: 0.1,
+        Color: ColorSequence.new(Color3.fromRGB(235, 238, 242)),
+        Transparency: NumberSequence.new(0.6, 1),
+        LightEmission: 0.3,
         Enabled: false,
         Parent: sword,
     )
 
-    let chest = part(Vector3(0.46, 0.62, 0.28) * METRE * big, coat)
-
-    let lamp = Attachment(Parent: chest)
+    let lamp = Attachment(Parent: root)
 
     if near.side == 1 {
-        PointLight(Range: 11 * METRE, Brightness: 0.9, Color: Color3.fromRGB(255, 226, 190), Parent: lamp)
+        PointLight(Range: 11 * METRE, Brightness: 0.45, Color: Color3.fromRGB(255, 226, 190), Parent: lamp)
     }
 
+    for part in model.GetDescendants() {
+        if let part = part as? BasePart {
+            part.Anchored = true
+            part.CanCollide = false
+            part.CanQuery = false
+            part.CanTouch = false
+        }
+    }
+
+    let skins: [BasePart] = [part("Near")!, part("Middle")!, part("Far")!]
+
+    for skin in skins {
+        skin.Transparency = 1
+    }
+
+    model.Parent = workspace
+
     Body(
-        at: near.at,
+        model: model,
+        root: root,
+        skins: skins,
+        sword: sword,
+        shield: part("Shield"),
+        bones: bones,
+        off: off,
         trail: trail,
         lamp: lamp,
-        parts: [
-            part(Vector3(0.22, 0.26, 0.24) * METRE * big, coat),
-            chest,
-            part(Vector3(0.13, 0.13, 1) * METRE * big, dark),
-            part(Vector3(0.13, 0.13, 1) * METRE * big, dark),
-            part(Vector3(0.17, 0.17, 1) * METRE * big, dark),
-            part(Vector3(0.17, 0.17, 1) * METRE * big, dark),
-            sword,
-            part(Vector3(0.55, 0.75, 0.06) * METRE * big, dark, .Wood),
-        ],
+        figure: figure(kind, near.at),
+        at: near.at,
+        head: near.at,
+        chest: near.at,
+        board: near.at,
+        glow: Highlight(FillTransparency: 1, OutlineTransparency: 1, DepthMode: .Occluded, Enabled: false, Parent: model),
     )
 }
 
--- A box from one place to another.
-client fn lay(part: Part, from: Vector3, to: Vector3) {
-    let long = (to - from).Magnitude
-    part.Size = Vector3(part.Size.X, part.Size.Y, long)
-    part.CFrame = CFrame.lookAt((from + to) / 2, to)
+client fn go_to(part: Instance, place: CFrame) {
+    moved.push(part)
+    places.push(place)
 }
 
-client fn draw(man: Fighter, place: CFrame, dt: number) {
+-- In how many frames somebody is worked out anew once: near, in each; far away and behind the camera, in fewer.
+client fn waits_for(at: Vector3, eye: CFrame) -> int {
+    let way = at - eye.Position
+    let metres = way.Magnitude / METRE
+
+    if metres < NEAR_BY {
+        1
+    } else if way.Dot(eye.LookVector) < 0 {
+        4
+    } else if metres < MIDDLE {
+        2
+    } else {
+        3
+    }
+}
+
+client fn draw(man: Fighter, place: CFrame, eye: CFrame, dt: number) {
     let near = man.near
     let fighting = fight.drawn(screen, man)
     let body = bodies[man.id] ?? made(near)
     bodies[man.id] = body
     let kind = kind_of(near)
-    let big = kind.kit.high / (1.8 * METRE)
-    let one = METRE * big
+    let one = METRE * body.figure.build.size
     let at = place.Position
-    let yaw = yaw_of(place)
-    let ahead = ahead_of(yaw)
-    let right = right_of(yaw)
     let up = Vector3.yAxis
-    let gone = at - body.at
-
-    if gone.Magnitude < 1 * METRE and dt > 0 {
-        body.speed = body.speed.Lerp(gone / dt, math.min(dt * 14, 1))
-        body.stride += gone.Magnitude
-    }
-
     body.at = at
-    let age = fighting.since.age()
-    let sword = fight.blade(kind.kit, fighting, place)
+    body.owed += dt
+    body.frames += 1
+    var drawn = body.drawn
 
-    -- The chest leans the way the sword goes, away from a blow it takes, and down when it lies.
-    let toward_sword = (sword.hand - at - up * (1.3 * one)) * 0.16
-    let jolt = body.thrown * (0.34 * one * flinch(man.id, 9))
-    var bent = ahead * (0.04 * one) + toward_sword + jolt
+    if drawn == nil or body.frames >= waits_for(at, eye) {
+        body.figure.carriage.gives = body.gives * math.exp(-11 * (Moment.now() - body.met))
+        let now = body.figure.frame(kind, fighting, place, body.jolt * flinch(man.id, 7), near.raised / 100, body.owed)
 
-    if let Stagger(seconds, open) = fighting.doing {
-        let deep = eased(age / 0.1) * (1 - eased((age - seconds + 0.25) / 0.25))
-        bent += ahead * (deep * one * if open { 0.3 } else { -0.2 }) - up * (deep * one * if open { 0.22 } else { 0.05 })
-    }
-
-    let hips = at + up * (0.92 * one)
-    let neck = hips + up * (0.58 * one) + bent
-    let chest = (hips + neck) / 2
-    let flat = Vector3(body.speed.X, 0, body.speed.Z)
-    let long = math.min(flat.Magnitude / (3 * METRE), 1.5) * 0.36 * one
-    let way = if flat.Magnitude > 0.3 { flat.Unit } else { Vector3.zero }
-    let phase = body.stride / (1.5 * one) * 2 * math.pi
-
-    let foot = |of: number, turn: number| {
-        at + right * (of * 0.13 * one) + ahead * (of * -0.1 * one) + way * (math.sin(turn) * long) + up * (math.max(math.cos(turn), 0) * long * 0.4)
-    }
-
-    let shield = match fighting.doing {
-        Guard(_) => {
-            let raised = eased(age / 0.08)
-            chest + ahead * (math.lerp(0.25, 0.48, raised) * one) + up * (math.lerp(-0.1, 0.18, raised) * one) - right * (math.lerp(0.34, 0.08, raised) * one)
+        for (i, joint) in now.joints.enumerate() {
+            body.bones[i].Transform = body.off[i] * joint
         }
-        _ => chest + ahead * (0.16 * one) - right * (0.38 * one) - up * (0.12 * one)
+
+        if body.figure.feet.lands != 0 {
+            for told in lands {
+                told(man.id)
+            }
+        }
+
+        body.owed = 0
+        body.frames = 0
+        body.drawn = now
+        drawn = now
     }
 
-    let parts = body.parts
-    parts[HEAD].CFrame = CFrame.fromOrientation(0, yaw, 0) + neck + up * (0.17 * one) + bent * 0.3
-    parts[CHEST].CFrame = CFrame.lookAt(chest, chest + ahead, (neck - hips).Unit)
-    lay(parts[ARM], neck - up * (0.08 * one) + right * (0.26 * one), sword.hand)
-    lay(parts[SHIELD_ARM], neck - up * (0.08 * one) - right * (0.26 * one), shield)
-    lay(parts[LEG], hips + right * (0.11 * one), foot(1, phase))
-    lay(parts[OTHER_LEG], hips - right * (0.11 * one), foot(-1, phase + math.pi))
-    lay(parts[SWORD], sword.hand, sword.tip)
-    parts[SHIELD].CFrame = CFrame.lookAt(shield, shield + ahead - right * if fighting.guards() { 0 } else { 0.8 })
-    parts[SHIELD].Transparency = if kind.kit.shield > 0 { 0 } else { 1 }
+    let shown = drawn ?? return
+    go_to(body.root, place)
+    go_to(body.sword, place * shown.sword)
 
+    if let shield = body.shield {
+        go_to(shield, place * shown.shield)
+    }
+
+    body.head = place * shown.joints[HEAD].Position
+    body.chest = place * shown.joints[CHEST].Position + up * (0.2 * one)
+    body.board = place * shown.shield.Position
+    show_skin(body, (at - eye.Position).Magnitude / one)
     body.trail.Enabled = fighting.cuts(kind.kit, soon: 0.03)
 
     -- For a moment white where a blow went in. You yourself go red; a friend in red would look like an enemy. Pale
     -- while they stand open.
-    let coat = if fighting.open() { kind.coat.Lerp(Color3.new(1, 1, 1), 0.35) } else { kind.coat }
-    let struck_in = if man.id == screen.own()?.id { Color3.fromRGB(190, 25, 15) } else { Color3.new(1, 1, 1) }
-    parts[CHEST].Color = coat.Lerp(struck_in, flinch(man.id, 10))
-    parts[HEAD].Color = parts[CHEST].Color
-
-    if not fighting.up() {
-        lay_down(body, at, ahead, age)
-    }
+    let own = man.id == screen.own()?.id
+    let white = flinch(man.id, 10)
+    let glows = math.max(white * 0.7, if fighting.open() { 0.3 } else { 0 })
+    body.glow.Enabled = glows > 0.04
+    body.glow.FillColor = if own and white > 0.1 { Color3.fromRGB(190, 25, 15) } else { Color3.new(1, 1, 1) }
+    body.glow.FillTransparency = 1 - glows
 
     -- The light hangs behind the shoulder, since inside the chest it would never reach their own back, and never in a
     -- wall, which it would leave dark.
     let shoulder = at + up * (1.75 * one)
-    let behind = ahead * (-1.1 * one)
+    let behind = ahead_of(yaw_of(place)) * (-1.1 * one)
     body.lamp.WorldPosition = shoulder + behind * math.clamp(struck(shoulder, shoulder + behind) - 0.35, 0, 0.7)
 }
 
--- The whole body turned over backwards about its feet.
-client fn lay_down(body: Body, at: Vector3, ahead: Vector3, age: number) {
-    let t = eased(age / 0.5)
-    let turn = CFrame(at + Vector3(0, 0.15 * METRE * t, 0)) * CFrame.fromAxisAngle(ahead.Cross(Vector3.yAxis), t * t * 1.5) * CFrame(-at)
+client fn show_skin(body: Body, metres: number) {
+    -- A little further off before it gets coarser than before it gets finer, so it never flickers.
+    let more = if body.size == 1 { 1 } else { 0 }
+    let size = if metres < FINE + more { 1 } else if metres < MIDDLE + more { 2 } else { 3 }
 
-    for part in body.parts {
-        part.CFrame = turn * part.CFrame
+    if size != body.size {
+        if body.size > 0 {
+            body.skins[body.size].Transparency = 1
+        }
+
+        body.size = size
+        body.skins[size].Transparency = 0
     }
 }
 
 client fn outlined(body: Body) -> Highlight {
-    let me = Model(Name: "Me", Parent: workspace)
-
-    for part in body.parts {
-        part.Parent = me
-    }
-
     Highlight(
         FillColor: Color3.new(1, 1, 1),
         FillTransparency: 1,
         OutlineColor: Color3.new(1, 1, 1),
         OutlineTransparency: 1,
         DepthMode: .AlwaysOnTop,
-        Adornee: me,
-        Parent: me,
+        Adornee: body.model,
+        Parent: body.model,
     )
 }
 
 pub client fn draw_bodies(dt: number) {
     let me = screen.own()
-    let eye = workspace.CurrentCamera?.CFrame.Position ?? Vector3.zero
+    let eye = workspace.CurrentCamera?.CFrame ?? CFrame()
     var near = 0
 
     for man in screen.things() {
         let place = screen.place(man) ?? continue
-        draw(man, place, dt)
+        draw(man, place, eye, dt)
 
-        -- Whoever stands between the camera and the player is seen through, and never the player.
+        -- Whoever place between the camera and the player is seen through, and never the player.
         let own = man.id == me?.id
         let chest = Vector3(0, 1.1 * METRE, 0)
         let wide = kind_of(man.near).kit.high * 0.31
         let mine = (screen.place(me ?? man) ?? place).Position
-        let clear = if own { 0 } else { in_the_way(place.Position + chest, eye, mine + chest, wide: wide) }
+        let clear = if own { 0 } else { in_the_way(place.Position + chest, eye.Position, mine + chest, wide: wide) }
         let body = bodies[man.id] ?? continue
 
         if own {
@@ -253,11 +313,17 @@ pub client fn draw_bodies(dt: number) {
         if math.abs(body.clear - clear) > 0.03 {
             body.clear = clear
 
-            for part in body.parts {
-                part.LocalTransparencyModifier = clear
+            for part in body.model.GetChildren() {
+                if let part = part as? BasePart {
+                    part.LocalTransparencyModifier = clear
+                }
             }
         }
     }
+
+    workspace.BulkMoveTo(moved, places, .FireCFrameChanged)
+    moved.clear()
+    places.clear()
 
     -- With two others or more around them the player has a white line and a little light on them, so they find themselves.
     -- It comes and goes slowly.
@@ -269,21 +335,34 @@ pub client fn draw_bodies(dt: number) {
 
     for (id, gone) in bodies {
         if screen.at.thing(id) == nil {
-            for part in gone.parts {
-                part.Destroy()
-            }
-
-            gone.outline?.Parent?.Destroy()
+            gone.model.Destroy()
             bodies.remove(id)
         }
     }
 }
 
--- Somebody was struck by somebody else, who may not be seen.
+-- Somebody was struck by somebody else, who may not be seen: thrown back and to the side the blade went, or bent down
+-- by one from above, and the more, the harder it was.
 pub client fn throw(id: int, by: int) {
     let body = bodies[id] ?? return
-    let off = body.at - (bodies[by]?.at ?? return)
-    body.thrown = if off.Magnitude > 0.1 { off.Unit } else { Vector3.zero }
+    let striker = bodies[by] ?? return
+    let off = body.at - striker.at
+    let away = if off.Magnitude > 0.1 { off.Unit } else { Vector3.zero }
+    let near = screen.at.thing(by)?.near ?? return
+    let kit = kind_of(near).kit
+    let move = kit.move(near.fight.move() ?? 1)
+    let hard = math.clamp(move.harm / 34, 0.6, 1.6)
+    let across = math.clamp((move.to.left - move.from.left) / 200, -1, 1)
+    let left = Vector3.yAxis.Cross(away)
+    let back = if move.from.up > 60 { -0.5 } else { 0.4 }
+    body.jolt = (Vector3.yAxis.Cross(away * back + left * (across * 0.45)) + Vector3.yAxis * (across * 0.5)) * hard
+}
+
+-- A blow met somebody's shield: it gives way, or beats the blade aside.
+pub client fn meet(id: int, aside: bool) {
+    let body = bodies[id] ?? return
+    body.met = Moment.now()
+    body.gives = if aside { -1.8 } else { 1 }
 }
 
 -- Where the body of somebody is on the screen.
@@ -291,15 +370,40 @@ pub client fn place_of(id: int) -> Vector3? {
     bodies[id]?.at
 }
 
+pub client fn head_of(id: int) -> Vector3? {
+    bodies[id]?.head
+}
+
 -- Where the sword of somebody is on the screen, in its middle, and their shield and chest.
 pub client fn sword_of(id: int) -> Vector3? {
-    bodies[id]?.parts[SWORD].Position
+    bodies[id]?.sword.Position
 }
 
 pub client fn shield_of(id: int) -> Vector3? {
-    bodies[id]?.parts[SHIELD].Position
+    bodies[id]?.board
 }
 
 pub client fn chest_of(id: int) -> Vector3? {
-    bodies[id]?.parts[CHEST].Position
+    bodies[id]?.chest
+}
+
+test("every body has its bones, its three skins and its sword") {
+    let models: [Model] = [Models.knight.Clone(), Models.skeleton.Clone(), Models.bearer.Clone(), Models.brute.Clone()]
+
+    for model in models {
+        for name in ["RootPart", "Near", "Middle", "Far", "Sword"] {
+            expect(model.FindFirstChild(name) is BasePart)
+        }
+
+        for name in BONES {
+            expect(model.FindFirstChild(name, true) is Bone)
+        }
+
+        -- The toes are ahead of the ankle, as they lie in the file: so the face looks ahead too.
+        let root = model.FindFirstChild("root", true) as? Bone
+        let ankle = model.FindFirstChild("RFoot", true) as? Bone
+        let toe = model.FindFirstChild("RToe", true) as? Bone
+        expect(toe!.CFrame.Z < ankle!.CFrame.Z)
+        expect(root!.CFrame.LookVector.Z > 0.9)
+    }
 }

@@ -1,8 +1,8 @@
 use arena.{me, screen}
-use crew.{eye_in, gun_at}
+use crew.{eye_in, gun_at, in_turret, turret_at}
 use things.{Car, Man, Mover, Seat, car_of, man_of}
 use numbers.{METRE}
-use vehicle.{Place, Vehicle}
+use vehicle.{Place, Turret, Vehicle}
 
 -- A vehicle and who is in it, as this player's screen draws them in this frame.
 
@@ -26,6 +26,11 @@ pub struct Aboard {
     fn gun(self) -> CFrame {
         self.world(gun_at(self.vehicle, self.turn, self.lift))
     }
+
+    -- The gunner's eye over the roof.
+    fn over(self, turret: Turret) -> Vector3 {
+        self.at * (turret_at(self.vehicle, self.turn) * turret.over * METRE)
+    }
 }
 
 -- Who has a job in a vehicle.
@@ -46,8 +51,9 @@ pub client fn aboard(mover: Mover) -> Aboard? {
     let found = Aboard(mover: mover, car: car, vehicle: vehicle, at: at, turn: car.turn, lift: car.lift)
 
     if let man = gunner(found) {
-        found.turn = man.body.yaw
-        found.lift = man.body.pitch
+        let (turn, lift) = in_turret(at, man.body.yaw, man.body.pitch)
+        found.turn = turn
+        found.lift = lift
     }
 
     found

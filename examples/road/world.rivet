@@ -1,4 +1,5 @@
 use beyond.{beyond, trees_beyond}
+use dust.{draw_dust}
 use fields.{Land, Skin}
 use grass.{draw_grass}
 use ground.{Valley}
@@ -134,6 +135,7 @@ pub client fn draw_valley(_: number) {
     let camera = workspace.CurrentCamera ?? return
     draw_near(camera)
     draw_grass(camera)
+    draw_dust()
 }
 
 -- Which squares are shown whole, by how large they are in the picture. Some of them each frame, so that a gunner who

@@ -2,9 +2,11 @@ use rivet.sound.{Recording, hear_from, play, stop}
 use arena.{screen}
 use fight_heard.{from_chest}
 use fighter.{Fighter, fight, kind_of}
+use map.{square}
 use numbers.{METRE}
+use rooms.{find_rooms}
 use rivet.moves.{turn_from, yaw_to}
-use sounds.{CALLS, MY_BREATH, MY_CREEP, MY_FALL, MY_GUARD, MY_HEART, MY_HEAVE, MY_RUN, MY_WALK, RUNS, Warning, voice_of}
+use sounds.{CALLS, MY_BREATH, MY_CREEP, MY_FALL, MY_GUARD, MY_HEART, MY_HEAVE, MY_RUN, MY_SPLASH, MY_WALK, RUNS, SPLASH, Warning, voice_of}
 
 -- What a body sounds of by itself: the warning before its blow, its steps, its fall, and the player's own breath.
 
@@ -39,6 +41,9 @@ struct Body {
 }
 
 client let bodies: [int: Body] = [:]
+
+-- The rooms with water on their floor.
+client let flooded = find_rooms().filter(|room| room.look.water)
 
 -- The player's shortness of breath, from 0 to 1, and when they breathe and their heart beats next.
 client var short = 0.0
@@ -101,7 +106,15 @@ client fn warn(man: Fighter, me: Fighter, body: Body, at: Vector3, mine: Vector3
     body.warned = recording
 }
 
+client fn wet(at: Vector3) -> bool {
+    flooded.any(|room| room.has(square(at.X), square(at.Z)))
+}
+
 client fn foot(man: Fighter, own: bool, at: Vector3, speed: number) {
+    if wet(at) {
+        if own { play(MY_SPLASH) } else { play(SPLASH, at) }
+    }
+
     if own {
         play(if speed > RUNNING { MY_RUN } else if speed < CREEPING { MY_CREEP } else { MY_WALK })
     } else if man.near.side == 1 and speed > RUNNING {
