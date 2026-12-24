@@ -6885,8 +6885,9 @@ end"#;
 pub const ASSETS: &str = r#"local function rivet_template(item: any): Instance
 	local t = item.template
 	if t == nil and item.of ~= nil then
-		-- A model that has only begun to arrive would be copied in part.
-		if not game:IsLoaded() then
+		-- A model that has only begun to reach a player would be copied in
+		-- part. A server that runs one task never counts as loaded.
+		if game:GetService("RunService"):IsClient() and not game:IsLoaded() then
 			game.Loaded:Wait()
 		end
 		local all = game:GetService("ReplicatedStorage"):WaitForChild("Rivet")
