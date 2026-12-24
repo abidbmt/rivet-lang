@@ -98,6 +98,7 @@ client fn task() -> string {
         Over(_) => match finds() {
             Yours => "You got out. What you found is yours"
             Saving => "You got out. Saving what you found"
+            Nothing => "This visit is over. The next one begins in a moment"
             Lost => "The crypt keeps you, and what you found"
         }
     }
