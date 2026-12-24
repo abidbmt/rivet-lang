@@ -149,6 +149,9 @@ pub struct Arms {
     -- The gun is carried low, for a run.
     low: bool = false
 
+    -- The gun is at the eye, on the sight.
+    aims: bool = false
+
     -- 0 to 1: how shaken they are, by a hit or a bullet that passed.
     @sent(nearest: 0.01)
     shaken: number = 0
@@ -330,6 +333,7 @@ pub fn handle[G: Walls](
     let Handling(walking, aiming, gun) = how
     rifle.next -= DT
     arms.low = may == .All and body.climb == nil and body.runs(walk, limits)
+    arms.aims = walk.aim and not arms.low and arms.grip is .Ready and may == .All and body.climb == nil
     arms.shaken = math.max(arms.shaken - DT / aiming.calm_in, 0)
 
     for _ in rifle.blows.take(tick) {
@@ -439,8 +443,9 @@ pub fn handle_plainly[G: Walls](
         body.pitch = math.clamp(walk.pitch, -STEEP, STEEP)
     }
 
+    arms.aims = walk.aim and arms.grip is .Ready
     let up = rifle.hold.carry.at.X
-    let to = if walk.aim and arms.grip is .Ready { 1 } else { 0 }
+    let to = if arms.aims { 1 } else { 0 }
 
     if up != to {
         rifle.hold.carry.at = Vector3(math.clamp(up + math.sign(to - up) * DT / UP_IN, 0, 1), 0, 0)
