@@ -4696,7 +4696,6 @@ if rivet_pick == nil then
 	end
 	return nil
 end
-rivet_s.story_player()
 local rivet_shown = rivet_stories[rivet_pick][2]()
 if not rivet_shown:IsA("LayerCollector") then
 	local screen = Instance.new("ScreenGui")
@@ -4704,7 +4703,9 @@ if not rivet_shown:IsA("LayerCollector") then
 	rivet_shown.Parent = screen
 	rivet_shown = screen
 end
-rivet_shown.Parent = game:GetService("StarterGui")
+rivet_shown.Parent = game:GetService("Players").LocalPlayer.PlayerGui
+-- What opens with a motion has opened.
+task.wait(1)
 -- A UDim2 as written: a 32-bit scale to 6 digits, so 0.7 shows as 0.7.
 local function rivet_udim2(u: UDim2): string
 	local function scale(x: number): string
@@ -4739,6 +4740,7 @@ local function rivet_line(x: Instance, depth: number)
 end
 print("--rivet-story--")
 rivet_line(rivet_shown, 0)
+rivet_s.story_shown(rivet_shown)
 return nil"#;
 
 /// The end of the tests' module: it runs the test whose number is its first
