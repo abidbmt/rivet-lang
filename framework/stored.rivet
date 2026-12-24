@@ -217,6 +217,18 @@ pub struct RivetStore {
         }
     }
 
+    -- How many requests Roblox takes from this server now, before it lets them wait in a queue. Changing a key
+    -- takes one of each.
+    fn room(self) -> number {
+        if self.alone != nil {
+            return math.huge
+        }
+
+        let reads = DataStoreService.GetRequestBudgetForRequestType(.StandardRead)
+        let writes = DataStoreService.GetRequestBudgetForRequestType(.StandardWrite)
+        math.min(reads, writes)
+    }
+
     fn no_access(self, message: string) -> bool {
         if not RunService.IsStudio() or not (string.find(message, "403") != nil or string.find(message, "publish") != nil) {
             return false

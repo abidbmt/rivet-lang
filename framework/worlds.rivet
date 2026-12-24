@@ -22,11 +22,18 @@ let A_MINUTE = 3000000
 let HEAVY = 500000
 let TOO_HEAVY = 3000000
 
--- Writes a minute that all squares together may use, of the 60 and 40 for each player that Roblox gives a
--- server, and requests at once.
-let WRITES = 30
-let FOR_EACH = 10
+-- Writes a minute that all squares together may use. Roblox gives a server 60 and 40 for each player, and the
+-- whole game 300 and 20 for each player, and the players' saves need some of them.
+let WRITES = 50
+let FOR_EACH = 12
+
+-- Requests at once, and how many a server keeps free for others, such as the players' saves.
 let AT_ONCE = 10
+let FREE = 10
+
+-- In seconds: the wait before asking again for a square that another server has, at first and at most.
+let ASK = 3
+let ASK_AT_MOST = 24
 
 -- In seconds of a frame: what reading a square may take while players are here, and while nobody is.
 let SLICE = 0.002
@@ -105,12 +112,21 @@ pub struct RivetMark {
     turn: int
 }
 
+-- Where a trade that is done is still remembered.
+pub struct RivetPast {
+    world: string
+    square: string
+}
+
 -- What a player carries, in their save: how many of each thing.
 pub struct Bag {
     things: [string: int] = [:]
 
     -- Trades that aren't known to be done, by number.
     open: [string: RivetMark] = [:]
+
+    -- Trades that are done, until the square's key has forgotten them too.
+    over: [string: RivetPast] = [:]
 }
 
 -- A player whose save has to be written now: `saving.kept = await Soldier.save(saving.player)`.
@@ -123,8 +139,9 @@ pub struct Saving {
 struct RivetSquareKey {
     form: int = FORM
 
-    -- The server that may write it, or "", and how many have had it.
+    -- The server that may write it, or "", since when, and how many have had it.
     holder: string = ""
+    taken: Moment = Moment.now()
     turn: int = 0
 
     -- Each thing as text: its kind, when it ends, and its fields.
@@ -184,6 +201,9 @@ struct RivetOver {
     player: Player
     bag: Bag
     at: Moment
+
+    -- The change of the square that forgets it.
+    forgotten: int? = nil
 }
 
 -- One thing that somebody left, as this server has it.
@@ -524,6 +544,7 @@ struct RivetSquare {
     world: World
     name: string
     turn: int
+    taken: Moment
     life: Lifetime = Lifetime()
 
     -- What the key holds of each thing, and the thing. A thing whose trade isn't done has "".
@@ -666,6 +687,9 @@ struct RivetSquare {
 
         if message != "" {
             self.failed += 1
+
+            -- Roblox may have no more for the whole game: all squares go slower.
+            self.world.left = 0
             let wait = math.min(2 ^ (self.failed - 1), PATIENCE) * (0.75 + math.random() / 2)
             self.write_at = Moment.now() + wait
 
@@ -777,7 +801,14 @@ struct RivetSquare {
             fields[name] = kind.fields
         }
 
-        RivetSquareKey(holder: if left { "" } else { SERVER }, turn: self.turn, things: things, fields: fields, done: done)
+        RivetSquareKey(
+            holder: if left { "" } else { SERVER },
+            taken: self.taken,
+            turn: self.turn,
+            things: things,
+            fields: fields,
+            done: done,
+        )
     }
 
     -- Another server has the square: nothing here counts any more.
@@ -913,6 +944,11 @@ struct RivetWanted {
     count: int = 0
     asking: bool = false
     at: Moment = Moment.now()
+
+    -- The server that has it, and how long to wait before asking again.
+    by: string = ""
+    since: Moment = Moment.now()
+    wait: number = ASK
 }
 
 -- A world: its name, which its evenings share, and how wide a square is, in studs.
@@ -931,14 +967,16 @@ pub struct World {
     renewing: bool = false
     renew_at: Moment = Moment.now()
 
-    -- Servers that ended, and until when this one goes by that.
-    ended: [string: Moment] = [:]
+    -- The servers that were there when this one last looked, each with how long it counts, and when that was.
+    seen: [string: Moment] = [:]
+    seen_at: Moment = Moment.now() - LEASE
 
     running: int = 0
     reading: bool = false
     left: number = AT_ONCE
     filled: Moment = Moment.now()
     look_at: Moment = Moment.now()
+    ask_at: Moment = Moment.now()
 
     -- How a player's bag is found, and written.
     bag_of: (fn(Player) -> Bag?)? = nil
@@ -962,11 +1000,11 @@ pub struct World {
     fn hold(self, from: Vector3, to: Vector3) until life {
         let names: [string] = []
 
-        let low = from.Min(to)
-        let high = from.Max(to)
+        let (west, east) = (math.min(from.X, to.X), math.max(from.X, to.X))
+        let (north, south) = (math.min(from.Z, to.Z), math.max(from.Z, to.Z))
 
-        for x in math.floor(low.X / self.square)..math.floor(high.X / self.square) {
-            for z in math.floor(low.Z / self.square)..math.floor(high.Z / self.square) {
+        for x in math.floor(west / self.square)..math.floor(east / self.square) {
+            for z in math.floor(north / self.square)..math.floor(south / self.square) {
                 names.push("{x},{z}")
             }
         }
@@ -1127,6 +1165,20 @@ pub struct World {
             self.look_at = now + 1
             self.look(now, players)
         }
+
+        if now >= self.ask_at and not self.closing {
+            self.ask_at = now + 5
+
+            for (name, wanted) in self.wanted {
+                if self.squares[name] == nil and wanted.by != "" {
+                    spawn {
+                        await self.ask_after()
+                    }
+
+                    break
+                }
+            }
+        }
     }
 
     -- Says that this server is there, so that nobody takes its squares.
@@ -1160,6 +1212,7 @@ pub struct World {
                 servers.remove(SERVER)
             }
 
+            self.look_at_servers(servers)
             servers
         })
     }
@@ -1170,7 +1223,7 @@ pub struct World {
         }
 
         for (name, wanted) in self.wanted {
-            if self.running >= AT_ONCE {
+            if self.running >= AT_ONCE or self.store().room() - self.running <= FREE {
                 return
             }
 
@@ -1189,6 +1242,7 @@ pub struct World {
     fn claim(self, name: string, wanted: RivetWanted) {
         var got: RivetSquareKey? = nil
         var by = ""
+        var since = Moment.now()
         var newer = false
 
         let message = await self.store().update(name, |old| {
@@ -1201,14 +1255,14 @@ pub struct World {
                 return nil
             }
 
-            let now = Moment.now()
-
-            if key.holder != "" and key.holder != SERVER and (self.ended[key.holder] ?? now) <= now {
+            if key.holder != "" and key.holder != SERVER and not self.over_with(key.holder, key.taken) {
                 by = key.holder
+                since = key.taken
                 return nil
             }
 
             key.holder = SERVER
+            key.taken = Moment.now()
             key.turn += 1
             key.no = [:]
             got = key
@@ -1216,6 +1270,8 @@ pub struct World {
         })
 
         self.running -= 1
+        wanted.by = by
+        wanted.since = since
 
         if message != "" {
             wanted.at = Moment.now() + 2 + 3 * math.random()
@@ -1223,7 +1279,8 @@ pub struct World {
         }
 
         if let key = got {
-            let square = RivetSquare(world: self, name: name, turn: key.turn)
+            wanted.wait = ASK
+            let square = RivetSquare(world: self, name: name, turn: key.turn, taken: key.taken)
             self.squares[name] = square
 
             -- One at a time, since they share the frame.
@@ -1252,21 +1309,33 @@ pub struct World {
             return
         }
 
-        await self.ask_after(by)
-        wanted.at = Moment.now() + (if self.ended[by] != nil { 0 } else { 3 + 3 * math.random() })
+        wanted.at = Moment.now() + wanted.wait * (0.75 + math.random() / 2)
+        wanted.wait = math.min(wanted.wait * 2, ASK_AT_MOST)
     }
 
-    -- Looks whether a server is still there.
-    fn ask_after(self, server: string) {
+    fn look_at_servers(self, servers: [string: Moment]) {
+        self.seen = servers.copy()
+        self.seen_at = Moment.now()
+    }
+
+    -- Whether a server that took a square then is there no more. Each says that it is there before it takes
+    -- anything, so one that took something and wasn't seen after that has ended.
+    fn over_with(self, server: string, since: Moment) -> bool {
+        let last = self.seen[server]
+        since + MARGIN < self.seen_at and (last == nil or last! + MARGIN < self.seen_at)
+    }
+
+    -- Looks whether the servers that have squares this one wants are still there. When one has ended, its
+    -- squares are asked for at once.
+    fn ask_after(self) {
         match await self.store().get("servers") {
             Ok(value) => {
-                let servers: [string: Moment] = value ?? [:]
-                let last = servers[server]
+                self.look_at_servers(value ?? [:])
 
-                if last == nil or last! + MARGIN < Moment.now() {
-                    self.ended[server] = Moment.now() + 20
-                } else {
-                    self.ended.remove(server)
+                for (_, wanted) in self.wanted {
+                    if wanted.by != "" and self.over_with(wanted.by, wanted.since) {
+                        wanted.at = Moment.now()
+                    }
                 }
             }
             Err(_) => {}
@@ -1289,7 +1358,11 @@ pub struct World {
         })
 
         for square in due {
-            if self.running >= AT_ONCE or self.left < 1 and not self.closing {
+            if self.running >= AT_ONCE {
+                return
+            }
+
+            if not self.closing and (self.left < 1 or self.store().room() - self.running <= FREE) {
                 return
             }
 
@@ -1313,8 +1386,30 @@ pub struct World {
 
         let of = self.bag_of ?? return
 
+        for one in self.over.copy() {
+            let square = self.squares[one.square]
+
+            if square == nil {
+                self.over.retain(|other| other != one)
+            } else if one.forgotten != nil and square!.kept >= one.forgotten! {
+                one.bag.over.remove(one.id)
+                self.over.retain(|other| other != one)
+            }
+        }
+
         for player in players {
             let bag = of(player) ?? continue
+
+            -- What an earlier visit left to be forgotten.
+            for (id, past) in bag.over {
+                if past.world != self.name or self.squares[past.square]?.loaded != true {
+                    continue
+                }
+
+                if self.over.find(|one| one.id == id) == nil {
+                    self.over.push(RivetOver(square: past.square, id: id, player: player, bag: bag, at: now))
+                }
+            }
 
             if bag.open.len() != 0 {
                 spawn {
@@ -1323,7 +1418,7 @@ pub struct World {
             }
         }
 
-        let late = self.over.find(|one| now >= one.at + AFTER_TRADE) ?? return
+        let late = self.over.find(|one| one.forgotten == nil and now >= one.at + AFTER_TRADE) ?? return
         late.at = now
 
         if of(late.player) == late.bag {
@@ -1331,7 +1426,7 @@ pub struct World {
                 await self.write_bag(late.player, late.bag)
             }
         } else {
-            -- The save went to another server, or is closed: the square remembers the trade for them.
+            -- The save went to another server, or is closed: the next one that has both goes on.
             self.over.retain(|one| one.bag != late.bag)
         }
     }
@@ -1345,7 +1440,7 @@ pub struct World {
             return false
         }
 
-        let over = self.over.filter(|one| one.bag == bag)
+        let over = self.over.filter(|one| one.bag == bag and one.forgotten == nil)
         let saving = Saving(player: player)
         await save(saving)
 
@@ -1358,15 +1453,24 @@ pub struct World {
 
         -- Nobody can ask about these any more.
         for one in over {
-            let square = self.squares[one.square] ?? continue
-            square.done.remove(one.id)
+            if let square = self.squares[one.square] {
+                -- The square hasn't heard yet that this one was written.
+                if self.busy.find(|piece| piece.deals.find(|deal| deal.id == one.id) != nil) != nil {
+                    one.at = Moment.now()
+                    continue
+                }
 
-            if self.closing {
-                square.touch()
+                if square.done[one.id] != nil {
+                    square.done.remove(one.id)
+                    square.touch()
+                }
+
+                one.forgotten = square.asked
+            } else {
+                self.over.retain(|other| other != one)
             }
         }
 
-        self.over.retain(|one| not over.contains(one))
         true
     }
 
@@ -1488,6 +1592,10 @@ pub struct World {
         if bag.open[id] != nil {
             bag.open.remove(id)
             add_to(bag, if done { mark.gets } else { mark.costs }, 1)
+
+            if done {
+                bag.over[id] = RivetPast(world: mark.world, square: mark.square)
+            }
         }
     }
 
@@ -1514,10 +1622,6 @@ pub struct World {
 
             let done = await self.settled(id, mark)
             self.close_mark(bag, id, mark, done)
-
-            if done and mark.world == self.name {
-                self.over.push(RivetOver(square: mark.square, id: id, player: player, bag: bag, at: Moment.now()))
-            }
         }
     }
 
@@ -1562,7 +1666,7 @@ pub struct World {
         }
 
         loop {
-            var all = self.running == 0 and not self.renewing and (self.over.len() == 0 or Moment.now() > ends - CLOSING / 2)
+            var all = self.running == 0 and not self.renewing
 
             for (_, square) in self.squares {
                 all = all and square.kept == square.asked

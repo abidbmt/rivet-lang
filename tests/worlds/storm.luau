@@ -404,6 +404,7 @@ local function new_server(w, build: any)
 	end
 	function Players:GetPlayerByUserId(id) return server.players[id] end
 	local closers, stores = {}, {}
+	local tight = w.ids % 2 == 0
 	local services = {
 		Players = Players,
 		LogService = {},
@@ -412,6 +413,10 @@ local function new_server(w, build: any)
 				local full = `{scope or "global"}/{name}`
 				stores[full] = stores[full] or data_store(w, server, full)
 				return stores[full]
+			end,
+			-- In every second server the players' saves take all the room, for a while now and again.
+			GetRequestBudgetForRequestType = function()
+				return if tight and w.now % 40 < 12 then 3 else 100
 			end,
 		},
 		HttpService = {
@@ -445,7 +450,7 @@ local function new_server(w, build: any)
 		w.heard(server, string.split(text, " "))
 	end
 	local function warned(...) w.say(`{server.name} warns: {table.concat({ ... }, " ")}`) end
-	w.resume(server, coroutine.create(build or program), game, workspace, { new = function() return {} end }, task, clock, date, nil, Vector3, a_typeof, a_math, say, warned)
+	w.resume(server, coroutine.create(build or program), game, workspace, { new = function() return {} end }, task, clock, date, { DataStoreRequestType = {} }, Vector3, a_typeof, a_math, say, warned)
 	function server.join(user: number)
 		if server.players[user] then server.leave(user) end
 		local p = { UserId = user, Name = `P{user}`, Parent = Players }
@@ -564,6 +569,7 @@ local function new_judged(seed: number)
 			bags += bag.things.sandbag or 0
 			shells += bag.things.shell or 0
 			if next(bag.open or {}) ~= nil then w.fault(`P{user} still has a trade that is not over`) end
+			for id in bag.over or {} do w.fault(`P{user} still remembers the trade {id}`) end
 			for what, n in bag.things do if n < 0 then w.fault(`P{user} has {n} of {what}`) end end
 		end
 		local seen = {}
@@ -618,6 +624,10 @@ local function new_judged(seed: number)
 		local servers = 0
 		for _ in ((w.stores[SQUARES] or {}).servers or { value = {} }).value do servers += 1 end
 		if servers > 0 then w.fault(`{servers} servers are still in the store`) end
+		-- Everybody came back and did nothing. After that nobody can ask about a trade any more.
+		for key, e in w.stores[SQUARES] or {} do
+			for id in e.value.done or {} do w.fault(`the trade {id} is still remembered in {key}`) end
+		end
 	end
 	return w
 end
@@ -766,7 +776,6 @@ elseif MODE == "week" then
 		end
 		local all = w.read()
 		print(`evening {day}: {#all.wall} walls, {#all.wreck} wrecks, {bytes} characters, {done} trades remembered, {w.tally.writes} writes`)
-		if done > 4 * USERS then w.fault(`{done} trades are still remembered`) end
 		if bytes > 12000 then w.fault(`{bytes} characters`) end
 	end
 	w.calm()
