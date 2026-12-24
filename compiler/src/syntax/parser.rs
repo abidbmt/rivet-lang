@@ -1493,8 +1493,10 @@ impl Parser<'_> {
     }
 
     fn cond(&mut self) -> R<Cond> {
+        let word = self.span();
         if self.eat(&Tok::Let) {
             let pat = self.pattern_after("let")?;
+            self.tree.lets.insert(pat, word);
             self.expect(&Tok::Eq, "`=`")?;
             Ok(Cond::Let(pat, self.expr()?))
         } else {
@@ -1958,9 +1960,15 @@ impl Parser<'_> {
             let op = if not { "!=" } else { "==" };
             return Err(Diagnostic::new(
                 self.span(),
-                format!("`is` asks only which case it is, and `.{}(` says what it holds too", case.text),
+                format!(
+                    "`is` asks only which case it is, and `.{}(` says what it holds too",
+                    case.text
+                ),
             )
-            .help(format!("ask for the whole value with `{op}`: `{op} .{}(...)`", case.text))
+            .help(format!(
+                "ask for the whole value with `{op}`: `{op} .{}(...)`",
+                case.text
+            ))
             .old_form(Fix::Replace {
                 title: format!("Write `{op}`"),
                 span: word,

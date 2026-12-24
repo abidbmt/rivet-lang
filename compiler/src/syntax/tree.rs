@@ -520,6 +520,8 @@ pub struct Tree {
     pub pats: Vec<Pat>,
     /// The file's statements, in order.
     pub top: Vec<StmtId>,
+    /// Where the `let` of each `if let` and `while let` is, by its pattern.
+    pub lets: std::collections::HashMap<PatId, Span>,
 }
 
 impl Tree {

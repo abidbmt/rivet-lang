@@ -813,8 +813,7 @@ impl Printer<'_> {
             }
             ExprKind::IsCase(a, not, case) => {
                 self.expr(*a, L_RANGE);
-                self.out
-                    .push_str(if *not { " is not ." } else { " is ." });
+                self.out.push_str(if *not { " is not ." } else { " is ." });
                 self.out.push_str(&case.text);
             }
             ExprKind::As(a, t) => {

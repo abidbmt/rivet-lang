@@ -1968,11 +1968,7 @@ impl<'a> Checker<'a> {
             let local = &self.p.locals[l as usize];
             let name = local.name.clone();
             let subject = format!("`{name}`");
-            if let Some(&(value, made)) = self
-                .made_by
-                .get(&l)
-                .filter(|_| !local.mutable)
-            {
+            if let Some(&(value, made)) = self.made_by.get(&l).filter(|_| !local.mutable) {
                 let fix = Self::handled(&name, &self.text_of(value), self.postfix(value), made);
                 return Some((
                     subject,
@@ -7565,29 +7561,13 @@ impl<'a> Checker<'a> {
                 }
             }
             StmtKind::While(cond, body) => {
-                let Cond::Expr(c) = cond else {
-                    // `while let x = v { ... }` is `loop { if let x = v
-                    // { ... } else { break } }`.
-                    self.fns.last_mut().unwrap().loops += 1;
-                    let test = self.if_(cond, body, None, None, false, span);
-                    self.fns.last_mut().unwrap().loops -= 1;
-                    let stop = self.p.add(TExprKind::Break(None), NEVER, span);
-                    if let TExprKind::If { els, .. } = &mut self.p.exprs[test as usize].kind {
-                        *els = Some(Block {
-                            stmts: vec![TStmt::Expr { expr: stop, span }],
-                            tail: None,
-                        });
+                let c = match cond {
+                    Cond::Expr(c) => c,
+                    Cond::Let(pat, value) => {
+                        let v = self.expr(*value, None);
+                        self.while_let(*pat, (v, Some(*value)), body, span, out);
+                        return;
                     }
-                    let always = self.p.add(TExprKind::Bool(true), BOOL, span);
-                    out.stmts.push(TStmt::While {
-                        cond: always,
-                        body: Block {
-                            stmts: vec![TStmt::Expr { expr: test, span }],
-                            tail: None,
-                        },
-                        span,
-                    });
-                    return;
                 };
                 let cond = self.expr_to(*c, BOOL);
                 let (told, _) = self.told_by(*c);
@@ -11134,23 +11114,39 @@ impl<'a> Checker<'a> {
         let hspan = self.p.expr(held).span;
         let recv = self.p.add(TExprKind::Local(it), hty, hspan);
         let call = self.fn_call(next, Some(recv), hspan, &[], None, hspan);
+        if self.is_case_pat(pat, self.p.expr(call).ty) {
+            self.planned(self.tree.pat(pat).span, "a case after `for`");
+            return;
+        }
+        self.while_let(pat, (call, None), body, span, out);
+    }
+
+    /// `while let x = v { ... }`, `loop { if let x = v { ... } else { break } }`.
+    fn while_let(
+        &mut self,
+        pat: tree::PatId,
+        value: (TExprId, Option<ExprId>),
+        body: &tree::Block,
+        span: Span,
+        out: &mut Block,
+    ) {
         self.fns.last_mut().unwrap().loops += 1;
-        let test = self.if_let(pat, call, Vec::new(), body, None, None, false, span);
+        let test = self.if_let(pat, value, Vec::new(), body, None, None, false, span);
         self.fns.last_mut().unwrap().loops -= 1;
-        let stop = self.p.add(TExprKind::Break(None), NEVER, span);
-        if let TExprKind::If { els, .. } = &mut self.p.exprs[test as usize].kind {
-            *els = Some(Block {
-                stmts: vec![TStmt::Expr { expr: stop, span }],
-                tail: None,
-            });
+        let line = |expr| Block {
+            stmts: vec![TStmt::Expr { expr, span }],
+            tail: None,
+        };
+        let stop = line(self.p.add(TExprKind::Break(None), NEVER, span));
+        match &mut self.p.exprs[test as usize].kind {
+            TExprKind::If { els, .. } => *els = Some(stop),
+            TExprKind::Match { arms, .. } => arms[1].body = stop,
+            _ => {}
         }
         let always = self.p.add(TExprKind::Bool(true), BOOL, span);
         out.stmts.push(TStmt::While {
             cond: always,
-            body: Block {
-                stmts: vec![TStmt::Expr { expr: test, span }],
-                tail: None,
-            },
+            body: line(test),
             span,
         });
     }
@@ -12059,7 +12055,9 @@ impl<'a> Checker<'a> {
                 let of = self.text_of(value);
                 self.diags.push(
                     Diagnostic::new(span, "a Result is `Ok` or `Err`, each with what it holds")
-                        .help(format!("take it out: `if let Err(why) = {of} {{ ... }}`, or `match` for both")),
+                        .help(format!(
+                            "take it out: `if let Err(why) = {of} {{ ... }}`, or `match` for both"
+                        )),
                 );
                 return self.err_expr(span);
             }
@@ -12083,7 +12081,10 @@ impl<'a> Checker<'a> {
                 )
                 .old_form(Fix::Replace {
                     title: format!("Write `{sym}`"),
-                    span: Span { start: at.end, end: case.span.start },
+                    span: Span {
+                        start: at.end,
+                        end: case.span.start,
+                    },
                     text: format!(" {sym} ."),
                 }),
             );
@@ -12188,7 +12189,10 @@ impl<'a> Checker<'a> {
         self.diags.push(
             Diagnostic::new(
                 span,
-                format!("which case a `{}` is, is asked with `{word}`: `{new}`", def.name),
+                format!(
+                    "which case a `{}` is, is asked with `{word}`: `{new}`",
+                    def.name
+                ),
             )
             .old_form(Fix::Replace {
                 title: format!("Write `{word}`"),
@@ -12213,7 +12217,8 @@ impl<'a> Checker<'a> {
         };
         let (e, c, holds) = (*e, *c, holds.clone());
         let t = &self.p.types;
-        let same = matches!(t.get(t.strip_optional(self.p.expr(x).ty)), Ty::OwnEnum(o, _) if *o == e);
+        let same =
+            matches!(t.get(t.strip_optional(self.p.expr(x).ty)), Ty::OwnEnum(o, _) if *o == e);
         if holds.is_empty() || !same || matches!(self.p.expr(x).kind, TExprKind::NewCase(..)) {
             return None;
         }
@@ -12239,7 +12244,10 @@ impl<'a> Checker<'a> {
                         && let Some((made, _)) = self.new_table(h, t)
                     {
                         let gives = if ne { "true" } else { "false" };
-                        self.error(at, format!("this is always {gives}: {made}, so no other value is it"));
+                        self.error(
+                            at,
+                            format!("this is always {gives}: {made}, so no other value is it"),
+                        );
                     }
                     continue;
                 }
@@ -12248,14 +12256,19 @@ impl<'a> Checker<'a> {
                 .fields
                 .iter()
                 .enumerate()
-                .map(|(i, (n, _))| if n.is_empty() { format!("v{}", i + 1) } else { n.clone() })
+                .map(|(i, (n, _))| {
+                    if n.is_empty() {
+                        format!("v{}", i + 1)
+                    } else {
+                        n.clone()
+                    }
+                })
                 .collect();
             let taken = format!("{}({})", case.name, names.join(", "));
             let msg = format!("this is {what}, so `==` can't compare it here");
-            self.diags.push(
-                Diagnostic::new(at, msg)
-                    .help(format!("take the values out and compare them: `if let {taken} = ...`")),
-            );
+            self.diags.push(Diagnostic::new(at, msg).help(format!(
+                "take the values out and compare them: `if let {taken} = ...`"
+            )));
         }
         Some(self.ask_inside(x, ne, |s, x| s.case_test(x, c, holds, ne, span)))
     }
@@ -13433,7 +13446,20 @@ impl<'a> Checker<'a> {
                 // runs, so past an `else` that leaves, the name is sure.
                 let mut told = self.there(*value);
                 told.retain(|t| matches!(t, sure::Told::Sure(_)));
-                self.if_let(*pat, v, told, then, els, hint, as_value, span)
+                let e = self.if_let(
+                    *pat,
+                    (v, Some(*value)),
+                    told,
+                    then,
+                    els,
+                    hint,
+                    as_value,
+                    span,
+                );
+                if els.is_none() {
+                    self.case_inside(e);
+                }
+                e
             }
         }
     }
@@ -13445,7 +13471,7 @@ impl<'a> Checker<'a> {
     fn if_let(
         &mut self,
         pat_id: tree::PatId,
-        v: TExprId,
+        (v, from): (TExprId, Option<ExprId>),
         told: Vec<sure::Told>,
         then: &tree::Block,
         els: Option<&Else>,
@@ -13459,6 +13485,9 @@ impl<'a> Checker<'a> {
             Want::Nothing
         };
         let vty = self.p.expr(v).ty;
+        if self.is_case_pat(pat_id, vty) {
+            return self.if_case(pat_id, (v, from), told, then, els, hint, as_value, span);
+        }
         if !self.p.types.is_optional(vty) && vty != ERROR {
             let msg = format!(
                 "`if let` needs a value that may be nil, and this is {}",
@@ -13504,6 +13533,172 @@ impl<'a> Checker<'a> {
         let (els_b, els_end) = self.one_way(Vec::new(), |c| c.else_block(els, hint, as_value));
         self.ways_met(vec![then_end, els_end]);
         self.finish_if(v, Some(l), b, els_b, as_value, span)
+    }
+
+    /// Whether an `if let` asks for a case: `Down(until)`, or a name that
+    /// is one of the value's cases.
+    fn is_case_pat(&self, pat: tree::PatId, ty: TypeId) -> bool {
+        let of = match self.p.types.get(self.p.types.strip_optional(ty)) {
+            Ty::OwnEnum(e, _) => Some(*e),
+            _ => None,
+        };
+        let known = |n: &str| {
+            of.is_some_and(|e| self.p.enums[e as usize].cases.iter().any(|c| c.name == n))
+        };
+        match &self.tree.pat(pat).kind {
+            PatKind::Name(n) => known(n),
+            PatKind::Case { path, .. } => {
+                path.last().is_some_and(|n| known(&n.text)) || self.struct_pat(pat).is_none()
+            }
+            _ => false,
+        }
+    }
+
+    /// `if let Down(until) = man.doing { ... }`: a `match` with that case's
+    /// arm, and the `else` for every other value, a missing one too.
+    #[allow(clippy::too_many_arguments)]
+    fn if_case(
+        &mut self,
+        pat_id: tree::PatId,
+        (v, from): (TExprId, Option<ExprId>),
+        told: Vec<sure::Told>,
+        then: &tree::Block,
+        els: Option<&Else>,
+        hint: Option<TypeId>,
+        as_value: bool,
+        span: Span,
+    ) -> TExprId {
+        let want = if as_value {
+            Want::Value(hint)
+        } else {
+            Want::Nothing
+        };
+        let vty = self.p.expr(v).ty;
+        let pat = self.tree.pat(pat_id);
+        let inner = self.p.types.strip_optional(vty);
+        let kind = self.p.types.get(inner).clone();
+        match &kind {
+            Ty::Error => return self.err_expr(span),
+            Ty::OwnEnum(e, _) => {
+                let empty = |n: &str| {
+                    let def = &self.p.enums[*e as usize];
+                    let case = def.cases.iter().find(|c| c.name == n);
+                    case.is_some_and(|c| c.fields.is_empty())
+                };
+                let name = match &pat.kind {
+                    PatKind::Name(n) => Some(n.clone()),
+                    PatKind::Case { path, args: None } => path.last().map(|n| n.text.clone()),
+                    PatKind::Case { path, .. } => {
+                        path.last().map(|n| n.text.clone()).filter(|n| empty(n))
+                    }
+                    _ => None,
+                };
+                if let (Some(n), Some(from)) = (name, from) {
+                    let ask = if self.p.enums[*e as usize].has_data() {
+                        "is"
+                    } else {
+                        "=="
+                    };
+                    let new = format!("{} {ask} .{n}", self.text_of(from));
+                    let msg = if empty(&n) {
+                        format!("`{n}` holds nothing to take out: ask for it with `{new}`")
+                    } else {
+                        format!("this takes nothing out of `{n}`: ask for it with `{new}`")
+                    };
+                    let word = self.tree.lets.get(&pat_id).copied().unwrap_or(pat.span);
+                    self.diags
+                        .push(Diagnostic::new(pat.span, msg).old_form(Fix::Replace {
+                            title: format!("Write `{new}`"),
+                            span: word.to(self.tree.expr(from).span),
+                            text: new,
+                        }));
+                    return self.err_expr(span);
+                }
+            }
+            Ty::Result(..) if inner == vty => {}
+            _ => {
+                let msg = format!(
+                    "this is a case of an enum, and the value is {}",
+                    self.name_of(vty)
+                );
+                self.error(pat.span, msg);
+                return self.err_expr(span);
+            }
+        }
+        self.scopes.push(HashMap::new());
+        let outer = std::mem::take(&mut self.prelude);
+        let outer_inner = std::mem::take(&mut self.inner);
+        let outer_locals = std::mem::take(&mut self.inner_locals);
+        let case = self.pattern(pat_id, inner, false);
+        let tests = std::mem::replace(&mut self.inner, outer_inner);
+        self.inner_locals = outer_locals;
+        let prelude = std::mem::replace(&mut self.prelude, outer);
+        let (pats, guard, within) = self.join_inner(vec![case], vec![tests], pat.span);
+        let (mut body, then_end) = self.one_way(told, |c| c.block(then, want));
+        body.stmts.splice(0..0, prelude);
+        self.scopes.pop();
+        let (els_b, els_end) = self.one_way(Vec::new(), |c| c.else_block(els, hint, as_value));
+        self.ways_met(vec![then_end, els_end]);
+        let e = self.finish_if(v, None, body, els_b, as_value, span);
+        let TExprKind::If { then, els, .. } =
+            std::mem::replace(&mut self.p.exprs[e as usize].kind, TExprKind::Nil)
+        else {
+            unreachable!("`finish_if` makes an `if`")
+        };
+        let arms = vec![
+            Arm {
+                pats,
+                guard,
+                body: then,
+                within,
+            },
+            Arm {
+                pats: vec![Pattern::Any],
+                guard: None,
+                body: els.unwrap_or_default(),
+                within: None,
+            },
+        ];
+        self.p.exprs[e as usize].kind = TExprKind::Match { scrutinee: v, arms };
+        e
+    }
+
+    /// `if let Down(until) = man?.doing { ... }`, with no `else`: the case
+    /// asked where the value is, so none is made only to be asked.
+    fn case_inside(&mut self, e: TExprId) {
+        let TExprKind::Match { scrutinee, .. } = self.p.expr(e).kind else {
+            return;
+        };
+        let TExprKind::If {
+            cond,
+            bind: Some(l),
+            then,
+            els: Some(els),
+        } = self.p.expr(scrutinee).kind.clone()
+        else {
+            return;
+        };
+        let (Some(t), Some(nil)) = (then.tail, els.tail) else {
+            return;
+        };
+        if !then.stmts.is_empty() || !els.stmts.is_empty() || !self.is_nil(nil) {
+            return;
+        }
+        let mut x = self.p.expr(e).clone();
+        if let TExprKind::Match { scrutinee, .. } = &mut x.kind {
+            *scrutinee = t;
+        }
+        let span = x.span;
+        let asked = self.p.add(x.kind, x.ty, span);
+        self.p.exprs[e as usize].kind = TExprKind::If {
+            cond,
+            bind: Some(l),
+            then: Block {
+                stmts: vec![TStmt::Expr { expr: asked, span }],
+                tail: None,
+            },
+            els: None,
+        };
     }
 
     /// The `else` of an `if`: a block, or an `if` of its own.

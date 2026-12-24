@@ -180,10 +180,7 @@ impl Checker<'_> {
     /// After an `if` or a `match`, what every way that comes back says. When
     /// none does, the lines after it never run.
     pub(super) fn ways_met(&mut self, ways: Vec<Option<Vec<Told>>>) {
-        let met = ways
-            .into_iter()
-            .flatten()
-            .reduce(|a, b| both(&a, &b));
+        let met = ways.into_iter().flatten().reduce(|a, b| both(&a, &b));
         match met {
             Some(told) => self.told.extend(told),
             None => self.gone = true,

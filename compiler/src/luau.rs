@@ -5587,9 +5587,16 @@ impl Writer<'_> {
                 self.held(o, v)
             };
             let mut reads = vec![self.field_at(o, &ov, &f)];
-            reads.extend(slots[..holds.len()].iter().map(|k| self.field_at(o, &ov, k)));
+            reads.extend(
+                slots[..holds.len()]
+                    .iter()
+                    .map(|k| self.field_at(o, &ov, k)),
+            );
             if lines {
-                reads = reads.into_iter().map(|r| self.hold(Val::atom(r)).text).collect();
+                reads = reads
+                    .into_iter()
+                    .map(|r| self.hold(Val::atom(r)).text)
+                    .collect();
             }
             (reads.remove(0), reads, None)
         } else {
@@ -5600,7 +5607,9 @@ impl Writer<'_> {
             } else {
                 self.held(x, v)
             };
-            let slots = (0..holds.len()).map(|i| format!("{v}[{}]", i + 2)).collect();
+            let slots = (0..holds.len())
+                .map(|i| format!("{v}[{}]", i + 2))
+                .collect();
             (format!("{v}[1]"), slots, maybe.then_some(v))
         };
         let mut wanted = Vec::new();
@@ -6758,7 +6767,8 @@ impl Writer<'_> {
                         self.needs_stmts(*o) || !holds.is_empty() && !self.rereadable(*o)
                     }
                     _ => {
-                        let once = holds.is_empty() && !self.p.types.is_optional(self.p.expr(*x).ty);
+                        let once =
+                            holds.is_empty() && !self.p.types.is_optional(self.p.expr(*x).ty);
                         self.needs_stmts(*x) || !once && !self.asked_twice(*x) && !self.stable(*x)
                     }
                 };
@@ -6826,7 +6836,9 @@ impl Writer<'_> {
         let TExprKind::Bool(missing) = self.p.expr(els.tail?).kind else {
             return None;
         };
-        (els.stmts.is_empty() && self.simple_branch(then) && self.p.expr(then.tail?).ty == crate::types::BOOL)
+        (els.stmts.is_empty()
+            && self.simple_branch(then)
+            && self.p.expr(then.tail?).ty == crate::types::BOOL)
             .then(|| (then.tail.unwrap(), missing))
     }
 
@@ -10398,7 +10410,10 @@ impl Writer<'_> {
     /// needs lines of its own is worked out only once the pattern fits.
     fn match_stmt(&mut self, scrutinee: TExprId, arms: &[Arm], tail: &Tail) {
         let sty = self.p.expr(scrutinee).ty;
-        let en = match self.p.types.get(sty) {
+        // `if let Down(until) = doing` asks a value that may be missing, which
+        // is no case.
+        let maybe = self.p.types.is_optional(sty);
+        let en = match self.p.types.get(self.p.types.strip_optional(sty)) {
             Ty::OwnEnum(e, _) => Some(*e),
             _ => None,
         };
@@ -10415,6 +10430,13 @@ impl Writer<'_> {
             }
             _ => None,
         };
+        // One case asked for, and the rest: its name is read where it is
+        // asked, not held for arms that don't come.
+        let once = matches!(arms, [one, rest]
+            if matches!(one.pats.as_slice(), [Pattern::Case(..)])
+                && one.guard.is_none_or(|g| !self.needs_stmts(g))
+                && matches!(rest.pats.as_slice(), [Pattern::Any])
+                && rest.guard.is_none());
         let result = matches!(self.p.types.get(sty), Ty::Result(..)).then_some(sty);
         let (sv, tag, reads) = if result.is_some() {
             let v = self.value(scrutinee);
@@ -10423,10 +10445,14 @@ impl Writer<'_> {
         } else if let Some((o, f, slots)) = flat {
             let v = self.value(o);
             let ov = self.held(o, v);
-            let t = self.temp();
-            self.line(&format!("local {t} = {}", self.field_at(o, &ov, &f)));
+            let mut tag = self.field_at(o, &ov, &f);
+            if !once {
+                let t = self.temp();
+                self.line(&format!("local {t} = {tag}"));
+                tag = t;
+            }
             let reads: Vec<String> = slots.iter().map(|k| self.field_at(o, &ov, k)).collect();
-            (t.clone(), t, reads)
+            (tag.clone(), tag, reads)
         } else {
             let v = self.value(scrutinee);
             let sv = self.held(scrutinee, v);
@@ -10440,9 +10466,18 @@ impl Writer<'_> {
             });
             let reads: Vec<String> = (0..most).map(|k| format!("{sv}[{}]", k + 2)).collect();
             let tag = if data && cases {
-                let t = self.temp();
-                self.line(&format!("local {t} = {sv}[1]"));
-                t
+                let read = match (maybe, once) {
+                    (false, _) => format!("{sv}[1]"),
+                    (true, true) => format!("{sv} ~= nil and {sv}[1]"),
+                    (true, false) => format!("{sv} and {sv}[1]"),
+                };
+                if once {
+                    read
+                } else {
+                    let t = self.temp();
+                    self.line(&format!("local {t} = {read}"));
+                    t
+                }
             } else {
                 sv.clone()
             };
@@ -10482,6 +10517,10 @@ impl Writer<'_> {
             // holds for the last arm, as the checker found them covered.
             let covers = arm.guard.is_none() || arm.within.as_ref().is_some_and(|w| !w.guarded);
             if (arm.guard.is_none() && any) || (covers && i + 1 == n && total) {
+                let nothing = arm.body.stmts.is_empty() && arm.body.tail.is_none();
+                if chain && nothing && !matches!(tail, Tail::Return) {
+                    break;
+                }
                 if chain {
                     self.line("else");
                 } else {
