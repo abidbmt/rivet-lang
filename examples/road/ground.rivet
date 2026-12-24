@@ -1,3 +1,5 @@
+use rivet.car.{CarGround, CarTouch, Chassis, Foot, meet_box}
+
 -- The valley, 1,500 by 400 metres: one rule gives the height of the ground everywhere, so the server, every screen and
 -- the slabs that are drawn agree. X runs east along the road, Z south, and all is in metres.
 
@@ -80,7 +82,7 @@ let STRETCHES = [
 let NONE: [Box] = []
 let WIDE = 20
 
-pub struct Valley {
+pub struct Valley: CarGround {
     base: [number] = []
 
     -- The road for each metre from the west: its middle, how high it is, its slant to the X axis, and how worn.
@@ -249,6 +251,66 @@ pub struct Valley {
 
     fn stand(self, x: number, z: number, wide: number, high: number, deep: number, turn: number = 0) {
         self.put(x, self.earth(x, z) - 0.6, z, wide, high + 0.6, deep, turn: turn)
+    }
+
+    fn metre(self) -> number {
+        1
+    }
+
+    -- How high the ground lifts a wheel's middle here, and how it slopes along the way the wheel looks. Three looks along
+    -- it, since a wheel rolls over what is shorter than itself.
+    fn lift(self, chassis: Chassis, at: Vector3, ahead: Vector3) -> (number, number) {
+        let round = chassis.round
+        let reach = round * 0.6
+        let most = at.Y + chassis.travel
+        let front = self.floor(at.X + ahead.X * reach, at.Z + ahead.Z * reach, most)
+        let under = self.floor(at.X, at.Z, most)
+        let back = self.floor(at.X - ahead.X * reach, at.Z - ahead.Z * reach, most)
+        (math.max(under + round, math.max(front, back) + round * 0.8), (front - back) / (reach * 2))
+    }
+
+    fn under(self, chassis: Chassis, hangs: Vector3, up: Vector3, ahead: Vector3) -> Foot? {
+        let flat = Vector3(ahead.X, 0, ahead.Z).Unit
+        let (lifted, slope) = self.lift(chassis, hangs, flat)
+        let high = (lifted - hangs.Y) / math.max(up.Y, 0.3)
+
+        if high <= 0 {
+            return nil
+        }
+
+        let cross = Vector3(-flat.Z, 0, flat.X)
+        let tilt = -ahead.Cross(up).Y / math.max(math.abs(up.Y), 0.3)
+        let normal = (Vector3.yAxis - flat * math.clamp(slope, -0.7, 0.7) + cross * tilt).Unit
+        let (holds, slides, rolls) = self.cover(hangs.X, hangs.Z).grip()
+        Foot(high: high, at: Vector3(hangs.X, lifted - chassis.round, hangs.Z), normal: normal, holds: holds, slides: slides, rolls: rolls)
+    }
+
+    -- The corners of the hull in the ground, and the middle of its sides, and every box it is in.
+    fn meets(self, hull: CFrame, size: Vector3, found: [CarTouch]) {
+        for x in [-0.5, 0.5] {
+            for z in [-0.5, 0, 0.5] {
+                for y in [-0.5, 0.5] {
+                    let corner = hull * (size * Vector3(x, y, z))
+                    let high = self.earth(corner.X, corner.Z)
+
+                    if corner.Y < high {
+                        found.push(CarTouch(at: corner, normal: Vector3.yAxis, deep: high - corner.Y))
+                    }
+                }
+            }
+        }
+
+        for box in self.near(hull.X, hull.Z) {
+            if (box.at - hull.Position).Magnitude < (box.size.Magnitude + size.Magnitude) / 2 {
+                meet_box(hull, size, box.frame(), box.size, found)
+            }
+        }
+    }
+
+    -- The ford pushes back against what is under water.
+    fn slows(self, chassis: Chassis, at: CFrame, speed: Vector3) -> Vector3 {
+        let deep = math.clamp(self.deep(at.X, at.Y - chassis.middle.Y), 0, 1.5)
+        if deep > 0 { speed * (-0.5 * 1000 * 0.8 * 2.2 * deep * speed.Magnitude) } else { Vector3.zero }
     }
 }
 

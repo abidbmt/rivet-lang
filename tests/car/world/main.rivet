@@ -421,18 +421,16 @@ test("what a step costs") {
     let one = standing(JEEP, flat.land(), z: 0)
     let two = standing(JEEP, flat.land(), z: -3.6, yaw: 180)
 
-    for _ in 1..60 {
-        let was = seen_as(JEEP, two)
-        drive(two, JEEP, Pedals(gas: 1), ground, [seen_as(JEEP, one)])
-        drive(one, JEEP, Pedals(gas: 1), ground, [was])
+    for tick in 1..60 {
+        drive(two, JEEP, Pedals(gas: 1), ground, [seen_as(JEEP, one, tick)], tick)
+        drive(one, JEEP, Pedals(gas: 1), ground, [seen_as(JEEP, two, tick)], tick)
     }
 
     let then = os.clock()
 
-    for _ in 1..60 {
-        let was = seen_as(JEEP, two)
-        drive(two, JEEP, Pedals(gas: 1), ground, [seen_as(JEEP, one)])
-        drive(one, JEEP, Pedals(gas: 1), ground, [was])
+    for tick in 61..120 {
+        drive(two, JEEP, Pedals(gas: 1), ground, [seen_as(JEEP, one, tick)], tick)
+        drive(one, JEEP, Pedals(gas: 1), ground, [seen_as(JEEP, two, tick)], tick)
     }
 
     print("two that push against each other: {tidy((os.clock() - then) * 1000000 / 120)} µs a car a step, {tidy((at(one) - at(two)).Magnitude, 2)} m between them")

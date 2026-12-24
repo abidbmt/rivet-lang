@@ -1829,6 +1829,12 @@ pub fn scene_of[N, O, K, H, E](rules: Rules[N, O, K, H, E]) -> Scene[N, O, K, H,
         own_sends: rules.own_sends,
         head_sends: rules.head_sends,
         row_sends: rules.row_sends,
+        near_walks: rules.near_walks,
+        own_walks: rules.own_walks,
+        kept_walks: rules.kept_walks,
+        hands_walks: rules.hands_walks,
+        near_blends: rules.near_blends,
+        own_blends: rules.own_blends,
     )
 
     Scene(rules: rules, step: Step(rules: plain, server: false, say: |_| {}))
