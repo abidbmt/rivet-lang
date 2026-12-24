@@ -49,9 +49,9 @@ let FULL = 6
 let LAST = 40
 
 -- And the look back from where the head will be, in so many seconds.
-let SOON = [0.06, 0.12]
+let SOON = [0.1, 0.2, 0.3]
 
-let QUICK = 30
+let QUICK = 18
 
 type Free = fn(Vector3, Vector3) -> number
 
