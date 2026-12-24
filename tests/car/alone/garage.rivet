@@ -1,4 +1,5 @@
 use rivet.car.{Axle, Chassis, Gearbox}
+use rivet.engine.{Engine}
 
 -- Five cars that share one step.
 
@@ -24,7 +25,11 @@ pub let HERON = Chassis(
     round: 0.52,
     travel: 0.41,
     sinks: 0.25,
-    motor: .Geared(Gearbox(pull: 245, power: 71000, fast: 3600, gears: [88, 49.5, 27.9, 15.7, 8.83])),
+    motor: .Geared(Gearbox(
+        engine: Engine(curve: [(800, 214), (1200, 237), (1600, 245), (2600, 231), (3600, 188)]),
+        gears: [88, 49.5, 27.9, 15.7, 8.83],
+        joined: .Fluid(stalls: 1400),
+    )),
     turning: .Wheels(most: 26, fast: 38),
     brakes: 0.62,
     air: 3.7,
@@ -44,7 +49,10 @@ pub let TRUCK = Chassis(
     round: 0.45,
     travel: 0.35,
     sinks: 0.2,
-    motor: .Geared(Gearbox(pull: 290, strong: 1200, power: 68000, fast: 2750, gears: [47, 28, 16.8, 10.2, 6.5])),
+    motor: .Geared(Gearbox(
+        engine: Engine(curve: [(600, 254), (1200, 290), (2000, 276), (2750, 236)]),
+        gears: [47, 28, 16.8, 10.2, 6.5],
+    )),
     turning: .Wheels(most: 30, fast: 38),
     brakes: 0.5,
     air: 4.2,
@@ -85,7 +93,10 @@ pub let TANK = Chassis(
     wide: 0.45,
     travel: 0.35,
     sinks: 0.18,
-    motor: .Geared(Gearbox(pull: 1450, strong: 1200, power: 370000, fast: 2400, gears: [48, 25, 15, 9.6, 6.6], heft: 2.5)),
+    motor: .Geared(Gearbox(
+        engine: Engine(curve: [(600, 1270), (1200, 1450), (2400, 1472)], heft: 2.5),
+        gears: [48, 25, 15, 9.6, 6.6],
+    )),
     turning: .Tracks(fast: 45),
     air: 6,
 )

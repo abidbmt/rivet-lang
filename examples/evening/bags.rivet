@@ -120,9 +120,9 @@ client {
 }
 
 -- Where a row would lie before a man, or `nil` where there is no room for it on open ground.
-pub fn room_for(field: Field, at: Vector3, yaw: number) -> Vector3? {
+pub fn room_for(field: Field, road: [Vector3], at: Vector3, yaw: number) -> Vector3? {
     let there = at + ahead_of(yaw) * numbers.bags.ahead * METRE
-    let on_road = from_road(the_road, there.X / METRE, there.Z / METRE) < 4
+    let on_road = from_road(road, there.X / METRE, there.Z / METRE) < 4
 
     if at.Y > 0.1 or on_road or field.blocked(there, numbers.bags.wide / 2 * METRE, 0, numbers.bags.high * METRE) {
         return nil
@@ -131,8 +131,32 @@ pub fn room_for(field: Field, at: Vector3, yaw: number) -> Vector3? {
     Vector3(there.X, 0, there.Z)
 }
 
+-- Why he can't lay a row here, or `nil` where he can.
+pub fn why_not(man: Trooper) -> string? {
+    let yaw = arena.at.thing(man.id)?.near?.body?.yaw ?? 0
+    let there = man.at + ahead_of(yaw) * numbers.bags.ahead * METRE
+
+    if man.busy() {
+        "Your hands are full."
+    } else if not ground.has(man.at) or man.at.Y > 0.1 {
+        "Sandbags need open ground."
+    } else if from_road(the_road, there.X / METRE, there.Z / METRE) < 4 {
+        "No sandbags on the road."
+    } else if before(man) == nil {
+        "No room for sandbags: something stands before you."
+    } else {
+        nil
+    }
+}
+
+-- Seconds until his row lies there, 0 for whoever is at none.
+pub fn left_to_dig(evening: Evening, man: Trooper) -> int {
+    let at_it = digs[man.id] ?? return 0
+    math.max(math.ceil(numbers.bags.takes - (evening.clock - at_it.clock)), 1)
+}
+
 fn before(man: Trooper) -> Vector3? {
-    room_for(field, man.at, arena.at.thing(man.id)?.near?.body?.yaw ?? return nil)
+    room_for(field, the_road, man.at, arena.at.thing(man.id)?.near?.body?.yaw ?? return nil)
 }
 
 -- Whether somebody has their hands full of it.

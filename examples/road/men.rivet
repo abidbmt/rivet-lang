@@ -1,0 +1,192 @@
+use rivet.spring.{eased}
+use crewman.{AtWheel, Does, Joints, pose}
+use numbers.{METRE}
+use things.{Side}
+
+-- The men on the screen: the farm's soldier, in the uniform of his side, with his bones set to a pose.
+
+asset struct Kit {
+    @file("art/men/soldier.rbxm")
+    soldier: Model
+
+    @file("art/men/uniforms.rbxmx")
+    uniforms: Folder
+}
+
+-- What a man does in this frame, and where: his place in the world, and how high his eyes are over it, in metres.
+pub struct Seen {
+    does: Does
+    at: CFrame
+    high: number
+    speed: Vector3 = Vector3.zero    -- metres a second, in the world
+    look: Vector2 = Vector2.zero
+    aboard: bool = false
+
+    -- For who drives: the wheel, how far it is turned, and whether it is he himself who looks.
+    wheel: AtWheel? = nil
+    turn: number = 0
+    looks_out: bool = false
+}
+
+pub struct Figure {
+    model: Model
+    root: BasePart
+    sizes: [BasePart]
+    size: int = 0
+    bones: [Bone] = []
+
+    -- What takes off each bone's own place.
+    off: [CFrame] = []
+
+    does: Does = .Stands
+    gone: number = 0
+
+    -- What the bones are set to, what they go over from, and how far that is, 0 to 1.
+    now: Joints = []
+    was: Joints = []
+    mixed: number = 1
+
+    -- Where he was drawn last, and his leap: from where, and how far it is, 0 to 1.
+    aboard: bool = false
+    stood: CFrame = CFrame.identity
+    leaps_from: CFrame = CFrame.identity
+    leaps: number = 1
+}
+
+client let NAMES = ["Hips", "Belly", "Chest", "Neck", "Head", "LCollar", "LArm", "LFore", "LHand", "RCollar", "RArm", "RFore", "RHand", "LThigh", "LShin", "LFoot", "LToe", "RThigh", "RShin", "RFoot", "RToe", "Gun", "Magazine"]
+
+-- Metres from the eye at which the next plainer body is enough, at a view of 70 degrees.
+client let ENOUGH = [18, 45, 110]
+let MIX = 0.35           -- seconds from one thing he does to the next
+let LEAPS = 0.7          -- seconds from a hatch to the ground
+let HOPS = 0.7           -- metres, over the way between them
+let NEAR_BY = 7          -- metres: from farther he didn't leap, he was put there
+let STILL = 60           -- metres from which his breath and his steps on the spot aren't seen
+let GONE = 900           -- and from which he isn't
+
+pub client fn figure(side: Side) -> Figure {
+    let body = Kit.soldier.Clone()
+    let made = Figure(model: body, root: body.RootPart, sizes: [body.MeshBody1, body.MeshBody2, body.MeshBody3, body.MeshBody4])
+    body.RootPart.Anchored = true
+
+    for name in NAMES {
+        let bone = (body.RootPart.root.FindFirstChild(name) as? Bone)!
+        made.bones.push(bone)
+        made.off.push(bone.CFrame.Inverse())
+    }
+
+    for size in made.sizes {
+        size.Transparency = 1
+        size.CanCollide = false
+        size.CanTouch = false
+        size.CanQuery = false
+        size.FindFirstChildOfClass("SurfaceAppearance")?.Destroy()
+        let uniform = if side == .West { Kit.uniforms.Green } else { Kit.uniforms.Sand }
+        let look = uniform.Clone() ?? continue
+        look.Parent = size
+    }
+
+    made
+}
+
+fn size_at(far: number) -> int {
+    for (i, enough) in ENOUGH.enumerate() {
+        if far < enough {
+            return i
+        }
+    }
+
+    ENOUGH.len() + 1
+}
+
+pub client fn hide(man: Figure) {
+    if man.model.Parent != nil {
+        man.model.Parent = nil
+    }
+}
+
+-- Into a vehicle, or out of it: over in a short leap, instead of here in one frame and there in the next.
+client fn leapt(man: Figure, seen: Seen, dt: number) -> CFrame {
+    let goes = man.aboard != seen.aboard and man.now.len() > 0
+
+    if goes and (man.stood.Position - seen.at.Position).Magnitude < NEAR_BY * METRE {
+        man.leaps_from = man.stood
+        man.leaps = 0
+    }
+
+    man.aboard = seen.aboard
+    man.leaps = math.min(man.leaps + dt / LEAPS, 1)
+
+    if man.leaps < 1 {
+        let share = eased(man.leaps)
+        man.stood = man.leaps_from.Lerp(seen.at, share) + Vector3(0, math.sin(math.pi * man.leaps) * HOPS * METRE, 0)
+    } else {
+        man.stood = seen.at
+    }
+
+    man.stood
+}
+
+pub client fn stand(man: Figure, seen: Seen, dt: number) {
+    let camera = workspace.CurrentCamera ?? return
+
+    -- As far as it looks, through a sight too.
+    let far = (camera.CFrame.Position - seen.at.Position).Magnitude / METRE * math.tan(math.rad(camera.FieldOfView) / 2) / 0.7
+
+    if far > GONE {
+        hide(man)
+        return
+    }
+
+    let size = size_at(far)
+
+    if size != man.size {
+        if man.size > 0 {
+            man.sizes[man.size].Transparency = 1
+        }
+
+        man.sizes[size].Transparency = 0
+        man.size = size
+    }
+
+    if man.model.Parent == nil {
+        man.model.Parent = workspace
+    }
+
+    man.root.CFrame = leapt(man, seen, dt)
+    let fast = Vector3(seen.speed.X, 0, seen.speed.Z).Magnitude
+    let changes = seen.does != man.does
+
+    if changes {
+        man.was = man.now
+        man.mixed = if man.now.len() > 0 { 0 } else { 1 }
+        man.does = seen.does
+    } else if far > STILL and fast < 0.2 and man.mixed >= 1 and man.now.len() > 0 {
+        return
+    }
+
+    man.gone += fast * dt
+    man.mixed = math.min(man.mixed + dt / MIX, 1)
+    let way = if fast > 0.1 { seen.at.VectorToObjectSpace(Vector3(seen.speed.X, 0, seen.speed.Z)).Unit } else { Vector3(0, 0, -1) }
+    let goal = pose(seen.does, seen.high, gone: man.gone, fast: fast, way: way, look: seen.look, breath: math.sin(os.clock() * 1.6 + man.gone), wheel: seen.wheel, turn: seen.turn)
+
+    -- His own head would be before his eyes: it is in his chest.
+    if seen.looks_out {
+        goal[5] = goal[4] * CFrame(0, -1.1, 0.25)
+
+        -- His eyes are before his collar.
+        if seen.does != .Drives {
+            man.root.CFrame *= CFrame(0, 0, 0.5)
+        }
+    }
+
+    let share = eased(man.mixed)
+
+    man.now = goal
+
+    for (i, joint) in goal.enumerate() {
+        let there = if share < 1 { man.was[i].Lerp(joint, share) } else { joint }
+        man.now[i] = there
+        man.bones[i].Transform = man.off[i] * there
+    }
+}

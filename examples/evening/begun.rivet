@@ -1,5 +1,5 @@
 use arena.{arena}
-use evening.{evening, plan, who_is}
+use evening.{evening, ninety, plan, who_is}
 use first.{first_words}
 use harm.{launch}
 use leader_seen.{leader_named}
@@ -55,6 +55,7 @@ fn face(player: Player, at: Vector3) -> Soldier {
 }
 
 test("the first words say when the squad leaves, and stay until they were seen") {
+    ninety()
     real_players = false
     let ana = await join("Ana")
     await task.wait(8)
@@ -74,6 +75,7 @@ test("the first words say when the squad leaves, and stay until they were seen")
 }
 
 test("a shot at one of ours does no harm in the camp, and does out there") {
+    ninety()
     numbers.evening.gathers = 60
     at_peace(evening, plan)
     real_players = false
@@ -92,6 +94,7 @@ test("a shot at one of ours does no harm in the camp, and does out there") {
 }
 
 test("the men in the camp carry their guns low") {
+    ninety()
     real_players = false
     let _ = await join("Ana")
     await task.wait(4)
@@ -101,6 +104,7 @@ test("the men in the camp carry their guns low") {
 }
 
 test("a program steps out of the way of a player who walks or runs at it") {
+    ninety()
     numbers.evening.gathers = 60
     at_peace(evening, plan)
     real_players = false

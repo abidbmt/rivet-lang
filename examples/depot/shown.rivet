@@ -1,48 +1,67 @@
 use meter.{note_here}
-use map.{make_field}
-use crowd.{STEP}
+use map.{make_field, base_of}
+use march.{STEP}
 use sides.{Side}
-use units.{Kind}
-use wire.{Move, Fresh, Flash}
+use squads.{Kind, spot, right_of, in_line}
+use wire.{Word, Fresh}
 use view.{eye}
-use look.{side_color, body_of, drawn, PICKED, SHOT}
-use map.{base_of}
+use look.{side_color, body_of, barrel, drawn, PICKED, SHOT}
 
--- What a player sees of the units. Each walks on by itself at the pace it was last told, so it moves on
--- every frame, however seldom the server speaks of it; when the server says otherwise, it slides over to
--- where it should be within a few frames.
+-- What a player sees of the squads. The server says where a squad is, what shape it has and who of it still stands;
+-- its men are this client's own work: each walks to his spot at a man's pace, round the rocks, lies down when
+-- fire comes in, and fires at the squad that his fires at.
 
-let SLIDES = 10             -- how fast it slides over: the larger the faster
-let TURNS = 3               -- how fast it turns to a new way: the smaller the calmer
-let TURNS_AT_ONCE = 12      -- and at a click, or to somebody it fires at
-let STRIDE = 0.55           -- how far through a step of the legs each stud takes it
-let LEADS = 0.35            -- seconds that a unit follows a click before the server has spoken
+let SLIDES = 6              -- how fast a squad slides over to where it should be: the larger the faster
+let TURNS = 9               -- and a man turns
+let HURRY = 1.35            -- of his squad's pace: how fast a man walks who isn't on his spot yet
+let STRIDE = 0.5            -- how far through a step of the legs each stud takes him
+let LEADS = 0.4             -- seconds that a squad follows a click before the server has spoken
+let TRAIL = 4               -- studs between two points of the way a squad came
+let TRAILS = 14
+let LIES = 30               -- seconds that the fallen lie there
+let AHEAD = 170             -- studs before one's base where the first picture looks
+
+pub struct Man {
+    number: int
+    part: Part
+    barrel: Part?
+    at: Vector3
+    spot: Vector3           -- where he belongs
+    face: number
+    aims: number            -- where his barrel points
+    stride: number = 0
+    low: number = 0         -- 1 when he lies on the ground
+}
 
 pub struct Shown {
     id: int
     kind: Kind
     side: Side
-    health: number
-    part: Part
 
-    -- Where it was in a step, and how it walks on from there.
+    -- Where it was in a step, and how it goes on from there.
     at: Vector3
     speed: Vector3
-    way: Vector3
+    front: Vector3
     step: number
+
+    line: bool
+    foe: int
+    pinned: int
+    whole: int
+    shells: int
+    men: [Man] = []
+    trail: [Vector3] = []   -- the way it came, the newest first
 
     -- The way it starts on at a click, until the server speaks.
     lead: Vector3? = nil
     lead_from: Vector3 = Vector3(0, 0, 0)
     lead_step: number = 0
+    goal: Vector3? = nil    -- where it was sent
 
-    -- How far it is drawn from where it should be, and which way it faces.
-    off: Vector3 = Vector3(0, 0, 0)
-    face: number = 0
-    turned: CFrame = CFrame()
-    stride: number = 0
-    foe: int = 0
-    still: bool = false
+    laid_at: Vector3 = Vector3(0, -1, 0)    -- where its men's spots were last worked out
+    laid_front: Vector3 = Vector3(0, 0, 0)
+    off: Vector3 = Vector3(0, 0, 0)     -- how far it is drawn from where it should be
+    due: number = 0                     -- shots it has still to fire
 
     fn should_be(self, now: number) -> Vector3 {
         if let lead = self.lead {
@@ -51,14 +70,19 @@ pub struct Shown {
 
         self.at + self.speed * ((now - self.step) * STEP)
     }
+
+    fn drawn_at(self, now: number) -> Vector3 {
+        self.should_be(now) + self.off
+    }
 }
 
--- The ground as this client knows it, to say where nobody can go, and to start units on their way.
+-- The ground as this client knows it, to say where nobody can go, and to start squads on their way.
 pub client let ground = make_field()
 
 pub client let shown: [int: Shown] = [:]
 pub client var my_side = Side.West
-client let bodies = Folder(Name: "Units", Parent: workspace)
+client let bodies = Folder(Name: "Squads", Parent: workspace)
+client let picked: Set[int] = Set([])
 
 -- The server's step now, from when its words arrive: the soonest of them is the best measure.
 client var began = math.huge
@@ -68,15 +92,20 @@ client fn hear(tick: int) {
     began = if began_then < began { began_then } else { math.lerp(began, began_then, 0.01) }
 }
 
-let AHEAD = 90              -- studs before one's base: the first picture shows the map, and little beyond its edge
-
 pub client fn step_now() -> number {
     (os.clock() - began) / STEP
 }
 
+client fn throw_away(squad: Shown) {
+    for man in squad.men {
+        man.part.Destroy()
+        man.barrel?.Destroy()
+    }
+}
+
 pub client remote fn see_start(side: Side) {
-    for (_, unit) in shown {
-        unit.part.Destroy()
+    for (_, squad) in shown {
+        throw_away(squad)
     }
 
     shown.clear()
@@ -85,170 +114,332 @@ pub client remote fn see_start(side: Side) {
     eye.focus = base_of(side) + Vector3(side.ahead() * AHEAD, 0, 0)
 }
 
+-- Where man `number` belongs: on the way the squad came, or on his place in its line.
+client fn spot_at(squad: Shown, number: int, at: Vector3) -> Vector3 {
+    if squad.kind.on_wheels() {
+        return at
+    }
+
+    let (ahead, right) = spot(squad.kind, if squad.line { .Line } else { .Column }, number)
+
+    if squad.line or squad.trail.len() < 2 {
+        return in_line(ground.ways, at, squad.front, ahead, right)
+    }
+
+    let back = math.min(math.floor(-ahead / TRAIL) + 1, squad.trail.len() - 1)
+    let here = squad.trail[back]
+    let way = here - squad.trail[back + 1]
+    let along = if way.Magnitude > 0.01 { way.Unit } else { squad.front }
+    here + right_of(along) * right
+}
+
+-- The spots of a line stay as they are until the squad moves or turns.
+client fn lay_out(squad: Shown, at: Vector3) {
+    if squad.line and (at - squad.laid_at).Magnitude < 1 and squad.laid_front == squad.front {
+        return
+    }
+
+    squad.laid_at = if squad.line { at } else { Vector3(0, -1, 0) }
+    squad.laid_front = squad.front
+
+    for man in squad.men {
+        man.spot = spot_at(squad, man.number, at)
+    }
+}
+
+client fn add_man(squad: Shown, number: int, at: Vector3) {
+    let face = math.atan2(squad.front.Z, squad.front.X)
+    let part = body_of(squad.kind, squad.side, bodies)
+
+    if picked.has(squad.id) {
+        part.Color = PICKED
+    }
+
+    squad.men.push(Man(
+        number: number,
+        part: part,
+        barrel: barrel(squad.kind, squad.side, bodies),
+        at: at,
+        spot: at,
+        face: face,
+        aims: face,
+    ))
+}
+
 pub client remote fn see_fresh(tick: int, fresh: [Fresh]) {
     hear(tick)
 
     for one in fresh {
-        let id = one.move.id
-        shown[id]?.part.Destroy()
+        let word = one.word
 
-        let unit = Shown(
-            id: id,
+        if let old = shown[word.id] {
+            throw_away(old)
+        }
+
+        let squad = Shown(
+            id: word.id,
             kind: one.kind,
             side: one.side,
-            health: one.health / 100 * one.kind.kit().health,
-            part: body_of(one.kind, one.side, bodies),
-            at: one.move.at(),
-            speed: one.move.speed(),
-            way: one.move.way(),
+            at: word.at(),
+            speed: word.speed(),
+            front: word.front(),
             step: tick,
-            face: math.atan2(one.move.way().Z, one.move.way().X),
+            line: word.line,
+            foe: word.foe,
+            pinned: word.pinned,
+            whole: word.whole,
+            shells: word.shells,
         )
 
-        unit.turned = CFrame.Angles(0, -unit.face, 0)
-        shown[id] = unit
+        shown[word.id] = squad
+
+        -- A column that comes into sight has its men behind it already.
+        if not word.line {
+            for i in 0..TRAILS - 1 {
+                squad.trail.push(squad.at - squad.front * (i * TRAIL))
+            }
+        }
+
+        for number in 1..one.kind.kit().men {
+            if word.stands(number) {
+                add_man(squad, number, spot_at(squad, number, squad.at))
+            }
+        }
     }
 }
 
-pub client remote fn see_moves(tick: int, moves: [Move]) {
+pub client remote fn see_words(tick: int, words: [Word]) {
     hear(tick)
     let now = step_now()
 
-    for move in moves {
-        let unit = shown[move.id] ?? continue
-        let drawn = unit.should_be(now) + unit.off
-        unit.at = move.at()
-        unit.speed = move.speed()
-        unit.way = move.way()
-        unit.step = tick
-        unit.still = false
-        unit.off = drawn - unit.should_be(now)
+    for word in words {
+        let squad = shown[word.id] ?? continue
+        let drawn = squad.drawn_at(now)
+        squad.at = word.at()
+        squad.speed = word.speed()
+        squad.front = word.front()
+        squad.step = tick
+        squad.line = word.line
+        squad.foe = word.foe
+        squad.pinned = word.pinned
+        squad.whole = word.whole
+        squad.shells = word.shells
+        squad.off = drawn - squad.should_be(now)
 
-        if unit.speed.Magnitude > 0 {
-            unit.foe = 0
+        for man in squad.men.copy() {
+            if not word.stands(man.number) {
+                falls(squad, man)
+            }
+        }
+
+        -- New men walk up from behind.
+        for number in 1..squad.kind.kit().men {
+            if word.stands(number) and not squad.men.any(|man| man.number == number) {
+                add_man(squad, number, drawn - squad.front * 40)
+                squad.laid_front = Vector3(0, 0, 0)
+            }
         }
     }
 }
 
--- One that fell lies there for a while; one that is only out of sight is gone.
+client fn falls(squad: Shown, man: Man) {
+    squad.men.retain(|other| other != man)
+    man.barrel?.Destroy()
+    let part = man.part
+    let lies = CFrame(man.at + Vector3(0, 0.7, 0)) * CFrame.Angles(0, -man.face, 0)
+    part.CFrame = if squad.kind.on_wheels() { lies } else { lies * CFrame.Angles(0, 0, math.pi / 2) }
+    part.Color = side_color(squad.side).Lerp(Color3(0, 0, 0), 0.6)
+
+    after(LIES) {
+        part.Destroy()
+    }
+}
+
+-- One of whom nobody is left, or, by its number below zero, one that is only out of sight.
 pub client remote fn see_gone(ids: [int]) {
     for id in ids {
-        let unit = shown[math.abs(id)] ?? continue
-        shown.remove(unit.id)
+        let squad = shown[math.abs(id)] ?? continue
+        shown.remove(squad.id)
 
-        if id > 0 {
-            unit.part.Destroy()
+        if id < 0 {
+            throw_away(squad)
             continue
         }
 
-        let part = unit.part
-        part.CFrame = part.CFrame * CFrame(0, 0.6 - part.Size.Y / 2, 0) * CFrame.Angles(0, 0, math.pi / 2)
-        part.Color = part.Color.Lerp(Color3(0, 0, 0), 0.6)
-
-        after(4) {
-            part.Destroy()
+        for man in squad.men.copy() {
+            falls(squad, man)
         }
-    }
-}
-
-pub client remote fn see_shots(flashes: [Flash]) {
-    for flash in flashes {
-        let from = shown[flash.from] ?? continue
-        let at = shown[flash.at] ?? continue
-        from.foe = at.id
-        from.still = false
-        at.health = math.max(at.health - from.kind.kit().damage, 1)
-        draw_shot(from.part.Position + Vector3(0, 0.8, 0), at.part.Position)
     }
 }
 
 -- Shots are drawn with the same few parts again and again.
+let TRACERS = 120
 client let tracers: [Part] = []
 client let tracer_until: [number] = []
 client var next_tracer = 1
 
 client fn draw_shot(from: Vector3, to: Vector3) {
-    if tracers.len() < 80 {
-        tracers.push(drawn("Shot", Vector3(0.12, 0.12, 14), SHOT, bodies, material: .Neon))
+    if tracers.len() < TRACERS {
+        tracers.push(drawn("Shot", Vector3(0.25, 0.25, 18), SHOT, bodies, material: .Neon))
         tracer_until.push(0)
     }
 
     let i = next_tracer
-    next_tracer = i % 80 + 1
+    next_tracer = i % TRACERS + 1
     let way = to - from
     let part = tracers[i]
-    part.Size = Vector3(0.12, 0.12, math.min(way.Magnitude, 14))
-    part.CFrame = CFrame.lookAt(from + way * (0.2 + math.random() * 0.6), to)
+    part.Size = Vector3(0.25, 0.25, math.min(way.Magnitude, 18))
+    part.CFrame = CFrame.lookAt(from + way * (0.15 + math.random() * 0.7), to)
     tracer_until[i] = os.clock() + 0.06
 }
 
--- Starts units on their way before the server has heard of it, so that an order is obeyed at once.
-pub client fn lead(ids: [int], goal: Vector3) {
+-- Shots that a man of each kind is seen to fire in a second.
+fn shots(kind: Kind) -> number {
+    match kind {
+        Rifles => 0.5
+        Gunners => 2.2
+        Car => 3
+        Gun => 0
+    }
+}
+
+client fn fire(squad: Shown, dt: number) {
+    let foe = shown[squad.foe] ?? return
+
+    if squad.men.len() == 0 or foe.men.len() == 0 {
+        return
+    }
+
+    squad.due += shots(squad.kind) * squad.men.len() * (1 - squad.pinned * 0.22) * dt * (0.5 + math.random())
+
+    while squad.due >= 1 {
+        squad.due -= 1
+        let man = squad.men[math.random(1, squad.men.len())]
+        let at = foe.men[math.random(1, foe.men.len())]
+        let miss = Vector3(math.random() - 0.5, math.random() * 0.4, math.random() - 0.5) * 9
+        draw_shot(man.at + Vector3(0, 3 - man.low * 2, 0), at.at + Vector3(0, 1.5, 0) + miss)
+    }
+}
+
+-- Starts squads on their way before the server has heard of it, so that an order is obeyed at once.
+pub client fn lead(ids: [int], goals: [int: Vector3]) {
     let now = step_now()
 
-    for id in ids {
-        let unit = shown[id] ?? continue
-        let at = unit.should_be(now) + unit.off
-        let ways = ground.ways_for(unit.kind)
+    for (i, id) in ids.enumerate() {
+        let squad = shown[id] ?? continue
+        let goal = goals[i] ?? continue
+        let at = squad.drawn_at(now)
+        squad.goal = goal
 
-        if not ways.open_at(at) {
+        if squad.foe != 0 {
             continue
         }
 
-        unit.lead = (ways.heading(at, goal) ?? continue) * unit.kind.kit().pace
-        unit.lead_from = at
-        unit.lead_step = now
-        unit.off = Vector3(0, 0, 0)
-        unit.still = false
-        unit.foe = 0
+        squad.lead = (ground.ways_for(squad.kind).heading(at, goal) ?? continue) * squad.kind.kit().pace
+        squad.lead_from = at
+        squad.lead_step = now
+        squad.off = Vector3(0, 0, 0)
+        squad.line = false
     }
 }
 
 pub client fn stop_leading(ids: [int]) {
     for id in ids {
-        if let unit = shown[id] {
-            unit.lead = nil
+        if let squad = shown[id] {
+            squad.lead = nil
+            squad.goal = nil
         }
     }
 }
 
-pub client fn paint(id: int, picked: bool) {
-    if let unit = shown[id] {
-        unit.part.Color = if picked { PICKED } else { side_color(unit.side) }
+pub client fn paint(id: int, is_picked: bool) {
+    if is_picked {
+        picked.add(id)
+    } else {
+        picked.remove(id)
+    }
+
+    if let squad = shown[id] {
+        for man in squad.men {
+            man.part.Color = if is_picked { PICKED } else { side_color(squad.side) }
+        }
     }
 }
 
--- Turns it on, and says whether it faces the right way now.
-client fn turn(unit: Shown, dt: number) -> bool {
-    var way = unit.lead ?? unit.way
-    var fast = if unit.lead == nil { TURNS } else { TURNS_AT_ONCE }
-
-    if let foe = shown[unit.foe] {
-        way = foe.part.Position - unit.part.Position
-        fast = TURNS_AT_ONCE
-    }
-
+-- Turns an angle to another by a share of what is left, the short way round.
+fn turned(from: number, to: number, share: number) -> number {
     let round = math.pi * 2
-    let left = (math.atan2(way.Z, way.X) - unit.face + math.pi) % round - math.pi
-
-    if math.abs(left) <= 0.02 {
-        return true
-    }
-
-    unit.face += left * math.min(dt * fast, 1)
-    unit.turned = CFrame.Angles(0, -unit.face, 0)
-    false
+    from + ((to - from + math.pi) % round - math.pi) * share
 }
 
--- How high the feet carry a man who walks.
-client fn bob(unit: Shown, dt: number) -> number {
-    if unit.kind == .Car {
-        return 0
+client fn angle_of(way: Vector3) -> number {
+    math.atan2(way.Z, way.X)
+}
+
+-- Leaves a point of its way behind it now and then, for its column to follow.
+client fn leave_trail(squad: Shown, at: Vector3) {
+    let last = squad.trail.first()
+
+    if last == nil or (at - last).Magnitude > 60 {
+        squad.trail.clear()
+        squad.trail.push(at)
+        squad.trail.push(at - squad.front * TRAIL)
+    } else if (at - last).Magnitude > TRAIL {
+        table.insert(squad.trail, 1, at)
+
+        if squad.trail.len() > TRAILS {
+            squad.trail.pop()
+        }
+    }
+}
+
+-- A man's step to his spot, and how he holds himself.
+client fn step_man(squad: Shown, man: Man, spot: Vector3, dt: number) {
+    let left = spot - man.at
+    let far = left.Magnitude
+    let wheels = squad.kind.on_wheels()
+    let pace = squad.kind.kit().pace * HURRY * (1 + math.max(far - 25, 0) / 40)
+    let step = if wheels { far } else { math.min(pace * dt, far) }
+    let walks = step > pace * dt * 0.3 and far > 0.3
+
+    if far > 0.05 {
+        let to = man.at + left / far * step
+        man.at = if wheels { to } else { ground.ways.slide(man.at, to) }
     }
 
-    let pace = (unit.lead ?? unit.speed).Magnitude
-    unit.stride += pace * dt * STRIDE
-    math.abs(math.sin(unit.stride)) * 0.5 * math.min(pace / unit.kind.kit().pace, 1)
+    let foe = shown[squad.foe]
+    let to_foe = if foe != nil and foe.men.len() > 0 { foe.men[man.number % foe.men.len() + 1].at - man.at } else { squad.front }
+    let share = math.min(dt * TURNS, 1)
+
+    if walks and not wheels {
+        man.face = turned(man.face, angle_of(left), share)
+        man.stride += step * STRIDE
+    } else {
+        let way = if not wheels { to_foe } else if squad.speed.Magnitude > 3 { squad.speed } else { squad.front }
+        man.face = turned(man.face, angle_of(way), if wheels { share * 0.3 } else { share })
+    }
+
+    man.aims = turned(man.aims, angle_of(to_foe), share * 0.6)
+    let lies = not wheels and not walks and (squad.pinned >= 1 or squad.foe != 0 and man.number % 3 != 0)
+    man.low = math.lerp(man.low, if lies { 1 } else { 0 }, math.min(dt * 5, 1))
+}
+
+client fn frame_of(kind: Kind, man: Man) -> CFrame {
+    let size = man.part.Size
+
+    if kind.on_wheels() {
+        return CFrame(man.at + Vector3(0, size.Y / 2 + 0.4, 0)) * CFrame.Angles(0, -man.face, 0)
+    }
+
+    let bob = math.abs(math.sin(man.stride)) * 0.5
+    let high = math.lerp(size.Y / 2 + bob, size.X / 2, man.low)
+    CFrame(man.at + Vector3(0, high, 0)) * CFrame.Angles(0, -man.face, 0) * CFrame.Angles(0, 0, -man.low * math.pi / 2)
+}
+
+fn barrel_frame(kind: Kind, man: Man, barrel: Part) -> CFrame {
+    let up = if kind == .Gun { 0.5 } else { 0.03 }
+    let high = if kind == .Gun { 4 } else { 6.2 }
+    CFrame(man.at + Vector3(0, high, 0)) * CFrame.Angles(0, -man.aims, 0) * CFrame.Angles(0, 0, up) * CFrame(barrel.Size.X / 2, 0, 0)
 }
 
 client {
@@ -265,31 +456,37 @@ client {
         let keeps = math.exp(-dt * SLIDES)
         let sight = eye.height * 1.7
 
-        for (id, unit) in shown {
-            if unit.still {
-                continue
+        for (id, squad) in shown {
+            if squad.lead != nil and (now - squad.lead_step) * STEP > LEADS {
+                let drawn = squad.drawn_at(now)
+                squad.lead = nil
+                squad.off = drawn - squad.should_be(now)
             }
 
-            if unit.lead != nil and (now - unit.lead_step) * STEP > LEADS {
-                let drawn = unit.should_be(now) + unit.off
-                unit.lead = nil
-                unit.off = drawn - unit.should_be(now)
-            }
-
-            let at = unit.should_be(now)
-            unit.off *= keeps
-            let turned = turn(unit, dt)
+            squad.off *= keeps
+            let at = squad.drawn_at(now)
+            leave_trail(squad, at)
+            fire(squad, dt)
 
             -- Whoever is out of the picture is moved on only now and then.
             let out = math.abs(at.X - eye.focus.X) > sight or math.abs(at.Z - eye.focus.Z) > sight
 
-            if out and (id + frame) % 12 != 0 {
+            if out and (id + frame) % 8 != 0 {
                 continue
             }
 
-            parts.push(unit.part)
-            frames.push(CFrame(at + unit.off + Vector3(0, unit.part.Size.Y / 2 + bob(unit, dt), 0)) * unit.turned)
-            unit.still = turned and unit.speed.Magnitude == 0 and unit.lead == nil and unit.off.Magnitude < 0.01 and unit.foe == 0
+            lay_out(squad, at)
+
+            for man in squad.men {
+                step_man(squad, man, man.spot, if out { dt * 8 } else { dt })
+                parts.push(man.part)
+                frames.push(frame_of(squad.kind, man))
+
+                if let barrel = man.barrel {
+                    parts.push(barrel)
+                    frames.push(barrel_frame(squad.kind, man, barrel))
+                }
+            }
         }
 
         if parts.len() > 0 {

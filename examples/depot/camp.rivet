@@ -1,0 +1,132 @@
+use map.{FIELD, base_of}
+use orders.{give}
+use sides.{Side, Both}
+use squads.{Squad, Kind, add_squad, squads_of, walks}
+use fight.{stands_by}
+use places.{Place, places_of, is_supplied}
+use guns.{plants}
+
+-- Where a side's new men and cars come from. A few come of themselves, and as many again for each place it holds.
+-- To a side that lost all three places nobody comes: so whoever sits at home loses slowly.
+
+let COMES = 40              -- steps for each man, and for each place one more in that time
+let FILLS = 15              -- steps for each man who joins a squad that lost some
+let HOME = 250              -- studs from its base
+let CALM = 50               -- steps since somebody fired at it
+let MOST_RIFLES = 16        -- squads: past them men wait at the base
+let MOST_CARS = 8
+let GATE = 60               -- studs before the base where new ones start
+let FALLS = 350             -- steps that a foe stands at the base alone until it falls
+let AT_BASE = 90            -- studs
+
+-- What a side has at its base.
+pub struct Camp {
+    waiting: int = 60       -- men
+    lost: int = 0           -- steps that the others have stood in it alone
+}
+
+var camps = Both(west: Camp(), east: Camp())
+
+pub fn camp_of(side: Side) -> Camp {
+    camps.of(side)
+}
+
+-- Men who come to a side each time. Whoever lost all three places is cut off.
+fn men_each(side: Side) -> int {
+    if places_of(side.other()) == Place.cases.len() { 0 } else { 1 + places_of(side) }
+}
+
+pub fn men_a_minute(side: Side) -> int {
+    men_each(side) * 600 // COMES
+}
+
+fn fill_up(squad: Squad, camp: Camp, tick: int) {
+    let calm = tick - squad.fired_at > CALM and squad.foe == nil
+
+    if squad.kind.on_wheels() {
+        if calm and squad.hurt > 0 and is_supplied(squad.side, squad.at) {
+            squad.hurt = math.max(squad.hurt - 40, 0)
+        }
+
+        return
+    }
+
+    if camp.waiting == 0 or squad.men.len() == squad.kit.men or walks(squad) {
+        return
+    }
+
+    -- At the base men come under fire too, so that a side which is rushed at home can hold.
+    let at_home = (squad.at - base_of(squad.side)).Magnitude < HOME
+
+    if not at_home and not (calm and is_supplied(squad.side, squad.at)) {
+        return
+    }
+
+    for number in 1..squad.kit.men {
+        if not squad.men.contains(number) {
+            squad.men.push(number)
+            camp.waiting -= 1
+            return
+        }
+    }
+}
+
+fn send_new(side: Side, camp: Camp) {
+    let squads = squads_of(side)
+    let gate = base_of(side) + Vector3(side.ahead() * GATE, 0, 0)
+
+    if camp.waiting >= 10 and squads.count(|squad| squad.kind == .Rifles) < MOST_RIFLES {
+        camp.waiting -= 10
+        come(side, .Rifles, gate)
+    }
+
+    let plant = plants.of(side)
+
+    if squads.count(|squad| squad.kind == .Car) < MOST_CARS and plant.factory.drive_out(plant.the(.Garage)) {
+        come(side, .Car, gate)
+    }
+}
+
+fn come(side: Side, kind: Kind, gate: Vector3) {
+    let squad = add_squad(side, kind, base_of(side))
+    give(FIELD, [squad], .Fight(gate))
+}
+
+pub fn run_camps(tick: int) {
+    for side in Side.cases {
+        let camp = camps.of(side)
+
+        if tick % COMES == 0 {
+            camp.waiting += men_each(side)
+        }
+
+        if tick % 20 == 0 {
+            send_new(side, camp)
+        }
+
+        let base = base_of(side)
+        let falls = stands_by(side.other(), base, AT_BASE) != nil and stands_by(side, base, AT_BASE) == nil
+        camp.lost = if falls { camp.lost + 1 } else { 0 }
+    }
+
+    for squad in Squad {
+        if (tick + squad.id) % FILLS == 0 {
+            fill_up(squad, camps.of(squad.side), tick)
+        }
+    }
+}
+
+-- The side that lost, once one did: its base fell, or nobody of it is left.
+pub fn loser() -> Side? {
+    for side in Side.cases {
+        if camps.of(side).lost >= FALLS or squads_of(side).len() == 0 {
+            return side
+        }
+    }
+
+    nil
+}
+
+pub fn clear_camps() {
+    camps = Both(west: Camp(), east: Camp())
+}

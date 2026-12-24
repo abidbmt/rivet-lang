@@ -1180,6 +1180,24 @@ fn shoot(tower: Tower) {
 
 The error is told in the function that has the line, also when the step calls that function. A library of your own marks its function with [`@again`](../language.md#functions-that-run-again).
 
+## `private`: a field only its own file reads and sets
+
+```rivet,fails
+use rivet.act.{Since}
+
+let reload = Since()
+reload.began = 40
+```
+
+```text
+main.rivet:4:8: error[private]: `began` of `Since` is private: only `rivet.act` reads and sets it
+  4 | reload.began = 40
+    |        ^^^^^
+   help: it has `start()`, `steps()`, `age()`, `age_at()`, `phase()`, `beat()`, `freeze()`, `frozen()`, `tick()`
+```
+
+A field marked `@private` is how a struct does its work, not what it is for: the file it is in keeps it right, and any other file asks a method. The help names the fields and methods that are open. In your own struct, give the method that is missing, or take the `@private` away.
+
 ## `remote`: what a remote sends and takes
 
 ```rivet,fails

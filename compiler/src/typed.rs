@@ -291,6 +291,9 @@ pub struct StructDef {
     /// The bool fields marked `@once`: where one is true, the function an
     /// `@again` field holds never runs again.
     pub once: Vec<String>,
+    /// The fields marked `@private`, and where each is written: only that
+    /// file, or that library, reads and sets them.
+    pub private: Vec<(String, crate::source::Span)>,
     /// The fields with an `@sent(...)` before them, and what it says.
     pub sent: Vec<(String, Sent)>,
     /// For a saved or tag struct renamed, `@was(Garden)` before it: its old
