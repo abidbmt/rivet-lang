@@ -9,11 +9,11 @@ asset-errors.rivet:5:9: error[asset]: an asset id is written as its number
 asset-errors.rivet:8:20: error[asset]: an animation has no `volume:`
   8 |     @id(507768375, volume: 1)
     |                    ^^^^^^
-   help: an animation takes `priority:`, `looped:`
-asset-errors.rivet:11:5: error[asset]: an asset struct holds `Animation`s, `Sound`s and `Image`s: `tree` is a `Part`
+   help: an animation takes `priority:`, `looped:`, `animation:`
+asset-errors.rivet:11:5: error[asset]: an asset struct holds `Model`s, `MeshPart`s, `Folder`s, `Animation`s, `Sound`s and `Image`s: `tree` is a `Part`
   11 |     tree: Part
      |     ^^^^
-    help: `@id(522635514)` before `chop: Animation`, or `@id(9114725984)` before `thunk: Sound`
+    help: `@id(522635514)` before `chop: Animation`, or `@file("art/axe.glb")` before `axe: Model`
 asset-errors.rivet:13:5: error[asset]: `swish` doesn't say which sound it is
   13 |     swish: Sound
      |     ^^^^^
@@ -26,10 +26,6 @@ asset-errors.rivet:18:11: error[asset]: Roblox can't take `sounds/thunk.mp4` as 
   18 |     @file("sounds/thunk.mp4")
      |           ^^^^^^^^^^^^^^^^^^
     help: a sound is a .mp3, .ogg, .wav or .flac file
-asset-errors.rivet:21:11: error[asset]: an animation is made in Studio's Animation Editor, so it is named by `@id`, not `@file`
-  21 |     @file("anims/chop.rbxm")
-     |           ^^^^^^^^^^^^^^^^^
-    help: `@id(522635514)`, the id Studio gives it when it is saved to Roblox
 asset-errors.rivet:24:11: error[asset]: `@file` takes the file's path in the game's folder, in quotes
   24 |     @file(9114725984)
      |           ^^^^^^^^^^

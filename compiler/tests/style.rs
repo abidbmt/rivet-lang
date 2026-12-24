@@ -1,7 +1,8 @@
 //! docs/style.md, the guide to writing Rivet well: its code is what it says.
 //! Every ```rivet block is one program, which compiles, tests included, and
 //! gives no warning that points to a better form; every ```rivet,avoid block
-//! is Rivet that reads, never built. All of them are in `rivet fmt`'s layout.
+//! is Rivet that reads, never built, and so is a ```rivet,piece block, which
+//! needs a file the page doesn't have. All of them are in `rivet fmt`'s layout.
 //! A ```luau block, the library a game would reach for instead, compiles
 //! with Luau's own compiler.
 
@@ -142,8 +143,8 @@ fn the_guide_is_in_the_layout() {
             continue;
         }
         assert!(
-            info == "rivet" || info == "rivet,avoid",
-            "docs/style.md:{line}: a block is ```rivet, ```rivet,avoid or ```luau, not ```{info}"
+            matches!(info.as_str(), "rivet" | "rivet,avoid" | "rivet,piece"),
+            "docs/style.md:{line}: a block is ```rivet, ```rivet,avoid, ```rivet,piece or ```luau, not ```{info}"
         );
         if let Err(d) = rivet::syntax::parse(&code) {
             panic!("docs/style.md:{line}: this block doesn't read: {d:?}");

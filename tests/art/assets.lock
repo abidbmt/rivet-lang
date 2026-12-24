@@ -1,0 +1,41 @@
+# Written by rivet: each file an asset struct names, and its id on Roblox. Keep it beside rivet.toml.
+
+[[asset]]
+file = "art/carbine.glb"
+hash = "d1c1264ee75caf51577184f2f06ea909279e11fc5fa264ec8cd20e1887a8ceff"
+id = 107644235691876
+
+[[asset]]
+file = "art/wave.glb"
+hash = "eee290e53389d3518432945259b090e83f210880c2a1d8b6fb29f718602e827e"
+id = 123629884572309
+
+[[asset]]
+file = "art/wave.glb#Wave"
+hash = "ed3bbc8b95a2e5fa94ead3a63c39906e84c3521358e74d958c2a2f0d23c51989"
+id = 74154045569615
+
+[[asset]]
+file = "sounds/chime.wav"
+hash = "2828a9780f864a598241fd5259a0c154b9470bf9a3bc384622f4a1a969e8c0fd"
+id = 75946704103621
+
+[[mesh]]
+id = 102232598759812
+triangles = 12
+
+[[mesh]]
+id = 110837083138701
+triangles = 12
+
+[[mesh]]
+id = 114115206187097
+triangles = 12
+
+[[mesh]]
+id = 124522684849090
+triangles = 12
+
+[[mesh]]
+id = 133087761988983
+triangles = 12
