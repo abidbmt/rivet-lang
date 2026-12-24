@@ -155,6 +155,7 @@ pub fn check_names(
         naming: None,
         top_vars: HashSet::new(),
         one_side: HashMap::new(),
+        told_once: Vec::new(),
     };
     c.diags.extend(text_diags);
     c.declared_names();
@@ -195,11 +196,18 @@ pub fn check_names(
         // A step that keeps something outside what it is given: the mistake
         // to tell where the name's side is wrong too, since `client let`
         // would not mend it.
-        let (again, names) = crate::again::check(&c.p, parts);
+        let (mut again, names) = crate::again::check(&c.p, parts);
         c.diags.retain(|d| {
             !names.iter().any(|&l| {
                 let name = &c.p.locals[l as usize].name;
                 d.message.starts_with(&format!("`{name}` lives on "))
+            })
+        });
+        again.retain(|d| {
+            !c.told_once.iter().any(|(at, told)| {
+                d.span.start <= at.start
+                    && at.end <= d.span.end
+                    && c.diags.iter().any(|d| d.span == *told)
             })
         });
         c.diags.extend(again);
@@ -843,6 +851,9 @@ struct Checker<'a> {
     /// Each `let` of both sides that is one side's as its code alone changes
     /// it, and the call that does: `field.box(...)`.
     one_side: HashMap<LocalId, String>,
+    /// Where a step has a client read what only the server has, and where
+    /// that is told with the `if at.server` it goes under.
+    told_once: Vec<(Span, Span)>,
 }
 
 /// How the code at a line leaves when a value there is nil.
@@ -877,6 +888,8 @@ fn wrong_side(name: &str, lives: Side, here: Side, at: Span) -> Diagnostic {
 /// Which sides reach each function, `[server, client]`: a `server` or
 /// `client` function its own, a plain one each side that calls it.
 fn reached_sides(p: &Program) -> Vec<[bool; 2]> {
+    let less = crate::on_client::left_out(p);
+    let runs = [p, less.as_ref().unwrap_or(p)];
     let mut seen = vec![[false; 2]; p.fns.len()];
     let mut work: Vec<(usize, &Block)> = Vec::new();
     let mut exprs: Vec<(usize, TExprId)> = Vec::new();
@@ -884,14 +897,13 @@ fn reached_sides(p: &Program) -> Vec<[bool; 2]> {
         match s {
             TStmt::Client { body, .. } => work.push((1, body)),
             TStmt::Fn { f, .. } => {
-                let func = &p.fns[*f as usize];
-                let side = match func.side {
+                let side = match p.fns[*f as usize].side {
                     Side::Server => 0,
                     Side::Client => 1,
                     Side::Both => continue,
                 };
                 seen[*f as usize][side] = true;
-                work.push((side, &func.body));
+                work.push((side, &runs[side].fns[*f as usize].body));
             }
             TStmt::Let { local, .. } if p.locals[*local as usize].side == Side::Client => {
                 p.each_expr_in_stmt(s, &mut |e| exprs.push((1, e)));
@@ -901,18 +913,18 @@ fn reached_sides(p: &Program) -> Vec<[bool; 2]> {
     }
     loop {
         for (side, b) in work.drain(..) {
-            p.each_expr_in_block(b, &mut |e| exprs.push((side, e)));
+            runs[side].each_expr_in_block(b, &mut |e| exprs.push((side, e)));
         }
         if exprs.is_empty() {
             return seen;
         }
         for (side, e) in exprs.drain(..) {
-            if let TExprKind::Fn(f) = p.expr(e).kind
+            if let TExprKind::Fn(f) = runs[side].expr(e).kind
                 && p.fns[f as usize].side == Side::Both
                 && !seen[f as usize][side]
             {
                 seen[f as usize][side] = true;
-                work.push((side, &p.fns[f as usize].body));
+                work.push((side, &runs[side].fns[f as usize].body));
             }
         }
     }
@@ -3495,6 +3507,7 @@ impl<'a> Checker<'a> {
                         again: Vec::new(),
                         sent: Vec::new(),
                         once: Vec::new(),
+                        private: Vec::new(),
                         kept_as: None,
                         entity,
                         params,
@@ -3802,6 +3815,7 @@ impl<'a> Checker<'a> {
                         fields.push((name.text.clone(), t, None));
                         self.leaderboard_attr(sid, attrs, t, Some(*ty), name);
                         self.again_attr(sid, attrs, t, name);
+                        self.private_attr(sid, attrs, name);
                         if let Some(u) = until
                             && self.field_until(sid, name, u)
                         {
@@ -4063,6 +4077,7 @@ impl<'a> Checker<'a> {
             again: Vec::new(),
             sent: Vec::new(),
             once: Vec::new(),
+            private: Vec::new(),
             kept_as: None,
             entity: None,
             params: Vec::new(),
@@ -4111,6 +4126,7 @@ impl<'a> Checker<'a> {
             again: Vec::new(),
             sent: Vec::new(),
             once: Vec::new(),
+            private: Vec::new(),
             kept_as: None,
             entity: None,
             params: Vec::new(),
@@ -6388,7 +6404,7 @@ impl<'a> Checker<'a> {
         for a in attrs {
             if matches!(
                 a.name.text.as_str(),
-                "leaderboard" | "again" | "once" | "sent"
+                "leaderboard" | "again" | "once" | "sent" | "private"
             ) {
                 continue;
             }
@@ -6762,8 +6778,9 @@ impl<'a> Checker<'a> {
     }
 
     /// `@again` before a field that holds a function the struct's owner runs
-    /// again after going back, and `@once` before a bool that is true where
-    /// it never runs again (`crate::again`).
+    /// again after going back, and `@once` before a bool that is true on
+    /// the server alone, where it never runs again (`crate::again`,
+    /// `crate::on_client`).
     fn again_attr(&mut self, sid: StructId, attrs: &[tree::Attr], ty: TypeId, name: &tree::Name) {
         for a in attrs {
             let again = match a.name.text.as_str() {
@@ -6782,7 +6799,7 @@ impl<'a> Checker<'a> {
                 (
                     held == ty && matches!(self.p.types.get(ty), Ty::Bool | Ty::Error),
                     "`@once` goes before a bool",
-                    "`@once server: bool`: under `if at.server`, a function that `@again` marks never runs again",
+                    "`@once server: bool`: true on the server alone, where a function that `@again` marks never runs again",
                 )
             };
             if !fits {
@@ -6799,6 +6816,68 @@ impl<'a> Checker<'a> {
             let list = if again { &mut def.again } else { &mut def.once };
             list.push(name.text.clone());
         }
+    }
+
+    /// `@private` before a field: only the file it is written in, or the
+    /// library that file is of, reads and sets it.
+    fn private_attr(&mut self, sid: StructId, attrs: &[tree::Attr], name: &tree::Name) {
+        for a in attrs.iter().filter(|a| a.name.text == "private") {
+            if a.args.is_some() {
+                self.error(a.span, "`@private` takes no values".to_string());
+            }
+            if self.p.structs[sid as usize].tag.is_some() {
+                self.error(
+                    a.span,
+                    "a tag struct's field is its Instance's attribute, which anything in the place can set, so it can't be `@private`".to_string(),
+                );
+                continue;
+            }
+            self.p.structs[sid as usize]
+                .private
+                .push((name.text.clone(), name.span));
+        }
+    }
+
+    /// Whether a field may be named here; says so when it is another file's
+    /// own.
+    fn open_field(&mut self, sid: StructId, field: &tree::Name) -> bool {
+        let def = &self.p.structs[sid as usize];
+        let Some(&(_, at)) = def.private.iter().find(|(n, _)| *n == field.text) else {
+            return true;
+        };
+        let home = &self.parts[self.module_of(at)];
+        let here = &self.parts[self.module_of(field.span)];
+        if crate::source::together(&home.name, &here.name) {
+            return true;
+        }
+
+        let whose = if crate::framework::owns(&home.name) {
+            format!("`{}`", home.module)
+        } else if let Some(p) = crate::source::package_of(&home.name) {
+            format!("the package `{p}`")
+        } else {
+            format!("`{}`", home.name)
+        };
+        let msg = format!(
+            "`{}` of `{}` is private: only {whose} reads and sets it",
+            field.text, def.name
+        );
+
+        // What it gives everyone: the fields left, and its methods.
+        let gives: Vec<String> = def
+            .fields
+            .iter()
+            .map(|(n, _, _)| n)
+            .filter(|n| !def.private.iter().any(|(p, _)| p == *n))
+            .map(|n| format!("`{n}`"))
+            .chain(def.methods.iter().map(|(n, _)| format!("`{n}()`")))
+            .collect();
+        let mut d = Diagnostic::new(field.span, msg);
+        if !gives.is_empty() {
+            d = d.help(format!("it has {}", gives.join(", ")));
+        }
+        self.diags.push(d);
+        false
     }
 
     /// `@sent(nearest: 1 / 256)` before a number or a Roblox value made of
@@ -9342,6 +9421,12 @@ impl<'a> Checker<'a> {
                     continue;
                 }
             };
+            if !self.open_field(sid, &field) {
+                // Its name is there, so what reads it says nothing more.
+                let part = self.err_expr(qspan);
+                self.bind_part(sub, part, side, span, out, "a struct's pattern");
+                continue;
+            }
             let def = &self.p.structs[sid as usize];
             let Some(&(_, fty, _)) = def.fields.iter().find(|(n, _, _)| *n == field.text) else {
                 let near =
@@ -9991,6 +10076,9 @@ impl<'a> Checker<'a> {
                         }
                     },
                     Ty::Struct(sid, _) | Ty::Entity(sid) => {
+                        if !self.open_field(sid, field) {
+                            return;
+                        }
                         let def = &self.p.structs[sid as usize];
                         match def.fields.iter().find(|(n, _, _)| *n == field.text) {
                             Some(_) if def.value => {
@@ -13547,6 +13635,11 @@ impl<'a> Checker<'a> {
                         self.expr(a.value, None);
                         continue;
                     };
+                    if !self.open_field(sid, name) {
+                        self.expr(a.value, None);
+                        meant.push(name.text.clone());
+                        continue;
+                    }
                     let Some(i) = def.fields.iter().position(|(f, _, _)| *f == name.text) else {
                         let near = Self::nearest(
                             &name.text,
@@ -14227,6 +14320,9 @@ impl<'a> Checker<'a> {
                 }
             },
             Ty::Struct(s, _) | Ty::Entity(s) => {
+                if !self.open_field(s, field) {
+                    return self.err_expr(span);
+                }
                 let def = &self.p.structs[s as usize];
                 match def.fields.iter().find(|(n, _, _)| *n == field.text) {
                     Some(&(_, ty, _)) => {
@@ -17027,6 +17123,12 @@ impl<'a> Checker<'a> {
             return self.fn_call(fid, Some(o), name.span, args, None, span);
         }
         if let Some(&(_, fty, _)) = def.fields.iter().find(|(n, _, _)| *n == name.text) {
+            if !self.open_field(sid, name) {
+                for a in args {
+                    self.expr(a.value, None);
+                }
+                return self.err_expr(span);
+            }
             let fty = self.of_args(oty, fty);
             if let Ty::Fn(params, ret) = self.p.types.get(fty).clone() {
                 let fe = self
@@ -19688,6 +19790,11 @@ impl<'a> Checker<'a> {
                 self.error(at, format!("name the field: `{}(field: value)`", def.name));
                 continue;
             };
+            if !self.open_field(s, name) {
+                self.expr(a.value, None);
+                meant.push(name.text.clone());
+                continue;
+            }
             let Some((_, ty, _)) = def.fields.iter().find(|(n, _, _)| *n == name.text) else {
                 let near = Self::nearest(&name.text, def.fields.iter().map(|(n, _, _)| n.as_str()));
                 let mut d = Diagnostic::new(
@@ -19802,7 +19909,20 @@ impl<'a> Checker<'a> {
             })
             .map(|(n, _, _)| n.as_str())
             .collect();
-        if !missing.is_empty() {
+        // What no other file can give.
+        let own = missing
+            .iter()
+            .find_map(|m| def.private.iter().find(|(p, _)| p == m));
+        if let Some(&(ref field, at)) = own
+            && let (home, here) = (self.module_of(at), self.module_of(span))
+            && !crate::source::together(&self.parts[home].name, &self.parts[here].name)
+        {
+            let msg = format!(
+                "`{}` is made in `{}` alone: its `{field}` is private and has no default",
+                def.name, self.parts[home].name
+            );
+            self.error(span, msg);
+        } else if !missing.is_empty() {
             self.error(
                 span,
                 format!(
@@ -21904,14 +22024,25 @@ impl<'a> Checker<'a> {
     /// declarations and blocks run on each client; a plain `fn` runs on the
     /// side that calls it.
     fn sides(&mut self) {
+        // What a client runs, without what stands under `if at.server`.
+        let less = crate::on_client::left_out(&self.p);
         let p = &self.p;
+        let on_client = less.as_ref().unwrap_or(p);
+        let marked = crate::on_client::Known::marked(on_client);
         let mut client_fns = vec![false; p.fns.len()];
         let mut client_locals = vec![false; p.locals.len()];
         let mut errors = Vec::new();
         let mut mine_reads: Vec<(StructId, String, Span)> = Vec::new();
+        // Where a client reads what the server has, and where that is told
+        // with the `if at.server` it goes under.
+        let mut knows: Vec<(Span, Span)> = Vec::new();
         // Each plain function, once per side that reaches it.
         let mut seen: Vec<[bool; 2]> = vec![[false, false]; p.fns.len()];
-        let mut work: Vec<(Side, &Block)> = Vec::new();
+        // The blocks to look at, each with the function it is of.
+        let mut work: Vec<(Side, Option<FnId>, &Block)> = Vec::new();
+        // The name by which a client first reached each function, and the
+        // function that name is in.
+        let mut reached: HashMap<FnId, (TExprId, Option<FnId>)> = HashMap::new();
         // A given framework file's `client` block, such as the one that hears
         // joins for `Players.playing()`, runs where a client's code asks the
         // file for something.
@@ -21922,19 +22053,19 @@ impl<'a> Checker<'a> {
                 .then_some(m)
         };
         let mut idle: Vec<(usize, Span, &Block)> = Vec::new();
-        for s in &p.body.stmts {
+        for s in &on_client.body.stmts {
             match s {
                 TStmt::Client { body, span } => match given(*span) {
                     Some(m) => idle.push((m, *span, body)),
-                    None => work.push((Side::Client, body)),
+                    None => work.push((Side::Client, None, body)),
                 },
                 TStmt::Fn { f, .. } => {
-                    let func = &p.fns[*f as usize];
-                    if func.side != Side::Both {
-                        if func.side == Side::Client {
-                            client_fns[*f as usize] = true;
-                        }
-                        work.push((func.side, &func.body));
+                    let side = p.fns[*f as usize].side;
+                    if side == Side::Client {
+                        client_fns[*f as usize] = true;
+                        work.push((side, Some(*f), &on_client.fns[*f as usize].body));
+                    } else if side == Side::Server {
+                        work.push((side, Some(*f), &p.fns[*f as usize].body));
                     }
                 }
                 TStmt::Let { local, .. } if p.locals[*local as usize].side == Side::Client => {
@@ -21975,16 +22106,26 @@ impl<'a> Checker<'a> {
                 _ => tops.push((Side::Server, s)),
             }
         }
-        let mut exprs: Vec<(Side, TExprId)> = Vec::new();
+        let runs = |side: Side| if side == Side::Client { on_client } else { p };
+        let mut exprs: Vec<(Side, Option<FnId>, TExprId)> = Vec::new();
         for (side, s) in tops {
-            p.each_expr_in_stmt(s, &mut |e| exprs.push((side, e)));
+            runs(side).each_expr_in_stmt(s, &mut |e| exprs.push((side, None, e)));
         }
         loop {
-            for (side, b) in work.drain(..) {
-                p.each_expr_in_block(b, &mut |e| exprs.push((side, e)));
+            for (side, f, b) in work.drain(..) {
+                runs(side).walk_block(b, &mut |at| {
+                    match at {
+                        At::Expr(e) => exprs.push((side, f, e)),
+                        At::Stmt(s) if side == Side::Client => {
+                            errors.extend(marked.as_ref().and_then(|m| m.set_there(s)));
+                        }
+                        At::Stmt(_) => {}
+                    }
+                    true
+                });
             }
             for value in read.drain(..) {
-                p.each_expr(value, &mut |e| exprs.push((Side::Client, e)));
+                on_client.each_expr(value, &mut |e| exprs.push((Side::Client, None, e)));
             }
             if exprs.is_empty() {
                 let asked = |m: usize| {
@@ -21993,7 +22134,7 @@ impl<'a> Checker<'a> {
                 idle.retain(|&(m, _, body)| {
                     let runs = asked(m);
                     if runs {
-                        work.push((Side::Client, body));
+                        work.push((Side::Client, None, body));
                     }
                     !runs
                 });
@@ -22004,13 +22145,26 @@ impl<'a> Checker<'a> {
             }
             let callees: std::collections::HashSet<TExprId> = exprs
                 .iter()
-                .filter_map(|&(_, e)| match &p.expr(e).kind {
+                .filter_map(|&(side, _, e)| match &runs(side).expr(e).kind {
                     TExprKind::Call(f, _) => Some(*f),
                     _ => None,
                 })
                 .collect();
-            for (side, e) in exprs.drain(..) {
-                let x = p.expr(e);
+            for (side, within, e) in exprs.drain(..) {
+                let x = runs(side).expr(e);
+                // A name of the server's that a client reaches from a function
+                // that knows where it runs: the mistake is there.
+                let mut told = |d: Diagnostic| {
+                    let better = marked
+                        .as_ref()
+                        .filter(|_| side == Side::Client)
+                        .and_then(|m| m.told(&reached, within, &d));
+                    let Some(better) = better else {
+                        return d;
+                    };
+                    knows.push((d.span, better.span));
+                    better
+                };
                 let here = if side == Side::Client {
                     "the client"
                 } else {
@@ -22024,7 +22178,7 @@ impl<'a> Checker<'a> {
                 if let Some(sid) = entity
                     && p.structs[sid as usize].entity != Some(side)
                 {
-                    errors.push(entity_side(p, sid, x.span, here));
+                    errors.push(told(entity_side(p, sid, x.span, here)));
                     continue;
                 }
                 if let Some(d) = input_side(p, &x.kind, side, x.span, here) {
@@ -22064,7 +22218,7 @@ impl<'a> Checker<'a> {
                                     ),
                                 });
                             }
-                            errors.push(wrong);
+                            errors.push(told(wrong));
                         } else if side == Side::Client
                             && !std::mem::replace(&mut client_locals[*l as usize], true)
                             && let Some(&value) = shared.get(l)
@@ -22089,13 +22243,13 @@ impl<'a> Checker<'a> {
                                     } else {
                                         ("client", "the server")
                                     };
-                                    errors.push(
+                                    errors.push(told(
                                         Diagnostic::new(
                                             x.span,
                                             format!("`{name}` is a {word} remote, which {caller} calls; this runs on {here}"),
                                         )
                                         .help("move the shared lines into a plain `fn`, and call that"),
-                                    );
+                                    ));
                                 }
                             }
                             Remote::No => {
@@ -22105,8 +22259,13 @@ impl<'a> Checker<'a> {
                                         seen[*f as usize][i] = true;
                                         if side == Side::Client {
                                             client_fns[*f as usize] = true;
+                                            reached.insert(*f, (e, within));
                                         }
-                                        work.push((side, &func.body));
+                                        work.push((
+                                            side,
+                                            Some(*f),
+                                            &runs(side).fns[*f as usize].body,
+                                        ));
                                     }
                                 } else if func.side != side && self.shown_lines.contains(&e) {
                                     errors.push(
@@ -22117,23 +22276,23 @@ impl<'a> Checker<'a> {
                                         .help("send it to a player, `tell(player, line)`, or keep it in a synced var a client shows; or write `line.text(language_of(player))`"),
                                     );
                                 } else if func.side != side {
-                                    errors.push(Diagnostic::new(
+                                    errors.push(told(Diagnostic::new(
                                         x.span,
                                         format!(
                                             "`{name}` runs on {}, and this runs on {here}",
                                             func.side.name()
                                         ),
-                                    ));
+                                    )));
                                 }
                             }
                         }
                     }
                     TExprKind::FireAll(f, _) if side != Side::Server => {
                         let name = &p.fns[*f as usize].name;
-                        errors.push(Diagnostic::new(
+                        errors.push(told(Diagnostic::new(
                             x.span,
                             format!("`{name}.all` is the server's call to every client; this runs on {here}"),
-                        ));
+                        )));
                     }
                     TExprKind::SetAttr(_, sid, _, _)
                     | TExprKind::TagAdd(sid, ..)
@@ -22141,13 +22300,13 @@ impl<'a> Checker<'a> {
                         if side == Side::Client =>
                     {
                         let name = &p.structs[*sid as usize].name;
-                        errors.push(
+                        errors.push(told(
                             Diagnostic::new(
                                 x.span,
                                 format!("a client's change to a `{name}`'s tag or fields stays on that client: the server and the other players never see it"),
                             )
                             .help("change it on the server, from a server remote"),
-                        );
+                        ));
                     }
                     TExprKind::SavedMine(sid) if side == Side::Server => {
                         let name = &p.structs[*sid as usize].name;
@@ -22165,13 +22324,13 @@ impl<'a> Checker<'a> {
                         if side != Side::Server =>
                     {
                         let name = &p.structs[*sid as usize].name;
-                        errors.push(
+                        errors.push(told(
                             Diagnostic::new(
                                 x.span,
                                 format!("each player's `{name}` is the server's, and this runs on {here}"),
                             )
                             .help("send a client what it shows, with a client remote or a `synced var`"),
-                        );
+                        ));
                     }
                     TExprKind::SavedOf(sid, _)
                     | TExprKind::SavedTrade(sid, ..)
@@ -22182,23 +22341,30 @@ impl<'a> Checker<'a> {
                         if side != Side::Server =>
                     {
                         let name = &p.structs[*sid as usize].name;
-                        errors.push(
+                        errors.push(told(
                             Diagnostic::new(
                                 x.span,
                                 format!("`{name}` is saved on the server, and this runs on {here}"),
                             )
                             .help(format!("a client reads its own player's as `{name}.mine`")),
-                        );
+                        ));
                     }
                     TExprKind::SavedAsk(f, ..) if side != Side::Server => {
                         let name = &p.fns[*f as usize].name;
-                        errors.push(
+                        errors.push(told(
                             Diagnostic::new(
                                 x.span,
                                 format!("`{name}` changes a save, which a server asks for, and this runs on {here}"),
                             )
                             .help("a client asks its own server in a `server remote fn`, which looks whether the player may, and calls this"),
-                        );
+                        ));
+                    }
+                    // `Step(server: true)` on a client would run nothing of
+                    // what it says it runs.
+                    TExprKind::NewStruct(sid, fields) if side == Side::Client => {
+                        if let Some(m) = &marked {
+                            errors.extend(m.made_there(*sid, fields));
+                        }
                     }
                     // What a client reads of its player struct is what the
                     // server sends it.
@@ -22215,6 +22381,7 @@ impl<'a> Checker<'a> {
         }
         let idle: Vec<Span> = idle.into_iter().map(|(_, span, _)| span).collect();
         self.diags.extend(errors);
+        self.told_once = knows;
         self.mine_fields(mine_reads);
         // A given framework file's plain function that nothing on the server
         // reaches is left out there: `players.rivet`'s lives, where only

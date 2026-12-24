@@ -775,7 +775,10 @@ fn write_with(
         set_from_inside: crate::effects::set_from_inside(program),
         functions: Vec::new(),
         native,
-        bounds: crate::ranges::int_fields(program),
+        bounds: match &program.bounds {
+            Some(whole) => whole.clone(),
+            None => crate::ranges::int_fields(program),
+        },
         unsent: HashMap::new(),
         sends: false,
         fuses: HashMap::new(),
@@ -10186,11 +10189,22 @@ impl Writer<'_> {
     }
 
     /// `try` before a Roblox call: the call in `pcall`, its value into
-    /// `name` (declared by `lhs`), and back with `Err(message)` when Roblox
-    /// stops it.
+    /// `name` (declared by `lhs`), its values in a tuple's table, and back
+    /// with `Err(message)` when Roblox stops it.
     fn try_call(&mut self, c: TExprId, lhs: &str, name: &str) {
         let call = self.pcall_of(c);
         let ok = self.temp();
+        if let Ty::Tuple(ts) = self.p.types.get(self.p.expr(c).ty) {
+            let count = ts.len();
+            let parts: Vec<String> = (0..count).map(|_| self.temp()).collect();
+            self.line(&format!("local {ok}, {} = pcall({call})", parts.join(", ")));
+            self.give_back_if(
+                &format!("not {ok}"),
+                &format!("{{rivet_err, tostring({})}}", parts[0]),
+            );
+            self.line(&format!("{lhs} = {{{}}}", parts.join(", ")));
+            return;
+        }
         let names = if lhs.starts_with("local ") {
             format!("local {ok}, {name}")
         } else {

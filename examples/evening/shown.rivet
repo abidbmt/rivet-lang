@@ -1,22 +1,25 @@
 use arena.{heard, screen}
 use body.{limbs_met}
 use clips.{IDLE, RAISE, RELOAD, RELOAD_EMPTY}
+use country.{startle}
 use field.{Stuff}
 use harm.{Hit}
 use measure.{answered, struck}
+use noises.{hear_bodies}
 use numbers.{METRE, numbers}
 use others.{gun_of, stance_of}
 use rivet.bullet.{Round, flies, shot}
 use rivet.daylight.{flash_far}
 use rivet.effect.{Moments}
 use rivet.hands.{Carbine, Clips, Hand, by_feel, flash, load_of, take_up}
+use rivet.rifle.{at_scope}
 use rivet.sky.{sky}
-use rivet.sound.{Recording, play, play_shot}
-use soldier.{Soldier, fallen}
-use sounds.{ON_GRASS, ON_STONE, ON_WOOD, SOUNDS}
+use rivet.sound.{play, play_shot}
+use soldier.{Soldier}
+use sounds.{CASE, SELECT, SOUNDS, THEIRS, WHINE}
 use told.{say}
 use valley.{my_field}
-use view.{gun, shown}
+use view.{gun, held, shown}
 
 -- What a player sees and hears of the guns: the carbine in their own hands, the flash, what a bullet
 -- strikes. Nothing here decides anything.
@@ -38,6 +41,7 @@ pub client fn draw_gun() {
     }
 
     hand.hold_up(shown.arms, gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at)
+    hand.look_through(rifle.scope, at_scope(held, rifle.scope), numbers.man.gun)
 
     if hand.sounds(shown.arms) {
         after(0.4) {
@@ -56,14 +60,22 @@ client var flying: [Flying] = []
 -- What each bullet did, by where it left its gun: no two leave from the same spot to the last digit.
 client let moments: Moments[Vector3] = Moments()
 
+-- Of the bullets that hit something hard, those that glance off it.
+client let GLANCES = 0.2
+
 client fn strike(stuff: Stuff, at: Vector3, side: Vector3) {
     let kind = match stuff {
         Steel => "steel"
         Wood => "wood"
-        _ => "stone"
+        Stone => "stone"
+        _ => "earth"
     }
 
     hand?.strikes(kind, at, side)
+
+    if (kind == "stone" or kind == "steel") and math.random() < GLANCES {
+        play(WHINE, at)
+    }
 }
 
 client fn strike_man(round: Round, man: Soldier, at: Vector3) {
@@ -71,53 +83,6 @@ client fn strike_man(round: Round, man: Soldier, at: Vector3) {
 
     if round.of == screen.own()?.id {
         struck.push(Hit(of: round.of, number: round.number, who: man.id))
-    }
-}
-
--- The steps each soldier has gone, as this screen shows them.
-client let paces: [int: int] = [:]
-
-client fn ground_under(feet: Vector3) -> Recording {
-    let up = Vector3.yAxis * (0.1 * METRE)
-
-    match my_field.struck(feet + up, feet - up)?.stuff ?? .Ground {
-        Stone | Steel => ON_STONE
-        Wood => ON_WOOD
-        _ => ON_GRASS
-    }
-}
-
--- A foot that comes down is heard: a run over the yard, a crouched step hardly over a room.
-client fn hear_steps() {
-    let me = screen.own()
-
-    for man in screen.things() {
-        let mine = man.id == me?.id
-        let near = if mine { shown } else { stance_of(man).near }
-        let body = near.body
-        let gone = math.floor(body.stride * 2)
-
-        if gone == (paces[man.id] ?? gone) or fallen(near) {
-            paces[man.id] = gone
-            continue
-        }
-
-        paces[man.id] = gone
-        let speed = body.velocity.Magnitude / METRE
-        let loud = math.clamp(speed / numbers.man.walking.run_speed, 0.1, 1) * if body.crouch > 0.5 { 0.4 } else { 1 }
-
-        if mine {
-            play(ground_under(body.at), loud: 0.08 * loud)
-            continue
-        }
-
-        play(ground_under(man.near.body.at), man.near.body.at, loud: loud, by: man.id)
-    }
-
-    for (id, _) in paces {
-        if screen.at.thing(id) == nil {
-            paces.remove(id)
-        }
     }
 }
 
@@ -149,17 +114,26 @@ pub client fn draw_shots(dt: number) {
         true
     })
 
-    hear_steps()
+    hear_bodies()
 }
 
 -- How far a bullet's crack is followed, in metres.
 client let HEARD = 600
 
 client fn hear_shot(of: int, number: int, from: Vector3, way: Vector3) {
+    startle()
+
     if let hand = hand {
         if of == screen.own()?.id {
             hand.fires(number)
             answered()
+
+            -- The case lands to the right, half a second later.
+            let lands = shown.body.at + gun.RightVector * METRE
+
+            after(0.5) {
+                play(CASE, lands)
+            }
         } else {
             if let gun = gun_of(of) {
                 let _ = flash(gun * CFrame(0, 0, -0.6 * METRE), |from, to| my_field.sees(from, to), night: sky.air().sun < 0)
@@ -168,7 +142,8 @@ client fn hear_shot(of: int, number: int, from: Vector3, way: Vector3) {
             }
 
             let end = my_field.struck(from, from + way * (HEARD * METRE))
-            play_shot(SOUNDS.shot, from, way, flies: (end?.share ?? 1) * HEARD, by: of)
+            let ours = screen.at.thing(of)?.near.side == .South
+            play_shot(if ours { SOUNDS.shot } else { THEIRS }, from, way, flies: (end?.share ?? 1) * HEARD, by: of)
         }
     }
 
@@ -186,7 +161,7 @@ client {
                 answered()
                 play(SOUNDS.cloth, loud: 2)
             }
-            Switch(of) if of == me => play(SOUNDS.dry, loud: 0.6)
+            Switch(of) if of == me => play(SELECT)
             _ => {}
         }
     })

@@ -141,7 +141,7 @@ pub fn leave_squad(player: Player) {
     let squad = squad_of(player) ?? return
     soldier.squad = 0
 
-    if soldier.role == .Leader or soldier.role != .Rifleman and not role_free(roles_in(squad, player), soldier.role) {
+    if soldier.role == .Leader or (soldier.role != .Rifleman and not role_free(roles_in(squad, player), soldier.role)) {
         soldier.role = .Rifleman
     }
 

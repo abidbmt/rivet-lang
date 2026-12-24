@@ -168,10 +168,6 @@ pub struct RivetStore {
     -- In a Studio without access to data stores: the keys, for this playtest alone.
     alone: [string: any]? = nil
 
-    fn store(self) -> DataStore {
-        DataStoreService.GetDataStore(self.name, if RunService.IsStudio() { "studio" } else { "global" })!
-    }
-
     -- Writes what `work` makes of a key, unless it gives `nil`, and gives what went wrong, or "".
     fn update(self, key: string, work: fn(any) -> any) -> string {
         if let keys = self.alone {
@@ -184,15 +180,7 @@ pub struct RivetStore {
             return ""
         }
 
-        match catch await self.store().UpdateAsync(key, |old, _info| {
-            let made = work(old)
-
-            if made == nil {
-                return nil
-            }
-
-            (made, [], [:])
-        }) {
+        match await self.ask_update(key, work) {
             Ok(_) => ""
             Err(message) => {
                 if not self.no_access(message) {
@@ -209,8 +197,8 @@ pub struct RivetStore {
             return Ok(copied(keys[key]))
         }
 
-        match catch await self.store().GetAsync(key, DataStoreGetOptions(UseCache: false)) {
-            Ok((old, _)) => Ok(old)
+        match await self.ask_get(key) {
+            Ok(old) => Ok(old)
             Err(message) => {
                 if not self.no_access(message) {
                     return Err(message)
@@ -221,10 +209,43 @@ pub struct RivetStore {
         }
     }
 
+    -- In a place that isn't published, `GetDataStore` itself is what stops.
+    fn store(self) -> Result[DataStore, string] {
+        let store = try DataStoreService.GetDataStore(self.name, if RunService.IsStudio() { "studio" } else { "global" })
+        Ok(store!)
+    }
+
+    fn ask_update(self, key: string, work: fn(any) -> any) -> Result[any, string] {
+        let store = try self.store()
+
+        let (new, _) = try await store.UpdateAsync(key, |old, _info| {
+            let made = work(old)
+
+            if made == nil {
+                return nil
+            }
+
+            (made, [], [:])
+        })
+
+        Ok(new)
+    }
+
+    fn ask_get(self, key: string) -> Result[any, string] {
+        let store = try self.store()
+        let (old, _) = try await store.GetAsync(key, DataStoreGetOptions(UseCache: false))
+        Ok(old)
+    }
+
+    -- Whether what is kept outlives this server, so that its end has something to wait for.
+    fn lasts(self) -> bool {
+        self.alone == nil
+    }
+
     -- How many requests Roblox takes from this server now, before it lets them wait in a queue. Changing a key
     -- takes one of each.
     fn room(self) -> number {
-        if self.alone != nil {
+        if not self.lasts() {
             return math.huge
         }
 
@@ -241,7 +262,12 @@ pub struct RivetStore {
         if self.alone == nil {
             let keys: [string: any] = [:]
             self.alone = keys
-            warn("Studio has no access to data stores (File, Experience Settings, Security), so {self.called} starts fresh and is not kept")
+
+            if string.find(message, "publish") != nil {
+                warn("This place is not published, so it has no data stores: {self.called} starts fresh and is not kept")
+            } else {
+                warn("Studio has no access to data stores (File, Experience Settings, Security), so {self.called} starts fresh and is not kept")
+            }
         }
 
         true

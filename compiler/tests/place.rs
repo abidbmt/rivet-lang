@@ -3,6 +3,7 @@
 //! `rivet place` makes. `tests/sync.rs` runs `rivet dev` end to end.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rivet::place::{Content, Dom, Instance, Value, lz4, zstd};
 
@@ -281,54 +282,64 @@ fn the_sync_holds_what_the_place_holds() {
         .collect();
     names.sort();
     assert!(names.len() >= 11);
-    for game in names {
-        let tmp = std::env::temp_dir().join(format!(
-            "rivet-place-{}-{}",
-            std::process::id(),
-            game.file_name().unwrap().to_string_lossy()
-        ));
-        let _ = std::fs::remove_dir_all(&tmp);
-        copy(&game, &tmp);
-        let out = rivet::project::place(&tmp, rivet::optimize::Level::O1, None, false)
-            .unwrap_or_else(|e| panic!("{}: {e}", game.display()));
-        let place = Dom::read(&std::fs::read(&out.place).unwrap()).unwrap();
-        let built = rivet::project::build(&tmp, rivet::optimize::Level::O1).unwrap();
-        let sync = Dom::read(&rivet::sync::model(&built.layout).unwrap().bytes).unwrap();
-        let sss = place.child_of_class(None, "ServerScriptService").unwrap();
-        let server = place.child(Some(sss), "Rivet").unwrap();
-        let sent = sync.child(sync.child(None, "1"), "Rivet").unwrap();
-        assert_eq!(folder_of(&sync, sent), folder_of(&place, server));
-        let named = rivet::project::attributes(&[(
-            rivet::project::GAME_ATTRIBUTE,
-            built.layout.name.as_str(),
-        )]);
-        for (dom, folder) in [(&place, server), (&sync, sent)] {
-            assert_eq!(
-                dom.instances[folder].get("AttributesSerialize"),
-                Some(&Value::String(named.clone()))
-            );
+    // On every core.
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|s| {
+        for _ in 0..std::thread::available_parallelism().map_or(1, |n| n.get()) {
+            s.spawn(|| {
+                while let Some(game) = names.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    sync_and_place_agree(game);
+                }
+            });
         }
-        let client = place
-            .child_of_class(None, "StarterPlayer")
-            .and_then(|p| place.child_of_class(Some(p), "StarterPlayerScripts"))
-            .and_then(|s| place.child(Some(s), "Rivet"));
-        let sent_client = sync
-            .child(None, "2")
-            .and_then(|w| sync.child(Some(w), "Rivet"));
-        match (client, sent_client) {
-            (Some(c), Some(s)) => assert_eq!(folder_of(&sync, s), folder_of(&place, c)),
-            (None, None) => {}
-            _ => panic!(
-                "{}: the place and the sync differ on the client",
-                game.display()
-            ),
-        }
-        // The model is the server's folder alone.
-        let model = Dom::read(&std::fs::read(&out.model).unwrap()).unwrap();
-        assert_eq!(model.roots.len(), 1);
-        assert_eq!(folder_of(&model, model.roots[0]), folder_of(&place, server));
-        let _ = std::fs::remove_dir_all(&tmp);
+    });
+}
+
+fn sync_and_place_agree(game: &Path) {
+    let tmp = std::env::temp_dir().join(format!(
+        "rivet-place-{}-{}",
+        std::process::id(),
+        game.file_name().unwrap().to_string_lossy()
+    ));
+    let _ = std::fs::remove_dir_all(&tmp);
+    copy(game, &tmp);
+    let out = rivet::project::place(&tmp, rivet::optimize::Level::O1, None, false)
+        .unwrap_or_else(|e| panic!("{}: {e}", game.display()));
+    let place = Dom::read(&std::fs::read(&out.place).unwrap()).unwrap();
+    let built = rivet::project::build(&tmp, rivet::optimize::Level::O1).unwrap();
+    let sync = Dom::read(&rivet::sync::model(&built.layout).unwrap().bytes).unwrap();
+    let sss = place.child_of_class(None, "ServerScriptService").unwrap();
+    let server = place.child(Some(sss), "Rivet").unwrap();
+    let sent = sync.child(sync.child(None, "1"), "Rivet").unwrap();
+    assert_eq!(folder_of(&sync, sent), folder_of(&place, server));
+    let named =
+        rivet::project::attributes(&[(rivet::project::GAME_ATTRIBUTE, built.layout.name.as_str())]);
+    for (dom, folder) in [(&place, server), (&sync, sent)] {
+        assert_eq!(
+            dom.instances[folder].get("AttributesSerialize"),
+            Some(&Value::String(named.clone()))
+        );
     }
+    let client = place
+        .child_of_class(None, "StarterPlayer")
+        .and_then(|p| place.child_of_class(Some(p), "StarterPlayerScripts"))
+        .and_then(|s| place.child(Some(s), "Rivet"));
+    let sent_client = sync
+        .child(None, "2")
+        .and_then(|w| sync.child(Some(w), "Rivet"));
+    match (client, sent_client) {
+        (Some(c), Some(s)) => assert_eq!(folder_of(&sync, s), folder_of(&place, c)),
+        (None, None) => {}
+        _ => panic!(
+            "{}: the place and the sync differ on the client",
+            game.display()
+        ),
+    }
+    // The model is the server's folder alone.
+    let model = Dom::read(&std::fs::read(&out.model).unwrap()).unwrap();
+    assert_eq!(model.roots.len(), 1);
+    assert_eq!(folder_of(&model, model.roots[0]), folder_of(&place, server));
+    let _ = std::fs::remove_dir_all(&tmp);
 }
 
 /// A template keeps everything it holds, its authority mode too unless the

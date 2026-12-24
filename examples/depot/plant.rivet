@@ -71,6 +71,7 @@ pub fn sites_of(side: Side, across: int) -> [Site] {
 fn links() -> [Link] {
     let all = LINKS.copy()
 
+    -- The southern line's sites come after the northern line's in the list.
     for link in LINKS {
         all.push(Link(from: link.from + IN_LINE, to: link.to + IN_LINE))
     }

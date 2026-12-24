@@ -1718,7 +1718,7 @@ pub struct Scene[N, O, K, H, E] {
         let own = id == view.me
         let tick = if own { view.tick } else { view.shown }
 
-        if tick < reel.from or reel.gone >= 0 and tick >= reel.gone {
+        if tick < reel.from or (reel.gone >= 0 and tick >= reel.gone) {
             return nil
         }
 

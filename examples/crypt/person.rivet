@@ -221,7 +221,7 @@ client fn think(person: Person) {
     }
 
     -- With nobody in view they go on, or look round.
-    if target == nil or person.goal != nil and least > 12 * METRE {
+    if target == nil or (person.goal != nil and least > 12 * METRE) {
         if let goal = person.goal {
             let way = goal - me.near.at
 

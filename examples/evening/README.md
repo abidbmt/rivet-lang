@@ -42,7 +42,7 @@ Whoever is within 60 metres hears a player's own voice from that character's mou
 
 Two and a half men of theirs for each seat of ours hold the five places. They give one up when four in ten are left of them, or when they are three to one, and six to ten minutes later fourteen come for it again. A truck brings them nine more every nine minutes, until all have come.
 
-- **Far away they are numbers.** A group is a count that moves on the map, and becomes men 495 metres from the nearest of ours. The haze ends sight at 450.
+- **Far away they are numbers.** A group is a count that moves on the map, and becomes men 495 metres from the nearest of ours. Nobody is told of who stands past 450.
 - **Both sides fight alike.** Once a second each looks for whom he can see, a squad tells its men where, and everybody goes behind the nearest thing that stops a bullet and still lets him fire. One half goes 32 metres on while the other half fires.
 - **Fire keeps heads down.** Whoever hears bullets pass stays down as long as they do. So numbers count for more than aim: programs miss 99 of 100 shots at 100 metres.
 - **The officer's program** sends three squads for the next place once it has held the last for four minutes and they are full, and leaves one to hold.
@@ -61,7 +61,7 @@ An evening can also be played in fast time ([fast.rivet](fast.rivet)): the same 
 
 The clock on the wall says 19:00 when it begins and 20:30 when it ends. The sun is down by twenty to eight, and at the end it is night: one sees 450 metres at first and some 80 at last, players and programs alike. An enemy the dark hides isn't told to a player's machine, but his shot is heard and its flash seen. It ends sooner when all five places are ours, or when the camp is lost. Everybody hears of the last five minutes, and then sees how it went, how many died, and each person they were.
 
-- **A leader calls out** what he does and what he sees, and only his own squad hears it, within 60 metres.
+- **A leader calls out** what he does and what he sees, and only his own squad hears it, within 60 metres. One of Roblox's voices says it from his mouth, and every other sound gives way until it is said.
 - **Pouches fill** at the camp, behind the truck and at every place that is held, a magazine every three seconds, while there is nobody to shoot at.
 - **The first words** say who one is and what comes next, with the seconds until the squad leaves. They stay until the picture is smooth, the squad has left and the player has walked.
 - **In the camp** a shot at one of ours does no harm, and whoever fired it is told so. Out in the valley it does.
@@ -122,4 +122,4 @@ A soldier who walks, holds a rifle and fires is the library's, the same as the f
 
 ## Whose work is in it
 
-The carbine, the hands, their clips and the sounds are the farm's: see [its list](../farm/README.md#whose-work-is-in-it). The truck's engine is the [road's](../road/README.md), worked out by a program.
+The carbine, the hands and their clips are the farm's: see [its list](../farm/README.md#whose-work-is-in-it). The sounds are the farm's recordings, set louder from far off, since the evening fights at 200 metres ([sounds.rivet](sounds.rivet)); their makers are in [credits.toml](credits.toml). The truck's engine is the [road's](../road/README.md), worked out by a program.

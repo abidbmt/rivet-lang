@@ -59,6 +59,8 @@ pub struct Ways {
         self.spots[from].next.find(|way| way.to == to)?.climb == true
     }
 
+    -- For each spot, the next one on the way to the goal. The search starts at the goal and goes outwards, so whoever walks
+    -- there comes the other way, from `before` to `here`.
     fn route_to(self, goal: int) -> [int] {
         let next = self.spots.map(|_| 0)
         let far = self.spots.map(|_| math.huge)
@@ -71,14 +73,15 @@ pub struct Ways {
             let here = open[i]
             i += 1
 
-            -- A climb leads both ways, so the way back is as good.
             for way in self.spots[here].next {
+                let before = way.to
                 let long = far[here] + way.far
+                let too_steep = way.climb and not self.climbs(before, here)
 
-                if long < far[way.to] - 0.01 and (not way.climb or self.climbs(way.to, here)) {
-                    far[way.to] = long
-                    next[way.to] = here
-                    open.push(way.to)
+                if long < far[before] - 0.01 and not too_steep {
+                    far[before] = long
+                    next[before] = here
+                    open.push(before)
                 }
             }
         }

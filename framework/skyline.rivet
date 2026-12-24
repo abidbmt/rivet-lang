@@ -229,7 +229,7 @@ pub struct Skyline {
                 let share = glance.share(eye, to)
 
                 if share > 0 and share < 1 {
-                    if not glance.wood and self.depth(eye, to, share) > 0 or self.hides(eye, to, share - part, share + part) != 0 {
+                    if (not glance.wood and self.depth(eye, to, share) > 0) or self.hides(eye, to, share - part, share + part) != 0 {
                         continue
                     }
                 }

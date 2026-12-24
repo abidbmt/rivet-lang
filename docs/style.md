@@ -349,9 +349,155 @@ fn chore_color(chore: Chore) -> Color3 {
 }
 ```
 
+## Lines that are read once
+
+Strangers changed our games and wrote down each line they had to read again. Nearly always it was one of these six.
+
+**Brackets where `and` meets `or`.** `and` goes first, but nobody should have to remember it. More than two conditions in one line are better as names, one for each case, and the line that decides says which.
+
+```rivet
+struct Sentry {
+    asleep: bool = false
+    hurt: bool = false
+    calls: int = 0
+}
+
+fn leaves_post(sentry: Sentry, night: bool) -> bool {
+    let relieved = night and sentry.calls == 0
+    let beaten = sentry.hurt and sentry.calls > 2
+    relieved or beaten
+}
+
+fn hears(sentry: Sentry, far: number) -> bool {
+    far < 5 or (far < 40 and not sentry.asleep)
+}
+```
+
+```rivet,avoid
+fn leaves_post(sentry: Sentry, night: bool) -> bool {
+    night and sentry.calls == 0 or sentry.hurt and sentry.calls > 2
+}
+```
+
+**One name, one thing.** Not a field and a function beside it, not a function and its answer, and not a word that means something else two files on. Name the field by what it says and the function by what it answers.
+
+```rivet
+struct Lantern {
+    oil: number = 1
+    kept_dark: bool = false
+}
+
+fn light_of(lantern: Lantern) -> number {
+    if lantern.kept_dark { 0 } else { lantern.oil }
+}
+
+let shine = light_of(Lantern(oil: 0.5))
+print("{shine * 100}% bright")
+```
+
+```rivet,avoid
+struct Lantern {
+    light: number = 1
+    dark: bool = false
+}
+
+fn light(lantern: Lantern) -> number {
+    if lantern.dark { 0 } else { lantern.light }
+}
+
+let light = light(Lantern(light: 0.5))
+```
+
+**A name says what it is in the game,** never how the code comes to it. A distance isn't called after the dusk that shortens it, and a label with nothing on it isn't told to say `.Works`.
+
+```rivet
+let SEEN_BY_DAY = 300   -- studs
+
+fn in_sight(far: number, daylight: number) -> bool {
+    let sight = SEEN_BY_DAY * daylight
+    far < sight
+}
+```
+
+```rivet,avoid
+fn in_sight(far: number, light: number) -> bool {
+    let dusk = SEEN_BY_DAY * light
+    far < dusk
+}
+```
+
+**A list's question that does something is a function with a name.** The name says what a yes means, and a `return` in it can only leave that function.
+
+```rivet
+struct Ember {
+    heat: number = 1
+    height: number = 10
+}
+
+-- Cools it by a step. Whether it still glows.
+fn still_glows(ember: Ember) -> bool {
+    if ember.height <= 0 {
+        return false
+    }
+
+    ember.height -= 1
+    ember.heat -= 0.1
+    ember.heat > 0
+}
+
+let embers = [Ember(), Ember(height: 0)]
+embers.retain(|ember| still_glows(ember))
+```
+
+```rivet,avoid
+embers.retain(|ember| {
+    if ember.height <= 0 {
+        return false
+    }
+
+    ember.height -= 1
+    ember.heat -= 0.1
+    ember.heat > 0
+})
+```
+
+**What is worked out on the way is given back,** never a field that says `false` until some call has filled it in. Who reads it too early then has no name for it, where the field would answer wrong.
+
+```rivet
+struct Scout {
+    at: number = 0
+    wall: number = 3
+}
+
+fn take_shelter(scout: Scout) -> bool {
+    math.abs(scout.at - scout.wall) < 1
+}
+
+fn aim_of(sheltered: bool) -> number {
+    if sheltered { 0.9 } else { 0.5 }
+}
+
+let sheltered = take_shelter(Scout(at: 2.5))
+print(aim_of(sheltered))
+```
+
+```rivet,avoid
+struct Scout {
+    at: number = 0
+    wall: number = 3
+    sheltered: bool = false
+}
+
+fn take_shelter(scout: Scout) {
+    scout.sheltered = math.abs(scout.at - scout.wall) < 1
+}
+```
+
+**A comment that explains stands at the line that needs it,** and is true of every case. One at the top of the file, or at the field in another, isn't seen by who reads the line.
+
 ## Functions
 
-Give a parameter a default instead of writing a second function, and let it read the `pub let` another file keeps instead of writing the number again, and name a value at the call when the call would not say what it is. Give back two or three values as a tuple. A function that works on one struct goes inside it, as a method.
+Give a parameter a default instead of writing a second function, and let it read the `pub let` another file keeps instead of writing the number again, and name a value at the call when the call would not say what it is. Give back two or three values as a tuple. A function that works on one struct goes inside it, as a method. A field that goes wrong when another file sets it, such as a clock's or a count that two fields share, says `@private`, not a comment that asks for care.
 
 ```rivet
 fn burst(at: Vector3, color: Color3, size: number = 4, seconds: number = 0.15) {

@@ -250,7 +250,7 @@ What must go back together is one thing. Two cars that crash into each other are
 
 - **It keeps what it changes in its own thing.** Anything else isn't put back when the server disagrees, so the compiler refuses it, in the step and in each function it calls. It refuses a clock, `math.random()` and an Instance too, which say something else when the step runs again: `at.now()`, `Random(at.tick)` and `at.place(thing)` say the same. A `let`, what a ray meets and a player's `UserId` may be read.
 - **In Studio, `careful` finds what the compiler can't look into:** a function value from elsewhere, a trait's method, a Luau package. Each step on a player's machine runs twice from the same start, and stops with an error naming the field that came out different. Nothing finds another thing's `near` read straight where `at.seen(other)` was meant.
-- **What it does to others goes under `if at.server`.** On a player's machine, a step that changes another's thing stops with an error in `careful`. The player's own things may change one another, since all of them go back together: a walker sets the wheel of the car they lead. Set a value there, don't count one up, which `careful` doesn't see.
+- **What it does to others goes under `if at.server`.** What stands there is in no client's code, so it names the server's own lists and functions, `shots.push(shot)`, with nothing handed in. On a player's machine, a step that changes another's thing stops with an error in `careful`. The player's own things may change one another, since all of them go back together: a walker sets the wheel of the car they lead. Set a value there, don't count one up, which `careful` doesn't see.
 - **It may guess at what the server will decide for its own thing,** such as that a parry staggers it. A wrong guess is put back. What only the server can know goes under `if at.server`.
 - **No chance, clock or Instance in it.** Use `at.now()` for the time.
 - `at.things()`, `at.thing(id)`: the things this side knows, the oldest first on every side.
@@ -316,6 +316,8 @@ fn slow(boxer: Boxer) {
     since.start(ago: since.age() * 2)
 }
 ```
+
+What it counts with is its own: no game reads or sets it.
 
 A game that draws or strikes a thing at a moment of its own asks the thing: `thing.near_at(moment)` is a copy of what was told of it by then, and each `Since` in it is as old as it was at that moment. In `thing.track.nears`, the words themselves, a `Since` has no age, and asking for it stops with an error.
 
