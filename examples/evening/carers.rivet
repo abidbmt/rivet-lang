@@ -20,7 +20,7 @@ pub fn carers_think(evening: Evening) {
     }
 
     for man in evening.men {
-        if man.player != nil or not man.up() {
+        if man.player != nil or not man.on_foot() {
             continue
         }
 
@@ -86,9 +86,8 @@ fn go_to(evening: Evening, man: Trooper) {
 
     if other == nil {
         man.goes_to = 0
+        return
     }
-
-    let other = other ?? return
 
     if (other.at - man.at).Magnitude > numbers.caring.reach * 0.8 * METRE {
         man.task = .Go(other.at, true)
@@ -105,7 +104,7 @@ fn go_to(evening: Evening, man: Trooper) {
 
 -- With somebody on the shoulders: to a medic near enough, to the truck, or all the way to the camp.
 fn bring(evening: Evening, man: Trooper) {
-    let medic = evening.men.find(|other| other.role.heals() and other.side == man.side and other.up() and (other.at - man.at).Magnitude < CALLS)
+    let medic = evening.men.find(|other| other.role.heals() and other.side == man.side and other.on_foot() and (other.at - man.at).Magnitude < CALLS)
 
     if let medic = medic {
         if (medic.at - man.at).Magnitude < 5 * METRE {
@@ -137,7 +136,7 @@ fn bring(evening: Evening, man: Trooper) {
 ------------------------------------------------------------------------
 
 -- The place farthest from the camp that is ours, with everything before it.
-pub fn front(evening: Evening) -> Place {
+pub fn front_line(evening: Evening) -> Place {
     var best = Place.Camp
 
     for owned in evening.owned {
@@ -160,7 +159,7 @@ pub fn ours(evening: Evening, place: Place) -> bool {
 -- Whether somebody at the camp belongs somewhere far from it.
 fn far_from_squad(evening: Evening, man: Trooper) -> bool {
     if man.role == .Officer {
-        return front(evening) != .Camp
+        return front_line(evening) != .Camp
     }
 
     let leader = evening.leader(man.squad) ?? return false
@@ -169,14 +168,17 @@ fn far_from_squad(evening: Evening, man: Trooper) -> bool {
 
 pub fn truck_thinks(evening: Evening) {
     let truck = evening.truck
-    let front = front(evening)
+    let front = front_line(evening)
+
+    -- Whoever is at the camp and belongs elsewhere. The truck comes back for all of them, and programs walk to it and get on.
     let waiting: [Trooper] = []
 
     for man in evening.men {
-        let here = man.side == .South and (man.squad != 0 or man.role == .Officer) and man.up() and (man.at - Place.Camp.at()).Magnitude < Place.Camp.round()
-        man.boards = here and man.player == nil and man.fit() and front != .Camp and man.helps == 0 and man.goes_to == 0 and far_from_squad(evening, man)
+        let in_camp = man.side == .South and (man.squad != 0 or man.role == .Officer) and man.on_foot() and (man.at - Place.Camp.at()).Magnitude < Place.Camp.round()
+        let waits = in_camp and far_from_squad(evening, man)
+        man.boards = waits and man.player == nil and man.fit() and front != .Camp and man.helps == 0 and man.goes_to == 0
 
-        if here and far_from_squad(evening, man) {
+        if waits {
             waiting.push(man)
         }
     }

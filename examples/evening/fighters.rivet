@@ -21,7 +21,7 @@ fn toward(from: Vector3, to: Vector3) -> Vector3 {
 
 -- Whether somebody minds an enemy near enough to fire at. One farther off stops nobody.
 pub fn pressed(evening: Evening, man: Trooper) -> bool {
-    man.up() and man.fights(evening.clock) and (man.foe_at - man.at).Magnitude < numbers.fighting.stops * METRE
+    man.on_foot() and man.fights(evening.clock) and (man.foe_at - man.at).Magnitude < numbers.fighting.stops * METRE
 }
 
 pub fn contact(evening: Evening, men: [Trooper]) -> bool {
@@ -185,7 +185,7 @@ pub fn bounds(evening: Evening, ways: Ways, squad: Squad, men: [Trooper], goal: 
 
 -- Whether so few are left, against so many, that they had better go.
 pub fn too_few(evening: Evening, men: [Trooper], side: Side, at: Vector3, share: number) -> bool {
-    let up = men.count(|man| man.up())
-    let theirs = evening.men.count(|man| man.side != side and man.up() and (man.at - at).Magnitude < 130 * METRE)
+    let up = men.count(|man| man.on_foot())
+    let theirs = evening.men.count(|man| man.side != side and man.on_foot() and (man.at - at).Magnitude < 130 * METRE)
     up <= share or theirs > up * 3
 }
