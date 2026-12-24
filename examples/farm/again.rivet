@@ -228,6 +228,9 @@ struct Showing {
 
 client var showing: Showing? = nil
 
+-- Whether the last death may still be asked for: once it was shown, only the next one.
+client var offered = true
+
 -- The words on the screen.
 client var title = ""
 client var why = ""
@@ -258,7 +261,8 @@ client input struct Lead {
 }
 
 client fn close() {
-    if showing != nil {
+    if let now = showing {
+        offered = offered and now.place > 0
         showing = nil
         enough()
     }
@@ -805,8 +809,11 @@ client fn open_up(now: Showing) {
     look_with(now, now.eyes)
 }
 
+-- Seconds the rifle takes to go down at the end.
+let LOWERS = 0.35
+
 -- The camera in somebody's eye, and their gun in their hands.
-client fn look_through(id: int, body: Stance, tick: number) {
+client fn look_through(id: int, body: Stance, tick: number, held: number) {
     let camera = workspace.CurrentCamera ?? return
     let near = body.near
     let kept = scene.also(id, tick)
@@ -823,13 +830,20 @@ client fn look_through(id: int, body: Stance, tick: number) {
     let eye = eye_frame(near, hold, body.feet, near.yaw, near.pitch)
     camera.CFrame = eye
     camera.FieldOfView = math.lerp(numbers.looking.view, numbers.looking.sight_view, math.clamp(kept[1], 0, 1))
-    hold_up(near, gun_at(eye, near, hold, 0), since_shot(id, tick), false, .Full)
+
+    -- At the end the rifle goes down out of the picture, and then the eye turns.
+    if held < LOWERS {
+        let low = CFrame(Vector3(0, -0.5 * METRE, 0) * (held / LOWERS) ^ 2)
+        hold_up(near, eye * low * eye.Inverse() * gun_at(eye, near, hold, 0), since_shot(id, tick) + held, false, .Full)
+    } else {
+        put_away()
+    }
 }
 
 -- At the end the eye turns to the other one, and nearer.
 client fn turn_to(at: Vector3, held: number) {
     let camera = workspace.CurrentCamera ?? return
-    let turned = eased(held / 0.6)
+    let turned = eased((held - LOWERS) / 0.6)
     let eye = camera.CFrame
     let far = (at - eye.Position).Magnitude
 
@@ -837,10 +851,6 @@ client fn turn_to(at: Vector3, held: number) {
     let view = math.clamp(math.deg(2 * math.atan(4.5 * METRE / math.max(far, 1))), 8, camera.FieldOfView)
     camera.CFrame = eye.Lerp(CFrame.lookAt(eye.Position, at), turned)
     camera.FieldOfView = math.lerp(camera.FieldOfView, view, turned)
-
-    if turned > 0 {
-        put_away()
-    }
 }
 
 client fn from_above(now: Showing) {
@@ -914,7 +924,7 @@ client fn draw_scene(now: Showing, dt: number) {
     if now.eyes == .Above {
         from_above(now)
     } else if let body = body_in(me, view) {
-        look_through(me, body, now.time)
+        look_through(me, body, now.time, now.held)
     }
 
     if ends and now.eyes != .Above {
@@ -949,7 +959,8 @@ pub client fn draw_again(dt: number) -> bool {
     let near = screen.own()?.near ?? return false
 
     if showing == nil {
-        hint = if fallen(near) and near.since.age() > 0.7 { again_key() } else { "" }
+        offered = offered or not fallen(near)
+        hint = if offered and fallen(near) and near.since.age() > 0.7 { again_key() } else { "" }
     }
 
     let now = showing ?? return false
