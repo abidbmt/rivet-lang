@@ -180,8 +180,8 @@ pub struct Minds[N, O, K, H, E] {
     }
 
     -- What the hands of all of them do in this step.
-    fn think(self, tick: int) {
-        if tick % 15 == 0 {
+    fn think(self) {
+        if self.arena.at.tick % 15 == 0 {
             self.line_up()
         }
 
@@ -189,7 +189,7 @@ pub struct Minds[N, O, K, H, E] {
             let fighting = self.fight.fighting(mind.man.near)
 
             if fighting.up() {
-                self.want(mind, tick)
+                self.want(mind)
             } else if fighting.since.age() > self.how.lies_for {
                 self.remove(mind)
             } else if not mind.fallen {
@@ -262,7 +262,7 @@ pub struct Minds[N, O, K, H, E] {
 
     -- A friend of the players at somebody: just out of their reach, in for a row of moves, and out again. They wait
     -- for nobody's turn.
-    fn spar(self, mind: Mind[N, O, K, H], foe: Thing[N, O, K, H], tick: int) {
+    fn spar(self, mind: Mind[N, O, K, H], foe: Thing[N, O, K, H]) {
         let man = mind.man
         let hands = self.fight.hands(man.hands)
         let habits = self.habits(man.near)
@@ -274,7 +274,7 @@ pub struct Minds[N, O, K, H, E] {
         let want = if mind.left > 0 { reach * 0.8 } else { self.fight.kit(foe.near).reach() + 0.4 * METRE }
         hands.walk = Vector2(mind.side * 0.4, math.clamp((far - want) / METRE * 2, -1, 1))
 
-        if hands.guard or tick < mind.till {
+        if hands.guard or self.arena.at.tick < mind.till {
             return
         }
 
@@ -292,7 +292,7 @@ pub struct Minds[N, O, K, H, E] {
             }
 
             mind.left -= 1
-            mind.till = tick + math.round(RATE * if mind.left > 0 { 0.4 } else { self.rest(habits) })
+            mind.till = self.arena.at.tick + math.round(RATE * if mind.left > 0 { 0.4 } else { self.rest(habits) })
         }
     }
 
@@ -301,10 +301,10 @@ pub struct Minds[N, O, K, H, E] {
     }
 
     -- Knows where a player is.
-    fn learn(self, mind: Mind[N, O, K, H], player: Thing[N, O, K, H], tick: int) {
+    fn learn(self, mind: Mind[N, O, K, H], player: Thing[N, O, K, H]) {
         mind.of = player.id
         mind.last = self.place(player)
-        mind.known = tick
+        mind.known = self.arena.at.tick
     }
 
     fn place(self, man: Thing[N, O, K, H]) -> Vector3 {
@@ -333,37 +333,42 @@ pub struct Minds[N, O, K, H, E] {
         }
     }
 
-    fn turn_to(self, mind: Mind[N, O, K, H], to: Plan, tick: int, least: number = 0, most: number = 0) {
+    fn turn_to(self, mind: Mind[N, O, K, H], to: Plan, least: number = 0, most: number = 0) {
         match mind.plan {
             Strike(_, _) | Throw => self.give_back(mind)
             _ => {}
         }
 
         mind.plan = to
-        mind.since = tick
-        mind.till = tick + math.round(self.luck.NextNumber(least, most) * RATE)
+        mind.since = self.arena.at.tick
+        mind.till = mind.since + math.round(self.luck.NextNumber(least, most) * RATE)
     }
 
-    fn circle(self, mind: Mind[N, O, K, H], habits: Habits, tick: int) {
+    -- Whether the plan has had its time.
+    fn over(self, mind: Mind[N, O, K, H]) -> bool {
+        self.arena.at.tick >= mind.till
+    }
+
+    fn circle(self, mind: Mind[N, O, K, H], habits: Habits) {
         let side = if self.luck.NextNumber() < 0.5 { -1 } else { 1 }
-        self.turn_to(mind, .Circle(side, self.luck.NextNumber() < habits.guards), tick, 0.4, 1.4)
+        self.turn_to(mind, .Circle(side, self.luck.NextNumber() < habits.guards), 0.4, 1.4)
     }
 
     -- The others nearby learn of it too.
-    fn call(self, mind: Mind[N, O, K, H], tick: int) {
+    fn call(self, mind: Mind[N, O, K, H]) {
         let player = self.arena.at.thing(mind.of ?? return) ?? return
         let here = self.place(mind.man)
 
         for other in self.all {
             if other.of == nil and self.fight.fighting(other.man.near).up() and (self.place(other.man) - here).Magnitude < self.how.calls {
-                self.learn(other, player, tick)
-                self.turn_to(other, .Notice, tick, 0.2, 0.6)
+                self.learn(other, player)
+                self.turn_to(other, .Notice, 0.2, 0.6)
             }
         }
     }
 
     -- Looks and listens. Whether there is somebody new to go after.
-    fn sense(self, mind: Mind[N, O, K, H], tick: int) -> bool {
+    fn sense(self, mind: Mind[N, O, K, H]) -> bool {
         let here = self.place(mind.man)
         var best: Thing[N, O, K, H]? = nil
         var least = math.huge
@@ -385,40 +390,40 @@ pub struct Minds[N, O, K, H, E] {
 
         if let player = best {
             let new = mind.of == nil
-            self.learn(mind, player, tick)
+            self.learn(mind, player)
             return new
         }
 
-        if mind.of != nil and tick - mind.known > self.how.forgets_after * RATE {
+        if mind.of != nil and self.arena.at.tick - mind.known > self.how.forgets_after * RATE {
             mind.of = nil
         }
 
         false
     }
 
-    fn want(self, mind: Mind[N, O, K, H], tick: int) {
+    fn want(self, mind: Mind[N, O, K, H]) {
         let man = mind.man
         let how = self.how
         self.let_go(man)
 
         -- Eyes and ears a few times a second, each in its own step.
-        if (tick + man.id) % 8 == 0 and self.sense(mind, tick) {
+        if (self.arena.at.tick + man.id) % 8 == 0 and self.sense(mind) {
             self.noticed(man)
-            self.turn_to(mind, .Notice, tick, how.notices_in, how.notices_in)
+            self.turn_to(mind, .Notice, how.notices_in, how.notices_in)
         }
 
         if let player = self.arena.at.thing(mind.of ?? 0) {
             if self.fight.fighting(player.near).up() {
-                self.go_after(mind, player, tick)
+                self.go_after(mind, player)
                 return
             }
         }
 
         mind.of = nil
-        self.idle(mind, tick)
+        self.idle(mind)
     }
 
-    fn go_after(self, mind: Mind[N, O, K, H], player: Thing[N, O, K, H], tick: int) {
+    fn go_after(self, mind: Mind[N, O, K, H], player: Thing[N, O, K, H]) {
         let man = mind.man
         let how = self.how
         let hands = self.fight.hands(man.hands)
@@ -429,22 +434,22 @@ pub struct Minds[N, O, K, H, E] {
         let there = self.place(player)
         let far = (there - here).Magnitude
         let reach = kit.reach()
-        let lost = tick - mind.known > 30
+        let lost = self.arena.at.tick - mind.known > 30
         hands.yaw = yaw_to(there - here)
 
         -- Struck too often, they strike back at once, whoever's turn it is.
         if fighting.flinched >= kit.patience and fighting.doing == .Ready {
-            self.turn_to(mind, .Strike(2, false), tick, 1, 1)
+            self.turn_to(mind, .Strike(2, false), 1, 1)
         }
 
         match mind.plan {
-            Rest | Search | Return => self.turn_to(mind, .Come, tick)
+            Rest | Search | Return => self.turn_to(mind, .Come)
             Notice => {
                 hands.yaw = yaw_to(mind.last - here)
 
-                if tick >= mind.till {
-                    self.call(mind, tick)
-                    self.turn_to(mind, .Come, tick)
+                if self.over(mind) {
+                    self.call(mind)
+                    self.turn_to(mind, .Come)
                 }
             }
             Come => {
@@ -453,11 +458,11 @@ pub struct Minds[N, O, K, H, E] {
 
                     if (mind.last - here).Magnitude < 1 * METRE {
                         mind.of = nil
-                        self.turn_to(mind, .Search, tick, how.searches, how.searches)
+                        self.turn_to(mind, .Search, how.searches, how.searches)
                     }
                 } else if habits.throws_from > 0 {
                     if far < habits.throws_from and self.fight.open(here, there) {
-                        self.turn_to(mind, .Aim, tick, 0.3, 1)
+                        self.turn_to(mind, .Aim, 0.3, 1)
                     } else {
                         self.head_for(man, there, far > how.runs_from)
                     }
@@ -465,7 +470,7 @@ pub struct Minds[N, O, K, H, E] {
                     self.head_for(man, there, far > how.runs_from)
 
                     if far < reach + 0.3 * METRE + how.ring_wide * (mind.behind // how.ring + 1) {
-                        self.circle(mind, habits, tick)
+                        self.circle(mind, habits)
                     }
                 }
             }
@@ -486,41 +491,41 @@ pub struct Minds[N, O, K, H, E] {
                 let _ = self.ward(mind, habits.reads)
 
                 if off > 3 or lost {
-                    self.turn_to(mind, .Come, tick)
+                    self.turn_to(mind, .Come)
                 } else if ring > 0 {
-                    mind.till = math.max(mind.till, tick)
-                } else if tick >= mind.till and self.may_strike(player, mind, tick) {
+                    mind.till = math.max(mind.till, self.arena.at.tick)
+                } else if self.over(mind) and self.may_strike(player, mind) {
                     let heavy = self.luck.NextNumber() < habits.heavies
                     let left = if heavy { 1 } else { self.luck.NextInteger(1, habits.links) }
-                    self.turn_to(mind, .Strike(left, heavy), tick, 2, 2)
+                    self.turn_to(mind, .Strike(left, heavy), 2, 2)
                 }
             }
-            Strike(left, heavy) => self.strike(mind, left, heavy, far - reach, tick)
+            Strike(left, heavy) => self.strike(mind, left, heavy, far - reach)
             Back => {
                 hands.walk = Vector2(0, if far < reach + 1.5 * METRE { -1 } else { 0 })
 
-                if tick >= mind.till {
-                    self.circle(mind, habits, tick)
+                if self.over(mind) {
+                    self.circle(mind, habits)
                 }
             }
             Aim => {
                 if lost or far > habits.throws_from or not self.fight.open(here, there) {
-                    self.turn_to(mind, .Come, tick)
+                    self.turn_to(mind, .Come)
                     return
                 }
 
                 self.keep_off(mind, habits, far)
 
-                if tick >= mind.till and math.abs(turn_from(self.yaw(man), hands.yaw)) < 0.2 and self.may_strike(player, mind, tick) {
+                if self.over(mind) and math.abs(turn_from(self.yaw(man), hands.yaw)) < 0.2 and self.may_strike(player, mind) {
                     hands.cut.press()
-                    self.turn_to(mind, .Throw, tick)
+                    self.turn_to(mind, .Throw)
                 }
             }
             Throw => {
                 self.keep_off(mind, habits, far)
 
                 if fighting.move() == nil {
-                    self.turn_to(mind, .Aim, tick, habits.rests, habits.rests + habits.rests_more)
+                    self.turn_to(mind, .Aim, habits.rests, habits.rests + habits.rests_more)
                 }
             }
         }
@@ -533,17 +538,17 @@ pub struct Minds[N, O, K, H, E] {
         }
     }
 
-    fn strike(self, mind: Mind[N, O, K, H], left: int, heavy: bool, gap: number, tick: int) {
+    fn strike(self, mind: Mind[N, O, K, H], left: int, heavy: bool, gap: number) {
         let fighting = self.fight.fighting(mind.man.near)
 
         match fighting.doing {
             Ready => {
                 self.fight.hands(mind.man.hands).walk = Vector2(0, 1)
 
-                if left == 0 or tick >= mind.till {
-                    self.turn_to(mind, .Back, tick, 0.5, 1)
+                if left == 0 or self.over(mind) {
+                    self.turn_to(mind, .Back, 0.5, 1)
                 } else if gap < 0.25 * METRE {
-                    self.press(mind, left, heavy, tick)
+                    self.press(mind, left, heavy)
                 }
             }
             Move(place) => {
@@ -553,15 +558,15 @@ pub struct Minds[N, O, K, H, E] {
                 let done = fighting.since.age() - move.winds - move.cuts
 
                 if left > 0 and kit.next(place) != nil and done >= 0 and done < 0.02 {
-                    self.press(mind, left, heavy, tick)
+                    self.press(mind, left, heavy)
                 }
             }
             Guard(_) => {}
-            _ => self.turn_to(mind, .Back, tick, 0.4, 0.8)
+            _ => self.turn_to(mind, .Back, 0.4, 0.8)
         }
     }
 
-    fn press(self, mind: Mind[N, O, K, H], left: int, heavy: bool, tick: int) {
+    fn press(self, mind: Mind[N, O, K, H], left: int, heavy: bool) {
         let hands = self.fight.hands(mind.man.hands)
 
         if heavy {
@@ -571,38 +576,38 @@ pub struct Minds[N, O, K, H, E] {
         }
 
         mind.plan = .Strike(left - 1, heavy)
-        mind.till = tick + RATE * 2
+        mind.till = self.arena.at.tick + RATE * 2
     }
 
     -- With nobody to go after: a look round where they lost them, and home.
-    fn idle(self, mind: Mind[N, O, K, H], tick: int) {
+    fn idle(self, mind: Mind[N, O, K, H]) {
         let man = mind.man
         let hands = self.fight.hands(man.hands)
 
         match mind.plan {
             Rest => {}
             Search => {
-                hands.yaw = self.yaw(man) + math.sin((tick - mind.since) / RATE * 1.5) * 0.5
+                hands.yaw = self.yaw(man) + math.sin((self.arena.at.tick - mind.since) / RATE * 1.5) * 0.5
 
-                if tick >= mind.till {
-                    self.turn_to(mind, .Return, tick)
+                if self.over(mind) {
+                    self.turn_to(mind, .Return)
                 }
             }
             Return => {
                 if (mind.home - self.place(man)).Magnitude < 0.5 * METRE {
                     hands.yaw = mind.facing
-                    self.turn_to(mind, .Rest, tick)
+                    self.turn_to(mind, .Rest)
                 } else {
                     self.head_for(man, mind.home, false)
                 }
             }
-            _ => self.turn_to(mind, .Search, tick, self.how.searches, self.how.searches)
+            _ => self.turn_to(mind, .Search, self.how.searches, self.how.searches)
         }
     }
 
     -- Asks for a turn at a player. The others wait, however many they are, and whoever the player doesn't see waits
     -- longer.
-    fn may_strike(self, player: Thing[N, O, K, H], mind: Mind[N, O, K, H], tick: int) -> bool {
+    fn may_strike(self, player: Thing[N, O, K, H], mind: Mind[N, O, K, H]) -> bool {
         let how = self.how
         let all = self.turns[player.id] ?? Turns()
         let luck = self.luck.NextNumber()
@@ -610,7 +615,7 @@ pub struct Minds[N, O, K, H, E] {
         let fighting = self.fight.fighting(player.near)
         let down = fighting.staggered() != nil or not fighting.up()
 
-        if down or tick < all.next or not self.before_eyes(player, mind.man) and tick - mind.till < how.unseen_waits * RATE {
+        if down or self.arena.at.tick < all.next or not self.before_eyes(player, mind.man) and self.arena.at.tick - mind.till < how.unseen_waits * RATE {
             return false
         }
 
@@ -625,7 +630,7 @@ pub struct Minds[N, O, K, H, E] {
         }
 
         all.strikers.push(mind)
-        all.next = tick + math.round((how.gap + luck * how.gap_more) * RATE)
+        all.next = self.arena.at.tick + math.round((how.gap + luck * how.gap_more) * RATE)
         true
     }
 

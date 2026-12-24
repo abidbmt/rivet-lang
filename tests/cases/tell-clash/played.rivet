@@ -1,0 +1,8 @@
+-- This game's own `tell`, beside Rivet's, which seats.rivet uses.
+client remote fn tell(text: string) {
+    print(text)
+}
+
+pub fn greet(player: Player) {
+    tell(player, "hi")
+}

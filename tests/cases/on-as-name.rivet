@@ -1,0 +1,19 @@
+-- `on` as a name: only where it is named is told, not each line that reads it.
+struct Lamp {
+    on: bool = false
+}
+
+fn patrol(ids: [int]) -> int {
+    var on = 0
+
+    for id in ids {
+        if id > 3 {
+            on += 1
+        }
+    }
+
+    print("{on} on patrol")
+    on
+}
+
+print(patrol([1, 5]))

@@ -183,7 +183,7 @@ fn unseen() -> Vector3 {
     all[luck.NextInteger(1, all.len())]
 }
 
-pub fn go_on(tick: int) {
+pub fn go_on() {
     let hunting = minds.all.filter(|foe| foe.hunts and foe.man.near.fight.up()).len()
 
     if friends().len() == 0 and arena.at.things().find(|man| man.player != nil) != nil {
@@ -193,7 +193,7 @@ pub fn go_on(tick: int) {
         }
     }
 
-    let lasts = (tick - since) / RATE
+    let lasts = (arena.at.tick - since) / RATE
 
     match visit.stage {
         Explore => {
@@ -210,7 +210,7 @@ pub fn go_on(tick: int) {
             }
         }
         Wave(number) => {
-            if queue.len() > 0 and (tick - since) % math.round(RUSH_EACH * RATE) == 0 {
+            if queue.len() > 0 and (arena.at.tick - since) % math.round(RUSH_EACH * RATE) == 0 {
                 let _ = hunter(queue.remove(1), unseen())
             }
 

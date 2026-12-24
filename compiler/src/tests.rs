@@ -67,12 +67,127 @@ const OFF_ROBLOX: &[&str] = &[
     "rivet_now",
     "rivet_see",
     "Vector3.new",
+    "Vector3.one",
+    "Vector3.xAxis",
+    "Vector3.yAxis",
+    "Vector3.zAxis",
+    "Vector3.zero",
     "task.wait",
     "task.delay",
     "task.spawn",
     "task.defer",
     "task.cancel",
 ];
+
+/// Leaves the tests and benches with `only` in their name, or of the file it
+/// names, `battle.rivet`: `rivet test --only`. The rest are as if not written.
+pub fn keep_only(p: &mut Program, file: &SourceFile, only: &str) {
+    let mut gone = vec![false; p.fns.len()];
+    for s in &p.body.stmts {
+        let TStmt::Fn { f, span, .. } = s else {
+            continue;
+        };
+        let part = &file.parts[file.part_at(span.start)].name;
+        gone[*f as usize] = p.fns[*f as usize].test.as_ref().is_some_and(|name| {
+            !p.stories.contains(f) && !name.contains(only) && !is_file(part, only)
+        });
+    }
+    p.body
+        .stmts
+        .retain(|s| !matches!(s, TStmt::Fn { f, .. } if gone[*f as usize]));
+    p.benches.retain(|&f| !gone[f as usize]);
+    for (f, gone) in p.fns.iter_mut().zip(gone) {
+        if gone {
+            f.test = None;
+        }
+    }
+}
+
+/// Whether `only` names a file: `battle.rivet`, or `mission/boss.rivet`.
+fn is_file(part: &str, only: &str) -> bool {
+    only.ends_with(".rivet")
+        && part
+            .strip_suffix(only)
+            .is_some_and(|before| before.is_empty() || before.ends_with('/'))
+}
+
+/// Takes out of the live game each remote that only tests call, such as the
+/// `ask` a test sends a client to read its side: anybody's client could call
+/// it there. Each function that calls one goes with it, since nothing of the
+/// game's reaches that either.
+pub fn leave_out_remotes(p: &mut Program) {
+    let named = |p: &Program, e: TExprId| match p.expr(e).kind {
+        TExprKind::Fn(f) | TExprKind::FireAll(f, _) => Some(f),
+        _ => None,
+    };
+    let calls: Vec<Vec<FnId>> = p
+        .fns
+        .iter()
+        .map(|def| {
+            let mut out = Vec::new();
+            p.each_expr_in_block(&def.body, &mut |e| out.extend(named(p, e)));
+            out
+        })
+        .collect();
+    let reached = |mut work: Vec<FnId>| {
+        let mut seen = vec![false; calls.len()];
+        while let Some(f) = work.pop() {
+            if !std::mem::replace(&mut seen[f as usize], true) {
+                work.extend(&calls[f as usize]);
+            }
+        }
+        seen
+    };
+    let all = 0..p.fns.len() as FnId;
+    let by_tests = reached(all.clone().filter(|&f| p.fns[f as usize].tests()).collect());
+    let mut roots = Vec::new();
+    for s in p
+        .body
+        .stmts
+        .iter()
+        .filter(|s| !matches!(s, TStmt::Fn { .. }))
+    {
+        p.each_expr_in_stmt(s, &mut |e| roots.extend(named(p, e)));
+    }
+    for x in &p.exports {
+        let methods = x.methods.iter().flat_map(|(_, ms)| ms);
+        roots.extend(x.fns.iter().chain(methods).map(|(_, f)| *f));
+    }
+    // What no code names may still run: a purchase, a method the language
+    // calls itself, a function nobody calls yet.
+    roots.extend(
+        all.clone()
+            .filter(|&f| !by_tests[f as usize] || p.fns[f as usize].product.is_some()),
+    );
+    let live = reached(roots);
+    let mut gone: Vec<bool> = all
+        .clone()
+        .map(|f| {
+            let i = f as usize;
+            p.fns[i].remote != Remote::No && by_tests[i] && !live[i]
+        })
+        .collect();
+    loop {
+        let more: Vec<usize> = (0..gone.len())
+            .filter(|&i| !gone[i] && !p.fns[i].tests())
+            .filter(|&i| calls[i].iter().any(|&g| gone[g as usize]))
+            .collect();
+        if more.is_empty() {
+            break;
+        }
+        for i in more {
+            gone[i] = true;
+        }
+    }
+    p.body
+        .stmts
+        .retain(|s| !matches!(s, TStmt::Fn { f, .. } if gone[*f as usize]));
+    for (f, gone) in p.fns.iter_mut().zip(gone) {
+        if gone {
+            f.remote = Remote::No;
+        }
+    }
+}
 
 /// Whether the test that runs begins with the game as it is, not empty: the
 /// name each of the game's top lines asks in a program with an empty test.
@@ -170,7 +285,10 @@ pub fn reach(p: &Program, file: &SourceFile) -> Reach {
         let (lines, needs) = if def.empty {
             Default::default()
         } else {
-            w.top(&tops, &waits)
+            // No time passes and nobody comes while a bench that doesn't wait
+            // runs, so the game's `on` blocks and timers have no turn.
+            let still = p.benches.contains(&(f as FnId)) && !waits.fns[f];
+            w.top(&tops, &waits, still.then_some(file))
         };
         if let Some((what, at, path)) = w.found {
             let through = match path.as_slice() {
@@ -259,6 +377,15 @@ pub fn testable(p: &Program, r: &mut Reach) {
     }
 }
 
+/// Whether a line of the game's only begins what runs later: an `on` block,
+/// an `after` or an `every`, whose first turn is a while off.
+fn waits_its_turn(file: &SourceFile, s: &TStmt) -> bool {
+    let text = &file.text[s.span().start as usize..];
+    matches!(s, TStmt::On { .. } | TStmt::After { .. })
+        || (matches!(s, TStmt::Expr { .. })
+            && (text.starts_with("on ") || text.starts_with("every(")))
+}
+
 struct Walk<'a> {
     p: &'a Program,
     lets: &'a HashMap<LocalId, TExprId>,
@@ -277,7 +404,12 @@ impl Walk<'_> {
     /// each starts, with what those reach in turn. Stops at one that needs
     /// Roblox, and gives it: so does one after the game's first wait, since
     /// only a server starts a test while the game's lines still run.
-    fn top(&mut self, lines: &[top::Line], waits: &Waits) -> (BTreeSet<u32>, Option<u32>) {
+    fn top(
+        &mut self,
+        lines: &[top::Line],
+        waits: &Waits,
+        still: Option<&SourceFile>,
+    ) -> (BTreeSet<u32>, Option<u32>) {
         let mut out = BTreeSet::new();
         let waited = lines
             .iter()
@@ -288,7 +420,8 @@ impl Walk<'_> {
                     TStmt::Let { local, .. } => self.seen_locals[*local as usize],
                     _ => false,
                 };
-                !own && !out.contains(&l.stmt.span().start) && l.shows(&self.reads)
+                let unheard = still.is_some_and(|f| waits_its_turn(f, l.stmt));
+                !own && !unheard && !out.contains(&l.stmt.span().start) && l.shows(&self.reads)
             });
             let Some(line) = next else { break };
             let start = line.stmt.span().start;
@@ -414,10 +547,15 @@ impl Walk<'_> {
                 {}
             TExprKind::Static(path, _) if path == FULL => {}
             // `math.pi` and `math.huge` are Luau's own.
-            TExprKind::Global(name) if !name.starts_with("math.") => {
+            TExprKind::Global(name)
+                if !name.starts_with("math.") && !OFF_ROBLOX.contains(&name.as_str()) =>
+            {
                 return self.stop(format!("`{name}`"), span);
             }
             TExprKind::Service(name) => return self.stop(format!("`{name}`"), span),
+            TExprKind::Method(o, name, _)
+                if self.p.types.is_vector3(self.p.expr(*o).ty)
+                    && crate::luau::vector_off_roblox(name) => {}
             TExprKind::Method(_, name, _) => {
                 return self.stop(format!("Roblox's method `{name}`"), span);
             }

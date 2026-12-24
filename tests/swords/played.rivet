@@ -502,7 +502,7 @@ test("however many there are, two strike at a time, and the one with stones keep
     let ana = await join("Ana")
     await task.wait(0.5)
     clear()
-    arena.before = |tick| raiders.think(tick)
+    arena.before = |_| raiders.think()
     raiders.luck = Random.new(2)
     let man = arena.of(ana)[1]
     stand(man, Vector3.zero)

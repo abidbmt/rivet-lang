@@ -324,7 +324,7 @@ Two strike at a time, four stand close, and the others wait behind them. One who
 
 In a game with walls, `heading` says which way leads round them: `|from, to| WAYS.heading(from, to)` with [`rivet.ways`](crowds.md).
 
-A friend for whoever is missing is led by you: `raiders.let_go(man)` in each step, then `raiders.spar(mind, foe, tick)` at whom you choose, or `raiders.head_for(man, place, run)`. Their `Mind` stays out of `raiders.add`.
+A friend for whoever is missing is led by you: `raiders.let_go(man)` in each step, then `raiders.spar(mind, foe)` at whom you choose, or `raiders.head_for(man, place, run)`. Their `Mind` stays out of `raiders.add`.
 
 ## The keys
 
@@ -499,8 +499,8 @@ on Players.entered |player, stay| {
     }
 }
 
-arena.before = |tick| {
-    raiders.think(tick)
+arena.before = |_| {
+    raiders.think()
 
     -- A player who has fallen stands again after five seconds.
     for man in arena.at.things() {

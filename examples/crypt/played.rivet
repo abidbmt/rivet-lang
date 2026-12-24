@@ -215,7 +215,7 @@ test("whatever is pressed, nobody is stuck") {
 
 -- Nobody but the players, and nothing of the visit goes on.
 fn clear() {
-    arena.before = |tick| minds.think(tick)
+    arena.before = |_| minds.think()
 
     for foe in minds.all.copy() {
         minds.remove(foe)
@@ -543,9 +543,9 @@ test("the server's step with forty at once") {
     let steps: [number] = []
     let thoughts: [number] = []
 
-    arena.before = |tick| {
+    arena.before = |_| {
         let from = os.clock()
-        minds.think(tick)
+        minds.think()
         feel()
         thoughts.push((os.clock() - from) * 1000)
     }

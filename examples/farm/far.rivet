@@ -156,12 +156,12 @@ pub client fn draw_far(body: Body, stance: Stance, field: Field, dt: number, pix
     let near = stance.near
 
     if let step = body.step {
-        body.drawn = on_from(step, body.at, near.yaw)
+        body.drawn = on_from(step, body.at, near.body.yaw)
         body.step = nil
         body.row = nil
     }
 
-    let kneels = near.crouch > 0.02 and near.crouch < 0.98
+    let kneels = near.body.crouch > 0.02 and near.body.crouch < 0.98
     let moves = MOVES + MOVES_GOING * (flat_speed(near) + if kneels { 2 } else { 0 })
     body.every = if seen { math.clamp(math.floor(OFF / (moves * pixels)), 1, 4) } else { UNSEEN }
 
@@ -169,7 +169,7 @@ pub client fn draw_far(body: Body, stance: Stance, field: Field, dt: number, pix
     draw_often(body.drawn, stance, field, dt, body.every)
 
     if body.drawn.waits == 0 {
-        body.at = CFrame(stance.feet) * CFrame.Angles(0, near.yaw, 0)
+        body.at = CFrame(stance.feet) * CFrame.Angles(0, near.body.yaw, 0)
     }
 
     spent += os.clock() - begun

@@ -18,11 +18,11 @@ build()
 arena.run()
 begin()
 
-arena.before = |tick| {
-    go_on(tick)
-    dress(tick)
-    minds.think(tick)
-    help_along(tick)
+arena.before = |_| {
+    go_on()
+    dress()
+    minds.think()
+    help_along()
     feel()
 }
 

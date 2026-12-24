@@ -21,9 +21,9 @@ pub fn add_companion(home: Vector3) {
     companions.push(Mind(man: man, home: home))
 }
 
-pub fn help_along(tick: int) {
+pub fn help_along() {
     for one in companions {
-        want(one, tick)
+        want(one)
     }
 }
 
@@ -44,7 +44,7 @@ fn nearest(to: Vector3, fits: fn(Fighter) -> bool) -> (Fighter?, number) {
     (best, least)
 }
 
-fn want(one: Led, tick: int) {
+fn want(one: Led) {
     let man = one.man
     let at = man.near.at
     let _ = minds.let_go(man)
@@ -71,7 +71,7 @@ fn want(one: Led, tick: int) {
 
     if let foe = foe {
         if far < FRIEND_SEES and (leader == nil or behind < 9 * METRE) and open_between(at + Vector3.yAxis, foe.near.at + Vector3.yAxis) {
-            minds.spar(one, foe, tick)
+            minds.spar(one, foe)
             return
         }
     }

@@ -1,0 +1,5 @@
+use rivet.note.{tell}
+
+pub fn ride(player: Player) {
+    tell(player, "The hatches are locked")
+}

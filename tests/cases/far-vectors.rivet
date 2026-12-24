@@ -1,0 +1,84 @@
+-- A vector may hold numbers that end and still have no length: Roblox's vectors are 32 bits, and the squares of these
+-- come to more than they hold. A client's call with one is dropped, whichever way the vector is sent.
+struct Told {
+    @sent(nearest: 1 / 256)
+    at: Vector3 = Vector3.zero
+
+    @sent(nearest: 0.3)
+    flat: Vector2 = Vector2(0, 0)
+
+    @sent(nearest: 1 / 8)
+    frame: CFrame = CFrame()
+
+    @sent(nearest: 1 / 8, turn: 1 / 1000)
+    turned: CFrame = CFrame()
+}
+
+var heard: [string] = []
+
+server remote fn whole(_: Player, at: Vector3) {
+    heard.push("whole {at.Magnitude < math.huge}")
+}
+
+-- Its numbers are read one by one, and no vector is made.
+server remote fn parts(_: Player, at: Vector3) {
+    heard.push("parts {at.X}")
+}
+
+server remote fn flat(_: Player, at: Vector2) {
+    heard.push("flat {at.Magnitude < math.huge}")
+}
+
+server remote fn frame(_: Player, at: CFrame) {
+    heard.push("frame {at.Position.Magnitude < math.huge} {at.LookVector.Magnitude < math.huge}")
+}
+
+server remote fn told(_: Player, all: Told) {
+    heard.push("told {all.at.Magnitude < math.huge} {all.flat.Magnitude < math.huge}")
+}
+
+server remote fn listed(_: Player, all: [Vector3]) {
+    heard.push("listed {all.len()}")
+}
+
+client remote fn send(n: number) {
+    whole(Vector3(n, 0, n))
+    parts(Vector3(n, 0, n))
+    flat(Vector2(n, n))
+    frame(CFrame(n, 0, n))
+    listed([Vector3.zero, Vector3(0, n, n)])
+}
+
+client remote fn send_told(n: number) {
+    told(Told(at: Vector3(n, 0, 0)))
+    told(Told(flat: Vector2(0, n)))
+    told(Told(frame: CFrame(0, n, 0)))
+    told(Told(turned: CFrame(0, 0, n)))
+}
+
+-- Its place is near, and one of its sides has no length.
+client remote fn send_wide(n: number) {
+    frame(CFrame.fromMatrix(Vector3.zero, Vector3(n, n, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)))
+}
+
+test("a vector that has a length is heard") {
+    let ana = await join("Ana")
+
+    send(ana, 1e18)
+    send_told(ana, 1e18)
+    send_wide(ana, 1e18)
+    await task.wait(1)
+    expect(heard.len() == 10)
+    expect(heard[1] == "whole true")
+    expect(heard[10] == "frame true true")
+}
+
+test("a vector whose length is infinite is dropped") {
+    let ana = await join("Ana")
+
+    send(ana, 1e30)
+    send_told(ana, 1e30)
+    send_wide(ana, 1e30)
+    await task.wait(1)
+    expect(heard.len() == 0)
+}
