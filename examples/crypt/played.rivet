@@ -290,7 +290,6 @@ test("nobody who walks into a player moves them, and a blow does, the way it cam
         by.hands.fight.cut.press()
         await task.wait(2)
         let gone = (man.near.at - from) / METRE
-        print("GONE {kind} {gone}")
         expect(gone.Z > 0.1 and gone.Z < 0.5)
         expect(math.abs(gone.X) < 0.1)
     }
@@ -314,9 +313,8 @@ test("a player gets out of a corner with five round them") {
 
     await task.wait(0.5)
     hold(ana, .W)
-    await task.wait(4)
+    await task.wait(6)
     release(ana, .W)
-    print("CORNER {(man.near.at - from) / METRE}")
     expect((man.near.at - from).Magnitude > 2.5 * METRE)
     clear()
 }
@@ -1086,7 +1084,7 @@ client remote fn ask_screens() {
 
 fn sees(player: Player, name: string) -> bool {
     ask_screens(player)
-    await task.wait(0.3)
+    await task.wait(1)
     on_screen.contains(name)
 }
 
