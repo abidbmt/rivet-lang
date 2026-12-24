@@ -1,149 +1,238 @@
-use ground.{Box, Cover, SIDE, Valley, WEST}
-use numbers.{METRE}
-use surface.{Face, Look, Surface, surface}
+use beyond.{beyond, trees_beyond}
+use fields.{Land, Skin}
+use ground.{Valley}
+use kit.{copied, copies, far_shape, skin_of}
+use numbers.{FORD, METRE, SIDE, WEST}
+use stands.{Stood}
+use surface.{Face, Surface, patches, surface}
 
--- The valley in greys, made by each player's machine for itself: the server needs none of it.
+-- The valley as each player's machine makes it for itself: the server needs none of it.
 
 -- How long a stretch of ground is made at a time, in metres.
 let STRETCH = 15
 
-client fn grey(cover: Cover) -> Color3 {
-    match cover {
-        Grass => Color3.fromRGB(118, 124, 110)
-        Gravel => Color3.fromRGB(158, 152, 142)
-        Mud => Color3.fromRGB(98, 88, 78)
-        Stream => Color3.fromRGB(120, 124, 126)
-        Paved => Color3.fromRGB(140, 142, 146)
-    }
+value struct Shade {
+    land: Land
+    light: int
 }
 
--- A stretch of ground as one part.
-client fn draw(world: Folder, made: Surface) {
+client fn shaded(shade: Shade) -> Color3 {
+    let tint = shade.land.tint()
+    let light = 0.88 + shade.light * 0.03
+    Color3.new(tint.R * light, tint.G * light, tint.B * light)
+}
+
+-- What of a stretch wears one skin, as one part.
+client fn draw(world: Folder, made: Surface, skin: Skin) {
+    let faces = made.faces.filter(|face| face.skin == skin)
+
+    if faces.len() == 0 {
+        return
+    }
+
     let options: [string: any] = [:]
     let mesh = AssetService.CreateEditableMesh(options) ?? return
-    var least = made.points[1]
-    var most = made.points[1]
 
-    for at in made.points {
-        least = least.Min(at)
-        most = most.Max(at)
+    -- Only the corners that this skin has.
+    let place: [int: int] = [:]
+    let used: [int] = []
+
+    for Face(a, b, c) in faces {
+        for corner in [a, b, c] {
+            if place[corner] == nil {
+                used.push(corner)
+                place[corner] = used.len()
+            }
+        }
+    }
+
+    var least = made.points[used[1]]
+    var most = least
+
+    for corner in used {
+        least = least.Min(made.points[corner])
+        most = most.Max(made.points[corner])
     }
 
     let middle = (least + most) / 2
-    let corners = mesh.BatchAdd(.Vertex, made.points.map(|at| (at - middle) * METRE)) as? [any] ?? return
-    let ups = mesh.BatchAdd(.Normal, made.ups) as? [any] ?? return
-    let shades: [Look: any] = [:]
-    let faces: [[any]] = []
-    let face_ups: [[any]] = []
-    let face_shades: [[any]] = []
+    let corners = mesh.BatchAdd(.Vertex, used.map(|at| (made.points[at] - middle) * METRE)) as? [any] ?? return
+    let ups = mesh.BatchAdd(.Normal, used.map(|at| made.ups[at])) as? [any] ?? return
+    let uvs = mesh.BatchAdd(.UV, used.map(|at| made.laid(at, skin))) as? [any] ?? return
+    let shades: [Shade: any] = [:]
+    let sides: [[any]] = []
+    let side_ups: [[any]] = []
+    let side_uvs: [[any]] = []
+    let side_shades: [[any]] = []
 
-    for Face(a, b, c, look) in made.faces {
-        let shade = shades[look] ?? mesh.AddColor(shaded(look), 1)
-        shades[look] = shade
-        faces.push([corners[a], corners[b], corners[c]])
-        face_ups.push([ups[a], ups[b], ups[c]])
-        face_shades.push([shade, shade, shade])
+    for Face(a, b, c, land) in faces {
+        let side: [any] = []
+        let side_up: [any] = []
+        let side_uv: [any] = []
+        let side_shade: [any] = []
+
+        for corner in [a, b, c] {
+            let at = made.points[corner]
+            let shade = Shade(land: land, light: patches(at.X, at.Z))
+            let color = shades[shade] ?? mesh.AddColor(shaded(shade), 1)
+            shades[shade] = color
+            side_shade.push(color)
+            side.push(corners[place[corner]!])
+            side_up.push(ups[place[corner]!])
+            side_uv.push(uvs[place[corner]!])
+        }
+
+        sides.push(side)
+        side_ups.push(side_up)
+        side_uvs.push(side_uv)
+        side_shades.push(side_shade)
     }
 
-    let added = mesh.BatchAdd(.Face, faces)
-    mesh.BatchSetFaceAttributes(added, face_ups)
-    mesh.BatchSetFaceAttributes(added, face_shades)
+    let added = mesh.BatchAdd(.Face, sides)
+    mesh.BatchSetFaceAttributes(added, side_ups)
+    mesh.BatchSetFaceAttributes(added, side_uvs)
+    mesh.BatchSetFaceAttributes(added, side_shades)
 
     -- It never changes again, so the copy that can be changed is let go: a phone has room for few.
     let (_, kept) = await AssetService.CreateDataModelContentAsync(Content.fromObject(mesh), options)
     let exact: [string: any] = ["CollisionFidelity": Enum.CollisionFidelity.Box, "RenderFidelity": Enum.RenderFidelity.Precise]
     let part = await AssetService.CreateMeshPartAsync(kept ?? return, exact) ?? return
     mesh.Destroy()
-    part.Name = "Ground"
+    part.Name = "{skin}"
     part.Anchored = true
     part.CanCollide = false
     part.CanTouch = false
     part.CanQuery = false
     part.CastShadow = false
-    part.Color = Color3(1, 1, 1)
-    part.Material = .SmoothPlastic
+    part.Color = Color3.new(1, 1, 1)
     part.CFrame = CFrame(middle * METRE)
+
+    if let worn = skin_of(skin)?.Clone() {
+        worn.Parent = part
+    }
+
     part.Parent = world
 }
 
-client fn shaded(look: Look) -> Color3 {
-    grey(look.cover).Lerp(if look.odd > 0 { Color3(1, 1, 1) } else { Color3(0, 0, 0) }, math.abs(look.odd) * 0.024)
+-- A square of the valley: what stands in it as it is, and as it looks from far off.
+struct Square {
+    middle: Vector3
+    near: Folder
+    far: Folder
+    whole: bool = false
 }
 
--- A trunk or a post, a kerb across the road, or a wall.
-client fn standing(box: Box) -> Color3 {
-    if box.size.X < 0.7 {
-        Color3.fromRGB(104, 100, 94)
-    } else if box.size.Y < 1.2 {
-        grey(.Paved)
-    } else {
-        Color3.fromRGB(168, 168, 168)
+let SQUARE = 40         -- metres
+let NEAR = 150          -- metres to where a tree is a picture of itself
+
+client let squares: [Square] = []
+client var turn = 0
+
+-- Which squares are shown whole, by how large they are in the picture. Some of them each frame, so that a gunner who
+-- puts his eye to the sight doesn't stop the picture.
+pub client fn draw_near(camera: Camera) {
+    let eye = camera.CFrame.Position / METRE
+    let way = camera.CFrame.LookVector
+    let closer = 70 / camera.FieldOfView
+    var changes = 0
+
+    for _ in 1..squares.len() {
+        turn = turn % squares.len() + 1
+        let square = squares[turn]
+        let toward = square.middle - eye
+        let far = Vector3(toward.X, 0, toward.Z).Magnitude
+        let ahead = toward.Dot(way) > far * 0.9
+        let whole = far < NEAR * (if ahead { closer } else { 1 }) + (if square.whole { 12 } else { 0 })
+
+        if whole != square.whole {
+            square.whole = whole
+            square.near.Parent = if whole { workspace } else { nil }
+            square.far.Parent = if whole { nil } else { workspace }
+            changes += 1
+
+            if changes >= 6 {
+                return
+            }
+        }
+    }
+}
+
+client fn square_of(at: Vector3) -> Square {
+    let square = Square(middle: at, near: Folder(Name: "Near"), far: Folder(Name: "Far", Parent: workspace))
+    squares.push(square)
+    square
+}
+
+client fn plant(world: Folder, stood: [Stood]) {
+    let found: [Vector3: Square] = [:]
+
+    for one in stood {
+        let far = far_shape(one.name)
+
+        -- A house is drawn whole from everywhere: it is what one knows a place by.
+        if far == nil {
+            copies(one, world)
+            continue
+        }
+
+        let corner = Vector3(math.floor(one.at.X / SQUARE), 0, math.floor(one.at.Z / SQUARE)) * SQUARE
+        let square = found[corner] ?? square_of(corner + Vector3(SQUARE / 2, one.at.Y, SQUARE / 2))
+        found[corner] = square
+        copies(one, square.near)
+
+        if let part = copied(far, one.at, one.size) {
+            part.Parent = square.far
+        }
     }
 }
 
 pub client fn build(land: Valley) {
     workspace.FindFirstChild("Baseplate")?.Destroy()
     workspace.FindFirstChildOfClass("SpawnLocation")?.Destroy()
-    let world = Folder(Name: "Valley")
-    world.Parent = workspace
-
-    for box in land.boxes {
-        Part(
-            Size: box.size * METRE,
-            CFrame: box.frame().Rotation + box.at * METRE,
-            Anchored: true,
-            CanCollide: false,
-            Color: standing(box),
-            Material: .SmoothPlastic,
-            Parent: world,
-        )
-
-        -- What a tree carries is drawn, and stops nothing.
-        if box.size.X < 0.7 and box.size.Y > 4 {
-            let wide = 2.4 + box.size.X * 3
-
-            Part(
-                Size: Vector3(wide, wide * 1.1, wide) * METRE,
-                CFrame: box.frame().Rotation + (box.at + Vector3(0, box.size.Y / 2, 0)) * METRE,
-                Anchored: true,
-                CanCollide: false,
-                Color: Color3.fromRGB(92, 102, 88),
-                Material: .SmoothPlastic,
-                Parent: world,
-            )
-        }
-    }
+    let world = Folder(Name: "Valley", Parent: workspace)
+    plant(world, land.stood)
 
     Part(
         Name: "Water",
         Size: Vector3(100, 0.1, SIDE * 2) * METRE,
-        CFrame: CFrame(Vector3(-260, land.water - 0.05, 0) * METRE),
+        CFrame: CFrame(Vector3(FORD, land.water - 0.05, 0) * METRE),
         Anchored: true,
         CanCollide: false,
-        Transparency: 0.45,
-        Color: Color3.fromRGB(120, 140, 150),
-        Material: .SmoothPlastic,
+        CanTouch: false,
+        CanQuery: false,
+        CastShadow: false,
+        Transparency: 0.35,
+        Reflectance: 0.12,
+        Color: Color3.fromRGB(74, 82, 70),
+        Material: .Glass,
         Parent: world,
     )
-
-    -- Thin air: what is 500 metres away has to be seen.
-    if let air = Lighting.FindFirstChildOfClass("Atmosphere") as? Atmosphere {
-        air.Density = 0.12
-        air.Haze = 0
-    }
-
-    -- The sky comes a moment after the rest, and would change every color.
-    Lighting.EnvironmentDiffuseScale = 0
-    Lighting.EnvironmentSpecularScale = 0
-    Lighting.Ambient = Color3.fromRGB(150, 147, 141)
-    Lighting.OutdoorAmbient = Color3.fromRGB(132, 130, 124)
 
     -- A stretch at a time, or the first second would stand still.
     var x = WEST
 
     while x < -WEST {
-        await draw(world, surface(land, x, x + STRETCH))
+        let made = surface(land, x, x + STRETCH)
+
+        for skin in Skin.cases {
+            await draw(world, made, skin)
+        }
+
         x += STRETCH
         await task.wait()
+    }
+
+    let country = beyond()
+
+    for skin in Skin.cases {
+        await draw(world, country, skin)
+        await task.wait()
+    }
+
+    for one in trees_beyond() {
+        if let shape = far_shape(one.name) {
+            if let part = copied(shape, one.at, one.size) {
+                part.Parent = world
+            }
+        }
     }
 }

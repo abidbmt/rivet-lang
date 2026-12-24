@@ -333,13 +333,16 @@ def pole():
 
 
 def stook():
-    """Sheaves that lean on one another."""
+    """Sheaves that lean on one another, their ears together."""
     h = Heap('ValleyStraw', smooth=True)
     rng = np.random.default_rng(23)
-    corn = np.array([0.80, 0.70, 0.48])
-    for i in range(6):
-        x, s = (i // 2 - 1) * 0.42 + rng.normal(0, 0.04), (-1 if i % 2 else 1)
-        h.tube([(x, 0, s * 0.42), (x, 0.55, s * 0.2), (x, 0.8, s * 0.1), (x + rng.normal(0, 0.05), 1.25, s * 0.02)], [0.24, 0.13, 0.17, 0.25], 7, [corn * 0.55, corn * 0.85, corn, corn * 1.1], cap=True)
+    corn = np.array([0.80, 0.71, 0.50])
+    feet = [(x, s * 0.42) for x in (-0.5, -0.17, 0.17, 0.5) for s in (-1, 1)] + [(-0.78, 0), (0.78, 0)]
+    for x, z in feet:
+        top = np.array([x * 0.55 + rng.normal(0, 0.04), 1.12 + rng.normal(0, 0.06), z * 0.18])
+        foot = np.array([x + rng.normal(0, 0.04), -0.03, z])
+        line = [foot, foot + (top - foot) * 0.55, foot + (top - foot) * 0.72, top, top + [x * 0.12, 0.17, z * 0.1]]
+        h.tube(line, [0.25, 0.17, 0.15, 0.19, 0.06], 7, [corn * 0.5, corn * 0.85, corn * 0.8, corn, corn * 1.1], cap=True)
     return {'Straw': h}
 
 

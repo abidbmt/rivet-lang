@@ -1,5 +1,5 @@
-use ground.{SIDE, WEST, ground}
-use numbers.{METRE}
+use ground.{ground}
+use numbers.{METRE, SIDE, WEST}
 use surface.{surface}
 
 -- The ground one sees is the ground one drives on, and it has no holes.

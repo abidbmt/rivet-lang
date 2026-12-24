@@ -1,6 +1,14 @@
 -- The world counts in metres. Only what is drawn is in studs.
 pub let METRE = 1 / 0.28
 
+-- The valley, from its middle: 1,500 metres from west to east and 400 from north to south.
+pub let WEST = -750
+pub let SIDE = 200
+
+-- Where the road goes through the stream, and how far it is from its middle to its edge.
+pub let FORD = -260
+pub let ROAD = 2.8
+
 pub fn studs(at: CFrame) -> CFrame {
     at.Rotation + at.Position * METRE
 }

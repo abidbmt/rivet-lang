@@ -66,13 +66,13 @@ def tree(seed, high, thick, eggs, card, cells, tint=1.0, hang=False, bare=0.3, c
 def oak(seed, high=9.5):
     rng = np.random.default_rng(seed)
     k = high / 9.5
-    eggs = [((0, 6.4 * k, 0), (2.7 * k, 2.4 * k, 2.7 * k), 44)]
+    eggs = [((0, 6.4 * k, 0), (2.7 * k, 2.4 * k, 2.7 * k), 58)]
     for i in range(6):
         a = i * 1.05 + rng.uniform(-0.25, 0.25)
         r = rng.uniform(1.9, 2.8) * k
-        eggs.append(((np.cos(a) * r, rng.uniform(4.5, 6.6) * k, np.sin(a) * r), (1.95 * k, 1.5 * k, 1.95 * k), 24))
-    eggs.append(((0.3, 8.1 * k, -0.2), (1.8 * k, 1.3 * k, 1.8 * k), 16))
-    return tree(seed, high, 0.3 * k, eggs, 2.3 * k, [FULL, FULL, ROUND, LOOSE])
+        eggs.append(((np.cos(a) * r, rng.uniform(4.5, 6.6) * k, np.sin(a) * r), (1.95 * k, 1.5 * k, 1.95 * k), 32))
+    eggs.append(((0.3, 8.1 * k, -0.2), (1.8 * k, 1.3 * k, 1.8 * k), 20))
+    return tree(seed, high, 0.3 * k, eggs, 1.95 * k, [FULL, FULL, ROUND, LOOSE])
 
 
 def poplar(seed, high=14.0):
@@ -98,7 +98,7 @@ def bush(seed, size=1.0):
     return h
 
 
-def hedge(seed, long=4.0, high=2.5, bank=0.75, cards=58, tint=0.95):
+def hedge(seed, long=4.0, high=2.5, bank=0.75, cards=80, tint=0.95):
     """A hedge that has grown on its bank for three hundred years."""
     rng = np.random.default_rng(seed)
     e, h = Heap('ValleyEarth', smooth=True), Heap('leaves')
@@ -110,7 +110,7 @@ def hedge(seed, long=4.0, high=2.5, bank=0.75, cards=58, tint=0.95):
             for z, y in ring:
                 j = 0 if i in (0, 4) else rng.uniform(-0.1, 0.1)
                 P.append((x, y + j, z + j))
-                C.append(np.array([0.36, 0.40, 0.17]) * (0.75 + 0.35 * max(y, 0) / bank) * rng.uniform(0.9, 1.1))
+                C.append(np.array([0.27, 0.33, 0.14]) * (0.7 + 0.3 * max(y, 0) / bank) * rng.uniform(0.9, 1.1))
         n = len(ring)
         F = [(i * n + k, i * n + k + 1, (i + 1) * n + k + 1, (i + 1) * n + k) for i in range(4) for k in range(n - 1)]
         e.add(P, F, C)
@@ -122,7 +122,7 @@ def hedge(seed, long=4.0, high=2.5, bank=0.75, cards=58, tint=0.95):
         y = bank * 0.7 + t * (high - bank * 0.7 - 0.25)
         out = unit([rng.normal(0, 0.45), 0.25 + 0.5 * t, side])
         right = unit(np.cross([0, 1, 0], out))
-        k = rng.uniform(1.25, 1.75) * min(1, high / 1.7)
+        k = rng.uniform(1.0, 1.4) * min(1, high / 1.7)
         up = np.cross(out, right)
         cell = [FULL, ROUND, LOOSE][rng.integers(3)]
         h.card((x, y, side * thick * (1 - 0.6 * t) * rng.uniform(0.6, 1.1)), right * k, up * k, cell, lambda p: unit([0, 0.55 + 0.5 * t, side]), tint * (0.68 + 0.32 * t))
@@ -143,21 +143,22 @@ def tuft(cell, wide, high, cards=3, seed=0, tint=1.0, look='weeds'):
 
 
 def sward(seed, side=2.4, rows=7, high=0.3, tint=1.0, dry=0.25):
-    """A patch of a meadow."""
+    """A patch of a meadow: short rows of blades every way, and tufts that stand out of them."""
     h = Heap('weeds')
     rng = np.random.default_rng(seed)
-    for i in range(rows * 2):
-        a = (0 if i < rows else np.pi / 2) + rng.normal(0, 0.25)
-        off = ((i % rows) + 0.5) / rows * side - side / 2 + rng.normal(0, 0.05)
-        way, over = np.array([np.cos(a), 0, np.sin(a)]), np.array([-np.sin(a), 0, np.cos(a)])
+    a0, b0, c0, d0 = STRIP
+    low = np.array([0.86, 0.86, 1, 1]) * tint
+    for i in range(rows * 5):
+        t = (i * 0.618) % 1
+        x, z = ((i + 0.5) / (rows * 5) - 0.5) * side, (t - 0.5) * side
+        a = rng.uniform(0, np.pi)
         k = rng.uniform(0.75, 1.3) * high
-        if rng.random() < dry:
-            for t in (-0.27, 0.27):
-                h.card(over * off + way * side * (t + rng.normal(0, 0.05)) + [0, k * 0.72, 0], way * side * 0.36, (0, k * 1.6, 0), [TALL, DRY][rng.integers(2)], (0, 1, 0), np.array([0.82, 0.82, 1, 1]) * tint)
+        way = np.array([np.cos(a), 0, np.sin(a)])
+        if rng.random() < dry * 0.6:
+            h.card((x, k * 0.72, z), way * k * 2.6, (0, k * 1.5, 0), [TALL, DRY][rng.integers(2)], (0, 1, 0), low)
         else:
-            a0, b0, c0, d0 = STRIP
-            cell = (a0, b0, c0, d0) if rng.random() < 0.5 else (c0, b0, a0, d0)
-            h.card(over * off + [0, k * 0.47, 0], way * side, (0, k, 0), cell, (0, 1, 0), np.array([0.82, 0.82, 1, 1]) * tint)
+            from_ = rng.uniform(a0, c0 - 0.26)
+            h.card((x, k * 0.45, z), way * 0.85, (0, k, 0), (from_, b0, from_ + 0.25, d0), (0, 1, 0), low)
     return h
 
 

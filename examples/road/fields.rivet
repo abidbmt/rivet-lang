@@ -1,0 +1,156 @@
+use ground.{Valley}
+use numbers.{FORD, SIDE, WEST}
+
+-- Whose land it is: what grows in each field of the valley, and where one ends. One rule lays fields of all sizes along
+-- the road, and a few places are said by hand.
+
+-- What a man sees from his own feet: so far from the road's middle its verge ends and a field begins.
+pub let VERGE = 13
+
+-- The field beside the road ends here, metres from north to south, and another begins.
+pub let FAR_NORTH = -95
+pub let FAR_SOUTH = 105
+
+-- Fields' ends lie on the corners of the ground.
+let CELL = 5
+
+pub enum Land {
+    Verge
+    Meadow
+    Pasture
+    Stubble
+    Plough
+    Orchard
+    Wood
+    Yard
+
+    -- The picture it shows, one of the kit's.
+    fn skin(self) -> Skin {
+        match self {
+            Verge => .Turf
+            Meadow => .Turf
+            Pasture => .Turf
+            Stubble => .Stubble
+            Plough => .Soil
+            Orchard => .Turf
+            Wood => .Litter
+            Yard => .Soil
+        }
+    }
+
+    -- What that picture is laid over with, so that no two fields are one green.
+    fn tint(self) -> Color3 {
+        match self {
+            Verge => Color3.fromRGB(255, 255, 255)
+            Meadow => Color3.fromRGB(238, 255, 226)
+            Pasture => Color3.fromRGB(255, 240, 190)
+            Stubble => Color3.fromRGB(255, 246, 226)
+            Plough => Color3.fromRGB(226, 208, 190)
+            Orchard => Color3.fromRGB(226, 246, 214)
+            Wood => Color3.fromRGB(200, 196, 184)
+            Yard => Color3.fromRGB(255, 240, 216)
+        }
+    }
+}
+
+pub enum Skin {
+    Turf
+    Stubble
+    Soil
+    Litter
+
+    -- The road's own, as wide as its middle and both edges.
+    Gravel
+    Mud
+    Paved
+}
+
+pub struct Field {
+    from: int
+    to: int
+    side: int               -- -1 north of the road, 1 south
+    far: bool               -- the second one from the road
+    land: Land
+
+    fn holds(self, x: number, side: int, far: bool) -> bool {
+        self.from <= x and x < self.to and self.side == side and self.far == far
+    }
+}
+
+-- What is so by hand: the camp, the cottage's orchard, the churchyard, the wood and the farm.
+let KNOWN = [
+    Field(from: WEST, to: -665, side: -1, far: false, land: .Yard),
+    Field(from: WEST, to: -665, side: 1, far: false, land: .Yard),
+    Field(from: -205, to: -145, side: 1, far: false, land: .Pasture),
+    Field(from: -145, to: -85, side: 1, far: false, land: .Orchard),
+    Field(from: -85, to: 0, side: 1, far: false, land: .Stubble),
+    Field(from: -170, to: -65, side: -1, far: false, land: .Meadow),
+    Field(from: -65, to: -5, side: -1, far: false, land: .Wood),
+    Field(from: -5, to: 85, side: -1, far: false, land: .Stubble),
+    Field(from: 115, to: 185, side: -1, far: false, land: .Meadow),
+    Field(from: -80, to: 560, side: -1, far: true, land: .Wood),
+    Field(from: 595, to: 665, side: 1, far: false, land: .Orchard),
+    Field(from: 665, to: -WEST, side: -1, far: false, land: .Yard),
+    Field(from: 665, to: -WEST, side: 1, far: false, land: .Yard),
+]
+
+let GROWN = [Land.Meadow, .Pasture, .Stubble, .Plough, .Stubble, .Meadow]
+
+-- The fields of one row, from west to east.
+fn row(side: int, far: bool, chance: Random) -> [Field] {
+    let made: [Field] = []
+    var x = WEST
+    var last = Land.Yard
+
+    while x < -WEST {
+        if let known = KNOWN.find(|one| one.holds(x, side, far)) {
+            made.push(known)
+            last = known.land
+            x = known.to
+            continue
+        }
+
+        let next = KNOWN.filter(|one| one.side == side and one.far == far and one.from > x).least(|one| one.from)?.from ?? -WEST
+        var to = x + chance.NextInteger(14, if far { 34 } else { 24 }) * CELL
+
+        -- No field so narrow that nobody would have made it.
+        if next - to < 12 * CELL {
+            to = next
+        }
+
+        let others = GROWN.filter(|one| one != last)
+        last = others[chance.NextInteger(1, others.len())]
+        made.push(Field(from: x, to: to, side: side, far: far, land: last))
+        x = to
+    }
+
+    made
+}
+
+-- Four rows: the nearer and the farther one north of the road, and the same south of it.
+pub fn laid_out() -> [[Field]] {
+    let chance = Random(11)
+    [row(-1, false, chance), row(-1, true, chance), row(1, false, chance), row(1, true, chance)]
+}
+
+pub fn field_at(valley: Valley, x: number, z: number) -> Field? {
+    if math.abs(x) >= -WEST or math.abs(z) > SIDE {
+        return nil
+    }
+
+    let south = valley.off(x, z) > 0
+    let far = z < FAR_NORTH or z > FAR_SOUTH
+    let row = valley.fields[(if south { 3 } else { 1 }) + (if far { 1 } else { 0 })]
+    row.find(|one| x < one.to)
+}
+
+pub fn land_at(valley: Valley, x: number, z: number) -> Land {
+    let field = field_at(valley, x, z) ?? return .Meadow
+    let off = math.abs(valley.off(x, z))
+
+    if off < VERGE and field.land != .Yard or math.abs(x - FORD) < 26 {
+        .Verge
+    } else {
+        field.land
+    }
+}
