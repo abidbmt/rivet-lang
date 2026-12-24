@@ -3,7 +3,7 @@ use arena.{arena, screen}
 use evening.{Mine, choose, evening, plan, who_is}
 use evening_clock.{seconds, truck_run}
 use first.{begin, first_words}
-use keys.{Keys, reading}
+use keys.{Keys, hand_key, reading}
 use north.{at_peace}
 use numbers.{METRE, numbers}
 use soldier.{Soldier, fallen}
@@ -27,6 +27,7 @@ pub text Taught in English {
     Follow(name: string, way: string, metres: int) => "Follow {name}: {metres} metres, {way}"
     Breath => "Hold your breath"
     Truck(way: string) => "Walk to your truck, {way}"
+    Board(key: string) => "Get on at its back: {key}"
 }
 
 pub let lessons = goals(Lesson.cases, |lesson| "{lesson}")
@@ -34,6 +35,9 @@ pub let lessons = goals(Lesson.cases, |lesson| "{lesson}")
 -- A leader who is farther away than this is out of sight, and one this near is followed, in metres.
 let FAR = 120
 let WITH = 14
+
+-- This near one stands beside the truck, and looks for the way on, in metres.
+let BESIDE = 9
 
 -- From farther away than this nobody walks back to the truck, in metres.
 let NEAR = 250
@@ -146,7 +150,7 @@ client fn tens(to: Vector3?) -> int {
 }
 
 client fn truck_at() -> Vector3 {
-    truck_place(my_road, truck_run, seconds()).Position
+    (truck_place(my_road, truck_run, seconds()) * CFrame(0, 0, 4 * METRE)).Position
 }
 
 client fn truck_stands() -> bool {
@@ -190,7 +194,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
             wait: 0.5,
         )
         Truck => Ask(
-            text: Taught.Truck(way: way(to_truck())),
+            text: if (to_truck()?.Magnitude ?? 0) < BESIDE * METRE { Taught.Board(key: hand_key()) } else { Taught.Truck(way: way(to_truck())) },
             needed: || {
                 let off = to_truck() ?? return false
                 free() != nil and Led.mine.by != 0 and Led.mine.far and off.Magnitude < NEAR * METRE
