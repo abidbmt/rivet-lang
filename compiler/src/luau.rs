@@ -799,6 +799,7 @@ fn write_with(
         if !program.benches.is_empty() {
             w.lines(crate::runtime::BENCH);
         }
+        w.lines(crate::runtime::WHERE);
         w.lines(crate::runtime::TESTS);
     } else if w.play {
         w.lines(crate::runtime::EXPECT);

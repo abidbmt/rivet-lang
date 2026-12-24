@@ -509,7 +509,7 @@ impl Debuggee {
             None if result == "ok" => (true, String::new()),
             Some(("ok", _)) => (true, String::new()),
             Some(("expect", why)) => (false, why.to_string()),
-            Some(("error", why)) => (false, format!("stopped with an error: {why}")),
+            Some(("error", why)) => (false, crate::tests::stopped(why)),
             _ => (false, result.clone()),
         };
         Ok(Run {

@@ -502,14 +502,17 @@ do
 		local first = nil
 		local level = 2
 		while true do
-			local s, l, name = debug.info(level, "sln")
+			local s, l, name, f = debug.info(level, "slnf")
 			if s == nil then
 				break
 			end
 			local at = s == source and place(l)
 			if at and not framework(at) then
 				first = first or at
-				table.insert(out, if name ~= "" then `  at {at}, in {name}` else `  at {at}`)
+				-- Luau wrote a small function into the one that calls it when
+				-- the line comes before the function named.
+				local how = if l < debug.info(f, "l") then "called in" else "in"
+				table.insert(out, if name ~= "" then `  at {at}, {how} {name}` else `  at {at}`)
 			end
 			level += 1
 		end
@@ -3392,6 +3395,38 @@ local function rivet_expect(at: string, what: string, l: any?, r: any?, lhow: st
 	error({ rivet_expect = text }, 0)
 end"#;
 
+/// The places a test's stop passed through, a line each below its message,
+/// which `tests::stopped` names in Rivet: of the thread that stopped, or of
+/// the running one, called by `xpcall`'s handler, down to the function
+/// `last`. A stop `rivet_thread` reported names them already.
+pub const WHERE: &str = r#"local function rivet_where(message: any, thread: thread?, last: any): any
+	if type(message) ~= "string" or string.find(message, "\n  in the ", 1, true) then
+		return message
+	end
+	local out = { message }
+	local level = if thread == nil then 3 else 0
+	while true do
+		local s, l, name, f
+		if thread == nil then
+			s, l, name, f = debug.info(level, "slnf")
+		else
+			s, l, name, f = debug.info(thread, level, "slnf")
+		end
+		if s == nil then
+			break
+		end
+		if l > 0 then
+			local how = if l < debug.info(f, "l") then "called in" else "in"
+			table.insert(out, if name ~= "" then `  at {s}:{l}, {how} {name}` else `  at {s}:{l}`)
+		end
+		if f == last then
+			break
+		end
+		level += 1
+	end
+	return table.concat(out, "\n")
+end"#;
+
 /// The tests' own stand-ins off Roblox: a Vector3 made by Luau's vector, a
 /// `warn` that prints, and a clock of their own. A test that waits moves the clock to the next thread
 /// due, in frames of 1/60 s, and runs nothing in between, so a minute of game
@@ -3414,7 +3449,7 @@ local rivet_epoch = os.time()
 local function rivet_resume(thread: thread, ...: any)
 	local ok, message = coroutine.resume(thread, ...)
 	if not ok and rivet_stop == nil then
-		rivet_stop = { message }
+		rivet_stop = { rivet_where(message, thread, nil) }
 	end
 end
 local function rivet_later(frames: number, thread: thread, ...: any)
@@ -4269,7 +4304,9 @@ if not rivet_ok then
 else
 	local test = rivet_tests[RIVET_PICK]
 	task.spawn(function()
-		local ok, message = pcall(test[2])
+		local ok, message = xpcall(test[2], function(message)
+			return rivet_where(message, nil, test[2])
+		end)
 		if ok then
 			rivet_result = "ok"
 		elseif type(message) == "table" and message.rivet_expect then

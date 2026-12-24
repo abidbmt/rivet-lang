@@ -504,6 +504,38 @@ pub fn on_clients(p: &Program) -> HashMap<String, String> {
     out
 }
 
+/// What a report says of a stop: its message, then each of the game's lines
+/// it passed through (`runtime::WHERE`), Rivet's own Luau and the
+/// framework's left out. A stop in the test's own line names no other.
+pub fn stopped(why: &str) -> String {
+    let (what, came) = why.split_once('\n').unwrap_or((why, ""));
+    let lines: Vec<String> = came
+        .lines()
+        .filter_map(|l| {
+            let Some(at) = l.strip_prefix("  at ") else {
+                return Some(l.to_string());
+            };
+            if !at.contains(".rivet:") || at.starts_with("rivet/") {
+                return None;
+            }
+            // The test's function is `test`, or `test_` after another.
+            Some(match at.rsplit_once("in test") {
+                Some((at, rest)) if rest.bytes().all(|b| b == b'_') => {
+                    format!("  at {at}in the test")
+                }
+                _ => l.to_string(),
+            })
+        })
+        .collect();
+    let own = matches!(&lines[..], [one] if one.ends_with(", in the test"));
+    let mut out = format!("stopped with an error: {what}");
+    for l in lines.iter().filter(|_| !own) {
+        out.push('\n');
+        out.push_str(l);
+    }
+    out
+}
+
 /// Every test of the program in the order written, with the outcomes of
 /// those that ran: a test on Roblox that did not run says why it runs there.
 pub fn merge(
@@ -593,12 +625,21 @@ pub fn run_counting(
         std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
         std::fs::write(&path, text).map_err(|e| e.to_string())?;
     }
-    let result = std::fs::write(&file, &module.text)
+    let result = std::fs::write(&file, uninlined(&module.text))
         .map_err(|e| e.to_string())
         .and_then(|()| run_each(module, luau, &file, coverage.then_some(dir.as_path())));
     let _ = std::fs::remove_dir_all(&dir);
     let (outcomes, hits) = result?;
     Ok((outcomes, hits.map(|h| covered(module, &h))))
+}
+
+/// A module as a test runs it here: at Luau's level 2, which a module with an
+/// `@native` function always has, a small function is written into the one
+/// that calls it, and a stop couldn't name each line it came through.
+pub fn uninlined(text: &str) -> String {
+    text.replacen("--!optimize 2\n", "--!optimize 1\n", 1)
+        .replace("@native local function", "local function")
+        .replace("@native function", "function")
 }
 
 /// A Luau given by a path made absolute, since its run starts in another
@@ -666,7 +707,7 @@ fn run_each(
             // store's queue, doesn't change it.
             Some(("ok", _)) => (true, String::new()),
             Some(("expect", why)) => (false, why.to_string()),
-            Some(("error", why)) => (false, format!("stopped with an error: {why}")),
+            Some(("error", why)) => (false, stopped(why)),
             _ => (false, result.clone()),
         };
         let mut detail = why;
@@ -1252,7 +1293,8 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
     }
     let server = if on_roblox { SERVER_HEAD } else { "" };
     format!(
-        "{server}{head}local rivet_program = function(game, Instance, rivet_play) {body}end\n{}\n",
+        "{server}{head}local rivet_program = function(game, Instance, rivet_play) {body}end\n{}\n{}\n",
+        crate::runtime::WHERE,
         crate::runtime::PLAY
             .replace("RIVET_PICK", &(i + 1).to_string())
             .replace("RIVET_LIMIT", &ROBLOX_LIMIT.to_string())
@@ -1416,7 +1458,7 @@ fn run_task(
         // store's queue, doesn't change it.
         Some(("ok", _)) => (true, String::new()),
         Some(("expect", why)) => (false, why.to_string()),
-        Some(("error", why)) => (false, format!("stopped with an error: {why}")),
+        Some(("error", why)) => (false, stopped(why)),
         _ => (false, result.clone()),
     };
     let mut detail = why;
@@ -1621,7 +1663,7 @@ pub fn bench(
                         t.passed = false;
                         let why = match result.split_once('\n') {
                             Some(("expect", why)) => why.to_string(),
-                            Some(("error", why)) => format!("stopped with an error: {why}"),
+                            Some(("error", why)) => stopped(why),
                             _ => result.clone(),
                         };
                         t.detail = why;

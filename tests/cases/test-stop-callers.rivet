@@ -1,0 +1,38 @@
+-- A stop in a test names each line it came through, on a server or off one.
+
+fn best(hits: [int]) -> int {
+    hits[hits.len()]
+}
+
+fn report(hits: [int]) -> string {
+    let hit = best(hits)
+    "the last hit did {hit}"
+}
+
+fn said(player: Player, hits: [int]) -> string {
+    "{player.Name}: {report(hits)}"
+}
+
+test("a report") {
+    print(report([3]))
+    print(report([]))
+}
+
+test("a report in a block") {
+    let all: [[int]] = [[1], []]
+
+    for hits in all {
+        print(report(hits))
+    }
+}
+
+test("a player's report") {
+    let ana = await join("Ana")
+    print(said(ana, [3]))
+    print(said(ana, []))
+}
+
+test("a stop in the test's own line") {
+    let hits: [int] = []
+    print(hits[1])
+}

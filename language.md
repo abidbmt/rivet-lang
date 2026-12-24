@@ -1115,6 +1115,8 @@ rules.rivet:129: an int // by 0
   in the `spawn` at market.rivet:73
 ```
 
+On Roblox, Luau makes a small function part of the one that calls it. A stop in one reads `at rules.rivet:129, called in share_chest`: the line is the small function's, and the name is its caller's. `rivet test` keeps them apart, so a stop in a test names every line it came through.
+
 On the server, a stop also lists the last calls the server heard, to remotes and presses of an `input struct`, each with who sent it and its values, so a bug that needs two players can be played again. In a remote, or a handler of a press, the stop names its own call:
 
 ```text
