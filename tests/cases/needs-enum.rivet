@@ -1,0 +1,24 @@
+enum Slot {
+    Weapon,
+    Armor,
+}
+
+enum Item {
+    Stick,
+    Rock,
+}
+
+enum Hit {
+    Struck(damage: int),
+}
+
+struct Stack {
+    item: Item,
+    count: int = 1,
+}
+
+let gear = [.Weapon: Stack(item: .Stick)]
+let worn = [.Armor: 1, .Weapon: 2]
+let ground = .Neon
+let hit = .Struck(3)
+let lost = .Nowhere
