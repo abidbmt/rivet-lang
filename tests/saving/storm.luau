@@ -6,7 +6,7 @@
 -- What must hold, whatever fails:
 --   * a save that answered `true` is in the store, and no later write or load holds less;
 --   * nobody whose save is there is ever given a new player's;
---   * gems are neither copied nor lost by a trade;
+--   * gems and things are neither copied nor lost, whatever a trade and what is done beside it come to;
 --   * once all is well again, everyone connected has their save, and every `save` was answered;
 --   * what a server of the newer game saved is never undone by one of the older.
 local MODE, FIRST, LAST = ...
@@ -471,6 +471,37 @@ local function new_server(w, studio: boolean?, refusal: string?, build: any, ver
 			record.count += 1
 		end
 	end
+	-- Something done beside whatever else goes on, a trade too: a gem or a thing is earned or used, and saved.
+	function server.live(user: number)
+		local p = server.players[user]
+		local record = if p then server.kind.saves[p] else nil
+		if record == nil or record.worn == nil then
+			return
+		end
+		local roll = w.pick(1, 5)
+		local made: string? = nil
+		if roll == 1 then
+			record.gems += 1
+			record.earned += 1
+		elseif roll == 2 and record.gems > 0 then
+			record.gems -= 1
+			record.spent += 1
+		elseif roll == 3 then
+			w.ids += 1
+			made = `T{w.ids}`
+			table.insert(record.bag, w.pick(1, #record.bag + 1), { name = made, uses = 0 })
+		elseif roll == 4 and #record.bag > 0 then
+			table.insert(record.worn, table.remove(record.bag, w.pick(1, #record.bag)).name)
+		elseif #record.bag > 0 then
+			record.bag[w.pick(1, #record.bag)].uses += 1
+		end
+		w.say(`{server.name}: P{user} has {record.gems} gems, {record.earned} earned, {record.spent} spent, {#record.bag} things`)
+		task.spawn(function()
+			if server.kind:save(p) and made then
+				w.made[made] = `P{user} on {server.name}`
+			end
+		end)
+	end
 	function server.give(a: number, b: number)
 		local pa, pb = server.players[a], server.players[b]
 		if pa == nil or pb == nil then
@@ -483,6 +514,9 @@ local function new_server(w, studio: boolean?, refusal: string?, build: any, ver
 				if x.gems > 0 then
 					x.gems -= 1
 					y.gems += 1
+				end
+				if x.worn ~= nil and #x.bag > 0 then
+					table.insert(y.bag, table.remove(x.bag, 1))
 				end
 			end)
 			w.waiting[id] = nil
@@ -530,6 +564,8 @@ end
 local function storm_world(seed: number, users: number)
 	local w = new_world(seed)
 	w.users = users
+	-- Each thing that a save which answered `true` held, by its name.
+	w.made = {}
 	w.wrote = function(name, key, value, server)
 		if name == "global/Purse" then
 			local user = tonumber(string.sub(key, 8))
@@ -578,21 +614,52 @@ local function storm_world(seed: number, users: number)
 		end
 		server.close()
 	end
-	function w.gems(): number
-		local sum = 0
-		for user = 1, users do
-			local e = (w.stores["global/Purse"] or {})[`player_{user}`]
-			local gems = if e and e.value.gems then e.value.gems else 10
-			local trade = if e then e.value.rivet_trade else nil
-			if trade then
-				local t = (w.stores["global/RivetTrades"] or {})[trade.id]
-				if t and (t.value == "pending" or t.value == "undone") then
-					gems = trade.before.gems or gems
+	-- Each save as a server that loads it would find it.
+	local function found(user: number): any
+		local e = (w.stores["global/Purse"] or {})[`player_{user}`]
+		local save = if e then copied(e.value) else {}
+		local trade = save.rivet_trade
+		if trade then
+			local t = (w.stores["global/RivetTrades"] or {})[trade.id]
+			if t and (t.value == "pending" or t.value == "undone") then
+				for name, v in trade.before do
+					save[name] = v
+				end
+				for _, name in trade.cleared or {} do
+					save[name] = nil
 				end
 			end
-			sum += gems
 		end
-		return sum
+		return save
+	end
+	function w.count_all()
+		local gems, seen = 0, {}
+		for user = 1, users do
+			local save = found(user)
+			gems += (save.gems or 10) + (save.spent or 0) - (save.earned or 0)
+			if save.worn == nil then
+				continue
+			end
+			for _, thing in save.bag do
+				seen[thing.name] = (seen[thing.name] or 0) + 1
+			end
+			for _, name in save.worn do
+				seen[name] = (seen[name] or 0) + 1
+			end
+		end
+		if gems ~= 10 * users then
+			w.fault(`there are {gems - 10 * users} gems too many`)
+		end
+		for name, times in seen do
+			if times > 1 then
+				w.fault(`there are {times} of the thing {name}`)
+			end
+		end
+		for name, by in w.made do
+			if seen[name] == nil then
+				w.fault(`the thing {name}, saved for {by}, is gone`)
+			end
+		end
 	end
 	-- All is well again: who is connected must have their save, whoever asked must hear, and no gem is gone.
 	function w.settle()
@@ -642,9 +709,7 @@ local function storm_world(seed: number, users: number)
 				w.fault(`P{user} left, and the save is {if e then "still held" else "nowhere"}`)
 			end
 		end
-		if w.gems() ~= 10 * users then
-			w.fault(`there are {w.gems()} gems, and there were {10 * users}`)
-		end
+		w.count_all()
 	end
 	return w
 end
@@ -747,14 +812,20 @@ local function storm(seed: number, mild: boolean, updates: boolean): any
 			w.connect(user, servers[if together then 1 else w.pick(1, #servers)])
 		elseif roll <= 15 and server.newer then
 			gain(server, user)
-		elseif roll <= 35 then
+		elseif roll <= 25 then
 			server.count(user)
+		elseif roll <= 35 then
+			server.live(user)
 		elseif roll <= 45 then
 			server.more(user)
 		elseif roll <= 60 then
 			local other = w.pick(1, w.users)
 			if other ~= user and w.at[other] == server then
 				server.give(user, other)
+				while w.roll() < 0.6 do
+					server.live(if w.roll() < 0.5 then user else other)
+					w.run(w.roll() * 0.3)
+				end
 			end
 		elseif roll <= 80 then
 			w.disconnect(user, if w.roll() < 0.3 then w.roll() * 40 else 0)
@@ -852,6 +923,46 @@ function scenes.traded(w, one, two)
 	w.connect(1, two)
 	w.run(40)
 	two.count(1)
+	w.run(20)
+end
+-- What the trade gives is used at once, and more comes in beside it.
+function scenes.traded_and_used(w, one, two)
+	w.connect(1, one)
+	w.connect(2, one)
+	w.run(2)
+	local a, b = one.kind.saves[one.players[1]], one.kind.saves[one.players[2]]
+	if a == nil or b == nil then
+		w.run(60)
+		return
+	end
+	a.bag = { { name = "sword", uses = 0 }, { name = "lamp", uses = 0 } }
+	b.gems, b.spent = 0, 10
+	one.count(1)
+	one.count(2)
+	w.run(2)
+	one.give(1, 2)
+	for _ = 1, 8 do
+		w.run(0.15)
+		if b.gems > 0 then
+			b.gems -= 1
+			b.spent += 1
+		end
+		a.gems += 1
+		a.earned += 1
+		if #b.bag > 0 then
+			table.insert(b.worn, table.remove(b.bag, 1).name)
+		end
+		if #a.bag > 0 then
+			a.bag[1].uses += 1
+		end
+		one.count(1)
+		one.count(2)
+	end
+	w.run(3)
+	w.disconnect(2, 0)
+	w.connect(2, two)
+	w.run(20)
+	two.count(2)
 	w.run(20)
 end
 -- One side has used up its writes at once, so the other's is in the store seconds before it.

@@ -113,6 +113,7 @@ remote_open_chest.OnServerEvent:Connect(rivet_thread("remote `open_chest`", func
 end, true, rivet_unanswered, 1))
 
 rivet_said[1] = {"open_chest", false, "s"}
+rivet_watch(remote_open_chest, "open_chest", "a text of more than 200 characters", function(_, name) return (type(name) == "string" and #name <= 800 and (utf8.len(name) or 201) <= 200) end)
 
 local function offers(player)
 	remote_heard:FireClient(player, rivet_pack.heard({"Wait", 3}, 2))
@@ -183,6 +184,7 @@ remote_buy.OnServerEvent:Connect(rivet_thread("remote `buy`", function(player, r
 end, true, rivet_unanswered, 4))
 
 rivet_said[4] = {"buy", false, "s"}
+rivet_watch(remote_buy, "buy", "a text of more than 200 characters", function(_, item) return (type(item) == "string" and #item <= 800 and (utf8.len(item) or 201) <= 200) end)
 
 local function later(player, seconds: number)
 	task.wait(seconds)
@@ -205,3 +207,4 @@ remote_later.OnServerEvent:Connect(rivet_thread("remote `later`", function(playe
 end, nil, rivet_unanswered, 5))
 
 rivet_said[5] = {"later", false, "v"}
+rivet_watch(remote_later, "later", "a number that isn't a real one", function(_, seconds) return (type(seconds) == "number" and seconds * 0 == 0) end)

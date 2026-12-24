@@ -1397,6 +1397,22 @@ pub const LIMIT: &str = r#"local function rivet_limit(per_second: number): (Play
 	end
 end"#;
 
+/// In Studio and in a test, a server remote's call that is dropped says so,
+/// the first time for each remote: what came is checked a second time. A
+/// live server says nothing, since anybody could fill its log.
+/// `RIVET_WATCHED` is whether this is one of those.
+pub const WATCH: &str = r#"local function rivet_watch(remote: RemoteEvent, name: string, why: string, fits: (...any) -> (boolean, ...any))
+	if RIVET_WATCHED then
+		local said = false
+		remote.OnServerEvent:Connect(function(player, ...)
+			if not said and not fits(...) then
+				said = true
+				warn(`the server dropped {player.Name}'s call of the remote "{name}": it holds {why}`)
+			end
+		end)
+	end
+end"#;
+
 /// What every remote's packing and reading shares (`luau/wire.rs`), inside
 /// the block that holds them: one buffer each call packs into, grown when a
 /// call needs more and copied out at the length it reached; counts and ints
@@ -2618,6 +2634,8 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 	-- load couldn't read, so no server erases what another version saved.
 	-- `rivet_versions` holds the newest version of each place that wrote it.
 	-- A playtest in Studio is no version, so it reads what it can.
+	-- UNFIT stands for a field no save can hold, in a trade's.
+	local UNFIT = {}
 	local PLACE, VERSION = tostring(game.PlaceId), if studio then 0 else game.PlaceVersion
 	local function versions(data): any
 		return if type(data.rivet_versions) == "table" then data.rivet_versions else {}
@@ -2634,28 +2652,39 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				end
 				last, lost, left_out, holds = session.final, false, 0, session.asked
 				local out = if type(data) == "table" then data else {}
-				-- A trade not yet marked in RivetTrades is written as if it
-				-- hadn't happened; once marked, with what it changed as it
-				-- was before, which a load reads unless the trade is done.
+				-- While a trade is under way the store gets the save as it was
+				-- when the trade began, and nothing done since: before it is
+				-- marked in RivetTrades without the trade, and then with it,
+				-- and with what it changed as it was before, which a load
+				-- reads unless the trade is done.
 				local trade = session.trade
-				local hide = trade ~= nil and not trade.marked
+				local all = nil
+				if trade ~= nil then
+					all = if trade.marked then trade.after else trade.whole
+					if not trade.marked then
+						holds = trade.asked
+					end
+				end
 				for _, field in saved.fields do
-					if hide and trade.changed[field[1]] then
-						out[field[1]] = trade.before[field[1]]
+					local fits, value
+					if all ~= nil then
+						value = all[field[1]]
+						fits = value ~= UNFIT
 					else
-						local fits, value = rivet_field(field, record, true)
-						if fits then
-							out[field[1]] = value
-						else
-							left_out += 1
-						end
+						fits, value = rivet_field(field, record, true)
+					end
+					if fits then
+						out[field[1]] = value
+					else
+						left_out += 1
 					end
 					if field[4] ~= nil then
 						out[field[4]] = nil
 					end
 				end
 				-- The purchases given, newest last, so none is given twice.
-				out.rivet_receipts = if #session.bought > 0 then table.clone(session.bought) else nil
+				local bought = if trade ~= nil then trade.bought else session.bought
+				out.rivet_receipts = if #bought > 0 then table.clone(bought) else nil
 				out.rivet_trade = if trade ~= nil and trade.marked
 					then { id = trade.id, before = trade.before, cleared = trade.cleared }
 					else nil
@@ -2690,6 +2719,12 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			warn(`{saved.name} for {player.Name} was not saved, and is tried again: {err}`)
 		end
 		return false
+	end
+	-- What is asked for while a trade is under way is written once it ends.
+	local function traded(session)
+		while session.trade ~= nil and session.live do
+			task.wait()
+		end
 	end
 	-- Waits until a save may be written once more.
 	local function pace(session)
@@ -2738,10 +2773,9 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		end
 		if last then
 			saved.leaving[player.UserId] = session
-			-- A trade under way ends first, so the last save holds its end.
-			while session.trade ~= nil and session.live do
-				task.wait()
-			end
+		end
+		traded(session)
+		if last then
 			session.final = true
 		end
 		session.asked += 1
@@ -2760,6 +2794,9 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 	-- that takes, and gives `false` once this server no longer has the save.
 	-- With `once`, a write that failed gives `false` too.
 	local function save_now(saved, player, session, once: boolean?): boolean
+		if not once then
+			traded(session)
+		end
 		if not session.live then
 			return false
 		end
@@ -2973,9 +3010,6 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 	-- unless the trade is done; a "done" key is removed once set, and a key
 	-- that isn't there counts as done. So wherever a server stops, both
 	-- saves hold the trade or neither does.
-	-- What encoded gives for a field no save can hold: not false, which a
-	-- bool field holds.
-	local UNFIT = {}
 	-- Each field as a save holds it, UNFIT for one no save can hold.
 	local function encoded(saved, record)
 		local out = {}
@@ -2985,15 +3019,16 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		end
 		return out
 	end
-	-- What a change did to one save: the fields it changed, as they were.
-	local function changes(saved, record, before)
-		local after = encoded(saved, record)
-		local changed, kept, cleared = {}, {}, {}
+	-- What a trade did to one save: all of it before and after, and the
+	-- fields it changed as they were.
+	local function changes(saved, session, before)
+		local after = encoded(saved, session.record)
+		local any, kept, cleared = false, {}, {}
 		for _, field in saved.fields do
 			local name = field[1]
 			local was, now = before[name], after[name]
 			if was ~= UNFIT and now ~= UNFIT and not rivet_same(was, now) then
-				changed[name] = true
+				any = true
 				if was == nil then
 					table.insert(cleared, name)
 				else
@@ -3001,27 +3036,214 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				end
 			end
 		end
-		return { changed = changed, before = kept, cleared = cleared, marked = false, id = "" }
+		return {
+			any = any, whole = before, after = after, before = kept, cleared = cleared,
+			bought = table.clone(session.bought), asked = session.asked, marked = false, id = "",
+		}
 	end
-	local function put_back(saved, record, trade)
-		local any = false
-		local fresh = saved.fresh()
-		for _, field in saved.fields do
-			local name = field[1]
-			if trade.changed[name] then
-				any = true
-				local was = trade.before[name]
-				record[name] = if was == nil then nil else fresh[name]
-				rivet_read(record, { field }, { [name] = was }, false, true)
+	-- A trade's own change to a save, apart from what the game does to it
+	-- until the trade has ended. What a trade takes is gone at once, and what
+	-- it gives comes when it is done, so nothing is used that may have to go
+	-- back. `noted` is a value before the trade: each table with what it held.
+	local function noted(shape: any, v: any): any
+		if type(shape) == "string" or shape.cases or v == nil then
+			return v
+		elseif shape.maybe then
+			return noted(shape.maybe, v)
+		elseif shape.tags then
+			local _, json = rivet_encode(shape, v, true)
+			return { of = v, json = json }
+		end
+		local parts, unread = {}, nil
+		if shape.fields then
+			for _, field in shape.fields do
+				parts[field[1]] = noted(field[2], v[field[1]])
+			end
+			local left = rivet_unread[v]
+			unread = if left ~= nil then table.clone(left.parts) else nil
+		else
+			for k, item in v do
+				parts[k] = if shape.set then true else noted(shape.list or shape.map, item)
 			end
 		end
-		if any then
-			if saved.touched then
-				saved.touched()
+		return { of = v, parts = parts, unread = unread }
+	end
+	-- A value as it was noted, in the tables it was in.
+	local function restored(shape: any, was: any): any
+		if type(shape) == "string" or shape.cases or was == nil then
+			return was
+		elseif shape.maybe then
+			return restored(shape.maybe, was)
+		elseif shape.tags then
+			local _, value = rivet_decode(shape, was.json)
+			return value
+		end
+		if shape.fields then
+			for _, field in shape.fields do
+				was.of[field[1]] = restored(field[2], was.parts[field[1]])
 			end
-			if saved.mirror then
-				saved.mirror(saved, record)
+			if was.unread ~= nil then
+				rivet_unread[was.of].parts = table.clone(was.unread)
 			end
+		else
+			table.clear(was.of)
+			for k, item in was.parts do
+				was.of[k] = if shape.set then true else restored(shape.list or shape.map, item)
+			end
+		end
+		return was.of
+	end
+	-- Finds what the trade changed in a value: gives the value until the
+	-- trade has ended, and the change, or nil when there is none.
+	local split
+	local function split_items(shape: any, was: any, now: any): (any, any)
+		local change = { gained = {}, lost = {}, parts = {}, of = now }
+		if shape.list then
+			local number = shape.list == "int" or shape.list == "number"
+			if number and #now == #was.parts then
+				for i, item in was.parts do
+					now[i], change.parts[i] = split(shape.list, item, now[i])
+				end
+				return now, if next(change.parts) ~= nil then change else nil
+			end
+			-- Each item of the one that is in the other, a table by itself.
+			local plain = number or type(shape.list) == "string" or shape.list.cases
+			local left, notes = {}, {}
+			for _, item in was.parts do
+				local key = if plain then item else item.of
+				left[key] = (left[key] or 0) + 1
+				notes[key] = item
+			end
+			local stayed = {}
+			for i, item in now do
+				if (left[item] or 0) > 0 then
+					left[item] -= 1
+					stayed[item] = (stayed[item] or 0) + 1
+					if not plain then
+						_, change.parts[item] = split(shape.list, notes[item], item)
+					end
+				else
+					table.insert(change.gained, { i, item })
+				end
+			end
+			for i, item in was.parts do
+				local key = if plain then item else item.of
+				if (stayed[key] or 0) > 0 then
+					stayed[key] -= 1
+				else
+					table.insert(change.lost, { i, item })
+				end
+			end
+			for i = #change.gained, 1, -1 do
+				table.remove(now, change.gained[i][1])
+			end
+		else
+			for k, item in was.parts do
+				if now[k] == nil then
+					change.lost[k] = item
+				end
+			end
+			local number = shape.map == "int" or shape.map == "number"
+			for k, item in table.clone(now) do
+				if was.parts[k] == nil then
+					change.gained[k] = item
+					now[k] = nil
+				elseif not shape.set then
+					now[k], change.parts[k] = split(shape.map, was.parts[k], item)
+				end
+			end
+			change.counts = number
+		end
+		if next(change.gained) == nil and next(change.lost) == nil and next(change.parts) == nil then
+			return now, nil
+		end
+		return now, change
+	end
+	function split(shape: any, was: any, now: any): (any, any)
+		if type(shape) ~= "string" and shape.maybe then
+			if was == nil or now == nil then
+				return nil, if was == now then nil else { was = was, now = now, gift = was == nil }
+			end
+			return split(shape.maybe, was, now)
+		elseif shape == "int" or shape == "number" then
+			local held = math.min(was, now)
+			return held, if was == now then nil else { was = was, now = now, held = held }
+		elseif type(shape) == "string" or shape.cases then
+			return now, if was == now then nil else { was = was, now = now }
+		elseif shape.tags then
+			local _, json = rivet_encode(shape, now, true)
+			return now, if rivet_same(was.json, json) then nil else { was = was, now = now }
+		elseif shape.fields then
+			if now ~= was.of then
+				return now, { was = was, now = now }
+			end
+			local parts = {}
+			for _, field in shape.fields do
+				local name = field[1]
+				now[name], parts[name] = split(field[2], was.parts[name], now[name])
+			end
+			return now, if next(parts) ~= nil then { of = now, parts = parts, unread = was.unread } else nil
+		end
+		return split_items(shape, was, now)
+	end
+	-- Ends a trade's change to a value, which may have changed since: gives
+	-- what the trade gave when it is `done`, or else what it took.
+	local function ended(shape: any, v: any, change: any, done: boolean): any
+		if change == nil then
+			return v
+		elseif type(shape) ~= "string" and shape.maybe then
+			shape = shape.maybe
+		end
+		if change.gift then
+			return if done then change.now else v
+		elseif change.held ~= nil then
+			local whole = if done then change.now else change.was
+			return if v == change.held then whole else (v or 0) + whole - change.held
+		elseif change.parts == nil then
+			-- What was set in its place since stays.
+			return if done or v ~= change.now then v else restored(shape, change.was)
+		elseif shape.fields then
+			for _, field in shape.fields do
+				local name = field[1]
+				local part = change.parts[name]
+				if part ~= nil then
+					change.of[name] = ended(field[2], change.of[name], part, done)
+					if not done and change.unread ~= nil then
+						rivet_unread[change.of].parts[name] = change.unread[name]
+					end
+				end
+			end
+			return v
+		end
+		v = v or {}
+		local item_shape = shape.list or shape.map
+		for k, part in change.parts do
+			if type(k) == "table" then
+				ended(item_shape, k, part, done)
+			elseif v[k] ~= nil or part.held ~= nil then
+				v[k] = ended(item_shape, v[k], part, done)
+			end
+		end
+		for k, item in if done then change.gained else change.lost do
+			if shape.list then
+				local at = math.min(item[1], #v + 1)
+				table.insert(v, at, if done then item[2] else restored(item_shape, item[2]))
+			elseif change.counts then
+				v[k] = (v[k] or 0) + item
+			elseif shape.set then
+				v[k] = true
+			elseif done or v[k] == nil then
+				v[k] = if done then item else restored(item_shape, item)
+			end
+		end
+		return v
+	end
+	local function shown(saved, record)
+		if saved.touched then
+			saved.touched()
+		end
+		if saved.mirror then
+			saved.mirror(saved, record)
 		end
 	end
 	-- Ends a trade in RivetTrades: done when `keep`, else undone, unless
@@ -3077,31 +3299,36 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		end
 		local sa, sb = saved.sessions[a], saved.sessions[b]
 		local ra, rb = sa.record, sb.record
+		local shape = { fields = saved.fields }
+		local na, nb = noted(shape, ra), noted(shape, rb)
 		local ea, eb = encoded(saved, ra), encoded(saved, rb)
 		local ran, err = pcall(change, ra, rb)
-		local ta, tb = changes(saved, ra, ea), changes(saved, rb, eb)
-		if not ran then
-			put_back(saved, ra, ta)
-			put_back(saved, rb, tb)
-			error(err, 0)
+		local ta, tb = changes(saved, sa, ea), changes(saved, sb, eb)
+		local _, ca = split(shape, na, ra)
+		local _, cb = split(shape, nb, rb)
+		local kept: boolean? = nil
+		local function finish(did: boolean)
+			ended(shape, ra, ca, did)
+			ended(shape, rb, cb, did)
+			sa.trade, sb.trade = nil, nil
+			shown(saved, ra)
+			shown(saved, rb)
+			kept = did
 		end
 		-- A trade that changes nothing was refused by its own lines.
-		if next(ta.changed) == nil and next(tb.changed) == nil then
+		if not ran or not (ta.any or tb.any) then
+			finish(false)
+			if not ran then
+				error(err, 0)
+			end
 			return false
 		end
 		local at = crash.epoch
 		local id = HttpService:GenerateGUID(false)
 		ta.id, tb.id = id, id
 		sa.trade, sb.trade = ta, tb
-		local kept: boolean? = nil
-		local function finish(did: boolean)
-			if not did then
-				put_back(saved, ra, ta)
-				put_back(saved, rb, tb)
-			end
-			sa.trade, sb.trade = nil, nil
-			kept = did
-		end
+		shown(saved, ra)
+		shown(saved, rb)
 		-- In a thread of its own: what ends the thread that asked, a
 		-- Lifetime or a stop, must not leave the trade half made.
 		task.spawn(function()

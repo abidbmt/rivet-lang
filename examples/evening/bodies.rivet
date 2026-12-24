@@ -26,6 +26,9 @@ pub struct Walker {
     -- Where they were half a second ago, and for how long they got nowhere.
     was: Vector3 = Vector3.zero
     stuck: int = 0
+
+    -- A player who stands near enough to walk into.
+    beside: Soldier? = nil
 }
 
 pub let bodies: [int: Walker] = [:]
@@ -129,6 +132,51 @@ fn carry_on(evening: Evening) {
 -- How many walks are worked out in one step.
 let WALKS = 3
 
+-- How near a program comes to a player.
+let CLEAR = 1 * METRE
+
+-- From a soldier to another over the ground, for two who stand on the same floor.
+fn between(man: Soldier, other: Soldier) -> Vector3? {
+    let off = other.near.at - man.near.at
+    if math.abs(off.Y) > 1.5 * METRE { nil } else { Vector3(off.X, 0, off.Z) }
+}
+
+fn look_beside(evening: Evening, body: Walker) {
+    var least = 2 * METRE
+    body.beside = nil
+
+    for man in evening.men {
+        if man.player != nil and man.id != body.man.id and not man.down() {
+            let other = arena.at.thing(man.id) ?? continue
+            let far = (between(body.man, other) ?? continue).Magnitude
+
+            if far < least {
+                least = far
+                body.beside = other
+            }
+        }
+    }
+}
+
+-- Round a player, and back from one who comes too near: nobody walks through somebody's eyes.
+fn make_room(body: Walker) {
+    let off = between(body.man, body.beside ?? return) ?? return
+
+    if off.Magnitude < 0.01 or off.Magnitude > CLEAR * 1.5 {
+        return
+    }
+
+    let hands = body.man.hands
+    let (ahead, right) = (ahead_of(hands.yaw), right_of(hands.yaw))
+    let way = ahead * hands.ahead + right * hands.side
+    let to = off.Unit
+    let into = math.max(way.Dot(to), 0)
+    let asked = way + (to.Cross(Vector3.yAxis) - to) * into - to * math.max(1 - off.Magnitude / CLEAR, 0) * 2
+    let goes = if asked.Magnitude > 1 { asked.Unit } else { asked }
+    hands.ahead = goes.Dot(ahead)
+    hands.side = goes.Dot(right)
+}
+
 pub fn move_bodies(evening: Evening, tick: int) {
     var walks = 0
     carry_on(evening)
@@ -191,6 +239,12 @@ pub fn move_bodies(evening: Evening, tick: int) {
                 }
             }
         }
+
+        if (tick + id) % 6 == 0 {
+            look_beside(evening, body)
+        }
+
+        make_room(body)
     }
 }
 

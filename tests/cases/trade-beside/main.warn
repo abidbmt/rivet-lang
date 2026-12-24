@@ -1,0 +1,4 @@
+main.rivet:147:5: warning: two players' `coins` change one after the other, so a server that stops between their saves loses it or doubles it
+  147 |     to.coins -= 3
+      |     ^^^^^^^^^^^^^
+     help: change both in `Coffer.trade(a, b, |x, y| { ... })`, which saves both or neither

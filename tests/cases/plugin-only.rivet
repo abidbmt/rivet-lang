@@ -3,3 +3,5 @@ for picked in Selection.Get() {
 }
 
 let toolbar = plugin.CreateToolbar("Tools")
+
+print(StudioService.GridSize)

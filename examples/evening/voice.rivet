@@ -1,0 +1,130 @@
+use arena.{screen}
+use evening.{Mine, evening}
+use keys.{Keys}
+use numbers.{METRE}
+use others.{head_of}
+use people.{Evening, Trooper}
+
+-- Talking is Roblox's own voice: from each character's mouth, as far as a voice carries. The officer and the leaders
+-- carry a radio too: while they hold its key the others with one hear them, wherever they are. Nothing anybody says is
+-- read by the game.
+
+-- Metres a voice carries, and how near it is loudest.
+client let CARRIES = 60
+client let CLOSE = 2
+
+-- Who speaks into a radio, by their player's number.
+let on_air: [int: bool] = [:]
+
+pub fn has_radio(man: Trooper) -> bool {
+    (man.role == .Officer or man.leads()) and man.up()
+}
+
+@limit(per_second: 8)
+pub server remote fn speak(player: Player, speaks: bool) {
+    on_air[player.UserId] = speaks
+    share_radio(evening)
+}
+
+-- Whom each hears on their radio now.
+fn share_radio(evening: Evening) {
+    let speaking = evening.men.filter(|man| has_radio(man) and on_air[man.player?.UserId ?? 0] == true)
+
+    for man in evening.men {
+        let mine = Mine.of(man.player ?? continue) ?? continue
+        mine.on_air = speaking.filter(|other| other != man and has_radio(man)).map(|other| other.player!.UserId)
+    }
+}
+
+on Players.entered |player, stay| {
+    let mouth = AudioDeviceInput(Parent: player)
+
+    -- A test's player on Roblox is a folder, and has no voice.
+    if player.IsA("Player") {
+        mouth.Player = player
+    }
+
+    on stay.ended {
+        on_air.remove(player.UserId)
+    }
+}
+
+every(0.5) {
+    share_radio(evening)
+}
+
+------------------------------------------------------------------------
+-- What a player hears
+------------------------------------------------------------------------
+
+client var set: AudioFilter? = nil
+
+-- A mouth for whoever has none yet: their body was drawn a moment ago, or is a new one.
+client fn give_mouths() {
+    for man in screen.things() {
+        let player = man.player ?? continue
+
+        if player == Players.LocalPlayer {
+            continue
+        }
+
+        let head = head_of(man.id) ?? continue
+        let voice = player.FindFirstChildOfClass("AudioDeviceInput") as? AudioDeviceInput ?? continue
+
+        if head.FindFirstChildOfClass("AudioEmitter") == nil {
+            let mouth = AudioEmitter(
+                DistanceAttenuationMode: .InverseTapered,
+                DistanceAttenuationBounds: NumberRange(CLOSE * METRE, CARRIES * METRE),
+                Parent: head,
+            )
+
+            Wire(SourceInstance: voice, TargetInstance: mouth, Parent: mouth)
+        }
+    }
+}
+
+-- The radio's own small speaker, for those who speak into theirs now.
+client fn tune() {
+    let speaker = set ?? return
+    let speaking = Mine.mine.on_air
+
+    for wire in speaker.GetChildren() {
+        if let wire = wire as? Wire {
+            let player = wire.SourceInstance?.Parent as? Player
+
+            if not speaking.contains(player?.UserId ?? 0) {
+                wire.Destroy()
+            }
+        }
+    }
+
+    for id in speaking {
+        let voice = Players.playing().find(|player| player.UserId == id)?.FindFirstChildOfClass("AudioDeviceInput") ?? continue
+
+        if speaker.FindFirstChild("{id}") == nil {
+            Wire(Name: "{id}", SourceInstance: voice, TargetInstance: speaker, Parent: speaker)
+        }
+    }
+}
+
+client {
+    let out = AudioDeviceOutput(Parent: SoundService)
+    let ears = AudioListener(Parent: workspace.CurrentCamera)
+    Wire(SourceInstance: ears, TargetInstance: out, Parent: ears)
+    let filter = AudioFilter(FilterType: .Bandpass, Frequency: 1500, Q: 0.8, Parent: SoundService)
+    Wire(SourceInstance: filter, TargetInstance: out, Parent: filter)
+    set = filter
+
+    on Keys.radio.Pressed {
+        speak(true)
+    }
+
+    on Keys.radio.Released {
+        speak(false)
+    }
+
+    every(0.25) {
+        give_mouths()
+        tune()
+    }
+}
