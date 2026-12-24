@@ -2862,7 +2862,6 @@ pub struct Screen[N, O, K, H, E] {
             track.runs_on = false
             track.ways = []
             track.places = [:]
-            track.memories = [:]
             track.held = row.held
             thing.presses = presses_of(thing.hands, self.layout)
 
@@ -2879,18 +2878,23 @@ pub struct Screen[N, O, K, H, E] {
             self.meet(thing)
             self.must = true
 
+            -- One that every screen runs goes on here as it is.
             if not track.together {
+                track.memories = [:]
                 thing.near = copy_of(near)
                 wind(thing.near, self.mine, tick)
             }
         } else if mine {
             track.own = nil
             thing.own_part = nil
-            track.shows = -1
-            track.memories = [:]
-            track.showing = near
-            thing.near = copy_of(near)
             self.must = true
+
+            if not track.together {
+                track.shows = -1
+                track.memories = [:]
+                track.showing = near
+                thing.near = copy_of(near)
+            }
         }
     }
 

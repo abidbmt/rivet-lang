@@ -1347,6 +1347,11 @@ pub enum ShowKey {
     /// A property of a Roblox service, `UserInputService.PreferredInput`:
     /// Roblox changes it, and its changed signal runs what follows it.
     Prop(String, String),
+    /// A property of any Instance, by its class: `humanoid.Health`.
+    Of(String, String),
+    /// Each Instance's property read as a value is worked out, whose changed
+    /// signal works it out again (`crate::follow`).
+    Heard,
     /// An action's state, on a client: its `StateChanged` runs what follows
     /// it.
     Input(StructId, u32),

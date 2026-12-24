@@ -1,0 +1,13 @@
+use rivet.car.{Axle, Chassis}
+
+-- Kilograms, metres, newtons and watts, as any page on a real car gives them. Places are from the ground under the
+-- car's middle: X right, Y up, and ahead is -Z.
+pub let JEEP = Chassis(
+    weight: 1100,
+    hull_at: Vector3(0, 0.75, 0),
+    hull: Vector3(1.6, 0.8, 3.4),
+    middle: Vector3(0, 0.6, 0),
+    axles: [Axle(at: Vector3(0.65, 0.35, -1.05), steers: true), Axle(at: Vector3(0.65, 0.35, 1.05))],
+    round: 0.36,
+    motor: .Straight(pull: 6000, power: 60000),
+)

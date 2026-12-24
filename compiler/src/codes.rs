@@ -494,7 +494,8 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "screen",
         &[
-            "this block reads the clock*",
+            "this block reads *, so it would be made again*",
+            "this reads *, so the block would be made again*",
             "* follows *, so it is worked out again*",
             "this block is made again each time*",
             "* follows `*`, so it is worked out again*",

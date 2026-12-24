@@ -244,7 +244,7 @@ end"#;
 /// of the class and holds each of those, the first child of that name as
 /// `FindFirstChild` finds it, and nil otherwise. `class` is false when `x` is
 /// known to be of the class.
-pub const AS_KIDS: &str = r#"local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+const AS_KIDS: &str = r#"local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
 	end
@@ -253,14 +253,22 @@ pub const AS_KIDS: &str = r#"local function rivet_as_kids(x: Instance?, kids: { 
 		local kind = kids[i + 1]
 		if type(kind) == "string" then
 			if c == nil or not c:IsA(kind) then
+@hear 				rivet_see(x, "+")
 				return nil
 			end
 		elseif rivet_as_kids(c, kind) == nil then
+@hear 			rivet_see(x, "+")
 			return nil
 		end
 	end
 	return x
 end"#;
+
+/// [`AS_KIDS`]; where a screen listens to Roblox's own Instances, a
+/// character that lacks a part yet is looked at again as its parts come.
+pub fn as_kids(hears: bool) -> String {
+    pick(AS_KIDS, hears)
+}
 
 /// `(found as? Chest)!`: `found` when `rivet_as_kids` gives it, or a stop at
 /// the line that wrote it. The stop names the first child that is missing
@@ -4006,15 +4014,18 @@ end"#;
 /// then what it made goes too. A block joins before what it makes, so a
 /// change remakes it first: a row it takes away never runs on a list that
 /// no longer holds its item.
-pub const FOLLOW: &str = r##"local rivet_scope: { any }? = nil
+const FOLLOW: &str = r##"local rivet_scope: { any }? = nil
 type RivetSet = {
 	list: { (any?, string?) -> () },
 	live: { [(any?, string?) -> ()]: boolean },
 	dead: number,
 	one: ((any?, string?) -> ())?,
+@hear 	hears: boolean?,
 }
-local function rivet_set(): RivetSet
-	return { list = {}, live = {}, dead = 0, one = nil }
+@plain local function rivet_set(): RivetSet
+@plain 	return { list = {}, live = {}, dead = 0, one = nil }
+@hear local function rivet_set(hears: boolean?): RivetSet
+@hear 	return { list = {}, live = {}, dead = 0, one = nil, hears = hears }
 end
 local function rivet_show_each(set: RivetSet, item: any?, field: string?)
 	local list, live = set.list, set.live
@@ -4083,12 +4094,92 @@ local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
 		end
 	end
 end
+@hear -- What is being worked out, where it reads what Roblox changes.
+@hear local rivet_hearing: any = nil
+@hear -- An Instance whose property is read next: what is being worked out is
+@hear -- worked out again when its changed signal comes. "+" is what goes in it.
+@hear local function rivet_see<T>(item: T, name: string): T
+@hear 	local h = rivet_hearing
+@hear 	if h ~= nil then
+@hear 		local links = h.links[item]
+@hear 		if links == nil then
+@hear 			links = {}
+@hear 			h.links[item] = links
+@hear 		end
+@hear 		local link = links[name]
+@hear 		if link == nil then
+@hear 			local one = item :: any
+@hear 			local signal = if name == "+" then one.DescendantAdded else one:GetPropertyChangedSignal(name)
+@hear 			link = { signal:Connect(h.again), 0 }
+@hear 			links[name] = link
+@hear 			h.count += 1
+@hear 		end
+@hear 		if link[2] ~= h.turn then
+@hear 			link[2] = h.turn
+@hear 			h.seen += 1
+@hear 		end
+@hear 	end
+@hear 	return item
+@hear end
+@hear -- `work`, listening to what it read last; and what ends that. When none of
+@hear -- the sets hears, as when a call gave a plain value, `work` itself.
+@hear local function rivet_hear(sets: { RivetSet }, work: () -> (), again: (() -> ())?): (() -> (), (() -> ())?)
+@hear 	local hears = false
+@hear 	for _, set in sets do
+@hear 		hears = hears or set.hears == true
+@hear 	end
+@hear 	if not hears then
+@hear 		return work, nil
+@hear 	end
+@hear 	local h = { links = {}, turn = 0, count = 0, seen = 0, again = nil :: any }
+@hear 	local function leave(all: boolean)
+@hear 		for item, links in h.links do
+@hear 			for name, link in links do
+@hear 				if all or link[2] ~= h.turn then
+@hear 					link[1]:Disconnect()
+@hear 					links[name] = nil
+@hear 					h.count -= 1
+@hear 				end
+@hear 			end
+@hear 			if next(links) == nil then
+@hear 				h.links[item] = nil
+@hear 			end
+@hear 		end
+@hear 	end
+@hear 	local function run()
+@hear 		h.turn += 1
+@hear 		h.seen = 0
+@hear 		local outer = rivet_hearing
+@hear 		rivet_hearing = h
+@hear 		local ok, err = pcall(work)
+@hear 		rivet_hearing = outer
+@hear 		if h.seen < h.count then
+@hear 			leave(false)
+@hear 		end
+@hear 		if not ok then
+@hear 			error(err, 0)
+@hear 		end
+@hear 	end
+@hear 	local more = again or run
+@hear 	h.again = function()
+@hear 		more()
+@hear 	end
+@hear 	return run, function()
+@hear 		leave(true)
+@hear 	end
+@hear end
 local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
-	show()
+@plain 	show()
 	local sets = { ... }
+@hear 	local quiet
+@hear 	show, quiet = rivet_hear(sets, show)
+@hear 	show()
 	rivet_join(sets, show)
 	local function stop()
 		rivet_leave(sets, show)
+@hear 		if quiet ~= nil then
+@hear 			quiet()
+@hear 		end
 	end
 	-- A block that takes its Instance away stops it at once: Destroying may
 	-- come later, after a change it can no longer read.
@@ -4133,8 +4224,13 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 		clear()
 		run()
 	end
+@hear 	local quiet
+@hear 	body, quiet = rivet_hear(sets, body, show)
 	local function stop()
 		rivet_leave(sets, show)
+@hear 		if quiet ~= nil then
+@hear 			quiet()
+@hear 		end
 		clear()
 	end
 	rivet_join(sets, show)
@@ -4144,6 +4240,25 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	end
 	rivet_until({ Disconnect = stop }, owner)
 end"##;
+
+/// [`FOLLOW`], with what listens to Roblox's own Instances (`rivet_see`)
+/// where a screen on this side reads one's property.
+pub fn follow(hears: bool) -> String {
+    pick(FOLLOW, hears)
+}
+
+/// A text's lines, those after `@hear ` where a screen listens to Roblox's
+/// own Instances, and those after `@plain ` where none does.
+fn pick(text: &str, hears: bool) -> String {
+    let (kept, left) = if hears {
+        ("@hear ", "@plain ")
+    } else {
+        ("@plain ", "@hear ")
+    };
+    let lines = text.lines().filter(|l| !l.starts_with(left));
+    let lines: Vec<&str> = lines.map(|l| l.strip_prefix(kept).unwrap_or(l)).collect();
+    lines.join("\n")
+}
 
 /// What a function's parameter a screen follows was given (`Program::lazy`):
 /// the sets a call gives beside the value, joined with those of where the
@@ -4443,8 +4558,13 @@ end
 			error(err, 0)
 		end
 	end
+@hear 	local quiet
+@hear 	body, quiet = rivet_hear(sets, body, run)
 	local function stop(gone: boolean?)
 		rivet_leave(sets, run)
+@hear 		if quiet ~= nil then
+@hear 			quiet()
+@hear 		end
 		for _, r in rows do
 			clear(r, gone)
 		end
@@ -4464,9 +4584,10 @@ end
 end"##;
 
 /// [`ROWS`], with the lines that set one item's field again (`rivet_field`,
-/// `rivet_show_item`) when some kept row on this side has them, and those
-/// that number the rows when a list lays some out.
-pub fn rows(fields: bool, order: bool) -> String {
+/// `rivet_show_item`) when some kept row on this side has them, those that
+/// number the rows when a list lays some out, and those that listen to what
+/// a list's head reads of Roblox's own Instances.
+pub fn rows(fields: bool, order: bool, hears: bool) -> String {
     let mut out = Vec::new();
     let mut keep = true;
     let mut params = String::new();
@@ -4486,6 +4607,9 @@ pub fn rows(fields: bool, order: bool) -> String {
             "@fields-end" | "@order-end" => keep = true,
             "@head" => out.push(head.as_str()),
             _ if !keep => {}
+            _ if line.starts_with("@hear ") => {
+                out.extend(line.strip_prefix("@hear ").filter(|_| hears));
+            }
             _ => match (line.strip_prefix("@fields "), line.strip_prefix("@plain ")) {
                 (Some(l), _) if fields => out.push(l),
                 (_, Some(l)) if !fields => out.push(l),
@@ -5192,11 +5316,12 @@ local function rivet_person(name, id, locale)
 			return root[m](root, ...)
 		end
 	end
+	-- What a test player starts without, its character and team, tells when
+	-- it is set, as its Presence does.
+	local held, told = {}, { Presence = p.rivet_presence }
 	function p.GetPropertyChangedSignal(_, name)
-		if name == "Presence" then
-			return p.rivet_presence
-		end
-		return root:GetPropertyChangedSignal(name)
+		told[name] = told[name] or rivet_signal()
+		return told[name]
 	end
 	function p.IsA(_, class)
 		return class == "Player" or class == "Instance"
@@ -5230,9 +5355,18 @@ local function rivet_person(name, id, locale)
 		p.Character = rivet_play_body(name, at)
 		p.CharacterAdded.fire(p.Character)
 	end
-	return setmetatable(p, { __tostring = function()
-		return name
-	end })
+	return setmetatable(p, {
+		__tostring = function()
+			return name
+		end,
+		__index = held,
+		__newindex = function(_, key, v)
+			held[key] = v
+			if told[key] ~= nil then
+				told[key].fire()
+			end
+		end,
+	})
 end
 function rivet_play.is_player(v)
 	return type(v) == "table" and v.rivet_root ~= nil

@@ -1,0 +1,26 @@
+-- A function both sides call: the client's screen listens to what it reads,
+-- and the server, where no screen does, reads it plainly.
+
+fn is_hurt(humanoid: Humanoid) -> bool {
+    humanoid.Health < 50
+}
+
+fn looks_hurt(player: Player) -> bool {
+    let body = player.Character ?? return false
+    is_hurt(body.Humanoid)
+}
+
+server remote fn say(player: Player) {
+    print("{player.Name}: {looks_hurt(player)}")
+}
+
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(Parent: gui) {
+        TextLabel(Text: "{looks_hurt(me)}")
+    }
+
+    say()
+}

@@ -60,6 +60,8 @@ MISTAKES = [
     ('act', 'a crash heard twice', 'thing?.player == self.me or thing?.track?.together == true {', 'thing?.player == self.me {'),
     ('act', 'a clock put right at once', 'let MOST_SLOWLY = 6', 'let MOST_SLOWLY = 0'),
     ('act', 'who watches sends nothing', 'if self.led().len() > 0 {', 'if self.own() != nil {'),
+    ('act', 'a car of everybody waits for who gets its wheel', '            if not track.together {\n                track.memories = [:]\n                thing.near', '            track.memories = [:]\n\n            if not track.together {\n                thing.near'),
+    ('act', 'a car of everybody waits for who loses its wheel', '            if not track.together {\n                track.shows = -1\n', '            if true {\n                track.shows = -1\n'),
     ('act', "another's hands before the word that they lead", 'or not makes and row.own != (known.player == self.me) {', '{'),
     ('act', 'a new driver in one frame', '(news or track.turned) and not moved', 'news and not moved'),
     ('act', 'the speed lost as she takes it', 'track.screen.next = track.screen.here + track.ways[1].path.speed / RATE', 'track.screen.next = track.screen.here'),
