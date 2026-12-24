@@ -1,0 +1,8 @@
+sure-twice.rivet:8:4: error[maybe-nil]: `age` is there already: it was tested before this
+  8 | if age != nil {
+    |    ^^^^^^^^^^
+   help: take the test out: it always holds
+sure-twice.rivet:12:10: error[maybe-nil]: `age` is there already: it was tested before this
+  12 | print(if nil == age { 0 } else { age })
+     |          ^^^^^^^^^^
+    help: take the test out: it always fails

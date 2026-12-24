@@ -1,0 +1,88 @@
+enum Doing {
+    Walking
+    Down(ends: number)
+    Hitting(what: string, next: int)
+}
+
+enum Side { North, South }
+
+struct Man {
+    doing: Doing
+    side: Side
+}
+
+fn may(n: int) -> Result[int, string] {
+    return Ok(n)
+}
+
+let man = Man(doing: .Walking, side: .South)
+
+let down = match man.doing {
+    Down(_) => true
+    _ => false
+}
+
+let up = match man.doing {
+    Down => false
+    _ => true
+}
+
+let south = match man.side {
+    South => true
+    _ => false
+}
+
+print(down)
+print(up)
+print(south)
+
+match man.doing {
+    Down(ends) => {
+        print(ends)
+        print("x")
+    }
+    _ => {}
+}
+
+match man.doing {
+    Down(ends) => print(ends)
+    _ => {}
+}
+
+match man.doing {
+    Walking => print("walks")
+    _ => {}
+}
+
+match may(3) {
+    Ok(_) => {}
+    Err(why) => print(why)
+}
+
+match may(3) {
+    Ok(n) => print(n)
+    Err(_) => {}
+}
+
+match man.doing {
+    -- said
+    Walking => print("walks")
+    _ => {}
+}
+
+match man.doing {
+    Down(ends) => print(ends)
+    _ => print("no")
+}
+
+let n = match man.doing {
+    Down(ends) => ends
+    _ => 0
+}
+
+print(n)
+
+match man.doing {
+    Down(ends) if ends > 3 => print(ends)
+    _ => {}
+}

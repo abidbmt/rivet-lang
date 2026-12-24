@@ -31,7 +31,7 @@ fn sounds(body: Model, name: string) -> [Sound] {
 }
 
 fn playing(body: Model, name: string) -> int {
-    sounds(body, name).filter(|s| s.IsPlaying).len()
+    sounds(body, name).count(|s| s.IsPlaying)
 }
 
 test("a swish played while the last plays is heard twice") {

@@ -309,7 +309,7 @@ pub struct Rifle {
     -- How full the magazine is, 0 to 1, and how many more have something in them: what a hand can feel.
     fn feels(self, shooting: Shooting) -> (number, int) {
         let chamber = if self.chambered { 1 } else { 0 }
-        ((self.rounds - chamber) / shooting.rounds, self.spare.filter(|rounds| rounds > 0).len())
+        ((self.rounds - chamber) / shooting.rounds, self.spare.count(|rounds| rounds > 0))
     }
 }
 
@@ -440,7 +440,7 @@ pub fn handle_plainly[G: Walls](
     }
 
     let up = rifle.hold.carry.at.X
-    let to = if walk.aim and arms.grip == .Ready { 1 } else { 0 }
+    let to = if walk.aim and arms.grip is .Ready { 1 } else { 0 }
 
     if up != to {
         rifle.hold.carry.at = Vector3(math.clamp(up + math.sign(to - up) * DT / UP_IN, 0, 1), 0, 0)
@@ -570,7 +570,7 @@ pub fn carried[G: Walls](
 
     -- Near a wall the muzzle goes up until the gun fits in front of the shoulder.
     let wall = pushed_up(ground, body, how)
-    let ready = arms.grip == .Ready and not low
+    let ready = arms.grip is .Ready and not low
     let aims = ready and hands.aim and wall < 14
     let answer = aiming.raise + 2 * body.crouch - aiming.raise_tired * tired
     let carry = Vector3(if aims { 1 } else { 0 }, if low { 1 } else { 0 }, wall)

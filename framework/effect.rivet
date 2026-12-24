@@ -347,7 +347,7 @@ pub client fn show(effect: Effect, at: Vector3, way: Vector3 = Vector3.yAxis, wh
     }
 
     -- What is far counts for less, and what is behind the eye for less still.
-    let behind = camera != nil and far > 12 and off.Dot(camera!.CFrame.LookVector) < 0
+    let behind = camera != nil and far > 12 and off.Dot(camera.CFrame.LookVector) < 0
     let share = share_of(effect.matters) * math.clamp(1 - far / 1200, 0.5, 1) * if behind { 0.5 } else { 1 }
 
     if begun < budget.begun * share {

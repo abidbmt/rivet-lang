@@ -1,0 +1,37 @@
+struct Man {
+    name: string
+    x: number
+}
+
+let men = [Man(name: "a", x: 5), Man(name: "b", x: 2)]
+
+if men.find(|man| man.x > 3) != nil {
+    print("any")
+}
+
+if men.find(|man| man.x > 3) == nil and men.len() > 0 {
+    print("none")
+}
+
+print(men.filter(|man| man.x > 3).len())
+print(men.filter(|man| man.x > 3).len() > 0)
+print(men.filter(|man| man.x > 3).len() == 0)
+print(men.filter(|man| man.x > 3).len() >= 2)
+print(men.find(|_| true) != nil)
+print(men.find(|_| true)?.name)
+print(men.first() != nil)
+print(men.first()?.name)
+
+print(men.find(|man| {
+    let twice = man.x * 2
+    return twice > 3
+}) != nil)
+
+let man = men.find(|man| man.x == 5) ?? men[1]
+print(man.name)
+
+if string.find("abc", "b") != nil {
+    print("text")
+}
+
+print(men.map(|man| man.x).filter(|x| x > 2).len())

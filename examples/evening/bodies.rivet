@@ -72,7 +72,7 @@ pub fn posture(who: Trooper) {
     near.medic = who.role == .Medic or who.role == .Doctor
 
     match near.doing {
-        Up if to == .Up => return
+        Up if to is .Up => return
         Riding(_) | Carried(_) => {
             near.body.at = who.at
             near.body.velocity = Vector3.zero

@@ -247,7 +247,7 @@ test("a man in the road is thrown aside") {
 let known: [string: int] = [:]
 
 client remote fn count_cars() {
-    tell_known(screen.things().filter(|mover| car_of(mover.near) != nil).len())
+    tell_known(screen.things().count(|mover| car_of(mover.near) != nil))
 }
 
 server remote fn tell_known(player: Player, cars: int) {
@@ -261,7 +261,7 @@ test("a car behind a hill isn't known, and is once it stands in front of it") {
     count_cars(ana)
     await task.wait(0.3)
     let before = known["Ana"]!
-    let there = arena.at.things().filter(|mover| car_of(mover.near) != nil).len()
+    let there = arena.at.things().count(|mover| car_of(mover.near) != nil)
 
     let (_, car) = numbered(number)!
     car.motion.at = car.motion.at.Rotation + ground.on_road(-600) + Vector3(0, 1, 0)
