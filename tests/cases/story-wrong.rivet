@@ -54,3 +54,14 @@ story("the same list, which scrolls") {
 story("under a touch button") {
     words("80 m", UDim2(1, -100, 0.6, -60), UDim2(0, 90, 0, 40))
 }
+
+story("a button that stops") {
+    let names: [string] = []
+    let last = TextButton(Text: "The last", Position: UDim2(0, 20, 0, 80), Size: UDim2(0, 200, 0, 60), TextSize: 30)
+
+    on last.Activated {
+        print(names[names.len()])
+    }
+
+    last
+}

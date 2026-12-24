@@ -83,11 +83,11 @@ struct Group {
 
 -- A block of men, ten abreast, sent to a place.
 fn group(course: Course, count: int, from: Vector3, goal: Vector3, kind: Kind = .Rifleman) -> Group {
-    let apart = kind.round() * 2.3
+    let apart = kind.kit().round * 2.3
     let units: [Unit] = []
 
     for i in 0..count - 1 {
-        units.push(add_unit(1, kind, from + Vector3(i % 10 * apart, 0, i // 10 * apart)))
+        units.push(add_unit(.West, kind, from + Vector3(i % 10 * apart, 0, i // 10 * apart)))
     }
 
     give(course.field, units, .Walk(goal))
@@ -97,7 +97,7 @@ fn group(course: Course, count: int, from: Vector3, goal: Vector3, kind: Kind = 
 -- What nobody could beat: everybody straight there at full pace, and where there is a gap, four
 -- abreast through it, a man's width behind each other.
 fn ideal(units: [Unit], through: Vector3?) -> number {
-    let pace = units[1].kind.pace()
+    let pace = units[1].kit.pace
     let goal = units[1].march!.goal
     let gap = through ?? goal
     let abreast = if through == nil { units.len() } else { GAP }
@@ -190,7 +190,7 @@ fn look_how_near(near: [number]) {
 
         for other in Unit {
             if other != unit {
-                nearest = math.min(nearest, (unit.at - other.at).Magnitude / (unit.round + other.round))
+                nearest = math.min(nearest, (unit.at - other.at).Magnitude / (unit.kit.round + other.kit.round))
             }
         }
 
@@ -248,7 +248,7 @@ test("men who stand in a gap let the others through, and go back", empty: true) 
     let guards: [Unit] = []
 
     for i in 0..3 {
-        guards.push(add_unit(1, .Rifleman, Vector3(35 * CELL, 0, 30 * CELL + 2 + i * 4)))
+        guards.push(add_unit(.West, .Rifleman, Vector3(35 * CELL, 0, 30 * CELL + 2 + i * 4)))
     }
 
     let men = group(course, 100, WEST, EAST)
@@ -276,7 +276,7 @@ test("men who were given one and the same place come to rest beside each other",
     var given = false
 
     let run = run(course, [men], |_| {
-        if not given and men.units.find(|man| not man.placed) == nil {
+        if not given and men.units.find(|man| not man.leg.has_place()) == nil {
             given = true
 
             for i in 2..3 {
