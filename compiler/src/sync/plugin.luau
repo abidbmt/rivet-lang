@@ -380,13 +380,17 @@ local function placeGame(): string?
 	return folder and folder:GetAttribute("RivetGame")
 end
 
--- Studio may ask the owner, once, to let this plugin reach 127.0.0.1. Said
--- once if they said no.
-local refused = false
+-- What `RequestAsync` fails with when nobody listens at the port, or whoever
+-- did is gone. Any other failure is Studio's, and is said once.
+local GONE = { "ConnectFail", "ConnectionClosed", "NetFail", "Aborted" }
+local failed: { [string]: boolean } = {}
 
+-- To `rivet dev`, by the name `localhost`: since December 2026 Studio refuses
+-- the address 127.0.0.1. It may ask the owner, once, to let this plugin reach
+-- it.
 local function request(port: number, method: string, path: string, body: string?)
 	local ok, response = pcall(HttpService.RequestAsync, HttpService, {
-		Url = `http://127.0.0.1:{port}{path}`,
+		Url = `http://localhost:{port}{path}`,
 		Method = method,
 		Headers = if body then { ["Content-Type"] = "application/json" } else nil,
 		Body = body,
@@ -394,9 +398,19 @@ local function request(port: number, method: string, path: string, body: string?
 	if ok then
 		return response
 	end
-	if not refused and string.find(string.lower(tostring(response)), "permission") then
-		refused = true
-		warn("[Rivet] Studio doesn't let Rivet's plugin reach rivet dev on 127.0.0.1: allow it in Plugins, Manage Plugins, Rivet")
+	local err = tostring(response)
+	for _, gone in GONE do
+		if string.find(err, gone, 1, true) then
+			return nil
+		end
+	end
+	if not failed[err] then
+		failed[err] = true
+		if string.find(string.lower(err), "permission") then
+			warn("[Rivet] Studio doesn't let Rivet's plugin reach rivet dev on localhost: allow it in Plugins, Manage Plugins, Rivet")
+		else
+			warn(`[Rivet] Studio couldn't ask rivet dev on localhost: {err}`)
+		end
 	end
 	return nil
 end
