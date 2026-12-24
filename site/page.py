@@ -35,7 +35,7 @@ def digest(*paths):
 
 
 # The pages of the reference that aren't in docs/, and their names in the address.
-OUTSIDE = {"framework/act.md": "docs-reference-act"}
+OUTSIDE = {"framework/act.md": "docs-reference-act", "framework/witness.md": "docs-reference-witness"}
 
 
 def doc_paths():
