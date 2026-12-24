@@ -12,6 +12,7 @@ let THERE = 0.3             -- studs from its place that count as there
 let LOOK_EVERY = 4          -- steps between two looks for a straight walk to its place
 let TRADE_EVERY = 8         -- steps between two looks for one to change places with
 let NEAR = 1.5              -- of its size from its place will do,
+let ARRIVES = 2             -- of its size from its place: so near it no longer turns
 let SETTLES = 8             -- after so many steps there
 let HANDS = 4               -- times that one who stood is sent on: without an end, some would never stand
 let GIVES_UP = 5            -- looks without getting anywhere
@@ -105,6 +106,19 @@ fn chase(unit: Unit, march: March, tick: int) -> Vector3 {
     way * unit.kind.pace()
 }
 
+-- Whoever is all but at their place faces as the march came: a step aside and back there turns nobody.
+fn facing(unit: Unit, wish: Vector3) -> Vector3 {
+    let near = unit.sees_place and (unit.place - unit.at).Magnitude < unit.round * ARRIVES
+
+    if near and unit.march?.front != nil {
+        unit.march!.front!
+    } else if wish.Magnitude > unit.kind.pace() / 3 {
+        wish.Unit
+    } else {
+        unit.way
+    }
+}
+
 fn head(tick: int) {
     for unit in Unit {
         if not unit.going {
@@ -113,12 +127,7 @@ fn head(tick: int) {
         }
 
         let wish = wish(unit, tick)
-
-        -- Its last steps to its place say nothing of where it goes.
-        if wish.Magnitude > unit.kind.pace() / 3 {
-            unit.way = wish.Unit
-        }
-
+        unit.way = facing(unit, wish)
         let turn = wish - unit.speed
         let most = GRIP * STEP
         unit.speed += if turn.Magnitude > most { turn.Unit * most } else { turn }
