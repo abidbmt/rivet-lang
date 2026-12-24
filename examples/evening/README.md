@@ -6,7 +6,7 @@ It is built in parts, and each is played before the next:
 
 1. **The order.** Here now.
 2. **A man down.** Here now: wounded, carried, treated, or dead for good.
-3. Forty against a hundred.
+3. **Forty against a hundred.** Here now: programs on the other side that hold, fall back and come again.
 4. A whole evening played by programs, a hundred times.
 
 ## The order
@@ -33,6 +33,25 @@ What a character knows is one `Paper`, sent to their player's machine alone, and
 - **The dead player** sees black, a name, a place and a cause, and is a recruit at the camp 15 seconds later, with another name and an empty map.
 - Whoever leaves the game leaves their body in it until its clock has ended. The rules and the records are the ones tried 6,000 times in the trial of a life.
 
+## Forty against a hundred
+
+Two and a half men of theirs for each seat of ours hold the five places. They give one up when four in ten are left of them, or when they are three to one, and six to ten minutes later fourteen come for it again. A truck brings them nine more every nine minutes, until all have come.
+
+- **Far away they are numbers.** A group is a count that moves on the map, and becomes men 495 metres from the nearest of ours. The haze ends sight at 450.
+- **Both sides fight alike.** Once a second each looks for whom he can see, a squad tells its men where, and everybody goes behind the nearest thing that stops a bullet and still lets him fire. One half goes 32 metres on while the other half fires.
+- **Fire keeps heads down.** Whoever hears bullets pass stays down as long as they do. So numbers count for more than aim: programs miss 99 of 100 shots at 100 metres.
+- **The officer's program** sends three squads for the next place once it has held the last for four minutes and they are full, and leaves one to hold.
+
+| Measured on a Roblox server, 148 men in one fight about the farm | |
+|---|---|
+| A step, in the middle | 2.6 ms |
+| 95 of 100 steps under | 3.3 ms |
+| The longest of 600 | 4.3 ms |
+
+A step has 16.7 ms. Sending to forty players isn't in it, since a test on Roblox has none. Off Roblox each player is sent 7 KB a second at the camp and 52 KB in a fight of 76 men.
+
+An evening can also be played in fast time ([fast.rivet](fast.rivet)): the same rules, walls and minds with dice for the bullets, ninety minutes in about forty seconds. The dice are set so that an attack and a defence come out as they do with real bullets.
+
 ## Files
 
 | File | What it holds |
@@ -46,12 +65,15 @@ What a character knows is one `Paper`, sent to their player's machine alone, and
 | [truck.rivet](truck.rivet), [evening_clock.rivet](evening_clock.rivet) | Where the truck is, which follows from when it left: nobody has to be told of it as it drives |
 | [near_me.rivet](near_me.rivet), [death.rivet](death.rivet) | What a player can do for whoever lies near, and what they see at the end |
 | [kept.rivet](kept.rivet) | The only file that knows how a player's life is kept. Behind it, from the trial: [life.rivet](life.rivet), [keeper.rivet](keeper.rivet), [papers.rivet](papers.rivet), [shelf.rivet](shelf.rivet), [rolls.rivet](rolls.rivet) |
+| [north.rivet](north.rivet) | The other side: where it is, when it gives up, and when it comes again |
+| [eyes.rivet](eyes.rivet), [fighters.rivet](fighters.rivet), [aimers.rivet](aimers.rivet) | What a program sees, where it takes cover, and what its hands do with the gun |
+| [fast.rivet](fast.rivet) | An evening without bodies, a second a step |
 | [bodies.rivet](bodies.rivet) | The bodies of the programs: a task done by the same hands a player has |
 | [valley.rivet](valley.rivet), [farm.rivet](farm.rivet), [field.rivet](field.rivet) | The camp and five places, and the list of boxes they are |
 | [ways.rivet](ways.rivet) | Where a man can stand, walk and hide, and the way from anywhere to anywhere |
 | [map.rivet](map.rivet) | The map in a player's hands |
 | [arms.rivet](arms.rivet) | The gun of whoever has no player, without the springs only a screen shows |
-| [played.rivet](played.rivet), [cared.rivet](cared.rivet) | The tests |
+| [played.rivet](played.rivet), [cared.rivet](cared.rivet), [fights.rivet](fights.rivet) | The tests |
 
 The rest is the farm's, copied: the soldier and how he walks, the gun, the bullets, the view, the sounds. What both keep goes to the framework later: `wire`, `walk`, `hold`, `body`, `rounds`, `field`'s boxes, `sounds`.
 

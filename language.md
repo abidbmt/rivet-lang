@@ -1443,18 +1443,23 @@ client {
 
 ### Saved data
 
-A `saved struct` is kept for each player between visits. Each field has a default, which a new player starts with. A field holds ints, numbers, strings, bools, enums whose cases hold nothing, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, sets of what such a map's keys are, and structs of these; anything else, such as an Instance, is a compile error. It loads when the player joins and is saved when they leave, every minute, at once when Roblox says the server will restart (for an update or its own maintenance, usually minutes ahead), and when the server shuts down. A game hears that notice through Roblox's own event, to end its round or move its players first. `Garden.of(player)` gives it once loaded, and `on Garden.added` runs as each player's loads, as `on X.added` does for a player struct and a tag struct. On a client, `Garden.mine` is its own player's, as the server last sent it (see Screens).
+A `saved struct` is kept for each player between visits. Each field has a default, which a new player starts with. A field holds ints, numbers, strings, bools, enums, with whatever their cases hold, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, sets of what such a map's keys are, and structs of these; anything else, such as an Instance, is a compile error. It loads when the player joins and is saved when they leave, every minute, at once when Roblox says the server will restart (for an update or its own maintenance, usually minutes ahead), and when the server shuts down. A game hears that notice through Roblox's own event, to end its round or move its players first. `Garden.of(player)` gives it once loaded, and `on Garden.added` runs as each player's loads, as `on X.added` does for a player struct and a tag struct. On a client, `Garden.mine` is its own player's, as the server last sent it (see Screens).
 
 `await Garden.save(player)` writes the save now and gives `true` once the store has all it held when asked. It keeps trying while the store fails, and gives `false` only when this server doesn't have the save: it hasn't loaded, the player left and it couldn't be written, or another server took it over. An answer nobody reads is an error. A save is written up to five times in a row, then once every 6 seconds; everyone who asks meanwhile shares the next write.
 
 A save that can't be loaded is never a new player's: `Garden.of(player)` stays `nil` while the server keeps asking, and after a minute the player is let go with a message that asks them to join again. `on Garden.not_loaded |player, why|` runs once, when the first tries have failed; a game that hears it keeps the player and tells them itself.
 
-While one server has a player's save, no other loads it: a second server waits for the first to let go, and takes it over after 30 seconds; the first then lets its player go, since nothing more they do there is kept. A saved value that no longer fits its field, after the struct changed, loads as the field's default; a field the struct no longer has is kept in the save. `@was(old)` loads a renamed field from its old name. `@was(Plot)` before `saved struct Garden` keeps the saves of a struct renamed from `Plot`: they stay in the data store `Plot`, so servers on the game before the rename and after it share them. Each build writes the game's saves.lock, which names every saved struct's data store: a store an earlier build had that no saved struct keeps now is an error, so a rename without `@was` is caught before the game runs, and a store's line taken out of the lock lets its saves go. In Studio, saves are kept apart from players': every saved struct and trade lives in the data stores' scope `"studio"`, so a playtest never loads, holds or writes a live player's save, and `rivet data … --studio` reads them. Studio without access to data stores (File, Experience Settings, Security) keeps a playtest's saves in memory and says so once, `Studio has no access to data stores (File, Experience Settings, Security), so this playtest's saves go when it ends`. A set is saved as the map it is in Luau, each value a key to `true`, so a field that was a map to `bool` loads as a set of the keys that were `true`, and one that was a list as a set of its items.
+While one server has a player's save, no other loads it: a second server waits for the first to let go, and takes it over after 30 seconds; the first then lets its player go, since nothing more they do there is kept. A saved value that no longer fits its field, after the struct changed, loads as the field's default; a field the struct no longer has is kept in the save. `@was(old)` loads a renamed field from its old name. `@was(Plot)` before `saved struct Garden` keeps the saves of a struct renamed from `Plot`: they stay in the data store `Plot`, so servers on the game before the rename and after it share them. Each build writes the game's saves.lock, which names every saved struct's data store: a store an earlier build had that no saved struct keeps now is an error, so a rename without `@was` is caught before the game runs, and a store's line taken out of the lock lets its saves go. In Studio, saves are kept apart from players': every saved struct and trade lives in the data stores' scope `"studio"`, so a playtest never loads, holds or writes a live player's save, and `rivet data … --studio` reads them. Studio without access to data stores (File, Experience Settings, Security) keeps a playtest's saves in memory and says so once, `Studio has no access to data stores (File, Experience Settings, Security), so this playtest's saves go when it ends`. An enum's case is saved by its name, and its values by theirs. A set is saved as the map it is in Luau, each value a key to `true`, so a field that was a map to `bool` loads as a set of the keys that were `true`, and one that was a list as a set of its items.
 
 ```rivet
 struct Plant {
     seed: Tool
     spot: Vector3
+}
+
+enum Weather {
+    Clear
+    Rain(ends: Moment)
 }
 
 @was(Plot)
@@ -1466,6 +1471,7 @@ saved struct Garden {
     plants: [Plant] = []
     seeds: [Tool: int] = [.Sword: 1]
     badges: Set[Tool] = Set([])
+    weather: Weather = .Clear
 }
 
 on Garden.added |player, garden| {

@@ -4050,8 +4050,8 @@ impl<'a> Checker<'a> {
 
     /// The first type inside `ty` that a data store can't keep, with a line
     /// on what to do. A struct is kept field by field.
-    fn unsavable(&self, ty: TypeId, seen: &mut Vec<StructId>) -> Option<(TypeId, String)> {
-        let kept = "a saved field holds ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, lists, sets, maps and structs of these";
+    fn unsavable(&self, ty: TypeId, seen: &mut Vec<TypeId>) -> Option<(TypeId, String)> {
+        let kept = "a saved field holds ints, numbers, strings, bools, moments, enums, Vector3, CFrame, Color3, lists, sets, maps and structs of these";
         match self.p.types.get(self.p.types.base(ty)) {
             Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Rich | Ty::Bool | Ty::Error => {
                 None
@@ -4064,15 +4064,23 @@ impl<'a> Checker<'a> {
                     Some((ty, kept.to_string()))
                 }
             }
-            Ty::OwnEnum(e, _) => {
-                if self.p.enums[*e as usize].has_data() {
-                    Some((
-                        ty,
-                        "an enum whose cases hold values is planned for saving".to_string(),
-                    ))
-                } else {
-                    None
+            Ty::OwnEnum(e, args) => {
+                if !args.is_empty() {
+                    return Some((ty, "saving a generic enum is planned, not built yet".into()));
                 }
+                let whole = self.p.types.base(ty);
+                if seen.contains(&whole) {
+                    return None;
+                }
+                seen.push(whole);
+                for case in &self.p.enums[*e as usize].cases {
+                    for (_, t) in &case.fields {
+                        if let Some(found) = self.unsavable(*t, seen) {
+                            return Some(found);
+                        }
+                    }
+                }
+                None
             }
             Ty::Optional(t) | Ty::List(t) => self.unsavable(*t, seen),
             Ty::Map(k, v) => {
@@ -4105,11 +4113,12 @@ impl<'a> Checker<'a> {
                         "saving a value struct is planned, not built yet".to_string(),
                     ));
                 }
-                if seen.contains(s) {
+                let whole = self.p.types.base(ty);
+                if seen.contains(&whole) {
                     return None;
                 }
-                seen.push(*s);
-                for (_, t, _) in &self.p.structs[*s as usize].fields.clone() {
+                seen.push(whole);
+                for (_, t, _) in &self.p.structs[*s as usize].fields {
                     if let Some(found) = self.unsavable(*t, seen) {
                         return Some(found);
                     }
@@ -13344,7 +13353,8 @@ impl<'a> Checker<'a> {
                     // A case that holds no values is one value, so `==` tests
                     // it; cases with values are told apart with `match`.
                     let plain = |x: TExprId| matches!(&self.p.expr(x).kind, TExprKind::NewCase(_, _, vs) if vs.is_empty());
-                    if !plain(a) && !plain(b) {
+                    let whole = !plain(a) && !plain(b);
+                    if whole && !self.is_nil(a) && !self.is_nil(b) {
                         let name = self.name_of(aty);
                         self.diags.push(
                             Diagnostic::new(span, format!("two {name} values are compared with `match`"))
@@ -19998,7 +20008,7 @@ impl<'a> Checker<'a> {
                             span,
                             format!("`{n}.mine` can't hold `{name}`, a `{held}`: a client's copy holds what a save can"),
                         )
-                        .help("ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, and lists, sets, maps and structs of these; send the rest with a client remote"),
+                        .help("ints, numbers, strings, bools, moments, enums, Vector3, CFrame, Color3, and lists, sets, maps and structs of these; send the rest with a client remote"),
                     );
                 }
                 continue;

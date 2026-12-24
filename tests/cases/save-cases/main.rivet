@@ -1,0 +1,201 @@
+-- An enum whose cases hold values, in a save: what a man holds on to, and what became of him.
+struct Wound {
+    place: string
+    depth: int = 1
+}
+
+enum Hold {
+    Fit
+    Down(left: number, by: string?)
+    Carried(by: int, wounds: [Wound])
+    Lying(since: number?)
+    Gone(why: Why)
+}
+
+enum Why {
+    Bled
+    Shot(by: string)
+    Told([Why])
+}
+
+saved struct Soldier {
+    name: string = "Karl"
+    hold: Hold = .Fit
+    before: [Hold] = []
+    posts: [string: Hold] = [:]
+    last: Why? = nil
+}
+
+fn said(hold: Hold) -> string {
+    match hold {
+        Fit => "fit"
+        Down(left, by) => "down, {left} s left, by {by ?? "nobody"}"
+        Carried(by, wounds) => "carried by {by}, {wounds.len()} wounds"
+        Lying(since) => "lying since {since ?? 0}"
+        Gone(why) => "gone: {told(why)}"
+    }
+}
+
+fn told(why: Why) -> string {
+    match why {
+        Bled => "bled"
+        Shot(by) => "shot by {by}"
+        Told(whys) => whys.map(told).join(", then ")
+    }
+}
+
+test("a case comes back with what it holds") {
+    let ana = await join("Ana")
+    let soldier = Soldier.of(ana)!
+    soldier.hold = .Carried(by: 7, wounds: [Wound(place: "arm"), Wound(place: "leg", depth: 3)])
+    soldier.before = [.Fit, .Down(left: 12.5, by: nil), .Down(left: 3, by: "Ivan"), .Fit]
+    soldier.posts = ["ditch": .Gone(.Shot(by: "Ivan")), "barn": .Gone(.Told([.Bled, .Shot(by: "Pyotr")]))]
+    soldier.last = .Bled
+    await leave(ana)
+    let back = Soldier.of(await join("Ana"))!
+
+    match back.hold {
+        Carried(by, wounds) => {
+            expect(by == 7)
+            expect(wounds.len() == 2)
+            expect(wounds[2].place == "leg")
+            expect(wounds[2].depth == 3)
+        }
+
+        _ => expect(false)
+    }
+
+    expect(back.before.map(said).join("; ") == "fit; down, 12.5 s left, by nobody; down, 3 s left, by Ivan; fit")
+    expect(said(back.posts["ditch"]!) == "gone: shot by Ivan")
+    expect(said(back.posts["barn"]!) == "gone: bled, then shot by Pyotr")
+    expect(told(back.last!) == "bled")
+}
+
+test("a case that holds nothing is still the same case after a save") {
+    let ana = await join("Ana")
+    Soldier.of(ana)!.before = [.Fit]
+    await leave(ana)
+    let back = Soldier.of(await join("Ana"))!
+    expect(back.hold == .Fit)
+    expect(back.before[1] == .Fit)
+    expect(back.last == nil)
+}
+
+test("it is kept by its name, and what it holds by theirs") {
+    let ana = await join("Ana")
+    Soldier.of(ana)!.hold = .Down(left: 4, by: "Ivan")
+    Soldier.of(ana)!.last = .Bled
+    await leave(ana)
+    let store = DataStoreService.GetDataStore("Soldier")!
+    let (raw, _) = await store.GetAsync("player_{ana.UserId}")
+    let soldier = raw as? [string: any] ?? return
+    expect(soldier["last"] == "Bled")
+    let hold = soldier["hold"] as? [string: any] ?? return
+    let down = hold["Down"] as? [string: any] ?? return
+    expect(down["left"] == 4)
+    expect(down["by"] == "Ivan")
+}
+
+-- What the player's own screen says of him.
+var seen = ""
+
+server remote fn see(player: Player, text: string) {
+    seen = text
+}
+
+client {
+    let label = TextLabel(Text: said(Soldier.mine.hold))
+
+    every(0.2) {
+        see(label.Text)
+    }
+}
+
+test("a client's copy follows it, and what it holds") {
+    let ana = await join("Ana")
+    let soldier = Soldier.of(ana)!
+    await task.wait(1)
+    expect(seen == "fit")
+    let wounds = [Wound(place: "arm")]
+    soldier.hold = .Carried(by: 7, wounds: wounds)
+    await task.wait(1)
+    expect(seen == "carried by 7, 1 wounds")
+    wounds.push(Wound(place: "leg"))
+    await task.wait(1)
+    expect(seen == "carried by 7, 2 wounds")
+
+    match soldier.hold {
+        Carried(_, held) => held.clear()
+        _ => {}
+    }
+
+    await task.wait(1)
+    expect(seen == "carried by 7, 0 wounds")
+    soldier.hold = .Fit
+    await task.wait(1)
+    expect(seen == "fit")
+}
+
+-- Ana's soldier in the store, as another build of the game left him.
+fn put(ana: Player, raw: [string: any]) {
+    let store = DataStoreService.GetDataStore("Soldier")!
+    await store.SetAsync("player_{ana.UserId}", raw)
+}
+
+test("a case saved before it held values loads, when they may be nil") {
+    let ana = await join("Ana")
+    await leave(ana)
+    await put(ana, ["last": "Shot", "hold": "Lying"])
+    let soldier = Soldier.of(await join("Ana"))!
+    expect(said(soldier.hold) == "lying since 0")
+    expect(soldier.last == nil)
+}
+
+test("a case saved with values loads after they went") {
+    let ana = await join("Ana")
+    await leave(ana)
+    await put(ana, ["last": ["Bled": ["by": "Ivan"]], "hold": ["Fit": ["left": 3]]])
+    let soldier = Soldier.of(await join("Ana"))!
+    expect(told(soldier.last!) == "bled")
+    expect(soldier.hold == .Fit)
+}
+
+test("a value the case doesn't know is left out, and one that may be nil is nil") {
+    let ana = await join("Ana")
+    await leave(ana)
+    await put(ana, ["hold": ["Down": ["left": 3, "since": 9]]])
+    let soldier = Soldier.of(await join("Ana"))!
+    expect(said(soldier.hold) == "down, 3 s left, by nobody")
+}
+
+test("a case the enum doesn't have, or one that lacks a value, loads as the default") {
+    let ana = await join("Ana")
+    await leave(ana)
+    await put(ana, ["hold": ["Lost": ["at": 3]], "last": ["Shot": ["by": 3]], "name": "Pyotr"])
+    let soldier = Soldier.of(await join("Ana"))!
+    expect(soldier.name == "Pyotr")
+    expect(soldier.hold == .Fit)
+    expect(soldier.last == nil)
+}
+
+test("a trade that is undone puts a case back") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    Soldier.of(ana)!.hold = .Down(left: 4, by: "Ivan")
+    await leave(ana)
+    await leave(bo)
+    let a = await join("Ana")
+    let b = await join("Bo")
+    crash(after_writes: 2)
+
+    spawn {
+        let _ = await Soldier.trade(a, b, |x, y| {
+            y.hold = x.hold
+            x.hold = .Fit
+        })
+    }
+
+    await task.wait(5)
+    expect(said(Soldier.of(await join("Ana"))!.hold) == "down, 4 s left, by Ivan")
+    expect(Soldier.of(await join("Bo"))!.hold == .Fit)
+}

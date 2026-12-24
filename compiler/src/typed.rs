@@ -553,6 +553,21 @@ pub struct CaseDef {
     pub goes: Vec<u32>,
 }
 
+impl CaseDef {
+    /// The names a save keeps a case's values under, in order: each one's
+    /// own, or for one without a name its place, from 1.
+    pub fn kept_names(&self) -> Vec<String> {
+        let named = |(i, (name, _)): (usize, &(String, TypeId))| {
+            if name.is_empty() {
+                (i + 1).to_string()
+            } else {
+                name.clone()
+            }
+        };
+        self.fields.iter().enumerate().map(named).collect()
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct EnumDef {
     pub name: String,
@@ -1504,6 +1519,27 @@ impl Program {
             }
         }
         self.closed(kept)
+    }
+
+    /// The enums whose cases hold values that a data store keeps, inside the
+    /// structs it keeps or a player struct's `.mine`, in the order written.
+    pub fn kept_enums(&self, kept: &[bool]) -> Vec<EnumId> {
+        let mut found = Vec::new();
+        for (s, def) in self.structs.iter().enumerate() {
+            for (name, ty, _) in &def.fields {
+                let mine = self
+                    .mine_fields
+                    .iter()
+                    .any(|(t, names)| *t == s as StructId && names.contains(name));
+                if kept[s] || mine {
+                    self.structs_in(*ty, &mut Vec::new(), &mut found);
+                }
+            }
+        }
+        found.retain(|&e| self.enums[e as usize].has_data());
+        found.sort_unstable();
+        found.dedup();
+        found
     }
 
     /// The fields a client's `.mine` of this struct holds: every field of a

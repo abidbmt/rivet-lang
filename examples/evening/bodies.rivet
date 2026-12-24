@@ -1,5 +1,7 @@
 use rivet.act.{RATE}
+use aimers.{Aim, aim_at, new_aim}
 use arena.{arena}
+use valley.{field}
 use numbers.{METRE}
 use people.{Evening, Task, Trooper}
 use soldier.{Doing, Soldier, ahead_of, go, right_of, start}
@@ -19,6 +21,8 @@ pub struct Walker {
     leg: int = 1
     goal: Vector3? = nil
 
+    aim: Aim
+
     -- Where they were half a second ago, and for how long they got nowhere.
     was: Vector3 = Vector3.zero
     stuck: int = 0
@@ -35,7 +39,7 @@ pub fn embody(who: Trooper, facing: number) -> Soldier {
     posture(who)
 
     if who.player == nil {
-        bodies[who.id] = Walker(who: who, man: man, was: who.at)
+        bodies[who.id] = Walker(who: who, man: man, aim: new_aim(), was: who.at)
     }
 
     man
@@ -90,6 +94,18 @@ pub fn look_where(evening: Evening) {
             }
 
             who.at = man.near.at
+
+            let shots = man.own().shots
+
+            if shots != who.shots {
+                evening.fired[if who.side == .South { 1 } else { 2 }] += math.max(shots - who.shots, 0)
+                who.shots = shots
+                who.fired = evening.clock
+            }
+
+            if man.near.shaken > 0.45 {
+                who.scared = evening.clock + 1.5
+            }
         }
     }
 }
@@ -131,10 +147,14 @@ pub fn move_bodies(evening: Evening, tick: int) {
 
         match body.who.task {
             Rest => {
-                hands.crouch = false
                 body.goal = nil
+
+                if not aim_at(evening, field, body.who, man, body.aim, nil, tick) {
+                    hands.crouch = false
+                }
             }
             Kneel(look) => {
+                hands.aim = false
                 hands.crouch = true
                 body.goal = nil
 
@@ -144,6 +164,7 @@ pub fn move_bodies(evening: Evening, tick: int) {
             }
             Go(to, run) => {
                 hands.crouch = false
+                hands.aim = false
 
                 if walks < WALKS and head_for(body, to) {
                     walks += 1
@@ -151,17 +172,22 @@ pub fn move_bodies(evening: Evening, tick: int) {
 
                 let _ = walk_on(body, run, tick)
             }
-            Post(at, look) => {
+            Post(at, look, behind) => {
                 if walks < WALKS and head_for(body, at) {
                     walks += 1
                 }
 
-                if walk_on(body, false, tick) {
-                    -- One in three looks over what is there, the others wait on the knee.
-                    hands.crouch = tick // (RATE * 4) % 3 != id % 3
-                    turn(body, look + ahead_of(math.sin(tick / RATE * 0.5 + id) * 1.2) * 0.8)
-                } else {
+                let fights = body.who.fights(evening.clock)
+
+                if not walk_on(body, fights, tick) {
                     hands.crouch = false
+                    hands.aim = false
+                } else if not aim_at(evening, field, body.who, man, body.aim, if behind { look } else { nil }, tick) {
+                    -- One in three looks over what is there, the others wait on the knee. They look another way now and
+                    -- then, and not without end: whoever turns has to be told to everybody near.
+                    hands.crouch = tick // (RATE * 4) % 3 != id % 3
+                    let turns = Random.new(tick // (RATE * 5) * 100 + id).NextNumber(-0.9, 0.9)
+                    turn(body, look + ahead_of(math.atan2(-look.X, -look.Z) + turns) * 1.4)
                 }
             }
         }

@@ -75,6 +75,7 @@ test("Ana drives, Ben turns the turret and Cleo looks out, over the ruts and thr
         for player in all {
             expect(man(player)!.seat!.car == seat.car)
             expect(rides[player.Name]!.jump * (1 / 0.28) < 0.2)
+            expect(rides[player.Name]!.backs < 150)
         }
     }
 }

@@ -1127,7 +1127,7 @@ client {
 main.rivet:7:11: error[player]: `Cutter.mine` can't hold `log`, a `Part?`: a client's copy holds what a save can
   7 |     print(Cutter.mine.log == nil)
     |           ^^^^^^^^^^^^^^^
-   help: ints, numbers, strings, bools, moments, enums whose cases hold nothing, Vector3, CFrame, Color3, and lists, sets, maps and structs of these; send the rest with a client remote
+   help: ints, numbers, strings, bools, moments, enums, Vector3, CFrame, Color3, and lists, sets, maps and structs of these; send the rest with a client remote
 ```
 
 The server sends a client the fields of its player struct that the client reads, as it sends a save. A field that holds an Instance stays on the server: send what the client needs of it, such as its name, in a field of its own or a client remote.

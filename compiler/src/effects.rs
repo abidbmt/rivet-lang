@@ -27,6 +27,7 @@
 //! a tag fires nothing, and runs no handler.
 
 use std::collections::{HashMap, HashSet};
+use std::hash::{BuildHasherDefault, Hasher};
 
 use crate::roblox::{Member, api};
 use crate::typed::*;
@@ -56,25 +57,62 @@ const LOOKS: &[&str] = &[
     "IsDescendantOf",
 ];
 
+/// A set of ids. A large game's functions are gone through many times, and
+/// most of that is putting ids in sets, so these mix an id with one
+/// multiplication instead of Rust's own hash, made for keys a stranger picks.
+type Ids<T> = HashSet<T, BuildHasherDefault<Mix>>;
+
+#[derive(Default)]
+pub struct Mix(u64);
+
+impl Mix {
+    fn mix(&mut self, x: u64) {
+        self.0 = (self.0.rotate_left(5) ^ x).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+impl Hasher for Mix {
+    fn write(&mut self, bytes: &[u8]) {
+        for part in bytes.chunks(8) {
+            let mut x = [0; 8];
+            x[..part.len()].copy_from_slice(part);
+            self.mix(u64::from_le_bytes(x));
+        }
+    }
+
+    fn write_u32(&mut self, x: u32) {
+        self.mix(u64::from(x));
+    }
+
+    fn write_usize(&mut self, x: usize) {
+        self.mix(x as u64);
+    }
+
+    /// The high bits are the well mixed ones, and a set looks at the low ones.
+    fn finish(&self) -> u64 {
+        self.0.rotate_left(26)
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Effects {
     /// Struct fields set: `enemy.health = 0` sets (Enemy, health).
-    pub fields: HashSet<(StructId, String)>,
+    pub fields: Ids<(StructId, String)>,
     /// Lists whose length or order may change (push, clear, retain,
     /// remove), by the list's type.
-    pub resized: HashSet<TypeId>,
+    pub resized: Ids<TypeId>,
     /// Lists whose places are set, `list[i] = v`, by the list's type.
-    pub items: HashSet<TypeId>,
+    pub items: Ids<TypeId>,
     /// Maps whose entries are set or removed, by the map's type.
-    pub maps: HashSet<TypeId>,
+    pub maps: Ids<TypeId>,
     /// Maps a key is removed from that is a name, by the map's type and the
     /// name: `m.remove(k)` in `for (k, v) in m` takes out the key the loop
     /// is on, which needs no copy of the map (`sets_map_besides`).
-    pub key_removes: HashSet<(TypeId, LocalId)>,
+    pub key_removes: Ids<(TypeId, LocalId)>,
     /// Names set: `x = 1`.
-    pub locals: HashSet<LocalId>,
+    pub locals: Ids<LocalId>,
     /// Rivet functions called.
-    pub calls: HashSet<FnId>,
+    pub calls: Ids<FnId>,
     /// A call into Roblox, which may run the handlers of events it causes.
     pub roblox: bool,
     /// A call that may yield, which lets any handler run.
@@ -83,9 +121,9 @@ pub struct Effects {
     /// then move a child, rename it, or set an attribute or a tag.
     pub engine: bool,
     /// Entity structs some of whose things are removed.
-    pub removed: HashSet<StructId>,
+    pub removed: Ids<StructId>,
     /// Entity structs a loop goes over: `for mote in Mote`.
-    pub looped: HashSet<StructId>,
+    pub looped: Ids<StructId>,
     /// A call of a function value nobody can name: anything may change.
     pub all: bool,
     /// A run of a block given after a call, `await turn()`: what one of
@@ -428,7 +466,8 @@ pub fn set_from_inside(p: &Program) -> HashSet<LocalId> {
 /// Every function's and every handler's changes, with what they call and
 /// what Roblox may run inside them.
 pub struct Analysis {
-    /// Each function's changes, everything it calls included.
+    /// Each function's changes, everything it calls included, as its callers
+    /// see them: without names of its own, and without what it calls.
     fns: Vec<Effects>,
     /// What handlers that may run inside any call into Roblox can change.
     inside_calls: Effects,
@@ -446,6 +485,42 @@ struct Entry<'a> {
     event: Option<FnId>,
     /// It runs only between steps, or inside a call that yields.
     between_steps: bool,
+}
+
+/// What grew in a round of working out who changes what.
+struct Grown {
+    fns: Vec<bool>,
+    inside_calls: bool,
+    any_handler: bool,
+    given: bool,
+    /// Before the first round: everything is new.
+    first: bool,
+}
+
+impl Grown {
+    fn first(fns: usize) -> Grown {
+        Grown {
+            fns: vec![true; fns],
+            inside_calls: true,
+            any_handler: true,
+            given: true,
+            first: true,
+        }
+    }
+
+    fn none(fns: usize) -> Grown {
+        Grown {
+            fns: vec![false; fns],
+            inside_calls: false,
+            any_handler: false,
+            given: false,
+            first: false,
+        }
+    }
+
+    fn any(&self) -> bool {
+        self.inside_calls || self.any_handler || self.given || self.fns.contains(&true)
+    }
 }
 
 impl Analysis {
@@ -557,48 +632,98 @@ impl Analysis {
             let methods = x.methods.iter().flat_map(|(_, m)| m);
             outside.extend(x.fns.iter().chain(methods).map(|(_, f)| *f));
         }
+        // Whoever calls a function needs neither its own names nor which
+        // functions it calls: only what else it changes.
+        let from_inside = set_from_inside(p);
+        let seen_from_outside = |direct: &[Effects]| -> Vec<Effects> {
+            let mut seen = direct.to_vec();
+            for e in &mut seen {
+                e.calls.clear();
+                e.locals.retain(|l| from_inside.contains(l));
+            }
+            seen
+        };
         let mut a = Analysis {
-            fns: direct.clone(),
+            fns: seen_from_outside(&direct),
             inside_calls: Effects::default(),
             any_handler: Effects::default(),
             given: Effects::default(),
         };
-        let mut entry_total = entry_direct.clone();
+        // Each round takes in only what has grown since it was last taken in:
+        // a function reads its callees' changes, never gives any back, so
+        // what stood still has nothing new to add.
+        let mut entry_total = seen_from_outside(&entry_direct);
+        let mut grown = Grown::first(p.fns.len());
         loop {
-            let mut changed = false;
+            let mut next = Grown::none(p.fns.len());
             for f in 0..p.fns.len() {
-                let t = a.resolve(&direct[f]);
-                changed |= a.fns[f].add(&t);
+                let mut t = std::mem::take(&mut a.fns[f]);
+                next.fns[f] = a.take_in(&direct[f], f, &grown, &next, &mut t);
+                a.fns[f] = t;
             }
             for (i, e) in entries.iter().enumerate() {
-                let t = a.resolve(&entry_direct[i]);
-                changed |= entry_total[i].add(&t);
-                if i >= first_line && !entry_total[i].yields {
+                let t = &mut entry_total[i];
+                let new = a.take_in(&entry_direct[i], usize::MAX, &grown, &next, t);
+                if !new && !grown.first {
+                    continue;
+                }
+                let t = &entry_total[i];
+                if i >= first_line && !t.yields {
                     continue;
                 }
                 if !e.between_steps {
-                    let t = entry_total[i].clone();
-                    changed |= a.inside_calls.add(&t);
+                    next.inside_calls |= a.inside_calls.add(t);
                 }
-                let t = entry_total[i].clone();
-                changed |= a.any_handler.add(&t);
+                next.any_handler |= a.any_handler.add(t);
                 // A call of the event runs every handler that hears it.
                 if let Some(f) = e.event {
-                    changed |= a.fns[f as usize].add(&t);
+                    next.fns[f as usize] |= a.fns[f as usize].add(t);
                 }
                 if (first_given..first_line).contains(&i) {
-                    changed |= a.given.add(&t);
+                    next.given |= a.given.add(t);
                 }
             }
             for &f in &outside {
-                let t = a.fns[f as usize].clone();
-                changed |= a.any_handler.add(&t);
+                if next.fns[f as usize] || grown.first {
+                    next.any_handler |= a.any_handler.add(&a.fns[f as usize]);
+                }
             }
-            if !changed {
+            if !next.any() {
                 break;
             }
+            grown = next;
         }
         a
+    }
+
+    /// Adds to `out`, the changes of function `own` or of a handler, what has
+    /// grown in the last round or this one of all that its lines reach;
+    /// whether anything was new.
+    fn take_in(
+        &self,
+        direct: &Effects,
+        own: usize,
+        last: &Grown,
+        this: &Grown,
+        out: &mut Effects,
+    ) -> bool {
+        let mut new = false;
+        for &f in &direct.calls {
+            let f = f as usize;
+            if f != own && (last.fns[f] || this.fns[f]) {
+                new |= out.add(&self.fns[f]);
+            }
+        }
+        if direct.roblox && (last.inside_calls || this.inside_calls) {
+            new |= out.add(&self.inside_calls);
+        }
+        if direct.yields && (last.any_handler || this.any_handler) {
+            new |= out.add(&self.any_handler);
+        }
+        if direct.given && (last.given || this.given) {
+            new |= out.add(&self.given);
+        }
+        new
     }
 
     /// Direct changes, with what the calls among them change.

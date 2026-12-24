@@ -1,9 +1,9 @@
 use rivet.act.{RATE}
 use arena.{arena}
 use fighter.{Fighter, ahead_of}
-use map.{CELL, open_between}
+use map.{open_between}
 use numbers.{METRE, SEES, SEES_BESIDE, HEARS_RUN, HEARS_WALK, HEARS_CREEP, HEARS_STEEL, FORGETS_AFTER, CROWDED}
-use ways.{walk_between}
+use ways.{WAYS}
 
 -- What an enemy knows of the players: whom it sees by the light they carry, and hears by their steps. Walls
 -- muffle a step by the way round them.
@@ -30,7 +30,7 @@ fn sees(man: Fighter, player: Fighter) -> bool {
     far < (if ahead { SEES } else { SEES_BESIDE }) and open_between(man.near.at + EYES, player.near.at + EYES)
 }
 
-fn hears(man: Fighter, player: Fighter, tick: int) -> bool {
+fn hears(man: Fighter, player: Fighter) -> bool {
     let speed = player.near.velocity.Magnitude / METRE
 
     let strikes = match player.near.doing {
@@ -50,7 +50,8 @@ fn hears(man: Fighter, player: Fighter, tick: int) -> bool {
         return false
     }
 
-    (player.near.at - man.near.at).Magnitude < carries and walk_between(man.near.at, player.near.at, tick) * CELL < carries * 1.5
+    (player.near.at - man.near.at).Magnitude < carries
+        and (WAYS.far(man.near.at, player.near.at) ?? math.huge) < carries * 1.5
 }
 
 -- Looks and listens. Whether there is somebody new to go after.
@@ -67,7 +68,7 @@ pub fn sense(man: Fighter, mind: Mind, tick: int) -> bool {
         let kept = if player.id == mind.of { 0.7 } else { 1 + (after[player.id] ?? 0) * CROWDED }
         let far = ((player.near.at - man.near.at).Magnitude + 2 * METRE) * kept
 
-        if far < least and (mind.hunts or sees(man, player) or hears(man, player, tick)) {
+        if far < least and (mind.hunts or sees(man, player) or hears(man, player)) {
             best = player
             least = far
         }

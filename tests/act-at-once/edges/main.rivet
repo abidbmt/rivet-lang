@@ -138,6 +138,27 @@ test("one press is one act and one sound, however soon and however far") {
     }
 }
 
+test("two seconds after she joins, her screen is no further ahead than it must be") {
+    let ana = await join("Ana")
+
+    for ping in [0, 0.001, 0.05, 0.1] {
+        let r = rig(ana, ping: ping)
+        r.server.add(ana)
+
+        for _ in 1..160 {
+            let time = r.wire.now
+            r.server.turn()
+            r.wire.deliver(time)
+            r.screen.frame(1 / 60)
+            r.wire.deliver(time + 1 / 60)
+        }
+
+        let ahead = r.screen.at.tick - r.server.at.tick
+        print("ping {ping}: {ahead} ahead")
+        expect(ahead >= 2 and ahead <= 5 + ping * 60)
+    }
+}
+
 test("a hole in the sending") {
     let ana = await join("Ana")
 
@@ -788,7 +809,9 @@ test("a press is answered in the very next frame, and the picture goes on evenly
 
         -- A whole number would stay until its step.
         one.near.x = 0.5
-        r.run(60)
+
+        -- Her clock is put right in the first two seconds.
+        r.run(150)
         let backs = r.screen.backs
         var presses = 0
         var time = r.wire.now

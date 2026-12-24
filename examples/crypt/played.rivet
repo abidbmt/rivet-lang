@@ -11,7 +11,7 @@ use foes.{foe, foe_at, foes, hunter, remove, seed, think}
 use map.{free, middle, open_between, struck, CELL, WIDE, is_stone, square}
 use numbers.{METRE}
 use strain.{feel, strain_of}
-use visit.{visit}
+use visit.{Luck, end, visit}
 use person.{Seen, seen}
 
 -- The crypt played by a script, for its tests.
@@ -664,6 +664,31 @@ fn rummage(player: Player, luck: Random, moments: [string]) {
         moments.push(owned(player))
         await task.wait(luck.NextNumber(0, 1))
     }
+}
+
+test("what the screen says is yours is there when the server stops that moment") {
+    clear()
+    let ana = await join("Ana")
+    await task.wait(1)
+    start(arena.of(ana)[1])
+    find(ana, "Red ring")
+    end(true)
+    expect(Luck.of(ana)?.finds == .Saving)
+
+    for _ in 1..100 {
+        if Luck.of(ana)?.finds == .Yours {
+            break
+        }
+
+        await task.wait(0.1)
+    }
+
+    expect(Luck.of(ana)?.finds == .Yours)
+    crash(after_writes: 0)
+    await leave(ana)
+    let again = await join("Ana")
+    await task.wait(40)
+    expect(owned(again) == "1 Red ring")
 }
 
 -- Rounds in which many come, own things and leave, while the server stops after a request of its own choosing in two

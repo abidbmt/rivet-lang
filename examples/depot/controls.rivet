@@ -140,8 +140,7 @@ client fn look_ahead() {
 client fn can_reach() -> bool {
     let unit = shown[picked[1]] ?? return false
     let ways = ground.ways
-    let area = ways.area_at(aim_at)
-    area != 0 and area == ways.area_at(ways.nearest_open(drawn_at(unit)))
+    ways.leads(ways.nearest_open(drawn_at(unit)), aim_at)
 }
 
 client fn send() {

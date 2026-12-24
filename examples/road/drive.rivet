@@ -14,6 +14,9 @@ let PARTS = 2
 let DT = 1 / RATE / PARTS
 
 pub fn drive(ground: Valley, vehicle: Vehicle, car: Car, hands: Hands, others: [Other] = []) {
+    -- Nobody holds the wheel.
+    let hands = if car.able.steers { hands } else { Hands() }
+
     if rests(car, hands, others) {
         return
     }
@@ -85,6 +88,7 @@ fn part(ground: Valley, vehicle: Vehicle, car: Car, hands: Hands, others: [Other
 
     -- The pedal against the way it rolls is the brake, and a car that stands is held.
     let (push, drags, spins) = engine(chassis, car, gas, along, rolls, DT)
+    let push = push * car.able.drive
     let against = gas * along < 0 and math.abs(along) > 0.3
     let stands = gas == 0 and math.abs(along) < 0.4
 
