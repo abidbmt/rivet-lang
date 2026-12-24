@@ -135,7 +135,7 @@ client fn list(at: UDim2, size: UDim2) -> ScrollingFrame {
 
 client fn explained(at: UDim2, size: UDim2) -> ScrollingFrame {
     part(at, size) {
-        words(shown()?.name ?? "Pick a thing to see what it does", 28, BONE, font: .GrenzeGotisch)
+        words(shown()?.name ?? if Pack.mine.things.len() == 0 { "You carry nothing yet. A chest at the end of a crypt mends that." } else { "Pick a thing to see what it does" }, 28, BONE, font: .GrenzeGotisch)
 
         for line in lines_for(shown()) {
             words("{line.what}: {line.before} → {line.after}", 22, BONE)

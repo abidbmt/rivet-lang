@@ -31,8 +31,10 @@ the map of an officer
     UIScale
     Frame  at {0, 12}, {0, 6}  size {1, -24}, {1, -18}
       UIPadding
-      TextButton  text "✕"  at {1, 0}, {0, 0}  size {0, 44}, {0, 44}
-      Frame  size {1, -52}, {0, 66}
+      TextButton  text "Fold it"  at {1, 0}, {0, 0}  size {0, 0}, {0, 34}
+        UICorner
+        UIPadding
+      Frame  size {1, -140}, {0, 66}
         TextLabel  text "Rasmus Zeller, officer, Heron. It is 19:00. By what you see, you stand at the mill by the stream."  size {1, 0}, {0, 0}
       Frame  at {0.5, 0}, {0, 72}  size {1, 0}, {1, -270}
         UIAspectRatioConstraint
@@ -63,39 +65,43 @@ the map of an officer
         UIPadding
         Frame  size {1, 0}, {0, 0}
           UIListLayout
-          TextButton  text "Fox"  size {0, 0}, {0, 34}
-            UICorner
-            UIPadding
-          TextButton  text "Heron"  size {0, 0}, {0, 34}
-            UICorner
-            UIPadding
-          TextButton  text "Badger"  size {0, 0}, {0, 34}
-            UICorner
-            UIPadding
-          TextButton  text "Owl"  size {0, 0}, {0, 34}
-            UICorner
-            UIPadding
-          TextButton  text "Go there"  size {0, 0}, {0, 34}
-            UICorner
-            UIPadding
-          TextButton  text "Hold this"  size {0, 0}, {0, 34}
-            UICorner
-            UIPadding
-          TextButton  text "5 min"  size {0, 0}, {0, 34}
-            UICorner
-            UIPadding
-          TextButton  text "10 min"  size {0, 0}, {0, 34}
-            UICorner
-            UIPadding
-          TextButton  text "15 min"  size {0, 0}, {0, 34}
-            UICorner
-            UIPadding
-          TextButton  text "30 min"  size {0, 0}, {0, 34}
-            UICorner
-            UIPadding
-          TextButton  text "Send"  size {0, 0}, {0, 34}
-            UICorner
-            UIPadding
+          Frame  size {1, 0}, {0, 0}
+            UIListLayout
+            TextButton  text "Fox"  size {0, 0}, {0, 34}
+              UICorner
+              UIPadding
+            TextButton  text "Heron"  size {0, 0}, {0, 34}
+              UICorner
+              UIPadding
+            TextButton  text "Badger"  size {0, 0}, {0, 34}
+              UICorner
+              UIPadding
+            TextButton  text "Owl"  size {0, 0}, {0, 34}
+              UICorner
+              UIPadding
+          Frame  size {1, 0}, {0, 0}
+            UIListLayout
+            TextButton  text "Go there"  size {0, 0}, {0, 34}
+              UICorner
+              UIPadding
+            TextButton  text "Hold this"  size {0, 0}, {0, 34}
+              UICorner
+              UIPadding
+            TextButton  text "5 min"  size {0, 0}, {0, 34}
+              UICorner
+              UIPadding
+            TextButton  text "10 min"  size {0, 0}, {0, 34}
+              UICorner
+              UIPadding
+            TextButton  text "15 min"  size {0, 0}, {0, 34}
+              UICorner
+              UIPadding
+            TextButton  text "30 min"  size {0, 0}, {0, 34}
+              UICorner
+              UIPadding
+            TextButton  text "Send"  size {0, 0}, {0, 34}
+              UICorner
+              UIPadding
         Frame  size {1, 0}, {0, 0}
           UIListLayout
           TextButton  text "Mark enemy"  size {0, 0}, {0, 34}
@@ -140,8 +146,10 @@ the map of a leader
     UIScale
     Frame  at {0, 12}, {0, 6}  size {1, -24}, {1, -18}
       UIPadding
-      TextButton  text "✕"  at {1, 0}, {0, 0}  size {0, 44}, {0, 44}
-      Frame  size {1, -52}, {0, 66}
+      TextButton  text "Fold it"  at {1, 0}, {0, 0}  size {0, 0}, {0, 34}
+        UICorner
+        UIPadding
+      Frame  size {1, -140}, {0, 66}
         TextLabel  text "Rasmus Zeller, squad leader, Heron. It is 19:00. By what you see, you stand at the mill by the stream."  size {1, 0}, {0, 0}
       Frame  at {0.5, 0}, {0, 72}  size {1, 0}, {1, -270}
         UIAspectRatioConstraint
@@ -234,8 +242,10 @@ the map of a rifleman
     UIScale
     Frame  at {0, 12}, {0, 6}  size {1, -24}, {1, -18}
       UIPadding
-      TextButton  text "✕"  at {1, 0}, {0, 0}  size {0, 44}, {0, 44}
-      Frame  size {1, -52}, {0, 66}
+      TextButton  text "Fold it"  at {1, 0}, {0, 0}  size {0, 0}, {0, 34}
+        UICorner
+        UIPadding
+      Frame  size {1, -140}, {0, 66}
         TextLabel  text "Rasmus Zeller, rifleman, Heron. It is 19:00. By what you see, you stand at the mill by the stream."  size {1, 0}, {0, 0}
       Frame  at {0.5, 0}, {0, 72}  size {1, 0}, {1, -270}
         UIAspectRatioConstraint

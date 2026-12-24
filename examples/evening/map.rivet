@@ -81,6 +81,8 @@ client fn words(text: string, point: Vector3, color: Color3, size: int, above: n
         AutomaticSize: .XY,
         BackgroundTransparency: 1,
         TextColor3: color,
+        TextStrokeColor3: PAPER,
+        TextStrokeTransparency: 0,
         TextSize: lettering(size),
         Font: .BuilderSansBold,
         ZIndex: 4,
@@ -322,38 +324,45 @@ client fn board(place: UDim2, size: UDim2) -> Frame {
     board
 }
 
+-- To whom, what, by when.
 client fn orders() -> Frame {
-    group() {
-        for number in 1..4 {
-            let pick = button(squad_name(number), squad == number)
+    Frame(Size: UDim2(1, 0, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1) {
+        UIListLayout(Padding: UDim(0, 6))
 
-            on pick.Activated {
-                squad = number
-                tool = .Draw
+        group() {
+            for number in 1..4 {
+                let pick = button(squad_name(number), squad == number)
+
+                on pick.Activated {
+                    squad = number
+                    tool = .Draw
+                }
             }
         }
 
-        for (does, text) in [(Verb.Go, "Go there"), (Verb.Hold, "Hold this")] {
-            let pick = button(text, verb == does)
+        group() {
+            for (does, text) in [(Verb.Go, "Go there"), (Verb.Hold, "Hold this")] {
+                let pick = button(text, verb == does)
 
-            on pick.Activated {
-                verb = does
-                tool = .Draw
+                on pick.Activated {
+                    verb = does
+                    tool = .Draw
+                }
             }
-        }
 
-        for time in [5, 10, 15, 30] {
-            let pick = button("{time} min", minutes == time)
+            for time in [5, 10, 15, 30] {
+                let pick = button("{time} min", minutes == time)
 
-            on pick.Activated {
-                minutes = time
+                on pick.Activated {
+                    minutes = time
+                }
             }
-        }
 
-        let out = button("Send", way.len() > 0)
+            let out = button("Send", way.len() > 0)
 
-        on out.Activated {
-            send_it()
+            on out.Activated {
+                send_it()
+            }
         }
     }
 }
@@ -465,15 +474,9 @@ client fn map() -> ScreenGui {
         ) {
             UIPadding(PaddingLeft: UDim(0, 12), PaddingRight: UDim(0, 12), PaddingTop: UDim(0, 6), PaddingBottom: UDim(0, 12))
 
-            let close = TextButton(
-                Text: "✕",
-                AnchorPoint: Vector2(1, 0),
-                Position: UDim2(1, 0, 0, 0),
-                Size: UDim2(0, 44, 0, 44),
-                BackgroundTransparency: 1,
-                TextColor3: PAPER,
-                TextSize: 24,
-            )
+            let close = button("Fold it", false)
+            close.AnchorPoint = Vector2(1, 0)
+            close.Position = UDim2(1, 0, 0, 0)
 
             on close.Activated {
                 chart.hide()
@@ -486,7 +489,7 @@ client fn map() -> ScreenGui {
                 board(UDim2(0.32, -4, 0, 6), UDim2(0.64, -8, 1, -6))
                 tools(UDim2(0.64, 4, 0, 50), UDim2(0.36, -4, 1, -50))
             } else {
-                Frame(Size: UDim2(1, -52, 0, 66), BackgroundTransparency: 1) {
+                Frame(Size: UDim2(1, -140, 0, 66), BackgroundTransparency: 1) {
                     whose(20)
                 }
 
