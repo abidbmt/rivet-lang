@@ -1,0 +1,578 @@
+use country.{Country}
+use fields.{FAR_NORTH, FAR_SOUTH, Field, Land, VERGE, land_at}
+use ground.{Kind, Valley}
+use numbers.{ROAD, SIDE, WEST}
+
+-- What stands in the valley: for each thing the box that stops a car, a man or a shell, and the shape of the kit that
+-- shows it. The server works it out as every screen does, from the same numbers.
+
+pub struct Stood {
+    name: string            -- a shape of the kit
+    at: CFrame              -- metres
+    size: number = 1
+}
+
+-- A hedge's pieces are this long, in metres, and so are a wall's.
+let PIECE = 4
+let STONES = 2.9
+
+-- Puts a shape of the kit onto the ground.
+fn show(valley: Valley, name: string, x: number, z: number, turn: number = 0, size: number = 1, sunk: number = 0) {
+    let at = CFrame(x, valley.earth(x, z) - sunk, z) * CFrame.Angles(0, math.rad(turn), 0)
+    valley.stood.push(Stood(name: name, at: at, size: size))
+}
+
+-- A row of pieces from one place to another, each lying as the ground does.
+fn lay(valley: Valley, names: [string], from: Vector3, to: Vector3, long: number, chance: Random) {
+    let count = math.max(math.round((to - from).Magnitude / long), 1)
+
+    for i in 1..count {
+        let a = ground_at(valley, from.Lerp(to, (i - 1) / count))
+        let b = ground_at(valley, from.Lerp(to, i / count))
+
+        -- Either way round, so that no two are alike beside each other.
+        let (a, b) = if chance.NextNumber() < 0.5 { (b, a) } else { (a, b) }
+        let at = CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.pi / 2, 0)
+        valley.stood.push(Stood(name: names[chance.NextInteger(1, names.len())], at: at))
+    }
+}
+
+fn ground_at(valley: Valley, at: Vector3) -> Vector3 {
+    Vector3(at.X, valley.earth(at.X, at.Z), at.Z)
+}
+
+-- Boxes along a line, short enough to follow the ground, each from `low` over it to `high`.
+fn block(valley: Valley, from: Vector3, to: Vector3, high: number, deep: number, kind: Kind, low: number = -0.6) {
+    let way = to - from
+    let count = math.max(math.round(way.Magnitude / 5), 1)
+    let turn = -math.deg(math.atan2(way.Z, way.X))
+
+    for i in 1..count {
+        let at = from + way * ((i - 0.5) / count)
+        valley.put(at.X, valley.earth(at.X, at.Z) + low, at.Z, way.Magnitude / count + 0.1, high - low, deep, turn: turn, kind: kind)
+    }
+}
+
+-- Bushes on a bank, higher than any car.
+fn bank(valley: Valley, from: Vector3, to: Vector3, chance: Random) {
+    block(valley, from, to, 0.8, 1.8, .Earth)
+    block(valley, from, to, 2.4, 1.3, .Hedge, low: 0.8)
+    lay(valley, ["Hedge1", "Hedge2"], from, to, PIECE, chance)
+}
+
+-- A hedge that was cut last winter: it hides a hull, and a gunner looks over it.
+fn hedge(valley: Valley, from: Vector3, to: Vector3, chance: Random) {
+    block(valley, from, to, 1.5, 1.1, .Hedge)
+    lay(valley, ["Low1", "Low2"], from, to, PIECE, chance)
+}
+
+fn stone_wall(valley: Valley, from: Vector3, to: Vector3, chance: Random) {
+    block(valley, from, to, 1.2, 0.6, .Stone)
+    lay(valley, ["Wall1", "Wall2", "Wall3"], from, to, STONES, chance)
+}
+
+let GATE = 6            -- metres, the way into a field
+
+-- Where one field ends and the next begins, with a way through somewhere.
+fn border(valley: Valley, from: Vector3, to: Vector3, high: bool, chance: Random) {
+    let far = (to - from).Magnitude
+
+    if far < 12 {
+        return
+    }
+
+    let way = (to - from) / far
+    let gate = far * chance.NextNumber(0.2, 0.8)
+    let parts = [(from, from + way * (gate - GATE / 2)), (from + way * (gate + GATE / 2), to)]
+
+    for (a, b) in parts {
+        if high {
+            bank(valley, a, b, chance)
+        } else {
+            hedge(valley, a, b, chance)
+        }
+    }
+
+    -- A tree that was left to stand in it, each 30 metres or so.
+    for i in 1..math.floor(far / 32) {
+        let at = from + way * ((i - chance.NextNumber(0.2, 0.8)) * 32)
+
+        if math.abs((at - from).Magnitude - gate) > GATE {
+            tree(valley, "Oak{chance.NextInteger(1, 3)}", at.X, at.Z, chance.NextNumber(0.6, 0.85), chance)
+        }
+    }
+}
+
+-- What hides a car under a tree and behind it: from how high its leaves hang, to where, and how wide, at a size of 1.
+fn leaves(name: string) -> (number, number, number) {
+    match string.sub(name, 1, 3) {
+        "Oak" => (2.3, 9, 6)
+        "App" => (1.9, 4, 3.4)
+        "Wil" => (1.9, 7.4, 6.4)
+        _ => (1.9, 13, 2.4)
+    }
+}
+
+-- A trunk that stops a car, and the tree on it.
+fn tree(valley: Valley, name: string, x: number, z: number, size: number, chance: Random) {
+    let turn = chance.NextNumber(0, 360)
+    let thick = 0.62 * size
+    let (low, high, wide) = leaves(name)
+    valley.stand(x, z, thick, low * size + 1, thick, turn: turn, kind: .Trunk)
+    valley.put(x, valley.earth(x, z) + math.max(low * size, 1.9), z, wide * size, (high - low) * size, wide * size, turn: turn, kind: .Hedge)
+    show(valley, name, x, z, turn: turn, size: size)
+}
+
+-- So large that at 1 it hides a car's hull.
+fn bush(valley: Valley, x: number, z: number, size: number, chance: Random) {
+    valley.stand(x, z, 2.3 * size, 1.9 * size, 2.3 * size, kind: .Hedge)
+    show(valley, "Bush{chance.NextInteger(1, 2)}", x, z, turn: chance.NextNumber(0, 360), size: size)
+}
+
+-- A place beside the road, so many metres south of its middle.
+fn beside(valley: Valley, x: number, off: number) -> Vector3 {
+    let slant = valley.slant_at(x)
+    Vector3(x, 0, valley.on_road(x).Z + off / slant)
+}
+
+fn hedges(valley: Valley, chance: Random) {
+    for row in valley.fields {
+        for (i, field) in row.enumerate() {
+            let Field(from, to, side, far, land) = field
+            let mid = if side < 0 { FAR_NORTH } else { FAR_SOUTH }
+
+            -- Between this one and the next to the east. A wood, a yard and the ford end without one.
+            let next = if i < row.len() { row[i + 1] } else { nil }
+
+            if next != nil and math.abs(to - valley.country.ford) > 30 and next.land != .Wood and land != .Wood {
+                let near = beside(valley, to, side * VERGE)
+                let middle = Vector3(to, 0, mid)
+
+                if far {
+                    border(valley, middle, Vector3(to, 0, side * (SIDE - 5)), true, chance)
+                } else {
+                    border(valley, near, middle, chance.NextNumber() < 0.25, chance)
+                }
+            }
+
+            -- And between the two rows.
+            if far and land != .Wood {
+                var x = from
+
+                while x < to {
+                    let end = math.min(x + 60, to)
+                    border(valley, Vector3(x, 0, mid), Vector3(end, 0, mid), true, chance)
+                    x = end
+                }
+            }
+        }
+    }
+}
+
+-- Along the road, from one place to another.
+fn along(valley: Valley, from: number, to: number, off: number, step: number, put: fn(Vector3, Vector3)) {
+    var x = from
+
+    while x < to {
+        put(beside(valley, x, off), beside(valley, math.min(x + step, to), off))
+        x += step
+    }
+}
+
+-- Whether something is there to be seen from the road, that no tree should hide.
+fn taken(valley: Valley, x: number) -> bool {
+    let Country(ford, cottage, chapel, shed, ruin, pylons) = valley.country
+    math.abs(x - ford) < 34 or [cottage, chapel, shed, ruin, pylons].any(|at| math.abs(x - at) < 24)
+}
+
+fn roadside(valley: Valley, chance: Random) {
+    -- Hedges beside the road where they hide nothing the road's fights need.
+    for (from, to, off) in valley.country.lows {
+        along(valley, from, to, off, 12, |a, b| hedge(valley, a, b, chance))
+    }
+
+    -- The last stretch to the farm is an avenue.
+    for i in 0..13 {
+        for side in [-1, 1] {
+            let at = beside(valley, 508 + i * 11.5, side * 10)
+            tree(valley, "Poplar{chance.NextInteger(1, 2)}", at.X, at.Z, chance.NextNumber(0.85, 1.05), chance)
+        }
+    }
+
+    -- Trees here and there, as they grew.
+    for i in 0..45 {
+        let x = -660 + i * 29
+        let at = beside(valley, x, (if i % 2 == 0 { 1 } else { -1 }) * chance.NextNumber(10, 16))
+
+        if x < 500 and not taken(valley, x) {
+            let name = if chance.NextNumber() < 0.2 { "Apple{chance.NextInteger(1, 2)}" } else { "Oak{chance.NextInteger(1, 3)}" }
+            tree(valley, name, at.X, at.Z, chance.NextNumber(0.6, 1), chance)
+        }
+    }
+
+    wires(valley)
+    pylons(valley)
+}
+
+-- From one pole to the next, and from one pylon to the next, in metres: as long as the kit's wires are.
+let SPAN = 42
+pub let FAR_SPAN = 130
+
+-- The telephone, from the camp to the farm.
+fn wires(valley: Valley) {
+    var x = -640.0
+    var last: Vector3? = nil
+
+    while x < 640 {
+        let at = beside(valley, x, 9.6)
+        let top = Vector3(at.X, valley.earth(at.X, at.Z) + 7.27, at.Z)
+
+        if let from = last {
+            if (top - from).Magnitude < SPAN {
+                x += 0.1
+                continue
+            }
+
+            valley.stood.push(Stood(name: "PoleWires", at: CFrame.lookAt((top + from) / 2, top) * CFrame.Angles(0, math.pi / 2, 0)))
+        }
+
+        let heading = 90 + math.deg(valley.heading(x))
+        valley.stand(at.X, at.Z, 0.26, 7.4, 0.26, turn: heading, kind: .Wood)
+        show(valley, "Pole", at.X, at.Z, turn: heading)
+        last = top
+        x += SPAN * 0.7
+    }
+}
+
+-- The power line across the valley: the road goes under the middle of a span. Beyond the valley it goes on.
+fn pylons(valley: Valley) {
+    let x = valley.country.pylons
+    let middle = valley.on_road(x).Z
+
+    for side in [-1, 1] {
+        let z = middle + side * FAR_SPAN / 2
+        show(valley, "Pylon", x, z)
+
+        for (a, b) in [(-1, -1), (-1, 1), (1, -1), (1, 1)] {
+            valley.stand(x + a * 2.6, z + b * 2.6, 0.3, 6, 0.3, kind: .Iron)
+        }
+    }
+}
+
+-- Where a wood begins, seen from the road.
+fn edge_of(valley: Valley, field: Field, x: number) -> number {
+    if field.far {
+        if field.side < 0 { FAR_NORTH } else { FAR_SOUTH }
+    } else {
+        valley.on_road(x).Z + field.side * (VERGE + 1)
+    }
+}
+
+fn woods(valley: Valley, chance: Random) {
+    for row in valley.fields {
+        for field in row {
+            if field.land != .Wood {
+                continue
+            }
+
+            let ends = if field.far { SIDE - 8 } else if field.side < 0 { -FAR_NORTH } else { FAR_SOUTH }
+
+            -- Its edge is brushwood, which a car breaks through and hides behind.
+            for i in 0..math.floor((field.to - field.from) / 2.7) - 1 {
+                let x = field.from + 1.5 + i * 2.7
+                let z = edge_of(valley, field, x) + field.side * chance.NextNumber(0.5, 3)
+
+                if chance.NextNumber() < 0.88 {
+                    bush(valley, x, z, chance.NextNumber(1, 1.5), chance)
+                }
+            }
+
+            -- Behind it are trees that a man walks between and a car hardly does.
+            var x = field.from + 3.0
+
+            while x < field.to - 2 {
+                let near = edge_of(valley, field, x)
+                var deep = 6
+
+                while field.side * near + deep < ends {
+                    let z = near + field.side * deep
+                    let at_x = x + chance.NextNumber(-2.6, 2.6)
+                    let at_z = z + chance.NextNumber(-2.6, 2.6)
+
+                    if land_at(valley, at_x, at_z) == .Wood {
+                        tree(valley, "Oak{chance.NextInteger(1, 3)}", at_x, at_z, chance.NextNumber(0.75, 1.15), chance)
+
+                        if chance.NextNumber() < 0.45 {
+                            bush(valley, at_x + 3.4, at_z + 1.5, chance.NextNumber(0.7, 1.1), chance)
+                        }
+                    }
+
+                    deep += if deep < 14 { 7 } else { 13 }
+                }
+
+                x += 7.5
+            }
+        }
+    }
+
+    -- The row in the south-east that was planted against the wind.
+    for i in 0..40 {
+        tree(valley, "Poplar{chance.NextInteger(1, 2)}", valley.country.row + i * 11, 120 + 9 * math.sin(i * 1.7), chance.NextNumber(0.7, 1), chance)
+    }
+}
+
+-- Rows of apple trees round a farmer's house.
+fn orchards(valley: Valley, chance: Random) {
+    for row in valley.fields {
+        for field in row {
+            if field.land != .Orchard {
+                continue
+            }
+
+            for i in 0.. (field.to - field.from) // 9 {
+                for j in 0..8 {
+                    let x = field.from + 5 + i * 9 + chance.NextNumber(-0.7, 0.7)
+                    let z = valley.on_road(x).Z + field.side * (31 + j * 8.5)
+
+                    if land_at(valley, x, z) == .Orchard and field.to - x > 3 and chance.NextNumber() < 0.9 {
+                        tree(valley, "Apple{chance.NextInteger(1, 2)}", x, z, chance.NextNumber(0.85, 1.15), chance)
+                    }
+                }
+            }
+        }
+    }
+}
+
+-- What the harvest left on a field: round bales in rows, each where the baler had one full. A man is hidden behind one, and
+-- so is most of a hull.
+fn harvest(valley: Valley, chance: Random) {
+    for row in valley.fields {
+        for field in row {
+            if field.land != .Stubble {
+                continue
+            }
+
+            var x = field.from + 11.0
+
+            while x < field.to - 8 {
+                let start = chance.NextNumber(0, 12)
+
+                for j in 0..5 {
+                    let deep = start + j * 20
+                    let z = if field.far { field.side * (112 + deep) } else { valley.on_road(x).Z + field.side * (21 + deep) }
+                    let end = if field.side < 0 { FAR_NORTH } else { FAR_SOUTH }
+
+                    if land_at(valley, x, z) == .Stubble and math.abs(z) < SIDE - 9 and math.abs(z - end) > 5 {
+                        bale(valley, x + chance.NextNumber(-1.5, 1.5), z, chance.NextNumber(50, 130), chance)
+                    }
+                }
+
+                x += 19
+            }
+        }
+    }
+}
+
+fn bale(valley: Valley, x: number, z: number, turn: number, chance: Random) {
+    valley.stand(x, z, 1.25, 1.35, 1.35, turn: turn, kind: .Cloth)
+    show(valley, "Bale{chance.NextInteger(1, 2)}", x, z, turn: turn)
+}
+
+-- Three of them put together beside a house, one on the other two.
+fn stack(valley: Valley, x: number, z: number, turn: number, chance: Random) {
+    let way = CFrame.Angles(0, math.rad(turn), 0).LookVector * 0.72
+    bale(valley, x + way.X, z + way.Z, turn, chance)
+    bale(valley, x - way.X, z - way.Z, turn, chance)
+    let at = CFrame(x, valley.earth(x, z) + 1.2, z) * CFrame.Angles(0, math.rad(turn), 0)
+    valley.stood.push(Stood(name: "Bale1", at: at))
+    valley.put(x, at.Y, z, 1.25, 1.35, 1.35, turn: turn, kind: .Cloth)
+}
+
+-- A house of the kit, by its walls: how wide, high and deep they are.
+fn house(valley: Valley, name: string, x: number, off: number, walls: Vector3, turn: number) {
+    let z = valley.on_road(x).Z + off
+    valley.stand(x, z, walls.X, walls.Y, walls.Z, turn: turn)
+    show(valley, name, x, z, turn: turn)
+}
+
+fn houses(valley: Valley, chance: Random) {
+    -- The cottage: a yard wall to the road with its gate open, and some bales.
+    let home = valley.country.cottage
+    house(valley, "Cottage", home, 20, Vector3(9, 5, 7), 6)
+    stone_wall(valley, beside(valley, home - 21, 11), beside(valley, home - 7, 11), chance)
+    stone_wall(valley, beside(valley, home - 1, 11), beside(valley, home + 20, 11), chance)
+    stone_wall(valley, beside(valley, home + 20, 11), beside(valley, home + 20, 27), chance)
+    let gate = beside(valley, home - 2, 12.6)
+    show(valley, "Gate", gate.X, gate.Z, turn: 70)
+    let bales = beside(valley, home + 14, 21)
+    stack(valley, bales.X, bales.Z, 40, chance)
+    let old = beside(valley, home - 14, 19)
+    tree(valley, "Oak3", old.X, old.Z, 0.95, chance)
+
+    -- The chapel, which is seen from far along the road.
+    house(valley, "Chapel", valley.country.chapel, -24, Vector3(14, 6, 6.4), 0)
+
+    -- The farm.
+    house(valley, "Farmhouse", 690, -17, Vector3(14, 6, 9), 6)
+    house(valley, "Barn", 706, 18, Vector3(18, 5, 8), 4)
+    house(valley, "Stable", 728, -14, Vector3(9, 3, 5), 78)
+
+    for (from, to, off) in [(652, 676, 11), (716, 742, 10), (655, 681, -10), (700, 742, -9)] {
+        stone_wall(valley, beside(valley, from, off), beside(valley, to, off), chance)
+    }
+
+    for (x, off) in [(714, -20), (736, 20)] {
+        let at = beside(valley, x, off)
+        stack(valley, at.X, at.Z, x, chance)
+    }
+
+    heap(valley, 684, 12, ["Cask", "Cask", "Crate", "Cask"], chance)
+    heap(valley, 719, 12.5, ["Can", "Drum", "Tyre", "Drum"], chance)
+    let cart = beside(valley, 672, -11.5)
+    show(valley, "Gate", cart.X, cart.Z, turn: 62)
+
+    let bin = beside(valley, 722, 27)
+    valley.stand(bin.X, bin.Z, 4.2, 9, 4.2, kind: .Iron)
+    show(valley, "Silo", bin.X, bin.Z)
+
+    field_barn(valley, valley.country.shed)
+    ruin(valley, valley.country.ruin)
+
+    -- A cross at the sharp bend, where the road turns away before the avenue.
+    let cross = beside(valley, valley.country.cross, -9)
+    valley.stand(cross.X, cross.Z, 1.6, 4, 1.6)
+    show(valley, "Cross", cross.X, cross.Z)
+}
+
+-- A part of a building: its middle from the building's own, as wide, high and deep as it is.
+fn part(valley: Valley, at: CFrame, x: number, z: number, size: Vector3, kind: Kind = .Stone) {
+    let there = at * Vector3(x, 0, z)
+    let (_, turn, _) = at.ToOrientation()
+    valley.stand(there.X, there.Z, size.X, size.Y, size.Z, turn: math.deg(turn), kind: kind)
+}
+
+-- An open barn north of the road, with a year's bales in it: a car is hidden behind them.
+fn field_barn(valley: Valley, x: number) {
+    let z = valley.on_road(x).Z - 25
+    let at = CFrame(x, 0, z)
+    part(valley, at, 0.4, -2.4, Vector3(16.8, 3.6, 4), kind: .Cloth)
+
+    for i in 0..4 {
+        for side in [-5, 5] {
+            part(valley, at, i * 4.5 - 9, side, Vector3(0.2, 5, 0.2), kind: .Iron)
+        }
+    }
+
+    show(valley, "Shed", x, z)
+}
+
+-- A house south of the road that fell in long ago. Its walls stop a shell still, those that are left.
+fn ruin(valley: Valley, x: number) {
+    let z = valley.on_road(x).Z + 20
+    let at = CFrame(x, 0, z) * CFrame.Angles(0, math.rad(172), 0)
+    part(valley, at, -4.75, 0, Vector3(0.5, 4, 6.8))
+    part(valley, at, -3.6, 3.15, Vector3(2.8, 2.3, 0.5))
+    part(valley, at, -0.5, 3.15, Vector3(3.4, 1.2, 0.5))
+    part(valley, at, 4, 3.15, Vector3(2, 1.1, 0.5))
+    part(valley, at, 0, -3.15, Vector3(10, 2.1, 0.5))
+    show(valley, "Ruin", x, z, turn: 172)
+}
+
+-- The camp the crews come from.
+fn camp(valley: Valley, chance: Random) {
+    house(valley, "Hut", -735, -15, Vector3(12, 3.4, 6.8), 8)
+
+    for (x, off, turn) in [(-714, 15, 4), (-703, 16, -5), (-725, 16, 2), (-716, -16, 3)] {
+        let at = beside(valley, x, off)
+        valley.stand(at.X, at.Z, 5, 2.3, 4.4, turn: turn, kind: .Cloth)
+        show(valley, "Tent", at.X, at.Z, turn: turn)
+    }
+
+    let mast = beside(valley, -726, -12)
+    valley.stand(mast.X, mast.Z, 0.2, 9, 0.2, kind: .Iron)
+    show(valley, "Mast", mast.X, mast.Z)
+
+    for off in [-6.5, 6.5] {
+        let at = beside(valley, -694, off)
+        valley.stand(at.X, at.Z, 0.8, 1, 3.2)
+        show(valley, "Sandbags", at.X, at.Z, turn: 90)
+    }
+
+    let sign = beside(valley, -688, 6)
+    show(valley, "Sign", sign.X, sign.Z, turn: 90)
+
+    -- What a camp lives on, in heaps between the tents.
+    heap(valley, -729, 11, ["Crate", "Crate", "Ammo", "Ammo", "Crate"], chance)
+    heap(valley, -720, 13, ["Can", "Can", "Can", "Drum", "Can", "Can"], chance)
+    heap(valley, -708, 12, ["Ammo", "Ammo", "Ammo", "Crate"], chance)
+    heap(valley, -722, -12, ["Drum", "Drum", "Drum", "Tyre", "Tyre", "Can"], chance)
+    heap(valley, -708, -14, ["Crate", "Tyre", "Drum", "Can", "Can"], chance)
+
+    for (x, off, turn) in [(-694, 15, 92), (-698, 16, 95), (-694, -15, 88)] {
+        let at = beside(valley, x, off)
+        valley.stand(at.X, at.Z, 3.2, 1, 0.8, turn: turn)
+        show(valley, "Sandbags", at.X, at.Z, turn: turn)
+    }
+}
+
+-- Things put down beside one another, which a man walks round and a car pushes over.
+fn heap(valley: Valley, x: number, off: number, names: [string], chance: Random) {
+    let at = beside(valley, x, off)
+
+    for (i, name) in names.enumerate() {
+        let side = (i % 3 - 1) * 1.15 + chance.NextNumber(-0.2, 0.2)
+        let back = i // 3 * 1.2 + chance.NextNumber(-0.15, 0.15)
+        show(valley, name, at.X + side, at.Z + back, turn: chance.NextNumber(-25, 25))
+    }
+
+    valley.stand(at.X, at.Z + 0.5, 3.4, 0.8, 2, kind: .Wood)
+}
+
+-- Stands in the valley from the first step on.
+pub fn stands(valley: Valley) {
+    -- A kerb across the road at each end, 12 centimetres high.
+    for x in [-700, 680] {
+        let there = valley.on_road(x)
+        let way = valley.on_road(x + 1) - there
+        valley.put(x, there.Y - 1, there.Z, 6, 1.12, ROAD * 2, turn: -math.deg(math.atan2(way.Z, way.X)))
+    }
+
+    let chance = Random(4)
+
+    -- Hedges higher than a man on their banks, all round.
+    for side in [-1, 1] {
+        for i in 0..149 {
+            let x = WEST + i * 10
+            bank(valley, Vector3(x, 0, side * (SIDE - 4)), Vector3(x + 10, 0, side * (SIDE - 4)), chance)
+        }
+
+        for i in 0..38 {
+            let z = i * 10 - 195
+            bank(valley, Vector3(side * (WEST + 4), 0, z), Vector3(side * (WEST + 4), 0, z + 10), chance)
+        }
+    }
+
+    houses(valley, chance)
+    camp(valley, chance)
+    roadside(valley, chance)
+    hedges(valley, chance)
+    orchards(valley, chance)
+    woods(valley, chance)
+    harvest(valley, chance)
+
+    -- The mill at the ford, the bridge that was blown up, and what grows on a wet bank.
+    let ford = valley.country.ford
+    house(valley, "Mill", ford - 17, -17, Vector3(8, 7, 7), 90)
+    let bridge = beside(valley, ford - 14, 15)
+    valley.put(bridge.X - 4, valley.water - 3, bridge.Z, 17, 6, 3.8)
+    valley.stood.push(Stood(name: "Bridge", at: CFrame(bridge.X, valley.water - 0.4, bridge.Z)))
+
+    for i in 0..30 {
+        let z = -185 + i * 12.5
+        let x = ford + 6 * math.sin(z / 30) + (if i % 2 == 0 { 9 } else { -9 }) + chance.NextNumber(-2, 2)
+
+        if math.abs(valley.off(x, z)) > (if x < ford { 22 } else { 16 }) and valley.deep(x, valley.earth(x, z)) < 0.15 {
+            tree(valley, "Willow{chance.NextInteger(1, 2)}", x, z, chance.NextNumber(0.7, 1.05), chance)
+        }
+    }
+}

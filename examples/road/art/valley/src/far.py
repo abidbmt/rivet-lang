@@ -1,0 +1,125 @@
+"""Trees as they look from far off: two crossed cards each, cut from one picture of the near ones.
+   python3 far.py <the grown shapes' .glb> <folder of the pictures>   draws the picture; the export takes the shapes."""
+
+import sys
+import numpy as np
+from heap import Heap, unit
+
+SIZE = 1024
+# Name: left, top, wide, high in the picture; and what it shows in metres, from the middle out and from the ground up.
+CELLS = {
+    'Oak1': (0, 0, 256, 256), 'Oak2': (256, 0, 256, 256), 'Oak3': (512, 0, 256, 256), 'Willow1': (768, 0, 256, 256),
+    'Poplar1': (0, 256, 128, 512), 'Poplar2': (128, 256, 128, 512), 'Apple1': (256, 256, 256, 192), 'Apple2': (512, 256, 256, 192), 'Willow2': (768, 256, 256, 256),
+    'Bush1': (256, 448, 256, 160), 'Bush2': (512, 448, 256, 160), 'Hedge1': (256, 608, 213, 160), 'Hedge2': (480, 608, 213, 160),
+}
+WIDE = {'Oak1': 10.4, 'Oak2': 9, 'Oak3': 11.4, 'Willow1': 9, 'Willow2': 9, 'Poplar1': 3.9, 'Poplar2': 3.6, 'Apple1': 6.0, 'Apple2': 6.0, 'Bush1': 4.2, 'Bush2': 5.0, 'Hedge1': 4.0, 'Hedge2': 4.0}
+WOOD = (0, 768, 1024, 256)      # a wood's edge, 44 metres of it
+
+
+def box(name):
+    x, y, w, h = CELLS[name]
+    return WIDE[name], WIDE[name] * h / w
+
+
+def cell(at):
+    x, y, w, h = at
+    return ((x + 1) / SIZE, (y + 1) / SIZE, (x + w - 1) / SIZE, (y + h - 1) / SIZE)
+
+
+def shapes():
+    out = {}
+    for name in CELLS:
+        wide, high = box(name)
+        h = Heap('far')
+        ways = [(1, 0, 0)] if name.startswith('Hedge') else [(1, 0, 0), (0, 0, 1)]
+        for r in ways:
+            r = np.array(r, float)
+            h.card((0, high / 2 - 0.15, 0), r * wide, (0, high, 0), cell(CELLS[name]), lambda p: unit([p[0] / wide * 1.5, 0.9 + p[1] / high, p[2] / wide * 1.5]))
+        out[name + 'Far'] = h
+    h = Heap('far')
+    h.card((0, 5.5 - 0.3, 0), (44, 0, 0), (0, 11, 0), cell(WOOD), (0, 1, 0))
+    out['WoodFar'] = h
+    return out
+
+
+def draw(glb, out):
+    import bpy
+    from PIL import Image
+    from foliage import bleed
+
+    sheet = Image.new('RGBA', (SIZE, SIZE))
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=glb)
+    scene = bpy.context.scene
+    for m in bpy.data.materials:            # colours without light: the game lights the card
+        if not m.use_nodes:
+            continue
+        t = m.node_tree
+        end = next(n for n in t.nodes if n.type == 'OUTPUT_MATERIAL')
+        glow, tint = t.nodes.new('ShaderNodeEmission'), t.nodes.new('ShaderNodeVertexColor')
+        tint.layer_name = bpy.data.meshes[0].color_attributes[0].name
+        image = next((n for n in t.nodes if n.type == 'TEX_IMAGE'), None)
+        if image:
+            mix, cut, clear = t.nodes.new('ShaderNodeMix'), t.nodes.new('ShaderNodeMixShader'), t.nodes.new('ShaderNodeBsdfTransparent')
+            mix.data_type, mix.blend_type = 'RGBA', 'MULTIPLY'
+            mix.inputs[0].default_value = 1
+            t.links.new(image.outputs['Color'], mix.inputs[6])
+            t.links.new(tint.outputs['Color'], mix.inputs[7])
+            t.links.new(mix.outputs[2], glow.inputs['Color'])
+            t.links.new(image.outputs['Alpha'], cut.inputs[0])
+            t.links.new(clear.outputs[0], cut.inputs[1])
+            t.links.new(glow.outputs[0], cut.inputs[2])
+            t.links.new(cut.outputs[0], end.inputs['Surface'])
+        else:
+            dim = t.nodes.new('ShaderNodeRGB')
+            dim.outputs[0].default_value = (0.09, 0.075, 0.06, 1) if 'Bark' in m.name else (0.075, 0.095, 0.03, 1)
+            t.links.new(dim.outputs[0], glow.inputs['Color'])
+            t.links.new(glow.outputs[0], end.inputs['Surface'])
+    cam = bpy.data.cameras.new('c')
+    eye = bpy.data.objects.new('c', cam)
+    bpy.context.collection.objects.link(eye)
+    cam.type, cam.clip_end = 'ORTHO', 500
+    scene.camera = eye
+    scene.render.engine = 'CYCLES'
+    scene.cycles.samples, scene.cycles.use_denoising = 16, False
+    scene.cycles.transparent_max_bounces, scene.cycles.max_bounces = 48, 0
+    scene.render.film_transparent = True
+    scene.view_settings.view_transform = 'Standard'
+    scene.render.image_settings.file_format, scene.render.image_settings.color_mode = 'PNG', 'RGBA'
+    shapes = [o for o in bpy.data.objects if o.type == 'MESH']
+    stud = 1 / 0.28
+
+    def shoot(shown, wide, high, size):
+        for o in shapes:
+            o.hide_render = o not in shown
+        cam.sensor_fit = 'HORIZONTAL'
+        cam.ortho_scale = wide * stud
+        eye.location = (0, -150, (high / 2 - 0.15) * stud)
+        eye.rotation_euler = (np.pi / 2, 0, 0)
+        scene.render.resolution_x, scene.render.resolution_y = size
+        scene.render.filepath = '/tmp/far.png'
+        bpy.ops.render.render(write_still=True)
+        return Image.open('/tmp/far.png').convert('RGBA')
+
+    def parts(name):
+        return [o for o in shapes if o.name.startswith(name) and not o.name[len(name)].isdigit()]
+
+    for name, (x, y, w, h) in CELLS.items():
+        sheet.paste(shoot(parts(name), *box(name), (w, h)), (x, y))
+    rng = np.random.default_rng(5)
+    copies = []
+    for i in range(42):                      # a wood's edge: trees behind one another, with brushwood before them
+        for o in parts(['Oak1', 'Oak2', 'Oak3', 'Bush1', 'Bush2'][i % 5]):
+            c = o.copy()
+            bpy.context.collection.objects.link(c)
+            c.location = ((-24 + 48 * ((i * 0.618) % 1)) * stud, rng.uniform(0, 14) * stud, 0)
+            k = rng.uniform(0.7, 0.95)
+            c.scale = (k, k, k)
+            copies.append(c)
+    shapes += copies
+    sheet.paste(shoot(copies, 44, 11, (1024, 256)), (0, 768))
+    bleed(sheet).save(f'{out}/far.png')
+
+
+if __name__ == '__main__':
+    draw(*sys.argv[1:3])

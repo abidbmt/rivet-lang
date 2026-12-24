@@ -1360,7 +1360,7 @@ fn took(started: Moment) -> string {
 
 ### Server and client
 
-The top level runs on the server. `client { }` runs on each player's client, and `client let`, `client var` and `client fn` live there; `server fn` stays on the server. A `let` of a plain value, such as a number, a string or an enum, is on both sides, and so is a `let` of a list or struct written out of plain values, such as a game's moves, or out of functions too, each side its own copy, while no code changes it: one that code pushes to or sets a field of is the server's, and so is one that a function or method changes in the server's code alone, `field.box(6)`; one that the client's changes that way alone is the client's. What both sides' code changes the same way, such as a shell that works out how far it falls when it is first asked, each keeps for itself. Any other name is the server's. A function with neither mark runs on the side that calls it. Using a name on the wrong side is an error.
+The top level runs on the server. `client { }` runs on each player's client, and `client let`, `client var` and `client fn` live there; `server fn` stays on the server. A `let` of a plain value, such as a number, a string or an enum, is on both sides, and so is a `let` of a list, map, set or struct written out of plain values, such as a game's moves, or out of functions too, or made by a function, `let field = farm()`, each side its own copy, while no code changes it: one that code pushes to or sets a field of is the server's, and so is one that a function or method changes in the server's code alone, `field.box(6)`; one that the client's changes that way alone is the client's. What both sides' code changes the same way, such as a shell that works out how far it falls when it is first asked, each keeps for itself. What a function makes is on both sides only where each would make the same: one that reads a clock, an Instance or a `var`, rolls a number without a seed, or changes what was there before, is the server's. Any other name is the server's. A function with neither mark runs on the side that calls it. Using a name on the wrong side is an error.
 
 A game can run under Roblox's Server Authority: the server runs every character, and a client only predicts its own, so a client that moves faster or further than the server lets it is put back, with no game code. It changes how a game must be written (streaming, prediction and rollback, deferred signals), so a game asks for it in its `rivet.toml`, beside its packages:
 
@@ -2803,7 +2803,7 @@ fn name_of(id: User) -> Result[string, string] {
 }
 ```
 
-`catch` before a Roblox call gives its error where the call is made, as a `Result[T, string]`, where `try` would pass it up. A call that gives several values gives them as a tuple. `warn` prints a warning.
+`catch` before a Roblox call gives its error where the call is made, as a `Result[T, string]`, where `try` would pass it up. Both take in the Roblox calls that give it its object and its values: `catch await DataStoreService.GetDataStore("coins")!.GetAsync(key)` catches a stop in `GetDataStore` too. A call that gives several values gives them as a tuple. `warn` prints a warning.
 
 ```rivet
 fn save_coins(store: DataStore, key: string, coins: int) {

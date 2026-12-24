@@ -36,7 +36,7 @@ the end of somebody
 where to and what for
   ScreenGui  "GoalLine"
     UIScale
-    Frame  at {0.5, 0}, {0, 6}  size {0, 460}, {0, 0}
+    Frame  at {0.5, 0}, {0, 6}  size {0, 654}, {0, 0}
       UIListLayout
       TextLabel  text "Take the farm"  size {1, 0}, {0, 0}
       TextLabel  text "Go with Wolfgang Petersen, who leads you."  size {1, 0}, {0, 0}
@@ -61,7 +61,7 @@ the map of an officer
           Frame  at {0.106667, 0}, {0.516667, 0}  size {0.0738022, 0}, {0.00833333, 0}
           Frame  at {0.163333, 0}, {0.448333, 0}  size {0.0564222, 0}, {0.00833333, 0}
           Frame  at {0.21, 0}, {0.413333, 0}  size {0.0486667, 0}, {0.00833333, 0}
-          and 1440 more like it
+          and 1439 more like it
           TextLabel  text "CAMP"  at {0.04, 0}, {0.451667, 0}  size {0, 0}, {0, 0}
           TextLabel  text "FORD"  at {0.233333, 0}, {0.31, 0}  size {0, 0}, {0, 0}
           TextLabel  text "FARM"  at {0.413333, 0}, {0.485, 0}  size {0, 0}, {0, 0}
@@ -176,7 +176,7 @@ the map of a leader
           Frame  at {0.106667, 0}, {0.516667, 0}  size {0.0738022, 0}, {0.00833333, 0}
           Frame  at {0.163333, 0}, {0.448333, 0}  size {0.0564222, 0}, {0.00833333, 0}
           Frame  at {0.21, 0}, {0.413333, 0}  size {0.0486667, 0}, {0.00833333, 0}
-          and 1440 more like it
+          and 1439 more like it
           TextLabel  text "CAMP"  at {0.04, 0}, {0.451667, 0}  size {0, 0}, {0, 0}
           TextLabel  text "FORD"  at {0.233333, 0}, {0.31, 0}  size {0, 0}, {0, 0}
           TextLabel  text "FARM"  at {0.413333, 0}, {0.485, 0}  size {0, 0}, {0, 0}
@@ -272,7 +272,7 @@ the map of a rifleman
           Frame  at {0.106667, 0}, {0.516667, 0}  size {0.0738022, 0}, {0.00833333, 0}
           Frame  at {0.163333, 0}, {0.448333, 0}  size {0.0564222, 0}, {0.00833333, 0}
           Frame  at {0.21, 0}, {0.413333, 0}  size {0.0486667, 0}, {0.00833333, 0}
-          and 1440 more like it
+          and 1439 more like it
           TextLabel  text "CAMP"  at {0.04, 0}, {0.451667, 0}  size {0, 0}, {0, 0}
           TextLabel  text "FORD"  at {0.233333, 0}, {0.31, 0}  size {0, 0}, {0, 0}
           TextLabel  text "FARM"  at {0.413333, 0}, {0.485, 0}  size {0, 0}, {0, 0}
@@ -330,5 +330,5 @@ the map of a rifleman
 a wounded medic beside somebody who lies
   ScreenGui  "Near"
     UIScale
-    TextLabel  text "You are wounded, and limp. You have 12 minutes. Find a medic."  at {0.5, 0}, {0.31, 0}  size {1, -340}, {0, 0}
-    TextLabel  text "F  treat them      G  carry them"  at {0.5, 0}, {0.64, 0}  size {1, -340}, {0, 0}
+    TextLabel  text "You are wounded, and limp. You have 12 minutes. Find a medic."  at {0.5, 0}, {0.27, 0}  size {1, -340}, {0, 0}
+    TextLabel  text "F  treat them      G  carry them"  at {0.5, 0}, {0.36, 0}  size {1, -340}, {0, 0}

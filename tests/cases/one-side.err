@@ -1,11 +1,11 @@
 one-side.rivet:77:11: error[side]: `field` lives on the server, and this runs on the client
   77 |     print(field.near(Vector3.zero)?.wide ?? 0)
      |           ^^^^^
-    help: `field.box(...)` changes the server's alone. Make it whole in a function, and give the client its own: `client let mine = made()`
+    help: `field.box(...)` changes the server's alone. Make it whole in a function, `let field = made()`, and each side has its own
 one-side.rivet:78:11: error[side]: `wide` lives on the server, and this runs on the client
   78 |     print(wide.boxes.len())
      |           ^^^^
-    help: `widen(wide)` changes the server's alone. Make it whole in a function, and give the client its own: `client let mine = made()`
+    help: `widen(wide)` changes the server's alone. Make it whole in a function, `let wide = made()`, and each side has its own
 one-side.rivet:86:11: error[side]: `marked` lives on the client, and this runs on the server
   86 |     print(marked.boxes.len())
      |           ^^^^^^

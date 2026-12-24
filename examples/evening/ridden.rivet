@@ -1,4 +1,5 @@
 use arena.{arena}
+use care.{hurt}
 use evening.{evening, lend_hand, plan, who_is}
 use north.{at_peace}
 use numbers.{METRE, numbers}
@@ -84,4 +85,25 @@ test("the farm is taken and held, they come back for it twice, and then it all b
     expect(now.waves == 0 and evening.of_squad(1).len() == 8)
     expect(who_is(ana)!.seat == 0)
     expect((who_is(ana)!.at - evening.truck.tail(evening.clock)).Magnitude < 15 * METRE)
+}
+
+test("whoever lies there can go on as another of the squad, who stands where he stood") {
+    real_players = false
+    numbers.caring.one_wound = 0
+    let ana = await join("Ana")
+    await task.wait(12)
+    let _ = await ride_out(ana)
+    let was = who_is(ana)!
+
+    for _ in 1..2 {
+        hurt(evening, was, "a shot in the leg", false)
+        await task.wait(0.5)
+    }
+
+    expect(was.state == .Dying)
+    gets_on(ana)
+    await task.wait(8)
+    let now = who_is(ana)!
+    expect(was.state == .Dead and now.id != was.id and now.fit())
+    expect((now.at - evening.leader(1)!.at).Magnitude < 40 * METRE)
 }

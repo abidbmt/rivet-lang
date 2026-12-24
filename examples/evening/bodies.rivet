@@ -94,10 +94,17 @@ pub fn look_where(evening: Evening) {
     for who in evening.men {
         if let man = arena.at.thing(who.id) {
             if who.seat != 0 {
-                man.near.body.at = (truck * seat_at(who.seat)).Position
-            }
+                let seat = (truck * seat_at(who.seat)).Position
 
-            who.at = man.near.body.at
+                -- A player's own machine knows nothing of this, and is put right each time.
+                if who.player == nil or (man.near.body.at - seat).Magnitude > 25 * METRE {
+                    man.near.body.at = seat
+                }
+
+                who.at = seat
+            } else {
+                who.at = man.near.body.at
+            }
 
             let shots = man.own().rifle.shots
 
