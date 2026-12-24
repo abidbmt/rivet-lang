@@ -1,0 +1,105 @@
+# Written by rivet: each file an asset struct names, and its id on Roblox. Keep it beside rivet.toml.
+
+[[asset]]
+file = "art/bearer.glb"
+hash = "28a20200ebc8f756438fdec9b171ab83928d420b8c3f72c7ab4d6604efca5e8d"
+id = 125573888100085
+
+[[asset]]
+file = "art/brute.glb"
+hash = "02943bb1b8f62800b70216c90b7c1cbba05903c8dd86a62de71631c2110c9da6"
+id = 97781697114983
+
+[[asset]]
+file = "art/knight.glb"
+hash = "1dddd8e35efb12bb91e65e7bb78db6e5224ff6f1226262425cf3e978069361c7"
+id = 128170562888253
+
+[[asset]]
+file = "art/skeleton.glb"
+hash = "dfe446d880c97f15ba2f4782ef77e132ec0d63a6e37ff2d1a3023a7d2dec3744"
+id = 116176846446518
+
+[[mesh]]
+id = 70781684391199
+triangles = 9049
+
+[[mesh]]
+id = 70906457706843
+triangles = 292
+
+[[mesh]]
+id = 87044053311688
+triangles = 7327
+
+[[mesh]]
+id = 90291359220478
+triangles = 1537
+
+[[mesh]]
+id = 94497719529120
+triangles = 1997
+
+[[mesh]]
+id = 95676895579656
+triangles = 2836
+
+[[mesh]]
+id = 98321299621135
+triangles = 10686
+
+[[mesh]]
+id = 107913249849526
+triangles = 4523
+
+[[mesh]]
+id = 111505361711253
+triangles = 1996
+
+[[mesh]]
+id = 113668171584382
+triangles = 5765
+
+[[mesh]]
+id = 113719920566599
+triangles = 13306
+
+[[mesh]]
+id = 117024577352146
+triangles = 1997
+
+[[mesh]]
+id = 117422041502610
+triangles = 646
+
+[[mesh]]
+id = 121535776664259
+triangles = 7327
+
+[[mesh]]
+id = 122755467407374
+triangles = 17763
+
+[[mesh]]
+id = 125750260365912
+triangles = 2892
+
+[[mesh]]
+id = 129265089767768
+triangles = 1601
+
+[[mesh]]
+id = 132025356547970
+triangles = 292
+
+[[mesh]]
+id = 132622408804897
+triangles = 5343
+
+[[mesh]]
+id = 135253127187471
+triangles = 17763
+
+[[mesh]]
+id = 139615954244512
+triangles = 292

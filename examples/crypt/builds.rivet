@@ -1,0 +1,80 @@
+use pose.{Build}
+
+-- How long the bones of each body are, as its model in art/ has them. art/make/build.py writes this file.
+
+pub let KNIGHT = Build(
+    hips: Vector3(0, 3.464, 0.036),
+    belly: Vector3(0, 0.393, 0),
+    chest: Vector3(0, 0.429, 0),
+    neck: Vector3(0, 1.143, 0.036),
+    head: Vector3(0, 0.357, -0.071),
+    collar: Vector3(0.179, 0.893, 0.071),
+    arm: Vector3(0.571, -0.071, 0.107),
+    upper: 0.832,
+    fore: 0.845,
+    fist: 0.315,
+    thigh: Vector3(0.357, -0.143, -0.036),
+    leg: 1.545,
+    shin: 1.443,
+    ankle: Vector3(-0.125, 0.25, 0.429),
+    ball: 0.107,
+    size: 1,
+)
+
+pub let SKELETON = Build(
+    hips: Vector3(0, 3.357, 0),
+    belly: Vector3(0, 0.393, 0.125),
+    chest: Vector3(0, 0.429, 0.036),
+    neck: Vector3(0, 1.179, -0.054),
+    head: Vector3(0, 0.357, -0.071),
+    collar: Vector3(0.071, 1, -0.161),
+    arm: Vector3(0.518, -0.089, 0.107),
+    upper: 1.092,
+    fore: 1.005,
+    fist: 0.365,
+    thigh: Vector3(0.429, -0.196, -0.125),
+    leg: 1.417,
+    shin: 1.555,
+    ankle: Vector3(-0.036, 0.143, 0.357),
+    ball: 0.054,
+    size: 0.97,
+)
+
+pub let BEARER = Build(
+    hips: Vector3(0, 3.305, -0.134),
+    belly: Vector3(0, 0.388, -0.033),
+    chest: Vector3(0, 0.318, -0.027),
+    neck: Vector3(0, 1.553, 0.028),
+    head: Vector3(0, 0.327, -0.168),
+    collar: Vector3(0.278, 1.31, 0.08),
+    arm: Vector3(0.462, -0.079, -0.001),
+    upper: 0.961,
+    fore: 0.93,
+    fist: 0.405,
+    thigh: Vector3(0.553, -0.086, 0.004),
+    leg: 1.359,
+    shin: 1.378,
+    ankle: Vector3(-0.029, 0.42, 0.345),
+    ball: 0.107,
+    size: 1.03,
+)
+
+pub let BRUTE = Build(
+    hips: Vector3(0, 4.736, 0.13),
+    belly: Vector3(0, 0.321, 0.01),
+    chest: Vector3(0, 0.911, 0.074),
+    neck: Vector3(0, 1.683, 0.355),
+    head: Vector3(0, 0.236, -0.416),
+    collar: Vector3(0.546, 1.683, 0.356),
+    arm: Vector3(1.169, 0.113, -0.101),
+    upper: 1.441,
+    fore: 1.592,
+    fist: 0.939,
+    thigh: Vector3(0.856, 0, 0),
+    leg: 2.187,
+    shin: 1.884,
+    ankle: Vector3(-0.114, 0.513, 1.193),
+    ball: 0.304,
+    size: 1.44,
+    haft: 1.4,
+)

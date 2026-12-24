@@ -1,0 +1,326 @@
+use numbers.{METRE}
+
+-- Where every bone of a body is, worked out from how it carries itself, where its two hands hold on, and where its feet
+-- stand. Everything here is as its own place sees it: X to its right, Y up, and Z behind it. Lengths are studs.
+
+-- How long the bones of a body are, from each joint to the next, as it stands straight. The left side is the other way round.
+pub struct Build {
+    hips: Vector3
+    belly: Vector3
+    chest: Vector3
+    neck: Vector3
+    head: Vector3
+    collar: Vector3
+    arm: Vector3
+    upper: number
+    fore: number
+
+    -- From the wrist to the middle of the fist.
+    fist: number
+    thigh: Vector3
+    leg: number
+    shin: number
+
+    -- The ankle, from the ball of the foot, and how high that is.
+    ankle: Vector3
+    ball: number
+
+    -- Against somebody of 1.8 m.
+    size: number
+
+    -- How far behind the fist the other hand holds the same haft, or 0 for a weapon of one hand.
+    haft: number = 0
+}
+
+-- How a body carries itself, as a row of strokes.rivet: the hips' place and turn, the chest's turn, the two hands and the
+-- two feet, 25 numbers in hundredths.
+pub type Row = [number]
+
+-- What a hand holds: where, which way that points, and how far along it the fist is.
+pub struct Hold {
+    at: Vector3
+    way: Vector3
+}
+
+pub struct Print {
+    -- The ball of the foot on the ground, which way it points, and how far the heel is up.
+    at: Vector3
+    yaw: number
+    heel: number
+
+    -- Whether it is on its way through the air.
+    flies: bool = false
+}
+
+pub struct Elbows {
+    left: Vector3 = Vector3.zero
+    right: Vector3 = Vector3.zero
+    stays: number = 0
+}
+
+pub struct Wants {
+    row: Row
+    sword: Hold
+
+    -- The shield's strap and which way the board is up, or the other hand's own.
+    other: Hold
+    left: Print
+    right: Print
+
+    -- How a blow bends the chest on top of everything else.
+    jolt: Vector3
+
+    -- How far the hips are down so that both feet reach the ground.
+    low: number = 0
+
+    -- How much they lie on the ground, 0 to 1.
+    lies: number = 0
+
+    -- Which way each elbow went from its shoulder in the frame before, and how much it stays there, 0 to 1.
+    elbows: Elbows = Elbows()
+}
+
+pub struct Pose {
+    joints: [CFrame]
+}
+
+-- The bones, in the order of `Pose.joints`.
+pub let BONES = [
+    "Hips", "Belly", "Chest", "Neck", "Head", "LCollar", "LArm", "LFore", "LHand", "LGrip", "RCollar", "RArm", "RFore",
+    "RHand", "RGrip", "LThigh", "LShin", "LFoot", "LToe", "RThigh", "RShin", "RFoot", "RToe",
+]
+
+pub let CHEST = 3
+pub let LEFT_ARM = 7
+pub let RIGHT_ARM = 12
+pub let RIGHT_GRIP = 15
+
+let CM = METRE / 100
+
+-- How far a wrist gives way, so that a blade may point along the arm: radians.
+let WRIST = 0.75
+
+-- How much the shoulder goes after the hand, in metres.
+let SHRUG = 0.1 * METRE
+
+pub fn turned(x: number, y: number, z: number) -> CFrame {
+    let turn = Vector3(x, y, z)
+    if turn.Magnitude < 1e-4 { CFrame() } else { CFrame.fromAxisAngle(turn.Unit, turn.Magnitude) }
+}
+
+-- The row at a place `p` of a blow, 0 to 3: its wind-up, its cut and its recovery.
+pub fn row_at(rows: [number], p: number) -> Row {
+    let place = math.clamp(p, 0, 3)
+    row_on(rows, if place < 1 { place * 4 } else { 4 + (place - 1) * 5 })
+}
+
+-- The row so many rows after the first, smooth through all that were measured.
+pub fn row_on(rows: [number], along: number) -> Row {
+    let i = math.clamp(math.floor(along), 0, 13)
+    let u = math.clamp(along - i, 0, 1)
+    let row: Row = []
+
+    for k in 1..25 {
+        let b = rows[i * 25 + k]
+        let c = rows[i * 25 + 25 + k]
+        let a = if i > 0 { rows[i * 25 - 25 + k] } else { b }
+        let d = if i < 13 { rows[i * 25 + 50 + k] } else { c }
+        row.push(b + u * ((c - a) / 2 + u * (a - 2.5 * b + 2 * c - d / 2 + u * (1.5 * (b - c) + (d - a) / 2))))
+    }
+
+    row
+}
+
+-- A foot as a row has it: where nothing stands, as they fall and lie.
+pub fn print_in(build: Build, row: Row, side: number) -> Print {
+    let first = if side < 0 { 16 } else { 21 }
+
+    Print(
+        at: Vector3(row[first], row[first + 1], row[first + 2]) * (CM * build.size),
+        yaw: row[first + 3] / 100,
+        heel: row[first + 4] / 100,
+        flies: true,
+    )
+}
+
+pub fn row_between(from: Row, to: Row, share: number) -> Row {
+    let row: Row = []
+
+    for (k, at) in to.enumerate() {
+        row.push(from[k] + (at - from[k]) * share)
+    }
+
+    row
+}
+
+-- From one hold to another: the way turns, and never through the hand.
+pub fn hold_between(from: Hold, to: Hold, share: number) -> Hold {
+    let way = from.way.Lerp(to.way, share)
+
+    Hold(
+        at: from.at.Lerp(to.at, share),
+        way: if way.Magnitude > 0.05 { way.Unit } else { to.way },
+    )
+}
+
+-- Where the middle joint of a limb is, bent towards `pole`. A limb that is too short gets longer, a little.
+fn bent(from: Vector3, to: Vector3, upper: number, lower: number, pole: Vector3) -> Vector3 {
+    let way = to - from
+    let far = math.max(way.Magnitude, math.abs(upper - lower) + 0.05)
+    let more = math.max(far / ((upper + lower) * 0.998), 1)
+    let u = upper * more
+    let l = lower * more
+    let along = way.Unit
+    let foot = (u * u - l * l + far * far) / (2 * far)
+    let out = math.sqrt(math.max(u * u - foot * foot, 0))
+    from + along * foot + (pole - along * pole.Dot(along)).Unit * out
+}
+
+-- A limb's frame: at `at`, up towards `up`, with X as near to `right` as it can be.
+fn limb(at: Vector3, up: Vector3, right: Vector3) -> CFrame {
+    let y = up.Unit
+    let x = (right - y * right.Dot(y)).Unit
+    CFrame.fromMatrix(at, x, y, x.Cross(y))
+}
+
+fn sided(at: Vector3, side: number) -> Vector3 {
+    Vector3(at.X * side, at.Y, at.Z)
+}
+
+-- The five bones of an arm whose fist is where it holds on: collar, upper arm, forearm, hand and fist.
+fn arm(to: [CFrame], build: Build, chest: CFrame, side: number, hold: Hold, elbows: Elbows) {
+    let collar = chest * sided(build.collar, side)
+    let rest = chest * (sided(build.collar, side) + sided(build.arm, side))
+    let long = build.upper + build.fore
+    let off = hold.at - rest
+    let shoulder = rest + off.Unit * math.clamp(off.Magnitude - long * 0.72, -SHRUG * build.size, SHRUG * build.size)
+
+    -- The elbow hangs, and goes out and ahead under a raised hand.
+    let raised = math.clamp(off.Y / long, -0.3, 1)
+    let hangs = chest.VectorToWorldSpace(Vector3(side * (0.55 + raised * 0.5), -0.9 + raised * 0.7, 0.35 - raised * 0.9))
+    let was = if side < 0 { elbows.left } else { elbows.right }
+    let pole = hangs.Unit * (1 - elbows.stays) + was * elbows.stays
+    let near = bent(shoulder, hold.at, build.upper, build.fore + build.fist * 0.8, pole)
+
+    -- The hand is square to what it holds, as far as the wrist gives way.
+    let back = (near - hold.at).Unit
+    let along = back.Dot(hold.way)
+    let square = back - hold.way * along
+    let y = if square.Magnitude > 0.05 { square.Unit } else { chest.UpVector.Cross(hold.way).Unit }
+    let tilt = math.clamp(math.atan2(along, square.Magnitude), -WRIST, WRIST)
+    let up = y * math.cos(tilt) + hold.way * math.sin(tilt)
+    let way = hold.way * math.cos(tilt) - y * math.sin(tilt)
+    let wrist = hold.at + up * build.fist
+    let elbow = bent(shoulder, wrist, build.upper, build.fore, pole)
+    let hinge = (wrist - elbow).Cross(shoulder - elbow)
+    let right = if hinge.Magnitude > 0.01 { hinge.Unit } else { chest.RightVector }
+    to.push(limb(collar, chest.UpVector, (shoulder - collar) * side))
+    to.push(limb(shoulder, shoulder - elbow, right))
+    to.push(limb(elbow, elbow - wrist, right))
+    let hand = CFrame.fromMatrix(wrist, way, up, way.Cross(up))
+    to.push(hand)
+    to.push(hand - wrist + hold.at)
+}
+
+fn ankle_of(build: Build, print: Print, side: number, heel: number) -> Vector3 {
+    print.at + Vector3(0, build.ball, 0) + (CFrame.fromOrientation(0, print.yaw, 0) * CFrame.fromOrientation(-heel, 0, 0)).VectorToWorldSpace(sided(build.ankle, side))
+}
+
+fn leg(to: [CFrame], build: Build, hips: CFrame, side: number, print: Print) {
+    let hip = hips * sided(build.thigh, side)
+    let long = build.leg + build.shin
+    var heel = print.heel
+    var ankle = ankle_of(build, print, side, heel)
+    let short = (ankle - hip).Magnitude - long * 0.995
+
+    -- A leg that is too short lifts its heel, and then draws its foot after.
+    if short > 0 {
+        heel = math.min(heel + short / build.ankle.Magnitude * 1.3, 1.1)
+        ankle = ankle_of(build, print, side, heel)
+        ankle += (hip - ankle).Unit * math.max((ankle - hip).Magnitude - long * 0.995, 0)
+    }
+
+    let foot = CFrame.fromOrientation(0, print.yaw, 0)
+    let right = (foot.RightVector + hips.RightVector * 0.8).Unit
+    let ahead = (hip - ankle).Unit.Cross(right)
+    let knee = bent(hip, ankle, build.leg, build.shin, ahead + right * (side * 0.12))
+    to.push(limb(hip, hip - knee, right))
+    to.push(limb(knee, knee - ankle, right))
+    let up = foot * CFrame.fromOrientation(-heel, 0, 0)
+    to.push(up + ankle)
+    to.push(foot + (ankle - up.VectorToWorldSpace(sided(build.ankle, side))))
+}
+
+-- How low the hips have to be for a leg to reach a foot that is down.
+fn reached(build: Build, hip: Vector3, print: Print, side: number) -> number {
+    if print.flies {
+        return math.huge
+    }
+
+    let ankle = ankle_of(build, print, side, math.max(print.heel, 0.5))
+    let long = (build.leg + build.shin) * 0.99
+    let flat = math.min(Vector3(ankle.X - hip.X, 0, ankle.Z - hip.Z).Magnitude, long * 0.8)
+    ankle.Y + math.sqrt(long * long - flat * flat)
+}
+
+-- Where the hips are, before they go down for a foot.
+fn hips_of(build: Build, row: Row) -> CFrame {
+    let turn = turned(row[4] / 100, row[5] / 100, row[6] / 100)
+    let up = Vector3(0, build.thigh.Y, 0)
+    turn + build.hips + up + Vector3(row[1], row[2], row[3]) * (CM * build.size) - turn.VectorToWorldSpace(up)
+}
+
+-- How far the hips have to go down for both feet to reach the ground.
+pub fn lowered(build: Build, row: Row, left: Print, right: Print) -> number {
+    let hips = hips_of(build, row)
+    let a = hips * sided(build.thigh, -1)
+    let b = hips * build.thigh
+    math.max(a.Y - reached(build, a, left, -1), b.Y - reached(build, b, right, 1), 0)
+}
+
+fn trunk(build: Build, wants: Wants) -> (CFrame, CFrame, CFrame) {
+    let row = wants.row
+    let hips = hips_of(build, row) - Vector3(0, wants.low, 0)
+    let turn = hips - hips.Position
+    let jolt = turned(wants.jolt.X, wants.jolt.Y, wants.jolt.Z)
+    let chest = chest_of(hips, build, row, jolt)
+    (hips, turn.Lerp(chest - chest.Position, 0.4) + hips * build.belly, chest)
+}
+
+fn chest_of(hips: CFrame, build: Build, row: Row, jolt: CFrame) -> CFrame {
+    let turn = jolt * turned(row[7] / 100, row[8] / 100, row[9] / 100)
+    let belly = (hips - hips.Position).Lerp(turn, 0.4) + hips * build.belly
+    turn + belly * build.chest
+}
+
+-- Where a hand of a row is: from the shoulders as they are at rest, which go along with the hips, or for whoever `lies`,
+-- from where they truly are.
+pub fn hand_of(build: Build, row: Row, first: int, lies: number = 0) -> Vector3 {
+    let one = CM * build.size
+    let hand = Vector3(row[first], row[first + 1], row[first + 2]) * one
+    let above = build.collar + build.arm
+    let up = (build.hips + build.belly + build.chest).Y + above.Y
+    let rest = Vector3(row[1] * one, up + row[2] * one, row[3] * one)
+
+    if lies == 0 {
+        return rest + hand
+    }
+
+    let chest = chest_of(hips_of(build, row), build, row, CFrame())
+    rest.Lerp(chest * Vector3(0, above.Y, above.Z), lies) + hand
+}
+
+pub fn posed(build: Build, wants: Wants) -> Pose {
+    let (hips, belly, chest) = trunk(build, wants)
+    let turn = chest - chest.Position
+
+    -- The eyes stay on whoever they face, while they stand.
+    let looks = turn.Lerp(CFrame(), 0.75 * (1 - wants.lies))
+    let neck = turn.Lerp(looks, 0.5) + chest * build.neck
+    let joints = [hips, belly, chest, neck, looks + neck * build.head]
+    arm(joints, build, chest, -1, wants.other, wants.elbows)
+    arm(joints, build, chest, 1, wants.sword, wants.elbows)
+    leg(joints, build, hips, -1, wants.left)
+    leg(joints, build, hips, 1, wants.right)
+    Pose(joints: joints)
+}
