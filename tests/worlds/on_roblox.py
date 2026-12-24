@@ -25,16 +25,18 @@ WORLD = '''
 local real = game
 local Heartbeat = real:GetService("RunService").Heartbeat
 local count = { read = 0, write = 0, failed = 0, told = 0 }
-local longest, least = 0, math.huge
+local longest, least, start, starts = 0, math.huge, 0, 0
 local HttpService = real:GetService("HttpService")
 -- How long the game's own lines run before they wait again: the longest, and the whole of each frame.
 local mine, frame, whole, over = {}, 0, 0, 0
 local function begin() mine[coroutine.running()] = os.clock() end
+local slow
 local function rest()
 	local t = mine[coroutine.running()]
 	if t then
 		local took = os.clock() - t
 		frame += took
+		if took > 0.004 then slow(took) end
 		mine[coroutine.running()] = nil
 	end
 end
@@ -55,14 +57,19 @@ local function counted(store)
 			count.read += 1
 			local inside = 0
 			rest()
-			local got = table.pack(pcall(store.UpdateAsync, store, key, function(...)
+			local me, got, waits = coroutine.running(), nil, false
+			local t0 = os.clock()
+			task.spawn(function() got = table.pack(pcall(store.UpdateAsync, store, key, function(...)
 				local t = os.clock()
 				local out = table.pack(f(...))
 				inside = os.clock() - t
 				if out[1] ~= nil then count.write += 1 end
 				longest = math.max(longest, inside)
 				return table.unpack(out, 1, out.n)
-			end))
+			end)); if waits then task.spawn(me) end end)
+			start = math.max(start, os.clock() - t0)
+			starts += os.clock() - t0
+			if not got then waits = true; coroutine.yield() end
 			begin()
 			if not got[1] then count.failed += 1; error(got[2], 0) end
 			if math.random() < FAULTS and not workspace:GetAttribute("Quiet") then count.told += 1; error("504: made up, after it was written", 0) end
@@ -72,6 +79,11 @@ local function counted(store)
 end
 local lines, began = {}, os.clock()
 local frames = {}
+function slow(took)
+	table.insert(lines, string.format("  %.2f one run took %.1f ms: %s", workspace:GetServerTimeNow(), took * 1000, (string.gsub(debug.traceback(nil, 3), "%s+", " "))))
+end
+-- What the machine itself does to a run: a tenth of a millisecond of sums each frame, timed like the world.
+local still, stopped = 0, 0
 local last = os.clock()
 local function say(...)
 	rest()
@@ -81,10 +93,10 @@ local function say(...)
 		table.sort(frames)
 		local n = #frames
 		if n > 0 then
-			table.insert(lines, string.format("  until then %d frames: the middle one %.1f ms, 99 in 100 under %.1f, the longest %.1f; the world's own part of a frame at most %.2f ms, over 4 ms in %d, inside a key %.2f; %d reads, %d writes, %d failed; at least %d requests left",
-				n, frames[(n + 1) // 2] * 1000, frames[math.ceil(n * 0.99)] * 1000, frames[n] * 1000, whole * 1000, over, longest * 1000, count.read, count.write, count.failed, least))
+			table.insert(lines, string.format("  until then %d frames: the middle one %.1f ms, 99 in 100 under %.1f, the longest %.1f; the world's own part of a frame at most %.2f ms, over 4 ms in %d (0.1 ms of plain sums: %.2f, in %d), inside a key %.2f, to start a request %.2f, all of them %.2f; %d reads, %d writes, %d failed; at least %d requests left",
+				n, frames[(n + 1) // 2] * 1000, frames[math.ceil(n * 0.99)] * 1000, frames[n] * 1000, whole * 1000, over, still * 1000, stopped, longest * 1000, start * 1000, starts * 1000, count.read, count.write, count.failed, least))
 		end
-		frames, longest, least, whole, frame, over = {}, 0, math.huge, 0, 0, 0
+		frames, longest, least, whole, frame, over, still, stopped, start, starts = {}, 0, math.huge, 0, 0, 0, 0, 0, 0, 0
 		count.read, count.write, count.failed = 0, 0, 0
 		last = os.clock()
 	end
@@ -94,6 +106,11 @@ Heartbeat:Connect(function()
 	local now = os.clock()
 	table.insert(frames, now - last)
 	last = now
+	local x = 0
+	for i = 1, 15000 do x += math.sqrt(i) end
+	local took = os.clock() - now
+	still = math.max(still, took)
+	if took > 0.004 then stopped += 1 end
 	whole = math.max(whole, frame)
 	if frame > 0.004 then over += 1 end
 	frame = 0

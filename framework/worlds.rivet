@@ -555,6 +555,9 @@ struct RivetSquare {
     strange: [string] = []
     fields: [string: string] = [:]
 
+    -- When the next thing here reaches its end.
+    first_end: Moment? = nil
+
     counts: [string: int] = [:]
     bytes: int = 0
     done: [string: Moment] = [:]
@@ -631,6 +634,11 @@ struct RivetSquare {
         )
 
         self.pieces.push(kept)
+
+        if let till = till {
+            self.ends_at(till)
+        }
+
         self.counts[kind.name] += 1
         kind.gain(kept)
         kept
@@ -840,12 +848,30 @@ struct RivetSquare {
 
     -- Takes away what has reached its end.
     fn sweep(self, now: Moment) {
+        let first = self.first_end ?? return
+
+        if now < first {
+            return
+        }
+
+        self.first_end = nil
+
         for piece in self.pieces.copy() {
-            if let till = piece.till {
-                if now >= till {
-                    piece.remove()
-                }
+            let till = piece.till ?? continue
+
+            if now >= till {
+                piece.remove()
             }
+
+            if not piece.gone {
+                self.ends_at(till)
+            }
+        }
+    }
+
+    fn ends_at(self, till: Moment) {
+        if self.first_end == nil or till < self.first_end! {
+            self.first_end = till
         }
     }
 
@@ -1391,7 +1417,7 @@ pub struct World {
 
             if square == nil {
                 self.over.retain(|other| other != one)
-            } else if one.forgotten != nil and square!.kept >= one.forgotten! {
+            } else if square!.kept >= (one.forgotten ?? math.huge) {
                 one.bag.over.remove(one.id)
                 self.over.retain(|other| other != one)
             }
@@ -1413,7 +1439,7 @@ pub struct World {
 
             if bag.open.len() != 0 {
                 spawn {
-                    await self.settle_all(player, bag)
+                    await self.settle_all(bag)
                 }
             }
         }
@@ -1488,7 +1514,7 @@ pub struct World {
 
         let of = self.bag_of ?? error("the world {self.name} doesn't know where a player's bag is: `{self.name}.bags(...)` says so")
         let bag = of(player) ?? return refuse(.NoBag)
-        await self.settle_all(player, bag)
+        await self.settle_all(bag)
 
         if of(player) != bag or self.closing {
             return refuse(.NoBag)
@@ -1600,7 +1626,7 @@ pub struct World {
     }
 
     -- Ends each trade of a bag that another server began, or this one in an earlier visit.
-    fn settle_all(self, player: Player, bag: Bag) {
+    fn settle_all(self, bag: Bag) {
         for (id, mark) in bag.open {
             if self.mine[id] == bag {
                 continue

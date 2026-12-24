@@ -10,8 +10,7 @@
 --   * a wreck that was stored is there until it has rotted, and never after;
 --   * once all is well again nothing waits any more: no trade half done, no change that the store doesn't have.
 local MODE, FIRST, LAST = ...
-MODE = MODE or "{{MODE}}"
-FIRST, LAST = tonumber(FIRST) or {{FIRST}}, tonumber(LAST) or {{LAST}}
+FIRST, LAST = tonumber(FIRST), tonumber(LAST)
 
 local FRAME = 0.05
 local START = 1.7e9
