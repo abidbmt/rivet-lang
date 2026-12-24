@@ -44,6 +44,7 @@ struct Danger {
 -- The blows at this player that are known of, by the steps in which their swords are live.
 client fn dangers(me: Fighter) -> [Danger] {
     let all: [Danger] = []
+    let shown = screen.shown
 
     for foe in screen.things() {
         let near = foe.near
@@ -54,7 +55,7 @@ client fn dangers(me: Fighter) -> [Danger] {
         }
 
         let move = kit.move(near.fight.move() ?? continue)
-        let from = near.fight.since.began + move.winds * RATE
+        let from = shown + (move.winds - near.fight.since.age_at(shown)) * RATE
         all.push(Danger(from: from, till: from + move.cuts * RATE))
     }
 

@@ -179,6 +179,54 @@ client fn turned(engine: SteadySound, revs: number) {
 
 Without a place, `keep(WIND)` is all round the player, in both ears as it was recorded: wind, rain, a far town.
 
+## A motor
+
+One recording played faster and slower sounds like a toy: a real motor changes its voice with its speed, and with the gas. `rivet.motor` fades a few recordings into each other, each held at its own turns a minute, on the gas (`pulls`) and off it (`coasts`):
+
+```rivet
+use rivet.motor.{Held, Motor, MotorSound, run_motor}
+
+asset struct Truck {
+    @id(9118173739)
+    motor: Sound
+}
+
+client fn held(from: number, to: number, turns: number) -> Held {
+    Held(recording: Recording(file: Truck.motor, takes: [(from, to)], near: 6, carries: 400), turns: turns)
+}
+
+client let MOTOR = Motor(
+    pulls: [held(0.5, 4.5, 900), held(5, 9, 1400), held(9.5, 13.5, 2100)],
+    coasts: [held(14, 18, 900), held(18.5, 22.5, 1700)],
+)
+
+client fn motor_started(hull: BasePart) -> MotorSound {
+    run_motor(MOTOR, || hull.Position)
+}
+
+client fn motor_turned(motor: MotorSound, revs: number, gas: number) {
+    motor.set(revs, gas, loud: 0.5 + revs / 6000)
+}
+```
+
+`set` goes in each frame: how fast it turns, how hard it pulls from 0 to 1, and how loud all of it is. Between two gears the load is 0, and that is what makes a gear change heard. `misses` and `knocks`, a recording each, are for a motor that is hit: `motor.set(revs, gas, misses: 0.6)`.
+
+Each recording has to be cut so that it goes round without a seam, and holds one speed from its start to its end. Neighbours lie less than twice apart.
+
+## Shut in
+
+In a tank with its hatches shut the country is far away and the engine is not. `shut_in(2)` says that two walls of stone are round the player's own head, and `aboard: true` marks what is in there with them:
+
+```rivet
+use rivet.sound.{shut_in}
+
+client let BREECH = Recording(file: Recorded.lid, aboard: true)
+
+client fn hatch_moved(open: number) {
+    shut_in(2 * (1 - open))
+}
+```
+
 ## Words
 
 `say_aloud` says words in one of Roblox's own voices, from a mouth. All else gives way until they are said:

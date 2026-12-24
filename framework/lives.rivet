@@ -1,4 +1,18 @@
--- Each life of the characters of players who can play: from the
+-- Each life of a player's character: `on Players.spawned |player, body, life|`, and `player.life()` for the one now.
+--
+--     on Players.spawned |player, body, life| {
+--         body.Humanoid.WalkSpeed = 20
+--
+--         every(1) until life {
+--             body.Humanoid.Health += 1
+--         }
+--
+--         on life.ended {
+--             print("{player.Name} fell")
+--         }
+--     }
+--
+-- A life of a player who can play goes from the
 -- character's coming, or the player's being able to play, until its
 -- Humanoid's health is 0 or it dies, it is removed (a respawn,
 -- `LoadCharacter`, the player's leaving) or destroyed, whichever comes

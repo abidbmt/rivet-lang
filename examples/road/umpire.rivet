@@ -46,7 +46,8 @@ fn mark(report: Report) -> Mark {
     match report.stages[1].event {
         Met(_, _, _, how) => match how {
             Through(_) => .Hole
-            Glanced(_) | Stopped(_) | Broke(_) => .Spark
+            Glanced(_) => .Spark
+            Stopped(_) | Broke(_) => .Stuck
             Burst => .Blast
         }
         Burst => .Blast

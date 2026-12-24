@@ -1,5 +1,18 @@
 -- A key drawn as the key it is, for a hint: what the player holds, on their own keyboard. A mouse button is a mouse with
 -- that button lit, and a gamepad's button is Roblox's own picture of it.
+--
+--     use rivet.keycap.{keycap}
+--
+--     client input struct Keys {
+--         @keys(.E, .ButtonX, touch: "Open")
+--         open: bool
+--     }
+--
+--     client {
+--         ScreenGui(Parent: Players.LocalPlayer!.PlayerGui) {
+--             keycap(Keys.open)
+--         }
+--     }
 
 let LIGHT = Color3.fromRGB(235, 235, 230)
 let DARK = Color3.fromRGB(24, 24, 26)

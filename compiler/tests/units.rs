@@ -515,15 +515,17 @@ fn the_framework_is_read_where_a_game_uses_it() {
         Err(e) => e.render(),
     };
     let missing = error(&[("main.rivet", "use rivet.notes.{tell}\n")]);
-    // Not the whole list here: each new file would change this line.
-    for part in [
-        "Rivet's framework has no `rivet.notes`: it has `rivet.motion` and `rivet.act` and ",
-        " and `rivet.note` and ",
-        " and `rivet.time`",
-    ] {
-        assert!(missing.contains(part), "{missing}");
-    }
-    assert!(!missing.contains("`rivet.numbers`"), "{missing}");
+    assert!(
+        missing.contains(
+            "Rivet's framework has no `rivet.notes`, and the nearest is `rivet.note`. `rivet doc rivet` lists what it has"
+        ),
+        "{missing}"
+    );
+    let missing = error(&[("main.rivet", "use rivet.leaderboards.{board}\n")]);
+    assert!(
+        missing.contains("has no `rivet.leaderboards`. `rivet doc rivet` lists"),
+        "{missing}"
+    );
     let taken = error(&[
         ("main.rivet", "print(1)\n"),
         ("rivet/a.rivet", "print(2)\n"),

@@ -31,7 +31,7 @@ pub let SKELETON = Build(
     arm: Vector3(0.518, -0.089, 0.107),
     upper: 1.092,
     fore: 1.005,
-    fist: 0.365,
+    fist: 0.32,
     thigh: Vector3(0.429, -0.196, -0.125),
     leg: 1.417,
     shin: 1.555,

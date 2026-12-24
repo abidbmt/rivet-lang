@@ -31,6 +31,9 @@ pub enum What {
     Mount(n: int, car: int)
     Hums(n: int)
 
+    -- What it is at has gone on for so many seconds already.
+    Older(n: int, ago: number)
+
     -- It is given to each of these in turn, with 0 to nobody, in the middle of its step or between two.
     Lead(n: int, to: [int], within: bool)
 }
@@ -122,6 +125,13 @@ pub fn plan_of(seed: int) -> Plan {
                 plan.acts.push(Act(at: at, what: .Lead(n, [to[1]], inside)))
                 plan.acts.push(Act(at: at + between(random, 0, 0.3), what: .Lead(n, [to[2]], inside)))
             }
+        }
+    }
+
+    if random.NextNumber() < 0.35 {
+        for _ in 1..random.NextInteger(1, 8) {
+            let older: What = .Older(random.NextInteger(1, 8), between(random, 0, 12))
+            plan.acts.push(Act(at: between(random, 0.5, plan.seconds), what: older))
         }
     }
 
@@ -460,6 +470,13 @@ struct Game {
                 if n <= all.len() {
                     all[n].near.hums = not all[n].near.hums
                     all[n].near.hum.start()
+                }
+            }
+            Older(n, ago) => {
+                if n <= all.len() {
+                    all[n].near.since.start(ago: ago)
+                    all[n].near.warm.start(ago: ago * 1.3)
+                    all[n].own().filling.start(ago: ago)
                 }
             }
             Lead(n, to, inside) => {
