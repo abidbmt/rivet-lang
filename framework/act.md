@@ -502,9 +502,9 @@ fn racing() -> Rules[Racing, Nothing, Nothing, Pedals, Nothing] {
 
 | At 700 km/h, 20 ms of jitter and 2% lost | 100 ms | 200 ms |
 |---|---|---|
-| The other car in place at the first touch, within half its width | 100 of 100 | 100 of 100 |
-| How far off it was then: half of the touches, and the worst | 0.03 and 0.7 studs | 0.09 and 1.9 |
-| The largest jump of another car in 999 of 1,000 frames | 0.24 studs | 0.32 |
+| The other car in place at the first touch, within half its width | 228 of 228 | 225 of 226 |
+| How far off it was then: half of the touches, and the worst | 0.04 and 0.9 studs | 0.15 and 4.0 |
+| The largest jump of another car in 999 of 1,000 frames | 0.21 studs | 0.39 |
 
 - It costs each player's machine: eight cars take 0.6 ms a frame on a Roblox server's processor, since each word that corrects one runs all of them again. For cars that people stand beside and shoot at, `.Vehicle` is cheaper.
 - Give it wheels, a stick, that take time to turn. A car that can go from full left to full right in one step is wrong on the others' screens until they hear of it.

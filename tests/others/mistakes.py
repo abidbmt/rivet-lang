@@ -59,7 +59,7 @@ MISTAKES = [
     ('act', 'a rider a frame behind the car of all', 'self.sits(thing) ?? thing.track.drawn', 'thing.track.drawn'),
     ('act', 'a crash heard twice', 'thing?.player == self.me or thing?.track?.together == true {', 'thing?.player == self.me {'),
     ('act', 'a clock put right at once', 'let MOST_SLOWLY = 6', 'let MOST_SLOWLY = 0'),
-    ('act', 'who watches sends nothing', 'if due > 0 and self.led().len() > 0 {', 'if due > 0 and self.own() != nil {'),
+    ('act', 'who watches sends nothing', 'if self.led().len() > 0 {', 'if self.own() != nil {'),
     ('motion', 'put in a silence', 'if way > FAR + 3 * speed', 'if false and way > FAR + 3 * speed'),
     ('motion', 'the past after a freeze', 'self.froze = self.froze or steps > 15', 'self.froze = false'),
     ('motion', 'back in one frame after a stall', '> JUMPED {', '> JUMPED * 1000 {'),

@@ -99,8 +99,6 @@ struct Seat {
     -- How each car stood at each step as this screen first had it, and as it was drawn the frame before.
     first: [int: Vector3] = [:]
     last: [Vector3] = []
-    tick: int = 0
-    calm: int = 0
 
     -- Steers towards the other car most of the time, and away for the rest, as somebody who fights does.
     fn steer(self) {
@@ -226,7 +224,7 @@ test("two cars that lean on each other at 700 km/h are in one place on every scr
                         let at = (screen.place(car) ?? continue).Position
                         let speed = car.near.speed / 60
 
-                        if seat.last.len() == things.len() * 2 and seat.calm > 30 {
+                        if seat.last.len() == things.len() * 2 {
                             let went = at - seat.last[n]
                             let was = seat.last[n + things.len()]
                             let way = speed - was
@@ -244,8 +242,6 @@ test("two cars that lean on each other at 700 km/h are in one place on every scr
                         }
                     }
 
-                    seat.calm = if screen.at.tick == seat.tick + 1 { seat.calm + 1 } else { 0 }
-                    seat.tick = screen.at.tick
 
                     seat.last = []
 
