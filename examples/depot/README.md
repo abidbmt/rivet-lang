@@ -15,6 +15,7 @@ One player commands a side, two play each other, and a side without a player has
 | Guns | F, then click: they fire at that place while somebody of ours sees it |
 | Hold, stop | H: to the last man. X |
 | One after another | hold Shift while sending |
+| Where they call | the space bar looks there |
 | Look | W A S D or the screen's edge, the wheel, and a press on the small map |
 
 The ring at the mouse is red, with the reason, where a click would do nothing.
@@ -41,12 +42,15 @@ The ring at the mouse is red, with the reason, where a click would do nothing.
 | The ore field, in the south | its ore makes cars |
 
 Each also brings as many new men as the base does by itself. A side holds a place as long as somebody of it stays
-there. To a side that lost all three nobody comes, and a base falls once the others stand in it alone for 35 seconds.
+there. To a side that lost all three nobody comes. A base falls once the others outnumber it there three to one for 35
+seconds, and in that time nobody new comes out of it.
+
+New squads walk to the crossroads by themselves when it is ours. Men run where nobody fires at them.
 
 `courses.rivet` plays whole wars between programs. On 24 December 2026, 18 wars of up to 12 minutes, both ways
-round: the side with a plan won, or was far ahead, in all of them, against one that sits at home (1 won, 5 far ahead), one that sits at the crossroads
-(6 won) and one that sends everybody at the other base again and again (6 won). The guns did 8 to 21 of 100
-losses.
+round: the side with a plan won, or was far ahead, in all of them. Against one that sits at home it won 3 and was
+ahead in 3, against one that sits at the crossroads it won 5 and was ahead in 1, and against one that sends everybody
+at the other base again and again it won 6. The guns did 15 of 100 losses, and 34 in the war where they did most.
 
 ## How it works
 
@@ -57,6 +61,9 @@ screen alike. A screen lets every man walk to his spot at a man's pace, round th
 **A column, then a line.** On the way a squad is two files along the way it came. When it gets hot it spreads out
 beside each other, 11 studs apart, its front to the foe. Lines that would stand in each other move apart along
 their fronts, so a fight gets wide and not thick.
+
+**It says why.** A sign over a squad says when it is flanked, pinned, dug in or on the run, theirs too. When one of
+ours gets into trouble out of sight it calls, and the space bar looks there.
 
 **At once.** A client starts the squads it sends at the click, by its own map, and slides them over to where
 the server says a third of a second later.
@@ -90,6 +97,9 @@ many come at its base it calls everybody home, and once they are beaten it strik
 | [wire.rivet](wire.rivet), [news.rivet](news.rivet) | What a client is told of squads, and of the war |
 | [shown.rivet](shown.rivet), [fog.rivet](fog.rivet), [view.rivet](view.rivet), [look.rivet](look.rivet) | What a player sees of the squads and the ground |
 | [panel.rivet](panel.rivet) | A sign over each squad, the small map, and how the war stands |
+| [shots.rivet](shots.rivet) | Flashes, streaks and dust |
+| [marks.rivet](marks.rivet) | The places and bases on the ground, what each is good for, and how far somebody is with taking it |
+| [calls.rivet](calls.rivet) | Squads that call from where the player isn't looking |
 | [plant_shown.rivet](plant_shown.rivet) | What a player sees of the belts, and the shells in the air |
 | [controls.rivet](controls.rivet) | Picking, sending, and drawing a front |
 | [taught.rivet](taught.rivet) | What the depot teaches, a key and a few words once: to pick, to send, to have the guns fire |

@@ -1,0 +1,113 @@
+use view.{eye}
+use look.{drawn, SHOT, DUST}
+
+-- Shots as one sees them from above: a flash at the barrel, a streak that flies over, and dust where it lands. The
+-- same few parts are used again and again.
+
+enum Spark {
+    Flash
+    Streak
+    Dust
+}
+
+let MOST = 180              -- of each
+let FLIES = 650             -- studs a second: slower than a bullet, so that an eye can follow it
+let LONG = 16               -- studs
+let AWAY = CFrame(0, -200, 0)
+
+struct Flying {
+    look: Spark
+    part: Part
+    from: Vector3
+    to: Vector3
+    start: number
+    lasts: number
+}
+
+client let into = Folder(Name: "Shots", Parent: workspace)
+client let spare: [Spark: [Part]] = [.Flash: [], .Streak: [], .Dust: []]
+client let made: [Spark: int] = [:]
+client var flying: [Flying] = []
+
+client fn part_for(look: Spark) -> Part? {
+    let free = spare[look] ?? return nil
+
+    if free.len() > 0 {
+        return free.pop()
+    }
+
+    let count = made[look] ?? 0
+
+    if count >= MOST {
+        return nil
+    }
+
+    made[look] = count + 1
+    let part = drawn("{look}", Vector3(1, 1, 1), if look == .Dust { DUST } else { SHOT }, into, material: if look == .Dust { .SmoothPlastic } else { .Neon })
+
+    if look != .Streak {
+        part.Shape = .Ball
+    }
+
+    part
+}
+
+client fn start(look: Spark, from: Vector3, to: Vector3, wait: number, lasts: number) {
+    let part = part_for(look) ?? return
+    flying.push(Flying(look: look, part: part, from: from, to: to, start: os.clock() + wait, lasts: lasts))
+}
+
+pub client fn draw_shot(from: Vector3, to: Vector3) {
+    let takes = (to - from).Magnitude / FLIES
+    start(.Flash, from, from, 0, 0.06)
+    start(.Streak, from, to, 0, takes)
+    start(.Dust, to, to, takes, 0.35)
+}
+
+-- The higher one looks from, the thicker, so that they are seen from everywhere.
+client fn thick() -> number {
+    math.max(eye.height * 0.0026, 0.3)
+}
+
+client fn draw_one(one: Flying, now: number) -> bool {
+    let share = (now - one.start) / one.lasts
+    let part = one.part
+
+    if share >= 1 {
+        part.CFrame = AWAY
+        spare[one.look]?.push(part)
+        return false
+    }
+
+    if share < 0 {
+        return true
+    }
+
+    let wide = thick()
+
+    match one.look {
+        Flash => {
+            part.Size = Vector3(1, 1, 1) * wide * 4
+            part.CFrame = CFrame(one.from)
+        }
+        Streak => {
+            let way = one.to - one.from
+            part.Size = Vector3(wide, wide, math.min(LONG, way.Magnitude))
+            part.CFrame = CFrame.lookAt(one.from + way * share, one.to)
+        }
+        Dust => {
+            part.Size = Vector3(1, 1, 1) * wide * (3 + share * 6)
+            part.Transparency = 0.35 + share * 0.65
+            part.CFrame = CFrame(one.from)
+        }
+    }
+
+    true
+}
+
+client {
+    on RunService.PreRender {
+        let now = os.clock()
+        flying = flying.filter(|one| draw_one(one, now))
+    }
+}

@@ -1,3 +1,15 @@
+a place that is being taken
+  ScreenGui  "Story"
+    Frame  size {1, 0}, {0, 0}
+      UIListLayout
+      TextLabel  text "Ore field"  size {1, 0}, {0, 0}
+      TextLabel  text "ore for cars"  size {1, 0}, {0, 0}
+      Frame  size {0, 90}, {0, 6}
+        Frame  size {0.6, 0}, {1, 0}
+
+  small  computer: "ore for cars" is 14 high, too small to read there
+  small  TV: "Ore field" is 18 high, too small to read there (1 more like it)
+
 the war from above
   ScreenGui  "War"
     UIScale
@@ -15,17 +27,18 @@ the war from above
         Frame  size {0, 0}, {0, 0}
           UIPadding
           TextLabel  text "Ore field"  size {0, 0}, {0, 0}
-      TextLabel  text "New men a minute: 30 to us, 15 to them"  size {1, 0}, {0, 0}
+      TextLabel  text "Hold on, and push at their base"  size {1, 0}, {0, 0}
+      TextLabel  text "Men a minute: 30 to us, 15 to them.  Fallen: 0 of ours, 0 of theirs"  size {1, 0}, {0, 0}
       TextLabel  text "We hold the Crossroads"  size {1, 0}, {0, 0}
 
   small  computer: "Lookout" is 17 high, too small to read there
   small  computer: "Crossroads" is 17 high, too small to read there
   small  computer: "Ore field" is 17 high, too small to read there
-  small  computer: "New men a minute: 30 to us, 15 to them" is 15 high, too small to read there
+  small  computer: "Men a minute: 30 to us, 15 to them. Fall..." is 14 high, too small to read there
   small  TV: "Lookout" is 25 high, too small to read there
   small  TV: "Crossroads" is 25 high, too small to read there
   small  TV: "Ore field" is 25 high, too small to read there
-  small  TV: "New men a minute: 30 to us, 15 to them" is 22 high, too small to read there
+  small  TV: "Men a minute: 30 to us, 15 to them. Fall..." is 21 high, too small to read there
 
 a click that can't be walked to
   ScreenGui  "Hand"
