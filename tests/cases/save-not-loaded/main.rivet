@@ -1,0 +1,49 @@
+saved struct Garden {
+    coins: int = 40
+}
+
+var loads = 0
+
+on Garden.added {
+    loads += 1
+}
+
+test("a save that doesn't load is no new player's") {
+    let ana = await join("Ana")
+    Garden.of(ana)!.coins = 900
+    await leave(ana)
+    outage(seconds: 30)
+    let back = await join("Ana")
+    expect(Garden.of(back) == nil)
+    expect(not await Garden.save(back))
+    await task.wait(45)
+    expect(Garden.of(back)!.coins == 900)
+    expect(loads == 2)
+}
+
+test("a player whose save hasn't loaded in a minute is asked to join again") {
+    let ana = await join("Ana")
+    Garden.of(ana)!.coins = 900
+    await leave(ana)
+    outage(seconds: 90)
+    let _ = await join("Ana")
+    await task.wait(50)
+    expect(Players.playing().len() == 1)
+    await task.wait(20)
+    expect(Players.playing().len() == 0)
+    await task.wait(30)
+    expect(Garden.of(await join("Ana"))!.coins == 900)
+}
+
+test("in an outage players who are here play on, and what they do is saved after it") {
+    let ana = await join("Ana")
+    outage(seconds: 100)
+    Garden.of(ana)!.coins = 900
+    await task.wait(60)
+    expect(Garden.of(ana)!.coins == 900)
+    await leave(ana)
+    let back = await join("Ana")
+    expect(Garden.of(back) == nil)
+    await task.wait(50)
+    expect(Garden.of(back)!.coins == 900)
+}

@@ -1,4 +1,5 @@
 use rivet.act.{RATE}
+use again.{draw_again}
 use arena.{arena, screen}
 use field.{build, field}
 use measure.{drawn}
@@ -33,9 +34,13 @@ on Players.entered |player, stay| {
 
 client {
     screen.drawn = |dt| {
-        draw_others()
         draw(dt)
-        draw_gun()
+
+        if not draw_again(dt) {
+            draw_others(dt)
+            draw_gun()
+        }
+
         draw_shots(dt)
         drawn(dt)
     }

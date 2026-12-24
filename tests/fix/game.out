@@ -10,21 +10,24 @@ game/habits.rivet:42:20: Take the `??` away
 game/habits.rivet:44:5: Write `spawn`
 game/habits.rivet:48:5: Write `after(3)`
 game/habits.rivet:53:7: Write `saved struct`
+game/habits.rivet:58:5: Take the `!` away
+game/habits.rivet:69:9: Write `Open | Ajar`
 game/main.rivet:7:11: Write `on Garden.added`
 game/main.rivet:30:22: Write `coin_pack.buy()`
-game/main.rivet:61:11: Write `pad.players()`
-game/main.rivet:63:23: Write `Players.playing()`
+game/main.rivet:69:11: Write `pad.players()`
+game/main.rivet:71:23: Write `Players.playing()`
 game/moves.rivet:1:23: Say `asset struct Heavy: Moves`
 game/moves.rivet:9:21: Say `struct Countdown: Iterator`
 game/habits.rivet:2:5: Write `not`
 game/habits.rivet:8:9: Write `i in 1..names.len()`
 game/habits.rivet:14:29: Write `"Ana"`
-game/main.rivet:53:13: Write `Step.cases`
-game/main.rivet:64:18: Write `player.life()`
+game/main.rivet:61:13: Write `Step.cases`
+game/main.rivet:72:18: Write `player.life()`
 game/moves.rivet:26:1: Take out `all`, which `Step.cases` says
 game/habits.rivet:2:18: Write `not`
 game/habits.rivet:14:7: Write `else if`
 game/main.rivet:44:22: Write `>`
 game/main.rivet:48:5: Write `math.lerp(low, high, 0.5)`
-game/main.rivet:57:21: Write `Step.cases`
-rewrote 26 old forms and 3 warnings in 3 files
+game/main.rivet:55:5: Write `at = math.lerp(at, goal, 0.5)`
+game/main.rivet:65:21: Write `Step.cases`
+rewrote 28 old forms and 4 warnings in 3 files

@@ -12,7 +12,7 @@ use rounds.{Hit, Met, Round, flies, flies_on}
 use sounds.{load_sounds, one_of, play}
 use soldier.{Grip, Near, Soldier, eased, fallen}
 use told.{say}
-use view.{gun, shown}
+use view.{away, gun, shown}
 
 -- What a player sees and hears of the guns: the carbine in their own hands, the flash, what a bullet
 -- strikes. Nothing here decides anything.
@@ -113,6 +113,14 @@ client fn take_up() {
 ------------------------------------------------------------------------
 -- The gun in the hands
 ------------------------------------------------------------------------
+
+-- What a gun looks like by the rounds in it: a magazine shot empty shows none, and the bolt stays back after
+-- the last.
+pub enum Load {
+    Full
+    Last
+    Empty
+}
 
 -- The last shot of the player's own gun.
 client var shot_at = -10.0
@@ -216,35 +224,49 @@ client fn lifted(near: Near) -> number {
 }
 
 pub client fn draw_gun() {
-    let hand = hand ?? return
-    let man = screen.own() ?? return
-    let own = man.own()
+    let own = screen.own()?.own() ?? return
 
     if fallen(shown) {
-        hand.root.CFrame = CFrame(0, -500, 0)
-        hand.dot.CFrame = CFrame(0, -500, 0)
-        hand.tube.CFrame = CFrame(0, -500, 0)
+        put_away()
         return
     }
 
-    let joints = posed(hand, shown)
-    let since = os.clock() - shot_at
-    let back = bolt_back(since, own.rounds == 0 and not own.chambered)
+    let load: Load = if own.rounds > 1 { .Full } else if own.rounds == 0 and not own.chambered { .Empty } else { .Last }
+    hold_up(shown, gun, os.clock() - shot_at, screen.hands.trigger, load)
+}
+
+pub client fn put_away() {
+    let hand = hand ?? return
+    hand.root.CFrame = CFrame(0, -500, 0)
+    hand.dot.CFrame = CFrame(0, -500, 0)
+    hand.tube.CFrame = CFrame(0, -500, 0)
+
+    -- A flash that was lit goes out with the gun.
+    hand.flash.Face.Enabled = false
+    hand.flash.Light.Enabled = false
+}
+
+-- The gun as a soldier's hands hold it: so many seconds after its last shot, the trigger pulled or not, and
+-- how full it is.
+pub client fn hold_up(near: Near, gun: CFrame, since: number, pulled: bool, load: Load) {
+    let hand = hand ?? return
+    let joints = posed(hand, near)
+    let back = bolt_back(since, load == .Empty)
     joints[BOLT] *= CFrame(0, -0.3289 * back, 0)
 
     -- A magazine shot empty shows no round.
-    if own.rounds <= 1 and shown.grip == .Ready {
+    if load != .Full and near.grip == .Ready {
         joints[BULLET] = joints[BOLT] * CFrame(0, -1.2, 0)
     }
 
-    let pulls = if screen.hands.trigger and shown.grip == .Ready { 1 } else { 0 }
+    let pulls = if pulled and near.grip == .Ready { 1 } else { 0 }
     joints[TRIGGER] *= CFrame.Angles(math.rad(-14) * pulls, 0, 0)
 
     for i in FINGER..FINGER + 2 {
         joints[i] *= CFrame.Angles(math.rad(5) * pulls, 0, 0)
     }
 
-    let up = lifted(shown)
+    let up = lifted(near)
     let gun = gun * CFrame(Vector3(-0.12, 0.4, -0.1) * up) * CFrame.fromOrientation(math.rad(11 * up), math.rad(-5 * up), math.rad(-20 * up))
     hand.root.CFrame = gun
 
@@ -377,7 +399,7 @@ client fn crack(round: Round, man: Soldier) {
     }
 }
 
--- The half paces each soldier has gone, as this screen shows them.
+-- The steps each soldier has gone, as this screen shows them.
 client let paces: [int: int] = [:]
 
 -- A foot that comes down is heard: a run over the yard, a crouched step hardly over a room.
@@ -387,7 +409,7 @@ client fn hear_steps() {
     for man in screen.things() {
         let mine = man.id == me?.id
         let near = if mine { shown } else { stance_of(man).near }
-        let gone = math.floor(near.stride / (numbers.aiming.pace * METRE / 2))
+        let gone = math.floor(near.stride * 2)
 
         if gone == (paces[man.id] ?? gone) or fallen(near) {
             paces[man.id] = gone
@@ -419,6 +441,11 @@ client fn hear_steps() {
 
 -- Bullets fly on screen as they do on the server, among the others as this screen drew them.
 pub client fn draw_shots(dt: number) {
+    if away {
+        flying.clear()
+        return
+    }
+
     flying.retain(|one| {
         one.due += dt * 60
 
@@ -442,10 +469,10 @@ pub client fn draw_shots(dt: number) {
     hear_steps()
 }
 
-client fn flash_of(id: int) {
+pub client fn flash_of(id: int) {
     let there = gun_of(id) ?? return
     let flash = hand?.carbine.Flash.Clone() as? Flash ?? return
-    flash.CFrame = there * CFrame(0, 0, -0.6 * METRE)
+    flash.CFrame = there * CFrame(MUZZLE)
     flash.Parent = workspace
 
     after(0.05) {
@@ -478,6 +505,10 @@ client fn hear_shot(of: int, number: int, from: Vector3, way: Vector3) {
 
 client {
     heard.push(|sound| {
+        if away {
+            return
+        }
+
         match sound {
             Shot(of, number, from, way) => hear_shot(of, number, from, way)
             Dry(of) => {

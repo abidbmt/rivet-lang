@@ -13,7 +13,7 @@ waits.rivet:9:5: error[await]: `await` goes before a call that can wait, and thi
 waits.rivet:13:22: error[await]: a function value can't wait: it may run where nothing can
   13 |     items.retain(|p| await workspace.WaitForChild(p.Name, 1) != nil)
      |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    help: write a named `fn`, or wait outside the `|...|`
+    help: lines that run on their own go in `spawn { ... }`, which can wait; else write a named `fn`, or wait outside the `|...|`
 waits.rivet:18:8: error[event]: this event never ends, and these lines can run more than once: each run adds a handler, and none is ever removed
   18 |     on RunService.Heartbeat |dt| {
      |        ^^^^^^^^^^^^^^^^^^^^

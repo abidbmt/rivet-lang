@@ -1,74 +1,87 @@
-use arena.{screen}
-use body.{Limb, Stance, limbs, stood}
-use soldier.{Side, Soldier}
+use arena.{heard, screen}
+use body.{Stance, stood}
+use far.{draw_far, in_view, pixels}
+use field.{my_field}
+use numbers.{METRE}
+use pose.{Drawn, shot_by, struck_by}
+use soldier.{Noise, Side, Soldier}
+use view.{away}
+use worn.{show, take_away}
 
--- The other soldiers, as grey boxes.
+-- The other soldiers on the screen.
 
-struct Figure {
-    parts: [Part]
-    limbs: [Limb]
-}
-
-client var figures: [int: Figure] = [:]
-
-client fn figure(limbs: [Limb], side: Side) -> Figure {
-    let parts = limbs.map(|limb| Part(
-        Name: "{limb.part}",
-        Size: limb.size,
-        Anchored: true,
-        CanCollide: false,
-        CanQuery: false,
-        CanTouch: false,
-        Color: match limb.part {
-            Head => Color3.fromRGB(198, 190, 182)
-            Body => if side == .South { Color3.fromRGB(74, 92, 116) } else { Color3.fromRGB(158, 134, 94) }
-            Leg => Color3.fromRGB(70, 73, 70)
-            Gun => Color3.fromRGB(48, 48, 50)
-        },
-        Material: .SmoothPlastic,
-        Parent: workspace,
-    ))
-
-    Figure(parts: parts, limbs: limbs)
-}
+client var figures: [int: Drawn] = [:]
 
 -- How this screen shows a soldier in this frame.
 pub client fn stance_of(man: Soldier) -> Stance {
-    stood(man, screen.shown)
+    stood(man, screen.shown, screen.near(man))
 }
 
-pub client fn draw_others() {
+-- Further than anybody runs between two frames, in studs.
+client let JUMP = 3 * METRE
+
+-- One soldier in this frame.
+pub client fn draw_one(id: int, side: Side, stance: Stance, dt: number) {
+    let last = figures[id]
+
+    -- Whoever is suddenly elsewhere stands there on new feet: the old ones are where they were put down.
+    let jumped = last != nil and last!.known and (stance.feet - last!.at).Magnitude > JUMP
+    let figure = if jumped { Drawn() } else { last ?? Drawn() }
+    figures[id] = figure
+    let eye = workspace.CurrentCamera?.CFrame.Position ?? stance.feet
+    let near = pixels((stance.feet - eye).Magnitude)
+    let _ = draw_far(figure, stance, my_field, dt, near, in_view(stance.feet))
+    show(id, side, figure, near)
+}
+
+-- Whoever isn't among these is no longer drawn.
+pub client fn draw_only(there: fn(int) -> bool) {
+    for (id, _) in figures {
+        if not there(id) {
+            figures.remove(id)
+            take_away(id)
+        }
+    }
+}
+
+pub client fn draw_others(dt: number) {
     let me = screen.own()
 
     for man in screen.things() {
-        if man.id == me?.id {
-            continue
-        }
-
-        let now = limbs(stance_of(man))
-        let shown = figures[man.id] ?? figure(now, man.near.side)
-        figures[man.id] = shown
-        shown.limbs = now
-
-        for (i, limb) in now.enumerate() {
-            shown.parts[i].CFrame = limb.at
-            shown.parts[i].Size = limb.size
+        if man.id != me?.id {
+            draw_one(man.id, man.near.side, stance_of(man), dt)
         }
     }
 
-    for (id, gone) in figures {
-        if screen.at.thing(id) == nil {
-            for part in gone.parts {
-                part.Destroy()
-            }
-
-            figures.remove(id)
-        }
-    }
+    draw_only(|id| id != me?.id and screen.at.thing(id) != nil)
 }
 
 -- The gun another soldier holds, as drawn, or `nil` for one who isn't there.
 pub client fn gun_of(id: int) -> CFrame? {
-    let figure = figures[id] ?? return nil
-    figure.limbs.find(|limb| limb.part == .Gun and limb.size.Z > limb.size.Y)?.at
+    figures[id]?.pose.gun
+}
+
+-- A shot, and a hit, as the bodies on the screen show them.
+pub client fn act_out(sound: Noise) {
+    match sound {
+        Shot(of, _, _, way) => {
+            if let figure = figures[of] {
+                shot_by(figure, way)
+            }
+        }
+        Struck(of, _, number, from, _, _) => {
+            if let figure = figures[of] {
+                struck_by(figure, figure.pose.joints[3].Position - from, number)
+            }
+        }
+        _ => {}
+    }
+}
+
+client {
+    heard.push(|sound| {
+        if not away {
+            act_out(sound)
+        }
+    })
 }

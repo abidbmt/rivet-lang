@@ -225,11 +225,14 @@ fn strike(man: Fighter, at: Now, foe: Fighter, blow: Blow, met: [int]) -> bool {
 
     let harm = harm_of(blow, shown, guarded)
 
+    -- As the player's screen shows it, on the server too: else one side sees it stagger, and the other doesn't.
+    let flinched = flinches(shown, blow)
+
     let doing: Doing? = if shown.health <= harm {
         .Fallen
     } else if guarded {
         .Stagger(BROKEN, true)
-    } else if flinches(shown, blow) {
+    } else if flinched {
         .Stagger(blow.stagger, false)
     } else {
         nil
@@ -251,7 +254,7 @@ fn strike(man: Fighter, at: Now, foe: Fighter, blow: Blow, met: [int]) -> bool {
             foe.near.since.began = math.floor(at.view)
         } else if guarded {
             stagger(foe, BROKEN, true, at)
-        } else if flinches(foe.near, blow) {
+        } else if flinched {
             stagger(foe, blow.stagger, false, at)
             foe.near.flinched += 1
         }

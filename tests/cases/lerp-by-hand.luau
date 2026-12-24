@@ -23,3 +23,15 @@ local function grown(level: number, start: number, from: number, to: number)
 end
 
 grown(3, 0.2, 2, 6)
+
+local function eased(goal: number, t: number)
+	local x: number = 0.5
+	x += (goal - x) * t
+	local hand: {any} = {at = 0}
+	local hand_at_: number = hand.at
+	local hand_at: number = hand_at_ + t * (goal - hand_at_)
+	hand.at = hand_at
+	print(`{x} {hand_at}`)
+end
+
+eased(2, 0.5)

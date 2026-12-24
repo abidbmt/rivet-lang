@@ -1,0 +1,4 @@
+ok    each ends at the last value
+ok    one kept on the line before stays
+ok    one that waits, or is set later, shows the newest
+3 tests: 3 passed, 0 failed
