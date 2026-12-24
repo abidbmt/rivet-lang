@@ -91,9 +91,20 @@ fn a_test_whose_side_stopped_is_not_ok() {
 #[test]
 fn a_player_points_at_what_is_close_by() {
     let game = "tests/random-play/close-by.rivet";
-    let (passed, said) = rivet(&["test", "--random", "--play", "7", game]);
-    assert!(!passed, "{said}");
+    // Not every play picks the tree three times.
+    let said = (1..=12)
+        .map(|n| rivet(&["test", "--random", "--play", &n.to_string(), game]))
+        .find(|(passed, _)| !passed)
+        .expect("a play that picks the tree bare")
+        .1;
     assert!(said.contains("no apple for "), "{said}");
     // Whoever finds it bare, it is one fault.
     assert!(!said.contains("fault 2:"), "{said}");
+}
+
+#[test]
+fn both_sides_know_the_same_in_a_sound_game() {
+    let game = "tests/random-play/two-sides.rivet";
+    let (passed, said) = rivet(&["test", "--random", "--play", "1", "--players", "4", game]);
+    assert!(passed && said.contains("no faults"), "{said}");
 }
