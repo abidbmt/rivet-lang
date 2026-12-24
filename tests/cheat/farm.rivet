@@ -2,6 +2,7 @@ use arena.{arena, screen}
 use bots.{bots}
 use field.{field}
 use harm.{hits}
+use known.{heard_as, knows_of}
 use numbers.{METRE, numbers}
 use others.{stance_of}
 use rivet.act.{RATE}
@@ -379,42 +380,52 @@ fn eye_at(man: Soldier) -> Vector3 {
     man.near.body.eye(man.near.body.feet(how), man.near.body.lean, how)
 }
 
--- As far as his steps are heard, in studs: the game's own sum.
-fn carries(man: Soldier) -> number {
-    let speed = man.near.body.velocity.Magnitude / METRE
-    let loud = math.clamp(speed / numbers.man.walking.run_speed, 0.1, 1) * if man.near.body.crouch > 0.5 { 0.4 } else { 1 }
-    if speed < 0.1 { 0 } else { (8 + 42 * loud) * METRE }
-}
-
 test("told: what a player's machine knows of enemies that nobody could see or hear") {
     numbers.fighting.a_side = 4
     await task.wait(8)
     var all = 0
+    var told = 0
     var seen = 0
     var heard = 0
 
-    for _ in 1..90 {
-        await task.wait(1)
+    -- Told of as the server tells it: it looks four times a second.
+    for look in 1..360 {
+        await task.wait(0.25)
 
         for one in arena.at.things() {
             for other in arena.at.things() {
-                if one.near.side == other.near.side or fallen(one.near) or fallen(other.near) {
+                if one.near.side == other.near.side {
+                    continue
+                }
+
+                let knows = knows_of(one, other, arena.at.tick)
+
+                if look % 4 != 0 or fallen(one.near) or fallen(other.near) {
+                    continue
+                }
+
+                all += 1
+
+                if not knows {
                     continue
                 }
 
                 let eye = eye_at(one)
                 let head = eye_at(other)
                 let feet = other.near.body.feet(numbers.man.walking)
-                all += 1
+                let (carries, _) = heard_as(other.near.body)
+                told += 1
 
                 if field.seen(eye, feet.Lerp(head, 0.74), head) != nil {
                     seen += 1
-                } else if (other.near.body.at - one.near.body.at).Magnitude < carries(other) {
+                } else if (other.near.body.at - one.near.body.at).Magnitude < carries * METRE {
                     heard += 1
                 }
             }
         }
     }
 
-    print("of all that a machine is told of enemies, {math.round(seen / all * 100)} of 100 is of ones in sight, {math.round(heard / all * 100)} of ones whose steps are heard, and {math.round((all - seen - heard) / all * 100)} of ones that nobody could know of")
+    let guessed = math.round((told - seen - heard) / all * 100)
+    print("+ of 100 enemies a machine is told of: in_sight {math.round(seen / all * 100)}, steps_heard {math.round(heard / all * 100)}, known_too_early {guessed}")
+    expect(guessed < 40)
 }

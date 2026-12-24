@@ -23,6 +23,9 @@ pub struct Looking {
 
     -- When a death turns the view to where the shot came from.
     death_view: number = 34
+
+    -- How much further off a low wall they stand than the body is wide, in metres, so that they see it.
+    off_walls: number = 0.43
 }
 
 -- The two sides and their bots.

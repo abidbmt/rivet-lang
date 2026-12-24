@@ -10,6 +10,7 @@ use field.{field, my_field}
 use bots.{bots}
 use body.{Stance}
 use told.{line}
+use look_over.{wall_here}
 use harm.{Hit, hits, launch}
 use measure.{pressed, struck}
 use numbers.{METRE, numbers}
@@ -248,16 +249,34 @@ fn stand_out(player: Player) {
         .filter(|spot| field.seen(kept.home + head, spot + chest, spot + head) != nil)
 
     let spot = spots.find(alone) ?? spots.first() ?? return
-    start(man)
     start(bot.man)
     bot.alive = false
     man.near.body.at = spot
+    man.near.body.velocity = Vector3.zero
+}
+
+-- They stand out again before another bot, with the wounds they have, until one has shot them.
+fn shot_soon(player: Player) {
+    let man = arena.of(player).first() ?? return
+    start(man)
+
+    for _ in 1..12 {
+        stand_out(player)
+
+        for _ in 1..20 {
+            await task.wait(0.25)
+
+            if fallen(man.near) {
+                return
+            }
+        }
+    }
 }
 
 @limit(per_second: 1)
 server remote fn fall(player: Player) {
     if RunService.IsStudio() {
-        stand_out(player)
+        spawn { await shot_soon(player) }
     }
 }
 
@@ -560,6 +579,37 @@ test("who a player hits on the screen is who the server says they hit") {
         let both = here.count(|number| there.contains(number))
         print("{name}, {math.round((bot.near.body.at - man.near.body.at).Magnitude / METRE)} metres away: {fired} shots, {man.own().rifle.shots - shot} on the server; on the screen {here.len()} hit, {both} of them on the server too, which has {hits.len() - first}")
         expect(both >= here.len() - 1)
+    }
+}
+
+-- The screen flies a bullet from the frame it leaves in, so a step later on the server would meet people elsewhere.
+test("a bullet flies in the step it is fired in, on the server as on the screen") {
+    let ana = await join("Ana")
+    await task.wait(2)
+    let man = arena.of(ana)[1]
+    let bot = dummy(-9, 14)
+    bot.kept().health = 1000000
+
+    -- Eight metres apart: a bullet flies farther than that in one step.
+    man.near.body.at = bot.near.body.at + metres(0, 0, 8)
+    let shot_at: [int] = []
+    let struck_at: [int] = []
+
+    arena.overheard.push(|_, what| {
+        match what {
+            Shot(of, _, _, _) if of == man.id => shot_at.push(arena.at.tick)
+            Struck => struck_at.push(arena.at.tick)
+            _ => {}
+        }
+    })
+
+    shoot_at(ana, bot.id, 3, true)
+    await task.wait(4)
+    expect(shot_at.len() == 3)
+    print("fired at {shot_at}, struck at {struck_at}")
+
+    for (i, tick) in shot_at.enumerate() {
+        expect(struck_at[i] == tick)
     }
 }
 
@@ -986,6 +1036,75 @@ fn what_shows(player: Player) -> Shows {
     showed!
 }
 
+-- The same step moves a player and a bot, so one body stands for both.
+test("nobody walks through a low wall, and it stays in the picture") {
+    numbers.fighting.a_side = 0
+    let man = arena.add()
+    let looking = math.tan(math.rad(numbers.looking.view / 2))
+    var walks = 0
+
+    for wall in field.boxes {
+        let along_x = wall.size.X > wall.size.Z
+        let half = math.min(wall.size.X, wall.size.Z) / 2
+
+        for side in [-1, 1] {
+            let way = wall.outward(if along_x { Vector3(0, 0, side) } else { Vector3(side, 0, 0) })
+            let foot = Vector3(wall.at.X, wall.bottom, wall.at.Z)
+            let from = foot + way * (half + 1.6 * METRE)
+
+            -- The steps of a stair are as thin, and no wall.
+            let short = math.max(wall.size.X, wall.size.Z) < 2 * METRE
+
+            if short or wall_here(wall, foot) < 1 or field.blocked(from, 0.4 * METRE, foot.Y + 0.4 * METRE, foot.Y + 1.7 * METRE) or field.floor(from, 0.1, foot.Y + 0.1) < foot.Y - 0.1 {
+                continue
+            }
+
+            man.near.body.at = from
+            man.near.body.velocity = Vector3.zero
+
+            for _ in 1..120 {
+                man.hands.legs.there = true
+                man.hands.legs.yaw = math.atan2(way.X, way.Z)
+                man.hands.legs.walk = Vector2(0, 1)
+                await task.wait(1 / 60)
+            }
+
+            -- From the eye down to the far edge of its top, against the picture's lower edge.
+            let off = (man.near.body.at - foot).Dot(way) - half
+            let down = numbers.man.walking.eye_high * METRE - (wall.top - foot.Y)
+            walks += 1
+
+            if off < 0.5 * METRE or down / (off + half * 2) > looking * 0.8 {
+                print("{foot / METRE} from {way}: {off / METRE} m before it, the edge at {down / (off + half * 2) / looking} of the picture")
+            }
+
+            expect(off > 0.5 * METRE and down / (off + half * 2) < looking * 0.8)
+        }
+    }
+
+    print("{walks} walks")
+    expect(walks > 20)
+}
+
+test("the key that brings a death does so within seconds, wherever the fight is") {
+    let ana = await join("Ana")
+    await task.wait(1.5)
+    let hers = arena.of(ana)[1]
+    let took: [number] = []
+
+    for _ in 1..6 {
+        let from = os.clock()
+        await shot_soon(ana)
+        expect(fallen(hers.near))
+        took.push(os.clock() - from)
+        await task.wait(12)
+    }
+
+    took.sort(|a, b| a < b)
+    print("fallen after {took}")
+    expect(took[3] < 6 and took[6] < 20)
+}
+
 test("who dies sees it again with both pairs of eyes, and any key brings them back") {
     -- Where everybody's eyes were, by step.
     let eyes: [int: [int: CFrame]] = [:]
@@ -1001,13 +1120,8 @@ test("who dies sees it again with both pairs of eyes, and any key brings them ba
     let ana = await join("Ana")
     await task.wait(1.5)
     let hers = arena.of(ana)[1]
-
-    stand_out(ana)
-
-    while not fallen(hers.near) {
-        await task.wait(0.1)
-    }
-
+    let put = arena.at.tick
+    await shot_soon(ana)
     await task.wait(1)
     let death = deaths[deaths.len()]
     print(death)
@@ -1030,6 +1144,9 @@ test("who dies sees it again with both pairs of eyes, and any key brings them ba
     let mine = await what_shows(ana)
     print("{mine}, off by {off(mine, death.victim)}")
     expect(mine.title == "As you saw it, at half speed" and mine.time < death.tick - 1 and close(off(mine, death.victim)))
+
+    -- It begins where she was put before she fell, not where she stood until then.
+    expect(mine.time > put)
 
     await task.wait((death.tick - 1 - mine.time) / RATE * 2 + 1)
     let ends = await what_shows(ana)
