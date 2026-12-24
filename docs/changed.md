@@ -5,6 +5,34 @@ Every change to how Rivet code looks, newest first: what was written before, wha
 
 ## 24 December 2026
 
+### Each file names its own types
+
+A game that used `rivet.moves` could not have a `Way` of its own: a `pub` type had one name in the whole game, Rivet's framework counted. So a game gave way to names it had never seen, `Doing`, `Plan`, `Hit`. Now each file names its own types, `pub` or not, as it always named its functions. A file that wants both calls one another way with `as`, and an error says whose it means: `expected Way, and this is rivet.moves.Way`. What a save or a place knows by its name still has one name in the whole game: `saved`, `tag`, `input` and `asset` structs, remotes and `synced` names. [Files](tour/13-files.md)
+
+```rivet,before
+use rivet.moves.{Kit, Way}
+
+struct GuardWay {
+    to: Vector3
+}
+
+fn club(kit: Kit) -> Way {
+    kit.move(1).to
+}
+```
+
+```rivet,new
+use rivet.moves.{Kit, Way as BladeWay}
+
+struct Way {
+    to: Vector3
+}
+
+fn club(kit: Kit) -> BladeWay {
+    kit.move(1).to
+}
+```
+
 ### A name you tested is there
 
 A `let`, a parameter or a loop's name never changes. Still, after `if mate == nil { return }`, each use of `mate` asked for a `!`, or a second name was made for it. Now it is what the test said it is, with nothing more to write. A `var`, a field and a call can change, so there the error says why and writes the `if let`. [A name you tested](tour/07-nil.md#a-name-you-tested)

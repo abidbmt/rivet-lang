@@ -414,7 +414,12 @@ fn own(a: &Analysis, name: &str) -> Option<String> {
     }
     // A member, of each file's own type of the name that has it.
     let (owner, member) = name.rsplit_once('.')?;
-    for (s, def) in p.structs.iter().enumerate().filter(|(_, d)| d.name == owner) {
+    for (s, def) in p
+        .structs
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| d.name == owner)
+    {
         if let Some(f) = def.fields.iter().position(|(n, _, _)| n == member) {
             all.push(found(Sym::Field(s as u32, f as u32))?);
         }

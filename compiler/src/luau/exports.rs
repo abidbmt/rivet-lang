@@ -155,18 +155,16 @@ fn names(p: &Program, e: &Export, structs: &[StructId], enums: &[EnumId]) -> Nam
             .unwrap()
     };
     for &s in structs {
-        if !out.structs.contains_key(&s) {
+        out.structs.entry(s).or_insert_with(|| {
             let home = p.exports.iter().find(|x| x.structs.contains(&s));
-            let name = free(&p.structs[s as usize].name, home);
-            out.structs.insert(s, name);
-        }
+            free(&p.structs[s as usize].name, home)
+        });
     }
     for &en in enums {
-        if !out.enums.contains_key(&en) {
+        out.enums.entry(en).or_insert_with(|| {
             let home = p.exports.iter().find(|x| x.enums.contains(&en));
-            let name = free(&p.enums[en as usize].name, home);
-            out.enums.insert(en, name);
-        }
+            free(&p.enums[en as usize].name, home)
+        });
     }
     out
 }
