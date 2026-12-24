@@ -1179,7 +1179,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
                         }
                         s.detail.push_str(&format!(
                             "{}on the stand-in server alone: only the player's own client hears \
-                             `{action}`, and a test server has none",
+                             {action}, and a test server has none",
                             if s.detail.is_empty() { "" } else { "\n" }
                         ));
                     }

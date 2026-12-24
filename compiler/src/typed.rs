@@ -1309,6 +1309,10 @@ pub enum Play {
     /// player's client sends for each action the key or touch button is
     /// bound to (`Program::input_plays`).
     Input(InputVerb, u32),
+    /// `press(ana, "Buy")`, where no action's touch button says so: the
+    /// player presses what their screen shows with those words, a button or
+    /// a `ProximityPrompt`.
+    Screen,
     /// `crash(after_writes: 2)`: the server stops just after its next writes
     /// to a data store, as if Roblox lost it: nothing more is written and
     /// its locks stay.
