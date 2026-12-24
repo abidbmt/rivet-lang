@@ -90,8 +90,8 @@ pub struct Bot {
     waits: int = 0
     stuck: int = 0
 
-    -- Whoever stands nearest, when that is close enough to walk into them.
-    beside: Soldier? = nil
+    -- Whoever stands close enough to walk into.
+    beside: [Soldier] = []
     was: Vector3 = Vector3.zero
     alive: bool = false
 }
@@ -104,6 +104,12 @@ let luck = Random.new()
 
 -- How near a bot comes to anybody else.
 let CLEAR = 1 * METRE
+
+-- Seconds it takes a runner to stop.
+let STOPS = 0.2
+
+-- So near nobody comes at all: a bot stops there as at a wall.
+let BODY = 0.6 * METRE
 
 -- Who stands in this step, of the south and of the north.
 var standing: [Side: [Soldier]] = [.South: [], .North: []]
@@ -493,21 +499,14 @@ fn between(man: Soldier, other: Soldier) -> Vector3? {
     if math.abs(off.Y) > 1.5 * METRE { nil } else { Vector3(off.X, 0, off.Z) }
 }
 
+-- Whoever a runner could walk into before the next look.
 fn look_beside(bot: Bot) {
-    var least = 2 * METRE
-    bot.beside = nil
+    bot.beside.clear()
 
     for (_, side) in standing {
         for other in side {
-            if other.id == bot.man.id {
-                continue
-            }
-
-            let far = (between(bot.man, other) ?? continue).Magnitude
-
-            if far < least {
-                least = far
-                bot.beside = other
+            if other.id != bot.man.id and (between(bot.man, other) ?? continue).Magnitude < 3 * METRE {
+                bot.beside.push(other)
             }
         }
     }
@@ -516,23 +515,34 @@ fn look_beside(bot: Bot) {
 -- The way a bot goes, but round whoever is in it, and back from whoever comes too near: nobody walks through
 -- a player.
 fn round_others(bot: Bot, way: Vector3) -> Vector3 {
-    let other = bot.beside ?? return way
-    let off = between(bot.man, other) ?? return way
-
-    if fallen(other.near) or off.Magnitude < 0.01 or off.Magnitude > CLEAR * 1.5 {
-        return way
-    }
-
-    let to = off.Unit
-    let into = way.Dot(to)
+    let body = bot.man.near.body
     var goes = way
 
-    if into > 0 {
+    for other in bot.beside {
+        let off = between(bot.man, other) ?? continue
+
+        if fallen(other.near) or off.Magnitude < 0.01 {
+            continue
+        }
+
+        -- Who runs at somebody stops late, so how far they are is how far they will be in a moment.
+        let to = off.Unit
+        let closes = (body.velocity - other.near.body.velocity).Dot(to)
+        let far = off.Magnitude - math.max(closes, 0) * STOPS
+
+        if far > CLEAR * 1.5 {
+            continue
+        }
+
+        if off.Magnitude < BODY {
+            body.velocity -= to * math.max(body.velocity.Dot(to), 0)
+        }
+
         -- Both step to their own right, so two who meet pass each other.
-        goes += (to.Cross(Vector3.yAxis) - to) * into
+        goes += (to.Cross(Vector3.yAxis) - to) * math.max(goes.Dot(to), 0)
+        goes -= to * math.max(1 - far / CLEAR, 0) * 2
     }
 
-    goes -= to * math.max(1 - off.Magnitude / CLEAR, 0) * 2
     if goes.Magnitude > 1 { goes.Unit } else { goes }
 }
 
