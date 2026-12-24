@@ -1,6 +1,7 @@
 use rivet.act.{Nothing, Rules, Step, Thing}
 use air.{wind_at}
 use flight.{Body, Inside, Stick, fly, PARTS, axes, settle}
+use gun.{Gun, Rounds, hurts, meets, shoot}
 use sense.{Pilot, bear}
 use units.{studs}
 
@@ -14,6 +15,7 @@ pub struct Near {
     inside: Inside = Inside()
     stick: Stick = Stick()
     pilot: Pilot = Pilot()
+    gun: Gun = Gun()
     life: int = 0
 
     -- Whether the key for a new start is still down: one press is one start.
@@ -26,6 +28,7 @@ pub struct Hands {
     yaw: number = 0
     throttle: number = 0
     brake: bool = false
+    fire: bool = false
 
     -- To 400 m behind the hunted one, or behind another player.
     again: bool = false
@@ -35,8 +38,15 @@ pub struct Hands {
     steers: bool = false
 }
 
-pub type Aircraft = Thing[Near, Nothing, Nothing, Hands]
-pub type AircraftRules = Rules[Near, Nothing, Nothing, Hands, Nothing]
+-- What everybody near hears of: rounds of one that met another, and one brought down.
+pub enum Said {
+    Hits(by: int, of: int, tick: int)
+    Down(by: int, of: int)
+}
+
+pub type Aircraft = Thing[Near, Nothing, Rounds, Hands]
+pub type AircraftRules = Rules[Near, Nothing, Rounds, Hands, Said]
+type Now = Step[Near, Nothing, Rounds, Hands, Said]
 
 pub fn start() -> Near {
     Near(
@@ -104,22 +114,86 @@ pub fn put(near: Near, from: Near) {
     near.inside = from.inside
     near.stick = from.stick
     near.pilot = from.pilot
+    near.gun = Gun(downs: near.gun.downs, lost: near.gun.lost)
     near.life += 1
 }
 
-pub fn step(plane: Aircraft, at: Step[Near, Nothing, Nothing, Hands, Nothing]) {
+-- Before the nearest player, for another round.
+fn comes_back(plane: Aircraft, all: [Aircraft]) -> Near {
+    var nearest: Aircraft? = nil
+    var least = 1e9
+
+    for other in all {
+        let far = (other.near.body.at - plane.near.body.at).Magnitude
+
+        if other.player != nil and other.near.gun.falls == 0 and far < least {
+            nearest = other
+            least = far
+        }
+    }
+
+    if let friend = nearest { ahead_of(friend.near.body, 1200, 150) } else { start() }
+}
+
+-- Its rounds against all others. The server's word counts: there each aircraft is where this step has it.
+fn strike(plane: Aircraft, at: Now) {
+    if not at.server or plane.kept().all.len() == 0 {
+        return
+    }
+
+    let gun = plane.near.gun
+
+    for other in at.things() {
+        let its = other.near.gun
+
+        if other.id == plane.id or its.falls > 0 {
+            continue
+        }
+
+        -- Some have had this step already, and some have not.
+        let body = other.near.body.copy()
+        body.at += body.speed * studs(at.tick - other.kept().tick) / 60
+        let met = meets(plane.kept(), body, at.tick)
+
+        if met < 0.5 {
+            continue
+        }
+
+        at.tell(.Hits(by: plane.id, of: other.id, tick: at.tick))
+
+        if hurts(its, met) {
+            at.tell(.Down(by: plane.id, of: other.id))
+            gun.downs += 1
+            gun.left = Gun().left
+        }
+    }
+}
+
+pub fn step(plane: Aircraft, at: Now) {
     let near = plane.near
     let hands = plane.hands
 
-    -- Who has fainted holds nothing.
-    let holds = if near.pilot.out > 0 { 0 } else { 1 }
+    -- Who has fainted holds nothing, and who was brought down neither.
+    let falls = near.gun.falls > 0
+    let holds = if near.pilot.out > 0 or falls { 0 } else { 1 }
     near.stick.pitch = math.clamp(hands.pitch, -1, 1) * holds
     near.stick.roll = math.clamp(hands.roll, -1, 1) * holds
     near.stick.yaw = math.clamp(hands.yaw, -1, 1) * holds
     near.stick.throttle = math.clamp(hands.throttle, 0, 1)
     near.stick.brake = hands.brake
+
+    -- It rolls down with a dead engine.
+    if falls {
+        near.stick.roll = 0.3
+        near.stick.pitch = -0.4
+        near.stick.throttle = 0
+        near.gun.falls -= 1
+    }
+
     fly(near.body, near.inside, near.stick, 1 / 60, PARTS, wind_at(near.body.at))
     settle(near.body, near.inside)
+    shoot(near.gun, if at.server { plane.kept() } else { nil }, near.body, hands.fire and holds == 1, at.tick)
+    strike(plane, at)
 
     -- The grey one is flown by a machine, which bears any load.
     if plane.player != nil {
@@ -131,8 +205,11 @@ pub fn step(plane: Aircraft, at: Step[Near, Nothing, Nothing, Hands, Nothing]) {
     let anew = asks and not near.asked
     near.asked = asks
 
-    if near.body.at.Y < 4 or at.server and anew {
-        if at.server {
+    -- Brought down, one starts anew after some seconds; a grey one a little ahead of who is nearest.
+    if near.body.at.Y < 4 or falls and near.gun.falls <= 0 or at.server and anew {
+        if at.server and plane.player == nil {
+            put(near, comes_back(plane, at.things()))
+        } else if at.server {
             begin(plane, at.things(), hands.meet)
         } else {
             put(near, start())
@@ -150,7 +227,7 @@ pub fn rules() -> AircraftRules {
     Rules(
         near: start(),
         own: Nothing(),
-        kept: Nothing(),
+        kept: Rounds(),
         hands: Hands(throttle: 0.77),
         step: step,
         place: |plane| place_of(plane.near.body),

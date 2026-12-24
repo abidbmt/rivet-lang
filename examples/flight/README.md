@@ -13,6 +13,8 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [plane.rivet](plane.rivet) | An aircraft as a thing of `rivet.act`, and where one starts |
 | [pilot.rivet](pilot.rivet) | The helper that flies to where the mouse points, and the pilot of the grey aircraft |
 | [air.rivet](air.rivet) | The air, which is never quite still |
+| [gun.rivet](gun.rivet) | The gun: how a round flies, whom it meets, and where to point for that |
+| [tracers.rivet](tracers.rivet) | The rounds as one sees them, the flash, and the smoke of who was hit |
 | [sense.rivet](sense.rivet) | What the pilot feels: the trembling wing, a long pull, another's wake |
 | [chase.rivet](chase.rivet) | Another's aircraft, flown on to this moment |
 | [main.rivet](main.rivet) | The keys, the camera, and each frame |
@@ -31,9 +33,9 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [boxes.rivet](boxes.rivet) | What the grey models are made of |
 | [envelope.rivet](envelope.rivet) | The model against published figures |
 
-Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 10 to 15 degrees that is all it has. To the side a little only leans it: 4 degrees give some 27 of bank. M makes the mouse the stick itself: back pulls and stays pulled, sideways rolls and springs back. S pulls, W pushes, A and D roll, Q and E are the rudder. Left Shift gives power and Z takes it away, since Ctrl with A, S or W is a command of Studio's. Space is the brake, C turns the head to the other aircraft until C again or until it is behind the seat, the right mouse button brings it nearer, V goes behind the aircraft, R starts anew behind the grey one, and T beside another player.
+Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 10 to 15 degrees that is all it has. To the side a little only leans it: 4 degrees give some 27 of bank. M makes the mouse the stick itself: back pulls and stays pulled, sideways rolls and springs back. S pulls, W pushes, A and D roll, Q and E are the rudder. Left Shift gives power and Z takes it away, since Ctrl with A, S or W is a command of Studio's. Space is the brake, the left mouse button shoots, C turns the head to the other aircraft until C again or until it is behind the seat, the right mouse button brings it nearer, V goes behind the aircraft, R starts anew behind the grey one, and T beside another player.
 
-The grey one flies wide turns before somebody new until they steer. Then it turns hard, and comes back when it gets too far from everybody.
+The grey one flies wide turns before somebody new until they steer. Then it turns, and comes back when it gets too far from everybody. Within 1,500 m of it a ring shows where to point the nose, and is red when the gun would hit. Each time the grey one was brought down, the next turns harder and changes its mind sooner.
 
 ## What it tells the pilot
 
@@ -46,6 +48,12 @@ The grey one flies wide turns before somebody new until they steer. Then it turn
 | Another's wake shakes | within some 10 m of where it flew in the last 20 s | a pair of rolls as in [NASA 20140003974](https://ntrs.nasa.gov/citations/20140003974) |
 
 Ours, from no source: one wakes after 5 seconds, where the centrifuge took 15, the sight comes back in 8, and how far the picture shakes for each g. The wake shakes the head but doesn't roll the aircraft yet.
+
+## The gun
+
+An M61: 6,000 rounds a minute, 511 of them, by [General Dynamics' sheet for the F-16](https://www.gd-ots.com/wp-content/uploads/2017/11/F-16.pdf), and 1,050 m/s with the [PGU-28](https://en.wikipedia.org/wiki/M61_Vulcan). A round falls, slows in the air and carries the speed of its aircraft. Only the server says whom one met: where both were at that step.
+
+Ours, from no source: how fast a round slows, how far they scatter, that a round counts within 4 m of the aircraft's middle line, and that 25 bring it down. With the ring red that takes a second at 600 m.
 
 ## What the pilot hears
 
