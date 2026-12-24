@@ -184,7 +184,7 @@ FAIL  where the chamber's round goes
 
 There it is: the old magazine went back with 11. One of those was in the chamber, not in the magazine.
 
-To see every step instead, stop the program and look. In VS Code, click beside a line and press F5: the test stops there, with each name's value, and goes on a line at a time. The game's own code never changes for it. [Neovim](../../editors/nvim/README.md) does the same through nvim-dap.
+To see every step instead, stop the program and look. In VS Code, click beside a line to set a breakpoint, and press F5: the test stops there, with each name's value, and goes on a line at a time. The game's own code never changes for it. [Neovim](../../editors/nvim/README.md) does the same through nvim-dap.
 
 To try one line of Rivet, type it: `rivet repl` runs each line as you enter it and shows what it gives.
 

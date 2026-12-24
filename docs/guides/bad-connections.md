@@ -1,6 +1,6 @@
 # Bad connections
 
-On your own computer, a message is there at once. For a player it takes time, each one a little different, and now and then one is lost and sent again. Code that works in Studio then breaks, for them alone.
+On your own computer, a message is there at once. For a player it takes time, each one a little different, and now and then one is lost and sent again. Players call it lag. Code that works in Studio then breaks, for them alone.
 
 This guide shows how to see that before they do, and what to write for the five jobs it breaks.
 
@@ -433,7 +433,7 @@ Use `@latest` only for a value where the next one makes the last one old. Someth
 
 ## What must show at once
 
-An answer from the server takes a trip there and back. For a purchase, "..." is fine. For a dash or a shot it feels broken, so the player's own screen must act first and the server decide after. That is [`rivet.act`](at-once.md), and it does the rest of this page for you: presses that come late or twice, going back when the server disagrees, other players drawn smoothly between messages that don't come evenly.
+An answer from the server takes a trip there and back. For a purchase, "..." is fine. For a dash or a shot it feels broken, so the player's own screen must act first and the server decide after. That is [`rivet.act`](at-once.md), and it does the rest of this page for you: presses that come late or twice, going back when the server disagrees, other players [drawn smoothly](others-move.md) between messages that don't come evenly.
 
 One more thing changes when you are far away: you shoot at where someone was. `rivet.act` knows what the shooter's screen showed, `at.seen(other)` and `at.place(other)`, and judges the hit by that. It has a price, paid by whoever was hit: they can be hit just after they reach cover. So a game sets how far back it looks. In [the farm](../../examples/farm/harm.rivet), a fight with rifles, it is never more than a fifth of a second:
 

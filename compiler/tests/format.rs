@@ -226,6 +226,31 @@ server remote fn pick(player: Player, side: Side) {
     assert_eq!(format(apart).unwrap(), apart);
 }
 
+/// Lines with a comma after each, in an `enum`, a `struct` or a `use`, are a
+/// list: none carries on the one before.
+#[test]
+fn a_comma_at_a_lines_end_moves_nothing_in() {
+    let tidy = r#"use hero.{
+    Hero,
+    price,
+}
+
+enum Move {
+    Punch(damage: int, reach: int),
+    Kick(damage: int),
+    Block,
+}
+
+struct Tally {
+    kills: int = 0,
+    hurt: int = 0,
+}
+"#;
+    let messy = tidy.replace("    Kick", "        Kick");
+    assert_eq!(format(&messy).unwrap(), tidy);
+    assert_eq!(format(tidy).unwrap(), tidy);
+}
+
 #[test]
 fn a_file_that_does_not_read_is_left_alone() {
     assert!(format("let = 5\n").is_err());

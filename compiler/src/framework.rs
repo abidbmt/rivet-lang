@@ -24,6 +24,11 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/parts.rivet",
         include_str!("../../framework/parts.rivet"),
     ),
+    // Before `act`, which reads its numbers.
+    (
+        "rivet/motion.rivet",
+        include_str!("../../framework/motion.rivet"),
+    ),
     ("rivet/act.rivet", include_str!("../../framework/act.rivet")),
     (
         "rivet/hits.rivet",
@@ -32,10 +37,6 @@ pub const FILES: &[(&str, &str)] = &[
     (
         "rivet/language.rivet",
         include_str!("../../framework/language.rivet"),
-    ),
-    (
-        "rivet/motion.rivet",
-        include_str!("../../framework/motion.rivet"),
     ),
     (
         "rivet/note.rivet",

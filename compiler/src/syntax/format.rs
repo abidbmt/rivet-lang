@@ -508,7 +508,9 @@ impl<'a> Layout<'a> {
                 // Lines count here: the line carries on when the lexer saw no
                 // end of a statement between them.
                 let ended = (p + 1..i).any(|k| matches!(self.toks[k].tok, Tok::Newline));
-                !ended && !matches!(last, Tok::LBrace)
+                // Fields, cases or names with a comma after each are a list.
+                let listed = open.is_some() && matches!(last, Tok::Comma);
+                !ended && !listed && !matches!(last, Tok::LBrace)
             }
             Some(_) => {
                 let opened_here = open.is_some_and(|o| o.tok == p);

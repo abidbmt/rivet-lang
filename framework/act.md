@@ -307,16 +307,18 @@ A client asks for such a change through a `server remote` of the game's own, and
 
 ## Drawing
 
+[What others move, on your screen](../docs/guides/others-move.md) makes a small game of this: walk, drive, get in and out.
+
 Draw in `screen.drawn = |dt| { ... }`, which runs once a frame after the library has done its part. (In a `PreRender` handler of your own you may draw a frame late: Roblox may run it first.)
 
 `screen.things()` holds every thing this player knows, `screen.own()` theirs. Set the pose from the state and its `age()`. Don't start an animation once and leave it: after going back the state may be another.
 
-**Others are shown a moment in the past, evenly:** who is there, what they do, their events and their places all belong to one moment, `screen.shown`, a step of the server with its part. It is as far back as this player's connection needs and no further: about 70 ms more than a message takes on a rough one. It goes with the player's hands, and `at.seen` and `at.place` on the server go by it.
+**Others are shown a moment in the past, evenly** (a vehicle isn't, below)**:** who is there, what they do, their events and their places all belong to one moment, `screen.shown`, a step of the server with its part. It is as far back as this player's connection needs and no further: about 70 ms more than a message takes on a rough one. It goes with the player's hands, and `at.seen` and `at.place` on the server go by it.
 
 **What a step moves itself,** say so and say where it is:
 
 ```rivet
-use rivet.act.{Nothing}
+use rivet.act.{Nothing, ThingKind}
 
 pub struct Post {
     at: CFrame = CFrame()
@@ -356,17 +358,82 @@ client {
 | `kind` | What it is | How others see it |
 |---|---|---|
 | `.Character` | Roblox moves it. What a thing is when a game doesn't say | Where Roblox has it |
-| `.Person` | A person, a creature or a thrown thing that its step moves | On a curve that keeps its speed, sharp where the speed breaks |
+| `.Person` | A person, a creature or a thrown thing that its step moves | A moment in the past, on a curve that keeps its speed, sharp where the speed breaks |
+| `.Vehicle` | A car, a ship, a plane that its step moves | Where the server has it now: each screen runs its step on from the newest word |
+| `.Rider(id)` | Whatever another thing carries: who sits in the car, a held lamp | In the space of the thing with that id, wherever that is drawn |
+
+**The player's own thing** is drawn at their own step, evenly between two of them, at any frame rate. Put right by the server, it eases over.
+
+**A car and who sits in it.** A vehicle's step reads its `near` and its hands, and nothing else: that is all another player's screen has of it. A rider's `place` is where it is in the car:
+
+```rivet
+pub struct Moving {
+    what: ThingKind = .Person
+    at: CFrame = CFrame()
+    speed: number = 0
+}
+
+pub struct Pedals {
+    throttle: number = 0
+    steer: number = 0
+}
+
+pub type Mover = Thing[Moving, Nothing, Nothing, Pedals]
+
+fn move(mover: Mover, _: Step[Moving, Nothing, Nothing, Pedals, Nothing]) {
+    let near = mover.near
+    let hands = mover.hands
+
+    match near.what {
+        Vehicle => {
+            near.speed = (near.speed + hands.throttle) * 0.99
+            near.at *= CFrame.Angles(0, -hands.steer * near.speed / 4000, 0) * CFrame(0, 0, -near.speed / 60)
+        }
+        Person => near.at += Vector3(hands.steer, 0, -hands.throttle) * (16 / 60)
+        _ => {}
+    }
+}
+
+fn movers() -> Rules[Moving, Nothing, Nothing, Pedals, Nothing] {
+    Rules(
+        near: Moving(),
+        own: Nothing(),
+        kept: Nothing(),
+        hands: Pedals(),
+        step: move,
+        place: |mover| mover.near.at,
+        kind: |mover| mover.near.what,
+        name: "movers",
+    )
+}
+
+-- Into the seat.
+fn sit(who: Mover, car: Mover) {
+    who.near.what = .Rider(car.id)
+    who.near.at = CFrame(0, 1.5, 0)
+}
+```
+
+A vehicle is drawn some tenths of a second later than people are, so the server knows two moments of each screen, `at.view` and `at.present`. `at.seen` and `at.place` take the one of the thing they are asked for, and a rider's place is their seat in the car as that screen drew it.
+
+**People nearer to now.** `Rules(nearer: 6)` draws them so many steps later than what was told of them, and guesses the rest. Shots are judged less far back, and somebody who turns is drawn wrong until the word of it comes:
+
+| `nearer` | Behind the server, at 100 ms, 20 ms of jitter and 2% lost | Off a strafing player's true way: half of the time, and 95 of 100 |
+|---|---|---|
+| 0 | 171 ms | 0.00 and 0.02 studs |
+| 3 | 121 ms | 0.04 and 0.6 studs |
+| 6 | 71 ms | 0.6 and 2 studs |
 
 What happens then, with nothing to write:
 
 | When | Then |
 |---|---|
 | It comes near | It is there from the moment it was first told of, already moving |
-| It goes away or is removed | It goes once the screen shows that moment |
+| It goes away or is removed | It goes once the screen shows that moment, a vehicle at once. A rider comes and goes with what carries it |
 | It is put somewhere else | It is there in the next frame, and never between. A step of over 2 studs, unlike the one before and after, is one |
 | A message is late or lost | It goes on at its speed, and eases over in a tenth of a second when it was wrong |
-| Nothing comes for longer | After 0.1 s it slows and stands. More than 12 studs wrong afterwards, it is put right at once |
+| Nothing comes for longer | After 0.1 s it slows and stands, a vehicle after 0.35 s. More than 12 studs wrong afterwards, it is put right at once; a fast vehicle, more than a quarter of a second's way |
+| Somebody gets in or out | They ease over from where they were drawn |
 | It dies, shoots, or stops | The state, the event and the place come in one frame |
 
 Give `host` its third function, below: what moves is told 30 times a second, and a lost message holds nothing up.
@@ -386,7 +453,7 @@ Say in `rules.close` when a guess was near enough, `|mine, told| -> bool`, or ea
 
 ## Rules
 
-`near`, `own`, `kept`, `hands` are what each thing starts with; `Nothing()` where there is none. `step` is the step. `place` gives where a thing stands on this side now, and `kind` what it is ([Drawing](#drawing)). `reach` is how many studs away a thing is told, 0 for everywhere, which is what it is when a game doesn't say. `name` tells two hosts of one game apart: two that run need two names. `careful` is on in Studio and in `rivet test`, and off in a game.
+`near`, `own`, `kept`, `hands` are what each thing starts with; `Nothing()` where there is none. `step` is the step. `place` gives where a thing stands on this side now, `kind` what it is, and `nearer` how much later people are drawn than they are known ([Drawing](#drawing)). `reach` is how many studs away a thing is told, 0 for everywhere, which is what it is when a game doesn't say. `name` tells two hosts of one game apart: two that run need two names. `careful` is on in Studio and in `rivet test`, and off in a game.
 
 The functions `show` and `screen_of`'s last need the game's own types, so each game writes them as above.
 
@@ -396,7 +463,7 @@ The functions `show` and `screen_of`'s last need the game's own types, so each g
 
 ## Limits
 
-- Each player has one screen for each host, and a step runs only for their own things. A pet that a player leads is theirs too: `arena.add(player)` twice.
+- Each player has one screen for each host, and a step runs only for their own things, and for others' vehicles. A pet that a player leads is theirs too: `arena.add(player)` twice.
 - A thing remembers 1 second for `seen`. Someone further behind than that is judged by what they saw 1 second ago. The player's own machine says how far behind it is, and may not say less than before: a cheat can play as somebody a second behind, no more.
 - An error in one thing's step doesn't stop the others'. That thing stands still until its step runs through again.
 - When the server or a player's machine stands still for half a second or more, that player's hands count again within about a second.
