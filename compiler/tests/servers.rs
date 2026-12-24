@@ -261,3 +261,24 @@ fn results_that_are_in_outlive_roblox_s_limit() {
     );
     assert!(!text.contains("disagree"), "{text}");
 }
+
+#[test]
+fn a_test_that_needs_a_new_server_s_data_stores_runs_again_last() {
+    let (passed, text, started, stopped) = run(
+        "again",
+        vec![
+            vec![Say::Gives(
+                "done in 1 s",
+                &[HEAD, ONE, "2 0.1\n\n--rivet-again--", THREE],
+            )],
+            vec![Say::Gives("done in 1 s", &[HEAD, TWO])],
+        ],
+        "5",
+    );
+    assert!(passed, "{text}");
+    assert!(
+        text.contains("one test runs again on a new server"),
+        "{text}"
+    );
+    assert_eq!((started, stopped), (2, 2), "{text}");
+}

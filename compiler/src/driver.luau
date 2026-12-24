@@ -273,8 +273,8 @@ end
 
 -- A server may ask its data stores only so often: on Roblox 0.751, 580
 -- gets in its first seconds, and after them 180, which come back 3 a second.
--- A test begins once they are back. One that still asks for more than a
--- server past its first seconds has runs again, first on a new server.
+-- A test begins once they are back, or after 10 seconds. One that then asks
+-- for more than there is runs again at the end, first on a new server.
 local DataStoreService = game:GetService("DataStoreService")
 local full = nil :: { [EnumItem]: number }?
 local function budgets(): { [EnumItem]: number }
@@ -287,7 +287,7 @@ local function budgets(): { [EnumItem]: number }
 	end
 	return out
 end
-local function budgets_back(): boolean
+local function await_budgets()
 	local began_to_wait = os.clock()
 	while os.clock() - began_to_wait < 10 do
 		local before = budgets()
@@ -296,7 +296,7 @@ local function budgets_back(): boolean
 			enough = enough and before[t] >= n
 		end
 		if enough then
-			return true
+			return
 		end
 		task.wait(1)
 		local steady = full == nil
@@ -305,10 +305,9 @@ local function budgets_back(): boolean
 		end
 		if steady then
 			full = before
-			return true
+			return
 		end
 	end
-	return false
 end
 local function asked_too_much(): boolean
 	for _, line in said do
@@ -363,8 +362,8 @@ for i, pick in PICKS do
 	task.wait()
 	s:Destroy()
 	if i > 1 and asked_too_much() then
-		over.Value = "unclean one test needs all that a new server may ask its data stores"
-		return
+		table.clear(said)
+		result = "--rivet-again--"
 	end
 	finish(pick, result)
 	local put, wrong = pcall(clean)
@@ -372,8 +371,8 @@ for i, pick in PICKS do
 		wrong = "the world could not be put back: " .. tostring(wrong)
 	end
 	task.wait()
-	if wrong == nil and i < #PICKS and not budgets_back() then
-		wrong = "the last test used up what a server may ask its data stores"
+	if wrong == nil and i < #PICKS then
+		await_budgets()
 	end
 	table.clear(said)
 	table.clear(errors)

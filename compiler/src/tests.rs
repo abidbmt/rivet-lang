@@ -1368,6 +1368,16 @@ impl<'a> Together<'a> {
                 let (n, lasted) = n.split_once(' ').unwrap_or((n, ""));
                 match n.parse::<usize>() {
                     Ok(0) => self.head(text),
+                    // It needs a new server's data stores: last, so that the
+                    // others need no server but this one.
+                    Ok(n) if text.trim() == "--rivet-again--" => {
+                        self.left.retain(|&i| i != n - 1);
+                        self.left.push(n - 1);
+                        eprintln!(
+                            "one test runs again on a new server: it asks the data stores for \
+                             more than one that ran others may"
+                        );
+                    }
                     Ok(n) => {
                         self.left.retain(|&i| i != n - 1);
                         self.said.insert(n - 1, text.to_string());

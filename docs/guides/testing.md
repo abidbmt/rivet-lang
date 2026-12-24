@@ -151,7 +151,7 @@ A stop in any of those threads fails the test, naming the thread. A wait that no
 
 ## Tests that reach Roblox
 
-A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's save, runs on a Roblox server instead, each on a fresh one, with the whole program run there first as the game does.
+A test that reaches anything only Roblox has, such as `workspace`, a new Instance, a property, a remote, an `on` handler or a player's save, runs on a Roblox server instead, in the world as the place holds it, with the whole program run there first as the game does.
 
 `rivet test` runs those on Rivet's stand-in server: a Roblox server written in Luau, off Roblox. Its clock jumps as a test's does, its events are deferred as Roblox's are, and its random numbers start the same each run. It gives Roblox's answer or none: a test that reaches what it can't give as Roblox would, such as a property read before the game sets it, is listed as `skip`, with the line, and runs only on real Roblox. A test's world holds what the game keeps of its place in `place/`, as the place it builds does, so a test can read the map built in Studio. Its tags and attributes come too, so a `tag struct` hears what was tagged in Studio. A value the stand-in has no way to make, such as a `PhysicalProperties`, is kept as read: a test that reads it is `skip`, and runs on Roblox.
 
@@ -163,7 +163,24 @@ A test that needs physics is listed as `skip` both ways, as [below](#tests-that-
 12 tests: 12 passed, 0 failed, 7 on Roblox 0.751.0.7511587
 ```
 
-The first test's server also asks Roblox about every asset id the game names, and one more line says whether each is there and of its field's kind ([animations and sounds](assets.md#each-id-checked-on-roblox)).
+A game's tests share one real server and run one after another, so a game takes one run, however many tests it has. After each test its scripts stop and the world is put back: parts, tags, attributes, terrain and the services' settings. Rivet starts another server by itself where it has to, and says why:
+
+- **A test left what can't be put back.** The tests after it go on a new server.
+- **A test asks the data stores for more** than a server past its first seconds may. It runs again at the end, first on a new server.
+- **The server died in a test,** as one does that runs out of memory. That test fails by its name, and the others go on.
+
+The tests take real seconds there: one that waits half a minute takes half a minute. With `--verbose`, the report starts with how long each took. A place holds five test servers at once, shared by everyone who tests on it, so a run may wait for its turn. It says so, and for how long at most:
+
+```text
+waiting for Roblox's limit: 33 s so far, 15 minutes at most (This place already has 5 active game servers (limit 5). Delete a game server or wait for one to shut down.)
+4 of 22 tests on Roblox are in, after 57 s
+```
+
+`$RIVET_PATIENCE` sets how many seconds it waits. When that is over, the results that are in stay, and each test that had no turn is `skip`, `not run`, which fails the run.
+
+To check that no test needs another one, run them in another order: `RIVET_ORDER=7` shuffles them, each number its own way, and `RIVET_ORDER=alone` gives each a server of its own.
+
+The server is also asked about every asset id the game names, and one more line says whether each is there and of its field's kind ([animations and sounds](assets.md#each-id-checked-on-roblox)).
 
 With `--verbose`, the place's switches follow, one a line: how the place sets each change Roblox is rolling out, as the server read it.
 
@@ -364,7 +381,7 @@ The players' sides are counted on their own, after it: `on the players' sides, c
 
 ## Tests that need physics
 
-A test that needs physics is listed as `skip` both ways, with `rivet test` and with `--roblox`, since neither the stand-in nor the server a `--roblox` test runs on, a Luau execution task, runs physics. Only a playtest in Studio or a live server does. Physics is a touch (`Touched`, `TouchEnded`), where a loose part is, a Humanoid's deaths and states (`Died`, `StateChanged`, `Running`, `MoveToFinished` and the rest), an Explosion's `Hit`, an animation track's `Ended`, `DidLoop` and `KeyframeReached`, and RunService's `Stepped`, `PreSimulation` and `PostSimulation`:
+A test that needs physics is listed as `skip` both ways, with `rivet test` and with `--roblox`, since the stand-in runs no physics and Rivet doesn't yet run such a test on the real server. Only a playtest in Studio or a live server does. Physics is a touch (`Touched`, `TouchEnded`), where a loose part is, a Humanoid's deaths and states (`Died`, `StateChanged`, `Running`, `MoveToFinished` and the rest), an Explosion's `Hit`, an animation track's `Ended`, `DidLoop` and `KeyframeReached`, and RunService's `Stepped`, `PreSimulation` and `PostSimulation`:
 
 ```rivet,new
 test("a ball falls onto the floor") {
