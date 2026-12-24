@@ -13585,11 +13585,21 @@ impl<'a> Checker<'a> {
                     let case = def.cases.iter().find(|c| c.name == n);
                     case.is_some_and(|c| c.fields.is_empty())
                 };
+                let known = |n: &str| {
+                    let cases = &self.p.enums[*e as usize].cases;
+                    cases.iter().any(|c| c.name == n)
+                };
                 let name = match &pat.kind {
                     PatKind::Name(n) => Some(n.clone()),
                     PatKind::Case { path, args: None } => path.last().map(|n| n.text.clone()),
-                    PatKind::Case { path, .. } => {
-                        path.last().map(|n| n.text.clone()).filter(|n| empty(n))
+                    PatKind::Case {
+                        path,
+                        args: Some(args),
+                    } => {
+                        let blank = |&a: &tree::PatId| matches!(&self.tree.pat(a).kind, PatKind::Name(n) if n == "_");
+                        path.last()
+                            .map(|n| n.text.clone())
+                            .filter(|n| empty(n) || known(n) && args.iter().all(blank))
                     }
                     _ => None,
                 };

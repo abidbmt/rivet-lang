@@ -22,6 +22,7 @@ use crate::syntax::tree::{
 use crate::typed::*;
 use crate::types::Ty;
 
+mod cases;
 mod older;
 mod silent;
 mod slips;
@@ -79,6 +80,8 @@ pub enum Lint {
     /// An `if` chain comparing one value with a written one in each branch,
     /// which `match` says.
     IfChain,
+    /// A `match` that asks for one case alone, which `is` and `if let` do.
+    OneCase,
     /// `x!` where a test just said `x` is there, which `if let` says.
     TestThenForce,
     /// `math.floor(a / b)` of two ints, which `a // b` says.
@@ -203,6 +206,7 @@ impl Lint {
             Lint::Joined => "joined_string",
             Lint::BoolCompare => "bool_compare",
             Lint::IfChain => "if_chain",
+            Lint::OneCase => "one_case",
             Lint::TestThenForce => "test_then_force",
             Lint::WholeDivision => "whole_division",
             Lint::LerpByHand => "lerp_by_hand",
@@ -1880,6 +1884,7 @@ impl<'a> Linter<'a> {
         if tarms.len() != arms.len() {
             return;
         }
+        self.one_case(m, tm);
         let sty = p.types.get(p.expr(*scrutinee).ty).clone();
         let cases = match &sty {
             Ty::OwnEnum(e, _) => Some((
