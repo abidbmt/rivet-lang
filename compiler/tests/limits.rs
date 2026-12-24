@@ -6,7 +6,8 @@
 //!   the same as `luau-compile`.
 //! - The seven shapes of the research, written by hand in Luau: the five
 //!   Luau refuses must be past a limit, the two it takes must not.
-//! - Every case's Luau compiles, so none may be past a limit.
+//!
+//! `cases.rs` holds every case's and game's Luau to the same count.
 //!
 //! Luau comes from $RIVET_LUAU, else from the build `tools/build-luau.sh`
 //! leaves in ~/.cache/rivet-luau.
@@ -237,27 +238,5 @@ fn the_research_shapes_are_past_where_luau_refuses_them() {
         }
     }
     let _ = std::fs::remove_dir_all(&dir);
-    assert!(failures.is_empty(), "\n{}", failures.join("\n"));
-}
-
-/// Every case's Luau, which the case tests compile: never past a limit, and
-/// with the writer's room to spare.
-#[test]
-fn no_case_is_past_a_limit() {
-    let mut failures = Vec::new();
-    let mut seen = 0;
-    for entry in std::fs::read_dir(repo().join("tests/cases")).unwrap() {
-        let path = entry.unwrap().path();
-        if path.extension().is_none_or(|e| e != "luau") {
-            continue;
-        }
-        seen += 1;
-        let text = std::fs::read_to_string(&path).unwrap();
-        let past = check(&text, LUAU).past;
-        if !past.is_empty() {
-            failures.push(format!("{}: {past:?}", path.display()));
-        }
-    }
-    assert!(seen > 50, "the cases' Luau is in tests/cases");
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }

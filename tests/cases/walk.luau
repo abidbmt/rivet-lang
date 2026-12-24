@@ -1,19 +1,4 @@
---!nocheck
---!nolint
---!optimize 2
--- Written by Rivet from walk.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_past_end(list: { any }, i: number, ...): never
-	error(`no place {i} in a list of {#list}`, 2)
-end
-
-local function rivet_tuple(n: number, ...): { any }?
-	if select("#", ...) < n then
-		return nil
-	end
-
-	return { ... }
-end
-
+-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local function Count_next(self: {any})
 	local self_at: number = self.at
 
@@ -79,5 +64,3 @@ while true do
 		break
 	end
 end
-
-return nil
