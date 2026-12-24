@@ -27,7 +27,7 @@ let HIGH = 1.62          -- the eye of a man on foot
 let WIDE = 70            -- degrees from the top of the picture to the bottom
 let NEARLY = 0.03        -- radians beside a vehicle that still point at it
 let GLASSES = [8.0, 4.0]  -- and in the commander's glasses, for each step of their zoom
-pub let ROUND = 0.94     -- how much of the picture's height the sight's round one takes
+pub let ROUND = 0.88     -- how much of the picture's height the sight's round one takes
 let HOLDS = 0.3          -- seconds: the sight's button held for longer is let go to lower it
 let FAR = 1000           -- metres: where the gun and the picture from behind meet when there is nothing in the way
 

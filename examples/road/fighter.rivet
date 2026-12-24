@@ -26,6 +26,7 @@ let FAR_OFF = 0.24
 let SPEED_OFF = 0.35
 let HOLDS = 0.0016
 let LEARNS = 0.5         -- what is left of a mistake after a shot he saw land
+let MOVES_ON = 14        -- metres, when the ground is before the gun
 let SHOWS_EVERY = 8      -- seconds
 let SETTLES = 0.75       -- and how much steadier a bad hand is with each
 let HOLDS_FOR = 0.9      -- seconds on the target before he fires
@@ -80,6 +81,9 @@ pub struct Fighter {
     -- He helps players, who say themselves when to leave a car. When none is in it, he stands still. And when he last showed
     -- them somebody.
     helps: bool = false
+
+    -- A player showed him the place he moves to, so he waits there.
+    sent: bool = false
     stays: bool = false
     shown: int = 0
 }
@@ -105,6 +109,13 @@ fn sees(from: Car, to: Car) -> bool {
     let eye = from.motion.at * ((vehicle.turret?.sight ?? Vector3(0, 2, 0)) - vehicle.chassis.middle)
     let there = middle(to)
     meets(ground, eye, there + Vector3(0, 0.3, 0), fine: 4) == nil or meets(ground, eye, there + Vector3(0, 1, 0), fine: 4) == nil
+}
+
+-- Whether the gun, lower than the eye, has the ground before it.
+fn behind_ground(car: Car, other: Car) -> bool {
+    let vehicle = car.model.table()
+    let gun = car.motion.at * ((vehicle.turret?.gun ?? Vector3(0, 1.8, 0)) - vehicle.chassis.middle)
+    meets(ground, gun, middle(other) + Vector3(0, 0.2, 0), fine: 2) != nil
 }
 
 fn enemies(side: Side) -> [Car] {
@@ -177,6 +188,7 @@ pub fn order(fighter: Fighter, at: Vector3, tick: int) {
         fighter.waits = tick + STANDS * RATE
     } else {
         fighter.plan = .Moves
+        fighter.sent = true
         fighter.moves_to = math.clamp(at.X, -690, 690)
         fighter.waits = tick + 120 * RATE
     }
@@ -256,7 +268,8 @@ fn lay(fighter: Fighter, car: Car, gunner: Mover, man: Man, turret: Turret, tick
     let (yaw, pitch) = angles(way)
 
     -- His hand is thrown about while the car rolls.
-    let shakes = 0.0008 + car.motion.speed.Magnitude * 0.0012
+    let steady = turret.steadied * if car.able.aim == 1 { 0.9 } else { 0 }
+    let shakes = 0.0008 + car.motion.speed.Magnitude * 0.0012 * (1 - steady)
     let t = tick / RATE + fighter.number * 5
     hands.turn = yaw + shakes * math.sin(t * 2.3)
     hands.lift = pitch + shakes * math.sin(t * 3.1 + 1)
@@ -276,6 +289,16 @@ fn lay(fighter: Fighter, car: Car, gunner: Mover, man: Man, turret: Turret, tick
         fighter.lands = tick + math.ceil((takes + 0.5) * RATE)
         hold(fighter)
     }
+}
+
+-- For a player's gunner the driver sees to it that the gun can reach whom he fights: that one, while it can't.
+fn in_the_way(fighter: Fighter, car: Car, tick: int) -> (Mover, Car)? {
+    if not fighter.helps or tick % LOOKS_EVERY != 0 or not fighter.seen {
+        return nil
+    }
+
+    let (mover, other) = numbered(fighter.target) ?? return nil
+    if behind_ground(car, other) { (mover, other) } else { nil }
 }
 
 fn steer(fighter: Fighter, car: Car, hands: Hands, tick: int) {
@@ -308,6 +331,11 @@ fn steer(fighter: Fighter, car: Car, hands: Hands, tick: int) {
 
             if fighter.sure == 0 {
                 fighter.plan = .Drives
+            } else if let (_, other) = in_the_way(fighter, car, tick) {
+                -- A little farther on the gun sees over it.
+                fighter.plan = .Moves
+                fighter.moves_to = x + math.sign(other.motion.at.Position.X - x) * MOVES_ON
+                fighter.waits = tick + 8 * RATE
             } else if fighter.shots >= 4 or tick > fighter.waits {
                 fighter.plan = .Moves
                 let way = if luck.NextNumber() < 0.5 { -1 } else { 1 }
@@ -319,7 +347,8 @@ fn steer(fighter: Fighter, car: Car, hands: Hands, tick: int) {
             drive_to(driver, car, hands, fighter.moves_to, fastest: 9, backs: math.abs(fighter.moves_to - x) < 60)
 
             if math.abs(fighter.moves_to - x) < 5 or tick > fighter.waits {
-                fighter.plan = if fighter.sure == 1 { .Fights } else { .Watches }
+                fighter.plan = if fighter.sure == 1 { .Fights } else if fighter.helps and not fighter.sent { .Drives } else { .Watches }
+                fighter.sent = false
                 fighter.shots = 0
                 fighter.waits = tick + luck.NextInteger(18, 30) * RATE
             }
