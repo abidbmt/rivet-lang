@@ -269,13 +269,14 @@ end
 
 -- A server may ask its data stores only so often: on Roblox 0.751, 580
 -- gets in its first seconds, and after them 180, which come back 3 a second.
--- A test begins once they are back, or after 10 seconds. One that then asks
--- for more than there is runs again at the end, first on a new server.
+-- A test begins once they are back, which takes a minute after one that used
+-- them up. One that then asks for more than there is runs again at the end,
+-- first on a new server.
 local DataStoreService = game:GetService("DataStoreService")
 local full = nil :: { [EnumItem]: number }?
 local function budgets(): { [EnumItem]: number }
 	local out = {}
-	for _, t in Enum.DataStoreRequestType:GetEnumItems() do
+	for _, t in { Enum.DataStoreRequestType.GetAsync, Enum.DataStoreRequestType.UpdateAsync } do
 		local ok, n = pcall(DataStoreService.GetRequestBudgetForRequestType, DataStoreService, t)
 		if ok then
 			out[t] = n
@@ -285,7 +286,7 @@ local function budgets(): { [EnumItem]: number }
 end
 local function await_budgets()
 	local began_to_wait = os.clock()
-	while os.clock() - began_to_wait < 10 do
+	while os.clock() - began_to_wait < 90 do
 		local before = budgets()
 		local enough = full ~= nil
 		for t, n in full or {} do
@@ -304,6 +305,8 @@ local function await_budgets()
 			return
 		end
 	end
+	-- They don't come back as far as they were: that is no longer waited for.
+	full = budgets()
 end
 local function asked_too_much(): boolean
 	for _, line in said do
