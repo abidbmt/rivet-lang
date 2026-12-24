@@ -38,6 +38,13 @@ fn saved() -> &'static Saved {
     })
 }
 
+/// Whether some class saves a property of this name as an asset's link.
+pub fn is_link(name: &str) -> bool {
+    saved()
+        .values()
+        .any(|props| props.get(name).is_some_and(|(_, t)| *t == "ContentId"))
+}
+
 /// Properties a place file saves that the API dump doesn't list as saved,
 /// or lists by another name: the name and type the file holds. From the
 /// owner's test place as Studio saved it (version 17, read 2026-12-15),
