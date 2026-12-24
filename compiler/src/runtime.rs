@@ -4129,7 +4129,7 @@ end
 local rivet_held = {}
 local rivet_states = {}
 -- Where a test's press of an `Aim` aims: a point, or a part, at its position.
-local function rivet_play_aim(v)
+local function rivet_play_aim(v): (any, any)
 	if typeof(v) == "Instance" then
 		return v.Position, v
 	end
@@ -4164,12 +4164,18 @@ function rivet_play.input(p, verb, moves, value)
 	end
 	for _, m in moves do
 		local heard, i, part = m[1], m[2], m[3]
-		local key = tostring(heard) .. "/" .. i
+		-- An action the player's own client alone reads comes as its name
+		-- and its kind.
+		local own = type(heard) == "string"
+		local key = if own then heard else tostring(heard) .. "/" .. i
 		rivet_held[p] = rivet_held[p] or {}
 		rivet_states[p] = rivet_states[p] or {}
 		local held = rivet_held[p][key] or {}
 		rivet_held[p][key] = held
-		local kind, hears, remote = heard.actions[i][2], heard.actions[i][3], heard.actions[i][4]
+		local kind, hears, remote = i, nil, nil
+		if not own then
+			kind, hears, remote = heard.actions[i][2], heard.actions[i][3], heard.actions[i][4]
+		end
 		local function state()
 			if kind == "Bool" or kind == "Aim" then
 				for k, v in held do
@@ -4205,7 +4211,10 @@ function rivet_play.input(p, verb, moves, value)
 			end
 			rivet_states[p][key] = now
 			if rivet_sides ~= nil then
-				rivet_sides.input(p, remote.Name, now)
+				rivet_sides.input(p, if own then heard else string.sub(remote.Name, 7), now, (rivet_play_aim(value)))
+			end
+			if own then
+				return
 			end
 			if kind == "Bool" or kind == "Aim" then
 				rivet_play_poses(p, heard)

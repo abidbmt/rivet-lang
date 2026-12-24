@@ -15773,9 +15773,6 @@ impl<'a> Checker<'a> {
         };
         let mut moves: Vec<(StructId, u32, &'static str)> = Vec::new();
         for def in &self.p.inputs {
-            if self.p.structs[def.sid as usize].input != Some(Side::Server) {
-                continue;
-            }
             for (i, a) in def.actions.iter().enumerate() {
                 if touch {
                     if a.touch.as_deref() == Some(what.as_str()) {
@@ -15794,13 +15791,13 @@ impl<'a> Checker<'a> {
         }
         if moves.is_empty() {
             let msg = if touch {
-                format!("no action the server hears has a touch button `\"{what}\"`")
+                format!("no action has a touch button `\"{what}\"`")
             } else {
-                format!("no action the server hears is bound to `.{what}`")
+                format!("no action is bound to `.{what}`")
             };
             self.diags.push(
                 Diagnostic::new(key.span, msg)
-                    .help("a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run"),
+                    .help("a test presses what the game's `input struct`s name in `@keys(...)`"),
             );
             return self.err_expr(span);
         }
@@ -18970,14 +18967,28 @@ impl<'a> Checker<'a> {
         let p = &self.p;
         let mut hears: HashMap<(StructId, u32), Hears> = HashMap::new();
         let mut in_tests: Vec<TExprId> = Vec::new();
+        // What the game reads of each action, on whichever side.
+        let mut read: HashSet<(StructId, u32)> = HashSet::new();
+        let mut handed: HashSet<StructId> = HashSet::new();
         for s in &p.body.stmts {
             let test = matches!(s, TStmt::Fn { f, .. } if p.fns[*f as usize].test.is_some());
             p.each_expr_in_stmt(s, &mut |e| {
                 let (sid, i, which) = match p.expr(e).kind {
                     TExprKind::InputSignal(sid, i, which) => (sid, i, which),
                     TExprKind::InputOf(sid, i, _) => (sid, i, 3),
+                    TExprKind::InputState(sid, i) | TExprKind::InputAction(sid, i) => {
+                        read.insert((sid, i));
+                        return;
+                    }
+                    TExprKind::InputContext(sid) => {
+                        handed.insert(sid);
+                        return;
+                    }
                     _ => return,
                 };
+                if !test {
+                    read.insert((sid, i));
+                }
                 if test {
                     in_tests.push(e);
                 } else {
@@ -19053,25 +19064,31 @@ impl<'a> Checker<'a> {
         }
         for (k, span, what, touch) in std::mem::take(&mut self.plays) {
             let moves = std::mem::take(&mut self.p.input_plays[k as usize]);
-            let (heard, unheard): (Vec<_>, Vec<_>) = moves
-                .into_iter()
-                .partition(|&(sid, i, _)| hears_of(&self.p, sid, i) != Hears::Nothing);
+            // A head or hand is the server's to hear. A key moves what each
+            // client reads for itself too.
+            let pose = moves
+                .iter()
+                .any(|&(sid, i, _)| self.p.input(sid).actions[i as usize].kind == ActionKind::Pose);
+            let (heard, unheard): (Vec<_>, Vec<_>) = moves.into_iter().partition(|&(sid, i, _)| {
+                self.p.input(sid).actions[i as usize].hears != Hears::Nothing
+                    || !pose && (read.contains(&(sid, i)) || handed.contains(&sid))
+            });
             if heard.is_empty()
                 && let Some(&(sid, i, _)) = unheard.first()
             {
                 let def = &self.p.structs[sid as usize];
                 let action = &def.fields[i as usize].0;
-                let msg = if touch {
-                    format!("no action the server hears has a touch button `\"{what}\"`")
+                let msg = if pose {
+                    format!("no input struct the server hears tracks `.{what}`")
+                } else if touch {
+                    format!("no action the game reads has a touch button `\"{what}\"`")
                 } else {
-                    format!("no action the server hears is bound to `.{what}`")
+                    format!("no action the game reads is bound to `.{what}`")
                 };
-                self.diags.push(
-                    Diagnostic::new(span, msg).help(format!(
-                        "it moves `{}.{action}`, which the game never listens to, so no client sends it",
-                        def.name
-                    )),
-                );
+                self.diags.push(Diagnostic::new(span, msg).help(format!(
+                    "it moves `{}.{action}`, which the game never reads",
+                    def.name
+                )));
             }
             self.p.input_plays[k as usize] = heard;
         }

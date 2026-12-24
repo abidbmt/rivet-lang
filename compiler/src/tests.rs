@@ -481,6 +481,29 @@ pub struct Outcome {
     pub physics: bool,
 }
 
+/// Each test that presses what only a player's own client hears, by name,
+/// and the first such action: `Keys.reload`. It runs on the stand-in alone,
+/// where that client's program runs: a Luau execution task has no client.
+pub fn on_clients(p: &Program) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    for def in &p.fns {
+        let Some(name) = &def.test else { continue };
+        p.each_expr_in_block(&def.body, &mut |e| {
+            let TExprKind::Play(Play::Input(_, k), _) = p.expr(e).kind else {
+                return;
+            };
+            for &(sid, i, _) in &p.input_plays[k as usize] {
+                let a = &p.input(sid).actions[i as usize];
+                if a.hears == Hears::Nothing {
+                    out.entry(name.clone())
+                        .or_insert_with(|| format!("{}.{}", p.structs[sid as usize].name, a.name));
+                }
+            }
+        });
+    }
+    out
+}
+
 /// Every test of the program in the order written, with the outcomes of
 /// those that ran: a test on Roblox that did not run says why it runs there.
 pub fn merge(

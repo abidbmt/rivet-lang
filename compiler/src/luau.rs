@@ -11498,16 +11498,23 @@ impl Writer<'_> {
                         args.first().cloned().unwrap_or_else(|| "0".into())
                     ),
                     // Each action the key is bound to gets what that
-                    // player's client would send for it.
+                    // player's client would send for it. One the server
+                    // hears nothing of goes to that client by its name.
                     Play::Input(verb, k) => {
                         let moves: Vec<String> = self.p.input_plays[*k as usize]
                             .iter()
                             .map(|&(sid, i, part)| {
-                                format!(
-                                    "{{input_{}, {}, \"{part}\"}}",
-                                    self.p.structs[sid as usize].name,
-                                    i + 1
-                                )
+                                let name = &self.p.structs[sid as usize].name;
+                                let a = self.action_def(sid, i);
+                                if a.hears == Hears::Nothing {
+                                    format!(
+                                        "{{\"{name}.{}\", \"{}\", \"{part}\"}}",
+                                        a.name,
+                                        a.kind.name()
+                                    )
+                                } else {
+                                    format!("{{input_{name}, {}, \"{part}\"}}", i + 1)
+                                }
                             })
                             .collect();
                         let verb = match verb {

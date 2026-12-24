@@ -662,9 +662,14 @@ return function(S, options)
 	local SCREEN, BAR = Vector2.new(1280, 720), 58
 
 	-- From half a stud ahead of the camera, as Roblox's (asked of 0.751,
-	-- 2026-12-24).
+	-- 2026-12-24). While a test presses an `Aim`, the ray goes to where the
+	-- test said, and ends there after the 1,000 studs an `Aim` looks along.
 	local function camera_ray(camera, x: number, y: number, depth: number?)
 		local at, size = camera.CFrame, camera.ViewportSize
+		local aimed = rec[camera].side.aimed
+		if aimed ~= nil then
+			return Ray.new(at.Position, (aimed - at.Position) / 1000)
+		end
 		local high = math.tan(math.rad(camera.FieldOfView) / 2)
 		local through = at:VectorToWorldSpace(vector.create(
 			(x / size.X * 2 - 1) * high * size.X / size.Y,
@@ -704,9 +709,16 @@ return function(S, options)
 			return
 		end
 		rec[i].state = value
-		fire(i, "StateChanged", value)
+		-- At once: Roblox's own input comes before a frame's handlers.
+		local function tell(name: string, ...)
+			local s = rec[i].signals[name]
+			if s ~= nil then
+				s.now(...)
+			end
+		end
+		tell("StateChanged", value)
 		if type(value) == "boolean" then
-			fire(i, if value then "Pressed" else "Released")
+			tell(if value then "Pressed" else "Released")
 		end
 	end
 
@@ -824,7 +836,7 @@ return function(S, options)
 				return
 			end
 			side.sent += 1
-			local item = { r = r, values = carry_all(...) }
+			local item = { r = r, own = side.pressed, values = carry_all(...) }
 			if not send(if reliable then side.up else side.up_quick, item) then
 				side.lost += 1
 			end
@@ -1172,11 +1184,12 @@ return function(S, options)
 		return false
 	end
 
-	-- Waits until the server has heard all a test sent for a player, so the
-	-- test's next line finds it done, as with no delay.
+	-- Waits until the server has heard all a test sent for a player, and all
+	-- that player's program sent at once for a key it pressed, so the test's
+	-- next line finds it done.
 	function sides_api.heard(p)
 		local side = side_of[p]
-		if perfect or side == nil or not coroutine.isyieldable() then
+		if side == nil or not coroutine.isyieldable() then
 			return
 		end
 		while not side.gone and on_way(side, "own") do
@@ -1184,10 +1197,11 @@ return function(S, options)
 		end
 	end
 
-	-- A key a test presses, for the player's own `input struct` too.
-	function sides_api.input(p, remote: string, value)
+	-- A key a test presses, for the player's own program: what it does to
+	-- an action, `Keys.reload`, and where a press of an `Aim` aims.
+	function sides_api.input(p, named: string, value, aimed: vector?)
 		local side = side_of[p]
-		local struct, name = string.match(remote, "^input (.-)%.(.+)$")
+		local struct, name = string.match(named, "^(.-)%.(.+)$")
 		if side == nil or not side.started or stopped(side) or struct == nil then
 			return
 		end
@@ -1195,7 +1209,9 @@ return function(S, options)
 			local context = methods.FindFirstChild(side.services.ReplicatedStorage, struct)
 			local action = context and methods.FindFirstChild(context, name)
 			if action ~= nil and rec[action].class.name == "InputAction" and rec[context].props.Enabled ~= false then
+				side.pressed, side.aimed = true, aimed
 				act(action, value)
+				side.pressed, side.aimed = nil, nil
 			end
 		end)
 	end
