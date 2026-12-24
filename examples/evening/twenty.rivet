@@ -12,8 +12,8 @@ use ways.{Ways}
 
 let SQUAD = 1
 
--- Where the truck lets them off: behind a hedge, 180 metres before the farm.
-pub let DROP = the_road.along(Vector3(-300, 0, -29) * METRE)
+-- Where the truck lets them off: behind a hedge, 150 metres before the farm.
+pub let DROP = the_road.along(Vector3(-280, 0, -14) * METRE)
 
 -- So near, those who come back are seen by everybody.
 let NEAR = 160 * METRE

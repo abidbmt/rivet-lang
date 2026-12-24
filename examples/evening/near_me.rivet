@@ -1,11 +1,12 @@
 use arena.{screen}
 use bags.{room_for}
+use death.{shot}
 use evening.{Mine, fill_bags, lend_hand, shoulder}
 use keys.{Keys, bags_key, hand_key, reading, shoulder_key}
 use numbers.{METRE, numbers}
 use rivet.window.{fit, room}
 use soldier.{Soldier}
-use told.{middle, width}
+use told.{large, middle, width}
 use truck_seen.{truck_now, truck_stands}
 use twenty.{now}
 use valley.{Place, my_field, road}
@@ -68,6 +69,7 @@ pub client fn look_near() {
 
     state = match mine.state {
         Wounded => "You are wounded, and limp.{time_left(mine.left)} {if mine.helped { "A medic comes to you: stay where you are." } else { "Go to a white helmet with a red band, or back to the camp." }}"
+        Dying if now.alone => "You can't get up. {shot} {if mine.helped { "Somebody is on the way to you." } else { "" }}"
         Dying => "You can't get up.{time_left(mine.left)} {if mine.helped { "Somebody is on the way to you." } else { "Nobody can come yet." }}"
         _ => if mine.fills { "You fill your pouches." } else { "" }
     }
@@ -81,6 +83,10 @@ pub client fn look_near() {
             return
         }
         Up if me.near.body.climb == nil => {}
+        Down(_) => {
+            hint = if now.alone { "{hand_key()}  go on as another of the squad" } else { "" }
+            return
+        }
         _ => return
     }
 
@@ -113,7 +119,8 @@ pub client fn look_near() {
     if not now.alone and at_truck(me, -2, -2, 1.9) {
         hint = "{hand_key()}  drive"
     } else if at_tail(me) {
-        hint = "{hand_key()}  {truck_goes()}"
+        -- It takes nobody to the camp who has no reason to go there.
+        hint = if in_camp() or mine.state == .Wounded or not now.alone { "{hand_key()}  {truck_goes()}" } else { "" }
     } else if (me.near.body.crouch > 0.5 or now.alone and now.part == .Quiet) and room_for(my_field, my_road, me.near.body.at, me.near.body.yaw) != nil {
         hint = "{bags_key()}  lay sandbags here"
     }
@@ -148,8 +155,8 @@ client fn near_me() -> ScreenGui {
                 told_near(hint, 0, 16)
             }
         } else {
-            told_near(state, 0.31, 24)
-            told_near(hint, 0.64, 24)
+            told_near(state, 0.35, large(20))
+            told_near(hint, 0.45, large(20))
         }
     }
 }
