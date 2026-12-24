@@ -1,47 +1,178 @@
+use rivet.motor.{Held, Motor}
 use rivet.sound.{Gunshot, Recording}
+use ground.{Cover}
 
--- The engine, which goes round, and all the others in one file. The recordings are of rifles: slower is deeper. How `near`
--- one is at its loudest, and how far it `carries`, is in metres.
+-- Everything the road sounds of, in one file. What an engine goes round on is held at one speed and one loudness, and what
+-- plays once has several takes. How `near` one is at its loudest, and how far it `carries`, is in metres.
 
 asset struct Recorded {
-    @id(89584015883763)
+    @id(112528775526454)
     sheet: Sound
-
-    @file("sounds/engine.ogg", looped: true)
-    engine: Sound
 }
 
-pub client let LOADED = Recording(
-    file: Recorded.sheet,
-    takes: [(1.1957, 1.4730)],
-    loud: 0.7,
-    speed: 0.8,
-    near: 4,
-    carries: 15,
+-- The engine, a petrol six in an armoured car of 1943, recorded on the road and out of gear. Beside it, and in the hull.
+
+client fn goes(take: (number, number), turns: number, loud: number = 1) -> Held {
+    Held(recording: Recording(file: Recorded.sheet, takes: [take], loud: loud, near: 6, carries: 600), turns: turns)
+}
+
+client fn goes_inside(take: (number, number), turns: number, loud: number = 1) -> Held {
+    Held(recording: Recording(file: Recorded.sheet, takes: [take], loud: loud, near: 6, carries: 60, aboard: true), turns: turns)
+}
+
+pub client let ENGINE = Motor(
+    pulls: [goes((0.35, 6.1158), 940), goes((12.3816, 18.0224), 1400), goes((24.1632, 30.9288), 1960), goes((38.1945, 44.3557), 2420)],
+    coasts: [
+        goes((51.0169, 52.998), 940, loud: 0.6),
+        goes((55.479, 58.9785), 1480, loud: 0.55),
+        goes((62.9779, 66.2736), 1960, loud: 0.5),
+        goes((70.0692, 73.6735), 2420, loud: 0.5),
+    ],
+    misses: goes((77.7777, 83.4185), 1400),
+    knocks: goes((83.6685, 89.3093), 1400),
 )
 
-client let GUNS = [(20.0993, 20.4366), (20.6366, 20.9699), (21.1699, 21.5106), (21.7106, 22.0555)]
-client let STEELS = [(23.3436, 25.0945), (25.2945, 26.9141), (27.1141, 28.9963)]
+pub client let ENGINE_INSIDE = Motor(
+    pulls: [
+        goes_inside((6.3658, 12.1316), 940),
+        goes_inside((18.2724, 23.9132), 1400),
+        goes_inside((31.1788, 37.9445), 1960),
+        goes_inside((44.6057, 50.7669), 2420),
+    ],
+    coasts: [
+        goes_inside((53.248, 55.229), 940, loud: 0.6),
+        goes_inside((59.2285, 62.7279), 1480, loud: 0.55),
+        goes_inside((66.5236, 69.8192), 1960, loud: 0.5),
+        goes_inside((73.9235, 77.5277), 2420, loud: 0.5),
+    ],
+    knocks: goes_inside((83.6685, 89.3093), 1400),
+)
+
+pub client let STARTS = Recording(file: Recorded.sheet, takes: [(184.3593, 187.5593)], near: 5, carries: 200, says: .Some)
+pub client let DIES = Recording(file: Recorded.sheet, takes: [(190.1593, 192.2593)], near: 5, carries: 200, says: .Some)
+pub client let CHANGES = Recording(file: Recorded.sheet, takes: [(294.4141, 294.9141), (295.0141, 295.5141), (295.6141, 296.1141)], loud: 0.5, near: 4, carries: 25, aboard: true)
+
+-- What the wheels roll on, and what the car itself does about it.
+
+pub struct Ground {
+    cover: Cover
+    recording: Recording
+}
+
+client fn under(cover: Cover, take: (number, number)) -> Ground {
+    Ground(cover: cover, recording: Recording(file: Recorded.sheet, takes: [take], near: 5, carries: 220))
+}
+
+pub client let GROUNDS = [
+    under(.Gravel, (89.5593, 94.1593)),
+    under(.Paved, (94.4093, 96.7093)),
+    under(.Grass, (104.6593, 108.2593)),
+    under(.Mud, (96.9593, 100.5593)),
+    under(.Stream, (100.8093, 104.4093)),
+]
+
+client fn inside(take: (number, number)) -> Recording {
+    Recording(file: Recorded.sheet, takes: [take], near: 5, carries: 40, aboard: true)
+}
+
+pub client let BODY = inside((108.5093, 112.5093))
+pub client let RATTLE = inside((112.7593, 117.4593))
+pub client let BRAKES = inside((117.7093, 119.4093))
+pub client let RIM = inside((119.6593, 121.5593))
+pub client let CRANK = inside((121.8093, 128.2093))
+pub client let HISS = inside((128.4593, 133.0593))
+pub client let FIRE_INSIDE = inside((133.3093, 138.8093))
+pub client let AIR = inside((158.0593, 163.4593))
+pub client let WIND = Recording(file: Recorded.sheet, takes: [(144.8093, 157.8093)], near: 5, carries: 40)
+pub client let BIRDS = Recording(file: Recorded.sheet, takes: [(163.7093, 184.2093)], near: 5, carries: 40)
+pub client let BLAZE = Recording(file: Recorded.sheet, takes: [(139.0593, 144.5593)], near: 8, carries: 400)
+
+pub client let JOLT = Recording(
+    file: Recorded.sheet,
+    takes: [(287.0317, 287.8141), (287.9141, 288.8141), (288.9141, 289.8141)],
+    near: 4,
+    carries: 30,
+    differs: 0.1,
+    aboard: true,
+)
+
+pub client let SPLASH = Recording(file: Recorded.sheet, takes: [(289.9141, 291.3141), (291.4141, 292.8141), (292.9141, 294.3141)], near: 5, carries: 150)
+
+-- The gun. All else gives way to it for a moment, and most of all in its own hull.
+
+client let SHOTS = [(192.3593, 194.0593), (195.3593, 197.0593), (198.3593, 200.0593)]
+client let RINGS = [(221.0093, 224.4093)]
 
 -- Loudest within 12 metres, and heard as far as 1200.
 pub client let CANNON = Gunshot(
-    near: Recording(file: Recorded.sheet, takes: GUNS, speed: 0.55, near: 12, carries: 1200),
-    rings: Recording(file: Recorded.sheet, takes: [(35.5723, 37.2723)], loud: 0.6, speed: 0.6, near: 40, carries: 1500),
+    near: Recording(file: Recorded.sheet, takes: SHOTS, near: 14, carries: 1500, says: .Some, hushes: 9),
+    mid: Recording(file: Recorded.sheet, takes: [(215.1093, 218.1093), (218.2093, 220.9093)], near: 22, carries: 1500, hushes: 6),
+    far: Recording(file: Recorded.sheet, takes: [(201.3593, 205.0393), (205.1393, 208.3893), (208.4893, 212.1593), (212.2593, 215.0093)], loud: 1.4, near: 90, carries: 2500, hushes: 6),
+    rings: Recording(file: Recorded.sheet, takes: RINGS, loud: 0.5, near: 40, carries: 1500),
+    crack: Recording(file: Recorded.sheet, takes: [(224.5093, 225.0093), (225.1093, 225.6093)], loud: 1.4, near: 10, carries: 80, hushes: 10),
+    bullet: 792,
 )
 
-pub client let BLAST = Recording(file: Recorded.sheet, takes: GUNS, loud: 0.9, speed: 0.4, near: 10, carries: 900, says: .Some)
-pub client let LOST = Recording(file: Recorded.sheet, takes: GUNS, speed: 0.3, near: 15, carries: 1200, says: .Some)
-pub client let PIERCED = Recording(file: Recorded.sheet, takes: STEELS, speed: 0.55, near: 8, carries: 600, says: .Some)
-pub client let GLANCED = Recording(file: Recorded.sheet, takes: STEELS, loud: 0.9, speed: 0.8, near: 6, carries: 500)
-
-pub client let EARTH_HIT = Recording(
+pub client let OWN_SHOT = Recording(
     file: Recorded.sheet,
-    takes: [(32.4083, 33.2615), (33.4615, 34.2747), (34.4747, 35.3723)],
-    loud: 0.6,
-    speed: 0.6,
+    takes: [(194.1593, 195.2593), (197.1593, 198.2593), (200.1593, 201.2593)],
     near: 6,
-    carries: 250,
+    carries: 40,
+    says: .Much,
+    hushes: 12,
+    aboard: true,
 )
 
--- Recorded at 1500 turns a minute.
-pub client let ENGINE = Recording(file: Recorded.engine, near: 4, carries: 250)
+client fn at_breech(takes: [(number, number)], loud: number) -> Recording {
+    Recording(file: Recorded.sheet, takes: takes, loud: loud, near: 3, carries: 25, says: .Some, aboard: true)
+}
+
+pub client let CASE = at_breech([(225.7093, 227.2093), (227.3093, 228.7093), (228.8093, 230.3093)], 0.4)
+pub client let FEED = at_breech([(230.4093, 231.8593), (231.9593, 233.3093)], 0.7)
+pub client let SHUTS = at_breech([(233.4093, 234.1593), (234.2593, 235.0093), (235.1093, 235.8593)], 0.75)
+
+-- What a hit sounds of beside the car, and in it.
+pub struct Strike {
+    outside: Recording
+    inside: Recording
+}
+
+client fn strike(outside: [(number, number)], inside: [(number, number)], loud: number = 1) -> Strike {
+    Strike(
+        outside: Recording(file: Recorded.sheet, takes: outside, near: 12, carries: 900, says: .Some),
+        inside: Recording(file: Recorded.sheet, takes: inside, loud: loud, near: 6, carries: 40, says: .Danger, hushes: 12, aboard: true),
+    )
+}
+
+-- High and long, and it leaves: it glanced off.
+pub client let GLANCES = strike([(237.6593, 239.3393), (246.9393, 248.6393), (256.2393, 257.9193)], [(235.9593, 237.5593), (245.2393, 246.8393), (254.5393, 256.1393)], loud: 1.5)
+
+-- One deep blow and nothing after it: it stuck in the plate.
+pub client let STICKS = strike([(240.6393, 241.6393), (249.9393, 250.9393), (259.2193, 260.2193)], [(239.4393, 240.5393), (248.7393, 249.8393), (258.0193, 259.1193)])
+
+-- A tear, and pieces that fall: it came in.
+pub client let COMES_IN = strike([(243.8393, 245.1393), (253.1393, 254.4393), (262.4193, 263.7193)], [(241.7393, 243.7393), (251.0393, 253.0393), (260.3193, 262.3193)])
+
+pub client let RINGING = Recording(file: Recorded.sheet, takes: [(283.3317, 286.9317)], loud: 0.35, aboard: true)
+
+pub client let BURSTS = Recording(file: Recorded.sheet, takes: [(263.8193, 266.1193), (266.2193, 268.5193), (268.6193, 270.9193)], near: 14, carries: 1200, says: .Some)
+pub client let EARTH_HIT = Recording(file: Recorded.sheet, takes: [(271.0193, 272.1193), (272.2193, 273.3193), (273.4193, 274.5193)], loud: 0.8, near: 8, carries: 500)
+pub client let LOST = Recording(file: Recorded.sheet, takes: [(274.6193, 278.2193), (278.3193, 281.9193)], near: 25, carries: 2000, says: .Much, hushes: 8)
+pub client let POPS = Recording(file: Recorded.sheet, takes: [(282.0193, 282.3483), (282.4483, 282.7868), (282.8868, 283.2317)], loud: 0.6, near: 10, carries: 500)
+
+-- The crew's words, over the car's telephone. A program made these voices (credits.toml), and they are nobody's.
+
+client fn word(take: (number, number)) -> Recording {
+    Recording(file: Recorded.sheet, takes: [take], loud: 0.8, differs: 0, says: .Much, hushes: 6, aboard: true)
+}
+
+pub client let SAYS_LOADED = word((308.9495, 309.7127))
+pub client let SAYS_HIT = word((321.6927, 322.1856))
+pub client let SAYS_GLANCED = word((303.4318, 304.5363))
+pub client let SAYS_HE_BURNS = word((300.0141, 300.933))
+pub client let SAYS_CLOSE = word((309.8127, 310.9441))
+pub client let SAYS_FIRE = word((302.1937, 303.3318))
+pub client let SAYS_DRIVER_HIT = word((301.033, 302.0937))
+pub client let SAYS_GUNNER_HIT = word((305.6069, 306.5486))
+pub client let SAYS_ENGINE_GONE = word((312.9982, 314.181))
+pub client let SAYS_WHEEL_LOST = word((320.3316, 321.5927))
