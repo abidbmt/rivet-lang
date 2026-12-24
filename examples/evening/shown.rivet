@@ -5,7 +5,7 @@ use field.{Stuff}
 use harm.{Hit}
 use measure.{answered, struck}
 use numbers.{METRE, numbers}
-use others.{gun_of, stance_of}
+use others.{drawn_near, gun_of, stance_of}
 use rivet.bullet.{Round, flies, shot}
 use rivet.daylight.{flash_far}
 use rivet.effect.{Moments}
@@ -87,13 +87,16 @@ client fn ground_under(feet: Vector3) -> Recording {
     }
 }
 
+-- How far a step is listened for, in metres.
+client let STEP_HEARD = 35
+
 -- A foot that comes down is heard: a run over the yard, a crouched step hardly over a room.
 client fn hear_steps() {
     let me = screen.own()
 
     for man in screen.things() {
         let mine = man.id == me?.id
-        let near = if mine { shown } else { stance_of(man).near }
+        let near = if mine { shown } else { drawn_near(man.id) ?? continue }
         let body = near.body
         let gone = math.floor(body.stride * 2)
 
@@ -111,7 +114,9 @@ client fn hear_steps() {
             continue
         }
 
-        play(ground_under(man.near.body.at), man.near.body.at, loud: loud, by: man.id)
+        if (man.near.body.at - shown.body.at).Magnitude < STEP_HEARD * METRE {
+            play(ground_under(man.near.body.at), man.near.body.at, loud: loud, by: man.id)
+        }
     }
 
     for (id, _) in paces {

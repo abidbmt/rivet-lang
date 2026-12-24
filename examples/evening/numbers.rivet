@@ -198,10 +198,10 @@ pub synced var numbers = Numbers(
             rested_in: 25,
             tired_slow: 0.3,
 
-            -- Metres of ground for two steps, at any speed.
-            pace_least: 1.7,
-            pace_more: 0,
-            pace_crouched: 0,
+            -- Metres of ground for two steps: 2.2 at a walk and 3.5 at a run, about three steps a second.
+            pace_least: 0.75,
+            pace_more: 0.5,
+            pace_crouched: 0.2,
         ),
 
         aiming: Aiming(
