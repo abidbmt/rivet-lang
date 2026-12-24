@@ -1,0 +1,151 @@
+use rivet.act.{host, screen_of, Nothing, Packet, Press, Rules, Step, Thing}
+use rivet.gaze.{Gaze}
+
+-- A player's own keys and mouse, from the key to the server's step.
+
+client input struct Keys {
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    walk: Vector2
+
+    @keys((.Q, .E), (.DPadLeft, .DPadRight), touch: nil)
+    lean: number
+
+    @keys(.LeftShift, .ButtonL3, touch: "Run")
+    run: bool
+
+    @keys(.Space, .ButtonA, touch: "Jump")
+    jump: bool
+
+    @keys(.F, .ButtonX, touch: "Fire")
+    fire: bool
+
+    -- No hand has its name: the game's own.
+    @keys(.M, .ButtonY, touch: "Map")
+    map: bool
+}
+
+struct Near {
+    at: CFrame = CFrame()
+    jumps: int = 0
+    shots: int = 0
+}
+
+-- A part's own hands, in a struct.
+struct Rifle {
+    fire: Press = Press()
+    lean: number = 0
+}
+
+struct Hands {
+    walk: Vector2 = Vector2.zero
+    run: bool = false
+    jump: Press = Press()
+    rifle: Rifle = Rifle()
+    yaw: number = 0
+    point: Vector3 = Vector3.zero
+}
+
+fn step(man: Thing[Near, Nothing, Nothing, Hands], _: Step[Near, Nothing, Nothing, Hands, Nothing]) {
+    let (near, hands) = (man.near, man.hands)
+    near.at += Vector3(hands.walk.X, 0, -hands.walk.Y) * (if hands.run { 0.5 } else { 0.25 })
+
+    if hands.jump.take() {
+        near.jumps += 1
+    }
+
+    if hands.rifle.fire.take() {
+        near.shots += 1
+    }
+}
+
+let rules = Rules(
+    near: Near(),
+    own: Nothing(),
+    kept: Nothing(),
+    hands: Hands(),
+    step: step,
+    place: |man| man.near.at,
+    kind: |_| .Person,
+)
+
+client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
+
+client remote fn show(packet: Packet[Near, Nothing, Nothing]) {
+    screen.hear(packet)
+}
+
+@latest
+client remote fn show_newest(packet: Packet[Near, Nothing, Nothing]) {
+    screen.hear_newest(packet)
+}
+
+let arena = host(rules, |player, packet| show(player, packet), |player, packet| show_newest(player, packet))
+arena.run()
+
+client let gaze = Gaze()
+
+client {
+    screen.follow(Keys)
+    gaze.run(Keys)
+    screen.run()
+
+    screen.read = |_| {
+        screen.hands.yaw = gaze.yaw
+        screen.hands.point = Vector3(1, 2, 3)
+    }
+}
+
+client remote fn off(yes: bool) {
+    Keys.Enabled = not yes
+}
+
+test("the hands go as the keys of their names, and let go when the keys are off") {
+    let ana = await join("Ana")
+    let man = arena.add(ana)
+    let hands = || man.hands
+    await task.wait(1)
+    expect(hands().walk == Vector2.zero and not hands().run and hands().point == Vector3(1, 2, 3))
+
+    hold(ana, .W)
+    hold(ana, .LeftShift)
+    hold(ana, .E)
+    press(ana, .Space)
+    press(ana, .F)
+    await task.wait(0.5)
+    expect(hands().walk == Vector2(0, 1) and hands().run and hands().rifle.lean == 1)
+    expect(man.near.jumps == 1 and man.near.shots == 1)
+    expect(man.near.at.Position.Z < -5)
+
+    tilt(ana, .Thumbstick1, Vector2(0.5, 0))
+    await task.wait(0.5)
+    expect(math.abs(hands().walk.X - 0.5) < 0.01)
+
+    -- A menu opens: all is let go, once and for all, and a press is none.
+    off(ana, true)
+    await task.wait(0.5)
+    press(ana, .Space)
+    await task.wait(0.5)
+    expect(hands().walk == Vector2.zero and not hands().run and hands().rifle.lean == 0 and man.near.jumps == 1)
+
+    off(ana, false)
+    await task.wait(0.3)
+    press(ana, .Space)
+    await task.wait(0.5)
+    expect(hands().run and hands().rifle.lean == 1 and man.near.jumps == 2)
+}
+
+test("the look: the same share of the picture through a sight, and it stops at its ends") {
+    let camera = Camera(FieldOfView: 70, Parent: workspace)
+    workspace.CurrentCamera = camera
+    let gaze = Gaze(low: -1, high: 0.5)
+    gaze.turn(90, 10)
+    expect(math.abs(gaze.yaw + math.pi / 2) < 1e-6 and math.abs(gaze.pitch + math.rad(10)) < 1e-6)
+    expect((gaze.frame().LookVector - CFrame.fromOrientation(-math.rad(10), -math.pi / 2, 0).LookVector).Magnitude < 1e-5)
+    gaze.turn(180, 1000)
+    expect(math.abs(gaze.yaw - math.pi / 2) < 1e-6 and gaze.pitch == -1)
+    gaze.turn(0, -1000)
+    expect(gaze.pitch == 0.5)
+    camera.FieldOfView = 8
+    gaze.turn(10, 0)
+    expect(math.abs(math.pi / 2 - gaze.yaw - math.rad(10) * math.tan(math.rad(4)) / math.tan(math.rad(35))) < 1e-6)
+}

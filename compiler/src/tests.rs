@@ -479,6 +479,9 @@ pub struct Outcome {
     pub on_roblox: bool,
     /// It runs on Roblox, and was not run.
     pub skipped: bool,
+    /// It passed, though a player's side stopped where the stand-in can't say
+    /// what Roblox does, so what it checks may not have run.
+    pub part: bool,
     /// It ended without running one of the `expect`s it holds, as a test
     /// that returns early can: it passed, and checked nothing.
     pub unchecked: bool,
@@ -579,6 +582,7 @@ pub fn merge(
             on_roblox: true,
             skipped: true,
             unchecked: false,
+            part: false,
         }));
     }
     out
@@ -745,6 +749,7 @@ fn run_each(
             on_roblox: false,
             skipped: false,
             unchecked,
+            part: false,
         })
     });
     let outcomes = outcomes.into_iter().collect::<Result<_, String>>()?;
@@ -876,6 +881,8 @@ pub fn report(outcomes: &[Outcome]) -> String {
     for o in outcomes {
         out.push_str(if o.skipped {
             "skip  "
+        } else if o.part {
+            "part  "
         } else if o.passed {
             "ok    "
         } else {
@@ -899,7 +906,11 @@ pub fn report(outcomes: &[Outcome]) -> String {
     let failed = outcomes.iter().filter(|o| !o.passed && !o.skipped).count();
     let skipped = outcomes.iter().filter(|o| o.skipped).count();
     let n = outcomes.len();
+    let part = outcomes.iter().filter(|o| o.part).count();
     let mut not_run = String::new();
+    if part > 0 {
+        not_run.push_str(&format!(", {part} in part"));
+    }
     if skipped > 0 {
         not_run.push_str(&format!(", {skipped} on Roblox not run"));
     }
@@ -912,7 +923,7 @@ pub fn report(outcomes: &[Outcome]) -> String {
     out.push_str(&format!(
         "{n} test{}: {} passed{empty}, {failed} failed{not_run}\n",
         if n == 1 { "" } else { "s" },
-        n - failed - skipped
+        n - failed - skipped - part
     ));
     out
 }
@@ -1148,6 +1159,7 @@ pub fn asset_outcome(ids: &[AssetId], said: &[(u64, String)]) -> Outcome {
         on_roblox: true,
         skipped: false,
         unchecked: false,
+        part: false,
     }
 }
 
@@ -1598,6 +1610,7 @@ pub fn run_picked(
                 on_roblox: true,
                 skipped: true,
                 unchecked: false,
+                part: false,
             },
         })
         .collect();
@@ -1630,6 +1643,7 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
         .text
         .strip_suffix("return nil\n")
         .unwrap_or(&module.text);
+    let body = &top::loops_apart(body);
     let kept = !module.kept.is_empty();
     let (mut head, body) = match &module.packages {
         _ if on_roblox && (module.packages.is_some() || kept) => (
@@ -1817,6 +1831,7 @@ fn outcome(module: &crate::luau::Luau, name: &str, said: &str) -> Outcome {
         on_roblox: true,
         skipped: false,
         unchecked,
+        part: false,
     }
 }
 

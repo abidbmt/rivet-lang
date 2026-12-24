@@ -2718,6 +2718,12 @@ coverage: 103 of 163 lines ran
   rules.rivet:64-68     match weapon {
 ```
 
+`--random` lets the game play itself: players join, act and leave at random, send every remote with good and bad values and press every key, for a minute or as long as it says (`10m`, `8h`). It prints each fault with the shortest test that shows it, and `--play 12` plays number 12 again ([the guide](docs/guides/testing.md)):
+
+```text
+rivet test --random 10m examples/bazaar
+```
+
 ### Benches
 
 `bench("what it times") { ... }` at the top level of a file is a bench: the game never runs it, `rivet bench` times it off Roblox, and `rivet test` runs it once, as a test, so it never stops working unseen. The lines before its `measure` block run once, to set up; the `measure` block runs as often as the timing takes; the lines after it run once. A bench with no `measure` block times all of it. It sees what a test sees, and `expect` works in it; use what the timed lines give, so the timing is of work the game does.

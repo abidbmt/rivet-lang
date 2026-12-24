@@ -61,8 +61,7 @@ fn want(one: Companion, tick: int) {
     let hands = man.hands
     let at = man.near.at
     hands.there = true
-    hands.ahead = 0
-    hands.side = 0
+    hands.walk = Vector2.zero
     hands.run = false
     hands.guard = false
     hands.help = false
@@ -137,8 +136,7 @@ fn fight(one: Companion, foe: Fighter, far: number, tick: int) {
     }
 
     let want = if one.left > 0 { reach * 0.8 } else { theirs.arm + theirs.blade + 0.4 * METRE }
-    hands.ahead = math.clamp((far - want) / METRE * 2, -1, 1)
-    hands.side = one.side * 0.4
+    hands.walk = Vector2(one.side * 0.4, math.clamp((far - want) / METRE * 2, -1, 1))
 
     if hands.guard or tick < one.strike {
         return

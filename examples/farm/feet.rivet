@@ -27,6 +27,9 @@ pub struct Foot {
     lift: number = 0
     looked: bool = false
 
+    -- How far its way has to bend up over the edges of stairs.
+    over: number = 0
+
     -- Which way its knee points, as the hips see it.
     knee: Vector3 = Vector3.zero
 
@@ -58,9 +61,15 @@ pub struct Feet {
 
     -- How far the hips were from over the body's place, when last drawn.
     under: Vector3 = Vector3.zero
+
+    -- Seconds for which both have been in the air.
+    flies: number = 0
 }
 
 let TAU = 2 * math.pi
+
+-- Longer than a run has both feet in the air, in seconds.
+let FLIES = 0.19
 
 -- One step of a recorded walk and run (Microsoft Rocketbox, MIT): the foot's pitch in degrees on the ground and in the
 -- air, and how high the lower end of it is, in metres.
@@ -109,6 +118,25 @@ fn placed(field: Field, at: Vector3, turn: CFrame, high: number, way: Vector3) -
     CFrame(at.X, best, at.Z) * turn
 }
 
+-- How far the straight way from one print to another has to bend up, to clear the edges of the stairs between them.
+fn over_edges(field: Field, from: CFrame, to: CFrame) -> number {
+    let high = math.max(from.Y, to.Y)
+    var most = 0.0
+
+    if math.abs(to.Y - from.Y) < 0.3 {
+        return most
+    }
+
+    for share in [0.2, 0.35, 0.5, 0.65, 0.8] {
+        let at = from.Position.Lerp(to.Position, share)
+        let toes = to * Vector3(0, 0, -0.3) - to.Position
+        let floor = math.max(field.floor(at, 0.05, high + 0.1), field.floor(at + toes, 0.05, high + 0.1))
+        most = math.max(most, (floor + 0.1 - at.Y) / (4 * share * (1 - share)))
+    }
+
+    math.min(most, 1.6)
+}
+
 -- Where a foot stands when nothing moves, against the body's middle: apart, the left one ahead; on the knee, the right
 -- one under the hip on its toes.
 pub fn standing(side: number, down: number) -> (Vector3, number) {
@@ -154,6 +182,7 @@ pub fn walk_feet(feet: Feet, body: Stance, field: Field, dt: number) {
         feet.kneels = false
     }
 
+    feet.flies = if feet.left.step >= 0 and feet.right.step >= 0 { feet.flies + dt } else { 0 }
     let stops = speed < 0.3 or feet.kneels and speed < 1.25 and speed < feet.speed - 0.2 * dt
 
     for foot in [feet.left, feet.right] {
@@ -167,13 +196,9 @@ pub fn walk_feet(feet: Feet, body: Stance, field: Field, dt: number) {
     feet.known = true
 }
 
--- How far along its way a foot is, and how far up or down it: up at once, down late.
+-- How far along its way a foot is.
 fn forth(t: number) -> number {
     math.lerp(t, t * t * (3 - 2 * t), 0.63)
-}
-
-fn raised(t: number, rises: bool) -> number {
-    if rises { 1 - (1 - t) ^ 3 } else { t * t * t }
 }
 
 -- Towards a pitch, never faster than an ankle turns.
@@ -211,8 +236,14 @@ fn one_foot(feet: Feet, foot: Foot, other: Foot, body: Stance, field: Field, spe
         let left = (1 - phase) * each / (speed * METRE)
         let way = velocity.Unit
 
-        -- Never both in the air for longer than a run has them.
-        let alone = other.step >= 0 and other.step < 0.6
+        -- In its swing, or lifted a little before it, as a leg that ends early is.
+        let swings = phase >= share * 0.6
+
+        let runs = math.clamp((speed - 1.9) / 0.9, 0, 1)
+
+        -- Never both in the air for longer than a run has them, and to slow down one has to be on the ground.
+        let brakes = speed < feet.speed - 3 * dt
+        let alone = other.step >= 0 and (brakes or other.step < math.lerp(0.6, 0.35, runs))
 
         if foot.step < 0 and not alone and (phase >= share and left > 0.1 or foot.far or foot.print.Y > body.feet.Y + 1) {
             foot.step = 0
@@ -225,16 +256,19 @@ fn one_foot(feet: Feet, foot: Foot, other: Foot, body: Stance, field: Field, spe
 
         if foot.step >= 0 {
             -- It is down when its phase begins, or as soon as a leg can be.
-            let quickest = (1 - foot.step) * 0.26
-            foot.remains = math.min(foot.remains - dt, if phase >= share { left } else { 0 })
+            let hangs = feet.flies > (if brakes { 0.04 } else { FLIES }) and foot.step > other.step
+            let quickest = (1 - foot.step) * if hangs { 0.1 } else { 0.26 }
+            foot.remains = math.min(foot.remains - dt, if swings { left } else { 0 })
 
             -- The other leg can't stay behind any longer.
-            if other.far {
+            if hangs {
+                foot.remains = 0
+            } else if other.far and runs < 1 {
                 foot.remains = math.min(foot.remains, 0.14)
             }
 
             let in_time = math.max(foot.remains, quickest)
-            let lands_at = if phase >= share { math.clamp(in_time - left, 0, 0.3) } else { in_time + phase * each / (speed * METRE) }
+            let lands_at = if swings { math.clamp(in_time - left, 0, 0.3) } else { in_time + phase * each / (speed * METRE) }
             foot.step = math.min(foot.step + (1 - foot.step) * dt / math.max(in_time, dt), 1)
 
             -- It lands ahead of the hip by as much as it will leave behind it.
@@ -242,19 +276,19 @@ fn one_foot(feet: Feet, foot: Foot, other: Foot, body: Stance, field: Field, spe
                 foot.looked = foot.step >= 0.7
                 let beside = turn * Vector3(foot.side * math.lerp(0.3, 0.42, down), 0, 0.05)
                 let ahead = body.feet + feet.under * (1 - 0.6 * down) + velocity * math.min(in_time - lands_at, 0.5) + way * (share * each * 0.45)
-                let high = body.feet.Y + near.velocity.Y * 0
-                foot.to = placed(field, ahead + beside, turn * CFrame.Angles(0, out * 0.3, 0), high, way)
+                foot.to = placed(field, ahead + beside, turn * CFrame.Angles(0, out * 0.3, 0), body.feet.Y, way)
+                foot.over = over_edges(field, foot.from, foot.to)
             }
         }
 
-        let runs = math.clamp((speed - 1.9) / 0.9, 0, 1)
         let toward = math.clamp(way.Dot(turn.LookVector) * 1.2, -0.4, 1)
 
         if foot.step >= 0 {
             let t = foot.step
             turn_foot(foot, math.rad(math.lerp(curve(WALK_UP, t), curve(RUN_UP, t), runs)) * toward, 60, dt)
-            let lift = math.lerp(curve(WALK_LIFT, t), curve(RUN_LIFT, t), runs) * METRE * math.clamp(speed / 2.6, 0.55, 1.1) * (1 - 0.5 * down) * if foot.to.Y < foot.from.Y - 0.3 { 0.35 } else { 1 }
-            foot.lift = math.lerp(lift, foot.lift, math.exp(-60 * dt))
+            let lift = math.lerp(curve(WALK_LIFT, t), curve(RUN_LIFT, t), runs) * METRE * math.clamp(speed / 2.6, 0.55, 1.1) * (1 - 0.5 * down)
+            let bend = foot.over * 4 * forth(t) * (1 - forth(t))
+            foot.lift = math.lerp(math.max(lift, bend), foot.lift, math.exp(-60 * dt))
         } else {
             let t = math.min(phase / share, 1)
             let pitch = math.rad(math.lerp(curve(WALK_DOWN, t), curve(RUN_DOWN, t), runs)) * toward
@@ -277,7 +311,7 @@ fn one_foot(feet: Feet, foot: Foot, other: Foot, body: Stance, field: Field, spe
         }
 
         if foot.step >= 0 {
-            foot.step = math.min(foot.step + dt / (if feet.kneels { 0.24 } else { 0.3 }), 1)
+            foot.step = math.min(foot.step + dt / (if feet.kneels { 0.24 } else if feet.flies > 0.1 and foot.step > other.step { 0.15 } else { 0.3 }), 1)
 
             if foot.step < 0.7 {
                 foot.to = placed(field, home, turn * CFrame.Angles(0, out, 0), body.feet.Y, Vector3.zero)
@@ -294,16 +328,14 @@ fn one_foot(feet: Feet, foot: Foot, other: Foot, body: Stance, field: Field, spe
     if foot.step >= 0 {
         -- On from where it is, so that a new place to land never makes it jump.
         let t = foot.step
-        let rises = foot.to.Y > foot.from.Y
         let share = (forth(t) - forth(was)) / math.max(1 - forth(was), 1e-4)
-        let climb = (raised(t, rises) - raised(was, rises)) / math.max(1 - raised(was, rises), 1e-4)
 
         -- No faster than a leg swings, or turns: then it lands later.
         let far = Vector3(foot.to.X - foot.print.X, 0, foot.to.Z - foot.print.Z).Magnitude
         let turn = math.abs(short(math.atan2(-foot.to.LookVector.X, -foot.to.LookVector.Z) - math.atan2(-foot.print.LookVector.X, -foot.print.LookVector.Z)))
         let share = math.clamp(math.min(share, (14 + 2.4 * speed * METRE) * dt / math.max(far, 1e-3), 16 * dt / math.max(turn, 1e-3)), 0, 1)
         let there = foot.print.Lerp(foot.to, share)
-        foot.print = CFrame(there.X, math.lerp(foot.print.Y, foot.to.Y, math.clamp(climb, 0, 1)), there.Z) * there.Rotation
+        foot.print = there
 
         if t >= 1 {
             if far * (1 - share) < 0.02 {

@@ -34,6 +34,10 @@ pub client input struct Keys {
     @keys(.G, .DPadDown, touch: "Carry")
     shoulder: bool
 
+    -- The officer's and the leaders'.
+    @keys(.T, .ButtonL1, touch: "Radio")
+    radio: bool
+
     @keys(.M, .ButtonSelect, touch: "Map")
     map: bool
 }

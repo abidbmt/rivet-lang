@@ -171,7 +171,7 @@ fn call(foe: Foe, tick: int) {
 -- Towards a place, round the walls.
 pub fn head_for(man: Fighter, to: Vector3, run: bool) {
     man.hands.yaw = yaw_to(WAYS.heading(man.near.at, to) ?? return)
-    man.hands.ahead = 1
+    man.hands.walk = Vector2(0, 1)
     man.hands.run = run
 }
 
@@ -181,8 +181,7 @@ fn want(foe: Foe, tick: int) {
     let hands = man.hands
     let kind = kind_of(man.near)
     hands.there = true
-    hands.ahead = 0
-    hands.side = 0
+    hands.walk = Vector2.zero
     hands.run = false
     hands.guard = false
 
@@ -243,10 +242,9 @@ fn want(foe: Foe, tick: int) {
             hands.guard = guard
 
             if ring == 0 {
-                hands.side = side * 0.7
-                hands.ahead = math.clamp(off, -0.8, 0.8)
+                hands.walk = Vector2(side * 0.7, math.clamp(off, -0.8, 0.8))
             } else if math.abs(off) > 0.7 {
-                hands.ahead = math.clamp(off, -0.8, 0.8)
+                hands.walk = Vector2(0, math.clamp(off, -0.8, 0.8))
             } else if math.abs(turned(man.near.yaw, hands.yaw)) < 0.4 {
                 -- The rings behind stand still while they may.
                 hands.yaw = man.near.yaw
@@ -263,7 +261,7 @@ fn want(foe: Foe, tick: int) {
         }
         Strike(left, heavy) => strike(foe, left, heavy, far - reach, tick)
         Back => {
-            hands.ahead = if far < reach + 1.5 * METRE { -1 } else { 0 }
+            hands.walk = Vector2(0, if far < reach + 1.5 * METRE { -1 } else { 0 })
 
             if tick >= foe.till {
                 circle(foe, kind, tick)
@@ -277,7 +275,7 @@ fn strike(foe: Foe, left: int, heavy: bool, gap: number, tick: int) {
 
     match man.near.doing {
         Ready => {
-            man.hands.ahead = 1
+            man.hands.walk = Vector2(0, 1)
 
             if left == 0 or tick >= foe.till {
                 plan(foe, .Back, tick, 0.5, 1)

@@ -1,4 +1,4 @@
-use game.{ridden, rules, Ways, Hands, Kept, Near, One, Own, Sound}
+use game.{set_within, ridden, rules, Ways, Hands, Kept, Near, One, Own, Sound}
 use net.{Machine, Net, Seat, Table}
 use rivet.act.{host, screen_of}
 
@@ -30,6 +30,9 @@ pub enum What {
     Turn(n: int, car: bool)
     Mount(n: int, car: int)
     Hums(n: int)
+
+    -- It is given to each of these in turn, with 0 to nobody, in the middle of its step or between two.
+    Lead(n: int, to: [int], within: bool)
 }
 
 pub struct Act {
@@ -103,6 +106,23 @@ pub fn plan_of(seed: int) -> Plan {
 
     for _ in 1..many {
         plan.acts.push(Act(at: between(random, 0.5, plan.seconds), what: something(random, plan)))
+    }
+
+    -- In one game of three things go from hand to hand, now and then there and back at once.
+    if random.NextNumber() < 0.35 {
+        for _ in 1..random.NextInteger(1, 8) {
+            let at = between(random, 0.5, plan.seconds)
+            let n = random.NextInteger(1, 8)
+            let to = [1, 2].map(|_| random.NextInteger(0, plan.players))
+            let inside = random.NextNumber() < 0.4
+
+            if random.NextNumber() < 0.3 {
+                plan.acts.push(Act(at: at, what: .Lead(n, to, inside)))
+            } else {
+                plan.acts.push(Act(at: at, what: .Lead(n, [to[1]], inside)))
+                plan.acts.push(Act(at: at + between(random, 0, 0.3), what: .Lead(n, [to[2]], inside)))
+            }
+        }
     }
 
     plan.acts.sort(|a, b| a.at < b.at)
@@ -223,6 +243,10 @@ struct Game {
     entered: [int] = [0, 0, 0]
     backs: [int] = [0, 0, 0]
     wrong: string? = nil
+
+    -- What is given to others in its next step, and what ever was.
+    due: [(int, [int])] = []
+    led: [int: bool] = [:]
 
     fn fault(self, what: string) {
         self.wrong = self.wrong ?? what
@@ -405,6 +429,28 @@ struct Game {
                     all[n].near.hum.start()
                 }
             }
+            Lead(n, to, inside) => {
+                if n <= all.len() {
+                    if inside {
+                        self.due.push((all[n].id, to))
+                    } else {
+                        self.give(all[n], to)
+                    }
+                }
+            }
+        }
+    }
+
+    -- Only somebody who is here can lead.
+    fn give(self, one: One, to: [int]) {
+        for who in to {
+            if who == 0 {
+                self.world.server.lead(one, nil)
+            } else if self.seat(who) != nil {
+                self.world.server.lead(one, self.players[who])
+            }
+
+            self.led[one.id] = true
         }
     }
 
@@ -856,6 +902,11 @@ fn judge(game: Game) {
         let things = server.of(seat.player)
 
         for one in things {
+            -- What was led by others did what they pressed.
+            if game.led[one.id] != nil {
+                continue
+            }
+
             if one.near.dashes > game.dashes[who] or one.near.shots > game.fires[who] {
                 game.fault("more acts than presses: {one.near.dashes} dashes of {game.dashes[who]}, {one.near.shots} shots of {game.fires[who]}, player {who}")
             }
@@ -930,6 +981,19 @@ pub fn play(plan: Plan, players: [Player]) -> string? {
     world.wire()
     world.drawn = |seat| game.drawn(seat)
     server.before = |tick| game.before(tick)
+
+    set_within(|one| {
+        for (id, to) in game.due {
+            if id == one.id {
+                game.give(one, to)
+            }
+        }
+
+        game.due.retain(|item| {
+            let (id, _) = item
+            id != one.id
+        })
+    })
 
     for _ in 1..plan.foes {
         game.spawn_one(false)

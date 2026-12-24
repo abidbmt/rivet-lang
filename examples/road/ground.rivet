@@ -354,7 +354,7 @@ fn build(valley: Valley) {
     -- A kerb across the road at each end, 12 centimetres high.
     for x in [-700, 680] {
         let there = valley.on_road(x)
-        valley.put(x, there.Y - 1, there.Z, 6, 1.12, 9)
+        valley.put(x, there.Y - 1, there.Z, 6, 1.12, ROAD * 2)
     }
 
     -- The camp in the west, and the farm in the east.

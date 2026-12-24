@@ -369,7 +369,7 @@ FAIL  every crate bought is there
 1 test: 0 passed, 1 failed
 ```
 
-Where the stand-in can't say what Roblox does, such as where a loose part falls, that player's side stops there, a line under the test says so, and the test goes on. Roblox lets a client move its own character and sends the server where it is; here the test moves it, on the server. The first 8 players of a test have a side, and the rest are on the server alone. With `--verbose`, a line under each test says how many Instances and calls each player's side got, and what it sent and lost. `--roblox` runs no player's side, since a server started for a test has no real players.
+Where the stand-in can't say what Roblox does, such as where a loose part falls, that player's side stops there and the test goes on. It then says `part` in place of `ok`, with where the side stopped under it, since what it checks may not have run. Roblox lets a client move its own character and sends the server where it is; here the test moves it, on the server. The first 8 players of a test have a side, and the rest are on the server alone. With `--verbose`, a line under each test says how many Instances and calls each player's side got, and what it sent and lost. `--roblox` runs no player's side, since a server started for a test has no real players.
 
 ## What no test ran
 
@@ -384,6 +384,62 @@ coverage: 103 of 163 lines ran
 ```
 
 The players' sides are counted on their own, after it: `on the players' sides, coverage: 565 of 633 lines ran`.
+
+## A game that plays itself
+
+Your tests check what you thought of. `rivet test --random` looks for what you didn't: players join, act, die and leave at random, 1 to 200 of them, near and far, and every one of them sends every remote and presses every key and button, mostly as a player would and sometimes as a cheat would.
+
+```rivet,new
+let PRIZES = ["a hat", "a boat", "a dog"]
+
+player struct Bag {
+    prize: string = ""
+}
+
+@limit(per_second: 20)
+server remote fn choose(player: Player, prize: int) {
+    let bag = Bag.of(player) ?? return
+    bag.prize = PRIZES[prize]
+}
+
+test("a prize is chosen") {
+    let ana = await join("Ana")
+    choose(ana, 2)
+    expect(Bag.of(ana)!.prize == "a boat")
+}
+```
+
+The test passes. A minute of play finds what it doesn't ask about, and gives a test that shows it, to paste into the game and keep:
+
+```text
+rivet test --random 1m my-game
+
+fault 1: the game's code stops
+  main.rivet:10: no place 5 in a list of 3
+  found after 1 s, in 41 of 64 plays
+  play it again: rivet test --random --play 1 my-game
+  a test that fails the same way:
+
+    test("random play 1") {
+        let ana = await join("Ana")
+        choose(ana, 5)
+    }
+```
+
+A fault is one of these:
+
+| It says | What went wrong |
+|---|---|
+| the game's code stops | an error, on the server or on a player's side |
+| code that never ends | a loop that never waits |
+| code that takes too long | more than a quarter of a second in one go |
+| steps that take too long | a server's step longer than three frames, second after second |
+| something grows without end | Instances, waiting threads, `on` blocks, a list or memory that each visit leaves more of, once everybody has left |
+| a save goes wrong | a value that can't be saved, or a save that didn't load |
+
+A refused call or your own `warn` is no fault. After the faults come the lines of the game that no play ran, longest first: a fault there isn't found. Where the stand-in can't say what Roblox does, that thread stops and the report says so. It has no physics: a player who walks into a part touches it, but a loose part stays where the game put it.
+
+`rivet test --random` plays for a minute; give it a time to play longer, `10m` or `8h`. Each play has a number, and `--play 37` plays that one again, the same way. `--from 1000` starts at another number, so a second night plays other games. `--players 8` is how many are here at once at most, `--ping 150 --loss 2` puts all of them that far away, and `--at-once 2` leaves the rest of your computer free. It ends with an error when it found a fault, as a failed test does.
 
 ## Tests that need physics
 
