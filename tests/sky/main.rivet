@@ -1,4 +1,4 @@
-use rivet.sky.{sky, Air, CLEAR, FOG, GREY, MIST, RAIN, STORM, Sky, Weather, carries, contrast, sees_from, shows}
+use rivet.sky.{sky, SkyAir, CLEAR, FOG, GREY, MIST, RAIN, STORM, RivetSky, Weather, carries, contrast, sees_from, shows}
 use rivet.daylight.{show_sky}
 
 -- `rivet.sky` is one sky on every side, and the picture fades to nothing where the rules say nothing is seen.
@@ -13,9 +13,9 @@ client {
     show_sky(soaks: [workspace])
 }
 
-let answers: [Air] = []
+let answers: [SkyAir] = []
 
-server remote fn told(_: Player, air: Air) {
+server remote fn told(_: Player, air: SkyAir) {
     answers.push(air)
 }
 
@@ -27,7 +27,7 @@ fn same(a: number, b: number, within: number) -> bool {
     math.abs(a - b) <= within
 }
 
-fn alike(a: Air, b: Air) -> bool {
+fn alike(a: SkyAir, b: SkyAir) -> bool {
     same(a.clock, b.clock, 0.001)
         and same(a.cloud, b.cloud, 0.001)
         and same(a.rain, b.rain, 0.01)
@@ -66,13 +66,13 @@ test("two players and one who joins late have the same sky") {
 test("the sun stands where Roblox's does") {
     -- `GetSunDirection().Y` on a Roblox server, 24 December 2026.
     for (latitude, clock, high) in [(0.0, 9.0, 0.64846), (23.5, 17.5, 0.13053), (41.733, 5, -0.24582), (52, 12, 0.87881), (52, 18, 0), (-30, 21, -0.42063)] {
-        let there = Sky(latitude: latitude)
+        let there = RivetSky(latitude: latitude)
         expect(same(math.sin(math.rad(there.sun_of(clock))), high, 0.0002))
     }
 }
 
 test("the day is as long as the game says") {
-    let north = Sky(rises: 4, sets: 21)
+    let north = RivetSky(rises: 4, sets: 21)
     expect(north.clock_of(4) == 6)
     expect(north.clock_of(12.5) == 12)
     expect(north.clock_of(21) == 18)
@@ -81,7 +81,7 @@ test("the day is as long as the game says") {
 }
 
 test("it gets dark without a jump, and light again") {
-    let day = Sky(rises: 5, sets: 20, pace: 1, hour: 0)
+    let day = RivetSky(rises: 5, sets: 20, pace: 1, hour: 0)
     let start = Moment.now()
     var before = day.air(start)
 
@@ -98,7 +98,7 @@ test("it gets dark without a jump, and light again") {
 
 -- The same sky in small steps, the slow way.
 test("the ground gets as wet as the rain that fell") {
-    let one = Sky()
+    let one = RivetSky()
     let start = Moment.now()
     one.from = GREY
     one.to = RAIN

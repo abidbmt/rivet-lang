@@ -45,7 +45,7 @@ pub let RAIN = Weather(cloud: 1, sees: 2500, rain: 6, wind: Vector3(5, 0, 2))
 pub let STORM = Weather(cloud: 1, sees: 800, rain: 25, wind: Vector3(13, 0, 5))
 
 -- A light under a parachute, which sinks and goes with the wind it was shot into.
-pub struct Flare {
+pub struct SkyFlare {
     from: Vector3
     drift: Vector3
     since: Moment = Moment.now()
@@ -70,7 +70,7 @@ pub struct Flare {
 }
 
 -- The sky at one moment.
-pub struct Air {
+pub struct SkyAir {
     hour: number            -- 0 to 24
     clock: number           -- the same as Roblox's `ClockTime`, whose sun rises at 6 and sets at 18
     sun: number             -- degrees above the horizon, or below it
@@ -118,7 +118,7 @@ fn sees_by_light(sun: number, cloud: number, moon: number) -> number {
 }
 
 -- What the server says of the sky: one message, from which every side works out every moment.
-pub struct Sky {
+pub struct RivetSky {
     -- The hour at `since`, and how many hours of the sky pass in one: 0 stands still, 24 is a day in an hour.
     hour: number = 12
     pace: number = 0
@@ -136,7 +136,7 @@ pub struct Sky {
     over: number = 0
     wet: number = 0
 
-    flares: [Flare] = []
+    flares: [SkyFlare] = []
     began: Moment = Moment.now()    -- what its gusts go by
 
     fn hour_at(self, when: Moment = Moment.now()) -> number {
@@ -209,13 +209,13 @@ pub struct Sky {
     }
 
     -- All of it at one moment.
-    fn air(self, when: Moment = Moment.now()) -> Air {
+    fn air(self, when: Moment = Moment.now()) -> SkyAir {
         let hour = self.hour_at(when)
         let clock = self.clock_of(hour)
         let sun = self.sun_of(clock)
         let weather = self.weather_at(self.share_at(when))
 
-        Air(
+        SkyAir(
             hour: hour,
             clock: clock,
             sun: sun,
@@ -262,7 +262,7 @@ pub struct Sky {
     fn flare(self, at: Vector3, lasts: number = 40, reach: number = 250) {
         let now = Moment.now()
         self.flares.retain(|flare| now - flare.since < flare.lasts)
-        self.flares.push(Flare(from: at, drift: self.wind(now) * 0.6, lasts: lasts, reach: reach))
+        self.flares.push(SkyFlare(from: at, drift: self.wind(now) * 0.6, lasts: lasts, reach: reach))
     }
 }
 
@@ -272,13 +272,13 @@ fn soaking(weather: Weather) -> number {
 }
 
 -- The sky over this server. The server changes it, and every client has it.
-pub synced var sky = Sky()
+pub synced var sky = RivetSky()
 
 -- What the rules ask is worked out anew ten times a second, however many ask.
 var known = sky.air()
 var known_at = -math.huge
 
-server fn air_now() -> Air {
+server fn air_now() -> SkyAir {
     let now = os.clock()
 
     if now - known_at > KEPT {

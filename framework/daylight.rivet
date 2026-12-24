@@ -4,7 +4,7 @@
 -- It draws what `rivet.sky` says, and fades to nothing where that says one sees no farther, on a strong machine and on a
 -- weak one. The light the place was made with is what it looks like at noon under a clear sky.
 
-use rivet.sky.{Air, Flare, sky}
+use rivet.sky.{SkyAir, SkyFlare, sky}
 
 let METRE = 1 / 0.28        -- studs
 
@@ -64,7 +64,7 @@ client fn thick_of(sees: number) -> number {
     math.clamp((3.912 / sees / 0.0866) ^ 0.25, 0, 1)
 }
 
-client fn draw_light(noon: RivetNoon, air: Air, lit: number, haze: Atmosphere, clouds: Clouds, dome: Part) {
+client fn draw_light(noon: RivetNoon, air: SkyAir, lit: number, haze: Atmosphere, clouds: Clouds, dome: Part) {
     let day = eased((air.sun + 5) / 13)
     let low = eased(1 - math.abs(air.sun - 1) / 9) * (1 - air.cloud)
     let dull = 1 - 0.55 * air.cloud
@@ -192,7 +192,7 @@ client fn pour(shower: RivetShower, rain: number, speed: number) {
     shower.drops.Lifetime = NumberRange(math.max(shower.falls, 0.1) / speed)
 }
 
-client fn rain_round(camera: Camera, showers: [RivetShower], except: RaycastParams, first: int, air: Air) {
+client fn rain_round(camera: Camera, showers: [RivetShower], except: RaycastParams, first: int, air: SkyAir) {
     let velocity = Vector3(air.wind.X * LEANS, -FALLS, air.wind.Z * LEANS) * METRE
     let way = velocity.Unit
     let eye = camera.CFrame.Position
@@ -271,7 +271,7 @@ client fn outdoors(part: BasePart, except: RaycastParams) -> bool {
 ------------------------------------------------------------------------
 
 struct RivetFlareShown {
-    flare: Flare
+    flare: SkyFlare
     part: Part
     light: PointLight
 }
