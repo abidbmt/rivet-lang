@@ -27,6 +27,11 @@ pub client fn width() -> UDim2 {
     UDim2(1, if room().X < 600 { -24 } else { -340 }, 0, 0)
 }
 
+-- Words are read as well on a large screen as on a small one.
+pub client fn large(size: int) -> int {
+    math.round(size * math.clamp(room().Y / 760, 1, 1.6))
+}
+
 client fn told() -> ScreenGui {
     ScreenGui(Name: "Told", ResetOnSpawn: false) {
         fit()
@@ -42,7 +47,7 @@ client fn told() -> ScreenGui {
             TextColor3: Color3.fromRGB(235, 235, 230),
             TextStrokeTransparency: 0.2,
             TextWrapped: true,
-            TextSize: if room().Y < 500 or room().X < 600 { 22 } else { 28 },
+            TextSize: if room().Y < 500 or room().X < 600 { 22 } else { large(26) },
             Font: .BuilderSansBold,
         )
     }

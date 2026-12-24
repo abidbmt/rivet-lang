@@ -202,7 +202,7 @@ pub fn ask(files: &[File], question: &str) -> Option<String> {
                     &[(&i.name, 3.0), (&said, 1.0)],
                 ));
             }
-            for c in &i.children {
+            for c in i.children.iter().filter(|c| !f.own(i, c)) {
                 let doc = f.doc(c);
                 let said = doc.clone().unwrap_or_default();
                 let found = Found {

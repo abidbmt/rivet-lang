@@ -93,6 +93,24 @@ impl File {
             + 1
     }
 
+    /// Whether a field or a method stands under the line of its struct that
+    /// says that only the struct itself uses what follows, the fields or the
+    /// methods.
+    pub fn own(&self, of: &Item, child: &Item) -> bool {
+        self.ours() && {
+            let first = of
+                .children
+                .iter()
+                .find(|c| (c.kind == Kind::Method) == (child.kind == Kind::Method))
+                .map_or(0, |c| self.start(c));
+            let from = match child.kind {
+                Kind::Method => first,
+                _ => of.span.start as usize,
+            };
+            self.at(from, self.start(child).max(from)).contains(OWN)
+        }
+    }
+
     /// Its first line without its marks, up to its body:
     /// `pub fn eased(share: number) -> number`.
     pub fn head(&self, i: &Item) -> String {
@@ -315,15 +333,21 @@ pub fn show(found: &Found, game: &[File], source: bool) -> String {
     out
 }
 
+/// The line in a struct of the framework under which only it uses the fields,
+/// or the methods.
+const OWN: &str = "    -- Its own from here on";
+
 /// A struct, an enum or a trait with each method's body left out, and of its
-/// comment all but the first sentence.
+/// comment all but the first sentence. What only it uses is counted.
 fn short(file: &File, i: &Item) -> String {
     let (start, end) = (file.start(i), file.end(i));
-    let methods: Vec<&Item> = i
-        .children
-        .iter()
-        .filter(|c| c.kind == Kind::Method)
-        .collect();
+    let (methods, fields): (Vec<&Item>, Vec<&Item>) =
+        i.children.iter().partition(|c| c.kind == Kind::Method);
+    let own = |all: &[&Item]| all.iter().filter(|c| file.own(i, c)).count();
+    let counted = |n: usize, what: &str| {
+        format!("    -- And {n} {what} that only it uses: `--source` shows them.\n")
+    };
+    let (own_fields, own_methods) = (own(&fields), own(&methods));
     if methods.is_empty() {
         return file.at(start, end).to_string();
     }
@@ -335,6 +359,9 @@ fn short(file: &File, i: &Item) -> String {
         fields.push_str(file.at(at, from).trim_end());
         fields.push('\n');
         at = file.end(m);
+        if file.own(i, m) {
+            continue;
+        }
         if let Some(d) = file.doc(m) {
             said.push_str(&format!("    -- {}\n", summary(&d)));
         }
@@ -344,6 +371,15 @@ fn short(file: &File, i: &Item) -> String {
     let rest = rest.strip_suffix('}').unwrap_or(rest).trim_end();
     if !rest.is_empty() {
         fields.push_str(&format!("    {rest}\n"));
+    }
+    if own_methods > 0 {
+        said.push_str(&format!("\n{}", counted(own_methods, "functions")));
+    }
+    if let Some(from) = fields.find(OWN).filter(|_| own_fields + own_methods > 0) {
+        fields.truncate(from);
+    }
+    if own_fields > 0 {
+        fields.push_str(&counted(own_fields, "fields"));
     }
     let between = if fields.trim_end().ends_with('{') {
         ""
@@ -428,7 +464,11 @@ fn offer(file: &File, i: &Item) -> Vec<String> {
     let mut out = vec![line(&file.head(i), doc)];
     // What a file with a thing or two gives is what they do.
     if file.ours() && file.top(false).len() <= FEW {
-        for m in i.children.iter().filter(|c| c.kind == Kind::Method) {
+        for m in i
+            .children
+            .iter()
+            .filter(|c| c.kind == Kind::Method && !file.own(i, c))
+        {
             if let Some(d) = file.doc(m) {
                 out.push(format!("    {}", line(&file.head(m), Some(d))));
             }

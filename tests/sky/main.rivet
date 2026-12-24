@@ -91,6 +91,34 @@ test("it gets dark without a jump, and light again") {
     expect(day.air(start + 23 * 3600).sees() < 250)
 }
 
+test("the hour glides to another, forwards, and goes on from there") {
+    let ana = await join("Ana")
+    sky.go(hour: 22, pace: 0)
+    sky.go(hour: 4, pace: 60, over: 30)
+    let start = sky.since
+    expect(same(sky.hour_at(start), 22, 0.001))
+    expect(same(sky.hour_at(start + 15), 1, 0.001))
+    expect(same(sky.hour_at(start + 30), 4, 0.001))
+    expect(same(sky.hour_at(start + 90), 5, 0.001))
+
+    await task.wait(10)
+    let when = Moment.now()
+    answers.clear()
+    say_air(ana, when)
+    await task.wait(0.5)
+    expect(answers.len() == 1 and alike(answers[1], sky.air(when)))
+
+    -- Another one begins where the first one is, and a new pace alone stops it there.
+    let before = sky.hour_at()
+    sky.go(hour: 12, over: 10)
+    expect(same(sky.hour_at(), before, 0.01))
+    await task.wait(5)
+    let there = sky.hour_at()
+    sky.go(pace: 0)
+    await task.wait(5)
+    expect(same(sky.hour_at(), there, 0.05))
+}
+
 -- The same sky in small steps, the slow way.
 test("the ground gets as wet as the rain that fell") {
     let one = RivetSky()

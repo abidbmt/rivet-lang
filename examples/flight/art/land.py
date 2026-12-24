@@ -3,6 +3,7 @@
 import io, math, os, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+from matplotlib.tri import LinearTriInterpolator, Triangulation
 from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
 from scipy.spatial import Delaunay
 from solid import write_glb
@@ -104,6 +105,8 @@ ISLANDS = [
     Island('Moor', (-19500, -13500), 7600, 330, oval(.66, .62, 0), 71, .5, .75, 5000),
     Island('Hook', (-3000, 14500), 6200, 420, both(oval(.62, .20, .2, -.05, -.30), oval(.20, .52, .1, .42, .10)), 88, .9, 1.0, 5000),
 ]
+# How many trees stand on each.
+TREES = dict(Haven=20000, Cone=3000, Spine=6000, Ring=3500, Flat=4500, Twins=5500, Teeth=1500, Moor=3000, Hook=5500)
 # Which picture each lies in, and where on it: x, y and side as shares of the picture.
 LAYOUT = dict(Haven=(1, 0, 0, 1), Cone=(2, 0, 0, .5), Spine=(2, .5, 0, .5), Moor=(2, 0, .5, .5), Twins=(2, .5, .5, .5),
               Ring=(3, 0, 0, .5), Flat=(3, .5, 0, .5), Teeth=(3, 0, .5, .5), Hook=(3, .5, .5, .5))
@@ -128,6 +131,8 @@ def paint(isle, h, n):
     # Woods: in patches, on slopes not too steep, thinner higher up. Their edge is ragged, and each crown a dot.
     w = smooth(mid * 1.5 + big * .9 + fine * .5 + .10 * isle.green - np.maximum(H - 620, 0) / 700 - np.maximum(12 - H, 0) / 30, .05, .13) * (1 - smooth(S, .75, 1.05))
     crowns = noise((n, n), isle.wide / 22, dice, 2, .7) - .5
+    isle.woods, isle.steep = w[::4, ::4], S[::4, ::4]
+    isle.houses = []
     col = col * (1 - w[..., None]) + (wood * (1 + crowns[..., None] * 1.1)) * w[..., None]
     # Fields on low, even ground: strips of other greens and yellows.
     if isle.green >= .9:
@@ -164,6 +169,7 @@ def paint(isle, h, n):
                 s, l = dice.uniform(4, 7) * k, dice.uniform(6, 12) * k
                 box = (px - l, py - s, px + l, py + s) if dice.random() < .5 else (px - s, py - l, px + s, py + l)
                 pen.rectangle(box, fill=235)
+                isle.houses.append((px / n, py / n, (box[2] - box[0]) / k, (box[3] - box[1]) / k))
                 tile.rectangle(box, fill=tuple(int(q) for q in np.array([(168, 92, 66), (186, 180, 170), (150, 104, 84), (120, 118, 118)][dice.integers(4)]) * dice.uniform(.85, 1.15)))
         a = np.asarray(im, np.float32)[..., None] / 255
         col = col * (1 - a) + np.asarray(roofs, np.float32) * a
@@ -260,10 +266,104 @@ def mesh(isle, h):
     return places[used], back.reshape(tris.shape), q[used] / m
 
 
+# The small picture trees and houses take their colours from: a square each.
+SWATCHES = [(34, 56, 30), (44, 68, 34), (58, 78, 38), (30, 48, 32), (72, 88, 44), (170, 92, 66), (188, 180, 168), (150, 104, 84), (122, 120, 120), (214, 206, 190)]
+
+
+def swatch(k):
+    return (np.asarray(k) + .5) / len(SWATCHES)
+
+
+def ground(places, tris):
+    """How high the drawn ground is at a place: the triangle it stands on, not the smooth hill the triangles follow."""
+    tri = Triangulation(places[:, 0], places[:, 2], tris)
+    return LinearTriInterpolator(tri, places[:, 1]), tri
+
+
+def growth(isle, places, tris, trees):
+    """Trees and houses that stand on the ground, each a list of things alike: where, which way their corners face, their
+    colours, and the triangles of one. A tree is a tapering crown of three sides, a house a box with a roof."""
+    dice = np.random.default_rng(isle.seed + 40)
+    high, _ = ground(places, tris)
+    m = isle.woods.shape[0]
+    # Trees by how thick the wood is there, and more of them at its edge.
+    p = np.clip(isle.woods, 0, 1) ** 1.5
+    edge = np.clip(p - gaussian_filter(p, 12), 0, 1)
+    p = p * .5 + edge * 2.2
+
+    def cleared(x, z):
+        """The airfield stays free."""
+        return isle.field and abs(x - isle.field[0]) < 1750 and -230 < z - isle.field[1] < 340
+
+    if isle.field:
+        gz, gx = (np.mgrid[0:m, 0:m] + .5) / m * isle.wide - isle.wide / 2
+        gx, gz = gx - isle.field[0], gz - isle.field[1]
+        p = p * (1 + 3 * np.exp(-np.hypot(np.clip(abs(gx) - 1500, 0, None), gz) / 1500)) * ~((abs(gx) < 1770) & (gz > -250) & (gz < 360))
+    p = p.ravel()
+    at = dice.choice(m * m, trees, p=p / p.sum())
+    x = ((at % m + dice.random(trees)) / m - .5) * isle.wide
+    z = ((at // m + dice.random(trees)) / m - .5) * isle.wide
+    y = high(x, z).filled(-99)
+    good = y > 4
+    x, y, z = x[good], y[good], z[good]
+    n = len(x)
+    tall, wide, a = dice.uniform(9, 20, n), dice.uniform(3.2, 5.8, n), dice.uniform(0, 2.1, n)
+    V, N = np.zeros((n, 4, 3)), np.zeros((n, 4, 3))
+    for k in range(3):
+        c, s = np.cos(a + k * math.tau / 3), np.sin(a + k * math.tau / 3)
+        V[:, k] = np.c_[x + c * wide, y - 1, z + s * wide]
+        N[:, k] = np.c_[c * .85, np.full(n, .5), s * .85]
+    V[:, 3], N[:, 3] = np.c_[x, y + tall, z], (0, 1, 0)
+    wood = V, N, np.repeat(swatch(dice.integers(0, 5, n))[:, None], 4, 1), np.array([(0, 3, 1), (1, 3, 2), (2, 3, 0)])
+
+    # Every other house of those whose roofs the picture has.
+    V, N, U = [], [], []
+    for hx, hz, w, d in isle.houses[::2]:
+        hx, hz = (hx - .5) * isle.wide, (hz - .5) * isle.wide
+        if cleared(hx, hz):
+            continue
+        hy = high(hx, hz)
+        if np.ma.is_masked(hy) or hy < 4:
+            continue
+        hy, wall, roof, w, d = float(hy) - 1, dice.uniform(4, 6.5), dice.uniform(2, 3.5), w / 2, d / 2
+        turn = d > w
+        w, d = max(w, d), min(w, d)
+        c = lambda i, j, up: (hx + (j * d if turn else i * w), hy + up, hz + (i * w if turn else j * d))
+        pale, tile = swatch(dice.choice([6, 9])), swatch(dice.choice([5, 5, 7, 8]))
+        faces = [((-1, 1, 0), (1, 1, 0), (1, 1, wall), (-1, 1, wall), pale), ((1, -1, 0), (-1, -1, 0), (-1, -1, wall), (1, -1, wall), pale),
+                 ((1, 1, 0), (1, -1, 0), (1, -1, wall), (1, 1, wall), pale), ((-1, -1, 0), (-1, 1, 0), (-1, 1, wall), (-1, -1, wall), pale),
+                 ((-1, 1.15, wall), (1, 1.15, wall), (1, 0, wall + roof), (-1, 0, wall + roof), tile), ((1, -1.15, wall), (-1, -1.15, wall), (-1, 0, wall + roof), (1, 0, wall + roof), tile)]
+        v, nn, u = [], [], []
+        for *q, tone in faces:
+            q = np.array([c(*r) for r in q], float)
+            out = np.cross(q[1] - q[0], q[2] - q[0])
+            if out @ (q.mean(0) - np.array([hx, hy + wall / 2, hz])) < 0:
+                q, out = q[::-1], -out
+            v.append(q); nn.append(np.repeat(out[None] / np.linalg.norm(out), 4, 0)); u.append(np.full(4, tone))
+        V.append(np.concatenate(v)); N.append(np.concatenate(nn)); U.append(np.concatenate(u))
+    one = np.concatenate([np.array([(0, 1, 2), (0, 2, 3)]) + 4 * k for k in range(6)])
+    return [wood] + ([(np.array(V), np.array(N), np.array(U), one)] if V else [])
+
+
+class Grown:
+    """Some thousand trees or houses in one mesh, a hundred times smaller like the ground they stand on."""
+    kind = 'Growth'
+
+    def __init__(self, name, V, N, U, one):
+        self.name, self.V, self.N, self.U, self.one = name, V / 100, N, U, one
+        self.hinge = np.eye(4)
+
+    def triangles(self):
+        n, k = self.V.shape[:2]
+        index = (self.one[None] + np.arange(n)[:, None, None] * k).reshape(-1)
+        v = self.V.reshape(-1, 3)
+        return v, self.N.reshape(-1, 3), [(None, a, .5) for a in self.U.reshape(-1)], index
+
+
 def main(out):
     size = 1024
     sheets = {k: np.zeros((PICTURE, PICTURE, 3), np.uint8) for k in (1, 2, 3)}
-    solids, lines = [], []
+    solids, lines, grown = [], [], []
     for isle in ISLANDS:
         sheet, sx, sy, side = LAYOUT[isle.name]
         n = int(PICTURE * side)
@@ -273,8 +373,21 @@ def main(out):
         v, f, uv = mesh(isle, h)
         print(isle.name, 'top', round(float(h.max())), 'm', len(f), 'triangles')
         solids.append(Plain(isle.name, v, f, np.c_[sx + uv[:, 0] * side, sy + uv[:, 1] * side]))
+        # In squares, so that Roblox draws those in sight, and none has more triangles than it takes.
+        part = 0
+        for V, N, U, one in growth(isle, v, f, TREES[isle.name]):
+            square = np.floor(V.mean(1)[:, [0, 2]] / 3000).astype(int)
+            for key in np.unique(square, axis=0):
+                on = np.flatnonzero((square == key).all(1))
+                for some in np.array_split(on, len(on) * len(one) // 15000 + 1):
+                    part += 1
+                    grown.append(Grown(f'{isle.name}_{part}', V[some], N[some], U[some], one))
+        print('  trees', TREES[isle.name], 'houses', len(isle.houses))
         lines.append(f'{isle.name} {sheet} {isle.at[0]} {isle.at[1]}')
     write_glb(os.path.join(out, 'land.glb'), solids, None, dict(Ground=dict(color=(.4, .45, .3, 1), rough=.95)), [])
+    write_glb(os.path.join(out, 'growth.glb'), grown, None, dict(Growth=dict(color=(1, 1, 1, 1), rough=.95)), [])
+    print(len(grown), 'squares of trees,', sum(len(g.V) * len(g.one) for g in grown), 'triangles')
+    Image.fromarray(np.repeat(np.repeat(np.array([SWATCHES], np.uint8), 16, 0), 16, 1)).save(os.path.join(out, 'growth.png'))
     for k, im in sheets.items():
         Image.fromarray(im).save(os.path.join(out, f'land-{k}.jpg'), quality=82)
     open(os.path.join(out, 'islands.txt'), 'w').write('\n'.join(lines))
