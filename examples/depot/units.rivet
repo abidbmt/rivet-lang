@@ -1,5 +1,6 @@
 use rivet.ways.{Ways}
 use ground.{Ground, CELL}
+use sides.{Side}
 
 -- The ground as each kind of unit walks it: a car needs more room.
 pub struct Field {
@@ -48,80 +49,57 @@ pub struct March {
     front: Vector3? = nil   -- the way it comes to its end, where everybody who stands there faces
 }
 
+-- What a kind of unit is like. A new kind is a line in `Kind` and one of these.
+pub struct Kit {
+    round: number           -- studs from its middle to where the next may stand
+    pace: number            -- studs a second
+    weight: number          -- how hard it is to push aside
+    health: int
+    range: number           -- studs: all see farther than they fire
+    damage: int
+    reload: int             -- steps from a shot to the next
+}
+
+let RIFLEMAN = Kit(round: 2, pace: 14, weight: 1, health: 100, range: 56, damage: 4, reload: 12)
+let GUNNERS = Kit(round: 2.4, pace: 11, weight: 1.5, health: 140, range: 72, damage: 2, reload: 3)
+let CAR = Kit(round: 5, pace: 26, weight: 12, health: 700, range: 64, damage: 25, reload: 25)
+
 -- In the order they stand at the end of a march, from the front.
 pub enum Kind {
     Rifleman
     Gunners
     Car
 
-    -- Studs from its middle to where the next may stand.
-    fn round(self) -> number {
+    fn kit(self) -> Kit {
         match self {
-            Rifleman => 2
-            Gunners => 2.4
-            Car => 5
+            Rifleman => RIFLEMAN
+            Gunners => GUNNERS
+            Car => CAR
         }
     }
+}
 
-    -- Studs a second.
-    fn pace(self) -> number {
-        match self {
-            Rifleman => 14
-            Gunners => 11
-            Car => 26
-        }
-    }
+-- How far a unit is with its march. Whoever chases somebody has no place, only who is in sight or not.
+pub enum Leg {
+    ToEnd                   -- goes the way of all, and has no place yet
+    ToPlace                 -- the way of all still: it has a place, and doesn't see it
+    Alone                   -- finds the way to its place by itself
+    Straight                -- sees its place
+    InSight                 -- sees whom it chases
 
-    -- How hard it is to push aside.
-    fn weight(self) -> number {
+    fn has_place(self) -> bool {
         match self {
-            Rifleman => 1
-            Gunners => 1.5
-            Car => 12
-        }
-    }
-
-    fn health(self) -> int {
-        match self {
-            Rifleman => 100
-            Gunners => 140
-            Car => 700
-        }
-    }
-
-    -- Studs. All see farther than they fire.
-    fn range(self) -> number {
-        match self {
-            Rifleman => 56
-            Gunners => 72
-            Car => 64
-        }
-    }
-
-    fn damage(self) -> int {
-        match self {
-            Rifleman => 4
-            Gunners => 2
-            Car => 25
-        }
-    }
-
-    -- Steps from a shot to the next.
-    fn reload(self) -> int {
-        match self {
-            Rifleman => 12
-            Gunners => 3
-            Car => 25
+            ToPlace | Alone | Straight => true
+            ToEnd | InSight => false
         }
     }
 }
 
 pub entity struct Unit {
     id: int                 -- what a client knows it by
-    side: int
-    kind: Kind = .Rifleman
-    round: number = 2
-    weight: number = 1
+    side: Side
+    kind: Kind
+    kit: Kit
     at: Vector3
     was: Vector3
     speed: Vector3 = Vector3(0, 0, 0)
@@ -131,21 +109,17 @@ pub entity struct Unit {
     -- of one march may change places among themselves.
     march: March? = nil
     place: Vector3
-    placed: bool = false
-    sees_place: bool = false
-
-    -- Whether it goes there by itself: it came to the end of the march and still doesn't see its place.
-    alone: bool = false
+    leg: Leg = .ToEnd
+    going: bool = false
     stuck: int = 0          -- looks since it last got anywhere
     close: int = 0          -- steps that it has been all but there
     handed: int = 0         -- times it was sent on for another
-    going: bool = false
 
     -- What it was told to do, and what comes after that.
     task: Task? = nil
     later: [Task] = []
 
-    health: int = 100
+    health: int
     foe: Unit? = nil        -- whom it fires at
     ready: int = 0          -- the step from which it can fire again
     stands: bool = false    -- to fire
@@ -157,30 +131,53 @@ pub entity struct Unit {
     told_speed: Vector3 = Vector3(0, 0, 0)
     told_way: Vector3 = Vector3(0, 0, 0)
     told: int = -1
-    known: int = 0          -- which sides were told of it: 1, 2, or 3 for both
+    known: int = 0          -- which sides were told of it (`Side.is_in`)
 }
 
 pub let everyone: [int: Unit] = [:]
 var last_id = 0
 
-pub fn add_unit(side: int, kind: Kind, at: Vector3) -> Unit {
+pub fn add_unit(side: Side, kind: Kind, at: Vector3) -> Unit {
     last_id += 1
+    let kit = kind.kit()
 
     let unit = Unit.add(
         id: last_id,
         side: side,
         kind: kind,
-        round: kind.round(),
-        weight: kind.weight(),
-        health: kind.health(),
+        kit: kit,
+        health: kit.health,
         at: at,
         was: at,
         place: at,
-        way: if side == 1 { Vector3(1, 0, 0) } else { Vector3(-1, 0, 0) },
+        way: Vector3(side.ahead(), 0, 0),
     )
 
     everyone[last_id] = unit
     unit
+}
+
+pub fn units_of(side: Side) -> [Unit] {
+    let units: [Unit] = []
+
+    for unit in Unit {
+        if unit.side == side {
+            units.push(unit)
+        }
+    }
+
+    units
+}
+
+-- Those who haven't fallen.
+pub fn living(units: [Unit]) -> [Unit] {
+    units.filter(|unit| Unit.has(unit))
+}
+
+-- Whom it was told to go after, as long as they stand.
+pub fn prey_of(unit: Unit) -> Unit? {
+    let prey = unit.march?.prey ?? return nil
+    if Unit.has(prey) { prey } else { nil }
 }
 
 pub fn remove_unit(unit: Unit) {

@@ -1,8 +1,9 @@
 use meter.{note}
-use map.{FIELD, base_of}
-use units.{Unit, Kind, Order, everyone}
+use map.{FIELD}
+use sides.{Side}
+use units.{Unit, Order, everyone, units_of}
 use orders.{give}
-use battle.{muster, clear_battle, see_and_fire, walk, tick}
+use battle.{muster_side, clear_battle, see_and_fire, walk, tick}
 use crowd.{STEP}
 use sight.{sees}
 use fight.{shots, fallen}
@@ -14,49 +15,37 @@ use plant_shown.{BeltView, ShellView, see_plant, see_belts, see_shells}
 
 -- The game on the server: who commands which side, the battle's steps, and what each side is told.
 
-let MEN = 480
-let GUNNERS = 100
-let CARS = 20
-
 pub player struct Seat {
-    side: int = 0
+    side: Side? = nil
 }
 
-pub synced var men_left = [0, 0]
-
-fn players_of(side: int) -> [Player] {
+fn players_of(side: Side) -> [Player] {
     Players.playing().filter(|player| Seat.of(player)?.side == side)
 }
 
 fn begin_battle() {
     clear_battle()
 
-    for side in 1..2 {
-        let east = if side == 1 { 1 } else { -1 }
-        let base = base_of(side)
-        muster(side, .Rifleman, MEN, base + Vector3(east * 62, 0, 0))
-        muster(side, .Gunners, GUNNERS, base + Vector3(east * 8, 0, 0))
-        muster(side, .Car, CARS, base - Vector3(east * 26, 0, 0))
+    for side in Side.cases {
+        muster_side(side)
     }
 
-    count_men()
-
     for player in Players.playing() {
-        let side = Seat.of(player)?.side ?? 1
+        let side = Seat.of(player)?.side ?? .West
         see_start(player, side)
         show_plant(player, side)
     }
 }
 
-fn show_plant(player: Player, side: int) {
-    let factory = plants[side].factory
+fn show_plant(player: Player, side: Side) {
+    let factory = plants.of(side).factory
     let belts = factory.belts.map(|belt| BeltView(put: belt.put.copy(), taken: belt.taken))
     see_plant(player, side, tick, belts, factory.works.map(|works| works.why))
 }
 
 -- What changed on a side's belts, and the shells that a side sees fly or land.
-fn tell_of_plant(side: int, players: [Player]) {
-    let factory = plants[side].factory
+fn tell_of_plant(side: Side, players: [Player]) {
+    let factory = plants.of(side).factory
     let changed = factory.puts.len() + factory.takes.len() + factory.stopped.len() > 0
     let shells = fired.filter(|shell| shell.side == side or sees(side, shell.to) or sees(side, shell.from))
 
@@ -72,19 +61,9 @@ fn tell_of_plant(side: int, players: [Player]) {
     }
 }
 
-fn count_men() {
-    let left = [0, 0]
-
-    for unit in Unit {
-        left[unit.side] += 1
-    }
-
-    men_left = left
-}
-
 -- A newcomer goes to the side with fewer players, and is told of everything it sees.
 on Players.entered |player| {
-    let side = if players_of(1).len() <= players_of(2).len() { 1 } else { 2 }
+    let side = if players_of(.West).len() <= players_of(.East).len() { Side.West } else { Side.East }
     let seat = Seat.of(player) ?? return
     seat.side = side
     see_start(player, side)
@@ -92,7 +71,7 @@ on Players.entered |player| {
     let known: [Fresh] = []
 
     for unit in Unit {
-        if unit.known // side % 2 == 1 {
+        if side.is_in(unit.known) {
             known.push(fresh_of(unit, tick))
         }
     }
@@ -131,7 +110,7 @@ pub server remote fn command(player: Player, units: [int], to: Command, queued: 
     }
 }
 
-fn order_of(side: int, command: Command) -> Order? {
+fn order_of(side: Side, command: Command) -> Order? {
     match command {
         Walk(at) => if on_map(at) { Order.Walk(at) } else { nil }
         Fight(at) => if on_map(at) { Order.Fight(at) } else { nil }
@@ -152,26 +131,26 @@ fn on_map(at: Vector3) -> bool {
 fn tell() {
     let astray = compare(tick)
 
-    for side in 1..2 {
+    for side in Side.cases {
         let players = players_of(side)
         tell_of_plant(side, players)
-        let gone = fallen.filter(|loss| loss.known // side % 2 == 1).map(|loss| -loss.id)
+        let gone = fallen.filter(|loss| side.is_in(loss.known)).map(|loss| -loss.id)
         let fresh: [Fresh] = []
 
         for unit in Unit {
             let sees_it = unit.side == side or sees(side, unit.at)
-            let knows = unit.known // side % 2 == 1
+            let knows = side.is_in(unit.known)
 
             if sees_it and not knows {
-                unit.known += side
+                unit.known += side.bit()
                 fresh.push(fresh_of(unit, tick))
             } else if knows and not sees_it {
-                unit.known -= side
+                unit.known -= side.bit()
                 gone.push(unit.id)
             }
         }
 
-        let moves = astray.filter(|one| one.unit.known // side % 2 == 1).map(|one| one.move)
+        let moves = astray.filter(|one| side.is_in(one.unit.known)).map(|one| one.move)
         let seen_shots = shots_seen(side)
 
         for player in players {
@@ -193,11 +172,11 @@ fn tell() {
 }
 
 -- Who fires is named only to a side that sees them.
-fn shots_seen(side: int) -> [Flash] {
+fn shots_seen(side: Side) -> [Flash] {
     let seen: [Flash] = []
 
     for shot in shots {
-        if shot.at_known // side % 2 == 1 and shot.from_known // side % 2 == 1 {
+        if side.is_in(shot.at_known) and side.is_in(shot.from_known) {
             seen.push(Flash(from: math.clamp(shot.from, 0, 4095), at: math.clamp(shot.at, 0, 4095)))
         }
     }
@@ -219,7 +198,7 @@ on RunService.Heartbeat |dt| {
         note("fire", start)
         part = 2
     } else if part == 2 {
-        for side in 1..2 {
+        for side in Side.cases {
             if players_of(side).len() == 0 {
                 think(side, tick)
             }
@@ -240,9 +219,7 @@ on RunService.Heartbeat |dt| {
 begin_battle()
 
 every(1) {
-    count_men()
-
-    if men_left[1] == 0 or men_left[2] == 0 {
+    if Side.cases.find(|side| units_of(side).len() == 0) != nil {
         begin_battle()
     }
 }
