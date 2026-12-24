@@ -231,7 +231,7 @@ client {
 on Players.entered {
     let list: [string] = []
 
-    for player in Players.playing {
+    for player in Players.playing() {
         list.push(player.Name)
     }
 

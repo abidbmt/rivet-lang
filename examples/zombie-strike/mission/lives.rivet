@@ -62,8 +62,8 @@ fn end_if_all_dead() {
         return
     }
 
-    for player in Players.playing {
-        if player.life != nil {
+    for player in Players.playing() {
+        if player.life() != nil {
             return
         }
     }
@@ -126,7 +126,7 @@ on hurt_player |player, damage| {
 -- their gold from the mission, up to five times.
 @limit(per_second: 1)
 pub server remote fn respawn_me(player: Player) {
-    if no_respawns() or player.life != nil {
+    if no_respawns() or player.life() != nil {
         return
     }
 

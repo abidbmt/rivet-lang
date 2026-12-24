@@ -53,7 +53,7 @@ pub server remote fn give_up(player: Player) {
 pub fn bleed() {
     let now = Moment.now()
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let soldier = Soldier.of(player) ?? continue
 
         if soldier.life == .Alive and soldier.bleeding {
@@ -140,7 +140,7 @@ pub fn bandage_released(player: Player) {
 pub fn work_on() {
     let now = Moment.now()
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let soldier = Soldier.of(player) ?? continue
         let took = now - soldier.doing_since
 

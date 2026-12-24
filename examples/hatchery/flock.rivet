@@ -40,7 +40,7 @@ on Players.entered |player, stay| {
 }
 
 every(1) {
-    var rows = Players.playing.map(|p| Row(name: p.DisplayName, coins: Flock.of(p)?.coins ?? 0))
+    var rows = Players.playing().map(|p| Row(name: p.DisplayName, coins: Flock.of(p)?.coins ?? 0))
     rows.sort(|a, b| a.coins > b.coins)
 
     while rows.len() > BOARD_ROWS {

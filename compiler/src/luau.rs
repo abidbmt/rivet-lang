@@ -152,7 +152,7 @@ fn belongs(p: &Program, s: &TStmt, side: Side, tests: Option<&Reach>) -> bool {
         {
             return r.roblox.iter().any(|(g, _)| g == f);
         }
-        return belongs(p, s, side, None);
+        return belongs_here(p, s, side);
     }
     if let Some(r) = tests {
         return match s {
@@ -161,6 +161,19 @@ fn belongs(p: &Program, s: &TStmt, side: Side, tests: Option<&Reach>) -> bool {
             _ => false,
         };
     }
+    if let TStmt::Fn { f, .. } = s
+        && side == Side::Server
+        && p.server_skips.get(*f as usize).copied().unwrap_or(false)
+    {
+        return false;
+    }
+    belongs_here(p, s, side)
+}
+
+/// Whether a top-level statement belongs on this side, whatever reaches it:
+/// in a build with tests on Roblox, where a test may call what the game
+/// doesn't.
+fn belongs_here(p: &Program, s: &TStmt, side: Side) -> bool {
     match s {
         TStmt::Client { .. } => side == Side::Client,
         TStmt::Fn { f, .. } if p.fns[*f as usize].test.is_some() => false,
@@ -598,29 +611,6 @@ fn write_with(
         "rivet_life",
         "rivet_life_end",
         "rivet_now",
-        "rivet_entered",
-        "rivet_inside",
-        "rivet_in_players",
-        "rivet_in_list",
-        "rivet_in_heard",
-        "rivet_in_waits",
-        "rivet_in_run",
-        "rivet_in_come",
-        "rivet_in_join",
-        "rivet_playing",
-        "rivet_game_entered",
-        "rivet_live",
-        "rivet_zones",
-        "rivet_zone_players",
-        "rivet_zone_beat",
-        "rivet_zone_step",
-        "rivet_zone_drop",
-        "rivet_zone_time",
-        "rivet_zone_last",
-        "rivet_zone_spare",
-        "rivet_body",
-        "rivet_overlaps",
-        "rivet_sweeps",
         "rivet_clock",
         "rivet_lives",
         "rivet_tie",
@@ -711,12 +701,18 @@ fn write_with(
         reserved.insert(n.to_string());
     }
     // Two files may each have a function of the same name: the later is
-    // renamed, since the Luau is one module.
+    // renamed, since the Luau is one module. The game's are named before
+    // the framework's, so a game's `step` stays `step`.
+    let framework = |span: crate::source::Span| {
+        crate::framework::owns(&file.parts[file.part_at(span.start)].name)
+    };
     let mut fn_taken = reserved.clone();
-    let fn_names: Vec<String> = program
-        .fns
-        .iter()
-        .map(|f| {
+    let mut fn_order: Vec<usize> = (0..program.fns.len()).collect();
+    fn_order.sort_by_key(|&i| framework(program.fns[i].span));
+    let mut fn_named: Vec<(usize, String)> = fn_order
+        .into_iter()
+        .map(|i| (i, &program.fns[i]))
+        .map(|(i, f)| {
             // A method, `Signal.fire`, is the local function `Signal_fire`;
             // an operator's, `Money.+`, is `Money_add`, by Luau's metamethods.
             let name = match f.name.rsplit_once('.') {
@@ -737,14 +733,16 @@ fn write_with(
             };
             let n = free_name(&name, &fn_taken, &HashSet::new());
             fn_taken.insert(n.clone());
-            n
+            (i, n)
         })
         .collect();
+    fn_named.sort();
+    let fn_names: Vec<String> = fn_named.into_iter().map(|(_, n)| n).collect();
     // A local never takes a function's name: the functions are named at the
     // top, and a local of the same name would hide one.
     let mut for_locals = reserved.clone();
     for_locals.extend(fn_names.iter().cloned());
-    let mut names = local_names(program, &for_locals);
+    let mut names = local_names(program, &for_locals, &|l: &Local| framework(l.span));
     // Each block's table takes a name no other takes, and each of its
     // locals a field of its own: two locals of one name may both be there.
     let mut tables = HashMap::new();
@@ -1279,30 +1277,6 @@ fn write_with(
     if w.clock_follows {
         w.line("local rivet_clock: number? = nil");
     }
-    let zones = used.iter().any(|&e| {
-        matches!(&program.expr(e).kind,
-            TExprKind::Static(path, _) if path == "rivet_entered" || path == "rivet_inside")
-    });
-    let game_entered = used.iter().any(|&e| {
-        matches!(&program.expr(e).kind,
-            TExprKind::Static(path, _) if path == "rivet_game_entered")
-    });
-    // `Players.spawned` and `player.life`: each life of a character.
-    let spawned = used.iter().any(|&e| {
-        matches!(&program.expr(e).kind,
-            TExprKind::Static(path, _) if path == "rivet_live.spawned")
-    });
-    let lives = spawned
-        || used.iter().any(|&e| {
-            matches!(&program.expr(e).kind,
-                TExprKind::Static(path, _) if path == "rivet_live.of")
-        });
-    let playing = game_entered
-        || lives
-        || used.iter().any(|&e| {
-            matches!(&program.expr(e).kind,
-                TExprKind::Static(path, _) if path == "rivet_playing")
-        });
     // A state machine's checks, and the lifetimes of its places' cases.
     let mut checked_enums: BTreeSet<EnumId> = BTreeSet::new();
     let mut states = false;
@@ -1330,10 +1304,7 @@ fn write_with(
             w.lines(&goes_table(program, eid));
         }
     }
-    if zones
-        || game_entered
-        || lives
-        || states
+    if states
         || used
             .iter()
             .any(|&e| program.expr(e).ty == crate::types::LIFETIME)
@@ -1342,20 +1313,6 @@ fn write_with(
     }
     if states {
         w.lines(crate::runtime::STATE_LIFE);
-    }
-    if zones {
-        w.lines(crate::runtime::ZONES);
-    }
-    if playing {
-        // A test runs where there is no physics, on the stand-in server or
-        // in a Luau execution task, so no Humanoid dies but by its health,
-        // and hearing `Died` would set the test aside.
-        let died = tests.is_none();
-        w.lines(&crate::runtime::playing(
-            game_entered,
-            lives.then_some(died),
-            spawned,
-        ));
     }
     let mine_sent = side == Side::Server
         && !testing
@@ -3244,7 +3201,11 @@ fn free_name(name: &str, reserved: &HashSet<String>, rivet: &HashSet<&str>) -> S
     n
 }
 
-fn local_names(p: &Program, reserved: &HashSet<String>) -> Vec<String> {
+fn local_names(
+    p: &Program,
+    reserved: &HashSet<String>,
+    framework: &dyn Fn(&Local) -> bool,
+) -> Vec<String> {
     let rivet: HashSet<&str> = p
         .locals
         .iter()
@@ -3263,23 +3224,23 @@ fn local_names(p: &Program, reserved: &HashSet<String>) -> Vec<String> {
             _ => None,
         })
         .collect();
+    // The game's top-level names are named before the framework's.
     let mut top_taken = reserved.clone();
-    let mut names: Vec<String> = p
-        .locals
-        .iter()
-        .enumerate()
-        .map(|(i, l)| {
-            if l.name == "_" || l.made != Made::No {
-                "_".to_string()
-            } else if top.contains(&(i as LocalId)) {
-                let n = free_name(&l.name, &top_taken, &rivet);
-                top_taken.insert(n.clone());
-                n
-            } else {
-                free_name(&l.name, reserved, &rivet)
-            }
-        })
-        .collect();
+    let mut names: Vec<String> = vec![String::new(); p.locals.len()];
+    let mut order: Vec<usize> = (0..p.locals.len()).collect();
+    order.sort_by_key(|&i| top.contains(&(i as LocalId)) && framework(&p.locals[i]));
+    for i in order {
+        let l = &p.locals[i];
+        names[i] = if l.name == "_" || l.made != Made::No {
+            "_".to_string()
+        } else if top.contains(&(i as LocalId)) {
+            let n = free_name(&l.name, &top_taken, &rivet);
+            top_taken.insert(n.clone());
+            n
+        } else {
+            free_name(&l.name, reserved, &rivet)
+        };
+    }
     // A name the optimizer made to hold a value read once is unlike every
     // other, so it hides none. One that holds a top-level name's value takes
     // that name, and hides it where it reads the same.
@@ -6896,17 +6857,22 @@ impl Writer<'_> {
                 let typed = var.map_or("_".to_string(), |v| self.typed_name(v));
                 let k = key.map_or("_".to_string(), |k| self.typed_name(k));
                 // A map is gone over as it was when the loop began: a copy,
-                // when the loop may set or remove one of its keys.
+                // when the loop may set or remove one of its keys, besides
+                // taking out the key it is on.
                 let lty = self.p.expr(*list).ty;
                 let over = if matches!(self.p.types.get(lty), Ty::Map(..) | Ty::Set(_)) && {
                     if self.analysis.is_none() {
                         self.analysis = Some(crate::effects::Analysis::new(self.p));
                     }
-                    self.analysis
-                        .as_ref()
-                        .unwrap()
-                        .block(self.p, body)
-                        .sets_map(lty)
+                    let changes = self.analysis.as_ref().unwrap().block(self.p, body);
+                    match (key, self.p.types.get(lty)) {
+                        (Some(k), Ty::Map(..)) => changes.sets_map_besides(lty, *k),
+                        (None, Ty::Set(_)) => match var {
+                            Some(v) => changes.sets_map_besides(lty, *v),
+                            None => changes.sets_map(lty),
+                        },
+                        _ => changes.sets_map(lty),
+                    }
                 } {
                     format!("table.clone({})", l.text)
                 } else {

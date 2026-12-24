@@ -425,7 +425,7 @@ pub fn vesterian(ore: Ore, _: Item) -> bool {
     BoolValue(Name: "Vesterian", Parent: ore)
     var times = 2
 
-    for player in Players.playing {
+    for player in Players.playing() {
         if player.FindFirstChild("Vesterian") != nil {
             times += 1
         }

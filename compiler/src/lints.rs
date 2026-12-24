@@ -102,7 +102,7 @@ pub enum Lint {
     /// A file's map keyed by `Player`, which a `player struct` says.
     PlayerMap,
     /// `Players.GetPlayers()`, which counts players still loading: who can
-    /// play is `Players.playing`.
+    /// play is `Players.playing()`.
     LoadingPlayers,
     /// `Players.GetPlayerFromCharacter(hit.Parent as? Model ?? return)`: a
     /// player found from a part's parent, which misses an accessory's

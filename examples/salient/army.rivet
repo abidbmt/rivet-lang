@@ -88,7 +88,7 @@ pub fn team_of(side: Side) -> Team {
 
 -- Who of a side is in the server.
 pub fn army(side: Side) -> [Player] {
-    Players.playing.filter(|p| Soldier.of(p)?.side == side)
+    Players.playing().filter(|p| Soldier.of(p)?.side == side)
 }
 
 -- A newcomer joins the side with fewer; a tie goes North.
@@ -113,7 +113,7 @@ pub fn alive(player: Player) -> bool {
 
 -- Who of `side` stands on the field and can fight.
 pub fn fighting(side: Side) -> [Player] {
-    Players.playing.filter(|p| {
+    Players.playing().filter(|p| {
         let soldier = Soldier.of(p) ?? return false
         soldier.side == side and soldier.life == .Alive
     })

@@ -173,7 +173,7 @@ pub fn send_trucks() {
         }
     }
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let soldier = Soldier.of(player) ?? continue
         var list = near[player.UserId] ?? []
 

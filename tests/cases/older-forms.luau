@@ -1,4 +1,6 @@
 -- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
+local greet
+
 @native local function rivet_show_list_string_int(value: {any})
 	local parts: {any} = {}
 
@@ -14,24 +16,146 @@
 	return if rivet_map_len(value) == 0 then "[:]" else "[" .. table.concat(parts, ", ") .. "]"
 end
 
+local players_in: {any} = {}
+local players_loading: {any} = {}
+local players_heard: boolean = false
+local greeters: {any} = {}
+
+@native local function player_comes(player)
+	players_loading[player] = nil
+
+	if player.Parent == nil or table.find(players_in, player) ~= nil then
+		return
+	end
+
+	table.insert(players_in, player)
+
+	for _, g: {any} in table.clone(greeters) do
+		greet(g, player)
+	end
+end
+
+@native local function player_loads(player)
+	if players_loading[player] ~= nil then
+		return
+	end
+
+	local watch = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+	players_loading[player] = watch
+
+	rivet_tie(player:GetPropertyChangedSignal("Presence"):Connect(rivet_thread("`on` at rivet/players.rivet:46", function()
+		if player.Presence == Enum.PlayerPresence.Connected then
+			rivet_life_end(watch)
+			player_comes(player)
+		end
+	end, true)), watch)
+end
+
+@native local function player_leaves(player)
+	local watch = players_loading[player]
+
+	if watch ~= nil then
+		players_loading[player] = nil
+		rivet_life_end(watch)
+	end
+
+	do
+		local _2 = players_in
+		local _3 = 0
+
+		for _4 = 1, #_2 do
+			local p = _2[_4]
+
+			if p ~= player then
+				_3 += 1
+				_2[_3] = p
+			end
+		end
+
+		for _4 = #_2, _3 + 1, -1 do
+			_2[_4] = nil
+		end
+	end
+
+	for _, g: {any} in table.clone(greeters) do
+		local g_stays: {any} = g.stays
+		local stay = g_stays[player]
+
+		if stay ~= nil then
+			g_stays[player] = nil
+			rivet_life_end(stay)
+		end
+	end
+end
+
+@native local function hear_players()
+	if players_heard then
+		return
+	end
+
+	players_heard = true
+	local always = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+
+	rivet_tie(Players.PlayerAdded:Connect(rivet_thread("`on` at rivet/players.rivet:81", function(player)
+		if player.Presence == Enum.PlayerPresence.Connected then
+			player_comes(player)
+		else
+			player_loads(player)
+		end
+	end, true)), always)
+
+	rivet_tie(Players.PlayerRemoving:Connect(rivet_thread("`on` at rivet/players.rivet:89", function(player)
+		player_leaves(player)
+	end, true)), always)
+
+	for _, player in Players:GetPlayers() do
+		if player.Presence == Enum.PlayerPresence.Connected then
+			table.insert(players_in, player)
+		else
+			player_loads(player)
+		end
+	end
+end
+
+@native function greet(g: {any}, player)
+	if not g.live or g.stays[player] ~= nil then
+		return
+	end
+
+	local stay = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
+	local run = g.heard
+	g.stays[player] = stay
+
+	task.spawn(rivet_thread("`spawn` at rivet/players.rivet:112", function()
+		rivet_run(run, player, stay)
+	end))
+end
+
+hear_players()
+
+local function Players_playing(self)
+	hear_players()
+	return table.clone(players_in)
+end
+
 local coins: number = 125
 coins += 5
 coins += 5
 local name: string = "Ana"
 name ..= "!"
 local list: {any} = {1, 2}
-local _2 = list[1] + 1
-list[1] = _2
+local _5 = list[1] + 1
+list[1] = _5
 local greeting: string = "hi " .. name
 local joined: string = name .. name
 local kind_text: string = `{name} has {coins} coins`
-local _3 = coins // 40
-if _3 * 0 ~= 0 then rivet_whole("math.floor") end
-local crates: number = _3
+local _6 = coins // 40
+if _6 * 0 ~= 0 then rivet_whole("math.floor") end
+local crates: number = _6
 local shares: number = coins // 40
-local _4 = coins // 2.5
-if _4 * 0 ~= 0 then rivet_whole("math.floor") end
-local scale: number = _4
+local _7 = coins // 2.5
+if _7 * 0 ~= 0 then rivet_whole("math.floor") end
+local scale: number = _7
 local flag: boolean = coins > 3
 local maybe: boolean? = nil
 
@@ -59,23 +183,23 @@ end
 			top = row
 		end
 
-		local _5 = row.score
-		local _7
+		local _8 = row.score
+		local _10
 		local it: {any}? = top
 
 		if it ~= nil then
-			_7 = it.score
+			_10 = it.score
 		else
-			_7 = nil
+			_10 = nil
 		end
 
-		local _6 = _7
+		local _9 = _10
 
-		if _6 == nil then
-			_6 = 0
+		if _9 == nil then
+			_9 = 0
 		end
 
-		if _5 > _6 then
+		if _8 > _9 then
 			top = row
 		end
 	end
@@ -100,17 +224,17 @@ local function local_scores()
 	return rivet_map_len(mine)
 end
 
-local function _8()
+local function _11()
 	print("now")
 end
 
-task.spawn(_8)
+task.spawn(_11)
 
-local function _9()
+local function _12()
 	print("later")
 end
 
-task.delay(1, _9)
+task.delay(1, _12)
 
 task.spawn(rivet_thread("`spawn` at older-forms.rivet:95", function()
 	local lamp = workspace:WaitForChild("Lamp", 5)
@@ -123,10 +247,10 @@ Players.PlayerAdded:Connect(rivet_thread("`on` at older-forms.rivet:100", functi
 
 	do
 		do
-			local _10 = Instance.new("IntValue")
-			_10.Name = "Coins"
-			_10.Value = 0
-			_10.Parent = folder
+			local _13 = Instance.new("IntValue")
+			_13.Name = "Coins"
+			_13.Value = 0
+			_13.Parent = folder
 		end
 	end
 
@@ -134,7 +258,7 @@ Players.PlayerAdded:Connect(rivet_thread("`on` at older-forms.rivet:100", functi
 end, true))
 
 print(#Players:GetPlayers())
-print(#rivet_playing())
+print(#Players_playing(Players))
 local pad = Instance.new("Part")
 pad.Name = "Pad"
 pad.Anchored = true
@@ -181,22 +305,22 @@ coin.Image = "rbxthumb://type=AvatarHeadShot&id=1&w=150&h=150"
 print(crates + shares + scale + list[1])
 print(greeting .. joined .. kind_text .. pick_text(0) .. first_word(1))
 print(rivet_map_len(scores) + local_scores())
-local _12
+local _15
 local it__: {any}? = top_row({{score = 3}})
 
 if it__ ~= nil then
-	_12 = it__.score
+	_15 = it__.score
 else
-	_12 = nil
+	_15 = nil
 end
 
-local _11 = _12
+local _14 = _15
 
-if _11 == nil then
-	_11 = 0
+if _14 == nil then
+	_14 = 0
 end
 
-print(_11)
+print(_14)
 local caught: {any} = {}
 caught["cod"] = (caught["cod"] or 0) + 1
 caught["cod"] = (caught["cod"] or 0) + 1

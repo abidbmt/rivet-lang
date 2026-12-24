@@ -77,7 +77,7 @@ fn title_of(kind: ZombieKind, body: ZombieBody) -> string {
 -- A zombie's health: more for each player beyond the first.
 fn health_of(kind: ZombieKind) -> number {
     let health = stat(kind, .Health) ?? 100
-    health * (1 + HEALTH_PER_PLAYER * (Players.playing.len() - 1))
+    health * (1 + HEALTH_PER_PLAYER * (Players.playing().len() - 1))
 }
 
 pub fn speed_of(walker: Walker) -> number {
@@ -96,7 +96,7 @@ fn huntable(player: Player) -> bool {
     }
 
     if DUNGEON.mode == .Mission and not left_start.has(player) {
-        if START_PAD.players.contains(player) {
+        if START_PAD.players().contains(player) {
             return false
         }
 
@@ -118,7 +118,7 @@ fn pick_focus(walker: Walker, forced: Player?) -> Player? {
         }
     }
 
-    let alive = Players.playing.filter(|player| (player.Character?.Humanoid.Health ?? 0) > 0)
+    let alive = Players.playing().filter(|player| (player.Character?.Humanoid.Health ?? 0) > 0)
 
     if alive.len() == 0 {
         return nil
@@ -167,7 +167,7 @@ pub fn wander(walker: Walker) {
 fn look(walker: Walker) {
     let at = walker.body.HumanoidRootPart.Position
 
-    for player in Players.playing {
+    for player in Players.playing() {
         if not huntable(player) {
             continue
         }
@@ -201,7 +201,7 @@ pub fn hunt(walker: Walker, forced: Player?) {
     walker.mind = .Hunt(focus)
     humanoid.WalkSpeed = speed_of(walker)
 
-    if let life = focus.life {
+    if let life = focus.life() {
         on life.ended until walker.mind {
             hunt(walker, nil)
         }
@@ -265,7 +265,7 @@ fn swing(walker: Walker) {
     let damage = stat(walker.kind, .Damage) ?? 0
     let extra = stat(walker.kind, .MaxHealthDamage)
 
-    for player in Players.playing {
+    for player in Players.playing() {
         if sees(root.Position, player, ATTACK_RANGE) {
             hurt_player(player, damage_against(player, damage, extra))
         }
@@ -291,7 +291,7 @@ fn explode(walker: Walker) {
     die(walker)
     let damage = stat(.Bomber, .Damage) ?? 0
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let root = player.Character?.HumanoidRootPart ?? continue
 
         if (root.Position - at).Magnitude <= BOMBER_BLAST {

@@ -38,7 +38,7 @@ fn near(player: Player, at: Vector3) -> bool {
 on workspace.ChildAdded |child| {
     open(child)
 
-    for player in Players.playing {
+    for player in Players.playing() {
         if near(player, Vector3(0, 0, 0)) {
             print(player.Name)
         }

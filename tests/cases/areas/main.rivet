@@ -22,14 +22,14 @@ test("standing on the pad is in it, and stepping off ends the stay") {
     let ana = await join("Ana", at: Vector3(0, 4, 0))
     await task.wait(0.1)
     expect(log.join(", ") == "Ana in")
-    expect(pad.players.len() == 1)
+    expect(pad.players().len() == 1)
     ana.Character!.PivotTo(CFrame(20, 4, 0))
     await task.wait(0.1)
     expect(log.join(", ") == "Ana in, Ana out")
-    expect(pad.players.len() == 0)
+    expect(pad.players().len() == 0)
     let bo = await join("Bo", at: Vector3(3, 4, 3))
     await task.wait(0.1)
-    expect(pad.players[1] == bo)
+    expect(pad.players()[1] == bo)
     expect(log.len() == 3)
 }
 
@@ -37,7 +37,7 @@ test("a player still loading, or watching an ad, is in no part and near nobody")
     let ana = await join("Ana", at: Vector3(0, 4, 0), loading: 5)
     await task.wait(1)
     expect(log.len() == 0)
-    expect(pad.players.len() == 0)
+    expect(pad.players().len() == 0)
     expect(players_near(Vector3(0, 4, 0), 10).len() == 0)
     await task.wait(5)
     expect(log.join(", ") == "Ana in")
@@ -91,13 +91,13 @@ test("a part outside the Workspace holds nobody, and dying ends a stay") {
 
     let ed = await join("Ed", at: Vector3(-50, 3, 0))
     await task.wait(0.1)
-    expect(room.players.len() == 0)
+    expect(room.players().len() == 0)
     room.Parent = workspace
     await task.wait(0.1)
-    expect(room.players[1] == ed)
+    expect(room.players()[1] == ed)
     ed.Character!.Humanoid.Health = 0
     await task.wait(0.1)
-    expect(room.players.len() == 0)
+    expect(room.players().len() == 0)
     expect(ended == 1)
 }
 

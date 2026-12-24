@@ -1,0 +1,49 @@
+struct Coin {
+    worth: int
+}
+
+impl Coin {
+    fn doubled(self) -> int {
+        self.worth * 2
+    }
+}
+
+impl number {
+    fn half(self) -> number {
+        self / 2
+    }
+}
+
+impl Instance {
+    fn destroy(self) {
+        print("gone")
+    }
+
+    fn Top(self) -> int {
+        1
+    }
+
+    fn make() -> Part {
+        Part()
+    }
+}
+
+impl BasePart {
+    fn top(self) -> Vector3 {
+        self.Position + Vector3(0, self.Size.Y / 2, 0)
+    }
+}
+
+let pad = Part(Parent: workspace)
+let at = pad.top
+pad.top = Vector3(0, 0, 0)
+let box = Model(Parent: workspace)
+print(box.top())
+
+if true {
+    impl Model {
+        fn first(self) -> Instance? {
+            self.GetChildren()[1]
+        }
+    }
+}

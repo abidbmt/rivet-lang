@@ -86,7 +86,7 @@ every(1) {
         mote.age += 1
     }
 
-    for player in Players.playing {
+    for player in Players.playing() {
         sold_MY(player, 1)
     }
 }

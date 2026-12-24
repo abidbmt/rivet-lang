@@ -32,6 +32,29 @@ use crate::roblox::{Member, api};
 use crate::typed::*;
 use crate::types::{Ty, TypeId};
 
+/// Roblox's methods of an Instance that only look: they change nothing and
+/// fire nothing, so no handler runs inside them.
+const LOOKS: &[&str] = &[
+    "FindFirstAncestor",
+    "FindFirstAncestorOfClass",
+    "FindFirstAncestorWhichIsA",
+    "FindFirstChild",
+    "FindFirstChildOfClass",
+    "FindFirstChildWhichIsA",
+    "FindFirstDescendant",
+    "GetAttribute",
+    "GetAttributes",
+    "GetChildren",
+    "GetDescendants",
+    "GetFullName",
+    "GetPlayers",
+    "GetTags",
+    "HasTag",
+    "IsA",
+    "IsAncestorOf",
+    "IsDescendantOf",
+];
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Effects {
     /// Struct fields set: `enemy.health = 0` sets (Enemy, health).
@@ -43,6 +66,10 @@ pub struct Effects {
     pub items: HashSet<TypeId>,
     /// Maps whose entries are set or removed, by the map's type.
     pub maps: HashSet<TypeId>,
+    /// Maps a key is removed from that is a name, by the map's type and the
+    /// name: `m.remove(k)` in `for (k, v) in m` takes out the key the loop
+    /// is on, which needs no copy of the map (`sets_map_besides`).
+    pub key_removes: HashSet<(TypeId, LocalId)>,
     /// Names set: `x = 1`.
     pub locals: HashSet<LocalId>,
     /// Rivet functions called.
@@ -73,6 +100,7 @@ impl Effects {
             self.resized.len(),
             self.items.len(),
             self.maps.len(),
+            self.key_removes.len(),
             self.locals.len(),
             self.calls.len(),
             self.removed.len(),
@@ -85,6 +113,7 @@ impl Effects {
         self.resized.extend(other.resized.iter().copied());
         self.items.extend(other.items.iter().copied());
         self.maps.extend(other.maps.iter().copied());
+        self.key_removes.extend(other.key_removes.iter().copied());
         self.locals.extend(other.locals.iter().copied());
         self.calls.extend(other.calls.iter().copied());
         self.roblox |= other.roblox;
@@ -98,6 +127,7 @@ impl Effects {
                 self.resized.len(),
                 self.items.len(),
                 self.maps.len(),
+                self.key_removes.len(),
                 self.locals.len(),
                 self.calls.len(),
                 self.removed.len(),
@@ -124,7 +154,22 @@ impl Effects {
     }
 
     pub fn sets_map(&self, map_ty: TypeId) -> bool {
-        self.all || self.maps.contains(&map_ty)
+        self.all
+            || self.maps.contains(&map_ty)
+            || self.key_removes.iter().any(|&(t, _)| t == map_ty)
+    }
+
+    /// Whether a map of this type may change, besides `key` taken out of
+    /// one: a loop over a map that only takes out the key it is on goes on
+    /// over the rest as they were, since Luau's `next` passes a key set to
+    /// nil, and needs no copy.
+    pub fn sets_map_besides(&self, map_ty: TypeId, key: LocalId) -> bool {
+        self.all
+            || self.maps.contains(&map_ty)
+            || self
+                .key_removes
+                .iter()
+                .any(|&(t, k)| t == map_ty && k != key)
     }
 
     pub fn sets_local(&self, l: LocalId) -> bool {
@@ -585,16 +630,17 @@ fn between_steps(p: &Program, signal: TExprId) -> bool {
         // A handler of the game's own event runs inside its call, which
         // counts it (`Analysis::new`), and after a wait as any handler does.
         TExprKind::Fn(f) if p.fns[*f as usize].event => true,
-        // A part's `entered` runs on the frame's step.
-        TExprKind::Static(path, _) if path == "rivet_entered" => true,
-        // A player comes into the game, and an input struct's action arrives
-        // through a remote, or from the engine's input, between steps.
-        TExprKind::Static(path, _)
-            if path == "rivet_game_entered" || path == "rivet_live.spawned" =>
-        {
-            true
-        }
+        // An input struct's action arrives through a remote, or from the
+        // engine's input, between steps.
         TExprKind::InputSignal(..) => true,
+        // A player's `Presence` is the engine's to set, as their connection
+        // comes in, between steps: no script can (`readonly` in the API).
+        TExprKind::Method(o, m, args) if m == "GetPropertyChangedSignal" => {
+            p.types
+                .class_of(p.expr(*o).ty)
+                .is_some_and(|c| api.class("Player").is_some_and(|k| api.is_a(c as usize, k)))
+                && matches!(args.as_slice(), [a] if matches!(&p.expr(*a).kind, TExprKind::String(s) if s == "Presence"))
+        }
         TExprKind::Field(o, event) => {
             let Some(c) = p.types.class_of(p.expr(*o).ty) else {
                 return false;
@@ -782,6 +828,10 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
         {
             d.all = true;
         }
+        // Methods that only look, as `IsDescendantOf` and `FindFirstChild`
+        // do: Roblox runs no handler inside them.
+        TExprKind::Method(o, name, _)
+            if p.types.class_of(p.expr(*o).ty).is_some() && LOOKS.contains(&name.as_str()) => {}
         TExprKind::Method(o, name, _) => {
             if let Some(c) = p.types.class_of(p.expr(*o).ty) {
                 d.roblox = true;
@@ -923,6 +973,12 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
                 }
                 _ => d.all = true,
             }
+        }
+        TExprKind::Remove(m, k) if matches!(p.expr(*k).kind, TExprKind::Local(_)) => {
+            let TExprKind::Local(k) = p.expr(*k).kind else {
+                unreachable!()
+            };
+            d.key_removes.insert((p.expr(*m).ty, k));
         }
         TExprKind::Remove(m, _) | TExprKind::SetAdd(m, _) => {
             d.maps.insert(p.expr(*m).ty);

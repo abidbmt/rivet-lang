@@ -73,7 +73,7 @@ client {
 }
 
 every(STEP) {
-    for player in Players.playing {
+    for player in Players.playing() {
         let root = player.Character?.HumanoidRootPart ?? continue
         breathe(player, STEP, root.AssemblyLinearVelocity.Magnitude > MOVING)
     }

@@ -2,7 +2,7 @@
 var paid = 0
 
 server fn end_round() {
-    for player in Players.playing {
+    for player in Players.playing() {
         paid += 50
         show_prize(player)
     }

@@ -24,7 +24,7 @@ fn coins_of(player: Player) -> int {
 }
 
 fn finish() {
-    for player in Players.playing {
+    for player in Players.playing() {
         reward(player)
         print("{player.Name} has {coins_of(player)} coins, on {side_name(other(.Red))}")
     }

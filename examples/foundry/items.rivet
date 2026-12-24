@@ -458,7 +458,7 @@ fn fly(item: Item, speed: Vector3, dt: number) {
     let to = was.Position + now * dt
     let skip: [Instance] = [hands_folder, held_folder, item]
 
-    for other in Players.playing {
+    for other in Players.playing() {
         if let body = other.Character {
             skip.push(body)
         }

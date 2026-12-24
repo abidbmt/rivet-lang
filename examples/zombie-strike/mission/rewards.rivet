@@ -185,7 +185,7 @@ fn rarity_of(item: Item) -> Rarity {
 -- The mission is won: each player gets their items, as many as fit, the gold of its
 -- difficulty less what their deaths cost, and the end screen.
 pub fn end_mission() {
-    for player in Players.playing {
+    for player in Players.playing() {
         let profile = Profile.of(player) ?? continue
         let toll = Toll.of(player)
         let amount = if DUNGEON.hardcore { 2 } else { 1 }

@@ -46,7 +46,7 @@ pub fn players_near(at: Vector3, reach: number, except: [Player] = []) -> [Playe
     let near: [Player] = []
     let away: [Player: number] = [:]
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let body = player.Character ?? continue
         let distance = (body.HumanoidRootPart.Position - at).Magnitude
 

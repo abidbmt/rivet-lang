@@ -81,7 +81,7 @@ var won: Side? = nil
 fn picked_count(side: Side) -> int {
     var n = 0
 
-    for player in Players.playing {
+    for player in Players.playing() {
         if Soldier.of(player)?.pick == side {
             n += 1
         }
@@ -93,7 +93,7 @@ fn picked_count(side: Side) -> int {
 fn ready_count() -> int {
     var n = 0
 
-    for player in Players.playing {
+    for player in Players.playing() {
         if Soldier.of(player)?.ready == true {
             n += 1
         }
@@ -105,7 +105,7 @@ fn ready_count() -> int {
 fn rows() -> [Row] {
     let out: [Row] = []
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let s = Soldier.of(player) ?? continue
         let side = s.side ?? continue
 
@@ -140,7 +140,7 @@ fn best_of(list: [Row]) -> string {
 
 -- The start of a match: each player joins the side they picked, if it isn't ahead, and goes to its base.
 fn split_sides() {
-    for player in Players.playing {
+    for player in Players.playing() {
         let soldier = Soldier.of(player) ?? continue
         let side = pick_side(soldier.pick, count(.Red), count(.Blue))
         soldier.side = side
@@ -156,7 +156,7 @@ fn finish() {
     let list = rows()
     results = Results(winner: won, best: best_of(list), rows: list)
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let side = Soldier.of(player)?.side ?? continue
         let fighter = Fighter.of(player) ?? continue
         let coins = reward(won == side, won == nil)
@@ -215,7 +215,7 @@ pub fn run_matches() {
 
         while Moment.now() < round.ends {
             await task.wait(1)
-            let all = Players.playing.len()
+            let all = Players.playing().len()
 
             if all == 0 {
                 break
@@ -228,7 +228,7 @@ pub fn run_matches() {
             }
         }
 
-        if Players.playing.len() > 0 {
+        if Players.playing().len() > 0 {
             await play_match()
         }
     }
@@ -240,6 +240,6 @@ every(0.25) {
     round.red_players = if fighting { count(.Red) } else { picked_count(.Red) }
     round.blue_players = if fighting { count(.Blue) } else { picked_count(.Blue) }
     round.ready = ready_count()
-    round.waiting = Players.playing.len()
+    round.waiting = Players.playing().len()
     board = rows()
 }

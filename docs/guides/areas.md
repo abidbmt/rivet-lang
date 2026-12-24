@@ -83,7 +83,7 @@ on Lava.added |lava| {
 ```
 
 ```text
-main.rivet:6:36: error[event]: this event gives 2 values
+main.rivet:6:36: error[values]: the block of `entered` is given 2 values
   6 |     on lava.entered |player, stay, part| {
     |                                    ^^^^
 main.rivet:7:37: error[no-name]: no name `part` here
@@ -94,7 +94,7 @@ main.rivet:7:37: error[no-name]: no name `part` here
 
 ## Who is in it now
 
-`part.players` is the list of who is in it now:
+`part.players()` is the list of who is in it now, worked out at each call:
 
 ```rivet
 let crown = Part(
@@ -107,7 +107,7 @@ let crown = Part(
 )
 
 fn holder() -> Player? {
-    let inside = crown.players
+    let inside = crown.players()
 
     if inside.len() == 1 {
         inside[1]

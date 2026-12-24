@@ -35,7 +35,7 @@ on Players.PlayerRemoving |player| {
 
 -- Who stands in the crown now; one alone scores a point.
 pub fn score(crown: Part) {
-    let names = crown.players.map(|player| player.Name)
+    let names = crown.players().map(|player| player.Name)
     summit = summit_of(names)
 
     crown.Color = colour_of(summit)
@@ -75,7 +75,7 @@ fn begin_round() {
         row.points = 0
     }
 
-    for (i, player) in Players.playing.enumerate() {
+    for (i, player) in Players.playing().enumerate() {
         put(player, start_of(i))
     }
 }
@@ -84,7 +84,7 @@ fn end_round() {
     let top = leader()
     round = .Over(winner: top?.name, next: Moment.now() + REST)
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let row = row_of(player) ?? continue
         let won = row.name == top?.name
         reward(player, row.points, won)

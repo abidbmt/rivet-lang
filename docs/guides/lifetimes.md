@@ -291,7 +291,7 @@ on Players.spawned |player, character, life| {
 }
 
 fn sprint(player: Player) {
-    let life = player.life ?? return
+    let life = player.life() ?? return
     let humanoid = player.Character?.Humanoid ?? return
     humanoid.WalkSpeed = 24
 
@@ -351,7 +351,7 @@ local function sprint(player: Player)
 end
 ```
 
-`player.life` is the life now, or `nil` while their character is dead or not there, so a press or a remote ties its timer to it, and does nothing for a dead player. In Luau that is `CharacterAdded`, then `Died` and `CharacterRemoving` heard each time, and a Maid cleaned in both; most libraries clean only when the body is destroyed, seconds after the death, at the next spawn. So `until body` under `CharacterAdded` warns, naming `life`. A dead body's own things, a corpse's glow, still go `until` the body.
+`player.life()` is the life now, or `nil` while their character is dead or not there, so a press or a remote ties its timer to it, and does nothing for a dead player. In Luau that is `CharacterAdded`, then `Died` and `CharacterRemoving` heard each time, and a Maid cleaned in both; most libraries clean only when the body is destroyed, seconds after the death, at the next spawn. So `until body` under `CharacterAdded` warns, naming `life`. A dead body's own things, a corpse's glow, still go `until` the body.
 
 ## defer
 
@@ -454,7 +454,7 @@ The call reads like `every`, and is checked like it: inside a function, a call w
 - Something made for an Instance's life, such as a handler on a part or a sound in a model: nothing, or `until` the Instance.
 - Something made for a stretch of time that code decides, such as a round or a power-up: a `Lifetime`, ended by `life.end()`.
 - Something that belongs to one state of a thing, such as a dropped gem's way home: `until` the state's place.
-- Something for one life of a character, such as a regen or a carried log: `until life`, from `on Players.spawned` or `player.life`.
+- Something for one life of a character, such as a regen or a carried log: `until life`, from `on Players.spawned` or `player.life()`.
 - Something one thread holds while it runs: `defer`.
 - A function that starts something for its caller: `until life` after its values, and the caller says what it lasts until.
 
