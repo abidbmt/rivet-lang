@@ -51,7 +51,7 @@ client fn enemy_seen(fits: fn(Car) -> bool = |_| true) -> bool {
             continue
         }
 
-        let (at, on_screen) = camera.WorldToViewportPoint(car.at.Position * METRE)
+        let (at, on_screen) = camera.WorldToViewportPoint(car.motion.at.Position * METRE)
 
         if on_screen and at.Z < NEAR * METRE {
             return true
@@ -62,7 +62,7 @@ client fn enemy_seen(fits: fn(Car) -> bool = |_| true) -> bool {
 }
 
 client fn speed_of(found: Aboard) -> number {
-    found.car.speed.Magnitude
+    found.car.motion.speed.Magnitude
 }
 
 client fn ask(lesson: Lesson) -> Ask[Lesson] {
