@@ -4155,10 +4155,14 @@ pub struct Screen[N, O, K, H, E] {
             }
         }
 
-        -- One is known a few steps later than all the rest: that step's word is still on its way.
-        for thing in things {
-            if thing.track.tick > tick and thing.track.tick < tick + 5 {
-                return
+        -- One is known a few steps later than all the rest: that step's word is still on its way. Not waited for
+        -- where her clock just jumped back: her things are as they were at a later step, and one more step from
+        -- there would tell what comes much later.
+        if self.at.tick != self.first {
+            for thing in things {
+                if thing.track.tick > tick and thing.track.tick < tick + 5 {
+                    return
+                }
             }
         }
 

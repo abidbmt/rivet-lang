@@ -1,9 +1,9 @@
 use rivet.bullet.{Limb, flies}
-use field.{field}
+use field.{Field}
 use soldier.{Now, Place, Soldier, limbs}
 
 -- Their bullets on by one step, on the server. Each is judged by what its shooter's screen showed.
-pub fn fly(man: Soldier, at: Now) {
+pub fn fly(field: Field, man: Soldier, at: Now) {
     man.kept().flying.retain(|round| {
         let feet = |other: Soldier| other.near.body.at
 

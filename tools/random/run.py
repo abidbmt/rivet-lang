@@ -284,6 +284,9 @@ def main():
         print(f"  {n:6} {how}")
     for error, n in refused.most_common(12):
         print(f"  {n:6} refused: {error}")
+    if sum(refused.values()) > sum(went.values()) / 20:
+        print("Too many are refused: programs.py writes a form that Rivet no longer has.")
+        return 1
     return 1 if found else 0
 
 
