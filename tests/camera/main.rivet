@@ -370,6 +370,52 @@ test("a pillar between the camera and the player turns see-through, and solid ag
     pillar.Destroy()
 }
 
+test("a camera that is lent comes back as it was") {
+    let camera = Camera(CameraType: .Custom, FieldOfView: 70, CFrame: CFrame.Angles(0, 1, 0) + Vector3(0, 6, 12))
+    let start = camera.CFrame
+    var left = 0.0
+
+    let caught = |dt: number| {
+        left -= dt
+        if left > 0 { View(from: Vector3(0, 5, 20), way: CFrame.identity, wide: 40) } else { nil }
+    }
+
+    let views = Views(rules: [("caught", caught)], free: |_, _| 1, borrows: true)
+    views.show(camera, 1 / 60)
+    expect(camera.CameraType == .Custom and camera.CFrame == start and views.dark == 0)
+
+    -- Twice, since the second time has nothing left of the first.
+    for _ in 1..2 {
+        left = 2
+
+        for _ in 1..60 {
+            views.show(camera, 1 / 60)
+        }
+
+        expect(camera.CameraType == .Scriptable)
+        near(camera.FieldOfView, 40)
+        near(camera.CFrame.Position.Z, 20)
+        var darkest: number = 0
+
+        for _ in 1..90 {
+            views.show(camera, 1 / 60)
+            darkest = math.max(darkest, views.dark)
+        }
+
+        expect(darkest == 1 and views.dark == 0 and camera.CameraType == .Custom)
+        near(camera.FieldOfView, 70)
+        near(camera.CFrame.LookVector.Dot(start.LookVector), 1)
+
+        -- Roblox's own camera moves on, and nobody holds it.
+        camera.CFrame = start + Vector3(0, 0, 3)
+        views.show(camera, 1 / 60)
+        expect(camera.CFrame == start + Vector3(0, 0, 3))
+        camera.CFrame = start
+    }
+
+    camera.Destroy()
+}
+
 test("from above it stays over its ground") {
     let above = Above(focus: Vector3(50, 0, 50), height: 100, from: Vector3.zero, to: Vector3(100, 0, 100))
 
