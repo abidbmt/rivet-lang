@@ -144,8 +144,7 @@ client fn think(person: Person) {
     let mine = kind_of(me.near)
     let reach = mine.arm + mine.blade
     hands.there = true
-    hands.ahead = 0
-    hands.side = 0
+    hands.walk = Vector2.zero
     hands.run = false
     hands.guard = now >= person.raise and now < person.lower
     let all = person.past[math.max(person.past.len() - person.delay, 1)]
@@ -221,7 +220,7 @@ client fn think(person: Person) {
 
             if way.Magnitude < 12 * METRE {
                 hands.yaw = yaw_to(way)
-                hands.ahead = if way.Magnitude > RAISE_NEAR * 0.7 { 1 } else { 0 }
+                hands.walk = Vector2(0, if way.Magnitude > RAISE_NEAR * 0.7 { 1 } else { 0 })
                 hands.help = way.Magnitude < RAISE_NEAR
                 return
             }
@@ -235,7 +234,7 @@ client fn think(person: Person) {
 
             if way.Magnitude > 1 * METRE {
                 hands.yaw = yaw_to(way)
-                hands.ahead = 1
+                hands.walk = Vector2(0, 1)
                 return
             }
 
@@ -252,9 +251,9 @@ client fn think(person: Person) {
     let far = way.Magnitude
     hands.yaw = yaw_to(way)
     let want = if person.left > 0 { reach * 0.8 } else { kind.arm + kind.blade + 0.6 * METRE }
-    hands.ahead = if close > 2 { -1 } else { math.clamp((far - want) / METRE * 2, -1, 1) }
-    hands.side = person.side * 0.5
-    hands.run = far > 6 * METRE and hands.ahead > 0.5
+    let ahead = if close > 2 { -1 } else { math.clamp((far - want) / METRE * 2, -1, 1) }
+    hands.walk = Vector2(person.side * 0.5, ahead)
+    hands.run = far > 6 * METRE and ahead > 0.5
 
     if target.open and person.opened != target.id {
         person.left = 1
@@ -355,11 +354,6 @@ pub client fn play_as(number: int?, new: bool = false) {
         }
 
         person = made
-    } else {
-        screen.hands.guard = false
-        screen.hands.ahead = 0
-        screen.hands.side = 0
-        screen.hands.help = false
     }
 }
 

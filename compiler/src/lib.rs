@@ -48,6 +48,7 @@ pub mod profile;
 pub mod project;
 pub mod proofs;
 pub mod publish;
+pub mod random;
 pub mod ranges;
 pub mod repl;
 pub mod roblox;

@@ -134,7 +134,7 @@ client fn standing(box: Box) -> Color3 {
     if box.size.X < 0.7 {
         Color3.fromRGB(104, 100, 94)
     } else if box.size.Y < 1.2 {
-        Color3.fromRGB(112, 110, 106)
+        grey(.Paved)
     } else {
         Color3.fromRGB(168, 168, 168)
     }

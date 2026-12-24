@@ -12,6 +12,15 @@ struct Piece {
 client let pieces: [Piece] = []
 client var now = CFrame()
 
+-- Six cylinders, and how fast they go round: with the truck, and at rest while it stands.
+asset struct Recorded {
+    @id(108317469160243, looped: true)
+    engine: Sound
+}
+
+client var engine: Sound? = nil
+client var fast = 0.0
+
 -- Where the truck is in this frame.
 pub client fn truck_now() -> CFrame {
     now
@@ -38,8 +47,9 @@ client {
     let green = Color3.fromRGB(96, 104, 92)
     let dark = Color3.fromRGB(52, 54, 52)
     piece(Vector3(0, 0.62, 0), Vector3(2.1, 0.2, 6.4), dark)
-    piece(Vector3(0, 1.35, -2.4), Vector3(2.1, 1.3, 1.5), green)
-    piece(Vector3(0, 2.2, -2.1), Vector3(1.9, 0.5, 0.9), green)
+
+    -- An open cab, low enough for whoever sits behind it to see the road.
+    piece(Vector3(0, 1.15, -2.4), Vector3(2.1, 0.9, 1.5), green)
     piece(Vector3(-1.05, 1.1, 0.95), Vector3(0.08, 0.8, 4.4), green)
     piece(Vector3(1.05, 1.1, 0.95), Vector3(0.08, 0.8, 4.4), green)
     piece(Vector3(0, 1.1, -1.25), Vector3(2.1, 0.8, 0.08), green)
@@ -49,10 +59,26 @@ client {
             piece(Vector3(x, 0.45, z), Vector3(0.3, 0.9, 0.9), dark)
         }
     }
+
+    let sound = Recorded.engine.Clone() ?? return
+    sound.RollOffMode = .InverseTapered
+    sound.RollOffMinDistance = 4 * METRE
+    sound.RollOffMaxDistance = 250 * METRE
+    sound.Parent = pieces[2].part
+    sound.Play()
+    engine = sound
 }
 
-pub client fn draw_truck() {
+pub client fn draw_truck(dt: number) {
+    let was = now.Position
     now = truck_place(my_road, truck_run, seconds())
+    let moves = math.min((now.Position - was).Magnitude / METRE / math.max(dt, 0.001), 15)
+    fast = math.lerp(fast, moves, math.min(dt * 4, 1))
+
+    if let sound = engine {
+        sound.PlaybackSpeed = 0.45 + fast / 11 * 0.75
+        sound.Volume = 0.16 + fast / 11 * 0.3
+    }
 
     for piece in pieces {
         piece.part.CFrame = now * piece.at

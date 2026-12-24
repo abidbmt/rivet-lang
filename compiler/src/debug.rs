@@ -516,6 +516,7 @@ impl Debuggee {
                 on_roblox: false,
                 skipped: false,
                 unchecked,
+                part: false,
             },
         })
     }

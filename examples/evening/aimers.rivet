@@ -162,7 +162,10 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     let wide = math.atan(0.3 / far) + miss
 
     if aim.burst == 0 {
-        if turned > wide or field.struck(from, from + way * (6 * METRE)) != nil or mate_ahead(evening, who, from, from + mark) {
+        -- Nothing between the gun and near him: along a wall the wall's own edge is in the way, not only right before it.
+        let muzzle = from + way * (0.8 * METRE) - Vector3(0, 0.12 * METRE, 0)
+
+        if turned > wide or field.struck(muzzle, from + mark * 0.7) != nil or mate_ahead(evening, who, from, from + mark) {
             return true
         }
 
@@ -177,6 +180,11 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     }
 
     if own.next <= 0 and turned < wide * 2 {
+        if mate_ahead(evening, who, from, from + mark) {
+            aim.burst = 0
+            return true
+        }
+
         hands.fire.press()
         aim.burst -= 1
 
