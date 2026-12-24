@@ -188,3 +188,35 @@ test("the oldest mark that matters least makes room for a new one") {
     await task.wait(1)
     expect("{room}" == "[3, 3, 3]")
 }
+
+client let PUFF = Effect(bursts: [Burst(size: (1, 1))], no_smaller: 40)
+
+-- How large the grains of a puff are that is so far away.
+client remote fn puff_at(studs: number) {
+    show(PUFF, ahead(studs))
+    await task.wait()
+
+    var largest = 0.0
+
+    for it in workspace.FindFirstChild("Effects")!.GetDescendants() {
+        if let jet = it as? ParticleEmitter {
+            let sizes: [NumberSequenceKeypoint] = jet.Size.Keypoints
+            largest = math.max(largest, sizes[1].Value)
+        }
+    }
+
+    tell([Seen(heard: 0, lights: 0, marks: 0, thrown: 0, flinch: largest)])
+}
+
+test("what a player has to see from afar looks no smaller there") {
+    let ana = await join("Ana")
+    await task.wait(1)
+
+    puff_at(ana, 20)
+    await task.wait(0.5)
+    expect(math.abs(told[1].flinch - 1) < 0.01)
+
+    puff_at(ana, 120)
+    await task.wait(0.5)
+    expect(math.abs(told[1].flinch - 3) < 0.05)
+}

@@ -15,6 +15,16 @@ a friend is down beside you
       TextLabel  text "You found: Whetted edge. C shows what it does"  size {1, 0}, {0, 0}
     Frame  at {0.5, 0}, {0.68, 0}  size {1, -24}, {0, 0}
       TextLabel  text "Hold E to raise them: 40 of 100"  size {1, 0}, {0, 0}
+a blow from the left
+  ScreenGui  "Wound"
+    Frame  at {0, 0}, {0.5, 0}  size {0.22, 0}, {1, 0}
+      UIGradient
+    Frame  at {0.5, 0}, {0, 0}  size {1, 0}, {0.24, 0}
+      UIGradient
+    Frame  at {1, 0}, {0.5, 0}  size {0.22, 0}, {1, 0}
+      UIGradient
+    Frame  at {0.5, 0}, {1, 0}  size {1, 0}, {0.24, 0}
+      UIGradient
 the bag of someone who has everything
   ScreenGui  "Things"
     UIScale
