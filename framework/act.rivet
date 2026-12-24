@@ -1,6 +1,48 @@
 -- A player's own actions at once: their client runs a step as soon as they ask, the server runs the
 -- same step and decides, and a client that was wrong goes back and runs its steps again.
 -- How to use it: framework/act.md.
+--
+--     use rivet.act.{Nothing, Press, Rules, Since, Step, Thing, host, screen_of}
+--
+--     struct Near {
+--         jumps: int = 0
+--         since: Since = Since()
+--     }
+--
+--     struct Hands {
+--         jump: Press = Press()
+--     }
+--
+--     fn step(man: Thing[Near, Nothing, Nothing, Hands], at: Step[Near, Nothing, Nothing, Hands, string]) {
+--         if man.near.since.age() > 0.5 and man.hands.jump.take() {
+--             man.near.jumps += 1
+--             man.near.since.start()
+--             at.tell("hop")
+--         }
+--     }
+--
+--     let rules = Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
+--     let arena = host(rules)
+--     arena.run()
+--
+--     on Players.entered |player| {
+--         arena.add(player)
+--     }
+--
+--     client input struct Keys {
+--         @keys(.Q, .ButtonX, touch: "Jump")
+--         jump: bool
+--     }
+--
+--     client let screen = screen_of(rules, Players.LocalPlayer!, |sound| print(sound))
+--
+--     client {
+--         screen.follow(Keys)
+--         screen.run()
+--     }
+--
+-- Change first: The numbers are the game's own, in its step. `Press(keep: 0.35)` is how long a press waits for its
+-- turn.
 
 use rivet.motion.{turn_between, turned}
 use rivet.motion.{RivetEven, RivetMoment, RivetMoves, RivetPace, RivetPath, RivetShown, run_on}

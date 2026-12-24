@@ -1,5 +1,26 @@
 -- Where a player looks, for `rivet.camera` or a camera of the game's own: the mouse and the right stick turn it in
 -- the same frame. `gaze.run(Keys)`, then the camera takes `gaze.frame()` and the hands take `gaze.yaw`.
+--
+--     use rivet.gaze.{Gaze}
+--
+--     client input struct Keys {
+--         @keys(.MouseRightButton, .ButtonL2, touch: "Aim")
+--         aim: bool
+--     }
+--
+--     client let gaze = Gaze(mouse: 0.25, stick: 170)
+--
+--     client {
+--         gaze.run(Keys)
+--
+--         on RunService.PreRender {
+--             let camera = workspace.CurrentCamera ?? return
+--             camera.CameraType = .Scriptable
+--             camera.CFrame = gaze.frame() + Vector3(0, 10, 0)
+--         }
+--     }
+--
+-- Change first: `mouse`, in degrees for each point it moves, and `stick`, in degrees a second.
 
 pub struct Gaze {
     -- Degrees for each point the mouse moves, and for a second of the stick held all the way.
