@@ -1,0 +1,34 @@
+use arena.{screen, shows}
+use bodies.{chest_of, shield_of, sword_of}
+use fighter.{Noise}
+use rivet.effect.{Burst, Effect, Flare, show, sparks}
+
+-- What each end of a blow looks like, and how far it throws the player's picture.
+
+client let CUT = Effect(matters: .Much, bursts: [Burst(count: 8, size: (0.35, 0), lasts: (0.1, 0.25), speed: (6, 14))])
+client let BLOCKED = Effect(bursts: [sparks(10)])
+
+client let PARRIED = Effect(matters: .Much, bursts: [sparks(40)], flare: Flare(bright: 5, reach: 18, lasts: 0.12))
+client let CLANKED = Effect(matters: .Little, bursts: [sparks(14)])
+
+client {
+    shows.push(|noise: Noise| {
+        let me = screen.own()?.id
+
+        match noise {
+            Hit(of, by, _, _) => {
+                show(CUT, chest_of(of) ?? return, who: of, shake: if of == me { 1.6 } else if by == me { 0.5 } else { 0 })
+            }
+            Block(of, by) => {
+                show(BLOCKED, sword_of(by) ?? return, shake: if of == me or by == me { 0.9 } else { 0 })
+            }
+            Parry(of, _) => {
+                show(PARRIED, shield_of(of) ?? return, shake: if of == me { 0.8 } else { 0 })
+            }
+            Clank(_, at) => {
+                show(CLANKED, at)
+            }
+            _ => {}
+        }
+    })
+}

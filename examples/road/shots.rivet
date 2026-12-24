@@ -4,6 +4,7 @@ use ground.{my_ground}
 use hit.{hit, machine}
 use numbers.{METRE}
 use rays.{meets}
+use rivet.effect.{Effect, Flare, fire, show, smoke, sparks}
 use shells.{Shell, fly}
 use sounds.{play}
 use things.{Mark, Sight, car_of}
@@ -23,58 +24,51 @@ client entity struct Tracer {
     since: number = 0
 }
 
-client entity struct Puff {
-    part: Part
-    size: number
-    lasts: number
-    age: number = 0
-}
+client let STRUCK_EARTH = Effect(
+    bursts: [smoke(1.6 * METRE, color: Color3.fromRGB(112, 96, 74), count: 10)],
+    sound: |at| play("earth", 3, at / METRE, volume: 0.6, speed: 0.6, near: 6, carries: 250),
+    shake: 0.5,
+)
 
-client fn puff(at: Vector3, size: number, lasts: number, color: Color3, bright: bool = false) {
-    let part = Part(
-        Shape: .Ball,
-        Size: Vector3.one,
-        Position: at * METRE,
-        Color: color,
-        Material: if bright { .Neon } else { .SmoothPlastic },
-        Anchored: true,
-        CanCollide: false,
-        CanTouch: false,
-        CanQuery: false,
-        CastShadow: false,
-        Parent: workspace,
-    )
+client let GLANCED_OFF = Effect(
+    matters: .Much,
+    bursts: [sparks(30, 60)],
+    flare: Flare(reach: 6 * METRE),
+    sound: |at| play("steel", 3, at / METRE, volume: 0.9, speed: 0.8, near: 6, carries: 500),
+    shake: 0.8,
+)
 
-    Puff.add(part: part, size: size * METRE, lasts: lasts)
-}
+client let WENT_IN = Effect(
+    matters: .Much,
+    bursts: [fire(METRE), sparks(24, 40), smoke(1.4 * METRE, count: 6)],
+    flare: Flare(bright: 6, reach: 8 * METRE),
+    sound: |at| play("steel", 3, at / METRE, volume: 1, speed: 0.55, near: 8, carries: 600),
+    shake: 1.4,
+)
 
-let SMOKE = Color3.fromRGB(150, 148, 142)
-let EARTH = Color3.fromRGB(112, 96, 74)
-let FIRE = Color3.fromRGB(255, 196, 96)
-let SPARK = Color3.fromRGB(255, 244, 214)
+client let BURST_OPEN = Effect(
+    matters: .Much,
+    bursts: [fire(1.8 * METRE), smoke(3 * METRE, 1.8, count: 14)],
+    flare: Flare(bright: 8, reach: 14 * METRE, lasts: 0.15),
+    sound: |at| play("gun", 4, at / METRE, volume: 0.9, speed: 0.4, near: 10, carries: 900),
+    shake: 1.6,
+    felt: 35 * METRE,
+)
 
-client fn struck(at: Vector3, how: Mark) {
-    match how {
-        Dust => {
-            puff(at, 1.6, 1.4, EARTH)
-            play("earth", 3, at, volume: 0.6, speed: 0.6, near: 6, carries: 250)
-        }
-        Spark => {
-            puff(at, 0.7, 0.25, SPARK, bright: true)
-            play("steel", 3, at, volume: 0.9, speed: 0.8, near: 6, carries: 500)
-        }
-        Hole => {
-            puff(at, 1, 0.3, FIRE, bright: true)
-            puff(at, 1.4, 1.6, SMOKE)
-            play("steel", 3, at, volume: 1, speed: 0.55, near: 8, carries: 600)
-        }
-        Blast => {
-            puff(at, 1.8, 0.2, FIRE, bright: true)
-            puff(at, 3, 1.8, SMOKE)
-            play("gun", 4, at, volume: 0.9, speed: 0.4, near: 10, carries: 900)
-        }
-    }
-}
+client let FIRED = Effect(
+    matters: .Much,
+    bursts: [fire(0.8 * METRE)],
+    flare: Flare(bright: 6, reach: 12 * METRE, lasts: 0.06),
+    sound: |at| {
+        play("gun", 4, at / METRE, volume: 1, speed: 0.55, near: 12, carries: 1200)
+        play("echo", 1, at / METRE, volume: 0.6, speed: 0.6, near: 40, carries: 1500)
+    },
+    shake: 0.8,
+)
+
+-- The crew's own smoke is small and ahead, or they would see nothing else.
+client let GUN_SMOKE = Effect(bursts: [smoke(1.8 * METRE, 0.9)])
+client let OWN_SMOKE = Effect(bursts: [smoke(0.7 * METRE, 0.35, count: 4)])
 
 client fn mine_in(number: int) -> bool {
     let (found, _, _) = mine() ?? return false
@@ -84,13 +78,9 @@ client fn mine_in(number: int) -> bool {
 pub client fn see(sight: Sight) {
     match sight {
         Shot(number, at, way, fast, shell) => {
-            puff(at, 0.8, 0.06, FIRE, bright: true)
-
-            -- The crew's own smoke is small, or they would see nothing else.
+            show(FIRED, at * METRE, way)
             let ours = mine_in(number)
-            puff(at + way * if ours { 4 } else { 1 }, if ours { 0.7 } else { 1.8 }, if ours { 0.35 } else { 0.9 }, SMOKE)
-            play("gun", 4, at, volume: 1, speed: 0.55, near: 12, carries: 1200)
-            play("echo", 1, at, volume: 0.6, speed: 0.6, near: 40, carries: 1500)
+            show(if ours { OWN_SMOKE } else { GUN_SMOKE }, (at + way * if ours { 4 } else { 1 }) * METRE, way)
 
             -- A car behind a hill isn't known here, and neither is its shell. It is only heard.
             let mover = screen.at.thing(number) ?? return
@@ -109,7 +99,16 @@ pub client fn see(sight: Sight) {
 
             Tracer.add(number: number, shell: kind, at: at, velocity: way * fast, part: part)
         }
-        Struck(at, how) => struck(at, how)
+        Struck(at, how) => {
+            let effect = match how {
+                Dust => STRUCK_EARTH
+                Spark => GLANCED_OFF
+                Hole => WENT_IN
+                Blast => BURST_OPEN
+            }
+
+            show(effect, at * METRE)
+        }
     }
 }
 
@@ -138,7 +137,7 @@ client fn flies_on(tracer: Tracer) -> bool {
     let (to, velocity) = fly(tracer.shell, tracer.at, tracer.velocity)
 
     if let far = meets(my_ground, tracer.at, to) {
-        struck(tracer.at + (to - tracer.at).Unit * far, if tracer.shell.bursts > 0 { .Blast } else { .Dust })
+        show(if tracer.shell.bursts > 0 { BURST_OPEN } else { STRUCK_EARTH }, (tracer.at + (to - tracer.at).Unit * far) * METRE)
         return false
     } else if stopped(tracer, to) {
         return false
@@ -168,19 +167,5 @@ pub client fn draw_shots(dt: number) {
         let at = tracer.at + tracer.velocity * tracer.since
         tracer.part.CFrame = CFrame.lookAt(at * METRE, (at + tracer.velocity) * METRE)
         tracer.part.Parent = workspace
-    }
-
-    for puff in Puff {
-        puff.age += dt
-        let share = puff.age / puff.lasts
-
-        if share >= 1 {
-            puff.part.Destroy()
-            Puff.remove(puff)
-            continue
-        }
-
-        puff.part.Size = Vector3.one * (puff.size * math.sqrt(math.min(share * 4 + 0.1, 1)))
-        puff.part.Transparency = share
     }
 }

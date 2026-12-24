@@ -1,9 +1,10 @@
-use arena.{screen, shows}
-use fighter.{Noise, eased, turned}
+use arena.{screen}
+use fighter.{eased, turned}
 use keys.{Keys}
 use map.{struck}
 use numbers.{METRE}
 use person.{played, plays}
+use rivet.effect.{shaken}
 use rivet.gaze.{Gaze}
 
 -- The camera behind the player's shoulder, and what their hands ask for.
@@ -15,14 +16,11 @@ let WALL_OFF = 0.25 * METRE       -- the camera stays so far from stone
 
 client let gaze = Gaze(mouse: 0.25, stick: 170, high: 0.7, view: 72, pitch: -0.2)
 
--- How far a hit throws the camera.
-client var shake = 0.0
 client var mine = 0
 
 pub client fn draw_view(dt: number) {
     let man = screen.own() ?? return
     let camera = workspace.CurrentCamera ?? return
-    shake *= math.exp(-14 * dt)
 
     if man.id != mine {
         mine = man.id
@@ -34,7 +32,7 @@ pub client fn draw_view(dt: number) {
         gaze.yaw += turned(gaze.yaw, screen.hands.yaw) * math.min(dt * 5, 1)
     }
 
-    let way = gaze.frame() * CFrame.fromOrientation(shake * 0.03, 0, shake * 0.02)
+    let way = gaze.frame()
     let fallen = if man.near.doing == .Fallen { eased(man.near.since.age() / 0.6) } else { 0 }
     let over = (screen.place(man) ?? return).Position + Vector3(0, OVER * (1 - 0.6 * fallen), 0)
 
@@ -45,7 +43,7 @@ pub client fn draw_view(dt: number) {
     let free = math.clamp(struck(head, head + back) - WALL_OFF / back.Magnitude, 0, 1 - WALL_OFF / back.Magnitude)
     camera.CameraType = .Scriptable
     camera.FieldOfView = 72
-    camera.CFrame = way + head + back * free
+    camera.CFrame = (way + head + back * free) * shaken()
 }
 
 client {
@@ -60,21 +58,4 @@ client {
             screen.hands.yaw = gaze.yaw
         }
     }
-
-    shows.push(|noise: Noise| {
-        let me = screen.own()?.id ?? return
-
-        match noise {
-            Hit(of, by, _, _) => {
-                if of == me {
-                    shake = 1.6
-                } else if by == me {
-                    shake = 0.5
-                }
-            }
-            Block(of, by) => if of == me or by == me { shake = 0.9 }
-            Parry(of, _) => if of == me { shake = 0.8 }
-            _ => {}
-        }
-    })
 }
