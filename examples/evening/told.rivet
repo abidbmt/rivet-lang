@@ -1,3 +1,5 @@
+use rivet.window.{fit, room}
+
 -- The one line of words on the screen. Everything else a player has to see or hear for themselves.
 
 pub client var line = ""
@@ -16,21 +18,43 @@ pub client fn silent() {
     line = ""
 }
 
-client {
-    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+-- The words' middle and width: left of the touch buttons, except on a phone held upright, which has no room there.
+pub client fn middle() -> number {
+    if UserInputService.PreferredInput == .Touch and room().X >= 600 { -150 } else { 0 }
+}
 
-    ScreenGui(Name: "Told", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
+pub client fn width() -> UDim2 {
+    UDim2(1, if room().X < 600 { -24 } else { -340 }, 0, 0)
+}
+
+client fn told() -> ScreenGui {
+    ScreenGui(Name: "Told", ResetOnSpawn: false) {
+        fit()
+
         TextLabel(
             Text: line,
             Visible: line != "",
-            AnchorPoint: Vector2(0.5, 0.5),
-            Position: UDim2.fromScale(0.5, 0.14),
-            Size: UDim2.fromScale(0.8, 0.045),
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, middle(), if room().X < 600 { 0.08 } else { 0.06 }, 0),
+            Size: width(),
+            AutomaticSize: .Y,
             BackgroundTransparency: 1,
             TextColor3: Color3.fromRGB(235, 235, 230),
             TextStrokeTransparency: 0.2,
-            TextScaled: true,
+            TextWrapped: true,
+            TextSize: if room().Y < 500 or room().X < 600 { 22 } else { 28 },
             Font: .BuilderSansBold,
         )
     }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    told().Parent = gui
+}
+
+story("told who you are") {
+    line = "You are Rasmus Zeller, squad leader of Third Squad. All you know is that."
+    told()
 }

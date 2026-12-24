@@ -7,25 +7,12 @@ use steps.{Stride}
 
 -- A soldier on the screen: one mesh of the four, the gun and its magazine, on bones that a pose is written to.
 
-type Figure = Model {
-    RootPart: BasePart {
-        root: Bone
-    }
+asset struct Kit {
+    @file("art/soldier.rbxm")
+    soldier: Model
 
-    MeshBody1: BasePart
-    MeshBody2: BasePart
-    MeshBody3: BasePart
-    MeshBody4: BasePart
-}
-
-type Uniforms = Folder {
-    Blue: SurfaceAppearance
-    Sand: SurfaceAppearance
-}
-
-type Bodies = ReplicatedStorage {
-    Soldier: Figure?
-    Uniforms: Uniforms?
+    @file("art/uniforms.rbxmx")
+    uniforms: Folder
 }
 
 pub struct Worn {
@@ -73,11 +60,9 @@ client var dressed = 0
 client let moved: [Instance] = []
 client let places: [CFrame] = []
 
-client fn dress(side: Side) -> Worn? {
-    let store = ReplicatedStorage as? Bodies ?? return nil
-    let uniforms = store.Uniforms ?? return nil
-    let uniform = if side == .South { uniforms.Blue } else { uniforms.Sand }
-    let body = store.Soldier?.Clone() as? Figure ?? return nil
+client fn dress(side: Side) -> Worn {
+    let uniform = if side == .South { Kit.uniforms.Blue } else { Kit.uniforms.Sand }
+    let body = Kit.soldier.Clone()
     let made = Worn(model: body, root: body.RootPart, sizes: [body.MeshBody1, body.MeshBody2, body.MeshBody3, body.MeshBody4])
 
     for name in NAMES {
@@ -99,13 +84,10 @@ client fn dress(side: Side) -> Worn? {
 
 -- One of each side, in all four sizes, for the pictures to be loaded.
 pub client fn both_dressed() -> [Model] {
-    let store = ReplicatedStorage as? Bodies ?? return []
-    let _ = await store.Soldier
-    let _ = await store.Uniforms
     let bodies: [Model] = []
 
     for side in Side.cases {
-        let made = dress(side) ?? continue
+        let made = dress(side)
 
         for size in made.sizes {
             size.Transparency = 0
@@ -127,7 +109,7 @@ pub client fn has_room(id: int, pixels: number) -> bool {
 pub client fn show(id: int, side: Side, body: Body, pixels: number, seen: bool, dt: number) {
     if worn[id] == nil {
         dressed += 1
-        worn[id] = dress(side) ?? return
+        worn[id] = dress(side)
     }
 
     let man = worn[id] ?? return
