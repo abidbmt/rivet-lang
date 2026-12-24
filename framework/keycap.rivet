@@ -1,0 +1,135 @@
+-- A key drawn as the key it is, for a hint: what the player holds, on their own keyboard. A mouse button is a mouse with
+-- that button lit, and a gamepad's button is Roblox's own picture of it.
+
+let LIGHT = Color3.fromRGB(235, 235, 230)
+let DARK = Color3.fromRGB(24, 24, 26)
+
+-- What Roblox calls otherwise: the film of 24 December 2026 showed a blank for the space bar, and "LShift".
+let WORDS: [Enum.KeyCode: string] = [
+    .Space: "Space",
+    .LeftShift: "Shift",
+    .RightShift: "Shift",
+    .LeftControl: "Ctrl",
+    .RightControl: "Ctrl",
+    .LeftAlt: "Alt",
+    .RightAlt: "Alt",
+    .Return: "Enter",
+    .Up: "↑",
+    .Down: "↓",
+    .Left: "←",
+    .Right: "→",
+]
+
+fn on_gamepad(code: Enum.KeyCode) -> bool {
+    let name = "{code}"
+    string.find(name, "%.Button") != nil or string.find(name, "%.DPad") != nil or string.find(name, "%.Thumbstick") != nil
+}
+
+fn on_mouse(code: Enum.KeyCode) -> bool {
+    string.find("{code}", "%.Mouse") != nil
+}
+
+-- What is pressed for an action, on what the player holds: several for one that has a key each way.
+client fn codes_of(action: InputAction) -> [Enum.KeyCode] {
+    let held = UserInputService.PreferredInput
+
+    if held == .Touch {
+        return []
+    }
+
+    let pad = held != .KeyboardAndMouse
+
+    for one in action.GetChildren() {
+        let has = one as? InputBinding ?? continue
+
+        -- As they lie on the keyboard: W, A, S and D, but Q before E.
+        let first = if action.Type == .Direction1D { Enum.KeyCode.None } else { has.Up }
+        let last = if action.Type == .Direction1D { has.Up } else { Enum.KeyCode.None }
+
+        let codes = [
+            has.PrimaryModifier,
+            has.SecondaryModifier,
+            has.KeyCode,
+            first,
+            has.Left,
+            has.Down,
+            has.Right,
+            last,
+        ].filter(|code| code != .None)
+
+        if codes.len() > 0 and on_gamepad(codes[codes.len()]) == pad {
+            return codes
+        }
+    }
+
+    []
+}
+
+client fn word_of(code: Enum.KeyCode) -> string {
+    WORDS[code] ?? UserInputService.GetStringForKeyCode(code, .Abbreviated)
+}
+
+-- A mouse as high as a key, with one of its buttons lit.
+client fn mouse(code: Enum.KeyCode) -> Frame {
+    let left = match code {
+        MouseLeftButton => 0
+        MouseRightButton => 0.5
+        _ => 0.25
+    }
+
+    Frame(Size: UDim2.fromOffset(26, 36), BackgroundTransparency: 1) {
+        UICorner(CornerRadius: UDim(0, 12))
+        UIStroke(Thickness: 2, Color: LIGHT)
+
+        Frame(
+            Position: UDim2(left, 2, 0, 2),
+            Size: UDim2(0.5, -4, 0, 15),
+            BackgroundColor3: LIGHT,
+            BorderSizePixel: 0,
+        ) {
+            UICorner(CornerRadius: UDim(0, 6))
+        }
+    }
+}
+
+client fn picture(image: string) -> ImageLabel {
+    ImageLabel(Size: UDim2.fromOffset(36, 36), BackgroundTransparency: 1, Image: image)
+}
+
+client fn cap(word: string) -> TextLabel {
+    TextLabel(
+        Text: word,
+        AutomaticSize: .X,
+        Size: UDim2.fromOffset(32, 32),
+        BackgroundColor3: LIGHT,
+        BorderSizePixel: 0,
+        TextColor3: DARK,
+        TextSize: 24,
+        Font: .BuilderSansBold,
+    ) {
+        UICorner(CornerRadius: UDim(0, 5))
+        UIPadding(PaddingLeft: UDim(0, 8), PaddingRight: UDim(0, 8))
+    }
+}
+
+client fn drawn(code: Enum.KeyCode) -> GuiObject {
+    if on_mouse(code) {
+        return mouse(code)
+    }
+
+    let image = if on_gamepad(code) { "{UserInputService.GetImageForKeyCode(code)}" } else { "" }
+    if image != "" { picture(image) } else { cap(word_of(code)) }
+}
+
+-- The keys of an action, side by side. Nothing by touch, where a button has its name on it.
+pub client fn keycap(action: InputAction?) -> Frame {
+    Frame(AutomaticSize: .XY, BackgroundTransparency: 1, Visible: action != nil) {
+        UIListLayout(FillDirection: .Horizontal, VerticalAlignment: .Center, Padding: UDim(0, 6))
+
+        if let action = action {
+            for code in codes_of(action) {
+                drawn(code)
+            }
+        }
+    }
+}

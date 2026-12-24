@@ -145,6 +145,10 @@ pub const FILES: &[(&str, &str)] = &[
     ),
     // It draws with window's `fit`.
     (
+        "rivet/keycap.rivet",
+        include_str!("../../framework/keycap.rivet"),
+    ),
+    (
         "rivet/goals.rivet",
         include_str!("../../framework/goals.rivet"),
     ),

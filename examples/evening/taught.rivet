@@ -170,7 +170,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
 }
 
 client {
-    teach(Lesson.cases, ask, high: 0.72)
+    teach(Lesson.cases, ask)
 }
 
 ------------------------------------------------------------------------

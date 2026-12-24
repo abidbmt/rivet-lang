@@ -1,3 +1,4 @@
+use rivet.keycap.{keycap}
 use rivet.seen.{seen}
 use rivet.window.{fit}
 
@@ -271,7 +272,7 @@ client var ready = false
 -- The place in the game's list of the goal that is asked now, or 0.
 pub client var asking = 0
 client var text: Rich = ""
-client var down = 0.6
+client var down = 0.24
 client var key: InputAction? = nil
 
 client remote fn goals_known(done: [int]) {
@@ -308,33 +309,35 @@ client fn say(line: Line?) {
     }
 }
 
--- What a goal looks like: its key, and its words.
+-- What a goal looks like: its key, and its words, on a dark plate that is read before any wall and any sky.
 client fn drawn(text: Rich, key: InputAction?) -> Frame {
     Frame(
         AnchorPoint: Vector2(0.5, 0.5),
         Position: UDim2.fromScale(0.5, down),
         AutomaticSize: .XY,
-        BackgroundTransparency: 1,
+        BackgroundColor3: Color3.fromRGB(16, 16, 18),
+        BackgroundTransparency: 0.35,
+        BorderSizePixel: 0,
         Visible: text != "",
     ) {
-        UIListLayout(FillDirection: .Horizontal, VerticalAlignment: .Center, Padding: UDim(0, 10))
+        UICorner(CornerRadius: UDim(0, 8))
 
-        InputActionLabel(
-            InputAction: key,
-            Visible: key != nil,
-            Size: UDim2.fromOffset(36, 36),
-            BackgroundTransparency: 1,
-            TextColor3: Color3.fromRGB(235, 235, 230),
-            TextSize: 24,
+        UIPadding(
+            PaddingTop: UDim(0, 8),
+            PaddingBottom: UDim(0, 8),
+            PaddingLeft: UDim(0, 14),
+            PaddingRight: UDim(0, 14),
         )
+
+        UIListLayout(FillDirection: .Horizontal, VerticalAlignment: .Center, Padding: UDim(0, 12))
+        keycap(key)
 
         TextLabel(
             Text: text,
             AutomaticSize: .XY,
             BackgroundTransparency: 1,
             TextColor3: Color3.fromRGB(235, 235, 230),
-            TextStrokeTransparency: 0.3,
-            TextSize: 24,
+            TextSize: 28,
             Font: .BuilderSansBold,
         )
     }
@@ -354,7 +357,7 @@ client fn place_of[G](all: [G], goal: G?) -> int? {
 
 -- From now on this player is asked what the game's goals ask. `all` is the list that `goals` was given, and `high` how
 -- far down the screen the line stands, from 0 to 1.
-pub client fn teach[G](all: [G], ask: fn(G) -> Ask[G], high: number = 0.6) {
+pub client fn teach[G](all: [G], ask: fn(G) -> Ask[G], high: number = 0.24) {
     down = high
 
     for (number, goal) in all.enumerate() {

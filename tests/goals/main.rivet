@@ -11,6 +11,9 @@ input struct Keys {
 
     @keys((.Q, .E), (.DPadLeft, .DPadRight), touch: nil)
     lean: number
+
+    @keys(.Space, .ButtonA, touch: "Run")
+    run: bool
 }
 
 pub enum Lesson {
@@ -67,6 +70,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
         )
         Run => Ask(
             text: Say.Run,
+            key: Keys.run,
             done: || Scene.mine.runs,
             wait: 10,
         )
@@ -81,11 +85,28 @@ client {
 -- What each player's screen says now, for the tests.
 player struct Screen {
     says: string = ""
+
+    -- The words on its keys, a line each, and what is written beside them.
+    reads: string = ""
 }
 
-server remote fn shown(player: Player, number: int) {
+server remote fn shown(player: Player, number: int, reads: string) {
     let screen = Screen.of(player) ?? return
+    screen.reads = reads
     screen.says = if number == 0 { "" } else { "{Lesson.cases[number]}" }
+}
+
+client fn words_on_screen() -> string {
+    let screen = Players.LocalPlayer?.FindFirstChildOfClass("PlayerGui")?.FindFirstChild("Goals") ?? return ""
+    let words: [string] = []
+
+    for part in screen.GetDescendants() {
+        if let label = part as? TextLabel {
+            words.push(label.Text)
+        }
+    }
+
+    words.join(" | ")
 }
 
 client {
@@ -94,7 +115,7 @@ client {
     on RunService.RenderStepped {
         if asking != was {
             was = asking
-            shown(was)
+            shown(was, words_on_screen())
         }
     }
 }
@@ -167,6 +188,29 @@ test("a gamepad and a finger do it too, and so does a key of two ways") {
     hold(cy, .Q)
     await task.wait(0.5)
     expect(Screen.of(cy)!.says == "" and lessons.knows(cy, .Lean))
+}
+
+test("each key is drawn by the name a player knows, a mouse button without one, and both ways of a way") {
+    let ana = await join("Ana")
+    only(ana, [.Shield, .Lean, .Run])
+    let scene = Scene.of(ana)!
+    let screen = Screen.of(ana)!
+
+    -- On Roblox a test's player has no screen.
+    if screen.reads != "" or screen.says != "" {
+        return
+    }
+
+    scene.foe = true
+    await task.wait(4)
+    expect(screen.reads == "Shield up")
+    press(ana, .MouseRightButton)
+    scene.corner = true
+    await task.wait(4)
+    expect(screen.reads == "Q | E | Lean out")
+    press(ana, .Q)
+    await task.wait(8)
+    expect(screen.reads == "Space | Run")
 }
 
 test("whoever knows it already never sees a word") {

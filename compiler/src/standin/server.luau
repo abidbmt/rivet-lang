@@ -1690,6 +1690,11 @@ end
 defaults["UIListLayout.Padding"] = function()
 	return UDim.new(0, 0)
 end
+for _, key in { "KeyCode", "PrimaryModifier", "SecondaryModifier", "Forward", "Up", "Left", "Backward", "Down", "Right" } do
+	defaults[`InputBinding.{key}`] = function()
+		return Enum.KeyCode.None
+	end
+end
 -- What a screen's objects are before the game sets it, asked of Roblox 0.751 on a server (2026-12-24).
 for name, value in {
 	["GuiObject.ClipsDescendants"] = false, ["GuiObject.Selectable"] = false, ["GuiObject.Active"] = false,
