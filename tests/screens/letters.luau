@@ -61,42 +61,16 @@ end
 
 local out = {}
 
+-- A server hasn't the fonts of Chinese, Japanese and Korean, which a player's Roblox fetches: there a letter of theirs is
+-- an empty box, as wide as a letter that nobody has given a meaning yet.
+local box = wide("\u{378}", Enum.Font.BuilderSans)
+
 for _, letter in more do
+	if wide(letter, Enum.Font.BuilderSans) == box then
+		continue
+	end
+
 	table.insert(out, `{utf8.codepoint(letter)}:{wide(letter, Enum.Font.BuilderSans)}`)
 end
 
 print("more", table.concat(out, " "))
-
--- The signs that none of its fonts has, as ranges: Roblox shows an empty box for them, which is as wide as for a letter
--- nobody has given a meaning yet. Fonts for whole languages, such as Chinese, come to a player when a text needs them, and
--- a server hasn't them, so only signs are asked about.
-local FONTS = { Enum.Font.BuilderSans, Enum.Font.Legacy, Enum.Font.SourceSans }
-
-local function lacks(c: number): boolean
-	for _, font in FONTS do
-		if TextService:GetTextSize(utf8.char(c), 100, font, ANY).X ~= TextService:GetTextSize("\u{378}", 100, font, ANY).X then
-			return false
-		end
-	end
-
-	return true
-end
-
-local gone = {}
-
-for _, range in { { 0x2000, 0x2BFF }, { 0x1F000, 0x1FAFF } } do
-	local from: number? = nil
-
-	for c = range[1], range[2] + 1 do
-		local is_gone = c <= range[2] and lacks(c)
-
-		if is_gone and from == nil then
-			from = c
-		elseif not is_gone and from ~= nil then
-			table.insert(gone, `{from}-{c - 1}`)
-			from = nil
-		end
-	end
-end
-
-print("lacks", table.concat(gone, " "))
