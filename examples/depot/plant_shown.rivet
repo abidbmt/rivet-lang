@@ -1,6 +1,6 @@
 use map.{ACROSS}
 use plant.{Plant}
-use factory.{Item, Why, Works, Belt}
+use factory.{Item, Why, Belt}
 use shown.{step_now}
 use crowd.{STEP}
 use look.{item_color, SHOT}
@@ -20,6 +20,8 @@ pub struct ShellView {
     steps: int
 }
 
+let READS = 260             -- studs from which a label is still read
+
 struct Flying {
     part: Part
     from: Vector3
@@ -33,6 +35,7 @@ client var plant: Plant? = nil
 -- The last step it was told of.
 client var told = 0
 client let into = Folder(Name: "Plant", Parent: workspace)
+client let signs = ScreenGui(Name: "Signs", IgnoreGuiInset: true, ResetOnSpawn: false)
 client let labels: [TextLabel] = []
 
 -- For each belt, a part for each thing on it, the farthest first.
@@ -46,6 +49,7 @@ pub client remote fn see_plant(side: int, step: int, belts: [BeltView], whys: [W
     things.clear()
     spare.clear()
     labels.clear()
+    signs.ClearAllChildren()
 
     for (i, view) in belts.enumerate() {
         let belt = mine.factory.belts[i]
@@ -57,9 +61,10 @@ pub client remote fn see_plant(side: int, step: int, belts: [BeltView], whys: [W
         }
     }
 
-    for (i, works) in mine.factory.works.enumerate() {
-        labels.push(label_of(works, mine.at(works)))
-        labels[i].Text = whys[i].text()
+    for works in mine.factory.works {
+        let label = new_label()
+        label.Text = whys[works.number].text()
+        labels.push(label)
     }
 
     plant = mine
@@ -87,31 +92,29 @@ client fn new_thing() -> Part {
     )
 }
 
-client fn label_of(works: Works, at: Vector3) -> TextLabel {
-    Part(
-        Name: works.kind.name(),
-        Size: Vector3(1, 1, 1),
-        Position: at + Vector3(0, 10, 0),
-        Transparency: 1,
-        Anchored: true,
-        CanCollide: false,
-        CanQuery: false,
-        CanTouch: false,
-        Parent: into,
-    ) {
-        BillboardGui(Size: UDim2.fromOffset(120, 18), AlwaysOnTop: true, MaxDistance: 260) {
-            let label = TextLabel(
-                Size: UDim2(1, 0, 1, 0),
-                BackgroundTransparency: 1,
-                Font: .GothamBold,
-                TextSize: 13,
-                TextColor3: Color3(1, 0.85, 0.5),
-                TextStrokeTransparency: 0.4,
-            )
-        }
-    }
+client fn new_label() -> TextLabel {
+    TextLabel(
+        AnchorPoint: Vector2(0.5, 0.5),
+        Size: UDim2.fromOffset(140, 18),
+        BackgroundTransparency: 1,
+        Font: .GothamBold,
+        TextSize: 14,
+        TextColor3: Color3(1, 0.85, 0.5),
+        TextStrokeTransparency: 0.4,
+        Parent: signs,
+    )
+}
 
-    label
+-- Each label over its machine, on the screen.
+client fn place_labels(plant: Plant) {
+    let camera = workspace.CurrentCamera ?? return
+
+    for (i, label) in labels.enumerate() {
+        let top = plant.at(plant.factory.works[i]) + Vector3(0, 11, 0)
+        let at: Vector3 = camera.WorldToViewportPoint(top)
+        label.Visible = at.Z > 0 and label.Text != "" and at.Z < READS
+        label.Position = UDim2.fromOffset(at.X, at.Y)
+    }
 }
 
 pub client remote fn see_belts(step: int, puts: [int], takes: [int], stopped: [int], whys: [Why]) {
@@ -199,6 +202,7 @@ client {
     on RunService.PreRender {
         flying = flying.filter(draw_shell)
         let mine = plant ?? return
+        place_labels(mine)
         let now = step_now()
         parts.clear()
         frames.clear()
@@ -214,4 +218,8 @@ client {
             workspace.BulkMoveTo(parts, frames, .FireCFrameChanged)
         }
     }
+}
+
+client {
+    signs.Parent = await Players.LocalPlayer!.PlayerGui
 }
