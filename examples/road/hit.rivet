@@ -67,7 +67,7 @@ pub struct Machine {
     lost: bool = false
 }
 
-pub fn machine(vehicle: Vehicle) -> Machine {
+pub fn new_machine(vehicle: Vehicle) -> Machine {
     let made = Machine(vehicle: vehicle)
 
     for body in vehicle.bodies {
@@ -226,7 +226,7 @@ struct Trail {
         self.stages.push(Stage(at: at, event: .Burst))
 
         for (i, part) in self.machine.vehicle.parts.enumerate() {
-            if self.machine.empty[i] or not part.outside and not self.machine.bare[i] {
+            if self.machine.empty[i] or (not part.outside and not self.machine.bare[i]) {
                 continue
             }
 

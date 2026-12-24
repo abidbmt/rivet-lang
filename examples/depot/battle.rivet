@@ -45,7 +45,7 @@ pub fn walk() {
 -- Puts `count` of a kind in a block round `heart`, twice as long from north to south as it is wide. Nobody
 -- starts in stone: whoever would, stands behind the last row instead.
 pub fn muster(side: Side, kind: Kind, count: int, heart: Vector3) -> [Unit] {
-    let apart = kind.kit().round * 2.5
+    let apart = kind.kit().radius * 2.5
     let wide = math.ceil(math.sqrt(count / 2))
     let deep = math.ceil(count / wide)
     let units: [Unit] = []
@@ -232,7 +232,7 @@ test("cars keep out of the stone, and all come to rest beside each other", empty
         expect(not unit.going)
 
         for other in everybody {
-            expect(other == unit or (other.at - unit.at).Magnitude > (unit.kit.round + other.kit.round) * 0.75)
+            expect(other == unit or (other.at - unit.at).Magnitude > (unit.kit.radius + other.kit.radius) * 0.75)
         }
     }
 }
@@ -250,7 +250,7 @@ test("a side starts with nobody inside another", empty: true) {
 
     for one in Unit {
         for other in Unit {
-            expect(one == other or (one.at - other.at).Magnitude >= one.kit.round + other.kit.round)
+            expect(one == other or (one.at - other.at).Magnitude >= one.kit.radius + other.kit.radius)
         }
     }
 }
@@ -270,7 +270,7 @@ test("two cars never drive into each other, wherever they are sent", empty: true
 
         for car in cars {
             for other in cars {
-                expect(car == other or (car.at - other.at).Magnitude > car.kit.round * 1.3)
+                expect(car == other or (car.at - other.at).Magnitude > car.kit.radius * 1.3)
             }
         }
     }

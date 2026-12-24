@@ -1,6 +1,6 @@
 use chance.{bell}
 use heron.{HERON}
-use hit.{Machine, hit, machine}
+use hit.{Machine, hit, new_machine}
 use rounds.{EXPLOSIVE, SOLID}
 use shells.{Shell, speed_at}
 use story.{able, rolls, story}
@@ -112,7 +112,7 @@ fn tally(vehicle: Vehicle, shell: Shell) -> Tally {
         let from = Vector3(math.sin(round) * 25, 1.6, math.cos(round) * 25)
         let side = Vector3(math.cos(round), 0, -math.sin(round))
         let to = Vector3(0, 1.1, 0) + side * (bell(luck) * 0.9) + Vector3(0, bell(luck) * 0.5, 0)
-        let one = machine(vehicle)
+        let one = new_machine(vehicle)
         let stages = hit(one, shell, from, (to - from).Unit * speed_at(shell, far), made.shots, sway: 0.03)
 
         if stages.len() == 0 {

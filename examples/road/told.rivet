@@ -9,7 +9,7 @@ use shells.{laid}
 use sounds.{LOADED}
 use things.{Gun, car_of, man_of}
 use vehicle.{Place, Turret}
-use view.{back_at, wish, zoom}
+use view.{ROUND, back_at, wish, zoom}
 
 -- What the player reads from where he sits: the driver's instruments, or where the turret points. Under it, who is in
 -- which seat.
@@ -87,7 +87,8 @@ client fn seats(found: Aboard, place: Place) -> string {
 }
 
 client fn near_by() -> string {
-    let man = man_of((me() ?? return "").near) ?? return ""
+    let my_mover = me() ?? return ""
+    let man = man_of(my_mover.near) ?? return ""
 
     for mover in screen.things() {
         if let car = car_of(mover.near) {
@@ -227,6 +228,19 @@ client fn told() -> ScreenGui {
     ScreenGui(Name: "Told", ResetOnSpawn: false, IgnoreGuiInset: true) {
         fit()
 
+        -- What one sees through a sight or glasses is round, and the words stand over the black.
+        Frame(
+            Visible: tube > 0,
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2.fromScale(0.5, 0.5),
+            Size: UDim2.fromScale(ROUND, ROUND),
+            BackgroundTransparency: 1,
+        ) {
+            UIAspectRatioConstraint(AspectRatio: 1)
+            UICorner(CornerRadius: UDim(0.5, 0))
+            UIStroke(Color: Color3.new(0, 0, 0), Thickness: tube)
+        }
+
         Frame(Size: UDim2.fromScale(1, 1), BackgroundColor3: Color3.new(0, 0, 0), BackgroundTransparency: 1 - dark)
 
         -- A phone has no room for all of it under the sight, so the car's own state goes over it.
@@ -244,19 +258,6 @@ client fn told() -> ScreenGui {
             }
 
             text(crew, if low() { 16 } else { 18 })
-        }
-
-        -- What one sees through a sight or glasses is round.
-        Frame(
-            Visible: tube > 0,
-            AnchorPoint: Vector2(0.5, 0.5),
-            Position: UDim2.fromScale(0.5, 0.5),
-            Size: UDim2.fromScale(0.94, 0.94),
-            BackgroundTransparency: 1,
-        ) {
-            UIAspectRatioConstraint(AspectRatio: 1)
-            UICorner(CornerRadius: UDim(0.5, 0))
-            UIStroke(Color: Color3.new(0, 0, 0), Thickness: tube)
         }
 
         Frame(

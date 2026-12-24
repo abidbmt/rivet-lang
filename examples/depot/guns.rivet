@@ -84,7 +84,7 @@ fn shoot(side: Side, plant: Plant, gun: Works, foe: Unit, tick: int) {
 
 fn land(shell: Shell) {
     for unit in Unit {
-        let far = (unit.at - shell.to).Magnitude - unit.kit.round
+        let far = (unit.at - shell.to).Magnitude - unit.kit.radius
 
         if unit.side != shell.side and far < REACH {
             hurt(unit, math.round(DAMAGE * (1 - math.max(far, 0) / REACH * 2 / 3)))

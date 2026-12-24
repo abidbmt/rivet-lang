@@ -8,7 +8,7 @@
 use rivet.effect.{Burst, Effect, Flare, Happening, Scar, show}
 use rivet.rifle.{Arms, Grip, Gun, Rifle, Shooting}
 use rivet.sound.{Gunshot, Recording, load_sounds, play}
-use rivet.spring.{eased}
+use rivet.spring.{Spring, eased, settled}
 
 pub type Flash = BasePart {
     Face: BillboardGui {
@@ -138,6 +138,7 @@ client let BULLET = 3
 client let BOLT = 4
 client let TRIGGER = 9
 client let LEFT_ARM = 11
+client let RIGHT_ARM = 30
 client let FINGER = 36
 
 -- The red dot, in studs: twice the width of a hand at a hundred metres. The least that can still be seen.
@@ -168,6 +169,40 @@ client fn bolt_back(since: number, stays: bool) -> number {
         let t = math.min((since - 0.022) / 0.036, 1)
         1 - t * t
     }
+}
+
+-- The least turn that brings `from` to look along `to`.
+client fn swung(from: Vector3, to: Vector3) -> CFrame {
+    let axis = from.Cross(to)
+
+    if axis.Magnitude < 1e-6 {
+        return CFrame()
+    }
+
+    CFrame.fromAxisAngle(axis.Unit, math.atan2(axis.Magnitude, from.Dot(to)))
+}
+
+-- An arm whose hand is where the clip has it on the gun, and whose shoulder is the body's: the elbow lies between, and
+-- `slack` moves it aside. All of it in the gun's own space.
+client fn reach(joints: [CFrame], arm: int, shoulder: Vector3, slack: Vector3) {
+    let upper = joints[arm]
+    let elbow = upper * joints[arm + 1]
+    let hand = elbow * joints[arm + 2]
+    let (long, fore) = ((elbow.Position - upper.Position).Magnitude, (hand.Position - elbow.Position).Magnitude)
+
+    -- Out of reach the shoulder comes along.
+    let far = shoulder - hand.Position
+    let from = hand.Position + far.Unit * math.clamp(far.Magnitude, math.abs(long - fore) * 1.05, (long + fore) * 0.995)
+    let way = hand.Position - from
+    let along = (way.Magnitude * way.Magnitude + long * long - fore * fore) / (2 * way.Magnitude)
+    let out = elbow.Position + slack - from
+    let side = out - way.Unit * out.Dot(way.Unit)
+    let bend = from + way.Unit * along + side.Unit * math.sqrt(math.max(long * long - along * along, 0))
+    let made = CFrame(from) * swung(elbow.Position - upper.Position, bend - from) * upper.Rotation
+    let below = CFrame(bend) * swung(hand.Position - elbow.Position, hand.Position - bend) * elbow.Rotation
+    joints[arm] = made
+    joints[arm + 1] = made.Inverse() * below
+    joints[arm + 2] = below.Inverse() * hand
 }
 
 client fn name_of(grip: Grip) -> string {
@@ -268,6 +303,11 @@ pub struct Hand {
     heard: string = ""
     heard_until: number = -1
 
+    -- How far the elbows hang behind the hands, and where the gun was, from the shoulders, a frame ago.
+    slack: Spring = Spring()
+    lay: Vector3? = nil
+    drawn: number = os.clock()
+
     fn clip_pose(self, arms: Arms) -> [CFrame] {
         let age = arms.since.age()
 
@@ -307,8 +347,8 @@ pub struct Hand {
     }
 
     -- The gun as these arms hold it at `gun`, in this frame: with the trigger pulled or not, and so many seconds
-    -- after its last shot.
-    fn hold_up(self, arms: Arms, gun: CFrame, how: Gun, load: Load, pulled: bool, since: number) {
+    -- after its last shot. With `shoulders`, from `shoulders_at`, the arms give between the body and the gun.
+    fn hold_up(self, arms: Arms, gun: CFrame, how: Gun, load: Load, pulled: bool, since: number, shoulders: CFrame? = nil) {
         let joints = self.posed(arms)
         let back = bolt_back(since, load == .Empty)
         joints[BOLT] *= CFrame(0, -0.3289 * back, 0)
@@ -328,6 +368,10 @@ pub struct Hand {
         let up = lifted(arms)
         let gun = gun * CFrame(Vector3(-0.12, 0.4, -0.1) * up) * CFrame.fromOrientation(math.rad(11 * up), math.rad(-5 * up), math.rad(-20 * up))
         self.root.CFrame = gun
+
+        if let body = shoulders {
+            self.give(joints, gun, body)
+        }
 
         for (i, bone) in self.bones.enumerate() {
             bone.Transform = self.off[i] * joints[i]
@@ -350,6 +394,22 @@ pub struct Hand {
         self.flash.Face.Picture.ImageTransparency = 1 - math.clamp(bright * 1.5, if loads { 0.02 } else { 0 }, 1)
         self.flash.Light.Enabled = bright > 0.05
         self.flash.Light.Brightness = 2.2 * bright * self.bright
+    }
+
+    -- The arms between the body and the gun: the elbows come after the hands do.
+    fn give(self, joints: [CFrame], gun: CFrame, body: CFrame) {
+        let dt = math.clamp(os.clock() - self.drawn, 1 / 1000, 0.1)
+        self.drawn = os.clock()
+        let lies = body.PointToObjectSpace(gun.Position)
+        let goes = (lies - (self.lay ?? lies)) / dt
+        self.lay = lies
+        let behind = goes * -0.03
+        self.slack = settled(self.slack, 13, 0.5, if behind.Magnitude > 0.35 { behind.Unit * 0.35 } else { behind }, dt)
+        let slack = gun.VectorToObjectSpace(body.VectorToWorldSpace(self.slack.at + Vector3(0, lies.Y * 0.3, 0)))
+
+        for arm in [LEFT_ARM, RIGHT_ARM] {
+            reach(joints, arm, gun.PointToObjectSpace(body * joints[arm].Position), slack)
+        }
     }
 
     fn put_away(self) {

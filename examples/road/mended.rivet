@@ -1,7 +1,7 @@
 use arena.{arena}
 use battle.{machine_of, with_crew}
 use heron.{HERON}
-use hit.{Machine, machine, state}
+use hit.{Machine, new_machine, state}
 use programs.{convoy, enemy}
 use seats.{crew_of, man_led_by, numbered, take_seat}
 use things.{Car, Man, car_of, man_of}
@@ -113,7 +113,7 @@ test("an engine without water seizes in minutes, and sooner with the pedal down"
     let took: [number] = []
 
     for works in [0.3, 1] {
-        let one = machine(HERON)
+        let one = new_machine(HERON)
         one.holes[part(one, .Radiator)] = 0.5
         let luck = Random(1)
         var seconds = 0.0

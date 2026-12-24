@@ -61,9 +61,11 @@ pub client fn aboard(mover: Mover) -> Aboard? {
 
 -- What the player is in, his place in it and himself. `nil` on foot.
 pub client fn mine() -> (Aboard, Place, Man)? {
-    let man = man_of(screen.near(me() ?? return nil)) ?? return nil
+    let my_mover = me() ?? return nil
+    let man = man_of(screen.near(my_mover)) ?? return nil
     let seat = man.seat ?? return nil
-    let found = aboard(screen.at.thing(seat.car) ?? return nil) ?? return nil
+    let car = screen.at.thing(seat.car) ?? return nil
+    let found = aboard(car) ?? return nil
     (found, found.vehicle.places[seat.place], man)
 }
 

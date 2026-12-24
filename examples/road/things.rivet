@@ -97,11 +97,11 @@ pub struct Kept {
     choice: int = 0
     wants: Deed? = nil
 
-    -- A program that a player finds in the seat he wants makes room.
-    makes_room: bool = false
+    -- A program that only keeps a seat taken: it goes when a player wants the seat.
+    stands_in: bool = false
 
     -- The car that a player got out of. It waits for him.
-    left: int = 0
+    got_out_of: int = 0
 
     -- The step at which a car is put back onto the road, 0 for none.
     put_back: int = 0
