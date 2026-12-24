@@ -18,13 +18,13 @@ pub client fn silent() {
     line = ""
 }
 
--- The words' middle and width. On a phone on its side they stand left of the touch buttons.
-client fn middle() -> number {
-    if room().Y < 500 { -130 } else { 0 }
+-- The words' middle and width: left of the touch buttons, except on a phone held upright, which has no room there.
+pub client fn middle() -> number {
+    if UserInputService.PreferredInput == .Touch and room().X >= 600 { -150 } else { 0 }
 }
 
 pub client fn width() -> UDim2 {
-    UDim2(1, if room().X < 600 { -24 } else { -300 }, 0, 0)
+    UDim2(1, if room().X < 600 { -24 } else { -340 }, 0, 0)
 }
 
 client fn told() -> ScreenGui {

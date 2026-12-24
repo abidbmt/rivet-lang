@@ -6,7 +6,7 @@ use numbers.{METRE, numbers}
 use people.{Role}
 use rivet.window.{fit, room}
 use soldier.{Soldier}
-use told.{width}
+use told.{middle, width}
 use truck.{my_road, truck_place}
 
 -- What a player can do for whoever lies near, and how they are themselves: a line for each, and two keys.
@@ -115,7 +115,7 @@ client fn told_near(text: string, y: number, size: int) -> TextLabel {
         Text: text,
         Visible: text != "" and not reading(),
         AnchorPoint: Vector2(0.5, 0),
-        Position: UDim2.fromScale(0.5, y),
+        Position: UDim2(0.5, middle(), y, 0),
         Size: width(),
         AutomaticSize: .Y,
         BackgroundTransparency: 1,
@@ -133,13 +133,13 @@ client fn near_me() -> ScreenGui {
 
         -- A phone has room for them only under its buttons.
         if room().X < 600 or room().Y < 500 {
-            Frame(AnchorPoint: Vector2(0, 1), Position: UDim2(0, 0, 1, -8), Size: UDim2(1, 0, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1) {
+            Frame(AnchorPoint: Vector2(0, 1), Position: UDim2(0, middle(), 1, -8), Size: UDim2(1, 0, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1) {
                 UIListLayout(HorizontalAlignment: .Center, Padding: UDim(0, 6))
                 told_near(state, 0, 16)
                 told_near(hint, 0, 16)
             }
         } else {
-            told_near(state, 0.17, 24)
+            told_near(state, 0.31, 24)
             told_near(hint, 0.64, 24)
         }
     }
@@ -161,6 +161,6 @@ client {
 
 story("a wounded medic beside somebody who lies") {
     state = "You are wounded, and limp. You have 12 minutes. Find a medic."
-    hint = "F  treat them      G  carry them"
+    hint = "{hand_key()}  treat them      {shoulder_key()}  carry them"
     near_me()
 }

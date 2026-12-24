@@ -663,6 +663,11 @@ let SURE = 0.95
 let LOOK_BACK = 3 * RATE
 let SPARE = 2
 
+-- So many steps without a word are a silence, and nothing to be drawn behind for. What it held up is here
+-- so many steps after its end.
+let SILENT = 30
+let HELD = 8
+
 struct RivetLate {
     late: number
     time: number
@@ -683,8 +688,10 @@ pub struct RivetMoment {
     -- The lateness of a message that is neither quick nor slow.
     usual: number = 0
     started: bool = false
-    froze: bool = false
     waiting: [int] = []
+
+    -- Until when what comes may have been held up, or 0.
+    held: number = 0
 
     -- The messages of late, as they came, and from the quickest to the slowest: how many they are, too.
     came: [RivetLate] = []
@@ -701,13 +708,19 @@ pub struct RivetMoment {
         let steps = dt * RATE
         self.time += steps
 
-        -- After a frame that took long its messages waited for us, and they may be here a frame later: only
-        -- the newest says how late they are.
-        self.froze = self.froze or steps > 15
+        -- After a frame that took long its messages waited for us, and they may be here a frame later. After
+        -- a while without a network they come at once, those that are never lost first. For a moment only the
+        -- newest says how late they are.
+        let last = if self.came.len() == 0 { self.time } else { self.came[self.came.len()].time }
 
-        if self.froze and self.waiting.len() > 0 {
-            self.froze = false
-            self.waiting = [self.waiting[self.waiting.len()]]
+        if steps > 15 or self.time - last > SILENT {
+            self.held = self.time + HELD
+        }
+
+        if self.held > 0 and self.waiting.len() > 0 {
+            self.held = if self.time < self.held { self.held } else { 0 }
+            self.waiting.sort(|a, b| a > b)
+            self.waiting = [self.waiting[1]]
             self.came = []
             self.sorted = []
             self.many = 0

@@ -1,0 +1,121 @@
+use arena.{screen}
+use evening.{Start}
+use evening_clock.{o_clock, seconds}
+use keys.{hand_key, map_key, reading}
+use numbers.{METRE, numbers}
+use people.{Role}
+use rivet.window.{fit, room}
+use told.{middle, width}
+
+-- The first words of a life: who one is, what the evening is about, and what comes next. They stay until they were
+-- seen: so many seconds of a smooth picture, and the player has walked or opened the map.
+
+client let READS = 9            -- seconds
+client let WALKS = 3            -- metres
+client let LEFT = 4             -- seconds that one reads that the squad leaves
+client let SMOOTH = 1 / 15      -- a longer frame than this is a machine that still loads
+
+client var who = ""
+client var next: (fn() -> string)? = nil
+client var till = 0.0
+client var text = ""
+client var read = 0.0
+client var from: Vector3? = nil
+
+-- When the first squads are sent, in seconds into the evening.
+client fn leaves() -> number {
+    numbers.evening.gathers * 60
+}
+
+-- What comes next for them, as it is now.
+client fn next_for(role: Role, leader: string, start: Start) -> string {
+    let left = math.ceil(leaves() - seconds())
+
+    match role {
+        Officer => return "{map_key()} opens the map: send the squads."
+        Leader => return "Your men go where you go. {map_key()} opens the map, with your orders."
+        _ => {}
+    }
+
+    match start {
+        Gone => "Your squad is at the front. The truck takes you there: {hand_key()} behind it."
+        WaitsForOrders => "Go with {leader}, who leads you, as soon as the officer sends you."
+        Waits if left > 0 => "Go with {leader}, who leads you. Your squad leaves in {left} {if left == 1 { "second" } else { "seconds" }}."
+        Waits | Goes => "Your squad leaves now. Go with {leader}, who leads you."
+    }
+}
+
+pub client fn begin(name: string, role: Role, leader: string, start: Start) {
+    who = "{name} The valley has to be ours before {o_clock(numbers.evening.lasts * 60)}."
+    next = || next_for(role, leader, start)
+    till = if start == .Waits and role != .Officer and role != .Leader { leaves() + LEFT } else { 0 }
+    text = ""
+    read = 0
+    from = nil
+}
+
+-- What stands on the screen now, or nothing.
+pub client fn first_words() -> string {
+    if text == "" { "" } else { "{who} {text}" }
+}
+
+pub client fn read_first(dt: number) {
+    let words = next ?? return
+    let at = screen.own()?.near.body.at ?? return
+    text = words()
+
+    if from == nil {
+        from = at
+    }
+
+    if dt < SMOOTH and game.IsLoaded() {
+        read += dt
+    }
+
+    if read > READS and seconds() > till and (reading() or (at - from!).Magnitude > WALKS * METRE) {
+        next = nil
+        text = ""
+    }
+}
+
+client fn first() -> ScreenGui {
+    ScreenGui(Name: "First", ResetOnSpawn: false, Enabled: text != "" and not reading()) {
+        fit()
+
+        Frame(
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, middle(), if room().X < 600 { 0.62 } else { 0.16 }, 0),
+            Size: width(),
+            AutomaticSize: .Y,
+            BackgroundTransparency: 1,
+        ) {
+            UIListLayout(Padding: UDim(0, 6))
+
+            for words in [who, text] {
+                TextLabel(
+                    Text: words,
+                    Size: UDim2(1, 0, 0, 0),
+                    AutomaticSize: .Y,
+                    BackgroundTransparency: 1,
+                    TextColor3: Color3.fromRGB(235, 235, 230),
+                    TextStrokeTransparency: 0.2,
+                    TextWrapped: true,
+                    TextSize: if room().Y < 500 or room().X < 600 { 18 } else { 28 },
+                    Font: .BuilderSansBold,
+                )
+            }
+        }
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    first().Parent = gui
+}
+
+story("the first words of a rifleman") {
+    begin("You are Rasmus Zeller, rifleman of Heron.", .Rifleman, "Wolfgang Petersen", .Waits)
+    text = next!()
+    first()
+}
