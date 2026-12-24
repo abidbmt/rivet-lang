@@ -233,6 +233,13 @@ impl Parser<'_> {
         if sure { d.old_form(fix) } else { d.fix(fix) }
     }
 
+    /// What a message marks: `whole`, the code it is about, from before the
+    /// token the parser stops at. The grammar test gives tokens alone and
+    /// asks where the parser stops, so there it is `stop`.
+    fn mark(&self, whole: Span, stop: Span) -> Span {
+        if self.text.is_empty() { stop } else { whole }
+    }
+
     /// The token here as another language uses it, where Rivet has a form of
     /// its own for the job.
     fn habit(&self) -> Option<Diagnostic> {
@@ -335,6 +342,7 @@ impl Parser<'_> {
     fn luau_for(&mut self, first: PatId) -> Option<Diagnostic> {
         let first = self.tree.pat(first).span;
         let at = self.pos;
+        let stop = self.span();
         let d = match (self.peek().clone(), self.peek2().clone()) {
             (Tok::Comma, Tok::Name(_)) if *self.tok(2) == Tok::In => {
                 let names = first.to(self.tokens[self.pos + 1].span);
@@ -359,7 +367,10 @@ impl Parser<'_> {
                 let of = self.quote(self.tree.expr(over).span).to_string();
                 let list = format!("for ({pair}) in {of}.enumerate()");
                 let map = format!("for ({pair}) in {of}");
-                let d = slip(names, "two names in a `for` go in `( )` in Rivet");
+                let d = slip(
+                    self.mark(names, stop),
+                    "two names in a `for` go in `( )` in Rivet",
+                );
                 let (d, text) = match kind {
                     "map" => (d.help(format!("`{map} {{`")), map),
                     "list" => (d.help(format!("`{list} {{`")), list),
@@ -386,7 +397,10 @@ impl Parser<'_> {
                 let b = self.quote(self.tree.expr(to).span);
                 let line = format!("{name} in {a}..{b}");
                 let steps = self.at(&Tok::Comma);
-                let d = slip(span, "a `for` that counts is written `for i in 1..3`");
+                let d = slip(
+                    self.mark(span, stop),
+                    "a `for` that counts is written `for i in 1..3`",
+                );
                 if steps {
                     d.help("a range counts up by 1; for other steps count with a `var` and `while`")
                 } else {
@@ -1269,7 +1283,8 @@ impl Parser<'_> {
                 StmtKind::Loop(self.block()?)
             }
             Tok::Name(_) if matches!(self.peek2(), Tok::Colon) => {
-                if *self.tok(3) == Tok::LParen && self.tok_touches(2) {
+                let name_after = matches!(self.tok(2), Tok::Name(_));
+                if name_after && *self.tok(3) == Tok::LParen && !self.text.is_empty() {
                     self.bump();
                     return Err(self.habit().unwrap_or_else(|| self.expected("`.`")));
                 }
@@ -1378,7 +1393,7 @@ impl Parser<'_> {
             // `a || b`, read as a block's names between bars.
             if params.as_ref().is_some_and(Vec::is_empty) {
                 let bars = self.tokens[self.pos - 2].span.to(self.prev_end());
-                let d = slip(bars, "`||` is `or` in Rivet");
+                let d = slip(self.mark(bars, self.span()), "`||` is `or` in Rivet");
                 return Err(self.write(d, bars, "or".to_string(), true));
             }
             return Err(self.expected("`{` and the block"));
