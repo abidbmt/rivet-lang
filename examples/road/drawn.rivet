@@ -10,7 +10,7 @@ use men.{Figure, Seen, figure, hide, stand}
 use numbers.{METRE, studs}
 use skin.{Skin, burn, dress}
 use things.{Man, Mover, Side, car_of, man_of}
-use view.{behind}
+use view.{behind, zoom}
 
 -- The vehicles and the men. The hull is where the library has it in this frame; the wheels stand on the
 -- ground under it, and the men on what carries them.
@@ -144,7 +144,6 @@ client fn seen(mover: Mover, man: Man) -> Seen? {
             high: place.high,
             wheel: at_wheel(found.car.model, place.at),
             turn: wheel_turn(found.car.motion.steer),
-            looks_out: him,
             aboard: true,
         )
     }
@@ -164,9 +163,13 @@ client fn draw_men(dt: number) {
         let shown = men[mover.id] ?? figure(side_of(man))
         men[mover.id] = shown
 
-        if mover.id == me()?.id and drives_inside() == nil {
+        -- Of himself the player sees his chest and his hands, unless he looks through a glass or from behind.
+        let mine = mover.id == me()?.id
+
+        if mine and (behind or zoom > 0 or man.out) {
             hide(shown)
         } else if let there = seen(mover, man) {
+            there.looks_out = mine
             stand(shown, there, dt)
         } else {
             hide(shown)

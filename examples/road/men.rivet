@@ -172,8 +172,12 @@ pub client fn stand(man: Figure, seen: Seen, dt: number) {
 
     -- His own head would be before his eyes: it is in his chest.
     if seen.looks_out {
-        goal[4] = goal[3] * CFrame(0, 0, 0.3)
-        goal[5] = goal[4]
+        goal[5] = goal[4] * CFrame(0, -1.1, 0.25)
+
+        -- His eyes are before his collar.
+        if seen.does != .Drives {
+            man.root.CFrame *= CFrame(0, 0, 0.5)
+        }
     }
 
     let share = eased(man.mixed)
