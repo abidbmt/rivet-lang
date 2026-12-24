@@ -10,9 +10,9 @@ let METRE = 1 / 0.28        -- studs
 let DAY = 1e6               -- metres: by day the light sets no bound
 let TILT = 23.5             -- degrees of latitude at which Roblox's sun stands straight overhead at noon
 
-let NIGHT = 500             -- metres one makes out a person when the sun is 6 degrees down, and it falls on until 12
-let STARS = 70              -- by the stars alone
-let MOON = 180              -- and so much farther under a full moon
+let NIGHT = 400             -- metres one makes out a person when the sun is 6 degrees down, and it falls on until 12
+let STARS = 30              -- by the stars alone
+let MOON = 90               -- and so much farther under a full moon
 
 let SOAKS = 900             -- seconds in which rain of 1 mm an hour wets dry ground
 let DRIES = 1500            -- seconds in which wet ground dries under a clear sky
