@@ -1,5 +1,5 @@
 use body.{Part}
-use rivet.act.{Press, Since, Step, Thing}
+use rivet.act.{Later, Press, Since, Step, Thing}
 use numbers.{numbers}
 use spring.{Spring}
 
@@ -8,7 +8,14 @@ use spring.{Spring}
 pub enum Doing {
     Walking
     Climbing(from: Vector3, over: Vector3, to: Vector3)
+
+    -- On the ground and alive, and dead.
+    Down(way: Vector3)
     Fallen(way: Vector3)
+
+    -- On somebody's shoulders, and on a seat of the truck.
+    Carried(by: int)
+    Riding(seat: int)
 }
 
 pub enum Side {
@@ -45,11 +52,12 @@ pub struct Near {
     -- 0 to 1: how shaken the arms are, by a hit or a bullet that passed.
     shaken: number = 0
 
-    -- Blows to come, and the step they land in. It is told ahead, so that the player's machine shakes their arms in
-    -- the same step as the server, and no shot goes elsewhere than their screen said.
-    blows: int = 0
-    blow: int = 0
     side: Side = .South
+
+    -- Wounded: they limp. With somebody on their shoulders they walk no faster.
+    hurt: bool = false
+    burden: bool = false
+    medic: bool = false
     doing: Doing = .Walking
     since: Since = Since()
 
@@ -105,17 +113,18 @@ pub struct Own {
     -- Rounds fired in this life, and the seconds until the bolt is back.
     shots: int = 0
     next: number = 0
+
+    -- Bullets that hit or passed, each to be felt at its step.
+    blows: Later[int] = Later()
 }
 
 pub struct Kept {
-    health: int = 100
-
     -- Where a new life begins, and which way it looks.
     home: Vector3 = Vector3.zero
     facing: number = 0
 
-    -- Steps from the server's word to when this soldier's player has it.
-    lead: int = 0
+    -- The way the last bullet that hit them went: they fall that way.
+    way: Vector3 = Vector3.xAxis
 }
 
 -- What a player, or a bot, wants. Without `there` nothing came, and the soldier looks where they looked.
@@ -143,7 +152,7 @@ pub enum Noise {
     Climb(of: int)
     Dry(of: int)
     Switch(of: int)
-    Struck(of: int, by: int, number: int, from: Vector3, part: Part, dead: bool)
+    Struck(of: int, by: int, number: int, from: Vector3, part: Part)
     Shot(of: int, number: int, from: Vector3, way: Vector3)
 }
 
@@ -159,6 +168,14 @@ pub fn fallen(near: Near) -> bool {
     match near.doing {
         Fallen(_) => true
         _ => false
+    }
+}
+
+-- Whether somebody lies, sits or is carried, so that their legs do nothing.
+pub fn still_legs(near: Near) -> bool {
+    match near.doing {
+        Down(_) | Fallen(_) | Carried(_) | Riding(_) => true
+        Walking | Climbing(_, _, _) => false
     }
 }
 
@@ -184,10 +201,10 @@ pub fn start(man: Soldier) {
     near.crouch = 0
     near.lean = 0
     near.shaken = 0
-    near.blows = 0
     near.stride = 0
     man.own_part = Own(rounds: shooting.rounds + 1, spare: spare)
-    man.kept().health = 100
+    near.hurt = false
+    near.burden = false
     go(man, .Walking)
     grip(man, .Raising)
 }

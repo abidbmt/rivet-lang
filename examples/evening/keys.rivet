@@ -27,6 +27,13 @@ pub client input struct Keys {
     @keys(.V, .ButtonY, touch: "Single")
     switch: bool
 
+    -- For what lies near: a medic's work, and the truck's step.
+    @keys(.F, .DPadUp, touch: "Help")
+    hand: bool
+
+    @keys(.G, .DPadDown, touch: "Carry")
+    shoulder: bool
+
     @keys(.M, .ButtonSelect, touch: "Map")
     map: bool
 }

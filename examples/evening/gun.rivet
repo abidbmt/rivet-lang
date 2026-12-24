@@ -36,7 +36,7 @@ pub fn gun(field: Field, man: Soldier, at: Now, launch: Launch) {
     own.next -= DT
     near.shaken = math.max(near.shaken - DT / numbers.aiming.calm_in, 0)
 
-    if near.blows > 0 and at.tick >= near.blow {
+    for _ in own.blows.take(at.tick) {
         shaken(man)
     }
 
@@ -88,14 +88,13 @@ pub fn gun(field: Field, man: Soldier, at: Now, launch: Launch) {
     own.next = math.max(own.next, 0)
 }
 
--- The arms take the blows that were to come.
+-- The arms take a blow.
 fn shaken(man: Soldier) {
     let near = man.near
     let aiming = numbers.aiming
     let side = if man.own().hold.drift % 2 < 1 { 1 } else { -1 }
-    near.shaken = math.min(near.shaken + aiming.shaken_by * near.blows, 1)
-    jar(man, Vector3(1, 0.6 * side, side) * (aiming.flinch * near.blows))
-    near.blows = 0
+    near.shaken = math.min(near.shaken + aiming.shaken_by, 1)
+    jar(man, Vector3(1, 0.6 * side, side) * aiming.flinch)
 }
 
 fn pull(field: Field, man: Soldier, at: Now, launch: Launch) {
@@ -106,7 +105,7 @@ fn pull(field: Field, man: Soldier, at: Now, launch: Launch) {
         if hands.fire.take() {
             at.tell(.Dry(man.id))
         }
-    } else if (hands.trigger and not own.single or hands.fire.waits()) and own.next <= 1e-6 and own.hold.carry.at.Y < 0.3 and man.near.doing == .Walking {
+    } else if (hands.trigger and not own.single or hands.fire.waits()) and own.next <= 1e-6 and own.hold.carry.at.Y < 0.3 and man.near.doing == .Walking and not man.near.burden {
         let _ = hands.fire.take()
         own.next += 60 / numbers.shooting.per_minute
         fire(field, man, at, launch)
