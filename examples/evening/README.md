@@ -96,6 +96,7 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 | [evening.rivet](evening.rivet) | The evening as it is played, and what a player may ask of it |
 | [care.rivet](care.rivet) | What becomes of somebody who is hit, and what others may do for them |
 | [first.rivet](first.rivet), [begun.rivet](begun.rivet) | The first words of a life, and the tests of the first minute |
+| [leader_seen.rivet](leader_seen.rivet) | The name over the head of whoever leads the player |
 | [known.rivet](known.rivet) | Which enemies a player's machine is told of: none behind a house |
 | [carers.rivet](carers.rivet) | What programs do for them, and when the truck drives |
 | [truck.rivet](truck.rivet), [evening_clock.rivet](evening_clock.rivet) | Who sits on the truck, where it stops, and in fast time where it is, which follows from when it left |

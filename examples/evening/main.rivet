@@ -5,6 +5,7 @@ use first.{read_first}
 use map.{draw_map}
 use measure.{drawn}
 use near_me.{look_near}
+use leader_seen.{find_leader}
 use others.{draw_others}
 use shown.{draw_gun, draw_shots}
 use truck_seen.{draw_truck}
@@ -23,6 +24,7 @@ client {
     screen.drawn = |dt| {
         draw_truck(dt)
         draw_others()
+        find_leader()
         draw(dt)
         draw_gun()
         draw_shots(dt)

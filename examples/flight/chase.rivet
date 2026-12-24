@@ -1,0 +1,82 @@
+use flight.{Body, fly, axes, PARTS}
+use plane.{Near}
+use units.{STUD}
+
+-- What the one who hunts it sees. Two ways to draw another's aircraft from the same messages:
+-- ahead, by the speed, pull and spin that were told; ahead, by flying it here with the stick that was told.
+
+-- A body `seconds` on, its pull and spin staying as they are to itself.
+pub fn carried(body: Body, seconds: number) -> Body {
+    let to = body.copy()
+    let (right, up, back) = axes(body)
+    let spin = right * body.spin.Y - up * body.spin.Z - back * body.spin.X
+    let angle = spin.Magnitude * seconds
+
+    -- The pull turns with the aircraft: halfway is what counts.
+    let half = CFrame.fromAxisAngle(if angle > 1e-6 { spin.Unit } else { Vector3.yAxis }, angle / 2)
+    let pull = half * body.pull
+    to.at += (body.speed * seconds + pull * (seconds * seconds / 2)) / STUD
+    to.speed += pull * seconds
+
+    if angle > 1e-6 {
+        let by = spin.Unit * math.sin(angle / 2)
+        let w = math.cos(angle / 2)
+        let v = body.turned
+        to.turned = v * w + by * body.turned_w + by.Cross(v)
+        to.turned_w = body.turned_w * w - by.Dot(v)
+    }
+
+    to
+}
+
+pub fn flown_on(near: Near, seconds: number) -> Body {
+    let body = near.body.copy()
+    let inside = near.inside.copy()
+    let steps = math.floor(seconds * 60 + 1e-6)
+
+    for _ in 1..steps {
+        fly(body, inside, near.stick, 1 / 60, PARTS)
+    }
+
+    carried(body, seconds - steps / 60)
+}
+
+-- What is drawn catches up with what is known in a tenth of a second instead of jumping.
+pub struct Eased {
+    off: Vector3 = Vector3.zero
+    speed_off: Vector3 = Vector3.zero
+    from: int = -1
+    before: Near? = nil
+
+    -- The farthest that news has moved it, in metres, for whoever asks.
+    most: number = 0
+
+    -- `ahead` is the way ahead that is used; `tick` and `near` are the newest that was told.
+    fn draw(self, ahead: fn(Near, number) -> Body, near: Near, tick: int, now: number, dt: number) -> Body {
+        let to = ahead(near, (now - tick) / 60)
+
+        if tick != self.from {
+            if let before = self.before {
+                let was = ahead(before, (now - self.from) / 60)
+                self.most = math.max(self.most, (was.at - to.at).Magnitude * STUD)
+                self.off += was.at - to.at
+                self.speed_off += was.speed - to.speed
+
+                if self.off.Magnitude > 200 {
+                    self.off = Vector3.zero
+                    self.speed_off = Vector3.zero
+                }
+            }
+
+            self.before = near
+            self.from = tick
+        }
+
+        let stay = math.exp(-dt / 0.06)
+        self.off *= stay
+        self.speed_off *= stay
+        to.at += self.off
+        to.speed += self.speed_off
+        to
+    }
+}

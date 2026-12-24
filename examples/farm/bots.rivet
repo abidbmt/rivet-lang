@@ -79,6 +79,9 @@ pub struct Bot {
     -- Whether they would see the enemy from the knee too, in the open.
     low: bool = false
 
+    -- Until when they run on, or don't begin to.
+    settles: int = 0
+
     -- Steps until the next thought, the end of this plan, and of being up or down behind something.
     thinks: int = 0
     ends: int = 0
@@ -108,6 +111,9 @@ let CLEAR = 1 * METRE
 
 -- Seconds it takes a runner to stop.
 let STOPS = 0.2
+
+-- How long who began to run runs on, or who stopped doesn't run again, in seconds, unless there is somebody.
+let SETTLES = 0.8
 
 -- So near nobody comes at all: a bot stops there as at a wall.
 let BODY = 0.6 * METRE
@@ -771,7 +777,14 @@ fn walk_on(bot: Bot, now: Now) {
     }
 
     let hurries = bot.plan == .Flank or bot.plan == .Hide or (goal.at - body.at).Magnitude > 12 * METRE
-    legs.run = now.way != Vector3.zero and not stops and now.way.Dot(ahead) > 0.8 and hurries
+    let runs = now.way != Vector3.zero and not stops and now.way.Dot(ahead) > 0.8 and hurries
+
+    -- Nobody changes how the rifle is held several times a second, only for an enemy.
+    if runs != legs.run and (now.tick > bot.settles or now.fights) {
+        legs.run = runs
+        bot.settles = now.tick + math.floor(SETTLES * RATE)
+    }
+
     legs.aim = now.known != nil and now.fresh and not legs.run and not now.hidden
 }
 

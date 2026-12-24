@@ -1,0 +1,187 @@
+use boxes.{grey, slab}
+use flight.{Body, axes}
+use units.{STUD}
+
+-- The grey world: a sea with lines on it, a kilometre and a fifth of one apart, blocks of known size
+-- and specks in the air. All of it stays near the player: Roblox keeps places in 32 bits,
+-- which is too rough for a cockpit 10 km from the middle, so what is drawn counts from `origin`.
+client var origin = Vector3.zero
+client var here_cell = Vector3(1e9, 0, 1e9)
+
+let FAR = 16384
+let CELL = 4096
+let WIDE = 15
+let LINE = 1000 / STUD
+let FINE = 200 / STUD
+let SPECKS = 90
+let ROOM = 420
+
+client let world = Folder(Name: "World", Parent: workspace)
+client let tiles: [Instance] = []
+client let blocks: [Instance] = []
+client let block_at: [Vector3] = []
+client let block_cell: [Vector3] = []
+client let specks: [Instance] = []
+client let speck_at: [Vector3] = []
+client var sea: Part? = nil
+client var long = 0.35
+
+-- From the model's place to the drawn one.
+pub client fn drawn_at(at: Vector3) -> Vector3 {
+    at - origin
+}
+
+pub client fn place_of(body: Body) -> CFrame {
+    let (right, up, back) = axes(body)
+    CFrame.fromMatrix(body.at - origin, right, up, back)
+}
+
+pub client fn build_world() {
+    Lighting.ClockTime = 14
+    Lighting.Brightness = 2.2
+    Lighting.Ambient = grey(110)
+    Lighting.OutdoorAmbient = grey(140)
+    Lighting.GlobalShadows = false
+    Lighting.EnvironmentDiffuseScale = 0.4
+    Atmosphere(Density: 0.22, Offset: 0.1, Haze: 1.2, Color: grey(200), Decay: grey(150), Parent: Lighting)
+
+    let water = slab(Vector3(2000, 1, 2000), Color3.fromRGB(74, 86, 96))
+    BlockMesh(Scale: Vector3(100, 1, 100), Parent: water)
+    water.Parent = world
+    sea = water
+
+    for _ in -20..20 {
+        for across in [true, false] {
+            let line = slab(if across { Vector3(2000, 1, 9) } else { Vector3(9, 1, 2000) }, grey(150), clear: 0.35)
+            BlockMesh(Scale: if across { Vector3(70, 1, 1) } else { Vector3(1, 1, 70) }, Parent: line)
+            line.Parent = world
+            tiles.push(line)
+        }
+    }
+
+    for _ in -12..12 {
+        for across in [true, false] {
+            let line = slab(if across { Vector3(2000, 1, 2.5) } else { Vector3(2.5, 1, 2000) }, grey(130), clear: 0.5)
+            BlockMesh(Scale: if across { Vector3(9, 1, 1) } else { Vector3(1, 1, 9) }, Parent: line)
+            line.Parent = world
+            tiles.push(line)
+        }
+    }
+
+    -- Some cells hold an island: a slab, a few houses of 10 m and a tower of 60 to 150 m.
+    let dice = Random.new(11)
+
+    for x in 0..WIDE - 1 {
+        for z in 0..WIDE - 1 {
+            if dice.NextNumber() > 0.45 {
+                continue
+            }
+
+            let middle = Vector3(dice.NextNumber() * 2600 + 700, 0, dice.NextNumber() * 2600 + 700)
+            let wide = 500 + dice.NextNumber() * 900
+            let long = 500 + dice.NextNumber() * 900
+
+            fn put(size: Vector3, off: Vector3, light: int) {
+                let block = slab(size, grey(light))
+                block.Parent = world
+                blocks.push(block)
+                block_at.push(middle + off + Vector3(0, size.Y / 2, 0))
+                block_cell.push(Vector3(x, 0, z))
+            }
+
+            put(Vector3(wide, 24, long), Vector3.zero, 118)
+            put(Vector3(wide * 0.6, 60, long * 0.6), Vector3(0, 0, 0), 108)
+
+            for _ in 1..7 {
+                put(Vector3(40, 36, 60), Vector3((dice.NextNumber() - 0.5) * wide * 0.9, 24, (dice.NextNumber() - 0.5) * long * 0.9), 160)
+            }
+
+            let tall = (60 + dice.NextNumber() * 90) / STUD
+            put(Vector3(60, tall, 60), Vector3((dice.NextNumber() - 0.5) * wide * 0.7, 24, (dice.NextNumber() - 0.5) * long * 0.7), 185)
+        }
+    }
+
+    for _ in 1..SPECKS {
+        let speck = slab(Vector3(0.35, 0.35, 0.35), grey(235), clear: 0.45)
+        speck.Parent = world
+        specks.push(speck)
+        speck_at.push(Vector3(dice.NextNumber(), dice.NextNumber(), dice.NextNumber()) * ROOM)
+    }
+}
+
+fn snapped(value: number, by: number) -> number {
+    math.floor(value / by + 0.5) * by
+}
+
+-- Which of the cells that share a slot is the nearest.
+fn nearest(slot: number, cell: number) -> number {
+    slot + WIDE * math.floor((cell - slot) / WIDE + 0.5)
+}
+
+-- Before anything else of a frame: where the world is around `at`.
+-- Gives whether the middle that all is drawn from moved.
+pub client fn move_world(at: Vector3, speed: Vector3) -> bool {
+    let cell = Vector3(math.floor(at.X / CELL), 0, math.floor(at.Z / CELL))
+    let from = Vector3(snapped(at.X, FAR), snapped(at.Y, FAR), snapped(at.Z, FAR))
+
+    let far = (at - origin).Magnitude > FAR
+
+    if far {
+        origin = from
+        here_cell = Vector3(1e9, 0, 1e9)
+    }
+
+    if cell != here_cell {
+        here_cell = cell
+        let places: [CFrame] = []
+
+        for (i, spot) in block_at.enumerate() {
+            let slot = block_cell[i]
+            let x = nearest(slot.X, cell.X)
+            let z = nearest(slot.Z, cell.Z)
+            places.push(CFrame(spot + Vector3(x * CELL, 0, z * CELL) - origin))
+        }
+
+        workspace.BulkMoveTo(blocks, places, .FireCFrameChanged)
+    }
+
+    if let water = sea {
+        water.CFrame = CFrame(Vector3(at.X, -2, at.Z) - origin)
+    }
+
+    let lines: [CFrame] = []
+
+    for (step, half, high) in [(LINE, 20, 3.0), (FINE, 12, 2.0)] {
+        for k in -half..half {
+            lines.push(CFrame(Vector3(snapped(at.X, step), high, snapped(at.Z, step) + k * step) - origin))
+            lines.push(CFrame(Vector3(snapped(at.X, step) + k * step, high, snapped(at.Z, step)) - origin))
+        }
+    }
+
+    workspace.BulkMoveTo(tiles, lines, .FireCFrameChanged)
+
+    -- The specks stand in the air; one that is left behind comes again in front. Each is drawn as long
+    -- as it moves in a frame of a sixtieth, as an eye would see it.
+    let shown: [CFrame] = []
+    let along = if speed.Magnitude > 1 { CFrame.lookAt(Vector3.zero, speed.Unit) } else { CFrame() }
+    let size = Vector3(0.12, 0.12, math.clamp(speed.Magnitude / STUD / 60, 0.3, 24))
+
+    for spot in speck_at {
+        let off = spot - at
+        let near = Vector3((off.X + ROOM / 2) % ROOM, (off.Y + ROOM / 2) % ROOM, (off.Z + ROOM / 2) % ROOM) - Vector3.one * (ROOM / 2)
+        shown.push(along + (at + near - origin))
+    }
+
+    if math.abs(long - size.Z) > 1 {
+        long = size.Z
+
+        for speck in specks {
+            if let part = speck as? Part {
+                part.Size = size
+            }
+        }
+    }
+
+    workspace.BulkMoveTo(specks, shown, .FireCFrameChanged)
+    far
+}
