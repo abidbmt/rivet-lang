@@ -8,11 +8,11 @@ Rivet writes the fast Luau for you, so there is nothing to tune in how a line is
 
 | What | On a real Roblox server, a step | Measured |
 |---|---|---|
-| [The farm](../../examples/farm): 20 riflemen, all bots | 2.1 ms, and 1.6 of it is what the bots think | 24 December 2026 |
+| [The farm](../../examples/farm): 20 riflemen, all bots | 2.1 ms in the middle, 1.6 of it what the bots think; 4.2 ms at most in 99 steps of 100 | 24 December 2026 |
 | 200 fighters over `rivet.act`, all in a fight | 3.0 to 3.3 ms, and 4.3 with their messages | 24 December 2026 |
 | 200 soldiers with rifles | 4.8 ms on one core | 24 December 2026 |
 
-The farm's own limit is 4 ms in 99 steps of 100, so that there is room for what comes later. Set one for your game too, early: it is easier to stay under a number than to get back under it.
+The farm's own limit is 4 ms in 99 steps of 100, which it is just over. Players watching cost more on top: eight of them about 0.8 ms (weighed off Roblox). Set a limit for your game too, early: it is easier to stay under a number than to get back under it.
 
 ## Find what costs
 

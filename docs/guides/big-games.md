@@ -1,6 +1,6 @@
 # A big game's files
 
-A small game is one `main.rivet`. When it grows, what gets hard is not the size but finding things: where is the reload, and what else breaks if I change it? This guide shows how [the farm](../../examples/farm), a rifle fight, is laid out. On 24 December 2026 it was 30 files and 5,600 lines.
+A small game is one `main.rivet`. When it grows, what gets hard is not the size but finding things: where is the reload, and what else breaks if I change it? This guide shows how [the farm](../../examples/farm), a rifle fight, is laid out. On 24 December 2026 it was 30 files and 5,663 lines.
 
 How files, `pub` and `use` work is in [Files and packages](../tour/13-files.md).
 
@@ -266,7 +266,7 @@ RunService.Heartbeat:Connect(function(dt)
 end)
 ```
 
-`main.rivet` only starts things and hands them to each other. Read it first in a game you don't know: it says what there is. The farm's is 47 lines.
+`main.rivet` only starts things and hands them to each other. Read it first in a game you don't know: it says what there is. The farm's is 46 lines.
 
 All five are one game, and every test in them runs:
 
@@ -298,7 +298,7 @@ main.rivet:1:17: error[files]: `params` is not `pub` in rivet/hits.rivet
 
 ## When a file gets too long
 
-There is no right length. Split when you scroll past one half to work in the other. The farm's longest, `played.rivet`, is 870 lines that play the game by a script for its tests, so it stands on its own. `bots.rivet` is 705, since thinking is one job with many parts. Most are under 200.
+There is no right length. Split when you scroll past one half to work in the other. The farm's longest, `played.rivet`, is 893 lines that play the game by a script for its tests, so it stands on its own. `bots.rivet` is 705, since thinking is one job with many parts. Most are under 200.
 
 ## Where to go next
 

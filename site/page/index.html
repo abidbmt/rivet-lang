@@ -645,7 +645,7 @@ function programs(page) {
     if (t && !t.endsWith('\n\n')) t += '\n';
     const line = t ? t.split('\n').length : 1;
     files[name] = t + body;
-    return playable ? {files: {...files}, open: name, line} : null;
+    return playable ? {files: {'main.rivet': '', ...files}, open: name, line} : null;   // a page may show a file before main.rivet
   };
 }
 
