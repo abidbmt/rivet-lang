@@ -1,0 +1,118 @@
+use rivet.act.{RATE}
+use field.{Stuff, field}
+use numbers.{METRE, numbers}
+use rivet.boxes.{Box, meets}
+use rivet.walk.{Walker}
+use soldier.{Soldier, fallen}
+
+-- Whom a player's machine is told of: whoever they see or hear, and whoever they may see in a moment. The rest
+-- isn't on that machine at all, so no cheat can show them.
+
+-- The next look comes in a quarter of a second, and is on its way for another tenth. The player's own soldier runs
+-- ahead of what the server knows by as much again. For so long, in seconds, each goes on meanwhile.
+let OWN_WAY = 0.6
+let THEIR_WAY = 0.35
+
+-- After so long, in steps, who has fallen may stand up again before the next look.
+let LIES = 3.5 * RATE
+
+-- In steps, for how long nobody is forgotten who was just there.
+let REMEMBERS = RATE
+
+-- Which places between the two sides are looked from, and at.
+let SHARES = [0, 1, -1, 0.5, -0.5]
+
+let TALL = Vector3(0, numbers.man.walking.eye_high * METRE, 0)
+let CHEST = TALL * 0.7
+let OVER = TALL + Vector3(0, 0.6 * METRE, 0)
+
+-- How far the steps of somebody who moves so are heard, in metres, and how loud they are.
+pub fn heard_as(body: Walker) -> (number, number) {
+    let speed = body.velocity.Magnitude / METRE
+    let loud = math.clamp(speed / numbers.man.walking.run_speed, 0.1, 1) * if body.crouch > 0.5 { 0.4 } else { 1 }
+    (8 + 42 * loud, loud)
+}
+
+-- Where somebody may be by then: about this place, and so far to each side, in studs. From standing they get a
+-- step away. Who has lain there for long is as good as home again.
+fn soon(man: Soldier, time: number, tick: int) -> (Vector3, number) {
+    let near = man.near
+    let aside = time * 2 * METRE
+
+    if fallen(near) and tick - near.since.began > LIES {
+        return (man.kept().home, aside)
+    }
+
+    let gone = near.body.velocity * (time / 2)
+    (near.body.at + gone, gone.Magnitude + aside)
+}
+
+-- Whether one place is hidden from another, and by what. What hid the last place mostly hides the next one too,
+-- so that is looked at first.
+fn hider(last: Box[Stuff]?, from: Vector3, to: Vector3) -> Box[Stuff]? {
+    if let box = last {
+        if meets(box.inward(from - box.at), box.inward(to - from), box.size / 2) != nil {
+            return box
+        }
+    }
+
+    let (box, _, _) = field.first(field.hides, from, to, true) ?? return nil
+    box
+}
+
+-- Whether one could see any of the other by then, wherever both go.
+fn may_see(me: Soldier, other: Soldier, tick: int) -> bool {
+    let (from, my_way) = soon(me, OWN_WAY, tick)
+    let (at, their_way) = soon(other, THEIR_WAY, tick)
+    let off = Vector3(at.X - from.X, 0, at.Z - from.Z)
+
+    if off.Magnitude < METRE {
+        return true
+    }
+
+    let aside = off.Unit.Cross(Vector3.yAxis)
+
+    -- The eye and what it looks for: the chest, the head, and either of them up on a wall.
+    let lines = [(TALL, CHEST), (TALL, TALL)]
+
+    if me.near.body.climb != nil {
+        lines.push((OVER, TALL))
+    }
+
+    if other.near.body.climb != nil {
+        lines.push((TALL, OVER))
+    }
+
+    for (eye, part) in lines {
+        var hides: Box[Stuff]? = nil
+
+        for mine in SHARES {
+            for theirs in SHARES {
+                hides = hider(hides, from + aside * (mine * my_way) + eye, at + aside * (theirs * their_way) + part)
+
+                if hides == nil {
+                    return true
+                }
+            }
+        }
+    }
+
+    false
+}
+
+pub fn knows_of(me: Soldier, other: Soldier, tick: int) -> bool {
+    if me.near.side == other.near.side {
+        return true
+    }
+
+    let kept = me.kept()
+    let (carries, _) = heard_as(other.near.body)
+    let far = (other.near.body.at - me.near.body.at).Magnitude / METRE
+
+    if far < carries or may_see(me, other, tick) {
+        kept.knew[other.id] = tick
+        return true
+    }
+
+    tick - (kept.knew[other.id] ?? -REMEMBERS) < REMEMBERS
+}

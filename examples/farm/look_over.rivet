@@ -1,0 +1,49 @@
+use field.{Field, Stuff}
+use numbers.{METRE, numbers}
+use rivet.act.{RATE}
+use rivet.boxes.{Box}
+use rivet.walk.{Walker}
+
+-- A wall to look over stays in sight. With the body against it, it would be below the picture, and a player who
+-- can't go on would see nothing in their way.
+
+-- From and to which height above the feet, and how thick at most, in metres.
+let LOW = 0.9
+let HIGH = 1.3
+let THICK = 0.6
+
+-- How fast they are moved off, in metres a second.
+let GENTLY = 0.8
+
+-- How much of such a wall a box is beside a place: nothing at its ends, so that a gap between two stays as wide as
+-- it is.
+pub fn wall_here(box: Box[Stuff], feet: Vector3) -> number {
+    let high = (box.top - feet.Y) / METRE
+
+    if high < LOW or high > HIGH or box.bottom > feet.Y + METRE or math.min(box.size.X, box.size.Z) > THICK * METRE {
+        return 0
+    }
+
+    let there = box.inward(feet - box.at)
+    let inside = if box.size.X > box.size.Z { box.size.X / 2 - math.abs(there.X) } else { box.size.Z / 2 - math.abs(there.Z) }
+    math.clamp(inside / (0.6 * METRE), 0, 1)
+}
+
+-- One step back from it, but for whoever crouches behind it.
+pub fn stand_off(field: Field, body: Walker) {
+    for box in field.near(body.at.X, body.at.Z) {
+        let share = wall_here(box, body.at) * (1 - body.crouch)
+
+        if share == 0 {
+            continue
+        }
+
+        let round = numbers.man.walking.round + numbers.looking.off_walls * share
+        let push = box.push(body.at.X, body.at.Z, round * METRE) ?? continue
+
+        if push.Magnitude > 0 {
+            body.at += push.Unit * math.min(push.Magnitude, GENTLY * METRE / RATE)
+            body.velocity -= push.Unit * math.min(body.velocity.Dot(push.Unit), 0)
+        }
+    }
+}
