@@ -1,0 +1,194 @@
+-- What a screen is made with so that it fits every device, a phone held either way, a tablet, a computer and a TV, and
+-- windows: what opens over the game and takes the mouse or the gamepad until it closes.
+
+-- The screen in pixels, all of it.
+client var seen = workspace.CurrentCamera?.ViewportSize ?? Vector2(1280, 720)
+
+-- How large a screen is drawn: half as large again on a TV, which is read from a sofa.
+pub client fn larger() -> number {
+    if GuiService.ViewportDisplaySize == .Large { 1.5 } else { 1 }
+}
+
+-- In a ScreenGui, draws all of it that large.
+pub client fn fit() -> UIScale {
+    UIScale(Scale: larger())
+}
+
+-- How wide and high the screen is, in the pixels a ScreenGui with a `fit()` is written in.
+pub client fn room() -> Vector2 {
+    seen / larger()
+}
+
+-- The least height of what is pressed. A finger needs 44.
+pub client fn finger() -> int {
+    if UserInputService.PreferredInput == .Touch { 44 } else { 34 }
+}
+
+client input struct RivetWindowKeys {
+    @keys(.Backspace, .ButtonB, touch: nil)
+    back: bool
+}
+
+-- The window that is open: one at a time.
+client var top: Window? = nil
+
+-- What is on its way up now, which ends where it rests.
+client let rising: Set[GuiObject] = Set([])
+
+-- `keys` are the game's own, off while it is open.
+pub struct Window {
+    keys: InputContext? = nil
+    open: bool = false
+
+    -- Its ScreenGui, and where in it the gamepad was last.
+    screen: ScreenGui? = nil
+    at: Vector2 = Vector2.zero
+
+    -- How the mouse was before.
+    mouse: Enum.MouseBehavior = .Default
+    icon: bool = true
+
+    fn show(self) {
+        if self.open {
+            return
+        }
+
+        top?.hide()
+        top = self
+        self.open = true
+        self.at = Vector2.zero
+        self.mouse = UserInputService.MouseBehavior
+        self.icon = UserInputService.MouseIconEnabled
+        UserInputService.MouseBehavior = .Default
+        UserInputService.MouseIconEnabled = true
+
+        if let keys = self.keys {
+            keys.Enabled = false
+        }
+
+        focus()
+    }
+
+    fn hide(self) {
+        if not self.open {
+            return
+        }
+
+        top = nil
+        self.open = false
+        UserInputService.MouseBehavior = self.mouse
+        UserInputService.MouseIconEnabled = self.icon
+
+        if let keys = self.keys {
+            keys.Enabled = true
+        }
+
+        GuiService.SelectedObject = nil
+    }
+
+    fn toggle(self) {
+        if self.open { self.hide() } else { self.show() }
+    }
+}
+
+fn middle(button: GuiObject) -> Vector2 {
+    button.AbsolutePosition + button.AbsoluteSize / 2
+}
+
+-- A gamepad always has something picked in an open window: what is nearest to where it was, when that is gone, or the
+-- first.
+client fn focus() {
+    let window = top ?? return
+    let screen = window.screen ?? return
+
+    if UserInputService.PreferredInput != .Gamepad {
+        return
+    }
+
+    if let picked = GuiService.SelectedObject {
+        if picked.IsDescendantOf(screen) {
+            window.at = middle(picked)
+            return
+        }
+    }
+
+    var best: GuiButton? = nil
+    var least = math.huge
+
+    for part in screen.GetDescendants() {
+        let button = part as? GuiButton ?? continue
+        let far = (middle(button) - window.at).Magnitude
+
+        if button.Selectable and button.Visible and far < least {
+            best = button
+            least = far
+        }
+    }
+
+    GuiService.SelectedObject = best
+}
+
+-- What opens comes up from a little below, unless the player asked Roblox for less motion.
+client fn rise(screen: ScreenGui) {
+    if GuiService.ReducedMotionEnabled {
+        return
+    }
+
+    for part in screen.GetChildren() {
+        let panel = part as? GuiObject ?? continue
+
+        if rising.has(panel) {
+            continue
+        }
+
+        let rests = panel.Position
+        panel.Position = rests + UDim2(0, 0, 0, 24)
+        rising.add(panel)
+        let move = TweenService.Create(panel, TweenInfo.new(0.16, .Quad, .Out), ["Position": rests]) ?? continue
+
+        on move.Completed {
+            rising.remove(panel)
+        }
+
+        move.Play()
+    }
+}
+
+-- The screen of a window, over the game's others. What is in it goes in the block after it.
+pub client fn window(name: string, of: Window) -> ScreenGui {
+    let screen = ScreenGui(Name: name, ResetOnSpawn: false, DisplayOrder: 10, Enabled: of.open) {
+        fit()
+    }
+
+    of.screen = screen
+
+    on screen.GetPropertyChangedSignal("Enabled") {
+        if screen.Enabled {
+            rise(screen)
+        }
+    }
+
+    screen
+}
+
+client {
+    if let camera = workspace.CurrentCamera {
+        on camera.GetPropertyChangedSignal("ViewportSize") {
+            seen = camera.ViewportSize
+        }
+    }
+
+    on GuiService.GetPropertyChangedSignal("SelectedObject") {
+        focus()
+    }
+
+    on UserInputService.GetPropertyChangedSignal("PreferredInput") {
+        focus()
+    }
+
+    on RivetWindowKeys.back.Pressed {
+        if UserInputService.GetFocusedTextBox() == nil {
+            top?.hide()
+        }
+    }
+}

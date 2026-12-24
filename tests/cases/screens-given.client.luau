@@ -71,11 +71,11 @@ local function plane_row(plane: number)
 			local owned: boolean = owned_get()
 
 			if owned then
-				label("Fly", UDim2.new(0, 100, 0, 30)).Parent = frame
+				label("Fly", UDim2.new(0, 100, 0, 44)).Parent = frame
 			else
 				local button = Instance.new("TextButton")
 				button.Text = "Buy"
-				button.Size = UDim2.new(0, 100, 0, 30)
+				button.Size = UDim2.new(0, 100, 0, 44)
 				button.Parent = frame
 
 				button.Activated:Connect(rivet_thread("`on` at screens-given.rivet:46", function()

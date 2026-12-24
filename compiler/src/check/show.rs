@@ -123,6 +123,8 @@ impl Checker<'_> {
             latest: false,
             event: false,
             test: None,
+            helper: None,
+            empty: false,
         });
         self.show_fns.insert(ty, fid);
         self.show_order.push(fid);

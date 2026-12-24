@@ -56,11 +56,14 @@ pub fn check_names(
     let shown = crate::board::add(tree);
     let tree = shown.as_ref().unwrap_or(tree);
     // `text` blocks gain their enum and methods (`text.rs`).
-    let (texted, text_diags) = crate::text::add(tree, parts);
+    let (texted, said, text_diags) = crate::text::add(tree, parts);
     let tree = texted.as_ref().unwrap_or(tree);
     let mut c = Checker {
         tree,
-        p: Program::default(),
+        p: Program {
+            sent_away: said,
+            ..Program::default()
+        },
         scopes: vec![HashMap::new()],
         top: HashMap::new(),
         diags: Vec::new(),
@@ -159,6 +162,8 @@ pub fn check_names(
     c.p.body = body;
     c.hidden_params();
     c.heard();
+    c.helpers_in_tests();
+    c.top_lines();
     c.changed_tables();
     c.below_sides();
     if c.diags.is_empty() {
@@ -528,8 +533,14 @@ fn fn_mods(mods: &[tree::Name]) -> Option<(Side, Remote)> {
         ["client"] => Some((Side::Client, Remote::No)),
         ["server", "remote"] => Some((Side::Server, Remote::Server)),
         ["client", "remote"] => Some((Side::Client, Remote::Client)),
+        ["test"] => Some((Side::Server, Remote::No)),
         _ => None,
     }
+}
+
+/// `test fn`: a helper that only tests call.
+fn is_helper(mods: &[tree::Name]) -> bool {
+    mods.len() == 1 && mods[0].text == "test"
 }
 
 /// `event fn`: an event of the game's own.
@@ -1234,7 +1245,7 @@ impl<'a> Checker<'a> {
                 match self.top_of(m).get(name.as_str()) {
                     Some(Binding::Fn(f)) => {
                         let def = &self.p.fns[*f as usize];
-                        if def.test.is_none()
+                        if !def.tests()
                             && def.remote == Remote::No
                             && !def.event
                             && def.generics.is_empty()
@@ -3648,6 +3659,9 @@ impl<'a> Checker<'a> {
                 }
                 if let Some(fid) = self.fn_signature_as(f, side, remote, is_product) {
                     self.p.fns[fid as usize].event = event;
+                    if is_helper(split_pub(mods).0) {
+                        self.p.fns[fid as usize].helper = Some(tree.stmt(id).span);
+                    }
                     self.limit(attrs, fid);
                     self.latest(attrs, fid);
                     self.p.fns[fid as usize].product = product;
@@ -5849,6 +5863,8 @@ impl<'a> Checker<'a> {
             caps: Vec::new(),
             product: None,
             test: None,
+            helper: None,
+            empty: false,
             latest: false,
             event: false,
         });
@@ -6552,6 +6568,8 @@ impl<'a> Checker<'a> {
             latest: false,
             event: false,
             test: None,
+            helper: None,
+            empty: false,
         });
         Some(fid)
     }
@@ -8106,7 +8124,9 @@ impl<'a> Checker<'a> {
                         return;
                     }
                 };
+                self.in_test = self.p.fns[fid as usize].helper.is_some();
                 self.fn_body(fid, body);
+                self.in_test = false;
                 out.stmts.push(TStmt::Fn { f: fid, span });
             }
             DeclKind::Struct {
@@ -8736,6 +8756,8 @@ impl<'a> Checker<'a> {
             latest: false,
             event: false,
             test: None,
+            helper: None,
+            empty: false,
         });
         self.p.synced.push((local, fid));
         out.stmts.push(TStmt::Fn { f: fid, span });
@@ -9880,6 +9902,24 @@ impl<'a> Checker<'a> {
             };
             self.error(u.word.span, msg);
         }
+        // `empty: true`: none of the game's own top lines have run.
+        let mut args = args;
+        let mut empty = false;
+        if let [first, second] = args
+            && let Some(n) = &second.name
+            && n.text == "empty"
+        {
+            empty = matches!(self.tree.expr(second.value).kind, ExprKind::Bool(true));
+            if !empty {
+                self.diags.push(
+                    Diagnostic::new(
+                        n.span.to(self.tree.expr(second.value).span),
+                        format!("a `{word}` begins with an empty game by `empty: true`, and in the game as it is without it"),
+                    ),
+                );
+            }
+            args = std::slice::from_ref(first);
+        }
         let name = match args {
             [
                 Arg {
@@ -9951,6 +9991,8 @@ impl<'a> Checker<'a> {
             latest: false,
             event: false,
             test: Some(name),
+            helper: None,
+            empty,
         });
         if bench {
             self.p.benches.push(fid);
@@ -10064,6 +10106,8 @@ impl<'a> Checker<'a> {
             product: None,
             latest: false,
             test: Some(name),
+            helper: None,
+            empty: false,
             event: false,
         });
         self.p.stories.push(fid);
@@ -14597,14 +14641,29 @@ impl<'a> Checker<'a> {
                 return self.play_pose(args, span);
             }
             ExprKind::Name(name)
-                if self.lookup(name).is_none() && (name == "join" || name == "leave") =>
+                if self.lookup(name).is_none()
+                    && matches!(
+                        name.as_str(),
+                        "join"
+                            | "leave"
+                            | "press"
+                            | "hold"
+                            | "release"
+                            | "tilt"
+                            | "pose"
+                            | "crash"
+                            | "outage"
+                    ) =>
             {
-                for a in args {
-                    self.expr(a.value, None);
-                }
+                let what = match name.as_str() {
+                    "join" | "leave" => "plays a test player",
+                    "crash" | "outage" => "stops a test's saves",
+                    _ => "presses a test player's keys",
+                };
+                // A value may be `.Space`, which only `press` itself knows.
                 self.diags.push(
-                    Diagnostic::new(span, format!("`{name}` plays a test player, in a `test`"))
-                        .help("a test that plays players runs on real Roblox, with `rivet test --roblox`"),
+                    Diagnostic::new(span, format!("`{name}` {what}, and goes in a `test`"))
+                        .help(self.in_a_helper()),
                 );
                 return self.err_expr(span);
             }
@@ -16658,6 +16717,20 @@ impl<'a> Checker<'a> {
         )
     }
 
+    /// How to say, of a word only tests have, where else it goes.
+    fn in_a_helper(&self) -> String {
+        let name = self
+            .fns
+            .last()
+            .and_then(|c| c.id)
+            .map(|f| self.p.fns[f as usize].name.as_str())
+            .filter(|n| !n.contains('.'));
+        match name {
+            Some(n) => format!("if only tests call `{n}`, make it a `test fn {n}`"),
+            None => "or in a helper that tests call: `test fn check(run: Run) { ... }`".into(),
+        }
+    }
+
     fn builtin(&mut self, b: Builtin, args: &[Arg], span: Span) -> TExprId {
         let name = b.name();
         if args.len() != 1 || args[0].name.is_some() {
@@ -16673,8 +16746,10 @@ impl<'a> Checker<'a> {
         if b == Builtin::Expect && !self.in_test {
             self.expr(args[0].value, None);
             self.diags.push(
-                Diagnostic::new(span, "`expect` goes in a `test`".to_string())
-                    .help("to stop the game when something is wrong, use `error(\"...\")`"),
+                Diagnostic::new(span, "`expect` goes in a `test`".to_string()).help(format!(
+                    "{}; to stop the game when something is wrong, use `error(\"...\")`",
+                    self.in_a_helper()
+                )),
             );
             return self.err_expr(span);
         }
@@ -19677,6 +19752,84 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// A `test fn` the game itself names: only tests, and other `test fn`s,
+    /// may call one, since the game is built without it.
+    fn helpers_in_tests(&mut self) {
+        let p = &self.p;
+        let mut found: Vec<(Span, FnId)> = Vec::new();
+        for s in &p.body.stmts {
+            if matches!(s, TStmt::Fn { f, .. } if p.fns[*f as usize].tests()) {
+                continue;
+            }
+            p.each_expr_in_stmt(s, &mut |e| {
+                if let TExprKind::Fn(g) = p.expr(e).kind
+                    && p.fns[g as usize].helper.is_some()
+                {
+                    found.push((p.expr(e).span, g));
+                }
+            });
+        }
+        for (span, g) in found {
+            let name = &self.p.fns[g as usize].name;
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    format!("`{name}` is a `test fn`, which only a test calls, and this is the game's"),
+                )
+                .help(format!(
+                    "the game is built without it: a plain `fn {name}` can be called here too, with no `expect`, `join` or `press` in it"
+                )),
+            );
+        }
+    }
+
+    /// The game's own top lines, which an empty test begins without: the
+    /// framework's and a package's stay, since the game's names need them. An
+    /// empty test has no players: what makes a newcomer a player of the game
+    /// is in those lines.
+    fn top_lines(&mut self) {
+        for &id in &self.tree.top {
+            let st = self.tree.stmt(id);
+            let part = &self.parts[self.module_of(st.span)].name;
+            let names = match &st.kind {
+                StmtKind::Decl {
+                    decl: DeclKind::Let { pat, .. },
+                    ..
+                } => !matches!(&self.tree.pat(*pat).kind, PatKind::Name(n) if n == "_"),
+                StmtKind::Decl { .. } => true,
+                _ => false,
+            };
+            if !names && !crate::framework::owns(part) && crate::source::package_of(part).is_none()
+            {
+                self.p.top_lines.push(st.span);
+            }
+        }
+        let p = &self.p;
+        let mut joins = Vec::new();
+        for f in p.fns.iter().filter(|f| f.empty) {
+            let mut look = |e: TExprId| {
+                if matches!(p.expr(e).kind, TExprKind::Play(Play::Join, _)) {
+                    joins.push(p.expr(e).span);
+                }
+            };
+            p.each_expr_in_block(&f.body, &mut look);
+            for h in crate::tests::helpers(p, &f.body) {
+                p.each_expr_in_block(&p.fns[h as usize].body, &mut look);
+            }
+        }
+        joins.sort_by_key(|s| s.start);
+        joins.dedup();
+        for span in joins {
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    "`join` plays a test player, and an empty game has none: nothing in it hears them come",
+                )
+                .help("leave out `empty: true`, and clear away what the test doesn't want"),
+            );
+        }
+    }
+
     /// What the server hears of each action of an `input struct`, from what
     /// the game reads of it on the server, its tests aside: each client
     /// sends that and no more. A test that reads or presses what the game
@@ -19689,7 +19842,7 @@ impl<'a> Checker<'a> {
         let mut read: HashSet<(StructId, u32)> = HashSet::new();
         let mut handed: HashSet<StructId> = HashSet::new();
         for s in &p.body.stmts {
-            let test = matches!(s, TStmt::Fn { f, .. } if p.fns[*f as usize].test.is_some());
+            let test = matches!(s, TStmt::Fn { f, .. } if p.fns[*f as usize].tests());
             p.each_expr_in_stmt(s, &mut |e| {
                 let (sid, i, which) = match p.expr(e).kind {
                     TExprKind::InputSignal(sid, i, which) => (sid, i, which),
@@ -20116,7 +20269,7 @@ impl<'a> Checker<'a> {
                 let func = &self.p.fns[i];
                 func.side == Side::Both
                     && func.remote == Remote::No
-                    && func.test.is_none()
+                    && !func.tests()
                     && !func.event
                     && !seen[i][0]
                     && crate::framework::GIVEN

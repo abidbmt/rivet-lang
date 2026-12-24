@@ -2367,7 +2367,7 @@ end"#;
 /// The saving runtime, with `trade` only for a game that trades, and `hold`
 /// for one that holds saves.
 /// A test's build has `crash`; a game's has none.
-pub fn saved(trades: bool, holds: bool, play: bool) -> String {
+pub fn saved(trades: bool, holds: bool, play: bool, said: &[crate::text::away::Said]) -> String {
     let mut out = String::new();
     let mut skip = false;
     for line in SAVED.lines() {
@@ -2377,6 +2377,7 @@ pub fn saved(trades: bool, holds: bool, play: bool) -> String {
             "--rivet:end trade" | "--rivet:end hold" | "--rivet:end play" => skip = false,
             "--rivet:play" => skip = !play,
             "--rivet:else play" => skip = play,
+            "--rivet:away" => out.push_str(&crate::text::away::luau(said)),
             _ if !skip => {
                 out.push_str(line);
                 out.push('\n');
@@ -2612,12 +2613,26 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			end
 		end
 	end
+	-- What a player reads when they are sent away over a save, by the
+	-- language of their Roblox account.
+	--rivet:away
 	-- This server has no save for a player who is here, so they can't stay:
 	-- what they did would be lost, or they would start from nothing.
 	local function let_go(session, why: string)
-		if here(session) then
-			session.player:Kick(why)
+		if not here(session) then
+			return
 		end
+		local id = string.lower(session.player.LocaleId)
+		local code = string.match(id, "^%a+") or "en"
+		local where = string.match(id, "^zh%-(%a+)")
+		if where == "tw" or where == "hant" or where == "hk" or where == "mo" then
+			code = "zh-Hant"
+		elseif code == "no" then
+			code = "nb"
+		elseif code == "tl" then
+			code = "fil"
+		end
+		session.player:Kick(AWAY[why][code] or AWAY[why].en)
 	end
 	--rivet:play
 	local function stop()
@@ -2747,7 +2762,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			warn(`{saved.name} for {session.name} was taken by another server, so this one stops saving it`)
 			if saved.sessions[session.user] == session then
 				forget(saved, session)
-				let_go(session, "Your progress is in use on another server, so you can't go on here. Please join again.")
+				let_go(session, "Elsewhere")
 			end
 		else
 			warn(`{saved.name} for {session.name} was not saved, and is tried again: {err}`)
@@ -3023,12 +3038,10 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 						end
 					end
 					if #saved.waiting == 0 and newer ~= nil then
-						let_go(session, "This server runs an older version of the game than your progress. None of it is lost. Please join again.")
+						let_go(session, "OldServer")
 					elseif #saved.waiting == 0 and os.clock() - session.since >= patience then
 						warn(`{saved.name} for {session.name} did not load in {patience} s, so they are asked to join again`)
-						let_go(session, if away
-							then "Your progress is still in use on another server, so you can't play here yet. None of it is lost. Please join again in a few minutes."
-							else "Your progress could not be loaded, so you can't play yet. None of it is lost. Please join again in a few minutes.")
+						let_go(session, if away then "Elsewhere" else "Unreachable")
 						over = true
 					end
 				end
@@ -4472,10 +4485,12 @@ end"#;
 /// the running one, called by `xpcall`'s handler, down to the function
 /// `last`. A stop `rivet_thread` reported names them already.
 pub const WHERE: &str = r#"local function rivet_where(message: any, thread: thread?, last: any): any
-	if type(message) ~= "string" or string.find(message, "\n  in the ", 1, true) then
+	local failed = type(message) == "table" and message.rivet_expect
+	local text = failed or message
+	if type(text) ~= "string" or string.find(text, "\n  in the ", 1, true) then
 		return message
 	end
-	local out = { message }
+	local out = { text }
 	local level = if thread == nil then 3 else 0
 	while true do
 		local s, l, name, f
@@ -4496,7 +4511,8 @@ pub const WHERE: &str = r#"local function rivet_where(message: any, thread: thre
 		end
 		level += 1
 	end
-	return table.concat(out, "\n")
+	local all = table.concat(out, "\n")
+	return if failed then { rivet_expect = all } else all
 end"#;
 
 /// The tests' own stand-ins off Roblox: a Vector3 made by Luau's vector, a
@@ -4696,7 +4712,6 @@ if rivet_pick == nil then
 	end
 	return nil
 end
-rivet_s.story_player()
 local rivet_shown = rivet_stories[rivet_pick][2]()
 if not rivet_shown:IsA("LayerCollector") then
 	local screen = Instance.new("ScreenGui")
@@ -4704,7 +4719,9 @@ if not rivet_shown:IsA("LayerCollector") then
 	rivet_shown.Parent = screen
 	rivet_shown = screen
 end
-rivet_shown.Parent = game:GetService("StarterGui")
+rivet_shown.Parent = game:GetService("Players").LocalPlayer.PlayerGui
+-- What opens with a motion has opened.
+task.wait(1)
 -- A UDim2 as written: a 32-bit scale to 6 digits, so 0.7 shows as 0.7.
 local function rivet_udim2(u: UDim2): string
 	local function scale(x: number): string
@@ -4739,6 +4756,7 @@ local function rivet_line(x: Instance, depth: number)
 end
 print("--rivet-story--")
 rivet_line(rivet_shown, 0)
+rivet_s.story_shown(rivet_shown)
 return nil"#;
 
 /// The end of the tests' module: it runs the test whose number is its first
@@ -5407,11 +5425,12 @@ rivet_real_game:GetService("ScriptContext").Error:Connect(function(message)
 end)
 local rivet_result = nil
 local rivet_began = os.clock()
+rivet_play.pick = RIVET_PICK
 local rivet_ok, rivet_tests = pcall(rivet_program, rivet_stand_game, rivet_stand_instance, rivet_stand_handle, rivet_play)
 if not rivet_ok then
 	rivet_result = "error\nthe game stopped as it started: " .. tostring(rivet_tests)
 else
-	local test = rivet_tests[RIVET_PICK]
+	local test = rivet_tests[rivet_play.pick]
 	task.spawn(function()
 		local ok, message = xpcall(test[2], function(message)
 			return rivet_where(message, nil, test[2])

@@ -1,0 +1,35 @@
+fn check(x: int) {
+    expect(x > 0)
+}
+
+fn play() {
+    let ana = await join("Ana")
+    press(ana, .Space)
+    crash()
+}
+
+test fn sure(x: int) {
+    expect(x > 0)
+}
+
+fn later() {
+    sure(4)
+}
+
+sure(3)
+
+client {
+    sure(5)
+}
+
+test("the game may not") {
+    check(1)
+    later()
+    play()
+}
+
+struct Run {
+    test fn wrong(self) -> bool {
+        true
+    }
+}

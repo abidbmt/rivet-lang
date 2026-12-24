@@ -711,12 +711,14 @@ pub fn uses_of(text: &str) -> Result<Vec<Use>, crate::diag::Diagnostic> {
                 first: path[0].span,
             });
         }
-        // A game's lines show through `rivet.text`'s `Language`.
+        // A game's lines show through `rivet.text`'s `Language`, all but the
+        // ones Rivet shows itself.
         // (The prelude, below, comes with a name it gives.)
         if let crate::syntax::tree::StmtKind::Decl {
             decl: crate::syntax::tree::DeclKind::Text { name, .. },
             ..
         } = &tree.stmt(id).kind
+            && name.text != crate::text::away::NAME
         {
             out.push(Use {
                 file: crate::framework::file(&["rivet".to_string(), "text".to_string()]),

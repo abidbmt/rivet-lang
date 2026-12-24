@@ -1469,10 +1469,10 @@ expect(1 + 1 == 2)
 main.rivet:1:1: error[test]: `expect` goes in a `test`
   1 | expect(1 + 1 == 2)
     | ^^^^^^^^^^^^^^^^^^
-   help: to stop the game when something is wrong, use `error("...")`
+   help: or in a helper that tests call: `test fn check(run: Run) { ... }`; to stop the game when something is wrong, use `error("...")`
 ```
 
-`expect` says what a test wants to be true, and `rivet test` reports each one that isn't ([testing](guides/testing.md)). The same code covers `bench` blocks, which are written like tests.
+`expect` says what a test wants to be true, and `rivet test` reports each one that isn't ([testing](guides/testing.md)). A check that several tests share goes in a [`test fn`](guides/testing.md#a-check-that-several-tests-share), which the game may not call, since it is built without it. The same code covers `bench` blocks, which are written like tests.
 
 ## `plugin`: a Studio plugin's names used in a game, or a game's in a plugin
 

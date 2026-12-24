@@ -3790,9 +3790,14 @@ pub struct Screen[N, O, K, H, E] {
             told.claimed = true
             told.tick = tick
             told.was = tick
+
+            -- The server did it after all, only later.
+            if told.undone {
+                self.play(what)
+            }
         } else if thing?.player == self.me or thing?.track?.together == true {
-            -- After her machine stood still, the step here that tells it may be still to run.
-            self.told.push(RivetTold(from: from, what: what, tick: tick, was: tick, loose: tick > self.at.tick, claimed: true))
+            -- Until this side is put right, a step here may still do what the server has done already.
+            self.told.push(RivetTold(from: from, what: what, tick: tick, was: tick, loose: true, claimed: true))
             self.play(what)
         } else if thing?.track?.runs_on == true {
             self.play(what)
