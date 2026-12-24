@@ -94,6 +94,7 @@ end
 
 remote_cast.OnServerEvent:Connect(rivet_thread("remote `cast`", cast, true, nil, 1))
 rivet_said[1] = {"cast", rivet_unpack.cast, {"Sword", "Heal"}, "v"}
+rivet_watch(remote_cast, "cast", "a number that isn't a real one", rivet_unpack.cast)
 
 local function report(player, text: string)
 	print(text)
@@ -114,6 +115,7 @@ remote_report.OnServerEvent:Connect(rivet_thread("remote `report`", function(pla
 end, true, nil, 2))
 
 rivet_said[2] = {"report", false, "s"}
+rivet_watch(remote_report, "report", "a text of more than 200 characters", function(text) return (type(text) == "string" and #text <= 800 and (utf8.len(text) or 201) <= 200) end)
 
 local function free(player)
 	print(player.Name)
@@ -150,6 +152,7 @@ remote_rename.OnServerEvent:Connect(rivet_thread("remote `rename`", function(pla
 end, true, nil, 4))
 
 rivet_said[4] = {"rename", false, "s", "s", "s"}
+rivet_watch(remote_rename, "rename", "a text of more than 20 characters, a text of more than 1000 characters, or a text of more than 200 characters", function(name, motto, title) return (type(name) == "string" and #name <= 80 and (utf8.len(name) or 21) <= 20) and (motto == nil or type(motto) == "string" and #motto <= 4000 and (utf8.len(motto) or 1001) <= 1000) and (title == nil or type(title) == "string" and #title <= 800 and (utf8.len(title) or 201) <= 200) end)
 
 input_Hands.wave.Pressed:Connect(rivet_thread("`on` at limit.rivet:31", function(player)
 	rivet_logs:Output("{player.Name} waves", { ["player.Name"] = player.Name })
