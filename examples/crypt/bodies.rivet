@@ -16,6 +16,9 @@ struct Body {
     stride: number = 0
     at: Vector3
     speed: Vector3 = Vector3.zero
+
+    -- The way the last blow threw them.
+    thrown: Vector3 = Vector3.zero
     hides: bool = false
 }
 
@@ -120,9 +123,9 @@ client fn draw(man: Fighter, near: Near, place: CFrame, dt: number) {
     let age = near.since.age()
     let sword = blade(kind, way_of(near), at, yaw)
 
-    -- The chest leans the way the sword goes, back when it is struck, and down when it lies.
+    -- The chest leans the way the sword goes, away from a blow it takes, and down when it lies.
     let toward_sword = (sword.hand - at - up * (1.3 * one)) * 0.16
-    let jolt = ahead * (-0.16 * one * flinch(man.id))
+    let jolt = body.thrown * (0.34 * one * flinch(man.id, 9))
     var bent = ahead * (0.04 * one) + toward_sword + jolt
 
     match near.doing {
@@ -172,7 +175,7 @@ client fn draw(man: Fighter, near: Near, place: CFrame, dt: number) {
     body.trail.Enabled = cutting
 
     -- White for a moment where a blow went in, and pale while they stand open.
-    let flash = flinch(man.id, 18)
+    let flash = flinch(man.id, 10)
 
     let open = match near.doing {
         Stagger(_, open) => open
@@ -228,6 +231,18 @@ pub client fn draw_bodies(dt: number) {
             bodies.remove(id)
         }
     }
+}
+
+-- Somebody was struck by somebody else, who may not be seen.
+pub client fn throw(id: int, by: int) {
+    let body = bodies[id] ?? return
+    let off = body.at - (bodies[by]?.at ?? return)
+    body.thrown = if off.Magnitude > 0.1 { off.Unit } else { Vector3.zero }
+}
+
+-- Where the body of somebody is on the screen.
+pub client fn place_of(id: int) -> Vector3? {
+    bodies[id]?.at
 }
 
 -- Where the sword of somebody is on the screen, in its middle, and their shield and chest.
