@@ -1539,7 +1539,7 @@ class Maker:
 QUIET = {
     "bump", "grow", "shrink", "poke", "yes", "maybe", "pop", "box", "douse", "mark", "with", "spark-add", "spark-fn",
     "own-fn", "closure", "hook", "steps", "await", "index", "field", "deep-field", "best", "score", "size", "len", "at", "divide", "sure", "stop",
-    "index-name", "divide-name",
+    "index-name", "divide-name", "lines-in-lambda",
     "total", "map-read", "map-len", "box-read", "apply", "spark-len", "value-field", "contains", "is-value", "empty",
     "field-maybe", "map-get", "find", "match", "or-else", "is-nil", "result", "tried", "add-foe", "foes-len", "rise",
     "grown", "grown-at", "tile", "mate", "rooms", "seen", "door-is", "member", "team", "again",
