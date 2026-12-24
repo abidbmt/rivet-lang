@@ -23,6 +23,9 @@ struct Body {
 
     -- How much of them the camera sees through.
     clear: number = 0
+
+    -- The player's own has one.
+    outline: Highlight? = nil
 }
 
 client let bodies: [int: Body] = [:]
@@ -202,18 +205,44 @@ client fn lay_down(body: Body, at: Vector3, ahead: Vector3, age: number) {
     }
 }
 
+client fn outlined(body: Body) -> Highlight {
+    let me = Model(Name: "Me", Parent: workspace)
+
+    for part in body.parts {
+        part.Parent = me
+    }
+
+    Highlight(
+        FillTransparency: 1,
+        OutlineColor: Color3.fromRGB(150, 195, 255),
+        OutlineTransparency: 1,
+        DepthMode: .AlwaysOnTop,
+        Adornee: me,
+        Parent: me,
+    )
+}
+
 pub client fn draw_bodies(dt: number) {
     let me = screen.own()
     let eye = workspace.CurrentCamera?.CFrame.Position ?? Vector3.zero
+    var crowded = 0.0
 
     for man in screen.things() {
         let place = screen.place(man) ?? continue
         draw(man, if man.id == me?.id { man.near } else { shown_near(man) }, place, dt)
 
-        -- Whoever stands between the camera and the player is seen through, and so is the player up close.
+        -- Whoever stands between the camera and the player is seen through, and the player only up close.
+        let own = man.id == me?.id
         let chest = Vector3(0, 1.1 * METRE, 0)
-        let clear = in_the_way(place.Position + chest, eye, (screen.place(me ?? man) ?? place).Position + chest)
+        let wide = kind_of(man.near).high * 0.31
+        let covers = in_the_way(place.Position + chest, eye, (screen.place(me ?? man) ?? place).Position + chest, wide: wide)
+        let clear = if own { math.min(covers, 0.5) } else { covers }
         let body = bodies[man.id] ?? continue
+        crowded = math.max(crowded, covers)
+
+        if own {
+            body.outline = body.outline ?? outlined(body)
+        }
 
         if math.abs(body.clear - clear) > 0.03 {
             body.clear = clear
@@ -224,12 +253,18 @@ pub client fn draw_bodies(dt: number) {
         }
     }
 
+    -- With anyone in the way the player's own outline shows, so they find themselves in a crowd.
+    if let outline = bodies[me?.id ?? 0]?.outline {
+        outline.OutlineTransparency = 1 - math.min(crowded * 2, 1)
+    }
+
     for (id, gone) in bodies {
         if screen.at.thing(id) == nil {
             for part in gone.parts {
                 part.Destroy()
             }
 
+            gone.outline?.Parent?.Destroy()
             bodies.remove(id)
         }
     }
