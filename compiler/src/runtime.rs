@@ -1397,6 +1397,22 @@ pub const LIMIT: &str = r#"local function rivet_limit(per_second: number): (Play
 	end
 end"#;
 
+/// In Studio and in a test, a server remote's call that is dropped says so,
+/// the first time for each remote: what came is checked a second time. A
+/// live server says nothing, since anybody could fill its log.
+/// `RIVET_WATCHED` is whether this is one of those.
+pub const WATCH: &str = r#"local function rivet_watch(remote: RemoteEvent, name: string, why: string, fits: (...any) -> (boolean, ...any))
+	if RIVET_WATCHED then
+		local said = false
+		remote.OnServerEvent:Connect(function(player, ...)
+			if not said and not fits(...) then
+				said = true
+				warn(`the server dropped {player.Name}'s call of the remote "{name}": it holds {why}`)
+			end
+		end)
+	end
+end"#;
+
 /// What every remote's packing and reading shares (`luau/wire.rs`), inside
 /// the block that holds them: one buffer each call packs into, grown when a
 /// call needs more and copied out at the length it reached; counts and ints
@@ -6404,7 +6420,7 @@ pub fn numbers(server: bool) -> String {
 
 /// The same for a play build's tests off Roblox, where nothing changes them.
 pub const NUMBERS_KEPT: &str = r#"local rivet_was: {number} = rivet_n
-local function rivet_numbers_at(_name: string, _step: number) end"#;
+local function rivet_numbers_at(_name: string, _step: number, _ahead: (() -> number)?) end"#;
 
 const NUMBERS: &str = r#"local rivet_was: {number} = table.clone(rivet_n)
 local rivet_tuned, rivet_numbers_at
@@ -6461,8 +6477,8 @@ do
 		table.insert(writes, write)
 	end
 
-	function rivet_numbers_at(name: string, step: number)
-		steps[name] = { step = step, heard = os.clock() }
+	function rivet_numbers_at(name: string, step: number, ahead: (() -> number)?)
+		steps[name] = { step = step, ahead = ahead, heard = os.clock() }
 		for i = #changes, 1, -1 do
 			local at = changes[i].at[name]
 			if at and step < at then
@@ -6491,9 +6507,11 @@ do
 	-- RIVET_SIDE
 end"#;
 
-const NUMBERS_SERVER: &str = r#"	-- Steps ahead of the server's a change waits: a client's own steps run
-	-- ahead by the way there and back.
-	local AHEAD = 24
+const NUMBERS_SERVER: &str = r#"	-- A change waits until the client farthest ahead has heard it: its own
+	-- steps run ahead by the way there and back, which its hands told, and
+	-- these many more are for a message that comes late.
+	local SPARE = 3
+	local MOST = 45
 	local count = 0
 
 	local function write_pairs(values: { [number]: number }): string
@@ -6525,7 +6543,12 @@ const NUMBERS_SERVER: &str = r#"	-- Steps ahead of the server's a change waits: 
 		local at = {}
 		for name, ran in steps do
 			if os.clock() - ran.heard < 1 then
-				at[name] = ran.step + AHEAD
+				local ahead = if ran.ahead then ran.ahead() else 0
+				at[name] = ran.step + math.min(ahead + SPARE, MOST)
+				-- Never before a change asked for earlier, which it replaces.
+				for _, change in changes do
+					at[name] = math.max(at[name], change.at[name] or 0)
+				end
 			end
 		end
 		count += 1

@@ -1,0 +1,81 @@
+-- A call the server drops says why, once for each remote, in a test and in
+-- Studio.
+struct Note {
+    title: string
+    marks: [Vector3] = []
+    part: Part? = nil
+}
+
+var kept: [string] = []
+
+server remote fn keep(_: Player, text: string) {
+    kept.push(text)
+}
+
+@limit(per_second: 100, title: 20)
+server remote fn name_it(_: Player, title: string, at: Vector3) {
+    kept.push("{title} at {at.X}")
+}
+
+server remote fn note(_: Player, of: Note) {
+    kept.push(of.title)
+}
+
+server remote fn first_word(_: Player, text: string) -> string {
+    if text == "" { "none" } else { "one" }
+}
+
+server remote fn aim(_: Player, at: CFrame) {
+    kept.push("{at.X}")
+}
+
+-- Nothing a client's own code sends it can be wrong, so its Luau has no line.
+server remote fn ready(_: Player, is_ready: bool) {
+    kept.push("{is_ready}")
+}
+
+client {
+    aim(CFrame(0, 0, 0))
+    ready(true)
+    keep("a")
+    name_it("b", Vector3(1, 0, 0))
+    note(Note(title: "c"))
+    print(await first_word("d e"))
+}
+
+fn long(times: int) -> string {
+    var out = ""
+
+    for _ in 1..times {
+        out = "{out}0123456789"
+    }
+
+    out
+}
+
+-- The last line stops it, so what it printed shows.
+test("a call that holds too much is dropped, and says so once") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    kept.clear()
+    keep(ana, long(21))
+    keep(ana, long(22))
+    keep(ana, long(20))
+    name_it(ana, long(3), Vector3(1, 0, 0))
+    name_it(ana, "Bo", Vector3(math.huge, 0, 0))
+    name_it(ana, "Cy", Vector3(2, 0, 0))
+    let marks: [Vector3] = []
+
+    for i in 1..201 {
+        marks.push(Vector3(i, 0, 0))
+    }
+
+    note(ana, Note(title: "many", marks: marks))
+    note(ana, Note(title: "few"))
+    aim(ana, CFrame(0, 0, math.huge))
+    aim(ana, CFrame.fromEulerAnglesXYZ(0, math.huge - math.huge, 0))
+    aim(ana, CFrame(5, 0, 0))
+    expect(await first_word(ana, "one two") == "one")
+    expect(kept.len() == 4)
+    error("this shows what was printed")
+}

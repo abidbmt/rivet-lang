@@ -1490,6 +1490,12 @@ pub struct Host[N, O, K, H, E] {
 
             if tick > now {
                 viewer.samples[tick] = sample
+            } else if i == 1 {
+                -- Hands that come too late still tell of a press.
+                if let last = viewer.now {
+                    last.presses = sample.presses
+                    last.pressed = sample.pressed
+                }
             }
         }
     }
@@ -1513,7 +1519,18 @@ pub struct Host[N, O, K, H, E] {
         let at = self.at
         at.tick += 1
         self.clock.tick = at.tick
-        numbers_at(self.rules.name, at.tick)
+
+        numbers_at(self.rules.name, at.tick, || {
+            var most = 0
+
+            for viewer in self.viewers {
+                if viewer.now != nil {
+                    most = math.max(most, math.ceil(at.tick - viewer.view))
+                }
+            }
+
+            most
+        })
 
         if let before = self.before {
             before(at.tick)
@@ -1775,15 +1792,15 @@ pub struct Host[N, O, K, H, E] {
         }
     }
 
-    -- Where it is for a player's reach: where its carrier is, so that the two come and go together.
-    fn whereabouts(self, thing: Thing[N, O, K, H]) -> Vector3? {
+    -- What it rides, or itself. A player's reach goes by that, so that the two come and go together.
+    fn lowest(self, thing: Thing[N, O, K, H]) -> Thing[N, O, K, H]? {
         var on_it = thing
 
         for _ in 0..DEEP {
             let under = self.rules.carrier(on_it)
 
             if under == 0 {
-                return on_it.track.last
+                return on_it
             }
 
             on_it = self.at.by_id[under] ?? return nil
@@ -1808,7 +1825,7 @@ pub struct Host[N, O, K, H, E] {
 
         for thing in self.at.all {
             if thing.player == viewer.player {
-                if let at = self.whereabouts(thing) {
+                if let at = self.lowest(thing)?.track?.last {
                     from.push(at)
                 }
             }
@@ -1818,14 +1835,25 @@ pub struct Host[N, O, K, H, E] {
             viewer.from_where = from
         }
 
+        -- Who gets into a car that wasn't near enough yet brings it along.
+        let stays: [int: bool] = [:]
+
+        for thing in self.at.all {
+            if reach > 0 and viewer.knows[thing.id] != nil {
+                stays[self.lowest(thing)?.id ?? 0] = true
+            }
+        }
+
         for thing in self.at.all {
             let theirs = thing.player == viewer.player
             let known = viewer.knows[thing.id] != nil
             var near = true
 
             if reach > 0 and not theirs {
-                if let there = self.whereabouts(thing) {
-                    near = is_near(there, viewer.from_where, if known { reach * 1.1 } else { reach })
+                let under = self.lowest(thing)
+
+                if let there = under?.track?.last {
+                    near = is_near(there, viewer.from_where, if stays[under!.id] != nil { reach * 1.1 } else { reach })
                 }
             }
 
@@ -2819,7 +2847,7 @@ pub struct Screen[N, O, K, H, E] {
             }
         }
 
-        self.told.retain(|told| told.tick > math.min(self.at.tick - REMEMBERED, self.view - SAME_EVENT))
+        self.told.retain(|told| math.max(told.tick, told.was) > math.min(self.at.tick - REMEMBERED, self.view - SAME_EVENT))
 
         self.mine.part = self.left
         self.show_others(dt)
@@ -3252,20 +3280,21 @@ pub struct Screen[N, O, K, H, E] {
             }
         }
 
-        -- One is known at a later step than all the rest: that step's word is still on its way.
+        -- One is known a few steps later than all the rest: that step's word is still on its way.
         for thing in things {
-            if thing.track.tick > tick {
+            if thing.track.tick > tick and thing.track.tick < tick + 5 {
                 return
             }
         }
 
         for thing in things {
             let track = thing.track
+            let told = math.max(tick, track.tick)
 
-            if let memory = track.memories[tick] {
+            if let memory = track.memories[told] {
                 wrong = wrong or not self.agrees(thing, memory)
             } else {
-                wrong = wrong or tick > self.at.tick
+                wrong = wrong or told > self.at.tick
             }
         }
 
@@ -3300,8 +3329,8 @@ pub struct Screen[N, O, K, H, E] {
     -- Everything the steps since `tick` changed goes back together, and they run again.
     fn go_back(self, tick: int) {
         self.backs += 1
-        let now = math.max(self.at.tick, tick)
         let things = self.led()
+        var now = math.max(self.at.tick, tick)
         let before = things.map(|thing| thing.near)
         let stood: [int: CFrame] = [:]
 
@@ -3311,8 +3340,6 @@ pub struct Screen[N, O, K, H, E] {
             }
         }
 
-        self.moving = false
-
         for told in self.told {
             let from = if told.claimed { tick } else { tick - SAME_EVENT }
             told.loose = told.loose or math.max(told.tick, told.was) > from
@@ -3320,29 +3347,17 @@ pub struct Screen[N, O, K, H, E] {
 
         self.mine.tick = tick
         self.mine.part = 0
+        self.moving = false
 
         for thing in things {
-            let track = thing.track
-            thing.near = copy_of(track.near)
+            now = math.max(now, thing.track.tick)
 
-            -- A message may round `own`: where this side's was near enough, it stays.
-            let own = track.memories[tick]?.own
-            let known = if self.rules.close_own != nil and own != nil and self.own_near_enough(own, track.own) { own } else { track.own }
-            thing.own_part = copy_if(known)
-
-            if let run = self.runs[thing.id] {
-                run.news = true
-                run.put = run.put or track.put
+            -- One that is known at a later step joins there.
+            if thing.track.tick > tick {
+                self.moving = true
+            } else {
+                self.put_right(thing, tick)
             }
-
-            track.put = false
-
-            hold_again(thing.presses, track.held)
-            wind(thing.near, self.mine, tick)
-            wind(thing.own_part, self.mine, tick)
-            track.memories = [:]
-            wind(track.near, RivetClock(tick: tick), tick)
-            track.memories[tick] = RivetMemory(near: track.near, own: known, held: track.held)
         }
 
         -- Where `place` reads the thing's own `near`, it stands elsewhere now; a character doesn't.
@@ -3350,8 +3365,8 @@ pub struct Screen[N, O, K, H, E] {
             self.moving = self.moving or self.place_now(thing) != stood[thing.id]
         }
 
-        if tick > self.at.tick {
-            self.jump(tick)
+        if now > self.at.tick {
+            self.jump(now)
         }
 
         self.at.tick = tick
@@ -3360,6 +3375,12 @@ pub struct Screen[N, O, K, H, E] {
             self.at.tick += 1
             self.again += 1
             self.run_step(self.at.tick, true)
+
+            for thing in things {
+                if thing.track.tick == self.at.tick {
+                    self.put_right(thing, self.at.tick)
+                }
+            }
         }
 
         if let moved = self.moved {
@@ -3369,6 +3390,31 @@ pub struct Screen[N, O, K, H, E] {
                 }
             }
         }
+    }
+
+    -- A thing as the server had it after this step.
+    fn put_right(self, thing: Thing[N, O, K, H], tick: int) {
+        let track = thing.track
+        thing.near = copy_of(track.near)
+
+        -- A message may round `own`: where this side's was near enough, it stays.
+        let own = track.memories[tick]?.own
+        let known = if self.rules.close_own != nil and own != nil and self.own_near_enough(own, track.own) { own } else { track.own }
+        thing.own_part = copy_if(known)
+
+        if let run = self.runs[thing.id] {
+            run.news = true
+            run.put = run.put or track.put
+        }
+
+        track.put = false
+
+        hold_again(thing.presses, track.held)
+        wind(thing.near, self.mine, tick)
+        wind(thing.own_part, self.mine, tick)
+        track.memories = [:]
+        wind(track.near, RivetClock(tick: tick), tick)
+        track.memories[tick] = RivetMemory(near: track.near, own: known, held: track.held)
     }
 
     fn place_now(self, thing: Thing[N, O, K, H]) -> CFrame? {
@@ -3391,7 +3437,9 @@ pub struct Screen[N, O, K, H, E] {
         if again and self.moving {
             for thing in self.at.all {
                 if self.leads(thing) {
-                    stand(thing.track, tick, self.place_now(thing))
+                    if thing.track.tick < tick {
+                        stand(thing.track, tick, self.place_now(thing))
+                    }
                 } else if let place = self.sits(thing) {
                     stand(thing.track, tick, place)
                 }
@@ -3400,6 +3448,10 @@ pub struct Screen[N, O, K, H, E] {
 
         -- An error in one thing's step ends that `spawn`, and the others and the screen go on.
         for thing in things {
+            if again and thing.track.tick >= tick {
+                continue
+            }
+
             let hands = self.hands_at(thing, tick)
 
             if thing.player != self.me {
@@ -3533,7 +3585,12 @@ pub struct Screen[N, O, K, H, E] {
         if let told = self.same_event(what, from, tick, again: true) {
             told.loose = false
             told.tick = tick
-            told.was = tick
+
+            -- The server's step stays: a return to before it runs the event again, whenever it ran here.
+            if not told.claimed {
+                told.was = tick
+            }
+
             return
         }
 
