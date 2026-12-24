@@ -27,14 +27,14 @@ Whoever is within 60 metres hears a player's own voice from that character's mou
 
 | He is | He can | It ends |
 |---|---|---|
-| Wounded, 5 minutes | limp, and shoot | a medic: fit. Another hit, or no help: down |
+| Wounded, 5 minutes | limp, and shoot | a medic: fit. Another hit two seconds or more later, or no help: down |
 | Down, 3 minutes | look around | a medic: wounded. No help: dead |
 | Dead | nothing | for good |
 
 - **F** is the hand's key: a medic treats whoever lies near (10 to 12 seconds, both stay where they are), and anybody gets on the truck or off it. **G** lifts somebody who can't walk onto the shoulders, lays them down, or puts them on the truck. Whoever is carried bleeds half as fast.
 - **The truck** waits at the camp. It leaves 45 seconds after the first got in, or full, drives along the road to where the squad is, and comes back for the next, or with the wounded for the doctor.
 - **The next in line** leads at once, and knows none of the orders. They ask the officer for them.
-- **The dead player** sees black, a name, a place and a cause, and is a recruit at the camp 15 seconds later, with another name and an empty map.
+- **The dead player** sees black, a name, a place, a cause and from where the shot came, and is a recruit at the camp 8 seconds later, with another name and an empty map.
 - Whoever leaves the game leaves their body in it until its clock has ended. The rules and the records are the ones tried 6,000 times in the trial of a life.
 
 ## Forty against a hundred
@@ -68,14 +68,14 @@ A hundred evenings, each played by programs alone, in fast time:
 
 | | |
 |---|---|
-| Evenings in which nobody but the doctor had nothing to do for more than 20 minutes | 98 |
-| The longest anybody had, in all of them | 23 minutes |
-| Won before the end | 11, the first after 71 minutes |
+| Evenings in which nobody but the doctor had nothing to do for more than 20 minutes | 100 |
+| The longest anybody had, in all of them | 20 minutes |
+| Won before the end | 1, after 83 minutes |
 | Lost | 0 |
-| Dead of ours in an evening, in the middle | 67, about two for each of the 38 |
-| Places held at the end | 4 in 67 evenings, 3 in 15, all 5 in 11, fewer in 7 |
+| Dead of ours in an evening, in the middle | 33, about one for each of the 38 |
+| Places held at the end | 3 in 45 evenings, 4 in 30, 2 in 24, all 5 in 1 |
 
-A rifleman's ninety minutes, on average: 41 fighting, 30 waiting, 10 walking, 2 riding, 2 helping or limping, 4 lying wounded, and half a minute of black screen. The doctor waits all evening, so no player is given that seat. [tally.rivet](tally.rivet) keeps these counts.
+A rifleman's ninety minutes, on average: 55 fighting, 22 waiting, 9 walking, 1 riding, 1 helping or limping, 2 lying wounded, and a few seconds of black screen. The doctor waits all evening, so no player is given that seat. [tally.rivet](tally.rivet) keeps these counts.
 
 ## Files
 

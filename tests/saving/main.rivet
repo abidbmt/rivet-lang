@@ -26,3 +26,8 @@ fn give(from: Player, to: Player) -> bool {
         }
     })
 }
+
+fn stay(player: Player, body: Lifetime) {
+    let purse = await Purse.hold(player, until: body) ?? return
+    purse.count += 1
+}

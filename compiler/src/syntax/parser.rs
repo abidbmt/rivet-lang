@@ -623,6 +623,15 @@ impl Parser<'_> {
 
     // ---- Statements ----
 
+    /// `await Person.hold(player) until body`: there it is one of the call's
+    /// values.
+    fn until_a_value(&self) -> Option<Diagnostic> {
+        self.at(&Tok::Until).then(|| {
+            self.expected("the end of the line")
+                .help("a call that keeps something for a while takes it as a value: `Person.hold(player, until: body)`")
+        })
+    }
+
     /// Statements up to `end`, one a line. `end` itself is not taken.
     fn body(&mut self, end: &Tok) -> R<Vec<StmtId>> {
         let mut stmts = Vec::new();
@@ -638,6 +647,7 @@ impl Parser<'_> {
                 return Err(self
                     .habit()
                     .or_else(|| self.case_alone())
+                    .or_else(|| self.until_a_value())
                     .unwrap_or_else(|| self.expected("the end of the line")));
             }
             if self.at(end) {
@@ -1941,6 +1951,14 @@ impl Parser<'_> {
                 let n = self.name("a name")?;
                 self.bump();
                 Some(n)
+            } else if self.at(&Tok::Until) {
+                // `Person.hold(player, until: body)`.
+                let span = self.bump().span;
+                self.expect(&Tok::Colon, "`:`, as in `until: body`")?;
+                Some(Name {
+                    text: "until".into(),
+                    span,
+                })
             } else {
                 None
             };

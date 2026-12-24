@@ -118,7 +118,7 @@ pub struct Walk<'t> {
 /// The words before a declaration that are names to the lexer.
 pub const MODIFIERS: &[&str] = &[
     "pub", "saved", "tag", "entity", "server", "client", "remote", "synced", "input", "asset",
-    "event", "player", "value",
+    "event", "player", "value", "test",
 ];
 
 /// Whether a token ends a value.

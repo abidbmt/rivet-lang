@@ -1015,6 +1015,26 @@ on Garden.added |player, garden| {
 }
 ```
 
+### A save held with nobody there
+
+A body that stays keeps its player's save, and a user id finds the save of somebody who isn't here. [A body that stays](guides/saving.md#a-body-that-stays-when-its-player-leaves)
+
+```rivet,new
+saved struct Soldier {
+    wounds: int = 0
+}
+
+fn lie_down(player: Player, body: Model) {
+    let soldier = await Soldier.hold(player, until: body) ?? return
+    soldier.wounds += 1
+}
+
+fn heal(user: int) {
+    let soldier = Soldier.of(user) ?? return
+    soldier.wounds = 0
+}
+```
+
 ### `@leaderboard`
 
 A column that follows the field. [The leaderboard](guides/players.md#the-leaderboard)

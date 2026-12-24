@@ -1,0 +1,159 @@
+use rivet.effect.{Burst, Effect, Flare, Moments, Scar, budget, flinch, shaken, show}
+
+-- A hit shows all of itself in one frame, it can be taken back whole, and what matters least goes first.
+
+enum Blow {
+    Hit(int)
+    Miss(int)
+}
+
+struct Seen {
+    heard: int
+    lights: int
+    marks: int
+    thrown: number
+    flinch: number
+}
+
+client var heard = 0
+
+client let WOOD = Effect(
+    bursts: [Burst(count: 40, lasts: (0.2, 0.4))],
+    flare: Flare(lasts: 0.2),
+    scar: Scar(lasts: 1),
+    sound: |_| { heard += 1 },
+    shake: 1,
+)
+
+client let moments: Moments[Blow] = Moments()
+
+client fn seen() -> Seen {
+    Seen(
+        heard: heard,
+        lights: (workspace.FindFirstChild("Effects") ?? workspace.CurrentCamera!).GetDescendants().filter(|it| if let light = it as? PointLight { light.Enabled } else { false }).len(),
+        marks: workspace.GetChildren().filter(|it| it.FindFirstChildOfClass("Decal") != nil).len(),
+        thrown: math.abs(shaken().LookVector.Y),
+        flinch: flinch(7),
+    )
+}
+
+-- So far ahead of the eye.
+client fn ahead(studs: number) -> Vector3 {
+    workspace.CurrentCamera!.CFrame * Vector3(0, 0, -studs)
+}
+
+var told: [Seen] = []
+
+server remote fn tell(player: Player, given: [Seen]) {
+    told = given
+}
+
+client remote fn hit_wood(back: bool) {
+    let before = seen()
+    let hit: Blow = .Hit(1)
+
+    moments.show(hit, || {
+        show(WOOD, ahead(8), who: 7)
+    })
+
+    let first = seen()
+    await task.wait(0.05)
+
+    if back {
+        moments.take_back(.Miss(1))
+        moments.take_back(hit)
+        await task.wait(0.05)
+    }
+
+    let then = seen()
+    await task.wait(1.5)
+    tell([before, first, then, seen()])
+}
+
+test("a hit is heard, lit, marked and felt in the frame it is shown, and then it is over") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    hit_wood(ana, false)
+    await task.wait(3)
+    let nothing = Seen(heard: 0, lights: 0, marks: 0, thrown: 0, flinch: 0)
+    expect("{told[1]}" == "{nothing}")
+
+    let first = told[2]
+    expect(first.heard == 1)
+    expect(first.lights == 1)
+    expect(first.marks == 1)
+    expect(first.thrown > 0.01 and first.thrown < 0.05)
+    expect(first.flinch == 1)
+
+    let then = told[3]
+    expect(then.lights == 1)
+    expect(then.flinch > 0.2 and then.flinch < 0.7)
+
+    let after = told[4]
+    expect(after.heard == 1)
+    expect(after.lights == 0)
+    expect(after.marks == 0)
+    expect(after.thrown == 0)
+    expect(after.flinch < 0.001)
+}
+
+test("a hit that never was is gone at once") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    hit_wood(ana, true)
+    await task.wait(3)
+    let then = told[3]
+    expect(then.heard == 1)
+    expect(then.lights == 0)
+    expect(then.marks == 0)
+    expect(then.thrown == 0)
+    expect(then.flinch == 0)
+}
+
+var room: [int] = []
+
+server remote fn tell_room(player: Player, given: [int]) {
+    room = given
+}
+
+client remote fn fill() {
+    let many = [Burst(count: 100, lasts: (1, 1))]
+    let dust = Effect(matters: .Little, bursts: many)
+    let hit = Effect(matters: .Much, bursts: many)
+    let danger = Effect(matters: .Warning, bursts: many)
+    let of = |effect: Effect| show(effect, ahead(8)).particles
+
+    var little = 0
+    var much = 0
+
+    for _ in 1..4 {
+        for _ in 1..6 {
+            little += of(dust)
+        }
+
+        await task.wait()
+    }
+
+    for _ in 1..6 {
+        for _ in 1..6 {
+            much += of(hit)
+        }
+
+        await task.wait()
+    }
+
+    -- One that is lost in the crowd, and one that can't be.
+    tell_room([little, much, of(dust), of(danger), budget.particles])
+}
+
+test("what matters least goes first, and a warning never") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    fill(ana)
+    await task.wait(2)
+    let most = room[5]
+    expect(room[1] > most * 0.4 and room[1] <= most * 0.5)
+    expect(room[2] > most * 0.4 and room[1] + room[2] <= most)
+    expect(room[3] == 0)
+    expect(room[4] == 100)
+}

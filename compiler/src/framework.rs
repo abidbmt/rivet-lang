@@ -31,6 +31,10 @@ pub const FILES: &[(&str, &str)] = &[
     ),
     ("rivet/act.rivet", include_str!("../../framework/act.rivet")),
     (
+        "rivet/effect.rivet",
+        include_str!("../../framework/effect.rivet"),
+    ),
+    (
         "rivet/gaze.rivet",
         include_str!("../../framework/gaze.rivet"),
     ),

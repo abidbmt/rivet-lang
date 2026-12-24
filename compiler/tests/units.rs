@@ -500,12 +500,12 @@ fn the_framework_is_read_where_a_game_uses_it() {
         Err(e) => e.render(),
     };
     let missing = error(&[("main.rivet", "use rivet.notes.{tell}\n")]);
-    assert!(
-        missing.contains(
-            "Rivet's framework has no `rivet.notes`: it has `rivet.motion` and `rivet.act` and `rivet.gaze` and `rivet.hits` and `rivet.language` and `rivet.crowd` and `rivet.note` and `rivet.random` and `rivet.round` and `rivet.sector` and `rivet.sending` and `rivet.skyline` and `rivet.spring` and `rivet.text` and `rivet.time`"
-        ),
-        "{missing}"
-    );
+    let named: Vec<String> = rivet::framework::FILES
+        .iter()
+        .map(|(file, _)| format!("`{}`", file.replace(".rivet", "").replace('/', ".")))
+        .collect();
+    let all = format!("has no `rivet.notes`: it has {}", named.join(" and "));
+    assert!(missing.contains(&all), "{missing}");
     let taken = error(&[
         ("main.rivet", "print(1)\n"),
         ("rivet/a.rivet", "print(2)\n"),

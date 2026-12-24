@@ -303,6 +303,103 @@ end
 
 A player who is already in the game when the store fails plays on. What they do is written when the store is back, and if they leave first, this server keeps trying to write their last save.
 
+## A body that stays when its player leaves
+
+A save goes when its player does. In some games part of them stays behind: a wounded soldier lies where he fell, a sleeping survivor can be robbed, a ship floats on for a minute after a fight. `await Soldier.hold(player, until: body)` keeps the save on this server until `body` is destroyed, with the player here or not:
+
+```rivet,new
+saved struct Soldier {
+    wounds: int = 0
+}
+
+-- By user id, since a body may be there without its player.
+let bodies: [int: Part] = [:]
+
+on Soldier.added |player, soldier| {
+    if bodies[player.UserId] == nil {
+        let body = Part(Name: player.Name, Parent: workspace)
+        bodies[player.UserId] = body
+        let _ = await Soldier.hold(player, until: body)
+    }
+}
+
+fn hit(user: int) {
+    let soldier = Soldier.of(user) ?? return
+    soldier.wounds += 1
+}
+
+-- Half a minute after they left, unless they are back.
+on Players.PlayerRemoving |player| {
+    await task.wait(30)
+    let back = Players.playing().find(|other| other.UserId == player.UserId)
+
+    if back == nil {
+        bodies[player.UserId]?.Destroy()
+        bodies.remove(player.UserId)
+    }
+}
+```
+
+```luau,beside
+-- With ProfileStore: `profiles` by user id, and a session that ends with
+-- the body. It ends early when the player joins another server, which asks
+-- this one for it: the body here then has no save.
+Players.PlayerRemoving:Connect(function(player)
+	local user = player.UserId
+	task.wait(30)
+
+	if Players:GetPlayerByUserId(user) ~= nil then
+		return
+	end
+
+	if bodies[user] ~= nil then
+		bodies[user]:Destroy()
+		bodies[user] = nil
+	end
+
+	local profile = profiles[user]
+
+	if profile ~= nil then
+		profiles[user] = nil
+		profile:EndSession()
+	end
+end)
+```
+
+`until` is an Instance or a [`Lifetime`](lifetimes.md), as it is for a handler. `Soldier.of` and `Soldier.save` take the player or their user id, and a held save is still there by both once the player has left.
+
+- **They come back to this server:** `Soldier.of(player)` is the same soldier, with what happened to him meanwhile, and `on Soldier.added` runs again.
+- **They join another server:** it waits as long as the body stands, and has the save seconds after. `on Soldier.not_loaded` runs there at once, so the game can say why. A game that doesn't hear it lets them go after two minutes, with this message:
+
+```text
+Your progress is still in use on another server, so you can't play here yet. None of it is lost. Please join again in a few minutes.
+```
+
+- **This server stops:** others wait until it has written nothing for 90 seconds, then the one they are on takes the save as it was last written.
+- **Everybody leaves this server:** Roblox closes it, and every held save is written and let go.
+
+So hold a save for as long as the body matters, and no longer: until then its player can play only here.
+
+### Somebody who isn't here
+
+`hold` takes a user id too, and loads the save if nobody has it. So a server can change the save of a player who is nowhere: a game master gives back a life, a friend sends a gift.
+
+```rivet
+fn pardon(user: int) -> bool {
+    let ruling = Lifetime()
+
+    defer {
+        ruling.end()
+    }
+
+    let soldier = await Soldier.hold(user, until: ruling) ?? return false
+    soldier.wounds = 0
+    await Soldier.save(user)
+}
+```
+
+It gives `nil` when this server can't have the save now: another server has it, or the store doesn't answer. Then nothing is changed, so say so, or try again on the server where they play. Somebody who never played has the defaults, as when they first join.
+
 ## What a field can hold
 
 Ints, numbers, strings, bools, enums, with whatever their cases hold, `Vector3`, `CFrame`, `Color3`, optional values, lists, maps keyed by ints, strings or an enum's cases, sets of what such a map's keys are, and structs of these. Anything else, such as an Instance, is a compile error, rather than a save that quietly loses it:

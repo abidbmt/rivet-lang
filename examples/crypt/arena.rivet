@@ -1,4 +1,5 @@
 use rivet.act.{host, screen_of, Rules}
+use rivet.effect.{Moments}
 use fight.{step}
 use fighter.{Near, Own, Kept, Hands, Noise}
 use walk.{frame}
@@ -18,10 +19,19 @@ pub let rules = Rules(
 -- What the fighters' doings sound and look like, one function for each file that shows some.
 pub client let shows: [fn(Noise)] = []
 
+client let moments: Moments[Noise] = Moments()
+
 pub client let screen = screen_of(rules, Players.LocalPlayer!, |noise| {
-    for show in shows {
-        show(noise)
-    }
+    moments.show(noise, || {
+        for show in shows {
+            show(noise)
+        }
+    })
 })
+
+client {
+    -- A blow this screen worked out at once and the server never saw.
+    screen.undone = |noise| moments.take_back(noise)
+}
 
 pub let arena = host(rules)

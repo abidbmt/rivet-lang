@@ -1,0 +1,32 @@
+test-helper-errors.rivet:2:5: error[test]: `expect` goes in a `test`
+  2 |     expect(x > 0)
+    |     ^^^^^^^^^^^^^
+   help: if only tests call `check`, make it a `test fn check`; to stop the game when something is wrong, use `error("...")`
+test-helper-errors.rivet:6:21: error[test]: `join` plays a test player, and goes in a `test`
+  6 |     let ana = await join("Ana")
+    |                     ^^^^^^^^^^^
+   help: if only tests call `play`, make it a `test fn play`
+test-helper-errors.rivet:7:5: error[test]: `press` presses a test player's keys, and goes in a `test`
+  7 |     press(ana, .Space)
+    |     ^^^^^^^^^^^^^^^^^^
+   help: if only tests call `play`, make it a `test fn play`
+test-helper-errors.rivet:8:5: error[test]: `crash` stops a test's saves, and goes in a `test`
+  8 |     crash()
+    |     ^^^^^^^
+   help: if only tests call `play`, make it a `test fn play`
+test-helper-errors.rivet:16:5: error[test]: `sure` is a `test fn`, which only a test calls, and this is the game's
+  16 |     sure(4)
+     |     ^^^^
+    help: the game is built without it: a plain `fn sure` can be called here too, with no `expect`, `join` or `press` in it
+test-helper-errors.rivet:19:1: error[test]: `sure` is a `test fn`, which only a test calls, and this is the game's
+  19 | sure(3)
+     | ^^^^
+    help: the game is built without it: a plain `fn sure` can be called here too, with no `expect`, `join` or `press` in it
+test-helper-errors.rivet:22:5: error[test]: `sure` is a `test fn`, which only a test calls, and this is the game's
+  22 |     sure(5)
+     |     ^^^^
+    help: the game is built without it: a plain `fn sure` can be called here too, with no `expect`, `join` or `press` in it
+test-helper-errors.rivet:32:5: error[planned]: a word before a method's `fn` is planned, not built yet
+  32 |     test fn wrong(self) -> bool {
+     |     ^^^^
+    help: language.md lists what is built and what is planned
