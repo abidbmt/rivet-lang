@@ -1,0 +1,23 @@
+use shells.{Proof, Shell, Still}
+
+-- The two shells of the 2-pounder.
+pub let SOLID = Shell(
+    name: "solid shell",
+    kind: .Solid,
+    mass: 1.08,
+    width: 40,
+    speed: 792,
+    still: Still(far: 600, speed: 645),
+    proofs: [Proof(far: 100, thick: 68), Proof(far: 400, thick: 58), Proof(far: 800, thick: 46), Proof(far: 1200, thick: 37)],
+)
+
+pub let EXPLOSIVE = Shell(
+    name: "explosive shell",
+    kind: .Thin,
+    mass: 0.86,
+    width: 40,
+    speed: 792,
+    bursts: 0.085,
+    breaks: 8,
+    still: Still(far: 600, speed: 610),
+)

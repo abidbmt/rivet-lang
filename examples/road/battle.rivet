@@ -1,0 +1,239 @@
+use arena.{arena}
+use crew.{seen_by}
+use ground.{Valley}
+use chance.{bell}
+use hit.{Machine, Stage, hit, machine, near_miss}
+use rays.{meets}
+use seats.{crew_of, numbered}
+use shells.{Shell, fly}
+use things.{Car, Fired, Seen, man_of}
+use vehicle.{Vehicle}
+
+-- The shells in the air and what they meet. The server alone decides that. A shell meets the vehicles where they were on
+-- the screen of whoever fired it, which his own step writes down while it flies.
+
+let SWAY = 0.03          -- how much one shot differs from the next, as the Army's own shots did
+let SPREAD = 0.0003      -- radians, of a gun that is held still
+let SIZE = 4             -- metres from the middle of a vehicle to the farthest part of it
+let SPLASH = 6
+let MOVED = 30
+let FRAGMENTS = 60       -- kilojoules for each kilogram, that a man a metre away takes
+
+entity struct Flying {
+    by: int                -- the man who fired it
+    number: int            -- and his vehicle's
+    shell: Shell
+    from: Vector3
+    at: Vector3
+    velocity: Vector3
+    seed: int
+}
+
+pub struct Fall {
+    from: int              -- the vehicle it came from
+    at: Vector3
+}
+
+-- A vehicle that was hit: by a shell from which other, from how far, and what it did. `at` is where, in the world.
+pub struct Report {
+    number: int
+    from: int
+    shell: Shell
+    far: number
+    stages: [Stage]
+    at: Vector3
+}
+
+let luck = Random()
+let machines: [int: Machine] = [:]
+var reports: [Report] = []
+
+-- Where shells came down in this step.
+pub var falls: [Fall] = []
+
+-- The armour and the parts of a vehicle.
+pub fn machine_of(car: Car) -> Machine {
+    let found = machines[car.number] ?? machine(car.model.table())
+    machines[car.number] = found
+    found
+}
+
+-- As new.
+pub fn mend(number: int) {
+    machines.remove(number)
+}
+
+-- Which part of a vehicle a man in one of its places is.
+pub fn part_of(vehicle: Vehicle, place: int) -> int? {
+    let name = vehicle.places[place].name
+
+    for (i, part) in vehicle.parts.enumerate() {
+        if part.name == name {
+            return i
+        }
+    }
+
+    nil
+}
+
+-- One step for every shell. Gives what was hit.
+pub fn fly_on(land: Valley) -> [Report] {
+    reports = []
+    falls = []
+
+    for mover in arena.at.things() {
+        let kept = mover.kept()
+
+        for fired in kept.fired {
+            launch(mover.id, fired)
+        }
+
+        kept.fired = []
+        kept.waits = false
+    }
+
+    for flying in Flying {
+        let by = arena.at.thing(flying.by)
+
+        if let kept = by?.kept() {
+            kept.waits = true
+        }
+
+        if not advance(land, flying, by?.kept()?.seen ?? as_it_is()) {
+            Flying.remove(flying)
+        }
+    }
+
+    reports
+}
+
+fn launch(by: int, fired: Fired) {
+    let shell = fired.model.table().turret?.shells[fired.shell] ?? return
+    let aside = Vector3(bell(luck), bell(luck), bell(luck)) * (SPREAD * fired.velocity.Magnitude)
+    Flying.add(by: by, number: fired.number, shell: shell, from: fired.at, at: fired.at, velocity: fired.velocity + aside, seed: luck.NextInteger(1, 1000000))
+}
+
+-- For the shell of somebody who has left.
+fn as_it_is() -> [Seen] {
+    seen_by(arena.at)
+}
+
+-- Whether it flies on. `seen` is every vehicle where the man who fired saw it.
+fn advance(land: Valley, flying: Flying, seen: [Seen]) -> bool {
+    let from = flying.at
+    let (to, velocity) = fly(flying.shell, from, flying.velocity)
+    let length = (to - from).Magnitude
+    let wall = meets(land, from, to)
+    let clear = wall ?? length
+
+    for target in in_the_way(flying, seen, (to - from).Unit, clear) {
+        let (car, machine, place) = ready(target) ?? continue
+        let there: Vector3 = place.PointToObjectSpace(from)
+        let going: Vector3 = place.VectorToObjectSpace(velocity)
+        let stages = hit(machine, flying.shell, there, going, flying.seed, sway: SWAY, within: clear)
+
+        if stages.len() > 0 {
+            report(flying, car, stages, place * stages[1].at)
+            return false
+        }
+    }
+
+    if let far = wall {
+        falls.push(Fall(from: flying.number, at: from + (to - from).Unit * far))
+
+        if flying.shell.bursts > 0 {
+            splash(flying, from + (to - from).Unit * (far - 0.1), seen)
+        }
+
+        return false
+    }
+
+    flying.at = to
+    flying.velocity = velocity
+    true
+}
+
+fn report(flying: Flying, car: Car, stages: [Stage], at: Vector3) {
+    let machine = machine_of(car)
+
+    for (man, place) in crew_of(car.number) {
+        man.kept().taken = machine.taken[part_of(machine.vehicle, place) ?? continue]
+    }
+
+    reports.push(Report(
+        number: car.number,
+        from: flying.number,
+        shell: flying.shell,
+        far: (at - flying.from).Magnitude,
+        stages: stages,
+        at: at,
+    ))
+}
+
+-- The vehicles a shell comes close to on its next metres, the nearest first.
+fn in_the_way(flying: Flying, seen: [Seen], way: Vector3, length: number) -> [Seen] {
+    let found = seen.filter(|target| {
+        let toward = target.at.Position - flying.at
+        target.number != flying.number and (toward - way * math.clamp(toward.Dot(way), 0, length)).Magnitude < SIZE
+    })
+
+    found.sort(|a, b| (a.at.Position - flying.at).Dot(way) < (b.at.Position - flying.at).Dot(way))
+    found
+}
+
+-- What went off on the ground reaches the wheels, the men in an open bed, and men on foot.
+fn splash(flying: Flying, at: Vector3, seen: [Seen]) {
+    for mover in arena.at.things() {
+        let man = man_of(mover.near) ?? continue
+
+        if man.seat == nil {
+            let far = math.max((man.at + Vector3(0, 0.9, 0) - at).Magnitude, 0.5)
+            mover.kept().taken += flying.shell.bursts * FRAGMENTS / (far * far)
+        }
+    }
+
+    for target in seen {
+        if (target.at.Position - at).Magnitude < SPLASH {
+            let (car, machine, place) = ready(target) ?? continue
+            let there: Vector3 = place.PointToObjectSpace(at)
+            let stages = near_miss(machine, flying.shell, there, flying.seed)
+
+            if stages.len() > 1 {
+                report(flying, car, stages, at)
+            }
+        }
+    }
+}
+
+-- A vehicle as it was seen: its machine, and the place on the ground under its middle.
+fn ready(target: Seen) -> (Car, Machine, CFrame)? {
+    let (_, car) = numbered(target.number) ?? return nil
+
+    -- It has been put elsewhere since.
+    if (car.at.Position - target.at.Position).Magnitude > MOVED {
+        return nil
+    }
+
+    let machine = with_crew(car)
+    machine.turn = target.turn
+    (car, machine, target.at * CFrame(-machine.vehicle.chassis.middle))
+}
+
+-- With the men who are in it now, hurt as they are.
+pub fn with_crew(car: Car) -> Machine {
+    let machine = machine_of(car)
+
+    for i in 1..machine.vehicle.places.len() {
+        let index = part_of(machine.vehicle, i) ?? continue
+        machine.empty[index] = true
+        machine.taken[index] = 0
+    }
+
+    for (man, place) in crew_of(car.number) {
+        let index = part_of(machine.vehicle, place) ?? continue
+        machine.empty[index] = false
+        machine.taken[index] = man.kept().taken
+    }
+
+    machine
+}
