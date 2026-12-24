@@ -1,4 +1,4 @@
-use ground.{Cover, SIDE, Valley, WEST}
+use ground.{Box, Cover, SIDE, Valley, WEST}
 use numbers.{METRE}
 
 -- The valley as grey slabs, made by each player's machine for itself: the server needs none of it. Each slab lies along
@@ -129,6 +129,17 @@ client fn fields(world: Folder, land: Valley, from: number, to: number, size: nu
     }
 }
 
+-- A trunk or a post, a kerb across the road, or a wall.
+client fn standing(box: Box) -> Color3 {
+    if box.size.X < 0.7 {
+        Color3.fromRGB(104, 100, 94)
+    } else if box.size.Y < 1.2 {
+        Color3.fromRGB(112, 110, 106)
+    } else {
+        Color3.fromRGB(168, 168, 168)
+    }
+}
+
 pub client fn build(land: Valley) {
     workspace.FindFirstChild("Baseplate")?.Destroy()
     workspace.FindFirstChildOfClass("SpawnLocation")?.Destroy()
@@ -141,7 +152,7 @@ pub client fn build(land: Valley) {
             CFrame: box.frame().Rotation + box.at * METRE,
             Anchored: true,
             CanCollide: false,
-            Color: if box.size.X < 0.7 { Color3.fromRGB(104, 100, 94) } else { Color3.fromRGB(168, 168, 168) },
+            Color: standing(box),
             Material: .SmoothPlastic,
             Parent: world,
         )
@@ -180,7 +191,9 @@ pub client fn build(land: Valley) {
         air.Haze = 0
     }
 
-    Lighting.EnvironmentDiffuseScale = 0.15
+    -- The sky comes a moment after the rest, and would change every color.
+    Lighting.EnvironmentDiffuseScale = 0
+    Lighting.EnvironmentSpecularScale = 0
     Lighting.Ambient = Color3.fromRGB(150, 147, 141)
     Lighting.OutdoorAmbient = Color3.fromRGB(132, 130, 124)
 
