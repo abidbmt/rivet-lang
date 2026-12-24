@@ -21,6 +21,9 @@ let SAME_EVENT = 30
 let ROUNDED = 1e-12
 let LIKELY = 0.1
 
+-- How much of an unreliable message, which holds 997 bytes, the things in it fill.
+let MOST_BYTES = 940
+
 -- Which hands go in each message: the newest steps' again, so one lost message costs nothing.
 let AGAIN = 5
 
@@ -32,6 +35,12 @@ let UNHEARD = 1000000
 
 -- The place of the server that `rivet test` plays on, off Roblox.
 let TESTED = 1
+
+-- What carries a thing that has no place now.
+let NOWHERE = -1
+
+-- So many things may carry one another, one on the other.
+let DEEP = 8
 
 -- A thing that comes so many studs further in one step was put there.
 let PUT = 8
@@ -184,6 +193,9 @@ pub struct RivetRow {
     held: [int] = []
     moves: RivetMoves? = nil
     hands: RivetHands? = nil
+
+    -- What changes next goes in messages that may be lost, so silence about it isn't agreement.
+    goes_on: bool = false
 }
 
 -- What goes with each message from the server: its step, how many messages of `show` it sent this
@@ -231,6 +243,9 @@ struct RivetTrack[N, O] {
     quiet: int = 0
     steady: bool = false
     goes_on: bool = false
+
+    -- Its `near` changed, and nobody was told yet.
+    untold: bool = false
     pace: RivetPace = RivetPace()
     newest: bool = false
     more: bool = false
@@ -381,41 +396,63 @@ pub struct Step[N, O, K, H, E] {
 
     -- Where a thing stood on that screen, or where the one whose step this is stands now.
     fn place(self, of: Thing[N, O, K, H]) -> CFrame? {
+        self.place_in(of, 0)
+    }
+
+    -- `deep` counts what carries what: things that carry each other are nowhere.
+    fn place_in(self, of: Thing[N, O, K, H], deep: int) -> CFrame? {
         let rules = self.rules
         let moves = rules.moves_itself(of)
         let me = self.me
 
         if moves and (me == nil and self.server or me?.id == of.id) {
-            return self.carried(rules.carrier(of), rules.place_of(of))
-        }
-
-        if not self.server or me == nil {
-            return of.track.places[self.tick % BACK]
+            return self.carried(rules.carrier(of), rules.place_of(of), deep)
         }
 
         -- A player's own things are all at the step that runs, on both sides.
-        if me!.player != nil and me!.player == of.player {
+        let own = me != nil and me!.player != nil and me!.player == of.player
+
+        if not self.server and own {
+            return self.carried(rules.carrier(of), of.track.places[self.tick % BACK], deep)
+        } else if not self.server or me == nil {
+            return of.track.places[self.tick % BACK]
+        } else if own {
             let tick = if moves { self.tick - 1 } else { self.tick }
-            return self.carried(of.track.under[tick % BACK] ?? 0, of.track.places[tick % BACK])
+            return self.carried(of.track.under[tick % BACK] ?? 0, of.track.places[tick % BACK], deep)
         }
 
         let shown = self.shown(of)
         let from = math.floor(shown)
         let at = of.track.places[from % BACK] ?? return nil
         let under = of.track.under[from % BACK] ?? 0
-        let next = of.track.places[(from + 1) % BACK] ?? at
-        let whole = under != (of.track.under[(from + 1) % BACK] ?? 0) or (next.Position - at.Position).Magnitude > PUT
-        self.carried(under, if whole { at } else { at.Lerp(next, shown - from) })
-    }
 
-    fn carried(self, under: int, place: CFrame?) -> CFrame? {
-        if under == 0 {
-            return place
+        if shown == from {
+            return self.carried(under, at, deep)
         }
 
-        let carrier = self.place(self.by_id[under] ?? return nil) ?? return nil
+        let next = of.track.places[(from + 1) % BACK] ?? at
+        let before = of.track.places[(from - 1) % BACK]
+        let whole = under != (of.track.under[(from + 1) % BACK] ?? 0) or puts(before, at, next)
+        self.carried(under, if whole { at } else { at.Lerp(next, shown - from) }, deep)
+    }
+
+    fn carried(self, under: int, place: CFrame?, deep: int) -> CFrame? {
+        if under == 0 {
+            return place
+        } else if deep == DEEP {
+            return nil
+        }
+
+        let carrier = self.place_in(self.by_id[under] ?? return nil, deep + 1) ?? return nil
         carrier * (place ?? return nil)
     }
+}
+
+-- Whether a step put a thing elsewhere: a long one, unlike the step before it. A jet's are all long.
+fn puts(before: CFrame?, from: CFrame, to: CFrame) -> bool {
+    let step = to.Position - from.Position
+    let last = from.Position - (before ?? from).Position
+    step.Magnitude > PUT and (step - last).Magnitude > PUT
 }
 
 fn near_at[N, O](track: RivetTrack[N, O], tick: int) -> N? {
@@ -527,6 +564,29 @@ fn differs(a: any, b: any, apart: number = 0) -> string? {
 
 fn place_in(value: any) -> Vector3? {
     if let at = value as? CFrame { at.Position } else { value as? Vector3 }
+}
+
+-- About how many bytes a value takes in a message, never fewer.
+fn weight(value: any) -> int {
+    if let fields = fields_of(value) {
+        var sum = 2
+
+        for (key, item) in fields {
+            if key != "clock" or fields["thaws"] == nil {
+                sum += weight(item)
+            }
+        }
+
+        sum
+    } else if value is CFrame {
+        49
+    } else if value as? Vector3 != nil {
+        13
+    } else if let text = value as? string {
+        string.len(text) + 2
+    } else {
+        9
+    }
 }
 
 -- Gives each `Since` in a value the clock it runs on; one just made begins now.
@@ -971,6 +1031,7 @@ struct RivetViewer[N, O, E] {
     steady_rows: [RivetRow] = []
     steady_near: [N] = []
     steady_own: [O] = []
+    steady_bytes: [int] = []
 }
 
 -- The hosts that run, by name: their hands and beats go by it.
@@ -1164,6 +1225,7 @@ pub struct Host[N, O, K, H, E] {
             for thing in at.all {
                 if not self.rules.moves_itself(thing) {
                     stand(thing.track, at.tick, place(thing))
+                    thing.track.under[at.tick % BACK] = 0
                 }
             }
         }
@@ -1232,7 +1294,7 @@ pub struct Host[N, O, K, H, E] {
             if near {
                 wind(thing.near, self.clock, tick)
                 track.near = copy_of(thing.near)
-                remember_near(track, tick, track.near)
+                track.untold = true
             }
 
             wind(thing.kept_part, self.clock, tick)
@@ -1275,7 +1337,8 @@ pub struct Host[N, O, K, H, E] {
                 }
             }
 
-            if self.newest != nil and track.streak >= 4 and not track.steady {
+            -- From a step that is told of, and the row before it said so.
+            if self.newest != nil and track.streak >= 4 and not track.steady and tick % 2 == 0 {
                 track.steady = true
             }
 
@@ -1289,17 +1352,26 @@ pub struct Host[N, O, K, H, E] {
                 settled = true
             }
 
+            -- A shot is judged by what a screen can have shown, so by the steps it is told of. A vehicle
+            -- is shown at every step.
+            if track.untold and (not track.steady or tick % 2 == 0 or self.rules.is_vehicle(thing)) {
+                track.untold = false
+                remember_near(track, tick, track.near)
+            }
+
             if not (near or own or hands or settled or track.steady and tick % 2 == 0) {
                 continue
             }
 
             -- One row for everybody but its own player.
-            let row = RivetRow(id: thing.id, near: track.steady or settled or near)
+            track.goes_on = not track.steady and self.newest != nil and track.streak >= 3
+            let row = RivetRow(id: thing.id, near: track.steady or settled or near, goes_on: track.goes_on)
 
             if moves and row.near and (not track.steady or tick % 2 == 0) {
-                track.goes_on = not track.steady and self.newest != nil and track.streak >= 3
                 self.say_moves(row, thing, track.steady or track.goes_on)
             }
+
+            let bytes = if track.steady and tick % 2 == 0 { weight(track.near) + weight(row) } else { 0 }
 
             for viewer in self.told[thing.id] ?? [] {
                 let theirs = thing.player == viewer.player
@@ -1311,6 +1383,9 @@ pub struct Host[N, O, K, H, E] {
 
                         if theirs {
                             viewer.steady_own.push(track.own!)
+                            viewer.steady_bytes.push(bytes + weight(track.own))
+                        } else {
+                            viewer.steady_bytes.push(bytes)
                         }
                     }
                 } else if settled or near or theirs and (own or hands) {
@@ -1342,8 +1417,19 @@ pub struct Host[N, O, K, H, E] {
 
     -- Where it is for a player's reach: where its carrier is, so that the two come and go together.
     fn whereabouts(self, thing: Thing[N, O, K, H]) -> Vector3? {
-        let under = self.rules.carrier(thing)
-        if under == 0 { thing.track.last } else { self.whereabouts(self.at.by_id[under] ?? return nil) }
+        var on_it = thing
+
+        for _ in 0..DEEP {
+            let under = self.rules.carrier(on_it)
+
+            if under == 0 {
+                return on_it.track.last
+            }
+
+            on_it = self.at.by_id[under] ?? return nil
+        }
+
+        nil
     }
 
     -- Which things a player is near enough to be told of. A few players look round at each step.
@@ -1448,20 +1534,48 @@ pub struct Host[N, O, K, H, E] {
         }
 
         if viewer.steady_rows.len() > 0 {
-            let packet = Packet(tick: tick, count: viewer.count, margin: viewer.margin, rows: viewer.steady_rows)
-
-            if let newest = self.newest {
-                newest(viewer.player, packet, viewer.steady_near, viewer.steady_own)
-            }
-
+            self.send_newest(viewer, tick)
             viewer.margin = UNHEARD
             viewer.steady_rows = []
             viewer.steady_near = []
             viewer.steady_own = []
+            viewer.steady_bytes = []
         } else if not news {
             self.beat(viewer.player, self.rules.name, tick, viewer.count, viewer.margin)
             viewer.margin = UNHEARD
         }
+    }
+
+    -- What moves, in as many messages as it takes: an unreliable one holds less than a thousand bytes,
+    -- and one that is longer goes the way on which a lost message holds up those after it.
+    fn send_newest(self, viewer: RivetViewer[N, O, E], tick: int) {
+        let newest = self.newest ?? return
+        var packet = Packet(tick: tick, count: viewer.count, margin: viewer.margin)
+        var near: [N] = []
+        var own: [O] = []
+        var bytes = 0
+        var owns = 0
+
+        for (i, row) in viewer.steady_rows.enumerate() {
+            if packet.rows.len() > 0 and bytes + viewer.steady_bytes[i] > MOST_BYTES {
+                newest(viewer.player, packet, near, own)
+                packet = Packet(tick: tick, count: viewer.count, margin: UNHEARD)
+                near = []
+                own = []
+                bytes = 0
+            }
+
+            packet.rows.push(row)
+            near.push(viewer.steady_near[i])
+            bytes += viewer.steady_bytes[i]
+
+            if row.own {
+                owns += 1
+                own.push(viewer.steady_own[owns])
+            }
+        }
+
+        newest(viewer.player, packet, near, own)
     }
 
     -- Runs it on Roblox: a step 60 times a second, for every player who can play.
@@ -1496,7 +1610,13 @@ pub struct Host[N, O, K, H, E] {
 }
 
 fn row_of[N, O, K, H](thing: Thing[N, O, K, H], theirs: bool, near: bool, own: bool) -> RivetRow {
-    RivetRow(id: thing.id, near: near, own: own, held: if theirs { thing.track.held } else { [] })
+    RivetRow(
+        id: thing.id,
+        near: near,
+        own: own,
+        held: if theirs { thing.track.held } else { [] },
+        goes_on: thing.track.goes_on,
+    )
 }
 
 -- Whether it is within `reach` of one of these places, which it is where there are none.
@@ -1675,7 +1795,7 @@ pub struct Screen[N, O, K, H, E] {
     vehicles: bool = false
     known: [int: Thing[N, O, K, H]] = [:]
     ahead: [RivetAhead[N, O, K, H, E]] = []
-    heard_newest: int = 0
+    heard_newest: int = -1000
     count: int = 0
     samples: [int: RivetSample] = [:]
     last: RivetSample? = nil
@@ -1743,7 +1863,7 @@ pub struct Screen[N, O, K, H, E] {
             let thing = self.known[id] ?? continue
             self.known.remove(id)
 
-            if thing.player == self.me or thing.track.runs_on {
+            if thing.player == self.me or self.is_present(thing) {
                 self.lose(id)
             } else {
                 self.ahead.push(RivetAhead(tick: packet.tick, gone: id))
@@ -1751,6 +1871,13 @@ pub struct Screen[N, O, K, H, E] {
         }
 
         self.know(packet.tick, packet.count, packet.margin)
+    }
+
+    -- Whether it is drawn at the server's present: a vehicle, or what one carries.
+    fn is_present(self, thing: Thing[N, O, K, H]) -> bool {
+        let ways = thing.track.ways
+        let under = if ways.len() == 0 { 0 } else { ways[ways.len()].under }
+        thing.track.runs_on or self.known[under]?.track?.runs_on == true or under > 0 and self.known[under] == nil
     }
 
     fn lose(self, id: int) {
@@ -1848,7 +1975,7 @@ pub struct Screen[N, O, K, H, E] {
                 if made.player == self.me {
                     self.must = true
                     self.meet(made)
-                } else if self.rules.is_vehicle(made) {
+                } else if self.rules.is_vehicle(made) or self.rules.carrier(made) != 0 {
                     made.track.showing = near[nears]
                     self.meet(made)
                 } else {
@@ -1866,7 +1993,7 @@ pub struct Screen[N, O, K, H, E] {
             }
 
             track.tick = packet.tick
-            track.newest = not makes
+            track.newest = not makes or row.goes_on
 
             if row.near {
                 track.near = near[nears]
@@ -1889,8 +2016,18 @@ pub struct Screen[N, O, K, H, E] {
 
     -- What a message says of another's place, which its `near` holds, goes on the way it is drawn along.
     fn follow(self, thing: Thing[N, O, K, H], tick: int, row: RivetRow) {
-        let moves = row.moves ?? return
         let track = thing.track
+
+        -- Roblox moves it now.
+        if row.moves == nil and track.moves {
+            track.moves = false
+            track.runs_on = false
+            track.shows = -1
+            track.ways = []
+            self.runs.remove(thing.id)
+        }
+
+        let moves = row.moves ?? return
         let shows = thing.near
         thing.near = track.near
         track.more = moves.more
@@ -1901,15 +2038,19 @@ pub struct Screen[N, O, K, H, E] {
             let run = self.run_of(thing)
             run.word = row.hands
             run.put = run.put or moves.put > 0
-        } else if let place = self.rules.place_of(thing) {
-            let under = self.rules.carrier(thing)
+        } else {
+            -- With no place it is on a way that has none.
+            let place = self.rules.place_of(thing)
+            let under = if place == nil { NOWHERE } else { self.rules.carrier(thing) }
             let ways = track.ways
 
             if ways.len() == 0 or ways[ways.len()].under != under {
                 ways.push(RivetWay(under: under, from: tick, path: RivetPath(guess: GUESS + self.rules.nearer)))
             }
 
-            ways[ways.len()].path.hear(tick, place, moves)
+            if let place = place {
+                ways[ways.len()].path.hear(tick, place, moves)
+            }
         }
 
         thing.near = shows
@@ -2117,7 +2258,16 @@ pub struct Screen[N, O, K, H, E] {
     fn follow_present(self, dt: number) {
         let heard = self.moment.time - self.moment.usual
         let goal = if let early = self.early { (heard + self.at.tick + self.left - early) / 2 } else { heard }
+        let expected = self.now.at + dt * RATE
         self.now.follow(math.max(goal, self.shown), dt * RATE)
+
+        -- The clock jumped, and nobody moved.
+        if math.abs(self.now.at - expected) > PUT {
+            for (_, run) in self.runs {
+                run.news = true
+            }
+        }
+
         self.present = math.max(self.now.at, self.shown)
         self.present_clock.tick = math.floor(self.present)
         self.present_clock.part = self.present - self.present_clock.tick
@@ -2168,7 +2318,15 @@ pub struct Screen[N, O, K, H, E] {
     ) {
         let track = thing.track
         let screen = track.screen
-        let base = if under == 0 { nil } else { self.draw(self.at.by_id[under] ?? return, dt) ?? return }
+        let carrier = self.at.by_id[under]
+        let base = if let carrier = carrier { self.draw(carrier, dt) } else { nil }
+
+        -- It has no place without what carries it.
+        if under != 0 and base == nil {
+            track.drawn = nil
+            return
+        }
+
         let moved = screen.at != nil and screen.space != under
         let at = screen.go(here, next, part, pace, news and not moved, dt)
 
@@ -2192,8 +2350,11 @@ pub struct Screen[N, O, K, H, E] {
         }
 
         if ways.len() > 0 {
-            let at = ways[1].path.draw(self.shown, self.view, dt) ?? return
-            self.put(thing, ways[1].under, at, at, 0, 1, false, dt)
+            if let at = ways[1].path.draw(self.shown, self.view, dt) {
+                self.put(thing, ways[1].under, at, at, 0, 1, false, dt)
+            } else {
+                thing.track.drawn = nil
+            }
         }
     }
 
@@ -2220,9 +2381,21 @@ pub struct Screen[N, O, K, H, E] {
         thing.track.drawn = if run.places[1] == nil { nil } else { thing.track.drawn }
         let here = run.places[1] ?? return
 
-        let next = run.places[2] ?? here
-        let news = run.news
+        var next = run.places[2] ?? here
+
+        -- The step to come gets in, gets out, or puts it elsewhere: there is no way between.
+        if self.rules.carrier(run.ghost) != self.rules.carrier(thing) or puts(thing.track.places[tick % BACK], here, next) {
+            next = here
+        }
+
+        let news = run.news and not run.put
+
+        if run.put {
+            thing.track.screen.ease.cut()
+        }
+
         run.news = false
+        run.put = false
         thing.track.screen.ease.time = FADE
         self.put(thing, self.rules.carrier(thing), here, next, self.left, 1, news, dt)
     }
@@ -2515,42 +2688,57 @@ pub struct Screen[N, O, K, H, E] {
         self.at.view = sample?.view ?? self.shown
         self.at.present = sample?.present ?? self.present
 
+        -- An error in one thing's step ends that `spawn`, and the others and the screen go on.
         for thing in self.own_things() {
-            self.at.me = thing
-
-            if again and self.moving {
-                stand(thing.track, tick, self.place_now(thing))
-            }
-
-            wear(thing.hands, thing.presses, self.layout, sample, tick)
-
-            if self.rules.careful and not again {
-                self.run_twice(thing)
-            } else {
-                self.rules.step(thing, self.at)
-            }
-
-            wind(thing.near, self.mine, tick)
-            wind(thing.own_part, self.mine, tick)
-
-            thing.track.memories[tick] = RivetMemory(
-                near: copy_of(thing.near),
-                own: copy_if(thing.own_part),
-                held: held_of(thing.presses),
-            )
-
-            thing.track.memories.remove(tick - REMEMBERED)
-
-            -- Not where it was to be: the hands changed.
-            if let run = self.runs[thing.id] {
-                if run.till == tick {
-                    run.till = -1
-                    run.news = run.news or self.rules.place_of(thing) != run.places[2]
-                }
-            }
+            spawn { self.step_own(thing, tick, sample, again) }
         }
 
         self.at.me = nil
+    }
+
+    fn step_own(self, thing: Thing[N, O, K, H], tick: int, sample: RivetSample?, again: bool) {
+        self.at.me = thing
+        let stood = self.rules.place_of(thing)
+        let carrier = self.rules.carrier(thing)
+
+        if again and self.moving {
+            stand(thing.track, tick, self.place_now(thing))
+        }
+
+        wear(thing.hands, thing.presses, self.layout, sample, tick)
+
+        if self.rules.careful and not again {
+            self.run_twice(thing)
+        } else {
+            self.rules.step(thing, self.at)
+        }
+
+        wind(thing.near, self.mine, tick)
+        wind(thing.own_part, self.mine, tick)
+
+        thing.track.memories[tick] = RivetMemory(
+            near: copy_of(thing.near),
+            own: copy_if(thing.own_part),
+            held: held_of(thing.presses),
+        )
+
+        thing.track.memories.remove(tick - REMEMBERED)
+
+        -- Not where it was to be: the hands changed.
+        if let run = self.runs[thing.id] {
+            if run.till == tick {
+                run.till = -1
+                let place = self.rules.place_of(thing)
+                run.news = run.news or place != run.places[2]
+            }
+
+            -- Its own step put it elsewhere.
+            if not again and carrier == self.rules.carrier(thing) {
+                let from = stood ?? return
+                let to = self.rules.place_of(thing) ?? return
+                run.put = run.put or puts(thing.track.places[(tick - 1) % BACK], from, to)
+            }
+        }
     }
 
     -- A step may run again from the same start, and must do the same then. One that keeps something
