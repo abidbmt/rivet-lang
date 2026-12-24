@@ -324,10 +324,10 @@ test("a walk is the same on the server and on the player's screen") {
 
 -- Where the server has a soldier after each step, for a player whose screen draws so many frames a second.
 fn path(player: Player, frames: int) -> [Vector3] {
-    let server = host(rules(field), |_, _, _, _, _| {}, |_, _, _, _| {})
+    let server = host(rules(field), |_, _| {}, |_, _| {})
     let screen = screen_of(rules(field), player, |_| {})
-    server.show = |_, packet, near, own, heard| screen.hear(packet, near, own, heard)
-    server.newest = |_, packet, near, own| screen.hear_newest(packet, near, own)
+    server.show = |_, packet| screen.hear(packet)
+    server.newest = |_, packet| screen.hear_newest(packet)
     server.beat = |_, _, tick, count, margin| screen.beat(tick, count, margin)
     screen.send = |text| server.hear(player, text)
     server.join(player)

@@ -1,0 +1,119 @@
+use crowd.{STEP}
+
+use units.{Unit, Kind}
+use map.{FIELD, base_of}
+use battle.{clear_battle, muster, step_battle}
+use orders.{give}
+
+-- What a client is told of units. It moves every unit on by itself, straight ahead at the pace it was last
+-- told, and the server does the same sum: it speaks only of those who are no longer where the clients
+-- think. So a crowd that marches costs little, and one that jostles costs more.
+
+let SLACK = 0.5             -- studs that a unit may be from where the clients think
+let SPOTS = 8               -- places to a stud
+let FARTHEST = 4095         -- the last place of the map
+let TURNS = 64              -- ways to walk
+
+-- Where a unit was in a step, and how it walks on from there.
+pub struct Move {
+    id: int
+    x: int
+    z: int
+    turn: int
+    pace: int
+
+    fn at(self) -> Vector3 {
+        Vector3(self.x / SPOTS, 0, self.z / SPOTS)
+    }
+
+    fn speed(self) -> Vector3 {
+        let angle = self.turn * math.pi * 2 / TURNS
+        Vector3(math.cos(angle), 0, math.sin(angle)) * self.pace
+    }
+}
+
+-- One that a side sees for the first time, or sees again.
+pub struct Fresh {
+    move: Move
+    kind: Kind
+    side: int
+    health: int
+}
+
+-- A shot, by the ids of who fires and whom it hits.
+pub struct Flash {
+    from: int
+    at: int
+}
+
+fn move_of(unit: Unit, at: Vector3, speed: Vector3) -> Move {
+    Move(
+        id: math.clamp(unit.id, 0, 4095),
+        x: math.clamp(math.round(at.X * SPOTS), 0, FARTHEST),
+        z: math.clamp(math.round(at.Z * SPOTS), 0, FARTHEST),
+        turn: math.round(math.atan2(speed.Z, speed.X) * TURNS / (math.pi * 2)) % TURNS,
+        pace: math.clamp(math.round(speed.Magnitude), 0, 31),
+    )
+}
+
+-- Where the clients think that a unit is.
+fn thought(unit: Unit, tick: int) -> Vector3 {
+    unit.told_at + unit.told_speed * ((tick - unit.told) * STEP)
+}
+
+pub struct Astray {
+    unit: Unit
+    move: Move
+}
+
+-- Finds who isn't where the clients think, and settles what they are told of them.
+pub fn compare(tick: int) -> [Astray] {
+    let astray: [Astray] = []
+
+    for unit in Unit {
+        let walks = unit.told_speed.Magnitude > 0
+
+        if unit.told >= 0 and not (walks or unit.going) {
+            continue
+        }
+
+        let off = (unit.at - thought(unit, tick)).Magnitude
+
+        if off > SLACK or unit.told < 0 or walks and not unit.going {
+            let move = move_of(unit, unit.at, if unit.going { unit.speed } else { Vector3(0, 0, 0) })
+            unit.told_at = move.at()
+            unit.told_speed = move.speed()
+            unit.told = tick
+            astray.push(Astray(unit: unit, move: move))
+        }
+    }
+
+    astray
+}
+
+pub fn fresh_of(unit: Unit, tick: int) -> Fresh {
+    Fresh(
+        move: move_of(unit, thought(unit, tick), unit.told_speed),
+        kind: unit.kind,
+        side: math.clamp(unit.side, 1, 2),
+        health: math.clamp(math.ceil(unit.health * 100 / unit.kind.health()), 0, 100),
+    )
+}
+
+test("a client that only moves units on is never far from the truth") {
+    clear_battle()
+    let men = muster(1, .Rifleman, 100, base_of(1))
+    give(FIELD, men, .Walk(base_of(2)))
+    var told = 0
+
+    for step in 1..300 {
+        step_battle()
+        told += compare(step).len()
+
+        for unit in men {
+            expect((thought(unit, step) - unit.at).Magnitude < SLACK + 0.2)
+        }
+    }
+
+    print("{told / 300} of 100 are told of in a step")
+}

@@ -15296,13 +15296,37 @@ impl<'a> Checker<'a> {
                 }
             };
             let want = params[i];
-            let known = self.p.types.subst(want, &found);
-            let hint = if self.p.types.has_param(known) && !closure(self, a) {
-                None
-            } else {
-                Some(known)
+            // A function value may teach the type it gives back: the call's
+            // own place says it first, and else the function's body.
+            let inner = self.p.types.strip_optional(want);
+            let teaches = match (&self.tree.expr(a).kind, self.p.types.get(inner)) {
+                (ExprKind::Closure { ret: None, .. }, Ty::Fn(_, r)) => Some(*r),
+                _ => None,
             };
-            let v = self.expr(a, hint);
+            let untold = |this: &Self, r: TypeId, found: &HashMap<TypeId, TypeId>| {
+                let is = |t| generics.contains(&t) && !found.contains_key(&t);
+                this.p.types.has_param_of(r, &is)
+            };
+            let mut open = false;
+            if let Some(r) = teaches
+                && untold(self, r, &found)
+            {
+                self.learn_from_use(ret, hint, &mut found);
+                open = untold(self, r, &found);
+            }
+            let known = self.p.types.subst(want, &found);
+            let inner = self.p.types.strip_optional(known);
+            let v = if open
+                && let ExprKind::Closure { params, body, .. } = &self.tree.expr(a).kind
+                && let Ty::Fn(takes, _) = self.p.types.get(inner).clone()
+            {
+                let at = self.tree.expr(a).span;
+                self.closure_with(params, None, body, Some(takes), None, at)
+            } else if self.p.types.has_param(known) && !closure(self, a) {
+                self.expr(a, None)
+            } else {
+                self.expr(a, Some(known))
+            };
             let have = self.p.expr(v).ty;
             if let Err((t, before, now)) = self.p.types.learn(want, have, &mut found) {
                 let s = self.p.expr(v).span;
@@ -19019,7 +19043,16 @@ impl<'a> Checker<'a> {
     }
 
     fn pure(&self, v: TExprId) -> bool {
-        self.pure_here(v) && self.p.children(v).into_iter().all(|c| self.pure(c))
+        match &self.p.expr(v).kind {
+            // A function is made without running it. What it uses is checked
+            // on each side that reads the name (`sides`).
+            TExprKind::Closure { .. } => true,
+            TExprKind::Fn(f) => {
+                let f = &self.p.fns[*f as usize];
+                f.side == Side::Both && f.remote == Remote::No
+            }
+            _ => self.pure_here(v) && self.p.children(v).into_iter().all(|c| self.pure(c)),
+        }
     }
 
     /// Whether `v` itself, not what it reads, gives the same on each side.
