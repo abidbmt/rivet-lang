@@ -88,12 +88,14 @@ fn corpus() -> Vec<Program> {
     all.extend(files("tests/cases", false));
     for e in std::fs::read_dir(repo().join("examples")).unwrap() {
         let dir = e.unwrap().path();
+        if !dir.is_dir() {
+            continue;
+        }
         all.extend(files(
             dir.strip_prefix(repo()).unwrap().to_str().unwrap(),
             true,
         ));
     }
-    all.extend(files("syntax-map/b-braces", true));
     all.extend(files("syntax-map/real", true));
     all.extend(language_md());
     all

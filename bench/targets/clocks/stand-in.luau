@@ -1,1 +1,1 @@
---!use research/bench/stand-in.luau
+--!use bench/targets/instances.luau

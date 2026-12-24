@@ -106,7 +106,7 @@ cargo run -- dev ../examples/beacons                     # build and test on eve
 cargo run -- place ../examples/hello                      # build/place.rbxl and rivet.rbxm
 cargo run -- fmt ../examples/lanterns                    # put files in the layout; --check only says
 cargo run -- check ../examples/lanterns                  # its errors, or else its warnings; fails on either, for CI
-cargo run -- tree ../syntax-map/b-braces/coin-field.rivet # the syntax tree
+cargo run -- tree ../examples/coin-field/main.rivet # the syntax tree
 cargo run -- tokens ../examples/hello/main.rivet          # tokens, as the grammar names them
 cargo run -- lsp                                          # the language server, for an editor (editors/vscode)
 cargo run -- add ../examples/hedge daemon6109/astar-pathfinding as astar   # a package; `remove` takes it out

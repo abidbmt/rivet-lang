@@ -33,4 +33,4 @@ Lines are lines of code, without blanks and comments, without each port's `main.
 
 ## The old ports
 
-`carried/ports/` holds the ports as the old repository had them, written in the old Rivet. A port moves here when it is written in this Rivet; its old harness, benches and old Rivet are dropped, and its old README's lessons are read again against this compiler.
+`carried/ports/` in [the repository as it was before the overhaul](https://github.com/abidbmt/rivet-lang/tree/afc07e2e24/carried/ports) holds the ports as the old repository had them, written in the old Rivet. A port moves here when it is written in this Rivet; its old harness, benches and old Rivet are dropped, and its old README's lessons are read again against this compiler.

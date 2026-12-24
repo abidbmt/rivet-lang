@@ -1,3 +1,0 @@
-import { HttpService } from "@rbxts/services";
-
-export const answer = HttpService.RequestAsync({ Url: "https://bank.example/coins", Method: "GET", Body: "{}" });

@@ -57,7 +57,7 @@ client {
 
 ## How fast
 
-The 50,000-enemy step, `bench/wave-step`, and 50,000 motes coming and going, `bench/mote-step`, are measured against careful hand-written Luau doing the same work; [bench/targets](../../bench/targets/README.md) has the targets and the results.
+The 50,000-enemy step, `bench/wave-step`, and 50,000 motes coming and going, are measured against careful hand-written Luau doing the same work; [bench/targets](../../bench/targets/README.md) has the targets and the results.
 
 ## Where it is in the reference
 

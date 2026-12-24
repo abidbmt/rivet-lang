@@ -13,7 +13,7 @@ the same work. The target is code by hand; in every job it is faster than every 
 |---|---|---|---|---|
 | Entities | [swarm](swarm/): 50,000 mobs move, burn, die and respawn, 60 steps | 1.63 ms a step (0.354 native) | jecs 2.08 (ecr 0.563 native) | 14.2 (11.8 native) |
 | Networking | [snapshot](snapshot/): 100 entities to a client 200 times; 2,000 casts back, checked | 20.8 µs a snapshot (4.60 native), 1,612 bytes | Satset 45.2 (24.7 native), 1,620 bytes | 7.99 (2.90 native), 7,011 bytes |
-| Screens | [screens](screens/): a shop of 50 rows built and taken down, one label, one price ([research/screens.md](../../research/screens.md)) | 683 µs a shop, 0.318 a label, 0.357 a price (628, 0.267, 0.291 native) | builders level on the shop; Vide 3.3 µs a label, katalyst 5.5 a price, on Roblox | 718, 0.338, 0.485 (669, 0.300, 0.454 native) |
+| Screens | [screens](screens/): a shop of 50 rows built and taken down, one label, one price ([research/screens.md](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/research/screens.md)) | 683 µs a shop, 0.318 a label, 0.357 a price (628, 0.267, 0.291 native) | builders level on the shop; Vide 3.3 µs a label, katalyst 5.5 a price, on Roblox | 718, 0.338, 0.485 (669, 0.300, 0.454 native) |
 | Number crunching | [towers](towers/): 200 towers find the nearest of 50,000 moving mobs | 8.45 ms a step (3.98 native) | HashGrid 20.1 (10.7 native) | 9.15 (5.80 native) |
 | Events | [events](events/): a game's own event fired to three handlers 100,000 times; a fourth connected, fired once and ended 10,000 times ([off.out](events/off.out), game 21) | 0.165 µs a fire, 0.421 a churn (0.104, 0.327 native) | LuauSignal 0.347, 0.578 (0.319, 0.562 native) | 0.189, 0.638 (0.135, 0.443 native: Rivet writes no `@native` here). A `Lifetime` is one table, its first two ties in its own fields, and a handler joins its event's list in place ([decision](../../decisions/2026-12-15-0740-a-lifetime-holds-its-first-two-ties-in-its-own-fields.md)); was 0.879 a churn. On Roblox (research/bench/events.sh, 10 tasks): a watch 0.75 µs, LuauSignal 0.69, by hand 0.43 (was 2.89) |
 | Clocks | [clocks](clocks/): a countdown and 20 climbers' stopwatches on a screen, to tenths, 3,000 frames ([off.out](clocks/off.out), game 22) | 14.0 µs a frame (13.1 native) | none: research/census.tsv files no project in the collection under pain 61 | 13.9 (13.2 native), 0.986x and 0.993x the target run by run: each line's clock properties are one loop a frame ([decision](../../decisions/2026-12-15-0540-clock-properties-are-rows-worked-out-in-one-loop.md)), a row's fields that never change are columns of their own, and `clock` floors once ([decision](../../decisions/2026-12-15-0741-a-clock-row-keeps-the-fields-it-reads-as-columns.md)) |
@@ -114,7 +114,7 @@ lines instead of read from the shop's children, and a changed field set by the r
 
 ```sh
 eval "$(sh tools/build-luau.sh)"                 # Luau 0.750
-sh research/pains/clone.sh /tmp/rc/repos         # the collection (once)
+sh bench/targets/clone.sh /tmp/rc/repos         # the collection (once)
 sh bench/targets/fetch-npm.sh                    # the npm packages forms mount, checked by sha256
 (cd compiler && cargo build --release)           # Rivet's form is compiled at -O1
 python3 bench/targets/run.py swarm               # off Roblox, nine runs each, in turns

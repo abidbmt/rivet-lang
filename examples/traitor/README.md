@@ -13,7 +13,7 @@ License 2.0 ([LICENSE.md](LICENSE.md)), RoundRule under MIT
 ([CREDITS.md](CREDITS.md)). Every Luau file here is the original's, unchanged.
 
 What its kind's makers struggled with came first:
-[research/large-games/traitor.md](../../research/large-games/traitor.md), pains 68 to 70.
+[research/large-games/traitor.md](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/research/large-games/traitor.md), pains 68 to 70.
 
 ## Where the port is
 

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Writes server.luau and client.luau from snapshot.zap with Zap's own command, built from the clone
 # at the census's commit (0.6.29).
-#   sh bench/targets/snapshot/zap/generate.sh      (after research/pains/clone.sh)
+#   sh bench/targets/snapshot/zap/generate.sh      (after bench/targets/clone.sh)
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPOS=${REPOS:-/tmp/rc/repos}

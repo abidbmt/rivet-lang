@@ -1,7 +1,7 @@
 # Large game: Tailwind
 
 The vehicle simulation of plan.md's step 22, flight first. Its study and feature list, written before
-any Rivet, are [research/large-games/vehicle-simulation.md](../../research/large-games/vehicle-simulation.md).
+any Rivet, are [research/large-games/vehicle-simulation.md](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/research/large-games/vehicle-simulation.md).
 
 Three islands in a warm sea, each with an airport: Gull Bay (GUL, 2,400 m of runway), Pine Ridge
 (PNR, 1,900 m, up a hill) and Coral Key (CRK, 1,400 m). Open the menu (M), pick an aircraft and
