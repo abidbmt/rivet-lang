@@ -5,23 +5,19 @@ use keys.{Keys}
 use map.{struck}
 use numbers.{METRE}
 use person.{played, plays}
+use rivet.camera.{View, Views}
 use rivet.effect.{shaken}
 use rivet.gaze.{Gaze}
 
 -- The camera behind the player's shoulder, and what their hands ask for.
 
-let FAR = 3.4 * METRE
-let OVER = 1.9 * METRE
-let ASIDE = 0.75 * METRE
-let WALL_OFF = 0.25 * METRE       -- the camera stays so far from stone
-
 client let gaze = Gaze(mouse: 0.25, stick: 170, high: 0.7, view: 72, pitch: -0.2)
 
 client var mine = 0
 
-pub client fn draw_view(dt: number) {
-    let man = screen.own() ?? return
-    let camera = workspace.CurrentCamera ?? return
+client fn shoulder(dt: number) -> View? {
+    let man = screen.own() ?? return nil
+    let at = screen.place(man) ?? return nil
 
     if man.id != mine {
         mine = man.id
@@ -33,18 +29,15 @@ pub client fn draw_view(dt: number) {
         gaze.yaw += turn_from(gaze.yaw, screen.hands.fight.yaw) * math.min(dt * 5, 1)
     }
 
-    let way = gaze.frame()
     let fallen = if not man.near.fight.up() { eased(man.near.fight.since.age() / 0.6) } else { 0 }
-    let over = (screen.place(man) ?? return).Position + Vector3(0, OVER * (1 - 0.6 * fallen), 0)
+    let over = Vector3(0, 1.9 - 1.1 * fallen, 0) * METRE
+    View(from: at.Position + over, way: gaze.frame(), aside: 0.75 * METRE, back: 3.4 * METRE, wide: 72, of: man.id)
+}
 
-    -- First beside the head, as far as the wall there lets it, and from there back.
-    let aside = way.RightVector * (ASIDE + WALL_OFF)
-    let head = over + aside * math.clamp(struck(over, over + aside) - WALL_OFF / aside.Magnitude, 0, 1 - WALL_OFF / aside.Magnitude)
-    let back = way.LookVector * -(FAR + WALL_OFF)
-    let free = math.clamp(struck(head, head + back) - WALL_OFF / back.Magnitude, 0, 1 - WALL_OFF / back.Magnitude)
-    camera.CameraType = .Scriptable
-    camera.FieldOfView = 72
-    camera.CFrame = (way + head + back * free) * shaken()
+client let views = Views(rules: [("shoulder", shoulder)], free: struck, clears: "Pillar")
+
+pub client fn draw_view(dt: number) {
+    views.draw(dt, shake: shaken())
 }
 
 client {

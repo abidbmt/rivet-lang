@@ -1,0 +1,720 @@
+use rivet.spring.{Follower, Spring, settled}
+
+-- One camera that several rules can ask. A game ranks its rules in one list, `Views(rules: [("dead", dead), ("foot",
+-- foot)])`. Each says in a few lines the `View` it wants now, or `nil`. In every frame the first that wants one has the
+-- picture. From one to the next it glides by itself, and it never stands in a wall.
+--
+-- What the player's hand turns is shown in the same frame, also on the way. Only what they don't steer is eased.
+
+pub struct View {
+    -- The eye; or the head that the camera stays behind, which is never in a wall.
+    from: Vector3
+
+    -- Where the hand looks, as `gaze.frame()` says it.
+    way: CFrame
+
+    -- What turns the picture besides the hand: the car somebody sits in. With `lags` the picture comes after it, by so
+    -- much of the way a second.
+    rides: CFrame = CFrame.identity
+    lags: number = 0
+
+    -- How far the camera stands to the right of `from` and behind it, in studs, where no wall is in the way.
+    aside: number = 0
+    back: number = 0
+
+    -- Degrees from the top of the picture to the bottom.
+    wide: number = 70
+
+    -- About how many seconds the picture takes to come here from another rule. 0 cuts.
+    comes: number = 0.35
+
+    -- Whose view it is. Another one is another view, though the rule is the same.
+    of: int = 0
+
+    -- Walls don't matter to it, as from high above.
+    through: bool = false
+}
+
+let OFF = 0.9            -- studs the camera keeps from a wall
+let HIDES = 40           -- studs: farther away than this the picture goes dark for a blink, and doesn't fly
+let DARKENS = 0.08
+let CLEARS = 0.28
+
+-- The looks to both sides that see a wall before it is in the way, in degrees. The farther to the side a wall is, the
+-- less it pulls, down to nothing at `LAST`: so what comes nearer pulls little by little, and is done at `FULL`.
+let SIDES = [-45, -30, -20, -12, -6, 0, 6, 12, 20, 30, 45]
+let MIDDLE = 6
+let STEEP = [-20, -8, 8, 20]
+let FULL = 6
+let LAST = 40
+
+-- And the look back from where the head will be, in so many seconds.
+let SOON = [0.1, 0.2, 0.3]
+
+let QUICK = 18
+
+type Free = fn(Vector3, Vector3) -> number
+
+-- How far out the camera is, held in by walls.
+struct Arm {
+    -- The looks to the sides are so many times as wide.
+    spread: number = 1
+    out: Spring? = nil
+
+    -- Where it was from and which way it went the frame before.
+    from: Vector3 = Vector3.zero
+    way: Vector3 = Vector3.zero
+    held: bool = false
+
+    -- How far the camera can go from `from` along `way`, at most `far`. The looks to the sides turn about `up`.
+    fn reach(self, free: Free, from: Vector3, way: Vector3, up: Vector3, far: number, dt: number) -> number {
+        let now = self.out?.at.X ?? far
+        let most = far + OFF
+        let across = way.Cross(up)
+        let side_at = |i: int| CFrame.fromAxisAngle(up, math.rad(SIDES[i] * self.spread)) * way * most
+        let hits = SIDES.map(|_| most)
+
+        for i in 1..SIDES.len() {
+            hits[i] = free(from, from + side_at(i)) * most
+        }
+
+        -- Where what stands in the way ends, as seen from its far side.
+        let ends = |from: Vector3, out: Vector3| {
+            let behind = 1 - free(from + out, from)
+            if behind > 0 { behind * most } else { math.huge }
+        }
+
+        -- A post is no wall: with room on both sides of it, and the camera behind it already, it only passes by.
+        let past = |from: Vector3, out: Vector3| ends(from, out) < math.min(now + OFF / 2, far - OFF)
+
+        var post = false
+        var i = 2
+
+        while i < hits.len() {
+            var last = i
+
+            while last <= hits.len() and hits[last] < most {
+                last += 1
+            }
+
+            if last > i and last <= hits.len() and hits[i - 1] == most {
+                var passes = true
+
+                for k in i..last - 1 {
+                    passes = passes and past(from, side_at(k))
+                }
+
+                if passes {
+                    for k in i..last - 1 {
+                        hits[k] = most
+                    }
+
+                    post = post or i <= MIDDLE and last > MIDDLE
+                }
+            }
+
+            i = last + 1
+        }
+
+        -- Never farther than the wall straight behind, and drawn in before that by what comes from the sides.
+        let wall = if hits[MIDDLE] < most { math.max(hits[MIDDLE] - OFF, 0) } else { far }
+        var room = wall
+
+        let pull = |hit: number, side: number| {
+            let slack = if hit < most { far * math.max(math.abs(side) - FULL, 0) / (LAST - FULL) } else { far }
+            room = math.min(room, hit - OFF + slack)
+        }
+
+        for (i, side) in SIDES.enumerate() {
+            pull(hits[i], side)
+        }
+
+        for side in STEEP {
+            let out = CFrame.fromAxisAngle(across, math.rad(side * self.spread)) * way * most
+            let hit = free(from, from + out) * most
+
+            if not post or not past(from, out) {
+                pull(hit, side)
+            }
+        }
+
+        if self.out != nil and dt > 0 and not post {
+            for soon in SOON {
+                let there = from + (from - self.from) * (soon / dt)
+                let out = (way + (way - self.way) * (soon / dt)).Unit * most
+
+                if free(from, there) >= 1 {
+                    let hit = free(there, there + out) * most
+
+                    if hit < most and not past(there, out) {
+                        pull(hit, 0)
+                    }
+                }
+            }
+        }
+
+        self.from = from
+        self.way = way
+        room = math.clamp(room, 0, far)
+        self.held = room < far - 0.05
+        let next = settled(self.out ?? Spring(at: Vector3(room, 0, 0)), if room < now { QUICK } else { 8 }, 1, Vector3(room, 0, 0), dt)
+
+        -- On its way in from behind something thin it hops over that, and is never in it.
+        if next.at.X > wall and next.at.X < ends(from, way * most) {
+            next.at = Vector3(wall, 0, 0)
+            next.speed = Vector3.zero
+        }
+
+        -- And keeps behind a post that comes toward it.
+        if post and next.at.X < ends(from, way * most) + OFF {
+            next.at = Vector3(ends(from, way * most) + OFF, 0, 0)
+        }
+
+        self.out = next
+        math.max(next.at.X, 0)
+    }
+}
+
+-- So much of a turn, from none to all of it.
+fn share_of(turn: CFrame, share: number) -> CFrame {
+    CFrame.identity.Lerp(turn, share)
+}
+
+-- How far something is turned from north, to the left, in radians.
+pub fn heading(frame: CFrame) -> number {
+    let ahead = frame.LookVector
+
+    -- Straight up or down it is where the top of the picture points.
+    let flat = if math.abs(ahead.Y) < 0.99 { ahead } else { frame.UpVector * -math.sign(ahead.Y) }
+    math.atan2(-flat.X, -flat.Z)
+}
+
+-- Only that turn of it, without how it leans: what the picture behind a car goes by.
+pub fn level(frame: CFrame) -> CFrame {
+    CFrame.Angles(0, heading(frame), 0)
+}
+
+-- How much a body should be seen through, from 0 to 1: wholly right before the camera's `eye`, and mostly between it and
+-- `of`, the player's own head. `at` is the middle of the body.
+pub fn in_the_way(at: Vector3, eye: Vector3, of: Vector3) -> number {
+    let near = math.clamp((7 - (at - eye).Magnitude) / 3.5, 0, 1)
+    let way = of - eye
+    let along = (at - eye).Dot(way.Unit)
+
+    if way.Magnitude < 1 or along < 0 or along > way.Magnitude - 2 {
+        return near
+    }
+
+    let off = (at - eye - way.Unit * along).Magnitude
+    math.max(near, math.clamp((4 - off) / 2, 0, 1) * 0.75)
+}
+
+fn narrow(wide: number) -> number {
+    math.log(math.tan(math.rad(wide / 2)))
+}
+
+let params = RaycastParams.new()
+params.IgnoreWater = true
+params.RespectCanCollide = true
+
+let posts = RaycastParams.new()
+let CLEAR = 0.8
+
+-- How much of a way is free of Roblox's parts. What one sees through is no wall.
+fn free_of_parts(from: Vector3, to: Vector3) -> number {
+    let way = to - from
+    var start = from
+
+    for _ in 1..8 {
+        let hit = workspace.Raycast(start, to - start, params) ?? return 1
+
+        if hit.Instance.Transparency < 0.25 {
+            return (hit.Position - from).Magnitude / way.Magnitude
+        }
+
+        -- Past its near face: a ray doesn't meet the part it starts in.
+        start = hit.Position + way.Unit * 0.01
+    }
+
+    1
+}
+
+pub struct Views {
+    -- First come those that matter most.
+    rules: [(string, fn(number) -> View?)]
+
+    -- How much of the way from one place to another is free, from 0 to 1, by the game's own ground. Without it Roblox's
+    -- rays say so.
+    free: (fn(Vector3, Vector3) -> number)? = nil
+
+    -- With Roblox's rays: what never stands in the way. Characters never do.
+    except: [Instance] = []
+
+    -- The tag of what turns see-through while it stands between the camera and the player: pillars, trees.
+    clears: string = ""
+
+    -- The eye that has the picture now, without any glide or shake: for all that is aimed.
+    at: CFrame = CFrame.identity
+    rule: string = ""
+
+    -- How far the camera is behind it now, in studs. Up close a game may hide the player's own body.
+    out: number = 0
+
+    -- What the frame before showed, without the shake.
+    shown: CFrame? = nil
+    wide: number = 70
+
+    -- How far off the view before was, and how much of that is left, from 1 to 0: the place, the heading, what else it was
+    -- turned, and how narrow it was.
+    left: Spring = Spring()
+    place: Vector3 = Vector3.zero
+    round: number = 0
+    turn: CFrame = CFrame.identity
+    zoom: number = 0
+    comes: number = 0
+    before: string = ""
+
+    view: View? = nil
+    side: Arm = Arm(spread: 2)
+    over: Spring? = nil
+    from: Vector3 = Vector3.zero
+    arm: Arm = Arm()
+    rises: Follower = Follower(answer: 25)
+    rides: CFrame? = nil
+    late: CFrame = CFrame.identity
+
+    -- How far each part is see-through now, and the seconds until the tag is read again.
+    cleared: [BasePart: number] = [:]
+    reads: number = 0
+
+    -- 0 is clear and 1 dark, and whether it is on its way to dark.
+    dark: number = 0
+    darkens: bool = false
+    shade: Frame? = nil
+    board: TextLabel? = nil
+    explains: bool = false
+
+    -- Once in each frame, after everything is drawn. `shake` moves only the picture.
+    fn draw(self, dt: number, shake: CFrame = CFrame.identity) {
+        let camera = workspace.CurrentCamera ?? return
+        self.move(dt)
+        let shown = self.shown ?? return
+        camera.CameraType = .Scriptable
+        camera.FieldOfView = self.wide
+        camera.CFrame = shown * shake
+        self.see_past(shown.Position, dt)
+
+        if self.dark > 0 or self.shade != nil {
+            self.show_dark()
+        }
+
+        if self.explains {
+            self.board = self.board ?? make_board()
+        }
+
+        if let board = self.board {
+            board.Visible = self.explains
+            board.Text = self.told()
+        }
+    }
+
+    -- What stands before the player's head, sides or legs turns see-through, and solid again after.
+    fn see_past(self, eye: Vector3, dt: number) {
+        if self.clears == "" {
+            return
+        }
+
+        self.reads -= dt
+
+        if self.reads <= 0 {
+            self.reads = 1
+            posts.IncludeInstances = CollectionService.GetTagged(self.clears)
+        }
+
+        let view = self.view ?? return
+        let side = self.at.RightVector * 1.3
+        let body: [Vector3] = if view.back > 0 { [Vector3.zero, side, -side, Vector3(0, -3.5, 0)] } else { [] }
+        let before: Set[BasePart] = Set([])
+
+        for part in body {
+            let way = view.from + part - eye
+            var from = eye
+
+            for _ in 1..3 {
+                let hit = workspace.Raycast(from, eye + way - from, posts) ?? break
+                before.add(hit.Instance)
+                from = hit.Position + way.Unit * 0.01
+            }
+        }
+
+        for part in before {
+            self.cleared[part] = self.cleared[part] ?? 0
+        }
+
+        for (part, clear) in self.cleared {
+            let to = if before.has(part) { CLEAR } else { 0 }
+            let next = to + (clear - to) * math.exp(-10 * dt)
+            let done = to == 0 and next < 0.01
+            part.LocalTransparencyModifier = if done { 0 } else { next }
+
+            if done {
+                self.cleared.remove(part)
+            } else {
+                self.cleared[part] = next
+            }
+        }
+    }
+
+    fn free_way(self, from: Vector3, to: Vector3) -> number {
+        if let free = self.free { free(from, to) } else { free_of_parts(from, to) }
+    }
+
+    -- What `draw` shows, without a screen.
+    fn move(self, dt: number) {
+        if self.free == nil {
+            let bodies = self.except.copy()
+
+            for player in Players.playing() {
+                if let body = player.Character {
+                    bodies.push(body)
+                }
+            }
+
+            params.ExcludeInstances = bodies
+        }
+
+        for (name, rule) in self.rules {
+            if let view = rule(dt) {
+                self.take(name, view, dt)
+                return
+            }
+        }
+    }
+
+    fn take(self, name: string, view: View, dt: number) {
+        let last = self.view
+        let other = name != self.rule or view.of != last?.of
+
+        if other {
+            self.before = self.rule
+            self.side.out = nil
+            self.over = nil
+            self.arm.out = nil
+            self.rises.at = nil
+            self.rides = nil
+        }
+
+        self.rule = name
+        self.view = view
+        self.at = self.stand(view, dt)
+
+        if other {
+            self.leave(view)
+        }
+
+        self.clear(dt)
+
+        if self.darkens {
+            return
+        }
+
+        self.glide(view, dt)
+    }
+
+    -- Where the camera of a view stands now.
+    fn stand(self, view: View, dt: number) -> CFrame {
+        let rides = self.ride(view, dt)
+        let way = rides * view.way
+        let was = self.out
+        self.out = 0
+
+        if view.aside == 0 and view.back == 0 {
+            return way + view.from
+        }
+
+        -- Behind a body, a stair is a slope.
+        let high = self.rises.frame(Vector3(0, view.from.Y, 0), dt).Y
+        let from = Vector3(view.from.X, high, view.from.Z)
+
+        if view.through {
+            self.out = view.back
+            return way + from + way.RightVector * view.aside - way.LookVector * view.back
+        }
+
+        -- First beside the head, as far as the wall there lets it, and from there back.
+        let free = |a: Vector3, b: Vector3| self.free_way(a, b)
+        let right = way.RightVector * math.sign(view.aside)
+        let aside = math.abs(view.aside)
+        let room = if aside == 0 { 0 } else { self.side.reach(free, from, right, way.UpVector, aside, dt) }
+        let beside = from + right * room
+        let head = beside + Vector3(0, self.rise(free, beside, way.LookVector * -was, aside, aside - room, dt), 0)
+        self.from = beside
+        self.out = if view.back == 0 { 0 } else { self.arm.reach(free, head, -way.LookVector, way.UpVector, view.back, dt) }
+        way + head - way.LookVector * self.out
+    }
+
+    -- Without room beside the head it looks over it, or the player's own back stands before all they look at. How far up:
+    -- as much as is missing beside it, slowly, and not where a door's beam is or soon will be.
+    fn rise(self, free: Free, from: Vector3, back: Vector3, most: number, misses: number, dt: number) -> number {
+        if misses < 0.01 and (self.over?.at.Y ?? 0) < 0.01 {
+            self.over = Spring()
+            return 0
+        }
+
+        let up = Vector3(0, most + OFF, 0)
+        let goes = if self.over == nil or dt == 0 { Vector3.zero } else { (from - self.from) / dt }
+        var clear = free(from, from + up) >= 1
+
+        for soon in SOON {
+            let there = from + goes * soon
+            clear = clear and (free(from, there) < 1 or free(there, there + up) >= 1)
+        }
+
+        -- Nor where the beam would come between it and the camera.
+        let over = from + Vector3(0, misses, 0)
+        clear = clear and free(over, over + back) >= 1
+
+        let to = Vector3(0, if clear { misses } else { 0 }, 0)
+        let next = settled(self.over ?? Spring(at: to), if clear { 5 } else { QUICK }, 1, to, dt)
+        self.over = next
+
+        -- Never into a roof.
+        if next.at.Y < 0.01 { 0 } else { math.clamp(free(from, from + up) * up.Y - OFF, 0, next.at.Y) }
+    }
+
+    -- What carries the player, or how far the picture is behind it.
+    fn ride(self, view: View, dt: number) -> CFrame {
+        let was = self.rides ?? view.rides
+        self.rides = view.rides
+
+        if view.lags == 0 or was == view.rides and self.late == CFrame.identity {
+            self.late = CFrame.identity
+            return view.rides
+        }
+
+        -- As if it had turned evenly since the frame before, so that it is the same at any number of frames.
+        let fades = math.exp(-view.lags * dt)
+        let moved = share_of(view.rides.Inverse() * was, (1 - fades) / math.max(view.lags * dt, 1e-6))
+        self.late = share_of(self.late, fades) * moved
+        view.rides * self.late
+    }
+
+    -- From what is shown now to another view.
+    fn leave(self, view: View) {
+        let shown = self.shown ?? return
+        self.left = Spring()
+
+        if view.comes == 0 {
+            return
+        }
+
+        self.place = shown.Position - self.at.Position
+        let far = self.place.Magnitude
+
+        if far > HIDES or not view.through and self.free_way(view.from, shown.Position) < 0.999 {
+            self.darkens = true
+            return
+        }
+
+        self.round = (heading(shown) - heading(self.at) + math.pi) % (2 * math.pi) - math.pi
+        self.turn = (CFrame.Angles(0, self.round, 0) * self.at).Rotation.Inverse() * shown.Rotation
+        self.zoom = narrow(self.wide) - narrow(view.wide)
+        self.left = Spring(at: Vector3.xAxis)
+
+        -- Farther takes longer, but not by as much.
+        self.comes = view.comes * math.sqrt(math.max(far / 12, 1))
+    }
+
+    fn glide(self, view: View, dt: number) {
+        let left = self.left.at.X
+
+        if left < 0.001 {
+            self.left = Spring()
+            self.shown = self.at
+            self.wide = view.wide
+            return
+        }
+
+        var at = self.at.Position + self.place * left
+
+        -- A wall that came between on the way.
+        if not view.through {
+            let free = self.free_way(view.from, at)
+
+            if free < 1 {
+                let way = at - view.from
+                at = view.from + way * math.max(free - OFF / way.Magnitude, 0)
+            }
+        }
+
+        self.shown = (CFrame.Angles(0, self.round * left, 0) * self.at.Rotation * share_of(self.turn, left)).Rotation + at
+        self.wide = math.deg(math.atan(math.exp(narrow(view.wide) + self.zoom * left))) * 2
+        self.left = settled(self.left, 6 / self.comes, 1, Vector3.zero, dt)
+    }
+
+    -- Too far to fly, or behind a wall: the picture closes its eyes on the way.
+    fn clear(self, dt: number) {
+        if self.darkens {
+            self.dark = math.min(self.dark + dt / DARKENS, 1)
+
+            if self.dark == 1 {
+                self.darkens = false
+            }
+        } else {
+            self.dark = math.max(self.dark - dt / CLEARS, 0)
+        }
+    }
+
+    fn show_dark(self) {
+        let shade = self.shade ?? make_shade() ?? return
+        self.shade = shade
+        shade.BackgroundTransparency = 1 - self.dark
+    }
+
+    -- For whoever builds the game, in Studio alone: shows which rule has the picture, what it asks for and what it gets.
+    -- The next call hides it.
+    fn explain(self) {
+        self.explains = not self.explains and RunService.IsStudio()
+    }
+
+    -- What `explain` shows.
+    fn told(self) -> string {
+        let view = self.view ?? return "no rule wants the picture"
+        let lines: [string] = []
+        var asked = true
+
+        for (name, _) in self.rules {
+            lines.push(if name == self.rule { "> {name}" } else if asked { "  {name}: wants nothing" } else { "  {name}: not asked" })
+
+            if name == self.rule {
+                asked = false
+            }
+        }
+
+        lines.push("")
+        lines.push("wants: {tenth(view.back)} back, {tenth(view.aside)} aside, {tenth(view.wide)} degrees")
+
+        if self.arm.held and view.back > 0 or self.side.held and view.aside != 0 {
+            lines.push("a wall: {tenth(self.out)} back, {tenth(self.side.out?.at.X ?? 0)} aside")
+        }
+
+        if self.dark > 0 {
+            lines.push("dark: {self.before} was too far away, or behind a wall")
+        } else if self.left.at.X > 0 {
+            lines.push("from {self.before}: {math.round(self.left.at.X * 100)}% of the way to go")
+        }
+
+        lines.join("\n")
+    }
+}
+
+fn tenth(x: number) -> string {
+    string.format("%.1f", x)
+}
+
+client fn layer(name: string, order: int) -> ScreenGui? {
+    let gui = Players.LocalPlayer?.FindFirstChildOfClass("PlayerGui") ?? return nil
+    ScreenGui(Name: name, ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: order, Parent: gui)
+}
+
+-- Under the game's own screens.
+client fn make_shade() -> Frame? {
+    Frame(Size: UDim2.fromScale(1, 1), BackgroundColor3: Color3.new(0, 0, 0), BorderSizePixel: 0, Parent: layer("Dark", -100) ?? return nil)
+}
+
+client fn make_board() -> TextLabel? {
+    TextLabel(
+        Position: UDim2.fromOffset(12, 120),
+        AutomaticSize: .XY,
+        BackgroundColor3: Color3.new(0, 0, 0),
+        BackgroundTransparency: 0.35,
+        TextColor3: Color3.new(1, 1, 1),
+        TextXAlignment: .Left,
+        TextSize: 16,
+        Font: .Code,
+        Parent: layer("Views", 1000) ?? return nil,
+    )
+}
+
+-- The view from above, moved over the ground and nearer or farther.
+pub struct Above {
+    -- The place on the ground in the middle of the picture, and how high the camera is over it, in studs.
+    focus: Vector3 = Vector3.zero
+    height: number = 130
+
+    -- Where the focus can go, and how high.
+    from: Vector3 = Vector3(-1000, 0, -1000)
+    to: Vector3 = Vector3(1000, 0, 1000)
+    lowest: number = 40
+    highest: number = 260
+
+    -- How far behind the focus the camera stands, as a share of its height.
+    tilt: number = 0.55
+
+    -- Heights a second.
+    speed: number = 1.3
+
+    -- Pixels from the screen's edge where the mouse moves it. 0 is never.
+    edge: number = 8
+    mouse_is_here: bool = false
+
+    -- From now on the wheel zooms, and the mouse at the edge moves it.
+    fn run(self) until life {
+        on UserInputService.WindowFocusReleased until life {
+            self.mouse_is_here = false
+        }
+
+        on UserInputService.InputChanged until life |input| {
+            if input.UserInputType == .MouseMovement {
+                -- Until then Roblox says the mouse is in the corner.
+                self.mouse_is_here = true
+            } else if input.UserInputType == .MouseWheel {
+                self.zoom(1 - input.Position.Z * 0.12)
+            }
+        }
+    }
+
+    fn zoom(self, times: number) {
+        self.height = math.clamp(self.height * times, self.lowest, self.highest)
+    }
+
+    -- `pan` is what the keys or the stick say.
+    fn view(self, pan: Vector2, dt: number) -> View {
+        let by = (pan + self.at_edge()) * (self.height * self.speed * dt)
+
+        self.focus = Vector3(
+            math.clamp(self.focus.X + by.X, self.from.X, self.to.X),
+            self.focus.Y,
+            math.clamp(self.focus.Z - by.Y, self.from.Z, self.to.Z),
+        )
+
+        let off = Vector3(0, self.height, self.height * self.tilt)
+        View(from: self.focus, way: CFrame.lookAt(off, Vector3.zero).Rotation, back: off.Magnitude, through: true)
+    }
+
+    fn at_edge(self) -> Vector2 {
+        if not self.mouse_is_here or self.edge == 0 {
+            return Vector2.zero
+        }
+
+        let size = workspace.CurrentCamera?.ViewportSize ?? return Vector2.zero
+        let mouse = UserInputService.GetMouseLocation()
+        Vector2(beyond(mouse.X, size.X, self.edge), -beyond(mouse.Y, size.Y, self.edge))
+    }
+}
+
+fn beyond(at: number, size: number, edge: number) -> number {
+    if at < edge { -1 } else if at > size - edge { 1 } else { 0 }
+}
+
+-- Where a point of the screen lies on level ground, or so high above it. `nil` in the sky.
+pub client fn ground_at(at: Vector2, high: number = 0) -> Vector3? {
+    let ray = (workspace.CurrentCamera ?? return nil).ViewportPointToRay(at.X, at.Y)
+
+    if ray.Direction.Y >= 0 {
+        return nil
+    }
+
+    let point = ray.Origin - ray.Direction * ((ray.Origin.Y - high) / ray.Direction.Y)
+    Vector3(point.X, high, point.Z)
+}

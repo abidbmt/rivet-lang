@@ -2,6 +2,7 @@ use arena.{screen}
 use fighter.{Fighter, Near, fight, kind_of}
 use rivet.moves.{yaw_of}
 use numbers.{METRE}
+use rivet.camera.{in_the_way}
 use rivet.effect.{flinch}
 use rivet.spring.{eased}
 use rivet.walk.{ahead_of, right_of}
@@ -19,10 +20,10 @@ struct Body {
 
     -- The way the last blow threw them.
     thrown: Vector3 = Vector3.zero
-    hides: bool = false
-}
 
-let HIDES = 3.1 * METRE
+    -- How much of them the camera sees through.
+    clear: number = 0
+}
 
 client let bodies: [int: Body] = [:]
 
@@ -200,15 +201,16 @@ pub client fn draw_bodies(dt: number) {
         let place = screen.place(man) ?? continue
         draw(man, place, dt)
 
-        -- Whoever stands between the camera and the player is seen through.
-        let hides = man.id != me?.id and (place.Position + Vector3(0, 1.4 * METRE, 0) - eye).Magnitude < HIDES
+        -- Whoever stands between the camera and the player is seen through, and so is the player up close.
+        let chest = Vector3(0, 1.1 * METRE, 0)
+        let clear = in_the_way(place.Position + chest, eye, (screen.place(me ?? man) ?? place).Position + chest)
         let body = bodies[man.id] ?? continue
 
-        if body.hides != hides {
-            body.hides = hides
+        if math.abs(body.clear - clear) > 0.03 {
+            body.clear = clear
 
             for part in body.parts {
-                part.LocalTransparencyModifier = if hides { 0.75 } else { 0 }
+                part.LocalTransparencyModifier = clear
             }
         }
     }
