@@ -11,6 +11,9 @@ struct Figure {
     parts: [Part]
     limbs: [Piece]
     hidden: bool = false
+
+    -- The red band round a medic's white helmet.
+    band: Part? = nil
 }
 
 -- Nobody is drawn whose head the player's own eye is as near to as this, in metres.
@@ -22,23 +25,27 @@ pub client var shoulders_yaw = 0.0
 
 client var figures: [int: Figure] = [:]
 
-client fn figure(limbs: [Piece], side: Side) -> Figure {
-    let parts = limbs.map(|limb| Part(
-        Name: "{limb.part}",
-        Size: limb.size,
+client fn grey_box(name: string, size: Vector3, color: Color3) -> Part {
+    Part(
+        Name: name,
+        Size: size,
         Anchored: true,
         CanCollide: false,
         CanQuery: false,
         CanTouch: false,
-        Color: match limb.part {
-            Head => Color3.fromRGB(198, 190, 182)
-            Body => if side == .South { Color3.fromRGB(74, 92, 116) } else { Color3.fromRGB(158, 134, 94) }
-            Leg => Color3.fromRGB(70, 73, 70)
-            Gun => Color3.fromRGB(48, 48, 50)
-        },
+        Color: color,
         Material: .SmoothPlastic,
         Parent: workspace,
-    ))
+    )
+}
+
+client fn figure(limbs: [Piece], side: Side) -> Figure {
+    let parts = limbs.map(|limb| grey_box("{limb.part}", limb.size, match limb.part {
+        Head => Color3.fromRGB(198, 190, 182)
+        Body => if side == .South { Color3.fromRGB(74, 92, 116) } else { Color3.fromRGB(158, 134, 94) }
+        Leg => Color3.fromRGB(70, 73, 70)
+        Gun => Color3.fromRGB(48, 48, 50)
+    }))
 
     Figure(parts: parts, limbs: limbs)
 }
@@ -95,8 +102,18 @@ pub client fn draw_others() {
             }
         }
 
-        -- A medic is known by a white helmet.
-        shown.parts[1].Color = if man.near.medic { Color3.fromRGB(242, 242, 240) } else { Color3.fromRGB(128, 126, 118) }
+        -- A medic is known by a white helmet with a red band.
+        shown.parts[1].Color = if man.near.medic { Color3.fromRGB(205, 205, 200) } else { Color3.fromRGB(128, 126, 118) }
+
+        if man.near.medic {
+            let band = shown.band ?? grey_box("Band", now[1].size * Vector3(1.08, 0.24, 1.08), Color3.fromRGB(176, 30, 28))
+            shown.band = band
+            band.CFrame = now[1].at * CFrame(0, now[1].size.Y * 0.16, 0)
+            band.Transparency = shown.parts[1].Transparency
+        } else if let band = shown.band {
+            band.Destroy()
+            shown.band = nil
+        }
     }
 
     for (id, gone) in figures {
@@ -105,6 +122,7 @@ pub client fn draw_others() {
                 part.Destroy()
             }
 
+            gone.band?.Destroy()
             figures.remove(id)
         }
     }
