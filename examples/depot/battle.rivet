@@ -88,7 +88,7 @@ test("an order moves the first of them in the next step", empty: true) {
     run(1)
     give(FIELD, men, .Walk(base_of(.East)))
     step_battle()
-    expect(men.find(|unit| unit.speed.Magnitude > 5) != nil)
+    expect(men.any(|unit| unit.speed.Magnitude > 5))
 }
 
 test("orders given one after another are done in turn", empty: true) {
@@ -139,7 +139,7 @@ test("whoever attacks goes after them, and stands to fire", empty: true) {
     }
 
     run(2)
-    expect(men.find(|unit| unit.going) == nil)
+    expect(not men.any(|unit| unit.going))
 }
 
 test("who is told to fight on the way stands while there is a foe, and who walks does not", empty: true) {
@@ -149,10 +149,10 @@ test("who is told to fight on the way stands while there is a foe, and who walks
     foes[1].ready = 100000
     give(FIELD, men, .Fight(AHEAD + Vector3(100, 0, 0)))
     run(6)
-    expect(men.find(|unit| unit.at.X > foes[1].at.X) == nil)
+    expect(not men.any(|unit| unit.at.X > foes[1].at.X))
     give(FIELD, men, .Walk(AHEAD + Vector3(100, 0, 0)))
     run(12)
-    expect(men.find(|unit| unit.at.X < foes[1].at.X) == nil)
+    expect(not men.any(|unit| unit.at.X < foes[1].at.X))
 }
 
 test("men told to hold stay there when others walk through them", empty: true) {
@@ -170,7 +170,7 @@ test("men told to hold stay there when others walk through them", empty: true) {
         }
     }
 
-    expect(men.find(|unit| unit.at.X < AHEAD.X) == nil)
+    expect(not men.any(|unit| unit.at.X < AHEAD.X))
 }
 
 test("a gun fires at whoever its side sees, and its shells strike", empty: true) {
@@ -235,5 +235,5 @@ test("a whole side sent into a corner comes to rest, though there isn't room for
     let units = units_of(.West)
     give(FIELD, units, .Walk(Vector3(300, 0, 90)))
     run(70)
-    expect(units.find(|unit| unit.going) == nil)
+    expect(not units.any(|unit| unit.going))
 }

@@ -64,7 +64,7 @@ fn tire(man: Soldier) {
     let own = man.own()
     let walking = numbers.walking
 
-    if man.near.doing != .Walking or runs(man.near, man.hands) {
+    if man.near.doing is not .Walking or runs(man.near, man.hands) {
         own.tired = math.min(own.tired + DT / walking.tired_in, 1)
     } else {
         own.tired = math.max(own.tired - DT / walking.rested_in, 0)

@@ -225,7 +225,7 @@ pub fn follow(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
 
     if evening.clock - squad.stands > 4 and squad.stands > 0 and (leader.at - Place.Camp.at()).Magnitude > Place.Camp.round() {
         -- He stopped: round him, each behind something.
-        if others.find(|man| not posted(man, leader.at)) != nil {
+        if others.any(|man| not posted(man, leader.at)) {
             let spots = posts(ways, leader.at, ahead_of_side(squad), others.len(), taken: [leader.at])
 
             for (i, man) in others.enumerate() {
@@ -275,7 +275,7 @@ pub fn posts(ways: Ways, at: Vector3, ahead: Vector3, count: int, taken: [Vector
     for spot in spots {
         let near_it = |other: Vector3| (other - spot.at).Magnitude < 3 * METRE
 
-        if found.len() < count and found.find(near_it) == nil and taken.find(near_it) == nil {
+        if found.len() < count and not found.any(near_it) and not taken.any(near_it) {
             found.push(spot.at)
             tasks.push(.Post(spot.at, ahead, true))
         }

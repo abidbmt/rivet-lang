@@ -152,7 +152,7 @@ pub fn kept_passes(men: [Trooper]) {
         }
 
         let man = men.find(|man| man.player?.UserId == user)
-        body.carried = man != nil and man!.carried_by != 0
+        body.carried = man != nil and man.carried_by != 0
 
         -- Whoever still moves their man is there, whatever their machine says of itself: else it falls silent, plays on,
         -- and no shot can kill it.

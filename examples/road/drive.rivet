@@ -29,7 +29,7 @@ pub fn drive(ground: Valley, vehicle: Vehicle, car: Car, hands: Hands, others: [
 -- A car that has stood still for a moment stays so until something moves it: nothing of it is worked out, or sent.
 fn rests(car: Car, hands: Hands, others: [Other]) -> bool {
     let moves = car.speed.Magnitude > 0.02 or car.spin.Magnitude > 0.02 or hands.gas != 0 or math.abs(car.steer) > 0.001 or hands.steer != 0
-    let pushed = others.find(|other| other.speed.Magnitude > 0.1) != nil
+    let pushed = others.any(|other| other.speed.Magnitude > 0.1)
 
     if moves or pushed {
         car.still = 0

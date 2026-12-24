@@ -82,7 +82,7 @@ fn crank(turret: Turret, man: Man, hands: Hands, able: number) {
 fn loading(turret: Turret, man: Man, car: Car, at: Now) -> int {
     let number = man.seat?.car ?? 0
 
-    let helped = at.things().find(|other| {
+    let helped = at.things().any(|other| {
         let its = man_of(other.near) ?? return false
         let seat = its.seat ?? return false
 
@@ -92,7 +92,7 @@ fn loading(turret: Turret, man: Man, car: Car, at: Now) -> int {
 
         let job = car.model.table().places[seat.place].job
         job == .Commander
-    }) != nil
+    })
 
     math.round((if helped { turret.loads } else { turret.alone }) / math.max(car.able.shoot, 0.25) * RATE)
 }

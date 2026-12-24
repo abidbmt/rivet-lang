@@ -36,13 +36,13 @@ pub fn arms(field: Field, man: Soldier, at: Now, launch: Launch) {
         near.shaken = math.min(math.max(near.shaken - if calms { CALMS * DT / aiming.calm_in } else { 0 }, 0) + aiming.shaken_by * blows, 1)
     }
 
-    if hands.there and near.doing == .Walking {
+    if hands.there and near.doing is .Walking {
         near.yaw = hands.yaw
         near.pitch = math.clamp(hands.pitch, -1.4, 1.4)
     }
 
     let up = own.hold.carry.at.X
-    let to = if hands.aim and near.grip == .Ready { 1 } else { 0 }
+    let to = if hands.aim and near.grip is .Ready { 1 } else { 0 }
 
     if up != to {
         own.hold.carry.at = Vector3(math.clamp(up + math.sign(to - up) * DT / TO_EYE, 0, 1), 0, 0)
@@ -64,7 +64,7 @@ pub fn arms(field: Field, man: Soldier, at: Now, launch: Launch) {
         Ready => {
             if hands.reload.take() and own.spare.len() > 0 {
                 grip(man, .Reloading(empty: not own.chambered))
-            } else if hands.fire.waits() and own.next <= 0 and own.rounds > 0 and near.doing == .Walking and not near.burden {
+            } else if hands.fire.waits() and own.next <= 0 and own.rounds > 0 and near.doing is .Walking and not near.burden {
                 let _ = hands.fire.take()
                 fire(field, man, at, launch)
             }

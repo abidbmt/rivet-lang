@@ -2489,6 +2489,21 @@ fn text_cap(func: &Function, l: LocalId) -> u32 {
     said.map_or(crate::typed::STRING_CAP, |c| c.1)
 }
 
+/// Whether a list's function is a loop in the Luau: every one but `first()`
+/// and `last()`, whose test always holds.
+fn loops_there(p: &Program, e: TExprId) -> bool {
+    let always = |b: &Block| {
+        b.stmts.is_empty()
+            && b.tail
+                .is_some_and(|t| matches!(p.expr(t).kind, TExprKind::Bool(true)))
+    };
+    match p.expr(e).kind {
+        TExprKind::Retain(..) => true,
+        TExprKind::ListFn(..) => !p.in_place_fn(e).is_some_and(always),
+        _ => false,
+    }
+}
+
 fn has_loop(p: &Program, b: &Block) -> bool {
     let mut found = false;
     walk_own(p, b, &mut |s| {
@@ -2499,7 +2514,7 @@ fn has_loop(p: &Program, b: &Block) -> bool {
     });
     if !found {
         p.each_expr_in_block(b, &mut |e| {
-            found |= matches!(p.expr(e).kind, TExprKind::Retain(..));
+            found |= loops_there(p, e);
         });
     }
     found
@@ -2796,24 +2811,31 @@ fn native_fns(p: &Program) -> HashSet<FnId> {
     loop {
         let mut more = Vec::new();
         for &f in &native {
+            let mut called = |body: &Block| {
+                p.each_expr_in_block(body, &mut |e| {
+                    if let TExprKind::Call(c, _) = &p.expr(e).kind
+                        && let TExprKind::Fn(g) = p.expr(*c).kind
+                        && !native.contains(&g)
+                    {
+                        more.push(g);
+                    }
+                });
+            };
             for b in crate::effects::blocks_within(p, &p.fns[f as usize].body) {
                 for s in &b.stmts {
-                    let body = match s {
+                    match s {
                         TStmt::While { body, .. }
                         | TStmt::Range { body, .. }
-                        | TStmt::Each { body, .. } => body,
-                        _ => continue,
-                    };
-                    p.each_expr_in_block(body, &mut |e| {
-                        if let TExprKind::Call(c, _) = &p.expr(e).kind
-                            && let TExprKind::Fn(g) = p.expr(*c).kind
-                            && !native.contains(&g)
-                        {
-                            more.push(g);
-                        }
-                    });
+                        | TStmt::Each { body, .. } => called(body),
+                        _ => {}
+                    }
                 }
             }
+            p.each_expr_in_block(&p.fns[f as usize].body, &mut |e| {
+                if let Some(body) = p.in_place_fn(e) {
+                    called(body);
+                }
+            });
         }
         if more.is_empty() {
             return native;
@@ -3915,6 +3937,8 @@ struct ListWalk {
     item: String,
     /// `filter`'s length so far, or `least`'s least number so far.
     more: String,
+    /// Whether `least`'s are numbers, so the first is less than `math.huge`.
+    numbers: bool,
     /// The item's place, for `map`.
     place: String,
     /// The function's last line, after which the loop goes on by itself.
@@ -9820,10 +9844,23 @@ impl Writer<'_> {
                 if self.marked.contains(&e) {
                     self.line("rivet_checked[1] = true");
                 }
-                self.line(&format!(
-                    "if not {} then rivet_expect({at}, {what}) end",
-                    v.at(P_UNARY)
-                ));
+                match args.get(1) {
+                    None => self.line(&format!(
+                        "if not {} then rivet_expect({at}, {what}) end",
+                        v.at(P_UNARY)
+                    )),
+                    Some(&was) => {
+                        self.line(&format!("if not {} then", v.at(P_UNARY)));
+                        self.indent += 1;
+                        let was = self.value(was);
+                        self.line(&format!(
+                            "rivet_expect({at}, {what} .. \"\\n  it was: \" .. {})",
+                            was.at(P_CONCAT + 1)
+                        ));
+                        self.indent -= 1;
+                        self.line("end");
+                    }
+                }
             }
             TExprKind::Builtin(Builtin::ExpectCmp(op), args) => {
                 let (op, args) = (*op, args.clone());
@@ -10938,6 +10975,37 @@ impl Writer<'_> {
     /// What `v`, which a list's function gives for an item, does in the loop
     /// over the list, and whether it left the loop for good.
     fn item_said(&mut self, v: TExprId) -> bool {
+        // `|man| if man.down { nil } else { man.far }`: the loop's own `if`.
+        if let TExprKind::If {
+            cond,
+            bind: None,
+            then,
+            els: Some(els),
+        } = &self.p.expr(v).kind
+            && self.walk.as_ref().is_some_and(|w| w.which == ListFn::Least)
+            && let (Some(a), Some(b)) = (then.tail, els.tail)
+            && then.stmts.is_empty()
+            && els.stmts.is_empty()
+            && let Some(x) = match (&self.p.expr(a).kind, &self.p.expr(b).kind) {
+                (TExprKind::Nil, TExprKind::Nil) => None,
+                (TExprKind::Nil, _) => Some(b),
+                (_, TExprKind::Nil) => Some(a),
+                _ => None,
+            }
+            && !self.needs_stmts(*cond)
+        {
+            let c = self.value(*cond);
+            self.line(&if x == b {
+                format!("if not {} then", c.at(P_UNARY + 1))
+            } else {
+                format!("if {} then", c.text)
+            });
+            self.indent += 1;
+            self.item_said(x);
+            self.indent -= 1;
+            self.line("end");
+            return false;
+        }
         let Some(w) = self.walk.take() else {
             unreachable!("a list's function is being written into its loop")
         };
@@ -10988,10 +11056,11 @@ impl Writer<'_> {
                     self.hold(c).text
                 };
                 let at = &w.more;
-                let there = if maybe {
-                    format!("{v} ~= nil and ({at} == nil or {v} < {at})")
-                } else {
-                    format!("{at} == nil or {v} < {at}")
+                let there = match (w.numbers, maybe) {
+                    (true, true) => format!("{v} ~= nil and {v} < {at}"),
+                    (true, false) => format!("{v} < {at}"),
+                    (false, true) => format!("{v} ~= nil and ({at} == nil or {v} < {at})"),
+                    (false, false) => format!("{at} == nil or {v} < {at}"),
                 };
                 self.line(&format!("if {there} then"));
                 self.indent += 1;
@@ -11054,6 +11123,15 @@ impl Writer<'_> {
                 self.held(f, fv)
             }
         };
+        // What the function gives: whether it may be nil, and is a number.
+        let (maybe, numbers) = match self.p.types.get(self.p.expr(f).ty) {
+            Ty::Fn(_, r) => {
+                let t = &self.p.types;
+                let of = t.base(t.strip_optional(*r));
+                (t.is_optional(*r), !matches!(t.get(of), Ty::String))
+            }
+            _ => (true, false),
+        };
         let out = self.temp();
         let start = match which {
             ListFn::Find | ListFn::Last | ListFn::Least => "nil".to_string(),
@@ -11067,7 +11145,11 @@ impl Writer<'_> {
         let more = match which {
             ListFn::Filter | ListFn::Least => {
                 let n = self.temp();
-                let from = if which == ListFn::Filter { "0" } else { "nil" };
+                let from = match which {
+                    ListFn::Filter => "0",
+                    _ if numbers => "math.huge",
+                    _ => "nil",
+                };
                 self.line(&format!("local {n} = {from}"));
                 n
             }
@@ -11084,10 +11166,6 @@ impl Writer<'_> {
                 (t.clone(), t)
             }
         };
-        let maybe = match self.p.types.get(self.p.expr(f).ty) {
-            Ty::Fn(_, r) => self.p.types.is_optional(*r),
-            _ => true,
-        };
         self.line(&format!("for {place}, {head} in {l} do"));
         self.indent += 1;
         let walk = ListWalk {
@@ -11095,6 +11173,7 @@ impl Writer<'_> {
             out: out.clone(),
             item: item.clone(),
             more,
+            numbers,
             place,
             end: walked.as_ref().and_then(|(_, b)| match b.stmts.last() {
                 _ if b.tail.is_some() => b.tail,
@@ -13171,7 +13250,7 @@ fn value_pool(p: &Program, s: StructId, native: bool) -> String {
 }
 
 /// The expressions that run often: those of a function written `@native`,
-/// and those inside a loop or a loop's test anywhere.
+/// and those inside a loop, a loop's test or a list's function anywhere.
 fn hot_exprs(p: &Program, native: &HashSet<FnId>) -> HashSet<TExprId> {
     let mut out = HashSet::new();
     for &f in native {
@@ -13189,6 +13268,13 @@ fn hot_exprs(p: &Program, native: &HashSet<FnId>) -> HashSet<TExprId> {
                     out.insert(e);
                 });
             }
+        }
+    }
+    for (e, _) in p.exprs.iter().enumerate() {
+        if let Some(body) = p.in_place_fn(e as TExprId) {
+            p.each_expr_in_block(body, &mut |x| {
+                out.insert(x);
+            });
         }
     }
     out

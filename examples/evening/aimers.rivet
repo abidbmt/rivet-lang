@@ -75,7 +75,7 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
         aim.burst = 0
 
         -- The magazine, when nobody looks.
-        if own.rounds < 12 and near.grip == .Ready {
+        if own.rounds < 12 and near.grip is .Ready {
             hands.reload.press()
         }
 
@@ -101,8 +101,8 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     let mark = off + speed * (far / 850 + 0.1)
 
     -- Up and down.
-    let covered = cover != nil and (feet - near.at).Unit.Dot(cover!) > 0.4
-    let changes = near.grip != .Ready
+    let covered = cover != nil and (feet - near.at).Unit.Dot(cover) > 0.4
+    let changes = near.grip is not .Ready
     let scared = near.shaken > 0.45 or who.scared > clock
 
     if covered {
@@ -145,7 +145,7 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     let turned = (to - aim.look.at).Magnitude
 
     if own.rounds == 0 or own.rounds < 8 and hidden {
-        if near.grip == .Ready {
+        if near.grip is .Ready {
             hands.reload.press()
         }
     }

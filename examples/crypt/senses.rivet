@@ -33,10 +33,7 @@ fn sees(man: Fighter, player: Fighter) -> bool {
 fn hears(man: Fighter, player: Fighter) -> bool {
     let speed = player.near.velocity.Magnitude / METRE
 
-    let strikes = match player.near.doing {
-        Cut(_) => true
-        _ => false
-    }
+    let strikes = player.near.doing is .Cut
 
     let carries = if strikes {
         HEARS_STEEL
@@ -60,7 +57,7 @@ pub fn sense(man: Fighter, mind: Mind, tick: int) -> bool {
     var least = math.huge
 
     for player in arena.at.things() {
-        if player.near.side == man.near.side or player.near.doing == .Fallen {
+        if player.near.side == man.near.side or player.near.doing is .Fallen {
             continue
         }
 

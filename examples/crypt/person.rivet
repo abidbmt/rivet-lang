@@ -96,7 +96,7 @@ client fn look(me: Fighter) -> [Glimpse] {
         let near = shown_near(foe)
         let far = (at - me.near.at).Magnitude
 
-        if near.side == me.near.side or near.doing == .Fallen {
+        if near.side == me.near.side or near.doing is .Fallen {
             continue
         }
 
@@ -114,7 +114,7 @@ client fn look(me: Fighter) -> [Glimpse] {
             blow: blow,
             age: near.since.age(),
             blows: near.blows,
-            guards: near.doing == .Guard,
+            guards: near.doing is .Guard,
             open: match near.doing {
                 Stagger(_, open) => open
                 _ => false
@@ -215,7 +215,7 @@ client fn think(person: Person) {
 
     -- A friend who has fallen comes first, when nobody is close.
     for friend in screen.things() {
-        if friend.near.side == me.near.side and friend.near.doing == .Fallen and least > 3.5 * METRE and friend.id != me.id {
+        if friend.near.side == me.near.side and friend.near.doing is .Fallen and least > 3.5 * METRE and friend.id != me.id {
             let way = friend.near.at - me.near.at
 
             if way.Magnitude < 12 * METRE {
@@ -245,7 +245,6 @@ client fn think(person: Person) {
         return
     }
 
-    let target = target ?? return
     let kind = KINDS[target.kind]
     let way = target.at - me.near.at
     let far = way.Magnitude
@@ -324,12 +323,12 @@ client fn watch(dt: number) {
 
         let sword = blade(kind_of(near), way_of(near), place.Position, facing(place))
 
-        if me.near.doing != .Fallen and touches(sword, kind_of(me.near), at) {
+        if me.near.doing is not .Fallen and touches(sword, kind_of(me.near), at) {
             touched[foe.id] = near.blows
             seen.touched += 1
             seen.warned = math.min(seen.warned, clock - (signs[foe.id]?.at ?? 0))
 
-            if me.near.doing == .Guard and me.own().fresh and me.near.since.age() < kind_of(me.near).parry and math.abs(turned(me.near.yaw, yaw_to(place.Position - at))) < 1.2 {
+            if me.near.doing is .Guard and me.own().fresh and me.near.since.age() < kind_of(me.near).parry and math.abs(turned(me.near.yaw, yaw_to(place.Position - at))) < 1.2 {
                 seen.in_time += 1
             }
         }

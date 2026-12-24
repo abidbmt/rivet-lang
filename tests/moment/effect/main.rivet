@@ -176,7 +176,7 @@ client remote fn mark_the_wall() {
 
     -- Nothing that matters less takes the place of a wound.
     show(miss, ahead(8))
-    let wounds = workspace.GetChildren().filter(|it| if let part = it as? Part { part.Size.X == 2 } else { false }).len()
+    let wounds = workspace.GetChildren().count(|it| if let part = it as? Part { part.Size.X == 2 } else { false })
     budget.scars = most
     tell_room([misses, seen().marks, wounds])
 }

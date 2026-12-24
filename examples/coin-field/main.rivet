@@ -71,5 +71,5 @@ test("a coin pays the player who walks into it, once, and comes back") {
     expect(coin.Parent == nil)
     ana.Character!.PivotTo(CFrame(0, 3, 0))
     await task.wait(COME_BACK + 0.5)
-    expect(workspace.GetChildren().filter(|it| it.Name == "Coin").len() == COINS)
+    expect(workspace.GetChildren().count(|it| it.Name == "Coin") == COINS)
 }

@@ -103,7 +103,7 @@ test("a blade meets every body on its way once") {
     }
 
     expect(behind.near.health == 100)
-    expect(man.near.doing == .Ready)
+    expect(man.near.doing is .Ready)
 }
 
 test("a wall stops a blade, and a shield does from the front alone") {
@@ -178,7 +178,7 @@ fn mash(steps: int) -> [string] {
                 hands.yaw = luck.NextNumber(-3, 3)
             }
 
-            if man.near.doing == .Fallen {
+            if man.near.doing is .Fallen {
                 start(man)
             }
         }
@@ -196,7 +196,7 @@ fn mash(steps: int) -> [string] {
             turns(server, 6)
 
             for man in men {
-                let still = man.near.velocity.Magnitude == 0 and (man.near.doing == .Ready or man.near.doing == .Fallen)
+                let still = man.near.velocity.Magnitude == 0 and (man.near.doing is .Ready or man.near.doing is .Fallen)
 
                 if not still or is_stone(square(man.near.at.X), square(man.near.at.Z)) {
                     stuck.push("step {step}: {man.near}")
@@ -227,7 +227,7 @@ fn clear() {
 
 -- How many of the enemies are after somebody.
 fn after() -> int {
-    foes.filter(|foe| foe.mind.of != nil).len()
+    foes.count(|foe| foe.mind.of != nil)
 }
 
 -- Somebody of the players' side whom the test moves.
@@ -371,13 +371,13 @@ test("one against one: a parry that is in time on the player's screen counts") {
     for _ in 1..60 * 60 {
         await task.wait(1 / 60)
 
-        if foes[1].man.near.doing == .Fallen and foes[1].man.near.since.age() > 1.5 {
+        if foes[1].man.near.doing is .Fallen and foes[1].man.near.since.age() > 1.5 {
             won += 1
             remove(foes[1])
             let _ = foe("Shield-bearer", 8, 10, facing: 2.9)
         }
 
-        if man.near.doing == .Fallen and man.near.since.age() > 3 {
+        if man.near.doing is .Fallen and man.near.since.age() > 3 {
             fell += 1
             start(man)
         }
@@ -417,7 +417,7 @@ test("a duel: a parry in time on the defender's screen counts") {
         await task.wait(3)
 
         for man in [one, two] {
-            if man.near.doing == .Fallen {
+            if man.near.doing is .Fallen {
                 start(man)
             }
         }
@@ -451,13 +451,13 @@ fn melee(player: Player, number: int, new: bool) -> string {
     hand_over(player, number, new)
     var time = 0
 
-    while time < 120 * RATE and man.near.doing != .Fallen and foes.find(|foe| foe.man.near.doing != .Fallen) != nil {
+    while time < 120 * RATE and man.near.doing is not .Fallen and foes.any(|foe| foe.man.near.doing is not .Fallen) {
         await task.wait(1 / RATE)
         time += 1
     }
 
     hand_over(player, nil, false)
-    let left = foes.filter(|foe| foe.man.near.doing != .Fallen).len()
+    let left = foes.count(|foe| foe.man.near.doing is not .Fallen)
     let health = math.round(man.near.health)
     await task.wait(0.5)
     ask(player)
@@ -504,17 +504,14 @@ test("three friends go down, and forty come") {
         await task.wait(0.25)
         time += 0.25
         lead(ana)
-        let here = foes.filter(|foe| foe.man.near.doing != .Fallen).len()
+        let here = foes.count(|foe| foe.man.near.doing is not .Fallen)
         most = math.max(most, here)
 
         if time % 2 == 0 {
             curve.push("{time} {math.round(strain_of(man) * 100)} {math.round(man.near.health)} {here} {visit.stage}")
         }
 
-        over = match visit.stage {
-            Over(_) => true
-            _ => false
-        }
+        over = visit.stage is .Over
     }
 
     print("{visit.stage} after {time} s, at most {most} at once, {visit.left} left")
@@ -549,7 +546,7 @@ test("the server's step with forty at once") {
     for second in 1..30 {
         for _ in 1..RATE {
             for (i, man) in friends.enumerate() {
-                if man.near.doing == .Fallen {
+                if man.near.doing is .Fallen {
                     rise(man)
                 }
 
@@ -576,7 +573,7 @@ test("the server's step with forty at once") {
     for foe in foes {
         blows += foe.man.near.blows
 
-        if friends.find(|man| (man.near.at - foe.man.near.at).Magnitude < 5 * METRE) != nil {
+        if friends.any(|man| (man.near.at - foe.man.near.at).Magnitude < 5 * METRE) {
             near += 1
         }
     }
@@ -672,14 +669,14 @@ test("a brute gives once, whether it knew of anybody or not") {
 
     -- Struck down at its post, before it notices.
     let sleeper = foe("Brute", 38, 11)
-    expect(sleeper.plan == .Rest)
+    expect(sleeper.plan is .Rest)
     go(sleeper.man, .Fallen)
     await task.wait(1)
     expect(Pack.of(ana)?.things.len() == had + 1)
 
     let awake = hunter("Brute", middle(38, 11))
     await task.wait(0.5)
-    expect(awake.plan != .Rest)
+    expect(awake.plan is not .Rest)
     go(awake.man, .Fallen)
     await task.wait(1)
     expect(Pack.of(ana)?.things.len() == had + 2)
@@ -890,12 +887,12 @@ test("a player's own keys walk, cut, raise the shield and open what they own") {
     await task.wait(2)
     hold(ana, .MouseRightButton)
     await task.wait(0.5)
-    expect(man.near.doing == .Guard)
+    expect(man.near.doing is .Guard)
 
     -- With their things open they stand with the shield down, and a click cuts nobody.
     press(ana, .C)
     await task.wait(0.5)
-    expect(man.near.doing == .Ready)
+    expect(man.near.doing is .Ready)
     press(ana, .MouseLeftButton)
     await task.wait(0.5)
     expect(man.near.blows == blows + 2)

@@ -205,10 +205,7 @@ pub fn go(man: Soldier, to: Doing) {
 }
 
 pub fn fallen(near: Near) -> bool {
-    match near.doing {
-        Fallen(_) => true
-        _ => false
-    }
+    near.doing is .Fallen
 }
 
 -- Whether somebody lies, sits or is carried, so that their legs do nothing.

@@ -463,7 +463,7 @@ client fn hear(recording: Recording, at: Vector3?, late: number, loud: number, s
 -- `|| body.Position`, so that it goes with a body as that is drawn. `by` is whose it is, by a number of the game's own.
 pub client fn play(recording: Recording, at: Vector3? = nil, follow: (fn() -> Vector3?)? = nil, loud: number = 1, speed: number = 1, by: int = 0) {
     let from = at ?? if let place = follow { place() } else { nil }
-    let late = if from == nil { 0 } else { (from! - ear_place()).Magnitude / STUDS / GOES }
+    let late = if from == nil { 0 } else { (from - ear_place()).Magnitude / STUDS / GOES }
     hear(recording, from, late, loud, recording.says, by, follow, false, speed)
 }
 

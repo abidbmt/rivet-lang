@@ -51,7 +51,7 @@ pub fn gait_of(near: Near, raised: number) -> int? {
         _ => false
     }
 
-    if near.doing != .Walking or not plain or math.abs(near.lean) > 0.15 or near.crouch > 0.1 and near.crouch < 0.9 {
+    if near.doing is not .Walking or not plain or math.abs(near.lean) > 0.15 or near.crouch > 0.1 and near.crouch < 0.9 {
         return nil
     }
 

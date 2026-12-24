@@ -666,7 +666,7 @@ on remotes.Click.OnServerEvent |_, target| {
     let parts = item.Model as? Dropper ?? return
     let mine = mines[item.Name] ?? return
 
-    if mine.when != .Clicked or button.Parent != item.Model or not (item.Parent is Tycoon) {
+    if mine.when is not .Clicked or button.Parent != item.Model or not (item.Parent is Tycoon) {
         return
     }
 
@@ -696,7 +696,7 @@ on remotes.RemoteDrop.OnServerEvent |who| {
     for child in base.GetChildren() {
         let item = child as? Item ?? continue
         let parts = item.Model as? Dropper ?? continue
-        let called = mines[item.Name]?.when == .Called
+        let called = mines[item.Name]?.when is .Called
         let odd = item.Name == "Dragonglass Mine" or item.Name == "Remote Octagnium Mine"
 
         if not (called or odd) or busy.has(item) {

@@ -113,6 +113,6 @@ test("the car at 100 ms") {
     let drive = meter.kinds["drive"]!
     let shove = meter.kinds["shove"]!
     expect(part(drive.jumps, 1) <= 0.0805)
-    expect(shove.offs.filter(|off| off > 0.5).len() / 30 <= 0.0701)
+    expect(shove.offs.count(|off| off > 0.5) / 30 <= 0.0701)
     expect(shove.fixes >= 3)
 }

@@ -17464,10 +17464,48 @@ impl<'a> Checker<'a> {
                 span,
             );
         }
+        // A test of a case says what the value was: `expect(man.doing is .Up)`.
+        let was = match b {
+            Builtin::Expect => self.asked_of(args[0].value),
+            _ => None,
+        };
         // `error` never comes back, so it gives no value, as `return` does:
         // `x ?? error("...")` and an `else { error("...") }` fit any type.
         let ty = if b == Builtin::Error { NEVER } else { UNIT };
-        self.p.add(TExprKind::Builtin(b, vec![arg]), ty, span)
+        let values = std::iter::once(arg).chain(was).collect();
+        self.p.add(TExprKind::Builtin(b, values), ty, span)
+    }
+
+    /// The text of the value a test of a case asks about, for the test's
+    /// failure: only of one whose read does nothing, since it is read again.
+    fn asked_of(&mut self, test: ExprId) -> Option<TExprId> {
+        use tree::BinOp as B;
+        fn plain(t: &tree::Tree, e: ExprId) -> bool {
+            match &t.expr(e).kind {
+                ExprKind::Name(_) | ExprKind::SelfValue | ExprKind::Number(..) => true,
+                ExprKind::Field(o, _) | ExprKind::Unwrap(o) => plain(t, *o),
+                ExprKind::Index(o, keys) => plain(t, *o) && keys.iter().all(|&k| plain(t, k)),
+                _ => false,
+            }
+        }
+        let asked = match self.tree.expr(test).kind {
+            ExprKind::IsCase(x, ..) => x,
+            ExprKind::Binary(B::Eq | B::Ne, a, b) => {
+                if matches!(self.tree.expr(b).kind, ExprKind::Call(..)) {
+                    a
+                } else {
+                    b
+                }
+            }
+            _ => return None,
+        };
+        if !plain(self.tree, asked) {
+            return None;
+        }
+        let v = self.expr(asked, None);
+        let ty = self.p.types.strip_optional(self.p.expr(v).ty);
+        let holds = matches!(self.p.types.get(ty), Ty::OwnEnum(..));
+        (holds && self.showable(ty)).then(|| self.shown_text(v))
     }
 
     /// Whether a Result holding this compares with `==`: `Ok` and `Err` are

@@ -68,22 +68,19 @@ client {
     tell_why = |why| say(why, 4)
 
     heard.push(|sound| {
-        match sound {
-            Struck(of, _, _, from, part) => {
-                let me = screen.own() ?? return
+        if let Struck(of, _, _, from, part) = sound {
+            let me = screen.own() ?? return
 
-                if of != me.id {
-                    return
-                }
-
-                let side = side_of(from, me.near)
-                shot = "The shot came {side}, from {math.round((from - me.near.at).Magnitude / METRE)} metres."
-
-                if part != .Head {
-                    say("Hit {if part == .Body { "in the chest" } else { "in the leg" }}, {side}", 3.4)
-                }
+            if of != me.id {
+                return
             }
-            _ => {}
+
+            let side = side_of(from, me.near)
+            shot = "The shot came {side}, from {math.round((from - me.near.at).Magnitude / METRE)} metres."
+
+            if part != .Head {
+                say("Hit {if part == .Body { "in the chest" } else { "in the leg" }}, {side}", 3.4)
+            }
         }
     })
 

@@ -34,9 +34,8 @@ pub fn fly_on(man: Soldier, at: Now) {
     let moment = math.max(math.min(at.view, at.tick - 1), at.tick - LATEST)
 
     mine.retain(|round| {
-        match flies(field, round, at.all, |other| stood(other, moment, at.near(other)), |other| shake(other, at)) ?? return flies_on(round) {
-            Man(other, part, _) => hurt(other, part, round, at)
-            _ => {}
+        if let Man(other, part, _) = flies(field, round, at.all, |other| stood(other, moment, at.near(other)), |other| shake(other, at)) ?? return flies_on(round) {
+            hurt(other, part, round, at)
         }
 
         false

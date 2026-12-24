@@ -68,10 +68,10 @@ test("four fight four") {
 
     let kills = hits.filter(|hit| hit.dead)
     let far = kills.map(|hit| hit.far / METRE)
-    let mates = hits.filter(|hit| arena.at.thing(hit.of)?.near.side == arena.at.thing(hit.who)?.near.side).len()
-    let south = kills.filter(|hit| arena.at.thing(hit.of)?.near.side == .South).len()
+    let mates = hits.count(|hit| arena.at.thing(hit.of)?.near.side == arena.at.thing(hit.who)?.near.side)
+    let south = kills.count(|hit| arena.at.thing(hit.of)?.near.side == .South)
     print("{shots} shots, {hits.len()} hits ({mates} on their own side), {kills.len()} kills ({south} by the south) in {minutes} minutes")
-    print("a life lasts {middle(lives)} seconds in the middle; kills from {short(middle(far))} metres in the middle, {far.filter(|one| one > 40).len()} from past 40, {far.filter(|one| one < 12).len()} within 12")
+    print("a life lasts {middle(lives)} seconds in the middle; kills from {short(middle(far))} metres in the middle, {far.count(|one| one > 40)} from past 40, {far.count(|one| one < 12)} within 12")
     print("walked {short(walked / minutes / 60 / bots.len())} metres a second; {stuck} stuck")
 
     for (why, count) in plans {
@@ -216,5 +216,5 @@ test("twenty fight") {
     arena.before = usual
     steps.sort(|a, b| a < b)
     print("a step: {steps[steps.len() // 2]} ms in the middle, {steps[steps.len() * 99 // 100]} at most in 99 of 100, {steps[steps.len()]} at worst; the bots' thoughts {middle(thoughts)}")
-    print("{hits.len()} hits, {hits.filter(|hit| hit.dead).len()} kills")
+    print("{hits.len()} hits, {hits.count(|hit| hit.dead)} kills")
 }

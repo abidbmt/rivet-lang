@@ -50,7 +50,7 @@ fn still(man: Soldier) -> bool {
         _ => {}
     }
 
-    hands.ahead == 0 and hands.side == 0 and not hands.climb.waits() and near.doing == .Walking and near.velocity == Vector3.zero
+    hands.ahead == 0 and hands.side == 0 and not hands.climb.waits() and near.doing is .Walking and near.velocity == Vector3.zero
         and near.crouch == if hands.crouch { 1 } else { 0 }
 }
 

@@ -322,10 +322,7 @@ test("what her step tells by the clock is heard once, also when the server stood
         let times: [int: int] = [:]
 
         for sound in r.heard {
-            match sound {
-                Tick(n) => { times[n] += 1 }
-                _ => {}
-            }
+            if let Tick(n) = sound { times[n] += 1 }
         }
 
         let ticks = times.len()
@@ -781,7 +778,7 @@ test("a new body has its `own()` from its first step, whatever message comes fir
 
         for _ in 1..60 {
             r.run(1)
-            stopped += r.screen.at.things().filter(|one| one.near.out).len()
+            stopped += r.screen.at.things().count(|one| one.near.out)
         }
     }
 
@@ -898,15 +895,12 @@ test("a new car that every screen runs sounds once, also after two seconds witho
         let times: [string: int] = [:]
 
         for sound in r.heard {
-            match sound {
-                Did(of, n) => {
-                    times["{of} {n}"] += 1
+            if let Did(of, n) = sound {
+                times["{of} {n}"] += 1
 
-                    if times["{of} {n}"]! == 2 {
-                        wrong.push("{after}: {of} {n}")
-                    }
+                if times["{of} {n}"]! == 2 {
+                    wrong.push("{after}: {of} {n}")
                 }
-                _ => {}
             }
         }
     }
@@ -990,7 +984,7 @@ test("who takes a thing over runs its first steps whole, and hears its sounds on
                 r.server.lead(one, ana)
             }
 
-            stopped += r.screen.at.things().filter(|other| other.near.out).len()
+            stopped += r.screen.at.things().count(|other| other.near.out)
 
             if let hers = r.screen.at.thing(one.id) {
                 if hers.player == ana {

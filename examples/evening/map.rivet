@@ -282,7 +282,7 @@ client {
                     }
                 }
 
-                let clean = button("Rub out", tool == .Rub)
+                let clean = button("Rub out", tool is .Rub)
 
                 on clean.Activated {
                     tool = .Rub
@@ -340,7 +340,7 @@ client {
 
             if Mine.mine.paper.role == .Leader {
                 row(46) {
-                    let yes = button("Understood", Mine.mine.paper.orders.find(|order| not order.heard) != nil, wide: 110)
+                    let yes = button("Understood", Mine.mine.paper.orders.any(|order| not order.heard), wide: 110)
 
                     on yes.Activated {
                         heard_it()

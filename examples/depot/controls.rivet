@@ -273,11 +273,11 @@ client {
         box_to = mouse_at
 
         -- Where nobody can go it lies above the rocks, so that it is seen.
-        let above = if aim == .NoWay { ground_at(mouse_at, HEIGHT + 0.2) } else { nil }
+        let above = if aim is .NoWay { ground_at(mouse_at, HEIGHT + 0.2) } else { nil }
         cursor.CFrame = flat(above ?? aim_at)
         cursor.Size = Vector3(0.2, height * 0.035, height * 0.035)
         cursor.Color = aim_color()
-        cursor.Transparency = if aim == .Nothing { 1 } else { 0.35 }
+        cursor.Transparency = if aim is .Nothing { 1 } else { 0.35 }
         mark.Transparency = math.min((os.clock() - marked) * 1.6, 1)
     }
 }

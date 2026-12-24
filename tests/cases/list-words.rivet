@@ -106,3 +106,12 @@ print(found?.name)
 if men.any(|man| man.name == "d") and not none.any(|_| true) {
     print("both")
 }
+
+fn over(n: number) -> number {
+    if n > 1 { math.huge } else { 0 / 0 }
+}
+
+print(men.least(|man| over(man.x)) == nil)
+print(men.least(|man| if man.x > 4 { nil } else { -man.x })?.name)
+print(men.least(|man| if man.x > 4 { man.name } else { nil })?.name)
+print(men.least(|man| man.name)?.name)

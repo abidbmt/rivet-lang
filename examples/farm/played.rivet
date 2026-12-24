@@ -235,20 +235,20 @@ client input struct Films {
 
 -- A player stands in the open, 25 metres in front of the other side's wall, where a bot begins a new life.
 fn stand_out(player: Player) {
-    let man = arena.of(player).find(|_| true) ?? return
+    let man = arena.of(player).first() ?? return
     let bot = bots.find(|bot| bot.man.near.side != man.near.side) ?? return
     let kept = bot.man.kept()
     let head = Vector3(0, 1.6 * METRE, 0)
     let chest = Vector3(0, 1.3 * METRE, 0)
 
     -- Nobody else of the other side is near it.
-    let alone = |spot: Vector3| arena.at.all.find(|other| other.id != bot.man.id and other.near.side == bot.man.near.side and not fallen(other.near) and (other.near.at - spot).Magnitude < 18 * METRE) == nil
+    let alone = |spot: Vector3| not arena.at.all.any(|other| other.id != bot.man.id and other.near.side == bot.man.near.side and not fallen(other.near) and (other.near.at - spot).Magnitude < 18 * METRE)
 
     let spots = [0, 15, -15, 30, -30, 45, -45]
         .map(|turn| kept.home + CFrame.fromOrientation(0, kept.facing + math.rad(turn), 0).LookVector * 25 * METRE)
         .filter(|spot| field.seen(kept.home + head, spot + chest, spot + head) != nil)
 
-    let spot = spots.find(alone) ?? spots.find(|_| true) ?? return
+    let spot = spots.find(alone) ?? spots.first() ?? return
     start(man)
     start(bot.man)
     bot.alive = false
@@ -561,7 +561,7 @@ test("who a player hits on the screen is who the server says they hit") {
 
         let there = hits.filter(|hit| hit.of == man.id and hit.who == bot.id).map(|hit| hit.number)
         let here = saw.filter(|hit| hit.who == bot.id).map(|hit| hit.number)
-        let both = here.filter(|number| there.contains(number)).len()
+        let both = here.count(|number| there.contains(number))
         print("{name}, {math.round((bot.near.at - man.near.at).Magnitude / METRE)} metres away: {fired} shots, {man.own().shots - shot} on the server; on the screen {here.len()} hit, {both} of them on the server too, which has {hits.len() - first}")
         expect(both >= here.len() - 1)
     }
@@ -615,9 +615,9 @@ test("a magazine is fired in two and a quarter seconds, and changed in three") {
 
     man.hands.reload.press()
     await task.wait(2.7)
-    expect(man.near.grip != .Ready)
+    expect(man.near.grip is not .Ready)
     await task.wait(0.4)
-    expect(own.rounds == 30 and own.spare.len() == 5 and man.near.grip == .Ready)
+    expect(own.rounds == 30 and own.spare.len() == 5 and man.near.grip is .Ready)
 
     -- With a round in the chamber it is one more, and the half-full one goes back in the pouch.
     man.hands.fire.press()
@@ -655,7 +655,7 @@ test("two shots to the chest kill, and he is back at his place four seconds late
     fire(home + metres(0, 1.66, 0))
     await task.wait(0.3)
     expect(fallen(bot.near) and hits.len() == 4)
-    expect(hits.filter(|hit| hit.dead).len() == 2)
+    expect(hits.count(|hit| hit.dead) == 2)
 }
 
 test("the magazine comes out to be looked at, and goes back in with what it held") {
@@ -666,11 +666,11 @@ test("the magazine comes out to be looked at, and goes back in with what it held
     man.hands.look = true
     man.hands.reload.press()
     await task.wait(1.2)
-    expect(man.near.grip == .Looking)
+    expect(man.near.grip is .Looking)
     expect(by_feel(own) == "About half, and 6 more on you")
     man.hands.look = false
     await task.wait(2)
-    expect(man.near.grip == .Ready)
+    expect(man.near.grip is .Ready)
     expect(own.rounds == 16)
 
     -- A tap changes it, unless none holds more.
@@ -902,18 +902,15 @@ client remote fn ask_tally() {
 
 client {
     heard.push(|sound| {
-        match sound {
-            Shot(of, number, _, _) => {
-                let key = of * 1000 + number
+        if let Shot(of, number, _, _) = sound {
+            let key = of * 1000 + number
 
-                if os.clock() - (heard_shots[key] ?? -10) < 2 {
-                    tally.twice += 1
-                }
-
-                heard_shots[key] = os.clock()
-                tally.shots += 1
+            if os.clock() - (heard_shots[key] ?? -10) < 2 {
+                tally.twice += 1
             }
-            _ => {}
+
+            heard_shots[key] = os.clock()
+            tally.shots += 1
         }
     })
 }
@@ -945,8 +942,8 @@ fn all_fight(players: [Player], seconds: number) -> int {
         let screens = tallies[player.Name]!
         let id = arena.of(player)[1].id
         let mine = hits.filter(|hit| hit.of == id)
-        let deaths = hits.filter(|hit| hit.who == id and hit.dead).len()
-        print("{player.Name}: {mine.len()} hits, {mine.filter(|hit| hit.dead).len()} kills, {deaths} deaths; the screen: {screens}")
+        let deaths = hits.count(|hit| hit.who == id and hit.dead)
+        print("{player.Name}: {mine.len()} hits, {mine.count(|hit| hit.dead)} kills, {deaths} deaths; the screen: {screens}")
         twice += screens.twice
     }
 

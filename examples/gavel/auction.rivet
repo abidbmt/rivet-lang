@@ -58,7 +58,7 @@ fn place(name: string, price: int) {
 
 -- A collector's bid: the next price for this raise, if they can pay it and aren't ahead already.
 pub fn take_bid(name: string, coins: int, raise: int) -> Result[int, string] {
-    if lot.stage != .Open {
+    if lot.stage is not .Open {
         return Err("Wait for the next lot")
     }
 
@@ -92,7 +92,7 @@ pub server remote fn bid(player: Player, raise: int) {
 
 -- One second of a lot: Old Marrow may bid, then the clock runs down.
 fn tick() {
-    if lot.stage != .Open {
+    if lot.stage is not .Open {
         return
     }
 
@@ -145,7 +145,7 @@ on Players.PlayerRemoving |player| {
 
 -- The hammer falls: the leader pays and takes it, or nobody does.
 pub fn hammer() {
-    if lot.stage != .Open {
+    if lot.stage is not .Open {
         return
     }
 
@@ -244,7 +244,7 @@ pub fn run_auction(hall: Folder, gavel: Part) {
             open_lot(curio)
             let shown = show_curio(curio, hall)
 
-            while lot.seconds > 0 and lot.stage == .Open {
+            while lot.seconds > 0 and lot.stage is .Open {
                 await task.wait(1)
                 tick()
             }
@@ -336,6 +336,6 @@ test("a lot whose leader left goes unsold") {
     expect(lot.leader == "Cy")
     await leave(cy)
     hammer()
-    expect(lot.stage == .Unsold)
+    expect(lot.stage is .Unsold)
     expect(sales[sales.len()].to == nil)
 }

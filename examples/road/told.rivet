@@ -82,7 +82,7 @@ client fn seats(found: Aboard, place: Place) -> string {
 
     for (i, seat) in found.vehicle.places.enumerate() {
         let other = worker(found.car, i)
-        let who = if other == nil { "free" } else if man_of(other!.near)?.out == true { "out" } else { other!.player?.DisplayName ?? "program" }
+        let who = if other == nil { "free" } else if man_of(other.near)?.out == true { "out" } else { other.player?.DisplayName ?? "program" }
         names.push("{i} {seat.name}: {if seat.at == place.at { "you" } else { who }}")
     }
 
@@ -140,12 +140,12 @@ client fn show_point(camera: Camera) {
         return
     }
 
-    let (there, seen) = camera.WorldToViewportPoint(at! * METRE)
+    let (there, seen) = camera.WorldToViewportPoint(at * METRE)
     let size = camera.ViewportSize
-    let far = "{math.round((at! - camera.CFrame.Position / METRE).Magnitude / 10) * 10} m"
+    let far = "{math.round((at - camera.CFrame.Position / METRE).Magnitude / 10) * 10} m"
 
     -- Outside the picture: on which side of it.
-    let aside: Vector3 = camera.CFrame.PointToObjectSpace(at! * METRE)
+    let aside: Vector3 = camera.CFrame.PointToObjectSpace(at * METRE)
     let left = aside.X < 0
     points = if seen { Vector2(there.X / size.X, there.Y / size.Y) } else { Vector2(if left { 0.1 } else { 0.9 }, 0.5) }
     points_far = if seen { "▼ {far}" } else if left { "◄ {far}" } else { "{far} ►" }

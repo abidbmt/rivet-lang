@@ -381,10 +381,10 @@ fn swinging_at(phase: Phase) -> number {
 
 test("a swing is wind-up, then the blade, then recovery") {
     let slash = SWORD.lights[1]
-    expect(phase_of(slash, 0.1, slash.wind) == .Winding)
+    expect(phase_of(slash, 0.1, slash.wind) is .Winding)
     expect(math.abs(swinging_at(phase_of(slash, 0.4, slash.wind)) - 0.1) < 0.000001)
-    expect(phase_of(slash, 0.6, slash.wind) == .Recovering)
-    expect(phase_of(slash, 0.8, slash.wind) == .Done)
+    expect(phase_of(slash, 0.6, slash.wind) is .Recovering)
+    expect(phase_of(slash, 0.8, slash.wind) is .Done)
 }
 
 test("a riposte winds up in half the time") {
@@ -473,15 +473,15 @@ test("a drawn swing's tip is where the server sweeps it") {
 
 test("a block raised just before a blow parries it; a heavy blow or no stamina breaks it") {
     let slash = SWORD.lights[1]
-    expect(blocked(slash, 0.1, 100, SWORD.guard) == .Parried)
+    expect(blocked(slash, 0.1, 100, SWORD.guard) is .Parried)
 
     expect(match blocked(slash, 1, 100, SWORD.guard) {
         Stopped(cost) => cost == 14
         Parried | Broken => false
     })
 
-    expect(blocked(slash, 1, 5, SWORD.guard) == .Broken)
-    expect(blocked(SWORD.heavy, 1, 100, SWORD.guard) == .Broken)
+    expect(blocked(slash, 1, 5, SWORD.guard) is .Broken)
+    expect(blocked(SWORD.heavy, 1, 100, SWORD.guard) is .Broken)
     expect(guarded(30) and not guarded(120))
 }
 

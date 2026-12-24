@@ -574,6 +574,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "this is always *, so no other value is it",
             "two * values are compared with `match`",
             "two tuples are compared value by value",
+            "this is *, so `==` can't compare it here",
         ],
     ),
     (
@@ -845,6 +846,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "wrong-type",
         &[
+            "`least` looks for the item with the least number, and this gives *",
             "`*` of * is *, and this is *",
             "`*` is given *, not *",
             "a value struct holds *",

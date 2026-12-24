@@ -309,7 +309,7 @@ pub struct Rifle {
     -- How full the magazine is, 0 to 1, and how many more have something in them: what a hand can feel.
     fn feels(self, shooting: Shooting) -> (number, int) {
         let chamber = if self.chambered { 1 } else { 0 }
-        ((self.rounds - chamber) / shooting.rounds, self.spare.filter(|rounds| rounds > 0).len())
+        ((self.rounds - chamber) / shooting.rounds, self.spare.count(|rounds| rounds > 0))
     }
 }
 
