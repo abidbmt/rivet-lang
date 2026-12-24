@@ -1,0 +1,10 @@
+ok    a top-level list's rows
+ok    rows come, go and move, and those that stay are kept
+ok    a list whose first goes and whose last comes, 25,000 times
+ok    an `if` and a `match` between two lists
+ok    an `if` with nothing after it, and children that never change, take no number
+ok    rows in groups: each team, then its players
+ok    a range's rows, with a block made again in each
+ok    the list of a function that gives its Instance, given its rows where it is called
+ok    code that gives a `LayoutOrder` orders its list itself
+9 tests: 9 passed, 0 failed

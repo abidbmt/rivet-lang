@@ -237,18 +237,18 @@ fn stand_out(player: Player) {
     let head = Vector3(0, 1.6 * METRE, 0)
     let chest = Vector3(0, 1.3 * METRE, 0)
 
-    for turn in [0, 15, -15, 30, -30, 45, -45] {
-        let ahead = CFrame.fromOrientation(0, kept.facing + math.rad(turn), 0).LookVector
-        let spot = kept.home + ahead * 25 * METRE
+    -- Nobody else of the other side is near it.
+    let alone = |spot: Vector3| arena.at.all.find(|other| other.id != bot.man.id and other.near.side == bot.man.near.side and not fallen(other.near) and (other.near.at - spot).Magnitude < 18 * METRE) == nil
 
-        if field.seen(kept.home + head, spot + chest, spot + head) != nil {
-            start(man)
-            start(bot.man)
-            bot.alive = false
-            man.near.at = spot
-            return
-        }
-    }
+    let spots = [0, 15, -15, 30, -30, 45, -45]
+        .map(|turn| kept.home + CFrame.fromOrientation(0, kept.facing + math.rad(turn), 0).LookVector * 25 * METRE)
+        .filter(|spot| field.seen(kept.home + head, spot + chest, spot + head) != nil)
+
+    let spot = spots.find(alone) ?? spots.find(|_| true) ?? return
+    start(man)
+    start(bot.man)
+    bot.alive = false
+    man.near.at = spot
 }
 
 @limit(per_second: 1)

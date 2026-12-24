@@ -38,6 +38,7 @@ pub mod next;
 pub mod numbers;
 pub mod opening;
 pub mod optimize;
+pub mod order;
 pub mod packages;
 pub mod place;
 pub mod plugin;
