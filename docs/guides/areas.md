@@ -1,5 +1,10 @@
 # Areas and hits
 
+<!-- guide 170
+job: lava, a hill to hold, a ray or a swing that hits a player
+luau: `Touched` and `GetPlayerFromCharacter`, ZonePlus, `RaycastParams` by hand
+-->
+
 Lava that burns while you stand in it, a hill you hold, a pebble that hits the first player in its way. In Luau, that is `Touched` and `TouchEnded`, which fire many times a step and miss players who stand still, `GetPlayerFromCharacter` on every part that bumps, a table of who is in, and `RaycastParams` filled by hand; or ZonePlus or QuickZone. In Rivet, a part says who is in it, and `rivet.hits` finds what a ray or a swing meets.
 
 ## Who is in a part

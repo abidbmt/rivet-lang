@@ -341,32 +341,27 @@ return function(S)
 
 	-- The parts a query may count, in the order they were made: Roblox gives
 	-- them in no order it promises.
-	local function parts(world, params: any, meets: (at: any, half: vector) -> boolean): { any }
+	local function parts(world, params: any, about: vector, reach: number, meets: (at: any, half: vector) -> boolean): { any }
 		local out = {}
 		params = params or S.OverlapParams.new()
 		local listed = params.FilterDescendantsInstances
 		local include = params.FilterType == Enum.RaycastFilterType.Include
 		local function visit(i)
 			local r = rec[i]
-			if r.class.is.BasePart and r.class.name ~= "Terrain" then
-				local collides = get(i, r, "CanCollide")
-				local counts = collides or (get(i, r, "CanQuery") and not params.RespectCanCollide)
-				if counts and S.groups_meet(params.CollisionGroup, get(i, r, "CollisionGroup")) then
-					local named = false
-					for _, l in listed do
-						named = named or l == i or methods.IsDescendantOf(i, l)
-					end
-					if named == include and meets(I.where_part(i, r, "CFrame"), get(i, r, "Size") / 2) then
-						table.insert(out, i)
-					end
+			local collides = get(i, r, "CanCollide")
+			local counts = collides or (get(i, r, "CanQuery") and not params.RespectCanCollide)
+			if counts and S.groups_meet(params.CollisionGroup, get(i, r, "CollisionGroup")) then
+				local named = false
+				for _, l in listed do
+					named = named or l == i or methods.IsDescendantOf(i, l)
+				end
+				if named == include and meets(I.where_part(i, r, "CFrame"), get(i, r, "Size") / 2) then
+					table.insert(out, i)
 				end
 			end
-			for _, k in r.kids do
-				visit(k)
-			end
 		end
-		for _, k in rec[world].kids do
-			visit(k)
+		for _, i in S.near.around(world, about, reach) do
+			visit(i)
 		end
 		table.sort(out, function(a, b)
 			return rec[a].made < rec[b].made
@@ -381,12 +376,12 @@ return function(S)
 	-- By each part's box, whatever its shape, as Roblox's "bounds" say.
 	class_methods.WorldRoot.GetPartBoundsInBox = function(world, at: any, size: vector, params: any)
 		local half = vector.max(size, vector.zero) / 2
-		return parts(world, params, function(part, its)
+		return parts(world, params, at.Position, vector.magnitude(half), function(part, its)
 			return boxes_touch(at, half, part, its)
 		end)
 	end
 	class_methods.WorldRoot.GetPartBoundsInRadius = function(world, at: vector, radius: number, params: any)
-		return parts(world, params, function(part, its)
+		return parts(world, params, at, radius, function(part, its)
 			local o: vector = part:PointToObjectSpace(at)
 			local close = vector.max(vector.min(o, its), -its)
 			return vector.magnitude(o - close) <= radius

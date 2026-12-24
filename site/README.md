@@ -27,7 +27,7 @@ Its addresses are plain names, which the artifact's address keeps: `#docs` (the 
 
 - **A `rivet` sample has "Try it"**, which opens the program the page has built up to that sample, by the rules `compiler/tests/docs.rs` builds it with, with the cursor on the sample. A sample that needs a package or a Luau module stays on the page, and so does a piece of language.md that isn't a program alone.
 - **A `luau,beside` block stands beside its Rivet**, and under it on a phone.
-- **The sidebar** has the pages in the order the READMEs link them (`doc_paths` in `page.py`).
+- **The sidebar** has the pages in the order the READMEs link them (`doc_paths` in `page.py`), with the lists `tools/lists.py` makes filled in.
 
 ## A game's page
 

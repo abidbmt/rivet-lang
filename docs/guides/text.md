@@ -1,5 +1,10 @@
 # Text for players
 
+<!-- guide 120
+job: names, prices, counts and places, in rich text that can't break
+luau: `gsub` of `<` and `&`, `addCommas`, `if n == 1 then` for plurals
+-->
+
 What a player reads is put together from the game's values: a name, a price, a count, a place on the board. Rivet checks rich text as it compiles, escapes what a player typed, and writes numbers and counts the way players read them. There is no `string.gsub` of `<` and `&`, no `addCommas`, and no `if n == 1 then "egg" else "eggs"`.
 
 ## Rich text

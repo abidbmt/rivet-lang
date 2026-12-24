@@ -379,3 +379,20 @@ test("nothing leads into or out of nowhere") {
         expect(not ways.straight(from, to))
     }
 }
+
+test("a goal on the very edge of the map, or on the line between two squares, is seen from everywhere") {
+    let across = 64
+    let ways = Ways.of(across, across, CELL, |_, _| true)
+    let dice = Random.new(3)
+    let last = across - 1
+
+    for _ in 1..2000 {
+        let from = Vector3(dice.NextInteger(0, last * CELL), 0, dice.NextInteger(0, last * CELL))
+        let along = dice.NextInteger(0, last) * CELL
+
+        for to in [Vector3(along, 0, 0), Vector3(0, 0, along), Vector3(along, 0, last * CELL), Vector3(last * CELL, 0, along)] {
+            expect(ways.straight(from, to))
+            expect(ways.straight(to, from))
+        }
+    }
+}

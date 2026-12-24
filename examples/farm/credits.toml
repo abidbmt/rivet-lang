@@ -21,3 +21,19 @@ maker = "Coll Anderson, 3maze, Audiobeast, Levan Nadashvili, Pole Position Produ
 source = "https://sonniss.com/gameaudiogdc"
 license = "Sonniss GameAudioGDC, free in games"
 taken = "2026-12-24"
+
+[[credit]]
+files = ["swings.rivet"]
+name = "Open Motion Project: eleven steps measured from it, changed"
+maker = "ACCAD, The Ohio State University"
+source = "https://accad.osu.edu/research/motion-lab/mocap-system-and-data"
+license = "CC BY 3.0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["swings.rivet"]
+name = "Graphics Lab Motion Capture Database, created with funding from NSF EIA-0196217: steps on stairs measured from it, changed"
+maker = "Carnegie Mellon University"
+source = "http://mocap.cs.cmu.edu"
+license = "Free to change and use, also in what is sold; the recordings themselves may not be resold"
+taken = "2026-12-24"

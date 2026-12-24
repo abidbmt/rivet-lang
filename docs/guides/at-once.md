@@ -1,5 +1,10 @@
 # Acting at once
 
+<!-- guide 50
+job: a dash, a blow or a car that shows at once on its player's screen, while the server decides
+luau: the same rule written once a side, and the code that undoes a wrong guess
+-->
+
 A player presses Q and dashes. Their own screen must show it at once, and the server must still decide, or a changed client dashes forever. In Luau you write the dash twice, once for each side, and then the code that puts the player's screen right when the server says no.
 
 With `rivet.act`, part of Rivet's framework, you write it once, as a **step**: a function that runs 60 times a second on the player's machine and on the server. When the two come out different, the player's screen goes back to what the server says and runs the steps since again. Elsewhere this is called client prediction with rollback, or hiding lag. Use it for what a player leads: a dash, a fighter, a car.

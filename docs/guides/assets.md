@@ -1,5 +1,10 @@
 # Models, animations, sounds and images
 
+<!-- guide 140
+job: named once by file or id, used by name
+luau: `"rbxassetid://..."` strings, LoadAnimation by hand
+-->
+
 In Luau, an animation or a sound is a number in a string, `"rbxassetid://522635514"`, copied wherever it is used, then loaded onto each character's Animator by hand. In Rivet, an `asset struct` names each once, by its id, and the game plays it by name.
 
 ```rivet

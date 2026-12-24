@@ -1,5 +1,10 @@
 # A soldier with a rifle
 
+<!-- guide 80
+job: they walk, climb, lean, aim, fire and fall, at once for their player, and the server decides who was hit
+luau: a controller, a gun framework and a lag compensator, made to fit
+-->
+
 They walk, run, crouch, lean, climb over a wall, aim, fire, reload and fall. Their own player sees all of it at once, and the server decides who was hit. In Luau that is some thousand lines, written once for each side, before the first shot feels right.
 
 Rivet has these parts ready. This guide puts them together on a flat field, from an empty folder, in about 15 minutes. It assumes [Acting at once](at-once.md): a step, `near`, `own` and `hands`.

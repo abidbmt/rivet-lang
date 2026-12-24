@@ -1,7 +1,6 @@
-use arena.{arena}
 use pointing.{point_at}
-use seats.{crew_of, in_or_out, numbered, take_seat}
-use things.{Man, man_of}
+use view.{played}
+use seats.{crew_of, in_or_out, man_led_by, numbered, take_seat}
 
 -- Programs in the seats that no player has.
 
@@ -17,8 +16,10 @@ client remote fn try_point(at: Vector3) {
     point_at(at)
 }
 
-fn man(player: Player) -> Man {
-    man_of(arena.of(player).find(|mover| man_of(mover.near) != nil)!.near)!
+client remote fn drive_on() {
+    played = |hands| {
+        hands.gas = 1
+    }
 }
 
 -- Who sits in the three seats: a player's name, "program" or "nobody".
@@ -35,7 +36,7 @@ fn who(number: int) -> string {
 test("programs take the seats that are left, and make room for players") {
     let ana = await join("Ana")
     await task.wait(3.5)
-    let number = man(ana).seat!.car
+    let number = man_led_by(ana)!.seat!.car
     expect(who(number) == "Ana program program")
 
     -- To the gun: the program there takes the wheel.
@@ -73,4 +74,33 @@ test("programs take the seats that are left, and make room for players") {
     await task.wait(5)
     let (_, car) = numbered(number)!
     expect(car.motion.speed.Magnitude < 0.1)
+}
+
+test("the car stops for the driver who gets out at speed, and waits until the crew drives on") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    await task.wait(1)
+    let number = man_led_by(ana)!.seat!.car
+    try_point(ben, Vector3(200, 0, 0))
+    drive_on(ana)
+    await task.wait(6)
+    let (_, car) = numbered(number)!
+    print("{car.motion.speed.Magnitude * 3.6} km/h when she gets out")
+    expect(car.motion.speed.Magnitude > 6)
+    try_door(ana)
+    await task.wait(5)
+    let (_, car) = numbered(number)!
+    let far = (car.motion.at.Position - man_led_by(ana)!.body.at).Magnitude
+    print("it stands {far} m from her")
+    expect(car.motion.speed.Magnitude < 0.1 and far < 20)
+
+    -- What was ordered before she got out doesn't count.
+    await task.wait(5)
+    let (_, car) = numbered(number)!
+    expect(car.motion.speed.Magnitude < 0.1)
+    let from = car.motion.at.X
+    try_point(ben, Vector3(from + 40, 0, 0))
+    await task.wait(12)
+    let (_, car) = numbered(number)!
+    expect(math.abs(car.motion.at.X - from - 40) < 8)
 }

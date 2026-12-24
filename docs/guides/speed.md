@@ -1,5 +1,10 @@
 # Speed
 
+<!-- guide 280
+job: what a step costs, where the time and the bytes go, and the two changes that help most
+luau: the MicroProfiler and `os.clock()`, by hand
+-->
+
 A server runs a game's code 60 times a second, so all of it together has 16.7 ms each time. When it takes longer, every player feels it. This guide shows how to find what costs, and the two changes that help most: do it less often, and send less.
 
 Rivet writes the fast Luau for you, so there is nothing to tune in how a line is written ([Fast by default](shipping.md#fast-by-default)). What is left is what the game does, and how often.

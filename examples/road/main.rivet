@@ -37,8 +37,9 @@ fn seat(who: Mover) {
             continue
         }
 
-        if let place = free(mover, car.model.table()) {
-            sit(who, number, place)
+        let place = free(mover, car.model.table()) ?? continue
+
+        if sit(who, number, place) {
             return
         }
     }

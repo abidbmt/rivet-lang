@@ -1685,6 +1685,9 @@ end
 @native local function near(a: Vector3, b: Vector3, by: number): boolean
 	return not (math.abs(a.X - b.X) > by or math.abs(a.Y - b.Y) > by or math.abs(a.Z - b.Z) > by)
 end
+local function put(at: number, to: buffer, from: number)
+	buffer.copy(to, from, out, 0, at)
+end
 local function places2(at: number, a: Vector2, was: Vector2, n: number): number
 	at = place(at, a.X, was.X, n)
 	return place(at, a.Y, was.Y, n)
