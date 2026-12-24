@@ -19,7 +19,7 @@ use wounds.{Wounds}
 
 let AGAIN = 8            -- seconds until a crew has a new vehicle
 let APART = 7            -- metres between two vehicles that begin
-let EVERY = 6            -- steps from one look at what wears on to the next
+let EVERY = 12           -- steps from one look at what wears on to the next
 let WRECKS = 6           -- that stay; the oldest goes for a new one
 
 -- Where a vehicle begins, and begins again: at the step `again`, 0 while it is whole. `crew` is who was in it when it was
@@ -270,7 +270,7 @@ pub fn umpire(tick: int) {
         judge(report)
     }
 
-    -- In each step a sixth of them.
+    -- In each step a twelfth of them.
     for mover in arena.at.things() {
         if (tick + mover.id) % EVERY == 0 {
             match mover.near.what {

@@ -261,11 +261,18 @@ pub server remote fn in_or_out(player: Player) {
     change(led_by(player) ?? return)
 }
 
--- A player whose man is down goes on as the program's man in another seat, and the program lies there instead.
+-- A program's man who got out of a car and can do something.
+fn mate_outside(number: int) -> Mover? {
+    arena.at.things().find(|mover| mover.player == nil and mover.kept().got_out_of == number and man_of(mover.near)?.out == false)
+}
+
+-- A player whose man is down goes on as the program's man in another seat, and the program lies there instead. Where nobody
+-- sits, it is the man who got out, and he gets in.
 fn become(who: Mover, place: int) {
     let man = man_of(who.near) ?? return
     let (mover, car) = numbered(man.seat?.car ?? return) ?? return
-    let other = sits_in(mover, place) ?? return
+    let there = sits_in(mover, place)
+    let other = there ?? mate_outside(car.number) ?? return
     let its = man_of(other.near) ?? return
 
     if other.player != nil or its.out or car.lost {
@@ -280,6 +287,13 @@ fn become(who: Mover, place: int) {
         if seat != nil and car.model.table().places[seat.place].job == .Driver {
             arena.lead(mover, one.player)
         }
+    }
+
+    if there == nil {
+        other.kept().got_out_of = 0
+        riders[car.number]!.remove(who.id)
+        riders[car.number]!.add(other.id)
+        sit(who, car.number, place)
     }
 }
 

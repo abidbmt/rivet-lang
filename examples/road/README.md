@@ -55,7 +55,7 @@ A hit begins something. A holed radiator loses its water, and minutes later the 
 
 A man is hurt where he was hit: the head, the chest, the arms or the legs. Bad arms load and aim slowly, bad legs brake badly, and whoever bleeds has so many seconds. No clock heals him. A player whose man is down goes on as another of the crew, with 1, 2 or 3.
 
-The crew's list at the left edge says what is wrong, the worst first, and one held key does something about it: H for what is most urgent, and G for something else. In a seat: the extinguisher, a bandage, a new glass for the sight. Beside the car: a hole plugged, water filled up, the spare wheel. At home, within 45 metres of where the car began, everything can be mended and everybody seen to. Whoever does it does nothing else meanwhile. Programs do the same, the loader first, then the gunner, and the driver last. They take the seat of one who is down, drive home with a car that leaks, and jump out of one that is about to blow.
+The crew's list at the left edge says what is wrong, the worst first, and one held key does something about it: H for what is most urgent, and G for something else. In a seat: the extinguisher, a bandage, a new glass for the sight. Beside the car: a hole plugged, water filled up, the spare wheel. At home, within 45 metres of where the car began, everything can be mended and everybody seen to. Whoever does it does nothing else meanwhile. Programs do the same, the loader first, then the gunner, and the driver last. At home the driver helps the loader outside. They take the seat of one who is down, drive home with a car that leaks, and jump out of one that is about to blow.
 
 A car is lost when its powder blows, when all of it burns, or when nobody in it can do anything more. It stays where it stopped, as a wreck. Its crew has a new one 8 seconds later, also those who jumped out. R leaves a car that doesn't drive, which is for its driver to say when that is a player.
 
@@ -114,4 +114,4 @@ A thousand hits on each vehicle, from 100 to 800 metres and from all sides, with
 
 Of the solid shells that went into the Heron, 29 of 100 set it on fire or its powder off; the survey of 1945 has 30.5 for tanks.
 
-Forty vehicles that all leak, half of them on fire and a man bleeding in each seat, with their crews at work, take a Roblox server 0.23 ms a step in three runs, and 0.67 ms in the slowest of 3,600 steps.
+Forty vehicles that all leak, half of them on fire and a man bleeding in each seat, with their crews at work, take a Roblox server 0.18 ms a step in the slowest of three runs, and 0.47 ms in the slowest of their 3,600 steps.

@@ -11,6 +11,7 @@ use wounds.{Wounds}
 -- What programs do after a hit: they put fires out, bandage, take the seat of one who is down, mend what they can where the
 -- car stands, and jump out of one that is about to blow. A player's own hands are on the keys H and G.
 
+let HANDS = 12           -- steps from one move of a program's hands to the next
 let CLOSE = 14           -- metres from a burning car that are too near
 let STILL = 0.4          -- metres a second
 let RESTS = 8            -- seconds at home until others have taken the places of the dead
@@ -72,6 +73,11 @@ fn take_seats(mover: Mover, car: Car) {
     let gunner = vehicle.place_for(.Gunner)
     let spare = program(mover, vehicle.place_for(.Commander)) ?? rider(mover, car)
 
+    -- He is out there, and comes back.
+    if sits_in(mover, driver) == nil and outside(car.number) > 0 {
+        return
+    }
+
     if missing(mover, driver) {
         let who = spare ?? program(mover, gunner) ?? return
         sit(who, car.number, driver)
@@ -97,6 +103,9 @@ fn share_out(mover: Mover, car: Car, calm: bool) {
     let stands = car.motion.speed.Magnitude < STILL
     let vehicle = car.model.table()
     let taken: [Deed] = []
+
+    -- Whether there is more to do outside than there are hands.
+    let calls = stands and calm and mover.player == nil and hands_needed(car) > 0 and hands_needed(car) > outside(car.number)
 
     for (man, _) in crew_of(car.number) {
         if let does = man_of(man.near)?.does {
@@ -124,12 +133,17 @@ fn share_out(mover: Mover, car: Car, calm: bool) {
 
             if let wants = kept.wants {
                 taken.push(wants)
-            } else if stands and calm and (job == .Commander or job == .Rider) and needs_hands(car) and mover.player == nil {
+            } else if calls and gets_out(job, car) {
                 get_out(who)
                 return
             }
         }
     }
+}
+
+-- At home the driver helps too. The gunner stays at the gun.
+fn gets_out(job: Job, car: Car) -> bool {
+    job == .Commander or job == .Rider or (job == .Driver and at_home(car))
 }
 
 fn worth(deed: Deed, job: Job, stands: bool, calm: bool) -> bool {
@@ -140,27 +154,39 @@ fn worth(deed: Deed, job: Job, stands: bool, calm: bool) -> bool {
     }
 }
 
--- Whether there is something to do that one gets out for.
-pub fn needs_hands(car: Car) -> bool {
+-- How many things there are to do that one gets out for.
+fn hands_needed(car: Car) -> int {
     let harm = car.harm
+    let home = at_home(car)
+    var count = 0
 
     for (i, part) in car.model.table().parts.enumerate() {
-        let now = harm.part(i)
-
-        if part.job.man() or now == .Whole {
+        if part.job.man() or harm.part(i) == .Whole {
             continue
         }
 
-        if at_home(car) or part.job == .Wheel or part.holds > 0 and machine_leaks(car, i) {
-            return true
+        if home or part.job == .Wheel or part.holds > 0 and machine_leaks(car, i) {
+            count += 1
         }
     }
 
-    at_home(car) and crew_of(car.number).any(|one| {
-        let (man, _) = one
-        let wounds = man_of(man.near)!.wounds
-        wounds.hurt() and not wounds.dead()
-    })
+    if home {
+        for (man, _) in crew_of(car.number) {
+            let wounds = man_of(man.near)!.wounds
+            count += if wounds.hurt() and not wounds.dead() { 1 } else { 0 }
+        }
+    }
+
+    count
+}
+
+pub fn needs_hands(car: Car) -> bool {
+    hands_needed(car) > 0
+}
+
+-- The programs that got out of it.
+fn outside(number: int) -> int {
+    arena.at.things().count(|mover| mover.player == nil and mover.kept().got_out_of == number)
 }
 
 fn machine_leaks(car: Car, part: int) -> bool {
@@ -217,7 +243,8 @@ fn mind_outside(who: Mover, man: Man, calm: bool, looks: bool) {
         let wants = who.kept().wants
 
         if wants == nil or not can.contains(wants) {
-            who.kept().wants = can.find(|deed| deed.task.outside() and not done_by_another(car.number, who, deed))
+            let others = done_by_others(car.number, who)
+            who.kept().wants = can.find(|deed| deed.task.outside() and not others.contains(deed))
         }
     } else if who.kept().wants == nil {
         return
@@ -243,15 +270,23 @@ fn mind_outside(who: Mover, man: Man, calm: bool, looks: bool) {
     hands.gas = if Vector3(way.X, 0, way.Z).Magnitude > 1.1 { 1 } else { 0 }
 }
 
-fn done_by_another(number: int, who: Mover, deed: Deed) -> bool {
-    arena.at.things().any(|other| other.id != who.id and other.kept().got_out_of == number and other.kept().wants == deed)
+fn done_by_others(number: int, who: Mover) -> [Deed] {
+    let found: [Deed] = []
+
+    for other in arena.at.things() {
+        if other.id != who.id and other.kept().got_out_of == number {
+            found.push(other.kept().wants ?? continue)
+        }
+    }
+
+    found
 }
 
--- One step of what everybody does with their hands. `calm` says it of a car. A program's hands move ten times a second, and
+-- One step of what everybody does with their hands. `calm` says it of a car. A program's hands move five times a second, and
 -- a player's in each step, for their bar to run smoothly.
 pub fn lend_hands(tick: int, calm: fn(int) -> bool) {
     for who in arena.at.things() {
-        let looks = (tick + who.id) % 6 == 0
+        let looks = (tick + who.id) % HANDS == 0
 
         if who.player == nil and not looks {
             continue
@@ -266,10 +301,10 @@ pub fn lend_hands(tick: int, calm: fn(int) -> bool) {
         }
 
         if man.seat == nil and who.kept().got_out_of != 0 and not man.out {
-            mind_outside(who, man, calm(who.kept().got_out_of), looks: (tick + who.id) % 18 == 0)
+            mind_outside(who, man, calm(who.kept().got_out_of), looks: (tick + who.id) % (HANDS * 2) == 0)
         }
 
-        work(who, who.kept().wants, 6 / RATE)
+        work(who, who.kept().wants, HANDS / RATE)
     }
 }
 
