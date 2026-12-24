@@ -1,6 +1,6 @@
 use rivet.act.{RATE}
 use rivet.bullet.{Round, fly, shot}
-use rivet.rifle.{Hold, Rifle, RifleHands, carried, eye_frame, gun_at, handle}
+use rivet.rifle.{Hold, Rifle, RifleHands, carried, eye_frame, gun_at, handle, shoulders_at}
 use rivet.spring.{eased}
 use rivet.walk.{WalkHands}
 use rivet.window.{fit, room}
@@ -21,8 +21,8 @@ use told.{line, silent}
 use view.{away}
 use worn.{model_of}
 
--- A death again: its last five seconds as whoever fell saw them, then as whoever shot did, at half speed, with
--- the bullet's line. Whoever leads the evening sees any death of the last five minutes, also from above.
+-- A death again: its last seconds as whoever fell saw them, then as whoever shot did, at half speed, with the
+-- bullet's line. Whoever leads the evening sees any death of the last five minutes, also from above.
 --
 -- Nobody finds a living enemy with it. A player sees only their own death, while they lie there, and nothing
 -- after it; what they see through the other's eyes leaves out the others of that side. Whoever leads sees no
@@ -1005,9 +1005,10 @@ client fn look_through(now: Showing, id: int, body: Stance) {
     -- At the end the rifle goes down out of the picture, and then the eye turns.
     if now.held < LOWERS {
         let low = CFrame(Vector3(0, -0.5 * METRE, 0) * (now.held / LOWERS) ^ 2)
-        let gun = eye * low * eye.Inverse() * gun_at(eye, near.body, near.arms, hold, tired, numbers.man)
+        let lower = eye * low * eye.Inverse()
+        let gun = lower * gun_at(eye, near.body, near.arms, hold, tired, numbers.man)
         let since = since_shot(id, tick) + now.held
-        hand?.hold_up(near.arms, gun, numbers.man.gun, .Full, since < 0.1, since)
+        hand?.hold_up(near.arms, gun, numbers.man.gun, .Full, since < 0.1, since, lower * shoulders_at(eye, hold, numbers.man.gun))
         let _ = hand?.sounds(near.arms)
     } else {
         hand?.put_away()
@@ -1023,7 +1024,7 @@ client fn look_as_seen(now: Showing, seen: Seen) {
     if now.held > 0 {
         hand?.put_away()
     } else {
-        hand?.hold_up(seen.near.arms, seen.gun, numbers.man.gun, seen.load, seen.pulled, seen.since)
+        hand?.hold_up(seen.near.arms, seen.gun, numbers.man.gun, seen.load, seen.pulled, seen.since, seen.shoulders)
         let _ = hand?.sounds(seen.near.arms)
     }
 }

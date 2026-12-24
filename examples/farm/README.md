@@ -20,7 +20,8 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [ways.rivet](ways.rivet) | Where a bot can stand, walk, climb and hide, worked out from the field |
 | [sides.rivet](sides.rivet) | Who stands on which side |
 | [death.rivet](death.rivet), [places.rivet](places.rivet) | What a player sees and is told when they die, and what each part of the farm is called |
-| [again.rivet](again.rivet) | A death again: K after it shows its last five seconds with both pairs of eyes, the bullet's line and the reason, and any key goes back. L shows whoever leads the evening any death of the last five minutes, also from above: left and right for another, up for other eyes, down for the speed |
+| [again.rivet](again.rivet) | A death again: K after it shows its last seconds with both pairs of eyes, the bullet's line and the reason, and any key goes back. L shows whoever leads the evening any death of the last five minutes, also from above: left and right for another, up for other eyes, down for the speed |
+| [remember.rivet](remember.rivet), [aimed.rivet](aimed.rivet) | What a death is shown from: each frame your own screen drew, and each step of how whoever shot looked and held the gun |
 | [loading.rivet](loading.rivet) | Black, until the soldiers and the gun have their pictures |
 | [told.rivet](told.rivet) | The one line of words on the screen |
 | [taught.rivet](taught.rivet) | What the farm teaches: a key and a few words, once, while nobody could be shot |
@@ -38,6 +39,7 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [measure.rivet](measure.rivet) | What a playtest in Studio logs |
 | [morning.rivet](morning.rivet) | A foggy morning that the sun clears in a quarter of an hour, for players and programs alike. The farm starts at noon; in Studio the 5 key makes it morning |
 | [played.rivet](played.rivet) | The farm played by a script, for its tests. In Studio the 2 key plays a tour, the 3 key fights, and the 4 key brings a death within seconds |
+| [compared.rivet](compared.rivet) | Holds each frame of a death shown again against what the two screens drew when it happened |
 | [battle.rivet](battle.rivet) | The bots fight each other, and the numbers say what kind of fight it is |
 
 W, A, S and D walk, Shift runs, C crouches, Q and E lean, Space climbs what is up to your chest. The left button fires, the right one brings the sight up, and Shift then holds your breath. R changes the magazine; hold it to take the magazine out and see how much is in it. V switches between single shots, which is how you begin, and automatic.
