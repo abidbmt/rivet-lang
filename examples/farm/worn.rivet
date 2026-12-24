@@ -98,6 +98,11 @@ pub client fn show(id: int, side: Side, figure: Drawn, pixels: number) {
     man.bones[23].Transform = man.off[23] * back * pose.magazine
 }
 
+-- The Model of somebody who is on the screen.
+pub client fn model_of(id: int) -> Model? {
+    worn[id]?.model
+}
+
 pub client fn take_away(id: int) {
     if let man = worn[id] {
         man.model.Destroy()

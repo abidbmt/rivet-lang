@@ -111,6 +111,8 @@ client {
 }
 ```
 
+The farm shows a death with both pairs of eyes, the bullet's line and the reason: [again.rivet](../examples/farm/again.rivet).
+
 ## On the server
 
 `witness_of(arena, show)` gives a `Witness`. `show` sends a piece to a player through the game's own remote, reliably.
