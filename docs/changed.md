@@ -61,6 +61,26 @@ test("a soldier is there after an outage") {
 }
 ```
 
+### A Roblox call that gives two values gives both
+
+`camera.WorldToViewportPoint` gives a place and whether it is on the screen, and it was `any`, so the second was lost, and taking both apart stopped in the game. It and nineteen more, such as `Players.GetUserThumbnailAsync` and `part.CanSetNetworkOwnership`, give a tuple now. [Types](../language.md#types)
+
+```rivet,before
+client {
+    let camera = workspace.CurrentCamera!
+    let point: Vector3 = camera.WorldToViewportPoint(Vector3(0, 5, 0))
+    print("{point.X}")
+}
+```
+
+```rivet,new
+client {
+    let camera = workspace.CurrentCamera!
+    let (point, on_screen) = camera.WorldToViewportPoint(Vector3(0, 5, 0))
+    print("{point.X} {on_screen}")
+}
+```
+
 ### `rivet.act` sends one packet
 
 One `rules` serves both sides, and the server sends one `Packet`, which holds all it says. A game took a message apart into four values, passed each through its remote by hand, and named the types of its rules a second time. The setup below was 12 lines and is 10. [Acting at once](guides/at-once.md#the-two-sides)

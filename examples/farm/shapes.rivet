@@ -1,0 +1,75 @@
+use body.{Part, Stance, flat_speed}
+use feet.{Feet, down_for, standing}
+use numbers.{METRE, numbers}
+use pose.{Goals, lower, under, upper}
+use skeleton.{BELLY_AT, CHEST_AT, SHIN, THIGH, THIGH_AT, bent, limb, mirrored}
+use soldier.{eased}
+
+-- What a bullet meets: the same body as the one drawn. The head and the chest come from the same lines as the
+-- picture's. The legs are where a walk has them; a screen's own feet may be a little ahead or behind.
+
+pub struct Limb {
+    part: Part
+    at: CFrame
+    size: Vector3
+}
+
+fn block(part: Part, from: Vector3, to: Vector3, right: Vector3, wide: number, deep: number, more: number) -> Limb {
+    let long = (to - from).Magnitude + more * METRE
+    Limb(part: part, at: limb((from + to) / 2, from - to, right), size: Vector3(wide * METRE, long, deep * METRE))
+}
+
+pub fn shapes(body: Stance) -> [Limb] {
+    let near = body.near
+    let goals = Goals()
+    let down = eased(near.crouch)
+    let flat = Vector3(near.velocity.X, 0, near.velocity.Z)
+    let speed = flat_speed(near)
+    var yaw = near.yaw - 0.35
+
+    if speed > 0.3 {
+        let way = (math.atan2(-flat.X, -flat.Z) - near.yaw + math.pi) % (2 * math.pi) - math.pi
+        let to = if math.abs(way) > 1.95 { (way + 2 * math.pi) % (2 * math.pi) - math.pi } else { way }
+        yaw = near.yaw + math.clamp(to, -1.05, 0.75)
+    }
+
+    upper(body, goals, if near.low { 1 } else { 0 })
+    lower(body, goals, Feet(hips: yaw))
+    let (neck, chest) = under(goals)
+    let hips_turn = goals.hips.Rotation
+    let belly_turn = hips_turn.Lerp(chest.Rotation, 0.5)
+    let belly = chest.Position - belly_turn * CHEST_AT
+    let hips = hips_turn + (belly - hips_turn * BELLY_AT)
+    let head = goals.head
+
+    let made = [
+        Limb(part: .Head, at: head * CFrame(0, 0.37, -0.05), size: Vector3(0.18, 0.26, 0.23) * METRE),
+        block(.Body, neck.Position, chest.Position, chest.RightVector, 0.42, 0.27, 0.02),
+        block(.Body, chest.Position, hips.Position, hips.RightVector, 0.36, 0.25, 0.1),
+    ]
+
+    let turn = CFrame.Angles(0, yaw, 0)
+
+    for side in [-1, 1] {
+        let hip = hips * mirrored(THIGH_AT, side)
+        let (stand, _) = standing(side, down)
+        var ankle = body.feet + turn * stand + Vector3(0, if side > 0 { 0.4 + 0.25 * down } else { 0.4 }, 0)
+
+        if speed > 0.3 {
+            let phase = (near.stride + if side < 0 { 0 } else { 0.5 }) % 1
+            let share = down_for(speed)
+            let long = share * numbers.walking.pace(speed, near.crouch) * METRE
+            let swings = phase > share
+            let t = if swings { (phase - share) / (1 - share) } else { phase / share }
+            let ahead = if swings { math.lerp(-0.55, 0.45, eased(t)) } else { 0.45 - t }
+            let lift = if swings { math.sin(t * math.pi) * 0.25 * math.clamp(speed / 2.6, 0.55, 1.5) } else { 0 }
+            ankle = body.feet + flat.Unit * (ahead * long) + turn * Vector3(side * 0.32, 0, 0.35) + Vector3(0, 0.4 + lift * METRE, 0)
+        }
+
+        let (knee, foot) = bent(hip, ankle, THIGH, SHIN, turn * Vector3(side * 0.1, 0.1, -1))
+        made.push(block(.Leg, hip, knee, hips.RightVector, 0.17, 0.17, 0))
+        made.push(block(.Leg, knee, foot, hips.RightVector, 0.13, 0.13, 0.12))
+    }
+
+    made
+}

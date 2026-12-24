@@ -30,6 +30,10 @@ pub struct Repaired {
     pub names: HashSet<String>,
 }
 
+/// How one part (file) of a program was repaired: the part, its text as it
+/// was written, and the repair.
+pub type InPart = (usize, String, Repaired);
+
 impl Repaired {
     /// This and what `other`, a repair of its text, blanked besides.
     pub fn add(&mut self, other: Repaired) {
@@ -180,12 +184,7 @@ pub fn moved(d: Diagnostic, by: u32) -> Diagnostic {
         start: s.start + by,
         end: s.end + by,
     };
-    let mut out = Diagnostic::new(to(d.span), d.message.clone());
-    out.help = d.help.clone();
-    for f in d.fixes() {
-        out = out.fix(super::fixes::moved(f, to));
-    }
-    out
+    d.moved(to)
 }
 
 /// Each declaration of a file, from its first byte to the next one's. One
@@ -441,7 +440,9 @@ pub fn doubtful(d: &Diagnostic, names: &HashSet<String>, in_broken: bool) -> boo
         "branches give",
         "the top level",
     ];
-    quoted(&d.message) || (in_broken && gives.iter().any(|g| d.message.contains(g)))
+    // The line that waits may be the one that is gone.
+    let waits = d.message.contains("this one never does");
+    waits || quoted(&d.message) || (in_broken && gives.iter().any(|g| d.message.contains(g)))
 }
 
 #[cfg(test)]

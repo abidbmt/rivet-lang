@@ -6,7 +6,7 @@
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 
-use super::repair::{self, Repaired};
+use super::repair;
 use super::spot::MODIFIERS;
 use crate::diag::Diagnostic;
 use crate::names::{Names, Recv, Sym, Want};
@@ -49,11 +49,7 @@ struct Index {
 /// repaired, and `repairs` says how, each by its part. The program is what
 /// the checker makes of the rest, and `Analysis::file` holds the text as it
 /// was written.
-pub fn analyze_broken(
-    file: SourceFile,
-    repairs: &[(usize, String, Repaired)],
-    at: Option<u32>,
-) -> Analysis {
+pub fn analyze_broken(file: SourceFile, repairs: &[repair::InPart], at: Option<u32>) -> Analysis {
     let mut a = analyze(file, at);
     if repairs.is_empty() || !a.parsed {
         return a;

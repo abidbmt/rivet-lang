@@ -4,6 +4,7 @@ use ground.{Cover, Valley, ground, slope}
 use heron.{HERON}
 use pilot.{pilot}
 use things.{Car, Hands}
+use touch.{seen_as, touches}
 
 -- The car against the figures it was made from, and against the clock.
 
@@ -30,6 +31,7 @@ test("it settles on its springs, and drops as a weight does") {
     expect(car.speed.Magnitude < 0.001)
     let rest = car.at.Y
     car.at += Vector3(0, 1.5, 0)
+    car.still = 0
     var least = 10.0
     var landed = 0.0
 
@@ -197,4 +199,44 @@ test("a wall stops it, and doesn't throw it") {
         print("{degrees} degrees off square: rises {most} m, ends {kmh(car)} km/h")
         expect(most < 0.4 and car.at.UpVector.Y > 0.9)
     }
+}
+
+test("a car into another: both go on, and neither is thrown or left inside the other") {
+    for (off, degrees) in [(0.0, 0), (1.0, 0), (0.0, 60), (1.5, 90)] {
+        let flat = slope(0, .Gravel)
+        let mine = standing(flat, -14)
+        let its = standing(flat, 0, yaw: -90 + degrees)
+        its.at += Vector3(0, 0, off)
+        mine.speed = mine.at.LookVector * (40 / 3.6)
+        mine.gear = 4
+        var most = 0.0
+        var fastest = 0.0
+        var deepest = 0.0
+
+        for _ in 1..RATE * 5 {
+            drive(flat, HERON, mine, Hands(), others: [seen_as(its)])
+            drive(flat, HERON, its, Hands(), others: [seen_as(mine)])
+            most = math.max(most, math.max(mine.at.Y, its.at.Y) - 101)
+            fastest = math.max(fastest, its.speed.Magnitude)
+
+            for touch in touches(flat, HERON, mine, [seen_as(its)]) {
+                deepest = math.max(deepest, touch.deep)
+            }
+        }
+
+        print("{off} m off, {degrees} degrees: the other goes {fastest * 3.6} km/h at most, both rise {most} m, {deepest} m into each other at most, end {(mine.at.Position - its.at.Position).Magnitude} m apart")
+        expect(fastest > 3 and fastest < 11 and most < 0.4 and deepest < 0.35)
+        expect(mine.at.UpVector.Y > 0.9 and its.at.UpVector.Y > 0.9)
+    }
+}
+
+test("a car that stands is left alone, and wakes for the pedal") {
+    let hill = slope(10, .Grass)
+    let car = standing(hill, 0)
+    go(hill, car, Hands(), 5)
+    let at = car.at
+    go(hill, car, Hands(), 60)
+    expect(car.at == at)
+    go(hill, car, Hands(gas: 1), 3)
+    expect((car.at.Position - at.Position).Magnitude > 1)
 }

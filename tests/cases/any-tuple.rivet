@@ -1,0 +1,55 @@
+-- A tuple kept as an `any` comes apart into all its values.
+
+fn two() -> (int, int) {
+    (20, 21)
+}
+
+fn whole(held: any) -> (int, int) {
+    held
+}
+
+fn maybe(held: any) -> (int, int)? {
+    held
+}
+
+fn keep() -> any {
+    two()
+}
+
+fn after_all(held: any) -> (int, int) {
+    defer {
+        print("done")
+    }
+
+    held
+}
+
+let held: any = two()
+let (a, b): (int, int) = held
+print("{a} {b}")
+
+let pair: (int, int) = held
+let (c, d) = pair
+print("{c} {d}")
+
+let (e, f) = whole(held)
+print("{e} {f}")
+
+let (g, h): (int, int) = keep()
+print("{g} {h}")
+
+if let (i, j) = maybe(held) {
+    print("{i} {j}")
+}
+
+print("{maybe(nil) == nil}")
+
+let (k, l) = whole(keep())
+print("{k} {l}")
+
+let (m, n) = after_all(held)
+print("{m} {n}")
+
+let back: fn(any) -> (int, int) = |x| x
+let (o, q) = back((5, 6))
+print("{o} {q}")

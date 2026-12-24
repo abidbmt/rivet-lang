@@ -1801,10 +1801,12 @@ local function rivet_wait_event(event: any): ...any
 	return coroutine.yield()
 end"#;
 
+/// `typeof` and not `type`: off Roblox an Instance is a table, whose parent and
+/// children would be gone through too.
 pub const SAME: &str = r#"local function rivet_same(a: any, b: any): boolean
 	if a == b then
 		return true
-	elseif type(a) ~= "table" or type(b) ~= "table" then
+	elseif typeof(a) ~= "table" or typeof(b) ~= "table" then
 		return false
 	end
 	for k, v in a do
@@ -1919,7 +1921,7 @@ pub const SYNC: &str = r#"local rivet_syncs = {}
 local rivet_sync_due = {}
 local rivet_sync_going = false
 local function rivet_sync_copy(v: any): any
-	if type(v) ~= "table" then
+	if typeof(v) ~= "table" then
 		return v
 	end
 	local out = {}
@@ -3325,7 +3327,7 @@ end"##;
 /// item and the field) sets those properties of that item's row again and
 /// keeps the row.
 const ROWS: &str = r##"local function rivet_copy(v: any, depth: number): any
-	if type(v) ~= "table" then
+	if typeof(v) ~= "table" then
 		return v
 	elseif depth > 32 then
 		return {}

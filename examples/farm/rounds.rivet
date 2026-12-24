@@ -1,8 +1,9 @@
-use body.{Part, Stance, limbs}
+use body.{Part, Stance}
 use bullet.{Flight, fly}
 use field.{Field, HALF, Stuff, meets}
 use numbers.{METRE, numbers}
-use soldier.{Soldier}
+use shapes.{shapes}
+use soldier.{Soldier, fallen}
 
 -- The bullets in the air. The server's decide; a player's machine flies its own shots the same way, to show
 -- what they strike at once.
@@ -74,22 +75,20 @@ pub fn flies(field: Field, round: Round, men: [Soldier], stance: fn(Soldier) -> 
 
         let body = stance(man)
 
-        if body.fallen != nil {
+        if fallen(body.near) {
             continue
         }
 
-        let all = limbs(body)
+        let all = shapes(body)
 
         for limb in all {
-            if limb.part != .Gun {
-                let start: Vector3 = limb.at.PointToObjectSpace(from)
-                let end: Vector3 = limb.at.PointToObjectSpace(to)
+            let start: Vector3 = limb.at.PointToObjectSpace(from)
+            let end: Vector3 = limb.at.PointToObjectSpace(to)
 
-                if let (at, _) = meets(start, end - start, limb.size / 2) {
-                    if at < nearest {
-                        nearest = at
-                        met = .Man(man, limb.part, from + way * at)
-                    }
+            if let (at, _) = meets(start, end - start, limb.size / 2) {
+                if at < nearest {
+                    nearest = at
+                    met = .Man(man, limb.part, from + way * at)
                 }
             }
         }

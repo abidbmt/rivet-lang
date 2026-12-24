@@ -141,6 +141,23 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "a Studio plugin has no *",
         ],
     ),
+    // An event used as Luau uses one, before the Luau names below.
+    (
+        "event",
+        &[
+            "`on` says whose event it hears*",
+            "`*` is an event, not a property*",
+            "an event is heard with `on` in Rivet",
+            "a Roblox event is heard with `on` in Rivet*",
+        ],
+    ),
+    (
+        "values",
+        &[
+            "`*` with a block is `*` in Rivet",
+            "`*` runs the block written after it",
+        ],
+    ),
     // Roblox's callbacks whose messages say "in Rivet", before the Luau
     // globals that do too.
     ("remote", &["Roblox's `OnClientInvoke`*"]),
@@ -206,8 +223,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "expected *, and this is *?",
             "* may be nil*",
             "* may give nil*",
-            "* reads through a value that may be nil*",
-            "* goes after a value that may be nil*",
+            "* is for a value that may be nil*",
             "* holds an Instance, which may be gone*",
             "a field read through `?.` can't be set*",
             "`match` it, or give a value with `??`",

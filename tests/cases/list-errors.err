@@ -14,6 +14,7 @@ list-errors.rivet:5:13: error[wrong-type]: expected int, and this is string
 list-errors.rivet:6:8: error[no-member]: a list has no method `add`
   6 | primes.add(7)
     |        ^^^
+   help: `list.push(item)` puts an item at the end
 list-errors.rivet:7:1: error[numbers]: `primes[1]` is an int, and this change makes it a number
   7 | primes[1] += 0.5
     | ^^^^^^^^^^^^^^^^

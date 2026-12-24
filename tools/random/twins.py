@@ -307,6 +307,24 @@ def same(root, uid, rng):
     return replace(root, uid, lambda e: None if "?" in e.type or e.text() == "[:]" else Node("call", ["same(", e, ")"], e.type))
 
 
+AS_ANY = {"int": "any_int", "int?": "any_maybe", "bool": "any_bool", "string": "any_text", "[int]": "any_list", "P": "any_p"}
+
+
+def as_any(root, uid, rng):
+    """A value kept as an `any`, then used as what it is again; `let (a, b) = both(n)` too."""
+    path = path_to(root, uid)
+    line = path[-1] if path else None
+    if line is not None and line.kind == "raw" and isinstance(line.parts[0], str) and line.parts[0].endswith(" = both("):
+        names = line.parts[0].removesuffix(" = both(")
+        if rng.random() < 0.5:
+            line.parts[0] = f"{names}: (int, int) = two_as_any("
+        else:
+            line.parts[0] = f"{names} = any_two(both("
+            line.parts[-1] += ")"
+        return True
+    return replace(root, uid, lambda e: Node("call", [f"{AS_ANY[e.type]}(", e, ")"], e.type) if e.type in AS_ANY and e.text() != "[:]" else None)
+
+
 def if_truth(root, uid, rng):
     """`if truth { value } else { another }`."""
 
@@ -450,7 +468,7 @@ def hidden(root, uid, rng):
 
 TWINS = {
     f.__name__: f
-    for f in (hoist, never_changed, unused, once, swap, by_place, by_count, in_full, in_fn, same, if_truth, spelled, named, written_out, hidden, renamed)
+    for f in (hoist, never_changed, unused, once, swap, by_place, by_count, in_full, in_fn, same, as_any, if_truth, spelled, named, written_out, hidden, renamed)
 }
 
 
