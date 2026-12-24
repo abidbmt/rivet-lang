@@ -134,7 +134,7 @@ client fn from_seat(found: Aboard, place: Place, man: Man) -> CFrame {
 
 client fn from_behind(camera: Camera, found: Aboard, dt: number) -> CFrame {
     chase += between(chase, heading_of(found.at)) * (1 - math.exp(-5 * dt))
-    let far = found.vehicle.hull.Z + 5
+    let far = found.vehicle.chassis.hull.Z + 5
     let round = CFrame(found.at.Position + Vector3(0, 1.4, 0) * METRE) * CFrame.Angles(0, chase + gaze.yaw, 0) * CFrame.Angles(gaze.pitch - 0.16, 0, 0)
     let from = (round * CFrame(0, 0, far * METRE)).Position
     let floor = (my_ground.earth(from.X / METRE, from.Z / METRE) + 0.5) * METRE
@@ -151,13 +151,13 @@ client fn point() {
 
     for mover in screen.things() {
         let car = car_of(mover.near) ?? continue
-        let toward = car.at.Position - from
+        let toward = car.motion.at.Position - from
         let off = math.max(way.Angle(toward) - 2 / toward.Magnitude, 0)
-        let seen = meets(my_ground, from, car.at.Position + Vector3(0, 1, 0), fine: 3) == nil
+        let seen = meets(my_ground, from, car.motion.at.Position + Vector3(0, 1, 0), fine: 3) == nil
 
         if toward.Magnitude > 8 and off < nearest and seen {
             nearest = off
-            at = car.at.Position
+            at = car.motion.at.Position
         }
     }
 

@@ -212,7 +212,7 @@ fn ready(target: Seen) -> (Car, Machine, CFrame)? {
     let (_, car) = numbered(target.number) ?? return nil
 
     -- It has been put elsewhere since.
-    if (car.at.Position - target.at.Position).Magnitude > MOVED {
+    if (car.motion.at.Position - target.at.Position).Magnitude > MOVED {
         return nil
     }
 

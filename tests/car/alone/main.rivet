@@ -209,10 +209,9 @@ test("a car into another: both go on, by their weights") {
             var fastest = 0.0
             let rest = math.max(at(mine).Y, at(its).Y)
 
-            for _ in 1..RATE * 4 {
-                let (a, b) = (seen_as(one, mine), seen_as(other, its))
-                drive(mine, one, Pedals(), land, others: [b])
-                drive(its, other, Pedals(), land, others: [a])
+            for tick in 1..RATE * 4 {
+                drive(mine, one, Pedals(), land, [seen_as(other, its, tick)], tick)
+                drive(its, other, Pedals(), land, [seen_as(one, mine, tick)], tick)
                 highest = math.max(highest, math.max(at(mine).Y, at(its).Y) - rest)
                 fastest = math.max(fastest, kmh(its))
             }

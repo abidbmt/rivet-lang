@@ -165,6 +165,20 @@ pub struct CarMotion {
 
     shoves: int = 0
 
+    -- Where it was before its last step, and which step that was: two cars that meet go by the same moment, whichever of
+    -- them steps first.
+    @sent(never)
+    stepped: int = 0
+
+    @sent(never)
+    was_at: CFrame = CFrame()
+
+    @sent(never)
+    was_speed: Vector3 = Vector3(0, 0, 0)
+
+    @sent(never)
+    was_spin: Vector3 = Vector3(0, 0, 0)
+
     -- The right wheel of the first axle is 1, the left one 2, the right one of the second 3.
     fn lose_wheel(self, wheel: int) {
         if not self.gone.contains(wheel) {
@@ -256,16 +270,18 @@ pub struct CarOther {
     weight: number
 }
 
--- A car as another one meets it. `metre` is its ground's.
-pub fn seen_as(chassis: Chassis, motion: CarMotion, metre: number = METRE) -> CarOther {
-    let at = motion.at.Rotation + motion.at.Position / metre
+-- A car as another one meets it in the step `tick`, which `drive` is told too. `metre` is its ground's.
+pub fn seen_as(chassis: Chassis, motion: CarMotion, tick: int, metre: number = METRE) -> CarOther {
+    let before = motion.stepped == tick
+    let place = if before { motion.was_at } else { motion.at }
+    let at = place.Rotation + place.Position / metre
 
     CarOther(
         frame: at * CFrame(chassis.hull_at - chassis.middle),
         size: chassis.hull,
         middle: at.Position,
-        speed: motion.speed / metre,
-        spin: motion.spin,
+        speed: (if before { motion.was_speed } else { motion.speed }) / metre,
+        spin: if before { motion.was_spin } else { motion.spin },
         weight: chassis.weight,
     )
 }
@@ -284,18 +300,31 @@ pub fn runs_over(chassis: Chassis, motion: CarMotion, place: Vector3, metre: num
     motion.speed + motion.spin.Cross(place - motion.at.Position)
 }
 
+-- Lets the wheels up and down as the ground is there, for a car that is drawn on a machine that doesn't step it.
+pub fn stand_on[G: CarGround](motion: CarMotion, chassis: Chassis, ground: G) {
+    let there = CarMotion(at: motion.at.Rotation + motion.at.Position / ground.metre(), steer: motion.steer, gone: motion.gone)
+    motion.bent = feet_of(there, chassis, ground).map(|wheel| Vector3(0, 0, wheel.foot?.high ?? 0))
+}
+
 -- The step
 
 -- One step of a car: its motor, springs and tyres, the air, and what it runs into. The same on the server and on every
--- screen, from what `motion` and the pedals hold alone. `push` is what else drives it, in newtons: a jet, the wind.
+-- screen, from what `motion` and the pedals hold alone. `tick` is the step's number, `at.tick`, for `seen_as`. `push` is
+-- what else drives it, in newtons: a jet, the wind.
 pub fn drive[G: CarGround](
     motion: CarMotion,
     chassis: Chassis,
     pedals: Pedals,
     ground: G,
     others: [CarOther] = [],
+    tick: int = 0,
     push: Vector3 = Vector3.zero,
 ) {
+    motion.stepped = tick
+    motion.was_at = motion.at
+    motion.was_speed = motion.speed
+    motion.was_spin = motion.spin
+
     -- Nobody holds the wheel.
     let pedals = if motion.steers { pedals } else { Pedals() }
 
@@ -639,7 +668,7 @@ fn tyres(chassis: Chassis, motion: CarMotion, feet: [RivetWheel], push: number, 
 
         -- The motor gets what sideways leaves of the grip, so that full pedal in a bend doesn't spin the car round.
         let left = math.sqrt(math.max(grip * grip - pulled * pulled, grip * grip * 0.1))
-        let pushed = if wheel.drives { math.clamp(push * load / math.max(driven_by, 1), -left, left) } else { 0 }
+        let pushed = if wheel.drives { math.clamp(push * load / math.max(driven_by, 1), math.min(-left - slowed, 0), math.max(left - slowed, 0)) } else { 0 }
         let driven = pushed + slowed + lever * side * load / all
         let asked = math.sqrt(driven * driven + pulled * pulled)
         let over = asked / grip
@@ -756,7 +785,7 @@ fn change_gear(chassis: Chassis, box: Gearbox, motion: CarMotion, pressed: numbe
 
     if gear < most and turns > up_at {
         -- Only if the next gear still pulls after what the change costs, or it would be back at once.
-        let after = math.max(math.abs(speed) - math.max(takes, 0) * chassis.gravity * CHANGES_IN, 0)
+        let after = math.max(math.abs(speed) - math.max(takes + 0.02, 0) * chassis.gravity * CHANGES_IN, 0)
         let pulls = pushes(chassis, box, gear + 1, after) * math.max(pressed, 0.3)
 
         if turns_at(chassis, box, gear + 1, after) > (if gear == 1 { LOW } else { down_at }) and pulls > chassis.weight * chassis.gravity * (takes + 0.01) {

@@ -1,3 +1,4 @@
+use rivet.car.{CarMotion}
 use rivet.act.{RATE}
 use aboard.{aboard, mine}
 use arena.{arena, screen}
@@ -78,7 +79,7 @@ fn lands(from: Vector3, way: Vector3, other: Car) -> bool {
 
     for i in 1..150 {
         let (to, slower) = fly(SOLID, at, velocity)
-        let place = (other.at + other.speed * (i / RATE)) * CFrame(-HERON.chassis.middle)
+        let place = (other.motion.at + other.motion.speed * (i / RATE)) * CFrame(-HERON.chassis.middle)
 
         if (place.Position - at).Magnitude < 20 {
             let there: Vector3 = place.PointToObjectSpace(at)
@@ -97,11 +98,11 @@ fn lands(from: Vector3, way: Vector3, other: Car) -> bool {
 }
 
 test("the program misses as a man does, and less with each shot") {
-    let car = Car(at: CFrame(0, 100, 0))
+    let car = Car(motion: CarMotion(at: CFrame(0, 100, 0)))
     let from = Vector3(0, 101, -2)
 
     for (far, speed) in [(200, 0), (400, 0), (600, 0), (800, 0), (400, 8)] {
-        let other = Car(at: CFrame(0, 100, -far) * CFrame.Angles(0, math.pi / 2, 0), speed: Vector3(-speed, 0, 0))
+        let other = Car(motion: CarMotion(at: CFrame(0, 100, -far) * CFrame.Angles(0, math.pi / 2, 0), speed: Vector3(-speed, 0, 0)))
         let hits = [0, 0, 0]
 
         for _ in 1..100 {
@@ -136,9 +137,9 @@ client fn lay_exactly() {
         let car = found.at.Rotation + found.at.Position / METRE
         let (from, points) = muzzle(found.vehicle, car, man.turn, man.lift)
         let vehicle = other.vehicle
-        let to = (other.at.Rotation + other.at.Position / METRE) * (vehicle.hull_at - vehicle.chassis.middle)
+        let to = (other.at.Rotation + other.at.Position / METRE) * (vehicle.chassis.hull_at - vehicle.chassis.middle)
         let (_, takes) = laid(shell, (to - from).Magnitude)
-        let to = to + (other.car.speed - found.car.speed) * takes
+        let to = to + (other.car.motion.speed - found.car.motion.speed) * takes
         let far = (to - from).Magnitude
         let (rise, _) = laid(shell, far)
         let way = to - from
@@ -193,7 +194,7 @@ client remote fn leave_it() {
 
 fn put(number: int, x: number, z: number, yaw: number) {
     let (mover, car) = numbered(number)!
-    let there = placed(ground, car.model.table(), x, z, yaw)
+    let there = placed(ground, car.model, x, z, yaw)
     there.model = car.model
     there.number = car.number
     there.side = car.side
@@ -249,17 +250,17 @@ test("at 100 ms a shell hits what the gunner's screen had in its way, while both
     let number = station(.Heron, -600)
     sit(mover_of(ana), number, 1)
     sit(mover_of(ben), number, 2)
-    let target = station(.Heron, 0, side: .East)
+    let target = station(.Heron, -480, side: .East)
     let struck: [Vector3] = []
     let way = [-1]
 
-    -- The target drives to and fro on the road, a mended car every time it is hit.
+    -- The target drives to and fro on the road, and after each hit it starts again, mended, where nothing hides it.
     let old = arena.before!
 
     arena.before = |tick| {
         old(tick)
         let (mover, car) = numbered(target)!
-        let x = car.at.Position.X
+        let x = car.motion.at.Position.X
 
         if x < -640 {
             way[1] = 1
@@ -271,15 +272,15 @@ test("at 100 ms a shell hits what the gunner's screen had in its way, while both
 
         for one in hits {
             if one.number == target {
-                let there: Vector3 = car.at.PointToObjectSpace(one.at)
+                let there: Vector3 = car.motion.at.PointToObjectSpace(one.at)
                 struck.push(there)
-                print("{math.round(one.far)} m, at {car.speed.Magnitude * 3.6} km/h: {there}")
+                print("{math.round(one.far)} m, at {car.motion.speed.Magnitude * 3.6} km/h: {there}")
                 mend(target)
+                put(target, -480, ground.on_road(-480).Z, ground.heading(-480) + math.pi)
             }
         }
     }
 
-    put(target, -480, ground.on_road(-480).Z, ground.heading(-480) + math.pi)
     put(number, -560, 110, 0)
     roll_to_and_fro(ana)
     shoot_at(ben, target)

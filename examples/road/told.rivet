@@ -65,11 +65,11 @@ client fn hear_loading(found: Aboard) {
 
 client fn reads(found: Aboard, place: Place) -> string {
     let car = found.car
-    let speed = "{math.round(math.abs(car.speed.Dot(car.at.LookVector)) * 3.6)} km/h"
+    let speed = "{math.round(math.abs(car.motion.speed.Dot(car.motion.at.LookVector)) * 3.6)} km/h"
 
     if place.job == .Driver {
-        let gear = if car.change > 0 { "-" } else if car.gear < 0 { "R{-car.gear}" } else { "{car.gear}" }
-        return "{speed}     gear {gear}     {math.round(car.revs / 100) * 100} turns"
+        let gear = if car.motion.change > 0 { "-" } else if car.motion.gear < 0 { "R{-car.motion.gear}" } else { "{car.motion.gear}" }
+        return "{speed}     gear {gear}     {math.round(car.motion.revs / 100) * 100} turns"
     }
 
     let turret = found.vehicle.turret ?? return speed
@@ -94,7 +94,7 @@ client fn near_by() -> string {
 
     for mover in screen.things() {
         if let car = car_of(mover.near) {
-            if (car.at.Position - man.at).Magnitude < 5 {
+            if (car.motion.at.Position - man.at).Magnitude < 5 {
                 return "E: get in the {car.model.table().name}"
             }
         }
@@ -114,7 +114,7 @@ client fn state(found: Aboard) -> string {
         "The driver is out.     1: take the wheel"
     } else if car.able.drive == 0 {
         "It won't drive again.     R: leave it"
-    } else if os.clock() < back_at and car.speed.Magnitude < SLOW {
+    } else if os.clock() < back_at and car.motion.speed.Magnitude < SLOW {
         "Back on the road in {math.ceil(back_at - os.clock())} s"
     } else if car.able.shoot == 0 and found.vehicle.turret != nil {
         "The gun can't fire."
