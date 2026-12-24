@@ -155,8 +155,8 @@ client fn near_me() -> ScreenGui {
                 told_near(hint, 0, 16)
             }
         } else {
-            told_near(state, 0.35, large(20))
-            told_near(hint, 0.45, large(20))
+            told_near(state, 0.27, large(20))
+            told_near(hint, 0.36, large(20))
         }
     }
 }
