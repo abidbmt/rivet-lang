@@ -1,0 +1,54 @@
+-- Put into a copy of a game by tools/places.py: what each key of the game changes on a new player's own screen.
+
+client fn seen() -> (string, string, string, string) {
+    let words: [string] = []
+
+    if let gui = Players.LocalPlayer?.FindFirstChild("PlayerGui") {
+        for thing in gui.GetDescendants() {
+            if let shape = thing as? GuiObject {
+                if shape.Visible {
+                    let text = (shape as? TextLabel)?.Text ?? (shape as? TextButton)?.Text ?? ""
+                    words.push("{shape.Name}{text}{shape.Size}{shape.Position}{shape.BackgroundTransparency}")
+                }
+            }
+        }
+    }
+
+    var parts = 0.0
+    var count = 0
+    var sounds = 0
+
+    for thing in workspace.GetDescendants() {
+        if let part = thing as? BasePart {
+            count += 1
+
+            if not part.Anchored {
+                continue
+            }
+
+            parts += part.Position.X + 3 * part.Position.Y + 7 * part.Position.Z + part.Transparency + part.Size.Magnitude
+        } else if let joint = thing as? Motor6D {
+            parts += (joint.C0.Position + joint.C0.LookVector).Dot(Vector3(1, 3, 7))
+        } else if let bone = thing as? Bone {
+            parts += (bone.Position + bone.CFrame.LookVector).Dot(Vector3(1, 3, 7))
+        }
+    }
+
+    for place in [workspace, SoundService] {
+        for thing in place.GetDescendants() {
+            if let sound = thing as? Sound {
+                sounds += if sound.Playing { 1000 } else { 1 }
+            }
+        }
+    }
+
+    let eye = workspace.CurrentCamera?.CFrame ?? CFrame.identity
+    ("{words.join(";")}", "{eye.Position} {eye.LookVector} {workspace.CurrentCamera?.FieldOfView ?? 0}", "{count} {math.round(parts * 100)}", "{sounds}")
+}
+
+client {
+    every(0.25) {
+        let (words, eye, parts, sounds) = seen()
+        print("SEEN {words}~~{eye}~~{parts}~~{sounds}")
+    }
+}
