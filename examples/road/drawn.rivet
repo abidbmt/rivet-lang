@@ -4,6 +4,7 @@ use arena.{me, screen}
 use crew.{turret_at}
 use crewman.{Does}
 use ground.{my_ground}
+use inside.{at_wheel, cab_of, draw_inside, drives_inside, wheel_turn}
 use men.{Figure, Seen, figure, hide, stand}
 use numbers.{METRE, studs}
 use skin.{Skin, burn, dress}
@@ -55,7 +56,11 @@ client fn put(shown: Shown, found: Aboard) {
         worn.part.CFrame = on_it * worn.off
 
         -- The barrel would swing through the driver's view.
-        worn.part.LocalTransparencyModifier = if drives and worn.moves == .Gun { 1 } else { 0 }
+        worn.part.LocalTransparencyModifier = if drives and (worn.flap or worn.moves == .Gun) { 1 } else { 0 }
+    }
+
+    if let wheel = shown.skin.steer {
+        wheel.CFrame = hull * studs(cab_of(found.car.model).wheel) * CFrame.Angles(0, 0, wheel_turn(found.car.motion.steer)) * wheel.PivotOffset.Inverse()
     }
 
     let car = found.car
@@ -107,12 +112,21 @@ client fn seen(mover: Mover, man: Man) -> Seen? {
     }
 
     if place.job == .Driver {
-        -- The Heron's sits behind his flap.
-        if found.vehicle.turret != nil {
+        let him = drives_inside() != nil and mover.id == me()?.id
+
+        -- The Heron's sits behind his flap, where only he sees his hands.
+        if found.vehicle.turret != nil and not him {
             return nil
         }
 
-        return Seen(does: if hangs { .Hangs } else { .Drives }, at: found.world(CFrame(place.at - found.vehicle.chassis.middle)), high: place.high)
+        return Seen(
+            does: if hangs { .Hangs } else { .Drives },
+            at: found.world(CFrame(place.at - found.vehicle.chassis.middle)),
+            high: place.high,
+            wheel: at_wheel(found.car.model, place.at),
+            turn: wheel_turn(found.car.motion.steer),
+            looks_out: him,
+        )
     }
 
     let at = found.world(CFrame(man.body.at) * CFrame.Angles(0, man.body.yaw, 0))
@@ -130,7 +144,7 @@ client fn draw_men(dt: number) {
         let shown = men[mover.id] ?? figure(side_of(man))
         men[mover.id] = shown
 
-        if mover.id == me()?.id {
+        if mover.id == me()?.id and drives_inside() == nil {
             hide(shown)
         } else if let there = seen(mover, man) {
             stand(shown, there, dt)
@@ -169,5 +183,6 @@ client fn draw_cars() {
 
 pub client fn draw_all(dt: number) {
     draw_cars()
+    draw_inside(dt)
     draw_men(dt)
 }

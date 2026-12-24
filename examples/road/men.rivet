@@ -1,5 +1,5 @@
 use rivet.spring.{eased}
-use crewman.{Does, Joints, pose}
+use crewman.{AtWheel, Does, Joints, pose}
 use numbers.{METRE}
 use things.{Side}
 
@@ -20,6 +20,11 @@ pub struct Seen {
     high: number
     speed: Vector3 = Vector3.zero    -- metres a second, in the world
     look: Vector2 = Vector2.zero
+
+    -- For who drives: the wheel, how far it is turned, and whether it is he himself who looks.
+    wheel: AtWheel? = nil
+    turn: number = 0
+    looks_out: bool = false
 }
 
 pub struct Figure {
@@ -131,7 +136,14 @@ pub client fn stand(man: Figure, seen: Seen, dt: number) {
     man.gone += fast * dt
     man.mixed = math.min(man.mixed + dt / MIX, 1)
     let way = if fast > 0.1 { seen.at.VectorToObjectSpace(Vector3(seen.speed.X, 0, seen.speed.Z)).Unit } else { Vector3(0, 0, -1) }
-    let goal = pose(seen.does, seen.high, gone: man.gone, fast: fast, way: way, look: seen.look, breath: math.sin(os.clock() * 1.6 + man.gone))
+    let goal = pose(seen.does, seen.high, gone: man.gone, fast: fast, way: way, look: seen.look, breath: math.sin(os.clock() * 1.6 + man.gone), wheel: seen.wheel, turn: seen.turn)
+
+    -- His own head would be before his eyes: it is in his chest.
+    if seen.looks_out {
+        goal[4] = goal[3] * CFrame(0, 0, 0.3)
+        goal[5] = goal[4]
+    }
+
     let share = eased(man.mixed)
 
     man.now = goal

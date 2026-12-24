@@ -11,6 +11,10 @@ pub asset struct Skins {
 
     @file("art/vehicles/truck.glb")
     truck: Model
+
+    -- What the Heron's driver sees round him (inside.rivet).
+    @file("art/vehicles/cabin.glb")
+    cabin: Model
 }
 
 -- A part of a vehicle, and what it goes with.
@@ -22,6 +26,9 @@ pub struct Worn {
     -- Paint, which has the color of its side: the rest is on the model's own pictures, over it.
     look: SurfaceAppearance? = nil
     glass: bool = false
+
+    -- The driver's flap, shut from outside: he looks out where it is.
+    flap: bool = false
 }
 
 -- A wheel's part, and where it is from the hub.
@@ -34,13 +41,16 @@ pub struct Round {
 pub struct Skin {
     worn: [Worn] = []
     rounds: [Round] = []
+
+    -- A steering wheel that is seen from outside, round its own middle.
+    steer: MeshPart? = nil
 }
 
 let GLASS = Color3.fromRGB(38, 48, 46)
 let BURNT = Color3.fromRGB(26, 24, 22)
 let SOOT = Color3.fromRGB(70, 66, 62)
 
-client fn still(part: BasePart, folder: Folder) {
+pub client fn still(part: BasePart, folder: Folder) {
     part.Anchored = true
     part.CanCollide = false
     part.CanTouch = false
@@ -82,6 +92,8 @@ client fn heron(vehicle: Vehicle, paint: Color3, folder: Folder) -> Skin {
     let model = Skins.heron
     let skin = Skin()
     wear(skin, model.Hull, .Hull, paint, folder)
+    wear(skin, model.Flap, .Hull, paint, folder)
+    skin.worn[2].flap = true
     wear(skin, model.Turret, .Turret, paint, folder)
     wear(skin, model.Gun, .Gun, paint, folder)
     wear(skin, model.Wheel, .Hull, paint, folder, SPARE)
@@ -103,6 +115,8 @@ client fn truck(vehicle: Vehicle, paint: Color3, folder: Folder) -> Skin {
     let skin = Skin()
     wear(skin, model.Hull, .Hull, paint, folder)
     roll(skin, model.Wheel, vehicle, paint, folder)
+
+    skin.steer = copy(model.Steer, paint, folder)
 
     let glass = copy(model.Glass, GLASS, folder)
     glass.FindFirstChildOfClass("SurfaceAppearance")?.Destroy()

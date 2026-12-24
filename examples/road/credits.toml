@@ -23,7 +23,7 @@ license = "ours"
 taken = "2026-12-24"
 
 [[credit]]
-files = ["art/vehicles/truck.glb"]
+files = ["art/vehicles/truck.glb", "art/vehicles/cabin.glb"]
 name = "The Marten truck"
 maker = "Rivet"
 source = "art/vehicles/src/truck.py"
