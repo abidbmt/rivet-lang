@@ -5,7 +5,7 @@ use foes.{fell, foes, hunter, post_all, remove}
 use items.{ITEMS}
 use map.{marked, open_between, square}
 use numbers.{METRE, LEFT_OVER, LULL, LULL_MOST, OPEN_NEAR, OVER_FOR, RUSH_COMES_IN, RUSH_EACH, STRAIN_CALM}
-use pack.{find, settle_up}
+use pack.{Pack, find, settle_up}
 use strain.{relax, worst}
 
 -- One visit to the crypt: down the steps, to the chest, through the rush, and out again.
@@ -39,10 +39,20 @@ let WAVES = [
 
 let luck = Random.new()
 
+-- What became of a player's finds as the visit ended.
+pub enum Finds {
+    Lost
+
+    -- They got out, and the server that keeps the saves hasn't answered yet.
+    Saving
+    Yours
+}
+
 -- What fell to a player last, for their screen.
-player struct Luck {
+pub player struct Luck {
     found: string = ""
     times: int = 0
+    finds: Finds = .Lost
 }
 
 -- Something for every player, each their own: from the chest, from a brute, and for the rush.
@@ -67,13 +77,29 @@ pub client fn last_found() -> (string, int) {
     (Luck.mine.found, Luck.mine.times)
 }
 
--- Whoever stands at the steps when the visit ends is out; the others have lost what they found.
-fn end(out: bool) {
-    turn(.Over(out))
+pub client fn finds() -> Finds {
+    Luck.mine.finds
+}
 
+-- Whoever stands at the steps when the visit ends is out; the others have lost what they found.
+pub fn end(out: bool) {
     for man in arena.at.things() {
-        settle_up(man.player ?? continue, out and man.near.doing != .Fallen)
+        let player = man.player ?? continue
+        let last = Luck.of(player) ?? continue
+        let kept = out and man.near.doing != .Fallen
+        settle_up(player, kept)
+        last.finds = if kept { .Saving } else { .Lost }
+
+        if kept {
+            spawn {
+                if await Pack.save(player) {
+                    last.finds = .Yours
+                }
+            }
+        }
     }
+
+    turn(.Over(out))
 }
 
 fn at_steps(man: Fighter) -> bool {

@@ -38,12 +38,10 @@ machine that stands still says why.
 
 | File | What it holds |
 |---|---|
-| [ground.rivet](ground.rivet) | The squares of the map, open and closed, and whether a straight line is clear |
-| [ways.rivet](ways.rivet), [slate.rivet](slate.rivet) | The way from anywhere to one place: blocks of squares, the doors between them, and headings worked out as somebody comes by |
+| [ground.rivet](ground.rivet) | The squares of the map, open and closed. The ways over them are [rivet.ways](../../framework/ways.rivet)' |
 | [map.rivet](map.rivet), [scene.rivet](scene.rivet) | The one map as a table, and its parts |
 | [units.rivet](units.rivet) | A unit, its kinds, what it can be told, and a march |
-| [crowd.rivet](crowd.rivet) | Where each goes in a step, who takes which place, and who stands |
-| [press.rivet](press.rivet) | Pushing apart, and keeping out of walls |
+| [crowd.rivet](crowd.rivet) | Where each goes in a step, who takes which place, and who stands. [rivet.crowd](../../framework/crowd.rivet) pushes them apart |
 | [orders.rivet](orders.rivet) | What an order does, and what comes after it |
 | [sight.rivet](sight.rivet), [fight.rivet](fight.rivet) | What a side sees, and who fires at whom |
 | [factory.rivet](factory.rivet), [plant.rivet](plant.rivet) | Machines and belts, and where each side's stand |
@@ -59,17 +57,17 @@ machine that stands still says why.
 ## How well they walk
 
 `rivet test` runs 12 random maps with a gap four men wide; `MAPS` in courses.rivet makes it more. On 800
-maps (24 December 2026, off Roblox) nobody of the 200 was left behind. The last one stood after 1.00 times
-the ideal time on average and 1.45 times at worst, where the ideal is four abreast, straight there, at full
-pace. All stood within 0.8 seconds of the last one's coming.
+maps (24 December 2026, off Roblox) nobody of the 200 was left behind. The last one stood after 0.95 times
+the ideal time on average and 1.46 times at worst, where the ideal is four abreast, straight there, at full
+pace. All stood within 1 second of the last one's coming.
 
-They squeeze in a gap: there, two men may come within half a man's width of each other.
+They squeeze in a gap, and so beat the ideal: there, two men may come within a third of a man's width.
 
 ## What it costs
 
 On a real Roblox server (24 December 2026, `rivet test --roblox`), with 600 a side in one battle, nobody
-falling, and all 40 machines at work: a step takes 5.7 ms, and under 7.6 ms in 95 of 100. It is spread over
-three frames, ten times a second. An order to 600 takes 4.4 ms. In a step about 310 of the 1,200 units need a
+falling: a step takes 4.1 ms, and under 6.5 ms in 95 of 100; 6.8 ms on the slowest of six servers. It is
+spread over three frames, ten times a second. An order to 600 takes 6.5 ms. In a step about 310 of the 1,200 units need a
 word, 6 bytes each: 19 KB a second to a player who sees them all. A side's belts are about 90 bytes a second.
 
 The 40 machines take 0.01 ms of a step, and 20,000 more that stand still 0.02 ms.

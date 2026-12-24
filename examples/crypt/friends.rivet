@@ -78,7 +78,7 @@ fn want(one: Companion, tick: int) {
     if let lying = lying {
         if away < 16 * METRE and far > 2.2 * METRE {
             if away > RAISE_NEAR * 0.7 {
-                head_for(man, lying.near.at, true, tick)
+                head_for(man, lying.near.at, true)
             }
 
             hands.help = away < RAISE_NEAR
@@ -95,7 +95,7 @@ fn want(one: Companion, tick: int) {
 
     if let leader = leader {
         if behind > KEEPS_BY {
-            head_for(man, leader.near.at, behind > KEEPS_BY * 2, tick)
+            head_for(man, leader.near.at, behind > KEEPS_BY * 2)
         }
     }
 }

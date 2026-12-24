@@ -1,0 +1,313 @@
+-- Who is near: things kept by the squares they stand in, so that nobody looks at everybody. And pushing
+-- them apart where they stand too close. How to use it: docs/guides/crowds.md.
+
+use rivet.ways.{Ways}
+
+let ROW = 4096              -- squares from one row to the next
+let HALF = 2048             -- of them left of the middle of the world
+let PUSHES = 2              -- times that everybody is pushed apart: a third made no crowd come sooner
+let MARGIN = 0.5            -- studs: so near, two may touch once others push them
+let ASIDE = 0.3             -- of its size a thing steps to its right, when two walk into each other
+let SLIPS = 0.2             -- how hard two push who walk into each other: harder, and a crowd carries another along
+let AGAINST = -0.7          -- how much their ways must be against each other, from 1 for alike to -1
+let ROOM = 0.5              -- of its size a thing keeps between its middle and a wall
+let LEVEL = Vector3(1, 0, 1)
+let LONGEST = 0.95          -- of a square: how far one is pushed at most, so that nobody goes through a wall
+
+-- Things and where each stood when it was put in. Fill it anew in each step: `clear`, then `put` for each.
+pub struct Crowd[T] {
+    cell: number = 8            -- studs: about as far as is mostly asked for
+
+    things: [T] = []
+    at: [Vector3] = []
+    radius: [number] = []
+    weight: [number] = []
+    were: [Vector3] = []
+    moves: [bool] = []
+    square: [int] = []
+
+    -- The things of a square are a chain: the first of it, and after each the next, 0 at its end.
+    first: [int: int] = [:]
+    next: [int] = []
+    widest: number = 0
+
+    -- Every two that may touch, and how hard they push each other.
+    ones: [int] = []
+    others: [int] = []
+    press: [number] = []
+
+    fn clear(self) {
+        self.things.clear()
+        self.at.clear()
+        self.radius.clear()
+        self.weight.clear()
+        self.were.clear()
+        self.moves.clear()
+        self.square.clear()
+        self.first.clear()
+        self.next.clear()
+        self.widest = 0
+    }
+
+    -- Puts a thing in, where it stands. For `push_apart` also its radius, how heavy it is, and where it was
+    -- before this step: two that didn't move are left as they are.
+    fn put(self, thing: T, at: Vector3, radius: number = 0, weight: number = 1, was: Vector3? = nil) {
+        let square = self.square_of(at)
+        self.things.push(thing)
+        self.square.push(square)
+        self.at.push(at)
+        self.radius.push(radius)
+        self.weight.push(weight)
+        self.were.push(was ?? at)
+        self.moves.push(was != at)
+        self.next.push(self.first[square] ?? 0)
+        self.first[square] = self.things.len()
+        self.widest = math.max(self.widest, radius)
+    }
+
+    -- Everything within so many studs of a place but `except`, in no set order.
+    fn within(self, at: Vector3, reach: number, except: T? = nil) -> [T] {
+        let found: [T] = []
+        let far = math.ceil(reach / self.cell)
+        let middle = self.square_of(at)
+
+        for row in -far..far {
+            for square in middle + row * ROW - far..middle + row * ROW + far {
+                var i = self.first[square] ?? 0
+
+                while i != 0 {
+                    if (self.at[i] - at).Magnitude <= reach and self.things[i] != except {
+                        found.push(self.things[i])
+                    }
+
+                    i = self.next[i]
+                }
+            }
+        }
+
+        found
+    }
+
+    -- The nearest thing within so many studs that `fits`, or `nil`.
+    fn nearest(self, at: Vector3, reach: number, fits: fn(T) -> bool) -> T? {
+        let middle = self.square_of(at)
+        var best: T? = nil
+        var least = reach
+
+        -- Ring after ring, and none past the nearest found.
+        for ring in 0..math.ceil(reach / self.cell) {
+            if (ring - 1) * self.cell > least {
+                break
+            }
+
+            for row in -ring..ring {
+                let step = if math.abs(row) == ring or ring == 0 { 1 } else { ring * 2 }
+                var square = middle + row * ROW - ring
+
+                while square <= middle + row * ROW + ring {
+                    var i = self.first[square] ?? 0
+
+                    while i != 0 {
+                        let far = (self.at[i] - at).Magnitude
+
+                        if far <= least and (far < least or best == nil) and fits(self.things[i]) {
+                            best = self.things[i]
+                            least = far
+                        }
+
+                        i = self.next[i]
+                    }
+
+                    square += step
+                }
+            }
+        }
+
+        best
+    }
+
+    -- Pushes all apart who stand too close, a little softly, and out of the walls of `ways`; then gives each
+    -- one's new place to `moved`. Two who walk into each other slip through a little, and keep to the right,
+    -- so that two crowds pass in lanes. Nobody is lifted or lowered.
+    fn push_apart(self, ways: Ways, moved: fn(T, Vector3)) {
+        if self.widest == 0 and self.things.len() > 0 {
+            error("nobody here has a radius to be pushed by: `put(thing, at, radius: 1)`")
+        }
+
+        self.meet()
+        self.pass_by()
+        let spots = self.at
+        let were = self.were
+        let sizes = self.radius
+        let most = ways.cell * LONGEST
+
+        for _ in 1..PUSHES {
+            self.push()
+
+            for (i, from) in were.enumerate() {
+                let to = spots[i]
+
+                if to != from {
+                    let way = to - from
+                    let far = way.Magnitude
+                    spots[i] = ways.slide(from, if far > most { from + way * (most / far) } else { to }, sizes[i] * ROOM)
+                }
+            }
+        }
+
+        for (i, thing) in self.things.enumerate() {
+            moved(thing, self.at[i])
+        }
+    }
+
+    fn square_of(self, at: Vector3) -> int {
+        (math.floor(at.Z / self.cell) + HALF) * ROW + math.floor(at.X / self.cell) + HALF
+    }
+
+    -- Finds every two that may touch, once: each with those after it in its square, and with all in four of
+    -- the eight squares round it. What is wider than those looks farther, and there two wide ones find each
+    -- other, so only one of them counts.
+    fn meet(self) {
+        self.ones.clear()
+        self.others.clear()
+        self.press.clear()
+
+        -- It is a third of the work of a crowd, so the lists have names here: one look instead of two.
+        let ones = self.ones
+        let others = self.others
+        let press = self.press
+        let spots = self.at
+        let sizes = self.radius
+        let moves = self.moves
+        let first = self.first
+        let next = self.next
+        let squares = self.square
+        let small = (self.cell - MARGIN) / 2
+
+        fn meet_all(i: int, start: int) {
+            let at = spots[i]
+            let going = moves[i]
+            let reach = sizes[i] + MARGIN
+            var other = start
+
+            while other != 0 {
+                if (going or moves[other]) and (at - spots[other]).Magnitude < reach + sizes[other] {
+                    ones.push(i)
+                    others.push(other)
+                    press.push(1)
+                }
+
+                other = next[other]
+            }
+        }
+
+        for (i, square) in squares.enumerate() {
+            if next[i] != 0 {
+                meet_all(i, next[i])
+            }
+
+            if let start = first[square + 1] {
+                meet_all(i, start)
+            }
+
+            for below in square + ROW - 1..square + ROW + 1 {
+                if let start = first[below] {
+                    meet_all(i, start)
+                }
+            }
+
+            if sizes[i] > small {
+                self.meet_far(i, square, small)
+            }
+        }
+    }
+
+    fn meet_far(self, i: int, square: int, small: number) {
+        let far = math.ceil((self.radius[i] + self.widest + MARGIN) / self.cell)
+
+        for row in -far..far {
+            for column in -far..far {
+                if math.abs(row) < 2 and math.abs(column) < 2 {
+                    continue
+                }
+
+                let forward = row > 0 or row == 0 and column > 0
+                var other = self.first[square + row * ROW + column] ?? 0
+
+                while other != 0 {
+                    if forward or self.radius[other] <= small {
+                        self.meet_one(i, other)
+                    }
+
+                    other = self.next[other]
+                }
+            }
+        }
+    }
+
+    fn meet_one(self, i: int, other: int) {
+        let reach = self.radius[i] + self.radius[other] + MARGIN
+
+        if (self.moves[i] or self.moves[other]) and (self.at[i] - self.at[other]).Magnitude < reach {
+            self.ones.push(i)
+            self.others.push(other)
+            self.press.push(1)
+        }
+    }
+
+    fn pass_by(self) {
+        let others = self.others
+        let spots = self.at
+        let were = self.were
+        let sizes = self.radius
+        let press = self.press
+
+        for (n, i) in self.ones.enumerate() {
+            let other = others[n]
+            let one = spots[i] - were[i]
+            let two = spots[other] - were[other]
+
+            let against = level(one, two)
+
+            if against < 0 and against < AGAINST * one.Magnitude * two.Magnitude and level(spots[i] - spots[other], one) < 0 {
+                press[n] = SLIPS
+                spots[i] += right_of(one) * (sizes[i] * ASIDE)
+                spots[other] += right_of(two) * (sizes[other] * ASIDE)
+            }
+        }
+    }
+
+    fn push(self) {
+        let spots = self.at
+        let sizes = self.radius
+        let weights = self.weight
+
+        for (n, i) in self.ones.enumerate() {
+            let other = self.others[n]
+            let apart = (spots[i] - spots[other]) * LEVEL
+            let far = apart.Magnitude
+            let over = sizes[i] + sizes[other] - far
+
+            if over > 0 {
+                if far == 0 and self.things[i] == self.things[other] {
+                    error("a thing is in here twice: `clear` before everybody is put in again")
+                }
+
+                let push = (if far > 0.01 { apart * (over / far) } else { Vector3(over, 0, 0) }) * self.press[n]
+                let share = weights[other] / (weights[i] + weights[other])
+                spots[i] += push * share
+                spots[other] -= push * (1 - share)
+            }
+        }
+    }
+}
+
+-- How far one way goes along another, times how long that is, seen from above.
+fn level(a: Vector3, b: Vector3) -> number {
+    a.X * b.X + a.Z * b.Z
+}
+
+fn right_of(way: Vector3) -> Vector3 {
+    let far = way.Magnitude
+    if far < 0.01 { Vector3(0, 0, 0) } else { Vector3(-way.Z / far, 0, way.X / far) }
+}
