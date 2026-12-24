@@ -473,6 +473,27 @@ def hidden(root, uid, rng):
     return True
 
 
+TYPE = re.compile(r"(?:(?:value|entity) struct|struct|enum|trait|type) ")
+
+
+def turned(root, uid, rng):
+    """The program's types in another order: each is known everywhere, wherever it is written."""
+    if uid != root.uid:
+        return False
+    at = [i for i, n in enumerate(root.parts) if TYPE.match(n.text())]
+    made = {m[1]: i for i, n in enumerate(root.parts) if (m := re.match(r"(?:let|var) (\w+)", n.text()))}
+    them = [root.parts[i] for i in at]
+    # A method reads only the names made above it.
+    after = {n.uid: max((made[w] for w in re.findall(r"\w+", n.text()) if w in made), default=-1) for n in them}
+    for _ in range(50):
+        rng.shuffle(them)
+        if all(after[n.uid] < i for i, n in zip(at, them)):
+            for i, n in zip(at, them):
+                root.parts[i] = n
+            return True
+    return False
+
+
 DECLARES = re.compile(r"(?:(?:value|entity) struct|struct|enum|trait|type|event fn|fn|let|var) (\w+)")
 SHARED = {DECLARES.match(n.text())[1] for n in from_text(COMMON)}
 MAIN = "-- main.rivet"  # the line between a program's two files, the shared one first
@@ -500,7 +521,7 @@ def in_two(root, uid, rng):
 
 TWINS = {
     f.__name__: f
-    for f in (hoist, never_changed, unused, once, swap, by_place, by_count, in_full, in_fn, same, as_any, if_truth, spelled, named, written_out, hidden, in_two, renamed)
+    for f in (hoist, never_changed, unused, once, swap, by_place, by_count, in_full, in_fn, same, as_any, if_truth, spelled, named, written_out, hidden, turned, in_two, renamed)
 }
 
 
@@ -517,6 +538,8 @@ def choose(root, rng, only=None):
             out.append((rng.choice(names), node.uid, rng.randrange(1 << 30)))
     rng.shuffle(out)
     # These last, since the others write names of their own.
+    if "turned" in names and (only or rng.random() < 0.3):
+        out.append(("turned", root.uid, rng.randrange(1 << 30)))
     if "in_two" in names and (only or rng.random() < 0.3):
         out.append(("in_two", root.uid, rng.randrange(1 << 30)))
     if "renamed" in names:

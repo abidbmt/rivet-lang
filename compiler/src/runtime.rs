@@ -5038,6 +5038,16 @@ function rivet_stand.GetPlayerFromCharacter(_, body)
 	end
 	return nil
 end
+-- A test player's id is no account of Roblox's, so its name is said here.
+function rivet_stand.GetNameFromUserIdAsync(_, id)
+	task.wait()
+	for name, one in rivet_ids do
+		if one == id then
+			return name
+		end
+	end
+	return rivet_players_real:GetNameFromUserIdAsync(id)
+end
 setmetatable(rivet_stand, {
 	__index = function(_, k)
 		local v = rivet_players_real[k]
@@ -5189,6 +5199,11 @@ local function rivet_person(name, id, locale)
 	end
 	function p.Kick()
 		task.spawn(rivet_play.leave, p)
+	end
+	-- From the head, and 0 without a character, as on Roblox.
+	function p.DistanceFromCharacter(_, point)
+		local head = p.Character and p.Character:FindFirstChild("Head")
+		return if head ~= nil then (head.Position - point).Magnitude else 0
 	end
 	-- As on Roblox: the old body's `CharacterRemoving`, then it is
 	-- destroyed, then a new one where it stood, and `CharacterAdded`.
@@ -6302,7 +6317,7 @@ end
 		if text ~= nil then
 			task.spawn(function()
 				local holder = {}
-				rivet_touch_button(text, holder)
+				rivet_touch_button(text, holder, context)
 				aim.button = holder.UIButton
 
 				if aim.button ~= nil then
@@ -6341,12 +6356,12 @@ end"#;
 /// its RemoteEvent, and sends that: each press alone, each release alone,
 /// or each change, a `bool` at once and a `number` or `Vector2` at most 20
 /// times a second, the newest last.
-const INPUT_CLIENT: &str = r#"local rivet_touch_column: Frame? = nil
+const INPUT_CLIENT: &str = r#"local rivet_touch_place: Frame? = nil
 
-local function rivet_touch_button(text: string, binding: InputBinding)
-	local column = rivet_touch_column
+local function rivet_touch_button(text: string, binding: InputBinding, context: InputContext)
+	local place = rivet_touch_place
 
-	if column == nil then
+	if place == nil then
 		local input = game:GetService("UserInputService")
 		local player = game:GetService("Players").LocalPlayer
 		local gui = player and player:WaitForChild("PlayerGui", math.huge)
@@ -6364,38 +6379,42 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 			screen.Enabled = input.PreferredInput == Enum.PreferredInput.Touch
 		end)
 
-		-- A column at the right, above Roblox's jump button, each button
-		-- a seventh of the screen's height across.
-		column = Instance.new("Frame")
-		column.Name = "Buttons"
-		column.AnchorPoint = Vector2.new(1, 1)
-		column.Position = UDim2.new(1, -16, 0.6, 0)
-		column.Size = UDim2.new(0.15, 0, 0.6, 0)
-		column.SizeConstraint = Enum.SizeConstraint.RelativeYY
-		column.BackgroundTransparency = 1
-		local list = Instance.new("UIListLayout")
-		list.VerticalAlignment = Enum.VerticalAlignment.Bottom
-		list.HorizontalAlignment = Enum.HorizontalAlignment.Right
-		list.SortOrder = Enum.SortOrder.LayoutOrder
-		list.Padding = UDim.new(0.03, 0)
-		list.Parent = column
-		column.Parent = screen
+		-- At the right, above Roblox's jump button: three high, the first
+		-- nearest the thumb, then the next column to the left.
+		place = Instance.new("Frame")
+		place.Name = "Buttons"
+		place.AnchorPoint = Vector2.new(1, 1)
+		place.Position = UDim2.new(1, -16, 0.6, 0)
+		place.Size = UDim2.new(0.6, 0, 0.6, 0)
+		place.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		place.BackgroundTransparency = 1
+		local most = Instance.new("UISizeConstraint")
+		most.MaxSize = Vector2.new(230, 230)
+		most.Parent = place
+		local grid = Instance.new("UIGridLayout")
+		grid.CellSize = UDim2.new(0.31, 0, 0.31, 0)
+		grid.CellPadding = UDim2.new(0.035, 0, 0.035, 0)
+		grid.FillDirection = Enum.FillDirection.Vertical
+		grid.FillDirectionMaxCells = 3
+		grid.StartCorner = Enum.StartCorner.BottomRight
+		grid.VerticalAlignment = Enum.VerticalAlignment.Bottom
+		grid.HorizontalAlignment = Enum.HorizontalAlignment.Right
+		grid.SortOrder = Enum.SortOrder.LayoutOrder
+		grid.Parent = place
+		place.Parent = screen
 		screen.Parent = gui
-		rivet_touch_column = column
+		rivet_touch_place = place
 	end
 
 	local button = Instance.new("TextButton")
 	button.Name = text
 	button.Text = text
-	button.LayoutOrder = -#column:GetChildren()
-	button.Size = UDim2.new(1, 0, 1, 0)
+	button.LayoutOrder = #place:GetChildren()
 	button.BackgroundColor3 = Color3.new(0, 0, 0)
 	button.BackgroundTransparency = 0.45
 	button.TextColor3 = Color3.new(1, 1, 1)
 	button.TextScaled = true
 	button.FontFace = Font.fromEnum(Enum.Font.GothamBold)
-	local square = Instance.new("UIAspectRatioConstraint")
-	square.Parent = button
 	local round = Instance.new("UICorner")
 	round.CornerRadius = UDim.new(0.5, 0)
 	round.Parent = button
@@ -6403,8 +6422,14 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 	pad.PaddingLeft = UDim.new(0.15, 0)
 	pad.PaddingRight = UDim.new(0.15, 0)
 	pad.Parent = button
-	button.Parent = column
+	button.Visible = context.Enabled
+	button.Parent = place
 	binding.UIButton = button
+
+	-- A game's keys turned off take their buttons along.
+	context:GetPropertyChangedSignal("Enabled"):Connect(function()
+		button.Visible = context.Enabled
+	end)
 end
 
 @vr -- A headset's controllers report as a gamepad, so while one is worn an
@@ -6487,7 +6512,7 @@ end
 			local binding = Instance.new("InputBinding")
 			binding.Name = "Touch"
 			binding.Parent = action
-			task.spawn(rivet_touch_button, a[4], binding)
+			task.spawn(rivet_touch_button, a[4], binding, context)
 		end
 
 		action.Parent = context

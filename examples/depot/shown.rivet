@@ -1,10 +1,11 @@
 use meter.{note_here}
 use map.{make_field}
 use crowd.{STEP}
+use sides.{Side}
 use units.{Kind}
 use wire.{Move, Fresh, Flash}
 use view.{focus, height, look_at}
-use look.{side_color, body_of, PICKED, SHOT}
+use look.{side_color, body_of, drawn, PICKED, SHOT}
 use map.{base_of}
 
 -- What a player sees of the units. Each walks on by itself at the pace it was last told, so it moves on
@@ -20,7 +21,7 @@ let LEADS = 0.35            -- seconds that a unit follows a click before the se
 pub struct Shown {
     id: int
     kind: Kind
-    side: int
+    side: Side
     health: number
     part: Part
 
@@ -56,7 +57,7 @@ pub struct Shown {
 pub client let ground = make_field()
 
 pub client let shown: [int: Shown] = [:]
-pub client var my_side = 0
+pub client var my_side = Side.West
 client let bodies = Folder(Name: "Units", Parent: workspace)
 
 -- The server's step now, from when its words arrive: the soonest of them is the best measure.
@@ -71,7 +72,7 @@ pub client fn step_now() -> number {
     (os.clock() - began) / STEP
 }
 
-pub client remote fn see_start(side: int) {
+pub client remote fn see_start(side: Side) {
     for (_, unit) in shown {
         unit.part.Destroy()
     }
@@ -93,7 +94,7 @@ pub client remote fn see_fresh(tick: int, fresh: [Fresh]) {
             id: id,
             kind: one.kind,
             side: one.side,
-            health: one.health / 100 * one.kind.health(),
+            health: one.health / 100 * one.kind.kit().health,
             part: body_of(one.kind, one.side, bodies),
             at: one.move.at(),
             speed: one.move.speed(),
@@ -154,7 +155,7 @@ pub client remote fn see_shots(flashes: [Flash]) {
         let at = shown[flash.at] ?? continue
         from.foe = at.id
         from.still = false
-        at.health = math.max(at.health - from.kind.damage(), 1)
+        at.health = math.max(at.health - from.kind.kit().damage, 1)
         draw_shot(from.part.Position + Vector3(0, 0.8, 0), at.part.Position)
     }
 }
@@ -166,18 +167,7 @@ client var next_tracer = 1
 
 client fn draw_shot(from: Vector3, to: Vector3) {
     if tracers.len() < 80 {
-        tracers.push(Part(
-            Name: "Shot",
-            Material: .Neon,
-            Color: SHOT,
-            Anchored: true,
-            CanCollide: false,
-            CanQuery: false,
-            CanTouch: false,
-            CastShadow: false,
-            Parent: bodies,
-        ))
-
+        tracers.push(drawn("Shot", Vector3(0.12, 0.12, 14), SHOT, bodies, material: .Neon))
         tracer_until.push(0)
     }
 
@@ -203,7 +193,7 @@ pub client fn lead(ids: [int], goal: Vector3) {
             continue
         }
 
-        unit.lead = (ways.heading(at, goal) ?? continue) * unit.kind.pace()
+        unit.lead = (ways.heading(at, goal) ?? continue) * unit.kind.kit().pace
         unit.lead_from = at
         unit.lead_step = now
         unit.off = Vector3(0, 0, 0)
@@ -256,7 +246,7 @@ client fn bob(unit: Shown, dt: number) -> number {
 
     let pace = (unit.lead ?? unit.speed).Magnitude
     unit.stride += pace * dt * STRIDE
-    math.abs(math.sin(unit.stride)) * 0.5 * math.min(pace / unit.kind.pace(), 1)
+    math.abs(math.sin(unit.stride)) * 0.5 * math.min(pace / unit.kind.kit().pace, 1)
 }
 
 client {

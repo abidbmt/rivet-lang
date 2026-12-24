@@ -1,0 +1,54 @@
+-- A stop in a function written in place names that function's own line, not
+-- the one the whole statement starts at.
+struct Crate {
+    size: int
+}
+
+let ups = [4]
+let sizes = [5, 1, 4]
+
+spawn {
+    let found = sizes
+        .map(|size| size + 1)
+        .map(|size|
+                ups[size]
+        )
+
+    print("never {found}")
+}
+
+spawn {
+    let found = sizes
+        .filter(|size|
+                ups[size] == 4
+        )
+
+    print("never {found}")
+}
+
+spawn {
+    let found = sizes
+        .find(|size|
+                ups[size] == 4
+        )
+
+    print("never {found ?? 0}")
+}
+
+spawn {
+    sizes
+        .retain(|size|
+                ups[size] == 4
+        )
+}
+
+spawn {
+    let crates = [Crate(size: 1), Crate(size: 2)]
+
+    crates
+        .retain(|crate|
+                ups[crate.size] == 4
+        )
+
+    print("never {crates.len()}")
+}

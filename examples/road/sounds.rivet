@@ -1,6 +1,6 @@
-use numbers.{METRE}
+use rivet.sound.{Gunshot, Recording}
 
--- The engine, which goes round, and all the others in one file: each plays its own stretch of it, in seconds.
+-- The engine, which goes round, and all the others in one file. The recordings are of rifles: slower is deeper.
 
 asset struct Recorded {
     @id(89584015883763)
@@ -10,68 +10,36 @@ asset struct Recorded {
     engine: Sound
 }
 
-client let SHEET = [
-    "loaded1": (1.1957, 1.4730),
-    "gun1": (20.0993, 20.4366),
-    "gun2": (20.6366, 20.9699),
-    "gun3": (21.1699, 21.5106),
-    "gun4": (21.7106, 22.0555),
-    "steel1": (23.3436, 25.0945),
-    "steel2": (25.2945, 26.9141),
-    "steel3": (27.1141, 28.9963),
-    "earth1": (32.4083, 33.2615),
-    "earth2": (33.4615, 34.2747),
-    "earth3": (34.4747, 35.3723),
-    "echo1": (35.5723, 37.2723),
-]
+pub client let LOADED = Recording(
+    file: Recorded.sheet,
+    takes: [(1.1957, 1.4730)],
+    loud: 0.7,
+    speed: 0.8,
+    near: 4,
+    carries: 15,
+)
 
-let SOUND_GOES = 340     -- metres a second
+client let GUNS = [(20.0993, 20.4366), (20.6366, 20.9699), (21.1699, 21.5106), (21.7106, 22.0555)]
+client let STEELS = [(23.3436, 25.0945), (25.2945, 26.9141), (27.1141, 28.9963)]
 
-client let luck = Random()
+pub client let CANNON = Gunshot(
+    near: Recording(file: Recorded.sheet, takes: GUNS, speed: 0.55, near: 12, carries: 1200),
+    rings: Recording(file: Recorded.sheet, takes: [(35.5723, 37.2723)], loud: 0.6, speed: 0.6, near: 40, carries: 1500),
+)
 
--- One of `count` of its kind, from a place in metres, as late as sound takes to come. Within `near` metres it is as loud as
--- it gets. Slower is deeper: the recordings are of rifles.
-pub client fn play(name: string, count: int, at: Vector3, volume: number, speed: number, near: number, carries: number) {
-    let (from, to) = SHEET["{name}{luck.NextInteger(1, count)}"] ?? return
-    let camera = workspace.CurrentCamera ?? return
-    let there = Attachment(Parent: workspace.Terrain, WorldPosition: at * METRE)
+pub client let BLAST = Recording(file: Recorded.sheet, takes: GUNS, loud: 0.9, speed: 0.4, near: 10, carries: 900, says: .Some)
+pub client let LOST = Recording(file: Recorded.sheet, takes: GUNS, speed: 0.3, near: 15, carries: 1200, says: .Some)
+pub client let PIERCED = Recording(file: Recorded.sheet, takes: STEELS, speed: 0.55, near: 8, carries: 600, says: .Some)
+pub client let GLANCED = Recording(file: Recorded.sheet, takes: STEELS, loud: 0.9, speed: 0.8, near: 6, carries: 500)
 
-    let sound = Recorded.sheet.Clone() ?? return
-    sound.PlaybackRegionsEnabled = true
-    sound.PlaybackRegion = NumberRange(from, to)
-    sound.PlaybackSpeed = speed * luck.NextNumber(0.95, 1.05)
-    sound.Volume = volume
-    sound.RollOffMode = .InverseTapered
-    sound.RollOffMinDistance = near * METRE
-    sound.RollOffMaxDistance = carries * METRE
-    sound.Parent = there
+pub client let EARTH_HIT = Recording(
+    file: Recorded.sheet,
+    takes: [(32.4083, 33.2615), (33.4615, 34.2747), (34.4747, 35.3723)],
+    loud: 0.6,
+    speed: 0.6,
+    near: 6,
+    carries: 250,
+)
 
-    let late = (camera.CFrame.Position / METRE - at).Magnitude / SOUND_GOES
-
-    after(late) {
-        sound.Play()
-    }
-
-    after(late + (to - from) / sound.PlaybackSpeed + 0.3) {
-        there.Destroy()
-    }
-}
-
-let RECORDED = 1500      -- turns a minute, in the engine's file
-
--- The engine of a vehicle, in one of its parts.
-pub client fn engine_in(part: BasePart) -> Sound? {
-    let sound = Recorded.engine.Clone() ?? return nil
-    sound.RollOffMode = .InverseTapered
-    sound.RollOffMinDistance = 4 * METRE
-    sound.RollOffMaxDistance = 250 * METRE
-    sound.Volume = 0
-    sound.Parent = part
-    sound.Play()
-    sound
-}
-
-pub client fn turn_engine(sound: Sound, revs: number, runs: bool) {
-    sound.PlaybackSpeed = math.max(revs, 400) / RECORDED
-    sound.Volume = if runs { 0.2 + 0.4 * math.clamp(revs / 2800, 0, 1) } else { 0 }
-}
+-- Recorded at 1500 turns a minute.
+pub client let ENGINE = Recording(file: Recorded.engine, near: 4, carries: 250)

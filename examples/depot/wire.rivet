@@ -1,6 +1,7 @@
 use crowd.{STEP}
 use ground.{dot}
 
+use sides.{Side}
 use units.{Unit, Kind}
 use map.{FIELD, base_of}
 use battle.{muster, step_battle}
@@ -43,7 +44,7 @@ pub struct Move {
 pub struct Fresh {
     move: Move
     kind: Kind
-    side: int
+    side: Side
     health: int
 }
 
@@ -108,14 +109,14 @@ pub fn fresh_of(unit: Unit, tick: int) -> Fresh {
     Fresh(
         move: move_of(unit, thought(unit, tick), unit.told_way, unit.told_speed.Magnitude),
         kind: unit.kind,
-        side: math.clamp(unit.side, 1, 2),
-        health: math.clamp(math.ceil(unit.health * 100 / unit.kind.health()), 0, 100),
+        side: unit.side,
+        health: math.clamp(math.ceil(unit.health * 100 / unit.kit.health), 0, 100),
     )
 }
 
 test("a client that only moves units on is never far from the truth", empty: true) {
-    let men = muster(1, .Rifleman, 100, base_of(1))
-    give(FIELD, men, .Walk(base_of(2)))
+    let men = muster(.West, .Rifleman, 100, base_of(.West))
+    give(FIELD, men, .Walk(base_of(.East)))
     var told = 0
 
     for step in 1..450 {

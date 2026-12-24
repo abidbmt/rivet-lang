@@ -711,6 +711,11 @@ fn check_frame(game: Game, frame: Frame) {
         game.fault("shows cars where they aren't yet: {present}, and the server is at {frame.server}, player {frame.who}")
     }
 
+    -- Without a car both are the same moment.
+    if present > shown and frame.view > present + 3 {
+        game.fault("shows cars later than it knows them: {present}, and it knows {frame.view}, player {frame.who}")
+    }
+
     let shot = game.shots[shown] ?? return
     let after = game.shots[shown + 1] ?? return
     let now = game.shots[present] ?? return
@@ -778,8 +783,9 @@ fn check_frame(game: Game, frame: Frame) {
         let till = next ?? from
         let off = ((it.place ?? continue).Position - from.Position.Lerp(till.Position, part)).Magnitude
 
-        -- A car is drawn at the server's present, which its screen can only guess: a tenth of a second.
-        if off > (if later { 1 + pace_of(now, it.id) / 10 } else { 1 }) {
+        -- A car is drawn at the server's present, which its screen can only guess: a tenth of a second. What
+        -- is left of a wrong guess after a standstill fades within the next second.
+        if off > (if later { 1.5 + pace_of(now, it.id) / 10 } else { 1 }) {
             game.fault("another is drawn elsewhere: {it.id} by {string.format("%.1f", off)} studs, {was.near.kind}, player {frame.who}")
         }
     }
@@ -817,12 +823,13 @@ fn is_near(game: Game, seat: Sitter, id: int) -> bool {
     let one = server.at.thing(id) ?? return false
     let there = at_place(server.at.things(), one) ?? return false
 
-    -- What is told is half a second old at most.
-    let sure = reach - 25 - math.abs(one.near.speed) / 2
+    -- What is told is half a second old at most. Who rides is as fast as what they ride.
+    let now = game.shots[server.at.tick] ?? return false
+    let sure = reach - 25 - pace_of(now, one.id) / 2
 
     for mine in server.of(seat.player) {
         if let here = at_place(server.at.things(), mine) {
-            if (here.Position - there.Position).Magnitude < sure - math.abs(mine.near.speed) / 2 {
+            if (here.Position - there.Position).Magnitude < sure - pace_of(now, mine.id) / 2 {
                 return true
             }
         }

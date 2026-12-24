@@ -22,6 +22,7 @@ use crate::syntax::tree::{
 use crate::typed::*;
 use crate::types::Ty;
 
+mod keys;
 mod older;
 mod silent;
 mod slips;
@@ -157,6 +158,9 @@ pub enum Lint {
     /// before anything waits: each Part follows `x`, so all of them end
     /// where the last one is.
     LastValue,
+    /// A map's key or a set's value that is never found again, since each
+    /// one made is a new one: a tuple, a Vector2 (`keys.rs`).
+    LostKey,
     /// A `loop` that waits and never ends, straight in a file: no line after
     /// it runs, and `rivet test` waits for the file for ever.
     TopLoop,
@@ -229,6 +233,7 @@ impl Lint {
             Lint::UntilBody => "until_body",
             Lint::SetOnce => "set_once",
             Lint::LastValue => "last_value",
+            Lint::LostKey => "lost_key",
             Lint::TopLoop => "top_loop",
             Lint::SetTwice => "set_twice",
             Lint::ParentLost => "parent_lost",
@@ -1664,6 +1669,7 @@ impl<'a> Linter<'a> {
         self.uncalled();
         self.not_uploaded();
         self.last_value();
+        self.lost_keys();
         self.slips_run();
         self.slips_written();
         let p = self.p;
@@ -1837,7 +1843,11 @@ impl<'a> Linter<'a> {
         let p = self.p;
         let x = p.expr(e);
         let what = match &x.kind {
-            TExprKind::Static(path, _) => pure(path),
+            // `string.gsub` runs the function it is given.
+            TExprKind::Static(path, args) => {
+                let runs = |&a: &TExprId| matches!(p.types.get(p.expr(a).ty), Ty::Fn(..) | Ty::Any);
+                pure(path) && !(path == "string.gsub" && args.get(2).is_some_and(runs))
+            }
             TExprKind::Method(o, _, _) => match p.types.get(p.expr(*o).ty) {
                 Ty::Data(d, _) => {
                     PURE_DATA.contains(&crate::roblox::api().datatypes[*d as usize].name.as_str())
