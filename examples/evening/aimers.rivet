@@ -61,7 +61,7 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     let near = man.near
     let body = near.body
     let rifle = man.own().rifle
-    let ready = near.arms.grip == .Ready
+    let ready = near.arms.grip is .Ready
     let fighting = numbers.fighting
     let walking = numbers.man.walking
     let clock = seconds()
@@ -103,7 +103,7 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     let mark = off + speed * (far / 850 + 0.1)
 
     -- Up and down.
-    let covered = cover != nil and (feet - body.at).Unit.Dot(cover!) > 0.4
+    let covered = cover != nil and (feet - body.at).Unit.Dot(cover) > 0.4
     let changes = not ready
     let scared = near.arms.shaken > 0.45 or who.scared > clock
 

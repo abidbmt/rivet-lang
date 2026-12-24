@@ -23,7 +23,25 @@ pub enum Part {
 pub struct Stance {
     feet: Vector3
     near: Near
+
+    -- How many strides the feet are ahead of the count of `near`: see `keep_ahead` in feet.rivet.
+    ahead: number = 0
+
+    -- Where who stands or stops comes to rest: the last word tells it before the body is drawn there.
+    rest: Rest? = nil
 }
+
+-- Where the feet come to rest, and whether on the knee.
+pub struct Rest {
+    feet: Vector3
+    kneels: bool
+}
+
+-- Who gets slower by so much in a second, in metres a second, stops.
+let STOPS = 6
+
+-- Steps of the server that a word may be ahead of the moment that is drawn.
+let AHEAD = 8
 
 -- Steps a soldier is drawn on without a word of them.
 let FARTHEST = 8
@@ -65,7 +83,7 @@ pub fn stood(man: Soldier, moment: number, body: Near) -> Stance {
     let there = stance(track.nears[i], tick, moment - tick)
 
     if i == track.ticks.len() {
-        if there.near.doing == .Up and there.near.body.climb == nil {
+        if there.near.doing is .Up and there.near.body.climb == nil {
             let seconds = math.min(moment - track.ticks[i], FARTHEST) / RATE
             let speed = flat_speed(there.near)
             there.feet += there.near.body.velocity * seconds
@@ -85,12 +103,42 @@ pub fn stood(man: Soldier, moment: number, body: Near) -> Stance {
         }
     }
 
+    there.rest = rests_at(man, i, moment)
+
     -- A new life looks its own way at once.
     if (body.body.at - there.near.body.at).Magnitude < 3 * METRE {
         turned(there, body)
     }
 
     there
+}
+
+-- Where a soldier comes to rest as far as is known at a moment, whose last word before it is the `i`th. Or `nil`, for
+-- who goes on.
+fn rests_at(man: Soldier, i: int, moment: number) -> Rest? {
+    let track = man.track
+    var k = i
+
+    while k < track.ticks.len() and track.ticks[k + 1] < moment + AHEAD {
+        k += 1
+    }
+
+    let near = track.nears[k]
+    let before = if k > 1 { track.nears[k - 1] } else { near }
+    let speed = flat_speed(near)
+    let stops = k > 1 and (flat_speed(before) - speed) * RATE / (track.ticks[k] - track.ticks[k - 1]) > STOPS
+
+    if speed > 0.3 and not stops {
+        return nil
+    }
+
+    -- The walk's own numbers say how fast it stops.
+    let seconds = speed * numbers.man.walking.stop_in / numbers.man.walking.walk_speed
+
+    Rest(
+        feet: near.body.feet(numbers.man.walking) + Vector3(near.body.velocity.X, 0, near.body.velocity.Z) * (seconds / 2),
+        kneels: near.body.crouch > 0.99 or near.body.crouch > before.body.crouch,
+    )
 }
 
 -- What one far away needs of a stance: where the feet are, the look and the stride, and the last word of them.
@@ -115,7 +163,7 @@ pub fn glanced(man: Soldier, moment: number, older: number) -> Glance? {
         i -= 1
     }
 
-    if i == 0 or track.nears[i].doing != .Up or track.nears[i].body.climb != nil {
+    if i == 0 or track.nears[i].doing is not .Up or track.nears[i].body.climb != nil {
         return nil
     }
 
@@ -133,7 +181,7 @@ pub fn glanced(man: Soldier, moment: number, older: number) -> Glance? {
         let to = track.ticks[i + 1]
         let from = math.max(track.ticks[i], to - 2)
 
-        if next.doing == .Up and next.body.climb == nil and moment > from and (next.body.at - feet).Magnitude < METRE {
+        if next.doing is .Up and next.body.climb == nil and moment > from and (next.body.at - feet).Magnitude < METRE {
             let t = (moment - from) / (to - from)
             stride = math.lerp(stride, next.body.stride, t)
             feet = feet.Lerp(next.body.at, t)
@@ -169,7 +217,7 @@ fn turned(there: Stance, body: Near) {
     near.body.velocity = body.body.velocity
 
     -- Up and down steps the feet go at a pace of their own, which the speed doesn't tell.
-    if near.doing == .Up and near.body.climb == nil and near.body.velocity.Y == 0 {
+    if near.doing is .Up and near.body.climb == nil and near.body.velocity.Y == 0 {
         there.feet = Vector3(there.feet.X, body.body.at.Y, there.feet.Z)
     }
 }

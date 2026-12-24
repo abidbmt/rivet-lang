@@ -128,7 +128,7 @@ fn busy(man: Man, at: Now) {
     near.fine = math.sin(at.now())
 
     if beat % 45 == 0 {
-        near.doing = if near.doing == .Up { .Over(way: Vector3(1, 0, 0), times: at.tick) } else { .Up }
+        near.doing = if near.doing is .Up { .Over(way: Vector3(1, 0, 0), times: at.tick) } else { .Up }
         near.since.start()
         near.tool = if near.tool == .Lamp { .None } else { .Lamp }
         at.tell(.Bang(man.id, near.at))
@@ -190,7 +190,7 @@ test("what a scene shows is what the things were, whatever is in them") {
             if there == nil {
                 expect(thing == nil or tick == 333)
             } else if let thing = thing {
-                let far = (thing.near.at - there!.at).Magnitude
+                let far = (thing.near.at - there.at).Magnitude
                 off = math.max(off, far)
                 seen += 1
 
@@ -202,8 +202,8 @@ test("what a scene shows is what the things were, whatever is in them") {
                     checked += 1
                     let now = was(thing, tick)
 
-                    if not same(now, there!) {
-                        print("thing {id} at {tick}: {now} was {there!}")
+                    if not same(now, there) {
+                        print("thing {id} at {tick}: {now} was {there}")
                         expect(false)
                         return
                     }
@@ -255,7 +255,7 @@ test("events come at their step, and only of whom the scene is about") {
         expect(event.tick == tick and event.of == of)
 
         match what {
-            Quiet => expect(event.what == .Quiet)
+            Quiet => expect(event.what is .Quiet)
             Bang(of, at) => match event.what {
                 Bang(whose, there) => expect(whose == of and (at - there).Magnitude < 0.001)
                 Quiet => expect(false)
@@ -316,7 +316,7 @@ test("nothing of a second that is hidden is sent") {
     expect(scene.thing(2, scene.had(200)) != nil)
     expect(scene.reels[2]!.looked[scene.reels[2]!.looked.len()] < 300)
     expect(scene.thing(1, scene.had(500)) != nil)
-    expect(scene.heard(300, 600).filter(|event| event.of == 2).len() == 0)
+    expect(scene.heard(300, 600).count(|event| event.of == 2) == 0)
 
     -- And nothing after its end, to the step.
     for (_, reel) in scene.reels {

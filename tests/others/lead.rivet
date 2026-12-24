@@ -148,7 +148,7 @@ test("the wheel goes from hand to hand at full speed, and nobody sees a jump") {
                 }
             }
 
-            expect(worst < (if kind == .Person { 0.6 } else { 0.4 }))
+            expect(worst < (if kind is .Person { 0.6 } else { 0.4 }))
             print("{kind}, {way * 2000} ms: 999 of 1000 frames jump under {string.format("%.2f", quantile(jumps, 0.999))} studs, the worst {string.format("%.2f", worst)}")
         }
     }
@@ -204,7 +204,7 @@ test("the driver jumps out, another takes the wheel in the same step, and all st
                     }
 
                     t.frame(|tick| {
-                        if since == 0 and men[1].near.what == .Person {
+                        if since == 0 and men[1].near.what is .Person {
                             server.lead(car, players[2])
                             since = tick
                         }
@@ -259,7 +259,7 @@ test("the driver jumps out, another takes the wheel in the same step, and all st
 
                 for one in t.rigs {
                     expect(one.shown(car.id)!.player == players[2])
-                    expect(one.shown(men[1].id)!.near.what == .Person)
+                    expect(one.shown(men[1].id)!.near.what is .Person)
                     expect((one.drawn(men[1].id)!.Position - men[1].near.at.Position).Magnitude < 0.05)
                 }
 
@@ -280,7 +280,7 @@ test("two who take the wheel at once, and one after the other: every screen soon
 
     for kind in KINDS {
         for way in [0.05, 0.1] {
-            for seed in 2..(if kind == .Together { 9 } else { 3 }) {
+            for seed in 2..(if kind is .Together { 9 } else { 3 }) {
                 let (t, car, _) = full_car(players, kind, way, seed)
                 let server = t.rigs[1].server
                 var worst = 0.0

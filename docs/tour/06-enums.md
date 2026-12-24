@@ -211,9 +211,9 @@ print(#GEMS)
 
 A case added to the enum later is in it too. In Luau, a list of every name sits beside the enum, and a name left out of it is skipped with no word. Rivet warns at a list of every case written out, and `rivet fix` writes `Gem.cases` for it.
 
-## Comparing cases
+## Asking for one case
 
-`==` compares with a case that holds nothing:
+`match` is for every case. To ask about one, an enum whose cases hold nothing is compared with `==`, as a number is:
 
 ```rivet
 if held == .Bow {
@@ -227,7 +227,35 @@ if held == "Bow" then
 end
 ```
 
-A case that holds values is taken apart with `match`, never compared with `==`: the arm names its values, and `_` takes every other case. That goes for a test's `expect` too ([Testing](../guides/testing.md#a-test)).
+Where cases hold values, `is` asks which case it is, whatever it holds, `is not` the opposite, and `==` asks for the case with just those values in it. `if let` takes what one case holds, and `else` is every other case:
+
+```rivet
+print(goal is .Hitting)
+print(goal is not .Walking)
+print(goal == .Stunned(until_time: 12))
+
+if let Hitting(wall, _) = goal {
+    wall.health -= 10
+    print("{wall.health} left")
+} else if let Stunned(until_time) = goal {
+    print("stunned until {until_time}")
+}
+```
+
+```luau,beside
+print(goal.kind == "Hitting")
+print(goal.kind ~= "Walking")
+print(goal.kind == "Stunned" and goal.untilTime == 12)
+
+if goal.kind == "Hitting" then
+	goal.wall.health -= 10
+	print(`{goal.wall.health} left`)
+elseif goal.kind == "Stunned" then
+	print(`stunned until {goal.untilTime}`)
+end
+```
+
+So `goal == .Hitting` is an error, since a wall and a time belong to it, and the help writes `goal is .Hitting`. A `match` that asks for one case and gives `false` or nothing for the rest warns, and `rivet fix` writes the shorter form.
 
 ## States that go somewhere
 
@@ -347,6 +375,10 @@ Pearl is worth 20
 Opal is worth 35
 3
 aim
+true
+true
+false
+30 left
 Locked
 level 3
 ```

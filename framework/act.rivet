@@ -509,17 +509,17 @@ pub struct Rules[N, O, K, H, E] {
     -- Whether a thing is moved by its step, and so drawn by `Screen.place`.
     fn moves_itself(self, thing: Thing[N, O, K, H]) -> bool {
         let kind = self.kind ?? return false
-        kind(thing) != .Character
+        kind(thing) is not .Character
     }
 
     fn is_vehicle(self, thing: Thing[N, O, K, H]) -> bool {
         let kind = self.kind ?? return false
-        kind(thing) == .Vehicle
+        kind(thing) is .Vehicle
     }
 
     fn is_together(self, thing: Thing[N, O, K, H]) -> bool {
         let kind = self.kind ?? return false
-        kind(thing) == .Together
+        kind(thing) is .Together
     }
 
     -- The id of what carries it, 0 for nothing.
@@ -631,7 +631,7 @@ pub struct Step[N, O, K, H, E] {
             return self.stood(of)
         }
 
-        if me != nil and (me!.id == of.id or me!.player != nil and me!.player == of.player) or me == nil and self.server
+        if me != nil and (me.id == of.id or me.player != nil and me.player == of.player) or me == nil and self.server
             or not self.server and self.rules.is_vehicle(of) {
                 if let whole = self.whole {
                     whole(of)
@@ -661,7 +661,7 @@ pub struct Step[N, O, K, H, E] {
 
         -- A player's own things are all at the step that runs, on both sides, and so is what every
         -- screen runs.
-        let own = me != nil and me!.player != nil and me!.player == of.player or rules.is_together(of)
+        let own = me != nil and me.player != nil and me.player == of.player or rules.is_together(of)
 
         if not self.server and own {
             return self.carried(rules.carrier(of), of.track.places[self.tick % BACK], deep)
@@ -961,7 +961,7 @@ fn sample_of(
     let pressed: [int] = []
 
     for (i, count) in presses.enumerate() {
-        pressed.push(if last == nil or last?.presses[i] != count { tick } else { last?.pressed[i] ?? tick })
+        pressed.push(if last == nil or last.presses[i] != count { tick } else { last.pressed[i] })
     }
 
     RivetSample(
@@ -1886,7 +1886,7 @@ pub struct Host[N, O, K, H, E] {
         }
 
         let sees = self.rules.sees ?? return true
-        from.len() == 0 or from.find(|eye| eye == there or sees(viewer.player, eye, thing)) != nil
+        from.len() == 0 or from.any(|eye| eye == there or sees(viewer.player, eye, thing))
     }
 
     -- Which things a player is told of. A few players look round at each step.
@@ -2521,7 +2521,7 @@ pub struct Screen[N, O, K, H, E] {
                 return at_moment(rules.near_walks, rules.near_blends.blend(thing.near, before, -self.left), self.at.tick, self.left)
             }
 
-            let next = if run != nil and run!.first == self.at.tick { run!.ghost.near } else { thing.near }
+            let next = if run != nil and run.first == self.at.tick { run.ghost.near } else { thing.near }
             return at_moment(rules.near_walks, rules.near_blends.blend(thing.near, next, self.left), self.at.tick, self.left)
         } else if let run = run {
             let tick = math.floor(run.moment)
@@ -2561,8 +2561,8 @@ pub struct Screen[N, O, K, H, E] {
             if self.left < 0 {
                 let before = thing.track.memories[tick - 1]?.own ?? own
                 now.own_part = at_moment(walks, blends.blend(own, before, -self.left), tick, self.left)
-            } else if run != nil and run?.first == tick {
-                now.own_part = at_moment(walks, blends.blend(own, run?.ghost?.own_part ?? own, self.left), tick, self.left)
+            } else if run != nil and run.first == tick {
+                now.own_part = at_moment(walks, blends.blend(own, run.ghost.own_part ?? own, self.left), tick, self.left)
             }
         }
 
@@ -2863,7 +2863,7 @@ pub struct Screen[N, O, K, H, E] {
                     return
                 }
 
-                let made = self.make(row, near!, tick)
+                let made = self.make(row, near, tick)
                 self.known[row.id] = made
 
                 if made.player == self.me or row.coming != "" {
@@ -3510,7 +3510,7 @@ pub struct Screen[N, O, K, H, E] {
 
         if moved {
             let drawn = track.drawn
-            screen.enter(under, if base == nil or drawn == nil { drawn } else { base!.Inverse() * drawn! }, at)
+            screen.enter(under, if base == nil or drawn == nil { drawn } else { base.Inverse() * drawn }, at)
             screen.ease.time = FADE_LONG
         }
 
@@ -3750,8 +3750,8 @@ pub struct Screen[N, O, K, H, E] {
             run.speed = Vector3.zero
             run.turning = Vector3.zero
         } else if steps > 0 and not run.put {
-            run.speed = (at!.Position - was!.Position) * (RATE / steps)
-            run.turning = turn_between(was!, at!) * (RATE / steps)
+            run.speed = (at.Position - was.Position) * (RATE / steps)
+            run.turning = turn_between(was, at) * (RATE / steps)
             run.over = steps
         }
 

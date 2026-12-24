@@ -171,7 +171,7 @@ impl Made {
             | TExprKind::ListIndex(o, _)
             | TExprKind::ListRemove(o, _)
             | TExprKind::Remove(o, _)
-            | TExprKind::ListFn(ListFn::Find, o, _)
+            | TExprKind::ListFn(ListFn::Find | ListFn::Last | ListFn::Least, o, _)
             | TExprKind::Pop(o)
             | TExprKind::TupleGet(o, _)
             | TExprKind::MakeOk(Some(o))
