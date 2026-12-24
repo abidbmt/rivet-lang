@@ -405,12 +405,89 @@ local Vector3 = {
 	xAxis = vector.create(1, 0, 0),
 	yAxis = vector.create(0, 1, 0),
 	zAxis = vector.create(0, 0, 1),
+	FromNormalId = function(side): vector
+		local ways = {
+			Right = vector.create(1, 0, 0), Top = vector.create(0, 1, 0), Back = vector.create(0, 0, 1),
+			Left = vector.create(-1, 0, 0), Bottom = vector.create(0, -1, 0), Front = vector.create(0, 0, -1),
+		}
+		return ways[side.Name]
+	end,
+	FromAxis = function(axis): vector
+		return vector.create(
+			if axis.Name == "X" then 1 else 0,
+			if axis.Name == "Y" then 1 else 0,
+			if axis.Name == "Z" then 1 else 0
+		)
+	end,
 }
 setmetatable(Vector3, {
 	__index = function(_, k)
 		gap(`has no \`Vector3.{k}\``)
 	end,
 })
+
+-- Roblox's own arithmetic, to its last digit (`tests/standin/math.luau` asks
+-- both): 32-bit floats, a step at a time, and the C library's functions.
+local trig = require("./trig")
+local sinf, cosf, atan2f, asinf, acosf = trig.sinf, trig.cosf, trig.atan2f, trig.asinf, trig.acosf
+local sum, times, dot, cross = trig.sum, trig.times, trig.dot, trig.cross
+-- One long, as Roblox makes it: times one over its length.
+local function unit(v: vector): vector
+	return v * f32(1 / f32(math.sqrt(dot(v, v))))
+end
+
+local FUZZY = 1e-5
+local function near(a: number, b: number, eps: number): boolean
+	return a == b or f32(math.abs(f32(a - b))) <= times(eps, sum(math.abs(a), 1))
+end
+local function fuzzy(eps: number?, wide: boolean?): number
+	local e = f32(eps or FUZZY)
+	if not (e > 0 and (wide or e <= f32(0.1))) then
+		fail("The eps value provided to FuzzyEq should be a small positive value <= 0.1")
+	end
+	return e
+end
+
+-- The methods of a Vector3 that a Luau vector hasn't: `standin::with_methods`
+-- writes each call as a call of `rivet_vector`.
+local vector_methods = {
+	-- Luau's own ends at `b` itself, and keep the other value beside a NaN.
+	Lerp = function(a: vector, b: vector, t: number): vector
+		return a + (b - a) * t
+	end,
+	Min = function(a: vector, ...: vector): vector
+		local x, y, z = a.x, a.y, a.z
+		for _, b in { ... } do
+			x = if x < b.x then x else b.x
+			y = if y < b.y then y else b.y
+			z = if z < b.z then z else b.z
+		end
+		return vector.create(x, y, z)
+	end,
+	Max = function(a: vector, ...: vector): vector
+		local x, y, z = a.x, a.y, a.z
+		for _, b in { ... } do
+			x = if x > b.x then x else b.x
+			y = if y > b.y then y else b.y
+			z = if z > b.z then z else b.z
+		end
+		return vector.create(x, y, z)
+	end,
+	Angle = function(a: vector, b: vector, axis: vector?): number
+		local c = cross(a, b)
+		if c == vector.zero and dot(a, b) < 0 then
+			return math.pi
+		end
+		local angle = atan2f(f32(math.sqrt(dot(c, c))), dot(a, b))
+		return if axis ~= nil and dot(c, axis) < 0 then -angle else angle
+	end,
+	FuzzyEq = function(a: vector, b: vector, eps: number?): boolean
+		local e = fuzzy(eps, true)
+		return near(a.x, b.x, e) and near(a.y, b.y, e) and near(a.z, b.z, e)
+	end,
+	Abs = vector.abs, Ceil = vector.ceil, Floor = vector.floor, Sign = vector.sign,
+	Cross = cross, Dot = dot,
+}
 
 local V2 = typed("Vector2")
 local Vector2
@@ -419,20 +496,67 @@ Vector2 = {
 		return setmetatable({ X = f32(x or 0), Y = f32(y or 0) }, V2)
 	end,
 }
+setmetatable(Vector2, {
+	__index = function(_, k)
+		gap(`has no \`Vector2.{k}\``)
+	end,
+})
 Vector2.zero = Vector2.new(0, 0)
 Vector2.one = Vector2.new(1, 1)
+Vector2.xAxis = Vector2.new(1, 0)
+Vector2.yAxis = Vector2.new(0, 1)
+-- Its numbers as a Luau vector, for Luau's 32-bit arithmetic.
+local function wide(v): vector
+	return vector.create(v.X, v.Y, 0)
+end
+local function all_wide(a: any, ...): ...vector
+	if a == nil then
+		return
+	end
+	return wide(a), all_wide(...)
+end
+local function each_of(f)
+	return function(a)
+		return Vector2.new(f(a.X), f(a.Y))
+	end
+end
+local v2_methods = {
+	Dot = function(a, b): number
+		return dot(wide(a), wide(b))
+	end,
+	Cross = function(a, b): number
+		return cross(wide(a), wide(b)).z
+	end,
+	Abs = each_of(math.abs), Ceil = each_of(math.ceil), Floor = each_of(math.floor), Sign = each_of(math.sign),
+	Angle = function(a, b, signed: boolean?): number
+		local turn = cross(wide(a), wide(b)).z
+		return atan2f(if signed then turn else math.abs(turn), dot(wide(a), wide(b)))
+	end,
+	Lerp = function(a, b, t: number)
+		local v = vector_methods.Lerp(wide(a), wide(b), t)
+		return Vector2.new(v.x, v.y)
+	end,
+	FuzzyEq = function(a, b, eps: number?): boolean
+		local e = fuzzy(eps)
+		return near(a.X, b.X, e) and near(a.Y, b.Y, e)
+	end,
+	Min = function(a, ...)
+		local v = vector_methods.Min(wide(a), all_wide(...))
+		return Vector2.new(v.x, v.y)
+	end,
+	Max = function(a, ...)
+		local v = vector_methods.Max(wide(a), all_wide(...))
+		return Vector2.new(v.x, v.y)
+	end,
+}
 V2.__index = function(v, k)
 	if k == "Magnitude" then
-		return math.sqrt(v.X * v.X + v.Y * v.Y)
+		return f32(math.sqrt(dot(wide(v), wide(v))))
 	elseif k == "Unit" then
-		local m = math.sqrt(v.X * v.X + v.Y * v.Y)
-		return Vector2.new(v.X / m, v.Y / m)
-	elseif k == "Dot" then
-		return function(a, b)
-			return a.X * b.X + a.Y * b.Y
-		end
+		local u = unit(wide(v))
+		return Vector2.new(u.x, u.y)
 	end
-	gap(`has no \`Vector2.{k}\``)
+	return v2_methods[k] or gap(`has no \`Vector2.{k}\``)
 end
 V2.__add = function(a, b)
 	return Vector2.new(a.X + b.X, a.Y + b.Y)
@@ -454,6 +578,12 @@ V2.__div = function(a, b)
 	end
 	return Vector2.new(a.X / b.X, a.Y / b.Y)
 end
+V2.__idiv = function(a, b)
+	if type(b) == "number" then
+		return Vector2.new(a.X // b, a.Y // b)
+	end
+	return Vector2.new(a.X // b.X, a.Y // b.Y)
+end
 V2.__unm = function(a)
 	return Vector2.new(-a.X, -a.Y)
 end
@@ -472,18 +602,15 @@ local function cf(x, y, z, a, b, c, d, e, f, g, h, i)
 end
 -- Rotations are worked out in 32-bit floats, a step at a time, as Roblox's are.
 local function rot_x(t)
-	t = f32(t)
-	local c, s = f32(math.cos(t)), f32(math.sin(t))
+	local c, s = cosf(t), sinf(t)
 	return 1, 0, 0, 0, c, -s, 0, s, c
 end
 local function rot_y(t)
-	t = f32(t)
-	local c, s = f32(math.cos(t)), f32(math.sin(t))
+	local c, s = cosf(t), sinf(t)
 	return c, 0, s, 0, 1, 0, -s, 0, c
 end
 local function rot_z(t)
-	t = f32(t)
-	local c, s = f32(math.cos(t)), f32(math.sin(t))
+	local c, s = cosf(t), sinf(t)
 	return c, -s, 0, s, c, 0, 0, 0, 1
 end
 local function dot3(a, b, c, d, e, f)
@@ -540,23 +667,109 @@ local function exact_inverse(c)
 	local z = -(r[7] * c[1] + r[8] * c[2] + r[9] * c[3])
 	return cf(x, y, z, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9])
 end
-local function look_at(at: vector, target: vector, up: vector?)
-	local look = vector.normalize(target - at)
-	local right = vector.normalize(vector.cross(look, up or vector.create(0, 1, 0)))
-	local up2 = vector.cross(right, look)
-	return cf(at.x, at.y, at.z, right.x, up2.x, -look.x, right.y, up2.y, -look.y, right.z, up2.z, -look.z)
+-- A CFrame at a place, by its three axes.
+local function by_axes(at: vector, x: vector, y: vector, z: vector)
+	return setmetatable({ at.x, at.y, at.z, x.x, y.x, z.x, x.y, y.y, z.y, x.z, y.z, z.z }, CF)
 end
-local function angles_xyz(rx, ry, rz)
-	return mat_mul(mat_mul({ rot_x(rx or 0) }, { rot_y(ry or 0) }), { rot_z(rz or 0) })
+local function look_along(at: vector, way: vector, up: vector?)
+	local z = -unit(way)
+	local right = cross(if up then unit(up) else vector.create(0, 1, 0), z)
+	-- Looking along `up` itself: from the x axis, or along it, the y axis.
+	if vector.magnitude(right) < 2 ^ -21 then
+		right = cross(vector.create(1, 0, 0), z)
+		if vector.magnitude(right) < 2 ^ -21 then
+			right = cross(vector.create(0, 1, 0), z)
+		end
+	end
+	local x = unit(right)
+	return by_axes(at, x, cross(z, x), z)
 end
-local function angles_yxz(rx, ry, rz)
-	return mat_mul(mat_mul({ rot_y(ry or 0) }, { rot_x(rx or 0) }), { rot_z(rz or 0) })
+-- `CFrame.new(at, target)`, whose steps are others.
+local function look_at(at: vector, target: vector)
+	local z = -unit(target - at)
+	local up = if math.abs(z.y) > f32(0.99) then vector.create(1, 0, 0) else vector.create(0, 1, 0)
+	local x = unit(cross(unit(up - z * dot(up, z)), z))
+	return by_axes(at, x, cross(z, x), z)
+end
+local TURNS = { X = { rot_x }, Y = { rot_y }, Z = { rot_z } }
+-- The turns about x, y and z, one after another in the order named.
+local function by_angles(order: string, rx: number, ry: number, rz: number)
+	local by = { X = rx, Y = ry, Z = rz }
+	local a, b, c = string.sub(order, 1, 1), string.sub(order, 2, 2), string.sub(order, 3, 3)
+	return mat_mul(mat_mul({ TURNS[a][1](by[a]) }, { TURNS[b][1](by[b]) }), { TURNS[c][1](by[c]) })
+end
+-- The other way round: the angles about x, y and z that make this rotation
+-- in that order. Turned a quarter about the middle axis, the first says it all.
+local ROW = { X = 1, Y = 2, Z = 3 }
+local function angles_of(m, order: string): (number, number, number)
+	local i, j, k = ROW[string.sub(order, 1, 1)], ROW[string.sub(order, 2, 2)], ROW[string.sub(order, 3, 3)]
+	local s = if (j - i) % 3 == 1 then 1 else -1
+	local function at(row, column)
+		return m[row * 3 - 3 + column]
+	end
+	local out = {}
+	local middle = s * at(i, k)
+	if middle >= 1 or middle <= -1 then
+		out[j] = if middle > 0 then f32(math.pi / 2) else -f32(math.pi / 2)
+		out[i] = atan2f(s * at(k, j), at(j, j))
+		out[k] = 0
+	else
+		out[j] = asinf(middle)
+		out[i] = atan2f(-s * at(j, k), at(k, k))
+		out[k] = atan2f(-s * at(i, j), at(i, i))
+	end
+	return out[1], out[2], out[3]
+end
+-- A quaternion { x, y, z, w } one long, and as a rotation, which makes it so.
+local function quat_unit(q: { number }): { number }
+	local n = sum(sum(times(q[1], q[1]), times(q[2], q[2])), sum(times(q[3], q[3]), times(q[4], q[4])))
+	local k = f32(1 / f32(math.sqrt(n)))
+	return { times(q[1], k), times(q[2], k), times(q[3], k), times(q[4], k) }
+end
+local function quat_mat(q: { number }): { number }
+	q = quat_unit(q)
+	local x, y, z, w = q[1], q[2], q[3], q[4]
+	local xx, yy, zz = times(x, x), times(y, y), times(z, z)
+	local xy, xz, yz = times(x, y), times(x, z), times(y, z)
+	local wx, wy, wz = times(x, w), times(y, w), times(z, w)
+	local function off(a, b)
+		return 2 * sum(a, b)
+	end
+	return {
+		sum(1, -off(yy, zz)), off(xy, -wz), off(xz, wy),
+		off(xy, wz), sum(1, -off(xx, zz)), off(yz, -wx),
+		off(xz, -wy), off(yz, wx), sum(1, -off(xx, yy)),
+	}
+end
+local function quat_of(m): { number }
+	local a, b, c = m[1], m[5], m[9]
+	local trace = sum(sum(a, b), c)
+	if trace > 0 then
+		local r = f32(math.sqrt(sum(trace, 1)))
+		local k = f32(0.5 / r)
+		return { times(sum(m[8], -m[6]), k), times(sum(m[3], -m[7]), k), times(sum(m[4], -m[2]), k), r / 2 }
+	end
+	local i = if a > b and a > c then 1 elseif b > c then 2 else 3
+	local j, k = i % 3 + 1, (i + 1) % 3 + 1
+	local function at(row, column)
+		return m[row * 3 - 3 + column]
+	end
+	local n = if i == 1
+		then sum(sum(sum(1, a), -b), -c)
+		elseif i == 2 then sum(sum(sum(1, b), -a), -c)
+		else sum(sum(sum(1, c), -a), -b)
+	local r = f32(math.sqrt(n))
+	local q = { 0, 0, 0, 0 }
+	q[i] = r / 2
+	r = f32(0.5 / r)
+	q[4] = times(sum(at(k, j), -at(j, k)), r)
+	q[j] = times(sum(at(j, i), at(i, j)), r)
+	q[k] = times(sum(at(k, i), at(i, k)), r)
+	return q
 end
 -- The angles Roblox shows as Orientation, in degrees to three places.
 local function orientation(c): vector
-	local rx = math.asin(math.clamp(-c[9], -1, 1))
-	local ry = math.atan2(c[6], c[12])
-	local rz = math.atan2(c[7], c[8])
+	local rx, ry, rz = angles_of(rot_of(c), "YXZ")
 	local function deg(r)
 		return math.round(math.deg(r) * 1000) / 1000 + 0
 	end
@@ -577,45 +790,59 @@ function CFrame.new(...)
 		return cf(a, b, c, 1, 0, 0, 0, 1, 0, 0, 0, 1)
 	elseif n == 7 then
 		local x, y, z, qx, qy, qz, qw = ...
-		local m = math.sqrt(qx * qx + qy * qy + qz * qz + qw * qw)
-		qx, qy, qz, qw = qx / m, qy / m, qz / m, qw / m
-		return cf(
-			x, y, z,
-			1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw),
-			2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw),
-			2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)
-		)
+		return from_mat(x, y, z, quat_mat({ f32(qx), f32(qy), f32(qz), f32(qw) }))
 	elseif n == 12 then
 		return cf(...)
 	end
 	error("Invalid number of arguments: " .. n, 2)
 end
 CFrame.identity = CFrame.new()
-function CFrame.Angles(rx, ry, rz)
-	return from_mat(0, 0, 0, angles_xyz(rx, ry, rz))
+function CFrame.Angles(rx: number, ry: number, rz: number)
+	return from_mat(0, 0, 0, by_angles("XYZ", rx, ry, rz))
 end
 CFrame.fromEulerAnglesXYZ = CFrame.Angles
-function CFrame.fromOrientation(rx, ry, rz)
-	return from_mat(0, 0, 0, angles_yxz(rx, ry, rz))
+function CFrame.fromOrientation(rx: number, ry: number, rz: number)
+	return from_mat(0, 0, 0, by_angles("YXZ", rx, ry, rz))
 end
 CFrame.fromEulerAnglesYXZ = CFrame.fromOrientation
-function CFrame.lookAt(at, target, up)
-	return look_at(at, target, up)
+function CFrame.fromEulerAngles(rx: number, ry: number, rz: number, order: any)
+	return from_mat(0, 0, 0, by_angles(if order then order.Name else "XYZ", rx, ry, rz))
+end
+function CFrame.lookAt(at: vector, target: vector, up: vector?)
+	return look_along(at, target - at, up)
+end
+function CFrame.lookAlong(at: vector, way: vector, up: vector?)
+	return look_along(at, way, up)
 end
 function CFrame.fromAxisAngle(axis: vector, t: number)
-	local u = vector.normalize(axis)
-	local c, s = math.cos(t), math.sin(t)
-	local k = 1 - c
+	local u = unit(axis)
+	local c, s = cosf(t), sinf(t)
+	local k = sum(1, -c)
+	local x, y, z = u.x, u.y, u.z
+	local xy, xz, yz = times(times(x, y), k), times(times(x, z), k), times(times(y, z), k)
+	local xs, ys, zs = times(x, s), times(y, s), times(z, s)
 	return cf(
 		0, 0, 0,
-		c + u.x * u.x * k, u.x * u.y * k - u.z * s, u.x * u.z * k + u.y * s,
-		u.y * u.x * k + u.z * s, c + u.y * u.y * k, u.y * u.z * k - u.x * s,
-		u.z * u.x * k - u.y * s, u.z * u.y * k + u.x * s, c + u.z * u.z * k
+		sum(times(times(x, x), k), c), xy - zs, xz + ys,
+		xy + zs, sum(times(times(y, y), k), c), yz - xs,
+		xz - ys, yz + xs, sum(times(times(z, z), k), c)
 	)
 end
 function CFrame.fromMatrix(p: vector, x: vector, y: vector, z: vector?)
-	local zz = z or vector.cross(x, y)
-	return cf(p.x, p.y, p.z, x.x, y.x, zz.x, x.y, y.y, zz.y, x.z, y.z, zz.z)
+	return by_axes(p, x, y, z or unit(cross(x, y)))
+end
+function CFrame.fromRotationBetweenVectors(from: vector, to: vector)
+	local c = dot(from, to)
+	local long = f32(math.sqrt(times(dot(from, from), dot(to, to))))
+	local v, w = cross(from, to), sum(c, long)
+	if w < 1e-5 * long then
+		-- Half a turn, about an axis across the first.
+		v = if math.abs(from.x) > math.abs(from.y)
+			then vector.create(-from.z, 0, from.x)
+			else vector.create(0, -from.z, from.y)
+		w = 0
+	end
+	return from_mat(0, 0, 0, quat_mat(quat_unit({ v.x, v.y, v.z, w })))
 end
 setmetatable(CFrame, {
 	__index = function(_, k)
@@ -647,36 +874,104 @@ local cf_methods = {
 	end),
 	PointToWorldSpace = each(apply),
 	PointToObjectSpace = each(function(c, v)
-		return apply(inverse(c), v)
+		return turn(inverse(c), v - create(c[1], c[2], c[3]))
 	end),
 	VectorToWorldSpace = each(turn),
 	VectorToObjectSpace = each(function(c, v)
 		return turn(inverse(c), v)
 	end),
 	ToOrientation = function(c)
-		return math.asin(math.clamp(-c[9], -1, 1)), math.atan2(c[6], c[12]), math.atan2(c[7], c[8])
+		return angles_of(rot_of(c), "YXZ")
 	end,
 	ToEulerAnglesXYZ = function(c)
-		return math.atan2(-c[9], c[12]), math.asin(math.clamp(c[6], -1, 1)), math.atan2(-c[5], c[4])
+		return angles_of(rot_of(c), "XYZ")
+	end,
+	ToEulerAngles = function(c, order: any)
+		return angles_of(rot_of(c), if order then order.Name else "XYZ")
+	end,
+	ToAxisAngle = function(c): (vector, number)
+		local a, b, d = c[4], c[8], c[12]
+		local angle = f32(math.acos(math.clamp(times(sum(sum(sum(a, b), d), -1), 0.5), -1, 1)))
+		if angle == 0 then
+			return vector.create(1, 0, 0), 0
+		elseif angle < f32(math.pi) then
+			return unit(vector.create(c[11] - c[9], c[6] - c[10], c[7] - c[5])), angle
+		end
+		-- Half a turn, whose axis the matrix says only twice over.
+		local function long(p, q, r)
+			return times(f32(math.sqrt(sum(sum(sum(p, -q), -r), 1))), 0.5)
+		end
+		if a >= b and a >= d then
+			local x = long(a, b, d)
+			local k = f32(0.5 / x)
+			return vector.create(x, k * c[5], k * c[6]), angle
+		elseif a < b and b >= d then
+			local y = long(b, a, d)
+			local k = f32(0.5 / y)
+			return vector.create(k * c[5], y, k * c[9]), angle
+		end
+		local z = long(d, a, b)
+		local k = f32(0.5 / z)
+		return vector.create(k * c[6], k * c[9], z), angle
+	end,
+	-- In 64 bits, unlike the rest.
+	AngleBetween = function(c, o): number
+		local dot = 0
+		for i = 4, 12 do
+			dot += c[i] * o[i]
+		end
+		return math.acos(math.clamp((dot - 1) / 2, -1, 1))
+	end,
+	FuzzyEq = function(c, o, eps: number?): boolean
+		local e = fuzzy(eps)
+		if not (near(c[1], o[1], e) and near(c[2], o[2], e) and near(c[3], o[3], e)) then
+			return false
+		end
+		local off = 0
+		for i = 4, 12 do
+			off += (c[i] - o[i]) ^ 2
+		end
+		return off <= 2 * e * e
+	end,
+	-- Its axes made one long and square to each other, x first.
+	Orthonormalize = function(c)
+		local x = unit(vector.create(c[4], c[7], c[10]))
+		local y, z = vector.create(c[5], c[8], c[11]), vector.create(c[6], c[9], c[12])
+		y = unit(y - x * dot(x, y))
+		z = unit(z - (x * dot(x, z) + y * dot(y, z)))
+		return by_axes(vector.create(c[1], c[2], c[3]), x, y, z)
+	end,
+	-- Part of the way to another: the place straight, and the turn at one speed
+	-- the short way about, or straight too where the two are 2 degrees apart.
+	Lerp = function(a, b, t: number)
+		t = f32(t)
+		if t == 0 or t == 1 then
+			return if t == 0 then a else b
+		end
+		local p = vector.create(a[1], a[2], a[3])
+		p += (vector.create(b[1], b[2], b[3]) - p) * t
+		local from, to = quat_of(rot_of(a)), quat_of(rot_of(b))
+		local c = sum(
+			sum(times(from[1], to[1]), times(from[2], to[2])),
+			sum(times(from[3], to[3]), times(from[4], to[4]))
+		)
+		local side = if c < 0 then -1 else 1
+		c *= side
+		local fa, fb = sum(1, -t), t
+		if c < 0.9998104 then
+			local angle = acosf(c)
+			local k = f32(1 / f32(math.sqrt(sum(1, -times(c, c)))))
+			fa, fb = times(sinf(times(fa, angle)), k), times(sinf(times(t, angle)), k)
+		end
+		fb *= side
+		local q = {}
+		for i = 1, 4 do
+			q[i] = sum(times(from[i], fa), times(to[i], fb))
+		end
+		return from_mat(p.x, p.y, p.z, quat_mat(if c < 0.9998104 then q else quat_unit(q)))
 	end,
 }
--- Part of the way from one to another: the place straight, and the turn about
--- the one axis that takes the first to the second.
-function cf_methods.Lerp(a, b, t: number)
-	local p = vector.create(a[1], a[2], a[3])
-	p += (vector.create(b[1], b[2], b[3]) - p) * t
-	local d = mat_mul({ a[4], a[7], a[10], a[5], a[8], a[11], a[6], a[9], a[12] }, rot_of(b))
-	local axis = vector.create(d[8] - d[6], d[3] - d[7], d[4] - d[2])
-	local s, c = vector.magnitude(axis) / 2, (d[1] + d[5] + d[9] - 1) / 2
-	if s < 1e-6 then
-		if c < 0 then
-			gap("can't say which way `CFrame:Lerp` turns between two that face apart")
-		end
-		return from_mat(p.x, p.y, p.z, rot_of(if t < 0.5 then a else b))
-	end
-	local part = CFrame.fromAxisAngle(axis, math.atan2(s, c) * t)
-	return from_mat(p.x, p.y, p.z, mat_mul(rot_of(a), rot_of(part)))
-end
+cf_methods.components = cf_methods.GetComponents
 cf_methods.toWorldSpace = cf_methods.ToWorldSpace
 cf_methods.toObjectSpace = cf_methods.ToObjectSpace
 cf_methods.inverse = cf_methods.Inverse
@@ -813,27 +1108,105 @@ local function as_bytes(c)
 	return color(byte(c.R), byte(c.G), byte(c.B))
 end
 
--- BrickColor: only the colours this server knows; any other is a gap.
+-- BrickColor: every one of Roblox's, by number, name and bytes, then the
+-- numbers of the palette of 128 that `palette` and `random` pick from (0.751,
+-- 2026-12-24).
 local BC = typed("BrickColor")
-local palette = {
-	{ "White", 1, 242, 243, 243 },
-	{ "Medium stone grey", 194, 163, 162, 165 },
-	{ "Bright red", 21, 196, 40, 28 },
-	{ "Bright blue", 23, 13, 105, 172 },
-	{ "Bright yellow", 24, 245, 205, 48 },
-	{ "Black", 26, 27, 42, 53 },
-	{ "Really red", 1004, 255, 0, 0 },
-	{ "Really blue", 1010, 0, 0, 255 },
-	{ "Lime green", 1020, 0, 255, 0 },
-	{ "Institutional white", 1001, 248, 248, 248 },
-}
-local bricks = {}
-for _, p in palette do
+local BRICKS = "1:White:242:243:243|2:Grey:161:165:162|3:Light yellow:249:233:153|5:Brick yellow:215:197:154|\
+6:Light green (Mint):194:218:184|9:Light reddish violet:232:186:200|11:Pastel Blue:128:187:219|\
+12:Light orange brown:203:132:66|18:Nougat:204:142:105|21:Bright red:196:40:28|\
+22:Med. reddish violet:196:112:160|23:Bright blue:13:105:172|24:Bright yellow:245:205:48|\
+25:Earth orange:98:71:50|26:Black:27:42:53|27:Dark grey:109:110:108|28:Dark green:40:127:71|\
+29:Medium green:161:196:140|36:Lig. Yellowich orange:243:207:155|37:Bright green:75:151:75|\
+38:Dark orange:160:95:53|39:Light bluish violet:193:202:222|40:Transparent:236:236:236|\
+41:Tr. Red:205:84:75|42:Tr. Lg blue:193:223:240|43:Tr. Blue:123:182:232|44:Tr. Yellow:247:241:141|\
+45:Light blue:180:210:228|47:Tr. Flu. Reddish orange:217:133:108|48:Tr. Green:132:182:141|\
+49:Tr. Flu. Green:248:241:132|50:Phosph. White:236:232:222|100:Light red:238:196:182|\
+101:Medium red:218:134:122|102:Medium blue:110:153:202|103:Light grey:199:193:183|\
+104:Bright violet:107:50:124|105:Br. yellowish orange:226:155:64|106:Bright orange:218:133:65|\
+107:Bright bluish green:0:143:156|108:Earth yellow:104:92:67|110:Bright bluish violet:67:84:147|\
+111:Tr. Brown:191:183:177|112:Medium bluish violet:104:116:172|113:Tr. Medi. reddish violet:229:173:200|\
+115:Med. yellowish green:199:210:60|116:Med. bluish green:85:165:175|118:Light bluish green:183:215:213|\
+119:Br. yellowish green:164:189:71|120:Lig. yellowish green:217:228:167|\
+121:Med. yellowish orange:231:172:88|123:Br. reddish orange:211:111:76|\
+124:Bright reddish violet:146:57:120|125:Light orange:234:184:146|\
+126:Tr. Bright bluish violet:165:165:203|127:Gold:220:188:129|128:Dark nougat:174:122:89|\
+131:Silver:156:163:168|133:Neon orange:213:115:61|134:Neon green:216:221:86|135:Sand blue:116:134:157|\
+136:Sand violet:135:124:144|137:Medium orange:224:152:100|138:Sand yellow:149:138:115|\
+140:Earth blue:32:58:86|141:Earth green:39:70:45|143:Tr. Flu. Blue:207:226:247|\
+145:Sand blue metallic:121:136:161|146:Sand violet metallic:149:142:163|\
+147:Sand yellow metallic:147:135:103|148:Dark grey metallic:87:88:87|149:Black metallic:22:29:50|\
+150:Light grey metallic:171:173:172|151:Sand green:120:144:130|153:Sand red:149:121:119|\
+154:Dark red:123:46:47|157:Tr. Flu. Yellow:255:246:123|158:Tr. Flu. Red:225:164:194|\
+168:Gun metallic:117:108:98|176:Red flip/flop:151:105:91|178:Yellow flip/flop:180:132:85|\
+179:Silver flip/flop:137:135:136|180:Curry:215:169:75|190:Fire Yellow:249:214:46|\
+191:Flame yellowish orange:232:171:45|192:Reddish brown:105:64:40|193:Flame reddish orange:207:96:36|\
+194:Medium stone grey:163:162:165|195:Royal blue:70:103:164|196:Dark Royal blue:35:71:139|\
+198:Bright reddish lilac:142:66:133|199:Dark stone grey:99:95:98|200:Lemon metalic:130:138:93|\
+208:Light stone grey:229:228:223|209:Dark Curry:176:142:68|210:Faded green:112:149:120|\
+211:Turquoise:121:181:181|212:Light Royal blue:159:195:233|213:Medium Royal blue:108:129:183|\
+216:Rust:144:76:42|217:Brown:124:92:70|218:Reddish lilac:150:112:159|219:Lilac:107:98:155|\
+220:Light lilac:167:169:206|221:Bright purple:205:98:152|222:Light purple:228:173:200|\
+223:Light pink:220:144:149|224:Light brick yellow:240:213:160|225:Warm yellowish orange:235:184:127|\
+226:Cool yellow:253:234:141|232:Dove blue:125:187:221|268:Medium lilac:52:43:117|\
+301:Slime green:80:109:84|302:Smoky grey:91:93:105|303:Dark blue:0:16:176|304:Parsley green:44:101:29|\
+305:Steel blue:82:124:174|306:Storm blue:51:88:130|307:Lapis:16:42:220|308:Dark indigo:61:21:133|\
+309:Sea green:52:142:64|310:Shamrock:91:154:76|311:Fossil:159:161:172|312:Mulberry:89:34:89|\
+313:Forest green:31:128:29|314:Cadet blue:159:173:192|315:Electric blue:9:137:207|316:Eggplant:123:0:123|\
+317:Moss:124:156:107|318:Artichoke:138:171:133|319:Sage green:185:196:177|320:Ghost grey:202:203:209|\
+321:Lilac:167:94:155|322:Plum:123:47:123|323:Olivine:148:190:129|324:Laurel green:168:189:153|\
+325:Quill grey:223:223:222|327:Crimson:151:0:0|328:Mint:177:229:166|329:Baby blue:152:194:219|\
+330:Carnation pink:255:152:220|331:Persimmon:255:89:89|332:Maroon:117:0:0|333:Gold:239:184:56|\
+334:Daisy orange:248:217:109|335:Pearl:231:231:236|336:Fog:199:212:228|337:Salmon:255:148:148|\
+338:Terra Cotta:190:104:98|339:Cocoa:86:36:36|340:Wheat:241:231:199|341:Buttermilk:254:243:187|\
+342:Mauve:224:178:208|343:Sunrise:212:144:189|344:Tawny:150:85:85|345:Rust:143:76:42|\
+346:Cashmere:211:190:150|347:Khaki:226:220:188|348:Lily white:237:234:234|349:Seashell:233:218:218|\
+350:Burgundy:136:62:62|351:Cork:188:155:93|352:Burlap:199:172:120|353:Beige:202:191:163|\
+354:Oyster:187:179:178|355:Pine Cone:108:88:75|356:Fawn brown:160:132:79|357:Hurricane grey:149:137:136|\
+358:Cloudy grey:171:168:158|359:Linen:175:148:131|360:Copper:150:103:102|361:Medium brown:86:66:54|\
+362:Bronze:126:104:63|363:Flint:105:102:92|364:Dark taupe:90:76:66|365:Burnt Sienna:106:57:9|\
+1001:Institutional white:248:248:248|1002:Mid gray:205:205:205|1003:Really black:17:17:17|\
+1004:Really red:255:0:0|1005:Deep orange:255:176:0|1006:Alder:180:128:255|1007:Dusty Rose:163:75:75|\
+1008:Olive:193:190:66|1009:New Yeller:255:255:0|1010:Really blue:0:0:255|1011:Navy blue:0:32:96|\
+1012:Deep blue:33:84:185|1013:Cyan:4:175:236|1014:CGA brown:170:85:0|1015:Magenta:170:0:170|\
+1016:Pink:255:102:204|1017:Deep orange:255:175:0|1018:Teal:18:238:212|1019:Toothpaste:0:255:255|\
+1020:Lime green:0:255:0|1021:Camo:58:125:21|1022:Grime:127:142:100|1023:Lavender:140:91:159|\
+1024:Pastel light blue:175:221:255|1025:Pastel orange:255:201:201|1026:Pastel violet:177:167:255|\
+1027:Pastel blue-green:159:243:233|1028:Pastel green:204:255:204|1029:Pastel yellow:255:255:204|\
+1030:Pastel brown:255:204:153|1031:Royal purple:98:37:209|1032:Hot pink:255:0:191"
+local PALETTE = string.split("141,301,107,26,1012,303,1011,304,28,1018,302,305,306,307,308,1021,309,310,1019,135,102,23,1010,312,313,\
+37,1022,1020,1027,311,315,1023,1031,316,151,317,318,319,1024,314,1013,1006,321,322,104,1008,119,323,324,\
+325,320,11,1026,1016,1032,1015,327,1005,1009,29,328,1028,208,45,329,330,331,1004,21,332,333,24,334,226,\
+1029,335,336,342,343,338,1007,339,133,106,340,341,1001,1,9,1025,337,344,345,1014,105,346,347,348,349,\
+1030,125,101,350,192,351,352,353,354,1002,5,18,217,355,356,153,357,358,359,360,38,361,362,199,194,363,\
+364,365,1003", ",")
+local bricks, brick_list = {}, {}
+for _, row in string.split(BRICKS, "|") do
+	local number, name, r, g, b = table.unpack(string.split(string.gsub(row, "\n", ""), ":"))
 	-- A palette colour is its bytes times 1/255, in 32 bits.
 	local step = f32(1 / 255)
-	local b = setmetatable({ Name = p[1], Number = p[2], Color = color(p[3] * step, p[4] * step, p[5] * step) }, BC)
-	bricks[p[1]] = b
-	bricks[p[2]] = b
+	local c = color(tonumber(r) * step, tonumber(g) * step, tonumber(b) * step)
+	local brick = setmetatable({ Name = name, Number = tonumber(number), Color = c, r = c.R, g = c.G, b = c.B }, BC)
+	table.insert(brick_list, brick)
+	bricks[name] = brick
+	bricks[brick.Number] = brick
+end
+-- Of two with one name, the palette's is called by it.
+for _, n in PALETTE do
+	local brick = bricks[tonumber(n)]
+	bricks[brick.Name] = brick
+end
+-- The nearest BrickColor, by the three channels' differences added up, and
+-- the lowest number of those as near.
+local function nearest_brick(c)
+	local best, near = nil, math.huge
+	for _, b in brick_list do
+		local d = f32(f32(math.abs(b.r - c.R) + math.abs(b.g - c.G)) + math.abs(b.b - c.B))
+		if d < near then
+			best, near = b, d
+		end
+	end
+	return best
 end
 BC.__index = function(_, k)
 	gap(`has no \`BrickColor.{k}\``)
@@ -842,16 +1215,20 @@ BC.__tostring = function(b)
 	return b.Name
 end
 local BrickColor = {
-	new = function(x)
-		if type(x) == "table" and getmetatable(x) == C3 then
-			for _, b in bricks do
-				if b.Color == as_bytes(x) then
-					return b
-				end
-			end
-			gap("has no BrickColor near this Color3")
+	new = function(x, g, b)
+		if g ~= nil then
+			x = color(x, g, b)
 		end
-		return bricks[x] or bricks[S.on_brick] or gap(`has no BrickColor \`{x}\``)
+		if type(x) == "table" and getmetatable(x) == C3 then
+			return nearest_brick(x)
+		end
+		return bricks[x] or bricks["Medium stone grey"]
+	end,
+	palette = function(n: number)
+		return bricks[tonumber(PALETTE[n + 1])]
+	end,
+	random = function()
+		return bricks[tonumber(PALETTE[math.random(1, 128)])]
 	end,
 	Red = function()
 		return bricks["Bright red"]
@@ -872,6 +1249,7 @@ local BrickColor = {
 		return bricks["Medium stone grey"]
 	end,
 }
+BrickColor.Random = BrickColor.random
 setmetatable(BrickColor, {
 	__index = function(_, k)
 		gap(`has no \`BrickColor.{k}\``)
@@ -974,7 +1352,14 @@ local ColorSequence = record_type("ColorSequence", { "Keypoints" }, function(a, 
 end)
 local TweenInfo = record_type(
 	"TweenInfo",
-	{ "Time", "EasingStyle", "EasingDirection", "RepeatCount", "Reverses", "DelayTime" }
+	{ "Time", "EasingStyle", "EasingDirection", "RepeatCount", "Reverses", "DelayTime" },
+	function(time, style, direction, again, back, wait)
+		return {
+			Time = f32(time or 1), EasingStyle = style or S.Enum.EasingStyle.Quad,
+			EasingDirection = direction or S.Enum.EasingDirection.Out, RepeatCount = again or 0,
+			Reverses = back == true, DelayTime = f32(wait or 0),
+		}
+	end
 )
 local PhysicalProperties = record_type(
 	"PhysicalProperties",
@@ -1197,6 +1582,7 @@ local defaults = {
 	["BasePart.CastShadow"] = true,
 	["BasePart.Massless"] = false,
 	["BasePart.Locked"] = false,
+	["BasePart.CollisionGroup"] = "Default",
 	["BasePart.Material"] = function()
 		return Enum.Material.Plastic
 	end,
@@ -1226,6 +1612,10 @@ local defaults = {
 		return bricks.White
 	end,
 	["Team.AutoAssignable"] = true,
+	["AudioPlayer.IsReady"] = true,
+	["AudioPlayer.TimeLength"] = 1,
+	["AudioPlayer.Volume"] = 1,
+	["AudioPlayer.Asset"] = "",
 	["Sound.Volume"] = 0.5,
 	["Sound.Looped"] = false,
 	["Sound.PlaybackSpeed"] = 1,
@@ -1412,7 +1802,8 @@ local driven = {
 	ServerRestartScheduled = true, Activated = true, Deactivated = true, MouseClick = true,
 	RightMouseClick = true, MouseHoverEnter = true, MouseHoverLeave = true, Triggered = true,
 	TriggerEnded = true, PromptButtonHoldBegan = true, PromptButtonHoldEnded = true,
-	PlayerAdded = true, PlayerRemoving = true, Stopped = true, HealthChanged = true,
+	PlayerAdded = true, PlayerRemoving = true, Stopped = true, HealthChanged = true, Event = true,
+	Completed = true,
 }
 -- Events only Roblox's physics fires, by class: this server never does, and
 -- the one `rivet test --roblox` starts does. There (Roblox 0.751, 2026-12-24)
@@ -1813,6 +2204,29 @@ local methods = {}
 local class_methods = {}
 local add_tag, remove_tag
 
+-- What Roblox calls a new Instance whose name isn't its class (0.751,
+-- 2026-12-24).
+local NAMED: { [string]: string } = {}
+for _, row in string.split(string.gsub("Bloom=BloomEffect;Blur=BlurEffect;Body Colors=BodyColors;Clothing=Pants \
+Shirt;ColorCorrection=ColorCorrectionEffect;ColorGrading=ColorGradingEffect;CornerWedge=CornerWedgePart;DepthOfField=DepthOfFieldEffect;Event=BindableEvent;Folder=GeneratedFolder;Function=BindableFunction;Instance=AnimationGraphDefinition \
+AnimationNodeDefinition AnimationValueNodeDefinition AnimationValueOutputDefinition Annotation \
+AudioSearchParams BubbleChatMessageProperties CompositeValueCurve CurveAnimation DataStoreGetOptions \
+DataStoreIncrementOptions DataStoreOptions DataStoreSetOptions EulerRotationCurve \
+ExperienceInviteOptions FloatCurve FunctionalTest GetTextBoundsParams HiddenSurfaceRemovalAsset \
+HumanoidController MarkerCurve PartOperationAsset RotationCurve StateMachineTransitionDefinition \
+TeleportOptions TextChatMessageProperties ValueCurve Vector3Curve VehicleController \
+VisualizationMode VisualizationModeCategory \
+WorkspaceAnnotation;Intersection=IntersectOperation;Mesh=BlockMesh CylinderMesh FileMesh \
+SpecialMesh;Message=Hint;NegativePart=NegateOperation;PlaneConstraint=Plane;Pose=NumberPose;Shirt \
+Graphic=ShirtGraphic;SunRays=SunRaysEffect;Truss=TrussPart;Union=UnionOperation;Value=BinaryStringValue \
+BoolValue BrickColorValue CFrameValue Color3Value DoubleConstrainedValue IntConstrainedValue \
+IntValue NumberValue ObjectValue RayValue StringValue Vector3Value;Wedge=WedgePart", "\n", ""), ";") do
+	local name, classes = table.unpack(string.split(row, "="))
+	for _, c in string.split(classes, " ") do
+		NAMED[c] = name
+	end
+end
+
 local made_count = 0
 local function make(class_name: string, parent: any?, any_class: boolean?)
 	local c = class(class_name)
@@ -1826,7 +2240,7 @@ local function make(class_name: string, parent: any?, any_class: boolean?)
 	end
 	made_count += 1
 	rec[i] = {
-		made = made_count, class = c, props = { Name = class_name }, kids = {}, parent = nil, attrs = {},
+		made = made_count, class = c, props = { Name = NAMED[class_name] or class_name }, kids = {}, parent = nil, attrs = {},
 		tags = {}, signals = {}, prop_signals = {}, attr_signals = {}, locked = false, side = current,
 	}
 	if parent ~= nil then
@@ -1865,6 +2279,11 @@ instance_meta.__index = function(i, key)
 		end
 		return m
 	elseif kind == "e" then
+		-- On a player's side nobody's hands and no physics fire it: it is
+		-- heard and never comes, as the run's first lines said.
+		if r.side ~= server then
+			return event(i, key)
+		end
 		for _, n in c.chain do
 			local own = physics_events[n]
 			if own and own[key] and not r.side.driven[key] then
@@ -1880,7 +2299,7 @@ instance_meta.__index = function(i, key)
 		end
 		return event(i, key)
 	elseif kind == "c" then
-		return r.props[key]
+		fail(`{key} is a callback member of {c.name}; you can only set the callback value, get is not available`)
 	end
 	for _, k in r.kids do
 		if rec[k].props.Name == key then
@@ -2317,6 +2736,23 @@ class_methods.Sound = {
 		set(i, rec[i], "Playing", true)
 	end,
 }
+-- The newer audio objects: a file is never fetched here, so an `AudioPlayer`
+-- is never ready, and what would play waits, as on a player's machine before
+-- the file has come.
+class_methods.AudioPlayer = {
+	Play = function() end,
+	Stop = function() end,
+}
+class_methods.AudioEmitter = {
+	SetDistanceAttenuation = function() end,
+}
+class_methods.AudioListener = {
+	SetDistanceAttenuation = function() end,
+}
+-- On Roblox it was 2^32 seconds below 0 as a place began (measured 2026-12-24), so a time that starts at 0 is wrong there.
+function methods.GetMixerTime(_)
+	return frame * FRAME - 4294967296
+end
 -- An animation track a server plays: playing from `Play` until `Stop`,
 -- which fires `Stopped` a frame later. Its priority, whether it loops and
 -- its length come from the animation's asset, which the stand-in never
@@ -2413,6 +2849,7 @@ local function first_met(world, origin: vector, direction: vector, reach: number
 	local filter = if params then params.FilterDescendantsInstances else {}
 	local include = params ~= nil and params.FilterType == Enum.RaycastFilterType.Include
 	local respect = params ~= nil and params.RespectCanCollide == true
+	local group = if params then params.CollisionGroup else "Default"
 	local function within(i, list)
 		for _, f in list do
 			if i == f or methods.IsDescendantOf(i, f) then
@@ -2452,6 +2889,9 @@ local function first_met(world, origin: vector, direction: vector, reach: number
 		end
 		local collides = get(i, r, "CanCollide")
 		if (not collides and not get(i, r, "CanQuery")) or (respect and not collides) or skipped(i) then
+			return
+		end
+		if group ~= "Default" and not S.groups_meet(group, get(i, r, "CollisionGroup")) then
 			return
 		end
 		-- These are Parts too, with a Shape of their own.
@@ -3118,6 +3558,7 @@ function S.run(main: () -> ())
 			run_deferred()
 		end
 		run_due(server)
+		S.tween(server)
 		stepped.now(frame * FRAME, FRAME)
 		pre.now(FRAME)
 		post.now(FRAME)
@@ -3283,8 +3724,13 @@ S.time = function()
 	return frame * FRAME
 end
 S.Vector3 = Vector3
-S.rivet_lerp = function(from, to, t: number)
-	return if type(from) == "vector" then vector.lerp(from, to, t) else from:Lerp(to, t)
+S.vector_methods = vector_methods
+-- `v:Min(w)` in a module, where `v` may be a vector.
+S.rivet_method = function(v: any, name: string, ...): ...any
+	if type(v) == "vector" then
+		return vector_methods[name](v, ...)
+	end
+	return v[name](v, ...)
 end
 S.Vector2 = Vector2
 S.CFrame = CFrame
@@ -3329,7 +3775,7 @@ S.require = function()
 	gap("can't run a package's `require`")
 end
 for _, name in {
-	"Ray", "OverlapParams", "Region3", "Region3int16", "Vector3int16", "Vector2int16",
+	"Ray", "Region3", "Region3int16", "Vector3int16", "Vector2int16",
 	"Axes", "Faces", "Content", "SharedTable", "CatalogSearchParams", "Path2DControlPoint",
 	"FloatCurveKey", "RotationCurveKey", "ValueCurveKey", "settings", "UserSettings", "stats", "wait",
 	"delay", "spawn", "elapsedTime", "version", "plugin",
@@ -3556,7 +4002,8 @@ end
 -- What the players' sides are built on (`players.luau`).
 S.inside = {
 	FRAME = FRAME, NIL = NIL, server = server, rec = rec, own_sources = own_sources, methods = methods,
-	class_methods = class_methods,
+	class_methods = class_methods, store_methods = store_methods, doubles = doubles, typed = typed,
+	where_part = where_part, driven = driven, physics_events = physics_events, ends = ends,
 	class = class, is_a = is_a, make = make, get = get, set = set, set_parent = set_parent, changed = changed,
 	event = event, fire = fire, signal = signal, in_game = in_game, new_game = new_game, gap = gap, fail = fail,
 	handle_of = handle_of, handle_meta = handle_meta, add_tag = add_tag, remove_tag = remove_tag,
@@ -3580,5 +4027,7 @@ S.inside = {
 		touched = f
 	end,
 }
+
+require("./calls")(S)
 
 return S

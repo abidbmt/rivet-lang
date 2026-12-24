@@ -289,9 +289,6 @@ return function(S, args, load_script)
 	function S.rivet_angle(a, b, axis)
 		return if type(a) == "vector" then vector.angle(a, b, axis) else a:Angle(b, axis)
 	end
-	-- Roblox takes the grey one for a name it doesn't know, and so does this for
-	-- one that the stand-in doesn't.
-	S.on_brick = "Medium stone grey"
 	-- Where a screen's things are, though not what a layout moves.
 	local function box(i): (vector, vector)
 		local r = rec[i]

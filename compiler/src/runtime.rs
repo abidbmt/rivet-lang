@@ -5038,6 +5038,16 @@ function rivet_stand.GetPlayerFromCharacter(_, body)
 	end
 	return nil
 end
+-- A test player's id is no account of Roblox's, so its name is said here.
+function rivet_stand.GetNameFromUserIdAsync(_, id)
+	task.wait()
+	for name, one in rivet_ids do
+		if one == id then
+			return name
+		end
+	end
+	return rivet_players_real:GetNameFromUserIdAsync(id)
+end
 setmetatable(rivet_stand, {
 	__index = function(_, k)
 		local v = rivet_players_real[k]
@@ -5189,6 +5199,11 @@ local function rivet_person(name, id, locale)
 	end
 	function p.Kick()
 		task.spawn(rivet_play.leave, p)
+	end
+	-- From the head, and 0 without a character, as on Roblox.
+	function p.DistanceFromCharacter(_, point)
+		local head = p.Character and p.Character:FindFirstChild("Head")
+		return if head ~= nil then (head.Position - point).Magnitude else 0
 	end
 	-- As on Roblox: the old body's `CharacterRemoving`, then it is
 	-- destroyed, then a new one where it stood, and `CharacterAdded`.
