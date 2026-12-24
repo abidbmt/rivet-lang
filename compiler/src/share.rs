@@ -41,7 +41,7 @@
 
 use std::collections::HashSet;
 
-use crate::effects::{Analysis, Effects, stmt_roots};
+use crate::effects::{Analysis, Effects, does, stmt_roots};
 use crate::typed::*;
 use crate::types::{Ty, TypeId, UNIT};
 
@@ -306,23 +306,12 @@ impl Scan<'_> {
                 let eff = self.a.block(self.p, body);
                 self.looped(&eff, |s| s.block(body));
             }
-            TStmt::On { signal, until, .. } => {
-                self.expr(*signal);
-                if let Some(u) = until {
-                    self.expr(*u);
-                }
-            }
-            TStmt::After { delay, until, .. } => {
-                self.expr(*delay);
-                if let Some(u) = until {
-                    self.expr(*u);
-                }
-            }
             // A `spawn` block runs now, up to its first wait, as a function
-            // of its own: what it changes ends the key.
-            TStmt::Spawn { until, .. } => {
-                if let Some(u) = until {
-                    self.expr(*u);
+            // of its own, and so may a handler (`effects::direct_stmt`): what
+            // it changes ends the key.
+            TStmt::On { .. } | TStmt::After { .. } | TStmt::Spawn { .. } => {
+                for e in stmt_roots(s) {
+                    self.expr(e);
                 }
                 self.acted = true;
                 let eff = self.a.stmt(self.p, s);
@@ -451,64 +440,13 @@ impl Scan<'_> {
 
     /// What the node does itself, after its values.
     fn act(&mut self, e: TExprId) {
-        if acts(self.p, e) {
+        if does(self.p, e).in_order() {
             self.acted = true;
         }
         let eff = self.a.node(self.p, e);
         if self.k.killed_by(&eff) {
             self.live = false;
         }
-    }
-}
-
-/// Whether a node does something whose order counts: a call, a change, a
-/// check that can stop with an error, a jump.
-fn acts(p: &Program, e: TExprId) -> bool {
-    match &p.expr(e).kind {
-        TExprKind::Call(..)
-        | TExprKind::Method(..)
-        | TExprKind::Static(..)
-        | TExprKind::Builtin(..)
-        | TExprKind::NewInstance(..)
-        | TExprKind::Push(..)
-        | TExprKind::Clear(_)
-        | TExprKind::Retain(..)
-        | TExprKind::Sort(..)
-        | TExprKind::ListFn(..)
-        | TExprKind::Pop(_)
-        | TExprKind::ListRemove(..)
-        | TExprKind::Remove(..)
-        | TExprKind::SetAdd(..)
-        | TExprKind::FireAll(..)
-        | TExprKind::SavedOf(..)
-        | TExprKind::SavedTrade(..)
-        | TExprKind::PlayerOf(..)
-        | TExprKind::PlayerReset(_)
-        | TExprKind::PlayerLifeReset(..)
-        | TExprKind::ListIndex(..)
-        | TExprKind::AsClass(..)
-        | TExprKind::AsKids(..)
-        | TExprKind::AsKidsSure(..)
-        | TExprKind::Child(..)
-        | TExprKind::AsKidsWait(..)
-        | TExprKind::ChildWait(..)
-        | TExprKind::EventWait(..)
-        | TExprKind::Return(_)
-        | TExprKind::Try(_)
-        | TExprKind::TryCall(_)
-        | TExprKind::Catch(_)
-        | TExprKind::Break(_)
-        | TExprKind::Continue => true,
-        TExprKind::Field(o, _) => match p.types.get(p.expr(*o).ty) {
-            Ty::Struct(..) | Ty::Data(..) => false,
-            Ty::Entity(s) => !p.grouped.contains(s),
-            _ => true,
-        },
-        TExprKind::Binary(..) | TExprKind::Neg(_) => !matches!(
-            p.types.get(p.expr(e).ty),
-            Ty::Int | Ty::Number | Ty::Moment | Ty::Bool | Ty::String | Ty::Rich
-        ),
-        _ => false,
     }
 }
 

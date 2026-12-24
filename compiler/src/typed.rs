@@ -809,6 +809,82 @@ impl TStmt {
     }
 }
 
+/// The kinds that only give a value, their own values aside: nothing changes
+/// or waits, and none stops, leaves or asks Roblox for anything. With
+/// `asks_kinds!`, for a `match` that says what a node does: it names every
+/// other kind and has no `_`, so a kind added to `TExprKind` doesn't compile
+/// until each such `match` says what it does. A kind forgotten in one was run
+/// in another order at `-O1` (`tests/cases/kinds-in-order.rivet`).
+macro_rules! gives_kinds {
+    () => {
+        TExprKind::Number(_)
+            | TExprKind::String(_)
+            | TExprKind::Bool(_)
+            | TExprKind::Nil
+            | TExprKind::Local(_)
+            | TExprKind::Fn(_)
+            | TExprKind::Global(_)
+            | TExprKind::Service(_)
+            | TExprKind::Not(_)
+            | TExprKind::NewStruct(..)
+            | TExprKind::NewList(_)
+            | TExprKind::ListLen(_)
+            | TExprKind::Join(..)
+            | TExprKind::Contains(..)
+            | TExprKind::MapLen(_)
+            | TExprKind::MapEmpty(..)
+            | TExprKind::Interp(_)
+            | TExprKind::NewCase(..)
+            | TExprKind::EnumItem(..)
+            | TExprKind::Tuple(_)
+            | TExprKind::TupleGet(..)
+            | TExprKind::MakeOk(_)
+            | TExprKind::MakeErr(_)
+            // A mark: the call inside is what waits.
+            | TExprKind::Await(_)
+            // They choose which of their values and blocks run.
+            | TExprKind::If { .. }
+            | TExprKind::Match { .. }
+            | TExprKind::Coalesce(..)
+            | TExprKind::OrElse(..)
+            // It runs where it is called.
+            | TExprKind::Closure { .. }
+            // Rivet's own events and tables, made before the game's lines.
+            | TExprKind::SavedLoaded(_)
+            | TExprKind::SavedMine(_)
+            | TExprKind::PlayerAdded(_)
+            | TExprKind::PlayerLife(_)
+            | TExprKind::TagSignal(..)
+            | TExprKind::EntityHas(..)
+            | TExprKind::EntityLen(_)
+            | TExprKind::InputContext(_)
+            | TExprKind::InputAction(..)
+            | TExprKind::InputSignal(..)
+    };
+}
+pub(crate) use gives_kinds;
+
+/// The kinds that ask Roblox or Rivet's runtime for something as it is now,
+/// and change nothing: where one runs among the lines around it doesn't
+/// count, but it is work, so it isn't run twice or left out as a value is.
+macro_rules! asks_kinds {
+    () => {
+        TExprKind::Index(..)
+            | TExprKind::AsClass(..)
+            | TExprKind::AsTag(..)
+            | TExprKind::AsKids(..)
+            | TExprKind::Attr(..)
+            | TExprKind::Tagged(_)
+            | TExprKind::SavedOf(..)
+            | TExprKind::PlayerOf(..)
+            | TExprKind::InputState(..)
+            | TExprKind::InputOf(..)
+            | TExprKind::AssetTemplate(..)
+            | TExprKind::Animates(..)
+    };
+}
+pub(crate) use asks_kinds;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum TExprKind {
     Number(f64),
@@ -1627,84 +1703,16 @@ impl Program {
     }
 
     /// Whether running the expression can do anything besides give its value:
-    /// call something, change something, stop with an error, or leave.
+    /// call something, change something, stop with an error, or leave; or
+    /// asks Roblox or the runtime for something.
     pub fn has_effects(&self, id: TExprId) -> bool {
+        if crate::effects::does(self, id) != crate::effects::Does::NOTHING {
+            return true;
+        }
         match &self.expr(id).kind {
-            TExprKind::Call(..)
-            | TExprKind::Method(..)
-            | TExprKind::Static(..)
-            | TExprKind::Builtin(..)
-            | TExprKind::Remove(..)
-            | TExprKind::SetAdd(..)
-            | TExprKind::NewInstance(..)
-            | TExprKind::Return(_)
-            | TExprKind::Break(_)
-            | TExprKind::Continue
-            | TExprKind::AsClass(..)
-            | TExprKind::AsTag(..)
-            | TExprKind::AsKids(..)
-            | TExprKind::AsKidsSure(..)
-            | TExprKind::Child(..)
-            | TExprKind::AsKidsWait(..)
-            | TExprKind::ChildWait(..)
-            | TExprKind::EventWait(..)
-            | TExprKind::Attr(..)
-            | TExprKind::AttrWait(..)
-            | TExprKind::SetAttr(..)
-            | TExprKind::TagAdd(..)
-            | TExprKind::TagRemove(..)
-            | TExprKind::Tagged(_)
-            | TExprKind::EntityAdd(..)
-            | TExprKind::EntityRemove(..)
-            | TExprKind::ListIndex(..)
-            | TExprKind::Push(..)
-            | TExprKind::Clear(_)
-            | TExprKind::Retain(..)
-            | TExprKind::Sort(..)
-            | TExprKind::ListRemove(..)
-            | TExprKind::ListFn(..)
-            | TExprKind::Pop(_)
-            | TExprKind::FireAll(..)
-            | TExprKind::SavedOf(..)
-            | TExprKind::SavedTrade(..)
-            | TExprKind::PlayerOf(..)
-            | TExprKind::PlayerReset(_)
-            | TExprKind::PlayerLifeReset(..)
-            | TExprKind::AssetOf(..)
-            | TExprKind::Animate(..)
-            | TExprKind::Match { .. }
-            | TExprKind::Follow(..)
-            | TExprKind::RowField(..)
-            | TExprKind::Given(..)
-            | TExprKind::Again(_)
-            | TExprKind::Show(_)
-            | TExprKind::ShowItem(..)
-            | TExprKind::Remake { .. }
-            | TExprKind::Dirty(..)
-            | TExprKind::Synced(_)
-            | TExprKind::Play(..)
-            | TExprKind::Try(_)
-            | TExprKind::TryCall(_)
-            | TExprKind::Catch(_)
-            | TExprKind::Error => true,
+            // A function value runs where it is called.
             TExprKind::Closure { .. } => false,
-            // Reading a Roblox property can run engine code, and reading nil's
-            // field stops with an error.
-            TExprKind::Field(..) | TExprKind::Index(..) => true,
-            // Arithmetic on numbers has no effects; on Roblox data types it
-            // calls the engine, and a mistake stops with an error.
-            TExprKind::Binary(..) | TExprKind::Neg(_) | TExprKind::Not(_) => {
-                self.children(id).iter().any(|&c| self.has_effects(c))
-                    || !matches!(
-                        self.types.get(self.expr(id).ty),
-                        crate::types::Ty::Int
-                            | crate::types::Ty::Number
-                            | crate::types::Ty::Moment
-                            | crate::types::Ty::Bool
-                            | crate::types::Ty::String
-                            | crate::types::Ty::Rich
-                    )
-            }
+            TExprKind::Match { .. } => true,
             TExprKind::If {
                 cond, then, els, ..
             } => {

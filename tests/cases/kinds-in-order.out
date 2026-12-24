@@ -1,0 +1,15 @@
+add 111, 1 there
+a lifetime ended: 0, then 1
+heard at once: 0, then 1
+a state left: 0, then 1
+split 7, 1
+error: kinds-in-order.rivet:20: no place 5 in a list of 3
+  at kinds-in-order.rivet:20
+  in the `after` at kinds-in-order.rivet:25
+the stop came after the add: 2 there
+error: kinds-in-order.rivet:112: an int // by 0
+  at kinds-in-order.rivet:112
+  in the `after` at kinds-in-order.rivet:122
+error: kinds-in-order.rivet:116: an int % by 0
+  at kinds-in-order.rivet:116
+  in the `after` at kinds-in-order.rivet:126

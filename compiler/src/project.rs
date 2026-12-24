@@ -1084,6 +1084,14 @@ fn visit(
     Ok(())
 }
 
+/// What a build puts in the place beside Rivet's scripts: the Luau modules in
+/// the game's `place/`, and what it keeps of its place.
+pub type PlaceParts = (Option<crate::packages::tree::Item>, Vec<Kept>);
+
+pub fn place_parts(dir: &Path) -> Result<PlaceParts, String> {
+    Ok((crate::packages::tree::place(dir)?, kept(dir)?))
+}
+
 /// Compiles a project into its build folder. On a mistake, the errors as the
 /// `rivet` command prints them, and the build folder as it was.
 pub fn build(dir: &Path, level: Level) -> Result<Built, String> {
@@ -1119,6 +1127,7 @@ pub fn build_for(dir: &Path, level: Level, studio: bool) -> Result<Built, String
     }
     let sides =
         crate::compile_sides(&file, level).map_err(|d| crate::diag::render_all(&d, &file))?;
+    let (place, kept) = place_parts(&dir)?;
     // Where its saves are, so a later build that loses one says so.
     crate::saves::write(&dir, &sides.saves)?;
     let warnings = crate::diag::render_all(&sides.warnings, &file);
@@ -1197,8 +1206,8 @@ pub fn build_for(dir: &Path, level: Level, studio: bool) -> Result<Built, String
         client_scripts,
         packages: layout.server,
         client_packages,
-        luau: crate::packages::tree::place(&dir)?,
-        kept: kept(&dir)?,
+        luau: place,
+        kept,
     };
     Ok(Built {
         build,

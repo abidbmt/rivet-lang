@@ -281,6 +281,8 @@ impl Goes<'_> {
                 }
                 let tied = self.tied(*until, k);
                 self.block(body, tied);
+                // It may run at once, for what is there already.
+                kill(k, &self.an.stmt(self.p, s));
                 false
             }
             TStmt::After {
@@ -297,8 +299,7 @@ impl Goes<'_> {
                 let tied = self.tied(*until, k);
                 self.block(body, tied);
                 // It runs at once, up to its first wait.
-                let eff = self.an.block(self.p, body);
-                kill(k, &eff);
+                kill(k, &self.an.stmt(self.p, s));
                 false
             }
             TStmt::Client { body, .. } | TStmt::Defer { body, .. } => {

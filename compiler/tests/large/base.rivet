@@ -1,0 +1,92 @@
+-- One of the two parts of the generated game that use no other: MY is its number.
+
+pub enum GradeMY {
+    Plain
+    Rare(bonus: int)
+
+    fn worth(self) -> int {
+        match self {
+            Plain => 0
+            Rare(bonus) => bonus
+        }
+    }
+}
+
+pub struct NoteMY {
+    text: string
+    worth: int = MY
+}
+
+pub struct GoodMY {
+    name: string
+    price: int
+    grade: GradeMY = .Plain
+
+    fn count(self) -> int {
+        1
+    }
+}
+
+pub let RATE_MY = MY % 7 + 1
+pub let goods_MY: [GoodMY] = []
+pub synced var stock_MY = 500
+
+pub player struct BasketMY {
+    coins: int = 100
+    goods: int = 0
+}
+
+pub entity struct MoteMY {
+    at: Vector3
+    age: number = 0
+    kind: int = MY
+}
+
+pub event fn sold_MY(player: Player, count: int)
+
+pub client remote fn show_MY(text: string) {
+    print("{text} {stock_MY}")
+}
+
+pub fn spend_MY(player: Player, price: int) -> bool {
+    let basket = BasketMY.of(player) ?? return false
+    basket.coins -= price
+    print(NoteMY(text: "spent {price}"))
+    show_MY(player, "{label_MY(1)} left {stock_MY}")
+    true
+}
+
+pub fn label_MY(count: int) -> string {
+    if count == 1 { "one of MY" } else { "{count} of MY" }
+}
+
+pub fn worth_MY(good: GoodMY) -> int {
+    good.price + good.grade.worth()
+}
+
+pub fn total_MY(left: int) -> int {
+    left * RATE_MY
+}
+
+fn fill_MY(count: int) {
+    for i in 1..count {
+        goods_MY.push(GoodMY(name: "good {i}", price: i * RATE_MY, grade: .Rare(bonus: i)))
+    }
+}
+
+on sold_MY |player, count| {
+    print("{player.Name} sold {count}")
+}
+
+fill_MY(3)
+MoteMY.add(at: Vector3(MY, 0, 0))
+
+every(1) {
+    for mote in MoteMY {
+        mote.age += 1
+    }
+
+    for player in Players.playing {
+        sold_MY(player, 1)
+    }
+}

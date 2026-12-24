@@ -490,6 +490,9 @@ impl Walk<'_> {
                 {
                     return false;
                 }
+                // It may run at once, for what is there already.
+                let eff = a.stmt(p, s);
+                self.kill(env, &eff);
                 self.function(body);
                 true
             }

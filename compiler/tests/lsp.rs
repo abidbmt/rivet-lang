@@ -1263,3 +1263,35 @@ fn the_neovim_syntax_is_the_compilers() {
         path.display()
     );
 }
+
+/// What only the Luau shows, more values in one call than Luau takes, the
+/// editor says once typing stops, as `rivet build` does; and takes it back
+/// once it is mended.
+#[test]
+fn what_only_a_build_refuses_shows_a_moment_later() {
+    let mut e = Editor::on("tests/editor/game", "late");
+    e.open("main.rivet");
+    let good = e.text("main.rivet");
+    let names: Vec<String> = (0..260).map(|i| format!("v{i}: int")).collect();
+    let sums: Vec<String> = (0..260).map(|i| format!("v{i}")).collect();
+    let ones = vec!["1"; 260].join(", ");
+    let bad = format!(
+        "{good}\nfn sum({}) -> int {{\n    {}\n}}\n\nprint(sum({ones}))\n",
+        names.join(", "),
+        sums.join(" + ")
+    );
+    e.change("main.rivet", &bad);
+    let line = good.matches('\n').count() as u32 + 1;
+    let mut said = Vec::new();
+    for _ in 0..100 {
+        said = e.errors("main.rivet");
+        if !said.is_empty() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+    assert_eq!(said[0].0, line, "{said:?}");
+    assert!(said[0].3.contains("more than 200 values"), "{said:?}");
+    e.change("main.rivet", &good);
+    assert_eq!(e.errors("main.rivet"), Vec::new());
+}
