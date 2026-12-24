@@ -1,0 +1,16 @@
+own-type-errors.rivet:3:8: error[twice]: `Moment` is already a type of Rivet's own
+  3 | struct Moment {
+    |        ^^^^^^
+   help: give this one another name
+own-type-errors.rivet:7:6: error[twice]: `Rich` is already a type of Rivet's own
+  7 | enum Rich {
+    |      ^^^^
+   help: give this one another name
+own-type-errors.rivet:12:6: error[twice]: `Lifetime` is already a type of Rivet's own
+  12 | type Lifetime = Model {
+     |      ^^^^^^^^
+    help: give this one another name
+own-type-errors.rivet:36:10: error[wrong-type]: expected Vector3, and this is another Vector3
+  36 |     lane(part.Position)
+     |          ^^^^^^^^^^^^^
+    help: two types have this name: give one of the game's another

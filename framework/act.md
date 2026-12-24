@@ -573,7 +573,7 @@ client fn look_out(mine: Thing[Post, Nothing, Nothing, Nothing]) {
 
 For that the library runs the game's step ahead on a copy, whose events nobody hears, so no shot and no climb starts twice. When the server puts the player's own thing right, `place` goes there little by little, and `now` is there at once: draw at `place`.
 
-Numbers, `Vector3`s and `CFrame`s in it are on their way from one step to the next, and an angle that passes a whole turn goes the short way. A whole number, a text and a case stay until the step that changed them. Where it stands is `screen.place`, which is smoother. With `nearer`, a body is so many steps older than its place: only the place is guessed.
+Numbers, `Vector3`s and `CFrame`s in it are on their way from one step to the next, and an angle that passes a whole turn goes the short way. A whole number, a text, a case and a value struct stay until the step that changed them. Where it stands is `screen.place`, which is smoother. With `nearer`, a body is so many steps older than its place: only the place is guessed.
 
 Two things are yours to watch:
 

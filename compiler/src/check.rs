@@ -356,6 +356,11 @@ fn client_attr(a: &tree::Attr) -> bool {
     a.name.text == "latest"
 }
 
+/// Rivet's own types whose names no type of a game takes.
+const OWN_TYPES: &[&str] = &[
+    "int", "number", "string", "bool", "buffer", "any", "Lifetime", "Moment", "Rich", "block",
+];
+
 /// What makes a folder a Studio plugin, said where a game uses what only a
 /// plugin may.
 const PLUGIN_HELP: &str = "a Studio plugin is a folder whose rivet.toml has `[plugin]`";
@@ -629,8 +634,7 @@ struct Checker<'a> {
     top_scopes: Vec<HashMap<String, LocalId>>,
     /// Every name declared at each module's top level, where, and whether `pub`.
     declared: Vec<HashMap<String, (Span, bool)>>,
-    /// Structs, enums and remotes are named once in the whole game, since
-    /// Roblox and the saved data see their names: each, with its module.
+    /// The names a game gives once (`game_name`), each with its module.
     game_names: HashMap<String, usize>,
     /// Checking a struct's field defaults, which come before any `let`.
     in_defaults: bool,
@@ -1290,7 +1294,51 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// A struct, enum or remote is named once in the whole game.
+    /// Whether a struct, an enum or a trait may take this name in its file.
+    /// One of Roblox's types may be hidden so, but never Rivet's own.
+    fn free_type(&mut self, name: &tree::Name) -> bool {
+        if self.top.contains_key(&name.text) {
+            self.error(name.span, format!("`{}` is already declared", name.text));
+            return false;
+        }
+        if OWN_TYPES.contains(&name.text.as_str()) {
+            let msg = format!("`{}` is already a type of Rivet's own", name.text);
+            self.diags
+                .push(Diagnostic::new(name.span, msg).help("give this one another name"));
+            // `Moment` is the game's from here on, so the lines that use it
+            // aren't wrong too; `int` stays what every other line means.
+            return name.text.starts_with(char::is_uppercase);
+        }
+        true
+    }
+
+    /// Names apart, for the Luau, which is one module, the types several
+    /// files have under one name: a `pub` one keeps it, then the game's
+    /// first, and the framework's last. Each comes with its name, whether
+    /// it is its file's own, and its file.
+    fn name_again(&mut self, mut named: Vec<(&str, Sym, bool, usize)>) {
+        named.sort_by_key(|&(_, _, own, m)| (own, crate::framework::owns(&self.parts[m].name)));
+        let mut taken: HashSet<String> = named.iter().map(|n| n.0.to_string()).collect();
+        let mut seen = HashSet::new();
+        for (name, sym, ..) in named {
+            if seen.insert(name) {
+                continue;
+            }
+            let again = (2..)
+                .map(|n| format!("{name}_{n}"))
+                .find(|n| taken.insert(n.clone()))
+                .unwrap();
+            match sym {
+                Sym::Struct(s) => _ = self.p.struct_again.insert(s, again),
+                Sym::Enum(e) => _ = self.p.enum_again.insert(e, again),
+                _ => {}
+            }
+        }
+    }
+
+    /// A `pub` struct or enum, one Roblox or saved data knows by its name,
+    /// and a remote are named once in the whole game. Any other is its
+    /// file's own.
     fn game_name(&mut self, name: &tree::Name, what: &str) -> bool {
         if self.parts.len() <= 1 {
             return true;
@@ -1299,14 +1347,17 @@ impl<'a> Checker<'a> {
         match self.game_names.get(&name.text) {
             Some(&other) if other != m => {
                 let msg = format!(
-                    "`{}` is already a {what} in {}, and a game names each struct, enum and remote once",
+                    "`{}` is already {what} in {}, and a game names each `pub` type, saved struct and remote once",
                     name.text,
                     self.file_name(other)
                 );
-                self.diags.push(
-                    Diagnostic::new(name.span, msg)
-                        .help("Roblox and saved data know them by name: give this one another"),
-                );
+                let help = match what {
+                    "a remote" | "a synced name" => {
+                        "Roblox knows it by name: give this one another"
+                    }
+                    _ => "give this one another name; a plain type with no `pub` is its file's own",
+                };
+                self.diags.push(Diagnostic::new(name.span, msg).help(help));
                 false
             }
             _ => {
@@ -1990,14 +2041,16 @@ impl<'a> Checker<'a> {
         let ty = self.p.expr(e).ty;
         if !self.p.types.fits(ty, want) {
             let span = self.p.expr(e).span;
-            let mut d = Diagnostic::new(
-                span,
-                format!(
-                    "expected {}, and this is {}",
-                    self.name_of(want),
-                    self.name_of(ty)
-                ),
-            );
+            let (wants, is) = (self.name_of(want), self.name_of(ty));
+            if wants == is {
+                let msg = format!("expected {wants}, and this is another {is}");
+                self.diags.push(
+                    Diagnostic::new(span, msg)
+                        .help("two types have this name: give one of the game's another"),
+                );
+                return;
+            }
+            let mut d = Diagnostic::new(span, format!("expected {wants}, and this is {is}"));
             let inner = self.p.types.strip_optional(ty);
             let wanted = self.p.types.strip_optional(want);
             if matches!(self.p.types.get(wanted), Ty::Distinct(_))
@@ -2851,18 +2904,19 @@ impl<'a> Checker<'a> {
     /// Whether a name already names a type: Rivet's own, a struct or enum of
     /// the game, or Roblox's.
     fn named_type_exists(&self, name: &str) -> bool {
-        matches!(
-            name,
-            "int" | "number" | "string" | "bool" | "Result" | "block"
-        ) || matches!(
-            self.top.get(name),
-            Some(Binding::Struct(_) | Binding::Enum(_) | Binding::Alias(_) | Binding::Trait(_))
-        ) || api().class(name).is_some()
+        OWN_TYPES.contains(&name)
+            || name == "Result"
+            || matches!(
+                self.top.get(name),
+                Some(Binding::Struct(_) | Binding::Enum(_) | Binding::Alias(_) | Binding::Trait(_))
+            )
+            || api().class(name).is_some()
             || api().datatype_index.contains_key(name)
     }
 
     fn named_type(&mut self, names: &[&str], span: Span) -> TypeId {
         let api = api();
+        let own = matches!(names, [n] if self.top.contains_key(*n));
         if let [name] = names {
             if let Some(&t) = self.type_params.get(*name) {
                 self.names.uses.push((span, Sym::TypeParam(t)));
@@ -2903,9 +2957,9 @@ impl<'a> Checker<'a> {
             ["bool"] => BOOL,
             ["buffer"] => BUFFER,
             ["any"] => ANY,
-            ["Lifetime"] => LIFETIME,
-            ["Moment"] => MOMENT,
-            ["Rich"] => RICH,
+            ["Lifetime"] if !own => LIFETIME,
+            ["Moment"] if !own => MOMENT,
+            ["Rich"] if !own => RICH,
             ["block"] => self.p.types.add(Ty::Block(Vec::new())),
             [crate::text::LANGUAGE_TYPE] => {
                 match self.p.enums.iter().position(|e| e.name == "Language") {
@@ -3070,6 +3124,7 @@ impl<'a> Checker<'a> {
         let mut structs = Vec::new();
         let mut enums = Vec::new();
         let mut kid_types = Vec::new();
+        let mut named = Vec::new();
         let mut traits = Vec::new();
         let mut supered = Vec::new();
         let mut enum_methods = Vec::new();
@@ -3086,7 +3141,8 @@ impl<'a> Checker<'a> {
             }
             let m = self.module_of(tree.stmt(id).span);
             self.enter(m);
-            let mods = split_pub(mods).0;
+            let (mods, public) = split_pub(mods);
+            let own = public.is_none();
             if let DeclKind::Text {
                 name,
                 made: Some(made),
@@ -3130,11 +3186,9 @@ impl<'a> Checker<'a> {
                         continue;
                     }
                     let tag = tagged.then(|| self.tag_base(name, supers));
-                    if self.top.contains_key(&name.text) {
-                        self.error(name.span, format!("`{}` is already declared", name.text));
-                        continue;
-                    }
-                    if !self.game_name(name, "struct") {
+                    // Roblox and saved data know these by their names.
+                    let own = own && (words.is_empty() || value || entity.is_some());
+                    if !self.free_type(name) || !own && !self.game_name(name, "a struct") {
                         continue;
                     }
                     let params = self.type_params_of(generics);
@@ -3169,6 +3223,7 @@ impl<'a> Checker<'a> {
                     self.p.types.struct_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Struct(sid));
                     self.names.defs.push((name.span, Sym::Struct(sid)));
+                    named.push((name.text.as_str(), Sym::Struct(sid), own, m));
                     self.old_struct_name(sid, attrs);
                     structs.push((sid, members, name.span, m));
                     if !tagged && !asset && !supers.is_empty() {
@@ -3180,7 +3235,7 @@ impl<'a> Checker<'a> {
                     generics,
                     methods,
                 } if mods.is_empty() => {
-                    if let Some(tid) = self.declare_trait(name, generics) {
+                    if let Some(tid) = self.declare_trait(name, generics, own) {
                         traits.push((tid, methods, m));
                     }
                 }
@@ -3190,11 +3245,7 @@ impl<'a> Checker<'a> {
                     supers,
                     members,
                 } if mods.is_empty() => {
-                    if self.top.contains_key(&name.text) {
-                        self.error(name.span, format!("`{}` is already declared", name.text));
-                        continue;
-                    }
-                    if !self.game_name(name, "enum") {
+                    if !self.free_type(name) || !own && !self.game_name(name, "an enum") {
                         continue;
                     }
                     let params = self.type_params_of(generics);
@@ -3209,6 +3260,7 @@ impl<'a> Checker<'a> {
                     self.p.types.enum_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Enum(eid));
                     self.names.defs.push((name.span, Sym::Enum(eid)));
+                    named.push((name.text.as_str(), Sym::Enum(eid), own, m));
                     enums.push((eid, members, m));
                     if !supers.is_empty() {
                         enum_supers.push((eid, supers, name.span, m));
@@ -3238,16 +3290,13 @@ impl<'a> Checker<'a> {
                         );
                         continue;
                     };
-                    if self.top.contains_key(&name.text) {
-                        self.error(name.span, format!("`{}` is already declared", name.text));
-                        continue;
-                    }
-                    if !self.game_name(name, "type") {
+                    if !self.free_type(name) || !own && !self.game_name(name, "a type") {
                         continue;
                     }
                     let sid = self.new_kids(&name.text, base as u32);
                     self.top.insert(name.text.clone(), Binding::Struct(sid));
                     self.names.defs.push((name.span, Sym::Struct(sid)));
+                    named.push((name.text.as_str(), Sym::Struct(sid), own, m));
                     kid_types.push((sid, kids, m));
                 }
                 DeclKind::TypeAlias {
@@ -3290,6 +3339,7 @@ impl<'a> Checker<'a> {
                 _ => {}
             }
         }
+        self.name_again(named);
         self.imports(Stage::Types);
         for aid in 0..self.aliases.len() as u32 {
             self.alias_type(aid);
@@ -3578,7 +3628,7 @@ impl<'a> Checker<'a> {
                     );
                     continue;
                 }
-                if remote != Remote::No && !self.game_name(&f.name, "remote") {
+                if remote != Remote::No && !self.game_name(&f.name, "a remote") {
                     self.turned_away.push(f.name.span);
                     continue;
                 }
@@ -3841,6 +3891,10 @@ impl<'a> Checker<'a> {
                     };
                     let name = format!("{}.{}", self.p.structs[sid as usize].name, kid.name.text);
                     let inner_sid = self.new_kids(&name, c as u32);
+                    if let Some(own) = self.p.struct_again.get(&sid) {
+                        let own = format!("{own}.{}", kid.name.text);
+                        self.p.struct_again.insert(inner_sid, own);
+                    }
                     self.kid_fields(inner_sid, grandkids);
                     let t = self.p.types.add(Ty::Kids(inner_sid));
                     if optional {
@@ -8639,7 +8693,7 @@ impl<'a> Checker<'a> {
             ));
             return;
         }
-        if !self.game_name(name, "synced name") {
+        if !self.game_name(name, "a synced name") {
             return;
         }
         // The client's copy is set by the remote's one line, `round = value`.
@@ -16835,10 +16889,10 @@ impl<'a> Checker<'a> {
             );
         }
         let n = args.len();
-        let fits = |s: &&&Sig| {
-            let required = s.params.iter().filter(|p| !p.optional).count();
-            n >= required && (n <= s.params.len() || s.rest.is_some())
-        };
+        // One that gives a value for each it is given takes one at least.
+        let required =
+            |s: &Sig| s.params.iter().filter(|p| !p.optional).count() + usize::from(s.each);
+        let fits = |s: &&&Sig| n >= required(s) && (n <= s.params.len() || s.rest.is_some());
         // Of the forms that take this many values, the first whose types the
         // values written out fit: `BrickColor.new("Really red")` is the form
         // that takes a name, not the one that takes a number.
@@ -16861,8 +16915,10 @@ impl<'a> Checker<'a> {
             let counts: Vec<String> = forms
                 .iter()
                 .map(|s| {
-                    let required = s.params.iter().filter(|p| !p.optional).count();
-                    if required == s.params.len() {
+                    let required = required(s);
+                    if s.rest.is_some() {
+                        format!("{required} or more")
+                    } else if required == s.params.len() {
                         required.to_string()
                     } else {
                         format!("{required} to {}", s.params.len())
@@ -16904,6 +16960,9 @@ impl<'a> Checker<'a> {
             }
         }
         let ret = self.p.types.from_api_in(&sig.ret, env);
+        if sig.each && n > 1 {
+            return (out, self.p.types.add(Ty::Tuple(vec![ret; n])));
+        }
         (out, ret)
     }
 
