@@ -1316,7 +1316,7 @@ pub fn task_script(module: &crate::luau::Luau, i: usize, on_roblox: bool) -> Str
     }
     let server = if on_roblox { SERVER_HEAD } else { "" };
     format!(
-        "{server}{head}local rivet_program = function(game, Instance, rivet_play) {body}end\n{}\n{}\n",
+        "{server}{head}local rivet_program = function(game, Instance, InstanceHandle, rivet_play) {body}end\n{}\n{}\n",
         crate::runtime::WHERE,
         crate::runtime::PLAY
             .replace("RIVET_PICK", &(i + 1).to_string())

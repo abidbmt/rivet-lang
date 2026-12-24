@@ -1,0 +1,24 @@
+remote-instances-errors.rivet:17:12: error[synced]: `lots` holds a Model, which a player may not have: it comes later, or is too far away to be streamed in
+  17 | synced var lots: [Lot] = []
+     |            ^^^^
+    help: hold a `Model?`, in a struct when it is a list's, which is `nil` for a player without it
+remote-instances-errors.rivet:18:12: error[synced]: `doors` holds a Part, which a player may not have: it comes later, or is too far away to be streamed in
+  18 | synced var doors: [string: Part] = [:]
+     |            ^^^^^
+    help: hold a `Part?`, in a struct when it is a list's, which is `nil` for a player without it
+remote-instances-errors.rivet:19:12: error[synced]: `prize` holds a Model, which a player may not have: it comes later, or is too far away to be streamed in
+  19 | synced var prize = Prize.Coins(1)
+     |            ^^^^^
+    help: hold a `Model?`, in a struct when it is a list's, which is `nil` for a player without it
+remote-instances-errors.rivet:23:43: error[remote]: this holds a Part, which the player may not have yet, and only one given back alone is waited for
+  23 | server remote fn parts(player: Player) -> [Part] {
+     |                                           ^^^^^^
+    help: give it back alone, `-> Part`, or send it with a client remote, which waits for it too
+remote-instances-errors.rivet:27:41: error[remote]: this holds a Model, which the player may not have yet, and only one given back alone is waited for
+  27 | server remote fn lot(player: Player) -> Lot? {
+     |                                         ^^^^
+    help: give it back alone, `-> Model`, or send it with a client remote, which waits for it too
+remote-instances-errors.rivet:31:42: error[remote]: this holds a Part, which the player may not have yet, and only one given back alone is waited for
+  31 | server remote fn both(player: Player) -> (bool, Part) {
+     |                                          ^^^^^^^^^^^^
+    help: give it back alone, `-> Part`, or send it with a client remote, which waits for it too

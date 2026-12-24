@@ -634,10 +634,11 @@ end"#;
 /// with the number its client gave it, and is answered on `rivet_reply` with
 /// that number: `true` and the value, `false` when the remote stopped, or
 /// nothing when the call was dropped. A call without a number is dropped
-/// unanswered.
-pub const ANSWER: &str = r#"local function rivet_answer(player: Player, n: number, ok: boolean?, value: any?)
+/// unanswered. An Instance goes as its `InstanceHandle`, and whether its
+/// client waits for it, `true`, or it may be `nil`, `false`.
+pub const ANSWER: &str = r#"local function rivet_answer(player: Player, n: number, ok: boolean?, value: any?, waits: boolean?)
 	if player.Parent ~= nil then
-		rivet_reply:FireClient(player, n, ok, value)
+		rivet_reply:FireClient(player, n, ok, value, waits)
 	end
 end
 local function rivet_unanswered(player: Player, n: any)
@@ -653,9 +654,15 @@ end"#;
 pub const ASK: &str = r#"local rivet_ask
 do
 	local waiting, count = {}, 0
-	rivet_reply.OnClientEvent:Connect(function(n: number, ok: boolean?, value: any?)
+	rivet_reply.OnClientEvent:Connect(function(n: number, ok: boolean?, value: any?, waits: boolean?)
 		local thread = waiting[n]
 		waiting[n] = nil
+		if waits ~= nil then
+			value = value:Get() or (if waits then value:Wait(10) else nil)
+			if value == nil and waits then
+				ok, value = nil, "late"
+			end
+		end
 		if thread ~= nil and coroutine.status(thread) == "suspended" then
 			task.spawn(thread, ok, value)
 		end
@@ -670,6 +677,8 @@ do
 			return value
 		elseif ok == false then
 			error(`the server stopped in the remote \`{name}\``, 2)
+		elseif value == "late" then
+			error(`the server answered \`{name}\` with an Instance that didn't reach this player in 10 seconds`, 2)
 		end
 		error(`the server dropped this call to \`{name}\`: a value it would not take, or a call past its limit`, 2)
 	end
@@ -1301,6 +1310,47 @@ pub const LATEST: &str = r#"local function rivet_latest(fast: any, sure: any)
 		waiting[key] = call
 	end
 end"#;
+
+/// A client remote that takes an Instance, on the client. The server sends
+/// it as an `InstanceHandle`: a plain one made in the same moment arrives as
+/// `nil` (a real client, 2026-12-24: 100 of 100 did, and none of 300
+/// handles). The call runs at once when every Instance is there, and else
+/// once the last of them is, for 10 seconds; then it is left out, and the
+/// first left out of each remote is told. One in a table may be `nil`, so
+/// nothing waits for it, and one marked too is the game's own handle. The
+/// values are the remote's own, or a buffer and the table beside it.
+pub const THERE: &str = r##"local function rivet_there(name: string, needed: string, f: (...any) -> ()): (...any) -> ()
+	local told = false
+	local function fill(values: { any }, ends: number): boolean
+		for k, v in values do
+			if typeof(v) == "InstanceHandle" then
+				local i, left = v:Get(), ends - os.clock()
+				if i == nil and left > 0 then
+					i = v:Wait(left)
+				end
+				if i == nil then
+					return false
+				end
+				values[k] = i
+			end
+		end
+		for k, v in values do
+			if typeof(v) == "table" then
+				values[k] = if v[2] then v[1] else v[1]:Get()
+			end
+		end
+		return true
+	end
+	return function(...)
+		local values, ends = { ... }, os.clock() + 10
+		if fill(if type(values[1]) == "buffer" then values[2] else values, ends) then
+			f(table.unpack(values, 1, select("#", ...)))
+		elseif not told then
+			told = true
+			warn(`a call of the remote \`{name}\` was left out: its {needed} didn't reach this player in 10 seconds. It is too far away to be streamed in, kept where only the server sees it, or gone. To run without it, make its type optional, as \`Model?\``)
+		end
+	end
+end"##;
 
 /// `@latest` client remotes, on the client: a call runs only when its number
 /// is newer than the last that ran. Numbers go round at 65,536; one up to
@@ -3750,8 +3800,8 @@ local function rivet_slot(e: any, h: number, ...): number
 end"#;
 
 /// A test on Roblox runs as a Luau execution task: the game's server module
-/// is the body of `rivet_program(game, Instance, rivet_play)`, and this
-/// follows it. It stands in for `Players`, whose players are tables, and for
+/// is the body of `rivet_program(game, Instance, InstanceHandle, rivet_play)`,
+/// and this follows it. It stands in for `Players`, whose players are tables, and for
 /// RemoteEvents, which the test fires as a player's client and reads what
 /// was sent; everything else is the real server's. It starts the game, runs
 /// the test `RIVET_PICK` names, and prints how it went after `--rivet--`. A
@@ -3870,6 +3920,21 @@ local rivet_stand_instance = {
 		return rivet_real_instance.new(class, parent)
 	end,
 	fromExisting = rivet_real_instance.fromExisting,
+}
+-- A test player and a remote are tables here, whose handle Roblox won't make.
+local rivet_real_handle = InstanceHandle
+local rivet_stand_handle = {
+	new = function(i)
+		if type(i) ~= "table" or rivet_sides ~= nil then
+			return rivet_real_handle.new(i)
+		end
+		return {
+			rivet_handle = true,
+			Get = function()
+				return i
+			end,
+		}
+	end,
 }
 local rivet_stand_game = setmetatable({
 	GetService = function(_, name)
@@ -4118,7 +4183,7 @@ function rivet_play.ask(p, r, reply, name, ...)
 					task.wait(rivet_sides.back(p))
 				end
 				if s[2][2] == true then
-					return s[2][3]
+					return if s[2][4] ~= nil then s[2][3]:Get() else s[2][3]
 				elseif s[2][2] == false then
 					error(`the server stopped in the remote \`{name}\``, 2)
 				end
@@ -4139,6 +4204,24 @@ local function rivet_play_sent(r, p)
 		end
 	end
 	return nil
+end
+-- A client remote's values as sent, each Instance in its handle's place.
+function rivet_play.there(...)
+	local values = table.pack(...)
+	local sent = values
+	if type(values[1]) == "buffer" then
+		sent = table.clone(values[2]) -- the call stays as it was sent
+		values[2] = sent
+	end
+	for k, v in sent do
+		local t = typeof(v)
+		if t == "InstanceHandle" or t == "table" and v.rivet_handle then
+			sent[k] = v:Get()
+		elseif t == "table" then
+			sent[k] = if v[2] then v[1] else v[1]:Get()
+		end
+	end
+	return table.unpack(values, 1, values.n)
 end
 -- The last call the player heard; for an `@latest` remote, the newer by its
 -- number of the last that went unreliably and the last that went reliably.
@@ -4298,7 +4381,7 @@ rivet_real_game:GetService("ScriptContext").Error:Connect(function(message)
 end)
 local rivet_result = nil
 local rivet_began = os.clock()
-local rivet_ok, rivet_tests = pcall(rivet_program, rivet_stand_game, rivet_stand_instance, rivet_play)
+local rivet_ok, rivet_tests = pcall(rivet_program, rivet_stand_game, rivet_stand_instance, rivet_stand_handle, rivet_play)
 if not rivet_ok then
 	rivet_result = "error\nthe game stopped as it started: " .. tostring(rivet_tests)
 else

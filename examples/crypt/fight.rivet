@@ -1,10 +1,10 @@
 use rivet.act.{RATE}
 use answers.{as_shown}
 use blade.{blade, blow_of, touches, way_in}
-use fighter.{Answer, Doing, Fighter, Met, Near, Now, Thrown, ahead_of, go, kind_of, start, turned, yaw_to}
+use fighter.{Answer, Doing, Fighter, Met, Near, Now, Thrown, ahead_of, go, kind_of, rise, turned, yaw_to}
 use kinds.{Blow}
 use map.{open_between, struck}
-use numbers.{FEINT, RECOVERED, HIT_STOP, BOUNCED, CUT_SHORT, PARRY, PARRY_REST, PARRIED, OPEN_MORE, FRONT, BROKEN, SHIELD_REST, SHIELD_GAIN, RISES_AFTER, METRE}
+use numbers.{FEINT, RECOVERED, HIT_STOP, BOUNCED, CUT_SHORT, PARRY, PARRY_REST, PARRIED, OPEN_MORE, FRONT, BROKEN, SHIELD_REST, SHIELD_GAIN, MENDS, MENDS_AFTER, RAISED_IN, RAISE_NEAR, METRE}
 use walk.{walk, facing, stands}
 
 -- The fight. Whoever sits at a screen is judged by that screen: a player's blow by where it showed the
@@ -23,8 +23,8 @@ let LOOKS_BACK = 3
 
 pub fn step(man: Fighter, at: Now) {
     if man.near.doing == .Fallen {
-        if at.server and man.player != nil and man.near.since.age() > RISES_AFTER {
-            start(man)
+        if at.server {
+            lie(man, at)
         }
 
         return
@@ -45,6 +45,27 @@ pub fn step(man: Fighter, at: Now) {
     }
 }
 
+-- Who lies there is raised by a friend who stands by them and holds the key, and nobody else.
+fn lie(man: Fighter, at: Now) {
+    let kept = man.kept()
+    var helped = false
+
+    for friend in at.things() {
+        let near = friend.near
+
+        if near.side == man.near.side and friend.hands.help and near.doing == .Ready and (near.at - man.near.at).Magnitude < RAISE_NEAR {
+            helped = true
+        }
+    }
+
+    kept.helped = math.max(kept.helped + if helped { DT } else { -DT }, 0)
+    man.near.raised = math.floor(kept.helped / RAISED_IN * 100)
+
+    if kept.helped >= RAISED_IN {
+        rise(man)
+    }
+}
+
 fn act(man: Fighter, at: Now) {
     let hands = man.hands
 
@@ -58,7 +79,7 @@ fn act(man: Fighter, at: Now) {
                 begin(man, at, 1)
             }
         }
-        Cut(n, met) => cut(man, at, n, met)
+        Cut(n) => cut(man, at, n)
         Guard => {
             if not hands.guard {
                 go(man, .Ready)
@@ -80,7 +101,8 @@ fn begin(man: Fighter, at: Now, blow: int) {
     }
 
     man.near.blows = (man.near.blows + 1) % 256
-    go(man, .Cut(blow, []))
+    man.own().hit = []
+    go(man, .Cut(blow))
 }
 
 fn raise(man: Fighter) {
@@ -89,7 +111,7 @@ fn raise(man: Fighter) {
     go(man, .Guard)
 }
 
-fn cut(man: Fighter, at: Now, n: int, met: [int]) {
+fn cut(man: Fighter, at: Now, n: int) {
     let hands = man.hands
     let kind = kind_of(man.near)
     let blow = kind.blows[n]
@@ -107,7 +129,7 @@ fn cut(man: Fighter, at: Now, n: int, met: [int]) {
                 at.tell(.Swish(man.id, n))
             }
 
-            sweep(man, at, blow, met)
+            sweep(man, at, blow, man.own().hit)
         }
         3 => {
             man.near.flinched = 0
@@ -221,6 +243,7 @@ fn strike(man: Fighter, at: Now, foe: Fighter, blow: Blow, met: [int]) -> bool {
 
     if at.server and foe.near.doing != .Fallen {
         foe.near.health -= harm
+        foe.own().hurt.start()
 
         if foe.near.health <= 0 {
             go(foe, .Fallen)
@@ -377,6 +400,7 @@ fn take(man: Fighter, at: Now, foe: Fighter, blow: Blow, there: CFrame) {
     }
 
     own.down.start()
+    own.hurt.start()
     at.tell(.Hit(man.id, foe.id, harm, guarded))
 
     if near.health <= 0 {
@@ -411,7 +435,13 @@ fn settle(man: Fighter, at: Now) {
         own.answers.retain(|answer| at.view < answer.tick + 2)
     }
 
-    let most = kind_of(man.near).shield
+    let kind = kind_of(man.near)
+
+    if kind.mends and own.hurt.age() > MENDS_AFTER {
+        man.near.health = math.min(man.near.health + MENDS * DT, kind.health)
+    }
+
+    let most = kind.shield
 
     if man.near.doing != .Guard and own.shield < most and own.rest.age() > SHIELD_REST {
         own.shield = math.min(own.shield + SHIELD_GAIN * DT, most)

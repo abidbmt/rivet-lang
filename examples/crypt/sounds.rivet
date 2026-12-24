@@ -1,4 +1,4 @@
-use arena.{heard, screen}
+use arena.{screen, shows}
 use fighter.{Noise}
 
 -- STAND-IN sounds from Roblox's own library, until the crypt has its own.
@@ -54,7 +54,7 @@ client fn place_of(id: int) -> Vector3? {
 }
 
 client {
-    heard.push(|noise: Noise| {
+    shows.push(|noise: Noise| {
         match noise {
             Swish(of, blow) => play(.Swish, place_of(of) ?? return, if blow >= 4 { 0.75 } else { 1 })
             Hit(of, _, _, _) => play(.Struck, place_of(of) ?? return, 0.9)

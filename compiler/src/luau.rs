@@ -3818,6 +3818,9 @@ impl Writer<'_> {
                     "local {n}_stream = rivet_remotes:WaitForChild(\"input {s} poses~\")"
                 ));
             }
+            if remotes.iter().any(|&f| self.sends_instances(f)) {
+                self.lines(crate::runtime::THERE);
+            }
             if remotes.iter().any(|&f| self.p.fns[f as usize].latest) {
                 self.lines(crate::runtime::NEWEST);
             }
@@ -4199,11 +4202,9 @@ impl Writer<'_> {
         let (l, f) = self.p.synced[i];
         let name = self.names[l as usize].clone();
         let r = self.remote_names[f as usize].clone().unwrap();
-        let pack = if self.packs(f) {
-            format!("rivet_pack.{}(v)", self.p.fns[f as usize].name)
-        } else {
-            "v".to_string()
-        };
+        let mut pack = vec!["v".to_string()];
+        self.sent_client(f, &mut pack, 0);
+        let pack = &pack[0];
         self.line(&format!(
             "rivet_syncs[{}] = rivet_sync(function() return {name} end, function(v) {r}:FireAllClients({pack}) end, function(p, v) {r}:FireClient(p, {pack}) end)",
             i + 1
@@ -7787,8 +7788,19 @@ impl Writer<'_> {
                     } else {
                         call
                     };
+                    // An Instance goes as its handle, and whether the client
+                    // waits for it.
+                    let sent = match self.p.types.get(func.ret) {
+                        Ty::Class(_) | Ty::Tag(_) => format!("InstanceHandle.new({call}), true"),
+                        Ty::Optional(t)
+                            if matches!(self.p.types.get(*t), Ty::Class(_) | Ty::Tag(_)) =>
+                        {
+                            format!("InstanceHandle.new({call}), false")
+                        }
+                        _ => call,
+                    };
                     self.line(&format!(
-                        "rivet_answer({}, rivet_n, true, {call})",
+                        "rivet_answer({}, rivet_n, true, {sent})",
                         params[0]
                     ));
                 } else {
@@ -7826,6 +7838,10 @@ impl Writer<'_> {
                     self.line(&format!("{name}(rivet_unpack.{}(...))", func.name));
                     self.indent -= 1;
                     self.line(&format!("end){timed})"));
+                    let heard = self.once_there(f, format!("{remote}_heard"));
+                    if heard != format!("{remote}_heard") {
+                        self.line(&format!("{remote}_heard = {heard}"));
+                    }
                     self.line(&format!("{remote}.OnClientEvent:Connect({remote}_heard)"));
                     self.line(&format!(
                         "{remote}_sure.OnClientEvent:Connect({remote}_heard)"
@@ -7833,17 +7849,20 @@ impl Writer<'_> {
                 } else if !self.packs(f) || self.fuses.contains_key(&f) {
                     // The function takes the values as sent, or reads the
                     // buffer itself.
-                    self.line(&format!(
-                        "{remote}.OnClientEvent:Connect(rivet_thread({started}, {name}{timed}))"
-                    ));
+                    let heard =
+                        self.once_there(f, format!("rivet_thread({started}, {name}{timed})"));
+                    self.line(&format!("{remote}.OnClientEvent:Connect({heard})"));
                 } else {
-                    self.line(&format!(
-                        "{remote}.OnClientEvent:Connect(rivet_thread({started}, function(...)"
-                    ));
+                    // `heard` is the handler's first line, and what closes it.
+                    let mark = "function(...)";
+                    let heard =
+                        self.once_there(f, format!("rivet_thread({started}, {mark}end{timed})"));
+                    let (open, close) = heard.split_once(mark).unwrap();
+                    self.line(&format!("{remote}.OnClientEvent:Connect({open}{mark}"));
                     self.indent += 1;
                     self.line(&format!("{name}(rivet_unpack.{}(...))", func.name));
                     self.indent -= 1;
-                    self.line(&format!("end{timed}))"));
+                    self.line(&format!("{close})"));
                 }
             }
             _ => {}
@@ -11019,14 +11038,15 @@ impl Writer<'_> {
                 };
                 // A client remote called on the server names its player first.
                 let first = usize::from(!to_server);
-                if self.packs(fid) {
+                if !to_server {
+                    self.sent_client(fid, &mut args, first);
+                } else if self.packs(fid) {
                     let packed = format!(
                         "rivet_pack.{}({})",
                         self.p.fns[fid as usize].name,
-                        args[first..].join(", ")
+                        args.join(", ")
                     );
-                    args.truncate(first);
-                    args.push(packed);
+                    args = vec![packed];
                 }
                 if self.asks(fid) {
                     // The client waits for the value the server gives back.
@@ -11460,24 +11480,15 @@ impl Writer<'_> {
             }
             TExprKind::FireAll(f, args) => {
                 let vs = self.values(args);
-                let args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
+                let mut args: Vec<String> = vs.into_iter().map(|v| v.text).collect();
                 let r = self.remote_names[*f as usize].clone().unwrap();
-                if !self.packs(*f) {
-                    Val::atom(format!("{r}:FireAllClients({})", args.join(", ")))
+                self.sent_client(*f, &mut args, 0);
+                let sent = args.join(", ");
+                Val::atom(if self.p.fns[*f as usize].latest {
+                    format!("{r}_latest(false, {sent})")
                 } else {
-                    let name = &self.p.fns[*f as usize].name;
-                    if self.p.fns[*f as usize].latest {
-                        Val::atom(format!(
-                            "{r}_latest(false, rivet_pack.{name}({}))",
-                            args.join(", ")
-                        ))
-                    } else {
-                        Val::atom(format!(
-                            "{r}:FireAllClients(rivet_pack.{name}({}))",
-                            args.join(", ")
-                        ))
-                    }
-                }
+                    format!("{r}:FireAllClients({sent})")
+                })
             }
             // What a test on Roblox does as its players, through the stand-in
             // server it runs on (`runtime::PLAY`).
@@ -11557,20 +11568,27 @@ impl Writer<'_> {
                     }
                     Play::Last(f) => {
                         let r = self.remote_names[*f as usize].clone().unwrap();
+                        // What the player's client reads of the last call,
+                        // with each Instance in its handle's place.
+                        let mut read = String::new();
+                        if self.packs(*f) {
+                            read = format!("rivet_unpack.{}", self.p.fns[*f as usize].name);
+                        }
+                        if self.sends_instances(*f) {
+                            read = if read.is_empty() {
+                                "rivet_play.there".into()
+                            } else {
+                                format!("function(...) return {read}(rivet_play.there(...)) end")
+                            };
+                        }
+                        if !read.is_empty() {
+                            read.insert_str(0, ", ");
+                        }
                         if self.p.fns[*f as usize].latest {
                             // The newer of the last call each way.
-                            format!(
-                                "rivet_play.last({r}, {}, rivet_unpack.{}, {r}_sure)",
-                                args[0], self.p.fns[*f as usize].name
-                            )
-                        } else if self.packs(*f) {
-                            // What the player's client reads of the last call.
-                            format!(
-                                "rivet_play.last({r}, {}, rivet_unpack.{})",
-                                args[0], self.p.fns[*f as usize].name
-                            )
+                            format!("rivet_play.last({r}, {}{read}, {r}_sure)", args[0])
                         } else {
-                            format!("rivet_play.last({r}, {})", args[0])
+                            format!("rivet_play.last({r}, {}{read})", args[0])
                         }
                     }
                 })

@@ -23,6 +23,10 @@ let BEHIND_GLASS = 0.74
 let LOW_TURN = Vector3(-13, 24, 12)
 let LOW_MOVE = Vector3(-0.1, -0.1, 0.06)
 
+-- Held up across the chest, where a wall leaves no room for it.
+let UP_TURN = Vector3(90, 35, 0)
+let UP_MOVE = Vector3(0.3, -1.6, -0.7)
+
 let TAU = 2 * math.pi
 
 fn turned(turn: Vector3) -> CFrame {
@@ -67,7 +71,7 @@ pub fn carried(field: Field, near: Near, was: Hold, tired: number, hands: Hands,
         pull(hold, turn)
     }
 
-    -- Near a wall the muzzle goes down until the gun fits in front of the shoulder.
+    -- Near a wall the muzzle goes up until the gun fits in front of the shoulder.
     let fits = (3.95 - in_the_way(field, near)) / 3.57
     let wall = math.deg(math.acos(math.clamp(fits, 0, 1)))
     let ready = near.grip == .Ready and not climbing and not running
@@ -158,7 +162,7 @@ pub fn gun_at(eye: CFrame, near: Near, hold: Hold, tired: number) -> CFrame {
     let aim = math.clamp(hold.carry.at.X, 0, 1.02)
     let calm = math.min(aim, 1)
     let low = hold.carry.at.Y
-    let wall = hold.carry.at.Z
+    let up = hold.carry.at.Z / 90
     let quiet = math.lerp(1, aiming.on_sight, calm)
     let (chest, arms) = wander(near, hold, tired)
 
@@ -189,7 +193,7 @@ pub fn gun_at(eye: CFrame, near: Near, hold: Hold, tired: number) -> CFrame {
         Vector3(0, -1.2 * lean.X, -3.2 * lean.X) * quiet +
         hold.jar.at +
         Vector3(-1, 0, 5.5) * arc +
-        Vector3(-wall, 0.12 * wall, -0.15 * wall) +
+        UP_TURN * up +
         LOW_TURN * low
 
     let move = Vector3(lag.Y * 0.012, lag.X * 0.01, 0) +
@@ -198,6 +202,7 @@ pub fn gun_at(eye: CFrame, near: Near, hold: Hold, tired: number) -> CFrame {
         Vector3(-0.02 * lean.X, -0.02 * math.abs(lean.X), 0) * quiet +
         Vector3(0, hold.jar.at.X * 0.01, hold.kick.at.X * 0.11) +
         Vector3(0.01, -0.045, 0.03) * arc +
+        UP_MOVE * up +
         LOW_MOVE * low
 
     let hip = turned(HIP_TURN) * CFrame(-HIP)
