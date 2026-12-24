@@ -43,7 +43,7 @@ pub struct Aiming {
 
     -- How much the gun weighs in the hands: with 1 it hangs behind them and settles after them, with 0 the two are one
     -- piece. On the sight it only moves aside by this and never turns, so no bullet goes elsewhere.
-    weight: number = 1
+    weight: number = 0
 
     -- A bullet that passes within so many metres shakes the arms, by this much, for so long.
     passes_within: number = 1.6
@@ -98,9 +98,9 @@ pub struct Gun {
     hip_turn: Vector3 = Vector3(-0.5, 0.8, 0)
     behind_lens: number = 0.74
 
-    -- Across the chest, to run and to climb.
-    low_turn: Vector3 = Vector3(40, 35, -9)
-    low_move: Vector3 = Vector3(0.65, -1.35, -0.85)
+    -- Lowered, to run and to climb.
+    low_turn: Vector3 = Vector3(-13, 24, 12)
+    low_move: Vector3 = Vector3(-0.1, -0.1, 0.06)
 
     -- Held up across the chest, where a wall leaves no room for it.
     up_turn: Vector3 = Vector3(90, 35, 0)
