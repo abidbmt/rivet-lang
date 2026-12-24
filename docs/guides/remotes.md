@@ -516,6 +516,59 @@ main.rivet:11:17: error[values]: `Wall` holds values: `Piece.Wall(height)`
      |                 ^^^^^
 ```
 
+### An Instance the player may not have yet
+
+An Instance reaches a player a moment after the server makes it, and one far away only once they come near (`StreamingEnabled`). In Luau, a client that is sent a part made in the same moment gets `nil`. In Rivet, a client remote's function runs once every Instance it takes is there, so `chest: Part` is always a part:
+
+```rivet
+client remote fn unearthed(chest: Part) {
+    chest.Color = Color3.fromRGB(255, 200, 60)
+}
+
+fn dig_up(player: Player, spot: Vector3) {
+    let chest = Part(Position: spot, Parent: workspace)
+    unearthed(player, chest)
+}
+```
+
+```luau,beside
+local unearthed = Instance.new("RemoteEvent")
+unearthed.Name = "Unearthed"
+unearthed.Parent = ReplicatedStorage
+
+local function digUp(player: Player, spot: Vector3)
+	local chest = Instance.new("Part")
+	chest.Position = spot
+	chest.Parent = workspace
+
+	-- Sent as it is, it arrives as nil: the client doesn't have it yet.
+	unearthed:FireClient(player, InstanceHandle.new(chest))
+end
+
+-- In a LocalScript
+local dugUp = ReplicatedStorage:WaitForChild("Unearthed") :: RemoteEvent
+
+dugUp.OnClientEvent:Connect(function(handle: InstanceHandle)
+	local chest = handle:Wait(10)
+
+	if chest ~= nil and chest:IsA("Part") then
+		chest.Color = Color3.fromRGB(255, 200, 60)
+	end
+end)
+```
+
+The call waits 10 seconds. Then it is left out, and the first one left out of each remote is a warning in that player's console. Calls after it don't wait for it.
+
+To run at once, with or without the Instance, take it as one that may be `nil`:
+
+```rivet
+client remote fn hurt(by: Model?) {
+    print("hurt by {by?.Name ?? "something far away"}")
+}
+```
+
+An Instance a server remote gives back is waited for too, by the same `await`. What a `synced var` holds may be `nil`, as `Model?`: a value everyone reads can't wait.
+
 ## Testing a remote
 
 In a test, a server remote is called with the player first, and goes through the same checks and `@limit` as a client's call; `built.last(ana)` is the last value the client remote sent Ana. See [testing](testing.md).

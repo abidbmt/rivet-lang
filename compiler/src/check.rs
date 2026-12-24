@@ -6574,6 +6574,15 @@ impl<'a> Checker<'a> {
                     Diagnostic::new(at, msg)
                         .help("give the case a value that is never `nil`, or give back a struct, whose fields may be"),
                 );
+            } else if !self.is_instance(ret)
+                && let Some(ty) = self.needs_instance(ret, &mut Vec::new())
+            {
+                let msg = format!(
+                    "this holds a {ty}, which the player may not have yet, and only one given back alone is waited for"
+                );
+                self.diags.push(Diagnostic::new(at, msg).help(format!(
+                    "give it back alone, `-> {ty}`, or send it with a client remote, which waits for it too"
+                )));
             }
         }
         let mut given = params;
@@ -6635,6 +6644,39 @@ impl<'a> Checker<'a> {
         match self.p.types.get(ret) {
             Ty::Tuple(ts) => ts.clone(),
             _ => vec![ret],
+        }
+    }
+
+    /// Whether a value of the type is an Instance.
+    fn is_instance(&self, ty: TypeId) -> bool {
+        matches!(
+            self.p.types.get(self.p.types.base(ty)),
+            Ty::Class(_) | Ty::Tag(_)
+        )
+    }
+
+    /// The type of the first Instance in a type that is not optional, which a
+    /// client may not have.
+    fn needs_instance(&mut self, ty: TypeId, seen: &mut Vec<TypeId>) -> Option<String> {
+        if self.is_instance(ty) {
+            return Some(self.name_of(ty));
+        }
+        match self.p.types.get(self.p.types.base(ty)).clone() {
+            Ty::Optional(t) if self.is_instance(t) => None,
+            Ty::Optional(t) | Ty::List(t) => self.needs_instance(t, seen),
+            Ty::Map(k, v) => self
+                .needs_instance(k, seen)
+                .or_else(|| self.needs_instance(v, seen)),
+            Ty::Tuple(ts) => ts.iter().find_map(|&t| self.needs_instance(t, seen)),
+            Ty::Struct(..) | Ty::OwnEnum(..) if self.holds_itself(ty, seen) => None,
+            Ty::Struct(..) | Ty::OwnEnum(..) => {
+                seen.push(ty);
+                let held = self.p.held(ty);
+                let found = held.iter().find_map(|&t| self.needs_instance(t, seen));
+                seen.pop();
+                found
+            }
+            _ => None,
         }
     }
 
@@ -8230,6 +8272,16 @@ impl<'a> Checker<'a> {
                     .help("an entity's handle means nothing on the other side: sync what it holds");
             }
             self.diags.push(d);
+            return;
+        }
+        if let Some(ty) = self.needs_instance(ty, &mut Vec::new()) {
+            let msg = format!(
+                "`{}` holds a {ty}, which a player may not have: it comes later, or is too far away to be streamed in",
+                name.text
+            );
+            self.diags.push(Diagnostic::new(name.span, msg).help(format!(
+                "hold a `{ty}?`, in a struct when it is a list's, which is `nil` for a player without it"
+            )));
             return;
         }
         if self.p.expr(value).ty == ERROR {
