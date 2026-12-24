@@ -134,7 +134,13 @@ impl Checker<'_> {
     }
 
     /// A local the checker makes, which no Rivet name reaches.
-    fn made_local(&mut self, name: &str, ty: TypeId, mutable: bool, span: Span) -> LocalId {
+    pub(super) fn made_local(
+        &mut self,
+        name: &str,
+        ty: TypeId,
+        mutable: bool,
+        span: Span,
+    ) -> LocalId {
         let id = self.p.locals.len() as LocalId;
         self.p.locals.push(Local {
             name: name.to_string(),
@@ -151,7 +157,7 @@ impl Checker<'_> {
         id
     }
 
-    fn read(&mut self, l: LocalId, span: Span) -> TExprId {
+    pub(super) fn read(&mut self, l: LocalId, span: Span) -> TExprId {
         let ty = self.p.locals[l as usize].ty;
         self.p.add(TExprKind::Local(l), ty, span)
     }
@@ -570,7 +576,7 @@ impl Checker<'_> {
 }
 
 /// A type's name as a Luau name: `[Row]` is `list_Row`.
-fn slug(name: &str) -> String {
+pub(super) fn slug(name: &str) -> String {
     let mut out = String::new();
     let mut gap = false;
     for c in name.chars() {

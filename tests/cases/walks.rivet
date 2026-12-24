@@ -1,0 +1,234 @@
+-- What `rivet.act` does to all that a thing holds, which the compiler writes by the type's fields: a
+-- copy, its clocks set, and what it was between two steps. Each says what the walk over `any` says,
+-- which looks at every value as the game runs.
+
+use rivet.act.{RivetClock, Since}
+use rivet.walks.{RivetBlends, RivetWalks, blended, copied, wound}
+
+enum Way { Left, Right, Up }
+
+enum Doing {
+    Idle
+    Running(number)
+    Holding(string, int?)
+    Climbing(from: Vector3, to: Vector3)
+}
+
+enum Plan {
+    None
+    Path(stops: [Vector3], since: Since)
+    Then(first: number, next: [Plan])
+}
+
+value struct Seat {
+    car: int
+    place: int
+}
+
+struct Spring {
+    at: Vector3 = Vector3.zero
+    speed: Vector3 = Vector3.zero
+}
+
+struct Hold {
+    carry: Spring = Spring()
+    raise: Spring = Spring()
+    still: number = 0.5
+    air: bool = false
+}
+
+struct Twig {
+    length: number = 1.5
+    twigs: [Twig] = []
+}
+
+struct Blow {
+    harm: number
+    since: Since = Since()
+}
+
+struct Man {
+    at: Vector3 = Vector3(1, 2, 3)
+    frame: CFrame = CFrame(1, 2, 3)
+    aim: Vector2 = Vector2(0.25, 0.5)
+    tint: Color3 = Color3(1, 0, 0)
+    yaw: number = 0
+    turn: number = 350.25
+    way: Way = .Left
+    doing: Doing = .Idle
+    plan: Plan = .None
+    lap: int = 0
+    lit: bool = false
+    name: string = "Ana"
+    seat: Seat? = nil
+    since: Since = Since()
+    maybe: Since? = nil
+    hold: Hold = Hold()
+    spare: Hold? = nil
+    blows: [Blow] = []
+    counts: [int] = [1, 2]
+    places: [Vector3] = []
+    maybes: [string: number] = [:]
+    springs: [int: Spring] = [:]
+    seen: Set[int] = Set([1])
+    pair: (number, string) = (0.5, "a")
+    kinds: ([int], number) = ([1], 0.25)
+    tree: Twig = Twig()
+    open: any = nil
+    act: fn(int) -> int = |n| n + 1
+}
+
+struct Rules[T] {
+    walks: RivetWalks[T]
+    blends: RivetBlends[T]
+}
+
+let man: Rules[Man] = Rules()
+
+-- A value as text, its clocks, tables and all, in the order of its keys. A case kept in its struct's own
+-- fields leaves `false` where it holds nothing.
+fn told(value: any) -> string {
+    if let fields = value as? [string: any] {
+        if value is CFrame or value is Color3 or value is Vector2 {
+            return "{value}"
+        }
+
+        let parts: [string] = []
+
+        for (key, item) in fields {
+            if item != false or string.find("{key}", "_%d$") == nil {
+                parts.push("{key}: {told(item)}")
+            }
+        }
+
+        parts.sort(|a, b| a < b)
+        return "({parts.join(", ")})"
+    }
+
+    "{value}"
+}
+
+fn busy(n: number) -> Man {
+    Man(
+        at: Vector3(n, 2, 3),
+        frame: CFrame(n, 0, 0),
+        yaw: n * 0.75,
+        turn: 350.25 + n * 5 - if n > 1 { 360 } else { 0 },
+        way: .Right,
+        doing: .Climbing(from: Vector3(n, 0, 0), to: Vector3(0, 0, n)),
+        plan: .Path(stops: [Vector3(n, 1, 1), Vector3(2, 2, 2)], since: Since()),
+        lap: math.floor(n),
+        lit: n > 1,
+        name: "Bo {n}",
+        seat: Seat(car: 1, place: 2),
+        maybe: Since(began: 4),
+        spare: Hold(still: n / 3),
+        blows: [Blow(harm: n), Blow(harm: 2.5, since: Since(began: 7))],
+        places: if n > 1 { [Vector3(n, 0, 0)] } else { [Vector3(n, 0, 0), Vector3(0, n, 0)] },
+        maybes: ["a": n * 0.5, "b": 0.25],
+        springs: [3: Spring(at: Vector3(n, n, n))],
+        pair: (n * 0.5, "a"),
+        kinds: ([1, 2], n * 0.5),
+        tree: Twig(twigs: [Twig(length: n * 0.25), Twig(twigs: [Twig()])]),
+        open: ["deep": [n * 0.5, 2]],
+    )
+}
+
+test("a copy holds the same, and shares nothing that a step may change") {
+    for one in [Man(), busy(0.5), busy(1.5)] {
+        man.walks.wind(one, RivetClock(tick: 9), 9)
+        let copy = man.walks.copy(one)
+        expect(told(copy) == told(copied(one)))
+        expect(copy.since.clock == nil)
+        copy.hold.carry.at = Vector3(9, 9, 9)
+        copy.blows.push(Blow(harm: 1))
+        copy.counts.push(3)
+        copy.maybes["c"] = 1
+        copy.seen.add(5)
+        copy.tree.twigs.push(Twig())
+
+        if copy.blows.len() > 1 {
+            copy.blows[1].since.began = 77
+        }
+
+        if let spring = copy.springs[3] {
+            spring.at = Vector3(9, 9, 9)
+        }
+
+        match copy.plan {
+            Path(stops, since) => {
+                stops.push(Vector3.zero)
+                since.began = 77
+            }
+            _ => {}
+        }
+
+        expect(told(man.walks.copy(one)) == told(copied(one)))
+        expect(string.find(told(one), "77") == nil)
+        expect(one.counts.len() == 2 and one.hold.carry.at == Vector3.zero)
+    }
+}
+
+test("every clock is set, and what was just made begins now") {
+    let one = busy(0.5)
+    let other: Man = copied(one)
+    let clock = RivetClock(tick: 12)
+    man.walks.wind(one, clock, 12)
+    wound(other, clock, 12)
+    expect(told(one) == told(other))
+    expect(one.since.began == 12 and one.maybe!.began == 4)
+    expect(one.blows[1].since.began == 12 and one.blows[2].since.clock == clock)
+
+    match one.plan {
+        Path(_, since) => expect(since.began == 12)
+        _ => expect(false)
+    }
+}
+
+test("between two steps each number and place is on its way") {
+    let kinds = [Man(), busy(0.5), busy(1.5), busy(20)]
+
+    for a in kinds {
+        for b in kinds {
+            for t in [0.0, 0.25, 0.5, 1] {
+                expect(told(man.blends.blend(a, b, t)) == told(blended(a, b, t)))
+            }
+        }
+    }
+}
+
+test("an angle goes the short way, and a place far off isn't drawn on its way") {
+    let half = man.blends.blend(busy(0.5), busy(1.5), 0.5)
+    expect(half.turn == 352.75 + 2.5)
+    let far = man.blends.blend(busy(0.5), busy(20), 0.5)
+    expect(far.at == Vector3(0.5, 2, 3))
+    expect(far.name == "Bo 0.5" and far.lap == 0)
+}
+
+test("a case goes to the same case alone") {
+    let from = Man(doing: .Running(1.5))
+    let to = Man(doing: .Running(2.5))
+
+    match man.blends.blend(from, to, 0.5).doing {
+        Running(speed) => expect(speed == 2)
+        _ => expect(false)
+    }
+
+    match man.blends.blend(from, busy(1), 0.5).doing {
+        Running(speed) => expect(speed == 1.5)
+        _ => expect(false)
+    }
+}
+
+test("a list and one value are walked too") {
+    let list: Rules[[Blow]] = Rules()
+    let blows = [Blow(harm: 1.5), Blow(harm: 2)]
+    let later = [Blow(harm: 2.5)]
+    list.walks.wind(blows, RivetClock(tick: 3), 3)
+    expect(blows[2].since.began == 3)
+    expect(told(list.walks.copy(blows)) == told(copied(blows)))
+    expect(told(list.blends.blend(blows, later, 0.5)) == told(blended(blows, later, 0.5)))
+    let one: Rules[number] = Rules()
+    expect(one.walks.copy(2.5) == 2.5)
+    expect(one.blends.blend(1.5, 2.5, 0.5) == 2)
+}
