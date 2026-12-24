@@ -19,6 +19,7 @@ MISTAKES = [
     ('motion', 'no ease of a person', '                self.ease.add(\n                    was.Position - self.place!.Position,', '                let ease = RivetEase()\n                ease.add(\n                    was.Position - self.place!.Position,'),
     ('motion', 'no spare time', 'let SPARE = 2', 'let SPARE = 0'),
     ('motion', 'far more behind than it needs', 'let SPARE = 2', 'let SPARE = 5'),
+    ('motion', 'a silence is lateness', 'self.time - last > SILENT', 'false'),
     ('motion', 'the clock jumps', 'let HURRY = 0.05', 'let HURRY = 5'),
     ('motion', 'the ease loses its speed', '                    speed_was - speed,', '                    Vector3.zero,'),
     ('motion', 'far is slid too', 'if self.off.Magnitude > math.max(FAR, going / 4 * self.slow) or not (sum < math.huge) {', 'if false {'),
