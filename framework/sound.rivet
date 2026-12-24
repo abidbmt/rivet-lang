@@ -1,6 +1,21 @@
 -- What a player hears: a sound from where it is, as late as sound comes, for two ears on a head, duller behind a
 -- wall and ringing in a room. When more sounds come at once than anyone can tell apart, those that matter play.
 -- How to use it: docs/guides/sounds.md.
+--
+--     use rivet.sound.{Recording, play}
+--
+--     asset struct Recorded {
+--         @id(9120811299)
+--         lid: Sound
+--     }
+--
+--     client let LID = Recording(file: Recorded.lid, loud: 0.8, carries: 40)
+--
+--     client {
+--         play(LID, Vector3(0, 5, 0))
+--     }
+--
+-- Change first: `loud`, `near` and `carries`, in metres, and `says`, which decides what plays when there is too much.
 
 let STUDS = 1 / 0.28        -- in a metre
 let GOES = 340.3            -- metres a second, in air

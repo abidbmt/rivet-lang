@@ -3,6 +3,16 @@
 -- for whoever can see it. A game with a plain gun needs only `rivet.rifle`. Nothing here decides anything. How to use
 -- it: docs/guides/soldier.md.
 --
+--     use rivet.hands.{flash}
+--
+--     -- Somebody else fires. `sees` says whether this player's eye can see from one place to another.
+--     client remote fn fired(muzzle: CFrame) {
+--         flash(muzzle, |_, _| true)
+--     }
+--
+-- Change first: None here: what a gun does is `rivet.rifle`'s. The hands' clips and sounds are the game's own, given
+-- to `take_up`.
+--
 -- The model is a folder made of the parts `Carbine` names, and the clips move its 48 joints.
 
 use rivet.effect.{Burst, Effect, Flare, Happening, Scar, show}

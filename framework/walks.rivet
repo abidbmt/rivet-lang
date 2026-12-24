@@ -1,7 +1,7 @@
 -- What `rivet.act` does to all that a thing holds: copies it, gives the clocks in it the one they run
 -- on, and finds what it was between two steps. Rivet writes these functions by the type's fields
 -- (compiler/src/check/walks.rs), so a field that a game adds is in all of them. The functions below say
--- what becomes of one value, and of one whose type nobody wrote, `any`. A game doesn't read this itself.
+-- what becomes of one value, and of one whose type nobody wrote, `any`. A game doesn't read it itself.
 
 use rivet.act.{RivetClock}
 

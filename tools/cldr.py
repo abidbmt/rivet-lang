@@ -397,6 +397,10 @@ def main():
     out = [
         "-- Roblox's 46 languages, and how each writes numbers, plurals, lists and ordinals, for rivet.text. Written by",
         f"-- tools/cldr.py from CLDR {TAG} (github.com/unicode-org/cldr-json): change that, not this.",
+        "--",
+        "--     use rivet.language.{language_of_locale}",
+        "--",
+        "--     print(language_of_locale(\"es-mx\"))      -- Spanish",
         "",
         "-- The languages Roblox translates a game into, one case each (creator-docs 922ac3d7,",
         "-- production/localization/language-codes.md).",

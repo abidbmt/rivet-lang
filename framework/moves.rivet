@@ -1,6 +1,30 @@
 -- What somebody fights with, and every move they have, each said once: how long it winds up, cuts and recovers, where
 -- the blade goes, and what it does. How to use it: docs/guides/swords.md.
 --
+--     use rivet.moves.{Kit, Move, Throw, Way}
+--
+--     let SLING = Kit(
+--         health: 60,
+--         row: [
+--             Move(
+--                 winds: 0.7,
+--                 cuts: 0.1,
+--                 recovers: 0.8,
+--                 from: Way(left: -30, up: 120),
+--                 to: Way(left: 0, up: 0),
+--                 harm: 14,
+--                 force: 30,
+--                 staggers: 0.3,
+--                 throws: Throw(fast: 50, far: 60),
+--             ),
+--         ],
+--     )
+--
+--     print("reaches {SLING.reach()} studs")
+--
+-- Change first: Of a `Move`: `winds`, the warning a player gets, then `recovers`, `harm` and `staggers`. A move
+-- without `throws` cuts by hand.
+--
 -- The blade a player sees and the blade that strikes are the same one, worked out from the move and its age. So a pose,
 -- a sound and the judge can't disagree. Lengths are studs, times seconds, and turns degrees.
 

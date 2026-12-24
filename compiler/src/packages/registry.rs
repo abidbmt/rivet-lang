@@ -92,7 +92,7 @@ fn whole(dir: &Path, address: &str) -> String {
 
 /// Where Rivet keeps what it fetched: `$RIVET_CACHE`, else the system's
 /// cache folder.
-fn cache() -> Result<PathBuf, String> {
+pub fn cache() -> Result<PathBuf, String> {
     if let Some(c) = std::env::var_os("RIVET_CACHE") {
         return Ok(PathBuf::from(c));
     }
