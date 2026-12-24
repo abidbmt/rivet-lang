@@ -81,7 +81,7 @@ fn legs(field: Field, man: Soldier) -> bool {
         Carried(_) | Riding(_) => body.velocity = Vector3.zero
     }
 
-    own.tired = how.tired(own.tired, near.doing == .Up and (body.climb != nil or body.runs(hands.legs, can)))
+    own.tired = how.tired(own.tired, near.doing is .Up and (body.climb != nil or body.runs(hands.legs, can)))
     false
 }
 
@@ -138,14 +138,11 @@ client remote fn far_shot(shot: Noise) {
 }
 
 arena.overheard.push(|of, noise| {
-    match noise {
-        Shot(_, _, from, _) => {
-            for viewer in arena.viewers {
-                if viewer.knows[of] == nil and not viewer.fresh and viewer.from_where.find(|at| (at - from).Magnitude < REACH) != nil {
-                    far_shot(viewer.player, noise)
-                }
+    if let Shot(_, _, from, _) = noise {
+        for viewer in arena.viewers {
+            if viewer.knows[of] == nil and not viewer.fresh and viewer.from_where.any(|at| (at - from).Magnitude < REACH) {
+                far_shot(viewer.player, noise)
             }
         }
-        _ => {}
     }
 })

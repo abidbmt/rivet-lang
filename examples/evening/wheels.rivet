@@ -226,7 +226,7 @@ client var drawn: CarMotion? = nil
 
 -- The truck on this screen in this frame, for whoever draws it: its middle on the ground, and how it goes.
 pub client fn truck_here() -> (CFrame, CarMotion)? {
-    let wheels = truck_screen.things().find(|_| true) ?? return nil
+    let wheels = truck_screen.things().first() ?? return nil
     let place = truck_screen.place(wheels) ?? return nil
     var motion = drawn ?? truck_screen.near(wheels)
 
