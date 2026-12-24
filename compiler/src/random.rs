@@ -31,8 +31,8 @@ const PLAY: &str = include_str!("standin/random.luau");
 pub struct Run {
     /// How long to play, in real seconds.
     pub seconds: f64,
-    /// One play again, by its number.
-    pub only: Option<u64>,
+    /// One play again, by its name.
+    pub only: Option<String>,
     /// The number of the first play.
     pub from: u64,
     /// The most players at once.
@@ -331,10 +331,8 @@ impl Writer<'_> {
                         Box::new(move |m| Some(format!("[{}]", self.value(t, m, depth + 1)?))),
                         Box::new(|_| Some("[]".into())),
                         Box::new(move |m| {
-                            let (a, b) = (
-                                self.value(t, m, depth + 2)?,
-                                self.value(t, m, depth + 2)?,
-                            );
+                            let (a, b) =
+                                (self.value(t, m, depth + 2)?, self.value(t, m, depth + 2)?);
                             Some(format!("[{a}, {b}]"))
                         }),
                     ],
@@ -358,10 +356,8 @@ impl Writer<'_> {
                 )
             }
             Ty::Tuple(ts) => {
-                let all: Option<Vec<String>> = ts
-                    .iter()
-                    .map(|&t| self.value(t, mode, depth + 1))
-                    .collect();
+                let all: Option<Vec<String>> =
+                    ts.iter().map(|&t| self.value(t, mode, depth + 1)).collect();
                 Some(format!("({})", all?.join(", ")))
             }
             Ty::Struct(s, args) => {
@@ -445,12 +441,7 @@ impl Writer<'_> {
 
     /// The types of what a struct or enum holds: its own, or for a generic
     /// one, those noted for the remotes that carry it.
-    fn held(
-        &self,
-        ty: TypeId,
-        plain: bool,
-        own: impl Fn() -> Vec<TypeId>,
-    ) -> Option<Vec<TypeId>> {
+    fn held(&self, ty: TypeId, plain: bool, own: impl Fn() -> Vec<TypeId>) -> Option<Vec<TypeId>> {
         if plain {
             Some(own())
         } else {
@@ -517,7 +508,9 @@ fn actions(p: &Program, file: &SourceFile, w: &Writer) -> (Vec<Action>, Vec<Stri
         }
         let part = file.part_at(f.span.start);
         // The framework's own remotes are pressed by its clients.
-        if file.parts[part].name.starts_with("rivet/") || file.parts[part].name.starts_with("rivet.") {
+        if file.parts[part].name.starts_with("rivet/")
+            || file.parts[part].name.starts_with("rivet.")
+        {
             continue;
         }
         let a = Action {
@@ -759,7 +752,12 @@ fn read(text: &str) -> Played {
             continue;
         };
         let parts: Vec<String> = rest.split('\t').map(unescape).collect();
-        let num = |i: usize| parts.get(i).and_then(|n| n.parse::<f64>().ok()).unwrap_or(0.0);
+        let num = |i: usize| {
+            parts
+                .get(i)
+                .and_then(|n| n.parse::<f64>().ok())
+                .unwrap_or(0.0)
+        };
         match parts[0].as_str() {
             "op" => p.ops.push(parts[1..].to_vec()),
             "fault" => {
@@ -768,7 +766,9 @@ fn read(text: &str) -> Played {
                     // The innermost line that is the game's own Rivet.
                     let mut lines = message.lines();
                     let what = lines.next().unwrap_or("");
-                    let at = lines.find(|l| !l.contains("Rivet's own Luau")).unwrap_or("");
+                    let at = lines
+                        .find(|l| !l.contains("Rivet's own Luau"))
+                        .unwrap_or("");
                     message = format!("{what}\n{at}");
                 }
                 p.faults
@@ -813,11 +813,12 @@ fn ticking(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + text.len() / 50);
     for line in text.split_inclusive('\n') {
         let body = line.trim();
-        let head = (body.starts_with("for ") || body.starts_with("while ")) && body.ends_with(" do")
+        let head = (body.starts_with("for ") || body.starts_with("while "))
+            && body.ends_with(" do")
             || body == "repeat";
         if head {
             out.push_str(line.trim_end_matches(['\n', '\r']));
-            out.push_str(" rivet_loops()\n");
+            out.push_str(" rivet_loops();\n");
         } else {
             out.push_str(line);
         }
@@ -866,7 +867,8 @@ impl Built {
         };
         write("random.luau", PLAY)?;
         if client.is_some() {
-            let text = std::fs::read_to_string(dir.join("client.luau")).map_err(|e| e.to_string())?;
+            let text =
+                std::fs::read_to_string(dir.join("client.luau")).map_err(|e| e.to_string())?;
             let text = text.replacen(
                 "return function(rivet_s) ",
                 "return function(rivet_s) local rivet_loops = rivet_s.rivet_loops ",
@@ -893,7 +895,7 @@ impl Built {
     /// on the players' sides: for one play at a time in this folder.
     fn play(
         &self,
-        seed: u64,
+        id: &str,
         run: &Run,
         limit: f64,
         script: Option<&str>,
@@ -913,7 +915,7 @@ impl Built {
         command
             .arg("./task.luau")
             .arg("-a")
-            .arg(seed.to_string())
+            .arg(id)
             .arg(GAME_SECONDS.to_string())
             .arg(limit.to_string())
             .arg(&name)
@@ -1013,13 +1015,12 @@ fn playing(task: &str) -> Result<String, String> {
             "local test = rivet_tests[1]",
             "local test = { \"random\", rivet_random.play({ play = rivet_play, tests = rivet_tests, list = rivet_list, used = rivet_used, remotes = rivet_remotes, by_player = { rivet_held, rivet_states, rivet_posed, rivet_pose_numbers } }) }",
         ),
-        (
-            "os.clock() - started < 240 do",
-            "true do",
-        ),
+        ("os.clock() - started < 240 do", "true do"),
     ] {
         if !out.contains(from) {
-            return Err(format!("random play no longer fits the test's task: {from:?}"));
+            return Err(format!(
+                "random play no longer fits the test's task: {from:?}"
+            ));
         }
         out = out.replacen(from, to, 1);
     }
@@ -1036,7 +1037,8 @@ fn script(ops: &[Op], ping: f64, loss: f64, sides: u64, repeats: Option<u32>) ->
     for op in ops {
         let mut parts = Vec::new();
         for (i, v) in op.iter().enumerate() {
-            let text = i == 0 || (matches!(op[0].as_str(), "act") && i == 2) || v.parse::<f64>().is_err();
+            let text =
+                i == 0 || (matches!(op[0].as_str(), "act") && i == 2) || v.parse::<f64>().is_err();
             if v == "nil" {
                 parts.push("nil".to_string());
             } else if text {
@@ -1109,7 +1111,7 @@ struct Fault {
     kind: String,
     message: String,
     /// The play it showed in first, the op and the frame.
-    seed: u64,
+    id: String,
     op: usize,
     after: Duration,
     plays: u64,
@@ -1138,7 +1140,10 @@ struct Total {
     faults: Vec<Fault>,
     gaps: BTreeSet<(String, String)>,
     warned: BTreeMap<String, u64>,
-    broke: Vec<(u64, String)>,
+    broke: Vec<(String, String)>,
+    /// Each play that ran a line none had before it, and how much was done in
+    /// it: where later plays go on from.
+    new: Vec<(String, usize)>,
     hits: HashMap<u32, u64>,
     side_hits: HashMap<u32, u64>,
     most: u64,
@@ -1178,9 +1183,9 @@ pub fn run(
                 more.entry(part).or_default().push_str(&text);
             }
         }
-        more.entry(file.parts.len() - 1).or_default().push_str(
-            "\ntest(\"rivet:here\") {\n    print(\"{Players.GetPlayers().len()}\")\n}\n",
-        );
+        more.entry(file.parts.len() - 1)
+            .or_default()
+            .push_str("\ntest(\"rivet:here\") {\n    print(\"{Players.GetPlayers().len()}\")\n}\n");
         let new = with_text(file, &more);
         let diags = match crate::plan_tests(&new, level, false) {
             Ok(Some(plan)) => break (new, plan),
@@ -1231,37 +1236,45 @@ pub fn run(
         .map_err(|d| crate::diag::render_all(&d, &played_file))?
         .client;
     let built = Built::new(module, client.as_ref(), luau, "")?;
-    let counting = Built::new(module, client.as_ref(), luau, "-lines")?;
+    // Luau writes how often each line ran into the folder it runs in, so each
+    // play that counts them at one time has its own.
+    let counting = (0..run.at_once.max(1))
+        .map(|n| Built::new(module, client.as_ref(), luau, &format!("-lines-{n}")))
+        .collect::<Result<Vec<Built>, String>>()?;
 
     let game_name = game.map_or(file.name.clone(), |g| g.display().to_string());
     let began = Instant::now();
     let mut total = Total::default();
-    if let Some(seed) = run.only {
-        let mut played = built.play(seed, run, 600.0, None, false).0;
+    if let Some(id) = &run.only {
+        let mut played = built.play(id, run, 600.0, None, false).0;
         growing(&built, run, &mut played, &Tried::default());
-        add(&mut total, seed, played, began.elapsed(), None);
+        add(&mut total, id, played, began.elapsed(), None);
     } else {
         let next = AtomicU64::new(run.from);
         let shared = Mutex::new(&mut total);
         let tried = Tried::default();
         std::thread::scope(|scope| {
-            for worker in 0..run.at_once.max(1) {
+            for counting in &counting {
                 let (next, shared, tried) = (&next, &shared, &tried);
-                let (built, counting) = (&built, &counting);
+                let built = &built;
                 scope.spawn(move || {
-                    let mut counted = false;
+                    let mut turn = 0;
                     let mut growth = Duration::ZERO;
                     while began.elapsed().as_secs_f64() < run.seconds {
                         let seed = next.fetch_add(1, Ordering::Relaxed);
-                        let limit = (run.seconds / 6.0).clamp(4.0, 20.0);
-                        // One of them counts the lines that run in every other
-                        // play, which is slower.
-                        counted = worker == 0 && !counted;
-                        let (mut played, lines) = if counted {
-                            counting.play(seed, run, limit, None, true)
-                        } else {
-                            built.play(seed, run, limit, None, false)
+                        let id = {
+                            let total = shared.lock().unwrap();
+                            further(&total.new, seed)
                         };
+                        let limit = (run.seconds / 6.0).clamp(4.0, 20.0);
+                        // Every third play counts the lines that run, which
+                        // is slower.
+                        let (mut played, lines) = if turn % 3 == 0 {
+                            counting.play(&id, run, limit, None, true)
+                        } else {
+                            built.play(&id, run, limit, None, false)
+                        };
+                        turn += 1;
                         // At most a third of the time goes to what grows.
                         if growth * 3 <= began.elapsed() {
                             let from = Instant::now();
@@ -1269,13 +1282,18 @@ pub fn run(
                             growth += from.elapsed();
                         }
                         let mut total = shared.lock().unwrap();
-                        add(&mut total, seed, played, began.elapsed(), lines);
+                        add(&mut total, &id, played, began.elapsed(), lines);
                     }
                 });
             }
         });
     }
     let took = began.elapsed();
+    if total.frames == 0
+        && let Some((_, why)) = total.broke.first()
+    {
+        return Err(format!("the game can't play itself: {}", short_of(why)));
+    }
 
     // Each fault cut down, several at once.
     let faults = std::mem::take(&mut total.faults);
@@ -1341,14 +1359,14 @@ pub fn run(
         ));
         out.push_str(&format!(
             "  play it again: rivet test --random --play {} {game_name}\n",
-            f.seed
+            f.id
         ));
         if !short.again {
             out.push_str("  it didn't show again when played again: something in it differs from run to run, such as the order of a map keyed by players\n");
             continue;
         }
         let (text, runs) = crate::roblox::with(played_file.api().as_deref(), || {
-            as_test(&w, &all, short, f.seed)
+            as_test(&w, &all, short, &f.id)
         });
         let checked = runs && fails_too(file, game, level, luau, &all, short, &text);
         let how = if short.ping > 0.0 || short.loss > 0.0 {
@@ -1388,7 +1406,15 @@ pub fn run(
         }
     }
     total.warned = warned;
-    out.push_str(&totals(&total, &all, &on, &left, file, module, client.as_ref()));
+    out.push_str(&totals(
+        &total,
+        &all,
+        &on,
+        &left,
+        file,
+        module,
+        client.as_ref(),
+    ));
     Ok((out, faults.is_empty() && total.broke.is_empty()))
 }
 
@@ -1444,13 +1470,19 @@ fn growing(built: &Built, run: &Run, played: &mut Played, tried: &Tried) {
         }
         ops.push(op.clone());
     }
-    let text = script(&ops, played.ping, played.loss, played.sides, Some(rounds(&what)));
+    let text = script(
+        &ops,
+        played.ping,
+        played.loss,
+        played.sides,
+        Some(rounds(&what)),
+    );
     let plain = Run {
         ping: None,
         loss: None,
         ..run.clone()
     };
-    let again = built.play(1, &plain, 60.0, Some(&text), false).0;
+    let again = built.play("1", &plain, 20.0, Some(&text), false).0;
     let grew: Vec<_> = again
         .faults
         .into_iter()
@@ -1461,14 +1493,33 @@ fn growing(built: &Built, run: &Run, played: &mut Played, tried: &Tried) {
     played.faults.extend(grew);
 }
 
+/// The name of the next play: every other one goes on from the middle of a play
+/// that reached something new. `12.340.57` is play 12 until 340 things were
+/// done, then play 57's choices, so a name says a whole play.
+fn further(new: &[(String, usize)], seed: u64) -> String {
+    if new.is_empty() || seed % 2 == 0 {
+        return seed.to_string();
+    }
+    // The newest more often than not: what is hard to reach is reached late.
+    let mix = |by: u64| ((seed + 1).wrapping_mul(by) >> 24) as usize;
+    let at = (mix(0x9E37_79B9_7F4A_7C15) % new.len()).max(mix(0xC2B2_AE3D_27D4_EB4F) % new.len());
+    let (id, done) = &new[at];
+    let parts: Vec<&str> = id.split('.').collect();
+    let least = if parts.len() > 1 {
+        parts[parts.len() - 2].parse().unwrap_or(0) + 1
+    } else {
+        1
+    };
+    if parts.len() > 9 || *done <= least + 2 {
+        return seed.to_string();
+    }
+    let from = (done / 3).max(least);
+    let cut = from + mix(0x1656_67B1_9E37_79F9) % (done - from).max(1);
+    format!("{id}.{cut}.{seed}")
+}
+
 /// Puts one play into the total.
-fn add(
-    total: &mut Total,
-    seed: u64,
-    played: Played,
-    after: Duration,
-    lines: Option<Lines>,
-) {
+fn add(total: &mut Total, id: &str, played: Played, after: Duration, lines: Option<Lines>) {
     total.plays += 1;
     total.frames += played.frames;
     total.most = total.most.max(played.players);
@@ -1489,6 +1540,14 @@ fn add(
         *total.warned.entry(k.clone()).or_default() += n;
     }
     if let Some((server, sides)) = lines {
+        let more = |now: &HashMap<u32, u64>, before: &HashMap<u32, u64>| {
+            now.iter()
+                .any(|(l, n)| *n > 0 && !before.get(l).is_some_and(|n| *n > 0))
+        };
+        if played.broke.is_none() && (more(&server, &total.hits) || more(&sides, &total.side_hits))
+        {
+            total.new.push((id.to_string(), played.ops.len()));
+        }
         for (l, n) in server {
             *total.hits.entry(l).or_default() += n;
         }
@@ -1497,7 +1556,7 @@ fn add(
         }
     }
     if let Some(why) = &played.broke {
-        total.broke.push((seed, why.clone()));
+        total.broke.push((id.to_string(), why.clone()));
     }
     let mut seen = BTreeSet::new();
     for (kind, op, _, message) in &played.faults {
@@ -1510,7 +1569,7 @@ fn add(
             // The shorter way there is cut down.
             if *op < f.op {
                 f.op = *op;
-                f.seed = seed;
+                f.id = id.to_string();
                 f.first = played.clone();
                 f.message = message.clone();
             }
@@ -1525,7 +1584,7 @@ fn add(
                 key,
                 kind: kind.clone(),
                 message: message.clone(),
-                seed,
+                id: id.to_string(),
                 op: *op,
                 after,
                 plays: 1,
@@ -1557,7 +1616,7 @@ fn cut(built: &Built, run: &Run, f: &Fault) -> Short {
             loss: None,
             ..run.clone()
         };
-        let played = built.play(1, &plain, 60.0, Some(&text), false).0;
+        let played = built.play("1", &plain, 60.0, Some(&text), false).0;
         played
             .faults
             .iter()
@@ -1673,8 +1732,15 @@ fn cut(built: &Built, run: &Run, f: &Fault) -> Short {
         }
         if ops[i][0] == "joining" || ops[i][0] == "leaving" {
             let mut less = ops.clone();
-            less[i][0] = if ops[i][0] == "joining" { "join" } else { "leave" }.into();
-            if !late() && let Some(m) = shows(&less, ping, loss) {
+            less[i][0] = if ops[i][0] == "joining" {
+                "join"
+            } else {
+                "leave"
+            }
+            .into();
+            if !late()
+                && let Some(m) = shows(&less, ping, loss)
+            {
                 (ops, message) = (less, m);
             }
         }
@@ -1699,7 +1765,7 @@ fn who(op: &Op) -> Option<&String> {
 }
 
 /// A short play as a `test`, and whether a test can do all of it.
-fn as_test(w: &Writer, all: &[Action], short: &Short, seed: u64) -> (String, bool) {
+fn as_test(w: &Writer, all: &[Action], short: &Short, id: &str) -> (String, bool) {
     let mut lines: Vec<String> = Vec::new();
     let mut runs = short.repeats.is_none();
     // Each player here, by the name a line calls them.
@@ -1777,10 +1843,7 @@ fn as_test(w: &Writer, all: &[Action], short: &Short, seed: u64) -> (String, boo
                 op[3],
                 op[4]
             )),
-            "die" => lines.push(format!(
-                "{}.Character!.Humanoid.Health = 0",
-                known.unwrap()
-            )),
+            "die" => lines.push(format!("{}.Character!.Humanoid.Health = 0", known.unwrap())),
             // Off the edge of the world.
             "fall" => {
                 let v = known.unwrap();
@@ -1805,7 +1868,10 @@ fn as_test(w: &Writer, all: &[Action], short: &Short, seed: u64) -> (String, boo
             }
             "click" => {
                 runs = false;
-                lines.push(format!("-- {name} presses the button {} on their screen", op[2]));
+                lines.push(format!(
+                    "-- {name} presses the button {} on their screen",
+                    op[2]
+                ));
             }
             "use" => {
                 runs = false;
@@ -1822,10 +1888,12 @@ fn as_test(w: &Writer, all: &[Action], short: &Short, seed: u64) -> (String, boo
         }
     }
     if let Some(n) = short.repeats {
-        lines.push(format!("-- and all of it {n} times, everybody leaving after each"));
+        lines.push(format!(
+            "-- and all of it {n} times, everybody leaving after each"
+        ));
     }
     let body = lines.join("\n");
-    let text = format!("test(\"random play {seed}\") {{\n{body}\n}}\n");
+    let text = format!("test(\"random play {id}\") {{\n{body}\n}}\n");
     let text = format!("{text}{}", helpers(&text, ""));
     let text = crate::syntax::format::format(&text).unwrap_or(text);
     (text, runs)
@@ -1952,11 +2020,14 @@ fn totals(
         warned.sort_by_key(|(_, n)| std::cmp::Reverse(**n));
         out.push_str("the game's own warnings:\n");
         for (text, n) in warned.iter().take(8) {
-            out.push_str(&format!("  {n} time{}: {text}\n", if **n == 1 { "" } else { "s" }));
+            out.push_str(&format!(
+                "  {n} time{}: {text}\n",
+                if **n == 1 { "" } else { "s" }
+            ));
         }
     }
-    for (seed, why) in total.broke.iter().take(3) {
-        out.push_str(&format!("play {seed} broke off: {}\n", short_of(why)));
+    for (id, why) in total.broke.iter().take(3) {
+        out.push_str(&format!("play {id} broke off: {}\n", short_of(why)));
     }
     if total.broke.len() > 3 {
         out.push_str(&format!("and {} more broke off\n", total.broke.len() - 3));
@@ -2032,7 +2103,10 @@ fn lines_ran(
     for (name, line) in &missed {
         match runs.last_mut() {
             Some((n, _, last, count))
-                if n == name && !ran.range((name.clone(), *last)..(name.clone(), *line)).any(|_| true) =>
+                if n == name
+                    && !ran
+                        .range((name.clone(), *last)..(name.clone(), *line))
+                        .any(|_| true) =>
             {
                 *last = *line;
                 *count += 1;
@@ -2059,7 +2133,8 @@ fn test_lines(file: &SourceFile) -> BTreeSet<(String, u32)> {
             .map_or(file.text.len(), |p| p.start as usize);
         let mut inside = false;
         for (n, line) in file.text[part.start as usize..end].lines().enumerate() {
-            if line.starts_with("test(") || line.starts_with("bench(") || line.starts_with("story(") {
+            if line.starts_with("test(") || line.starts_with("bench(") || line.starts_with("story(")
+            {
                 inside = true;
             }
             if inside {

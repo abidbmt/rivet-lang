@@ -1178,7 +1178,11 @@ fn random(args: &[&str], level: Level) -> ExitCode {
                 }
                 Ok(())
             }
-            "--play" => number("a play's number").map(|n| run.only = Some(n as u64)),
+            "--play" => args
+                .next()
+                .filter(|n| n.split('.').all(|n| n.parse::<u64>().is_ok()))
+                .map(|n| run.only = Some(n.to_string()))
+                .ok_or("--play takes a play's number".to_string()),
             "--from" => number("the first play's number").map(|n| run.from = n as u64),
             "--players" => number("how many players at most").map(|n| run.players = n as u32),
             "--ping" => number("milliseconds there and back").map(|n| run.ping = Some(n)),
@@ -1208,7 +1212,11 @@ fn random(args: &[&str], level: Level) -> ExitCode {
     match file.and_then(|f| rivet::random::run(&f, game, level, &luau_binary(), &run)) {
         Ok((report, clean)) => {
             print!("{report}");
-            if clean { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+            if clean {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
         }
         Err(e) => {
             eprintln!("{}", e.trim_end());

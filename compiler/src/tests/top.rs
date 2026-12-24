@@ -247,10 +247,15 @@ fn breaks(body: &[&str]) -> bool {
         if inner.last() == Some(&depth) && (text.starts_with("end") || text.starts_with("until ")) {
             inner.pop();
         }
-        let head = (text.starts_with("for ") || text.starts_with("while ")) && text.ends_with(" do");
+        let head =
+            (text.starts_with("for ") || text.starts_with("while ")) && text.ends_with(" do");
         if head || text == "repeat" {
             inner.push(depth);
-        } else if inner.is_empty() && text.split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| w == "break") {
+        } else if inner.is_empty()
+            && text
+                .split(|c: char| !c.is_alphanumeric() && c != '_')
+                .any(|w| w == "break")
+        {
             return true;
         }
     }
@@ -263,7 +268,8 @@ mod tests {
 
     #[test]
     fn a_loop_that_never_ends_is_apart() {
-        let apart = "while true do\n\tfor _ in 1, 2 do\n\t\tbreak\n\tend\n\ttask.wait(1)\nend\nreturn 1\n";
+        let apart =
+            "while true do\n\tfor _ in 1, 2 do\n\t\tbreak\n\tend\n\ttask.wait(1)\nend\nreturn 1\n";
         assert_eq!(
             loops_apart(apart),
             "task.spawn(function() while true do\n\tfor _ in 1, 2 do\n\t\tbreak\n\tend\n\ttask.wait(1)\nend end)\nreturn 1\n"

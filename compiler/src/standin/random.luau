@@ -18,7 +18,9 @@ return function(S, args, load_script)
 	I.own_sources[debug.info(1, "s")] = true
 	local real_clock = os.clock
 
-	local seed = tonumber(args[1]) or 1
+	-- `12`, or `12.340.57`: play 12 until 340 things were done, then 57's
+	-- choices from there.
+	local names = string.split(args[1] or "1", ".")
 	local seconds = tonumber(args[2]) or 60
 	local real_limit = tonumber(args[3]) or 10
 	local script = if args[4] and args[4] ~= "" then load_script(args[4]) else nil
@@ -31,15 +33,19 @@ return function(S, args, load_script)
 
 	-- Two of Lehmer's generators, one over the other, so plays whose numbers
 	-- are neighbours have nothing in common.
-	local a, b = seed % 2147483562 + 1, (seed * 40692 + 77) % 2147483398 + 1
+	local a, b = 1, 1
 	local function unit(): number
 		a = a * 40014 % 2147483563
 		b = b * 40692 % 2147483399
 		return ((a - b) % 2147483562) / 2147483562
 	end
-	for _ = 1, 8 do
-		unit()
+	local function choices_of(seed: number)
+		a, b = seed % 2147483562 + 1, (seed * 40692 + 77) % 2147483398 + 1
+		for _ = 1, 8 do
+			unit()
+		end
 	end
+	choices_of(tonumber(names[1]) or 1)
 	local function int(n: number): number
 		return math.min(math.floor(unit() * n) + 1, n)
 	end
@@ -291,10 +297,24 @@ return function(S, args, load_script)
 		reading += 1
 		local v = draws[reading]
 		if v == nil then
-			-- The first ones are the sensible ones.
-			v = from
+			-- The first ones are the sensible ones, and of a distance, nothing.
+			local plain, few = from, math.min(to - from + 1, 4)
+			if from < 0 and to > 0 then
+				plain, few = 0, math.min(to + 1, 3)
+			end
+			v = plain
 			if making.new then
-				v += int(if chance(0.5) then math.min(to - from + 1, 4) else to - from + 1) - 1
+				-- Every other call is what a player's own client would send.
+				if making.sane == nil then
+					making.sane = chance(0.5)
+				end
+				if making.sane then
+					v = if chance(0.6) then plain else plain + int(few) - 1
+				elseif chance(0.7) then
+					v = from + int(to - from + 1) - 1
+				else
+					v = plain + int(few) - 1
+				end
 			end
 			draws[reading] = v
 		end
@@ -607,12 +627,12 @@ return function(S, args, load_script)
 		-- Each play leaves some actions out and likes others, so that what
 		-- some hide the rest can show.
 		local total = 0
-		for _, w in actions do
+		for _, w in ipairs(actions) do
 			w.weight = if #actions > 2 and chance(0.3) then 0 else 1 + unit() * unit() * 9
 			total += w.weight
 		end
 		if total == 0 then
-			for _, w in actions do
+			for _, w in ipairs(actions) do
 				w.weight = 1
 				total += 1
 			end
@@ -621,7 +641,7 @@ return function(S, args, load_script)
 	end
 	local function an_action()
 		local at = unit() * actions.total
-		for _, w in actions do
+		for _, w in ipairs(actions) do
 			at -= w.weight
 			if at <= 0 and w.weight > 0 then
 				return w.k
@@ -757,9 +777,24 @@ return function(S, args, load_script)
 		end
 	end
 
-	local function visit(until_frame: number, target: number, started: number)
-		local quiet = 0
-		while I.frame() < until_frame and real_clock() - started < real_limit and faults < 40 and not over do
+	-- How each player is this time: quick or slow, roaming, a cheat.
+	local function manners(): number
+		pace, roam, bold, screens = unit(), 0.05 + unit() * 0.5, if chance(0.3) then 0.15 else 0, unit() * 0.6
+		weigh()
+		return math.floor(seconds * pick({ 0.15, 0.3, 0.6, 1 }) / FRAME)
+	end
+	local function visit(target: number, started: number)
+		local next_name = 2
+		local until_frame = I.frame() + manners()
+		while real_clock() - started < real_limit and faults < 40 and not over do
+			local on = tonumber(names[next_name])
+			if on ~= nil and #ops >= on then
+				choices_of(tonumber(names[next_name + 1]) or 1)
+				next_name += 2
+				until_frame = I.frame() + manners()
+			elseif I.frame() >= until_frame then
+				break
+			end
 			local t = real_clock()
 			local op = an_op(target)
 			own += real_clock() - t
@@ -1022,6 +1057,9 @@ return function(S, args, load_script)
 					local one = script
 					local left = {}
 					for round = 1, script.repeats do
+						if real_clock() - started > real_limit then
+							break
+						end
 						keeping = round == 1
 						for _, op in ipairs(one) do
 							perform(table.clone(op))
@@ -1036,9 +1074,7 @@ return function(S, args, load_script)
 					judge_growth(left)
 				end
 			else
-				pace, roam, bold, screens = unit(), 0.05 + unit() * 0.5, if chance(0.3) then 0.15 else 0, unit() * 0.6
-				weigh()
-				visit(math.floor(seconds * pick({ 0.15, 0.3, 0.6, 1 }) / FRAME), crowd, started)
+				visit(crowd, started)
 			end
 			-- A second of calm, so what was under way ends.
 			S.task.wait(1.5)

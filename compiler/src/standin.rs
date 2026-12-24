@@ -721,8 +721,19 @@ fn take_notes(text: &str) -> (String, Vec<String>, bool) {
 
 /// What a Roblox `Vector3` has (`server.luau`, `VECTOR`).
 const VECTOR: &[&str] = &[
-    "Magnitude", "Unit", "Abs", "Ceil", "Floor", "Sign", "Cross", "Angle", "Dot", "FuzzyEq",
-    "Lerp", "Max", "Min",
+    "Magnitude",
+    "Unit",
+    "Abs",
+    "Ceil",
+    "Floor",
+    "Sign",
+    "Cross",
+    "Angle",
+    "Dot",
+    "FuzzyEq",
+    "Lerp",
+    "Max",
+    "Min",
 ];
 
 /// How a test went, from what its task printed.
@@ -752,17 +763,17 @@ fn outcome(name: &str, text: &str) -> Outcome {
         let rest = &text[at + "attempt to index vector with '".len()..];
         let method = rest.split('\'').next().unwrap_or("");
         if VECTOR.contains(&method) {
-        return Outcome {
-            name: name.to_string(),
-            passed: true,
-            detail: format!(
-                "runs on Roblox, with --roblox: the stand-in server has no `Vector3.{method}`"
-            ),
-            on_roblox: true,
-            skipped: true,
-            unchecked: false,
-            part: false,
-        };
+            return Outcome {
+                name: name.to_string(),
+                passed: true,
+                detail: format!(
+                    "runs on Roblox, with --roblox: the stand-in server has no `Vector3.{method}`"
+                ),
+                on_roblox: true,
+                skipped: true,
+                unchecked: false,
+                part: false,
+            };
         }
     }
     let (printed, result) = match text.rsplit_once("--rivet--\n") {

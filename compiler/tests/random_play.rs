@@ -41,7 +41,11 @@ const GAME: &str = "tests/random-play/faults.rivet";
 /// What a play printed, less how long it took on this machine.
 fn found(said: &str) -> String {
     said.lines()
-        .filter(|l| !l.contains(" played itself ") && !l.contains("found after") && !l.contains("on this machine"))
+        .filter(|l| {
+            !l.contains(" played itself ")
+                && !l.contains("found after")
+                && !l.contains("on this machine")
+        })
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -68,12 +72,18 @@ fn a_game_whose_top_loop_never_ends_starts_its_tests() {
     let (passed, said) = rivet(&["test", "tests/random-play/top-loop.rivet"]);
     assert!(passed && said.contains("ok    rounds go on"), "{said}");
     let (passed, said) = rivet(&["test", "tests/random-play/top-wait.rivet"]);
-    assert!(!passed && said.contains("top-wait.rivet:4: the game's top lines still run"), "{said}");
+    assert!(
+        !passed && said.contains("top-wait.rivet:4: the game's top lines still run"),
+        "{said}"
+    );
 }
 
 #[test]
 fn a_test_whose_side_stopped_is_not_ok() {
     let (passed, said) = rivet(&["test", "tests/random-play/stopped-side.rivet"]);
     assert!(passed && said.contains("part  a player comes"), "{said}");
-    assert!(said.contains("1 test: 0 passed, 0 failed, 1 in part"), "{said}");
+    assert!(
+        said.contains("1 test: 0 passed, 0 failed, 1 in part"),
+        "{said}"
+    );
 }
