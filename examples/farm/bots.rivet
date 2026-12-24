@@ -1,4 +1,5 @@
 use rivet.act.{RATE}
+use rivet.sky.{contrast}
 use rivet.spring.{Spring, settled}
 use rivet.walk.{ahead_of, right_of}
 use arena.{arena}
@@ -202,15 +203,16 @@ fn look_round(bot: Bot, tick: int) {
         let known = bot.known[other.id]
         let faces = Vector3(off.X, 0, off.Z).Unit.Dot(ahead)
 
-        -- Eyes see far ahead, less to the sides, and what is right beside is heard.
-        let mark = if faces > 0.35 or far < 4 { mark_on(from, other) } else { nil }
+        -- Eyes see far ahead, less to the sides, less in fog, and what is right beside is heard.
+        let clear = contrast(from, from + off)
+        let mark = if clear > 0 and (faces > 0.35 or far < 4) { mark_on(from, other) } else { nil }
 
         if let mark = mark {
             let made = known ?? Known(id: other.id, first: tick)
             let moving = other.near.body.velocity.Magnitude / METRE > 1
             let slow = math.lerp(fighting.notice_near, fighting.notice_far, math.clamp((far - 10) / 70, 0, 1) ^ 2)
             let open = (if moving { 1.6 } else { 1 }) * math.lerp(1, 0.6, other.near.body.crouch) * if faces > 0.8 { 1 } else { 0.5 }
-            made.sure = math.min(made.sure + dt / slow * open, 1)
+            made.sure = math.min(made.sure + dt / slow * open * clear, 1)
 
             if made.sure < 1 {
                 bot.glimpse = mark
