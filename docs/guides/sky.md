@@ -73,7 +73,7 @@ fn notices(guard: Vector3, thief: Vector3) -> number {
 }
 ```
 
-The picture fades by the same rule. Where `shows` says no, a fiftieth of a thing's contrast is left on the screen, so nobody can tell it from the fog. That holds at the lowest graphics level too: turning the graphics down doesn't show anyone more.
+The picture fades by the same rule. Where `shows` says no, a thing has the colour of the fog on the screen, so nobody can tell it from the air behind it. That holds at the lowest graphics level too: turning the graphics down doesn't show anyone more.
 
 It holds by night as well. Under stars one makes out a person at some 70 metres, under a full moon at 250, and the dark takes what is farther.
 
@@ -133,7 +133,7 @@ It sinks under its parachute for 40 seconds and goes with the wind. For whoever 
 
 ## 6. What it looks like
 
-The light the place was made with is how it looks at noon under a clear sky. From there `show_sky` works out the sun, the shadows, the air, the clouds, the wind in the grass, the rain and the wet ground. It takes the place's `Sky`, `Atmosphere` and `Clouds` over.
+The light the place was made with is how it looks at noon under a clear sky. From there `show_sky` works out the sun, the shadows, the air, the clouds, the wind in the grass, the rain and the wet ground. The place's `Sky` and `Atmosphere` go: a painted sky has one hour, and an atmosphere turns black at night. Fog takes their place, in the colour of the hour.
 
 - **Rain stops at a roof.** It falls as far as the first thing below it, so none falls indoors. `ignores` names what it falls through.
 - **Ground gets wet** and darker when it lies under the open sky. `soaks` names where to look: the map, not the players.

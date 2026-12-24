@@ -8,7 +8,9 @@ client {
     Lighting.Ambient = Color3(0.4, 0.4, 0.4)
     Lighting.OutdoorAmbient = Color3(0.5, 0.5, 0.5)
     Lighting.Brightness = 3
-    Lighting.ExposureCompensation = 0
+    Lighting.ColorShift_Top = Color3(0, 0, 0)
+    Lighting.EnvironmentDiffuseScale = 0
+    Lighting.EnvironmentSpecularScale = 0
     workspace.CurrentCamera!.CFrame = CFrame(0, 6, 0)
     show_sky(soaks: [workspace])
 }
@@ -92,7 +94,7 @@ test("it gets dark without a jump, and light again") {
         before = air
     }
 
-    expect(day.air(start + 12.5 * 3600).sees() > 15000)
+    expect(day.air(start + 12.5 * 3600).sees() > 10000)
     expect(day.air(start + 23 * 3600).sees() < 250)
 }
 
@@ -136,7 +138,8 @@ test("fog, the dark and a flare say how far one sees") {
     let metre = 1 / 0.28
     expect(shows(eye, Vector3(60 * metre, 0, 0)))
     expect(not shows(eye, Vector3(100 * metre, 0, 0)))
-    expect(same(contrast(eye, eye + Vector3(sees_from(eye), 0, 0)), 0.02, 0.0001))
+    expect(same(contrast(eye, eye + Vector3(sees_from(eye) / 2, 0, 0)), 0.5, 0.001))
+    expect(contrast(eye, eye + Vector3(sees_from(eye) * 2, 0, 0)) == 0)
 
     sky.go(hour: 0)
     sky.turn(CLEAR, over: 0)
@@ -162,7 +165,7 @@ test("rain covers a step") {
 
 struct Drawn {
     clock: number
-    thick: number
+    fades: number           -- studs to where all is fog
     pours: int
     over_roof: int
     through: int
@@ -209,8 +212,7 @@ client remote fn say_drawn() {
         }
     }
 
-    let air = Lighting.FindFirstChildOfClass("Atmosphere") as? Atmosphere
-    drew(Drawn(clock: Lighting.ClockTime, thick: air?.Density ?? 0, pours: pours, over_roof: over_roof, through: through, floor: tint("Floor"), under: tint("Under")))
+    drew(Drawn(clock: Lighting.ClockTime, fades: Lighting.FogEnd, pours: pours, over_roof: over_roof, through: through, floor: tint("Floor"), under: tint("Under")))
 }
 
 test("the picture fades where the rules say, no rain falls through a roof, and what lies under it stays dry") {
@@ -230,8 +232,7 @@ test("the picture fades where the rules say, no rain falls through a roof, and w
         say_drawn(ana)
         await task.wait(0.5)
         let drawn = drawings[1]
-        let left = math.exp(-0.0866 * drawn.thick ^ 4 * sees_from(Vector3(0, 6, 0)))
-        expect(same(left, 0.02, 0.001))
+        expect(same(drawn.fades, sees_from(Vector3(0, 6, 0)), 1))
         expect(same(drawn.clock, 15, 0.01))
         expect((drawn.pours > 40) == (weather == STORM))
         expect(drawn.through == 0)

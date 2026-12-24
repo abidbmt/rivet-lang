@@ -7,9 +7,6 @@
 
 let METRE = 1 / 0.28        -- studs
 
-let BARE = 0.02             -- of a thing's contrast is left where one sees no further: what weather stations go by
-let FADES = -math.log(BARE)
-
 let DAY = 1e6               -- metres: by day the light sets no bound
 let TILT = 23.5             -- degrees of latitude at which Roblox's sun stands straight overhead at noon
 
@@ -32,7 +29,7 @@ let KEPT = 0.1              -- seconds that what the rules ask is worked out for
 -- light, 8 much and 25 a cloudburst, and `wind` metres a second and which way it blows.
 pub struct Weather {
     cloud: number = 0.2     -- 0 to 1
-    sees: number = 20000
+    sees: number = 12000
     rain: number = 0
     wind: Vector3 = Vector3(2, 0, 1)
 }
@@ -300,10 +297,10 @@ pub server fn shows(eye: Vector3, at: Vector3) -> bool {
     (at - eye).Magnitude <= sees_from(eye)
 }
 
--- How much of a thing's contrast is left, from 1 beside the eye to 0.02 where one sees no farther: how surely a
--- program makes it out.
+-- How much of a thing's contrast is left, as on the screen: from 1 beside the eye to 0 where one sees no farther. It
+-- says how surely a program makes it out.
 pub server fn contrast(eye: Vector3, at: Vector3) -> number {
-    math.exp(-FADES * (at - eye).Magnitude / sees_from(eye))
+    math.max(1 - (at - eye).Magnitude / sees_from(eye), 0)
 }
 
 -- How far a sound carries now that carries so far in still, dry air.
