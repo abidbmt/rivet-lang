@@ -133,6 +133,13 @@ fn make(gait: Gait) {
     near.body.crouch = gait.crouch
     near.arms.low = gait.low
     near.arms.grip = .Ready
+
+    -- Coming into it, the legs may turn as fast as it takes.
+    if gait.made < POSES {
+        gait.figure.feet.left.thigh = Vector3.zero
+        gait.figure.feet.right.thigh = Vector3.zero
+    }
+
     let pose = draw_body(gait.figure, Stance(feet: near.body.at, near: near), flat, dt)
 
     if gait.made >= POSES * 2 {
