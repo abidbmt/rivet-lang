@@ -1039,3 +1039,35 @@ test("a car that was given on is drawn where it is, also when its new driver tur
     print("half the frames within {string.format("%.2f", off[off.len() // 2])} studs, the furthest {string.format("%.2f", off[off.len()])}")
     expect(off[off.len()] < 2)
 }
+
+test("who is out of reach for a quarter of a second isn't seen standing there") {
+    let ana = await join("Ana")
+
+    let make = || {
+        let made = rules(|_, _| {})
+        made.reach = 60
+        made.place = |one| CFrame(one.near.x, 0, 0)
+        made.kind = |_| .Person
+        made
+    }
+
+    let r = rig(ana, make, jitter: 1)
+    let _ = r.server.add(ana)
+    let one = r.server.add()
+    one.near.x = 50
+    r.run(300)
+
+    -- The messages came so unevenly that she sees all half a second later, and now they come at once.
+    r.wire.jitter = 0
+    var seen = 0
+
+    for n in 1..100 {
+        one.near.x = if n <= 15 { 80 } else { 50 }
+        r.run(1)
+        seen += r.screen.things().len() - 1
+    }
+
+    print("seen in {seen} of 100 frames, and it was gone for 15 steps")
+    expect(seen <= 86)
+    expect(r.screen.things().len() == 2)
+}
