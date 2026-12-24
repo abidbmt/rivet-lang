@@ -1947,16 +1947,14 @@ impl Parser<'_> {
     fn args(&mut self, end: &Tok, trailing_comma: bool) -> R<Vec<Arg>> {
         let mut args = Vec::new();
         while !self.at(end) {
-            let name = if *self.peek2() != Tok::Colon {
-                None
-            } else if matches!(self.peek(), Tok::Name(_)) {
+            let name = if matches!(self.peek(), Tok::Name(_)) && *self.peek2() == Tok::Colon {
                 let n = self.name("a name")?;
                 self.bump();
                 Some(n)
             } else if self.at(&Tok::Until) {
                 // `Person.hold(player, until: body)`.
                 let span = self.bump().span;
-                self.bump();
+                self.expect(&Tok::Colon, "`:`, as in `until: body`")?;
                 Some(Name {
                     text: "until".into(),
                     span,
