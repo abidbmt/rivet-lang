@@ -1,7 +1,7 @@
 default-errors.rivet:7:19: error[no-name]: a default can't read `size`, whose value isn't written out
   7 | fn grow(by: int = size) -> int {
     |                   ^^^^
-   help: a default reads a `let` of this file whose value is written out, or worked out from such `let`s: write the value here, or give it where the struct is made
+   help: a default reads a `let` whose value is written out, or worked out from such `let`s: write the value here, or give it where the struct is made
 default-errors.rivet:11:23: error[wrong-type]: expected int, and this is string
   11 | fn wrong(times: int = "twice") -> int {
      |                       ^^^^^^^

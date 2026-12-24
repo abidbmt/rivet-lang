@@ -260,6 +260,8 @@ Each press and release goes among them, an `Aim`'s with its point and part. A `n
 
 Rivet makes Roblox's own input actions from the struct on each client: `Controls` is the `InputContext`, and `Controls.swing` its `InputAction`. So `InputActionLabel(InputAction: Controls.swing)` draws the key, button or finger for the device in hand, and `Controls.Enabled = false` turns them all off.
 
+It is Roblox's own and does well for a single letter. A longer name runs out of the label's size, a mouse button is `RMB`, and an action with a key each way says `None`. For a hint that everybody reads, `use rivet.keycap.{keycap}` and write `keycap(Controls.swing)`: a cap with the key's name, a mouse with the button lit, both keys side by side, or the gamepad's picture.
+
 The touch buttons are Rivet's: at the right of the screen above Roblox's jump button, three high and as many columns as they need, shown only while the player plays by touch and the struct is on (`Keys.Enabled`).
 
 ## Input for the screen alone

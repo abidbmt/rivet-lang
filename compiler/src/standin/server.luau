@@ -1729,6 +1729,11 @@ end
 defaults["UIListLayout.Padding"] = function()
 	return UDim.new(0, 0)
 end
+for _, key in { "KeyCode", "PrimaryModifier", "SecondaryModifier", "Forward", "Up", "Left", "Backward", "Down", "Right" } do
+	defaults[`InputBinding.{key}`] = function()
+		return Enum.KeyCode.None
+	end
+end
 -- What a screen's objects are before the game sets it, asked of Roblox 0.751 on a server (2026-12-24).
 for name, value in {
 	["GuiObject.ClipsDescendants"] = false, ["GuiObject.Selectable"] = false, ["GuiObject.Active"] = false,
@@ -3300,6 +3305,25 @@ class_methods.LogService = {
 		say_warning(fill_template(template, context))
 	end,
 }
+-- What a game counts goes to Roblox's dashboard, which nothing in a game reads.
+class_methods.AnalyticsService = {
+	LogCustomEvent = function() end,
+	LogEconomyEvent = function() end,
+	LogFunnelStepEvent = function() end,
+	LogOnboardingFunnelStepEvent = function() end,
+	LogProgressionEvent = function() end,
+}
+
+class_methods.UserInputService = {
+	-- The space bar's name is a blank, as a player's Roblox showed it.
+	GetStringForKeyCode = function(_, code)
+		return if code.Name == "Space" then " " else code.Name
+	end,
+	GetImageForKeyCode = function(_, code)
+		return `rbxasset://textures/ui/Controls/{code.Name}.png`
+	end,
+}
+
 class_methods.CollectionService = {
 	AddTag = function(_, i, tag)
 		add_tag(i, tag)

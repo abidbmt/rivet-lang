@@ -28,25 +28,23 @@ client fn leaves() -> number {
     numbers.evening.gathers * 60
 }
 
--- Where the leader is, as somebody would say it who looks where the player looks. Nothing for one who is near.
-client fn way_to(by: int) -> string {
-    let me = screen.own()?.near.body ?? return ""
-    let off = (screen.at.thing(by)?.near.body.at ?? return "") - me.at
-    let far = math.round(off.Magnitude / METRE)
+-- Where something is, from the player's feet, as somebody would say it who looks where the player looks.
+pub client fn way(to: Vector3) -> string {
+    let seen = CFrame.Angles(0, -(screen.own()?.near.body.yaw ?? 0), 0) * to
 
-    if far < NEAR {
-        return ""
-    }
-
-    let seen = CFrame.Angles(0, -me.yaw, 0) * off
-
-    let way = if math.abs(seen.X) > math.abs(seen.Z) {
+    if math.abs(seen.X) > math.abs(seen.Z) {
         if seen.X > 0 { "to your right" } else { "to your left" }
     } else {
         if seen.Z > 0 { "behind you" } else { "ahead" }
     }
+}
 
-    " {far} metres, {way}."
+-- Where the leader is. Nothing for one who is near.
+client fn way_to(by: int) -> string {
+    let me = screen.own()?.near.body ?? return ""
+    let off = (screen.at.thing(by)?.near.body.at ?? return "") - me.at
+    let far = math.round(off.Magnitude / METRE)
+    if far < NEAR { "" } else { " {far} metres, {way(off)}." }
 }
 
 -- What comes next for them, as it is now. `by` is the leader's number.

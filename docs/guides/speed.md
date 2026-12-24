@@ -211,7 +211,7 @@ $ rivet bench range
       native         198 µs a run   ±10%   4,799 runs
 ```
 
-A sixth of the work, a sixth of the time. Your numbers will differ: these are from one machine on one day, so compare only what you time on the same machine, one right after the other. `native` is how a Roblox server runs the functions Rivet marks for it.
+A sixth of the work, a sixth of the time. Your numbers will differ: these are from one machine on one day, so compare only what you time on the same machine, one right after the other. `native` is how a Roblox server runs the functions Rivet marks for it: what each frame reaches, and what loops. You mark nothing yourself.
 
 A bench runs off Roblox and is only as good as its question. Whether the whole game holds is measured on a real server, with as many players as it will have.
 

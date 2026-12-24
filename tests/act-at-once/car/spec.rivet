@@ -133,5 +133,5 @@ pub fn keys_at(section: int, time: number) -> (number, number) {
 
 -- The parked car waits far off where a section has none.
 pub fn parked_at(section: int) -> CFrame {
-    SECTIONS[section].parked ?? SECTIONS[section].start * CFrame(100, 0, 0)
+    SECTIONS[section].parked ?? (SECTIONS[section].start * CFrame(100, 0, 0))
 }

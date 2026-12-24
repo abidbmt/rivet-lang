@@ -1,0 +1,33 @@
+struct Box[S] {
+    stuff: [S] = []
+    n: int = 1
+
+    fn of(stuff: S) -> Box[S] {
+        Box(stuff: [stuff])
+    }
+
+    fn most() -> int {
+        9
+    }
+}
+
+enum Stuff {
+    Wood
+    Stone
+}
+
+struct Pair[A, B] {
+    a: A
+    b: B
+}
+
+type Field = Box[Stuff]
+type Same[T] = Pair[T, T]
+
+-- The alias says what an empty one holds.
+let field = Field()
+field.stuff.push(.Wood)
+let one = Field.of(.Stone)
+one.stuff.push(.Wood)
+let two = Same(a: 1, b: 2)
+print("{field} {one} {two} {Field.most()}")

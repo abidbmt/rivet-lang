@@ -7,6 +7,7 @@ pub struct Near {
     x: number = 0
     acts: int = 0
     out: bool = false
+    load: string = ""
 }
 
 pub struct Own {
@@ -556,7 +557,7 @@ test("what stood at no number for a while is drawn where it is again") {
             r.run(30)
             foe.near.x = 5
             r.run(120)
-            let there = r.screen.place(r.screen.at.thing(foe.id)!)?.Position?.X ?? 0 / 0
+            let there = r.screen.place(r.screen.at.thing(foe.id)!)?.Position?.X ?? (0 / 0)
 
             if not (math.abs(there - foe.near.x) < 3) {
                 wrong.push("{kind} after {bad}: {there}")
@@ -1324,4 +1325,48 @@ test("her clock goes by the time that passed, also when Roblox tells her frames 
     for n in 1..600 {
         expect(frames.length(1 / 60, n / 60 + random.NextNumber(-0.02, 0.02)) == 1 / 60)
     }
+}
+
+test("a count goes on once after her clock jumped back, also when one of a step's messages is late just then") {
+    let ana = await join("Ana")
+    let wrong: [string] = []
+
+    for seed in 1..40 {
+        -- Each fills a message of its own, at every step.
+        let r = rig(ana, || rules(|one, at| {
+            one.near.load = string.rep(string.char(65 + at.tick % 26), 600)
+
+            if at.tick % 45 == 0 {
+                one.near.acts += 1
+                at.tell(.Did(one.id, one.near.acts))
+            }
+        }), jitter: 0.05, seed: seed)
+
+        for _ in 1..2 {
+            let _ = r.server.add(ana)
+        }
+
+        r.run(120)
+
+        for _ in 1..50 {
+            r.screen.frame(1 / 60)
+            r.wire.now += 1 / 60
+        }
+
+        r.run(200)
+        let times: [string: int] = [:]
+
+        for sound in r.heard {
+            if let Did(of, n) = sound { times["{of}: {n}"] += 1 }
+        }
+
+        for (name, count) in times {
+            if count != 1 {
+                wrong.push("seed {seed}, {name}, {count} times")
+            }
+        }
+    }
+
+    print("wrong: {wrong.join("; ")}")
+    expect(wrong.len() == 0)
 }

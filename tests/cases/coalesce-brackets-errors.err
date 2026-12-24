@@ -1,0 +1,24 @@
+coalesce-brackets-errors.rivet:2:11: error[syntax]: `??` takes all of `size - 2`, so write its brackets: `left ?? (size - 2)`
+  2 |     print(left ?? size - 2)
+    |           ^^^^^^^^^^^^^^^^
+   help: or `(left ?? size) - 2`, if that is what is meant
+coalesce-brackets-errors.rivet:3:11: error[syntax]: `??` takes all of `size * 2 + 1`, so write its brackets: `left ?? (size * 2 + 1)`
+  3 |     print(left ?? size * 2 + 1)
+    |           ^^^^^^^^^^^^^^^^^^^^
+   help: or `(left ?? size) * 2 + 1`, if that is what is meant
+coalesce-brackets-errors.rivet:4:11: error[syntax]: `??` takes all of `(size + 1) * 2`, so write its brackets: `left ?? ((size + 1) * 2)`
+  4 |     print(left ?? (size + 1) * 2)
+    |           ^^^^^^^^^^^^^^^^^^^^^^
+   help: or `(left ?? (size + 1)) * 2`, if that is what is meant
+coalesce-brackets-errors.rivet:5:11: error[syntax]: `??` takes all of `shut and size > 2`, so write its brackets: `open ?? (shut and size > 2)`
+  5 |     print(open ?? shut and size > 2)
+    |           ^^^^^^^^^^^^^^^^^^^^^^^^^
+   help: or `(open ?? shut) and size > 2`, if that is what is meant
+coalesce-brackets-errors.rivet:6:11: error[syntax]: `??` takes all of `size == 2`, so write its brackets: `open ?? (size == 2)`
+  6 |     print(open ?? size == 2)
+    |           ^^^^^^^^^^^^^^^^^
+   help: or `(open ?? size) == 2`, if that is what is meant
+coalesce-brackets-errors.rivet:7:19: error[syntax]: `??` takes all of `size // 2`, so write its brackets: `left ?? (size // 2)`
+  7 |     print(left ?? left ?? size // 2)
+    |                   ^^^^^^^^^^^^^^^^^
+   help: or `(left ?? size) // 2`, if that is what is meant

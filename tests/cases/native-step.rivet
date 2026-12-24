@@ -1,0 +1,57 @@
+-- What a step reaches is `@native`: `step`, and through a struct's field and a list `half`, `slower` and what `slower`
+-- calls. So is what loops, `sum_of`. What only the start runs, once, stays bytecode: `far` and `twice`.
+struct Way {
+    go: fn(number) -> number
+}
+
+struct Runner {
+    at: number = 0
+    way: Way
+    after: [fn(number) -> number] = []
+}
+
+fn half(x: number) -> number {
+    x / 2 + 1
+}
+
+fn twice(x: number) -> number {
+    x * 2 + 1
+}
+
+fn far(x: number) -> number {
+    x + twice(1)
+}
+
+fn least(x: number) -> number {
+    math.max(x, 0.5)
+}
+
+fn slower(x: number) -> number {
+    least(x - 1)
+}
+
+fn sum_of(all: [number]) -> number {
+    var sum: number = 0
+
+    for x in all {
+        sum += x
+    }
+
+    sum
+}
+
+fn step(runner: Runner, dt: number) {
+    let way = runner.way.go
+    runner.at += way(dt)
+
+    for after in runner.after {
+        runner.at = after(runner.at)
+    }
+}
+
+let runner = Runner(way: Way(go: |x| half(x)), after: [slower])
+runner.at = far(sum_of([1, 2, 3]))
+
+on RunService.Heartbeat |dt| {
+    step(runner, dt)
+}

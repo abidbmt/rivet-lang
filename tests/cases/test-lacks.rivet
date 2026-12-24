@@ -8,7 +8,7 @@ server remote fn sit(player: Player) {
 }
 
 client remote fn bought(item: string) {
-    print("bought {item}: press {UserInputService.GetStringForKeyCode(.B)}")
+    print("bought {item}: {UserInputService.GetKeysPressed().len()} keys held")
 }
 
 client {

@@ -1,0 +1,202 @@
+use rivet.goals.{Ask, RivetGoals, goals, teach}
+use rivet.melee.{Fighting}
+use arena.{arena, screen, shows}
+use fighter.{Led, fight, kind_of, start}
+use foes.{foe, minds}
+use keys.{Keys}
+use map.{middle}
+use numbers.{METRE, SIGN_NEAR}
+use person.{plays}
+
+-- What the crypt teaches: what nobody finds by themselves, each when the fight first asks for it.
+
+pub enum Lesson {
+    Shield
+    Parry
+    Heavy
+}
+
+pub text Taught in English {
+    Shield => "Shield up"
+    Parry => "Just before the hit: parry"
+    Heavy => "Breaks a shield"
+}
+
+pub let lessons = goals(Lesson.cases, |lesson| "{lesson}")
+
+-- When an enemy near this player last began a blow, and when one last held a shield up.
+client var struck_at = -100.0
+client var barred_at = -100.0
+
+-- Whether they ever parried a blow.
+client var parried = false
+
+-- Whether an enemy near the player is like this, as their screen shows it.
+client fn near_me(like: fn(Fighting) -> bool) -> bool {
+    let me = screen.own() ?? return false
+
+    if plays() or not me.near.fight.up() {
+        return false
+    }
+
+    screen.things().any(|foe| {
+        let far = (foe.near.at - me.near.at).Magnitude
+        foe.near.side != me.near.side and far < SIGN_NEAR and like(fight.drawn(screen, foe))
+    })
+}
+
+client fn strikes_near() -> bool {
+    if near_me(|foe| foe.move() != nil) {
+        struck_at = os.clock()
+    }
+
+    os.clock() - struck_at < 3
+}
+
+client fn bars_the_way() -> bool {
+    if near_me(|foe| foe.guards()) {
+        barred_at = os.clock()
+    }
+
+    os.clock() - barred_at < 3
+}
+
+client fn swings_heavy() -> bool {
+    let me = screen.own() ?? return false
+    kind_of(me.near).kit.move(me.near.fight.move() ?? return false).breaks
+}
+
+client fn ask(lesson: Lesson) -> Ask[Lesson] {
+    match lesson {
+        Shield => Ask(
+            text: Taught.Shield,
+            key: Keys.guard,
+            needed: strikes_near,
+            done: || screen.own()?.near.fight.guards() ?? false,
+            wait: 1,
+        )
+        Parry => Ask(
+            text: Taught.Parry,
+            key: Keys.guard,
+            needed: strikes_near,
+            done: || parried,
+            after: .Shield,
+        )
+        Heavy => Ask(
+            text: Taught.Heavy,
+            key: Keys.heavy,
+            needed: bars_the_way,
+            done: swings_heavy,
+            wait: 1,
+        )
+    }
+}
+
+client {
+    shows.push(|noise| {
+        if let Fight(clash) = noise {
+            if let Parries(of, _) = clash {
+                if of == screen.own()?.id { parried = true }
+            }
+        }
+    })
+
+    teach(Lesson.cases, ask)
+}
+
+------------------------------------------------------------------------
+-- A player who does each
+------------------------------------------------------------------------
+
+fn alone_with(player: Player, kind: string) -> Led {
+    for one in minds.all.copy() {
+        minds.remove(one)
+    }
+
+    let man = arena.of(player)[1]
+    man.kept().home = middle(8, 16)
+    start(man)
+    foe(kind, 8, 13, facing: 2.9)
+}
+
+test fn learn(player: Player, lesson: Lesson) {
+    let enemy = alone_with(player, if lesson == .Heavy { "Shield-bearer" } else { "Skeleton" })
+    let man = arena.of(player)[1]
+    var raised = 0
+
+    for _ in 1..90 * 60 {
+        await task.wait(1 / 60)
+
+        if lessons.knows(player, lesson) {
+            break
+        }
+
+        -- Nobody dies of a lesson, though the friends strike too.
+        man.near.fight.health = 100
+        enemy.man.near.fight.health = 60
+        raised -= 1
+
+        -- It would rather have gone after a friend.
+        if (enemy.man.near.at - man.near.at).Magnitude > 3 * METRE {
+            enemy.man.near.at = man.near.at + Vector3(0, 0, -2 * METRE)
+        }
+
+        if raised == 0 {
+            release(player, .MouseRightButton)
+        }
+
+        match lesson {
+            Shield => {
+                if RivetGoals.of(player)!.came.has("Shield") and raised < -60 {
+                    hold(player, .MouseRightButton)
+                    raised = 20
+                }
+            }
+            Parry => {
+                let foe = enemy.man.near
+
+                if let place = foe.fight.move() {
+                    if raised < -30 and foe.fight.since.age() > kind_of(foe).kit.move(place).winds - 0.05 {
+                        hold(player, .MouseRightButton)
+                        raised = 20
+                    }
+                }
+            }
+            Heavy => {
+                if RivetGoals.of(player)!.came.has("Heavy") {
+                    press(player, .R)
+                    await task.wait(1)
+                }
+            }
+        }
+    }
+
+    release(player, .MouseRightButton)
+    await task.wait(0.5)
+}
+
+test("each lesson of the crypt is asked when the fight needs it, and done, in both orders") {
+    let other: [Lesson] = [.Heavy, .Shield, .Parry]
+
+    for order in [Lesson.cases, other] {
+        let ana = await join("Ana")
+        let kept = RivetGoals.of(ana)!
+        kept.done.clear()
+        kept.came.clear()
+        await leave(ana)
+        let back = await join("Ana")
+        await task.wait(1)
+
+        -- On Roblox a test's player has no screen.
+        if not arena.of(back)[1].hands.fight.there {
+            return
+        }
+
+        for lesson in order {
+            await learn(back, lesson)
+            expect(lessons.knows(back, lesson))
+        }
+
+        await leave(back)
+    }
+}

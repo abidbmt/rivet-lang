@@ -774,9 +774,15 @@ fn passed_through(came: &str) -> (Vec<String>, bool) {
             if !at.contains(".rivet:") || at.starts_with("rivet/") {
                 return None;
             }
-            // The test's function is `test`, or `test_` after another.
+            // The test's function is `test`, or `test_` after another, and
+            // `test___4` for the fifth (`luau::free_name`).
             Some(match at.rsplit_once("in test") {
-                Some((at, rest)) if rest.bytes().all(|b| b == b'_') => {
+                Some((at, rest))
+                    if rest.bytes().all(|b| b == b'_')
+                        || rest
+                            .strip_prefix("___")
+                            .is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit())) =>
+                {
                     format!("  at {at}in the test")
                 }
                 _ => l.to_string(),

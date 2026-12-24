@@ -11,7 +11,7 @@ use rivet.window.{fit, larger, room}
 
 let DRAG = 6                -- pixels that a press moves before it draws a box
 
-client input struct Hand {
+pub client input struct Hand {
     @keys(.MouseLeftButton, .ButtonA, touch: "Pick")
     pick: bool
 
