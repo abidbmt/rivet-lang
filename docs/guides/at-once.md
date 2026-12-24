@@ -361,5 +361,6 @@ ok    a dash uses one up, and with none left there is no dash
 ## Where to go next
 
 - [Acting at once, every part](../../framework/act.md): what only one player knows, hitting others where the dasher saw them, drawing others smoothly, a freeze on a hit, cars.
+- [What others move, on your screen](others-move.md): people, cars and who sits in them, drawn evenly.
 - [Input](input.md), for the keys, and [Remotes](remotes.md), for what need not show at once, such as buying.
 - [Testing](testing.md), for players in a test.

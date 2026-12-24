@@ -1,0 +1,77 @@
+"""Plants one mistake at a time in how others are drawn, and says which test finds it.
+
+    python3 tests/others/mistakes.py [numbers]    # all of them: about 3 minutes
+
+Each is tried on the tests of `kinds.rivet` alone, then on the whole folder.
+"""
+import re, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+LIBRARY = {name: (HERE.parent.parent / f'framework/{name}.rivet').read_text() for name in ('act', 'motion')}
+MISTAKES = [
+    ('motion', 'breaks untold', '            if (speeds[i] - speeds[i + 1]).Magnitude > SHARP', '            if false and (speeds[i] - speeds[i + 1]).Magnitude > SHARP'),
+    ('motion', 'being put elsewhere untold', '            return i\n        }\n    }\n\n    0\n', '            return 0\n        }\n    }\n\n    0\n'),
+    ('motion', 'drawn between when put', ' and not points[i + 1].put {', ' {'),
+    ('motion', 'stops unheard of', 'i == points.len() and not self.more and known > a.step', 'false'),
+    ('motion', 'goes on at full speed', 'if since > self.guess {', 'if false {'),
+    ('motion', 'no ease of a person', '                self.ease.add(\n                    was.Position - self.place!.Position,', '                let ease = RivetEase()\n                ease.add(\n                    was.Position - self.place!.Position,'),
+    ('motion', 'no spare time', 'let SPARE = 2', 'let SPARE = 0'),
+    ('motion', 'far more behind than it needs', 'let SPARE = 2', 'let SPARE = 5'),
+    ('motion', 'the clock jumps', 'let HURRY = 0.05', 'let HURRY = 5'),
+    ('motion', 'the ease loses its speed', '                    speed_was - speed,', '                    Vector3.zero,'),
+    ('motion', 'far is slid too', 'if self.off.Magnitude > math.max(FAR, going / 4) {', 'if false {'),
+    ('motion', 'a vehicle runs on for good', '    if steps <= RUN_ON {', '    if steps <= 100000 {'),
+    ('act', 'own things step by step', '        let next = run.places[2] ?? here', '        let next = here'),
+    ('act', 'a vehicle in the past', '        self.present = math.max(self.now.at, self.shown)', '        self.present = self.shown'),
+    ('act', 'a vehicle judged as people are', 'if self.rules.is_vehicle(of) { self.present } else { self.view }', 'self.view'),
+    ('act', "a vehicle's hands untold", '            row.hands = hands_of(thing.hands, self.layout, thing.track.held)', '            row.hands = hands_of(self.rules.hands, self.layout, thing.track.held)'),
+    ('act', 'a rider judged in the world', '        self.carried(under, if whole { at } else { at.Lerp(next, shown - from) })', '        self.carried(0, if whole { at } else { at.Lerp(next, shown - from) })'),
+    ('act', 'getting in without an ease', '            screen.enter(under, ', '            screen.enter(under, if true { nil } else '),
+    ('act', 'a rider told by its own numbers', 'if under == 0 { thing.track.last } else', 'if true { thing.track.last } else'),
+    ('act', 'news of a vehicle without an ease', '                run.hands = word\n                run.news = true\n', '                run.hands = word\n'),
+    ('act', 'late news of a vehicle without an ease', 'run.news = run.news or run.pace < 1', 'run.news = run.news'),
+    ('act', 'a put vehicle eased', '        let cuts = run.put and run.news', '        let cuts = false'),
+    ('act', 'a gone vehicle kept', 'thing.player == self.me or thing.track.runs_on {\n                self.lose(id)', 'thing.player == self.me or thing.track.runs_on {\n                let _ = id'),
+    ('act', 'nearer left out', 'self.moment.nearer = self.rules.nearer', 'self.moment.nearer = 0'),
+    ('act', 'late vehicles never sent', '(samples[1].present - samples[1].view)', '(samples[1].view - samples[1].view)'),
+]
+
+
+def failed(library, alone):
+    """The first test that fails with this library, or nothing."""
+    with tempfile.TemporaryDirectory() as folder:
+        copy = Path(folder) / 'others'
+        shutil.copytree(HERE, copy)
+        if alone:
+            (copy / 'kinds.rivet').replace(copy / 'main.rivet')
+        for name, text in library.items():
+            (copy / f'{name}.rivet').write_text(text)
+        for file in copy.glob('*.rivet'):
+            file.write_text(re.sub(r'use rivet\.(act|motion)\.', r'use \1.', file.read_text()))
+        try:
+            ran = subprocess.run(['rivet', 'test', str(copy)], capture_output=True, text=True, timeout=300)
+        except subprocess.TimeoutExpired:
+            return 'no end'
+    said = ran.stdout + ran.stderr
+    if not re.search(r'\d+ tests?:', said):
+        sys.exit(f'it does not build:\n{said[-900:]}')
+    return next((line[6:].strip()[:80] for line in said.splitlines() if line.startswith('FAIL')), None)
+
+
+def one(number):
+    file, name, right, wrong = MISTAKES[number]
+    library = dict(LIBRARY, **{file: LIBRARY[file].replace(right, wrong, 1)})
+    found = failed(library, True) or failed(library, False)
+    print(f'{"found  " if found else "MISSED "} {number:2} {name}{": " + found if found else ""}', flush=True)
+    return bool(found)
+
+
+numbers = [int(n) for n in sys.argv[1:]] or range(len(MISTAKES))
+for number in numbers:
+    if MISTAKES[number][2] not in LIBRARY[MISTAKES[number][0]]:
+        sys.exit(f'the library no longer has the line of {MISTAKES[number][1]}')
+with ThreadPoolExecutor(3) as pool:
+    found = list(pool.map(one, numbers))
+print(f'{sum(found)} of {len(found)} found')

@@ -1,6 +1,6 @@
 use arena.{screen}
-use body.{AHEAD, Limb, Stance, limbs, stood}
-use soldier.{Soldier}
+use body.{Limb, Stance, limbs, stood}
+use soldier.{Side, Soldier}
 
 -- The other soldiers, as grey boxes.
 
@@ -11,7 +11,7 @@ struct Figure {
 
 client var figures: [int: Figure] = [:]
 
-client fn figure(limbs: [Limb]) -> Figure {
+client fn figure(limbs: [Limb], side: Side) -> Figure {
     let parts = limbs.map(|limb| Part(
         Name: "{limb.part}",
         Size: limb.size,
@@ -21,7 +21,7 @@ client fn figure(limbs: [Limb]) -> Figure {
         CanTouch: false,
         Color: match limb.part {
             Head => Color3.fromRGB(198, 190, 182)
-            Body => Color3.fromRGB(86, 90, 84)
+            Body => if side == .South { Color3.fromRGB(74, 92, 116) } else { Color3.fromRGB(158, 134, 94) }
             Leg => Color3.fromRGB(70, 73, 70)
             Gun => Color3.fromRGB(48, 48, 50)
         },
@@ -34,7 +34,7 @@ client fn figure(limbs: [Limb]) -> Figure {
 
 -- How this screen shows a soldier in this frame.
 pub client fn stance_of(man: Soldier) -> Stance {
-    stood(man, screen.shown + AHEAD)
+    stood(man, screen.shown)
 }
 
 pub client fn draw_others() {
@@ -46,7 +46,7 @@ pub client fn draw_others() {
         }
 
         let now = limbs(stance_of(man))
-        let shown = figures[man.id] ?? figure(now)
+        let shown = figures[man.id] ?? figure(now, man.near.side)
         figures[man.id] = shown
         shown.limbs = now
 

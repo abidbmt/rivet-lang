@@ -3,7 +3,7 @@ use bullet.{Flight, shot}
 use field.{Field}
 use hold.{MUZZLE, barrel, carried, eye_frame, gun_at, jar, kicked}
 use numbers.{METRE, numbers}
-use soldier.{Soldier, Now, grip}
+use soldier.{Soldier, Now, Own, grip}
 use walk.{feet_of}
 
 -- What a step does with a bullet that leaves a gun. Only the server's flies on.
@@ -24,6 +24,9 @@ let EMPTY_HOME = 0.49
 let EMPTY_BACK = 0.29
 let RAISE = 0.72
 
+-- From the magazine in the hand to it in again and the hands back, for a look.
+let LOOK = 1.9
+
 pub fn gun(field: Field, man: Soldier, at: Now, launch: Launch) {
     let near = man.near
     let own = man.own()
@@ -31,6 +34,12 @@ pub fn gun(field: Field, man: Soldier, at: Now, launch: Launch) {
     let stood = near.stride
     let pace = numbers.aiming.pace * METRE / 2
     own.next -= DT
+    near.shaken = math.max(near.shaken - DT / numbers.aiming.calm_in, 0)
+
+    if near.blows > 0 and at.tick >= near.blow {
+        shaken(man)
+    }
+
     own.hold = carried(field, near, own.hold, own.tired, hands, DT, step: true)
 
     -- The body behind the gun is pushed round and up, and the look with it.
@@ -55,10 +64,20 @@ pub fn gun(field: Field, man: Soldier, at: Now, launch: Launch) {
             }
         }
         Reloading(empty) => change(man, empty)
+        Looking => {
+            if near.grip_since.age() >= LOOK {
+                grip(man, .Ready)
+            }
+        }
         Ready => {
-            let full = numbers.shooting.rounds + if own.chambered { 1 } else { 0 }
+            if hands.switch.take() {
+                own.single = not own.single
+                jar(man, Vector3(1.5, 2, -4))
+                at.tell(.Switch(man.id))
+            }
 
-            if hands.reload.take() and own.rounds < full and own.spare.len() > 0 and near.doing == .Walking {
+            -- With a round in the chamber the magazine can always come out, if only to see what it holds.
+            if hands.reload.take() and (own.chambered or own.spare.len() > 0) and near.doing == .Walking {
                 grip(man, .Reloading(empty: not own.chambered))
             } else {
                 pull(field, man, at, launch)
@@ -69,6 +88,16 @@ pub fn gun(field: Field, man: Soldier, at: Now, launch: Launch) {
     own.next = math.max(own.next, 0)
 }
 
+-- The arms take the blows that were to come.
+fn shaken(man: Soldier) {
+    let near = man.near
+    let aiming = numbers.aiming
+    let side = if man.own().hold.drift % 2 < 1 { 1 } else { -1 }
+    near.shaken = math.min(near.shaken + aiming.shaken_by * near.blows, 1)
+    jar(man, Vector3(1, 0.6 * side, side) * (aiming.flinch * near.blows))
+    near.blows = 0
+}
+
 fn pull(field: Field, man: Soldier, at: Now, launch: Launch) {
     let own = man.own()
     let hands = man.hands
@@ -77,7 +106,7 @@ fn pull(field: Field, man: Soldier, at: Now, launch: Launch) {
         if hands.fire.take() {
             at.tell(.Dry(man.id))
         }
-    } else if (hands.trigger or hands.fire.waits()) and own.next <= 1e-6 and own.hold.carry.at.Y < 0.3 and man.near.doing == .Walking {
+    } else if (hands.trigger and not own.single or hands.fire.waits()) and own.next <= 1e-6 and own.hold.carry.at.Y < 0.3 and man.near.doing == .Walking {
         let _ = hands.fire.take()
         own.next += 60 / numbers.shooting.per_minute
         fire(field, man, at, launch)
@@ -101,6 +130,30 @@ fn fire(field: Field, man: Soldier, at: Now, launch: Launch) {
     launch(man, shot(from, way))
 }
 
+-- What a hand tells of the magazine it holds, and of the pouches.
+pub fn by_feel(own: Own) -> string {
+    let holds = (own.rounds - if own.chambered { 1 } else { 0 }) / numbers.shooting.rounds
+
+    let much = if holds >= 0.97 {
+        "Full"
+    } else if holds > 0.75 {
+        "Nearly full"
+    } else if holds > 0.58 {
+        "More than half"
+    } else if holds > 0.42 {
+        "About half"
+    } else if holds > 0.2 {
+        "Less than half"
+    } else if holds > 0 {
+        "Nearly empty"
+    } else {
+        "Empty"
+    }
+
+    let more = own.spare.filter(|rounds| rounds > 0).len()
+    "{much}, and {if more == 0 { "no other" } else { "{more} more" }} on you"
+}
+
 fn change(man: Soldier, empty: bool) {
     let own = man.own()
     let since = man.near.grip_since
@@ -115,10 +168,16 @@ fn change(man: Soldier, empty: bool) {
         return
     }
 
-    if part == 2 {
-        -- The old magazine goes back in its pouch with what it holds; the round in the chamber stays.
-        let chamber = if own.chambered { 1 } else { 0 }
+    -- The round in the chamber stays there.
+    let chamber = if own.chambered { 1 } else { 0 }
+    own.spare.sort(|a, b| a < b)
+    let fullest = if own.spare.len() > 0 { own.spare[own.spare.len()] } else { 0 }
 
+    if part == 2 and not empty and (man.hands.look or fullest <= own.rounds - chamber) {
+        -- The player wants to see it, or none in the pouches holds more: it goes back in.
+        grip(man, .Looking)
+    } else if part == 2 {
+        -- The old magazine goes back in its pouch with what it holds.
         if own.rounds > chamber {
             own.spare.push(own.rounds - chamber)
         }
@@ -127,7 +186,6 @@ fn change(man: Soldier, empty: bool) {
         jar(man, Vector3(-3, 1.5, 3))
     } else if part == 3 {
         -- The fullest one goes in.
-        own.spare.sort(|a, b| a < b)
         own.rounds += own.spare.pop() ?? 0
         jar(man, Vector3(7, -1.5, -4))
     } else if part == 4 and empty {
