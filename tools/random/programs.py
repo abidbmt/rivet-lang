@@ -437,14 +437,14 @@ client remote fn look() {
     sees("{sent()} {stats.hits} {stats.runs.map(|n| "{n}").join(" ")}")
 }
 fn compare(p: Player) {
-    let earlier = sent_to(p)
+    let first_sent = sent_to(p)
     await task.wait(1)
     look(p)
     await task.wait(1)
-    let later = sent_to(p)
+    let last_sent = sent_to(p)
     let shows = saw[p.Name] ?? return
-    if earlier == later and shows != later {
-        print("WRONG: {p.Name} has {shows}, not {later}")
+    if first_sent == last_sent and shows != last_sent {
+        print("WRONG: {p.Name} has {shows}, not {last_sent}")
     }
 }
 server remote fn ask(player: Player, n: int, xs: [int]) {
