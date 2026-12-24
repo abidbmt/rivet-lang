@@ -368,6 +368,71 @@ local inside = workspace:Raycast(Vector3.new(500, 5, 0), Vector3.new(40, 0, 0))
 say("Raycast from inside a part", inside)
 local round = workspace:Raycast(Vector3.new(480, 6.8, 1.8), Vector3.new(40, 0, 0))
 say("Raycast meets a ball", round and `{round.Instance.Name} {round.Position}`)
+
+-- Raycast from inside a part, on its face, or ending on one
+local cube = Instance.new("Part")
+cube.Name = "RayCube"
+cube.Anchored = true
+cube.Size = Vector3.new(10, 10, 10)
+cube.Position = Vector3.new(600, 205, 0)
+cube.Parent = workspace
+local below = Instance.new("Part")
+below.Name = "RayBelow"
+below.Anchored = true
+below.Size = Vector3.new(80, 2, 80)
+below.Position = Vector3.new(600, 190, 0)
+below.Parent = workspace
+local above = below:Clone()
+above.Name = "RayAbove"
+above.Position = Vector3.new(600, 230, 0)
+above.Parent = workspace
+local function cast(o: Vector3, d: Vector3)
+	local h = workspace:Raycast(o, d)
+	return h and `{h.Instance.Name} {h.Position} {h.Normal} {h.Distance}`
+end
+local function met(o: Vector3, d: Vector3)
+	local h = workspace:Raycast(o, d)
+	return h and h.Instance.Name
+end
+say("Raycast from inside a part, down", cast(Vector3.new(600, 205, 0), Vector3.new(0, -40, 0)))
+say("Raycast from a part's top face, down", cast(Vector3.new(600, 210, 0), Vector3.new(0, -40, 0)))
+say("Raycast from a part's bottom face, up", cast(Vector3.new(600, 200, 0), Vector3.new(0, 40, 0)))
+say("Raycast from a part's side face, in", cast(Vector3.new(595, 205, 0), Vector3.new(40, 0, 0)))
+say("Raycast from 1e-3 below a top face, down", cast(Vector3.new(600, 209.999, 0), Vector3.new(0, -40, 0)))
+say("Raycast from 1e-3 above a top face, down", cast(Vector3.new(600, 210.001, 0), Vector3.new(0, -40, 0)))
+say("Raycast along a part's side face", cast(Vector3.new(595, 212, 0), Vector3.new(0, -40, 0)))
+say("Raycast that ends on a face", cast(Vector3.new(600, 220, 0), Vector3.new(0, -10, 0)))
+say("Raycast that ends 1e-3 past a face", cast(Vector3.new(600, 220, 0), Vector3.new(0, -10.001, 0)))
+local small = cube:Clone()
+small.Name = "RaySmall"
+small.Size = Vector3.new(4, 4, 4)
+small.Parent = workspace
+say("Raycast from inside two parts", cast(Vector3.new(600, 205, 0), Vector3.new(0, -40, 0)))
+say("Raycast from inside one part at another", cast(Vector3.new(600, 209, 0), Vector3.new(0, -40, 0)))
+small:Destroy()
+cube.Size = Vector3.new(37.3, 7.7, 21.9)
+cube.CFrame = CFrame.new(600, 205, 0) * CFrame.Angles(0, math.rad(30), 0)
+local tops = 0
+for x = -16, 16, 4 do
+	for z = -10, 10, 4 do
+		local top = (cube.CFrame * CFrame.new(x, cube.Size.Y / 2, z)).Position
+		if met(top, Vector3.new(0, -40, 0)) == "RayCube" then
+			tops += 1
+		end
+	end
+end
+say("Raycast from a turned part's top, as its CFrame finds it, meets it (of 54)", tops)
+cube.Shape = Enum.PartType.Ball
+cube.CFrame = CFrame.new(600, 205, 0)
+cube.Size = Vector3.new(4, 4, 4)
+say("Raycast from a ball's top, down", met(Vector3.new(600, 207, 0), Vector3.new(0, -40, 0)))
+say("Raycast from inside a ball, down", met(Vector3.new(600, 205, 0), Vector3.new(0, -40, 0)))
+say("Raycast from a ball's side, in", met(Vector3.new(598, 205, 0), Vector3.new(40, 0, 0)))
+say("Raycast that ends on a ball", met(Vector3.new(600, 217, 0), Vector3.new(0, -10, 0)))
+say("Raycast that ends 1e-3 past a ball", met(Vector3.new(600, 217, 0), Vector3.new(0, -10.001, 0)))
+cube:Destroy()
+below:Destroy()
+above:Destroy()
 wallA:Destroy()
 ghost:Destroy()
 ball:Destroy()

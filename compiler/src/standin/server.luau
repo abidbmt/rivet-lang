@@ -2009,8 +2009,12 @@ class_methods.AnimationTrack = {
 -- `CanQuery` be false only where `CanCollide` is: a part that collides is met
 -- either way, checked on 0.751), passes the filter (`ExcludeInstances` first,
 -- then `IncludeInstances`, then `FilterDescendantsInstances`) and, with
--- `RespectCanCollide`, collides; the ray starts outside it. A Block is its box and a Ball its sphere; a ray that meets the
--- box of any other shape is a gap. Terrain is never met.
+-- `RespectCanCollide`, collides. A ray meets a part only past its start and
+-- short of its end: one that starts inside a part or on its face passes
+-- through it, and one that ends on a face misses it, while one that starts the
+-- least bit outside meets it at once (probe.luau, checked on 0.751). A Block is
+-- its box and a Ball its sphere; a ray that meets the box of any other shape is
+-- a gap. Terrain is never met.
 local RaycastResult = record_type("RaycastResult", { "Instance", "Position", "Normal", "Distance", "Material" })
 local function ray_box(o: vector, d: vector, half: vector): (number?, vector)
 	local near, far, normal = -math.huge, math.huge, vector.zero
@@ -2038,7 +2042,7 @@ local function ray_box(o: vector, d: vector, half: vector): (number?, vector)
 			end
 		end
 	end
-	if near < 0 or near > 1 then
+	if near <= 0 or near >= 1 then
 		return nil, vector.zero
 	end
 	return near, normal
@@ -2052,7 +2056,7 @@ local function ray_ball(o: vector, d: vector, r: number): (number?, vector)
 		return nil, vector.zero
 	end
 	local t = (-b - math.sqrt(q)) / (2 * a)
-	if t < 0 or t > 1 then
+	if t <= 0 or t >= 1 then
 		return nil, vector.zero
 	end
 	return t, vector.normalize(o + d * t)
