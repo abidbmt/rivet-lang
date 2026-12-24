@@ -4768,7 +4768,7 @@ end"#;
 /// which `tests::stopped` names in Rivet: of the thread that stopped, or of
 /// the running one, called by `xpcall`'s handler, down to the function
 /// `last`. A stop `rivet_thread` reported names them already.
-pub const WHERE: &str = r#"local function rivet_where(message: any, thread: thread?, last: any): any
+pub const WHERE: &str = r#"local function rivet_where(message: any, thread: thread?, last: any, own: { [any]: any }?): any
 	local failed = type(message) == "table" and message.rivet_expect
 	local text = failed or message
 	if type(text) ~= "string" or string.find(text, "\n  in the ", 1, true) then
@@ -4786,7 +4786,12 @@ pub const WHERE: &str = r#"local function rivet_where(message: any, thread: thre
 		if s == nil then
 			break
 		end
-		if l > 0 then
+		-- `own` are Rivet's own calls, `rivet_play.join`: a stop in one is the line's that called it.
+		local rivets = false
+		for _, g in own or {} do
+			rivets = rivets or f == g
+		end
+		if l > 0 and not rivets then
 			local how = if l < debug.info(f, "l") then "called in" else "in"
 			table.insert(out, if name ~= "" then `  at {s}:{l}, {how} {name}` else `  at {s}:{l}`)
 		end
@@ -5235,7 +5240,7 @@ function rivet_stand.GetPlayerByUserId(_, id)
 end
 function rivet_stand.GetPlayerFromCharacter(_, body)
 	for _, p in rivet_list do
-		if body ~= nil and p.Character == body then
+		if body ~= nil and p.rivet_held.Character == body then
 			return p
 		end
 	end
@@ -5392,6 +5397,8 @@ local function rivet_play_body(name, at)
 	body.Parent = workspace
 	return body
 end
+-- The players whose character the game read when they had none.
+local rivet_bodiless = {}
 local function rivet_person(name, id, locale)
 	local root = rivet_real_instance.new("Folder")
 	root.Name = name
@@ -5414,6 +5421,7 @@ local function rivet_person(name, id, locale)
 	-- What a test player starts without, its character and team, tells when
 	-- it is set, as its Presence does.
 	local held, told = {}, { Presence = p.rivet_presence }
+	p.rivet_held = held
 	function p.GetPropertyChangedSignal(_, name)
 		told[name] = told[name] or rivet_signal()
 		return told[name]
@@ -5459,7 +5467,13 @@ local function rivet_person(name, id, locale)
 		__tostring = function()
 			return name
 		end,
-		__index = held,
+		__index = function(_, key)
+			local v = held[key]
+			if v == nil and key == "Character" then
+				rivet_bodiless[p] = true
+			end
+			return v
+		end,
 		__newindex = function(_, key, v)
 			held[key] = v
 			if told[key] ~= nil then
@@ -5493,6 +5507,7 @@ function rivet_play.join(name, at, loading, locale)
 		rivet_ids[name] = id
 	end
 	local p = rivet_person(name, id, locale)
+	p.rivet_no_place = at == nil
 	table.insert(rivet_used, p)
 	if at ~= nil then
 		p.Character = rivet_play_body(name, at)
@@ -5503,7 +5518,7 @@ function rivet_play.join(name, at, loading, locale)
 		rivet_sides.join(p, rivet_list)
 	end
 	rivet_stand.PlayerAdded.fire(p)
-	if p.Character ~= nil then
+	if at ~= nil and p.Character ~= nil then
 		p.CharacterAdded.fire(p.Character)
 	end
 	-- As on Roblox, the player can play only after `PlayerAdded`: at once,
@@ -5569,7 +5584,7 @@ function rivet_play.leave(p)
 		end
 		task.wait()
 	end
-	if p.Character ~= nil then
+	if p.rivet_held.Character ~= nil then
 		p.CharacterRemoving.fire(p.Character)
 		p.Character:Destroy()
 		p.Character = nil
@@ -5803,6 +5818,12 @@ function rivet_play.input(p, verb, moves, value)
 		rivet_sides.heard(p)
 	end
 end
+function rivet_play.screen(p, words)
+	if rivet_sides ~= nil then
+		rivet_sides.press(p, words)
+		rivet_sides.heard(p)
+	end
+end
 local rivet_failed = nil
 rivet_real_game:GetService("ScriptContext").Error:Connect(function(message)
 	if rivet_failed == nil then
@@ -5819,7 +5840,7 @@ else
 	local test = rivet_tests[rivet_play.pick]
 	task.spawn(function()
 		local ok, message = xpcall(test[2], function(message)
-			return rivet_where(message, nil, test[2])
+			return rivet_where(message, nil, test[2], rivet_play)
 		end)
 		if ok then
 			rivet_result = "ok"
@@ -5843,6 +5864,18 @@ else
 	elseif rivet_result == "ok" and test[5] ~= nil and not test[5][1] then
 		-- It ran none of the `expect`s it holds: the first is there.
 		rivet_result = "unchecked\n" .. test[4]
+	end
+	if string.find(rivet_result, "^expect") then
+		for _, p in rivet_used do
+			if rivet_bodiless[p] and p.rivet_no_place then
+				local what, came = rivet_result, ""
+				local at = string.find(what, "\n  at ", 1, true)
+				if at ~= nil then
+					what, came = string.sub(what, 1, at - 1), string.sub(what, at)
+				end
+				rivet_result = `{what}\n  {p.Name} joined without \`at:\`, so their \`Character\` was nil{came}`
+			end
+		end
 	end
 end
 -- With `rivet test --verbose`: the bytes the server sent each player, weighed

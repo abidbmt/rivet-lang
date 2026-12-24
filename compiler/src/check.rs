@@ -101,6 +101,7 @@ pub fn check_names(
         product_names: HashMap::new(),
         in_test: false,
         plays: Vec::new(),
+        screen_presses: Vec::new(),
         loop_names: Vec::new(),
         escapes: Vec::new(),
         looping: None,
@@ -687,6 +688,8 @@ struct Checker<'a> {
     /// `Program::input_plays`, the key's span and what it names, which
     /// `heard` checks once the game is read.
     plays: Vec<(u32, Span, String, bool)>,
+    /// Each `press` of what a player's screen shows, by its words.
+    screen_presses: Vec<Span>,
     /// The loops named around the line being checked, `outer: for ...`,
     /// innermost last.
     loop_names: Vec<LoopName>,
@@ -8010,6 +8013,7 @@ impl<'a> Checker<'a> {
                 | Play::Leave
                 | Play::Call(_)
                 | Play::Input(..)
+                | Play::Screen
                 | Play::Crash
                 | Play::Outage,
                 _,
@@ -16634,7 +16638,7 @@ impl<'a> Checker<'a> {
                 "`tilt` takes the player, a stick or trigger, and where it is: `tilt(ana, .Thumbstick1, Vector2(0, 1))`, `tilt(ana, .ButtonR2, 0.5)`"
             }
             InputVerb::Press => {
-                "`press` takes the player and a key, or a touch button's text, and for an `Aim` where it aims: `press(ana, .ButtonA)`, `press(ana, \"Jump\")`, `press(ana, .MouseLeftButton, at: Vector3(0, 0, 20))`"
+                "`press` takes the player and a key, or the words on a button they see, and for an `Aim` where it aims: `press(ana, .ButtonA)`, `press(ana, \"Jump\")`, `press(ana, .MouseLeftButton, at: Vector3(0, 0, 20))`"
             }
             InputVerb::Hold => {
                 "`hold` takes the player and a key, or a touch button's text: `hold(ana, .LeftShift)`"
@@ -16668,7 +16672,32 @@ impl<'a> Checker<'a> {
                 self.key_member(k.span);
                 (k.text.clone(), false)
             }
-            ExprKind::String(t) if verb != InputVerb::Tilt => (t.clone(), true),
+            // Words no touch button has are a button's of a screen.
+            ExprKind::String(t)
+                if verb != InputVerb::Tilt
+                    && (verb != InputVerb::Press
+                        || self.p.inputs.iter().any(|def| {
+                            def.actions
+                                .iter()
+                                .any(|a| a.touch.as_deref() == Some(t.as_str()))
+                        })) =>
+            {
+                (t.clone(), true)
+            }
+            _ if verb == InputVerb::Press && at_arg.is_none() => {
+                let words = self.expr(args[1].value, Some(STRING));
+                let ty = self.p.expr(words).ty;
+                if !self.p.types.fits(ty, STRING) {
+                    if !matches!(self.p.types.get(ty), Ty::Error) {
+                        self.error(key.span, usage.to_string());
+                    }
+                    return self.err_expr(span);
+                }
+                self.screen_presses.push(key.span);
+                return self
+                    .p
+                    .add(TExprKind::Play(Play::Screen, vec![who, words]), UNIT, span);
+            }
             _ => {
                 self.error(key.span, usage.to_string());
                 return self.err_expr(span);
@@ -16700,7 +16729,7 @@ impl<'a> Checker<'a> {
             };
             self.diags.push(
                 Diagnostic::new(key.span, msg).help(
-                    "a test presses what the game's `input struct`s name in `@keys(...)`; it can't use a `ProximityPrompt` or a `ClickDetector`, so it calls the function their `on` calls",
+                    "a test presses what the game's `input struct`s name in `@keys(...)` and what a player's screen shows, by its words; it can't use a `ClickDetector`, so it calls the function its `on` calls",
                 ),
             );
             return self.err_expr(span);
@@ -20246,6 +20275,16 @@ impl<'a> Checker<'a> {
             };
             let help = alone(h, &def.name, action);
             self.diags.push(Diagnostic::new(x.span, msg).help(help));
+        }
+        // Only a client's code makes a screen.
+        let presses = std::mem::take(&mut self.screen_presses);
+        if !crate::luau::has_client(&self.p) {
+            for span in presses {
+                self.diags.push(
+                    Diagnostic::new(span, "no player sees a button: the game has no client code, nor a touch button with these words")
+                        .help("a touch button is an action's, `@keys(.Space, .ButtonA, touch: \"Jump\")`; a screen's own is made in a `client` block"),
+                );
+            }
         }
         for (k, span, what, touch) in std::mem::take(&mut self.plays) {
             let moves = std::mem::take(&mut self.p.input_plays[k as usize]);

@@ -305,9 +305,14 @@ return function(S, options)
 	local function fields(p, ops)
 		local was = people[p]
 		for _, key in FIELDS do
-			if was[key] ~= p[key] then
-				was[key] = p[key]
-				table.insert(ops, { kind = "field", i = p.rivet_root, key = key, value = carry(p[key]) })
+			-- Read past the player's own table, which notes a game that asks for a character that isn't there.
+			local now = rawget(p, key)
+			if now == nil then
+				now = p.rivet_held[key]
+			end
+			if was[key] ~= now then
+				was[key] = now
+				table.insert(ops, { kind = "field", i = p.rivet_root, key = key, value = carry(now) })
 			end
 		end
 	end
@@ -1240,6 +1245,194 @@ return function(S, options)
 				side.pressed, side.aimed = nil, nil
 			end
 		end)
+	end
+
+	-- What Roblox gives a button's `Activated`: where the pointer was.
+	local CLICK = setmetatable({
+		Position = vector.create(640, 360, 0), Delta = vector.zero,
+	}, { __type = "InputObject", __index = function(_, k)
+		if k == "UserInputType" then
+			return S.Enum.UserInputType.MouseButton1
+		elseif k == "UserInputState" then
+			return S.Enum.UserInputState.End
+		end
+		return gap(`has no \`InputObject.{k}\``)
+	end })
+
+	-- Whether an Instance on a screen shows these words: its own, or those of a label on it.
+	local function says(i, words: string): boolean
+		if I.is_a(rec[i].class, "TextButton") or I.is_a(rec[i].class, "TextLabel") then
+			local text = i.Text
+			if text == words or i.RichText and string.gsub(text, "<[^>]->", "") == words then
+				return true
+			end
+		end
+		for _, k in rec[i].kids do
+			if I.is_a(rec[k].class, "GuiObject") and k.Visible and not I.is_a(rec[k].class, "GuiButton") and says(k, words) then
+				return true
+			end
+		end
+		return false
+	end
+
+	-- The buttons a player's screen shows, first to last.
+	local function buttons_on(side)
+		local found = {}
+		local function look(i)
+			local class = rec[i].class
+			if I.is_a(class, "LayerCollector") and not i.Enabled or I.is_a(class, "GuiObject") and not i.Visible then
+				return
+			elseif I.is_a(class, "GuiButton") and i.Active and i.Interactable then
+				table.insert(found, i)
+			end
+			for _, k in rec[i].kids do
+				look(k)
+			end
+		end
+		local screen = methods.FindFirstChildOfClass(side.player, "PlayerGui")
+		if screen ~= nil then
+			look(screen)
+		end
+		return found
+	end
+
+	-- The prompts in a player's world, the nearest first: each shows to who stands within its distance.
+	local function prompts_by(side, here: vector?)
+		local found = {}
+		for _, i in if here then methods.GetDescendants(side.services.Workspace) else {} do
+			if I.is_a(rec[i].class, "ProximityPrompt") and i.Enabled then
+				local on = rec[i].parent
+				local class = rec[on].class
+				local at = if I.is_a(class, "Attachment") then on.WorldPosition
+					elseif I.is_a(class, "BasePart") then on.Position
+					elseif I.is_a(class, "Model") then on:GetPivot().Position
+					else nil
+				local far = at and vector.magnitude(at - here :: vector)
+				if far then
+					table.insert(found, { i = i, far = far, within = i.MaxActivationDistance, holds = i.HoldDuration })
+				end
+			end
+		end
+		table.sort(found, function(a, b)
+			return a.far < b.far
+		end)
+		return found
+	end
+
+	-- A press on what a player's screen shows with these words: a button, as a mouse presses it, or the nearest
+	-- prompt, held for as long as it asks.
+	function sides_api.press(p, words: string)
+		local side = side_of[p]
+		if side == nil or not side.started or stopped(side) then
+			return
+		end
+		local buttons, prompts, seen = {}, {}, {}
+		local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+		local here = root and root.Position
+		I.on(side, function()
+			for _, i in buttons_on(side) do
+				if says(i, words) then
+					table.insert(buttons, i)
+				elseif #seen < 8 and I.is_a(rec[i].class, "TextButton") and i.Text ~= "" then
+					table.insert(seen, `"{i.Text}"`)
+				end
+			end
+			for _, one in prompts_by(side, here) do
+				if one.i.ActionText == words then
+					table.insert(prompts, one)
+				elseif one.far <= one.within then
+					table.insert(seen, `the prompt "{one.i.ActionText}"`)
+				end
+			end
+		end)
+		if #buttons > 1 then
+			error(`{#buttons} buttons on {side.name}'s screen say "{words}": give the one meant words of its own`, 0)
+		elseif #buttons == 0 and #prompts > 0 and prompts[1].far > prompts[1].within then
+			local one = prompts[1]
+			error(
+				`{side.name} is {math.round(one.far)} studs from the prompt "{words}", which shows within {one.within}`, 0
+			)
+		elseif #buttons == 0 and #prompts == 0 then
+			error(
+				`no button on {side.name}'s screen says "{words}"` .. if #seen > 0 then `: it shows {table.concat(seen, ", ")}` else ": it shows none",
+				0
+			)
+		end
+		-- What the player's program sends for it at once, the test waits for.
+		local function theirs(f)
+			I.on(side, function()
+				side.pressed = true
+				f()
+				run_deferred()
+				side.pressed = nil
+			end)
+		end
+		local function tell(i, name: string, ...)
+			local s = rec[i].signals[name]
+			if s ~= nil then
+				s.now(...)
+			end
+		end
+		local button, prompt = buttons[1], prompts[1] and prompts[1].i
+		if button ~= nil then
+			theirs(function()
+				if side.over ~= button then
+					if side.over ~= nil then
+						tell(side.over, "MouseLeave", 640, 360)
+					end
+					side.over = button
+					tell(button, "MouseEnter", 640, 360)
+				end
+				tell(button, "MouseButton1Down", 640, 360)
+				tell(button, "MouseButton1Up", 640, 360)
+				tell(button, "MouseButton1Click")
+				tell(button, "Activated", CLICK, 1)
+			end)
+			return
+		end
+		-- Roblox tells the player's own program and the server's.
+		local there = side.origin[prompt]
+		local function told(name: string)
+			theirs(function()
+				tell(prompt, name, side.player)
+			end)
+			if there ~= nil then
+				local s = rec[there].signals[name]
+				if s ~= nil and ping > 0 then
+					S.task.delay(ping / 2, s.now, p)
+				elseif s ~= nil then
+					s.now(p)
+				end
+			end
+		end
+		local held = prompts[1].holds
+		local function done()
+			if held > 0 then
+				told("PromptButtonHoldEnded")
+			end
+			told("Triggered")
+			told("TriggerEnded")
+		end
+		if held > 0 then
+			told("PromptButtonHoldBegan")
+			S.task.delay(held, function()
+				if side.gone or stopped(side) then
+					return
+				end
+				local still = false
+				I.on(side, function()
+					still = rec[prompt].parent ~= nil and prompt.Enabled
+				end)
+				if still then
+					done()
+				end
+			end)
+		else
+			done()
+			if ping > 0 and coroutine.isyieldable() then
+				S.task.wait(ping / 2)
+			end
+		end
 	end
 
 	-- Whether a player's program runs, and the server has heard what it sent
