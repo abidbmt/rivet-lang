@@ -184,7 +184,7 @@ fn on_all(
 fn loaded(path: &Path) -> Result<SourceFile, String> {
     let name = path.file_name().unwrap().to_string_lossy().into_owned();
     if name == "main.rivet" {
-        return Ok(rivet::project::load(path.parent().unwrap())?);
+        return rivet::project::load(path.parent().unwrap());
     }
     Ok(SourceFile::alone(
         name,
