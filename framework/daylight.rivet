@@ -30,14 +30,14 @@ let DROP = "rbxasset://textures/particles/sparkles_main.dds"
 client let DAY_AIR = Color3.fromRGB(176, 198, 218)
 client let GREY_AIR = Color3.fromRGB(178, 183, 188)
 client let LOW_AIR = Color3.fromRGB(226, 182, 146)
-client let DUSK_AIR = Color3.fromRGB(104, 108, 134)
-client let MOON_AIR = Color3.fromRGB(52, 60, 82)
-client let NIGHT_AIR = Color3.fromRGB(38, 44, 57)
+client let DUSK_AIR = Color3.fromRGB(98, 108, 150)
+client let MOON_AIR = Color3.fromRGB(42, 60, 100)
+client let NIGHT_AIR = Color3.fromRGB(32, 43, 68)
 
 client let DAY_HIGH = Color3.fromRGB(86, 138, 206)
 client let LOW_HIGH = Color3.fromRGB(122, 142, 178)
-client let DUSK_HIGH = Color3.fromRGB(62, 72, 108)
-client let MOON_HIGH = Color3.fromRGB(34, 41, 60)
+client let DUSK_HIGH = Color3.fromRGB(54, 72, 124)
+client let MOON_HIGH = Color3.fromRGB(26, 40, 74)
 
 -- What lights the shadows when the sky does not: Roblox's own goes dark as soon as the sun is down.
 client let GREY_LIGHT = Color3.fromRGB(204, 208, 214)
@@ -134,7 +134,7 @@ client fn draw_light(noon: RivetNoon, air: SkyAir, lit: number, clouds: Clouds, 
     Lighting.FogStart = 0
     Lighting.FogEnd = sees * METRE
 
-    -- Fog leaves the sky as it is, so a veil before it takes the fog's colour: all of it in fog, most of it under cloud,
+    -- Fog leaves the sky as it is, so a veil before it takes the fog's colour: all of it in fog, some of it under cloud,
     -- and under a clear sky the more the nearer to the horizon. At night nothing far stands out against it, but the stars
     -- show through higher up.
     let fogged = eased(1.6 - math.log10(air.fog / 100))
@@ -142,23 +142,28 @@ client fn draw_light(noon: RivetNoon, air: SkyAir, lit: number, clouds: Clouds, 
     let low = eased((8 - air.sun) / 8)
     let clear_high = by_sun(air.sun, DAY_HIGH, LOW_HIGH, DUSK_HIGH, MOON_HIGH)
     let high = mixed(mixed(clear_high, dimmed(color, 0.92), air.cloud), color, fogged)
-    let far = math.max(gone, 0.9 * air.cloud, 0.5 + 0.45 * low)
-    let over = math.max(fogged, 0.85 * air.cloud, 0.3 + 0.25 * low)
+    let far = math.max(gone, math.lerp(0.5 + 0.45 * low, 0.6, air.cloud))
+    let over = math.max(fogged, math.lerp(0.3 + 0.25 * low, 0.35, air.cloud))
     let half = mixed(color, high, 0.6)
+
+    -- What is gone has the fog's colour also where it stands high, as a hill does, so the sky has it up to there.
+    let hill = math.lerp(7, 26, gone)
+    let middle = math.lerp(18, 42, gone)
+    let top = math.lerp(50, 65, gone)
 
     veil.gradient.Color = ColorSequence([
         ColorSequenceKeypoint(0, high),
-        ColorSequenceKeypoint(slope(50), high),
-        ColorSequenceKeypoint(slope(18), half),
-        ColorSequenceKeypoint(slope(7), color),
+        ColorSequenceKeypoint(slope(top), high),
+        ColorSequenceKeypoint(slope(middle), half),
+        ColorSequenceKeypoint(slope(hill), color),
         ColorSequenceKeypoint(1, color),
     ])
 
     veil.gradient.Transparency = NumberSequence([
         NumberSequenceKeypoint(0, 1 - over),
-        NumberSequenceKeypoint(slope(50), 1 - over),
-        NumberSequenceKeypoint(slope(18), 1 - math.lerp(far, over, 0.6)),
-        NumberSequenceKeypoint(slope(7), 1 - far),
+        NumberSequenceKeypoint(slope(top), 1 - over),
+        NumberSequenceKeypoint(slope(middle), 1 - math.lerp(far, over, 0.6)),
+        NumberSequenceKeypoint(slope(hill), 1 - far),
         NumberSequenceKeypoint(1, 1 - far),
     ])
 
@@ -168,9 +173,9 @@ client fn draw_light(noon: RivetNoon, air: SkyAir, lit: number, clouds: Clouds, 
 
     workspace.GlobalWind = air.wind * METRE
 
-    clouds.Cover = 0.4 + 0.6 * air.cloud
+    clouds.Cover = 0.4 + 0.46 * air.cloud
     clouds.Density = (0.05 + 0.75 * air.cloud * math.min(0.6 + air.rain / 12, 1)) * (1 - fogged)
-    clouds.Color = mixed(dimmed(Color3(1, 1, 1), dull), color, dark)
+    clouds.Color = mixed(dimmed(Color3(1, 1, 1), dull * (1 - 0.35 * air.cloud)), color, dark)
 }
 
 ------------------------------------------------------------------------
