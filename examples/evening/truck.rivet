@@ -1,10 +1,15 @@
+use rivet.car.{CarMotion}
 use numbers.{METRE, numbers}
 use valley.{Place, road}
 
--- The truck: where it is follows from when it left, so that every screen has it in the same place and nobody has to be
--- told where it is thirty times a second. A program drives.
+-- The truck: who sits on it, and where it is. In an evening in fast time that follows from when it left, and in the valley
+-- itself from how it drives (wheels.rivet).
 
 let LONG = 6 * METRE
+let SLOW = 0.3 * METRE       -- a second, and it stands
+
+-- From the ground to the middle of its weight.
+pub let MIDDLE = 1 * METRE
 
 -- The road's points in studs, and how far along it each lies.
 pub struct Track {
@@ -58,7 +63,6 @@ fn track() -> Track {
 }
 
 pub let the_road = track()
-pub client let my_road = track()
 
 -- One drive, from one point of the road to another, on the evening's clock.
 pub struct Run {
@@ -103,8 +107,15 @@ pub fn truck_place(road: Track, run: Run, clock: number) -> CFrame {
     CFrame.lookAt((front + back) / 2, front)
 }
 
--- The feet of whoever sits there, measured from the truck: two benches, four on each.
+-- The seat in the cab.
+pub let WHEEL = 9
+
+-- The feet of whoever sits there, measured from the truck: two benches, four on each, and the wheel.
 pub fn seat_at(seat: int) -> CFrame {
+    if seat == WHEEL {
+        return CFrame(Vector3(-0.5, 0.75, -2) * METRE)
+    }
+
     let left = seat % 2 == 1
     let row = (seat - 1) // 2
     CFrame(Vector3(if left { -0.65 } else { 0.65 }, 0.75, -0.6 + row * 0.95) * METRE) * CFrame.Angles(0, if left { -math.pi / 2 } else { math.pi / 2 }, 0)
@@ -114,22 +125,40 @@ pub struct Truck {
     run: Run
 
     -- Who sits where, by their numbers, 0 for nobody.
-    seats: [int] = [0, 0, 0, 0, 0, 0, 0, 0]
+    seats: [int] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
 
     -- Where it stands, or drives to, and since when somebody waits in it.
     stop: Place = .Camp
     waits: number? = nil
 
+    -- How it drives, in the valley itself.
+    body: CarMotion? = nil
+
     fn stands(self, clock: number) -> bool {
-        clock >= self.run.began + self.run.takes()
+        if let body = self.body {
+            body.speed.Magnitude < SLOW and (self.driven() or self.arrived())
+        } else {
+            clock >= self.run.began + self.run.takes()
+        }
     }
 
+    -- Whether a player has the wheel.
+    fn driven(self) -> bool {
+        self.seats[WHEEL] != 0
+    }
+
+    fn arrived(self) -> bool {
+        math.abs(the_road.along(self.place(0).Position) - self.run.to) < 2 * METRE
+    }
+
+    -- A seat on the benches.
     fn free(self) -> int? {
-        table.find(self.seats, 0)
+        let seat = table.find(self.seats, 0) ?? return nil
+        if seat == WHEEL { nil } else { seat }
     }
 
     fn place(self, clock: number) -> CFrame {
-        truck_place(the_road, self.run, clock)
+        if let body = self.body { body.at * CFrame(0, -MIDDLE, 0) } else { truck_place(the_road, self.run, clock) }
     }
 
     -- Where one climbs on: behind it.
@@ -137,8 +166,25 @@ pub struct Truck {
         (self.place(clock) * CFrame(0, 0, 4 * METRE)).Position
     }
 
+    -- Where one climbs into the cab.
+    fn door(self, clock: number) -> Vector3 {
+        (self.place(clock) * CFrame(-2 * METRE, 0, -2 * METRE)).Position
+    }
+
     fn drive(self, stop: Place, clock: number) {
+        if self.driven() {
+            return
+        }
+
         self.run = Run(from: self.run.to, to: the_road.along(stop.at()), began: clock)
+        self.stop = stop
+        self.waits = nil
+    }
+
+    -- It stands where a player left it, near this place.
+    fn halt(self, stop: Place, clock: number) {
+        let here = the_road.along(self.place(clock).Position)
+        self.run = Run(from: here, to: here, began: clock)
         self.stop = stop
         self.waits = nil
     }

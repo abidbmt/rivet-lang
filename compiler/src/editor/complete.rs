@@ -913,7 +913,8 @@ impl Completer<'_> {
         }
     }
 
-    /// The items, the likeliest first, each once. Roblox's names that no
+    /// The items, the likeliest first, each once, and a name two files give
+    /// once for each. Roblox's names that no
     /// game used here, and other files' names, wait for a letter of theirs.
     fn sorted(mut self, typed: &str) -> Vec<Item> {
         let typed = typed.to_lowercase();
@@ -967,8 +968,9 @@ impl Completer<'_> {
         self.items
             .sort_by(|a, b| b.score.total_cmp(&a.score).then(a.label.cmp(&b.label)));
         let mut seen = HashSet::new();
-        self.items
-            .retain(|i| i.label != HERE && seen.insert((i.label.clone(), i.insert.is_some())));
+        self.items.retain(|i| {
+            i.label != HERE && seen.insert((i.label.clone(), i.insert.is_some(), i.module.clone()))
+        });
         self.items
     }
 }

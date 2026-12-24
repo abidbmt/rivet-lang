@@ -1,0 +1,12 @@
+-- Two files' names of one name in one file, and one of its own.
+use moves.{Way, price, RATE, Doing}
+use plans.{Way, price, RATE}
+use plans.{Lane as Road}
+
+struct Doing {
+    n: int
+}
+
+fn at(road: Road) -> int {
+    price() + RATE
+}

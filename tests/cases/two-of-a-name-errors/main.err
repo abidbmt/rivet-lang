@@ -1,0 +1,97 @@
+plans.rivet:20:18: error[files]: `Pack` is already a saved struct in moves.rivet, which saves know by its name, so a game has one of each name
+  20 | pub saved struct Pack {
+     |                  ^^^^
+    help: give this one another name
+both.rivet:2:30: error[twice]: `Doing` is already a name in this file
+  2 | use moves.{Way, price, RATE, Doing}
+    |                              ^^^^^
+   help: call the other another way here: `use moves.{Doing as MovesDoing}`
+both.rivet:3:12: error[files]: `Way` is moves.rivet's here already, by a `use` above
+  3 | use plans.{Way, price, RATE}
+    |            ^^^
+   help: call the other another way here: `use plans.{Way as PlansWay}`
+both.rivet:3:17: error[files]: `price` is moves.rivet's here already, by a `use` above
+  3 | use plans.{Way, price, RATE}
+    |                 ^^^^^
+   help: call the other another way here: `use plans.{price as plans_price}`
+both.rivet:3:24: error[files]: `RATE` is moves.rivet's here already, by a `use` above
+  3 | use plans.{Way, price, RATE}
+    |                        ^^^^
+   help: call the other another way here: `use plans.{RATE as PLANS_RATE}`
+both.rivet:4:12: error[files]: plans.rivet has no `Lane`
+  4 | use plans.{Lane as Road}
+    |            ^^^^
+both.rivet:10:13: error[no-name]: no type `Road`
+  10 | fn at(road: Road) -> int {
+     |             ^^^^
+lost.rivet:3:11: error[no-name]: no name `price` here
+  3 |     print(price())
+    |           ^^^^^
+   help: `price` is in moves.rivet and plans.rivet: `use moves.{price}`
+lost.rivet:4:13: error[no-name]: no name `Way` here
+  4 |     let a = Way(x: 1)
+    |             ^^^
+   help: `Way` is in moves.rivet and plans.rivet: `use moves.{Way}`
+lost.rivet:7:15: error[no-name]: no type `Way`
+  7 | fn typed(way: Way) {}
+    |               ^^^
+   help: `Way` is in moves.rivet and plans.rivet: `use moves.{Way}`
+neither.rivet:6:10: error[wrong-type]: expected moves.Way, and this is plans.Way
+  6 |     walk(plan_way(), .Standing, 3)
+    |          ^^^^^^^^^^
+   help: each file names its own types, so these are two
+neither.rivet:7:19: error[no-member]: `moves.Way` has no field `y`
+  7 |     let x = way().y
+    |                   ^
+   help: did you mean `x`?
+neither.rivet:8:24: error[needs-type]: a list holds one type, and this is plans.Way among moves.Way
+  8 |     let list = [way(), plan_way()]
+    |                        ^^^^^^^^^^
+main.rivet:10:6: error[wrong-type]: expected Step, and this is Way
+  10 | walk(way(), Doing.Standing, 3 as Paces)
+     |      ^^^^^
+main.rivet:10:13: error[wrong-type]: expected moves.Doing, and this is Doing
+  10 | walk(way(), Doing.Standing, 3 as Paces)
+     |             ^^^^^^^^^^^^^^
+    help: each file names its own types, so these are two: `use moves.{Doing as MovesDoing}` brings in the other file's
+main.rivet:10:29: error[wrong-type]: expected moves.Paces, and this is Paces
+  10 | walk(way(), Doing.Standing, 3 as Paces)
+     |                             ^^^^^^^^^^
+    help: each file names its own types, so these are two: `use moves.{Paces as MovesPaces}` brings in the other file's
+main.rivet:14:19: error[wrong-type]: a `{value}` in a string is never nil, and this is [Way]?
+  14 |     print("{way} {ways} {step}")
+     |                   ^^^^
+    help: handle the nil first: `let ways = ways ?? return`
+main.rivet:17:6: error[wrong-type]: expected Way, and this is Step
+  17 | mine(step(), [step()], |s| step())
+     |      ^^^^^^
+main.rivet:17:15: error[wrong-type]: expected Way, and this is Step
+  17 | mine(step(), [step()], |s| step())
+     |               ^^^^^^
+main.rivet:17:28: error[wrong-type]: expected Way, and this is Step
+  17 | mine(step(), [step()], |s| step())
+     |                            ^^^^^^
+main.rivet:18:19: error[wrong-type]: expected Step, and this is Way
+  18 | let other: Step = way()
+     |                   ^^^^^
+main.rivet:19:14: error[no-member]: `Step` has no field `y`
+  19 | print(step().y)
+     |              ^
+    help: did you mean `x`?
+main.rivet:20:13: error[no-member]: `Way` has no field `x`
+  20 | print(way().x)
+     |             ^
+    help: did you mean `y`?
+main.rivet:21:8: error[no-member]: `Step` has no method `go`
+  21 | step().go()
+     |        ^^
+main.rivet:22:18: error[wrong-type]: expected Part, and this is Instance
+  22 | let part: Part = workspace.FindFirstChildOfClass("Part")!
+     |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+main.rivet:23:7: error[no-name]: no name `Lane` here
+  23 | print(Lane(1))
+     |       ^^^^
+    help: did you mean `Plane`?
+main.rivet:26:5: error[wrong-type]: expected Step, and this is Way
+  26 |     way
+     |     ^^^

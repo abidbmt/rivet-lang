@@ -357,7 +357,7 @@ end
 
 None of them may be optional, since they travel as a list, which a `nil` would cut short: give back a struct, whose fields may be.
 
-What the server sent that player before the answer arrives first. If the server drops the call, at a check or a limit, or stops inside it, the client's `await` stops, naming the line. A `client remote fn` gives back nothing, since the server never waits on a client.
+What the server sent that player before the answer arrives first. If the server drops the call, at a check or a limit, or stops inside it, the client's `await` stops, naming the line. The server never waits on a client, so a `client remote fn` gives back a value only to [a test](testing.md#players).
 
 ## State that only needs its newest value
 
@@ -661,7 +661,7 @@ An Instance a server remote gives back is waited for too, by the same `await`. W
 
 ## Testing a remote
 
-In a test, a server remote is called with the player first, and goes through the same checks and `@limit` as a client's call; `built.last(ana)` is the last value the client remote sent Ana. See [testing](testing.md).
+In a test, a server remote is called with the player first, and goes through the same checks and `@limit` as a client's call; `built.last(ana)` is the last value the client remote sent Ana. A `client remote fn` that gives back a value, `await her_bag(ana)`, tells the test what Ana's side holds. See [testing](testing.md).
 
 ## Where it is in the reference
 

@@ -1,0 +1,10 @@
+-- This file has a name for neither `Way`.
+use moves.{walk, way}
+use plans.{way as plan_way}
+
+pub fn mixed() {
+    walk(plan_way(), .Standing, 3)
+    let x = way().y
+    let list = [way(), plan_way()]
+    print("{x} {list}")
+}

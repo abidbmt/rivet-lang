@@ -2,14 +2,10 @@ shop.rivet:1:12: error[order]: `from_extra` is set when extra.rivet runs, which 
   1 | use extra.{from_extra}
     |            ^^^^^^^^^^
    help: a file runs after the files it uses; in a circle of `use`s only functions, structs and enums go both ways
-extra.rivet:4:12: error[files]: `Bag` is already a struct in shop.rivet, and a game names each `pub` type, saved struct and remote once
-  4 | pub struct Bag {
-    |            ^^^
-   help: give this one another name; a plain type with no `pub` is its file's own
-extra.rivet:8:18: error[files]: `sell` is already a remote in shop.rivet, and a game names each `pub` type, saved struct and remote once
+extra.rivet:8:18: error[files]: `sell` is already a remote in shop.rivet, which Roblox knows by its name, so a game has one of each name
   8 | server remote fn sell(player: Player) {}
     |                  ^^^^
-   help: Roblox knows it by name: give this one another
+   help: give this one another name
 main.rivet:2:23: error[files]: shop.rivet has no `missing`
   2 | use shop.{Bag, price, missing, secret}
     |                       ^^^^^^^

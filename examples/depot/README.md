@@ -26,7 +26,7 @@ of their own, the first to come the farthest, so that nobody stands in the way o
 waits: whoever is too near is pushed apart, a little softly, so a crowd flows through a gap like sand.
 
 **Cars in front.** Sent off together, the cars lead, a little faster than the men, and the guns come last.
-Where two crowds meet, men slip past each other, and cars never drive into each other.
+Where two crowds meet, men slip past each other, and cars never drive into each other, and nobody is pressed into a car.
 
 **At once.** A client starts the units it sends at the click, by its own map, and slides them over to where
 the server says a third of a second later. The server starts them in its next step.

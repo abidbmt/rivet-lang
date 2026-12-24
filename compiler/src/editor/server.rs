@@ -1018,6 +1018,23 @@ impl Server {
         }
     }
 
+    /// Whether the name at a point is one its file calls something by itself,
+    /// `use moves.{Way as MoveWay}`.
+    fn called_here(a: &Analysis, at: Span, sym: Sym) -> bool {
+        a.def_span(sym).is_some_and(|def| a.text(def) != a.text(at))
+    }
+
+    /// Every place a rename at `at` changes. A name's own changes wherever it
+    /// is said, and leaves what a file calls it; what a file calls it changes
+    /// in that file.
+    fn named(a: &Analysis, sym: Sym, at: Span, called: bool) -> Vec<Span> {
+        let mut out = a.references(sym);
+        out.retain(|&sp| {
+            a.text(sp) == a.text(at) && (!called || a.part_of(sp.start) == a.part_of(at.start))
+        });
+        out
+    }
+
     fn prepare_rename(&self, params: &Json) -> Result<Json, Failed> {
         let Some((_, _, a, at)) = self.offset(params) else {
             return Ok(Json::Null);
@@ -1056,16 +1073,18 @@ impl Server {
                     .into(),
             ));
         }
-        let (_, sym) = Self::renamable(a, at)?;
-        let mut edits: Vec<(usize, Span, String)> = a
-            .references(sym)
+        let (span, sym) = Self::renamable(a, at)?;
+        let called = Self::called_here(a, span, sym);
+        let old_len = span.end - span.start;
+        let mut edits: Vec<(usize, Span, String)> = Self::named(a, sym, span, called)
             .into_iter()
             .map(|sp| (a.part_of(sp.start), sp, new.to_string()))
             .collect();
         // A saved or tag struct keeps its old name for its data store or
         // its tag: `@was(Garden)` above it, once; renamed back to that
         // name, it needs none.
-        if let Sym::Struct(s) = sym
+        if !called
+            && let Sym::Struct(s) = sym
             && let def = &a.program.structs[s as usize]
             && (def.saved || def.tag.is_some())
             && let Some(at) = a.def_span(sym)
@@ -1149,9 +1168,9 @@ impl Server {
             // Each renamed name must still mean the one thing, and nothing
             // else may come to mean it: `new` must not hide, or be hidden by,
             // a name already there.
-            let grown = new.len() as i64
-                - (a.references(sym).first().map_or(0, |s| s.end - s.start)) as i64;
+            let grown = new.len() as i64 - old_len as i64;
             let mut meant = HashSet::new();
+            let mut first = None;
             let mut count = 0;
             for (part, sp, t) in &edits {
                 if t != new {
@@ -1176,6 +1195,7 @@ impl Server {
                 };
                 let at = np.start as i64 + local + shift;
                 count += 1;
+                first.get_or_insert(Span::new(at as usize, at as usize + new.len()));
                 match after.meaning_at(at as u32) {
                     Some((_, Meaning::Own(s))) => {
                         meant.insert(s);
@@ -1189,7 +1209,8 @@ impl Server {
                 && meant
                     .iter()
                     .next()
-                    .is_some_and(|s| after.references(*s).len() == count);
+                    .zip(first)
+                    .is_some_and(|(&s, at)| Self::named(&after, s, at, called).len() == count);
             if !same {
                 return Err(Failed(format!(
                     "`{new}` is already a name there: renamed, some names would mean something else"

@@ -1977,7 +1977,7 @@ on mud.entered |player, stay| {
 
 ## Screens
 
-A screen is written once, as a tree of Instances whose properties read the game's state; when a `var` they read changes, they are set again. A `for` or `if` in the tree is made again when what it reads changes. Write the tree, never a handler that sets `.Text`.
+A screen is written once, as a tree of Instances whose properties read the game's state; when what they read changes, they are set again, whatever name holds it: `tag(foe)` shows its foe's health. A `for` or `if` in the tree is made again when what it reads changes. Write the tree, never a handler that sets `.Text`.
 
 ```rivet
 client var picked = Weapon.Blaster
@@ -2180,13 +2180,15 @@ A map, a model to clone or a screen laid out by hand is built in Studio and kept
 
 A game of more than a few hundred lines is split by part: the rules, the world, the round, the screens. `pub` only what another file uses. `main.rivet` runs last and starts the game. Shared numbers and colours sit in one file the others `use`.
 
+A type has the name its own file reads best with, `Way` or `Hit`, and gives way to no other file's, Rivet's framework included. The file that uses both calls the other's another way, `use rivet.moves.{Way as BladeWay}`; the rest never hear of it. Without two of a name, keep the name its file gave: `as` for a shorter word hides what a reader would search for.
+
 Luau a game still keeps is started from `main.rivet`, `use "@game/ServerScriptService/RoundHandler"`, not by a Script of its own in `place/` that requires it: the game then starts from Rivet's module, as every check on Roblox starts it.
 
 A kept Luau module the game calls is used by its path alone, `use "@game/ServerScriptService/RoundHandler" as rounds`, so its calls are checked against the Luau's own types, which stay in the Luau: a value Rivet can't read gets its type there, `:: Part`, not a block of its types written again in Rivet. The block, `use "@game/..." as shop { fn open(player: Player) }`, is for a module the game's folder doesn't hold.
 
 ## Tests
 
-A test sits in the file of what it checks, and reads as the game does: `join` plays a player, a remote is called with the player first, `await task.wait` moves the clock. In a test, `!` is right: a `nil` is a failure.
+A test sits in the file of what it checks, and reads as the game does: `join` plays a player, a remote is called with the player first, `await task.wait` moves the clock, and a `client remote fn` that gives back a value reads what a player's screen has. In a test, `!` is right: a `nil` is a failure.
 
 ```rivet
 test("a finish pays ten coins") {

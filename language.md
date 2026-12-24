@@ -1423,7 +1423,7 @@ client remote fn show_glider(glider: Glider) {
 }
 ```
 
-A server remote can give back a value, or several as a tuple, `-> (bool, string)`, none of them optional. Its client waits for it with `await`, and the call stops, naming the line, if the server dropped it or stopped in it. What the server sent that player before the answer arrives first. An Instance given back alone, `-> Model`, is waited for as a client remote's is, and the call stops if it never comes; inside a list or a struct it is `Model?`. A `client remote fn` gives back nothing, since the server never waits on a client.
+A server remote can give back a value, or several as a tuple, `-> (bool, string)`, none of them optional. Its client waits for it with `await`, and the call stops, naming the line, if the server dropped it or stopped in it. What the server sent that player before the answer arrives first. An Instance given back alone, `-> Model`, is waited for as a client remote's is, and the call stops if it never comes; inside a list or a struct it is `Model?`. The server never waits on a client, so only a test calls a `client remote fn` that gives back a value, `let bag = await her_bag(ana)`, which reads what that player's side holds; what it gives back follows the same rules, and it isn't in the live game.
 
 ```rivet
 enum Opening {
@@ -1912,9 +1912,9 @@ An Instance's children go in a block after it. A line or `let` there whose value
 
 A `UIListLayout` or `UIGridLayout` shows its Instance's children in the order written, and still does after rows come, go or move and an `if` is made again: Rivet gives them their `LayoutOrder`. Where the code gives any of them one, it orders them all itself. `SortOrder: .Name` sorts them by name, as Roblox does unless told.
 
-A property follows what its value reads, through the functions it calls: when a `var` it reads changes, or what it reads in a struct, list or map that `var` holds, the property is set again, whatever name the change is made through: `coins = 5`, `names.push(x)`, `stats.coins += 1`, a loop's `row.coins += 1`, or a function given one of the rows. A `for`, `if` or `match` in the block is made again when what its head reads changes; a `for x in list` whose rows read nothing else that changes keeps each row whose item is the same as before, a `for (i, x) in list.enumerate()` each row whose item is the same at the same place, and a `for i in a..b` each row whose `i` is still in the range. While it is made the block can't change what it is made from; a handler in it runs later, so a row's own button may take the row out of the list: `on button.Activated { things.retain(|x| x != name) }`. A `var` in a function is followed for the Instances that call makes: each call has its own, and it ends with them. A function that gives an Instance follows what it is given, as it would written in place: `caption("{Garden.mine.coins} coins")` sets the label's `Text` again when the coins change, through every such function that passes it on. A `let` in such a function, or in an Instance's block, follows what it read, so `if rich` is made again when `Garden.mine.coins >= 100` changes; a `let` anywhere else, and a `Moment` anywhere, keeps the value it was given. A value that changes something as it is worked out is worked out once, and a property that reads it warns. Changes one after another, `first = top` then `last = bottom`, run what follows them once, after both. On a client, `Garden.mine` is its own player's saved struct, and `Ready.mine` its player struct, as the server last sent it: read-only, never `nil`, and followed as a `var` is. A property of a Roblox service is followed too, so a screen fits the device: `UserInputService.PreferredInput` (keyboard and mouse, gamepad or touch, whichever the player used last) and `GuiService.ViewportDisplaySize` (`Small` for a phone, `Large` for a TV) set it again when they change. So is a property of any Instance it reads: `"{humanoid.Health}"` is set again when the health changes, and `me.Character?.Humanoid.Health ?? 0` goes on with the next character. The few that Roblox changes without telling, such as a Part's `Position`, a sound's `TimePosition` and `mouse.X`, are read again every frame, as the clock is. A property that reads `Moment.now()`, through the functions it calls, follows the clock: it is worked out again every frame, and set only when what it shows changed, so `"{clock_to(ends)} left"` is set once a second. A `for`, `if` or `match` whose head reads the clock, or what Roblox changes without telling, is an error, since it would be made again every frame: read it in a property, `Visible: Moment.now() < ends`. A client remote can send lists, structs, maps keyed by strings or enums, and enums with values.
+A property follows what its value reads, through the functions it calls: when a `var` it reads changes, or what it reads in a struct, list or map, the property is set again, whatever name the change is made through: `coins = 5`, `names.push(x)`, `stats.coins += 1`, a loop's `row.coins += 1`, or a function given one of the rows. The name it reads that struct, list or map by may be any: a `var`, a `let`, a loop's name, or a parameter, so `tag(foe)` shows its own foe's health. What the game's code of each frame changes, `on RunService.Heartbeat`, is read once a frame instead, and set where it differs; so is what a loop's name or a parameter holds. A `for`, `if` or `match` in the block is made again when what its head reads changes; a `for x in list` whose rows read nothing else that changes keeps each row whose item is the same as before, a `for (i, x) in list.enumerate()` each row whose item is the same at the same place, and a `for i in a..b` each row whose `i` is still in the range. While it is made the block can't change what it is made from; a handler in it runs later, so a row's own button may take the row out of the list: `on button.Activated { things.retain(|x| x != name) }`. A `var` in a function is followed for the Instances that call makes: each call has its own, and it ends with them. A function that gives an Instance follows what it is given, as it would written in place: `caption("{Garden.mine.coins} coins")` sets the label's `Text` again when the coins change, through every such function that passes it on. A `let` in such a function, or in an Instance's block, follows what it read, so `if rich` is made again when `Garden.mine.coins >= 100` changes; a `let` anywhere else, and a `Moment` anywhere, keeps the value it was given, and what changes in a struct, list or map it holds is followed. A value that changes something as it is worked out is worked out once, and a property that reads it warns. Changes one after another, `first = top` then `last = bottom`, run what follows them once, after both. On a client, `Garden.mine` is its own player's saved struct, and `Ready.mine` its player struct, as the server last sent it: read-only, never `nil`, and followed as a `var` is. A property of a Roblox service is followed too, so a screen fits the device: `UserInputService.PreferredInput` (keyboard and mouse, gamepad or touch, whichever the player used last) and `GuiService.ViewportDisplaySize` (`Small` for a phone, `Large` for a TV) set it again when they change. So is a property of any Instance it reads: `"{humanoid.Health}"` is set again when the health changes, and `me.Character?.Humanoid.Health ?? 0` goes on with the next character. The few that Roblox changes without telling, such as a Part's `Position`, a sound's `TimePosition` and `mouse.X`, are read again every frame, as the clock is. A property that reads `Moment.now()`, through the functions it calls, follows the clock: it is worked out again every frame, and set only when what it shows changed, so `"{clock_to(ends)} left"` is set once a second. An `if` or `match` whose head reads the clock, or what Roblox changes without telling, asks every frame, and is made again only when its answer changes: `if Moment.now() < ends { ... }`. An `if let`, a `match` that names a case's values, and a `for` that skips some rows would be made again every frame, so they are errors there. A client remote can send lists, structs, maps keyed by strings or enums, and enums with values.
 
-What is built in the world stays as it was built: a Part, a light or a sound follows a `var` at the top of a file, or one a handler sets, `on prompt.Triggered { is_open = not is_open }`, a synced name, `Garden.mine`, a tag's field, a service's property and the clock. It keeps the rest as it was then: a function's or a loop's own `var`, a `let`, what a function was given, and a field of a struct it got, so `Part(Position: soldier.at)` stays where the soldier stood. What shows follows all it reads, as above, wherever it is made: a Gui with all in it, a `ProximityPrompt`, and a value on Roblox's leaderboard (an `IntValue`).
+What is built in the world stays as it was built: a Part, a light or a sound follows a name at the top of a file, or a `var` a handler sets, `on prompt.Triggered { is_open = not is_open }`, a synced name, `Garden.mine`, a tag's field, a service's property and the clock. It keeps the rest as it was then: a function's or a loop's own `var` or `let`, what a function was given, and a field of a struct it got, so `Part(Position: soldier.at)` stays where the soldier stood. What shows follows all it reads, as above, wherever it is made: a Gui with all in it, a `ProximityPrompt`, and a value on Roblox's leaderboard (an `IntValue`). Any `IntValue`, `NumberValue` or the like keeps what it read through a function's own `let` or parameter, or a loop's name.
 
 ```rivet
 var round = 1
@@ -2262,7 +2262,7 @@ client {
 
 ### Files
 
-A game is a folder of `.rivet` files, each a module with names of its own. `pub` lets other files use a name; `use file.{names}` brings them in, and `use shared.look.{GOLD}` reads `shared/look.rivet`. A file runs after the files it uses, every file is part of the game, and `main.rivet` runs last. Functions, structs and enums can be used both ways around a circle of `use`s; a value, or a line that runs at the start, only from a file that ran before. A struct or enum that isn't `pub` is its file's own, so two files can each have a `Body`; `pub` types, saved and player structs, and remotes have one name in the whole game. No file or folder of a game is named `rivet`: that is Rivet's framework.
+A game is a folder of `.rivet` files, each a module with names of its own. `pub` lets other files use a name; `use file.{names}` brings them in, and `use shared.look.{GOLD}` reads `shared/look.rivet`. A file runs after the files it uses, every file is part of the game, and `main.rivet` runs last. Functions, structs and enums can be used both ways around a circle of `use`s; a value, or a line that runs at the start, only from a file that ran before. Each name is its file's own, `pub` or not, so two files can each have a `Way`, and a game's `Way` never clashes with one of Rivet's framework. A file that uses both calls one another way, `use rivet.moves.{Way as BladeWay}`, and an error says whose it means: `expected Way, and this is rivet.moves.Way`. Only what a save or a place knows by its name has one name in the whole game: `saved`, `tag`, `input` and `asset` structs, remotes, `synced` names, and a game's lines. No file or folder of a game is named `rivet`: that is Rivet's framework.
 
 ```rivet
 -- gems.rivet
@@ -2288,6 +2288,19 @@ pub var gems_sold = 0
 ```rivet
 use gems.{Gem, gem_price, gems_sold}
 gems_sold += gem_price(.Opal)
+```
+
+```rivet
+use rivet.moves.{way_in, Kit, Way as BladeWay}
+
+struct Way {
+    to: Vector3
+    pace: number = 16
+}
+
+fn blade_of(kit: Kit, age: number) -> BladeWay {
+    way_in(kit, 1, age, BladeWay(left: 0, up: 90))
+}
 ```
 
 Luau code in the place uses a file with its types. Beside `main`, Rivet writes a typed module for each file but `main.rivet`: `Rivet.gems` for `gems.rivet`, `Rivet.shared.look` for `shared/look.rivet`, on the server and on the client. It gives the file's `pub` functions, its structs' and enums' functions, and the cases of an enum whose cases hold no values; its `pub` structs and enums are its types. Studio, luau-analyze and luau-lsp check each call from Luau as Rivet checks one from Rivet. A remote, an event, a test and a generic function stay Rivet's, and so do saved, player, tag, entity and generic structs. The game runs once, whichever requires it first.
@@ -2840,6 +2853,29 @@ test("a wave reaches every player, and coins stay after leaving") {
     await leave(ana)
     let back = await join("Ana")
     expect(Garden.of(back)!.coins == 45)
+}
+```
+
+What a player's own side holds, a test asks for with a `client remote fn` that gives it back. The call goes there as any does, and `await` waits for the answer:
+
+```rivet
+client var shown = 0
+
+client {
+    on RunService.PreRender {
+        shown += 1
+    }
+}
+
+client remote fn frames_shown() -> int {
+    shown
+}
+
+test("Ana's screen goes on") {
+    let ana = await join("Ana")
+    let before = await frames_shown(ana)
+    await task.wait(1)
+    expect(await frames_shown(ana) > before + 50)
 }
 ```
 

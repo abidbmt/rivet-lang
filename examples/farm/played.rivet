@@ -14,6 +14,7 @@ use look_over.{wall_here}
 use harm.{Hit, hits, launch}
 use measure.{pressed, struck}
 use numbers.{METRE, numbers}
+use pose.{Drawn, draw_body}
 use shapes.{shapes}
 use others.{stance_of}
 use soldier.{Hands, Near, Soldier, facing, fallen, start}
@@ -302,21 +303,14 @@ client {
     }
 }
 
-client remote fn ask() {
-    let man = screen.own() ?? return
-    tell(shown.body.at, man.near.body.at, screen.backs)
-}
-
 struct Report {
     shown: Vector3
     at: Vector3
     backs: int
 }
 
-var told: [string: Report] = [:]
-
-server remote fn tell(player: Player, shown: Vector3, at: Vector3, backs: int) {
-    told[player.Name] = Report(shown: shown, at: at, backs: backs)
+client remote fn her_own() -> Report {
+    Report(shown: shown.body.at, at: screen.own()!.near.body.at, backs: screen.backs)
 }
 
 -- A walk about the south field: strafes, turns, a run, a crouch, a lean and a climb over the wall.
@@ -369,17 +363,11 @@ test("a walk is the same on the server and on the player's screen") {
     numbers.fighting.a_side = 0
     man.near.body.at = metres(-6, 0, 41)
     await task.wait(3)
-    ask(ana)
-    await task.wait(0.5)
-
-    let before = told["Ana"]!.backs
-
+    let before = await her_own(ana)
     play(ana, wander())
     await task.wait(26.5)
-    ask(ana)
-    await task.wait(0.5)
-    let hers = told["Ana"]!
-    print("went back {hers.backs - before} times in 27 seconds, ended at {man.near.body.at / METRE}")
+    let hers = await her_own(ana)
+    print("went back {hers.backs - before.backs} times in 27 seconds, ended at {man.near.body.at / METRE}")
     expect((hers.at - man.near.body.at).Magnitude < 0.03)
     expect((hers.shown - man.near.body.at).Magnitude < 0.03)
     expect(man.near.body.at.Z < 38 * METRE)
@@ -546,16 +534,8 @@ client remote fn shoot_at(id: int, count: int, aim: bool) {
     }
 }
 
-client remote fn ask_shots() {
-    tell_shots(shots, struck)
-}
-
-var fired = 0
-var saw: [Hit] = []
-
-server remote fn tell_shots(player: Player, count: int, struck: [Hit]) {
-    fired = count
-    saw = struck
+client remote fn shots_here() -> (int, [Hit]) {
+    (shots, struck)
 }
 
 test("who a player hits on the screen is who the server says they hit") {
@@ -571,9 +551,7 @@ test("who a player hits on the screen is who the server says they hit") {
         let shot = man.own().rifle.shots
         shoot_at(ana, bot.id, 50, true)
         await task.wait(18)
-        ask_shots(ana)
-        await task.wait(0.5)
-
+        let (fired, saw) = await shots_here(ana)
         let there = hits.filter(|hit| hit.of == man.id and hit.who == bot.id).map(|hit| hit.number)
         let here = saw.filter(|hit| hit.who == bot.id).map(|hit| hit.number)
         let both = here.count(|number| there.contains(number))
@@ -619,6 +597,52 @@ test("a stone wall stops a bullet, and a hedge lets it through") {
     expect(field.struck(metres(0, 1.3, 12), metres(0, 1.3, 8)) == nil)
     expect(field.struck(metres(-40, 1.2, 6), metres(-40, 1.2, 0)) == nil)
     expect(field.struck(metres(-3.4, 1.4, 41), metres(-3.4, 1.4, 25))?.stuff == .Steel)
+}
+
+-- Roblox gives frames of 0 seconds, several in a row, before a body has moved and after.
+test("a frame of no length, and a number that is none, leave no trace in a soldier's legs") {
+    let near = Near()
+    let figure = Drawn()
+
+    fn draw(dt: number, speed: number) {
+        near.body.velocity = Vector3(0, 0, -speed)
+        near.body.at += near.body.velocity * dt
+        near.body.stride += dt * 1.5
+
+        for joint in draw_body(figure, Stance(feet: near.body.at, near: near), field, dt).joints {
+            expect(math.isfinite(joint.X + joint.Y + joint.Z + joint.LookVector.X))
+        }
+    }
+
+    fn walk() {
+        let before = figure.feet.left.print.Position
+
+        for _ in 1..60 {
+            draw(1 / 60, 8)
+        }
+
+        expect((figure.feet.left.print.Position - before).Magnitude > 4)
+    }
+
+    for lengths in [[0.0, 0, 0], [1 / 60, 0, 0, 1 / 60, 0]] {
+        for dt in lengths {
+            draw(dt, 0)
+        }
+
+        for dt in lengths {
+            draw(dt, 8)
+        }
+
+        walk()
+    }
+
+    let none = 0 / 0
+    figure.feet.gains = Vector3(none, 0, 0)
+    walk()
+    figure.feet.right.step = none
+    walk()
+    figure.hit.speed = Vector3(0, none, 0)
+    walk()
 }
 
 test("whoever crouches behind a stone wall is hidden by it") {
@@ -869,17 +893,9 @@ test("no start, stop, turn or crouch jerks the gun") {
 -- Two players
 ------------------------------------------------------------------------
 
-client remote fn ask_line() {
-    let camera = workspace.CurrentCamera ?? return
-    tell_line(line, camera.CFrame.LookVector)
-}
-
-var read = ""
-var looks = Vector3.zero
-
-server remote fn tell_line(player: Player, line: string, look: Vector3) {
-    read = line
-    looks = look
+-- The line a player reads, and which way they look.
+client remote fn reads() -> (string, Vector3) {
+    (line, workspace.CurrentCamera!.CFrame.LookVector)
 }
 
 test("two players are on two sides, and who dies is told where the shot came from") {
@@ -891,10 +907,8 @@ test("two players are on two sides, and who dies is told where the shot came fro
     let his = arena.of(ben)[1]
     expect(hers.near.side != his.near.side)
     expect((hers.near.body.at - his.near.body.at).Magnitude > 80 * METRE)
-    ask_line(ana)
-    await task.wait(0.5)
-
-    print(read)
+    let (at_first, _) = await reads(ana)
+    print(at_first)
 
     -- From the yard into her chest, twice.
     let from = metres(-2.8, 1.6, 8)
@@ -906,17 +920,15 @@ test("two players are on two sides, and who dies is told where the shot came fro
 
     expect(fallen(hers.near))
     await task.wait(2)
-    ask_line(ana)
-    await task.wait(0.5)
+    let (read, looks) = await reads(ana)
     print("{read}; she looks {looks}")
     expect(string.find(read, "the yard, 33 metres") != nil)
     expect(looks.Dot((from - hers.near.body.at).Unit) > 0.99)
-    await task.wait(2.5)
-    ask_line(ana)
-    await task.wait(0.5)
+    await task.wait(3)
 
     -- By now the screen may say who is on her side, as it does once everything is loaded.
-    expect(not fallen(hers.near) and string.find(read, "Hit in") == nil)
+    let (after, _) = await reads(ana)
+    expect(not fallen(hers.near) and string.find(after, "Hit in") == nil)
 }
 
 client remote fn fight_on() {
@@ -935,10 +947,10 @@ client var tally = Tally(shots: 0, twice: 0, hits: 0, backs: 0)
 -- When each shot was heard; a new life counts from one again.
 client let heard_shots: [int: number] = [:]
 
-client remote fn ask_tally() {
+client remote fn tallied() -> Tally {
     tally.hits = struck.len()
     tally.backs = screen.backs
-    tell_tally(tally)
+    tally
 }
 
 client {
@@ -956,15 +968,9 @@ client {
     })
 }
 
-let tallies: [string: Tally] = [:]
-
-server remote fn tell_tally(player: Player, tally: Tally) {
-    tallies[player.Name] = tally
-}
-
 -- These players fight for so many seconds, and each one's screen is held against the server. Gives how many
 -- shots were heard twice.
-fn all_fight(players: [Player], seconds: number) -> int {
+test fn all_fight(players: [Player], seconds: number) -> int {
     var twice = 0
 
     for player in players {
@@ -974,13 +980,7 @@ fn all_fight(players: [Player], seconds: number) -> int {
     await task.wait(seconds)
 
     for player in players {
-        ask_tally(player)
-    }
-
-    await task.wait(0.5)
-
-    for player in players {
-        let screens = tallies[player.Name]!
+        let screens = await tallied(player)
         let id = arena.of(player)[1].id
         let mine = hits.filter(|hit| hit.of == id)
         let deaths = hits.count(|hit| hit.who == id and hit.dead)
@@ -1015,25 +1015,8 @@ test("eight players fight among twelve bots") {
 -- A death again
 ------------------------------------------------------------------------
 
-client remote fn ask_shows() {
-    tell_shows(shows())
-}
-
-var showed: Shows? = nil
-
-server remote fn tell_shows(player: Player, shows: Shows) {
-    showed = shows
-}
-
-fn what_shows(player: Player) -> Shows {
-    showed = nil
-    ask_shows(player)
-
-    while showed == nil {
-        await task.wait(0.05)
-    }
-
-    showed!
+client remote fn what_shows() -> Shows {
+    shows()
 }
 
 -- The same step moves a player and a bot, so one body stands for both.

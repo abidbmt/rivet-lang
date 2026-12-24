@@ -1,0 +1,50 @@
+use yard.{club, fell, guard, nearest, pour, wall_between, weather, Doing, Hit, Way}
+use rivet.melee.{Fighting}
+
+let told: [string] = []
+
+server remote fn heard(_: Player, what: string) {
+    told.push(what)
+}
+
+-- This game's `Doing` and the framework's, in one message.
+client remote fn show(doing: Doing, fight: Fighting) {
+    heard("{doing} and {fight.doing}")
+}
+
+test("a guard's own types beside the framework's") {
+    let ana = await join("Ana")
+    let man = guard("Bo", Vector3(10, 0, 0))
+    man.step()
+    show(ana, man.doing, man.fight)
+    fell(man)
+    man.step()
+    show(ana, man.doing, man.fight)
+    await task.wait(0.5)
+
+    expect(told[1] == "Walks(way: Way(to: 40, 0, 0, pace: 8)) and Ready")
+    expect(told[2] == "Falls(hit: Hit(by: \"a blade\", harm: 20)) and Fallen")
+}
+
+test("this game's weather follows the framework's") {
+    let man = guard("Bo", Vector3(10, 0, 0))
+    expect(weather() == .Fine)
+    pour()
+    await task.wait(1)
+    expect(weather() == .Wet)
+    man.step()
+    expect(man.plan == .Shelter)
+    expect("{man.doing}" == "{Doing.Walks(Way(to: Vector3(0, 0, 0)))}")
+}
+
+test("the crowd, the blade and the ray") {
+    let far = guard("Cy", Vector3(30, 0, 0))
+    let near = guard("Di", Vector3(5, 0, 0))
+    expect(nearest([far, near], Vector3(0, 0, 0))!.name == "Di")
+    expect(club(0.5).left == -90)
+    expect(club(0.6).left == 90)
+
+    let wall = Part(Size: Vector3(1, 20, 20), Position: Vector3(20, 0, 0), Anchored: true, Parent: workspace)
+    expect(wall_between(Vector3(0, 0, 0), Vector3(40, 0, 0))!.part == wall)
+    expect("{Hit(by: "Bo", harm: 3)}" == "Hit(by: \"Bo\", harm: 3)")
+}

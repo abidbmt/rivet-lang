@@ -69,7 +69,7 @@ pub client fn note(dt: number) {
 }
 
 -- What there was since it was last asked.
-pub client fn ridden() -> Ride {
+pub client remote fn ridden() -> Ride {
     let ride = shakes.ride(screen.backs - backs)
     shakes = Shakes()
     backs = screen.backs
