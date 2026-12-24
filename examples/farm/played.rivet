@@ -1,6 +1,8 @@
 use rivet.act.{host, screen_of, RATE}
+use again.{deaths, leaders, shows, Shows, OLD}
 use arena.{arena, heard, screen, rules}
 use field.{field, my_field}
+use bots.{bots}
 use bullet.{shot}
 use body.{Stance}
 use told.{line}
@@ -222,9 +224,41 @@ client input struct Films {
 
     @keys(.Three, .DPadDown, touch: nil)
     fight: bool
+
+    @keys(.Four, .ButtonL3, touch: nil)
+    fall: bool
 }
 
--- In Studio, the 2 key plays the tour and the 3 key fights, for the thread that films the game.
+-- A player stands in the open, 25 metres in front of the other side's wall, where a bot begins a new life.
+fn stand_out(player: Player) {
+    let man = arena.of(player)[1]
+    let bot = bots.find(|bot| bot.man.near.side != man.near.side) ?? return
+    let kept = bot.man.kept()
+    let head = Vector3(0, 1.6 * METRE, 0)
+    let chest = Vector3(0, 1.3 * METRE, 0)
+
+    -- Nobody else of the other side is near it.
+    let alone = |spot: Vector3| arena.at.all.find(|other| other.id != bot.man.id and other.near.side == bot.man.near.side and not fallen(other.near) and (other.near.at - spot).Magnitude < 18 * METRE) == nil
+
+    let spots = [0, 15, -15, 30, -30, 45, -45]
+        .map(|turn| kept.home + CFrame.fromOrientation(0, kept.facing + math.rad(turn), 0).LookVector * 25 * METRE)
+        .filter(|spot| field.seen(kept.home + head, spot + chest, spot + head) != nil)
+
+    let spot = spots.find(alone) ?? spots.find(|_| true) ?? return
+    start(man)
+    start(bot.man)
+    bot.alive = false
+    man.near.at = spot
+}
+
+@limit(per_second: 1)
+server remote fn fall(player: Player) {
+    if RunService.IsStudio() {
+        stand_out(player)
+    }
+}
+
+-- In Studio, the 2 key plays the tour, the 3 key fights, and the 4 key brings a death within seconds, for the thread that films the game.
 client {
     on Films.tour.Pressed {
         if RunService.IsStudio() {
@@ -235,6 +269,13 @@ client {
     on Films.fight.Pressed {
         if RunService.IsStudio() {
             fight()
+        }
+    }
+
+    on Films.fall.Pressed {
+        if RunService.IsStudio() {
+            played = nil
+            fall()
         }
     }
 }
@@ -925,4 +966,121 @@ test("eight players fight among twelve bots") {
     await task.wait(1.5)
     expect(arena.at.all.len() == 20)
     expect(await all_fight(players, 8) == 0)
+}
+
+------------------------------------------------------------------------
+-- A death again
+------------------------------------------------------------------------
+
+client remote fn ask_shows() {
+    tell_shows(shows())
+}
+
+var showed: Shows? = nil
+
+server remote fn tell_shows(player: Player, shows: Shows) {
+    showed = shows
+}
+
+fn what_shows(player: Player) -> Shows {
+    showed = nil
+    ask_shows(player)
+
+    while showed == nil {
+        await task.wait(0.05)
+    }
+
+    showed!
+}
+
+test("who dies sees it again with both pairs of eyes, and any key brings them back") {
+    -- Where everybody's eyes were, by step.
+    let eyes: [int: [int: CFrame]] = [:]
+
+    arena.after.push(|tick| {
+        eyes[tick] = [:]
+
+        for man in arena.at.all {
+            eyes[tick]![man.id] = eye_frame(man.near, man.own().hold, feet_of(man.near), man.near.yaw, man.near.pitch)
+        }
+    })
+
+    let ana = await join("Ana")
+    await task.wait(1.5)
+    let hers = arena.of(ana)[1]
+
+    stand_out(ana)
+
+    while not fallen(hers.near) {
+        await task.wait(0.1)
+    }
+
+    await task.wait(1)
+    let death = deaths[deaths.len()]
+    print(death)
+    expect(death.victim == hers.id)
+    expect((await what_shows(ana)).hint == "K: see it again")
+    press(ana, .K)
+    await task.wait(2.5)
+
+    -- How far the picture is from what that eye saw, in metres and in degrees.
+    let off = |shows: Shows, id: int| {
+        let eye = eyes[math.floor(shows.time)]![id]!
+        ((shows.eye.Position - eye.Position).Magnitude / METRE, math.deg(math.acos(math.min(shows.eye.LookVector.Dot(eye.LookVector), 1))))
+    }
+
+    let close = |off: (number, number)| {
+        let (far, turned) = off
+        far < 0.2 and turned < 3
+    }
+
+    let mine = await what_shows(ana)
+    print("{mine}, off by {off(mine, death.victim)}")
+    expect(mine.title == "As you saw it, at half speed" and mine.time < death.tick - 1 and close(off(mine, death.victim)))
+
+    await task.wait((death.tick - 1 - mine.time) / RATE * 2 + 1)
+    let ends = await what_shows(ana)
+    print(ends)
+    expect(ends.time == death.tick - 1 and ends.line > 0 and ends.why.len() > 1)
+
+    await task.wait(3)
+    let theirs = await what_shows(ana)
+    print("{theirs}, off by {off(theirs, death.shooter)}")
+    expect(theirs.title == "As the one who shot you saw it, at half speed" and close(off(theirs, death.shooter)))
+
+    expect(fallen(hers.near))
+    press(ana, .Space)
+    await task.wait(0.3)
+    expect(not fallen(hers.near) and (await what_shows(ana)).title == "")
+}
+
+test("whoever leads sees a death half a minute later, also from above") {
+    let ana = await join("Ana")
+    await task.wait(1.5)
+
+    let bot = dummy(-9, 14)
+    await task.wait(1)
+    let head = bot.near.at + metres(0, 1.66, 0)
+    launch(arena.of(ana)[1], shot(head + metres(0, 0, 20), Vector3(0, 0, -1)))
+    await task.wait(0.5)
+    expect(deaths.len() == 1)
+
+    press(ana, .L)
+    await task.wait(2)
+    expect((await what_shows(ana)).title == "")
+    await task.wait(OLD)
+    print(deaths)
+
+    leaders.push(ana.UserId)
+    press(ana, .L)
+    await task.wait(2)
+    press(ana, .Up)
+    press(ana, .Up)
+    await task.wait(1)
+    let above = await what_shows(ana)
+    print(above)
+    expect(string.find(above.title, "From above") != nil and above.eye.Position.Y > 5 * METRE)
+    press(ana, .L)
+    await task.wait(0.2)
+    expect((await what_shows(ana)).title == "")
 }

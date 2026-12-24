@@ -2,11 +2,11 @@ use rivet.act.{RATE}
 use arena.{arena}
 use fighter.{Fighter, kind_of, start, turned, yaw_to}
 use kinds.{KINDS, Kind, kind_named}
-use map.{marked, middle, open_between}
+use map.{marked, middle}
 use numbers.{METRE, NOTICES_IN, CALLS, SEARCHES, LIES_FOR, RING, RING_WIDE}
 use senses.{Mind, after, learn, sense}
 use turns.{give_back, may_strike}
-use ways.{next_on}
+use ways.{WAYS}
 
 -- What the enemies want. They press the same keys as a player.
 
@@ -169,14 +169,8 @@ fn call(foe: Foe, tick: int) {
 }
 
 -- Towards a place, round the walls.
-pub fn head_for(man: Fighter, to: Vector3, run: bool, tick: int) {
-    let next = if (to - man.near.at).Magnitude < 9 * METRE and open_between(man.near.at + Vector3.yAxis, to + Vector3.yAxis) {
-        to
-    } else {
-        next_on(man.near.at, to, tick)
-    }
-
-    man.hands.yaw = yaw_to(next - man.near.at)
+pub fn head_for(man: Fighter, to: Vector3, run: bool) {
+    man.hands.yaw = yaw_to(WAYS.heading(man.near.at, to) ?? return)
     man.hands.ahead = 1
     man.hands.run = run
 }
@@ -229,14 +223,14 @@ fn want(foe: Foe, tick: int) {
         }
         Come => {
             if tick - mind.at > 30 {
-                head_for(man, mind.last, true, tick)
+                head_for(man, mind.last, true)
 
                 if (mind.last - man.near.at).Magnitude < 1 * METRE {
                     mind.of = nil
                     plan(foe, .Search, tick, SEARCHES, SEARCHES)
                 }
             } else {
-                head_for(man, player.near.at, far > 5 * METRE, tick)
+                head_for(man, player.near.at, far > 5 * METRE)
 
                 if far < reach + 0.3 * METRE + RING_WIDE * (foe.behind // RING + 1) {
                     circle(foe, kind, tick)
@@ -336,7 +330,7 @@ fn idle(foe: Foe, tick: int) {
                 man.hands.yaw = man.kept().facing
                 plan(foe, .Rest, tick)
             } else {
-                head_for(man, home, false, tick)
+                head_for(man, home, false)
             }
         }
         _ => plan(foe, .Search, tick, SEARCHES, SEARCHES)

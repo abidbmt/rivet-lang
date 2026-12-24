@@ -1,5 +1,5 @@
-use map.{ACROSS, FIELD}
-use ground.{CELL}
+use rivet.crowd.{Crowd}
+use map.{FIELD}
 use units.{Unit, remove_unit}
 use sight.{sees, put_out}
 
@@ -7,8 +7,6 @@ use sight.{sees, put_out}
 -- fires at them until they fall, go out of range or behind a wall.
 
 let LOOK_EVERY = 5      -- steps
-let PLOT = 32           -- studs a side: units are kept by plots to find those near
-let PLOTS = ACROSS * CELL // PLOT
 
 pub struct Shot {
     from: int
@@ -28,63 +26,29 @@ pub struct Loss {
 
 pub let fallen: [Loss] = []
 
--- Each side's units, by plot.
-let plots: [[[Unit]]] = [[], []]
+-- Each side's units, by where they stand.
+let sides: [Crowd[Unit]] = [Crowd(cell: 32), Crowd(cell: 32)]
 
-fn plot_of(at: Vector3) -> int {
-    math.floor(at.Z / PLOT) * PLOTS + math.floor(at.X / PLOT) + 1
-}
-
-fn sort_by_plot() {
-    for of_side in plots {
-        for i in 1..PLOTS * PLOTS {
-            if i > of_side.len() {
-                of_side.push([])
-            } else {
-                of_side[i].clear()
-            }
-        }
+fn sort_by_side() {
+    for of_side in sides {
+        of_side.clear()
     }
 
     for unit in Unit {
-        plots[unit.side][plot_of(unit.at)].push(unit)
+        sides[unit.side].put(unit, unit.at)
     }
 }
 
 fn can_hit(unit: Unit, foe: Unit) -> bool {
     (foe.at - unit.at).Magnitude <= unit.kind.range() + foe.round
         and sees(unit.side, foe.at)
-        and FIELD.ways.clear(unit.at, foe.at)
+        and FIELD.ways.straight(unit.at, foe.at)
 }
 
 -- The nearest foe that it can hit.
 fn find_foe(unit: Unit) -> Unit? {
-    let reach = math.ceil(unit.kind.range() / PLOT)
-    let x = math.floor(unit.at.X / PLOT)
-    let z = math.floor(unit.at.Z / PLOT)
-    let foes = plots[3 - unit.side]
-    var best: Unit? = nil
-    var best_far = unit.kind.range() + 5
-
-    for near_z in math.max(z - reach, 0)..math.min(z + reach, PLOTS - 1) {
-        for near_x in math.max(x - reach, 0)..math.min(x + reach, PLOTS - 1) {
-            for other in foes[near_z * PLOTS + near_x + 1] {
-                -- One may have fallen since the plots were filled.
-                if not Unit.has(other) {
-                    continue
-                }
-
-                let far = (other.at - unit.at).Magnitude
-
-                if far < best_far and can_hit(unit, other) {
-                    best = other
-                    best_far = far
-                }
-            }
-        }
-    }
-
-    best
+    -- One may have fallen since they were put in.
+    sides[3 - unit.side].nearest(unit.at, unit.kind.range() + 5, |foe| Unit.has(foe) and can_hit(unit, foe))
 }
 
 fn choose(unit: Unit) {
@@ -125,7 +89,7 @@ pub fn fire(tick: int) {
     fallen.clear()
 
     if tick % LOOK_EVERY == 1 {
-        sort_by_plot()
+        sort_by_side()
     }
 
     for unit in Unit {

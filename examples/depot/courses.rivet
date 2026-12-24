@@ -100,7 +100,7 @@ fn group(course: Course, count: int, from: Vector3, goal: Vector3, kind: Kind = 
 -- abreast through it, a man's width behind each other.
 fn ideal(units: [Unit], through: Vector3?) -> number {
     let pace = units[1].kind.pace()
-    let goal = units[1].march!.route.goal
+    let goal = units[1].march!.goal
     let gap = through ?? goal
     let abreast = if through == nil { units.len() } else { GAP }
     let to_gap = units.map(|unit| (unit.at - gap).Magnitude)

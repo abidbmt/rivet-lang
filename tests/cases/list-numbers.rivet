@@ -1,0 +1,312 @@
+-- What a list lays out stays in the order written when its children change:
+-- rows that come, go and move, and what an `if` makes again between them.
+
+struct Row {
+    name: string
+    coins: int = 0
+}
+
+enum Page {
+    None
+    One
+    Two
+}
+
+struct Seen {
+    at: int
+    put: int
+    text: string
+}
+
+-- What a list shows, top to bottom: by `LayoutOrder`, and children of the
+-- same one in the order they were put in.
+fn shown(list: Frame) -> string {
+    var all: [Seen] = []
+
+    for (put, child) in list.GetChildren().enumerate() {
+        let label = child as? TextLabel
+        let button = child as? TextButton
+        let text = label?.Text ?? button?.Text ?? child.Name
+
+        let laid = child as? GuiObject ?? continue
+        all.push(Seen(at: laid.LayoutOrder, put: put, text: text))
+    }
+
+    all.sort(|a, b| a.at < b.at or a.at == b.at and a.put < b.put)
+    var names = ""
+
+    for seen in all {
+        names += if names == "" { seen.text } else { ", {seen.text}" }
+    }
+
+    names
+}
+
+fn line(text: string) -> TextLabel {
+    TextLabel(Text: text)
+}
+
+fn row(of: Row) -> Frame {
+    Frame(Name: of.name) {
+        TextLabel(Text: "{of.coins}")
+    }
+}
+
+var feed: [Row] = []
+
+test("a top-level list's rows") {
+    let list = Frame() {
+        UIListLayout()
+
+        for one in feed {
+            line("{one.name} {one.coins}")
+        }
+
+        line("end")
+    }
+
+    feed.push(Row(name: "Ana"))
+    feed.push(Row(name: "Bo", coins: 2))
+    expect(shown(list) == "Ana 0, Bo 2, end")
+
+    feed.retain(|one| one.coins > 0)
+    feed.push(Row(name: "Cy"))
+    expect(shown(list) == "Bo 2, Cy 0, end")
+}
+
+test("rows come, go and move, and those that stay are kept") {
+    var rows = [Row(name: "Ana"), Row(name: "Bo")]
+
+    let list = Frame() {
+        UIListLayout()
+        line("Best")
+
+        for one in rows {
+            row(one)
+        }
+    }
+
+    expect(shown(list) == "Best, Ana, Bo")
+    let bo = list.FindFirstChild("Bo")
+
+    rows = [Row(name: "Dee"), Row(name: "Bo"), Row(name: "Cy"), Row(name: "Ana")]
+    expect(shown(list) == "Best, Dee, Bo, Cy, Ana")
+    expect(list.FindFirstChild("Bo") == bo)
+
+    rows.remove(1)
+    expect(shown(list) == "Best, Bo, Cy, Ana")
+
+    rows[2].coins = 5
+    expect(shown(list) == "Best, Bo, Cy, Ana")
+
+    rows = []
+    rows.push(Row(name: "Eve"))
+    expect(shown(list) == "Best, Eve")
+}
+
+test("a list whose first goes and whose last comes, 25,000 times") {
+    var next = 3
+    var feed = ["1", "2", "3"]
+
+    let list = Frame() {
+        UIListLayout()
+
+        for text in feed {
+            line(text)
+        }
+
+        line("end")
+    }
+
+    for _ in 1..25_000 {
+        next += 1
+        feed = [feed[2], feed[3], "{next}"]
+    }
+
+    expect(shown(list) == "25001, 25002, 25003, end")
+}
+
+test("an `if` and a `match` between two lists") {
+    var names = ["a", "b"]
+    var open = false
+    var page = Page.None
+
+    let list = Frame() {
+        UIListLayout()
+        line("first")
+
+        for name in names {
+            line(name)
+        }
+
+        if open {
+            line("open")
+
+            for name in names {
+                TextButton(Text: "[{name}]")
+            }
+        } else {
+            line("shut")
+        }
+
+        line("middle")
+
+        match page {
+            None => {}
+            One => line("one")
+            Two => {
+                line("two")
+                line("more")
+            }
+        }
+
+        for name in names {
+            line("last {name}")
+        }
+
+        TextButton(Text: "[close]")
+    }
+
+    expect(shown(list) == "first, a, b, shut, middle, last a, last b, [close]")
+
+    open = true
+    expect(shown(list) == "first, a, b, open, [a], [b], middle, last a, last b, [close]")
+
+    page = .Two
+    names = ["b", "c", "a"]
+    expect(shown(list) == "first, b, c, a, open, [b], [c], [a], middle, two, more, last b, last c, last a, [close]")
+
+    open = false
+    page = .One
+    names.clear()
+    expect(shown(list) == "first, shut, middle, one, [close]")
+}
+
+test("an `if` with nothing after it, and children that never change, take no number") {
+    var open = false
+
+    let list = Frame() {
+        UIListLayout()
+        line("first")
+
+        if open {
+            line("open")
+        }
+    }
+
+    open = true
+    expect(shown(list) == "first, open")
+
+    for child in list.GetChildren() {
+        let laid = child as? GuiObject ?? continue
+        expect(laid.LayoutOrder == 0)
+    }
+}
+
+test("rows in groups: each team, then its players") {
+    var players = ["red Ana", "blue Bo", "red Cy"]
+    var search = ""
+
+    let list = Frame() {
+        UIListLayout()
+
+        for team in ["red", "blue"] {
+            line(team)
+
+            for name in players {
+                if string.find(name, team) != nil {
+                    line(name)
+                }
+            }
+
+            line("end")
+        }
+
+        line("all")
+
+        for name in players {
+            if string.find(name, search) != nil {
+                line(name)
+            }
+        }
+    }
+
+    expect(shown(list) == "red, red Ana, red Cy, end, blue, blue Bo, end, all, red Ana, blue Bo, red Cy")
+
+    players = ["blue Dee", "red Cy", "red Ana", "blue Bo"]
+    expect(shown(list) == "red, red Cy, red Ana, end, blue, blue Dee, blue Bo, end, all, blue Dee, red Cy, red Ana, blue Bo")
+
+    search = "blue"
+    expect(shown(list) == "red, red Cy, red Ana, end, blue, blue Dee, blue Bo, end, all, blue Dee, blue Bo")
+
+    search = "e"
+    players = ["red Cy", "blue Bo", "blue Dee"]
+    expect(shown(list) == "red, red Cy, end, blue, blue Bo, blue Dee, end, all, red Cy, blue Bo, blue Dee")
+}
+
+test("a range's rows, with a block made again in each") {
+    var from = 1
+    var picked = 2
+
+    let list = Frame() {
+        UIListLayout()
+
+        for i in from..from + 2 {
+            line("{i}")
+
+            if i == picked {
+                line("picked")
+            }
+        }
+
+        line("end")
+    }
+
+    expect(shown(list) == "1, 2, picked, 3, end")
+
+    picked = 3
+    expect(shown(list) == "1, 2, 3, picked, end")
+
+    from = 3
+    expect(shown(list) == "3, picked, 4, 5, end")
+
+    picked = 4
+    expect(shown(list) == "3, 4, picked, 5, end")
+}
+
+fn panel(title: string) -> Frame {
+    Frame() {
+        UIListLayout()
+        line(title)
+    }
+}
+
+test("the list of a function that gives its Instance, given its rows where it is called") {
+    var names = ["b"]
+
+    let list = panel("Names") {
+        for name in names {
+            line(name)
+        }
+    }
+
+    names = ["a", "b"]
+    expect(shown(list) == "Names, a, b")
+}
+
+test("code that gives a `LayoutOrder` orders its list itself") {
+    var rows = [Row(name: "Ana", coins: 1), Row(name: "Bo", coins: 2)]
+
+    let list = Frame() {
+        UIListLayout()
+
+        for one in rows {
+            TextLabel(Text: one.name, LayoutOrder: -one.coins)
+        }
+    }
+
+    expect(shown(list) == "Bo, Ana")
+
+    rows.push(Row(name: "Cy", coins: 3))
+    expect(shown(list) == "Cy, Bo, Ana")
+}

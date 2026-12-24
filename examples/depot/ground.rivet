@@ -6,7 +6,6 @@ pub let CELL = 4        -- studs
 pub struct Ground {
     across: int
     solid: buffer
-    changes: int = 0
 
     fn bare(across: int) -> Ground {
         Ground(across: across, solid: buffer.create(across * across))
@@ -21,8 +20,17 @@ pub struct Ground {
             and buffer.readu8(self.solid, z * self.across + x) == 0
     }
 
-    fn open_at(self, at: Vector3) -> bool {
-        self.open(math.floor(at.X / CELL), math.floor(at.Z / CELL))
+    -- Whether what is wide can stand there: a square away from everything closed.
+    fn open_wide(self, x: int, z: int) -> bool {
+        for near_z in z - 1..z + 1 {
+            for near_x in x - 1..x + 1 {
+                if not self.open(near_x, near_z) {
+                    return false
+                }
+            }
+        }
+
+        true
     }
 
     -- Closes the squares from one corner to the other, or opens them again.
@@ -32,8 +40,6 @@ pub struct Ground {
                 buffer.writeu8(self.solid, row * self.across + column, if open { 0 } else { 1 })
             }
         }
-
-        self.changes += 1
     }
 }
 
@@ -44,49 +50,4 @@ pub fn dot(a: Vector3, b: Vector3) -> number {
 
 pub fn middle(x: int, z: int) -> Vector3 {
     Vector3((x + 0.5) * CELL, 0, (z + 0.5) * CELL)
-}
-
--- Whether a straight walk between two points crosses only open squares.
-pub fn clear_line(solid: buffer, across: int, from: Vector3, to: Vector3) -> bool {
-    var x = math.floor(from.X / CELL)
-    var z = math.floor(from.Z / CELL)
-    let end_x = math.floor(to.X / CELL)
-    let end_z = math.floor(to.Z / CELL)
-    let way = to - from
-    let step_x = if way.X > 0 { 1 } else { -1 }
-    let step_z = if way.Z > 0 { 1 } else { -1 }
-    let each_x = if way.X == 0 { math.huge } else { math.abs(CELL / way.X) }
-    let each_z = if way.Z == 0 { math.huge } else { math.abs(CELL / way.Z) }
-    let edge_x = (if way.X > 0 { x + 1 } else { x }) * CELL
-    let edge_z = (if way.Z > 0 { z + 1 } else { z }) * CELL
-    var next_x = if way.X == 0 { math.huge } else { (edge_x - from.X) / way.X }
-    var next_z = if way.Z == 0 { math.huge } else { (edge_z - from.Z) / way.Z }
-
-    for _ in 0..math.abs(end_x - x) + math.abs(end_z - z) {
-        if x < 0 or z < 0 or x >= across or z >= across or buffer.readu8(solid, z * across + x) != 0 {
-            return false
-        }
-
-        if next_x < next_z {
-            x += step_x
-            next_x += each_x
-        } else {
-            z += step_z
-            next_z += each_z
-        }
-    }
-
-    true
-}
-
-test("a line is clear until something stands in it") {
-    let ground = Ground.bare(32)
-    let from = middle(2, 3)
-    let to = middle(20, 11)
-    expect(clear_line(ground.solid, 32, from, to))
-    ground.close(10, 0, deep: 12)
-    expect(not clear_line(ground.solid, 32, from, to))
-    expect(not clear_line(ground.solid, 32, to, from))
-    ground.close(10, 0, deep: 12, open: true)
-    expect(clear_line(ground.solid, 32, to, from))
 }

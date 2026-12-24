@@ -28,7 +28,7 @@ You are not a Roblox character. A fighter is a thing of [rivet.act](../../framew
 | [foes.rivet](foes.rivet) | What the enemies want: rest, come, circle, strike, search, go home |
 | [senses.rivet](senses.rivet) | Whom they see and hear |
 | [turns.rivet](turns.rivet) | Who may strike now |
-| [ways.rivet](ways.rivet) | The ways round the walls, one field for all who go to the same place |
+| [ways.rivet](ways.rivet) | The ways round the walls, [rivet.ways](../../framework/ways.rivet)' over the map's stone |
 | [visit.rivet](visit.rivet) | One visit from the steps to the way out, and who comes in the rush |
 | [strain.rivet](strain.rivet) | How hard it is for each player now |
 | [items.rivet](items.rivet) | The twelve things to find, an entry each, and how a number is made up of what is worn |

@@ -3370,6 +3370,10 @@ end"##;
 /// `rivet_field`: a change to one of them in one item (`rivet_show` with the
 /// item and the field) sets those properties of that item's row again and
 /// keeps the row.
+///
+/// `order` is given where a list lays the rows out: they take the numbers
+/// after it as their `LayoutOrder`, each higher than the row's before it, so
+/// a row that goes or comes last sets no other's (`crate::order`).
 const ROWS: &str = r##"local function rivet_copy(v: any, depth: number): any
 	if typeof(v) ~= "table" then
 		return v
@@ -3408,8 +3412,22 @@ local function rivet_field(row: any, set: (any) -> (), field: string)
 	end
 end
 @fields-end
-@fields local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy: string, fields: { [string]: boolean }?, ...: RivetSet)
-@plain local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy: string, ...: RivetSet)
+@order-begin
+local function rivet_place(r: any, n: number)
+	r.at = n
+	if r.made ~= nil and r.made:IsA("GuiObject") then
+		r.made.LayoutOrder = n
+	end
+	if r.more ~= nil then
+		for _, child in r.more do
+			if child:IsA("GuiObject") then
+				child.LayoutOrder = n
+			end
+		end
+	end
+end
+@order-end
+@head
 	local sets = { ... }
 	local flat = copy == "flat"
 	local rows = {}
@@ -3516,6 +3534,22 @@ end
 				clear(r)
 			end
 		end
+@order-begin
+		if order ~= nil then
+			local last = order
+			for _, r in new do
+				if r.at == nil or r.at <= last then
+					rivet_place(r, last + 1)
+				end
+				last = r.at
+			end
+			if last > order + 10000 then
+				for i, r in new do
+					rivet_place(r, order + i)
+				end
+			end
+		end
+@order-end
 		if not ok then
 			error(err, 0)
 		end
@@ -3541,14 +3575,27 @@ end
 end"##;
 
 /// [`ROWS`], with the lines that set one item's field again (`rivet_field`,
-/// `rivet_show_item`) when some kept row on this side has them.
-pub fn rows(fields: bool) -> String {
+/// `rivet_show_item`) when some kept row on this side has them, and those
+/// that number the rows when a list lays some out.
+pub fn rows(fields: bool, order: bool) -> String {
     let mut out = Vec::new();
     let mut keep = true;
+    let mut params = String::new();
+    if order {
+        params += "order: number?, ";
+    }
+    if fields {
+        params += "fields: { [string]: boolean }?, ";
+    }
+    let head = format!(
+        "local function rivet_rows(owner: Instance, body: () -> (), listed: boolean, copy: string, {params}...: RivetSet)"
+    );
     for line in ROWS.lines() {
         match line {
             "@fields-begin" => keep = fields,
-            "@fields-end" => keep = true,
+            "@order-begin" => keep = order,
+            "@fields-end" | "@order-end" => keep = true,
+            "@head" => out.push(head.as_str()),
             _ if !keep => {}
             _ => match (line.strip_prefix("@fields "), line.strip_prefix("@plain ")) {
                 (Some(l), _) if fields => out.push(l),

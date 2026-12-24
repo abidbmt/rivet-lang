@@ -20,6 +20,10 @@ client var crouched = false
 -- What plays instead of the player's own keys, in a test or a film.
 pub client var played: (fn(Hands, number))? = nil
 
+-- Whether the player watches a death again: their hands are off their soldier, and what goes on now is
+-- neither seen nor heard.
+pub client var away = false
+
 -- The soldier the view belongs to now.
 client var mine = 0
 client var down = false
@@ -56,6 +60,17 @@ client fn ask() {
         play(hands, 1 / RATE)
         yaw = hands.yaw
         pitch = hands.pitch
+        return
+    }
+
+    if away {
+        hands.ahead = 0
+        hands.side = 0
+        hands.lean = 0
+        hands.run = false
+        hands.aim = false
+        hands.trigger = false
+        hands.look = false
         return
     }
 
@@ -143,21 +158,31 @@ client {
     }
 
     on UserInputService.InputChanged |input| {
-        if input.UserInputType == .MouseMovement {
+        if input.UserInputType == .MouseMovement and not away {
             turn(Vector2(input.Delta.X, input.Delta.Y) * numbers.looking.mouse)
         }
     }
 
     on Keys.crouch.Pressed {
-        crouched = not crouched
+        if not away {
+            crouched = not crouched
+        }
     }
 
     on Keys.climb.Pressed {
+        if away {
+            return
+        }
+
         screen.hands.climb.press()
         pressed()
     }
 
     on Keys.fire.Pressed {
+        if away {
+            return
+        }
+
         -- Whoever clicks plays: a script that a stray key started stops.
         played = nil
         screen.hands.fire.press()
@@ -165,10 +190,18 @@ client {
     }
 
     on Keys.switch.Pressed {
+        if away {
+            return
+        }
+
         screen.hands.switch.press()
     }
 
     on Keys.reload.Pressed {
+        if away {
+            return
+        }
+
         screen.hands.reload.press()
     }
 }

@@ -15,8 +15,14 @@ type Body = Model {
     MeshBody4: BasePart
 }
 
+type Uniforms = Folder {
+    Blue: SurfaceAppearance
+    Sand: SurfaceAppearance
+}
+
 type Bodies = ReplicatedStorage {
     Soldier: Body?
+    Uniforms: Uniforms?
 }
 
 pub struct Worn {
@@ -33,13 +39,10 @@ pub struct Worn {
 client let NAMES = ["Hips", "Belly", "Chest", "Neck", "Head", "LCollar", "LArm", "LFore", "LHand", "RCollar", "RArm", "RFore", "RHand", "LThigh", "LShin", "LFoot", "LToe", "RThigh", "RShin", "RFoot", "RToe", "Gun", "Magazine"]
 client var worn: [int: Worn] = [:]
 
--- What each side's cloth is dyed with, over the same pattern.
-client fn dye(side: Side) -> Color3 {
-    if side == .South { Color3.fromRGB(120, 175, 215) } else { Color3.fromRGB(255, 205, 130) }
-}
-
 client fn dress(side: Side) -> Worn? {
     let store = ReplicatedStorage as? Bodies ?? return nil
+    let uniforms = store.Uniforms ?? return nil
+    let uniform = if side == .South { uniforms.Blue } else { uniforms.Sand }
     let body = store.Soldier?.Clone() as? Body ?? return nil
     let made = Worn(model: body, root: body.RootPart, sizes: [body.MeshBody1, body.MeshBody2, body.MeshBody3, body.MeshBody4])
 
@@ -51,10 +54,9 @@ client fn dress(side: Side) -> Worn? {
 
     for size in made.sizes {
         size.Transparency = 1
-
-        if let skin = size.FindFirstChildOfClass("SurfaceAppearance") as? SurfaceAppearance {
-            skin.Color = dye(side)
-        }
+        size.FindFirstChildOfClass("SurfaceAppearance")?.Destroy()
+        let skin = uniform.Clone() ?? continue
+        skin.Parent = size
     }
 
     body.Parent = workspace
@@ -96,6 +98,11 @@ pub client fn show(id: int, side: Side, figure: Drawn, pixels: number) {
 
     man.bones[22].Transform = man.off[22] * back * pose.gun
     man.bones[23].Transform = man.off[23] * back * pose.magazine
+}
+
+-- The Model of somebody who is on the screen.
+pub client fn model_of(id: int) -> Model? {
+    worn[id]?.model
 }
 
 pub client fn take_away(id: int) {
