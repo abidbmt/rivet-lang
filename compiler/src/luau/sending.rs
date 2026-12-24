@@ -190,7 +190,7 @@ impl Gen<'_, '_> {
         match s {
             Shape::Nearest(Rounded::Number, step, _) => {
                 let n = step.in_one();
-                format!("math.round({a} * {n}) ~= math.round({b} * {n})")
+                format!("{a} ~= {b} and math.round({a} * {n}) ~= math.round({b} * {n})")
             }
             Shape::Nearest(Rounded::Vector3, step, _) => {
                 format!("apart({a}, {b}, {})", step.in_one())
@@ -510,6 +510,26 @@ impl Gen<'_, '_> {
                 Shape::Bool => {
                     let differs = self.differs(&x, &y, s);
                     self.block(&format!("if {differs} then"), |g| g.line(&mark));
+                }
+                // What is rounded to be compared is written as it is.
+                Shape::Nearest(Rounded::Number, step, _) => {
+                    let (x, y, one) = (self.held(x), self.held(y), step.in_one());
+                    self.block(&format!("if {x} ~= {y} then"), |g| {
+                        let now = g.held(format!("math.round({x} * {one})"));
+                        let was = g.held(format!("math.round({y} * {one})"));
+                        g.block(&format!("if {now} ~= {was} then"), |g| {
+                            g.line(&mark);
+                            g.line(&format!("at = steps(at, {now}, {was})"));
+                        });
+                    });
+                }
+                Shape::Nearest(Rounded::Vector3, step, _) => {
+                    let (n, one) = (self.name("n"), step.in_one());
+                    self.line(&format!("local {n} = moved(at, {x}, {y}, {one})"));
+                    self.block(&format!("if {n} ~= at then"), |g| {
+                        g.line(&mark);
+                        g.line(&format!("at = {n}"));
+                    });
                 }
                 _ => {
                     // What is read often is read once.

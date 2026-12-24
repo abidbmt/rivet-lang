@@ -82,6 +82,7 @@ const GLOBALS: &[&str] = &[
     "task",
     "os",
     "typeof",
+    "type",
     "print",
     "warn",
     "debug",

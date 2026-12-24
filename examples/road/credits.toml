@@ -1,3 +1,5 @@
+
+
 [[credit]]
 files = ["sounds.rivet"]
 name = "The road's sounds, cut and layered from the Sonniss GameAudioGDC bundles, 2016 to 2024"
@@ -100,4 +102,36 @@ name = "old_military_crate, wooden_military_crate, metal_jerrycan_green, Barrel_
 maker = "Jack Mavar, Prabhjinder Singh, Ulan Cabanilla, Jorge Camacho, MP and James Ray Cock"
 source = "https://polyhaven.com/models"
 license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/vehicles/heron.glb"]
+name = "The Heron armoured car"
+maker = "Rivet"
+source = "art/vehicles/src/heron.py, by photographs of the Daimler Mk I"
+license = "ours"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/vehicles/truck.glb"]
+name = "The Marten truck"
+maker = "Rivet"
+source = "art/vehicles/src/truck.py"
+license = "ours"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/men/soldier.rbxm", "art/men/uniforms.rbxmx"]
+name = "Military_Male_04 of Microsoft Rocketbox, changed"
+maker = "Microsoft"
+source = "https://github.com/microsoft/Microsoft-Rocketbox"
+license = "MIT"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/men/soldier.rbxm"]
+name = "The rifle on it: fps animated carbine, changed"
+maker = "DJMaesen"
+source = "https://sketchfab.com/3d-models/fps-animated-carbine-62977bb4c53047a185b9f3a0cdf56b87"
+license = "CC BY 4.0"
 taken = "2026-12-24"
