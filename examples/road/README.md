@@ -25,6 +25,7 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [seats.rivet](seats.rivet) | Who sits where: in, out, and from seat to seat |
 | [outline.rivet](outline.rivet), [shape.rivet](shape.rivet) | The corners of the armour, and the grey body cut from them |
 | [aboard.rivet](aboard.rivet) | A vehicle and its crew as this screen draws them |
+| [surface.rivet](surface.rivet) | The ground as one surface of triangles, from the numbers the wheels use |
 | [world.rivet](world.rivet), [drawn.rivet](drawn.rivet) | The valley, the vehicles and the men as grey boxes |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [told.rivet](told.rivet) | The controls, what is seen from each seat, and the instruments |
 | [taught.rivet](taught.rivet) | What the road teaches, a key and a few words once: to drive, to show the crew an enemy, the gun, its sight and its other shell |
@@ -33,16 +34,20 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [proof.rivet](proof.rivet), [shot.rivet](shot.rivet) | The car and the gun against their figures |
 | [rough.rivet](rough.rivet), [played.rivet](played.rivet), [walked.rivet](walked.rivet), [measure.rivet](measure.rivet) | The crew over a bad connection, at other frame rates, at their own keys, and getting in and out |
 | [friends.rivet](friends.rivet) | Programs in the seats that no player has |
+| [seen.rivet](seen.rivet) | The ground one sees against the ground one drives on |
+| [steady.rivet](steady.rivet) | The gun and the picture, while the car drives over the ruts |
 
-A new player begins at the wheel, on a straight road of 150 metres, and with W alone stays on it for 230. E gets in and out, and 1, 2 and 3 are the seats: driver, gunner, commander. The mouse looks round, or turns the turret; left Shift looks through the sight, or the commander's glasses; V goes behind the car.
+A new player begins at the wheel, on a straight road of 150 metres, and with W alone stays on it for 230. E gets in and out, and 1, 2 and 3 are the seats: driver, gunner, commander. The mouse looks round, or turns the turret. The right mouse button looks through the sight, or the commander's glasses: held, or a tap for each of their two steps, and the wheel goes between them. V goes behind the car, and the gunner aims from there too, at the middle of the picture; the ring is where the gun points.
 
 The driver: W and S are the pedal, and against the way it rolls, it brakes. A and D steer: half a second from the middle all the way, so that a tap is a small correction. Space is the brake, and R puts a car that stands still back on the road, after 3 seconds, so that it is no way to dodge a shell. On foot, the same keys walk.
 
-The gunner: the left button fires, and F puts the other shell in. The sight's lines say where a shell comes down at 400, 600, 800 and 1,000 metres. The solid shell goes through armour. The explosive one bursts on it, and is for trucks, wheels and men. The commander loads, so without him it takes 6 seconds instead of 2.7. Q shows the crew what is in the middle of the picture, and how far it is.
+The gunner: what he aims at is a way in the valley, not in the car, so it stays when the driver turns. A gyroscope takes 95% of the car's rocking off the gun (`steadied` in the turret's table), and his picture stays level: at 38 km/h over the ruts the gun stays within a tenth of a degree. The faster the car, the more is left, so the best shot is still fired from a halt. A turret that was hit isn't steadied. The left button fires, and F puts the other shell in. The sight's lines say where a shell comes down at 400, 600, 800 and 1,000 metres. The solid shell goes through armour. The explosive one bursts on it, and is for trucks, wheels and men. The commander loads, so without him it takes 6 seconds instead of 2.7. Q shows the crew what is in the middle of the picture, and how far it is.
 
 A program among them does what Q says: at an enemy's car, the driver stops and the gunner fires at it; at a place, the driver goes there along the road and waits there for half a minute. Left alone, they drive to the farm and back, and fight whom they meet. A program changes places with whoever wants its seat. When no player is in the car, it stays where it is. When a player gets out, it stops and waits for them, until somebody in it says with Q where to go.
 
 What a shell goes through, the car loses: its engine, its gearbox, a wheel, the turret's ring, the gun. A man who is hit is out for 12 seconds, and another can take his seat meanwhile. A car is lost when more than half of its crew is out at once, when its ammunition is hit, or 14 seconds after its fuel is. Its crew has a new one 8 seconds later, also those who jumped out. R leaves a car that won't drive again, which is for its driver to say when that is a player.
+
+Each player's machine makes the ground when the game starts, with Roblox's `EditableMesh`. Studio needs nothing for it. Before the game is published, turn on "Allow Mesh / Image APIs" for it, in the Creator Hub under Experience Settings, Security: without it there is no ground to see.
 
 ## Whose work is in it
 
@@ -64,7 +69,7 @@ The sounds of shots and steel are the farm's file, slowed down: see [its list](.
 | A wheel's way up and down | 41 cm | Commercial Motor, 4 February 1944 |
 | Grip and rolling | gravel 0.6 and 0.55, dry earth 0.68 and 0.65, wet earth 0.55 and 0.4 to 0.5 | [a table of the 1970s and 1980s](https://hpwizard.com/tire-friction-coefficient.html) |
 
-Worked out from those: the gears' ratios, so that first climbs 1 in 2 and fifth reaches 80 km/h. Guessed: how hard the engine pulls below its best, how far the springs give, the brakes, the grip of grass and mud, how fast the turret's cranks turn it, 18 degrees a second, how long the gunner takes to load alone, and that the explosive shell breaks 8 mm. The sight shows 11 degrees instead of the real 21: on a screen, a car 500 metres away would otherwise be 30 dots wide. How long a man is out, and how long a car burns, is for the game. No test of the real car's braking was found, so the braking is held against its grip.
+Worked out from those: the gears' ratios, so that first climbs 1 in 2 and fifth reaches 80 km/h. Guessed: how hard the engine pulls below its best, how far the springs give, the brakes, the grip of grass and mud, how fast the turret's cranks turn it, 18 degrees a second, how long the gunner takes to load alone, and that the explosive shell breaks 8 mm. The sight shows 11 degrees instead of the real 21: on a screen, a car 500 metres away would otherwise be 30 dots wide. Its second step, 4.5 degrees, is for the game. The real Daimler's gun wasn't steadied; that of another armoured car of its time, the [T17E1 Staghound](https://en.wikipedia.org/wiki/T17E1_Staghound), was. How long a man is out, and how long a car burns, is for the game. No test of the real car's braking was found, so the braking is held against its grip.
 
 What the tests say: 82 km/h at most, 50 km/h after 23 seconds, 11.6 metres from side to side in its tightest circle, up 1 in 2 at 5 km/h, and less than a millimetre in a minute on 20 degrees. On a Roblox server a step of the car takes 30 microseconds of its 16,667.
 

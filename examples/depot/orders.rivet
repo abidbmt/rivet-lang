@@ -277,6 +277,9 @@ fn stay(unit: Unit) {
 let AGAIN = 10          -- steps between two looks where a prey went
 let STRAYS = 8          -- studs it goes before the way is worked out again
 
+-- Whose chase has just ended, and who have no place yet.
+let caught: [Unit] = []
+
 -- Whoever did what they were told goes on to what comes next.
 pub fn carry_on(field: Field, tick: int, seen: fn(Side, Vector3) -> bool) {
     for unit in Unit {
@@ -295,9 +298,76 @@ pub fn carry_on(field: Field, tick: int, seen: fn(Side, Vector3) -> bool) {
 
             if unit.march?.prey != nil {
                 stay(unit)
+
+                if not caught.contains(unit) {
+                    caught.push(unit)
+                }
             }
         }
     }
+
+    spread(field)
+}
+
+let SPREAD = 14         -- rings round where somebody stands
+let WIDER = 0.4         -- studs: more than they need between two of them
+let AT_ONCE = 10        -- find a place in a step: it is much work in a crowd
+
+-- After a chase each stands where there is room for them, near where they are, and out of narrow ways: the cars
+-- first, then those in the middle of the crowd, and whoever is round them moves out.
+fn spread(field: Field) {
+    let units = caught.filter(|unit| Unit.has(unit) and unit.task == nil)
+    caught.clear()
+
+    if units.len() == 0 {
+        return
+    }
+
+    let taken = taken_by_others(units)
+    let middle = middle_of(units)
+
+    units.sort(|a, b| {
+        let first = a.kind == .Car
+        if first != (b.kind == .Car) { first } else { (a.at - middle).Magnitude < (b.at - middle).Magnitude }
+    })
+
+    for (i, unit) in units.enumerate() {
+        if i > AT_ONCE {
+            caught.push(unit)
+            continue
+        }
+
+        unit.place = place_near(field, taken, unit)
+        unit.leg = .Straight
+        unit.close = 0
+        unit.going = unit.place != unit.at
+        take(taken, unit.place, unit.kit.radius + WIDER)
+    }
+}
+
+fn place_near(field: Field, taken: Crowd[Spot], unit: Unit) -> Vector3 {
+    let ways = field.ways_for(unit.kind)
+    let step = unit.kit.radius
+
+    for roomy in [true, false] {
+        for ring in 0..SPREAD {
+            let around = math.max(ring * 6, 1)
+
+            for i in 1..around {
+                let angle = i / around * math.pi * 2
+                let place = unit.at + Vector3(math.cos(angle), 0, math.sin(angle)) * (ring * step)
+
+                if fits(taken, place, step)
+                    and ways.slide(place, place) == place
+                    and (not roomy or field.has_room(place))
+                    and ways.straight(unit.at, place) {
+                        return place
+                    }
+            }
+        }
+    }
+
+    unit.at
 }
 
 -- One unit looks for all who hunt with it, once in `AGAIN` steps. An order without a prey has nothing to look for.

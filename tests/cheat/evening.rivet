@@ -76,7 +76,8 @@ fn head_shots(ana: Player, line: Line, times: int) -> int {
             Lost => lose_line(ana, false)
         }
 
-        await task.wait(4)
+        -- A life ends within a second, then it is saved, and the world hears of it within half a second more.
+        await task.wait(5)
 
         if man.state == .Dead {
             died += 1

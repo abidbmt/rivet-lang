@@ -1,5 +1,5 @@
 use arena.{arena}
-use crew.{AFOOT, Afoot}
+use crew.{AFOOT, Afoot, in_turret, in_valley}
 use drive.{placed}
 use fleet.{Model}
 use ground.{ground}
@@ -84,8 +84,9 @@ fn rise(man: Man) {
     man.seat = nil
 
     if job == .Gunner {
-        car.turn = man.body.yaw
-        car.lift = man.body.pitch
+        let (turn, lift) = in_turret(car.motion.at, man.body.yaw, man.body.pitch)
+        car.turn = turn
+        car.lift = lift
         car.gun = man.gun
         man.gun = Gun()
     } else if job == .Driver {
@@ -148,8 +149,9 @@ fn put(who: Mover, number: int, place: int) {
     who.kept().got_out_of = 0
     man.body.at = seat.at - vehicle.chassis.middle
     man.body.velocity = Vector3.zero
-    man.body.yaw = if gunner { car.turn } else { 0 }
-    man.body.pitch = if gunner { car.lift } else { 0 }
+    let (yaw, pitch) = if gunner { in_valley(car.motion.at, car.turn, car.lift) } else { (0, 0) }
+    man.body.yaw = yaw
+    man.body.pitch = pitch
     man.gun = if gunner { Gun(shell: car.gun.shell, wait: car.gun.wait) } else { Gun() }
 
     if seat.job == .Driver {

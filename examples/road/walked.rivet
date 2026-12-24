@@ -169,7 +169,9 @@ test("the turret stays as its gunner left it, on every screen") {
     sit(led_by(ana)!, number, 1)
     sit(led_by(ben)!, number, 2)
     await task.wait(0.5)
-    set_hands(ben, 0, 0, 1)
+    let (_, car) = numbered(number)!
+    let at = car.motion.at.LookVector
+    set_hands(ben, 0, 0, math.atan2(-at.X, -at.Z) + 1)
     await task.wait(5)
     in_or_out(ben)
     await task.wait(1)
