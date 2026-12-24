@@ -128,7 +128,7 @@ test("a case that holds values is told from itself, or whole") {
     expect(not car.differs(held, c))
     c.doing = .Idle
     let (idle, one) = there(c, was)
-    expect(idle.doing == .Idle)
+    expect(idle.doing is .Idle)
     expect(one == 2 + 1)
 }
 
@@ -187,7 +187,7 @@ test("what a message rounded away, or left out, stays as this side had it") {
     mine.at = Vector3(10.5 + 1 / 100, 3, -200.25)
     expect(car.filled(told, mine).at == told.at)
     mine.doing = .Running(1)
-    expect(car.filled(told, mine).doing == .Idle)
+    expect(car.filled(told, mine).doing is .Idle)
 }
 
 test("a struct that holds one is given it for its type") {

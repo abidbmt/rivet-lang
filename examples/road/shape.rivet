@@ -33,7 +33,7 @@ pub fn pieces(vehicle: Vehicle) -> [Piece] {
             let edge: [Vector3] = []
 
             for corner in found.filter(|corner| corner.plates.contains(plate.name)) {
-                if edge.find(|at| (at - corner.at).Magnitude < 0.01) == nil {
+                if not edge.any(|at| (at - corner.at).Magnitude < 0.01) {
                     edge.push(corner.at)
                 }
             }

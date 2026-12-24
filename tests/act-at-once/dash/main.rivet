@@ -27,7 +27,7 @@ test("a dash bumps another once, whose screen goes back") {
     let his = runners.of(bo)[1]
     expect(hers.own().dashes == 2)
     expect(his.near.lives == 2)
-    expect(his.near.doing == .Ready)
+    expect(his.near.doing is .Ready)
     ask(bo)
     await task.wait(0.5)
     let (lives, dashes, backs) = told["Bo"]!

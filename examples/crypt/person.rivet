@@ -238,7 +238,6 @@ client fn think(person: Person) {
         return
     }
 
-    let target = target ?? return
     let kind = KINDS[target.kind]
     let way = target.at - me.near.at
     let far = way.Magnitude
@@ -389,9 +388,8 @@ client {
     shows.push(|noise: Noise| {
         let me = screen.own()?.id ?? return
 
-        match noise {
-            Fight(clash) => note(clash, me)
-            _ => {}
+        if let Fight(clash) = noise {
+            note(clash, me)
         }
     })
 }

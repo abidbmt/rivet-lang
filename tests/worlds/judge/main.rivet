@@ -112,13 +112,10 @@ fn act(player: Player) {
         _ => {
             let id = next_id()
 
-            match wrecks.put(Wreck(id: id, at: spot(), ends: seconds() + ROTS)) {
-                Ok(wreck) => {
-                    if await wreck.saved() {
-                        print("wreck {id}")
-                    }
+            if let Ok(wreck) = wrecks.put(Wreck(id: id, at: spot(), ends: seconds() + ROTS)) {
+                if await wreck.saved() {
+                    print("wreck {id}")
                 }
-                Err(_) => {}
             }
         }
     }
@@ -152,7 +149,7 @@ spawn {
 
     for x in [-50, 50] {
         -- The first server ever puts the crates.
-        if crates.all().find(|crate| crate.now.at.X == x) == nil {
+        if not crates.all().any(|crate| crate.now.at.X == x) {
             let _ = crates.put(Crate(id: "crate {x}", at: Vector3(x, 0, 50)))
         }
     }

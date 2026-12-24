@@ -83,7 +83,7 @@ fn deliver(m: Match, unit: Unit) -> bool {
         return false
     }
 
-    let home = found!
+    let home = found
 
     if not beside_building(unit, home) {
         go(m, unit, home.mid_x(), home.mid_z(), building_goal(home.number))
@@ -118,7 +118,7 @@ pub fn gather(m: Match, unit: Unit, cell: int) {
         return
     }
 
-    let res = found!
+    let res = found
 
     if unit.carry > 0 and unit.carry_res != res {
         unit.carry = 0
@@ -172,7 +172,7 @@ pub fn build(m: Match, unit: Unit, number: int) {
         return
     }
 
-    let building = found!
+    let building = found
 
     if building.done {
         after_built(m, unit, building)
@@ -237,7 +237,7 @@ pub fn farm(m: Match, unit: Unit, number: int) {
         return
     }
 
-    let building = found!
+    let building = found
 
     if not building.done {
         unit.task = .Build(number)

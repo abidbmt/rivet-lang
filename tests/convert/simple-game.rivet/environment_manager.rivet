@@ -40,8 +40,6 @@ pub fn spawn_trees() {
                         continue
                     }
 
-                    let tree = tree!
-
                     -- 🛡️ ANTI-VIRUS: Remove any scripts from the free model
                     for desc in tree.GetDescendants() {
                         if (desc is Script or desc is LocalScript) {
