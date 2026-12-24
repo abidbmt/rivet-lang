@@ -28,6 +28,7 @@ let WIDE = 3
 
 fn valley() -> Field {
     let field = Field(worth: |wall| wall.wide * WIDE)
+
     for x in 1..6 {
         field.wall(Vector3(x * 4, 0, math.noise(x / 3) * 9))
     }
