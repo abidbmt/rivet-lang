@@ -312,7 +312,7 @@ struct RivetFlareShown {
 
 client fn show_flares(shown: [RivetFlareShown], when: Moment) {
     for flare in sky.flares {
-        if flare.glow(when) > 0 and shown.find(|one| one.flare.since == flare.since and one.flare.from == flare.from) == nil {
+        if flare.glow(when) > 0 and not shown.any(|one| one.flare.since == flare.since and one.flare.from == flare.from) {
             let part = Part(
                 Anchored: true,
                 CanCollide: false,
