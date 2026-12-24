@@ -43,6 +43,9 @@ pub enum Pose {
 
 let TAU = 2 * math.pi
 
+-- How far down a gun points that is carried at ease, in radians.
+let LOW = 0.75
+
 -- Steps a soldier is drawn on without a word of them.
 let FARTHEST = 8
 
@@ -120,6 +123,7 @@ pub fn stood(man: Soldier, moment: number) -> Stance {
     a.lean = math.lerp(a.lean, b.lean, t)
     a.stride = math.lerp(a.stride, b.stride, t)
     a.velocity = a.velocity.Lerp(b.velocity, t)
+    old.near.ease = math.lerp(old.near.ease, new.near.ease, t)
     old.feet = old.feet.Lerp(new.feet, t)
     old
 }
@@ -177,7 +181,7 @@ pub fn limbs(body: Stance) -> [Piece] {
         stand + way * (math.sin(at) * long) + up * (math.max(math.cos(at), 0) * long * 0.35)
     }
 
-    let look = CFrame(eye) * CFrame.fromOrientation(near.pitch, near.yaw, 0)
+    let look = CFrame(eye) * CFrame.fromOrientation(near.pitch - body.near.ease * LOW, near.yaw, 0)
     let hands = look * CFrame(Vector3(0.06, -0.16, -0.42) * METRE)
 
     let made = [

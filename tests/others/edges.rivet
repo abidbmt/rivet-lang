@@ -201,6 +201,32 @@ test("after a freeze of her machine the others are soon back at the usual moment
     }
 }
 
+test("after a silence the others are at once back at the usual moment") {
+    let ana = await join("Ana")
+
+    for silence in [0.7, 1.5, 3] {
+        let r = rig(ana, |walker, at| {
+            walker.near.at = CFrame(at.tick * 0.3, 0, 0)
+
+            -- One stands, and changes twice a second: what tells of that is never lost.
+            if walker.id == 2 {
+                walker.near.at = CFrame(0, at.tick // 30, 0)
+            }
+        }, wire: calm())
+
+        let walker = r.server.add()
+        let _ = r.server.add()
+        r.run(4)
+        let usual = r.behind()
+        r.hush(silence)
+        r.run(0.3)
+        expect(math.abs(r.behind() - usual) < 4)
+        r.run(1)
+        expect(math.abs(r.behind() - usual) < 1.5)
+        expect(math.abs(r.drawn(walker.id)!.X - r.screen.shown * 0.3) < 0.02)
+    }
+}
+
 test("a server that stood still moves nobody back in one frame") {
     let ana = await join("Ana")
 
