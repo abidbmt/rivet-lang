@@ -6,7 +6,7 @@ use fleet.{Model}
 use pilot.{Driver, drive_to}
 use pointing.{asked}
 use seats.{crew_of, numbered, sit, sits_in}
-use things.{Side}
+use things.{Mover, Side}
 use umpire.{hits, station}
 
 -- The vehicles that programs crew: trucks that drive along the road and back with two men in the bed, and the armoured cars
@@ -70,7 +70,7 @@ fn led(number: int) -> bool {
 fn fill_seats(number: int) {
     let (mover, car) = numbered(number) ?? return
 
-    if car.lost or car.burning or not led(number) {
+    if car.lost or car.burning {
         return
     }
 
@@ -88,16 +88,30 @@ fn fill_seats(number: int) {
     }
 }
 
+-- The players who got out of it and are still on foot.
+fn waits_for(number: int) -> [Mover] {
+    arena.at.things().filter(|mover| mover.player != nil and mover.kept().left == number)
+}
+
 pub fn run_programs(tick: int) {
     for friend in friends {
-        friend.stays = not led(friend.number)
+        let left = waits_for(friend.number)
 
         if let at = asked[friend.number] {
             order(friend, at, tick)
             asked.remove(friend.number)
+
+            -- The crew drives on without them.
+            for mover in left {
+                mover.kept().left = 0
+            }
         }
 
-        if tick % RATE == 0 {
+        let led = led(friend.number)
+        friend.stays = not led or left.len() > 0
+
+        -- Somebody has to brake at once for who gets out.
+        if led and tick % RATE == 0 or left.len() > 0 {
             fill_seats(friend.number)
         }
     }

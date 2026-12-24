@@ -141,6 +141,7 @@ fn put(who: Mover, number: int, place: int) {
     let seat = vehicle.places[place]
     let gunner = seat.job == .Gunner
     man.seat = Seat(car: number, place: place)
+    who.kept().left = 0
     man.body.at = seat.at - vehicle.chassis.middle
     man.body.velocity = Vector3.zero
     man.body.yaw = if gunner { car.turn } else { 0 }
@@ -173,6 +174,7 @@ pub fn get_out(who: Mover) {
     }
 
     let look = car.at.LookVector
+    who.kept().left = seat.car
     rise(man)
     man.body.at = Vector3(to.X, math.max(ground.earth(to.X, to.Z), to.Y), to.Z)
     man.body.velocity = Vector3.zero

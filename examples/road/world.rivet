@@ -6,10 +6,11 @@ use numbers.{METRE}
 
 let THICK = 0.4
 
--- How far apart the places of the road's slabs are, from its middle: close where the ruts are.
-let ACROSS = [-3.6, -2.8, -1.9, -1.45, -1.22, -0.98, -0.74, -0.5, 0, 0.5, 0.74, 0.98, 1.22, 1.45, 1.9, 2.8, 3.6]
+-- Where the road's slabs begin and end, from its middle: close where the ruts are, and one of grass on each side. The next
+-- ones are longer, so in a bend they have to reach under those.
+let ACROSS = [-5.5, -3.6, -2.8, -1.9, -1.45, -1.22, -0.98, -0.74, -0.5, 0, 0.5, 0.74, 0.98, 1.22, 1.45, 1.9, 2.8, 3.6, 5.5]
 let ROAD_STEP = 1.5
-let BESIDE = [3.6, 5.5, 7.5, 9.5]
+let BESIDE = [5.4, 7.5, 9.5]
 
 client fn grey(cover: Cover) -> Color3 {
     match cover {
@@ -28,10 +29,14 @@ client fn slab(world: Folder, a: Vector3, b: Vector3, c: Vector3, d: Vector3, sh
     let up = across.Cross(along).Unit
     let up = if up.Y < 0 { -up } else { up }
     let ahead = along.Unit
+    let right = if ahead.Cross(up).Dot(across) < 0 { -ahead.Cross(up) } else { ahead.Cross(up) }
+
+    -- The four corners are not quite square: a part that is has to reach over all of them, or the dark shows through.
+    let skew = math.abs(ahead.Dot(across))
     let middle = (a + b + c + d) / 4 - up * (THICK / 2)
 
     Part(
-        Size: Vector3(across.Magnitude + 0.02, THICK, along.Magnitude + 0.02) * METRE,
+        Size: Vector3(right.Dot(across) + 0.04, THICK, along.Magnitude + skew + 0.04) * METRE,
         CFrame: CFrame.fromMatrix(middle * METRE, ahead.Cross(up), up),
         Anchored: true,
         CanCollide: false,
@@ -62,8 +67,9 @@ client fn road(world: Folder, land: Valley, from: number, to: number) {
         let next = x + ROAD_STEP
 
         for i in 1..ACROSS.len() - 1 {
-            let a = place(x, ACROSS[i])
-            slab(world, a, place(next, ACROSS[i]), place(x, ACROSS[i + 1]), place(next, ACROSS[i + 1]), shaded(land.cover(x, a.Z), x, a.Z))
+            let (from, to) = (ACROSS[i], ACROSS[i + 1])
+            let middle = place(x, (from + to) / 2)
+            slab(world, place(x, from), place(next, from), place(x, to), place(next, to), shaded(land.cover(x, middle.Z), x, middle.Z))
         }
 
         x = next
