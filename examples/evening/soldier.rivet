@@ -61,7 +61,7 @@ pub struct Kept {
 
 -- What a player, or a program, wants.
 pub struct Hands {
-    walk: WalkHands = WalkHands()
+    legs: WalkHands = WalkHands()
     gun: RifleHands = RifleHands()
 }
 

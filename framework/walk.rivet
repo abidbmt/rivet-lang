@@ -104,8 +104,9 @@ pub struct Limits {
 -- What the hands ask of the legs. Without `there` nothing came, and the body looks where it looked.
 pub struct WalkHands {
     there: bool = false
-    ahead: number = 0
-    side: number = 0
+
+    -- Up is ahead, and right to the right: as the keys and the stick give it.
+    walk: Vector2 = Vector2.zero
     yaw: number = 0
     pitch: number = 0
     lean: number = 0
@@ -159,7 +160,7 @@ pub struct Walker {
 
     -- Whether the hands ask for a run and the body can.
     fn runs(self, hands: WalkHands, limits: Limits) -> bool {
-        limits.limp == nil and hands.run and hands.ahead > 0.5 and not hands.aim and not hands.crouch and self.crouch < 0.5
+        limits.limp == nil and hands.run and hands.walk.Y > 0.5 and not hands.aim and not hands.crouch and self.crouch < 0.5
     }
 
     -- Where the feet are: on the way over while they climb.
@@ -262,8 +263,8 @@ pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
     let metre = how.metre
 
     -- What the hands ask for, and how fast this body gives it.
-    let ahead = math.clamp(hands.ahead, -1, 1)
-    let side = math.clamp(hands.side, -1, 1)
+    let ahead = math.clamp(hands.walk.Y, -1, 1)
+    let side = math.clamp(hands.walk.X, -1, 1)
     let share = if ahead < 0 { how.back_share } else { 1 }
     var wish = ahead_of(body.yaw) * (ahead * share) + right_of(body.yaw) * (side * how.side_share)
 

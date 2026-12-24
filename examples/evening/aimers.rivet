@@ -65,7 +65,7 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     let fighting = numbers.fighting
     let walking = numbers.man.walking
     let clock = seconds()
-    hands.walk.aim = false
+    hands.legs.aim = false
 
     let reaches = (who.foe_at - body.at).Magnitude < fighting.fires * METRE
 
@@ -119,8 +119,8 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     }
 
     let hidden = covered and (aim.down or changes or rifle.rounds == 0)
-    hands.walk.crouch = hidden or not covered
-    hands.walk.aim = not hidden and not hands.walk.run
+    hands.legs.crouch = hidden or not covered
+    hands.legs.aim = not hidden and not hands.legs.run
 
     let settles = 1 / (fighting.settles_in * RATE)
     let least = if speed.Magnitude > METRE { fighting.running_off } else { fighting.later_off } / fighting.first_off
@@ -136,9 +136,9 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     let to = Vector3(now.X + ((yaw - now.X + math.pi) % TAU - math.pi), math.asin(math.clamp(way.Y, -1, 1)) + wild.Y, 0)
     aim.look = settled(aim.look, fighting.follow, 0.9, to, 1 / RATE)
 
-    if aim.burst > 0 or (aim.look.at - Vector3(hands.walk.yaw, hands.walk.pitch, 0)).Magnitude > miss * STILL {
-        hands.walk.yaw = aim.look.at.X
-        hands.walk.pitch = math.clamp(aim.look.at.Y, -1.3, 1.3)
+    if aim.burst > 0 or (aim.look.at - Vector3(hands.legs.yaw, hands.legs.pitch, 0)).Magnitude > miss * STILL {
+        hands.legs.yaw = aim.look.at.X
+        hands.legs.pitch = math.clamp(aim.look.at.Y, -1.3, 1.3)
     }
 
     let turned = (to - aim.look.at).Magnitude

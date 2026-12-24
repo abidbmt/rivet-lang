@@ -34,9 +34,9 @@ fn step(field: Field, man: Soldier, at: Now, work: Work) {
 
     -- Only a player looks along the gun itself.
     let did = if man.player != nil {
-        handle(rifle, field, near.body, near.arms, hands.walk, hands.gun, numbers.man, can, man.id, at.tick)
+        handle(rifle, field, near.body, near.arms, hands.legs, hands.gun, numbers.man, can, man.id, at.tick)
     } else {
-        handle_plainly(rifle, field, near.body, near.arms, hands.walk, hands.gun, numbers.man, can, man.id, at.tick)
+        handle_plainly(rifle, field, near.body, near.arms, hands.legs, hands.gun, numbers.man, can, man.id, at.tick)
     }
 
     match did {
@@ -58,11 +58,11 @@ fn legs(field: Field, man: Soldier) -> bool {
     let body = near.body
     let how = numbers.man.walking
     let can = limits(near, own.tired)
-    body.look(hands.walk)
+    body.look(hands.legs)
 
     match near.doing {
         Up => {
-            if walk(body, field, hands.walk, how, can) {
+            if walk(body, field, hands.legs, how, can) {
                 near.arms.go(.Raising)
                 return true
             }
@@ -71,14 +71,14 @@ fn legs(field: Field, man: Soldier) -> bool {
         Carried(_) | Riding(_) => body.velocity = Vector3.zero
     }
 
-    own.tired = how.tired(own.tired, near.doing != .Up or body.climb != nil or body.runs(hands.walk, can))
+    own.tired = how.tired(own.tired, near.doing != .Up or body.climb != nil or body.runs(hands.legs, can))
     false
 }
 
 -- Whether a program's body stands as it is to stand: then there is nothing to work out.
 fn still(man: Soldier) -> bool {
     let body = man.near.body
-    let hands = man.hands.walk
+    let hands = man.hands.legs
 
     match man.near.doing {
         Carried(_) | Riding(_) => return true
@@ -86,7 +86,7 @@ fn still(man: Soldier) -> bool {
         Up => {}
     }
 
-    hands.ahead == 0 and hands.side == 0 and not hands.climb.waits() and body.climb == nil and body.velocity == Vector3.zero
+    hands.walk == Vector2.zero and not hands.climb.waits() and body.climb == nil and body.velocity == Vector3.zero
         and body.crouch == if hands.crouch { 1 } else { 0 }
 }
 

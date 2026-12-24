@@ -136,10 +136,9 @@ pub fn move_bodies(evening: Evening, tick: int) {
 
     for (id, body) in bodies {
         let man = body.man
-        let hands = man.hands.walk
+        let hands = man.hands.legs
         hands.there = true
-        hands.ahead = 0
-        hands.side = 0
+        hands.walk = Vector2.zero
         hands.run = false
 
         if not body.who.up() {
@@ -210,7 +209,7 @@ fn head_for(body: Program, to: Vector3) -> bool {
 }
 
 fn turn(body: Program, way: Vector3) {
-    let hands = body.man.hands.walk
+    let hands = body.man.hands.legs
     let to = math.atan2(-way.X, -way.Z)
     let off = (to - hands.yaw + math.pi) % TAU - math.pi
     hands.yaw += math.clamp(off, -5 / RATE, 5 / RATE)
@@ -219,7 +218,7 @@ fn turn(body: Program, way: Vector3) {
 -- On along the legs. Gives whether they are there.
 fn walk_on(body: Program, run: bool, tick: int) -> bool {
     let near = body.man.near.body
-    let hands = body.man.hands.walk
+    let hands = body.man.hands.legs
 
     if body.leg > body.legs.len() {
         return true
@@ -242,8 +241,7 @@ fn walk_on(body: Program, run: bool, tick: int) -> bool {
     }
 
     if ahead > 0 {
-        hands.ahead = ahead
-        hands.side = way.Dot(right_of(hands.yaw))
+        hands.walk = Vector2(way.Dot(right_of(hands.yaw)), ahead)
         hands.run = run and ahead > 0.8
     }
 
