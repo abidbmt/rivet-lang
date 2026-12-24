@@ -15,6 +15,7 @@ var box: Box? = Box(n: 3)
 var boxes: [Box] = [Box(n: 4), Box(n: 5)]
 var way: Way = .Going(at: 6, by: 7)
 let held: [string: int] = ["a": 8]
+let marks = [5, 1, 4, 2]
 
 -- A `match` names a part as the file's own name.
 fn by_match() -> int {
@@ -51,6 +52,31 @@ fn by_loop() -> int {
     at += 1
     let plus = |n: int| n + at
     sum + plus(n) + n
+}
+
+-- A list's own function, whose name for an item is the list's.
+fn by_list(own: [int]) -> int {
+    marks.retain(|marks| high(marks))
+    own.retain(|own| own > 1)
+    let first = marks.find(|marks| high(marks)) ?? 0
+    let more = marks.map(|marks| marks * 2).filter(|more| more > 8)
+    own.sort(|own, marks| own > marks)
+    var sum = 0
+
+    for (sum, marks) in marks.enumerate() {
+        print("{sum}: {marks}")
+    }
+
+    for own in own {
+        sum += own
+    }
+
+    print("{marks} {own} {more}")
+    first * 100 + sum
+}
+
+fn high(n: int) -> bool {
+    n > 1
 }
 
 fn two() -> (int, int) {
@@ -124,6 +150,7 @@ fn by_result(way: int) -> string {
 
 print("{by_match()} {n} {at}")
 print("{by_loop()} {n} {at}")
+print("{by_list([1, 7, 9])}")
 print("{by_tuple()} {n} {at}")
 print("{by_guard(nil)} {by_guard(box)}")
 print("{by_while()} {n} {box!.n}")
