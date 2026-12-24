@@ -1,6 +1,84 @@
 # Written by rivet: each file an asset struct names, and its id on Roblox. Keep it beside rivet.toml.
 
 [[asset]]
+file = "art/vehicles/heron.glb"
+hash = "78d84bcae89fc2a39958cbd1535880a7def565894bad7e5eb2cd291e14ebfed7"
+id = 71031964005385
+
+[[asset]]
+file = "art/vehicles/truck.glb"
+hash = "7497ed45dbd1a71b23ec65b86234f5e31e1b6908377cc8a5b79e9475a0f5168a"
+id = 136070909492170
+
+[[asset]]
 file = "sounds/engine.ogg"
 hash = "27dbda9189c46fdceb426bbb8bd1f1bd436f0b574422c3d051621d0ec739131c"
 id = 108317469160243
+
+[[mesh]]
+id = 75555633056793
+triangles = 4
+
+[[mesh]]
+id = 76150323969010
+triangles = 2448
+
+[[mesh]]
+id = 77843657343080
+triangles = 3868
+
+[[mesh]]
+id = 81062128717197
+triangles = 2844
+
+[[mesh]]
+id = 83115340590543
+triangles = 800
+
+[[mesh]]
+id = 86713828556242
+triangles = 3868
+
+[[mesh]]
+id = 95600728529389
+triangles = 11114
+
+[[mesh]]
+id = 96339589915603
+triangles = 11114
+
+[[mesh]]
+id = 98621859543553
+triangles = 24
+
+[[mesh]]
+id = 109469004420687
+triangles = 11114
+
+[[mesh]]
+id = 109961116843498
+triangles = 3868
+
+[[mesh]]
+id = 113362550346524
+triangles = 800
+
+[[mesh]]
+id = 119883348473800
+triangles = 4
+
+[[mesh]]
+id = 130608345667327
+triangles = 800
+
+[[mesh]]
+id = 131207285058371
+triangles = 2844
+
+[[mesh]]
+id = 131344553581998
+triangles = 2844
+
+[[mesh]]
+id = 135244810018004
+triangles = 11359

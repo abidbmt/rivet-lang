@@ -5,3 +5,19 @@ maker = "Rivet"
 source = "worked out by a program: six cylinders at 1,500 turns, no recording"
 license = "ours"
 taken = "2026-12-24"
+
+[[credit]]
+files = ["art/vehicles/heron.glb"]
+name = "The Heron armoured car"
+maker = "Rivet"
+source = "art/vehicles/src/heron.py, by photographs of the Daimler Mk I"
+license = "ours"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/vehicles/truck.glb"]
+name = "The Marten truck"
+maker = "Rivet"
+source = "art/vehicles/src/truck.py"
+license = "ours"
+taken = "2026-12-24"

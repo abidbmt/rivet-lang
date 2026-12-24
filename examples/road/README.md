@@ -23,9 +23,10 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [pointing.rivet](pointing.rivet) | One of the crew shows the others a place |
 | [things.rivet](things.rivet), [arena.rivet](arena.rivet) | What a car and a man are, and all of them on the server and on each screen |
 | [seats.rivet](seats.rivet) | Who sits where: in, out, and from seat to seat |
-| [outline.rivet](outline.rivet), [shape.rivet](shape.rivet) | The corners of the armour, and the grey body cut from them |
+| [outline.rivet](outline.rivet), [shape.rivet](shape.rivet) | The corners of the armour, and the plain body cut from them for the picture of a hit |
+| [skin.rivet](skin.rivet) | The finished models, made from the same armour, and a test that holds them against it |
 | [aboard.rivet](aboard.rivet) | A vehicle and its crew as this screen draws them |
-| [world.rivet](world.rivet), [drawn.rivet](drawn.rivet) | The valley, the vehicles and the men as grey boxes |
+| [world.rivet](world.rivet), [drawn.rivet](drawn.rivet) | The valley and the men as grey boxes, and the vehicles |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [told.rivet](told.rivet) | The controls, what is seen from each seat, and the instruments |
 | [taught.rivet](taught.rivet) | What the road teaches, a key and a few words once: to drive, to show the crew an enemy, the gun, its sight and its other shell |
 | [shots.rivet](shots.rivet), [sounds.rivet](sounds.rivet) | What is seen and heard of a shot |
@@ -48,6 +49,17 @@ What a shell goes through, the car loses: its engine, its gearbox, a wheel, the 
 ## Whose work is in it
 
 The sounds of shots and steel are the farm's file, slowed down: see [its list](../farm/README.md#whose-work-is-in-it). The engine's, [engine.ogg](sounds/engine.ogg), is worked out by a program: six cylinders at 1,500 turns, no recording.
+
+The Heron and the Marten are Rivet's own models, built by [art/vehicles/src](art/vehicles/src/heron.py) with Blender's Python (`pip install bpy numpy pillow`) from the plates in their tables. After a change to a table, make its model again and send it:
+
+```sh
+python3 art/vehicles/src/heron.py art/vehicles/heron.glb    # five minutes; --draft makes the shape alone, in ten seconds
+python3 art/vehicles/src/truck.py art/vehicles/truck.glb
+python3 art/vehicles/src/look.py /tmp/heron heron out.png front back    # pictures of it, without Roblox
+rivet assets . <place id>
+```
+
+What hangs on the armour, such as mudguards, bins and the spare wheel, stops no shell: it is thin sheet, and the table doesn't know it. The shield round the gun stands up to 10 cm before the turret's front plate.
 
 ## Whose numbers
 
