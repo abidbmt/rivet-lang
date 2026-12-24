@@ -177,7 +177,7 @@ client fn stands_at(mover: Mover, man: Man) -> (CFrame, number)? {
         return (found.world(turret_at(found.vehicle, found.turn) * CFrame(place.at)), place.high)
     }
 
-    (found.world(CFrame(man.at) * CFrame.Angles(0, man.turn, 0)), place.high)
+    (found.world(CFrame(man.body.at) * CFrame.Angles(0, man.body.yaw, 0)), place.high)
 }
 
 client fn draw_men() {

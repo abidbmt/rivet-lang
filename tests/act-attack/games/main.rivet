@@ -39,11 +39,20 @@ test("random games") {
     expect(wrong == 0)
 }
 
--- One that went wrong once and is hard to write shorter: her clock jumped just after a dash, and her steps ran
--- again twice, once from before the dash and once from after it.
-test("a dash just before the clock jumps sounds once") {
+-- One that went wrong once and is hard to write shorter: the server did the dash two steps later than her
+-- screen had it, and its sound came before what it says of her cars.
+test("a sound that is told before the step it belongs to comes once") {
     let players = [await join("Ana"), await join("Bo"), await join("Cy")]
-    let fault = tried(Plan(seed: 2817, players: 2, fps: [15, 240, 60], uneven: 0.15981522042295673, ping: 0.1, jitter: 0, loss: 10, twice: 0, foes: 3, cars: 0, pets: false, newest: false, reach: 0, nearer: 0, careful: false, together: false, takes_back: false, seconds: 1, acts: [Act(at: 1.0867716245148225, what: .Fire(who: 2)), Act(at: 1.2823909435644358, what: .Dash(who: 2)), Act(at: 1.3292989917100992, what: .Stall(who: 1, seconds: 0.988823881670285)), Act(at: 1.5234086956787312, what: .Way(who: 1, net: Net(ping: 0.4, jitter: 0.03329098738417541, loss: 10, twice: 5, silent: -1))), Act(at: 1.7928296407455766, what: .Fire(who: 2)), Act(at: 2.398554135566112, what: .Fire(who: 2)), Act(at: 2.571725500438994, what: .Halt(seconds: 0.19380808046264947)), Act(at: 3.0650549943079746, what: .Dash(who: 1))]), players)
+    let fault = tried(Plan(seed: 300545, players: 2, fps: [60, 60, 60], uneven: 0.5167693376541137, ping: 0.1, jitter: 0.057960729598999026, loss: 0, twice: 0, foes: 1, cars: 2, pets: true, reach: 0, nearer: 0, careful: false, together: true, seconds: 2.6573539078235626, acts: [Act(at: 0.7853106076664433, what: .Drive(who: 2, throttle: 0.3894309997558594, steer: 0.3061958312988282)), Act(at: 0.9969977976765279, what: .Way(who: 1, net: Net(ping: 0.4, jitter: 0.01916903257369995, loss: 15, twice: 5, silent: 2.6381565089194368))), Act(at: 1.2871395005715023, what: .Ride(who: 2, sits: true)), Act(at: 1.4943486559835755, what: .Silence(who: 1, seconds: 1.1430617153644562)), Act(at: 1.5077818422603784, what: .Fire(who: 1)), Act(at: 1.5576077989976493, what: .Stall(who: 2, seconds: 0.6989926993846893)), Act(at: 2.197259340728106, what: .Dash(who: 2))]), players)
+    print(fault ?? "nothing wrong")
+    expect(fault == nil)
+}
+
+-- And one in which cars were drawn up to eight steps later than they were told, for two seconds after both
+-- machines had stood still.
+test("cars are drawn as late as they are told at most") {
+    let players = [await join("Ana"), await join("Bo"), await join("Cy")]
+    let fault = tried(Plan(seed: 70595, players: 2, fps: [10, 360, 360], uneven: 0, ping: 0.15, jitter: 0.05974679946899414, loss: 5, twice: 2, foes: 1, cars: 2, pets: false, reach: 0, nearer: 0, careful: false, together: false, seconds: 1, acts: [Act(at: 0.5220426361216823, what: .Dash(who: 1)), Act(at: 0.5356343823908531, what: .Stall(who: 2, seconds: 1.0974697291851043)), Act(at: 0.5678263843911573, what: .Ride(who: 1, sits: true)), Act(at: 0.6468725838343659, what: .Stall(who: 2, seconds: 0.6852510213851929)), Act(at: 0.6486448984908861, what: .Drive(who: 1, throttle: 0.029356956481933594, steer: 1.024629020690918)), Act(at: 0.6551767340594594, what: .Dash(who: 1)), Act(at: 0.8984426729080219, what: .Turn(n: 1, car: true)), Act(at: 1.1340387705279653, what: .Blow(n: 4)), Act(at: 1.3280302925962992, what: .Halt(seconds: 0.9029831647872925)), Act(at: 1.4367996584105924, what: .Kill(n: 5))]), players)
     print(fault ?? "nothing wrong")
     expect(fault == nil)
 }

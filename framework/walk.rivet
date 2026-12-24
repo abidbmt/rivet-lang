@@ -196,16 +196,6 @@ pub struct Walker {
     fn flat_speed(self) -> number {
         Vector3(self.velocity.X, 0, self.velocity.Z).Magnitude
     }
-
-    -- Whether two sides have the same body, near enough that nobody sees one put right.
-    fn same(self, other: Walker) -> bool {
-        (self.at - other.at).Magnitude < 0.03
-            and (self.velocity - other.velocity).Magnitude < 0.3
-            and math.abs(self.crouch - other.crouch) < 0.02
-            and math.abs(self.lean - other.lean) < 0.02
-            and (self.climb == nil) == (other.climb == nil)
-            and ((self.climb?.to ?? Vector3.zero) - (other.climb?.to ?? Vector3.zero)).Magnitude < 0.03
-    }
 }
 
 -- One step. Whether a climb began.

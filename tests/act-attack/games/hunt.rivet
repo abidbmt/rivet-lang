@@ -53,7 +53,6 @@ pub struct Plan {
     foes: int = 1
     cars: int = 0
     pets: bool = false
-    newest: bool = false
     reach: number = 0
     nearer: int = 0
     careful: bool = false
@@ -95,7 +94,6 @@ pub fn plan_of(seed: int) -> Plan {
         foes: random.NextInteger(0, 3),
         cars: pick(random, [0, 0, 1, 2]),
         pets: random.NextNumber() < 0.2,
-        newest: random.NextNumber() < 0.6,
         reach: pick(random, [0.0, 0, 0, 60]),
         nearer: pick(random, [0, 0, 0, 4]),
         careful: random.NextNumber() < 0.15,
@@ -1022,7 +1020,7 @@ fn grown(game: Game, seat: Sitter, who: int) {
 pub fn play(plan: Plan, players: [Player]) -> string? {
     let random = Random.new(plan.seed)
     let act = rules(plan.reach, plan.nearer, plan.careful, plan.together)
-    let server = if plan.newest { host(act, |_, _| {}, |_, _| {}) } else { host(act, |_, _| {}) }
+    let server = host(act)
     let machine = Machine(fps: 60, uneven: plan.uneven / 2, work: |dt| server.frame(dt))
     let world: World = Table(server: server, machine: machine, random: random)
     let game = Game(plan: plan, players: players, world: world, random: Random.new(plan.seed + 1))
@@ -1067,7 +1065,7 @@ pub fn play(plan: Plan, players: [Player]) -> string? {
     var ping = 0.0
 
     for seat in world.seats {
-        from = math.max(from, seat.machine.next, seat.net.silent, seat.all.last)
+        from = math.max(from, seat.machine.next, seat.net.silent, seat.last)
         ping = math.max(ping, seat.net.ping)
         seat.net = Net(ping: seat.net.ping, jitter: math.min(seat.net.jitter, 0.02), silent: seat.net.silent)
     }
@@ -1113,7 +1111,6 @@ fn simpler(plan: Plan) -> [Plan] {
         |it| { it.twice = 0 },
         |it| { it.nearer = 0 },
         |it| { it.reach = 0 },
-        |it| { it.newest = false },
         |it| { it.foes = math.max(it.foes - 1, 0) },
         |it| { it.cars = math.max(it.cars - 1, 0) },
         |it| { it.players = math.max(it.players - 1, 1) },

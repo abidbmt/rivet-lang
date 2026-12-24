@@ -1,7 +1,7 @@
 use field.{Field, SEEN}
 use harm.{fly_on, launch}
 use numbers.{METRE, numbers}
-use rivet.act.{host, screen_of, Packet, Rules}
+use rivet.act.{host, screen_of, Rules}
 use rivet.bullet.{Flight, shot}
 use rivet.rifle.{handle, handle_plainly}
 use rivet.walk.{lie, walk}
@@ -94,16 +94,6 @@ fn still(man: Soldier) -> bool {
         and body.crouch == if hands.crouch { 1 } else { 0 }
 }
 
--- Whether what a player's machine worked out is near enough to what the server did.
-fn close(mine: Near, told: Near) -> bool {
-    if mine.hurt != told.hurt or mine.burden != told.burden or "{mine.doing}" != "{told.doing}" {
-        return false
-    }
-
-    -- Where the truck or somebody's shoulders take them is not theirs to know.
-    mine.doing != .Up or mine.body.same(told.body) and math.abs(mine.arms.shaken - told.arms.shaken) < 0.03
-}
-
 pub fn rules(field: Field, work: Work = Work()) -> Rules[Near, Own, Kept, Hands, Noise] {
     Rules(
         near: Near(),
@@ -111,7 +101,6 @@ pub fn rules(field: Field, work: Work = Work()) -> Rules[Near, Own, Kept, Hands,
         kept: Kept(),
         hands: Hands(),
         step: |man, at| step(field, man, at, work),
-        close: close,
         nearer: NEARER,
 
         -- Nobody is told of who stands past the haze.
@@ -129,17 +118,4 @@ pub client let screen = screen_of(rules(my_field), Players.LocalPlayer!, |sound|
     }
 })
 
-client remote fn show(packet: Packet[Near, Own, Noise]) {
-    screen.hear(packet)
-}
-
-@latest
-client remote fn show_newest(packet: Packet[Near, Own, Noise]) {
-    screen.hear_newest(packet)
-}
-
-pub let arena = host(
-    rules(field, Work(launch: launch, fly: fly_on)),
-    |player, packet| show(player, packet),
-    |player, packet| show_newest(player, packet),
-)
+pub let arena = host(rules(field, Work(launch: launch, fly: fly_on)))

@@ -93,7 +93,7 @@ client fn near_by() -> string {
 
     for mover in screen.things() {
         if let car = car_of(mover.near) {
-            if (car.at.Position - man.at).Magnitude < 5 {
+            if (car.at.Position - man.body.at).Magnitude < 5 {
                 return "E: get in the {car.model.table().name}"
             }
         }

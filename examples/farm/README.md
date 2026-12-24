@@ -10,12 +10,7 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 |---|---|
 | [numbers.rivet](numbers.rivet) | Every number that tunes the feel, under its name. They change while the game runs |
 | [field.rivet](field.rivet) | The farm, 120 by 120 metres, as one list of boxes: the parts you see and the walls you walk into come from it |
-| [soldier.rivet](soldier.rivet) | What a soldier is, and who knows what of them |
-| [walk.rivet](walk.rivet) | Walking, running, crouching, leaning, stairs and climbing |
-| [hold.rivet](hold.rivet) | How the gun lies in the hands, and so where the barrel points |
-| [gun.rivet](gun.rivet) | The carbine: the trigger, the kick, the magazine |
-| [spring.rivet](spring.rivet), [bullet.rivet](bullet.rivet) | A damped spring, and a bullet's flight |
-| [rounds.rivet](rounds.rivet) | The bullets in the air, and what they meet |
+| [soldier.rivet](soldier.rivet) | What a soldier is here, and who knows what of them |
 | [body.rivet](body.rivet) | How a soldier stood at one moment, for the picture and for a bullet |
 | [shapes.rivet](shapes.rivet) | What a bullet meets of them |
 | [harm.rivet](harm.rivet) | What a hit does, and a bullet that passes |
@@ -26,8 +21,7 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [again.rivet](again.rivet) | A death again: K after it shows its last five seconds with both pairs of eyes, the bullet's line and the reason, and any key goes back. L shows whoever leads the evening any death of the last five minutes, also from above: left and right for another, up for other eyes, down for the speed |
 | [loading.rivet](loading.rivet) | Black, until the soldiers and the gun have their pictures |
 | [told.rivet](told.rivet) | The one line of words on the screen |
-| [arena.rivet](arena.rivet) | The soldiers on the server and on each screen |
-| [wire.rivet](wire.rivet) | A soldier as the server sends it, in few bytes |
+| [arena.rivet](arena.rivet) | One step of a soldier, from the library's parts: [rivet.walk](../../framework/walk.rivet) walks, [rivet.rifle](../../framework/rifle.rivet) holds and fires, [rivet.bullet](../../framework/bullet.rivet) flies. [The guide](../../docs/guides/soldier.md) makes one from nothing |
 | [keys.rivet](keys.rivet) | The controls |
 | [view.rivet](view.rivet) | The camera at the soldier's eye, and what the hands ask for |
 | [others.rivet](others.rivet), [far.rivet](far.rivet) | The other soldiers on the screen. Who is near is worked out by themselves, in at most 1.5 ms a frame |
@@ -36,7 +30,7 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [feet.rivet](feet.rivet), [arms.rivet](arms.rivet), [fall.rivet](fall.rivet) | Where the feet step, what the left hand does in a reload, and how a body falls. No recorded movement plays |
 | [worn.rivet](worn.rivet) | The body that wears the pose, in its side's uniform |
 | [shown.rivet](shown.rivet), [sounds.rivet](sounds.rivet) | The gun in your hands, the flash, the marks, the sounds |
-| [clip.rivet](clip.rivet), [clips.rivet](clips.rivet) | The hands' clips |
+| [clips.rivet](clips.rivet) | The hands' clips |
 | [measure.rivet](measure.rivet) | What a playtest in Studio logs |
 | [played.rivet](played.rivet) | The farm played by a script, for its tests. In Studio the 2 key plays a tour, the 3 key fights, and the 4 key brings a death within seconds |
 | [battle.rivet](battle.rivet) | The bots fight each other, and the numbers say what kind of fight it is |

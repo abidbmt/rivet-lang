@@ -1,6 +1,7 @@
+use rivet.spring.{eased}
 use far.{Body, size_of}
 use pose.{Pose}
-use soldier.{Side, eased}
+use soldier.{Side}
 use steps.{Stride}
 
 -- A soldier on the screen: one mesh of the four, the gun and its magazine, on bones that a pose is written to.

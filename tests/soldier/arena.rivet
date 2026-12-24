@@ -1,4 +1,4 @@
-use rivet.act.{Packet, Rules, host, screen_of}
+use rivet.act.{Rules, host, screen_of}
 use rivet.bullet.{Round, shot}
 use rivet.rifle.{handle}
 use rivet.walk.{lie, walk}
@@ -44,7 +44,6 @@ fn rules() -> Rules[Near, Own, Kept, Hands, Sound] {
         hands: Hands(),
         step: step,
         place: |man| CFrame(man.near.body.at),
-        close: |mine, told| mine.doing == told.doing and mine.body.same(told.body),
     )
 }
 
@@ -57,8 +56,4 @@ pub client let screen = screen_of(rules(), Players.LocalPlayer!, |sound| {
     }
 })
 
-client remote fn show(packet: Packet[Near, Own, Sound]) {
-    screen.hear(packet)
-}
-
-pub let arena = host(rules(), |player, packet| show(player, packet))
+pub let arena = host(rules())

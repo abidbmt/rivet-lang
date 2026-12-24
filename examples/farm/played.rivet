@@ -1,22 +1,22 @@
-use rivet.act.{host, screen_of, RATE}
+use rivet.act.{RATE, host, screen_of}
+use rivet.bullet.{shot}
+use rivet.hands.{by_feel}
+use rivet.rifle.{eye_frame, gun_at}
+use rivet.spring.{eased}
+use rivet.walk.{WalkHands, Walker}
 use again.{again, deaths, leaders, shows, Shows, OLD}
 use arena.{arena, heard, screen, rules}
 use field.{field, my_field}
 use bots.{bots}
-use bullet.{shot}
 use body.{Stance}
 use told.{line}
-use gun.{by_feel}
-use harm.{hits, launch}
-use hold.{MUZZLE, eye_frame, gun_at}
+use harm.{Hit, hits, launch}
 use measure.{pressed, struck}
 use numbers.{METRE, numbers}
-use rounds.{Hit}
 use shapes.{shapes}
 use others.{stance_of}
-use soldier.{Hands, Near, Soldier, eased, facing, fallen, start}
+use soldier.{Hands, Near, Soldier, facing, fallen, start}
 use view.{looking, gun, held, played, shown}
-use walk.{eye_of, feet_of}
 
 -- The farm played by a script, for its tests: the keys come from a list, and every number is taken where
 -- a player would see it.
@@ -52,34 +52,33 @@ fn follow(cues: [Cue], time: number, last: number, hands: Hands) {
         if cue.at <= time {
             -- The view goes there in a third of a second, as a hand moves it.
             let share = if cue.at > 0 { eased((time - cue.at) / 0.35) } else { 1 }
-            hands.there = true
-            hands.ahead = cue.ahead
-            hands.side = cue.side
-            hands.yaw = math.lerp(before.yaw, cue.yaw, share)
-            hands.pitch = math.lerp(before.pitch, cue.pitch, share)
+            hands.legs.there = true
+            hands.legs.walk = Vector2(cue.side, cue.ahead)
+            hands.legs.yaw = math.lerp(before.yaw, cue.yaw, share)
+            hands.legs.pitch = math.lerp(before.pitch, cue.pitch, share)
             before = cue
-            hands.lean = cue.lean
-            hands.run = cue.run
-            hands.crouch = cue.crouch
-            hands.aim = cue.aim
-            hands.trigger = cue.fire
-            hands.look = cue.look
+            hands.legs.lean = cue.lean
+            hands.legs.run = cue.run
+            hands.legs.crouch = cue.crouch
+            hands.legs.aim = cue.aim
+            hands.gun.trigger = cue.fire
+            hands.gun.look = cue.look
 
             if cue.at > last {
                 if cue.climb {
-                    hands.climb.press()
+                    hands.legs.climb.press()
                 }
 
                 if cue.fire {
-                    hands.fire.press()
+                    hands.gun.fire.press()
                 }
 
                 if cue.reload {
-                    hands.reload.press()
+                    hands.gun.reload.press()
                 }
 
                 if cue.switch {
-                    hands.switch.press()
+                    hands.gun.switch.press()
                 }
             }
         }
@@ -182,7 +181,7 @@ client fn fight() {
         let enemy = if seen_for > 0.6 { sees } else { nil }
         let (x, z) = way[next]
         let there = metres(x, 0, z)
-        let off = Vector3(there.X - me.near.at.X, 0, there.Z - me.near.at.Z)
+        let off = Vector3(there.X - me.near.body.at.X, 0, there.Z - me.near.body.at.Z)
 
         if off.Magnitude < 0.6 * METRE {
             next += goes
@@ -195,29 +194,29 @@ client fn fight() {
             }
         }
 
-        let to = (enemy ?? (eye + off)) - if enemy == nil { eye } else { gun * MUZZLE }
+        let to = (enemy ?? (eye + off)) - if enemy == nil { eye } else { gun * numbers.man.gun.muzzle }
 
         -- A gun held up at a wall points elsewhere than its soldier looks.
         let look = if enemy == nil { looking().LookVector } else { gun.LookVector }
         let left = (math.atan2(-to.X, -to.Z) - math.atan2(-look.X, -look.Z) + math.pi) % (2 * math.pi) - math.pi
         let up = if enemy == nil { -math.asin(look.Y) } else { math.asin(to.Unit.Y) - math.asin(look.Y) }
         let fast = math.rad(200) * dt
-        hands.there = true
-        hands.yaw += math.clamp(left * 0.16, -fast, fast)
-        hands.pitch += math.clamp(up * 0.16, -fast, fast)
-        hands.aim = enemy != nil
-        hands.ahead = if enemy == nil and off.Magnitude > 0.5 * METRE and math.abs(left) < 0.5 { 1 } else { 0 }
-        hands.run = enemy == nil and next < 5
+        hands.legs.there = true
+        hands.legs.yaw += math.clamp(left * 0.16, -fast, fast)
+        hands.legs.pitch += math.clamp(up * 0.16, -fast, fast)
+        hands.legs.aim = enemy != nil
+        hands.legs.walk = Vector2(0, if enemy == nil and off.Magnitude > 0.5 * METRE and math.abs(left) < 0.5 { 1 } else { 0 })
+        hands.legs.run = enemy == nil and next < 5
         wait -= dt
 
         if enemy != nil and wait <= 0 and held.carry.at.X > 0.95 and math.abs(left) < 0.008 and math.abs(up) < 0.008 {
             wait = 0.3
-            hands.fire.press()
+            hands.gun.fire.press()
             pressed()
         }
 
-        if me.own().rounds == 0 {
-            hands.reload.press()
+        if me.own().rifle.rounds == 0 {
+            hands.gun.reload.press()
         }
     }
 }
@@ -242,7 +241,7 @@ fn stand_out(player: Player) {
     let chest = Vector3(0, 1.3 * METRE, 0)
 
     -- Nobody else of the other side is near it.
-    let alone = |spot: Vector3| arena.at.all.find(|other| other.id != bot.man.id and other.near.side == bot.man.near.side and not fallen(other.near) and (other.near.at - spot).Magnitude < 18 * METRE) == nil
+    let alone = |spot: Vector3| arena.at.all.find(|other| other.id != bot.man.id and other.near.side == bot.man.near.side and not fallen(other.near) and (other.near.body.at - spot).Magnitude < 18 * METRE) == nil
 
     let spots = [0, 15, -15, 30, -30, 45, -45]
         .map(|turn| kept.home + CFrame.fromOrientation(0, kept.facing + math.rad(turn), 0).LookVector * 25 * METRE)
@@ -252,7 +251,7 @@ fn stand_out(player: Player) {
     start(man)
     start(bot.man)
     bot.alive = false
-    man.near.at = spot
+    man.near.body.at = spot
 }
 
 @limit(per_second: 1)
@@ -286,7 +285,7 @@ client {
 
 client remote fn ask() {
     let man = screen.own() ?? return
-    tell(shown.at, man.near.at, screen.backs)
+    tell(shown.body.at, man.near.body.at, screen.backs)
 }
 
 struct Report {
@@ -329,13 +328,13 @@ fn dummy(x: number, z: number, strafes: bool = false) -> Soldier {
     man.kept().home = metres(x, 0, z)
     man.kept().facing = facing(.North)
     start(man)
-    man.hands.there = true
-    man.hands.yaw = facing(.North)
+    man.hands.legs.there = true
+    man.hands.legs.yaw = facing(.North)
 
     if strafes {
         spawn {
             loop {
-                man.hands.side = if arena.at.tick % 132 < 66 { 1 } else { -1 }
+                man.hands.legs.walk = Vector2(if arena.at.tick % 132 < 66 { 1 } else { -1 }, 0)
                 await task.wait(1 / RATE)
             }
         }
@@ -349,7 +348,7 @@ test("a walk is the same on the server and on the player's screen") {
     await task.wait(1)
     let man = arena.of(ana)[1]
     numbers.fighting.a_side = 0
-    man.near.at = metres(-6, 0, 41)
+    man.near.body.at = metres(-6, 0, 41)
     await task.wait(3)
     ask(ana)
     await task.wait(0.5)
@@ -361,23 +360,22 @@ test("a walk is the same on the server and on the player's screen") {
     ask(ana)
     await task.wait(0.5)
     let hers = told["Ana"]!
-    print("went back {hers.backs - before} times in 27 seconds, ended at {man.near.at / METRE}")
-    expect((hers.at - man.near.at).Magnitude < 0.03)
-    expect((hers.shown - man.near.at).Magnitude < 0.03)
-    expect(man.near.at.Z < 38 * METRE)
+    print("went back {hers.backs - before} times in 27 seconds, ended at {man.near.body.at / METRE}")
+    expect((hers.at - man.near.body.at).Magnitude < 0.03)
+    expect((hers.shown - man.near.body.at).Magnitude < 0.03)
+    expect(man.near.body.at.Z < 38 * METRE)
 }
 
 -- Where the server has a soldier after each step, for a player whose screen draws so many frames a second.
 fn path(player: Player, frames: int) -> [Vector3] {
-    let server = host(rules(field), |_, _| {}, |_, _| {})
+    let server = host(rules(field))
     let screen = screen_of(rules(field), player, |_| {})
     server.show = |_, packet| screen.hear(packet)
     server.newest = |_, packet| screen.hear_newest(packet)
-    server.beat = |_, _, tick, count, margin| screen.beat(tick, count, margin)
     screen.send = |text| server.hear(player, text)
     server.join(player)
     let man = server.add(player)
-    man.near.at = metres(-6, 0, 41)
+    man.near.body.at = metres(-6, 0, 41)
     let cues = wander()
     var began = -1
     let places: [Vector3] = []
@@ -400,7 +398,7 @@ fn path(player: Player, frames: int) -> [Vector3] {
             server.turn()
 
             if began >= 0 and server.at.tick >= began {
-                places.push(feet_of(man.near))
+                places.push(man.near.body.feet(numbers.man.walking))
             }
         }
 
@@ -408,7 +406,7 @@ fn path(player: Player, frames: int) -> [Vector3] {
     }
 
     -- He stands still by now, and the screen has him where the server does.
-    let apart = (feet_of(screen.own()!.near) - feet_of(man.near)).Magnitude
+    let apart = (screen.own()!.near.body.feet(numbers.man.walking) - man.near.body.feet(numbers.man.walking)).Magnitude
 
     if apart > 0.03 {
         error("the player's screen has him {apart} studs from where the server does")
@@ -436,30 +434,30 @@ test("the path is the same at 30 and at 240 frames a second") {
 fn lead(from: Vector3, stops: [Vector3], climb: bool = false) -> Vector3 {
     numbers.fighting.a_side = 0
     let man = arena.add()
-    man.near.at = from
+    man.near.body.at = from
 
     for stop in stops {
         for step in 1..360 {
-            let far = stop - feet_of(man.near)
-            man.hands.there = true
-            man.hands.yaw = math.atan2(-far.X, -far.Z)
-            man.hands.ahead = if Vector3(far.X, 0, far.Z).Magnitude < 0.6 { 0 } else { 1 }
+            let far = stop - man.near.body.feet(numbers.man.walking)
+            man.hands.legs.there = true
+            man.hands.legs.yaw = math.atan2(-far.X, -far.Z)
+            man.hands.legs.walk = Vector2(0, if Vector3(far.X, 0, far.Z).Magnitude < 0.6 { 0 } else { 1 })
 
-            if man.hands.ahead == 0 {
+            if man.hands.legs.walk.Y == 0 {
                 break
             }
 
             if climb and step % 30 == 0 {
-                man.hands.climb.press()
+                man.hands.legs.climb.press()
             }
 
             await task.wait(1 / 60)
         }
     }
 
-    man.hands.ahead = 0
+    man.hands.legs.walk = Vector2(0, 0)
     await task.wait(0.5)
-    let at = feet_of(man.near) / METRE
+    let at = man.near.body.feet(numbers.man.walking) / METRE
     arena.remove(man)
     at
 }
@@ -514,20 +512,20 @@ client remote fn shoot_at(id: int, count: int, aim: bool) {
     played = |hands, dt| {
         let target = screen.at.thing(id) ?? return
         let chest = shapes(stance_of(target))[2].at.Position
-        let way = (chest - gun * MUZZLE).Unit
+        let way = (chest - gun * numbers.man.gun.muzzle).Unit
         let look = gun.LookVector
         let left = math.atan2(-way.X, -way.Z) - math.atan2(-look.X, -look.Z)
         let up = math.asin(way.Y) - math.asin(look.Y)
-        hands.there = true
-        hands.aim = aim
-        hands.yaw += ((left + math.pi) % (2 * math.pi) - math.pi) * 0.4
-        hands.pitch += up * 0.4
+        hands.legs.there = true
+        hands.legs.aim = aim
+        hands.legs.yaw += ((left + math.pi) % (2 * math.pi) - math.pi) * 0.4
+        hands.legs.pitch += up * 0.4
         wait -= dt
 
         if wait <= 0 and shots < count and math.abs(left) < 0.004 and math.abs(up) < 0.004 {
             shots += 1
             wait = 0.2
-            hands.fire.press()
+            hands.gun.fire.press()
         }
     }
 }
@@ -552,9 +550,9 @@ test("who a player hits on the screen is who the server says they hit") {
 
     for (name, bot) in targets {
         bot.kept().health = 1000000
-        man.own().rounds = 200
+        man.own().rifle.rounds = 200
         let first = hits.len()
-        let shot = man.own().shots
+        let shot = man.own().rifle.shots
         shoot_at(ana, bot.id, 50, true)
         await task.wait(18)
         ask_shots(ana)
@@ -563,7 +561,7 @@ test("who a player hits on the screen is who the server says they hit") {
         let there = hits.filter(|hit| hit.of == man.id and hit.who == bot.id).map(|hit| hit.number)
         let here = saw.filter(|hit| hit.who == bot.id).map(|hit| hit.number)
         let both = here.filter(|number| there.contains(number)).len()
-        print("{name}, {math.round((bot.near.at - man.near.at).Magnitude / METRE)} metres away: {fired} shots, {man.own().shots - shot} on the server; on the screen {here.len()} hit, {both} of them on the server too, which has {hits.len() - first}")
+        print("{name}, {math.round((bot.near.body.at - man.near.body.at).Magnitude / METRE)} metres away: {fired} shots, {man.own().rifle.shots - shot} on the server; on the screen {here.len()} hit, {both} of them on the server too, which has {hits.len() - first}")
         expect(both >= here.len() - 1)
     }
 }
@@ -577,10 +575,10 @@ test("a stone wall stops a bullet, and a hedge lets it through") {
 }
 
 test("whoever crouches behind a stone wall is hidden by it") {
-    let near = Near(crouch: 1)
+    let near = Near(body: Walker(crouch: 1))
 
     for look in [-0.6, 0, 0.6] {
-        near.pitch = look
+        near.body.pitch = look
 
         for limb in shapes(Stance(feet: Vector3.zero, near: near)) {
             let turn = limb.at
@@ -597,59 +595,59 @@ test("a magazine is fired in two and a quarter seconds, and changed in three") {
     let man = dummy(-9, 14)
     await task.wait(1)
     let own = man.own()
-    man.own().single = false
-    man.hands.trigger = true
-    man.hands.fire.press()
-    let from = own.shots
+    man.own().rifle.single = false
+    man.hands.gun.trigger = true
+    man.hands.gun.fire.press()
+    let from = own.rifle.shots
     let began = arena.at.tick
 
-    while own.rounds > 0 and arena.at.tick < began + 600 {
+    while own.rifle.rounds > 0 and arena.at.tick < began + 600 {
         await task.wait(1 / RATE)
     }
 
     let steps = arena.at.tick - began
 
-    man.hands.trigger = false
-    print("{own.shots - from} rounds in {steps} steps, the last {own.rounds}")
-    expect(own.shots - from == 31)
+    man.hands.gun.trigger = false
+    print("{own.rifle.shots - from} rounds in {steps} steps, the last {own.rifle.rounds}")
+    expect(own.rifle.shots - from == 31)
     expect(math.abs(steps - 135) <= 3)
 
-    man.hands.reload.press()
+    man.hands.gun.reload.press()
     await task.wait(2.7)
-    expect(man.near.grip != .Ready)
+    expect(man.near.arms.grip != .Ready)
     await task.wait(0.4)
-    expect(own.rounds == 30 and own.spare.len() == 5 and man.near.grip == .Ready)
+    expect(own.rifle.rounds == 30 and own.rifle.spare.len() == 5 and man.near.arms.grip == .Ready)
 
     -- With a round in the chamber it is one more, and the half-full one goes back in the pouch.
-    man.hands.fire.press()
+    man.hands.gun.fire.press()
     await task.wait(0.2)
-    man.hands.reload.press()
+    man.hands.gun.reload.press()
     await task.wait(2.5)
-    print("{own.rounds} rounds, {own.spare}")
-    expect(own.rounds == 31 and own.spare.len() == 5)
+    print("{own.rifle.rounds} rounds, {own.rifle.spare}")
+    expect(own.rifle.rounds == 31 and own.rifle.spare.len() == 5)
 }
 
 test("two shots to the chest kill, and he is back at his place four seconds later") {
     expect(workspace.FindFirstChild("Farm") != nil)
     let bot = dummy(-9, 14)
     await task.wait(1)
-    let home = bot.near.at
+    let home = bot.near.body.at
     let shooter = arena.add()
 
     let fire = |at: Vector3| {
         let from = at + metres(0, 0, 20)
-        launch(shooter, shot(from, (at - from).Unit))
+        launch(shooter, shot(from, (at - from).Unit, numbers.man.shooting.cartridge))
     }
 
     fire(home + metres(0, 1.2, 0))
     await task.wait(0.3)
-    expect(bot.kept().health == 100 - numbers.shooting.body)
+    expect(bot.kept().health == 100 - numbers.harm.body)
     expect(not fallen(bot.near))
     fire(home + metres(0, 1.2, 0))
     await task.wait(0.3)
     expect(fallen(bot.near))
     await task.wait(4)
-    expect(not fallen(bot.near) and bot.kept().health == 100 and (bot.near.at - home).Magnitude < 0.01)
+    expect(not fallen(bot.near) and bot.kept().health == 100 and (bot.near.body.at - home).Magnitude < 0.01)
 
     -- Two at once in the head: he falls once.
     fire(home + metres(0, 1.66, 0))
@@ -663,59 +661,59 @@ test("the magazine comes out to be looked at, and goes back in with what it held
     let man = dummy(-9, 14)
     await task.wait(1)
     let own = man.own()
-    own.rounds = 16
-    man.hands.look = true
-    man.hands.reload.press()
+    own.rifle.rounds = 16
+    man.hands.gun.look = true
+    man.hands.gun.reload.press()
     await task.wait(1.2)
-    expect(man.near.grip == .Looking)
-    expect(by_feel(own) == "About half, and 6 more on you")
-    man.hands.look = false
+    expect(man.near.arms.grip == .Looking)
+    expect(by_feel(own.rifle, numbers.man.shooting) == "About half, and 6 more on you")
+    man.hands.gun.look = false
     await task.wait(2)
-    expect(man.near.grip == .Ready)
-    expect(own.rounds == 16)
+    expect(man.near.arms.grip == .Ready)
+    expect(own.rifle.rounds == 16)
 
     -- A tap changes it, unless none holds more.
-    man.hands.reload.press()
+    man.hands.gun.reload.press()
     await task.wait(2.6)
-    expect(own.rounds == 31)
-    man.hands.reload.press()
+    expect(own.rifle.rounds == 31)
+    man.hands.gun.reload.press()
     await task.wait(3)
-    expect(own.rounds == 31)
+    expect(own.rifle.rounds == 31)
 }
 
 test("one pull of the trigger is one shot, until the switch says otherwise") {
     let man = dummy(-9, 14)
     await task.wait(1)
     let own = man.own()
-    man.hands.trigger = true
-    man.hands.fire.press()
+    man.hands.gun.trigger = true
+    man.hands.gun.fire.press()
     await task.wait(0.5)
-    expect(own.shots == 1)
-    man.hands.switch.press()
+    expect(own.rifle.shots == 1)
+    man.hands.gun.switch.press()
     await task.wait(0.5)
-    expect(own.shots > 4)
-    man.hands.trigger = false
+    expect(own.rifle.shots > 4)
+    man.hands.gun.trigger = false
 }
 
 -- How far the barrel points from where it did, up and to the left in degrees, at each round of a burst.
 fn burst(man: Soldier, count: int) -> [Vector3] {
     let ways: [Vector3] = []
     let own = man.own()
-    own.single = false
-    man.hands.trigger = true
+    own.rifle.single = false
+    man.hands.gun.trigger = true
 
     while ways.len() < count {
-        let shots = own.shots
-        let eye = eye_frame(man.near, own.hold, man.near.at, man.near.yaw, man.near.pitch)
-        let look = gun_at(eye, man.near, own.hold, own.tired).LookVector
+        let shots = own.rifle.shots
+        let eye = eye_frame(man.near.body, own.rifle.hold, man.near.body.at, man.near.body.yaw, man.near.body.pitch, numbers.man.walking)
+        let look = gun_at(eye, man.near.body, man.near.arms, own.rifle.hold, own.tired, numbers.man).LookVector
         await task.wait(1 / RATE)
 
-        if own.shots > shots {
+        if own.rifle.shots > shots {
             ways.push(Vector3(math.deg(math.asin(look.Y)), math.deg(math.atan2(-look.X, -look.Z)), 0))
         }
     }
 
-    man.hands.trigger = false
+    man.hands.gun.trigger = false
     ways
 }
 
@@ -724,9 +722,9 @@ test("a burst climbs, less on the knee, and comes back") {
         let man = arena.add()
         man.kept().home = metres(-6, 0, 50)
         start(man)
-        man.hands.there = true
-        man.hands.aim = aim
-        man.hands.crouch = crouch
+        man.hands.legs.there = true
+        man.hands.legs.aim = aim
+        man.hands.legs.crouch = crouch
         await task.wait(2)
         let ways = await burst(man, 6)
         let up = ways.map(|way| "{math.round((way.X - ways[1].X) * 100) / 100}, {math.round((way.Y - ways[1].Y) * 100) / 100}")
@@ -740,18 +738,18 @@ test("a burst climbs, less on the knee, and comes back") {
 
 struct Going {
     name: string
-    from: Hands
-    to: Hands
+    from: WalkHands
+    to: WalkHands
 }
 
 -- Where the gun and its muzzle are from a soldier's eyes, in metres, and how the view is turned, in degrees.
 fn looks_of(man: Soldier) -> [Vector3] {
-    let hold = man.own().hold
-    let eye = eye_frame(man.near, hold, Vector3.zero, 0, 0)
-    let gun = gun_at(eye, man.near, hold, 0)
+    let hold = man.own().rifle.hold
+    let eye = eye_frame(man.near.body, hold, Vector3.zero, 0, 0, numbers.man.walking)
+    let gun = gun_at(eye, man.near.body, man.near.arms, hold, 0, numbers.man)
     let (x, y, z) = eye.ToOrientation()
-    let stands = eye_of(man.near, Vector3.zero, man.near.lean)
-    [(gun.Position - stands) / METRE, (gun * MUZZLE - stands) / METRE, Vector3(math.deg(x), math.deg(y), math.deg(z))]
+    let stands = man.near.body.eye(Vector3.zero, man.near.body.lean, numbers.man.walking)
+    [(gun.Position - stands) / METRE, (gun * numbers.man.gun.muzzle - stands) / METRE, Vector3(math.deg(x), math.deg(y), math.deg(z))]
 }
 
 -- The most the gun, its muzzle and the view change speed from one step to the next, while a soldier changes
@@ -772,13 +770,12 @@ fn roughness(change: Going) -> Vector3 {
             seen.push(looks_of(man))
             let way = if seen.len() < when { change.from } else { change.to }
             let hands = man.hands
-            hands.there = true
-            hands.ahead = way.ahead
-            hands.side = way.side
-            hands.crouch = way.crouch
-            hands.aim = way.aim
-            hands.run = way.run
-            man.near.at = metres(-6, 0, 50)
+            hands.legs.there = true
+            hands.legs.walk = way.walk
+            hands.legs.crouch = way.crouch
+            hands.legs.aim = way.aim
+            hands.legs.run = way.run
+            man.near.body.at = metres(-6, 0, 50)
         }
 
         while seen.len() < when + 60 {
@@ -799,24 +796,24 @@ test("no start, stop, turn or crouch jerks the gun") {
     expect(workspace.FindFirstChild("Farm") != nil)
     numbers.fighting.a_side = 0
     await task.wait(1)
-    let still = Hands()
-    let ahead = Hands(ahead: 1)
-    let aimed = Hands(ahead: 1, aim: true)
+    let still = WalkHands()
+    let ahead = WalkHands(walk: Vector2(0, 1))
+    let aimed = WalkHands(walk: Vector2(0, 1), aim: true)
     let steady = await roughness(Going(name: "a steady walk", from: ahead, to: ahead))
     print("a steady walk: {steady}")
 
     for change in [
         Going(name: "stand to walk", from: still, to: ahead),
         Going(name: "walk to stand", from: ahead, to: still),
-        Going(name: "ahead to back", from: ahead, to: Hands(ahead: -1)),
-        Going(name: "left to right", from: Hands(side: -1), to: Hands(side: 1)),
-        Going(name: "walk to crouch", from: ahead, to: Hands(ahead: 1, crouch: true)),
-        Going(name: "crouch to walk", from: Hands(ahead: 1, crouch: true), to: ahead),
-        Going(name: "aimed walk to stand", from: aimed, to: Hands(aim: true)),
+        Going(name: "ahead to back", from: ahead, to: WalkHands(walk: Vector2(0, -1))),
+        Going(name: "left to right", from: WalkHands(walk: Vector2(-1, 0)), to: WalkHands(walk: Vector2(1, 0))),
+        Going(name: "walk to crouch", from: ahead, to: WalkHands(walk: Vector2(0, 1), crouch: true)),
+        Going(name: "crouch to walk", from: WalkHands(walk: Vector2(0, 1), crouch: true), to: ahead),
+        Going(name: "aimed walk to stand", from: aimed, to: WalkHands(aim: true)),
         Going(name: "walk to aimed walk", from: ahead, to: aimed),
         Going(name: "aimed walk to walk", from: aimed, to: ahead),
-        Going(name: "walk to run", from: ahead, to: Hands(ahead: 1, run: true)),
-        Going(name: "run to stand", from: Hands(ahead: 1, run: true), to: still),
+        Going(name: "walk to run", from: ahead, to: WalkHands(walk: Vector2(0, 1), run: true)),
+        Going(name: "run to stand", from: WalkHands(walk: Vector2(0, 1), run: true), to: still),
     ] {
         let rough = await roughness(change)
         print("{change.name}: {rough.X} and {rough.Y} metres a second, the view {rough.Z} degrees a second")
@@ -850,7 +847,7 @@ test("two players are on two sides, and who dies is told where the shot came fro
     let hers = arena.of(ana)[1]
     let his = arena.of(ben)[1]
     expect(hers.near.side != his.near.side)
-    expect((hers.near.at - his.near.at).Magnitude > 80 * METRE)
+    expect((hers.near.body.at - his.near.body.at).Magnitude > 80 * METRE)
     ask_line(ana)
     await task.wait(0.5)
 
@@ -860,7 +857,7 @@ test("two players are on two sides, and who dies is told where the shot came fro
     let from = metres(-2.8, 1.6, 8)
 
     for _ in 1..2 {
-        launch(his, shot(from, (hers.near.at + metres(0, 1.2, 0) - from).Unit))
+        launch(his, shot(from, (hers.near.body.at + metres(0, 1.2, 0) - from).Unit, numbers.man.shooting.cartridge))
         await task.wait(0.2)
     }
 
@@ -870,7 +867,7 @@ test("two players are on two sides, and who dies is told where the shot came fro
     await task.wait(0.5)
     print("{read}; she looks {looks}")
     expect(string.find(read, "the yard, 33 metres") != nil)
-    expect(looks.Dot((from - hers.near.at).Unit) > 0.99)
+    expect(looks.Dot((from - hers.near.body.at).Unit) > 0.99)
     await task.wait(2.5)
     ask_line(ana)
     await task.wait(0.5)
@@ -1007,7 +1004,7 @@ test("who dies sees it again with both pairs of eyes, and any key brings them ba
         eyes[tick] = [:]
 
         for man in arena.at.all {
-            eyes[tick]![man.id] = eye_frame(man.near, man.own().hold, feet_of(man.near), man.near.yaw, man.near.pitch)
+            eyes[tick]![man.id] = eye_frame(man.near.body, man.own().rifle.hold, man.near.body.feet(numbers.man.walking), man.near.body.yaw, man.near.body.pitch, numbers.man.walking)
         }
     })
 
@@ -1075,8 +1072,8 @@ test("whoever leads sees a death half a minute later, also from above") {
 
     let bot = dummy(-9, 14)
     await task.wait(1)
-    let head = bot.near.at + metres(0, 1.66, 0)
-    launch(arena.of(ana)[1], shot(head + metres(0, 0, 20), Vector3(0, 0, -1)))
+    let head = bot.near.body.at + metres(0, 1.66, 0)
+    launch(arena.of(ana)[1], shot(head + metres(0, 0, 20), Vector3(0, 0, -1), numbers.man.shooting.cartridge))
     await task.wait(0.5)
     expect(deaths.len() == 1)
 
@@ -1101,7 +1098,7 @@ test("whoever leads sees a death half a minute later, also from above") {
     let from = metres(-2.8, 1.6, 8)
 
     for _ in 1..2 {
-        launch(dummy(-9, 14), shot(from, (hers.near.at + metres(0, 1.2, 0) - from).Unit))
+        launch(dummy(-9, 14), shot(from, (hers.near.body.at + metres(0, 1.2, 0) - from).Unit, numbers.man.shooting.cartridge))
         await task.wait(0.2)
     }
 
