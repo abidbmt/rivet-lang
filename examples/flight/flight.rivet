@@ -219,8 +219,8 @@ fn ramp(x: number, from: number, to: number, a: number, b: number) -> number {
     math.lerp(a, b, math.clamp((x - from) / (to - from), 0, 1))
 }
 
--- Flies it on for `dt` seconds, in `parts` parts.
-pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int) {
+-- Flies it on for `dt` seconds, in `parts` parts, through air that moves by `wind`, in m/s.
+pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int, wind: Vector3 = Vector3.zero) {
     let h = dt / parts
     let height = body.at.Y * STUD
     let air = air_at(height)
@@ -293,9 +293,12 @@ pub fn fly(body: Body, inside: Inside, stick: Stick, dt: number, parts: int) {
         let bz = 1 - 2 * (qx * qx + qy * qy)
 
         -- The air it meets, and at what angle.
-        let u = -(vx * bx + vy * by + vz * bz)
-        let v = vx * rx + vy * ry + vz * rz
-        let w = -(vx * ux + vy * uy + vz * uz)
+        let sx = vx - wind.X
+        let sy = vy - wind.Y
+        let sz = vz - wind.Z
+        let u = -(sx * bx + sy * by + sz * bz)
+        let v = sx * rx + sy * ry + sz * rz
+        let w = -(sx * ux + sy * uy + sz * uz)
         let speed = math.max(math.sqrt(u * u + v * v + w * w), 10)
         alpha = math.deg(math.atan2(w, u))
         let beta = math.deg(math.asin(math.clamp(v / speed, -1, 1)))
