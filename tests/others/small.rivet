@@ -1,0 +1,388 @@
+use rig.{Now, Rig, Walker, drive, rig}
+use rivet.act.{RivetEyes}
+use wire.{Wire}
+
+-- A stud is this many pixels, one stud from the eye, on a screen 1,080 pixels high.
+fn pixels(view: number) -> number {
+    540 / math.tan(math.rad(view) / 2)
+}
+
+-- She looks at the car from so far off, through a view so many degrees high.
+fn eyes(r: Rig, car: Walker, far: number, view: number) {
+    let at = (r.drawn(car.id) ?? CFrame()).Position
+    let from = at + Vector3(far * 0.8, far * 0.6, 0)
+    r.screen.eyes = RivetEyes(at: CFrame.lookAt(from, at), view: view, high: 1080, wide: 1920)
+}
+
+-- A minute of keys that are down or up. Of each frame: how far the car is drawn from where the server
+-- has it, in studs. `looks` says how she looks at it at a moment.
+fn driven(player: Player, seed: int, fps: int, looks: (fn(number) -> (number, number))?) -> [Vector3] {
+    let r = rig(player, |walker, _| {
+        if walker.near.what == .Vehicle {
+            drive(walker)
+        }
+    }, wire: Wire(random: Random.new(seed)), fps: fps)
+
+    let _ = r.server.add(player)
+    let car = r.server.add()
+    car.near.what = .Vehicle
+    car.hands.throttle = 1
+    let luck = Random.new(seed)
+    let stood: [int: CFrame] = [:]
+    let shown: [(Vector3, number)] = []
+
+    for frame in 1..30 * fps {
+        if let looks = looks {
+            let (far, view) = looks(frame / fps)
+            eyes(r, car, far, view)
+        }
+
+        r.frame(|tick| {
+            stood[tick] = car.near.at
+
+            if luck.NextNumber() < 1 / 25 {
+                car.hands.steer = luck.NextInteger(-1, 1)
+            }
+
+            if luck.NextNumber() < 1 / 50 {
+                car.hands.throttle = if luck.NextNumber() < 0.7 { 1 } else { -1 }
+            }
+        })
+
+        if frame > 3 * fps {
+            shown.push((r.drawn(car.id)!.Position, r.screen.present))
+        }
+    }
+
+    let off: [Vector3] = []
+
+    for (at, present) in shown {
+        let tick = math.floor(present)
+        let from = stood[tick] ?? break
+        off.push(at - from.Lerp(stood[tick + 1] ?? break, present - tick).Position)
+    }
+
+    off
+}
+
+-- The largest change from one frame to the next of how fast it slides off its true way, in pixels.
+fn pop(off: [Vector3], pixels_of: fn(int) -> number) -> number {
+    var most = 0.0
+
+    for i in 3..off.len() {
+        most = math.max(most, (off[i] - off[i - 1] * 2 + off[i - 2]).Magnitude * pixels_of(i))
+    }
+
+    most
+}
+
+fn part_of(off: [Vector3], part: number) -> number {
+    let far = off.map(|off| off.Magnitude)
+    far.sort(|a, b| a < b)
+    far[math.ceil(far.len() * part)]
+}
+
+test("a car too small to tell goes on evenly, close to where the server has it") {
+    let ana = await join("Ana")
+
+    for fps in [30, 60, 144] {
+        for seed in 1..4 {
+            let off = driven(ana, seed, fps, |_| (600, 70))
+            let far = part_of(off, 0.95) * pixels(70) / 600
+            let pop = pop(off, |_| pixels(70) / 600)
+            print("{fps} frames, seed {seed}: 95 of 100 within {string.format("%.2f", far)} pixels, largest pop {string.format("%.2f", pop)}")
+            expect(far < 5)
+            expect(pop < 40 / fps)
+        }
+    }
+}
+
+test("no step of its own runs for a car too small to tell, until she looks through a sight") {
+    let ana = await join("Ana")
+    let steps: [int] = [0]
+
+    let r = rig(ana, |walker, at| {
+        if walker.near.what == .Vehicle {
+            drive(walker)
+
+            if not at.server {
+                steps[1] += 1
+            }
+        }
+    })
+
+    let car = r.server.add()
+    car.near.what = .Vehicle
+    car.hands.throttle = 0.3
+    eyes(r, car, 900, 70)
+    r.run(3)
+    steps[1] = 0
+    r.run(1)
+    expect(steps[1] == 0)
+
+    -- One further off than she looks, behind her, is as small through the sight as without.
+    let behind = CFrame.lookAt(Vector3(0, 0, -900), Vector3(0, 0, -2000))
+    r.screen.eyes = RivetEyes(at: behind, view: 10, high: 1080, wide: 1920)
+    r.run(1)
+    expect(steps[1] == 0)
+    eyes(r, car, 900, 10)
+    r.run(1)
+    expect(steps[1] > 30)
+
+    -- And from so far that a stud isn't 2 pixels in the sight either.
+    eyes(r, car, 3500, 70)
+    r.run(1)
+    eyes(r, car, 3500, 10)
+    r.frame()
+    steps[1] = 0
+    r.run(0.5)
+    expect(steps[1] > 15)
+
+    -- And near by, without a sight, also where she doesn't look.
+    eyes(r, car, 900, 70)
+    r.run(1)
+    steps[1] = 0
+    r.run(1)
+    expect(steps[1] == 0)
+    let near = r.drawn(car.id)!.Position + Vector3(0, 0, 200)
+    r.screen.eyes = RivetEyes(at: CFrame.lookAt(near, near + Vector3(0, 0, 100)), view: 70, high: 1080, wide: 1920)
+    r.run(1)
+    expect(steps[1] > 30)
+}
+
+test("through a sight a car is where it is drawn near by, from the first frame, and slides nowhere") {
+    let ana = await join("Ana")
+
+    for seed in 1..4 {
+        let whole = driven(ana, seed, 60, nil)
+
+        -- Up at once, for half of the time.
+        let quick = driven(ana, seed, 60, |time| (900, if time % 1.6 < 0.8 { 12 } else { 70 }))
+        let in_sight: [number] = []
+        var off: [Vector3] = []
+        var off_whole: [Vector3] = []
+
+        for i in 1..quick.len() {
+            if (i / 60 + 3) % 1.6 < 0.78 {
+                in_sight.push((quick[i] - whole[i]).Magnitude)
+                off.push(quick[i])
+                off_whole.push(whole[i])
+            }
+        }
+
+        in_sight.sort(|a, b| a < b)
+        let half = in_sight[in_sight.len() // 2]
+        expect(half < 0.01)
+        expect(part_of(off, 0.95) < part_of(off_whole, 0.95) * 1.2)
+
+        -- Up and down in a third of a second, as a rifle goes to the eye.
+        let view = |time: number| 70 - 58 * math.clamp(math.sin(time * 2) * 3 + 0.5, 0, 1)
+        let slow = driven(ana, seed, 60, |time| (900, view(time)))
+        var up = 0.0
+        off = []
+        off_whole = []
+
+        for i in 1..slow.len() {
+            let time = i / 60 + 3
+            up = if view(time) < 12.5 { up + 1 / 60 } else { 0 }
+
+            if up > 0.15 {
+                off.push(slow[i])
+                off_whole.push(whole[i])
+            }
+        }
+
+        let aimed = part_of(off, 0.95)
+        let near = part_of(off_whole, 0.95)
+        let pop = pop(slow, |i| pixels(view(i / 60 + 3)) / 900)
+        print("seed {seed}: half within {string.format("%.3f", half)} studs of where it is near by; after a rifle's way up 95 of 100 within {string.format("%.2f", aimed)}, near by {string.format("%.2f", near)}, largest pop {string.format("%.2f", pop)} pixels")
+        expect(aimed < near * 1.2)
+        expect(pop < 1)
+    }
+}
+
+test("a car that comes near and goes again changes over unseen") {
+    let ana = await join("Ana")
+
+    for fps in [30, 60, 144] {
+        for seed in 1..3 {
+            let far = |time: number| 400 + 100 * math.sin(time * 1.5)
+            let off = driven(ana, seed, fps, |time| (far(time), 70))
+            let pop = pop(off, |i| pixels(70) / far(i / fps + 3))
+            print("{fps} frames, seed {seed}: largest pop {string.format("%.2f", pop)} pixels")
+            expect(pop < 90 / fps)
+        }
+    }
+}
+
+test("a small car stands where it stopped, is there at once when put elsewhere, and goes with the one who rides it") {
+    let ana = await join("Ana")
+
+    for seed in 1..6 {
+        let r = rig(ana, |walker, _| {
+            if walker.near.what == .Vehicle {
+                drive(walker)
+            }
+        }, wire: Wire(random: Random.new(seed)))
+
+        let car = r.server.add()
+        car.near.what = .Vehicle
+        car.hands.throttle = 1
+        let ben = r.server.add()
+        ben.near.what = .Rider(car.id)
+        ben.near.at = CFrame(1, 2, 0)
+        eyes(r, car, 900, 70)
+
+        for _ in 1..240 {
+            r.frame()
+
+            if let at = r.drawn(car.id) {
+                expect((r.drawn(ben.id)!.Position - (at * CFrame(1, 2, 0)).Position).Magnitude < 0.01)
+            }
+        }
+
+        -- Put aside at full speed: on its way before, or on its way after.
+        let aside = car.near.at.X
+        car.near.at += Vector3(12, 0, 0)
+
+        for _ in 1..60 {
+            r.frame()
+            let x = r.drawn(car.id)!.X - aside
+            expect(math.abs(x) < 0.1 or math.abs(x - 12) < 0.1)
+        }
+
+        car.hands.throttle = 0
+        car.near.speed = 0
+        r.run(3)
+        expect((r.drawn(car.id)!.Position - car.near.at.Position).Magnitude < 0.01)
+        let before = car.near.at.Position
+        car.near.at += Vector3(9, 0, 0)
+
+        for _ in 1..60 {
+            r.frame()
+            let x = r.drawn(car.id)!.X - before.X
+            expect(math.abs(x) < 0.01 or math.abs(x - 9) < 0.01)
+        }
+
+        expect(math.abs(r.drawn(car.id)!.X - before.X - 9) < 0.01)
+        r.server.remove(car)
+        r.server.remove(ben)
+        r.run(1)
+        expect(r.drawn(car.id) == nil)
+        expect(r.screen.runs[car.id] == nil)
+    }
+}
+
+test("a step that reads a small car's near has it where the server has it") {
+    let ana = await join("Ana")
+    let asks: [bool] = [false]
+    let read: [Vector3] = []
+
+    let r = rig(ana, |walker, at| {
+        if walker.near.what == .Vehicle {
+            drive(walker)
+        } else if asks[1] and not at.server {
+            for other in at.things() {
+                if other.near.what == .Vehicle {
+                    read.push(at.near(other).at.Position)
+                }
+            }
+        }
+    }, wire: Wire(jitter: 0.002, loss: 0))
+
+    let _ = r.server.add(ana)
+    let car = r.server.add()
+    car.near.what = .Vehicle
+    car.hands.throttle = 0.5
+    eyes(r, car, 900, 70)
+    r.run(6)
+    asks[1] = true
+
+    for _ in 1..60 {
+        r.frame()
+        let now = car.near.at.Position
+        expect(read.len() > 0)
+        expect((read[read.len()] - now).Magnitude < car.near.speed / 60 * 2.5)
+    }
+
+    -- Nobody asks any more: it is small again after a second.
+    asks[1] = false
+    r.run(2)
+    expect(r.screen.runs[car.id]!.small)
+}
+
+test("of many cars the one in the middle of the sight is whole at once, and the others soon after") {
+    let ana = await join("Ana")
+
+    let r = rig(ana, |walker, _| {
+        if walker.near.what == .Vehicle {
+            drive(walker)
+        }
+    })
+
+    let cars: [Walker] = []
+
+    for i in 1..40 {
+        let car = r.server.add()
+        car.near.what = .Vehicle
+        car.near.at = CFrame(i * 6 - 240, 0, 0)
+        cars.push(car)
+    }
+
+    let look = |view: number| RivetEyes(at: CFrame.lookAt(Vector3(0, 0, 900), Vector3.zero), view: view, high: 1080, wide: 1920)
+    r.screen.eyes = look(70)
+    r.run(3)
+
+    for car in cars {
+        expect(r.screen.runs[car.id]!.small)
+    }
+
+    r.screen.eyes = look(15)
+    r.frame()
+    expect(not r.screen.runs[cars[40].id]!.small)
+    let small = || cars.filter(|car| r.screen.runs[car.id]!.small).len()
+    expect(small() > 10)
+    r.run(0.2)
+    expect(small() == 0)
+}
+
+test("a small car that stops at once is seen to stop where it did") {
+    let ana = await join("Ana")
+
+    for wait in 0..5 {
+        let wire = Wire(jitter: 0.002, loss: 0)
+
+        let r = rig(ana, |walker, _| {
+            if walker.near.what == .Vehicle {
+                drive(walker)
+            }
+        }, wire: wire)
+
+        let car = r.server.add()
+        car.near.what = .Vehicle
+        car.hands.throttle = 0.5
+        eyes(r, car, 900, 70)
+        r.run(5 + wait / 60)
+        car.hands.throttle = 0
+        car.near.speed = 0
+        let off = || (r.drawn(car.id)!.Position - car.near.at.Position).Magnitude
+
+        -- Six steps on the way, six until it looks, six to get there: a pixel off. One look more, and it stands.
+        r.run(20 / 60)
+        expect(off() < 1.2)
+        r.run(12 / 60)
+        expect(off() < 0.03)
+
+        -- A nudge of one step, and the words after it are lost.
+        car.near.at += Vector3(1, 0, 0)
+        r.run((6 + wait) / 60)
+        wire.silent = true
+
+        r.run(0.5)
+        expect(off() < 0.01)
+
+        wire.silent = false
+        r.run(1)
+        expect(off() < 0.01)
+    }
+}
