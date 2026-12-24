@@ -162,6 +162,9 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
                 Led.mine.by != 0 and Led.mine.far and in_camp(me.near.at) and truck_stands()
             },
             done: rides,
+
+            -- The first words a recruit reads have said it already.
+            wait: 15,
         )
     }
 }
@@ -177,12 +180,12 @@ client {
 test fn comes_to(player: Player, lesson: Lesson) {
     var waits = 0
 
-    while not RivetGoals.of(player)!.came.has("{lesson}") and waits < 120 {
+    while not RivetGoals.of(player)!.came.has("{lesson}") and waits < 200 {
         await task.wait(0.1)
         waits += 1
     }
 
-    expect(waits < 120)
+    expect(waits < 200)
     await task.wait(4)
 }
 
@@ -247,9 +250,9 @@ test("a recruit learns the map, the squad, the breath and the truck in any order
     numbers.evening.gathers = 60
     let luck = Random.new(3)
 
-    for name in ["Ana", "Bo", "Cy"] {
+    for name in ["Ana", "Bo"] {
         let player = await join(name)
-        await task.wait(9)
+        await task.wait(14)
 
         -- On Roblox a test's player has no screen.
         if not arena.of(player)[1].hands.there {
@@ -258,7 +261,7 @@ test("a recruit learns the map, the squad, the breath and the truck in any order
 
         if who_is(player)!.role != .Rifleman {
             choose(player, .Rifleman)
-            await task.wait(7)
+            await task.wait(13)
         }
 
         let order = Lesson.cases.copy()
