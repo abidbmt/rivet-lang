@@ -67,6 +67,7 @@ What every game would write again comes with Rivet, written in Rivet: `use rivet
 |---|---|
 | `rivet.note.{tell, note}` | `tell(player, text)`, a line on a player's screen for 4 seconds, `tell.all(text)` for everyone; `note`, a client's line now |
 | `rivet.round.{count_down, wait_for_players}` | `count_down(seconds, shown)`, a second at a time to 0; `wait_for_players(count)` |
+| `rivet.act` | a player's own action, such as a dash, at once on their screen and decided by the server: [Acting at once](../guides/at-once.md) |
 
 ```rivet
 use rivet.note.{tell}
