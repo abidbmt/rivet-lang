@@ -243,9 +243,11 @@ Lists the live errors of the last versions published from here, 3 unless given, 
 
 Lists the live prints and warnings of the same versions, from the same logs: each kind once, by its template (a `print` or `warn` of a string with values keeps it on Roblox) or by its text, with how many, the latest values, and the Rivet line that writes it. Stops are left to `rivet errors`. See [live prints and warnings](../guides/shipping.md#live-prints-and-warnings-grouped).
 
-### `rivet assets <project> <place id>`
+### `rivet assets <project> [<place id>]`
 
-Uploads each sound and image an asset struct names with `@file` that isn't on Roblox yet, or whose file changed, through Open Cloud, as the owner of the place's game, and keeps each id in `assets.lock`. `rivet publish` does it first. The key needs the Assets permission, Read and Write. See [animations, sounds and images](../guides/assets.md#sounds-and-images-from-the-games-files).
+Without a place id, lists each file an asset struct names with `@file`: a model's triangles, the memory its pictures take on a phone, whose it is, and whether it is on Roblox as it is now. Then the pictures together and the fullest view of the place, beside the game's limits, and the lines `credits.toml` still needs. It asks nothing of the network. See [whose it is, and what it costs](../guides/assets.md#whose-it-is-and-what-it-costs).
+
+With one, uploads each file an asset struct names with `@file` that isn't on Roblox yet, or changed since, through Open Cloud, as the owner of the place's game, and keeps each id in `assets.lock`. Nothing goes up while a file has no credit in `credits.toml`. Beside a model's `.glb` it keeps what Roblox made of it, `carbine.glb.rbxm`, which every build reads. When the game has a limit on triangles, it also counts those of the meshes `place/` holds. `rivet publish` does it first. The key needs the Assets permission, Read and Write, and for a model Luau execution, Write. See [models, animations, sounds and images](../guides/assets.md#sounds-and-images-from-the-games-files).
 
 ### `rivet data <project> <place id> <saved struct> <user id> [<field> = <value>] [--studio]`
 

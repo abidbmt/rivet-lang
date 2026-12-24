@@ -494,15 +494,7 @@ fn copy(from: &Path, to: &Path) {
             if name != "build" {
                 copy(&path, &to.join(name));
             }
-        } else if path.extension().is_some_and(|x| x == "rivet")
-            || name == "rivet.toml"
-            || name == "rivet.lock"
-            || to.components().any(|c| c.as_os_str() == "packages")
-            || (path.extension().is_some_and(|x| x == "luau")
-                && to.components().any(|c| c.as_os_str() == "place"))
-        {
-            // The game's files, its packages as `rivet add` left them, and
-            // the Luau modules whose types a `use` reads.
+        } else {
             std::fs::copy(&path, to.join(name)).unwrap();
         }
     }

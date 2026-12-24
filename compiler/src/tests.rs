@@ -1308,6 +1308,8 @@ pub fn asset_ids(program: &Program) -> Vec<AssetId> {
                 id,
                 kind: if item.image {
                     "Image"
+                } else if item.model {
+                    "Model"
                 } else if item.sound {
                     "Sound"
                 } else {
@@ -2242,7 +2244,7 @@ fn percent(share: f64) -> String {
 }
 
 /// A count with its thousands apart: `276,479`.
-fn thousands(n: u64) -> String {
+pub(crate) fn thousands(n: u64) -> String {
     let digits = n.to_string();
     let mut out = String::new();
     for (i, c) in digits.chars().enumerate() {
