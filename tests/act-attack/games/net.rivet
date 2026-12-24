@@ -83,6 +83,10 @@ pub struct Seat[N, O, K, H, E] {
     newest: Lane = Lane()
     beats: Lane = Lane()
 
+    -- What is sent at one moment goes together: that moment, and how much longer it takes.
+    sent_at: number = -1
+    longer: number = 0
+
     -- The events that were sent to it, those of its player's own things apart, and all that it heard.
     told: [Told[E]] = []
     told_own: [Told[E]] = []
@@ -105,13 +109,18 @@ pub struct Table[N, O, K, H, E] {
         of_100 > 0 and self.random.NextNumber() * 100 < of_100
     }
 
-    fn arrives(self, net: Net) -> number {
-        self.now + net.ping / 2 + self.random.NextNumber() * net.jitter
+    fn arrives(self, seat: Seat[N, O, K, H, E]) -> number {
+        if seat.sent_at != self.now {
+            seat.sent_at = self.now
+            seat.longer = self.random.NextNumber()
+        }
+
+        self.now + seat.net.ping / 2 + seat.longer * seat.net.jitter
     }
 
     -- Never lost, and in order: a lost one is sent again, and those after it wait.
     fn send_all(self, seat: Seat[N, O, K, H, E], open: fn()) {
-        var at = self.arrives(seat.net)
+        var at = self.arrives(seat)
 
         while self.chance(seat.net.loss) {
             at += math.max(seat.net.ping, 0.05)
@@ -127,7 +136,7 @@ pub struct Table[N, O, K, H, E] {
         lane.sent += 1
         let number = lane.sent
 
-        self.send_loose(seat.net, seat.machine, || {
+        self.send_loose(seat, seat.machine, || {
             if number > lane.came {
                 lane.came = number
                 open()
@@ -136,11 +145,13 @@ pub struct Table[N, O, K, H, E] {
     }
 
     -- Lost, late, before an earlier one or twice, as it happens.
-    fn send_loose(self, net: Net, to: Machine, open: fn()) {
+    fn send_loose(self, seat: Seat[N, O, K, H, E], to: Machine, open: fn()) {
+        let net = seat.net
         let copies = if self.chance(net.twice) { 2 } else { 1 }
 
         for _ in 1..copies {
-            let at = self.arrives(net)
+            -- The second one comes by a way of its own.
+            let at = if copies == 2 { self.now + net.ping / 2 + self.random.NextNumber() * net.jitter } else { self.arrives(seat) }
 
             if not self.chance(net.loss) and self.now >= net.silent {
                 to.post(at, open)
@@ -152,7 +163,7 @@ pub struct Table[N, O, K, H, E] {
         self.seats.push(seat)
         self.server.join(seat.player)
 
-        seat.screen.send = |text| self.send_loose(seat.net, self.machine, || {
+        seat.screen.send = |text| self.send_loose(seat, self.machine, || {
             if seat.here {
                 self.server.hear(seat.player, text)
             }

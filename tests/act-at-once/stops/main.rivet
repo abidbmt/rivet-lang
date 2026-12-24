@@ -94,6 +94,35 @@ test("an error in one thing's step doesn't stop the others'") {
     print("the three did {all[1].near.x}, {all[2].near.x} and {all[3].near.x} steps")
 }
 
+test("an error in a player's own step doesn't stop their screen") {
+    let ana = await join("Ana")
+
+    let act = rules(|one, at| {
+        if not at.server and one.id == 1 and at.tick >= 30 {
+            error("broken in her own step")
+        }
+
+        one.near.x += 1
+    })
+
+    let server = host(act, |_, _, _, _, _| {})
+    let screen = screen_of(act, ana, |_| {})
+    server.join(ana)
+    server.show = |_, packet, near, own, heard| screen.hear(packet, near, own, heard)
+    server.beat = |_, _, tick, count, margin| screen.beat(tick, count, margin)
+    server.add(ana)
+    server.add(ana)
+    server.add()
+
+    for _ in 1..60 {
+        screen.frame(1 / 60)
+        server.turn()
+    }
+
+    let other = screen.at.thing(3)!
+    print("her screen went on: {other.near.x >= 50 and screen.at.tick >= 55}")
+}
+
 test("an error in the game's own sound ends that sound alone") {
     let ana = await join("Ana")
     let act = rules(|_, _| {})

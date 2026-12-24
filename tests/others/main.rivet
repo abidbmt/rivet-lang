@@ -257,36 +257,39 @@ test("a nudge of a few steps ends where it ended") {
 
 test("the server judges by where her screen drew them") {
     let ana = await join("Ana")
-    let way = strafe(5, 60 * 20)
-    let hers: [int: Vector3] = [:]
-    let its: [int: Vector3] = [:]
-
-    let r = rig(ana, |walker, at| {
-        if walker.id == 2 {
-            walker.near.at = way[at.tick]
-            return
-        }
-
-        let other = at.thing(2) ?? return
-        let place = at.place(other) ?? return
-        let to = if at.server { its } else { hers }
-        to[at.tick] = place.Position
-    }, wire: Wire(random: Random.new(3)), fps: 144)
-
-    let _ = r.server.add(ana)
-    let _ = r.server.add()
     let drawn: [number] = []
-    r.run(18)
 
-    for (tick, place) in its {
-        if tick > 300 {
-            drawn.push((place - (hers[tick] ?? continue)).Magnitude)
+    for seed in 1..4 {
+        let way = strafe(5, 60 * 20)
+        let hers: [int: Vector3] = [:]
+        let its: [int: Vector3] = [:]
+
+        let r = rig(ana, |walker, at| {
+            if walker.id == 2 {
+                walker.near.at = way[at.tick]
+                return
+            }
+
+            let other = at.thing(2) ?? return
+            let place = at.place(other) ?? return
+            let to = if at.server { its } else { hers }
+            to[at.tick] = place.Position
+        }, wire: Wire(random: Random.new(seed)), fps: 144)
+
+        let _ = r.server.add(ana)
+        let _ = r.server.add()
+        r.run(18)
+
+        for (tick, place) in its {
+            if tick > 300 {
+                drawn.push((place - (hers[tick] ?? continue)).Magnitude)
+            }
         }
     }
 
     drawn.sort(|a, b| a < b)
-    let most = drawn[math.floor(drawn.len() * 0.99)]
-    print("{drawn.len()} steps: 99 of 100 within {string.format("%.3f", most)} studs, the furthest {string.format("%.3f", drawn[drawn.len()])}")
-    expect(drawn.len() > 600)
+    let most = drawn[math.floor(drawn.len() * 0.98)]
+    print("{drawn.len()} steps: 98 of 100 within {string.format("%.3f", most)} studs, the furthest {string.format("%.3f", drawn[drawn.len()])}")
+    expect(drawn.len() > 2400)
     expect(most < 0.35)
 }

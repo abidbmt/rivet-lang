@@ -110,9 +110,9 @@ fn random_games() {
     assert!(passed, "{said}");
 }
 
-/// What is wrong on purpose: `careful` stops two steps, an error in a third
-/// doesn't stop the steps of the other things, and one in the game's own sound
-/// doesn't stop the message it came with.
+/// What is wrong on purpose: `careful` stops two steps, an error in two others
+/// stops neither the steps of the other things nor the screen, and one in the
+/// game's own sound doesn't stop the message it came with.
 #[test]
 fn wrong_steps_are_told() {
     let (passed, said) = play(PERFECT, "stops");
@@ -121,6 +121,7 @@ fn wrong_steps_are_told() {
         "gave another `near.x`",
         "a step on a player's side changed `near.x` of thing 2",
         "the three did 59, 60 and 60 steps",
+        "her screen went on: true",
         "her screen has 1 of 1 things, and x is 5 of 5",
     ] {
         assert!(said.contains(part), "no `{part}` in:\n{said}");

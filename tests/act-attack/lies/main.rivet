@@ -1,0 +1,345 @@
+use rivet.act.{host, screen_of, Host, Screen, Nothing, Packet, Press, Rules, Since, Step, Thing}
+use wire.{Wire, connect}
+
+-- A player whose machine lies, against an honest one: what each lie gains, and what it costs the server.
+-- She has a gun, he hides, raises a shield and walks. All of it is measured on the server.
+pub struct Near {
+    x: number = 0
+
+    -- Out from behind his wall, and his shield.
+    out: bool = false
+    shield: bool = false
+    shots: int = 0
+    since: Since = Since()
+}
+
+pub struct Hands {
+    fire: Press = Press(keep: 0.15)
+    walk: number = 0
+}
+
+type One = Thing[Near, Nothing, Nothing, Hands]
+type Now = Step[Near, Nothing, Nothing, Hands, Nothing]
+type Act = Rules[Near, Nothing, Nothing, Hands, Nothing]
+
+-- What a shot met.
+struct Shot {
+    tick: int
+    view: number
+    out: bool
+    shield: bool
+}
+
+struct Rig {
+    wire: Wire
+    server: Host[Near, Nothing, Nothing, Hands, Nothing]
+    screen: Screen[Near, Nothing, Nothing, Hands, Nothing]
+    shots: [Shot]
+    one: One
+    foe: One
+
+    -- What he does at each step of the server, and what her machine does before each of its frames.
+    foe_does: fn(int) = |_| {}
+    machine: fn() = || {}
+
+    -- How many of her frames there are in a step of the server's.
+    haste: int = 1
+
+    fn run(self, steps: int) {
+        for _ in 1..steps {
+            let time = self.wire.now
+            self.foe_does(self.server.at.tick + 1)
+            self.server.turn()
+            self.wire.deliver(time + 1 / 60)
+            self.machine()
+
+            for _ in 1..self.haste {
+                self.screen.frame(1 / 60)
+            }
+        }
+    }
+}
+
+fn rig(player: Player, ping: number = 0.1, jitter: number = 0, cooldown: number = 0.1) -> Rig {
+    let shots: [Shot] = []
+
+    let step = |one: One, at: Now| {
+        if one.near.since.age() >= cooldown and one.hands.fire.take() {
+            one.near.since.start()
+
+            if at.server {
+                for other in at.things() {
+                    if other.id != one.id {
+                        let seen = at.seen(other).near
+                        shots.push(Shot(tick: at.tick, view: at.view, out: seen.out, shield: seen.shield))
+                    }
+                }
+            }
+
+            one.near.shots += 1
+        }
+
+        one.near.x += math.clamp(one.hands.walk, -1, 1) * 16 / 60
+    }
+
+    let act = || Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step, careful: false)
+    let all = |_: Player, _: Packet, _: [Near], _: [Nothing], _: [Nothing]| {}
+    let server = host(act(), all)
+    let screen = screen_of(act(), player, |_| {})
+    let wire = Wire(ping: ping, jitter: jitter)
+    connect(wire, server, screen)
+    let one = server.add(player)
+    let foe = server.add()
+    let r = Rig(wire: wire, server: server, screen: screen, shots: shots, one: one, foe: foe)
+    r.run(240)
+    r
+}
+
+-- What her screen shows of him now.
+fn shown(r: Rig) -> Near {
+    r.screen.things().find(|one| one.id == r.foe.id)?.near ?? Near()
+}
+
+test("how far behind the server an honest screen is") {
+    let ana = await join("Ana")
+
+    for ping in [0.02, 0.05, 0.1, 0.15, 0.2, 0.3] {
+        for jitter in [0.0, 0.03] {
+            let r = rig(ana, ping: ping, jitter: jitter)
+            let behind: [number] = []
+
+            for _ in 1..60 {
+                r.run(8)
+                r.screen.hands.fire.press()
+            }
+
+            for shot in r.shots {
+                behind.push(shot.tick - shot.view)
+            }
+
+            behind.sort(|a, b| a < b)
+            print("{ping * 1000} ms there and back, up to {jitter * 1000} more: {string.format("%.0f", behind[behind.len() // 2] * 1000 / 60)} ms behind, {string.format("%.0f", behind[behind.len()] * 1000 / 60)} at most")
+        }
+    }
+}
+
+-- He is out for half a second in every three.
+fn peeks(r: Rig) -> fn(int) {
+    |tick| { r.foe.near.out = tick % 180 < 30 }
+}
+
+-- How many shots met him out, for each time he was, and how long after he was gone the last one did.
+fn hits(r: Rig) -> (number, number) {
+    var met = 0
+    var last = 0
+
+    for shot in r.shots {
+        if shot.out {
+            met += 1
+            last = math.max(last, shot.tick % 180 - 29)
+        }
+    }
+
+    (met / 10, last * 1000 / 60)
+}
+
+test("a claim to have seen him longer ago") {
+    let ana = await join("Ana")
+
+    for ping in [0.05, 0.1, 0.2] {
+        let said: [string] = []
+
+        for who in ["a person", "a machine that aims", "a machine that lies", "one that stays behind"] {
+            let r = rig(ana, ping: ping)
+            r.foe_does = peeks(r)
+            let seen: [bool] = []
+
+            r.machine = || {
+                let out = shown(r).out
+                seen.push(out)
+
+                match who {
+                    -- She needs a quarter of a second.
+                    "a person" => {
+                        if seen[math.max(seen.len() - 15, 1)] {
+                            r.screen.hands.fire.press()
+                        }
+                    }
+                    "a machine that aims" => {
+                        if out {
+                            r.screen.hands.fire.press()
+                        }
+                    }
+                    -- It shoots all the time, at what was as long ago as it may say.
+                    "one that stays behind" => {
+                        r.screen.shown = r.server.at.tick - 70
+                        r.screen.hands.fire.press()
+                    }
+                    _ => {
+                        -- It knows what the newest message said, and claims the moment that suits it: as long as it may in the half second.
+                        let news = r.server.at.tick - math.ceil(ping * 30)
+                        let since = news % 180
+                        let claimed = if since < 100 { news - since + math.min(since * 0.76, 29) } else { news }
+                        r.screen.shown = claimed
+
+                        if since < 100 {
+                            r.screen.hands.fire.press()
+                        }
+                    }
+                }
+            }
+
+            r.run(180 - r.server.at.tick % 180 + 60)
+            r.shots.clear()
+            r.run(1800)
+            let (met, last) = hits(r)
+            said.push("{who} {string.format("%.1f", met)} hits, the last {string.format("%.0f", last)} ms after he was gone")
+        }
+
+        print("{ping * 1000} ms: {said.join("; ")}")
+    }
+}
+
+-- The bytes of hands: the step, then for each step before it how far behind the screen was, the press's
+-- count and age, and which way she walks.
+fn bytes(tick: int, behind: number, count: int, age: int, walk: number, steps: int = 1, again: bool = false) -> string {
+    let b = buffer.create(5 + steps * 8)
+    buffer.writeu32(b, 0, tick % 4294967296)
+    buffer.writeu8(b, 4, steps)
+    var at = 5
+
+    for i in 1..steps {
+        let same = again and i > 1
+        buffer.writeu16(b, at, math.clamp(math.floor(behind * 256), 0, 32767) + (if same { 32768 } else { 0 }))
+        at += 2
+
+        if not same {
+            buffer.writeu8(b, at, count % 256)
+            buffer.writeu8(b, at + 1, age)
+            buffer.writef32(b, at + 2, walk)
+            at += 6
+        }
+    }
+
+    buffer.readstring(b, 0, at)
+}
+
+test("a machine that goes too fast, or says too much") {
+    let ana = await join("Ana")
+
+    for who in ["an honest one", "one that runs four times as fast", "one that presses at each step", "one that says 100 presses at each step", "one that walks 1e38"] {
+        let r = rig(ana)
+        r.screen.hands.walk = 1
+        var count = 0
+
+        match who {
+            "one that runs four times as fast" => { r.haste = 4 }
+            "one that presses at each step" => {
+                r.machine = || r.screen.hands.fire.press()
+            }
+            "one that says 100 presses at each step" => {
+                r.screen.send = |_| {}
+
+                r.machine = || {
+                    count += 100
+                    r.server.hear(ana, bytes(r.server.at.tick + 1, 10, count, 0, 1))
+                }
+            }
+            "one that walks 1e38" => { r.screen.hands.walk = 1e38 }
+            _ => {}
+        }
+
+        r.run(60)
+        r.shots.clear()
+        let from = r.one.near.x
+        r.run(600)
+        print("{who}: {string.format("%.0f", r.one.near.x - from)} studs in ten seconds, {r.shots.len()} shots")
+    }
+}
+
+test("a machine that sends too much") {
+    let ana = await join("Ana")
+    let honest = |tick: int| -> string { bytes(tick, 10, 0, 0, 1, steps: 5, again: true) }
+
+    let ways: [string: fn(int) -> [string]] = [
+        "an honest one": |tick| [honest(tick + 4)],
+        "120 messages a second of 100 steps each": |tick| {
+            let text = bytes(tick + 120, 10, tick, 0, 1, steps: 100)
+            [text, text]
+        },
+        "120 messages a second of 127 steps, each like the last": |tick| {
+            let text = bytes(tick + 170, 10, tick, 0, 1, steps: 127, again: true)
+            [text, text]
+        },
+        "6,000 messages a second of 100 steps each": |tick| {
+            let text = bytes(tick + 120, 10, tick, 0, 1, steps: 100)
+            let texts: [string] = []
+
+            for _ in 1..100 {
+                texts.push(text)
+            }
+
+            texts
+        },
+    ]
+
+    for (who, make) in ways {
+        let r = rig(ana)
+        r.screen.send = |_| {}
+        var spent = 0.0
+        var steps = 0.0
+
+        for _ in 1..600 {
+            let texts = make(r.server.at.tick)
+            let from = os.clock()
+
+            for text in texts {
+                r.server.hear(ana, text)
+            }
+
+            let till = os.clock()
+            r.server.turn()
+            spent += till - from
+            steps += os.clock() - till
+        }
+
+        print("{who}: {string.format("%.2f", spent * 100)} ms of each second, and {string.format("%.2f", steps * 100)} ms for the steps")
+    }
+}
+
+test("a machine that sends anything") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    let r = rig(ana)
+    let other = r.server.add(ben)
+    let random = Random.new(1)
+    let numbers = [0 / 0, 1 / 0, -1 / 0, 3.4e38, -3.4e38, 1e-40, 0.0]
+    r.server.join(ben)
+    r.screen.hands.walk = 0.5
+
+    for n in 1..20000 {
+        let text = if n % 2 == 0 {
+            let steps = random.NextInteger(0, 40)
+            let number = numbers[random.NextInteger(1, numbers.len())]
+            bytes(r.server.at.tick + random.NextInteger(-300, 300), random.NextNumber() * 140, random.NextInteger(0, 255), random.NextInteger(0, 255), number, steps: steps)
+        } else {
+            let b = buffer.create(random.NextInteger(0, 60))
+
+            for at in 0..buffer.len(b) - 1 {
+                buffer.writeu8(b, at, random.NextInteger(0, 255))
+            }
+
+            buffer.tostring(b)
+        }
+
+        r.server.hear(ben, text)
+
+        if n % 2 == 0 {
+            r.run(1)
+        }
+    }
+
+    print("after 20,000 messages: he is at {other.near.x}, and she went back {r.screen.backs} times and is where the server has her within {string.format("%.1f", math.abs((r.screen.own()?.near.x ?? 0) - r.one.near.x))} studs")
+    expect(other.near.x == other.near.x and math.abs(other.near.x) < 1e6)
+    expect(r.screen.backs < 5)
+}

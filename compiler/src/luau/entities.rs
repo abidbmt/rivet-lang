@@ -840,7 +840,10 @@ impl Writer<'_> {
                 let names: Vec<String> = cached
                     .iter()
                     .map(|k| {
-                        super::free_name(&format!("{sname}_{k}"), &self.taken, &HashSet::new())
+                        let col =
+                            super::free_name(&format!("{sname}_{k}"), &self.taken, &HashSet::new());
+                        self.taken.insert(col.clone());
+                        col
                     })
                     .collect();
                 let typed: Vec<String> = names

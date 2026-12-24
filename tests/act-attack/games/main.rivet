@@ -7,13 +7,7 @@ let COUNT = 60
 let CUT = false
 
 -- Kinds of faults left out while they are open, so that others show. Repairing one deletes its line.
-let KNOWN: [string] = [
-    "shows what hasn't been",
-    "shows cars where they aren't yet",
-    "another is drawn or not",
-    "another is drawn elsewhere",
-    "another's near is old",
-]
+let KNOWN: [string] = []
 
 test("random games") {
     let players = [await join("Ana"), await join("Bo"), await join("Cy")]

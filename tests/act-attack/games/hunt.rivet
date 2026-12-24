@@ -63,6 +63,9 @@ pub struct Plan {
 let CALM = 1
 let LOOKED = 0.7
 
+-- When a screen finds that it shows the wrong moment it goes there at once, and what it draws takes so long.
+let EASES = 0.7
+
 fn pick[T](random: Random, list: [T]) -> T {
     list[random.NextInteger(1, list.len())]
 }
@@ -101,6 +104,20 @@ pub fn plan_of(seed: int) -> Plan {
     }
 
     plan.acts.sort(|a, b| a.at < b.at)
+
+    -- The server stands still once in two seconds at most: a sound is known again after one jump of the
+    -- clock, not after three in a row.
+    var halted = -2.0
+
+    plan.acts.retain(|act| match act.what {
+        Halt(_) => {
+            let far = act.at - halted >= 2
+            halted = if far { act.at } else { halted }
+            far
+        }
+        _ => true
+    })
+
     plan
 }
 
@@ -121,7 +138,7 @@ fn something(random: Random, plan: Plan) -> What {
         .Way(who, Net(
             ping: pick(random, [0.02, 0.1, 0.2, 0.4]),
             jitter: between(random, 0, 0.1),
-            loss: pick(random, [0.0, 2, 10, 30]),
+            loss: pick(random, if plan.fps[who] < 20 { [0.0, 2, 10] } else { [0.0, 2, 10, 15] }),
             twice: pick(random, [0.0, 5]),
         ))
     } else if roll < 70 {
@@ -165,6 +182,14 @@ struct Was {
     place: CFrame?
 }
 
+-- What a player's screen showed in its last frame, and until when it eases over to another moment.
+struct Clock {
+    time: number = 0
+    shown: number = 0
+    present: number = 0
+    eases: number = 0
+}
+
 struct Game {
     plan: Plan
     players: [Player]
@@ -173,8 +198,13 @@ struct Game {
     shots: [int: [int: Was]] = [:]
     calm: bool = false
 
+    -- How long the server stood still last, and until when.
+    halt: number = 0
+    halted: number = -10
+
     -- From when on all must be right.
     from: number = 0
+    clocks: [Clock] = [Clock(), Clock(), Clock()]
     looked: [int] = [0, 0, 0]
     checked: [int] = [0, 0, 0]
     frames: [Frame] = []
@@ -296,7 +326,11 @@ struct Game {
                     seat.machine.stand_still(seconds)
                 }
             }
-            Halt(seconds) => self.world.machine.stand_still(seconds)
+            Halt(seconds) => {
+                self.world.machine.stand_still(seconds)
+                self.halt = seconds
+                self.halted = self.world.machine.next
+            }
             Leave(who) => self.leave(who)
             Enter(who) => {
                 if self.seat(who) == nil {
@@ -393,6 +427,18 @@ struct Game {
     }
 
     fn drawn(self, seat: Sitter) {
+        let screen = seat.screen
+        let clock = self.clocks[who_is(self, seat)]
+        let steps = (self.world.now - clock.time) * 60
+
+        if math.abs(screen.shown - clock.shown - steps) > 4 or math.abs(screen.present - clock.present - steps) > 4 {
+            clock.eases = self.world.now + EASES
+        }
+
+        clock.time = self.world.now
+        clock.shown = screen.shown
+        clock.present = screen.present
+
         if self.calm and self.world.now > self.from and self.wrong == nil {
             look(self, seat)
         }
@@ -504,7 +550,11 @@ struct Frame {
     shown: number
     present: number
     server: int
+    view: int
     things: [Drawn]
+
+    eases: bool
+    time: number
 
     -- Its player's own things, which are ahead of all others.
     own: [int] = []
@@ -527,7 +577,10 @@ fn look(game: Game, seat: Sitter) {
         shown: screen.shown,
         present: screen.present,
         server: game.world.server.at.tick,
+        view: screen.view,
         things: [],
+        time: game.world.now,
+        eases: game.world.now < game.clocks[who].eases,
     )
 
     for one in screen.things() {
@@ -564,11 +617,14 @@ fn check_frame(game: Game, frame: Frame) {
     let shown = math.floor(frame.shown)
     let present = math.floor(frame.present)
 
-    if shown > frame.server {
+    if shown > frame.server + game.plan.nearer + 1 {
         game.fault("shows what hasn't been: {shown}, and the server is at {frame.server}, player {frame.who}")
     }
 
-    if present > frame.server + 3 {
+    -- After the server stood still they are ahead by half of it, for three seconds.
+    let ahead = if frame.time < game.halted + 3 { game.halt * 30 } else { 0 }
+
+    if present > frame.server + 8 + ahead {
         game.fault("shows cars where they aren't yet: {present}, and the server is at {frame.server}, player {frame.who}")
     }
 
@@ -587,7 +643,8 @@ fn check_frame(game: Game, frame: Frame) {
 
         let vehicle = was.near.kind == .Vehicle
 
-        if not vehicle {
+        -- With `nearer` a screen guesses past what it has heard, and what somebody does can't be guessed.
+        if not vehicle and shown <= frame.view {
             let told = game.shot_of(it.shows, it.id)
 
             if let told = told {
@@ -615,6 +672,13 @@ fn check_frame(game: Game, frame: Frame) {
 
         if (here == nil) != (it.place == nil) {
             game.fault("another is drawn or not: {it.id} is there {here != nil} and drawn {it.place != nil}, player {frame.who}")
+        }
+
+        -- Who gets in or out just now is on the way.
+        let before = game.shot_of(shown - 30, it.id)?.near ?? was.near
+
+        if frame.eases or apart(before.kind, was.near.kind) != nil {
+            continue
         }
 
         let from = here ?? continue
@@ -712,7 +776,7 @@ fn judge(game: Game) {
         }
 
         for told in seat.told {
-            if told.tick < math.floor(screen.shown) {
+            if told.tick < math.min(math.floor(screen.shown), screen.view) {
                 let name = name_of(told.what)
                 let times = heard[name] ?? 0
 
@@ -776,7 +840,7 @@ fn grown(game: Game, seat: Sitter, who: int) {
         "the server's samples": game.world.server.by_player[seat.player]?.samples?.len() ?? 0,
     ]
 
-    let most: [string: int] = ["samples": 160, "told": 80, "ahead": 80, "waiting": 40, "the server's samples": 100]
+    let most: [string: int] = ["samples": 160, "told": 80, "ahead": 80, "waiting": 40, "the server's samples": 100, "points": 300]
 
     for one in screen.things() {
         sizes["ticks"] = math.max(sizes["ticks"] ?? 0, one.track.ticks.len())

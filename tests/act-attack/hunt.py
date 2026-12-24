@@ -103,17 +103,22 @@ def main():
             if done == 0:
                 break
 
-    print(f"{played} games from {first} in {time.time() - start:.0f} s, {sum(map(len, found.values()))} wrong")
-
+    print(f"{played} games from {first} in {time.time() - start:.0f} s, {sum(map(len, found.values()))} wrong", flush=True)
     for kind, faults in found.items():
-        seed, fault = min(faults)
-        said = play(seed, 1, cut=True, every_kind=True)
-        short = said[said.index("seed ") : said.index("1 of 1 wrong")]
-        short = "\n".join("    " + line.strip() for line in short.splitlines() if line.strip())
-        print(f"\n{kind}, {len(faults)} times:\n{short}")
-        if args.keep:
-            args.keep.mkdir(parents=True, exist_ok=True)
-            (args.keep / f"{seed}.txt").write_text(f"{kind}\n{short}\nseeds: {[seed for seed, _ in faults]}\n")
+        print(f"{kind}: {sorted(seed for seed, _ in faults)[:12]}", flush=True)
+
+    def shortest(faults):
+        said = play(min(faults)[0], 1, cut=True, every_kind=True)
+        lines = said[said.index("seed ") : said.index("1 of 1 wrong")].splitlines()
+        return "\n".join("    " + line.strip() for line in lines if line.strip())
+
+    with ThreadPoolExecutor(args.jobs) as pool:
+        for (kind, faults), short in zip(found.items(), pool.map(shortest, found.values())):
+            print(f"\n{kind}, {len(faults)} times:\n{short}", flush=True)
+            if args.keep:
+                args.keep.mkdir(parents=True, exist_ok=True)
+                seeds = sorted(seed for seed, _ in faults)
+                (args.keep / f"{seeds[0]}.txt").write_text(f"{kind}\n{short}\nseeds: {seeds}\n")
 
     sys.exit(bool(found))
 

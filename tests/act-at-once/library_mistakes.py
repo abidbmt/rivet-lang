@@ -54,7 +54,7 @@ MISTAKES = [
     ('error in a step stops the rest','            spawn {\n                while next <= all.len() {\n                    next += 1\n                    self.step_one(all[next - 1])\n                }\n            }','            next += 1\n            self.step_one(all[next - 1])'),
     ('presses kept on add','                    press.heard = sample.presses[i]','                    press.heard = press.heard'),
     ('clock never slowed','by = if self.least > 4 { 4 - self.least } else { 0 }','by = 0'),
-    ('server place now','        if not self.server or me == nil {','        if true {'),
+    ('server place now','        } else if not self.server or me == nil {','        } else if true {'),
     ('told between two steps, it goes back','            if thing.track.newest {\n                tick','            if false {\n                tick'),
     ('an older count is a press','if newer > 0 and newer < 128 {','if newer > 0 {'),
     ('a screen may stand still','    viewer.view += PACE\n',''),
