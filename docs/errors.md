@@ -87,7 +87,7 @@ fn greet(asleep: bool) {
 main.rivet:4:9: error[syntax]: two names in a `for` go in `( )` in Rivet
   4 |     for i, name in names {
     |         ^^^^^^^
-   help: a list's items with their places: `for (i, name) in names.enumerate() {`; a map's keys and values: `for (i, name) in names {`
+   help: a list's items, each after its place: `for (i, name) in names.enumerate() {`; a map's keys and values: `for (i, name) in names {`
 main.rivet:8:8: error[syntax]: `!` before a value is `not` in Rivet
   8 |     if !asleep {
     |        ^
@@ -223,9 +223,10 @@ fn open(now: number) -> Opening {
 ```
 
 ```text
-main.rivet:10:10: error[no-member]: () has no field `Rewarded`
+main.rivet:10:10: error[no-member]: a line that begins with `.` goes on with the line above it
   10 |         .Rewarded
      |          ^^^^^^^^
+    help: write `Opening.Rewarded`
 ```
 
 A line that starts with `.` goes on from the line before, so `.Rewarded` here reads as `print(ready).Rewarded`. `rivet fmt`, which the editor runs on every save, shows it by indenting the line as a continuation. Write the case in full, `Opening.Rewarded`, at the start of a line.

@@ -1,0 +1,14 @@
+-- What `storm.luau` runs on many servers at once: a save that counts, and gems that change hands.
+saved struct Purse {
+    count: int = 0
+    gems: int = 10
+}
+
+fn give(from: Player, to: Player) -> bool {
+    await Purse.trade(from, to, |a, b| {
+        if a.gems > 0 {
+            a.gems -= 1
+            b.gems += 1
+        }
+    })
+}

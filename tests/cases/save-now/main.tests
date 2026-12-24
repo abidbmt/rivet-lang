@@ -1,0 +1,10 @@
+ok    a save asked for now is written now
+ok    a server that stops before a death is written tells nobody, and he lives
+ok    a server that stops as a death is written tells nobody, and he is dead
+ok    a server that stops after a death was told: he is dead
+ok    while the store fails a death is not told, and it is once the store is back
+ok    leaving while the store fails doesn't undo a death
+ok    many ask at once, and a few writes answer them all
+ok    a player who left has no save to write
+ok    a save asked for as its player leaves is in the last one
+9 tests: 9 passed, 0 failed

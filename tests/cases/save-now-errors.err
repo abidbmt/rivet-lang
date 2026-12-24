@@ -1,0 +1,38 @@
+save-now-errors.rivet:11:11: error[flow]: this value is not used
+  11 |     await Soldier.save(player)
+     |           ^^^^^^^^^^^^^^^^^^^^
+    help: it gives whether the store has it: `if await ... { ... }`, or `let _ = await ...` when nothing waits for it
+save-now-errors.rivet:15:8: error[await]: this call can wait, and other code runs meanwhile: write `await` before the call
+  15 |     if Soldier.save(player) {
+     |        ^^^^^^^^^^^^^^^^^^^^
+save-now-errors.rivet:21:22: error[save]: `Soldier.save` takes the player whose save is written now: `await Soldier.save(player)`
+  21 |     let kept = await Soldier.save()
+     |                      ^^^^^^^^^^^^^^
+save-now-errors.rivet:26:35: error[wrong-type]: expected Player, and this is Soldier
+  26 |     let kept = await Soldier.save(soldier)
+     |                                   ^^^^^^^
+save-now-errors.rivet:31:30: error[no-member]: `Soldier` has no method `save`
+  31 |     let kept = await soldier.save()
+     |                              ^^^^
+    help: a save is written for its player: `await Soldier.save(player)`
+save-now-errors.rivet:35:28: error[player]: a player struct has `Ready.of(player)`, `Ready.added` and `Ready.reset()`
+  35 |     let kept = await Ready.save(player)
+     |                            ^^^^
+save-now-errors.rivet:39:30: error[no-member]: a saved struct has `Soldier.of(player)`, `Soldier.save(player)`, `Soldier.trade(a, b, |x, y| ...)`, `Soldier.added`, `Soldier.not_loaded` and, on a client, `Soldier.mine`
+  39 |     let kept = await Soldier.store(player)
+     |                              ^^^^^
+save-now-errors.rivet:47:39: error[no-member]: string has no field `kills`
+  47 |     print("{player.Name} has {soldier.kills}")
+     |                                       ^^^^^
+save-now-errors.rivet:50:12: error[no-member]: a saved struct has `Soldier.of(player)`, `Soldier.added`, `Soldier.not_loaded` and, on a client, `Soldier.mine`
+  50 | on Soldier.failed |player| {
+     |            ^^^^^^
+save-now-errors.rivet:55:5: error[no-name]: no name `outage` here
+  55 |     outage(seconds: 30)
+     |     ^^^^^^
+save-now-errors.rivet:59:5: error[test]: `outage` makes the data stores fail for so many seconds: `outage(seconds: 90)`
+  59 |     outage()
+     |     ^^^^^^^^
+save-now-errors.rivet:63:21: error[wrong-type]: expected number, and this is string
+  63 |     outage(seconds: "long")
+     |                     ^^^^^^

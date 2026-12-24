@@ -2,8 +2,10 @@ use arena.{heard, screen}
 use body.{Stance, stood}
 use far.{draw_far, in_view, pixels}
 use field.{my_field}
+use numbers.{METRE}
 use pose.{Drawn, shot_by, struck_by}
-use soldier.{Soldier}
+use soldier.{Noise, Side, Soldier}
+use view.{away}
 use worn.{show, take_away}
 
 -- The other soldiers on the screen.
@@ -15,29 +17,43 @@ pub client fn stance_of(man: Soldier) -> Stance {
     stood(man, screen.shown, screen.near(man))
 }
 
-pub client fn draw_others(dt: number) {
-    let me = screen.own()
+-- Further than anybody runs between two frames, in studs.
+client let JUMP = 3 * METRE
 
-    for man in screen.things() {
-        if man.id == me?.id {
-            continue
-        }
+-- One soldier in this frame.
+pub client fn draw_one(id: int, side: Side, stance: Stance, dt: number) {
+    let last = figures[id]
 
-        let stance = stance_of(man)
-        let figure = figures[man.id] ?? Drawn()
-        figures[man.id] = figure
-        let eye = workspace.CurrentCamera?.CFrame.Position ?? stance.feet
-        let near = pixels((stance.feet - eye).Magnitude)
-        let _ = draw_far(figure, stance, my_field, dt, near, in_view(stance.feet))
-        show(man.id, man.near.side, figure, near)
-    }
+    -- Whoever is suddenly elsewhere stands there on new feet: the old ones are where they were put down.
+    let jumped = last != nil and last!.known and (stance.feet - last!.at).Magnitude > JUMP
+    let figure = if jumped { Drawn() } else { last ?? Drawn() }
+    figures[id] = figure
+    let eye = workspace.CurrentCamera?.CFrame.Position ?? stance.feet
+    let near = pixels((stance.feet - eye).Magnitude)
+    let _ = draw_far(figure, stance, my_field, dt, near, in_view(stance.feet))
+    show(id, side, figure, near)
+}
 
+-- Whoever isn't among these is no longer drawn.
+pub client fn draw_only(there: fn(int) -> bool) {
     for (id, _) in figures {
-        if screen.at.thing(id) == nil {
+        if not there(id) {
             figures.remove(id)
             take_away(id)
         }
     }
+}
+
+pub client fn draw_others(dt: number) {
+    let me = screen.own()
+
+    for man in screen.things() {
+        if man.id != me?.id {
+            draw_one(man.id, man.near.side, stance_of(man), dt)
+        }
+    }
+
+    draw_only(|id| id != me?.id and screen.at.thing(id) != nil)
 }
 
 -- The gun another soldier holds, as drawn, or `nil` for one who isn't there.
@@ -45,20 +61,27 @@ pub client fn gun_of(id: int) -> CFrame? {
     figures[id]?.pose.gun
 }
 
+-- A shot, and a hit, as the bodies on the screen show them.
+pub client fn act_out(sound: Noise) {
+    match sound {
+        Shot(of, _, _, way) => {
+            if let figure = figures[of] {
+                shot_by(figure, way)
+            }
+        }
+        Struck(of, _, number, from, _, _) => {
+            if let figure = figures[of] {
+                struck_by(figure, figure.pose.joints[3].Position - from, number)
+            }
+        }
+        _ => {}
+    }
+}
+
 client {
     heard.push(|sound| {
-        match sound {
-            Shot(of, _, _, way) => {
-                if let figure = figures[of] {
-                    shot_by(figure, way)
-                }
-            }
-            Struck(of, _, number, from, _, _) => {
-                if let figure = figures[of] {
-                    struck_by(figure, figure.pose.joints[3].Position - from, number)
-                }
-            }
-            _ => {}
+        if not away {
+            act_out(sound)
         }
     })
 }

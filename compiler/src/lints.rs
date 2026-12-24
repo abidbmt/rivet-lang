@@ -1542,6 +1542,7 @@ impl<'a> Linter<'a> {
             | TExprKind::Method(..)
             | TExprKind::NewInstance(..)
             | TExprKind::Builtin(..)
+            | TExprKind::Play(..)
             | TExprKind::TagAdd(..)
             | TExprKind::EntityAdd(..) => any = true,
             TExprKind::Static(path, _) if !pure(path) => any = true,

@@ -781,3 +781,40 @@ bench("a kind with three things worn") {
 
     expect(all > 0)
 }
+
+test("a player's own keys walk, cut, raise the shield and open what they own") {
+    clear()
+    let ana = await join("Ana")
+    await task.wait(1)
+    let man = arena.of(ana)[1]
+    man.kept().home = middle(8, 16)
+    start(man)
+    await task.wait(0.5)
+    let from = man.near.at
+    hold(ana, .W)
+    await task.wait(1)
+    release(ana, .W)
+    expect((man.near.at - from).Magnitude > 1 * METRE)
+    await task.wait(0.3)
+    let blows = man.near.blows
+    press(ana, .MouseLeftButton)
+    await task.wait(0.5)
+    expect(man.near.blows == blows + 1)
+    await task.wait(1.5)
+    press(ana, .R)
+    await task.wait(0.5)
+    expect(man.near.blows == blows + 2)
+    await task.wait(2)
+    hold(ana, .MouseRightButton)
+    await task.wait(0.5)
+    expect(man.near.doing == .Guard)
+
+    -- With their things open they stand with the shield down, and a click cuts nobody.
+    press(ana, .C)
+    await task.wait(0.5)
+    expect(man.near.doing == .Ready)
+    press(ana, .MouseLeftButton)
+    await task.wait(0.5)
+    expect(man.near.blows == blows + 2)
+    release(ana, .MouseRightButton)
+}

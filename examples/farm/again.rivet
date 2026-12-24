@@ -1,0 +1,1103 @@
+use arena.{arena, screen}
+use body.{Stance, stood}
+use bullet.{shot}
+use field.{my_field}
+use hold.{eye_frame, gun_at}
+use keys.{Keys}
+use numbers.{METRE, numbers}
+use others.{act_out, draw_one, draw_only}
+use rivet.act.{RATE}
+use rivet.witness.{scene_of, witness_of, ScenePiece, SceneView}
+use rounds.{Round, flies, flies_on}
+use shapes.{shapes}
+use shown.{flash_of, hold_up, put_away}
+use soldier.{Hold, Near, Noise, Side, Soldier, eased, fallen}
+use sounds.{one_of, play}
+use told.{silent}
+use view.{away}
+use walk.{eye_of}
+use worn.{model_of}
+
+-- A death again: its last five seconds as whoever fell saw them, then as whoever shot did, at half speed, with
+-- the bullet's line. Whoever leads the evening sees any death of the last five minutes, also from above.
+--
+-- Nobody finds a living enemy with it. A player sees only their own death, while they lie there, and nothing
+-- after it; what they see through the other's eyes leaves out the others of that side. Whoever leads sees no
+-- death of the last half minute.
+
+-- Seconds before a death, and after it for whoever leads.
+let BEFORE = 5
+let AFTER = 2
+
+-- A death is this old, in seconds, before whoever leads sees it.
+pub let OLD = 30
+
+-- So many soldiers are in it: the two, and the nearest others.
+let CAST = 40
+
+-- Who watches lies there for so many seconds at the most.
+let LONGEST = 30
+
+pub struct Killed {
+    tick: int
+    victim: int
+    shooter: int
+
+    -- Which of the shooter's rounds, and where it left the gun.
+    number: int
+    from: Vector3
+    part: string
+    at: Vector3
+
+    -- The hit before it in the same life: when, or 0, where, and by whom.
+    hurt: int
+    hurt_part: string
+    hurt_by: int
+
+    -- Who they are, for whoever leads.
+    who: string
+    by: string
+}
+
+------------------------------------------------------------------------
+-- The server
+------------------------------------------------------------------------
+
+-- Beside each soldier: where the gun is between hip and sight, lowered, and held up at a wall.
+fn beside(man: Soldier) -> [number] {
+    let carry = man.own().hold.carry.at
+    [carry.X, carry.Y, carry.Z]
+}
+
+-- What of it is on this player's machine.
+client let scene = scene_of(screen.rules)
+
+client remote fn show_piece(piece: ScenePiece[Near, Noise]) {
+    scene.hear(piece)
+}
+
+pub let witness = witness_of(arena, |player, piece| show_piece(player, piece), also: beside)
+
+pub let deaths: [Killed] = []
+
+-- The last hit on each soldier in this life: when, where and by whom.
+let hurt: [int: (int, string, int)] = [:]
+
+fn name_of(man: Soldier?) -> string {
+    man?.player?.DisplayName ?? "a bot"
+}
+
+arena.overheard.push(|_, noise| {
+    match noise {
+        Struck(of, by, number, from, part, dead) => {
+            let man = arena.at.thing(of) ?? return
+
+            if not dead {
+                hurt[of] = (arena.at.tick, part.called(), by)
+            } else {
+                let (tick, where, whose) = hurt[of] ?? (0, "", 0)
+                hurt.remove(of)
+
+                deaths.push(Killed(
+                    tick: arena.at.tick,
+                    victim: of,
+                    shooter: by,
+                    number: number,
+                    from: from,
+                    part: part.called(),
+                    at: man.near.at,
+                    hurt: tick,
+                    hurt_part: where,
+                    hurt_by: whose,
+                    who: name_of(man),
+                    by: name_of(arena.at.thing(by)),
+                ))
+            }
+
+            deaths.retain(|death| math.max(death.tick - BEFORE * RATE, 0) >= witness.first())
+        }
+        _ => {}
+    }
+})
+
+fn cast(death: Killed) -> [int] {
+    let ids = [death.victim, death.shooter]
+    let others = arena.at.all.filter(|man| not ids.contains(man.id))
+
+    let far = |man: Soldier| math.min((man.near.at - death.at).Magnitude, (man.near.at - death.from).Magnitude)
+    others.sort(|a, b| far(a) < far(b))
+
+    for man in others {
+        if ids.len() < CAST {
+            ids.push(man.id)
+        }
+    }
+
+    ids
+}
+
+-- Whether two shot each other, within half a second.
+fn both(death: Killed) -> bool {
+    deaths.find(|other| other.victim == death.shooter and other.shooter == death.victim and math.abs(other.tick - death.tick) < RATE / 2) != nil
+}
+
+fn send(player: Player, death: Killed, after: int, place: int, count: int) {
+    let scene = witness.play(player, cast(death), death.tick - BEFORE * RATE, death.tick + after)
+    begin(player, scene, death, both(death), place, count)
+}
+
+-- A player who lies there asks for their own death.
+@limit(per_second: 2)
+server remote fn again(player: Player) {
+    let man = arena.of(player)[1]
+
+    if not fallen(man.near) {
+        return
+    }
+
+    let death = deaths.find(|death| death.victim == man.id and death.tick >= man.near.since.began) ?? return
+    man.kept().watches = arena.at.tick + LONGEST * RATE
+    send(player, death, 0, 0, 0)
+}
+
+-- Enough of it: a new life may begin.
+server remote fn enough(player: Player) {
+    witness.stop(player)
+
+    for man in arena.of(player) {
+        man.kept().watches = 0
+    }
+}
+
+-- Who else leads the evening, by their ids.
+pub let leaders: [int] = []
+
+-- The one who leads it: whose place it is, whose private server, or anybody in Studio.
+fn leads(player: Player) -> bool {
+    RunService.IsStudio() or leaders.contains(player.UserId) or game.PrivateServerOwnerId == player.UserId or game.CreatorType == .User and game.CreatorId == player.UserId
+}
+
+-- Whoever leads asks for a death, the newest first.
+@limit(per_second: 4)
+server remote fn lead(player: Player, place: int) {
+    let old = deaths.filter(|death| arena.at.tick - death.tick > OLD * RATE)
+
+    if old.len() > 0 and leads(player) {
+        let place = math.clamp(place, 1, old.len())
+        send(player, old[old.len() + 1 - place], AFTER * RATE, place, old.len())
+    }
+}
+
+------------------------------------------------------------------------
+-- What a player watches
+------------------------------------------------------------------------
+
+enum Eyes {
+    Mine
+    Theirs
+    Above
+}
+
+struct Showing {
+    scene: int
+    death: Killed
+
+    -- The two shot each other.
+    both: bool
+
+    -- Which of the deaths it is for whoever leads, of how many; 0 for a player's own.
+    place: int
+    count: int
+    asked: number = os.clock()
+    ready: bool = false
+    eyes: Eyes = .Mine
+
+    -- When each of them began that life, and the shot, in steps.
+    mine_from: int = 0
+    theirs_from: int = 0
+    fired: int = 0
+
+    -- The moment on the screen, in steps, and the seconds it has stood still at the end.
+    time: number = 0
+    held: number = 0
+    speed: number = 0.5
+    way: [Vector3] = []
+    why_mine: [string] = []
+    why_theirs: [string] = []
+}
+
+client var showing: Showing? = nil
+
+-- Whether the last death may still be asked for: once it was shown, only the next one.
+client var offered = true
+
+-- The words on the screen.
+client var title = ""
+client var why = ""
+client var hint = ""
+
+client remote fn begin(scene: int, death: Killed, both: bool, place: int, count: int) {
+    let eyes: Eyes = showing?.eyes ?? .Mine
+    showing = Showing(scene: scene, death: death, both: both, place: place, count: count, eyes: if place > 0 { eyes } else { .Mine })
+}
+
+pub client input struct Watch {
+    @keys(.K, .DPadUp, touch: "Again")
+    again: bool
+}
+
+client input struct Lead {
+    @keys(.L, .ButtonSelect, touch: nil)
+    lead: bool
+
+    @keys((.Left, .Right), (.DPadLeft, .DPadRight), touch: nil)
+    death: number
+
+    @keys(.Up, .ButtonY, touch: nil)
+    eyes: bool
+
+    @keys(.Down, .ButtonX, touch: nil)
+    speed: bool
+}
+
+client fn close() {
+    if let now = showing {
+        offered = offered and now.place > 0
+        showing = nil
+        enough()
+    }
+
+    away = false
+    title = ""
+    why = ""
+    line_parts(0)
+    ghost_parts(0)
+    draw_only(|_| false)
+    mark("shooter", nil)
+    mark("victim", nil)
+}
+
+------------------------------------------------------------------------
+-- What it was
+------------------------------------------------------------------------
+
+-- How somebody stood in a view. What the hands do counts to the same moment.
+client fn body_in(id: int, view: SceneView) -> Stance? {
+    let man = scene.thing(id, view) ?? return nil
+    stood(man, if id == view.me { view.tick } else { view.shown }, man.near)
+}
+
+client fn head_of(body: Stance) -> Vector3 {
+    eye_of(body.near, body.feet, body.near.lean)
+}
+
+client fn chest_of(body: Stance) -> Vector3 {
+    shapes(body)[2].at.Position
+}
+
+client fn struck_of(body: Stance, part: string) -> Vector3 {
+    let limb = shapes(body).find(|limb| limb.part.called() == part)
+    limb?.at.Position ?? chest_of(body)
+}
+
+-- The step in which somebody's life began that they lived in this one.
+client fn life_from(id: int, till: int) -> int {
+    var from = till
+
+    while from > scene.from {
+        let body = body_in(id, scene.had(from - 1)) ?? break
+
+        if fallen(body.near) {
+            break
+        }
+
+        from -= 1
+    }
+
+    from
+}
+
+-- What shows of somebody from an eye.
+enum Sight {
+    Plain
+
+    -- Only the head shows, over or beside something.
+    Head
+
+    -- Leaves are between, which hide and stop no bullet.
+    Leaves
+    Hidden
+}
+
+client fn sight(eye: Vector3, body: Stance) -> Sight {
+    let head = head_of(body)
+    let chest = chest_of(body)
+    let free = |to: Vector3| my_field.struck(eye, to) == nil
+
+    if my_field.sees(eye, chest) {
+        .Plain
+    } else if my_field.sees(eye, head) {
+        .Head
+    } else if free(head) or free(chest) {
+        .Leaves
+    } else {
+        .Hidden
+    }
+}
+
+client fn seen(sight: Sight) -> bool {
+    sight == .Plain or sight == .Head
+}
+
+-- Whether something stands before their legs.
+client fn covered(eye: Vector3, body: Stance) -> bool {
+    my_field.struck(eye, body.feet + Vector3(0, 0.35 * METRE, 0)) != nil
+}
+
+-- How one of the two had the other on their screen in a step: in the picture or not, what of them, and where.
+struct Look {
+    inside: bool
+    sight: Sight
+    way: Vector3
+}
+
+client fn look_at(me: int, other: int, tick: int) -> Look? {
+    let view = scene.eyes(me, tick)
+    let mine = body_in(me, view) ?? return nil
+    let theirs = body_in(other, view) ?? return nil
+    let eye = head_of(mine)
+    let way = CFrame.fromOrientation(mine.near.pitch, mine.near.yaw, 0).Inverse() * (chest_of(theirs) - eye)
+    let half = math.tan(math.rad(numbers.looking.view / 2))
+    let inside = way.Z < 0 and math.abs(way.Y / way.Z) < half and math.abs(way.X / way.Z) < half * 16 / 9
+    Look(inside: inside, sight: sight(eye, theirs), way: way)
+}
+
+-- What somebody had of the other over some steps, the last one first: every fourth is looked at.
+client fn looks(me: int, other: int, from: int, till: int) -> [Look] {
+    let all: [Look] = []
+    var tick = till
+
+    while tick >= from {
+        all.push(look_at(me, other, tick) ?? break)
+        tick -= 4
+    }
+
+    all
+}
+
+client fn seconds(steps: number) -> string {
+    let tenths = math.round(steps / RATE * 10)
+    "{tenths // 10}.{tenths % 10} seconds"
+}
+
+-- Where something is that isn't in the picture.
+client fn side_of(way: Vector3) -> string {
+    if way.Z > math.abs(way.X) {
+        "behind you"
+    } else if math.abs(way.Y) > math.abs(way.X) {
+        if way.Y > 0 { "above you" } else { "below you" }
+    } else if way.X < 0 {
+        "to your left"
+    } else {
+        "to your right"
+    }
+}
+
+client fn side_in(id: int, tick: int) -> Side? {
+    scene.thing(id, scene.had(tick))?.near.side
+}
+
+-- Whether the one who shot saw them all the time since the hit before.
+client fn stayed(now: Showing) -> bool {
+    let death = now.death
+    looks(death.shooter, death.victim, math.max(death.hurt, now.theirs_from), now.fired).find(|look| not seen(look.sight)) == nil
+}
+
+-- Who stood behind something, and who didn't.
+client fn covers(mine: Stance?, theirs: Stance?) -> string {
+    let me = mine ?? return "You stood in each other's sight"
+    let them = theirs ?? return "You stood in each other's sight"
+    let i_was = covered(head_of(them), me)
+    let they_were = covered(head_of(me), them)
+
+    if i_was and they_were {
+        "You both stood up behind cover"
+    } else if they_were {
+        "They stood behind cover, and you in the open"
+    } else if i_was {
+        "You stood up behind your cover"
+    } else {
+        "You both stood in the open"
+    }
+}
+
+-- Why, as the one who fell could have known it: the reason, not everything that was so.
+client fn why_mine(now: Showing) -> [string] {
+    let death = now.death
+    let far = math.round((death.at - death.from).Magnitude / METRE)
+    let friend = side_in(death.shooter, death.tick - 1) == side_in(death.victim, death.tick - 1)
+    let lines = [if friend { "Your own side hit you in the {death.part}, from {far} metres." } else { "Hit in the {death.part} from {far} metres." }]
+    var in_sight = false
+    let all = looks(death.victim, death.shooter, now.mine_from, death.tick - 1)
+
+    if all.len() > 0 {
+        let last = all[1]
+        let saw = all.filter(|look| look.inside and seen(look.sight))
+        let turned = math.deg(math.atan2(math.abs(last.way.X), -last.way.Z))
+
+        in_sight = last.inside and seen(last.sight)
+
+        if not last.inside {
+            lines.push("{if saw.len() == 0 { "You never saw them" } else { "You looked away from them" }}: they were {side_of(last.way)}.")
+        } else if last.sight == .Leaves {
+            lines.push("You couldn't see them: leaves hid them, and leaves stop no bullet.")
+        } else if last.sight == .Hidden {
+            lines.push("You couldn't see them behind their cover.")
+        } else if turned > 22 {
+            lines.push("Your gun pointed elsewhere: they were {side_of(Vector3(last.way.X, 0, 0))}.")
+        } else if saw.len() * 4 < 2 * RATE and saw.len() < all.len() - 2 {
+            lines.push("They had come into view only {seconds(saw.len() * 4)} before.")
+        }
+    }
+
+    if now.both {
+        lines.push("You shot each other: they fell too.")
+    } else if in_sight {
+        lines.push(covers(body_in(death.victim, scene.had(death.tick - 1)), body_in(death.shooter, scene.had(now.fired))) + if death.hurt == 0 { ", and they hit first." } else { "." })
+    }
+
+    -- A hit in the head needs none before it.
+    if death.hurt > 0 and death.part != "head" {
+        let ago = death.tick - death.hurt
+        let whose = if death.hurt_by == death.shooter { "They had hit you" } else { "Somebody else had hit you" }
+
+        if ago < RATE / 2 {
+            lines.push("{whose} just before it: two hits, and no time to do anything.")
+        } else {
+            lines.push("{whose} {seconds(ago)} before{if ago > BEFORE * RATE { ", so one more was enough" } else if stayed(now) { ", and you stayed in their sight" } else { "" }}.")
+        }
+    }
+
+    if let body = body_in(death.victim, scene.eyes(death.victim, death.tick - 1)) {
+        match body.near.grip {
+            Reloading(_) => lines.push("You were changing the magazine.")
+            Looking => lines.push("You were looking at the magazine.")
+            Raising => lines.push("Your gun wasn't up yet.")
+            Ready => {
+                if body.near.velocity.Magnitude > 4 * METRE {
+                    lines.push("You were running.")
+                }
+            }
+        }
+    }
+
+    lines
+}
+
+-- A round that leaves within six degrees of somebody was meant for them.
+client let AT_THEM = math.cos(math.rad(6))
+
+-- And what the one who shot had on their screen.
+client fn why_theirs(now: Showing) -> [string] {
+    let death = now.death
+    let lines: [string] = []
+    let all = looks(death.shooter, death.victim, now.theirs_from, now.fired)
+    let hid = all.find(|look| not look.inside or not seen(look.sight))
+    let first = if hid == nil { all.len() } else { (table.find(all, hid!) ?? 1) - 1 }
+
+    lines.push(if all.len() == 0 or first == 0 {
+        if all.len() > 0 and all[1].sight == .Leaves { "They fired through the leaves." } else { "They fired at what little they saw of you." }
+    } else {
+        let what = if all[1].sight == .Head { "your head" } else { "you" }
+        if first == all.len() { "They had {what} in plain sight for all these seconds." } else { "They had {what} in plain sight for {seconds(first * 4)} before the shot." }
+    })
+
+    -- How long the one who fell was behind something already, as their own screen had it.
+    var covered = 0
+
+    while covered < RATE {
+        let view = scene.eyes(death.victim, death.tick - 1 - covered)
+        let gun = body_in(death.shooter, view) ?? break
+        let body = body_in(death.victim, view) ?? break
+
+        if sight(head_of(gun), body) != .Hidden {
+            break
+        }
+
+        covered += 1
+    }
+
+    if first > 0 and covered > 2 and covered < RATE {
+        lines.push("On your screen you were behind cover for {seconds(covered)} already. That hadn't reached theirs.")
+    }
+
+    -- Whether the other one shot back.
+    var fired = 0
+    var struck = 0
+
+    for heard in scene.heard(now.mine_from, death.tick) {
+        match heard.what {
+            Shot(of, _, from, way) if of == death.victim => {
+                let there = body_in(death.shooter, scene.had(heard.tick)) ?? continue
+
+                if way.Dot((chest_of(there) - from).Unit) > AT_THEM {
+                    fired += 1
+                }
+            }
+            Struck(of, by, _, _, _, _) if of == death.shooter and by == death.victim => struck += 1
+            _ => {}
+        }
+    }
+
+    if fired > 0 {
+        let rounds = if fired == 1 { "one round" } else { "{fired} rounds" }
+        lines.push("You fired {rounds} at them, and {if struck > 0 { "hit them" } else { "missed" }}.")
+    }
+
+    lines
+}
+
+-- The bullet again, from the gun to where it struck, a place for each step.
+client fn way_of(now: Showing) -> [Vector3] {
+    let death = now.death
+    let way = [death.from]
+    now.fired = death.tick - 1
+    var round: Round? = nil
+
+    for heard in scene.heard(scene.from - 1, death.tick) {
+        match heard.what {
+            Shot(of, number, from, along) if of == death.shooter and number == death.number => {
+                now.fired = heard.tick
+                round = Round(of: of, number: number, flight: shot(from, along), came: from)
+            }
+            _ => {}
+        }
+    }
+
+    let view = scene.eyes(death.shooter, death.tick)
+    let body = body_in(death.victim, view)
+    let there = if body == nil { death.at } else { struck_of(body!, death.part) }
+    let far = (there - death.from).Magnitude
+
+    if let round = round {
+        while flies_on(round) and (round.flight.at - death.from).Magnitude < far - 2 * METRE {
+            let before = way[way.len()]
+            let _ = flies(my_field, round, [], |man| stood(man, 0, man.near), |_| {})
+
+            if (round.flight.at - death.from).Magnitude < far - METRE {
+                way.push(round.flight.at)
+            } else {
+                -- The last step ends at the body.
+                let along = (round.flight.at - before).Unit
+                way.push(before + along * (there - before).Dot(along))
+            }
+        }
+    }
+
+    if way.len() == 1 {
+        way.push(there)
+    }
+
+    way
+}
+
+------------------------------------------------------------------------
+-- On the screen
+------------------------------------------------------------------------
+
+-- The bullet's line in pieces; the last one is the spot where it struck.
+client let line_made: [BasePart] = []
+
+-- So many pieces of the bullet's line are there.
+client fn line_parts(count: int) -> [BasePart] {
+    while line_made.len() < count {
+        line_made.push(Part(
+            Name: "Bullet",
+            Anchored: true,
+            CanCollide: false,
+            CanQuery: false,
+            CanTouch: false,
+            CastShadow: false,
+            Material: .Neon,
+            Color: Color3.fromRGB(255, 150, 40),
+            Parent: workspace,
+        ))
+    }
+
+    while line_made.len() > count {
+        line_made.pop()!.Destroy()
+    }
+
+    line_made
+}
+
+-- The line's pieces in each step of the bullet, each as wide as it takes to be seen from the eye.
+client let PIECES = 6
+
+-- Lays the bullet's line as far as it has come by now.
+client fn draw_line(now: Showing) {
+    let all = (now.way.len() - 1) * PIECES
+    let gone = math.clamp(math.floor((now.time - now.fired) * PIECES), 0, all)
+    let camera = workspace.CurrentCamera ?? return
+    let thin = 0.0022 * math.tan(math.rad(camera.FieldOfView / 2))
+
+    for (i, part) in line_parts(if now.held > 0 { all + 1 } else { gone }).enumerate() {
+        if i > all {
+            let at = now.way[now.way.len()]
+            part.Size = Vector3.one * math.max((at - camera.CFrame.Position).Magnitude * thin * 4, 0.15)
+            part.CFrame = CFrame(at)
+            break
+        }
+
+        let step = (i - 1) // PIECES + 1
+        let along = (i - 1) % PIECES / PIECES
+        let from = now.way[step].Lerp(now.way[step + 1], along)
+        let to = now.way[step].Lerp(now.way[step + 1], along + 1 / PIECES)
+        let wide = math.max(((from + to) / 2 - camera.CFrame.Position).Magnitude * thin, 0.01)
+        part.Size = Vector3(wide, wide, (to - from).Magnitude)
+        part.CFrame = CFrame.lookAt((from + to) / 2, to)
+    }
+}
+
+client let marks: [string: Highlight] = [:]
+
+-- An outline round a body, or none: seen through walls or not.
+client fn mark(name: string, body: Model?, through: bool = false) {
+    let made = marks[name] ?? Highlight(
+        FillTransparency: 1,
+        OutlineColor: if name == "shooter" { Color3.fromRGB(255, 90, 60) } else { Color3.fromRGB(255, 255, 255) },
+        Parent: workspace,
+    )
+
+    marks[name] = made
+    made.Adornee = body
+    made.Enabled = body != nil
+    made.DepthMode = if through { .AlwaysOnTop } else { .Occluded }
+}
+
+client let ghost: [BasePart] = []
+
+-- The boxes of a see-through body, so many of them.
+client fn ghost_parts(count: int) -> [BasePart] {
+    while ghost.len() < count {
+        ghost.push(Part(
+            Name: "Ghost",
+            Anchored: true,
+            CanCollide: false,
+            CanQuery: false,
+            CanTouch: false,
+            CastShadow: false,
+            Material: .SmoothPlastic,
+            Color: Color3.fromRGB(70, 150, 255),
+            Transparency: 0.6,
+            Parent: workspace,
+        ))
+    }
+
+    while ghost.len() > count {
+        ghost.pop()!.Destroy()
+    }
+
+    ghost
+}
+
+-- Where the server had somebody, as a see-through body, when a screen drew them elsewhere.
+client fn draw_ghost(id: int, tick: number, drawn: Stance?) -> bool {
+    ghost_parts(0)
+    let body = body_in(id, scene.had(tick)) ?? return false
+    let other = drawn ?? return false
+
+    if (body.feet - other.feet).Magnitude < 0.15 * METRE or fallen(body.near) {
+        return false
+    }
+
+    let made = shapes(body)
+
+    for (i, part) in ghost_parts(made.len()).enumerate() {
+        part.CFrame = made[i].at
+        part.Size = made[i].size
+    }
+
+    true
+}
+
+-- What was heard on a screen between two frames: one's own shots at once, the others' when their word came.
+client fn hear_again(me: int, was: SceneView, now: SceneView) {
+    for heard in scene.heard(math.min(was.tick, was.shown), now.tick) {
+        match heard.what {
+            Shot(of, _, from, _) => {
+                let (before, after) = if of == me { (was.tick, now.tick) } else { (was.shown, now.shown) }
+
+                if heard.tick > before and heard.tick <= after {
+                    act_out(heard.what)
+                    play(one_of("shot", 6), 1, at: from, carries: 400, speed: 0.7, near: 8)
+
+                    if of != me {
+                        flash_of(of)
+                    }
+                }
+            }
+            Struck(_, _, _, _, _, _) => {
+                if heard.tick > was.shown and heard.tick <= now.shown {
+                    act_out(heard.what)
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+-- How long ago somebody fired, in seconds of the scene.
+client fn since_shot(of: int, tick: number) -> number {
+    var last = -1000
+
+    for heard in scene.heard(tick - RATE, tick) {
+        match heard.what {
+            Shot(by, _, _, _) if by == of => last = heard.tick
+            _ => {}
+        }
+    }
+
+    (tick - last) / RATE
+}
+
+client fn look_with(now: Showing, eyes: Eyes) {
+    let death = now.death
+    now.eyes = eyes
+    now.held = 0
+
+    -- A body's feet and its fall go on from the frame before: here they begin anew.
+    draw_only(|_| false)
+
+    now.time = match eyes {
+        Mine => now.mine_from
+        Theirs => now.theirs_from
+        Above => scene.from
+    }
+
+    let far = math.round((death.at - death.from).Magnitude / METRE)
+    let slow = if now.speed == 1 { "" } else if now.speed == 0.5 { ", at half speed" } else { ", at a tenth of the speed" }
+
+    let seen = match eyes {
+        Mine => if now.place == 0 { "As you saw it{slow}" } else { "As {death.who} saw it{slow}" }
+        Theirs => if now.place == 0 { "As the one who shot you saw it{slow}" } else { "As {death.by} saw it, who fired{slow}" }
+        Above => "From above{slow}"
+    }
+
+    title = if now.place == 0 { seen } else {
+        "{now.place} of {now.count}: {death.by} shot {death.who} in the {death.part}, {far} metres. {seen}"
+    }
+
+    why = match eyes {
+        Mine => now.why_mine.join("\n")
+        Theirs => now.why_theirs.join("\n")
+        Above => ""
+    }
+}
+
+client fn open_up(now: Showing) {
+    let death = now.death
+    away = true
+    now.ready = true
+    now.way = way_of(now)
+    now.mine_from = life_from(death.victim, death.tick - 1)
+    now.theirs_from = life_from(death.shooter, now.fired)
+    now.why_mine = why_mine(now)
+    now.why_theirs = why_theirs(now)
+    silent()
+    line_parts(0)
+    look_with(now, now.eyes)
+}
+
+-- Seconds the rifle takes to go down at the end.
+let LOWERS = 0.35
+
+-- The camera in somebody's eye, and their gun in their hands.
+client fn look_through(id: int, body: Stance, tick: number, held: number) {
+    let camera = workspace.CurrentCamera ?? return
+    let near = body.near
+    let kept = scene.also(id, tick)
+
+    if fallen(body.near) or kept.len() < 3 {
+        camera.CFrame = CFrame(body.feet + Vector3(0, 0.4 * METRE, 0)) * CFrame.fromOrientation(near.pitch, near.yaw, math.rad(16))
+        camera.FieldOfView = numbers.looking.view
+        put_away()
+        return
+    }
+
+    let hold = Hold()
+    hold.carry.at = Vector3(kept[1], kept[2], kept[3])
+    let eye = eye_frame(near, hold, body.feet, near.yaw, near.pitch)
+    camera.CFrame = eye
+    camera.FieldOfView = math.lerp(numbers.looking.view, numbers.looking.sight_view, math.clamp(kept[1], 0, 1))
+
+    -- At the end the rifle goes down out of the picture, and then the eye turns.
+    if held < LOWERS {
+        let low = CFrame(Vector3(0, -0.5 * METRE, 0) * (held / LOWERS) ^ 2)
+        hold_up(near, eye * low * eye.Inverse() * gun_at(eye, near, hold, 0), since_shot(id, tick) + held, false, .Full)
+    } else {
+        put_away()
+    }
+}
+
+-- At the end the eye turns to the other one, and nearer.
+client fn turn_to(at: Vector3, held: number) {
+    let camera = workspace.CurrentCamera ?? return
+    let turned = eased((held - LOWERS) / 0.6)
+    let eye = camera.CFrame
+    let far = (at - eye.Position).Magnitude
+
+    -- As near as makes a body a fifth of the picture's height.
+    let view = math.clamp(math.deg(2 * math.atan(4.5 * METRE / math.max(far, 1))), 8, camera.FieldOfView)
+    camera.CFrame = eye.Lerp(CFrame.lookAt(eye.Position, at), turned)
+    camera.FieldOfView = math.lerp(camera.FieldOfView, view, turned)
+}
+
+client fn from_above(now: Showing) {
+    let camera = workspace.CurrentCamera ?? return
+    let middle = (now.death.at + now.death.from) / 2
+    let way = now.death.at - now.death.from
+    let far = math.max(way.Magnitude, 14 * METRE)
+    let side = Vector3(way.Z, 0, -way.X).Unit
+    camera.FieldOfView = 50
+    camera.CFrame = CFrame.lookAt(middle + Vector3(0, far * 0.9, 0) + side * (far * 0.6), middle)
+    put_away()
+}
+
+client fn draw_scene(now: Showing, dt: number) {
+    let death = now.death
+    let last = if now.eyes == .Above { math.min(scene.till, death.tick + AFTER * RATE) } else if now.eyes == .Mine { death.tick - 1 } else { death.tick }
+    let was = now.time
+    now.time = math.min(now.time + dt * RATE * now.speed, last)
+
+    if now.time >= last {
+        now.held += dt
+    }
+
+    let (me, other) = match now.eyes {
+        Mine => (death.victim, death.shooter)
+        Theirs => (death.shooter, death.victim)
+        Above => (0, death.shooter)
+    }
+
+    let view = if now.eyes == .Above { scene.had(now.time) } else { scene.eyes(me, now.time) }
+    let there: [int: bool] = [:]
+    let ends = now.held > 0
+
+    -- The hit before the last one, when it comes by.
+    let since = now.time - death.hurt
+    hint = if death.hurt > 0 and death.part != "head" and since >= 0 and since < RATE * 3 / 4 and now.eyes != .Above and not ends { "The hit before this one" } else { "" }
+
+    -- The one who fell sees nothing of the shooter's side with the shooter's eyes.
+    let side = scene.thing(death.shooter, view)?.near.side
+    var others: Stance? = nil
+
+    for man in scene.things(view) {
+        let hides = now.eyes == .Theirs and now.place == 0 and man.near.side == side and man.id != other and not fallen(man.near)
+
+        if man.id == me or hides {
+            continue
+        }
+
+        let body = body_in(man.id, view) ?? continue
+        draw_one(man.id, man.near.side, body, dt * now.speed)
+        let model = model_of(man.id)
+        there[man.id] = true
+
+        if man.id == other {
+            others = body
+        }
+
+        if man.id == death.shooter {
+            mark("shooter", model, through: ends or now.eyes == .Above)
+        } else if man.id == death.victim {
+            mark("victim", model, through: ends or now.eyes == .Above)
+        }
+    }
+
+    if now.time >= now.fired and now.eyes != .Above and draw_ghost(other, now.time, others) {
+        hint = "Blue: where the server had them"
+    }
+
+    draw_only(|id| there[id] ?? false)
+
+    if now.eyes == .Above {
+        from_above(now)
+    } else if let body = body_in(me, view) {
+        look_through(me, body, now.time, now.held)
+    }
+
+    if ends and now.eyes != .Above {
+        turn_to(if others == nil { death.from } else { chest_of(others!) }, now.held)
+    }
+
+    draw_line(now)
+    hear_again(me, if now.eyes == .Above { scene.had(was) } else { scene.eyes(me, was) }, view)
+}
+
+-- What it shows now, for the tests: the words as they stand on the screen, the moment in steps, and how many pieces the line has.
+pub struct Shows {
+    title: string
+    why: [string]
+    hint: string
+    time: number
+    line: int
+    eye: CFrame
+}
+
+pub client fn shows() -> Shows {
+    let labels = Players.LocalPlayer!.FindFirstChild("PlayerGui")!.FindFirstChild("Again")!.GetChildren()
+    let read = |i: int| (labels[i] as? TextLabel)!.Text
+    Shows(title: read(1), why: string.split(read(2), "\n"), hint: read(3), time: showing?.time ?? 0, line: line_made.len(), eye: workspace.CurrentCamera!.CFrame)
+}
+
+-- Seconds it stands still at the end.
+let STANDS = 2
+
+-- In every frame: whether a death is on the screen in place of the fight.
+pub client fn draw_again(dt: number) -> bool {
+    let near = screen.own()?.near ?? return false
+
+    if showing == nil {
+        offered = offered or not fallen(near)
+        hint = if offered and fallen(near) and near.since.age() > 0.7 { again_key() } else { "" }
+    }
+
+    let now = showing ?? return false
+
+    if now.place == 0 and not fallen(near) {
+        close()
+        return false
+    }
+
+    if not now.ready {
+        if scene.number != now.scene or not scene.ready(scene.till) {
+            if os.clock() - now.asked > 6 {
+                close()
+            }
+
+            return false
+        }
+
+        open_up(now)
+    }
+
+    draw_scene(now, dt)
+
+    if now.held > STANDS {
+        if now.eyes == .Mine {
+            look_with(now, .Theirs)
+        } else if now.place == 0 {
+            close()
+        } else {
+            look_with(now, now.eyes)
+        }
+    }
+
+    true
+}
+
+client fn again_key() -> string {
+    match UserInputService.PreferredInput {
+        Gamepad => "D-pad up: see it again"
+        Touch => "Again: see what happened"
+        _ => "K: see it again"
+    }
+}
+
+client fn back_to_it() {
+    let now = showing ?? return
+
+    if now.place == 0 and now.ready {
+        close()
+    }
+}
+
+client {
+    on Watch.again.Pressed {
+        if showing != nil {
+            back_to_it()
+        } else if fallen(screen.own()?.near ?? return) {
+            again()
+        }
+    }
+
+    on Lead.lead.Pressed {
+        if showing == nil {
+            lead(1)
+        } else {
+            close()
+        }
+    }
+
+    on Lead.death.StateChanged |by| {
+        if let now = showing {
+            if now.place > 0 and by != 0 {
+                lead(now.place - math.round(by))
+            }
+        }
+    }
+
+    on Lead.eyes.Pressed {
+        if let now = showing {
+            if now.place > 0 {
+                look_with(now, match now.eyes {
+                    Mine => .Theirs
+                    Theirs => .Above
+                    Above => .Mine
+                })
+            }
+        }
+    }
+
+    on Lead.speed.Pressed {
+        if let now = showing {
+            now.speed = if now.speed >= 1 { 0.1 } else if now.speed >= 0.5 { 1 } else { 0.5 }
+        }
+    }
+
+    -- Any key of the game ends a player's own.
+    for key in [Keys.run, Keys.crouch, Keys.climb, Keys.aim, Keys.fire, Keys.reload, Keys.switch] {
+        on key.Pressed {
+            back_to_it()
+        }
+    }
+
+    on Keys.walk.StateChanged |way| {
+        if way != Vector2.zero {
+            back_to_it()
+        }
+    }
+
+    on Keys.lean.StateChanged |by| {
+        if by != 0 {
+            back_to_it()
+        }
+    }
+}
+
+-- A line of words, hung from its top or stood on its bottom: the reason grows upward, away from the line under it.
+client fn words(text: string, at: number, size: int, up: bool) -> TextLabel {
+    TextLabel(
+        Text: text,
+        AnchorPoint: Vector2(0.5, if up { 1 } else { 0 }),
+        Position: UDim2.fromScale(0.5, at),
+        Size: UDim2(0, 900, 0, 100),
+        BackgroundTransparency: 1,
+        TextColor3: Color3.fromRGB(235, 235, 230),
+        TextStrokeTransparency: 0.2,
+        TextYAlignment: if up { .Bottom } else { .Top },
+        TextSize: size,
+        Font: .BuilderSansBold,
+    )
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Name: "Again", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
+        words(title, 0.06, 26, up: false)
+        words(why, 0.91, 28, up: true)
+        words(hint, 0.92, 20, up: false)
+    }
+}

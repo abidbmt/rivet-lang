@@ -1247,7 +1247,7 @@ end)
 
 ## Players
 
-What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. Both are read with `X.of(player)`, and what runs as each player's is there is `on X.added`, not a `PlayerAdded` handler that looks it up. A field the leaderboard shows says `@leaderboard`. What lasts one life ends `until life`, not a `Died` handler that sets it back by hand. A developer product is a `@product` remote, and a client opens its purchase prompt with `coin_pack.buy()`, not `MarketplaceService.PromptProductPurchase`. A saved struct renamed says `@was(Racer)` above it and keeps its saves where they are, not a new data store and a copy of every save into it.
+What a player has while they are here is a `player struct`; what they keep between visits is a `saved struct`. Both are read with `X.of(player)`, and what runs as each player's is there is `on X.added`, not a `PlayerAdded` handler that looks it up. A field the leaderboard shows says `@leaderboard`. What lasts one life ends `until life`, not a `Died` handler that sets it back by hand. A developer product is a `@product` remote, and a client opens its purchase prompt with `coin_pack.buy()`, not `MarketplaceService.PromptProductPurchase`. A saved struct renamed says `@was(Racer)` above it and keeps its saves where they are, not a new data store and a copy of every save into it. What can't be taken back, such as a prize or a death for good, is told once `await Racer.save(player)` says it is kept, not before.
 
 ```rivet
 player struct Runner {
@@ -1268,6 +1268,15 @@ fn finish(player: Player) {
     let racer = Racer.of(player) ?? return
     runner.laps += 1
     racer.coins += 10
+}
+
+fn win(player: Player) {
+    let racer = Racer.of(player) ?? return
+    racer.tracks.add("crown")
+
+    if await Racer.save(player) {
+        print("{player.Name} has the crown")
+    }
 }
 
 on Racer.added |player, racer| {

@@ -10,6 +10,14 @@ pub enum Part {
     Head
     Body
     Leg
+
+    fn called(self) -> string {
+        match self {
+            Head => "head"
+            Body => "chest"
+            Leg => "leg"
+        }
+    }
 }
 
 pub struct Stance {

@@ -85,12 +85,14 @@ A `saved struct` loads when the player joins, and is saved:
 - at once when Roblox says the server will restart, usually minutes ahead
 - when the server shuts down
 
-While one server holds a player's save, no other loads it. A second server waits for the first to let go, and takes it over after 30 seconds. A failed call is tried again, backing off.
+A game that has to know a save is written asks for it: [Saving at once](#saving-at-once).
 
-In Studio, saves are kept apart from players': every saved struct and trade lives in the data stores' scope `"studio"`. A playtest loads and writes its own saves, as a live server does, and never touches a live player's. Studio needs access to data stores, which Roblox leaves off; without it the Output says, once:
+While one server holds a player's save, no other loads it. A second server waits for the first to let go, and takes it over after 30 seconds. A server that lost a save this way lets its player go, with a message that asks them to join again, since nothing they did there could be kept. A failed call is tried again, backing off.
+
+In Studio, saves are kept apart from players': every saved struct and trade lives in the data stores' scope `"studio"`. A playtest loads and writes its own saves, as a live server does, and never touches a live player's. Studio needs access to data stores, which Roblox leaves off; without it a playtest's saves are kept in memory, where everything on this page works until the playtest ends, and the Output says, once:
 
 ```text
-Studio has no access to data stores (File, Experience Settings, Security), so saves start fresh and are not kept
+Studio has no access to data stores (File, Experience Settings, Security), so this playtest's saves go when it ends
 ```
 
 `rivet data … --studio` reads and changes the saves Studio keeps.
@@ -193,6 +195,112 @@ main.rivet:6:5: error[maybe-nil]: `Garden.of(player)` may be nil (Garden?), so i
     |     ^^^^^^^^^^^^^^^^^
    help: handle the nil first: `let garden = Garden.of(player) ?? return`
 ```
+
+## Saving at once
+
+A save is written every minute, so for up to a minute what a player just did is only in this server. For most things that is fine: a server that is lost costs them that minute. Some moments can't be taken back, though: a death that is for good, a prize that says "it is yours". `await Soldier.save(player)` writes the save now and gives `true` once the data store has it, so what follows is only said when it is true:
+
+```rivet,new
+saved struct Soldier {
+    kills: int = 0
+    dead: bool = false
+}
+
+fn fall(player: Player) {
+    let soldier = Soldier.of(player) ?? return
+    soldier.dead = true
+
+    if await Soldier.save(player) {
+        print("{player.Name} is dead, for good")
+    }
+}
+```
+
+```luau,beside
+-- With ProfileStore: Save starts a save, and LastSavedData is what the
+-- store was last seen to hold.
+local function fall(player: Player)
+	local profile = profiles[player]
+
+	if profile == nil then
+		return
+	end
+
+	profile.Data.dead = true
+	profile:Save()
+
+	while profile:IsActive() and not profile.LastSavedData.dead do
+		task.wait()
+	end
+
+	if profile.LastSavedData.dead then
+		print(`{player.Name} is dead, for good`)
+	end
+end
+```
+
+The answer is about the save as it was when you asked: everything in it by then is written.
+
+- **It waits as long as it takes.** While the store is down it keeps trying, for minutes if it must, and answers when it is written. So nothing has to be put back: the death stands, and is told late.
+- **`false` means this server doesn't have the save:** it hasn't loaded yet, the player has left and the server couldn't write their last save before it closed, or another server took it over. Nothing more can be kept here, so say nothing.
+- **A server that stops before the answer** never reaches the next line. The save then holds the change or doesn't, and nobody was told.
+
+Ask as often as you like. A save is written up to five times in a row, then once every 6 seconds, which keeps a full server inside Roblox's limits; everyone who asks meanwhile shares the next write, and each hears its own answer.
+
+An answer nobody reads is an error, since the game would go on as if it were always yes:
+
+```rivet,fails
+saved struct Soldier {
+    dead: bool = false
+}
+
+fn fall(player: Player, soldier: Soldier) {
+    soldier.dead = true
+    await Soldier.save(player)
+    print("{player.Name} is dead, for good")
+}
+```
+
+```text
+main.rivet:7:11: error[flow]: this value is not used
+  7 |     await Soldier.save(player)
+    |           ^^^^^^^^^^^^^^^^^^^^
+   help: it gives whether the store has it: `if await ... { ... }`, or `let _ = await ...` when nothing waits for it
+```
+
+## When a save doesn't load
+
+Data stores fail now and then, sometimes for minutes. A player who joins then has a save, and the game can't read it. Rivet never gives them a new player's save in its place: `Soldier.of(player)` stays `nil`, `on Soldier.added` waits, and Rivet keeps asking the store. After a minute without an answer the player is let go, with this message:
+
+```text
+Your progress could not be loaded, so you can't play yet. None of it is lost. Please join again in a few minutes.
+```
+
+That is all a game needs. One that can do better hears `on Soldier.not_loaded`, which runs once, about 10 seconds in, with what the data store said. A game with this handler keeps the player for as long as they stay, and `on Soldier.added` still runs when the save loads:
+
+```rivet
+client remote fn say(text: string) {
+    print(text)
+}
+
+on Soldier.not_loaded |player, why| {
+    say(player, "Your soldier is still on his way. You can look around until he is here.")
+}
+```
+
+```luau,beside
+-- ProfileStore asks for two minutes and then gives nil; the game in the
+-- first sample lets the player go. To tell them earlier, a timer by hand:
+local function tellIfSlow(player: Player)
+	task.wait(10)
+
+	if player.Parent == Players and profiles[player] == nil then
+		say:FireClient(player, "Your soldier is still on his way. You can look around until he is here.")
+	end
+end
+```
+
+A player who is already in the game when the store fails plays on. What they do is written when the store is back, and if they leave first, this server keeps trying to write their last save.
 
 ## What a field can hold
 
@@ -492,7 +600,14 @@ local function sell(seller: Player, buyer: Player, gems: number, price: number):
 
 	local id = HttpService:GenerateGUID(false)
 
-	if not pcall(Trades.SetAsync, Trades, id, "pending") then
+	-- Only where nothing is: a write that lands late must not undo a trade that is done.
+	local begun = pcall(function()
+		Trades:UpdateAsync(id, function(old)
+			return if old == nil then "pending" else nil
+		end)
+	end)
+
+	if not begun then
 		return false
 	end
 
@@ -719,7 +834,22 @@ ok    coins stay after leaving
 1 test: 1 passed, 0 failed
 ```
 
-A test can stop the server in the middle of a trade with `crash`: [Trades between players](#trades-between-players).
+A test can stop the server at any write with `crash`: [Trades between players](#trades-between-players). `outage(seconds: 90)` makes the data stores fail every request of a saved struct for that long, so a test can see what the game does then:
+
+```rivet
+test("a player who joins while the store is down still has their coins") {
+    let ana = await join("Ana")
+    pay(ana, 10)
+    await leave(ana)
+    outage(seconds: 30)
+    let back = await join("Ana")
+    expect(Garden.of(back) == nil)
+    await task.wait(45)
+    expect(Garden.of(back)!.coins == 50)
+}
+```
+
+Rivet's own saves are tested the hard way as well: `cargo test --test saving` plays four players through hundreds of random storms of crashes, closing servers and failing stores, and pulls the plug at each step of nine short scenes. Every save that answered `true` has to be there at the end.
 
 ## Where it is in the reference
 

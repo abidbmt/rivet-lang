@@ -249,6 +249,11 @@ const FUNCTIONS: &[(&str, &str, &str)] = &[
         "In a `test`: the server's saves stop at once, as if Roblox lost the server, or just after its next so many writes to a data store.",
     ),
     (
+        "outage",
+        "outage(seconds: number)",
+        "In a `test`: the data stores fail every request of a saved struct for that long, from now.",
+    ),
+    (
         "time",
         "time() -> number",
         "The seconds since the game started: the game's clock.",

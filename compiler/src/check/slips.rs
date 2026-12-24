@@ -25,8 +25,14 @@ const LIST_HABITS: &[(&[&str], &str)] = &[
         &["get", "at", "nth"],
         "`list[i]` gives the item at `i`, from 1, and stops past the end",
     ),
-    (&["first", "head"], "the first item is `list[1]`"),
-    (&["last", "tail"], "the last item is `list[list.len()]`"),
+    (
+        &["first", "head"],
+        "the first item is `list[1]`, once `list.len() > 0`: it stops when there is none",
+    ),
+    (
+        &["last", "tail"],
+        "the last item is `list[list.len()]`, once `list.len() > 0`",
+    ),
     (
         &["length", "size", "count"],
         "`list.len()` is how many it holds",
@@ -111,6 +117,31 @@ const MAP_HABITS: &[(&[&str], &str)] = &[
         &["clone"],
         "`map.copy()` makes a new map of the same entries",
     ),
+];
+
+/// The same for a string, whose methods are Luau's functions.
+const STRING_HABITS: &[(&[&str], &str)] = &[
+    (
+        &["contains", "includes", "has"],
+        "`string.find(text, \"word\") != nil` asks whether a word is in it",
+    ),
+    (
+        &["starts_with", "startsWith"],
+        "`string.sub(text, 1, 3) == \"abc\"` asks what it begins with",
+    ),
+    (
+        &["length", "size", "count"],
+        "`string.len(text)` is how long it is",
+    ),
+    (
+        &["to_upper", "uppercase", "toUpperCase"],
+        "`string.upper(text)`",
+    ),
+    (
+        &["to_lower", "lowercase", "toLowerCase"],
+        "`string.lower(text)`",
+    ),
+    (&["replace"], "`string.gsub(text, \"old\", \"new\")`"),
 ];
 
 fn habit(all: &[(&[&str], &'static str)], name: &str) -> Option<&'static str> {
@@ -317,13 +348,23 @@ impl Checker<'_> {
             format!("`{op}` is for a value that may be nil, and this {what} never is"),
         );
         // A place in a list stops past the end, which the `??` was to catch.
-        if let ExprKind::Index(list, items) = &self.tree.expr(from).kind
+        // One without a `!` does what the `!` was written for.
+        if op != "!"
+            && let ExprKind::Index(list, items) = &self.tree.expr(from).kind
             && let [i] = items.as_slice()
         {
+            let plain = matches!(
+                self.tree.expr(*i).kind,
+                ExprKind::Name(_) | ExprKind::Field(..) | ExprKind::Number(..)
+            );
             let (list, i) = (self.text_of(*list), self.text_of(*i));
-            self.diags.push(d.help(format!(
-                "a list's `[ ]` stops past the end instead: ask first, `if {i} <= {list}.len() {{ ... }}`"
-            )));
+            self.diags.push(d.help(if plain && list.len() <= 40 {
+                format!(
+                    "a list's `[ ]` counts from 1 and stops past the end: ask first, `if {i} <= {list}.len() {{ ... }}`"
+                )
+            } else {
+                "a list's `[ ]` counts from 1 and stops past the end: ask first how many it holds, with `list.len()`".into()
+            }));
             return;
         }
         let d = if op == "?." {
@@ -341,6 +382,129 @@ impl Checker<'_> {
             span,
             text,
         }));
+    }
+
+    /// `until stay.ended`: the thing itself is what ends the lines.
+    pub(super) fn until_event(&self, d: Diagnostic, owner: ExprId, ty: TypeId) -> Diagnostic {
+        if let Ty::Signal(..) = self.p.types.get(ty)
+            && let ExprKind::Field(of, _) = &self.tree.expr(owner).kind
+        {
+            return d.help(format!("write `until {}`", self.text_of(*of)));
+        }
+        d
+    }
+
+    /// `match bed.seed`, which may be nil: with a name that is sure.
+    pub(super) fn match_maybe(&self, value: ExprId) -> String {
+        let text = self.text_of(value);
+        let name = self.name_for(value);
+        if text.len() <= 40 && !text.contains('\n') {
+            format!(
+                "it may be nil: `if let {name} = {text} {{ match {name} {{ ... }} }} else {{ ... }}`"
+            )
+        } else {
+            "it may be nil: handle that with `??` or `if let` first".into()
+        }
+    }
+
+    /// `a.time < b.time` where either may be nil.
+    pub(super) fn compared_maybe(
+        &self,
+        d: Diagnostic,
+        op: &str,
+        a: (ExprId, TypeId),
+        b: (ExprId, TypeId),
+    ) -> Diagnostic {
+        let of = |(_, t): (ExprId, TypeId)| self.p.types.strip_optional(t);
+        let maybe = |(_, t): (ExprId, TypeId)| self.p.types.is_optional(t);
+        let number = |t: TypeId| matches!(self.p.types.get(t), Ty::Int | Ty::Number);
+        if !(maybe(a) || maybe(b)) || !number(of(a)) || !number(of(b)) {
+            return d;
+        }
+        let side = |x: (ExprId, TypeId)| {
+            let text = self.text_of(x.0);
+            if maybe(x) {
+                format!("({text} ?? 0)")
+            } else {
+                text
+            }
+        };
+        let line = format!("{} {op} {}", side(a), side(b));
+        if line.len() > 90 || line.contains('\n') {
+            return d.help("one that may be nil needs a number in its place first: `(best ?? 0)`");
+        }
+        d.help(format!(
+            "one that may be nil needs a number in its place first: `{line}`"
+        ))
+    }
+
+    /// `thing as BasePart`: an Instance is asked whether it is one.
+    pub(super) fn as_class(&self, value: ExprId, target: TypeId, span: Span) -> Diagnostic {
+        let kind = self.name_of(target);
+        Diagnostic::new(
+            span,
+            format!("whether an Instance is a `{kind}` is asked with `as?`, not `as`"),
+        )
+        .help(format!("`{}`", self.asked_as(Some(value), &kind)))
+    }
+
+    /// `.Built` on a line of its own goes on with the line above it, so it
+    /// is no case.
+    pub(super) fn went_on(&mut self, obj: ExprId, field: &tree::Name) -> Option<Diagnostic> {
+        // `Tool.Built` has only the `.` between.
+        if field.span.start <= self.tree.expr(obj).span.end + 1 {
+            return None;
+        }
+        let enums = self.case_enums(&field.text, false);
+        let whole = match enums.as_slice() {
+            [] => return None,
+            [one] => format!("`{one}.{}`", field.text),
+            [first, ..] => format!(
+                "the enum's name before it, such as `{first}.{}`",
+                field.text
+            ),
+        };
+        // An `if` above it seemed to give a value because of the `.`.
+        let above = self.tree.expr(obj).span;
+        self.diags.retain(|d| {
+            !(above.start <= d.span.start
+                && d.span.end <= above.end
+                && d.message == "an `if` that gives a value needs an `else`")
+        });
+        Some(
+            Diagnostic::new(
+                field.span,
+                "a line that begins with `.` goes on with the line above it",
+            )
+            .help(format!("write {whole}")),
+        )
+    }
+
+    /// What does the job of a method that a string or a function hasn't.
+    pub(super) fn no_such_method(
+        &self,
+        d: Diagnostic,
+        obj: ExprId,
+        ty: TypeId,
+        name: &tree::Name,
+        args: &[Arg],
+    ) -> Diagnostic {
+        match self.p.types.get(ty) {
+            Ty::String => match habit(STRING_HABITS, &name.text) {
+                Some(help) => d.help(help),
+                None => d,
+            },
+            // `buy.as(ana)` in a test, where the player goes in first.
+            Ty::Fn(takes, _) if self.in_test && !takes.is_empty() && !args.is_empty() => {
+                let given: Vec<String> = args.iter().map(|a| self.text_of(a.value)).collect();
+                d.help(format!(
+                    "a function is called by its name alone, the player who asks first: `{}({})`",
+                    self.text_of(obj),
+                    given.join(", ")
+                ))
+            }
+            _ => d,
+        }
     }
 
     /// A list has no method `name`: what does the job.
@@ -399,8 +563,12 @@ impl Checker<'_> {
 
     /// The line that makes `value` a `kind`: where its `let` is, or itself.
     fn asked_as(&self, value: Option<ExprId>, kind: &str) -> String {
+        let leave = match self.leave_here() {
+            Leave::Or(how) => how,
+            _ => "return",
+        };
         let Some(value) = value else {
-            return format!("x as? {kind} ?? return");
+            return format!("x as? {kind} ?? {leave}");
         };
         if let ExprKind::Name(n) = &self.tree.expr(value).kind {
             let made = match self.lookup(n) {
@@ -410,9 +578,9 @@ impl Checker<'_> {
             let (made, or) = match made.map(|m| &self.tree.expr(m).kind) {
                 Some(ExprKind::Binary(tree::BinOp::Coalesce, a, b)) => (*a, self.text_of(*b)),
                 Some(_) if made.is_some_and(|m| self.postfix(m)) => {
-                    (made.unwrap_or(value), "return".to_string())
+                    (made.unwrap_or(value), leave.to_string())
                 }
-                _ => return format!("let {n} = {n} as? {kind} ?? return"),
+                _ => return format!("let {n} = {n} as? {kind} ?? {leave}"),
             };
             let line = format!("let {n} = {} as? {kind} ?? {or}", self.text_of(made));
             if line.len() <= 90 && !line.contains('\n') {
@@ -428,7 +596,7 @@ impl Checker<'_> {
         if text.len() <= 60 && !text.contains('\n') {
             format!("({text} as? {kind}){or}")
         } else {
-            format!("x as? {kind} ?? return")
+            format!("x as? {kind} ?? {leave}")
         }
     }
 
