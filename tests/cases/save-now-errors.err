@@ -18,13 +18,13 @@ save-now-errors.rivet:31:30: error[no-member]: `Soldier` has no method `save`
 save-now-errors.rivet:35:28: error[player]: a player struct has `Ready.of(player)`, `Ready.added` and `Ready.reset()`
   35 |     let kept = await Ready.save(player)
      |                            ^^^^
-save-now-errors.rivet:39:30: error[no-member]: a saved struct has `Soldier.of(player)`, `Soldier.save(player)`, `Soldier.trade(a, b, |x, y| ...)`, `Soldier.added`, `Soldier.not_loaded` and, on a client, `Soldier.mine`
+save-now-errors.rivet:39:30: error[no-member]: a saved struct has `Soldier.of(player)`, `Soldier.save(player)`, `Soldier.hold(player, until: body)`, `Soldier.trade(a, b, |x, y| ...)`, `Soldier.added`, `Soldier.not_loaded` and, on a client, `Soldier.mine`
   39 |     let kept = await Soldier.store(player)
      |                              ^^^^^
 save-now-errors.rivet:47:39: error[no-member]: string has no field `kills`
   47 |     print("{player.Name} has {soldier.kills}")
      |                                       ^^^^^
-save-now-errors.rivet:50:12: error[no-member]: a saved struct has `Soldier.of(player)`, `Soldier.added`, `Soldier.not_loaded` and, on a client, `Soldier.mine`
+save-now-errors.rivet:50:12: error[no-member]: a saved struct has `Soldier.of(player)`, `Soldier.save(player)`, `Soldier.hold(player, until: body)`, `Soldier.trade(a, b, |x, y| ...)`, `Soldier.added`, `Soldier.not_loaded` and, on a client, `Soldier.mine`
   50 | on Soldier.failed |player| {
      |            ^^^^^^
 save-now-errors.rivet:55:5: error[no-name]: no name `outage` here

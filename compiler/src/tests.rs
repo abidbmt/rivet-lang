@@ -382,6 +382,7 @@ impl Walk<'_> {
             TExprKind::SavedOf(s, _)
             | TExprKind::SavedTrade(s, ..)
             | TExprKind::SavedSave(s, _)
+            | TExprKind::SavedHold(s, ..)
             | TExprKind::SavedLoaded(s)
             | TExprKind::SavedNotLoaded(s)
             | TExprKind::SavedMine(s)

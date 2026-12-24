@@ -8,6 +8,7 @@
 --   * nobody whose save is there is ever given a new player's;
 --   * gems and things are neither copied nor lost, whatever a trade and what is done beside it come to;
 --   * once all is well again, everyone connected has their save, and every `save` was answered;
+--   * a save that a server holds for a body, with its player gone, is taken by no other while that server can write;
 --   * what a server of the newer game saved is never undone by one of the older.
 local MODE, FIRST, LAST = ...
 MODE = MODE or "{{MODE}}"
@@ -23,7 +24,10 @@ local function new_world(seed: number)
 		now = 0, order = 0, heap = {},
 		stores = {}, servers = {}, at = {}, sure = {}, loaded = {}, waiting = {}, faults = {}, log = {},
 		steps = 0, kinds = {}, ids = 0,
-		tally = { writes = 0, yes = 0, no = 0, crashes = 0, closes = 0, trades = 0, kicks = 0, loads = 0, fails = 0 },
+		tally = {
+			writes = 0, yes = 0, no = 0, crashes = 0, closes = 0, trades = 0, kicks = 0, loads = 0, fails = 0,
+			holds = 0, refused = 0,
+		},
 	}
 	-- Luau alone has no `Random`: a small one, the same on every machine.
 	local state = seed * 2654435 % 2147483647 + 1
@@ -218,6 +222,13 @@ local function data_store(w, server, name: string)
 					end
 					continue
 				end
+				local was = if e then e.meta else {}
+				if was.rivet_held and tags.rivet_lock ~= nil and tags.rivet_lock ~= was.rivet_lock then
+					local silent = w.now + 1.7e9 - e.UpdatedTime / 1000
+					if silent < 85 then
+						w.fault(`{server.name} takes {key}, which another holds and wrote {silent} s ago`)
+					end
+				end
 				keys[key] = {
 					value = if value == GONE then nil else sent, meta = tags,
 					turn = max(turn, if e then e.turn else 0) + 1, UpdatedTime = floor((w.now + 1.7e9) * 1000),
@@ -287,6 +298,8 @@ local function new_server(w, studio: boolean?, refusal: string?, build: any, ver
 	table.insert(w.servers, server)
 	server.name = `S{#w.servers}`
 	server.line = { slow = 0.1, refuse = 0, silent = 0, late = 0, away = false }
+	-- Since when it holds each save.
+	server.held = {}
 	-- No two servers' clocks agree.
 	local skew, started = w.pick(-3, 3), w.now
 	local task = w.tasks(server)
@@ -367,14 +380,66 @@ local function new_server(w, studio: boolean?, refusal: string?, build: any, ver
 	w.resume(server, coroutine.create(build or program), game, nil, task, clock, date, say, say, nil, function(kind)
 		server.kind = kind
 	end)
-	server.kind.loaded:Connect(function(player, record)
+	-- This server has the save now.
+	local function has(user: number, record)
 		w.tally.loads += 1
-		w.loaded[player.UserId] = true
-		w.say(`{server.name}: {player.Name} has {record.count}, {record.gems} gems`)
-		if record.count < (w.sure[player.UserId] or 0) then
-			w.fault(`{player.Name} was given {record.count} on {server.name}, and {w.sure[player.UserId]} was saved`)
+		w.loaded[user] = true
+		w.say(`{server.name}: P{user} has {record.count}, {record.gems} gems`)
+		if record.count < (w.sure[user] or 0) then
+			w.fault(`P{user} was given {record.count} on {server.name}, and {w.sure[user]} was saved`)
 		end
+		for _, other in w.servers do
+			local session = other.kind.sessions[user]
+			local held = other.held[user]
+			if session == nil or session.holds == 0 then
+				other.held[user] = nil
+			elseif other ~= server and not other.dead and not other.closing and session.live and held ~= nil and w.now - held > 60
+				and w.now - (other.line.back or 0) > 100 and not other.line.away
+			then
+				w.fault(`{server.name} has P{user}'s save, and {other.name} holds it for a body that stands there`)
+			end
+		end
+	end
+	server.kind.loaded:Connect(function(player, record)
+		has(player.UserId, record)
 	end)
+	-- The save stays here for `seconds`, the player gone or not. `act` is run with it.
+	function server.hold(user: number, seconds: number, act: ((any) -> ())?)
+		if server.kind.hold == nil or server.dead then
+			return
+		end
+		local hears = {}
+		local id = {}
+		w.waiting[id] = server
+		task.delay(seconds, function()
+			for _, f in hears do
+				task.spawn(f)
+			end
+		end)
+		task.spawn(function()
+			local was = server.kind.saves[user]
+			local record = server.kind:hold(server.players[user] or user, {
+				Connect = function(_, f)
+					table.insert(hears, f)
+				end,
+			})
+			w.waiting[id] = nil
+			if record == nil then
+				w.tally.refused += 1
+				w.say(`{server.name} can't hold P{user}`)
+				return
+			end
+			w.tally.holds += 1
+			server.held[user] = server.held[user] or w.now
+			w.say(`{server.name} holds P{user} for {seconds} s`)
+			if was == nil then
+				has(user, record)
+			end
+			if act ~= nil then
+				act(record)
+			end
+		end)
+	end
 	function server.join(user: number)
 		if server.players[user] then
 			server.leave(user)
@@ -437,8 +502,8 @@ local function new_server(w, studio: boolean?, refusal: string?, build: any, ver
 	end
 	-- One more for the player, and saved now. What `true` promises is held to from here on.
 	function server.count(user: number)
-		local p = server.players[user]
-		local record = if p then server.kind.saves[p] else nil
+		local p = server.players[user] or user
+		local record = server.kind.saves[p]
 		if record == nil then
 			return
 		end
@@ -465,16 +530,15 @@ local function new_server(w, studio: boolean?, refusal: string?, build: any, ver
 	end
 	-- More, without asking: the next write takes it.
 	function server.more(user: number)
-		local p = server.players[user]
-		local record = if p then server.kind.saves[p] else nil
+		local record = server.kind.saves[user]
 		if record ~= nil then
 			record.count += 1
 		end
 	end
 	-- Something done beside whatever else goes on, a trade too: a gem or a thing is earned or used, and saved.
 	function server.live(user: number)
-		local p = server.players[user]
-		local record = if p then server.kind.saves[p] else nil
+		local p = server.players[user] or user
+		local record = server.kind.saves[p]
 		if record == nil or record.worn == nil then
 			return
 		end
@@ -667,7 +731,7 @@ local function storm_world(seed: number, users: number)
 		w.at_step = nil
 		w.stormy = w.steps
 		for _, s in w.servers do
-			s.line = { slow = 0.1, refuse = 0, silent = 0, late = 0, away = false }
+			s.line = { slow = 0.1, refuse = 0, silent = 0, late = 0, away = false, back = w.now }
 		end
 		w.run(100)
 		-- An update that has gone all the way round has only servers of the newer game left.
@@ -746,8 +810,9 @@ local function judge(w, what: string)
 end
 
 -- Players who come, go, count and trade, on servers that crash and close, over a store that fails. In `updates` half the
--- servers run the older game and half the newer, whose players gain what only it knows.
-local function storm(seed: number, mild: boolean, updates: boolean): any
+-- servers run the older game and half the newer, whose players gain what only it knows. In `bodies` a save is held for
+-- a while after its player leaves, or for somebody who isn't there.
+local function storm(seed: number, mild: boolean, updates: boolean, bodies: boolean): any
 	local w = storm_world(seed, 4)
 	local born = {}
 	local function start(new: boolean)
@@ -808,6 +873,24 @@ local function storm(seed: number, mild: boolean, updates: boolean): any
 		local user = w.pick(1, w.users)
 		local server = w.at[user]
 		local roll = w.pick(1, 100)
+		if bodies then
+			-- What stands somewhere with its player gone lives on, and somebody far away may ask for a save.
+			for _, s in servers do
+				for each = 1, w.users do
+					if s.players[each] == nil and s.kind.saves[each] ~= nil and w.roll() < 0.3 then
+						s[if w.roll() < 0.5 then "count" elseif w.roll() < 0.5 then "live" else "more"](each)
+					end
+				end
+			end
+			if server ~= nil and w.roll() < 0.1 then
+				server.hold(user, 1 + w.roll() * 80)
+			elseif w.roll() < 0.04 then
+				local far = servers[w.pick(1, #servers)]
+				far.hold(user, 1 + w.roll() * 10, function()
+					far.count(user)
+				end)
+			end
+		end
 		if server == nil then
 			w.connect(user, servers[if together then 1 else w.pick(1, #servers)])
 		elseif roll <= 15 and server.newer then
@@ -841,7 +924,7 @@ local function storm(seed: number, mild: boolean, updates: boolean): any
 			line.away = true
 			w.say(`{server.name} loses the store`)
 			w.task.delay(w.roll() * (if w.roll() < 0.3 then 250 else 60), function()
-				line.away = false
+				line.away, line.back = false, w.now
 				w.say(`{server.name} has the store again`)
 			end)
 		end
@@ -1007,6 +1090,62 @@ function scenes.closed(w, one, two)
 	w.run(10)
 end
 
+-- The body stays after its player left, and is still hurt. They come back to another server, which waits for it.
+function scenes.held_as_they_left(w, one, two)
+	w.connect(1, one)
+	w.run(2)
+	one.hold(1, 27)
+	one.count(1)
+	w.run(3)
+	w.disconnect(1, 0)
+	w.run(1)
+	w.connect(1, two)
+	w.run(5)
+	one.count(1)
+	w.run(6)
+	one.more(1)
+	w.run(20)
+	two.count(1)
+	w.run(20)
+end
+-- They come back to where the body stands, and leave again.
+function scenes.held_and_back(w, one, two)
+	w.connect(1, one)
+	w.run(2)
+	one.hold(1, 14)
+	w.disconnect(1, 0)
+	w.run(3)
+	one.count(1)
+	w.run(1)
+	w.connect(1, one)
+	w.run(2)
+	one.count(1)
+	w.disconnect(1, 0)
+	w.run(2)
+	one.more(1)
+	w.run(8)
+	w.connect(1, two)
+	w.run(5)
+	two.count(1)
+	w.run(20)
+end
+-- A server changes the save of somebody who is nowhere, who comes back in the middle of it.
+function scenes.held_from_afar(w, one, two)
+	w.connect(1, one)
+	w.run(2)
+	one.count(1)
+	w.disconnect(1, 0)
+	w.run(3)
+	two.hold(1, 6, function()
+		two.count(1)
+	end)
+	w.run(1)
+	w.connect(1, one)
+	w.run(15)
+	one.count(1)
+	w.run(20)
+end
+
 local function play(scene: string, pull: string?, at: number?)
 	local w = storm_world(1, if string.find(scene, "traded") then 2 else 1)
 	local one, two = new_server(w), new_server(w)
@@ -1022,7 +1161,7 @@ local function play(scene: string, pull: string?, at: number?)
 				local line = server.line
 				line.away = true
 				w.task.delay(70, function()
-					line.away = false
+					line.away, line.back = false, w.now
 				end)
 			else
 				server.line.fate = pull
@@ -1041,10 +1180,10 @@ local function check(what: string, ok: boolean)
 	end
 end
 
-if MODE == "storms" or MODE == "mild" or MODE == "updates" then
+if MODE == "storms" or MODE == "mild" or MODE == "updates" or MODE == "bodies" then
 	local sum = {}
 	for seed = FIRST, LAST do
-		local w = storm(seed, MODE == "mild", MODE == "updates")
+		local w = storm(seed, MODE == "mild", MODE == "updates", MODE == "bodies")
 		judge(w, `storm {seed}`)
 		add(sum, w.tally)
 	end
@@ -1142,6 +1281,184 @@ elseif MODE == "edges" then
 		check(`600 saves in a minute take {w.tally.writes - before} writes`, w.tally.writes - before <= 20)
 		check("each is answered", w.tally.yes == 600 and next(w.waiting) == nil)
 		judge(w, "every coin")
+	end
+
+	-- A body stands on one server, and its player joins another.
+	do
+		local w = storm_world(1, 1)
+		local one, two = new_server(w), new_server(w)
+		w.connect(1, one)
+		w.run(2)
+		local mine = one.kind.saves[1]
+		one.hold(1, 100)
+		w.run(1)
+		two.hold(1, 100)
+		w.run(1)
+		check("nobody holds the save of a player who is somewhere else", w.tally.holds == 1 and w.tally.refused == 1)
+		w.disconnect(1, 0)
+		w.run(30)
+		two.hold(1, 100)
+		w.run(1)
+		check("nor one that another server holds", w.tally.holds == 1 and w.tally.refused == 2)
+		check("the save is there by their user id", one.kind.saves[1] == mine)
+
+		local told = nil
+		two.kind.not_loaded:Connect(function(_, why)
+			told = { w.now, why }
+		end)
+		local from = w.now
+		w.connect(1, two)
+		w.run(60)
+		check("the game hears at once why it waits", told ~= nil and told[1] - from < 1
+			and told[2] == "another server still holds it")
+		check("and keeps the player, who has no save yet", two.players[1] ~= nil and two.kind.saves[1] == nil)
+		mine.count = 7
+		w.run(12)
+		check("it loads within seconds of the body's end", two.kind.saves[1] ~= nil and two.kind.saves[1].count == 7)
+		judge(w, "a body on another server")
+	end
+
+	-- A game that doesn't hear `not_loaded` lets them go after two minutes.
+	do
+		local w = storm_world(1, 1)
+		local one, two = new_server(w), new_server(w)
+		w.connect(1, one)
+		w.run(2)
+		one.hold(1, 200)
+		w.disconnect(1, 0)
+		w.run(2)
+		w.connect(1, two)
+		local p = two.players[1]
+		w.run(115)
+		check("they wait two minutes for it", p.kicked == nil)
+		w.run(10)
+		check(`and are let go: {p.kicked}`, p.kicked ~= nil and string.find(p.kicked, "in use on another server", 1, true) ~= nil)
+		w.connect(1, one)
+		w.run(2)
+		check("where the body stands they are welcome", one.kind.saves[one.players[1]] ~= nil)
+		judge(w, "let go over a body")
+	end
+
+	-- Their line is lost, which the server hears of long after they joined another.
+	do
+		local w = storm_world(1, 1)
+		local one, two = new_server(w), new_server(w)
+		w.connect(1, one)
+		w.run(2)
+		one.hold(1, 70)
+		w.run(3)
+		w.disconnect(1, 50)
+		w.connect(1, two)
+		w.run(60)
+		check("a body whose player's line is lost keeps its save", one.kind.saves[1] ~= nil and two.kind.saves[1] == nil)
+		w.run(20)
+		check("until it is gone", one.kind.saves[1] == nil and two.kind.saves[1] ~= nil)
+		judge(w, "a lost line")
+	end
+
+	-- They come back to where the body stands, whose server lost the save without hearing of it.
+	do
+		local w = storm_world(1, 1)
+		local one, two = new_server(w), new_server(w)
+		two.kind.not_loaded:Connect(function() end)
+		w.connect(1, one)
+		w.run(2)
+		one.hold(1, 9000)
+		w.disconnect(1, 0)
+		w.run(5)
+		one.line.away = true
+		w.connect(1, two)
+		w.run(130)
+		two.count(1)
+		w.run(3)
+		w.disconnect(1, 0)
+		w.run(3)
+		check("the other server took it, and this one hasn't heard", one.kind.saves[1] ~= nil and w.sure[1] == 1)
+		one.line.away = false
+		w.connect(1, one)
+		w.run(5)
+		check("they get what was saved last", one.kind.saves[one.players[1]] ~= nil and one.kind.saves[1].count == 1)
+		judge(w, "back to a server that lost it")
+	end
+
+	-- Their line is lost on a server that still waits for their save. They play elsewhere, and nobody takes it there.
+	do
+		local w = storm_world(1, 1)
+		local one, two, far = new_server(w), new_server(w), new_server(w)
+		w.connect(1, far)
+		w.run(2)
+		w.disconnect(1, 14)
+		w.connect(1, one)
+		w.run(5)
+		w.disconnect(1, 60)
+		w.connect(1, two)
+		w.run(30)
+		check("it is theirs where they are", two.kind.saves[1] ~= nil and one.kind.saves[1] == nil)
+		w.run(40)
+		check("and stays so", two.kind.saves[1] ~= nil and two.players[1] ~= nil and w.tally.kicks == 0)
+		judge(w, "a server that still waits")
+	end
+
+	-- A game whose bodies always hold: who comes back after their server stopped gets in by themselves.
+	do
+		local w = storm_world(1, 1)
+		local one, two = new_server(w), new_server(w)
+		w.connect(1, one)
+		w.run(2)
+		one.hold(1, 9000)
+		w.run(43)
+		w.fail(one)
+		w.connect(1, two)
+		w.run(120)
+		check("a server that stopped keeps nobody out for long", two.kind.saves[1] ~= nil)
+		judge(w, "back after a stop")
+	end
+
+	-- The server that holds it stops, or loses the store for a while.
+	do
+		local w = storm_world(1, 1)
+		local one, two = new_server(w), new_server(w)
+		two.kind.not_loaded:Connect(function() end)
+		w.connect(1, one)
+		w.run(2)
+		one.hold(1, 1000)
+		w.disconnect(1, 0)
+		w.run(5)
+		w.connect(1, two)
+		one.line.away = true
+		w.run(60)
+		one.line.away = false
+		w.run(200)
+		check("a server that can't reach the store for a minute keeps what it holds",
+			two.kind.saves[1] == nil and one.kind.saves[1] ~= nil)
+		w.fail(one)
+		w.run(80)
+		check("one that stopped is waited for", two.kind.saves[1] == nil)
+		w.run(50)
+		check("but not for ever", two.kind.saves[1] ~= nil)
+	end
+
+	-- After an hour without the store, whoever asks first must not take what the other still holds.
+	do
+		local w = storm_world(1, 1)
+		local one = new_server(w)
+		w.connect(1, one)
+		w.run(2)
+		one.hold(1, 9000)
+		one.count(1)
+		w.disconnect(1, 0)
+		w.run(5)
+		one.line.away = true
+		w.run(3600)
+		one.more(1)
+		local two = new_server(w)
+		two.kind.not_loaded:Connect(function() end)
+		w.connect(1, two)
+		w.run(1)
+		one.line.away = false
+		w.run(120)
+		check("an outage takes no body from its server", two.kind.saves[1] == nil and one.kind.saves[1] ~= nil)
+		check("which writes again", w.stores["global/Purse"].player_1.value.count == 2)
 	end
 	print(`edges: {bad} bad`)
 elseif MODE == "builds" then

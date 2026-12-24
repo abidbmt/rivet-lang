@@ -1348,6 +1348,7 @@ fn writes_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
         | TExprKind::Animate(..)
         | TExprKind::SavedTrade(..)
         | TExprKind::SavedSave(..)
+        | TExprKind::SavedHold(..)
         | TExprKind::AttrWait(..)
         | TExprKind::AsKidsWait(..)
         | TExprKind::ChildWait(..)

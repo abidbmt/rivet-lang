@@ -1,0 +1,16 @@
+-- What `hold` says when it is asked wrongly.
+saved struct Person {
+    wounds: int = 0
+}
+
+fn lie(player: Player, body: Part, seconds: int) {
+    await Person.hold(player, until: body)
+    let a = await Person.hold(player) ?? return
+    let b = await Person.hold(player, body) ?? return
+    let c = await Person.hold(player, until: seconds) ?? return
+    let d = await Person.hold(player.Name, until: body) ?? return
+    let e = await Person.hold(player, until: body.Parent) ?? return
+    let f = Person.hold(player, until: body)
+    let g = Person.of(player.Name) ?? return
+    print("{a.wounds} {b.wounds} {c.wounds} {d.wounds} {e.wounds} {g.wounds}")
+}

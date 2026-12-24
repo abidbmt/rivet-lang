@@ -1351,7 +1351,7 @@ impl Analysis {
                         .map(String::from)
                         .to_vec()
                 } else if d.saved {
-                    ["of", "save", "trade", "added", "not_loaded", "mine"]
+                    ["of", "save", "hold", "trade", "added", "not_loaded", "mine"]
                         .map(String::from)
                         .to_vec()
                 } else if d.per_player {
