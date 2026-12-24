@@ -55,6 +55,7 @@ pub fn settle(evening: Evening, man: Trooper) {
         lower(evening, man)
     }
 
+    -- Whoever carries a dying man goes on with him. Anybody else is set down.
     if state != .Dying {
         put_down(evening, man)
     }
@@ -231,6 +232,7 @@ pub fn lower(evening: Evening, by: Trooper) {
 }
 
 -- The other way round: whoever carries this one, if anybody does, lets go.
+-- `man` is on somebody's shoulders, and comes down from them. For anybody else nothing happens.
 fn put_down(evening: Evening, man: Trooper) {
     if man.carried_by != 0 {
         if let by = evening.man(man.carried_by) {

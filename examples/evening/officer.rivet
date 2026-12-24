@@ -69,14 +69,14 @@ pub fn officer_thinks(evening: Evening, ways: Ways) {
 
     -- No push for so long: whoever holds the front goes on all the same, and another one comes back to it.
     if front != .Camp and evening.clock - evening.pushed_at > RELIEF {
-        let holder = evening.squads.find(|squad| squad.number == evening.holds_front)
-        let spent = weakest(evening, evening.squads.filter(|squad| squad != holder)) ?? return
-        evening.holds_front = spent.number
+        let goes_on = evening.squads.find(|squad| squad.number == evening.holds_front)
+        let comes_back = weakest(evening, evening.squads.filter(|squad| squad != goes_on)) ?? return
+        evening.holds_front = comes_back.number
         evening.pushed_at = evening.clock
-        sends(evening, officer, spent, front, ways)
+        sends(evening, officer, comes_back, front, ways)
 
-        if let holder = holder {
-            sends(evening, officer, holder, target, ways)
+        if let goes_on = goes_on {
+            sends(evening, officer, goes_on, target, ways)
         }
     }
 

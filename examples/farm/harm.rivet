@@ -52,7 +52,7 @@ fn stays_in_the_air(round: Round, at: Now) -> bool {
         return round.flies_on()
     }
 
-    -- Only bodies matter here: a screen shows what it does to a wall.
+    -- It met something, and is gone. A body is hurt by it. What it does to a wall, each screen shows by itself.
     if let Body(other, part, _) = met {
         hurt(other, part, round, at)
     }

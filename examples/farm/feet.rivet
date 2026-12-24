@@ -445,7 +445,7 @@ fn step_foot(foot: Foot, other: Foot, now: Frame, out: number) {
     -- `stride` counts strides, so a foot's place in its own is known on every machine.
     let share = down_for(speed)
 
-    -- The right foot is half a stride behind the left.
+    -- The feet take turns: half a stride lies between the left and the right.
     let phase = (near.body.stride + feet.ahead + if foot.side < 0 { 0 } else { 0.5 }) % 1
     let each = numbers.man.walking.pace(speed, near.body.crouch) * METRE / (1 + MORE * math.max(feet.left.stairs, feet.right.stairs))
     let left = (1 - phase) * each / (speed * METRE)

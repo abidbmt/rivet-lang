@@ -23,6 +23,7 @@ pub client let LOADED = Recording(
 client let GUNS = [(20.0993, 20.4366), (20.6366, 20.9699), (21.1699, 21.5106), (21.7106, 22.0555)]
 client let STEELS = [(23.3436, 25.0945), (25.2945, 26.9141), (27.1141, 28.9963)]
 
+-- Loudest within 12 metres, and heard as far as 1200.
 pub client let CANNON = Gunshot(
     near: Recording(file: Recorded.sheet, takes: GUNS, speed: 0.55, near: 12, carries: 1200),
     rings: Recording(file: Recorded.sheet, takes: [(35.5723, 37.2723)], loud: 0.6, speed: 0.6, near: 40, carries: 1500),
