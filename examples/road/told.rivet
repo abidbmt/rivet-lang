@@ -3,6 +3,7 @@ use aboard.{Aboard, mine, worker}
 use arena.{SLOW, me, screen}
 use numbers.{METRE}
 use pointing.{pointed, points_until}
+use rivet.window.{fit, room}
 use shells.{laid}
 use sounds.{play}
 use things.{Gun, car_of, man_of}
@@ -131,6 +132,11 @@ client fn in_sight(camera: Camera, turret: Turret, gun: Gun) {
     })
 }
 
+-- By touch the buttons fill the right edge's middle.
+client fn touched() -> bool {
+    UserInputService.PreferredInput == .Touch
+}
+
 client fn show_point(camera: Camera) {
     let at = pointed
 
@@ -146,7 +152,7 @@ client fn show_point(camera: Camera) {
     -- Outside the picture: on which side of it.
     let aside: Vector3 = camera.CFrame.PointToObjectSpace(at! * METRE)
     let left = aside.X < 0
-    points = if seen { Vector2(there.X / size.X, there.Y / size.Y) } else { Vector2(if left { 0.1 } else { 0.9 }, 0.5) }
+    points = if seen { Vector2(there.X / size.X, there.Y / size.Y) } else { Vector2(if left { 0.1 } else { 0.9 }, if touched() { 0.74 } else { 0.5 }) }
     points_far = if seen { "▼ {far}" } else if left { "◄ {far}" } else { "{far} ►" }
 }
 
@@ -175,13 +181,14 @@ pub client fn tell() {
     }
 }
 
-client fn text(words: string, down: number, size: int) -> TextLabel {
+client fn text(words: string, size: int) -> TextLabel {
     TextLabel(
         Text: words,
-        AnchorPoint: Vector2(0.5, 1),
-        Position: UDim2.fromScale(0.5, down),
-        Size: UDim2(0, 1100, 0, size + 10),
+        Visible: words != "",
+        Size: UDim2(1, 0, 0, 0),
+        AutomaticSize: .Y,
         BackgroundTransparency: 1,
+        TextWrapped: true,
         TextColor3: Color3.fromRGB(235, 235, 230),
         TextStrokeTransparency: 0.2,
         TextSize: size,
@@ -189,15 +196,56 @@ client fn text(words: string, down: number, size: int) -> TextLabel {
     )
 }
 
-client {
-    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+-- Lines of words, clear of a phone's thumbstick, its jump button and Roblox's own buttons.
+client fn lines(at: UDim2, foot: int) -> Frame {
+    Frame(
+        AnchorPoint: Vector2(0.5, foot),
+        Position: at,
+        Size: UDim2(1, if room().X < 600 { -24 } else if low() { -360 } else { -300 }, 0, 0),
+        AutomaticSize: .Y,
+        BackgroundTransparency: 1,
+    ) {
+        UIListLayout(Padding: UDim(0, 4))
+    }
+}
 
-    ScreenGui(Name: "Told", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
+client fn low() -> bool {
+    room().Y < 500 or room().X < 600
+}
+
+-- Where the number of a mark stands. The marks are close together, so the numbers take turns: left and right, and
+-- further out. A phone held upright has its touch buttons on the right.
+client fn aside(i: int) -> number {
+    if room().X < 600 {
+        -80 - (i - 1) % 2 * 42
+    } else {
+        let out = 36 + (i - 1) // 2 * 48
+        if i % 2 == 0 { out } else { -out }
+    }
+}
+
+client fn told() -> ScreenGui {
+    ScreenGui(Name: "Told", ResetOnSpawn: false, IgnoreGuiInset: true) {
+        fit()
+
         Frame(Size: UDim2.fromScale(1, 1), BackgroundColor3: Color3.new(0, 0, 0), BackgroundTransparency: 1 - dark)
 
-        text(broken, 0.9, 24)
-        text(line, 0.95, 24)
-        text(crew, 0.985, 16)
+        -- A phone has no room for all of it under the sight, so the car's own state goes over it.
+        if low() {
+            lines(UDim2(0.5, if room().X < 600 { 0 } else { -20 }, 0, if room().X < 600 { 92 } else { 8 }), 0) {
+                text(broken, 18)
+                text(line, 18)
+            }
+        }
+
+        lines(UDim2(0.5, 0, 1, -if low() { 34 } else { 16 }), 1) {
+            if not low() {
+                text(broken, 24)
+                text(line, 24)
+            }
+
+            text(crew, if low() { 16 } else { 18 })
+        }
 
         Frame(
             AnchorPoint: Vector2(0.5, 0.5),
@@ -207,7 +255,6 @@ client {
             BorderSizePixel: 0,
         )
 
-        -- They stand close together, so their numbers are on both sides in turn.
         for (i, down) in marks.enumerate() {
             Frame(
                 AnchorPoint: Vector2(0.5, 0.5),
@@ -219,14 +266,13 @@ client {
 
             TextLabel(
                 Text: "{FAR[i]}",
-                AnchorPoint: Vector2(i % 2, 0.5),
-                Position: UDim2(0.5, if i % 2 == 0 { 36 } else { -36 }, down, 0),
-                Size: UDim2(0, 60, 0, 14),
+                AnchorPoint: Vector2(if aside(i) < 0 { 1 } else { 0 }, 0.5),
+                Position: UDim2(0.5, aside(i), down, 0),
+                AutomaticSize: .XY,
                 BackgroundTransparency: 1,
                 TextColor3: Color3.fromRGB(235, 235, 230),
                 TextStrokeTransparency: 0.2,
-                TextXAlignment: if i % 2 == 0 { .Left } else { .Right },
-                TextSize: 13,
+                TextSize: if low() { 15 } else { 18 },
                 Font: .BuilderSansBold,
             )
         }
@@ -234,13 +280,13 @@ client {
         TextLabel(
             Visible: points != nil,
             Text: points_far,
-            AnchorPoint: Vector2(0.5, 1),
+            AnchorPoint: Vector2(math.clamp(points?.X ?? 0.5, 0, 1), 1),
             Position: UDim2.fromScale(points?.X ?? 0.5, points?.Y ?? 0.5),
-            Size: UDim2(0, 120, 0, 24),
+            AutomaticSize: .XY,
             BackgroundTransparency: 1,
             TextColor3: Color3.fromRGB(255, 214, 120),
             TextStrokeTransparency: 0.2,
-            TextSize: 18,
+            TextSize: if low() { 16 } else { 18 },
             Font: .BuilderSansBold,
         )
 
@@ -256,4 +302,20 @@ client {
             UIStroke(Color: Color3.fromRGB(235, 235, 230), Thickness: 2)
         }
     }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    told().Parent = gui
+}
+
+story("a gunner's sight") {
+    line = "turret 34 right     loading: armour piercing, 4 s     38 km/h"
+    crew = "1 Driver: program     2 Gunner: you     3 Loader: Rasmus Zeller     4 Commander: free"
+    broken = "The driver is out.     1: take the wheel"
+    marks = [0.52, 0.54, 0.57, 0.61]
+    points = Vector2(0.9, if touched() { 0.74 } else { 0.5 })
+    points_far = "1200 m ►"
+    told()
 }

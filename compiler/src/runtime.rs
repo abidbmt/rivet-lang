@@ -4874,9 +4874,25 @@ local function rivet_line(x: Instance, depth: number)
 		end
 	end
 	print(table.concat(parts, "  "))
-	for _, child in x:GetChildren() do
-		rivet_line(child, depth + 1)
+	-- Of a long run of bare Frames, as a map is drawn with, the first few.
+	local bare = 0
+	local function rest()
+		if bare > 8 then
+			print(`{string.rep("  ", depth + 1)}and {bare - 8} more like it`)
+		end
+		bare = 0
 	end
+	for _, child in x:GetChildren() do
+		if child.ClassName == "Frame" and child.Name == "Frame" and #child:GetChildren() == 0 then
+			bare += 1
+		else
+			rest()
+		end
+		if bare <= 8 then
+			rivet_line(child, depth + 1)
+		end
+	end
+	rest()
 end
 print("--rivet-story--")
 rivet_line(rivet_shown, 0)

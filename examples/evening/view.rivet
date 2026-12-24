@@ -65,9 +65,9 @@ client fn ask() {
     hands.side = walk.X
     hands.lean = Keys.lean.GetState()
     hands.run = Keys.run.GetState()
-    hands.aim = Keys.aim.GetState() and not reading
+    hands.aim = Keys.aim.GetState() and not reading()
     hands.crouch = crouched
-    hands.trigger = Keys.fire.GetState() and not reading
+    hands.trigger = Keys.fire.GetState() and not reading()
     hands.look = Keys.reload.GetState()
     hands.yaw = yaw
     hands.pitch = pitch
@@ -150,7 +150,7 @@ client {
     }
 
     on UserInputService.InputChanged |input| {
-        if input.UserInputType == .MouseMovement and not reading {
+        if input.UserInputType == .MouseMovement and not reading() {
             turn(Vector2(input.Delta.X, input.Delta.Y) * numbers.looking.mouse)
         }
     }
@@ -165,7 +165,7 @@ client {
     }
 
     on Keys.fire.Pressed {
-        if reading {
+        if reading() {
             return
         }
 
