@@ -741,6 +741,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "`assert` takes *",
             "* takes one `*`",
             "* needs *, which * no default",
+            "making `*` here makes another, without end",
             "* holds no values",
             "* holds one value",
             "* takes its fields by name",

@@ -123,6 +123,8 @@ def played(source, level, seconds):
         return "refused", "the stand-in can't run it: " + "".join(out.splitlines()[1:2])
     if "stack overflow" in out:
         return "calls itself too deep", ""
+    if "WRONG: " in out:
+        return "a player has another value than the server", out
     if any(end in out for end in ("the test still ran after", "waited past a day")):
         return "slow", ""
     if "FAIL  random" in out and ".rivet:" not in out:

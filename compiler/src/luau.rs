@@ -6153,17 +6153,18 @@ impl Writer<'_> {
         });
         self.line(&format!("for {name} = 1, {m} do"));
         self.indent += 1;
-        let cond = match body.tail {
-            _ if let Some(f) = &asked => format!("{f}({name})"),
-            Some(t) if body.stmts.is_empty() && !self.needs_stmts(t) => self.value(t).text,
+        match body.tail {
+            _ if let Some(f) = &asked => self.line(&format!("if {f}({name}) then")),
+            Some(t) if body.stmts.is_empty() && !self.needs_stmts(t) => {
+                self.written_there(t, |c| format!("if {c} then"));
+            }
             _ => {
                 let k = self.temp();
                 self.line(&format!("local {k}"));
                 self.fn_block(body, &Tail::Assign(k.clone()));
-                k
+                self.line(&format!("if {k} then"));
             }
-        };
-        self.line(&format!("if {cond} then"));
+        }
         self.indent += 1;
         self.line(&format!("{n} += 1"));
         for k in &keys {
@@ -10584,6 +10585,16 @@ impl Writer<'_> {
         v
     }
 
+    /// What a function written in place gives, in the line `text` makes
+    /// with it: a line of the function's, which a stop in it names.
+    fn written_there(&mut self, body: TExprId, text: impl FnOnce(&str) -> String) {
+        let outer = self.at;
+        self.at = self.rivet_line(body);
+        let v = self.value(body);
+        self.line(&text(&v.text));
+        self.at = outer;
+    }
+
     /// `list.retain(keep)`: the kept values move down in order, and the
     /// places left over are cleared. A function value written in place is
     /// written into the loop.
@@ -10627,8 +10638,7 @@ impl Writer<'_> {
             Some((param, body)) => {
                 let pn = self.names[param as usize].clone();
                 self.line(&format!("local {pn} = {l}[{i}]"));
-                let c = self.value(body);
-                self.line(&format!("if {} then", c.text));
+                self.written_there(body, |c| format!("if {c} then"));
                 pn
             }
             None => {
@@ -10705,13 +10715,16 @@ impl Writer<'_> {
         };
         self.line(&format!("for {i}, {head} in {l} do"));
         self.indent += 1;
-        let c = match inline {
-            Some((_, body)) => self.value(body),
-            None => Val::atom(format!("{call}({item})")),
+        let line = |c: &str| match which {
+            ListFn::Map => format!("{out}[{i}] = {c}"),
+            _ => format!("if {c} then"),
         };
+        match inline {
+            Some((_, body)) => self.written_there(body, line),
+            None => self.line(&line(&format!("{call}({item})"))),
+        }
         match which {
             ListFn::Find => {
-                self.line(&format!("if {} then", c.text));
                 self.indent += 1;
                 self.line(&format!("{out} = {item}"));
                 self.line("break");
@@ -10719,14 +10732,13 @@ impl Writer<'_> {
                 self.line("end");
             }
             ListFn::Filter => {
-                self.line(&format!("if {} then", c.text));
                 self.indent += 1;
                 self.line(&format!("{n} += 1"));
                 self.line(&format!("{out}[{n}] = {item}"));
                 self.indent -= 1;
                 self.line("end");
             }
-            ListFn::Map => self.line(&format!("{out}[{i}] = {}", c.text)),
+            ListFn::Map => {}
         }
         self.indent -= 1;
         self.line("end");
