@@ -72,7 +72,7 @@ fn pace(man: Trooper, run: bool) -> number {
 
     if man.carries != 0 {
         numbers.caring.carry
-    } else if man.word == "wounded" {
+    } else if man.state == .Wounded {
         numbers.caring.limp
     } else if run {
         walking.run_speed * 0.8
@@ -191,7 +191,7 @@ fn shoots(fast: Fast) {
         -- Up over the wall two thirds of the time, a burst or two in three seconds.
         let rate = if far < 14 { 2.4 } else if far < 60 { 1.1 } else { 0.42 }
         let settled = math.clamp((clock - man.foe_since) / fighting.settles_in, 0, 1)
-        let off_by = math.rad(math.lerp(fighting.first_off, fighting.later_off, settled) + if man.word == "wounded" { 0.3 } else { 0 })
+        let off_by = math.rad(math.lerp(fighting.first_off, fighting.later_off, settled) + if man.state == .Wounded { 0.3 } else { 0 })
         let spread = far * math.max(off_by, if moving(other) { math.rad(fighting.running_off) } else { 0.003 })
         let (area, head) = shows(other, man.at, clock)
 
