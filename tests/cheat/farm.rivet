@@ -1,14 +1,14 @@
 use arena.{arena, screen}
 use bots.{bots}
-use field.{field}
+use field.{field, my_field}
 use harm.{hits}
 use known.{heard_as, knows_of}
 use numbers.{METRE, numbers}
 use others.{stance_of}
 use rivet.act.{RATE}
 use rivet.rifle.{barrel}
+use rivet.shapes.{shapes}
 use rivet.spring.{Spring, settled}
-use shapes.{shapes}
 use soldier.{Side, Soldier, fallen, start}
 use view.{gun, played}
 
@@ -68,7 +68,7 @@ client fn play(who: Who, id: int) {
         hands.legs.there = true
         hands.legs.aim = true
         steps += 1
-        let body = shapes(stance_of(target))
+        let body = shapes(stance_of(target), my_field)
 
         if steps == 1 {
             look.at = Vector3(me.near.body.yaw, me.near.body.pitch, 0)
