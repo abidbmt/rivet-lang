@@ -63,6 +63,26 @@ client fn dress(side: Side) -> Worn? {
     made
 }
 
+-- One of each side, in all four sizes, for the pictures to be loaded.
+pub client fn both_dressed() -> [Model] {
+    let store = ReplicatedStorage as? Bodies ?? return []
+    let _ = await store.Soldier
+    let _ = await store.Uniforms
+    let bodies: [Model] = []
+
+    for side in Side.cases {
+        let made = dress(side) ?? continue
+
+        for size in made.sizes {
+            size.Transparency = 0
+        }
+
+        bodies.push(made.model)
+    }
+
+    bodies
+}
+
 -- One soldier as worked out for this frame, at so many pixels a metre.
 pub client fn show(id: int, side: Side, figure: Drawn, pixels: number) {
     if worn[id] == nil {
