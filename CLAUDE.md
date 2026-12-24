@@ -7,7 +7,7 @@ Rivet is a language made for Roblox games that compiles to Luau. It is private, 
 1. **The goal is games the owner would call excellent.** All work moves toward it, in plan.md's order. One game is worked on until it is excellent, and only the owner calls a game done.
 2. **Claude makes the choices and tells the owner what changes.** Judge each one on the sheet (plan.md, "The sheet"), as a whole, on the same game code. What changes how the owner's game code looks, or how a game feels, they see early: code before and after, or something to play, with the reason in one line. Their feedback can change it at any time. No branches per option, pick notes, reviews or look-backs.
 3. **A choice is written down only when there were really two ways and later work must follow the one taken:** a file of its own in [decisions/](decisions/README.md), with the code before and after and the reason in at most three lines. When it is replaced, the old text goes. Try both ways only when truly unsure, on the same code, in an afternoon.
-4. **[language.md](language.md) holds every form of Rivet as short code.** Any change to how Rivet code looks changes it in the same pull request, keeps the old form as an error whose fix writes the new one (`Diagnostic::old_form`), and rewrites the games and tests with `rivet fix`. Nothing changes Rivet's look without showing up there.
+4. **[language.md](language.md) holds every form of Rivet as short code.** Any change to how Rivet code looks changes it in the same pull request, adds its entry to [docs/changed.md](docs/changed.md) with the code before and after, keeps the old form as an error whose fix writes the new one (`Diagnostic::old_form`), and rewrites the games and tests with `rivet fix`. Nothing changes Rivet's look without showing up there.
 5. **Every game is checked on real Roblox** through Open Cloud, besides the tests off Roblox. Speed is measured once per game (the 50,000-enemy step against careful hand-written Luau, and for a large game played by many, a full server's step and the bytes each player gets), not per choice.
 6. **Work never waits for the owner,** except for a step that can't be undone. Threads run side by side whenever their files don't overlap, and only one at a time changes the language or the compiler's core. Each ends with a pull request that the thread merges itself with `python3 tools/land.py <number>`, once its checks pass. The checks run on main right after; when they fail, the thread fixes forward at once.
 7. **Every thread whose work lands updates the state file**, `/mnt/project-files/rivet/state.md`: Rivet's forms, recent decisions with dates, and what is running. Read it again just before writing, since other threads write it too. When plan.md changes, copy it to `/mnt/project-files/rivet/plan.md`.
@@ -35,7 +35,7 @@ Each folder's own `CLAUDE.md` or `README.md` says what is in it and how to work 
 | [tests/](tests/CLAUDE.md), [ports/](ports/README.md) | The case tests, the checks on real Roblox, and real Luau written again in Rivet. |
 | [examples/](examples/CLAUDE.md) | The games, and programs that build into places. |
 | [editors/](editors/CLAUDE.md), `starters/` | VS Code's and Neovim's extensions, and what `rivet new` starts a game from. |
-| [site/](site/README.md) | The owner's pages. A new game adds its `site/games/` page; a change to language.md is mirrored. |
+| [site/](site/README.md) | The owner's pages. A new large game adds its `site/games/` page, and a small one shows by itself; a change to language.md is mirrored. |
 | [bench/](bench/CLAUDE.md), [tools/](tools/CLAUDE.md) | The speed checks, and the scripts. |
 | [platform/](platform/README.md) | What Luau, Roblox and the community's tools are today, the daily watch's log, and its steps ([watch.md](platform/watch.md)). |
 
@@ -70,6 +70,8 @@ python3 ../tools/land.py 217          # merge pull request 217 once its checks p
 Work on your thread's branch, with the tests your change touches passing. Push, open a pull request, subscribe to it, and merge it yourself: `python3 tools/land.py <number>` waits for its checks, under three minutes, and merges. A pull request that changes how Rivet looks says so first, with the code before and after. After it lands, update the state file.
 
 **Main is checked after each merge.** `land.py` waits for main's own checks on your merge. When they fail, fix forward at once with a pull request merged the same way: main is red for every thread until then.
+
+**The owner's page is published by the thread whose merge changed it.** After a merge that touches docs/, language.md, site/ or a small game, run `python3 site/page.py`. When it says the page is behind, build and publish it as [site/README.md](site/README.md) says, once main's checks pass.
 
 **A conflict with main is yours to settle:** `git fetch origin main && git merge origin/main`. Never merge an expected file by hand (`.out`, `.err`, `.warn`, `.tests`, a case's `.luau`): take either side, run `RIVET_ACCEPT=1 cargo test`, and read the diff. A branch behind main without a conflict needs nothing: its checks run merged with main.
 

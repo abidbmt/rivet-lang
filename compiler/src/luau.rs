@@ -24,6 +24,7 @@ use crate::types::{NEVER, Ty, TypeId};
 mod entities;
 pub mod exports;
 pub mod limits;
+mod top;
 mod wire;
 
 pub use crate::typed::Side;
@@ -151,7 +152,7 @@ fn belongs(p: &Program, s: &TStmt, side: Side, tests: Option<&Reach>) -> bool {
         {
             return r.roblox.iter().any(|(g, _)| g == f);
         }
-        return belongs(p, s, side, None);
+        return belongs_here(p, s, side);
     }
     if let Some(r) = tests {
         return match s {
@@ -160,6 +161,19 @@ fn belongs(p: &Program, s: &TStmt, side: Side, tests: Option<&Reach>) -> bool {
             _ => false,
         };
     }
+    if let TStmt::Fn { f, .. } = s
+        && side == Side::Server
+        && p.server_skips.get(*f as usize).copied().unwrap_or(false)
+    {
+        return false;
+    }
+    belongs_here(p, s, side)
+}
+
+/// Whether a top-level statement belongs on this side, whatever reaches it:
+/// in a build with tests on Roblox, where a test may call what the game
+/// doesn't.
+fn belongs_here(p: &Program, s: &TStmt, side: Side) -> bool {
     match s {
         TStmt::Client { .. } => side == Side::Client,
         TStmt::Fn { f, .. } if p.fns[*f as usize].test.is_some() => false,
@@ -178,11 +192,6 @@ fn belongs(p: &Program, s: &TStmt, side: Side, tests: Option<&Reach>) -> bool {
         _ => side != Side::Client,
     }
 }
-
-/// Luau keeps at most 200 locals live in a function, the top of a module
-/// included. Past this many, the top-level names used least go into one
-/// table, `rivet_top`, so a big game still compiles (pain 9).
-const TOP_LOCALS: usize = 180;
 
 /// The module of one side: the server's, or each player's client's.
 pub fn write_side(
@@ -244,31 +253,54 @@ fn write_module(
     side: Side,
     tests: Option<&Reach>,
 ) -> Luau {
-    let mut spill = Spill::default();
-    let mut out = write_with(program, storage, file, header, side, &spill, tests);
-    let count = top_locals(&out.text);
-    if count > TOP_LOCALS {
-        spill = Spill::choose(program, storage, side, count - TOP_LOCALS + 1, tests);
-        out = write_with(program, storage, file, header, side, &spill, tests);
-    }
-    // Luau's own count, on what was written: a function past `ROOM` moves
-    // the locals it reads least into a table of its own, until none is or
-    // nothing more can move.
+    // Luau's own count, on what was written. The module's own names past it
+    // go into tables (`top`), and a function past it moves the locals it
+    // reads least into a table of its own, until none is or nothing more can
+    // move.
     let mut reads = vec![0usize; program.locals.len()];
     for e in &program.exprs {
         if let TExprKind::Local(l) = e.kind {
             reads[l as usize] += 1;
         }
     }
-    for _ in 0..ROUNDS {
-        let report = limits::check(&out.text, ROOM);
-        if report.past.is_empty() || !spill.grow(program, storage, &out, &report, &reads) {
-            break;
+    // Whether it takes `rivet_top` shows once it is written; a guess saves
+    // writing a big game twice.
+    let names = program
+        .body
+        .stmts
+        .iter()
+        .filter(|s| matches!(s, TStmt::Let { .. } | TStmt::Fn { .. }))
+        .filter(|s| belongs(program, s, side, tests))
+        .count();
+    let mut spill = Spill {
+        top: names as u32 > ROOM.locals,
+        ..Spill::default()
+    };
+    let mut sure = false;
+    let mut round = 0;
+    loop {
+        let mut out = write_with(program, storage, file, header, side, &spill, tests);
+        let mut read = limits::Read::new(&out.text);
+        let moves = top::choose(&mut read, ROOM);
+        if moves != spill.top && (moves || !sure) {
+            // Written again, with the line that makes the tables or without.
+            spill.top = moves;
+            sure |= moves;
+            continue;
         }
-        out = write_with(program, storage, file, header, side, &spill, tests);
+        let report = read.report(ROOM);
+        if !report.past.is_empty() {
+            if round < ROUNDS && spill.grow(program, storage, &out, &report, &reads) {
+                round += 1;
+                continue;
+            }
+            out.past = past_limits(&out, &read.report(limits::LUAU), file);
+        }
+        if spill.top {
+            out.text = top::write(&out.text, &read);
+        }
+        return out;
     }
-    out.past = past_limits(&out, file);
-    out
 }
 
 /// How many times a module is written again, each time with more locals in
@@ -306,8 +338,11 @@ fn chain_family(op: BinOp) -> Option<u8> {
 
 /// Each place the module still passes Luau's own limits, as an error at its
 /// Rivet line.
-fn past_limits(out: &Luau, file: &SourceFile) -> Vec<crate::diag::Diagnostic> {
-    let report = limits::check(&out.text, limits::LUAU);
+fn past_limits(
+    out: &Luau,
+    report: &limits::Report,
+    file: &SourceFile,
+) -> Vec<crate::diag::Diagnostic> {
     // Where a line passes two limits, the one it names is the one the code
     // there can fix: a function's parameters take registers too.
     let mut passes: Vec<&limits::Past> = report.past.iter().collect();
@@ -364,34 +399,14 @@ fn line_span(file: &SourceFile, line: u32) -> crate::source::Span {
     crate::source::Span::new(first, end.max(first + 1))
 }
 
-/// The number of locals a module declares at its top level.
-fn top_locals(text: &str) -> usize {
-    text.lines()
-        .filter_map(|l| {
-            l.strip_prefix("@native ")
-                .unwrap_or(l)
-                .strip_prefix("local ")
-        })
-        .map(|rest| match rest.strip_prefix("function ") {
-            Some(_) => 1,
-            None => rest.split('=').next().unwrap_or("").split(',').count(),
-        })
-        .sum()
-}
-
-/// Where a local moved into a table lives: the block whose table it is, by
-/// its place in `Luau::regions`, and the function of `limits::Report`.
-type Home = (usize, usize);
-
 /// A chain's first term, then each step's operation, operator and term.
 type Chain = (TExprId, Vec<(TExprId, BinOp, TExprId)>);
 
-/// The top-level names kept in `rivet_top` rather than in locals, and the
-/// locals of blocks moved into tables of their own.
+/// The locals of functions moved into tables of their own, and whether the
+/// module makes `rivet_top` for its own names.
 #[derive(Default)]
 struct Spill {
-    locals: HashSet<LocalId>,
-    fns: HashSet<FnId>,
+    top: bool,
     /// Locals moved into the table of a block written as a function's or a
     /// scope's, by the order the writer reaches it (`Luau::regions`).
     inner: HashMap<LocalId, usize>,
@@ -400,53 +415,6 @@ struct Spill {
 }
 
 impl Spill {
-    /// `n` of this side's top-level `let`s, `var`s and functions, those read
-    /// least first, so the names hot code uses stay locals.
-    fn choose(
-        p: &Program,
-        storage: &Storage,
-        side: Side,
-        n: usize,
-        tests: Option<&Reach>,
-    ) -> Spill {
-        let mut uses_local = vec![0usize; p.locals.len()];
-        let mut uses_fn = vec![0usize; p.fns.len()];
-        for e in &p.exprs {
-            match e.kind {
-                TExprKind::Local(l) => uses_local[l as usize] += 1,
-                TExprKind::Fn(f) | TExprKind::FireAll(f, _) => uses_fn[f as usize] += 1,
-                _ => {}
-            }
-        }
-        // (uses, order, which): a later name goes first among equals.
-        let mut all: Vec<(usize, usize, Result<LocalId, FnId>)> = Vec::new();
-        for (i, st) in p.body.stmts.iter().enumerate() {
-            if !belongs(p, st, side, tests) {
-                continue;
-            }
-            match st {
-                // A list kept one list per field names its columns after itself.
-                TStmt::Let { local, .. } if !storage.columns.contains_key(local) => {
-                    all.push((uses_local[*local as usize], usize::MAX - i, Ok(*local)))
-                }
-                TStmt::Fn { f, .. }
-                    if p.fns[*f as usize].remote == Remote::No && !p.fns[*f as usize].event =>
-                {
-                    all.push((uses_fn[*f as usize], usize::MAX - i, Err(*f)))
-                }
-                _ => {}
-            }
-        }
-        all.sort();
-        let mut spill = Spill::default();
-        for (_, _, which) in all.into_iter().take(n) {
-            match which {
-                Ok(l) => spill.locals.insert(l),
-                Err(f) => spill.fns.insert(f),
-            };
-        }
-        spill
-    }
     /// More locals into tables, where `report` finds the Luau past `ROOM`:
     /// of each function past it, the `let`s holding a register there that are
     /// read least, as many as it is past by, and ten more. Gives whether any
@@ -460,15 +428,6 @@ impl Spill {
         report: &limits::Report,
         reads: &[usize],
     ) -> bool {
-        let top: HashSet<LocalId> = p
-            .body
-            .stmts
-            .iter()
-            .filter_map(|s| match s {
-                TStmt::Let { local, .. } => Some(*local),
-                _ => None,
-            })
-            .collect();
         let mut moved = false;
         for past in &report.past {
             let limit = match past.limit {
@@ -479,10 +438,11 @@ impl Spill {
             };
             let need = past.count.saturating_sub(limit) as usize;
             // (reads, later first, the local, its block and function)
-            let mut can: Vec<(usize, u32, LocalId, Option<Home>)> = Vec::new();
+            let mut can: Vec<(usize, u32, LocalId, usize, usize)> = Vec::new();
             for &i in &past.holding {
                 let local = &report.locals[i];
-                if local.fixed || (local.captured && local.in_loop) {
+                // The module's own have had their turn (`top`).
+                if local.function == 0 || local.fixed || (local.captured && local.in_loop) {
                     continue;
                 }
                 let Some(&(_, _, l, _)) = out.lets.iter().find(|(first, last, _, name)| {
@@ -490,8 +450,7 @@ impl Spill {
                 }) else {
                     continue;
                 };
-                if self.locals.contains(&l)
-                    || self.inner.contains_key(&l)
+                if self.inner.contains_key(&l)
                     || storage.columns.contains_key(&l)
                     || !matches!(p.locals[l as usize].made, Made::No | Made::Read)
                     || p.shows
@@ -500,32 +459,25 @@ impl Spill {
                 {
                     continue;
                 }
-                let region = if local.function == 0 {
-                    if !top.contains(&l) {
-                        continue;
-                    }
-                    None
-                } else {
-                    let f = &report.functions[local.function];
-                    // The outermost block written inside the function that
-                    // holds the line: its table is in reach of all of it.
-                    let found = out
-                        .regions
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, (first, last))| {
-                            f.line < *first
-                                && *last <= f.end
-                                && *first <= local.line
-                                && local.line <= *last
-                        })
-                        .min_by_key(|(_, (first, _))| *first);
-                    match found {
-                        Some((k, _)) => Some((k, local.function)),
-                        None => continue,
-                    }
+                let f = &report.functions[local.function];
+                // The outermost block written inside the function that holds
+                // the line: its table is in reach of all of it.
+                let found = out
+                    .regions
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, (first, last))| {
+                        f.line < *first
+                            && *last <= f.end
+                            && *first <= local.line
+                            && local.line <= *last
+                    })
+                    .min_by_key(|(_, (first, _))| *first);
+                let Some((k, _)) = found else {
+                    continue;
                 };
-                can.push((reads[l as usize], u32::MAX - local.line, l, region));
+                let later = u32::MAX - local.line;
+                can.push((reads[l as usize], later, l, k, local.function));
             }
             if can.is_empty() || can.len() < need {
                 // Moving them all would not be enough: the limit is passed by
@@ -533,20 +485,13 @@ impl Spill {
                 continue;
             }
             can.sort();
-            for (_, _, l, region) in can.into_iter().take(need + 10) {
-                match region {
-                    None => {
-                        self.locals.insert(l);
-                    }
-                    Some((k, f)) => {
-                        let name = report.functions[f].name.clone();
-                        self.tables.entry(k).or_insert_with(|| match name {
-                            Some(n) if is_luau_name(&n) => format!("rivet_{n}"),
-                            _ => "rivet_locals".to_string(),
-                        });
-                        self.inner.insert(l, k);
-                    }
-                }
+            for (_, _, l, k, f) in can.into_iter().take(need + 10) {
+                let name = report.functions[f].name.clone();
+                self.tables.entry(k).or_insert_with(|| match name {
+                    Some(n) if is_luau_name(&n) => format!("rivet_{n}"),
+                    _ => "rivet_locals".to_string(),
+                });
+                self.inner.insert(l, k);
                 moved = true;
             }
         }
@@ -666,29 +611,6 @@ fn write_with(
         "rivet_life",
         "rivet_life_end",
         "rivet_now",
-        "rivet_entered",
-        "rivet_inside",
-        "rivet_in_players",
-        "rivet_in_list",
-        "rivet_in_heard",
-        "rivet_in_waits",
-        "rivet_in_run",
-        "rivet_in_come",
-        "rivet_in_join",
-        "rivet_playing",
-        "rivet_game_entered",
-        "rivet_live",
-        "rivet_zones",
-        "rivet_zone_players",
-        "rivet_zone_beat",
-        "rivet_zone_step",
-        "rivet_zone_drop",
-        "rivet_zone_time",
-        "rivet_zone_last",
-        "rivet_zone_spare",
-        "rivet_body",
-        "rivet_overlaps",
-        "rivet_sweeps",
         "rivet_clock",
         "rivet_lives",
         "rivet_tie",
@@ -779,12 +701,18 @@ fn write_with(
         reserved.insert(n.to_string());
     }
     // Two files may each have a function of the same name: the later is
-    // renamed, since the Luau is one module.
+    // renamed, since the Luau is one module. The game's are named before
+    // the framework's, so a game's `step` stays `step`.
+    let framework = |span: crate::source::Span| {
+        crate::framework::owns(&file.parts[file.part_at(span.start)].name)
+    };
     let mut fn_taken = reserved.clone();
-    let fn_names: Vec<String> = program
-        .fns
-        .iter()
-        .map(|f| {
+    let mut fn_order: Vec<usize> = (0..program.fns.len()).collect();
+    fn_order.sort_by_key(|&i| framework(program.fns[i].span));
+    let mut fn_named: Vec<(usize, String)> = fn_order
+        .into_iter()
+        .map(|i| (i, &program.fns[i]))
+        .map(|(i, f)| {
             // A method, `Signal.fire`, is the local function `Signal_fire`;
             // an operator's, `Money.+`, is `Money_add`, by Luau's metamethods.
             let name = match f.name.rsplit_once('.') {
@@ -805,32 +733,16 @@ fn write_with(
             };
             let n = free_name(&name, &fn_taken, &HashSet::new());
             fn_taken.insert(n.clone());
-            n
+            (i, n)
         })
         .collect();
+    fn_named.sort();
+    let fn_names: Vec<String> = fn_named.into_iter().map(|(_, n)| n).collect();
     // A local never takes a function's name: the functions are named at the
     // top, and a local of the same name would hide one.
     let mut for_locals = reserved.clone();
     for_locals.extend(fn_names.iter().cloned());
-    let mut names = local_names(program, &for_locals);
-    let mut fn_names = fn_names;
-    if !spill.locals.is_empty() || !spill.fns.is_empty() {
-        reserved.insert("rivet_top".to_string());
-        for (i, l) in program.locals.iter().enumerate() {
-            if let Made::Copy(src) = l.made
-                && spill.locals.contains(&src)
-            {
-                // A loop's copy of a name now in the table keeps the plain name.
-                names[i] = names[src as usize].clone();
-            }
-        }
-        for &l in &spill.locals {
-            names[l as usize] = format!("rivet_top.{}", names[l as usize]);
-        }
-        for &f in &spill.fns {
-            fn_names[f as usize] = format!("rivet_top.{}", fn_names[f as usize]);
-        }
-    }
+    let mut names = local_names(program, &for_locals, &|l: &Local| framework(l.span));
     // Each block's table takes a name no other takes, and each of its
     // locals a field of its own: two locals of one name may both be there.
     let mut tables = HashMap::new();
@@ -920,12 +832,7 @@ fn write_with(
         row_each: None,
         row: None,
         patch_rows: false,
-        spilled: spill
-            .locals
-            .iter()
-            .chain(spill.inner.keys())
-            .copied()
-            .collect(),
+        spilled: spill.inner.keys().copied().collect(),
         regions: Vec::new(),
         lets: Vec::new(),
         tables,
@@ -983,9 +890,9 @@ fn write_with(
         "--!optimize 2"
     });
     w.line(header);
-    if !spill.locals.is_empty() || !spill.fns.is_empty() {
-        // Luau keeps 200 locals at most: the names used least live here.
-        w.line("local rivet_top = {}");
+    if spill.top {
+        // Luau keeps 200 locals at most: the names read least live here.
+        w.line(&format!("local {} = {{}}", top::TABLE));
     }
     let mut used = Vec::new();
     for s in &body.stmts {
@@ -1370,30 +1277,6 @@ fn write_with(
     if w.clock_follows {
         w.line("local rivet_clock: number? = nil");
     }
-    let zones = used.iter().any(|&e| {
-        matches!(&program.expr(e).kind,
-            TExprKind::Static(path, _) if path == "rivet_entered" || path == "rivet_inside")
-    });
-    let game_entered = used.iter().any(|&e| {
-        matches!(&program.expr(e).kind,
-            TExprKind::Static(path, _) if path == "rivet_game_entered")
-    });
-    // `Players.spawned` and `player.life`: each life of a character.
-    let spawned = used.iter().any(|&e| {
-        matches!(&program.expr(e).kind,
-            TExprKind::Static(path, _) if path == "rivet_live.spawned")
-    });
-    let lives = spawned
-        || used.iter().any(|&e| {
-            matches!(&program.expr(e).kind,
-                TExprKind::Static(path, _) if path == "rivet_live.of")
-        });
-    let playing = game_entered
-        || lives
-        || used.iter().any(|&e| {
-            matches!(&program.expr(e).kind,
-                TExprKind::Static(path, _) if path == "rivet_playing")
-        });
     // A state machine's checks, and the lifetimes of its places' cases.
     let mut checked_enums: BTreeSet<EnumId> = BTreeSet::new();
     let mut states = false;
@@ -1421,10 +1304,7 @@ fn write_with(
             w.lines(&goes_table(program, eid));
         }
     }
-    if zones
-        || game_entered
-        || lives
-        || states
+    if states
         || used
             .iter()
             .any(|&e| program.expr(e).ty == crate::types::LIFETIME)
@@ -1433,20 +1313,6 @@ fn write_with(
     }
     if states {
         w.lines(crate::runtime::STATE_LIFE);
-    }
-    if zones {
-        w.lines(crate::runtime::ZONES);
-    }
-    if playing {
-        // A test runs where there is no physics, on the stand-in server or
-        // in a Luau execution task, so no Humanoid dies but by its health,
-        // and hearing `Died` would set the test aside.
-        let died = tests.is_none();
-        w.lines(&crate::runtime::playing(
-            game_entered,
-            lives.then_some(died),
-            spawned,
-        ));
     }
     let mine_sent = side == Side::Server
         && !testing
@@ -1857,11 +1723,7 @@ fn write_with(
         .stmts
         .iter()
         .filter_map(|s| match s {
-            TStmt::Fn { f, .. }
-                if w.early.contains(f)
-                    && !spill.fns.contains(f)
-                    && !program.fns[*f as usize].event =>
-            {
+            TStmt::Fn { f, .. } if w.early.contains(f) && !program.fns[*f as usize].event => {
                 Some(w.fn_names[*f as usize].clone())
             }
             _ => None,
@@ -3339,7 +3201,11 @@ fn free_name(name: &str, reserved: &HashSet<String>, rivet: &HashSet<&str>) -> S
     n
 }
 
-fn local_names(p: &Program, reserved: &HashSet<String>) -> Vec<String> {
+fn local_names(
+    p: &Program,
+    reserved: &HashSet<String>,
+    framework: &dyn Fn(&Local) -> bool,
+) -> Vec<String> {
     let rivet: HashSet<&str> = p
         .locals
         .iter()
@@ -3358,23 +3224,23 @@ fn local_names(p: &Program, reserved: &HashSet<String>) -> Vec<String> {
             _ => None,
         })
         .collect();
+    // The game's top-level names are named before the framework's.
     let mut top_taken = reserved.clone();
-    let mut names: Vec<String> = p
-        .locals
-        .iter()
-        .enumerate()
-        .map(|(i, l)| {
-            if l.name == "_" || l.made != Made::No {
-                "_".to_string()
-            } else if top.contains(&(i as LocalId)) {
-                let n = free_name(&l.name, &top_taken, &rivet);
-                top_taken.insert(n.clone());
-                n
-            } else {
-                free_name(&l.name, reserved, &rivet)
-            }
-        })
-        .collect();
+    let mut names: Vec<String> = vec![String::new(); p.locals.len()];
+    let mut order: Vec<usize> = (0..p.locals.len()).collect();
+    order.sort_by_key(|&i| top.contains(&(i as LocalId)) && framework(&p.locals[i]));
+    for i in order {
+        let l = &p.locals[i];
+        names[i] = if l.name == "_" || l.made != Made::No {
+            "_".to_string()
+        } else if top.contains(&(i as LocalId)) {
+            let n = free_name(&l.name, &top_taken, &rivet);
+            top_taken.insert(n.clone());
+            n
+        } else {
+            free_name(&l.name, reserved, &rivet)
+        };
+    }
     // A name the optimizer made to hold a value read once is unlike every
     // other, so it hides none. One that holds a top-level name's value takes
     // that name, and hides it where it reads the same.
@@ -3667,7 +3533,7 @@ struct Writer<'a> {
     /// Some kept rows on this side set a field's properties again by
     /// themselves (`rivet_field`), told the item and field that changed.
     patch_rows: bool,
-    /// Locals kept in a table, `rivet_top` or a function's own, which are
+    /// Locals kept in a table of their function's, which are
     /// set, not declared.
     spilled: HashSet<LocalId>,
     /// What `Luau::regions` and `Luau::lets` hold, as they are written.
@@ -5196,31 +5062,8 @@ impl Writer<'_> {
     fn may_change(&self, e: TExprId) -> bool {
         let mut found = false;
         self.p.each_expr(e, &mut |x| {
-            found |= matches!(
-                self.p.expr(x).kind,
-                TExprKind::Call(..)
-                    | TExprKind::Method(..)
-                    | TExprKind::Static(..)
-                    | TExprKind::Builtin(..)
-                    | TExprKind::NewInstance(..)
-                    | TExprKind::Push(..)
-                    | TExprKind::Clear(_)
-                    | TExprKind::PlayerReset(_)
-                    | TExprKind::PlayerLifeReset(..)
-                    | TExprKind::Retain(..)
-                    | TExprKind::Sort(..)
-                    | TExprKind::ListFn(..)
-                    | TExprKind::Pop(_)
-                    | TExprKind::ListRemove(..)
-                    | TExprKind::Remove(..)
-                    | TExprKind::SetAdd(..)
-                    | TExprKind::FireAll(..)
-                    | TExprKind::SetAttr(..)
-                    | TExprKind::TagAdd(..)
-                    | TExprKind::TagRemove(..)
-                    | TExprKind::EntityAdd(..)
-                    | TExprKind::EntityRemove(..)
-            ) || self.p.inner_blocks(x).iter().any(|b| !b.stmts.is_empty());
+            found |= crate::effects::does(self.p, x).changes
+                || self.p.inner_blocks(x).iter().any(|b| !b.stmts.is_empty());
         });
         found
     }
@@ -7014,17 +6857,22 @@ impl Writer<'_> {
                 let typed = var.map_or("_".to_string(), |v| self.typed_name(v));
                 let k = key.map_or("_".to_string(), |k| self.typed_name(k));
                 // A map is gone over as it was when the loop began: a copy,
-                // when the loop may set or remove one of its keys.
+                // when the loop may set or remove one of its keys, besides
+                // taking out the key it is on.
                 let lty = self.p.expr(*list).ty;
                 let over = if matches!(self.p.types.get(lty), Ty::Map(..) | Ty::Set(_)) && {
                     if self.analysis.is_none() {
                         self.analysis = Some(crate::effects::Analysis::new(self.p));
                     }
-                    self.analysis
-                        .as_ref()
-                        .unwrap()
-                        .block(self.p, body)
-                        .sets_map(lty)
+                    let changes = self.analysis.as_ref().unwrap().block(self.p, body);
+                    match (key, self.p.types.get(lty)) {
+                        (Some(k), Ty::Map(..)) => changes.sets_map_besides(lty, *k),
+                        (None, Ty::Set(_)) => match var {
+                            Some(v) => changes.sets_map_besides(lty, *v),
+                            None => changes.sets_map(lty),
+                        },
+                        _ => changes.sets_map(lty),
+                    }
                 } {
                     format!("table.clone({})", l.text)
                 } else {

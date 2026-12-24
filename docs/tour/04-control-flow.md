@@ -14,6 +14,18 @@ if coins > 30 {
 }
 ```
 
+```luau,beside
+local coins = 25
+
+if coins > 30 then
+	print("rich")
+elseif coins > 0 then
+	print("some")
+else
+	print("none")
+end
+```
+
 The braces are always there, and the test is always a `bool`.
 
 `if` gives a value, so it does what Luau's `x and y or z` does, without the bug when `y` is `false` or `nil`:
@@ -23,7 +35,24 @@ let coin_name = if coins > 30 { "RareCoin" } else { "Coin" }
 print(coin_name)
 ```
 
+```luau,beside
+local coinName = if coins > 30 then "RareCoin" else "Coin"
+print(coinName)
+```
+
 Both branches must give the same type, and an `if` that gives a value needs its `else`.
+
+```rivet,fails
+let coins = 25
+let size = if coins > 30 { "big" }
+print(size)
+```
+
+```text
+main.rivet:2:12: error[flow]: an `if` that gives a value needs an `else`
+  2 | let size = if coins > 30 { "big" }
+    |            ^^^^^^^^^^^^^^^^^^^^^^^
+```
 
 ## Loops
 
@@ -39,12 +68,28 @@ for i in 1..5 {
 }
 ```
 
+```luau,beside
+for i = 1, 5 do
+	if i % 2 == 0 then
+		continue
+	end
+
+	print(i)
+end
+```
+
 `for x in list` goes through a list; [chapter 8](08-collections.md) has lists and maps. `_` names a value you don't need:
 
 ```rivet
 for _ in 1..2 {
     print("again")
 }
+```
+
+```luau,beside
+for _ = 1, 2 do
+	print("again")
+end
 ```
 
 `while` runs while its test holds. `loop` runs until a `break`:
@@ -63,6 +108,24 @@ loop {
         break
     }
 }
+
+print(score)
+```
+
+```luau,beside
+local score = 0
+
+while score < 100 do
+	score += 30
+end
+
+while true do
+	score -= 7
+
+	if score < 0 then
+		break
+	end
+end
 
 print(score)
 ```
@@ -86,6 +149,26 @@ while let left = next_turn() {
 }
 ```
 
+```luau,beside
+local queue = 3
+
+local function nextTurn(): number?
+	if queue == 0 then
+		return nil
+	end
+
+	queue -= 1
+	return queue
+end
+
+local left = nextTurn()
+
+while left ~= nil do
+	print(`{left} to go`)
+	left = nextTurn()
+end
+```
+
 A loop can have a name, written before it. `break` and `continue` with the name leave that loop, or go on to its next turn, from a loop inside it:
 
 ```rivet
@@ -101,6 +184,26 @@ shelves: for shelf in shelves {
 }
 ```
 
+```luau,beside
+local shelves = { { 4, 2 }, { 0, 7 }, { 5 } }
+
+for _, shelf in shelves do
+	local empty = false
+
+	for _, jars in shelf do
+		if jars == 0 then
+			print("an empty place")
+			empty = true
+			break
+		end
+	end
+
+	if empty then
+		break
+	end
+end
+```
+
 In Luau, the inner loop sets a flag, breaks, and the outer loop tests the flag after it. Rivet writes that Luau for you.
 
 ## match
@@ -113,6 +216,20 @@ let size = match score {
     1 | 2 | 3 => "few"
     _ => "many"
 }
+
+print(size)
+```
+
+```luau,beside
+local size
+
+if score == 0 then
+	size = "none"
+elseif score == 1 or score == 2 or score == 3 then
+	size = "few"
+else
+	size = "many"
+end
 
 print(size)
 ```

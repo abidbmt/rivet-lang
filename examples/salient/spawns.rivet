@@ -34,7 +34,7 @@ let dice = Random.new()
 pub fn spawn_wave() {
     next_wave = Moment.now() + WAVE_SECONDS
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let soldier = Soldier.of(player) ?? continue
 
         if not soldier.ready {

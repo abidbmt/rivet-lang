@@ -219,7 +219,7 @@ fn buy_warmth(player: Player, flock: Flock) {
 }
 
 fn stands_in(player: Player, area: Part) -> bool {
-    area.players.contains(player)
+    area.players().contains(player)
 }
 
 -- At the incubator a player hatches their eggs; at the stall and the hearth, buys.

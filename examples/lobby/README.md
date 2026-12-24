@@ -13,7 +13,7 @@ python3 ../tools/roblox-run.py ../examples/lobby 20   # 20 s on real Roblox, no 
 ```
 
 The lobby's clock is lines that wait, one after the other, in a `spawn` block at the end of the
-file: a break, then `await play(Players.playing)`. Everything a match adds goes when it ends:
+file: a break, then `await play(Players.playing())`. Everything a match adds goes when it ends:
 its tiles are in the arena's folder, and its handlers and timers say `until arena`.
 
 The pains it removes (plan.md):

@@ -6,7 +6,10 @@
 //! `main.rivet` above it, or the file alone. A change checks the whole unit
 //! again with the editor's unsaved text, so an error shows in every file it
 //! touches. Messages that arrive together are read first and the unit
-//! checked once, so typing fast does not queue checks.
+//! checked once, so typing fast does not queue checks. A unit with no errors
+//! has its Luau written too, on a thread of its own once typing stops, for
+//! the few mistakes that show only there: the editor says what `rivet build`
+//! says, a moment later.
 
 use std::cell::RefCell;
 use std::collections::hash_map::DefaultHasher;
@@ -15,6 +18,7 @@ use std::hash::{Hash, Hasher};
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 use super::analysis::{self, Analysis, Kind, Meaning, TOKEN_MODIFIERS, TOKEN_TYPES};
 use super::{fixes, outline, signature};
@@ -28,28 +32,62 @@ use crate::types::Ty;
 /// Runs the server until the editor says `exit` or closes stdin.
 pub fn run() -> Result<(), String> {
     let (tx, rx) = mpsc::channel();
+    let said = tx.clone();
     std::thread::spawn(move || {
         let stdin = std::io::stdin();
         let mut input = stdin.lock();
         while let Some(m) = read_message(&mut input) {
-            if tx.send(m).is_err() {
-                break;
+            if said.send(Said::Message(m)).is_err() {
+                return;
             }
         }
+        let _ = said.send(Said::Closed);
     });
     let mut server = Server::default();
-    while let Ok(first) = rx.recv() {
-        let mut batch = vec![first];
+    loop {
+        let first = if server.unwritten.is_empty() {
+            rx.recv().map_err(|_| mpsc::RecvTimeoutError::Disconnected)
+        } else {
+            let wait = QUIET.saturating_sub(server.heard.elapsed());
+            rx.recv_timeout(wait)
+        };
+        let mut batch = match first {
+            Ok(m) => vec![m],
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                server.write(&tx);
+                continue;
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(()),
+        };
         batch.extend(rx.try_iter());
         for m in batch {
-            if let Some(code) = server.handle(m) {
-                server.flush();
-                std::process::exit(code);
+            match m {
+                Said::Message(m) => {
+                    server.heard = Instant::now();
+                    if let Some(code) = server.handle(m) {
+                        server.flush();
+                        std::process::exit(code);
+                    }
+                }
+                Said::Written(key, turn, diags) => server.written(&key, turn, diags),
+                Said::Closed => return Ok(()),
             }
         }
         server.flush();
     }
-    Ok(())
+}
+
+/// How long the editor says nothing before a unit's Luau is written.
+const QUIET: Duration = Duration::from_millis(400);
+
+/// What the server hears.
+enum Said {
+    /// A message of the editor's.
+    Message(Json),
+    /// What stopped a unit's Luau, checked at that `Unit::turn`.
+    Written(UnitKey, u64, Vec<Diagnostic>),
+    /// The editor closed stdin.
+    Closed,
 }
 
 /// One message: its headers, then `Content-Length` bytes of JSON.
@@ -105,18 +143,37 @@ struct Unit {
     uris: Vec<String>,
     /// URIs given diagnostics last time, so a fixed file is cleared.
     published: HashSet<String>,
+    /// How many times it was checked.
+    turn: u64,
 }
 
-#[derive(Default)]
 struct Server {
     /// Open files' text, by URI.
     docs: HashMap<String, String>,
     units: HashMap<UnitKey, Unit>,
     dirty: HashSet<UnitKey>,
+    /// Units with no errors whose Luau is still to be written, and when the
+    /// editor last said something.
+    unwritten: HashSet<UnitKey>,
+    heard: Instant,
     shutdown: bool,
     /// Each file's `use`s, by a hash of its text, so a check reads again
     /// only the files that changed.
     uses: RefCell<HashMap<u64, Result<Vec<Use>, Diagnostic>>>,
+}
+
+impl Default for Server {
+    fn default() -> Server {
+        Server {
+            docs: HashMap::new(),
+            units: HashMap::new(),
+            dirty: HashSet::new(),
+            unwritten: HashSet::new(),
+            heard: Instant::now(),
+            shutdown: false,
+            uses: RefCell::default(),
+        }
+    }
 }
 
 /// A unit that stopped at one file's mistake: that file's URI, its text and
@@ -376,24 +433,14 @@ impl Server {
 
     fn check(&mut self, key: &UnitKey) {
         let mut sent: HashMap<String, Vec<Json>> = HashMap::new();
+        self.unwritten.remove(key);
         match self.load(key, None) {
             Ok((file, uris)) => {
                 let packages = file.api();
                 let a = crate::roblox::with(packages.as_deref(), || analysis::analyze(file, None));
-                for d in &a.diags {
-                    let part = a.part_of(d.span.start);
-                    let base = a.file.parts[part].start;
-                    let text = a.part_text(part);
-                    let local = Span {
-                        start: d.span.start - base,
-                        end: d.span.end.max(d.span.start) - base,
-                    };
-                    sent.entry(uris[part].clone())
-                        .or_default()
-                        .push(diagnostic(text, local, d));
-                }
-                for uri in &uris {
-                    sent.entry(uri.clone()).or_default();
+                sent = diagnostics(&a, &uris);
+                if a.parsed && a.diags.iter().all(|d| d.lint.is_some()) {
+                    self.unwritten.insert(key.clone());
                 }
                 let unit = self.units.entry(key.clone()).or_default();
                 if a.parsed {
@@ -422,6 +469,44 @@ impl Server {
                 unit.uris.clear();
             }
         }
+        self.units.entry(key.clone()).or_default().turn += 1;
+        self.publish(key, sent);
+    }
+
+    /// Starts writing the Luau of each unit with no errors, as `rivet build`
+    /// would, each on a thread of its own.
+    fn write(&mut self, to: &mpsc::Sender<Said>) {
+        for key in std::mem::take(&mut self.unwritten) {
+            let Ok((file, _)) = self.load(&key, None) else {
+                continue;
+            };
+            let turn = self.units.get(&key).map_or(0, |u| u.turn);
+            let to = to.clone();
+            std::thread::spawn(move || {
+                if let Err(diags) = crate::compile_sides(&file, crate::optimize::Level::O1) {
+                    let _ = to.send(Said::Written(key, turn, diags));
+                }
+            });
+        }
+    }
+
+    /// Shows what stopped a unit's Luau, unless it changed since.
+    fn written(&mut self, key: &UnitKey, turn: u64, diags: Vec<Diagnostic>) {
+        let Some(unit) = self.units.get_mut(key) else {
+            return;
+        };
+        let Some(a) = unit.now.as_mut().filter(|_| unit.turn == turn) else {
+            return;
+        };
+        // An error takes the warnings' place, as in a build.
+        a.diags = diags;
+        let sent = diagnostics(a, &unit.uris);
+        self.publish(key, sent);
+    }
+
+    /// Sends each file of a unit its diagnostics, and none to those that had
+    /// some last time.
+    fn publish(&mut self, key: &UnitKey, mut sent: HashMap<String, Vec<Json>>) {
         let unit = self.units.entry(key.clone()).or_default();
         for uri in unit.published.iter() {
             sent.entry(uri.clone()).or_default();
@@ -1217,6 +1302,26 @@ fn capabilities() -> Json {
             obj![("name", "rivet"), ("version", env!("CARGO_PKG_VERSION"))]
         ),
     ]
+}
+
+/// The diagnostics of an analysis for each of its files, by URI.
+fn diagnostics(a: &Analysis, uris: &[String]) -> HashMap<String, Vec<Json>> {
+    let mut sent: HashMap<String, Vec<Json>> = HashMap::new();
+    for d in &a.diags {
+        let part = a.part_of(d.span.start);
+        let base = a.file.parts[part].start;
+        let local = Span {
+            start: d.span.start - base,
+            end: d.span.end.max(d.span.start) - base,
+        };
+        sent.entry(uris[part].clone())
+            .or_default()
+            .push(diagnostic(a.part_text(part), local, d));
+    }
+    for uri in uris {
+        sent.entry(uri.clone()).or_default();
+    }
+    sent
 }
 
 fn publish(uri: &str, diags: Vec<Json>) {

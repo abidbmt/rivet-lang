@@ -19,6 +19,12 @@ let speed = 2.5
 let both = coins * speed
 ```
 
+```luau,beside
+local coins = 40
+local speed = 2.5
+local both = coins * speed
+```
+
 On two ints, `+ - * // %` give an int. `/` and `^` always give a number, since `7 / 2` is `3.5`. `//` divides and rounds down.
 
 ```rivet
@@ -26,6 +32,13 @@ let halves = coins // 3
 let left = coins % 3
 let exact = coins / 3
 print("{halves} each, {left} left, or {exact}")
+```
+
+```luau,beside
+local halves = coins // 3
+local left = coins % 3
+local exact = coins / 3
+print(`{halves} each, {left} left, or {exact}`)
 ```
 
 An int stays whole. A value that might not be is a compile error, not a quiet `13.333`:
@@ -47,6 +60,12 @@ main.rivet:2:8: error[numbers]: expected int, and this is number
 ```rivet
 let price: int = math.round(coins * 1.5)
 let capped = math.min(coins, 25)
+print(price + capped)
+```
+
+```luau,beside
+local price = math.round(coins * 1.5) -- a number: nothing keeps it whole
+local capped = math.min(coins, 25)
 print(price + capped)
 ```
 
@@ -94,6 +113,14 @@ score //= 4
 print(score)
 ```
 
+```luau,beside
+local score = 10
+score += 5
+score *= 2
+score //= 4
+print(score)
+```
+
 ## Writing a type down
 
 After a name, `:` and the type. You need it when the value alone doesn't say, such as an empty list, or to make a whole number a `number`:
@@ -103,6 +130,13 @@ let ratio: number = 1
 let empty: [string] = []
 let found: Part? = nil
 print("{ratio}, {empty.len()} names, nothing found: {found == nil}")
+```
+
+```luau,beside
+local ratio: number = 1
+local empty: { string } = {}
+local found: Part? = nil
+print(`{ratio}, {#empty} names, nothing found: {found == nil}`)
 ```
 
 `Part?` is a `Part` or `nil`. [Chapter 7](07-nil.md) is all about `?`.
@@ -119,7 +153,42 @@ tally[7] = 30
 print(tally)
 ```
 
+```luau,beside
+type PlayerId = number -- the same type as any other number
+
+type Tally = { [PlayerId]: number }
+
+local tally: Tally = {}
+tally[7] = 30
+
+for id, points in tally do
+	print(`[{id}: {points}]`)
+end
+```
+
 `print` and `{}` in a string show any value as Rivet writes it: a list as `[2, 3]`, a map as `[7: 30]`, a struct with its fields named.
+
+Two such types never mix, though both are whole numbers underneath:
+
+```rivet,fails
+type Coins: int
+
+type Tickets: int
+
+let coins: Coins = 40
+var tickets: Tickets = 0
+tickets += coins
+print(tickets)
+```
+
+```text
+main.rivet:7:1: error[kinds]: `+` on Tickets and Coins: one would pass for the other
+  7 | tickets += coins
+    | ^^^^^^^^^^^^^^^^
+   help: Tickets and Coins are two kinds; say how one becomes the other: `(x * RATE) as Tickets`
+```
+
+In Luau both are numbers, so this runs, and every game of the fair pays as many tickets as the player has coins. Where one does become the other, `as` says so: `tickets += (coins // 5) as Tickets`.
 
 ## Strings to numbers
 
@@ -128,6 +197,12 @@ print(tally)
 ```rivet
 let typed = int.parse("123") ?? 0
 let given = number.parse("2.5") ?? 1.0
+print(typed + given)
+```
+
+```luau,beside
+local typed = tonumber("123") or 0
+local given = tonumber("2.5") or 1
 print(typed + given)
 ```
 

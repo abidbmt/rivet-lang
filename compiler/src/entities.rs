@@ -242,38 +242,15 @@ impl Walk<'_> {
                 let after = self.nested(body, st, loops);
                 join(st, after)
             }
-            // Runs later: none of it here.
-            TStmt::On {
-                signal,
-                until,
-                body,
-                ..
-            } => {
-                let mut st = self.expr(*signal, st);
-                if let Some(u) = until {
-                    st = self.expr(*u, st);
-                }
-                self.later(body);
-                st
-            }
-            TStmt::After {
-                delay, until, body, ..
-            } => {
-                let mut st = self.expr(*delay, st);
-                if let Some(u) = until {
-                    st = self.expr(*u, st);
-                }
-                self.later(body);
-                st
-            }
-            // Runs now, until its first wait, and later after it.
-            TStmt::Spawn { until, body, .. } => {
+            // They run later, or now until their first wait, and later after
+            // it (`effects::direct_stmt`).
+            TStmt::On { body, .. } | TStmt::After { body, .. } | TStmt::Spawn { body, .. } => {
                 let mut st = st;
-                if let Some(u) = until {
-                    st = self.expr(*u, st);
+                for e in crate::effects::stmt_roots(s) {
+                    st = self.expr(e, st);
                 }
                 self.later(body);
-                if self.a.block(self.p, body).removes(self.sid) {
+                if self.a.stmt(self.p, s).removes(self.sid) {
                     gone(st)
                 } else {
                     st

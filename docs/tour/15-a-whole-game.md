@@ -54,12 +54,12 @@ player struct Runner {
 }
 ```
 
-The round's stage is an enum, since a round is in one of three states, and only the playing one has time left. It is a `synced var`, so every client's screen can read it.
+The round's stage is an enum, since a round is in one of three states, and only the playing one has an end. It is a `synced var`, so every client's screen can read it. `ends` is a `Moment`, a point on the clock the server and every client share: it is sent once, and each screen counts down to it.
 
 ```rivet
 enum Stage {
     Waiting
-    Playing(left: int)
+    Playing(ends: Moment)
     Over(winner: string?)
 }
 
@@ -110,7 +110,7 @@ fn winner() -> Player? {
     var top: Player? = nil
     var most = 0
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let runner = Runner.of(player) ?? continue
 
         if runner.picked > most {
@@ -123,10 +123,10 @@ fn winner() -> Player? {
 }
 ```
 
-A round drops its coins, counts down, ends its `Lifetime` so every coin left goes, and keeps each player's best. `count_down` and `wait_for_players` come with Rivet, in its framework:
+A round drops its coins, says when it ends, waits until then, ends its `Lifetime` so every coin left goes, and keeps each player's best. `wait_for_players` comes with Rivet, in its framework:
 
 ```rivet
-use rivet.round.{count_down, wait_for_players}
+use rivet.round.{wait_for_players}
 
 fn play_round() {
     let round = Lifetime()
@@ -136,10 +136,11 @@ fn play_round() {
         drop_coin(round)
     }
 
-    await count_down(ROUND_SECONDS, |left| { stage = .Playing(left) })
+    stage = .Playing(ends: Moment.now() + ROUND_SECONDS)
+    await task.wait(ROUND_SECONDS)
     round.end()
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let runner = Runner.of(player) ?? continue
         let purse = Purse.of(player) ?? continue
         purse.best_round = math.max(purse.best_round, runner.picked)
@@ -163,15 +164,16 @@ spawn {
 
 ## Step 5: the screen
 
-A message for one player is a moment, not state: Rivet's framework has `tell(player, text)`, which shows a player a line for 4 seconds, and `note`, the client's line now. The screen reads `stage`, the player's own `Purse.mine` and `note`, and follows each: when one changes, the text is set again.
+A message for one player is a moment, not state: Rivet's framework has `tell(player, text)`, which shows a player a line for 4 seconds, and `note`, the client's line now. The screen reads `stage`, the player's own `Purse.mine` and `note`, and follows each: when one changes, the text is set again. `clock_to` writes the time left until a moment, as `"0:42"`.
 
 ```rivet
 use rivet.note.{tell, note}
+use rivet.time.{clock_to}
 
 client fn stage_text() -> string {
     match stage {
         Waiting => "Waiting for the next round"
-        Playing(left) => "{left} s left"
+        Playing(ends) => "{clock_to(ends)} left"
         Over(winner) => "{winner ?? "Nobody"} wins the round"
     }
 }
@@ -296,6 +298,7 @@ Open `my-game/build/place.rbxl` in Studio, sync the two Rivet folders once as `r
 The game is about 200 lines. Some ways to grow it, each with its guide:
 
 - Split it into files: `rules.rivet` for `pay` and the numbers, `round.rivet`, `screen.rivet` ([chapter 13](13-files.md)).
+- A duel for coins between two players: move them with `Purse.trade`, so both saves change or neither does ([trades](../guides/saving.md#trades-between-players)).
 - A coin pack for Robux, granted exactly once with `@product` ([saving](../guides/saving.md)).
 - A sound and an animation when a coin is picked up ([animations and sounds](../guides/assets.md)).
 - Coins placed in Studio and tagged, rather than made in code ([tags and attributes](../guides/tags.md)).

@@ -15,6 +15,87 @@ input struct Controls {
 }
 ```
 
+```luau,beside
+-- StarterPlayerScripts/Controls.client.luau: Roblox's input actions, by hand
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local sendRemote = ReplicatedStorage:WaitForChild("Controls") :: RemoteEvent
+local context = Instance.new("InputContext")
+context.Name = "Controls"
+
+local function action(name: string, kind: Enum.InputActionType): InputAction
+	local made = Instance.new("InputAction")
+	made.Name = name
+	made.Type = kind
+	made.Parent = context
+	return made
+end
+
+local swing = action("swing", Enum.InputActionType.Bool)
+
+for _, key in { Enum.KeyCode.MouseLeftButton, Enum.KeyCode.ButtonR2 } do
+	local binding = Instance.new("InputBinding")
+	binding.KeyCode = key
+	binding.Parent = swing
+end
+
+local turn = action("turn", Enum.InputActionType.Direction1D)
+
+for _, pair in { { Enum.KeyCode.Q, Enum.KeyCode.E }, { Enum.KeyCode.ButtonL1, Enum.KeyCode.ButtonR1 } } do
+	local binding = Instance.new("InputBinding")
+	binding.Down = pair[1]
+	binding.Up = pair[2]
+	binding.Parent = turn
+end
+
+local lean = action("lean", Enum.InputActionType.Direction2D)
+local keys = Instance.new("InputBinding")
+keys.Up = Enum.KeyCode.W
+keys.Left = Enum.KeyCode.A
+keys.Down = Enum.KeyCode.S
+keys.Right = Enum.KeyCode.D
+keys.Parent = lean
+
+local stick = Instance.new("InputBinding")
+stick.KeyCode = Enum.KeyCode.Thumbstick1
+stick.Parent = lean
+
+-- The touch button, shown only while the player plays by touch
+local touchGui = Instance.new("ScreenGui")
+touchGui.Name = "TouchButtons"
+touchGui.ResetOnSpawn = false
+
+local button = Instance.new("TextButton")
+button.Text = "Swing"
+button.AnchorPoint = Vector2.new(1, 1)
+button.Position = UDim2.new(1, -16, 0.6, 0)
+button.Size = UDim2.new(0.12, 0, 0.12, 0)
+button.SizeConstraint = Enum.SizeConstraint.RelativeYY
+button.Parent = touchGui
+
+local touch = Instance.new("InputBinding")
+touch.UIButton = button
+touch.Parent = swing
+
+local function forDevice()
+	touchGui.Enabled = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+end
+
+forDevice()
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(forDevice)
+touchGui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+for _, each in { swing, turn, lean } do
+	each.StateChanged:Connect(function(state) -- and at most 20 a second for a stick
+		sendRemote:FireServer(each.Name, state)
+	end)
+end
+
+context.Parent = ReplicatedStorage
+```
+
 Each field is an action, and its type says what kind:
 
 | Type | Action | `@keys` names |
@@ -60,7 +141,74 @@ on Controls.turn.StateChanged |player, value| {
 }
 ```
 
+```luau,beside
+-- On the server
+local controls = Instance.new("RemoteEvent")
+controls.Name = "Controls"
+controls.Parent = ReplicatedStorage
+
+type State = { swing: boolean, turn: number, lean: Vector2 }
+
+local states: { [Player]: State } = {}
+local calls: { [Player]: { at: number, count: number } } = {}
+
+controls.OnServerEvent:Connect(function(player, name, value)
+	-- At most 60 calls a second from each player.
+	local now = os.clock()
+	local window = calls[player]
+
+	if window == nil or now - window.at >= 1 then
+		window = { at = now, count = 0 }
+		calls[player] = window
+	end
+
+	window.count += 1
+
+	if window.count > 60 then
+		return
+	end
+
+	local state = states[player] or { swing = false, turn = 0, lean = Vector2.zero }
+	states[player] = state
+
+	if name == "swing" and type(value) == "boolean" and value ~= state.swing then
+		state.swing = value
+		print(if value then `{player.Name} swings, leaning {state.lean.X}` else `{player.Name} lets go`)
+	elseif name == "turn" and type(value) == "number" and math.abs(value) <= 1 then
+		state.turn = value
+		print(`{player.Name} turns {value}`)
+	elseif name == "lean" and typeof(value) == "Vector2" and value.Magnitude <= 1.01 then
+		state.lean = value
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	states[player] = nil
+	calls[player] = nil
+end)
+```
+
 `Controls.of(player).turn` is the action's state now. A client sends a `number` or `Vector2` at most 20 times a second, the newest last.
+
+An action holds the value its type says. A stick is a `Vector2`, so asking whether it is pressed is an error; in Luau the `InputAction`'s `Pressed` is there on a stick too, and never fires:
+
+```rivet,fails
+input struct Controls {
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    lean: Vector2
+}
+
+on Controls.lean.Pressed |player| {
+    print("{player.Name} leans")
+}
+```
+
+```text
+main.rivet:6:18: error[input]: `lean` is a `Vector2`: only a `bool` is pressed and released
+  6 | on Controls.lean.Pressed |player| {
+    |                  ^^^^^^^
+   help: `on Controls.lean.StateChanged` runs on each change
+```
 
 ### How often
 
@@ -136,6 +284,47 @@ client {
 }
 ```
 
+```luau,beside
+-- In a LocalScript: a key and a gamepad button; the touch button is made as Swing's is
+local menu = Instance.new("InputContext")
+menu.Name = "Menu"
+
+local scores = Instance.new("InputAction")
+scores.Name = "scores"
+scores.Type = Enum.InputActionType.Bool
+scores.Parent = menu
+
+for _, key in { Enum.KeyCode.Tab, Enum.KeyCode.ButtonSelect } do
+	local binding = Instance.new("InputBinding")
+	binding.KeyCode = key
+	binding.Parent = scores
+end
+
+menu.Parent = ReplicatedStorage
+
+local hints = Instance.new("ScreenGui")
+hints.Name = "Hints"
+hints.ResetOnSpawn = false
+
+local hint = Instance.new("InputActionLabel")
+hint.InputAction = swing
+hint.Parent = hints
+
+local turning = Instance.new("TextLabel")
+turning.Text = "Turning 0"
+turning.Visible = false
+turning.Parent = hints
+hints.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+scores.Pressed:Connect(function()
+	turning.Visible = not turning.Visible
+end)
+
+turn.StateChanged:Connect(function(state)
+	turning.Text = `Turning {state}`
+end)
+```
+
 On a client, `Controls.turn.GetState()` is its own player's state, and a screen that reads it follows it.
 
 ## Testing input
@@ -194,6 +383,31 @@ main.rivet:15:12: error[input]: the game never reads `Controls.of(player).swing`
 
 Test what a press does instead, as above: count the swings.
 
+A press of a key nothing hears is an error too, not a test that passes by chance:
+
+```rivet,fails
+input struct Controls {
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Swing")
+    swing: bool
+}
+
+on Controls.swing.Pressed |player| {
+    print("{player.Name} swings")
+}
+
+test("a swing on a gamepad") {
+    let ana = await join("Ana")
+    press(ana, .ButtonX)
+}
+```
+
+```text
+main.rivet:12:16: error[input]: no action the server hears is bound to `.ButtonX`
+  12 |     press(ana, .ButtonX)
+     |                ^^^^^^^^
+    help: a test presses the keys of an `input struct`'s actions; a `client input struct` is heard on each client, which a test doesn't run
+```
+
 ## Aiming
 
 A throw, a shot or a tower goes where the player aims. That is an `Aim`: a button whose press says where.
@@ -213,6 +427,68 @@ on Throwing.throw.Pressed |player, aim| {
         print("{player.Name} hits {part.Name}")
     }
 }
+```
+
+```luau,beside
+-- In a LocalScript
+local Workspace = game:GetService("Workspace")
+
+local throwRemote = ReplicatedStorage:WaitForChild("Throw") :: RemoteEvent
+
+local function throwAt(screen: Vector2)
+	local camera = Workspace.CurrentCamera :: Camera
+	local ray = camera:ViewportPointToRay(screen.X, screen.Y)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { Players.LocalPlayer.Character :: Instance }
+
+	local hit = Workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
+	local at = if hit then hit.Position else ray.Origin + ray.Direction * 1000
+	throwRemote:FireServer(at, if hit then hit.Instance else nil)
+end
+
+UserInputService.InputBegan:Connect(function(input, taken)
+	if taken then
+		return
+	end
+
+	local camera = Workspace.CurrentCamera :: Camera
+
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		throwAt(UserInputService:GetMouseLocation())
+	elseif input.KeyCode == Enum.KeyCode.ButtonR2 then
+		throwAt(camera.ViewportSize / 2)
+	end
+end)
+
+UserInputService.TouchTapInWorld:Connect(function(screen, taken)
+	if not taken then
+		throwAt(screen)
+	end
+end)
+
+-- On the server
+local throws = Instance.new("RemoteEvent")
+throws.Name = "Throw"
+throws.Parent = ReplicatedStorage
+
+local thrown: { Vector3 } = {}
+
+throws.OnServerEvent:Connect(function(player, at, part)
+	if typeof(at) ~= "Vector3" or at ~= at or at.Magnitude == math.huge then
+		return
+	end
+
+	if part ~= nil and not (typeof(part) == "Instance" and part:IsA("BasePart")) then
+		return
+	end
+
+	table.insert(thrown, at)
+
+	if part then
+		print(`{player.Name} hits {part.Name}`)
+	end
+end)
 ```
 
 `aim.at` is the point a ray from the camera meets, up to 1,000 studs away and past the player's own character, and `aim.part` is the part there, or `nil`. Where the ray goes is up to the device in hand:
@@ -291,6 +567,61 @@ var grabbed: [Vector3] = []
 on Body.grab.Pressed |player| {
     grabbed.push(Body.of(player).right.Position)
 }
+```
+
+```luau,beside
+-- In a LocalScript
+local RunService = game:GetService("RunService")
+local VRService = game:GetService("VRService")
+
+local poses = ReplicatedStorage:WaitForChild("Poses") :: UnreliableRemoteEvent
+local lastSent = 0
+
+RunService.PreRender:Connect(function()
+	if not VRService.VREnabled or os.clock() - lastSent < 1 / 20 then
+		return -- without a headset, the head and hand need a stand-in of their own
+	end
+
+	lastSent = os.clock()
+	local camera = workspace.CurrentCamera :: Camera
+	local head = camera.CFrame * VRService:GetUserCFrame(Enum.UserCFrame.Head)
+	local right = camera.CFrame * VRService:GetUserCFrame(Enum.UserCFrame.RightHand)
+	poses:FireServer(head, right)
+end)
+
+-- On the server: a client can send any pose
+local heard = Instance.new("UnreliableRemoteEvent")
+heard.Name = "Poses"
+heard.Parent = ReplicatedStorage
+
+local function within(pose: CFrame, from: Vector3, reach: number): CFrame
+	local offset = pose.Position - from
+
+	if offset.Magnitude <= reach then
+		return pose
+	end
+
+	return pose.Rotation + from + offset.Unit * reach
+end
+
+local bodies: { [Player]: { head: CFrame, right: CFrame } } = {}
+
+heard.OnServerEvent:Connect(function(player, head, right)
+	if typeof(head) ~= "CFrame" or typeof(right) ~= "CFrame" or head ~= head or right ~= right then
+		return
+	end
+
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+
+	if root and root:IsA("BasePart") then
+		local at = within(head, root.Position, 3)
+		bodies[player] = { head = at, right = within(right, at.Position, 4) }
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	bodies[player] = nil
+end)
 ```
 
 `Body.of(player).right` is where the server last heard the hand, and `on Body.right.StateChanged |player, at|` runs on each change. A client sends the hands before each press and release, so a grab finds the hand where it was when the player gripped, and between presses at most 20 times a second while one moves. The server drops a pose that isn't a finite `CFrame`, and pulls one past its reach back: the head to 3 studs of the character's root, the hand to 4 of the head.

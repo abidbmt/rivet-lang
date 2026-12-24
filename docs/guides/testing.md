@@ -22,15 +22,93 @@ test("a newcomer joins the smaller side") {
 }
 ```
 
+```luau,beside
+-- ReplicatedStorage/Rules.spec.luau, with TestEZ
+return function()
+	local Rules = require(script.Parent.Rules)
+
+	describe("pickSide", function()
+		it("puts a newcomer on the smaller side", function()
+			expect(Rules.pickSide(3, 2)).to.equal("Blue")
+			expect(Rules.pickSide(2, 2)).to.equal("Red")
+		end)
+	end)
+end
+
+-- ServerScriptService/RunTests.server.luau, run in Studio:
+-- TestEZ.TestBootstrap:run({ ReplicatedStorage })
+```
+
 ```text
 $ rivet test my-game
 ok    a newcomer joins the smaller side
 1 test: 1 passed, 0 failed
 ```
 
+A case that holds values is looked at with `match`, and any other case fails the test:
+
+```rivet
+enum Answer {
+    Started
+    TooPoor(short: int)
+}
+
+fn judge(coins: int, stake: int) -> Answer {
+    if coins < stake { .TooPoor(stake - coins) } else { .Started }
+}
+
+test("a duel needs its stake") {
+    expect(judge(10, 10) == .Started)
+
+    match judge(4, 10) {
+        TooPoor(short) => expect(short == 6)
+        _ => expect(false)
+    }
+}
+```
+
+```luau,beside
+return function()
+	local Rules = require(script.Parent.Rules)
+
+	it("needs its stake for a duel", function()
+		expect(Rules.judge(10, 10).kind).to.equal("Started")
+		local answer = Rules.judge(4, 10)
+		expect(answer.kind).to.equal("TooPoor")
+		expect(answer.short).to.equal(6)
+	end)
+end
+```
+
+In a test, write `!` where the game writes `?? return`: `Wallet.of(ana)!.coins`. A `nil` there is a failure, and a test that returns early passes without checking anything.
+
 The game never runs a test, and its Luau leaves them out. Each test runs on its own, in a fresh copy of the program: it sees the functions it calls, and each top-level `let` and `var` with the value it is declared with. The game's other top-level lines don't run.
 
 Keep the rules a game's tests check in functions with no Roblox in them, such as a price, a damage curve or who wins. Those tests run on Luau alone, the fastest way.
+
+A comparison is checked before it runs. In Luau, a side compared with `"blue"` fails the test with nothing pointing at the comparison:
+
+```rivet,fails
+enum Side {
+    Red
+    Blue
+}
+
+fn pick_side(red: int, blue: int) -> Side {
+    if blue < red { .Blue } else { .Red }
+}
+
+test("a newcomer joins the smaller side") {
+    expect(pick_side(3, 2) == "Blue")
+}
+```
+
+```text
+main.rivet:11:12: error[wrong-type]: Side and string are never equal
+  11 |     expect(pick_side(3, 2) == "Blue")
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: a case of Side is written with a dot: `.Blue`
+```
 
 ## Time that jumps
 
@@ -54,6 +132,19 @@ test("a shield lasts its time") {
     await task.wait(0.2)
     expect(not shield_up)
 }
+```
+
+```luau,beside
+-- With TestEZ, a test waits as long as the game does: over 10 seconds here
+return function()
+	it("lasts its time", function()
+		Shield.raise(10)
+		task.wait(9.9)
+		expect(Shield.up).to.equal(true)
+		task.wait(0.2)
+		expect(Shield.up).to.equal(false)
+	end)
+end
 ```
 
 A stop in any of those threads fails the test, naming the thread. A wait that nothing will ever end fails it too, and so does a day of game time.
@@ -104,7 +195,8 @@ Only in a test:
 | `build(ana, .Tower, at)` | a server remote, called as Ana's client would, through its checks and `@limit` |
 | `say.last(ana)` | the last value the client remote `say` sent Ana, or `nil` |
 | `press(ana, .ButtonR2)` | Ana presses and lets go of a key or button |
-| `press(ana, "Swing")` | Ana presses her touch button with that text |
+| `await open_chest(ana)` | a server remote that answers: its answer, as Ana's client would get it |
+| `press(ana, "Swing")` | Ana presses the touch button an `input struct` gives her, by its text. A screen's own `TextButton` can't be pressed in a test: call the remote it calls |
 | `hold(ana, .Space)`, `release(ana, .Space)` | presses without letting go, and lets go |
 | `tilt(ana, .Thumbstick1, Vector2(0, 1))` | moves a stick, or a trigger with a number |
 
@@ -138,12 +230,29 @@ test("a claim pays, is limited, and is kept after leaving") {
 }
 ```
 
+```luau,beside
+-- A test can't make a Player, so the players, the saves and the remotes are
+-- stand-ins written by hand, and the rate limit reads a clock the test fakes.
+return function()
+	it("pays, is limited, and tells the player", function()
+		local ana = Fake.player("Ana")
+		Profiles.fake(ana, { coins = 0 })
+		Claim.onEvent(ana)
+		Claim.onEvent(ana)
+		Claim.onEvent(ana)
+		expect(Profiles.dataOf(ana).coins).to.equal(20)
+		expect(Fake.lastSent(ana, "Say")).to.equal("20 coins")
+	end)
+end
+```
+
 ```text
 $ rivet test my-game
 ok    a newcomer joins the smaller side
+ok    a duel needs its stake
 ok    a shield lasts its time
 ok    a claim pays, is limited, and is kept after leaving
-3 tests: 3 passed, 0 failed
+4 tests: 4 passed, 0 failed
 ```
 
 The third claim in the same second is dropped by `@limit(per_second: 2)`, as it would be from a real client.
@@ -153,13 +262,14 @@ The third claim in the same second is dropped by `@limit(per_second: 2)`, as it 
 `rivet test --verbose` shows what each test printed, and after a test with players that lasted a second or more, the bytes the server sent each player, a second, by the model of Roblox's sends that [bench/wire](../../bench/wire/README.md) uses: 9 bytes a call, each value by its kind. The five remotes that sent most follow. A value it has no size for, such as an Instance, is counted apart:
 
 ```text
-$ rivet test examples/salient --verbose
+$ rivet test my-game --verbose
 ok    a newcomer joins the smaller side
+ok    a duel needs its stake
 ok    a shield lasts its time
 ok    a claim pays, is limited, and is kept after leaving
       Ana's side: 17 Instances, 0 calls heard, 0 sent, 0 lost
       Ana's side: 17 Instances, 0 calls heard, 0 sent, 0 lost
-3 tests: 3 passed, 0 failed
+4 tests: 4 passed, 0 failed
 ```
 
 A test of a full server joins as many players as one holds and plays the game for a while. On the stand-in its clock is the test's, so the seconds are game seconds; with `--roblox` they are a real server's.
@@ -189,7 +299,7 @@ FAIL  a player sees the map
 1 test: 0 passed, 1 failed
 ```
 
-What a client changes stays on its side, as on Roblox. A test's own lines are the server's: to check a player's side, have the client send what it has, or read what it printed.
+What a client changes stays on its side, as on Roblox. A test's own lines are the server's: to check a player's side, have the client send what it has, or read what it printed. To see what a screen shows in each of its states, write a [story](screens.md#seeing-a-screen-without-playing).
 
 A player is next to the server, unless a run says how far:
 
@@ -287,7 +397,7 @@ skip  a ball falls onto the floor
 1 test: 0 passed, 0 failed, 1 needs physics
 ```
 
-To test who stands where, use `Part.entered` and `Part.players` ([areas](areas.md)), which Rivet works out without physics, so those tests run both ways.
+To test who stands where, use `part.entered` and `part.players()` ([areas](areas.md)), which Rivet works out without physics, so those tests run both ways.
 
 ## Every save, and in CI
 

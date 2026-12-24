@@ -1,28 +1,40 @@
 # The owner's pages
 
-Plan.md's "Seeing Rivet and saying what you think", as two things the owner opens:
-
 | What | Where | Made from |
 |---|---|---|
-| The docs, the playground and a page per game: Rivet beside Luau, and its slips with what Rivet says | the artifact "Rivet playground", https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5 (slug `5fdba332-5adb-448b-98bf-c0498aac7c36`) | `page/index.html`, `playground/` (the compiler as WebAssembly), `pages.json`, the examples, `docs/` and language.md |
+| The docs, the playground and the games | the artifact "Rivet", https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5 (slug `5fdba332-5adb-448b-98bf-c0498aac7c36`) | `page/index.html`, `playground/` (the compiler as WebAssembly), `docs/`, language.md, the examples and `games/` |
 | language.md, to comment on | the doc "Rivet's forms", https://claude.ai/artifact/CXCDFCKsL4fKLHNR8fPXNq (doc `5d4bbf59-432c-4fc0-8c41-ce735c29eeda`) | `mirror.py` over language.md |
 
-The page's addresses: `#playground` (the start), `#docs`, `#docs-tour-01-first-script` (a page of the docs, its path without `.md`, `/` as `-`; a folder's README is the folder), `#docs-guides-players--the-leaderboard` (a heading on it), `#docs-forms` (language.md); plain names, which the artifact's address keeps, `#games`, `#keep` (a game), `#keep-beside`, `#keep-mistakes`.
-
-## The docs
-
-`build.sh` puts every page of `docs/` and language.md into `docs.json`, in the order the sidebar shows them: the overview and getting started, then the tour, the guides and the reference, each in the order its README links its pages, then the rest. The page reads the markdown itself. Each `rivet` sample has "Open in the playground", which opens the program the page has built up to that sample, by the rules `compiler/tests/docs.rs` builds it with (`new` starts again, `fails` and `warns` stand alone, `-- name.rivet` is that file), with the cursor on the sample. A language.md sample has it only when it compiles alone. A heading's id is GitHub's, so `players.md#the-leaderboard` lands on the same heading on both, and `cargo test --test docs` checks each one is there.
+## Is the page behind?
 
 ```sh
-node site/check.js    # after build.sh: every link between pages lands, every sample opens and compiles
+python3 site/page.py              # what changed since it was last published; it exits 1 when the page is behind
+python3 site/page.py build        # site/build/, every file of it, and which differ from what is published: a minute and a half
+node site/check.js                # every link lands, every sample and small game compiles, a search finds: under a minute
 ```
+
+Then publish it, from main:
+
+1. `get_artifact` with the slug gives the version that is live.
+2. `publish_files` with that as `base_version`: the files the build lists under "to publish", each at its path in `site/build/` (`docs/docs-tour.json`), and in `remove` those under "to remove".
+3. `python3 site/page.py published` writes down what the published page is made from, in `/mnt/project-files/rivet/page.json`, which the first two commands read.
+
+## The page
+
+One file, `page/index.html`, which `page.py` gives the list of pages and games. It reads the docs' markdown itself, a page at a time: `docs/<page>.json`, and all of them, `docs.json`, for the search. The compiler and the playground's editor load behind the page being read, so its text never waits for them.
+
+Its addresses are plain names, which the artifact's address keeps: `#docs` (the start), `#docs-tour-01-first-script` (a page of the docs, its path without `.md`, `/` as `-`; a folder's README is the folder), `#docs-guides-players--the-leaderboard` (a heading on it, named as GitHub names it), `#docs-forms` (language.md), `#playground`, `#games`, `#fray` (a large game), `#fray-beside`, `#fray-mistakes`.
+
+- **A `rivet` sample has "Try it"**, which opens the program the page has built up to that sample, by the rules `compiler/tests/docs.rs` builds it with, with the cursor on the sample. A sample that needs a package or a Luau module stays on the page, and so does a piece of language.md that isn't a program alone.
+- **A `luau,beside` block stands beside its Rivet**, and under it on a phone.
+- **The sidebar** has the pages in the order the READMEs link them (`doc_paths` in `page.py`).
 
 ## A game's page
 
-Each finished game has `games/<game>.md`. `cargo test --test site` compiles every game, cuts the lines each `beside` names out of its Rivet and the Luau Rivet writes for them (through the line map), applies each `slip` and checks it fails to compile, and makes `pages.json` of it, which `site/build.sh` keeps in `site/build/`. A line or a slip's text that the game no longer has fails the test.
+A large game has `games/<game>.md`, its key lines beside Luau and the slips Rivet catches in it; a small game opens whole in the playground instead, and what it teaches is in the tour and the guides. `cargo test --test site` compiles each, cuts the lines each `beside` names out of its Rivet and the Luau Rivet writes for them (through the line map), applies each `slip` and checks it fails to compile, and makes `pages.json` of it, which `site/page.py build` keeps in `site/build/`. A line or a slip's text that the game no longer has fails the test.
 
 ~~~md
-# Game 7: The keep
+# Large game: The keep
 
 What the game is, in a sentence or two.
 
@@ -42,14 +54,6 @@ What the same slip does in Luau.
 ~~~
 
 The line after a `beside` or `slip` heading names its lines or its change. `rivet:` starts at the one line holding the first text and ends at the line holding the second (or the first line), taken on until its brackets close. A slip's old text occurs once in the file; the new may be empty.
-
-## Publishing the page
-
-```sh
-sh site/build.sh      # site/build/: index.html, rivet.wasm, pages.json, examples.json, docs.json
-```
-
-Then publish `site/build/` (`index.html`, `rivet.wasm`, `pages.json`, `examples.json`, `docs.json`) to the artifact with `publish_files`, `slug` above and `base_version` from `get_artifact`. Do it after a game is added, a page of the docs changes, or the compiler changes what it writes.
 
 ## Mirroring language.md
 

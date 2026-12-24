@@ -4,11 +4,13 @@ The owner, 15 December 2026:
 
 > I plan to make very ambitious projects with Rivet later. [...] and probably even more games. I want to also make games with very large player counts (in a single server) and ONE of my dreams later is to make a extremely large scale combined arms game like DCS + Squad + Arma + Warthunder + Sea Power + Escape from Tarkov.
 
-Between those sentences stands a list of 92 entries. All 92 are below. Two of them name two games each (Arma 3/Reforger, Into the Radius 1/2), so there are 94 games. The owner says there will be more; a new one is a new row.
+Between those sentences stands a list of 92 entries. On 24 December they added four: Birdcage, Hekmatyar, Attack on Titan: Project and BeamNG. All 96 are below. Two of them name two games each (Arma 3/Reforger, Into the Radius 1/2), so there are 98 games. There will be more, of many other kinds; a new one is a new row.
+
+**Games of the owner's own** are at the end: [the big one](#the-owners-own-games) and a racing game.
 
 **What the list means for Rivet**
 
-- **It is ten kinds of game, not one.** 81 of the 92 come from outside Roblox. What they share is ambition and quality, not a genre.
+- **It is eleven kinds of game, not one.** 82 of the 96 come from outside Roblox. What they share is ambition and quality, not a genre.
 - **Rivet is judged by whether it can carry these**, at the quality of games people pay for. A small demo that works proves little about them.
 - **They are models to learn from, not games to copy.** Each stands for the thing it does best. Names, art and stories stay their owners'.
 - **Large servers are part of the wish.** Roblox allows up to 700 players in one. The studies say: design for 200, and leave room for more.
@@ -54,6 +56,18 @@ These are under nearly every game, so a game's row names one only when it decide
 
 Also of this kind, listed elsewhere: Escape from Tarkov, DCS, VTOL VR, Gunner HEAT PC, Galaxy, Sea of Thieves, Attack on Titan: Freedom War.
 
+### Closed community role play with permanent death (3)
+
+The owner calls these CCRPPD. The players write CCRP, CC or "PD game". You apply and are let in. You play one named person. The story is what players do, and it is kept. At announced events permanent death is on, and staff judge whether a killing had a reason. What it is and what it takes is in [a page of its own](https://claude.ai/artifact/5gCANnZok4V1dfuUBNtDLf).
+
+| Game | What it asks for | The three pieces that matter most | How it works is known |
+|---|---|---|---|
+| Birdcage (Roblox) | Two enemy nations run by players under one long rulebook, with raids of about 110 people. It seems to have ended in 2025 | a life that ends · an evening run by people · what each side knows | in part |
+| Hekmatyar (Roblox) | A small armed team on missions of 11 to 31 minutes, where a careful player lives longer than a brave one. Its closed version can't be found any more | a life that ends · the gun · an evening run by people | in part |
+| Attack on Titan: Project (Roblox) | A career in a military branch, earned over weeks, that one death sends back to the start | a life that ends · worlds that stay · an evening run by people | in part |
+
+Also of this kind, listed elsewhere: Arma 3 and Arma Reforger, DCS and Foxhole, as closed groups play them.
+
 ### Tactical shooters (9)
 
 | Game | What it asks for | The three pieces that matter most | How it works is known |
@@ -70,7 +84,7 @@ Also of this kind, listed elsewhere: Escape from Tarkov, DCS, VTOL VR, Gunner HE
 
 Also of this kind, listed elsewhere: Squad, Battlefield, BattleBit Remastered, PlanetSide 2, Star Wars Battlefront 2, Blackhawk Rescue Mission 5, DayZ, S.T.A.L.K.E.R., Left 4 Dead, World War Z, Deep Rock Galactic, Helldivers 2, Warhammer 40,000: Space Marine 2, Serious Sam, Boneworks, Bonelab, Pavlov VR, Onward, Contractors VR, Tactical Assault VR, Grand Theft Auto.
 
-### Vehicle simulation (11)
+### Vehicle simulation (12)
 
 | Game | What it asks for | The three pieces that matter most | How it works is known |
 |---|---|---|---|
@@ -80,6 +94,7 @@ Also of this kind, listed elsewhere: Squad, Battlefield, BattleBit Remastered, P
 | Gunner HEAT PC | Tank gunnery at range, with a replay of what your shell did | damage with reasons · what each side knows · bullets and shells | well |
 | iRacing | Tyres and clean wheel-to-wheel racing online | wheels and engine · others move right · live tuning | well |
 | Assetto Corsa | Cars that talk to you before they let go | wheels and engine · others move right · sound | well |
+| BeamNG | A crash that bends the car where it was hit, and a damaged car you can still limp home in | wheels and engine · damage with reasons · impact | well |
 | Le Mans Ultimate | Endurance racing through day, night and weather | wheels and engine · others move right · sky and weather | in part |
 | Forza Horizon | Open-world driving that flatters anyone, at speed | wheels and engine · camera · streamed world | **almost nothing** |
 | Farming Simulator | Heavy machines, fields that keep every pass, a farm that grows | wheels and engine · worlds that stay · idle things cost nothing | **almost nothing** |
@@ -195,16 +210,47 @@ Also of this kind, listed elsewhere: PlanetSide 2, Star Citizen, S.T.A.L.K.E.R.,
 
 Also of this kind, listed elsewhere: VR Hands, Heartopia.
 
-**The dream**
+### The owner's own games
 
-One very large combined-arms game: DCS, Squad, Arma, War Thunder, Sea Power and Escape from Tarkov together. All six must have 22 of the 50 pieces, among them the fixed step, acting at once, others moving right, sound, impact, bullets that fly true, seeing far, what each side knows, life far away and damage with reasons. The dream as a whole then adds flight, the sea, wheels and engine, crews and cockpits, the gun, items that can't be copied, and a war over many servers. It is not a separate project: each slice adds something to it.
+**The big one.** The owner, 24 December 2026:
+
+> We could have extremely realistic infantry gameplay along with extremely realistic tank gameplay along with extremely realistic air gameplay with cooperation, tactical planing, CCRPPD and more together. [...] it would be one long war, modern to near future period and against both players and AI because it would require many combatants to be realistic.
+
+- **It joins** Arma, Squad, Escape from Tarkov, DCS, War Thunder, Gunner HEAT PC, BeamNG and Foxhole, and Sea Power as they first said. It is the ultimate game, but not the only big one.
+- **Nobody has shipped it.** We found no game with all three arms at the depth of DCS or Arma in one lasting war. Foxhole and WWII Online come closest, and both settled at wars of about a month.
+- **It needs** 22 of the 50 pieces from the start, among them the fixed step, acting at once, others moving right, sound, impact, bullets that fly true, seeing far, what each side knows, life far away and damage with reasons. Then flight, wheels and engine, crews and cockpits, the gun, items that can't be copied, and a war over many servers. From CCRPPD come a life that ends and an evening run by people.
+- **It is not a separate project.** Each slice adds something to it. Its smallest version is a slice of its own: "The first evening" in [plan.md](plan.md).
+
+**The racing game.** Speed Racer, made realistic. The owner, 24 December 2026:
+
+> A realistic racing game but using Speed Racer (the movie) cars just like the Asseto Corsa mod but preferably better obviously.
+
+The mod is [Assetto T-180](https://github.com/ohyeah2389/Assetto-T-180). What makes its cars drive like the film's, read from its code:
+
+- **Every wheel turns all the way round.** The driver sets how far the car slides, and a computer turns the four wheels to hold that slide. So the car goes sideways at full speed and still goes where it is steered.
+- **A jet pushes where the nose points.** It pulls the car through a slide. It heats up and loses push, so it has to be let go. The Mach 6 weighs 775 kg, has 1,168 hp and passes 700 km/h.
+- **It presses itself to the road, harder the faster it goes.** By its numbers it stays on a ceiling from about 200 km/h.
+- **It jumps on jacks.** Hold to charge for two seconds, let go to jump, with the front, the rear or one side alone.
+
+What ours has to do better:
+
+- **Race against people.** Many cars side by side at 700 km/h, where a tenth of a second is 19 metres. They touch, shove and jump over each other, and everyone sees the same thing.
+- **Drive well on anything.** The mod is made for a steering wheel. Ours has to be as good with a gamepad, a keyboard and a phone.
+- **Have its own tracks,** with loops, corkscrews, half-pipes and jumps, built by us and later by players, as [T-180 track builder](https://github.com/solariz3d/t180-track-builder) lets them do for the mod.
+- **Keep the eye on the race.** The camera turns over with the road and still shows what comes next.
+
+**One warning from the film itself:** its effects team first drove the cars in a real racing simulator, and they fell off the loops. They then painted hints onto the road for the cars to read. Our computer drivers will need the same.
+
+**Its pieces:** wheels and engine, acting at once, others moving right, impact, the camera, live tuning and sound.
+
+**Nothing is copied.** The mod's files can't be used in anything sold. The film's cars and names belong to their owners. So the driving is the film's, and the cars, names and tracks are our own.
 
 **What we know too little about**
 
-40 of the 92 have almost nothing from their makers: BattleBit Remastered, PlanetSide 2, Star Wars Battlefront 2, Battlezone: Combat Commander, Napoleonic Wars (Roblox), PUBG, Redliner (Roblox), Project Apex (Roblox), Flyout, Forza Horizon, Farming Simulator, Galaxy (Roblox), Star Wars: Empire at War, The Forest, Subnautica, Lethal Company, RuneScape: Dragonwilds, LEGO Fortnite, SCP: Containment Breach, Serious Sam, Evade (Roblox), Dark and Darker, Brawlhalla, Dragon Ball Xenoverse, Deepwoken (Roblox), The Strongest Battlegrounds (Roblox), Attack on Titan: Freedom War (Roblox), Bonelab, Hellsplit: Arena, Pavlov VR, Onward, Contractors VR, Tactical Assault VR, Into the Radius 1 and 2, Arizona Sunshine VR, Superhot VR, VR Hands (Roblox), Wuthering Waves, Heartopia, Rec Room.
+40 of the 96 have almost nothing from their makers: BattleBit Remastered, PlanetSide 2, Star Wars Battlefront 2, Battlezone: Combat Commander, Napoleonic Wars (Roblox), PUBG, Redliner (Roblox), Project Apex (Roblox), Flyout, Forza Horizon, Farming Simulator, Galaxy (Roblox), Star Wars: Empire at War, The Forest, Subnautica, Lethal Company, RuneScape: Dragonwilds, LEGO Fortnite, SCP: Containment Breach, Serious Sam, Evade (Roblox), Dark and Darker, Brawlhalla, Dragon Ball Xenoverse, Deepwoken (Roblox), The Strongest Battlegrounds (Roblox), Attack on Titan: Freedom War (Roblox), Bonelab, Hellsplit: Arena, Pavlov VR, Onward, Contractors VR, Tactical Assault VR, Into the Radius 1 and 2, Arizona Sunshine VR, Superhot VR, VR Hands (Roblox), Wuthering Waves, Heartopia, Rec Room.
 
 - **For most of these it matters little.** A neighbour of the same kind explained the same thing: Counter-Strike for Pavlov VR, Left 4 Dead for Arizona Sunshine VR, Assetto Corsa for Forza Horizon.
-- **It matters for the Roblox ones.** Of the 11, only Blackhawk Rescue Mission 5 and Industrialist have anything in writing. For the other nine, the way to learn is to play and record them.
+- **It matters for the Roblox ones.** Of the 14, only Blackhawk Rescue Mission 5, Industrialist and the three CCRPPD games have anything in writing. For the other nine, the way to learn is to play and record them.
 - **Three are unclear:**
   - *Napoleonic Wars (Roblox)*: more than one game fits. The repository's strategy study read "Conquest: Napoleonic Wars", which is a strategy game; here it is taken to be lines of players with muskets. **The owner should say which.**
   - *Project Apex (Roblox)*: a racing game has the same name. Taken to be the tactical shooter, as the repository has it.

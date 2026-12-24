@@ -1,0 +1,187 @@
+-- One part of the generated game `tests/large.rs` builds: MY is its own number, BY the part before
+-- it, FAR one long before. A line after SAVED is in the parts that have a saved struct.
+
+use part_BY.{GradeBY, GoodBY, BasketBY, MoteBY, sold_BY, stock_BY, show_BY, worth_BY, spend_BY}
+use part_FAR.{NoteFAR, GoodFAR, total_FAR, goods_FAR, stock_FAR, label_FAR}
+
+pub enum GradeMY {
+    Plain
+    Rare(bonus: int)
+    Made(level: int, by: string)
+
+    fn worth(self) -> int {
+        match self {
+            Plain => 0
+            Rare(bonus) => bonus
+            Made(level, _) => level * 2
+        }
+    }
+}
+
+pub struct NoteMY {
+    text: string
+    worth: int = MY
+}
+
+pub struct GoodMY {
+    name: string
+    price: int
+    grade: GradeMY = .Plain
+    part: GoodBY? = nil
+    old: GoodFAR? = nil
+
+    fn count(self) -> int {
+        1 + if let part = self.part { part.count() } else { 0 }
+    }
+}
+
+struct TallyMY {
+    sold: int = 0
+    best: string = ""
+    by_name: [string: int] = [:]
+}
+
+pub let RATE_MY = MY % 7 + 1
+
+let ROOM_MY = Vector3(MY, 0, RATE_MY)
+
+pub let goods_MY: [GoodMY] = []
+
+let tally_MY = TallyMY()
+
+pub synced var stock_MY = 500
+
+var turns_MY = 0
+
+pub player struct BasketMY {
+    coins: int = 100
+    goods: int = 0
+    seen: int = 0
+}
+
+SAVED pub saved struct PurseMY {
+SAVED     coins: int = MY
+SAVED     best: int = 0
+SAVED }
+SAVED 
+SAVED on PurseMY.added |_, purse| {
+SAVED     purse.coins += 1
+SAVED }
+
+pub entity struct MoteMY {
+    at: Vector3
+    age: number = 0
+    kind: int = MY
+    lit: bool = false
+}
+
+pub event fn sold_MY(player: Player, count: int)
+
+pub client remote fn show_MY(text: string) {
+    print("{text} {stock_MY}")
+}
+
+@limit(per_second: 5)
+pub server remote fn buy_MY(player: Player, count: int, grade: GradeMY) {
+    let price = count * RATE_MY + grade.worth()
+
+    if count < 1 or not spend_MY(player, price) {
+        show_MY(player, "no")
+        return
+    }
+
+    let basket = BasketMY.of(player) ?? return
+    basket.goods += count
+    stock_MY -= count
+    sold_MY(player, count)
+    show_MY(player, "{label_MY(count)} left {stock_MY}")
+}
+
+@limit(per_second: 2)
+pub server remote fn trade_MY(player: Player, note: NoteMY, old: NoteFAR, grade: GradeBY) {
+    if spend_BY(player, note.worth + old.worth) {
+        goods_MY.push(GoodMY(name: note.text, price: grade.worth()))
+        show_BY(player, "{label_FAR(goods_MY.len())} for {old.text}")
+    }
+}
+
+pub fn spend_MY(player: Player, price: int) -> bool {
+    let basket = BasketMY.of(player) ?? return false
+
+    if basket.coins < price {
+        return false
+    }
+
+    basket.coins -= price
+    true
+}
+
+pub fn label_MY(count: int) -> string {
+    if count == 1 { "one of MY" } else { "{count} of MY" }
+}
+
+pub fn worth_MY(good: GoodMY) -> int {
+    let own = good.price + good.grade.worth()
+    let part = if let part = good.part { worth_BY(part) } else { 0 }
+    own + part + if let old = good.old { old.price } else { 0 }
+}
+
+pub fn total_MY(left: int) -> int {
+    if left == 0 { 0 } else { left * RATE_MY + total_FAR(left - 1) }
+}
+
+fn fill_MY(count: int) {
+    for i in 1..count {
+        let grade: GradeMY = if i % 2 == 0 { .Rare(bonus: i) } else { .Made(level: i, by: "MY") }
+        goods_MY.push(GoodMY(name: "good {i}", price: i * RATE_MY, grade: grade))
+    }
+
+    turns_MY += goods_FAR.len()
+}
+
+fn drift_MY(dt: number) {
+    for mote in MoteMY {
+        mote.age += dt
+
+        if mote.age > 2 {
+            MoteMY.remove(mote)
+            continue
+        }
+
+        mote.at += ROOM_MY * dt
+        mote.lit = not mote.lit
+    }
+
+    for mote in MoteBY {
+        turns_MY += mote.kind
+    }
+
+    if turns_MY > 1000 {
+        turns_MY = 0
+    }
+}
+
+on sold_BY |player, count| {
+    let basket = BasketMY.of(player) ?? return
+    basket.seen += count
+    tally_MY.sold += count
+    tally_MY.by_name[player.Name] = count
+    tally_MY.best = player.Name
+}
+
+on BasketMY.added |player, basket| {
+    basket.goods = BasketBY.of(player)?.goods ?? 0
+}
+
+fill_MY(3)
+MoteMY.add(at: ROOM_MY)
+
+every(1) {
+    drift_MY(1)
+}
+
+client {
+    print("part MY: {stock_MY} here, {stock_BY} and {stock_FAR} there, {BasketMY.mine.coins} coins")
+    buy_MY(1, .Rare(bonus: RATE_MY))
+    trade_MY(NoteMY(text: "a note"), NoteFAR(text: "an old one"), .Plain)
+}

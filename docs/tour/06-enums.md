@@ -13,6 +13,13 @@ var held = Tool.Sword
 held = .Bow
 ```
 
+```luau,beside
+type Tool = "Sword" | "Bow" | "Staff"
+
+local held: Tool = "Sword"
+held = "Bow"
+```
+
 `.Bow` is short for `Tool.Bow` wherever the type is already known. A typo in a case is a compile error, where a Luau string such as `"Bwo"` would quietly match nothing.
 
 ## Cases that carry values
@@ -35,6 +42,19 @@ goal = .Stunned(until_time: 12)
 goal = Goal.Hitting(Wall(), next_swing: 3)
 ```
 
+```luau,beside
+type Wall = { health: number }
+
+type Goal =
+	{ kind: "Walking" }
+	| { kind: "Hitting", wall: Wall, nextSwing: number }
+	| { kind: "Stunned", untilTime: number }
+
+local goal: Goal = { kind = "Walking" }
+goal = { kind = "Stunned", untilTime = 12 }
+goal = { kind = "Hitting", wall = { health = 40 }, nextSwing = 3 }
+```
+
 An enemy that is hitting has a wall and a time to swing again. One that is walking has neither, so no code can read a wall it doesn't have. In Luau this is a table with a `kind` string and fields that are `nil` most of the time.
 
 ## match
@@ -49,6 +69,22 @@ fn describe(goal: Goal) -> string {
         Stunned(until_time) => "stunned until {until_time}"
     }
 }
+
+print(describe(goal))
+```
+
+```luau,beside
+local function describe(goal: Goal): string
+	if goal.kind == "Walking" then
+		return "walking"
+	elseif goal.kind == "Hitting" then
+		return `hitting a wall at {goal.wall.health}, again at {goal.nextSwing}`
+	elseif goal.kind == "Stunned" then
+		return `stunned until {goal.untilTime}`
+	end
+
+	error(`no words for {goal.kind}`) -- found when an enemy gets there
+end
 
 print(describe(goal))
 ```
@@ -91,6 +127,14 @@ fn urgent(goal: Goal) -> bool {
 print(urgent(goal))
 ```
 
+```luau,beside
+local function urgent(goal: Goal): boolean
+	return goal.kind == "Hitting" and goal.nextSwing < 1
+end
+
+print(urgent(goal))
+```
+
 `match` works on ints and strings too, where `_` takes the rest.
 
 ## Methods
@@ -121,6 +165,24 @@ print(found.worth())
 print(Gem.dearest())
 ```
 
+```luau,beside
+type Gem = "Ruby" | "Pearl" | "Opal"
+
+local WORTH: { [Gem]: number } = {
+	Ruby = 50,
+	Pearl = 20,
+	Opal = 35,
+}
+
+local function dearest(): Gem
+	return "Ruby"
+end
+
+local found: Gem = "Pearl"
+print(WORTH[found])
+print(dearest())
+```
+
 A function without `self`, such as `dearest`, is called on the enum's name. In Luau, a table of worths keyed by string sits beside the enum, and a typo in a key gives `nil`. An enum can be a trait's too, `enum Gem: Priced`, as a struct is.
 
 ## Every case
@@ -135,6 +197,16 @@ for gem in Gem.cases {
 print(Gem.cases.len())
 ```
 
+```luau,beside
+local GEMS: { Gem } = { "Ruby", "Pearl", "Opal" } -- kept in step by hand
+
+for _, gem in GEMS do
+	print(`{gem} is worth {WORTH[gem]}`)
+end
+
+print(#GEMS)
+```
+
 A case added to the enum later is in it too. In Luau, a list of every name sits beside the enum, and a name left out of it is skipped with no word. Rivet warns at a list of every case written out, and `rivet fix` writes `Gem.cases` for it.
 
 ## Comparing cases
@@ -147,7 +219,13 @@ if held == .Bow {
 }
 ```
 
-A case that holds values is taken apart with `match`, or with `if let` ([chapter 7](07-nil.md)).
+```luau,beside
+if held == "Bow" then
+	print("aim")
+end
+```
+
+A case that holds values is taken apart with `match`, never compared with `==`: the arm names its values, and `_` takes every other case. That goes for a test's `expect` too ([Testing](../guides/testing.md#a-test)).
 
 ## States that go somewhere
 
@@ -164,6 +242,31 @@ var door = Door.Shut
 door = .Open
 door = .Shut
 door = .Locked
+print(door)
+```
+
+```luau,beside
+type Door = "Shut" | "Open" | "Locked"
+
+local MOVES: { [Door]: { [Door]: boolean } } = {
+	Shut = { Open = true, Locked = true },
+	Open = { Shut = true },
+	Locked = { Shut = true },
+}
+
+local door: Door = "Shut"
+
+local function go(to: Door)
+	if not MOVES[door][to] then
+		error(`a door can't go from {door} to {to}`)
+	end
+
+	door = to
+end
+
+go("Open")
+go("Shut")
+go("Locked")
 print(door)
 ```
 
@@ -207,6 +310,26 @@ let shown = match level {
     Waiting => "loading"
     Failed(reason) => reason
 }
+
+print(shown)
+```
+
+```luau,beside
+type Loaded<T> =
+	{ kind: "Ready", value: T }
+	| { kind: "Waiting" }
+	| { kind: "Failed", reason: string }
+
+local level: Loaded<number> = { kind = "Ready", value = 3 }
+local shown
+
+if level.kind == "Ready" then
+	shown = `level {level.value}`
+elseif level.kind == "Waiting" then
+	shown = "loading"
+else
+	shown = level.reason
+end
 
 print(shown)
 ```

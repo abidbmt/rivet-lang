@@ -259,6 +259,8 @@ enum Binding {
 enum Owner {
     Struct(StructId),
     Enum(EnumId),
+    /// A Roblox class, whose methods an `impl` adds: `impl BasePart { }`.
+    Class(u32),
 }
 
 /// `type PlayerId = int`, or `type Pair[T] = (T, T)`: another name for a
@@ -3006,6 +3008,7 @@ impl<'a> Checker<'a> {
         let mut enum_methods = Vec::new();
         let mut enum_supers = Vec::new();
         let mut text_methods = Vec::new();
+        let mut impls = Vec::new();
         for &id in &tree.top {
             let StmtKind::Decl { attrs, mods, decl } = &tree.stmt(id).kind else {
                 continue;
@@ -3208,6 +3211,12 @@ impl<'a> Checker<'a> {
                     self.top.insert(name.text.clone(), Binding::Alias(aid));
                     self.names.defs.push((name.span, Sym::Alias(aid)));
                 }
+                // `impl BasePart { ... }`: methods of a Roblox class.
+                DeclKind::Impl {
+                    trait_: None,
+                    ty,
+                    methods,
+                } => impls.push((*ty, methods, m)),
                 _ => {}
             }
         }
@@ -3426,6 +3435,14 @@ impl<'a> Checker<'a> {
         for (eid, f, m) in enum_methods {
             self.enter(m);
             self.method_signature(Owner::Enum(eid), f);
+        }
+        for (ty, ms, m) in impls {
+            self.enter(m);
+            if let Some(class) = self.impl_class(ty) {
+                for f in ms {
+                    self.method_signature(Owner::Class(class), f);
+                }
+            }
         }
         // Each language's lines, a method of the lines' enum, wherever its
         // block is.
@@ -5532,7 +5549,7 @@ impl<'a> Checker<'a> {
         let (sname, sparams) = self.owner_name(owner);
         let sid = match owner {
             Owner::Struct(sid) => Some(sid),
-            Owner::Enum(_) => None,
+            Owner::Enum(_) | Owner::Class(_) => None,
         };
         let board = m
             .attrs
@@ -5596,7 +5613,13 @@ impl<'a> Checker<'a> {
                 .iter()
                 .any(|c| c.name == f.name.text)
                 .then_some("case"),
+            Owner::Class(_) => None,
         };
+        if let Owner::Class(class) = owner
+            && !self.class_method_name(class, f)
+        {
+            return;
+        }
         if let Some(what) = clash {
             let msg = format!("`{}` is already a {what} of `{sname}`", f.name.text);
             self.error(f.name.span, msg);
@@ -7664,6 +7687,42 @@ impl<'a> Checker<'a> {
                     }
                 }
             }
+            DeclKind::Impl {
+                trait_: None,
+                ty,
+                methods,
+            } => {
+                if self.scopes.len() > 1 {
+                    let at = self.tree.ty(*ty).span;
+                    self.planned(at, "an `impl` inside a block");
+                    return;
+                }
+                let t = self.ty(*ty);
+                let Ty::Class(class) = *self.p.types.get(t) else {
+                    return;
+                };
+                // Each method's body, checked where its `impl` is.
+                for m in methods {
+                    let found = self
+                        .p
+                        .class_methods
+                        .get(&class)
+                        .and_then(|ms| {
+                            ms.iter()
+                                .find(|(_, f)| self.p.fns[*f as usize].span == m.f.name.span)
+                        })
+                        .map(|&(_, f)| f);
+                    let Some(fid) = found else {
+                        continue;
+                    };
+                    let Some(body) = &m.f.body else {
+                        self.error(m.f.name.span, format!("`{}` needs a body", m.f.name.text));
+                        continue;
+                    };
+                    self.fn_body(fid, body);
+                    out.stmts.push(TStmt::Fn { f: fid, span });
+                }
+            }
             DeclKind::Trait { name, methods, .. } => {
                 if self.scopes.len() > 1 {
                     self.planned(name.span, "a trait inside a block");
@@ -8072,9 +8131,12 @@ impl<'a> Checker<'a> {
         if top {
             // A name at the top level lives on the server, unless it is a
             // client's; a `let` of a plain value is copied to both sides.
+            // The framework's own `var`s, as the hearers of `entered`, are
+            // each side's own, as a module's locals are in Luau.
+            let framework = crate::framework::owns(&self.parts[self.cur].name);
             self.p.locals[local as usize].side = if client {
                 Side::Client
-            } else if !mutable && self.shareable(v) {
+            } else if (!mutable && self.shareable(v)) || (framework && self.pure(v)) {
                 Side::Both
             } else {
                 Side::Server
@@ -8531,13 +8593,12 @@ impl<'a> Checker<'a> {
                             self.error(field.span, format!("`{}` is not a property", field.text));
                             return;
                         }
-                        None if zone_member(c, &field.text)
-                            || game_member(c, &field.text)
-                            || life_member(c, &field.text) =>
+                        None if self.class_method(c, &field.text).is_some()
+                            || method_old(c, &field.text) =>
                         {
                             self.error(
                                 field.span,
-                                format!("`{}` can be read but not set", field.text),
+                                format!("`{}` is a method, and can't be set", field.text),
                             );
                             return;
                         }
@@ -10019,6 +10080,58 @@ impl<'a> Checker<'a> {
     }
 
     /// `until` after a value that is no Instance made there.
+    /// `on pad.entered until arena |player, stay| { ... }`: a method an
+    /// `impl` adds to a Roblox class, given the block, as
+    /// `pad.entered() until arena |player, stay| { ... }` is. `None` when the
+    /// member is no such method, which `on` then reads as an event.
+    fn on_method(
+        &mut self,
+        signal: ExprId,
+        until: Option<&tree::Until>,
+        params: Option<&[tree::Param]>,
+        block: &tree::Block,
+    ) -> Option<TExprId> {
+        let ExprKind::Field(obj, name) = &self.tree.expr(signal).kind else {
+            return None;
+        };
+        let named = self
+            .p
+            .class_methods
+            .values()
+            .any(|ms| ms.iter().any(|(n, _)| *n == name.text));
+        if !named {
+            return None;
+        }
+        // The value is read once: if the member is no method of its class,
+        // what it said is taken back, and `on` reads it again.
+        let (diags, uses) = (self.diags.len(), self.names.uses.len());
+        let o = self.expr(*obj, None);
+        let oty = self.p.expr(o).ty;
+        let class = match self.p.types.get(oty) {
+            Ty::Class(c) => Some(*c),
+            Ty::Tag(s) => self.p.structs[*s as usize].tag,
+            Ty::Kids(s) => self.p.structs[*s as usize].children,
+            _ => None,
+        };
+        let Some(fid) = class.and_then(|c| self.class_method(c, &name.text)) else {
+            self.diags.truncate(diags);
+            self.names.uses.truncate(uses);
+            return None;
+        };
+        self.names.uses.push((name.span, Sym::Fn(fid)));
+        let at = self.tree.expr(signal).span;
+        self.passing = Some(Passing {
+            call: at,
+            until: until.cloned(),
+            block: Some((params.map(<[tree::Param]>::to_vec), block.clone())),
+            word: name.text.clone(),
+            written: format!("on {}", crate::syntax::print::print_expr(self.tree, signal)),
+        });
+        let e = self.fn_call(fid, Some(o), name.span, &[], None, at);
+        self.passing = None;
+        Some(e)
+    }
+
     /// Whether a call is of a Rivet function that lasts `until` its caller
     /// says: `patrol(stops) until arena`, whatever it gives.
     fn lasts_call(&self, call: ExprId) -> bool {
@@ -10140,6 +10253,10 @@ impl<'a> Checker<'a> {
         span: Span,
         out: &mut Block,
     ) {
+        if let Some(e) = self.on_method(signal, until, params, block) {
+            out.stmts.push(TStmt::Expr { expr: e, span });
+            return;
+        }
         let s = self.expr(signal, None);
         let sty = self.p.expr(s).ty;
         let (mut given, many) = match self.p.types.get(sty).clone() {
@@ -11306,14 +11423,48 @@ impl<'a> Checker<'a> {
             Some(Ty::OwnEnum(e, _)) => self.new_case(e, name, None, want, span),
             Some(Ty::Error) => self.err_expr(span),
             _ => {
-                self.error(
-                    span,
-                    format!(
-                        "`.{}` needs to know its enum here: write it whole, `Enum.Material.{}`",
-                        name.text, name.text
-                    ),
+                let msg = format!(
+                    "`.{}` needs to know its enum here: {}",
+                    name.text,
+                    self.whole_case(&name.text, "")
                 );
+                self.error(span, msg);
                 self.err_expr(span)
+            }
+        }
+    }
+
+    /// The enums a bare `.Weapon` could mean: this program's that have the
+    /// case, else Roblox's (`roblox` false leaves those out, for a case
+    /// given values).
+    fn case_enums(&self, case: &str, roblox: bool) -> Vec<String> {
+        let own: Vec<String> = self
+            .p
+            .enums
+            .iter()
+            .filter(|d| d.cases.iter().any(|c| c.name == case))
+            .map(|d| d.name.clone())
+            .collect();
+        if !own.is_empty() || !roblox {
+            return own;
+        }
+        api()
+            .enums
+            .iter()
+            .filter(|e| e.items.iter().any(|(n, _)| n == case))
+            .map(|e| format!("Enum.{}", e.name))
+            .collect()
+    }
+
+    /// How to write `.Weapon` whole where nothing says its enum. `call`
+    /// follows the case, `(...)` for one given values.
+    fn whole_case(&self, case: &str, call: &str) -> String {
+        let names = self.case_enums(case, call.is_empty());
+        match names.as_slice() {
+            [one] => format!("write it whole, `{one}.{case}{call}`"),
+            [] => format!("write its enum's name before it, as in `Goal.{case}{call}`"),
+            [first, ..] => {
+                format!("write it whole with the enum you mean, such as `{first}.{case}{call}`")
             }
         }
     }
@@ -11634,6 +11785,11 @@ impl<'a> Checker<'a> {
                 ),
             )
             .help(PLUGIN_HELP);
+        } else if let Some(owner) = self.method_owner(&field.text) {
+            d = d.help(format!(
+                "`{}` is a method an `impl` adds to `{owner}`, and a `{}` is none",
+                field.text, api.classes[class].name
+            ));
         } else if matches!(field.text.as_str(), "entered" | "players") {
             d = d.help("a part holds players: `entered` and `players` are a `BasePart`'s");
         } else if let Some(near) = near {
@@ -12180,7 +12336,10 @@ impl<'a> Checker<'a> {
                 return self.p.add(TExprKind::Attr(o, sid, i as u32), ty, span);
             }
             let base = def.tag.unwrap();
-            if api.member(base as usize, &field.text).is_none() && !zone_member(base, &field.text) {
+            if api.member(base as usize, &field.text).is_none()
+                && self.class_method(base, &field.text).is_none()
+                && !method_old(base, &field.text)
+            {
                 self.no_tag_member(sid, field);
                 return self.err_expr(span);
             }
@@ -12193,7 +12352,10 @@ impl<'a> Checker<'a> {
                 return self.p.add(TExprKind::Child(o, sid, i as u32), ty, span);
             }
             let base = def.children.unwrap();
-            if api.member(base as usize, &field.text).is_none() && !zone_member(base, &field.text) {
+            if api.member(base as usize, &field.text).is_none()
+                && self.class_method(base, &field.text).is_none()
+                && !method_old(base, &field.text)
+            {
                 self.no_tag_member(sid, field);
                 return self.err_expr(span);
             }
@@ -12218,14 +12380,6 @@ impl<'a> Checker<'a> {
                 let ty = self.p.types.optional(ty);
                 return self.p.add(TExprKind::AsKids(f, sid), ty, span);
             }
-            // `player.life`: the life of their character now, nil while
-            // they have none living (`runtime::lives`).
-            if life_member(c, &field.text) {
-                let ty = self.p.types.optional(LIFETIME);
-                return self
-                    .p
-                    .add(TExprKind::Static("rivet_live.of".into(), vec![o]), ty, span);
-            }
             if api.member(c as usize, &field.text).is_none() {
                 let sid = self.roblox_kids("Player");
                 let def = &self.p.structs[sid as usize];
@@ -12236,14 +12390,11 @@ impl<'a> Checker<'a> {
             }
         }
         if let Ty::Class(c) = found
-            && zone_member(c, &field.text)
+            && api.member(c as usize, &field.text).is_none()
+            && (self.class_method(c, &field.text).is_some() || method_old(c, &field.text))
         {
-            return self.zone_field(o, field, span);
-        }
-        if let Ty::Class(c) = found
-            && game_member(c, &field.text)
-        {
-            return self.game_field(field, span);
+            self.method_read(obj, field);
+            return self.err_expr(span);
         }
         match found {
             Ty::Class(c) => match api.member(c as usize, &field.text) {
@@ -12568,6 +12719,10 @@ impl<'a> Checker<'a> {
         )
     }
 
+    fn is_nil(&self, e: TExprId) -> bool {
+        matches!(self.p.expr(e).kind, TExprKind::Nil)
+    }
+
     fn block_type(&self, b: &Block) -> TypeId {
         match b.tail {
             Some(t) => self.p.expr(t).ty,
@@ -12667,7 +12822,12 @@ impl<'a> Checker<'a> {
                         d = d.help(help);
                     }
                     self.diags.push(d);
-                } else if matches!(t.get(t.strip_optional(aty)), Ty::Tuple(_)) {
+                } else if matches!(t.get(t.strip_optional(aty)), Ty::Tuple(_))
+                    && !self.is_nil(a)
+                    && !self.is_nil(b)
+                {
+                    // `string.find(text, "#") != nil` asks only whether there
+                    // is a tuple, which `!= nil` answers.
                     self.diags.push(
                         Diagnostic::new(span, "two tuples are compared value by value")
                             .help("take them apart first: `let (a, b) = pair`"),
@@ -13598,13 +13758,12 @@ impl<'a> Checker<'a> {
                 Some(Ty::OwnEnum(e, _)) => self.new_case(e, name, Some(args), want, span),
                 Some(Ty::Error) => self.err_expr(span),
                 _ => {
-                    self.error(
-                        span,
-                        format!(
-                            "`.{}` needs to know its enum here: write it whole, as in `Goal.{}(...)`",
-                            name.text, name.text
-                        ),
+                    let msg = format!(
+                        "`.{}` needs to know its enum here: {}",
+                        name.text,
+                        self.whole_case(&name.text, "(...)")
                     );
+                    self.error(span, msg);
                     for a in args {
                         self.expr(a.value, None);
                     }
@@ -14097,65 +14256,38 @@ impl<'a> Checker<'a> {
         )
     }
 
-    /// `part.entered`, the event a player's body coming into a part fires,
-    /// with the player and a `Lifetime` that ends when they leave it; and
-    /// `part.players`, who is in it now. Rivet's own, worked out each frame
-    /// from where bodies and the part are (`runtime::ZONES`), never `Touched`.
-    fn zone_field(&mut self, o: TExprId, field: &tree::Name, span: Span) -> TExprId {
-        let player = self
-            .p
-            .types
-            .add(Ty::Class(api().class("Player").unwrap() as u32));
-        if field.text == "entered" {
-            let ty = self.p.types.add(Ty::Signal(vec![player, LIFETIME], false));
-            return self
-                .p
-                .add(TExprKind::Static("rivet_entered".into(), vec![o]), ty, span);
+    /// A method an `impl` adds to a Roblox class, read as a value: it is
+    /// called, `pad.players()`. `pad.players` was Rivet's own member of a
+    /// part before the framework's `impl BasePart` gave it.
+    fn method_read(&mut self, obj: ExprId, field: &tree::Name) {
+        let written = crate::syntax::print::print_expr(self.tree, obj);
+        let mut d = Diagnostic::new(
+            field.span,
+            format!(
+                "`{}` is a method: `{written}.{}()` calls it",
+                field.text, field.text
+            ),
+        );
+        let now = match field.text.as_str() {
+            "players" => Some(format!(
+                "who is in a part is a call now, `{written}.players()`: it works them out each time"
+            )),
+            "playing" => Some(format!(
+                "who can play is a call now, `{written}.playing()`: a new list each time"
+            )),
+            "life" => Some(format!(
+                "a player's life is a call now, `{written}.life()`: the life of their character now, or `nil`"
+            )),
+            _ => None,
+        };
+        if let Some(now) = now {
+            d = Diagnostic::new(field.span, now).old_form(Fix::Replace {
+                title: format!("Write `{written}.{}()`", field.text),
+                span: field.span,
+                text: format!("{}()", field.text),
+            });
         }
-        let ty = self.p.types.add(Ty::List(player));
-        self.p
-            .add(TExprKind::Static("rivet_inside".into(), vec![o]), ty, span)
-    }
-
-    /// `Players.entered`, the event a player coming into the game fires once
-    /// they can play (`Presence` is `Connected`: loaded, past any pre-roll
-    /// ad), with a `Lifetime` that ends when they leave; `Players.spawned`,
-    /// the event each life of such a player's character fires, with the
-    /// character and a `Lifetime` that ends at its death, its removal or
-    /// the player's leaving; and `Players.playing`, who can play now
-    /// (`runtime::playing`).
-    fn game_field(&mut self, field: &tree::Name, span: Span) -> TExprId {
-        let player = self
-            .p
-            .types
-            .add(Ty::Class(api().class("Player").unwrap() as u32));
-        if field.text == "spawned" {
-            let sid = self.roblox_kids("Character");
-            let character = self.p.types.add(Ty::Kids(sid));
-            let ty = self
-                .p
-                .types
-                .add(Ty::Signal(vec![player, character, LIFETIME], false));
-            return self.p.add(
-                TExprKind::Static("rivet_live.spawned".into(), Vec::new()),
-                ty,
-                span,
-            );
-        }
-        if field.text == "entered" {
-            let ty = self.p.types.add(Ty::Signal(vec![player, LIFETIME], false));
-            return self.p.add(
-                TExprKind::Static("rivet_game_entered".into(), Vec::new()),
-                ty,
-                span,
-            );
-        }
-        let ty = self.p.types.add(Ty::List(player));
-        self.p.add(
-            TExprKind::Static("rivet_playing".into(), Vec::new()),
-            ty,
-            span,
-        )
+        self.diags.push(d);
     }
 
     /// `life.ended`: the event `on` runs a block on once the lifetime ends.
@@ -16480,7 +16612,9 @@ impl<'a> Checker<'a> {
                 return self.err_expr(span);
             }
             let base = def.tag.unwrap();
-            if api.member(base as usize, &name.text).is_none() {
+            if api.member(base as usize, &name.text).is_none()
+                && self.class_method(base, &name.text).is_none()
+            {
                 self.no_tag_member(sid, name);
                 return self.err_expr(span);
             }
@@ -16496,7 +16630,9 @@ impl<'a> Checker<'a> {
                 return self.err_expr(span);
             }
             let base = def.children.unwrap();
-            if api.member(base as usize, &name.text).is_none() {
+            if api.member(base as usize, &name.text).is_none()
+                && self.class_method(base, &name.text).is_none()
+            {
                 self.no_tag_member(sid, name);
                 return self.err_expr(span);
             }
@@ -16533,6 +16669,10 @@ impl<'a> Checker<'a> {
                     self.err_expr(span)
                 }
                 None => {
+                    if let Some(fid) = self.class_method(c, &name.text) {
+                        self.names.uses.push((name.span, Sym::Fn(fid)));
+                        return self.fn_call(fid, Some(o), name.span, args, hint, span);
+                    }
                     self.no_member(c as usize, name);
                     self.err_expr(span)
                 }
@@ -17146,8 +17286,36 @@ impl<'a> Checker<'a> {
             }
         }
         for &(k, v) in entries {
-            let ke = self.expr(k, kt);
-            let ve = self.expr(v, vt);
+            let key = self.tree.expr(k);
+            let (ke, ve) = match &key.kind {
+                // `[.Weapon: Stack(item: .Stick)]`: nothing says the key's
+                // enum, so the help names the map's type.
+                ExprKind::Case(name) if kt.is_none() => {
+                    let (name, at) = (name.text.clone(), key.span);
+                    let ve = self.expr(v, vt);
+                    let value = self.p.expr(ve).ty;
+                    let keys = self.case_enums(&name, true);
+                    let key_ty = keys.first().map_or("Goal", |n| n.as_str());
+                    let value = if value == ERROR {
+                        "...".to_string()
+                    } else {
+                        self.name_of(value)
+                    };
+                    let help = if keys.len() == 1 {
+                        format!(
+                            "give the map its type, `[{key_ty}: {value}]`, or write the key whole, `{key_ty}.{name}`"
+                        )
+                    } else {
+                        format!("give the map its type, as in `[{key_ty}: {value}]`")
+                    };
+                    self.diags.push(
+                        Diagnostic::new(at, format!("`.{name}` needs to know its enum here"))
+                            .help(help),
+                    );
+                    (self.err_expr(at), ve)
+                }
+                _ => (self.expr(k, kt), self.expr(v, vt)),
+            };
             for (e, slot) in [(ke, &mut kt), (ve, &mut vt)] {
                 let ty = self.p.expr(e).ty;
                 match *slot {
@@ -18744,7 +18912,10 @@ impl<'a> Checker<'a> {
             | TExprKind::Not(_)
             | TExprKind::Interp(_)
             | TExprKind::NewStruct(..)
-            | TExprKind::NewList(_) => true,
+            | TExprKind::NewList(_)
+            | TExprKind::NewMap(_)
+            | TExprKind::NewSet(_)
+            | TExprKind::Nil => true,
             TExprKind::Local(l) => self.p.locals[*l as usize].side == Side::Both,
             TExprKind::Global(g) | TExprKind::Static(g, _) => {
                 api.datatype_index
@@ -19139,8 +19310,24 @@ impl<'a> Checker<'a> {
         for &(l, _) in &self.p.synced {
             client_locals[l as usize] = true;
         }
+        // A given framework file's plain function that nothing on the server
+        // reaches is left out there: `players.rivet`'s lives, where only
+        // `Players.entered` is heard.
+        let skips: Vec<bool> = (0..self.p.fns.len())
+            .map(|i| {
+                let func = &self.p.fns[i];
+                func.side == Side::Both
+                    && func.remote == Remote::No
+                    && func.test.is_none()
+                    && !func.event
+                    && !seen[i][0]
+                    && crate::framework::GIVEN
+                        .contains(&self.parts[self.module_of(func.span)].name.as_str())
+            })
+            .collect();
         self.p.client_fns = client_fns;
         self.p.client_locals = client_locals;
+        self.p.server_skips = skips;
     }
 
     /// The fields of each player struct its client reads, through `.mine`:
@@ -19337,32 +19524,41 @@ fn title(name: &str) -> String {
     }
 }
 
-/// Whether `name` is one of Rivet's own members of a part, `entered` and
-/// `players`, on a class that is a `BasePart` and has no member of that name.
-pub(crate) fn zone_member(class: u32, name: &str) -> bool {
+/// Whether `name` is one of Rivet's own members that the framework's `impl`s
+/// made methods: `players` on a part, `playing` on `Players` and `life` on a
+/// `Player`. Read without `()`, its file is not part of the game, and the
+/// error says to call it.
+pub(crate) fn method_old(class: u32, name: &str) -> bool {
     let api = api();
-    matches!(name, "entered" | "players")
-        && api.is_a(class as usize, api.class("BasePart").unwrap())
+    let owner = match name {
+        "players" => "BasePart",
+        "playing" => "Players",
+        "life" => "Player",
+        _ => return false,
+    };
+    api.is_a(class as usize, api.class(owner).unwrap())
         && api.member(class as usize, name).is_none()
 }
 
-/// Whether `name` is one of Rivet's own members of `Players`, `entered`,
-/// `spawned` and `playing`, which Roblox's class has no member of that name
-/// for.
-pub(crate) fn game_member(class: u32, name: &str) -> bool {
+/// The methods the framework's files that a game reads without `use` add
+/// to `class`, each with a line saying what it does, for the editor.
+pub(crate) fn given_methods(class: u32) -> Vec<(&'static str, &'static str)> {
     let api = api();
-    matches!(name, "entered" | "spawned" | "playing")
-        && api.is_a(class as usize, api.class("Players").unwrap())
-        && api.member(class as usize, name).is_none()
-}
-
-/// Whether `name` is Rivet's own `player.life`, the life of the player's
-/// character now, which Roblox's `Player` has no member of that name for.
-pub(crate) fn life_member(class: u32, name: &str) -> bool {
-    let api = api();
-    name == "life"
-        && api.is_a(class as usize, api.class("Player").unwrap())
-        && api.member(class as usize, name).is_none()
+    let is = |name: &str| api.is_a(class as usize, api.class(name).unwrap());
+    let mut out = Vec::new();
+    if is("BasePart") {
+        out.push(("entered", "entered(heard: block(Player, Lifetime)): `on pad.entered |player, stay|` runs as each player comes into the part; `stay` ends when they are out of it"));
+        out.push(("players", "players() -> [Player]: who is in the part now"));
+    }
+    if is("Players") {
+        out.push(("entered", "entered(heard: block(Player, Lifetime)): `on Players.entered |player, stay|` runs once a joining player can play, past loading and any pre-roll ad; `stay` ends when they leave"));
+        out.push(("playing", "playing() -> [Player]: who can play now, in the order they came in: not those still loading or watching a pre-roll ad"));
+        out.push(("spawned", "spawned(heard: block(Player, Character, Lifetime)): `on Players.spawned |player, character, life|` runs once each life of a character of a player who can play; `life` ends when the character dies, is removed or the player leaves"));
+    }
+    if is("Player") {
+        out.push(("life", "life() -> Lifetime?: the life of the player's character now, from its spawn until it dies, is removed or the player leaves; nil while none lives"));
+    }
+    out
 }
 
 /// The file `@file` names, checked: a path in the game's folder, with `/`

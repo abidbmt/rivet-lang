@@ -443,7 +443,7 @@ on Players.spawned |player, character, life| {
 -- Health and mana come back each second, half as fast in a fight for mana and not at all for
 -- health, by whole points as the original gives them.
 every(1) {
-    for player in Players.playing {
+    for player in Players.playing() {
         let vitals = Vitals.of(player) ?? continue
         let humanoid = player.Character?.Humanoid ?? continue
 

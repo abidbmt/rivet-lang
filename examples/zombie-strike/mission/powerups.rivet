@@ -110,7 +110,7 @@ fn take(kind: Powerup) {
         Nothing => .Nothing
     }
 
-    for player in Players.playing {
+    for player in Players.playing() {
         quicken(player, POWERUP_SPEED, POWERUP_TIME)
         let root = player.Character?.HumanoidRootPart ?? continue
         let light = PointLight(Color: kind.color(), Brightness: 18, Range: 9, Parent: root)
@@ -148,7 +148,7 @@ fn take(kind: Powerup) {
 -- The tank's pulse: every zombie near a living player is hurt by their level's damage.
 
 fn tank_pulse() {
-    for player in Players.playing {
+    for player in Players.playing() {
         let root = player.Character?.HumanoidRootPart ?? continue
         let level = Profile.of(player)?.level ?? 1
         let damage = linear_then_log(20, 350, 15, level)

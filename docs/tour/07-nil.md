@@ -9,6 +9,11 @@ let ages: [string: int] = ["Ana": 9, "Bo": 4]
 let age = ages["Cy"]
 ```
 
+```luau,beside
+local ages: { [string]: number } = { Ana = 9, Bo = 4 }
+local age = ages["Cy"] -- typed number, and it is nil
+```
+
 Reading a map gives `int?`, since the key may not be there. Using it as an `int` is a compile error:
 
 ```rivet,fails
@@ -36,6 +41,10 @@ There are a few ways to handle it.
 print((age ?? 0) + 1)
 ```
 
+```luau,beside
+print((age or 0) + 1)
+```
+
 `??` can also leave instead of giving a value: `?? return` leaves the function, `?? continue` and `?? break` the loop, and `?? error("...")` stops with a message. After the line, the name is plain `int`:
 
 ```rivet
@@ -52,6 +61,30 @@ for name in ["Ana", "Cy", "Bo"] {
 print(age_next_year("Ana"))
 ```
 
+```luau,beside
+local function ageNextYear(name: string): number
+	local now = ages[name]
+
+	if now == nil then
+		return 0
+	end
+
+	return now + 1
+end
+
+for _, name in { "Ana", "Cy", "Bo" } do
+	local found = ages[name]
+
+	if found == nil then
+		continue
+	end
+
+	print(`{name} is {found}`)
+end
+
+print(ageNextYear("Ana"))
+```
+
 This is the shape most Rivet code has: take what you need at the top, leave when it isn't there, and the rest of the block is free of `nil`.
 
 ## if let
@@ -64,6 +97,16 @@ if let bo = ages["Bo"] {
 } else {
     print("no Bo")
 }
+```
+
+```luau,beside
+local bo = ages["Bo"]
+
+if bo ~= nil then
+	print(`Bo is {bo}`)
+else
+	print("no Bo")
+end
 ```
 
 `while let` does the same in a loop ([chapter 4](04-control-flow.md)).
@@ -88,12 +131,30 @@ ana.best = 12
 print(best_of(ana))
 ```
 
+```luau,beside
+type Player2 = { name: string, best: number? }
+
+local function bestOf(p: Player2): number
+	return p.best or 0
+end
+
+local ana: Player2 = { name = "Ana" }
+print(bestOf(ana))
+ana.best = 12
+print(bestOf(ana))
+```
+
 ## ! when you know better
 
 `!` takes the value out, and stops with an error naming the expression if it is `nil`. Use it where `nil` would be a bug, not a case to handle:
 
 ```rivet
 let nine = ages["Ana"]!
+print(nine)
+```
+
+```luau,beside
+local nine = assert(ages["Ana"], "Ana has no age")
 print(nine)
 ```
 
@@ -123,6 +184,22 @@ on workspace.ChildAdded |child| {
 }
 ```
 
+```luau,beside
+workspace.ChildAdded:Connect(function(child)
+	if not child:IsA("Model") then
+		return
+	end
+
+	local head = child:FindFirstChild("Head")
+
+	if head == nil or not head:IsA("BasePart") then
+		return
+	end
+
+	head.Color = Color3.fromRGB(255, 0, 0)
+end)
+```
+
 `as?` checks an Instance's class: `child as? Model` is a `Model?`, the child if it is a Model and `nil` if not. `x is Model` asks the same as a `bool`.
 
 `?.` reads a field or calls a method through a value that may be `nil`, giving `nil`, and skips the rest of the chain:
@@ -133,6 +210,19 @@ let leaves = found?.FindFirstChild("Leaves") as? BasePart
 let top = leaves?.CFrame.Position
 leaves?.Destroy()
 print(top?.Y ?? 0)
+```
+
+```luau,beside
+local found = workspace:FindFirstChild("Tree")
+local leaves = if found then found:FindFirstChild("Leaves") else nil
+local top: Vector3? = nil
+
+if leaves and leaves:IsA("BasePart") then
+	top = leaves.Position
+	leaves:Destroy()
+end
+
+print(if top then top.Y else 0)
 ```
 
 `found?.FindFirstChild("Leaves")` is `nil` when there is no tree, instead of the error Luau gives for indexing `nil`. Chains of `FindFirstChild` with a check at each step become one line.

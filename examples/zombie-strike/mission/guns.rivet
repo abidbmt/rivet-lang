@@ -209,13 +209,13 @@ fn show_damage(player: Player, body: Model, damage: number, crit: bool) {
 }
 
 on RunService.Heartbeat {
-    for player in Players.playing {
+    for player in Players.playing() {
         let arms = Arms.of(player) ?? continue
 
         for d in arms.dealt {
             damage_number(player, d.body, d.damage, d.crit)
 
-            for other in Players.playing {
+            for other in Players.playing() {
                 if other != player {
                     damage_number(other, d.body, d.damage, false)
                 }

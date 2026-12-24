@@ -45,7 +45,7 @@ on Tower.ring.Pressed |player| {
 on Tower.wind.Pressed |player| {
     let climber = Climber.of(player) ?? return
     let body = player.Character ?? return
-    let life = player.life ?? return
+    let life = player.life() ?? return
 
     if Moment.now() < climber.wind_ready {
         return

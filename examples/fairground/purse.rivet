@@ -29,7 +29,7 @@ pub fn since_opened() -> number {
 }
 
 every(1) {
-    var rows = Players.playing.map(|p| Row(name: p.DisplayName, won: Purse.of(p)?.won ?? 0))
+    var rows = Players.playing().map(|p| Row(name: p.DisplayName, won: Purse.of(p)?.won ?? 0))
     rows.sort(|a, b| a.won > b.won)
 
     while rows.len() > BOARD_ROWS {

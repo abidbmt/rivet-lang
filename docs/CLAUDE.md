@@ -1,0 +1,27 @@
+# Writing the docs
+
+The [documentation](README.md) teaches Rivet to people; [agents.md](agents.md) is for an AI agent that writes a game. How Rivet itself is written is [style.md](style.md).
+
+## How these pages are kept true
+
+`compiler/tests/docs.rs` reads every page. A `rivet` code block is compiled; a block of what Rivet prints is checked against what it prints today. So when Rivet changes, a page that no longer holds fails `cargo test`, and is fixed in the same pull request. For writers:
+
+- Every ```` ```rivet ```` block on a page adds to one program, the page's, which compiles at `-O0` and `-O1` with no warning but a name nothing uses. A block whose first line is `-- name.rivet` is that file of it; the rest is `main.rivet`.
+- ```` ```rivet,new ```` starts a new program with that block.
+- ```` ```rivet,fails ```` is a program on its own that must not compile; the ```` ```text ```` block after it is exactly what Rivet says. ```` ```rivet,warns ```` is the same for warnings.
+- A ```` ```text ```` block right after a ```` ```rivet ```` block that starts `$ rivet run`, `$ rivet test` or `$ rivet check` is run, on the program as it stands, and must print the rest of the block.
+- ```` ```luau,beside ```` right after a ```` ```rivet ```` block is the Luau a careful hand writes for it, and [the site](https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5) shows the two side by side. On a page that runs its program with `$ rivet run`, that Luau runs too and must print what the Rivet beside it prints. Write the Luau you would be proud of, with today's Roblox calls: a bad version flatters Rivet and teaches nobody.
+- [What changed](changed.md) has an entry for each change to how Rivet looks, newest first, under its day: a title, the reason in a line or two, what was written before as ```` ```rivet,before ```` or ```` ```luau,before ````, and the new form as ```` ```rivet,new ````, a program that compiles alone. A pull request that changes a form adds its entry. ```` ```rivet,piece ```` marks a new form that needs a file or package the page doesn't show, so nothing checks it but its layout.
+- ```` ```luau ```` blocks compile with Luau's own compiler. One whose first line is `-- place/ReplicatedStorage/Pets.luau` is that file of the game's `place/` folder, for the programs after it that `use` it.
+- Every block is in `rivet fmt`'s layout, and every link to a file goes to one that is there.
+- The [commands' reference](reference/commands.md) has a section for each command `rivet` lists.
+
+## What these pages take from the best
+
+Each kind of page answers one kind of question, as the [Diátaxis](https://diataxis.fr) framework sorts them: the tour teaches, guides do a job, the reference states, and Coming from Luau explains. From the docs people praise most:
+
+- **The Rust Book**: a tour that builds up in order, so each chapter needs only the ones before it, and ends in a project that uses all of it. Errors are shown in full, as the compiler prints them, and read.
+- **The Go and Gleam tours**: one idea a section, a short sample for each, and every sample runs. On [Rivet's site](https://claude.ai/artifact/CqYVsvD4rKMn2W1DHUDQG5), each opens in the playground.
+- **rustc's error index and Elm's errors**: an error says what is wrong in plain words and how to fix it; [Errors explained](errors.md) gives each one a sample that fails and its fix.
+- **The Svelte tutorial**: a whole game at the end, in steps, so you see how the parts meet.
+- **Luau's and Roblox's own docs**: the reference states facts in short entries, and the Roblox guides start from the job ("save a player's coins"), not the API.

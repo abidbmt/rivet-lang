@@ -84,7 +84,7 @@ assets.rivet:33:9: error: an asset id is written as its number
 
 45. **What belongs to one life is reset by hand,** in part: the hold, the heavy walk and the slow
     speed end together, with the log or the woodcutter's life, through one `Lifetime` within
-    `player.life`, so a woodcutter who dies drops the log at once, not at the next spawn.
+    `player.life()`, so a woodcutter who dies drops the log at once, not at the next spawn.
 
 On real Roblox (`tests/roblox/run.py timber`, 33 checks), Ava is an R15 character as Roblox makes
 one. Her chop and hold load on her Animator and Roblox loads their lengths; every sound loads from

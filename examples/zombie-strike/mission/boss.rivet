@@ -46,7 +46,7 @@ fn boss_hit(player: Player, damage: (number, number)) {
 pub fn start_boss(room: Room) {
     respawn_at = room.respawn
 
-    for player in Players.playing {
+    for player in Players.playing() {
         player.Character?.PivotTo(CFrame(respawn_at))
     }
 
@@ -55,7 +55,7 @@ pub fn start_boss(room: Room) {
     walker.body.AddTag("Boss")
     walker.body.HumanoidRootPart.Anchored = true
     let base = DUNGEON.level().boss_health ?? 2000
-    let health = base * (1 + HEALTH_PER_PLAYER * (Players.playing.len() - 1))
+    let health = base * (1 + HEALTH_PER_PLAYER * (Players.playing().len() - 1))
     walker.body.Humanoid.MaxHealth = health
     walker.body.Humanoid.Health = health
     walker.body.Name = "Giga Zombie"
@@ -67,7 +67,7 @@ pub fn start_boss(room: Room) {
             die(goon)
         }
 
-        for player in Players.playing {
+        for player in Players.playing() {
             ForceField(Parent: player.Character)
         }
 
@@ -97,7 +97,7 @@ fn throw_boulder(walker: Walker) {
     let alive: [Vector3] = []
     let dead: [Vector3] = []
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let body = player.Character ?? continue
 
         if body.Humanoid.Health > 0 {
@@ -117,7 +117,7 @@ fn throw_boulder(walker: Walker) {
     boulder_thrown.all(walker.body.HumanoidRootPart.Position + Vector3(0, 8, 0), target)
     await task.wait(BOULDER_FLIGHT)
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let root = player.Character?.HumanoidRootPart ?? continue
 
         if (root.Position - target).Magnitude <= BOULDER_REACH {
@@ -159,7 +159,7 @@ fn ring(from: Vector3) {
 
         let reach = RING_REACH * math.sin(t * math.pi / 2)
 
-        for player in Players.playing {
+        for player in Players.playing() {
             if hit.has(player) {
                 continue
             }

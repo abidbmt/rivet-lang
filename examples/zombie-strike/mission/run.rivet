@@ -58,7 +58,7 @@ on zombie_died |walker| {
     }
 
     if xp > 0 {
-        for player in Players.playing {
+        for player in Players.playing() {
             give_xp(player, xp, walker.body.HumanoidRootPart.Position)
         }
     }
@@ -129,7 +129,7 @@ pub fn open_next() {
         Boss => {}
     }
 
-    for player in Players.playing {
+    for player in Players.playing() {
         quicken(player, SPEED_BONUS, SPEED_TIME)
     }
 
@@ -187,7 +187,7 @@ fn begin() {
 }
 
 fn everyone_here() -> bool {
-    Players.playing.filter(|player| player.Character != nil).len() >= MEMBERS
+    Players.playing().filter(|player| player.Character != nil).len() >= MEMBERS
 }
 
 on Players.spawned |_, _, _| {

@@ -158,7 +158,7 @@ server remote fn sharpen(player: Player) {
 fn ranking() -> [Entry] {
     let all: [Entry] = []
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let workshop = Workshop.of(player) ?? continue
         all.push(Entry(name: player.DisplayName, made: workshop.made))
     }
@@ -222,7 +222,7 @@ Part(
 
 -- Each second every helper makes its gears; every third, the board goes out.
 every(1) {
-    for player in Players.playing {
+    for player in Players.playing() {
         let workshop = Workshop.of(player) ?? continue
         let made = rate(workshop)
         workshop.gears += made

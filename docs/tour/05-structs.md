@@ -13,6 +13,21 @@ let gold = Coin(name: "Gold", value: 5)
 print(gold.value)
 ```
 
+```luau,beside
+type Coin = {
+	name: string,
+	value: number,
+	size: number,
+}
+
+local function newCoin(name: string, value: number, size: number?): Coin
+	return { name = name, value = value, size = size or 2 }
+end
+
+local gold = newCoin("Gold", 5)
+print(gold.value)
+```
+
 A struct is made with its fields named, in any order. A field with a default can be left out. Leaving out one that has none, naming one it doesn't have, or reading a field with a typo is a compile error:
 
 ```rivet,fails
@@ -44,12 +59,24 @@ same.value += 1
 print(gold.value)
 ```
 
+```luau,beside
+local same = gold
+same.value += 1
+print(gold.value)
+```
+
 `copy()` makes a new struct with the same field values:
 
 ```rivet
 let spare = gold.copy()
 spare.value = 1
 print("{gold.value} and {spare.value}")
+```
+
+```luau,beside
+local spare = table.clone(gold)
+spare.value = 1
+print(`{gold.value} and {spare.value}`)
 ```
 
 ## Methods
@@ -80,6 +107,32 @@ token.spend()
 print(token.worth(2))
 ```
 
+```luau,beside
+local Token = {}
+Token.__index = Token
+
+function Token.new(value: number)
+	return setmetatable({ value = value, spent = false }, Token)
+end
+
+function Token.gold()
+	return Token.new(10)
+end
+
+function Token:worth(bonus: number): number
+	return if self.spent then 0 else self.value + bonus
+end
+
+function Token:spend()
+	self.spent = true
+end
+
+local token = Token.gold()
+print(token:worth(2))
+token:spend()
+print(token:worth(2))
+```
+
 There is no `:` beside `.` as in Luau, so there is no call that forgets `self`.
 
 ## Generic structs
@@ -103,6 +156,30 @@ let names: Stack[string] = Stack()
 names.push("Ana")
 names.push("Bo")
 print(names.size())
+```
+
+```luau,beside
+local Stack = {}
+Stack.__index = Stack
+
+type Stack<T> = typeof(setmetatable({} :: { items: { T } }, Stack))
+
+function Stack.new<T>(): Stack<T>
+	return setmetatable({ items = {} :: { T } }, Stack)
+end
+
+function Stack.push<T>(self: Stack<T>, item: T)
+	table.insert(self.items, item)
+end
+
+function Stack.size<T>(self: Stack<T>): number
+	return #self.items
+end
+
+local names: Stack<string> = Stack.new()
+names:push("Ana")
+names:push("Bo")
+print(names:size())
 ```
 
 ## Traits
@@ -155,7 +232,73 @@ print(total(wares))
 print(Crate(wares: wares).label())
 ```
 
+```luau,beside
+type Priced = { price: (any) -> number }
+
+-- The default, called on whatever has a price.
+local function label(item: Priced): string
+	return `{item:price()} coins`
+end
+
+local Ware = {}
+Ware.__index = Ware
+
+function Ware.new(cost: number)
+	return setmetatable({ cost = cost }, Ware)
+end
+
+function Ware:price(): number
+	return self.cost
+end
+
+local Crate = {}
+Crate.__index = Crate
+
+function Crate.new(wares: { Priced })
+	return setmetatable({ wares = wares }, Crate)
+end
+
+local function total(items: { Priced }): number
+	local sum = 0
+
+	for _, item in items do
+		sum += item:price()
+	end
+
+	return sum
+end
+
+function Crate:price(): number
+	return total(self.wares)
+end
+
+local wares = { Ware.new(4), Ware.new(9) }
+print(total(wares))
+print(label(Crate.new(wares)))
+```
+
 A trait is not a type: a list holds one type. Things of several kinds in one list are an enum's cases ([chapter 6](06-enums.md)).
+
+A struct that says it is one and leaves a method out doesn't compile. In Luau, the missing method is `nil`, and the call stops the first time such an item is in the list:
+
+```rivet,fails
+trait Priced {
+    fn price(self) -> int
+}
+
+struct Ware: Priced {
+    cost: int
+}
+
+print(Ware(cost: 4).cost)
+```
+
+```text
+main.rivet:5:8: error[no-member]: `Ware` is `Priced`, and has no `price`
+  5 | struct Ware: Priced {
+    |        ^^^^
+   help: write `fn price(self) -> int { ... }` inside `Ware`
+```
 
 ## Walking a struct with for
 
@@ -180,6 +323,23 @@ for n in Countdown(left: 3) {
 }
 ```
 
+```luau,beside
+local function countdown(left: number): () -> number?
+	return function()
+		if left == 0 then
+			return nil
+		end
+
+		left -= 1
+		return left + 1
+	end
+end
+
+for n in countdown(3) do
+	print(n)
+end
+```
+
 ## Value structs
 
 Two structs are `==` when they are the same struct, not when their fields match. A `value struct` is its values instead: its fields are fixed once it is made, and two made with the same values are the same one. So `==` compares values, and a map or a set finds one by its values:
@@ -196,7 +356,40 @@ print(taken[Seat(row: 2, number: 7)] ?? "free")
 print(Seat(row: 1, number: 1) == Seat(row: 1, number: 1))
 ```
 
+```luau,beside
+type Seat = { row: number, number: number }
+
+-- Two tables are never the same key, so the seat becomes a string.
+local function seatKey(seat: Seat): string
+	return `{seat.row},{seat.number}`
+end
+
+local taken: { [string]: string } = {}
+taken[seatKey({ row = 2, number = 7 })] = "Ana"
+print(taken[seatKey({ row = 2, number = 7 })] or "free")
+print(seatKey({ row = 1, number = 1 }) == seatKey({ row = 1, number = 1 }))
+```
+
 A change is a new one, `Seat(row: seat.row + 1, number: seat.number)`. Its fields hold values that never change themselves: numbers, strings, bools, enum cases, Vector3s, Instances and other value structs.
+
+Setting a field of one is an error:
+
+```rivet,fails
+value struct Seat {
+    row: int
+    number: int
+}
+
+let seat = Seat(row: 2, number: 7)
+seat.row = 3
+```
+
+```text
+main.rivet:7:1: error[read-only]: `Seat` is a value struct, so its fields are fixed once it is made
+  7 | seat.row = 3
+    | ^^^^^^^^
+   help: make a new one with the field changed: `Seat(row: ...)`
+```
 
 ## Taking a struct apart
 
@@ -206,6 +399,12 @@ A change is a new one, `Seat(row: seat.row + 1, number: seat.number)`. Its field
 let seat = Seat(row: 4, number: 12)
 let Seat(row, number: n) = seat
 print("row {row}, seat {n}")
+```
+
+```luau,beside
+local seat: Seat = { row = 4, number = 12 }
+local row, n = seat.row, seat.number
+print(`row {row}, seat {n}`)
 ```
 
 It works after `for` and `if let` too, as a tuple's pattern does.
@@ -225,6 +424,31 @@ value struct Purse {
 
 var bag = Purse(coins: 5)
 bag += Purse(coins: 7)
+print(bag)
+```
+
+```luau,beside
+local Purse = {}
+Purse.__index = Purse
+
+function Purse.new(coins: number)
+	return table.freeze(setmetatable({ coins = coins }, Purse))
+end
+
+function Purse.__add(a, b)
+	return Purse.new(a.coins + b.coins)
+end
+
+function Purse.__eq(a, b)
+	return a.coins == b.coins
+end
+
+function Purse.__tostring(purse)
+	return `Purse(coins: {purse.coins})`
+end
+
+local bag = Purse.new(5)
+bag += Purse.new(7)
 print(bag)
 ```
 

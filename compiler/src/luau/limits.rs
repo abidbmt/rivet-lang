@@ -114,79 +114,125 @@ pub struct Report {
 
 /// Reads `text` and gives where it passes `limits`, or Luau's depth.
 pub fn check(text: &str, limits: Limits) -> Report {
-    let tokens = lex(text);
-    let mut p = Parser::new(tokens);
-    p.chunk();
-    let mut report = Report {
-        functions: p
-            .funcs
-            .iter()
-            .map(|f| Function {
-                line: f.line,
-                end: f.end,
-                name: f.name.clone(),
-            })
-            .collect(),
-        locals: p
-            .locals
-            .iter()
-            .map(|l| Local {
-                name: l.name.clone(),
-                line: l.line,
-                function: l.func,
-                captured: l.captured,
-                in_loop: l.in_loop,
-                fixed: l.block.is_none(),
-            })
-            .collect(),
-        past: Vec::new(),
-    };
-    if let Some(line) = p.too_deep {
-        // Luau stops reading there, and compiles nothing.
-        report.past.push(Past {
-            limit: Limit::Depth,
-            line,
-            function: 0,
-            count: DEPTH + 1,
-            holding: Vec::new(),
-        });
-        return report;
+    Read::new(text).report(limits)
+}
+
+/// A module's Luau, read once, to be counted as it is or with some of its own
+/// names kept in the table `rivet_top` (`super::top`).
+pub struct Read {
+    pub(super) tokens: Vec<Tok>,
+    pub(super) ast: Ast,
+    /// Of `ast.locals`, those that go into `rivet_top`.
+    pub(super) moved: Vec<bool>,
+    too_deep: Option<u32>,
+}
+
+impl Read {
+    pub fn new(text: &str) -> Read {
+        let mut p = Parser::new(lex(text));
+        p.chunk();
+        Read {
+            moved: vec![false; p.locals.len()],
+            ast: Ast {
+                exprs: p.exprs,
+                blocks: p.blocks,
+                funcs: p.funcs,
+                locals: p.locals,
+                written_globals: p.written_globals,
+                uses: p.uses,
+                calls: p.calls,
+            },
+            tokens: p.t,
+            too_deep: p.too_deep,
+        }
     }
-    let ast = Ast {
-        exprs: p.exprs,
-        blocks: p.blocks,
-        funcs: p.funcs,
-        locals: p.locals,
-        written_globals: p.written_globals,
-    };
-    for f in 0..ast.funcs.len() {
-        // Upvalues: the outer locals it reads that hold no constant.
-        let ups: Vec<usize> = ast.funcs[f]
-            .upvals
+
+    /// The outer locals function `f` reads that hold no constant, `rivet_top`
+    /// not among them, and whether it reads that too.
+    pub(super) fn upvalues(&self, f: usize) -> (Vec<usize>, bool) {
+        let all = &self.ast.funcs[f].upvals;
+        let table = all.iter().any(|&l| self.moved[l]);
+        let ups = all
             .iter()
             .copied()
-            .filter(|&l| !ast.const_local(l))
+            .filter(|&l| !self.moved[l] && !self.ast.const_local(l))
             .collect();
-        if ups.len() as u32 > limits.upvalues {
-            report.past.push(Past {
-                limit: Limit::Upvalues,
-                line: ast.funcs[f].line.max(1),
-                function: f,
-                count: ups.len() as u32,
-                holding: ups,
-            });
-        }
-        let mut sim = Sim::new(&ast, f, limits);
-        sim.function();
-        report.past.extend(sim.past);
+        (ups, table)
     }
-    report
+
+    /// Where function `f` passes `limits` in locals and registers.
+    pub(super) fn count(&self, f: usize, limits: Limits) -> Vec<Past> {
+        let mut sim = Sim::new(&self.ast, &self.moved, f, limits);
+        sim.function();
+        sim.past
+    }
+
+    /// Whether the module nests deeper than Luau reads.
+    pub(super) fn too_deep(&self) -> bool {
+        self.too_deep.is_some()
+    }
+
+    /// Where the module passes `limits`, or Luau's depth.
+    pub fn report(&self, limits: Limits) -> Report {
+        let mut report = Report {
+            functions: self
+                .ast
+                .funcs
+                .iter()
+                .map(|f| Function {
+                    line: f.line,
+                    end: f.end,
+                    name: f.name.clone(),
+                })
+                .collect(),
+            locals: self
+                .ast
+                .locals
+                .iter()
+                .map(|l| Local {
+                    name: l.name.clone(),
+                    line: l.line,
+                    function: l.func,
+                    captured: l.captured,
+                    in_loop: l.in_loop,
+                    fixed: l.block.is_none(),
+                })
+                .collect(),
+            past: Vec::new(),
+        };
+        if let Some(line) = self.too_deep {
+            // Luau stops reading there, and compiles nothing.
+            report.past.push(Past {
+                limit: Limit::Depth,
+                line,
+                function: 0,
+                count: DEPTH + 1,
+                holding: Vec::new(),
+            });
+            return report;
+        }
+        for f in 0..self.ast.funcs.len() {
+            let (ups, table) = self.upvalues(f);
+            let count = ups.len() as u32 + table as u32;
+            if count > limits.upvalues {
+                report.past.push(Past {
+                    limit: Limit::Upvalues,
+                    line: self.ast.funcs[f].line.max(1),
+                    function: f,
+                    count,
+                    holding: ups,
+                });
+            }
+            report.past.extend(self.count(f, limits));
+        }
+        report
+    }
 }
 
 // ---------------------------------------------------------------- lexing
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum K {
+pub(super) enum K {
     Name,
     Num,
     Str,
@@ -201,11 +247,14 @@ enum K {
 }
 
 #[derive(Clone, Debug)]
-struct Tok {
+pub(super) struct Tok {
     k: K,
-    s: String,
+    pub(super) s: String,
     line: u32,
     num: f64,
+    /// Its first byte in the text, and the one past its last.
+    pub(super) at: u32,
+    pub(super) end: u32,
 }
 
 fn lex(text: &str) -> Vec<Tok> {
@@ -222,6 +271,8 @@ fn lex(text: &str) -> Vec<Tok> {
             s: s.to_string(),
             line,
             num: 0.0,
+            at: 0,
+            end: 0,
         })
     };
     // The text of an interpolated string from `i` to its next `{` or its
@@ -283,6 +334,7 @@ fn lex(text: &str) -> Vec<Tok> {
     };
     while i < b.len() {
         let c = b[i];
+        let (from, before) = (i, out.len());
         match c {
             b'\n' => {
                 line += 1;
@@ -375,6 +427,8 @@ fn lex(text: &str) -> Vec<Tok> {
                     s: s.to_string(),
                     line,
                     num: parse_number(s),
+                    at: 0,
+                    end: 0,
                 });
             }
             b'.' if b.get(i + 1).is_some_and(u8::is_ascii_digit) => {
@@ -386,6 +440,8 @@ fn lex(text: &str) -> Vec<Tok> {
                     s: s.to_string(),
                     line,
                     num: parse_number(s),
+                    at: 0,
+                    end: 0,
                 });
             }
             c if c == b'_' || c.is_ascii_alphabetic() => {
@@ -416,6 +472,11 @@ fn lex(text: &str) -> Vec<Tok> {
                     }
                 }
             }
+        }
+        // Each step reads one token at most.
+        if let Some(t) = out.get_mut(before) {
+            t.at = from as u32;
+            t.end = i as u32;
         }
     }
     push(&mut out, K::Eof, "", line);
@@ -454,11 +515,11 @@ fn parse_number(s: &str) -> f64 {
 
 // ---------------------------------------------------------------- the tree
 
-type E = usize;
+pub(super) type E = usize;
 type B = usize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Bin {
+pub(super) enum Bin {
     Arith,
     /// `-` and `/`, which have forms for a constant on the left.
     ArithLeft,
@@ -470,7 +531,7 @@ enum Bin {
 }
 
 #[derive(Clone, Debug)]
-enum Ex {
+pub(super) enum Ex {
     Nil,
     Bool(bool),
     Num(f64),
@@ -496,8 +557,9 @@ enum Ex {
 }
 
 #[derive(Clone, Debug)]
-enum St {
-    Local(Vec<usize>, Vec<E>),
+pub(super) enum St {
+    /// The names, their values, and the token after the names.
+    Local(Vec<usize>, Vec<E>, u32),
     LocalFn(usize),
     Fn(E),
     Assign(Vec<E>, Vec<E>),
@@ -518,25 +580,35 @@ enum St {
 }
 
 #[derive(Clone, Debug)]
-struct Stmt {
-    st: St,
+pub(super) struct Stmt {
+    pub(super) st: St,
     /// Its first token.
-    pos: u32,
+    pub(super) pos: u32,
     line: u32,
 }
 
 #[derive(Clone, Debug, Default)]
-struct Block {
-    stmts: Vec<Stmt>,
+pub(super) struct Block {
+    pub(super) stmts: Vec<Stmt>,
 }
 
 #[derive(Clone, Debug)]
-struct FuncDef {
+pub(super) struct FuncDef {
     line: u32,
     end: u32,
     name: Option<String>,
     params: Vec<usize>,
-    body: B,
+    pub(super) body: B,
+    /// The function it is written in, the loops open there around it, and
+    /// whether it is given to an event that comes every frame.
+    pub(super) parent: usize,
+    pub(super) loops: u32,
+    pub(super) every_frame: bool,
+    /// The local it is the value of: `local function f`, or `function f` for
+    /// a local named before.
+    pub(super) named: Option<usize>,
+    /// It has a `return`, not counting those of functions inside it.
+    pub(super) returns: bool,
     /// The locals of functions around it that it reads, or that a function
     /// inside it reads from further out, in order.
     upvals: Vec<usize>,
@@ -546,9 +618,11 @@ struct FuncDef {
 }
 
 #[derive(Clone, Debug)]
-struct LocalDef {
-    name: String,
+pub(super) struct LocalDef {
+    pub(super) name: String,
     line: u32,
+    /// The token that names it where it is declared.
+    pub(super) tok: u32,
     func: usize,
     /// The block it is declared in; `None` for a parameter or a loop's name,
     /// which is never freed before its block ends.
@@ -564,16 +638,30 @@ struct LocalDef {
     in_loop: bool,
 }
 
-struct Ast {
+/// A place that reads or writes a local.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Use {
+    pub(super) local: usize,
+    pub(super) tok: u32,
+    /// The function it is in, and the loops open around it there.
+    pub(super) func: usize,
+    pub(super) loops: u32,
+}
+
+pub(super) struct Ast {
     exprs: Vec<(Ex, u32, u32)>,
-    blocks: Vec<Block>,
-    funcs: Vec<FuncDef>,
-    locals: Vec<LocalDef>,
+    pub(super) blocks: Vec<Block>,
+    pub(super) funcs: Vec<FuncDef>,
+    pub(super) locals: Vec<LocalDef>,
     written_globals: std::collections::HashSet<String>,
+    /// Every use of a local, in the order written.
+    pub(super) uses: Vec<Use>,
+    /// Of `uses`, those that call the local.
+    pub(super) calls: Vec<Use>,
 }
 
 impl Ast {
-    fn ex(&self, e: E) -> &Ex {
+    pub(super) fn ex(&self, e: E) -> &Ex {
         &self.exprs[e].0
     }
 
@@ -616,7 +704,7 @@ impl Ast {
 
     /// A local Luau never puts in a register: it holds a constant and is
     /// never assigned.
-    fn const_local(&self, l: usize) -> bool {
+    pub(super) fn const_local(&self, l: usize) -> bool {
         let d = &self.locals[l];
         !d.written && d.init.is_some_and(|i| self.is_const(i))
     }
@@ -667,7 +755,22 @@ struct Parser {
     /// The functions being read, innermost last: their index and state.
     open: Vec<(usize, FuncState)>,
     written_globals: std::collections::HashSet<String>,
+    uses: Vec<Use>,
+    calls: Vec<Use>,
+    /// The statement being read names an event that comes every frame.
+    every_frame: bool,
 }
+
+/// Roblox's events that come every frame, or every step of its simulation.
+const FRAME_EVENTS: &[&str] = &[
+    "Heartbeat",
+    "Stepped",
+    "RenderStepped",
+    "PreRender",
+    "PreAnimation",
+    "PreSimulation",
+    "PostSimulation",
+];
 
 const BLOCK_END: &[&str] = &["end", "else", "elseif", "until"];
 
@@ -684,6 +787,9 @@ impl Parser {
             locals: Vec::new(),
             open: Vec::new(),
             written_globals: Default::default(),
+            uses: Vec::new(),
+            calls: Vec::new(),
+            every_frame: false,
         }
     }
 
@@ -737,12 +843,13 @@ impl Parser {
         self.open.last().unwrap().0
     }
 
-    fn declare(&mut self, name: String, line: u32, block: Option<B>) -> usize {
+    fn declare(&mut self, name: String, line: u32, tok: u32, block: Option<B>) -> usize {
         let func = self.func();
         let in_loop = self.open.last().unwrap().1.loops > 0;
         self.locals.push(LocalDef {
             name: name.clone(),
             line,
+            tok,
             func,
             block,
             last_use: 0,
@@ -793,6 +900,12 @@ impl Parser {
                         }
                     }
                 }
+                self.uses.push(Use {
+                    local: l,
+                    tok: pos,
+                    func: self.open[n - 1].0,
+                    loops: self.open[n - 1].1.loops,
+                });
                 return Some((l, outer));
             }
         }
@@ -811,6 +924,11 @@ impl Parser {
             name: None,
             params: Vec::new(),
             body: 0,
+            parent: 0,
+            loops: 0,
+            every_frame: false,
+            named: None,
+            returns: false,
             upvals: Vec::new(),
             many_constants: false,
         });
@@ -919,6 +1037,7 @@ impl Parser {
         }
         let pos = self.pos();
         let line = self.line();
+        self.every_frame = false;
         let st = self.stat_kind(b);
         Stmt { st, pos, line }
     }
@@ -934,14 +1053,17 @@ impl Parser {
                     }
                     if self.eat("function") {
                         let line = self.line();
+                        let tok = self.pos();
                         let n = self.name();
-                        let l = self.declare(n.clone(), line, Some(b));
-                        self.function_body(line, false, Some(n));
+                        let l = self.declare(n.clone(), line, tok, Some(b));
+                        let f = self.function_body(line, false, Some(n));
+                        self.funcs[f].named = Some(l);
                         return St::LocalFn(l);
                     }
                     let mut names = Vec::new();
                     loop {
                         let line = self.line();
+                        let tok = self.pos();
                         let n = self.name();
                         if self.is("<") {
                             // `local x <const>`
@@ -952,28 +1074,27 @@ impl Parser {
                         if self.eat(":") {
                             self.skip_type();
                         }
-                        names.push((n, line));
+                        names.push((n, line, tok));
                         if !self.eat(",") {
                             break;
                         }
                     }
+                    let after = self.pos();
                     let values = if self.eat("=") {
                         self.expr_list()
                     } else {
                         Vec::new()
                     };
                     let mut ls = Vec::new();
-                    for (k, (n, line)) in names.into_iter().enumerate() {
-                        let l = self.declare(n, line, Some(b));
-                        ls.push(l);
-                        let _ = k;
+                    for (n, line, tok) in names {
+                        ls.push(self.declare(n, line, tok, Some(b)));
                     }
                     if values.len() == ls.len() {
                         for (&l, &v) in ls.iter().zip(&values) {
                             self.locals[l].init = Some(v);
                         }
                     }
-                    return St::Local(ls, values);
+                    return St::Local(ls, values, after);
                 }
                 "function" => {
                     let line = self.line();
@@ -1000,7 +1121,10 @@ impl Parser {
                         self.constant_seen(key);
                         target = self.ex(Ex::Field(target, false), pos, line);
                     }
-                    self.function_body(line, method, Some(last));
+                    let f = self.function_body(line, method, Some(last));
+                    if let Ex::Local(l, _) = self.exprs[target].0 {
+                        self.funcs[f].named = Some(l);
+                    }
                     return St::Fn(target);
                 }
                 "do" => {
@@ -1085,6 +1209,8 @@ impl Parser {
                 }
                 "return" => {
                     self.i += 1;
+                    let f = self.func();
+                    self.funcs[f].returns = true;
                     let values = if self.at_end()
                         || BLOCK_END.iter().any(|w| self.is_word(w))
                         || self.is(";")
@@ -1186,6 +1312,7 @@ impl Parser {
         self.locals.push(LocalDef {
             name,
             line,
+            tok: 0,
             func,
             block: None,
             last_use: 0,
@@ -1248,12 +1375,19 @@ impl Parser {
             }
         }
         let f = self.funcs.len();
+        let (parent, ref st) = *self.open.last().unwrap();
+        let loops = st.loops;
         self.funcs.push(FuncDef {
             line,
             end: line,
             name,
             params: Vec::new(),
             body: 0,
+            parent,
+            loops,
+            every_frame: std::mem::take(&mut self.every_frame),
+            named: None,
+            returns: false,
             upvals: Vec::new(),
             many_constants: false,
         });
@@ -1509,6 +1643,7 @@ impl Parser {
             if self.is(".") {
                 self.i += 1;
                 let n = self.name();
+                self.every_frame |= FRAME_EVENTS.contains(&n.as_str());
                 self.constant_seen(format!("s:{n}"));
                 e = self.ex(Ex::Field(e, false), pos, line);
             } else if self.is("[") {
@@ -1527,6 +1662,15 @@ impl Parser {
                 || self.is("{")
                 || matches!(self.tok().k, K::Str | K::InterpWhole)
             {
+                if let Ex::Local(l, _) = self.exprs[e].0 {
+                    let open = self.open.last().unwrap();
+                    self.calls.push(Use {
+                        local: l,
+                        tok: self.exprs[e].1,
+                        func: open.0,
+                        loops: open.1.loops,
+                    });
+                }
                 let args = self.args();
                 e = self.ex(Ex::Call(e, false, args), pos, line);
             } else if self.is("<") && self.peek(1).s == "<" {
@@ -1573,6 +1717,8 @@ impl Parser {
 /// One function compiled as Luau compiles it, counting registers and locals.
 struct Sim<'a> {
     a: &'a Ast,
+    /// The locals that go into `rivet_top`, which take no register.
+    moved: &'a [bool],
     f: usize,
     limits: Limits,
     top: u32,
@@ -1592,9 +1738,10 @@ struct Sim<'a> {
 }
 
 impl<'a> Sim<'a> {
-    fn new(a: &'a Ast, f: usize, limits: Limits) -> Sim<'a> {
+    fn new(a: &'a Ast, moved: &'a [bool], f: usize, limits: Limits) -> Sim<'a> {
         Sim {
             a,
+            moved,
             f,
             limits,
             top: 0,
@@ -1760,10 +1907,17 @@ impl<'a> Sim<'a> {
         self.line = s.line;
         let top = self.top;
         match &s.st {
-            St::Local(vars, values) => {
+            St::Local(vars, values, _) if vars.iter().any(|&l| self.moved[l]) => {
+                self.local_moved(vars, values);
+                return;
+            }
+            St::Local(vars, values, _) => {
                 self.local(vars, values);
                 // The locals' registers stay.
                 return;
+            }
+            St::LocalFn(l) if self.moved[*l] => {
+                self.alloc(1);
             }
             St::LocalFn(l) => {
                 let r = match self.try_reuse(*l) {
@@ -1868,6 +2022,26 @@ impl<'a> Sim<'a> {
             }
             St::Return(values) => self.ret(values),
             St::Jump | St::Nothing => {}
+        }
+        self.top = top;
+    }
+
+    /// `local a, b = x, y` as `rivet_top.a, rivet_top.b = x, y`, where all of
+    /// it moves; and `local a, b`, where only those that stay are locals.
+    fn local_moved(&mut self, vars: &[usize], values: &[E]) {
+        let top = self.top;
+        if values.is_empty() {
+            for &l in vars.iter().filter(|&&l| !self.moved[l]) {
+                let r = self.alloc(1);
+                self.push_local(l, r);
+            }
+            return;
+        }
+        if vars.len() == 1 && values.len() == 1 {
+            self.auto(values[0]);
+        } else {
+            let regs = self.alloc(vars.len() as u32);
+            self.expr_list(values, regs, vars.len() as u32);
         }
         self.top = top;
     }

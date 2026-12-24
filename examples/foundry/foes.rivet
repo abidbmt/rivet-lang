@@ -174,7 +174,7 @@ fn target_of(a: Automaton) -> Player? {
     var best: Player? = nil
     var near = math.huge
 
-    for player in Players.playing {
+    for player in Players.playing() {
         if Fighter.of(player)?.down != false {
             continue
         }
@@ -336,7 +336,7 @@ fn fly(bolt: Bolt, dt: number) -> bool {
     bolt.life -= dt
 
     if bolt.back_by == nil {
-        for player in Players.playing {
+        for player in Players.playing() {
             if Fighter.of(player)?.down != false {
                 continue
             }
@@ -380,7 +380,7 @@ fn fly(bolt: Bolt, dt: number) -> bool {
 
     let skip: [Instance] = [hands_folder, held_folder]
 
-    for player in Players.playing {
+    for player in Players.playing() {
         if let body = player.Character {
             skip.push(body)
         }

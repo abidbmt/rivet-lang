@@ -300,7 +300,7 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             .map(|out| print!("{out}")),
         ["lsp"] => rivet::editor::server::run(),
         ["debug"] => rivet::debug::serve(luau_binary()),
-        ["check", path] => return check(Path::new(path)),
+        ["check", path] => return check(Path::new(path), level),
         ["explain"] => rivet::codes::explain(None).map(|r| print!("{r}")),
         ["explain", code] => rivet::codes::explain(Some(code)).map(|r| print!("{r}")),
         ["doc"] => return doc(Path::new("."), None),
@@ -730,8 +730,6 @@ fn read(path: &Path) -> Result<SourceFile, String> {
     Ok(SourceFile::alone(name, text))
 }
 
-/// `rivet check`: the game's errors, or else its warnings, and a failure on
-/// either, for CI.
 /// `rivet doc`: a game's own declarations, or one name, as `rivet::doc`
 /// says. With no game in the folder, a name is looked up in Roblox's API
 /// and Rivet's own alone.
@@ -770,7 +768,9 @@ fn doc(dir: &Path, name: Option<&str>) -> ExitCode {
     }
 }
 
-fn check(path: &Path) -> ExitCode {
+/// `rivet check`: all that would stop a build, or else the game's warnings, and
+/// a failure on either, for CI.
+fn check(path: &Path, level: Level) -> ExitCode {
     let file = if path.is_dir() {
         rivet::project::root_of(path)
             .and_then(|root| rivet::packages::install(&root, &mut log))
@@ -788,7 +788,18 @@ fn check(path: &Path) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    match rivet::warnings(&file) {
+    // The Luau is written too: some mistakes show only there, such as a call
+    // with more values than Luau takes. What a build reads of the game's
+    // `place/` after that is read here as well.
+    let checked = rivet::compile_sides(&file, level).map(|s| s.warnings);
+    if checked.is_ok()
+        && path.is_dir()
+        && let Err(e) = rivet::project::place_parts(path)
+    {
+        eprintln!("{}", e.trim_end());
+        return ExitCode::FAILURE;
+    }
+    match checked {
         Ok(w) if w.is_empty() => {
             println!("{}: no errors, no warnings", path.display());
             ExitCode::SUCCESS

@@ -1,0 +1,128 @@
+-- What runs between two reads of one value may change it, or stop before the
+-- second: each of these was once left out of the optimizer's lists of what
+-- changes something, and ran in another order at -O1.
+struct Box {
+    n: int
+}
+
+let failed = [1, 2, 3]
+
+entity struct Spark {
+    at: int
+}
+
+fn both(spark: Spark, a: int, b: int) -> int {
+    spark.at * 100 + a * 10 + b
+}
+
+-- A new thing, before a read that can stop.
+fn add(i: int) -> int {
+    return both(Spark.add(at: i), failed[i], failed[i])
+}
+
+print("add {add(1)}, {Spark.len()} there")
+
+after(0) {
+    print(add(5))
+}
+
+after(1) {
+    print("the stop came after the add: {Spark.len()} there")
+}
+
+-- A lifetime that ends runs the `defer`s of what was tied to it.
+fn end(box: Box, life: Lifetime) -> string {
+    let before = box.n
+    life.end()
+    let later = box.n
+    "{before}, then {later}"
+}
+
+let box = Box(n: 0)
+let life = Lifetime()
+
+spawn until life {
+    defer {
+        box.n += 1
+    }
+
+    loop {
+        await task.wait(1)
+    }
+}
+
+print("a lifetime ended: {end(box, life)}")
+
+-- `on life.ended` of one that has ended already runs at once.
+struct Bell {
+    rung: int
+}
+
+fn hear(bell: Bell, life: Lifetime) -> string {
+    let before = bell.rung
+
+    on life.ended {
+        bell.rung += 1
+    }
+
+    let later = bell.rung
+    "{before}, then {later}"
+}
+
+print("heard at once: {hear(Bell(rung: 0), life)}")
+
+-- A state set again ends what was tied to its case.
+enum Mode {
+    Idle -> Busy
+    Busy -> Idle
+}
+
+struct Guard {
+    mode: Mode
+    let_go: int
+}
+
+fn turn(guard: Guard) -> string {
+    let before = guard.let_go
+    guard.mode = .Busy
+    let later = guard.let_go
+    "{before}, then {later}"
+}
+
+let guard = Guard(mode: .Idle, let_go: 0)
+
+spawn until guard.mode {
+    defer {
+        guard.let_go += 1
+    }
+
+    loop {
+        await task.wait(1)
+    }
+}
+
+print("a state left: {turn(guard)}")
+
+-- An int's division by 0 stops, before a read that can stop, and read or not.
+fn sum(a: int, b: int, c: int) -> int {
+    a + b + c
+}
+
+fn split(players: int, i: int) -> int {
+    sum(10 // players, failed[i], failed[i])
+}
+
+fn lost(players: int) -> int {
+    let _ = 10 % players
+    1
+}
+
+print("split {split(2, 1)}, {lost(3)}")
+
+after(2) {
+    print(split(0, 5))
+}
+
+after(3) {
+    print(lost(0))
+}

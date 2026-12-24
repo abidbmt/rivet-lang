@@ -61,7 +61,7 @@ every(0.05) {
 every(0.25) {
     work_on()
 
-    for player in Players.playing {
+    for player in Players.playing() {
         settle_reload(Soldier.of(player) ?? continue)
     }
 }

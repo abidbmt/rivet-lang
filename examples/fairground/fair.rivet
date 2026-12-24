@@ -268,7 +268,7 @@ pub fn choose_prize(player: Player, purse: Purse) {
 }
 
 fn stands_in(player: Player, area: Part) -> bool {
-    area.players.contains(player)
+    area.players().contains(player)
 }
 
 on Hands.work.Pressed |player| {

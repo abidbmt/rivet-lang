@@ -109,7 +109,7 @@ fn finish(now: Outcome) {
         tell.all("A draw.")
     }
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let record = Record.of(player) ?? continue
         record.matches += 1
 
@@ -133,7 +133,7 @@ pub fn start_match() {
 
     Score.reset()
 
-    for player in Players.playing {
+    for player in Players.playing() {
         let soldier = Soldier.of(player) ?? continue
 
         match soldier.life {

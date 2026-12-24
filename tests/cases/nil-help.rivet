@@ -23,7 +23,7 @@ fn height(player: Player) -> number? {
 }
 
 fn anchor_all() {
-    for player in Players.playing {
+    for player in Players.playing() {
         let root = root_of(player)
         root.Anchored = true
     }

@@ -195,7 +195,7 @@ on hut.entered |player| {
 main.rivet:3:8: error[no-member]: Model has no `entered`
   3 | on hut.entered |player| {
     |        ^^^^^^^
-   help: a part holds players: `entered` and `players` are a `BasePart`'s
+   help: `entered` is a method an `impl` adds to `BasePart`, and a `Model` is none
 ```
 
 A player is in a part's box, so only a part has `entered` and `players`. For a model, put a part around it with `CanCollide: false` and `CanQuery: false`, and ask that part. [Areas and hits](guides/areas.md) has more.

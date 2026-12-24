@@ -1,0 +1,29 @@
+impl-errors.rivet:5:6: error[no-member]: `Coin` is the game's own: its methods go inside it
+  5 | impl Coin {
+    |      ^^^^
+   help: write them inside `Coin`'s braces; an `impl` adds methods to a Roblox class, `impl BasePart { }`
+impl-errors.rivet:11:6: error[no-member]: an `impl` adds methods to a Roblox class, and `number` is none
+  11 | impl number {
+     |      ^^^^^^
+    help: `impl BasePart { fn players(self) -> [Player] { ... } }`
+impl-errors.rivet:22:8: error[twice]: a method an `impl` adds to `Instance` starts with a lower case letter: Roblox's start with a capital, and may add `Top` one day
+  22 |     fn Top(self) -> int {
+     |        ^^^
+    help: `top`
+impl-errors.rivet:26:8: error[values]: `make` is called on an `Instance`, so it takes `self` first
+  26 |     fn make() -> Part {
+     |        ^^^^
+impl-errors.rivet:38:14: error[no-member]: `top` is a method: `pad.top()` calls it
+  38 | let at = pad.top
+     |              ^^^
+impl-errors.rivet:39:5: error[read-only]: `top` is a method, and can't be set
+  39 | pad.top = Vector3(0, 0, 0)
+     |     ^^^
+impl-errors.rivet:41:11: error[no-member]: Model has no `top`
+  41 | print(box.top())
+     |           ^^^
+    help: `top` is a method an `impl` adds to `BasePart`, and a `Model` is none
+impl-errors.rivet:44:10: error[planned]: an `impl` inside a block is planned, not built yet
+  44 |     impl Model {
+     |          ^^^^^
+    help: language.md lists what is built and what is planned

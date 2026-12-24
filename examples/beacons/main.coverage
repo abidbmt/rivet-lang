@@ -1,4 +1,5 @@
 coverage: 89 of 154 lines ran
+  rivet/prelude.rivet:8-19  if not (seconds > 0) {
   rules.rivet:31-35         match self {
   rules.rivet:42-44         Scatter => 60
   rules.rivet:56-60         match self {
@@ -11,7 +12,6 @@ coverage: 89 of 154 lines ran
   rivet/round.rivet:2-11    let ends = os.clock() + seconds
   shots.rivet:72            if shot.turret { TURRET_DAMAGE } else { damage(shot.weapon, shot.level, shot.flown) }
   shots.rivet:76            if shot.turret { "Turret" } else { "{shot.weapon}" }
-  rivet/prelude.rivet:8-19  if not (seconds > 0) {
   round.rivet:126-138       var best = ""
   rivet/time.rivet:3        if whole < 3600 {
   rivet/time.rivet:13-19    if places > 0 {

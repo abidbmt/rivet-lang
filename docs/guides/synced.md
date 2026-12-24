@@ -15,6 +15,29 @@ synced var lot = Lot()
 synced var sales: [string] = []
 ```
 
+```luau,beside
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+type Lot = { name: string, bid: number, leader: string? }
+
+local lot: Lot = { name = "nothing yet", bid = 0 }
+local sales: { string } = {}
+
+local lotRemote = Instance.new("RemoteEvent")
+lotRemote.Name = "Lot"
+lotRemote.Parent = ReplicatedStorage
+
+local salesRemote = Instance.new("RemoteEvent")
+salesRemote.Name = "Sales"
+salesRemote.Parent = ReplicatedStorage
+
+Players.PlayerAdded:Connect(function(player) -- who joins late
+	lotRemote:FireClient(player, lot)
+	salesRemote:FireClient(player, sales)
+end)
+```
+
 The server changes it as any `var`: set it, or change what it holds, through its name or any other name for the same struct or list.
 
 ```rivet
@@ -34,6 +57,45 @@ fn sell() {
 }
 ```
 
+```luau,beside
+local lotChanged = false
+
+local function sendLot() -- once, however often the lot changes in this frame
+	if lotChanged then
+		return
+	end
+
+	lotChanged = true
+
+	task.defer(function()
+		lotChanged = false
+		lotRemote:FireAllClients(lot)
+	end)
+end
+
+local raiseRemote = Instance.new("RemoteEvent")
+raiseRemote.Name = "Raise"
+raiseRemote.Parent = ReplicatedStorage
+
+raiseRemote.OnServerEvent:Connect(function(player, by)
+	-- ...and at most 4 a second from each player, as in the remotes guide
+	if type(by) ~= "number" or by % 1 ~= 0 or by <= 0 then
+		return
+	end
+
+	lot.bid += by
+	lot.leader = player.Name
+	sendLot() -- forgotten here, every screen shows the old bid
+end)
+
+local function sell()
+	table.insert(sales, `{lot.name} for {lot.bid}`)
+	salesRemote:FireAllClients(sales)
+	lot = { name = "a brass key", bid = 0 }
+	sendLot()
+end
+```
+
 Every client reads it as the server last sent it. A screen that reads it follows it, so it is set again when it changes ([screens](screens.md)):
 
 ```rivet
@@ -49,6 +111,41 @@ client {
         }
     }
 }
+```
+
+```luau,beside
+-- In a LocalScript
+local screen = Instance.new("ScreenGui")
+screen.Name = "Lot"
+
+local lotLabel = Instance.new("TextLabel")
+lotLabel.Text = "nothing yet: 0 by nobody"
+lotLabel.Parent = screen
+screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+local lotSent = ReplicatedStorage:WaitForChild("Lot") :: RemoteEvent
+
+lotSent.OnClientEvent:Connect(function(now: Lot)
+	lotLabel.Text = `{now.name}: {now.bid} by {now.leader or "nobody"}`
+end)
+
+local saleLabels: { TextLabel } = {}
+local salesSent = ReplicatedStorage:WaitForChild("Sales") :: RemoteEvent
+
+salesSent.OnClientEvent:Connect(function(now: { string })
+	for _, label in saleLabels do
+		label:Destroy()
+	end
+
+	table.clear(saleLabels)
+
+	for _, sale in now do
+		local label = Instance.new("TextLabel")
+		label.Text = sale
+		label.Parent = screen
+		table.insert(saleLabels, label)
+	end
+end)
 ```
 
 ## When it is sent
@@ -92,6 +189,28 @@ synced var stage = Stage.Waiting
 fn finish(winner: Player?) {
     stage = .Over(winner?.Name)
 }
+```
+
+```luau,beside
+type Stage =
+	{ kind: "Waiting" }
+	| { kind: "Playing", left: number }
+	| { kind: "Over", winner: string? }
+
+local stage: Stage = { kind = "Waiting" }
+
+local stageRemote = Instance.new("RemoteEvent")
+stageRemote.Name = "Stage"
+stageRemote.Parent = ReplicatedStorage
+
+Players.PlayerAdded:Connect(function(player)
+	stageRemote:FireClient(player, stage)
+end)
+
+local function finish(winner: Player?)
+	stage = { kind = "Over" :: "Over", winner = if winner then winner.Name else nil }
+	stageRemote:FireAllClients(stage)
+end
 ```
 
 ## Synced, or a client remote?
