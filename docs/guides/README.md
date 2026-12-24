@@ -22,6 +22,7 @@ Each guide takes one job a Roblox game does, and shows the Rivet for it, start t
 | [A hammer hits a stone](hits.md) | what a hit looks, sounds and feels like, said once and shown in one frame | `ParticleEmitter`, `PointLight`, `Sound` and a camera shake, each started and cleaned up by hand |
 | [Lifetimes and cleanup](lifetimes.md) | handlers, timers and parts that end with a round | Maid, Janitor, Trove |
 | [Many things at once](entities.md) | thousands of bullets, motes or enemies | one table per field by hand, pools |
+| [A camera](camera.md) | behind the shoulder, through a sight, in a car, from above: ranked rules, no cut between them, and never in a wall | one long `RenderStepped` function of `if`s, or the PlayerModule forked |
 | [A crowd that finds its way](crowds.md) | a hundred enemies who come through two doors, round walls, and don't stand in each other | a `Path` of PathfindingService for each enemy, computed again as players move, and bodies that jam |
 | [What a hill hides](seeing.md) | each player told only of what they can see, over a large ground | a ray for each pair of players, or every position sent to everyone |
 | [Change a number while you play](tuning.md) | how fast, how far, how hard: tried in the match, and kept in the file | attributes read again everywhere, and copied back by hand |

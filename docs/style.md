@@ -1723,6 +1723,26 @@ client fn parried(at: Vector3) {
 }
 ```
 
+## The camera
+
+A camera of the game's own is `rivet.camera`: each view a function that says the `View` it wants now or `nil`, and one list that ranks them. Never set `camera.CFrame` in several places, and never by `if`s in one long function: that cuts, and ends in walls.
+
+```rivet
+use rivet.camera.{View, Views}
+
+client fn above_the_field(_: number) -> View? {
+    View(from: Vector3(0, 60, 40), way: CFrame.Angles(-1, 0, 0), through: true)
+}
+
+client let views = Views(rules: [("field", above_the_field)])
+
+client {
+    on RunService.PreRender |dt| {
+        views.draw(dt)
+    }
+}
+```
+
 ## Screens
 
 A screen is written once, as a tree of Instances whose properties read the game's state; when a `var` they read changes, they are set again. A `for` or `if` in the tree is made again when what it reads changes. Write the tree, never a handler that sets `.Text`.

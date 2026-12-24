@@ -1,0 +1,149 @@
+# A camera that never fights the player
+
+Behind the shoulder, through a sight, in a car, above a friend after a death: most games have four or five views. Written by hand they become one long function of `if`s that cuts from one to the next and ends up inside walls. This guide makes three of them in about 10 minutes, each a few lines, with `rivet.camera`.
+
+## 1. The first view
+
+Each view is a rule: a function that says what the player should see now, as a `View`, or `nil` when it wants nothing.
+
+```rivet
+use rivet.camera.{View, Views, level}
+use rivet.gaze.{Gaze}
+
+client input struct Look {
+    @keys(.MouseRightButton, .ButtonL2, touch: "Aim")
+    aim: bool
+}
+
+client let gaze = Gaze(mouse: 0.25, view: 70)
+
+client fn shoulder(_: number) -> View? {
+    let body = Players.LocalPlayer?.Character ?? return nil
+    let head = body.HumanoidRootPart.Position + Vector3(0, 2.5, 0)
+    View(from: head, way: gaze.frame(), aside: 2.5, back: 11)
+}
+```
+
+`from` is the head, a place that is never in a wall. The camera stands `aside` studs to the right of it and `back` studs behind. `way` is where the player's hand looks, here from [`rivet.gaze`](../../framework/gaze.rivet).
+
+An eye is the same without `aside` and `back`.
+
+## 2. The next one
+
+Looking through a sight is nearer and narrower, and comes faster:
+
+```rivet
+client fn sight(_: number) -> View? {
+    if not Look.aim.GetState() {
+        return nil
+    }
+
+    let body = Players.LocalPlayer?.Character ?? return nil
+    let head = body.HumanoidRootPart.Position + Vector3(0, 2.5, 0)
+    View(from: head, way: gaze.frame(), aside: 2, back: 5, wide: 45, comes: 0.15)
+}
+```
+
+And whoever has fallen sees the place from above:
+
+```rivet
+client fn dead(_: number) -> View? {
+    let body = Players.LocalPlayer?.Character ?? return nil
+
+    if body.Humanoid.Health > 0 {
+        return nil
+    }
+
+    View(from: body.HumanoidRootPart.Position, way: gaze.frame() * CFrame.Angles(-0.6, 0, 0), back: 16, comes: 0.8)
+}
+```
+
+## 3. Who wins
+
+One list ranks them. In every frame the first that wants the picture has it:
+
+```rivet
+client let views = Views(rules: [("dead", dead), ("sight", sight), ("shoulder", shoulder)])
+
+client {
+    gaze.run(Look)
+
+    -- While you build the game: which rule has the picture.
+    views.explain()
+
+    on RunService.PreRender |dt| {
+        views.draw(dt)
+    }
+}
+```
+
+That is all of it. Nobody pushes a view or takes it away again, so none is ever left behind.
+
+- **From one to the next it glides.** `comes` is about how many seconds that takes. A new view takes over from where the picture is now, also in the middle of another glide.
+- **The hand always wins.** What the mouse turns is seen in the same frame, on the way too.
+- **It is never in a wall.** It draws in before a wall is in the way, and goes back out slowly. A post that passes between doesn't move it.
+- **Too far to glide**, over 40 studs, or behind a wall, the picture goes dark for a third of a second instead.
+
+`views.explain()` shows, in Studio and never to a player, which rule has the picture, what it asks for and what it gets:
+
+```text
+  dead: wants nothing
+> sight
+  shoulder: not asked
+
+wants: 5.0 back, 2.0 aside, 45.0 degrees
+a wall: 3.1 back, 2.0 aside
+```
+
+## 4. In a car
+
+What turns the player without their hand goes in `rides`. In a seat the picture turns with the car. From behind, `lags` lets it come after the car, by so much of the way a second:
+
+```rivet
+client var car: Model? = nil
+
+client remote fn sit_in(seat: Model?) {
+    car = seat
+}
+
+client fn from_seat(_: number) -> View? {
+    let at = (car ?? return nil).GetPivot()
+    View(from: (at * CFrame(-1.5, 2, 0)).Position, way: gaze.frame(), rides: at.Rotation)
+}
+
+client fn from_behind(_: number) -> View? {
+    let at = (car ?? return nil).GetPivot()
+    View(from: at.Position + Vector3(0, 5, 0), way: gaze.frame(), rides: level(at), lags: 5, back: 25)
+}
+```
+
+`level(at)` is the way the car points, without how it leans.
+
+## 5. From above
+
+`Above` is the view of a game of many units: `pan` moves it, the wheel zooms, and the mouse moves it at the screen's edge.
+
+```rivet
+use rivet.camera.{Above, ground_at}
+
+client let above = Above(from: Vector3.zero, to: Vector3(500, 0, 500))
+
+client fn map(dt: number) -> View? {
+    above.view(Vector2.zero, dt)
+}
+
+client fn under_the_mouse() -> Vector3? {
+    ground_at(UserInputService.GetMouseLocation())
+}
+```
+
+Give `view` what the keys say, as `Pan.move.GetState()`, and call `above.run()` once.
+
+## Good to know
+
+- **Where a shot goes is never the camera's to say.** The picture may still be on its way, or shake. Aim along `views.at`, the eye the rule asked for, or better along what your step says.
+- **Whose view.** With `of: man.id`, another body is another view, though the rule is the same: after a new start the picture doesn't fly across the map.
+- **Your own ground.** Walls are Roblox's parts that collide and aren't seen through; characters never are. `except: [folder]` leaves out more. A game with its own ground gives `free: |from, to| ...`, how much of the way is free, from 0 to 1.
+- **A shake** goes on top: `views.draw(dt, shake: shaken())`, with [`rivet.effect`](hits.md).
+- **Close to a wall** the player's own body can fill the picture. `views.out` says how many studs away the camera is; hide the body below 2.
+- **Roblox's camera** is off from the first frame that a rule wants. When no rule wants one, the last picture stays.

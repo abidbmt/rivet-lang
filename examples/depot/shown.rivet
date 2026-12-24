@@ -4,7 +4,7 @@ use crowd.{STEP}
 use sides.{Side}
 use units.{Kind}
 use wire.{Move, Fresh, Flash}
-use view.{focus, height, look_at}
+use view.{eye}
 use look.{side_color, body_of, drawn, PICKED, SHOT}
 use map.{base_of}
 
@@ -80,7 +80,7 @@ pub client remote fn see_start(side: Side) {
     shown.clear()
     began = math.huge
     my_side = side
-    look_at(base_of(side))
+    eye.focus = base_of(side)
 }
 
 pub client remote fn see_fresh(tick: int, fresh: [Fresh]) {
@@ -261,7 +261,7 @@ client {
         frames.clear()
         let now = step_now()
         let keeps = math.exp(-dt * SLIDES)
-        let sight = height * 1.7
+        let sight = eye.height * 1.7
 
         for (id, unit) in shown {
             if unit.still {
@@ -279,7 +279,7 @@ client {
             let turned = turn(unit, dt)
 
             -- Whoever is out of the picture is moved on only now and then.
-            let out = math.abs(at.X - focus.X) > sight or math.abs(at.Z - focus.Z) > sight
+            let out = math.abs(at.X - eye.focus.X) > sight or math.abs(at.Z - eye.focus.Z) > sight
 
             if out and (id + frame) % 12 != 0 {
                 continue

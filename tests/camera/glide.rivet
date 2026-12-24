@@ -1,0 +1,56 @@
+use rivet.camera.{View, Views}
+use course.{METRE}
+
+-- One evening of a camera: on foot, into the seat of a car that drives off, behind it, through a sight, thrown out, dead,
+-- and with a friend.
+
+pub enum Now { Foot, Seat, Behind, Sight, Thrown, Friend }
+
+pub struct Evening {
+    now: Now = .Foot
+    t: number = 0
+    yaw: number = 0
+    free: fn(Vector3, Vector3) -> number = |_, _| 1
+
+    -- Where they come to lie, a few metres from the car, and where a friend stands.
+    lies: Vector3 = Vector3(130, 1.5, -100)
+    friend: Vector3 = Vector3(150, 6, -90)
+
+    fn car(self) -> CFrame {
+        -- It stands until second 1, and drives a bend.
+        let drives = math.max(self.t - 1, 0)
+        CFrame.Angles(0, -0.5 * drives, 0) * CFrame(Vector3(-30, 1.2, 2 - 4 * math.min(drives, 1) ^ 2) * METRE) + Vector3(30, 0, 0) * METRE
+    }
+
+    fn hand(self) -> CFrame {
+        CFrame.fromOrientation(-0.1, self.yaw, 0)
+    }
+
+    fn views(self) -> Views {
+        Views(
+            rules: [
+                ("friend", |_| if self.now == .Friend { View(from: self.friend, way: self.hand(), aside: 2.7, back: 12, of: 2) } else { nil }),
+                ("dead", |_| if self.now == .Thrown { View(from: self.lies, way: CFrame.fromOrientation(0.3, 2, 0.4), comes: 0.8, wide: 40) } else { nil }),
+                ("sight", |_| if self.now == .Sight { View(from: (self.car() * CFrame(0, 1, 0)).Position, way: self.car().Rotation * self.hand(), wide: 20, comes: 0.15) } else { nil }),
+                ("behind", |_| if self.now == .Behind { View(from: self.car().Position + Vector3(0, 6, 0), way: self.hand(), rides: self.car().Rotation, lags: 5, back: 30, wide: 65) } else { nil }),
+                ("seat", |_| if self.now == .Seat { View(from: (self.car() * CFrame(-1, 2, 0)).Position, way: self.hand(), rides: self.car().Rotation) } else { nil }),
+                ("foot", |_| View(from: Vector3(2, 1.62, 3) * METRE, way: self.hand())),
+            ],
+            free: self.free,
+        )
+    }
+}
+
+pub let STORY: [(number, Now)] = [(0, .Foot), (0.8, .Seat), (2, .Behind), (3, .Seat), (3.5, .Sight), (3.6, .Seat), (4.4, .Thrown), (5.5, .Friend)]
+
+pub fn now_at(t: number) -> Now {
+    var now = Now.Foot
+
+    for (since, what) in STORY {
+        if t >= since {
+            now = what
+        }
+    }
+
+    now
+}
