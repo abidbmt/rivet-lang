@@ -1,0 +1,165 @@
+//! Every player's side in a test: `rivet test` runs the client's program for
+//! each player who joins, with a network between them and the server.
+//!
+//! `tests/players/` holds mistakes only a player's side shows, a program
+//! each, with what `rivet test` says of it in `x.out`: on a perfect network,
+//! and at a ping of 150 ms with 2% lost. `right/x.rivet` does the same job
+//! without the mistake, and passes on both.
+//!
+//! | The mistake | The program |
+//! |---|---|
+//! | A client changes a part, and the server is to see it | `own-change` |
+//! | A client reads what it was never sent | `never-sent` |
+//! | A file's variable, read on both sides | `both-sides`, which doesn't compile |
+//! | A Luau package's variable, on both sides | `package` |
+//! | A client's variable, for two players | `two-players` |
+//! | What was sent first arrives second | `order` |
+//! | A player joins after it was sent | `late` |
+//! | A player leaves with it on its way | `leaves` |
+//!
+//! `RIVET_ACCEPT=1` writes each `x.out` again; then read the diff.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const NETWORKS: [&[&str]; 2] = [&[], &["--ping", "150", "--loss", "2"]];
+
+fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_path_buf()
+}
+
+fn luau_binary() -> PathBuf {
+    if let Some(p) = std::env::var_os("RIVET_LUAU") {
+        return p.into();
+    }
+    let version = std::fs::read_to_string(repo().join("tools/luau-version")).unwrap();
+    let home = std::env::var_os("RIVET_LUAU_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("HOME").unwrap()).join(".cache/rivet-luau")
+        });
+    home.join(version.trim()).join("build/luau")
+}
+
+/// Runs `rivet test <args> <program>` in the repository: whether it passed,
+/// and all it said.
+fn rivet_test(args: &[&str], program: &str) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_rivet"))
+        .arg("test")
+        .args(args)
+        .arg(program)
+        .current_dir(repo())
+        .env("RIVET_LUAU", luau_binary())
+        .output()
+        .unwrap();
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stderr),
+        String::from_utf8_lossy(&out.stdout)
+    );
+    (out.status.success(), said.replace("\r\n", "\n"))
+}
+
+/// What each network makes of a program, as its `x.out` holds it.
+fn on_each_network(program: &str) -> String {
+    let mut said = String::new();
+    for network in NETWORKS {
+        let (_, text) = rivet_test(network, program);
+        let mut asked = network.join(" ");
+        if !asked.is_empty() {
+            asked.push(' ');
+        }
+        said.push_str(&format!("$ rivet test {asked}{program}\n{text}\n"));
+    }
+    said
+}
+
+#[test]
+fn each_mistake_is_caught() {
+    let accept = std::env::var_os("RIVET_ACCEPT").is_some();
+    let mut wrong = Vec::new();
+    for name in [
+        "own-change",
+        "never-sent",
+        "both-sides",
+        "package",
+        "two-players",
+        "order",
+        "late",
+        "leaves",
+    ] {
+        let program = if name == "package" {
+            format!("tests/players/{name}")
+        } else {
+            format!("tests/players/{name}.rivet")
+        };
+        let said = on_each_network(&program);
+        let (caught, _) = rivet_test(NETWORKS[1], &program);
+        assert!(!caught, "{name}: its test passed at 150 ms:\n{said}");
+        let path = repo().join(format!("tests/players/{name}.out"));
+        if accept {
+            std::fs::write(&path, &said).unwrap();
+        } else if std::fs::read_to_string(&path)
+            .unwrap()
+            .replace("\r\n", "\n")
+            != said
+        {
+            wrong.push(format!("{name}.out differs; Rivet says:\n{said}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn without_the_mistake_it_passes() {
+    for file in std::fs::read_dir(repo().join("tests/players/right")).unwrap() {
+        let name = file.unwrap().file_name().into_string().unwrap();
+        for network in NETWORKS {
+            let (passed, said) = rivet_test(network, &format!("tests/players/right/{name}"));
+            assert!(passed, "right/{name} with {network:?}:\n{said}");
+        }
+    }
+}
+
+/// `coin-field` has no code of its own for the client, so its players' sides
+/// hold what Roblox shows them; Fray's draw its fights. `--verbose` counts
+/// what crossed the network, so a run that went another way would show.
+#[test]
+fn games_play_the_same_twice_on_a_bad_network() {
+    for game in ["coin-field", "fray"] {
+        let args = ["--verbose", "--ping", "150", "--loss", "2"];
+        let program = format!("examples/{game}");
+        let (first, second) = std::thread::scope(|s| {
+            let first = s.spawn(|| rivet_test(&args, &program));
+            let second = rivet_test(&args, &program);
+            (first.join().unwrap(), second)
+        });
+        assert!(first.0, "{game}:\n{}", first.1);
+        assert!(first.1.contains("'s side: "), "{game}:\n{}", first.1);
+        assert_eq!(first.1, second.1, "{game} went two ways");
+    }
+}
+
+#[test]
+fn coverage_counts_the_players_side() {
+    let (_, said) = rivet_test(&["--coverage"], "tests/players/two-players.rivet");
+    assert!(
+        said.contains("on the players' sides, coverage: 3 of 3 lines ran"),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_network_is_a_ping_and_a_loss() {
+    for (args, why) in [
+        (["--ping", "fast"], "--ping"),
+        (["--loss", "100"], "--loss"),
+        (["--ping", "-1"], "--ping"),
+    ] {
+        let (passed, said) = rivet_test(&args, "tests/players/right/late.rivet");
+        assert!(!passed && said.contains(why), "{args:?}: {said}");
+    }
+}

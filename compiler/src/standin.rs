@@ -67,6 +67,7 @@ const GLOBALS: &[&str] = &[
     "tick",
     "time",
     "Vector3",
+    "rivet_lerp",
     "Vector2",
     "CFrame",
     "Color3",
@@ -185,8 +186,51 @@ pub fn task_file(module: &crate::luau::Luau, i: usize, sides: Option<&Sides>) ->
     format!(
         "local rivet_require = require local rivet_s = require(\"./server\") {with}local {names} = {} return rivet_s.run(function() {}end)\n",
         values.join(", "),
-        crate::tests::task_script(module, i, false)
+        with_lerp(&crate::tests::task_script(module, i, false))
     )
+}
+
+/// `a:Lerp(b, t)` as `rivet_lerp(a, b, t)`, since a Luau vector has no
+/// methods and `a` may be one. Lines and what runs first stay as they were.
+fn with_lerp(text: &str) -> String {
+    const CALL: &str = ":Lerp(";
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(CALL) {
+        out.push_str(&rest[..at]);
+        rest = &rest[at + CALL.len()..];
+        match value_before(&out) {
+            Some(start) => {
+                out.insert_str(start, "rivet_lerp(");
+                out.push_str(", ");
+            }
+            None => out.push_str(CALL),
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Where the value that ends `text` starts: a name with its fields, calls and
+/// places, or a value in brackets.
+fn value_before(text: &str) -> Option<usize> {
+    let bytes = text.as_bytes();
+    let mut at = bytes.len();
+    let mut depth = 0;
+    while at > 0 {
+        match bytes[at - 1] {
+            b')' | b']' => depth += 1,
+            b'(' | b'[' if depth == 0 => break,
+            b'(' | b'[' => depth -= 1,
+            b'\n' => return None,
+            b'"' | b'}' if depth == 0 => return None,
+            _ if depth > 0 => {}
+            b if b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b':') => {}
+            _ => break,
+        }
+        at -= 1;
+    }
+    (depth == 0 && at < bytes.len()).then_some(at)
 }
 
 /// The client's module as each player's side runs it: a function of what it
@@ -199,7 +243,7 @@ fn client_file(client: &crate::luau::Luau) -> String {
         "return function(rivet_s) local rivet_require = rivet_s.rivet_require local {} = {} return (function() {}\nend)() end\n",
         all.join(", "),
         values.join(", "),
-        crate::tests::stand_in_requires(&client.text),
+        with_lerp(&crate::tests::stand_in_requires(&client.text)),
     )
 }
 
@@ -248,7 +292,8 @@ return function(globals)
 			if string.sub(name, 1, 6) == "@self/" then
 				name = string.sub(name, 7)
 			elseif string.sub(name, 1, 1) == "@" then
-				parts, name = { "Packages" }, string.sub(name, 2)
+				-- The one alias there is, `@rivet_roblox`, is their folder.
+				parts, name = { "Packages" }, string.gsub(name, "^@[^/]+/", "")
 			else
 				table.remove(parts)
 			end
@@ -546,6 +591,8 @@ fn run_in(
 fn take_notes(text: &str) -> (String, Vec<String>) {
     let mut rest = String::new();
     let mut notes = Vec::new();
+    // Players whose sides stopped for one reason share a line.
+    let mut stopped: Vec<(String, Vec<&str>)> = Vec::new();
     for line in text.lines() {
         let Some(note) = line.strip_prefix("--rivet-side-- ") else {
             rest.push_str(line);
@@ -554,14 +601,16 @@ fn take_notes(text: &str) -> (String, Vec<String>) {
         };
         let parts: Vec<&str> = note.split('\t').collect();
         match parts[..] {
-            ["stopped", who, what, at] => notes.push(format!(
-                "{who}'s side ran only up to{}: the stand-in {what}",
-                if at.is_empty() {
-                    " a point".to_string()
-                } else {
-                    format!(" {at}")
+            ["stopped", who, what, at] => {
+                let why = match at {
+                    "" => format!("the stand-in {what}"),
+                    at => format!("at {at} the stand-in {what}"),
+                };
+                match stopped.iter_mut().find(|(w, _)| *w == why) {
+                    Some((_, players)) => players.push(who),
+                    None => stopped.push((why, vec![who])),
                 }
-            )),
+            }
             ["moved", who] => notes.push(format!(
                 "{who}'s side moved {who}'s own character: Roblox sends that to the server, the stand-in doesn't"
             )),
@@ -574,6 +623,12 @@ fn take_notes(text: &str) -> (String, Vec<String>) {
             )),
             _ => {}
         }
+    }
+    for (why, players) in stopped {
+        notes.push(match players[..] {
+            [who] => format!("{who}'s side stopped early: {why}"),
+            _ => format!("the sides of {} stopped early: {why}", players.join(", ")),
+        });
     }
     (rest, notes)
 }

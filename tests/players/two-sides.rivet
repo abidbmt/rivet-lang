@@ -1,0 +1,2 @@
+-- A score in a file's `var`: one on the server, and one more for each player.
+var score = 0

@@ -124,7 +124,30 @@ local order = 0
 local deferred = {} -- { thread, values, side }
 local errored = nil -- the server's ScriptContext.Error signal, once made
 
+-- A Luau vector has none of a Vector3's own methods, so an error for one is
+-- the stand-in's gap, not the game's. On the server, `outcome` in
+-- `standin.rs` reads it; a player's side stops here.
+local function vector_gap(message: string)
+	local method = string.match(message, "attempt to index vector with '(%w+)'")
+	if method ~= nil and current ~= server and current.gap == nil then
+		current.gap = { `has no \`Vector3.{method}\``, string.match(message, "[%w%./_-]+:%d+") or "" }
+	end
+end
+
+-- What the running side prints and warns, by whose it is when it's a player's.
+-- A side that reached a gap warns no more: its thread's stop is the stand-in's.
+local function say(line: string)
+	print(if current == server then line else `{current.name}: {line}`)
+end
+local function say_warning(line: string)
+	vector_gap(line)
+	if current == server or current.gap == nil then
+		print(`[warning] {if current == server then "" else `{current.name}: `}{line}`)
+	end
+end
+
 local function report(message: any)
+	vector_gap(tostring(message))
 	if type(message) == "table" and message.rivet_gap or current ~= server and current.gap ~= nil then
 		return
 	end
@@ -1425,7 +1448,7 @@ end
 
 -- Where a part is, when Roblox's physics can't have moved it.
 local function where_part(i, r, prop: string)
-	if r.props.Anchored ~= true and in_game(i) then
+	if r.props.Anchored ~= true and in_game(i) and not (r.side ~= server and r.side.own_body(i)) then
 		local p = i
 		while p ~= nil and not rec[p].top do
 			if rec[p].class.name == "Workspace" then
@@ -1830,7 +1853,7 @@ function methods.WaitForChild(i, name: string, timeout: number?)
 		end
 		if timeout == nil and not warned and waited >= 5 then
 			warned = true
-			print(`[warning] Infinite yield possible on '{full_name(i)}:WaitForChild("{name}")'`)
+			say_warning(`Infinite yield possible on '{full_name(i)}:WaitForChild("{name}")'`)
 		end
 		task.wait()
 	end
@@ -2142,10 +2165,22 @@ class_methods.WorldRoot = {
 			return within(i, filter) ~= include
 		end
 		local best, best_t, best_n = nil, math.huge, vector.zero
+		local long = vector.dot(direction, direction)
 		each_below(world, function(i)
 			local r = rec[i]
-			if not is_a(r.class, "BasePart") or r.class.name == "Terrain" then
+			if not r.class.is.BasePart or r.class.name == "Terrain" then
 				return
+			end
+			-- An anchored part whose middle is further from the ray than half
+			-- its size corner to corner can't be met.
+			local props = r.props
+			local c, s = props.CFrame, props.Size
+			if c ~= nil and s ~= nil and props.Anchored == true then
+				local to = vector.create(c[1], c[2], c[3]) - origin
+				local off = to - direction * (if long > 0 then math.clamp(vector.dot(to, direction) / long, 0, 1) else 0)
+				if vector.dot(off, off) > vector.dot(s, s) * 0.2501 + 0.01 then
+					return
+				end
 			end
 			local collides = get(i, r, "CanCollide")
 			if (not collides and not get(i, r, "CanQuery")) or (respect and not collides) or skipped(i) then
@@ -2314,10 +2349,10 @@ local function fill_template(template: string, context: { [string]: any }?): str
 end
 class_methods.LogService = {
 	Output = function(_, template: string, context: { [string]: any }?)
-		print(fill_template(template, context))
+		say(fill_template(template, context))
 	end,
 	Warn = function(_, template: string, context: { [string]: any }?)
-		print("[warning] " .. fill_template(template, context))
+		say_warning(fill_template(template, context))
 	end,
 }
 class_methods.CollectionService = {
@@ -2570,14 +2605,14 @@ local function roblox_print(...)
 	for k = 1, parts.n do
 		parts[k] = tostring(parts[k])
 	end
-	print(table.concat(parts, " ", 1, parts.n))
+	say(table.concat(parts, " ", 1, parts.n))
 end
 local function roblox_warn(...)
 	local parts = table.pack(...)
 	for k = 1, parts.n do
 		parts[k] = tostring(parts[k])
 	end
-	print("[warning] " .. table.concat(parts, " ", 1, parts.n))
+	say_warning(table.concat(parts, " ", 1, parts.n))
 end
 
 local roblox_debug = table.clone(debug)
@@ -2673,6 +2708,9 @@ S.time = function()
 	return frame * FRAME
 end
 S.Vector3 = Vector3
+S.rivet_lerp = function(from, to, t: number)
+	return if type(from) == "vector" then vector.lerp(from, to, t) else from:Lerp(to, t)
+end
 S.Vector2 = Vector2
 S.CFrame = CFrame
 S.Color3 = Color3

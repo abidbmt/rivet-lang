@@ -1,0 +1,14 @@
+$ rivet test tests/players/own-change.rivet
+FAIL  a knock opens the door
+      own-change.rivet:19: expect(not door.CanCollide)
+      it printed:
+      Ana: the door is open: true
+1 test: 0 passed, 1 failed
+
+$ rivet test --ping 150 --loss 2 tests/players/own-change.rivet
+FAIL  a knock opens the door
+      own-change.rivet:19: expect(not door.CanCollide)
+      it printed:
+      Ana: the door is open: true
+1 test: 0 passed, 1 failed
+

@@ -1,0 +1,20 @@
+-- A client opens the door on its own side, where the server never sees it.
+let door = Part(Name: "Door", Anchored: true, Parent: workspace)
+
+server remote fn knock(player: Player) {
+    open.all()
+}
+
+client remote fn open() {
+    if let shut = workspace.FindFirstChild("Door") as? Part {
+        shut.CanCollide = false
+        print("the door is open: {not shut.CanCollide}")
+    }
+}
+
+test("a knock opens the door") {
+    let ana = await join("Ana")
+    knock(ana)
+    await task.wait(1)
+    expect(not door.CanCollide)
+}

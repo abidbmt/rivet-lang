@@ -88,7 +88,10 @@ usage:
              [--ping <ms>] [--loss <%>]
                                     run the program's tests off Roblox, each on its own,
                                     those that reach Roblox on Rivet's stand-in server;
-                                    with --coverage, list the lines no test ran; with
+                                    each player who joins has their client's program run
+                                    for them, --ping <ms> away with --loss <%> of what is
+                                    sent lost, or next to the server; with --coverage,
+                                    list the lines no test ran; with
                                     --roblox, the tests that reach Roblox on a real server
                                     of the test place too, through Open Cloud, where the
                                     stand-in must give the same outcome, and the Roblox

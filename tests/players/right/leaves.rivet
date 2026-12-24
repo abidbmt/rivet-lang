@@ -1,0 +1,22 @@
+-- The server pays each player itself, so nothing hangs on an answer.
+var paid = 0
+
+server fn end_round() {
+    for player in Players.playing {
+        paid += 50
+        show_prize(player)
+    }
+}
+
+client remote fn show_prize() {
+    print("You won 50.")
+}
+
+test("a player who leaves as the round ends is paid") {
+    let ana = await join("Ana")
+    end_round()
+    await task.wait(0.1)
+    await leave(ana)
+    await task.wait(1)
+    expect(paid == 50)
+}

@@ -848,14 +848,6 @@ return function(S, options)
 		end
 		out.time = since
 		out.elapsedTime = since
-		out.print = function(...)
-			I.print(`{side.name}:`, ...)
-		end
-		out.warn = function(...)
-			if side.gap == nil then
-				S.warn(`{side.name}:`, ...)
-			end
-		end
 		local next_number = numbers()
 		out.math = table.clone(math)
 		out.math.random = function(a: number?, b: number?)
@@ -897,13 +889,16 @@ return function(S, options)
 		-- server where it is. Here the test moves it, on the server: what the
 		-- client does to it stays on its side, and the report says so.
 		function side.moved(i)
-			if side.started then
-				local body = rec[side.player].props.Character
-				if body ~= nil and body ~= I.NIL and methods.IsDescendantOf(i, body) then
-					side.moved = nil
-					table.insert(notes, `--rivet-side-- moved\t{side.name}`)
-				end
+			if side.started and side.own_body(i) then
+				side.moved = nil
+				table.insert(notes, `--rivet-side-- moved\t{side.name}`)
 			end
+		end
+		-- Its own body, which stands where it was put even when the client lets
+		-- it go: nobody presses a key to walk it.
+		function side.own_body(i)
+			local body = rec[side.player].props.Character
+			return body ~= nil and body ~= I.NIL and methods.IsDescendantOf(i, body)
 		end
 		I.on(side, function()
 			local game = I.new_game()

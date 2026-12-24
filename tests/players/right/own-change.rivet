@@ -1,0 +1,13 @@
+-- The server opens the door, and Roblox shows every player.
+let door = Part(Name: "Door", Anchored: true, Parent: workspace)
+
+server remote fn knock(player: Player) {
+    door.CanCollide = false
+}
+
+test("a knock opens the door") {
+    let ana = await join("Ana")
+    knock(ana)
+    await task.wait(1)
+    expect(not door.CanCollide)
+}
