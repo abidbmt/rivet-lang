@@ -1,50 +1,50 @@
 use rivet.act.{RATE}
-use drive.{drive, placed}
+use rivet.car.{CarTouch, meet_box}
+use drive.{met, placed, roll}
 use ground.{Cover, Valley, ground, slope}
 use heron.{HERON}
 use pilot.{pilot}
 use things.{Car, Hands}
-use touch.{seen_as, touches}
 
 -- The car against the figures it was made from, and against the clock.
 
 fn go(land: Valley, car: Car, hands: Hands, seconds: number, each: fn(number) = |_| {}) {
     for i in 1..math.round(seconds * RATE) {
-        drive(land, HERON, car, hands)
+        roll(land, car, hands)
         each(i / RATE)
     }
 }
 
 fn standing(land: Valley, x: number, yaw: number = -90) -> Car {
-    placed(land, HERON, x, 0, math.rad(yaw))
+    placed(land, .Heron, x, 0, math.rad(yaw))
 }
 
 fn kmh(car: Car) -> number {
-    car.speed.Magnitude * 3.6
+    car.motion.speed.Magnitude * 3.6
 }
 
 test("it settles on its springs, and drops as a weight does") {
     let flat = slope(0, .Gravel)
     let car = standing(flat, 0)
     go(flat, car, Hands(), 5)
-    print("rests at {car.at.Y - 100}, moving {car.speed.Magnitude}")
-    expect(car.speed.Magnitude < 0.001)
-    let rest = car.at.Y
-    car.at += Vector3(0, 1.5, 0)
-    car.still = 0
+    print("rests at {car.motion.at.Y - 100}, moving {car.motion.speed.Magnitude}")
+    expect(car.motion.speed.Magnitude < 0.001)
+    let rest = car.motion.at.Y
+    car.motion.at += Vector3(0, 1.5, 0)
+    car.motion.still = 0
     var least = 10.0
     var landed = 0.0
 
     go(flat, car, Hands(), 3, |time| {
-        least = math.min(least, car.at.Y - rest)
+        least = math.min(least, car.motion.at.Y - rest)
 
-        if landed == 0 and car.at.Y - rest <= 0 {
+        if landed == 0 and car.motion.at.Y - rest <= 0 {
             landed = time
         }
     })
 
-    print("dropped from 1.5 m: down after {landed} s, sinks {least} m, then rests {car.at.Y - rest}")
-    expect(math.abs(car.at.Y - rest) < 0.002)
+    print("dropped from 1.5 m: down after {landed} s, sinks {least} m, then rests {car.motion.at.Y - rest}")
+    expect(math.abs(car.motion.at.Y - rest) < 0.002)
 }
 
 test("80 km/h on the flat, 1 in 2 in first gear") {
@@ -58,14 +58,14 @@ test("80 km/h on the flat, 1 in 2 in first gear") {
         }
     })
 
-    print("after 100 s {kmh(car)} km/h in gear {car.gear} at {car.revs} turns; 50 km/h after {to_50} s")
+    print("after 100 s {kmh(car)} km/h in gear {car.motion.gear} at {car.motion.revs} turns; 50 km/h after {to_50} s")
     expect(math.abs(kmh(car) / 80 - 1) < 0.03)
 
     let hill = slope(math.deg(math.atan(0.5)), .Paved)
     let climber = standing(hill, -400)
     go(hill, climber, Hands(gas: 1), 20)
-    print("up 1 in 2: {kmh(climber)} km/h in gear {climber.gear} at {climber.revs} turns, x {climber.at.X}")
-    expect(climber.gear == 1 and climber.speed.Y > 0.5)
+    print("up 1 in 2: {kmh(climber)} km/h in gear {climber.motion.gear} at {climber.motion.revs} turns, x {climber.motion.at.X}")
+    expect(climber.motion.gear == 1 and climber.motion.speed.Y > 0.5)
 }
 
 test("it stops as far as its grip says") {
@@ -73,22 +73,22 @@ test("it stops as far as its grip says") {
         let flat = slope(0, cover)
         let car = standing(flat, -300)
         go(flat, car, Hands(gas: 1), 12)
-        let fast = car.speed.Magnitude
-        let from = car.at.X
+        let fast = car.motion.speed.Magnitude
+        let from = car.motion.at.X
         var time = 0.0
 
         go(flat, car, Hands(gas: -1), 6, |now| {
-            if time == 0 and car.speed.Magnitude < 0.3 {
+            if time == 0 and car.motion.speed.Magnitude < 0.3 {
                 time = now
             }
 
-            if car.speed.Magnitude < 0.5 {
-                car.speed *= 0
+            if car.motion.speed.Magnitude < 0.5 {
+                car.motion.speed *= 0
             }
         })
 
         let by_grip = fast * fast / (2 * holds * 9.81)
-        print("{cover}: from {fast * 3.6} km/h in {car.at.X - from} m and {time} s; the grip alone says {by_grip} m")
+        print("{cover}: from {fast * 3.6} km/h in {car.motion.at.X - from} m and {time} s; the grip alone says {by_grip} m")
     }
 }
 
@@ -97,10 +97,10 @@ test("it stands on 20 degrees") {
         let hill = slope(20, .Gravel)
         let car = standing(hill, 0, yaw)
         go(hill, car, Hands(), 5)
-        let at = car.at.Position
+        let at = car.motion.at.Position
         go(hill, car, Hands(), 60)
-        print("turned {yaw}: moved {(car.at.Position - at).Magnitude * 1000} mm in a minute")
-        expect((car.at.Position - at).Magnitude < 0.001)
+        print("turned {yaw}: moved {(car.motion.at.Position - at).Magnitude * 1000} mm in a minute")
+        expect((car.motion.at.Position - at).Magnitude < 0.001)
     }
 }
 
@@ -110,40 +110,40 @@ test("round and round") {
     for gas in [0.3, 1] {
         let car = standing(flat, 0)
         go(flat, car, Hands(gas: gas, steer: 1), 20)
-        let speed = car.speed.Magnitude
-        let round = speed / math.max(math.abs(car.spin.Y), 0.001)
-        print("gas {gas}: {speed * 3.6} km/h, {round * 2} m across, {speed * speed / round / 9.81} g, leans {math.deg(math.asin(car.at.RightVector.Y))} degrees")
+        let speed = car.motion.speed.Magnitude
+        let round = speed / math.max(math.abs(car.motion.spin.Y), 0.001)
+        print("gas {gas}: {speed * 3.6} km/h, {round * 2} m across, {speed * speed / round / 9.81} g, leans {math.deg(math.asin(car.motion.at.RightVector.Y))} degrees")
     }
 }
 
 test("from the camp to the farm") {
-    let car = placed(ground, HERON, -725, ground.on_road(-725).Z, ground.heading(-725))
+    let car = placed(ground, .Heron, -725, ground.on_road(-725).Z, ground.heading(-725))
     let hands = Hands()
     var time = 0.0
     var next = -700.0
     var worst = 0.0
     var hardest = 0.0
-    var last = car.speed
+    var last = car.motion.speed
     let before = os.clock()
 
-    while car.at.X < 700 and time < 200 {
+    while car.motion.at.X < 700 and time < 200 {
         pilot(ground, HERON, car, hands, 720)
         go(ground, car, hands, 1 / RATE)
         time += 1 / RATE
-        worst = math.max(worst, math.abs(ground.off(car.at.X, car.at.Z)))
-        hardest = math.max(hardest, (car.speed - last).Magnitude * RATE / 9.81)
-        last = car.speed
+        worst = math.max(worst, math.abs(ground.off(car.motion.at.X, car.motion.at.Z)))
+        hardest = math.max(hardest, (car.motion.speed - last).Magnitude * RATE / 9.81)
+        last = car.motion.speed
 
-        if car.at.X > next {
-            let (pitch, _, roll) = car.at.ToOrientation()
-            print("{math.round(next)}: {math.round(time * 10) / 10} s, {math.round(kmh(car))} km/h, gear {car.gear}, {math.round(car.revs)} turns, nose {math.round(math.deg(pitch))}, leans {math.round(math.deg(roll))}, off {math.round(ground.off(car.at.X, car.at.Z) * 10) / 10}, hardest {math.round(hardest * 10) / 10} g")
+        if car.motion.at.X > next {
+            let (pitch, _, roll) = car.motion.at.ToOrientation()
+            print("{math.round(next)}: {math.round(time * 10) / 10} s, {math.round(kmh(car))} km/h, gear {car.motion.gear}, {math.round(car.motion.revs)} turns, nose {math.round(math.deg(pitch))}, leans {math.round(math.deg(roll))}, off {math.round(ground.off(car.motion.at.X, car.motion.at.Z) * 10) / 10}, hardest {math.round(hardest * 10) / 10} g")
             next += 50
             hardest = 0
         }
     }
 
     print("{time} s, {worst} m from the middle at most, {(os.clock() - before) / time / RATE * 1e6} µs a step")
-    expect(car.at.X >= 700)
+    expect(car.motion.at.X >= 700)
 }
 
 test("a hard turn at speed straightens once the key is let go") {
@@ -151,13 +151,13 @@ test("a hard turn at speed straightens once the key is let go") {
         for (gear, speed) in [(5, 55), (-3, -27)] {
             let flat = slope(0, cover)
             let car = standing(flat, 0)
-            car.speed = car.at.LookVector * (speed / 3.6)
-            car.gear = gear
+            car.motion.speed = car.motion.at.LookVector * (speed / 3.6)
+            car.motion.gear = gear
             let gas = math.sign(speed)
             go(flat, car, Hands(gas: gas, steer: 1), 0.75)
-            let look = car.at.LookVector
+            let look = car.motion.at.LookVector
             go(flat, car, Hands(gas: gas), 4)
-            let more = math.deg(math.acos(math.clamp(look.Dot(car.at.LookVector), -1, 1)))
+            let more = math.deg(math.acos(math.clamp(look.Dot(car.motion.at.LookVector), -1, 1)))
             print("{cover} at {speed} km/h: turns {more} degrees more")
             expect(more < 30)
         }
@@ -171,16 +171,16 @@ test("the gearbox finds its gear and stays there") {
             let car = standing(hill, -600)
             go(hill, car, Hands(gas: 1), 20)
             var changes = 0
-            var gear = car.gear
+            var gear = car.motion.gear
 
             go(hill, car, Hands(gas: 1), 20, |_| {
-                if car.gear != gear {
+                if car.motion.gear != gear {
                     changes += 1
-                    gear = car.gear
+                    gear = car.motion.gear
                 }
             })
 
-            print("{cover}, {degrees} degrees: {kmh(car)} km/h in gear {car.gear}, {changes} changes")
+            print("{cover}, {degrees} degrees: {kmh(car)} km/h in gear {car.motion.gear}, {changes} changes")
             expect(changes <= 1 and kmh(car) > 7)
         }
     }
@@ -191,13 +191,13 @@ test("a wall stops it, and doesn't throw it") {
         let flat = slope(0, .Gravel)
         flat.stand(0, 0, 0.8, 4, 30, turn: degrees)
         let car = standing(flat, -20)
-        car.speed = car.at.LookVector * (60 / 3.6)
-        car.gear = 5
-        let rest = car.at.Y
+        car.motion.speed = car.motion.at.LookVector * (60 / 3.6)
+        car.motion.gear = 5
+        let rest = car.motion.at.Y
         var most = 0.0
-        go(flat, car, Hands(gas: 1), 5, |_| { most = math.max(most, car.at.Y - rest) })
+        go(flat, car, Hands(gas: 1), 5, |_| { most = math.max(most, car.motion.at.Y - rest) })
         print("{degrees} degrees off square: rises {most} m, ends {kmh(car)} km/h")
-        expect(most < 0.4 and car.at.UpVector.Y > 0.9)
+        expect(most < 0.4 and car.motion.at.UpVector.Y > 0.9)
     }
 }
 
@@ -206,27 +206,32 @@ test("a car into another: both go on, and neither is thrown or left inside the o
         let flat = slope(0, .Gravel)
         let mine = standing(flat, -14)
         let its = standing(flat, 0, yaw: -90 + degrees)
-        its.at += Vector3(0, 0, off)
-        mine.speed = mine.at.LookVector * (40 / 3.6)
-        mine.gear = 4
+        its.motion.at += Vector3(0, 0, off)
+        mine.motion.speed = mine.motion.at.LookVector * (40 / 3.6)
+        mine.motion.gear = 4
         var most = 0.0
         var fastest = 0.0
         var deepest = 0.0
 
-        for _ in 1..RATE * 5 {
-            drive(flat, HERON, mine, Hands(), others: [seen_as(its)])
-            drive(flat, HERON, its, Hands(), others: [seen_as(mine)])
-            most = math.max(most, math.max(mine.at.Y, its.at.Y) - 101)
-            fastest = math.max(fastest, its.speed.Magnitude)
+        for tick in 1..RATE * 5 {
+            roll(flat, mine, Hands(), others: [met(its, tick)], tick: tick)
+            roll(flat, its, Hands(), others: [met(mine, tick)], tick: tick)
+            most = math.max(most, math.max(mine.motion.at.Y, its.motion.at.Y) - 101)
+            fastest = math.max(fastest, its.motion.speed.Magnitude)
 
-            for touch in touches(flat, HERON, mine, [seen_as(its)]) {
+            let found: [CarTouch] = []
+            let one = met(mine, 0)
+            let other = met(its, 0)
+            meet_box(one.frame, one.size, other.frame, other.size, found)
+
+            for touch in found {
                 deepest = math.max(deepest, touch.deep)
             }
         }
 
-        print("{off} m off, {degrees} degrees: the other goes {fastest * 3.6} km/h at most, both rise {most} m, {deepest} m into each other at most, end {(mine.at.Position - its.at.Position).Magnitude} m apart")
+        print("{off} m off, {degrees} degrees: the other goes {fastest * 3.6} km/h at most, both rise {most} m, {deepest} m into each other at most, end {(mine.motion.at.Position - its.motion.at.Position).Magnitude} m apart")
         expect(fastest > 3 and fastest < 11 and most < 0.4 and deepest < 0.35)
-        expect(mine.at.UpVector.Y > 0.9 and its.at.UpVector.Y > 0.9)
+        expect(mine.motion.at.UpVector.Y > 0.9 and its.motion.at.UpVector.Y > 0.9)
     }
 }
 
@@ -234,9 +239,9 @@ test("a car that stands is left alone, and wakes for the pedal") {
     let hill = slope(10, .Grass)
     let car = standing(hill, 0)
     go(hill, car, Hands(), 5)
-    let at = car.at
+    let at = car.motion.at
     go(hill, car, Hands(), 60)
-    expect(car.at == at)
+    expect(car.motion.at == at)
     go(hill, car, Hands(gas: 1), 3)
-    expect((car.at.Position - at.Position).Magnitude > 1)
+    expect((car.motion.at.Position - at.Position).Magnitude > 1)
 }

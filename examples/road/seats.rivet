@@ -18,7 +18,7 @@ pub fn park(model: Model, x: number, side: Side = .West) -> Mover {
 }
 
 pub fn fresh(model: Model, number: int, x: number, side: Side) -> Car {
-    let car = placed(ground, model.table(), x, ground.on_road(x).Z, ground.heading(x) + if side == .East { math.pi } else { 0 })
+    let car = placed(ground, model, x, ground.on_road(x).Z, ground.heading(x) + if side == .East { math.pi } else { 0 })
     car.model = model
     car.number = number
     car.side = side
@@ -155,14 +155,14 @@ pub fn get_out(who: Mover) {
     let vehicle = car.model.table()
     let place = vehicle.places[seat.place]
     let side = if place.at.X < 0 { -1 } else { 1 }
-    let beside = |side: number| car.at * (Vector3(side * (vehicle.hull.X / 2 + 0.6), 0, place.at.Z) - vehicle.chassis.middle)
+    let beside = |side: number| car.motion.at * (Vector3(side * (vehicle.chassis.hull.X / 2 + 0.6), 0, place.at.Z) - vehicle.chassis.middle)
     let to = if blocked(beside(side)) { beside(-side) } else { beside(side) }
 
     if blocked(to) {
         return
     }
 
-    let look = car.at.LookVector
+    let look = car.motion.at.LookVector
     rise(man)
     man.body.at = Vector3(to.X, math.max(ground.earth(to.X, to.Z), to.Y), to.Z)
     man.body.velocity = Vector3.zero
@@ -208,7 +208,7 @@ fn change(who: Mover) {
 
     for mover in arena.at.things() {
         let car = car_of(mover.near) ?? continue
-        let far = (car.at.Position - man.body.at).Magnitude
+        let far = (car.motion.at.Position - man.body.at).Magnitude
         let place = free(mover, car.model.table()) ?? continue
 
         if far < nearest {

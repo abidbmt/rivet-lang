@@ -297,6 +297,17 @@ test("a pillar between the camera and the player turns see-through, and solid ag
     }
 
     near(pillar.LocalTransparencyModifier, 0)
+
+    -- A lamp at the camera's side is before no one, but fills the picture.
+    let lamp = Part(Size: Vector3.one, Position: Vector3(602, 6, 11), Anchored: true, Parent: workspace)
+    lamp.AddTag("Pillar")
+
+    for _ in 1..120 {
+        views.see_past(views.at.Position, 1 / 60)
+    }
+
+    near(lamp.LocalTransparencyModifier, 0.8)
+    lamp.Destroy()
     pillar.Destroy()
 }
 

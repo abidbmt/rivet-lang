@@ -22,14 +22,18 @@ pub struct Stride {
 }
 
 -- Which way of going it is: the speed, the way against the look, the height of the look, crouched, the gun low.
-struct Gait {
+-- Soldiers with the same pace share their poses.
+pub value struct Pace {
     speed: number
     way: number
     pitch: number
     crouch: number
     low: bool
+}
 
-    -- The one who walks it to make the poses, and how far that is.
+-- The one who walks a pace to make its poses, and how far that is.
+struct Gait {
+    pace: Pace
     near: Near = Near()
     figure: Drawn = Drawn()
     made: int = 0
@@ -38,14 +42,14 @@ struct Gait {
 
 let WAYS = 8
 let PITCH = 0.25    -- radians from one to the next
-client let gaits: [int: Gait] = [:]
+client let gaits: [Pace: Gait] = [:]
 
 -- A flat place, for making them.
 let flat: Field = Boxes(ground: .Ground, stops: |stuff| stuff.stops())
 
--- The gait of a soldier whose hands began what they do so many seconds ago, or `nil` for one who does something of
+-- The pace of a soldier whose hands began what they do so many seconds ago, or `nil` for one who does something of
 -- their own.
-pub fn gait_of(near: Near, raised: number) -> int? {
+pub fn pace_of(near: Near, raised: number) -> Pace? {
     let plain = match near.arms.grip {
         Ready => true
         Raising => raised > 0.8
@@ -57,41 +61,33 @@ pub fn gait_of(near: Near, raised: number) -> int? {
     }
 
     let walking = numbers.man.walking
-    let speed = flat_speed(near)
+    let gone = flat_speed(near)
 
-    let pace = if speed < 0.4 {
+    let speed = if gone < 0.4 {
         0
-    } else if speed < (walking.crouch_speed + walking.walk_speed) / 2 {
-        1
-    } else if speed < (walking.walk_speed + walking.run_speed) / 2 {
-        2
+    } else if gone < (walking.crouch_speed + walking.walk_speed) / 2 {
+        walking.crouch_speed
+    } else if gone < (walking.walk_speed + walking.run_speed) / 2 {
+        walking.walk_speed
     } else {
-        3
+        walking.run_speed
     }
 
-    let way = if pace > 0 { math.round((math.atan2(-near.body.velocity.X, -near.body.velocity.Z) - near.body.yaw) / (2 * math.pi) * WAYS) % WAYS } else { 0 }
-    let look = math.clamp(math.round(near.body.pitch / PITCH), -4, 4) + 4
-    (((pace * WAYS + way) * 9 + look) * 2 + if near.body.crouch > 0.5 { 1 } else { 0 }) * 2 + if near.arms.low { 1 } else { 0 }
+    let turns = (math.atan2(-near.body.velocity.X, -near.body.velocity.Z) - near.body.yaw) / (2 * math.pi)
+
+    Pace(
+        speed: speed,
+        way: if speed > 0 { math.round(turns * WAYS) % WAYS * 2 * math.pi / WAYS } else { 0 },
+        pitch: math.clamp(math.round(near.body.pitch / PITCH), -4, 4) * PITCH,
+        crouch: if near.body.crouch > 0.5 { 1 } else { 0 },
+        low: near.arms.low,
+    )
 }
 
-client fn gait(key: int) -> Gait {
-    if let known = gaits[key] {
-        return known
-    }
-
-    let walking = numbers.man.walking
-    let speeds = [0, walking.crouch_speed, walking.walk_speed, walking.run_speed]
-
-    let made = Gait(
-        speed: speeds[key // (WAYS * 36) + 1],
-        way: key // 36 % WAYS * 2 * math.pi / WAYS,
-        pitch: (key // 4 % 9 - 4) * PITCH,
-        crouch: key // 2 % 2,
-        low: key % 2 == 1,
-    )
-
-    gaits[key] = made
-    made
+client fn gait(pace: Pace) -> Gait {
+    let known = gaits[pace] ?? Gait(pace: pace)
+    gaits[pace] = known
+    known
 }
 
 fn posed(pose: Pose, by: CFrame) -> Pose {
@@ -125,13 +121,14 @@ fn put(feet: Feet, by: CFrame, yaw: number) -> Feet {
 -- meets its beginning.
 fn make(gait: Gait) {
     let near = gait.near
-    let dt = if gait.speed > 0 { numbers.man.walking.pace(gait.speed, gait.crouch) / gait.speed / POSES } else { 1 / 60 }
-    near.body.velocity = Vector3(-math.sin(gait.way), 0, -math.cos(gait.way)) * (gait.speed * METRE)
+    let pace = gait.pace
+    let dt = if pace.speed > 0 { numbers.man.walking.pace(pace.speed, pace.crouch) / pace.speed / POSES } else { 1 / 60 }
+    near.body.velocity = Vector3(-math.sin(pace.way), 0, -math.cos(pace.way)) * (pace.speed * METRE)
     near.body.at += near.body.velocity * dt
     near.body.stride = gait.made / POSES
-    near.body.pitch = gait.pitch
-    near.body.crouch = gait.crouch
-    near.arms.low = gait.low
+    near.body.pitch = pace.pitch
+    near.body.crouch = pace.crouch
+    near.arms.low = pace.low
     near.arms.grip = .Ready
 
     -- Coming into it, the legs may turn as fast as it takes.
@@ -168,8 +165,8 @@ pub client fn make_steps(most: int) {
 
 -- The moment of a gait at a stride, or `nil` while it is being made. `fine` 1 takes every one
 -- of the row, 2 every second one.
-pub client fn step_of(key: int, stride: number, fine: int) -> Stride? {
-    let gait = gait(key)
+pub client fn step_of(pace: Pace, stride: number, fine: int) -> Stride? {
+    let gait = gait(pace)
 
     if gait.steps.len() < POSES {
         return nil

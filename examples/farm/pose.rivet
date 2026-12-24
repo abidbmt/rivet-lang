@@ -30,6 +30,14 @@ pub struct Goals {
     gun: CFrame = CFrame()
     left: CFrame = CFrame()
     right: CFrame = CFrame()
+
+    -- The head and the arms, as the trunk under them goes.
+    fn shift(self, by: Vector3) {
+        self.head += by
+        self.gun += by
+        self.left += by
+        self.right += by
+    }
 }
 
 let TAU = 2 * math.pi
@@ -463,20 +471,14 @@ fn shaken(figure: Drawn, goals: Goals, down: number, dt: number) {
 
         -- On a knee the hips stay, and what is above them is thrown.
         let leans = (goals.chest.UpVector - was) * (2 * down)
-        goals.head += leans
-        goals.gun += leans
-        goals.left += leans
-        goals.right += leans
+        goals.shift(leans)
         goals.head *= turned(thrown.X * 0.5, thrown.Y * 0.4, thrown.Z * 0.7)
         goals.hips *= turned(-thrown.X * 0.4 * (1 - down), 0, 0)
         shift_gun(goals, goals.gun * CFrame(thrown.Z * 0.008, -math.abs(thrown.X) * 0.016, 0) * turned(-math.abs(thrown.X) * 0.7, thrown.Y * 0.7, thrown.Z * 0.5))
 
         -- The knees give a little.
         let dips = Vector3(0, -math.min(thrown.Magnitude * 0.014, 0.45) * (1 - down), 0)
-        goals.head += dips
-        goals.gun += dips
-        goals.left += dips
-        goals.right += dips
+        goals.shift(dips)
     }
 
     figure.kick = settled(figure.kick, 38, 0.7, Vector3.zero, dt)

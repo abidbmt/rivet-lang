@@ -273,13 +273,20 @@ pub fn walk_feet(feet: Feet, body: Stance, field: Field, dt: number) {
     feet.way = flat
 
     feet.stops = speed < 0.3 or body.rest != nil
-    let rest = body.rest?.feet ?? body.feet
     keep_ahead(feet, near.body.stride, speed)
 
-    for foot in [feet.left, feet.right] {
-        let other = if foot.side < 0 { feet.right } else { feet.left }
-        one_foot(feet, foot, other, body, rest, field, speed, down, dt)
-    }
+    let now = Frame(
+        feet: feet,
+        body: body,
+        field: field,
+        speed: speed,
+        down: down,
+        dt: dt,
+        turn: CFrame.Angles(0, feet.hips, 0),
+    )
+
+    one_foot(feet.left, feet.right, now)
+    one_foot(feet.right, feet.left, now)
 
     feet.crouched = near.body.crouch
     feet.speed = speed
@@ -371,8 +378,151 @@ fn step_to_rest(feet: Feet, foot: Foot, off: Vector3, first: bool, speed: number
     }
 }
 
+-- What both feet go by in this frame.
+struct Frame {
+    feet: Feet
+    body: Stance
+    field: Field
+    speed: number
+    down: number
+    dt: number
+
+    -- The hips' turn over the ground.
+    turn: CFrame
+}
+
+fn one_foot(foot: Foot, other: Foot, now: Frame) {
+    let Frame(feet, body, field, speed, down, dt, turn) = now
+    let (stand, out) = standing(foot.side, if feet.stops and feet.kneels { 1 } else { down })
+    let home = (body.rest?.feet ?? body.feet) + turn * stand
+
+    if not feet.known {
+        foot.print = placed(field, home, turn * CFrame.Angles(0, out, 0), body.feet.Y, Vector3.zero)
+        foot.step = -1
+        return
+    }
+
+    let home_far = Vector3(foot.print.X - home.X, 0, foot.print.Z - home.Z).Magnitude
+    let kneels = if foot.side > 0 and speed < 0.1 and home_far <= NEAR { smooth_down(down) } else { 0 }
+    foot.kneels += math.clamp(kneels - foot.kneels, -5 * dt, 4 * dt)
+    let was = math.max(foot.step, 0)
+    foot.lands = false
+
+    if feet.stops {
+        let home = if speed < 0.3 and not feet.kneels and catches(feet, foot.side) { home + feet.thrown } else { home }
+        stand_foot(foot, other, now, turn * CFrame.Angles(0, out, 0) + home)
+    } else {
+        step_foot(foot, other, now, out)
+    }
+
+    carry_foot(foot, was, speed, dt)
+}
+
+-- A step of one who walks or runs.
+fn step_foot(foot: Foot, other: Foot, now: Frame, out: number) {
+    let Frame(feet, body, field, speed, down, dt, turn) = now
+    let near = body.near
+    let velocity = Vector3(near.body.velocity.X, 0, near.body.velocity.Z)
+
+    if foot.swing != nil {
+        foot.swing = nil
+        foot.stairs = 0
+    }
+
+    -- `stride` counts strides, so a foot's place in its own is known on every machine.
+    let share = down_for(speed)
+    let phase = (near.body.stride + feet.ahead + if foot.side < 0 { 0 } else { 0.5 }) % 1
+    let each = numbers.man.walking.pace(speed, near.body.crouch) * METRE / (1 + MORE * math.max(feet.left.stairs, feet.right.stairs))
+    let left = (1 - phase) * each / (speed * METRE)
+    let way = velocity.Unit
+
+    -- In its swing, or lifted a little before it, as a leg that ends early is: much earlier on stairs.
+    let swings = phase >= share * if math.abs(foot.from.Y - other.to.Y) > 0.3 { 0.2 } else { 0.6 }
+
+    let runs = math.clamp((speed - 1.9) / 0.9, 0, 1)
+
+    -- Never both in the air for longer than a run has them, and to slow down one has to be on the ground.
+    let brakes = speed < feet.speed - 3 * dt
+    let alone = other.step >= 0 and (brakes or other.step < math.lerp(0.6, 0.35, runs))
+
+    if foot.step < 0 and not alone and (phase >= share and left > 0.1 or foot.far or foot.print.Y > body.feet.Y + 1) {
+        foot.step = 0
+        foot.remains = 1
+        foot.from = foot.print
+        foot.looked = false
+        foot.pitch += foot.heel
+        foot.heel = 0
+    }
+
+    if foot.step >= 0 {
+        -- It is down when its phase begins, or as soon as a leg can be.
+        let hangs = feet.flies > (if brakes { 0.04 } else { FLIES }) and foot.step > other.step
+        let quickest = (1 - foot.step) * if hangs { 0.1 } else { 0.26 }
+        foot.remains = math.min(foot.remains - dt, if swings { left } else { 0 })
+
+        -- The other leg can't stay behind any longer.
+        if hangs {
+            foot.remains = 0
+
+            -- To brake it comes down here, on its heel: further ahead the leg would only reach with the toes.
+            if brakes and foot.looked and foot.stairs == 0 {
+                foot.to = foot.print.Lerp(foot.to, 0.3)
+            }
+        } else if math.abs(feet.turning) > TURNS {
+            foot.remains = 0
+        } else if other.far and runs < 1 {
+            foot.remains = math.min(foot.remains, 0.14)
+        }
+
+        let in_time = math.max(foot.remains, quickest)
+        let lands_at = if swings { math.clamp(in_time - left, 0, 0.3) } else { in_time + phase * each / (speed * METRE) }
+        foot.step = math.min(foot.step + (1 - foot.step) * dt / math.max(in_time, dt), 1)
+
+        -- It lands ahead of the hip by as much as it will leave behind it.
+        if foot.step < 0.7 or not foot.looked {
+            foot.looked = foot.step >= 0.7
+
+            -- He may turn meanwhile: it lands on its own side of where the hips point then, and on the way he goes then.
+            let angle = math.clamp(feet.turning * math.min(in_time + 0.1, 0.3), -1.8, 1.8)
+            let turns = CFrame.Angles(0, angle, 0)
+            let turn = turn * turns
+            let way = turns * way
+            let beside = turn * Vector3(foot.side * math.lerp(0.3, 0.42, down), 0, 0.05)
+            let ahead = body.feet + feet.under * (1 - 0.6 * down) + goes_on(feet, math.min(in_time - lands_at, 0.5)) + way * (share * each * 0.45 * (1 - BEHIND * math.abs(angle)) + foot.stairs * (if foot.from.Y > foot.to.Y { 0.2 } else { 0.3 }))
+            foot.to = placed(field, ahead + beside, turn * CFrame.Angles(0, out * 0.3, 0), ground(field, body.feet, ahead + beside), way)
+            foot.over = over_edges(field, foot.from, foot.to)
+            foot.stairs = eased(math.abs(foot.to.Y - foot.from.Y) - 0.4)
+        }
+    }
+
+    let toward = math.clamp(way.Dot(turn.LookVector) * 1.2, -0.4, 1)
+
+    if foot.step >= 0 {
+        let t = foot.step
+
+        var pitch = math.lerp(curve(WALK_UP, t), curve(RUN_UP, t), runs)
+        var lift = math.lerp(curve(WALK_LIFT, t), curve(RUN_LIFT, t), runs) * METRE * math.clamp(speed / 2.6, 0.55, 1.1) * (1 - 0.5 * down)
+
+        if foot.stairs > 0 {
+            let swing = stairs_of(foot)
+            pitch = math.lerp(pitch, curve(swing.pitch, t), foot.stairs)
+            lift = math.lerp(lift, curve(swing.lift, t) * METRE, foot.stairs)
+        }
+
+        turn_foot(foot, math.rad(pitch) * toward, 60, dt)
+        let gone = if foot.over > 0 { along(foot, t) } else { 0 }
+        let bend = foot.over * 4 * gone * (1 - gone)
+        foot.lift = math.lerp(math.max(lift, bend), foot.lift, math.exp(-60 * dt))
+    } else {
+        let t = math.min(phase / share, 1)
+        let pitch = math.lerp(math.lerp(curve(WALK_DOWN, t), curve(RUN_DOWN, t), runs), curve(STAIRS_HELD, t), foot.stairs)
+        turn_foot(foot, math.rad(pitch) * toward, 35, dt)
+    }
+}
+
 -- One foot of a body that comes to rest, or stands: it steps to its place there, `to`, if it is out of place.
-fn come_to_rest(feet: Feet, foot: Foot, other: Foot, to: CFrame, field: Field, high: number, speed: number, down: number, dt: number) {
+fn stand_foot(foot: Foot, other: Foot, now: Frame, to: CFrame) {
+    let Frame(feet, body, field, speed, down, dt) = now
     let print = foot.print
     let off = Vector3(to.X - print.X, 0, to.Z - print.Z)
     let turned = math.abs(short(math.atan2(-to.LookVector.X, -to.LookVector.Z) - math.atan2(-print.LookVector.X, -print.LookVector.Z)))
@@ -417,7 +567,7 @@ fn come_to_rest(feet: Feet, foot: Foot, other: Foot, to: CFrame, field: Field, h
 
         -- One that is all but down comes down where it was going.
         if not foot.looked {
-            foot.to = placed(field, to.Position, to.Rotation, high, Vector3.zero)
+            foot.to = placed(field, to.Position, to.Rotation, body.feet.Y, Vector3.zero)
             foot.looked = t > 0.8
         }
 
@@ -429,125 +579,8 @@ fn come_to_rest(feet: Feet, foot: Foot, other: Foot, to: CFrame, field: Field, h
     }
 }
 
-fn one_foot(feet: Feet, foot: Foot, other: Foot, body: Stance, rest: Vector3, field: Field, speed: number, down: number, dt: number) {
-    let near = body.near
-    let turn = CFrame.Angles(0, feet.hips, 0)
-    let (stand, out) = standing(foot.side, if feet.stops and feet.kneels { 1 } else { down })
-    let home = rest + turn * stand
-
-    if not feet.known {
-        foot.print = placed(field, home, turn * CFrame.Angles(0, out, 0), body.feet.Y, Vector3.zero)
-        foot.step = -1
-        return
-    }
-
-    let velocity = Vector3(near.body.velocity.X, 0, near.body.velocity.Z)
-    let home_far = Vector3(foot.print.X - home.X, 0, foot.print.Z - home.Z).Magnitude
-    let kneels = if foot.side > 0 and speed < 0.1 and home_far <= NEAR { smooth_down(down) } else { 0 }
-    foot.kneels += math.clamp(kneels - foot.kneels, -5 * dt, 4 * dt)
-    let was = math.max(foot.step, 0)
-    foot.lands = false
-
-    if not feet.stops {
-        if foot.swing != nil {
-            foot.swing = nil
-            foot.stairs = 0
-        }
-
-        -- `stride` counts strides, so a foot's place in its own is known on every machine.
-        let share = down_for(speed)
-        let phase = (near.body.stride + feet.ahead + if foot.side < 0 { 0 } else { 0.5 }) % 1
-        let each = numbers.man.walking.pace(speed, near.body.crouch) * METRE / (1 + MORE * math.max(feet.left.stairs, feet.right.stairs))
-        let left = (1 - phase) * each / (speed * METRE)
-        let way = velocity.Unit
-
-        -- In its swing, or lifted a little before it, as a leg that ends early is: much earlier on stairs.
-        let swings = phase >= share * if math.abs(foot.from.Y - other.to.Y) > 0.3 { 0.2 } else { 0.6 }
-
-        let runs = math.clamp((speed - 1.9) / 0.9, 0, 1)
-
-        -- Never both in the air for longer than a run has them, and to slow down one has to be on the ground.
-        let brakes = speed < feet.speed - 3 * dt
-        let alone = other.step >= 0 and (brakes or other.step < math.lerp(0.6, 0.35, runs))
-
-        if foot.step < 0 and not alone and (phase >= share and left > 0.1 or foot.far or foot.print.Y > body.feet.Y + 1) {
-            foot.step = 0
-            foot.remains = 1
-            foot.from = foot.print
-            foot.looked = false
-            foot.pitch += foot.heel
-            foot.heel = 0
-        }
-
-        if foot.step >= 0 {
-            -- It is down when its phase begins, or as soon as a leg can be.
-            let hangs = feet.flies > (if brakes { 0.04 } else { FLIES }) and foot.step > other.step
-            let quickest = (1 - foot.step) * if hangs { 0.1 } else { 0.26 }
-            foot.remains = math.min(foot.remains - dt, if swings { left } else { 0 })
-
-            -- The other leg can't stay behind any longer.
-            if hangs {
-                foot.remains = 0
-
-                -- To brake it comes down here, on its heel: further ahead the leg would only reach with the toes.
-                if brakes and foot.looked and foot.stairs == 0 {
-                    foot.to = foot.print.Lerp(foot.to, 0.3)
-                }
-            } else if math.abs(feet.turning) > TURNS {
-                foot.remains = 0
-            } else if other.far and runs < 1 {
-                foot.remains = math.min(foot.remains, 0.14)
-            }
-
-            let in_time = math.max(foot.remains, quickest)
-            let lands_at = if swings { math.clamp(in_time - left, 0, 0.3) } else { in_time + phase * each / (speed * METRE) }
-            foot.step = math.min(foot.step + (1 - foot.step) * dt / math.max(in_time, dt), 1)
-
-            -- It lands ahead of the hip by as much as it will leave behind it.
-            if foot.step < 0.7 or not foot.looked {
-                foot.looked = foot.step >= 0.7
-
-                -- He may turn meanwhile: it lands on its own side of where the hips point then, and on the way he goes then.
-                let angle = math.clamp(feet.turning * math.min(in_time + 0.1, 0.3), -1.8, 1.8)
-                let turns = CFrame.Angles(0, angle, 0)
-                let turn = turn * turns
-                let way = turns * way
-                let beside = turn * Vector3(foot.side * math.lerp(0.3, 0.42, down), 0, 0.05)
-                let ahead = body.feet + feet.under * (1 - 0.6 * down) + goes_on(feet, math.min(in_time - lands_at, 0.5)) + way * (share * each * 0.45 * (1 - BEHIND * math.abs(angle)) + foot.stairs * (if foot.from.Y > foot.to.Y { 0.2 } else { 0.3 }))
-                foot.to = placed(field, ahead + beside, turn * CFrame.Angles(0, out * 0.3, 0), ground(field, body.feet, ahead + beside), way)
-                foot.over = over_edges(field, foot.from, foot.to)
-                foot.stairs = eased(math.abs(foot.to.Y - foot.from.Y) - 0.4)
-            }
-        }
-
-        let toward = math.clamp(way.Dot(turn.LookVector) * 1.2, -0.4, 1)
-
-        if foot.step >= 0 {
-            let t = foot.step
-
-            var pitch = math.lerp(curve(WALK_UP, t), curve(RUN_UP, t), runs)
-            var lift = math.lerp(curve(WALK_LIFT, t), curve(RUN_LIFT, t), runs) * METRE * math.clamp(speed / 2.6, 0.55, 1.1) * (1 - 0.5 * down)
-
-            if foot.stairs > 0 {
-                let swing = stairs_of(foot)
-                pitch = math.lerp(pitch, curve(swing.pitch, t), foot.stairs)
-                lift = math.lerp(lift, curve(swing.lift, t) * METRE, foot.stairs)
-            }
-
-            turn_foot(foot, math.rad(pitch) * toward, 60, dt)
-            let gone = if foot.over > 0 { along(foot, t) } else { 0 }
-            let bend = foot.over * 4 * gone * (1 - gone)
-            foot.lift = math.lerp(math.max(lift, bend), foot.lift, math.exp(-60 * dt))
-        } else {
-            let t = math.min(phase / share, 1)
-            let pitch = math.lerp(math.lerp(curve(WALK_DOWN, t), curve(RUN_DOWN, t), runs), curve(STAIRS_HELD, t), foot.stairs)
-            turn_foot(foot, math.rad(pitch) * toward, 35, dt)
-        }
-    } else {
-        let home = if speed < 0.3 and not feet.kneels and catches(feet, foot.side) { home + feet.thrown } else { home }
-        come_to_rest(feet, foot, other, turn * CFrame.Angles(0, out, 0) + home, field, body.feet.Y, speed, down, dt)
-    }
-
+-- On to where the foot is to land, from where it was in its step, `was`.
+fn carry_foot(foot: Foot, was: number, speed: number, dt: number) {
     if foot.step >= 0 {
         -- On from where it is, so that a new place to land never makes it jump.
         let t = foot.step
