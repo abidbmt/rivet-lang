@@ -101,60 +101,25 @@ pub fn meets(start: Vector3, way: Vector3, half: Vector3) -> (number, Vector3)? 
     var last = 1.0
     var side = Vector3.zero
 
-    -- One axis after the other, written out: thousands of times in a step, a list of three is too much.
-    if math.abs(way.X) < 1e-9 {
-        if math.abs(start.X) > half.X {
-            return nil
+    for (at, by, far, axis) in [
+        (start.X, way.X, half.X, Vector3.xAxis),
+        (start.Y, way.Y, half.Y, Vector3.yAxis),
+        (start.Z, way.Z, half.Z, Vector3.zAxis),
+    ] {
+        if math.abs(by) < 1e-9 {
+            if math.abs(at) > far {
+                return nil
+            }
+
+            continue
         }
-    } else {
-        let over = 1 / way.X
-        let far = half.X * math.abs(over)
-        let enters = -start.X * over - far
-        last = math.min(last, -start.X * over + far)
+
+        let enters = (-far * math.sign(by) - at) / by
+        last = math.min(last, (far * math.sign(by) - at) / by)
 
         if enters > first {
             first = enters
-            side = Vector3.xAxis * -math.sign(way.X)
-        }
-
-        if first > last {
-            return nil
-        }
-    }
-
-    if math.abs(way.Z) < 1e-9 {
-        if math.abs(start.Z) > half.Z {
-            return nil
-        }
-    } else {
-        let over = 1 / way.Z
-        let far = half.Z * math.abs(over)
-        let enters = -start.Z * over - far
-        last = math.min(last, -start.Z * over + far)
-
-        if enters > first {
-            first = enters
-            side = Vector3.zAxis * -math.sign(way.Z)
-        }
-
-        if first > last {
-            return nil
-        }
-    }
-
-    if math.abs(way.Y) < 1e-9 {
-        if math.abs(start.Y) > half.Y {
-            return nil
-        }
-    } else {
-        let over = 1 / way.Y
-        let far = half.Y * math.abs(over)
-        let enters = -start.Y * over - far
-        last = math.min(last, -start.Y * over + far)
-
-        if enters > first {
-            first = enters
-            side = Vector3.yAxis * -math.sign(way.Y)
+            side = axis * -math.sign(by)
         }
 
         if first > last {

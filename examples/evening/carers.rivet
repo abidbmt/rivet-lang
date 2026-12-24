@@ -156,12 +156,7 @@ pub fn ours(evening: Evening, place: Place) -> bool {
     evening.owned.find(|owned| owned.place == place)?.side == .South
 }
 
--- Whether somebody at the camp belongs somewhere far from it.
 fn far_from_squad(evening: Evening, man: Trooper) -> bool {
-    if man.role == .Officer {
-        return front(evening) != .Camp
-    }
-
     let leader = evening.leader(man.squad) ?? return false
     leader.id != man.id and (leader.at - man.at).Magnitude > RIDES
 }
@@ -172,7 +167,7 @@ pub fn truck_thinks(evening: Evening) {
     let waiting: [Trooper] = []
 
     for man in evening.men {
-        let here = man.side == .South and (man.squad != 0 or man.role == .Officer) and man.up() and (man.at - Place.Camp.at()).Magnitude < Place.Camp.round()
+        let here = man.side == .South and man.squad != 0 and man.up() and (man.at - Place.Camp.at()).Magnitude < Place.Camp.round()
         man.boards = here and man.player == nil and man.fit() and front != .Camp and man.helps == 0 and man.goes_to == 0 and far_from_squad(evening, man)
 
         if here and far_from_squad(evening, man) {

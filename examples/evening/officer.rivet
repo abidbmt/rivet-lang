@@ -3,21 +3,19 @@ use numbers.{METRE, numbers}
 use orders.{send}
 use people.{Evening, Squad, Trooper}
 use valley.{Place}
-use squads.{posts}
 use ways.{Ways}
 
 let REST = 4 * 60
-let RELIEF = 8 * 60
 
 -- Where beside a place's middle each squad goes, in metres.
 let SIDES = [(-10, -16), (-10, 16), (-4, 0), (6, 22)]
 
--- What a program does as the officer: it draws the same orders a player would, and goes where the front is.
+-- What a program does as the officer: it draws the same orders a player would.
 
 pub fn officer_thinks(evening: Evening, ways: Ways) {
     let officer = evening.officer() ?? return
 
-    if officer.player != nil or not officer.up() or evening.clock < numbers.evening.gathers * 60 {
+    if officer.player != nil or evening.clock < numbers.evening.gathers * 60 {
         return
     }
 
@@ -39,10 +37,8 @@ pub fn officer_thinks(evening: Evening, ways: Ways) {
 
     evening.plans = evening.clock + 20
     let front = front(evening)
-    go_forward(officer, front, ways)
-    let target = Place.cases.find(|place| place.at().X > front.at().X) ?? return
+    let target = Place.cases.find(|place| place.at().X > front.at().X)
     let ready = evening.squads.filter(|squad| strong(evening, squad) >= 6)
-    let last = evening.owned.find(|owned| owned.place == front)?.changed ?? 0
 
     -- A squad that isn't there by its time is not waited for.
     let away = evening.squads.filter(|squad| {
@@ -50,84 +46,32 @@ pub fn officer_thinks(evening: Evening, ways: Ways) {
         not squad.there and order != nil and order!.by > evening.clock
     })
 
-    if away.len() == 0 and ready.len() >= 3 and (front == .Camp or evening.clock - last > REST) {
-        -- What was taken is held for some minutes before the next place, until the squads are full again. The one that
-        -- goes last is the one that has fought most.
-        let stays = if front == .Camp { nil } else { weakest(evening, evening.squads) }
-        evening.rests = stays?.number ?? 0
-        evening.went = evening.clock
-        evening.sent += 1
+    let last = evening.owned.find(|owned| owned.place == front)?.changed ?? 0
 
-        for squad in evening.squads {
-            sends(evening, officer, squad, if squad == stays { front } else { target }, ways)
-        }
-    } else if evening.clock - evening.went > RELIEF and evening.sent > 0 {
-        -- It takes long: whoever rests goes forward, and the squad with the fewest left comes back.
-        let fresh = evening.squads.find(|squad| squad.number == evening.rests)
+    -- What was taken is held for some minutes before the next place, until the squads are full again.
+    let goes = target != nil and away.len() == 0 and ready.len() >= 3 and (front == .Camp or evening.clock - last > REST)
 
-        if (if let fresh = fresh { strong(evening, fresh) } else { 9 }) >= 6 {
-            let spent = weakest(evening, evening.squads.filter(|squad| squad != fresh)) ?? return
-            evening.went = evening.clock
+    for (i, squad) in evening.squads.enumerate() {
+        let leader = evening.leader(squad.number) ?? continue
+        let has = officer.paper.orders.find(|order| order.squad == squad.number)
 
-            if front != .Camp {
-                evening.rests = spent.number
-                sends(evening, officer, spent, front, ways)
+        if goes {
+            -- One squad stays, the others go.
+            let stays = front != .Camp and squad == ready[1]
+            let place = if stays { front } else { target! }
+            let (x, z) = SIDES[(i + evening.sent) % SIDES.len() + 1]
+            let goal = place.at() + Vector3(x, 0, z) * METRE
 
-                if let fresh = fresh {
-                    sends(evening, officer, fresh, if away.len() > 0 { target } else { front }, ways)
-                }
+            if (has?.goal() ?? Vector3.zero - goal).Magnitude > 30 * METRE {
+                let _ = send(evening, officer, squad.number, .Hold, way_to(ways, leader, goal), math.floor(evening.clock) + 15 * 60)
             }
+        } else if has == nil and front != .Camp {
+            let _ = send(evening, officer, squad.number, .Hold, way_to(ways, leader, front.at()), math.floor(evening.clock) + 15 * 60)
         }
     }
 
-    for squad in evening.squads {
-        if front != .Camp and officer.paper.orders.find(|order| order.squad == squad.number) == nil {
-            sends(evening, officer, squad, front, ways)
-        }
-    }
-}
-
--- A squad to a place, unless it has that order already.
-fn sends(evening: Evening, officer: Trooper, squad: Squad, place: Place, ways: Ways) {
-    let leader = evening.leader(squad.number) ?? return
-    let (x, z) = SIDES[(squad.number + evening.sent) % SIDES.len() + 1]
-    let goal = place.at() + Vector3(x, 0, z) * METRE
-    let has = officer.paper.orders.find(|order| order.squad == squad.number)
-
-    if (has?.goal() ?? Vector3.one * math.huge - goal).Magnitude > 30 * METRE {
-        let _ = send(evening, officer, squad.number, .Hold, way_to(ways, leader, goal), math.floor(evening.clock) + 15 * 60)
-    }
-}
-
-fn weakest(evening: Evening, squads: [Squad]) -> Squad? {
-    var best: Squad? = nil
-    var least = math.huge
-
-    for squad in squads {
-        let men = strong(evening, squad)
-
-        if men < least {
-            best = squad
-            least = men
-        }
-    }
-
-    best
-}
-
--- The officer is at the place that is ours farthest out: by truck from the camp, on foot from the last one.
-fn go_forward(officer: Trooper, front: Place, ways: Ways) {
-    if front == .Camp or officer.seat != 0 or officer.boards or officer.busy() {
-        return
-    }
-
-    if (officer.at - front.at()).Magnitude > front.round() {
-        officer.task = .Go(ways.spots[ways.nearest(front.at())].at, false)
-    } else {
-        match officer.task {
-            Post(_, _, _) => {}
-            _ => officer.task = posts(ways, front.at() - Vector3(12 * METRE, 0, 0), Vector3.xAxis, 1)[1]
-        }
+    if goes {
+        evening.sent += 1
     }
 }
 
