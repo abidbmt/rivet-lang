@@ -206,6 +206,23 @@ test("two seconds after she joins, her screen is no further ahead than it must b
     }
 }
 
+test("a frame in which no time passed draws nothing") {
+    let ana = await join("Ana")
+    let r = rig(ana)
+    let lengths: [number] = []
+    r.screen.drawn = |dt| lengths.push(dt)
+    let _ = r.server.add(ana)
+    r.run(60)
+    let before = lengths.len()
+
+    for dt in [0, 1 / 60, 0.0, 0] {
+        r.screen.frame(dt)
+    }
+
+    expect(lengths.len() == before + 1)
+    expect(lengths.all(|dt| dt > 0))
+}
+
 test("a hole in the sending") {
     let ana = await join("Ana")
 

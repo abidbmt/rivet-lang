@@ -3369,7 +3369,8 @@ pub struct Screen[N, O, K, H, E] {
 
     -- Each frame, before it is drawn.
     fn frame(self, dt: number) {
-        if self.view == 0 {
+        -- Roblox gives frames of 0 seconds too. Nothing moves in one, and a speed worked out in it is no number.
+        if self.view == 0 or dt <= 0 {
             return
         }
 
