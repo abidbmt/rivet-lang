@@ -1,6 +1,7 @@
 use rivet.sound.{Recording, load_sounds, play}
 use arena.{screen, shows}
 use fighter.{Noise}
+use rivet.melee.{Clash}
 
 -- STAND-IN sounds from Roblox's own library, until the crypt has its own.
 
@@ -29,18 +30,24 @@ client fn from_man(recording: Recording, id: int, speed: number) {
     play(recording, follow: || place_of(id), speed: speed, by: id)
 }
 
+client fn sound(clash: Clash) {
+    match clash {
+        Swings(of, place) => from_man(SWISH, of, if place >= 4 { 0.75 } else { 1 })
+        Hits(of, _, _, _) => from_man(STRUCK, of, 0.9)
+        Blocks(of, _) => from_man(STOPPED, of, 0.8)
+        Parries(of, _) => from_man(STOPPED, of, 1.35)
+        Winds(of, _) => from_man(SWISH, of, 0.55)
+        Clanks(_, at) => play(STOPPED, at, speed: 0.95)
+    }
+}
+
 client {
     load_sounds([SWISH, STOPPED, STRUCK])
 
     shows.push(|noise: Noise| {
         match noise {
-            Swish(of, blow) => from_man(SWISH, of, if blow >= 4 { 0.75 } else { 1 })
-            Hit(of, _, _, _) => from_man(STRUCK, of, 0.9)
-            Block(of, _) => from_man(STOPPED, of, 0.8)
-            Parry(of, _) => from_man(STOPPED, of, 1.35)
-            Wind(of, _) => from_man(SWISH, of, 0.55)
             Notice(of) => from_man(STOPPED, of, 0.5)
-            Clank(_, at) => play(STOPPED, at, speed: 0.95)
+            Fight(clash) => sound(clash)
         }
     })
 }

@@ -1,7 +1,0 @@
-ok    a copy holds the same, and shares nothing that a step may change
-ok    every clock is set, and what was just made begins now
-ok    between two steps each number and place is on its way
-ok    an angle goes the short way, and a place far off isn't drawn on its way
-ok    a case goes to the same case alone
-ok    a list and one value are walked too
-6 tests: 6 passed, 0 failed

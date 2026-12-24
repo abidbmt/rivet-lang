@@ -1,7 +1,7 @@
 use rivet.act.{RATE}
 use arena.{arena}
 use fighter.{Fighter, body_of, start}
-use foes.{danger, fell, foes, hunter, let_go, post_all, remove}
+use foes.{hunter, minds, post_all}
 use items.{ITEMS}
 use map.{marked, open_between, square}
 use numbers.{METRE, LEFT_OVER, LULL, LULL_MOST, OPEN_NEAR, OVER_FOR, RUSH_COMES_IN, RUSH_EACH, SAFE, STRAIN_CALM}
@@ -88,11 +88,11 @@ pub fn give_all() {
     }
 }
 
-fell.push(|foe| {
-    if body_of(foe.man.near).gives and not foe.mind.rests {
+minds.fell = |foe| {
+    if body_of(foe.man.near).gives and not foe.rests {
         give_all()
     }
-})
+}
 
 pub client fn last_found() -> (string, int) {
     (Luck.mine.found, Luck.mine.times)
@@ -107,7 +107,7 @@ pub fn end(out: bool) {
     for man in arena.at.things() {
         let player = man.player ?? continue
         let last = Luck.of(player) ?? continue
-        let kept = out and man.near.doing is not .Fallen
+        let kept = out and man.near.fight.up()
         settle_up(player, kept)
         last.finds = if kept { .Saving } else { .Lost }
 
@@ -120,7 +120,7 @@ pub fn end(out: bool) {
         }
     }
 
-    let_go()
+    minds.call_off()
     this_visit = HttpService.GenerateGUID(false)
     turn(.Over(out))
 }
@@ -138,7 +138,7 @@ pub fn chest_at() -> Vector3 {
 }
 
 fn friends() -> [Fighter] {
-    arena.at.things().filter(|man| man.near.side == 1 and man.near.doing is not .Fallen)
+    arena.at.things().filter(|man| man.near.side == 1 and man.near.fight.up())
 }
 
 fn turn(to: Stage) {
@@ -147,8 +147,8 @@ fn turn(to: Stage) {
 }
 
 pub fn begin() {
-    for foe in foes.copy() {
-        remove(foe)
+    for foe in minds.all.copy() {
+        minds.remove(foe)
     }
 
     post_all()
@@ -191,8 +191,8 @@ pub fn come_in(man: Fighter) {
     start(man)
     let home = man.near.at
 
-    if danger(home) < SAFE {
-        let safe = marked("r").filter(|at| danger(at) > SAFE)
+    if minds.danger(home) < SAFE {
+        let safe = marked("r").filter(|at| minds.danger(at) > SAFE)
         safe.sort(|a, b| (a - home).Magnitude < (b - home).Magnitude)
 
         if safe.len() > 0 {
@@ -202,7 +202,7 @@ pub fn come_in(man: Fighter) {
 }
 
 pub fn go_on() {
-    let hunting = foes.count(|foe| foe.mind.hunts and foe.man.near.doing is not .Fallen)
+    let hunting = minds.all.count(|foe| foe.hunts and foe.man.near.fight.up())
 
     if friends().len() == 0 and arena.at.things().any(|man| man.player != nil) {
         match visit.stage {

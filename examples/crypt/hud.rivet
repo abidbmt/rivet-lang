@@ -2,6 +2,7 @@ use arena.{screen}
 use fighter.{Fighter, Near, kind_of}
 use numbers.{OPEN_NEAR, RAISE_NEAR}
 use rivet.effect.{flinch}
+use rivet.melee.{Fighting}
 use rivet.window.{fit, room}
 use visit.{chest_at, finds, last_found, visit}
 use why.{told_of, why, words}
@@ -28,7 +29,7 @@ client var founds = 0
 client var clock = 0.0
 
 client fn share(near: Near) -> number {
-    math.clamp(near.health / kind_of(near).health, 0, 1)
+    math.clamp(near.fight.health / kind_of(near).kit.health, 0, 1)
 }
 
 -- What a player presses, as it is called on what they play with.
@@ -41,12 +42,12 @@ client fn pressed(key: string, pad: string, touch: string) -> string {
 }
 
 client fn prompt_for(me: Fighter, friends: [Fighter]) -> string {
-    if me.near.doing is .Fallen {
+    if not me.near.fight.up() {
         return if me.near.raised > 0 { "Up in a moment: {me.near.raised} of 100" } else { "You are down. A friend can raise you." }
     }
 
     for friend in friends {
-        if friend.near.doing is .Fallen and (friend.near.at - me.near.at).Magnitude < RAISE_NEAR {
+        if not friend.near.fight.up() and (friend.near.at - me.near.at).Magnitude < RAISE_NEAR {
             return "Hold {pressed("E", "X", "Help")} to raise them: {friend.near.raised} of 100"
         }
     }
@@ -72,7 +73,7 @@ pub client fn draw_hud() {
     health = share(me.near)
     let fresh = flinch(me.id, 5)
     hurt = if fresh > 0.03 { fresh } else { 0 }
-    shield = me.own().shield / kind_of(me.near).shield
+    shield = me.own().guard.shield / kind_of(me.near).kit.shield
     let friends = screen.things().filter(|man| man.near.side == me.near.side and man.id != me.id)
     first = if friends.len() > 0 { share(friends[1].near) } else { -1 }
     second = if friends.len() > 1 { share(friends[2].near) } else { -1 }
@@ -215,7 +216,7 @@ story("a friend is down beside you") {
 }
 
 story("what felled you") {
-    words = "What felled you:\n26 the Warden's cut\n34 the Brute's sweep\n{told_of(why(Near(kind: 4, doing: .Cut(2)), 90, false)!)}"
+    words = "What felled you:\n26 the Warden's cut\n34 the Brute's sweep\n{told_of(why(Near(kind: 4, fight: Fighting(doing: .Move(2))), 90, false)!)}"
     hud()
 }
 

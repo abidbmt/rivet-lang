@@ -1,11 +1,12 @@
-use answers.{answered}
 use arena.{screen, shows}
-use blade.{blade, blow_of, touches, way_of}
-use fighter.{Fighter, Near, Noise, ahead_of, kind_of, turned, yaw_to}
+use rivet.walk.{ahead_of}
+use fighter.{Fighter, Noise, fight, kind_of}
+use rivet.moves.{turn_from, yaw_to}
 use kinds.{KINDS}
 use numbers.{METRE, RAISE_NEAR, SIGN_NEAR}
+use rivet.melee.{Clash}
+use rivet.moves.{touches}
 use rivet.act.{RATE}
-use walk.{facing}
 
 -- A person at the keys, for tests and films: they see only what the screen shows, a fifth to a quarter of a
 -- second late, and their hands miss the moment they meant by a little.
@@ -77,15 +78,9 @@ struct Person {
 
 client var person: Person? = nil
 
--- An enemy as this screen shows them in this frame.
-pub client fn shown_near(foe: Fighter) -> Near {
-    let me = screen.own() ?? return foe.near
-    if me.own().answers.len() == 0 { foe.near } else { answered(me, foe.id, foe.near.copy(), screen.shown) }
-}
-
 -- Whether the camera behind a player who looks `yaw` has a place in view.
 fn in_view(me: Vector3, yaw: number, at: Vector3) -> bool {
-    math.abs(turned(yaw, yaw_to(at - me + ahead_of(yaw) * (3.4 * METRE)))) < math.rad(48)
+    math.abs(turn_from(yaw, yaw_to(at - me + ahead_of(yaw) * (3.4 * METRE)))) < math.rad(48)
 }
 
 client fn look(me: Fighter) -> [Glimpse] {
@@ -93,17 +88,18 @@ client fn look(me: Fighter) -> [Glimpse] {
 
     for foe in screen.things() {
         let at = screen.place(foe)?.Position ?? continue
-        let near = shown_near(foe)
+        let near = foe.near
+        let fighting = fight.drawn(screen, foe)
         let far = (at - me.near.at).Magnitude
 
-        if near.side == me.near.side or near.doing is .Fallen {
+        if near.side == me.near.side or not fighting.up() {
             continue
         }
 
-        let (_, blow) = blow_of(near) ?? (kind_of(near).blows[1], 0)
+        let blow = fighting.move() ?? 0
 
         -- Whoever is out of view shows by the mark at the edge, and only while they strike.
-        if not in_view(me.near.at, screen.hands.yaw, at) and (blow == 0 or far > SIGN_NEAR) {
+        if not in_view(me.near.at, screen.hands.fight.yaw, at) and (blow == 0 or far > SIGN_NEAR) {
             continue
         }
 
@@ -112,13 +108,10 @@ client fn look(me: Fighter) -> [Glimpse] {
             kind: near.kind,
             at: at,
             blow: blow,
-            age: near.since.age(),
-            blows: near.blows,
-            guards: near.doing is .Guard,
-            open: match near.doing {
-                Stagger(_, open) => open
-                _ => false
-            },
+            age: fighting.since.age(),
+            blows: fighting.moves,
+            guards: fighting.guards(),
+            open: fighting.open(),
         ))
     }
 
@@ -142,11 +135,11 @@ client fn think(person: Person) {
     }
 
     let mine = kind_of(me.near)
-    let reach = mine.arm + mine.blade
-    hands.there = true
-    hands.walk = Vector2.zero
-    hands.run = false
-    hands.guard = now >= person.raise and now < person.lower
+    let reach = mine.kit.reach()
+    hands.fight.there = true
+    hands.fight.walk = Vector2.zero
+    hands.fight.run = false
+    hands.fight.guard = now >= person.raise and now < person.lower
     let all = person.past[math.max(person.past.len() - person.delay, 1)]
     var nearest: Glimpse? = nil
     var threat: Glimpse? = nil
@@ -167,14 +160,14 @@ client fn think(person: Person) {
             close += 1
         }
 
-        if foe.blow == 0 or far > kind.arm + kind.blade + 1.3 * METRE {
+        if foe.blow == 0 or far > kind.kit.reach() + 1.3 * METRE {
             continue
         }
 
-        let blow = kind.blows[foe.blow]
+        let blow = kind.kit.move(foe.blow)
 
-        if foe.age >= blow.wind {
-            person.learned[foe.kind * 10 + foe.blow] = blow.wind
+        if foe.age >= blow.winds {
+            person.learned[foe.kind * 10 + foe.blow] = blow.winds
             continue
         }
 
@@ -215,12 +208,12 @@ client fn think(person: Person) {
 
     -- A friend who has fallen comes first, when nobody is close.
     for friend in screen.things() {
-        if friend.near.side == me.near.side and friend.near.doing is .Fallen and least > 3.5 * METRE and friend.id != me.id {
+        if friend.near.side == me.near.side and not friend.near.fight.up() and least > 3.5 * METRE and friend.id != me.id {
             let way = friend.near.at - me.near.at
 
             if way.Magnitude < 12 * METRE {
-                hands.yaw = yaw_to(way)
-                hands.walk = Vector2(0, if way.Magnitude > RAISE_NEAR * 0.7 { 1 } else { 0 })
+                hands.fight.yaw = yaw_to(way)
+                hands.fight.walk = Vector2(0, if way.Magnitude > RAISE_NEAR * 0.7 { 1 } else { 0 })
                 hands.help = way.Magnitude < RAISE_NEAR
                 return
             }
@@ -233,26 +226,26 @@ client fn think(person: Person) {
             let way = goal - me.near.at
 
             if way.Magnitude > 1 * METRE {
-                hands.yaw = yaw_to(way)
-                hands.walk = Vector2(0, 1)
+                hands.fight.yaw = yaw_to(way)
+                hands.fight.walk = Vector2(0, 1)
                 return
             }
 
             hands.help = true
         }
 
-        hands.yaw += 1.5 / RATE
+        hands.fight.yaw += 1.5 / RATE
         return
     }
 
     let kind = KINDS[target.kind]
     let way = target.at - me.near.at
     let far = way.Magnitude
-    hands.yaw = yaw_to(way)
-    let want = if person.left > 0 { reach * 0.8 } else { kind.arm + kind.blade + 0.6 * METRE }
+    hands.fight.yaw = yaw_to(way)
+    let want = if person.left > 0 { reach * 0.8 } else { kind.kit.reach() + 0.6 * METRE }
     let ahead = if close > 2 { -1 } else { math.clamp((far - want) / METRE * 2, -1, 1) }
-    hands.walk = Vector2(person.side * 0.5, ahead)
-    hands.run = far > 6 * METRE and ahead > 0.5
+    hands.fight.walk = Vector2(person.side * 0.5, ahead)
+    hands.fight.run = far > 6 * METRE and ahead > 0.5
 
     if target.open and person.opened != target.id {
         person.left = 1
@@ -270,9 +263,9 @@ client fn think(person: Person) {
 
     if person.left > 0 and now >= person.strike and far < reach + 0.35 * METRE {
         if person.heavy {
-            hands.heavy.press()
+            hands.fight.heavy.press()
         } else {
-            hands.cut.press()
+            hands.fight.cut.press()
         }
 
         person.left -= 1
@@ -303,32 +296,34 @@ client fn watch(dt: number) {
     let at = screen.place(me)?.Position ?? return
 
     for foe in screen.things() {
-        let near = shown_near(foe)
+        let near = foe.near
+        let fighting = fight.drawn(screen, foe)
         let place = screen.place(foe) ?? continue
 
         if near.side == me.near.side {
             continue
         }
 
-        let (blow, _) = blow_of(near) ?? continue
-        let age = near.since.age()
-
-        if signs[foe.id]?.blow != near.blows {
-            signs[foe.id] = Sign(blow: near.blows, at: clock)
-        }
-
-        if age < blow.wind or age > blow.wind + blow.live or touched[foe.id] == near.blows {
+        if fighting.move() == nil {
             continue
         }
 
-        let sword = blade(kind_of(near), way_of(near), place.Position, facing(place))
+        if signs[foe.id]?.blow != fighting.moves {
+            signs[foe.id] = Sign(blow: fighting.moves, at: clock)
+        }
 
-        if me.near.doing is not .Fallen and touches(sword, kind_of(me.near), at) {
-            touched[foe.id] = near.blows
+        if not fighting.cuts(kind_of(near).kit) or touched[foe.id] == fighting.moves {
+            continue
+        }
+
+        let sword = fight.blade(kind_of(near).kit, fighting, place)
+
+        if me.near.fight.up() and touches(sword, kind_of(me.near).kit, at) {
+            touched[foe.id] = fighting.moves
             seen.touched += 1
             seen.warned = math.min(seen.warned, clock - (signs[foe.id]?.at ?? 0))
 
-            if me.near.doing is .Guard and me.own().fresh and me.near.since.age() < kind_of(me.near).parry and math.abs(turned(me.near.yaw, yaw_to(place.Position - at))) < 1.2 {
+            if me.near.fight.fresh() and me.near.fight.since.age() < kind_of(me.near).kit.parry and math.abs(turn_from(me.near.yaw, yaw_to(place.Position - at))) < 1.2 {
                 seen.in_time += 1
             }
         }
@@ -346,8 +341,8 @@ pub client fn play_as(number: int?, new: bool = false) {
 
         if not new {
             for (i, kind) in KINDS.enumerate() {
-                for (j, blow) in kind.blows.enumerate() {
-                    made.learned[i * 10 + j] = blow.wind
+                for j in 1..kind.kit.count() {
+                    made.learned[i * 10 + j] = kind.kit.move(j).winds
                 }
             }
         }
@@ -379,30 +374,22 @@ pub client fn watched(dt: number) {
     }
 }
 
+client fn note(clash: Clash, me: int) {
+    match clash {
+        Parries(of, _) => if of == me { seen.parried += 1 }
+        Blocks(of, by) => if of == me { seen.blocked += 1 } else if by == me { seen.hits += 1 }
+        Hits(of, by, _, _) => if of == me { seen.struck += 1 } else if by == me { seen.hits += 1 }
+        Swings(of, _) => if of == me { seen.cuts += 1 }
+        _ => {}
+    }
+}
+
 client {
     shows.push(|noise: Noise| {
         let me = screen.own()?.id ?? return
 
-        match noise {
-            Parry(of, _) => if of == me {
-                seen.parried += 1
-            }
-            Block(of, by) => {
-                if of == me {
-                    seen.blocked += 1
-                } else if by == me {
-                    seen.hits += 1
-                }
-            }
-            Hit(of, by, _, _) => {
-                if of == me {
-                    seen.struck += 1
-                } else if by == me {
-                    seen.hits += 1
-                }
-            }
-            Swish(of, _) => if of == me { seen.cuts += 1 }
-            _ => {}
+        if let Fight(clash) = noise {
+            note(clash, me)
         }
     })
 }

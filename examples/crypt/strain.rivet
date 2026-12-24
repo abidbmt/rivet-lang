@@ -2,7 +2,7 @@ use rivet.act.{RATE}
 use arena.{arena}
 use fighter.{Fighter, kind_of}
 use numbers.{METRE, STRAIN_CLOSE, STRAIN_EASES, STRAIN_HARM, STRAIN_STRUCK_AT}
-use turns.{strikers_at}
+use foes.{minds}
 
 -- How hard it is for each player now, from 0 to 1. The rush waits for it to fall.
 
@@ -30,17 +30,17 @@ pub fn feel() {
             continue
         }
 
-        let harm = math.max((healths[man.id] ?? 0) - man.near.health, 0) / kind_of(man.near).health
-        healths[man.id] = man.near.health
+        let harm = math.max((healths[man.id] ?? 0) - man.near.fight.health, 0) / kind_of(man.near).kit.health
+        healths[man.id] = man.near.fight.health
         var close = 0
 
         for other in arena.at.things() {
-            if other.near.side != 1 and other.near.doing is not .Fallen and (other.near.at - man.near.at).Magnitude < 4 * METRE {
+            if other.near.side != 1 and other.near.fight.up() and (other.near.at - man.near.at).Magnitude < 4 * METRE {
                 close += 1
             }
         }
 
-        let more = harm * STRAIN_HARM + (strikers_at(man) * STRAIN_STRUCK_AT + close * STRAIN_CLOSE) / RATE
+        let more = harm * STRAIN_HARM + (minds.strikers_at(man) * STRAIN_STRUCK_AT + close * STRAIN_CLOSE) / RATE
         let less = if close == 0 { STRAIN_EASES / RATE } else { 0 }
         strains[man.id] = math.clamp(strain_of(man) + more - less, 0, 1)
     }

@@ -40,6 +40,8 @@ pub struct Throw {
 
 -- One move. It winds up to `from`, cuts on its way to `to`, and recovers.
 pub struct Move {
+    -- What a player reads of it, as in "the Brute's sweep".
+    name: string = ""
     winds: number
     cuts: number
     recovers: number
