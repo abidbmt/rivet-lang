@@ -1,0 +1,94 @@
+use rivet.gaze.{Gaze}
+use rivet.rifle.{STEEP, gun_at, own_eye}
+use rivet.walk.{Settle}
+use arena.{heard, screen}
+use field.{METRE}
+use keys.{Keys}
+use soldier.{Soldier, limbs, numbers}
+
+-- What a player sees: through their own eyes, their rifle, and the others.
+
+pub client let gaze = Gaze(low: -STEEP, high: STEEP)
+
+client fn grey(size: Vector3, color: Color3) -> Part {
+    Part(Anchored: true, CanCollide: false, CanQuery: false, Size: size, Color: color, Parent: workspace)
+}
+
+client let rifle = grey(Vector3(0.05, 0.14, 0.85) * METRE, Color3.fromRGB(52, 54, 58))
+client let settle = Settle()
+client let bodies: [int: [Part]] = [:]
+
+client fn draw_mine(mine: Soldier, dt: number) {
+    let man = screen.now(mine)
+    let body = man.near.body
+    let hold = man.own().rifle.hold
+    let eye = own_eye(body, hold, settle.place(body, dt), gaze.yaw, gaze.pitch, numbers.walking)
+    let camera = workspace.CurrentCamera ?? return
+    camera.CameraType = .Scriptable
+    camera.FieldOfView = math.lerp(70, 50, math.clamp(hold.carry.at.X, 0, 1))
+    camera.CFrame = if man.near.doing == .Up { eye } else { gaze.frame() + limbs(man.near)[1].at.Position }
+    rifle.CFrame = gun_at(eye, body, man.near.arms, hold, man.own().tired, numbers) * CFrame(0, 0.45, -0.6)
+}
+
+client fn draw_other(man: Soldier) {
+    let near = screen.near(man)
+    let parts = bodies[man.id] ?? limbs(near).map(|limb| grey(limb.size, Color3.fromRGB(128, 126, 118)))
+    bodies[man.id] = parts
+
+    for (i, limb) in limbs(near).enumerate() {
+        parts[i].CFrame = limb.at
+        parts[i].Size = limb.size
+    }
+}
+
+client fn draw(dt: number) {
+    for man in screen.things() {
+        if man.player == screen.me {
+            draw_mine(man, dt)
+        } else {
+            draw_other(man)
+        }
+    }
+
+    for (id, parts) in bodies {
+        if screen.at.thing(id) == nil {
+            for part in parts {
+                part.Destroy()
+            }
+
+            bodies.remove(id)
+        }
+    }
+}
+
+client {
+    screen.follow(Keys)
+    gaze.run(Keys)
+
+    screen.read = |_| {
+        let hands = screen.hands
+        hands.legs.there = true
+        hands.legs.yaw = gaze.yaw
+        hands.legs.pitch = gaze.pitch
+        hands.gun.trigger = Keys.fire.GetState()
+        hands.gun.look = Keys.reload.GetState()
+    }
+
+    screen.moved = |man, was| {
+        let _ = settle.moved(was.body, man.near.body, numbers.walking)
+    }
+
+    heard.push(|sound| {
+        match sound {
+            Struck(at) => {
+                let mark = grey(Vector3.one * 0.2, Color3.fromRGB(240, 220, 160))
+                mark.Position = at
+                Debris.AddItem(mark, 0.5)
+            }
+            Shot(_, _, _) => {}
+        }
+    })
+
+    screen.drawn = |dt| draw(dt)
+    screen.run()
+}

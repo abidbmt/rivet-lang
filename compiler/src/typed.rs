@@ -685,6 +685,20 @@ pub struct Function {
     /// `test("name") { ... }`: a test, run by `rivet test` off Roblox and
     /// never by the game.
     pub test: Option<String>,
+    /// `test fn check(...)`: a helper that only tests call, by where its
+    /// whole declaration is. It may do what a test may, and the game's
+    /// modules leave it out.
+    pub helper: Option<Span>,
+    /// `test("name", empty: true) { ... }`: it begins with none of the
+    /// game's own top lines run (`Program::top_lines`).
+    pub empty: bool,
+}
+
+impl Function {
+    /// A test, or a helper only tests call: none of the game's own.
+    pub fn tests(&self) -> bool {
+        self.test.is_some() || self.helper.is_some()
+    }
 }
 
 /// One pattern of a `match` arm.
@@ -1039,6 +1053,10 @@ pub enum TExprKind {
     /// `Progress.save(player)`: the player's save is written now. Waits;
     /// gives whether the store has it.
     SavedSave(StructId, TExprId),
+    /// `Progress.hold(user, until: body)`: this server keeps the save, with
+    /// the player here or not, until the last says. Waits while it loads;
+    /// gives it, or nil where this server can't have it.
+    SavedHold(StructId, TExprId, TExprId),
     /// `Progress.added`: fires when a player's saved struct has loaded.
     SavedLoaded(StructId),
     /// `Progress.not_loaded`: fires when a player's saved struct did not
@@ -1357,6 +1375,9 @@ pub struct Program {
     /// The enums of a game's lines, each written once per language in a
     /// `text` block (`crate::text`).
     pub texts: Vec<EnumId>,
+    /// The game's own words for a player sent away over a save, in each
+    /// language it writes them in (`crate::text::away`).
+    pub sent_away: Vec<crate::text::away::Said>,
     /// The state machines some place of which an `until` ends with: a
     /// change of one of their places ends what was tied to its case
     /// (`Builtin::Went`).
@@ -1379,6 +1400,11 @@ pub struct Program {
     /// out (`crate::proofs`); empty at `-O0`.
     pub proven: Proven,
     pub types: Types,
+    /// The Luau's name for each struct and enum that isn't `pub` and is
+    /// named as another file's: the second `Body` is `Body_2` there, and
+    /// `Body` in every message (`Program::name_apart`).
+    pub struct_again: HashMap<StructId, String>,
+    pub enum_again: HashMap<EnumId, String>,
     /// What properties and blocks follow, each a set the writer names:
     /// what changes it, and so runs them again. Made by `crate::follow`.
     pub shows: Vec<ShowKey>,
@@ -1426,6 +1452,10 @@ pub struct Program {
     /// that nothing on the server reaches, by index: the game's own build
     /// leaves them out of the server's module (`framework::GIVEN`).
     pub server_skips: Vec<bool>,
+    /// Where each of the game's own lines at the top of a file is, those that
+    /// do something, `every(1) { ... }`, `on` and a call, and not those that
+    /// name something: an empty test begins with none of them run.
+    pub top_lines: Vec<Span>,
     /// Each `synced var`, with the client remote the checker made for it,
     /// which sets the client's copy.
     pub synced: Vec<(LocalId, FnId)>,
@@ -1697,6 +1727,17 @@ impl Program {
             .collect()
     }
 
+    /// Gives the types named as another file's their own names, for the
+    /// writer: `types` keeps the written one, which messages show.
+    pub fn name_apart(&mut self) {
+        for (s, name) in std::mem::take(&mut self.struct_again) {
+            self.structs[s as usize].name = name;
+        }
+        for (e, name) in std::mem::take(&mut self.enum_again) {
+            self.enums[e as usize].name = name;
+        }
+    }
+
     /// Notes what each struct and enum a remote carries holds, at any
     /// depth, in `carried`.
     pub fn carry(&mut self) {
@@ -1877,6 +1918,7 @@ impl Program {
             | TExprKind::AssetOf(_, _, a)
             | TExprKind::Animates(_, a) => vec![*a],
             TExprKind::Animate(_, a, b) => std::iter::once(*a).chain(*b).collect(),
+            TExprKind::SavedHold(_, a, b) => vec![*a, *b],
             TExprKind::SavedTrade(_, a, b, f) => vec![*a, *b, *f],
             TExprKind::NewMap(entries) => entries.iter().flat_map(|(k, v)| [*k, *v]).collect(),
             TExprKind::NewList(items)

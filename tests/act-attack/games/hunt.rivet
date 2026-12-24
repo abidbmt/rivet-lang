@@ -58,6 +58,7 @@ pub struct Plan {
     nearer: int = 0
     careful: bool = false
     together: bool = false
+    takes_back: bool = false     -- its screens take back what they told and the server never did
     seconds: number = 5
     acts: [Act] = []
 }
@@ -99,6 +100,7 @@ pub fn plan_of(seed: int) -> Plan {
         nearer: pick(random, [0, 0, 0, 4]),
         careful: random.NextNumber() < 0.15,
         together: random.NextNumber() < 0.35,
+        takes_back: seed % 2 == 0,
         seconds: between(random, 2, 7),
     )
 
@@ -284,7 +286,13 @@ struct Game {
         let net = Net(ping: plan.ping, jitter: plan.jitter, loss: plan.loss, twice: plan.twice)
         self.dashes[who] = 0
         self.fires[who] = 0
-        self.world.sit(Seat(player: player, screen: screen, machine: machine, net: net, heard: heard, heard_at: ticks))
+        let undone: [Sound] = []
+
+        if plan.takes_back {
+            screen.undone = |sound| undone.push(sound)
+        }
+
+        self.world.sit(Seat(player: player, screen: screen, machine: machine, net: net, heard: heard, heard_at: ticks, undone: undone))
         self.life(player)
 
         if plan.pets {
@@ -348,6 +356,7 @@ struct Game {
                     seat.screen.hands.throttle = throttle
                     seat.screen.hands.steer = steer
                     seat.screen.hands.aim = Vector3(throttle, 0, steer)
+                    seat.screen.hands.feet.go = Vector2(steer, throttle)
                 }
             }
             Way(who, net) => {
@@ -473,6 +482,7 @@ struct Game {
                 if self.random.NextNumber() < 0.03 {
                     one.hands.throttle = between(self.random, -1, 1)
                     one.hands.steer = between(self.random, -1, 1)
+                    one.hands.feet.go = Vector2(one.hands.steer, one.hands.throttle)
                 }
 
                 if self.random.NextNumber() < 0.01 {
@@ -502,6 +512,11 @@ struct Game {
         clock.present = screen.present
 
         for one in screen.at.things() {
+            -- What a game draws from.
+            if not screen.now(one).near.whole and one.near.whole {
+                self.fault("a step ahead stopped with an error: {one.id}, player {who_is(self, seat)}")
+            }
+
             if one.player == seat.player and not one.near.whole {
                 self.fault("a step stopped with an error: {one.id}, player {who_is(self, seat)}")
             }
@@ -865,6 +880,11 @@ fn judge(game: Game) {
             heard[name_of(sound)] += 1
         }
 
+        -- What her screen took back wasn't heard.
+        for sound in seat.undone {
+            heard[name_of(sound)] -= 1
+        }
+
         -- Her side told it, and the server only did half a second later or more: hit just then, or her
         -- clock had just been put right. What was heard can't be taken back.
         for all in [seat.told, seat.told_own] {
@@ -894,9 +914,13 @@ fn judge(game: Game) {
         for told in seat.told_own {
             let name = name_of(told.what)
 
-            if told.tick < screen.view and heard[name] == nil {
+            if told.tick < screen.view and (heard[name] ?? 0) < 1 {
                 game.fault("her own event was never heard: {name}, player {who}")
             }
+        }
+
+        if game.plan.takes_back {
+            check_left(game, seat, heard, who)
         }
 
         let things = server.of(seat.player)
@@ -936,6 +960,25 @@ fn judge(game: Game) {
         }
 
         grown(game, seat, who)
+    }
+}
+
+-- What her screen told and the server never did is gone.
+fn check_left(game: Game, seat: Sitter, heard: [string: int], who: int) {
+    let done: [string: bool] = [:]
+
+    for all in [seat.told, seat.told_own] {
+        for told in all {
+            done[name_of(told.what)] = true
+        }
+    }
+
+    for (i, sound) in seat.heard.enumerate() {
+        let name = name_of(sound)
+
+        if done[name] == nil and heard[name] != 0 and seat.heard_at[i] + 3 < seat.screen.view {
+            game.fault("never taken back: {name}, player {who}")
+        }
     }
 }
 

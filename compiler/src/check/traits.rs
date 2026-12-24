@@ -40,6 +40,7 @@ impl Checker<'_> {
         &mut self,
         name: &tree::Name,
         generics: &[tree::Generic],
+        own: bool,
     ) -> Option<u32> {
         if self.top.contains_key(&name.text) {
             self.error(name.span, format!("`{}` is already declared", name.text));
@@ -53,7 +54,7 @@ impl Checker<'_> {
             self.planned(g.name.span, "a trait with type parameters");
             return None;
         }
-        if !self.game_name(name, "trait") {
+        if !own && !self.game_name(name, "a trait") {
             return None;
         }
         let tid = self.traits.len() as u32;
@@ -181,6 +182,8 @@ impl Checker<'_> {
                     latest: false,
                     event: false,
                     test: None,
+                    helper: None,
+                    empty: false,
                 });
                 self.names.defs.push((f.name.span, Sym::Fn(fid)));
                 Some(fid)
@@ -546,6 +549,8 @@ impl Checker<'_> {
             latest: false,
             event: false,
             test: None,
+            helper: None,
+            empty: false,
         });
         self.owner_methods_mut(owner).push((mname, fid));
         self.defaulted.push((owner, tid, j, fid));

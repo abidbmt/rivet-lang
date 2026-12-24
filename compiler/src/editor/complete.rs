@@ -162,7 +162,7 @@ const VALUE: &[&str] = &[
 const NEXT: &[&str] = &["and", "or", "is", "until", "else", "as", "in"];
 const MODS: &[&str] = &[
     "fn", "let", "var", "struct", "enum", "type", "trait", "client", "server", "remote", "entity",
-    "saved", "synced", "event", "tag", "input", "asset", "player",
+    "saved", "synced", "event", "tag", "input", "asset", "player", "test",
 ];
 
 /// Each `@` word, and what it does.
@@ -562,7 +562,7 @@ impl Completer<'_> {
                 // An input struct's action, or a struct's own function, half
                 // written: `Keys.fire` with no `.GetState()`.
                 if self.items.is_empty()
-                    && let Some(s) = self.struct_named(a)
+                    && let Some(s) = self.struct_named(a, at)
                 {
                     self.members(a, Recv::Struct(s));
                     for (i, f) in p.structs[s as usize].fields.iter().enumerate() {
@@ -814,10 +814,8 @@ impl Completer<'_> {
     }
 
     /// The struct whose name is before the dot.
-    fn struct_named(&self, a: &Analysis) -> Option<u32> {
-        let n = self.before()?;
-        let i = a.program.structs.iter().position(|s| s.name == n)?;
-        Some(i as u32)
+    fn struct_named(&self, a: &Analysis, at: Option<u32>) -> Option<u32> {
+        a.structs_named(self.before()?, at).first().copied()
     }
 
     /// The name before the `.` the cursor is after.

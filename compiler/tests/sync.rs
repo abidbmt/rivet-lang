@@ -140,6 +140,41 @@ fn base64_reads_back() {
 }
 
 /// The plugin's file is one Script holding the plugin, which compiles.
+/// Studio asks at `localhost`, which is 127.0.0.1 or ::1, and nobody else
+/// reaches `rivet dev`.
+#[test]
+fn dev_answers_at_localhost_and_nowhere_else() {
+    let dir = std::env::temp_dir().join(format!("rivet-localhost-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let server = rivet::sync::Server::start("check", &dir, |_| {}).unwrap();
+    let port = server.port;
+    let answers = |address: std::net::IpAddr| {
+        let Ok(mut stream) = TcpStream::connect((address, port)) else {
+            return false;
+        };
+        write!(
+            stream,
+            "GET /rivet HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n"
+        )
+        .unwrap();
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).unwrap();
+        answer.contains("\"game\":\"check\"")
+    };
+    assert!(answers(std::net::Ipv4Addr::LOCALHOST.into()));
+    // Not every computer has IPv6.
+    if std::net::TcpListener::bind((std::net::Ipv6Addr::LOCALHOST, 0)).is_ok() {
+        assert!(answers(std::net::Ipv6Addr::LOCALHOST.into()));
+    }
+    // This computer's address on its network: no packet is sent to find it.
+    let outside = std::net::UdpSocket::bind("0.0.0.0:0").unwrap();
+    if outside.connect("192.0.2.1:9").is_ok() {
+        let own = outside.local_addr().unwrap().ip();
+        assert!(own.is_loopback() || !answers(own), "answers at {own}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn the_plugin_is_one_script_that_compiles() {
     let model = Dom::read(&rivet::sync::plugin_model().unwrap()).unwrap();
@@ -152,6 +187,10 @@ fn the_plugin_is_one_script_that_compiles() {
     assert!(
         rivet::sync::PLUGIN_SOURCE.contains(&format!("local PROTOCOL = {}", rivet::sync::PROTOCOL))
     );
+    // Studio refuses 127.0.0.1 (platform/roblox.md).
+    for source in [rivet::sync::PLUGIN_SOURCE, rivet::sync::PANEL_SOURCE] {
+        assert!(!source.contains("http://127."), "{source}");
+    }
     let ports = rivet::sync::PORTS;
     assert!(rivet::sync::PLUGIN_SOURCE.contains(&format!("local FIRST_PORT = {}", ports.start())));
     assert!(rivet::sync::PLUGIN_SOURCE.contains(&format!("local LAST_PORT = {}", ports.end())));

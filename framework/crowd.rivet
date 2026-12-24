@@ -31,6 +31,9 @@ pub struct Crowd[T] {
     next: [int] = []
     widest: number = 0
 
+    -- Between which corners they all stand, worked out once somebody asks.
+    corners: (Vector3, Vector3)? = nil
+
     -- Every two that may touch, and how hard they push each other.
     ones: [int] = []
     others: [int] = []
@@ -47,6 +50,7 @@ pub struct Crowd[T] {
         self.first.clear()
         self.next.clear()
         self.widest = 0
+        self.corners = nil
     }
 
     -- Puts a thing in, where it stands. For `push_apart` also its radius, how heavy it is, and where it was
@@ -63,6 +67,25 @@ pub struct Crowd[T] {
         self.next.push(self.first[square] ?? 0)
         self.first[square] = self.things.len()
         self.widest = math.max(self.widest, radius)
+        self.corners = nil
+    }
+
+    fn find_corners(self) -> (Vector3, Vector3) {
+        var left = math.huge
+        var right = -math.huge
+        var top = math.huge
+        var low = -math.huge
+
+        for at in self.at {
+            left = math.min(left, at.X)
+            right = math.max(right, at.X)
+            top = math.min(top, at.Z)
+            low = math.max(low, at.Z)
+        }
+
+        let corners = (Vector3(left, 0, top), Vector3(right, 0, low))
+        self.corners = corners
+        corners
     }
 
     -- Everything within so many studs of a place but `except`, in no set order.
@@ -90,7 +113,17 @@ pub struct Crowd[T] {
 
     -- The nearest thing within so many studs that `fits`, or `nil`.
     fn nearest(self, at: Vector3, reach: number, fits: fn(T) -> bool) -> T? {
+        let (from, to) = self.corners ?? self.find_corners()
+
+        -- Often all of them are too far off, as before a fight.
+        if at.X + reach < from.X or at.X - reach > to.X or at.Z + reach < from.Z or at.Z - reach > to.Z {
+            return nil
+        }
+
         let middle = self.square_of(at)
+        let first = self.first
+        let next = self.next
+        let spots = self.at
         var best: T? = nil
         var least = reach
 
@@ -105,17 +138,17 @@ pub struct Crowd[T] {
                 var square = middle + row * ROW - ring
 
                 while square <= middle + row * ROW + ring {
-                    var i = self.first[square] ?? 0
+                    var i = first[square] ?? 0
 
                     while i != 0 {
-                        let far = (self.at[i] - at).Magnitude
+                        let far = (spots[i] - at).Magnitude
 
                         if far <= least and (far < least or best == nil) and fits(self.things[i]) {
                             best = self.things[i]
                             least = far
                         }
 
-                        i = self.next[i]
+                        i = next[i]
                     }
 
                     square += step
@@ -126,8 +159,8 @@ pub struct Crowd[T] {
         best
     }
 
-    -- Pushes all apart who stand too close, a little softly, and out of the walls of `ways`; then gives each
-    -- one's new place to `moved`. Two who walk into each other slip through a little, and keep to the right,
+    -- Pushes all apart who stand too close, a little softly, and out of the walls of `ways`; then gives
+    -- `moved` the new place of each who moved. Two who walk into each other slip through a little, and keep to the right,
     -- so that two crowds pass in lanes. Nobody is lifted or lowered.
     fn push_apart(self, ways: Ways, moved: fn(T, Vector3)) {
         if self.widest == 0 and self.things.len() > 0 {
@@ -155,8 +188,13 @@ pub struct Crowd[T] {
             }
         }
 
-        for (i, thing) in self.things.enumerate() {
-            moved(thing, self.at[i])
+        let things = self.things
+        let moves = self.moves
+
+        for (i, at) in spots.enumerate() {
+            if moves[i] or at != were[i] {
+                moved(things[i], at)
+            }
         }
     }
 
@@ -183,6 +221,33 @@ pub struct Crowd[T] {
         let next = self.next
         let squares = self.square
         let small = (self.cell - MARGIN) / 2
+        var going = 0
+
+        for goes in moves {
+            if goes {
+                going += 1
+            }
+        }
+
+        -- Where few move, only they look round, and at all nine squares: the many who stand cost nothing.
+        let few = going * 9 < moves.len() * 4
+
+        -- Those of a chain who stand, up to `last`.
+        fn meet_standing(i: int, start: int, last: int) {
+            let at = spots[i]
+            let reach = sizes[i] + MARGIN
+            var other = start
+
+            while other != last {
+                if not moves[other] and (at - spots[other]).Magnitude < reach + sizes[other] {
+                    ones.push(i)
+                    others.push(other)
+                    press.push(1)
+                }
+
+                other = next[other]
+            }
+        }
 
         fn meet_all(i: int, start: int) {
             let at = spots[i]
@@ -202,6 +267,28 @@ pub struct Crowd[T] {
         }
 
         for (i, square) in squares.enumerate() {
+            if sizes[i] > small {
+                self.meet_far(i, square, small)
+            }
+
+            if few {
+                if not moves[i] {
+                    continue
+                }
+
+                meet_standing(i, first[square]!, i)
+
+                if let start = first[square - 1] {
+                    meet_standing(i, start, 0)
+                }
+
+                for above in square - ROW - 1..square - ROW + 1 {
+                    if let start = first[above] {
+                        meet_standing(i, start, 0)
+                    }
+                }
+            }
+
             if next[i] != 0 {
                 meet_all(i, next[i])
             }
@@ -214,10 +301,6 @@ pub struct Crowd[T] {
                 if let start = first[below] {
                     meet_all(i, start)
                 }
-            }
-
-            if sizes[i] > small {
-                self.meet_far(i, square, small)
             }
         }
     }

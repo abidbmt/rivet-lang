@@ -1,0 +1,29 @@
+-- Each key goes to the hand of the same name.
+pub client input struct Keys {
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    walk: Vector2
+
+    @keys((.Q, .E), (.DPadLeft, .DPadRight), touch: nil)
+    lean: number
+
+    @keys(.LeftShift, .ButtonL3, touch: "Run")
+    run: bool
+
+    @keys(.C, .ButtonB, touch: "Crouch")
+    crouch: bool
+
+    @keys(.Space, .ButtonA, touch: "Climb")
+    climb: bool
+
+    @keys(.MouseRightButton, .ButtonL2, touch: "Aim")
+    aim: bool
+
+    @keys(.MouseLeftButton, .ButtonR2, touch: "Fire")
+    fire: bool
+
+    @keys(.R, .ButtonX, touch: "Reload")
+    reload: bool
+
+    @keys(.V, .ButtonY, touch: "Single")
+    switch: bool
+}

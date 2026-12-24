@@ -1,0 +1,29 @@
+-- A CFrame's methods give one value back for each they are given.
+
+fn near(a: Vector3, x: number, y: number, z: number) -> bool {
+    (a - Vector3(x, y, z)).Magnitude < 0.001
+}
+
+test("one place, two places, three frames") {
+    let at = CFrame(1, 2, 3) * CFrame.Angles(0, math.pi / 2, 0)
+
+    let here = at.PointToObjectSpace(Vector3(2, 2, 3))
+    assert(near(here, 0, 0, 1))
+
+    let (a, b) = at.PointToWorldSpace(Vector3(1, 0, 0), Vector3(0, 0, 1))
+    assert(near(a, 1, 2, 2))
+    assert(near(b, 2, 2, 3))
+
+    let turned = at.VectorToWorldSpace(Vector3(1, 0, 0), Vector3(0, 1, 0))
+    let (c, d) = turned
+    assert(near(c, 0, 0, -1))
+    assert(near(d, 0, 1, 0))
+    assert(near(at.VectorToObjectSpace(c), 1, 0, 0))
+
+    let (e, f, g) = at.ToObjectSpace(at, CFrame.identity, CFrame(1, 2, 4))
+    assert(near(e.Position, 0, 0, 0))
+    assert(near(f.Position, 3, -2, -1))
+    assert(near(g.Position, -1, 0, 0))
+
+    assert(near(at.ToWorldSpace(CFrame(1, 0, 0)).Position, 1, 2, 2))
+}

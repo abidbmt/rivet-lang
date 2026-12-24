@@ -56,11 +56,14 @@ pub fn check_names(
     let shown = crate::board::add(tree);
     let tree = shown.as_ref().unwrap_or(tree);
     // `text` blocks gain their enum and methods (`text.rs`).
-    let (texted, text_diags) = crate::text::add(tree, parts);
+    let (texted, said, text_diags) = crate::text::add(tree, parts);
     let tree = texted.as_ref().unwrap_or(tree);
     let mut c = Checker {
         tree,
-        p: Program::default(),
+        p: Program {
+            sent_away: said,
+            ..Program::default()
+        },
         scopes: vec![HashMap::new()],
         top: HashMap::new(),
         diags: Vec::new(),
@@ -159,6 +162,8 @@ pub fn check_names(
     c.p.body = body;
     c.hidden_params();
     c.heard();
+    c.helpers_in_tests();
+    c.top_lines();
     c.changed_tables();
     c.below_sides();
     if c.diags.is_empty() {
@@ -356,6 +361,11 @@ fn client_attr(a: &tree::Attr) -> bool {
     a.name.text == "latest"
 }
 
+/// Rivet's own types whose names no type of a game takes.
+const OWN_TYPES: &[&str] = &[
+    "int", "number", "string", "bool", "buffer", "any", "Lifetime", "Moment", "Rich", "block",
+];
+
 /// What makes a folder a Studio plugin, said where a game uses what only a
 /// plugin may.
 const PLUGIN_HELP: &str = "a Studio plugin is a folder whose rivet.toml has `[plugin]`";
@@ -523,8 +533,14 @@ fn fn_mods(mods: &[tree::Name]) -> Option<(Side, Remote)> {
         ["client"] => Some((Side::Client, Remote::No)),
         ["server", "remote"] => Some((Side::Server, Remote::Server)),
         ["client", "remote"] => Some((Side::Client, Remote::Client)),
+        ["test"] => Some((Side::Server, Remote::No)),
         _ => None,
     }
+}
+
+/// `test fn`: a helper that only tests call.
+fn is_helper(mods: &[tree::Name]) -> bool {
+    mods.len() == 1 && mods[0].text == "test"
 }
 
 /// `event fn`: an event of the game's own.
@@ -629,8 +645,7 @@ struct Checker<'a> {
     top_scopes: Vec<HashMap<String, LocalId>>,
     /// Every name declared at each module's top level, where, and whether `pub`.
     declared: Vec<HashMap<String, (Span, bool)>>,
-    /// Structs, enums and remotes are named once in the whole game, since
-    /// Roblox and the saved data see their names: each, with its module.
+    /// The names a game gives once (`game_name`), each with its module.
     game_names: HashMap<String, usize>,
     /// Checking a struct's field defaults, which come before any `let`.
     in_defaults: bool,
@@ -1230,7 +1245,7 @@ impl<'a> Checker<'a> {
                 match self.top_of(m).get(name.as_str()) {
                     Some(Binding::Fn(f)) => {
                         let def = &self.p.fns[*f as usize];
-                        if def.test.is_none()
+                        if !def.tests()
                             && def.remote == Remote::No
                             && !def.event
                             && def.generics.is_empty()
@@ -1290,7 +1305,51 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// A struct, enum or remote is named once in the whole game.
+    /// Whether a struct, an enum or a trait may take this name in its file.
+    /// One of Roblox's types may be hidden so, but never Rivet's own.
+    fn free_type(&mut self, name: &tree::Name) -> bool {
+        if self.top.contains_key(&name.text) {
+            self.error(name.span, format!("`{}` is already declared", name.text));
+            return false;
+        }
+        if OWN_TYPES.contains(&name.text.as_str()) {
+            let msg = format!("`{}` is already a type of Rivet's own", name.text);
+            self.diags
+                .push(Diagnostic::new(name.span, msg).help("give this one another name"));
+            // `Moment` is the game's from here on, so the lines that use it
+            // aren't wrong too; `int` stays what every other line means.
+            return name.text.starts_with(char::is_uppercase);
+        }
+        true
+    }
+
+    /// Names apart, for the Luau, which is one module, the types several
+    /// files have under one name: a `pub` one keeps it, then the game's
+    /// first, and the framework's last. Each comes with its name, whether
+    /// it is its file's own, and its file.
+    fn name_again(&mut self, mut named: Vec<(&str, Sym, bool, usize)>) {
+        named.sort_by_key(|&(_, _, own, m)| (own, crate::framework::owns(&self.parts[m].name)));
+        let mut taken: HashSet<String> = named.iter().map(|n| n.0.to_string()).collect();
+        let mut seen = HashSet::new();
+        for (name, sym, ..) in named {
+            if seen.insert(name) {
+                continue;
+            }
+            let again = (2..)
+                .map(|n| format!("{name}_{n}"))
+                .find(|n| taken.insert(n.clone()))
+                .unwrap();
+            match sym {
+                Sym::Struct(s) => _ = self.p.struct_again.insert(s, again),
+                Sym::Enum(e) => _ = self.p.enum_again.insert(e, again),
+                _ => {}
+            }
+        }
+    }
+
+    /// A `pub` struct or enum, one Roblox or saved data knows by its name,
+    /// and a remote are named once in the whole game. Any other is its
+    /// file's own.
     fn game_name(&mut self, name: &tree::Name, what: &str) -> bool {
         if self.parts.len() <= 1 {
             return true;
@@ -1299,14 +1358,17 @@ impl<'a> Checker<'a> {
         match self.game_names.get(&name.text) {
             Some(&other) if other != m => {
                 let msg = format!(
-                    "`{}` is already a {what} in {}, and a game names each struct, enum and remote once",
+                    "`{}` is already {what} in {}, and a game names each `pub` type, saved struct and remote once",
                     name.text,
                     self.file_name(other)
                 );
-                self.diags.push(
-                    Diagnostic::new(name.span, msg)
-                        .help("Roblox and saved data know them by name: give this one another"),
-                );
+                let help = match what {
+                    "a remote" | "a synced name" => {
+                        "Roblox knows it by name: give this one another"
+                    }
+                    _ => "give this one another name; a plain type with no `pub` is its file's own",
+                };
+                self.diags.push(Diagnostic::new(name.span, msg).help(help));
                 false
             }
             _ => {
@@ -1990,14 +2052,16 @@ impl<'a> Checker<'a> {
         let ty = self.p.expr(e).ty;
         if !self.p.types.fits(ty, want) {
             let span = self.p.expr(e).span;
-            let mut d = Diagnostic::new(
-                span,
-                format!(
-                    "expected {}, and this is {}",
-                    self.name_of(want),
-                    self.name_of(ty)
-                ),
-            );
+            let (wants, is) = (self.name_of(want), self.name_of(ty));
+            if wants == is {
+                let msg = format!("expected {wants}, and this is another {is}");
+                self.diags.push(
+                    Diagnostic::new(span, msg)
+                        .help("two types have this name: give one of the game's another"),
+                );
+                return;
+            }
+            let mut d = Diagnostic::new(span, format!("expected {wants}, and this is {is}"));
             let inner = self.p.types.strip_optional(ty);
             let wanted = self.p.types.strip_optional(want);
             if matches!(self.p.types.get(wanted), Ty::Distinct(_))
@@ -2851,18 +2915,19 @@ impl<'a> Checker<'a> {
     /// Whether a name already names a type: Rivet's own, a struct or enum of
     /// the game, or Roblox's.
     fn named_type_exists(&self, name: &str) -> bool {
-        matches!(
-            name,
-            "int" | "number" | "string" | "bool" | "Result" | "block"
-        ) || matches!(
-            self.top.get(name),
-            Some(Binding::Struct(_) | Binding::Enum(_) | Binding::Alias(_) | Binding::Trait(_))
-        ) || api().class(name).is_some()
+        OWN_TYPES.contains(&name)
+            || name == "Result"
+            || matches!(
+                self.top.get(name),
+                Some(Binding::Struct(_) | Binding::Enum(_) | Binding::Alias(_) | Binding::Trait(_))
+            )
+            || api().class(name).is_some()
             || api().datatype_index.contains_key(name)
     }
 
     fn named_type(&mut self, names: &[&str], span: Span) -> TypeId {
         let api = api();
+        let own = matches!(names, [n] if self.top.contains_key(*n));
         if let [name] = names {
             if let Some(&t) = self.type_params.get(*name) {
                 self.names.uses.push((span, Sym::TypeParam(t)));
@@ -2903,9 +2968,9 @@ impl<'a> Checker<'a> {
             ["bool"] => BOOL,
             ["buffer"] => BUFFER,
             ["any"] => ANY,
-            ["Lifetime"] => LIFETIME,
-            ["Moment"] => MOMENT,
-            ["Rich"] => RICH,
+            ["Lifetime"] if !own => LIFETIME,
+            ["Moment"] if !own => MOMENT,
+            ["Rich"] if !own => RICH,
             ["block"] => self.p.types.add(Ty::Block(Vec::new())),
             [crate::text::LANGUAGE_TYPE] => {
                 match self.p.enums.iter().position(|e| e.name == "Language") {
@@ -3070,6 +3135,7 @@ impl<'a> Checker<'a> {
         let mut structs = Vec::new();
         let mut enums = Vec::new();
         let mut kid_types = Vec::new();
+        let mut named = Vec::new();
         let mut traits = Vec::new();
         let mut supered = Vec::new();
         let mut enum_methods = Vec::new();
@@ -3086,7 +3152,8 @@ impl<'a> Checker<'a> {
             }
             let m = self.module_of(tree.stmt(id).span);
             self.enter(m);
-            let mods = split_pub(mods).0;
+            let (mods, public) = split_pub(mods);
+            let own = public.is_none();
             if let DeclKind::Text {
                 name,
                 made: Some(made),
@@ -3130,11 +3197,9 @@ impl<'a> Checker<'a> {
                         continue;
                     }
                     let tag = tagged.then(|| self.tag_base(name, supers));
-                    if self.top.contains_key(&name.text) {
-                        self.error(name.span, format!("`{}` is already declared", name.text));
-                        continue;
-                    }
-                    if !self.game_name(name, "struct") {
+                    // Roblox and saved data know these by their names.
+                    let own = own && (words.is_empty() || value || entity.is_some());
+                    if !self.free_type(name) || !own && !self.game_name(name, "a struct") {
                         continue;
                     }
                     let params = self.type_params_of(generics);
@@ -3169,6 +3234,7 @@ impl<'a> Checker<'a> {
                     self.p.types.struct_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Struct(sid));
                     self.names.defs.push((name.span, Sym::Struct(sid)));
+                    named.push((name.text.as_str(), Sym::Struct(sid), own, m));
                     self.old_struct_name(sid, attrs);
                     structs.push((sid, members, name.span, m));
                     if !tagged && !asset && !supers.is_empty() {
@@ -3180,7 +3246,7 @@ impl<'a> Checker<'a> {
                     generics,
                     methods,
                 } if mods.is_empty() => {
-                    if let Some(tid) = self.declare_trait(name, generics) {
+                    if let Some(tid) = self.declare_trait(name, generics, own) {
                         traits.push((tid, methods, m));
                     }
                 }
@@ -3190,11 +3256,7 @@ impl<'a> Checker<'a> {
                     supers,
                     members,
                 } if mods.is_empty() => {
-                    if self.top.contains_key(&name.text) {
-                        self.error(name.span, format!("`{}` is already declared", name.text));
-                        continue;
-                    }
-                    if !self.game_name(name, "enum") {
+                    if !self.free_type(name) || !own && !self.game_name(name, "an enum") {
                         continue;
                     }
                     let params = self.type_params_of(generics);
@@ -3209,6 +3271,7 @@ impl<'a> Checker<'a> {
                     self.p.types.enum_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Enum(eid));
                     self.names.defs.push((name.span, Sym::Enum(eid)));
+                    named.push((name.text.as_str(), Sym::Enum(eid), own, m));
                     enums.push((eid, members, m));
                     if !supers.is_empty() {
                         enum_supers.push((eid, supers, name.span, m));
@@ -3238,16 +3301,13 @@ impl<'a> Checker<'a> {
                         );
                         continue;
                     };
-                    if self.top.contains_key(&name.text) {
-                        self.error(name.span, format!("`{}` is already declared", name.text));
-                        continue;
-                    }
-                    if !self.game_name(name, "type") {
+                    if !self.free_type(name) || !own && !self.game_name(name, "a type") {
                         continue;
                     }
                     let sid = self.new_kids(&name.text, base as u32);
                     self.top.insert(name.text.clone(), Binding::Struct(sid));
                     self.names.defs.push((name.span, Sym::Struct(sid)));
+                    named.push((name.text.as_str(), Sym::Struct(sid), own, m));
                     kid_types.push((sid, kids, m));
                 }
                 DeclKind::TypeAlias {
@@ -3290,6 +3350,7 @@ impl<'a> Checker<'a> {
                 _ => {}
             }
         }
+        self.name_again(named);
         self.imports(Stage::Types);
         for aid in 0..self.aliases.len() as u32 {
             self.alias_type(aid);
@@ -3578,7 +3639,7 @@ impl<'a> Checker<'a> {
                     );
                     continue;
                 }
-                if remote != Remote::No && !self.game_name(&f.name, "remote") {
+                if remote != Remote::No && !self.game_name(&f.name, "a remote") {
                     self.turned_away.push(f.name.span);
                     continue;
                 }
@@ -3598,6 +3659,9 @@ impl<'a> Checker<'a> {
                 }
                 if let Some(fid) = self.fn_signature_as(f, side, remote, is_product) {
                     self.p.fns[fid as usize].event = event;
+                    if is_helper(split_pub(mods).0) {
+                        self.p.fns[fid as usize].helper = Some(tree.stmt(id).span);
+                    }
                     self.limit(attrs, fid);
                     self.latest(attrs, fid);
                     self.p.fns[fid as usize].product = product;
@@ -3841,6 +3905,10 @@ impl<'a> Checker<'a> {
                     };
                     let name = format!("{}.{}", self.p.structs[sid as usize].name, kid.name.text);
                     let inner_sid = self.new_kids(&name, c as u32);
+                    if let Some(own) = self.p.struct_again.get(&sid) {
+                        let own = format!("{own}.{}", kid.name.text);
+                        self.p.struct_again.insert(inner_sid, own);
+                    }
                     self.kid_fields(inner_sid, grandkids);
                     let t = self.p.types.add(Ty::Kids(inner_sid));
                     if optional {
@@ -5795,6 +5863,8 @@ impl<'a> Checker<'a> {
             caps: Vec::new(),
             product: None,
             test: None,
+            helper: None,
+            empty: false,
             latest: false,
             event: false,
         });
@@ -6498,6 +6568,8 @@ impl<'a> Checker<'a> {
             latest: false,
             event: false,
             test: None,
+            helper: None,
+            empty: false,
         });
         Some(fid)
     }
@@ -7786,6 +7858,9 @@ impl<'a> Checker<'a> {
                 TExprKind::SavedSave(..) => Some(
                     "it gives whether the store has it: `if await ... { ... }`, or `let _ = await ...` when nothing waits for it",
                 ),
+                TExprKind::SavedHold(..) => Some(
+                    "it gives the save, or nil where this server can't have it: `let person = await ... ?? return`, or `let _ = await ...` where it is here already",
+                ),
                 _ => None,
             };
             let mut d = Diagnostic::new(span, "this value is not used");
@@ -8049,7 +8124,9 @@ impl<'a> Checker<'a> {
                         return;
                     }
                 };
+                self.in_test = self.p.fns[fid as usize].helper.is_some();
                 self.fn_body(fid, body);
+                self.in_test = false;
                 out.stmts.push(TStmt::Fn { f: fid, span });
             }
             DeclKind::Struct {
@@ -8639,7 +8716,7 @@ impl<'a> Checker<'a> {
             ));
             return;
         }
-        if !self.game_name(name, "synced name") {
+        if !self.game_name(name, "a synced name") {
             return;
         }
         // The client's copy is set by the remote's one line, `round = value`.
@@ -8679,6 +8756,8 @@ impl<'a> Checker<'a> {
             latest: false,
             event: false,
             test: None,
+            helper: None,
+            empty: false,
         });
         self.p.synced.push((local, fid));
         out.stmts.push(TStmt::Fn { f: fid, span });
@@ -9823,6 +9902,24 @@ impl<'a> Checker<'a> {
             };
             self.error(u.word.span, msg);
         }
+        // `empty: true`: none of the game's own top lines have run.
+        let mut args = args;
+        let mut empty = false;
+        if let [first, second] = args
+            && let Some(n) = &second.name
+            && n.text == "empty"
+        {
+            empty = matches!(self.tree.expr(second.value).kind, ExprKind::Bool(true));
+            if !empty {
+                self.diags.push(
+                    Diagnostic::new(
+                        n.span.to(self.tree.expr(second.value).span),
+                        format!("a `{word}` begins with an empty game by `empty: true`, and in the game as it is without it"),
+                    ),
+                );
+            }
+            args = std::slice::from_ref(first);
+        }
         let name = match args {
             [
                 Arg {
@@ -9894,6 +9991,8 @@ impl<'a> Checker<'a> {
             latest: false,
             event: false,
             test: Some(name),
+            helper: None,
+            empty,
         });
         if bench {
             self.p.benches.push(fid);
@@ -10007,6 +10106,8 @@ impl<'a> Checker<'a> {
             product: None,
             latest: false,
             test: Some(name),
+            helper: None,
+            empty: false,
             event: false,
         });
         self.p.stories.push(fid);
@@ -10605,7 +10706,12 @@ impl<'a> Checker<'a> {
     /// `until owner`: an Instance, whose destruction ends the handler, timer
     /// or thread.
     fn until(&mut self, u: &tree::Until) -> TExprId {
-        let o = self.expr(u.owner, None);
+        self.until_owner(u.owner)
+    }
+
+    /// What something lasts until: an Instance or a `Lifetime`.
+    fn until_owner(&mut self, owner: ExprId) -> TExprId {
+        let o = self.expr(owner, None);
         let ty = self.p.expr(o).ty;
         if let Ty::OwnEnum(eid, _) = *self.p.types.get(ty)
             && self.p.enums[eid as usize].machine
@@ -10628,7 +10734,7 @@ impl<'a> Checker<'a> {
                     self.sure_of("x")
                 ))
             } else {
-                self.until_event(d, u.owner, ty)
+                self.until_event(d, owner, ty)
             };
             self.diags.push(d);
         }
@@ -12696,7 +12802,7 @@ impl<'a> Checker<'a> {
                     }
                     self.error(
                         field.span,
-                        format!("a saved struct has `{n}.of(player)`, `{n}.added`, `{n}.not_loaded` and, on a client, `{n}.mine`"),
+                        format!("a saved struct has `{n}.of(player)`, `{n}.save(player)`, `{n}.hold(player, until: body)`, `{n}.trade(a, b, |x, y| ...)`, `{n}.added`, `{n}.not_loaded` and, on a client, `{n}.mine`"),
                     );
                     return self.err_expr(span);
                 }
@@ -14420,11 +14526,14 @@ impl<'a> Checker<'a> {
                     if method.text == "trade" {
                         return self.saved_trade(sid, n, args, span);
                     }
+                    if method.text == "hold" {
+                        return self.saved_hold(sid, n, args, span);
+                    }
                     let save = method.text == "save";
                     if method.text != "of" && !save {
                         self.error(
                             method.span,
-                            format!("a saved struct has `{n}.of(player)`, `{n}.save(player)`, `{n}.trade(a, b, |x, y| ...)`, `{n}.added`, `{n}.not_loaded` and, on a client, `{n}.mine`"),
+                            format!("a saved struct has `{n}.of(player)`, `{n}.save(player)`, `{n}.hold(player, until: body)`, `{n}.trade(a, b, |x, y| ...)`, `{n}.added`, `{n}.not_loaded` and, on a client, `{n}.mine`"),
                         );
                         return self.err_expr(span);
                     }
@@ -14434,16 +14543,12 @@ impl<'a> Checker<'a> {
                             if save {
                                 format!("`{n}.save` takes the player whose save is written now: `await {n}.save(player)`")
                             } else {
-                                format!("`{n}.of` takes one value, the player")
+                                format!("`{n}.of` takes one value: the player, or a user id")
                             },
                         );
                         return self.err_expr(span);
                     }
-                    let player = self
-                        .p
-                        .types
-                        .add(Ty::Class(api.class("Player").unwrap() as u32));
-                    let p = self.expr_to(args[0].value, player);
+                    let p = self.saved_user(args[0].value);
                     let me = self.p.types.add(Ty::Struct(sid, Vec::new()));
                     let ty = self.p.types.optional(me);
                     if save {
@@ -14536,14 +14641,29 @@ impl<'a> Checker<'a> {
                 return self.play_pose(args, span);
             }
             ExprKind::Name(name)
-                if self.lookup(name).is_none() && (name == "join" || name == "leave") =>
+                if self.lookup(name).is_none()
+                    && matches!(
+                        name.as_str(),
+                        "join"
+                            | "leave"
+                            | "press"
+                            | "hold"
+                            | "release"
+                            | "tilt"
+                            | "pose"
+                            | "crash"
+                            | "outage"
+                    ) =>
             {
-                for a in args {
-                    self.expr(a.value, None);
-                }
+                let what = match name.as_str() {
+                    "join" | "leave" => "plays a test player",
+                    "crash" | "outage" => "stops a test's saves",
+                    _ => "presses a test player's keys",
+                };
+                // A value may be `.Space`, which only `press` itself knows.
                 self.diags.push(
-                    Diagnostic::new(span, format!("`{name}` plays a test player, in a `test`"))
-                        .help("a test that plays players runs on real Roblox, with `rivet test --roblox`"),
+                    Diagnostic::new(span, format!("`{name}` {what}, and goes in a `test`"))
+                        .help(self.in_a_helper()),
                 );
                 return self.err_expr(span);
             }
@@ -16192,6 +16312,42 @@ impl<'a> Checker<'a> {
             .add(TExprKind::Play(Play::Outage, vec![seconds]), UNIT, span)
     }
 
+    /// Whose save: a player, or a user id, for one who may not be here.
+    fn saved_user(&mut self, who: ExprId) -> TExprId {
+        let player = self
+            .p
+            .types
+            .add(Ty::Class(api().class("Player").unwrap() as u32));
+        let e = self.expr(who, Some(player));
+        if self.p.expr(e).ty != INT {
+            self.expect_from(e, player, Some(who));
+        }
+        e
+    }
+
+    /// `Garden.hold(user, until: body)`.
+    fn saved_hold(&mut self, sid: StructId, n: &str, args: &[Arg], span: Span) -> TExprId {
+        let until = |a: &Arg| a.name.as_ref().is_some_and(|name| name.text == "until");
+        if args.len() != 2 || args[0].name.is_some() || !until(&args[1]) {
+            for a in args {
+                self.expr(a.value, None);
+            }
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    format!("`{n}.hold` takes a player, or a user id, and what it lasts until"),
+                )
+                .help(format!("`await {n}.hold(player, until: body)`: this server keeps the save until `body` is destroyed, with the player here or not; `until` can be a `Lifetime` too")),
+            );
+            return self.err_expr(span);
+        }
+        let user = self.saved_user(args[0].value);
+        let ends = self.until_owner(args[1].value);
+        let me = self.p.types.add(Ty::Struct(sid, Vec::new()));
+        let ty = self.p.types.optional(me);
+        self.p.add(TExprKind::SavedHold(sid, user, ends), ty, span)
+    }
+
     /// `Hoard.trade(a, b, |x, y| { ... })`: two players' saves changed
     /// together, kept whole or not at all wherever the server stops. It
     /// waits, and gives whether the trade was kept.
@@ -16561,6 +16717,20 @@ impl<'a> Checker<'a> {
         )
     }
 
+    /// How to say, of a word only tests have, where else it goes.
+    fn in_a_helper(&self) -> String {
+        let name = self
+            .fns
+            .last()
+            .and_then(|c| c.id)
+            .map(|f| self.p.fns[f as usize].name.as_str())
+            .filter(|n| !n.contains('.'));
+        match name {
+            Some(n) => format!("if only tests call `{n}`, make it a `test fn {n}`"),
+            None => "or in a helper that tests call: `test fn check(run: Run) { ... }`".into(),
+        }
+    }
+
     fn builtin(&mut self, b: Builtin, args: &[Arg], span: Span) -> TExprId {
         let name = b.name();
         if args.len() != 1 || args[0].name.is_some() {
@@ -16576,8 +16746,10 @@ impl<'a> Checker<'a> {
         if b == Builtin::Expect && !self.in_test {
             self.expr(args[0].value, None);
             self.diags.push(
-                Diagnostic::new(span, "`expect` goes in a `test`".to_string())
-                    .help("to stop the game when something is wrong, use `error(\"...\")`"),
+                Diagnostic::new(span, "`expect` goes in a `test`".to_string()).help(format!(
+                    "{}; to stop the game when something is wrong, use `error(\"...\")`",
+                    self.in_a_helper()
+                )),
             );
             return self.err_expr(span);
         }
@@ -16835,10 +17007,10 @@ impl<'a> Checker<'a> {
             );
         }
         let n = args.len();
-        let fits = |s: &&&Sig| {
-            let required = s.params.iter().filter(|p| !p.optional).count();
-            n >= required && (n <= s.params.len() || s.rest.is_some())
-        };
+        // One that gives a value for each it is given takes one at least.
+        let required =
+            |s: &Sig| s.params.iter().filter(|p| !p.optional).count() + usize::from(s.each);
+        let fits = |s: &&&Sig| n >= required(s) && (n <= s.params.len() || s.rest.is_some());
         // Of the forms that take this many values, the first whose types the
         // values written out fit: `BrickColor.new("Really red")` is the form
         // that takes a name, not the one that takes a number.
@@ -16861,8 +17033,10 @@ impl<'a> Checker<'a> {
             let counts: Vec<String> = forms
                 .iter()
                 .map(|s| {
-                    let required = s.params.iter().filter(|p| !p.optional).count();
-                    if required == s.params.len() {
+                    let required = required(s);
+                    if s.rest.is_some() {
+                        format!("{required} or more")
+                    } else if required == s.params.len() {
                         required.to_string()
                     } else {
                         format!("{required} to {}", s.params.len())
@@ -16904,6 +17078,9 @@ impl<'a> Checker<'a> {
             }
         }
         let ret = self.p.types.from_api_in(&sig.ret, env);
+        if sig.each && n > 1 {
+            return (out, self.p.types.add(Ty::Tuple(vec![ret; n])));
+        }
         (out, ret)
     }
 
@@ -19575,6 +19752,84 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// A `test fn` the game itself names: only tests, and other `test fn`s,
+    /// may call one, since the game is built without it.
+    fn helpers_in_tests(&mut self) {
+        let p = &self.p;
+        let mut found: Vec<(Span, FnId)> = Vec::new();
+        for s in &p.body.stmts {
+            if matches!(s, TStmt::Fn { f, .. } if p.fns[*f as usize].tests()) {
+                continue;
+            }
+            p.each_expr_in_stmt(s, &mut |e| {
+                if let TExprKind::Fn(g) = p.expr(e).kind
+                    && p.fns[g as usize].helper.is_some()
+                {
+                    found.push((p.expr(e).span, g));
+                }
+            });
+        }
+        for (span, g) in found {
+            let name = &self.p.fns[g as usize].name;
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    format!("`{name}` is a `test fn`, which only a test calls, and this is the game's"),
+                )
+                .help(format!(
+                    "the game is built without it: a plain `fn {name}` can be called here too, with no `expect`, `join` or `press` in it"
+                )),
+            );
+        }
+    }
+
+    /// The game's own top lines, which an empty test begins without: the
+    /// framework's and a package's stay, since the game's names need them. An
+    /// empty test has no players: what makes a newcomer a player of the game
+    /// is in those lines.
+    fn top_lines(&mut self) {
+        for &id in &self.tree.top {
+            let st = self.tree.stmt(id);
+            let part = &self.parts[self.module_of(st.span)].name;
+            let names = match &st.kind {
+                StmtKind::Decl {
+                    decl: DeclKind::Let { pat, .. },
+                    ..
+                } => !matches!(&self.tree.pat(*pat).kind, PatKind::Name(n) if n == "_"),
+                StmtKind::Decl { .. } => true,
+                _ => false,
+            };
+            if !names && !crate::framework::owns(part) && crate::source::package_of(part).is_none()
+            {
+                self.p.top_lines.push(st.span);
+            }
+        }
+        let p = &self.p;
+        let mut joins = Vec::new();
+        for f in p.fns.iter().filter(|f| f.empty) {
+            let mut look = |e: TExprId| {
+                if matches!(p.expr(e).kind, TExprKind::Play(Play::Join, _)) {
+                    joins.push(p.expr(e).span);
+                }
+            };
+            p.each_expr_in_block(&f.body, &mut look);
+            for h in crate::tests::helpers(p, &f.body) {
+                p.each_expr_in_block(&p.fns[h as usize].body, &mut look);
+            }
+        }
+        joins.sort_by_key(|s| s.start);
+        joins.dedup();
+        for span in joins {
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    "`join` plays a test player, and an empty game has none: nothing in it hears them come",
+                )
+                .help("leave out `empty: true`, and clear away what the test doesn't want"),
+            );
+        }
+    }
+
     /// What the server hears of each action of an `input struct`, from what
     /// the game reads of it on the server, its tests aside: each client
     /// sends that and no more. A test that reads or presses what the game
@@ -19587,7 +19842,7 @@ impl<'a> Checker<'a> {
         let mut read: HashSet<(StructId, u32)> = HashSet::new();
         let mut handed: HashSet<StructId> = HashSet::new();
         for s in &p.body.stmts {
-            let test = matches!(s, TStmt::Fn { f, .. } if p.fns[*f as usize].test.is_some());
+            let test = matches!(s, TStmt::Fn { f, .. } if p.fns[*f as usize].tests());
             p.each_expr_in_stmt(s, &mut |e| {
                 let (sid, i, which) = match p.expr(e).kind {
                     TExprKind::InputSignal(sid, i, which) => (sid, i, which),
@@ -19976,6 +20231,7 @@ impl<'a> Checker<'a> {
                     TExprKind::SavedOf(sid, _)
                     | TExprKind::SavedTrade(sid, ..)
                     | TExprKind::SavedSave(sid, _)
+                    | TExprKind::SavedHold(sid, ..)
                     | TExprKind::SavedLoaded(sid)
                     | TExprKind::SavedNotLoaded(sid)
                         if side != Side::Server =>
@@ -20013,7 +20269,7 @@ impl<'a> Checker<'a> {
                 let func = &self.p.fns[i];
                 func.side == Side::Both
                     && func.remote == Remote::No
-                    && func.test.is_none()
+                    && !func.tests()
                     && !func.event
                     && !seen[i][0]
                     && crate::framework::GIVEN

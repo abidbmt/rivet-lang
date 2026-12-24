@@ -3,12 +3,18 @@ use wire.{Wire, connect}
 
 -- The library's edges, each on one server and one screen with a network between them: late and lost
 -- hands, machines that stand still, things that come and go, and what a message may tell.
+pub value struct Able {
+    drive: number
+    shoot: number
+}
+
 pub struct Near {
     x: number = 0
     acts: int = 0
     big: number = 1000000
     clock: number = 90
     since: Since = Since()
+    able: Able = Able(drive: 1, shoot: 0.5)
 }
 
 pub struct Own {
@@ -136,6 +142,48 @@ test("one press is one act and one sound, however soon and however far") {
             expect(r.heard.len() == 1)
         }
     }
+}
+
+test("what her screen told and the server never did is called undone, once, and nothing else is") {
+    let ana = await join("Ana")
+
+    -- The server says no.
+    let no = rules(|one, _| {
+        let _ = one.hands.go.take()
+    })
+
+    for ping in [0.05, 0.15, 0.3] {
+        for agrees in [true, false] {
+            let r = rig(ana, if agrees { rules() } else { no }, ping: ping)
+            let undone: [int] = []
+            r.screen.undone = |_| undone.push(r.screen.view)
+            r.server.add(ana)
+            r.run(200)
+
+            for _ in 1..5 {
+                r.press()
+                let told = r.screen.at.tick + 1
+                r.run(100)
+                expect(undone.len() == 0 or undone[undone.len()] - told <= 5)
+            }
+
+            expect(r.heard.len() == 5 and undone.len() == (if agrees { 0 } else { 5 }))
+        }
+    }
+
+    -- A press that never got there.
+    let r = rig(ana)
+    let undone: [Sound] = []
+    r.screen.undone = |sound| undone.push(sound)
+    r.server.add(ana)
+    r.run(200)
+    let send = r.screen.send
+    r.screen.send = |_| {}
+    r.press()
+    r.run(40)
+    r.screen.send = send
+    r.run(200)
+    expect(r.heard.len() == 1 and undone.len() == 1)
 }
 
 test("two seconds after she joins, her screen is no further ahead than it must be") {
@@ -885,6 +933,21 @@ test("a new `Since` in the own part of what no player leads runs too") {
     one.own().rest = Since()
     r.run(61)
     expect(one.own().rest.steps() == 60)
+}
+
+test("a value struct is the same one in every copy") {
+    let ana = await join("Ana")
+    let hurt = Able(drive: 0.5, shoot: 0.5)
+    let r = rig(ana)
+    let one = r.server.add(ana)
+    let other = r.server.add()
+    r.run(60)
+    expect(one.near.able == Able(drive: 1, shoot: 0.5) and r.own().able == one.near.able)
+    one.near.able = hurt
+    other.near.able = hurt
+    r.run(60)
+    expect(r.own().able == hurt and r.screen.at.thing(other.id)?.near.able == hurt)
+    expect(r.screen.at.thing(one.id)?.near.able == Able(drive: 0.5, shoot: 0.5))
 }
 
 test("what is built on a host hears of every step and every event") {

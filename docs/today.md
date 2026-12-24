@@ -1015,6 +1015,42 @@ on Garden.added |player, garden| {
 }
 ```
 
+### A save held with nobody there
+
+A body that stays keeps its player's save, and a user id finds the save of somebody who isn't here. [A body that stays](guides/saving.md#a-body-that-stays-when-its-player-leaves)
+
+```rivet,new
+saved struct Soldier {
+    wounds: int = 0
+}
+
+fn lie_down(player: Player, body: Model) {
+    let soldier = await Soldier.hold(player, until: body) ?? return
+    soldier.wounds += 1
+}
+
+fn heal(user: int) {
+    let soldier = Soldier.of(user) ?? return
+    soldier.wounds = 0
+}
+```
+
+### What a player reads when they are sent away
+
+The game's own words for a player whose save can't be kept on this server. Rivet has its own in 18 languages. [What a player reads](guides/saving.md#what-a-player-reads-when-they-are-sent-away)
+
+```rivet,new
+saved struct Garden {
+    coins: int = 0
+}
+
+text SentAway in English {
+    Elsewhere => "Your garden is still open on another server. Come back in a few minutes!"
+    OldServer => "We've just updated, and this server hasn't. Join again!"
+    Unreachable => "Your garden is safe, but Roblox can't open it now. Come back in a few minutes!"
+}
+```
+
 ### `@leaderboard`
 
 A column that follows the field. [The leaderboard](guides/players.md#the-leaderboard)

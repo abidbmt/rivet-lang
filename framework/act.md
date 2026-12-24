@@ -261,6 +261,7 @@ What must go back together is one thing. Two cars that crash into each other are
 - `at.place(thing)`: where it stood on that screen, to a part of a step, or where the step's own thing stands now. `nil` where `rules.place` gave none. Aim at this, not at a place read from `at.seen(other).near`, which is of a whole step.
 - `at.near(thing)`: its `near` as that screen drew it, a copy between two steps: how far it crouched and leaned when the shot met it.
 - `at.tell(event)`: everybody near hears it once: this player at once, the others from the server. The function given to `screen_of` plays it. The two sides' tellings are one event when they are within half a second and hold the same, places within 4 studs and numbers with a fraction within a tenth. Where each of a quick row must be heard, such as shots, put their count in the event. An error in that function is reported, and stops nothing else.
+- **What a screen told and the server never did:** a blow that didn't count after all, some 1 in 100 at a ping of 100 ms with lost messages. `screen.undone = |event| { ... }` is called with it once, at most three steps after the server's word is here. A sound is over by then. Take back what stays: a mark, a flash, a number. When the server does it after all, only later, it is heard again.
 
 ## A blow from outside
 
@@ -573,7 +574,7 @@ client fn look_out(mine: Thing[Post, Nothing, Nothing, Nothing]) {
 
 For that the library runs the game's step ahead on a copy, whose events nobody hears, so no shot and no climb starts twice. When the server puts the player's own thing right, `place` goes there little by little, and `now` is there at once: draw at `place`.
 
-Numbers, `Vector3`s and `CFrame`s in it are on their way from one step to the next, and an angle that passes a whole turn goes the short way. A whole number, a text and a case stay until the step that changed them. Where it stands is `screen.place`, which is smoother. With `nearer`, a body is so many steps older than its place: only the place is guessed.
+Numbers, `Vector3`s and `CFrame`s in it are on their way from one step to the next, and an angle that passes a whole turn goes the short way. A whole number, a text, a case and a value struct stay until the step that changed them. Where it stands is `screen.place`, which is smoother. With `nearer`, a body is so many steps older than its place: only the place is guessed.
 
 Two things are yours to watch:
 

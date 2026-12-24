@@ -319,6 +319,22 @@ impl Analysis {
         }
     }
 
+    /// The structs of this name, the one of the file at `at` first: a
+    /// struct that isn't `pub` may be named as another file's.
+    pub fn structs_named(&self, name: &str, at: Option<u32>) -> Vec<u32> {
+        let mut out: Vec<u32> = (0..self.program.structs.len() as u32)
+            .filter(|&s| self.program.structs[s as usize].name == name)
+            .collect();
+        if out.len() > 1 {
+            let file = at.map(|at| self.part_of(at));
+            out.sort_by_key(|&s| {
+                let its = self.def_span(Sym::Struct(s));
+                its.map(|sp| self.part_of(sp.start)) != file
+            });
+        }
+        out
+    }
+
     /// The doc comment of something the program declares (`crate::doc`).
     pub fn doc(&self, sym: Sym) -> Option<String> {
         let span = self.def_span(sym)?;
@@ -596,6 +612,10 @@ impl Analysis {
                         format!("{n}.trade(a, b, fn({n}, {n})) -> bool"),
                     )),
                     "save" => Some((Kind::Method, format!("{n}.save(player) -> bool"))),
+                    "hold" => Some((
+                        Kind::Method,
+                        format!("{n}.hold(player, until: body) -> {n}?"),
+                    )),
                     "added" | "removed" | "not_loaded" => {
                         Some((Kind::Event, format!("{n}.{name}")))
                     }
@@ -1335,7 +1355,7 @@ impl Analysis {
                         .map(String::from)
                         .to_vec()
                 } else if d.saved {
-                    ["of", "save", "trade", "added", "not_loaded", "mine"]
+                    ["of", "save", "hold", "trade", "added", "not_loaded", "mine"]
                         .map(String::from)
                         .to_vec()
                 } else if d.per_player {
@@ -1576,7 +1596,7 @@ pub fn sig_text(s: &Sig) -> String {
     let ret = if s.ret == ApiType::Unit {
         String::new()
     } else {
-        format!(" -> {}", api_ty(&s.ret))
+        format!(" -> {}{}", if s.each { "..." } else { "" }, api_ty(&s.ret))
     };
     let generics = if s.generics.is_empty() {
         String::new()

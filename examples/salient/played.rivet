@@ -5,7 +5,7 @@ use front.{points, north_tickets, push_points, start_match}
 use wounds.{bleed, work_on}
 use guns.{fire, step_rounds, settle_reload}
 use trucks.{trucks, steer, step_trucks, send_trucks}
-use bases.{Radio, build_radio, overrun_radios}
+use bases.{Radio, build_radio, drop_crate, overrun_radios}
 use squads.{create_squad, join_squad, send_teams, overrun_rallies}
 use spawns.{deploy, spawn_wave}
 use ranks.{Score}
@@ -151,6 +151,19 @@ test("a downed soldier bleeds out, and their army loses a ticket") {
     await task.wait(3.5)
     expect(downed.life == .Waiting)
     expect(north_tickets == START_TICKETS - 1)
+}
+
+test("a crate stays where it was dropped") {
+    let ana = await join("Ana", at: Vector3(300, 3, -150))
+    field(ana, Vector3(300, 0, -150))
+    Soldier.of(ana)!.role = .Engineer
+    track_bodies()
+    drop_crate(ana)
+    let crate = (workspace.FindFirstChild("Crate") as? Part)!
+    let was = crate.Position
+    ana.Character!.PivotTo(CFrame(was + Vector3(50, 3, 0)))
+    track_bodies()
+    expect(crate.Position == was)
 }
 
 test("a leader drives supply out, builds a base, and the army spawns there") {

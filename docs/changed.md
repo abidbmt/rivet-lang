@@ -5,6 +5,210 @@ Every change to how Rivet code looks, newest first: what was written before, wha
 
 ## 24 December 2026
 
+### The game's own words for a player sent away over their save
+
+A player whose save couldn't be kept on a server was let go with Rivet's words, in English, whatever language they read. Now they read Rivet's words in 18 languages, and a game says it in its own with a `text` block of three lines. [What a player reads](guides/saving.md#what-a-player-reads-when-they-are-sent-away)
+
+```luau,before
+local AWAY = {
+	en = "Your garden is still open on another server. Come back in a few minutes!",
+	es = "Tu jardín sigue abierto en otro servidor. ¡Vuelve en unos minutos!",
+}
+
+player:Kick(AWAY[string.sub(player.LocaleId, 1, 2)] or AWAY.en)
+```
+
+```rivet,new
+saved struct Garden {
+    coins: int = 0
+}
+
+text SentAway in English {
+    Elsewhere => "Your garden is still open on another server. Come back in a few minutes!"
+    OldServer => "We've just updated, and this server hasn't. Join again!"
+    Unreachable => "Your garden is safe, but Roblox can't open it now. Come back in a few minutes!"
+}
+
+text SentAway in Spanish {
+    Elsewhere => "Tu jardín sigue abierto en otro servidor. ¡Vuelve en unos minutos!"
+    OldServer => "Acabamos de actualizar, y este servidor no. ¡Vuelve a entrar!"
+    Unreachable => "Tu jardín está a salvo, pero Roblox no puede abrirlo ahora. ¡Vuelve en unos minutos!"
+}
+```
+
+### `test fn`: a check that several tests share
+
+`expect`, `join` and `press` went only straight in a `test`. So a check that nine tests of the depot share gave back a string, and each test compared it with an empty one. A `test fn` holds them itself, and a failure names its line, both values and the test's line. The game is built without it. [A check that several tests share](guides/testing.md#a-check-that-several-tests-share)
+
+```rivet,before
+struct Run {
+    left: int
+    slowest: number
+
+    fn wrong(self, at_most: number) -> string {
+        if self.left > 0 {
+            return "{self.left} were left behind"
+        }
+
+        if self.slowest > at_most {
+            return "took {self.slowest} times the ideal"
+        }
+
+        ""
+    }
+}
+
+test("200 men walk over open ground") {
+    expect(Run(left: 0, slowest: 1.2).wrong(1.5) == "")
+}
+```
+
+```rivet,new
+struct Run {
+    left: int
+    slowest: number
+}
+
+test fn check(run: Run, at_most: number) {
+    expect(run.left == 0)
+    expect(run.slowest <= at_most)
+}
+
+test("200 men walk over open ground") {
+    check(Run(left: 0, slowest: 1.2), 1.5)
+}
+```
+
+### `empty: true`: a test that begins with an empty game
+
+A test begins once the game's top lines have run, so a test of twenty men found the game's 1,200 there, and each began by clearing them away. Now it says so in its first line, and none of those lines has run: nothing is made, and no timer goes on. A test without it begins as before. [An empty game](guides/testing.md#an-empty-game)
+
+```rivet,before
+entity struct Man {
+    at: number
+}
+
+for i in 1..600 {
+    Man.add(at: i)
+}
+
+test("one man") {
+    for man in Man {
+        Man.remove(man)
+    }
+
+    Man.add(at: 0)
+    expect(Man.len() == 1)
+}
+```
+
+```rivet,new
+entity struct Man {
+    at: number
+}
+
+for i in 1..600 {
+    Man.add(at: i)
+}
+
+test("one man", empty: true) {
+    Man.add(at: 0)
+    expect(Man.len() == 1)
+}
+```
+
+### A save held with its player gone
+
+A save went the moment its player left. So a body that stays after a lost connection had none, and nobody could change the save of a player who wasn't there. The permadeath trial put every body away at once, and kept a game master's rulings in a store made by hand until the player joined. Now a server holds the save for as long as the body stands, or a ruling takes, and every other server waits. `Person.of` and `Person.save` take a user id too. [A body that stays](guides/saving.md#a-body-that-stays-when-its-player-leaves)
+
+```rivet,before
+struct Ruling {
+    life: string
+    why: string
+}
+
+saved struct Person {
+    lives: [string] = []
+}
+
+-- For a player who isn't here: kept until they join, on whatever server.
+fn rule(user: int, ruling: Ruling) -> bool {
+    let store = DataStoreService.GetDataStore("Rulings")
+
+    if let text = await HttpService.JSONEncode(["life": ruling.life, "why": ruling.why]) else error {
+        warn(error)
+        return false
+    } else {
+        await store.SetAsync("player_{user}", text)
+        true
+    }
+}
+```
+
+```rivet,new
+saved struct Person {
+    lives: [string] = []
+}
+
+fn rule(user: int, life: string) -> bool {
+    let ruling = Lifetime()
+
+    defer {
+        ruling.end()
+    }
+
+    let person = await Person.hold(user, until: ruling) ?? return false
+    person.lives.push(life)
+    await Person.save(user)
+}
+
+-- A body keeps its player's save here after they left.
+fn stay(player: Player, body: Model) {
+    let person = await Person.hold(player, until: body) ?? return
+    print("{player.Name} has {person.lives.len()} lives, and one lies here")
+}
+```
+
+### A struct that isn't `pub` is its file's own
+
+Two files of a game could not both have a `struct Body`, though neither showed it to anybody, so one of them became `RoadBody`. Now a struct, an enum, a trait or a `type` that isn't `pub` belongs to its file, as a function always did. `pub` types, `saved` and `player` structs, and remotes still have one name in the whole game: Roblox and saved data know them by it. [Files](tour/13-files.md)
+
+```rivet,before
+-- road.rivet, in a game whose vehicle.rivet has a `Body` too
+struct RoadBody {
+    weight: int
+}
+```
+
+```rivet,new
+-- road.rivet, in a game whose vehicle.rivet has a `Body` too
+struct Body {
+    weight: int
+}
+```
+
+### A CFrame's methods give a Vector3
+
+`PointToObjectSpace` and the five like it take one place or several, and gave `any`, so each call was followed by its type. Now one place gives a Vector3, and two give two. [Rivet's words and Roblox's](reference/builtins.md)
+
+```rivet,before
+fn beside(car: Part, place: Vector3) -> number {
+    let there: Vector3 = car.CFrame.PointToObjectSpace(place)
+    there.X
+}
+```
+
+```rivet,new
+fn beside(car: Part, place: Vector3) -> number {
+    car.CFrame.PointToObjectSpace(place).X
+}
+
+fn ends(car: Part) -> number {
+    let (front, back) = car.CFrame.PointToWorldSpace(Vector3(0, 0, -6), Vector3(0, 0, 6))
+    front.Y - back.Y
+}
+```
+
 ### A field says how fine it is sent
 
 Four games packed what they send by hand: a second struct of whole numbers beside the real one, and two functions that turn one into the other. Now the field says it, and the second struct and both functions go. The server keeps its own value whole; only the copy that is sent is rounded. `@sent(never)` leaves a field out. [How fine a number goes](guides/remotes.md#how-fine-a-number-goes)
@@ -208,6 +412,41 @@ client fn count_label() -> TextLabel {
 ```rivet,new
 client fn count_label() -> TextLabel {
     TextLabel(Text: "{Players.playing().len()} here")
+}
+```
+
+### What is built in the world stays as it was built
+
+Salient's supply crate walked after the engineer who dropped it: its `CFrame` read `soldier.at`, and a property follows what it reads. That is right on a screen and was never meant in the world, in any of 1,042 programs. Now a Part, a light or a sound follows only what is there to change it later: a `var` at the top of a file or one a handler sets, a tag's field, a service's property and the clock. A loop's `var`, a `let` and what a function was given stay as they were, with nothing to write. [What is built in the world stays](guides/screens.md#what-is-built-in-the-world-stays)
+
+```rivet,before
+fn block(at: Vector3) {
+    Part(Position: at, Size: Vector3(4, 8, 4), Anchored: true, Parent: workspace)
+}
+
+fn walls() {
+    var from = 0
+
+    while from < 5 {
+        let at = Vector3(from * 4, 4, 0)
+        block(at)
+        from += 1
+    }
+}
+```
+
+```rivet,new
+fn block(at: Vector3) {
+    Part(Position: at, Size: Vector3(4, 8, 4), Anchored: true, Parent: workspace)
+}
+
+fn walls() {
+    var from = 0
+
+    while from < 5 {
+        block(Vector3(from * 4, 4, 0))
+        from += 1
+    }
 }
 ```
 
