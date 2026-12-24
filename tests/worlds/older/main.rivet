@@ -1,0 +1,22 @@
+-- The storm's game before two updates: it knows no wrecks and no crates, and its walls have no `hits`.
+
+use rivet.worlds.{World, things}
+
+struct Wall {
+    id: string
+    at: Vector3
+}
+
+let valley = World(name: "Valley", square: 100)
+let walls = things(valley, "wall", Wall(id: "", at: Vector3.zero), |wall| wall.at, ends: .Most(40))
+let always = Lifetime()
+
+valley.hold(Vector3(-100, 0, 0), Vector3(99, 0, 99)) until always
+
+spawn {
+    await valley.loaded()
+
+    for wall in walls.all() {
+        wall.change(|wall| { wall.id = "{wall.id}!" })
+    }
+}

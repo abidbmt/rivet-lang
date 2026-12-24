@@ -318,6 +318,10 @@ pub struct Fight[N, O, K, H, E] {
     faces: fn(N) -> number
     foes: fn(N, N) -> bool
 
+    -- How wide somebody is from their middle, for a game whose kit is slow to work out. Everybody asks it of whoever is
+    -- near, in each step. Without it, the kit says it.
+    round: (fn(N) -> number)? = nil
+
     -- How the game tells everybody near of a clash.
     told: fn(Clash) -> E
 
@@ -427,9 +431,13 @@ pub struct Fight[N, O, K, H, E] {
         if off.Magnitude <= most { wish } else { velocity + off.Unit * most }
     }
 
+    fn round_of(self, near: N) -> number {
+        if let round = self.round { round(near) } else { self.kit(near).round }
+    }
+
     -- `to`, out of the others' way: bodies touch, and never stand in each other.
     fn apart(self, man: Thing[N, O, K, H], to: Vector3, at: Step[N, O, K, H, E]) -> Vector3 {
-        let round = self.kit(man.near).round
+        let round = self.round_of(man.near)
         var spot = to
 
         for other in at.things() {
@@ -451,7 +459,7 @@ pub struct Fight[N, O, K, H, E] {
                 continue
             }
 
-            let room = round + self.kit(other.near).round
+            let room = round + self.round_of(other.near)
 
             if far < room and self.shown(man, other, at).up() {
                 -- Half of the way in each step, so that a crowd gives way softly.

@@ -1,5 +1,6 @@
+use rivet.car.{Axle, Chassis, Gearbox}
 use rounds.{EXPLOSIVE, SOLID}
-use vehicle.{Body, Chassis, Part, Place, Plate, Turret, Vehicle, Wheel}
+use vehicle.{Body, Part, Place, Plate, Turret, Vehicle}
 
 -- An armoured car of our own, by the figures of the Daimler Mk I of 1941 (README.md, "Whose numbers").
 pub let HERON = Vehicle(
@@ -7,24 +8,21 @@ pub let HERON = Vehicle(
 
     chassis: Chassis(
         weight: 7600,
+        hull_at: Vector3(0, 0.98, -0.05),
+        hull: Vector3(2.3, 0.95, 4),
         middle: Vector3(0, 1.02, 0.1),
         heavy: Vector3(2, 1.5, 3.6),
-        wheels: [
-            Wheel(at: Vector3(0.98, 0.27, -1.3), steers: true),
-            Wheel(at: Vector3(-0.98, 0.27, -1.3), steers: true),
-            Wheel(at: Vector3(0.98, 0.27, 1.3)),
-            Wheel(at: Vector3(-0.98, 0.27, 1.3)),
+        axles: [
+            Axle(at: Vector3(0.98, 0.27, -1.3), steers: true),
+            Axle(at: Vector3(0.98, 0.27, 1.3)),
         ],
         round: 0.52,
         travel: 0.41,
         sinks: 0.25,
-        pull: 245,
-        power: 71000,
-        fast: 3600,
-        gears: [88, 49.5, 27.9, 15.7, 8.83],
+        motor: .Geared(Gearbox(pull: 245, power: 71000, fast: 3600, gears: [88, 49.5, 27.9, 15.7, 8.83])),
+        turning: .Wheels(most: 26, fast: 38),
         brakes: 0.62,
         air: 3.7,
-        turns: 26,
     ),
 
     places: [
@@ -46,9 +44,6 @@ pub let HERON = Vehicle(
         alone: 6,
         narrow: 11,
     ),
-
-    hull_at: Vector3(0, 0.98, -0.05),
-    hull: Vector3(2.3, 0.95, 4),
 
     pivot: Vector3(0, 1.8, 0.1),
 

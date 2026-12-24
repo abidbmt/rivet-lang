@@ -1,0 +1,108 @@
+use rivet.crowd.{Crowd}
+use rivet.hits.{ray, Hit as RayHit}
+use rivet.melee.{Fighting, Doing as FightDoing}
+use rivet.moves.{Kit, Move, way_in, Way as BladeWay}
+use rivet.rifle.{Handling, Rifle}
+use rivet.sky.{sky, RAIN, Weather as SkyWeather}
+use rivet.turns.{Plan as FoePlan}
+
+-- A yard with guards. `Way`, `Doing`, `Plan`, `Hit` and `Weather` are this game's own, and stand beside the framework's
+-- types of the same names.
+
+-- Where a guard walks, and how fast.
+pub struct Way {
+    to: Vector3
+    pace: number = 8
+}
+
+pub struct Hit {
+    by: string
+    harm: number
+}
+
+pub enum Doing {
+    Stands
+    Walks(way: Way)
+    Falls(hit: Hit)
+}
+
+pub enum Plan {
+    Rounds
+    Shelter
+}
+
+pub enum Weather {
+    Fine
+    Wet
+}
+
+pub struct Guard {
+    name: string
+    at: Vector3
+    plan: Plan = .Rounds
+    doing: Doing = .Stands
+    fight: Fighting = Fighting()
+    rifle: Rifle = Rifle.full(Handling().shooting)
+
+    -- What the framework's own enemies would do in their place.
+    foe: FoePlan = .Rest
+
+    fn step(self) {
+        self.plan = if weather() == .Wet { .Shelter } else { .Rounds }
+
+        let to = match self.plan {
+            Rounds => Vector3(40, 0, 0)
+            Shelter => Vector3(0, 0, 0)
+        }
+
+        self.doing = if self.fight.up() { .Walks(Way(to: to)) } else { .Falls(Hit(by: "a blade", harm: 20)) }
+        self.foe = if self.fight.up() { .Circle(side: 1, guard: false) } else { .Rest }
+    }
+}
+
+pub fn weather() -> Weather {
+    if sky.weather.rain > 0.3 { .Wet } else { .Fine }
+}
+
+pub fn pour(how: SkyWeather = RAIN) {
+    sky.turn(how, over: 0)
+}
+
+pub fn fell(guard: Guard) {
+    let last: FightDoing = .Fallen
+    guard.fight.go(last)
+}
+
+pub fn nearest(guards: [Guard], at: Vector3) -> Guard? {
+    let crowd: Crowd[Guard] = Crowd()
+
+    for guard in guards {
+        crowd.put(guard, guard.at)
+    }
+
+    crowd.nearest(at, 100, |guard| guard.fight.up())
+}
+
+let CLUB = Kit(
+    row: [
+        Move(
+            winds: 0.5,
+            cuts: 0.1,
+            recovers: 0.4,
+            from: BladeWay(left: -90, up: 20),
+            to: BladeWay(left: 90, up: 0),
+            harm: 20,
+            force: 20,
+            staggers: 0.4,
+        ),
+    ],
+)
+
+-- Where a guard's club points, so many seconds into its one move.
+pub fn club(age: number) -> BladeWay {
+    way_in(CLUB, 1, age, BladeWay(left: 0, up: 90))
+}
+
+pub fn wall_between(a: Vector3, b: Vector3) -> RayHit? {
+    ray(a, b)
+}

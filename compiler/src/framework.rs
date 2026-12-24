@@ -75,6 +75,11 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/round.rivet",
         include_str!("../../framework/round.rivet"),
     ),
+    // Before `sector` and `worlds`, which read it.
+    (
+        "rivet/stored.rivet",
+        include_str!("../../framework/stored.rivet"),
+    ),
     (
         "rivet/sector.rivet",
         include_str!("../../framework/sector.rivet"),
@@ -138,6 +143,10 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/walk.rivet"),
     ),
     (
+        "rivet/walks.rivet",
+        include_str!("../../framework/walks.rivet"),
+    ),
+    (
         "rivet/moves.rivet",
         include_str!("../../framework/moves.rivet"),
     ),
@@ -160,6 +169,10 @@ pub const FILES: &[(&str, &str)] = &[
     (
         "rivet/witness.rivet",
         include_str!("../../framework/witness.rivet"),
+    ),
+    (
+        "rivet/worlds.rivet",
+        include_str!("../../framework/worlds.rivet"),
     ),
 ];
 
@@ -196,6 +209,13 @@ pub const NUMBERS: &str = "rivet/numbers.rivet";
 /// The file whose `Sending[T]` Rivet itself makes for each type
 /// (`luau/sending.rs`).
 pub const SENDING: &str = "rivet/sending.rivet";
+
+/// The file whose `RivetClock` a `Since` runs on.
+pub const ACT: &str = "rivet/act.rivet";
+
+/// The file whose `RivetWalks[T]` and `RivetBlends[T]` the checker makes for
+/// each type (`check/walks.rs`).
+pub const WALKS: &str = "rivet/walks.rivet";
 
 /// The file whose `Language` a game's lines are read in (`crate::text`).
 pub const LANGUAGE: &str = "rivet/language.rivet";

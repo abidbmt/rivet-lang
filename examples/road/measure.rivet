@@ -65,7 +65,7 @@ client var backs = 0
 
 pub client fn note(dt: number) {
     let (found, _, _) = mine() ?? return
-    shakes.note(found.at.Rotation + found.at.Position / METRE, found.car.speed, found.car.spin, dt)
+    shakes.note(found.at.Rotation + found.at.Position / METRE, found.car.motion.speed, found.car.motion.spin, dt)
 }
 
 -- What there was since it was last asked.

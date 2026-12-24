@@ -1,0 +1,1865 @@
+-- Worlds that stay: what people build, leave and fill is there the next evening. The ground is cut into
+-- squares. Each square is one key of a data store, and one server at a time may write it.
+-- How to use it: docs/guides/worlds.md.
+
+use rivet.stored.{RivetStore, at_close, packed, unpacked}
+
+-- In seconds. How long a server counts as alive after it last said so, how often it says so, and how much
+-- longer the others wait, since servers' clocks differ.
+let LEASE = 30
+let RENEW = 8
+let MARGIN = 4
+
+-- In seconds, for each square: from a change to the write that keeps it, the least from one write to the
+-- next, and the longest wait after a request that failed.
+let EVERY = 6
+let PAUSE = 2
+let PATIENCE = 30
+
+-- Characters. Roblox takes 4 MB a minute into one key, and 4 MB in one. A square takes nothing new
+-- from HEAVY on, and no change that makes it larger from TOO_HEAVY on.
+let A_MINUTE = 3000000
+let HEAVY = 500000
+let TOO_HEAVY = 3000000
+
+-- Writes a minute that all squares together may use. Roblox gives a server 60 and 40 for each player, and the
+-- whole game 300 and 20 for each player, and the players' saves need some of them.
+let WRITES = 50
+let FOR_EACH = 12
+
+-- Requests at once, and how many a server keeps free for others, such as the players' saves.
+let AT_ONCE = 10
+let FREE = 10
+
+-- In seconds: the wait before asking again for a square that another server has, at first and at most.
+let ASK = 3
+let ASK_AT_MOST = 24
+
+-- In seconds of a frame: what reading a square may take while players are here, and while nobody is.
+let SLICE = 0.002
+let ALONE = 0.02
+
+-- A trade that a crash cut in half is remembered for a year, for a player who comes back.
+let A_YEAR = 31536000
+
+-- In seconds: how long after a trade its player's save is asked for, so that the trade can be forgotten.
+let AFTER_TRADE = 60
+
+-- A server has 30 seconds to close.
+let CLOSING = 25
+
+-- How a square is written. A game that knows only older forms leaves the square alone.
+let FORM = 1
+
+let ever = Lifetime()
+
+-- This server, by a name no other has.
+let SERVER = HttpService.GenerateGUID(false)
+
+-- How a kind of thing ends. Each has to, or the square it is in would grow for ever.
+pub enum RivetEnd {
+    -- So many seconds after it came, whether anybody is there or not.
+    After(seconds: number)
+
+    -- Never by itself. A square holds so many of them, and no more.
+    Most(count: int)
+}
+
+-- Why something can't be done.
+pub enum RivetRefusal {
+    -- The square holds as many of this kind as it may.
+    Full(most: int)
+
+    -- The square holds as much as it may of all kinds together.
+    Heavy
+
+    -- This server doesn't have that square, or doesn't have it yet.
+    Elsewhere
+
+    -- The player hasn't enough of it.
+    Lacks(what: string)
+
+    -- The game's own lines changed nothing, or somebody was quicker.
+    Refused
+
+    -- It isn't there any more.
+    Gone
+
+    -- The player has left, or their save isn't on this server.
+    NoBag
+
+    -- Roblox's store has failed three times and more. Trades would only pile up.
+    Down
+
+    fn text(self) -> string {
+        match self {
+            Full(most) => "There are {most} of these here already"
+            Heavy => "Too much has been built here"
+            Elsewhere => "Nothing can be built here"
+            Lacks(what) => "You need more: {what}"
+            Refused => "That can't be done now"
+            Gone => "It is gone"
+            NoBag => "Your save isn't here"
+            Down => "Nothing can be saved right now, try again in a minute"
+        }
+    }
+}
+
+-- What a trade puts into a bag and takes out, until it is known whether it was done.
+pub struct RivetMark {
+    gets: [string: int] = [:]
+    costs: [string: int] = [:]
+
+    -- The key that says so, and the turn in which it could.
+    world: string
+    square: string
+    turn: int
+}
+
+-- Where a trade that is done is still remembered.
+pub struct RivetPast {
+    world: string
+    square: string
+}
+
+-- What a player carries, in their save: how many of each thing.
+pub struct Goods {
+    things: [string: int] = [:]
+
+    -- Trades that aren't known to be done, by number.
+    open: [string: RivetMark] = [:]
+
+    -- Trades that are done, until the square's key has forgotten them too.
+    over: [string: RivetPast] = [:]
+}
+
+-- A player whose save has to be written now: `saving.kept = await Soldier.save(saving.player)`.
+pub struct RivetSaving {
+    player: Player
+    kept: bool = false
+}
+
+-- What a square's key holds.
+struct RivetSquareKey {
+    form: int = FORM
+
+    -- The server that may write it, or "", since when, and how many have had it.
+    holder: string = ""
+    taken: Moment = Moment.now()
+    turn: int = 0
+
+    -- Each thing as text: its kind, when it ends, and its fields.
+    things: [string] = []
+
+    -- The fields each kind had when it was written.
+    fields: [string: string] = [:]
+
+    -- Trades that were done here and that a player's save may still ask about, and those that another
+    -- server called off.
+    done: [string: Moment] = [:]
+    no: [string: bool] = [:]
+}
+
+enum RivetAnswer {
+    Waits
+    Done
+    Undone
+    Unknown
+}
+
+-- Half of a trade: what it does to a thing. It counts once the square's key has it.
+struct RivetDeal {
+    id: string
+    piece: Placed[any]
+
+    -- Whether the thing comes with it, or goes.
+    comes: bool = false
+    goes: bool = false
+
+    -- Otherwise what it changes, and the bag as the game's lines saw it.
+    @again
+    edit: (fn(any, [string: int]))? = nil
+
+    bag: [string: int] = [:]
+    after: [string: int] = [:]
+
+    -- The player's save holds its half, so the key may have this one.
+    ready: bool = false
+
+    -- Something else changed the thing so that this can't be done any more.
+    broken: bool = false
+
+    -- Another server found the player's half and called it off, in the key. That stays so, though the key
+    -- says it only until the next write.
+    off: bool = false
+
+    -- Whether the write under way holds it.
+    within: bool = false
+    answer: RivetAnswer = .Waits
+}
+
+-- A trade that is over, whose number the square's key keeps until the player's save doesn't have it.
+struct RivetOver {
+    square: string
+    id: string
+    player: Player
+    bag: Goods
+    at: Moment
+
+    -- The change of the square that forgets it.
+    forgotten: int? = nil
+}
+
+-- One thing that somebody left, as this server has it.
+pub struct Placed[T] {
+    -- The thing as it is now. It is frozen: `change` changes it.
+    now: T
+
+    -- Ends when it is taken away, or when this server lets go of its square.
+    life: Lifetime
+
+    -- The thing without the trades that are under way, or `nil` while it is still being built.
+    sure: any
+
+    kind: RivetKind
+    square: RivetSquare
+    slot: int
+    nth: int = 0
+    till: Moment? = nil
+    gone: bool = false
+    deals: [RivetDeal] = []
+
+    -- What waits for a trade that is being written.
+    later: [fn(T)] = []
+    leaves: bool = false
+
+    -- Changes it at once, and in the store a few seconds later. It does nothing to a thing that is gone.
+    fn change(self, edit: fn(T)) {
+        if self.gone {
+            return
+        }
+
+        let next = copied_for(self.now)
+        edit(next)
+
+        if self.deals.len() == 0 and self.sure != nil {
+            self.has(next)
+            return
+        }
+
+        -- It has to hold without the trades too, and they have to hold after it.
+        packed(next, self.kind.name)
+        let sure = if self.sure == nil { nil } else { copied_for(self.sure) }
+
+        if sure != nil {
+            edit(sure)
+        }
+
+        if self.breaks(sure ?? next) {
+            self.later.push(edit)
+            return
+        }
+
+        if sure == nil {
+            self.now = frozen(next)
+        } else {
+            self.sure = frozen(sure)
+            self.again()
+        }
+
+        self.square.touch()
+    }
+
+    -- Takes it away.
+    fn remove(self) {
+        if self.gone {
+            return
+        }
+
+        if self.deals.find(|deal| deal.ready) != nil {
+            self.leaves = true
+            return
+        }
+
+        self.drop()
+        self.square.touch()
+    }
+
+    -- Whether the store has it as it is now. It waits as long as that takes, and gives `false` when this
+    -- server lost the square.
+    fn saved(self) -> bool {
+        await self.square.saved()
+    }
+
+    -- Changes it together with a player's bag: both, or neither, whatever server stops. The things it
+    -- takes are gone at once, and what it gives is there when it is done.
+    fn trade(self, player: Player, lines: fn(T, [string: int])) -> Result[bool, RivetRefusal] {
+        let plain: any = lines
+        await self.square.world.deal(player, self.plain(), plain, comes: false, goes: false)
+    }
+
+    -- Takes it away together with a change to a player's bag.
+    fn take(self, player: Player, lines: fn([string: int])) -> Result[bool, RivetRefusal] {
+        await self.square.world.deal(player, self.plain(), |_, bag| lines(bag), comes: false, goes: true)
+    }
+
+    fn plain(self) -> Placed[any] {
+        let me: any = self
+        me
+    }
+
+    -- It is this now, and no trade is under way.
+    fn has(self, next: any) {
+        let text = self.kind.text_of(next, self.till)
+        self.square.set_text(self.slot, text)
+        self.sure = frozen(next)
+        self.now = self.sure
+        self.square.touch()
+    }
+
+    -- Whether a trade that is being written could not be done after this.
+    fn breaks(self, sure: any) -> bool {
+        var state = sure
+
+        for deal in self.deals {
+            let next = made_by(deal, state)
+
+            if next == nil {
+                if deal.ready and not deal.broken {
+                    return true
+                }
+            } else {
+                state = next
+            }
+        }
+
+        false
+    }
+
+    -- Works out what it is now from what is sure and the trades under way.
+    fn again(self) {
+        var state = self.sure
+
+        for deal in self.deals {
+            if deal.comes {
+                state = self.now
+                continue
+            }
+
+            let next = made_by(deal, state)
+            deal.broken = next == nil
+
+            if next != nil {
+                state = next
+            }
+        }
+
+        if state != nil {
+            self.now = frozen(state)
+        }
+    }
+
+    -- What the key gets, with the trades of the write under way.
+    fn text_within(self) -> string {
+        var state = self.sure
+
+        for deal in self.deals {
+            if deal.within {
+                if deal.goes {
+                    return ""
+                }
+
+                state = if deal.comes { self.now } else { made_by(deal, state) ?? state }
+            }
+        }
+
+        if state == nil { "" } else { self.kind.text_of(state, self.till) }
+    }
+
+    -- A trade is over: done, or not.
+    fn end_deal(self, deal: RivetDeal, done: bool) {
+        self.deals.retain(|other| other != deal)
+        deal.answer = if done { .Done } else { .Undone }
+
+        if self.gone {
+            return
+        }
+
+        if deal.comes and not done or deal.goes and done {
+            self.drop()
+            return
+        }
+
+        if done and not deal.goes {
+            self.sure = if deal.comes { self.now } else { frozen(made_by(deal, self.sure) ?? self.sure) }
+        }
+
+        self.square.set_text(self.slot, if self.sure == nil { "" } else { self.kind.text_of(self.sure, self.till) })
+        self.again()
+
+        if self.deals.find(|other| other.ready) == nil {
+            let later = self.later
+            self.later = []
+
+            for edit in later {
+                self.change(edit)
+            }
+
+            if self.leaves {
+                self.remove()
+            }
+        }
+    }
+
+    -- It is gone from this server, and from the next write.
+    fn drop(self) {
+        for deal in self.deals {
+            deal.broken = true
+        }
+
+        self.square.lose(self.plain())
+        self.kind.lose(self.plain())
+        self.gone = true
+        self.life.end()
+    }
+}
+
+struct RivetHeard {
+    lines: any
+    life: Lifetime
+}
+
+-- A kind of thing, whatever its struct.
+struct RivetKind {
+    name: string
+    world: World
+    first: [string: any]
+    fields: string
+    at: fn(any) -> Vector3
+    ends: RivetEnd
+    all: [Placed[any]] = []
+    heard: [RivetHeard] = []
+
+    fn text_of(self, thing: any, till: Moment?) -> string {
+        let own = if table.isfrozen(thing) { copied_for(thing) } else { thing }
+        let text = HttpService.JSONEncode(packed(own, self.name, short: true))
+        let ends = if let till = till { "{seconds_of(till)}" } else { "" }
+        "{self.name}|{ends}|{turned(text)}"
+    }
+
+    fn gain(self, kept: Placed[any]) {
+        self.all.push(kept)
+        kept.nth = self.all.len()
+
+        for one in self.heard {
+            self.tell(one, kept)
+        }
+    }
+
+    fn tell(self, one: RivetHeard, kept: Placed[any]) {
+        spawn until one.life {
+            let lines: block(Placed[any], Lifetime) = one.lines
+            await lines(kept, kept.life)
+        }
+    }
+
+    fn lose(self, kept: Placed[any]) {
+        let last = self.all[self.all.len()]
+        self.all[kept.nth] = last
+        last.nth = kept.nth
+        self.all.pop()
+    }
+}
+
+-- The things of one kind.
+pub struct RivetThings[T] {
+    kind: RivetKind
+
+    -- Puts one where it stands, at once. The store has it a few seconds later.
+    fn put(self, thing: T) -> Result[Placed[T], RivetRefusal] {
+        let square = try self.room(thing)
+        let plain: any = square.gain(self.kind, thing, true)
+        square.touch()
+        let kept: Placed[T] = plain
+        Ok(kept)
+    }
+
+    -- Puts one for something out of a player's bag: both, or neither, whatever server stops. It stands
+    -- there at once, and goes again if the trade couldn't be done.
+    fn build(self, player: Player, thing: T, lines: fn([string: int])) -> Result[Placed[T], RivetRefusal] {
+        let square = try self.room(thing)
+        let piece = square.gain(self.kind, thing, false)
+        let _ = try await self.kind.world.deal(player, piece, |_, bag| lines(bag), comes: true, goes: false)
+        let plain: any = piece
+        let kept: Placed[T] = plain
+        Ok(kept)
+    }
+
+    -- Every one this server has now.
+    fn all(self) -> [Placed[T]] {
+        let all: any = self.kind.all
+        let mine: [Placed[T]] = all
+        mine.copy()
+    }
+
+    fn len(self) -> int {
+        self.kind.all.len()
+    }
+
+    -- Runs these lines for each one there is and each that comes, with a life that ends when it goes.
+    fn added(self, lines: block(Placed[T], Lifetime)) until life {
+        let plain: any = lines
+        let one = RivetHeard(lines: plain, life: life)
+        self.kind.heard.push(one)
+
+        on life.ended {
+            self.kind.heard.retain(|other| other != one)
+        }
+
+        for kept in self.kind.all.copy() {
+            self.kind.tell(one, kept)
+        }
+    }
+
+    fn room(self, thing: T) -> Result[RivetSquare, RivetRefusal] {
+        let world = self.kind.world
+        let square = world.squares[world.square_at(self.kind.at(thing))] ?? return Err(.Elsewhere)
+
+        if square.lost or square.leaving or not square.loaded {
+            return Err(.Elsewhere)
+        }
+
+        if let count = most_of(self.kind.ends) {
+            if (square.counts[self.kind.name] ?? 0) >= count {
+                return Err(.Full(count))
+            }
+        }
+
+        if square.bytes >= HEAVY {
+            return Err(.Heavy)
+        }
+
+        Ok(square)
+    }
+}
+
+-- A square of the world that this server has.
+struct RivetSquare {
+    world: World
+    name: string
+    turn: int
+    taken: Moment
+    life: Lifetime = Lifetime()
+
+    -- What the key holds of each thing, and the thing. A thing whose trade isn't done has "".
+    texts: [string] = []
+    pieces: [Placed[any]] = []
+
+    -- Things of kinds this game doesn't know, and what fields theirs had.
+    strange: [string] = []
+    fields: [string: string] = [:]
+
+    -- When the next thing here reaches its end.
+    first_end: Moment? = nil
+
+    counts: [string: int] = [:]
+    bytes: int = 0
+    done: [string: Moment] = [:]
+
+    loaded: bool = false
+    lost: bool = false
+    leaving: bool = false
+
+    -- Each change has a number: the last one made, the last the store has, and the last somebody waits for.
+    asked: int = 0
+    kept: int = 0
+    must: int = 0
+    since: Moment = Moment.now()
+    writing: bool = false
+    write_at: Moment = Moment.now()
+    failed: int = 0
+    warned: bool = false
+
+    fn touch(self) {
+        if self.asked == self.kept {
+            self.since = Moment.now()
+        }
+
+        self.asked += 1
+    }
+
+    fn saved(self) -> bool {
+        let mine = self.asked
+        self.must = math.max(self.must, mine)
+
+        while self.kept < mine and not self.lost {
+            await task.wait()
+        }
+
+        self.kept >= mine
+    }
+
+    fn set_text(self, slot: int, text: string) {
+        let bytes = self.bytes + string.len(text) - string.len(self.texts[slot])
+
+        if bytes > self.bytes and bytes >= TOO_HEAVY {
+            error("the square {self.name} of the world {self.world.name} would have {bytes} characters, and a data store takes 4,194,304")
+        }
+
+        self.texts[slot] = text
+        self.bytes = bytes
+    }
+
+    -- A thing comes. One that isn't sure is written only with its trade.
+    fn gain(self, kind: RivetKind, thing: any, sure: bool) -> Placed[any] {
+        let till = match kind.ends {
+            After(seconds) => self.world.today() + seconds
+            Most(_) => nil
+        }
+
+        -- What can't be stored stops here.
+        let own = copied_for(thing)
+        let text = kind.text_of(own, till)
+        self.stand(kind, frozen(own), if sure { text } else { "" }, till, sure)
+    }
+
+    fn stand(self, kind: RivetKind, thing: any, text: string, till: Moment?, sure: bool) -> Placed[any] {
+        self.texts.push(text)
+        self.bytes += string.len(text)
+
+        let kept: Placed[any] = Placed(
+            now: thing,
+            life: Lifetime(),
+            sure: if sure { thing } else { nil },
+            kind: kind,
+            square: self,
+            slot: self.texts.len(),
+            till: till,
+        )
+
+        self.pieces.push(kept)
+
+        if let till = till {
+            self.ends_at(till)
+        }
+
+        self.counts[kind.name] += 1
+        kind.gain(kept)
+        kept
+    }
+
+    fn lose(self, kept: Placed[any]) {
+        self.set_text(kept.slot, "")
+        let end = self.texts.len()
+        let last = self.pieces[end]
+        self.texts[kept.slot] = self.texts[end]
+        self.pieces[kept.slot] = last
+        last.slot = kept.slot
+        self.texts.pop()
+        self.pieces.pop()
+        self.counts[kept.kind.name] -= 1
+    }
+
+    -- Whether the key has to be written now.
+    fn due(self, now: Moment) -> bool {
+        if self.writing or self.lost or not self.loaded or now < self.write_at {
+            return false
+        }
+
+        if self.leaving or self.kept < self.must {
+            return true
+        }
+
+        self.kept < self.asked and (now >= self.since + EVERY or self.world.closing)
+    }
+
+    fn write(self) {
+        self.writing = true
+        var mark = 0
+        var lost = false
+        var left = false
+        var batch: [RivetDeal] = []
+
+        -- Roblox runs this again when somebody else wrote first, so it starts over each time.
+        let message = await self.world.store().update(self.name, |old| {
+            let key: RivetSquareKey = old ?? RivetSquareKey()
+            lost = key.holder != SERVER or key.turn != self.turn
+
+            if lost {
+                return nil
+            }
+
+            mark = self.asked
+            batch = self.batch(key)
+            left = self.leaving and batch.len() == 0
+            self.key_of(batch, left)
+        })
+
+        self.writing = false
+
+        if message != "" {
+            self.failed += 1
+
+            -- Roblox may have no more for the whole game: all squares go slower.
+            self.world.left = 0
+            let wait = math.min(2 ^ (self.failed - 1), PATIENCE) * (0.75 + math.random() / 2)
+            self.write_at = Moment.now() + wait
+
+            if self.failed == 3 {
+                warn("the square {self.name} of the world {self.world.name} can't be written, trying on: {message}")
+            }
+
+            return
+        }
+
+        if lost {
+            self.lose_all("another server has it")
+            return
+        }
+
+        self.failed = 0
+        self.write_at = Moment.now() + math.max(PAUSE, self.bytes / A_MINUTE * 60)
+        self.since = Moment.now()
+        self.kept = math.max(self.kept, mark)
+        let now = Moment.now()
+
+        for deal in batch {
+            if deal.within {
+                self.done[deal.id] = now
+                deal.piece.end_deal(deal, true)
+            } else if deal.broken or deal.off {
+                deal.piece.end_deal(deal, false)
+            }
+
+            deal.within = false
+        }
+
+        if batch.find(|deal| deal.answer == .Waits) != nil {
+            self.touch()
+            self.must = self.asked
+        }
+
+        if left {
+            self.lost = true
+            self.world.squares.remove(self.name)
+            self.let_go()
+        }
+    }
+
+    -- The trades of this write. Those that the key already has stay in, since a write that failed may have
+    -- been done all the same.
+    fn batch(self, key: RivetSquareKey) -> [RivetDeal] {
+        let batch: [RivetDeal] = []
+
+        for piece in self.world.busy {
+            if piece.square != self or piece.gone {
+                continue
+            }
+
+            var state = piece.sure
+
+            for deal in piece.deals {
+                deal.within = false
+                deal.off = deal.off or key.no[deal.id] == true
+
+                if not deal.ready {
+                    continue
+                }
+
+                batch.push(deal)
+
+                if key.done[deal.id] == nil {
+                    if deal.broken or deal.off {
+                        continue
+                    }
+                }
+
+                -- One that needs an earlier trade to be over first waits for the next write, and so does the
+                -- one that takes the thing away.
+                let early = deal.goes and piece.deals.find(|other| not other.within and other != deal) != nil
+                let next = if early { nil } else if deal.comes { piece.now } else { made_by(deal, state) }
+
+                if next != nil {
+                    deal.within = true
+                    state = next
+                }
+            }
+
+            self.texts[piece.slot] = piece.text_within()
+        }
+
+        batch
+    }
+
+    fn key_of(self, batch: [RivetDeal], left: bool) -> RivetSquareKey {
+        let done = self.done.copy()
+        let now = Moment.now()
+
+        for deal in batch {
+            if deal.within {
+                done[deal.id] = now
+            }
+        }
+
+        let things = if self.strange.len() == 0 { self.texts } else { self.texts.copy() }
+
+        for text in self.strange {
+            things.push(text)
+        }
+
+        let fields = self.fields.copy()
+
+        for (name, kind) in self.world.kinds {
+            fields[name] = kind.fields
+        }
+
+        RivetSquareKey(
+            holder: if left { "" } else { SERVER },
+            taken: self.taken,
+            turn: self.turn,
+            things: things,
+            fields: fields,
+            done: done,
+        )
+    }
+
+    -- Another server has the square: nothing here counts any more.
+    fn lose_all(self, why: string) {
+        self.lost = true
+        self.world.squares.remove(self.name)
+
+        if self.kept < self.asked {
+            warn("this server lost the square {self.name} of the world {self.world.name}, and what changed in the last {math.round(Moment.now() - self.since)} s: {why}")
+        }
+
+        self.let_go()
+    }
+
+    fn let_go(self) {
+        for piece in self.pieces.copy() {
+            for deal in piece.deals {
+                deal.answer = .Unknown
+            }
+
+            piece.deals.clear()
+            piece.kind.lose(piece)
+            piece.gone = true
+            piece.life.end()
+        }
+
+        self.life.end()
+    }
+
+    -- Takes away what has reached its end.
+    fn sweep(self, now: Moment) {
+        let first = self.first_end ?? return
+
+        if now < first {
+            return
+        }
+
+        self.first_end = nil
+
+        for piece in self.pieces.copy() {
+            let till = piece.till ?? continue
+
+            if now >= till {
+                piece.remove()
+            }
+
+            if not piece.gone {
+                self.ends_at(till)
+            }
+        }
+    }
+
+    fn ends_at(self, till: Moment) {
+        let first = self.first_end ?? till
+        self.first_end = if till < first { till } else { first }
+    }
+
+    -- Reads what the key holds, some of it each frame.
+    fn load(self, key: RivetSquareKey) {
+        let now = self.world.today()
+        var began = os.clock()
+
+        for (id, at) in key.done {
+            if at + A_YEAR > now {
+                self.done[id] = at
+            }
+        }
+
+        let known: [string: Set[string]] = [:]
+
+        for (name, fields) in key.fields {
+            if self.world.kinds[name] == nil {
+                self.fields[name] = fields
+            }
+
+            known[name] = Set(string.split(fields, ","))
+        }
+
+        for text in key.things {
+            if os.clock() - began > (if Players.GetPlayers().len() == 0 { ALONE } else { SLICE }) {
+                await task.wait()
+                began = os.clock()
+            }
+
+            if text != "" {
+                self.read(text, known, now)
+            }
+        }
+
+        self.loaded = true
+    }
+
+    fn read(self, text: string, known: [string: Set[string]], now: Moment) {
+        let parts = string.split(text, "|")
+        let name = parts[1]
+        let kind = self.world.kinds[name]
+
+        if kind == nil {
+            self.strange.push(text)
+            self.bytes += string.len(text)
+            return
+        }
+
+        let till = if parts.len() < 2 { nil } else { number.parse(parts[2]) }
+
+        if till != nil {
+            let ends: any = till
+            let at: Moment = ends
+
+            if at <= now {
+                self.touch()
+                return
+            }
+        }
+
+        let ends: any = till
+
+        match catch HttpService.JSONDecode(turned(string.sub(text, string.len(name) + string.len(parts[2]) + 3))) {
+            Ok(value) => {
+                let items: [string: any] = value
+                var fresh = false
+
+                for (field, start) in kind!.first {
+                    if items[field] == nil and not (known[name]?.has(field) ?? false) {
+                        items[field] = start
+                        fresh = true
+                    }
+                }
+
+                let thing = unpacked(items, frozen: true)
+                let kept = self.stand(kind!, thing, text, ends, true)
+
+                -- From now on the key says that this kind has the field, so each has to have it.
+                if fresh {
+                    self.set_text(kept.slot, kind!.text_of(thing, ends))
+                    self.touch()
+                }
+            }
+            Err(message) => {
+                self.strange.push(text)
+                self.bytes += string.len(text)
+                warn("a {name} in the square {self.name} can't be read, and stays as it is: {message}")
+            }
+        }
+    }
+}
+
+-- A square that a game asked for.
+struct RivetWanted {
+    count: int = 0
+    asking: bool = false
+    at: Moment = Moment.now()
+
+    -- The server that has it, and how long to wait before asking again.
+    by: string = ""
+    since: Moment = Moment.now()
+    wait: number = ASK
+}
+
+-- A world: its name, which its evenings share, and how wide a square is, in studs.
+pub struct World {
+    name: string
+    square: int = 128
+
+    kinds: [string: RivetKind] = [:]
+    squares: [string: RivetSquare] = [:]
+    wanted: [string: RivetWanted] = [:]
+    kept: RivetStore? = nil
+
+    started: bool = false
+    closing: bool = false
+    alive: bool = false
+    renewing: bool = false
+    renew_at: Moment = Moment.now()
+
+    -- The servers that were there when this one last looked, each with how long it counts, and when that was.
+    seen: [string: Moment] = [:]
+    seen_at: Moment = Moment.now() - LEASE
+
+    running: int = 0
+    reading: bool = false
+    left: number = AT_ONCE
+    filled: Moment = Moment.now()
+
+    -- How far a test is ahead of the clock.
+    ahead: number = 0
+
+    look_at: Moment = Moment.now()
+    ask_at: Moment = Moment.now()
+
+    -- How a player's bag is found, and written.
+    bag_of: (fn(Player) -> Goods?)? = nil
+    save: (block(RivetSaving))? = nil
+
+    -- Things with a trade under way, trades this server works on by number, and those that are over.
+    busy: [Placed[any]] = []
+    mine: [string: Goods] = [:]
+    settling: Set[string] = Set([])
+    over: [RivetOver] = []
+
+    -- Says where a player's bag is, and how their save is written:
+    -- `valley.bags(|player| Soldier.of(player)?.bag) |saving| { saving.kept = await Soldier.save(saving.player) }`.
+    fn bags(self, of: fn(Player) -> Goods?, save: block(RivetSaving)) {
+        self.bag_of = of
+        self.save = save
+    }
+
+    -- Has the ground between two corners from now on, and everything that stands on it. A square that
+    -- another server has comes when that one lets go of it.
+    fn hold(self, from: Vector3, to: Vector3) until life {
+        let names: [string] = []
+
+        let (west, east) = (math.min(from.X, to.X), math.max(from.X, to.X))
+        let (north, south) = (math.min(from.Z, to.Z), math.max(from.Z, to.Z))
+
+        for x in math.floor(west / self.square)..math.floor(east / self.square) {
+            for z in math.floor(north / self.square)..math.floor(south / self.square) {
+                names.push("{x},{z}")
+            }
+        }
+
+        for name in names {
+            let wanted = self.wanted[name] ?? RivetWanted()
+            wanted.count += 1
+            self.wanted[name] = wanted
+        }
+
+        on life.ended {
+            for name in names {
+                if let wanted = self.wanted[name] {
+                    wanted.count -= 1
+
+                    if wanted.count == 0 {
+                        self.wanted.remove(name)
+
+                        if let square = self.squares[name] {
+                            square.leaving = true
+                        }
+                    }
+                }
+            }
+        }
+
+        self.start()
+    }
+
+    -- Waits until this server has every square it asked for, with what stands on it.
+    fn loaded(self) {
+        loop {
+            var all = true
+
+            for (name, _) in self.wanted {
+                all = all and self.squares[name]?.loaded == true
+            }
+
+            if all {
+                return
+            }
+
+            await task.wait()
+        }
+    }
+
+    -- Whether something can stand here: this server has the square.
+    fn has(self, at: Vector3) -> bool {
+        self.squares[self.square_at(at)]?.loaded == true
+    }
+
+    -- Whether the store has everything as it is now. It waits as long as that takes.
+    fn saved(self) -> bool {
+        var all = true
+
+        for (_, square) in self.squares {
+            square.must = square.asked
+        }
+
+        for (_, square) in self.squares {
+            all = (await square.saved()) and all
+        }
+
+        all
+    }
+
+    -- Writes everything, lets go of it, and reads it again, as the server of another evening does: for a test.
+    -- `later` is how many seconds have gone by for what ends.
+    fn reopen(self, later: number = 0) {
+        await self.loaded()
+
+        let before = self.squares.copy()
+
+        for (_, square) in before {
+            square.leaving = true
+        }
+
+        for (_, square) in before {
+            while not square.lost {
+                await task.wait()
+            }
+        }
+
+        self.ahead += later
+
+        await self.loaded()
+    }
+
+    -- For how many seconds something has been waiting for the store. It grows when Roblox's stores are down.
+    fn behind(self) -> number {
+        var most = 0.0
+
+        for (_, square) in self.squares {
+            if square.kept < square.asked {
+                most = math.max(most, Moment.now() - square.since)
+            }
+        }
+
+        most
+    }
+
+    fn today(self) -> Moment {
+        Moment.now() + self.ahead
+    }
+
+    fn square_at(self, at: Vector3) -> string {
+        "{math.floor(at.X / self.square)},{math.floor(at.Z / self.square)}"
+    }
+
+    fn store(self) -> RivetStore {
+        if let store = self.kept {
+            return store
+        }
+
+        let store = RivetStore(name: "World {self.name}", called: "the world {self.name}")
+        self.kept = store
+        store
+    }
+
+    fn start(self) {
+        if self.started {
+            return
+        }
+
+        self.started = true
+
+        spawn {
+            loop {
+                self.tick()
+                await task.wait(0.1)
+            }
+        }
+
+        -- With the last save of a player, the squares can forget their trades.
+        on Players.PlayerRemoving until ever |player| {
+            let last = self.over.find(|one| one.player == player) ?? return
+            let _ = await self.write_bag(player, last.bag)
+            self.over.retain(|one| one.bag != last.bag)
+        }
+
+        at_close() {
+            await self.close()
+        }
+    }
+
+    -- What the clock brings.
+    fn tick(self) {
+        let now = Moment.now()
+        let players = Players.GetPlayers()
+        self.left = math.min(self.left + (now - self.filled) * (WRITES + FOR_EACH * players.len()) / 60, AT_ONCE)
+        self.filled = now
+
+        if now >= self.renew_at and not self.renewing and not self.closing {
+            self.renewing = true
+
+            spawn {
+                await self.renew()
+            }
+        }
+
+        self.claim_all(now)
+        self.write_all(now)
+
+        if now >= self.look_at {
+            self.look_at = now + 1
+            self.look(now, players)
+        }
+
+        if now >= self.ask_at and not self.closing {
+            self.ask_at = now + 5
+
+            for (name, wanted) in self.wanted {
+                if self.squares[name] == nil and wanted.by != "" {
+                    spawn {
+                        await self.ask_after()
+                    }
+
+                    break
+                }
+            }
+        }
+    }
+
+    -- Says that this server is there, so that nobody takes its squares.
+    fn renew(self) {
+        let message = await self.servers(Moment.now() + LEASE)
+        self.renewing = false
+
+        if message == "" {
+            self.alive = true
+            self.renew_at = Moment.now() + RENEW
+        } else {
+            self.renew_at = Moment.now() + 1 + 2 * math.random()
+        }
+    }
+
+    -- Until when each server is there, in one key. Those that ended without a word are taken out.
+    fn servers(self, till: Moment?) -> string {
+        await self.store().update("servers", |old| {
+            let servers: [string: Moment] = old ?? [:]
+            let now = Moment.now()
+
+            for (server, last) in servers {
+                if last + MARGIN < now {
+                    servers.remove(server)
+                }
+            }
+
+            if let till = till {
+                servers[SERVER] = till
+            } else {
+                servers.remove(SERVER)
+            }
+
+            self.look_at_servers(servers)
+            servers
+        })
+    }
+
+    fn claim_all(self, now: Moment) {
+        if not self.alive or self.closing {
+            return
+        }
+
+        var room: number? = nil
+
+        for (name, wanted) in self.wanted {
+            if self.running >= AT_ONCE or (room ?? math.huge) <= FREE {
+                return
+            }
+
+            if self.squares[name] == nil and not wanted.asking and now >= wanted.at {
+                -- Asked once each time, since Roblox takes a while over it.
+                let left = room ?? self.store().room()
+
+                if left <= FREE {
+                    return
+                }
+
+                room = left - 1
+                wanted.asking = true
+                self.running += 1
+
+                spawn {
+                    await self.claim(name, wanted)
+                    wanted.asking = false
+                }
+            }
+        }
+    }
+
+    fn claim(self, name: string, wanted: RivetWanted) {
+        var got: RivetSquareKey? = nil
+        var by = ""
+        var since = Moment.now()
+        var newer = false
+
+        let message = await self.store().update(name, |old| {
+            got = nil
+            by = ""
+            let key: RivetSquareKey = old ?? RivetSquareKey()
+            newer = key.form > FORM
+
+            if newer {
+                return nil
+            }
+
+            if key.holder != "" and key.holder != SERVER and not self.over_with(key.holder, key.taken) {
+                by = key.holder
+                since = key.taken
+                return nil
+            }
+
+            key.holder = SERVER
+            key.taken = Moment.now()
+            key.turn += 1
+            key.no = [:]
+            got = key
+            key
+        })
+
+        self.running -= 1
+        wanted.by = by
+        wanted.since = since
+
+        if message != "" {
+            wanted.at = Moment.now() + 2 + 3 * math.random()
+            return
+        }
+
+        if let key = got {
+            wanted.wait = ASK
+            let square = RivetSquare(world: self, name: name, turn: key.turn, taken: key.taken)
+            self.squares[name] = square
+
+            -- One at a time, since they share the frame.
+            while self.reading {
+                await task.wait()
+            }
+
+            self.reading = true
+
+            defer {
+                self.reading = false
+            }
+
+            await square.load(key)
+
+            if self.wanted[name] == nil {
+                square.leaving = true
+            }
+
+            return
+        }
+
+        if newer {
+            wanted.at = Moment.now() + LEASE
+            warn("the square {name} of the world {self.name} was written by a newer version of the game: this server can't have it")
+            return
+        }
+
+        wanted.at = Moment.now() + wanted.wait * (0.75 + math.random() / 2)
+        wanted.wait = math.min(wanted.wait * 2, ASK_AT_MOST)
+    }
+
+    fn look_at_servers(self, servers: [string: Moment]) {
+        self.seen = servers.copy()
+        self.seen_at = Moment.now()
+    }
+
+    -- Whether a server that took a square then is there no more. Each says that it is there before it takes
+    -- anything, so one that took something and wasn't seen after that has ended.
+    fn over_with(self, server: string, since: Moment) -> bool {
+        let last = self.seen[server]
+        since + MARGIN < self.seen_at and (last == nil or last! + MARGIN < self.seen_at)
+    }
+
+    -- Looks whether the servers that have squares this one wants are still there. When one has ended, its
+    -- squares are asked for at once.
+    fn ask_after(self) {
+        match await self.store().get("servers") {
+            Ok(value) => {
+                self.look_at_servers(value ?? [:])
+
+                for (_, wanted) in self.wanted {
+                    if wanted.by != "" and self.over_with(wanted.by, wanted.since) {
+                        wanted.at = Moment.now()
+                    }
+                }
+            }
+            Err(_) => {}
+        }
+    }
+
+    fn write_all(self, now: Moment) {
+        let due: [RivetSquare] = []
+
+        for (_, square) in self.squares {
+            if square.due(now) {
+                due.push(square)
+            }
+        }
+
+        if due.len() == 0 {
+            return
+        }
+
+        var room = if self.closing { math.huge } else { self.store().room() }
+
+        -- Those that somebody waits for first, then the longest without a write.
+        due.sort(|a, b| {
+            let waits = a.kept < a.must
+            if waits != (b.kept < b.must) { waits } else { a.since < b.since }
+        })
+
+        for square in due {
+            if self.running >= AT_ONCE {
+                return
+            }
+
+            if not self.closing and (self.left < 1 or room <= FREE) {
+                return
+            }
+
+            room -= 1
+
+            self.left -= 1
+            self.running += 1
+
+            spawn {
+                await square.write()
+                self.running -= 1
+            }
+        }
+    }
+
+    -- Once a second: what has reached its end, and trades that a crash cut in half.
+    fn look(self, now: Moment, players: [Player]) {
+        for (_, square) in self.squares {
+            if square.loaded {
+                square.sweep(self.today())
+            }
+        }
+
+        let of = self.bag_of ?? return
+
+        for one in self.over.copy() {
+            let square = self.squares[one.square]
+
+            if square == nil {
+                self.over.retain(|other| other != one)
+            } else if square!.kept >= (one.forgotten ?? math.huge) {
+                one.bag.over.remove(one.id)
+                self.over.retain(|other| other != one)
+            }
+        }
+
+        for player in players {
+            let bag = of(player) ?? continue
+
+            -- What an earlier visit left to be forgotten.
+            for (id, past) in bag.over {
+                if past.world != self.name or self.squares[past.square]?.loaded != true {
+                    continue
+                }
+
+                if self.over.find(|one| one.id == id) == nil {
+                    self.over.push(RivetOver(square: past.square, id: id, player: player, bag: bag, at: now))
+                }
+            }
+
+            if bag.open.len() != 0 {
+                spawn {
+                    await self.settle_all(bag)
+                }
+            }
+        }
+
+        let late = self.over.find(|one| one.forgotten == nil and now >= one.at + AFTER_TRADE) ?? return
+        late.at = now
+
+        if of(late.player) == late.bag {
+            spawn {
+                await self.write_bag(late.player, late.bag)
+            }
+        } else {
+            -- The save went to another server, or is closed: the next one that has both goes on.
+            self.over.retain(|one| one.bag != late.bag)
+        }
+    }
+
+    -- Writes a player's save, and gives whether the store has the bag as it is now.
+    fn write_bag(self, player: Player, bag: Goods) -> bool {
+        let of = self.bag_of ?? return false
+        let save = self.save ?? return false
+
+        if of(player) != bag {
+            return false
+        }
+
+        let over = self.over.filter(|one| one.bag == bag and one.forgotten == nil)
+        let saving = RivetSaving(player: player)
+        await save(saving)
+
+        -- A player who left has no bag here any more, and it was this one that was written.
+        let now = of(player)
+
+        if not saving.kept or now != nil and now != bag {
+            return false
+        }
+
+        -- Nobody can ask about these any more.
+        for one in over {
+            if let square = self.squares[one.square] {
+                -- The square hasn't heard yet that this one was written.
+                if self.busy.find(|piece| piece.deals.find(|deal| deal.id == one.id) != nil) != nil {
+                    one.at = Moment.now()
+                    continue
+                }
+
+                if square.done[one.id] != nil {
+                    square.done.remove(one.id)
+                    square.touch()
+                }
+
+                one.forgotten = square.asked
+            } else {
+                self.over.retain(|other| other != one)
+            }
+        }
+
+        true
+    }
+
+    fn deal(self, player: Player, piece: Placed[any], lines: fn(any, [string: int]), comes: bool, goes: bool) -> Result[bool, RivetRefusal] {
+        let square = piece.square
+
+        -- A thing that comes with the trade goes when it can't be done.
+        fn refuse(why: RivetRefusal) -> Result[bool, RivetRefusal] {
+            if comes and not piece.gone {
+                piece.drop()
+            }
+
+            Err(why)
+        }
+
+        let of = self.bag_of ?? error("the world {self.name} doesn't know where a player's bag is: `{self.name}.bags(...)` says so")
+        let bag = of(player) ?? return refuse(.NoBag)
+
+        if square.failed >= 3 {
+            return refuse(.Down)
+        }
+
+        await self.settle_all(bag)
+
+        if of(player) != bag or self.closing {
+            return refuse(.NoBag)
+        }
+
+        -- What somebody is building now can be traded with once it stands.
+        while not comes and not piece.gone and piece.sure == nil {
+            await task.wait()
+        }
+
+        if of(player) != bag {
+            return refuse(.NoBag)
+        }
+
+        if piece.gone or piece.leaves or piece.deals.find(|deal| deal.goes) != nil {
+            return refuse(.Gone)
+        }
+
+        let deal = RivetDeal(
+            id: HttpService.GenerateGUID(false),
+            piece: piece,
+            comes: comes,
+            goes: goes,
+            edit: lines,
+            bag: bag.things.copy(),
+        )
+
+        deal.after = bag.things.copy()
+        let next = copied_for(piece.now)
+        lines(next, deal.after)
+        let mark = RivetMark(world: self.name, square: square.name, turn: square.turn)
+
+        for (what, _) in with_all(deal.bag, deal.after) {
+            let more = (deal.after[what] ?? 0) - (deal.bag[what] ?? 0)
+
+            if more > 0 {
+                mark.gets[what] = more
+            } else if more < 0 {
+                if (deal.after[what] ?? 0) < 0 {
+                    return refuse(.Lacks(what))
+                }
+
+                mark.costs[what] = -more
+            }
+        }
+
+        -- What can't be stored stops here.
+        let text = piece.kind.text_of(next, piece.till)
+
+        if mark.gets.len() == 0 and mark.costs.len() == 0 {
+            if not comes and not goes and text == piece.kind.text_of(piece.now, piece.till) {
+                return refuse(.Refused)
+            }
+        }
+
+        -- What it takes is gone at once, on both sides.
+        piece.deals.push(deal)
+
+        if not self.busy.contains(piece) {
+            self.busy.push(piece)
+        }
+
+        piece.again()
+        self.mine[deal.id] = bag
+        bag.open[deal.id] = mark
+        add_to(bag, mark.costs, -1)
+        let written = await self.write_bag(player, bag)
+        var done = false
+
+        if written and not deal.broken and not piece.gone {
+            deal.ready = true
+            square.touch()
+            square.must = square.asked
+
+            while deal.answer == .Waits {
+                await task.wait()
+            }
+
+            done = if deal.answer == .Unknown { await self.settled(deal.id, mark) } else { deal.answer == .Done }
+        } else {
+            piece.end_deal(deal, false)
+        }
+
+        if piece.deals.len() == 0 {
+            self.busy.retain(|one| one != piece)
+        }
+
+        self.close_mark(bag, deal.id, mark, done)
+
+        if done {
+            self.over.push(RivetOver(square: square.name, id: deal.id, player: player, bag: bag, at: Moment.now()))
+            return Ok(true)
+        }
+
+        Err(if written { .Refused } else { .NoBag })
+    }
+
+    fn close_mark(self, bag: Goods, id: string, mark: RivetMark, done: bool) {
+        self.mine.remove(id)
+
+        if bag.open[id] != nil {
+            bag.open.remove(id)
+            add_to(bag, if done { mark.gets } else { mark.costs }, 1)
+
+            if done {
+                bag.over[id] = RivetPast(world: mark.world, square: mark.square)
+            }
+        }
+    }
+
+    -- Ends each trade of a bag that another server began, or this one in an earlier visit.
+    fn settle_all(self, bag: Goods) {
+        for (id, mark) in bag.open {
+            if self.mine[id] == bag {
+                continue
+            }
+
+            while self.settling.has(id) {
+                await task.wait()
+            }
+
+            if bag.open[id] == nil {
+                continue
+            }
+
+            self.settling.add(id)
+
+            defer {
+                self.settling.remove(id)
+            }
+
+            let done = await self.settled(id, mark)
+            self.close_mark(bag, id, mark, done)
+        }
+    }
+
+    -- Whether a trade was done, by the square's key. One that wasn't can't be done after this.
+    fn settled(self, id: string, mark: RivetMark) -> bool {
+        let store = if mark.world == self.name { self.store() } else { RivetStore(name: "World {mark.world}", called: "the world {mark.world}") }
+        var done = false
+        var known = false
+
+        while not known {
+            let message = await store.update(mark.square, |old| {
+                done = false
+                let key: RivetSquareKey = old ?? return nil
+                done = key.done[id] != nil
+
+                if done or key.holder == "" or key.turn != mark.turn {
+                    return nil
+                }
+
+                key.no[id] = true
+                key
+            })
+
+            known = message == ""
+
+            if not known {
+                await task.wait(2 + 3 * math.random())
+            }
+        }
+
+        done
+    }
+
+    -- The server closes: everything is written, and then others may have the squares.
+    fn close(self) {
+        self.closing = true
+        let ends = Moment.now() + CLOSING
+
+        for (_, square) in self.squares {
+            square.write_at = Moment.now()
+        }
+
+        loop {
+            var all = self.running == 0 and not self.renewing
+
+            for (_, square) in self.squares {
+                all = all and square.kept == square.asked
+            }
+
+            if all or Moment.now() >= ends {
+                break
+            }
+
+            await task.wait(0.1)
+        }
+
+        let _ = await self.servers(nil)
+    }
+}
+
+-- A kind of thing that this world keeps: its name in the store, one as an example, whose fields fill those that
+-- an older one doesn't have, where one stands, and how it ends.
+pub fn things[T](world: World, name: string, like: T, at: fn(T) -> Vector3, ends: RivetEnd) -> RivetThings[T] {
+    if world.started {
+        error("the world {world.name} is held already: say what it keeps before `hold`")
+    }
+
+    if string.find(name, "|", 1, true) != nil or world.kinds[name] != nil {
+        error("a world can't have a kind `{name}`: each has a name of its own, without `|`")
+    }
+
+    let first: [string: any] = packed(like, name)
+    let fields: [string] = []
+
+    for (field, _) in first {
+        fields.push(field)
+    }
+
+    fields.sort(|a, b| a < b)
+    let place: any = at
+    let kind = RivetKind(name: name, world: world, first: first, fields: fields.join(","), at: place, ends: ends)
+    world.kinds[name] = kind
+    RivetThings(kind: kind)
+}
+
+-- A moment as whole seconds, as a square's key has it.
+fn seconds_of(at: Moment) -> int {
+    let seconds: any = at
+    math.ceil(seconds as? number ?? 0)
+}
+
+fn most_of(ends: RivetEnd) -> int? {
+    match ends {
+        After(_) => nil
+        Most(count) => count
+    }
+}
+
+-- What a trade makes of a thing, or `nil` when it doesn't come to the same as when it was asked for.
+fn made_by(deal: RivetDeal, state: any) -> any {
+    if state == nil {
+        return nil
+    }
+
+    if deal.goes {
+        return state
+    }
+
+    let edit = deal.edit ?? return nil
+    let next = copied_for(state)
+    let bag = deal.bag.copy()
+    edit(next, bag)
+
+    for (what, _) in with_all(bag, deal.after) {
+        if (bag[what] ?? 0) != (deal.after[what] ?? 0) {
+            return nil
+        }
+    }
+
+    next
+}
+
+-- Every name in either.
+fn with_all(one: [string: int], other: [string: int]) -> [string: int] {
+    let all = one.copy()
+
+    for (what, n) in other {
+        all[what] = n
+    }
+
+    all
+}
+
+fn add_to(bag: Goods, goods: [string: int], times: int) {
+    for (what, n) in goods {
+        let now = (bag.things[what] ?? 0) + n * times
+
+        if now == 0 {
+            bag.things.remove(what)
+        } else {
+            bag.things[what] = now
+        }
+    }
+}
+
+-- A quote costs two characters inside a text that is stored, and an apostrophe one, so they change places.
+fn turned(text: string) -> string {
+    let (out, _) = string.gsub(text, "[\"']", ["\"": "'", "'": "\""])
+    out
+}
+
+-- The same again, that may be changed.
+fn copied_for(value: any) -> any {
+    let items = value as? [string: any] ?? return value
+    let out: [string: any] = [:]
+
+    for (key, item) in items {
+        out[key] = copied_for(item)
+    }
+
+    out
+}
+
+-- The value itself, which nobody can change from now on.
+fn frozen(value: any) -> any {
+    let items = value as? [string: any] ?? return value
+
+    if table.isfrozen(items) {
+        return value
+    }
+
+    for (_, item) in items {
+        frozen(item)
+    }
+
+    table.freeze(items)
+    value
+}
