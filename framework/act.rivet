@@ -2487,7 +2487,7 @@ pub struct Screen[N, O, K, H, E] {
                 return at_moment(rules.near_walks, rules.near_blends.blend(thing.near, before, -self.left), self.at.tick, self.left)
             }
 
-            let next = if run != nil and run!.first == self.at.tick { run!.ghost.near } else { thing.near }
+            let next = if run != nil and run.first == self.at.tick { run.ghost.near } else { thing.near }
             return at_moment(rules.near_walks, rules.near_blends.blend(thing.near, next, self.left), self.at.tick, self.left)
         } else if let run = run {
             let tick = math.floor(run.moment)
@@ -2527,8 +2527,8 @@ pub struct Screen[N, O, K, H, E] {
             if self.left < 0 {
                 let before = thing.track.memories[tick - 1]?.own ?? own
                 now.own_part = at_moment(walks, blends.blend(own, before, -self.left), tick, self.left)
-            } else if run != nil and run?.first == tick {
-                now.own_part = at_moment(walks, blends.blend(own, run?.ghost?.own_part ?? own, self.left), tick, self.left)
+            } else if run != nil and run.first == tick {
+                now.own_part = at_moment(walks, blends.blend(own, run.ghost.own_part ?? own, self.left), tick, self.left)
             }
         }
 
