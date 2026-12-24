@@ -95,6 +95,7 @@ pub enum Ty {
     Distinct(u32),
 }
 
+#[derive(Clone)]
 pub struct Types {
     list: Vec<Ty>,
     ids: HashMap<Ty, TypeId>,
@@ -119,7 +120,17 @@ pub struct Types {
     pub called: Vec<HashMap<Named, String>>,
     /// The types an `any` was taken for: a function may be hidden in one
     /// (`effects::unknown_values`).
-    any_as: Mutex<BTreeSet<TypeId>>,
+    any_as: Noted,
+}
+
+/// Types noted while others only read `Types`.
+#[derive(Default)]
+struct Noted(Mutex<BTreeSet<TypeId>>);
+
+impl Clone for Noted {
+    fn clone(&self) -> Self {
+        Noted(Mutex::new(self.0.lock().unwrap().clone()))
+    }
 }
 
 /// A type by what it is, for `Types::called`.
@@ -160,7 +171,7 @@ impl Default for Types {
             distinct_names: Vec::new(),
             distinct_bases: Vec::new(),
             called: Vec::new(),
-            any_as: Mutex::default(),
+            any_as: Noted::default(),
         };
         for ty in [
             Ty::Error,
@@ -296,7 +307,7 @@ impl Types {
         match (self.get(from), self.get(to)) {
             (Ty::Error | Ty::Never, _) | (_, Ty::Error) => true,
             (Ty::Any, _) => {
-                self.any_as.lock().unwrap().insert(to);
+                self.any_as.0.lock().unwrap().insert(to);
                 true
             }
             (_, Ty::Any) => true,
@@ -393,7 +404,7 @@ impl Types {
 
     /// Each type an `any` was used as so far.
     pub fn any_as(&self) -> Vec<TypeId> {
-        self.any_as.lock().unwrap().iter().copied().collect()
+        self.any_as.0.lock().unwrap().iter().copied().collect()
     }
 
     /// The type both branches of an `if` or a `??` fit, if there is one.

@@ -79,6 +79,25 @@ test("each answer goes to the call it belongs to") {
     expect(first.len() == 1 and first[1] == 2)
 }
 
+test("who left and came again answers from their new side") {
+    let ana = await join("Ana")
+    pay(ana, 7)
+    expect((await seen(ana)).coins == 7)
+    expect((await seen(ana)).coins == 7)
+    await leave(ana)
+    let again = await join("Ana")
+    expect((await seen(again)).coins == 0)
+    pay(again, 3)
+    expect((await seen(again)).coins == 3)
+}
+
+test("a player who has left answers nothing") {
+    let ana = await join("Ana")
+    expect((await seen(ana)).coins == 0)
+    await leave(ana)
+    expect((await seen(ana)).coins == 0)
+}
+
 test("an Instance is the server's own") {
     let ana = await join("Ana")
     let part = Part(Name: "Door", Anchored: true, Parent: workspace)

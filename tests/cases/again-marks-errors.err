@@ -5,7 +5,7 @@ again-marks-errors.rivet:3:5: error[again]: `@again` goes before a field that ho
 again-marks-errors.rivet:6:5: error[again]: `@once` goes before a bool
   6 |     @once
     |     ^^^^^
-   help: `@once server: bool`: under `if at.server`, a function that `@again` marks never runs again
+   help: `@once server: bool`: true on the server alone, where a function that `@again` marks never runs again
 again-marks-errors.rivet:9:5: error[values]: `@again` takes no values
   9 |     @again(2)
     |     ^^^^^^^^^

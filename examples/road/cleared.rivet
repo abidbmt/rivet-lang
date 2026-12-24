@@ -1,0 +1,61 @@
+use battle.{with_crew}
+use drive.{placed}
+use front.{orders}
+use ground.{ground}
+use seats.{man_led_by, numbered, others}
+use things.{Car}
+
+-- The whole road, there and half of the way back: who holds a place comes when a player's car does, and with the last of
+-- them the next place is told, up to the farm, where the truck has to arrive.
+
+fn put(car: Car, x: number) {
+    car.motion.at = placed(ground, car.model, x, ground.on_road(x).Z, ground.heading(x)).motion.at
+    car.motion.speed = Vector3.zero
+    car.motion.spin = Vector3.zero
+}
+
+fn theirs() -> [Car] {
+    others(0).filter(|car| car.side == .East and not car.lost)
+}
+
+-- Drives up to the place that is next, and everybody there is lost. Gives how many they were.
+test fn clear(car: Car) -> int {
+    let name = orders.name
+    put(car, orders.at - math.sign(orders.at - car.motion.at.X) * 150)
+    await task.wait(1)
+    let there = theirs()
+
+    for one in there {
+        with_crew(one).lost = true
+    }
+
+    await task.wait(1)
+    print("{name}: {there.len()}")
+    expect(orders.name != name or orders.left == 0)
+    there.len()
+}
+
+test("the road is cleared place after place, the truck gets through, and it goes back against more of them") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    let (_, car) = numbered(man_led_by(ana)!.seat!.car)!
+    expect(orders.name == "the first bend" and orders.left == 1)
+    var came = 0
+
+    for _ in 1..8 {
+        came += await clear(car)
+    }
+
+    expect(came == 13 and orders.name == "the farm" and orders.left == 0)
+    let truck = others(0).find(|one| one.model == .Truck and one.side == .West)!
+    expect(truck.motion.at.X < 600)
+    put(truck, 600)
+    await task.wait(9)
+    print("the truck at {truck.motion.at.X}")
+    expect(orders.word == "The truck is through.")
+
+    await task.wait(12)
+    expect(orders.name == "the ruts" and orders.left == 2)
+    expect(await clear(car) == 2)
+    expect(orders.name == "the mud")
+}

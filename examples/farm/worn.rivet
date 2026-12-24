@@ -151,7 +151,7 @@ pub client fn show(id: int, side: Side, body: Body, pixels: number, seen: bool, 
     man.mixed = math.min(man.mixed + dt / MIX, 1)
 
     let goal = if let step = body.step {
-        if not seen or step == man.step and not mixes {
+        if not seen or (step == man.step and not mixes) {
             return
         }
 

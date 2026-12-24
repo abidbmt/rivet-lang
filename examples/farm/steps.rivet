@@ -57,7 +57,7 @@ pub fn pace_of(near: Near, raised: number) -> Pace? {
         _ => false
     }
 
-    if near.doing is not .Up or near.body.climb != nil or not plain or math.abs(near.body.lean) > 0.15 or near.body.crouch > 0.1 and near.body.crouch < 0.9 {
+    if near.doing is not .Up or near.body.climb != nil or not plain or math.abs(near.body.lean) > 0.15 or (near.body.crouch > 0.1 and near.body.crouch < 0.9) {
         return nil
     }
 
@@ -86,7 +86,7 @@ pub fn pace_of(near: Near, raised: number) -> Pace? {
     )
 }
 
-client fn gait(pace: Pace) -> Gait {
+client fn gait_for(pace: Pace) -> Gait {
     let known = gaits[pace] ?? Gait(pace: pace)
     gaits[pace] = known
     known
@@ -169,7 +169,7 @@ pub client fn make_steps(most: int) {
 -- The moment of a gait at a stride, or `nil` while it is being made. `fine` 1 takes every one
 -- of the row, 2 every second one.
 pub client fn step_of(pace: Pace, stride: number, fine: int) -> Stride? {
-    let gait = gait(pace)
+    let gait = gait_for(pace)
 
     if gait.steps.len() < POSES {
         return nil

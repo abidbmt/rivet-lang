@@ -1,19 +1,19 @@
 again-errors.rivet:47:5: error[again]: `step` can go back and run this again, and `steps` doesn't go back with it
   47 |     steps += 1
      |     ^^^^^^^^^^
-    help: keep it in `car`, which does
+    help: keep it in `car`, which does; what only the server does goes under `if run.server`
 again-errors.rivet:48:5: error[again]: `step` can go back and run this again, and `seen` doesn't go back with it
   48 |     seen[car.id] = true
      |     ^^^^^^^^^^^^^^^^^^^
-    help: keep it in `car`, which does
+    help: keep it in `car`, which does; what only the server does goes under `if run.server`
 again-errors.rivet:49:5: error[again]: `step` can go back and run this again, and `GATES` doesn't go back with it
   49 |     GATES[2].gates.push(run.tick)
      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    help: keep it in `car`, which does
+    help: keep it in `car`, which does; what only the server does goes under `if run.server`
 again-errors.rivet:52:9: error[again]: `step` can go back and run this again, and `GATES` doesn't go back with it
   52 |         lap.gates.clear()
      |         ^^^^^^^^^^^^^^^^^
-    help: keep it in `car`, which does
+    help: keep it in `car`, which does; what only the server does goes under `if run.server`
 again-errors.rivet:55:18: error[again]: `step` can go back and run this again, and `math.random()` is another number then
   55 |     car.speed += math.random()
      |                  ^^^^^^^^^^^^^
@@ -21,7 +21,7 @@ again-errors.rivet:55:18: error[again]: `step` can go back and run this again, a
 again-errors.rivet:56:18: error[again]: `step` can go back and run this again, and `dice` doesn't go back with it
   56 |     car.speed += dice.NextNumber()
      |                  ^^^^^^^^^^^^^^^^^
-    help: keep it in `car`, which does
+    help: keep it in `car`, which does; what only the server does goes under `if run.server`
 again-errors.rivet:57:26: error[again]: `step` can go back and run this again, and `os.clock()` is another time then
   57 |     car.at += Vector3(0, os.clock(), 0)
      |                          ^^^^^^^^^^
@@ -53,7 +53,7 @@ again-errors.rivet:72:13: error[again]: `step` can go back and run this again, a
 again-errors.rivet:84:5: error[again]: `step` can go back and run this again, and `GATES` doesn't go back with it
   84 |     gates.push(1)
      |     ^^^^^^^^^^^^^
-    help: keep it in `car`, which does
+    help: keep it in `car`, which does; what only the server does goes under `if run.server`
 again-errors.rivet:89:9: error[again]: `step` can go back and run this again, and `crashed` is called each time
   89 |         crashed(car.id)
      |         ^^^^^^^^^^^^^^^
@@ -81,11 +81,11 @@ again-errors.rivet:116:9: error[again]: `step` can go back and run this again, a
 again-errors.rivet:129:9: error[again]: `step` can go back and run this again, and `most` doesn't go back with it
   129 |         most = math.max(most, car.speed)
       |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-     help: keep it in `car`, which does
+     help: keep it in `car`, which does; what only the server does goes under `if run.server`
 again-errors.rivet:132:13: error[again]: `step` can go back and run this again, and `most` doesn't go back with it
   132 |             most = 5
       |             ^^^^^^^^
-     help: keep it in `car`, which does
+     help: keep it in `car`, which does; what only the server does goes under `if run.server`
 again-errors.rivet:137:9: error[again]: `step` can go back and run this again, and `most` doesn't go back with it
   137 |         most = 1
       |         ^^^^^^^^
