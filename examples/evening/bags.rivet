@@ -6,6 +6,7 @@ use numbers.{METRE, numbers}
 use people.{Evening, Squad, Trooper}
 use valley.{field, from_road, my_field, road}
 use ways.{Ways, clear, ways}
+use wheels.{stands_fast}
 
 -- Sandbags. A man fills a row where he stands and lays it before him. It stops bullets and bodies, programs take
 -- cover behind it, and it is there again the next evening.
@@ -106,6 +107,7 @@ rows.added() until evening_long |row| {
     )
 
     part.AddTag("Sandbags")
+    stands_fast(part)
 }
 
 ground.hold(Vector3(-LONG, 0, -WIDE), Vector3(LONG, 0, WIDE)) until evening_long

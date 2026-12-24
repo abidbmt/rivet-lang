@@ -178,7 +178,7 @@ fn ford(field: Field) {
     field.wall(8, 14, 8, 34, 0, 1.15, 0.45, .Stone, [Hole(along: 6, wide: 1.6, to: 1.15)])
     field.wall(-9, 16, -9, 30, 0, 1.15, 0.45, .Stone)
     field.wall(14, -20, 32, -20, 0, 1.15, 0.45, .Stone, [Hole(along: 8, wide: 1.6, to: 1.15)])
-    field.wall(26, 6, 26, 18, 0, 1.15, 0.45, .Stone)
+    field.wall(26, 12, 26, 18, 0, 1.15, 0.45, .Stone)
     field.wall(12, 32, 34, 32, 0, 1.7, 1.1, .Leaves)
     scatter(field, 31, 34, 10)
 }
@@ -227,7 +227,7 @@ fn hamlet(field: Field) {
     }
 
     field.wall(-9, 26, 14, 26, 0, 1.15, 0.45, .Stone, [Hole(along: 11, wide: 1.8, to: 1.15)])
-    field.wall(-34, -4, -34, 4, 0, 1.15, 0.45, .Stone)
+    field.wall(-34, -9, -34, 9, 0, 1.15, 0.45, .Stone, [Hole(along: 9, wide: 6, to: 1.15)])
     field.wall(-16, -5, -2, -5, 0, 1.15, 0.45, .Stone, [Hole(along: 7, wide: 1.6, to: 1.15)])
     field.wall(4, -5, 18, -5, 0, 1.15, 0.45, .Stone, [Hole(along: 7, wide: 1.6, to: 1.15)])
     field.wall(-30, -22, 20, -22, 0, 1.7, 1.1, .Leaves, [Hole(along: 24, wide: 2, to: 1.7)])
