@@ -1,5 +1,6 @@
 //! How things move and what a hit shows: `tests/moment/`. `spring/` holds
-//! `rivet.spring` against its law, at 30 and at 240 frames a second.
+//! `rivet.spring` against its law, at 30 and at 240 frames a second, and `effect/`
+//! what `rivet.effect` shows, in which frame, and what goes first.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -42,4 +43,9 @@ fn passes(folder: &str) {
 #[test]
 fn motion_is_the_same_at_any_frame_rate() {
     passes("tests/moment/spring");
+}
+
+#[test]
+fn a_hit_is_one_moment() {
+    passes("tests/moment/effect");
 }

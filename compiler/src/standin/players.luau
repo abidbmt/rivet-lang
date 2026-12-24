@@ -953,6 +953,7 @@ return function(S, options)
 			input.TouchEnabled, input.GamepadEnabled, input.VREnabled = false, false, false
 			rec[methods.GetService(game, "VRService")].props.VREnabled = false
 			rec[methods.GetService(game, "GuiService")].props.ViewportDisplaySize = S.Enum.DisplaySize.Medium
+			rec[methods.GetService(game, "GuiService")].props.ReducedMotionEnabled = false
 		end)
 		return side
 	end
