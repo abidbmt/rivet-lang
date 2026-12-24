@@ -1,0 +1,183 @@
+use ways.{Ways, Route}
+use units.{Unit, Kind, March, Field}
+use crowd.{kept_out}
+
+-- An order to walk: one way for everybody it is for, and a place for each at its end.
+
+let APART = 1.25        -- places, in men's widths
+let RINGS = 24          -- round the goal: as far out as places are looked for
+let BLOCK = 10          -- studs: no two places farther apart than this can touch
+
+-- The places that are somebody's already, by blocks of ground.
+struct Taken {
+    blocks: [int: [Spot]] = [:]
+
+    fn block_of(self, at: Vector3) -> int {
+        math.floor(at.Z / BLOCK) * 4096 + math.floor(at.X / BLOCK)
+    }
+
+    fn take(self, at: Vector3, round: number) {
+        let block = self.block_of(at)
+
+        if let spots = self.blocks[block] {
+            spots.push(Spot(at: at, round: round))
+        } else {
+            self.blocks[block] = [Spot(at: at, round: round)]
+        }
+    }
+
+    fn fits(self, at: Vector3, round: number) -> bool {
+        let block = self.block_of(at)
+
+        for row in -1..1 {
+            for near in block + row * 4096 - 1..block + row * 4096 + 1 {
+                for spot in self.blocks[near] ?? continue {
+                    if (spot.at - at).Magnitude < spot.round + round {
+                        return false
+                    }
+                }
+            }
+        }
+
+        true
+    }
+}
+
+struct Spot {
+    at: Vector3
+    round: number
+}
+
+-- Places for units of one kind round `heart`: a block twice as wide as deep that faces `facing`. Those
+-- that see the goal first, and only when these run out, others that one can walk to.
+fn places(ways: Ways, taken: Taken, goal: Vector3, heart: Vector3, facing: Vector3, kind: Kind, count: int) -> [Vector3] {
+    let right = Vector3(-facing.Z, 0, facing.X)
+    let area = ways.area_at(goal)
+    let round = kind.round()
+    let apart = round * 2 * APART
+    let found: [Vector3] = []
+
+    for in_sight in [true, false] {
+        for ring in 0..RINGS {
+            for row in -ring..ring {
+                for column in -ring * 2..ring * 2 {
+                    if math.max(math.abs(row), math.ceil(math.abs(column) / 2)) != ring {
+                        continue
+                    }
+
+                    let place = heart + right * (column * apart) - facing * (row * apart)
+
+                    if ways.area_at(place) != area or kept_out(ways, place) != place or not taken.fits(place, round) {
+                        continue
+                    }
+
+                    if in_sight and not ways.clear(goal, place) {
+                        continue
+                    }
+
+                    taken.take(place, round)
+                    found.push(place)
+
+                    if found.len() == count {
+                        return found
+                    }
+                }
+            }
+        }
+    }
+
+    found
+}
+
+-- Where all but these stand, or will stand.
+fn taken_by_others(units: [Unit]) -> Taken {
+    let taken = Taken()
+    let sent = Set(units)
+    let counted: Set[March] = Set([])
+
+    for unit in Unit {
+        if sent.has(unit) {
+            continue
+        }
+
+        if unit.placed or not unit.going {
+            taken.take(unit.place, unit.round)
+            continue
+        }
+
+        let march = unit.march ?? continue
+
+        if not counted.has(march) {
+            counted.add(march)
+
+            for place in march.free {
+                taken.take(place, unit.round)
+            }
+        }
+    }
+
+    taken
+}
+
+-- Sends units to a place, riflemen in front, then the guns, and the cars behind them. Those who can't
+-- get there stay where they are.
+pub fn send(field: Field, units: [Unit], goal: Vector3) {
+    let taken = taken_by_others(units)
+    var middle = Vector3(0, 0, 0)
+
+    for unit in units {
+        middle += unit.at / units.len()
+    }
+
+    var facing: Vector3? = nil
+    var behind = 0.0
+
+    for kind in Kind.cases {
+        let ways = field.ways_for(kind)
+        let end = ways.nearest_open(goal)
+        let group = units.filter(|unit| unit.kind == kind and ways.area_at(unit.at) == ways.area_at(end))
+
+        if group.len() == 0 {
+            continue
+        }
+
+        let route = Route.to(ways, end)
+        let bend = route.last_bend(middle)
+        let coming = end - bend
+        let front = facing ?? if coming.Magnitude > 1 { coming.Unit } else { Vector3(0, 0, 1) }
+        facing = front
+
+        -- As many rows as half a block of so many, in front of the middle one and behind it.
+        let deep = math.sqrt(group.len() / 8) * kind.round() * 2 * APART
+        let heart = if behind == 0 { end } else { end - front * (behind + deep) }
+        let free = places(ways, taken, end, heart, front, kind, group.len())
+        behind += if behind == 0 { deep } else { deep * 2 }
+
+        march(group, March(route: route, facing: front, free: free), Route.to(ways, bend))
+    }
+}
+
+fn march(group: [Unit], march: March, back: Route) {
+    let free = march.free
+
+    -- The farthest first, as somebody walks who comes round the last bend.
+    let walks: [Vector3: number] = [:]
+
+    for place in free {
+        walks[place] = back.far_at(place)
+    }
+
+    free.sort(|a, b| walks[a]! > walks[b]!)
+
+    for unit in group {
+        unit.march = march
+        unit.place = march.route.goal
+        unit.placed = false
+        unit.sees_place = false
+        unit.way = nil
+        unit.stuck = 0
+        unit.close = 0
+        unit.handed = 0
+        unit.going = true
+    }
+}

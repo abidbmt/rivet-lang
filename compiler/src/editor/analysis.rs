@@ -13,12 +13,15 @@ use crate::names::{Names, Recv, Sym, Want};
 use crate::roblox::{ApiType, Member, Sig, api};
 use crate::source::{SourceFile, Span};
 use crate::syntax::lexer::{self, Tok};
+use crate::syntax::tree::Tree;
 use crate::typed::Program;
 use crate::types::{Ty, TypeId};
 
 /// One check of a program: a file, or a project's files joined.
 pub struct Analysis {
     pub file: SourceFile,
+    /// The files as they were read, with `broken` left out.
+    pub tree: Tree,
     pub program: Program,
     pub diags: Vec<Diagnostic>,
     pub names: Names,
@@ -129,6 +132,7 @@ pub fn analyze(file: SourceFile, at: Option<u32>) -> Analysis {
     };
     Analysis {
         file,
+        tree,
         program,
         diags,
         names,
@@ -243,6 +247,7 @@ impl Analysis {
     pub fn unread(file: SourceFile) -> Analysis {
         Analysis {
             file,
+            tree: Tree::default(),
             program: Program::default(),
             diags: Vec::new(),
             names: Names::default(),
@@ -1035,7 +1040,14 @@ impl Analysis {
                     } else {
                         "let "
                     };
-                    format!("{word}{}: {}", local.name, ty(local.ty))
+                    let side = if p.synced.iter().any(|s| s.0 == l) {
+                        "synced "
+                    } else if local.side == crate::typed::Side::Client {
+                        "client "
+                    } else {
+                        ""
+                    };
+                    format!("{side}{word}{}: {}", local.name, ty(local.ty))
                 }
                 Sym::Fn(f) => {
                     let f = &p.fns[f as usize];

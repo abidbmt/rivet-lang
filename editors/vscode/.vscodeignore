@@ -1,6 +1,7 @@
 **
 !dist/**
 !bin/**
+!icons/**
 !syntaxes/**
 !language-configuration.json
 !package.json

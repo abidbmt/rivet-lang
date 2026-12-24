@@ -189,7 +189,9 @@ client fn fight() {
         }
 
         let to = (enemy ?? (eye + off)) - if enemy == nil { eye } else { gun * MUZZLE }
-        let look = gun.LookVector
+
+        -- A gun held up at a wall points elsewhere than its soldier looks.
+        let look = if enemy == nil { CFrame.fromOrientation(hands.pitch, hands.yaw, 0).LookVector } else { gun.LookVector }
         let left = (math.atan2(-to.X, -to.Z) - math.atan2(-look.X, -look.Z) + math.pi) % (2 * math.pi) - math.pi
         let up = if enemy == nil { -math.asin(look.Y) } else { math.asin(to.Unit.Y) - math.asin(look.Y) }
         let fast = math.rad(200) * dt
