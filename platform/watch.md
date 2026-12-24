@@ -19,7 +19,7 @@ A Luau or Roblox fact used in a decision comes from the log, these notes or the 
 | Roblox's Luau posts | `https://devforum.roblox.com/c/updates/luau/438.json` | Luau betas and releases on Roblox, posted here and not in the announcements. Read with them, same bookmark. |
 | API changes by version | `https://setup-rbxcdn.github.io/ref/updates/index.html` | A community site: each client version with the API members it adds, removes and changes, often before a release note. |
 | Client files by version | `https://github.com/MaximumADHD/Roblox-Client-Tracker`, branch `roblox`, through git | A community mirror: `API-Dump.json`, `LuauTypes.d.luau`, `FVariables.txt` (flag names without values). A new `FFlagLuau...` name hints at Luau work before any post. Flag values come from `clientsettingscdn.roblox.com/v2/settings/application/<app>`. |
-| Open Cloud and Creator Hub | `https://create.roblox.com/docs/cloud/reference/features/<feature>.md`, and other docs pages with `.md` added | Each page starts with a `last_updated` line, which moves on every page at once when the site is rebuilt; the entry keeps a hash of each page's text without that line, so a run can tell a rebuild from a change. Read again every page Rivet relies on: `luau-execution` and `places` now, and any added later. Their source is `Roblox/creator-docs` through git, which can lag the live site by days. Bookmark `docs_through`. |
+| Open Cloud and Creator Hub | `https://create.roblox.com/docs/cloud/reference/features/<feature>.md`, and other docs pages with `.md` added | Each page starts with a `last_updated` line, which moves on every page at once when the site is rebuilt; the entry keeps a hash of each page's text without that line, so a run can tell a rebuild from a change. Since the week of 2026-12-07 Roblox also lists each week's endpoint changes, a page a week, `https://create.roblox.com/docs/cloud/updates/<that week's Monday>.md`: read every one since the bookmark, one log line per feature. Read again every page Rivet relies on: `luau-execution` and `places` now, and any added later. Their source is `Roblox/creator-docs` through git, which can lag the live site by days. Bookmark `docs_through`. |
 
 **Luau**
 
@@ -33,7 +33,7 @@ A Luau or Roblox fact used in a decision comes from the log, these notes or the 
 
 | Tool | Why | Where |
 |---|---|---|
-| Rojo | Rivet's stand-in for building places (`compiler/src/standin/rojo.rs`) | `rojo-rbx/rojo`, or the crates.io index `index.crates.io/ro/jo/rojo` |
+| Rojo | Builds places and syncs them to Studio, which Rivet has done itself since step 8 (pain 33) | `rojo-rbx/rojo`, or the crates.io index `index.crates.io/ro/jo/rojo` |
 | Wally, pesde | Package managers Rivet competes with (pain 34) | `UpliftGames/wally`, `pesde-pkg/pesde` |
 | luau-lsp | The editor support Rivet competes with (pain 32) | `JohnnyMorganz/luau-lsp` |
 | Alloy | A rival language | its repository, as `carried/research/alloy.md` names it |
@@ -63,7 +63,7 @@ GitHub's API can be closed to a session for repositories not attached to it, whi
 6. **Correct the reference.** An item that makes a line in `luau.md`, `luau-coming.md`, `roblox.md` or `roblox-coming.md` wrong gets that line corrected in the same commit, citing the entry's date. The reference describes the platform and decides nothing.
 7. **Start now.** Every Breaks, Opens or Faster item becomes work: a three-line brief under "Start now" in `/mnt/project-files/rivet/state.md` (what is wrong or missing, what done looks like, how to prove it), with its link and date; a Breaks item names its deadline. The coordinator starts a thread for each. First check that no running thread already has it (the state file's "What is running", and the project's threads); if one does, the log line names that thread instead. Read the state file again just before writing it. The watch never changes a decision itself, and never messages the owner.
 8. **Run the games on today's server**, as "Today's server" below says: `api.txt` moved to the server's build when it is newer, then every game's checks on Roblox and the stand-in's probe, their lines in the entry.
-9. **When the Luau bookmark moved, move the tests; when the Rust bookmark moved, move the compiler**, as the two sections below say. **When Rojo moved, try the stand-in on it**: change `VERSION` and `INSTALL` in `compiler/src/standin/rojo.rs` and the release in `.github/workflows/tests.yml`, then `rivet place` every example, and keep it when every place builds.
+9. **When the Luau bookmark moved, move the tests; when the Rust bookmark moved, move the compiler**, as the two sections below say.
 10. **Open a pull request and merge it when the tests pass**, then update the state file.
 
 ## Today's server
@@ -71,11 +71,12 @@ GitHub's API can be closed to a session for repositories not attached to it, whi
 A new Roblox meets a game first on its live servers: on 2026-12-15 they ran 0.751 while Studio and players had 0.750 ([research/roblox-changes.md](../research/roblox-changes.md)). So each run asks a server, not Studio, and runs the games there:
 
 ```sh
+eval "$(sh tools/build-luau.sh)"     # the script's tests need Luau
 python3 tools/roblox-watch.py --api
 ```
 
 1. **The server's build**: `version()` on a server of the test place, written in the entry as "Today's server: Roblox 0.751.0.7511587".
-2. **`api.txt` follows it** (`--api`): when the server's build is newer than `compiler/roblox/api.txt`'s, it is written again from that build's dump in the Roblox-Client-Tracker and creator-docs at its newest commit ([compiler/roblox/README.md](../compiler/roblox/README.md)), and `rivet check` runs on every example. The new `api.txt` goes in this run's pull request; an example that no longer compiles is a Breaks item.
+2. **`api.txt` follows it** (`--api`): when the server's build is newer than `compiler/roblox/api.txt`'s, it is written again from that build's dump in the Roblox-Client-Tracker and creator-docs at its newest commit ([compiler/roblox/README.md](../compiler/roblox/README.md)), and `rivet check` runs on every example. [docs/reference/builtins.md](../docs/reference/builtins.md) names that build near its top, as `api.txt`'s second line does: write the new one there, and run the whole `cargo test` after, not a part. The new `api.txt` goes in this run's pull request; an example that no longer compiles is a Breaks item.
 3. **Every game's checks on Roblox**: `rivet test <game> --roblox` for each example with tests, and `tests/cases/kits`; each test that reaches Roblox runs on a fresh server of today's build. Their results and the build each last passed on are kept in [roblox-checks.tsv](roblox-checks.tsv), committed with the entry.
 4. **The stand-in's probe**: `tests/standin/check.py`, Roblox's answers against the stand-in server's; an answer that moved is a Breaks item for the stand-in.
 
