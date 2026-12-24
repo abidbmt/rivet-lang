@@ -326,6 +326,8 @@ In a game with walls, `heading` says which way leads round them: `|from, to| WAY
 
 A friend for whoever is missing is led by you: `raiders.let_go(man)` in each step, then `raiders.spar(mind, foe)` at whom you choose, or `raiders.head_for(man, place, run)`. Their `Mind` stays out of `raiders.add`.
 
+When a round is over, `raiders.call_off()` lets them all go home. `raiders.danger(at)` is how far the nearest of them who is after somebody is from a place, for whoever comes in.
+
 ## The keys
 
 ```rivet

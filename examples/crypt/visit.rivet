@@ -4,7 +4,7 @@ use fighter.{Fighter, body_of, start}
 use foes.{hunter, minds, post_all}
 use items.{ITEMS}
 use map.{marked, open_between, square}
-use numbers.{METRE, LEFT_OVER, LULL, LULL_MOST, OPEN_NEAR, OVER_FOR, RUSH_COMES_IN, RUSH_EACH, STRAIN_CALM}
+use numbers.{METRE, LEFT_OVER, LULL, LULL_MOST, OPEN_NEAR, OVER_FOR, RUSH_COMES_IN, RUSH_EACH, SAFE, STRAIN_CALM}
 use pack.{Pack, find, settle_up}
 use strain.{relax, worst}
 
@@ -60,6 +60,8 @@ let luck = Random.new()
 
 -- What became of a player's finds as the visit ended.
 pub enum Finds {
+    -- They weren't there.
+    Nothing
     Lost
 
     -- They got out, and the server that keeps the saves hasn't answered yet.
@@ -71,7 +73,7 @@ pub enum Finds {
 pub player struct Luck {
     found: string = ""
     times: int = 0
-    finds: Finds = .Lost
+    finds: Finds = .Nothing
 }
 
 -- Something for every player, each their own: from the chest, from a brute, and for the rush.
@@ -87,7 +89,7 @@ pub fn give_all() {
 }
 
 minds.fell = |foe| {
-    if body_of(foe.man.near).gives {
+    if body_of(foe.man.near).gives and not foe.rests {
         give_all()
     }
 }
@@ -118,6 +120,7 @@ pub fn end(out: bool) {
         }
     }
 
+    minds.call_off()
     this_visit = HttpService.GenerateGUID(false)
     turn(.Over(out))
 }
@@ -181,6 +184,21 @@ fn unseen() -> Vector3 {
     let hidden = marked("r").filter(|at| friends().find(|man| open_between(man.near.at + eyes, at + eyes) or (man.near.at - at).Magnitude < 12 * METRE) == nil)
     let all = if hidden.len() > 0 { hidden } else { marked("r") }
     all[luck.NextInteger(1, all.len())]
+}
+
+-- Somebody new: down the steps, or at the nearest place that is safe when the enemies are there already.
+pub fn come_in(man: Fighter) {
+    start(man)
+    let home = man.near.at
+
+    if minds.danger(home) < SAFE {
+        let safe = marked("r").filter(|at| minds.danger(at) > SAFE)
+        safe.sort(|a, b| (a - home).Magnitude < (b - home).Magnitude)
+
+        if safe.len() > 0 {
+            man.near.at = safe[1]
+        }
+    }
 }
 
 pub fn go_on() {

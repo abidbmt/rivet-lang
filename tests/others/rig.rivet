@@ -94,6 +94,25 @@ pub struct Rig {
         self.screen.frame(seconds)
     }
 
+    -- Nothing comes for so long, and both sides go on. What is never lost comes all at once after it.
+    fn hush(self, seconds: number) {
+        self.wire.silent = true
+
+        for _ in 1..math.round(seconds * self.fps) {
+            self.frames += 1
+
+            while (self.steps + 0.37) / 60 <= self.frames / self.fps {
+                self.wire.now = (self.steps + 0.37) / 60
+                self.steps += 1
+                self.server.turn()
+            }
+
+            self.screen.frame(1 / self.fps)
+        }
+
+        self.wire.silent = false
+    }
+
     -- The server stands still for so long, and leaves out the steps of that time.
     fn skip(self, seconds: number) {
         for _ in 1..math.round(seconds * self.fps) {

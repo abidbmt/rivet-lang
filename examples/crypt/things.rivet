@@ -1,6 +1,6 @@
 use arena.{screen}
 use fighter.{Near}
-use items.{ITEMS, Item}
+use items.{ITEMS}
 use keys.{Keys, Menu}
 use pack.{Owned, Pack, ask_to_wear, item_named}
 use rivet.window.{Window, finger, room, window}
@@ -24,20 +24,16 @@ client fn shown() -> Owned? {
     Pack.mine.things.find(|thing| thing.number == over)
 }
 
-client fn item_of(thing: Owned) -> Item? {
-    ITEMS[item_named(thing.name) ?? return nil]
-}
-
 client fn lines_for(thing: Owned?) -> [Line] {
     let thing = thing ?? return []
-    let item = item_of(thing) ?? return []
+    let item = item_named(thing.name) ?? return []
     let near = screen.own()?.near ?? Near()
-    let others: [Item] = []
+    let others: [int] = []
 
     for other in Pack.mine.things {
-        let worn = item_of(other) ?? continue
+        let worn = item_named(other.name) ?? continue
 
-        if other.worn and other.number != thing.number and worn.spot != item.spot {
+        if other.worn and other.number != thing.number and ITEMS[worn].spot != ITEMS[item].spot {
             others.push(worn)
         }
     }

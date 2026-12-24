@@ -1,88 +1,55 @@
 use fighter.{Near}
-use items.{Item, Measure, Sum, base_of, sum_of}
+use items.{ITEMS, Measure, WORN}
 use kinds.{KINDS, Kind}
 use numbers.{METRE}
 
--- What a tooltip says of a thing: each number it changes, what it is made of, and what it was. The parts are
--- rounded so that those shown always add up to the total shown.
+-- What a tooltip says of a thing: each number it changes, what it is made of, and what it was.
 
 pub struct Line {
     what: string
     before: string
     after: string
 
-    -- "20 yours", "+4 Whetted edge"
+    -- "20.0 yours", "+4.0 Whetted edge"
     parts: [string]
 }
 
+-- How a number is written: its base for a kind that wears nothing, what one of it is on the screen, and how many
+-- digits after the point. For blows it is the first one's.
 struct Shown {
     what: string
+    base: number
     unit: string = ""
-
-    -- What one of it is in the unit shown, and how many digits after the point.
     times: number = 1
-    digits: int = 0
+    places: int = 0
 }
 
-fn shown_as(measure: Measure) -> Shown {
+fn shown_as(measure: Measure, kind: Kind) -> Shown {
+    let kit = kind.kit
+    let move = kit.row[1]
+
     match measure {
-        Harm => Shown(what: "First blow", unit: " harm", digits: 1)
-        Time => Shown(what: "First blow, start to end", unit: " s", digits: 2)
-        Reach => Shown(what: "Reach", unit: " m", times: 1 / METRE, digits: 2)
-        Health => Shown(what: "Health")
-        Mends => Shown(what: "Health back, a second", digits: 1)
-        Shield => Shown(what: "The shield takes")
-        Gains => Shown(what: "The shield regains, a second", digits: 1)
-        Parry => Shown(what: "A parry counts for", unit: " s", digits: 2)
-        Pace => Shown(what: "Running", unit: " m a second", times: 1 / METRE, digits: 2)
-    }
-}
-
--- Each part and the total in whole steps of the last digit shown. A part is what the rounded total moves by as it
--- joins, so they add up whatever the numbers are.
-pub fn steps_of(sum: Sum, times: number, digits: int) -> ([int], int) {
-    let parts: [int] = []
-    var so_far = 0.0
-    var told = 0
-
-    for part in sum.parts {
-        so_far += part.by
-        let now = math.round(so_far * times * 10 ^ digits)
-        parts.push(now - told)
-        told = now
-    }
-
-    (parts, told)
-}
-
-fn written(steps: int, digits: int) -> string {
-    match digits {
-        0 => "{steps}"
-        1 => string.format("%.1f", steps / 10)
-        _ => string.format("%.2f", steps / 100)
+        Harm => Shown(what: "First blow", base: move.harm, unit: " harm", places: 1)
+        Time => Shown(what: "First blow, start to end", base: move.winds + move.cuts + move.recovers, unit: " s", places: 2)
+        Reach => Shown(what: "Reach", base: kit.reach(), unit: " m", times: 1 / METRE, places: 2)
+        Health => Shown(what: "Health", base: kit.health)
+        Mends => Shown(what: "Health back, a second", base: kit.mends, places: 1)
+        Shield => Shown(what: "The shield takes", base: kit.shield)
+        Gains => Shown(what: "The shield regains, a second", base: kit.gains, places: 1)
+        Parry => Shown(what: "A parry counts for", base: kit.parry, unit: " s", places: 2)
+        Pace => Shown(what: "Running", base: kind.paces.run, unit: " m a second", times: 1 / METRE, places: 2)
     }
 }
 
 -- `others` is what else is worn, without whatever this thing takes the place of.
-pub fn explain(item: Item, others: [Item], near: Near) -> [Line] {
-    let kind = KINDS[near.kind]
+pub fn explain(item: int, others: [int], near: Near) -> [Line] {
     let with = others.copy()
     with.push(item)
-    item.changes.map(|change| line(kind, change.of, others, with))
-}
 
-fn line(kind: Kind, measure: Measure, others: [Item], with: [Item]) -> Line {
-    let shown = shown_as(measure)
-    let base = base_of(kind, measure)
-    let (_, before) = steps_of(sum_of(measure, base, others), shown.times, shown.digits)
-    let sum = sum_of(measure, base, with)
-    let (steps, after) = steps_of(sum, shown.times, shown.digits)
-    let parts: [string] = []
-
-    for (i, part) in sum.parts.enumerate() {
-        let sign = if i > 1 and steps[i] >= 0 { "+" } else { "" }
-        parts.push("{sign}{written(steps[i], shown.digits)} {part.from}")
-    }
-
-    Line(what: shown.what, before: written(before, shown.digits), after: "{written(after, shown.digits)}{shown.unit}", parts: parts)
+    ITEMS[item].changes.map(|change| {
+        let shown = shown_as(change.of, KINDS[near.kind])
+        let (before, _) = WORN.sum(others, change.of, shown.base).shown(shown.places, shown.times)
+        let (after, parts) = WORN.sum(with, change.of, shown.base).shown(shown.places, shown.times)
+        Line(what: shown.what, before: before, after: "{after}{shown.unit}", parts: parts.map(|part| "{part.text} {part.from}"))
+    })
 }

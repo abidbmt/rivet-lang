@@ -98,6 +98,9 @@ pub struct Mind[N, O, K, H] {
     -- One who hunts knows where the players are, seen or not.
     hunts: bool = false
 
+    -- Called off: they look for nobody any more.
+    rests: bool = false
+
     -- Whom they are after, by id, where they last knew them, and at which step.
     of: int? = nil
     last: Vector3 = Vector3.zero
@@ -172,6 +175,29 @@ pub struct Minds[N, O, K, H, E] {
     -- A player has left.
     fn forget(self, player: Thing[N, O, K, H]) {
         self.turns.remove(player.id)
+    }
+
+    -- The fight is over: all of them let go of everybody and walk home.
+    fn call_off(self) {
+        for mind in self.all {
+            mind.rests = true
+            mind.hunts = false
+            mind.of = nil
+            self.turn_to(mind, .Return)
+        }
+    }
+
+    -- How far the nearest of them who is after somebody is from a place.
+    fn danger(self, at: Vector3) -> number {
+        var least = math.huge
+
+        for mind in self.all {
+            if mind.of != nil and self.fight.fighting(mind.man.near).up() {
+                least = math.min(least, (self.place(mind.man) - at).Magnitude)
+            }
+        }
+
+        least
     }
 
     -- How many strike at a player now.
@@ -407,7 +433,7 @@ pub struct Minds[N, O, K, H, E] {
         self.let_go(man)
 
         -- Eyes and ears a few times a second, each in its own step.
-        if (self.arena.at.tick + man.id) % 8 == 0 and self.sense(mind) {
+        if (self.arena.at.tick + man.id) % 8 == 0 and not mind.rests and self.sense(mind) {
             self.noticed(man)
             self.turn_to(mind, .Notice, how.notices_in, how.notices_in)
         }

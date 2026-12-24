@@ -8,7 +8,8 @@
     python3 tests/act-attack/hunt.py --all                        with the kinds that are left out while open
 
 It plays them with the library as this checkout has it, without a rebuild: `framework/act.rivet` and
-`motion.rivet` are copied beside the games. The first game of each kind of fault is cut down to what it takes, and the run fails.
+`motion.rivet` are copied beside the games. The first game of each kind of fault is cut down to what it takes,
+and the run fails. Seeds go in batches of 40.
 
 It needs `cargo build --release` in compiler/, or the rivet in $RIVET, and the Luau that
 `sh tools/build-luau.sh` builds, or the one in $RIVET_LUAU.
@@ -37,6 +38,10 @@ LUAU = os.environ.get("RIVET_LUAU") or str(
 )
 BATCH = 40
 
+# The games are small, and one message holds all of a step's news. In every second batch it holds 60 bytes, so it
+# takes several, as on a full server, and some of them get lost.
+CUT_WHERE = "if size + buffer.len(part) > MOST_BYTES and"
+
 
 def play(first, count, cut=False, every_kind=False):
     """What `count` games from `first` said: a line `seed n: fault` for each that went wrong, and the kinds."""
@@ -47,6 +52,9 @@ def play(first, count, cut=False, every_kind=False):
             shutil.copy(ROOT / f"framework/{name}.rivet", copy)
         for file in copy.glob("*.rivet"):
             text = re.sub(r"^use rivet\.(act|motion)\.", r"use \1.", file.read_text(), flags=re.M)
+            if file.name == "act.rivet" and first // BATCH % 2 == 1:
+                assert CUT_WHERE in text, "act.rivet cuts its messages elsewhere now"
+                text = text.replace(CUT_WHERE, CUT_WHERE.replace("MOST_BYTES", "60"))
             if file.name == "main.rivet":
                 text = re.sub(r"^let FIRST = .*", f"let FIRST = {first}", text, flags=re.M)
                 text = re.sub(r"^let COUNT = .*", f"let COUNT = {count}", text, flags=re.M)
@@ -96,6 +104,7 @@ def main():
         sys.exit("seed " in said)
 
     first = args.first if args.first is not None else random.randrange(10**9)
+    aligned = first - first % BATCH
     start = time.time()
     found = collections.defaultdict(list)
     played = 0
@@ -103,12 +112,14 @@ def main():
     def batch(n):
         if not args.games and time.time() - start > args.seconds:
             return 0
-        count = min(BATCH, args.games - n * BATCH) if args.games else BATCH
-        for seed, fault in faults_in(first + n * BATCH, count, args.all):
+        begin = max(first, aligned + n * BATCH)
+        end = aligned + (n + 1) * BATCH
+        count = (min(end, first + args.games) if args.games else end) - begin
+        for seed, fault in faults_in(begin, count, args.all):
             found[kind_of(fault)].append((seed, fault))
         return count
 
-    batches = -(-args.games // BATCH) if args.games else 10**6
+    batches = -(-(first - aligned + args.games) // BATCH) if args.games else 10**6
     with ThreadPoolExecutor(args.jobs) as pool:
         for step in range(0, batches, args.jobs):
             done = sum(pool.map(batch, range(step, min(step + args.jobs, batches))))

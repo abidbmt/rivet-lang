@@ -536,6 +536,34 @@ test("however many there are, two strike at a time, and the one with stones keep
     expect(nearest > 3 * METRE)
 }
 
+test("called off, they let go of a player beside them and walk home") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+    clear()
+    arena.before = |_| raiders.think()
+    raiders.luck = Random.new(2)
+    let man = arena.of(ana)[1]
+    stand(man, Vector3.zero)
+    guard_by_eye(ana, 0, false)
+    expect(raiders.danger(Vector3.zero) == math.huge)
+    raider(.Raider, ahead_of(0) * 9)
+
+    for _ in 1..10 * RATE {
+        await task.wait(1 / RATE)
+        man.near.fight.health = 100
+    }
+
+    let mind = raiders.all[1]
+    expect(raiders.danger(man.near.at) < 5 * METRE)
+    raiders.call_off()
+    await task.wait(1)
+    man.near.fight.health = 100
+    await task.wait(12)
+    expect(man.near.fight.health == 100)
+    expect(raiders.danger(man.near.at) == math.huge)
+    expect((mind.man.near.at - mind.home).Magnitude < 1 * METRE)
+}
+
 test("a knife thrown from the very same spot strikes, and leaves nobody without a place") {
     let ana = await join("Ana")
     let bo = await join("Bo")

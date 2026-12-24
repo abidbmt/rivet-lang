@@ -79,3 +79,4 @@ pub let LULL_MOST = 25
 pub let LEFT_OVER = 2               -- a wave is over with so many left
 pub let OPEN_NEAR = 2.2 * METRE
 pub let OVER_FOR = 10               -- before the next visit begins
+pub let SAFE = 15 * METRE           -- from the enemies, for somebody who comes in
