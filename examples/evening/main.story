@@ -1,7 +1,7 @@
 told who you are
   ScreenGui  "Told"
     UIScale
-    TextLabel  text "You are Rasmus Zeller, squad leader of Third Squad. All you know is that."  at {0.5, 0}, {0.06, 0}  size {1, -340}, {0, 0}
+    TextLabel  text "You are Rasmus Zeller, squad leader of Third Squad. All you know is that."  at {0.5, 0}, {0.13, 0}  size {1, -340}, {0, 0}
 the evening is over
   ScreenGui  "Over"
     UIScale
@@ -19,7 +19,7 @@ the evening is over
 the first words of a rifleman
   ScreenGui  "First"
     UIScale
-    Frame  at {0.5, 0}, {0.16, 0}  size {1, -340}, {0, 0}
+    Frame  at {0.5, 0}, {0.24, 0}  size {1, -340}, {0, 0}
       UIListLayout
       TextLabel  text "You are Rasmus Zeller, rifleman of Heron. The valley has to be ours before 20:30."  size {1, 0}, {0, 0}
       TextLabel  text "Go with Wolfgang Petersen, who leads you. Your squad leaves in 30 seconds."  size {1, 0}, {0, 0}
@@ -33,6 +33,13 @@ the end of somebody
       TextLabel  text "Third Squad. 21:47, at the mill by the stream. Dead of a shot in the chest."  size {1, 0}, {0, 0}
       TextLabel  text "The shot came from your left, from 140 metres."  size {1, 0}, {0, 0}
       TextLabel  text "A recruit is on the way: you."  size {1, 0}, {0, 0}
+where to and what for
+  ScreenGui  "GoalLine"
+    UIScale
+    Frame  at {0.5, 0}, {0, 6}  size {0, 460}, {0, 0}
+      UIListLayout
+      TextLabel  text "Take the farm"  size {1, 0}, {0, 0}
+      TextLabel  text "Go with Wolfgang Petersen, who leads you."  size {1, 0}, {0, 0}
 the map of an officer
   ScreenGui  "Map"
     UIScale

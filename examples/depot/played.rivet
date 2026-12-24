@@ -1,45 +1,61 @@
-use map.{base_of}
-use units.{Unit, everyone}
+use map.{FIELD, base_of}
+use ground.{middle}
+use squads.{Squad, everyone, squads_of, walks}
 use play.{command, Seat}
 
 -- The game as a player has it, on a server of its own.
 
-test("a player commands a side, and its men start in the next step") {
+test fn ids_of(player: Player) -> [int] {
+    squads_of(Seat.of(player)!.side!).map(|squad| squad.id)
+}
+
+test("a player commands a side, and its squads start in the next step") {
     let ana = await join("Ana")
     expect(Seat.of(ana)!.side == .West)
     await task.wait(0.5)
-    expect(Unit.len() == 1200)
-    let men: [int] = []
-
-    for unit in Unit {
-        if unit.side == .West and men.len() < 100 {
-            men.push(unit.id)
-        }
-    }
-
-    command(ana, men, .Walk(base_of(.West) + Vector3(0, 0, 150)), false)
-    await task.wait(0.15)
-    expect(men.count(|id| everyone[id]!.speed.Magnitude > 5) > 50)
+    let mine = ids_of(ana)
+    expect(mine.len() == 32)
+    command(ana, mine, .Walk(base_of(.West) + Vector3(180, 0, 0), nil), false)
+    await task.wait(0.25)
+    expect(mine.count(|id| everyone[id]!.speed.Magnitude > 5) > 25)
 }
 
-test("nobody commands the other side's men, or sends any into a wall") {
+test("nobody commands the other side's squads, or sends any into a rock") {
     let ana = await join("Ana")
     let bo = await join("Bo")
     expect(Seat.of(bo)!.side == .East)
     await task.wait(0.5)
-    let man = everyone[1]!
-    expect(man.side == .West)
-    command(bo, [1], .Walk(base_of(.East)), false)
-    command(ana, [1], .Walk(Vector3(252, 0, 20)), false)
-    expect(man.task == nil)
+    let squad = everyone[1]!
+    expect(squad.side == .West)
+    command(bo, [1], .Walk(base_of(.East), nil), false)
+    command(ana, [1], .Walk(middle(45, 39), nil), false)
+    expect(squad.task == nil)
 }
 
-test("a battle goes on by itself for half a minute, watched by one who came late") {
+test("a front that is drawn is where they stand") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+    let from = base_of(.West) + Vector3(200, 0, -100)
+    let end = from + Vector3(0, 0, 240)
+    let rifles = squads_of(.West).filter(|squad| squad.kind == .Rifles and (squad.at - from).Magnitude < 260)
+    let two = [rifles[1].id, rifles[2].id]
+    command(ana, two, .Fight(from, end), false)
+    await task.wait(25)
+
+    for id in two {
+        let squad = everyone[id]!
+        expect(not walks(squad))
+        expect(math.abs(squad.at.X - from.X) < 12)
+        expect(squad.front.X > 0.9)
+    }
+}
+
+test("a war goes on by itself for a minute, watched by one who came late") {
     await join("Ana")
-    await task.wait(10)
+    await task.wait(30)
     await join("Bo")
-    await task.wait(20)
-    expect(Unit.len() > 0)
+    await task.wait(30)
+    expect(Squad.len() > 40)
 }
 
 test("a player picks everybody and sends them, with the keys") {
@@ -49,15 +65,7 @@ test("a player picks everybody and sends them, with the keys") {
     await task.wait(0.2)
     press(ana, .MouseRightButton)
     await task.wait(0.5)
-    var walk = 0
-
-    for unit in Unit {
-        if unit.side == .West and unit.task != nil {
-            walk += 1
-        }
-    }
-
-    expect(walk == 600)
+    expect(squads_of(.West).count(|squad| squad.task != nil) > 25)
     hold(ana, .MouseLeftButton)
     await task.wait(0.2)
     release(ana, .MouseLeftButton)
@@ -68,18 +76,13 @@ test("a player picks everybody and sends them, with the keys") {
 test("a click on the very edge of the map is an order like any other") {
     let ana = await join("Ana")
     await task.wait(0.5)
-    let men: [int] = []
-
-    for unit in Unit {
-        if unit.side == .West {
-            men.push(unit.id)
-        }
-    }
+    let mine = ids_of(ana)
 
     for x in [148, 160, 60] {
-        command(ana, men, .Walk(Vector3(x, 0, 0)), false)
+        command(ana, mine, .Walk(Vector3(x, 0, 0), nil), false)
         await task.wait(3)
     }
 
-    expect(men.count(|id| everyone[id]!.going) > 300)
+    expect(mine.count(|id| everyone[id]!.going) > 20)
+    expect(FIELD.ways.open_at(everyone[mine[1]]!.at))
 }

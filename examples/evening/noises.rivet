@@ -1,7 +1,7 @@
 use arena.{heard, screen}
 use evening.{speaks}
 use numbers.{METRE, numbers}
-use others.{stance_of}
+use others.{drawn_near}
 use rivet.sound.{play, say_aloud}
 use rivet.walk.{Walker}
 use soldier.{Soldier, fallen}
@@ -54,7 +54,7 @@ client fn voice_of(id: int) -> number {
 client fn hear_steps(me: Soldier?) {
     for man in screen.things() {
         let mine = man.id == me?.id
-        let near = if mine { shown } else { stance_of(man).near }
+        let near = if mine { shown } else { drawn_near(man.id) ?? continue }
         let body = near.body
         let gone = math.floor(body.stride * 2)
 

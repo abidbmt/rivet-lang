@@ -1,0 +1,36 @@
+use aboard.{mine}
+use keys.{Lever}
+
+-- The driver's hand on the gear lever. As long as he leaves it alone, the gearbox changes by itself.
+
+pub client var lever: int? = nil
+
+client fn shift(by: int) {
+    let (found, place, _) = mine() ?? return
+
+    if let Geared(box) = found.vehicle.chassis.motor {
+        if place.job == .Driver {
+            let most = box.gears.len()
+            lever = math.clamp((lever ?? found.car.motion.gear) + by, -most, most)
+        }
+    }
+}
+
+-- He lets go of it: by the key, or since he drives no longer.
+pub client fn let_go() {
+    lever = nil
+}
+
+client {
+    on Lever.up.Pressed {
+        shift(1)
+    }
+
+    on Lever.down.Pressed {
+        shift(-1)
+    }
+
+    on Lever.itself.Pressed {
+        let_go()
+    }
+}

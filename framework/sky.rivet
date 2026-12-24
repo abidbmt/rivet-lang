@@ -137,6 +137,10 @@ pub struct RivetSky {
     pace: number = 0
     since: Moment = Moment.now()
 
+    -- Until its pace counts it goes `ahead` so many hours, in `glides` seconds.
+    ahead: number = 0
+    glides: number = 0
+
     rises: number = 6       -- the hours of the sun
     sets: number = 18
     latitude: number = 45   -- how low the sun stays: at 23.5 it stands overhead at noon
@@ -153,7 +157,9 @@ pub struct RivetSky {
     began: Moment = Moment.now()    -- what its gusts go by
 
     fn hour_at(self, when: Moment = Moment.now()) -> number {
-        (self.hour + (when - self.since) / 3600 * self.pace) % 24
+        let age = when - self.since
+        let gone = if self.glides > 0 { eased(age / self.glides) * self.ahead } else { 0 }
+        (self.hour + gone + math.max(age - self.glides, 0) / 3600 * self.pace) % 24
     }
 
     -- Roblox's `ClockTime`, on which the day is from 6 to 18.
@@ -263,10 +269,14 @@ pub struct RivetSky {
         self.over = over
     }
 
-    -- Another hour at once, or another pace from now on.
-    fn go(self, hour: number? = nil, pace: number? = nil) {
+    -- Another hour, at once or in `over` seconds and then always forwards, and another pace from there on.
+    fn go(self, hour: number? = nil, pace: number? = nil, over: number = 0) {
         let now = Moment.now()
-        self.hour = hour ?? self.hour_at(now)
+        let was = self.hour_at(now)
+        let glides = over > 0 and hour != nil
+        self.hour = if glides { was } else { hour ?? was }
+        self.ahead = if glides { ((hour ?? was) - was) % 24 } else { 0 }
+        self.glides = if glides { over } else { 0 }
         self.pace = pace ?? self.pace
         self.since = now
     }

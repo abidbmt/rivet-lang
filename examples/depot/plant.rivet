@@ -2,10 +2,10 @@ use ground.{CELL}
 use sides.{Side}
 use factory.{Factory, Machine, Works, Belt}
 
--- Where each side's machines stand, and which belt goes where: 20 to a side, in two lines. It is written
--- here for the west; the east has the same, turned round.
+-- Where each side's machines stand, and which belt goes where: 11 to a side, in two lines. It is written here for
+-- the west, and the east has its mirror.
 
-pub let SIZE = 3            -- squares across a machine
+pub let SIZE = 2            -- squares across a machine
 
 pub struct Site {
     kind: Machine
@@ -18,36 +18,24 @@ struct Link {
     to: int
 }
 
+-- The northern line makes shells of its own ore. The southern one makes cars, and its ore comes from the field in
+-- the south of the map, from whoever holds it.
 let SITES: [Site] = [
-    -- The northern line: three mines, two smelters, a press, a store, and a splitter to two guns.
-    Site(kind: .Mine, x: 2, z: 24),
-    Site(kind: .Mine, x: 2, z: 30),
-    Site(kind: .Mine, x: 2, z: 36),
-    Site(kind: .Smelter, x: 9, z: 27),
-    Site(kind: .Smelter, x: 9, z: 36),
-    Site(kind: .Press, x: 16, z: 31),
-    Site(kind: .Store, x: 22, z: 31),
-    Site(kind: .Splitter, x: 28, z: 31),
-    Site(kind: .Gun, x: 34, z: 28),
-    Site(kind: .Gun, x: 34, z: 35),
+    Site(kind: .Mine, x: 2, z: 44),
+    Site(kind: .Mine, x: 2, z: 48),
+    Site(kind: .Mine, x: 2, z: 52),
+    Site(kind: .Smelter, x: 7, z: 46),
+    Site(kind: .Smelter, x: 7, z: 52),
+    Site(kind: .Press, x: 12, z: 49),
+    Site(kind: .Store, x: 17, z: 49),
 
-    -- The southern line.
-    Site(kind: .Mine, x: 2, z: 88),
-    Site(kind: .Mine, x: 2, z: 94),
-    Site(kind: .Mine, x: 2, z: 100),
-    Site(kind: .Smelter, x: 9, z: 88),
-    Site(kind: .Smelter, x: 9, z: 97),
-    Site(kind: .Press, x: 16, z: 92),
-    Site(kind: .Store, x: 22, z: 92),
-    Site(kind: .Splitter, x: 28, z: 92),
-    Site(kind: .Gun, x: 33, z: 86),
-    Site(kind: .Gun, x: 33, z: 99),
+    Site(kind: .Siding, x: 2, z: 79),
+    Site(kind: .Smelter, x: 7, z: 76),
+    Site(kind: .Smelter, x: 7, z: 82),
+    Site(kind: .Garage, x: 13, z: 79),
 ]
 
--- The machines of one line, the northern or the southern.
-let IN_LINE = 10
-
--- From which site to which in the northern line, by their places in the list. The southern line has the same.
+-- From which site to which, by their places in the list.
 let LINKS: [Link] = [
     Link(from: 1, to: 4),
     Link(from: 2, to: 4),
@@ -55,28 +43,17 @@ let LINKS: [Link] = [
     Link(from: 4, to: 6),
     Link(from: 5, to: 6),
     Link(from: 6, to: 7),
-    Link(from: 7, to: 8),
     Link(from: 8, to: 9),
     Link(from: 8, to: 10),
+    Link(from: 9, to: 11),
+    Link(from: 10, to: 11),
 ]
 
 pub fn sites_of(side: Side, across: int) -> [Site] {
-    if side == .West {
-        return SITES.copy()
-    }
-
-    SITES.map(|site| Site(kind: site.kind, x: across - site.x - SIZE, z: across - site.z - SIZE))
-}
-
-fn links() -> [Link] {
-    let all = LINKS.copy()
-
-    -- The southern line's sites come after the northern line's in the list.
-    for link in LINKS {
-        all.push(Link(from: link.from + IN_LINE, to: link.to + IN_LINE))
-    }
-
-    all
+    SITES.map(|site| {
+        let x = if side == .West { site.x } else { across - site.x - SIZE }
+        Site(kind: site.kind, x: x, z: site.z)
+    })
 }
 
 fn middle_of(site: Site) -> Vector3 {
@@ -117,7 +94,7 @@ pub struct Plant {
         let paths: [[Vector3]] = []
         let works = sites.map(|site| factory.add(site.kind))
 
-        for link in links() {
+        for link in LINKS {
             let corners = path(sites[link.from], sites[link.to])
             paths.push(corners)
             factory.join(works[link.from], works[link.to], length(corners))
@@ -128,6 +105,10 @@ pub struct Plant {
 
     fn at(self, works: Works) -> Vector3 {
         middle_of(self.sites[works.number])
+    }
+
+    fn the(self, kind: Machine) -> Works {
+        self.factory.works.find(|works| works.kind == kind)!
     }
 
     -- Where on the ground a thing `far` along a belt is.
@@ -149,18 +130,26 @@ pub struct Plant {
     }
 }
 
-test("both sides' plants make shells, and each gun gets some") {
+test("each side's plant makes shells, and cars once ore comes in from the field") {
     for side in Side.cases {
         let plant = Plant.of(side, 128)
+        let factory = plant.factory
+        let garage = plant.the(.Garage)
+        factory.shut_down(plant.the(.Siding), true)
 
-        for step in 1..1200 {
-            plant.factory.run(step)
+        for step in 1..1500 {
+            factory.run(step)
         }
 
-        for works in plant.factory.works {
-            if works.kind == .Gun {
-                expect(works.held > 0)
-            }
+        expect(plant.the(.Store).held > 3)
+        expect(garage.made == 0 and garage.why.text() == "No plates")
+        factory.shut_down(plant.the(.Siding), false)
+
+        for step in 1501..3000 {
+            factory.run(step)
         }
+
+        expect(garage.made > 0)
+        expect(factory.drive_out(garage))
     }
 }

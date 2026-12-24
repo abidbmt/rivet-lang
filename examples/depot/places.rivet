@@ -1,0 +1,123 @@
+use ground.{middle}
+use map.{base_of}
+use sides.{Side}
+use fight.{stands_by}
+use sight.{light_far}
+
+-- Three places worth having, each for a reason of its own, and all of them for the men they bring
+-- (camp.rivet). A side takes one by standing there alone for a while, and keeps it as long as
+-- some of it stay there.
+
+pub enum Place {
+    Lookout                 -- sees far over the middle, so that the guns can fire there
+    Crossroads              -- squads get new men here, and guns their shells
+    OreField                -- its ore makes cars
+
+    fn at(self) -> Vector3 {
+        match self {
+            Lookout => middle(64, 18)
+            Crossroads => middle(64, 64)
+            OreField => middle(64, 104)
+        }
+    }
+
+    fn name(self) -> string {
+        match self {
+            Lookout => "Lookout"
+            Crossroads => "Crossroads"
+            OreField => "Ore field"
+        }
+    }
+}
+
+pub let ROUND = 80          -- studs round a place that belong to it
+let TAKES = 100             -- steps that a side stands there alone until it is theirs
+let LEFT = 150              -- steps that nobody is there until it is nobody's
+let SUPPLY = 170            -- studs round its base, or the crossroads, where a side's stores reach
+
+pub struct Held {
+    place: Place
+    by: Side? = nil
+    taker: Side? = nil
+    taken: int = 0          -- steps that the taker has stood there alone
+    empty: int = 0          -- steps that nobody has been there
+}
+
+pub let held = Place.cases.map(|place| Held(place: place))
+
+pub fn holder(place: Place) -> Side? {
+    held.find(|one| one.place == place)?.by
+}
+
+pub fn places_of(side: Side) -> int {
+    held.count(|one| one.by == side)
+}
+
+pub fn is_supplied(side: Side, at: Vector3) -> bool {
+    (at - base_of(side)).Magnitude < SUPPLY or holder(.Crossroads) == side and (at - Place.Crossroads.at()).Magnitude < SUPPLY
+}
+
+pub let LOOK_EVERY = 5      -- steps
+
+pub fn hold_places(tick: int) {
+    if tick % LOOK_EVERY != 0 {
+        return
+    }
+
+    for one in held {
+        let at = one.place.at()
+        let west = stands_by(.West, at, ROUND) != nil
+        let east = stands_by(.East, at, ROUND) != nil
+
+        one.empty = if west or east { 0 } else { one.empty + LOOK_EVERY }
+
+        if one.by != nil and one.empty >= LEFT {
+            change(one, nil)
+        }
+
+        -- Nobody there, or both: it stays as it is.
+        if west == east {
+            one.taken = math.max(one.taken - LOOK_EVERY, 0)
+            continue
+        }
+
+        let there = if west { Side.West } else { Side.East }
+
+        if one.by == there or one.taker != there {
+            one.taker = there
+            one.taken = 0
+            continue
+        }
+
+        one.taken += LOOK_EVERY
+
+        if one.taken >= TAKES {
+            change(one, there)
+        }
+    }
+}
+
+fn change(one: Held, to: Side?) {
+    if one.place == .Lookout {
+        if let was = one.by {
+            light_far(was, one.place.at(), false)
+        }
+
+        if let now = to {
+            light_far(now, one.place.at(), true)
+        }
+    }
+
+    one.by = to
+    one.taken = 0
+}
+
+-- The light is put out with all others (`sight.forget_all`).
+pub fn clear_places() {
+    for one in held {
+        one.by = nil
+        one.taker = nil
+        one.taken = 0
+        one.empty = 0
+    }
+}

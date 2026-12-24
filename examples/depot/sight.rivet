@@ -1,22 +1,24 @@
 use ground.{CELL}
 use map.{ACROSS}
 use sides.{Side, Both}
-use units.{Unit, add_unit, remove_unit}
+use squads.{Squad, add_squad, remove_squad}
 
--- What each side sees. The map is cut into tiles, and each unit lights those round it: a tile counts how
--- many light it, so a unit that steps from one tile to the next takes its light off one circle and puts it
+-- What each side sees. The map is cut into tiles, and each squad lights those round it: a tile counts how
+-- many light it, so a squad that steps from one tile to the next takes its light off one circle and puts it
 -- on the next, and nobody ever goes over the whole map.
 
-pub let TILE = 16                               -- studs
+pub let TILE = 32                               -- studs
 pub let TILES = ACROSS * CELL // TILE           -- a side
-let REACH = 5                                   -- tiles: 80 studs, farther than anybody fires
+let REACH = 5                                   -- tiles: 160 studs
 
-pub fn circle() -> [Vector3] {
+pub let FAR_REACH = 11                              -- tiles: from the lookout
+
+pub fn circle(reach: int = REACH) -> [Vector3] {
     let steps: [Vector3] = []
 
-    for z in -REACH..REACH {
-        for x in -REACH..REACH {
-            if x * x + z * z <= REACH * REACH + 1 {
+    for z in -reach..reach {
+        for x in -reach..reach {
+            if x * x + z * z <= reach * reach + 1 {
                 steps.push(Vector3(x, 0, z))
             }
         }
@@ -26,6 +28,7 @@ pub fn circle() -> [Vector3] {
 }
 
 let CIRCLE = circle()
+let FAR_CIRCLE = circle(FAR_REACH)
 
 -- What a step to a tile beside it lights that was dark, for each of the eight ways and for none.
 fn all_edges() -> [[Vector3]] {
@@ -66,40 +69,45 @@ fn light(side: Side, tile: int, steps: [Vector3], by: int) {
     }
 }
 
-pub fn sees(side: Side, at: Vector3) -> bool {
+pub fn lit_for(side: Side, at: Vector3) -> bool {
     buffer.readu16(lit.of(side), tile_of(at) * 2) > 0
 }
 
 -- Moves everybody's light to where they stand now.
 pub fn look_round() {
-    for unit in Unit {
-        let tile = tile_of(unit.at)
+    for squad in Squad {
+        let tile = tile_of(squad.at)
 
-        if tile == unit.lights {
+        if tile == squad.lights {
             continue
         }
 
-        let was = unit.lights
+        let was = squad.lights
         let x = tile % TILES - was % TILES
         let z = tile // TILES - was // TILES
 
         if was >= 0 and math.abs(x) <= 1 and math.abs(z) <= 1 {
             -- Only the two edges change: a new one in front, and an old one behind.
-            light(unit.side, was, EDGES[(z + 1) * 3 + x + 2], 1)
-            light(unit.side, tile, EDGES[(1 - z) * 3 + 2 - x], -1)
+            light(squad.side, was, EDGES[(z + 1) * 3 + x + 2], 1)
+            light(squad.side, tile, EDGES[(1 - z) * 3 + 2 - x], -1)
         } else {
-            put_out(unit)
-            light(unit.side, tile, CIRCLE, 1)
+            put_out(squad)
+            light(squad.side, tile, CIRCLE, 1)
         }
 
-        unit.lights = tile
+        squad.lights = tile
     }
 }
 
-pub fn put_out(unit: Unit) {
-    if unit.lights >= 0 {
-        light(unit.side, unit.lights, CIRCLE, -1)
-        unit.lights = -1
+-- A place that sees far lights this much round it, or no longer.
+pub fn light_far(side: Side, at: Vector3, lit_up: bool) {
+    light(side, tile_of(at), FAR_CIRCLE, if lit_up { 1 } else { -1 })
+}
+
+pub fn put_out(squad: Squad) {
+    if squad.lights >= 0 {
+        light(squad.side, squad.lights, CIRCLE, -1)
+        squad.lights = -1
     }
 }
 
@@ -108,14 +116,14 @@ pub fn forget_all() {
     buffer.fill(lit.east, 0, 0)
 }
 
-test("light that goes along with a unit is the same as light put there", empty: true) {
-    let unit = add_unit(.West, .Rifleman, Vector3(200, 0, 200))
+test("light that goes along with a squad is the same as light put there", empty: true) {
+    let squad = add_squad(.West, .Rifles, Vector3(400, 0, 400))
     look_round()
 
-    for step in [Vector3(16, 0, 0), Vector3(16, 0, 16), Vector3(0, 0, -16), Vector3(-160, 0, 16), Vector3(-16, 0, -16)] {
-        unit.at += step
+    for step in [Vector3(32, 0, 0), Vector3(32, 0, 32), Vector3(0, 0, -32), Vector3(-320, 0, 32), Vector3(-32, 0, -32)] {
+        squad.at += step
         look_round()
-        let other = add_unit(.East, .Rifleman, unit.at)
+        let other = add_squad(.East, .Rifles, squad.at)
         look_round()
 
         for tile in 0..TILES * TILES - 1 {
@@ -123,6 +131,6 @@ test("light that goes along with a unit is the same as light put there", empty: 
         }
 
         put_out(other)
-        remove_unit(other)
+        remove_squad(other)
     }
 }
