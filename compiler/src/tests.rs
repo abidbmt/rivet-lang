@@ -598,6 +598,10 @@ impl Walk<'_> {
                 let name = &self.p.structs[*s as usize].name;
                 return self.stop(format!("a player's `{name}`"), span);
             }
+            TExprKind::SavedAsk(f, ..) => {
+                let name = &self.p.fns[*f as usize].name;
+                return self.stop(format!("the saved remote `{name}`"), span);
+            }
             TExprKind::EnumItem(en, item) => {
                 return self.stop(format!("`Enum.{en}.{item}`"), span);
             }

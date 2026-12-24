@@ -7,6 +7,7 @@ struct Thing {
 saved struct Purse {
     count: int = 0
     gems: int = 10
+
     -- What was ever earned and spent: `gems + spent - earned` is 10 in every save but for what a trade moved.
     earned: int = 0
     spent: int = 0
@@ -25,6 +26,39 @@ fn give(from: Player, to: Player) -> bool {
             b.bag.push(a.bag.remove(1))
         }
     })
+}
+
+-- What any server does to a purse, wherever that is. No thing is given twice, so one done twice shows.
+saved remote fn award(purse: Purse, thing: Thing, gems: int) -> int {
+    purse.bag.push(thing)
+    purse.gems += gems
+    purse.earned += gems
+    purse.bag.len()
+}
+
+saved remote fn fine(purse: Purse, gems: int) -> bool {
+    if purse.gems < gems {
+        return false
+    }
+
+    purse.gems -= gems
+    purse.spent += gems
+
+    -- A thing in the place of another, of the same name.
+    let last = purse.bag.pop() ?? return true
+    purse.bag.push(Thing(name: last.name, uses: last.uses + 1))
+    true
+}
+
+-- It stops halfway, and nothing of it may be kept.
+saved remote fn slip(purse: Purse, bags: [int]) {
+    purse.gems += 5
+    purse.worn.clear()
+    purse.earned += bags[1]
+}
+
+on award |_, _, thing, _| {
+    print(thing.name)
 }
 
 -- Who reads Spanish is sent away in the game's own words, everyone else in Rivet's.

@@ -1,0 +1,4 @@
+saved-remote-client-errors.rivet:11:24: error[side]: `strike` changes a save, which a server asks for, and this runs on the client
+  11 |     let struck = await strike(Players.LocalPlayer!, "fell")
+     |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: a client asks its own server in a `server remote fn`, which looks whether the player may, and calls this
