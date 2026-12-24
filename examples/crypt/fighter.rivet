@@ -23,10 +23,19 @@ pub struct Near {
 
     -- Who strikes whom: those of one side never each other.
     side: int = 1
+
+    @sent(nearest: 1 / 64)
     at: Vector3 = Vector3(0, 0, 0)
+
+    @sent(nearest: 1 / 16)
     velocity: Vector3 = Vector3(0, 0, 0)
+
+    @sent(nearest: 0.0005)
     yaw: number = 0
+
+    @sent(nearest: 0.1)
     health: number = 100
+
     doing: Doing = .Ready
     since: Since = Since()
 
@@ -61,6 +70,7 @@ pub struct Met {
 
 -- What only the fighter's own player knows.
 pub struct Own {
+    @sent(nearest: 0.1)
     shield: number = 100
 
     -- Since they were last hurt.

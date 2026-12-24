@@ -141,7 +141,12 @@ pub fn leave_out_remotes(p: &mut Program) {
     let all = 0..p.fns.len() as FnId;
     let by_tests = reached(all.clone().filter(|&f| p.fns[f as usize].tests()).collect());
     let mut roots = Vec::new();
-    for s in p.body.stmts.iter().filter(|s| !matches!(s, TStmt::Fn { .. })) {
+    for s in p
+        .body
+        .stmts
+        .iter()
+        .filter(|s| !matches!(s, TStmt::Fn { .. }))
+    {
         p.each_expr_in_stmt(s, &mut |e| roots.extend(named(p, e)));
     }
     for x in &p.exports {

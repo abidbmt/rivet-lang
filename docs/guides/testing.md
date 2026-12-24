@@ -575,6 +575,7 @@ A fault is one of these:
 | steps that take too long | a server's step longer than three frames, second after second |
 | something grows without end | Instances, waiting threads, `on` blocks, a list or memory that each visit leaves more of, once everybody has left |
 | a save goes wrong | a value that can't be saved, or a save that didn't load |
+| a player's side differs from the server | a field of a `.mine`, or a `synced var`, that stood still on the server and is still something else on a player's side seconds later |
 
 A refused call or your own `warn` is no fault. After the faults come the lines of the game that no play ran, longest first: a fault there isn't found. Where the stand-in can't say what Roblox does, that thread stops and the report says so. It has no physics: a player who walks into a part touches it, but a loose part stays where the game put it.
 

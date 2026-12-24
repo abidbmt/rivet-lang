@@ -18,7 +18,7 @@ GAMES = [('edges', []), ('stops', []), ('../act-attack/short', []), ('dash', [])
 # What it breaks, the library's line, and the wrong one.
 MISTAKES = [
     ('never goes back','        if wrong {\n            self.must = false\n            self.go_back(tick)','        if self.must {\n            self.must = false\n            self.go_back(tick)'),
-    ('own() not put back','        thing.own_part = copy_if(known)\n','        thing.own_part = thing.own_part ?? copy_if(known)\n'),
+    ('own() not put back','        thing.near = copy_of(near)\n        thing.own_part = copy_if(own)\n','        thing.near = copy_of(near)\n        thing.own_part = thing.own_part ?? copy_if(own)\n'),
     ('presses not put back','        hold_again(thing.presses, track.held)\n        wind(thing.near, self.mine, tick)','        wind(thing.near, self.mine, tick)'),
     ('own() not compared',' and self.own_near_enough(memory.own, track.own)',''),
     ('held not compared','(thing.player != self.me or differs(memory.held, track.held) == nil)','true'),
@@ -31,23 +31,23 @@ MISTAKES = [
     ('any tick taken','if heard.tick > now + RATE * 3 or heard.tick < now - RATE * 3 {','if false {'),
     ('length not checked','if at == size { heard } else { nil }','heard'),
     ('held told to all','held: if theirs { thing.track.held } else { [] }','held: thing.track.held'),
-    ('own() told to all','let with_own = theirs and (settled or own)','let with_own = settled or own'),
+    ('own() told to all','RivetRow(id: thing.id, near: with_near, goes_on: track.goes_on)','RivetRow(id: thing.id, near: with_near, goes_on: track.goes_on, own: with_own and thing.player != nil)'),
     ('own() told to all who meet it','                let row = row_of(thing, theirs, true, theirs)','                let row = row_of(thing, theirs, true, true)'),
     ('reach ignored','if (there - at).Magnitude <= reach','if 0 <= reach'),
     ('hands kept held for ever','let REPEAT = 6','let REPEAT = 100000'),
     ('one hands a message','let AGAIN = 4','let AGAIN = 0'),
-    ('gone things stay','        for id in packet.gone {','        for id in [0][1..0] {'),
+    ('gone things stay','        for id in head.gone {','        for id in [0][1..0] {'),
     ('leave does nothing','        self.by_player.remove(player)\n','' ),
-    ('newest makes things','if not makes or not row.near {','if not row.near {'),
+    ('newest makes things','if not makes or near == nil {','if near == nil {'),
     ('kept() not wound','            wind(thing.kept_part, self.clock, tick)\n',''),
     ('hands of one who left','            wear(thing.hands, thing.presses, self.layout, nil, at.tick)\n',''),
     ('age of a press ignored','math.min(sample.pressed[i], tick), tick)','tick, tick)'),
     ('clock never jumps','if math.abs(margin) > FAR {','if false {'),
     ('presses with nothing kept','                    press.count = self.last?.presses[i] ?? 0','                    let _ = i'),
     ('own place not again','if again and self.moving {','if false {'),
-    ('small changes untold','let near = differs(thing.near, track.near) != nil','let near = differs(thing.near, track.near, 1e-6) != nil'),
+    ('small changes untold','let near = rules.near_sends.differs(thing.near, track.near)','let near = not rules.near_sends.agrees(thing.near, track.near)'),
     ('told too early lost','            } else if viewer.fresh {','            } else if false {'),
-    ('no steady','if self.newest != nil and track.streak >= 4','if false and track.streak >= 4'),
+    ('no steady','if track.streak >= 4','if false and track.streak >= 4'),
     ('freeze: the last wins','} else if thaws > self.thaws {','} else {'),
     ('beat in a freeze','steps > 0 and not self.frozen() and','steps > 0 and'),
     ('careful does nothing','if self.careful and not again {','if false {'),
@@ -75,7 +75,7 @@ MISTAKES = [
     ('the start put right as slowly as later','if self.settled { HOLD_BACK } else { CATCH_UP * 2 }','HOLD_BACK'),
     ('hands are forgotten when the clock jumps','        self.turns = [:]\n        self.at.tick = to\n','        self.turns = [:]\n        self.samples = [:]\n        self.at.tick = to\n'),
     ('cars are later than what is told','math.max(goal, self.shown, self.view)','math.max(goal, self.shown)'),
-    ('a new body without its own part','                    made.own_part = if row.own { copy_of(packet.own[owns]) } else { nil }\n',''),
+    ('a new body without its own part','                    made.own_part = copy_if(own)\n',''),
     ('a sound forgotten before the server spoke of it','math.min(self.at.tick - REMEMBERED, self.view - SAME_EVENT)','self.at.tick - REMEMBERED'),
     ('a sound of any thing is the one it told','open and told.from == from and far < least','open and far < least'),
     ('a passenger stays when the car is gone',' or carrier?.together == true or under > 0',' or under > 0'),
@@ -87,7 +87,7 @@ MISTAKES = [
     ('a press that comes late is lost','            } else if i == 1 {\n','            } else if false {\n'),
     ('one known much later is waited for',' and thing.track.tick < tick + 5 {',' {'),
     ('one known later never joins','                if thing.track.tick == self.at.tick {','                if false {'),
-    ('who gets into a car far off is alone','if stays[under!.id] != nil {','if known {'),
+    ('who gets into a car far off is alone','self.is_told(viewer, under, stays[under.id] != nil)','self.is_told(viewer, under, known)'),
     ('a sound the server told moves with the guess','            if not told.claimed {\n','            if true {\n'),
     ('a sound forgotten by the step it moved to','math.max(told.tick, told.was) > math.min','told.tick > math.min'),
     ('who takes over runs before it is put right',' or thing.track.memories.len() == 0',''),
@@ -106,14 +106,22 @@ MISTAKES = [
     ('an early step, by its old case','return at_moment(blend_of(thing.near, before, -self.left)','return at_moment(blend_of(before, thing.near, 1 + self.left)'),
     ('a blow in their past','        self.tick + of.track.lag\n','        self.tick\n'),
     ('others as they are now','        while i > 1 and track.ticks[i] > tick {','        while false {'),
+    ('told from what the screen never had','        let knows = holds >= 0 and holds >= (viewer.knows[row.id] ?? holds + 1) and','        let knows = holds >= 0 and'),
+    ('all of a step held too early','if self.tallied == self.moving_all and self.tally_count == self.count {','if self.tally_count == self.count {'),
+    ('a step held before what is never lost','if self.tallied == self.moving_all and self.tally_count == self.count {','if self.tallied == self.moving_all {'),
+    ('nobody says what they hold','            viewer.holds = math.max(viewer.holds, heard.tick - behind)\n',''),
+    ('who only watches says nothing','                    self.say_hands([])\n','                    let _ = self.watched\n'),
+    ('what was told is taken as it is rounded','self.rules.own_sends.filled(told, mine)','told'),
+    ('what messages still go on from is thrown away','self.ticks[2] <= since','self.ticks[2] <= since + HOLDS'),
+    ('what comes twice is counted twice','            if tick > track.counted and not makes {','            if not makes {'),
+    ('what is thrown away is counted','                if not makes or near == nil {\n                    continue','                if not makes or near == nil {\n                    taken += 1\n                    continue'),
+    ('an older message is the newest','            if tick < track.tick or not makes','            if not makes'),
+    ('a frozen machine holds what comes','if self.holds < 0 or ago < 0 or ago > 255 { 255 }','if self.holds < 0 or ago > 255 { 255 }'),
 ]
 
 
 def planted(name, right, wrong):
-    text = LIBRARY.replace(right, wrong, 1)
-    if name == 'own() told to all who meet it':
-        text = text.replace('                if theirs {\n                    viewer.own.push(thing.track.own!)\n                }\n            } else if known', '                viewer.own.push(thing.track.own!)\n            } else if known')
-    return text
+    return LIBRARY.replace(right, wrong, 1)
 
 
 def failed(game, network, library):

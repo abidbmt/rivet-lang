@@ -25,6 +25,7 @@ mod entities;
 pub mod exports;
 mod hides;
 pub mod limits;
+mod sending;
 mod top;
 pub(crate) mod wire;
 
@@ -760,6 +761,7 @@ fn write_with(
         native: native_fns(program),
         bounds: crate::ranges::int_fields(program),
         unsent: HashMap::new(),
+        sends: false,
         fuses: HashMap::new(),
         fuse: None,
         hears: HashMap::new(),
@@ -1020,13 +1022,29 @@ fn write_with(
             w.lines(text);
         }
     }
-    let made: BTreeSet<StructId> = used
+    let used_static = |name: &str| {
+        used.iter()
+            .any(|&e| matches!(&program.expr(e).kind, TExprKind::Static(path, _) if path == name))
+    };
+    let mut made: BTreeSet<StructId> = used
         .iter()
         .filter_map(|&e| match program.expr(e).kind {
             TExprKind::NewStruct(s, _) if program.structs[s as usize].value => Some(s),
             _ => None,
         })
         .collect();
+    // A `Sending` makes those it reads: no remote carries one.
+    let reads: BTreeSet<StructId> = if used_static("rivet_sends") {
+        let carried = program.carried.keys();
+        let structs = carried.filter_map(|&ty| match *program.types.get(ty) {
+            Ty::Struct(s, _) if program.structs[s as usize].value => Some(s),
+            _ => None,
+        });
+        structs.collect()
+    } else {
+        BTreeSet::new()
+    };
+    made.extend(&reads);
     if !made.is_empty() {
         let used_set: HashSet<TExprId> = used.iter().copied().collect();
         let once: Vec<&(String, Vec<TExprId>)> = once
@@ -1039,11 +1057,12 @@ fn write_with(
         w.lines(crate::runtime::VALUE_POOL);
         for &s in &made {
             // Made where code runs often: native, as the code there is.
-            let native = used.iter().any(|&e| {
-                matches!(program.expr(e).kind, TExprKind::NewStruct(x, _) if x == s)
-                    && hot.contains(&e)
-                    && !made_once.contains(&e)
-            });
+            let native = reads.contains(&s)
+                || used.iter().any(|&e| {
+                    matches!(program.expr(e).kind, TExprKind::NewStruct(x, _) if x == s)
+                        && hot.contains(&e)
+                        && !made_once.contains(&e)
+                });
             w.lines(&value_pool(program, s, native));
         }
         for (name, es) in once {
@@ -1237,10 +1256,7 @@ fn write_with(
     }
     // `let glow = Highlight(...) until round`: an Instance tied, to a
     // `Lifetime` or to another Instance, in a table that destroys it.
-    let used_static = |name: &str| {
-        used.iter()
-            .any(|&e| matches!(&program.expr(e).kind, TExprKind::Static(path, _) if path == name))
-    };
+    w.sends = used_static("rivet_sends");
     let until = uses_until(program, &body)
         || used_static("rivet_until")
         || !followed.is_empty()
@@ -1620,6 +1636,9 @@ fn write_with(
         w.hears = w.plan_hears(&remotes);
         w.remotes(&remotes);
         w.wire(&remotes);
+    } else if w.sends {
+        w.note_unsent();
+        w.wire(&[]);
     }
     if !program.inputs.is_empty() && !testing {
         w.inputs();
@@ -3782,6 +3801,8 @@ struct Writer<'a> {
     /// What each field that no remote sends holds on the other side: its
     /// default, by its struct and its name.
     unsent: HashMap<(StructId, String), String>,
+    /// Whether this side's code reads a `Sending`.
+    sends: bool,
     /// The client remotes whose own function reads the buffer
     /// (`wire::Fuse`), by function.
     fuses: HashMap<FnId, wire::Fuse>,

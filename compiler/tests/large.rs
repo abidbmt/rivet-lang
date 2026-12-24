@@ -85,7 +85,10 @@ fn holds(name: &str, files: &[(String, String)], tests: usize) {
                 said.extend(rivet::tests::run(module, &luau_binary()).unwrap());
             }
             if let Some((module, names)) = &plan.roblox {
-                let client = rivet::compile_test_sides(&file, Level::O1).ok().unwrap().client;
+                let client = rivet::compile_test_sides(&file, Level::O1)
+                    .ok()
+                    .unwrap()
+                    .client;
                 let sides = rivet::standin::Sides {
                     client: client.as_ref(),
                     ..Default::default()

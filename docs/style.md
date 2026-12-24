@@ -1485,7 +1485,7 @@ fn start_race() {
 }
 ```
 
-A field sent many times a second says how fine it goes, `@sent(nearest: 1 / 256)`, and one the other side can do without says `@sent(never)`. No second struct of whole numbers, and no pair of functions that turn one into the other.
+A field sent many times a second says how fine it goes, `@sent(nearest: 1 / 256)`, and one the other side can do without says `@sent(never)`. No second struct of whole numbers, and no pair of functions that turn one into the other. What `rivet.act` moves needs no remote at all: the words stand at the fields of its `near` and `own`.
 
 `rivet.note`'s `tell(player, text)` and `tell.all(text)` put a line on a player's screen; `rivet.round`'s `wait_for_players` and `count_down` run a round's start.
 

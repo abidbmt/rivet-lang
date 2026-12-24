@@ -1,5 +1,5 @@
 use rig.{Near, Now, Rig, Sound, Walker, drive, rules}
-use rivet.act.{host, screen_of, Nothing, Packet, Press, Rules, Screen, Step, Thing, ThingKind}
+use rivet.act.{host, screen_of, Nothing, Press, Rules, Screen, Step, Thing, ThingKind}
 use wire.{Wire, connect}
 
 -- Somebody else takes the wheel, seen from both players' screens and from one who watches.
@@ -59,7 +59,7 @@ struct Table {
 fn table(players: [Player], way: number, seed: int) -> Table {
     let act = rules(step)
     act.careful = true
-    let server = host(act, |_: Player, _: Packet[Near, Nothing, Sound]| {}, |_, _| {})
+    let server = host(act)
     let rigs: [Rig] = []
 
     for (i, player) in players.enumerate() {
@@ -395,7 +395,7 @@ fn trucks() -> Rules[Horn, Fuel, Nothing, Pedals, Toot] {
 
 test("a new driver's own keys work at once, a key pressed before is no press, and the fuel stays in the truck") {
     let players = [await join("Ana"), await join("Ben")]
-    let server = host(trucks(), |_: Player, _: Packet[Horn, Fuel, Toot]| {}, |_, _| {})
+    let server = host(trucks())
     let heard: [[string]] = [[], []]
     let screens: [Screen[Horn, Fuel, Nothing, Pedals, Toot]] = []
     let wires: [Wire] = []

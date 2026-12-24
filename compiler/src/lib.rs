@@ -101,12 +101,20 @@ pub struct Sides {
 
 /// One Rivet file to the Luau of each side.
 pub fn compile_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagnostic>> {
-    deep(|| roblox::with(file.api().as_deref(), || compile_sides_now(file, level, true)))
+    deep(|| {
+        roblox::with(file.api().as_deref(), || {
+            compile_sides_now(file, level, true)
+        })
+    })
 }
 
 /// The same for the players who join a test: with the remotes only tests call.
 pub fn compile_test_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagnostic>> {
-    deep(|| roblox::with(file.api().as_deref(), || compile_sides_now(file, level, false)))
+    deep(|| {
+        roblox::with(file.api().as_deref(), || {
+            compile_sides_now(file, level, false)
+        })
+    })
 }
 
 /// Room for code nested deep: Rivet reads, checks and writes an expression
