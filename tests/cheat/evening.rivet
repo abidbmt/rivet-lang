@@ -1,6 +1,6 @@
 use arena.{arena, screen}
 use care.{hurt}
-use evening.{choose, evening, lend_hand, order, plan, shoulder, who_is}
+use evening.{choose, draw_mark, evening, lend_hand, order, plan, shoulder, tell_officer, who_is}
 use field.{SEEN}
 use lies.{talks}
 use north.{at_peace}
@@ -171,6 +171,34 @@ test("asks: help, lift and order from where she can't") {
 
     print("+ asked from far away: asked {math.min(far.len(), 10)}, helped {helped}, lifted {lifted}, ordered {ordered}")
     expect(helped + lifted + ordered == 0)
+}
+
+-- A place that is a real one, and so far off that its distance isn't a number any more.
+test("asks: an order to the end of the world") {
+    at_peace(evening, plan)
+    real_players = false
+    let ana = await join("Ana")
+    await task.wait(2)
+    choose(ana, .Officer)
+    await task.wait(1.2)
+    let squad = evening.men.find(|man| man.role == .Leader)!.squad
+    var odd = 0
+
+    for at in [Vector3(1e30, 0, 1e30), Vector3(-3e38, 3e38, 3e38), Vector3(1e6, 0, 0)] {
+        order(ana, squad, .Go, [at], 10)
+        tell_officer(ana, .Enemy, at)
+        draw_mark(ana, .Enemy, at)
+        await task.wait(4)
+
+        for man in evening.men {
+            if not (math.abs(man.at.X) < 1e5 and math.abs(man.at.Z) < 1e5) {
+                odd += 1
+            }
+        }
+    }
+
+    print("+ orders to the end of the world: men_gone {odd}")
+    expect(odd == 0)
 }
 
 ------------------------------------------------------------------------

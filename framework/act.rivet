@@ -54,6 +54,10 @@ let FAR = 30
 -- What a screen shows goes on at least so fast, in steps a step, whatever its player's machine says.
 let PACE = 0.75
 
+-- And at most so fast: a blow of another is over within a few steps, and a machine that says it has just gone past
+-- one would never be struck. A step that looks at so many moments back has looked at them all.
+let LEAP = 3
+
 -- The margin of a player whose hands didn't come since the last message.
 let UNHEARD = 1000000
 
@@ -447,9 +451,10 @@ pub struct Thing[N, O, K, H] {
 -- What a game says of its things, the same on both sides. `place` is where a thing stands on this
 -- side now; `kind` what it is, a Roblox character when a game doesn't say; `reach` how many studs
 -- away it is told, 0 for everywhere; `sees` whether a player whose own thing is at a place is told
--- of another, asked on the server four times a second; `nearer` draws people so many steps nearer to
--- now than what was told of them, the rest guessed; `careful` runs each step on a player's side
--- twice, to find what it keeps outside its thing, as it does in Studio and in tests when a game
+-- of another, asked on the server four times a second; `oldest` is how many steps ago at most a
+-- screen may have shown what its player's hands are judged by; `nearer` draws people so many steps
+-- nearer to now than what was told of them, the rest guessed; `careful` runs each step on a player's
+-- side twice, to find what it keeps outside its thing, as it does in Studio and in tests when a game
 -- doesn't say. How fine `near` and `own` go to the other side, `@sent` says at their fields; what a
 -- client guessed is right where it would be sent as what the server told, or a few steps beside it.
 pub struct Rules[N, O, K, H, E] {
@@ -466,6 +471,7 @@ pub struct Rules[N, O, K, H, E] {
     reach: number = 0
     sees: (fn(Player, Vector3, Thing[N, O, K, H]) -> bool)? = nil
     nearer: int = 0
+    oldest: int = BACK - 2
     careful: bool? = nil
     name: string = "act"
 
@@ -1575,7 +1581,7 @@ pub struct Host[N, O, K, H, E] {
         }
 
         for viewer in self.viewers {
-            take_sample(viewer, at.tick)
+            take_sample(viewer, self.rules.oldest, at.tick)
         }
 
         if let place = self.rules.place {
@@ -1628,8 +1634,8 @@ pub struct Host[N, O, K, H, E] {
             wear(thing.hands, thing.presses, self.layout, viewer.now, at.tick)
 
             if let sample = viewer.now {
-                at.view = math.clamp(math.max(sample.view, viewer.view), at.tick - BACK + 2, at.tick - 1)
-                at.present = math.clamp(math.max(sample.present, viewer.present), at.view, at.tick - 1)
+                at.view = math.min(viewer.view, at.tick - 1)
+                at.present = math.clamp(viewer.present, at.view, at.tick - 1)
                 thing.track.lag = math.min(math.ceil(at.tick - at.view) + self.rules.nearer, LATEST)
             }
         } else if thing.player != nil {
@@ -2119,17 +2125,29 @@ fn stand[N, O](track: RivetTrack[N, O], tick: int, place: CFrame?) {
     }
 }
 
+-- What a screen shows at step `tick`, from what it showed a step ago and what its player's machine says of it now. While
+-- nothing comes from it, as from a machine that stood still, its screen goes on as time does.
+fn gone_on(before: number, says: number?, tick: int, oldest: int) -> number {
+    let least = tick - math.min(oldest, BACK - 2)
+
+    -- The first that is heard of it.
+    if before == 0 {
+        return math.clamp(says ?? return 0, least, tick - 1)
+    }
+
+    let before = math.max(before, tick - BACK)
+    math.max(math.clamp(math.min(says ?? before + 1, tick - 1), before + PACE, before + LEAP), least)
+}
+
 -- The hands of this step: those that came, the last ones again for a tenth of a second, then none.
-fn take_sample[N, O, E](viewer: RivetViewer[N, O, E], tick: int) {
+fn take_sample[N, O, E](viewer: RivetViewer[N, O, E], oldest: int, tick: int) {
     viewer.messages = math.max(viewer.messages - 2, 0)
-    viewer.view += PACE
-    viewer.present += PACE
+    let sample = viewer.samples[tick]
+    viewer.view = gone_on(viewer.view, sample?.view, tick, oldest)
+    viewer.present = gone_on(viewer.present, sample?.present, tick, oldest)
 
-    if let sample = viewer.samples[tick] {
+    if let sample = sample {
         viewer.samples.remove(tick)
-
-        viewer.view = math.max(viewer.view, math.min(sample.view, tick - 1))
-        viewer.present = math.max(viewer.present, math.min(sample.present, tick - 1))
         viewer.now = sample
         viewer.missed = 0
         return
@@ -3258,7 +3276,8 @@ pub struct Screen[N, O, K, H, E] {
                 }
             }
 
-            let sample = sample_of(self.hands, self.layout, self.shown, self.present, self.last, tick)
+            let least = tick - self.rules.oldest
+            let sample = sample_of(self.hands, self.layout, math.max(self.shown, least), math.max(self.present, least), self.last, tick)
             self.samples[tick] = sample
             self.turns[tick] = self.turned
             self.last = sample
