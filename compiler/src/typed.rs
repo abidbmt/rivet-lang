@@ -682,6 +682,9 @@ pub struct Function {
     /// call runs every `on name` block, in the order they began to listen;
     /// in Luau the name is a table of them (`runtime::EVENTS`).
     pub event: bool,
+    /// `saved remote fn strike(person: Person, ...)`: it runs on the server
+    /// that has the player's save, whichever server calls it.
+    pub ruling: Option<Ruling>,
     /// `test("name") { ... }`: a test, run by `rivet test` off Roblox and
     /// never by the game.
     pub test: Option<String>,
@@ -692,6 +695,16 @@ pub struct Function {
     /// `test("name", empty: true) { ... }`: it begins with none of the
     /// game's own top lines run (`Program::top_lines`).
     pub empty: bool,
+}
+
+/// What a `saved remote fn` is besides a function.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ruling {
+    /// The saved struct it changes, its first parameter's.
+    pub of: StructId,
+    /// The event `on strike` hears: an `event` function of the same name,
+    /// called by the runtime once the store has what it did.
+    pub done: FnId,
 }
 
 impl Function {
@@ -1057,6 +1070,10 @@ pub enum TExprKind {
     /// the player here or not, until the last says. Waits while it loads;
     /// gives it, or nil where this server can't have it.
     SavedHold(StructId, TExprId, TExprId),
+    /// `strike(user, why)`: a `saved remote fn`, run where that player's save
+    /// is. Waits; gives what it gave, or nil (`false` where it gives nothing)
+    /// when no server did it.
+    SavedAsk(FnId, TExprId, Vec<TExprId>),
     /// `Progress.added`: fires when a player's saved struct has loaded.
     SavedLoaded(StructId),
     /// `Progress.not_loaded`: fires when a player's saved struct did not
@@ -1560,6 +1577,22 @@ impl Program {
                 .is_some_and(|i| def.keys(&self.types).contains(&i))
     }
 
+    /// The events of `saved remote fn`s, `on strike`.
+    pub fn dones(&self) -> impl Iterator<Item = FnId> + '_ {
+        self.fns.iter().filter_map(|f| f.ruling).map(|r| r.done)
+    }
+
+    /// The types a `saved remote fn` is given and gives back, which go
+    /// through a data store as a save's fields do.
+    pub fn asked(&self) -> Vec<TypeId> {
+        let mut out = Vec::new();
+        for f in self.fns.iter().filter(|f| f.ruling.is_some()) {
+            out.extend(f.params[1..].iter().map(|&l| self.locals[l as usize].ty));
+            out.push(f.ret);
+        }
+        out
+    }
+
     /// Which structs a data store keeps: the saved ones, and every struct
     /// a saved field holds, at any depth; and those a player struct's
     /// `.mine` sends, which go as a save's do.
@@ -1574,6 +1607,13 @@ impl Program {
                         kept[f as usize] = true;
                     }
                 }
+            }
+        }
+        for ty in self.asked() {
+            let mut found = Vec::new();
+            self.structs_in(ty, &mut found, &mut Vec::new());
+            for f in found {
+                kept[f as usize] = true;
             }
         }
         self.closed(kept)
@@ -1593,6 +1633,9 @@ impl Program {
                     self.structs_in(*ty, &mut Vec::new(), &mut found);
                 }
             }
+        }
+        for ty in self.asked() {
+            self.structs_in(ty, &mut Vec::new(), &mut found);
         }
         found.retain(|&e| self.enums[e as usize].has_data());
         found.sort_unstable();
@@ -1966,6 +2009,9 @@ impl Program {
             | TExprKind::Animates(_, a) => vec![*a],
             TExprKind::Animate(_, a, b) => std::iter::once(*a).chain(*b).collect(),
             TExprKind::SavedHold(_, a, b) => vec![*a, *b],
+            TExprKind::SavedAsk(_, user, values) => std::iter::once(*user)
+                .chain(values.iter().copied())
+                .collect(),
             TExprKind::SavedTrade(_, a, b, f) => vec![*a, *b, *f],
             TExprKind::NewMap(entries) => entries.iter().flat_map(|(k, v)| [*k, *v]).collect(),
             TExprKind::NewList(items)
