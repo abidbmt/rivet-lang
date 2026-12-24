@@ -1,0 +1,448 @@
+use rivet.act.{host, screen_of, Host, Nothing, Press, RATE, Rules, Screen, Since, Step, Thing}
+use wire.{Wire, connect}
+
+-- A `Since` in every place a thing can hold one: each must be as old on the server as on every screen, on a
+-- server just started as on one that has run for a week.
+pub enum Doing {
+    Ready
+    Swing(since: Since, place: int)
+}
+
+pub struct Wound {
+    since: Since = Since()
+}
+
+pub struct Arm {
+    raised: Since = Since()
+}
+
+pub struct Body {
+    arm: Arm = Arm()
+}
+
+pub struct Near {
+    since: Since = Since()
+    chill: Since? = nil
+    doing: Doing = .Ready
+    body: Body = Body()
+    wounds: [Wound] = []
+    buffs: [string: Since] = [:]
+    struck: int = 0
+}
+
+pub struct Own {
+    rest: Since = Since()
+    aches: [Since] = []
+}
+
+pub struct Kept {
+    calm: Since = Since()
+    pair: (Since, int) = (Since(), 1)
+}
+
+pub struct Hands {
+    chill: Press = Press(keep: 0.3)
+    strike: Press = Press(keep: 0.3)
+}
+
+type One = Thing[Near, Own, Kept, Hands]
+type Now = Step[Near, Own, Kept, Hands, Nothing]
+type Act = Rules[Near, Own, Kept, Hands, Nothing]
+
+let WEEK = 7 * 24 * 60 * 60 * RATE
+
+-- As the Cold blade does: what they are at takes twice as long from now on, and goes on from where it is.
+fn slow(near: Near) {
+    near.chill = Since()
+    near.since.start(ago: near.since.age() * 2)
+}
+
+fn step(one: One, at: Now) {
+    let near = one.near
+
+    if one.hands.chill.take() {
+        slow(near)
+        near.doing = .Swing(Since(), 1)
+        near.wounds.push(Wound())
+        near.buffs["cold"] = Since()
+
+        -- Each of these is new in this very step.
+        near.wounds[near.wounds.len()].since.freeze(0.1)
+        near.buffs["cold"]!.start(ago: 3)
+
+        if let own = one.own_part {
+            own.aches.push(Since())
+        }
+    }
+
+    if one.hands.strike.take() {
+        near.since.freeze(0.2)
+
+        for other in at.things() {
+            if at.server and other.id != one.id {
+                other.near.since.freeze(0.1)
+                other.near.struck += 1
+            }
+        }
+    }
+
+    if (near.chill?.age() ?? 0) >= 3 {
+        near.chill = nil
+    }
+}
+
+fn rules() -> Act {
+    Rules(
+        near: Near(),
+        own: Own(),
+        kept: Kept(),
+        hands: Hands(),
+        step: step,
+        careful: true,
+    )
+}
+
+struct Rig {
+    wire: Wire
+    server: Host[Near, Own, Kept, Hands, Nothing]
+    screens: [Screen[Near, Own, Kept, Hands, Nothing]] = []
+
+    fn join(self, player: Player) -> Screen[Near, Own, Kept, Hands, Nothing] {
+        let screen = screen_of(rules(), player, |_| {})
+        connect(self.wire, self.server, screen)
+        self.screens.push(screen)
+        screen
+    }
+
+    fn run(self, steps: int) {
+        for _ in 1..steps {
+            let time = self.wire.now
+
+            for screen in self.screens {
+                screen.frame(1 / 60)
+            }
+
+            self.wire.deliver(time + 1 / 120)
+            self.server.turn()
+            self.wire.deliver(time + 1 / 60)
+        }
+    }
+}
+
+-- A server that has run for so many steps.
+fn rig(ran: int = 0, ping: number = 0.1, loss: number = 0) -> Rig {
+    let server = host(rules())
+    server.at.tick = ran
+    server.time = ran / RATE
+    Rig(wire: Wire(ping: ping, loss: loss), server: server)
+}
+
+-- The age of each of them, by where it is.
+fn ages(near: Near) -> [string: number] {
+    let all = ["since": near.since.age(), "arm": near.body.arm.raised.age()]
+
+    if let chill = near.chill {
+        all["chill"] = chill.age()
+    }
+
+    if let Swing(since, _) = near.doing {
+        all["swing"] = since.age()
+    }
+
+    for (i, wound) in near.wounds.enumerate() {
+        all["wound {i}"] = wound.since.age()
+    }
+
+    for (name, buff) in near.buffs {
+        all["buff {name}"] = buff.age()
+    }
+
+    all
+}
+
+test fn same(a: [string: number], b: [string: number], apart: number = 1e-6) {
+    let keys: [string] = []
+
+    for (key, age) in a {
+        keys.push(key)
+
+        if math.abs(age - (b[key] ?? -1000)) > apart {
+            print("{key}: {age} and {b[key] ?? -1000}")
+        }
+
+        expect(math.abs(age - (b[key] ?? -1000)) <= apart)
+    }
+
+    expect(b.len() == keys.len())
+}
+
+-- What a screen shows of a thing is what the server had at that moment.
+test fn shown_right(r: Rig, screen: Screen[Near, Own, Kept, Hands, Nothing], one: One) {
+    let moment = screen.shown
+    let there = screen.near(screen.at.thing(one.id)!)
+    same(ages(there), ages(one.near_at(moment)))
+    let told = screen.at.thing(one.id)!.near_at(moment)
+    same(ages(told), ages(one.near_at(moment)))
+    expect(r.server.at.tick > moment)
+}
+
+test("each one counts wherever a thing holds it, on the server, on her own screen and on another's") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+
+    for ran in [0, 120, WEEK] {
+        let r = rig(ran)
+        let hers = r.join(ana)
+        let his = r.join(bo)
+        let one = r.server.add(ana)
+        let _ = r.server.add(bo)
+        r.run(60)
+        let was = hers.backs
+        hers.hands.chill.press()
+        r.run(50)
+        let there = ages(one.near)
+        expect(there.len() == 6)
+        expect(there["arm"]! > 1.8 and there["chill"]! > 0.5 and there["wound 1"]! > 0.4)
+        expect(math.abs(there["buff cold"]! - there["chill"]! - 3) < 1e-6)
+        expect(math.abs(there["swing"]! - there["wound 1"]! - 0.1) < 1e-6)
+        shown_right(r, his, one)
+
+        -- Her own runs ahead of the server's, all by the same.
+        let mine = hers.own()!
+        let ahead = (hers.at.tick - r.server.at.tick) / RATE
+        let own = ages(mine.near)
+
+        for (key, age) in there {
+            expect(math.abs(own[key]! - age - ahead) < 1e-6)
+        }
+
+        expect(math.abs(mine.own().aches[1].age() - one.own().aches[1].age() - ahead) < 1e-6)
+        expect(math.abs(mine.own().rest.age() - one.own().rest.age() - ahead) < 1e-6)
+        expect(one.kept().calm.steps() == 110)
+        let (paired, _) = one.kept().pair
+        expect(paired.steps() == 110)
+        expect(hers.backs == was)
+    }
+}
+
+test("on a server that has just started, what began before it counts") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    let r = rig()
+    let hers = r.join(ana)
+    let one = r.server.add(ana)
+    let other = r.server.add()
+    r.run(30)
+    one.near.since.start(ago: 5)
+    other.near.since.start(ago: 60)
+    one.kept().calm.start(ago: 2)
+    one.own().rest.start(ago: 1000)
+    expect(one.near.since.steps() == 300)
+    r.run(30)
+    expect(one.near.since.steps() == 330 and one.kept().calm.steps() == 150 and one.own().rest.steps() == 60030)
+    let (part, first) = other.near.since.phase(59, 1, 5)
+    expect(part == 3 and not first)
+    expect(hers.own()!.near.since.steps() == 330 + hers.at.tick - r.server.at.tick)
+
+    -- Who comes late hears of it as it is.
+    let his = r.join(bo)
+    r.run(30)
+    shown_right(r, his, one)
+    shown_right(r, his, other)
+    expect(his.near(his.at.thing(other.id)!).since.age() > 60)
+}
+
+test("one that isn't in a thing yet does all that one in a thing does") {
+    let ana = await join("Ana")
+    let r = rig()
+    let _ = r.join(ana)
+    let one = r.server.add(ana)
+    r.run(10)
+    let since = Since()
+    expect(since.age() == 0 and since.steps() == 0 and not since.frozen())
+    since.start(ago: 2)
+    since.freeze(0.1)
+    since.freeze(0.2)
+    since.freeze(0.05)
+    expect(math.abs(since.age() - 2) < 1e-6 and since.age_at(5) == 2)
+    let (part, first) = since.phase(1, 2)
+    expect(part == 2 and not first)
+    one.near.chill = since
+    r.run(1)
+    expect(since.age() == 2 and not since.frozen())
+    r.run(1)
+    expect(since.age() == 2 and since.frozen())
+    r.run(11)
+    expect(since.age() == 2 and since.frozen())
+    r.run(6)
+    expect(math.abs(since.age() - 2.1) < 1e-6 and not since.frozen())
+
+    -- For ever ago is long ago, and a time to come is now.
+    since.start(ago: math.huge)
+    expect(since.age() > 1000000)
+    r.run(30)
+    expect(since.age() > 1000000)
+    since.start(ago: -3)
+    expect(since.age() == 0)
+}
+
+test("a moment is asked as often as one likes, and nothing of the thing changes by it") {
+    let ana = await join("Ana")
+    let r = rig()
+    let hers = r.join(ana)
+    let one = r.server.add(ana)
+    r.run(60)
+    hers.hands.chill.press()
+    r.run(40)
+    let before = ages(one.near)
+    let now = r.server.at.tick
+    let early = one.near_at(now - 20)
+    let late = one.near_at(now - 4.5)
+    expect(math.abs(late.since.age() - early.since.age() - 15.5 / RATE) < 1e-6)
+    expect(math.abs(late.body.arm.raised.age() - early.body.arm.raised.age() - 15.5 / RATE) < 1e-6)
+    expect(math.abs(one.near.since.age_at(now - 20) - early.since.age()) < 1e-6)
+    late.wounds.clear()
+    late.body.arm.raised.start()
+    same(ages(one.near), before)
+    same(ages(one.near_at(now)), before)
+}
+
+-- Counted by hand: a step more in each that it doesn't stand still.
+struct Counted {
+    ran: int = 0
+    still: int = 0
+
+    -- How far it had run at each step since it last started, or since the last freeze but one: that is as far back
+    -- as it knows.
+    history: [int: int] = [:]
+    thawed: int = 0
+
+    fn start(self, tick: int, ago: int) {
+        self.ran = ago
+        self.history.clear()
+        self.history[tick] = ago
+    }
+
+    fn freeze(self, tick: int, still: int) {
+        if self.still == 0 and still > 0 {
+            for (at, _) in self.history.copy() {
+                if at < self.thawed {
+                    self.history.remove(at)
+                }
+            }
+        }
+
+        self.still = math.max(self.still, still)
+        self.thawed = tick + self.still
+    }
+}
+
+test("however it is started and frozen, it has run as many steps as were counted by hand") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    let luck = Random.new(82)
+
+    for game in 1..12 {
+        let r = rig(ran: if game % 3 == 0 { WEEK } else { game * 7 }, ping: 0.15, loss: 5)
+        let _ = r.join(ana)
+        let his = r.join(bo)
+        let one = r.server.add(ana)
+        r.run(1)
+        one.near.since.start()
+        let by_hand = Counted()
+
+        for _ in 1..300 {
+            let tick = r.server.at.tick
+            by_hand.history[tick] = by_hand.ran
+
+            match luck.NextInteger(1, 24) {
+                1 => {
+                    one.near.since.start()
+                    by_hand.start(tick, 0)
+                }
+                2 => {
+                    let ago = luck.NextInteger(0, 400)
+                    one.near.since.start(ago: ago / RATE)
+                    by_hand.start(tick, ago)
+
+                    if by_hand.still == 0 {
+                        for back in 1..30 {
+                            expect(math.abs(one.near.since.age_at(tick - back) - math.max(ago - back, 0) / RATE) < 1e-6)
+                        }
+                    }
+                }
+                3 | 4 | 5 => {
+                    let still = luck.NextInteger(0, 12)
+                    one.near.since.freeze(still / RATE)
+                    by_hand.freeze(tick, still)
+                }
+                6 => {
+                    -- The same one put into another place goes on from where it is.
+                    one.near.since = one.near.since.copy()
+                }
+                _ => {}
+            }
+
+            r.run(1)
+            let still = by_hand.still > 0
+
+            if still {
+                by_hand.still -= 1
+            } else {
+                by_hand.ran += 1
+            }
+
+            expect(one.near.since.steps() == by_hand.ran)
+            expect(one.near.since.frozen() == still)
+            expect(math.abs(one.near.since.age() - by_hand.ran / RATE) < 1e-6)
+
+            for (at, ran) in by_hand.history {
+                expect(math.abs(one.near.since.age_at(at) - ran / RATE) < 1e-6)
+            }
+        }
+
+        r.run(60)
+        shown_right(r, his, one)
+    }
+}
+
+test("on a slow line both sides count alike, also after going back") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    let luck = Random.new(7)
+
+    for ping in [0.05, 0.15, 0.3] {
+        let r = rig(ping: ping, loss: 2)
+        let hers = r.join(ana)
+        let his = r.join(bo)
+        let one = r.server.add(ana)
+        let other = r.server.add(bo)
+        r.run(60)
+
+        for _ in 1..40 {
+            let press = if luck.NextInteger(1, 2) == 1 { hers.hands.chill } else { hers.hands.strike }
+            press.press()
+
+            if luck.NextInteger(1, 2) == 1 {
+                his.hands.strike.press()
+            }
+
+            r.run(luck.NextInteger(1, 25))
+        }
+
+        r.run(120)
+        expect(one.near.struck > 5 and other.near.struck > 5)
+        expect(hers.backs > 0)
+
+        for (screen, own, else_) in [(hers, one, other), (his, other, one)] {
+            let ahead = (screen.at.tick - r.server.at.tick) / RATE
+            let mine = ages(screen.own()!.near)
+
+            for (key, age) in ages(own.near) {
+                expect(math.abs(mine[key]! - age - ahead) < 1e-6)
+            }
+
+            shown_right(r, screen, else_)
+        }
+    }
+}

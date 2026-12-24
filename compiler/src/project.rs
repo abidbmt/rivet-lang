@@ -428,7 +428,14 @@ pub fn load_repaired(
             }),
             // It parses now, and a `use` of it is wrong.
             Some((written, mut r)) if r.diags.len() < 50 => {
-                let w = repair::without(text, diag.span, (**diag).clone());
+                let mut w = repair::without(text, diag.span, (**diag).clone());
+                // A line that was told already isn't told twice.
+                if r.diags
+                    .iter()
+                    .any(|d| w.blanked[0].start <= d.span.start && d.span.start <= w.blanked[0].end)
+                {
+                    w.diags.clear();
+                }
                 r.add(w);
                 Some((written, r))
             }
@@ -696,7 +703,8 @@ pub struct Use {
 
 /// The files a file uses, in order, or why it doesn't parse.
 pub fn uses_of(text: &str) -> Result<Vec<Use>, crate::diag::Diagnostic> {
-    let tree = crate::syntax::parse(text)?;
+    // A mended text's too; a file as written is read strictly after this.
+    let tree = crate::syntax::parse_mended(text)?;
     let mut out = Vec::new();
     for &id in &tree.top {
         if let crate::syntax::tree::StmtKind::Decl {

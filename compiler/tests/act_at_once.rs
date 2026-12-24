@@ -76,6 +76,7 @@ fn the_fight_on_a_bad_network() {
 #[test]
 fn the_library_and_the_game_on_its_page() {
     passes(PERFECT, "edges");
+    passes(PERFECT, "since");
     passes(PERFECT, "dash");
     passes(LATE, "dash");
 }
@@ -193,6 +194,7 @@ fn the_network_is_one_file() {
     for game in [
         "act-at-once/car",
         "act-at-once/edges",
+        "act-at-once/since",
         "act-attack/short",
         "act-attack/lies",
         "car/pair",

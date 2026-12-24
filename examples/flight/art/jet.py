@@ -2,7 +2,7 @@
 
 The greys are the US Air Force's two-tone scheme: dark over the back and the wings, lighter below, at the nose and the
 fin. No unit's and no maker's mark is on it."""
-import io, math, sys
+import io, math, os, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 import jet_shape as J
@@ -429,6 +429,12 @@ def main(out, pixels):
     fog[:, (0, w // 2 - 1, w // 2, w - 1), 3] = 0
     told = write_glb(out, solids, sheet, dict(Skin=dict(pictures=dict(color=jpeg(color), rough=jpeg(rough), normal=jpeg(normal))),
                      Glass=dict(color=(.035, .040, .034, .40), rough=.04), Marks=dict(color=(1, .19, .015, 1), rough=.5), Glow=dict(color=(1, .8, .6, 1), rough=.5), Cloud=dict(picture=png(fog), rough=1)), points)
+    # The burner's light: round, and soft to its edge.
+    y, x = np.mgrid[-1:1:256j, -1:1:256j]
+    low = math.exp(-(1 / .38) ** 2)
+    light = np.full((256, 256, 4), 255, np.uint8)
+    light[..., 3] = np.clip((np.exp(-(x * x + y * y) / .38 ** 2) - low) / (1 - low), 0, 1) * 255
+    Image.fromarray(light).save(os.path.join(os.path.dirname(out) or '.', 'glow.png'))
     Image.fromarray(color).resize((1600, 1600), Image.BOX).save(out.replace('.glb', '-sheet.jpg'), quality=88)
     print(sum(t for _, t in told), 'triangles,', round(sheet.k), 'pixels a metre')
 

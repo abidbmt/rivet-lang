@@ -77,6 +77,7 @@ Lists the game's structs, enums and functions, file by file, each with the first
 | `rivet.melee.Paces`, `Paces`, `Fight.step` | a thing of the framework, whether the game uses it yet or not |
 | `rivet` | every part of the framework |
 | `docs/guides/swords.md` | a guide that a comment names, by its sections |
+| `language.md`, `docs/style.md` | every form of Rivet, and which one to write for a job |
 | `Part`, `Part.Touched`, `math.floor`, `Vector3`, `Enum.Material` | Roblox's, as Rivet types it |
 | `list`, `list.sort`, `print` | Rivet's own |
 
@@ -176,7 +177,7 @@ pub fn pick[T](items: [T], chance: fn(T) -> number, roll: number) -> T? {
 }
 ```
 
-Words that name nothing are a question, and the answer is the parts, the things in them and the sections of the guides that say the most of those words: `rivet doc "throw a stone"`, `rivet doc how fast one walks`. A name that is nearly right is answered as the one it is near.
+Words that name nothing are a question, and the answer is the parts, the things in them, and the sections of the guides and of Rivet's forms that say the most of those words: `rivet doc "throw a stone"`, `rivet doc how fast one walks`. A name that is nearly right is answered as the one it is near.
 
 ### `rivet uses [<project>] <name>`
 
