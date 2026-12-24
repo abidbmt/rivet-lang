@@ -1088,25 +1088,42 @@ test("who is out of reach for a quarter of a second isn't seen standing there") 
         made
     }
 
-    let r = rig(ana, make, jitter: 1)
-    let _ = r.server.add(ana)
-    let one = r.server.add()
-    one.near.x = 50
-    r.run(300)
-
-    -- The messages came so unevenly that she sees all half a second later, and now they come at once.
-    r.wire.jitter = 0
+    var frames = 0
     var seen = 0
 
-    for n in 1..100 {
-        one.near.x = if n <= 15 { 80 } else { 50 }
-        r.run(1)
-        seen += r.screen.things().len() - 1
+    for seed in 1..5 {
+        let r = rig(ana, make, jitter: 1, seed: seed)
+        let _ = r.server.add(ana)
+        let one = r.server.add()
+        one.near.x = 50
+        r.run(300)
+
+        -- The messages came so unevenly that she sees all half a second later, and now they come at once.
+        r.wire.jitter = 0
+        let show = r.server.show
+        var gone = 0
+
+        r.server.show = |player, packet| {
+            gone = if packet.gone.len() > 0 { packet.tick } else { gone }
+            show(player, packet)
+        }
+
+        for n in 1..100 {
+            one.near.x = if n <= 15 { 80 } else { 50 }
+            r.run(1)
+
+            -- The server looks who is near four times a second, and her moment may jump on in between.
+            if gone > 0 and r.screen.shown > gone and r.screen.shown < gone + 14 {
+                frames += 1
+                seen += r.screen.things().len() - 1
+            }
+        }
+
+        expect(r.screen.things().len() == 2)
     }
 
-    print("seen in {seen} of 100 frames, and it was gone for 15 steps")
-    expect(seen <= 86)
-    expect(r.screen.things().len() == 2)
+    print("seen in {seen} of the {frames} frames that show when it was gone")
+    expect(seen == 0 and frames > 10)
 }
 
 test("what is given to her and on to nobody in one step isn't hers") {
