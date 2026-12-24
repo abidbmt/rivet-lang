@@ -25,6 +25,7 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [seats.rivet](seats.rivet) | Who sits where: in, out, and from seat to seat |
 | [outline.rivet](outline.rivet), [shape.rivet](shape.rivet) | The corners of the armour, and the grey body cut from them |
 | [aboard.rivet](aboard.rivet) | A vehicle and its crew as this screen draws them |
+| [surface.rivet](surface.rivet) | The ground as one surface of triangles, from the numbers the wheels use |
 | [world.rivet](world.rivet), [drawn.rivet](drawn.rivet) | The valley, the vehicles and the men as grey boxes |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [told.rivet](told.rivet) | The controls, what is seen from each seat, and the instruments |
 | [taught.rivet](taught.rivet) | What the road teaches, a key and a few words once: to drive, to show the crew an enemy, the gun, its sight and its other shell |
@@ -33,6 +34,7 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [proof.rivet](proof.rivet), [shot.rivet](shot.rivet) | The car and the gun against their figures |
 | [rough.rivet](rough.rivet), [played.rivet](played.rivet), [walked.rivet](walked.rivet), [measure.rivet](measure.rivet) | The crew over a bad connection, at other frame rates, at their own keys, and getting in and out |
 | [friends.rivet](friends.rivet) | Programs in the seats that no player has |
+| [seen.rivet](seen.rivet) | The ground one sees against the ground one drives on |
 | [steady.rivet](steady.rivet) | The gun and the picture, while the car drives over the ruts |
 
 A new player begins at the wheel, on a straight road of 150 metres, and with W alone stays on it for 230. E gets in and out, and 1, 2 and 3 are the seats: driver, gunner, commander. The mouse looks round, or turns the turret. The right mouse button looks through the sight, or the commander's glasses: held, or a tap for each of their two steps, and the wheel goes between them. V goes behind the car, and the gunner aims from there too, at the middle of the picture; the ring is where the gun points.
@@ -44,6 +46,8 @@ The gunner: what he aims at is a way in the valley, not in the car, so it stays 
 A program among them does what Q says: at an enemy's car, the driver stops and the gunner fires at it; at a place, the driver goes there along the road and waits there for half a minute. Left alone, they drive to the farm and back, and fight whom they meet. A program changes places with whoever wants its seat. When no player is in the car, it stays where it is. When a player gets out, it stops and waits for them, until somebody in it says with Q where to go.
 
 What a shell goes through, the car loses: its engine, its gearbox, a wheel, the turret's ring, the gun. A man who is hit is out for 12 seconds, and another can take his seat meanwhile. A car is lost when more than half of its crew is out at once, when its ammunition is hit, or 14 seconds after its fuel is. Its crew has a new one 8 seconds later, also those who jumped out. R leaves a car that won't drive again, which is for its driver to say when that is a player.
+
+Each player's machine makes the ground when the game starts, with Roblox's `EditableMesh`. Studio needs nothing for it. Before the game is published, turn on "Allow Mesh / Image APIs" for it, in the Creator Hub under Experience Settings, Security: without it there is no ground to see.
 
 ## Whose work is in it
 
