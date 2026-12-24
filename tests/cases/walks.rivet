@@ -2,7 +2,7 @@
 -- copy, its clocks set, and what it was between two steps. Each says what the walk over `any` says,
 -- which looks at every value as the game runs.
 
-use rivet.act.{RivetClock, Since}
+use rivet.act.{RivetClock, Since, put}
 use rivet.walks.{RivetBlends, RivetWalks, blended, copied, wound}
 
 enum Way { Left, Right, Up }
@@ -108,6 +108,13 @@ fn told(value: any) -> string {
     "{value}"
 }
 
+-- One that began at this step.
+fn since(tick: int) -> Since {
+    let made = Since()
+    put(made, tick)
+    made
+}
+
 fn busy(n: number) -> Man {
     Man(
         at: Vector3(n, 2, 3),
@@ -121,9 +128,9 @@ fn busy(n: number) -> Man {
         lit: n > 1,
         name: "Bo {n}",
         seat: Seat(car: 1, place: 2),
-        maybe: Since(began: 4),
+        maybe: since(4),
         spare: Hold(still: n / 3),
-        blows: [Blow(harm: n), Blow(harm: 2.5, since: Since(began: 7))],
+        blows: [Blow(harm: n), Blow(harm: 2.5, since: since(7))],
         places: if n > 1 { [Vector3(n, 0, 0)] } else { [Vector3(n, 0, 0), Vector3(0, n, 0)] },
         maybes: ["a": n * 0.5, "b": 0.25],
         springs: [3: Spring(at: Vector3(n, n, n))],
@@ -139,7 +146,8 @@ test("a copy holds the same, and shares nothing that a step may change") {
         man.walks.wind(one, RivetClock(tick: 9), 9)
         let copy = man.walks.copy(one)
         expect(told(copy) == told(copied(one)))
-        expect(copy.since.clock == nil)
+        expect(string.find(told(copy), "clock") == nil and string.find(told(one), "clock: ") != nil)
+        man.walks.wind(copy, RivetClock(tick: 77), 77)
         copy.hold.carry.at = Vector3(9, 9, 9)
         copy.blows.push(Blow(harm: 1))
         copy.counts.push(3)
@@ -148,7 +156,7 @@ test("a copy holds the same, and shares nothing that a step may change") {
         copy.tree.twigs.push(Twig())
 
         if copy.blows.len() > 1 {
-            copy.blows[1].since.began = 77
+            copy.blows[1].since.start()
         }
 
         if let spring = copy.springs[3] {
@@ -157,7 +165,7 @@ test("a copy holds the same, and shares nothing that a step may change") {
 
         if let Path(stops, since) = copy.plan {
             stops.push(Vector3.zero)
-            since.began = 77
+            since.start()
         }
 
         expect(told(man.walks.copy(one)) == told(copied(one)))
@@ -173,13 +181,17 @@ test("every clock is set, and what was just made begins now") {
     man.walks.wind(one, clock, 12)
     wound(other, clock, 12)
     expect(told(one) == told(other))
-    expect(one.since.began == 12 and one.maybe!.began == 4)
-    expect(one.blows[1].since.began == 12 and one.blows[2].since.clock == clock)
+    expect(one.since.steps() == 0 and one.maybe!.steps() == 8)
+    expect(one.blows[1].since.steps() == 0 and one.blows[2].since.steps() == 5)
 
     match one.plan {
-        Path(_, since) => expect(since.began == 12)
+        Path(_, since) => expect(since.steps() == 0)
         _ => expect(false)
     }
+
+    -- They all count by the one clock.
+    clock.tick = 14
+    expect(one.since.steps() == 2 and one.blows[2].since.steps() == 7)
 }
 
 test("between two steps each number and place is on its way") {
@@ -222,7 +234,7 @@ test("a list and one value are walked too") {
     let blows = [Blow(harm: 1.5), Blow(harm: 2)]
     let later = [Blow(harm: 2.5)]
     list.walks.wind(blows, RivetClock(tick: 3), 3)
-    expect(blows[2].since.began == 3)
+    expect(blows[2].since.steps() == 0 and blows[2].since.tick() == 3)
     expect(told(list.walks.copy(blows)) == told(copied(blows)))
     expect(told(list.blends.blend(blows, later, 0.5)) == told(blended(blows, later, 0.5)))
     let one: Rules[number] = Rules()
