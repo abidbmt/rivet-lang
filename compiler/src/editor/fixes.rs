@@ -58,10 +58,14 @@ pub fn in_parts(file: &SourceFile, at: Span, fix: &Fix) -> Option<Vec<(usize, Sp
 
 /// A fix with its spans moved from the joined text into its own file's.
 fn shift(fix: &Fix, base: u32) -> Fix {
-    let by = |s: Span| Span {
+    moved(fix, |s: Span| Span {
         start: s.start.saturating_sub(base),
         end: s.end.saturating_sub(base),
-    };
+    })
+}
+
+/// A fix with each of its spans put through `by`.
+pub fn moved(fix: &Fix, by: impl Fn(Span) -> Span) -> Fix {
     match fix.clone() {
         Fix::Replace { title, span, text } => Fix::Replace {
             title,
@@ -287,6 +291,33 @@ fn unname(text: &str, name: Span) -> Option<Vec<(Span, String)>> {
         },
         String::new(),
     )])
+}
+
+/// The edit that has a file `use module.{name}`: the name in the braces it
+/// has for that file, in order, or a line of its own.
+pub fn use_name(text: &str, module: &str, name: &str) -> (Span, String) {
+    let head = format!("use {module}.{{");
+    let mut at = 0;
+    for line in text.split_inclusive('\n') {
+        if let Some(rest) = line.strip_prefix(&head)
+            && let Some(close) = rest.find('}')
+        {
+            let place = (at + head.len() + close) as u32;
+            let first = rest[..close].trim().is_empty();
+            let new = if first {
+                name.to_string()
+            } else {
+                format!(", {name}")
+            };
+            let span = Span {
+                start: place,
+                end: place,
+            };
+            return (span, new);
+        }
+        at += line.len();
+    }
+    add_use(text, &format!("{module}.{{{name}}}"))
 }
 
 /// `use name` after the file's last top-level `use`, or above its first

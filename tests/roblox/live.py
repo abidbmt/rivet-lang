@@ -9,14 +9,19 @@ three coins then five, and tests/roblox/live.luau puts each into a server of
 the test place with the plugin's own `Sync.restart`, then runs the start
 script the build sent, as Studio would run it. After the second run the
 first run's coins and remotes must be gone, the place's own instances kept,
-and the second run's there. Nothing is saved. Exits 1 if a check failed.
+and the second run's there. A third save changes only a number the game reads
+as it runs: `rivet dev` sends it without a model, the plugin's own `Sync.turn`
+puts it into the running game, and nothing starts again. The panel with the
+numbers is drawn too. Nothing is saved. Exits 1 if a check failed.
 """
+import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -24,6 +29,7 @@ sys.path.insert(0, HERE)
 from sync import Dev  # noqa: E402
 
 GAME = """let COINS = {coins}
+let SPEED = {speed}    -- studs a second
 
 for i in 1..COINS {{
     Part(
@@ -35,6 +41,10 @@ for i in 1..COINS {{
 }}
 
 synced var round = 1
+
+every(0.1) {{
+    workspace.SetAttribute("Speed", SPEED)
+}}
 
 client {{
     print("round {{round}}")
@@ -55,7 +65,7 @@ def main():
     os.makedirs(game)
     main_rivet = os.path.join(game, "main.rivet")
     with open(main_rivet, "w", encoding="utf-8") as f:
-        f.write(GAME.format(coins=3))
+        f.write(GAME.format(coins=3, speed=2))
     sent = []
     dev = Dev(game, plugins)
     try:
@@ -63,9 +73,22 @@ def main():
         sent.append(texts[0])
         time.sleep(2)
         with open(main_rivet, "w", encoding="utf-8") as f:
-            f.write(GAME.format(coins=5))
+            f.write(GAME.format(coins=5, speed=2))
         version, texts = dev.sync(version, 0)
         sent.append(texts[0])
+        with open(main_rivet, "w", encoding="utf-8") as f:
+            f.write(GAME.format(coins=5, speed=4))
+        base = f"http://127.0.0.1:{dev.port}"
+        with urllib.request.urlopen(
+            f"{base}/sync?after={version}&good=0&playtest=1&starts=1&place=play", timeout=30
+        ) as resp:
+            build = json.loads(resp.read())
+        print(f"  the save of a number: {build['said']!r}, starts {build['starts']}")
+        if "model" in build or build["starts"] != 1:
+            print("FAIL a save of only a number would start the match again")
+            return 1
+        with urllib.request.urlopen(f"{base}/numbers?after=0", timeout=30) as resp:
+            sent.append(resp.read())
     finally:
         dev.stop()
 
@@ -73,6 +96,8 @@ def main():
         task = f.read()
     with open(os.path.join(ROOT, "compiler", "src", "sync", "plugin.luau"), encoding="utf-8") as f:
         task = task.replace("{{PLUGIN}}", f.read())
+    with open(os.path.join(ROOT, "compiler", "src", "sync", "panel.luau"), encoding="utf-8") as f:
+        task = task.replace("{{PANEL}}", f.read())
     task_path = os.path.join(work, "live.luau")
     with open(task_path, "w", encoding="utf-8") as f:
         f.write(task)

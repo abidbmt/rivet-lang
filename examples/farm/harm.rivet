@@ -3,7 +3,7 @@ use bullet.{Flight}
 use field.{field}
 use numbers.{numbers}
 use rounds.{Hit, Met, Round, flies, flies_on}
-use soldier.{Now, Soldier, go, grip}
+use soldier.{Now, Soldier, fallen, go, grip}
 
 -- The bullets on the server, and what they do to who they hit or only pass. The server alone decides it.
 
@@ -42,6 +42,13 @@ pub fn fly_on(man: Soldier, at: Now) {
 fn hurt(man: Soldier, part: Part, round: Round, at: Now) {
     let shooting = numbers.shooting
     let kept = man.kept()
+    let far = (round.came - man.near.at).Magnitude
+
+    -- The shooter's screen still showed them standing: who has fallen falls once.
+    if fallen(man.near) {
+        hits.push(Hit(of: round.of, number: round.number, who: man.id, dead: false, far: far))
+        return
+    }
 
     kept.health -= match part {
         Head => shooting.head
@@ -50,7 +57,7 @@ fn hurt(man: Soldier, part: Part, round: Round, at: Now) {
     }
 
     let dead = kept.health <= 0
-    hits.push(Hit(of: round.of, number: round.number, who: man.id, dead: dead, far: (round.came - man.near.at).Magnitude))
+    hits.push(Hit(of: round.of, number: round.number, who: man.id, dead: dead, far: far))
     at.tell(.Struck(of: man.id, by: round.of, number: round.number, from: round.came, part: part, dead: dead))
 
     if dead {

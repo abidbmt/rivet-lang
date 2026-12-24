@@ -2,11 +2,15 @@
 //! from the compiler. `analysis.rs` answers from the lexer and the checker's
 //! `names.rs`; `server.rs` speaks the Language Server Protocol, with messages read
 //! and written by `crate::json`; `fixes.rs` makes a diagnostic's fixes into
-//! edits; `outline.rs` lists what a file declares.
+//! edits; `outline.rs` lists what a file declares; `repair.rs` reads code half
+//! written; `complete.rs` says what fits at the cursor.
 
 pub mod analysis;
+pub mod complete;
 pub mod fixes;
 pub mod grammar;
 pub mod outline;
+pub mod repair;
 pub mod server;
 pub mod signature;
+pub mod spot;

@@ -193,6 +193,11 @@ pub fn signatures(a: &Analysis, callee: Option<u32>, call: &Call) -> Vec<Sig> {
     out
 }
 
+/// The signatures of something the program declares.
+pub fn of(a: &Analysis, sym: Sym, call: &Call) -> Vec<Sig> {
+    own(a, sym, call).into_iter().collect()
+}
+
 /// The signature of something the program declares.
 fn own(a: &Analysis, sym: Sym, call: &Call) -> Option<Sig> {
     let p = &a.program;
@@ -261,7 +266,7 @@ fn own(a: &Analysis, sym: Sym, call: &Call) -> Option<Sig> {
 
 /// A signature from the description hover shows for Roblox's and Luau's
 /// functions, such as `math.clamp(x: number, min: number, max: number) -> number`.
-fn from_text(desc: &str) -> Option<Sig> {
+pub fn from_text(desc: &str) -> Option<Sig> {
     let open = desc.find('(')?;
     let mut depth = 0;
     let mut close = None;
