@@ -1,6 +1,6 @@
 # The farm
 
-The first slice of the plan (step 4): a rifle fight around a farmhouse, the farm in grey boxes until the fight feels right. Slow and deadly: no crosshair, no hit mark, no count of rounds.
+The first slice of the plan (step 4): a rifle fight around a farmhouse, an old farm between dry-stone walls, late on an autumn afternoon. Slow and deadly: no crosshair, no hit mark, no count of rounds.
 
 You are not a Roblox character. A soldier is a thing of [rivet.act](../../framework/act.md): one step moves it, 60 times a second, on the server and at once on your own machine. The same step moves a bot.
 
@@ -9,7 +9,11 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | File | What it holds |
 |---|---|
 | [numbers.rivet](numbers.rivet) | Every number that tunes the feel, under its name. They change while the game runs |
-| [field.rivet](field.rivet) | The farm, 120 by 120 metres, as one list of boxes: the parts you see and the walls you walk into come from it |
+| [field.rivet](field.rivet) | The farm, 120 by 120 metres, as one list of boxes. They are what stops a body and a bullet, and nobody sees them |
+| [stands.rivet](stands.rivet), [built.rivet](built.rivet), [pieces.rivet](pieces.rivet) | What is seen instead: which shape stands on which box, and what grows between them. A box that moves takes its shape along |
+| [soil.rivet](soil.rivet) | Where the ground is grass, mud or track |
+| [kit.rivet](kit.rivet), [dressed.rivet](dressed.rivet) | The shapes themselves, and each player's machine putting them up |
+| [stood.rivet](stood.rivet) | Tests that what is drawn stands where its box is |
 | [soldier.rivet](soldier.rivet) | What a soldier is here, and who knows what of them |
 | [look_over.rivet](look_over.rivet) | A low wall stops a soldier a little before it, so that it stays in the picture |
 | [harm.rivet](harm.rivet) | What a hit does, and a bullet that passes |
@@ -39,6 +43,10 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [battle.rivet](battle.rivet) | The bots fight each other, and the numbers say what kind of fight it is |
 
 W, A, S and D walk, Shift runs, C crouches, Q and E lean, Space climbs what is up to your chest. The left button fires, the right one brings the sight up, and Shift then holds your breath. R changes the magazine; hold it to take the magazine out and see how much is in it. V switches between single shots, which is how you begin, and automatic.
+
+## A new thing in the field
+
+Add its box to field.rivet. If it is a wall, a hedge, a tree, a bale or boards of a size the farm already has, it is dressed by itself. Anything else needs a shape in `art/place/kit.glb`, as large as its box, and its size in `FITS` in built.rivet; until then a test says that the box is grey. After a change to `art/place/`, `rivet assets examples/farm <place>` sends the files, and `python3 art/place/src/materials.py` writes the materials and the light into `place/`.
 
 ## Whose work is in it
 

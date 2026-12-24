@@ -52,10 +52,11 @@ pub struct Habits {
     links: int = 1
     weight: int = 1
 
-    -- One who throws does so from this far, in studs. 0 for whoever strikes by hand.
+    -- How near one who throws comes to whom they fight, in studs, middle to middle: from there on they stop and throw,
+    -- and from farther off they walk nearer first. 0 for whoever strikes by hand.
     throws_from: number = 0
 
-    -- They back away from whoever is nearer than this.
+    -- Who throws backs away from whoever is nearer than this, in studs.
     backs_from: number = 0
 
     -- Seconds between two throws, and between two rows of a friend's, and up to how many more, by luck.

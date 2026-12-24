@@ -1,0 +1,13 @@
+<roblox version="4">
+  <Item class="MaterialVariant" referent="RBX7">
+    <Properties>
+      <string name="Name">Plaster</string>
+      <token name="BaseMaterial">2310</token>
+      <float name="StudsPerTile">8</float>
+      <token name="MaterialPattern">0</token>
+      <Content name="ColorMap"><url>rbxassetid://87374541430376</url></Content>
+      <Content name="NormalMap"><url>rbxassetid://85784366435158</url></Content>
+      <Content name="RoughnessMap"><url>rbxassetid://134106630298830</url></Content>
+    </Properties>
+  </Item>
+</roblox>
