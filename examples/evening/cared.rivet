@@ -1,9 +1,10 @@
 use arena.{arena}
 use care.{care_passes, hurt, lift, load, lower}
 use carers.{carers_think, truck_thinks}
-use evening.{Mine, choose, evening, who_is}
+use evening.{Mine, choose, evening, plan, who_is}
 use evening_clock.{HOME}
 use life.{BLEEDING, DYING}
+use north.{at_peace}
 use numbers.{METRE, numbers}
 use people.{Evening, Mark, Role, Squad}
 use squads.{squads_think}
@@ -155,6 +156,7 @@ fn body_of(player: Player) -> string {
 }
 
 test("a player who dies is somebody else minutes later, and knows nothing") {
+    at_peace(evening, plan)
     numbers.evening.gathers = 60
     numbers.caring.recruit_in = 4
     let ana = await join("Ana")
@@ -190,7 +192,10 @@ test("a player who dies is somebody else minutes later, and knows nothing") {
 }
 
 test("a squad far from the camp gets its recruit by truck") {
+    at_peace(evening, plan)
+    evening.owned.find(|owned| owned.place == .Ford)!.side = .South
     numbers.evening.gathers = 60
+    numbers.driving.waits = 5
     await task.wait(1)
     let tail = evening.truck.tail(0)
     let squad = evening.of_squad(1)

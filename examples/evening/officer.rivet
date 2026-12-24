@@ -1,8 +1,14 @@
+use carers.{front}
 use numbers.{METRE, numbers}
 use orders.{send}
-use people.{Evening, Trooper}
+use people.{Evening, Squad, Trooper}
 use valley.{Place}
 use ways.{Ways}
+
+let REST = 4 * 60
+
+-- Where beside a place's middle each squad goes, in metres.
+let SIDES = [(-10, -16), (-10, 16), (-4, 0), (6, 22)]
 
 -- What a program does as the officer: it draws the same orders a player would.
 
@@ -24,20 +30,58 @@ pub fn officer_thinks(evening: Evening, ways: Ways) {
         }
     }
 
-    for squad in evening.squads {
-        let leader = evening.leader(squad.number) ?? continue
+    -- A look at the map three times a minute.
+    if evening.clock < evening.plans {
+        return
+    }
 
-        -- The first two take the ford, the others go past it to the farm.
-        if officer.paper.orders.find(|order| order.squad == squad.number) == nil {
-            let place = if squad.number <= 2 { Place.Ford } else { Place.Farm }
-            let beside = Vector3(-10, 0, if squad.number % 2 == 0 { 14 } else { -14 }) * METRE
-            let _ = send(evening, officer, squad.number, .Hold, way_to(ways, leader, place.at() + beside), math.floor(evening.clock) + 15 * 60)
+    evening.plans = evening.clock + 20
+    let front = front(evening)
+    let target = Place.cases.find(|place| place.at().X > front.at().X)
+    let ready = evening.squads.filter(|squad| strong(evening, squad) >= 6)
+
+    -- A squad that isn't there by its time is not waited for.
+    let away = evening.squads.filter(|squad| {
+        let order = officer.paper.orders.find(|order| order.squad == squad.number)
+        not squad.there and order != nil and order!.by > evening.clock
+    })
+
+    let last = evening.owned.find(|owned| owned.place == front)?.changed ?? 0
+
+    -- What was taken is held for some minutes before the next place, until the squads are full again.
+    let goes = target != nil and away.len() == 0 and ready.len() >= 3 and (front == .Camp or evening.clock - last > REST)
+
+    for (i, squad) in evening.squads.enumerate() {
+        let leader = evening.leader(squad.number) ?? continue
+        let has = officer.paper.orders.find(|order| order.squad == squad.number)
+
+        if goes {
+            -- One squad stays, the others go.
+            let stays = front != .Camp and squad == ready[1]
+            let place = if stays { front } else { target! }
+            let (x, z) = SIDES[(i + evening.sent) % SIDES.len() + 1]
+            let goal = place.at() + Vector3(x, 0, z) * METRE
+
+            if (has?.goal() ?? Vector3.zero - goal).Magnitude > 30 * METRE {
+                let _ = send(evening, officer, squad.number, .Hold, way_to(ways, leader, goal), math.floor(evening.clock) + 15 * 60)
+            }
+        } else if has == nil and front != .Camp {
+            let _ = send(evening, officer, squad.number, .Hold, way_to(ways, leader, front.at()), math.floor(evening.clock) + 15 * 60)
         }
+    }
+
+    if goes {
+        evening.sent += 1
     }
 }
 
+fn strong(evening: Evening, squad: Squad) -> int {
+    let leader = evening.leader(squad.number) ?? return 0
+    evening.of_squad(squad.number).filter(|man| man.up() and (man.at - leader.at).Magnitude < 120 * METRE).len()
+}
+
 -- A line as somebody draws it on a map: a point where the way turns.
-fn way_to(ways: Ways, leader: Trooper, to: Vector3) -> [Vector3] {
+pub fn way_to(ways: Ways, leader: Trooper, to: Vector3) -> [Vector3] {
     let legs = ways.walk(leader.at, to).filter(|leg| not leg.climb).map(|leg| leg.at)
     let way: [Vector3] = []
 
