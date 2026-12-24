@@ -55,7 +55,7 @@ def stone(
     chip=0.045,
     open_left=False,
     open_right=False,
-    edge=0.42,
+    edge=0.62,
     d=None,
 ):
     """One stone from u=p..q and v=r..s. Its corners are chipped, its edges fall back into the joint. An open side goes on
@@ -89,12 +89,12 @@ def stone(
     outer = ring((lo[0], lo[1], hi[0], hi[1]), 0, k * 0.8)
     inner = np.array(ring((lo[0] + bl, lo[1] + b, hi[0] - br, hi[1] - b), 0, k * 1.1))
     face = out * rng.uniform(0.25, 1) if d is None else d
-    lean = np.zeros(8) if (open_left or open_right) else rng.uniform(-0.3, 0.3, 8) * out
+    lean = np.zeros(8) if (open_left or open_right) else rng.uniform(-0.1, 0.1, 8) * out
     c = inner.mean(0) + rng.uniform(-0.12, 0.12, 2) * [w, t]
     pts = (
         [at(u, v, deep) for u, v in outer]
         + [at(u, v, face + l) for (u, v), l in zip(inner, lean)]
-        + [at(*c, face + out * rng.uniform(0.05, 0.4))]
+        + [at(*c, face + out * rng.uniform(0.0, 0.15))]
     )
     f = []
     for i in range(8):

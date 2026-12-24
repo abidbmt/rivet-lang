@@ -53,10 +53,13 @@ asset struct Grain {
 -- What is no stone.
 let CLOTH = ["Banner", "Candles", "Beds1Linen", "Beds2Linen", "RingLinen"]
 let IRON = ["Torch", "Ring"]
-let UNSHADED = ["Banner", "Candles", "Torch", "Ring", "RingLinen", "Vault", "VaultWide", "Barrel1", "Barrel2", "Groin", "GroinWide"]
+
+-- What throws a shadow. The walls, the floor and the roof do it with their dark blocks: did each stone throw its own, the
+-- joints would be black.
+let SHADED = ["Pillar", "Drum", "Corbel", "Shrine", "Grave", "Dead", "Beds1", "Beds2", "Steps"]
 let IN_THE_WAY = ["Pillar", "Drum", "Torch", "Ring"]
 
-let INSET = 0.022 * METRE       -- how far the blocks lie behind the walls one sees: their joints
+let INSET = 0.014 * METRE       -- how far the blocks lie behind the walls one sees: their joints
 
 fn block(name: string, at: Vector3, size: Vector3, parent: Instance) -> Part {
     Part(
@@ -89,6 +92,7 @@ fn shows(plan: Plan, column: int, row: int) -> bool {
 }
 
 pub fn build() {
+    workspace.FindFirstChild("Baseplate")?.Destroy()
     let plan = plan_crypt()
     let crypt = Folder(Name: "Crypt", Parent: workspace)
     let wide = WIDE * CELL
@@ -154,7 +158,7 @@ client fn set(piece: Piece, name: string, parent: Instance) {
     part.CanCollide = false
     part.CanTouch = false
     part.CanQuery = false
-    part.CastShadow = not UNSHADED.contains(name)
+    part.CastShadow = SHADED.contains(name)
 
     if CLOTH.contains(name) {
         part.Material = .Fabric
@@ -187,10 +191,9 @@ client fn flood(rooms: [Room], parent: Instance) {
             CanTouch: false,
             CanQuery: false,
             CastShadow: false,
-            Material: .Glass,
-            Color: Color3.fromRGB(38, 58, 52),
-            Transparency: 0.35,
-            Reflectance: 0.12,
+            Material: .SmoothPlastic,
+            Color: Color3.fromRGB(16, 30, 28),
+            Transparency: 0.4,
             Parent: parent,
         )
     }

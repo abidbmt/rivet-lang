@@ -10,10 +10,12 @@
                                                   under the path they know, and the one before is farm-old
     python3 tools/places.py list                  what lies there
     python3 tools/places.py try my-game out.rbxl  a place for a film or a test: any game's folder, built
-                                                  with this checkout into the owner's template
+                                                  with this checkout into the owner's template;
+                                                  --baseplate for a game without a ground of its own
 
 A place that anybody looks at is built with `build` or `try`, never without the template: a bare place
-has no sky, and a floor of its own in the plane of the game's.
+has no sky. The template's own baseplate would lie over a crypt's floor and before a city, so both take
+it out.
 
 `build` takes main's newest commit whose checks passed. A place is named by the newest pull request in it, farm-489.rbxl, and says so in play too:
 workspace:GetAttribute("Version"). A new one is nobody's until `pass`. The owner's settings come fresh from the test place each time.
@@ -67,6 +69,8 @@ KNOWN = {
 
 # Files of a game that only its tests need.
 LEFT_OUT = {"depot": ["courses.rivet"]}
+
+NO_BASEPLATE = 'workspace.FindFirstChild("Baseplate")?.Destroy()\n'
 
 # What every game has without a `use`.
 ALWAYS = ["prelude", "parts", "players", "lives"]
@@ -198,7 +202,7 @@ def build_one(name, version, template, known, wanted):
     if not wanted and any(one["luau"] == luau for one in known.get(name, {}).values()):
         return None
     with open(os.path.join(folder, "version.rivet"), "w") as f:
-        f.write(f'workspace.SetAttribute("Version", "{name}-{version}")\n')
+        f.write(f'{NO_BASEPLATE}workspace.SetAttribute("Version", "{name}-{version}")\n')
     run(rivet, "place", folder, "--template", template)
     file = f"{name}-{version}.rbxl"
     shutil.copyfile(os.path.join(folder, "build/place.rbxl"), os.path.join(PLACES, file))
@@ -278,12 +282,15 @@ def look(names):
         sys.exit(f"nothing to read in the first 5 seconds: {', '.join(silent)}")
 
 
-def try_out(folder, out):
+def try_out(folder, out, baseplate):
     """Any game's folder as a place, with this checkout's compiler."""
     subprocess.run(["cargo", "build", "-q", "--release"], cwd=os.path.join(ROOT, "compiler"), check=True)
     copy = os.path.join(CACHE, "try", os.path.basename(os.path.abspath(folder)))
     shutil.rmtree(copy, ignore_errors=True)
     shutil.copytree(folder, copy, ignore=shutil.ignore_patterns("build"))
+    if not baseplate:
+        with open(os.path.join(copy, "no_baseplate.rivet"), "w") as f:
+            f.write(NO_BASEPLATE)
     run(os.path.join(ROOT, "compiler/target/release/rivet"), "place", copy, "--template", fresh_template())
     shutil.copyfile(os.path.join(copy, "build/place.rbxl"), out)
     print(out)
@@ -336,11 +343,12 @@ def main():
     parser.add_argument("what", choices=["build", "news", "look", "pass", "list", "try"])
     parser.add_argument("names", nargs="*", metavar="place")
     parser.add_argument("--from", dest="commit", help="another commit than main's newest that passed its checks")
+    parser.add_argument("--baseplate", action="store_true", help="try: keep the template's baseplate")
     args = parser.parse_args()
     if args.what == "try":
         if len(args.names) != 2 or not args.names[1].endswith(".rbxl"):
             parser.error("try takes a game's folder and the file to write: try my-game out.rbxl")
-        return try_out(*args.names)
+        return try_out(*args.names, args.baseplate)
     if wrong := [name for name in args.names if name not in GAMES]:
         parser.error(f"no place {', '.join(wrong)}; there are {', '.join(GAMES)}")
     if args.what == "build":

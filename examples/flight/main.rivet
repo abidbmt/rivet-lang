@@ -4,7 +4,7 @@ use hear.{build_sound, listen}
 use jet.{Jet, enlarge, jet, paint}
 use chase.{Eased, carried, flown_on}
 use dials.{Seen, build_dials, show_dark, show_dials}
-use flight.{Stick, axes}
+use flight.{Body, Stick, axes}
 use pilot.{Grey, Helper, fly_to, grey_pilot}
 use plane.{Near, begin, rules}
 use sense.{Wake, dark, felt, leave, tremble}
@@ -320,6 +320,7 @@ client fn draw(dt: number) {
     var stirred = 0.0
     var friends = 0
     let seen: [Seen] = []
+    let heard: [(int, Body)] = []
 
     for thing in screen.things() {
         if thing.id == plane.id {
@@ -332,6 +333,7 @@ client fn draw(dt: number) {
         eases[thing.id] = eased
         let shown = eased.draw(flown_on, thing.track.near, thing.track.tick, clock, dt)
         let metres = (shown.at - body.at).Magnitude * STUD
+        heard.push((thing.id, shown))
         enlarge(its, metres)
         its.model.PivotTo(place_of(shown))
         its.flame.Transparency = if shown.power > 78 { 0.35 } else { 1 }
@@ -417,7 +419,7 @@ client fn draw(dt: number) {
     let (rim, middle) = dark(near.pilot)
     tone.Saturation = -rim * 0.9
     show_dark(rim, middle)
-    listen(body, load)
+    listen(Near(body: body, inside: near.inside, stick: near.stick, pilot: near.pilot), at, heard, inside_view, dt)
     let help = help_text(by_mouse, grips, friends)
     show_dials(camera, body, near.inside, throttle, if by_mouse and not grips { aim } else { nil }, if by_mouse and grips { grip } else { nil }, seen, help, dt)
 

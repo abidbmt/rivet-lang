@@ -119,7 +119,7 @@ UPPER = courses(np.random.default_rng(5), SPRING, TOP, 0.5, 0.6)
 for k in range(4):
     kit[f'Wall{k + 1}'] = plinth(wall(Heap(), 20 + k, 0, SPRING, DRESSED, (0.5, 0.85)), 40 + k).shade(damp)
     kit[f'Rough{k + 1}'] = wall(
-        Heap(), 30 + k, 0.1, SPRING, ROUGH, (0.26, 0.55), out=0.03, spread=0.17, chip=0.055, rough=2
+        Heap(), 30 + k, 0.1, SPRING, ROUGH, (0.26, 0.55), out=0.02, spread=0.17, chip=0.035, rough=2
     ).shade(damp)
 for k in range(2):
     kit[f'Upper{k + 1}'] = wall(Heap(), 50 + k, SPRING, TOP, UPPER, (0.6, 0.9), out=0.025).shade(damp)
@@ -331,7 +331,7 @@ def pillar():
     h, rng = Heap(), np.random.default_rng(14)
     box(h, (-0.74, 0, -0.74), (0.74, 0.2, 0.74), STONE * 0.85, bevel=0.03, rng=rng)
     box(h, (-0.7, 0.2, -0.7), (0.7, 0.34, 0.7), STONE * 0.92, bevel=0.05, rng=rng)
-    cs = [pick(rng) for _ in range(20)]
+    cs = [STONE * rng.uniform(0.95, 1.05) for _ in range(20)]
 
     def shaft(x, z, r, n):
         rings = [(r * 1.28, 0.34, 0.7), (r * 1.3, 0.4, 1), (r * 1.12, 0.46, 0.8), (r * 1.12, 0.5, 1), (r, 0.56, 0.9)]
@@ -369,7 +369,7 @@ def drum():
     rings = [(0.74, 0.26, 0.6), (0.75, 0.33, 1), (0.7, 0.4, 0.8), (0.66, 0.44, 1)]
     for i in range(6):
         y = 0.44 + i * 0.36
-        k = rng.uniform(0.85, 1.1)
+        k = rng.uniform(0.94, 1.05)
         rings += [(0.65, y + 0.008, k), (0.655, y + 0.18, k), (0.65, y + 0.352, k * 0.95), (0.635, y + 0.36, 0.35)]
     rings += [(0.66, 2.62, 1), (0.71, 2.67, 1), (0.66, 2.72, 0.7), (0.68, 2.8, 0.95), (0.76, 2.98, 1.05), (0.76, 3.0, 0.7)]
     lathe(h, rings, 18, STONE, cap=False)

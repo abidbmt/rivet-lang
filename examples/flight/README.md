@@ -20,7 +20,9 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [jet.rivet](jet.rivet) | How an F-16 looks from outside |
 | [cockpit.rivet](cockpit.rivet) | What the pilot has around |
 | [world.rivet](world.rivet) | The sea, the islands and the specks in the air, kept near the player |
-| [hear.rivet](hear.rivet) | The wind and the engine |
+| [voice.rivet](voice.rivet) | What the aircraft sounds like at a moment, in the seat and from outside: only numbers |
+| [hear.rivet](hear.rivet) | Plays that round the pilot's head, and the others from where they are heard |
+| [sounds.rivet](sounds.rivet) | The recordings, and where in their file each is |
 | [boxes.rivet](boxes.rivet) | What the grey models are made of |
 | [envelope.rivet](envelope.rivet) | The model against published figures |
 
@@ -39,6 +41,15 @@ The grey one flies wide turns before somebody new until they steer. Then it turn
 | Another's wake shakes | within some 10 m of where it flew in the last 20 s | a pair of rolls as in [NASA 20140003974](https://ntrs.nasa.gov/citations/20140003974) |
 
 Ours, from no source: one wakes after 5 seconds, where the centrifuge took 15, the sight comes back in 8, and how far the picture shakes for each g. The wake shakes the head but doesn't roll the aircraft yet.
+
+## What the pilot hears
+
+- **The engine** goes up and down with its real power, seconds after the throttle. The burner lights with a blow, from power 50 on.
+- **The air** by its force on the aircraft: loud when fast and low, nearly gone high up.
+- **The wing:** a rush that grows with the angle, then a tremble, then a tearing when it lets go. Ease the pull when it trembles.
+- **The breath** above 4 g: held for three seconds, changed in half a second, and a pant after it.
+- **Warnings:** a steady horn for too slow, a rising whoop for too low, two beeps for little fuel.
+- **Another's jet** comes nearly silent and roars once it has gone by. One faster than sound comes with a bang.
 
 ## Whose numbers
 
@@ -60,4 +71,4 @@ The published turns are pilots' readings of their own charts, on f-16.net's foru
 
 ## Whose work is in it
 
-The sound is Roblox's own `action_falling`, slowed down. Nothing else is anybody's.
+The sounds are cut and layered from free recordings of the Sonniss GameAudioGDC bundles: [credits.toml](credits.toml) has their makers. The hiss of the air, the horn and the two other warnings are made by a script. Nothing else is anybody's.
