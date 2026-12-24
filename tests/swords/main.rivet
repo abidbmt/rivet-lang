@@ -1,0 +1,37 @@
+use arena.{arena}
+use raiders.{raider, raiders}
+use swordsman.{stand}
+
+-- Who is on the field: the players, and four raiders in the north. A swordsman is a thing of `rivet.act`, and
+-- nobody has a Roblox character.
+
+Players.CharacterAutoLoads = false
+
+for i in 1..3 {
+    raider(.Raider, Vector3(i * 3 - 6, 0, -25))
+}
+
+raider(.Slinger, Vector3(0, 0, -28))
+
+on Players.entered |player, stay| {
+    let man = arena.add(player)
+    stand(man, Vector3(math.random(-4, 4), 0, 0))
+
+    on stay.ended {
+        raiders.forget(man)
+        arena.remove(man)
+    }
+}
+
+arena.before = |tick| {
+    raiders.think(tick)
+
+    -- A player who has fallen stands again after five seconds.
+    for man in arena.at.things() {
+        if man.player != nil and not man.near.fight.up() and man.near.fight.since.age() > 5 {
+            stand(man, Vector3.zero)
+        }
+    }
+}
+
+arena.run()
