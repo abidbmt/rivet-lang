@@ -22,11 +22,11 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use super::made::Made;
 use super::{
-    Sent, Through, Touch, changed, fresh, jump_out, making, merge, parts, reads_block, reads_expr,
-    type_keys, waits,
+    Sent, Through, Touch, changed, closure_body, fresh, jump_out, making, merge, parts,
+    reads_block, reads_expr, type_keys, waits,
 };
 use crate::luau::limits::FRAME_EVENTS;
-use crate::typed::{At, Remote};
+use crate::typed::{At, Remote, Side};
 use crate::typed::{Block, Builtin, FnId, ListFn, LocalId, Place, Program};
 use crate::typed::{ShowKey, StructId, TExprId, TExprKind, TStmt};
 use crate::types::Ty;
@@ -137,10 +137,19 @@ impl Held {
             .filter(|(l, _)| top.contains(l))
             .map(|(l, r)| (*l, r.clone()))
             .collect();
-        let mut often = match lets.is_empty() {
-            true => HashMap::new(),
-            false => each_frame(p, &made, top, &lets),
-        };
+        // A machine's own code alone changes what a `client let` holds.
+        let mut often: HashMap<LocalId, Whats> = HashMap::new();
+        for (side, other) in [(Side::Server, Side::Client), (Side::Client, Side::Server)] {
+            let there = lets
+                .iter()
+                .filter(|(l, _)| p.locals[**l as usize].side != other);
+            let there: HashMap<LocalId, Whats> = there.map(|(l, r)| (*l, r.clone())).collect();
+            if !there.is_empty() {
+                for (l, whats) in each_frame(p, &made, top, &there, &runs_on(p, side)) {
+                    often.entry(l).or_default().extend(whats);
+                }
+            }
+        }
         for (&l, r) in read.iter().filter(|(l, _)| !top.contains(l)) {
             match shared.get(&l) {
                 // It is given to nobody, so only the code around it changes
@@ -296,14 +305,49 @@ fn changes_itself(
     out
 }
 
+/// Every expression that may run on this side: those of its own names and of
+/// both sides', and those of the functions they reach.
+fn runs_on(p: &Program, side: Side) -> HashSet<TExprId> {
+    let here = |s: Side| s == Side::Both || s == side;
+    let mut todo: Vec<TExprId> = Vec::new();
+    for s in &p.body.stmts {
+        let own = match s {
+            TStmt::Client { .. } => Side::Client,
+            TStmt::Let { local, .. } => p.locals[*local as usize].side,
+            TStmt::Fn { f, .. } => match p.fns[*f as usize].side {
+                // Where it is called.
+                Side::Both => continue,
+                own => own,
+            },
+            _ => Side::Server,
+        };
+        if here(own) {
+            p.each_expr_in_stmt(s, &mut |e| todo.push(e));
+        }
+    }
+    let mut out: HashSet<TExprId> = HashSet::new();
+    let mut fns: HashSet<FnId> = HashSet::new();
+    while let Some(e) = todo.pop() {
+        out.insert(e);
+        if let TExprKind::Fn(g) = p.expr(e).kind
+            && here(p.fns[g as usize].side)
+            && fns.insert(g)
+        {
+            p.each_expr_in_block(&p.fns[g as usize].body, &mut |e| todo.push(e));
+        }
+    }
+    out
+}
+
 /// What the code of each frame changes in these: in a handler of a frame's
-/// event, and in what that calls. A function value it
-/// calls may be any that takes as many values.
+/// event, and in what that calls. A function value it calls may be any that
+/// takes as many values. `runs` is what may run where these are.
 fn each_frame(
     p: &Program,
     made: &Made,
     top: &HashSet<LocalId>,
     lets: &HashMap<LocalId, Whats>,
+    runs: &HashSet<TExprId>,
 ) -> HashMap<LocalId, Whats> {
     let frame = |signal: TExprId| match &p.expr(signal).kind {
         TExprKind::Field(o, event) => {
@@ -312,27 +356,50 @@ fn each_frame(
         }
         _ => false,
     };
-    let mut values: Vec<(usize, &Block)> = Vec::new();
+    let blocks = super::lets::blocks(p);
     let mut called: HashSet<TExprId> = HashSet::new();
-    for x in &p.exprs {
-        match &x.kind {
-            TExprKind::Closure { params, body } => values.push((params.len(), body)),
-            TExprKind::Call(f, _) => {
-                called.insert(*f);
-            }
-            _ => {}
+    for &e in runs {
+        if let TExprKind::Call(f, _) = &p.expr(e).kind {
+            called.insert(*f);
         }
     }
-    let mut todo: Vec<&Block> = Vec::new();
-    for b in super::lets::blocks(p) {
-        todo.extend(b.stmts.iter().filter_map(|s| match s {
-            TStmt::On { signal, body, .. } if frame(*signal) => Some(body),
+    // Each function value kept in a `let` that is only called there.
+    let mut named: HashMap<LocalId, TExprId> = HashMap::new();
+    for b in &blocks {
+        named.extend(b.stmts.iter().filter_map(|s| match s {
+            TStmt::Let { local, value, .. } if !p.locals[*local as usize].mutable => {
+                Some((*local, *value))
+            }
             _ => None,
         }));
     }
-    for (e, x) in p.exprs.iter().enumerate() {
-        if let TExprKind::Fn(g) = x.kind
-            && !called.contains(&(e as TExprId))
+    named.retain(|_, e| matches!(p.expr(*e).kind, TExprKind::Closure { .. }));
+    for e in runs {
+        if let TExprKind::Local(l) = p.expr(*e).kind
+            && !called.contains(e)
+        {
+            named.remove(&l);
+        }
+    }
+    let kept: HashSet<TExprId> = named.values().copied().collect();
+    let mut values: Vec<(usize, &Block)> = Vec::new();
+    for e in runs {
+        if let TExprKind::Closure { params, body } = &p.expr(*e).kind
+            && !kept.contains(e)
+        {
+            values.push((params.len(), body));
+        }
+    }
+    let mut todo: Vec<&Block> = Vec::new();
+    for b in &blocks {
+        todo.extend(b.stmts.iter().filter_map(|s| match s {
+            TStmt::On { signal, body, .. } if frame(*signal) && runs.contains(signal) => Some(body),
+            _ => None,
+        }));
+    }
+    for e in runs {
+        if let TExprKind::Fn(g) = p.expr(*e).kind
+            && !called.contains(e)
         {
             let f = &p.fns[g as usize];
             values.push((f.params.len(), &f.body));
@@ -340,6 +407,7 @@ fn each_frame(
     }
     let mut out: HashMap<LocalId, Whats> = HashMap::new();
     let mut fns: HashSet<FnId> = HashSet::new();
+    let mut fns_kept: HashSet<TExprId> = HashSet::new();
     let mut takes: HashSet<usize> = HashSet::new();
     while let Some(b) = todo.pop() {
         let mut w = Walk::new(p, made, top, lets, &[]);
@@ -353,10 +421,19 @@ fn each_frame(
             }
         }
         p.each_expr_in_block(b, &mut |e| {
-            if let TExprKind::Call(f, args) = &p.expr(e).kind
-                && !matches!(p.expr(*f).kind, TExprKind::Fn(_))
-                && takes.insert(args.len())
-            {
+            let TExprKind::Call(f, args) = &p.expr(e).kind else {
+                return;
+            };
+            let own = match p.expr(*f).kind {
+                TExprKind::Fn(_) => return,
+                TExprKind::Local(l) => named.get(&l),
+                _ => None,
+            };
+            if let Some(own) = own {
+                if let Some(b) = closure_body(p, *own).filter(|_| fns_kept.insert(*own)) {
+                    todo.push(b);
+                }
+            } else if takes.insert(args.len()) {
                 let these = values.iter().filter(|(n, _)| *n == args.len());
                 todo.extend(these.map(|(_, b)| *b));
             }
