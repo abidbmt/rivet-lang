@@ -62,6 +62,19 @@ def play(first, count, cut=False, every_kind=False):
     return said
 
 
+def faults_in(first, count, every_kind):
+    """Which of the games went wrong, and how. An error in a step stops no game, so those are found one by one."""
+    said = play(first, count, every_kind=every_kind)
+    found = [(int(seed), fault) for seed, fault in re.findall(r"^ *seed (\d+): (.*)", said, flags=re.M)]
+    error = re.search(r"stopped with an error: \S+ (.*)", said)
+    if error and count == 1:
+        found.append((first, f"an error in a step: {error[1]}"))
+    elif error:
+        for seed in range(first, first + count):
+            found += [fault for fault in faults_in(seed, 1, every_kind) if kind_of(fault[1]) == "an error in a step"]
+    return found
+
+
 def kind_of(fault):
     return fault.split(":")[0]
 
@@ -91,8 +104,8 @@ def main():
         if not args.games and time.time() - start > args.seconds:
             return 0
         count = min(BATCH, args.games - n * BATCH) if args.games else BATCH
-        for seed, fault in re.findall(r"^ *seed (\d+): (.*)", play(first + n * BATCH, count, every_kind=args.all), flags=re.M):
-            found[kind_of(fault)].append((int(seed), fault))
+        for seed, fault in faults_in(first + n * BATCH, count, args.all):
+            found[kind_of(fault)].append((seed, fault))
         return count
 
     batches = -(-args.games // BATCH) if args.games else 10**6
@@ -108,6 +121,8 @@ def main():
         print(f"{kind}: {sorted(seed for seed, _ in faults)[:12]}", flush=True)
 
     def shortest(faults):
+        if kind_of(faults[0][1]) == "an error in a step":
+            return f"    seed {min(faults)[0]}: {min(faults)[1]}"
         said = play(min(faults)[0], 1, cut=True, every_kind=True)
         lines = said[said.index("seed ") : said.index("1 of 1 wrong")].splitlines()
         return "\n".join("    " + line.strip() for line in lines if line.strip())

@@ -438,6 +438,32 @@ test("a car that every screen runs and that becomes a person sounds once") {
     expect(wrong.len() == 0)
 }
 
+test("a thing that every screen runs now and then stops no step") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+
+    -- Only its own player and the server run it while it is a person, so there it may read `own()`.
+    let make = || {
+        let made = rules(|one, _| { one.near.x += if one.near.out { 1 } else { one.own().apart } })
+        made.kind = |one| if one.near.out { .Together } else { .Person }
+        made.place = |one| CFrame(one.near.x, 0, 0)
+        made.careful = true
+        made
+    }
+
+    for seed in 1..12 {
+        let r = rig(ana, make, jitter: 0.08, seed: seed, newest: true)
+        let _ = r.server.add(ana)
+        let his = r.server.add(bo)
+        r.run(60)
+
+        for n in 1..8 {
+            his.near.out = n % 2 == 1
+            r.run(25)
+        }
+    }
+}
+
 test("who sits in a car goes with it when it drives out of reach") {
     let ana = await join("Ana")
 

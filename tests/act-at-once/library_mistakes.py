@@ -81,6 +81,8 @@ MISTAKES = [
     ('a passenger stays when the car is gone',' or carrier?.together == true or under > 0',' or under > 0'),
     ('no number is near every number','math.max(1, math.min(math.abs(x), math.abs(y)))','math.max(1, math.abs(x))'),
     ('how early hands come is learnt slowly','if math.abs(now - early) > MOST_SLOWLY { now } else {','if false { now } else {'),
+    ('what every screen begins to run is as it was shown','            thing.near = copy_of(track.near)\n            wind(thing.near, self.mine, tick)\n        }\n','        }\n'),
+    ('what every screen ran looks changed','                        track.showing = known.near\n',''),
     ('a guess stays when a car is none','        if track.runs_on and not self.rules.is_vehicle(thing) {\n            track.shows = -1\n        }\n\n',''),
     ('a press waits for its step','        if due == 0 and self.left >= 0 and self.has_new_press() {','        if false {'),
     ('a step more for each press','            due = 1\n            self.left -= 1\n','            due = 1\n'),

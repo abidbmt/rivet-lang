@@ -2340,7 +2340,11 @@ pub struct Screen[N, O, K, H, E] {
                 if row.coming != "" {
                     self.join(known, packet.tick, row)
                 } else if known.player != self.me {
-                    track.together = false
+                    if track.together {
+                        track.together = false
+                        track.showing = known.near
+                    }
+
                     self.follow(known, packet.tick, row)
                 }
             }
@@ -2367,6 +2371,10 @@ pub struct Screen[N, O, K, H, E] {
             track.ways = []
             self.runs.remove(thing.id)
             self.must = true
+
+            -- It may run some steps before it is put right for the first time.
+            thing.near = copy_of(track.near)
+            wind(thing.near, self.mine, tick)
         }
 
         track.held = row.held
