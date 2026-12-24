@@ -184,3 +184,34 @@ bench("a step of a battle, 600 a side") {
         step_battle()
     }
 }
+
+test("cars keep out of the stone, and come to rest beside each other") {
+    clear_battle()
+    muster(1, .Rifleman, 480, base_of(1) + Vector3(62, 0, 0))
+    muster(1, .Gunners, 100, base_of(1) + Vector3(8, 0, 0))
+    let cars = muster(1, .Car, 20, base_of(1) - Vector3(26, 0, 0))
+    let everybody: [Unit] = []
+
+    for unit in Unit {
+        everybody.push(unit)
+    }
+
+    give(FIELD, everybody, .Fight(Vector3(330, 0, 256)))
+
+    for _ in 1..450 {
+        step_battle()
+
+        for car in cars {
+            -- A car is ten studs long, so its middle stays about half of that from any stone.
+            expect(FIELD.ways.slide(car.at, car.at, radius: 4) == car.at)
+        }
+    }
+
+    for car in cars {
+        expect(not car.going)
+
+        for other in cars {
+            expect(other == car or (other.at - car.at).Magnitude > car.round * 1.5)
+        }
+    }
+}
