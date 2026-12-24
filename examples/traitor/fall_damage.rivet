@@ -1,0 +1,68 @@
+use "@game/ReplicatedStorage/API/GetMapObject" as map_object_of
+use "@game/ReplicatedStorage/API/Types" as types
+use "@game/ReplicatedStorage/Shared/Character/CalculateFallDamage" as fall_damage_of
+use "@game/ServerScriptService/RoundHandler" as rounds
+
+type Remotes = Folder {
+    ClientServer: Folder {
+        Fell: RemoteEvent
+    }
+}
+
+type MapStructure = Instance {
+    Dynamic: Instance
+}
+
+let MAX_ABSORBER_DISTANCE = 10
+
+let remotes = (ReplicatedStorage.FindFirstChild("Remotes") as? Remotes)!
+let characters = workspace.FindFirstChild("Characters")!
+let below = RaycastParams.new()
+below.RespectCanCollide = false
+
+-- What a fall lands on takes its damage first, a prop or another player:
+-- the damage left for the one who fell.
+fn absorbed(body: Model, position: Vector3, round: types.Round, damage: number, attacker: types.Participant) -> number {
+    let map = (round.GetMap().Structure as? MapStructure)!
+    below.IncludeInstances = [characters, map.Dynamic]
+    below.ExcludeInstances = [body]
+    let hit = workspace.Raycast(position, -Vector3.yAxis * MAX_ABSORBER_DISTANCE, below) ?? return damage
+    let object = map_object_of(hit.Instance, ["Prop", "Character"]) ?? return damage
+    let stomp = types.DamageParams(Amount: damage, Source: "Stomp", Attacker: attacker)
+
+    if let prop = round.GetProp(object) {
+        let health = prop.GetHealth() ?? 0
+        return if prop.TryTakeDamage(stomp) { damage - health } else { damage }
+    }
+
+    if let other = round.GetParticipant(object.Name) {
+        let health = other.GetHealth()
+        return if other.TryTakeDamage(stomp) { damage - health } else { damage }
+    }
+
+    damage
+}
+
+on remotes.ClientServer.Fell.OnServerEvent |player, velocity, position| {
+    let velocity = velocity as? number ?? return
+    let position = position as? Vector3 ?? return
+
+    if not math.isfinite(velocity) {
+        return
+    }
+
+    let participant = rounds.GetRound().GetParticipant(player.Name) ?? return
+    let body = participant.GetCharacter() ?? return
+    let _root = body.PrimaryPart ?? return
+    let damage = fall_damage_of(velocity)
+
+    if damage == 0 {
+        return
+    }
+
+    let left = absorbed(body, position, participant.Round, damage, participant)
+
+    if left > 0 {
+        participant.TryTakeDamage(Amount: left, Source: "Fall")
+    }
+}

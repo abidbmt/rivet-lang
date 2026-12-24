@@ -822,6 +822,14 @@ impl Checker<'_> {
         }
         match scope.get(written) {
             Some(crate::packages::Named::Luau(n)) => Some(n.clone()),
+            // A Luau module of the place is named in the file that uses it.
+            None if api()
+                .library_index
+                .get(written)
+                .is_some_and(|&l| api().libraries[l].place.is_some()) =>
+            {
+                Some(written.to_string())
+            }
             _ => None,
         }
     }
@@ -1318,19 +1326,29 @@ impl<'a> Checker<'a> {
             None => {}
         }
         if items.is_empty() {
-            self.diags.push(
-                Diagnostic::new(
-                    span,
+            // Read with its own types (`crate::modules`): it must be there.
+            let lib = api
+                .library_index
+                .get(&name.text)
+                .map(|&l| &api.libraries[l]);
+            let why = match lib {
+                Some(lib) => lib.left_out.get("").cloned(),
+                None => Some(format!("`{path}` is not in the game's place/ folder")),
+            };
+            if let Some(why) = why {
+                let file = path.trim_start_matches("@game/");
+                let help = if why.ends_with("only a ModuleScript is used") {
                     format!(
-                        "a Luau module read with its own types is planned: say what the game uses of `{}`",
+                        "a Script runs by itself as the place starts; what the game calls of it goes in a ModuleScript, place/{file}.luau"
+                    )
+                } else {
+                    format!(
+                        "its Luau goes in place/{file}.luau; or say what the game uses of it in a block: `use \"{path}\" as {} {{ fn init() }}`",
                         name.text
-                    ),
-                )
-                .help(format!(
-                    "in a block after it: `use \"{path}\" as {} {{ fn init() }}`; or, to run it as the game starts and call nothing of it, `use \"{path}\"`",
-                    name.text
-                )),
-            );
+                    )
+                };
+                self.diags.push(Diagnostic::new(span, why).help(help));
+            }
             return;
         }
         let lib = api
@@ -1664,8 +1682,10 @@ impl<'a> Checker<'a> {
     /// Brings in each file's `use`d names of one stage.
     fn imports(&mut self, stage: Stage) {
         for &id in &self.tree.top {
+            // A Luau module of the place too, whose types a function's
+            // signature may name.
             if let StmtKind::Decl {
-                decl: DeclKind::Use { .. },
+                decl: DeclKind::Use { .. } | DeclKind::UseLuau { .. },
                 ..
             } = &self.tree.stmt(id).kind
             {
@@ -2017,6 +2037,11 @@ impl<'a> Checker<'a> {
                     "a CFrame's place is its `Position`: `{text}.Position`"
                 ))
             }
+            // A chat message's `Text` is rich text: a player's `<` is `&lt;`
+            // in it.
+            (Ty::Rich, Ty::String) => Some(
+                "a `Rich` holds tags and escapes (`&lt;` for `<`), so it goes where rich text is shown: a `Rich`, a label's `Text`, `DisplaySystemMessage`".to_string(),
+            ),
             (Ty::OwnEnum(e, _), Ty::String) if self.p.texts.contains(e) => Some(format!(
                 "a game's line is shown where a `Rich` goes, in its reader's language: take a `Rich` here, or write `{text}.text(language)`"
             )),
@@ -2905,6 +2930,21 @@ impl<'a> Checker<'a> {
                 let d = api.datatype_index[&format!("{pkg}.{name}")];
                 self.p.types.add(Ty::Data(d as u32, Vec::new()))
             }
+            // A Luau module's type that is no table of its own: `types.Mood`,
+            // `export type Mood = "Happy" | "Hungry"`, is a string.
+            [written, name]
+                if self.pkg_lib(written).is_some_and(|pkg| {
+                    self.pkg_uses[self.cur].contains(&pkg)
+                        && api
+                            .library_index
+                            .get(&pkg)
+                            .is_some_and(|&l| api.libraries[l].aliases.contains_key(*name))
+                }) =>
+            {
+                let pkg = self.pkg_lib(written).unwrap();
+                let lib = &api.libraries[api.library_index[&pkg]];
+                self.p.types.from_api(&lib.aliases[*name])
+            }
             [pkg, name]
                 if self
                     .pkg_lib(pkg)
@@ -2917,8 +2957,21 @@ impl<'a> Checker<'a> {
                         .iter()
                         .filter_map(|d| d.name.strip_prefix(&prefix)),
                 );
-                let mut d =
-                    Diagnostic::new(span, format!("the package `{pkg}` has no type `{name}`"));
+                let lib = self.pkg_lib(pkg).unwrap();
+                let module = api
+                    .library_index
+                    .get(&lib)
+                    .is_some_and(|&l| api.libraries[l].place.is_some());
+                let near = near.or_else(|| {
+                    let l = *api.library_index.get(&lib)?;
+                    Self::nearest(name, api.libraries[l].aliases.keys().map(String::as_str))
+                });
+                let message = if module {
+                    format!("the module `{pkg}` has no type `{name}`")
+                } else {
+                    format!("the package `{pkg}` has no type `{name}`")
+                };
+                let mut d = Diagnostic::new(span, message);
                 if let Some(near) = near {
                     d = d.did_you_mean(&near);
                 }
@@ -10927,6 +10980,13 @@ impl<'a> Checker<'a> {
                 }
                 let inner = self.p.types.strip_optional(ty);
                 let what = crate::syntax::print::print_expr(self.tree, *a);
+                // `(found as? Chest)!` stops naming the child it missed.
+                if let TExprKind::AsKids(x, sid) = self.p.expr(v).kind {
+                    let name = self.name_of(inner);
+                    return self
+                        .p
+                        .add(TExprKind::AsKidsSure(x, sid, what, name), inner, span);
+                }
                 let msg = self
                     .p
                     .add(TExprKind::String(format!("`{what}` is nil")), STRING, span);
@@ -12160,11 +12220,21 @@ impl<'a> Checker<'a> {
                             .map(|(n, _)| n.as_str())
                             .chain(lib.consts.keys().map(String::as_str)),
                     );
-                    let mut d = Diagnostic::new(
-                        field.span,
-                        format!("`{}` has no `{}`", lib.name, field.text),
-                    );
-                    if let Some(near) = near {
+                    let mut d = match lib.left_out.get(&field.text) {
+                        // A Luau module's name Rivet can't read the type of.
+                        Some(why) => Diagnostic::new(
+                            field.span,
+                            format!("`{}.{}` is not read: {why}", lib.name, field.text),
+                        )
+                        .help("give it its type in the Luau: `function M.f(x: number): string`, or `M.x = value :: Part`"),
+                        None => Diagnostic::new(
+                            field.span,
+                            format!("`{}` has no `{}`", lib.name, field.text),
+                        ),
+                    };
+                    if let Some(near) = near
+                        && !lib.left_out.contains_key(&field.text)
+                    {
                         d = d.did_you_mean(&near);
                     }
                     self.diags.push(d);
@@ -12337,11 +12407,20 @@ impl<'a> Checker<'a> {
                 }
                 None => {
                     let dt = &api.datatypes[d as usize];
+                    if dt.methods.contains_key(&field.text) {
+                        self.error(
+                            field.span,
+                            format!("`{}` of {} is a method: call it", field.text, dt.name),
+                        );
+                        return self.err_expr(span);
+                    }
                     let near = Self::nearest(&field.text, dt.fields.keys().map(String::as_str));
                     let mut diag =
                         Diagnostic::new(field.span, format!("{} has no `{}`", dt.name, field.text));
                     if let Some(near) = near {
                         diag = diag.did_you_mean(&near);
+                    } else if let Some(luau) = &dt.luau {
+                        diag = diag.help(format!("{} is {luau}", dt.name));
                     }
                     self.diags.push(diag);
                     self.err_expr(span)
@@ -13915,6 +13994,16 @@ impl<'a> Checker<'a> {
                     let path = format!("{name}.new");
                     let (args, ret) = self.sig_args(&path, &forms, args, span);
                     return self.p.add(TExprKind::Static(path, args), ret, span);
+                }
+                // A Luau module of the place that gives back a function.
+                if let Some(lib) = self.pkg_lib(name)
+                    && self.pkg_uses[self.cur].contains(&lib)
+                    && let Some(&l) = api.library_index.get(lib.as_str())
+                    && let Some(sig) = &api.libraries[l].call
+                {
+                    let (targs, ret) =
+                        self.sig_args_in(&lib, &[sig], args, &HashMap::new(), hint, span);
+                    return self.p.add(TExprKind::Static(lib, targs), ret, span);
                 }
                 if let Some(made) = self.global_call(name, c.span, args, span) {
                     return made;
@@ -16266,9 +16355,9 @@ impl<'a> Checker<'a> {
             ExprKind::Bool(_) => matches!(ty, A::Bool),
             ExprKind::List(_) => matches!(ty, A::List(_)),
             ExprKind::Map(_) => matches!(ty, A::Map(..)),
-            ExprKind::Name(n) => match self.lookup(n) {
-                Some(Binding::Local(l)) => {
-                    let have = self.p.types.strip_optional(self.p.locals[l as usize].ty);
+            ExprKind::Name(_) | ExprKind::Field(..) => match self.known_ty(value) {
+                Some(have) => {
+                    let have = self.p.types.strip_optional(have);
                     match ty {
                         A::String => have == STRING,
                         A::Number | A::Int => have == NUMBER || have == INT,
@@ -16292,11 +16381,54 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// The type a value has before it is checked, where it is a local or a
+    /// field of one holding a struct: `up.back` in `BrickColor.new(up.back)`.
+    fn known_ty(&self, value: ExprId) -> Option<TypeId> {
+        match &self.tree.expr(value).kind {
+            ExprKind::Name(n) => match self.lookup(n) {
+                Some(Binding::Local(l)) => Some(self.p.locals[l as usize].ty),
+                _ => None,
+            },
+            ExprKind::Field(obj, name) => {
+                let have = self.p.types.strip_optional(self.known_ty(*obj)?);
+                let Ty::Struct(st, args) = self.p.types.get(have) else {
+                    return None;
+                };
+                if !args.is_empty() {
+                    return None;
+                }
+                self.p.structs[*st as usize]
+                    .fields
+                    .iter()
+                    .find(|(f, _, _)| *f == name.text)
+                    .map(|(_, t, _)| *t)
+            }
+            _ => None,
+        }
+    }
+
     /// A package's function that takes one table of fields, called with the
     /// fields named: `astar.Grid(width: 16, height: 16)` is
     /// `astar.Grid({width = 16, height = 16})`. A field the table's type marks
     /// optional can be left out.
     fn fields_call(
+        &mut self,
+        path: &str,
+        forms: &[&Sig],
+        args: &[Arg],
+        span: Span,
+    ) -> Option<TExprId> {
+        let table = self.fields_arg(path, forms, args, span)?;
+        let ret = self.p.types.from_api(&forms[0].ret);
+        Some(
+            self.p
+                .add(TExprKind::Static(path.to_string(), vec![table]), ret, span),
+        )
+    }
+
+    /// The one table of fields a package's function or method takes, made
+    /// from the fields named, when that is how it is called.
+    fn fields_arg(
         &mut self,
         path: &str,
         forms: &[&Sig],
@@ -16320,12 +16452,7 @@ impl<'a> Checker<'a> {
         {
             return None;
         }
-        let table = self.fields_table(path, d, args, span);
-        let ret = self.p.types.from_api(&sig.ret);
-        Some(
-            self.p
-                .add(TExprKind::Static(path.to_string(), vec![table]), ret, span),
-        )
+        Some(self.fields_table(path, d, args, span))
     }
 
     /// A table of a package's type that holds fields alone, made with its
@@ -16352,6 +16479,30 @@ impl<'a> Checker<'a> {
                 continue;
             }
             match dt.fields.get(&n.text) {
+                // A Luau module's table: a wrong value names the field and
+                // the Luau type it is read from.
+                Some(t) if dt.luau.is_some() => {
+                    let want = self.p.types.from_api(t);
+                    let v = self.expr(a.value, Some(want));
+                    let ty = self.p.expr(v).ty;
+                    if !self.p.types.fits(ty, want) && ty != ERROR {
+                        let at = self.p.expr(v).span;
+                        let msg = format!(
+                            "`{}` of {} is {}, and this is {}",
+                            n.text,
+                            dt.name,
+                            self.name_of(want),
+                            self.name_of(ty)
+                        );
+                        let luau = dt.luau.clone().unwrap_or_default();
+                        self.diags
+                            .push(Diagnostic::new(at, msg).help(format!("{} is {luau}", dt.name)));
+                    }
+                    let key = self
+                        .p
+                        .add(TExprKind::String(n.text.clone()), STRING, n.span);
+                    given.push((key, v));
+                }
                 Some(t) => {
                     let want = self.p.types.from_api(t);
                     let v = self.expr_to(a.value, want);
@@ -16489,16 +16640,44 @@ impl<'a> Checker<'a> {
                     let path = format!("{}.{}", api.datatypes[d as usize].name, name.text);
                     let env = data_env(d, &targs);
                     let forms: Vec<&Sig> = forms.iter().collect();
+                    // `participant.TryTakeDamage(Amount: 10, Source: "Fall")`:
+                    // a package's method that takes one table of fields.
+                    if let Some(table) = self.fields_arg(&path, &forms, args, span) {
+                        let ret = self.p.types.from_api(&forms[0].ret);
+                        return self.p.add(
+                            TExprKind::Method(o, name.text.clone(), vec![table]),
+                            ret,
+                            span,
+                        );
+                    }
                     let (args, ret) = self.sig_args_in(&path, &forms, args, &env, hint, span);
                     self.p
                         .add(TExprKind::Method(o, name.text.clone(), args), ret, span)
                 }
                 None => {
                     let dt = &api.datatypes[d as usize];
-                    self.error(
-                        name.span,
-                        format!("{} has no method `{}`", dt.name, name.text),
-                    );
+                    let mut diag = if dt.fields.contains_key(&name.text) {
+                        Diagnostic::new(
+                            name.span,
+                            format!("`{}` of {} is a field, not a method", name.text, dt.name),
+                        )
+                    } else {
+                        let near = Self::nearest(&name.text, dt.methods.keys().map(String::as_str));
+                        let mut diag = Diagnostic::new(
+                            name.span,
+                            format!("{} has no method `{}`", dt.name, name.text),
+                        );
+                        if let Some(near) = near {
+                            diag = diag.did_you_mean(&near);
+                        }
+                        diag
+                    };
+                    if diag.help.is_none()
+                        && let Some(luau) = &dt.luau
+                    {
+                        diag = diag.help(format!("{} is {luau}", dt.name));
+                    }
+                    self.diags.push(diag);
                     self.err_expr(span)
                 }
             },

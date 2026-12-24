@@ -1,7 +1,4 @@
---!nocheck
---!nolint
---!optimize 2
--- Written by Rivet from abs-compare.rivet at -O1. Edit the Rivet file, not this one.
+-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local function sides(x: number)
 	local out: string = ""
 
@@ -51,5 +48,3 @@ end
 if -6 > -7 or -7 > 6 then
 	print("whole")
 end
-
-return nil

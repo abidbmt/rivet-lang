@@ -261,6 +261,48 @@ pub const AS_KIDS: &str = r#"local function rivet_as_kids(x: Instance?, kids: { 
 	return x
 end"#;
 
+/// `(found as? Chest)!`: `found` when `rivet_as_kids` gives it, or a stop at
+/// the line that wrote it. The stop names the first child that is missing
+/// or of another class, by its place in the type, and its class there:
+/// "`Chest.Lock` is a Part, not a Model (Workspace.Chest.Lock)". It is
+/// looked for again only to stop, so a check that passes costs what `as?`
+/// does. The `...` keeps Luau from inlining it, as `rivet_child_sure`'s does.
+pub const AS_KIDS_SURE: &str = r#"local function rivet_kids_why(x: Instance, kind: any, path: string): string?
+	local function a(class: string): string
+		local an = string.find(class, "^[AEIO]") ~= nil or string.find(class, "^Un[^i]") ~= nil
+		return if an then `an {class}` else `a {class}`
+	end
+	local class = if type(kind) == "string" then kind else kind[1]
+	if not x:IsA(class) then
+		return `\`{path}\` is {a(x.ClassName)}, not {a(class)} ({x:GetFullName()})`
+	end
+	if type(kind) == "string" then
+		return nil
+	end
+	for i = 2, #kind, 2 do
+		local c = x:FindFirstChild(kind[i])
+		if c == nil then
+			return `\`{path}.{kind[i]}\` is missing from {x:GetFullName()}`
+		end
+		local why = rivet_kids_why(c, kind[i + 1], `{path}.{kind[i]}`)
+		if why ~= nil then
+			return why
+		end
+	end
+	return nil
+end
+local function rivet_as_kids_sure(x: Instance?, kids: { any }, what: string, name: string, class: boolean?, ...): Instance
+	local found = rivet_as_kids(x, kids, class)
+	if found ~= nil then
+		return found
+	end
+	local why = if x == nil then nil else rivet_kids_why(x, kids, name)
+	if why == nil then
+		error(`\`{what}\` is nil`, 2)
+	end
+	error(`\`{what}\` is nil: {why}`, 2)
+end"#;
+
 /// `await body as? Character` (`name` nil) and `await player.Backpack` (the
 /// child's name): waits until `x`, or its child of that name, is what `kind`
 /// says, a class's name or a type with children's table, and gives it; `nil`
@@ -2910,6 +2952,35 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 		table.insert(rivet_scope, stop)
 	end
 	rivet_until({ Disconnect = stop }, owner)
+end"##;
+
+/// What a function's parameter a screen follows was given (`Program::lazy`):
+/// the sets a call gives beside the value, joined with those of where the
+/// value is read, and a property that follows them, or is set once when the
+/// call gave none.
+pub const GIVEN: &str = r##"-- The sets a value given to a function follows: those of where it is read,
+-- then each list its parameters were given, none when a call gave none.
+local function rivet_given(own: { RivetSet }, ...: { RivetSet }?): { RivetSet }
+	local out = own
+	for i = 1, select("#", ...) do
+		local sets = select(i, ...)
+		if sets ~= nil then
+			if out == own then
+				out = table.clone(own)
+			end
+			table.move(sets, 1, #sets, #out + 1, out)
+		end
+	end
+	return out
+end
+-- A property that reads what a function was given: it follows the sets its
+-- call gave, and is set once when the value given follows nothing.
+local function rivet_follow_given(instance: Instance, show: () -> (), sets: { RivetSet }?)
+	if sets == nil or #sets == 0 then
+		show()
+	else
+		rivet_follow(instance, show, table.unpack(sets))
+	end
 end"##;
 
 /// A property that follows the clock is a row of its line's columns, which

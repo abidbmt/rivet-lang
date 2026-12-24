@@ -1,12 +1,14 @@
 //! The ints a struct's field can hold: the bounds of every value the program
 //! gives it, when each one's bounds are known.
 //!
-//! A remote packs such a field in as few whole bytes as its bounds need
-//! (luau/wire.rs), where an int of unknown size takes a count of 7 bits a
-//! byte. Every way a field gets a value is read: each `Struct(field: v)`,
-//! each default, each `x.field = v`; `x.field += v` reads the field, so its
-//! bounds are unknown. A field read back from a remote holds what fits its
-//! bytes, whatever a client sent, so it packs again the same way. A struct a
+//! A remote packs such a field in as few whole bytes as its bounds need, or
+//! as a digit of one number with the fields beside it (luau/wire.rs), where
+//! an int of unknown size takes a count of 7 bits a byte. Every way a field
+//! gets a value is read: each `Struct(field: v)`, each default, each
+//! `x.field = v`; `x.field += v` reads the field, so its bounds are unknown.
+//! A field read back from a remote holds what its bounds allow: the server
+//! drops a client's call with one outside them, so it packs again the same
+//! way. A struct a
 //! data store keeps is left out, since a save may hold anything, and so are
 //! entity, tag and children structs, which no remote carries.
 //!

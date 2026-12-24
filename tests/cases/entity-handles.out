@@ -1,0 +1,16 @@
+1
+1 at -1, 3 hp
+2 at 4, 1 hp
+3 at 9, 2 hp
+2: 2 hp
+4 at 8, 5 hp
+4
+turn
+1: 3 hp, target there: false
+turn
+entity-handles.rivet:87: this Unit was removed
+stacktrace:
+[C] function error
+Rivet's own Luau function rivet_slot
+entity-handles.rivet:87 function fight
+entity-handles.rivet:95

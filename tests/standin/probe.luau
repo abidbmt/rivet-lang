@@ -440,4 +440,16 @@ say("Shuffle of a list with a hole", try(function()
 	Random.new(1):Shuffle({ 1, nil, 3 })
 end))
 
+local starter = game:GetService("StarterPlayer")
+for _, name in { "StarterPlayerScripts", "StarterCharacterScripts" } do
+	local folder = starter:FindFirstChild(name)
+	say(name .. ":Destroy()", try(function()
+		folder:Destroy()
+	end))
+	say(name .. ".Parent set to nil", try(function()
+		folder.Parent = nil
+	end))
+	say(name .. " still there", starter:FindFirstChild(name) == folder)
+end
+
 print(table.concat(out, "\n"))

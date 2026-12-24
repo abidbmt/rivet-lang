@@ -1339,6 +1339,7 @@ impl<'a> Linter<'a> {
             TExprKind::Field(_, name) => name == "Parent",
             TExprKind::AsClass(x, _)
             | TExprKind::AsKids(x, _)
+            | TExprKind::AsKidsSure(x, _, _, _)
             | TExprKind::Coalesce(x, _)
             | TExprKind::OrElse(x, _) => self.reads_parent(*x),
             TExprKind::Local(l) => self.lets.get(l).is_some_and(|&v| self.reads_parent(v)),

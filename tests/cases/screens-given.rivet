@@ -1,0 +1,83 @@
+enum Plane {
+    Trainer
+    Jet
+}
+
+saved struct Logbook {
+    money: int = 300
+    owned: Set[Plane] = Set([.Trainer])
+}
+
+client var round = 1
+
+server remote fn buy(player: Player, plane: Plane) {
+    let book = Logbook.of(player) ?? return
+
+    if book.money >= 250 and not book.owned.has(plane) {
+        book.money -= 250
+        book.owned.add(plane)
+    }
+}
+
+client fn label(text: string, size: UDim2) -> TextLabel {
+    TextLabel(
+        Text: text,
+        Size: size,
+        TextScaled: true,
+    )
+}
+
+client fn stat(name: string, value: int) -> TextLabel {
+    label("{name}: {value}", UDim2(1, 0, 0, 30))
+}
+
+client fn plane_row(plane: Plane) -> Frame {
+    let owned = Logbook.mine.owned.has(plane)
+
+    Frame(Name: "{plane}") {
+        if owned {
+            label("Fly", UDim2(0, 100, 0, 30))
+        } else {
+            let button = TextButton(
+                Text: "Buy",
+                Size: UDim2(0, 100, 0, 30),
+            )
+
+            on button.Activated {
+                buy(plane)
+            }
+        }
+    }
+}
+
+client fn hud() -> Frame {
+    Frame(Name: "Hud") {
+        label("Round {round}", UDim2(1, 0, 0, 30))
+        stat("Money", Logbook.mine.money)
+        plane_row(.Jet)
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Name: "Hud", Parent: gui) {
+        hud()
+    }
+
+    after(60) {
+        round += 1
+    }
+}
+
+story("the hud as made") {
+    hud()
+}
+
+story("the hud after a round and a purchase") {
+    let screen = hud()
+    round += 1
+    Logbook.mine.money -= 250
+    Logbook.mine.owned.add(.Jet)
+    screen
+}

@@ -4,13 +4,18 @@
 //! Beside each file `x.rivet`:
 //! - `x.err`: the compile errors it must give, at every level; or
 //! - `x.out`: what it must print when run on Luau, at every level, with Luau's
-//!   line numbers turned into Rivet's; and `x.luau`, the Luau written at -O1.
-//!   A program with a client part also has `x.client.luau`, the client's
-//!   module at -O1, which must compile in `luau-compile` at every level.
-//!   A program that uses Roblox cannot run on Luau's command line: it has only
-//!   `x.luau`, and its Luau at every level must compile in `luau-compile`.
-//!   One that needs only a clock, `task` and Instances to destroy can have an
-//!   `x.out` too: it runs on `tests/stand-in.luau`, Roblox's stand-in.
+//!   line numbers turned into Rivet's. A program that uses Roblox cannot run
+//!   on Luau's command line, so its Luau at every level must only compile in
+//!   `luau-compile`, as each client's module must. One that needs only a
+//!   clock, `task` and Instances to destroy can have an `x.out` too: it runs
+//!   on `tests/stand-in.luau`, Roblox's stand-in.
+//! - `x.luau`, and `x.client.luau` for a client's module: the program's own
+//!   part of the Luau written at -O1 (`own_part`), without the runtime, whose
+//!   text is `compiler/src/runtime.rs`. A case that neither prints nor has
+//!   `test`s must have it; another has it where the text is the point, such
+//!   as an optimization, and `touch x.luau` before RIVET_ACCEPT=1 asks for it.
+//!   A game in `examples/` never has it. `tools/luau-diff.py` shows what a
+//!   change does to any program's Luau.
 //! - Every Luau written, at every level, server's and client's, must give
 //!   nothing in `luau-analyze` run as Studio runs it: Studio's type checks and
 //!   lints stay quiet on Rivet's output.
@@ -37,6 +42,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use rivet::luau::limits;
 use rivet::optimize::Level;
 use rivet::source::SourceFile;
 
@@ -146,6 +152,8 @@ struct Outcome {
     client: Option<String>,
     /// Its warnings, as `rivet check` shows them.
     warnings: String,
+    /// Whether it holds a `test`.
+    tests: bool,
 }
 
 /// Compiles and runs one file at one level, or gives its errors. A program
@@ -161,6 +169,7 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
     let sides =
         rivet::compile_sides(&file, level).map_err(|d| rivet::diag::render_all(&d, &file))?;
     let warnings = rivet::diag::render_all(&sides.warnings, &file);
+    let tests = file.text.lines().any(|l| l.starts_with("test("));
     let luau = sides.server;
     let stem = path.file_stem().unwrap().to_string_lossy();
     let parent = path
@@ -177,7 +186,12 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
             .arg(script)
             .output()
             .unwrap();
-        if check.status.success() {
+        // Luau's compiler passes it, and so must Rivet's own count of what
+        // Luau allows, with the writer's room to spare.
+        let past = limits::check(text, limits::LUAU).past;
+        if !past.is_empty() {
+            Err(format!("the {what} written at {}: {past:?}", level.name()))
+        } else if check.status.success() {
             Ok(())
         } else {
             Err(format!(
@@ -205,6 +219,7 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
             luau: luau.text,
             client,
             warnings,
+            tests,
         });
     }
     let script = if stand_in {
@@ -224,6 +239,7 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
         .unwrap();
         on_stand_in
     } else {
+        compiles(&script, &luau.text, "Luau")?;
         script
     };
     let run = Command::new(luau_binary())
@@ -245,7 +261,154 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
         luau: luau.text,
         client,
         warnings,
+        tests,
     })
+}
+
+/// The lines of `compiler/src/runtime.rs`, without their indent, and the
+/// names of its functions.
+struct Runtime {
+    lines: std::collections::HashSet<String>,
+    functions: std::collections::HashSet<String>,
+}
+
+impl Runtime {
+    fn read() -> Runtime {
+        let text = std::fs::read_to_string(repo().join("compiler/src/runtime.rs")).unwrap();
+        let mut runtime = Runtime {
+            lines: Default::default(),
+            functions: Default::default(),
+        };
+        for line in text.lines() {
+            // The first and last lines of a string share theirs with Rust, and
+            // `@fields ` before a line says which programs get it.
+            let line = line.split_once("#\"").map_or(line, |(_, l)| l);
+            let line = line.split_once("\"#").map_or(line, |(l, _)| l).trim();
+            let line = match line.split_once(' ') {
+                Some((mark, l)) if mark.starts_with('@') && mark != "@native" => l.trim(),
+                _ => line,
+            };
+            // `format!` may fill something in just before a function.
+            if let Some(at) = line.find("function rivet_") {
+                let name = function_name(&line[at..]).unwrap();
+                runtime.functions.insert(name.to_string());
+            }
+            runtime.lines.insert(line.to_string());
+            runtime
+                .lines
+                .insert(line.replace("{{", "{").replace("}}", "}"));
+        }
+        runtime
+    }
+
+    fn holds(&self, line: &str) -> bool {
+        // The length of a row of the last calls, which each program sets.
+        self.lines.contains(line.trim())
+            || ["local first = table.create(", "row[1] = table.create("]
+                .iter()
+                .any(|l| line.trim().starts_with(l))
+    }
+}
+
+/// `rivet_x` where a line starts the function `rivet_x`.
+fn function_name(line: &str) -> Option<&str> {
+    let rest = line.strip_prefix("local ").unwrap_or(line);
+    let name = rest.strip_prefix("function ")?;
+    let end = name
+        .find(|c: char| !c.is_alphanumeric() && c != '_')
+        .unwrap_or(name.len());
+    name.starts_with("rivet_").then_some(&name[..end])
+}
+
+/// Written Luau without Rivet's runtime: each statement but those that are
+/// the runtime's text or one of its functions, looking inside `do` blocks.
+fn own_part(luau: &str, runtime: &Runtime) -> String {
+    let lines: Vec<&str> = luau.lines().collect();
+    format!(
+        "-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.\n{}\n",
+        own_lines(&lines, 0, runtime).join("\n")
+    )
+}
+
+fn own_lines<'a>(lines: &[&'a str], depth: usize, runtime: &Runtime) -> Vec<&'a str> {
+    // Where each statement of this block starts: a line indented as the block
+    // is, that closes nothing.
+    let starts: Vec<usize> = (0..lines.len())
+        .filter(|&i| {
+            lines[i].len() - lines[i].trim_start_matches('\t').len() == depth
+                && !lines[i].trim().is_empty()
+                && !["end", "else", "until", "}", ")", "]"]
+                    .iter()
+                    .any(|c| lines[i].trim().starts_with(c))
+        })
+        .collect();
+    let mut out = Vec::new();
+    for (n, &start) in starts.iter().enumerate() {
+        let part = &lines[start..starts.get(n + 1).copied().unwrap_or(lines.len())];
+        let first = part[0].trim();
+        let runtimes = function_name(first).is_some_and(|f| runtime.functions.contains(f))
+            // The line map moves with every line above it.
+            || first.starts_with("local map, files, shift = ")
+            || part.iter().all(|l| runtime.holds(l) || l.trim().starts_with("--"));
+        if runtimes {
+            continue;
+        }
+        if first == "do"
+            && let Some(end) = part.iter().rposition(|l| l.trim() == "end")
+        {
+            let inner = own_lines(&part[1..end], depth + 1, runtime);
+            if !inner.is_empty() {
+                out.push(part[0]);
+                out.extend(inner);
+                out.extend(&part[end..]);
+            }
+            continue;
+        }
+        out.extend(part);
+    }
+    // A blank line stands between statements, not at the end of a block.
+    while out.last().is_some_and(|l| l.trim().is_empty()) {
+        out.pop();
+    }
+    out
+}
+
+/// Compares the program's own part of its Luau at -O1, where the case holds it.
+fn expect_own_part(
+    path: &Path,
+    ending: &str,
+    luau: Option<&str>,
+    runs: bool,
+    runtime: &Runtime,
+    failures: &mut Vec<String>,
+) {
+    let file = path.with_extension(ending);
+    let accept = std::env::var_os("RIVET_ACCEPT").is_some();
+    let kept = file.exists();
+    let example = path.starts_with(repo().join("examples"));
+    if kept && (example || luau.is_none()) {
+        if accept {
+            std::fs::remove_file(&file).unwrap();
+        } else {
+            failures.push(format!(
+                "{}: {}; remove it",
+                file.strip_prefix(repo()).unwrap().display(),
+                if example {
+                    "a game's Luau isn't kept: tools/luau-diff.py shows it"
+                } else {
+                    "the program has no client part"
+                }
+            ));
+        }
+        return;
+    }
+    if let Some(luau) = luau
+        && !example
+        && (kept || !runs)
+    {
+        let what = format!("its own part of the {ending} at -O1");
+        expect(&file, &own_part(luau, runtime), failures, &what);
+    }
 }
 
 fn expect(path: &Path, actual: &str, failures: &mut Vec<String>, what: &str) {
@@ -266,6 +429,7 @@ fn expect(path: &Path, actual: &str, failures: &mut Vec<String>, what: &str) {
 fn cases_print_what_they_should_at_every_level() {
     let scratch = std::env::temp_dir().join(format!("rivet-cases-{}", std::process::id()));
     std::fs::create_dir_all(&scratch).unwrap();
+    let runtime = Runtime::read();
     let mut failures = Vec::new();
     let all = cases();
     assert!(!all.is_empty());
@@ -306,6 +470,7 @@ fn cases_print_what_they_should_at_every_level() {
                     luau,
                     client,
                     warnings,
+                    tests,
                 }) => {
                     if *level == Level::O1 {
                         let warn_file = path.with_extension("warn");
@@ -325,22 +490,12 @@ fn cases_print_what_they_should_at_every_level() {
                         }
                     }
                     if *level == Level::O1 {
-                        expect(
-                            &path.with_extension("luau"),
-                            luau,
-                            &mut failures,
-                            "Luau at -O1",
-                        );
-                        let client_file = path.with_extension("client.luau");
-                        match client {
-                            Some(c) => {
-                                expect(&client_file, c, &mut failures, "client's Luau at -O1")
-                            }
-                            None if client_file.exists() => failures.push(format!(
-                                "{}: has no client part; remove its .client.luau",
-                                path.display()
-                            )),
-                            None => {}
+                        let runs = printed.is_some() || *tests;
+                        for (ending, luau) in
+                            [("luau", Some(luau)), ("client.luau", client.as_ref())]
+                        {
+                            let luau = luau.map(String::as_str);
+                            expect_own_part(path, ending, luau, runs, &runtime, &mut failures);
                         }
                     }
                     let Some(printed) = printed else {

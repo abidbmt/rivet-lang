@@ -1,0 +1,154 @@
+use ore.{Ore}
+use world.{Item}
+
+-- Which ore an upgrader takes. Any other ore makes it flash black.
+pub enum Takes {
+    -- Ore it hasn't taken before, marked with a `BoolValue` named `tag`.
+    Once(tag: string)
+
+    -- Ore it has taken fewer than `times` times, counted in an `IntValue`.
+    Upto(tag: string, times: int)
+
+    -- Ore worth `cash` or less.
+    Below(cash: number)
+
+    -- Ore worth from `low` to `high`.
+    Between(low: number, high: number)
+
+    -- Ore with a reflectance of `shine` or less.
+    Dull(shine: number)
+
+    -- Every ore.
+    Any
+}
+
+-- A step of an upgrader that gives less the more ore is worth: ore worth
+-- `upto` or less gets `times` and `shine`.
+pub struct Tier {
+    upto: number
+    times: number
+    shine: number
+}
+
+-- The first of `tiers` ore worth `cash` fits, or `nil` past the last.
+pub fn tier_of(tiers: [Tier], cash: number) -> Tier? {
+    for tier in tiers {
+        if cash <= tier.upto {
+            return tier
+        }
+    }
+
+    nil
+}
+
+-- How an upgraded worth is rounded.
+pub enum Rounding {
+    Down
+    Up
+    Off
+}
+
+-- An upgrader: the ore it takes, what it does to the worth (times, then
+-- rounded, then plus) and the shine, or `tiers` of them, when given; ore
+-- worth more than the last tier isn't taken. `part` is what the ore touches; `then`
+-- does the rest after; `does`, when given, does all of it instead, and says
+-- whether it took the ore. Ore it doesn't take makes `part`, or `face` if
+-- given, turn `dark` for `flash` seconds, with the error sound unless
+-- `quiet`, then `back`. `start` starts what it does while placed.
+pub struct Upgrader {
+    takes: Takes = .Any
+    times: number = 1
+    round: Rounding = .Down
+    plus: number = 0
+    shine: number = 0
+    tiers: [Tier] = []
+    flash: number = 0.1
+    dark: Color3 = BrickColor.new("Black").Color
+    back: Color3 = BrickColor.new("Medium stone grey").Color
+    face: string? = nil
+    quiet: bool = false
+    part: string = "Upgrade"
+    then: (fn(Ore, Item) -> ())? = nil
+    does: (fn(Ore, Item) -> bool)? = nil
+    start: (fn(Item) -> ())? = nil
+}
+
+-- Whether `up` takes `ore`, marking it taken if so.
+fn takes(up: Upgrader, ore: Ore) -> bool {
+    match up.takes {
+        Once(tag) => {
+            if ore.FindFirstChild(tag) != nil {
+                return false
+            }
+
+            BoolValue(Name: tag, Parent: ore)
+            true
+        }
+        Upto(tag, times) => {
+            let count = ore.FindFirstChild(tag) as? IntValue ?? IntValue(Name: tag, Parent: ore)
+
+            if count.Value >= times {
+                return false
+            }
+
+            count.Value += 1
+            true
+        }
+        Below(cash) => ore.Cash.Value <= cash
+        Between(low, high) => ore.Cash.Value <= high and ore.Cash.Value >= low
+        Dull(shine) => ore.Reflectance <= shine
+        Any => true
+    }
+}
+
+-- `up` upgrades `ore`, if it takes it; false if it doesn't.
+pub fn upgrade(up: Upgrader, ore: Ore, item: Item) -> bool {
+    if let does = up.does {
+        return does(ore, item)
+    }
+
+    if not takes(up, ore) {
+        return false
+    }
+
+    var times = up.times
+    var shine = up.shine
+
+    if up.tiers.len() > 0 {
+        let tier = tier_of(up.tiers, ore.Cash.Value) ?? return false
+        times = tier.times
+        shine = tier.shine
+    }
+
+    let worth = ore.Cash.Value * times
+
+    let rounded = match up.round {
+        Down => math.floor(worth)
+        Up => math.ceil(worth)
+        Off => worth
+    }
+
+    ore.Cash.Value = rounded + up.plus
+    ore.Reflectance += shine
+
+    if let then = up.then {
+        then(ore, item)
+    }
+
+    true
+}
+
+-- `up` flashes on `item`, with its error sound, then turns back. The sound is
+-- the face's, if it has one.
+pub fn refuse(item: Item, up: Upgrader) {
+    let part = item.Model.FindFirstChild(up.part) ?? return
+    let face = item.Model.FindFirstChild(up.face ?? up.part) as? BasePart ?? return
+    face.Color = up.dark
+
+    if not up.quiet {
+        ((face.FindFirstChild("Error") ?? part.FindFirstChild("Error")) as? Sound)?.Play()
+    }
+
+    await task.wait(up.flash)
+    face.Color = up.back
+}

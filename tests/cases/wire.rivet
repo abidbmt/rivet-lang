@@ -57,8 +57,57 @@ client remote fn shown_cells(round: int, list: [Cell]) {
     }
 }
 
+struct Step {
+    x: int
+    z: int
+    at: Vector3
+    face: int
+    ready: bool
+    kind: Kind
+    hp: int
+    act: int
+    name: string
+    far: int
+    near: int
+    shade: int
+    note: string?
+    level: int
+}
+
+fn step(k: int) -> Step {
+    Step(
+        x: k % 2048,
+        z: k * 7 % 2048,
+        at: Vector3(k, 0, 1),
+        face: k % 16,
+        ready: k % 2 == 0,
+        kind: if k % 3 == 0 { .Big } else { .Small },
+        hp: math.clamp(k, -50, 50),
+        act: k % 8,
+        name: "s{k}",
+        far: k % 1000000,
+        near: k * 3 % 1000000,
+        shade: k % 280,
+        note: nil,
+        level: math.clamp(k, 1, 20),
+    )
+}
+
+server remote fn steps(player: Player, list: [Step]) {
+    for s in list {
+        print("steps {s.name} {s.z} {s.at.X} {s.face} {s.near} {s.note ?? "-"}")
+    }
+}
+
+client remote fn shown_steps(round: int, list: [Step]) {
+    for s in list {
+        print("step {round} {s.x} {s.ready} {s.kind == .Big} {s.hp} {s.act} {s.far} {s.shade} {s.level}")
+    }
+}
+
 on Players.PlayerAdded |player| {
     shown_cells(player, 1, [cell(7), cell(-9)])
+    shown_steps(player, 1, [step(7), step(-9), step(123456789)])
 }
 
 client {
@@ -68,4 +117,5 @@ client {
     long("hello")
     aim(.Small, Vector3(1, 2, 3), true)
     cells([cell(300)])
+    steps([step(300)])
 }

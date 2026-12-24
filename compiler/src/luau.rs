@@ -697,6 +697,8 @@ fn write_with(
         "rivet_show",
         "rivet_show_sets",
         "rivet_follow",
+        "rivet_follow_given",
+        "rivet_given",
         "rivet_tick",
         "rivet_tick_all",
         "rivet_tick_end",
@@ -943,12 +945,15 @@ fn write_with(
         unchecked: HashSet::new(),
         taken,
         own_shows: HashMap::new(),
+        again_names: HashMap::new(),
+        again_unread: HashSet::new(),
+        given_fns: HashMap::new(),
         input_watches: Vec::new(),
         frames: Vec::new(),
         given: HashMap::new(),
         functions: Vec::new(),
         native: native_fns(program),
-        widths: wire::int_widths(program),
+        bounds: crate::ranges::int_fields(program),
         fuses: HashMap::new(),
         fuse: None,
         hears: HashMap::new(),
@@ -1015,6 +1020,13 @@ fn write_with(
             "do local r = require(\"./Packages/{}\"); r.task, r.warn, r.os, r.Vector3 = task, warn, os, Vector3 end",
             crate::packages::STAND_IN_MODULE
         ));
+    }
+    // A Luau module the game runs for what it does, as the game starts,
+    // in the order written, before any it calls; tests run without them.
+    if side == Side::Server && tests.is_none() {
+        for path in &program.runs {
+            w.line(&format!("require(\"{path}\")"));
+        }
     }
     let mut place_modules = Vec::new();
     for alias in packages {
@@ -1244,9 +1256,9 @@ fn write_with(
                 patch_rows |= !fields.is_empty();
                 followed.extend(shows.iter().copied())
             }
-            TExprKind::Follow(shows, _) | TExprKind::Remake { shows, .. } => {
-                followed.extend(shows.iter().copied())
-            }
+            TExprKind::Follow(shows, _)
+            | TExprKind::Remake { shows, .. }
+            | TExprKind::Given(shows, _) => followed.extend(shows.iter().copied()),
             TExprKind::SavedMine(s) if side == Side::Client && !mirrored.contains(s) => {
                 mirrored.push(*s)
             }
@@ -1291,6 +1303,50 @@ fn write_with(
         );
         w.taken.insert(n.clone());
         w.own_shows.insert(l, n);
+    }
+    // A parameter a screen follows comes with a function that works its
+    // value out again and the sets that value follows; a `let` a screen
+    // reads, with the function alone.
+    let mut again: Vec<(LocalId, bool)> = program
+        .lazy
+        .values()
+        .flatten()
+        .map(|&l| (l, true))
+        .chain(program.again.iter().map(|&l| (l, false)))
+        .collect();
+    again.sort();
+    for (l, given) in again {
+        let base = program.locals[l as usize].name.clone();
+        let get = free_name(&format!("{base}_get"), &w.taken, &HashSet::new());
+        w.taken.insert(get.clone());
+        let sets = if given {
+            let n = free_name(&format!("{base}_sets"), &w.taken, &HashSet::new());
+            w.taken.insert(n.clone());
+            n
+        } else {
+            String::new()
+        };
+        w.again_names.insert(l, (get, sets));
+    }
+    // A `let` read only inside what works it out again needs no local.
+    let mut inside: HashMap<LocalId, HashSet<TExprId>> = HashMap::new();
+    for (&f, ls) in &program.rebinds {
+        let mut ids = Vec::new();
+        program.each_expr(f, &mut |x| ids.push(x));
+        for &l in ls {
+            inside.entry(l).or_default().extend(ids.iter().copied());
+        }
+    }
+    w.again_unread = program.again.clone();
+    for (i, x) in program.exprs.iter().enumerate() {
+        if let TExprKind::Local(l) = x.kind
+            && program.again.contains(&l)
+            && !inside
+                .get(&l)
+                .is_some_and(|ids| ids.contains(&(i as TExprId)))
+        {
+            w.again_unread.remove(&l);
+        }
     }
     // `let glow = Highlight(...) until round`: an Instance tied, to a
     // `Lifetime` or to another Instance, in a table that destroys it.
@@ -1365,6 +1421,12 @@ fn write_with(
     }
     if !followed.is_empty() {
         w.lines(crate::runtime::FOLLOW);
+        if followed
+            .iter()
+            .any(|&i| matches!(program.shows[i as usize], ShowKey::Given(_)))
+        {
+            w.lines(crate::runtime::GIVEN);
+        }
         if keyed_rows {
             w.lines(&crate::runtime::rows(patch_rows));
         }
@@ -1388,7 +1450,12 @@ fn write_with(
         shown.sort();
         // One set for each thing followed, by its index in the program; a
         // `var` of a function or block has its own instead.
-        let own = |i: u32| matches!(&program.shows[i as usize], ShowKey::Local(l) if w.own_shows.contains_key(l));
+        let own = |i: u32| match &program.shows[i as usize] {
+            ShowKey::Local(l) => w.own_shows.contains_key(l),
+            // Given by each call, beside the value.
+            ShowKey::Given(_) => true,
+            _ => false,
+        };
         let last = shown.iter().copied().filter(|&i| !own(i)).max();
         let own_shows: HashSet<u32> = shown.iter().copied().filter(|&i| own(i)).collect();
         if let Some(last) = last {
@@ -1411,6 +1478,8 @@ fn write_with(
                         let def = &program.structs[*s as usize];
                         format!("{}.{}", def.name, def.fields[*f as usize].0)
                     }
+                    // Given by each call, beside the value.
+                    ShowKey::Given(_) => String::new(),
                 };
                 if followed.contains(&i) && !own_shows.contains(&i) {
                     w.line(&format!("rivet_set(), -- {what}"));
@@ -1521,9 +1590,14 @@ fn write_with(
     // ones a table names first.
     let mut kids: Vec<StructId> = Vec::new();
     let mut waits = false;
+    let mut stops = false;
     for &e in &used {
         match program.expr(e).kind {
             TExprKind::AsKids(_, s) => w.kids_order(s, &mut kids),
+            TExprKind::AsKidsSure(_, s, _, _) => {
+                w.kids_order(s, &mut kids);
+                stops = true;
+            }
             TExprKind::AsKidsWait(_, s) => {
                 w.kids_order(s, &mut kids);
                 waits = true;
@@ -1554,6 +1628,9 @@ fn write_with(
         }
         if !kids.is_empty() || waits {
             w.lines(crate::runtime::AS_KIDS);
+        }
+        if stops {
+            w.lines(crate::runtime::AS_KIDS_SURE);
         }
         if waits {
             w.lines(crate::runtime::WAIT_KIDS);
@@ -3146,6 +3223,7 @@ fn uses_roblox(p: &Program) -> bool {
         | TExprKind::SavedLoaded(_)
         | TExprKind::AsTag(..)
         | TExprKind::AsKids(..)
+        | TExprKind::AsKidsSure(..)
         | TExprKind::Child(..)
         | TExprKind::AsKidsWait(..)
         | TExprKind::ChildWait(..)
@@ -3584,9 +3662,10 @@ struct Writer<'a> {
     many_ret: bool,
     /// The functions written `@native` (`native_fns`).
     native: HashSet<FnId>,
-    /// The fixed width of each struct's int field that has one
-    /// (`wire::int_widths`).
-    widths: HashMap<(StructId, usize), wire::Width>,
+    /// The bounds of each struct's int field whose every value the program
+    /// bounds (`ranges::int_fields`): a remote packs it in the bytes they
+    /// need, alone or with the fields beside it.
+    bounds: HashMap<(StructId, usize), crate::ranges::Bounds>,
     /// The client remotes whose own function reads the buffer
     /// (`wire::Fuse`), by function.
     fuses: HashMap<FnId, wire::Fuse>,
@@ -3637,6 +3716,17 @@ struct Writer<'a> {
     /// by the `var`: a local of its own, made where the `var` is, so each
     /// call's screen follows its own `var` and ends with it.
     own_shows: HashMap<LocalId, String>,
+    /// For each parameter a screen follows (`Program::lazy`), the Luau
+    /// names of the function that works its value out again and of the sets
+    /// it follows, which its calls give beside it; for each `let` worked out
+    /// again (`Program::again`), the function's name alone.
+    again_names: HashMap<LocalId, (String, String)>,
+    /// Each value given again (`TExprKind::Given`) once written: the Luau
+    /// of its function and of the sets it follows, which its call gives.
+    given_fns: HashMap<TExprId, (String, String)>,
+    /// The `let`s worked out again that only screens read, each where it
+    /// works itself out again: no local holds their first value.
+    again_unread: HashSet<LocalId>,
     /// Each action's state a property on this side follows, with its set in
     /// `rivet_shows`: its `StateChanged` runs them, once the action is made.
     input_watches: Vec<(StructId, u32, u32)>,
@@ -5402,11 +5492,11 @@ impl Writer<'_> {
     }
 
     /// The slots a call gives beside its values: each one in hand, `nil`
-    /// for the others, the last `nil`s left out.
+    /// for the others; the call leaves out the last `nil`s.
     fn passed_slots(&mut self, f: FnId, args: &[TExprId]) -> Vec<String> {
         let slots = self.slot_params(f);
         let params = &self.p.fns[f as usize].params;
-        let mut out: Vec<String> = slots
+        let out: Vec<String> = slots
             .iter()
             .map(|(l, _, _)| {
                 let i = params.iter().position(|p| p == l).unwrap();
@@ -5420,8 +5510,30 @@ impl Writer<'_> {
                 }
             })
             .collect();
-        while out.last().is_some_and(|a| a == "nil") {
-            out.pop();
+        out
+    }
+
+    /// What a call gives beside its values for each parameter a screen in
+    /// the function follows: the function that works the value out again
+    /// and the sets it follows, or `nil`s where the value follows nothing.
+    fn passed_given(&mut self, f: FnId, args: &[TExprId]) -> Vec<String> {
+        let Some(lazy) = self.p.lazy.get(&f).cloned() else {
+            return Vec::new();
+        };
+        let params = &self.p.fns[f as usize].params;
+        let mut out = Vec::new();
+        for l in lazy {
+            let i = params.iter().position(|p| *p == l).unwrap();
+            match self.given_fns.get(&args[i]).cloned() {
+                Some((get, sets)) => {
+                    out.push(get);
+                    out.push(sets);
+                }
+                None => {
+                    out.push("nil".into());
+                    out.push("nil".into());
+                }
+            }
         }
         out
     }
@@ -5455,6 +5567,86 @@ impl Writer<'_> {
                     cols,
                 ),
             );
+        }
+    }
+
+    /// A handle named by a loop over a list or map, or by a `let`, whose
+    /// fields what follows reads or sets more than once, or in a loop, or
+    /// which it passes on, where nothing since can have removed one: its
+    /// slot is found once as it is named, `nil` if the thing was removed
+    /// already, so the first read on each way through still stops at its
+    /// line (`crate::entities`). One just added, `made`, is there. Whether it
+    /// was; `rows` then holds it until the caller takes it out.
+    fn handle_slot(
+        &mut self,
+        v: LocalId,
+        stmts: &[TStmt],
+        tail: Option<TExprId>,
+        made: bool,
+    ) -> bool {
+        if !self.storage.entity_rows
+            || self.p.locals[v as usize].mutable
+            || self.spilled.contains(&v)
+            || self.rows.contains_key(&v)
+        {
+            return false;
+        }
+        let Ty::Entity(sid) = self.p.types.get(self.p.locals[v as usize].ty) else {
+            return false;
+        };
+        let sid = *sid;
+        if self.p.grouped.contains(&sid) {
+            return false;
+        }
+        if self.analysis.is_none() {
+            self.analysis = Some(crate::effects::Analysis::new(self.p));
+        }
+        let (fresh, first) = crate::entities::fresh_reads_after(
+            self.p,
+            self.analysis.as_ref().unwrap(),
+            v,
+            sid,
+            stmts,
+            tail,
+            made,
+        );
+        // One read that runs once is no faster at a slot found first.
+        if fresh.is_empty()
+            || fresh.len() == 1 && !crate::entities::read_in_loop(self.p, stmts, tail, &fresh)
+        {
+            return false;
+        }
+        self.fresh.extend(fresh);
+        self.unchecked.extend(first);
+        let e = self.p.structs[sid as usize].name.clone();
+        let n = self.names[v as usize].clone();
+        let slot = free_name(&format!("{n}_slot"), &self.taken, &HashSet::new());
+        self.taken.insert(slot.clone());
+        self.line(&format!("local {slot} = {n} % 16777216"));
+        let checked = if made {
+            slot.clone()
+        } else {
+            self.line(&format!("if {e}[5][{slot}] ~= {n} then"));
+            self.indent += 1;
+            self.line(&format!("{slot} = nil"));
+            self.indent -= 1;
+            self.line("end");
+            format!("{slot} or rivet_slot({e}, {n})")
+        };
+        let cols = self.p.structs[sid as usize]
+            .fields
+            .iter()
+            .map(|(k, _, _)| (k.clone(), self.columns[&(sid, k.clone())].clone()))
+            .collect();
+        self.rows.insert(v, (checked, slot, cols));
+        true
+    }
+
+    /// Where a handle's name ends: its slot is no longer in hand, and its
+    /// Luau name is free again.
+    fn drop_handle(&mut self, v: LocalId) {
+        if let Some((_, slot, _)) = self.rows.remove(&v) {
+            self.taken.remove(&slot);
         }
     }
 
@@ -6328,6 +6520,7 @@ impl Writer<'_> {
         let n = b.stmts.len();
         self.tested.push(HashSet::new());
         let mut skip = 0;
+        let mut handles = Vec::new();
         for (i, s) in b.stmts.iter().enumerate() {
             if top {
                 self.tick_loops(i);
@@ -6350,6 +6543,26 @@ impl Writer<'_> {
             }
             self.stmt(s, last);
             self.kid_reads.clear();
+            // A handle named once, at the top level, is read once: its slot
+            // found there would gain nothing.
+            if let TStmt::Let { local, value, .. } = s
+                && self
+                    .frames
+                    .iter()
+                    .any(|f| matches!(f, Frame::Function | Frame::Loop))
+                && !self
+                    .fuse
+                    .as_ref()
+                    .is_some_and(|z| z.aliases.contains_key(local))
+                && self.handle_slot(
+                    *local,
+                    &b.stmts[i + 1..],
+                    b.tail,
+                    matches!(self.p.expr(*value).kind, TExprKind::EntityAdd(..)),
+                )
+            {
+                handles.push(*local);
+            }
             // A place it tested stays there for the rest of the block.
             let places = crate::lists::tested_by(self.p, &self.steady, s);
             self.tested.last_mut().unwrap().extend(places);
@@ -6413,6 +6626,9 @@ impl Writer<'_> {
             }
         }
         self.tested.pop();
+        for l in handles {
+            self.drop_handle(l);
+        }
         if let Some(dirty) = ends_turn {
             self.tail_end(dirty, jumps);
         }
@@ -6799,9 +7015,13 @@ impl Writer<'_> {
                 let promoted = self.promote(body);
                 self.line(&format!("for {k}, {typed} in {over} do"));
                 self.indent += 1;
+                let slot = var.filter(|&v| self.handle_slot(v, &body.stmts, body.tail, false));
                 self.enter_loop(body);
                 self.loop_block(body, &Tail::Discard);
                 self.leave_loop();
+                if let Some(v) = slot {
+                    self.drop_handle(v);
+                }
                 self.indent -= 1;
                 self.line("end");
                 self.unpromote(promoted);
@@ -6816,6 +7036,13 @@ impl Writer<'_> {
                 let mut params: Vec<String> =
                     func.params.iter().map(|&l| self.typed_name(l)).collect();
                 params.extend(slots.iter().map(|(_, _, n)| n.clone()));
+                // Each parameter a screen follows: what works its value out
+                // again and what that follows, when the call gives them.
+                for l in self.p.lazy.get(f).cloned().unwrap_or_default() {
+                    let (get, sets) = self.again_names[&l].clone();
+                    params.push(get);
+                    params.push(sets);
+                }
                 let head = format!(
                     "{}{}function {}({})",
                     if self.native.contains(f) {
@@ -6857,7 +7084,7 @@ impl Writer<'_> {
                     self.covered.remove(c);
                 }
                 for (l, _, _) in slots {
-                    self.rows.remove(&l);
+                    self.drop_handle(l);
                 }
                 self.indent -= 1;
                 self.line("end");
@@ -7612,17 +7839,92 @@ impl Writer<'_> {
         }
     }
 
-    /// The Luau that names the set of what follows show key `i`.
+    /// The Luau that names the set of what follows show key `i`; for a
+    /// parameter's `Given`, the list of sets its call gave.
     fn show_set(&self, i: u32) -> String {
         match &self.p.shows[i as usize] {
             ShowKey::Local(l) if let Some(n) = self.own_shows.get(l) => n.clone(),
+            ShowKey::Given(l) => self.again_names[l].1.clone(),
             _ => format!("rivet_shows[{}]", i + 1),
+        }
+    }
+
+    /// The list of sets `shows` names, as a call gives them beside a value:
+    /// `{ a, b }`, with the lists the parameters it reads were given.
+    fn given_sets(&self, shows: &[u32]) -> String {
+        let (given, own): (Vec<u32>, Vec<u32>) = shows
+            .iter()
+            .partition(|&&i| matches!(self.p.shows[i as usize], ShowKey::Given(_)));
+        let own: Vec<String> = own.iter().map(|&i| self.show_set(i)).collect();
+        let own = format!("{{ {} }}", own.join(", ")).replace("{  }", "{}");
+        if given.is_empty() {
+            return own;
+        }
+        // What one parameter was given, as it was given: `nil` when nothing.
+        if own == "{}" && given.len() == 1 {
+            return self.show_set(given[0]);
+        }
+        let mut lists = vec![own];
+        lists.extend(given.iter().map(|&i| self.show_set(i)));
+        format!("rivet_given({})", lists.join(", "))
+    }
+
+    /// The sets of `shows` as a call's last values: each by name, and those
+    /// a parameter was given unpacked after them.
+    fn show_args(&self, shows: &[u32]) -> Vec<String> {
+        if !shows
+            .iter()
+            .any(|&i| matches!(self.p.shows[i as usize], ShowKey::Given(_)))
+        {
+            return shows.iter().map(|&i| self.show_set(i)).collect();
+        }
+        let sets = self.given_sets(shows);
+        if sets.starts_with("rivet_given(") {
+            vec![format!("table.unpack({sets})")]
+        } else {
+            vec![format!("table.unpack({sets} or {{}})")]
+        }
+    }
+
+    /// At the start of a function value that runs again, each parameter and
+    /// `let` it reads worked out again: a parameter by the function its call
+    /// gave, when it gave one.
+    fn rebind(&mut self, f: TExprId) {
+        let Some(names) = self.p.rebinds.get(&f).cloned() else {
+            return;
+        };
+        for l in names {
+            let (get, sets) = self.again_names[&l].clone();
+            let name = self.names[l as usize].clone();
+            if self.spilled.contains(&l) {
+                self.line(&format!("{name} = {get}()"));
+            } else if sets.is_empty() {
+                let typed = self.typed_name(l);
+                self.line(&format!("local {typed} = {get}()"));
+            } else {
+                let typed = self.typed_name(l);
+                self.line(&format!(
+                    "local {typed} = if {get} then {get}() else {name}"
+                ));
+            }
         }
     }
 
     /// `let_`, declaring the local as `typed`: its name with a Luau type.
     fn let_as(&mut self, local: LocalId, value: TExprId, typed: String) {
         let name = self.names[local as usize].clone();
+        // A `let` a screen reads and works out again: its function first.
+        if let TExprKind::Again(f) = self.p.expr(value).kind
+            && let Some((get, _)) = self.again_names.get(&local).cloned()
+        {
+            self.local_function(&get, f);
+            if self.spilled.contains(&local) {
+                self.line(&format!("{name} = {get}()"));
+            } else if !self.again_unread.contains(&local) {
+                self.line(&format!("local {typed} = {get}()"));
+            }
+            return;
+        }
         if let Some(&s) = self.storage.columns.get(&local) {
             // A list kept by field: a table of columns, one per field.
             let cols: Vec<String> = self
@@ -7844,6 +8146,7 @@ impl Writer<'_> {
             | K::AsClass(..)
             | K::AsTag(..)
             | K::AsKids(..)
+            | K::AsKidsSure(..)
             | K::Child(..)
             | K::Tuple(_)
             | K::TupleGet(..)
@@ -7933,6 +8236,11 @@ impl Writer<'_> {
         };
         self.line(&format!("{native}local function {name}({})", ps.join(", ")));
         self.indent += 1;
+        self.rebind(e);
+        let x = self.p.expr(e);
+        let TExprKind::Closure { body, .. } = &x.kind else {
+            unreachable!("a function value")
+        };
         let (gives, many) = match self.p.types.get(x.ty) {
             Ty::Fn(_, r) => (*r != crate::types::UNIT, gives_many(self.p, *r)),
             _ => (false, false),
@@ -8063,6 +8371,16 @@ impl Writer<'_> {
                 });
                 let set = self.temp();
                 self.setter(&set, f, &target, last.as_deref(), clock);
+                // What a parameter was given follows only what its call
+                // gave: a value that follows nothing is set once.
+                if shows
+                    .iter()
+                    .any(|&i| matches!(self.p.shows[i as usize], ShowKey::Given(_)))
+                {
+                    let sets = self.given_sets(&shows);
+                    self.line(&format!("rivet_follow_given({name}, {set}, {sets})"));
+                    continue;
+                }
                 let mut args = vec![name.to_string(), set];
                 args.extend(shows.iter().map(|&i| self.show_set(i)));
                 self.line(&format!("rivet_follow({})", args.join(", ")));
@@ -8153,6 +8471,11 @@ impl Writer<'_> {
         };
         self.line(&format!("{native}local function {name}({})", ps.join(", ")));
         self.indent += 1;
+        self.rebind(f);
+        let x = self.p.expr(f);
+        let TExprKind::Closure { body, .. } = &x.kind else {
+            unreachable!("a following property's value is a function value")
+        };
         let given = body.tail.map(|t| self.p.expr(t).ty);
         // In a test on Roblox a test player is a table, and Roblox gets the
         // Instance that stands in for it.
@@ -8229,9 +8552,18 @@ impl Writer<'_> {
             if self.ticks.contains_key(&v) {
                 continue;
             }
-            let TExprKind::Follow(_, f) = &p.expr(v).kind else {
+            let TExprKind::Follow(shows, f) = &p.expr(v).kind else {
                 continue;
             };
+            // One that works a name out again, or follows what a parameter
+            // was given, stays a function of its own.
+            if p.rebinds.contains_key(f)
+                || shows
+                    .iter()
+                    .any(|&i| matches!(p.shows[i as usize], ShowKey::Given(_)))
+            {
+                continue;
+            }
             let f = *f;
             let inner = crate::share::declared_in_expr(p, f);
             let mut caps: Vec<LocalId> = Vec::new();
@@ -8734,7 +9066,7 @@ impl Writer<'_> {
                     self.indent -= 1;
                     self.line("end");
                 } else {
-                    let sets: Vec<String> = shows.iter().map(|&i| self.show_set(i)).collect();
+                    let sets: Vec<String> = self.show_args(shows);
                     let o = self.value(owner);
                     // Each row's own lines name what it puts in the owner,
                     // or the owner's children are read after it is made.
@@ -10400,6 +10732,26 @@ impl Writer<'_> {
         match &x.kind {
             // Only a mark, taken off after checking.
             TExprKind::Await(a) => self.value_raw(*a),
+            // A value given to a parameter a screen follows: the function
+            // that works it out, called now, and given beside it with the
+            // sets it follows (`passed_given`).
+            TExprKind::Given(shows, f) => {
+                let (shows, f) = (shows.clone(), *f);
+                let t = self.temp();
+                self.local_function(&t, f);
+                let sets = self.given_sets(&shows);
+                self.given_fns.insert(e, (t.clone(), sets));
+                Val::atom(format!("{t}()"))
+            }
+            // A `let`'s value worked out again where a screen reads it:
+            // `let_as` names its function; anywhere else it is worked out
+            // once.
+            TExprKind::Again(f) => {
+                let f = *f;
+                let t = self.temp();
+                self.local_function(&t, f);
+                Val::atom(format!("{t}()"))
+            }
             TExprKind::Tuple(items) => {
                 let items = items.clone();
                 let vs = self.values(&items);
@@ -10676,17 +11028,30 @@ impl Writer<'_> {
                 Val::atom(format!("rivet_run({})", args.join(", ")))
             }
             TExprKind::Call(f, args) => {
-                let slots = match self.p.expr(*f).kind {
-                    TExprKind::Fn(fid) => self.passed_slots(fid, args),
-                    _ => Vec::new(),
+                let fid = match self.p.expr(*f).kind {
+                    TExprKind::Fn(fid) => Some(fid),
+                    _ => None,
+                };
+                let slots = match fid {
+                    Some(fid) => self.passed_slots(fid, args),
+                    None => Vec::new(),
                 };
                 let mut all = vec![*f];
                 all.extend(args);
                 let vs = self.values(&all);
+                let given = match fid {
+                    Some(fid) => self.passed_given(fid, args),
+                    None => Vec::new(),
+                };
                 let mut it = vs.into_iter();
                 let f = it.next().unwrap().at(P_ATOM);
                 let mut args: Vec<String> = it.map(|v| v.text).collect();
-                args.extend(slots);
+                let mut extra = slots;
+                extra.extend(given);
+                while extra.last().is_some_and(|a| a == "nil") {
+                    extra.pop();
+                }
+                args.extend(extra);
                 Val::atom(format!("{f}({})", args.join(", ")))
             }
             TExprKind::Method(o, name, args) => {
@@ -11440,6 +11805,27 @@ impl Writer<'_> {
                 } else {
                     Val::atom(format!("rivet_as_kids({}, {kids})", v.text))
                 }
+            }
+            TExprKind::AsKidsSure(v, s, what, name) => {
+                // `(found as? Chest)!`: the same look, and a stop that says
+                // which child it missed.
+                let from = self.p.types.strip_optional(self.p.expr(*v).ty);
+                let class = self.p.structs[*s as usize].children.unwrap();
+                let known = self
+                    .p
+                    .types
+                    .class_of(from)
+                    .is_some_and(|c| crate::roblox::api().is_a(c as usize, class as usize));
+                let v = self.value(*v);
+                let kids = self.kids_name(*s);
+                let (mut w, mut n) = (String::new(), String::new());
+                string(&mut w, what);
+                string(&mut n, name);
+                let known = if known { ", false" } else { "" };
+                Val::atom(format!(
+                    "rivet_as_kids_sure({}, {kids}, {w}, {n}{known})",
+                    v.text
+                ))
             }
             TExprKind::AsKidsWait(v, s) => {
                 let v = self.value(*v);

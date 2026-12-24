@@ -488,6 +488,7 @@ fn acts(p: &Program, e: TExprId) -> bool {
         | TExprKind::ListIndex(..)
         | TExprKind::AsClass(..)
         | TExprKind::AsKids(..)
+        | TExprKind::AsKidsSure(..)
         | TExprKind::Child(..)
         | TExprKind::AsKidsWait(..)
         | TExprKind::ChildWait(..)

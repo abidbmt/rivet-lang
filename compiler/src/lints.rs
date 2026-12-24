@@ -145,6 +145,11 @@ pub enum Lint {
     /// when the body is destroyed, seconds after it dies, which a life from
     /// `on Players.spawned` ends at the death.
     UntilBody,
+    /// A screen that reads a value worked out once, which won't follow what
+    /// the value was worked out from: a `let` it can't work out again, or a
+    /// value given to a function that can't be given it again
+    /// (`crate::follow`).
+    SetOnce,
 }
 
 impl Lint {
@@ -195,6 +200,7 @@ impl Lint {
             Lint::EveryCase => "every_case",
             Lint::TagsInString => "tags_in_string",
             Lint::UntilBody => "until_body",
+            Lint::SetOnce => "set_once",
         }
     }
 
@@ -231,6 +237,7 @@ pub fn lint(tree: &Tree, p: &Program, names: &Names, file: &SourceFile) -> Vec<D
     l.names_lints();
     l.typed_lints();
     let mut out = l.out;
+    out.extend(p.follow_warnings.iter().cloned());
     out.retain(|d| l_in_game(file, d.span));
     out.sort_by_key(|d| (d.span.start, d.span.end));
     out.dedup_by(|a, b| a.span == b.span && a.message == b.message);

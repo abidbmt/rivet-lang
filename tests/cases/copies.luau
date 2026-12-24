@@ -1,17 +1,4 @@
---!nocheck
---!nolint
---!optimize 2
--- Written by Rivet from copies.rivet at -O1. Edit the Rivet file, not this one.
-local function rivet_map_len(map: { [any]: any }): number
-	local n = 0
-
-	for _ in map do
-		n += 1
-	end
-
-	return n
-end
-
+-- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local a: {any} = {pos = 5, jump = 0, goal = "Walking", goal_1 = false, goal_2 = false, tags = {}}
 a.goal, a.goal_1, a.goal_2 = "Hitting", 1, 4
 local b: {any} = table.clone(a)
@@ -40,4 +27,3 @@ local s: {any} = {[1] = true, [2] = true}
 local t: {any} = table.clone(s)
 t[3] = true
 print(`{rivet_map_len(s)} {rivet_map_len(t)}`)
-return nil

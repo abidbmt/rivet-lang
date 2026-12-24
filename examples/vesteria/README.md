@@ -101,8 +101,6 @@ Choices, since the original's assets and settings were never released:
 - Anyone may take a pile after 60 seconds; the original reads that time from a configuration
   asset never released.
 - One place, so a fallen hero and a Mushtown rune go to Mushtown's spawn rather than teleport.
-- Level-up and the pufferfish's line go to chat without their colour: Rivet types
-  `DisplaySystemMessage` as a plain string, though Roblox reads rich text there.
 
 Not yet ported: classes and their skills (none of their skills was released), quests and talk (the
 release holds only a test quest and a test talk), parties, guilds, trading, crafting, professions,

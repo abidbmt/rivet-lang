@@ -57,6 +57,9 @@ pub struct SourceFile {
     /// struct that kept its saves there (`crate::saves`); `None` for a file
     /// alone, or a game with no lock.
     pub saves: Option<Vec<(String, String)>>,
+    /// The game's folder, whose `place/` holds the Luau modules a `use
+    /// "@game/..." as x` reads the types of; `None` for a file alone.
+    pub dir: Option<std::path::PathBuf>,
     /// Those packages and the Luau modules of the place the files use
     /// (`api`), worked out once.
     api: std::sync::OnceLock<Option<std::sync::Arc<crate::roblox::Packages>>>,
@@ -144,6 +147,7 @@ impl SourceFile {
             assets: std::collections::HashMap::new(),
             in_studio: None,
             saves: None,
+            dir: None,
             api: std::sync::OnceLock::new(),
         }
     }

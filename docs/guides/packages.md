@@ -149,7 +149,94 @@ a Rivet package: `use dice.{name}` reads packages/dice/lib.rivet
 
 ## Luau already in the place
 
-A game that grows out of a Luau one, or that uses a module someone keeps in the place, names it by its path from `@game/`, with what the game uses of it written out:
+A game that grows out of a Luau one, or that uses a module someone keeps in the place, names it by its path from `@game/`. When the module's Luau is in the game's `place/` folder, Rivet reads its own types: each function's annotations, what the module gives back, its `export type`s, and the modules it requires.
+
+```luau
+-- place/ReplicatedStorage/Pets/Types.luau
+export type Mood = "Happy" | "Hungry"
+
+export type Food = {
+	Name: string,
+	Bites: number,
+	Treat: boolean?,
+}
+
+export type Spot = BasePart | Model
+
+export type Pet = {
+	Name: string,
+	Bites: number,
+	Home: Spot?,
+
+	GetMood: (Pet) -> Mood,
+	Feed: (Pet, food: Food) -> boolean,
+}
+
+return nil
+```
+
+```luau
+-- place/ReplicatedStorage/Pets/init.luau
+local Types = require(script.Types)
+
+local Pets = {}
+
+local function GetMood(self: Types.Pet): Types.Mood
+	return if self.Bites >= 3 then "Happy" else "Hungry"
+end
+
+local function Feed(self: Types.Pet, food: Types.Food): boolean
+	self.Bites += if food.Treat then food.Bites * 2 else food.Bites
+	return true
+end
+
+function Pets.new(name: string): Types.Pet
+	return {
+		Name = name,
+		Bites = 0,
+		GetMood = GetMood,
+		Feed = Feed,
+	}
+end
+
+return Pets
+```
+
+```rivet,new
+use "@game/ReplicatedStorage/Pets" as pets
+use "@game/ReplicatedStorage/Pets/Types" as types
+
+fn feed(pet: types.Pet) -> types.Mood {
+    pet.Feed(Name: "bone", Bites: 1)
+    pet.Feed(types.Food(Name: "biscuit", Bites: 1, Treat: true))
+    pet.GetMood()
+}
+
+let rex = pets.new("Rex")
+print(feed(rex))
+```
+
+- `pets.new("Rex")` is checked against `name: string`, and gives a `types.Pet`. A module that gives back one function is called by its name.
+- An `export type` is named after the module: `types.Pet`. A table type is read and built by field name, as a struct is: `types.Food(Name: "biscuit", Bites: 1)`. A method that takes one table takes its fields too: `pet.Feed(Name: "bone", Bites: 1)`.
+- A function field whose first value is the type itself is a method, called with a dot. Rivet writes Luau's colon: `pet:Feed({ Name = "bone", Bites = 1 })`.
+- `"Happy" | "Hungry"` is a string. `BasePart | Model` is the class both are, a `PVInstance`, and `Instance & { Head: Part }` is an `Instance`.
+- A type Rivet can't hold is `any`, and `rivet doc` says why. A value the module doesn't type, such as `Pets.Gate = workspace:FindFirstChild("Gate")`, isn't read: using it says so, and its fix is a type in the Luau, `Pets.Gate = workspace:FindFirstChild("Gate") :: Part`.
+
+`rivet doc` shows what Rivet read:
+
+```text
+$ rivet doc my-game types.Pet
+data type types.Pet, `export type Pet` in place/ReplicatedStorage/Pets/Types.luau
+    types.Pet.Bites: number
+    types.Pet.Feed(food: types.Food) -> bool
+    types.Pet.GetMood() -> string
+    types.Pet.Home: PVInstance?
+    types.Pet.Name: string
+```
+
+A wrong call is an error that names the Luau type: `pet.Fed(...)` is "types.Pet has no method `Fed`", and `Bites: "two"` is "`Bites` of types.Food is number, and this is string". A test that calls a Luau module runs only on Roblox, with `rivet test --roblox`.
+
+A module the place holds and the game's folder doesn't, such as one built in Studio, is named with what the game uses of it written out:
 
 ```rivet,new
 use "@game/ServerScriptService/Modules/ShopManager" as shop {
@@ -162,7 +249,14 @@ shop.init()
 print(shop.VERSION)
 ```
 
-Calls are checked against what you wrote. When the game starts, it stops at once if the module is missing or lacks one of those names, naming the module. It takes and gives Luau's own values, so no struct, enum, set or Result of Rivet's. A test that calls one runs only on Roblox, with `rivet test --roblox`.
+Calls are checked against what you wrote. When the game starts, it stops at once if the module is missing or lacks one of those names, naming the module. It takes and gives Luau's own values, so no struct, enum, set or Result of Rivet's.
+
+A module that starts itself when required, and that the game calls nothing of, is named by its path alone. The server requires each as the game starts, in the order written:
+
+```rivet,new
+use "@game/ServerScriptService/RoundHandler"
+use "@game/ServerScriptService/Chat/FilterDead"
+```
 
 A module that starts itself when required, and that the game calls nothing of, is named by its path alone. The server requires each as the game starts, in the order written:
 

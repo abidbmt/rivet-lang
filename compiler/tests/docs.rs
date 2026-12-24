@@ -27,7 +27,10 @@
 //!   prints.
 //! - A ```` ```text ```` block that starts `$ rivet explain` is checked
 //!   anywhere: the rest of the block is what it prints.
-//! - ```` ```luau ```` blocks compile with Luau's own compiler.
+//! - ```` ```luau ```` blocks compile with Luau's own compiler. One whose
+//!   first line is `-- place/ReplicatedStorage/Pets.luau` is that file of
+//!   the game's place/ folder, for the next ```` ```rivet ```` block's
+//!   program and those after it, which read it with `use "@game/..."`.
 //! - A link to a file of the repository goes to one that is there.
 //!
 //! `RIVET_ACCEPT=1` writes each block of what Rivet says again as Rivet
@@ -155,6 +158,8 @@ struct Program {
     files: Vec<(String, String)>,
     /// It uses tests/cases/kits' packages, `signal` among them.
     kits: bool,
+    /// The Luau of its place/ folder: (the file's path in it, the text).
+    place: Vec<(String, String)>,
 }
 
 impl Program {
@@ -192,7 +197,21 @@ impl Program {
             let installed = rivet::packages::installed(&kits).unwrap();
             file.packages = rivet::project::luau_packages(&installed).unwrap();
         }
+        if !self.place.is_empty() {
+            let dir = std::env::temp_dir().join(format!("rivet-docs-place-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            self.write_place(&dir);
+            file.dir = Some(dir);
+        }
         file
+    }
+
+    fn write_place(&self, dir: &Path) {
+        for (name, text) in &self.place {
+            let path = dir.join(name);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
     }
 
     /// As a game's folder is read, so `use rivet.note` reads Rivet's
@@ -224,6 +243,7 @@ impl Program {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, text).unwrap();
         }
+        self.write_place(dir);
     }
 }
 
@@ -347,6 +367,8 @@ fn every_sample_in_the_docs_is_true() {
         // written again as Rivet says it: (the block's fence line, the text).
         let mut fixes: Vec<(usize, String)> = Vec::new();
         let mut program = Program::default();
+        // place/ files shown before the program that reads them starts.
+        let mut place: Vec<(String, String)> = Vec::new();
         let mut i = 0;
         while i < all.len() {
             let b = &all[i];
@@ -384,6 +406,15 @@ fn every_sample_in_the_docs_is_true() {
                         String::from_utf8_lossy(&run.stdout),
                         String::from_utf8_lossy(&run.stderr)
                     ));
+                }
+                if let Some(name) = b
+                    .text
+                    .lines()
+                    .next()
+                    .and_then(|l| l.strip_prefix("-- "))
+                    .filter(|n| n.starts_with("place/") && n.ends_with(".luau"))
+                {
+                    place.push((name.to_string(), b.text.clone()));
                 }
                 continue;
             }
@@ -464,6 +495,7 @@ fn every_sample_in_the_docs_is_true() {
             {
                 wrong.push(format!("{}: no flag `{f}`", at(&page, b.line)));
             }
+            program.place.append(&mut place);
             program.add(&b.text);
             if let Err(e) = compiles(&program, &page, b.line) {
                 wrong.push(e);

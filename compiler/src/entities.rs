@@ -4,10 +4,11 @@
 //! and a thing keeps its slot while it lives. A handle is a whole number
 //! that names the slot and which of the slot's things it is. Inside
 //! `for mote in Mote`, the loop knows the slot, and a function finds its
-//! entity parameters' slots once, so at `-O1` a field read is
-//! `Mote_at[slot]` rather than `Mote.at[rivet_slot(Mote, mote)]`, but only
-//! while nothing since can have removed a thing, or waited: a slot freed
-//! may hold another thing, and a removed one must still stop with an
+//! entity parameters' slots once, as a loop over a list of handles does for
+//! its name and a `let` for the handle it names, so at `-O1` a field read
+//! is `Mote_at[slot]` rather than `Mote.at[rivet_slot(Mote, mote)]`, but
+//! only while nothing since can have removed a thing, or waited: a slot
+//! freed may hold another thing, and a removed one must still stop with an
 //! error, as it does at `-O0` (hard limit 1).
 //!
 //! The walk follows the order code runs in. Its state is whether a removal
@@ -33,6 +34,21 @@ pub fn fresh_reads(
     body: &Block,
     checked: bool,
 ) -> (HashSet<TExprId>, HashSet<TExprId>) {
+    fresh_reads_after(p, a, var, sid, &body.stmts, body.tail, checked)
+}
+
+/// The same for a name a block gives part way through, `let target =
+/// m.unit(id) ?? return`: what follows it in the block. Its slot may be
+/// `nil`, as a function's may.
+pub fn fresh_reads_after(
+    p: &Program,
+    a: &Analysis,
+    var: LocalId,
+    sid: StructId,
+    stmts: &[TStmt],
+    tail: Option<TExprId>,
+    checked: bool,
+) -> (HashSet<TExprId>, HashSet<TExprId>) {
     let mut w = Walk {
         p,
         a,
@@ -42,14 +58,47 @@ pub fn fresh_reads(
         first: HashSet::new(),
         record: true,
     };
-    w.block(
-        body,
+    w.stmts(
+        stmts,
+        tail,
         Some(S {
             removed: false,
             checked,
         }),
     );
     (w.fresh, w.first)
+}
+
+/// Whether one of `reads` sits in a loop among these statements, so it may
+/// run many times though it is written once.
+pub fn read_in_loop(
+    p: &Program,
+    stmts: &[TStmt],
+    tail: Option<TExprId>,
+    reads: &HashSet<TExprId>,
+) -> bool {
+    fn expr(p: &Program, e: TExprId, reads: &HashSet<TExprId>) -> bool {
+        if matches!(p.expr(e).kind, TExprKind::Closure { .. }) {
+            return false;
+        }
+        p.children(e).into_iter().any(|c| expr(p, c, reads))
+            || p.inner_blocks(e)
+                .into_iter()
+                .any(|b| read_in_loop(p, &b.stmts, b.tail, reads))
+    }
+    stmts.iter().any(|st| match st {
+        TStmt::While { body, .. } | TStmt::Range { body, .. } | TStmt::Each { body, .. } => {
+            let mut found = false;
+            p.each_expr_in_block(body, &mut |e| found |= reads.contains(&e));
+            found
+        }
+        TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {
+            crate::effects::stmt_roots(st)
+                .into_iter()
+                .any(|e| expr(p, e, reads))
+        }
+        _ => false,
+    }) || tail.is_some_and(|t| expr(p, t, reads))
 }
 
 struct Walk<'a> {
@@ -120,12 +169,16 @@ impl Walk<'_> {
         self.record = was;
     }
 
-    fn block(&mut self, b: &Block, mut st: State) -> State {
-        for s in &b.stmts {
+    fn block(&mut self, b: &Block, st: State) -> State {
+        self.stmts(&b.stmts, b.tail, st)
+    }
+
+    fn stmts(&mut self, stmts: &[TStmt], tail: Option<TExprId>, mut st: State) -> State {
+        for s in stmts {
             st?;
             st = self.stmt(s, st);
         }
-        if let Some(t) = b.tail {
+        if let Some(t) = tail {
             st?;
             st = self.expr(t, st);
         }

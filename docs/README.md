@@ -51,7 +51,7 @@ Rivet is private, and nothing in it is stable until its owner says it goes publi
 - ```` ```rivet,new ```` starts a new program with that block.
 - ```` ```rivet,fails ```` is a program on its own that must not compile; the ```` ```text ```` block after it is exactly what Rivet says. ```` ```rivet,warns ```` is the same for warnings.
 - A ```` ```text ```` block right after a ```` ```rivet ```` block that starts `$ rivet run`, `$ rivet test` or `$ rivet check` is run, on the program as it stands, and must print the rest of the block.
-- ```` ```luau ```` blocks compile with Luau's own compiler.
+- ```` ```luau ```` blocks compile with Luau's own compiler. One whose first line is `-- place/ReplicatedStorage/Pets.luau` is that file of the game's `place/` folder, for the programs after it that `use` it.
 - Every block is in `rivet fmt`'s layout, and every link to a file goes to one that is there.
 - The [commands' reference](reference/commands.md) has a section for each command `rivet` lists.
 

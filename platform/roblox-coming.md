@@ -16,6 +16,7 @@ Chosen from the 72 new items and the RDC post for touching how code is written, 
 | Late 2026 | **Instance Streaming**: adaptive radius, path pre-fetching | Per-device streaming radius; stream along likely routes | Code that waits for instances to stream in |
 | Late 2026 | **Safety Callback API** | "Notify servers when real-time moderation detects violating content so scripts can remove it before shutdown" | The Roblox API |
 | Late 2026 | **Developer push notifications** | Notify opted-in players, for example for turn-based play | The Roblox API |
+| Early access since 2026-12-18, not on the roadmap | **Headless Studio** | Studio with no window, driven over MCP, on Windows and macOS, by application ([t/5038555](https://devforum.roblox.com/t/5038555), log 2026-12-22) | Running playtests from a tool |
 | Late 2026 | **Unified agentic permission** | One control over what Assistant, MCP, plugins and OCALE can access | Tooling that drives Studio from outside |
 | Early 2027 | **Compute functions** | "Run event-driven or scheduled serverless Luau without repurposing a game server as the host" | Where code runs: a third place besides server and client |
 | Early 2027 | **Player data management improvements** | "Simplify player data management with built-in transactions, session locking, schemas, validation, and error handling" | Saving data: what the engine will do that libraries do today |
@@ -31,7 +32,7 @@ Chosen from the 72 new items and the RDC post for touching how code is written, 
 | Early 2027 | **OrderedDataStore histograms** | `GetHistogramAsync` for approximate score percentiles | Saving data |
 | Mid 2027 | **Offline play** | "Author games that can continue gameplay through intermittent connectivity" | Where code runs; what the client must do alone |
 | Mid 2027 | **Animation graph improvements** | "Add State Machine Nodes and Luau Expressions to Animation Graphs" (a Studio beta of both was announced 2026-10-08, title only) | Luau embedded in assets, outside scripts |
-| Late 2027 | **Efficient collision pipeline**, **improved navigation** | Collision CPU and memory; a Pathfinding API with "easier primitives" | The Roblox API |
+| Late 2027 | **Efficient collision pipeline**, **improved navigation** | Collision CPU and memory; a Pathfinding API with "easier primitives". Navigation is in early access in Studio since 2026-12-16, by application ([t/5035446](https://devforum.roblox.com/t/5035446), log 2026-12-22) | The Roblox API |
 | Late 2026, delayed from Late 2025 | **DataModel & script API updates** | Named in the list of delayed items only; no description in either post | Unknown; the Spring post's "DataModel isolation and script capabilities - API Updates" may be the same item ([roblox.md](roblox.md)) |
 
 Other RDC items (web play from Chrome, Wallet and Card, scene and texture generation, NPC behaviour from prompts, avatars, terrain, rendering, primitives, 2D cameras and UI, publishing and moderation rules) were read and are left out as not bearing on how code is written or run. They are in the two posts. Pre-roll ads were on this list until they shipped on 2026-12-14 with `Player.Presence`, which bears on when a game starts a joining player ([roblox.md](roblox.md), log 2026-12-15).
