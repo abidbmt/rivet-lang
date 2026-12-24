@@ -1,6 +1,7 @@
 use arena.{screen}
 use fighter.{Fighter, Near, kind_of}
 use numbers.{OPEN_NEAR, RAISE_NEAR}
+use rivet.window.{fit, room}
 use visit.{chest_at, finds, last_found, visit}
 
 -- What the player is told: their health and what the shield still takes, the two friends' health, what to do, and
@@ -23,6 +24,15 @@ client fn share(near: Near) -> number {
     math.clamp(near.health / kind_of(near).health, 0, 1)
 }
 
+-- What a player presses, as it is called on what they play with.
+client fn pressed(key: string, pad: string, touch: string) -> string {
+    match UserInputService.PreferredInput {
+        Touch => touch
+        Gamepad => pad
+        _ => key
+    }
+}
+
 client fn prompt_for(me: Fighter, friends: [Fighter]) -> string {
     if me.near.doing == .Fallen {
         return if me.near.raised > 0 { "Up in a moment: {me.near.raised} of 100" } else { "You are down. A friend can raise you." }
@@ -30,12 +40,12 @@ client fn prompt_for(me: Fighter, friends: [Fighter]) -> string {
 
     for friend in friends {
         if friend.near.doing == .Fallen and (friend.near.at - me.near.at).Magnitude < RAISE_NEAR {
-            return "Hold E to raise them: {friend.near.raised} of 100"
+            return "Hold {pressed("E", "X", "Help")} to raise them: {friend.near.raised} of 100"
         }
     }
 
     if visit.stage == .Explore and (chest_at() - me.near.at).Magnitude < OPEN_NEAR {
-        return "E opens the chest"
+        return "{pressed("E", "X", "Help")} opens the chest"
     }
 
     ""
@@ -54,7 +64,7 @@ pub client fn draw_hud() {
     if times != founds {
         founds = times
         clock = os.clock()
-        found = "You found: {name}. C shows what it does"
+        found = "You found: {name}. {pressed("C", "Y", "Things")} shows what it does"
     } else if found != "" and os.clock() - clock > 6 {
         found = ""
     }
@@ -92,30 +102,64 @@ client fn bar(share: number, down: number, long: number, color: Color3) -> Frame
     }
 }
 
-client fn line(text: string, across: number, size: int) -> TextLabel {
+client fn line(text: string, size: int) -> TextLabel {
     TextLabel(
         Text: text,
-        AnchorPoint: Vector2(0.5, 0.5),
-        Position: UDim2(0.5, 0, across, 0),
-        Size: UDim2(0, 700, 0, 40),
+        Visible: text != "",
+        Size: UDim2(1, 0, 0, 0),
+        AutomaticSize: .Y,
         BackgroundTransparency: 1,
-        TextColor3: Color3.fromRGB(240, 240, 240),
-        TextStrokeTransparency: 0.6,
+        TextWrapped: true,
+        TextColor3: Color3.fromRGB(233, 223, 201),
+        TextStrokeTransparency: 0.5,
         TextSize: size,
-        Font: .GothamMedium,
+        Font: .Garamond,
     )
+}
+
+client fn hud() -> ScreenGui {
+    ScreenGui(Name: "Crypt", ResetOnSpawn: false) {
+        fit()
+        bar(health, -40, 260, Color3.fromRGB(225, 225, 225))
+        bar(shield, -24, 260, Color3.fromRGB(130, 140, 150))
+        bar(first, -80, 130, Color3.fromRGB(120, 160, 210))
+        bar(second, -64, 130, Color3.fromRGB(120, 160, 210))
+
+        -- Between Roblox's buttons and the touch buttons.
+        Frame(
+            AnchorPoint: Vector2(0.5, 0),
+            Position: UDim2(0.5, 0, 0, 0),
+            Size: if room().X < 600 { UDim2(1, -24, 0, 0) } else { UDim2(1, -380, 0, 0) },
+            AutomaticSize: .Y,
+            BackgroundTransparency: 1,
+        ) {
+            UIListLayout(Padding: UDim(0, 4))
+            line(task(), 26)
+            line(found, 22)
+        }
+
+        Frame(
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2(0.5, 0, 0.68, 0),
+            Size: UDim2(1, -24, 0, 0),
+            AutomaticSize: .Y,
+            BackgroundTransparency: 1,
+        ) {
+            line(prompt, 24)
+        }
+    }
 }
 
 client {
     let gui = await Players.LocalPlayer!.PlayerGui ?? return
 
-    ScreenGui(Name: "Crypt", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
-        bar(health, -52, 260, Color3.fromRGB(225, 225, 225))
-        bar(shield, -36, 260, Color3.fromRGB(130, 140, 150))
-        bar(first, -92, 130, Color3.fromRGB(120, 160, 210))
-        bar(second, -76, 130, Color3.fromRGB(120, 160, 210))
-        line(task(), 0.07, 22)
-        line(found, 0.12, 18)
-        line(prompt, 0.72, 20)
-    }
+    hud().Parent = gui
+}
+
+story("a friend is down beside you") {
+    first = 0
+    second = 0.6
+    prompt = "Hold E to raise them: 40 of 100"
+    found = "You found: Whetted edge. C shows what it does"
+    hud()
 }

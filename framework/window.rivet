@@ -165,7 +165,16 @@ pub client fn window(name: string, of: Window) -> ScreenGui {
     on screen.GetPropertyChangedSignal("Enabled") {
         if screen.Enabled {
             rise(screen)
+            focus()
         }
+    }
+
+    on GuiService.GetPropertyChangedSignal("SelectedObject") until screen {
+        focus()
+    }
+
+    on UserInputService.GetPropertyChangedSignal("PreferredInput") until screen {
+        focus()
     }
 
     screen
@@ -176,14 +185,6 @@ client {
         on camera.GetPropertyChangedSignal("ViewportSize") {
             seen = camera.ViewportSize
         }
-    }
-
-    on GuiService.GetPropertyChangedSignal("SelectedObject") {
-        focus()
-    }
-
-    on UserInputService.GetPropertyChangedSignal("PreferredInput") {
-        focus()
     }
 
     on RivetWindowKeys.back.Pressed {
