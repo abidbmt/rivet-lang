@@ -104,7 +104,7 @@ fn sees(from: Car, to: Car) -> bool {
     let vehicle = from.model.table()
     let eye = from.motion.at * ((vehicle.turret?.sight ?? Vector3(0, 2, 0)) - vehicle.chassis.middle)
     let there = middle(to)
-    meets(ground, eye, there + Vector3(0, 0.3, 0), fine: 4) == nil or meets(ground, eye, there + Vector3(0, 1, 0), fine: 4) == nil
+    meets(ground, eye, there + Vector3(0, 0.3, 0), fine: 4, looks: true) == nil or meets(ground, eye, there + Vector3(0, 1, 0), fine: 4, looks: true) == nil
 }
 
 fn enemies(side: Side) -> [Car] {
