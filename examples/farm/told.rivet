@@ -44,6 +44,18 @@ client {
 
         let colour = if screen.own()!.near.side == .South { "blue" } else { "sand" }
         let theirs = if colour == "blue" { "sand" } else { "blue" }
-        say("Your side wears {colour}. Shoot who wears {theirs}.", 7)
+        let words = "To the farm, with your side in {colour}. Shoot who wears {theirs}."
+        line = words
+
+        -- It stays until they are on their way: who starts the game may still look elsewhere.
+        while screen.hands.legs.walk == Vector2.zero {
+            await task.wait(0.2)
+        }
+
+        await task.wait(5)
+
+        if line == words {
+            silent()
+        }
     }
 }

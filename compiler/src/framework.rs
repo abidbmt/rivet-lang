@@ -79,6 +79,11 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/round.rivet",
         include_str!("../../framework/round.rivet"),
     ),
+    // Before `sector` and `worlds`, which read it.
+    (
+        "rivet/stored.rivet",
+        include_str!("../../framework/stored.rivet"),
+    ),
     (
         "rivet/sector.rivet",
         include_str!("../../framework/sector.rivet"),
@@ -173,6 +178,10 @@ pub const FILES: &[(&str, &str)] = &[
     (
         "rivet/witness.rivet",
         include_str!("../../framework/witness.rivet"),
+    ),
+    (
+        "rivet/worlds.rivet",
+        include_str!("../../framework/worlds.rivet"),
     ),
 ];
 

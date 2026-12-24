@@ -2,7 +2,6 @@ use rivet.act.{host, screen_of, Rules}
 use rivet.effect.{Moments}
 use fight.{step}
 use fighter.{Near, Own, Kept, Hands, Noise}
-use walk.{frame}
 
 -- The fighters: one step for each, 60 times a second, on the server and on their own player's machine.
 
@@ -12,7 +11,7 @@ pub let rules = Rules(
     kept: Kept(),
     hands: Hands(),
     step: step,
-    place: |man| frame(man.near.at, man.near.yaw),
+    place: |man| CFrame(man.near.at) * CFrame.fromOrientation(0, man.near.yaw, 0),
     kind: |_| .Person,
 )
 
