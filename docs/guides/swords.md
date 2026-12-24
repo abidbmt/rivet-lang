@@ -234,7 +234,7 @@ pub fn stand(man: Swordsman, at: Vector3) {
 }
 ```
 
-`Fighting` is what everybody is told of a fighter, `Guarding` what only their own player knows, and `FightHands` what their hands ask. `foes` is the whole rule of who strikes whom. All of these are asked several times a step, so they only look something up: a kit that is worked out, for somebody with rings on, is kept until what they wear changes.
+`Fighting` is what everybody is told of a fighter, `Guarding` what only their own player knows, and `FightHands` what their hands ask. `foes` is the whole rule of who strikes whom. All of these are asked several times a step, so they only look something up. When a kit has to be worked out, for somebody with rings on, give the fight `round: |near| ...` too: how wide a body is, without its kit. Everybody near asks that in each step, and in the crypt it was half of a step's time.
 
 A game with walls gives `free: |from, to| ...` too, how much of a straight way is free, 1 for all of it. Then a wall stops a blade and what is thrown. `fell: |man, by| ...` runs on the server when somebody falls.
 
@@ -324,7 +324,9 @@ Two strike at a time, four stand close, and the others wait behind them. One who
 
 In a game with walls, `heading` says which way leads round them: `|from, to| WAYS.heading(from, to)` with [`rivet.ways`](crowds.md).
 
-A friend for whoever is missing is led by you: `raiders.let_go(man)` in each step, then `raiders.spar(mind, foe, tick)` at whom you choose, or `raiders.head_for(man, place, run)`. Their `Mind` stays out of `raiders.add`.
+A friend for whoever is missing is led by you: `raiders.let_go(man)` in each step, then `raiders.spar(mind, foe)` at whom you choose, or `raiders.head_for(man, place, run)`. Their `Mind` stays out of `raiders.add`.
+
+When a round is over, `raiders.call_off()` lets them all go home. `raiders.danger(at)` is how far the nearest of them who is after somebody is from a place, for whoever comes in.
 
 ## The keys
 
@@ -499,8 +501,8 @@ on Players.entered |player, stay| {
     }
 }
 
-arena.before = |tick| {
-    raiders.think(tick)
+arena.before = |_| {
+    raiders.think()
 
     -- A player who has fallen stands again after five seconds.
     for man in arena.at.things() {

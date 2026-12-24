@@ -250,7 +250,7 @@ A `bench` takes it too. Nobody can `join` an empty game, since the lines that gr
 
 ## Time that jumps
 
-A test runs on a clock of its own. `await task.wait(30)` moves it 30 seconds on at once, running each `spawn` block, `after` timer, `every` turn and `task` thread due before then, in order. `os.clock()` and `os.time()` read it.
+A test runs on a clock of its own. `await task.wait(30)` moves it 30 seconds on at once, running each `spawn` block, `after` timer, `every` turn and `task` thread due before then, in order. `os.clock()` and `os.time()` read it. It stands still while a test's code runs, so what a function takes is always 0 there: a [bench](speed.md) times it.
 
 ```rivet
 var shield_up = false
@@ -343,7 +343,7 @@ Only in a test:
 
 | | |
 |---|---|
-| `await join("Ana")` | Ana joins; her saves load, and `PlayerAdded`, `.added` and `Players.entered` handlers run |
+| `await join("Ana")` | Ana joins, with no character: her saves load, and `PlayerAdded`, `.added` and `Players.entered` handlers run |
 | `await join("Bo", at: Vector3(10, 0, 0))` | Bo joins with a character standing there |
 | `await join("Cy", loading: 8)` | Cy joins still loading, or watching a pre-roll ad: `PlayerAdded` runs at once, `on Players.entered` after 8 seconds |
 | `await leave(ana)` | Ana leaves; waits until her saves are written |
@@ -351,7 +351,9 @@ Only in a test:
 | `say.last(ana)` | the last value the client remote `say` sent Ana, or `nil` |
 | `press(ana, .ButtonR2)` | Ana presses and lets go of a key or button, of a `client input struct` too: her own client runs in the test |
 | `await open_chest(ana)` | a server remote that answers: its answer, as Ana's client would get it |
-| `press(ana, "Swing")` | Ana presses the touch button an `input struct` gives her, by its text. A screen's own `TextButton` can't be pressed in a test: call the remote it calls |
+| `press(ana, "Swing")` | Ana presses the touch button an `input struct` gives her, by its text |
+| `press(ana, "Buy")` | Ana moves her mouse to the button on her screen that says so, itself or with a label on it, and clicks. The test fails when none does, or two do |
+| `press(ana, "Open")` | Ana uses the nearest `ProximityPrompt` with that `ActionText`, held for its `HoldDuration`. The test fails when she stands too far from it |
 | `hold(ana, .Space)`, `release(ana, .Space)` | presses without letting go, and lets go: for what a client reads each frame with `GetState()` |
 | `tilt(ana, .Thumbstick1, Vector2(0, 1))` | moves a stick, or a trigger with a number |
 

@@ -1,0 +1,11 @@
+FAIL  she is lifted
+      test-no-body.rivet:16: expect(highest == 40)
+        left:  0
+        right: 40
+        Ana joined without `at:`, so their `Character` was nil
+ok    and with a character she is
+FAIL  nothing asked for her character
+      test-no-body.rivet:29: expect(ana.Name == "Bo")
+        left:  "Ana"
+        right: "Bo"
+3 tests: 1 passed, 2 failed
