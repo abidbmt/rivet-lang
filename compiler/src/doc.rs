@@ -216,7 +216,7 @@ const FUNCTIONS: &[(&str, &str, &str)] = &[
     (
         "press",
         "press(player: Player, key: .ButtonR2 or \"Swing\", at?: Vector3 or BasePart)",
-        "In a `test`: the player presses and lets go of a key or button, or a touch button by its text. It moves each action of the game's `input struct`s bound to it, a `client input struct`'s too. `at:` is where a press of an `Aim` aims.",
+        "In a `test`: the player presses and lets go of a key or button, or what their screen shows with those words: a touch button, a button of a `ScreenGui`, or the nearest `ProximityPrompt`. A key moves each action of the game's `input struct`s bound to it, a `client input struct`'s too. `at:` is where a press of an `Aim` aims.",
     ),
     (
         "hold",

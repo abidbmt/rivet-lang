@@ -51,6 +51,11 @@ fn find_foe(unit: Unit) -> Unit? {
     sides.of(unit.side.other()).nearest(unit.at, unit.kit.range + 5, |foe| Unit.has(foe) and can_hit(unit, foe))
 }
 
+-- The nearest foe that a unit's side sees, in range or not.
+pub fn nearest_seen(unit: Unit, within: number) -> Unit? {
+    sides.of(unit.side.other()).nearest(unit.at, within, |foe| Unit.has(foe) and sees(unit.side, foe.at))
+}
+
 fn choose(unit: Unit) {
     -- Whom it was told to attack comes before all others.
     if let prey = prey_of(unit) {
@@ -76,7 +81,7 @@ fn stops(unit: Unit) -> bool {
 
     match task.order {
         Walk(_) => false
-        Attack(prey) => foe == prey
+        Attack(prey) => foe == prey or task.on_guard
         Fight(_) | Hold | Stop => true
     }
 }

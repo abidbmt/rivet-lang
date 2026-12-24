@@ -182,4 +182,14 @@ ask("ordered, past the end", function() local s = game:GetService("DataStoreServ
 ask("ordered, not whole", function() game:GetService("DataStoreService"):GetOrderedDataStore("rivet-nothing"):SetAsync("a", 1.5) end)
 ask("ordered, text", function() game:GetService("DataStoreService"):GetOrderedDataStore("rivet-nothing"):SetAsync("a", "b") end)
 ask("ordered, page of 101", function() game:GetService("DataStoreService"):GetOrderedDataStore("rivet-nothing"):GetSortedAsync(false, 101) end)
+-- What a prompt and a click detector are before the game sets anything
+for _, name in { "MaxActivationDistance", "CursorIcon" } do
+	ask(`ClickDetector.{name}`, function() return (Instance.new("ClickDetector") :: any)[name] end)
+end
+for _, name in {
+	"ActionText", "ObjectText", "Enabled", "HoldDuration", "MaxActivationDistance", "RequiresLineOfSight", "ClickablePrompt",
+	"KeyboardKeyCode", "GamepadKeyCode", "Exclusivity", "Style", "UIOffset", "AutoLocalize",
+} do
+	ask(`ProximityPrompt.{name}`, function() return (Instance.new("ProximityPrompt") :: any)[name] end)
+end
 print(table.concat(out, "\n"))

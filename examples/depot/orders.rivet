@@ -114,7 +114,9 @@ fn taken_by_others(units: [Unit]) -> Crowd[Spot] {
     taken
 }
 
--- The marches of an order to walk: riflemen in front, then the guns, and the cars behind them. Those who
+let ALONG = 17           -- studs a second: a car among men, a little faster than they
+
+-- The marches of an order to walk: the cars in front, then the riflemen, and the guns behind them. Those who
 -- can't get there have none.
 fn marches_to(field: Field, units: [Unit], goal: Vector3) -> [Kind: March] {
     let marches: [Kind: March] = [:]
@@ -144,7 +146,8 @@ fn marches_to(field: Field, units: [Unit], goal: Vector3) -> [Kind: March] {
         let free = places(ways, taken, end, heart, front, kind, count)
         behind += if behind == 0 { deep } else { deep * 2 }
         farthest_first(ways, free, bend, end)
-        marches[kind] = March(ways: ways, goal: end, free: free, count: count, front: front)
+        let pace = if kind == .Car and count < units.len() { ALONG } else { math.huge }
+        marches[kind] = March(ways: ways, goal: end, free: free, count: count, front: front, pace: pace)
     }
 
     marches
@@ -211,8 +214,8 @@ fn marches_after(field: Field, units: [Unit], prey: Unit) -> [Kind: March] {
 let WAITING = 20        -- orders one after another that a unit remembers: more are left out
 
 -- Gives units an order: they start on it now, or after what they were told before.
-pub fn give(field: Field, units: [Unit], order: Order, queued: bool = false) {
-    let task = Task(order: order, units: units)
+pub fn give(field: Field, units: [Unit], order: Order, queued: bool = false, on_guard: bool = false) {
+    let task = Task(order: order, units: units, on_guard: on_guard)
 
     for unit in units {
         if queued and unit.task != nil {
