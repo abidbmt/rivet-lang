@@ -54,6 +54,7 @@ pub struct Plan {
     reach: number = 0
     nearer: int = 0
     careful: bool = false
+    together: bool = false
     seconds: number = 5
     acts: [Act] = []
 }
@@ -94,6 +95,7 @@ pub fn plan_of(seed: int) -> Plan {
         reach: pick(random, [0.0, 0, 0, 60]),
         nearer: pick(random, [0, 0, 0, 4]),
         careful: random.NextNumber() < 0.15,
+        together: random.NextNumber() < 0.35,
         seconds: between(random, 2, 7),
     )
 
@@ -105,18 +107,22 @@ pub fn plan_of(seed: int) -> Plan {
 
     plan.acts.sort(|a, b| a.at < b.at)
 
-    -- The server stands still once in two seconds at most, and no network is gone or gets worse just
-    -- after it: a sound is known again after one jump of the clock, not after two or three in a row.
+    -- The server stands still once in two seconds at most, on no very bad network, and none is gone or gets
+    -- worse just after it: a sound is known again after one jump of the clock and a word from the server.
     var halted = -2.0
+    var worst = 0.0
 
     plan.acts.retain(|act| match act.what {
         Halt(_) => {
-            let far = act.at - halted >= 2
+            let far = act.at - halted >= 2 and worst <= 10
             halted = if far { act.at } else { halted }
             far
         }
         Silence(_, _) => act.at - halted >= 2
-        Way(_, _) => act.at - halted >= 2
+        Way(_, net) => {
+            worst = math.max(worst, net.loss)
+            act.at - halted >= 2
+        }
         _ => true
     })
 
@@ -281,14 +287,14 @@ struct Game {
 
     fn made(self) -> Ways {
         let plan = self.plan
-        rules(plan.reach, plan.nearer, plan.careful)
+        rules(plan.reach, plan.nearer, plan.careful, plan.together)
     }
 
     fn spawn_one(self, car: bool) {
         let one = self.world.server.add()
         one.near.at = CFrame(self.random.NextInteger(-20, 20), 0, self.random.NextInteger(-20, 20))
         one.near.kind = if car { .Vehicle } else { .Person }
-        one.near.hums = not car and self.random.NextNumber() < 0.5
+        one.near.hums = self.random.NextNumber() < 0.5
     }
 
     fn does(self, what: What) {
@@ -572,7 +578,7 @@ struct Frame {
     eases: bool
     time: number
 
-    -- Its player's own things, which are ahead of all others.
+    -- Its player's own things and those that every screen runs, which are ahead of all others.
     own: [int] = []
 }
 
@@ -600,7 +606,7 @@ fn look(game: Game, seat: Sitter) {
     )
 
     for one in screen.things() {
-        if one.player == seat.player {
+        if one.player == seat.player or game.plan.together and one.near.kind == .Vehicle {
             frame.own.push(one.id)
 
             if game.world.now > game.from + LOOKED / 2 {
@@ -768,6 +774,15 @@ fn look_own(game: Game, seat: Sitter, one: One) {
     let was = game.shot_of(tick, one.id) ?? return
     let mine = one.track.memories[tick] ?? return
 
+    -- A car that every screen runs.
+    if one.player != seat.player {
+        if let found = apart(was.near, mine.near) {
+            game.fault("a thing that every screen runs is wrong: {one.id}{found} at {tick}, player {who}")
+        }
+
+        return
+    }
+
     if let found = apart(was.near, mine.near) ?? apart(was.own, mine.own) {
         game.fault("her own thing is wrong: {one.id}{found} at {tick}, player {who}")
     } else if let found = apart(was.held, mine.held) {
@@ -902,7 +917,7 @@ fn grown(game: Game, seat: Sitter, who: int) {
 -- Plays a plan through, and gives what was wrong.
 pub fn play(plan: Plan, players: [Player]) -> string? {
     let random = Random.new(plan.seed)
-    let act = rules(plan.reach, plan.nearer, plan.careful)
+    let act = rules(plan.reach, plan.nearer, plan.careful, plan.together)
     let server = if plan.newest { host(act, |_, _| {}, |_, _| {}) } else { host(act, |_, _| {}) }
     let machine = Machine(fps: 60, uneven: plan.uneven / 2, work: |dt| server.frame(dt))
     let world: World = Table(server: server, machine: machine, random: random)
@@ -973,6 +988,7 @@ pub fn tried(plan: Plan, players: [Player]) -> string? {
 fn simpler(plan: Plan) -> [Plan] {
     let changes: [fn(Plan)] = [
         |it| { it.careful = false },
+        |it| { it.together = false },
         |it| { it.pets = false },
         |it| { it.uneven = 0 },
         |it| { it.jitter = 0 },

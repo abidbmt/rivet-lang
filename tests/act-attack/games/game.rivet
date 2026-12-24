@@ -71,11 +71,19 @@ pub fn step(one: One, at: Now) {
     one.near.whole = true
 }
 
+fn step_together(one: One, at: Now) {
+    if one.near.kind == .Vehicle {
+        touch(one, at)
+    }
+
+    step(one, at)
+}
+
 fn act(one: One, at: Now) {
     let near = one.near
 
     if near.kind == .Vehicle {
-        drive(one)
+        drive(one, at)
         return
     }
 
@@ -118,9 +126,14 @@ fn act(one: One, at: Now) {
     walk(one, at)
 }
 
-fn drive(one: One) {
+fn drive(one: One, at: Now) {
     let near = one.near
     let hands = one.hands
+
+    if near.hums and near.hum.beat(0.5) {
+        near.beats += 1
+        at.tell(.Hum(one.id, near.beats))
+    }
 
     if hands.dash.take() {
         near.speed += 20
@@ -128,6 +141,25 @@ fn drive(one: One) {
 
     near.speed = (near.speed + math.clamp(hands.throttle, -1, 1)) * 0.98
     near.at *= CFrame.Angles(0, -math.clamp(hands.steer, -1, 1) * near.speed / 2000, 0) * CFrame(0, 0, -near.speed / 60)
+}
+
+-- Cars that touch push each other away. Each reads the others as they were after the step before.
+fn touch(one: One, at: Now) {
+    let here = at.place(one)?.Position ?? return
+    var push = Vector3.zero
+
+    for other in at.things() {
+        if other.id != one.id and at.near(other).kind == .Vehicle {
+            let off = here - (at.place(other)?.Position ?? continue)
+            let deep = 6 - off.Magnitude
+
+            if deep > 0 and deep < 6 {
+                push += off.Unit * deep / 4
+            }
+        }
+    }
+
+    one.near.at += push
 }
 
 fn fill(one: One) {
@@ -233,15 +265,16 @@ pub fn ridden(one: One) -> int? {
     }
 }
 
-pub fn rules(reach: number, nearer: int, careful: bool) -> Ways {
+-- `together`: every screen runs all cars, and they push each other.
+pub fn rules(reach: number, nearer: int, careful: bool, together: bool) -> Ways {
     Rules(
         near: Near(),
         own: Own(),
         kept: Kept(),
         hands: Hands(),
-        step: step,
+        step: if together { step_together } else { step },
         place: |one| if one.near.hidden { nil } else { one.near.at },
-        kind: |one| one.near.kind,
+        kind: |one| if together and one.near.kind == .Vehicle { .Together } else { one.near.kind },
         reach: reach,
         nearer: nearer,
         careful: careful,

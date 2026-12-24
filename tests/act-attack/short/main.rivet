@@ -449,6 +449,21 @@ test("a sound that comes before her own step tells it is heard once") {
     expect(r.heard.len() == 1)
 }
 
+test("what the server says three seconds late isn't heard again") {
+    let ana = await join("Ana")
+    let r = rig(ana)
+    let _ = r.server.add(ana)
+    r.run(200)
+    r.screen.hands.go.press()
+    r.run(5)
+    r.wire.ping = 6
+    r.run(15)
+    r.wire.ping = 0.1
+    r.run(400)
+    print("one press, and {r.heard.len()} sounds")
+    expect(r.heard.len() == 1)
+}
+
 test("what was said of hands from before the clock changed doesn't change it again") {
     let ana = await join("Ana")
     let r = rig(ana, ping: 0.4)

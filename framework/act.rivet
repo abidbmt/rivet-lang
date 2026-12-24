@@ -2001,6 +2001,7 @@ pub fn host[N, O, K, H, E](
 -- An event this side told: at which step, and at which before this side's clock jumped, whether a step
 -- that runs again may be the one that told it, and whether the server has told it since.
 struct RivetTold[E] {
+    from: int
     what: E
     tick: int
     was: int
@@ -2204,11 +2205,12 @@ pub struct Screen[N, O, K, H, E] {
         self.know(packet.tick, packet.count, packet.margin)
     }
 
-    -- Whether it is drawn at the server's present: a vehicle, or what one carries.
+    -- Whether it is drawn at the server's present or ahead of it: a vehicle, or what one carries.
     fn is_present(self, thing: Thing[N, O, K, H]) -> bool {
         let ways = thing.track.ways
         let under = if ways.len() == 0 { 0 } else { ways[ways.len()].under }
-        thing.track.runs_on or self.known[under]?.track?.runs_on == true or under > 0 and self.known[under] == nil
+        let carrier = self.known[under]?.track
+        thing.track.runs_on or carrier?.runs_on == true or carrier?.together == true or under > 0 and carrier == nil
     }
 
     fn lose(self, id: int) {
@@ -2664,7 +2666,7 @@ pub struct Screen[N, O, K, H, E] {
             }
         }
 
-        self.told.retain(|told| told.tick > self.at.tick - REMEMBERED)
+        self.told.retain(|told| told.tick > math.min(self.at.tick - REMEMBERED, self.view - SAME_EVENT))
 
         self.mine.part = self.left
         self.show_others(dt)
@@ -3364,15 +3366,16 @@ pub struct Screen[N, O, K, H, E] {
     -- An event told in a step here: heard at once, unless a step that ran before told it.
     fn say(self, what: E) {
         let tick = self.at.tick
+        let from = self.at.me?.id ?? 0
 
-        if let told = self.same_event(what, tick, again: true) {
+        if let told = self.same_event(what, from, tick, again: true) {
             told.loose = false
             told.tick = tick
             told.was = tick
             return
         }
 
-        self.told.push(RivetTold(what: what, tick: tick, was: tick))
+        self.told.push(RivetTold(from: from, what: what, tick: tick, was: tick))
         self.play(what)
     }
 
@@ -3380,16 +3383,13 @@ pub struct Screen[N, O, K, H, E] {
     fn hear_event(self, what: E, from: int, tick: int) {
         let thing = self.known[from]
 
-        if thing?.player == self.me or thing?.track?.together == true {
-            if let told = self.same_event(what, tick, again: false) {
-                told.claimed = true
-                told.tick = tick
-                told.was = tick
-                return
-            }
-
+        if let told = self.same_event(what, from, tick, again: false) {
+            told.claimed = true
+            told.tick = tick
+            told.was = tick
+        } else if thing?.player == self.me or thing?.track?.together == true {
             -- After her machine stood still, the step here that tells it may be still to run.
-            self.told.push(RivetTold(what: what, tick: tick, was: tick, loose: tick > self.at.tick, claimed: true))
+            self.told.push(RivetTold(from: from, what: what, tick: tick, was: tick, loose: tick > self.at.tick, claimed: true))
             self.play(what)
         } else if thing?.track?.runs_on == true {
             self.play(what)
@@ -3400,7 +3400,7 @@ pub struct Screen[N, O, K, H, E] {
 
     -- The event nearest to this step that may be this one: told by a step that runs again, or not told
     -- by the server yet.
-    fn same_event(self, what: E, tick: int, again: bool) -> RivetTold[E]? {
+    fn same_event(self, what: E, from: int, tick: int, again: bool) -> RivetTold[E]? {
         var best: RivetTold[E]? = nil
         var least = SAME_EVENT + 1
 
@@ -3408,7 +3408,7 @@ pub struct Screen[N, O, K, H, E] {
             let far = math.min(math.abs(told.tick - tick), math.abs(told.was - tick))
             let open = if again { told.loose } else { not told.claimed }
 
-            if open and far < least and differs(told.what, what, LIKELY) == nil {
+            if open and told.from == from and far < least and differs(told.what, what, LIKELY) == nil {
                 best = told
                 least = far
             }
