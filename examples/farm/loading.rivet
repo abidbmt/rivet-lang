@@ -37,7 +37,7 @@ client {
 
     -- The rest of the game begins meanwhile.
     spawn {
-        bodies = await both_dressed()
+        bodies = both_dressed()
         await task.wait(SEEN_FOR)
         loading = false
         shade.Destroy()

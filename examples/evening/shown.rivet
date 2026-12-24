@@ -19,8 +19,9 @@ use view.{gun, shown}
 -- What a player sees and hears of the guns: the carbine in their own hands, the flash, what a bullet
 -- strikes. Nothing here decides anything.
 
-type Store = ReplicatedStorage {
-    Carbine: Carbine?
+asset struct Weapon {
+    @file("art/carbine.rbxm")
+    carbine: Folder
 }
 
 client var hand: Hand? = nil
@@ -198,8 +199,7 @@ client {
     }
 
     spawn {
-        let store = ReplicatedStorage as? Store ?? return
-        let carbine = await store.Carbine ?? return
+        let carbine = Weapon.carbine.Clone() as? Carbine ?? return
         hand = take_up(carbine, Clips(idle: IDLE, raise: RAISE, reload: RELOAD, reload_empty: RELOAD_EMPTY), SOUNDS)
     }
 }

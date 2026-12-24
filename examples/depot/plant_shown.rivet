@@ -93,15 +93,48 @@ client fn new_label() -> TextLabel {
     )
 }
 
--- Each label over its machine, on the screen.
+-- How wide its letters are, about.
+fn wide(label: TextLabel) -> number {
+    string.len(label.Text) * label.TextSize * 0.55
+}
+
+client fn overlap(one: TextLabel, other: TextLabel) -> bool {
+    let away = one.Position - other.Position
+    math.abs(away.X.Offset) < (wide(one) + wide(other)) / 2 and math.abs(away.Y.Offset) < one.TextSize
+}
+
+-- Each label over its machine, on the screen. Where two would cover each other, one says it for both when
+-- they say the same, and otherwise the second stands above the first.
 client fn place_labels(plant: Plant) {
     let camera = workspace.CurrentCamera ?? return
+    let placed: [TextLabel] = []
 
     for (i, label) in labels.enumerate() {
         let top = plant.at(plant.factory.works[i]) + Vector3(0, 11, 0)
         let (at, _) = camera.WorldToViewportPoint(top)
         label.Visible = at.Z > 0 and label.Text != "" and at.Z < READS
         label.Position = UDim2.fromOffset(at.X, at.Y)
+
+        if not label.Visible {
+            continue
+        }
+
+        for other in placed {
+            if not overlap(label, other) {
+                continue
+            }
+
+            if label.Text == other.Text {
+                label.Visible = false
+                break
+            }
+
+            label.Position = UDim2.fromOffset(at.X, other.Position.Y.Offset - label.TextSize)
+        }
+
+        if label.Visible {
+            placed.push(label)
+        }
     }
 }
 

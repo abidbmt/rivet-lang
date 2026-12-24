@@ -138,7 +138,7 @@ fn main() {
         }
         if !left.is_empty() {
             println!(
-                "\nOnly its tests call these, and a client can too: `{}`.",
+                "\nOnly its tests call these, so the live game is without them: `{}`.",
                 left.join("`, `")
             );
         }

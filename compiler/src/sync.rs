@@ -869,6 +869,16 @@ fn kept(shared: &Shared, body: &[u8]) -> (u16, String) {
     let Some(bytes) = said.get_str("model").and_then(from_base64) else {
         return (400, obj![("error", "no model")].write());
     };
+    if path.starts_with(&crate::assets::PLACE.map(String::from)) {
+        (shared.say)(format!(
+            "Studio's {} not written: the build makes it from its file, so change that",
+            path.join(".")
+        ));
+        return (
+            400,
+            obj![("error", "it is made from the game's own file")].write(),
+        );
+    }
     match project::write_kept(&shared.root, &path, &bytes).and_then(|k| {
         let hash = kept_hash(&k)?;
         Ok((k, hash))

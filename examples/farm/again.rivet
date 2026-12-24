@@ -162,6 +162,7 @@ pub server remote fn again(player: Player) {
 }
 
 -- Enough of it: a new life may begin.
+@limit(per_second: 2)
 server remote fn enough(player: Player) {
     witness.stop(player)
 

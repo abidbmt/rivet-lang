@@ -1,0 +1,7 @@
+[package]
+name = "art"
+
+[limits]
+model_triangles = 1000
+view_triangles = 5000
+picture_megabytes = 64
