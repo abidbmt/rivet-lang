@@ -454,3 +454,24 @@ test("at 10 frames a second her clock goes back too when the server stood still"
     print("two seconds later it is {ahead} steps ahead of the server's")
     expect(ahead < 20)
 }
+
+test("a car that becomes a person who stands is shown as it was told, not as it was guessed") {
+    let ana = await join("Ana")
+
+    let make = || {
+        let made = cars()
+        made.place = |one| CFrame(one.near.x, 0, 0)
+        made.kind = |one| if one.near.out { .Person } else { .Vehicle }
+        made
+    }
+
+    let r = rig(ana, make)
+    let _ = r.server.add(ana)
+    let car = r.server.add()
+    r.run(200)
+    car.near.out = true
+    r.run(120)
+    let near = r.screen.at.thing(car.id)!.near
+    print("a person: {near.out}, at {near.x}, and the server has it at {car.near.x}")
+    expect(near.out and near.x == car.near.x)
+}

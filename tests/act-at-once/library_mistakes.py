@@ -71,6 +71,7 @@ MISTAKES = [
     ('a sound before its step forgotten','            self.told.push(RivetTold(what: what, tick: tick, was: tick, loose: tick > self.at.tick, claimed: true))\n',''),
     ('old margins believed','if tick < self.wait or tick + margin < self.first or tick + margin > self.at.tick + 4 {','if false {'),
     ('a margin of the last frame not believed','self.at.tick + 4 {','self.at.tick {'),
+    ('a guess stays when a car is none','        if track.runs_on and not self.rules.is_vehicle(thing) {\n            track.shows = -1\n        }\n\n',''),
     ('a press waits for its step','        if due == 0 and self.left >= 0 and self.has_new_press() {','        if false {'),
     ('a step more for each press','            due = 1\n            self.left -= 1\n','            due = 1\n'),
     ('an early step is a jump','                    here = from\n','                    here = here\n'),

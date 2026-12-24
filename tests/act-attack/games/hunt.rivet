@@ -105,8 +105,8 @@ pub fn plan_of(seed: int) -> Plan {
 
     plan.acts.sort(|a, b| a.at < b.at)
 
-    -- The server stands still once in two seconds at most: a sound is known again after one jump of the
-    -- clock, not after three in a row.
+    -- The server stands still once in two seconds at most, and no network is gone just after it: a sound
+    -- is known again after one jump of the clock, not after two or three in a row.
     var halted = -2.0
 
     plan.acts.retain(|act| match act.what {
@@ -115,6 +115,7 @@ pub fn plan_of(seed: int) -> Plan {
             halted = if far { act.at } else { halted }
             far
         }
+        Silence(_, _) => act.at - halted >= 2
         _ => true
     })
 
@@ -237,14 +238,22 @@ struct Game {
         let plan = self.plan
         let player = self.players[who]
         let heard: [Sound] = []
-        let screen = screen_of(self.made(), player, |sound| heard.push(sound))
+        let ticks: [int] = []
+        var steps = || 0
+
+        let screen = screen_of(self.made(), player, |sound| {
+            heard.push(sound)
+            ticks.push(steps())
+        })
+
+        steps = || screen.at.tick
         let machine = Machine(fps: plan.fps[who], uneven: plan.uneven, work: |dt| screen.frame(dt))
         machine.next = self.world.now + self.random.NextNumber() / machine.fps
         machine.last = self.world.now
         let net = Net(ping: plan.ping, jitter: plan.jitter, loss: plan.loss, twice: plan.twice)
         self.dashes[who] = 0
         self.fires[who] = 0
-        self.world.sit(Seat(player: player, screen: screen, machine: machine, net: net, heard: heard))
+        self.world.sit(Seat(player: player, screen: screen, machine: machine, net: net, heard: heard, heard_at: ticks))
         self.life(player)
 
         if plan.pets {
@@ -677,7 +686,9 @@ fn check_frame(game: Game, frame: Frame) {
         -- Who gets in or out just now is on the way.
         let before = game.shot_of(shown - 30, it.id)?.near ?? was.near
 
-        if frame.eases or apart(before.kind, was.near.kind) != nil {
+        let then = after[it.id]?.near ?? was.near
+
+        if frame.eases or apart(before.kind, was.near.kind) != nil or apart(then.kind, was.near.kind) != nil {
             continue
         }
 
@@ -799,6 +810,19 @@ fn judge(game: Game) {
         for one in things {
             if one.near.dashes > game.dashes[who] or one.near.shots > game.fires[who] {
                 game.fault("more acts than presses: {one.near.dashes} dashes of {game.dashes[who]}, {one.near.shots} shots of {game.fires[who]}, player {who}")
+            }
+        }
+
+        -- Her side told it, and the server didn't: hit just then, she only did it later. What was
+        -- heard can't be taken back.
+        for told in seat.told_own {
+            let name = name_of(told.what)
+
+            for (i, sound) in seat.heard.enumerate() {
+                if name_of(sound) == name and told.tick - seat.heard_at[i] > 30 {
+                    heard[name] -= 1
+                    break
+                }
             }
         }
 
