@@ -1,0 +1,74 @@
+-- What a function makes is on both sides too, each its own, where each side would make the same.
+struct Wall {
+    at: Vector3
+    wide: number = 4
+}
+
+struct Field {
+    walls: [Wall] = []
+    rooms: [int: [int]] = [:]
+    names: Set[string] = Set([])
+    worth: fn(Wall) -> number = |wall| wall.wide
+
+    fn wall(self, at: Vector3) {
+        self.walls.push(Wall(at: at))
+        let room = math.floor(at.X / 8)
+        let there = self.rooms[room] ?? []
+        there.push(self.walls.len())
+        self.rooms[room] = there
+    }
+}
+
+enum Way {
+    North
+    Back(steps: int)
+}
+
+let WIDE = 3
+
+fn valley() -> Field {
+    let field = Field(worth: |wall| wall.wide * WIDE)
+    for x in 1..6 {
+        field.wall(Vector3(x * 4, 0, math.noise(x / 3) * 9))
+    }
+
+    field.names.add("north")
+    field.walls.retain(|wall| wall.at.X != 8)
+    field
+}
+
+fn worth_all(field: Field, worth: fn(Wall) -> number) -> number {
+    var sum = 0.0
+
+    for wall in field.walls {
+        sum += worth(wall)
+    }
+
+    sum
+}
+
+fn ways(many: int) -> [Way] {
+    let out: [Way] = []
+
+    for n in 1..many {
+        out.push(if n % 2 == 0 { .Back(steps: n) } else { .North })
+    }
+
+    out
+}
+
+let field = valley()
+
+-- Made of another that a function makes.
+let total = worth_all(field, field.worth)
+let doors = ways(4)
+let kinds = ["oak": 2, "ash": 5]
+let squares = [1, 2, 3].map(|n| n * n)
+
+client {
+    print("client: {field.walls.len()} walls worth {total}, {doors.len()} doors")
+    print("{kinds["ash"] ?? 0} {squares[3]} {field.rooms.len()} {field.names.has("north")}")
+}
+
+print("server: {field.walls.len()} walls worth {total}, {doors.len()} doors")
+print("{kinds["ash"] ?? 0} {squares[3]} {field.rooms.len()} {field.names.has("north")}")
