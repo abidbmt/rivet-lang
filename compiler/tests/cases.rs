@@ -32,7 +32,8 @@
 //! - `x.warn`: the warnings it gives, where it gives any. An example gives
 //!   none.
 //!
-//! Every level must print the same: hard limit 1 in plan.md.
+//! Every level must print the same, and -O1 the same in native code: hard
+//! limit 1 in plan.md.
 //!
 //! The cases run on every core. The tests in `LONG` run only with
 //! RIVET_LONG=1, as main's checks do, or with their game's folder in it.
@@ -292,6 +293,8 @@ struct Outcome {
     /// What it printed, or `None` for a program that runs only on Roblox,
     /// which is only compiled.
     printed: Option<String>,
+    /// What it printed at -O1 in native code, as Roblox's servers run it.
+    native: Option<String>,
     luau: String,
     /// The client's module, for a program with a client part. It is only
     /// compiled.
@@ -356,6 +359,7 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
         compiles(&script, &luau.text, "Luau")?;
         return Ok(Outcome {
             printed: None,
+            native: None,
             luau: luau.text,
             client,
             warnings,
@@ -382,22 +386,20 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
         compiles(&script, &luau.text, "Luau")?;
         script
     };
-    let run = Command::new(luau_binary())
-        .args(stand_in.then_some("-O2"))
-        .arg(&script)
-        .output()
-        .unwrap();
     let chunk = script.to_string_lossy();
-    let mut printed = luau
-        .map
-        .translate(&String::from_utf8_lossy(&run.stdout), &chunk);
-    printed.push_str(
-        &luau
-            .map
-            .translate(&String::from_utf8_lossy(&run.stderr), &chunk),
-    );
+    let run = |native: Option<&str>| {
+        let ran = Command::new(luau_binary())
+            .args(stand_in.then_some("-O2"))
+            .args(native)
+            .arg(&script)
+            .output()
+            .unwrap();
+        let said = |out: &[u8]| luau.map.translate(&String::from_utf8_lossy(out), &chunk);
+        said(&ran.stdout) + &said(&ran.stderr)
+    };
     Ok(Outcome {
-        printed: Some(printed),
+        printed: Some(run(None)),
+        native: (level == Level::O1).then(|| run(Some("--codegen"))),
         luau: luau.text,
         client,
         warnings,
@@ -606,6 +608,7 @@ fn cases_print_what_they_should_at_every_level() {
                 )),
                 Ok(Outcome {
                     printed,
+                    native,
                     luau,
                     client,
                     warnings,
@@ -652,6 +655,12 @@ fn cases_print_what_they_should_at_every_level() {
                         failures,
                         &format!("output at {}", level.name()),
                     );
+                    if native.as_ref().is_some_and(|n| n != printed) {
+                        failures.push(format!(
+                            "{}: prints differently in native code (hard limit 1)",
+                            path.display()
+                        ));
+                    }
                     match &first {
                         None => first = Some(printed.clone()),
                         Some(f) if f != printed => failures.push(format!(
@@ -737,7 +746,7 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
             };
             let on = plan.roblox.as_ref().map(|(module, names)| {
                 // Each player who joins has the client's program running too.
-                let client = rivet::compile_sides(&file, level).ok().unwrap().client;
+                let client = rivet::compile_test_sides(&file, level).ok().unwrap().client;
                 let sides = rivet::standin::Sides {
                     client: client.as_ref(),
                     ..Default::default()
@@ -746,7 +755,12 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                 ran.unwrap().0
             });
             let outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, on);
-            let report = rivet::tests::report(&outcomes);
+            // What a player's side lacks there is said first.
+            let lacks = plan.roblox.as_ref().map(|(module, _)| {
+                rivet::standin::lacks(&plan.program, module, &file, &luau_binary()).unwrap()
+            });
+            let lacks = lacks.unwrap_or_default();
+            let report = format!("{lacks}{}", rivet::tests::report(&outcomes));
             let is_example = path.starts_with(repo().join("examples"));
             if is_example && outcomes.iter().any(|o| !o.passed) {
                 failures.push(format!(
@@ -908,14 +922,33 @@ fn stories_show_their_screens() {
 /// again and writes them to `probe.roblox`).
 #[test]
 fn the_stand_in_answers_as_roblox_did() {
-    let probe = std::fs::read_to_string(repo().join("tests/standin/probe.luau")).unwrap();
-    let roblox = std::fs::read_to_string(repo().join("tests/standin/probe.roblox")).unwrap();
+    answers_as_roblox_did("probe");
+}
+
+/// The same of the math of CFrame, Vector3 and Vector2, to the last digit.
+#[test]
+fn the_stand_ins_math_is_robloxs() {
+    answers_as_roblox_did("math");
+}
+
+/// The same of tweens, parts in a box, BindableEvents, collision groups,
+/// ordered data stores and BrickColors.
+#[test]
+fn the_stand_in_calls_as_roblox_does() {
+    answers_as_roblox_did("calls");
+}
+
+fn answers_as_roblox_did(name: &str) {
+    let read =
+        |end| std::fs::read_to_string(repo().join(format!("tests/standin/{name}.{end}"))).unwrap();
+    let (probe, roblox) = (read("luau"), read("roblox"));
     let out = rivet::standin::run_file(&probe, &luau_binary()).unwrap();
     // Where an error was raised names a different file on each side.
     let answers: Vec<String> = out
         .lines()
         .map(|line| match line.split_once(" = ") {
             Some((q, a)) => {
+                let (stops, a) = a.split_at(if a.starts_with("stops: ") { 7 } else { 0 });
                 let a = match a.split_once(": ") {
                     Some((at, rest))
                         if at.rsplit_once(':').is_some_and(|(_, n)| {
@@ -926,7 +959,7 @@ fn the_stand_in_answers_as_roblox_did() {
                     }
                     _ => a,
                 };
-                format!("{q} = {a}")
+                format!("{q} = {stops}{a}")
             }
             None => line.to_string(),
         })

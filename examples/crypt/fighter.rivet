@@ -1,5 +1,5 @@
 use rivet.act.{Later, Press, Since, Step, Thing}
-use items.{ITEMS, dressed}
+use items.{DRESSED}
 use kinds.{KINDS, Kind}
 use numbers.{RAISED_WITH}
 
@@ -23,10 +23,19 @@ pub struct Near {
 
     -- Who strikes whom: those of one side never each other.
     side: int = 1
+
+    @sent(nearest: 1 / 64)
     at: Vector3 = Vector3(0, 0, 0)
+
+    @sent(nearest: 1 / 16)
     velocity: Vector3 = Vector3(0, 0, 0)
+
+    @sent(nearest: 0.0005)
     yaw: number = 0
+
+    @sent(nearest: 0.1)
     health: number = 100
+
     doing: Doing = .Ready
     since: Since = Since()
 
@@ -61,6 +70,7 @@ pub struct Met {
 
 -- What only the fighter's own player knows.
 pub struct Own {
+    @sent(nearest: 0.1)
     shield: number = 100
 
     -- Since they were last hurt.
@@ -124,8 +134,7 @@ pub type Now = Step[Near, Own, Kept, Hands, Noise]
 
 -- What somebody is like, with all they wear.
 pub fn kind_of(near: Near) -> Kind {
-    let kind = KINDS[near.kind]
-    if near.wears.len() == 0 { kind } else { dressed(kind, near.wears.map(|i| ITEMS[i])) }
+    DRESSED.find(near.wears, near.kind)
 }
 
 -- Their body, which nothing worn changes.

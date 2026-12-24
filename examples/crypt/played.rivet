@@ -3,15 +3,16 @@ use arena.{arena, rules, screen}
 use fighter.{Fighter, Hands, Kept, Near, Noise, Own, go, kind_of, rise, start, turned}
 use kinds.{KINDS, kind_named}
 use friends.{companions}
-use items.{ITEMS, Measure, base_of, dressed, sum_of}
+use items.{DRESSED, ITEMS}
 use pack.{Pack, find, settle_up, wear}
-use tooltip.{explain, steps_of}
+use tooltip.{explain}
 use guide.{hand_over, lead}
 use foes.{foe, foe_at, foes, hunter, remove, seed, think}
 use map.{free, middle, open_between, struck, CELL, WIDE, is_stone, square}
-use numbers.{METRE}
+use numbers.{OPEN_MORE, METRE}
 use strain.{feel, strain_of}
 use visit.{Luck, end, visit}
+use why.{told_of, why, words}
 use person.{Seen, seen}
 
 -- The crypt played by a script, for its tests.
@@ -63,7 +64,7 @@ test("a part stands wherever the map has a wall") {
 
 -- A server of the test's own, whose steps run as fast as they go.
 fn quiet() -> Host[Near, Own, Kept, Hands, Noise] {
-    host(rules, |_, _| {})
+    host(rules)
 }
 
 fn put(server: Host[Near, Own, Kept, Hands, Noise], kind: string, side: int, at: Vector3, facing: number = 0) -> Fighter {
@@ -214,7 +215,7 @@ test("whatever is pressed, nobody is stuck") {
 
 -- Nobody but the players, and nothing of the visit goes on.
 fn clear() {
-    arena.before = think
+    arena.before = |_| think()
 
     for foe in foes.copy() {
         remove(foe)
@@ -539,9 +540,9 @@ test("the server's step with forty at once") {
     let steps: [number] = []
     let thoughts: [number] = []
 
-    arena.before = |tick| {
+    arena.before = |_| {
         let from = os.clock()
-        think(tick)
+        think()
         feel()
         thoughts.push((os.clock() - from) * 1000)
     }
@@ -594,8 +595,7 @@ test("the server's step with forty at once") {
 }
 
 test("every part of a tooltip adds up, and a ring that comes off leaves nothing behind") {
-    let friend = KINDS[kind_named("Friend")]
-    let plain = "{friend}"
+    let friend = kind_named("Friend")
     let near = Near()
 
     for (i, one) in ITEMS.enumerate() {
@@ -605,36 +605,97 @@ test("every part of a tooltip adds up, and a ring that comes off leaves nothing 
                     continue
                 }
 
-                let worn = [one, two, three]
+                for line in explain(k, [i, j], near) {
+                    var all = 0.0
 
-                for measure in Measure.cases {
-                    let sum = sum_of(measure, base_of(friend, measure), worn)
-
-                    for digits in 0..2 {
-                        let (parts, total) = steps_of(sum, 1, digits)
-                        var all = 0
-
-                        for part in parts {
-                            all += part
-                        }
-
-                        expect(all == total)
+                    for part in line.parts {
+                        all += number.parse(string.match(part, "%S+") ?? "") ?? math.huge
                     }
 
-                    -- What the tooltip says is what the fight goes by.
-                    expect(math.abs(base_of(dressed(friend, worn), measure) - sum.total) < 1e-9)
+                    let total = number.parse(string.match(line.after, "%S+") ?? "") ?? 0
+                    expect(math.abs(all - total) < 1e-9)
                 }
 
+                -- What the first line of a sword's harm says is what its first blow does.
                 near.wears = [i, j, k]
-                expect("{kind_of(near)}" != plain)
+                expect("{kind_of(near)}" != "{KINDS[friend]}")
+                expect("{DRESSED.find([k, i, j], friend)}" == "{kind_of(near)}")
             }
         }
     }
 
     near.wears = []
-    expect("{kind_of(near)}" == plain)
-    let lines = explain(ITEMS[2], [ITEMS[11 - 0]], near)
-    print("{lines}")
+    expect("{kind_of(near)}" == "{KINDS[friend]}")
+    let harm = explain(3, [11], near)[1]
+    expect(harm.before == "26.0" and harm.after == "31.2 harm")
+    expect(harm.parts.join(", ") == "20.0 yours, +4.0 Whetted edge, +7.2 Glass ring")
+    expect(math.abs(DRESSED.find([3, 11], friend).blows[1].damage - 31.2) < 1e-9)
+}
+
+test("a blow says what each cause did to it, in the words of its kind") {
+    let brute = Near(kind: kind_named("Brute"), doing: .Cut(2))
+    expect(told_of(why(brute, 60, false)!) == "60 the Brute's heavy blow")
+    expect(told_of(why(brute, 60 * OPEN_MORE, false)!) == "90: 60 the Brute's heavy blow, +30 you stood open")
+    expect(told_of(why(brute, 60 / 3, true)!) == "20: 60 the Brute's heavy blow, -40 your shield, beaten aside")
+
+    let friend = Near(kind: kind_named("Friend"), doing: .Cut(1), wears: [3])
+    expect(told_of(why(friend, 36, false)!) == "36: 20 the Friend's cut, +4 Whetted edge, +12 you stood open")
+}
+
+var read = ""
+
+server remote fn tell_words(_player: Player, words: string) {
+    read = words
+}
+
+client remote fn ask_words() {
+    tell_words(words)
+}
+
+test("whoever falls reads what felled them, and it adds up") {
+    clear()
+    let ana = await join("Ana")
+    await task.wait(1)
+    let man = arena.of(ana)[1]
+    man.near.at = middle(38, 13)
+    let _ = hunter("Brute", middle(38, 11))
+    var health = man.near.health
+    let lost: [int] = []
+
+    for _ in 1..60 * 60 {
+        await task.wait(1 / 60)
+
+        if man.near.health < health {
+            lost.push(math.round(health - man.near.health))
+            health = man.near.health
+        }
+
+        if man.near.doing == .Fallen {
+            break
+        }
+    }
+
+    await task.wait(0.5)
+
+    ask_words(ana)
+    await task.wait(0.5)
+    clear()
+
+    -- On Roblox a test's player has no screen.
+    if read == "" {
+        return
+    }
+
+    print("{read}")
+    let rows = string.split(read, "\n")
+
+    -- One of more than eight seconds ago is no longer there.
+    expect(rows.len() > 1 and rows.len() <= lost.len() + 1)
+
+    -- The last blow took more than was left.
+    for i in 2..rows.len() - 1 {
+        expect(string.match(rows[i], "^%d+") == "{lost[lost.len() - rows.len() + i]}")
+    }
 }
 
 -- What a player owns, in one line.
@@ -865,6 +926,34 @@ bench("a kind with three things worn") {
     expect(all > 0)
 }
 
+-- The screens a player sees.
+var on_screen: [string] = []
+
+server remote fn tell_screens(player: Player, names: [string]) {
+    on_screen = names
+}
+
+client remote fn ask_screens() {
+    let gui = Players.LocalPlayer?.FindFirstChildOfClass("PlayerGui") ?? return
+    let shown: [string] = []
+
+    for part in gui.GetChildren() {
+        let screen = part as? ScreenGui ?? continue
+
+        if screen.Enabled {
+            shown.push(screen.Name)
+        }
+    }
+
+    tell_screens(shown)
+}
+
+fn sees(player: Player, name: string) -> bool {
+    ask_screens(player)
+    await task.wait(0.3)
+    on_screen.contains(name)
+}
+
 test("a player's own keys walk, cut, raise the shield and open what they own") {
     clear()
     let ana = await join("Ana")
@@ -891,10 +980,12 @@ test("a player's own keys walk, cut, raise the shield and open what they own") {
     hold(ana, .MouseRightButton)
     await task.wait(0.5)
     expect(man.near.doing == .Guard)
+    expect(not await sees(ana, "Things"))
 
     -- With their things open they stand with the shield down, and a click cuts nobody.
     press(ana, .C)
     await task.wait(0.5)
+    expect(await sees(ana, "Things"))
     expect(man.near.doing == .Ready)
     press(ana, .MouseLeftButton)
     await task.wait(0.5)

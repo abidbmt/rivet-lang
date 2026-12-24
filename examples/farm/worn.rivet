@@ -1,7 +1,8 @@
+use rivet.spring.{eased}
 use far.{Body, size_of}
 use numbers.{METRE}
 use pose.{Pose}
-use soldier.{Side, eased}
+use soldier.{Side}
 use steps.{Stride}
 
 -- A soldier on the screen: one mesh of the four, the gun and its magazine, on bones that a pose is written to.
@@ -64,8 +65,8 @@ client var worn: [int: Worn] = [:]
 let OFF = 0.5
 let LARGE = 20.0
 
--- Soldiers dressed in one frame, at most: each is a model of many parts to copy.
-let DRESSED = 4
+-- Far soldiers dressed in one frame, at most: each is a model of many parts to copy, which takes most of a millisecond.
+let DRESSED = 2
 client var dressed = 0
 
 -- The bodies that move in this frame, and where to.
@@ -116,13 +117,15 @@ pub client fn both_dressed() -> [Model] {
     bodies
 }
 
+-- Whether a soldier of so many pixels a metre is on the screen, or can come onto it in this frame. When many come at
+-- once, whoever is near comes first.
+pub client fn has_room(id: int, pixels: number) -> bool {
+    worn[id] != nil or pixels > LARGE or dressed < DRESSED
+}
+
 -- One soldier as worked out for this frame, at so many pixels a metre.
 pub client fn show(id: int, side: Side, body: Body, pixels: number, seen: bool, dt: number) {
     if worn[id] == nil {
-        if dressed == DRESSED {
-            return
-        }
-
         dressed += 1
         worn[id] = dress(side) ?? return
     }

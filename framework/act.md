@@ -15,16 +15,17 @@ A game writes the values and one `step`, and the library runs it on both sides:
 | `Thing[Near, Own, Kept, Hands]` | what a step changes, such as a runner: what others see of it, what only its player knows, what only the server knows, and what its player presses. `Nothing` where a game has none |
 | `step(thing, at)` | the game's rule. `at` is the moment it runs at: its time, the other things, and which side it is on |
 | `Rules` | what a new thing starts with, and the step. Both sides are made from the same one |
-| `host(rules, show)` | the server's side, called `arena` below, and `runners` in the game |
+| `host(rules)` | the server's side, called `arena` below, and `runners` in the game |
 | `screen_of(rules, player, play)` | a client's side, called `screen` below. `play` is given each sound or other event once |
-| `Packet[Near, Own, Sound]` | what the server sends a screen, through the game's own remote `show`. Pass it on as it is |
+
+The two sides talk by themselves: a game writes no remote for it ([What is sent](#what-is-sent)).
 
 ## A whole game
 
 Runners dash into each other. A dash shows at once. The bump counts where the dasher saw it, and stuns.
 
 ```rivet
-use rivet.act.{host, screen_of, Packet, Press, Rules, Since, Step, Thing}
+use rivet.act.{host, screen_of, Press, Rules, Since, Step, Thing}
 
 let DASH = 0.25
 let STUN = 0.8
@@ -162,11 +163,7 @@ pub client let screen = screen_of(rules, Players.LocalPlayer!, |sound| {
     }
 })
 
-client remote fn show(packet: Packet[Near, Own, Sound]) {
-    screen.hear(packet)
-}
-
-pub let runners = host(rules, |player, packet| show(player, packet))
+pub let runners = host(rules)
 
 runners.run()
 
@@ -410,6 +407,11 @@ client {
 | `.Together` | What touches others of its kind, or is hunted at close range: cars in a race, jets in a dogfight | At the player's own moment, beside their own car: every screen runs all of them, touches too |
 | `.Rider(id)` | Whatever another thing carries: who sits in the car, a held lamp | In the space of the thing with that id, wherever that is drawn |
 
+**A vehicle too small to tell** runs no step of its own on that screen, which would cost the most of all: it goes on from its last speed, evenly, and takes in what is new ten times a second. Too small is where a stud is less than 2 pixels, further than about 385 studs on a screen 1,080 pixels high. It goes by the size on the screen and not by how far it is, so a car in a sight is where its step has it, from the first frame. 200 vehicles over a map of 2,000 studs cost 0.7 to 1 ms a frame on a Roblox server's processor. Each that isn't small costs its own step there and about 9 µs.
+
+- Draw the body by `screen.place(car)`. A small car's `near` is the newest word of it, as old as a message takes.
+- In a player's step ask `at.place(car)` first for how far it is. `at.near(car)` makes it run its own step for the next second.
+
 **The player's own thing** is drawn at their own step, evenly between two of them, at any frame rate. Put right by the server, it eases over.
 
 **A car and who sits in it.** A vehicle's step reads its `near` and its hands, and nothing else: that is all another player's screen has of it. A rider's `place` is where it is in the car:
@@ -468,7 +470,10 @@ A vehicle is drawn some tenths of a second later than people are, so the server 
 
 ```rivet
 pub struct Racing {
+    @sent(nearest: 1 / 128)
     at: Vector3 = Vector3.zero
+
+    @sent(nearest: 1 / 16)
     speed: Vector3 = Vector3.zero
 }
 
@@ -508,7 +513,6 @@ fn racing() -> Rules[Racing, Nothing, Nothing, Pedals, Nothing] {
         step: race,
         place: |car| CFrame.new(car.near.at),
         kind: |_| .Together,
-        close: |mine, told| (mine.at - told.at).Magnitude < 0.03 and (mine.speed - told.speed).Magnitude < 0.3,
         name: "racing",
     )
 }
@@ -548,7 +552,7 @@ What happens then, with nothing to write:
 | Somebody gets in or out | They ease over from where they were drawn |
 | It dies, shoots, or stops | The state, the event and the place come in one frame |
 
-Give `host` its third function, below: what moves is told 30 times a second, and a lost message holds nothing up.
+What moves is told 30 times a second, and a lost message holds nothing up.
 
 **A body** needs more than a place: how far somebody crouches, leans and has walked in this very frame. `screen.near(thing)` gives a copy of its `near` between two steps, for your own thing, for others and for cars, and `at.near(thing)` gives the server the same one for the shot:
 
@@ -579,28 +583,49 @@ Numbers, `Vector3`s and `CFrame`s in it are on their way from one step to the ne
 Two things are yours to watch:
 
 - **`place` is worked out from what `near` holds and the step changes.** A place that comes from a `since.age()` moves on without anybody being told, so the others see it stand.
-- **`near` goes whole each time.** A walker with a `CFrame` in it is about 90 bytes, so 2.8 KB a second to each player near enough. A `Vector3` and a number for where they look are 35 bytes less.
+- **How fine `near` is told.** A walker with a `CFrame` in it takes 2 KB a second to each player near enough, and with a word at the field less than half of that: [What is sent](#what-is-sent).
 
-## What changes at every step
+## What is sent
 
-A car changes at each step. Give `host` a third function, an `@latest` remote, so a lost message costs nothing:
+Each player is told only what changed since the last step that their machine says it holds, thing by thing and field by field. A whole thing goes when it is new to them, or when nothing came through for two seconds. A game writes no remote, and packs nothing.
+
+A field says how fine it is told, with [`@sent`](../language.md#server-and-client):
 
 ```rivet
-@latest
-client remote fn show_newest(packet: Packet[Near, Own, Sound]) {
-    screen.hear_newest(packet)
+pub struct Walker {
+    @sent(nearest: 1 / 256)
+    at: Vector3 = Vector3.zero
+
+    @sent(nearest: 0.0004)
+    yaw: number = 0
+
+    -- What nobody else needs: their own machine works it out.
+    @sent(never)
+    sway: Vector3 = Vector3.zero
 }
 ```
 
-Say in `rules.close` when a guess was near enough, `|mine, told| -> bool`, or each rounding sends it back, and in `rules.close_own` the same of `own`. When it still goes back, `screen.moved = |thing, before| { ... }` gives its `near` as it was, to ease the drawn car over.
+- **Without a word nothing is lost,** and a number takes 8 bytes each time it changed.
+- **The word also says when a guess was near enough.** The server rounds what it tells, so a player's own screen goes back when a number is more than four steps off, here a 64th of a stud. What the rounding took away stays as their machine had it.
+- **What is `@sent(never)`** stays as their machine had it too, and never sends it back. On the others' screens it has its default.
+- When it still goes back, `screen.moved = |thing, before| { ... }` gives its `near` as it was, to ease the drawn car over.
+
+| 100 ms and 2% lost, to each player | By hand, whole | Now |
+|---|---|---|
+| [The farm](../examples/farm/soldier.rivet), eight players and twelve bots | 26.4 KB a second | 7.3 KB |
+| [The crypt](../examples/crypt/fighter.rivet), three and what comes for them | 16.2 | 5.4 |
+| [The evening](../examples/evening/soldier.rivet), three players among their squads | 9.9 | 2.3 |
+| [The road](../examples/road/things.rivet), three in one car on the way | 20.3 | 9.5 |
+
+`rivet test --verbose` says what each player gets.
+
+A test that puts a network of its own between the two sides sets `arena.show` and `arena.newest`, the message that is never lost and the one that may be, and gives them to `screen.hear` and `screen.hear_newest`; `screen.send` goes the other way, to `arena.hear`.
 
 ## Rules
 
 `near`, `own`, `kept`, `hands` are what each thing starts with; `Nothing()` where there is none. `step` is the step. `place` gives where a thing stands on this side now, `kind` what it is, and `nearer` how much later people are drawn than they are known ([Drawing](#drawing)). `reach` is how many studs away a thing is told, 0 for everywhere, which is what it is when a game doesn't say. `sees` keeps back what a player can't see: `|player, from, thing| -> bool`, asked on the server four times a second with the place of the player's own thing; [what a hill hides](../docs/guides/seeing.md) has an answer ready. A thing that isn't told isn't on that player's machine at all, and who sits in it goes with it. `name` tells two hosts of one game apart: two that run need two names. `careful` is on in Studio and in `rivet test`, and off in a game.
 
 `rules` is a `let` of both sides, each with its own copy. A game whose sides differ, such as a step that shoots at one map on the server and at another on the client, writes a function that gives a `Rules`, and calls it on each.
-
-`show` is a remote of the game's own, since only a game knows its types. One that packs its `near` or `own` smaller sends `repacked(packet, near_sent, own_sent)`, and its screen hears `repacked(packet, near_heard, own_heard)`: [the farm](../examples/farm/arena.rivet) does.
 
 ## Testing
 

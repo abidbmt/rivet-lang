@@ -25,7 +25,7 @@ pub trait Ground {
 }
 
 -- What a gun knocks against. `rivet.boxes` is one.
-pub trait Cover {
+pub trait Walls {
     -- How much of a straight way is free of what stops a bullet, the ground left out: 1 for all of it.
     fn free(self, from: Vector3, to: Vector3) -> number
 }
@@ -195,16 +195,6 @@ pub struct Walker {
     -- Units a second over the ground, up and down left out.
     fn flat_speed(self) -> number {
         Vector3(self.velocity.X, 0, self.velocity.Z).Magnitude
-    }
-
-    -- Whether two sides have the same body, near enough that nobody sees one put right.
-    fn same(self, other: Walker) -> bool {
-        (self.at - other.at).Magnitude < 0.03
-            and (self.velocity - other.velocity).Magnitude < 0.3
-            and math.abs(self.crouch - other.crouch) < 0.02
-            and math.abs(self.lean - other.lean) < 0.02
-            and (self.climb == nil) == (other.climb == nil)
-            and ((self.climb?.to ?? Vector3.zero) - (other.climb?.to ?? Vector3.zero)).Magnitude < 0.03
     }
 }
 

@@ -7,7 +7,7 @@ This guide makes a small game of it: everyone walks with their own feet and has 
 ## What a thing has
 
 ```rivet
-use rivet.act.{host, screen_of, Nothing, Packet, Press, Rules, Step, Thing, ThingKind}
+use rivet.act.{host, screen_of, Nothing, Press, Rules, Step, Thing, ThingKind}
 
 let WALK = 16    -- studs a second
 let REACH = 12   -- how near a car must be to get in
@@ -110,34 +110,20 @@ let rules = Rules(
 | `kind` | Where the others see it |
 |---|---|
 | `.Person` | Where it was a moment ago, about 190 ms on a rough connection, on a smooth curve |
-| `.Vehicle` | Where the server has it now: their machines run its step on from the last word of it |
+| `.Vehicle` | Where the server has it now: their machines run its step on from the last word of it, or its speed alone where it is too small on the screen to tell |
 | `.Together` | Beside their own car, at the same moment: for cars that touch, every machine runs all of them ([more](../../framework/act.md#drawing)) |
 | `.Rider(car.id)` | In the car, wherever that is drawn |
 
 ## The two sides
 
-The server gives everyone a walker and a car. The remotes are the ones from [Acting at once](at-once.md), and `show_newest` is the one for what moves: `@latest`, so a lost message holds nothing up.
+The server gives everyone a walker and a car. As in [Acting at once](at-once.md) there is no remote to write: what moves is told 30 times a second, only what changed in it, and a lost message holds nothing up. `@sent(nearest: 1 / 128, turn: 1 / 1000)` before `at` halves what each walker costs ([more](../../framework/act.md#what-is-sent)).
 
 ```rivet
 Players.CharacterAutoLoads = false
 
 client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
 
-client remote fn show(packet: Packet[Near, Nothing, Nothing]) {
-    screen.hear(packet)
-}
-
-@latest
-client remote fn show_newest(packet: Packet[Near, Nothing, Nothing]) {
-    screen.hear_newest(packet)
-}
-
-let movers = host(
-    rules,
-    |player, packet| show(player, packet),
-    |player, packet| show_newest(player, packet),
-)
-
+let movers = host(rules)
 movers.run()
 var spot = 0
 

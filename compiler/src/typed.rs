@@ -1377,6 +1377,11 @@ pub struct Program {
     /// (`Program::carry`): a `Packet[Near]`'s and a `Packet[Car]`'s fields
     /// are packed apart.
     pub carried: HashMap<TypeId, Vec<TypeId>>,
+    /// Each type a `Sending[T]` is made for, the program's index in the
+    /// functions the writer makes for them (`luau/sending.rs`).
+    pub sendings: Vec<TypeId>,
+    /// `rivet.sending`'s `Sending[T]`, in a program that reads it.
+    pub sending: Option<StructId>,
     /// The enums of a game's lines, each written once per language in a
     /// `text` block (`crate::text`).
     pub texts: Vec<EnumId>,
@@ -1511,6 +1516,24 @@ pub struct Export {
 }
 
 impl Program {
+    /// Whether a save can hold the enum's cases: a field of a kept struct holds
+    /// it, at any depth.
+    pub fn saves_enum(&self, e: EnumId) -> bool {
+        fn holds(p: &Program, t: TypeId, e: EnumId) -> bool {
+            match p.types.get(t) {
+                Ty::OwnEnum(x, _) => *x == e,
+                Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => holds(p, *t, e),
+                Ty::Map(k, v) => holds(p, *k, e) || holds(p, *v, e),
+                _ => false,
+            }
+        }
+        let kept = self.kept();
+        self.structs
+            .iter()
+            .enumerate()
+            .any(|(i, s)| kept[i] && s.fields.iter().any(|(_, t, _)| holds(self, *t, e)))
+    }
+
     /// The keys of an input struct's actions.
     pub fn asset(&self, sid: StructId) -> &AssetDef {
         self.assets.iter().find(|d| d.sid == sid).unwrap()
@@ -1593,8 +1616,8 @@ impl Program {
     }
 
     /// The structs a remote carries, read and written field by field, those
-    /// Luau code gives a file's function or takes from it, and those they
-    /// hold.
+    /// a `Sending` is made for, those Luau code gives a file's function or
+    /// takes from it, and those they hold.
     pub fn sent(&self) -> Vec<bool> {
         let mut sent = vec![false; self.structs.len()];
         // What Luau code gives a file's function, and takes from it, is a
@@ -1622,6 +1645,13 @@ impl Program {
                 for s in found {
                     sent[s as usize] = true;
                 }
+            }
+        }
+        for &ty in &self.sendings {
+            let mut found = Vec::new();
+            self.structs_in(ty, &mut found, &mut Vec::new());
+            for s in found {
+                sent[s as usize] = true;
             }
         }
         self.closed(sent)
@@ -1754,6 +1784,7 @@ impl Program {
             .iter()
             .filter(|f| f.remote != Remote::No)
             .flat_map(|f| f.params.iter().map(|&l| (self.locals[l as usize].ty, 0)))
+            .chain(self.sendings.iter().map(|&ty| (ty, 0)))
             .collect();
         while let Some((ty, deep)) = work.pop() {
             if deep > DEEPEST {
@@ -1783,6 +1814,14 @@ impl Program {
             | TExprKind::Bool(_)
             | TExprKind::Nil
             | TExprKind::EnumItem(..) => true,
+            // Roblox's own constants: `Vector3.zero`, `CFrame.identity`.
+            TExprKind::Global(path) => path.split_once('.').is_some_and(|(of, name)| {
+                matches!(of, "Vector3" | "Vector2" | "CFrame")
+                    && matches!(
+                        name,
+                        "zero" | "one" | "identity" | "xAxis" | "yAxis" | "zAxis"
+                    )
+            }),
             TExprKind::Neg(a) => self.written_out(*a),
             TExprKind::Binary(_, a, b) => self.written_out(*a) && self.written_out(*b),
             TExprKind::NewList(es) | TExprKind::NewCase(_, _, es) => all(es),
@@ -1826,6 +1865,9 @@ impl Program {
             }
         }
         for (_, ty) in self.aliases.iter_mut() {
+            *ty = t.erase(*ty);
+        }
+        for ty in self.sendings.iter_mut() {
             *ty = t.erase(*ty);
         }
         for s in self.structs.iter_mut() {

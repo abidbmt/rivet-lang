@@ -247,6 +247,17 @@ fn whole(n: f64) -> String {
     format!("{}", n as i64)
 }
 
+/// What the squares of a vector's numbers may come to. Roblox's vectors are 32
+/// bits, and the length of a longer one is infinite, though its numbers are not.
+pub(super) const FAR: f64 = 3.4e38;
+
+/// Whether numbers read are no vector with a length: one is not a number, or
+/// they are too far apart. `far` is `FAR` in the numbers' own steps.
+fn endless(numbers: &[String], far: f64) -> String {
+    let squares: Vec<String> = numbers.iter().map(|n| format!("{n} * {n}")).collect();
+    format!("not ({} < {far:e})", squares.join(" + "))
+}
+
 /// What `@sent(nearest: ...)` rounds: a number, or a value made of them.
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Rounded {
@@ -258,9 +269,24 @@ pub(crate) enum Rounded {
 
 /// How fine a number is sent, `1 / 256`: a value in such steps, and back.
 #[derive(Clone, Copy)]
-pub(crate) struct Step(f64);
+pub(crate) struct Step(pub f64);
 
 impl Step {
+    /// How many steps make 1, as Luau reads it.
+    pub fn in_one(self) -> String {
+        match self.parts() {
+            Some(n) => whole(n),
+            None => format!("{}", 1.0 / self.0),
+        }
+    }
+
+    /// The same for a quaternion's numbers, for a turn that is off by less
+    /// than this in radians: an angle changes twice as much as they do, and
+    /// rounding three of them moves the one left out too.
+    pub fn in_one_of_a_turn(self) -> String {
+        Step(self.0 / 4.0).in_one()
+    }
+
     /// How many steps make 1, when that is a whole number: a value times it,
     /// rounded and divided by it again is the double nearest the decimal.
     fn parts(self) -> Option<f64> {
@@ -287,18 +313,8 @@ impl Step {
     }
 }
 
-/// How many steps of a quaternion's numbers make 1, for a turn that is off by
-/// less than `turn` radians: an angle changes twice as much as they do, and
-/// rounding three of them moves the one left out too.
-fn turn_steps(turn: f64) -> String {
-    match Step(turn / 4.0).parts() {
-        Some(n) => whole(n),
-        None => format!("{}", 4.0 / turn),
-    }
-}
-
 /// The most bytes an int takes: past 2^52 its f64 goes after eight more.
-const INT_MOST: u32 = 16;
+pub(crate) const INT_MOST: u32 = 16;
 
 /// The most bytes an int takes below that, as the editor says it.
 pub(crate) const INT_USUAL: u32 = 8;
@@ -636,8 +652,9 @@ impl Gen<'_, '_> {
             return;
         }
         match turn {
-            Some(Step(turn)) => {
-                self.line(&format!("at = turned(at, {v}, {})", turn_steps(turn)));
+            Some(turn) => {
+                let n = turn.in_one_of_a_turn();
+                self.line(&format!("at = turned(at, {v}, {n})"));
             }
             None => {
                 let c: Vec<String> = (0..9).map(|_| self.name("c")).collect();
@@ -678,7 +695,10 @@ impl Gen<'_, '_> {
             // whether any is; a client's is also a number that ends.
             let missing: Vec<String> = ns.iter().map(|n| format!("{n} == nil")).collect();
             self.fail(&missing.join(" or "));
-            self.fail(&format!("({}) * 0 ~= 0", ns.join(" + ")));
+            self.fail(&match what {
+                Rounded::Number => format!("{} * 0 ~= 0", ns[0]),
+                _ => endless(&ns, FAR / (step.0 * step.0)),
+            });
         }
         let values: Vec<String> = ns.iter().map(|n| step.value(n)).collect();
         match what {
@@ -690,14 +710,14 @@ impl Gen<'_, '_> {
                 self.line(&format!("local {v} = vector.create({})", values.join(", ")))
             }
             Rounded::CFrame => match turn {
-                Some(Step(turn)) => {
+                Some(turn) => {
                     let q: Vec<String> = (0..4).map(|_| self.name("q")).collect();
                     self.line(&format!("local {}", q.join(", ")));
                     self.line(&format!(
                         "{}, {at} = {}({b}, {at}, {len}, {})",
                         q.join(", "),
                         self.n("readturned"),
-                        turn_steps(turn)
+                        turn.in_one_of_a_turn()
                     ));
                     if self.guarded {
                         self.fail(&format!("{} == nil", q[0]));
@@ -716,7 +736,7 @@ impl Gen<'_, '_> {
                         .collect();
                     self.line(&format!("local {} = {}", cs.join(", "), reads.join(", ")));
                     if self.guarded {
-                        self.fail(&format!("({}) * 0 ~= 0", cs.join(" + ")));
+                        self.fail(&endless(&cs, FAR));
                     }
                     self.line(&format!(
                         "local {v} = CFrame.new({}, {})",
@@ -1176,9 +1196,9 @@ impl Gen<'_, '_> {
                     Shape::Vector3 => (
                         "vector.create",
                         3,
-                        Some(format!("({v}.X + {v}.Y + {v}.Z) * 0 ~= 0")),
+                        Some(format!("vector.dot({v}, {v}) * 0 ~= 0")),
                     ),
-                    Shape::Vector2 => ("Vector2.new", 2, Some(format!("({v}.X + {v}.Y) * 0 ~= 0"))),
+                    Shape::Vector2 => ("Vector2.new", 2, None),
                     Shape::Color3 => (
                         "Color3.new",
                         3,
@@ -1191,10 +1211,11 @@ impl Gen<'_, '_> {
                     .map(|k| format!("buffer.readf32({b}, {})", self.here(k * 4)))
                     .collect();
                 if check.is_none() && self.guarded {
-                    // A CFrame's twelve numbers are checked before it is made.
+                    // A CFrame's twelve numbers, and a Vector2's two, are checked
+                    // before it is made.
                     let cs: Vec<String> = (0..n).map(|_| self.name("c")).collect();
                     self.line(&format!("local {} = {}", cs.join(", "), reads.join(", ")));
-                    self.fail(&format!("({}) * 0 ~= 0", cs.join(" + ")));
+                    self.fail(&endless(&cs, FAR));
                     self.line(&format!("local {v} = {make}({})", cs.join(", ")));
                 } else {
                     self.line(&format!("local {v} = {make}({})", reads.join(", ")));
@@ -1528,17 +1549,14 @@ impl Shapes<'_> {
         }
     }
 
-    /// A struct's fields, in the order written, each with its shape: an int
-    /// field takes its fixed width when it has one, and fields next to each
-    /// other whose bounds multiply to fit fewer bytes are one `Pack`, with
-    /// no name, in place of them.
-    fn field_shapes(&self, ty: TypeId) -> Vec<(String, Shape)> {
+    /// A struct's fields that are sent, in the order written, each with the
+    /// shape it takes alone: an int field its fixed width when it has one.
+    pub fn each_field(&self, ty: TypeId) -> Vec<(String, Shape)> {
         let &Ty::Struct(s, _) = self.p.types.get(ty) else {
             unreachable!("only a struct has fields")
         };
         let def = &self.p.structs[s as usize];
-        let one: Vec<(String, Shape)> = def
-            .fields
+        def.fields
             .iter()
             .zip(self.held(ty))
             .enumerate()
@@ -1554,7 +1572,14 @@ impl Shapes<'_> {
                 };
                 (n.clone(), shape)
             })
-            .collect();
+            .collect()
+    }
+
+    /// A struct's fields as a remote packs them: `each_field`, where those
+    /// next to each other whose bounds multiply to fit fewer bytes are one
+    /// `Pack`, with no name, in place of them.
+    fn field_shapes(&self, ty: TypeId) -> Vec<(String, Shape)> {
+        let one = self.each_field(ty);
         // Each field that can be a digit, with the bytes it takes alone.
         let digits: Vec<Option<(Digit, u32)>> = one
             .iter()
@@ -1607,7 +1632,7 @@ impl Shapes<'_> {
     }
 
     /// The shapes of each case's values, in order, case by case.
-    fn case_shapes(&self, ty: TypeId) -> Vec<Vec<(String, Shape)>> {
+    pub fn case_shapes(&self, ty: TypeId) -> Vec<Vec<(String, Shape)>> {
         let mut held = self.held(ty).iter();
         self.p.enums[self.enum_of(ty) as usize]
             .cases
@@ -1623,7 +1648,7 @@ impl Shapes<'_> {
     }
 
     /// The enum a type is.
-    fn enum_of(&self, ty: TypeId) -> EnumId {
+    pub fn enum_of(&self, ty: TypeId) -> EnumId {
         match self.p.types.get(ty) {
             Ty::OwnEnum(e, _) => *e,
             _ => unreachable!("only an enum has cases"),
@@ -1672,7 +1697,7 @@ impl Writer<'_> {
     }
 
     /// The fields of a struct that no remote sends, each with its default.
-    fn left_out(&self, ty: TypeId) -> Vec<(String, String)> {
+    pub(super) fn left_out(&self, ty: TypeId) -> Vec<(String, String)> {
         let &Ty::Struct(s, _) = self.p.types.get(ty) else {
             return Vec::new();
         };
@@ -2009,14 +2034,14 @@ impl Writer<'_> {
                         reads.push(format!("buffer.readf32(rivet_b, {})", g.here(k as u32 * 4)));
                         let _ = local;
                     }
-                    let names: Vec<&str> = parts.iter().map(|(_, n)| n.as_str()).collect();
+                    let names: Vec<String> = parts.iter().map(|(_, n)| n.clone()).collect();
                     g.line(&format!(
                         "local {} = {}",
                         names.join(", "),
                         reads.join(", ")
                     ));
                     g.pend += 12;
-                    g.fail(&format!("({}) * 0 ~= 0", names.join(" + ")));
+                    g.fail(&endless(&names, FAR));
                 }
                 None => g.unpack(&self.names[l as usize], s),
             }
@@ -2348,7 +2373,8 @@ impl Writer<'_> {
     /// `rivet_unpack`.
     pub(super) fn wire(&mut self, remotes: &[FnId]) {
         let used: Vec<FnId> = remotes.iter().copied().filter(|&f| self.packs(f)).collect();
-        if used.is_empty() {
+        let sendings = self.sends;
+        if used.is_empty() && !sendings {
             return;
         }
         let mut enums = Vec::new();
@@ -2366,7 +2392,8 @@ impl Writer<'_> {
             })
         };
         let shapes: Vec<Shape> = used.iter().flat_map(|&f| self.remote_shapes(f)).collect();
-        let (steps, turns) = (shapes.iter().any(steps), shapes.iter().any(turns));
+        let steps = sendings || shapes.iter().any(steps);
+        let turns = sendings || shapes.iter().any(turns);
         let mut shared = Vec::new();
         if !self.fuses.is_empty() || !self.hears.is_empty() {
             shared.extend(["readuint".to_string(), "readint".to_string()]);
@@ -2381,10 +2408,18 @@ impl Writer<'_> {
             let names: Vec<String> = shared.iter().map(|n| format!("rivet_{n}")).collect();
             self.line(&format!("local {}", names.join(", ")));
         }
-        self.line("local rivet_pack, rivet_unpack = {}, {}");
+        if !used.is_empty() {
+            self.line("local rivet_pack, rivet_unpack = {}, {}");
+        }
+        if sendings {
+            self.line("local rivet_sends");
+        }
         self.line("do");
         self.indent += 1;
         self.lines(&crate::runtime::wire(steps, turns));
+        for line in self.sendings() {
+            self.line(&line);
+        }
         // An enum with values is a table whose first item is its case's
         // name: a few cases are written by an `if` chain on it (`write_case`),
         // more by `cases_`.

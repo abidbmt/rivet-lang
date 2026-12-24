@@ -647,7 +647,7 @@ struct Checker<'a> {
     /// Every name declared at each module's top level, where, and whether `pub`.
     declared: Vec<HashMap<String, (Span, bool)>>,
     /// The names a game gives once (`game_name`), each with its module.
-    game_names: HashMap<String, usize>,
+    game_names: HashMap<String, (usize, Span)>,
     /// Checking a struct's field defaults, which come before any `let`.
     in_defaults: bool,
     /// The fields whose defaults aren't checked yet (`field_defaults`).
@@ -1134,6 +1134,40 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// What keeps a top-level `let` of this file from being constant: the
+    /// first name in it that isn't.
+    fn unwritten_let(&self, name: &str, depth: u32) -> Option<String> {
+        let value = self.tree.top.iter().find_map(|&s| {
+            let st = self.tree.stmt(s);
+            match &st.kind {
+                StmtKind::Decl {
+                    decl: DeclKind::Let { pat, value, .. },
+                    ..
+                } if self.module_of(st.span) == self.cur
+                    && matches!(&self.tree.pat(*pat).kind, PatKind::Name(n) if n == name) =>
+                {
+                    Some(*value)
+                }
+                _ => None,
+            }
+        })?;
+        self.unwritten(value, depth)
+    }
+
+    fn unwritten(&self, e: ExprId, depth: u32) -> Option<String> {
+        if depth > 32 || self.constant(e, 0) {
+            return None;
+        }
+        match &self.tree.expr(e).kind {
+            ExprKind::Prefix(_, a) => self.unwritten(*a, depth),
+            ExprKind::Binary(_, a, b) => self
+                .unwritten(*a, depth)
+                .or_else(|| self.unwritten(*b, depth)),
+            ExprKind::Name(n) => self.unwritten_let(n, depth + 1).or(Some(n.clone())),
+            _ => None,
+        }
+    }
+
     /// A wait in a file's own lines holds every file that runs after it, with
     /// nothing said, so only main.rivet's, which run last, may wait.
     fn top_level_waits(&mut self) {
@@ -1176,6 +1210,13 @@ impl<'a> Checker<'a> {
             Ok(i) => i,
             Err(i) => i.saturating_sub(1),
         }
+    }
+
+    /// Whether a file is one of Rivet's framework.
+    fn rivets(&self, m: usize) -> bool {
+        self.parts
+            .get(m)
+            .is_some_and(|p| crate::framework::owns(&p.name))
     }
 
     fn file_name(&self, m: usize) -> String {
@@ -1442,7 +1483,24 @@ impl<'a> Checker<'a> {
         }
         let m = self.cur;
         match self.game_names.get(&name.text) {
-            Some(&other) if other != m => {
+            // A name of the game's that Rivet's framework has too: the
+            // game's line is the one to change, whichever came first.
+            Some(&(other, at)) if other != m && self.rivets(other) != self.rivets(m) => {
+                let (at, rivets) = if self.rivets(m) {
+                    (at, m)
+                } else {
+                    (name.span, other)
+                };
+                let msg = format!(
+                    "`{}` is {what} of Rivet's own {} too, which this game uses, and a game names each `pub` type, saved struct and remote once",
+                    name.text,
+                    self.file_name(rivets)
+                );
+                self.diags
+                    .push(Diagnostic::new(at, msg).help("give this one another name"));
+                true
+            }
+            Some(&(other, _)) if other != m => {
                 let msg = format!(
                     "`{}` is already {what} in {}, and a game names each `pub` type, saved struct and remote once",
                     name.text,
@@ -1458,7 +1516,7 @@ impl<'a> Checker<'a> {
                 false
             }
             _ => {
-                self.game_names.insert(name.text.clone(), m);
+                self.game_names.insert(name.text.clone(), (m, name.span));
                 true
             }
         }
@@ -2466,7 +2524,26 @@ impl<'a> Checker<'a> {
                 "`{name}` is made further down: a function inside a block is called after it"
             ));
         } else if self.in_defaults && a_let {
-            d = d.help("a default reads a `let` of this file whose value is written out, as `let LIMIT = 256`: write the value itself");
+            let here = self.declared[self.cur].contains_key(name);
+            let changes = self.tree.top.iter().any(|&s| {
+                let st = self.tree.stmt(s);
+                matches!(&st.kind, StmtKind::Decl { decl: DeclKind::Var { name: n, .. }, .. } if n.text == name)
+                    && self.module_of(st.span) == self.cur
+            });
+            let msg = if changes {
+                format!("a default can't read `{name}`, a `var`, which changes")
+            } else if here {
+                format!("a default can't read `{name}`, whose value isn't written out")
+            } else {
+                format!("a default can't read `{name}`, which another file makes")
+            };
+            let by = self.unwritten_let(name, 0).filter(|_| here);
+            d = Diagnostic::new(span, msg).help(match by {
+                Some(n) => format!(
+                    "`{n}` in it isn't. A default reads a `let` of this file whose value is a number, a string or a bool written out, or worked out from such `let`s: write the value here, or give it where the struct is made"
+                ),
+                None => "a default reads a `let` of this file whose value is written out, or worked out from such `let`s: write the value here, or give it where the struct is made".to_string(),
+            });
         } else if let Some(decl) = self.below_here(name, span) {
             let f = self.fns.iter().rev().find_map(|c| c.id);
             d = match f {
@@ -3317,6 +3394,9 @@ impl<'a> Checker<'a> {
                     }
                     if asset {
                         self.moves_named(sid, supers);
+                    }
+                    if self.parts[m].name == crate::framework::SENDING {
+                        self.p.sending = Some(sid);
                     }
                     self.p.types.struct_names.push(name.text.clone());
                     self.top.insert(name.text.clone(), Binding::Struct(sid));
@@ -17983,6 +18063,15 @@ impl<'a> Checker<'a> {
             }
             return self.err_expr(span);
         }
+        if self.is_sending(s) && args.is_empty() {
+            let of = hint.and_then(|h| match self.p.types.get(self.p.types.strip_optional(h)) {
+                Ty::Struct(hs, hargs) if *hs == s => Some(hargs[0]),
+                _ => None,
+            });
+            if let Some(of) = of {
+                return self.new_sending(s, of, span);
+            }
+        }
         let mut given: Vec<(String, TExprId)> = Vec::new();
         // A generic struct's types come from where it is made, or from its
         // values: `let e: Event[int] = Event()`, `Box(value: 5)`.
@@ -18079,6 +18168,21 @@ impl<'a> Checker<'a> {
                 self.expect(v, want);
             }
         }
+        // Rivet's own to fill, now that its type is known.
+        for (n, want, d) in &def.fields {
+            if let &Ty::Struct(of, _) = self.p.types.get(*want)
+                && self.is_sending(of)
+                && d.is_none()
+                && !given.iter().any(|(g, _)| g == n)
+            {
+                let known = self.p.types.subst(*want, &found);
+                let made = match self.p.types.get(known) {
+                    Ty::Struct(_, ts) if !told => self.new_sending(of, ts[0], span),
+                    _ => self.err_expr(span),
+                };
+                given.push((n.clone(), made));
+            }
+        }
         // Its own default, still being checked, makes this one.
         if !self.unmade.is_empty()
             && let Some((n, t, _)) = def.fields.iter().find(|(n, _, d)| {
@@ -18129,6 +18233,102 @@ impl<'a> Checker<'a> {
         };
         self.p.add(TExprKind::NewStruct(s, given), ty, span)
     }
+
+    /// Whether the struct is `rivet.sending`'s `Sending[T]`.
+    fn is_sending(&self, s: StructId) -> bool {
+        self.p.sending == Some(s)
+    }
+
+    /// `Sending[T]`: the functions the writer makes for the type.
+    fn new_sending(&mut self, s: StructId, of: TypeId, span: Span) -> TExprId {
+        if of == ERROR {
+            return self.err_expr(span);
+        }
+        if let Some((what, why)) = self.not_written(of, self.name_of(of), &mut Vec::new()) {
+            self.diags.push(
+                Diagnostic::new(
+                    span,
+                    format!("`{}` can't be sent: {what} {why}", self.name_of(of)),
+                )
+                .help("send what it holds, or leave the field out with `@sent(never)`"),
+            );
+            return self.err_expr(span);
+        }
+        let known = self.p.sendings.iter().position(|&t| t == of);
+        let i = known.unwrap_or_else(|| {
+            self.p.sendings.push(of);
+            self.p.sendings.len() - 1
+        });
+        let i = self.p.add(TExprKind::Number((i + 1) as f64), INT, span);
+        let ty = self.p.types.add(Ty::Struct(s, vec![of]));
+        self.p
+            .add(TExprKind::Static("rivet_sends".into(), vec![i]), ty, span)
+    }
+
+    /// What in a type a `Sending` can't write into a buffer, and why.
+    fn not_written(
+        &mut self,
+        ty: TypeId,
+        what: String,
+        seen: &mut Vec<TypeId>,
+    ) -> Option<(String, String)> {
+        let no = |why: &str| Some((what.clone(), why.to_string()));
+        match self.p.types.get(self.p.types.base(ty)).clone() {
+            Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Rich | Ty::Bool | Ty::Error => {
+                None
+            }
+            Ty::Data(d, _) => match api().datatypes[d as usize].name.as_str() {
+                "Vector3" | "Vector2" | "Color3" | "CFrame" => None,
+                name => no(&format!("is a `{name}`, which goes in no buffer")),
+            },
+            Ty::Class(_) | Ty::Tag(_) => no("is an Instance, which goes in no buffer"),
+            Ty::Param(_) => no("is known only where this is used"),
+            Ty::Optional(t) | Ty::List(t) => self.not_written(t, what, seen),
+            Ty::Map(k, v) => {
+                let key = self.not_written(k, what.clone(), seen);
+                key.or_else(|| self.not_written(v, what, seen))
+            }
+            Ty::Struct(..) | Ty::OwnEnum(..) if self.p.holds_itself(ty, seen) => no("holds itself"),
+            Ty::Struct(s, _) => {
+                let def = &self.p.structs[s as usize];
+                if def.saved || def.per_player || def.children.is_some() || def.tag.is_some() {
+                    return no("is no plain struct");
+                }
+                let name = def.name.clone();
+                let fields: Vec<String> = def.fields.iter().map(|f| f.0.clone()).collect();
+                let left: Vec<bool> = fields.iter().map(|f| def.unsent(f)).collect();
+                seen.push(ty);
+                let held = self.p.held(ty);
+                let mut found = None;
+                for ((f, left), t) in fields.iter().zip(left).zip(held) {
+                    if !left && found.is_none() {
+                        found = self.not_written(t, format!("`{name}.{f}`"), seen);
+                    }
+                }
+                seen.pop();
+                found
+            }
+            Ty::OwnEnum(e, _) => {
+                let def = &self.p.enums[e as usize];
+                let cases = def.cases.iter();
+                let names: Vec<String> = cases
+                    .flat_map(|c| {
+                        c.fields
+                            .iter()
+                            .map(|_| format!("`{}.{}`", def.name, c.name))
+                    })
+                    .collect();
+                seen.push(ty);
+                let held = self.p.held(ty);
+                let mut each = names.into_iter().zip(held);
+                let found = each.find_map(|(name, t)| self.not_written(t, name, seen));
+                seen.pop();
+                found
+            }
+            _ => no("goes in no buffer"),
+        }
+    }
+
     // ---- Lists ----
 
     /// `[a, b, c]`, or `[]` where the place says the list's type.
@@ -19859,6 +20059,7 @@ impl<'a> Checker<'a> {
                     .contains_key(g.split('.').next().unwrap())
                     || g.starts_with("math.pi")
                     || g.starts_with("math.huge")
+                    || g == "rivet_sends"
             }
             TExprKind::Field(o, _) => matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Data(..)),
             _ => false,

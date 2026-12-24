@@ -1,8 +1,7 @@
 use field.{Field, LONG, WIDE}
-use numbers.{METRE}
-use soldier.{Near}
+use numbers.{METRE, numbers}
+use rivet.walk.{Walker, climb_from}
 use valley.{Place, field}
-use walk.{climb_from}
 
 -- Where somebody can stand and walk: spots five metres apart in the places and twenty in the country between, joined
 -- where a man can walk straight from one to the other, and which of them have something to hide behind.
@@ -364,7 +363,7 @@ fn add_covers(ways: Ways) {
             for i in 1..count {
                 let off = along * (long * ((i - 0.5) / count - 0.5)) + side * (math.abs(side.Dot(half)) + 0.42 * METRE)
                 let at = box.at + box.outward(off)
-                ways.add(Vector3(at.X, box.bottom(), at.Z), box.outward(-side), 1.2, place)
+                ways.add(Vector3(at.X, box.bottom, at.Z), box.outward(-side), 1.2, place)
             }
         }
     }
@@ -442,12 +441,12 @@ pub fn ways_of(field: Field) -> Ways {
     -- Over walls and through windows, from one side's cover to the other's.
     for (i, a) in spots.enumerate() {
         let cover = a.cover ?? continue
-        let (_, to) = climb_from(field, Near(at: a.at, yaw: math.atan2(-cover.X, -cover.Z))) ?? continue
+        let climb = climb_from(Walker(at: a.at, yaw: math.atan2(-cover.X, -cover.Z)), field, numbers.man.walking) ?? continue
 
-        for j in ways.near(to, 1) {
+        for j in ways.near(climb.to, 1) {
             let b = spots[j]
 
-            if j != i and (b.at - to).Magnitude < 0.6 * METRE and (b.cover ?? Vector3.zero).Dot(cover) < -0.9 {
+            if j != i and (b.at - climb.to).Magnitude < 0.6 * METRE and (b.cover ?? Vector3.zero).Dot(cover) < -0.9 {
                 a.next.push(Way(to: j, far: 9 * METRE, climb: true))
             }
         }
@@ -488,6 +487,11 @@ test("every place can be walked to from the camp, and every spot in it") {
     let camp = Place.Camp.at()
 
     for (i, spot) in ways.spots.enumerate() {
+        -- Hundreds of long walks: Roblox stops a script that goes on for so long without a pause.
+        if i % 900 == 0 {
+            await task.wait()
+        }
+
         if i % 45 == 0 and ways.walk(camp, spot.at).len() == 0 {
             lost += 1
             print("cut off: {spot.at / METRE}")

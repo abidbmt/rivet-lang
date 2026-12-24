@@ -89,7 +89,7 @@ A car is a thing whose `near` is a `CarMotion` and whose hands are `Pedals`. Its
 
 ```rivet
 -- cars.rivet
-use rivet.act.{Nothing, Packet, Rules, Step, Thing, host, screen_of}
+use rivet.act.{Nothing, Rules, Step, Thing, host, screen_of}
 use rivet.car.{CarMotion, Land, Pedals, drive, seen_as}
 use field.{Ground, METRE}
 use jeep.{JEEP}
@@ -114,21 +114,11 @@ fn rules(land: Land) -> Rules[CarMotion, Nothing, Nothing, Pedals, Nothing] {
         step: |car, at| step(car, at, land),
         place: |car| car.near.at,
         kind: |_| .Vehicle,
-        close: |mine, told| mine.close(told),
     )
 }
 
 client let seen = Land.of([])
 pub client let screen = screen_of(rules(seen), Players.LocalPlayer!, |_| {})
-
-client remote fn show(packet: Packet[CarMotion, Nothing, Nothing]) {
-    screen.hear(packet)
-}
-
-@latest
-client remote fn show_newest(packet: Packet[CarMotion, Nothing, Nothing]) {
-    screen.hear_newest(packet)
-}
 
 client {
     on Ground.added |folder| {
@@ -142,11 +132,7 @@ on Ground.added |folder| {
     ground.add(folder)
 }
 
-pub let cars = host(
-    rules(ground),
-    |player, packet| show(player, packet),
-    |player, packet| show_newest(player, packet),
-)
+pub let cars = host(rules(ground))
 
 cars.run()
 Players.CharacterAutoLoads = false

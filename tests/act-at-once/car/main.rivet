@@ -19,14 +19,14 @@ fn trial(player: Player, ping: number, loss: number, sections: [int]) -> Meter {
     let meter = Meter()
     let drawn = Drawn()
     let wire = Wire(ping: ping, jitter: 0.02, loss: loss)
-    let server = host(rules(ray_on(road)), |_, _| {}, |_, _| {})
+    let server = host(rules(ray_on(road)))
     var off = 0.0
     let theirs = rules(ray_on(road, off: 0.002))
-    let close = theirs.close!
+    let agrees = theirs.near_sends.agrees
 
-    theirs.close = |mine, told| {
+    theirs.near_sends.agrees = |mine, told| {
         off = if mine.section == told.section { (mine.car.at.Position - told.car.at.Position).Magnitude } else { 0 }
-        close(mine, told)
+        agrees(mine, told)
     }
 
     let screen = screen_of(theirs, player, |_| {})

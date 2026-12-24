@@ -12,6 +12,7 @@ Each guide takes one job a Roblox game does, and shows the Rivet for it, start t
 | [What others move, on your screen](others-move.md) | people, cars and who sits in them, drawn evenly on every screen, however late the messages | interpolation buffers and network ownership, by hand for each kind of thing |
 | [A car on a hilly field](cars.md) | springs, tyres, gears and tracks, over parts, meshes and terrain: at once for its driver, and the server decides | springs, hinges and a VehicleSeat tuned by hand, and the car given to the player's machine |
 | [A soldier with a rifle](soldier.md) | they walk, climb, lean, aim, fire and fall, at once for their player, and the server decides who was hit | a controller, a gun framework and a lag compensator, made to fit |
+| [A sword fight](swords.md) | moves that link, a shield that parries in time on its bearer's screen, stones that fly, and raiders who take turns | a hitbox module, a combat framework and a boss script, each with its own idea of when a blow lands |
 | [Bad connections](bad-connections.md) | what breaks for a player far from the server, seen in a test, and what to write instead | playing with a friend abroad, `WaitForChild`, `pcall` around `InvokeServer` |
 | [Screens](screens.md) | a screen that shows the game's state and keeps up with it | `Instance.new` chains, React or Fusion |
 | [Text for players](text.md) | names, prices, counts and places, in rich text that can't break | `gsub` of `<` and `&`, `addCommas`, `if n == 1 then` for plurals |
@@ -22,6 +23,7 @@ Each guide takes one job a Roblox game does, and shows the Rivet for it, start t
 | [Areas and hits](areas.md) | lava, a hill to hold, a ray or a swing that hits a player | `Touched` and `GetPlayerFromCharacter`, ZonePlus, `RaycastParams` by hand |
 | [A hammer hits a stone](hits.md) | what a hit looks, sounds and feels like, said once and shown in one frame | `ParticleEmitter`, `PointLight`, `Sound` and a camera shake, each started and cleaned up by hand |
 | [Lifetimes and cleanup](lifetimes.md) | handlers, timers and parts that end with a round | Maid, Janitor, Trove |
+| [A number with several causes](causes.md) | harm, speed or health made of things worn, wounds and mud: the fight, the tooltip and the reason somebody fell from one place | `WalkSpeed *= 1.1` and later `/= 1.1`, and a tooltip with a sum of its own |
 | [Many things at once](entities.md) | thousands of bullets, motes or enemies | one table per field by hand, pools |
 | [A crowd that finds its way](crowds.md) | a hundred enemies who come through two doors, round walls, and don't stand in each other | a `Path` of PathfindingService for each enemy, computed again as players move, and bodies that jam |
 | [What a hill hides](seeing.md) | each player told only of what they can see, over a large ground | a ray for each pair of players, or every position sent to everyone |

@@ -926,6 +926,14 @@ impl Built {
                 "return function(rivet_s) local rivet_loops = rivet_s.rivet_loops ",
                 1,
             );
+            let text = told(
+                text,
+                &[(
+                    "local function rivet_mine(",
+                    "local mine = { record = fresh() }",
+                    "rivet_s.mine(name, mine)",
+                )],
+            )?;
             write("client.luau", &ticking(&text))?;
         }
         let head = "local rivet_random = require(\"./random\")(rivet_s, {...}, function(name) return require(name) end) \
@@ -1078,7 +1086,36 @@ fn playing(task: &str) -> Result<String, String> {
         }
         out = out.replacen(from, to, 1);
     }
-    Ok(out)
+    told(
+        out,
+        &[
+            (
+                "local function rivet_dirty(",
+                "local function rivet_dirty(saved: any, record: any?)",
+                "if saved.remote ~= nil then rivet_s.mirrored(saved) end",
+            ),
+            (
+                "local function rivet_sync(",
+                "local s = { get = get, all = all, sent = rivet_sync_copy(get()) }",
+                "rivet_s.synced(s)",
+            ),
+        ],
+    )
+}
+
+/// What each side knows, told to `random.luau` where it is made: when the text
+/// has the first of each three, the third goes after the second, in its line.
+fn told(mut text: String, places: &[(&str, &str, &str)]) -> Result<String, String> {
+    for (has, after, call) in places {
+        if !text.contains(has) {
+            continue;
+        }
+        if !text.contains(after) {
+            return Err(format!("random play no longer fits the runtime: {after:?}"));
+        }
+        text = text.replacen(after, &format!("{after} {call}"), 1);
+    }
+    Ok(text)
 }
 
 /// A list of things done, as `random.luau` reads it.
@@ -1297,7 +1334,7 @@ pub fn run(
         plan.keep(dir)?;
     }
     let (module, _) = plan.roblox.as_ref().ok_or("the game has nothing to play")?;
-    let client = crate::compile_sides(&played_file, level)
+    let client = crate::compile_test_sides(&played_file, level)
         .map_err(|d| crate::diag::render_all(&d, &played_file))?
         .client;
     let built = Built::new(module, client.as_ref(), luau, "")?;
@@ -1409,6 +1446,7 @@ pub fn run(
                 "step" => "steps that take too long",
                 "grows" => "something grows without end",
                 "save" => "a save goes wrong",
+                "differs" => "a player's side differs from the server",
                 k => k,
             }
         ));
@@ -2076,7 +2114,7 @@ fn fails_too(
     let Some(i) = names.iter().position(|n| n.starts_with("random play ")) else {
         return false;
     };
-    let Ok(sides) = crate::compile_sides(&new, level) else {
+    let Ok(sides) = crate::compile_test_sides(&new, level) else {
         return false;
     };
     let sides = crate::standin::Sides {

@@ -5,6 +5,45 @@ Every change to how Rivet code looks, newest first: what was written before, wha
 
 ## 24 December 2026
 
+### Who takes a new case without a word
+
+Two helpers added a case to a game's enum, and code that asked for one case took the new one as "the other". No form changes. `rivet uses Verb` now lists each such place, the editor shows them on a case, and `rivet check` says how many there are when a new case breaks a `match`. In a `match` on an enum, name the cases and leave `_` out. [Writing Rivet well](style.md#choices)
+
+```rivet,before
+enum Verb {
+    Go
+    Hold
+}
+
+fn color_of(verb: Verb) -> Color3 {
+    if verb == .Go {
+        Color3.fromRGB(80, 140, 255)
+    } else {
+        Color3.fromRGB(230, 80, 80)
+    }
+}
+
+print(color_of(.Hold))
+```
+
+```rivet
+enum Verb {
+    Go
+    Hold
+}
+
+fn color_of(verb: Verb) -> Color3 {
+    match verb {
+        Go => Color3.fromRGB(80, 140, 255)
+        Hold => Color3.fromRGB(230, 80, 80)
+    }
+}
+
+print(color_of(.Hold))
+```
+
+Two actions of one `input struct` with the same key or button warn too, since one press does both. Two that are never wanted at once, a driver's and a gunner's, each go in an `input struct` of their own.
+
 ### A pair as a map's key warns
 
 A tuple is a new one each time it is made, so a map never found one again: this counted 1 twice, in two entries, and said nothing. A `value struct` is found by its values. The warning names it, for a set's values and for a Vector2, a Color3 and a CFrame too. [Maps](tour/08-collections.md#maps)
@@ -267,6 +306,49 @@ fn ends(car: Part) -> number {
     let (front, back) = car.CFrame.PointToWorldSpace(Vector3(0, 0, -6), Vector3(0, 0, 6))
     front.Y - back.Y
 }
+```
+
+### `rivet.act` sends by itself
+
+Each game wrote the remotes between its `host` and its `screen`, and most of them packed what went through. Now `host(rules)` is all: each player is told only what changed since what their machine holds, as fine as `@sent` says at the field. The farm's players get 7.3 KB a second instead of 26.4. `close` and `close_own` go too: a guess was near enough within four steps of `nearest`. And one `rules` serves both sides. [What is sent](../framework/act.md#what-is-sent)
+
+```rivet,before
+client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
+
+client remote fn show(packet: Packet[NearSent, Nothing, Nothing]) {
+    screen.hear(repacked(packet, near_heard, |own| own))
+}
+
+@latest
+client remote fn show_newest(packet: Packet[NearSent, Nothing, Nothing]) {
+    screen.hear_newest(repacked(packet, near_heard, |own| own))
+}
+
+let sleds = host(
+    rules,
+    |player, packet| show(player, repacked(packet, near_sent, |own| own)),
+    |player, packet| show_newest(player, repacked(packet, near_sent, |own| own)),
+)
+```
+
+```rivet,new
+use rivet.act.{host, screen_of, Nothing, Rules, Step, Thing}
+
+struct Near {
+    @sent(nearest: 1 / 256)
+    at: Vector3 = Vector3(0, 0, 0)
+}
+
+type Sled = Thing[Near, Nothing, Nothing, Nothing]
+
+fn step(sled: Sled, _: Step[Near, Nothing, Nothing, Nothing, Nothing]) {
+    sled.near.at += Vector3(0, 0, -1)
+}
+
+let rules = Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Nothing(), step: step)
+
+client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
+let sleds = host(rules)
 ```
 
 ### A field says how fine it is sent
@@ -639,65 +721,6 @@ client {
     let (point, on_screen) = camera.WorldToViewportPoint(Vector3(0, 5, 0))
     print("{point.X} {on_screen}")
 }
-```
-
-### `rivet.act` sends one packet
-
-One `rules` serves both sides, and the server sends one `Packet`, which holds all it says. A game took a message apart into four values, passed each through its remote by hand, and named the types of its rules a second time. The setup below was 12 lines and is 10. [Acting at once](guides/at-once.md#the-two-sides)
-
-```rivet,before
-fn rules() -> Rules[Near, Nothing, Nothing, Hands, Sound] {
-    Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
-}
-
-client let screen = screen_of(rules(), Players.LocalPlayer!, |sound| {
-    match sound {
-        Swish(runner) => print("swish {runner}")
-    }
-})
-
-client remote fn show(packet: Packet, near: [Near], own: [Nothing], heard: [Sound]) {
-    screen.hear(packet, near, own, heard)
-}
-
-let runners = host(rules(), |player, packet, near, own, heard| show(player, packet, near, own, heard))
-```
-
-```rivet,new
-use rivet.act.{host, screen_of, Nothing, Packet, Press, Rules, Step, Thing}
-
-struct Near {
-    dashes: int = 0
-}
-
-struct Hands {
-    dash: Press = Press()
-}
-
-enum Sound {
-    Swish(runner: int)
-}
-
-fn step(runner: Thing[Near, Nothing, Nothing, Hands], at: Step[Near, Nothing, Nothing, Hands, Sound]) {
-    if runner.hands.dash.take() {
-        runner.near.dashes += 1
-        at.tell(.Swish(runner.id))
-    }
-}
-
-let rules = Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
-
-client let screen = screen_of(rules, Players.LocalPlayer!, |sound| {
-    match sound {
-        Swish(runner) => print("swish {runner}")
-    }
-})
-
-client remote fn show(packet: Packet[Near, Nothing, Sound]) {
-    screen.hear(packet)
-}
-
-let runners = host(rules, |player, packet| show(player, packet))
 ```
 
 ### Save at once, and know it worked

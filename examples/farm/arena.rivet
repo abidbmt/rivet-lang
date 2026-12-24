@@ -1,10 +1,11 @@
-use rivet.act.{host, repacked, screen_of, Packet, Rules}
 use field.{Field, field, my_field}
-use gun.{Launch, gun}
 use harm.{fly_on, launch}
-use soldier.{Doing, Near, Own, Kept, Hands, Noise, Soldier, Now, fallen, start}
-use walk.{walk}
-use wire.{NearSent, OwnSent, near_heard, near_sent, own_heard, own_sent, surprised}
+use numbers.{numbers}
+use rivet.act.{Rules, host, screen_of}
+use rivet.bullet.{Flight, shot}
+use rivet.rifle.{handle}
+use rivet.walk.{lie, walk}
+use soldier.{Near, Own, Kept, Hands, Noise, Soldier, Now, limits, fallen, start}
 
 -- The soldiers: one step for each, 60 times a second, on the server and on their own player's machine.
 
@@ -14,7 +15,7 @@ pub let NEARER = 6
 
 -- What only the server does in a step: a bullet that leaves a gun, and those in the air.
 pub struct Work {
-    launch: Launch = |_, _| {}
+    launch: fn(Soldier, Flight) = |_, _| {}
     fly: fn(Soldier, Now) = |_, _| {}
 }
 
@@ -26,35 +27,45 @@ fn step(field: Field, man: Soldier, at: Now, work: Work) {
         return
     }
 
-    if walk(field, man) {
+    if legs(field, man) {
+        man.near.arms.go(.Raising)
         at.tell(.Climb(man.id))
     }
 
-    gun(field, man, at, work.launch)
-}
+    let near = man.near
+    let hands = man.hands
+    let rifle = man.own().rifle
 
-fn same(mine: Doing, told: Doing) -> bool {
-    match mine {
-        Walking => told == .Walking
-        Climbing(_, _, to) => match told {
-            Climbing(_, _, there) => (to - there).Magnitude < 0.03
-            _ => false
+    match handle(rifle, field, near.body, near.arms, hands.legs, hands.gun, numbers.man, limits(near, man.own().tired), man.id, at.tick) {
+        Fired(from, way) => {
+            at.tell(.Shot(man.id, rifle.shots, from, way))
+            work.launch(man, shot(from, way, numbers.man.shooting.cartridge))
         }
-        Fallen(_) => match told {
-            Fallen(_) => true
-            _ => false
-        }
+        Dry => at.tell(.Dry(man.id))
+        Switched => at.tell(.Switch(man.id))
+        Nothing => {}
     }
 }
 
--- Whether what a player's machine worked out is near enough to what the server did.
-fn close(mine: Near, told: Near) -> bool {
-    (mine.at - told.at).Magnitude < 0.03
-        and (mine.velocity - told.velocity).Magnitude < 0.3
-        and math.abs(mine.crouch - told.crouch) < 0.02
-        and math.abs(mine.lean - told.lean) < 0.02
-        and math.abs(mine.shaken - told.shaken) < 0.03
-        and same(mine.doing, told.doing)
+-- One step of the legs. Whether a climb began.
+fn legs(field: Field, man: Soldier) -> bool {
+    let near = man.near
+    let own = man.own()
+    let body = near.body
+    let hands = man.hands.legs
+    let can = limits(near, own.tired)
+
+    if near.doing == .Up {
+        if walk(body, field, hands, numbers.man.walking, can) {
+            return true
+        }
+    } else {
+        body.look(hands)
+        lie(body, field)
+    }
+
+    own.tired = numbers.man.walking.tired(own.tired, near.doing != .Up or body.climb != nil or body.runs(hands, can))
+    false
 }
 
 pub fn rules(field: Field, work: Work = Work()) -> Rules[Near, Own, Kept, Hands, Noise] {
@@ -64,7 +75,6 @@ pub fn rules(field: Field, work: Work = Work()) -> Rules[Near, Own, Kept, Hands,
         kept: Kept(),
         hands: Hands(),
         step: |man, at| step(field, man, at, work),
-        close: close,
         nearer: NEARER,
     )
 }
@@ -78,22 +88,4 @@ pub client let screen = screen_of(rules(my_field), Players.LocalPlayer!, |sound|
     }
 })
 
--- What this machine worked out for its own soldier in a step.
-client fn mine(tick: int) -> Own? {
-    screen.own()?.track.memories[tick]?.own
-}
-
-client remote fn show(packet: Packet[NearSent, OwnSent, Noise]) {
-    screen.hear(repacked(packet, near_heard, |own| own_heard(own, mine(packet.tick))))
-}
-
-@latest
-client remote fn show_newest(packet: Packet[NearSent, OwnSent, Noise]) {
-    screen.hear_newest(repacked(packet, near_heard, |own| own_heard(own, mine(packet.tick))))
-}
-
-pub let arena = host(
-    rules(field, Work(launch: launch, fly: fly_on)),
-    |player, packet| show(player, repacked(packet, near_sent, |own| own_sent(own, true))),
-    |player, packet| show_newest(player, repacked(packet, near_sent, |own| own_sent(own, surprised(packet)))),
-)
+pub let arena = host(rules(field, Work(launch: launch, fly: fly_on)))

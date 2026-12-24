@@ -1,4 +1,4 @@
-use rivet.act.{Host, Nothing, Packet, Screen, host, repacked, screen_of}
+use rivet.act.{Host, Nothing, Screen, host, screen_of}
 use arena.{rules}
 use drive.{placed}
 use ground.{Valley, ground}
@@ -6,8 +6,8 @@ use heron.{HERON}
 use measure.{Shakes}
 use numbers.{METRE}
 use pilot.{pilot}
+use rivet.walk.{Walker}
 use things.{Hands, Kept, Man, Near, Seat, Sight, car_of, man_of}
-use wire.{near_heard, near_sent}
 
 -- One server and the screens of some players inside a program, with a network between them, at any number of frames a second.
 
@@ -59,23 +59,6 @@ pub struct Wire {
     }
 }
 
--- What the other side gets is a copy.
-fn apart(value: any) -> any {
-    let from = value as? [string: any] ?? return value
-
-    if table.isfrozen(from) or value is CFrame or from["UserId"] != nil {
-        return value
-    }
-
-    let to: [string: any] = [:]
-
-    for (key, item) in from {
-        to[key] = apart(item)
-    }
-
-    to
-}
-
 pub struct Rig {
     wire: Wire
     server: Place
@@ -104,10 +87,8 @@ pub struct Rig {
 }
 
 pub fn rig(players: [Player], land: Valley, fps: number, wire: Wire = Wire()) -> Rig {
-    let server = host(rules(land), |_, _| {}, |_, _| {})
+    let server = host(rules(land))
     let screens: [string: Window] = [:]
-    let newest: [string: int] = [:]
-    let beats: [string: int] = [:]
 
     for player in players {
         let screen = screen_of(rules(land, me: player), player, |_| {})
@@ -117,31 +98,8 @@ pub fn rig(players: [Player], land: Valley, fps: number, wire: Wire = Wire()) ->
         screen.send = |text| wire.send(false, || server.hear(player, text))
     }
 
-    server.show = |player, packet| {
-        let its: Packet[Near, Nothing, Sight] = apart(repacked(repacked(packet, near_sent, |own| own), near_heard, |own| own))
-        wire.send(true, || screens[player.Name]!.hear(its))
-    }
-
-    server.newest = |player, packet| {
-        let its: Packet[Near, Nothing, Sight] = apart(repacked(repacked(packet, near_sent, |own| own), near_heard, |own| own))
-
-        wire.send(false, || {
-            if its.tick > (newest[player.Name] ?? 0) {
-                newest[player.Name] = its.tick
-                screens[player.Name]!.hear_newest(its)
-            }
-        })
-    }
-
-    server.beat = |player, _, tick, count, margin| {
-        wire.send(false, || {
-            if tick > (beats[player.Name] ?? 0) {
-                beats[player.Name] = tick
-                screens[player.Name]!.beat(tick, count, margin)
-            }
-        })
-    }
-
+    server.show = |player, data| wire.send(true, || screens[player.Name]!.hear(data))
+    server.newest = |player, data| wire.send(false, || screens[player.Name]!.hear_newest(data))
     Rig(wire: wire, server: server, screens: players.map(|player| screens[player.Name]!), fps: fps)
 }
 
@@ -160,7 +118,7 @@ fn driven(ana: Player, ben: Player, fps: number, way: number, seconds: number, f
     let mover = r.server.add(ana)
     mover.near.what = .Car(placed(ground, HERON, from, ground.on_road(from).Z, ground.heading(from)))
     let gunner = r.server.add(ben)
-    gunner.near.what = .Man(Man(at: HERON.places[2].at - HERON.chassis.middle, seat: Seat(car: mover.id, place: 2)))
+    gunner.near.what = .Man(Man(body: Walker(at: HERON.places[2].at - HERON.chassis.middle), seat: Seat(car: mover.id, place: 2)))
     let path: [Vector3] = []
     let drives = Shakes()
     let rides = Shakes()
@@ -212,7 +170,7 @@ fn driven(ana: Player, ben: Player, fps: number, way: number, seconds: number, f
         }
 
         -- His turret on his own screen: a crank's pace and no faster.
-        let turn = man_of(his.near(his.at.thing(gunner.id) ?? continue))!.turn
+        let turn = man_of(his.near(his.at.thing(gunner.id) ?? continue))!.body.yaw
 
         if r.frames > fps * 2 {
             turret = math.max(turret, math.abs(math.deg(turn - points)) * fps)

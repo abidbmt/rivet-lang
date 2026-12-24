@@ -8,7 +8,7 @@
 use rivet.act.{Later, Press, RATE, Since}
 use rivet.bullet.{Cartridge, reach}
 use rivet.spring.{Spring, settled}
-use rivet.walk.{Cover, Limits, Walker, WalkHands, Walking, ahead_of, right_of}
+use rivet.walk.{Limits, WalkHands, Walker, Walking, Walls, ahead_of, right_of}
 
 let METRE = 1 / 0.28        -- studs
 let DT = 1 / RATE
@@ -159,31 +159,55 @@ pub struct Arms {
     }
 }
 
--- How the gun lies in the hands. A turn is (up, left, roll left) in degrees.
+-- How the gun lies in the hands. A turn is (up, left, roll left) in degrees. Both sides work the springs out,
+-- and what was apart comes together by itself, so nobody is told of them.
 pub struct Hold {
     -- X on the sight, Y lowered to run or climb, each 0 to 1; Z the degrees a wall ahead pushes it down.
     -- It follows `raise`, so that the arms never start all at once.
+    @sent(never)
     carry: Spring = Spring()
+
+    @sent(never)
     raise: Spring = Spring()
+
+    @sent(never)
     lag: Spring = Spring()
+
+    @sent(never)
     lean: Spring = Spring()
+
+    @sent(never)
     jar: Spring = Spring()
+
+    @sent(never)
     kick: Spring = Spring()
 
     -- What the shots did to the view: what comes back, and what stays, as (left, up).
+    @sent(never)
     climb: Spring = Spring()
+
+    @sent(nearest: 0.005)
     rest: Vector3 = Vector3.zero
 
     -- Where the hands looked in the last step, (yaw, pitch) in degrees, and how fast they turned.
+    @sent(never)
     looked: Vector3? = nil
+
+    @sent(never)
     turning: Vector3 = Vector3.zero
 
     -- How far on the breath and the arms are in their slow waves.
+    @sent(nearest: 0.002)
     breath: number = 0
+
+    @sent(nearest: 0.002)
     drift: number = 0
 
     -- Each from 0 to 1: how still the held breath made it, and the air left.
+    @sent(never)
     still: number = 0
+
+    @sent(nearest: 0.01)
     air: number = 1
 }
 
@@ -290,7 +314,7 @@ pub struct Rifle {
 }
 
 -- One step, after the body's own. `seed` is the thing's id, and `tick` the step's.
-pub fn handle[G: Cover](
+pub fn handle[G: Walls](
     rifle: Rifle,
     ground: G,
     body: Walker,
@@ -383,7 +407,7 @@ let CALMS = 20
 
 -- The same for somebody no player looks through: the trigger, the rounds and the time are a player's, and the springs
 -- that only a player's own screen shows are left out. Two hundred of them fit in a step.
-pub fn handle_plainly[G: Cover](
+pub fn handle_plainly[G: Walls](
     rifle: Rifle,
     ground: G,
     body: Walker,
@@ -449,7 +473,7 @@ pub fn handle_plainly[G: Cover](
     Did.Nothing
 }
 
-fn fire_plainly[G: Cover](rifle: Rifle, ground: G, body: Walker, arms: Arms, how: Handling, seed: int, tick: int) -> (Vector3, Vector3) {
+fn fire_plainly[G: Walls](rifle: Rifle, ground: G, body: Walker, arms: Arms, how: Handling, seed: int, tick: int) -> (Vector3, Vector3) {
     rifle.next = 60 / how.shooting.per_minute
     rifle.rounds -= 1
     rifle.chambered = rifle.rounds > 0
@@ -470,7 +494,7 @@ fn fire_plainly[G: Cover](rifle: Rifle, ground: G, body: Walker, arms: Arms, how
 }
 
 -- Where a round leaves the gun, and which way.
-fn fire[G: Cover](rifle: Rifle, ground: G, body: Walker, arms: Arms, how: Handling, tired: number, seed: int) -> (Vector3, Vector3) {
+fn fire[G: Walls](rifle: Rifle, ground: G, body: Walker, arms: Arms, how: Handling, tired: number, seed: int) -> (Vector3, Vector3) {
     rifle.rounds -= 1
     rifle.chambered = rifle.rounds > 0
     rifle.shots += 1
@@ -509,7 +533,7 @@ fn wander(body: Walker, arms: Arms, hold: Hold, tired: number, aiming: Aiming) -
 }
 
 -- How far a wall ahead pushes the muzzle up, in degrees: until the gun fits in front of the shoulder.
-pub fn pushed_up[G: Cover](ground: G, body: Walker, how: Handling) -> number {
+pub fn pushed_up[G: Walls](ground: G, body: Walker, how: Handling) -> number {
     let gun = how.gun
     let eye = body.eye(body.feet(how.walking), body.lean, how.walking)
     let look = ahead_of(body.yaw) * math.cos(body.pitch) + Vector3(0, math.sin(body.pitch), 0)
@@ -518,7 +542,7 @@ pub fn pushed_up[G: Cover](ground: G, body: Walker, how: Handling) -> number {
 }
 
 -- One step of the hands, or the part of one until this frame. Between steps the hands still turn as they did.
-pub fn carried[G: Cover](
+pub fn carried[G: Walls](
     ground: G,
     body: Walker,
     arms: Arms,

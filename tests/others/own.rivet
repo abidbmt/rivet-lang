@@ -1,4 +1,4 @@
-use rivet.act.{host, screen_of, Packet, Press, Rules, Step, Thing}
+use rivet.act.{host, screen_of, Press, Rules, Step, Thing}
 use wire.{Wire, connect}
 
 -- The player's own side: their thing at the very moment of a frame, and their keys.
@@ -65,7 +65,7 @@ test("your own thing at the moment of a frame: even at any frame rate, and a pre
         shoves = shoved
 
         for fps in [30, 60, 164] {
-            let server = host(body_rules(), |_: Player, _: Packet[Body, Lungs, string]| {}, |_, _| {})
+            let server = host(body_rules())
             let screen = screen_of(body_rules(), ana, |_| {})
             let wire = Wire(random: Random.new(fps))
             connect(wire, server, screen)

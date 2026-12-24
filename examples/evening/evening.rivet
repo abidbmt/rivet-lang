@@ -7,9 +7,8 @@ use carers.{carers_think, truck_thinks}
 use eyes.{eyes_look}
 use evening_clock.{HOME, drives, seconds, truck_run}
 use harm.{strikes}
-use keeper.{News}
-use kept.{keeper, kept_deed, kept_passes, told}
-use life.{Life}
+use kept.{News, enlist, kept_deed, kept_passes, rescue, told}
+use life.{Life, Person}
 use north.{Plan, deploy, north_thinks}
 use numbers.{METRE, numbers}
 use officer.{officer_thinks}
@@ -32,6 +31,9 @@ pub player struct Mine {
     -- How they are, and the seconds left to them if nobody comes.
     word: string = "fit"
     left: int = 0
+
+    -- Whether somebody comes to help them.
+    helped: bool = false
 
     -- Whether they are helping somebody, or carry one.
     helps: bool = false
@@ -175,12 +177,19 @@ pub fn who_is(player: Player) -> Trooper? {
 ------------------------------------------------------------------------
 
 -- What the player's screen does with these, set by the files that draw it.
-pub client var begin_as: fn(string, string, string) = |_, _, _| {}
+pub client var begin_as: fn(string, string, Role, string, bool) = |_, _, _, _, _| {}
 pub client var end_as: fn(string, string, int, string, string) = |_, _, _, _, _| {}
 pub client var tell_why: fn(string) = |_| {}
 
-client remote fn you_are(name: string, squad: string, role: string) {
-    begin_as(name, squad, role)
+-- `leader` leads their squad, and `far` is whether it has gone without them.
+client remote fn you_are(name: string, squad: string, role: Role, leader: string, far: bool) {
+    begin_as(name, squad, role, leader, far)
+}
+
+fn say_who(player: Player, man: Trooper) {
+    let leader = evening.leader(man.squad)
+    let far = leader != nil and (leader!.at - man.at).Magnitude > 100 * METRE
+    you_are(player, man.name, squad_name(man.squad), man.role, leader?.name ?? "", far)
 }
 
 client remote fn you_died(name: string, squad: string, minute: int, at: Vector3, of: string) {
@@ -253,6 +262,7 @@ fn tell_bodies() {
         mine.word = man.word
         mine.helps = man.helps != 0
         mine.carries = man.carries != 0
+        mine.helped = not man.fit() and (man.carried_by != 0 or evening.men.find(|other| other.goes_to == man.id or other.helps == man.id) != nil)
 
         mine.left = match man.life.hold {
             Wounded(left) => math.ceil(left / 5) * 5
@@ -262,62 +272,55 @@ fn tell_bodies() {
     }
 }
 
-fn comes(user: int, life: Life) {
-    let player = player_of(user) ?? return
+fn comes(player: Player, life: Life) {
     let (role, squad) = seat_for()
     let man = add(role, squad, player, life)
 
     -- Taken by the enemy while they were away, they are back, and hurt.
     if man.word == "captured" {
-        keeper.rescue(user)
+        rescue(player.UserId)
     }
 
     tell_bodies()
-    you_are(player, man.name, squad_name(man.squad), man.role.word())
+    say_who(player, man)
+}
+
+-- Back before their body was gone: it is theirs again.
+fn wakes(player: Player, man: Trooper) {
+    man.player = player
+
+    if let body = arena.at.thing(man.id) {
+        arena.lead(body, player)
+    }
+
+    hand_over(man)
+    tell_bodies()
+    say_who(player, man)
 }
 
 fn enlists(player: Player) {
-    spawn {
-        await keeper.enlist(player.UserId, evening.new_name(), "")
+    if let life = enlist(player.UserId, evening.new_name()) {
+        comes(player, life)
     }
+}
+
+fn man_of(user: int) -> Trooper? {
+    evening.men.find(|man| man.player?.UserId == user)
 }
 
 fn hear(news: News) {
     match news {
-        Arrived(user, life) => {
-            if let life = life {
-                if life.open() {
-                    -- Back before the body was gone.
-                    if evening.men.find(|man| man.player?.UserId == user) == nil {
-                        comes(user, life)
-                    }
-
-                    return
-                }
-            }
-
-            if let player = player_of(user) {
+        Arrived(player, life) => {
+            if let man = man_of(player.UserId) {
+                wakes(player, man)
+            } else if let life = life {
+                comes(player, life)
+            } else {
                 enlists(player)
             }
         }
-        Enlisted(user, life) => comes(user, life)
-        Returned(user, life) => {
-            if let man = evening.men.find(|man| man.player?.UserId == user) {
-                man.life = life
-                settle(evening, man)
-            } else {
-                comes(user, life)
-            }
-        }
-        Changed(user, life) => {
-            if let man = evening.men.find(|man| man.player?.UserId == user) {
-                man.life = life
-                settle(evening, man)
-            }
-        }
-        Died(user, life) => {
-            let man = evening.men.find(|man| man.player?.UserId == user) ?? return
-            man.life = life
+        Died(user) => {
+            let man = man_of(user) ?? return
             settle(evening, man)
             let grave = evening.graves[evening.graves.len()]
             let lives = ended[user] ?? []
@@ -329,18 +332,17 @@ fn hear(news: News) {
             }
         }
         Gone(user) => {
-            if let man = evening.men.find(|man| man.player?.UserId == user) {
+            if let man = man_of(user) {
                 drop(man)
                 evening.due.push(Due(clock: evening.clock + numbers.caring.recruit_in, player: nil))
                 succeed(evening)
             }
         }
-        Waiting(user, why) => {
-            if let player = player_of(user) {
-                wait_for(player, why)
-            }
-        }
     }
+}
+
+on Person.not_loaded |player, why| {
+    wait_for(player, why)
 }
 
 told = hear
@@ -382,11 +384,6 @@ evening.arrives = |due| {
     }
 }
 
--- A player takes a program's place, once the records know who they are.
-pub fn sit_in(player: Player) {
-    await keeper.join(player.UserId)
-}
-
 ------------------------------------------------------------------------
 -- As it goes
 ------------------------------------------------------------------------
@@ -410,13 +407,13 @@ fn fill_pouches() {
 
     for man in evening.men {
         let body = arena.at.thing(man.id) ?? continue
-        let own = body.own()
-        let lacks = man.up() and man.seat == 0 and own.spare.len() < numbers.shooting.spare
+        let rifle = body.own().rifle
+        let lacks = man.up() and man.seat == 0 and rifle.spare.len() < numbers.man.shooting.spare
         let by_truck = man.side == .South and stands and (evening.truck.tail(evening.clock) - man.at).Magnitude < 6 * METRE
         let fills = lacks and not man.fights(evening.clock) and (by_truck or holds_here(man))
 
         if fills {
-            own.spare.push(numbers.shooting.rounds)
+            rifle.spare.push(numbers.man.shooting.rounds)
         }
 
         if let mine = Mine.of(man.player ?? continue) {
@@ -524,7 +521,7 @@ pub server remote fn choose(player: Player, role: Role) {
     }
 
     trade(man, other)
-    you_are(player, man.name, squad_name(man.squad), man.role.word())
+    say_who(player, man)
 }
 
 -- For trying each part: the two trade what they are and where they stand. Each keeps their name and what they know.
@@ -540,9 +537,9 @@ fn trade(man: Trooper, other: Trooper) {
         posture(who)
 
         if let body = arena.at.thing(who.id) {
-            body.near.at = to
-            body.near.velocity = Vector3.zero
-            go(body, .Walking)
+            body.near.body.at = to
+            body.near.body.velocity = Vector3.zero
+            go(body, .Up)
         }
 
         if new_role == .Leader {
