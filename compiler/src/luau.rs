@@ -157,6 +157,11 @@ fn belongs(p: &Program, s: &TStmt, side: Side, tests: Option<&Reach>) -> bool {
         {
             return r.roblox.iter().any(|(g, _)| g == f);
         }
+        if let TStmt::Fn { f, .. } = s
+            && p.fns[*f as usize].helper.is_some()
+        {
+            return side == Side::Server;
+        }
         return belongs_here(p, s, side);
     }
     if let Some(r) = tests {
@@ -182,7 +187,7 @@ fn belongs(p: &Program, s: &TStmt, side: Side, tests: Option<&Reach>) -> bool {
 fn belongs_here(p: &Program, s: &TStmt, side: Side) -> bool {
     match s {
         TStmt::Client { .. } => side == Side::Client,
-        TStmt::Fn { f, .. } if p.fns[*f as usize].test.is_some() => false,
+        TStmt::Fn { f, .. } if p.fns[*f as usize].tests() => false,
         TStmt::Fn { f, .. } => match side {
             Side::Client => p.client_fns.get(*f as usize).copied().unwrap_or(false),
             _ => p.fns[*f as usize].side != Side::Client,
@@ -822,8 +827,12 @@ fn write_with(
                 && let Some(name) = &program.fns[*f as usize].test
                 && let Some(checks) = unsure_checks(program, &program.fns[*f as usize].body)
             {
+                // The test's own first, else its first helper's.
+                let own = program.fns[*f as usize].span;
                 let first = checks.iter().map(|&e| program.expr(e).span);
-                let first = first.min_by_key(|s| s.start).unwrap();
+                let first = first
+                    .min_by_key(|s| (s.start < own.start || s.start > own.end, s.start))
+                    .unwrap();
                 let at = w.place_of(first);
                 unsure.insert(name, format!(", false, {at}, rivet_checked"));
                 w.marked.extend(checks);
@@ -832,6 +841,30 @@ fn write_with(
     }
     if !unsure.is_empty() {
         w.line("local rivet_checked = { false }");
+    }
+    // The tests that begin with an empty game, by number.
+    if (testing || w.play) && program.fns.iter().any(|f| f.empty) {
+        let here = body.stmts.iter().filter_map(|s| match s {
+            TStmt::Fn { f, .. } if program.fns[*f as usize].test.is_some() => {
+                Some(program.fns[*f as usize].empty)
+            }
+            _ => None,
+        });
+        let empty: Vec<String> = (1..)
+            .zip(here)
+            .filter(|(_, e)| *e)
+            .map(|(i, _)| format!("[{i}] = true"))
+            .collect();
+        let pick = if testing {
+            "tonumber((...))"
+        } else {
+            "rivet_play.pick"
+        };
+        w.line(&format!(
+            "local {} = not ({{ {} }} :: any)[{pick}]",
+            crate::tests::FULL,
+            empty.join(", ")
+        ));
     }
     for s in services(program, &used) {
         w.line(&format!("local {s} = game:GetService(\"{s}\")"));
@@ -1772,8 +1805,9 @@ fn write_with(
         let tests = program
             .fns
             .iter()
-            .filter(|f| f.test.is_some())
-            .map(|f| (file.text_line(f.span.start), file.text_line(f.span.end)))
+            .filter(|f| f.tests())
+            .map(|f| f.helper.unwrap_or(f.span))
+            .map(|s| (file.text_line(s.start), file.text_line(s.end)))
             .collect();
         w.space_apart();
         return Luau {
@@ -2249,22 +2283,35 @@ fn saves_set(p: &Program, kept: &[bool], cases: &[EnumId]) -> bool {
 
 /// The `expect`s of a test that can end without running one: none of them
 /// is a line of the test's own that every way through it reaches, as when it
-/// may `return` first or holds them all in an `if`. Nothing for a test that
-/// always checks something, or that holds no `expect`: that one checks that
-/// nothing stops.
+/// may `return` first or holds them all in an `if`. A `test fn` it calls
+/// counts as its lines do. Nothing for a test that always checks something,
+/// or that holds no `expect`: that one checks that nothing stops.
 fn unsure_checks(p: &Program, body: &Block) -> Option<Vec<TExprId>> {
-    let is = |e: TExprId| {
-        matches!(
-            p.expr(e).kind,
-            TExprKind::Builtin(Builtin::Expect | Builtin::ExpectCmp(_), _)
-        )
-    };
     let mut checks = Vec::new();
-    p.each_expr_in_block(body, &mut |e| {
-        if is(e) {
+    let mut look = |e: TExprId| {
+        if is_check(p, e) {
             checks.push(e);
         }
-    });
+    };
+    p.each_expr_in_block(body, &mut look);
+    for h in crate::tests::helpers(p, body) {
+        p.each_expr_in_block(&p.fns[h as usize].body, &mut look);
+    }
+    if surely_checks(p, body, &mut Vec::new()) {
+        return None;
+    }
+    (!checks.is_empty()).then_some(checks)
+}
+
+fn is_check(p: &Program, e: TExprId) -> bool {
+    matches!(
+        p.expr(e).kind,
+        TExprKind::Builtin(Builtin::Expect | Builtin::ExpectCmp(_), _)
+    )
+}
+
+/// Whether every way through a test, or a `test fn`, runs an `expect`.
+fn surely_checks(p: &Program, body: &Block, within: &mut Vec<FnId>) -> bool {
     let leaves = std::cell::Cell::new(false);
     let mut look = |e: TExprId| {
         if matches!(
@@ -2274,26 +2321,39 @@ fn unsure_checks(p: &Program, body: &Block) -> Option<Vec<TExprId>> {
             leaves.set(true);
         }
     };
+    let mut checks = |e: TExprId| {
+        if is_check(p, e) {
+            return true;
+        }
+        let TExprKind::Call(f, _) = &p.expr(e).kind else {
+            return false;
+        };
+        let TExprKind::Fn(g) = p.expr(*f).kind else {
+            return false;
+        };
+        if p.fns[g as usize].helper.is_none() || within.contains(&g) {
+            return false;
+        }
+        within.push(g);
+        let sure = surely_checks(p, &p.fns[g as usize].body, within);
+        within.pop();
+        sure
+    };
     for s in &body.stmts {
         p.each_expr_in_stmt(s, &mut look);
         if leaves.get() {
-            break;
+            return false;
         }
-        if let TStmt::Expr { expr, .. } = s
-            && is(*expr)
+        if let TStmt::Expr { expr: e, .. } | TStmt::Let { value: e, .. } = s
+            && checks(*e)
         {
-            return None;
+            return true;
         }
     }
-    if let Some(e) = body.tail
-        && is(e)
-    {
+    body.tail.is_some_and(|e| {
         p.each_expr(e, &mut look);
-        if !leaves.get() {
-            return None;
-        }
-    }
-    (!checks.is_empty()).then_some(checks)
+        !leaves.get() && checks(e)
+    })
 }
 
 /// Whether the program needs Roblox to run: an Instance, a service, an
@@ -7373,6 +7433,11 @@ impl Writer<'_> {
                     params.push(get);
                     params.push(sets);
                 }
+                // Luau copies no function with `...` into the one that calls
+                // it, so a failed `expect` still finds the test's line.
+                if func.helper.is_some() {
+                    params.push("...: any".to_string());
+                }
                 let head = format!(
                     "{}{}function {}({})",
                     if self.native.contains(f) {
@@ -11503,6 +11568,7 @@ impl Writer<'_> {
                     .collect();
                 Val::atom(format!("{o}:{name}({})", args.join(", ")))
             }
+            TExprKind::Static(path, _) if path == crate::tests::FULL => Val::atom(path.clone()),
             TExprKind::Static(path, args)
                 if path == "math.floor"
                     && args.len() == 1

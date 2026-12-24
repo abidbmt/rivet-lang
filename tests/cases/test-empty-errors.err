@@ -1,0 +1,15 @@
+test-empty-errors.rivet:2:19: error[test]: `join` plays a test player, and an empty game has none: nothing in it hears them come
+  2 |     let _ = await join("Bo")
+    |                   ^^^^^^^^^^
+   help: leave out `empty: true`, and clear away what the test doesn't want
+test-empty-errors.rivet:6:19: error[test]: `join` plays a test player, and an empty game has none: nothing in it hears them come
+  6 |     let _ = await join("Ana")
+    |                   ^^^^^^^^^^^
+   help: leave out `empty: true`, and clear away what the test doesn't want
+test-empty-errors.rivet:13:28: error[test]: a `test` begins with an empty game by `empty: true`, and in the game as it is without it
+  13 | test("said the other way", empty: false) {
+     |                            ^^^^^^^^^^^^
+test-empty-errors.rivet:17:1: error[test]: a `test` takes its name, written out
+  17 | test("another word", full: true) {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `test("a kill gives one point") { ... }`

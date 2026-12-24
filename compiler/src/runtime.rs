@@ -4485,10 +4485,12 @@ end"#;
 /// the running one, called by `xpcall`'s handler, down to the function
 /// `last`. A stop `rivet_thread` reported names them already.
 pub const WHERE: &str = r#"local function rivet_where(message: any, thread: thread?, last: any): any
-	if type(message) ~= "string" or string.find(message, "\n  in the ", 1, true) then
+	local failed = type(message) == "table" and message.rivet_expect
+	local text = failed or message
+	if type(text) ~= "string" or string.find(text, "\n  in the ", 1, true) then
 		return message
 	end
-	local out = { message }
+	local out = { text }
 	local level = if thread == nil then 3 else 0
 	while true do
 		local s, l, name, f
@@ -4509,7 +4511,8 @@ pub const WHERE: &str = r#"local function rivet_where(message: any, thread: thre
 		end
 		level += 1
 	end
-	return table.concat(out, "\n")
+	local all = table.concat(out, "\n")
+	return if failed then { rivet_expect = all } else all
 end"#;
 
 /// The tests' own stand-ins off Roblox: a Vector3 made by Luau's vector, a
@@ -5420,11 +5423,12 @@ rivet_real_game:GetService("ScriptContext").Error:Connect(function(message)
 end)
 local rivet_result = nil
 local rivet_began = os.clock()
+rivet_play.pick = RIVET_PICK
 local rivet_ok, rivet_tests = pcall(rivet_program, rivet_stand_game, rivet_stand_instance, rivet_stand_handle, rivet_play)
 if not rivet_ok then
 	rivet_result = "error\nthe game stopped as it started: " .. tostring(rivet_tests)
 else
-	local test = rivet_tests[RIVET_PICK]
+	local test = rivet_tests[rivet_play.pick]
 	task.spawn(function()
 		local ok, message = xpcall(test[2], function(message)
 			return rivet_where(message, nil, test[2])

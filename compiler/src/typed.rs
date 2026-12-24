@@ -685,6 +685,20 @@ pub struct Function {
     /// `test("name") { ... }`: a test, run by `rivet test` off Roblox and
     /// never by the game.
     pub test: Option<String>,
+    /// `test fn check(...)`: a helper that only tests call, by where its
+    /// whole declaration is. It may do what a test may, and the game's
+    /// modules leave it out.
+    pub helper: Option<Span>,
+    /// `test("name", empty: true) { ... }`: it begins with none of the
+    /// game's own top lines run (`Program::top_lines`).
+    pub empty: bool,
+}
+
+impl Function {
+    /// A test, or a helper only tests call: none of the game's own.
+    pub fn tests(&self) -> bool {
+        self.test.is_some() || self.helper.is_some()
+    }
 }
 
 /// One pattern of a `match` arm.
@@ -1438,6 +1452,10 @@ pub struct Program {
     /// that nothing on the server reaches, by index: the game's own build
     /// leaves them out of the server's module (`framework::GIVEN`).
     pub server_skips: Vec<bool>,
+    /// Where each of the game's own lines at the top of a file is, those that
+    /// do something, `every(1) { ... }`, `on` and a call, and not those that
+    /// name something: an empty test begins with none of them run.
+    pub top_lines: Vec<Span>,
     /// Each `synced var`, with the client remote the checker made for it,
     /// which sets the client's copy.
     pub synced: Vec<(LocalId, FnId)>,

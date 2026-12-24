@@ -414,6 +414,8 @@ fn plan_tests_now(
     if !program.fns.iter().enumerate().any(tested) {
         return Ok(None);
     }
+    let mut program = program;
+    tests::guard_lines(&mut program);
     let program = optimize::optimize(program, level);
     let storage = match level {
         Level::O0 => storage::Storage::default(),
@@ -483,7 +485,8 @@ pub fn debug_tests(
 ) -> Result<Option<(typed::Program, luau::Luau)>, Vec<Diagnostic>> {
     deep(|| {
         roblox::with(file.api().as_deref(), || {
-            let (program, _) = checked(file)?;
+            let (mut program, _) = checked(file)?;
+            tests::guard_lines(&mut program);
             let program = optimize::optimize(program, Level::O0);
             let mut reach = tests::reach(&program, file);
             reach.debug = true;
