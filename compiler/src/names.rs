@@ -79,11 +79,30 @@ pub struct Names {
     pub at: Option<u32>,
     /// The names in scope at `at`, innermost first, when a name is there.
     pub scope: Option<(Want, Vec<(String, Sym)>)>,
+    /// The type wanted of the smallest expression `at` is in, if one is, and
+    /// where that expression is.
+    pub want: Option<(Span, Option<TypeId>)>,
 }
 
 impl Names {
     pub fn asks(&self, span: Span) -> bool {
         self.at
             .is_some_and(|a| span.start <= a && a <= span.end && self.scope.is_none())
+    }
+
+    /// Notes the type wanted of an expression, when `at` is in it.
+    pub fn wanted(&mut self, span: Span, hint: Option<TypeId>) {
+        let Some(at) = self.at else {
+            return;
+        };
+        let long = |s: Span| s.end - s.start;
+        if span.start <= at
+            && at <= span.end
+            && self.want.is_none_or(|(s, t)| {
+                long(span) < long(s) || (long(span) == long(s) && (hint.is_some() || t.is_none()))
+            })
+        {
+            self.want = Some((span, hint));
+        }
     }
 }

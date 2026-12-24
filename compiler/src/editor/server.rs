@@ -21,10 +21,11 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use super::analysis::{self, Analysis, Kind, Meaning, TOKEN_MODIFIERS, TOKEN_TYPES};
-use super::{fixes, outline, signature};
+use super::repair::{self, Repaired};
+use super::{complete, fixes, outline, signature};
 use crate::diag::Diagnostic;
 use crate::json::{self, Json, obj};
-use crate::names::{Recv, Sym};
+use crate::names::Sym;
 use crate::project::Use;
 use crate::source::{SourceFile, Span};
 use crate::types::Ty;
@@ -157,6 +158,9 @@ struct Server {
     unwritten: HashSet<UnitKey>,
     heard: Instant,
     shutdown: bool,
+    /// Whether the editor can ask again by itself after a word is taken, as
+    /// VS Code does: its extension says so as it starts the server.
+    asks_again: bool,
     /// Each file's `use`s, by a hash of its text, so a check reads again
     /// only the files that changed.
     uses: RefCell<HashMap<u64, Result<Vec<Use>, Diagnostic>>>,
@@ -171,6 +175,7 @@ impl Default for Server {
             unwritten: HashSet::new(),
             heard: Instant::now(),
             shutdown: false,
+            asks_again: false,
             uses: RefCell::default(),
         }
     }
@@ -179,6 +184,14 @@ impl Default for Server {
 /// A unit that stopped at one file's mistake: that file's URI, its text and
 /// the mistake.
 type Stopped = (String, String, Box<Diagnostic>);
+
+/// A unit's files as one source, the URI of each, and each part that didn't
+/// parse: its text as it was written, and how it was repaired.
+struct Loaded {
+    file: SourceFile,
+    uris: Vec<String>,
+    repairs: Vec<(usize, String, Repaired)>,
+}
 
 /// Why a request failed: shown to the person in the editor.
 struct Failed(String);
@@ -251,6 +264,9 @@ impl Server {
             return None;
         }
         self.flush();
+        if method == "initialize" {
+            self.asks_again = params.at("initializationOptions.asksAgain") == &Json::Bool(true);
+        }
         if method == "shutdown" {
             self.shutdown = true;
         }
@@ -338,17 +354,17 @@ impl Server {
 
     /// The unit's files as one source, with the editor's text for those
     /// open, and the URI of each; or the one file a mistake stops it at.
-    fn load(
-        &self,
-        key: &UnitKey,
-        change: Option<(&str, &str)>,
-    ) -> Result<(SourceFile, Vec<String>), Stopped> {
+    fn load(&self, key: &UnitKey, change: Option<(&str, &str)>) -> Result<Loaded, Stopped> {
         match key {
             UnitKey::File(uri) => {
-                let text = match change {
+                let written = match change {
                     Some((u, t)) if u == uri => t.to_string(),
                     _ => self.docs.get(uri).cloned().unwrap_or_default(),
                 };
+                let repaired = repair::repair(&written);
+                let text = repaired
+                    .as_ref()
+                    .map_or_else(|| written.clone(), |r| r.text.clone());
                 let name = uri.rsplit('/').next().unwrap_or("main.rivet").to_string();
                 let file = SourceFile::alone(name, text);
                 // The framework's prelude, when the file names it, as if beside it.
@@ -364,7 +380,13 @@ impl Server {
                         }
                     })
                     .collect();
-                Ok((file, uris))
+                let part = file.parts.len() - 1;
+                let repairs = repaired.map(|r| (part, written, r)).into_iter().collect();
+                Ok(Loaded {
+                    file,
+                    uris,
+                    repairs,
+                })
             }
             UnitKey::Project(dir) => {
                 // Files are named by their path in the game's folder, which
@@ -394,7 +416,34 @@ impl Server {
                         .or_insert_with(|| crate::project::uses_of(text))
                         .clone()
                 };
-                let loaded = crate::project::load_using(dir, &given, &mut uses);
+                // A file that doesn't parse is read again repaired, and one
+                // that uses a file that isn't there without that line.
+                let mut repaired: HashMap<String, (String, Repaired)> = HashMap::new();
+                let loaded = loop {
+                    let loaded = crate::project::load_using(dir, &given, &mut uses);
+                    let Err(crate::project::LoadError::At { file, text, diag }) = &loaded else {
+                        break loaded;
+                    };
+                    let r = match repaired.remove(file) {
+                        None => repair::repair(text).map(|r| (text.clone(), r)).or_else(|| {
+                            crate::syntax::parse(text).ok()?;
+                            let r = repair::without(text, diag.span, (**diag).clone());
+                            Some((text.clone(), r))
+                        }),
+                        // It parses now, and a `use` of it is wrong.
+                        Some((written, mut r)) if r.diags.len() < 50 => {
+                            let w = repair::without(text, diag.span, (**diag).clone());
+                            r.add(w);
+                            Some((written, r))
+                        }
+                        Some(_) => None,
+                    };
+                    let Some((written, r)) = r.filter(|(_, r)| r.text != *text) else {
+                        break loaded;
+                    };
+                    given.insert(file.clone(), r.text.clone());
+                    repaired.insert(file.clone(), (written, r));
+                };
                 drop(cache);
                 match loaded {
                     Ok(file) => {
@@ -403,7 +452,19 @@ impl Server {
                             .iter()
                             .map(|p| self.uri_for(&root.join(&p.name)))
                             .collect();
-                        Ok((file, uris))
+                        let repairs = file
+                            .parts
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(i, p)| {
+                                repaired.remove(&p.name).map(|(text, r)| (i, text, r))
+                            })
+                            .collect();
+                        Ok(Loaded {
+                            file,
+                            uris,
+                            repairs,
+                        })
                     }
                     Err(crate::project::LoadError::At { file, text, diag }) => {
                         Err((self.uri_for(&root.join(&file)), text, diag))
@@ -435,20 +496,27 @@ impl Server {
         let mut sent: HashMap<String, Vec<Json>> = HashMap::new();
         self.unwritten.remove(key);
         match self.load(key, None) {
-            Ok((file, uris)) => {
+            Ok(Loaded {
+                file,
+                uris,
+                repairs,
+            }) => {
                 let packages = file.api();
-                let a = crate::roblox::with(packages.as_deref(), || analysis::analyze(file, None));
+                let a = crate::roblox::with(packages.as_deref(), || {
+                    analysis::analyze_broken(file, &repairs, None)
+                });
                 sent = diagnostics(&a, &uris);
-                if a.parsed && a.diags.iter().all(|d| d.lint.is_some()) {
+                if a.parsed && a.broken.is_empty() && a.diags.iter().all(|d| d.lint.is_some()) {
                     self.unwritten.insert(key.clone());
                 }
                 let unit = self.units.entry(key.clone()).or_default();
-                if a.parsed {
+                if a.parsed && a.broken.is_empty() {
                     unit.now = Some(a);
                     unit.good = None;
                 } else {
                     if let Some(prev) = unit.now.take()
                         && prev.parsed
+                        && prev.broken.is_empty()
                     {
                         unit.good = Some(prev);
                     }
@@ -463,6 +531,7 @@ impl Server {
                 let unit = self.units.entry(key.clone()).or_default();
                 if let Some(prev) = unit.now.take()
                     && prev.parsed
+                    && prev.broken.is_empty()
                 {
                     unit.good = Some(prev);
                 }
@@ -477,7 +546,7 @@ impl Server {
     /// would, each on a thread of its own.
     fn write(&mut self, to: &mpsc::Sender<Said>) {
         for key in std::mem::take(&mut self.unwritten) {
-            let Ok((file, _)) = self.load(&key, None) else {
+            let Ok(Loaded { file, .. }) = self.load(&key, None) else {
                 continue;
             };
             let turn = self.units.get(&key).map_or(0, |u| u.turn);
@@ -663,7 +732,7 @@ impl Server {
         let to = position_to_offset(text, params.at("range.end"));
         let mut out = Vec::new();
         for d in &a.diags {
-            if a.part_of(d.span.start) != part || d.fixes().is_empty() {
+            if a.part_of(d.span.start) != part {
                 continue;
             }
             let local = Span {
@@ -671,6 +740,21 @@ impl Server {
                 end: d.span.end.max(d.span.start) - base,
             };
             if local.end < from || local.start > to {
+                continue;
+            }
+            // A name another file gives: the `use` its help names, and no
+            // near name, since the game has this one.
+            if let Some((module, name)) = d.help.as_deref().and_then(use_named) {
+                let (sp, new) = fixes::use_name(text, module, name);
+                let edit = obj![("range", span_range(text, sp)), ("newText", new)];
+                let changes = vec![(uri.to_string(), Json::Arr(vec![edit]))];
+                out.push(obj![
+                    ("title", format!("Add `use {module}.{{{name}}}`")),
+                    ("kind", "quickfix"),
+                    ("diagnostics", vec![diagnostic(text, local, d)]),
+                    ("isPreferred", true),
+                    ("edit", obj![("changes", Json::Obj(changes))]),
+                ]);
                 continue;
             }
             for (i, fix) in d.fixes().iter().enumerate() {
@@ -737,7 +821,18 @@ impl Server {
         let sigs = match now {
             Some((_, a, part)) => {
                 let base = a.file.parts[part].start;
-                signature::signatures(a, Some(base + call.callee.start), &call)
+                let callee = base + call.callee.start;
+                let mut sigs = signature::signatures(a, Some(callee), &call);
+                if sigs.is_empty() && a.is_broken(callee) {
+                    let done = complete::finished(text, at as usize, &self.checker(uri));
+                    if let Some((a, base)) = done {
+                        sigs = signature::signatures(&a, Some(base + call.callee.start), &call);
+                    }
+                    if sigs.is_empty() {
+                        sigs = signature::signatures(a, None, &call);
+                    }
+                }
+                sigs
             }
             None => match unit.and_then(|u| u.good.as_ref()) {
                 Some(g) => signature::signatures(g, None, &call),
@@ -896,6 +991,12 @@ impl Server {
         if crate::syntax::lexer::keywords().any(|k| k == new) {
             return Err(Failed(format!("`{new}` is one of Rivet's words")));
         }
+        if !a.broken.is_empty() {
+            return Err(Failed(
+                "a line doesn't read yet, and a name in it would keep its old name: finish it first"
+                    .into(),
+            ));
+        }
         let (_, sym) = Self::renamable(a, at)?;
         let mut edits: Vec<(usize, Span, String)> = a
             .references(sym)
@@ -974,7 +1075,7 @@ impl Server {
         for (part, t) in &texts {
             copy.docs.insert(unit.uris[*part].clone(), t.clone());
         }
-        if let Ok((file, _)) = copy.load(&key, None) {
+        if let Ok(Loaded { file, .. }) = copy.load(&key, None) {
             let after = analysis::analyze(file, None);
             if let Some(d) = after
                 .diags
@@ -1051,6 +1152,19 @@ impl Server {
         Ok(obj![("changes", Json::Obj(changes))])
     }
 
+    /// Checks a file's program with other text for the file, noting what is at
+    /// a byte of it.
+    fn checker<'a>(&'a self, uri: &'a str) -> impl Fn(&str, u32) -> Option<(Analysis, usize)> + 'a {
+        let key = self.unit_of(uri);
+        move |new, at| {
+            let l = self.load(&key, Some((uri, new))).ok()?;
+            let part = l.uris.iter().position(|u| u == uri)?;
+            let at = l.file.parts[part].start + at;
+            let a = analysis::analyze_broken(l.file, &l.repairs, Some(at));
+            Some((a, part))
+        }
+    }
+
     fn completion(&self, params: &Json) -> Result<Json, Failed> {
         let empty = || Ok(Json::Arr(Vec::new()));
         let Some(uri) = params.at("textDocument.uri").str() else {
@@ -1060,68 +1174,74 @@ impl Server {
             return empty();
         };
         let cursor = position_to_offset(text, params.at("position")) as usize;
-        let bytes = text.as_bytes();
-        let mut start = cursor;
-        while start > 0 && (bytes[start - 1].is_ascii_alphanumeric() || bytes[start - 1] == b'_') {
-            start -= 1;
-        }
-        let after_dot = start > 0 && bytes[start - 1] == b'.';
-        // A name where none is typed yet, so the text reads.
-        let mut edited = text.clone();
-        let mut at = cursor;
-        if start == cursor {
-            edited.insert_str(cursor, "rivet_completing");
-            at = cursor;
-        }
         let key = self.unit_of(uri);
-        let mut items: Vec<(String, Kind, String)> = Vec::new();
-        if let Ok((file, uris)) = self.load(&key, Some((uri, &edited)))
-            && let Some(part) = uris.iter().position(|u| u == uri)
-        {
-            let joined = file.parts[part].start + at as u32;
-            let a = analysis::analyze(file, Some(joined));
-            if a.parsed && after_dot {
-                if let Some(&(_, r)) = a
-                    .names
-                    .members
-                    .iter()
-                    .rev()
-                    .find(|(sp, _)| sp.start <= joined && joined <= sp.end)
-                {
-                    items = a.members_of(r);
+        let check = self.checker(uri);
+        let unit = self.units.get(&key);
+        let known = unit.and_then(|u| {
+            u.now
+                .as_ref()
+                .filter(|a| a.parsed)
+                .or(u.good.as_ref())
+                .or(u.now.as_ref())
+        });
+        let items = complete::complete(text, cursor, &check, known);
+        let lines = Lines::new(text);
+        let items: Vec<Json> = items
+            .into_iter()
+            .enumerate()
+            .map(|(i, it)| {
+                let mut out = vec![
+                    ("label".to_string(), Json::from(it.label)),
+                    ("kind".to_string(), Json::from(completion_kind(it.kind))),
+                    ("detail".to_string(), Json::from(it.detail)),
+                    ("sortText".to_string(), Json::from(format!("{i:04}"))),
+                ];
+                if let Some(t) = it.insert {
+                    out.push(("insertText".to_string(), Json::from(t)));
                 }
-            } else if a.parsed {
-                items = a.scope_names();
-            }
-        }
-        if items.is_empty() {
-            let unit = self.units.get(&key);
-            let good = unit.and_then(|u| u.good.as_ref().or(u.now.as_ref().filter(|a| a.parsed)));
-            if let Some(g) = good {
-                items = if after_dot {
-                    receiver_before(text, start - 1)
-                        .and_then(|name| guess_receiver(g, name))
-                        .map(|r| g.members_of(r))
-                        .unwrap_or_default()
-                } else {
-                    top_names(g)
-                };
-            }
-        }
-        Ok(Json::Arr(
-            items
-                .into_iter()
-                .filter(|(n, _, _)| n != "rivet_completing")
-                .map(|(label, kind, detail)| {
-                    obj![
-                        ("label", label),
-                        ("kind", Json::from(completion_kind(kind))),
-                        ("detail", detail),
-                    ]
-                })
-                .collect(),
-        ))
+                if let Some(d) = it.doc {
+                    let d = obj![("kind", "markdown"), ("value", d)];
+                    out.push(("documentation".to_string(), d));
+                }
+                if it.again && self.asks_again {
+                    let c = obj![
+                        ("title", "What fits"),
+                        ("command", "editor.action.triggerSuggest")
+                    ];
+                    out.push(("command".to_string(), c));
+                }
+                if let Some(m) = it.module {
+                    let name = out[0].1.str().unwrap_or("").to_string();
+                    let (sp, new) = fixes::use_name(text, &m, &name);
+                    let (l1, c1) = lines.pos(text, sp.start);
+                    let (l2, c2) = lines.pos(text, sp.end);
+                    out.push((
+                        "additionalTextEdits".to_string(),
+                        Json::Arr(vec![obj![
+                            ("range", range(l1, c1, l2, c2)),
+                            ("newText", new)
+                        ]]),
+                    ));
+                    out.push((
+                        "labelDetails".to_string(),
+                        obj![("description", format!("use {m}"))],
+                    ));
+                }
+                Json::Obj(out)
+            })
+            .collect();
+        // Another letter may bring names that waited for it.
+        Ok(obj![("isIncomplete", true), ("items", items)])
     }
+}
+
+/// The file and the name of the `use` a message's help tells to write.
+fn use_named(help: &str) -> Option<(&str, &str)> {
+    let from = help.find("`use ")? + "`use ".len();
+    let line = &help[from..from + help[from..].find('`')?];
+    let (module, name) = line.split_once(".{")?;
+    let name = name.strip_suffix('}')?;
+    (!name.contains(',')).then_some((module, name))
 }
 
 /// Whether a save can hold the enum's cases: a field of a kept struct holds
@@ -1149,46 +1269,9 @@ fn keeps_name(a: &Analysis, s: u32) -> bool {
     a.program.kept()[s as usize] || a.program.structs[s as usize].tag.is_some()
 }
 
-/// The name before a `.` at byte `dot`, if a plain name is there.
-fn receiver_before(text: &str, dot: usize) -> Option<&str> {
-    let b = text.as_bytes();
-    let end = dot;
-    let mut start = end;
-    while start > 0 && (b[start - 1].is_ascii_alphanumeric() || b[start - 1] == b'_') {
-        start -= 1;
-    }
-    (start < end).then(|| &text[start..end])
-}
-
-/// What a name meant in the last check that read the program, by its text.
-fn guess_receiver(a: &Analysis, name: &str) -> Option<Recv> {
-    let p = &a.program;
-    if let Some(i) = p.structs.iter().position(|s| s.name == name) {
-        return Some(Recv::Struct(i as u32));
-    }
-    if let Some(i) = p.enums.iter().position(|e| e.name == name) {
-        return Some(Recv::OwnEnum(i as u32));
-    }
-    let api = crate::roblox::api();
-    if let Some(&l) = api.library_index.get(name) {
-        return Some(Recv::Library(l));
-    }
-    if let Some(&d) = api.datatype_index.get(name) {
-        return Some(Recv::DataType(d));
-    }
-    if name == "Enum" {
-        return Some(Recv::Enums);
-    }
-    p.locals
-        .iter()
-        .rev()
-        .find(|l| l.name == name)
-        .map(|l| Recv::Ty(l.ty))
-}
-
 /// The program's functions, structs, enums and top-level names, with
 /// Rivet's words: what completes when the text does not read.
-fn top_names(a: &Analysis) -> Vec<(String, Kind, String)> {
+pub fn top_names(a: &Analysis) -> Vec<(String, Kind, String)> {
     let p = &a.program;
     let mut out: Vec<(String, Kind, String)> = Vec::new();
     for (i, f) in p.fns.iter().enumerate() {
@@ -1293,7 +1376,10 @@ fn capabilities() -> Json {
                 ("renameProvider", obj![("prepareProvider", true)]),
                 (
                     "completionProvider",
-                    obj![("triggerCharacters", vec![Json::from(".")])]
+                    obj![(
+                        "triggerCharacters",
+                        vec![Json::from("."), Json::from("("), Json::from("@")]
+                    )]
                 ),
             ]
         ),

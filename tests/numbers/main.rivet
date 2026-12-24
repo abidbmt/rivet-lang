@@ -1,4 +1,4 @@
-use rivet.act.{host, screen_of, Nothing, Packet, Rules, Step, Thing}
+use rivet.act.{host, screen_of, Nothing, Packet, Press, Rules, Step, Thing}
 
 -- Read where they are written, also when worked out of one another.
 let SPEED = 10
@@ -52,6 +52,7 @@ struct Near {
 
 struct Hands {
     ahead: bool = true
+    jump: Press = Press()
 }
 
 fn step(walker: Thing[Near, Nothing, Nothing, Hands], _: Step[Near, Nothing, Nothing, Hands, int]) {

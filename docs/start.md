@@ -139,10 +139,16 @@ Now change `GOAL = 10` to `GOAL = 3` and save. The terminal builds and tests aga
 
 Press Play and step on the blue pad.
 
-Change `GOAL` again while the playtest runs, and save. The game starts again in the playtest with the new code, and you stay in it, where you stood:
+Change `GOAL` again while the playtest runs, and save. A number goes into the match as you play ([more on that](guides/tuning.md)):
 
 ```text
-[Rivet] build 3: the game restarted, players kept (1 ms)
+[Rivet] build 3: GOAL (main.rivet:1) is now 5, and the match goes on (0 ms)
+```
+
+Change anything else, and the game starts again in the playtest with the new code. You stay in it, where you stood:
+
+```text
+[Rivet] build 4: the game restarted, players kept: main.rivet:12 changes more than a number (1 ms)
 ```
 
 What the game made, its parts and screens, is made again; what the place holds stays.

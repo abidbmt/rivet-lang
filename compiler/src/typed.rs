@@ -1289,6 +1289,11 @@ pub struct TExpr {
 
 #[derive(Default)]
 pub struct Program {
+    /// The types of what each struct and enum a remote carries holds
+    /// (`Program::held`), by its type, noted once the program is checked
+    /// (`Program::carry`): a `Packet[Near]`'s and a `Packet[Car]`'s fields
+    /// are packed apart.
+    pub carried: HashMap<TypeId, Vec<TypeId>>,
     /// The enums of a game's lines, each written once per language in a
     /// `text` block (`crate::text`).
     pub texts: Vec<EnumId>,
@@ -1530,13 +1535,25 @@ impl Program {
     /// cases included, but not inside another struct.
     fn structs_in(&self, ty: TypeId, out: &mut Vec<StructId>, seen: &mut Vec<EnumId>) {
         match self.types.get(ty) {
-            Ty::Struct(s, _) => out.push(*s),
+            Ty::Struct(s, args) => {
+                out.push(*s);
+                // What a generic one holds: `Packet[Near]`'s items.
+                for &t in args {
+                    self.structs_in(t, out, seen);
+                }
+            }
             Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => self.structs_in(*t, out, seen),
             Ty::Map(k, v) => {
                 self.structs_in(*k, out, seen);
                 self.structs_in(*v, out, seen);
             }
-            Ty::OwnEnum(e, _) if !seen.contains(e) => {
+            Ty::OwnEnum(e, args) => {
+                for &t in args {
+                    self.structs_in(t, out, seen);
+                }
+                if seen.contains(e) {
+                    return;
+                }
                 seen.push(*e);
                 for c in &self.enums[*e as usize].cases {
                     for (_, t) in &c.fields {
@@ -1545,6 +1562,54 @@ impl Program {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// The types of a struct's fields, or of the values of an enum's cases,
+    /// case after case, in order: a generic one's with what this use of it
+    /// gives for each type parameter.
+    pub fn held(&mut self, ty: TypeId) -> Vec<TypeId> {
+        let (params, args, held): (_, _, Vec<TypeId>) = match self.types.get(ty) {
+            Ty::Struct(s, args) => {
+                let def = &self.structs[*s as usize];
+                (
+                    &def.params,
+                    args,
+                    def.fields.iter().map(|(_, t, _)| *t).collect(),
+                )
+            }
+            Ty::OwnEnum(e, args) => {
+                let def = &self.enums[*e as usize];
+                let values = def.cases.iter().flat_map(|c| c.fields.iter());
+                (&def.params, args, values.map(|(_, t)| *t).collect())
+            }
+            _ => return Vec::new(),
+        };
+        let found: HashMap<TypeId, TypeId> =
+            params.iter().copied().zip(args.iter().copied()).collect();
+        held.iter().map(|&t| self.types.subst(t, &found)).collect()
+    }
+
+    /// Notes what each struct and enum a remote carries holds, at any
+    /// depth, in `carried`.
+    pub fn carry(&mut self) {
+        let mut work: Vec<TypeId> = self
+            .fns
+            .iter()
+            .filter(|f| f.remote != Remote::No)
+            .flat_map(|f| f.params.iter().map(|&l| self.locals[l as usize].ty))
+            .collect();
+        while let Some(ty) = work.pop() {
+            match self.types.get(ty) {
+                Ty::Optional(t) | Ty::List(t) | Ty::Set(t) => work.push(*t),
+                Ty::Map(k, v) => work.extend([*k, *v]),
+                Ty::Struct(..) | Ty::OwnEnum(..) if !self.carried.contains_key(&ty) => {
+                    let held = self.held(ty);
+                    work.extend(&held);
+                    self.carried.insert(ty, held);
+                }
+                _ => {}
+            }
         }
     }
 
