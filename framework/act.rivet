@@ -2306,6 +2306,11 @@ pub struct Screen[N, O, K, H, E] {
                 if made.player == self.me or row.coming != "" {
                     self.must = true
                     self.meet(made)
+
+                    -- It may run some steps before it is put right for the first time.
+                    made.own_part = if row.own { copy_of(packet.own[owns]) } else { nil }
+                    wind(made.near, self.mine, packet.tick)
+                    wind(made.own_part, self.mine, packet.tick)
                 } else if self.rules.is_vehicle(made) or self.rules.carrier(made) != 0 {
                     made.track.showing = packet.near[nears]
                     self.meet(made)
@@ -2410,6 +2415,12 @@ pub struct Screen[N, O, K, H, E] {
         let shows = thing.near
         thing.near = track.near
         track.more = moves.more
+
+        -- It was shown as guessed, further on than what is told of it.
+        if track.runs_on and not self.rules.is_vehicle(thing) {
+            track.shows = -1
+        }
+
         track.runs_on = self.rules.is_vehicle(thing)
         track.moves = true
 
@@ -2484,9 +2495,7 @@ pub struct Screen[N, O, K, H, E] {
         -- One of the two stood still for a while: straight to where this side belongs.
         if math.abs(margin) > FAR {
             let by = 3 - margin
-            self.at.tick += by
-            self.samples = [:]
-            self.turns = [:]
+            self.jump(self.at.tick + by)
 
             for told in self.told {
                 told.was = told.tick
@@ -2501,7 +2510,6 @@ pub struct Screen[N, O, K, H, E] {
             self.early = nil
             self.least = UNHEARD
             self.margins = 0
-            self.first = self.at.tick
             self.wait = self.first + SLOW
             self.must = true
             self.settle = self.view
@@ -2543,6 +2551,17 @@ pub struct Screen[N, O, K, H, E] {
                 self.wait = self.first + SLOW
             }
         }
+    }
+
+    -- The clock goes to another step. The hands sent for the steps until then stay: the server has them.
+    fn jump(self, to: int) {
+        for tick in self.at.tick - REMEMBERED..to - REMEMBERED {
+            self.samples.remove(tick)
+        }
+
+        self.turns = [:]
+        self.at.tick = to
+        self.first = to
     }
 
     -- Whether a key went down since the last step.
@@ -2706,7 +2725,7 @@ pub struct Screen[N, O, K, H, E] {
         let heard = self.moment.time - self.moment.usual
         let goal = if let early = self.early { (heard + self.at.tick + self.left - early) / 2 } else { heard }
         let expected = self.now.at + dt * RATE
-        self.now.follow(math.max(goal, self.shown), dt * RATE)
+        self.now.follow(math.max(goal, self.shown, self.view), dt * RATE)
 
         -- The clock jumped, and nobody moved.
         if math.abs(self.now.at - expected) > PUT {
@@ -3168,8 +3187,7 @@ pub struct Screen[N, O, K, H, E] {
         }
 
         if tick > self.at.tick {
-            self.samples = [:]
-            self.first = tick
+            self.jump(tick)
         }
 
         self.at.tick = tick
