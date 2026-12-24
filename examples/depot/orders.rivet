@@ -13,15 +13,15 @@ let BLOCK = 10          -- studs: no two places farther apart than this can touc
 -- A place that is somebody's already.
 struct Spot {
     at: Vector3
-    round: number
+    radius: number
 }
 
-fn take(taken: Crowd[Spot], at: Vector3, round: number) {
-    taken.put(Spot(at: at, round: round), at)
+fn take(taken: Crowd[Spot], at: Vector3, radius: number) {
+    taken.put(Spot(at: at, radius: radius), at)
 }
 
-fn fits(taken: Crowd[Spot], at: Vector3, round: number) -> bool {
-    taken.nearest(at, BLOCK, |spot| (spot.at - at).Magnitude < spot.round + round) == nil
+fn fits(taken: Crowd[Spot], at: Vector3, radius: number) -> bool {
+    taken.nearest(at, BLOCK, |spot| (spot.at - at).Magnitude < spot.radius + radius) == nil
 }
 
 let AROUND = 1.2         -- times as long as straight ahead: a walk that is no way round yet
@@ -40,8 +40,8 @@ fn is_by(ways: Ways, place: Vector3, goal: Vector3) -> bool {
 -- near the goal first, and only when these run out, others that one can walk to.
 fn places(ways: Ways, taken: Crowd[Spot], goal: Vector3, heart: Vector3, facing: Vector3, kind: Kind, count: int) -> [Vector3] {
     let right = Vector3(-facing.Z, 0, facing.X)
-    let round = kind.kit().round
-    let apart = round * 2 * APART
+    let radius = kind.kit().radius
+    let apart = radius * 2 * APART
     let found: [Vector3] = []
 
     for near in [true, false] {
@@ -54,31 +54,31 @@ fn places(ways: Ways, taken: Crowd[Spot], goal: Vector3, heart: Vector3, facing:
 
                     let place = heart + right * (column * apart) - facing * (row * apart)
 
-                    if ways.slide(place, place) != place or not fits(taken, place, round) {
+                    if ways.slide(place, place) != place or not fits(taken, place, radius) {
                         continue
                     }
 
                     -- The second time round, those near by are found already.
-                    if is_by(ways, place, goal) != near or not near and not ways.leads(place, goal) {
+                    if is_by(ways, place, goal) != near or (not near and not ways.leads(place, goal)) {
                         continue
                     }
 
                     found.push(place)
 
                     if found.len() == count {
-                        return take_all(taken, found, round)
+                        return take_all(taken, found, radius)
                     }
                 }
             }
         }
     }
 
-    take_all(taken, found, round)
+    take_all(taken, found, radius)
 }
 
-fn take_all(taken: Crowd[Spot], places: [Vector3], round: number) -> [Vector3] {
+fn take_all(taken: Crowd[Spot], places: [Vector3], radius: number) -> [Vector3] {
     for place in places {
-        take(taken, place, round)
+        take(taken, place, radius)
     }
 
     places
@@ -96,7 +96,7 @@ fn taken_by_others(units: [Unit]) -> Crowd[Spot] {
         }
 
         if unit.leg.has_place() or not unit.going {
-            take(taken, unit.place, unit.kit.round)
+            take(taken, unit.place, unit.kit.radius)
             continue
         }
 
@@ -105,8 +105,8 @@ fn taken_by_others(units: [Unit]) -> Crowd[Spot] {
         if not counted.has(march) {
             counted.add(march)
 
-            for place in march.free {
-                take(taken, place, unit.kit.round)
+            for place in march.places_left {
+                take(taken, place, unit.kit.radius)
             }
         }
     }
@@ -141,13 +141,13 @@ fn marches_to(field: Field, units: [Unit], goal: Vector3) -> [Kind: March] {
         let front = if coming.Magnitude > 1 { coming.Unit } else { Vector3(0, 0, 1) }
 
         -- As many rows as half a block of so many, in front of the middle one and behind it.
-        let deep = math.sqrt(count / 8) * kind.kit().round * 2 * APART
+        let deep = math.sqrt(count / 8) * kind.kit().radius * 2 * APART
         let heart = if behind == 0 { end } else { end - front * (behind + deep) }
-        let free = places(ways, taken, end, heart, front, kind, count)
+        let ends = places(ways, taken, end, heart, front, kind, count)
         behind += if behind == 0 { deep } else { deep * 2 }
-        farthest_first(ways, free, bend, end)
+        farthest_first(ways, ends, bend, end)
         let pace = if kind == .Car and count < units.len() { ALONG } else { math.huge }
-        marches[kind] = March(ways: ways, goal: end, free: free, count: count, front: front, pace: pace)
+        marches[kind] = March(ways: ways, goal: end, places_left: ends, count: count, front: front, pace: pace)
     }
 
     marches
@@ -181,16 +181,16 @@ fn middle_of(units: [Unit]) -> Vector3 {
 }
 
 -- Seen from the last bend, or past the goal where the bend doesn't see the place.
-fn farthest_first(ways: Ways, free: [Vector3], bend: Vector3, goal: Vector3) {
-    let round = (goal - bend).Magnitude
+fn farthest_first(ways: Ways, places: [Vector3], bend: Vector3, goal: Vector3) {
+    let to_goal = (goal - bend).Magnitude
     let walks: [Vector3: number] = [:]
 
-    for place in free {
+    for place in places {
         let sees = ways.straight(bend, place)
-        walks[place] = if sees { (place - bend).Magnitude } else { round + (place - goal).Magnitude }
+        walks[place] = if sees { (place - bend).Magnitude } else { to_goal + (place - goal).Magnitude }
     }
 
-    free.sort(|a, b| walks[a]! > walks[b]!)
+    places.sort(|a, b| walks[a]! > walks[b]!)
 }
 
 fn marches_after(field: Field, units: [Unit], prey: Unit) -> [Kind: March] {
@@ -201,7 +201,7 @@ fn marches_after(field: Field, units: [Unit], prey: Unit) -> [Kind: March] {
             marches[unit.kind] = March(
                 ways: field.ways_for(unit.kind),
                 goal: prey.at,
-                free: [],
+                places_left: [],
                 count: units.len(),
                 prey: prey,
             )
@@ -213,18 +213,18 @@ fn marches_after(field: Field, units: [Unit], prey: Unit) -> [Kind: March] {
 
 let WAITING = 20        -- orders one after another that a unit remembers: more are left out
 
--- Gives units an order: they start on it now, or after what they were told before.
+-- Gives units an order: they start on it now, or, `queued`, after what they still have to do.
 pub fn give(field: Field, units: [Unit], order: Order, queued: bool = false, on_guard: bool = false) {
     let task = Task(order: order, units: units, on_guard: on_guard)
 
     for unit in units {
-        if queued and unit.task != nil {
-            if unit.later.len() < WAITING {
-                unit.later.push(task)
-            }
-        } else {
+        let idle = unit.task == nil
+
+        if idle or not queued {
             unit.later.clear()
             start(field, unit, task)
+        } else if unit.later.len() < WAITING {
+            unit.later.push(task)
         }
     }
 }
@@ -240,14 +240,18 @@ fn marches_for(field: Field, task: Task) -> [Kind: March] {
     }
 }
 
+-- The first who starts on an order works out its marches, for everybody it was given to.
+fn shared_marches(field: Field, task: Task) -> [Kind: March] {
+    let marches = task.marches ?? marches_for(field, task)
+    task.marches = marches
+    marches
+}
+
 fn start(field: Field, unit: Unit, task: Task) {
     unit.task = task
     unit.holds = false
 
-    let marches = task.marches ?? marches_for(field, task)
-    task.marches = marches
-
-    if let march = marches[unit.kind] {
+    if let march = shared_marches(field, task)[unit.kind] {
         join(unit, march)
     } else {
         stay(unit)
@@ -273,11 +277,15 @@ fn stay(unit: Unit) {
 let AGAIN = 10          -- steps between two looks where a prey went
 let STRAYS = 8          -- studs it goes before the way is worked out again
 
+-- Whose chase has just ended, and who have no place yet.
+let caught: [Unit] = []
+
 -- Whoever did what they were told goes on to what comes next.
 pub fn carry_on(field: Field, tick: int, seen: fn(Side, Vector3) -> bool) {
     for unit in Unit {
         let task = unit.task ?? continue
 
+        -- Once for the whole order: the first of its units looks for all of them.
         if tick >= task.looked + AGAIN {
             if let prey = prey_of(unit) {
                 task.looked = tick
@@ -296,9 +304,76 @@ pub fn carry_on(field: Field, tick: int, seen: fn(Side, Vector3) -> bool) {
 
             if unit.march?.prey != nil {
                 stay(unit)
+
+                if not caught.contains(unit) {
+                    caught.push(unit)
+                }
             }
         }
     }
+
+    spread(field)
+}
+
+let SPREAD = 14         -- rings round where somebody stands
+let WIDER = 0.4         -- studs: more than they need between two of them
+let AT_ONCE = 10        -- find a place in a step: it is much work in a crowd
+
+-- After a chase each stands where there is room for them, near where they are, and out of narrow ways: the cars
+-- first, then those in the middle of the crowd, and whoever is round them moves out.
+fn spread(field: Field) {
+    let units = caught.filter(|unit| Unit.has(unit) and unit.task == nil)
+    caught.clear()
+
+    if units.len() == 0 {
+        return
+    }
+
+    let taken = taken_by_others(units)
+    let middle = middle_of(units)
+
+    units.sort(|a, b| {
+        let first = a.kind == .Car
+        if first != (b.kind == .Car) { first } else { (a.at - middle).Magnitude < (b.at - middle).Magnitude }
+    })
+
+    for (i, unit) in units.enumerate() {
+        if i > AT_ONCE {
+            caught.push(unit)
+            continue
+        }
+
+        unit.place = place_near(field, taken, unit)
+        unit.leg = .Straight
+        unit.close = 0
+        unit.going = unit.place != unit.at
+        take(taken, unit.place, unit.kit.radius + WIDER)
+    }
+}
+
+fn place_near(field: Field, taken: Crowd[Spot], unit: Unit) -> Vector3 {
+    let ways = field.ways_for(unit.kind)
+    let step = unit.kit.radius
+
+    for roomy in [true, false] {
+        for ring in 0..SPREAD {
+            let around = math.max(ring * 6, 1)
+
+            for i in 1..around {
+                let angle = i / around * math.pi * 2
+                let place = unit.at + Vector3(math.cos(angle), 0, math.sin(angle)) * (ring * step)
+
+                if fits(taken, place, step)
+                    and ways.slide(place, place) == place
+                    and (not roomy or field.has_room(place))
+                    and ways.straight(unit.at, place) {
+                        return place
+                    }
+            }
+        }
+    }
+
+    unit.at
 }
 
 -- A prey that nobody sees any more is looked for where it was last.
@@ -321,10 +396,8 @@ fn is_done(unit: Unit, task: Task, seen: fn(Side, Vector3) -> bool) -> bool {
         return near < STRAYS and not seen(unit.side, prey.at)
     }
 
-    -- On the way to somewhere else nobody takes a place: all go on once they come by.
-    if unit.later.len() > 0 {
-        unit.leg.has_place() and (near < 10 + math.sqrt(march.count) * 2.5 or not unit.going)
-    } else {
-        unit.leg.has_place() and not unit.going
-    }
+    -- On the way to somewhere else nobody walks up to a place: all go on once they come by.
+    let stands = not unit.going
+    let comes_by = unit.later.len() > 0 and near < 10 + math.sqrt(march.count) * 2.5
+    unit.leg.has_place() and (stands or comes_by)
 }

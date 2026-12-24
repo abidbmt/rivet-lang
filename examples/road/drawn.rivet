@@ -131,7 +131,9 @@ client fn put(shown: Shown, found: Aboard) {
     stand_on(motion, chassis, my_ground)
 
     for i in 1..chassis.axles.len() * 2 {
-        let place = studs(motion.at * (motion.wheel(chassis, i) ?? continue))
+        -- `nil` for a wheel that has come off.
+        let wheel = motion.wheel(chassis, i) ?? continue
+        let place = studs(motion.at * wheel)
         shown.wheels[i * 2 - 1].CFrame = place
         shown.wheels[i * 2].CFrame = place
     }
@@ -169,7 +171,8 @@ client fn stands_at(mover: Mover, man: Man) -> (CFrame, number)? {
         return ((screen.place(mover) ?? return nil), 1.62)
     }
 
-    let found = aboard(screen.at.thing(seat.car) ?? return nil) ?? return nil
+    let car = screen.at.thing(seat.car) ?? return nil
+    let found = aboard(car) ?? return nil
     let place = found.vehicle.places[seat.place]
 
     if not place.seen {

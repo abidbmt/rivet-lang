@@ -1,0 +1,276 @@
+use looks.{BONES, CHAPEL, HALL, Look, PASSAGE, STAIR, TREASURY}
+use map.{CELL, DEEP, WIDE, is_stone, marked, middle, square}
+
+-- What the map's letters make: rooms and passages, their walls, and where their vaults meet. All of it in squares.
+
+pub struct Wall {
+    -- The open square before it, and which way the stone lies from there.
+    column: int
+    row: int
+    over: int
+    down: int
+}
+
+pub struct Bay {
+    -- Where it begins and ends, in squares; at a pillar that is half a square in.
+    left: number
+    right: number
+    top: number
+    bottom: number
+}
+
+pub struct Room {
+    left: int
+    top: int
+    right: int
+    bottom: int
+    bays: [Bay] = []
+    look: Look
+
+    fn has(self, column: int, row: int) -> bool {
+        column >= self.left and column <= self.right and row >= self.top and row <= self.bottom
+    }
+
+    fn size(self) -> int {
+        (self.right - self.left + 1) * (self.bottom - self.top + 1)
+    }
+}
+
+-- One square on, one of four ways.
+pub struct Way {
+    over: int
+    down: int
+}
+
+pub let AROUND = [Way(over: 1, down: 0), Way(over: -1, down: 0), Way(over: 0, down: 1), Way(over: 0, down: -1)]
+let NARROW = 3              -- squares: what is no wider is a passage
+let BESIDE = 4 * CELL       -- what is so near is beside it
+
+fn open_around(column: int, row: int) -> int {
+    AROUND.count(|way| not is_stone(column + way.over, row + way.down))
+}
+
+-- One stone by itself.
+pub fn is_pillar(column: int, row: int) -> bool {
+    is_stone(column, row) and open_around(column, row) == 4
+}
+
+-- A square with one way out: a niche in a passage, no width of it.
+pub fn is_niche(column: int, row: int) -> bool {
+    not is_stone(column, row) and open_around(column, row) == 1
+}
+
+fn shut(column: int, row: int) -> bool {
+    is_stone(column, row) and not is_pillar(column, row) or is_niche(column, row)
+}
+
+-- The squares from one wall to the other through this one: the first of them, and how many.
+pub fn span(column: int, row: int, over: int, down: int) -> (int, int) {
+    var before = 0
+    var after = 0
+
+    while not shut(column - over * (before + 1), row - down * (before + 1)) {
+        before += 1
+    }
+
+    while not shut(column + over * (after + 1), row + down * (after + 1)) {
+        after += 1
+    }
+
+    (if over != 0 { column - before } else { row - before }, before + after + 1)
+}
+
+pub fn is_passage(column: int, row: int) -> bool {
+    if is_stone(column, row) {
+        return false
+    }
+
+    if is_niche(column, row) {
+        return true
+    }
+
+    let (_, wide) = span(column, row, 1, 0)
+    let (_, deep) = span(column, row, 0, 1)
+    math.min(wide, deep) <= NARROW
+}
+
+fn of_a_room(column: int, row: int) -> bool {
+    is_pillar(column, row) or not is_stone(column, row) and not is_passage(column, row)
+}
+
+-- From one wall to the other, by way of the pillars between.
+fn cuts(first: int, last: int, pillars: [int]) -> [number] {
+    let at: [number] = [first]
+
+    for pillar in pillars {
+        at.push(pillar + 0.5)
+    }
+
+    at.push(last + 1)
+    at
+}
+
+fn bays(room: Room) -> [Bay] {
+    let columns: [int] = []
+    let rows: [int] = []
+
+    for row in room.top..room.bottom {
+        for column in room.left..room.right {
+            if is_pillar(column, row) {
+                if not columns.contains(column) {
+                    columns.push(column)
+                }
+
+                if not rows.contains(row) {
+                    rows.push(row)
+                }
+            }
+        }
+    }
+
+    columns.sort(|a, b| a < b)
+    rows.sort(|a, b| a < b)
+    let across = cuts(room.left, room.right, columns)
+    let along = cuts(room.top, room.bottom, rows)
+    let found: [Bay] = []
+
+    for i in 1..across.len() - 1 {
+        for k in 1..along.len() - 1 {
+            found.push(Bay(left: across[i], right: across[i + 1], top: along[k], bottom: along[k + 1]))
+        }
+    }
+
+    found
+}
+
+pub fn find_rooms() -> [Room] {
+    let found: [Room] = []
+
+    for row in 0..DEEP - 1 {
+        for column in 0..WIDE - 1 {
+            if not of_a_room(column, row) or found.any(|room| room.has(column, row)) {
+                continue
+            }
+
+            var right = column
+
+            while of_a_room(right + 1, row) and not found.any(|room| room.has(right + 1, row)) {
+                right += 1
+            }
+
+            var bottom = row
+            var whole = true
+
+            while whole {
+                for at in column..right {
+                    whole = whole and of_a_room(at, bottom + 1)
+                }
+
+                if whole {
+                    bottom += 1
+                }
+            }
+
+            let room = Room(left: column, top: row, right: right, bottom: bottom, look: PASSAGE)
+            room.bays = bays(room)
+            found.push(room)
+        }
+    }
+
+    give_looks(found)
+    found
+}
+
+-- The room of the steps, by where a visit begins, the room of the chest, and the others by their size.
+fn give_looks(rooms: [Room]) {
+    let chest = marked("c").first()
+    let rest: [Room] = []
+
+    for room in rooms {
+        if room.has(6, 34) {
+            room.look = STAIR
+        } else if chest != nil and room.has(square(chest.X), square(chest.Z)) {
+            room.look = TREASURY
+        } else {
+            rest.push(room)
+        }
+    }
+
+    rest.sort(|a, b| a.size() > b.size())
+
+    for (i, room) in rest.enumerate() {
+        room.look = if i == 1 { HALL } else if i % 2 == 0 { BONES } else { CHAPEL }
+    }
+}
+
+-- How many squares one sees from a wall straight into the crypt.
+pub fn looks(wall: Wall) -> int {
+    var far = 0
+
+    while not is_stone(wall.column - wall.over * far, wall.row - wall.down * far) {
+        far += 1
+    }
+
+    far
+}
+
+-- The walls of a room, side by side as they stand, broken where a passage opens.
+pub fn walls(room: Room) -> [[Wall]] {
+    let found: [[Wall]] = []
+
+    for Way(over, down) in AROUND {
+        var run: [Wall] = []
+        let along = if over != 0 { room.bottom - room.top } else { room.right - room.left }
+
+        for i in 0..along {
+            let column = if over > 0 { room.right } else if over < 0 { room.left } else { room.left + i }
+            let row = if down > 0 { room.bottom } else if down < 0 { room.top } else { room.top + i }
+
+            if is_stone(column + over, row + down) {
+                run.push(Wall(column: column, row: row, over: over, down: down))
+            } else if run.len() > 0 {
+                found.push(run)
+                run = []
+            }
+        }
+
+        if run.len() > 0 {
+            found.push(run)
+        }
+    }
+
+    found
+}
+
+-- The two squares of a room's walls from which one sees farthest, so what stands there is seen from afar. With `by`,
+-- of those so near to a place.
+pub fn far_seen(room: Room, by: Vector3? = nil) -> (Wall, Wall)? {
+    var best: (Wall, Wall)? = nil
+    var most = 0
+
+    for run in walls(room) {
+        for i in 1..run.len() - 1 {
+            let off = if by != nil { (foot(run[i]).Position - by).Magnitude } else { 0 }
+
+            if off > BESIDE {
+                continue
+            }
+
+            let far = looks(run[i]) + looks(run[i + 1])
+
+            if far > most {
+                most = far
+                best = (run[i], run[i + 1])
+            }
+        }
+    }
+
+    best
+}
+
+-- The middle of a wall's foot, and the way from it into the room.
+pub fn foot(wall: Wall) -> CFrame {
+    let out = Vector3(wall.over, 0, wall.down)
+    let at = middle(wall.column, wall.row) + out * CELL / 2
+    CFrame.lookAt(at, at + out)
+}

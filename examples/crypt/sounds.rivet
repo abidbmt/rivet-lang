@@ -1,53 +1,158 @@
-use rivet.sound.{Recording, load_sounds, play}
-use arena.{screen, shows}
-use fighter.{Noise}
-use rivet.melee.{Clash}
+use rivet.sound.{Recording, Says, load_sounds}
+use fighter.{Near, body_of}
+use takes.{TAKES}
 
--- STAND-IN sounds from Roblox's own library, until the crypt has its own.
+-- Every sound of the crypt. They lie in one file, all as loud as each other there, so that `loud` alone says how loud
+-- each is here. A blow at the player is loudest, then their own; a fight of others is half as loud, and the room a tenth.
 
-asset struct Steel {
-    @id(9120972444)
-    swish: Sound
-
-    @id(9120811299)
-    stopped: Sound
-
-    @id(9120871244)
-    struck: Sound
+asset struct Sounds {
+    @id(73258720273140)
+    sheet: Sound
 }
 
-client let SWISH = Recording(file: Steel.swish, loud: 0.4, differs: 0.07, carries: 35)
-client let STOPPED = Recording(file: Steel.stopped, loud: 0.8, differs: 0.07, carries: 40, says: .Some)
-client let STRUCK = Recording(file: Steel.struck, loud: 0.7, differs: 0.07, carries: 40, says: .Some)
+-- What a fighter is told by, for each kind.
+pub struct Voice {
+    -- What they do before a light blow and before a heavy one. No two sound alike.
+    light: Warning
+    heavy: Warning
 
-client fn place_of(id: int) -> Vector3? {
-    let man = screen.at.thing(id) ?? return nil
-    screen.place(man)?.Position
+    -- Steel on them, what they say to it, and their fall.
+    met: Recording
+    hurt: Recording
+    falls: Recording
+
+    -- They have become aware of somebody.
+    wakes: Recording
+    step: Recording
 }
 
--- A blow is heard where the body is drawn, and goes with it.
-client fn from_man(recording: Recording, id: int, speed: number) {
-    play(recording, follow: || place_of(id), speed: speed, by: id)
+-- The same before a blow at this player, and before one at somebody else.
+pub struct Warning {
+    at_me: Recording
+    at_another: Recording
+
+    -- How long it is, about, in seconds.
+    long: number
 }
 
-client fn sound(clash: Clash) {
-    match clash {
-        Swings(of, place) => from_man(SWISH, of, if place >= 4 { 0.75 } else { 1 })
-        Hits(of, _, _, _) => from_man(STRUCK, of, 0.9)
-        Blocks(of, _) => from_man(STOPPED, of, 0.8)
-        Parries(of, _) => from_man(STOPPED, of, 1.35)
-        Winds(of, _) => from_man(SWISH, of, 0.55)
-        Clanks(_, at) => play(STOPPED, at, speed: 0.95)
+client fn warning(takes: [(number, number)]) -> Warning {
+    var long = 0.0
+
+    for (from, to) in takes {
+        long += (to - from) / takes.len()
     }
+
+    Warning(
+        at_me: Recording(file: Sounds.sheet, takes: takes, differs: 0.03, near: 4, carries: 30, says: .Danger),
+        at_another: Recording(file: Sounds.sheet, takes: takes, loud: 0.3, carries: 22, says: .Some),
+        long: long,
+    )
 }
+
+client fn cry(takes: [(number, number)], loud: number, carries: number = 30) -> Recording {
+    Recording(file: Sounds.sheet, takes: takes, loud: loud, carries: carries, says: .Some)
+}
+
+client fn step(takes: [(number, number)], loud: number, carries: number) -> Recording {
+    Recording(file: Sounds.sheet, takes: takes, loud: loud, differs: 0.08, near: 1.5, carries: carries, warns: 4)
+}
+
+-- What only this player hears of themselves, in their own head.
+client fn own(takes: [(number, number)], loud: number, says: Says = .Some) -> Recording {
+    Recording(file: Sounds.sheet, takes: takes, loud: loud, says: says)
+}
+
+client fn far_off(takes: [(number, number)], loud: number, carries: number) -> Recording {
+    Recording(file: Sounds.sheet, takes: takes, loud: loud, near: 12, carries: carries, says: .Much)
+}
+
+client let VOICES: [string: Voice] = [
+    "Friend": Voice(
+        light: warning(TAKES.man_effort),
+        heavy: warning(TAKES.man_heave),
+        met: cry(TAKES.on_flesh, 0.7),
+        hurt: cry(TAKES.man_hurt, 0.5),
+        falls: Recording(file: Sounds.sheet, takes: TAKES.man_down, carries: 45, says: .Much),
+        wakes: cry(TAKES.man_effort, 0.3),
+        step: step(TAKES.step, 0.16, 14),
+    ),
+    "Skeleton": Voice(
+        light: warning(TAKES.bone_light),
+        heavy: warning(TAKES.bone_heavy),
+        met: cry(TAKES.on_bone, 0.9),
+        hurt: cry(TAKES.bone_hurt, 0.35),
+        falls: cry(TAKES.bone_falls, 0.7),
+        wakes: cry(TAKES.bone_wakes, 0.4),
+        step: step(TAKES.bone_step, 0.3, 16),
+    ),
+    "Shield-bearer": Voice(
+        light: warning(TAKES.mail_light),
+        heavy: warning(TAKES.mail_heavy),
+        met: cry(TAKES.on_mail, 0.9),
+        hurt: cry(TAKES.mail_hurt, 0.4),
+        falls: cry(TAKES.mail_falls, 0.7),
+        wakes: cry(TAKES.mail_wakes, 0.4),
+        step: step(TAKES.mail_step, 0.32, 18),
+    ),
+    "Brute": Voice(
+        light: warning(TAKES.brute_light),
+        heavy: warning(TAKES.brute_heavy),
+        met: cry(TAKES.on_brute, 1),
+        hurt: cry(TAKES.brute_hurt, 0.5),
+        falls: cry(TAKES.brute_falls, 0.9, 45),
+        wakes: Recording(file: Sounds.sheet, takes: TAKES.brute_wakes, loud: 0.7, near: 5, carries: 60, says: .Much),
+        step: step(TAKES.brute_step, 0.6, 26),
+    ),
+]
+
+pub client fn voice_of(near: Near) -> Voice {
+    VOICES[body_of(near).name] ?? error("no voice for {body_of(near).name}")
+}
+
+-- Blows
+pub client let SWISH = Recording(file: Sounds.sheet, takes: TAKES.swish, loud: 0.45, carries: 20)
+pub client let HEAVE = Recording(file: Sounds.sheet, takes: TAKES.heave, loud: 0.7, carries: 25)
+pub client let CLANK = cry(TAKES.clank, 0.7)
+pub client let BLOCK = cry(TAKES.block, 0.9)
+
+-- The shield won't stop many more.
+pub client let BLOCK_WEAK = Recording(file: Sounds.sheet, takes: TAKES.block_weak, says: .Much)
+pub client let BROKEN = Recording(file: Sounds.sheet, takes: TAKES.broken, says: .Much)
+pub client let PARRY = Recording(file: Sounds.sheet, takes: TAKES.parry, loud: 1.4, differs: 0.02, near: 4, says: .Danger)
+pub client let PARRY_THERE = Recording(file: Sounds.sheet, takes: TAKES.parry, loud: 0.4, differs: 0.02, says: .Some)
+
+-- The player's own
+pub client let ON_ME = own(TAKES.on_me, 0.7, says: .Much)
+pub client let MY_HURT = own(TAKES.man_hurt, 0.35)
+pub client let MY_EFFORT = own(TAKES.man_effort, 0.22)
+pub client let MY_HEAVE = own(TAKES.man_heave, 0.35)
+pub client let MY_FALL = own(TAKES.man_down, 0.9, says: .Much)
+pub client let MY_GUARD = own(TAKES.guard, 0.25)
+pub client let MY_WALK = own(TAKES.step, 0.09, says: .Little)
+pub client let MY_RUN = own(TAKES.run, 0.14, says: .Little)
+pub client let MY_CREEP = own(TAKES.creep, 0.05, says: .Little)
+pub client let MY_SPLASH = own(TAKES.splash, 0.12, says: .Little)
+pub client let MY_BREATH = own(TAKES.breath, 0.3)
+pub client let MY_HEART = own(TAKES.heart, 0.6)
+pub client let FOUND = own(TAKES.found, 0.4)
+
+-- Others
+pub client let SPLASH = step(TAKES.splash, 0.25, 18)
+pub client let RUNS = step(TAKES.run, 0.2, 18)
+pub client let CALLS = Recording(file: Sounds.sheet, takes: TAKES.man_calls, loud: 0.7, carries: 45, says: .Much)
+
+-- The room
+pub client let FIRE = Recording(file: Sounds.sheet, takes: TAKES.fire, loud: 0.16, near: 1.5, carries: 9)
+pub client let WIND = Recording(file: Sounds.sheet, takes: TAKES.wind, loud: 0.2, near: 5, carries: 34)
+pub client let DRIP = Recording(file: Sounds.sheet, takes: TAKES.drip, loud: 0.14, differs: 0.12, carries: 25)
+
+-- The rush
+pub client let CHEST = far_off(TAKES.chest, 0.7, 60)
+pub client let GATE = far_off(TAKES.gate, 0.9, 200)
+pub client let DRUM = far_off(TAKES.drum, 0.9, 200)
+pub client let HORN = far_off(TAKES.horn, 0.9, 200)
+pub client let HOST = far_off(TAKES.host, 0.6, 200)
 
 client {
-    load_sounds([SWISH, STOPPED, STRUCK])
-
-    shows.push(|noise: Noise| {
-        match noise {
-            Notice(of) => from_man(STOPPED, of, 0.5)
-            Fight(clash) => sound(clash)
-        }
-    })
+    load_sounds([SWISH])    -- all of them are in that one file
 }

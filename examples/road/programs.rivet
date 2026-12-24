@@ -56,8 +56,7 @@ pub fn friend(x: number, ahead: number) -> int {
     number
 }
 
--- Whether a player sits in it.
-fn led(number: int) -> bool {
+fn player_aboard(number: int) -> bool {
     for (man, _) in crew_of(number) {
         if man.player != nil {
             return true
@@ -77,7 +76,7 @@ fn fill_seats(number: int) {
     for place in 1..car.model.table().places.len() {
         if sits_in(mover, place) == nil {
             let man = arena.add()
-            man.kept().makes_room = true
+            man.kept().stands_in = true
 
             if not sit(man, number, place) {
                 arena.remove(man)
@@ -89,29 +88,31 @@ fn fill_seats(number: int) {
 }
 
 -- The players who got out of it and are still on foot.
-fn waits_for(number: int) -> [Mover] {
-    arena.at.things().filter(|mover| mover.player != nil and mover.kept().left == number)
+fn walkers_of(number: int) -> [Mover] {
+    arena.at.things().filter(|mover| mover.player != nil and mover.kept().got_out_of == number)
 }
 
 pub fn run_programs(tick: int) {
     for friend in friends {
-        let left = waits_for(friend.number)
+        let walkers = walkers_of(friend.number)
 
         if let at = asked[friend.number] {
             order(friend, at, tick)
             asked.remove(friend.number)
 
             -- The crew drives on without them.
-            for mover in left {
-                mover.kept().left = 0
+            for mover in walkers {
+                mover.kept().got_out_of = 0
             }
         }
 
-        let led = led(friend.number)
-        friend.stays = not led or left.len() > 0
+        let rides = player_aboard(friend.number)
+        let waits = walkers.len() > 0
+        friend.stays = waits or not rides
 
-        -- Somebody has to brake at once for who gets out.
-        if led and tick % RATE == 0 or left.len() > 0 {
+        -- Programs take the free seats once a second, and at once when somebody got out: he may have been the driver, and
+        -- the car has to brake.
+        if waits or (rides and tick % RATE == 0) {
             fill_seats(friend.number)
         }
     }

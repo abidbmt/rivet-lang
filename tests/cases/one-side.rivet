@@ -1,7 +1,8 @@
 -- A top-level `let` that both sides could have a copy of, which the server's
 -- code alone changes through a function or a method, is the server's, and one
 -- that the client's changes alone is the client's. One that each side's code
--- changes the same way is each side's own.
+-- changes the same way is each side's own, and so is one that something else
+-- holds too, or whose changes the other side never reads.
 struct Box {
     at: Vector3
     wide: number = 4
@@ -35,6 +36,11 @@ struct Shell {
     }
 }
 
+-- Shells that a vehicle holds too: the server changes them by that name.
+struct Vehicle {
+    shells: [Shell]
+}
+
 fn widen(field: Field, by: number) {
     for box in field.boxes {
         box.wide += by
@@ -51,6 +57,9 @@ let field = Field()
 let wide = Field(boxes: [Box(at: Vector3.zero)])
 let empty = Field()
 let solid = Shell(speed: 800)
+let heavy = Shell(speed: 700)
+let light = Shell(speed: 900)
+let car = Vehicle(shells: [heavy])
 let marked = Field()
 client let mine = made()
 
@@ -59,7 +68,12 @@ widen(wide, 2)
 print(solid.falls(3))
 print(empty.near(Vector3.zero)?.wide ?? 0)
 
+print(car.shells[1].falls(2))
+print(light.speed)
+
 client {
+    print(heavy.falls(2))
+    print(light.falls(2))
     print(field.near(Vector3.zero)?.wide ?? 0)
     print(wide.boxes.len())
     print(empty.near(Vector3.zero)?.wide ?? 0)

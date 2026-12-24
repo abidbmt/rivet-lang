@@ -283,6 +283,21 @@ fn baseplate_top_is_at_zero() {
     assert!(part.get("Position").is_none());
 }
 
+/// A place made without a template says how it is lit, as the owner's does:
+/// without that, nothing in it threw a shadow.
+#[test]
+fn a_bare_place_says_how_it_is_lit() {
+    use rivet::place::{Dom, Value};
+    let dom = Dom::read(&rivet::project::baseplate().write().unwrap()).unwrap();
+    let lighting = &dom.instances[dom.child_of_class(None, "Lighting").unwrap()];
+    assert_eq!(lighting.get("LightingStyle"), Some(&Value::Enum(0)));
+    assert_eq!(
+        lighting.get("PrioritizeLightingQuality"),
+        Some(&Value::Bool(true))
+    );
+    assert_eq!(lighting.get("Technology"), Some(&Value::Enum(3)));
+}
+
 #[test]
 fn archive_hashes_match_their_published_values() {
     use rivet::archive::{blake3, crc32, hex, sha256};

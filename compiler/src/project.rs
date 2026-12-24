@@ -1684,6 +1684,12 @@ pub fn baseplate() -> Dom {
     // Without a Sky Roblox draws no Atmosphere, and says nothing (seen in
     // Studio 0.752, 2026-12-24).
     let lighting = dom.service("Lighting");
+    // In a file that doesn't say how it is lit, a car had no shadow (Studio,
+    // 2026-12-24). The owner's template says these: Realistic, lighting
+    // before view distance, and the older ShadowMap.
+    dom.instances[lighting].set("LightingStyle", Value::Enum(0));
+    dom.instances[lighting].set("PrioritizeLightingQuality", Value::Bool(true));
+    dom.instances[lighting].set("Technology", Value::Enum(3));
     dom.add(Instance::new("Sky", "Sky"), Some(lighting));
     dom
 }
