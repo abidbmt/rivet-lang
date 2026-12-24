@@ -1,7 +1,7 @@
 use rivet.bullet.{Cartridge, reach}
 use rivet.hands.{flash}
 use arena.{arena, screen}
-use field.{METRE, my_field}
+use field.{METRE, field}
 use soldier.{Hands, numbers, stand}
 use view.{gaze}
 
@@ -84,7 +84,7 @@ client remote fn guns_fire(muzzles: [Vector3]) {
 
     for night in [false, true] {
         for at in muzzles {
-            let shown = flash(CFrame(at * METRE), |from, to| my_field.sees(from, to), night: night)
+            let shown = flash(CFrame(at * METRE), |from, to| field.sees(from, to), night: night)
             let light = if shown?.lamp != nil { " and a light" } else { "" }
             seen.push("{shown?.particles ?? 0}{light}")
         }

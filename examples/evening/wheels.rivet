@@ -168,7 +168,7 @@ pub fn go_on(truck: Truck, car: CarMotion, hands: Pedals, tried: Trying) {
     -- As fast as it can still go round the bend ahead, and stop where it is to stop.
     let turned = 1 - math.max(car.at.LookVector.Dot((ahead(looks, 10 + speed * 2) - car.at.Position).Unit), 0)
     let off = (the_road.at(along) - car.at.Position) * Vector3(1, 0, 1) / METRE
-    let slow = if tried.side != 0 or not faces or off.Magnitude > 2 { 3 } else { math.lerp(numbers.driving.speed, 4, math.min(turned * 4, 1)) }
+    let slow = if tried.side != 0 or not faces or off.Magnitude > 2 { 3 } else { math.lerp(numbers.driving.speed, 4, math.min(turned * 9, 1)) }
     let safe = math.min(slow, if faces { math.sqrt(2 * 1.5 * math.max(math.abs(left) - 0.5, 0.2)) } else { 3 })
     hands.gas = math.clamp((safe - speed) * 0.6, -1, 1)
 

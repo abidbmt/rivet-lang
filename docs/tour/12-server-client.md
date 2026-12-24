@@ -24,7 +24,7 @@ local Players = game:GetService("Players")
 print(`{Players.LocalPlayer.Name}'s client starts`)
 ```
 
-`client let`, `client var` and `client fn` live on the client; `server fn` stays on the server. A `let` of a plain value, such as a number, a string or an enum case, is on both sides, and so is a list or struct written out of them, such as a weapon's moves, while no code changes it. One that the server's code changes is the server's. A function with neither mark runs on whichever side calls it.
+`client let`, `client var` and `client fn` live on the client; `server fn` stays on the server. A `let` of a plain value, such as a number, a string or an enum case, is on both sides, and so is a list or struct written out of them, such as a weapon's moves, or made by a function, `let field = farm()`, while no code changes it. One that the server's code changes is the server's. A function with neither mark runs on whichever side calls it.
 
 ```rivet
 let MAX_SPEED = 24

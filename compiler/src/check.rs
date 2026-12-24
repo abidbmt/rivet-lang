@@ -26,6 +26,7 @@ use crate::types::{
     UNIT,
 };
 
+mod both;
 mod copies;
 mod lines;
 mod owners;
@@ -155,6 +156,7 @@ pub fn check_names(
         naming: None,
         top_vars: HashSet::new(),
         one_side: HashMap::new(),
+        not_same: Vec::new(),
         told_once: Vec::new(),
     };
     c.diags.extend(text_diags);
@@ -185,6 +187,8 @@ pub fn check_names(
     c.heard();
     c.helpers_in_tests();
     c.top_lines();
+    c.changed_tables();
+    c.made_on_both();
     c.changed_tables();
     c.changed_on_one();
     c.below_sides();
@@ -851,6 +855,9 @@ struct Checker<'a> {
     /// Each `let` of both sides that is one side's as its code alone changes
     /// it, and the call that does: `field.box(...)`.
     one_side: HashMap<LocalId, String>,
+    /// Why each side can't make its own of a top-level `let`, by what making
+    /// it does: "rolls a number".
+    not_same: Vec<(LocalId, String)>,
     /// Where a step has a client read what only the server has, and where
     /// that is told with the `if at.server` it goes under.
     told_once: Vec<(Span, Span)>,
@@ -2779,7 +2786,7 @@ impl<'a> Checker<'a> {
                 && local.side == Side::Both
                 && matches!(
                     self.p.types.get(self.p.types.base(local.ty)),
-                    Ty::List(_) | Ty::Struct(..)
+                    Ty::List(_) | Ty::Map(..) | Ty::Set(_) | Ty::Struct(..)
                 )
             {
                 local.side = Side::Server;
@@ -21307,10 +21314,7 @@ impl<'a> Checker<'a> {
             Ty::Result(_, e) => Some(*e),
             _ => None,
         });
-        let mut call = v;
-        while let TExprKind::Await(inner) = self.p.expr(call).kind {
-            call = inner;
-        }
+        let call = self.awaited(v);
         let (fails_with, kind, ty) = match self.p.types.get(vty).clone() {
             Ty::Result(t, e) => (e, TExprKind::Try(v), t),
             Ty::Error => return v,
@@ -21319,6 +21323,7 @@ impl<'a> Checker<'a> {
                 TExprKind::Method(..) | TExprKind::Static(..)
             ) =>
             {
+                self.try_before(call);
                 (STRING, TExprKind::TryCall(v), vty)
             }
             _ => {
@@ -21393,10 +21398,7 @@ impl<'a> Checker<'a> {
         if vty == ERROR {
             return v;
         }
-        let mut call = v;
-        while let TExprKind::Await(inner) = self.p.expr(call).kind {
-            call = inner;
-        }
+        let call = self.awaited(v);
         if !matches!(
             self.p.expr(call).kind,
             TExprKind::Method(..) | TExprKind::Static(..)
@@ -21415,7 +21417,136 @@ impl<'a> Checker<'a> {
             return self.err_expr(span);
         }
         let ty = self.p.types.add(Ty::Result(vty, STRING));
-        self.p.add(TExprKind::Catch(v), ty, span)
+        self.catch_from(v, call, ty, span)
+    }
+
+    /// `catch a().b()`: Roblox may stop `a` as well as `b`, so each is caught,
+    /// `a` first, and so is `c` in `catch b(c())`:
+    ///
+    /// ```rivet
+    /// match catch a() {
+    ///     Ok(object) => catch object.b()
+    ///     Err(why) => Err(why)
+    /// }
+    /// ```
+    fn catch_from(&mut self, v: TExprId, call: TExprId, ty: TypeId, span: Span) -> TExprId {
+        let first = self.calls_before(call).first().copied();
+        let Some(at) = first.filter(|&at| self.runs_first(call, at)) else {
+            return self.p.add(TExprKind::Catch(v), ty, span);
+        };
+        let first = self.p.expr(at).clone();
+        let object = self.read_name("object", first.ty, first.span);
+        self.p.exprs[at as usize].kind = TExprKind::Local(object);
+        let rest = self.catch_from(v, call, ty, span);
+
+        let (first_ty, first_span) = (first.ty, first.span);
+        let first = self.p.add(first.kind, first_ty, first_span);
+        let first_call = self.awaited(first);
+        let caught = self.p.types.add(Ty::Result(first_ty, STRING));
+        let scrutinee = self.catch_from(first, first_call, caught, first_span);
+
+        let why = self.read_name("why", STRING, first_span);
+        let said = self.p.add(TExprKind::Local(why), STRING, first_span);
+        let failed = self.p.add(TExprKind::MakeErr(said), ty, first_span);
+        let arm = |case: u32, name: LocalId, value: TExprId| Arm {
+            pats: vec![Pattern::Case(case, vec![Some(name)])],
+            guard: None,
+            body: Block {
+                stmts: Vec::new(),
+                tail: Some(value),
+            },
+            within: None,
+        };
+        let arms = vec![arm(0, object, rest), arm(1, why, failed)];
+        self.p.add(TExprKind::Match { scrutinee, arms }, ty, span)
+    }
+
+    /// `try a().b(c())` is `(try a()).b(try c())`.
+    fn try_before(&mut self, call: TExprId) {
+        for at in self.calls_before(call) {
+            let first = self.p.expr(at).clone();
+            let first_call = self.p.add(first.kind, first.ty, first.span);
+            let inner = self.awaited(first_call);
+            self.try_before(inner);
+            self.p.exprs[at as usize].kind = TExprKind::TryCall(first_call);
+        }
+    }
+
+    /// The Roblox calls that give a call its object, and then its values, in
+    /// the order they run: `a()` and `c()` for `a()!.b(c())`, each with its
+    /// `await`.
+    fn calls_before(&self, call: TExprId) -> Vec<TExprId> {
+        let (object, args) = match &self.p.expr(call).kind {
+            TExprKind::Method(object, _, args) => (Some(*object), args.as_slice()),
+            TExprKind::Static(_, args) => (None, args.as_slice()),
+            _ => return Vec::new(),
+        };
+        let given = object.into_iter().chain(args.iter().copied());
+        given.filter_map(|e| self.call_giving(e)).collect()
+    }
+
+    /// The Roblox call a value comes from: `a()` for `a()!.Name`. One of a
+    /// CFrame or another value of Roblox's can't fail.
+    fn call_giving(&self, mut e: TExprId) -> Option<TExprId> {
+        loop {
+            e = match self.p.expr(self.awaited(e)).kind {
+                TExprKind::Method(of, ..)
+                    if !matches!(self.p.types.get(self.p.expr(of).ty), Ty::Data(..)) =>
+                {
+                    return Some(e);
+                }
+                TExprKind::Method(of, ..) => of,
+                TExprKind::Coalesce(a, _)
+                | TExprKind::Field(a, _)
+                | TExprKind::AsClass(a, _)
+                | TExprKind::AsTag(a, _)
+                | TExprKind::AsKids(a, _) => a,
+                _ => return None,
+            };
+        }
+    }
+
+    /// Whether what a call is given before `at` runs nothing, so that `at`
+    /// may be worked out ahead of it.
+    fn runs_first(&self, call: TExprId, at: TExprId) -> bool {
+        let mut runs = false;
+        for e in self.p.children(call) {
+            if self.call_giving(e) == Some(at) {
+                break;
+            }
+            self.p.each_expr(e, &mut |x| {
+                runs |= matches!(
+                    self.p.expr(x).kind,
+                    TExprKind::Call(..)
+                        | TExprKind::Method(..)
+                        | TExprKind::Static(..)
+                        | TExprKind::Builtin(..)
+                );
+            });
+        }
+        !runs
+    }
+
+    /// What `await` waits for, or the value itself.
+    fn awaited(&self, mut e: TExprId) -> TExprId {
+        while let TExprKind::Await(inner) = self.p.expr(e).kind {
+            e = inner;
+        }
+        e
+    }
+
+    /// A name the program doesn't have, for a value read once.
+    fn read_name(&mut self, name: &str, ty: TypeId, span: Span) -> LocalId {
+        let l = self.p.locals.len() as LocalId;
+        self.p.locals.push(Local {
+            name: name.into(),
+            ty,
+            mutable: false,
+            span,
+            side: Side::Both,
+            made: Made::Read,
+        });
+        l
     }
 
     /// `value?.field` and `value?.method(...)`: nil when the value is nil,
@@ -21724,30 +21855,7 @@ impl<'a> Checker<'a> {
     /// Whether a top-level `let`'s value can be worked out again on each
     /// side: plain values with no effects, which no code can change.
     fn shareable(&self, v: TExprId) -> bool {
-        let ty = self.p.expr(v).ty;
-        let plain = match self.p.types.get(self.p.types.base(ty)) {
-            Ty::Int
-            | Ty::Number
-            | Ty::String
-            | Ty::Rich
-            | Ty::Bool
-            | Ty::Data(..)
-            | Ty::Enum(_)
-            | Ty::OwnEnum(..) => true,
-            // A table of written values, such as a game's moves or prices:
-            // each side makes its own, as it does a number.
-            Ty::List(_) => true,
-            Ty::Struct(s, _) => {
-                let def = &self.p.structs[*s as usize];
-                !def.saved
-                    && !def.per_player
-                    && def.tag.is_none()
-                    && def.children.is_none()
-                    && def.entity.is_none()
-            }
-            _ => false,
-        };
-        plain && self.pure(v)
+        self.each_its_own(self.p.expr(v).ty) && self.pure(v)
     }
 
     fn pure(&self, v: TExprId) -> bool {
@@ -22214,9 +22322,16 @@ impl<'a> Checker<'a> {
                                         "`{how}` changes a client's own alone: a `server remote fn` changes the server's"
                                     ),
                                     _ => format!(
-                                        "`{how}` changes the server's alone. Make it whole in a function, and give the client its own: `client let mine = made()`"
+                                        "`{how}` changes the server's alone. Make it whole in a function, `let {name} = made()`, and each side has its own",
+                                        name = local.name
                                     ),
                                 });
+                            } else if side == Side::Client
+                                && let Some((_, why)) = self.not_same.iter().find(|(n, _)| n == l)
+                            {
+                                wrong = wrong.help(format!(
+                                    "working it out {why}, so a client can't make the same: send it in a client remote, or give the client its own with `client let`"
+                                ));
                             }
                             errors.push(told(wrong));
                         } else if side == Side::Client
