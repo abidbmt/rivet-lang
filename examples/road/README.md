@@ -1,6 +1,6 @@
 # The road
 
-The third slice of the plan (step 6): an armoured car on a rutted road, in grey boxes until it is good to crew. Built in parts, each played before the next. Built so far: one drives, a gunner and a commander ride along, men stand in the bed of a truck, the gun fires two kinds of shell, and a car that programs crew fires back. After each hit both crews see it: through which plate, at what angle, and into what. Programs take the seats that no player has.
+The third slice of the plan (step 6): an armoured car on a rutted road, its vehicles in grey boxes until it is good to crew. Built in parts, each played before the next. Built so far: one drives, a gunner and a commander ride along, men stand in the bed of a truck, the gun fires two kinds of shell, and a car that programs crew fires back. After each hit both crews see it: through which plate, at what angle, and into what. Programs take the seats that no player has.
 
 The farm in the east is cut off. The other side holds eight places along the road, each with one to three vehicles that come out when a car of ours is near. The players clear one after another, and a truck with supplies comes behind them. When it reaches the farm, the other side closes the road again with one more at each place, and the truck has to get back to the camp. Whoever loses a car gets the next one 60 metres before the last place that was taken.
 
@@ -31,8 +31,12 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [seats.rivet](seats.rivet) | Who sits where: in, out, and from seat to seat |
 | [outline.rivet](outline.rivet), [shape.rivet](shape.rivet) | The corners of the armour, and the plain body cut from them for the picture of a hit |
 | [aboard.rivet](aboard.rivet) | A vehicle and its crew as this screen draws them |
-| [surface.rivet](surface.rivet) | The ground as one surface of triangles, from the numbers the wheels use |
-| [world.rivet](world.rivet), [drawn.rivet](drawn.rivet) | The valley, and the vehicles and men where they are |
+| [country.rivet](country.rivet) | What makes this valley another than the next: its land, its road's line, its ford, where people settled. `home()` is the game's, `found(7)` another whole one |
+| [fields.rivet](fields.rivet), [stands.rivet](stands.rivet) | Whose land is what, and what stands on it: the box that stops something, and the shape that shows it |
+| [surface.rivet](surface.rivet), [beyond.rivet](beyond.rivet) | The ground as one surface of triangles, from the numbers the wheels use, and the hills round the valley |
+| [kit.rivet](kit.rivet), [art/valley/](art/valley) | The shapes the valley is put together from, and the scripts that made them |
+| [world.rivet](world.rivet), [grass.rivet](grass.rivet), [dust.rivet](dust.rivet) | The valley on a player's screen, what grows close to the eye, and the dust behind a car |
+| [drawn.rivet](drawn.rivet) | The vehicles and men where they are |
 | [skin.rivet](skin.rivet), [inside.rivet](inside.rivet) | The finished models, made from the same armour, with a test that holds them against it; and what a driver has round him: the flap, the wheel in his hands, five dials |
 | [men.rivet](men.rivet), [crewman.rivet](crewman.rivet), [skeleton.rivet](skeleton.rivet) | The men on the screen: the farm's soldier in his side's uniform, and how he stands, looks out of a hatch, drives, and hangs when he was hit |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [told.rivet](told.rivet) | The controls, what is seen from each seat, and the instruments |
@@ -48,7 +52,7 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [front.rivet](front.rivet) | What the game is about: the places on the road, who holds them, how far it is cleared, and the truck |
 | [cleared.rivet](cleared.rivet) | The whole road cleared, and the way back |
 | [friends.rivet](friends.rivet) | Programs in the seats that no player has |
-| [seen.rivet](seen.rivet) | The ground one sees against the ground one drives on |
+| [seen.rivet](seen.rivet), [cover.rivet](cover.rivet), [others.rivet](others.rivet) | The ground one sees against the ground one drives on; what hides a car and what stops a shell; other valleys than the game's |
 | [steady.rivet](steady.rivet) | The gun and the picture, while the car drives over the ruts |
 
 A new player begins at the gun, with a truck of the other side 200 to 400 metres before them and a program at the wheel; whoever comes second gets the wheel. From the camp the road is straight for 110 metres. The line at the top says which place is next and how many hold it, and a mark in the picture where it is. E gets in and out, and 1, 2 and 3 are the seats: driver, gunner, commander. The mouse looks round, or turns the turret. The right mouse button looks through the sight, or the commander's glasses: held, or a tap for each of their two steps, and the wheel goes between them. V goes behind the car, and the gunner aims from there too, at the middle of the picture; the ring is where the gun points.
@@ -71,7 +75,21 @@ A car is lost when its powder blows, when all of it burns, or when nobody in it 
 
 Each player's machine makes the ground when the game starts, with Roblox's `EditableMesh`. Studio needs nothing for it. Before the game is published, turn on "Allow Mesh / Image APIs" for it, in the Creator Hub under Experience Settings, Security: without it there is no ground to see.
 
+The valley lies in the country of the farm and the evening, late in a summer of today. One knows where one is by what stands there, from the camp to the farm: a barn full of bales at the first bend, a ruin at the second, the mill and the broken bridge at the ford, the white house, the chapel on the hill, the power line over the mud, the poplars along the ruts. What each thing stops:
+
+| | A car | A shell | A look |
+|---|---|---|---|
+| A wall, a house, a trunk, the bank of a high hedge | yes | yes | yes |
+| A hedge | slows it | no | yes, a hull; a gunner looks over a low one |
+| A tent, a pole, crates, a round bale | yes | no | yes |
+
+A ditch runs along the road, 30 to 45 centimetres deep.
+
+To change a shape or a picture: `art/valley/src/` holds the scripts, each says at its top how it runs, and they need `pip install bpy`. `rivet assets` uploads the files, and then `python3 art/valley/src/materials.py` writes the materials. The ground is our own surface and not Roblox's terrain: that has a corner each 1.12 metres, so it fills in the ruts (measured on Roblox: 7 centimetres too high in a rut against the road's middle).
+
 ## Whose work is in it
+
+The valley's pictures are Poly Haven's, all CC0: [credits.toml](credits.toml) names each and its maker.
 
 The sounds are cut and layered from free recordings, most of the engine from an armoured car of 1943, a petrol six on the road and out of gear. The crew's words are made by a program with voices of its own, and copy no real person. [credits.toml](credits.toml) names the makers.
 

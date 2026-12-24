@@ -237,7 +237,7 @@ impl Checker<'_> {
             .filter(|&l| {
                 let local = &p.locals[l as usize];
                 let ty = p.types.get(p.types.base(local.ty));
-                let table = matches!(ty, Ty::List(_) | Ty::Struct(..));
+                let table = matches!(ty, Ty::List(_) | Ty::Map(..) | Ty::Set(_) | Ty::Struct(..));
                 !local.mutable && local.side == Side::Both && table
             })
             .collect();

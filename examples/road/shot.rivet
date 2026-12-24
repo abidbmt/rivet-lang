@@ -284,7 +284,7 @@ test("at 100 ms a shell hits what the gunner's screen had in its way, while both
     }
 
     put(target, -480, ground.on_road(-480).Z, ground.heading(-480) + math.pi)
-    put(number, -560, 110, 0)
+    put(number, -560, 70, 0)
     roll_to_and_fro(ana)
     shoot_at(ben, target)
     await task.wait(50)

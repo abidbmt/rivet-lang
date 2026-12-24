@@ -3,8 +3,8 @@ use rivet.car.{CarOther}
 use rivet.skyline.{Skyline}
 use crew.{crew}
 use drive.{met, placed, roll}
-use ground.{SIDE, Valley, WEST, ground, my_ground}
-use numbers.{METRE, studs}
+use ground.{Valley, ground, my_ground}
+use numbers.{METRE, SIDE, WEST, studs}
 use things.{Car, Hands, Kept, Mover, Near, Now, Sight, What, car_of, kind_of, man_of}
 
 -- What moves on the server and on each screen: one step for each, 60 times a second, on the server and on the machine

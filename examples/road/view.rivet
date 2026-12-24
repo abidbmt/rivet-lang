@@ -61,7 +61,7 @@ client var wheel = 0.0
 pub client var played: (fn(Hands))? = nil
 
 client fn free_way(from: Vector3, to: Vector3) -> number {
-    let far = meets(my_ground, from / METRE, to / METRE, fine: 1) ?? return 1
+    let far = meets(my_ground, from / METRE, to / METRE, fine: 1, looks: true) ?? return 1
     far * METRE / (to - from).Magnitude
 }
 
@@ -230,7 +230,7 @@ client fn points_at() {
     let turret = aimed() ?? return
     let from = views.at.Position / METRE
     let way = views.at.LookVector
-    let far = (meets(my_ground, from + way * 12, from + way * FAR, fine: 3) ?? FAR) + 12
+    let far = (meets(my_ground, from + way * 12, from + way * FAR, fine: 3, looks: true) ?? FAR) + 12
     points = angles(from + way * far - (found.gun() * (turret.gun * METRE)) / METRE)
 }
 
@@ -240,7 +240,7 @@ client fn hits_at() -> Vector2? {
     let camera = workspace.CurrentCamera ?? return nil
     let car = found.at.Rotation + found.at.Position / METRE
     let (from, way) = muzzle(found.vehicle, car, man.body.yaw, man.body.pitch)
-    let far = meets(my_ground, from, from + way * FAR, fine: 3) ?? FAR
+    let far = meets(my_ground, from, from + way * FAR, fine: 3, looks: true) ?? FAR
     let (at, seen) = camera.WorldToViewportPoint((from + way * far) * METRE)
     let size = camera.ViewportSize
     if seen { Vector2(at.X / size.X - 0.5, at.Y / size.Y - 0.5) } else { nil }
@@ -274,14 +274,14 @@ client fn step_zoom(by: int, round: bool = false) {
 client fn point() {
     let from = views.at.Position / METRE
     let way = views.at.LookVector
-    var at = from + way * (meets(my_ground, from, from + way * 1500, fine: 3) ?? 1500)
+    var at = from + way * (meets(my_ground, from, from + way * 1500, fine: 3, looks: true) ?? 1500)
     var nearest = NEARLY
 
     for mover in screen.things() {
         let car = car_of(mover.near) ?? continue
         let toward = car.motion.at.Position - from
         let off = math.max(way.Angle(toward) - 2 / toward.Magnitude, 0)
-        let seen = meets(my_ground, from, car.motion.at.Position + Vector3(0, 1, 0), fine: 3) == nil
+        let seen = meets(my_ground, from, car.motion.at.Position + Vector3(0, 1, 0), fine: 3, looks: true) == nil
 
         if toward.Magnitude > 8 and off < nearest and seen {
             nearest = off
