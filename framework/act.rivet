@@ -2611,6 +2611,13 @@ pub struct Screen[N, O, K, H, E] {
         self.followed = followed.filter(|its| its.nothing != nil)
     }
 
+    -- A press with nothing to do it is none, as one in a menu before her first thing is there.
+    fn drop_presses(self) {
+        for (i, press) in presses_of(self.hands, self.layout).enumerate() {
+            press.count = self.last?.presses[i] ?? 0
+        }
+    }
+
     fn feel_keys(self) {
         let keys = self.keys ?? return
         let works = keys.Enabled
@@ -3256,6 +3263,7 @@ pub struct Screen[N, O, K, H, E] {
     -- Each frame, before it is drawn.
     fn frame(self, dt: number) {
         if self.view == 0 {
+            self.drop_presses()
             return
         }
 
@@ -3311,11 +3319,8 @@ pub struct Screen[N, O, K, H, E] {
                 spawn { read(tick) }
             }
 
-            -- A press with nothing to do it is none.
             if self.own() == nil {
-                for (i, press) in presses_of(self.hands, self.layout).enumerate() {
-                    press.count = self.last?.presses[i] ?? 0
-                }
+                self.drop_presses()
             }
 
             let least = tick - self.rules.oldest

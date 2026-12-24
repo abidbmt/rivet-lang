@@ -6,7 +6,7 @@ Each is tried on the library's own tests (`edges`), the programs that must stop 
 once had (`../act-attack/short`), the page's game (`dash`), then the fight at 150 ms with 2% lost, until
 one finds it.
 """
-import re, shutil, subprocess, sys, tempfile
+import os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -18,8 +18,8 @@ GAMES = [('edges', []), ('stops', []), ('../act-attack/short', []), ('dash', [])
 # What it breaks, the library's line, and the wrong one.
 MISTAKES = [
     ('never goes back','        if wrong {\n            self.must = false\n            self.go_back(tick)','        if self.must {\n            self.must = false\n            self.go_back(tick)'),
-    ('own() not put back','        thing.near = copy_of(near)\n        thing.own_part = copy_if(own)\n','        thing.near = copy_of(near)\n        thing.own_part = thing.own_part ?? copy_if(own)\n'),
-    ('presses not put back','        hold_again(thing.presses, track.held)\n        wind(thing.near, self.mine, tick)','        wind(thing.near, self.mine, tick)'),
+    ('own() not put back','        thing.own_part = self.rules.copy_own(own)\n\n        if let run','        thing.own_part = thing.own_part ?? self.rules.copy_own(own)\n\n        if let run'),
+    ('presses not put back','        hold_again(thing.presses, track.held)\n        self.rules.near_walks.wind(thing.near, self.mine, tick)','        self.rules.near_walks.wind(thing.near, self.mine, tick)'),
     ('own() not compared',' and self.own_near_enough(memory.own, track.own)',''),
     ('held not compared','(thing.player != self.me or differs(memory.held, track.held) == nil)','true'),
     ('steps not run again','            self.run_step(self.at.tick, true)','            self.mine.tick = self.at.tick'),
@@ -39,11 +39,11 @@ MISTAKES = [
     ('gone things stay','        for id in head.gone {','        for id in [0][1..0] {'),
     ('leave does nothing','        self.by_player.remove(player)\n','' ),
     ('newest makes things','if not makes or near == nil {','if near == nil {'),
-    ('kept() not wound','            wind(thing.kept_part, self.clock, tick)\n',''),
+    ('kept() not wound','            rules.kept_walks.wind(thing.kept(), self.clock, tick)\n',''),
     ('hands of one who left','            wear(thing.hands, thing.presses, self.layout, nil, at.tick)\n',''),
     ('age of a press ignored','math.min(sample.pressed[i], tick), tick)','tick, tick)'),
     ('clock never jumps','if math.abs(margin) > FAR {','if false {'),
-    ('presses with nothing kept','                    press.count = self.last?.presses[i] ?? 0','                    let _ = i'),
+    ('presses with nothing kept','            press.count = self.last?.presses[i] ?? 0','            let _ = i'),
     ('own place not again','if again and self.moving {','if false {'),
     ('small changes untold','let near = rules.near_sends.differs(thing.near, track.near)','let near = not rules.near_sends.agrees(thing.near, track.near)'),
     ('told too early lost','            } else if viewer.fresh {','            } else if false {'),
@@ -75,13 +75,12 @@ MISTAKES = [
     ('the start put right as slowly as later','if self.settled { HOLD_BACK } else { CATCH_UP * 2 }','HOLD_BACK'),
     ('hands are forgotten when the clock jumps','        self.turns = [:]\n        self.at.tick = to\n','        self.turns = [:]\n        self.samples = [:]\n        self.at.tick = to\n'),
     ('cars are later than what is told','math.max(goal, self.shown, self.view)','math.max(goal, self.shown)'),
-    ('a new body without its own part','                    made.own_part = copy_if(own)\n',''),
+    ('a new body without its own part','                    made.own_part = self.rules.copy_own(own)\n',''),
     ('a sound forgotten before the server spoke of it','math.min(self.at.tick - REMEMBERED, self.view - SAME_EVENT)','self.at.tick - REMEMBERED'),
     ('a sound of any thing is the one it told','open and told.from == from and far < least','open and far < least'),
     ('a passenger stays when the car is gone',' or carrier?.together == true or under > 0',' or under > 0'),
-    ('no number is near every number','math.max(1, math.min(math.abs(x), math.abs(y)))','math.max(1, math.abs(x))'),
     ('how early hands come is learnt slowly','if math.abs(now - early) > MOST_SLOWLY { now } else {','if false { now } else {'),
-    ('what every screen begins to run is as it was shown','            thing.near = copy_of(track.near)\n            wind(thing.near, self.mine, tick)\n        }\n','        }\n'),
+    ('what every screen begins to run is as it was shown','            thing.near = self.rules.near_walks.copy(track.near)\n            self.rules.near_walks.wind(thing.near, self.mine, tick)\n        }\n','        }\n'),
     ('what every screen ran looks changed','                        track.showing = known.near\n',''),
     ('a guess stays when a car is none','        if track.runs_on and not self.rules.is_vehicle(thing) {\n            track.shows = -1\n        }\n\n',''),
     ('a press that comes late is lost','            } else if i == 1 {\n','            } else if false {\n'),
@@ -90,7 +89,7 @@ MISTAKES = [
     ('who gets into a car far off is alone','self.is_told(viewer, under, stays[under.id] != nil)','self.is_told(viewer, under, known)'),
     ('a sound forgotten by the step it moved to','math.max(told.tick, told.was) > math.min','told.tick > math.min'),
     ('who takes over runs before it is put right',' or thing.track.memories.len() == 0',''),
-    ('who takes over has no own part yet','            thing.own_part = copy_if(own)\n','            thing.own_part = nil\n'),
+    ('who takes over has no own part yet','            thing.own_part = self.rules.copy_own(own)\n','            thing.own_part = nil\n'),
     ('who comes back at once never went','self.at.by_id[ahead.gone] != self.known[ahead.gone]','self.known[ahead.gone] == nil'),
     ('the own part of who gets it back is lost','            track.own = own\n',''),
     ('given on twice in one step, once is told','math.max(self.at.tick, thing.led + 1)','self.at.tick'),
@@ -102,7 +101,7 @@ MISTAKES = [
     ('a press waits for its step','        if due == 0 and self.left >= 0 and self.has_new_press() {','        if false {'),
     ('a step more for each press','            due = 1\n            self.left -= 1\n','            due = 1\n'),
     ('an early step is a jump','                    here = from\n','                    here = here\n'),
-    ('an early step, by its old case','return at_moment(blend_of(thing.near, before, -self.left)','return at_moment(blend_of(before, thing.near, 1 + self.left)'),
+    ('an early step, by its old case','rules.near_blends.blend(thing.near, before, -self.left)','rules.near_blends.blend(before, thing.near, 1 + self.left)'),
     ('a blow in their past','        self.tick + of.track.lag\n','        self.tick\n'),
     ('others as they are now','        while i > 1 and track.ticks[i] > tick {','        while false {'),
     ('told from what the screen never had','        let knows = holds >= 0 and holds >= (viewer.knows[row.id] ?? holds + 1) and','        let knows = holds >= 0 and'),
@@ -120,6 +119,7 @@ MISTAKES = [
     ('an older message is the newest','            if tick < track.tick or not makes','            if not makes'),
     ('a frozen machine holds what comes','if self.holds < 0 or ago < 0 or ago > 255 { 255 }','if self.holds < 0 or ago > 255 { 255 }'),
     ('what stopped halfway is never told','            let turned = track.turned\n            track.turned = true\n','            let turned = track.turned\n'),
+    ('presses before the first message kept','            self.drop_presses()\n            return','            return'),
     ('who stopped at the first look is never seen','(asks or self.stopped.len() > 0) and','asks and'),
     ('told of before its row is made','            if near and not known {\n','            if near and not known {\n                viewer.knows[thing.id] = self.at.tick\n'),
 ]
@@ -134,11 +134,10 @@ def failed(game, network, library):
     with tempfile.TemporaryDirectory() as folder:
         copy = Path(folder) / 'game'
         shutil.copytree(HERE / game, copy)
-        for file in copy.glob('*.rivet'):
-            file.write_text(file.read_text().replace('use rivet.act.', 'use act.'))
-        (copy / 'act.rivet').write_text(library)
+        (Path(folder) / 'act.rivet').write_text(library)
         try:
-            ran = subprocess.run(['rivet', 'test', str(copy)] + network, capture_output=True, text=True, timeout=120)
+            ran = subprocess.run(['rivet', 'test', str(copy)] + network, capture_output=True, text=True, timeout=120,
+                                 env=dict(os.environ, RIVET_FRAMEWORK=folder))
         except subprocess.TimeoutExpired:
             return ['no end']
     said = ran.stdout + ran.stderr

@@ -1238,3 +1238,34 @@ test("what came near, left and was given to her while her machine stood still is
     r.run(60)
     expect(r.screen.at.thing(car.id)?.player == ana)
 }
+
+test("a press from before her body was there does nothing, and one for her old body isn't done by the new one too") {
+    let ana = await join("Ana")
+    let wrong: [string] = []
+
+    for later in 1..30 {
+        for had_one in [false, true] {
+            let r = rig(ana)
+            r.server.join(ana)
+            let old = if had_one { r.server.add(ana) } else { nil }
+            r.run(100)
+            r.screen.hands.go.press()
+            r.run(later)
+
+            if let old = old {
+                r.server.remove(old)
+            }
+
+            let new = r.server.add(ana)
+            r.run(60)
+            let acts = new.near.acts + (old?.near.acts ?? 0)
+
+            if acts != (if had_one { 1 } else { 0 }) {
+                wrong.push("{acts} after {later} steps{if had_one { " with an old one" } else { "" }}")
+            }
+        }
+    }
+
+    print("wrong: {wrong.join(", ")}")
+    expect(wrong.len() == 0)
+}
