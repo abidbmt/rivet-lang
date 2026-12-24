@@ -5,6 +5,230 @@ Every change to how Rivet code looks, newest first: what was written before, wha
 
 ## 24 December 2026
 
+### A pair as a map's key warns
+
+A tuple is a new one each time it is made, so a map never found one again: this counted 1 twice, in two entries, and said nothing. A `value struct` is found by its values. The warning names it, for a set's values and for a Vector2, a Color3 and a CFrame too. [Maps](tour/08-collections.md#maps)
+
+```rivet,before
+let steps: [(int, int): int] = [:]
+steps[(1, 2)] += 1
+steps[(1, 2)] += 1
+```
+
+```rivet,new
+value struct Cell {
+    x: int
+    y: int
+}
+
+let steps: [Cell: int] = [:]
+steps[Cell(x: 1, y: 2)] += 1
+steps[Cell(x: 1, y: 2)] += 1
+```
+
+### A screen follows what Roblox changes
+
+`Text: "{humanoid.Health}"` showed the health of the first moment for good, and nothing said so: a screen followed your own names, and Roblox changes this one. Now a property follows any Instance's property it reads, through functions, and through the next character when the player comes back. A Part's `Position`, a sound's `TimePosition` and the few others that Roblox changes without a signal are read again every frame. [A health bar](guides/screens.md#a-health-bar)
+
+```rivet,before
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+    client var health = 100.0
+
+    ScreenGui(ResetOnSpawn: false, Parent: gui) {
+        TextLabel(Text: "{health}")
+    }
+
+    on Players.spawned |player, character, life| {
+        if player != me {
+            return
+        }
+
+        health = character.Humanoid.Health
+
+        on character.Humanoid.HealthChanged until life |now| {
+            health = now
+        }
+    }
+}
+```
+
+```rivet,new
+client {
+    let me = Players.LocalPlayer!
+    let gui = await me.PlayerGui ?? return
+
+    ScreenGui(ResetOnSpawn: false, Parent: gui) {
+        TextLabel(Text: "{me.Character?.Humanoid.Health ?? 0}")
+    }
+}
+```
+
+### The game's own words for a player sent away over their save
+
+A player whose save couldn't be kept on a server was let go with Rivet's words, in English, whatever language they read. Now they read Rivet's words in 18 languages, and a game says it in its own with a `text` block of three lines. [What a player reads](guides/saving.md#what-a-player-reads-when-they-are-sent-away)
+
+```luau,before
+local AWAY = {
+	en = "Your garden is still open on another server. Come back in a few minutes!",
+	es = "Tu jardín sigue abierto en otro servidor. ¡Vuelve en unos minutos!",
+}
+
+player:Kick(AWAY[string.sub(player.LocaleId, 1, 2)] or AWAY.en)
+```
+
+```rivet,new
+saved struct Garden {
+    coins: int = 0
+}
+
+text SentAway in English {
+    Elsewhere => "Your garden is still open on another server. Come back in a few minutes!"
+    OldServer => "We've just updated, and this server hasn't. Join again!"
+    Unreachable => "Your garden is safe, but Roblox can't open it now. Come back in a few minutes!"
+}
+
+text SentAway in Spanish {
+    Elsewhere => "Tu jardín sigue abierto en otro servidor. ¡Vuelve en unos minutos!"
+    OldServer => "Acabamos de actualizar, y este servidor no. ¡Vuelve a entrar!"
+    Unreachable => "Tu jardín está a salvo, pero Roblox no puede abrirlo ahora. ¡Vuelve en unos minutos!"
+}
+```
+
+### `test fn`: a check that several tests share
+
+`expect`, `join` and `press` went only straight in a `test`. So a check that nine tests of the depot share gave back a string, and each test compared it with an empty one. A `test fn` holds them itself, and a failure names its line, both values and the test's line. The game is built without it. [A check that several tests share](guides/testing.md#a-check-that-several-tests-share)
+
+```rivet,before
+struct Run {
+    left: int
+    slowest: number
+
+    fn wrong(self, at_most: number) -> string {
+        if self.left > 0 {
+            return "{self.left} were left behind"
+        }
+
+        if self.slowest > at_most {
+            return "took {self.slowest} times the ideal"
+        }
+
+        ""
+    }
+}
+
+test("200 men walk over open ground") {
+    expect(Run(left: 0, slowest: 1.2).wrong(1.5) == "")
+}
+```
+
+```rivet,new
+struct Run {
+    left: int
+    slowest: number
+}
+
+test fn check(run: Run, at_most: number) {
+    expect(run.left == 0)
+    expect(run.slowest <= at_most)
+}
+
+test("200 men walk over open ground") {
+    check(Run(left: 0, slowest: 1.2), 1.5)
+}
+```
+
+### `empty: true`: a test that begins with an empty game
+
+A test begins once the game's top lines have run, so a test of twenty men found the game's 1,200 there, and each began by clearing them away. Now it says so in its first line, and none of those lines has run: nothing is made, and no timer goes on. A test without it begins as before. [An empty game](guides/testing.md#an-empty-game)
+
+```rivet,before
+entity struct Man {
+    at: number
+}
+
+for i in 1..600 {
+    Man.add(at: i)
+}
+
+test("one man") {
+    for man in Man {
+        Man.remove(man)
+    }
+
+    Man.add(at: 0)
+    expect(Man.len() == 1)
+}
+```
+
+```rivet,new
+entity struct Man {
+    at: number
+}
+
+for i in 1..600 {
+    Man.add(at: i)
+}
+
+test("one man", empty: true) {
+    Man.add(at: 0)
+    expect(Man.len() == 1)
+}
+```
+
+### A save held with its player gone
+
+A save went the moment its player left. So a body that stays after a lost connection had none, and nobody could change the save of a player who wasn't there. The permadeath trial put every body away at once, and kept a game master's rulings in a store made by hand until the player joined. Now a server holds the save for as long as the body stands, or a ruling takes, and every other server waits. `Person.of` and `Person.save` take a user id too. [A body that stays](guides/saving.md#a-body-that-stays-when-its-player-leaves)
+
+```rivet,before
+struct Ruling {
+    life: string
+    why: string
+}
+
+saved struct Person {
+    lives: [string] = []
+}
+
+-- For a player who isn't here: kept until they join, on whatever server.
+fn rule(user: int, ruling: Ruling) -> bool {
+    let store = DataStoreService.GetDataStore("Rulings")
+
+    if let text = await HttpService.JSONEncode(["life": ruling.life, "why": ruling.why]) else error {
+        warn(error)
+        return false
+    } else {
+        await store.SetAsync("player_{user}", text)
+        true
+    }
+}
+```
+
+```rivet,new
+saved struct Person {
+    lives: [string] = []
+}
+
+fn rule(user: int, life: string) -> bool {
+    let ruling = Lifetime()
+
+    defer {
+        ruling.end()
+    }
+
+    let person = await Person.hold(user, until: ruling) ?? return false
+    person.lives.push(life)
+    await Person.save(user)
+}
+
+-- A body keeps its player's save here after they left.
+fn stay(player: Player, body: Model) {
+    let person = await Person.hold(player, until: body) ?? return
+    print("{player.Name} has {person.lives.len()} lives, and one lies here")
+}
+```
+
 ### A struct that isn't `pub` is its file's own
 
 Two files of a game could not both have a `struct Body`, though neither showed it to anybody, so one of them became `RoadBody`. Now a struct, an enum, a trait or a `type` that isn't `pub` belongs to its file, as a function always did. `pub` types, `saved` and `player` structs, and remotes still have one name in the whole game: Roblox and saved data know them by it. [Files](tour/13-files.md)

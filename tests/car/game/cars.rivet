@@ -1,0 +1,80 @@
+use rivet.act.{Nothing, Packet, Rules, Step, Thing, host, screen_of}
+use rivet.car.{CarMotion, Land, Pedals, drive, seen_as}
+use field.{Ground, METRE}
+use jeep.{JEEP}
+
+pub type Car = Thing[CarMotion, Nothing, Nothing, Pedals]
+type Now = Step[CarMotion, Nothing, Nothing, Pedals, Nothing]
+
+fn step(car: Car, at: Now, land: Land) {
+    let others = at.things()
+        .filter(|other| other.id != car.id and ((at.place(other) ?? CFrame()).Position - car.near.at.Position).Magnitude < 30)
+        .map(|other| seen_as(JEEP, at.near(other)))
+
+    drive(car.near, JEEP, car.hands, land, others)
+}
+
+fn rules(land: Land) -> Rules[CarMotion, Nothing, Nothing, Pedals, Nothing] {
+    Rules(
+        near: CarMotion(),
+        own: Nothing(),
+        kept: Nothing(),
+        hands: Pedals(),
+        step: |car, at| step(car, at, land),
+        place: |car| car.near.at,
+        kind: |_| .Vehicle,
+        close: |mine, told| mine.close(told),
+    )
+}
+
+client let seen = Land.of([])
+pub client let screen = screen_of(rules(seen), Players.LocalPlayer!, |_| {})
+
+client remote fn show(packet: Packet[CarMotion, Nothing, Nothing]) {
+    screen.hear(packet)
+}
+
+@latest
+client remote fn show_newest(packet: Packet[CarMotion, Nothing, Nothing]) {
+    screen.hear_newest(packet)
+}
+
+client {
+    on Ground.added |folder| {
+        seen.add(folder)
+    }
+}
+
+let ground = Land.of([])
+
+on Ground.added |folder| {
+    ground.add(folder)
+}
+
+pub let cars = host(
+    rules(ground),
+    |player, packet| show(player, packet),
+    |player, packet| show_newest(player, packet),
+)
+
+cars.run()
+Players.CharacterAutoLoads = false
+var spot = 0
+
+on Players.entered |player, stay| {
+    let car = cars.add(player)
+    car.near.at = CFrame(spot * 4 * METRE, 1.5 * METRE, 0)
+    spot += 1
+
+    -- Roblox sends a player what is near this part.
+    let near = Part(Anchored: true, CanCollide: false, Transparency: 1, Parent: workspace) until stay
+    player.ReplicationFocus = near
+
+    every(1) until stay {
+        near.CFrame = car.near.at
+    }
+
+    on stay.ended {
+        cars.remove(car)
+    }
+}

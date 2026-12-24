@@ -42,6 +42,9 @@ pub struct Foe {
     -- How many stand nearer to the same player.
     behind: int = 0
 
+    -- Whether it has fallen, and what is to be done then is done.
+    done: bool = false
+
     -- How far it is from whom it is after.
     fn off(self) -> number {
         (self.mind.last - self.man.near.at).Magnitude
@@ -115,7 +118,8 @@ pub fn think(tick: int) {
             want(foe, tick)
         } else if near.since.age() > LIES_FOR {
             remove(foe)
-        } else if foe.plan != .Rest {
+        } else if not foe.done {
+            foe.done = true
             give_back(foe.man)
             foe.plan = .Rest
             foe.mind.of = nil

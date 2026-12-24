@@ -147,7 +147,7 @@ local Enum = setmetatable({}, {
 })
 
 local services = {} :: any
-for _, name in { "ServerScriptService", "ReplicatedStorage", "StarterPlayer", "Workspace" } do
+for _, name in { "ServerScriptService", "ServerStorage", "ReplicatedStorage", "StarterPlayer", "Workspace" } do
 	services[name] = Instance.new(name)
 end
 services.ChangeHistoryService = {

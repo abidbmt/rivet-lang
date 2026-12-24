@@ -159,7 +159,7 @@ impl Known {
             for (n, &l) in f.params.iter().enumerate() {
                 k.params.insert(l, (i as FnId, n));
             }
-            if f.test.is_some() {
+            if f.tests() {
                 names_in(p, &f.body, &mut k.tests);
             }
         }
@@ -878,6 +878,12 @@ impl Walk<'_> {
             | TExprKind::SavedTrade(s, ..) => self.changes(Outside::Struct(*s), span, frame),
             TExprKind::SavedSave(s, _) => {
                 let what = format!("`{}` is saved each time", p.structs[*s as usize].name);
+                let help = self.once_told(frame);
+                self.tell(span, Kind::Undone, &what, help);
+            }
+
+            TExprKind::SavedHold(s, ..) => {
+                let what = format!("`{}` is held each time", p.structs[*s as usize].name);
                 let help = self.once_told(frame);
                 self.tell(span, Kind::Undone, &what, help);
             }

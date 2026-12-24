@@ -344,6 +344,7 @@ pub fn does(p: &Program, e: TExprId) -> Does {
         | TExprKind::Animate(..)
         | TExprKind::SavedTrade(..)
         | TExprKind::SavedSave(..)
+        | TExprKind::SavedHold(..)
         | TExprKind::PlayerReset(_)
         | TExprKind::PlayerLifeReset(..)
         | TExprKind::Dirty(..)
@@ -1157,6 +1158,7 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
                         | "os"
                         | "time"
                         | "rivet_now"
+                        | "rivet_see"
                 );
             if !plain {
                 d.roblox = true;
@@ -1320,8 +1322,9 @@ fn node(p: &Program, e: TExprId, d: &mut Effects) {
             Play::Last(_) => {}
         },
         // A trade changes two players' saves, and waits for them to be
-        // written, as `save` does for one; other code runs meanwhile.
-        TExprKind::SavedTrade(..) | TExprKind::SavedSave(..) => {
+        // written, as `save` does for one, and `hold` for one to load; other
+        // code runs meanwhile.
+        TExprKind::SavedTrade(..) | TExprKind::SavedSave(..) | TExprKind::SavedHold(..) => {
             d.all = true;
             d.yields = true;
         }

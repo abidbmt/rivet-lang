@@ -1,7 +1,7 @@
 use shown.{shown, ground, my_side, lead, stop_leading, paint, step_now, Shown}
 use view.{ground_at, height}
 use map.{HEIGHT, on_rock}
-use look.{CAN, CANNOT, AIM, PICKED}
+use look.{drawn, CAN, CANNOT, AIM, PICKED}
 use play.{command, Command}
 
 -- Picking units and telling them what to do. The mouse says beforehand what a click would do, and the units
@@ -83,7 +83,7 @@ client fn unit_at(point: Vector3) -> Shown? {
     var best_far = 1.5
 
     for (_, unit) in shown {
-        let far = (drawn_at(unit) - point).Magnitude - unit.kind.round()
+        let far = (drawn_at(unit) - point).Magnitude - unit.kind.kit().round
 
         if far < best_far {
             best = unit
@@ -164,18 +164,10 @@ client fn send() {
 
 -- The ring at the mouse: green where they can go, orange to fight, red where they can't.
 client fn ring() -> Part {
-    Part(
-        Name: "Ring",
-        Shape: .Cylinder,
-        Material: .Neon,
-        Anchored: true,
-        CanCollide: false,
-        CanQuery: false,
-        CanTouch: false,
-        CastShadow: false,
-        Transparency: 1,
-        Parent: workspace,
-    )
+    let part = drawn("Ring", Vector3(0.2, 1, 1), CAN, workspace, material: .Neon)
+    part.Shape = .Cylinder
+    part.Transparency = 1
+    part
 }
 
 client let cursor = ring()

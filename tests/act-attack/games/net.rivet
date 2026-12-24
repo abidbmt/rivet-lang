@@ -90,6 +90,7 @@ pub struct Seat[N, O, K, H, E] {
     -- The events that were sent to it, those of its player's own things apart, and all that it heard.
     told: [Told[E]] = []
     told_own: [Told[E]] = []
+    undone: [E] = []         -- what her screen was told to take back
     heard: [E]
 
     -- The step that its own things were at when it heard each.

@@ -17,9 +17,7 @@ struct Course {
     through: Vector3?       -- the narrow place that everybody has to pass, where there is one
 }
 
--- A map with nobody on it: the game's own two sides are there when a test starts.
 fn course_of(ground: Ground, through: Vector3?) -> Course {
-    remove_everyone()
     Course(field: Field.of(ground), through: through)
 }
 
@@ -85,11 +83,11 @@ struct Group {
 
 -- A block of men, ten abreast, sent to a place.
 fn group(course: Course, count: int, from: Vector3, goal: Vector3, kind: Kind = .Rifleman) -> Group {
-    let apart = kind.round() * 2.3
+    let apart = kind.kit().round * 2.3
     let units: [Unit] = []
 
     for i in 0..count - 1 {
-        units.push(add_unit(1, kind, from + Vector3(i % 10 * apart, 0, i // 10 * apart)))
+        units.push(add_unit(.West, kind, from + Vector3(i % 10 * apart, 0, i // 10 * apart)))
     }
 
     give(course.field, units, .Walk(goal))
@@ -99,7 +97,7 @@ fn group(course: Course, count: int, from: Vector3, goal: Vector3, kind: Kind = 
 -- What nobody could beat: everybody straight there at full pace, and where there is a gap, four
 -- abreast through it, a man's width behind each other.
 fn ideal(units: [Unit], through: Vector3?) -> number {
-    let pace = units[1].kind.pace()
+    let pace = units[1].kit.pace
     let goal = units[1].march!.goal
     let gap = through ?? goal
     let abreast = if through == nil { units.len() } else { GAP }
@@ -120,25 +118,14 @@ struct Run {
     left: int = 0               -- who never stood
     settled: number = 0         -- seconds from the last one coming within a man's width of their place until all of them stood
     tightest: number = 0        -- of a man's width: how near two were, but for one look in twenty
+}
 
-    -- What a player would complain of, or nothing.
-    fn wrong(self, at_most: number) -> string {
-        print("run {self.slowest} of the ideal, {self.left} left, settled in {self.settled}, tight {self.tightest}")
-
-        if self.left > 0 {
-            return "{self.left} were left behind"
-        }
-
-        if self.slowest > at_most {
-            return "took {self.slowest} times the ideal"
-        }
-
-        if self.settled > 1.05 {
-            return "settled only after {self.settled} seconds"
-        }
-
-        ""
-    }
+-- What a player would complain of.
+test fn check(run: Run, at_most: number) {
+    print("run {run.slowest} of the ideal, {run.left} left, settled in {run.settled}, tight {run.tightest}")
+    expect(run.left == 0)
+    expect(run.slowest <= at_most)
+    expect(run.settled <= 1.05)
 }
 
 fn run(course: Course, groups: [Group], each_step: (fn(int))? = nil) -> Run {
@@ -203,7 +190,7 @@ fn look_how_near(near: [number]) {
 
         for other in Unit {
             if other != unit {
-                nearest = math.min(nearest, (unit.at - other.at).Magnitude / (unit.round + other.round))
+                nearest = math.min(nearest, (unit.at - other.at).Magnitude / (unit.kit.round + other.kit.round))
             }
         }
 
@@ -216,28 +203,28 @@ let EAST = middle(52, 32)
 let HEART = middle(32, 32)
 let BLOCK = Vector3(20, 0, 20)       -- from the first of a hundred men to their middle
 
-test("200 men go through a gap four wide") {
+test("200 men go through a gap four wide", empty: true) {
     for seed in 1..MAPS {
         let dice = Random.new(seed)
         let course = gap_course(dice)
         let men = group(course, 200, WEST, middle(ACROSS - 11, dice.NextInteger(16, ACROSS - 16)))
-        expect(run(course, [men]).wrong(1.5) == "")
+        check(run(course, [men]), 1.5)
     }
 }
 
-test("200 men go round the end of a wall and back") {
+test("200 men go round the end of a wall and back", empty: true) {
     let course = round_the_end()
     let men = group(course, 200, Vector3(20, 0, 30), middle(12, 48))
-    expect(run(course, [men]).wrong(1.5) == "")
+    check(run(course, [men]), 1.5)
 }
 
-test("200 men walk over open ground") {
+test("200 men walk over open ground", empty: true) {
     let course = course_of(Ground.bare(ACROSS), nil)
     let men = group(course, 200, WEST, EAST)
-    expect(run(course, [men]).wrong(1.5) == "")
+    check(run(course, [men]), 1.5)
 }
 
-test("two groups cross on open ground, at any angle") {
+test("two groups cross on open ground, at any angle", empty: true) {
     let course = course_of(Ground.bare(ACROSS), nil)
 
     for i in 1..MAPS {
@@ -245,31 +232,31 @@ test("two groups cross on open ground, at any angle") {
         let second = CFrame.Angles(0, math.pi * i / MAPS, 0) * first
         let one = group(course, 100, HEART - first - BLOCK, HEART + first)
         let other = group(course, 100, HEART - second - BLOCK, HEART + second)
-        expect(run(course, [one, other]).wrong(1.5) == "")
+        check(run(course, [one, other]), 1.5)
     }
 }
 
-test("two groups go opposite ways through one gap") {
+test("two groups go opposite ways through one gap", empty: true) {
     let course = plain_gap()
     let east = group(course, 100, WEST, EAST)
     let west = group(course, 100, Vector3(200, 0, 100), middle(8, 32))
-    expect(run(course, [east, west]).wrong(2.5) == "")
+    check(run(course, [east, west]), 2.5)
 }
 
-test("men who stand in a gap let the others through, and go back") {
+test("men who stand in a gap let the others through, and go back", empty: true) {
     let course = plain_gap()
     let guards: [Unit] = []
 
     for i in 0..3 {
-        guards.push(add_unit(1, .Rifleman, Vector3(35 * CELL, 0, 30 * CELL + 2 + i * 4)))
+        guards.push(add_unit(.West, .Rifleman, Vector3(35 * CELL, 0, 30 * CELL + 2 + i * 4)))
     }
 
     let men = group(course, 100, WEST, EAST)
     let run = run(course, [men, Group(units: guards, ideal: men.ideal)])
-    expect(run.wrong(1.5) == "")
+    check(run, 1.5)
 }
 
-test("a new order ten times a second never stops them") {
+test("a new order ten times a second never stops them", empty: true) {
     let course = course_of(Ground.bare(ACROSS), nil)
     let men = group(course, 100, WEST, EAST)
 
@@ -279,17 +266,17 @@ test("a new order ten times a second never stops them") {
         }
     })
 
-    expect(run.wrong(1.5) == "")
+    check(run, 1.5)
 }
 
-test("men who were given one and the same place come to rest beside each other") {
+test("men who were given one and the same place come to rest beside each other", empty: true) {
     let course = course_of(Ground.bare(ACROSS), nil)
     let men = group(course, 40, WEST, EAST)
 
     var given = false
 
     let run = run(course, [men], |_| {
-        if not given and men.units.find(|man| not man.placed) == nil {
+        if not given and men.units.find(|man| not man.leg.has_place()) == nil {
             given = true
 
             for i in 2..3 {
@@ -302,15 +289,15 @@ test("men who were given one and the same place come to rest beside each other")
     expect(run.left == 0)
 }
 
-test("cars and men go through a gap together") {
+test("cars and men go through a gap together", empty: true) {
     let course = plain_gap()
     let men = group(course, 60, WEST, EAST)
     let guns = group(course, 20, Vector3(8, 0, 160), EAST + Vector3(0, 0, 40), kind: .Gunners)
     let cars = group(course, 6, Vector3(60, 0, 100), EAST - Vector3(0, 0, 60), kind: .Car)
-    expect(run(course, [men, guns, cars]).wrong(2) == "")
+    check(run(course, [men, guns, cars]), 2)
 }
 
-bench("a step of 1,200 men on two marches that meet") {
+bench("a step of 1,200 men on two marches that meet", empty: true) {
     let course = course_of(Ground.bare(ACROSS), nil)
     let one = group(course, 600, Vector3(8, 0, 0), EAST).units
     let other = group(course, 600, Vector3(200, 0, 0), middle(12, 32)).units

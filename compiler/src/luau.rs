@@ -157,6 +157,11 @@ fn belongs(p: &Program, s: &TStmt, side: Side, tests: Option<&Reach>) -> bool {
         {
             return r.roblox.iter().any(|(g, _)| g == f);
         }
+        if let TStmt::Fn { f, .. } = s
+            && p.fns[*f as usize].helper.is_some()
+        {
+            return side == Side::Server;
+        }
         return belongs_here(p, s, side);
     }
     if let Some(r) = tests {
@@ -182,7 +187,7 @@ fn belongs(p: &Program, s: &TStmt, side: Side, tests: Option<&Reach>) -> bool {
 fn belongs_here(p: &Program, s: &TStmt, side: Side) -> bool {
     match s {
         TStmt::Client { .. } => side == Side::Client,
-        TStmt::Fn { f, .. } if p.fns[*f as usize].test.is_some() => false,
+        TStmt::Fn { f, .. } if p.fns[*f as usize].tests() => false,
         TStmt::Fn { f, .. } => match side {
             Side::Client => p.client_fns.get(*f as usize).copied().unwrap_or(false),
             _ => p.fns[*f as usize].side != Side::Client,
@@ -708,6 +713,7 @@ fn write_with(
         row: None,
         patch_rows: false,
         order_rows: false,
+        listens: false,
         spilled: spill.inner.keys().copied().collect(),
         regions: Vec::new(),
         lets: Vec::new(),
@@ -822,8 +828,12 @@ fn write_with(
                 && let Some(name) = &program.fns[*f as usize].test
                 && let Some(checks) = unsure_checks(program, &program.fns[*f as usize].body)
             {
+                // The test's own first, else its first helper's.
+                let own = program.fns[*f as usize].span;
                 let first = checks.iter().map(|&e| program.expr(e).span);
-                let first = first.min_by_key(|s| s.start).unwrap();
+                let first = first
+                    .min_by_key(|s| (s.start < own.start || s.start > own.end, s.start))
+                    .unwrap();
                 let at = w.place_of(first);
                 unsure.insert(name, format!(", false, {at}, rivet_checked"));
                 w.marked.extend(checks);
@@ -832,6 +842,30 @@ fn write_with(
     }
     if !unsure.is_empty() {
         w.line("local rivet_checked = { false }");
+    }
+    // The tests that begin with an empty game, by number.
+    if (testing || w.play) && program.fns.iter().any(|f| f.empty) {
+        let here = body.stmts.iter().filter_map(|s| match s {
+            TStmt::Fn { f, .. } if program.fns[*f as usize].test.is_some() => {
+                Some(program.fns[*f as usize].empty)
+            }
+            _ => None,
+        });
+        let empty: Vec<String> = (1..)
+            .zip(here)
+            .filter(|(_, e)| *e)
+            .map(|(i, _)| format!("[{i}] = true"))
+            .collect();
+        let pick = if testing {
+            "tonumber((...))"
+        } else {
+            "rivet_play.pick"
+        };
+        w.line(&format!(
+            "local {} = not ({{ {} }} :: any)[{pick}]",
+            crate::tests::FULL,
+            empty.join(", ")
+        ));
     }
     for s in services(program, &used) {
         w.line(&format!("local {s} = game:GetService(\"{s}\")"));
@@ -1116,6 +1150,8 @@ fn write_with(
     w.clock_follows = followed
         .iter()
         .any(|&i| matches!(program.shows[i as usize], ShowKey::Clock));
+    let hears = (followed.iter()).any(|&i| matches!(program.shows[i as usize], ShowKey::Heard));
+    w.listens = hears;
     w.patch_rows = patch_rows;
     w.order_rows = order_rows;
     // A followed `var` of a function or block has a set of its own; the
@@ -1263,7 +1299,7 @@ fn write_with(
         w.lines(crate::runtime::TAGS);
     }
     if !followed.is_empty() {
-        w.lines(crate::runtime::FOLLOW);
+        w.lines(&crate::runtime::follow(hears));
         if followed
             .iter()
             .any(|&i| matches!(program.shows[i as usize], ShowKey::Given(_)))
@@ -1271,7 +1307,7 @@ fn write_with(
             w.lines(crate::runtime::GIVEN);
         }
         if keyed_rows {
-            w.lines(&crate::runtime::rows(patch_rows, order_rows));
+            w.lines(&crate::runtime::rows(patch_rows, order_rows, hears));
         }
         w.plan_ticks(&body);
         if !w.tick_order.is_empty() {
@@ -1317,8 +1353,11 @@ fn write_with(
                         format!("{}.{}", def.name, def.fields[*f as usize].0)
                     }
                     ShowKey::Tagged(s) => format!("every {}", program.structs[*s as usize].name),
-                    ShowKey::Prop(service, prop) => format!("{service}.{prop}"),
+                    ShowKey::Prop(class, prop) | ShowKey::Of(class, prop) => {
+                        format!("{class}.{prop}")
+                    }
                     ShowKey::Clock => "the clock".into(),
+                    ShowKey::Heard => "what Roblox changes".into(),
                     ShowKey::Input(s, f) => {
                         let def = &program.structs[*s as usize];
                         format!("{}.{}", def.name, def.fields[*f as usize].0)
@@ -1327,7 +1366,13 @@ fn write_with(
                     ShowKey::Given(_) => String::new(),
                 };
                 if followed.contains(&i) && !own_shows.contains(&i) {
-                    w.line(&format!("rivet_set(), -- {what}"));
+                    let hears = matches!(program.shows[i as usize], ShowKey::Heard);
+                    let set = if hears {
+                        "rivet_set(true)"
+                    } else {
+                        "rivet_set()"
+                    };
+                    w.line(&format!("{set}, -- {what}"));
                 } else {
                     w.line("false,");
                 }
@@ -1472,7 +1517,7 @@ fn write_with(
             }
         }
         if !kids.is_empty() || waits {
-            w.lines(crate::runtime::AS_KIDS);
+            w.lines(&crate::runtime::as_kids(hears));
         }
         if stops {
             w.lines(crate::runtime::AS_KIDS_SURE);
@@ -1567,7 +1612,7 @@ fn write_with(
         w.remotes(&remotes);
         w.wire(&remotes);
     }
-    if !program.inputs.is_empty() && !testing && !story {
+    if !program.inputs.is_empty() && !testing {
         w.inputs();
     }
     if !program.assets.is_empty() {
@@ -1597,13 +1642,23 @@ fn write_with(
             w.lines(crate::runtime::MIRROR_KIND);
         }
     }
-    // A game that never trades leaves the trade's Luau out.
+    // A game that never trades leaves the trade's Luau out, and one that
+    // holds no save the hold's.
     let trades = program
         .exprs
         .iter()
         .any(|e| matches!(e.kind, TExprKind::SavedTrade(..)));
+    let holds = program
+        .exprs
+        .iter()
+        .any(|e| matches!(e.kind, TExprKind::SavedHold(..)));
     if side == Side::Server && !saved.is_empty() && !testing {
-        w.lines(&crate::runtime::saved(trades, w.play));
+        w.lines(&crate::runtime::saved(
+            trades,
+            holds,
+            w.play,
+            &program.sent_away,
+        ));
     }
     if codec {
         w.shapes(&kept, &cases);
@@ -1762,8 +1817,9 @@ fn write_with(
         let tests = program
             .fns
             .iter()
-            .filter(|f| f.test.is_some())
-            .map(|f| (file.text_line(f.span.start), file.text_line(f.span.end)))
+            .filter(|f| f.tests())
+            .map(|f| f.helper.unwrap_or(f.span))
+            .map(|s| (file.text_line(s.start), file.text_line(s.end)))
             .collect();
         w.space_apart();
         return Luau {
@@ -2239,22 +2295,35 @@ fn saves_set(p: &Program, kept: &[bool], cases: &[EnumId]) -> bool {
 
 /// The `expect`s of a test that can end without running one: none of them
 /// is a line of the test's own that every way through it reaches, as when it
-/// may `return` first or holds them all in an `if`. Nothing for a test that
-/// always checks something, or that holds no `expect`: that one checks that
-/// nothing stops.
+/// may `return` first or holds them all in an `if`. A `test fn` it calls
+/// counts as its lines do. Nothing for a test that always checks something,
+/// or that holds no `expect`: that one checks that nothing stops.
 fn unsure_checks(p: &Program, body: &Block) -> Option<Vec<TExprId>> {
-    let is = |e: TExprId| {
-        matches!(
-            p.expr(e).kind,
-            TExprKind::Builtin(Builtin::Expect | Builtin::ExpectCmp(_), _)
-        )
-    };
     let mut checks = Vec::new();
-    p.each_expr_in_block(body, &mut |e| {
-        if is(e) {
+    let mut look = |e: TExprId| {
+        if is_check(p, e) {
             checks.push(e);
         }
-    });
+    };
+    p.each_expr_in_block(body, &mut look);
+    for h in crate::tests::helpers(p, body) {
+        p.each_expr_in_block(&p.fns[h as usize].body, &mut look);
+    }
+    if surely_checks(p, body, &mut Vec::new()) {
+        return None;
+    }
+    (!checks.is_empty()).then_some(checks)
+}
+
+fn is_check(p: &Program, e: TExprId) -> bool {
+    matches!(
+        p.expr(e).kind,
+        TExprKind::Builtin(Builtin::Expect | Builtin::ExpectCmp(_), _)
+    )
+}
+
+/// Whether every way through a test, or a `test fn`, runs an `expect`.
+fn surely_checks(p: &Program, body: &Block, within: &mut Vec<FnId>) -> bool {
     let leaves = std::cell::Cell::new(false);
     let mut look = |e: TExprId| {
         if matches!(
@@ -2264,26 +2333,39 @@ fn unsure_checks(p: &Program, body: &Block) -> Option<Vec<TExprId>> {
             leaves.set(true);
         }
     };
+    let mut checks = |e: TExprId| {
+        if is_check(p, e) {
+            return true;
+        }
+        let TExprKind::Call(f, _) = &p.expr(e).kind else {
+            return false;
+        };
+        let TExprKind::Fn(g) = p.expr(*f).kind else {
+            return false;
+        };
+        if p.fns[g as usize].helper.is_none() || within.contains(&g) {
+            return false;
+        }
+        within.push(g);
+        let sure = surely_checks(p, &p.fns[g as usize].body, within);
+        within.pop();
+        sure
+    };
     for s in &body.stmts {
         p.each_expr_in_stmt(s, &mut look);
         if leaves.get() {
-            break;
+            return false;
         }
-        if let TStmt::Expr { expr, .. } = s
-            && is(*expr)
+        if let TStmt::Expr { expr: e, .. } | TStmt::Let { value: e, .. } = s
+            && checks(*e)
         {
-            return None;
+            return true;
         }
     }
-    if let Some(e) = body.tail
-        && is(e)
-    {
+    body.tail.is_some_and(|e| {
         p.each_expr(e, &mut look);
-        if !leaves.get() {
-            return None;
-        }
-    }
-    (!checks.is_empty()).then_some(checks)
+        !leaves.get() && checks(e)
+    })
 }
 
 /// Whether the program needs Roblox to run: an Instance, a service, an
@@ -3180,6 +3262,7 @@ fn uses_roblox(p: &Program) -> bool {
         | TExprKind::SavedOf(..)
         | TExprKind::SavedTrade(..)
         | TExprKind::SavedSave(..)
+        | TExprKind::SavedHold(..)
         | TExprKind::SavedLoaded(_)
         | TExprKind::SavedNotLoaded(_)
         | TExprKind::AsTag(..)
@@ -3644,6 +3727,8 @@ struct Writer<'a> {
     /// Some kept rows on this side are laid out by a list, which shows them
     /// by `LayoutOrder`.
     order_rows: bool,
+    /// A screen on this side listens to Roblox's own Instances (`rivet_see`).
+    listens: bool,
     /// Locals kept in a table of their function's, which are
     /// set, not declared.
     spilled: HashSet<LocalId>,
@@ -4171,7 +4256,12 @@ impl Writer<'_> {
         let vr = defs
             .iter()
             .any(|d| d.actions.iter().any(|a| a.vr.is_some()));
-        let posed = self.pose_structs();
+        // A story's screen has its buttons, and no server hears them.
+        let posed = if self.story {
+            Vec::new()
+        } else {
+            self.pose_structs()
+        };
         self.lines(&crate::runtime::input_client(vr, !posed.is_empty()));
         let aims = |d: &InputDef| d.actions.iter().any(|a| a.kind == ActionKind::Aim);
         if defs.iter().any(aims) {
@@ -4184,7 +4274,7 @@ impl Writer<'_> {
         for d in &defs {
             let def = &self.p.structs[d.sid as usize];
             let name = def.name.clone();
-            let server = def.input == Some(Side::Server);
+            let server = def.input == Some(Side::Server) && !self.story;
             let sends_poses = posed.contains(&name);
             // Its heads and hands first, so a press sends where they are.
             if poses(d) {
@@ -4706,6 +4796,9 @@ impl Writer<'_> {
             };
             self.line(&format!("if {test} then"));
             self.indent += 1;
+            if self.listens {
+                self.line("rivet_see(x, \"+\")");
+            }
             self.line(&format!("return {none}"));
             self.indent -= 1;
             self.line("end");
@@ -7361,6 +7454,11 @@ impl Writer<'_> {
                     let (get, sets) = self.again_names[&l].clone();
                     params.push(get);
                     params.push(sets);
+                }
+                // Luau copies no function with `...` into the one that calls
+                // it, so a failed `expect` still finds the test's line.
+                if func.helper.is_some() {
+                    params.push("...: any".to_string());
                 }
                 let head = format!(
                     "{}{}function {}({})",
@@ -11492,6 +11590,7 @@ impl Writer<'_> {
                     .collect();
                 Val::atom(format!("{o}:{name}({})", args.join(", ")))
             }
+            TExprKind::Static(path, _) if path == crate::tests::FULL => Val::atom(path.clone()),
             TExprKind::Static(path, args)
                 if path == "math.floor"
                     && args.len() == 1
@@ -11517,6 +11616,10 @@ impl Writer<'_> {
                 } else {
                     "workspace:GetServerTimeNow()".into()
                 })
+            }
+            // A function both sides call, on the side where no screen listens.
+            TExprKind::Static(path, args) if path == "rivet_see" && !self.listens => {
+                self.value(args[0])
             }
             TExprKind::Static(path, args) if path == "rivet_life" && args.is_empty() => {
                 Val::atom(crate::runtime::NEW_LIFE.into())
@@ -11976,6 +12079,18 @@ impl Writer<'_> {
                 let v = self.value(*player);
                 let name = &self.struct_names[*sid as usize];
                 Val::atom(format!("{name}:save({})", v.text))
+            }
+            // What it lasts until, as the event of its end: a `Lifetime` is one.
+            TExprKind::SavedHold(sid, user, owner) => {
+                let life = self.p.expr(*owner).ty == crate::types::LIFETIME;
+                let vs = self.values(&[*user, *owner]);
+                let name = &self.struct_names[*sid as usize];
+                let ends = if life {
+                    vs[1].text.clone()
+                } else {
+                    format!("{}.Destroying", vs[1].at_atom())
+                };
+                Val::atom(format!("{name}:hold({}, {ends})", vs[0].text))
             }
             TExprKind::SavedMine(sid) => {
                 Val::atom(format!("{}.record", self.struct_names[*sid as usize]))

@@ -162,7 +162,7 @@ const VALUE: &[&str] = &[
 const NEXT: &[&str] = &["and", "or", "is", "until", "else", "as", "in"];
 const MODS: &[&str] = &[
     "fn", "let", "var", "struct", "enum", "type", "trait", "client", "server", "remote", "entity",
-    "saved", "synced", "event", "tag", "input", "asset", "player",
+    "saved", "synced", "event", "tag", "input", "asset", "player", "test",
 ];
 
 /// Each `@` word, and what it does.

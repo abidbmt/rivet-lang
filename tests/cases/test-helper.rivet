@@ -1,0 +1,70 @@
+saved struct Purse {
+    coins: int = 0
+}
+
+struct Run {
+    left: int
+    slowest: number
+}
+
+server remote fn earn(player: Player, coins: int) {
+    let purse = Purse.of(player) ?? return
+    purse.coins += coins
+}
+
+-- What several tests want of a run.
+test fn all_there(run: Run, at_most: number) {
+    expect(run.left == 0)
+    expect(run.slowest <= at_most)
+}
+
+test fn at_once(run: Run) {
+    all_there(run, 1)
+}
+
+test fn richer(name: string, coins: int) -> Player {
+    let player = await join(name)
+    earn(player, coins)
+    expect(Purse.of(player)!.coins == 5)
+    player
+}
+
+test("a helper's checks are the test's") {
+    all_there(Run(left: 0, slowest: 1.2), 1.5)
+}
+
+test("one that fails names its line, and the test's") {
+    all_there(Run(left: 0, slowest: 1.7), 1.5)
+}
+
+test("two helpers deep") {
+    at_once(Run(left: 3, slowest: 1))
+}
+
+test("in a block of its own") {
+    spawn {
+        all_there(Run(left: 2, slowest: 1), 1.5)
+    }
+
+    await task.wait(1)
+}
+
+test("a helper that isn't reached checks nothing") {
+    if Run(left: 0, slowest: 0).left > 0 {
+        at_once(Run(left: 0, slowest: 0))
+    }
+}
+
+test("a helper that plays a player") {
+    let ana = await richer("Ana", 5)
+    await leave(ana)
+}
+
+test("one that fails while it plays") {
+    let _ = await richer("Bo", 4)
+}
+
+test("a stop in a helper") {
+    let none: [Run] = []
+    all_there(none[1], 1)
+}

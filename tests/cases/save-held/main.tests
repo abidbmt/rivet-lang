@@ -1,0 +1,8 @@
+ok    a body is hurt after its player left, and they come back to it
+ok    the save goes with the body, once nobody has it
+ok    a player who is here keeps their save when the body goes
+ok    a ruling on somebody who isn't there
+ok    a server that stopped is waited for, and a ruling hears so at once
+ok    one that joins as the ruling is made has it too
+ok    nothing is held for what had ended already
+7 tests: 7 passed, 0 failed

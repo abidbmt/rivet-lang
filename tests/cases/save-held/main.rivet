@@ -1,0 +1,122 @@
+-- A body that stays after its player left, and a ruling on somebody who isn't there: both hold a save.
+saved struct Person {
+    wounds: int = 0
+    pardons: int = 0
+}
+
+let bodies: [int: Part] = [:]
+var seen: [string] = []
+
+on Person.added |player, person| {
+    seen.push("{player.Name}: {person.wounds}")
+
+    if bodies[player.UserId] == nil {
+        let body = Part(Name: player.Name, Parent: workspace)
+        bodies[player.UserId] = body
+        let _ = await Person.hold(player, until: body)
+    }
+}
+
+fn hit(user: int) -> bool {
+    let person = Person.of(user) ?? return false
+    person.wounds += 1
+    await Person.save(user)
+}
+
+fn bury(user: int) {
+    bodies[user]?.Destroy()
+    bodies.remove(user)
+}
+
+-- What a game master decides, wherever the player is.
+fn pardon(user: int) -> bool {
+    let ruling = Lifetime()
+
+    defer {
+        ruling.end()
+    }
+
+    let person = await Person.hold(user, until: ruling) ?? return false
+    person.pardons += 1
+    await Person.save(user)
+}
+
+test("a body is hurt after its player left, and they come back to it") {
+    let ana = await join("Ana")
+    let id = ana.UserId
+    let mine = Person.of(ana)!
+    await leave(ana)
+    expect(Person.of(id) == mine and Person.of(ana) == mine)
+    expect(await hit(id))
+
+    let back = await join("Ana")
+    expect(Person.of(back) == mine and mine.wounds == 1)
+    expect(seen.len() == 2 and seen[2] == "Ana: 1")
+}
+
+test("the save goes with the body, once nobody has it") {
+    let ana = await join("Ana")
+    let id = ana.UserId
+    await leave(ana)
+    expect(await hit(id))
+    bury(id)
+    await task.wait(3)
+    expect(Person.of(id) == nil)
+    expect(not await hit(id))
+    expect(not await Person.save(id))
+    expect(Person.of(await join("Ana"))!.wounds == 1)
+}
+
+test("a player who is here keeps their save when the body goes") {
+    let ana = await join("Ana")
+    bury(ana.UserId)
+    await task.wait(3)
+    expect(await hit(ana.UserId))
+}
+
+test("a ruling on somebody who isn't there") {
+    let ana = await join("Ana")
+    let id = ana.UserId
+    bury(id)
+    await leave(ana)
+    expect(await pardon(id))
+    await task.wait(3)
+    expect(Person.of(id) == nil)
+    expect(await pardon(id))
+    expect(Person.of(await join("Ana"))!.pardons == 2)
+}
+
+test("a server that stopped is waited for, and a ruling hears so at once") {
+    let ana = await join("Ana")
+    let id = ana.UserId
+    expect(await hit(id))
+    await leave(ana)
+    await task.wait(5)
+    crash()
+    expect(not await pardon(id))
+    await task.wait(130)
+    expect(await pardon(id))
+}
+
+test("one that joins as the ruling is made has it too") {
+    let ana = await join("Ana")
+    let id = ana.UserId
+    bury(id)
+    await leave(ana)
+
+    spawn {
+        expect(await pardon(id))
+    }
+
+    let person = Person.of(await join("Ana"))!
+    await task.wait(3)
+    expect(person.pardons == 1 and Person.of(id) == person)
+}
+
+test("nothing is held for what had ended already") {
+    let over = Lifetime()
+    over.end()
+    expect(await Person.hold(77, until: over) == nil)
+    await task.wait(3)
+    expect(Person.of(77) == nil)
+}

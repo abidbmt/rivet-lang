@@ -1,0 +1,90 @@
+use rivet.act.{RATE}
+use cars.{Car, cars, screen}
+use field.{METRE}
+
+-- The guide's game over a real connection, its messages packed as they are on Roblox: what goes over the wire, and how
+-- often a driver is put right.
+
+-- Round and round, with what a player's keys would be.
+fn wheel(car: Car, time: number) -> (number, number) {
+    let steer = if (time + car.id * 0.7) % 4 < 2.6 { 0 } else { 1 }
+    (if car.near.speed.Magnitude / METRE > 11 { 0 } else { 1 }, steer)
+}
+
+client var backs = 0
+client var largest = 0.0
+client var driven = 0
+
+client remote fn go() {
+    screen.read = |tick| {
+        if let car = screen.own() {
+            let (gas, steer) = wheel(car, tick / RATE)
+            screen.hands.gas = gas
+            screen.hands.steer = steer
+            driven += 1
+        }
+    }
+
+    screen.moved = |car, before| {
+        let by = (car.near.at.Position - before.at.Position).Magnitude * 28
+
+        if car.id == screen.own()?.id and by > 0.5 and driven > 60 {
+            backs += 1
+            largest = math.max(largest, by)
+        }
+    }
+}
+
+client remote fn say(others: int) {
+    print("{others} other cars: put right {backs} times in {driven / RATE} s, by {math.round(largest * 10) / 10} cm at most")
+
+    if largest > 60 {
+        error("put right by {largest} cm")
+    }
+}
+
+fn among(ana: Player, others: int, seconds: number) {
+    let added: [Car] = []
+
+    for i in 1..others {
+        let car = cars.add()
+        car.near.at = CFrame((i % 7) * 8 * METRE - 100, 1.5 * METRE, (i // 7) * 8 * METRE + 40)
+        added.push(car)
+    }
+
+    cars.before = |tick| {
+        for car in added {
+            let (gas, steer) = wheel(car, tick / RATE)
+            car.hands.gas = gas
+            car.hands.steer = steer
+        }
+    }
+
+    await task.wait(1.5)
+    go(ana)
+    await task.wait(seconds)
+    say(ana, others)
+    await task.wait(0.3)
+}
+
+test("alone") {
+    let ana = await join("Ana")
+    await among(ana, 0, 20)
+    expect(cars.of(ana)[1].near.speed.Magnitude > 10)
+}
+
+test("beside 9 others") {
+    let ana = await join("Ana")
+    await among(ana, 9, 10)
+    expect(cars.of(ana)[1].near.speed.Magnitude > 10)
+}
+
+test("beside 39 others") {
+    let ana = await join("Ana")
+    await among(ana, 39, 6)
+    expect(cars.of(ana)[1].near.speed.Magnitude > 10)
+}
+
+client {
+    screen.run()
+}

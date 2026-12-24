@@ -11,7 +11,7 @@ syntax keyword rivetKeyword in is let loop match not on or return struct trait t
 syntax keyword rivetKeyword type until use var while
 syntax keyword rivetConstant true false nil
 syntax keyword rivetSelf self
-syntax match rivetModifier /\v<(asset|client|entity|event|input|player|pub|remote|saved|server|synced|tag|value)>\ze\s+(asset|client|entity|event|input|player|pub|remote|saved|server|synced|tag|value|fn|struct|enum|let|var|type|trait)>/
+syntax match rivetModifier /\v<(asset|client|entity|event|input|player|pub|remote|saved|server|synced|tag|test|value)>\ze\s+(asset|client|entity|event|input|player|pub|remote|saved|server|synced|tag|test|value|fn|struct|enum|let|var|type|trait)>/
 syntax match rivetAttribute /@\h\w*/
 syntax match rivetNumber /\v<(0x[0-9a-fA-F_]+|0b[01_]+|\d[0-9_]*(\.[0-9_]+)?([eE][+-]?[0-9_]+)?)>/
 syntax match rivetOperator /\v\?\?|\?\.|-\>|\=\>|\.\.\.?|\/\/\=?|[-+*/%^=!<>]\=?/

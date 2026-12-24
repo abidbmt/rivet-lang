@@ -20,6 +20,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 mod built;
+mod heard;
 mod held;
 mod made;
 
@@ -176,13 +177,13 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
     // The keys something follows, each a set the writer names.
     let mut live: BTreeSet<ShowKey> = BTreeSet::new();
     for (_, _, k) in &props {
-        live.extend(k.iter().cloned());
+        live.extend(heard::sets(k));
     }
     for (_, k) in &remakes {
-        live.extend(k.iter().cloned());
+        live.extend(heard::sets(k));
     }
     for (_, k) in &found.given {
-        live.extend(k.iter().cloned());
+        live.extend(heard::sets(k));
     }
     let index: HashMap<ShowKey, u32> = live
         .iter()
@@ -191,7 +192,8 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
         .collect();
     p.shows = live.iter().cloned().collect();
     let idx = |keys: &BTreeSet<ShowKey>| -> Vec<u32> {
-        keys.iter().filter_map(|k| index.get(k).copied()).collect()
+        let sets = heard::sets(keys);
+        sets.iter().filter_map(|k| index.get(k).copied()).collect()
     };
     let told: HashMap<TExprId, Vec<u32>> = others
         .map(|h| h.told(p))
@@ -236,19 +238,44 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
             );
         }
     }
+    // A block that would be made again every frame, itself or through a
+    // function this value is given to.
+    let each_frame = |keys: &BTreeSet<ShowKey>, through: Option<FnId>| -> Option<(String, &str)> {
+        let quiet = keys.iter().filter(|k| heard::silent(k)).cloned().collect();
+        let (reads, help) = if keys.contains(&ShowKey::Clock) {
+            (
+                "the clock".to_string(),
+                "read the clock in a property, which is set again every frame: `Visible: Moment.now() < ends`",
+            )
+        } else if !BTreeSet::is_empty(&quiet) {
+            (
+                format!("{}, which Roblox changes without telling", names(p, &quiet)),
+                "read it in a property, which is set again every frame: `Visible: part.Position.Y < 0`",
+            )
+        } else {
+            return None;
+        };
+        let message = match through {
+            None => format!("this block reads {reads}, so it would be made again every frame"),
+            Some(f) => format!(
+                "this reads {reads}, and `{}` makes a block from it, so the block would be made again every frame",
+                p.fns[f as usize].name
+            ),
+        };
+        Some((message, help))
+    };
+    for (a, f, keys) in &found.heads {
+        if let Some((message, help)) = each_frame(keys, Some(*f)) {
+            diags.push(Diagnostic::new(p.expr(*a).span, message).help(help));
+        }
+    }
     for (e, keys) in &remakes {
         let TExprKind::Remake { body, .. } = &p.expr(*e).kind else {
             continue;
         };
         let what = names(p, keys);
-        if keys.contains(&ShowKey::Clock) {
-            diags.push(
-                Diagnostic::new(
-                    p.expr(*e).span,
-                    "this block reads the clock, so it would be made again every frame",
-                )
-                .help("read the clock in a property, which is set again every frame: `Visible: Moment.now() < ends`"),
-            );
+        if let Some((message, help)) = each_frame(keys, None) {
+            diags.push(Diagnostic::new(p.expr(*e).span, message).help(help));
             continue;
         }
         let Some(b) = closure_body(p, *body) else {
@@ -355,6 +382,40 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
         diags.sort_by_key(|d| (d.span.start, d.span.end));
         diags.dedup_by(|a, b| a.span == b.span && a.message == b.message);
         return diags;
+    }
+
+    // What reads an Instance's property says which, where a screen listens.
+    let hears = |keys: &BTreeSet<ShowKey>| heard::sets(keys).contains(&ShowKey::Heard);
+    let mut said: Vec<TExprId> = Vec::new();
+    for (e, j, keys) in &props {
+        if let TExprKind::NewInstance(_, list) = &p.expr(*e).kind
+            && hears(keys)
+        {
+            said.push(list[*j].1);
+        }
+    }
+    for (e, keys) in &remakes {
+        if let TExprKind::Remake { body, .. } = &p.expr(*e).kind
+            && hears(keys)
+        {
+            said.extend(remake_heads(p, *body));
+        }
+    }
+    said.extend(
+        found
+            .given
+            .iter()
+            .filter(|(_, k)| hears(k))
+            .map(|(a, _)| *a),
+    );
+    said.extend(
+        (found.again.iter())
+            .filter(|(l, _)| found.extra.get(l).is_some_and(&hears))
+            .map(|(_, &v)| v),
+    );
+    if !said.is_empty() {
+        said.sort();
+        heard::say(p, said);
     }
 
     // Each function value worked out again works out again first the
@@ -523,7 +584,9 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
         } else {
             &written
         };
-        if !t.other && !t.keys.iter().any(|k| changes(changed, k)) {
+        // An Instance's property read as a row is made stays as it was then.
+        let again = |k: &ShowKey| !matches!(k, ShowKey::Of(..)) && changes(changed, k);
+        if !t.other && !t.keys.iter().any(again) {
             keyed.insert(*e);
         }
     }
@@ -1007,7 +1070,10 @@ fn type_keys(p: &Program, ty: TypeId) -> BTreeSet<ShowKey> {
 /// Whether code, Roblox or a player changes what a key names: a service's
 /// property and an action's state change whenever Roblox says.
 fn changes(written: &BTreeSet<ShowKey>, k: &ShowKey) -> bool {
-    matches!(k, ShowKey::Prop(..) | ShowKey::Input(..) | ShowKey::Clock) || written.contains(k)
+    matches!(
+        k,
+        ShowKey::Prop(..) | ShowKey::Of(..) | ShowKey::Input(..) | ShowKey::Clock
+    ) || written.contains(k)
 }
 
 pub(crate) fn holds_instance(p: &Program, ty: TypeId) -> bool {
@@ -1032,12 +1098,13 @@ fn names(p: &Program, keys: &BTreeSet<ShowKey>) -> String {
                 format!("`{}.{}`", def.name, def.fields[*i as usize].0)
             }
             ShowKey::Tagged(s) => format!("which Instances are `{}`s", p.structs[*s as usize].name),
-            ShowKey::Prop(service, prop) => format!("`{service}.{prop}`"),
+            ShowKey::Prop(class, prop) | ShowKey::Of(class, prop) => format!("`{class}.{prop}`"),
             ShowKey::Input(s, i) => {
                 let def = &p.structs[*s as usize];
                 format!("`{}.{}`", def.name, def.fields[*i as usize].0)
             }
             ShowKey::Clock => "the clock".into(),
+            ShowKey::Heard => "what Roblox changes".into(),
             ShowKey::Given(l) => format!("what `{}` is given", p.locals[*l as usize].name),
         })
         .collect();
@@ -1067,12 +1134,10 @@ fn read_key(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId) -> Option<ShowKey> 
         TExprKind::Field(o, f) => match p.types.get(p.expr(*o).ty) {
             Ty::Struct(s, _) | Ty::Entity(s) => ShowKey::Field(*s, f.clone()),
             _ => match &p.expr(*o).kind {
-                // A property that holds an Instance, such as `Players.LocalPlayer`,
-                // is not followed: what follows reads the Instance's own properties.
                 TExprKind::Service(service) if !holds_instance(p, p.expr(e).ty) => {
                     return Some(ShowKey::Prop(service.clone(), f.clone()));
                 }
-                _ => return None,
+                _ => return heard::key(p, *o, f),
             },
         },
         TExprKind::ListIndex(l, _) | TExprKind::ListLen(l) | TExprKind::Join(l, _) => {
@@ -1225,6 +1290,8 @@ fn place_keys(
         Place::Field(o, f) => {
             let own = match p.types.get(p.expr(*o).ty) {
                 Ty::Struct(s, _) | Ty::Entity(s) => typed(ShowKey::Field(*s, f.clone())),
+                // An Instance tells itself.
+                _ if p.types.class_of(p.expr(*o).ty).is_some() => return (Vec::new(), None),
                 _ => None,
             };
             (with_chain(p, own, *o), Some(*o))
@@ -1363,6 +1430,7 @@ fn writes_expr(p: &Program, mk: &BTreeSet<ShowKey>, e: TExprId, t: &mut Touch) {
         | TExprKind::Animate(..)
         | TExprKind::SavedTrade(..)
         | TExprKind::SavedSave(..)
+        | TExprKind::SavedHold(..)
         | TExprKind::AttrWait(..)
         | TExprKind::AsKidsWait(..)
         | TExprKind::ChildWait(..)
@@ -1850,6 +1918,8 @@ struct Through {
     again: HashMap<LocalId, TExprId>,
     /// What reading each name of `lazy` or `again` follows.
     extra: HashMap<LocalId, BTreeSet<ShowKey>>,
+    /// Each value in `given` that reaches a block's head, and the function.
+    heads: Vec<(TExprId, FnId, BTreeSet<ShowKey>)>,
     warnings: Vec<Diagnostic>,
 }
 
@@ -2079,7 +2149,7 @@ fn through(
         screen_fn(f)
             && func.remote == Remote::No
             && !func.event
-            && func.test.is_none()
+            && !func.tests()
             && !(func.many && last)
             && !(func.until && last)
             && !matches!(
@@ -2308,41 +2378,49 @@ fn through(
             _ => "a block's head".into(),
         }
     };
-    let mut reached: HashMap<LocalId, String> = HashMap::new();
-    for (spot, s) in &spots {
-        let mut ps = Vec::new();
-        params_in(s, &let_seen, &param_of, &mut ps, &mut HashSet::new());
-        for l in ps {
-            reached.entry(l).or_insert_with(|| spot_prop(*spot));
+    let reach = |heads: bool| -> HashMap<LocalId, String> {
+        let mut reached: HashMap<LocalId, String> = HashMap::new();
+        for (spot, s) in &spots {
+            if heads && !matches!(spot, Spot::Remake(_)) {
+                continue;
+            }
+            let mut ps = Vec::new();
+            params_in(s, &let_seen, &param_of, &mut ps, &mut HashSet::new());
+            for l in ps {
+                reached.entry(l).or_insert_with(|| spot_prop(*spot));
+            }
         }
-    }
-    loop {
-        let mut more = false;
-        for (g, args) in &calls {
-            for (&y, &a) in p.fns[*g as usize].params.iter().zip(args) {
-                let Some(prop) = reached.get(&y).cloned() else {
-                    continue;
-                };
-                let mut ps = Vec::new();
-                params_in(
-                    &arg_seen[&a],
-                    &let_seen,
-                    &param_of,
-                    &mut ps,
-                    &mut HashSet::new(),
-                );
-                for l in ps {
-                    if let std::collections::hash_map::Entry::Vacant(v) = reached.entry(l) {
-                        v.insert(prop.clone());
-                        more = true;
+        loop {
+            let mut more = false;
+            for (g, args) in &calls {
+                for (&y, &a) in p.fns[*g as usize].params.iter().zip(args) {
+                    let Some(prop) = reached.get(&y).cloned() else {
+                        continue;
+                    };
+                    let mut ps = Vec::new();
+                    params_in(
+                        &arg_seen[&a],
+                        &let_seen,
+                        &param_of,
+                        &mut ps,
+                        &mut HashSet::new(),
+                    );
+                    for l in ps {
+                        if let std::collections::hash_map::Entry::Vacant(v) = reached.entry(l) {
+                            v.insert(prop.clone());
+                            more = true;
+                        }
                     }
                 }
             }
+            if !more {
+                break;
+            }
         }
-        if !more {
-            break;
-        }
-    }
+        reached
+    };
+    let reached = reach(false);
+    let heads = reach(true);
 
     // What reading a name follows: a parameter given again, its `Given`; a
     // `let` that can be worked out again, what its value follows.
@@ -2413,6 +2491,7 @@ fn through(
         again: HashMap::new(),
         extra: HashMap::new(),
         warnings: Vec::new(),
+        heads: Vec::new(),
     };
     // The `let`s worked out again: those a screen reads whose values follow
     // something, and those their values read.
@@ -2500,6 +2579,9 @@ fn through(
             }
             if lazy.contains(&y) && pure_args.contains(&a) {
                 want(&arg_seen[&a], &mut memo);
+                if heads.contains_key(&y) {
+                    out.heads.push((a, *g, keys.clone()));
+                }
                 out.given.push((a, keys));
                 continue;
             }

@@ -1,9 +1,10 @@
 use map.{ACROSS}
+use sides.{Side}
 use plant.{Plant}
 use factory.{Item, Why, Belt}
 use shown.{step_now}
 use crowd.{STEP}
-use look.{item_color, SHOT}
+use look.{drawn, item_color, SHOT}
 
 -- What a player sees of the machines: their own side's belts with what lies on them, why a machine stands
 -- still, and the shells in the air. The server says only what was put on a belt or taken from it; where each
@@ -43,7 +44,7 @@ client let things: [[Part]] = []
 client var spare: [Part] = []
 client var flying: [Flying] = []
 
-pub client remote fn see_plant(side: int, step: int, belts: [BeltView], whys: [Why]) {
+pub client remote fn see_plant(side: Side, step: int, belts: [BeltView], whys: [Why]) {
     let mine = Plant.of(side, ACROSS)
     into.ClearAllChildren()
     things.clear()
@@ -73,23 +74,10 @@ pub client remote fn see_plant(side: int, step: int, belts: [BeltView], whys: [W
 
 client fn put_on(belt: Belt, step: int) {
     belt.put.push(step)
-    let part = spare.pop() ?? new_thing()
-    part.Color = item_color(belt.from.recipe.gives ?? .Ore)
+    let color = item_color(belt.from.recipe.gives ?? .Ore)
+    let part = spare.pop() ?? drawn("Thing", Vector3(1.6, 1.2, 1.6), color, into)
+    part.Color = color
     things[belt.number].push(part)
-}
-
-client fn new_thing() -> Part {
-    Part(
-        Name: "Thing",
-        Size: Vector3(1.6, 1.2, 1.6),
-        Material: .SmoothPlastic,
-        Anchored: true,
-        CanCollide: false,
-        CanQuery: false,
-        CanTouch: false,
-        CastShadow: false,
-        Parent: into,
-    )
 }
 
 client fn new_label() -> TextLabel {
@@ -149,20 +137,11 @@ pub client remote fn see_belts(step: int, puts: [int], takes: [int], stopped: [i
 
 pub client remote fn see_shells(shells: [ShellView]) {
     for shell in shells {
+        let part = drawn("Shell", Vector3(2.4, 2.4, 2.4), SHOT, workspace, material: .Neon)
+        part.Shape = .Ball
+
         flying.push(Flying(
-            part: Part(
-                Name: "Shell",
-                Shape: .Ball,
-                Size: Vector3(2.4, 2.4, 2.4),
-                Color: SHOT,
-                Material: .Neon,
-                Anchored: true,
-                CanCollide: false,
-                CanQuery: false,
-                CanTouch: false,
-                CastShadow: false,
-                Parent: workspace,
-            ),
+            part: part,
             from: shell.from,
             to: shell.to,
             start: os.clock(),

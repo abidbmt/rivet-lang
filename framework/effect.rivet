@@ -1,0 +1,608 @@
+-- What something looks, sounds and feels like, said once: its particles, its light, the mark it leaves, its sound, how
+-- far it throws the picture, and how much it matters. `show` lets all of it happen in the same frame.
+
+-- What goes first when there is too much to show. A warning never goes.
+pub enum Matters {
+    Little
+    Some
+    Much
+    Warning
+}
+
+let SPARK = "rbxasset://textures/particles/sparkles_main.dds"
+let SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+let FIRE = "rbxasset://textures/particles/fire_main.dds"
+
+-- Particles that all start at once, along the way that `show` is given. Sizes and speeds are in studs, and two numbers
+-- are the first and the last, or the least and the most.
+pub struct Burst {
+    count: int = 10
+    picture: string = SPARK
+    color: Color3 = Color3.fromRGB(255, 255, 255)
+    size: (number, number) = (0.3, 0)
+    lasts: (number, number) = (0.2, 0.5)
+    speed: (number, number) = (6, 16)
+
+    -- Degrees off the way, 180 for all round.
+    spread: number = 180
+
+    -- How hard they fall, in studs a second each second, and how soon the air stops them.
+    falls: number = 0
+    slows: number = 0
+
+    -- 0 as the place is lit, 1 as a light of their own.
+    bright: number = 0
+    clear: number = 0
+
+    -- One made in Studio. All but `count` is then its own.
+    like: ParticleEmitter? = nil
+
+    -- So many studs nearer to the eye than it is, so that the body it comes from doesn't hide it.
+    front: number = 0
+    jets: [RivetJet] = []
+}
+
+-- Sparks of steel: how many, and how fast the fastest go.
+pub fn sparks(count: int, fast: number = 22) -> Burst {
+    Burst(count: count, size: (0.4, 0), lasts: (0.1, 0.35), speed: (fast / 3, fast), falls: 50, bright: 1, front: 1)
+}
+
+-- Smoke, or with the color of the ground its dust: a cloud that grows until it is about so many studs wide.
+pub fn smoke(wide: number, lasts: number = 1.2, color: Color3 = Color3.fromRGB(150, 148, 142), count: int = 8) -> Burst {
+    Burst(
+        count: count,
+        picture: SMOKE,
+        color: color,
+        size: (wide * 0.3, wide),
+        lasts: (lasts * 0.6, lasts),
+        speed: (wide * 0.3, wide * 1.4),
+        slows: 4,
+        clear: 0.35,
+    )
+}
+
+-- A flash of fire, about so many studs wide.
+pub fn fire(wide: number, count: int = 6) -> Burst {
+    Burst(count: count, picture: FIRE, color: Color3.fromRGB(255, 196, 96), size: (wide, wide * 0.4), lasts: (0.06, 0.14), speed: (4, 14), bright: 1)
+}
+
+pub struct Flare {
+    color: Color3 = Color3.fromRGB(255, 220, 160)
+    bright: number = 4
+    reach: number = 14
+    lasts: number = 0.1
+}
+
+-- A picture that stays where it happened, `size` studs wide, or a part made in Studio whose front looks outward.
+pub struct Scar {
+    picture: string = ""
+    size: number = 0.5
+    lasts: number = 40
+    like: BasePart? = nil
+    spare: [BasePart] = []
+}
+
+pub struct Effect {
+    matters: Matters = .Some
+    bursts: [Burst] = []
+    flare: Flare? = nil
+    scar: Scar? = nil
+
+    -- Given the place, in the same frame. A sound is never left out here: the ear has its own order.
+    sound: (fn(Vector3))? = nil
+
+    -- How far it throws the picture: 1 is about two degrees. Felt whole at the place, and no more `felt` studs off.
+    shake: number = 0
+    felt: number = 60
+}
+
+-- The most there is at once. What matters little may use half of it, `Some` three quarters, `Much` nearly all.
+pub struct Budget {
+    particles: int = 4000
+    lights: int = 8
+    scars: int = 300
+
+    -- Effects that begin in one frame, for what each costs to start.
+    begun: int = 40
+}
+
+pub client let budget = if UserInputService.TouchEnabled and not UserInputService.MouseEnabled {
+    Budget(particles: 250, lights: 2, scars: 40, begun: 10)
+} else {
+    Budget()
+}
+
+struct RivetJet {
+    emitter: ParticleEmitter
+    at: Attachment
+    free: number = 0
+}
+
+struct RivetLamp {
+    light: PointLight
+    at: Attachment
+    flare: Flare
+    since: number
+    matters: Matters
+}
+
+struct RivetMarked {
+    part: BasePart
+    scar: Scar
+    since: number
+    matters: Matters
+}
+
+struct RivetThrow {
+    strong: number
+    since: number
+    side: number
+}
+
+-- Particles on their way: so many, until then.
+struct RivetFlight {
+    count: int
+    till: number
+}
+
+client var flights: [RivetFlight] = []
+client var lamps: [RivetLamp] = []
+client let dark: [RivetLamp] = []
+client var throws: [RivetThrow] = []
+client let hits: [int: number] = [:]
+
+-- By how much they matter, the oldest first.
+client let marks: [[RivetMarked]] = [[], [], [], []]
+client var marks_in_all = 0
+
+-- The bursts that have been shown, for their idle emitters to go: one that shows nothing still costs time in each frame.
+client let used: [Burst] = []
+client var alive = 0
+client var begun = 0
+client var turns = 0
+
+-- Holds the lights and what the particles come from, each on an attachment of its own.
+client var stage: Part? = nil
+client var gathered: [Happening]? = nil
+
+-- What `show` let happen, until it is over.
+pub struct Happening {
+    effect: Effect
+    at: Vector3
+    since: number
+    who: int?
+
+    -- How many particles there was room for.
+    particles: int = 0
+
+    -- Each with when its last particle is gone: from then on it may be another's.
+    jets: [(RivetJet, number)] = []
+    lamp: RivetLamp? = nil
+    mark: RivetMarked? = nil
+    throw: RivetThrow? = nil
+
+    -- It never was: all that can still be seen or felt of it goes at once.
+    fn take_back(self) {
+        for (jet, till) in self.jets {
+            if jet.free == till {
+                jet.emitter.Clear()
+            }
+        }
+
+        if let lamp = self.lamp {
+            lamp.since = -math.huge
+        }
+
+        if let mark = self.mark {
+            forget(mark)
+        }
+
+        if let throw = self.throw {
+            throw.strong = 0
+        }
+
+        if let who = self.who {
+            if hits[who] == self.since {
+                hits.remove(who)
+            }
+        }
+    }
+}
+
+fn share_of(matters: Matters) -> number {
+    match matters {
+        Little => 0.5
+        Some => 0.75
+        Much => 0.95
+        Warning => math.huge
+    }
+}
+
+fn rank(matters: Matters) -> int {
+    match matters {
+        Little => 1
+        Some => 2
+        Much => 3
+        Warning => 4
+    }
+}
+
+client fn holder() -> Attachment {
+    let made = stage ?? Part(
+        Name: "Effects",
+        Size: Vector3.one * 0.05,
+        Transparency: 1,
+        Anchored: true,
+        CanCollide: false,
+        CanTouch: false,
+        CanQuery: false,
+        CastShadow: false,
+        Parent: workspace,
+    )
+
+    stage = made
+    Attachment(Parent: made)
+}
+
+client fn emitter_of(burst: Burst, at: Attachment) -> ParticleEmitter {
+    if let like = burst.like {
+        let made = like.Clone()!
+        made.Enabled = false
+        made.EmissionDirection = .Top
+        made.Parent = at
+        return made
+    }
+
+    let (first, last) = burst.size
+    let (short, long) = burst.lasts
+    let (slow, fast) = burst.speed
+
+    ParticleEmitter(
+        Enabled: false,
+        Rate: 0,
+        Texture: burst.picture,
+        Color: ColorSequence.new(burst.color),
+        Size: NumberSequence.new(first, last),
+        Transparency: NumberSequence.new(burst.clear, 1),
+        Lifetime: NumberRange.new(short, long),
+        Speed: NumberRange.new(slow, fast),
+        SpreadAngle: Vector2(burst.spread, burst.spread),
+        Rotation: NumberRange.new(0, 360),
+        Acceleration: Vector3(0, -burst.falls, 0),
+        Drag: burst.slows,
+        LightEmission: burst.bright,
+        LightInfluence: 1 - burst.bright,
+        Brightness: 1 + burst.bright,
+        ZOffset: burst.front,
+        EmissionDirection: .Top,
+        Parent: at,
+    )
+}
+
+-- An emitter none of whose particles still fly, so that its next ones can be taken back alone. The first in the list was
+-- used the longest ago.
+client fn jet_of(burst: Burst, now: number) -> RivetJet {
+    let jets = burst.jets
+
+    if jets.len() > 0 and jets[1].free <= now {
+        let jet = jets.remove(1)
+        jets.push(jet)
+        return jet
+    }
+
+    if jets.len() == 0 and not used.contains(burst) {
+        used.push(burst)
+    }
+
+    let at = holder()
+    let jet = RivetJet(at: at, emitter: emitter_of(burst, at))
+    jets.push(jet)
+    jet
+}
+
+-- Something at `at`, out along `way`. `who` is whom it happened to, whose `flinch` starts; `shake` is for how it concerns
+-- this player, when that isn't as the effect says.
+pub client fn show(effect: Effect, at: Vector3, way: Vector3 = Vector3.yAxis, who: int? = nil, shake: number? = nil) -> Happening {
+    let now = os.clock()
+    let made = Happening(effect: effect, at: at, since: now, who: who)
+    let camera = workspace.CurrentCamera
+    let off = at - (camera?.CFrame.Position ?? at)
+    let far = off.Magnitude
+
+    if let sound = effect.sound {
+        sound(at)
+    }
+
+    if let who = who {
+        hits[who] = now
+    }
+
+    let strong = (shake ?? effect.shake) * if shake != nil { 1 } else { math.max(1 - far / effect.felt, 0) ^ 2 }
+
+    if strong > 0.01 {
+        let throw = RivetThrow(strong: strong, since: now, side: if off.Dot(camera?.CFrame.RightVector ?? off) < 0 { -1 } else { 1 })
+        throws.push(throw)
+        made.throw = throw
+    }
+
+    -- What is far counts for less, and what is behind the eye for less still.
+    let behind = camera != nil and far > 12 and off.Dot(camera!.CFrame.LookVector) < 0
+    let share = share_of(effect.matters) * math.clamp(1 - far / 1200, 0.5, 1) * if behind { 0.5 } else { 1 }
+
+    if begun < budget.begun * share {
+        begun += 1
+        burst_out(made, way, now, share)
+
+        if let flare = effect.flare {
+            made.lamp = lit(flare, effect.matters, at, now)
+        }
+    }
+
+    if let scar = effect.scar {
+        made.mark = marked(scar, effect.matters, at, way, now)
+    }
+
+    gathered?.push(made)
+    made
+}
+
+client fn burst_out(made: Happening, way: Vector3, now: number, share: number) {
+    let up = if way.Magnitude > 0 { way.Unit } else { Vector3.yAxis }
+    let aside = up.Cross(if math.abs(up.Y) > 0.9 { Vector3.xAxis } else { Vector3.yAxis }).Unit
+    let frame = CFrame.fromMatrix(made.at, aside, up)
+
+    for burst in made.effect.bursts {
+        -- As its part of the room fills up, there are fewer, and then none.
+        let count = if made.effect.matters == .Warning { burst.count } else { math.min(burst.count, math.round(math.max(budget.particles * share - alive, 0) / 4)) }
+
+        if count == 0 {
+            continue
+        }
+
+        let (_, long) = burst.lasts
+        let till = now + (burst.like?.Lifetime.Max ?? long)
+        let jet = jet_of(burst, now)
+        jet.free = till
+        jet.at.CFrame = frame
+        jet.emitter.Emit(count)
+        made.jets.push((jet, till))
+        made.particles += count
+        alive += count
+        flights.push(RivetFlight(count: count, till: till))
+    }
+}
+
+-- A light, or the one that matters least and is oldest, when all are lit.
+client fn lit(flare: Flare, matters: Matters, at: Vector3, now: number) -> RivetLamp? {
+    var lamp: RivetLamp? = nil
+
+    if lamps.len() >= budget.lights {
+        var least = rank(matters) + 1
+
+        for other in lamps {
+            if rank(other.matters) < least {
+                least = rank(other.matters)
+                lamp = other
+            }
+        }
+
+        let taken = lamp ?? return nil
+        lamps.retain(|other| other != taken)
+        dark.push(taken)
+    }
+
+    let spare = dark.pop()
+    let place = spare?.at ?? holder()
+    let light = spare?.light ?? PointLight(Shadows: false, Parent: place)
+    place.CFrame = CFrame(at)
+    light.Color = flare.color
+    light.Range = flare.reach
+    light.Brightness = flare.bright
+    light.Enabled = true
+    let made = RivetLamp(light: light, at: place, flare: flare, since: now, matters: matters)
+    lamps.push(made)
+    made
+}
+
+client fn part_of(scar: Scar) -> BasePart {
+    if let spare = scar.spare.pop() {
+        return spare
+    }
+
+    if let like = scar.like {
+        return like.Clone()!
+    }
+
+    let part = Part(
+        Size: Vector3(scar.size, scar.size, 0.05),
+        Transparency: 1,
+        Anchored: true,
+        CanCollide: false,
+        CanTouch: false,
+        CanQuery: false,
+        CastShadow: false,
+    )
+
+    Decal(Texture: scar.picture, Face: .Front, Parent: part)
+    part
+}
+
+client fn marked(scar: Scar, matters: Matters, at: Vector3, way: Vector3, now: number) -> RivetMarked? {
+    let place = rank(matters)
+    var again: BasePart? = nil
+
+    if marks_in_all >= budget.scars {
+        -- The oldest of those that matter least makes room.
+        let from = marks.find(|list| list.len() > 0) ?? return nil
+        let old = from[1]
+
+        if rank(old.matters) > place {
+            return nil
+        }
+
+        let _ = from.remove(1)
+        marks_in_all -= 1
+
+        if old.scar == scar {
+            again = old.part
+        } else {
+            put_by(old)
+        }
+    }
+
+    -- Each a little further out and turned another way, so that two on one spot don't flicker or look the same.
+    turns += 1
+    let part = again ?? part_of(scar)
+    let out = if way.Magnitude > 0 { way.Unit } else { Vector3.yAxis }
+    let face = CFrame.lookAt(at, at + out, if math.abs(out.Y) > 0.9 { Vector3.xAxis } else { Vector3.yAxis })
+    part.CFrame = face * CFrame(0, 0, part.Size.Z / 2 - 0.004 - turns % 30 * 0.0002) * CFrame.Angles(0, 0, turns * 2.4)
+
+    if again == nil {
+        part.Parent = workspace
+    }
+
+    let made = RivetMarked(part: part, scar: scar, since: now, matters: matters)
+    marks[place].push(made)
+    marks_in_all += 1
+    made
+}
+
+client fn put_by(mark: RivetMarked) {
+    if mark.scar.spare.len() < 20 {
+        mark.part.Parent = nil
+        mark.scar.spare.push(mark.part)
+    } else {
+        mark.part.Destroy()
+    }
+}
+
+-- Takes one away, if another hasn't had its place yet.
+client fn forget(mark: RivetMarked) {
+    let list = marks[rank(mark.matters)]
+
+    if list.contains(mark) {
+        list.retain(|other| other != mark)
+        marks_in_all -= 1
+        put_by(mark)
+    }
+}
+
+-- What nothing needs any more, a few times a second.
+client fn tidy() {
+    let now = os.clock()
+
+    for list in marks {
+        list.retain(|mark| {
+            let stays = now - mark.since < mark.scar.lasts
+
+            if not stays {
+                marks_in_all -= 1
+                put_by(mark)
+            }
+
+            stays
+        })
+    }
+
+    for burst in used {
+        while burst.jets.len() > 2 and burst.jets[1].free < now - 3 {
+            burst.jets.remove(1).at.Destroy()
+        }
+    }
+}
+
+-- How hard the last thing shown on them still has it: 1 in its frame, and less by `fades` a second. For a jolt of the body, or
+-- a flash of white.
+pub client fn flinch(who: int, fades: number = 14) -> number {
+    let since = hits[who] ?? return 0
+    math.exp(-fades * (os.clock() - since))
+}
+
+-- What everything that shakes does to the picture now: `camera.CFrame = eye * shaken()`. Only the picture: a gun points
+-- where `eye` does. It is none for a player who has asked Roblox for less motion, and less through a sight.
+pub client fn shaken() -> CFrame {
+    if GuiService.ReducedMotionEnabled {
+        return CFrame.identity
+    }
+
+    let now = os.clock()
+    var (nod, roll) = (0.0, 0.0)
+
+    for throw in throws {
+        let age = now - throw.since
+        let left = throw.strong * math.exp(-14 * age)
+        nod += left * math.cos(30 * age)
+        roll += left * math.cos(24 * age) * throw.side
+    }
+
+    let view = workspace.CurrentCamera?.FieldOfView ?? 70
+    let share = math.min(math.tan(math.rad(view / 2)) / math.tan(math.rad(35)), 1)
+    CFrame.fromOrientation(math.clamp(nod, -2, 2) * 0.03 * share, 0, math.clamp(roll, -2, 2) * 0.02 * share)
+}
+
+-- What was shown for each of a game's events, for a screen that may have told one that never was.
+pub struct Moments[E] {
+    -- With when it was.
+    shown: [(E, [Happening], number)] = []
+
+    -- Everything that `by` shows is of `event`.
+    fn show(self, event: E, by: fn()) {
+        let list: [Happening] = []
+        gathered = list
+        by()
+        gathered = nil
+        let now = os.clock()
+
+        self.shown.retain(|one| {
+            let (_, _, since) = one
+            now - since < 3
+        })
+
+        if list.len() > 0 {
+            self.shown.push((event, list, now))
+        }
+    }
+
+    fn take_back(self, event: E) {
+        for (of, list, _) in self.shown {
+            if of == event {
+                for one in list {
+                    one.take_back()
+                }
+            }
+        }
+    }
+}
+
+client {
+    on RunService.PreRender {
+        let now = os.clock()
+        begun = 0
+
+        flights.retain(|flight| {
+            if flight.till <= now {
+                alive -= flight.count
+            }
+
+            flight.till > now
+        })
+
+        throws.retain(|throw| throw.strong > 0 and now - throw.since < 0.5)
+
+        lamps.retain(|lamp| {
+            let left = 1 - (now - lamp.since) / lamp.flare.lasts
+            lamp.light.Enabled = left > 0
+            lamp.light.Brightness = lamp.flare.bright * math.max(left, 0) ^ 2
+
+            if left <= 0 {
+                dark.push(lamp)
+            }
+
+            left > 0
+        })
+    }
+
+    every(0.25) {
+        tidy()
+    }
+}

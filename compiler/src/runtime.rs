@@ -244,7 +244,7 @@ end"#;
 /// of the class and holds each of those, the first child of that name as
 /// `FindFirstChild` finds it, and nil otherwise. `class` is false when `x` is
 /// known to be of the class.
-pub const AS_KIDS: &str = r#"local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
+const AS_KIDS: &str = r#"local function rivet_as_kids(x: Instance?, kids: { any }, class: boolean?): Instance?
 	if x == nil or class ~= false and not x:IsA(kids[1]) then
 		return nil
 	end
@@ -253,14 +253,22 @@ pub const AS_KIDS: &str = r#"local function rivet_as_kids(x: Instance?, kids: { 
 		local kind = kids[i + 1]
 		if type(kind) == "string" then
 			if c == nil or not c:IsA(kind) then
+@hear 				rivet_see(x, "+")
 				return nil
 			end
 		elseif rivet_as_kids(c, kind) == nil then
+@hear 			rivet_see(x, "+")
 			return nil
 		end
 	end
 	return x
 end"#;
+
+/// [`AS_KIDS`]; where a screen listens to Roblox's own Instances, a
+/// character that lacks a part yet is looked at again as its parts come.
+pub fn as_kids(hears: bool) -> String {
+    pick(AS_KIDS, hears)
+}
 
 /// `(found as? Chest)!`: `found` when `rivet_as_kids` gives it, or a stop at
 /// the line that wrote it. The stop names the first child that is missing
@@ -2233,7 +2241,8 @@ local function rivet_send()
 		local all = saved.changed_all
 		saved.changed_all = false
 		for player, record in saved.saves do
-			if all or saved.changed[record] then
+			-- One is by its player's user id too, and may be held after they left.
+			if (all or saved.changed[record]) and type(player) ~= "number" and player.Parent ~= nil then
 				local last = saved.sent[record]
 				local first = last == nil
 				if first then
@@ -2363,17 +2372,20 @@ local function rivet_sync(get: () -> any, all: (any) -> (), one: (Player, any) -
 	return s
 end"#;
 
-/// The saving runtime, with `trade` only for a game that trades.
+/// The saving runtime, with `trade` only for a game that trades, and `hold`
+/// for one that holds saves.
 /// A test's build has `crash`; a game's has none.
-pub fn saved(trades: bool, play: bool) -> String {
+pub fn saved(trades: bool, holds: bool, play: bool, said: &[crate::text::away::Said]) -> String {
     let mut out = String::new();
     let mut skip = false;
     for line in SAVED.lines() {
         match line.trim() {
             "--rivet:trade" => skip = !trades,
-            "--rivet:end trade" | "--rivet:end play" => skip = false,
+            "--rivet:hold" => skip = !holds,
+            "--rivet:end trade" | "--rivet:end hold" | "--rivet:end play" => skip = false,
             "--rivet:play" => skip = !play,
             "--rivet:else play" => skip = play,
+            "--rivet:away" => out.push_str(&crate::text::away::luau(said)),
             _ if !skip => {
                 out.push_str(line);
                 out.push('\n');
@@ -2396,6 +2408,13 @@ pub fn saved(trades: bool, play: bool) -> String {
 /// (`write_all`): each request to write takes the next number, a write holds
 /// every request made before its lines ran, and a request is answered once a
 /// write that holds it is in the store.
+///
+/// A server has a save by its user id, in one session, while its player is
+/// here or a `hold` of it lasts. One held is marked in the store
+/// (`rivet_held`) and written more often, so that a server its player joins
+/// can tell it from one whose server just hasn't let go yet, and waits. It is
+/// marked while the player is here too: a server may hear of a lost line long
+/// after the player joined the next.
 pub const SAVED: &str = r#"local function rivet_saved(name: string, fresh: () -> any, fields: { any }, mirror: any, touched: (() -> ())?)
 	local function signal(handlers)
 		return {
@@ -2424,9 +2443,12 @@ pub const SAVED: &str = r#"local function rivet_saved(name: string, fresh: () ->
 		changed = {},
 		sent = setmetatable({}, { __mode = "k" }),
 		changed_all = false,
+		-- Each save this server has, by its player and by their user id.
 		saves = {},
+		-- By user id: what is known of each such save, of one that is still
+		-- loading, and of one whose last write is still to come.
 		sessions = {},
-		-- By user id, the last save of a player who left, until it is written.
+		loading = {},
 		leaving = {},
 		handlers = handlers,
 		loaded = signal(handlers),
@@ -2444,6 +2466,11 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 	-- A player whose save has not loaded in GIVE_UP is asked to join again,
 	-- unless the game hears `not_loaded` and tells them itself.
 	local WAIT, STALE, EVERY, GIVE_UP = 30, 180, 60, 60
+	-- A save with a `hold` is written every BEAT seconds. Another server that
+	-- wants it waits as long as that goes on, and takes it once nothing was
+	-- written for SILENT, watched for WAIT by its own clock too: after an
+	-- outage every lock is old, and the server that has it writes soon.
+	local BEAT, SILENT = 20, 90
 	-- One save is written AT_ONCE times in a row, then once every PACE
 	-- seconds: Roblox gives a game 20 writes a minute for each player.
 	local AT_ONCE, PACE = 5, 6
@@ -2579,14 +2606,41 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		end
 		return true
 	end
+	local function here(session): boolean
+		return session.player ~= nil and session.player.Parent ~= nil
+	end
+	-- Nothing here gives this save from now on.
+	local function forget(saved, session)
+		if saved.sessions[session.user] == session then
+			saved.sessions[session.user] = nil
+			saved.saves[session.user] = nil
+		end
+		for _, player in session.players do
+			if saved.saves[player] == session.record then
+				saved.saves[player] = nil
+			end
+		end
+	end
+	-- What a player reads when they are sent away over a save, by the
+	-- language of their Roblox account.
+	--rivet:away
 	-- This server has no save for a player who is here, so they can't stay:
 	-- what they did would be lost, or they would start from nothing.
-	local function let_go(saved, player, why: string)
-		saved.saves[player] = nil
-		saved.sessions[player] = nil
-		if player.Parent ~= nil then
-			player:Kick(why)
+	local function let_go(session, why: string)
+		if not here(session) then
+			return
 		end
+		local id = string.lower(session.player.LocaleId)
+		local code = string.match(id, "^%a+") or "en"
+		local where = string.match(id, "^zh%-(%a+)")
+		if where == "tw" or where == "hant" or where == "hk" or where == "mo" then
+			code = "zh-Hant"
+		elseif code == "no" then
+			code = "nb"
+		elseif code == "tl" then
+			code = "fil"
+		end
+		session.player:Kick(AWAY[why][code] or AWAY[why].en)
 	end
 	--rivet:play
 	local function stop()
@@ -2598,6 +2652,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		for _, saved in kinds do
 			table.clear(saved.sessions)
 			table.clear(saved.saves)
+			table.clear(saved.loading)
 			table.clear(saved.leaving)
 		end
 	end
@@ -2640,11 +2695,11 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 	local function versions(data): any
 		return if type(data.rivet_versions) == "table" then data.rivet_versions else {}
 	end
-	local function write(saved, player, session): boolean
+	local function write(saved, session): boolean
 		local record = session.record
 		local last, lost, left_out, holds = false, false, 0, 0
 		local ok, err = attempt(function()
-			store(saved):UpdateAsync("player_" .. player.UserId, function(data, info)
+			store(saved):UpdateAsync("player_" .. session.user, function(data, info)
 				local meta = if info then info:GetMetadata() else {}
 				if meta.rivet_lock ~= session.lock then
 					lost = true
@@ -2695,7 +2750,8 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				if last then
 					meta.rivet_lock = nil
 				end
-				return out, { player.UserId }, meta
+				meta.rivet_held = if last or session.holds == 0 then nil else true
+				return out, { session.user }, meta
 			end)
 		end, session.epoch)
 		if ok and not lost then
@@ -2705,18 +2761,19 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				session.live = false
 			end
 			if left_out > 0 then
-				warn(`{saved.name} for {player.Name}: a value was NaN, infinite or not UTF-8, so its field keeps what was saved before`)
+				warn(`{saved.name} for {session.name}: a value was NaN, infinite or not UTF-8, so its field keeps what was saved before`)
 			end
 			return true
 		end
 		if lost then
 			session.live = false
-			warn(`{saved.name} for {player.Name} was taken by another server, so this one stops saving it`)
-			if saved.sessions[player] == session then
-				let_go(saved, player, "Your progress is in use on another server, so you can't go on here. Please join again.")
+			warn(`{saved.name} for {session.name} was taken by another server, so this one stops saving it`)
+			if saved.sessions[session.user] == session then
+				forget(saved, session)
+				let_go(session, "Elsewhere")
 			end
 		else
-			warn(`{saved.name} for {player.Name} was not saved, and is tried again: {err}`)
+			warn(`{saved.name} for {session.name} was not saved, and is tried again: {err}`)
 		end
 		return false
 	end
@@ -2744,7 +2801,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 	-- a write that failed, it goes on only for a request that must be kept:
 	-- the rest wait for the next minute's.
 	local busy = 0
-	local function write_all(saved, player, session)
+	local function write_all(saved, session)
 		if session.busy then
 			return
 		end
@@ -2753,7 +2810,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		while session.live and session.kept < session.asked do
 			pace(session)
 			local asked = session.asked
-			if session.live and not write(saved, player, session) then
+			if session.live and not write(saved, session) then
 				session.tried = asked
 				session.refused = session.final
 				if session.must <= session.kept and session.asked == asked then
@@ -2767,12 +2824,12 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		session.busy = false
 		busy -= 1
 	end
-	local function save(saved, player, session, last)
+	local function save(saved, session, last)
 		if not session.live then
 			return
 		end
 		if last then
-			saved.leaving[player.UserId] = session
+			saved.leaving[session.user] = session
 		end
 		traded(session)
 		if last then
@@ -2782,18 +2839,26 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		if last then
 			session.must = session.asked
 		end
-		write_all(saved, player, session)
+		write_all(saved, session)
 		while last and session.live do
 			task.wait()
 		end
-		if saved.leaving[player.UserId] == session then
-			saved.leaving[player.UserId] = nil
+		if saved.leaving[session.user] == session then
+			saved.leaving[session.user] = nil
+		end
+	end
+	-- Lets go of a save once nobody here has it: its player has left, and no
+	-- `hold` of it lasts. The last write does it.
+	local function release(saved, session)
+		if saved.sessions[session.user] == session and session.holds == 0 and not here(session) then
+			forget(saved, session)
+			task.spawn(save, saved, session, true)
 		end
 	end
 	-- Whether the store holds what the record holds now. It waits as long as
 	-- that takes, and gives `false` once this server no longer has the save.
 	-- With `once`, a write that failed gives `false` too.
-	local function save_now(saved, player, session, once: boolean?): boolean
+	local function save_now(saved, session, once: boolean?): boolean
 		if not once then
 			traded(session)
 		end
@@ -2807,7 +2872,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		end
 		-- In a thread of its own: what ends the thread that asked must not
 		-- end the writing.
-		task.spawn(write_all, saved, player, session)
+		task.spawn(write_all, saved, session)
 		while session.kept < mine and session.live and not (once and session.tried >= mine) do
 			task.wait()
 		end
@@ -2816,30 +2881,54 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		end
 		return session.kept >= mine
 	end
-	local function load(saved, player)
-		local key = "player_" .. player.UserId
-		local lock = HttpService:GenerateGUID(false)
-		local started = os.clock()
-		local at = crash.epoch
-		local ok, raw, taken, told = false, nil, false, false
-		-- Since when another server is seen to hold the save.
-		local since: number? = nil
+	-- Its player is here: they have it from now on, and the game hears.
+	local function came(saved, session, player)
+		session.player, session.name = player, player.Name
+		table.insert(session.players, player)
+		saved.saves[player] = session.record
+		if saved.mirror then
+			-- A client that comes back has been sent nothing.
+			saved.sent[session.record] = nil
+			saved.mirror(saved, session.record)
+		end
+		for _, f in saved.handlers do
+			task.spawn(f, player, session.record)
+		end
+	end
+	local function load(saved, session)
+		local user, lock, at = session.user, session.lock, session.epoch
+		local key = "player_" .. user
+		local ok, raw, taken = false, nil, false
+		-- The player who was told that it hasn't loaded.
+		local told: Player? = nil
+		-- Since when `session.holder` is seen to have the save, and when it
+		-- last wrote one that has a `hold`. A lock that comes while this
+		-- server waits is of one they joined after it.
+		local since, seen: number?, later = 0, nil, false
 		-- What this server can't read of a save that a newer version of the
 		-- game wrote: it leaves the save alone, for a newer server to load.
 		local newer: string? = nil
 		while true do
-			local err, blocked, odd = nil, false, nil
-			if saved.leaving[player.UserId] ~= nil then
+			local err, blocked, away, refused, odd = nil, false, false, false, nil
+			-- Back while it was held here, they have it once the store says
+			-- it still is: another server may have taken it unheard.
+			local ours = nil
+			if saved.leaving[user] ~= nil then
 				-- This server's own last save of their visit before goes
 				-- first: nobody else has what it holds.
-				ok, err = os.clock() - started < 10, "their last visit is still being saved"
+				ok, err = os.clock() - session.since < 10, "their last visit is still being saved"
 				blocked = ok
 			else
 				ok, err = attempt(function()
 					store(saved):UpdateAsync(key, function(data, info)
 						local meta = if info then info:GetMetadata() else {}
 						local held = meta.rivet_lock
-						blocked, taken, odd, newer = false, false, nil, nil
+						blocked, away, refused, taken, odd, newer = false, false, false, false, nil, nil
+						ours = saved.sessions[user] or saved.leaving[user]
+						if ours ~= nil and ours.lock == held then
+							return nil
+						end
+						ours = nil
 						if data ~= nil and type(data) ~= "table" then
 							odd = `{key} holds a {type(data)}, which no saved struct wrote`
 							return nil
@@ -2853,33 +2942,49 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 							end
 						end
 						if held ~= nil and held ~= lock then
-							since = since or os.clock()
-							-- After an outage every lock is old, and the server
-							-- that has this one may still have more to save.
-							if os.clock() - since < WAIT
-								and (told or DateTime.now().UnixTimestampMillis - info.UpdatedTime < STALE * 1000)
-							then
-								blocked = true
+							if held ~= session.holder then
+								later = session.holder ~= nil
+								session.holder, since, seen = held, os.clock(), nil
+							end
+							local age = (DateTime.now().UnixTimestampMillis - info.UpdatedTime) / 1000
+							away = meta.rivet_held == true or later
+							if away or not here(session) then
+								-- Its server may be well, with nobody joining
+								-- here to say that they left it.
+								if info.UpdatedTime ~= seen then
+									seen, since = info.UpdatedTime, os.clock()
+								end
+								refused = age < (if away then SILENT else STALE)
+								blocked = refused or os.clock() - since < WAIT
+							else
+								-- After an outage every lock is old, and the server
+								-- that has this one may still have more to save.
+								blocked = os.clock() - since < WAIT and (told ~= nil or age < STALE)
+							end
+							if blocked then
 								return nil
 							end
 							taken = true
 						end
 						raw = data
 						meta.rivet_lock = lock
-						return (if data == nil then {} else data), { player.UserId }, meta
+						meta.rivet_held = if session.holds > 0 then true else nil
+						return (if data == nil then {} else data), { user }, meta
 					end)
 				end, at)
 				if ok and newer ~= nil then
 					ok, err = false, `a newer version of the game saved it, and this server can't read its \`{newer}\``
 				elseif ok and odd ~= nil then
 					ok, err = false, odd
-				elseif ok and not blocked then
+				elseif ok and blocked then
+					err = "another server still holds it"
+				elseif ok and ours == nil then
 					wrote(at)
 				end
 				-- A save that holds a trade: done, or still pending and undone
 				-- now, so the server that started it can't finish it after
 				-- this one read.
-				local held = if ok and not blocked and type(raw) == "table" then raw.rivet_trade else nil
+				local held = if ok and not blocked and ours == nil and type(raw) == "table" then raw.rivet_trade else nil
 				if type(held) == "table" and type(held.id) == "string" then
 					local status, changed = nil, false
 					ok, err = attempt(function()
@@ -2909,46 +3014,122 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 					end
 				end
 			end
+			if ok and ours ~= nil then
+				if saved.sessions[user] == ours then
+					saved.loading[user] = nil
+					if here(session) then
+						came(saved, ours, session.player)
+					end
+					return
+				end
+				-- Let go of while the store was asked.
+				blocked = true
+			end
 			if ok and not blocked then
 				break
 			end
 			ok = false
-			if player.Parent == nil then
+			local over = newer ~= nil
+			if here(session) then
+				-- Another server lets go of it soon, unless it holds it.
+				if away or not blocked then
+					-- Long enough for one whose server stopped.
+					local patience = if away then SILENT + WAIT else GIVE_UP
+					if told ~= session.player then
+						told = session.player
+						--rivet:play
+						saved.told[told] = true
+						--rivet:end play
+						warn(`{saved.name} for {session.name} has not loaded{if newer then "" else ", and is asked for again"}: {err}`)
+						for _, f in saved.waiting do
+							task.spawn(f, told, tostring(err))
+						end
+					end
+					if #saved.waiting == 0 and newer ~= nil then
+						let_go(session, "OldServer")
+					elseif #saved.waiting == 0 and os.clock() - session.since >= patience then
+						warn(`{saved.name} for {session.name} did not load in {patience} s, so they are asked to join again`)
+						let_go(session, if away then "Elsewhere" else "Unreachable")
+						over = true
+					end
+				end
+			elseif session.holds == 0 or refused or not blocked then
+				-- A `hold` hears at once that it can't be had now.
+				over = true
+			end
+			if over then
 				break
 			end
-			if blocked then
-				task.wait(if saved.leaving[player.UserId] ~= nil then 0.1 else 3)
-				continue
-			end
-			if not told then
-				told = true
-				--rivet:play
-				saved.told[player] = true
-				--rivet:end play
-				warn(`{saved.name} for {player.Name} has not loaded{if newer then "" else ", and is asked for again"}: {err}`)
-				for _, f in saved.waiting do
-					task.spawn(f, player, tostring(err))
-				end
-			end
-			if newer ~= nil then
-				if #saved.waiting == 0 then
-					let_go(saved, player, "This server runs an older version of the game than your progress. None of it is lost. Please join again.")
-				end
-				return
-			end
-			if #saved.waiting == 0 and os.clock() - started >= GIVE_UP then
-				warn(`{saved.name} for {player.Name} did not load in {GIVE_UP} s, so they are asked to join again`)
-				let_go(saved, player, "Your progress could not be loaded, so you can't play yet. None of it is lost. Please join again in a few minutes.")
-				return
-			end
-			task.wait(5)
+			task.wait(if saved.leaving[user] ~= nil then 0.1 elseif blocked then 3 else 5)
 		end
-		if ok and taken then
-			warn(`{saved.name} for {player.Name} was still open on another server, and is taken over`)
+		if saved.loading[user] == session then
+			saved.loading[user] = nil
+		end
+		if not ok then
+			return
+		end
+		if taken then
+			warn(`{saved.name} for {session.name} was still open on another server, and is taken over`)
 		end
 		local record = saved.fresh()
+		if type(raw) == "table" then
+			if type(raw.rivet_receipts) == "table" then
+				for _, id in raw.rivet_receipts do
+					if type(id) == "string" and not session.receipts[id] then
+						session.receipts[id] = true
+						table.insert(session.bought, id)
+					end
+				end
+			end
+			rivet_read(record, saved.fields, raw, false, true)
+			local unread = rivet_unread[record]
+			local names = {}
+			for _, field in saved.fields do
+				local part = if unread ~= nil then unread.parts[field[1]] else nil
+				if part ~= nil and part.raw ~= nil then
+					table.insert(names, `\`{field[1]}\``)
+				end
+			end
+			if #names > 0 then
+				warn(`{saved.name} for {session.name} holds what this game can't read in {table.concat(names, ", ")}: it stays saved as it is, and the game has the default until it sets another`)
+			end
+		end
+		session.record, session.live = record, true
+		local lost = saved.sessions[user]
+		if lost ~= nil then
+			warn(`{saved.name} for {session.name} was taken by another server while it was held here`)
+			lost.live = false
+			forget(saved, lost)
+		end
+		saved.sessions[user] = session
+		saved.saves[user] = record
+		if here(session) then
+			came(saved, session, session.player)
+		else
+			-- Whoever it loaded for may have left, or let go of it.
+			release(saved, session)
+		end
+		-- Each player's first save comes at a random time in the period, so
+		-- servers that start together don't all write together.
+		session.due = os.clock() + math.random() * EVERY
+		while session.live and not session.final do
+			if os.clock() >= session.due then
+				session.due = os.clock() + if session.holds == 0 then EVERY else BEAT
+				save(saved, session, false)
+			end
+			task.wait(1)
+		end
+	end
+	-- Loads a user's save, for their `player` or for a `hold`.
+	local function start(saved, user: number, player: Player?, holds: number): any
 		local session = {
-			lock = lock, record = record, live = ok, busy = false, final = false, epoch = at,
+			user = user, player = player, players = {}, holds = holds,
+			name = if player ~= nil then player.Name else `user {user}`,
+			lock = HttpService:GenerateGUID(false), record = nil, live = false, busy = false, final = false,
+			epoch = crash.epoch,
+			-- Since when it is asked for, when it is next written, and the
+			-- lock of the other server that has it.
+			since = os.clock(), due = 0, holder = nil,
 			-- Each request to write has a number: the last one made, the last
 			-- the store holds, the last a write failed for, and the last that
 			-- is tried until it is kept.
@@ -2957,50 +3138,9 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			receipts = {}, bought = {}, trade = nil,
 		}
 		crash.sessions[session] = true
-		if ok then
-			if type(raw) == "table" and type(raw.rivet_receipts) == "table" then
-				for _, id in raw.rivet_receipts do
-					if type(id) == "string" and not session.receipts[id] then
-						session.receipts[id] = true
-						table.insert(session.bought, id)
-					end
-				end
-			end
-			if type(raw) == "table" then
-				rivet_read(record, saved.fields, raw, false, true)
-				local unread = rivet_unread[record]
-				local names = {}
-				for _, field in saved.fields do
-					local part = if unread ~= nil then unread.parts[field[1]] else nil
-					if part ~= nil and part.raw ~= nil then
-						table.insert(names, `\`{field[1]}\``)
-					end
-				end
-				if #names > 0 then
-					warn(`{saved.name} for {player.Name} holds what this game can't read in {table.concat(names, ", ")}: it stays saved as it is, and the game has the default until it sets another`)
-				end
-			end
-		end
-		if player.Parent == nil then
-			-- Left while it loaded: let go of the lock.
-			save(saved, player, session, true)
-			return
-		end
-		saved.saves[player] = record
-		saved.sessions[player] = session
-		if saved.mirror then
-			saved.mirror(saved, record)
-		end
-		for _, f in saved.handlers do
-			task.spawn(f, player, record)
-		end
-		-- Each player's first save comes at a random time in the period, so
-		-- servers that start together don't all write together.
-		task.wait(math.random() * EVERY)
-		while session.live and not session.final do
-			save(saved, player, session, false)
-			task.wait(EVERY)
-		end
+		saved.loading[user] = session
+		task.spawn(load, saved, session)
+		return session
 	end
 	--rivet:trade
 	-- Trades. Each is a key in the RivetTrades store: "pending" until both
@@ -3283,12 +3423,12 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		end
 	end
 	local function trade(saved, a: Player, b: Player, change: (any, any) -> ()): boolean
-		if a == b then
+		if a.UserId == b.UserId then
 			return false
 		end
 		-- One trade at a time for each save.
 		while true do
-			local sa, sb = saved.sessions[a], saved.sessions[b]
+			local sa, sb = saved.sessions[a.UserId], saved.sessions[b.UserId]
 			if sa == nil or sb == nil or not sa.live or not sb.live or sa.final or sb.final then
 				return false
 			end
@@ -3297,7 +3437,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			end
 			task.wait()
 		end
-		local sa, sb = saved.sessions[a], saved.sessions[b]
+		local sa, sb = saved.sessions[a.UserId], saved.sessions[b.UserId]
 		local ra, rb = sa.record, sb.record
 		local shape = { fields = saved.fields }
 		local na, nb = noted(shape, ra), noted(shape, rb)
@@ -3348,9 +3488,9 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			wrote(at)
 			ta.marked, tb.marked = true, true
 			local written, left = 0, 2
-			for _, side in { { a, sa }, { b, sb } } do
+			for _, side in { sa, sb } do
 				task.spawn(function()
-					if save_now(saved, side[1], side[2], true) then
+					if save_now(saved, side, true) then
 						written += 1
 					end
 					left -= 1
@@ -3370,24 +3510,73 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		saved.trade = trade
 	end
 	--rivet:end trade
+	local function user_of(who: any): number
+		return if type(who) == "number" then who else who.UserId
+	end
 	-- `await Garden.save(player)`. With no save to write it still waits a
 	-- moment, so a game that asks in a loop doesn't stop the server.
 	for _, saved in kinds do
-		saved.save = function(_, player: Player): boolean
-			local session = saved.sessions[player]
+		saved.save = function(_, who: any): boolean
+			local session = saved.sessions[user_of(who)]
 			if session == nil or not session.live then
 				task.wait()
 				return false
 			end
-			return save_now(saved, player, session)
+			return save_now(saved, session)
 		end
 		--rivet:play
 		saved.told = {}
 		--rivet:end play
 	end
+	--rivet:hold
+	-- `await Garden.hold(user, until: body)`: this server has the save, with
+	-- the player here or not, until `ends` runs. Gives it, or nil where it
+	-- can't have it.
+	for _, saved in kinds do
+		saved.hold = function(_, who: any, ends: any): any
+			local user = user_of(who)
+			local over, session = false, nil
+			ends:Connect(function()
+				if over then
+					return
+				end
+				over = true
+				if session ~= nil then
+					session.holds -= 1
+					release(saved, session)
+				end
+			end)
+			if over then
+				return nil
+			end
+			session = saved.sessions[user] or saved.loading[user]
+			if session == nil then
+				session = start(saved, user, nil, 1)
+			else
+				session.holds += 1
+				-- The next write, a moment from now, tells other servers.
+				session.due = 0
+			end
+			while saved.loading[user] == session and not over do
+				task.wait()
+			end
+			if session.epoch ~= crash.epoch then
+				hang()
+			end
+			return if over or not session.live or session.final then nil else session.record
+		end
+	end
+	--rivet:end hold
 	local function join(player)
+		local user = player.UserId
 		for _, saved in kinds do
-			task.spawn(load, saved, player)
+			local loading = saved.loading[user]
+			if loading ~= nil then
+				loading.player, loading.name, loading.since = player, player.Name, os.clock()
+				loading.holder = nil
+			else
+				start(saved, user, player, 0)
+			end
 		end
 	end
 	Players.PlayerAdded:Connect(join)
@@ -3407,16 +3596,16 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			local player = Players:GetPlayerByUserId(info.PlayerId)
 			-- Bought outside the game, it comes as they join: wait for their save.
 			local started = os.clock()
-			while player ~= nil and player.Parent ~= nil and saved.sessions[player] == nil and os.clock() - started < 60 do
+			while player ~= nil and player.Parent ~= nil and saved.sessions[info.PlayerId] == nil and os.clock() - started < 60 do
 				task.wait(0.5)
 			end
-			local session = if player ~= nil then saved.sessions[player] else nil
+			local session = if player ~= nil then saved.sessions[info.PlayerId] else nil
 			if session == nil or not session.live then
 				return NOT_YET
 			end
 			local id = tostring(info.PurchaseId)
 			if not session.receipts[id] then
-				local given, err = pcall(give, player, saved.saves[player])
+				local given, err = pcall(give, player, session.record)
 				if not given then
 					task.spawn(error, err, 0)
 					return NOT_YET
@@ -3427,7 +3616,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 					session.receipts[table.remove(session.bought, 1)] = nil
 				end
 			end
-			if save_now(saved, player, session) then
+			if save_now(saved, session) then
 				return Enum.ProductPurchaseDecision.PurchaseGranted
 			end
 			return NOT_YET
@@ -3438,11 +3627,13 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		for _, saved in kinds do
-			local session = saved.sessions[player]
-			saved.saves[player] = nil
-			saved.sessions[player] = nil
-			if session ~= nil then
-				task.spawn(save, saved, player, session, true)
+			local session, loading = saved.sessions[player.UserId], saved.loading[player.UserId]
+			if loading ~= nil and loading.player == player then
+				loading.player = nil
+			end
+			if session ~= nil and session.player == player then
+				session.player = nil
+				release(saved, session)
 			end
 		end
 	end)
@@ -3451,16 +3642,16 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 	-- once, and keeps its lock, since the players are still here.
 	game.ServerRestartScheduled:Connect(function()
 		for _, saved in kinds do
-			for player, session in saved.sessions do
-				task.spawn(save, saved, player, session, false)
+			for _, session in saved.sessions do
+				task.spawn(save, saved, session, false)
 			end
 		end
 	end)
 	game:BindToClose(function()
 		closing = true
 		for _, saved in kinds do
-			for player, session in saved.sessions do
-				task.spawn(save, saved, player, session, true)
+			for _, session in saved.sessions do
+				task.spawn(save, saved, session, true)
 			end
 		end
 		local started = os.clock()
@@ -3684,15 +3875,18 @@ end"#;
 /// then what it made goes too. A block joins before what it makes, so a
 /// change remakes it first: a row it takes away never runs on a list that
 /// no longer holds its item.
-pub const FOLLOW: &str = r##"local rivet_scope: { any }? = nil
+const FOLLOW: &str = r##"local rivet_scope: { any }? = nil
 type RivetSet = {
 	list: { (any?, string?) -> () },
 	live: { [(any?, string?) -> ()]: boolean },
 	dead: number,
 	one: ((any?, string?) -> ())?,
+@hear 	hears: boolean?,
 }
-local function rivet_set(): RivetSet
-	return { list = {}, live = {}, dead = 0, one = nil }
+@plain local function rivet_set(): RivetSet
+@plain 	return { list = {}, live = {}, dead = 0, one = nil }
+@hear local function rivet_set(hears: boolean?): RivetSet
+@hear 	return { list = {}, live = {}, dead = 0, one = nil, hears = hears }
 end
 local function rivet_show_each(set: RivetSet, item: any?, field: string?)
 	local list, live = set.list, set.live
@@ -3761,12 +3955,92 @@ local function rivet_leave(sets: { RivetSet }, show: (any?, string?) -> ())
 		end
 	end
 end
+@hear -- What is being worked out, where it reads what Roblox changes.
+@hear local rivet_hearing: any = nil
+@hear -- An Instance whose property is read next: what is being worked out is
+@hear -- worked out again when its changed signal comes. "+" is what goes in it.
+@hear local function rivet_see<T>(item: T, name: string): T
+@hear 	local h = rivet_hearing
+@hear 	if h ~= nil then
+@hear 		local links = h.links[item]
+@hear 		if links == nil then
+@hear 			links = {}
+@hear 			h.links[item] = links
+@hear 		end
+@hear 		local link = links[name]
+@hear 		if link == nil then
+@hear 			local one = item :: any
+@hear 			local signal = if name == "+" then one.DescendantAdded else one:GetPropertyChangedSignal(name)
+@hear 			link = { signal:Connect(h.again), 0 }
+@hear 			links[name] = link
+@hear 			h.count += 1
+@hear 		end
+@hear 		if link[2] ~= h.turn then
+@hear 			link[2] = h.turn
+@hear 			h.seen += 1
+@hear 		end
+@hear 	end
+@hear 	return item
+@hear end
+@hear -- `work`, listening to what it read last; and what ends that. When none of
+@hear -- the sets hears, as when a call gave a plain value, `work` itself.
+@hear local function rivet_hear(sets: { RivetSet }, work: () -> (), again: (() -> ())?): (() -> (), (() -> ())?)
+@hear 	local hears = false
+@hear 	for _, set in sets do
+@hear 		hears = hears or set.hears == true
+@hear 	end
+@hear 	if not hears then
+@hear 		return work, nil
+@hear 	end
+@hear 	local h = { links = {}, turn = 0, count = 0, seen = 0, again = nil :: any }
+@hear 	local function leave(all: boolean)
+@hear 		for item, links in h.links do
+@hear 			for name, link in links do
+@hear 				if all or link[2] ~= h.turn then
+@hear 					link[1]:Disconnect()
+@hear 					links[name] = nil
+@hear 					h.count -= 1
+@hear 				end
+@hear 			end
+@hear 			if next(links) == nil then
+@hear 				h.links[item] = nil
+@hear 			end
+@hear 		end
+@hear 	end
+@hear 	local function run()
+@hear 		h.turn += 1
+@hear 		h.seen = 0
+@hear 		local outer = rivet_hearing
+@hear 		rivet_hearing = h
+@hear 		local ok, err = pcall(work)
+@hear 		rivet_hearing = outer
+@hear 		if h.seen < h.count then
+@hear 			leave(false)
+@hear 		end
+@hear 		if not ok then
+@hear 			error(err, 0)
+@hear 		end
+@hear 	end
+@hear 	local more = again or run
+@hear 	h.again = function()
+@hear 		more()
+@hear 	end
+@hear 	return run, function()
+@hear 		leave(true)
+@hear 	end
+@hear end
 local function rivet_follow(instance: Instance, show: () -> (), ...: RivetSet)
-	show()
+@plain 	show()
 	local sets = { ... }
+@hear 	local quiet
+@hear 	show, quiet = rivet_hear(sets, show)
+@hear 	show()
 	rivet_join(sets, show)
 	local function stop()
 		rivet_leave(sets, show)
+@hear 		if quiet ~= nil then
+@hear 			quiet()
+@hear 		end
 	end
 	-- A block that takes its Instance away stops it at once: Destroying may
 	-- come later, after a change it can no longer read.
@@ -3811,8 +4085,13 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 		clear()
 		run()
 	end
+@hear 	local quiet
+@hear 	body, quiet = rivet_hear(sets, body, show)
 	local function stop()
 		rivet_leave(sets, show)
+@hear 		if quiet ~= nil then
+@hear 			quiet()
+@hear 		end
 		clear()
 	end
 	rivet_join(sets, show)
@@ -3822,6 +4101,25 @@ local function rivet_remake(owner: Instance, body: () -> (), ...: RivetSet)
 	end
 	rivet_until({ Disconnect = stop }, owner)
 end"##;
+
+/// [`FOLLOW`], with what listens to Roblox's own Instances (`rivet_see`)
+/// where a screen on this side reads one's property.
+pub fn follow(hears: bool) -> String {
+    pick(FOLLOW, hears)
+}
+
+/// A text's lines, those after `@hear ` where a screen listens to Roblox's
+/// own Instances, and those after `@plain ` where none does.
+fn pick(text: &str, hears: bool) -> String {
+    let (kept, left) = if hears {
+        ("@hear ", "@plain ")
+    } else {
+        ("@plain ", "@hear ")
+    };
+    let lines = text.lines().filter(|l| !l.starts_with(left));
+    let lines: Vec<&str> = lines.map(|l| l.strip_prefix(kept).unwrap_or(l)).collect();
+    lines.join("\n")
+}
 
 /// What a function's parameter a screen follows was given (`Program::lazy`):
 /// the sets a call gives beside the value, joined with those of where the
@@ -4121,8 +4419,13 @@ end
 			error(err, 0)
 		end
 	end
+@hear 	local quiet
+@hear 	body, quiet = rivet_hear(sets, body, run)
 	local function stop(gone: boolean?)
 		rivet_leave(sets, run)
+@hear 		if quiet ~= nil then
+@hear 			quiet()
+@hear 		end
 		for _, r in rows do
 			clear(r, gone)
 		end
@@ -4142,9 +4445,10 @@ end
 end"##;
 
 /// [`ROWS`], with the lines that set one item's field again (`rivet_field`,
-/// `rivet_show_item`) when some kept row on this side has them, and those
-/// that number the rows when a list lays some out.
-pub fn rows(fields: bool, order: bool) -> String {
+/// `rivet_show_item`) when some kept row on this side has them, those that
+/// number the rows when a list lays some out, and those that listen to what
+/// a list's head reads of Roblox's own Instances.
+pub fn rows(fields: bool, order: bool, hears: bool) -> String {
     let mut out = Vec::new();
     let mut keep = true;
     let mut params = String::new();
@@ -4164,6 +4468,9 @@ pub fn rows(fields: bool, order: bool) -> String {
             "@fields-end" | "@order-end" => keep = true,
             "@head" => out.push(head.as_str()),
             _ if !keep => {}
+            _ if line.starts_with("@hear ") => {
+                out.extend(line.strip_prefix("@hear ").filter(|_| hears));
+            }
             _ => match (line.strip_prefix("@fields "), line.strip_prefix("@plain ")) {
                 (Some(l), _) if fields => out.push(l),
                 (_, Some(l)) if !fields => out.push(l),
@@ -4302,10 +4609,12 @@ end"#;
 /// the running one, called by `xpcall`'s handler, down to the function
 /// `last`. A stop `rivet_thread` reported names them already.
 pub const WHERE: &str = r#"local function rivet_where(message: any, thread: thread?, last: any): any
-	if type(message) ~= "string" or string.find(message, "\n  in the ", 1, true) then
+	local failed = type(message) == "table" and message.rivet_expect
+	local text = failed or message
+	if type(text) ~= "string" or string.find(text, "\n  in the ", 1, true) then
 		return message
 	end
-	local out = { message }
+	local out = { text }
 	local level = if thread == nil then 3 else 0
 	while true do
 		local s, l, name, f
@@ -4326,7 +4635,8 @@ pub const WHERE: &str = r#"local function rivet_where(message: any, thread: thre
 		end
 		level += 1
 	end
-	return table.concat(out, "\n")
+	local all = table.concat(out, "\n")
+	return if failed then { rivet_expect = all } else all
 end"#;
 
 /// The tests' own stand-ins off Roblox: a Vector3 made by Luau's vector, a
@@ -4526,7 +4836,6 @@ if rivet_pick == nil then
 	end
 	return nil
 end
-rivet_s.story_player()
 local rivet_shown = rivet_stories[rivet_pick][2]()
 if not rivet_shown:IsA("LayerCollector") then
 	local screen = Instance.new("ScreenGui")
@@ -4534,7 +4843,9 @@ if not rivet_shown:IsA("LayerCollector") then
 	rivet_shown.Parent = screen
 	rivet_shown = screen
 end
-rivet_shown.Parent = game:GetService("StarterGui")
+rivet_shown.Parent = game:GetService("Players").LocalPlayer.PlayerGui
+-- What opens with a motion has opened.
+task.wait(1)
 -- A UDim2 as written: a 32-bit scale to 6 digits, so 0.7 shows as 0.7.
 local function rivet_udim2(u: UDim2): string
 	local function scale(x: number): string
@@ -4569,6 +4880,7 @@ local function rivet_line(x: Instance, depth: number)
 end
 print("--rivet-story--")
 rivet_line(rivet_shown, 0)
+rivet_s.story_shown(rivet_shown)
 return nil"#;
 
 /// The end of the tests' module: it runs the test whose number is its first
@@ -4855,11 +5167,12 @@ local function rivet_person(name, id, locale)
 			return root[m](root, ...)
 		end
 	end
+	-- What a test player starts without, its character and team, tells when
+	-- it is set, as its Presence does.
+	local held, told = {}, { Presence = p.rivet_presence }
 	function p.GetPropertyChangedSignal(_, name)
-		if name == "Presence" then
-			return p.rivet_presence
-		end
-		return root:GetPropertyChangedSignal(name)
+		told[name] = told[name] or rivet_signal()
+		return told[name]
 	end
 	function p.IsA(_, class)
 		return class == "Player" or class == "Instance"
@@ -4893,9 +5206,18 @@ local function rivet_person(name, id, locale)
 		p.Character = rivet_play_body(name, at)
 		p.CharacterAdded.fire(p.Character)
 	end
-	return setmetatable(p, { __tostring = function()
-		return name
-	end })
+	return setmetatable(p, {
+		__tostring = function()
+			return name
+		end,
+		__index = held,
+		__newindex = function(_, key, v)
+			held[key] = v
+			if told[key] ~= nil then
+				told[key].fire()
+			end
+		end,
+	})
 end
 function rivet_play.is_player(v)
 	return type(v) == "table" and v.rivet_root ~= nil
@@ -4950,7 +5272,7 @@ function rivet_play.join(name, at, loading, locale)
 	end
 	local started = os.clock()
 	for _, kind in rivet_play.kinds do
-		while kind.sessions[p] == nil and not kind.told[p] do
+		while kind.saves[p] == nil and not kind.told[p] do
 			if os.clock() - started > 60 then
 				error(`{name}'s {kind.name} did not load in 60 s`, 0)
 			end
@@ -4979,12 +5301,13 @@ function rivet_play.leave(p)
 	end
 	local sessions = {}
 	for _, kind in rivet_play.kinds do
-		sessions[kind] = kind.sessions[p]
+		sessions[kind] = kind.sessions[p.UserId]
 	end
 	rivet_stand.PlayerRemoving.fire(p)
 	local started = os.clock()
 	for kind, session in sessions do
-		while session.live and not session.refused do
+		-- One held on stays here, and isn't waited for.
+		while session.live and not session.refused and kind.sessions[p.UserId] ~= session do
 			if os.clock() - started > 60 then
 				error(`{p.Name}'s {kind.name} was not saved in 60 s`, 0)
 			end
@@ -5236,11 +5559,12 @@ rivet_real_game:GetService("ScriptContext").Error:Connect(function(message)
 end)
 local rivet_result = nil
 local rivet_began = os.clock()
+rivet_play.pick = RIVET_PICK
 local rivet_ok, rivet_tests = pcall(rivet_program, rivet_stand_game, rivet_stand_instance, rivet_stand_handle, rivet_play)
 if not rivet_ok then
 	rivet_result = "error\nthe game stopped as it started: " .. tostring(rivet_tests)
 else
-	local test = rivet_tests[RIVET_PICK]
+	local test = rivet_tests[rivet_play.pick]
 	task.spawn(function()
 		local ok, message = xpcall(test[2], function(message)
 			return rivet_where(message, nil, test[2])
@@ -5978,7 +6302,7 @@ end
 		if text ~= nil then
 			task.spawn(function()
 				local holder = {}
-				rivet_touch_button(text, holder)
+				rivet_touch_button(text, holder, context)
 				aim.button = holder.UIButton
 
 				if aim.button ~= nil then
@@ -6017,12 +6341,12 @@ end"#;
 /// its RemoteEvent, and sends that: each press alone, each release alone,
 /// or each change, a `bool` at once and a `number` or `Vector2` at most 20
 /// times a second, the newest last.
-const INPUT_CLIENT: &str = r#"local rivet_touch_column: Frame? = nil
+const INPUT_CLIENT: &str = r#"local rivet_touch_place: Frame? = nil
 
-local function rivet_touch_button(text: string, binding: InputBinding)
-	local column = rivet_touch_column
+local function rivet_touch_button(text: string, binding: InputBinding, context: InputContext)
+	local place = rivet_touch_place
 
-	if column == nil then
+	if place == nil then
 		local input = game:GetService("UserInputService")
 		local player = game:GetService("Players").LocalPlayer
 		local gui = player and player:WaitForChild("PlayerGui", math.huge)
@@ -6040,38 +6364,42 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 			screen.Enabled = input.PreferredInput == Enum.PreferredInput.Touch
 		end)
 
-		-- A column at the right, above Roblox's jump button, each button
-		-- a seventh of the screen's height across.
-		column = Instance.new("Frame")
-		column.Name = "Buttons"
-		column.AnchorPoint = Vector2.new(1, 1)
-		column.Position = UDim2.new(1, -16, 0.6, 0)
-		column.Size = UDim2.new(0.15, 0, 0.6, 0)
-		column.SizeConstraint = Enum.SizeConstraint.RelativeYY
-		column.BackgroundTransparency = 1
-		local list = Instance.new("UIListLayout")
-		list.VerticalAlignment = Enum.VerticalAlignment.Bottom
-		list.HorizontalAlignment = Enum.HorizontalAlignment.Right
-		list.SortOrder = Enum.SortOrder.LayoutOrder
-		list.Padding = UDim.new(0.03, 0)
-		list.Parent = column
-		column.Parent = screen
+		-- At the right, above Roblox's jump button: three high, the first
+		-- nearest the thumb, then the next column to the left.
+		place = Instance.new("Frame")
+		place.Name = "Buttons"
+		place.AnchorPoint = Vector2.new(1, 1)
+		place.Position = UDim2.new(1, -16, 0.6, 0)
+		place.Size = UDim2.new(0.6, 0, 0.6, 0)
+		place.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		place.BackgroundTransparency = 1
+		local most = Instance.new("UISizeConstraint")
+		most.MaxSize = Vector2.new(230, 230)
+		most.Parent = place
+		local grid = Instance.new("UIGridLayout")
+		grid.CellSize = UDim2.new(0.31, 0, 0.31, 0)
+		grid.CellPadding = UDim2.new(0.035, 0, 0.035, 0)
+		grid.FillDirection = Enum.FillDirection.Vertical
+		grid.FillDirectionMaxCells = 3
+		grid.StartCorner = Enum.StartCorner.BottomRight
+		grid.VerticalAlignment = Enum.VerticalAlignment.Bottom
+		grid.HorizontalAlignment = Enum.HorizontalAlignment.Right
+		grid.SortOrder = Enum.SortOrder.LayoutOrder
+		grid.Parent = place
+		place.Parent = screen
 		screen.Parent = gui
-		rivet_touch_column = column
+		rivet_touch_place = place
 	end
 
 	local button = Instance.new("TextButton")
 	button.Name = text
 	button.Text = text
-	button.LayoutOrder = -#column:GetChildren()
-	button.Size = UDim2.new(1, 0, 1, 0)
+	button.LayoutOrder = #place:GetChildren()
 	button.BackgroundColor3 = Color3.new(0, 0, 0)
 	button.BackgroundTransparency = 0.45
 	button.TextColor3 = Color3.new(1, 1, 1)
 	button.TextScaled = true
 	button.FontFace = Font.fromEnum(Enum.Font.GothamBold)
-	local square = Instance.new("UIAspectRatioConstraint")
-	square.Parent = button
 	local round = Instance.new("UICorner")
 	round.CornerRadius = UDim.new(0.5, 0)
 	round.Parent = button
@@ -6079,8 +6407,14 @@ local function rivet_touch_button(text: string, binding: InputBinding)
 	pad.PaddingLeft = UDim.new(0.15, 0)
 	pad.PaddingRight = UDim.new(0.15, 0)
 	pad.Parent = button
-	button.Parent = column
+	button.Visible = context.Enabled
+	button.Parent = place
 	binding.UIButton = button
+
+	-- A game's keys turned off take their buttons along.
+	context:GetPropertyChangedSignal("Enabled"):Connect(function()
+		button.Visible = context.Enabled
+	end)
 end
 
 @vr -- A headset's controllers report as a gamepad, so while one is worn an
@@ -6163,7 +6497,7 @@ end
 			local binding = Instance.new("InputBinding")
 			binding.Name = "Touch"
 			binding.Parent = action
-			task.spawn(rivet_touch_button, a[4], binding)
+			task.spawn(rivet_touch_button, a[4], binding, context)
 		end
 
 		action.Parent = context
@@ -6610,8 +6944,8 @@ end"#;
 /// A play build's numbers (`crate::numbers`), after the table that holds
 /// them, `rivet_n`: `rivet dev` changes them while a match runs.
 ///
-/// The server hears what they are to be from Rivet's Studio plugin, in an
-/// attribute, and tells every client in another. Both hold lines whose first
+/// The server hears what they are to be from Rivet's Studio plugin, in a
+/// StringValue of ServerStorage, and tells every client in another. Both hold lines whose first
 /// names the code, so another build's numbers are never taken. A change that comes
 /// while `rivet.act` runs steps holds from a step a little ahead of them all:
 /// `rivet_numbers_at` is told each step before it runs, and puts in what
@@ -6704,14 +7038,10 @@ do
 		end
 	end
 
-	-- What an attribute says, line by line, when it is of this code: its
-	-- first line is the code's name.
-	local function read(name: string): { string }?
-		local text = store:GetAttribute(name)
-		if type(text) ~= "string" then
-			return nil
-		end
-		local lines = string.split(text, "\n")
+	-- What a StringValue says, line by line, when it is of this code: its
+	-- first line is the code's name. An attribute holds 50 characters.
+	local function read(value: StringValue): { string }?
+		local lines = string.split(value.Value, "\n")
 		return if lines[1] == code then lines else nil
 	end
 
@@ -6733,11 +7063,16 @@ const NUMBERS_SERVER: &str = r#"	-- A change waits until the client farthest ahe
 		return table.concat(parts, " ")
 	end
 
-	store:SetAttribute("RivetNumbers", nil)
-	store:SetAttribute("RivetNumbersAsk", nil)
-	store:SetAttribute("RivetCode", code)
-	store:GetAttributeChangedSignal("RivetNumbersAsk"):Connect(function()
-		local said = read("RivetNumbersAsk")
+	local function named(name: string, parent: Instance): StringValue
+		local value = Instance.new("StringValue")
+		value.Name = name
+		value.Parent = parent
+		return value
+	end
+	local told = named("RivetNumbers", store)
+	local asked = named("RivetNumbersAsk", game:GetService("ServerStorage"))
+	asked:GetPropertyChangedSignal("Value"):Connect(function()
+		local said = read(asked)
 		if said == nil then
 			return
 		end
@@ -6776,8 +7111,12 @@ const NUMBERS_SERVER: &str = r#"	-- A change waits until the client farthest ahe
 			end
 			table.insert(lines, table.concat(waits, "\t"))
 		end
-		store:SetAttribute("RivetNumbers", table.concat(lines, "\n"))
-	end)"#;
+		told.Value = table.concat(lines, "\n")
+	end)
+	-- Told last: the plugin asks as soon as it reads it, and once more where a
+	-- match of the same code starts again.
+	store:SetAttribute("RivetCode", nil)
+	store:SetAttribute("RivetCode", code)"#;
 
 const NUMBERS_CLIENT: &str = r#"	local count = nil
 
@@ -6789,8 +7128,8 @@ const NUMBERS_CLIENT: &str = r#"	local count = nil
 		return values
 	end
 
-	local function hear()
-		local said = read("RivetNumbers")
+	local function hear(told: StringValue)
+		local said = read(told)
 		if said == nil then
 			return
 		end
@@ -6814,5 +7153,15 @@ const NUMBERS_CLIENT: &str = r#"	local count = nil
 			end
 		end
 	end
-	store:GetAttributeChangedSignal("RivetNumbers"):Connect(hear)
-	hear()"#;
+	local function found(child: Instance)
+		if child.Name == "RivetNumbers" and child:IsA("StringValue") then
+			child:GetPropertyChangedSignal("Value"):Connect(function()
+				hear(child)
+			end)
+			hear(child)
+		end
+	end
+	store.ChildAdded:Connect(found)
+	for _, child in store:GetChildren() do
+		found(child)
+	end"#;

@@ -685,6 +685,20 @@ pub struct Function {
     /// `test("name") { ... }`: a test, run by `rivet test` off Roblox and
     /// never by the game.
     pub test: Option<String>,
+    /// `test fn check(...)`: a helper that only tests call, by where its
+    /// whole declaration is. It may do what a test may, and the game's
+    /// modules leave it out.
+    pub helper: Option<Span>,
+    /// `test("name", empty: true) { ... }`: it begins with none of the
+    /// game's own top lines run (`Program::top_lines`).
+    pub empty: bool,
+}
+
+impl Function {
+    /// A test, or a helper only tests call: none of the game's own.
+    pub fn tests(&self) -> bool {
+        self.test.is_some() || self.helper.is_some()
+    }
 }
 
 /// One pattern of a `match` arm.
@@ -1039,6 +1053,10 @@ pub enum TExprKind {
     /// `Progress.save(player)`: the player's save is written now. Waits;
     /// gives whether the store has it.
     SavedSave(StructId, TExprId),
+    /// `Progress.hold(user, until: body)`: this server keeps the save, with
+    /// the player here or not, until the last says. Waits while it loads;
+    /// gives it, or nil where this server can't have it.
+    SavedHold(StructId, TExprId, TExprId),
     /// `Progress.added`: fires when a player's saved struct has loaded.
     SavedLoaded(StructId),
     /// `Progress.not_loaded`: fires when a player's saved struct did not
@@ -1329,6 +1347,11 @@ pub enum ShowKey {
     /// A property of a Roblox service, `UserInputService.PreferredInput`:
     /// Roblox changes it, and its changed signal runs what follows it.
     Prop(String, String),
+    /// A property of any Instance, by its class: `humanoid.Health`.
+    Of(String, String),
+    /// Each Instance's property read as a value is worked out, whose changed
+    /// signal works it out again (`crate::follow`).
+    Heard,
     /// An action's state, on a client: its `StateChanged` runs what follows
     /// it.
     Input(StructId, u32),
@@ -1357,6 +1380,9 @@ pub struct Program {
     /// The enums of a game's lines, each written once per language in a
     /// `text` block (`crate::text`).
     pub texts: Vec<EnumId>,
+    /// The game's own words for a player sent away over a save, in each
+    /// language it writes them in (`crate::text::away`).
+    pub sent_away: Vec<crate::text::away::Said>,
     /// The state machines some place of which an `until` ends with: a
     /// change of one of their places ends what was tied to its case
     /// (`Builtin::Went`).
@@ -1431,6 +1457,10 @@ pub struct Program {
     /// that nothing on the server reaches, by index: the game's own build
     /// leaves them out of the server's module (`framework::GIVEN`).
     pub server_skips: Vec<bool>,
+    /// Where each of the game's own lines at the top of a file is, those that
+    /// do something, `every(1) { ... }`, `on` and a call, and not those that
+    /// name something: an empty test begins with none of them run.
+    pub top_lines: Vec<Span>,
     /// Each `synced var`, with the client remote the checker made for it,
     /// which sets the client's copy.
     pub synced: Vec<(LocalId, FnId)>,
@@ -1893,6 +1923,7 @@ impl Program {
             | TExprKind::AssetOf(_, _, a)
             | TExprKind::Animates(_, a) => vec![*a],
             TExprKind::Animate(_, a, b) => std::iter::once(*a).chain(*b).collect(),
+            TExprKind::SavedHold(_, a, b) => vec![*a, *b],
             TExprKind::SavedTrade(_, a, b, f) => vec![*a, *b, *f],
             TExprKind::NewMap(entries) => entries.iter().flat_map(|(k, v)| [*k, *v]).collect(),
             TExprKind::NewList(items)

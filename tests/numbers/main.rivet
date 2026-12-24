@@ -92,7 +92,9 @@ server remote fn tell(_: Player, values: string, backs: int) {
 
 -- What Rivet's plugin does when the panel, or a save, changes a number.
 fn change(said: string) {
-    ReplicatedStorage.SetAttribute("RivetNumbersAsk", said)
+    if let asked = ServerStorage.FindFirstChild("RivetNumbersAsk") as? StringValue {
+        asked.Value = said
+    }
 }
 
 test("numbers change in the match, at one step on both sides") {

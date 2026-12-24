@@ -612,6 +612,10 @@ impl Analysis {
                         format!("{n}.trade(a, b, fn({n}, {n})) -> bool"),
                     )),
                     "save" => Some((Kind::Method, format!("{n}.save(player) -> bool"))),
+                    "hold" => Some((
+                        Kind::Method,
+                        format!("{n}.hold(player, until: body) -> {n}?"),
+                    )),
                     "added" | "removed" | "not_loaded" => {
                         Some((Kind::Event, format!("{n}.{name}")))
                     }
@@ -1351,7 +1355,7 @@ impl Analysis {
                         .map(String::from)
                         .to_vec()
                 } else if d.saved {
-                    ["of", "save", "trade", "added", "not_loaded", "mine"]
+                    ["of", "save", "hold", "trade", "added", "not_loaded", "mine"]
                         .map(String::from)
                         .to_vec()
                 } else if d.per_player {
