@@ -1,28 +1,42 @@
 use rivet.act.{RATE}
 use arena.{arena}
 use fighter.{Fighter, kind_of, start, yaw_to}
-use kinds.{kind_named}
-use map.{middle}
-use numbers.{METRE}
+use kinds.{KINDS, Kind, kind_named}
+use map.{marked, middle, open_between}
+use numbers.{METRE, NOTICES_IN, CALLS, SEARCHES}
+use senses.{Mind, learn, sense}
+use turns.{give_back, may_strike}
+use ways.{next_on}
 
 -- What the enemies want. They press the same keys as a player.
 
-enum Plan {
+pub enum Plan {
+    -- Standing at their post.
+    Rest
+
+    -- Something is there: it turns, and calls the others a moment later.
+    Notice
     Come
 
-    -- Round the player, just out of reach.
+    -- Round the player, just out of reach, until it is its turn.
     Circle(side: int, guard: bool)
 
     -- So many more blows, or the heavy one.
     Strike(left: int, heavy: bool)
     Back
+
+    -- To where it last knew the player, and then home.
+    Search
+    Return
 }
 
 pub struct Foe {
     man: Fighter
-    plan: Plan = .Come
+    mind: Mind = Mind()
+    plan: Plan = .Rest
 
-    -- The step at which the plan is over.
+    -- The steps at which the plan began and is over.
+    since: int = 0
     till: int = 0
 }
 
@@ -34,11 +48,11 @@ pub fn seed(number: int) {
     luck = Random.new(number)
 }
 
-pub fn foe(kind: string, column: int, row: int, facing: number = 0) -> Foe {
+pub fn foe_at(kind: int, at: Vector3, facing: number = 0) -> Foe {
     let man = arena.add()
-    man.near.kind = kind_named(kind)
+    man.near.kind = kind
     man.near.side = 2
-    man.kept().home = middle(column, row)
+    man.kept().home = at
     man.kept().facing = facing
     start(man)
     let made = Foe(man: man)
@@ -46,29 +60,27 @@ pub fn foe(kind: string, column: int, row: int, facing: number = 0) -> Foe {
     made
 }
 
-pub fn remove(foe: Foe) {
-    arena.remove(foe.man)
-    foes = foes.filter(|other| other != foe)
+pub fn foe(kind: string, column: int, row: int, facing: number = 0) -> Foe {
+    foe_at(kind_named(kind), middle(column, row), facing)
 }
 
-fn steps(least: number, most: number) -> int {
-    math.round(luck.NextNumber(least, most) * RATE)
-}
+-- Everybody at their post, where the map has their letter.
+pub fn post_all() {
+    for (i, kind) in KINDS.enumerate() {
+        if kind.mark == "" {
+            continue
+        }
 
-fn nearest(man: Fighter) -> Fighter? {
-    var best: Fighter? = nil
-    var least = math.huge
-
-    for other in arena.at.things() {
-        let far = (other.near.at - man.near.at).Magnitude
-
-        if other.near.side != man.near.side and other.near.doing != .Fallen and far < least {
-            best = other
-            least = far
+        for at in marked(kind.mark) {
+            let _ = foe_at(i, at, luck.NextNumber(-3, 3))
         }
     }
+}
 
-    best
+pub fn remove(foe: Foe) {
+    give_back(foe.man)
+    arena.remove(foe.man)
+    foes = foes.filter(|other| other != foe)
 }
 
 -- What the enemies' hands do in this step.
@@ -76,17 +88,57 @@ pub fn think(tick: int) {
     for foe in foes {
         if foe.man.near.doing != .Fallen {
             want(foe, tick)
+        } else if foe.plan != .Rest {
+            give_back(foe.man)
+            foe.plan = .Rest
         }
     }
 }
 
-fn plan(foe: Foe, to: Plan, tick: int, least: number, most: number) {
+fn plan(foe: Foe, to: Plan, tick: int, least: number = 0, most: number = 0) {
+    match foe.plan {
+        Strike(_, _) => give_back(foe.man)
+        _ => {}
+    }
+
     foe.plan = to
-    foe.till = tick + steps(least, most)
+    foe.since = tick
+    foe.till = tick + math.round(luck.NextNumber(least, most) * RATE)
+}
+
+fn circle(foe: Foe, kind: Kind, tick: int) {
+    let side = if luck.NextNumber() < 0.5 { -1 } else { 1 }
+    plan(foe, .Circle(side, luck.NextNumber() < kind.guards), tick, 0.4, 1.4)
+}
+
+-- The others nearby learn of it too.
+fn call(foe: Foe, tick: int) {
+    let player = arena.at.thing(foe.mind.of ?? return) ?? return
+
+    for other in foes {
+        if other.mind.of == nil and other.man.near.doing != .Fallen and (other.man.near.at - foe.man.near.at).Magnitude < CALLS {
+            learn(other.mind, player, tick)
+            plan(other, .Notice, tick, 0.2, 0.6)
+        }
+    }
+}
+
+-- Towards a place, round the walls.
+fn head_for(man: Fighter, to: Vector3, run: bool, tick: int) {
+    let next = if (to - man.near.at).Magnitude < 9 * METRE and open_between(man.near.at + Vector3.yAxis, to + Vector3.yAxis) {
+        to
+    } else {
+        next_on(man.near.at, to, tick)
+    }
+
+    man.hands.yaw = yaw_to(next - man.near.at)
+    man.hands.ahead = 1
+    man.hands.run = run
 }
 
 fn want(foe: Foe, tick: int) {
     let man = foe.man
+    let mind = foe.mind
     let hands = man.hands
     let kind = kind_of(man.near)
     hands.there = true
@@ -94,25 +146,56 @@ fn want(foe: Foe, tick: int) {
     hands.side = 0
     hands.run = false
     hands.guard = false
-    let player = nearest(man) ?? return
+
+    -- Eyes and ears a few times a second, each in its own step.
+    if (tick + man.id) % 8 == 0 and sense(man, mind, tick) {
+        arena.tell(man, .Notice(man.id))
+        plan(foe, .Notice, tick, NOTICES_IN, NOTICES_IN)
+    }
+
+    let player = arena.at.thing(mind.of ?? 0)
+
+    if player == nil or player?.near.doing == .Fallen {
+        mind.of = nil
+        idle(foe, tick)
+        return
+    }
+
+    let player = player ?? return
     let way = player.near.at - man.near.at
     let far = way.Magnitude
     let reach = kind.arm + kind.blade
     hands.yaw = yaw_to(way)
 
-    -- Struck too often, it strikes back at once.
+    -- Struck too often, it strikes back at once, whoever's turn it is.
     if man.near.flinched >= kind.patience and man.near.doing == .Ready {
-        foe.plan = .Strike(2, false)
-        foe.till = tick + RATE
+        plan(foe, .Strike(2, false), tick, 1, 1)
     }
 
     match foe.plan {
-        Come => {
-            hands.ahead = 1
-            hands.run = far > 6 * METRE
+        Rest | Search | Return => plan(foe, .Come, tick)
+        Notice => {
+            hands.yaw = yaw_to(mind.last - man.near.at)
 
-            if far < reach + 1.3 * METRE {
-                plan(foe, .Circle(if luck.NextNumber() < 0.5 { -1 } else { 1 }, luck.NextNumber() < kind.guards), tick, 0.5, 1.8)
+            if tick >= foe.till {
+                call(foe, tick)
+                plan(foe, .Come, tick)
+            }
+        }
+        Come => {
+            if tick - mind.at > 30 {
+                head_for(man, mind.last, true, tick)
+
+                if (mind.last - man.near.at).Magnitude < 1 * METRE {
+                    mind.of = nil
+                    plan(foe, .Search, tick, SEARCHES, SEARCHES)
+                }
+            } else {
+                head_for(man, player.near.at, far > 5 * METRE, tick)
+
+                if far < reach + 1.4 * METRE {
+                    circle(foe, kind, tick)
+                }
             }
         }
         Circle(side, guard) => {
@@ -120,43 +203,48 @@ fn want(foe: Foe, tick: int) {
             hands.side = side * 0.7
             hands.ahead = math.clamp((far - reach - 1.1 * METRE) / METRE, -0.8, 0.8)
 
-            if far > reach + 3 * METRE {
-                plan(foe, .Come, tick, 0, 0)
-            } else if tick >= foe.till {
-                let heavy = luck.NextNumber() < 0.25
-                plan(foe, .Strike(if heavy { 1 } else { luck.NextInteger(1, 3) }, heavy), tick, 2, 2)
+            if far > reach + 3 * METRE or tick - mind.at > 30 {
+                plan(foe, .Come, tick)
+            } else if tick >= foe.till and may_strike(player, man, tick - foe.till, tick, luck.NextNumber()) {
+                let heavy = luck.NextNumber() < kind.heavies
+                plan(foe, .Strike(if heavy { 1 } else { luck.NextInteger(1, kind.row) }, heavy), tick, 2, 2)
             }
         }
-        Strike(left, heavy) => {
-            match man.near.doing {
-                Ready => {
-                    hands.ahead = 1
-
-                    if left == 0 or tick >= foe.till {
-                        plan(foe, .Back, tick, 0.5, 1)
-                    } else if far < reach + 0.25 * METRE {
-                        press(foe, left, heavy, tick)
-                    }
-                }
-                Cut(n, _) => {
-                    -- The next blow is pressed as the last one ends.
-                    let blow = kind.blows[n]
-                    let done = man.near.since.age() - blow.wind - blow.live
-
-                    if left > 0 and blow.next > 0 and done >= 0 and done < 0.02 {
-                        press(foe, left, heavy, tick)
-                    }
-                }
-                _ => plan(foe, .Back, tick, 0.4, 0.8)
-            }
-        }
+        Strike(left, heavy) => strike(foe, left, heavy, far - reach, tick)
         Back => {
             hands.ahead = if far < reach + 1.5 * METRE { -1 } else { 0 }
 
             if tick >= foe.till {
-                plan(foe, .Come, tick, 0, 0)
+                circle(foe, kind, tick)
             }
         }
+    }
+}
+
+fn strike(foe: Foe, left: int, heavy: bool, gap: number, tick: int) {
+    let man = foe.man
+
+    match man.near.doing {
+        Ready => {
+            man.hands.ahead = 1
+
+            if left == 0 or tick >= foe.till {
+                plan(foe, .Back, tick, 0.5, 1)
+            } else if gap < 0.25 * METRE {
+                press(foe, left, heavy, tick)
+            }
+        }
+        Cut(n, _) => {
+            -- The next blow is pressed as the last one ends.
+            let blow = kind_of(man.near).blows[n]
+            let done = man.near.since.age() - blow.wind - blow.live
+
+            if left > 0 and blow.next > 0 and done >= 0 and done < 0.02 {
+                press(foe, left, heavy, tick)
+            }
+        }
+        Guard => {}
+        _ => plan(foe, .Back, tick, 0.4, 0.8)
     }
 }
 
@@ -169,4 +257,31 @@ fn press(foe: Foe, left: int, heavy: bool, tick: int) {
 
     foe.plan = .Strike(left - 1, heavy)
     foe.till = tick + RATE * 2
+}
+
+-- With nobody to go after: a look round where it lost them, and home.
+fn idle(foe: Foe, tick: int) {
+    let man = foe.man
+
+    match foe.plan {
+        Rest => {}
+        Search => {
+            man.hands.yaw = man.near.yaw + math.sin((tick - foe.since) / RATE * 1.5) * 0.5
+
+            if tick >= foe.till {
+                plan(foe, .Return, tick)
+            }
+        }
+        Return => {
+            let home = man.kept().home
+
+            if (home - man.near.at).Magnitude < 0.5 * METRE {
+                man.hands.yaw = man.kept().facing
+                plan(foe, .Rest, tick)
+            } else {
+                head_for(man, home, false, tick)
+            }
+        }
+        _ => plan(foe, .Search, tick, SEARCHES, SEARCHES)
+    }
 }

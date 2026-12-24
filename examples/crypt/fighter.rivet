@@ -96,6 +96,10 @@ pub struct Hands {
 pub enum Noise {
     Swish(of: int, blow: int)
 
+    -- An enemy begins a blow, and has just become aware of somebody.
+    Wind(of: int, blow: int)
+    Notice(of: int)
+
     -- `through` where a shield was beaten aside.
     Hit(of: int, by: int, harm: number, through: bool)
     Block(of: int, by: int)

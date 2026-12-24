@@ -3,7 +3,6 @@ use blade.{blade, way_of}
 use fighter.{Fighter, Near, Noise, ahead_of, eased, kind_of, right_of}
 use numbers.{METRE}
 use person.{shown_near}
-use view.{own_place}
 use walk.{facing}
 
 -- The fighters on the screen, as grey boxes. Each frame their pose comes from what they do and since when.
@@ -194,11 +193,8 @@ pub client fn draw_bodies(dt: number) {
     let me = screen.own()
 
     for man in screen.things() {
-        if man.id == me?.id {
-            draw(man, man.near, own_place(man), dt)
-        } else if let place = screen.place(man) {
-            draw(man, shown_near(man), place, dt)
-        }
+        let place = screen.place(man) ?? continue
+        draw(man, if man.id == me?.id { man.near } else { shown_near(man) }, place, dt)
     }
 
     for (id, gone) in bodies {
@@ -252,7 +248,7 @@ client {
             Block(_, by) => sparks(sword_of(by) ?? return, 10)
             Parry(of, _) => sparks((bodies[of] ?? return).parts[SHIELD].Position, 40)
             Clank(_, at) => sparks(at, 14)
-            Swish(_, _) => {}
+            _ => {}
         }
     })
 }

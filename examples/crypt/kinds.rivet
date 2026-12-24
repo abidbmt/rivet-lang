@@ -52,8 +52,15 @@ pub struct Kind {
     poise: number = 0
     patience: int = 99
 
-    -- How often it holds its shield up while it waits, of one.
+    -- What the enemies of this kind do: how often, of one, they hold their shield up while they wait and choose
+    -- the heavy blow, how many light ones they link at most, and how much of a player one of them takes up.
     guards: number = 0
+    heavies: number = 0
+    row: int = 1
+    weight: int = 1
+
+    -- Its letter on the map, where one stands at its post.
+    mark: string = ""
     blows: [Blow]
 
     -- Which of the blows the heavy one is.
@@ -82,24 +89,68 @@ pub let KINDS = [
         ],
     ),
     Kind(
-        name: "Swordsman",
-        health: 160,
+        name: "Skeleton",
+        mark: "k",
+        health: 60,
         walk: 2 * METRE,
-        run: 3.6 * METRE,
-        round: 0.3 * METRE,
+        run: 4 * METRE,
+        round: 0.28 * METRE,
+        high: 1.75 * METRE,
+        arm: 0.5 * METRE,
+        blade: 0.95 * METRE,
+        patience: 2,
+        heavies: 0.25,
+        row: 2,
+        grey: 165,
+        heavy: 3,
+        blows: [
+            Blow(wind: 0.62, live: 0.16, recover: 0.6, from: Way(left: -120, up: 20), to: Way(left: 90, up: -5), damage: 16, step: 0.7 * METRE, force: 25, stagger: 0.4, next: 2),
+            Blow(wind: 0.5, live: 0.16, recover: 0.75, from: Way(left: 120, up: 10), to: Way(left: -90, up: 0), damage: 16, step: 0.7 * METRE, force: 25, stagger: 0.4, after: 1),
+            Blow(wind: 0.9, live: 0.16, recover: 0.95, from: Way(left: -20, up: 130), to: Way(left: 10, up: -40), damage: 28, step: 1 * METRE, force: 45, stagger: 0.6),
+        ],
+    ),
+    Kind(
+        name: "Shield-bearer",
+        mark: "h",
+        health: 100,
+        walk: 1.8 * METRE,
+        run: 3.4 * METRE,
+        round: 0.32 * METRE,
         high: 1.85 * METRE,
         arm: 0.5 * METRE,
-        blade: 1.05 * METRE,
+        blade: 1 * METRE,
         shield: 80,
         patience: 2,
-        guards: 0.5,
+        guards: 0.8,
+        heavies: 0.3,
+        row: 3,
         grey: 110,
         heavy: 4,
         blows: [
-            Blow(wind: 0.62, live: 0.16, recover: 0.55, from: Way(left: -120, up: 20), to: Way(left: 90, up: -5), damage: 18, step: 0.7 * METRE, force: 30, stagger: 0.4, next: 2),
-            Blow(wind: 0.45, live: 0.16, recover: 0.6, from: Way(left: 120, up: 10), to: Way(left: -90, up: 0), damage: 18, step: 0.7 * METRE, force: 30, stagger: 0.4, next: 3, after: 1),
-            Blow(wind: 0.75, live: 0.17, recover: 0.8, from: Way(left: -65, up: 85), to: Way(left: 55, up: -35), damage: 26, step: 1 * METRE, force: 45, stagger: 0.6, after: 2),
-            Blow(wind: 1, live: 0.17, recover: 1, from: Way(left: 0, up: 140), to: Way(left: 0, up: -40), damage: 40, step: 1.2 * METRE, force: 70, breaks: true, stagger: 0.8),
+            Blow(wind: 0.65, live: 0.16, recover: 0.6, from: Way(left: -120, up: 20), to: Way(left: 90, up: -5), damage: 18, step: 0.7 * METRE, force: 30, stagger: 0.4, next: 2),
+            Blow(wind: 0.5, live: 0.16, recover: 0.65, from: Way(left: 120, up: 10), to: Way(left: -90, up: 0), damage: 18, step: 0.7 * METRE, force: 30, stagger: 0.4, next: 3, after: 1),
+            Blow(wind: 0.8, live: 0.17, recover: 0.85, from: Way(left: -65, up: 85), to: Way(left: 55, up: -35), damage: 26, step: 1 * METRE, force: 45, stagger: 0.6, after: 2),
+            Blow(wind: 1, live: 0.17, recover: 1, from: Way(left: 0, up: 140), to: Way(left: 0, up: -40), damage: 38, step: 1.2 * METRE, force: 70, breaks: true, stagger: 0.8),
+        ],
+    ),
+    Kind(
+        name: "Brute",
+        mark: "b",
+        health: 240,
+        walk: 1.7 * METRE,
+        run: 3 * METRE,
+        round: 0.5 * METRE,
+        high: 2.6 * METRE,
+        arm: 0.75 * METRE,
+        blade: 1.5 * METRE,
+        poise: 50,
+        heavies: 0.5,
+        weight: 2,
+        grey: 80,
+        heavy: 2,
+        blows: [
+            Blow(wind: 0.95, live: 0.22, recover: 1.1, from: Way(left: -125, up: 0), to: Way(left: 100, up: -25), damage: 34, step: 1 * METRE, force: 70, stagger: 0.7),
+            Blow(wind: 1.35, live: 0.18, recover: 1.5, from: Way(left: 0, up: 140), to: Way(left: 0, up: -48), damage: 60, step: 1.3 * METRE, force: 100, breaks: true, stagger: 1),
         ],
     ),
 ]
