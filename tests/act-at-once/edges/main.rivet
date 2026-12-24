@@ -295,6 +295,29 @@ test("the hands of one who left hold nothing") {
     expect(one.near.x == x)
 }
 
+test("who comes back leads the body they left once it is given to them, and not before") {
+    let ana = await join("Ana")
+    let r = rig(ana)
+    let one = r.server.add(ana)
+    r.run(100)
+    r.server.leave(ana)
+    await leave(ana)
+
+    let back = await join("Ana")
+    r.screen = screen_of(rules(), back, |_| {})
+    connect(r.wire, r.server, r.screen)
+    r.run(100)
+    expect(r.screen.own() == nil)
+    expect(r.screen.things().len() == 1 and r.screen.things()[1].player == nil)
+
+    r.server.lead(one, back)
+    r.run(100)
+    expect(r.screen.own()?.id == one.id)
+    r.press()
+    r.run(60)
+    expect(one.near.acts == 1 and r.own().acts == 1)
+}
+
 test("hands that don't come go on for a tenth of a second") {
     let ana = await join("Ana")
     let r = rig(ana)
