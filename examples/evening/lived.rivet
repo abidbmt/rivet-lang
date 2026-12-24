@@ -1,6 +1,6 @@
 use arena.{arena}
 use care.{hurt}
-use evening.{evening, plan, who_is}
+use evening.{evening, ninety, plan, who_is}
 use life.{Person}
 use north.{at_peace}
 use numbers.{numbers}
@@ -29,6 +29,7 @@ fn dead(name: string) -> bool {
 }
 
 test("whoever leaves and comes back is in the same body, however hurt") {
+    ninety()
     begin()
     let ana = await join("Ana")
     let name = await arrives(ana)
@@ -46,6 +47,7 @@ test("whoever leaves and comes back is in the same body, however hurt") {
 }
 
 test("leaving is no way out: whoever is shot meanwhile is dead, and comes back as somebody else") {
+    ninety()
     begin()
     let ana = await join("Ana")
     let name = await arrives(ana)
@@ -63,6 +65,7 @@ test("leaving is no way out: whoever is shot meanwhile is dead, and comes back a
 }
 
 test("a rested player's body goes, and a program comes for it") {
+    ninety()
     begin()
     let ana = await join("Ana")
     let name = await arrives(ana)
@@ -77,6 +80,7 @@ test("a rested player's body goes, and a program comes for it") {
 }
 
 test("the plug pulled at each write of a death: whoever was told is dead for good") {
+    ninety()
     begin()
 
     for writes in 1..2 {
@@ -103,6 +107,7 @@ test("the plug pulled at each write of a death: whoever was told is dead for goo
 }
 
 test("a server that ends hurts nobody") {
+    ninety()
     begin()
     let ana = await join("Ana")
     let name = await arrives(ana)
@@ -116,6 +121,7 @@ test("a server that ends hurts nobody") {
 }
 
 test("while the store fails nobody is told of a death, and then they are dead") {
+    ninety()
     begin()
     let ana = await join("Ana")
     let name = await arrives(ana)

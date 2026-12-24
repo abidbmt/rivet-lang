@@ -1,7 +1,7 @@
 use arena.{screen}
-use numbers.{METRE}
+use numbers.{METRE, numbers}
 use body.{Piece, Stance, limbs, stood}
-use soldier.{Side, Soldier}
+use soldier.{Near, Soldier}
 use truck.{seat_at}
 use truck_seen.{truck_now}
 
@@ -10,6 +10,9 @@ use truck_seen.{truck_now}
 struct Figure {
     parts: [Part]
     limbs: [Piece]
+
+    -- As they were when they were drawn last.
+    near: Near
     hidden: bool = false
 
     -- The red band round a medic's white helmet.
@@ -39,15 +42,22 @@ client fn grey_box(name: string, size: Vector3, color: Color3) -> Part {
     )
 }
 
-client fn figure(limbs: [Piece], side: Side) -> Figure {
+client let HELMET = Color3.fromRGB(128, 126, 118)
+
+client fn figure(limbs: [Piece], near: Near) -> Figure {
     let parts = limbs.map(|limb| grey_box("{limb.part}", limb.size, match limb.part {
-        Head => Color3.fromRGB(198, 190, 182)
-        Body => if side == .South { Color3.fromRGB(74, 92, 116) } else { Color3.fromRGB(158, 134, 94) }
+        Head => HELMET
+        Body => if near.side == .South { Color3.fromRGB(74, 92, 116) } else { Color3.fromRGB(158, 134, 94) }
         Leg => Color3.fromRGB(70, 73, 70)
         Gun => Color3.fromRGB(48, 48, 50)
     }))
 
-    Figure(parts: parts, limbs: limbs)
+    -- Moving shadows are dear, and a gun's or an arm's is lost in the body's.
+    for (i, limb) in limbs.enumerate() {
+        parts[i].CastShadow = limb.part != .Gun
+    }
+
+    Figure(parts: parts, limbs: limbs, near: near)
 }
 
 -- How this screen shows a soldier in this frame.
@@ -73,26 +83,77 @@ pub client fn stance_of(man: Soldier) -> Stance {
     stance
 }
 
+-- Whoever is far away, or not in the picture, is drawn anew only every so many frames: the first number of metres is
+-- one frame, twice as far two. Through a sight they are as near as they look.
+client let EVERY = 70
+client let SELDOM = 4
+client let UNSEEN = 10
+
+client var frame = 0
+
+client fn due(man: Soldier, camera: Camera) -> bool {
+    let off = man.near.body.at - camera.CFrame.Position
+    let far = off.Magnitude / METRE
+
+    if far < 4 {
+        return true
+    }
+
+    -- A bit more than the picture, so that nobody comes into it late.
+    let wide = math.rad(camera.FieldOfView) * math.max(camera.ViewportSize.X / math.max(camera.ViewportSize.Y, 1), 1) / 2 + 0.25
+    let seen = camera.CFrame.LookVector.Dot(off.Unit) > math.cos(math.min(wide, math.pi))
+    let looks = far * camera.FieldOfView / numbers.man.sight.view
+    let every = if seen { math.clamp(math.ceil(looks / EVERY), 1, SELDOM) } else { UNSEEN }
+    (frame + man.id) % every == 0
+}
+
 pub client fn draw_others() {
+    let camera = workspace.CurrentCamera ?? return
+    let eye = camera.CFrame.Position
     let me = screen.own()
+    let parts: [Instance] = []
+    let places: [CFrame] = []
+    frame += 1
 
     for man in screen.things() {
-        if man.id == me?.id {
+        if man.id == me?.id or figures[man.id] != nil and not due(man, camera) {
             continue
         }
 
-        let now = limbs(stance_of(man))
-        let shown = figures[man.id] ?? figure(now, man.near.side)
+        let now = stance_of(man)
+        let limbs = limbs(now)
+        let shown = figures[man.id] ?? figure(limbs, now.near)
         figures[man.id] = shown
-        shown.limbs = now
+        shown.limbs = limbs
+        shown.near = now.near
 
-        for (i, limb) in now.enumerate() {
-            shown.parts[i].CFrame = limb.at
-            shown.parts[i].Size = limb.size
+        for (i, limb) in limbs.enumerate() {
+            let part = shown.parts[i]
+            parts.push(part)
+            places.push(limb.at)
+
+            -- A new size is dear, and no eye sees a centimetre.
+            if (part.Size - limb.size).Magnitude > 0.04 * METRE {
+                part.Size = limb.size
+            }
         }
 
-        let eye = workspace.CurrentCamera?.CFrame.Position ?? Vector3.zero
-        let hidden = (now[1].at.Position - eye).Magnitude < INSIDE * METRE
+        let head = limbs[1]
+
+        if man.near.medic != (shown.band != nil) {
+            shown.band?.Destroy()
+            shown.band = if man.near.medic { grey_box("Band", head.size * Vector3(1.08, 0.24, 1.08), Color3.fromRGB(176, 30, 28)) } else { nil }
+
+            -- A medic is known by a white helmet with a red band.
+            shown.parts[1].Color = if man.near.medic { Color3.fromRGB(205, 205, 200) } else { HELMET }
+        }
+
+        if let band = shown.band {
+            parts.push(band)
+            places.push(head.at * CFrame(0, head.size.Y * 0.16, 0))
+        }
+
+        let hidden = (head.at.Position - eye).Magnitude < INSIDE * METRE
 
         if hidden != shown.hidden {
             shown.hidden = hidden
@@ -100,21 +161,14 @@ pub client fn draw_others() {
             for part in shown.parts {
                 part.Transparency = if hidden { 1 } else { 0 }
             }
-        }
 
-        -- A medic is known by a white helmet with a red band.
-        shown.parts[1].Color = if man.near.medic { Color3.fromRGB(205, 205, 200) } else { Color3.fromRGB(128, 126, 118) }
-
-        if man.near.medic {
-            let band = shown.band ?? grey_box("Band", now[1].size * Vector3(1.08, 0.24, 1.08), Color3.fromRGB(176, 30, 28))
-            shown.band = band
-            band.CFrame = now[1].at * CFrame(0, now[1].size.Y * 0.16, 0)
-            band.Transparency = shown.parts[1].Transparency
-        } else if let band = shown.band {
-            band.Destroy()
-            shown.band = nil
+            if let band = shown.band {
+                band.Transparency = if hidden { 1 } else { 0 }
+            }
         }
     }
+
+    workspace.BulkMoveTo(parts, places, .FireCFrameChanged)
 
     for (id, gone) in figures {
         if screen.at.thing(id) == nil {
@@ -126,6 +180,11 @@ pub client fn draw_others() {
             figures.remove(id)
         }
     }
+}
+
+-- Another soldier as they were drawn last, or `nil` for one who isn't there.
+pub client fn drawn_near(id: int) -> Near? {
+    figures[id]?.near
 }
 
 -- Another soldier's head, as drawn, or `nil` for one who isn't there.

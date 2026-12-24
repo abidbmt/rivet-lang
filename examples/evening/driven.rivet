@@ -3,7 +3,7 @@ use rivet.car.{CarMotion, Pedals, drive}
 use arena.{arena}
 use bags.{Row, ground, rows}
 use care.{get_off, take_wheel}
-use evening.{evening, plan, who_is}
+use evening.{evening, ninety, plan, who_is}
 use evening_clock.{began}
 use north.{at_peace}
 use numbers.{METRE}
@@ -16,6 +16,7 @@ use wheels.{TRUCK, Trying, go_on, on_road, played, solid, truck_here}
 -- The truck in the valley itself, by a program and by a player.
 
 test("a program drives it over the bridge, turns round and comes back") {
+    ninety()
     let ford = the_road.along(Place.Ford.at())
     let start = ford - 25 * METRE
     let body = CarMotion(at: on_road(start, 1))
@@ -45,6 +46,7 @@ test("a program drives it over the bridge, turns round and comes back") {
 }
 
 test("a row of sandbags stops it") {
+    ninety()
     let start = the_road.along(Place.Ford.at()) - 40 * METRE
     let body = CarMotion(at: on_road(start, 1))
     let look = body.at.LookVector
@@ -76,6 +78,7 @@ client remote fn truck_seen() -> Vector3 {
 }
 
 test("a player drives it, gets off, and it stands where they left it") {
+    ninety()
     real_players = false
     at_peace(evening, plan)
     let ana = await join("Ana")
@@ -109,6 +112,7 @@ client remote fn burns() -> bool {
 }
 
 test("its lamps burn once it gets dark, and not by day") {
+    ninety()
     let ana = await join("Ana")
     await task.wait(1)
     expect(not await burns(ana))

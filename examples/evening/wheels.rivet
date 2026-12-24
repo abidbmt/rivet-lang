@@ -86,7 +86,7 @@ pub fn park(evening: Evening, valley: Folder) {
     evening.truck.body = wheels.near
 
     trucks.before = |_| {
-        let who = evening.man(evening.truck.seats[WHEEL])
+        let who = if evening.truck.driven() { evening.man(evening.truck.seats[WHEEL]) } else { nil }
 
         if wheels.player != who?.player {
             trucks.lead(wheels, who?.player)
