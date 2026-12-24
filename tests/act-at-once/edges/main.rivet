@@ -1,4 +1,4 @@
-use rivet.act.{host, repacked, screen_of, Host, Screen, Packet, Press, Rules, Since, Step, Thing}
+use rivet.act.{host, repacked, screen_of, Host, Later, Screen, Packet, Press, Rules, Since, Step, Thing}
 use wire.{Wire, connect}
 
 -- The library's edges, each on one server and one screen with a network between them: late and lost
@@ -14,6 +14,8 @@ pub struct Near {
 pub struct Own {
     left: int = 3
     tired: number = 0
+    blows: Later[int] = Later()
+    rest: Since = Since()
 }
 
 pub struct Kept {
@@ -762,5 +764,153 @@ test("an `own` that a message rounds doesn't go back where `close_own` says it i
         r.run(30)
         expect(r.screen.backs == backs + 1)
         expect(math.abs(r.screen.own()!.own().tired * 7 - r.screen.at.tick - was) < 1e-6)
+    }
+}
+
+-- She walks a stud a step, and is drawn by the library.
+fn walks() -> Act {
+    let act = rules(|one, at| {
+        one.near.x += 1
+        acts(one, at)
+    })
+
+    act.place = |one| CFrame(one.near.x, 0, 0)
+    act.kind = |_| .Person
+    act
+}
+
+test("a press is answered in the very next frame, and the picture goes on evenly") {
+    let ana = await join("Ana")
+
+    for rate in [60, 144, 240] {
+        let r = rig(ana, walks(), walks())
+        let one = r.server.add(ana)
+
+        -- A whole number would stay until its step.
+        one.near.x = 0.5
+        r.run(60)
+        let backs = r.screen.backs
+        var presses = 0
+        var time = r.wire.now
+
+        for frame in 1..rate * 4 {
+            let own = r.screen.own()!
+            let pressed = frame % 37 == 0
+
+            if pressed {
+                r.press()
+                presses += 1
+            }
+
+            let was = r.screen.place(own)!.X
+            r.screen.frame(1 / rate)
+            time += 1 / rate
+            expect(own.near.acts == presses)
+            expect(r.screen.near(own).acts == presses)
+            expect(r.heard.len() == presses)
+
+            -- The clock itself takes a step more or less now and then, which eases over.
+            let off = math.abs(r.screen.place(own)!.X - was - 60 / rate)
+            expect(off < 0.15)
+
+            if off < 1e-3 {
+                expect(math.abs(r.screen.near(own).x - r.screen.place(own)!.X) < 0.05)
+            }
+
+            while r.server.at.tick < math.floor(time * 60 + 0.01) {
+                r.wire.deliver(r.wire.now + 1 / 60)
+                r.server.turn()
+            }
+        }
+
+        r.run(30)
+        expect(one.near.acts == presses)
+        expect(r.screen.backs == backs)
+    }
+}
+
+-- A blow throws her back. Half of them by hand, at once.
+fn thrown(late: bool) -> Act {
+    let act = walks()
+    let step = act.step
+
+    act.step = |one, at| {
+        step(one, at)
+
+        for far in one.own().blows.take(at.tick) {
+            one.near.x -= far
+            one.near.big += 1
+        }
+
+        if at.server and at.tick % 50 == 0 {
+            if late {
+                one.own().blows.add(5, at.reach(one))
+            } else {
+                one.near.x -= 5
+                one.near.big += 1
+            }
+        }
+    }
+
+    act
+}
+
+test("a new `Since` in the own part of what no player leads runs too") {
+    let r = rig(await join("Ana"))
+    let one = r.server.add()
+    r.run(10)
+    one.own().rest = Since()
+    r.run(61)
+    expect(one.own().rest.steps() == 60)
+}
+
+test("what is built on a host hears of every step and every event") {
+    let ana = await join("Ana")
+    let r = rig(ana)
+    let steps: [int] = []
+    let events: [int] = []
+    r.server.after.push(|tick| steps.push(tick))
+    r.server.overheard.push(|of, _| events.push(of))
+
+    -- Nobody hears of this one but them.
+    let one = r.server.add()
+    r.run(10)
+    one.hands.go.press()
+    r.run(5)
+    r.server.tell(one, .Did(one.id))
+    expect(steps.len() == 15 and steps[15] == r.server.at.tick)
+    expect(events.len() == 2 and events[1] == one.id)
+}
+
+test("a blow from outside is felt at the same step on both sides") {
+    let ana = await join("Ana")
+
+    for late in [true, false] {
+        for ping in [0.02, 0.1, 0.25] {
+            let r = rig(ana, thrown(late), thrown(late), ping: ping)
+            r.wire.jitter = 0.02
+            let one = r.server.add(ana)
+            r.run(120)
+            var put = 0
+
+            r.screen.moved = |own, before| {
+                if own.near.x != before.x {
+                    put += 1
+                }
+            }
+
+            let from = one.near.big
+            r.run(600)
+            expect(one.near.big == from + 12)
+
+            if late {
+                expect(put == 0)
+            } else {
+                expect(put >= 11)
+            }
+
+            r.run(40)
+            expect(one.own().blows.waits.len() <= 1)
+        }
     }
 }

@@ -1,0 +1,6 @@
+-- The world counts in metres. Only what is drawn is in studs.
+pub let METRE = 1 / 0.28
+
+pub fn studs(at: CFrame) -> CFrame {
+    at.Rotation + at.Position * METRE
+}

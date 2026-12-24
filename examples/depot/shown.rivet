@@ -1,0 +1,317 @@
+use meter.{note_here}
+use map.{make_field}
+use crowd.{STEP}
+use units.{Kind}
+use ways.{Route}
+use wire.{Move, Fresh, Flash}
+use view.{focus, height, look_at}
+use look.{side_color, body_of, PICKED, SHOT}
+use map.{base_of}
+
+-- What a player sees of the units. Each walks on by itself at the pace it was last told, so it moves on
+-- every frame, however seldom the server speaks of it; when the server says otherwise, it slides over to
+-- where it should be within a few frames.
+
+let SLIDES = 10             -- how fast it slides over: the larger the faster
+let STEADY = 4              -- how fast it takes to a new way: the smaller the calmer it turns
+let STRIDE = 0.55           -- how far through a step of the legs each stud takes it
+let LEADS = 0.35            -- seconds that a unit follows a click before the server has spoken
+
+pub struct Shown {
+    id: int
+    kind: Kind
+    side: int
+    health: number
+    part: Part
+
+    -- Where it was in a step, and how it walks on from there.
+    at: Vector3
+    speed: Vector3
+    step: number
+
+    -- The way it starts on at a click, until the server speaks.
+    lead: Vector3? = nil
+    lead_from: Vector3 = Vector3(0, 0, 0)
+    lead_step: number = 0
+
+    -- How far it is drawn from where it should be, and which way it faces.
+    off: Vector3 = Vector3(0, 0, 0)
+    going: Vector3 = Vector3(0, 0, 0)
+    face: number = 0
+    turned: CFrame = CFrame()
+    stride: number = 0
+    foe: int = 0
+    still: bool = false
+
+    fn should_be(self, now: number) -> Vector3 {
+        if let lead = self.lead {
+            return self.lead_from + lead * ((now - self.lead_step) * STEP)
+        }
+
+        self.at + self.speed * ((now - self.step) * STEP)
+    }
+}
+
+-- The ground as this client knows it, to say where nobody can go, and to start units on their way.
+pub client let ground = make_field()
+
+pub client let shown: [int: Shown] = [:]
+pub client var my_side = 0
+client let bodies = Folder(Name: "Units", Parent: workspace)
+
+-- The server's step now, from when its words arrive: the soonest of them is the best measure.
+client var began = math.huge
+
+client fn hear(tick: int) {
+    let began_then = os.clock() - tick * STEP
+    began = if began_then < began { began_then } else { math.lerp(began, began_then, 0.01) }
+}
+
+pub client fn step_now() -> number {
+    (os.clock() - began) / STEP
+}
+
+pub client remote fn see_start(side: int) {
+    for (_, unit) in shown {
+        unit.part.Destroy()
+    }
+
+    shown.clear()
+    began = math.huge
+    my_side = side
+    look_at(base_of(side))
+}
+
+pub client remote fn see_fresh(tick: int, fresh: [Fresh]) {
+    hear(tick)
+
+    for one in fresh {
+        let id = one.move.id
+        shown[id]?.part.Destroy()
+
+        let unit = Shown(
+            id: id,
+            kind: one.kind,
+            side: one.side,
+            health: one.health / 100 * one.kind.health(),
+            part: body_of(one.kind, one.side, bodies),
+            at: one.move.at(),
+            speed: one.move.speed(),
+            step: tick,
+            face: if one.side == 1 { 0 } else { math.pi },
+        )
+
+        unit.turned = CFrame.Angles(0, -unit.face, 0)
+        shown[id] = unit
+    }
+}
+
+pub client remote fn see_moves(tick: int, moves: [Move]) {
+    hear(tick)
+    let now = step_now()
+
+    for move in moves {
+        let unit = shown[move.id] ?? continue
+        let drawn = unit.should_be(now) + unit.off
+        unit.at = move.at()
+        unit.speed = move.speed()
+        unit.step = tick
+        unit.still = false
+        unit.off = drawn - unit.should_be(now)
+
+        if unit.speed.Magnitude > 0 {
+            unit.foe = 0
+        }
+    }
+}
+
+-- One that fell lies there for a while; one that is only out of sight is gone.
+pub client remote fn see_gone(ids: [int]) {
+    for id in ids {
+        let unit = shown[math.abs(id)] ?? continue
+        shown.remove(unit.id)
+
+        if id > 0 {
+            unit.part.Destroy()
+            continue
+        }
+
+        let part = unit.part
+        part.CFrame = part.CFrame * CFrame(0, 0.6 - part.Size.Y / 2, 0) * CFrame.Angles(0, 0, math.pi / 2)
+        part.Color = part.Color.Lerp(Color3(0, 0, 0), 0.6)
+
+        after(4) {
+            part.Destroy()
+        }
+    }
+}
+
+pub client remote fn see_shots(flashes: [Flash]) {
+    for flash in flashes {
+        let from = shown[flash.from] ?? continue
+        let at = shown[flash.at] ?? continue
+        from.foe = at.id
+        from.still = false
+        at.health = math.max(at.health - from.kind.damage(), 1)
+        draw_shot(from.part.Position + Vector3(0, 0.8, 0), at.part.Position)
+    }
+}
+
+-- Shots are drawn with the same few parts again and again.
+client let tracers: [Part] = []
+client let tracer_until: [number] = []
+client var next_tracer = 1
+
+client fn draw_shot(from: Vector3, to: Vector3) {
+    if tracers.len() < 80 {
+        tracers.push(Part(
+            Name: "Shot",
+            Material: .Neon,
+            Color: SHOT,
+            Anchored: true,
+            CanCollide: false,
+            CanQuery: false,
+            CanTouch: false,
+            CastShadow: false,
+            Parent: bodies,
+        ))
+
+        tracer_until.push(0)
+    }
+
+    let i = next_tracer
+    next_tracer = i % 80 + 1
+    let way = to - from
+    let part = tracers[i]
+    part.Size = Vector3(0.12, 0.12, math.min(way.Magnitude, 14))
+    part.CFrame = CFrame.lookAt(from + way * (0.2 + math.random() * 0.6), to)
+    tracer_until[i] = os.clock() + 0.06
+}
+
+-- Starts units on their way before the server has heard of it, so that an order is obeyed at once.
+pub client fn lead(ids: [int], goal: Vector3) {
+    let now = step_now()
+    let routes: [Kind: Route] = [:]
+
+    for id in ids {
+        let unit = shown[id] ?? continue
+        let at = unit.should_be(now) + unit.off
+        let ways = ground.ways_for(unit.kind)
+
+        if ways.area_at(at) == 0 {
+            continue
+        }
+
+        let route = routes[unit.kind] ?? Route.to(ways, ways.nearest_open(goal))
+        routes[unit.kind] = route
+        unit.lead = route.heading(at) * unit.kind.pace()
+        unit.lead_from = at
+        unit.lead_step = now
+        unit.off = Vector3(0, 0, 0)
+        unit.still = false
+        unit.foe = 0
+    }
+}
+
+pub client fn stop_leading(ids: [int]) {
+    for id in ids {
+        if let unit = shown[id] {
+            unit.lead = nil
+        }
+    }
+}
+
+pub client fn paint(id: int, picked: bool) {
+    if let unit = shown[id] {
+        unit.part.Color = if picked { PICKED } else { side_color(unit.side) }
+    }
+}
+
+client fn turn(unit: Shown, dt: number) {
+    -- In a crowd a man is pushed this way and that: he faces where he has been going for a while.
+    unit.going = unit.going.Lerp(unit.lead ?? unit.speed, math.min(dt * STEADY, 1))
+    var way = unit.going
+
+    if let foe = shown[unit.foe] {
+        way = foe.part.Position - unit.part.Position
+    } else if way.Magnitude < unit.kind.pace() / 4 {
+        return
+    }
+
+    let round = math.pi * 2
+    let left = (math.atan2(way.Z, way.X) - unit.face + math.pi) % round - math.pi
+
+    if math.abs(left) > 0.02 {
+        unit.face += left * math.min(dt * 12, 1)
+        unit.turned = CFrame.Angles(0, -unit.face, 0)
+    }
+}
+
+-- How high the feet carry a man who walks.
+client fn bob(unit: Shown, dt: number) -> number {
+    if unit.kind == .Car {
+        return 0
+    }
+
+    let pace = (unit.lead ?? unit.speed).Magnitude
+    unit.stride += pace * dt * STRIDE
+    math.abs(math.sin(unit.stride)) * 0.5 * math.min(pace / unit.kind.pace(), 1)
+}
+
+client {
+    let parts: [Instance] = []
+    let frames: [CFrame] = []
+    var frame = 0
+
+    on RunService.PreRender |dt| {
+        frame += 1
+        let start = os.clock()
+        parts.clear()
+        frames.clear()
+        let now = step_now()
+        let keeps = math.exp(-dt * SLIDES)
+        let sight = height * 1.7
+
+        for (id, unit) in shown {
+            if unit.still {
+                continue
+            }
+
+            if unit.lead != nil and (now - unit.lead_step) * STEP > LEADS {
+                let drawn = unit.should_be(now) + unit.off
+                unit.lead = nil
+                unit.off = drawn - unit.should_be(now)
+            }
+
+            let at = unit.should_be(now)
+            unit.off *= keeps
+            turn(unit, dt)
+
+            -- Whoever is out of the picture is moved on only now and then.
+            let out = math.abs(at.X - focus.X) > sight or math.abs(at.Z - focus.Z) > sight
+
+            if out and (id + frame) % 12 != 0 {
+                continue
+            }
+
+            parts.push(unit.part)
+            frames.push(CFrame(at + unit.off + Vector3(0, unit.part.Size.Y / 2 + bob(unit, dt), 0)) * unit.turned)
+            unit.still = unit.speed.Magnitude == 0 and unit.lead == nil and unit.off.Magnitude < 0.01 and unit.foe == 0
+        }
+
+        if parts.len() > 0 {
+            workspace.BulkMoveTo(parts, frames, .FireCFrameChanged)
+        }
+
+        let clock = os.clock()
+
+        for (i, ends) in tracer_until.enumerate() {
+            if ends != 0 and clock > ends {
+                tracers[i].CFrame = CFrame(0, -200, 0)
+                tracer_until[i] = 0
+            }
+        }
+
+        note_here("draw", start)
+    }
+}

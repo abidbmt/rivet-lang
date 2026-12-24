@@ -1,0 +1,431 @@
+-- Machines and the belts between them. Nothing here looks at every machine in every step: a machine sleeps
+-- until the step in which it has something to do, and a belt is only the steps in which each thing was put
+-- on it. Where a thing lies on a belt follows from that, so a full belt and a still machine cost nothing.
+
+pub enum Item {
+    Ore
+    Plate
+    Shell
+
+    fn name(self) -> string {
+        match self {
+            Ore => "ore"
+            Plate => "plates"
+            Shell => "shells"
+        }
+    }
+}
+
+-- What a kind of machine does: takes `count` of a thing, works, and gives `made` of another.
+struct Recipe {
+    takes: Item? = nil
+    count: int = 0
+    holds: int = 0          -- how many of what it takes it keeps by itself
+    gives: Item? = nil
+    made: int = 0
+    steps: int = 0
+}
+
+pub enum Machine {
+    Mine
+    Smelter
+    Press
+    Store
+    Splitter
+    Gun
+
+    fn name(self) -> string {
+        match self {
+            Mine => "Mine"
+            Smelter => "Smelter"
+            Press => "Press"
+            Store => "Store"
+            Splitter => "Splitter"
+            Gun => "Gun"
+        }
+    }
+
+    fn recipe(self) -> Recipe {
+        match self {
+            Mine => Recipe(gives: .Ore, made: 1, steps: 15)
+            Smelter => Recipe(takes: .Ore, count: 2, holds: 6, gives: .Plate, made: 1, steps: 20)
+            Press => Recipe(takes: .Plate, count: 1, holds: 4, gives: .Shell, made: 2, steps: 30)
+            Store => Recipe(takes: .Shell, count: 1, holds: 40, gives: .Shell, made: 1)
+            Splitter => Recipe(takes: .Shell, count: 1, holds: 1, gives: .Shell, made: 1)
+            Gun => Recipe(takes: .Shell, count: 1, holds: 5)
+        }
+    }
+}
+
+-- Why a machine stands still, or that it doesn't.
+pub enum Why {
+    Works
+    Waits(item: Item)
+    Full
+    NoFoe
+
+    fn text(self) -> string {
+        match self {
+            Works => ""
+            Waits(item) => "No {item.name()}"
+            Full => "The belt is full"
+            NoFoe => "Nobody in range"
+        }
+    }
+}
+
+pub let SPEED = 0.9         -- studs a belt moves in a step
+pub let APART = 2.6         -- studs between two things on a belt
+let GAP = 3                 -- steps from one thing to the next
+let CALM = 70               -- steps without a thing coming or going until a machine says why
+
+pub struct Belt {
+    number: int
+    from: Works
+    to: Works
+    long: number                -- studs
+
+    -- The step in which each thing on it was put there, the farthest first, and when one was last taken.
+    put: [int] = []
+    taken: int = -1000
+
+    fn travel(self) -> int {
+        math.ceil(self.long / SPEED)
+    }
+
+    fn is_full(self) -> bool {
+        self.put.len() >= self.long // APART
+    }
+
+    -- The step from which the first thing on it can be taken.
+    fn ready(self) -> int {
+        math.max(self.put[1] + self.travel(), self.taken + GAP)
+    }
+
+    -- The step from which the next can be put on it.
+    fn free(self) -> int {
+        if self.put.len() == 0 { 0 } else { self.put[self.put.len()] + GAP }
+    }
+
+    -- How far along the thing `i` from the front lies, by the number of steps that passed.
+    fn along(self, i: int, now: number) -> number {
+        let moved = (now - self.put[i]) * SPEED
+        let queue = (i - 1) * APART + math.max(APART - (now - self.taken) * SPEED, 0)
+        math.clamp(moved, 0, math.max(self.long - queue, 0))
+    }
+}
+
+-- A machine where it stands.
+pub struct Works {
+    number: int
+    kind: Machine
+    recipe: Recipe
+    into: [Belt] = []
+    out: [Belt] = []
+    turn: int = 1               -- the belt that gets the next thing
+
+    held: int = 0               -- of what it takes
+    made: int = 0               -- of what it gives, not on a belt yet
+    done: int = 0               -- the step in which its work is done, 0 when it does none
+    wakes: int = 0              -- the next step it wakes in, 0 for none
+    why: Why = .Works
+    moved: int = -1000          -- the last step in which something came or went
+}
+
+pub struct Factory {
+    works: [Works] = []
+    belts: [Belt] = []
+    step: int = 0
+
+    -- Who wakes in a step.
+    rota: [int: [Works]] = [:]
+
+    -- What changed in this step, for the clients.
+    puts: [int] = []
+    takes: [int] = []
+    stopped: [Works] = []
+
+    fn add(self, kind: Machine) -> Works {
+        let works = Works(number: self.works.len() + 1, kind: kind, recipe: kind.recipe())
+        self.works.push(works)
+        self.wake(works, self.step + 1)
+        works
+    }
+
+    fn join(self, from: Works, to: Works, long: number) -> Belt {
+        let belt = Belt(number: self.belts.len() + 1, from: from, to: to, long: long)
+        self.belts.push(belt)
+        from.out.push(belt)
+        to.into.push(belt)
+        belt
+    }
+
+    -- Wakes a machine in a step, unless it wakes sooner.
+    fn wake(self, works: Works, step: int) {
+        let when = math.max(step, self.step + 1)
+
+        if works.wakes > self.step and works.wakes <= when {
+            return
+        }
+
+        works.wakes = when
+
+        if let others = self.rota[when] {
+            others.push(works)
+        } else {
+            self.rota[when] = [works]
+        }
+    }
+
+    fn run(self, step: int) {
+        self.step = step
+        self.puts.clear()
+        self.takes.clear()
+        self.stopped.clear()
+        let awake = self.rota[step] ?? return
+        self.rota.remove(step)
+
+        for works in awake {
+            if works.wakes == step {
+                self.turn(works)
+            }
+        }
+    }
+
+    fn turn(self, works: Works) {
+        let recipe = works.recipe
+
+        if works.done != 0 and self.step >= works.done {
+            works.done = 0
+            works.made += recipe.made
+        }
+
+        self.give(works)
+        self.take(works)
+        self.start(works)
+        self.take(works)
+        self.give(works)
+        self.explain(works)
+
+        if works.done != 0 {
+            self.wake(works, works.done)
+        }
+    }
+
+    fn start(self, works: Works) {
+        let recipe = works.recipe
+
+        if works.kind == .Gun or works.done != 0 or works.made > 0 or works.held < recipe.count {
+            return
+        }
+
+        works.held -= recipe.count
+
+        if recipe.steps == 0 {
+            works.made += recipe.made
+            self.wake(works, self.step + 1)
+        } else {
+            works.done = self.step + recipe.steps
+        }
+    }
+
+    -- Puts what it made on its belts, each in turn.
+    fn give(self, works: Works) {
+        for _ in works.out {
+            if works.made == 0 {
+                return
+            }
+
+            let belt = works.out[works.turn]
+            works.turn = works.turn % works.out.len() + 1
+
+            if belt.is_full() {
+                continue        -- whoever takes from it wakes this one
+            }
+
+            if belt.free() > self.step {
+                self.wake(works, belt.free())
+                continue
+            }
+
+            belt.put.push(self.step)
+            self.puts.push(belt.number)
+            works.made -= 1
+            works.moved = self.step
+
+            if belt.put.len() == 1 {
+                self.wake(belt.to, belt.ready())
+            }
+
+            if works.made > 0 {
+                self.wake(works, belt.free())
+            }
+        }
+    }
+
+    fn take(self, works: Works) {
+        for belt in works.into {
+            if belt.put.len() == 0 or works.held >= works.recipe.holds {
+                continue
+            }
+
+            if belt.ready() <= self.step {
+                belt.put.remove(1)
+                belt.taken = self.step
+                self.takes.push(belt.number)
+                works.held += 1
+                works.moved = self.step
+                self.wake(belt.from, self.step + 1)
+            }
+
+            if belt.put.len() > 0 {
+                self.wake(works, belt.ready())
+            }
+        }
+    }
+
+    -- A gun uses one of its shells: whether it had any.
+    fn use_shell(self, gun: Works) -> bool {
+        if gun.held == 0 {
+            return false
+        }
+
+        gun.held -= 1
+        self.wake(gun, self.step + 1)
+        true
+    }
+
+    fn explain(self, works: Works) {
+        let why = if works.done != 0 {
+            Why.Works
+        } else if works.made > 0 {
+            if works.out.find(|belt| not belt.is_full()) == nil { Why.Full } else { Why.Works }
+        } else if let item = works.recipe.takes {
+            if works.held == 0 {
+                Why.Waits(item)
+            } else if works.why == .NoFoe {
+                Why.NoFoe
+            } else {
+                Why.Works
+            }
+        } else {
+            Why.Works
+        }
+
+        let speaks = works.moved + CALM
+
+        if why != .Works and why != .NoFoe and speaks > self.step {
+            self.wake(works, speaks)
+            self.say(works, .Works)
+        } else {
+            self.say(works, why)
+        }
+    }
+
+    fn say(self, works: Works, why: Why) {
+        if works.why.text() != why.text() {
+            works.why = why
+            self.stopped.push(works)
+        }
+    }
+}
+
+fn line() -> (Factory, [Works]) {
+    let factory = Factory()
+    let works = [Machine.Mine, .Mine, .Smelter, .Press, .Store, .Gun].map(|kind| factory.add(kind))
+    factory.join(works[1], works[3], 20)
+    factory.join(works[2], works[3], 30)
+
+    for i in 3..5 {
+        factory.join(works[i], works[i + 1], 24)
+    }
+
+    (factory, works)
+}
+
+test("ore becomes shells about as fast as the press can make them") {
+    let (factory, works) = line()
+    var used = 0
+
+    for step in 1..3000 {
+        factory.run(step)
+
+        if step % 10 == 0 and factory.use_shell(works[6]) {
+            used += 1
+        }
+    }
+
+    -- The press is the slowest of them: two shells in 30 steps at best.
+    expect(used > 120)
+    print("{used} shells in 3,000 steps")
+}
+
+test("a gun that doesn't fire fills everything behind it, and each says why it stands") {
+    let (factory, works) = line()
+
+    for step in 1..4000 {
+        factory.run(step)
+    }
+
+    expect(works[6].held == 5)
+    expect(works[5].held == 40)
+    expect(works[4].why == .Full)
+    expect(works[1].why == .Full)
+    expect(factory.rota.len() == 0)
+    expect(factory.use_shell(works[6]))
+
+    for step in 4001..4100 {
+        factory.run(step)
+    }
+
+    expect(works[6].held == 5)
+}
+
+test("a machine without ore says so") {
+    let factory = Factory()
+    let smelter = factory.add(.Smelter)
+    factory.run(1)
+    expect(smelter.why.text() == "No ore")
+}
+
+test("things on a belt never lie on each other") {
+    let (factory, _) = line()
+
+    for step in 1..2000 {
+        factory.run(step)
+
+        for belt in factory.belts {
+            for i in 2..belt.put.len() {
+                expect(belt.along(i - 1, step) - belt.along(i, step) > APART - 0.3)
+            }
+        }
+    }
+}
+
+bench("a step of 20,000 machines that stand still, and 40 that work") {
+    let factory = Factory()
+
+    for _ in 1..20000 {
+        factory.add(.Smelter)
+    }
+
+    for _ in 1..7 {
+        let works = [Machine.Mine, .Mine, .Smelter, .Press, .Store, .Gun].map(|kind| factory.add(kind))
+
+        for i in 1..5 {
+            factory.join(works[i], works[i + 1], 24)
+        }
+    }
+
+    var step = 0
+
+    for _ in 1..200 {
+        step += 1
+        factory.run(step)
+    }
+
+    measure {
+        step += 1
+        factory.run(step)
+    }
+}

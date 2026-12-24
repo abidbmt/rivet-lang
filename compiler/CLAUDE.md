@@ -16,7 +16,7 @@ python3 ../tools/luau-diff.py beacons # what this checkout does to a game's or a
 cargo run -- repl                     # type Rivet, see what it gives, on the stand-in server; :help
 cargo run -- story ../tests/cases/story.rivet   # each `story`'s screen, an Instance a line; `rivet test` shows each once
 cargo run -- test ../examples/orchard            # those that reach Roblox too, on Rivet's stand-in server off Roblox
-cargo run -- test ../examples/orchard --roblox   # and those on a fresh server of the test place each, where both must agree
+cargo run -- test ../examples/orchard --roblox   # and those on one server of the test place, one after another, where both must agree; RIVET_ORDER=7 shuffles them, RIVET_ORDER=alone gives each its own server
 cargo run -- test ../tests/roblox/next --roblox --next   # on the coming Roblox: each switch left at Default turned on, a failure's switch named
 cargo run -- standin ../tests/standin/probe.luau # Luau on the stand-in server; python3 ../tests/standin/check.py asks Roblox the same
 cargo run -- profile ../examples/wave-defense export.json   # a Script Profiler export from Studio, in Rivet's names

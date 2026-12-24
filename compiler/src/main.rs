@@ -1178,7 +1178,7 @@ fn test_next(
         let (mut outcomes, server) =
             rivet::tests::run_picked(module, names, picks, trial.place, Some(version), &[])?;
         let failed: Vec<usize> = (0..outcomes.len())
-            .filter(|&k| !outcomes[k].passed)
+            .filter(|&k| !outcomes[k].passed && !outcomes[k].skipped)
             .collect();
         if failed.is_empty() {
             return Ok((outcomes, server));
@@ -1191,7 +1191,7 @@ fn test_next(
             let (alone, _) =
                 rivet::tests::run_picked(module, names, &again, trial.place, Some(version), &[])?;
             for (n, o) in alone.iter().enumerate() {
-                if !o.passed {
+                if !o.passed && !o.skipped {
                     needs[n].push(switch.to_string());
                 }
             }

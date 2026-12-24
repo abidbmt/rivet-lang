@@ -15,6 +15,7 @@ fn close(mine: Near, told: Near) -> bool {
         and mine.blows == told.blows
         and mine.since.began == told.since.began
         and mine.since.thaws == told.since.thaws
+        and "{mine.wears}" == "{told.wears}"
         and "{mine.doing}" == "{told.doing}"
 }
 

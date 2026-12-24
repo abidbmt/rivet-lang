@@ -1,5 +1,5 @@
 use rivet.act.{RATE}
-use fighter.{Fighter, ahead_of, kind_of}
+use fighter.{Fighter, ahead_of, body_of}
 use numbers.{AT_ONCE, TURN_GAP, TURN_GAP_MORE, UNSEEN_WAITS}
 
 -- Who may strike a player now. The others wait their turn, however many they are.
@@ -35,10 +35,10 @@ pub fn may_strike(player: Fighter, man: Fighter, waited: int, tick: int, luck: n
         return false
     }
 
-    var weight = kind_of(man.near).weight
+    var weight = body_of(man.near).weight
 
     for other in all.strikers {
-        weight += kind_of(other.near).weight
+        weight += body_of(other.near).weight
     }
 
     if weight > AT_ONCE {
