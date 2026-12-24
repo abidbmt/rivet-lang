@@ -1,60 +1,229 @@
 use arena.{arena}
-use keeper.{Keeper, News}
-use shelf.{Drawer, Line, Shelf}
+use life.{Life, Person}
 use people.{Deed, Trooper}
 
--- The players' lives, in the records. This is the only file that knows how a life is kept.
+-- The players' lives, saved. This is the only file that knows how a life is kept.
 
--- What the evening does with a word from the records.
+let QUIET = 2       -- seconds without a word from their machine after which a player's line counts as lost
+let REST = 30       -- seconds somebody fit stands there after their player left
+let FIGHT = 60      -- and at least so many after they were last hit
+
+-- What the evening is told.
+pub enum News {
+    -- A player is here, with the life they play, if they have one that goes on.
+    Arrived(player: Player, life: Life?)
+
+    -- Somebody is dead, and the store has it.
+    Died(user: int)
+
+    -- A body is no longer this server's.
+    Gone(user: int)
+}
+
 pub var told: fn(News) = |_| {}
 
--- A grey box keeps its lives until the server ends. Roblox's own store is one line away, and tried in the tests of the
--- records: `.Roblox(DataStoreService.GetDataStore("Lives")!)`.
-let shelf = Shelf.Pretend(Drawer(dice: Random.new()), Line(server: "evening", slow: 0.02))
+-- Somebody in the world, whether their player is here or not. `there` keeps their save on this server.
+struct Body {
+    user: int
+    person: Person
+    there: Lifetime
+    player: Player? = nil
 
-pub let keeper = Keeper(
-    server: if game.JobId == "" { "studio" } else { game.JobId },
-    shelf: shelf,
-    tell: |news| told(news),
-    new_id: || HttpService.GenerateGUID(false),
-    alive: Lifetime(),
-)
+    -- When their machine last spoke. One that never did is a test's.
+    heard_at: Moment? = nil
+    left_at: Moment = Moment.now()
+    shot_at: Moment = Moment.now() - FIGHT
+    carried: bool = false
+
+    -- Their time is up, and the store doesn't have it yet.
+    dying: bool = false
+
+    fn here(self) -> bool {
+        let heard = self.heard_at ?? return self.player != nil
+        self.player != nil and Moment.now() - heard < QUIET
+    }
+
+    -- Whether they may go, now that their player has left. Whoever is down stays until their time is up.
+    fn over(self) -> bool {
+        if self.player != nil or self.dying {
+            return false
+        }
+
+        let life = self.person.playing() ?? return true
+
+        match life.hold {
+            Fit => Moment.now() - self.left_at >= REST and Moment.now() - self.shot_at >= FIGHT
+            Wounded(_) | Dying(_, _) => false
+            Captured | Dead(_) => true
+        }
+    }
+}
+
+let bodies: [int: Body] = [:]
+
+-- One change to a life. Gives whether the rules allow it. Rivet saves it by and by: a server's end undoes wounds anyway,
+-- and a store that was just asked to write one would keep a death waiting for six seconds.
+fn turn(user: int, act: fn(Life) -> bool) -> bool {
+    let life = bodies[user]?.person?.playing() ?? return false
+    act(life)
+}
 
 pub fn kept_deed(man: Trooper, deed: Deed) -> bool {
     let user = man.player?.UserId ?? return false
+    let body = bodies[user] ?? return false
 
     match deed {
-        Hit(wound, deadly) => keeper.hit(user, wound, deadly)
-        Treat => keeper.treat(user)
+        Hit(wound, deadly) => {
+            let here = body.here()
+            body.shot_at = Moment.now()
+            turn(user, |life| life.hit(wound, deadly, here))
+        }
+        Treat => turn(user, |life| life.treat())
     }
 }
 
-pub fn kept_passes(men: [Trooper]) {
-    for man in men {
-        if let player = man.player {
-            -- Whoever still moves his man is there, whatever his machine says of itself: else it falls silent, plays on, and
-            -- no shot can kill him.
-            if arena.at.thing(man.id)?.hands?.there == true {
-                keeper.heard_from(player.UserId)
+pub fn rescue(user: int) {
+    turn(user, |life| life.rescue())
+}
+
+-- A new life for a player whose last one ended.
+pub fn enlist(user: int, name: string) -> Life? {
+    let person = bodies[user]?.person ?? return nil
+
+    if person.playing() != nil {
+        return nil
+    }
+
+    let life = Life(id: HttpService.GenerateGUID(false), name: name)
+    life.note("enlisted")
+    person.lives.push(life)
+
+    spawn {
+        let _ = await Person.save(user)
+    }
+
+    life
+}
+
+-- They are dead once the store has it. Until then they lie there as they did.
+fn end_life(body: Body, man: Trooper?, life: Life) {
+    body.dying = true
+
+    if let man = man {
+        man.unsure = true
+    }
+
+    life.die()
+
+    spawn {
+        while not await Person.save(body.user) {
+            if Person.of(body.user) != body.person {
+                return
             }
 
-            if let body = keeper.bodies[player.UserId] {
-                body.carried = man.carried_by != 0
+            await task.wait(2)
+        }
+
+        body.dying = false
+
+        if let man = man {
+            man.unsure = false
+        }
+
+        told(.Died(body.user))
+    }
+}
+
+-- Their body goes, and their save with it once their player isn't here.
+fn take_away(body: Body) {
+    body.person.in_world = false
+    bodies.remove(body.user)
+    body.there.end()
+    told(.Gone(body.user))
+}
+
+-- Once a second.
+pub fn kept_passes(men: [Trooper]) {
+    for (user, body) in bodies {
+        -- Another server has the save, after this one couldn't write it for long.
+        if Person.of(user) != body.person {
+            take_away(body)
+            continue
+        }
+
+        let man = men.find(|man| man.player?.UserId == user)
+        body.carried = man != nil and man!.carried_by != 0
+
+        -- Whoever still moves their man is there, whatever their machine says of itself: else it falls silent, plays on,
+        -- and no shot can kill it.
+        if body.player != nil and arena.at.thing(man?.id ?? 0)?.hands?.there == true {
+            heard_from(user)
+        }
+
+        if let life = body.person.playing() {
+            if life.pass(1, body.here(), body.carried) {
+                end_life(body, man, life)
             }
         }
-    }
 
-    keeper.tick(1)
+        if body.over() {
+            take_away(body)
+        }
+    }
 }
 
+fn heard_from(user: int) {
+    let body = bodies[user] ?? return
+    let lost = not body.here()
+    body.heard_at = Moment.now()
+
+    if lost and body.player != nil {
+        turn(user, |life| life.back())
+    }
+}
+
+on Person.added |player, person| {
+    let user = player.UserId
+
+    -- Their body is here yet.
+    if let body = bodies[user] {
+        if body.person == person {
+            body.player = player
+            body.heard_at = nil
+            turn(user, |life| life.back())
+            told(.Arrived(player, person.playing()))
+            return
+        }
+
+        take_away(body)
+    }
+
+    -- The server before this one ended without letting go of them.
+    if person.in_world {
+        person.playing()?.carry_off()
+    }
+
+    person.in_world = true
+    let body = Body(user: user, person: person, player: player, there: Lifetime())
+    bodies[user] = body
+    told(.Arrived(player, person.playing()))
+    let _ = await Person.hold(user, until: body.there)
+}
+
+-- Leaving changes nothing: the body stays.
 on Players.PlayerRemoving |player| {
-    keeper.leave(player.UserId)
+    let body = bodies[player.UserId] ?? return
+
+    if body.player == player {
+        body.player = nil
+        body.left_at = Moment.now()
+    }
 }
 
 -- A lost line shows at once, not when Roblox gives the player up.
 @limit(per_second: 3)
 server remote fn still_here(player: Player) {
-    keeper.heard_from(player.UserId)
+    heard_from(player.UserId)
 }
 
 client {
@@ -63,8 +232,19 @@ client {
     }
 }
 
-fn closing(reason: Enum.CloseReason) {
-    await keeper.close(empty: reason == Enum.CloseReason.ServerEmpty)
+-- A server's end is nobody's doing, so nobody dies of it. But one that ends since everybody left is no way out: what
+-- had begun goes on to its end.
+fn closing(why: Enum.CloseReason) {
+    for (_, body) in bodies {
+        body.person.in_world = false
+        let life = body.person.playing() ?? continue
+
+        if why == .ServerEmpty {
+            life.abandon()
+        } else {
+            life.carry_off()
+        }
+    }
 }
 
 game.BindToClose(closing)

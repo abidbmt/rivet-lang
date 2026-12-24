@@ -1,0 +1,10 @@
+ok    a value arrives as it was, whole
+ok    only what changed is written
+ok    a case that holds values is told from itself, or whole
+ok    a number is rounded once, and stays there
+ok    what this side worked out agrees within four steps
+ok    what a message rounded away, or left out, stays as this side had it
+ok    a struct that holds one is given it for its type
+ok    a copy shares nothing
+ok    a value struct is the same one on the other side
+9 tests: 9 passed, 0 failed

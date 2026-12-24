@@ -1,0 +1,107 @@
+-- What a player sees of a window: its screen is on while it is open, whether a `let` or a `var` holds it, and a gamepad
+-- always has a button picked in it.
+
+use rivet.window.{Window, window}
+
+client input struct Keys {
+    @keys(.C, .ButtonY, touch: "Bag")
+    bag: bool
+
+    @keys(.M, .ButtonSelect, touch: "Map")
+    map: bool
+}
+
+client let bag = Window()
+client var chart = Window()
+client let things = ["Ring", "Sword"]
+
+var said = ""
+
+server remote fn say(player: Player, what: string) {
+    said = what
+}
+
+-- The screens that are on.
+client remote fn ask() {
+    let gui = Players.LocalPlayer?.FindFirstChildOfClass("PlayerGui") ?? return
+    let shown: [string] = []
+
+    for part in gui.GetChildren() {
+        let screen = part as? ScreenGui ?? continue
+
+        if screen.Enabled {
+            shown.push(screen.Name)
+        }
+    }
+
+    say(shown.join(" and "))
+}
+
+fn seen(player: Player) -> string {
+    ask(player)
+    await task.wait(0.2)
+    said
+}
+
+client fn bag_screen() -> ScreenGui {
+    window("Bag", bag) {
+        UIListLayout()
+
+        for name in things {
+            thing(name)
+        }
+
+        TextButton(Text: "Close", TextSize: 24, Size: UDim2.fromOffset(200, 60))
+    }
+}
+
+-- A press throws it away, and the button with it.
+client fn thing(name: string) -> TextButton {
+    let button = TextButton(Text: name, TextSize: 24, Size: UDim2.fromOffset(200, 60))
+
+    on button.Activated {
+        button.Destroy()
+    }
+
+    button
+}
+
+client fn map_screen() -> ScreenGui {
+    window("Map", chart) {
+        TextButton(Text: "Fold it", TextSize: 24, Size: UDim2.fromOffset(200, 60))
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui
+    bag_screen().Parent = gui
+    map_screen().Parent = gui
+
+    on Keys.bag.Pressed {
+        bag.toggle()
+    }
+
+    on Keys.map.Pressed {
+        chart.toggle()
+    }
+}
+
+test("a window that opens is on the screen, and leaves it as it closes") {
+    let ana = await join("Ana")
+    expect(await seen(ana) == "")
+    press(ana, .C)
+    expect(await seen(ana) == "Bag")
+    press(ana, .M)
+    expect(await seen(ana) == "Map")
+    press(ana, .M)
+    expect(await seen(ana) == "")
+    press(ana, .C)
+    expect(await seen(ana) == "Bag")
+    press(ana, .Backspace)
+    expect(await seen(ana) == "")
+}
+
+story("a bag whose things go as they are pressed") {
+    bag.show()
+    bag_screen()
+}

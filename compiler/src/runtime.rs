@@ -1535,7 +1535,7 @@ end
 -- How a CFrame is turned: which of its quaternion's four numbers is the
 -- largest, made positive, then the other three, `n` steps to 1. The largest
 -- is what is left of 1.
-@native local function turned(at: number, frame: CFrame, n: number): number
+@native local function turnsteps(frame: CFrame, n: number): (number, number, number, number)
 	local _, _, _, a, b, c, d, e, f, g, h, i = frame:GetComponents()
 	local w, x, y, z = 1 + a + e + i, 1 + a - e - i, 1 - a + e - i, 1 - a - e + i
 	local most, p, q, r = 0, h - f, c - g, d - b
@@ -1551,13 +1551,17 @@ end
 	end
 	-- One that has no turn goes as if not turned.
 	if (p + q + r + top) * 0 ~= 0 then
-		most, p, q, r, top = 0, 0, 0, 0, 1
+		return 0, 0, 0, 0
 	end
-	buffer.writeu8(out, at, most)
 	local s = n / (2 * math.sqrt(top))
-	at = int(at + 1, math.round(p * s))
-	at = int(at, math.round(q * s))
-	return int(at, math.round(r * s))
+	return most, math.round(p * s), math.round(q * s), math.round(r * s)
+end
+@native local function turned(at: number, frame: CFrame, n: number): number
+	local most, p, q, r = turnsteps(frame, n)
+	buffer.writeu8(out, at, most)
+	at = int(at + 1, p)
+	at = int(at, q)
+	return int(at, r)
 end
 @native local function readturned(b: buffer, at: number, len: number, n: number): (number?, number, number, number, number)
 	if at >= len then
@@ -1621,6 +1625,141 @@ fn part(text: &str, name: &str, keep: bool) -> String {
 pub fn wire(steps: bool, turns: bool) -> String {
     part(&part(WIRE, "steps", steps), "turns", turns)
 }
+
+/// What a library's `Sending[T]` writes and reads with (`luau/sending.rs`),
+/// after `wire`: numbers in steps told from what they were, and what agrees
+/// with what was told.
+pub const SENDING: &str = r#"-- A number in `n` steps to 1, from what it was: how many more. Where it was
+-- 2^22 steps or more, which a Vector3 can't hold to the step, it is told
+-- from 0.
+@native local function place(at: number, a: number, was: number, n: number): number
+	local k = math.round(was * n)
+	return int(at, math.round(a * n) - if math.abs(k) < 4194304 then k else 0)
+end
+@native local function readplace(b: buffer, at: number, len: number, was: number, n: number): (number, number)
+	local d, after = readsteps(b, at, len)
+	local k = math.round(was * n)
+	return (d :: number + if math.abs(k) < 4194304 then k else 0) / n, after
+end
+@native local function places(at: number, a: Vector3, was: Vector3, n: number): number
+	at = place(at, a.X, was.X, n)
+	at = place(at, a.Y, was.Y, n)
+	return place(at, a.Z, was.Z, n)
+end
+@native local function readplaces(b: buffer, at: number, len: number, was: Vector3, n: number): (Vector3, number)
+	local x, y, z
+	x, at = readplace(b, at, len, was.X, n)
+	y, at = readplace(b, at, len, was.Y, n)
+	z, at = readplace(b, at, len, was.Z, n)
+	return vector.create(x, y, z) :: any, at
+end
+@native local function apart(a: Vector3, b: Vector3, n: number): boolean
+	return a ~= b
+		and (
+			math.round(a.X * n) ~= math.round(b.X * n)
+			or math.round(a.Y * n) ~= math.round(b.Y * n)
+			or math.round(a.Z * n) ~= math.round(b.Z * n)
+		)
+end
+@native local function near(a: Vector3, b: Vector3, by: number): boolean
+	return not (math.abs(a.X - b.X) > by or math.abs(a.Y - b.Y) > by or math.abs(a.Z - b.Z) > by)
+end
+local function places2(at: number, a: Vector2, was: Vector2, n: number): number
+	at = place(at, a.X, was.X, n)
+	return place(at, a.Y, was.Y, n)
+end
+local function readplaces2(b: buffer, at: number, len: number, was: Vector2, n: number): (Vector2, number)
+	local x, y
+	x, at = readplace(b, at, len, was.X, n)
+	y, at = readplace(b, at, len, was.Y, n)
+	return Vector2.new(x, y), at
+end
+local function apart2(a: Vector2, b: Vector2, n: number): boolean
+	return math.round(a.X * n) ~= math.round(b.X * n) or math.round(a.Y * n) ~= math.round(b.Y * n)
+end
+local function near2(a: Vector2, b: Vector2, by: number): boolean
+	return not (math.abs(a.X - b.X) > by or math.abs(a.Y - b.Y) > by)
+end
+-- Whether two CFrames are turned differently, `n` steps to 1 of what
+-- `turnsteps` gives, or at all where `n` is 0.
+@native local function spun(a: CFrame, b: CFrame, n: number): boolean
+	if n == 0 then
+		return a.Rotation ~= b.Rotation
+	end
+	local k, x, y, z = turnsteps(a, n)
+	local k2, x2, y2, z2 = turnsteps(b, n)
+	return k ~= k2 or x ~= x2 or y ~= y2 or z ~= z2
+end
+-- A CFrame: whether its turn is sent too, its place as `places` sends it, or
+-- whole where `n` is -1, then the turn, or its nine numbers where `turns` is
+-- 0.
+@native local function frames(at: number, a: CFrame, was: CFrame, n: number, turns: number): number
+	local spins = spun(a, was, turns)
+	buffer.writeu8(out, at, if spins then 1 else 0)
+	at += 1
+	if n < 0 then
+		buffer.writef32(out, at, a.X)
+		buffer.writef32(out, at + 4, a.Y)
+		buffer.writef32(out, at + 8, a.Z)
+		at += 12
+	else
+		at = places(at, a.Position, was.Position, n)
+	end
+	if not spins then
+		return at
+	elseif turns > 0 then
+		return turned(at, a, turns)
+	end
+	for i, v in { select(4, a:GetComponents()) } do
+		buffer.writef32(out, at + i * 4 - 4, v)
+	end
+	return at + 36
+end
+@native local function readframes(b: buffer, at: number, len: number, was: CFrame, n: number, turns: number): (CFrame, number)
+	local spins = buffer.readu8(b, at) == 1
+	at += 1
+	local place: Vector3
+	if n < 0 then
+		place = Vector3.new(buffer.readf32(b, at), buffer.readf32(b, at + 4), buffer.readf32(b, at + 8))
+		at += 12
+	else
+		place, at = readplaces(b, at, len, was.Position, n)
+	end
+	if not spins then
+		return was.Rotation + place, at
+	elseif turns > 0 then
+		local x, y, z, w
+		x, y, z, w, at = readturned(b, at, len, turns)
+		return CFrame.new(place.X, place.Y, place.Z, x :: number, y, z, w), at
+	end
+	local r = table.create(9)
+	for i = 0, 8 do
+		r[i + 1] = buffer.readf32(b, at + i * 4)
+	end
+	return CFrame.new(place.X, place.Y, place.Z, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]), at + 36
+end
+@native local function framed(a: CFrame, b: CFrame, n: number, turns: number): boolean
+	if a == b then
+		return false
+	end
+	local p, q = a.Position, b.Position
+	return (if n < 0 then p ~= q else apart(p, q, n)) or spun(a, b, turns)
+end
+-- The nine numbers of two turns are apart by 2 of the angle between them
+-- squared, together.
+@native local function nearframe(a: CFrame, b: CFrame, by: number, turn: number): boolean
+	if a == b then
+		return true
+	elseif not near(a.Position, b.Position, by) then
+		return false
+	end
+	local x, y, z = a.XVector - b.XVector, a.YVector - b.YVector, a.ZVector - b.ZVector
+	return not (vector.dot(x, x) + vector.dot(y, y) + vector.dot(z, z) > 2 * turn * turn)
+end
+-- A number sent whole, worked out on two machines.
+local function same(a: number, b: number): boolean
+	return a == b or math.abs(a - b) <= 1e-12 * math.max(math.abs(a), math.abs(b))
+end"#;
 
 /// The codec, with a set's lines only for a game that saves one, and those
 /// of an enum whose cases hold values only for one that saves such an enum.
@@ -5060,6 +5199,15 @@ setmetatable(rivet_stand, {
 	end,
 })
 local rivet_remotes = {}
+-- The test's player, also where the code gave Roblox's own Instance of them.
+local function rivet_whose(p)
+	for _, q in rivet_list do
+		if q.rivet_root == p then
+			return q
+		end
+	end
+	return p
+end
 local function rivet_remote(class)
 	local r = { ClassName = class, Name = class, Parent = nil, handlers = {}, sent = {} }
 	table.insert(rivet_remotes, r)
@@ -5073,6 +5221,7 @@ local function rivet_remote(class)
 		end,
 	}
 	function r.FireClient(_, p, ...)
+		p = rivet_whose(p)
 		table.insert(r.sent, { p, table.pack(...) })
 		if rivet_sides ~= nil then
 			rivet_sides.call(r, p, ...)
