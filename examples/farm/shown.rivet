@@ -15,7 +15,7 @@ use shapes.{limbs_met}
 use soldier.{Soldier, fallen}
 use sounds.{ON_GRASS, ON_STONE, ON_WOOD, SOUNDS}
 use told.{say}
-use view.{away, gun, shown}
+use view.{away, gun, shoulders, shown}
 
 -- What a player sees and hears of the guns: the carbine in their own hands, the flash, what a bullet
 -- strikes. Nothing here decides anything.
@@ -36,7 +36,7 @@ pub client fn draw_gun() {
         return
     }
 
-    hand.hold_up(shown.arms, gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at)
+    hand.hold_up(shown.arms, gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at, shoulders)
 
     if hand.sounds(shown.arms) {
         after(0.4) {

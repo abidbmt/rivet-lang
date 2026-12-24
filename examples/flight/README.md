@@ -1,0 +1,49 @@
+# The F-16
+
+One F-16 that flies by published figures, and a grey one to hunt. The goal is an aircraft as real as DCS's that one can fly on the first day: a turn costs speed, height is money, and how hard it pulls is in the hand. The aircraft, the cockpit and the world are grey models until they have better ones.
+
+The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies it, 60 times a second, on the server and at once on the pilot's own machine. After each step every number is rounded as it is sent, so both go on from the very same ones.
+
+| File | What it holds |
+|---|---|
+| [flight.rivet](flight.rivet) | One step in the air: the forces, the turning, and the control computer |
+| [tunnel.rivet](tunnel.rivet) | What the wind tunnel measured, as tables |
+| [engine.rivet](engine.rivet) | The engine: its push by height and speed, and how long it takes to follow the throttle |
+| [units.rivet](units.rivet) | Feet, knots and studs, and how thick the air is |
+| [plane.rivet](plane.rivet) | An aircraft as a thing of `rivet.act`, and where one starts |
+| [pilot.rivet](pilot.rivet) | The helper that flies to where the mouse points, and the pilot of the grey aircraft |
+| [chase.rivet](chase.rivet) | Another's aircraft, flown on to this moment |
+| [main.rivet](main.rivet) | The keys, the camera, and each frame |
+| [dials.rivet](dials.rivet) | The green lines and numbers on the glass, and the frames round the others |
+| [jet.rivet](jet.rivet) | How an F-16 looks from outside |
+| [cockpit.rivet](cockpit.rivet) | What the pilot has around |
+| [world.rivet](world.rivet) | The sea, the islands and the specks in the air, kept near the player |
+| [hear.rivet](hear.rivet) | The wind and the engine |
+| [boxes.rivet](boxes.rivet) | What the grey models are made of |
+| [envelope.rivet](envelope.rivet) | The model against published figures |
+
+Move the mouse, and the aircraft flies to the white circle. S pulls, W pushes, A and D roll, Q and E are the rudder. Left Shift gives power and Z takes it away, since Ctrl with A, S or W is a command of Studio's. Space is the brake, C looks at the other aircraft, the right mouse button brings it nearer, V goes behind the aircraft, R starts anew behind the grey one, and T beside another player.
+
+The grey one flies wide turns before somebody new until they steer. Then it turns hard, and comes back when it gets too far from everybody.
+
+## Whose numbers
+
+| What | Ours | Published |
+|---|---|---|
+| Top speed at 40,000 ft | Mach 2.07 | [2.05](https://www.f-16.net/) |
+| Top speed at sea level | Mach 1.39 | 1.2, probably what the airframe may do |
+| Best climb at sea level | 56,000 ft/min | 50,000 to 62,000 |
+| The turn it can keep at 15,000 ft | 14.3 to 14.8°/s | [about 14](https://www.f-16.net/forum/viewtopic.php?p=295883) |
+| The hardest turn at 15,000 ft | 17 to 20°/s | 18 to 20 |
+| Deep stall | 56 to 60° | [about 60°](https://ntrs.nasa.gov/citations/19800005879) |
+
+- **NASA TP-1538**, Nguyen and others, 1979, [ntrs.nasa.gov](https://ntrs.nasa.gov/citations/19800005879), a work of the US government: the forces (table III), the push (table VI), mass and inertia (table I), the control computer (figures 62 to 65) and the engine's lag (figure 66). Typed in from the scan.
+- **Introduction to Aeronautics**, Brandt, Stiles, Bertin and Whitford, table 4.4: the drag from Mach 0.3 to 2, read through pages that quote it.
+- **Ours, from no source:** how far the lift moves back above Mach 1, how the push grows there, the fuel it burns, and how much less the tail does above 43.4 kN/m², where NASA's figures stop. So the top speeds are a weak check.
+- **Left out of NASA's model:** what the tail does to roll and yaw, what flying sideways does to lift and drag, and most of what the leading flap does sideways. NASA's roll at the limit slips 25° sideways, this one 11°.
+
+The published turns are pilots' readings of their own charts, on f-16.net's forum. No table comes from another simulator.
+
+## Whose work is in it
+
+The sound is Roblox's own `action_falling`, slowed down. Nothing else is anybody's.
