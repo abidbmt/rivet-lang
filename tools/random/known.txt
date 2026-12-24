@@ -1,6 +1,12 @@
 # Kinds of code programs.py leaves out until the compiler's bug is fixed: its name, then the bug.
 field-of-new        `P().a` is written `{a = 0}.a`, which Luau refuses
-add-to-new-spark    `Spark.add(at: 1).at += a ?? b` makes two Sparks
 closure-sets-local  `x - f()` reads a local `x` after `f` changed it, and a top-level one before
 entity-field-n      an entity struct with a field named `n` takes it for its count
-learned-in-math     `math.max(same(1), 2)`, `same` generic, is taken for a number, not an int
+learned-in-math     `math.max(same(1), 2)`, `same` generic, is taken for a number, not an int; and `(same(a) % 0) * 0.5` is nan
+change-by-call      `the_purse().coins += a ?? b` calls `the_purse` twice
+call-in-loop-head   `for i in 0..f()` loses what `f` sets of a `var` that the loop sets too
+guard-on-field      `match chest.prize` with a call in an arm's `if` reads a case that isn't there, at -O1
+call-in-key         `m[f()] = P(e: if a { .A } else { q.e })` reads `q.e` before it calls `f`, at -O1
+set-spark-by-call   `spark.at = f()`, where `f` removes the Spark and adds another, sets the other one
+call-in-pushed-foe  `foes.push(Foe(x: g0, hp: f()))` reads `g0` after `f`, at -O1, when the list is kept by field
+trade-cut-short     a trade whose thread a Lifetime ends leaves both players' saves stuck

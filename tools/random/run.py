@@ -61,6 +61,11 @@ def start(*command, seconds=SLOW):
     return subprocess.CompletedProcess(command, p.returncode, out, err)
 
 
+def on_server(text):
+    """Whether a program has a test to run on the stand-in server, not only lines."""
+    return '\ntest("random")' in text
+
+
 def run(text, level, scratch):
     """What a program did at one level: `(how it went, what it said)`."""
     source, script = scratch / "random.rivet", scratch / "random.luau"
@@ -73,7 +78,7 @@ def run(text, level, scratch):
     if made.returncode == 1:
         errors = [line for line in made.stderr.splitlines() if "error[" in line]
         return "refused", re.sub(r"^\S*: |\d+", "", errors[0]) if errors else made.stderr[-600:]
-    if '\ntest("random")' in text:
+    if on_server(text):
         return played(source, level)
     luau = made.stdout.split("\n", 1)[1]
     script.write_text(f"local function program()\n{luau}end\n{STAND_IN}")
@@ -98,10 +103,10 @@ def played(source, level):
     out = re.sub(r"^sent.*\n", "", out, flags=re.M)
     if "skip  random" in out:
         return "refused", "the stand-in can't run it: " + "".join(out.splitlines()[1:2])
-    if "stack overflow" in out:
+    if any(end in out for end in ("stack overflow", "the test still ran after", "waited past a day")):
         return "slow", ""
     if "FAIL  random" in out and "random.rivet" not in out:
-        return "Luau refuses the Luau", out
+        return "a stop names no line", out
     return "ran", out
 
 
@@ -159,7 +164,12 @@ def one(job):
         if how in FINE:
             return seed, how, runs[-1][1] if runs else ""
         if short:
-            root, changes = cut.cut(root, changes, lambda r, c: look(r, c, scratch, how)[0] == how)
+            played = on_server(root.text())
+
+            def fails(r, c):
+                return on_server(r.text()) == played and look(r, c, scratch, how)[0] == how
+
+            root, changes = cut.cut(root, changes, fails)
             _, runs = look(root, changes, scratch, how)
     names = ", ".join(sorted({c[0] for c in changes})) if "twin" in how else ""
     parts = [f"## Seed {seed}: {how}{f' ({names})' if names else ''}\n"]
