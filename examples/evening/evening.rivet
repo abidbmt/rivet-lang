@@ -1,5 +1,6 @@
 use rivet.act.{RATE}
 use arena.{arena}
+use bags.{bags_pass, dig, digging}
 use body.{Part}
 use bodies.{bodies, embody, look_where, move_bodies, posture}
 use care.{care_passes, gone, heals, help, hurt, lift, load, lower, settle, sit, get_off, succeed}
@@ -281,7 +282,7 @@ fn tell_bodies() {
     for man in evening.men {
         let mine = Mine.of(man.player ?? continue) ?? continue
         mine.word = man.word
-        mine.helps = man.helps != 0
+        mine.helps = man.helps != 0 or digging(man)
         mine.carries = man.carries != 0
         mine.helped = not man.fit() and (man.carried_by != 0 or evening.men.any(|other| other.goes_to == man.id or other.helps == man.id))
 
@@ -513,6 +514,7 @@ pub fn pass(tick: int) {
             }
 
             care_passes(evening, 0.5)
+            bags_pass(evening)
             tell_bodies()
 
             if tick % (RATE * 3) == 24 {
@@ -609,6 +611,13 @@ pub server remote fn shoulder(player: Player, whom: int) {
     } else if let other = evening.man(whom) {
         let _ = lift(evening, man, other)
     }
+}
+
+-- A row of sandbags before them, or their hands free of it.
+@limit(per_second: 4)
+pub server remote fn fill_bags(player: Player) {
+    let _ = dig(evening, who_is(player) ?? return)
+    tell_bodies()
 }
 
 @limit(per_second: 4, way: 60)
