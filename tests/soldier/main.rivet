@@ -1,0 +1,30 @@
+use rivet.rifle.{Rifle}
+use arena.{arena}
+use soldier.{numbers, stand}
+
+-- Who is on the field: each player with a full rifle, and three who only stand there.
+
+for i in 1..3 {
+    stand(arena.add(), Vector3(i * 3 - 6, 0, -25 * i))
+}
+
+on Players.entered |player, stay| {
+    let man = arena.add(player)
+    stand(man, Vector3(math.random(-8, 8), 0, 5))
+
+    on stay.ended {
+        arena.remove(man)
+    }
+}
+
+-- Whoever has fallen stands again after five seconds.
+arena.before = |_| {
+    for man in arena.at.things() {
+        if man.near.doing == .Fallen and man.near.since.age() > 5 {
+            man.near.doing = .Up
+            man.own().rifle = Rifle.full(numbers.shooting)
+        }
+    }
+}
+
+arena.run()

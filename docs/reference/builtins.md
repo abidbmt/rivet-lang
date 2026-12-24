@@ -521,8 +521,8 @@ data type CFrame
     CFrame.Lerp(goal: CFrame, alpha: number) -> CFrame
     CFrame.LookVector: Vector3
     CFrame.Orthonormalize() -> CFrame
-    CFrame.PointToObjectSpace(...: Vector3) -> any
-    CFrame.PointToWorldSpace(...: Vector3) -> any
+    CFrame.PointToObjectSpace(...: Vector3) -> ...Vector3
+    CFrame.PointToWorldSpace(...: Vector3) -> ...Vector3
     CFrame.Position: Vector3
     CFrame.RightVector: Vector3
     CFrame.Rotation: CFrame
@@ -530,12 +530,12 @@ data type CFrame
     CFrame.ToEulerAngles(order?: Enum.RotationOrder) -> (number, number, number)
     CFrame.ToEulerAnglesXYZ() -> (number, number, number)
     CFrame.ToEulerAnglesYXZ() -> (number, number, number)
-    CFrame.ToObjectSpace(...: CFrame) -> any
+    CFrame.ToObjectSpace(...: CFrame) -> ...CFrame
     CFrame.ToOrientation() -> (number, number, number)
-    CFrame.ToWorldSpace(...: CFrame) -> any
+    CFrame.ToWorldSpace(...: CFrame) -> ...CFrame
     CFrame.UpVector: Vector3
-    CFrame.VectorToObjectSpace(...: Vector3) -> any
-    CFrame.VectorToWorldSpace(...: Vector3) -> any
+    CFrame.VectorToObjectSpace(...: Vector3) -> ...Vector3
+    CFrame.VectorToWorldSpace(...: Vector3) -> ...Vector3
     CFrame.X: number
     CFrame.XVector: Vector3
     CFrame.Y: number
