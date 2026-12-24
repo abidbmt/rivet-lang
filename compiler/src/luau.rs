@@ -5875,6 +5875,16 @@ impl Writer<'_> {
         self.line("end");
     }
 
+    /// Whether a block written where it stands holds a `return`, which in the
+    /// Luau would leave the function around it.
+    fn leaves(&self, body: &Block) -> bool {
+        let mut leaves = false;
+        self.p.each_expr_in_block(body, &mut |e| {
+            leaves |= matches!(self.p.expr(e).kind, TExprKind::Return(_));
+        });
+        leaves
+    }
+
     /// `list.retain(|item| keep)` on a list kept by field: kept places move
     /// down in every column, and the places left over are cleared.
     fn retain_columns(&mut self, l: LocalId, keep: TExprId) {
@@ -5895,9 +5905,23 @@ impl Writer<'_> {
         let len = self.column_len(l, &keys);
         self.line(&format!("local {m} = {len}"));
         let name = self.names[item as usize].clone();
+        // A `return` in it gives back whether this one stays, so then it is
+        // a function, given the item's place.
+        let asked = self.leaves(body).then(|| {
+            let f = self.temp();
+            self.line(&format!("local function {f}({name}: number)"));
+            self.indent += 1;
+            let outer = std::mem::replace(&mut self.gives, crate::types::BOOL);
+            self.fn_block(body, &Tail::Return);
+            self.gives = outer;
+            self.indent -= 1;
+            self.line("end");
+            f
+        });
         self.line(&format!("for {name} = 1, {m} do"));
         self.indent += 1;
         let cond = match body.tail {
+            _ if let Some(f) = &asked => format!("{f}({name})"),
             Some(t) if body.stmts.is_empty() && !self.needs_stmts(t) => self.value(t).text,
             _ => {
                 let k = self.temp();
@@ -6025,8 +6049,10 @@ impl Writer<'_> {
     ///   only when the operator, the index or the call it is in runs.
     fn in_turn(&mut self, turns: &[Turn]) -> Vec<Vec<Val>> {
         let es: Vec<TExprId> = turns.iter().map(Turn::expr).collect();
-        let last = turns.iter().rposition(|t| match t {
-            Turn::Value(e) => self.needs_stmts(*e),
+        // The last one that takes a line of its own, before which each value
+        // takes one too: else it would be worked out after that line.
+        let last = (0..turns.len()).rfind(|&i| match &turns[i] {
+            Turn::Value(e) => self.needs_stmts(*e) || self.read_late(*e, &es[i + 1..]),
             Turn::Held(e) => !self.stable(*e),
             Turn::Slots(o, ..) => !self.rereadable(*o) || self.needs_stmts(*o),
         });
@@ -7240,15 +7266,9 @@ impl Writer<'_> {
             TStmt::Client { body, .. } => {
                 // `return` leaves the block, so a block that has one is a
                 // function, called at once.
-                let mut leaves = false;
-                self.p.each_expr_in_block(body, &mut |e| {
-                    if matches!(self.p.expr(e).kind, TExprKind::Return(_)) {
-                        leaves = true;
-                    }
-                });
                 self.line("do");
                 self.indent += 1;
-                if leaves {
+                if self.leaves(body) {
                     let t = self.temp();
                     self.line(&format!("local function {t}()"));
                     self.indent += 1;
