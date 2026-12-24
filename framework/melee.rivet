@@ -1,0 +1,1104 @@
+-- A fight with blades: moves, the shield, the parry, and who is struck. One step of it, the same on every side of a
+-- `rivet.act` game. How to use it: docs/guides/swords.md.
+--
+-- Whoever sits at a screen is judged by that screen. A player's blow at an enemy counts where their screen showed the
+-- enemy, and a blow at a player by where that player's screen showed the blade: a shield raised in time there is in
+-- time. There is one judge for all of them, `judge`, and one place that carries out what it says, `land`.
+
+use rivet.act.{Later, Press, RATE, Screen, Since, Step, Thing}
+use rivet.moves.{Blade, Kit, Move, Poses, Way, between, blade_at, touches, turn_from, way_in, yaw_of, yaw_to}
+use rivet.spring.{eased}
+use rivet.walk.{ahead_of, right_of}
+
+let METRE = 1 / 0.28
+let DT = 1 / RATE
+
+-- The blade is looked at so often in a step: its tip never moves further between two looks than a body is wide.
+let LOOKS = 4
+
+-- A blow that comes is looked at so many steps back, since a screen may skip some.
+let LOOKS_BACK = 3
+
+-- A shield that a frame showed in time may be judged a step or two later.
+let LEEWAY = 2 / RATE
+
+-- A move carries its striker from so long before it cuts.
+let CARRIES_FROM = 0.12
+
+-- So many blows that came are remembered, each to be met once.
+let REMEMBERED = 8
+
+-- How far beyond the tip's reach somebody is still looked at.
+let ROOM = 1 * METRE
+let CHEST = Vector3(0, 1.2 * METRE, 0)
+
+pub enum Doing {
+    Ready
+
+    -- In a move, by its place in the kit.
+    Move(place: int)
+
+    -- `fresh` when the shield came up after a rest, and so parries at first.
+    Guard(fresh: bool)
+
+    -- Beaten back; `open` to more harm.
+    Stagger(seconds: number, open: bool)
+    Fallen
+}
+
+-- What was let go, while it flies. It goes on whatever becomes of who threw it.
+pub struct Flying {
+    place: int
+
+    -- Which of the thrower's moves let it go.
+    move: int
+    from: Vector3
+    yaw: number
+    since: Since = Since()
+}
+
+-- What everybody is told of somebody who fights.
+pub struct Fighting {
+    doing: Doing = .Ready
+    since: Since = Since()
+
+    @sent(nearest: 0.1)
+    health: number = 100
+
+    -- How often in a row light blows staggered them.
+    flinched: int = 0
+
+    -- The moves begun so far, so that each is met once.
+    moves: int = 0
+    flying: Flying? = nil
+
+    fn go(self, to: Doing) {
+        self.doing = to
+        self.since.start()
+    }
+
+    fn up(self) -> bool {
+        self.doing != .Fallen
+    }
+
+    -- The move they are in, or `nil`.
+    fn move(self) -> int? {
+        match self.doing {
+            Move(place) => place
+            _ => nil
+        }
+    }
+
+    -- With the shield up.
+    fn guards(self) -> bool {
+        match self.doing {
+            Guard(_) => true
+            _ => false
+        }
+    }
+
+    -- With a shield that came up after a rest, and so parries at first.
+    fn fresh(self) -> bool {
+        match self.doing {
+            Guard(fresh) => fresh
+            _ => false
+        }
+    }
+
+    -- Whether their blade cuts now, or does within `soon` seconds or did as long ago.
+    fn cuts(self, kit: Kit, soon: number = 0) -> bool {
+        let move = kit.move(self.move() ?? return false)
+        let age = self.since.age()
+        move.throws == nil and age >= move.winds - soon and age <= move.winds + move.cuts + soon
+    }
+
+    -- Beaten aside or parried, and so open to more harm.
+    fn open(self) -> bool {
+        match self.doing {
+            Stagger(_, open) => open
+            _ => false
+        }
+    }
+
+    -- How long they still stand staggered, and whether open to more harm.
+    fn staggered(self) -> (number, bool)? {
+        match self.doing {
+            Stagger(seconds, open) => (seconds - self.since.age(), open)
+            _ => nil
+        }
+    }
+}
+
+-- What this player's blow did to somebody. It shows at once here, and until the screen shows the step it was done in.
+struct Answer {
+    of: int
+    tick: int
+    harm: number = 0
+    doing: Doing? = nil
+    since: Since = Since()
+}
+
+-- The last blow of somebody that reached this fighter, by hand or thrown.
+struct Met {
+    of: int
+    move: int
+    thrown: bool
+}
+
+-- What only their own player knows.
+pub struct Guarding {
+    -- Whether a shield raised in time parries, or only blocks.
+    parries: bool = true
+
+    shield: number = 0
+
+    -- Since they were last hurt, since the shield last took a blow, and since it is down.
+    hurt: Since = Since()
+    rest: Since = Since()
+    down: Since = Since()
+
+    -- Whom this move has struck.
+    struck: [int] = []
+    met: [Met] = []
+    answers: [Answer] = []
+
+    -- For how long the parry of another player leaves them open, and when that comes.
+    opened: Later[number] = Later()
+}
+
+-- What the hands ask. Without `there` nothing came, and the body faces where it faced.
+pub struct FightHands {
+    there: bool = false
+
+    -- To the right, and ahead.
+    walk: Vector2 = Vector2.zero
+    yaw: number = 0
+    run: bool = false
+    guard: bool = false
+    cut: Press = Press(keep: 0.35)
+    heavy: Press = Press(keep: 0.35)
+}
+
+-- What a fight sounds and looks like. `of` is who it happens to, `by` whose blow it was.
+pub enum Clash {
+    -- Somebody whom the game leads begins a move.
+    Winds(of: int, place: int)
+
+    -- The blade cuts, or what is thrown leaves the hand.
+    Swings(of: int, place: int)
+
+    -- `through` where a shield was beaten aside.
+    Hits(of: int, by: int, harm: number, through: bool)
+    Blocks(of: int, by: int)
+    Parries(of: int, by: int)
+
+    -- A blade meets a wall, and so does what was thrown.
+    Clanks(of: int, at: Vector3)
+}
+
+-- Every number that tunes a fight, but those of one kit and its moves.
+pub struct Fencing {
+    -- This share of winding up may be broken off by the shield, and this share of recovering must be over before the
+    -- shield comes up.
+    feint: number = 0.4
+    recovered: number = 0.5
+
+    -- Striker and blade stand still where it finds the first body.
+    hit_stop: number = 0.06
+
+    -- Off a shield or a wall. A wall stops a blade of which it leaves less than this share free.
+    bounced: number = 0.45
+    cut_short: number = 0.7
+
+    -- The shield has to be down so long before it parries again, and whoever is parried stands open so long.
+    parry_rest: number = 0.35
+    parried: number = 1.4
+
+    -- Times the harm of a blow on somebody who stands open, and on somebody whose shield it beat aside.
+    open_more: number = 1.5
+    through: number = 1 / 3
+
+    -- Degrees to each side that a shield covers, how long one with nothing left is beaten aside, and how long after a
+    -- blow the arm gains strength again.
+    front: number = 75
+    broken: number = 1.1
+    shield_rest: number = 0.9
+
+    -- Nobody has hurt them for so long, and wounds close.
+    mends_after: number = 6
+
+    -- Metres a second that a blow throws a player back, and one their shield stops.
+    thrown_back: number = 2.5
+    pushed_back: number = 1.2
+
+    -- Degrees a second that a body turns, in a move, and while its blade cuts.
+    turn: number = 720
+    move_turn: number = 420
+    cut_turn: number = 90
+
+    -- Of a walk, with the shield up and in a move.
+    guard_pace: number = 0.55
+    move_pace: number = 0.45
+
+    poses: Poses = Poses()
+}
+
+-- How fast somebody goes on plain legs, in studs a second.
+pub struct Paces {
+    walk: number
+    run: number
+
+    -- Backwards and sideways, against forwards.
+    back: number = 0.8
+
+    -- Seconds from a stand to a walk, and from a walk to a stand.
+    starts_in: number = 0.16
+    stops_in: number = 0.12
+}
+
+-- What a fight leaves the legs in this step.
+pub enum Legs {
+    -- They go as they like.
+    Free
+
+    -- No faster than this share of a walk.
+    Slow(share: number)
+
+    -- Straight ahead, so many studs a second.
+    Carried(speed: number)
+    None
+}
+
+-- What the judge says of a blow.
+enum Verdict {
+    Parried
+    Blocked
+
+    -- `through` beats a shield aside; `staggers` is for how long it does, or `nil`.
+    Hurt(harm: number, through: bool, staggers: number?)
+}
+
+-- A blow on its way to somebody: from where, which of its striker's it is, and whether it is there soon.
+pub struct Coming {
+    from: Vector3
+    number: int
+    thrown: bool
+    soon: bool
+}
+
+-- What strikes: a move, by hand or thrown, which of its striker's it is, and where it comes from.
+struct Blow {
+    move: Move
+    number: int
+    from: Vector3
+    thrown: bool = false
+}
+
+-- A fight. It says where each part is in a game's own structs, and who may strike whom. A game keeps one, and calls
+-- `step` in its own.
+pub struct Fight[N, O, K, H, E] {
+    fighting: fn(N) -> Fighting
+    guarding: fn(O) -> Guarding
+    hands: fn(H) -> FightHands
+    kit: fn(N) -> Kit
+    foes: fn(N, N) -> bool
+
+    -- How the game tells everybody near of a clash.
+    told: fn(Clash) -> E
+
+    -- How much of a straight way is free of walls, 1 for all of it.
+    free: fn(Vector3, Vector3) -> number = |_, _| 1
+    how: Fencing = Fencing()
+
+    -- On the server, when somebody falls, and by whom.
+    fell: fn(Thing[N, O, K, H], Thing[N, O, K, H]) = |_, _| {}
+
+    -- One step, before the legs'. How fast a blow throws them back, or `nil`. With `able: false` the hands hold
+    -- nothing: no move begins, and the shield comes down.
+    fn step(self, man: Thing[N, O, K, H], at: Step[N, O, K, H, E], able: bool = true) -> Vector3? {
+        let mine = self.fighting(man.near)
+        self.fly(man, at)
+
+        if not mine.up() {
+            return nil
+        }
+
+        self.settle(man, at)
+
+        if not mine.since.frozen() {
+            self.act(man, at, able)
+        }
+
+        if man.player != nil { self.meet(man, at) } else { nil }
+    }
+
+    -- A new life, or up again with a share of their health.
+    fn start(self, man: Thing[N, O, K, H], share: number = 1) {
+        let mine = self.fighting(man.near)
+        let own = self.guarding(man.own())
+        let kit = self.kit(man.near)
+        mine.health = kit.health * share
+        mine.flying = nil
+        mine.go(.Ready)
+        own.shield = kit.shield
+        own.hurt = Since()
+        own.rest = Since()
+        own.down = Since()
+        own.struck = []
+        own.met = []
+        own.answers = []
+        own.opened = Later()
+    }
+
+    -- What the fight leaves the legs.
+    fn legs(self, near: N) -> Legs {
+        let mine = self.fighting(near)
+
+        match mine.doing {
+            Ready => .Free
+            Guard(_) => .Slow(self.how.guard_pace)
+            Move(place) => {
+                let move = self.kit(near).move(place)
+                if carries(mine, move) { .Carried(move.carries / (move.cuts + CARRIES_FROM)) } else { .Slow(self.how.move_pace) }
+            }
+            Stagger(_, _) | Fallen => .None
+        }
+    }
+
+    -- Where a body that faces `yaw` faces a step later: towards where its hands look, as fast as the fight lets it.
+    fn faced(self, near: N, yaw: number, hands: FightHands) -> number {
+        if not hands.there {
+            return yaw
+        }
+
+        let mine = self.fighting(near)
+
+        let turn = match mine.doing {
+            Ready | Guard(_) => self.how.turn
+            Move(place) => if carries(mine, self.kit(near).move(place)) { self.how.cut_turn } else { self.how.move_turn }
+            Stagger(_, _) | Fallen => 0
+        }
+
+        let most = math.rad(turn) * DT
+        yaw + math.clamp(turn_from(yaw, hands.yaw), -most, most)
+    }
+
+    -- How fast a body that faces `yaw` goes a step later, on plain legs. A game whose bodies climb and crouch walks them
+    -- itself, as `legs` leaves them.
+    fn stride(self, near: N, velocity: Vector3, yaw: number, hands: FightHands, paces: Paces) -> Vector3 {
+        let runs = hands.run and hands.walk.Y > 0.5
+
+        let pace = match self.legs(near) {
+            Free => if runs { paces.run } else { paces.walk }
+            Slow(share) => paces.walk * share
+            Carried(speed) => return ahead_of(yaw) * speed
+            None => 0
+        }
+
+        let forward = math.clamp(hands.walk.Y, -1, 1)
+        let side = math.clamp(hands.walk.X, -1, 1)
+        var wish = ahead_of(yaw) * (forward * if forward < 0 { paces.back } else { 1 }) + right_of(yaw) * (side * paces.back)
+
+        if wish.Magnitude > 1 {
+            wish = wish.Unit
+        }
+
+        wish *= pace
+        let off = wish - velocity
+        let faster = wish.Magnitude > velocity.Magnitude
+        let most = paces.walk * DT / if faster { paces.starts_in } else { paces.stops_in }
+        if off.Magnitude <= most { wish } else { velocity + off.Unit * most }
+    }
+
+    -- `to`, out of the others' way: bodies touch, and never stand in each other.
+    fn apart(self, man: Thing[N, O, K, H], to: Vector3, at: Step[N, O, K, H, E]) -> Vector3 {
+        let round = self.kit(man.near).round
+        var spot = to
+
+        for other in at.things() {
+            if other.id == man.id {
+                continue
+            }
+
+            let there = (self.place(man, other, at) ?? continue).Position
+            let room = round + self.kit(other.near).round
+            let off = Vector3(spot.X - there.X, 0, spot.Z - there.Z)
+            let far = off.Magnitude
+
+            if far < room and far > 0.01 and self.shown(man, other, at).up() {
+                -- Half of the way in each step, so that a crowd gives way softly.
+                spot += off * ((room - far) / far / 2)
+            }
+        }
+
+        spot
+    }
+
+    -- Somebody as this one's screen shows them: as the server told of them, and what this one's blows have done since.
+    fn shown(self, man: Thing[N, O, K, H], other: Thing[N, O, K, H], at: Step[N, O, K, H, E]) -> Fighting {
+        let seen = self.fighting(at.seen(other).near)
+        if man.player == nil { seen } else { answered(self.guarding(man.own()), other.id, seen, at.view) }
+    }
+
+    -- Where another stands: for a player where their screen shows it, and for whom the server leads where it is.
+    fn place(self, man: Thing[N, O, K, H], other: Thing[N, O, K, H], at: Step[N, O, K, H, E]) -> CFrame? {
+        if man.player == nil or man.id == other.id { at.rules.place_of(other) } else { at.place(other) }
+    }
+
+    -- The same on a player's screen, in the frame that is drawn.
+    fn drawn(self, screen: Screen[N, O, K, H, E], man: Thing[N, O, K, H]) -> Fighting {
+        let near = self.fighting(man.near)
+        let own = self.guarding(screen.own()?.own() ?? return near)
+        if own.answers.len() == 0 { near } else { answered(own, man.id, near.copy(), screen.shown) }
+    }
+
+    -- Where their blade is.
+    fn blade(self, kit: Kit, fighting: Fighting, place: CFrame) -> Blade {
+        blade_at(kit, way_of(kit, fighting, self.how.poses), place.Position, yaw_of(place))
+    }
+
+    -- Where what they threw flies on a player's screen, or `nil`.
+    fn thrown(self, screen: Screen[N, O, K, H, E], man: Thing[N, O, K, H]) -> Vector3? {
+        let flying = self.fighting(man.near).flying ?? return nil
+        let throw = self.kit(man.near).move(flying.place).throws ?? return nil
+
+        if let me = screen.own() {
+            -- What has reached this player is spent, though the server's word of it isn't here yet.
+            if self.guarding(me.own()).met.find(|met| met.of == man.id and met.thrown and met.move == flying.move) != nil {
+                return nil
+            }
+        }
+
+        throw.at(flying.from, flying.yaw, flying.since.age())
+    }
+
+    -- Whether a blow, or something thrown, is about to reach somebody who stands at `at`, and from where. `soon` is
+    -- in seconds. For whoever the game plays: they see what is there, not what a screen shows.
+    fn comes(self, by: Thing[N, O, K, H], at: Vector3, soon: number, rules: Step[N, O, K, H, E]) -> Coming? {
+        let there = rules.rules.place_of(by) ?? return nil
+        let fighting = self.fighting(by.near)
+        let kit = self.kit(by.near)
+
+        if let flying = fighting.flying {
+            let throw = kit.move(flying.place).throws ?? return nil
+            let age = flying.since.age()
+            let from = throw.at(flying.from, flying.yaw, age)
+            let to = throw.at(flying.from, flying.yaw, age + soon)
+
+            if touches(Blade(hand: from, tip: to), kit, at, throw.round + 0.2 * METRE) {
+                return Coming(from: from, number: flying.move, thrown: true, soon: true)
+            }
+        }
+
+        let move = kit.move(fighting.move() ?? return nil)
+        let age = fighting.since.age()
+
+        if move.throws != nil or age > move.winds + move.cuts or (there.Position - at).Magnitude > kit.reach() + 0.6 * METRE {
+            return nil
+        }
+
+        Coming(from: there.Position, number: fighting.moves, thrown: false, soon: age > move.winds - soon)
+    }
+
+    -- What time does by itself.
+    fn settle(self, man: Thing[N, O, K, H], at: Step[N, O, K, H, E]) {
+        let mine = self.fighting(man.near)
+        let own = self.guarding(man.own())
+        let how = self.how
+
+        for seconds in own.opened.take(at.tick) {
+            own.down.start()
+            mine.go(.Stagger(seconds, true))
+        }
+
+        -- Two steps on, the server's word is here for sure.
+        if own.answers.len() > 0 {
+            own.answers.retain(|answer| at.view < answer.tick + 2)
+        }
+
+        let kit = self.kit(man.near)
+
+        if kit.mends > 0 and own.hurt.age() > how.mends_after {
+            mine.health = math.min(mine.health + kit.mends * DT, kit.health)
+        }
+
+        if own.shield < kit.shield and not mine.guards() and own.rest.age() > how.shield_rest {
+            own.shield = math.min(own.shield + kit.gains * DT, kit.shield)
+        }
+    }
+
+    fn act(self, man: Thing[N, O, K, H], at: Step[N, O, K, H, E], able: bool) {
+        let mine = self.fighting(man.near)
+        let hands = self.hands(man.hands)
+        let guards = able and hands.guard
+
+        match mine.doing {
+            Ready => {
+                let kit = self.kit(man.near)
+
+                if guards and kit.shield > 0 {
+                    self.raise(man)
+                } else if able and kit.heavy.len() > 0 and hands.heavy.take() {
+                    self.begin(man, at, kit.first_heavy())
+                } else if able and hands.cut.take() {
+                    self.begin(man, at, 1)
+                }
+            }
+            Move(place) => self.go_on(man, at, place, able)
+            Guard(_) => {
+                if not guards {
+                    mine.go(.Ready)
+                    self.guarding(man.own()).down.start()
+                }
+            }
+            Stagger(seconds, _) => {
+                if mine.since.age() >= seconds {
+                    mine.go(.Ready)
+                }
+            }
+            Fallen => {}
+        }
+    }
+
+    fn begin(self, man: Thing[N, O, K, H], at: Step[N, O, K, H, E], place: int) {
+        let mine = self.fighting(man.near)
+
+        if man.player == nil {
+            at.tell(self.told(.Winds(man.id, place)))
+        }
+
+        mine.moves = (mine.moves + 1) % 256
+        self.guarding(man.own()).struck = []
+        mine.go(.Move(place))
+    }
+
+    fn raise(self, man: Thing[N, O, K, H]) {
+        let own = self.guarding(man.own())
+        self.fighting(man.near).go(.Guard(own.parries and own.down.age() >= self.how.parry_rest))
+    }
+
+    fn go_on(self, man: Thing[N, O, K, H], at: Step[N, O, K, H, E], place: int, able: bool) {
+        let mine = self.fighting(man.near)
+        let hands = self.hands(man.hands)
+        let kit = self.kit(man.near)
+        let move = kit.move(place)
+        let since = mine.since
+        let guards = able and hands.guard and kit.shield > 0
+        let (phase, began) = since.phase(move.winds, move.cuts, move.recovers)
+
+        match phase {
+            1 => {
+                if guards and since.age() < move.winds * self.how.feint {
+                    self.raise(man)
+                }
+            }
+            2 => {
+                if began {
+                    at.tell(self.told(.Swings(man.id, place)))
+                }
+
+                if move.throws == nil {
+                    self.sweep(man, at, kit, place)
+                } else if began {
+                    self.let_go(man, at, kit, place)
+                }
+            }
+            3 => {
+                mine.flinched = 0
+                let next = kit.next(place)
+                let over = since.age() - move.winds - move.cuts >= move.recovers * self.how.recovered
+
+                if able and kit.heavy.len() > 0 and hands.heavy.take() {
+                    self.begin(man, at, if place > kit.row.len() { next ?? kit.first_heavy() } else { kit.first_heavy() })
+                } else if able and next != nil and place < kit.row.len() and hands.cut.take() {
+                    self.begin(man, at, place + 1)
+                } else if over and guards {
+                    self.raise(man)
+                }
+            }
+            _ => mine.go(.Ready)
+        }
+    }
+
+    -- The blade's way in this step: a wall or a shield stops it, and each body on it is met once.
+    fn sweep(self, man: Thing[N, O, K, H], at: Step[N, O, K, H, E], kit: Kit, place: int) {
+        let mine = self.fighting(man.near)
+        let struck = self.guarding(man.own()).struck
+        let here = self.place(man, man, at) ?? return
+        let blow = Blow(move: kit.move(place), number: mine.moves, from: here.Position)
+        let foes = self.near_by(man, at, here.Position, kit.reach() + ROOM, struck)
+
+        for look in 1..LOOKS {
+            let age = mine.since.age() + DT * look / LOOKS
+            let blade = blade_at(kit, way_in(kit, place, age, self.how.poses.rest), here.Position, yaw_of(here))
+
+            if self.free(blade.hand, blade.tip) < self.how.cut_short {
+                at.tell(self.told(.Clanks(man.id, blade.tip)))
+                mine.go(.Stagger(self.how.bounced, false))
+                return
+            }
+
+            for (foe, there) in foes {
+                if struck.contains(foe.id) or not touches(blade, self.kit(foe.near), there.Position) or not self.open(here.Position, there.Position) {
+                    continue
+                }
+
+                struck.push(foe.id)
+
+                match self.strike(man, foe, there, blow, at) {
+                    Parried => return
+                    Blocked => {
+                        mine.go(.Stagger(self.how.bounced, false))
+                        return
+                    }
+                    Hurt(_, _, _) => {}
+                }
+
+                -- The first body stops the blade for a moment, and a crowd no longer than one.
+                if struck.len() == 1 {
+                    mine.since.freeze(self.how.hit_stop)
+                }
+            }
+        }
+    }
+
+    -- Whom this one may strike, and where they stand. A player judges what comes at them, so only the others are here.
+    fn near_by(self, man: Thing[N, O, K, H], at: Step[N, O, K, H, E], from: Vector3, reach: number, but: [int]) -> [(Thing[N, O, K, H], CFrame)] {
+        let found: [(Thing[N, O, K, H], CFrame)] = []
+
+        for foe in at.things() {
+            if foe.id == man.id or foe.player != nil or not self.foes(man.near, foe.near) or but.contains(foe.id) {
+                continue
+            }
+
+            let there = self.place(man, foe, at) ?? continue
+
+            if (there.Position - from).Magnitude < reach and self.shown(man, foe, at).up() {
+                found.push((foe, there))
+            }
+        }
+
+        found
+    }
+
+    -- One blow at somebody who isn't a player.
+    fn strike(self, man: Thing[N, O, K, H], foe: Thing[N, O, K, H], there: CFrame, blow: Blow, at: Step[N, O, K, H, E]) -> Verdict {
+        let verdict = self.judge(blow, self.kit(foe.near), self.shown(man, foe, at), there, nil)
+        let _ = self.land(verdict, man, foe, man, blow, at)
+        verdict
+    }
+
+    fn open(self, from: Vector3, to: Vector3) -> bool {
+        self.free(from + CHEST, to + CHEST) >= 1
+    }
+
+    fn let_go(self, man: Thing[N, O, K, H], at: Step[N, O, K, H, E], kit: Kit, place: int) {
+        let mine = self.fighting(man.near)
+        let throw = kit.move(place).throws ?? return
+        let here = self.place(man, man, at) ?? return
+
+        mine.flying = Flying(
+            place: place,
+            move: mine.moves,
+            from: here.Position + Vector3(0, throw.from, 0),
+            yaw: yaw_of(here),
+        )
+    }
+
+    -- What this one threw, on by one step: it drops, a wall stops it, or somebody who isn't a player.
+    fn fly(self, man: Thing[N, O, K, H], at: Step[N, O, K, H, E]) {
+        let mine = self.fighting(man.near)
+        let flying = mine.flying ?? return
+        let kit = self.kit(man.near)
+        let move = kit.move(flying.place)
+        let throw = move.throws ?? return
+        let age = flying.since.age()
+        let from = throw.at(flying.from, flying.yaw, math.max(age - DT, 0))
+        let to = throw.at(flying.from, flying.yaw, age)
+
+        if throw.fast * age > throw.far {
+            mine.flying = nil
+            return
+        }
+
+        let free = self.free(from, to)
+
+        if free < 1 {
+            at.tell(self.told(.Clanks(man.id, from.Lerp(to, free))))
+            mine.flying = nil
+            return
+        }
+
+        let blow = Blow(move: move, number: flying.move, from: from, thrown: true)
+
+        for (foe, there) in self.near_by(man, at, to, kit.high + throw.fast * DT + ROOM, []) {
+            if touches(Blade(hand: from, tip: to), self.kit(foe.near), there.Position, throw.round) {
+                let _ = self.strike(man, foe, there, blow, at)
+                mine.flying = nil
+                return
+            }
+        }
+    }
+
+    -- What comes at a player, by where their screen shows it. How fast it throws them back, or `nil`.
+    fn meet(self, man: Thing[N, O, K, H], at: Step[N, O, K, H, E]) -> Vector3? {
+        let mine = self.fighting(man.near)
+        let own = self.guarding(man.own())
+        let here = self.place(man, man, at) ?? return nil
+        let body = self.kit(man.near)
+        var push: Vector3? = nil
+
+        for foe in at.things() {
+            if foe.id == man.id or not self.foes(man.near, foe.near) {
+                continue
+            }
+
+            let there = at.place(foe) ?? continue
+            let kit = self.kit(foe.near)
+            let near = (there.Position - here.Position).Magnitude <= kit.reach() + ROOM
+
+            if not near and not kit.throws() {
+                continue
+            }
+
+            let shown = self.shown(man, foe, at)
+
+            if near {
+                if let blow = self.cuts_at(shown, kit, there, here.Position, body, own.met, foe.id) {
+                    push = self.take(man, foe, blow, at) ?? push
+                }
+            }
+
+            if mine.up() {
+                if let blow = self.flies_at(shown, kit, here.Position, body, own.met, foe.id) {
+                    push = self.take(man, foe, blow, at) ?? push
+                }
+            }
+
+            if not mine.up() {
+                break
+            }
+        }
+
+        push
+    }
+
+    -- The blow of `by` whose blade reaches a body at `at` in what a screen shows, unless it was met already.
+    fn cuts_at(self, shown: Fighting, kit: Kit, there: CFrame, at: Vector3, body: Kit, met: [Met], by: int) -> Blow? {
+        let place = shown.move() ?? return nil
+        let move = kit.move(place)
+
+        if move.throws != nil or has_met(met, by, shown.moves, false) {
+            return nil
+        }
+
+        for look in 0..LOOKS_BACK * 2 {
+            let age = shown.since.age() - look * DT / 2
+
+            if age < move.winds or age > move.winds + move.cuts {
+                continue
+            }
+
+            let blade = blade_at(kit, way_in(kit, place, age, self.how.poses.rest), there.Position, yaw_of(there))
+
+            if touches(blade, body, at) and self.open(there.Position, at) {
+                return Blow(move: move, number: shown.moves, from: there.Position)
+            }
+        }
+
+        nil
+    }
+
+    -- The same for what they threw.
+    fn flies_at(self, shown: Fighting, kit: Kit, at: Vector3, body: Kit, met: [Met], by: int) -> Blow? {
+        let flying = shown.flying ?? return nil
+        let move = kit.move(flying.place)
+        let throw = move.throws ?? return nil
+
+        if has_met(met, by, flying.move, true) {
+            return nil
+        }
+
+        for look in 0..LOOKS_BACK {
+            let age = flying.since.age() - look * DT
+
+            if age <= 0 {
+                break
+            }
+
+            let from = throw.at(flying.from, flying.yaw, math.max(age - DT, 0))
+            let to = throw.at(flying.from, flying.yaw, age)
+
+            if touches(Blade(hand: from, tip: to), body, at, throw.round) and self.free(from, to) >= 1 {
+                return Blow(move: move, number: flying.move, from: from, thrown: true)
+            }
+        }
+
+        nil
+    }
+
+    -- A blow has reached a player.
+    fn take(self, man: Thing[N, O, K, H], foe: Thing[N, O, K, H], blow: Blow, at: Step[N, O, K, H, E]) -> Vector3? {
+        let own = self.guarding(man.own())
+        own.met = own.met.filter(|met| met.of != foe.id or met.thrown != blow.thrown)
+        own.met.push(Met(of: foe.id, move: blow.number, thrown: blow.thrown))
+
+        if own.met.len() > REMEMBERED {
+            let _ = own.met.remove(1)
+        }
+
+        let here = self.place(man, man, at) ?? return nil
+        let verdict = self.judge(blow, self.kit(man.near), self.fighting(man.near), here, own.shield)
+
+        if blow.thrown and at.server {
+            -- It is spent, unless another flies by now.
+            let theirs = self.fighting(foe.near)
+
+            if theirs.flying?.move == blow.number {
+                theirs.flying = nil
+            }
+        }
+
+        self.land(verdict, foe, man, man, blow, at)
+    }
+
+    -- What a blow does to somebody who stands at `place`, whoever they are, by what the judging screen shows of them.
+    -- What is left of a shield only its bearer's side knows: `nil` anywhere else.
+    fn judge(self, blow: Blow, kit: Kit, shown: Fighting, place: CFrame, shield: number?) -> Verdict {
+        let how = self.how
+        let move = blow.move
+        let off = turn_from(yaw_of(place), yaw_to(blow.from - place.Position))
+        let guarded = shown.guards() and math.abs(math.deg(off)) <= how.front
+
+        if guarded {
+            if shown.fresh() and kit.parry > 0 and shown.since.age() < kit.parry + LEEWAY {
+                return .Parried
+            } else if not move.breaks and (shield ?? math.huge) > move.force {
+                return .Blocked
+            }
+        }
+
+        let (left, open) = shown.staggered() ?? (0, false)
+        let harm = move.harm * if open { how.open_more } else if guarded { how.through } else { 1 }
+
+        let flinches = move.force >= kit.poise and move.staggers > left and (move.breaks or shown.flinched < kit.patience)
+        Verdict.Hurt(harm, guarded, if flinches and not guarded { move.staggers } else { nil })
+    }
+
+    -- What the judge said, done to both. `me` is who judged: to them it happens at once, on their screen and on the
+    -- server. To the other the server does it, and this screen shows it meanwhile. How fast `me` is thrown back.
+    fn land(
+        self,
+        verdict: Verdict,
+        by: Thing[N, O, K, H],
+        of: Thing[N, O, K, H],
+        me: Thing[N, O, K, H],
+        blow: Blow,
+        at: Step[N, O, K, H, E],
+    ) -> Vector3? {
+        let how = self.how
+        let knows = of.id == me.id or at.server
+
+        match verdict {
+            Parried => {
+                at.tell(self.told(.Parries(of.id, by.id)))
+
+                if knows {
+                    self.guarding(of.own()).rest.start()
+                }
+
+                -- Whoever threw something is too far off to be opened by it.
+                if not blow.thrown {
+                    let opened: Doing = .Stagger(blow.move.opens ?? how.parried, true)
+
+                    if by.id == me.id {
+                        self.fighting(by.near).go(opened)
+                    } else {
+                        self.answer(me, by, 0, opened, at)
+                        self.beat_back(by, opened, at)
+                    }
+                }
+
+                nil
+            }
+            Blocked => {
+                at.tell(self.told(.Blocks(of.id, by.id)))
+
+                if knows {
+                    let own = self.guarding(of.own())
+                    own.shield -= blow.move.force
+                    own.rest.start()
+
+                    if own.shield <= 0 {
+                        own.shield = 0
+                        self.beat_back(of, .Stagger(how.broken, true), at)
+                    }
+                }
+
+                if of.id == me.id { self.away(me, blow, at) * (how.pushed_back * METRE) } else { nil }
+            }
+            Hurt(harm, through, staggers) => {
+                let then: Doing? = if through {
+                    .Stagger(how.broken, true)
+                } else if let seconds = staggers {
+                    .Stagger(seconds, false)
+                } else {
+                    nil
+                }
+
+                at.tell(self.told(.Hits(of.id, by.id, harm, through)))
+
+                if of.id != me.id {
+                    let falls = self.shown(me, of, at).health <= harm
+                    self.answer(me, of, harm, if falls { .Fallen } else { then }, at)
+                }
+
+                if of.id == me.id or at.server and self.fighting(of.near).up() {
+                    self.hurt(by, of, harm, through, staggers != nil, then, of.id == me.id, at)
+                }
+
+                if of.id != me.id {
+                    nil
+                } else if self.fighting(me.near).up() {
+                    self.away(me, blow, at) * (how.thrown_back * METRE)
+                } else {
+                    Vector3.zero
+                }
+            }
+        }
+    }
+
+    -- Harm done, to a player on their own side and the server's, or to anybody else on the server.
+    fn hurt(
+        self,
+        by: Thing[N, O, K, H],
+        of: Thing[N, O, K, H],
+        harm: number,
+        through: bool,
+        flinches: bool,
+        then: Doing?,
+        mine: bool,
+        at: Step[N, O, K, H, E],
+    ) {
+        let theirs = self.fighting(of.near)
+        let own = self.guarding(of.own())
+        theirs.health = math.max(theirs.health - harm, 0)
+        own.down.start()
+        own.hurt.start()
+
+        -- Whom the game leads has their shield whole again once they stand.
+        if through and mine {
+            own.shield = 0
+            own.rest.start()
+        }
+
+        if theirs.health <= 0 {
+            theirs.go(.Fallen)
+
+            if at.server {
+                self.fell(of, by)
+            }
+        } else if let then = then {
+            theirs.go(then)
+
+            if flinches {
+                theirs.flinched += 1
+            }
+        } else {
+            return
+        }
+
+        if not mine {
+            theirs.since.began = math.floor(at.view)
+        } else if flinches and theirs.up() {
+            theirs.since.freeze(self.how.hit_stop)
+        }
+    }
+
+    -- What this player did to another shows on their screen at once.
+    fn answer(self, me: Thing[N, O, K, H], of: Thing[N, O, K, H], harm: number, doing: Doing?, at: Step[N, O, K, H, E]) {
+        if me.player != nil {
+            self.guarding(me.own()).answers.push(Answer(of: of.id, tick: at.tick, harm: harm, doing: doing))
+        }
+    }
+
+    -- On the server. Whom it leads is beaten back from the moment the player's screen showed, not from now, so what the
+    -- player saw at once and what the server tells later are one. Another player is once their own machine knows: else
+    -- they would see themselves raise a shield, and be told that they never could.
+    fn beat_back(self, who: Thing[N, O, K, H], to: Doing, at: Step[N, O, K, H, E]) {
+        if not at.server {
+            return
+        }
+
+        let theirs = self.fighting(who.near)
+
+        if who.player != nil {
+            match to {
+                Stagger(seconds, _) => self.guarding(who.own()).opened.add(seconds, at.reach(who))
+                _ => {}
+            }
+        } else if theirs.up() {
+            theirs.go(to)
+            theirs.since.began = math.floor(at.view)
+        }
+    }
+
+    -- Straight away from a blow, level.
+    fn away(self, me: Thing[N, O, K, H], blow: Blow, at: Step[N, O, K, H, E]) -> Vector3 {
+        let here = self.place(me, me, at) ?? return Vector3.zero
+        let way = here.Position - blow.from
+        if way.Magnitude > 0.01 { Vector3(way.X, 0, way.Z).Unit } else { -ahead_of(yaw_of(here)) }
+    }
+}
+
+fn has_met(met: [Met], of: int, move: int, thrown: bool) -> bool {
+    met.find(|met| met.of == of and met.move == move and met.thrown == thrown) != nil
+}
+
+-- `shown` is changed, and given back.
+fn answered(own: Guarding, id: int, shown: Fighting, view: number) -> Fighting {
+    for answer in own.answers {
+        if answer.of != id {
+            continue
+        }
+
+        if view < answer.tick {
+            shown.health -= answer.harm
+        }
+
+        if let doing = answer.doing {
+            shown.doing = doing
+            shown.since = answer.since
+            shown.flinched += 1
+        }
+    }
+
+    shown
+}
+
+-- Where somebody's blade points now.
+pub fn way_of(kit: Kit, fighting: Fighting, poses: Poses) -> Way {
+    let age = fighting.since.age()
+
+    match fighting.doing {
+        Ready => poses.rest
+        Move(place) => way_in(kit, place, age, poses.rest)
+        Guard(_) => between(poses.rest, poses.guards, eased(age / 0.1))
+        Stagger(seconds, open) => {
+            let beaten = if open { poses.dropped } else { poses.beaten }
+
+            if age < 0.12 {
+                between(poses.rest, beaten, eased(age / 0.12))
+            } else {
+                between(beaten, poses.rest, eased((age - seconds + 0.2) / 0.2))
+            }
+        }
+        Fallen => poses.dropped
+    }
+}
+
+-- Whether a move carries its striker now, just before it cuts and while it does.
+fn carries(fighting: Fighting, move: Move) -> bool {
+    let age = fighting.since.age()
+    age >= move.winds - CARRIES_FROM and age < move.winds + move.cuts
+}

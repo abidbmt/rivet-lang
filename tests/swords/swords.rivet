@@ -1,0 +1,84 @@
+use rivet.moves.{Kit, Move, Throw, Way}
+
+-- What people fight with here. A `Way` is where the blade points: so many degrees to the left, and up.
+
+pub let METRE = 1 / 0.28        -- studs
+
+pub let SWORD = Kit(
+    shield: 100,
+    gains: 45,
+    parry: 0.2,
+    row: [
+        Move(
+            winds: 0.24,
+            cuts: 0.14,
+            recovers: 0.34,
+            from: Way(left: -115, up: 15),
+            to: Way(left: 95, up: -5),
+            harm: 20,
+            force: 25,
+            staggers: 0.45,
+            carries: 0.5 * METRE,
+        ),
+        Move(
+            winds: 0.2,
+            cuts: 0.14,
+            recovers: 0.5,
+            from: Way(left: 115, up: 5),
+            to: Way(left: -95, up: 0),
+            harm: 25,
+            force: 25,
+            staggers: 0.45,
+            carries: 0.5 * METRE,
+        ),
+    ],
+    heavy: [
+        Move(
+            winds: 0.55,
+            cuts: 0.15,
+            recovers: 0.6,
+            from: Way(left: 0, up: 135),
+            to: Way(left: 0, up: -40),
+            harm: 55,
+            force: 60,
+            breaks: true,
+            staggers: 0.9,
+            carries: 0.9 * METRE,
+        ),
+    ],
+)
+
+pub let CLUB = Kit(
+    health: 60,
+    patience: 2,
+    row: [
+        Move(
+            winds: 0.7,
+            cuts: 0.16,
+            recovers: 0.7,
+            from: Way(left: -120, up: 20),
+            to: Way(left: 90, up: -5),
+            harm: 16,
+            force: 25,
+            staggers: 0.4,
+            carries: 0.7 * METRE,
+        ),
+    ],
+)
+
+pub let STONES = Kit(
+    health: 40,
+    row: [
+        Move(
+            winds: 0.6,
+            cuts: 0.1,
+            recovers: 0.8,
+            from: Way(left: -30, up: 120),
+            to: Way(left: 0, up: 0),
+            harm: 14,
+            force: 30,
+            staggers: 0.3,
+            throws: Throw(fast: 16 * METRE, far: 14 * METRE),
+        ),
+    ],
+)

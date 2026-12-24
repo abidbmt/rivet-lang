@@ -1,0 +1,456 @@
+use rivet.act.{Host, Nothing, RATE, host}
+use rivet.melee.{Clash}
+use rivet.walk.{ahead_of}
+use arena.{arena, rules, screen}
+use raiders.{raider, raiders}
+use swords.{METRE, SWORD}
+use swordsman.{Hands, Kind, Near, Own, Swordsman, fight, stand}
+use view.{gaze}
+
+-- The page's game: each rule of `rivet.melee` and `rivet.turns` once, on a server of the test's own, and then at two
+-- players' own keys. The page doesn't show this file.
+
+struct Quiet {
+    server: Host[Near, Own, Nothing, Hands, Clash]
+    heard: [string] = []
+
+    fn put(self, kind: Kind, at: Vector3, yaw: number = 0) -> Swordsman {
+        let man = self.server.add()
+        man.near.kind = kind
+        man.near.yaw = yaw
+        stand(man, at)
+        man
+    }
+
+    fn run(self, seconds: number) {
+        for _ in 1..math.round(seconds * RATE) {
+            self.server.turn()
+        }
+    }
+}
+
+-- A server whose steps run as fast as they go, and what it told of.
+fn quiet() -> Quiet {
+    let made = Quiet(server: host(rules()))
+    let say = made.server.at.say
+
+    made.server.at.say = |clash| {
+        made.heard.push("{clash}")
+        say(clash)
+    }
+
+    made
+}
+
+test("a move winds up, cuts and recovers in its own time, and a press links the next") {
+    let quiet = quiet()
+    let man = quiet.put(.Knight, Vector3.zero)
+    let first = SWORD.row[1]
+    let spent: [string: int] = [:]
+    man.hands.fight.cut.press()
+
+    for step in 1..2 * RATE {
+        quiet.server.turn()
+        spent["{man.near.fight.doing}"] += 1
+
+        if step == 30 {
+            man.hands.fight.cut.press()
+        }
+    }
+
+    -- The second begins as the first one's cut ends, and the last recovers whole.
+    let second = SWORD.row[2]
+    expect(math.abs((spent["Move(place: 1)"] ?? 0) / RATE - 0.5) <= 1 / RATE)
+    expect(math.abs((spent["Move(place: 2)"] ?? 0) / RATE - second.winds - second.cuts - second.recovers) <= 1 / RATE)
+    expect(first.winds + first.cuts < 0.5)
+    expect(quiet.heard.filter(|one| string.sub(one, 1, 6) == "Swings").len() == 2)
+}
+
+test("one cut meets everybody on its way once, and nobody behind, too far off or on the same side") {
+    let quiet = quiet()
+    let man = quiet.put(.Knight, Vector3.zero)
+    let ahead = [quiet.put(.Raider, Vector3(-0.9, 0, -1)), quiet.put(.Raider, Vector3(0.9, 0, -1))]
+    let behind = quiet.put(.Raider, Vector3(0, 0, 1.2))
+    let far = quiet.put(.Raider, Vector3(0, 0, -2.4))
+    man.hands.fight.cut.press()
+    quiet.run(1)
+
+    for raider in ahead {
+        expect(raider.near.fight.health == 40)
+    }
+
+    expect(behind.near.fight.health == 60 and far.near.fight.health == 60)
+
+    -- Raiders don't strike raiders.
+    ahead[1].hands.fight.cut.press()
+    quiet.run(1.5)
+    expect(ahead[1].near.fight.moves == 1 and ahead[2].near.fight.health == 40)
+}
+
+test("a shield parries at first, then only blocks, from the front alone, and a heavy blow beats it aside") {
+    let quiet = quiet()
+    let man = quiet.put(.Knight, Vector3.zero)
+    let other = quiet.put(.Knight, Vector3(0, 0, -1.3), math.pi)
+
+    let hold = |seconds: number| {
+        other.hands.fight.guard = false
+        man.hands.fight.guard = false
+        quiet.run(2.5)
+        fight.start(other)
+        quiet.run(0.5)
+        other.hands.fight.guard = true
+        quiet.run(seconds)
+    }
+
+    -- Raised in time: whoever strikes stands open.
+    hold(0)
+    other.hands.fight.guard = false
+    man.hands.fight.cut.press()
+    quiet.run(0.2)
+    other.hands.fight.guard = true
+    quiet.run(0.15)
+    expect(man.near.fight.open() and other.near.fight.health == 100 and other.own().guard.shield == 100)
+
+    -- Down for a moment only: it comes up without a parry.
+    quiet.run(2)
+    other.hands.fight.guard = false
+    quiet.run(0.1)
+    man.hands.fight.cut.press()
+    quiet.run(0.2)
+    other.hands.fight.guard = true
+    quiet.run(0.15)
+    expect(not man.near.fight.open() and other.own().guard.shield == 75)
+
+    -- Up for a while: the shield takes it.
+    hold(0.5)
+    man.hands.fight.cut.press()
+    quiet.run(0.4)
+    expect(not man.near.fight.open() and man.near.fight.staggered() != nil)
+    expect(other.near.fight.health == 100 and other.own().guard.shield == 75)
+
+    -- A heavy one beats it aside, and a third of its harm comes through.
+    hold(0.5)
+    man.hands.fight.heavy.press()
+    quiet.run(0.7)
+    expect(other.near.fight.open() and math.abs(other.near.fight.health - 100 + 55 / 3) < 0.01)
+
+    -- From behind there is no shield.
+    hold(0.5)
+    other.near.yaw = 0
+    man.hands.fight.cut.press()
+    quiet.run(0.4)
+    expect(other.near.fight.health == 80)
+}
+
+test("a stone flies, strikes the first on its way once, and a shield stops it") {
+    let quiet = quiet()
+    let slinger = quiet.put(.Slinger, Vector3(0, 0, -8), math.pi)
+    let first = quiet.put(.Knight, Vector3.zero)
+    let second = quiet.put(.Knight, Vector3(0, 0, 2))
+    slinger.hands.fight.cut.press()
+    quiet.run(0.7)
+    expect(slinger.near.fight.flying != nil and first.near.fight.health == 100)
+    quiet.run(1)
+    expect(slinger.near.fight.flying == nil)
+    expect(first.near.fight.health == 86 and second.near.fight.health == 100)
+
+    quiet.run(1)
+    first.hands.fight.guard = true
+    quiet.run(0.5)
+    slinger.hands.fight.cut.press()
+    quiet.run(1.5)
+    expect(first.near.fight.health == 86 and first.own().guard.shield == 70)
+
+    -- Nobody in its way: it drops after 14 metres.
+    first.near.at = Vector3(50, 0, 0)
+    second.near.at = Vector3(50, 0, 0)
+    slinger.hands.fight.cut.press()
+    quiet.run(2)
+    expect(slinger.near.fight.flying == nil)
+}
+
+test("whatever is pressed, nobody is stuck") {
+    let quiet = quiet()
+    let luck = Random.new(3)
+    let men: [Swordsman] = []
+
+    for (i, kind) in [Kind.Knight, .Raider, .Knight, .Slinger].enumerate() {
+        men.push(quiet.put(kind, Vector3(i, 0, 0)))
+    }
+
+    for _ in 1..4 {
+        for _ in 1..2000 {
+            for man in men {
+                let hands = man.hands.fight
+                hands.there = true
+
+                match luck.NextInteger(1, 40) {
+                    1 | 2 | 3 | 4 => hands.cut.press()
+                    5 | 6 => hands.heavy.press()
+                    7 | 8 | 9 => hands.guard = not hands.guard
+                    10 | 11 => {
+                        hands.walk = Vector2(luck.NextNumber(-1, 1), luck.NextNumber(-1, 1))
+                        hands.yaw = luck.NextNumber(-3, 3)
+                    }
+                    _ => {}
+                }
+
+                if not man.near.fight.up() {
+                    fight.start(man)
+                }
+            }
+
+            quiet.server.turn()
+        }
+
+        await task.wait()
+
+        for man in men {
+            man.hands.fight.guard = false
+            man.hands.fight.walk = Vector2.zero
+        }
+
+        quiet.run(4)
+
+        for man in men {
+            expect(man.near.velocity.Magnitude == 0)
+            expect(man.near.fight.doing == .Ready or not man.near.fight.up())
+        }
+    }
+}
+
+-- On a player's own machine: the shield goes up as the screen shows that a blow or a stone is about to arrive.
+client var guards = false
+
+client remote fn guard_by_eye(yaw: number, shields: bool) {
+    guards = shields
+    gaze.yaw = yaw
+
+    screen.read = |_| {
+        let me = screen.own() ?? return
+        let hands = screen.hands.fight
+        hands.there = true
+        hands.yaw = yaw
+        hands.guard = false
+
+        for other in screen.things() {
+            let place = screen.place(other) ?? continue
+
+            if not guards or other.id == me.id {
+                continue
+            }
+
+            if let at = fight.thrown(screen, other) {
+                hands.guard = hands.guard or (at - me.near.at).Magnitude < 3 * METRE
+            }
+
+            let fighting = fight.drawn(screen, other)
+            let move = other.near.kind.kit().move(fighting.move() ?? continue)
+            let age = fighting.since.age()
+            let near = (place.Position - me.near.at).Magnitude < 3 * METRE
+            hands.guard = hands.guard or move.throws == nil and near and age > move.winds - 0.06 and age < move.winds + move.cuts
+        }
+    }
+}
+
+client remote fn cut() {
+    screen.hands.fight.cut.press()
+}
+
+-- How long after a press this screen shows that the cut hurt somebody.
+var shown_after = math.huge
+
+client remote fn cut_and_look(at: int) {
+    let from = os.clock()
+    screen.hands.fight.cut.press()
+
+    while os.clock() - from < 1 {
+        await task.wait()
+        let other = screen.at.thing(at) ?? return
+
+        if fight.drawn(screen, other).health < 60 {
+            saw(os.clock() - from)
+            return
+        }
+    }
+}
+
+server remote fn saw(player: Player, after: number) {
+    shown_after = after
+}
+
+-- What the players did to each other, as the server told it.
+let counts: [string: int] = [:]
+
+fn count() {
+    let say = arena.at.say
+    counts.clear()
+
+    arena.at.say = |clash| {
+        match clash {
+            Hits(of, _, _, _) => counts["hits {of}"] += 1
+            Blocks(of, _) => counts["blocks {of}"] += 1
+            Parries(of, _) => counts["parries {of}"] += 1
+            _ => {}
+        }
+
+        say(clash)
+    }
+}
+
+-- Nobody but the players, and the game's own minds asleep.
+fn clear() {
+    arena.before = |_| {}
+
+    for mind in raiders.all.copy() {
+        raiders.remove(mind)
+    }
+}
+
+test("a player strikes a raider where their screen shows it, and parries what their screen shows") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+    clear()
+    count()
+    let man = arena.of(ana)[1]
+    stand(man, Vector3.zero)
+    let raider = arena.add()
+    raider.near.kind = .Raider
+    raider.near.yaw = math.pi
+    raider.hands.fight.yaw = math.pi
+    stand(raider, Vector3(0, 0, -1.3))
+    guard_by_eye(ana, 0, false)
+    await task.wait(1)
+    cut_and_look(ana, raider.id)
+    await task.wait(1.5)
+    expect(raider.near.fight.health == 40)
+
+    -- The cut reaches them 0.3 seconds after the press, however far the server is.
+    print("shown after {shown_after} s")
+    expect(shown_after < 0.4)
+
+    -- Ten blows, a shield each time.
+    guard_by_eye(ana, 0, true)
+
+    for _ in 1..10 {
+        man.near.at = Vector3.zero
+        raider.near.at = Vector3(0, 0, -1.3 * METRE)
+        raider.hands.fight.cut.press()
+        await task.wait(3)
+    }
+
+    print(counts)
+    expect(man.near.fight.health == 100)
+    expect(counts["parries {man.id}"] == 10)
+}
+
+test("a stone is parried by the screen it comes at, and struck once without a shield") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+    clear()
+    count()
+    let man = arena.of(ana)[1]
+    stand(man, Vector3.zero)
+    let slinger = arena.add()
+    slinger.near.kind = .Slinger
+    slinger.near.yaw = math.pi
+    slinger.hands.fight.yaw = math.pi
+    stand(slinger, Vector3(0, 0, -9))
+
+    for guards in [false, true] {
+        guard_by_eye(ana, 0, guards)
+        await task.wait(1)
+
+        for _ in 1..5 {
+            man.near.at = Vector3.zero
+            slinger.hands.fight.cut.press()
+            await task.wait(2.5)
+        }
+
+        print("{guards} {counts}")
+        expect(man.near.fight.health == 30)
+        expect(counts["hits {man.id}"] == 5)
+    }
+
+    expect(counts["parries {man.id}"] == 5)
+}
+
+test("a duel: who strikes in time opens, and a cut that nobody meets hurts") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    await task.wait(0.5)
+    clear()
+    count()
+    let one = arena.of(ana)[1]
+    let two = arena.of(bo)[1]
+    stand(one, Vector3.zero)
+    stand(two, Vector3(0, 0, -1.3))
+    two.near.yaw = math.pi
+    guard_by_eye(ana, 0, false)
+    guard_by_eye(bo, math.pi, false)
+    await task.wait(1)
+    cut(ana)
+    await task.wait(1.5)
+    expect(two.near.fight.health == 80 and one.near.fight.health == 100)
+    guard_by_eye(bo, math.pi, true)
+    var opened = 0
+
+    for _ in 1..5 {
+        stand(one, Vector3.zero)
+        stand(two, Vector3(0, 0, -1.3))
+        await task.wait(0.6)
+        cut(ana)
+
+        for _ in 1..2 * RATE {
+            await task.wait(1 / RATE)
+
+            if one.near.fight.open() {
+                opened += 1
+                break
+            }
+        }
+
+        await task.wait(1)
+    }
+
+    print("opened {opened} {counts}")
+    expect(opened == 5 and counts["parries {two.id}"] == 5)
+}
+
+test("however many there are, two strike at a time, and the one with stones keeps away") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+    clear()
+    arena.before = |tick| raiders.think(tick)
+    raiders.luck = Random.new(2)
+    let man = arena.of(ana)[1]
+    stand(man, Vector3.zero)
+    guard_by_eye(ana, 0, false)
+
+    for i in 1..5 {
+        raider(.Raider, ahead_of(i) * 8)
+    }
+
+    raider(.Slinger, ahead_of(0) * 9)
+    var most = 0
+    var nearest = math.huge
+
+    for _ in 1..20 * RATE {
+        await task.wait(1 / RATE)
+        man.near.fight.health = 100
+        most = math.max(most, raiders.strikers_at(man))
+        nearest = math.min(nearest, (raiders.all[6].man.near.at - man.near.at).Magnitude)
+    }
+
+    let struck = raiders.all.filter(|mind| mind.man.near.fight.moves > 0).len()
+
+    -- A player who comes to the slinger drives it away.
+    let slinger = raiders.all[6].man
+    man.near.at = slinger.near.at + Vector3(0, 0, 2 * METRE)
+    await task.wait(3)
+    expect((slinger.near.at - man.near.at).Magnitude > 3.5 * METRE)
+    print("{most} at once, {struck} struck, the slinger came to {nearest / METRE} m, {raiders.all.map(|mind| mind.man.near.fight.moves)}")
+    expect(most == 2)
+    expect(struck >= 4)
+    expect(nearest > 3 * METRE)
+}

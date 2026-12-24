@@ -1,0 +1,80 @@
+use rivet.act.{Nothing, Step, Thing}
+use rivet.melee.{Clash, Fight, FightHands, Fighting, Guarding, Paces}
+use rivet.moves.{Kit}
+use rivet.turns.{Habits}
+use swords.{CLUB, METRE, STONES, SWORD}
+
+-- What a swordsman is in this game.
+
+pub enum Kind {
+    Knight
+    Raider
+    Slinger
+
+    fn kit(self) -> Kit {
+        match self {
+            Knight => SWORD
+            Raider => CLUB
+            Slinger => STONES
+        }
+    }
+
+    -- How they fight when the game plays them.
+    fn habits(self) -> Habits {
+        match self {
+            Slinger => Habits(throws_from: 10 * METRE, backs_from: 4 * METRE)
+            _ => Habits(links: 2)
+        }
+    }
+
+    fn paces(self) -> Paces {
+        match self {
+            Knight => Paces(walk: 2.9 * METRE, run: 5.2 * METRE)
+            _ => Paces(walk: 2 * METRE, run: 4 * METRE)
+        }
+    }
+}
+
+pub struct Near {
+    kind: Kind = .Knight
+
+    @sent(nearest: 1 / 64)
+    at: Vector3 = Vector3(0, 0, 0)
+
+    @sent(nearest: 1 / 16)
+    velocity: Vector3 = Vector3(0, 0, 0)
+
+    @sent(nearest: 0.0005)
+    yaw: number = 0
+
+    fight: Fighting = Fighting()
+}
+
+-- What only their own player knows, and what the hands ask.
+pub struct Own {
+    guard: Guarding = Guarding()
+}
+
+pub struct Hands {
+    fight: FightHands = FightHands()
+}
+
+pub type Swordsman = Thing[Near, Own, Nothing, Hands]
+pub type Now = Step[Near, Own, Nothing, Hands, Clash]
+
+-- Knights strike each other and the raiders, and raiders the knights alone.
+pub let fight: Fight[Near, Own, Nothing, Hands, Clash] = Fight(
+    fighting: |near| near.fight,
+    guarding: |own| own.guard,
+    hands: |hands| hands.fight,
+    kit: |near| near.kind.kit(),
+    foes: |near, other| near.kind == .Knight or other.kind == .Knight,
+    told: |clash| clash,
+)
+
+-- Puts somebody on the field, in metres, well and with a whole shield.
+pub fn stand(man: Swordsman, at: Vector3) {
+    man.near.at = at * METRE
+    man.near.velocity = Vector3.zero
+    fight.start(man)
+}

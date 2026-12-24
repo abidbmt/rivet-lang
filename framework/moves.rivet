@@ -1,0 +1,216 @@
+-- What somebody fights with, and every move they have, each said once: how long it winds up, cuts and recovers, where
+-- the blade goes, and what it does. How to use it: docs/guides/swords.md.
+--
+-- The blade a player sees and the blade that strikes are the same one, worked out from the move and its age. So a pose,
+-- a sound and the judge can't disagree. Lengths are studs, times seconds, and turns degrees.
+
+use rivet.spring.{eased}
+use rivet.walk.{ahead_of, right_of}
+
+let METRE = 1 / 0.28
+
+-- How far around its middle line a blade reaches.
+let EDGE = 0.05 * METRE
+
+-- Where a blade points: to the left of straight ahead, and up.
+pub struct Way {
+    left: number
+    up: number
+}
+
+-- What a move lets go of: it flies the way its thrower faces, straight, or in an arc with `lift` and `drop`.
+pub struct Throw {
+    -- Studs a second, and how many studs until it drops.
+    fast: number
+    far: number
+
+    lift: number = 0
+    drop: number = 0
+
+    -- From its middle, and where it leaves the hand.
+    round: number = 0.12 * METRE
+    from: number = 1.2 * METRE
+
+    -- Where it is `age` seconds after it left a hand at `from`, thrown towards `yaw`.
+    fn at(self, from: Vector3, yaw: number, age: number) -> Vector3 {
+        from + ahead_of(yaw) * (self.fast * age) + Vector3(0, (self.lift - self.drop * age / 2) * age, 0)
+    }
+}
+
+-- One move. It winds up to `from`, cuts on its way to `to`, and recovers.
+pub struct Move {
+    winds: number
+    cuts: number
+    recovers: number
+    from: Way
+    to: Way
+    harm: number
+
+    -- What it takes from a shield, and whether it beats one aside whole.
+    force: number
+    breaks: bool = false
+
+    -- How long whoever it finds stands staggered, and whoever strikes when it is parried: the fight's own time, or
+    -- another.
+    staggers: number
+    opens: number? = nil
+
+    -- How many studs it carries whoever strikes.
+    carries: number = 0
+
+    -- For a move that throws: nothing is cut by hand.
+    throws: Throw? = nil
+}
+
+-- What somebody fights with: their body, their blade, their shield, and their moves.
+pub struct Kit {
+    health: number = 100
+
+    -- Seen from above a body is a circle this wide from its middle.
+    round: number = 0.3 * METRE
+    high: number = 1.8 * METRE
+    arm: number = 0.5 * METRE
+    blade: number = 1 * METRE
+
+    -- How much the shield takes before it is beaten aside, 0 without one, how much of that comes back in a second, and
+    -- how soon after it is raised it parries, 0 for never.
+    shield: number = 0
+    gains: number = 0
+    parry: number = 0
+
+    -- A blow of less force than `poise` doesn't stagger them, and a light one only so many times in a row.
+    poise: number = 0
+    patience: int = 99
+
+    -- How much health comes back in a second, once nobody has hurt them for a while.
+    mends: number = 0
+
+    -- In a row, each press as one ends links the next. A heavy one may follow any.
+    row: [Move]
+    heavy: [Move] = []
+
+    -- How far the tip reaches from the shoulder.
+    fn reach(self) -> number {
+        self.arm + self.blade
+    }
+
+    fn count(self) -> int {
+        self.row.len() + self.heavy.len()
+    }
+
+    -- By its place: those of the row first, then the heavy ones.
+    fn move(self, place: int) -> Move {
+        let past = place - self.row.len()
+        if past <= 0 { self.row[place] } else { self.heavy[past] }
+    }
+
+    fn throws(self) -> bool {
+        self.row.find(|move| move.throws != nil) != nil or self.heavy.find(|move| move.throws != nil) != nil
+    }
+
+    fn first_heavy(self) -> int {
+        self.row.len() + 1
+    }
+
+    -- The move that another press links to this one, or `nil` at the end of a row.
+    fn next(self, place: int) -> int? {
+        let ends = place == self.row.len() or place == self.row.len() + self.heavy.len()
+        if ends { nil } else { place + 1 }
+    }
+
+    -- The move that this one follows, or `nil` for the first of a row.
+    fn before(self, place: int) -> int? {
+        if place == 1 or place == self.first_heavy() { nil } else { place - 1 }
+    }
+}
+
+-- How a body holds its blade when it doesn't strike.
+pub struct Poses {
+    rest: Way = Way(left: 12, up: 62)
+    guards: Way = Way(left: -40, up: 35)
+    beaten: Way = Way(left: -95, up: 5)
+    dropped: Way = Way(left: -60, up: -60)
+}
+
+-- Where a blade is, or the stretch that a thrown thing flies in a step.
+pub struct Blade {
+    hand: Vector3
+    tip: Vector3
+}
+
+pub fn between(a: Way, b: Way, t: number) -> Way {
+    Way(left: math.lerp(a.left, b.left, t), up: math.lerp(a.up, b.up, t))
+}
+
+-- Where the blade points `age` seconds into a move.
+pub fn way_in(kit: Kit, place: int, age: number, rest: Way) -> Way {
+    let move = kit.move(place)
+    let before = kit.before(place)
+    let from = if let before = before { kit.move(before).to } else { rest }
+
+    if age < move.winds {
+        -- Most of the way at once, and the last of it slowly: that stretch is what is read.
+        let t = 1 - age / move.winds
+        between(from, move.from, 1 - t * t * t)
+    } else if age < move.winds + move.cuts {
+        between(move.from, move.to, (age - move.winds) / move.cuts)
+    } else {
+        between(move.to, rest, eased((age - move.winds - move.cuts) / move.recovers * 1.4 - 0.4))
+    }
+}
+
+fn pointing(left: number, up: number) -> Vector3 {
+    let flat = math.cos(math.rad(up))
+    Vector3(-math.sin(math.rad(left)) * flat, math.sin(math.rad(up)), -math.cos(math.rad(left)) * flat)
+}
+
+-- The hand and the tip of a blade that points a way, for a body whose feet are at `at` and that faces `yaw`.
+pub fn blade_at(kit: Kit, way: Way, at: Vector3, yaw: number) -> Blade {
+    let arm = pointing(way.left * 0.75, way.up * 0.6) * kit.arm
+    let long = pointing(way.left, way.up) * kit.blade
+    let ahead = ahead_of(yaw)
+    let right = right_of(yaw)
+    let shoulder = at + Vector3(0, kit.high * 0.72, 0) + right * (0.12 * METRE)
+    let hand = shoulder + right * arm.X + Vector3(0, arm.Y, 0) - ahead * arm.Z
+    Blade(hand: hand, tip: hand + right * long.X + Vector3(0, long.Y, 0) - ahead * long.Z)
+}
+
+-- Whether a blade touches a body that stands at `at`: a post as high and as round as its kit says.
+pub fn touches(blade: Blade, kit: Kit, at: Vector3, round: number = EDGE) -> bool {
+    let long = blade.tip - blade.hand
+    let low = 0.15 * METRE
+    let high = kit.high - 0.05 * METRE
+
+    -- The nearest place on the blade to the post seen from above, then the nearest height.
+    let flat = long.X * long.X + long.Z * long.Z
+    let off = at - blade.hand
+    let near = if flat < 1e-6 { 0 } else { math.clamp((off.X * long.X + off.Z * long.Z) / flat, 0, 1) }
+    let reach = kit.round + round
+
+    for share in [near, near - reach / 2 / math.max(math.sqrt(flat), reach)] {
+        let point = blade.hand + long * math.max(share, 0)
+        let x = point.X - at.X
+        let z = point.Z - at.Z
+        let y = point.Y - math.clamp(point.Y, at.Y + low, at.Y + high)
+
+        if x * x + y * y + z * z < reach * reach {
+            return true
+        }
+    }
+
+    false
+}
+
+-- The turn that looks a way, in radians.
+pub fn yaw_to(way: Vector3) -> number {
+    math.atan2(-way.X, -way.Z)
+}
+
+pub fn yaw_of(place: CFrame) -> number {
+    yaw_to(place.LookVector)
+}
+
+-- The way from one turn to another, the short way round.
+pub fn turn_from(from: number, to: number) -> number {
+    (to - from + math.pi) % (2 * math.pi) - math.pi
+}
