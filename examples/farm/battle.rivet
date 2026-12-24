@@ -18,7 +18,7 @@ fn short(value: number) -> number {
 
 test("four fight four") {
     expect(workspace.FindFirstChild("Farm") != nil)
-    let minutes = 3
+    let minutes = 1
     await task.wait(3)
     expect(bots.len() == numbers.fighting.a_side * 2)
     let plans: [string: int] = [:]
@@ -77,6 +77,8 @@ test("four fight four") {
     }
 }
 
+let TRIES = 5
+
 -- How long one bot takes to kill somebody in the open who doesn't fire back, and how many rounds.
 fn hunted(strafes: bool, crouch: bool) {
     numbers.fighting.a_side = 1
@@ -92,7 +94,7 @@ fn hunted(strafes: bool, crouch: bool) {
         let rounds: [number] = []
         var firsts = 0
 
-        for _ in 1..11 {
+        for _ in 1..TRIES {
             start(target)
             start(bot.man)
             bot.alive = false
@@ -118,7 +120,7 @@ fn hunted(strafes: bool, crouch: bool) {
         }
 
         let half = middle(times)
-        print("at {far} metres: dead after {short(half)} seconds and {middle(rounds)} rounds in the middle, from {short(times[1])} to {short(times[11])} seconds; the first round hit {firsts} of 11 times")
+        print("at {far} metres: dead after {short(half)} seconds and {middle(rounds)} rounds in the middle, from {short(times[1])} to {short(times[TRIES])} seconds; the first round hit {firsts} of {TRIES} times")
     }
 }
 

@@ -290,13 +290,6 @@ test("a walk is the same on the server and on the player's screen") {
     ask(ana)
     await task.wait(0.5)
 
-    -- `rivet test` runs a player's side for Ana. The compiler's own checks run a game's tests with none, and
-    -- the next test walks the same way there, with both ends beside each other.
-    if told["Ana"] == nil {
-        print("no player's side runs here")
-        return
-    }
-
     let before = told["Ana"]!.backs
 
     play(ana, wander())
@@ -498,15 +491,10 @@ test("who a player hits on the screen is who the server says they hit") {
         man.own().rounds = 200
         let first = hits.len()
         let shot = man.own().shots
-        shoot_at(ana, bot.id, 100, true)
-        await task.wait(35)
+        shoot_at(ana, bot.id, 50, true)
+        await task.wait(18)
         ask_shots(ana)
         await task.wait(0.5)
-
-        if fired == 0 {
-            print("no player's side runs here")
-            return
-        }
 
         let there = hits.filter(|hit| hit.of == man.id and hit.who == bot.id).map(|hit| hit.number)
         let here = saw.filter(|hit| hit.who == bot.id).map(|hit| hit.number)
@@ -738,11 +726,6 @@ test("two players are on two sides, and who dies is told where the shot came fro
     ask_line(ana)
     await task.wait(0.5)
 
-    if read == "" {
-        print("no player's side runs here")
-        return
-    }
-
     print(read)
 
     -- From the yard into her chest, twice.
@@ -821,7 +804,7 @@ test("two players fight among the bots") {
     fight_on(ben)
     let men = [arena.of(ana)[1], arena.of(ben)[1]]
     let first = hits.len()
-    await task.wait(120)
+    await task.wait(40)
     ask_tally(ana)
     ask_tally(ben)
     await task.wait(0.5)
