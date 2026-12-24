@@ -1010,12 +1010,23 @@ local DateTime = setmetatable({
 	end,
 })
 
--- Random: the same numbers each run, though not Roblox's numbers.
+-- Random: the same numbers each run, though not Roblox's numbers. Park and
+-- Miller's: every product stays below 2^53, so none loses its last bits, and
+-- the 2,147,483,646 states make one circle.
 local RN = typed("Random")
 local Random
 local function next_state(r)
-	r.state = (r.state * 1103515245 + 12345) % 2147483648
-	return r.state / 2147483648
+	r.state = r.state * 48271 % 2147483647
+	return r.state / 2147483647
+end
+-- Where a seed starts, never at 0, which stays 0. Seeds side by side start
+-- far apart, as Roblox's do: 1, 2 and 3 as states would all begin near 0.
+local function first_state(seed)
+	local s = math.floor(seed) % 4294967296
+	for _ = 1, 3 do
+		s = (bit32.bxor(s, bit32.rshift(s, 15)) + 1013904223) * 48271 % 2147483647
+	end
+	return math.max(s, 1)
 end
 RN.__index = function(_, k)
 	local m = Random[k]
@@ -1026,7 +1037,7 @@ RN.__index = function(_, k)
 end
 Random = {
 	new = function(seed: number?)
-		return setmetatable({ state = math.floor(seed or 1) % 2147483648 }, RN)
+		return setmetatable({ state = first_state(seed or 1) }, RN)
 	end,
 	NextNumber = function(r, a, b)
 		local x = next_state(r)
