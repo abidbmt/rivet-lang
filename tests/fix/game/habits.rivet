@@ -36,3 +36,20 @@ pub fn either(a: bool, b: bool) -> bool {
 pub fn say(name: string) {
     print(`{name} is here`)
 }
+
+pub fn heal(player: Player) {
+    let body = player.Character ?? return
+    let humanoid = body.Humanoid ?? return
+
+    task.spawn {
+        humanoid.Health = 100
+    }
+
+    task.delay(3) {
+        print(body.Head!.Position)
+    }
+}
+
+saved player struct Purse {
+    coins: int = 0
+}
