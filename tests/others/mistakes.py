@@ -2,7 +2,7 @@
 
     python3 tests/others/mistakes.py [numbers]    # all of them: about 2 minutes
 
-Each is tried on the tests of `kinds.rivet` alone, then of `edges.rivet`, then on the whole folder.
+Each is tried on the tests of `kinds.rivet` alone, then of `touch.rivet` and `edges.rivet`, then on the whole folder.
 """
 import re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -25,7 +25,7 @@ MISTAKES = [
     ('motion', 'a vehicle runs on for good', '    if steps <= RUN_ON {', '    if steps <= 100000 {'),
     ('act', 'own things step by step', '        var next = run.places[2] ?? here', '        var next = here'),
     ('act', 'a vehicle in the past', '        self.present = math.max(self.now.at, self.shown)', '        self.present = self.shown'),
-    ('act', 'a vehicle judged as people are', 'if self.rules.is_vehicle(of) { self.present } else { self.view }', 'self.view'),
+    ('act', 'a vehicle judged as people are', '        } else if self.rules.is_vehicle(of) {\n            self.present\n', '        } else if false {\n            self.present\n'),
     ('act', "a vehicle's hands untold", '            row.hands = hands_of(thing.hands, self.layout, thing.track.held)', '            row.hands = hands_of(self.rules.hands, self.layout, thing.track.held)'),
     ('act', 'a rider judged in the world', '        self.carried(under, if whole { at } else { at.Lerp(next, shown - from) }, deep)', '        self.carried(0, if whole { at } else { at.Lerp(next, shown - from) }, deep)'),
     ('act', 'getting in without an ease', '            screen.enter(under, ', '            screen.enter(under, if true { nil } else '),
@@ -33,24 +33,32 @@ MISTAKES = [
     ('act', 'news of a vehicle without an ease', '                run.hands = word\n                run.news = true\n', '                run.hands = word\n'),
     ('act', 'late news of a vehicle without an ease', 'run.news = run.news or run.pace < 1', 'run.news = run.news'),
     ('act', 'a put vehicle eased', '        let cuts = run.put and run.news', '        let cuts = false'),
-    ('act', 'a gone vehicle kept', 'thing.player == self.me or self.is_present(thing) {\n                self.lose(id)', 'thing.player == self.me or self.is_present(thing) {\n                let _ = id'),
+    ('act', 'a gone vehicle kept', 'self.leads(thing) or self.is_present(thing) {\n                self.lose(id)', 'self.leads(thing) or self.is_present(thing) {\n                let _ = id'),
     ('act', 'nearer left out', 'self.moment.nearer = self.rules.nearer', 'self.moment.nearer = 0'),
     ('act', 'late vehicles never sent', '(samples[1].present - samples[1].view)', '(samples[1].view - samples[1].view)'),
     ('act', 'many things in one long message', 'let MOST_BYTES = 940', 'let MOST_BYTES = 94000'),
     ('act', 'a character still judged in its car', '                    thing.track.under[at.tick % BACK] = 0\n', ''),
     ('act', 'a character still drawn as a car', 'if row.moves == nil and track.moves {', 'if false {'),
     ('act', 'a way between her place and her seat', 'if self.rules.carrier(run.ghost) != self.rules.carrier(thing) or', 'if'),
-    ('act', 'her own jump slid', 'run.put = run.put or puts(', 'run.put = run.put or false and puts('),
+    ('act', 'her own jump slid', '                if puts(thing.track.places[(tick - 1) % BACK], from, to) {', '                if false {'),
     ('act', 'a thing with no place drawn on', 'let under = if place == nil { NOWHERE } else { self.rules.carrier(thing) }', 'let under = self.rules.carrier(thing)'),
     ('act', 'a rider drawn without its car', 'if under != 0 and base == nil {', 'if false {'),
     ('act', 'her rider in the seat, not the car', 'return self.carried(rules.carrier(of), of.track.places[self.tick % BACK], deep)', 'return of.track.places[self.tick % BACK]'),
-    ('act', "a state judged that no screen was told", 'if track.untold and (not track.steady or tick % 2 == 0 or self.rules.is_vehicle(thing)) {', 'if track.untold {'),
+    ('act', "a state judged that no screen was told", 'if told or track.untold and (not track.steady or self.rules.is_vehicle(thing)) {', 'if told or track.untold {'),
     ('act', "a car's clock jumps without an ease", 'if math.abs(self.now.at - expected) > PUT {', 'if false {'),
     ('act', 'silence taken for agreement', 'track.newest = not makes or row.goes_on', 'track.newest = not makes'),
     ('act', 'a jet put elsewhere at each step', 'step.Magnitude > PUT and (step - last).Magnitude > PUT', 'step.Magnitude > PUT'),
     ('act', 'an angle the long way round', 'if math.abs(math.abs(y - x) - turn) < turn / 8 {', 'if false {'),
     ('act', 'a body a step at a time', 'to[key] = if after == nil { copied(item) } else', 'to[key] = if true { copied(item) } else'),
     ('act', 'a body judged at another moment than its place', 'if self.rules.is_vehicle(of) { self.present } else { self.view - self.rules.nearer }', 'self.view'),
+    ('act', 'hands to come untold', 'let COMING = 12', 'let COMING = 0'),
+    ('act', 'the others read in the middle of a step', 'if self.server { of.track.near } else { of.track.memories[self.tick - 1]?.near ?? of.near }', 'of.near'),
+    ('act', 'put right to a step that is not known yet', '            if thing.track.tick > tick {\n                return\n', '            if thing.track.tick > tick {\n                break\n'),
+    ('act', "another's new hands unheeded", '?? track.last_hands!, HARDLY) {\n                self.must = true', '?? track.last_hands!, HARDLY) {\n                self.must = self.must'),
+    ('act', 'a car of all put elsewhere eased', 'run.put = run.put or track.put', 'run.put = run.put'),
+    ('act', 'a rider a frame behind the car of all', 'self.sits(thing) ?? thing.track.drawn', 'thing.track.drawn'),
+    ('act', 'a crash heard twice', 'thing?.player == self.me or thing?.track?.together == true {', 'thing?.player == self.me {'),
+    ('act', 'who watches sends nothing', 'if due > 0 and self.led().len() > 0 {', 'if due > 0 and self.own() != nil {'),
     ('motion', 'put in a silence', 'if way > FAR + 3 * speed', 'if false and way > FAR + 3 * speed'),
     ('motion', 'the past after a freeze', 'self.froze = self.froze or steps > 15', 'self.froze = false'),
     ('motion', 'back in one frame after a stall', '> JUMPED {', '> JUMPED * 1000 {'),
@@ -81,7 +89,7 @@ def failed(library, alone):
 def one(number):
     file, name, right, wrong = MISTAKES[number]
     library = dict(LIBRARY, **{file: LIBRARY[file].replace(right, wrong, 1)})
-    found = failed(library, 'kinds') or failed(library, 'edges') or failed(library, None)
+    found = failed(library, 'kinds') or failed(library, 'touch') or failed(library, 'edges') or failed(library, None)
     print(f'{"found  " if found else "MISSED "} {number:2} {name}{": " + found if found else ""}', flush=True)
     return bool(found)
 

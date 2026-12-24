@@ -1,0 +1,319 @@
+use rivet.act.{host, screen_of, Host, Nothing, Packet, Rules, Screen, Step, Thing}
+use wire.{Wire, connect}
+
+-- Two players race side by side at 700 km/h and lean on each other, each on their own screen, as
+-- `trials/racer` drove it. A car is a round thing 6.5 studs wide, and the push is a spring's.
+pub struct Racing {
+    at: Vector3 = Vector3.zero
+    speed: Vector3 = Vector3.zero
+
+    -- How far the wheels are turned: 0.24 s from straight to the end.
+    turned: number = 0
+    hits: int = 0
+}
+
+pub struct Wheel {
+    steer: number = 0
+    gas: number = 0
+}
+
+pub enum Bump {
+    Crash(a: int, b: int)
+}
+
+type Car = Thing[Racing, Nothing, Nothing, Wheel]
+type Now = Step[Racing, Nothing, Nothing, Wheel, Bump]
+type Act = Rules[Racing, Nothing, Nothing, Wheel, Bump]
+
+let WIDE = 6.5
+let STIFF = 420
+let SOAK = 9
+let ROAD = 40
+let SIDE = 160
+let DRAG = 4
+
+fn drive(car: Car, at: Now) {
+    let near = car.near
+    let was = near.at
+    let speed = near.speed
+    near.turned += math.clamp(car.hands.steer - near.turned, -1 / 14.4, 1 / 14.4)
+    var push = Vector3(near.turned * SIDE - speed.X * DRAG, 0, car.hands.gas * 190 - speed.Z * 0.27)
+
+    for other in at.things() {
+        if other.id == car.id {
+            continue
+        }
+
+        let there = at.near(other)
+        let off = was - there.at
+        let deep = WIDE - off.Magnitude
+
+        if deep > 0 {
+            let way = off.Unit
+            push += way * math.max(STIFF * deep * (1 + deep / 2) - SOAK * (speed - there.speed).Dot(way), 0)
+
+            if off.Magnitude + (there.speed - speed).Dot(way) / 60 >= WIDE and car.id < other.id {
+                near.hits += 1
+                at.tell(.Crash(car.id, other.id))
+            }
+        }
+    }
+
+    near.speed += push / 60
+
+    if math.abs(near.at.X) > ROAD and near.at.X * near.speed.X > 0 {
+        near.speed *= Vector3(-0.4, 0, 1)
+    }
+
+    near.at += near.speed / 60
+}
+
+fn rules() -> Act {
+    Rules(
+        near: Racing(),
+        own: Nothing(),
+        kept: Nothing(),
+        hands: Wheel(),
+        step: drive,
+        place: |car| CFrame.new(car.near.at),
+        kind: |_| .Together,
+        close: |mine, told| (mine.at - told.at).Magnitude < 0.03 and (mine.speed - told.speed).Magnitude < 0.3
+            and math.abs(mine.turned - told.turned) < 0.02 and mine.hits == told.hits,
+    )
+}
+
+fn quantile(of: [number], share: number) -> number {
+    of.sort(|a, b| a < b)
+    of[math.max(math.ceil(of.len() * share), 1)]
+}
+
+-- One player's machine: their screen, their network, and who drives.
+struct Seat {
+    screen: Screen[Racing, Nothing, Nothing, Wheel, Bump]
+    wire: Wire
+    random: Random
+    heard: [Bump] = []
+    turns: int = 0
+    lean: number = 0
+
+    -- How each car stood at each step as this screen first had it, and as it was drawn the frame before.
+    first: [int: Vector3] = [:]
+    last: [Vector3] = []
+    tick: int = 0
+    calm: int = 0
+
+    -- Steers towards the other car most of the time, and away for the rest, as somebody who fights does.
+    fn steer(self) {
+        let me = self.screen.own() ?? return
+        let other = self.screen.things().find(|car| car.id != me.id) ?? return
+        self.turns -= 1
+
+        if self.turns <= 0 {
+            self.turns = self.random.NextInteger(8, 40)
+            self.lean = if self.random.NextNumber() < 0.7 { self.random.NextNumber(0.4, 1) } else { -self.random.NextNumber(0.2, 1) }
+        }
+
+        let off = other.near.at - me.near.at
+        self.screen.hands.steer = math.clamp(math.sign(off.X) * self.lean, -1, 1)
+        self.screen.hands.gas = math.clamp(0.95 + off.Z / 40, 0, 1)
+    }
+}
+
+pub struct Race {
+    server: Host[Racing, Nothing, Nothing, Wheel, Bump]
+    seats: [Seat]
+    fps: number
+    steps: int = 0
+    frames: number = 0
+
+    fn frame(self, turned: fn(int)) {
+        self.frames += 1
+        let now = self.frames / self.fps
+
+        while (self.steps + 0.37) / 60 <= now {
+            for seat in self.seats {
+                seat.wire.deliver((self.steps + 0.37) / 60)
+            }
+
+            self.steps += 1
+            self.server.turn()
+            turned(self.server.at.tick)
+        }
+
+        for seat in self.seats {
+            seat.wire.deliver(now)
+            seat.screen.frame(1 / self.fps)
+        }
+    }
+}
+
+fn race(players: [Player], seed: int, way: number, fps: number) -> Race {
+    let server = host(rules(), |_: Player, _: Packet[Racing, Nothing, Bump]| {}, |_, _| {})
+    let seats: [Seat] = []
+
+    for (i, player) in players.enumerate() {
+        let heard: [Bump] = []
+        let screen = screen_of(rules(), player, |sound| heard.push(sound))
+        let wire = Wire(way: way, random: Random.new(seed * 10 + i))
+        connect(wire, server, screen)
+        let seat = Seat(screen: screen, wire: wire, random: Random.new(seed * 100 + i), heard: heard)
+        seats.push(seat)
+
+        screen.read = |tick| {
+            seat.steer()
+
+            -- What this screen had at the step before, when it ran the first time.
+            let cars = screen.things()
+
+            if cars.len() == 2 {
+                seat.first[tick - 1] = cars[2].near.at - cars[1].near.at
+            }
+        }
+    }
+
+    for (i, player) in players.enumerate() {
+        let car = server.add(player)
+        car.near.at = Vector3(i * 14 - 21, 0, 0)
+    }
+
+    Race(server: server, seats: seats, fps: fps)
+}
+
+test("two cars that lean on each other at 700 km/h are in one place on every screen") {
+    let players = [await join("Ana"), await join("Ben")]
+
+    for way in [0.05, 0.1] {
+        let at_touch: [number] = []
+        let jumps: [number] = []
+        let own: [number] = []
+        var hits = 0
+        var backs = 0
+        var steps = 0
+        var again = 0
+        var all_hits = 0
+        var heard = 0
+
+        for seed in 1..2 {
+            let r = race(players, seed, way, 60)
+            let truth: [int: Vector3] = [:]
+            let touches: [int] = []
+            var counted = 0
+            let cars = r.server.at.things()
+
+            for frame in 1..30 * 60 {
+                r.frame(|tick| {
+                    truth[tick] = cars[2].near.at - cars[1].near.at
+
+                    if cars[1].near.hits > counted {
+                        counted = cars[1].near.hits
+
+                        if tick > 300 {
+                            touches.push(tick)
+                        }
+                    }
+                })
+
+                for seat in r.seats {
+                    let screen = seat.screen
+                    let things = screen.things()
+
+                    if things.len() < 2 or frame < 300 {
+                        continue
+                    }
+
+                    for (n, car) in things.enumerate() {
+                        let at = (screen.place(car) ?? continue).Position
+                        let speed = car.near.speed / 60
+
+                        if seat.last.len() == things.len() * 2 and seat.calm > 30 {
+                            let went = at - seat.last[n]
+                            let was = seat.last[n + things.len()]
+                            let way = speed - was
+                            let part = math.clamp((went - was).Dot(way) / math.max(way.Dot(way), 1e-9), 0, 1)
+                            let jump = (went - was - way * part).Magnitude
+                            if car.player == screen.me { own.push(jump) } else { jumps.push(jump) }
+                        }
+                    }
+
+                    seat.calm = if screen.at.tick == seat.tick + 1 { seat.calm + 1 } else { 0 }
+                    seat.tick = screen.at.tick
+
+                    seat.last = []
+
+                    for car in things {
+                        seat.last.push(screen.place(car)!.Position)
+                    }
+
+                    for car in things {
+                        seat.last.push(car.near.speed / 60)
+                    }
+                }
+            }
+
+            for tick in touches {
+                for seat in r.seats {
+                    if let first = seat.first[tick] {
+                        at_touch.push((first - truth[tick]!).Magnitude)
+                    }
+                }
+            }
+
+            hits += touches.len()
+
+            all_hits += cars[1].near.hits
+
+            for seat in r.seats {
+                heard += seat.heard.len()
+                backs += seat.screen.backs
+                again += seat.screen.again
+                steps += seat.screen.at.tick
+            }
+        }
+
+        let near = at_touch.filter(|off| off < WIDE / 2).len() / at_touch.len() * 100
+        print("{way * 2000} ms: {hits} touches, {string.format("%.1f", near)} of 100 in place, half within {string.format("%.2f", quantile(at_touch, 0.5))} studs, the worst {string.format("%.2f", quantile(at_touch, 1))}; 999 of 1000 frames jump under {string.format("%.2f", quantile(jumps, 0.999))}, the worst {string.format("%.2f", quantile(jumps, 1))}, her own {string.format("%.2f", quantile(own, 0.999))} in {jumps.len()} frames; {all_hits} crashes, heard {heard}; went back {backs} times and ran {again} steps again in {steps}")
+        expect(near > 98)
+
+        -- The hands that the server has for the steps to come make the difference.
+        expect(quantile(at_touch, 0.5) < 0.05 + way)
+        expect(quantile(jumps, 0.999) < 0.5)
+        expect(quantile(own, 0.999) < 0.6)
+        expect(math.abs(heard / (all_hits * 2) - 1) < 0.2)
+    }
+}
+
+test("who only watches a race sees it as evenly, and who drives away is gone") {
+    let players = [await join("Ana"), await join("Ben"), await join("Cem")]
+    let r = race(players, 5, 0.05, 144)
+    let cars = r.server.at.things()
+    r.server.remove(cars[3])
+    let screen = r.seats[3].screen
+    var last = 0.0
+    var most = 0.0
+
+    for frame in 1..144 * 12 {
+        r.frame(|_| {})
+        let place = screen.place(screen.at.thing(1) ?? continue)?.Position?.Z ?? continue
+
+        if frame > 144 * 6 {
+            let speed = cars[1].near.speed.Z / 144
+            most = math.max(most, math.abs(place - last - speed))
+            let ahead = screen.at.tick - r.server.at.tick
+            expect(ahead > 0 and ahead < 16)
+        }
+
+        last = place
+    }
+
+    print("a jump of {string.format("%.2f", most)} studs at the most")
+    expect(most < 3)
+    r.server.remove(cars[2])
+
+    for _ in 1..60 {
+        r.frame(|_| {})
+    }
+
+    for seat in r.seats {
+        expect(seat.screen.things().len() == 1)
+    }
+}
