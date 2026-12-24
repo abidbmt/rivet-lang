@@ -148,6 +148,22 @@ ok    a claim pays, is limited, and is kept after leaving
 
 The third claim in the same second is dropped by `@limit(per_second: 2)`, as it would be from a real client.
 
+## A full server
+
+`rivet test --verbose` shows what each test printed, and after a test with players that lasted a second or more, the bytes the server sent each player, a second, by the model of Roblox's sends that [bench/wire](../../bench/wire/README.md) uses: 9 bytes a call, each value by its kind. The five remotes that sent most follow. A value it has no size for, such as an Instance, is counted apart:
+
+```text
+$ rivet test examples/salient --verbose
+ok    a newcomer joins the smaller side
+ok    a shield lasts its time
+ok    a claim pays, is limited, and is kept after leaving
+      Ana's side: 17 Instances, 0 calls heard, 0 sent, 0 lost
+      Ana's side: 17 Instances, 0 calls heard, 0 sent, 0 lost
+3 tests: 3 passed, 0 failed
+```
+
+A test of a full server joins as many players as one holds and plays the game for a while. On the stand-in its clock is the test's, so the seconds are game seconds; with `--roblox` they are a real server's.
+
 ## Each player's side
 
 Each player who joins has the client's program run for them, in a world of their own: what the server puts in the Workspace, ReplicatedStorage and the other services Roblox shows a client, their own copy of every client variable, and nothing else. A stop there fails the test, and says whose side it was on:
@@ -220,43 +236,7 @@ FAIL  every crate bought is there
 1 test: 0 passed, 1 failed
 ```
 
-Where the stand-in can't say what Roblox does, such as where a loose part falls, that player's side stops there, a line under the test says so, and the test goes on. Roblox lets a client move its own character and sends the server where it is; here the test moves it, on the server. The first 8 players of a test have a side, and the rest are on the server alone. `--roblox` runs no player's side, since a server started for a test has no real players.
-
-## A full server
-
-`rivet test --verbose` shows what each test printed, and after a test with players that lasted a second or more, the bytes the server sent each player, a second, by the model of Roblox's sends that [bench/wire](../../bench/wire/README.md) uses: 9 bytes a call, each value by its kind. The five remotes that sent most follow. A value it has no size for, such as an Instance, is counted apart:
-
-```text
-$ rivet test examples/salient --verbose
-ok    every crate bought is there
-      it printed:
-      Ana: bought Crate 1
-      Ana: bought Crate 2
-      Ana: bought Crate 3
-      Ana: bought Crate 4
-      Ana: bought Crate 5
-      Ana: bought Crate 6
-      Ana: bought Crate 7
-      Ana: bought Crate 8
-      Ana: bought Crate 9
-      Ana: bought Crate 10
-      Ana: bought Crate 11
-      Ana: bought Crate 12
-      Ana: bought Crate 13
-      Ana: bought Crate 14
-      Ana: bought Crate 15
-      Ana: bought Crate 16
-      Ana: bought Crate 17
-      Ana: bought Crate 18
-      Ana: bought Crate 19
-      Ana: bought Crate 20
-      sent: 171 bytes a second to each of 1 players, most 171, in 9.2 calls a second, over 2.2 s
-      sent most: bought 171
-      Ana's side: 37 Instances, 20 calls heard, 0 sent, 0 lost
-1 test: 1 passed, 0 failed
-```
-
-A test of a full server joins as many players as one holds and plays the game for a while. On the stand-in its clock is the test's, so the seconds are game seconds; with `--roblox` they are a real server's.
+Where the stand-in can't say what Roblox does, such as where a loose part falls, that player's side stops there, a line under the test says so, and the test goes on. Roblox lets a client move its own character and sends the server where it is; here the test moves it, on the server. The first 8 players of a test have a side, and the rest are on the server alone. With `--verbose`, a line under each test says how many Instances and calls each player's side got, and what it sent and lost. `--roblox` runs no player's side, since a server started for a test has no real players.
 
 ## What no test ran
 
