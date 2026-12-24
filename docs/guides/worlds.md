@@ -132,7 +132,7 @@ fn take_shells(player: Player, count: int) -> string {
 - **`wall.take`** removes a thing and gives something back to the bag.
 - A bag never goes below zero: the call answers "You need more: sandbag" instead.
 
-What the lines take is gone at once. What they give is there when the store has it: four seconds later in the middle and ten at most, on three real servers where one write in ten was made to fail. A trade moves counted goods, not a thing with fields of its own. Between two players, use `Soldier.trade` ([Saving](saving.md)); between a player and the world, this.
+What the lines take is gone at once. What they give is there when the store has it. On a real server that took half a second in the middle and 2.7 at most, with a trade every 15 seconds for each player. Whoever trades every four seconds without a rest waits 2.9 in the middle and 8.6 at most, because Rivet writes one player's save five times in a row and then once in six seconds. So show that it is on its way before the `await`: a trade that says nothing for three seconds looks broken. A trade moves counted goods, not a thing with fields of its own. Between two players, use `Soldier.trade` ([Saving](saving.md)); between a player and the world, this.
 
 ## 5. Try the next evening
 
