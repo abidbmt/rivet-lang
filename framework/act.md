@@ -235,7 +235,7 @@ A **thing** is what a step changes. `arena.add(player)` makes one, led by that p
 | `thing.own()` | its own player and the server | stops with an error |
 | `thing.kept()` | the server | stops with an error |
 
-Put in them plain values: numbers, strings, bools, Vector3s, CFrames, structs, enums, lists and maps. Name another thing by its `id`, never by the thing itself or its Player. Change them in place, or put in new ones. The library sends what changed.
+Put in them plain values: numbers, strings, bools, Vector3s, CFrames, structs, enums, lists and maps. Name another thing by its `id`, never by the thing itself or its Player. Change them in place, or put in new ones. The library sends what changed. What a step changes in `near` and `own()` arrives together.
 
 What must go back together is one thing. Two cars that crash into each other are one thing with two bodies in its `near`.
 
@@ -245,15 +245,16 @@ What must go back together is one thing. Two cars that crash into each other are
 
 - **It reads and changes only its own thing.** Whatever else it keeps, such as a `var` of the file, isn't put back when the server disagrees. In Studio (`careful`) each step runs twice from the same start, and stops with an error naming the field that came out different. It can't see a `var` that never changes the thing or its events, such as a count: look for those yourself.
 - **What it does to others goes under `if at.server`.** On a player's machine, a step that changes another's thing stops with an error in `careful`.
+- **It may guess at what the server will decide for its own thing,** such as that a parry staggers it. A wrong guess is put back. What only the server can know goes under `if at.server`.
 - **No chance, clock or Instance in it.** Use `at.now()` for the time.
-- `at.things()`, `at.thing(id)`: the things this side knows.
-- `at.seen(other)`: a copy of another thing as the player's screen showed it when they acted. Judge a hit by it: its `near` and the age of each `Since` are theirs. Change `other`, not the copy.
+- `at.things()`, `at.thing(id)`: the things this side knows, the oldest first on every side.
+- `at.seen(other)`: a copy of another thing as the player's screen showed it when they acted. Judge a hit by it: its `near` and the age of each `Since` are theirs. Change `other`, not the copy. The server's `other` may have died since: test that too, under `at.server`.
 - `at.place(thing)`: where it stood on that screen, or where the step's own thing stands now. `nil` where `rules.place` gave none.
 - `at.tell(event)`: everybody near hears it once: this player at once, the others from the server. The function given to `screen_of` plays it.
 
 ## Since
 
-A state is a value and a `Since`: set the value and call `start()` together, as `go` does above. A new `Since()` starts by itself in the step it is put in a thing.
+A state is a value and a `Since`: set the value and call `start()` together, as `go` does above. A new `Since()` starts by itself in the step it is put in a thing, or in the next step when a remote puts it there.
 
 | Call | Gives |
 |---|---|
@@ -281,7 +282,7 @@ Remotes, blows from traps, rounds: read and change any thing straight, at any ti
 |---|---|
 | `arena.of(player)` | the player's things |
 | `arena.at.things()`, `arena.at.thing(id)` | all of them, or one, `nil` when it is gone |
-| `arena.now()` | the time in seconds, for cooldowns |
+| `arena.now()` | the time in seconds, of the last step, for cooldowns |
 | `arena.tell(thing, event)` | everybody near the thing hears it |
 | `arena.before = \|tick\| { ... }` | runs before each step |
 | `arena.remove(thing)` | it is gone on every screen |
@@ -307,7 +308,7 @@ Say in `rules.close` when a guess was near enough, `|mine, told| -> bool`, or ea
 
 ## Rules
 
-`near`, `own`, `kept`, `hands` are what each thing starts with; `Nothing()` where there is none. `place` gives where a thing stands on this side now. `reach` is how many studs away a thing is told, 0 for everywhere. `name` tells two hosts of one game apart.
+`near`, `own`, `kept`, `hands` are what each thing starts with; `Nothing()` where there is none. `place` gives where a thing stands on this side now. `reach` is how many studs away a thing is told, 0 for everywhere, which is what it is when a game doesn't say. `name` tells two hosts of one game apart.
 
 The functions `show` and `screen_of`'s last need the game's own types, so each game writes them as above.
 

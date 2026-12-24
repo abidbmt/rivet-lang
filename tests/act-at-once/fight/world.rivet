@@ -34,7 +34,7 @@ pub struct Part {
 
 pub fn spot_at(part: Part?, tick: int) -> CFrame? {
     let part = part ?? return nil
-    var x = 500.0
+    var x = 100.0
 
     for spot in part.script.spots {
         if tick - part.base >= spot.from {

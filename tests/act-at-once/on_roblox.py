@@ -1,5 +1,5 @@
 """Runs the fight's behaviours on a real Roblox server: `rivet test --roblox` starts a server for each
-test, and the place allows five a minute, so this puts them into two tests.
+test, and the place allows five a minute, so this puts them into a few tests.
 
   on_roblox.py [--perfect] [--cost] [--here]
       at 150 ms with 2% lost, or on a perfect network; --cost runs only what 200 fighters cost;
@@ -31,7 +31,8 @@ try:
     game = os.path.join(folder, "fight")
     shutil.copytree(here, game)
     with open(os.path.join(game, "main.rivet"), "w", encoding="utf-8") as f:
-        f.write(helpers + cost if "--cost" in sys.argv else helpers + middle + '\ntest("every other behaviour") {\n' + joined + "".join(calls) + "}\n\n" + late)
+        some = [f'test("behaviours, part {at // 7 + 1}") {{\n{joined}{"".join(calls[at:at + 7])}}}\n\n' for at in range(0, len(calls), 7)]
+        f.write(helpers + cost if "--cost" in sys.argv else helpers + middle + "\n" + "".join(some) + late)
     scene = open(os.path.join(game, "scene.rivet"), encoding="utf-8").read()
     if "--perfect" in sys.argv:
         assert "ping: 0.15, loss: 2" in scene
