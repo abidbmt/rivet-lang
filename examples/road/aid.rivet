@@ -4,6 +4,7 @@ use deeds.{Deed, Doing, Task}
 use hit.{Machine, State, state}
 use things.{Car, Man, Mover, car_of, man_of}
 use vehicle.{Job}
+use wear.{left, renew_engine}
 use wounds.{Wounds}
 use seats.{crew_of, numbered}
 
@@ -164,7 +165,7 @@ fn beside(who: Mover, car: Car, found: [Deed]) {
     let its = stores_of(car.number)
 
     for (i, part) in machine.vehicle.parts.enumerate() {
-        if part.holds > 0 and machine.holes[i] > 0 {
+        if part.job.holds() and machine.holes[i] > 0 {
             found.push(Deed(task: .Plug, of: i))
         }
     }
@@ -181,7 +182,7 @@ fn beside(who: Mover, car: Car, found: [Deed]) {
     }
 
     for (i, part) in machine.vehicle.parts.enumerate() {
-        if part.job == .Radiator and machine.holes[i] == 0 and machine.left[i] < 0.6 and its.water > 0 {
+        if part.job == .Radiator and machine.holes[i] == 0 and machine.engine.water < 0.6 and its.water > 0 {
             found.push(Deed(task: .Fill))
         }
     }
@@ -189,7 +190,7 @@ fn beside(who: Mover, car: Car, found: [Deed]) {
     for (i, part) in machine.vehicle.parts.enumerate() {
         let now = state(machine, i)
 
-        if part.job.man() or now == .Whole and machine.left[i] > 0.9 {
+        if part.job.man() or now == .Whole and left(machine, part.job) > 0.5 {
             continue
         }
 
@@ -270,12 +271,7 @@ fn finish_car(who: Mover, man: Man, deed: Deed) {
         Plug => machine.holes[part] = 0
         Fill => {
             its.water -= 1
-
-            for (i, part) in machine.vehicle.parts.enumerate() {
-                if part.job == .Radiator {
-                    machine.left[i] = math.min(machine.left[i] + 0.7, 1)
-                }
-            }
+            machine.engine.water = math.min(machine.engine.water + 0.7, 1)
         }
         Wheel => {
             its.wheels -= 1
@@ -284,8 +280,13 @@ fn finish_car(who: Mover, man: Man, deed: Deed) {
         Mend => {
             machine.taken[part] = 0
             machine.holes[part] = 0
-            machine.left[part] = 1
-            machine.heat = if machine.vehicle.parts[part].job == .Engine { 0 } else { machine.heat }
+
+            match machine.vehicle.parts[part].job {
+                Engine => renew_engine(machine.engine)
+                Radiator => machine.engine.water = 1
+                Fuel => machine.engine.fuel = 1
+                Gearbox | Ammunition | Gun | TurretRing | Wheel | Sight | Battery | Driver | Gunner | Commander | Rider => {}
+            }
         }
         PutOut | Bandage | Care => {}
     }

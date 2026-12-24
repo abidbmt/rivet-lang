@@ -354,14 +354,14 @@ fn steer(fighter: Fighter, car: Car, hands: Hands, tick: int) {
 
 -- Whether it is time to go home with it.
 fn worn(car: Car) -> bool {
-    let harm = car.harm
+    let engine = car.motion.engine
 
     let down = crew_of(car.number).any(|one| {
         let (man, _) = one
         man_of(man.near)?.out == true
     })
 
-    down or math.min(harm.water, harm.oil, harm.fuel) < 0.9 or harm.heat > 0.1 or car.able.aim < 0.5 or car.able.shoot < 0.5
+    down or math.min(engine.water, engine.oil) < 0.9 or engine.fuel_leak > 0 or engine.heat > 115 or car.able.aim < 0.5 or car.able.shoot < 0.5
 }
 
 -- One step of the programs in one car. A player's seats are left to them.

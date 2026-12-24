@@ -108,7 +108,8 @@ client fn breech_of(number: int?) -> Vector3? {
 }
 
 client fn runs(car: Car) -> bool {
-    car.harm.runs(car.model.table()) and not car.lost
+    let state = car.motion.engine.state
+    (state == .Runs or state == .Starts) and not car.lost
 }
 
 client fn burns(car: Car) -> number {

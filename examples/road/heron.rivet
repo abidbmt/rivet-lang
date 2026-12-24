@@ -1,4 +1,5 @@
 use rivet.car.{Axle, Chassis, Gearbox}
+use rivet.engine.{Engine, LivesOn}
 use rounds.{EXPLOSIVE, SOLID}
 use vehicle.{Body, Part, Place, Plate, Turret, Vehicle}
 
@@ -19,14 +20,21 @@ pub let HERON = Vehicle(
         round: 0.52,
         travel: 0.41,
         sinks: 0.25,
-        motor: .Geared(Gearbox(pull: 245, power: 71000, fast: 3600, gears: [88, 49.5, 27.9, 15.7, 8.83])),
+        motor: .Geared(Gearbox(
+            engine: Engine(
+                curve: [(800, 214), (1200, 237), (1600, 245), (2600, 231), (3600, 188)],
+                lives_on: LivesOn(water: 20, oil: 9, fuel: 110, cools: 0.85),
+            ),
+            gears: [88, 49.5, 27.9, 15.7, 8.83],
+            joined: .Fluid(stalls: 1400),
+        )),
         turning: .Wheels(most: 26, fast: 38),
         brakes: 0.62,
         air: 3.7,
     ),
 
     places: [
-        Place(name: "driver", job: .Driver, at: Vector3(0, 0.62, -1.5), high: 1),
+        Place(name: "driver", job: .Driver, at: Vector3(0, 0.6, -1.23), high: 1),
         Place(name: "gunner", job: .Gunner, at: Vector3(-0.35, 1.1, 0.2), high: 0.9, turns: true),
         Place(name: "commander", job: .Commander, at: Vector3(0.3, 1.4, 0.35), high: 1.35, turns: true, seen: true),
     ],
@@ -104,10 +112,10 @@ pub let HERON = Vehicle(
         Part(name: "driver", job: .Driver, at: Vector3(0, 1.1, -1.2), size: Vector3(0.5, 1, 0.6)),
         Part(name: "gunner", job: .Gunner, at: Vector3(-0.35, 1.6, 0.2), size: Vector3(0.45, 1, 0.5), turns: true),
         Part(name: "commander", job: .Commander, at: Vector3(0.33, 1.97, 0.35), size: Vector3(0.45, 1.75, 0.4), turns: true),
-        Part(name: "engine", job: .Engine, at: Vector3(0, 1, 1.55), size: Vector3(0.7, 0.7, 0.9), holds: 8),
-        Part(name: "radiator", job: .Radiator, at: Vector3(0, 0.95, 2.05), size: Vector3(0.7, 0.5, 0.08), holds: 16),
+        Part(name: "engine", job: .Engine, at: Vector3(0, 1, 1.55), size: Vector3(0.7, 0.7, 0.9)),
+        Part(name: "radiator", job: .Radiator, at: Vector3(0, 0.95, 2.05), size: Vector3(0.7, 0.5, 0.08)),
         Part(name: "gearbox", job: .Gearbox, at: Vector3(0, 0.7, 0.8), size: Vector3(0.4, 0.35, 0.6)),
-        Part(name: "fuel tank", job: .Fuel, at: Vector3(0.52, 0.85, 1.1), size: Vector3(0.24, 0.5, 0.7), holds: 80),
+        Part(name: "fuel tank", job: .Fuel, at: Vector3(0.52, 0.85, 1.1), size: Vector3(0.24, 0.5, 0.7)),
         Part(name: "battery", job: .Battery, at: Vector3(0.6, 0.75, -0.3), size: Vector3(0.25, 0.25, 0.4)),
         Part(name: "ammunition", job: .Ammunition, at: Vector3(-0.62, 0.95, -0.2), size: Vector3(0.3, 0.5, 0.8)),
         Part(name: "turret ring", job: .TurretRing, at: Vector3(0, 1.72, 0.1), size: Vector3(1.2, 0.08, 1.2)),

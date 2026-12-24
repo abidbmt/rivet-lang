@@ -1,18 +1,20 @@
 use rivet.act.{RATE}
+use rivet.car.{CarMotion}
 use aid.{homes, restock}
 use arena.{arena}
 use battle.{Report, falls, fly_on, machine_of, mend, move_wreck, with_crew}
+use dents.{MOST, dent_of}
 use fleet.{Model}
 use ground.{ground}
 use harm.{harm_of}
-use hit.{Machine, state}
+use hit.{Machine, State, state}
 use miss.{tell_misses}
 use picture.{Picture, picture_of, show_picture}
 use seats.{crew_of, free, fresh, man_led_by, numbered, park, sit}
 use story.{able, story}
 use things.{Car, Mark, Mover, Side, car_of, man_of}
-use vehicle.{Vehicle, wheel_of}
-use wear.{ails, wear}
+use vehicle.{wheel_of}
+use wear.{hurt_engine, wear}
 use wounds.{Wounds}
 
 -- What comes of the hits, on the server: what wears on in each vehicle and each man, when a car is lost, the wreck it
@@ -113,6 +115,12 @@ fn judge(report: Report) {
     let machine = with_crew(car)
     arena.tell(mover, .Struck(report.at, mark(report)))
 
+    if let dent = dent_of(report.stages[1], mark(report), machine.vehicle, machine.turn, report.way) {
+        if car.dents.len() < MOST {
+            car.dents.push(dent)
+        }
+    }
+
     if car.lost {
         return
     }
@@ -134,6 +142,7 @@ fn judge(report: Report) {
 pub fn settle(car: Car) {
     let machine = with_crew(car)
     machine.lost = machine.lost or beaten(machine)
+    hurt_engine(machine)
     car.able = able(machine)
     car.harm = harm_of(machine)
     car.burning = machine.fire > 0 or machine.powder > 0
@@ -141,14 +150,22 @@ pub fn settle(car: Car) {
 
     for (i, part) in machine.vehicle.parts.enumerate() {
         if part.job == .Wheel {
-            let wheel = wheel_of(machine.vehicle, part)
+            turn_wheel(car.motion, wheel_of(machine.vehicle, part), state(machine, i))
+        }
+    }
+}
 
-            if state(machine, i) == .Out {
-                car.motion.lose_wheel(wheel)
-            } else {
-                car.motion.gone.retain(|other| other != wheel)
+fn turn_wheel(motion: CarMotion, wheel: int, now: State) {
+    match now {
+        Whole => {
+            if motion.flat.contains(wheel) or motion.gone.contains(wheel) {
+                motion.flat.retain(|other| other != wheel)
+                motion.gone.retain(|other| other != wheel)
+                motion.still = 0
             }
         }
+        Hurt => motion.burst_tyre(wheel)
+        Out => motion.lose_wheel(wheel)
     }
 }
 
@@ -263,21 +280,11 @@ fn free_from(from: number, way: number, but: int = 0) -> number {
     from
 }
 
--- Kilowatts.
-fn power_of(vehicle: Vehicle) -> number {
-    match vehicle.chassis.motor {
-        Straight(_, power) => power / 1000
-        Geared(box) => box.power / 1000
-    }
-}
-
 -- `EVERY` steps of what goes on in a vehicle.
-fn wear_on(mover: Mover, car: Car) {
+fn wear_on(car: Car) {
     let machine = machine_of(car)
 
-    if ails(machine) {
-        wear(machine, math.abs(mover.hands.gas) * math.sign(car.able.drive), power_of(machine.vehicle), EVERY / RATE, luck)
-    }
+    wear(machine, EVERY / RATE, luck)
 
     settle(car)
 }
@@ -310,7 +317,7 @@ pub fn umpire(tick: int) {
     for mover in arena.at.things() {
         if (tick + mover.id) % EVERY == 0 {
             match mover.near.what {
-                Car(car) => wear_on(mover, car)
+                Car(car) => wear_on(car)
                 Man(_) => mind_man(mover)
             }
         }

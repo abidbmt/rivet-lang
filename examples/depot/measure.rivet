@@ -1,11 +1,12 @@
 use sides.{Side}
 use battle.{muster_side, see_and_fire, walk, tick}
 use map.{FIELD, base_of}
-use units.{Unit, units_of}
+use squads.{Squad, squads_of}
 use orders.{give}
 use wire.{compare}
 use factory.{Factory}
 use guns.{plants}
+use foe.{think}
 
 -- What a step costs the server, measured where it counts: `rivet test --roblox` runs this on a real one.
 
@@ -21,16 +22,16 @@ test("the cost of a battle's step, on a real server", empty: true) {
         muster_side(side)
     }
 
-    for unit in Unit {
-        unit.health = 1000000
+    for squad in Squad {
+        squad.hurt = -1000000
     }
 
     let clicks: [number] = []
 
     for side in Side.cases {
-        let units = units_of(side)
+        let squads = squads_of(side)
         let start = os.clock()
-        give(FIELD, units, .Fight(base_of(side.other())))
+        give(FIELD, squads, .Fight(base_of(side.other())))
         clicks.push(os.clock() - start)
     }
 
@@ -54,43 +55,36 @@ test("the cost of a battle's step, on a real server", empty: true) {
         steps.push(ended - start)
     }
 
-    print("an order to 600: {at_most(clicks, 1)}")
+    print("an order to a whole side: {at_most(clicks, 1)}")
     print("see and fire: half under {at_most(fires, 0.5)}, 95 of 100 under {at_most(fires, 0.95)}")
     print("walk: half under {at_most(walks, 0.5)}, 95 of 100 under {at_most(walks, 0.95)}")
     print("compare: half under {at_most(tells, 0.5)}, 95 of 100 under {at_most(tells, 0.95)}")
     print("all of a step: half under {at_most(steps, 0.5)}, 95 of 100 under {at_most(steps, 0.95)}")
-    print("{told / 500} units told of in a step, {Unit.len()} left, {server >= 0}")
+    print("{told / 500} squads told of in a step, {Squad.len()} left, {server >= 0}")
 }
 
-test("the slowest step of a battle for the middle, on a real server", empty: true) {
+test("the slowest step of a war of ten minutes, on a real server", empty: true) {
     let server = workspace.DistributedGameTime
 
     for side in Side.cases {
         muster_side(side)
     }
 
-    var slowest = 0.0
-    var slowest_at = 0
+    let steps: [number] = []
 
-    for step in 1..600 {
-        if step == 20 or step == 60 {
-            for side in Side.cases {
-                give(FIELD, units_of(side), .Walk(Vector3(256, 0, 256 + step)))
-            }
+    for _ in 1..6000 {
+        let start = os.clock()
+
+        for side in Side.cases {
+            think(side, tick)
         }
 
-        let start = os.clock()
         see_and_fire()
         walk()
-        let took = os.clock() - start
-
-        if took > slowest {
-            slowest = took
-            slowest_at = step
-        }
+        steps.push(os.clock() - start)
     }
 
-    print("the slowest step: {at_most([slowest], 1)}, step {slowest_at}, {Unit.len()} left, {server >= 0}")
+    print("95 of 100 steps under {at_most(steps, 0.95)}, the slowest {at_most(steps, 1)}, {Squad.len()} left, {server >= 0}")
 }
 
 test("what 20,000 machines that stand still cost, on a real server") {
@@ -118,5 +112,5 @@ test("what 20,000 machines that stand still cost, on a real server") {
     }
 
     print("20,000 machines that stand still: under {at_most(still, 0.95)} in 95 of 100, all of 1,000 steps under {at_most(still, 1)}")
-    print("two plants of 20 at work: under {at_most(works, 0.95)} in 95 of 100, {server >= 0}")
+    print("two plants at work: under {at_most(works, 0.95)} in 95 of 100, {server >= 0}")
 }

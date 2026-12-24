@@ -50,6 +50,21 @@ fn a_struct_as_it_was_written() {
     let (said, _) = doc(&dir, &["Fight.step"]);
     assert!(said.contains("able: bool = true"), "{said}");
     assert!(!said.contains("let mine"), "{said}");
+    // What only a struct itself uses is counted, and there with `--source`.
+    let (said, _) = doc(&dir, &["Views"]);
+    assert!(
+        said.contains("clears: string") && !said.contains("climbed: number"),
+        "{said}"
+    );
+    assert!(said.contains(" fields that only it uses"), "{said}");
+    let (said, _) = doc(&dir, &["rivet.ways.Ways"]);
+    assert!(
+        said.contains("fn slide(") && !said.contains("fn fresh("),
+        "{said}"
+    );
+    assert!(said.contains(" functions that only it uses"), "{said}");
+    let (said, _) = doc(&dir, &["--source", "Views"]);
+    assert!(said.contains("climbed: number = 0"), "{said}");
     let (said, _) = doc(&dir, &["--source", "Fight.step"]);
     assert!(
         said.contains("let mine = self.fighting(man.near)"),

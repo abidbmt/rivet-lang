@@ -1,13 +1,13 @@
+use rivet.engine.{EngineNow}
 use aboard.{Aboard, aboard}
 use arena.{screen}
-use harm.{Harm}
+use harm.{BOILS}
 use numbers.{METRE}
+use things.{Car}
 use vehicle.{Job, Vehicle}
 
 -- What comes out of a vehicle that was hit, for whoever looks: flames and black smoke, steam from a hot engine, what runs
 -- out under it, and the jet of burning powder over the roof.
-
-let LEAKS_ON = 4         -- seconds after the last hundredth was lost, that it is still taken to run
 
 struct Fumes {
     base: Part
@@ -17,10 +17,6 @@ struct Fumes {
     steam: ParticleEmitter
     glow: PointLight
     drops: [ParticleEmitter]
-
-    -- What there was of water, oil and fuel, and until when each is taken to run.
-    was: [number] = [1, 1, 1]
-    runs: [number] = [0, 0, 0]
 }
 
 asset struct Looks {
@@ -111,13 +107,18 @@ client fn made(vehicle: Vehicle) -> Fumes {
     Fumes(base: base, flames: flames, smoke: smoke, jet: jet, steam: steam, glow: glow, drops: drops)
 }
 
-fn any(harm: Harm) -> bool {
-    harm.water < 1 or harm.oil < 1 or harm.fuel < 1 or harm.heat > 0 or harm.fire > 0 or harm.powder > 0
+fn leaks(engine: EngineNow) -> [bool] {
+    [engine.water_leak > 0 and engine.water > 0, engine.oil_leak > 0 and engine.oil > 0, engine.fuel_leak > 0 and engine.fuel > 0]
+}
+
+fn any(car: Car) -> bool {
+    let engine = car.motion.engine
+    car.harm.fire > 0 or car.harm.powder > 0 or engine.heat > BOILS or engine.water_leak + engine.oil_leak + engine.fuel_leak > 0
 }
 
 client fn put(fumes: Fumes, found: Aboard) {
     let harm = found.car.harm
-    let now = os.clock()
+    let engine = found.car.motion.engine
     fumes.base.CFrame = found.world(CFrame(-found.vehicle.chassis.middle))
 
     fumes.flames.Enabled = harm.fire > 0
@@ -134,16 +135,11 @@ client fn put(fumes: Fumes, found: Aboard) {
     fumes.jet.Enabled = harm.powder > 0 and not found.car.lost
     fumes.jet.Rate = 10 + 120 * harm.powder
 
-    fumes.steam.Enabled = harm.heat > 0.25 and harm.fire == 0 and not found.car.lost
-    fumes.steam.Rate = 25 * harm.heat
+    fumes.steam.Enabled = engine.heat > BOILS and engine.water > 0 and harm.fire == 0 and not found.car.lost
+    fumes.steam.Rate = math.min(engine.heat - BOILS, 25)
 
-    for (i, share) in [harm.water, harm.oil, harm.fuel].enumerate() {
-        if share < fumes.was[i] {
-            fumes.runs[i] = now + LEAKS_ON
-        }
-
-        fumes.was[i] = share
-        fumes.drops[i].Enabled = now < fumes.runs[i] and share > 0
+    for (i, runs) in leaks(engine).enumerate() {
+        fumes.drops[i].Enabled = runs
     }
 }
 
@@ -159,7 +155,7 @@ pub client fn draw_fumes() {
         let found = aboard(mover) ?? continue
         let number = found.car.number
 
-        if all[number] == nil and not any(found.car.harm) {
+        if all[number] == nil and not any(found.car) {
             continue
         }
 

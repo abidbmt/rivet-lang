@@ -7,7 +7,8 @@ use programs.{holder}
 use seats.{crew_of, man_led_by, numbered, take_seat}
 use things.{Car, Man, car_of, man_of}
 use vehicle.{Job}
-use wear.{wear}
+use tally.{run}
+use wear.{hurt_engine}
 
 -- After a hit: what gets worse, what the crew does about it, and how a car comes home and is whole again.
 
@@ -54,7 +55,7 @@ fn tells(number: int) -> string {
         men.push("{place}: blood {math.round(its.wounds.blood * 100)} {its.does?.deed.task ?? .PutOut} {its.does != nil}")
     }
 
-    "x {math.round(car.motion.at.X)} {math.round(car.motion.speed.Magnitude * 3.6)} km/h water {car.harm.water} heat {car.harm.heat} fire {car.harm.fire} drive {car.able.drive} [{hurt.join(", ")}] {men.join("; ")}"
+    "x {math.round(car.motion.at.X)} {math.round(car.motion.speed.Magnitude * 3.6)} km/h water {car.motion.engine.water} heat {car.motion.engine.heat} fire {car.harm.fire} drive {car.able.drive} [{hurt.join(", ")}] {men.join("; ")}"
 }
 
 test("a car with a holed radiator, a flat tyre and a wounded gunner comes home and is mended by its crew") {
@@ -70,7 +71,7 @@ test("a car with a holed radiator, a flat tyre and a wounded gunner comes home a
     await task.wait(0.5)
     var waits = 0
 
-    while waits < 40 and (car_now(number).able.drive < 1 or car_now(number).harm.water < 1) {
+    while waits < 40 and (car_now(number).harm.parts.any(|part| part != .Whole) or car_now(number).motion.engine.water < 1) {
         await task.wait(5)
         waits += 1
     }
@@ -116,11 +117,11 @@ test("an engine without water seizes in minutes, and sooner with the pedal down"
     for works in [0.3, 1] {
         let one = new_machine(HERON)
         one.holes[part(one, .Radiator)] = 0.5
-        let luck = Random(1)
         var seconds = 0.0
 
-        while one.heat < 1 and seconds < 3000 {
-            wear(one, works, 71, 0.1, luck)
+        while one.engine.state != .Seized and seconds < 3000 {
+            hurt_engine(one)
+            run(one, works, 0.1)
             seconds += 0.1
         }
 

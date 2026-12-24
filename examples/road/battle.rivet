@@ -57,6 +57,7 @@ pub var falls: [Fall] = []
 pub fn machine_of(car: Car) -> Machine {
     let found = machines[car.number] ?? new_machine(car.model.table())
     machines[car.number] = found
+    found.engine = car.motion.engine
     found
 }
 

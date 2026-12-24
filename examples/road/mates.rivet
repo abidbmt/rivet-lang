@@ -165,7 +165,7 @@ fn hands_needed(car: Car) -> int {
             continue
         }
 
-        if home or part.job == .Wheel or part.holds > 0 and machine_leaks(car, i) {
+        if home or part.job == .Wheel or part.job.holds() and machine_leaks(car, i) {
             count += 1
         }
     }

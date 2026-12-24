@@ -1,5 +1,6 @@
 use ailing.{draw_ails}
 use arena.{arena, screen}
+use dashboard.{read_dials}
 use drawn.{draw_all}
 use front.{new_car, run_front}
 use fumes.{draw_fumes}
@@ -70,6 +71,7 @@ client {
         draw_picture(dt)
         tell()
         draw_ails()
+        read_dials()
     }
 
     screen.heard = see

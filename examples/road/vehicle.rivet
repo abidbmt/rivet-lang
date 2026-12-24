@@ -63,6 +63,14 @@ pub enum Job {
             Engine | Gearbox | Fuel | Ammunition | Gun | TurretRing | Wheel | Radiator | Sight | Battery => false
         }
     }
+
+    -- Whether something runs out of it through a hole: fuel, water, or the engine's oil.
+    fn holds(self) -> bool {
+        match self {
+            Engine | Fuel | Radiator => true
+            Driver | Gunner | Commander | Rider | Gearbox | Ammunition | Gun | TurretRing | Wheel | Sight | Battery => false
+        }
+    }
 }
 
 -- A box: its middle and its size.
@@ -73,9 +81,6 @@ pub struct Part {
     size: Vector3
     turns: bool = false
     outside: bool = false
-
-    -- Litres of what runs out of it through a hole: fuel, water, or the engine's oil.
-    holds: number = 0
 }
 
 -- Where somebody sits or stands. The part with the same name is the man himself.

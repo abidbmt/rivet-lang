@@ -7,8 +7,7 @@ use things.{Car, Hands}
 pub fn roll(ground: Valley, car: Car, hands: Hands, others: [CarOther] = [], tick: int = 0) {
     car.motion.pull = car.able.drive
     car.motion.steers = car.able.steers or car.lost
-    let steer = math.clamp(hands.steer + car.able.pulls, -1, 1)
-    let pedals = if car.lost { Pedals(brake: true) } else { Pedals(gas: hands.gas, steer: steer, brake: hands.brake) }
+    let pedals = if car.lost { Pedals(brake: true) } else { Pedals(gas: hands.gas, steer: hands.steer, brake: hands.brake, gear: hands.gear) }
     drive(car.motion, car.model.table().chassis, pedals, ground, others: others, tick: tick)
 }
 

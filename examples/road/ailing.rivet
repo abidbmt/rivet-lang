@@ -2,6 +2,7 @@ use rivet.window.{fit, room}
 use aboard.{mine}
 use arena.{me, screen}
 use deeds.{Deed}
+use harm.{BOILS}
 use keys.{Aid}
 use things.{Car, Man, car_of, man_of}
 use vehicle.{Vehicle}
@@ -53,16 +54,18 @@ fn of_car(car: Car, vehicle: Vehicle, found: [Line]) {
         found.push(Line(text: "Fire", bad: 0.7 + harm.fire * 0.3))
     }
 
-    if harm.heat > 0.05 or harm.water < 0.95 {
-        found.push(Line(text: "Water {percent(harm.water)}%     engine {90 + math.round(harm.heat * 110)}°", bad: math.max(harm.heat, 0.3)))
+    let engine = car.motion.engine
+
+    if engine.heat > BOILS or engine.water < 0.95 {
+        found.push(Line(text: "Water {percent(engine.water)}%     {math.round(engine.heat)}°", bad: math.clamp((engine.heat - 80) / 100, 0.3, 1)))
     }
 
-    if harm.oil < 0.95 {
-        found.push(Line(text: "Oil {percent(harm.oil)}%", bad: 0.6 - harm.oil * 0.3))
+    if engine.oil < 0.95 {
+        found.push(Line(text: "Oil {percent(engine.oil)}%", bad: 0.6 - engine.oil * 0.3))
     }
 
-    if harm.fuel < 0.95 {
-        found.push(Line(text: "Fuel {percent(harm.fuel)}%", bad: 0.5 - harm.fuel * 0.3))
+    if engine.fuel_leak > 0 or engine.fuel < 0.1 {
+        found.push(Line(text: "Fuel {percent(engine.fuel)}%", bad: 0.5 - engine.fuel * 0.3))
     }
 
     for (i, part) in vehicle.parts.enumerate() {

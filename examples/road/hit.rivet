@@ -1,3 +1,4 @@
+use rivet.engine.{EngineNow}
 use chance.{bell}
 use plate.{Met, strike, worth}
 use rays.{box_on}
@@ -43,7 +44,7 @@ struct Room {
 }
 
 -- One vehicle in the battle. For each part: the energy it has taken, in kilojoules, how large its holes are, in square
--- centimetres, how much is left of what it holds, whether nobody sits there, and whether a man there can be seen from
+-- centimetres, whether nobody sits there, and whether a man there can be seen from
 -- outside. `men` are those who sit there, by their parts. `turn` is the turret's, to the left.
 pub struct Machine {
     vehicle: Vehicle
@@ -51,7 +52,6 @@ pub struct Machine {
     tough: [Tough] = []
     taken: [number] = []
     holes: [number] = []
-    left: [number] = []
     empty: [bool] = []
     bare: [bool] = []
     men: [int: Wounds] = [:]
@@ -63,9 +63,10 @@ pub struct Machine {
     busy: Set[int] = Set([])
     turn: number = 0
 
-    -- How hot the engine is, from 0, as it should be, to 1, where it seizes. How much of the vehicle is on fire, and how
-    -- much of its powder: at 1 it blows.
-    heat: number = 0
+    -- Its water, oil and fuel, and how hot it is: the car's own.
+    engine: EngineNow = EngineNow()
+
+    -- How much of the vehicle is on fire, and how much of its powder: at 1 it blows.
     fire: number = 0
     powder: number = 0
     lost: bool = false
@@ -89,7 +90,6 @@ pub fn new_machine(vehicle: Vehicle) -> Machine {
         made.tough.push(tough(part.job))
         made.taken.push(0)
         made.holes.push(0)
-        made.left.push(1)
         made.empty.push(false)
         made.bare.push(vehicle.places.any(|place| place.name == part.name and place.seen))
 
@@ -195,7 +195,7 @@ struct Trail {
             return
         }
 
-        if part.holds > 0 {
+        if part.job.holds() {
             machine.holes[index] += hole
         }
 

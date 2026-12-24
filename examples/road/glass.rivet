@@ -1,0 +1,32 @@
+use rivet.window.{fit}
+use view.{ROUND, zoom}
+
+-- What a sight and glasses are looked through: an eyepiece that is dark at its rim, with dust on it. The lines and the
+-- words of told.rivet stand over it.
+
+asset struct Eyepiece {
+    @file("art/sight/glass.png")
+    glass: Image
+}
+
+client fn eyepiece() -> ScreenGui {
+    ScreenGui(Name: "Glass", DisplayOrder: -1, ResetOnSpawn: false, IgnoreGuiInset: true) {
+        fit()
+
+        ImageLabel(
+            Visible: zoom > 0,
+            Image: Eyepiece.glass,
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2.fromScale(0.5, 0.5),
+            Size: UDim2.fromScale(ROUND / 0.985, ROUND / 0.985),
+            BackgroundTransparency: 1,
+        ) {
+            UIAspectRatioConstraint(AspectRatio: 1)
+        }
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+    eyepiece().Parent = gui
+}

@@ -1,26 +1,13 @@
 use hit.{Machine, State, state}
-use vehicle.{Vehicle}
-use wear.{left}
 
--- What a hit has left of a vehicle, for every screen: what draws it, what is heard of it, and what its crew reads.
+-- What a hit has left of a vehicle, for every screen: what draws it, what is heard of it, and what its crew reads. Its water,
+-- oil, fuel and heat are in `Car.motion.engine`.
+
+pub let BOILS = 105      -- degrees, at which its water begins to go as steam
 
 pub struct Harm {
     -- One for each part, in the order of the vehicle's table. Empty while it is whole.
     parts: [State] = []
-
-    -- Of the water, the engine's oil and the fuel: 1 as new, 0 empty. While one falls, it runs out under that part.
-    @sent(nearest: 1 / 100)
-    water: number = 1
-
-    @sent(nearest: 1 / 100)
-    oil: number = 1
-
-    @sent(nearest: 1 / 100)
-    fuel: number = 1
-
-    -- Of the engine: 0 as it should be, 1 seized.
-    @sent(nearest: 1 / 100)
-    heat: number = 0
 
     -- 0 for none, 1 for all of the vehicle. Once some of the powder burns, it blows at 1.
     @sent(nearest: 1 / 50)
@@ -32,28 +19,10 @@ pub struct Harm {
     fn part(self, index: int) -> State {
         if index <= self.parts.len() { self.parts[index] } else { .Whole }
     }
-
-    -- Whether the engine still runs, whoever is at the wheel.
-    fn runs(self, vehicle: Vehicle) -> bool {
-        for (i, part) in vehicle.parts.enumerate() {
-            if part.job == .Engine and self.part(i) == .Out {
-                return false
-            }
-        }
-
-        self.fuel > 0
-    }
 }
 
 pub fn harm_of(machine: Machine) -> Harm {
-    let made = Harm(
-        water: left(machine, .Radiator),
-        oil: left(machine, .Engine),
-        fuel: left(machine, .Fuel),
-        heat: machine.heat,
-        fire: machine.fire,
-        powder: machine.powder,
-    )
+    let made = Harm(fire: machine.fire, powder: machine.powder)
 
     for i in 1..machine.vehicle.parts.len() {
         made.parts.push(state(machine, i))

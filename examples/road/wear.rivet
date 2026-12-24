@@ -1,5 +1,7 @@
-use hit.{Machine, State, state}
-use vehicle.{Job}
+use rivet.car.{engine_in}
+use rivet.engine.{EngineNow}
+use hit.{Machine, state}
+use vehicle.{Job, Vehicle}
 
 -- What goes on after a hit, second by second: what runs out, what gets hot, what burns, and whom that burns. A rule for
 -- each kind of thing, and none for a vehicle.
@@ -8,13 +10,7 @@ let FALL = 9.81
 let DEEP = 0.3           -- metres of water or fuel over a hole, in the middle
 let ROUGH = 0.6          -- of what a hole would let through, a real one does
 
--- The engine: how much heat goes into its iron with the pedal down when nothing carries it away, in kilowatts for each kilowatt
--- of work, and how much iron that is around the cylinders: so many kilojoules for the 110 degrees until it seizes.
-let IRON = 150 * 0.46 * 110
-let IDLES = 0.15         -- of its full power, with no pedal
-let COOLS = 0.02         -- each second, with water
-let KEEPS = 0.25         -- of the water that still cools it as well as all of it
-let DRY = 60             -- seconds at full power without oil
+let CYLINDERS = 6       -- of both engines
 
 let SPREADS = 0.1        -- a fire grows by so much of itself each second,
 let BURNS = 0.4          -- and powder by so much
@@ -28,74 +24,93 @@ pub fn runs_out(hole: number) -> number {
     ROUGH * hole / 10000 * math.sqrt(2 * FALL * DEEP) * 1000
 }
 
--- How full what holds something is, for all parts with that job. 1 when there is none.
+-- What is left of what a part with that job holds, from 1 to 0.
 pub fn left(machine: Machine, job: Job) -> number {
-    var most: number? = nil
-
-    for (i, part) in machine.vehicle.parts.enumerate() {
-        if part.job == job {
-            most = math.max(most ?? 0, machine.left[i])
-        }
+    match job {
+        Radiator => machine.engine.water
+        Engine => machine.engine.oil
+        Fuel => machine.engine.fuel
+        Driver | Gunner | Commander | Rider | Gearbox | Ammunition | Gun | TurretRing | Wheel | Sight | Battery => 1
     }
+}
 
-    most ?? 1
+-- And how many litres that is when it is full.
+pub fn litres(vehicle: Vehicle, job: Job) -> number {
+    let needs = engine_in(vehicle.chassis)?.lives_on ?? return 0
+
+    match job {
+        Radiator => needs.water
+        Engine => needs.oil
+        Fuel => needs.fuel
+        Driver | Gunner | Commander | Rider | Gearbox | Ammunition | Gun | TurretRing | Wheel | Sight | Battery => 0
+    }
 }
 
 pub fn has(machine: Machine, job: Job) -> bool {
     machine.vehicle.parts.any(|part| part.job == job)
 }
 
--- Whether something of it gets worse by itself.
-pub fn ails(machine: Machine) -> bool {
-    if machine.fire > 0 or machine.powder > 0 or machine.heat > 0 {
-        return true
-    }
+-- What runs out of all parts with that job, in litres a minute.
+fn leak(machine: Machine, job: Job) -> number {
+    var hole = 0.0
 
-    for (i, hole) in machine.holes.enumerate() {
-        if hole > 0 and machine.left[i] > 0 {
-            return true
+    for (i, part) in machine.vehicle.parts.enumerate() {
+        if part.job == job {
+            hole += machine.holes[i]
         }
     }
 
-    false
+    runs_out(hole) * 60
 }
 
--- `dt` seconds later. `works` is how hard the engine works, from 0 to 1, and `power` what it has then, in kilowatts.
-pub fn wear(machine: Machine, works: number, power: number, dt: number, luck: Random) {
+-- What the hits have left of the engine. From there on `rivet.engine` knows how it goes on: how fast it runs dry and gets hot,
+-- and when it seizes.
+pub fn hurt_engine(machine: Machine) {
+    let engine = machine.engine
+    engine.water_leak = leak(machine, .Radiator)
+    engine.oil_leak = leak(machine, .Engine)
+    engine.fuel_leak = leak(machine, .Fuel)
+
+    for (i, part) in machine.vehicle.parts.enumerate() {
+        if part.job == .Engine {
+            if engine.state == .Seized {
+                machine.taken[i] = math.huge
+            }
+
+            let now = state(machine, i)
+            let share = math.min(machine.taken[i] / machine.tough[i].out, 1)
+            engine.lost = if now == .Whole { 0 } else { math.clamp(math.ceil(share * CYLINDERS), 1, CYLINDERS - 1) }
+
+            if now == .Out or machine.lost {
+                engine.state = .Seized
+            }
+        }
+    }
+}
+
+-- As good as new, but for its water and its fuel. The pedal starts it.
+pub fn renew_engine(engine: EngineNow) {
+    engine.state = .Stopped
+    engine.oil = 1
+    engine.heat = math.min(engine.heat, 80)
+    engine.wear = 0
+}
+
+-- `dt` seconds of what burns, and whom.
+pub fn wear(machine: Machine, dt: number, luck: Random) {
     if machine.lost {
         machine.fire = math.max(machine.fire - DIES * dt, 0)
         return
     }
 
-    for (i, part) in machine.vehicle.parts.enumerate() {
-        if machine.holes[i] > 0 and machine.left[i] > 0 {
-            machine.left[i] = math.max(machine.left[i] - runs_out(machine.holes[i]) * dt / part.holds, 0)
+    let engine = machine.engine
+    let drips = engine.fuel_leak > 0 and engine.fuel > 0 and engine.runs()
 
-            if part.job == .Fuel and works > 0 and machine.fire == 0 and luck.NextNumber() < DROPS * dt {
-                machine.fire = 0.05
-            }
-        }
+    if drips and machine.fire == 0 and luck.NextNumber() < DROPS * dt {
+        machine.fire = 0.05
     }
 
-    warm(machine, math.max(works, IDLES), power, dt)
     burn(machine, dt)
-}
-
-fn warm(machine: Machine, works: number, power: number, dt: number) {
-    let engine = part_with(machine, .Engine) ?? return
-
-    if state(machine, engine) == .Out {
-        return
-    }
-
-    let water = math.min(left(machine, .Radiator) / KEEPS, 1)
-    let runs = left(machine, .Fuel) > 0
-    let gains = if runs { works * power * (1 - water) / IRON + if machine.left[engine] > 0 { 0 } else { works / DRY } } else { 0 }
-    machine.heat = math.clamp(machine.heat + (gains - if gains == 0 { COOLS } else { 0 }) * dt, 0, 1)
-
-    if machine.heat == 1 {
-        machine.taken[engine] = math.huge
-    }
 }
 
 fn burn(machine: Machine, dt: number) {
@@ -120,14 +135,4 @@ fn burn(machine: Machine, dt: number) {
     }
 
     machine.lost = machine.fire == 1 or machine.powder == 1
-}
-
-fn part_with(machine: Machine, job: Job) -> int? {
-    for (i, part) in machine.vehicle.parts.enumerate() {
-        if part.job == job {
-            return i
-        }
-    }
-
-    nil
 }

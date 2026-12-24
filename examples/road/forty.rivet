@@ -31,15 +31,17 @@ test fn hurt(numbers: [int]) {
         let machine = machine_of(car)
 
         for (i, part) in machine.vehicle.parts.enumerate() {
-            if part.holds > 0 {
+            if part.job.holds() {
                 machine.holes[i] = 1
-                machine.left[i] = 0.8
                 machine.taken[i] = 5
             }
         }
 
         machine.fire = if n % 2 == 0 { 0.3 } else { 0 }
-        machine.heat = 0.3
+        machine.engine.state = .Runs
+        machine.engine.water = 0.8
+        machine.engine.oil = 0.8
+        machine.engine.fuel = 0.8
 
         for (_, man) in machine.men {
             man.arms = 0.5

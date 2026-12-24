@@ -1,4 +1,5 @@
 use rivet.car.{Axle, Chassis, Gearbox}
+use rivet.engine.{Engine, LivesOn}
 use vehicle.{Body, Part, Place, Plate, Vehicle}
 
 -- A truck of our own, near the size and power of the GMC CCKW of 1941 (README.md, "Whose numbers").
@@ -21,7 +22,13 @@ pub let TRUCK = Vehicle(
         round: 0.45,
         travel: 0.35,
         sinks: 0.2,
-        motor: .Geared(Gearbox(pull: 290, strong: 1200, power: 68000, fast: 2750, gears: [47, 28, 16.8, 10.2, 6.5])),
+        motor: .Geared(Gearbox(
+            engine: Engine(
+                curve: [(600, 254), (1200, 290), (2000, 276), (2750, 236)],
+                lives_on: LivesOn(water: 18, oil: 10, fuel: 150),
+            ),
+            gears: [47, 28, 16.8, 10.2, 6.5],
+        )),
         turning: .Wheels(most: 30, fast: 38),
         brakes: 0.5,
         air: 4.2,
@@ -74,10 +81,10 @@ pub let TRUCK = Vehicle(
 
     parts: [
         Part(name: "driver", job: .Driver, at: Vector3(-0.45, 1.4, -0.8), size: Vector3(0.5, 1.2, 0.6)),
-        Part(name: "engine", job: .Engine, at: Vector3(0, 1.05, -2.3), size: Vector3(0.6, 0.75, 1), holds: 6),
-        Part(name: "radiator", job: .Radiator, at: Vector3(0, 1.05, -2.85), size: Vector3(0.6, 0.7, 0.06), holds: 18),
+        Part(name: "engine", job: .Engine, at: Vector3(0, 1.05, -2.3), size: Vector3(0.6, 0.75, 1)),
+        Part(name: "radiator", job: .Radiator, at: Vector3(0, 1.05, -2.85), size: Vector3(0.6, 0.7, 0.06)),
         Part(name: "gearbox", job: .Gearbox, at: Vector3(0, 0.8, -1.2), size: Vector3(0.35, 0.3, 0.6)),
-        Part(name: "fuel tank", job: .Fuel, at: Vector3(0.8, 0.75, 0.3), size: Vector3(0.3, 0.4, 0.8), outside: true, holds: 150),
+        Part(name: "fuel tank", job: .Fuel, at: Vector3(0.8, 0.75, 0.3), size: Vector3(0.3, 0.4, 0.8), outside: true),
         Part(name: "ammunition", job: .Ammunition, at: Vector3(0, 1.35, 0.5), size: Vector3(1.2, 0.6, 0.9)),
         Part(name: "front right soldier", job: .Rider, at: Vector3(0.6, 1.8, 0.8), size: Vector3(0.5, 1.6, 0.4)),
         Part(name: "front left soldier", job: .Rider, at: Vector3(-0.6, 1.8, 0.8), size: Vector3(0.5, 1.6, 0.4)),

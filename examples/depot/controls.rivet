@@ -2,14 +2,21 @@ use shown.{shown, ground, my_side, lead, stop_leading, paint, step_now, Shown}
 use rivet.camera.{ground_at}
 use view.{eye}
 use map.{HEIGHT, on_rock}
-use look.{drawn, CAN, CANNOT, AIM, PICKED}
+use look.{drawn, CAN, CANNOT, AIM, PICKED, PAPER, STENCIL}
+use squads.{right_of}
+use orders.{Member, Stand, formation}
+use guns.{in_reach}
 use play.{command, Command}
+use panel.{sign_at, draw_signs, over_map}
+use fog.{is_dark}
 use rivet.window.{fit, larger, room}
 
--- Picking units and telling them what to do. The mouse says beforehand what a click would do, and the units
--- start on it at the click.
+-- Picking squads and telling them what to do. The mouse says beforehand what a click would do, a drag draws the
+-- front they shall stand in, and they start on it at once.
 
 let DRAG = 6                -- pixels that a press moves before it draws a box
+let FRONT = 30              -- studs that it moves before it draws a front
+let REACH = 34              -- pixels from a squad's sign that still pick it
 
 pub client input struct Hand {
     @keys(.MouseLeftButton, .ButtonA, touch: "Pick")
@@ -18,8 +25,11 @@ pub client input struct Hand {
     @keys(.MouseRightButton, .ButtonB, touch: "Send")
     send: bool
 
-    @keys(.F, .ButtonX, touch: "Fight")
-    fight: bool
+    @keys(.R, .ButtonX, touch: "Run")
+    run: bool
+
+    @keys(.F, .ButtonR2, touch: "Shell")
+    shell: bool
 
     @keys(.H, .ButtonY, touch: "Hold")
     hold: bool
@@ -34,18 +44,29 @@ pub client input struct Hand {
     also: bool
 }
 
+-- What the next click is for.
+enum Mode {
+    Send
+    Run                     -- there without stopping for anybody
+    Shell
+}
+
 pub client var picked: [int] = []
-client var fighting = false             -- F was pressed: the next click sends them to fight
+client var mode = Mode.Send
 client var box_from: Vector2? = nil
 client var box_to = Vector2(0, 0)
+client var front_from: Vector3? = nil   -- where the press began that sends them
 
 -- What a click would do, where the mouse is.
 enum Aim {
     Nothing
     Go
-    Fight
+    Run
     Attack(prey: int)
+    Shell
     NoWay
+    TooFar
+    Unseen
 }
 
 client var aim = Aim.Nothing
@@ -57,6 +78,7 @@ client fn pick(ids: [int]) {
     }
 
     picked = ids
+    mode = .Send
 
     for id in picked {
         paint(id, true)
@@ -64,32 +86,36 @@ client fn pick(ids: [int]) {
 }
 
 client fn mine() -> [Shown] {
-    let units: [Shown] = []
+    let squads: [Shown] = []
 
-    for (_, unit) in shown {
-        if unit.side == my_side {
-            units.push(unit)
+    for (_, squad) in shown {
+        if squad.side == my_side {
+            squads.push(squad)
         }
     }
 
-    units
+    squads
 }
 
-client fn drawn_at(unit: Shown) -> Vector3 {
-    unit.should_be(step_now()) + unit.off
-}
-
--- The unit under a point of the ground, or the nearest within a stud or two.
-client fn unit_at(point: Vector3) -> Shown? {
+-- The squad whose sign or men are nearest to a point of the screen.
+client fn squad_at(point: Vector2) -> Shown? {
+    let ground_point = ground_at(point)
+    let now = step_now()
     var best: Shown? = nil
-    var best_far = 1.5
+    var best_far: number = REACH
 
-    for (_, unit) in shown {
-        let far = (drawn_at(unit) - point).Magnitude - unit.kind.kit().radius
+    for (id, squad) in shown {
+        if let sign = sign_at[id] {
+            var far = (sign - point).Magnitude
 
-        if far < best_far {
-            best = unit
-            best_far = far
+            if ground_point != nil and (squad.drawn_at(now) - ground_point).Magnitude < 14 {
+                far = math.min(far, 5)
+            }
+
+            if far < best_far {
+                best = squad
+                best_far = far
+            }
         }
     }
 
@@ -97,20 +123,33 @@ client fn unit_at(point: Vector3) -> Shown? {
 }
 
 client fn in_box(a: Vector2, b: Vector2) -> [int] {
-    let camera = workspace.CurrentCamera ?? return []
     let low = a.Min(b)
     let high = a.Max(b)
     let ids: [int] = []
 
-    for unit in mine() {
-        let (point, _) = camera.WorldToViewportPoint(drawn_at(unit) + Vector3(0, 2, 0))
+    for squad in mine() {
+        let sign = sign_at[squad.id] ?? continue
 
-        if point.Z > 0 and point.X >= low.X and point.Y >= low.Y and point.X <= high.X and point.Y <= high.Y {
-            ids.push(unit.id)
+        if sign.X >= low.X and sign.Y >= low.Y - 10 and sign.X <= high.X and sign.Y <= high.Y + 20 {
+            ids.push(squad.id)
         }
     }
 
     ids
+}
+
+client fn guns() -> [Shown] {
+    let all: [Shown] = []
+
+    for id in picked {
+        let squad = shown[id] ?? continue
+
+        if squad.kind == .Gun {
+            all.push(squad)
+        }
+    }
+
+    all
 }
 
 client fn look_ahead() {
@@ -123,51 +162,82 @@ client fn look_ahead() {
         aim_at = top
     }
 
-    if picked.len() == 0 {
-        aim = .Nothing
-        return
+    aim = if picked.len() == 0 or over_map { .Nothing } else { aim_now(mouse) }
+}
+
+client fn aim_now(mouse: Vector2) -> Aim {
+    if mode == .Shell {
+        let reach = guns().any(|gun| in_reach(gun.drawn_at(step_now()), aim_at))
+        return if not reach { .TooFar } else if is_dark(aim_at) { .Unseen } else { .Shell }
     }
 
-    if let unit = unit_at(aim_at) {
-        if unit.side != my_side {
-            aim = .Attack(unit.id)
-            return
+    if let squad = squad_at(mouse) {
+        if squad.side != my_side and front_from == nil {
+            return .Attack(squad.id)
         }
     }
 
-    aim = if not can_reach() { .NoWay } else if fighting { .Fight } else { .Go }
+    if not can_reach() { .NoWay } else if mode == .Run { .Run } else { .Go }
 }
 
 -- Whether the first of them could walk there.
 client fn can_reach() -> bool {
-    let unit = shown[picked[1]] ?? return false
+    let squad = shown[picked[1]] ?? return false
     let ways = ground.ways
 
     -- From a rock a way leads to the open place beside it, but nobody can go where the ring lies.
-    not on_rock(aim_at) and ways.leads(ways.nearest_open(drawn_at(unit)), aim_at)
+    not on_rock(aim_at) and ways.leads(ways.nearest_open(squad.drawn_at(step_now())), aim_at)
+}
+
+-- The front that is drawn, once the mouse is far enough from where it was pressed.
+client fn front_end() -> Vector3? {
+    let from = front_from ?? return nil
+    if (aim_at - from).Magnitude > FRONT { aim_at } else { nil }
+}
+
+client fn stands() -> [int: Stand] {
+    let now = step_now()
+    let members: [Member] = []
+
+    for id in picked {
+        if let squad = shown[id] {
+            members.push(Member(kind: squad.kind, at: squad.drawn_at(now)))
+        }
+    }
+
+    formation(ground, members, front_from ?? aim_at, front_end())
 }
 
 client fn send() {
     look_ahead()
     let queued = Hand.also.GetState()
+    let end = front_end()
+    let to = if end == nil { aim_at } else { front_from ?? aim_at }
 
     match aim {
         Nothing => return
-        NoWay => {
+        NoWay | TooFar | Unseen => {
             show_mark()
             return
         }
-        Go => command(picked, .Walk(aim_at), queued)
-        Fight => command(picked, .Fight(aim_at), queued)
+        Go => command(picked, .Fight(to, end), queued)
+        Run => command(picked, .Walk(to, end), queued)
         Attack(prey) => command(picked, .Attack(prey), queued)
+        Shell => command(guns().map(|gun| gun.id), .Shell(aim_at), queued)
     }
 
-    if not queued {
-        lead(picked, aim_at)
+    if not queued and aim is not .Shell {
+        let goals: [int: Vector3] = [:]
+
+        for (i, stand) in stands() {
+            goals[i] = stand.place
+        }
+
+        lead(picked, goals)
     }
 
     show_mark()
-    fighting = false
+    mode = .Send
 }
 
 -- The ring at the mouse: green where they can go, orange to fight, red where they can't.
@@ -196,18 +266,71 @@ fn flat(at: Vector3) -> CFrame {
 client fn aim_color() -> Color3 {
     match aim {
         Nothing | Go => CAN
-        Fight => AIM
-        Attack(_) => AIM
-        NoWay => CANNOT
+        Run => PICKED
+        Attack | Shell => AIM
+        NoWay | TooFar | Unseen => CANNOT
     }
 }
 
 client fn aim_text() -> string {
     match aim {
         Nothing | Go => ""
-        Fight => "Fight on the way"
-        Attack(_) => "Attack"
+        Run => "Run there"
+        Attack => "Attack"
+        Shell => "Fire here"
         NoWay => "Can't get there"
+        TooFar => "Out of the guns' reach"
+        Unseen => "Nobody of ours sees it"
+    }
+}
+
+-- Lines on the ground: where each squad will stand while a front is drawn, and where those picked are going.
+client let lines: [Part] = []
+
+client fn line(i: int, a: Vector3, b: Vector3, color: Color3, wide: number) {
+    while lines.len() < i {
+        lines.push(drawn("Line", Vector3(1, 0.1, 1), CAN, workspace, material: .Neon))
+    }
+
+    let part = lines[i]
+    let way = b - a
+    part.Color = color
+    part.Transparency = 0.35
+    part.Size = Vector3(wide, 0.1, math.max(way.Magnitude, 0.1))
+    part.CFrame = if way.Magnitude > 0.1 { CFrame.lookAt(a + way / 2, b) } else { CFrame(a) }
+}
+
+client fn draw_lines() {
+    var i = 0
+    let up = Vector3(0, 0.2, 0)
+    let wide = eye.height * 0.006
+
+    if front_from != nil and aim is not .Attack {
+        for (_, stand) in stands() {
+            i += 1
+            let half = right_of(stand.front) * 18
+            line(i, stand.place - half + up, stand.place + half + up, aim_color(), wide * 2)
+        }
+    } else {
+        let now = step_now()
+
+        for id in picked {
+            let squad = shown[id] ?? continue
+            let goal = squad.goal ?? continue
+            let at = squad.drawn_at(now)
+
+            if (goal - at).Magnitude < 12 {
+                squad.goal = nil
+                continue
+            }
+
+            i += 1
+            line(i, at + up, goal + up, PICKED, wide)
+        }
+    }
+
+    for left in i + 1..lines.len() {
+        lines[left].Transparency = 1
     }
 }
 
@@ -228,36 +351,69 @@ client var mouse_at = Vector2(0, 0)
 
 client {
     on Hand.pick.Pressed {
-        if fighting {
+        let at = UserInputService.GetMouseLocation()
+
+        if over_map {
+            return
+        }
+
+        if mode != .Send {
             send()
             return
         }
 
-        box_from = UserInputService.GetMouseLocation()
+        box_from = at
     }
 
     on Hand.pick.Released {
         let from = box_from ?? return
         box_from = nil
         let to = UserInputService.GetMouseLocation()
+        let also = Hand.also.GetState()
 
         if (to - from).Magnitude > DRAG {
             let ids = in_box(from, to)
-            pick(if Hand.also.GetState() { joined(picked, ids) } else { ids })
+            pick(if also { joined(picked, ids) } else { ids })
             return
         }
 
-        let point = ground_at(to) ?? return
-        let id = unit_at(point)?.id ?? 0
-        pick(if shown[id]?.side == my_side { [id] } else { [] })
+        let squad = squad_at(to)
+        let ids: [int] = []
+
+        if squad != nil and squad.side == my_side {
+            ids.push(squad.id)
+        }
+
+        pick(if also { joined(picked, ids) } else { ids })
     }
 
     on Hand.send.Pressed {
-        send()
+        look_ahead()
+
+        if aim is .Go or aim is .Run {
+            front_from = aim_at
+        } else {
+            send()
+        }
     }
 
-    on Hand.fight.Pressed {
-        fighting = picked.len() > 0
+    on Hand.send.Released {
+        if front_from != nil {
+            send()
+            front_from = nil
+        }
+    }
+
+    on Hand.run.Pressed {
+        mode = if picked.len() > 0 and mode != .Run { .Run } else { .Send }
+    }
+
+    on Hand.shell.Pressed {
+        if guns().len() == 0 {
+            pick(mine().filter(|squad| squad.kind == .Gun).map(|squad| squad.id))
+        }
+
+        mode = if picked.len() > 0 and mode != .Shell { .Shell } else { .Send }
     }
 
     on Hand.hold.Pressed {
@@ -271,26 +427,26 @@ client {
     }
 
     on Hand.all.Pressed {
-        pick(mine().map(|unit| unit.id))
+        pick(mine().map(|squad| squad.id))
     }
 
     on RunService.PreRender {
         mouse_at = UserInputService.GetMouseLocation()
         look_ahead()
         box_to = mouse_at
+        draw_signs(Set(picked))
+        draw_lines()
 
         -- Where nobody can go it lies above the rocks, so that it is seen.
         let above = if aim is .NoWay { ground_at(mouse_at, HEIGHT + 0.2) } else { nil }
         cursor.CFrame = flat(above ?? aim_at)
-        cursor.Size = Vector3(0.2, eye.height * 0.035, eye.height * 0.035)
+        let size = if mode == .Shell { 40 } else { eye.height * 0.035 }
+        cursor.Size = Vector3(0.2, size, size)
         cursor.Color = aim_color()
-        cursor.Transparency = if aim is .Nothing { 1 } else { 0.35 }
+        cursor.Transparency = if aim is .Nothing { 1 } else { 0.45 }
         mark.Transparency = math.min((os.clock() - marked) * 1.6, 1)
     }
 }
-
-client let PAPER = Color3.fromRGB(24, 28, 22)
-client let STENCIL = Color3.fromRGB(222, 226, 206)
 
 client fn words(text: string, size: int) -> TextLabel {
     TextLabel(
@@ -326,11 +482,12 @@ client fn hints() -> Frame {
     ) {
         UIPadding(PaddingLeft: UDim(0, 16), PaddingRight: UDim(0, 16), PaddingTop: UDim(0, 6), PaddingBottom: UDim(0, 6))
         UIListLayout(FillDirection: .Horizontal, Wraps: true, Padding: UDim(0, 22), VerticalAlignment: .Center)
-        hint(Hand.pick, "drag to pick")
+        hint(Hand.pick, "pick")
         hint(Hand.all, "all")
-        hint(Hand.send, "send")
-        hint(Hand.fight, "fight on the way")
-        hint(Hand.hold, "hold")
+        hint(Hand.send, "send, drag for a front")
+        hint(Hand.run, "run there")
+        hint(Hand.shell, "guns: fire at a place")
+        hint(Hand.hold, "hold to the last")
         hint(Hand.stop, "stop")
         hint(Hand.also, "one after another")
     }

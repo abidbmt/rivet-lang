@@ -1,15 +1,19 @@
+use rivet.car.{engine_in}
+use rivet.engine.{live, sheet_of}
 use chance.{bell}
 use heron.{HERON}
-use hit.{Machine, hit, new_machine}
+use hit.{Machine, hit, new_machine, state}
 use rounds.{EXPLOSIVE, SOLID}
 use shells.{Shell, speed_at}
 use story.{able, rolls, story}
 use truck.{TRUCK}
 use vehicle.{Vehicle}
-use wear.{ails, wear}
+use wear.{hurt_engine, wear}
 
 -- A thousand hits on each vehicle, from every side and from 100 to 800 metres: how many end it at once, how many leave it a
 -- second minute, and how many do nothing. Nobody in it helps, and the engine works at six tenths of its power.
+
+let WIND = 8             -- metres a second
 
 enum Comes {
     -- Its powder blew, or it will never drive again, within ten seconds. A driver who is down isn't that: another takes the
@@ -50,9 +54,16 @@ struct Tally {
     dead: int = 0
 }
 
+-- `dt` seconds of its engine on the road, so hard at work, from 0 to 1.
+pub fn run(machine: Machine, works: number, dt: number) {
+    let engine = engine_in(machine.vehicle.chassis)!
+    let sheet = sheet_of(engine)
+    machine.engine.load = works
+    live(engine, sheet, machine.engine, sheet.fast * 0.75, WIND, dt)
+}
+
 fn goes(machine: Machine) -> bool {
-    let (left, _) = rolls(machine)
-    left > 0
+    rolls(machine) > 0
 }
 
 fn fallen(machine: Machine) -> int {
@@ -70,9 +81,9 @@ fn after(machine: Machine, seconds: int, luck: Random) -> bool {
     var burned = false
 
     for _ in 1..seconds * 2 {
-        if ails(machine) {
-            wear(machine, if goes(machine) { 0.6 } else { 0 }, 70, 0.5, luck)
-        }
+        hurt_engine(machine)
+        run(machine, 0.6, 0.5)
+        wear(machine, 0.5, luck)
 
         for (_, man) in machine.men {
             man.bleed(0.5)
@@ -91,8 +102,8 @@ fn hurt(machine: Machine) -> bool {
         }
     }
 
-    for part in machine.holes {
-        if part > 0 {
+    for i in 1..machine.taken.len() {
+        if state(machine, i) != .Whole {
             return true
         }
     }

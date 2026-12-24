@@ -30,12 +30,13 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [things.rivet](things.rivet), [arena.rivet](arena.rivet) | What a car and a man are, and all of them on the server and on each screen |
 | [seats.rivet](seats.rivet) | Who sits where: in, out, and from seat to seat |
 | [outline.rivet](outline.rivet), [shape.rivet](shape.rivet) | The corners of the armour, and the plain body cut from them for the picture of a hit |
-| [skin.rivet](skin.rivet) | The finished models, made from the same armour, and a test that holds them against it |
 | [aboard.rivet](aboard.rivet) | A vehicle and its crew as this screen draws them |
 | [surface.rivet](surface.rivet) | The ground as one surface of triangles, from the numbers the wheels use |
 | [world.rivet](world.rivet), [drawn.rivet](drawn.rivet) | The valley, and the vehicles and men where they are |
+| [skin.rivet](skin.rivet), [inside.rivet](inside.rivet) | The finished models, made from the same armour, with a test that holds them against it; and what a driver has round him: the flap, the wheel in his hands, five dials |
 | [men.rivet](men.rivet), [crewman.rivet](crewman.rivet), [skeleton.rivet](skeleton.rivet) | The men on the screen: the farm's soldier in his side's uniform, and how he stands, looks out of a hatch, drives, and hangs when he was hit |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [told.rivet](told.rivet) | The controls, what is seen from each seat, and the instruments |
+| [dashboard.rivet](dashboard.rivet), [lever.rivet](lever.rivet) | The driver's dials, with their lamp and what it means, and his hand on the gear lever |
 | [taught.rivet](taught.rivet) | What the road teaches, a key and a few words once: to drive, to show the crew an enemy, the gun, its sight and its other shell |
 | [shots.rivet](shots.rivet) | What is seen of a shot |
 | [sounds.rivet](sounds.rivet), [voice.rivet](voice.rivet), [hear.rivet](hear.rivet) | Every sound and its place in the file; how loud each is at a moment, in numbers; and what plays them |
@@ -54,11 +55,13 @@ A new player begins at the gun, with a truck of the other side 200 to 400 metres
 
 The driver: W and S are the pedal, and against the way it rolls, it brakes. A and D steer: half a second from the middle all the way, so that a tap is a small correction. Space is the brake, and R puts a car that stands still back on the road, after 3 seconds, so that it is no way to dodge a shell. On foot, the same keys walk.
 
+The gears change by themselves. X and Z take the lever, up and down, and C lets go of it. By hand a low gear holds the car on the way down, and too high a one at a stand stalls the engine; W starts it again. Five dials say how fast, how many turns, how hot, and what oil and fuel are left. When the lamp is lit, a line says why. Three minutes at full power up 30 in 100 bring its water to 103 degrees, just under boiling, and the wind on the flat cools it again. With a hole in the radiator the lamp comes after 40 seconds at full power, and it seizes after two and a half minutes to six, as the hole is.
+
 The gunner: what he aims at is a way in the valley, not in the car, so it stays when the driver turns. A gyroscope takes 95% of the car's rocking off the gun (`steadied` in the turret's table), and his picture stays level: at 38 km/h over the ruts the gun stays within a tenth of a degree. The faster the car, the more is left, so the best shot is still fired from a halt. A turret that was hit isn't steadied, and neither is one without a battery. The left button fires, and F puts the other shell in. The sight's lines say where a shell comes down at 400, 600, 800 and 1,000 metres. The solid shell goes through armour. The explosive one bursts on it, and is for trucks, wheels and men: with it in the gun and an armoured car in the sight, a line says so. The commander loads, so without him it takes 6 seconds instead of 2.7. Q shows the crew what is in the middle of the picture, and how far it is.
 
 A program among them does what Q says: at an enemy's car, the driver stops and the gunner fires at it; at a place, the driver goes there along the road and waits there for half a minute. Left alone, they drive to the next place, and fight whom they meet. A program changes places with whoever wants its seat. When no player is in the car, it stays where it is. When a player gets out, it stops and waits for them, until somebody in it says with Q where to go.
 
-A hit begins something. A holed radiator loses its water, and minutes later the engine seizes, sooner with the pedal down. Oil and fuel run out through a hole as large as what made it, and fuel may catch fire. A fire grows, takes the engine's power, burns the men and reaches the ammunition. Powder that burns can't be put out: a few seconds are left to jump. A tyre is flat before the wheel is gone, the turret's ring is stiff before it jams, and the sight's glass cracks before it is blind: cracked, it has only its first step. Without the battery nothing steadies the gun. The vehicle's table says where each part is and what it holds, and one rule for each kind of part does the rest.
+A hit begins something. A holed radiator loses its water: the needle climbs, it boils, and minutes later the engine seizes, sooner with the pedal down. An engine that was hit has lost a cylinder or more, and shakes. Oil and fuel run out through a hole as large as what made it, and fuel may catch fire. A fire grows, takes the engine's power, burns the men and reaches the ammunition. Powder that burns can't be put out: a few seconds are left to jump. A tyre is flat before the wheel is gone, the turret's ring is stiff before it jams, and the sight's glass cracks before it is blind: cracked, it has only its first step. Without the battery nothing steadies the gun. The vehicle's table says where each part is, and one rule for each kind of part does the rest.
 
 A man is hurt where he was hit: the head, the chest, the arms or the legs. Bad arms load and aim slowly, bad legs brake badly, and whoever bleeds has so many seconds. No clock heals him. A player whose man is down goes on as another of the crew, with 1, 2 or 3.
 
@@ -85,6 +88,7 @@ The Heron and the Marten are Rivet's own models, built by [art/vehicles/src](art
 ```sh
 python3 art/vehicles/src/heron.py art/vehicles/heron.glb    # five minutes; --draft makes the shape alone, in ten seconds
 python3 art/vehicles/src/truck.py art/vehicles/truck.glb
+python3 art/vehicles/src/cabin.py art/vehicles/cabin.glb    # what the Heron's driver sees round him
 python3 art/vehicles/src/look.py /tmp/heron heron out.png front back    # pictures of it, without Roblox
 rivet assets . <place id>
 ```
@@ -96,7 +100,7 @@ What hangs on the armour, such as mudguards, bins and the spare wheel, stops no 
 | What | Number | From |
 |---|---|---|
 | Weight, crew, length | 7.6 t, 3, 4 m | Daimler Armoured Car, [tank data](https://www.wwiitanks.co.uk/FORM-Tank_Data.php?I=376) |
-| Engine, gears | 95 hp, 5 gears with a fluid flywheel | [Wikipedia](https://en.wikipedia.org/wiki/Daimler_armoured_car) |
+| Engine, gears | 95 hp at 3,600 turns, 5 gears with a fluid flywheel | [Wikipedia](https://en.wikipedia.org/wiki/Daimler_armoured_car) |
 | Fastest, steepest | 80 km/h, 1 in 2 | the same |
 | The gun's sight | 21 degrees wide | [2-pounder](https://en.wikipedia.org/wiki/Ordnance_QF_2-pounder) |
 | The solid shell | 1.08 kg, 792 m/s; through 64, 58, 46 and 37 mm at 200, 400, 800 and 1,200 m, there in 0.26, 0.54, 1.16 and 1.85 s | [the 2-pounder](https://www.wwiitanks.co.uk/FORM-Tank_Data.php?I=376) |
@@ -111,7 +115,7 @@ What hangs on the armour, such as mudguards, bins and the spare wheel, stops no 
 | How long a man bleeds | 1 to 2 minutes from the worst wounds, 3 to 5 from an arm or a leg | training texts of the US forces |
 | Grip and rolling | gravel 0.6 and 0.55, dry earth 0.68 and 0.65, wet earth 0.55 and 0.4 to 0.5 | [a table of the 1970s and 1980s](https://hpwizard.com/tire-friction-coefficient.html) |
 
-Worked out from those: the gears' ratios, so that first climbs 1 in 2 and fifth reaches 80 km/h. Guessed: how hard the engine pulls below its best, how far the springs give, the brakes, the grip of grass and mud, how fast the turret's cranks turn it, 18 degrees a second, how long the gunner takes to load alone, and that the explosive shell breaks 8 mm. The sight shows 11 degrees instead of the real 21: on a screen, a car 500 metres away would otherwise be 30 dots wide. Its second step, 4.5 degrees, is for the game. The real Daimler's gun wasn't steadied; that of another armoured car of its time, the [T17E1 Staghound](https://en.wikipedia.org/wiki/T17E1_Staghound), was. Guessed too: the Heron's water, oil and fuel, how much energy ends each part, how a fire grows, and how long an engine runs without water, 5 minutes at full power and 9 at a third. How long each work of the crew's hands takes is for the game: a bandage 8 seconds, a wheel 25. No test of the real car's braking was found, so the braking is held against its grip.
+Worked out from those: the gears' ratios, so that first climbs 1 in 2 and fifth reaches 80 km/h. Guessed: how hard the engine pulls below its best, how heavy it spins, how much water, oil and fuel it holds and how fast they heat, how far the springs give, the brakes, the grip of grass and mud, how fast the turret's cranks turn it, 18 degrees a second, how long the gunner takes to load alone, and that the explosive shell breaks 8 mm. The sight shows 11 degrees instead of the real 21: on a screen, a car 500 metres away would otherwise be 30 dots wide. Its second step, 4.5 degrees, is for the game. The real Daimler's gun wasn't steadied; that of another armoured car of its time, the [T17E1 Staghound](https://en.wikipedia.org/wiki/T17E1_Staghound), was. Guessed too: how much energy ends each part, how a fire grows. How long each work of the crew's hands takes is for the game: a bandage 8 seconds, a wheel 25. No test of the real car's braking was found, so the braking is held against its grip.
 
 What the tests say: 82 km/h at most, 50 km/h after 23 seconds, 11.6 metres from side to side in its tightest circle, up 1 in 2 at 5 km/h, and less than a millimetre in a minute on 20 degrees. On a Roblox server a step of the car takes 30 microseconds of its 16,667.
 
@@ -125,11 +129,11 @@ A thousand hits on each vehicle, from 100 to 800 metres and from all sides, with
 
 | Of 100 hits | ended within 10 seconds | a second minute | goes on, worse for it | nothing |
 |---|---|---|---|---|
-| Heron, solid shell | 26 | 21 | 41 | 12 |
+| Heron, solid shell | 25 | 25 | 40 | 11 |
 | Heron, explosive shell | 0 | 0 | 46 | 54 |
-| Truck, solid shell | 35 | 18 | 37 | 10 |
-| Truck, explosive shell | 1 | 56 | 34 | 9 |
+| Truck, solid shell | 36 | 20 | 37 | 7 |
+| Truck, explosive shell | 2 | 55 | 34 | 9 |
 
-Of the solid shells that went into the Heron, 29 of 100 set it on fire or its powder off; the survey of 1945 has 30.5 for tanks.
+Of the solid shells that went into the Heron, 28 of 100 set it on fire or its powder off; the survey of 1945 has 30.5 for tanks.
 
 Forty vehicles that all leak, half of them on fire and a man bleeding in each seat, with their crews at work, take a Roblox server 0.18 ms a step in the slowest of three runs, and 0.47 ms in the slowest of their 3,600 steps.
