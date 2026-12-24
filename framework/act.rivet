@@ -80,6 +80,9 @@ let HARDLY = 0.02
 -- A blow comes so many steps later at the most, however far behind its player is.
 let LATEST = 30
 
+-- A frame that was told so many seconds wrong was a pause.
+let PAUSE = 0.25
+
 fn steps_of(seconds: number) -> int {
     math.floor(seconds * RATE + 0.5)
 }
@@ -88,6 +91,29 @@ fn steps_of(seconds: number) -> int {
 pub struct RivetClock {
     tick: int = 0
     part: number = 0
+}
+
+-- How long a frame really took. Roblox tells it evenly, but not always truly: a machine whose window nobody
+-- sees was told 1.8 seconds for each that passed. So a third of what is wrong by now is made up for in each
+-- frame, and a pause is taken as it was.
+pub struct RivetFrames {
+    last: number? = nil
+    wrong: number = 0
+
+    -- `told` is the length Roblox gives, `now` the machine's own clock.
+    fn length(self, told: number, now: number) -> number {
+        let real = now - (self.last ?? now - told)
+        self.last = now
+
+        if math.abs(real - told) > PAUSE {
+            return real
+        }
+
+        self.wrong += real - told
+        let part = math.max(self.wrong / 3, -told)
+        self.wrong -= part
+        told + part
+    }
 }
 
 -- Since when something is so: a state, a buff. It counts steps, so it is the same on every side.
@@ -2113,8 +2139,10 @@ pub struct Host[N, O, K, H, E] {
             }
         }
 
-        on RunService.Heartbeat until life |dt| {
-            self.frame(dt)
+        let frames = RivetFrames()
+
+        on RunService.Heartbeat until life |told| {
+            self.frame(frames.length(told, os.clock()))
         }
     }
 }
@@ -2665,13 +2693,15 @@ pub struct Screen[N, O, K, H, E] {
             self.send = |text| wire.FireServer(text)
         }
 
-        on RunService.PreRender until life |dt| {
+        let frames = RivetFrames()
+
+        on RunService.PreRender until life |told| {
             if let camera = workspace.CurrentCamera {
                 let size = camera.ViewportSize
                 self.eyes = RivetEyes(at: camera.CFrame, view: camera.FieldOfView, high: size.Y, wide: size.X)
             }
 
-            self.frame(dt)
+            self.frame(frames.length(told, os.clock()))
         }
     }
 

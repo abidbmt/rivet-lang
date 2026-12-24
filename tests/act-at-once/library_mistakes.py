@@ -119,6 +119,8 @@ MISTAKES = [
     ('a frozen machine holds what comes','if self.holds < 0 or ago < 0 or ago > 255 { 255 }','if self.holds < 0 or ago > 255 { 255 }'),
     ('what stopped halfway is never told','            let turned = track.turned\n            track.turned = true\n','            let turned = track.turned\n'),
     ('presses before the first message kept','            self.drop_presses()\n            return','            return'),
+    ('frames as long as Roblox tells them','self.wrong / 3','0'),
+    ('a pause as long as Roblox tells it','if math.abs(real - told) > PAUSE {','if false {'),
     ('who stopped at the first look is never seen','(asks or self.stopped.len() > 0) and','asks and'),
     ('told of before its row is made','            if near and not known {\n','            if near and not known {\n                viewer.knows[thing.id] = self.at.tick\n'),
 ]
