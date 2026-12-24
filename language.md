@@ -262,7 +262,7 @@ client {
 }
 ```
 
-A generic function names its type parameters in `[ ]`. Each call learns them from the values given, then from where its value goes, and a type parameter stands for a type that is never `nil`. Inside, a `T` is passed, kept and compared with `==`, and calls the methods of the traits that bind it (Structs), nothing more.
+A generic function names its type parameters in `[ ]`. Each call learns them from the values given, then from where its value goes, and from what a function value given to it gives back, and a type parameter stands for a type that is never `nil`. Inside, a `T` is passed, kept and compared with `==`, and calls the methods of the traits that bind it (Structs), nothing more.
 
 ```rivet
 fn best[T](items: [T], score: fn(T) -> number) -> T? {
@@ -1282,7 +1282,7 @@ fn took(started: Moment) -> string {
 
 ### Server and client
 
-The top level runs on the server. `client { }` runs on each player's client, and `client let`, `client var` and `client fn` live there; `server fn` stays on the server. A `let` of a plain value, such as a number, a string or an enum, is on both sides, and so is a `let` of a list or struct written out of plain values, such as a game's moves, each side its own copy, while no code changes it: one that code pushes to or sets a field of is the server's. Any other name is the server's. A function with neither mark runs on the side that calls it. Using a name on the wrong side is an error.
+The top level runs on the server. `client { }` runs on each player's client, and `client let`, `client var` and `client fn` live there; `server fn` stays on the server. A `let` of a plain value, such as a number, a string or an enum, is on both sides, and so is a `let` of a list or struct written out of plain values, such as a game's moves, or out of functions too, each side its own copy, while no code changes it: one that code pushes to or sets a field of is the server's. Any other name is the server's. A function with neither mark runs on the side that calls it. Using a name on the wrong side is an error.
 
 A game can run under Roblox's Server Authority: the server runs every character, and a client only predicts its own, so a client that moves faster or further than the server lets it is put back, with no game code. It changes how a game must be written (streaming, prediction and rollback, deferred signals), so a game asks for it in its `rivet.toml`, beside its packages:
 

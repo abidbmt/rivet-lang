@@ -4382,8 +4382,9 @@ if RIVET_WEIGH and #rivet_used > 0 and rivet_lasted >= 1 then
 	local seen = {}
 	local function size(value: any): number
 		local kind = typeof(value)
-		-- A test's player, or the stand-in's Players, goes as an Instance.
-		if kind == "table" and (getmetatable(value) ~= nil or rawget(value, "ClassName") ~= nil) then
+		-- A test's player, or the stand-in's Players, goes as an Instance, and so
+		-- does a handle: one takes the bytes of the other.
+		if kind == "InstanceHandle" or kind == "table" and (getmetatable(value) ~= nil or rawget(value, "ClassName") ~= nil or rawget(value, "rivet_handle")) then
 			kind = "Instance"
 		end
 		if fixed[kind] then
