@@ -3,10 +3,9 @@ use arena.{arena}
 use battle.{falls}
 use fighter.{Fighter, alarm, fight, order}
 use fleet.{Model}
-use ground.{ground}
-use pilot.{pilot, stuck_for}
+use pilot.{Driver, drive_to}
 use pointing.{asked}
-use seats.{crew_of, numbered, others, sit, sits_in}
+use seats.{crew_of, numbered, sit, sits_in}
 use things.{Side}
 use umpire.{hits, station}
 
@@ -15,9 +14,7 @@ use umpire.{hits, station}
 
 struct Trip {
     number: int
-    to: number
-    back: number
-    stuck: int = 0
+    driver: Driver
     fastest: number
 }
 
@@ -38,14 +35,14 @@ fn manned_by_programs(model: Model, x: number, side: Side, places: [int]) -> int
 -- Gives its number.
 pub fn convoy(x: number, to: number, fastest: number, side: Side = .West) -> int {
     let number = manned_by_programs(.Truck, x, side, [1, 2, 5])
-    trips.push(Trip(number: number, to: to, back: x, fastest: fastest))
+    trips.push(Trip(number: number, driver: Driver(home: x, ahead: to), fastest: fastest))
     number
 }
 
 -- An armoured car that comes along the road from `x`, watches at `ahead` for a while, and drives back.
 pub fn enemy(x: number, ahead: number) -> Fighter {
     let number = manned_by_programs(.Heron, x, .East, [1, 2, 3])
-    let fighter = Fighter(number: number, home: x, ahead: ahead, to: ahead, errs: 2.5)
+    let fighter = Fighter(number: number, driver: Driver(home: x, ahead: ahead), errs: 2.5)
     fighters.push(fighter)
     fighter
 }
@@ -53,7 +50,7 @@ pub fn enemy(x: number, ahead: number) -> Fighter {
 -- An armoured car for players, which programs drive to `ahead` and back as long as nobody says otherwise.
 pub fn friend(x: number, ahead: number) -> int {
     let number = station(.Heron, x)
-    let fighter = Fighter(number: number, home: x, ahead: ahead, to: ahead, helps: true)
+    let fighter = Fighter(number: number, driver: Driver(home: x, ahead: ahead), helps: true)
     fighters.push(fighter)
     friends.push(fighter)
     number
@@ -81,7 +78,11 @@ fn fill_seats(number: int) {
         if sits_in(mover, place) == nil {
             let man = arena.add()
             man.kept().makes_room = true
-            sit(man, number, place)
+
+            if not sit(man, number, place) {
+                arena.remove(man)
+            }
+
             return
         }
     }
@@ -122,17 +123,9 @@ pub fn run_programs(tick: int) {
     for trip in trips {
         let (mover, car) = numbered(trip.number) ?? continue
 
-        if mover.player != nil {
-            continue
+        if mover.player == nil {
+            trip.driver.arrives(car, 6)
+            drive_to(trip.driver, car, mover.hands, trip.driver.goal(), fastest: trip.fastest)
         }
-
-        if math.abs(trip.to - car.at.X) < 6 {
-            let there = trip.to
-            trip.to = trip.back
-            trip.back = there
-        }
-
-        pilot(ground, car.model.table(), car, mover.hands, trip.to, fastest: trip.fastest, others: others(trip.number))
-        trip.stuck = stuck_for(trip.stuck, car, mover.hands)
     }
 }

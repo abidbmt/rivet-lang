@@ -3,7 +3,7 @@ use crew.{AFOOT, Afoot}
 use drive.{placed}
 use fleet.{Model}
 use ground.{ground}
-use things.{Car, Gun, Man, Mover, Seat, Side, car_of, man_of}
+use things.{Car, Gun, Man, Mover, Seat, Side, car_in, car_of, man_of}
 use vehicle.{Vehicle}
 
 -- Who sits where, which the server decides: getting in and out, and from one seat to another.
@@ -23,6 +23,15 @@ pub fn fresh(model: Model, number: int, x: number, side: Side) -> Car {
     car.number = number
     car.side = side
     car
+}
+
+-- The man a player leads.
+pub fn led_by(player: Player) -> Mover? {
+    arena.of(player).find(|mover| man_of(mover.near) != nil)
+}
+
+pub fn man_led_by(player: Player) -> Man? {
+    man_of((led_by(player) ?? return nil).near)
 }
 
 -- The vehicle with a number.
@@ -61,13 +70,9 @@ pub fn crew_of(number: int) -> [(Mover, int)] {
     found
 }
 
-fn is_in(mover: Mover, car: Mover, place: int) -> bool {
-    let seat = man_of(mover.near)?.seat ?? return false
-    seat.car == car.id and seat.place == place
-}
-
 pub fn sits_in(car: Mover, place: int) -> Mover? {
-    arena.at.things().find(|mover| is_in(mover, car, place))
+    let seat = Seat(car: car.id, place: place)
+    arena.at.things().find(|mover| man_of(mover.near)?.seat == seat)
 }
 
 -- Up from his seat. The turret stays as it is, and a car without a driver rolls on by itself.
@@ -89,24 +94,28 @@ fn rise(man: Man) {
 }
 
 -- Into a seat that is free. A mate who is out, or a program that makes room, changes places with him, and for somebody who
--- comes from outside such a program is gone.
-pub fn sit(who: Mover, number: int, place: int) {
-    let man = man_of(who.near) ?? return
-    let (mover, car) = numbered(number) ?? return
+-- comes from outside such a program is gone. Gives whether he sits there now.
+pub fn sit(who: Mover, number: int, place: int) -> bool {
+    let man = man_of(who.near) ?? return false
+    let (mover, car) = numbered(number) ?? return false
     let vehicle = car.model.table()
 
+    if man.seat == Seat(car: number, place: place) {
+        return true
+    }
+
     if place < 1 or place > vehicle.places.len() or man.out or car.lost {
-        return
+        return false
     }
 
     if let there = sits_in(mover, place) {
-        let its = man_of(there.near) ?? return
+        let its = man_of(there.near) ?? return false
         let mine = man.seat
         let mates = mine?.car == number
         let changes = mates and (its.out or there.kept().makes_room)
 
         if not changes and not makes_room(there) {
-            return
+            return false
         }
 
         rise(its)
@@ -122,6 +131,7 @@ pub fn sit(who: Mover, number: int, place: int) {
     }
 
     put(who, number, place)
+    true
 }
 
 fn put(who: Mover, number: int, place: int) {
@@ -151,7 +161,7 @@ fn blocked(at: Vector3) -> bool {
 pub fn get_out(who: Mover) {
     let man = man_of(who.near) ?? return
     let seat = man.seat ?? return
-    let car = car_of((arena.at.thing(seat.car) ?? return).near) ?? return
+    let car = car_in(seat, arena.at) ?? return
     let vehicle = car.model.table()
     let place = vehicle.places[seat.place]
     let side = if place.at.X < 0 { -1 } else { 1 }
@@ -221,19 +231,14 @@ fn change(who: Mover) {
     sit(who, number, place)
 }
 
-fn man_led_by(player: Player) -> Mover? {
-    arena.of(player).find(|mover| man_of(mover.near) != nil)
-}
-
 @limit(per_second: 3)
 pub server remote fn in_or_out(player: Player) {
-    change(man_led_by(player) ?? return)
+    change(led_by(player) ?? return)
 }
 
 @limit(per_second: 3)
 pub server remote fn take_seat(player: Player, place: int) {
-    let who = man_led_by(player) ?? return
+    let who = led_by(player) ?? return
     let seat = man_of(who.near)?.seat ?? return
-    let car = car_of((arena.at.thing(seat.car) ?? return).near) ?? return
-    sit(who, car.number, place)
+    sit(who, seat.car, place)
 }

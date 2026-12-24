@@ -1,6 +1,6 @@
 use rivet.act.{RATE}
 use rivet.sound.{play}
-use aboard.{Aboard, mine, worker}
+use aboard.{Aboard, gunner, mine, worker}
 use arena.{SLOW, me, screen}
 use numbers.{METRE}
 use pointing.{pointed, points_until}
@@ -43,14 +43,7 @@ client fn holds(turret: Turret, gun: Gun) -> string {
 
 -- What is in the gun, for him who loads as well.
 client fn gun_of(found: Aboard) -> Gun? {
-    for (i, place) in found.vehicle.places.enumerate() {
-        if place.job == .Gunner {
-            let gunner = worker(found.car, i) ?? return found.car.gun
-            return man_of(screen.near(gunner))?.gun
-        }
-    }
-
-    nil
+    if found.vehicle.turret == nil { nil } else { gunner(found)?.gun ?? found.car.gun }
 }
 
 client fn hear_loading(found: Aboard) {
