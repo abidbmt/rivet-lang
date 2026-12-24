@@ -1156,6 +1156,9 @@ pub enum TExprKind {
         keyed: bool,
         /// The fields of a kept row's item that it reads only in `RowField`s.
         fields: Vec<String>,
+        /// Kept rows a list lays out: the number before the first row's, to
+        /// which each adds its place as its `LayoutOrder` (`crate::order`).
+        order: Option<TExprId>,
     },
     /// `Progress.mine`: on a client, its player's saved struct or player
     /// struct, as the server last sent it; the struct's defaults until then.
@@ -1791,7 +1794,9 @@ impl Program {
             | TExprKind::Given(_, v)
             | TExprKind::Again(v) => vec![*v],
             TExprKind::ShowItem(_, l, i, _) => vec![*l, *i],
-            TExprKind::Remake { owner, body, .. } => vec![*owner, *body],
+            TExprKind::Remake {
+                owner, body, order, ..
+            } => [*owner, *body].into_iter().chain(*order).collect(),
             TExprKind::Dirty(_, r) => r.iter().copied().collect(),
             TExprKind::PlayerLifeReset(_, r) => vec![*r],
         }

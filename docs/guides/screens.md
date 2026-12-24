@@ -218,6 +218,8 @@ The button hides once the bow is picked, since `Visible` reads `picked`.
 
 A `UIListLayout` or `UIGridLayout` lays the children out in the order written. In Roblox one sorts them by name unless its `SortOrder` says otherwise, so a list's Frames show above the title written before them; Rivet sets `SortOrder` to `LayoutOrder` where you write none.
 
+The order holds when a list changes too: a row that moves up in `names` moves up on the screen, and a row an `if` makes again comes back to its line. Rivet gives the children their `LayoutOrder` for that. Give one of them a `LayoutOrder` yourself, `TextLabel(Text: name, LayoutOrder: -score)` say, and the order of that list is yours.
+
 A `for`, `if` or `match` in the tree is made again when what its head reads changes:
 
 ```rivet

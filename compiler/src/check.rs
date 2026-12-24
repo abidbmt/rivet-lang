@@ -10003,6 +10003,7 @@ impl<'a> Checker<'a> {
                 body,
                 keyed: false,
                 fields: Vec::new(),
+                order: None,
             },
             UNIT,
             span,
