@@ -1,0 +1,12 @@
+ok    a test reads what a player's side holds
+ok    each answer goes to the call it belongs to
+ok    an Instance is the server's own
+FAIL  an Instance only her side has
+      stopped with an error: test-asks.rivet:93: Ana's side gave back an Instance that the server doesn't have, in `sure`
+FAIL  her side stops
+      stopped with an error: test-asks.rivet:98: Ana's side stopped in the remote `stops`
+      it printed:
+      [warning] Ana: test-asks.rivet:49: no place 1 in a list of 0
+        at test-asks.rivet:49, in stops
+        in the remote `stops`
+5 tests: 3 passed, 2 failed

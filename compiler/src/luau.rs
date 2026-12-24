@@ -2487,6 +2487,7 @@ fn is_call(p: &Program, e: TExprId) -> bool {
             | TExprKind::Method(..)
             | TExprKind::Static(..)
             | TExprKind::EventWait(..)
+            | TExprKind::Play(Play::Call(_) | Play::Ask(_), _)
     )
 }
 
@@ -4030,6 +4031,12 @@ impl Writer<'_> {
                 self.line("rivet_reply.Name = \"rivet reply\"");
                 self.line("rivet_reply.Parent = rivet_remotes");
             }
+            if remotes.iter().any(|&f| self.tells(f)) {
+                // Where a client remote gives a test its value.
+                self.line("local rivet_told = Instance.new(\"RemoteEvent\")");
+                self.line("rivet_told.Name = \"rivet told\"");
+                self.line("rivet_told.Parent = rivet_remotes");
+            }
             // One for each action of an input struct the server hears.
             for (n, name) in self.input_remotes() {
                 self.line(&format!("local {n} = Instance.new(\"RemoteEvent\")"));
@@ -4130,6 +4137,10 @@ impl Writer<'_> {
             if remotes.iter().any(|&f| self.asks(f)) {
                 self.line("local rivet_reply = rivet_remotes:WaitForChild(\"rivet reply\")");
                 self.lines(crate::runtime::ASK);
+            }
+            if remotes.iter().any(|&f| self.tells(f)) {
+                self.line("local rivet_told = rivet_remotes:WaitForChild(\"rivet told\")");
+                self.lines(crate::runtime::TELL);
             }
         }
     }
@@ -4525,6 +4536,12 @@ impl Writer<'_> {
     fn asks(&self, f: FnId) -> bool {
         let func = &self.p.fns[f as usize];
         func.remote == Remote::Server && func.ret != crate::types::UNIT
+    }
+
+    /// A client remote that gives a test what its player's side holds.
+    fn tells(&self, f: FnId) -> bool {
+        let func = &self.p.fns[f as usize];
+        func.remote == Remote::Client && func.ret != crate::types::UNIT
     }
 
     /// A saved struct's registration: its name, a fresh one, and the shape
@@ -8514,11 +8531,28 @@ impl Writer<'_> {
             (Remote::Client, Side::Client) => {
                 let mut started = String::new();
                 string(&mut started, &format!("remote `{}`", func.name));
-                let timed = if self.can_wait(&func.body) {
+                let mut timed = if self.can_wait(&func.body) {
                     ""
                 } else {
                     ", true"
-                };
+                }
+                .to_string();
+                let mut name = name;
+                if self.tells(f) {
+                    let told = format!("{remote}_told");
+                    // Several values go as one list.
+                    let run = if matches!(self.p.types.get(func.ret), Ty::Tuple(_)) {
+                        format!("function(...) return {{{name}(...)}} end")
+                    } else {
+                        name
+                    };
+                    self.line(&format!(
+                        "local {told} = rivet_tell(\"{}\", {run})",
+                        func.name
+                    ));
+                    name = told;
+                    timed = ", nil, rivet_untold".into();
+                }
                 if func.latest {
                     // A call older than the last that ran is dropped, from
                     // either remote.
@@ -12596,6 +12630,21 @@ impl Writer<'_> {
                             }
                         } else {
                             format!("rivet_play.from({player}, {r}):FireServer({sent})")
+                        }
+                    }
+                    Play::Ask(f) => {
+                        let func = &self.p.fns[*f as usize];
+                        let r = self.remote_names[*f as usize].clone().unwrap();
+                        let sure = matches!(self.p.types.get(func.ret), Ty::Class(_) | Ty::Tag(_));
+                        self.sent_client(*f, &mut args, 1);
+                        let asked = format!(
+                            "rivet_play.tell({r}, rivet_told, \"{}\", {sure}, {})",
+                            func.name,
+                            args.join(", ")
+                        );
+                        match self.p.types.get(func.ret) {
+                            Ty::Tuple(ts) => format!("table.unpack({asked}, 1, {})", ts.len()),
+                            _ => asked,
                         }
                     }
                     Play::Last(f) => {

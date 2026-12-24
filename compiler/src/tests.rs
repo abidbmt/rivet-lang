@@ -117,7 +117,7 @@ fn is_file(part: &str, only: &str) -> bool {
 /// game's reaches that either.
 pub fn leave_out_remotes(p: &mut Program) {
     let named = |p: &Program, e: TExprId| match p.expr(e).kind {
-        TExprKind::Fn(f) | TExprKind::FireAll(f, _) => Some(f),
+        TExprKind::Fn(f) | TExprKind::FireAll(f, _) | TExprKind::Play(Play::Ask(f), _) => Some(f),
         _ => None,
     };
     let calls: Vec<Vec<FnId>> = p
@@ -163,8 +163,10 @@ pub fn leave_out_remotes(p: &mut Program) {
     let mut gone: Vec<bool> = all
         .clone()
         .map(|f| {
-            let i = f as usize;
-            p.fns[i].remote != Remote::No && by_tests[i] && !live[i]
+            let def = &p.fns[f as usize];
+            // The live game never asks a client for a value.
+            let asked = def.remote == Remote::Client && def.ret != crate::types::UNIT;
+            asked || def.remote != Remote::No && by_tests[f as usize] && !live[f as usize]
         })
         .collect();
     loop {
@@ -638,7 +640,7 @@ impl Walk<'_> {
                     match what {
                         Play::Join => "`join`".into(),
                         Play::Leave => "`leave`".into(),
-                        Play::Call(f) => {
+                        Play::Call(f) | Play::Ask(f) => {
                             format!("the remote `{}`", self.p.fns[*f as usize].name)
                         }
                         Play::Last(f) => {
@@ -733,6 +735,11 @@ pub fn on_clients(p: &Program) -> HashMap<String, String> {
                 TExprKind::Play(Play::Screen, _) => {
                     out.entry(name.clone())
                         .or_insert_with(|| "a press on their screen".into());
+                    return;
+                }
+                TExprKind::Play(Play::Ask(f), _) => {
+                    out.entry(name.clone())
+                        .or_insert_with(|| format!("`{}`", p.fns[f as usize].name));
                     return;
                 }
                 _ => return,

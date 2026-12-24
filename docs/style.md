@@ -2188,7 +2188,7 @@ A kept Luau module the game calls is used by its path alone, `use "@game/ServerS
 
 ## Tests
 
-A test sits in the file of what it checks, and reads as the game does: `join` plays a player, a remote is called with the player first, `await task.wait` moves the clock. In a test, `!` is right: a `nil` is a failure.
+A test sits in the file of what it checks, and reads as the game does: `join` plays a player, a remote is called with the player first, `await task.wait` moves the clock, and a `client remote fn` that gives back a value reads what a player's screen has. In a test, `!` is right: a `nil` is a failure.
 
 ```rivet
 test("a finish pays ten coins") {

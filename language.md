@@ -1423,7 +1423,7 @@ client remote fn show_glider(glider: Glider) {
 }
 ```
 
-A server remote can give back a value, or several as a tuple, `-> (bool, string)`, none of them optional. Its client waits for it with `await`, and the call stops, naming the line, if the server dropped it or stopped in it. What the server sent that player before the answer arrives first. An Instance given back alone, `-> Model`, is waited for as a client remote's is, and the call stops if it never comes; inside a list or a struct it is `Model?`. A `client remote fn` gives back nothing, since the server never waits on a client.
+A server remote can give back a value, or several as a tuple, `-> (bool, string)`, none of them optional. Its client waits for it with `await`, and the call stops, naming the line, if the server dropped it or stopped in it. What the server sent that player before the answer arrives first. An Instance given back alone, `-> Model`, is waited for as a client remote's is, and the call stops if it never comes; inside a list or a struct it is `Model?`. The server never waits on a client, so only a test calls a `client remote fn` that gives back a value, `let bag = await her_bag(ana)`, which reads what that player's side holds; what it gives back follows the same rules, and it isn't in the live game.
 
 ```rivet
 enum Opening {
@@ -2850,6 +2850,29 @@ test("a wave reaches every player, and coins stay after leaving") {
     await leave(ana)
     let back = await join("Ana")
     expect(Garden.of(back)!.coins == 45)
+}
+```
+
+What a player's own side holds, a test asks for with a `client remote fn` that gives it back. The call goes there as any does, and `await` waits for the answer:
+
+```rivet
+client var shown = 0
+
+client {
+    on RunService.PreRender {
+        shown += 1
+    }
+}
+
+client remote fn frames_shown() -> int {
+    shown
+}
+
+test("Ana's screen goes on") {
+    let ana = await join("Ana")
+    let before = await frames_shown(ana)
+    await task.wait(1)
+    expect(await frames_shown(ana) > before + 50)
 }
 ```
 

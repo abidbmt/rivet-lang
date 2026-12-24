@@ -713,6 +713,28 @@ do
 	end
 end"#;
 
+/// A client remote that gives back a value, on a client, which only a test
+/// asks for (`rivet_play.tell`): each call of one runs in the order it came,
+/// so both sides count them alike, and its value goes to the test with that
+/// number, or that it stopped.
+pub const TELL: &str = r#"local rivet_tells: { [string]: number } = {}
+local rivet_telling: { [thread]: { any } } = setmetatable({}, { __mode = "k" }) :: any
+local function rivet_tell(name: string, f: (...any) -> any): (...any) -> ()
+	return function(...)
+		local n = (rivet_tells[name] or 0) + 1
+		rivet_tells[name] = n
+		rivet_telling[coroutine.running()] = { name, n }
+		rivet_told:FireServer(name, n, true, f(...))
+		rivet_telling[coroutine.running()] = nil
+	end
+end
+local function rivet_untold()
+	local at = rivet_telling[coroutine.running()]
+	if at ~= nil then
+		rivet_told:FireServer(at[1], at[2], false)
+	end
+end"#;
+
 /// The part of THREADS a module with `defer` adds: each `defer` a thread
 /// has begun runs when it stops, last first, every one even if one stops
 /// too, before the stop is raised.
@@ -6200,6 +6222,38 @@ function rivet_play.ask(p, r, reply, name, ...)
 		if os.clock() - started > 60 then
 			reply.asks -= 1
 			error(`the server did not answer \`{name}\` in 60 s`, 2)
+		end
+		task.wait()
+	end
+end
+-- What a client remote gives back, asked by a test: the player's side runs it once the call has come there.
+local rivet_told_all = {}
+function rivet_play.tell(r, told, name, sure, p, ...)
+	if rivet_told_all[told] == nil then
+		rivet_told_all[told] = { asked = {}, came = {} }
+		told.OnServerEvent:Connect(function(from, what, n, ok, value)
+			rivet_told_all[told].came[`{from.UserId} {what} {n}`] = { ok, value }
+		end)
+	end
+	local all = rivet_told_all[told]
+	local who = `{p.UserId} {name}`
+	local n = (all.asked[who] or 0) + 1
+	all.asked[who] = n
+	r:FireClient(p, ...)
+	local started = os.clock()
+	while true do
+		local came = all.came[`{who} {n}`]
+		if came ~= nil then
+			if came[1] ~= true then
+				error(`{p.Name}'s side stopped in the remote \`{name}\``, 2)
+			elseif sure and came[2] == nil then
+				error(`{p.Name}'s side gave back an Instance that the server doesn't have, in \`{name}\``, 2)
+			end
+			return came[2]
+		elseif not rivet_sides.runs(p) then
+			error(`{p.Name}'s side doesn't run, so it can't answer \`{name}\``, 2)
+		elseif os.clock() - started > 300 then
+			error(`{p.Name}'s side did not answer \`{name}\` in 300 s`, 2)
 		end
 		task.wait()
 	end

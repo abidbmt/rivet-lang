@@ -1,18 +1,21 @@
-answer-errors.rivet:6:44: error[remote]: a client remote gives back nothing: the server would wait on a client, which could keep it waiting forever
-  6 | client remote fn ask_name(text: string) -> string {
-    |                                            ^^^^^^
-   help: the client answers with a `server remote fn` of its own
-answer-errors.rivet:10:46: error[remote]: a remote can't give back a case with a value that may be `nil`, as `Step.Go`: an answer goes as Roblox copies it, and a case's values go as a list, which a `nil` cuts short
-  10 | server remote fn where_to(player: Player) -> Step {
+answer-errors.rivet:11:17: error[remote]: only a test waits for a client: `ask_name` gives back a value, and a client could keep the server waiting forever
+  11 |     print(await ask_name(player, "hi"))
+     |                 ^^^^^^^^^^^^^^^^^^^^^^
+    help: the client answers with a `server remote fn` of its own, and a function that only tests call is a `test fn`
+answer-errors.rivet:14:1: error[remote]: a remote that gives back a value can't be `@latest`: its answer would come from a call that may be lost
+  14 | @latest
+     | ^^^^^^^
+answer-errors.rivet:19:46: error[remote]: a remote can't give back a case with a value that may be `nil`, as `Step.Go`: an answer goes as Roblox copies it, and a case's values go as a list, which a `nil` cuts short
+  19 | server remote fn where_to(player: Player) -> Step {
      |                                              ^^^^
     help: give the case a value that is never `nil`, or give back a struct, whose fields may be
-answer-errors.rivet:14:42: error[remote]: a remote that gives back several values can't give one that may be `nil`, as `string?`: they go as a list, which a `nil` cuts short
-  14 | server remote fn pair(player: Player) -> (int, string?) {
+answer-errors.rivet:23:42: error[remote]: a remote that gives back several values can't give one that may be `nil`, as `string?`: they go as a list, which a `nil` cuts short
+  23 | server remote fn pair(player: Player) -> (int, string?) {
      |                                          ^^^^^^^^^^^^^^
     help: give back a struct, whose fields may be
-answer-errors.rivet:18:43: error[remote]: a remote gives back what the server can send a client: ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these, or several of them, `(bool, string)`; this is (int, int)?
-  18 | server remote fn pairs(player: Player) -> (int, int)? {
+answer-errors.rivet:27:43: error[remote]: a remote gives back what the server can send a client: ints, numbers, strings, bools, Roblox values and Instances, enums, and lists, structs and maps keyed by strings or enums of these, or several of them, `(bool, string)`; this is (int, int)?
+  27 | server remote fn pairs(player: Player) -> (int, int)? {
      |                                           ^^^^^^^^^^^
-answer-errors.rivet:27:13: error[await]: `count` can wait, and other code runs meanwhile: write `await` before the call
-  27 |     let n = count()
+answer-errors.rivet:36:13: error[await]: `count` can wait, and other code runs meanwhile: write `await` before the call
+  36 |     let n = count()
      |             ^^^^^^^

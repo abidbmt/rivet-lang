@@ -169,14 +169,8 @@ client remote fn roll_to_and_fro() {
     }
 }
 
-client remote fn ask_fired() {
-    tell_fired(fired)
-}
-
-var told_fired = 0
-
-server remote fn tell_fired(_: Player, count: int) {
-    told_fired = count
+client remote fn shots_fired() -> int {
+    fired
 }
 
 fn car_now(number: int) -> Car {
@@ -287,8 +281,7 @@ test("at 100 ms a shell hits what the gunner's screen had in its way, while both
     roll_to_and_fro(ana)
     shoot_at(ben, target)
     await task.wait(50)
-    ask_fired(ben)
-    await task.wait(0.5)
-    print("{told_fired} fired, {hidden} into the ground on the way, {struck.len()} hit")
-    expect(struck.len() >= 4 and struck.len() >= told_fired - hidden - 1)
+    let shots = await shots_fired(ben)
+    print("{shots} fired, {hidden} into the ground on the way, {struck.len()} hit")
+    expect(struck.len() >= 4 and struck.len() >= shots - hidden - 1)
 }
