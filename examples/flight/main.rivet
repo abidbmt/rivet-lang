@@ -1,7 +1,7 @@
 use rivet.act.{host, screen_of, Nothing}
 use cockpit.{cockpit}
 use hear.{build_sound, listen}
-use jet.{Jet, enlarge, jet, paint}
+use jet.{Jet, hide_jet, jet, show_jet}
 use chase.{Eased, carried, flown_on}
 use dials.{Seen, build_dials, show_dark, show_dials}
 use flight.{Body, Stick, axes}
@@ -278,16 +278,6 @@ client fn wave(at: number) -> number {
     math.noise(at, 3.7) * 2
 }
 
-client fn another(hunted: bool) -> Jet {
-    let made = jet(if hunted { 70 } else { 150 })
-
-    if hunted {
-        paint(made)
-    }
-
-    made
-}
-
 client fn draw(dt: number) {
     let from = os.clock()
     let camera = workspace.CurrentCamera ?? return
@@ -327,24 +317,14 @@ client fn draw(dt: number) {
             continue
         }
 
-        let its = others[thing.id] ?? another(thing.player == nil)
+        let its = others[thing.id] ?? jet(thing.player == nil)
         others[thing.id] = its
         let eased = eases[thing.id] ?? Eased()
         eases[thing.id] = eased
         let shown = eased.draw(flown_on, thing.track.near, thing.track.tick, clock, dt)
         let metres = (shown.at - body.at).Magnitude * STUD
         heard.push((thing.id, shown))
-        enlarge(its, metres)
-        its.model.PivotTo(place_of(shown))
-        its.flame.Transparency = if shown.power > 78 { 0.35 } else { 1 }
-
-        for trail in its.trails {
-            trail.Enabled = shown.pull.Magnitude > 25
-
-            if far {
-                trail.Clear()
-            }
-        }
+        show_jet(its, place_of(shown), shown, thing.track.near.inside, metres, far, dt)
 
         let wake = wakes[thing.id] ?? Wake()
         wakes[thing.id] = wake
@@ -409,10 +389,9 @@ client fn draw(dt: number) {
 
     -- Seen nearer, the cockpit would only stand in the way of the numbers.
     office?.PivotTo(if inside_view and nearer < 0.3 { eye } else { CFrame(0, -30000, 0) })
-    mine?.model.PivotTo(if inside_view { CFrame(0, -30000, 0) } else { at })
 
     if let own = mine {
-        own.flame.Transparency = if body.power > 78 { 0.35 } else { 1 }
+        if inside_view { hide_jet(own) } else { show_jet(own, at, body, near.inside, 0, far, dt) }
     }
 
     -- A long pull takes the colours, the rim of the sight, then all of it.
@@ -452,7 +431,7 @@ client {
     build_world()
     await build_dials()
     office = cockpit()
-    mine = jet(150)
+    mine = jet(false)
     build_sound()
     UserInputService.MouseIconEnabled = false
     screen.read = hold
