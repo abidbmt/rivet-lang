@@ -225,7 +225,7 @@ pub client fn draw_bodies(dt: number) {
         -- Whoever stands between the camera and the player is seen through, and the player only up close.
         let own = man.id == me?.id
         let chest = Vector3(0, 1.1 * METRE, 0)
-        let wide = kind_of(man.near).high * 0.31
+        let wide = kind_of(man.near).kit.high * 0.31
         let covers = in_the_way(place.Position + chest, eye, (screen.place(me ?? man) ?? place).Position + chest, wide: wide)
         let clear = if own { math.min(covers, 0.5) } else { covers }
         let body = bodies[man.id] ?? continue
