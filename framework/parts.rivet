@@ -1,4 +1,17 @@
--- Who is in a part, and who comes into it. A player is in a part while their
+-- Who is in a part, and who comes into it: a pad, a door, a zone, a kill brick. `on part.entered |player, stay|`, and
+-- `part.players()` for who is there now.
+--
+--     let pad = Part(Parent: workspace, Anchored: true, Size: Vector3(12, 1, 12))
+--
+--     on pad.entered |player, stay| {
+--         print("{player.Name} stepped on, and {pad.players().len()} stand there")
+--
+--         on stay.ended {
+--             print("{player.Name} stepped off")
+--         }
+--     }
+--
+-- A player is in a part while their
 -- body overlaps the part's box: a box turned as their root, from half a stud
 -- under the feet to 1.5 studs over the root. Only a player who can play,
 -- whose character's Humanoid is alive, counts. Each frame, after physics,

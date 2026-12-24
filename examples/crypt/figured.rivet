@@ -1,0 +1,83 @@
+use arena.{rules}
+use figure.{figure}
+use fighter.{Fighter, Hands, Kept, Near, Noise, Own, fight, start}
+use kinds.{KINDS}
+use map.{middle}
+use numbers.{METRE}
+use rivet.act.{Host, RATE, host}
+
+-- Tests of the figures: what is drawn is what the fight judges by, and feet stand where they stand.
+
+fn alone(kind: int) -> (Host[Near, Own, Kept, Hands, Noise], Fighter) {
+    let server = host(rules)
+    let man = server.add()
+    man.near.kind = kind
+    man.kept().home = middle(37, 14)
+    start(man)
+    server.turn()
+    (server, man)
+}
+
+fn stands(man: Fighter) -> CFrame {
+    CFrame(man.near.at) * CFrame.fromOrientation(0, man.near.yaw, 0)
+}
+
+test("the sword that is drawn is the one that cuts, within a hand's width") {
+    for (kind, one) in KINDS.enumerate() {
+        for place in 1..one.kit.count() {
+            let (server, man) = alone(kind)
+            let body = figure(one, man.near.at)
+            let _ = body.frame(one, man.near.fight, stands(man), Vector3.zero, 0, 1 / RATE)
+            man.near.fight.moves += 1
+            man.near.fight.go(.Move(place: place))
+            var looked = 0
+
+            for _ in 1..2 * RATE {
+                server.turn()
+                let at = stands(man)
+                let drawn = body.frame(one, man.near.fight, at, Vector3.zero, 0, 1 / RATE)
+
+                if man.near.fight.cuts(one.kit) {
+                    let judge = fight.blade(one.kit, man.near.fight, at)
+                    let sword = at * drawn.sword
+                    let tip = sword * Vector3(0, 0, -one.kit.blade)
+                    looked += 1
+                    expect((sword.Position - judge.hand).Magnitude < 0.1 * METRE)
+                    expect((tip - judge.tip).Magnitude < 0.1 * METRE)
+                }
+            }
+
+            expect(looked > 5)
+        }
+    }
+}
+
+test("a foot that is down stays where it is, at a walk and at a run") {
+    for (kind, one) in KINDS.enumerate() {
+        for run in [false, true] {
+            let (server, man) = alone(kind)
+            let body = figure(one, man.near.at)
+            let feet = [body.feet.left, body.feet.right]
+            var steps = 0
+
+            for frame in 1..3 * RATE {
+                let was = feet.map(|foot| foot.at)
+                let down = feet.map(|foot| foot.step < 0)
+                man.hands.fight.there = true
+                man.hands.fight.run = run
+                man.hands.fight.walk = Vector2(math.sin(frame / 40), math.cos(frame / 40))
+                server.turn()
+                let _ = body.frame(one, man.near.fight, stands(man), Vector3.zero, 0, 1 / RATE)
+                steps += if body.feet.lands != 0 { 1 } else { 0 }
+
+                for (i, foot) in feet.enumerate() {
+                    if frame > RATE and down[i] and foot.step < 0 {
+                        expect((foot.at - was[i]).Magnitude < 0.005 * METRE)
+                    }
+                }
+            }
+
+            expect(steps > 3)
+        }
+    }
+}
