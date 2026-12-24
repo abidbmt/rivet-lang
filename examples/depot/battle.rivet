@@ -62,9 +62,9 @@ pub fn muster(side: Side, kind: Kind, count: int, heart: Vector3) -> [Unit] {
 pub fn muster_side(side: Side) {
     let base = base_of(side)
     let ahead = Vector3(side.ahead(), 0, 0)
-    muster(side, .Rifleman, MEN, base + ahead * 62)
-    muster(side, .Gunners, GUNNERS, base + ahead * 8)
-    muster(side, .Car, CARS, base - ahead * 26)
+    muster(side, .Rifleman, MEN, base + ahead * 86)
+    muster(side, .Gunners, GUNNERS, base + ahead * 22)
+    muster(side, .Car, CARS, base - ahead * 27)
 }
 
 pub fn clear_battle() {
@@ -236,4 +236,35 @@ test("a whole side sent into a corner comes to rest, though there isn't room for
     give(FIELD, units, .Walk(Vector3(300, 0, 90)))
     run(70)
     expect(not units.any(|unit| unit.going))
+}
+
+test("a side starts with nobody inside another", empty: true) {
+    muster_side(.West)
+
+    for one in Unit {
+        for other in Unit {
+            expect(one == other or (one.at - other.at).Magnitude >= one.kit.round + other.kit.round)
+        }
+    }
+}
+
+test("two cars never drive into each other, wherever they are sent", empty: true) {
+    muster_side(.West)
+    let units = units_of(.West)
+    let cars = units.filter(|unit| unit.kind == .Car)
+    give(FIELD, units, .Walk(Vector3(60, 0, 150)))
+
+    for step in 1..350 {
+        if step == 60 {
+            give(FIELD, units, .Walk(Vector3(110, 0, 280)))
+        }
+
+        step_battle()
+
+        for car in cars {
+            for other in cars {
+                expect(car == other or (car.at - other.at).Magnitude > car.kit.round * 1.3)
+            }
+        }
+    }
 }
