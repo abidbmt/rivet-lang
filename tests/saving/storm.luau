@@ -170,8 +170,16 @@ local function data_store(w, server, name: string)
 	end
 	-- `edit` gives the new value and its metadata, or nil to leave the key. A write is dropped when another came
 	-- between its read and it, but a `blind` one, `SetAsync`'s, which reads nothing. A key taken out keeps its turn.
+	-- What a server read or wrote last it is shown for 4 s, as on Roblox, whatever others wrote: only a write is
+	-- checked against the store. `past` reads past that copy, and any read of the store renews it.
 	local GONE = {}
-	local function ask(key: string, edit, blind: boolean?)
+	local copies = {}
+	local function read(key: string)
+		local e = keys[key]
+		copies[key] = { e = e, at = w.now }
+		return e
+	end
+	local function ask(key: string, edit, blind: boolean?, past: boolean?)
 		local caller = coroutine.running()
 		local answered = false
 		local function answer(...)
@@ -194,8 +202,9 @@ local function data_store(w, server, name: string)
 				answer(false, "502: the store refused")
 				return
 			end
+			local copy = copies[key]
+			local e = if past or copy == nil or w.now - copy.at > 4 then read(key) else copy.e
 			while true do
-				local e = keys[key]
 				local turn = if e then e.turn else 0
 				if server.dead then
 					return
@@ -223,6 +232,7 @@ local function data_store(w, server, name: string)
 					if answered or server.dead then
 						return
 					end
+					e = read(key)
 					continue
 				end
 				local was = if e then e.meta else {}
@@ -242,6 +252,7 @@ local function data_store(w, server, name: string)
 					value = if value == GONE then nil else sent, meta = tags, since = since, users = users or {},
 					turn = max(turn, if e then e.turn else 0) + 1, UpdatedTime = floor((w.now + 1.7e9) * 1000),
 				}
+				local mine = keys[key]
 				w.tally.writes += 1
 				w.wrote(name, key, sent, server)
 				step("written")
@@ -249,6 +260,8 @@ local function data_store(w, server, name: string)
 				task.wait(line.slow)
 				if quiet then
 					w.tally.fails += 1
+				else
+					copies[key] = { e = mine, at = w.now }
 				end
 				answer(not quiet, if quiet then "504: the store said nothing" else nil)
 				return
@@ -259,7 +272,7 @@ local function data_store(w, server, name: string)
 			error(message, 0)
 		end
 	end
-	function s:UpdateAsync(key: string, f)
+	function s:UpdateAsync(key: string, f, past: boolean?)
 		ask(key, function(old, e)
 			local info = if e == nil then nil else {
 				UpdatedTime = e.UpdatedTime,
@@ -272,7 +285,15 @@ local function data_store(w, server, name: string)
 			}
 			local value, users, meta = f(old, info)
 			return value, meta, users
-		end)
+		end, false, past)
+	end
+	function s:GetAsync(key: string, options)
+		local value, info
+		s:UpdateAsync(key, function(old, i)
+			value, info = old, i
+			return nil
+		end, options ~= nil and options.UseCache == false)
+		return value, info
 	end
 	function s:SetAsync(key: string, value)
 		ask(key, function()
@@ -379,7 +400,7 @@ local function new_server(w, studio: boolean?, refusal: string?, build: any, ver
 						task.wait()
 						error(refusal, 0)
 					end
-					return { UpdateAsync = bad, SetAsync = bad, RemoveAsync = bad }
+					return { GetAsync = bad, UpdateAsync = bad, SetAsync = bad, RemoveAsync = bad }
 				end
 				stores[full] = stores[full] or data_store(w, server, full)
 				return stores[full]
@@ -432,7 +453,7 @@ local function new_server(w, studio: boolean?, refusal: string?, build: any, ver
 		table.insert(server.said, text)
 		w.say(`{server.name}: {text}`)
 	end
-	w.resume(server, coroutine.create(build or program), game, nil, task, clock, date, say, say, nil, function(kind)
+	w.resume(server, coroutine.create(build or program), game, { new = function() return {} end }, task, clock, date, say, say, nil, function(kind)
 		server.kind = kind
 	end)
 	-- This server has the save now.
@@ -838,7 +859,8 @@ local function storm_world(seed: number, users: number)
 		for _, s in w.servers do
 			s.line = { slow = 0.1, refuse = 0, silent = 0, late = 0, away = false, back = w.now }
 		end
-		w.run(100)
+		-- A write sent before this may still land for 45 s, and one of a server that stopped keeps its save longer.
+		w.run(145)
 		-- An update that has gone all the way round has only servers of the newer game left.
 		local up = nil
 		for _, s in w.servers do
@@ -1723,7 +1745,7 @@ elseif MODE == "edges" then
 		check("another server does it and answers within three seconds", w.tally.asks == 1 and #one.kind.saves[1].bag == 1)
 		check("whose game hears of it, and no other's", #one.said == 1 and w.heard[one.said[1]] == 1 and #two.said == 0)
 		two.fine(1, "slip")
-		w.run(2)
+		w.run(3)
 		check(`one whose lines stop is told of: {two.said[1]}`,
 			two.said[1] == "`slip` wasn't done to Purse of user 1: its lines stopped on the server that has it, whose log says where")
 		check("and did nothing", one.kind.saves[1].gems == 10 + one.kind.saves[1].earned)
@@ -1771,6 +1793,25 @@ elseif MODE == "edges" then
 		w.run(80)
 		check("nor does later", one.kind.saves[1] ~= nil and #one.kind.saves[1].bag == 0)
 		judge(w, "asked of a server without the store")
+	end
+
+	-- What was asked comes to the store late, when nobody waits for it any more.
+	for seed = 1, 20 do
+		local w = storm_world(seed, 1)
+		local one, two = new_server(w), new_server(w)
+		w.connect(1, one)
+		w.run(2)
+		one.line.away, two.line.away = true, true
+		two.award(1)
+		w.run(24)
+		two.line.away, two.line.late = false, 1
+		w.run(7)
+		two.line.late = 0
+		w.run(10)
+		one.line.away = false
+		w.run(120)
+		check(`one that comes too late is told so, and it is never done: {seed}`,
+			w.tally.nobody == 1 and one.kind.saves[1] ~= nil and #one.kind.saves[1].bag == 0)
 	end
 
 	-- The one that asked stops, and the other has the store back when nobody waits any more.

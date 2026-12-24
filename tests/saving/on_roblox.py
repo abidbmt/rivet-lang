@@ -21,7 +21,7 @@ local over = nil
 local began = os.clock()
 local purse = kind:hold(USER, { Connect = function(_, f) over = f end })
 print("held", purse ~= nil)
-while #purse.bag < 31 and os.clock() - began < 45 do task.wait(0.1) end
+while #purse.bag < 16 and os.clock() - began < 90 do task.wait(0.1) end
 purse.count += 1
 task.wait(1)
 over()
@@ -37,11 +37,12 @@ local function award(user, name)
 	table.insert(waits, os.clock() - began)
 	if bag then answers += 1 else never += 1 end
 end
-for i = 1, 10 do award(USER, `one {i}`) end
+-- A save is written 5 times in a row, then every 6 s: each of these is a write, and the rest are one or two.
+for i = 1, 4 do award(USER, `one {i}`) end
 print("each", table.concat(waits, " "))
 waits = {}
-local left = 21
-for i = 1, 21 do task.spawn(function() award(USER, `many {i}`); left -= 1 end) end
+local left = 12
+for i = 1, 12 do task.spawn(function() award(USER, `many {i}`); left -= 1 end) end
 while left > 0 do task.wait() end
 print("many", math.max(table.unpack(waits)))
 print("slip", kind:ask(USER, "slip", {}))
@@ -82,15 +83,15 @@ def main():
     lines = [line for each in said for line in each]
     saves = [json.loads(line[5:]) for line in lines if line.startswith('save ')]
     wrong = []
-    if len(saves) != 2 or 'answers 33 0' not in lines or 'slip false' not in lines:
+    if len(saves) != 2 or 'answers 18 0' not in lines or 'slip false' not in lines:
         sys.exit('not all was answered')
-    for save, things in zip(saves, (32, 1)):
+    for save, things in zip(saves, (17, 1)):
         names = [thing['name'] for thing in save['save']['bag']]
         if len(names) != things or len(set(names)) != things or save['save']['gems'] != 10 + things:
             wrong.append(f'{len(names)} things, {len(set(names))} of them different, {save["save"]["gems"]} gems')
         if save.get('lock') or len(save['users']) != 1:
             wrong.append('the save is still held, or nobody\'s')
-    if 'heard 31' not in lines:
+    if 'heard 16' not in lines:
         wrong.append('the server that has the save heard of another number')
     print('\n'.join(wrong) or 'right')
     sys.exit(bool(wrong))

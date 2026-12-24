@@ -1967,9 +1967,9 @@ impl Program {
             | TExprKind::Animates(_, a) => vec![*a],
             TExprKind::Animate(_, a, b) => std::iter::once(*a).chain(*b).collect(),
             TExprKind::SavedHold(_, a, b) => vec![*a, *b],
-            TExprKind::SavedAsk(_, user, values) => {
-                std::iter::once(*user).chain(values.iter().copied()).collect()
-            }
+            TExprKind::SavedAsk(_, user, values) => std::iter::once(*user)
+                .chain(values.iter().copied())
+                .collect(),
             TExprKind::SavedTrade(_, a, b, f) => vec![*a, *b, *f],
             TExprKind::NewMap(entries) => entries.iter().flat_map(|(k, v)| [*k, *v]).collect(),
             TExprKind::NewList(items)

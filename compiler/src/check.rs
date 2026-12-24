@@ -6545,12 +6545,7 @@ impl<'a> Checker<'a> {
             }
         }
         let ret = f.ret.map_or(UNIT, |r| self.ty(r));
-        let until = self.lasts_until(
-            f,
-            &mut params,
-            &mut defaults,
-            !kind.is_empty(),
-        );
+        let until = self.lasts_until(f, &mut params, &mut defaults, !kind.is_empty());
         if until && !generics.is_empty() {
             self.planned(f.name.span, "a generic function that lasts `until`");
         }
@@ -6597,12 +6592,13 @@ impl<'a> Checker<'a> {
         let name = &f.name.text;
         let func = &self.p.fns[fid as usize];
         let (params, ret) = (func.params.clone(), func.ret);
-        let of = params.first().and_then(|&l| {
-            match self.p.types.get(self.p.locals[l as usize].ty) {
-                Ty::Struct(s, _) if self.p.structs[*s as usize].saved => Some(*s),
-                _ => None,
-            }
-        });
+        let of =
+            params
+                .first()
+                .and_then(|&l| match self.p.types.get(self.p.locals[l as usize].ty) {
+                    Ty::Struct(s, _) if self.p.structs[*s as usize].saved => Some(*s),
+                    _ => None,
+                });
         let Some(of) = of else {
             let save = self
                 .p
@@ -6627,9 +6623,11 @@ impl<'a> Checker<'a> {
             let Some((what, help)) = self.unsavable(local.ty, &mut Vec::new()) else {
                 continue;
             };
-            let player = self.p.types.class_of(local.ty).is_some_and(|c| {
-                api().classes[c as usize].name == "Player"
-            });
+            let player = self
+                .p
+                .types
+                .class_of(local.ty)
+                .is_some_and(|c| api().classes[c as usize].name == "Player");
             let msg = format!(
                 "`{}` goes to the server that has the save through a data store, which keeps no {}",
                 local.name,

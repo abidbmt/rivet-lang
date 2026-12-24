@@ -2392,10 +2392,7 @@ pub fn saved(needs: &Saving, said: &[crate::text::away::Said]) -> String {
             "--rivet:change" => skip = !trades && !asks,
             "--rivet:hold" => skip = !holds && !asks,
             "--rivet:ask" => skip = !asks,
-            "--rivet:end trade"
-            | "--rivet:end change"
-            | "--rivet:end hold"
-            | "--rivet:end ask"
+            "--rivet:end trade" | "--rivet:end change" | "--rivet:end hold" | "--rivet:end ask"
             | "--rivet:end play" => skip = false,
             "--rivet:play" => skip = !play,
             "--rivet:else play" => skip = play,
@@ -2606,6 +2603,13 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				}
 			end
 		end
+		function s.GetAsync(_, key)
+			task.wait()
+			if keys[key] == nil then
+				return nil, nil
+			end
+			return keys[key].value, keys[key]
+		end
 		function s.RemoveAsync(_, key)
 			keys[key] = nil
 		end
@@ -2630,6 +2634,14 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			stores[saved] = s
 		end
 		return s
+	end
+	-- An UpdateAsync that writes nothing was shown the copy of the key this
+	-- server read last, up to 4 s old: only a write is checked against the
+	-- store. This reads past that copy, and renews it.
+	local function renew(saved, key: string): (any, DataStoreKeyInfo?)
+		local options = Instance.new("DataStoreGetOptions")
+		options.UseCache = false
+		return store(saved):GetAsync(key, options)
 	end
 	local trades = nil
 	local function trade_store()
@@ -3040,6 +3052,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		-- What this server can't read of a save that a newer version of the
 		-- game wrote: it leaves the save alone, for a newer server to load.
 		local newer: string? = nil
+		local again = false
 		while true do
 			local err, blocked, away, refused, odd = nil, false, false, false, nil
 			-- Back while it was held here, they have it once the store says
@@ -3052,6 +3065,10 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				blocked = ok
 			else
 				ok, err = attempt(function()
+					if again then
+						renew(saved, key)
+					end
+					again = true
 					store(saved):UpdateAsync(key, function(data, info)
 						local meta = if info then info:GetMetadata() else {}
 						local held = meta.rivet_lock
@@ -3876,13 +3893,10 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		repeat
 			session.again = false
 			attempt(function()
-				store(saved):UpdateAsync("player_" .. session.user, function(data, info)
-					local meta = if info then info:GetMetadata() else {}
-					if meta.rivet_lock == session.lock then
-						session.open = open_in(asks_in(data))
-					end
-					return nil
-				end)
+				local data, info = renew(saved, "player_" .. session.user)
+				if info ~= nil and info:GetMetadata().rivet_lock == session.lock then
+					session.open = open_in(asks_in(data))
+				end
 			end, session.epoch)
 		until not session.again or not session.live
 		session.looking = false
@@ -3953,6 +3967,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				local state, answered, wrote_it, on = nil, nil, false, nil
 				waiting[id] = false
 				local ok = attempt(function()
+					renew(saved, key)
 					store(saved):UpdateAsync(key, function(data, info)
 						if over or info == nil then
 							state = "free"
