@@ -274,14 +274,14 @@ What must go back together is one thing. Two cars that crash into each other are
 What one player's step does to another player is in that one's past: their own screen has run on since. They are put back, and what they did meanwhile is undone. A shove or a stagger they shouldn't miss a step of goes in a `Later` in their `own`, for the first step they still hear of in time, `at.reach(them)`. Both sides take it out at that step:
 
 ```rivet
-use rivet.act.Later
+use rivet.act.{Later}
 
 pub struct Pain {
     staggers: Later[number] = Later()
 }
 
-type Boxer = Thing[Near, Pain, Nothing, Hands]
-type Ring = Step[Near, Pain, Nothing, Hands, Sound]
+type Boxer = Thing[Near, Pain, Kept, Hands]
+type Ring = Step[Near, Pain, Kept, Hands, Sound]
 
 -- The one who hits, on the server.
 fn hit(foe: Boxer, at: Ring) {
