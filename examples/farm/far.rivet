@@ -1,6 +1,6 @@
 use numbers.{METRE}
 use pose.{Drawn, draw_body}
-use body.{Glance, Stance}
+use body.{Glance, Stance, flat_speed}
 use field.{Field}
 use soldier.{fallen}
 use steps.{Stride, gait_of, make_steps, on_from, step_of}
@@ -8,8 +8,10 @@ use steps.{Stride, gait_of, make_steps, on_from, step_of}
 -- Soldiers far away cost little. They take their steps from rows that all of them share, and only who is near, or
 -- does something of their own, is worked out by themselves, as often as the eye can tell.
 
--- Metres that a hand or a foot moves against its body in a frame of a run.
-let MOVES = 0.13
+-- Metres that a hand or a foot moves against its body in a frame: of one who stands, and more for each metre a second
+-- they go.
+let MOVES = 0.02
+let MOVES_GOING = 0.02
 
 -- How far off a limb may be on the screen, in pixels.
 let OFF = 1.5
@@ -24,6 +26,10 @@ let MOST = 0.0015
 -- Frames between two times that somebody off the screen is worked out.
 let UNSEEN = 4
 
+-- One who takes the shared steps rests until they have gone about so many pixels, for this many frames at most.
+let GONE = 0.75
+let RESTS = 3
+
 -- One soldier as this screen draws them.
 pub struct Body {
     drawn: Drawn = Drawn()
@@ -34,6 +40,12 @@ pub struct Body {
 
     -- Where the feet were and which way the look was, for the pose that is shown.
     at: CFrame = CFrame()
+
+    -- Frames between two times that they are worked out by themselves; frames in which nothing is done for them yet;
+    -- and the seconds since something was.
+    every: int = 1
+    rests: int = 0
+    late: number = 0
 
     fn gun(self) -> CFrame {
         if let step = self.step { self.at * step.pose.gun } else { self.drawn.pose.gun }
@@ -46,6 +58,7 @@ pub struct Body {
 
 client var shared: number = SHARED
 client var spent = 0.0
+client let luck = Random.new()
 
 -- What the camera sees in this frame.
 pub struct Eye {
@@ -106,7 +119,7 @@ pub client fn drawn_all() {
 }
 
 -- Gives one far away their shared step, and says whether there is one for what they do.
-pub client fn shares(body: Body, glance: Glance, pixels: number, seen: bool) -> bool {
+pub client fn shares(body: Body, glance: Glance, pixels: number, seen: bool, dt: number) -> bool {
     if seen and pixels > shared * if body.step == nil { 1 } else { 1.15 } {
         return false
     }
@@ -114,8 +127,27 @@ pub client fn shares(body: Body, glance: Glance, pixels: number, seen: bool) -> 
     let row = gait_of(glance.near, glance.raised) ?? return false
     let fine = if not seen { 8 } else if pixels > 7 { 1 } else if pixels > 3.5 { 2 } else { 4 }
     body.step = step_of(row, glance.stride, fine) ?? return false
+    let each = math.max(flat_speed(glance.near), 0.5) * dt * pixels
+    let rests = if seen { math.clamp(math.floor(GONE / each) - 1, 0, RESTS) } else { RESTS }
+
+    -- Those who begin together don't all move in the same frame from then on.
+    body.rests = if body.row == nil { luck.NextInteger(0, rests) } else { rests }
     body.row = row
     body.at = CFrame(glance.feet) * CFrame.Angles(0, glance.yaw, 0)
+    true
+}
+
+-- Whether one worked out by themselves waits in this frame, and only goes along with their feet.
+pub client fn goes_along(body: Body, glance: Glance, dt: number) -> bool {
+    let figure = body.drawn
+
+    if body.step != nil or not figure.known or figure.waits + 1 >= body.every or figure.shot != nil or figure.fall != nil {
+        return false
+    }
+
+    figure.waits += 1
+    figure.late += dt
+    figure.moved = glance.feet - figure.at
     true
 }
 
@@ -129,8 +161,11 @@ pub client fn draw_far(body: Body, stance: Stance, field: Field, dt: number, pix
         body.row = nil
     }
 
+    let moves = MOVES + MOVES_GOING * flat_speed(near)
+    body.every = if seen { math.clamp(math.floor(OFF / (moves * pixels)), 1, 4) } else { UNSEEN }
+
     let begun = os.clock()
-    draw_often(body.drawn, stance, field, dt, if seen { math.clamp(math.floor(OFF / (MOVES * pixels)), 1, 4) } else { UNSEEN })
+    draw_often(body.drawn, stance, field, dt, body.every)
 
     if body.drawn.waits == 0 {
         body.at = CFrame(stance.feet) * CFrame.Angles(0, near.yaw, 0)
