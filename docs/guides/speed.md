@@ -345,7 +345,7 @@ ok    those that moved, twenty times a second
 
 What to ask of each message, in this order:
 
-1. Does this player need it at all? Someone behind a hill, two hundred studs away, may not. `rivet.act` has `reach` for that.
+1. Does this player need it at all? Someone behind a hill, two hundred studs away, may not. `rivet.act` has `reach` for that, and `sees` for [what a hill hides](seeing.md).
 2. Has it changed since they were told?
 3. How often do they need it? [`@latest`](remotes.md#state-that-only-needs-its-newest-value) is for what changes all the time.
 

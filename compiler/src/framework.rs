@@ -67,6 +67,10 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/sending.rivet"),
     ),
     (
+        "rivet/skyline.rivet",
+        include_str!("../../framework/skyline.rivet"),
+    ),
+    (
         "rivet/text.rivet",
         include_str!("../../framework/text.rivet"),
     ),

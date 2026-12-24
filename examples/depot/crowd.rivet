@@ -11,8 +11,8 @@ let GRIP = 140              -- studs a second, each second: how fast a unit gets
 let THERE = 0.3             -- studs from its place that count as there
 let LOOK_EVERY = 4          -- steps between two looks for a straight walk to its place
 let TRADE_EVERY = 8         -- steps between two looks for one to change places with
-let NEAR = 2                -- studs from its place that will do,
-let SETTLES = 10            -- after so many steps there
+let NEAR = 1.5              -- of its size from its place will do,
+let SETTLES = 8             -- after so many steps there
 let HANDS = 4               -- times that one who stood is sent on: without an end, some would never stand
 let GIVES_UP = 5            -- looks without getting anywhere
 let LOST = 12               -- studs from the end of the march
@@ -291,14 +291,22 @@ fn settle(unit: Unit) {
 
     if far < THERE and unit.speed.Magnitude < 1 {
         unit.at = unit.place
-        unit.going = false
-        unit.close = 0
+
+        if unit.going {
+            unit.going = false
+            unit.close = 0
+        }
     } else if unit.going {
-        -- Three whose places are too near each other would push for ever: they stand where they are.
-        unit.close = if far < NEAR { unit.close + 1 } else { 0 }
-        unit.going = unit.close < SETTLES
+        -- Two whose places are too near each other would push for ever: where they are is their place now.
+        unit.close = if far < unit.round * NEAR { unit.close + 1 } else { 0 }
+
+        if unit.close >= SETTLES {
+            unit.close = SETTLES
+            unit.place = unit.at
+            unit.going = false
+        }
     } else {
         -- Somebody pushed it: back it goes, once it is worth a walk.
-        unit.going = far >= if unit.close == SETTLES { NEAR } else { THERE }
+        unit.going = far >= if unit.close == SETTLES { unit.round * NEAR } else { THERE }
     }
 }

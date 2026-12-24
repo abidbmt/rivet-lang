@@ -58,7 +58,7 @@ first-slips.rivet:52:18: error[wrong-type]: a `{value}` in a string is never nil
 first-slips.rivet:60:14: error[no-member]: Instance has no `TakeDamage`
   60 |     humanoid.TakeDamage(5)
      |              ^^^^^^^^^^
-    help: only a `Humanoid` has it: ask for one, `let humanoid = model.FindFirstChildOfClass("Humanoid") as? Humanoid ?? return`
+    help: the call gives a plain Instance: say which kind it is, `let humanoid = model.FindFirstChildOfClass("Humanoid") as? Humanoid ?? return`
 first-slips.rivet:70:27: error[event]: a Roblox event is heard with `on` in Rivet, not waited for
   70 |     await tween.Completed.Wait()
      |                           ^^^^

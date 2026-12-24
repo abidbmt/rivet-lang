@@ -1397,6 +1397,22 @@ pub const LIMIT: &str = r#"local function rivet_limit(per_second: number): (Play
 	end
 end"#;
 
+/// In Studio and in a test, a server remote's call that is dropped says so,
+/// the first time for each remote: what came is checked a second time. A
+/// live server says nothing, since anybody could fill its log.
+/// `RIVET_WATCHED` is whether this is one of those.
+pub const WATCH: &str = r#"local function rivet_watch(remote: RemoteEvent, name: string, why: string, fits: (...any) -> (boolean, ...any))
+	if RIVET_WATCHED then
+		local said = false
+		remote.OnServerEvent:Connect(function(player, ...)
+			if not said and not fits(...) then
+				said = true
+				warn(`the server dropped {player.Name}'s call of the remote "{name}": it holds {why}`)
+			end
+		end)
+	end
+end"#;
+
 /// What every remote's packing and reading shares (`luau/wire.rs`), inside
 /// the block that holds them: one buffer each call packs into, grown when a
 /// call needs more and copied out at the length it reached; counts and ints
@@ -1739,8 +1755,13 @@ end"#;
 
 /// The codec, with a set's lines only for a game that saves one, and those
 /// of an enum whose cases hold values only for one that saves such an enum.
-pub fn codec(sets: bool, cases: bool) -> String {
-    part(&part(CODEC, "set", sets), "case", cases)
+/// `saves` is for a server's saves, which hold on to what they can't read.
+pub fn codec(sets: bool, cases: bool, saves: bool) -> String {
+    part(
+        &part(&part(CODEC, "set", sets), "case", cases),
+        "keep",
+        saves,
+    )
 }
 
 /// `.mine` on a client, with a set's lines only for a game that saves one.
@@ -1754,7 +1775,17 @@ pub fn mine(sets: bool) -> String {
 const CODEC: &str = r#"-- How a data store keeps each kind of value: JSON, so a Vector3 is three
 -- numbers and an enum's case is its name. A value that does not fit its
 -- shape gives false.
+--rivet:keep
+-- What it couldn't read of a value it gives third, and a save writes that
+-- back as it was: another version of the game knows it. A struct's is kept
+-- here by its table, and the rest by what holds it. With `all`, a value it
+-- can't read whole does not fit.
+local rivet_unread = setmetatable({}, { __mode = "k" })
+local rivet_read, rivet_encode
+local function rivet_decode(shape: any, raw: any, all: boolean?): (boolean, any, any)
+--rivet:else keep
 local function rivet_decode(shape: any, raw: any): (boolean, any)
+--rivet:end keep
 	if type(shape) == "string" then
 		if shape == "int" then
 			return type(raw) == "number" and raw // 1 == raw and raw * 0 == 0, raw
@@ -1784,10 +1815,22 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	end
 	if shape.cases then
 		-- A case is kept by its name, and is its place from 0 in Luau. One
-		-- that held values in an older save is the key of a table of them.
+		-- that held values in another version is the key of a table of them.
+--rivet:keep
+		local name, values = raw, nil
+		if type(raw) == "table" then
+			name, values = next(raw)
+		end
+		local at = if type(name) == "string" then table.find(shape.cases, name) else nil
+		if at == nil then
+			return false, nil
+		end
+		return true, at - 1, if values ~= nil then { case = name, values = values, whole = true } else nil
+--rivet:else keep
 		local name = if type(raw) == "table" then next(raw) else raw
 		local at = if type(name) == "string" then table.find(shape.cases, name) else nil
 		return at ~= nil, if at then at - 1 else nil
+--rivet:end keep
 --rivet:case
 	elseif shape.tags then
 		-- A case with values is kept as a table of them by name, under the
@@ -1800,10 +1843,30 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 		if case == nil then
 			return false, nil
 		elseif case.whole then
+--rivet:keep
+			return true, case.whole, if values ~= nil then { case = name, values = values, whole = true } else nil
+--rivet:else keep
 			return true, case.whole
+--rivet:end keep
 		end
 		values = if type(values) == "table" then values else {}
 		local out: { any } = { name }
+--rivet:keep
+		local more, parts = table.clone(values), {}
+		for i, field in case do
+			local fits, value, rest = rivet_decode(field[2], values[field[1]], all)
+			if not fits then
+				return false, nil
+			end
+			out[i + 1] = value
+			more[field[1]] = nil
+			parts[field[1]] = rest
+		end
+		if next(more) == nil and next(parts) == nil then
+			return true, out
+		end
+		return true, out, { case = name, values = more, parts = parts }
+--rivet:else keep
 		for i, field in case do
 			local fits, value = rivet_decode(field[2], values[field[1]])
 			if not fits then
@@ -1812,17 +1875,40 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 			out[i + 1] = value
 		end
 		return true, out
+--rivet:end keep
 --rivet:end case
 	elseif shape.maybe then
 		if raw == nil then
 			return true, nil
 		end
+--rivet:keep
+		return rivet_decode(shape.maybe, raw, all)
+--rivet:else keep
 		return rivet_decode(shape.maybe, raw)
+--rivet:end keep
 	elseif type(raw) ~= "table" then
 		return false, nil
 	elseif shape.list then
 		-- An item that does not fit is left out.
 		local out = {}
+--rivet:keep
+		local left = nil
+		for _, item in ipairs(raw) do
+			local fits, value, rest = rivet_decode(shape.list, item, all)
+			if fits and (rest == nil or not rest.whole) then
+				table.insert(out, value)
+				if rest ~= nil then
+					rivet_unread[value] = rest
+				end
+			elseif all then
+				return false, nil
+			else
+				left = left or {}
+				table.insert(left, item)
+			end
+		end
+		return true, out, left
+--rivet:else keep
 		for _, item in ipairs(raw) do
 			local fits, value = rivet_decode(shape.list, item)
 			if fits and value ~= nil then
@@ -1830,8 +1916,29 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 			end
 		end
 		return true, out
+--rivet:end keep
 	elseif shape.map then
 		local out = {}
+--rivet:keep
+		local left = nil
+		for k, item in raw do
+			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
+			local fits, value, rest = rivet_decode(shape.map, item, all)
+			if key_fits and fits then
+				out[key] = value
+				if rest ~= nil then
+					left = left or {}
+					left[tostring(k)] = { rest = rest }
+				end
+			elseif all then
+				return false, nil
+			else
+				left = left or {}
+				left[tostring(k)] = { raw = item }
+			end
+		end
+		return true, out, left
+--rivet:else keep
 		for k, item in raw do
 			local key_fits, key = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
 			local fits, value = rivet_decode(shape.map, item)
@@ -1840,28 +1947,106 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 			end
 		end
 		return true, out
+--rivet:end keep
 --rivet:set
 	elseif shape.set then
 		-- Kept as a map to true. A map to bools an older save kept holds the
 		-- keys set to true, and a list holds its items.
 		local out = {}
+--rivet:keep
+		local left = nil
+--rivet:end keep
 		for k, item in raw do
-			local fits, value
-			if item == true then
-				fits, value = rivet_decode(shape.key, if shape.key == "int" then tonumber(k) else k)
-			elseif item ~= false then
-				fits, value = rivet_decode(shape.key, item)
+			local at = if item == true then k else item
+			local fits, value = false, nil
+			if item ~= false then
+				fits, value = rivet_decode(shape.key, if item == true and shape.key == "int" then tonumber(k) else at)
 			end
-			if fits and value ~= nil then
+			if fits then
 				out[value] = true
+--rivet:keep
+			elseif item ~= false and all then
+				return false, nil
+			elseif type(at) == "string" or type(at) == "number" then
+				left = left or {}
+				left[tostring(at)] = true
+--rivet:end keep
 			end
 		end
+--rivet:keep
+		return true, out, left
+--rivet:else keep
 		return true, out
+--rivet:end keep
 --rivet:end set
 	end
 	-- A struct: a field that does not fit takes its default, and a struct
 	-- missing a field with none does not fit.
 	local out = {}
+--rivet:keep
+	return rivet_read(out, shape.fields, raw, all, false) == nil, out
+end
+-- Reads a struct's fields into `out`, and gives the name of one that keeps
+-- the struct from being read. With `top` it is the whole save, where a field
+-- that isn't there leaves what `out` has.
+local rivet_names = {}
+function rivet_read(out: any, fields: { any }, raw: any, all: boolean?, top: boolean): string?
+	local left = rivet_unread[out] or { parts = {}, more = {} }
+	for _, field in fields do
+		local name = field[1]
+		local v = raw[name]
+		if v == nil and field[4] ~= nil then
+			v = raw[field[4]]
+		end
+		left.parts[name] = nil
+		if v == nil and top then
+			continue
+		end
+		local fits, value, rest = rivet_decode(field[2], v, all)
+		if fits then
+			out[name] = value
+			left.parts[name] = if rest ~= nil then { rest = rest } else nil
+		elseif all and v ~= nil then
+			return name
+		else
+			if field[3] ~= nil then
+				out[name] = field[3]()
+			elseif not top then
+				return name
+			end
+			if v ~= nil then
+				local part = { raw = v, seen = nil }
+				if out[name] ~= nil then
+					_, part.seen = rivet_encode(field[2], out[name])
+				end
+				left.parts[name] = part
+			end
+		end
+	end
+	if not top then
+		local names = rivet_names[fields]
+		if names == nil then
+			names = {}
+			for _, field in fields do
+				names[field[1]] = true
+				if field[4] ~= nil then
+					names[field[4]] = true
+				end
+			end
+			rivet_names[fields] = names
+		end
+		for k, v in raw do
+			if not names[k] then
+				left.more[k] = v
+			end
+		end
+	end
+	if next(left.parts) ~= nil or next(left.more) ~= nil then
+		rivet_unread[out] = left
+	end
+	return nil
+end
+--rivet:else keep
 	for _, field in shape.fields do
 		local v = raw[field[1]]
 		if v == nil and field[4] ~= nil then
@@ -1878,9 +2063,17 @@ local function rivet_decode(shape: any, raw: any): (boolean, any)
 	end
 	return true, out
 end
+--rivet:end keep
 -- The JSON a data store keeps for a value. A number that is NaN or infinite,
 -- or a string that is not UTF-8, gives false: the save leaves it out.
+--rivet:keep
+-- With `keep`, what a load couldn't read goes back in: `left`, or what was
+-- kept for the value itself.
+local rivet_field
+function rivet_encode(shape: any, v: any, keep: boolean?, left: any): (boolean, any)
+--rivet:else keep
 local function rivet_encode(shape: any, v: any): (boolean, any)
+--rivet:end keep
 	if type(shape) == "string" then
 		if shape == "int" or shape == "number" then
 			return v * 0 == 0, v
@@ -1899,17 +2092,40 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		end
 		return true, out
 	end
+--rivet:keep
+	if keep and left == nil and type(v) == "table" then
+		left = rivet_unread[v]
+	end
+--rivet:end keep
 	if shape.cases then
+--rivet:keep
+		if left ~= nil and left.case == shape.cases[v + 1] then
+			return true, { [left.case] = left.values }
+		end
+--rivet:end keep
 		return true, shape.cases[v + 1]
 --rivet:case
 	elseif shape.tags then
 		local case = shape.tags[v[1]]
+--rivet:keep
+		-- What was kept for a case goes with it.
+		if left ~= nil and left.case ~= v[1] then
+			left = nil
+		end
+		if case.whole then
+			return true, if left ~= nil then { [v[1]] = left.values } else v[1]
+		end
+		local out = if left ~= nil then table.clone(left.values) else {}
+		for i, field in case do
+			local fits, value = rivet_encode(field[2], v[i + 1], keep, if left ~= nil then left.parts[field[1]] else nil)
+--rivet:else keep
 		if case.whole then
 			return true, v[1]
 		end
 		local out = {}
 		for i, field in case do
 			local fits, value = rivet_encode(field[2], v[i + 1])
+--rivet:end keep
 			if not fits then
 				return false, nil
 			end
@@ -1921,26 +2137,54 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		if v == nil then
 			return true, nil
 		end
+--rivet:keep
+		return rivet_encode(shape.maybe, v, keep, left)
+--rivet:else keep
 		return rivet_encode(shape.maybe, v)
+--rivet:end keep
 	elseif shape.list then
 		local out = {}
 		for _, item in v do
+--rivet:keep
+			local fits, value = rivet_encode(shape.list, item, keep)
+--rivet:else keep
 			local fits, value = rivet_encode(shape.list, item)
+--rivet:end keep
 			if not fits then
 				return false, nil
 			end
 			table.insert(out, value)
 		end
+--rivet:keep
+		if left ~= nil then
+			table.move(left, 1, #left, #out + 1, out)
+		end
+--rivet:end keep
 		return true, out
 	elseif shape.map then
 		local out = {}
 		for k, item in v do
+			local key = if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)
+--rivet:keep
+			local part = if left ~= nil then left[key] else nil
+			local fits, value = rivet_encode(shape.map, item, keep, if part ~= nil then part.rest else nil)
+--rivet:else keep
 			local fits, value = rivet_encode(shape.map, item)
+--rivet:end keep
 			if not fits or (shape.key == "string" and utf8.len(k) == nil) then
 				return false, nil
 			end
-			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = value
+			out[key] = value
 		end
+--rivet:keep
+		if left ~= nil then
+			for key, part in left do
+				if part.raw ~= nil and out[key] == nil then
+					out[key] = part.raw
+				end
+			end
+		end
+--rivet:end keep
 		return true, out
 --rivet:set
 	elseif shape.set then
@@ -1951,9 +2195,47 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 			end
 			out[if type(shape.key) == "table" then shape.key.cases[k + 1] else tostring(k)] = true
 		end
+--rivet:keep
+		if left ~= nil then
+			for key in left do
+				out[key] = true
+			end
+		end
+--rivet:end keep
 		return true, out
 --rivet:end set
 	end
+--rivet:keep
+	local out = if left ~= nil then table.clone(left.more) else {}
+	for _, field in shape.fields do
+		local fits, value = rivet_field(field, v, keep)
+		if not fits then
+			return false, nil
+		end
+		out[field[1]] = value
+	end
+	return true, out
+end
+-- The JSON of one field of a struct or a save. One a load couldn't read is
+-- what was saved, until the game sets it.
+function rivet_field(field: any, holder: any, keep: boolean?): (boolean, any)
+	local name = field[1]
+	local v = holder[name]
+	local left = if keep then rivet_unread[holder] else nil
+	local part = if left ~= nil then left.parts[name] else nil
+	local fits, value = true, nil
+	if v ~= nil then
+		fits, value = rivet_encode(field[2], v, keep, if part ~= nil then part.rest else nil)
+	end
+	if part ~= nil and part.raw ~= nil then
+		if fits and rivet_same(value, part.seen) then
+			return true, part.raw
+		end
+		left.parts[name] = nil
+	end
+	return fits, value
+end
+--rivet:else keep
 	local out = {}
 	for _, field in shape.fields do
 		local fits, value = rivet_encode(field[2], v[field[1]])
@@ -1963,7 +2245,8 @@ local function rivet_encode(shape: any, v: any): (boolean, any)
 		out[field[1]] = value
 	end
 	return true, out
-end"#;
+end
+--rivet:end keep"#;
 
 /// A saved struct or player struct a client reads as `.mine`: each change on
 /// the server marks its record, or every record of its kind, and the marked
@@ -2486,8 +2769,16 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 	--rivet:end play
 	-- One write, with the lock checked inside the same UpdateAsync: if
 	-- another server has taken the save, nothing is written and this server
-	-- stops saving it. Keys the struct doesn't know are kept, so an older
-	-- server never erases what a newer one added.
+	-- stops saving it. Keys the struct doesn't know are kept, and so is what a
+	-- load couldn't read, so no server erases what another version saved.
+	-- `rivet_versions` holds the newest version of each place that wrote it.
+	-- A playtest in Studio is no version, so it reads what it can.
+	-- UNFIT stands for a field no save can hold, in a trade's.
+	local UNFIT = {}
+	local PLACE, VERSION = tostring(game.PlaceId), if studio then 0 else game.PlaceVersion
+	local function versions(data): any
+		return if type(data.rivet_versions) == "table" then data.rivet_versions else {}
+	end
 	local function write(saved, player, session): boolean
 		local record = session.record
 		local last, lost, left_out, holds = false, false, 0, 0
@@ -2500,34 +2791,46 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				end
 				last, lost, left_out, holds = session.final, false, 0, session.asked
 				local out = if type(data) == "table" then data else {}
-				-- A trade not yet marked in RivetTrades is written as if it
-				-- hadn't happened; once marked, with what it changed as it
-				-- was before, which a load reads unless the trade is done.
+				-- While a trade is under way the store gets the save as it was
+				-- when the trade began, and nothing done since: before it is
+				-- marked in RivetTrades without the trade, and then with it,
+				-- and with what it changed as it was before, which a load
+				-- reads unless the trade is done.
 				local trade = session.trade
-				local hide = trade ~= nil and not trade.marked
+				local all = nil
+				if trade ~= nil then
+					all = if trade.marked then trade.after else trade.whole
+					if not trade.marked then
+						holds = trade.asked
+					end
+				end
 				for _, field in saved.fields do
-					local v = record[field[1]]
-					if hide and trade.changed[field[1]] then
-						out[field[1]] = trade.before[field[1]]
-					elseif v == nil then
-						out[field[1]] = nil
+					local fits, value
+					if all ~= nil then
+						value = all[field[1]]
+						fits = value ~= UNFIT
 					else
-						local fits, value = rivet_encode(field[2], v)
-						if fits then
-							out[field[1]] = value
-						else
-							left_out += 1
-						end
+						fits, value = rivet_field(field, record, true)
+					end
+					if fits then
+						out[field[1]] = value
+					else
+						left_out += 1
 					end
 					if field[4] ~= nil then
 						out[field[4]] = nil
 					end
 				end
 				-- The purchases given, newest last, so none is given twice.
-				out.rivet_receipts = if #session.bought > 0 then table.clone(session.bought) else nil
+				local bought = if trade ~= nil then trade.bought else session.bought
+				out.rivet_receipts = if #bought > 0 then table.clone(bought) else nil
 				out.rivet_trade = if trade ~= nil and trade.marked
 					then { id = trade.id, before = trade.before, cleared = trade.cleared }
 					else nil
+				if VERSION > 0 then
+					out.rivet_versions = versions(out)
+					out.rivet_versions[PLACE] = math.max(out.rivet_versions[PLACE] or 0, VERSION)
+				end
 				if last then
 					meta.rivet_lock = nil
 				end
@@ -2555,6 +2858,12 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			warn(`{saved.name} for {player.Name} was not saved, and is tried again: {err}`)
 		end
 		return false
+	end
+	-- What is asked for while a trade is under way is written once it ends.
+	local function traded(session)
+		while session.trade ~= nil and session.live do
+			task.wait()
+		end
 	end
 	-- Waits until a save may be written once more.
 	local function pace(session)
@@ -2603,10 +2912,9 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		end
 		if last then
 			saved.leaving[player.UserId] = session
-			-- A trade under way ends first, so the last save holds its end.
-			while session.trade ~= nil and session.live do
-				task.wait()
-			end
+		end
+		traded(session)
+		if last then
 			session.final = true
 		end
 		session.asked += 1
@@ -2625,6 +2933,9 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 	-- that takes, and gives `false` once this server no longer has the save.
 	-- With `once`, a write that failed gives `false` too.
 	local function save_now(saved, player, session, once: boolean?): boolean
+		if not once then
+			traded(session)
+		end
 		if not session.live then
 			return false
 		end
@@ -2652,6 +2963,9 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		local ok, raw, taken, told = false, nil, false, false
 		-- Since when another server is seen to hold the save.
 		local since: number? = nil
+		-- What this server can't read of a save that a newer version of the
+		-- game wrote: it leaves the save alone, for a newer server to load.
+		local newer: string? = nil
 		while true do
 			local err, blocked, odd = nil, false, nil
 			if saved.leaving[player.UserId] ~= nil then
@@ -2664,10 +2978,18 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 					store(saved):UpdateAsync(key, function(data, info)
 						local meta = if info then info:GetMetadata() else {}
 						local held = meta.rivet_lock
-						blocked, taken, odd = false, false, nil
+						blocked, taken, odd, newer = false, false, nil, nil
 						if data ~= nil and type(data) ~= "table" then
 							odd = `{key} holds a {type(data)}, which no saved struct wrote`
 							return nil
+						end
+						if data ~= nil and VERSION > 0 and (versions(data)[PLACE] or 0) > VERSION then
+							local trade = if type(data.rivet_trade) == "table" then data.rivet_trade.before else nil
+							newer = rivet_read(saved.fresh(), saved.fields, data, true, true)
+								or rivet_read(saved.fresh(), saved.fields, trade or {}, true, true)
+							if newer ~= nil then
+								return nil
+							end
 						end
 						if held ~= nil and held ~= lock then
 							since = since or os.clock()
@@ -2686,7 +3008,9 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 						return (if data == nil then {} else data), { player.UserId }, meta
 					end)
 				end, at)
-				if ok and odd ~= nil then
+				if ok and newer ~= nil then
+					ok, err = false, `a newer version of the game saved it, and this server can't read its \`{newer}\``
+				elseif ok and odd ~= nil then
 					ok, err = false, odd
 				elseif ok and not blocked then
 					wrote(at)
@@ -2740,10 +3064,16 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				--rivet:play
 				saved.told[player] = true
 				--rivet:end play
-				warn(`{saved.name} for {player.Name} has not loaded, and is asked for again: {err}`)
+				warn(`{saved.name} for {player.Name} has not loaded{if newer then "" else ", and is asked for again"}: {err}`)
 				for _, f in saved.waiting do
 					task.spawn(f, player, tostring(err))
 				end
+			end
+			if newer ~= nil then
+				if #saved.waiting == 0 then
+					let_go(saved, player, "This server runs an older version of the game than your progress. None of it is lost. Please join again.")
+				end
+				return
 			end
 			if #saved.waiting == 0 and os.clock() - started >= GIVE_UP then
 				warn(`{saved.name} for {player.Name} did not load in {GIVE_UP} s, so they are asked to join again`)
@@ -2776,17 +3106,17 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				end
 			end
 			if type(raw) == "table" then
+				rivet_read(record, saved.fields, raw, false, true)
+				local unread = rivet_unread[record]
+				local names = {}
 				for _, field in saved.fields do
-					local v = raw[field[1]]
-					if v == nil and field[4] ~= nil then
-						v = raw[field[4]]
+					local part = if unread ~= nil then unread.parts[field[1]] else nil
+					if part ~= nil and part.raw ~= nil then
+						table.insert(names, `\`{field[1]}\``)
 					end
-					if v ~= nil then
-						local fits, value = rivet_decode(field[2], v)
-						if fits then
-							record[field[1]] = value
-						end
-					end
+				end
+				if #names > 0 then
+					warn(`{saved.name} for {player.Name} holds what this game can't read in {table.concat(names, ", ")}: it stays saved as it is, and the game has the default until it sets another`)
 				end
 			end
 		end
@@ -2819,50 +3149,25 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 	-- unless the trade is done; a "done" key is removed once set, and a key
 	-- that isn't there counts as done. So wherever a server stops, both
 	-- saves hold the trade or neither does.
-	local function same(a: any, b: any): boolean
-		if a == b then
-			return true
-		elseif type(a) ~= "table" or type(b) ~= "table" then
-			return false
-		end
-		for k, v in a do
-			if not same(v, b[k]) then
-				return false
-			end
-		end
-		for k in b do
-			if a[k] == nil then
-				return false
-			end
-		end
-		return true
-	end
-	-- What encoded gives for a field no save can hold: not false, which a
-	-- bool field holds.
-	local UNFIT = {}
 	-- Each field as a save holds it, UNFIT for one no save can hold.
 	local function encoded(saved, record)
 		local out = {}
 		for _, field in saved.fields do
-			local v = record[field[1]]
-			if v == nil then
-				out[field[1]] = nil
-			else
-				local fits, value = rivet_encode(field[2], v)
-				out[field[1]] = if fits then value else UNFIT
-			end
+			local fits, value = rivet_field(field, record, true)
+			out[field[1]] = if fits then value else UNFIT
 		end
 		return out
 	end
-	-- What a change did to one save: the fields it changed, as they were.
-	local function changes(saved, record, before)
-		local after = encoded(saved, record)
-		local changed, kept, cleared = {}, {}, {}
+	-- What a trade did to one save: all of it before and after, and the
+	-- fields it changed as they were.
+	local function changes(saved, session, before)
+		local after = encoded(saved, session.record)
+		local any, kept, cleared = false, {}, {}
 		for _, field in saved.fields do
 			local name = field[1]
 			local was, now = before[name], after[name]
-			if was ~= UNFIT and now ~= UNFIT and not same(was, now) then
-				changed[name] = true
+			if was ~= UNFIT and now ~= UNFIT and not rivet_same(was, now) then
+				any = true
 				if was == nil then
 					table.insert(cleared, name)
 				else
@@ -2870,30 +3175,214 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				end
 			end
 		end
-		return { changed = changed, before = kept, cleared = cleared, marked = false, id = "" }
+		return {
+			any = any, whole = before, after = after, before = kept, cleared = cleared,
+			bought = table.clone(session.bought), asked = session.asked, marked = false, id = "",
+		}
 	end
-	local function put_back(saved, record, trade)
-		local any = false
-		for _, field in saved.fields do
-			local name = field[1]
-			if trade.changed[name] then
-				any = true
-				local was = trade.before[name]
-				if was == nil then
-					record[name] = nil
-				else
-					local _, value = rivet_decode(field[2], was)
-					record[name] = value
-				end
+	-- A trade's own change to a save, apart from what the game does to it
+	-- until the trade has ended. What a trade takes is gone at once, and what
+	-- it gives comes when it is done, so nothing is used that may have to go
+	-- back. `noted` is a value before the trade: each table with what it held.
+	local function noted(shape: any, v: any): any
+		if type(shape) == "string" or shape.cases or v == nil then
+			return v
+		elseif shape.maybe then
+			return noted(shape.maybe, v)
+		elseif shape.tags then
+			local _, json = rivet_encode(shape, v, true)
+			return { of = v, json = json }
+		end
+		local parts, unread = {}, nil
+		if shape.fields then
+			for _, field in shape.fields do
+				parts[field[1]] = noted(field[2], v[field[1]])
+			end
+			local left = rivet_unread[v]
+			unread = if left ~= nil then table.clone(left.parts) else nil
+		else
+			for k, item in v do
+				parts[k] = if shape.set then true else noted(shape.list or shape.map, item)
 			end
 		end
-		if any then
-			if saved.touched then
-				saved.touched()
+		return { of = v, parts = parts, unread = unread }
+	end
+	-- A value as it was noted, in the tables it was in.
+	local function restored(shape: any, was: any): any
+		if type(shape) == "string" or shape.cases or was == nil then
+			return was
+		elseif shape.maybe then
+			return restored(shape.maybe, was)
+		elseif shape.tags then
+			local _, value = rivet_decode(shape, was.json)
+			return value
+		end
+		if shape.fields then
+			for _, field in shape.fields do
+				was.of[field[1]] = restored(field[2], was.parts[field[1]])
 			end
-			if saved.mirror then
-				saved.mirror(saved, record)
+			if was.unread ~= nil then
+				rivet_unread[was.of].parts = table.clone(was.unread)
 			end
+		else
+			table.clear(was.of)
+			for k, item in was.parts do
+				was.of[k] = if shape.set then true else restored(shape.list or shape.map, item)
+			end
+		end
+		return was.of
+	end
+	-- Finds what the trade changed in a value: gives the value until the
+	-- trade has ended, and the change, or nil when there is none.
+	local split
+	local function split_items(shape: any, was: any, now: any): (any, any)
+		local change = { gained = {}, lost = {}, parts = {}, of = now }
+		if shape.list then
+			local number = shape.list == "int" or shape.list == "number"
+			if number and #now == #was.parts then
+				for i, item in was.parts do
+					now[i], change.parts[i] = split(shape.list, item, now[i])
+				end
+				return now, if next(change.parts) ~= nil then change else nil
+			end
+			-- Each item of the one that is in the other, a table by itself.
+			local plain = number or type(shape.list) == "string" or shape.list.cases
+			local left, notes = {}, {}
+			for _, item in was.parts do
+				local key = if plain then item else item.of
+				left[key] = (left[key] or 0) + 1
+				notes[key] = item
+			end
+			local stayed = {}
+			for i, item in now do
+				if (left[item] or 0) > 0 then
+					left[item] -= 1
+					stayed[item] = (stayed[item] or 0) + 1
+					if not plain then
+						_, change.parts[item] = split(shape.list, notes[item], item)
+					end
+				else
+					table.insert(change.gained, { i, item })
+				end
+			end
+			for i, item in was.parts do
+				local key = if plain then item else item.of
+				if (stayed[key] or 0) > 0 then
+					stayed[key] -= 1
+				else
+					table.insert(change.lost, { i, item })
+				end
+			end
+			for i = #change.gained, 1, -1 do
+				table.remove(now, change.gained[i][1])
+			end
+		else
+			for k, item in was.parts do
+				if now[k] == nil then
+					change.lost[k] = item
+				end
+			end
+			local number = shape.map == "int" or shape.map == "number"
+			for k, item in table.clone(now) do
+				if was.parts[k] == nil then
+					change.gained[k] = item
+					now[k] = nil
+				elseif not shape.set then
+					now[k], change.parts[k] = split(shape.map, was.parts[k], item)
+				end
+			end
+			change.counts = number
+		end
+		if next(change.gained) == nil and next(change.lost) == nil and next(change.parts) == nil then
+			return now, nil
+		end
+		return now, change
+	end
+	function split(shape: any, was: any, now: any): (any, any)
+		if type(shape) ~= "string" and shape.maybe then
+			if was == nil or now == nil then
+				return nil, if was == now then nil else { was = was, now = now, gift = was == nil }
+			end
+			return split(shape.maybe, was, now)
+		elseif shape == "int" or shape == "number" then
+			local held = math.min(was, now)
+			return held, if was == now then nil else { was = was, now = now, held = held }
+		elseif type(shape) == "string" or shape.cases then
+			return now, if was == now then nil else { was = was, now = now }
+		elseif shape.tags then
+			local _, json = rivet_encode(shape, now, true)
+			return now, if rivet_same(was.json, json) then nil else { was = was, now = now }
+		elseif shape.fields then
+			if now ~= was.of then
+				return now, { was = was, now = now }
+			end
+			local parts = {}
+			for _, field in shape.fields do
+				local name = field[1]
+				now[name], parts[name] = split(field[2], was.parts[name], now[name])
+			end
+			return now, if next(parts) ~= nil then { of = now, parts = parts, unread = was.unread } else nil
+		end
+		return split_items(shape, was, now)
+	end
+	-- Ends a trade's change to a value, which may have changed since: gives
+	-- what the trade gave when it is `done`, or else what it took.
+	local function ended(shape: any, v: any, change: any, done: boolean): any
+		if change == nil then
+			return v
+		elseif type(shape) ~= "string" and shape.maybe then
+			shape = shape.maybe
+		end
+		if change.gift then
+			return if done then change.now else v
+		elseif change.held ~= nil then
+			local whole = if done then change.now else change.was
+			return if v == change.held then whole else (v or 0) + whole - change.held
+		elseif change.parts == nil then
+			-- What was set in its place since stays.
+			return if done or v ~= change.now then v else restored(shape, change.was)
+		elseif shape.fields then
+			for _, field in shape.fields do
+				local name = field[1]
+				local part = change.parts[name]
+				if part ~= nil then
+					change.of[name] = ended(field[2], change.of[name], part, done)
+					if not done and change.unread ~= nil then
+						rivet_unread[change.of].parts[name] = change.unread[name]
+					end
+				end
+			end
+			return v
+		end
+		v = v or {}
+		local item_shape = shape.list or shape.map
+		for k, part in change.parts do
+			if type(k) == "table" then
+				ended(item_shape, k, part, done)
+			elseif v[k] ~= nil or part.held ~= nil then
+				v[k] = ended(item_shape, v[k], part, done)
+			end
+		end
+		for k, item in if done then change.gained else change.lost do
+			if shape.list then
+				local at = math.min(item[1], #v + 1)
+				table.insert(v, at, if done then item[2] else restored(item_shape, item[2]))
+			elseif change.counts then
+				v[k] = (v[k] or 0) + item
+			elseif shape.set then
+				v[k] = true
+			elseif done or v[k] == nil then
+				v[k] = if done then item else restored(item_shape, item)
+			end
+		end
+		return v
+	end
+	local function shown(saved, record)
+		if saved.touched then
+			saved.touched()
+		end
+		if saved.mirror then
+			saved.mirror(saved, record)
 		end
 	end
 	-- Ends a trade in RivetTrades: done when `keep`, else undone, unless
@@ -2949,31 +3438,36 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		end
 		local sa, sb = saved.sessions[a], saved.sessions[b]
 		local ra, rb = sa.record, sb.record
+		local shape = { fields = saved.fields }
+		local na, nb = noted(shape, ra), noted(shape, rb)
 		local ea, eb = encoded(saved, ra), encoded(saved, rb)
 		local ran, err = pcall(change, ra, rb)
-		local ta, tb = changes(saved, ra, ea), changes(saved, rb, eb)
-		if not ran then
-			put_back(saved, ra, ta)
-			put_back(saved, rb, tb)
-			error(err, 0)
+		local ta, tb = changes(saved, sa, ea), changes(saved, sb, eb)
+		local _, ca = split(shape, na, ra)
+		local _, cb = split(shape, nb, rb)
+		local kept: boolean? = nil
+		local function finish(did: boolean)
+			ended(shape, ra, ca, did)
+			ended(shape, rb, cb, did)
+			sa.trade, sb.trade = nil, nil
+			shown(saved, ra)
+			shown(saved, rb)
+			kept = did
 		end
 		-- A trade that changes nothing was refused by its own lines.
-		if next(ta.changed) == nil and next(tb.changed) == nil then
+		if not ran or not (ta.any or tb.any) then
+			finish(false)
+			if not ran then
+				error(err, 0)
+			end
 			return false
 		end
 		local at = crash.epoch
 		local id = HttpService:GenerateGUID(false)
 		ta.id, tb.id = id, id
 		sa.trade, sb.trade = ta, tb
-		local kept: boolean? = nil
-		local function finish(did: boolean)
-			if not did then
-				put_back(saved, ra, ta)
-				put_back(saved, rb, tb)
-			end
-			sa.trade, sb.trade = nil, nil
-			kept = did
-		end
+		shown(saved, ra)
+		shown(saved, rb)
 		-- In a thread of its own: what ends the thread that asked, a
 		-- Lifetime or a stop, must not leave the trade half made.
 		task.spawn(function()
@@ -6286,7 +6780,7 @@ pub fn numbers(server: bool) -> String {
 
 /// The same for a play build's tests off Roblox, where nothing changes them.
 pub const NUMBERS_KEPT: &str = r#"local rivet_was: {number} = rivet_n
-local function rivet_numbers_at(_name: string, _step: number) end"#;
+local function rivet_numbers_at(_name: string, _step: number, _ahead: (() -> number)?) end"#;
 
 const NUMBERS: &str = r#"local rivet_was: {number} = table.clone(rivet_n)
 local rivet_tuned, rivet_numbers_at
@@ -6343,8 +6837,8 @@ do
 		table.insert(writes, write)
 	end
 
-	function rivet_numbers_at(name: string, step: number)
-		steps[name] = { step = step, heard = os.clock() }
+	function rivet_numbers_at(name: string, step: number, ahead: (() -> number)?)
+		steps[name] = { step = step, ahead = ahead, heard = os.clock() }
 		for i = #changes, 1, -1 do
 			local at = changes[i].at[name]
 			if at and step < at then
@@ -6373,9 +6867,11 @@ do
 	-- RIVET_SIDE
 end"#;
 
-const NUMBERS_SERVER: &str = r#"	-- Steps ahead of the server's a change waits: a client's own steps run
-	-- ahead by the way there and back.
-	local AHEAD = 24
+const NUMBERS_SERVER: &str = r#"	-- A change waits until the client farthest ahead has heard it: its own
+	-- steps run ahead by the way there and back, which its hands told, and
+	-- these many more are for a message that comes late.
+	local SPARE = 3
+	local MOST = 45
 	local count = 0
 
 	local function write_pairs(values: { [number]: number }): string
@@ -6407,7 +6903,12 @@ const NUMBERS_SERVER: &str = r#"	-- Steps ahead of the server's a change waits: 
 		local at = {}
 		for name, ran in steps do
 			if os.clock() - ran.heard < 1 then
-				at[name] = ran.step + AHEAD
+				local ahead = if ran.ahead then ran.ahead() else 0
+				at[name] = ran.step + math.min(ahead + SPARE, MOST)
+				-- Never before a change asked for earlier, which it replaces.
+				for _, change in changes do
+					at[name] = math.max(at[name], change.at[name] or 0)
+				end
 			end
 		end
 		count += 1

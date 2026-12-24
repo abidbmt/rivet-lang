@@ -1,13 +1,13 @@
 # The first evening
 
-The smallest version of the big game (step 5 of the plan), in grey boxes: 37 people of one community, one side of them, in a valley of 1,500 by 600 metres. One officer, four squads of nine, each with a leader and a medic. Programs fill every seat a player doesn't take.
+The smallest version of the big game (step 5 of the plan), in grey boxes: 38 people of one community, one side of them, in a valley of 1,500 by 600 metres. One officer, four squads of nine, each with a leader and a medic. Programs fill every seat a player doesn't take.
 
 It is built in parts, and each is played before the next:
 
 1. **The order.** Here now.
 2. **A man down.** Here now: wounded, carried, treated, or dead for good.
 3. **Forty against a hundred.** Here now: programs on the other side that hold, fall back and come again.
-4. A whole evening played by programs, a hundred times.
+4. **A whole evening.** Here now: ninety minutes, played by programs a hundred times.
 
 ## The order
 
@@ -50,7 +50,28 @@ Two and a half men of theirs for each seat of ours hold the five places. They gi
 
 A step has 16.7 ms. Sending to forty players isn't in it, since a test on Roblox has none. Off Roblox each player is sent 7 KB a second at the camp and 52 KB in a fight of 76 men.
 
-An evening can also be played in fast time ([fast.rivet](fast.rivet)): the same rules, walls and minds with dice for the bullets, ninety minutes in about forty seconds. The dice are set so that an attack and a defence come out as they do with real bullets.
+An evening can also be played in fast time ([fast.rivet](fast.rivet)): the same rules, walls and minds with dice for the bullets, ninety minutes in some fifteen seconds. The dice are set so that an attack and a defence come out as they do with real bullets.
+
+## A whole evening
+
+The clock on the wall says 19:00 when it begins and 20:30 when it ends. It ends sooner when all five places are ours, or when the camp is lost. Everybody hears of the last five minutes, and then sees how it went, how many died, and each person they were.
+
+- **A leader calls out** what he does and what he sees, and only his own squad hears it, within 60 metres.
+- **Pouches fill** at the camp, behind the truck and at every place that is held, a magazine every three seconds, while there is nobody to shoot at.
+- **The officer's program** sends all squads but one, and every ten minutes the one that waited changes with another. It goes to the front itself.
+
+A hundred evenings, each played by programs alone, in fast time:
+
+| | |
+|---|---|
+| Evenings in which nobody but the doctor had nothing to do for more than 20 minutes | 98 |
+| The longest anybody had, in all of them | 23 minutes |
+| Won before the end | 11, the first after 71 minutes |
+| Lost | 0 |
+| Dead of ours in an evening, in the middle | 67, about two for each of the 38 |
+| Places held at the end | 4 in 67 evenings, 3 in 15, all 5 in 11, fewer in 7 |
+
+A rifleman's ninety minutes, on average: 41 fighting, 30 waiting, 10 walking, 2 riding, 2 helping or limping, 4 lying wounded, and half a minute of black screen. The doctor waits all evening, so no player is given that seat. [tally.rivet](tally.rivet) keeps these counts.
 
 ## Files
 
@@ -67,6 +88,7 @@ An evening can also be played in fast time ([fast.rivet](fast.rivet)): the same 
 | [kept.rivet](kept.rivet) | The only file that knows how a player's life is kept. Behind it, from the trial: [life.rivet](life.rivet), [keeper.rivet](keeper.rivet), [papers.rivet](papers.rivet), [shelf.rivet](shelf.rivet), [rolls.rivet](rolls.rivet) |
 | [north.rivet](north.rivet) | The other side: where it is, when it gives up, and when it comes again |
 | [eyes.rivet](eyes.rivet), [fighters.rivet](fighters.rivet), [aimers.rivet](aimers.rivet) | What a program sees, where it takes cover, and what its hands do with the gun |
+| [over.rivet](over.rivet), [tally.rivet](tally.rivet) | How an evening ends, and what it was for each who played it |
 | [fast.rivet](fast.rivet) | An evening without bodies, a second a step |
 | [bodies.rivet](bodies.rivet) | The bodies of the programs: a task done by the same hands a player has |
 | [valley.rivet](valley.rivet), [farm.rivet](farm.rivet), [field.rivet](field.rivet) | The camp and five places, and the list of boxes they are |

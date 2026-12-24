@@ -449,12 +449,20 @@ test("a new driver's own keys work at once, a key pressed before is no press, an
     expect(hers.at.thing(truck.id)!.own().left == left)
     expect(his.at.thing(truck.id) == nil)
 
+    -- Who is near is looked at every 15 steps. He hears of the truck before the next time.
+    while (server.at.tick + players[2].UserId) % 15 != 1 {
+        run(1)
+    }
+
     -- Ben presses for his own, and takes hers a moment after, from afar.
     his.hands.honk.press()
-    run(60)
+    run(14)
     let before = heard[1].len()
+
     server.lead(truck, players[2])
-    run(30)
+    run(14)
+    expect(his.at.thing(truck.id) != nil)
+    run(16)
     let its = his.at.thing(truck.id)!
     expect(its.player == players[2] and its.own().left == left)
     expect(heard[1].len() == before)

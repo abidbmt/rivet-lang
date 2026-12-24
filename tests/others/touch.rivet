@@ -197,7 +197,7 @@ test("two cars that lean on each other at 700 km/h are in one place on every scr
         var all_hits = 0
         var heard = 0
 
-        for seed in 3..4 {
+        for seed in 3..6 {
             let r = race(players, seed, way, 60)
             let truth: [int: Vector3] = [:]
             let touches: [int] = []

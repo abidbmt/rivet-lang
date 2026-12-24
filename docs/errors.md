@@ -1487,7 +1487,7 @@ main.rivet:1:7: error[plugin]: `plugin` is there only in a Studio plugin
    help: a Studio plugin is a folder whose rivet.toml has `[plugin]`
 ```
 
-A Studio plugin is a folder whose rivet.toml has `[plugin]`. Only a plugin has `plugin`, `Selection` and Studio's other tools. `PlaceSettings` is one of them: Roblox gives a game's script `nil` for it, so a game can't read its place's switches. A plugin has no players, client or saves, so `client`, `saved struct` and remotes have nothing to do in one.
+A Studio plugin is a folder whose rivet.toml has `[plugin]`. Only a plugin has `plugin`, `Selection` and Studio's other tools. `StudioService` and `DraggerService` are among them, and so is `PlaceSettings`: Roblox gives a game's script `nil` for it, so a game can't read its place's switches. A plugin has no players, client or saves, so `client`, `saved struct` and remotes have nothing to do in one.
 
 ## `files`: files, `use`, `pub` and packages
 
@@ -1580,6 +1580,14 @@ A warning marks code that checks but is likely a slip. It never stops a build, a
 | `Color3.new(255, 0, 0)` | `Color3.new` takes 0 to 1 | `Color3.fromRGB(255, 0, 0)` |
 | `TextLabel(Text: title)`, where `let title = announce("Round {round}")` changes something | a screen reads a value worked out once, so it won't follow what that value read; so does `label(announce(...))`, and a value given to a parameter that takes many | work the value out without changing anything, or set the property where it can follow what it reads |
 | `Part(Position: Vector3(x, 0, 0))` in a loop that sets `x` again before anything waits | each Part follows `x`, so all of them end at its last value | the `let` it shows, on the line before, which keeps the value as it is now |
+| `TextLabel(Text: line())`, where `let line = \|\| "{coins} coins"` | a screen follows what a function of the file reads, not what a function value reads, nor what a function value that makes an Instance is given | `fn line() -> string` in the file |
+| a `loop` that waits and never ends, straight in a file | no line after it runs, and the game's tests never begin | `every(5) { ... }`, or `spawn { loop { ... } }` |
+| `if n >= 1 { } else if n >= 5 { }` | the first test takes all of the second's numbers, so that branch never runs | put the narrower test first |
+| `list.remove(i)` in a `for` over the same list, itself or in a function it calls | the rest move down a place, so the loop passes over the next one | `list.retain(\|item\| ...)`, or walk a copy, `for item in list.copy()` |
+| `part.Color = red` then `part.Color = orange`; `Part(Position: p, CFrame: c)` | the first is lost | remove it, or set what it was meant for |
+| a function's `ScreenGui(Parent: gui)` made as a line of another Instance's block | the block puts it in that Instance, so its own `Parent` is lost | make it on a line of its own, before the block |
+| `buyer.coins -= cost` then `seller.coins += cost`, two players' saves | a server that stops between the two saves loses the coins or doubles them | `Purse.trade(a, b, \|x, y\| { ... })`, which saves both or neither |
+| `Players.CharacterAutoLoads = false` in a game whose server makes the world | Roblox sends a player with no character only what is near the world's middle | the player's `ReplicationFocus`, or scenery each client makes |
 | `Moment.now() < (gift ?? Moment.now())` | `Moment.now()` read on both sides: on Roblox the two reads may differ or not | `let now = Moment.now()`, then `now < (gift ?? now)` |
 | a sort's function that is one `>=` or `<=` | it puts a tie both ways, so the sort turns tied items around | `>` or `<`, which `rivet fix` writes |
 | `"<b>{name}</b> won"` | a rich text tag in a string shows as written: a string's tags are plain text | a `Rich`: `let line: Rich = "..."`, `fn line() -> Rich`, or a label's `Text` with `RichText: true` |

@@ -1,0 +1,311 @@
+-- Who can see what over a large ground, asked on the server: hills hide, and woods deeper than one sees
+-- into. A game tells a player only of what they can see, so that no machine can show more. How to use it:
+-- docs/guides/seeing.md.
+--
+-- The ground is kept as heights, one for each square. A look goes along the line from the eye to a thing's
+-- upper edge, square by square, and over eight at a time where the line passes above everything. Lower parts
+-- of a thing need no look: what hides its top hides them too. Of what is hidden the place that hides it is
+-- kept, and looked at first the next time: as long as it still does, that is all the work.
+
+let BLOCK = 8               -- squares across a block
+let EDGE = 0.9              -- how far up a thing its upper edge is looked for
+let ASIDE = 0.4             -- of its width, to each side of its middle
+let AGAIN = 1.0             -- seconds: what is seen is looked at again after so long, and known until then
+let AHEAD = 0.5             -- seconds: what comes out so soon is seen already, since word of it takes time
+let FORGETS = 30            -- seconds
+let ROW = 262144
+
+struct RivetGlance {
+    seen: bool = false
+    due: number = 0         -- when to look again at what is seen
+    line: int = 1           -- which of the three lines saw it last
+
+    -- What hid it last, in studs, and whether that was a wood.
+    x: number = 0
+    z: number = 0
+    wood: bool = false
+
+    -- Where the two were when last asked, when that was, and whether it was asked for where they would be.
+    eye: Vector3 = Vector3.zero
+    at: Vector3 = Vector3.zero
+    asked: number = -10
+    ahead: bool = false
+
+    -- What hid it last, as a share of the way from one place to another.
+    fn share(self, from: Vector3, to: Vector3) -> number {
+        let way = to - from
+        ((self.x - from.X) * way.X + (self.z - from.Z) * way.Z) / (way.X * way.X + way.Z * way.Z)
+    }
+}
+
+pub struct Skyline {
+    left: number            -- studs
+    top: number
+    wide: int               -- squares
+    deep: int
+    cell: number
+    ground: buffer
+    roof: buffer            -- the ground, or how high the wood on it is
+    over: buffer            -- for each block, the highest roof in it and in those beside it
+    height: fn(number, number) -> number
+    wood: (fn(number, number) -> number)?
+    into: number
+    slack: number
+    glances: [int: RivetGlance] = [:]
+    swept: number = 0
+
+    -- The heights again between two corners, once the ground was dug up or a wood is gone.
+    fn changed(self, from: Vector3, to: Vector3) {
+        let a = math.clamp(math.floor((math.min(from.X, to.X) - self.left) / self.cell), 0, self.wide)
+        let b = math.clamp(math.ceil((math.max(from.X, to.X) - self.left) / self.cell), 0, self.wide)
+        let c = math.clamp(math.floor((math.min(from.Z, to.Z) - self.top) / self.cell), 0, self.deep)
+        let d = math.clamp(math.ceil((math.max(from.Z, to.Z) - self.top) / self.cell), 0, self.deep)
+        self.fill(a, b, c, d)
+    }
+
+    fn fill(self, a: int, b: int, c: int, d: int) {
+        let row = self.wide + 1
+        let wood = self.wood
+
+        for j in c..d {
+            for i in a..b {
+                let x = self.left + i * self.cell
+                let z = self.top + j * self.cell
+                let high = self.height(x, z)
+                buffer.writef32(self.ground, (j * row + i) * 4, high)
+                buffer.writef32(self.roof, (j * row + i) * 4, high + if let trees = wood { trees(x, z) } else { 0 })
+            }
+        }
+
+        let blocks = self.wide // BLOCK + 1
+
+        for q in math.max(c // BLOCK - 1, 0)..math.min(d // BLOCK + 1, self.deep // BLOCK) {
+            for p in math.max(a // BLOCK - 1, 0)..math.min(b // BLOCK + 1, self.wide // BLOCK) {
+                var most = -math.huge
+
+                for j in math.max(q * BLOCK - BLOCK, 0)..math.min(q * BLOCK + BLOCK * 2, self.deep) {
+                    for i in math.max(p * BLOCK - BLOCK, 0)..math.min(p * BLOCK + BLOCK * 2, self.wide) {
+                        most = math.max(most, buffer.readf32(self.roof, (j * row + i) * 4))
+                    }
+                }
+
+                buffer.writef32(self.over, (q * blocks + p) * 4, most)
+            }
+        }
+    }
+
+    -- Where on the way from one place to another something hides it, between two shares of the way: the share, less
+    -- than 0 when it is a wood, or 0 for nothing.
+    fn hides(self, from: Vector3, to: Vector3, first: number, last: number) -> number {
+        let cell = self.cell
+        let away = to - from
+        let far = math.max(math.sqrt(away.X * away.X + away.Z * away.Z) / cell, 1)
+        let steps = math.ceil(far)
+        let begin = math.max(math.floor(first * steps), 1)
+        let ends = math.min(math.ceil(last * steps), steps - 1)
+        let dx = away.X / steps / cell
+        let dz = away.Z / steps / cell
+        let dy = away.Y / steps
+        let pace = away.Magnitude / steps
+        let ground = self.ground
+        let roof = self.roof
+        let over = self.over
+        let wide = self.wide
+        let deep = self.deep
+        let row = wide + 1
+        let blocks = wide // BLOCK + 1
+        let slack = self.slack
+        let into = self.into
+        var through = 0.0
+        var step = begin
+
+        while step <= ends {
+            let x = (from.X - self.left) / cell + dx * step
+            let z = (from.Z - self.top) / cell + dz * step
+            let y = from.Y + dy * step
+            let i = math.floor(x)
+            let j = math.floor(z)
+
+            if i < 0 or j < 0 or i >= wide or j >= deep {
+                step += 1
+                continue
+            }
+
+            if math.min(y, y + dy * BLOCK) > buffer.readf32(over, (j // BLOCK * blocks + i // BLOCK) * 4) {
+                step += BLOCK
+                continue
+            }
+
+            let at = (j * row + i) * 4
+            let u = x - i
+            let v = z - j
+            let near = buffer.readf32(ground, at) * (1 - u) + buffer.readf32(ground, at + 4) * u
+            let next = buffer.readf32(ground, at + row * 4) * (1 - u) + buffer.readf32(ground, at + row * 4 + 4) * u
+
+            if y + slack < near * (1 - v) + next * v {
+                return step / steps
+            }
+
+            -- The nearest height of the wood, which has edges and no slopes.
+            if y < buffer.readf32(roof, ((j + math.round(v)) * row + i + math.round(u)) * 4) and into < math.huge {
+                through += pace
+
+                if through > into {
+                    return -step / steps
+                }
+            }
+
+            step += 1
+        }
+
+        0
+    }
+
+    -- How deep in the ground a line is at just one step of the way, the one nearest to `share`; less than 0 above it.
+    fn depth(self, from: Vector3, to: Vector3, share: number) -> number {
+        let cell = self.cell
+        let away = to - from
+        let steps = math.ceil(math.max(math.sqrt(away.X * away.X + away.Z * away.Z) / cell, 1))
+        let step = math.clamp(math.round(share * steps), 1, steps - 1)
+        let at = from + away * (step / steps)
+        let x = (at.X - self.left) / cell
+        let z = (at.Z - self.top) / cell
+        let i = math.floor(x)
+        let j = math.floor(z)
+
+        if i < 0 or j < 0 or i >= self.wide or j >= self.deep {
+            return -1
+        }
+
+        let ground = self.ground
+        let row = (self.wide + 1) * 4
+        let here = j * row + i * 4
+        let u = x - i
+        let v = z - j
+        let near = buffer.readf32(ground, here) * (1 - u) + buffer.readf32(ground, here + 4) * u
+        let next = buffer.readf32(ground, here + row) * (1 - u) + buffer.readf32(ground, here + row + 4) * u
+        near * (1 - v) + next * v - self.slack - at.Y
+    }
+
+    -- Whether an eye at one place sees anything of a thing that stands at another, `tall` and `wide` studs large.
+    fn sees(self, eye: Vector3, at: Vector3, tall: number = 5, wide: number = 2) -> bool {
+        self.look(RivetGlance(), eye, at, tall, wide)
+    }
+
+    fn look(self, glance: RivetGlance, eye: Vector3, at: Vector3, tall: number, wide: number) -> bool {
+        let away = Vector3(at.X - eye.X, 0, at.Z - eye.Z)
+
+        -- Beside the eye, or flung out of the world, or at no number at all.
+        if away.Magnitude < self.cell * 2 or not (away.Magnitude < (self.wide + self.deep) * self.cell * 2) {
+            return true
+        }
+
+        let aside = Vector3(-away.Z, 0, away.X).Unit * (wide * ASIDE)
+        let edge = at + Vector3(0, tall * EDGE, 0)
+
+        -- How much of the way is looked at first: about the place that hid it, or a wood as deep as one sees into.
+        let part = (if glance.wood { self.into + self.cell } else { self.cell }) / away.Magnitude
+
+        for turn in 0..2 {
+            let line = (glance.line - 1 + turn) % 3 + 1
+            let to = if line == 1 { edge } else if line == 2 { edge + aside } else { edge - aside }
+
+            -- What hid it last, first.
+            if glance.x != 0 {
+                let share = glance.share(eye, to)
+
+                if share > 0 and share < 1 {
+                    if not glance.wood and self.depth(eye, to, share) > 0 or self.hides(eye, to, share - part, share + part) != 0 {
+                        continue
+                    }
+                }
+            }
+
+            let share = self.hides(eye, to, 0, 1)
+
+            if share == 0 {
+                glance.line = line
+                return true
+            }
+
+            glance.x = math.lerp(eye.X, to.X, math.abs(share))
+            glance.z = math.lerp(eye.Z, to.Z, math.abs(share))
+            glance.wood = share < 0
+        }
+
+        false
+    }
+
+    -- The same for many who are asked for again and again, four times a second or so: `who` and `what` are the
+    -- numbers of the player and of the thing. What is seen is known for up to a second more, so that nothing
+    -- flickers behind a post. What is hidden is seen as soon as it is about to come out.
+    fn knows(self, who: int, eye: Vector3, what: int, at: Vector3, tall: number = 5, wide: number = 2) -> bool {
+        let key = who * ROW + what
+        let now = os.clock()
+
+        if now - self.swept > FORGETS {
+            self.sweep(now)
+        }
+
+        var glance = self.glances[key]
+
+        if glance == nil {
+            glance = RivetGlance()
+            self.glances[key] = glance!
+        }
+
+        let mine = glance!
+
+        if mine.seen and now < mine.due {
+            return true
+        }
+
+        -- What was hidden is looked for by turns where the two are and where they will soon be.
+        mine.ahead = not mine.seen and not mine.ahead and now > mine.asked and now - mine.asked < AGAIN
+        let share = if mine.ahead { AHEAD / (now - mine.asked) } else { 0 }
+        mine.seen = self.look(mine, eye + (eye - mine.eye) * share, at + (at - mine.at) * share, tall, wide)
+        mine.due = now + AGAIN * (0.8 + key % 7 * 0.06)
+        mine.eye = eye
+        mine.at = at
+        mine.asked = now
+        mine.seen
+    }
+
+    -- Nothing is kept of whom nobody asks for any more.
+    fn sweep(self, now: number) {
+        for (key, glance) in self.glances {
+            if now - glance.asked > FORGETS {
+                self.glances.remove(key)
+            }
+        }
+
+        self.swept = now
+    }
+
+    -- `height` gives the ground at a place, and `wood` how high the trees stand there above it, 0 for none.
+    -- `cell` is how far apart the heights are, `into` how far one sees into a wood, and `slack` how much of a
+    -- rise is let pass, since the ground between two heights isn't known.
+    fn of(from: Vector3, to: Vector3, height: fn(number, number) -> number, wood: (fn(number, number) -> number)? = nil, cell: number = 28, into: number = 90, slack: number = 1) -> Skyline {
+        let wide = math.ceil((to.X - from.X) / cell)
+        let deep = math.ceil((to.Z - from.Z) / cell)
+        let size = (wide + 1) * (deep + 1) * 4
+
+        let skyline = Skyline(
+            left: from.X,
+            top: from.Z,
+            wide: wide,
+            deep: deep,
+            cell: cell,
+            ground: buffer.create(size),
+            roof: buffer.create(size),
+            over: buffer.create((wide // BLOCK + 1) * (deep // BLOCK + 1) * 4),
+            height: height,
+            wood: wood,
+            into: if wood == nil { math.huge } else { into },
+            slack: slack,
+        )
+
+        skyline.fill(0, wide, 0, deep)
+        skyline
+    }
+}

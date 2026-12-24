@@ -104,8 +104,11 @@ pub fn succeed(evening: Evening) {
 
     if not (officer?.up() ?? false) {
         if let next = evening.men.find(|man| man.leads() and man.side == .South and man.up()) {
+            -- They trade places: whoever was the officer is one of that squad, should he live.
             if let down = officer {
                 evening.promote(down, .Rifleman)
+                down.squad = next.squad
+                down.paper.squad = next.squad
             }
 
             evening.promote(next, .Officer)

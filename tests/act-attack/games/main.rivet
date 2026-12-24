@@ -1,4 +1,5 @@
-use hunt.{cut, kind_of, plan_of, tried}
+use hunt.{cut, kind_of, plan_of, tried, Act, Plan}
+use net.{Net}
 
 -- Which games to play, and whether to cut those that go wrong down to what it takes. `../hunt.py` sets
 -- them.
@@ -36,4 +37,13 @@ test("random games") {
 
     print("{wrong} of {COUNT} wrong; with the kinds left out: {kinds}")
     expect(wrong == 0)
+}
+
+-- One that went wrong once and is hard to write shorter: the server did the dash two steps later than her
+-- screen had it, and its sound came before what it says of her cars.
+test("a sound that is told before the step it belongs to comes once") {
+    let players = [await join("Ana"), await join("Bo"), await join("Cy")]
+    let fault = tried(Plan(seed: 300545, players: 2, fps: [60, 60, 60], uneven: 0.5167693376541137, ping: 0.1, jitter: 0.057960729598999026, loss: 0, twice: 0, foes: 1, cars: 2, pets: true, reach: 0, nearer: 0, careful: false, together: true, seconds: 2.6573539078235626, acts: [Act(at: 0.7853106076664433, what: .Drive(who: 2, throttle: 0.3894309997558594, steer: 0.3061958312988282)), Act(at: 0.9969977976765279, what: .Way(who: 1, net: Net(ping: 0.4, jitter: 0.01916903257369995, loss: 15, twice: 5, silent: 2.6381565089194368))), Act(at: 1.2871395005715023, what: .Ride(who: 2, sits: true)), Act(at: 1.4943486559835755, what: .Silence(who: 1, seconds: 1.1430617153644562)), Act(at: 1.5077818422603784, what: .Fire(who: 1)), Act(at: 1.5576077989976493, what: .Stall(who: 2, seconds: 0.6989926993846893)), Act(at: 2.197259340728106, what: .Dash(who: 2))]), players)
+    print(fault ?? "nothing wrong")
+    expect(fault == nil)
 }

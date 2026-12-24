@@ -1,0 +1,198 @@
+use numbers.{METRE, numbers}
+use people.{Evening, Role, Trooper}
+
+-- What an evening was for each who played it. A seat is one person at a keyboard: when their character dies, the recruit
+-- who comes for it is theirs.
+
+pub enum Pastime {
+    Waits
+    Walks
+    Rides
+    Fights
+
+    -- Treats, carries, or is hurt and on his feet.
+    Cares
+
+    -- Down, and nobody has come yet.
+    Lies
+
+    -- The black screen.
+    Black
+}
+
+pub struct Seat {
+    role: Role
+    squad: int
+    man: int
+    at: Vector3
+    lives: int = 1
+
+    -- Seconds of each.
+    spent: [string: int] = [:]
+
+    -- How long nothing has happened to them, the longest that was, and when it ended.
+    idle: int = 0
+    longest: int = 0
+    longest_at: int = 0
+
+    -- The same for being without an enemy.
+    quiet: int = 0
+    quietest: int = 0
+
+    -- The last order or report on their paper.
+    news: int = 0
+    walk: int = 0
+}
+
+pub struct Tally {
+    seats: [Seat] = []
+
+    -- Who has none yet.
+    came: [int: bool] = [:]
+
+    -- The most seconds in which nobody of ours had an enemy, and when each place became whose.
+    still: int = 0
+    stillest: int = 0
+    turns: [string] = []
+    owned: [string: string] = [:]
+    won: int? = nil
+    lost: int? = nil
+}
+
+-- A walk that takes longer than this is something that happens.
+let A_WALK = 30
+
+fn does(seat: Seat, man: Trooper, clock: number) -> Pastime {
+    if man.down() {
+        return .Lies
+    }
+
+    let near = man.foe != 0 and (man.foe_at - man.at).Magnitude < numbers.fighting.fires * METRE
+
+    if near or clock - man.fired < 10 or man.scared > clock {
+        .Fights
+    } else if man.seat != 0 {
+        .Rides
+    } else if man.helps != 0 or man.carries != 0 or man.goes_to != 0 or not man.fit() {
+        .Cares
+    } else if (man.at - seat.at).Magnitude > 0.5 * METRE {
+        .Walks
+    } else {
+        .Waits
+    }
+}
+
+-- An order to a leader, or a report to the officer, is something that happens.
+fn news_of(man: Trooper) -> int {
+    var last = 0
+
+    for order in man.paper.orders {
+        last = math.max(last, order.id)
+    }
+
+    for report in man.paper.reports {
+        last = math.max(last, report.clock + 1000000)
+    }
+
+    last
+}
+
+-- One second of the evening.
+pub fn watch(tally: Tally, evening: Evening) {
+    let ours = evening.men.filter(|man| man.side == .South)
+    let clock = math.floor(evening.clock)
+
+    if tally.seats.len() == 0 {
+        for man in ours {
+            tally.seats.push(Seat(role: man.role, squad: man.squad, man: man.id, at: man.at))
+            tally.came[man.id] = true
+        }
+    }
+
+    for man in ours {
+        if tally.came[man.id] == nil {
+            -- Whoever has looked at the black screen the longest is next.
+            let free = tally.seats.filter(|seat| seat.man == 0)
+            free.sort(|a, b| a.idle > b.idle)
+            let seat = free.find(|_| true) ?? continue
+            tally.came[man.id] = true
+            seat.man = man.id
+            seat.at = man.at
+            seat.lives += 1
+        }
+    }
+
+    var fights = false
+
+    for seat in tally.seats {
+        let man = evening.man(seat.man)
+
+        if man == nil {
+            seat.man = 0
+        }
+
+        let now = if let man = man { does(seat, man, evening.clock) } else { Pastime.Black }
+        seat.spent["{now}"] += 1
+
+        if let man = man {
+            seat.role = man.role
+            seat.squad = man.squad
+            seat.at = man.at
+            let news = news_of(man)
+
+            if news != seat.news {
+                seat.news = news
+                seat.idle = 0
+            }
+        }
+
+        seat.walk = if now == .Walks { seat.walk + 1 } else { 0 }
+        seat.idle += 1
+        seat.quiet += 1
+
+        if now == .Fights {
+            fights = true
+            seat.quiet = 0
+        }
+
+        if seat.quiet > seat.quietest {
+            seat.quietest = seat.quiet
+        }
+
+        if seat.idle > seat.longest {
+            seat.longest = seat.idle
+            seat.longest_at = clock
+        }
+
+        match now {
+            Waits | Black => {}
+            Walks => {
+                if seat.walk > A_WALK {
+                    seat.idle = 0
+                }
+            }
+            _ => seat.idle = 0
+        }
+    }
+
+    tally.still = if fights { 0 } else { tally.still + 1 }
+    tally.stillest = math.max(tally.stillest, tally.still)
+
+    for owned in evening.owned {
+        let place = "{owned.place}"
+
+        if (tally.owned[place] ?? "{owned.side}") != "{owned.side}" {
+            tally.turns.push("{clock // 60} {place} {owned.side}")
+        }
+
+        tally.owned[place] = "{owned.side}"
+    }
+
+    if tally.won == nil and evening.owned.find(|owned| owned.side == .North) == nil {
+        tally.won = clock
+    }
+
+    if tally.lost == nil and evening.owned.find(|owned| owned.side == .South) == nil {
+        tally.lost = clock
+    }
+}

@@ -30,21 +30,8 @@ pub struct Aboard {
 
 -- Who has a job in a vehicle.
 pub client fn worker(car: Car, place: int) -> Mover? {
-    let seat = Seat(car: 0, number: car.number, place: place)
+    let seat = Seat(car: car.number, place: place)
     screen.things().find(|other| same_seat(man_of(other.near)?.seat, seat))
-}
-
--- Where a gunner's gun points in his vehicle. His place turns with it, and is drawn smoother than what else is known.
-client fn points(mover: Mover, gunner: Mover, at: CFrame) -> (number, number)? {
-    let man = man_of(screen.near(gunner)) ?? return nil
-    let there = screen.place(gunner)
-
-    if gunner.player == screen.me or man.seat?.car != mover.id or there == nil {
-        return (man.turn, man.lift)
-    }
-
-    let look: Vector3 = at.VectorToObjectSpace(there!.LookVector)
-    (math.atan2(-look.X, -look.Z), math.asin(math.clamp(look.Y, -1, 1)))
 }
 
 pub client fn aboard(mover: Mover) -> Aboard? {
@@ -60,9 +47,9 @@ pub client fn aboard(mover: Mover) -> Aboard? {
     for (i, place) in vehicle.places.enumerate() {
         if place.job == .Gunner {
             if let gunner = worker(car, i) {
-                let (turn, lift) = points(mover, gunner, at) ?? continue
-                found.turn = turn
-                found.lift = lift
+                let man = man_of(screen.near(gunner)) ?? continue
+                found.turn = man.turn
+                found.lift = man.lift
             }
         }
     }
@@ -70,16 +57,11 @@ pub client fn aboard(mover: Mover) -> Aboard? {
     found
 }
 
--- What somebody is in. By its number, since with a new driver it is another thing.
-pub client fn carrier(seat: Seat) -> Mover? {
-    screen.things().find(|mover| car_of(mover.near)?.number == seat.number)
-}
-
 -- What the player is in, his place in it and himself. `nil` on foot.
 pub client fn mine() -> (Aboard, Place, Man)? {
     let man = man_of(screen.near(me() ?? return nil)) ?? return nil
     let seat = man.seat ?? return nil
-    let found = aboard(carrier(seat) ?? return nil) ?? return nil
+    let found = aboard(screen.at.thing(seat.car) ?? return nil) ?? return nil
     (found, found.vehicle.places[seat.place], man)
 }
 

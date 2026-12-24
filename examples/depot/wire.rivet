@@ -73,7 +73,8 @@ pub fn compare(tick: int) -> [Astray] {
     for unit in Unit {
         let walks = unit.told_speed.Magnitude > 0
 
-        if unit.told >= 0 and not (walks or unit.going) {
+        -- One who stands may still be pushed.
+        if unit.told >= 0 and not (walks or unit.going) and unit.at == unit.was {
             continue
         }
 

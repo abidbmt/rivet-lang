@@ -1848,6 +1848,129 @@ impl Through {
     }
 }
 
+/// A property or a block's head that calls a function value, `text()` where
+/// `text: fn() -> string`, is set once, whatever that function reads; and one
+/// in a function value that makes an Instance, `|text| TextLabel(Text: text)`,
+/// is set once from what it is given. Only a function with a name of its own
+/// is followed through.
+fn through_values(
+    p: &Program,
+    spots: &[(Spot, Seen)],
+    see: &dyn Fn(TExprId) -> Seen,
+    spot_prop: &dyn Fn(Spot) -> String,
+) -> Vec<Diagnostic> {
+    let warning = |at: Span, message: String, help: String| {
+        Diagnostic::warning(crate::lints::Lint::SetOnce, at, message).help(help)
+    };
+    // Each function value kept in a `let`, and each its parameters.
+    let mut kept: HashMap<LocalId, &[LocalId]> = HashMap::new();
+    let mut note = |b: &Block| {
+        for b in crate::effects::blocks_within(p, b) {
+            for s in &b.stmts {
+                if let TStmt::Let { local, value, .. } = s
+                    && let TExprKind::Closure { params, .. } = &p.expr(*value).kind
+                    && !p.locals[*local as usize].mutable
+                {
+                    kept.insert(*local, params);
+                }
+            }
+        }
+    };
+    p.fns.iter().for_each(|f| note(&f.body));
+    note(&p.body);
+    for x in &p.exprs {
+        if let TExprKind::Closure { body, .. } = &x.kind {
+            note(body);
+        }
+    }
+    let mut out = Vec::new();
+    // Each name a property or a head reads, with which.
+    let mut read: HashMap<LocalId, String> = HashMap::new();
+    for (spot, _) in spots {
+        let values = match *spot {
+            Spot::Prop(e, j) => match &p.expr(e).kind {
+                TExprKind::NewInstance(_, list) => vec![list[j].1],
+                _ => Vec::new(),
+            },
+            Spot::Remake(e) => match &p.expr(e).kind {
+                TExprKind::Remake { body, .. } => remake_heads(p, *body),
+                _ => Vec::new(),
+            },
+        };
+        let mut called = Vec::new();
+        for v in values {
+            p.each_expr(v, &mut |x| match p.expr(x).kind {
+                TExprKind::Local(l) => {
+                    read.entry(l).or_insert_with(|| spot_prop(*spot));
+                }
+                TExprKind::Call(f, _) => {
+                    if let TExprKind::Local(l) = p.expr(f).kind {
+                        called.push((x, l));
+                    }
+                }
+                _ => {}
+            });
+        }
+        for (call, l) in called {
+            let ty = p.locals[l as usize].ty;
+            let keys = p.exprs.iter().enumerate().find_map(|(i, x)| {
+                let function = matches!(x.kind, TExprKind::Closure { .. } | TExprKind::Fn(_));
+                if x.ty != ty || !function {
+                    return None;
+                }
+                let keys = see(i as TExprId).keys;
+                (!keys.is_empty()).then_some(keys)
+            });
+            if let Some(keys) = keys {
+                let name = &p.locals[l as usize].name;
+                let help = if kept.contains_key(&l) {
+                    format!(
+                        "make `{name}` a function of the file, outside this one: a screen follows what that reads"
+                    )
+                } else {
+                    format!(
+                        "take the value itself as `{name}`, not a function that works it out, in a function of the file: a screen in that follows what it is given"
+                    )
+                };
+                out.push(warning(
+                    p.expr(call).span,
+                    format!(
+                        "{} calls `{name}`, a function value, so it is set once and won't follow {}",
+                        spot_prop(*spot),
+                        names(p, &keys)
+                    ),
+                    help,
+                ));
+            }
+        }
+    }
+    for x in &p.exprs {
+        let TExprKind::Call(f, args) = &x.kind else {
+            continue;
+        };
+        let TExprKind::Local(l) = p.expr(*f).kind else {
+            continue;
+        };
+        for (param, &a) in kept.get(&l).into_iter().flat_map(|k| k.iter()).zip(args) {
+            let keys = see(a).keys;
+            if let Some(prop) = read.get(param)
+                && !keys.is_empty()
+            {
+                let name = &p.locals[l as usize].name;
+                out.push(warning(
+                    p.expr(a).span,
+                    format!(
+                        "`{name}` is a function value, so {prop} in it is set once and won't follow {}",
+                        names(p, &keys)
+                    ),
+                    format!("make `{name}` a function of the file, outside this one: a screen in that follows what it is given"),
+                ));
+            }
+        }
+    }
+    out
+}
+
 /// What an expression reads that a screen can follow: the keys some code
 /// changes, through the functions it calls, and each parameter and `let` it
 /// reads by name, where.
@@ -2283,6 +2406,7 @@ fn through(
         let_full(l, &lazy, &let_seen, &all, &mut m)
     };
     let mut warnings: Vec<Diagnostic> = Vec::new();
+    warnings.extend(through_values(p, &spots, &see, &spot_prop));
     for (spot, s) in &spots {
         let mut keys = full(s, &lazy, &let_seen, &able, &mut memo);
         let value = match *spot {
