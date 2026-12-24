@@ -22,6 +22,7 @@ python3 tests/act-attack/hunt.py --seed 7010                  # one game again, 
 - One to three players at 10 to 360 frames a second, foes and cars. They dash, shoot, drive, get in and out, are stunned, turn into cars, die and come back. In one game of three every screen runs the cars (`.Together`), and they push each other.
 - In one game of three things go from hand to hand (`arena.lead`): to another player or to nobody, between two steps or in the middle of one, and there and back at once.
 - 20 to 400 ms there and back and up to 100 ms more by chance. Up to 15% of what may be lost is lost, and up to 10% comes twice.
+- Players leave and come back, as Roblox has it: with the same `UserId` and another `Player`. What they led is gone, or stays and is given back to them a little later, or stays and they are somebody new beside it.
 - In every second batch of 40 the server's messages hold 60 bytes and not 940, so a step's news takes several of them, as on a full server.
 - Second-long silences, and machines, the server's too, that stand still for as long. The server does once in two seconds at most, on no network that loses more than 10%, and none gets worse just after.
 
