@@ -3376,6 +3376,11 @@ pub struct Screen[N, O, K, H, E] {
             return
         }
 
+        -- Roblox gives frames of 0 seconds too. Nothing moves in one, and a speed worked out in it is no number.
+        if dt <= 0 {
+            return
+        }
+
         self.theirs.part = 0
         self.check()
         self.left += dt * RATE

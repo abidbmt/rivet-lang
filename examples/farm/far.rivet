@@ -127,7 +127,7 @@ pub client fn shares(body: Body, glance: Glance, pixels: number, seen: bool, dt:
     let pace = pace_of(glance.near, glance.raised) ?? return false
     let fine = if not seen { 8 } else if pixels > 7 { 1 } else if pixels > 3.5 { 2 } else { 4 }
     body.step = step_of(pace, glance.stride, fine) ?? return false
-    let each = math.max(flat_speed(glance.near), 0.5) * dt * pixels
+    let each = math.max(math.max(flat_speed(glance.near), 0.5) * dt * pixels, 1e-6)
     let rests = if seen { math.clamp(math.floor(GONE / each) - 1, 0, RESTS) } else { RESTS }
 
     -- Those who begin together don't all move in the same frame from then on.
