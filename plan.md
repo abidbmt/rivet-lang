@@ -66,11 +66,26 @@ Only the owner changes it. Written on 13 December 2026; what they changed since 
 2. **Solid ground and eyes.** Large games build, the known bugs go, tests play every player's side with delay, and agents play in Studio.
 3. **Tests that can change this plan:** the sword fight four ways (done), one gun at final quality, one car four ways, 200 and 700 soldiers (done), motion on real Roblox.
 4. **The farm.** The framework is built inside it, each part when the fight needs it.
-5. **The road.**
-6. **The crypt and the depot.**
-7. **Toward the big combined arms game,** in the same valley, first with 200 players, then as many as Roblox lets one server hold.
+5. **The first evening.** The smallest version of the big game, built from the farm.
+6. **The road.**
+7. **The crypt and the depot.**
+8. **Toward the big game,** in the same valley: one arm at a time, each together with what stops it.
 
-Commands, editor and docs go on beside steps 3 to 6.
+Commands, editor and docs go on beside steps 3 to 7.
+
+## The big game
+
+The owner's words are in [games.md](games.md#the-owners-own-games): realistic infantry, tanks and aircraft in one long war, modern to near future, players and AI on both sides, played by a closed community where a character's death is final.
+
+What the study of 24 December says about it:
+
+- **Infantry first, one arm at a time.** Every game of this kind that lasted began with infantry on one map. Foxhole's aircraft came after nine and a half years, and its next updates mostly gave people on foot an answer to them.
+- **The long war is evenings by appointment,** with a front that is kept between them and an end everyone knows. It keeps one side from winning while the other sleeps.
+- **AI carries the numbers.** Far away, units are only numbers. They become real before anyone can see them.
+- **A death is a story, not an accident:** wounded, carried, treated, captured, and only then dead. The squad keeps the name, and the player is back as a recruit within minutes.
+- **100 players with voice.** Roblox allows voice only in places for at most 100. More than that needs another way to talk.
+- **The war is invented:** its countries, flags and leaders. Roblox takes down real conflicts, and sometimes invented ones.
+- **Radio, names and orders never read what players type.** Roblox ends that in May 2027.
 
 ## The language
 
@@ -95,11 +110,12 @@ It also gets what nearly every excellent Roblox game builds for itself: weapons 
 
 ## How games are made
 
-**A slice is one small scene at final quality,** played for two minutes. What is in it is finished, and what isn't finished isn't in it. Four slices share one valley, one style and one set of models and sounds:
+**A slice is one small scene at final quality,** played for two minutes. What is in it is finished, and what isn't finished isn't in it. Five slices share one valley, one style and one set of models and sounds:
 
 | Slice | What you do |
 |---|---|
 | The farm | A rifle fight around a farmhouse, 2 to 8 players and bots |
+| The first evening | 20 to 40 players of one community against AI, one named character each, a truck that breaks and can be mended, medics, capture and rescue, and an officer with a map. Five places change hands, and the front is kept until the next evening |
 | The road | Crew an armoured car, hit a target at 1,200 m, watch what killed you |
 | The crypt | Three friends, swords, a rush of 40 enemies, loot that is still there tomorrow |
 | The depot | Command 600 units a side, fed by a factory |
@@ -134,4 +150,5 @@ The owner learned Rivet from the docs and from [their page](https://claude.ai/ar
 
 - A strafing player is drawn 1.1 pixels off on a real server, against 8.9 with the usual way. It still has 0.8 hitches a second, and the bar is 0.5. Nobody has seen it on a screen yet.
 - 200 soldiers take 4.8 ms a step on one core of a real server. 700 take 11 ms on two, over the bar of 10. Vehicles, game rules and the sending are not in those numbers.
+- Nobody has shown permanent death in a war of many weeks. The first evening tries it with one life for each evening.
 - Nobody knows yet if agents and free art can make a game this good. The farm is there to find out early.
