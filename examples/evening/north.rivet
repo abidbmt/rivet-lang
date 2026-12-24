@@ -372,7 +372,7 @@ pub fn north_thinks(evening: Evening, plan: Plan, seconds: number, ways: Ways) {
     }
 
     let target = lost ?? return
-    let again = plan.again ?? math.max(target.changed, evening.clock - 60) + 60 * evening.luck.NextNumber(war.again_least, war.again_most)
+    let again = plan.again ?? (math.max(target.changed, evening.clock - 60) + 60 * evening.luck.NextNumber(war.again_least, war.again_most))
     plan.again = again
 
     if evening.clock < again {

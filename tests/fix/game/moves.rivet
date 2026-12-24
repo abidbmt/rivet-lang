@@ -87,3 +87,5 @@ let busy = true
 print(busy == (men.find(|man| man.name == "Cy") == nil))
 print(men.filter(|man| man.colour == .Red).len())
 print(men.find(|_| true)?.name ?? "nobody")
+let tall: int? = nil
+print(tall ?? men.len() + 1)

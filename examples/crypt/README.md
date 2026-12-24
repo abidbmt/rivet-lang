@@ -42,6 +42,7 @@ The fight itself is every game's: [rivet.moves](../../framework/moves.rivet) is 
 | [bodies_heard.rivet](bodies_heard.rivet) | The warning before a blow, steps, falls, the player's own breath, and where their ears are |
 | [fight_heard.rivet](fight_heard.rivet), [room_heard.rivet](room_heard.rivet) | What each end of a blow sounds of; torches, drips, the wind, and the rush as it comes |
 | [takes.rivet](takes.rivet), [sound/](sound/credits.md) | Where each sound lies in the one uploaded file, whose recordings they are, and how they are cut |
+| [taught.rivet](taught.rivet) | What the crypt teaches, a key and a few words the first time each is needed, never again to whoever has done it |
 | [why.rivet](why.rivet) | What felled you: the last blows, and what each cause did to them |
 | [person.rivet](person.rivet) | Somebody at the keys who sees the screen a fifth to a quarter of a second late, for tests and films |
 | [guide.rivet](guide.rivet) | Shows that script the way through a whole visit |

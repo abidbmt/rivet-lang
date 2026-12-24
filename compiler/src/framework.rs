@@ -60,6 +60,10 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/crowd.rivet"),
     ),
     (
+        "rivet/seen.rivet",
+        include_str!("../../framework/seen.rivet"),
+    ),
+    (
         "rivet/note.rivet",
         include_str!("../../framework/note.rivet"),
     ),
@@ -161,6 +165,15 @@ pub const FILES: &[(&str, &str)] = &[
     (
         "rivet/window.rivet",
         include_str!("../../framework/window.rivet"),
+    ),
+    // It draws with window's `fit`.
+    (
+        "rivet/keycap.rivet",
+        include_str!("../../framework/keycap.rivet"),
+    ),
+    (
+        "rivet/goals.rivet",
+        include_str!("../../framework/goals.rivet"),
     ),
     (
         "rivet/witness.rivet",

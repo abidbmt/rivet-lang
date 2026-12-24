@@ -134,7 +134,7 @@ cart = add_loads(cart, Load(stone: 1, iron: 4))
 
 ## Values that may be missing
 
-Leave early with `?? return`, `?? continue` or `?? break` when nothing else happens there, and with `if x == nil { ... return }` when something does: past it, `x` is there. Use `if let` for a `var`, a field or a call, and when both sides do something. Read through a chain with `?.`. Give a default with `??`.
+Leave early with `?? return`, `?? continue` or `?? break` when nothing else happens there, and with `if x == nil { ... return }` when something does: past it, `x` is there. Use `if let` for a `var`, a field or a call, and when both sides do something. Read through a chain with `?.`. Give a default with `??`, and put more than one value after it in brackets, `left ?? (size - 2)`.
 
 ```rivet
 fn heal_all(amount: number) {
@@ -351,7 +351,7 @@ fn chore_color(chore: Chore) -> Color3 {
 
 ## Functions
 
-Give a parameter a default instead of writing a second function, and name a value at the call when the call would not say what it is. Give back two or three values as a tuple. A function that works on one struct goes inside it, as a method.
+Give a parameter a default instead of writing a second function, and let it read the `pub let` another file keeps instead of writing the number again, and name a value at the call when the call would not say what it is. Give back two or three values as a tuple. A function that works on one struct goes inside it, as a method.
 
 ```rivet
 fn burst(at: Vector3, color: Color3, size: number = 4, seconds: number = 0.15) {
