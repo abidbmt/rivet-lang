@@ -44,6 +44,7 @@ pub struct View {
 }
 
 let OFF = 0.9            -- studs the camera keeps from a wall
+let ASIDE = 1.8          -- and from one at its side, or that fills half the picture
 let HIDES = 40           -- studs: farther away than this the picture goes dark for a blink, and doesn't fly
 let STEP = 1.5           -- studs: so far one leans inside a car without going through its sides
 let DARKENS = 0.08
@@ -80,6 +81,9 @@ type Free = fn(Vector3, Vector3) -> number
 struct Arm {
     -- The looks to the sides are so many times as wide.
     spread: number = 1
+
+    -- Studs it keeps from a wall.
+    keeps: number = OFF
     out: Spring? = nil
 
     -- Where it was from and which way it went the frame before.
@@ -90,7 +94,7 @@ struct Arm {
     -- How far the camera can go from `from` along `way`, at most `far`. The looks to the sides turn about `up`.
     fn reach(self, free: Free, from: Vector3, way: Vector3, up: Vector3, far: number, dt: number) -> number {
         let now = self.out?.at.X ?? far
-        let most = far + OFF
+        let most = far + self.keeps
         let across = way.Cross(up)
         let side_at = |i: int| CFrame.fromAxisAngle(up, math.rad(SIDES[i] * self.spread)) * way * most
         let hits = SIDES.map(|_| most)
@@ -106,7 +110,7 @@ struct Arm {
         }
 
         -- A post is no wall: with room on both sides of it, and the camera behind it already, it only passes by.
-        let past = |from: Vector3, out: Vector3| ends(from, out) < math.min(now + OFF / 2, far - OFF)
+        let past = |from: Vector3, out: Vector3| ends(from, out) < math.min(now + self.keeps / 2, far - self.keeps)
 
         var post = false
         var i = 2
@@ -138,12 +142,12 @@ struct Arm {
         }
 
         -- Never farther than the wall straight behind, and drawn in before that by what comes from the sides.
-        let wall = if hits[MIDDLE] < most { math.max(hits[MIDDLE] - OFF, 0) } else { far }
+        let wall = if hits[MIDDLE] < most { math.max(hits[MIDDLE] - self.keeps, 0) } else { far }
         var room = wall
 
         let pull = |hit: number, side: number| {
             let slack = if hit < most { far * math.max(math.abs(side) - FULL, 0) / (LAST - FULL) } else { far }
-            room = math.min(room, hit - OFF + slack)
+            room = math.min(room, hit - self.keeps + slack)
         }
 
         for (i, side) in SIDES.enumerate() {
@@ -187,8 +191,8 @@ struct Arm {
         }
 
         -- And keeps behind a post that comes toward it.
-        if post and next.at.X < ends(from, way * most) + OFF {
-            next.at = Vector3(ends(from, way * most) + OFF, 0, 0)
+        if post and next.at.X < ends(from, way * most) + self.keeps {
+            next.at = Vector3(ends(from, way * most) + self.keeps, 0, 0)
         }
 
         self.out = next
@@ -241,7 +245,8 @@ params.RespectCanCollide = true
 let posts = RaycastParams.new()
 let close = OverlapParams.new()
 let CLEAR = 0.8
-let NEAR = 4             -- studs
+let NEAR = 5.5           -- studs around a place so many studs before the camera
+let BEFORE = 3
 
 -- How much of a way is free of Roblox's parts. What one sees through is no wall.
 fn free_of_parts(from: Vector3, to: Vector3) -> number {
@@ -303,7 +308,7 @@ pub struct Views {
     was_inside: bool = false
 
     view: View? = nil
-    side: Arm = Arm(spread: 2)
+    side: Arm = Arm(spread: 2, keeps: ASIDE)
     over: Spring? = nil
     from: Vector3 = Vector3.zero
     arm: Arm = Arm()
@@ -365,8 +370,8 @@ pub struct Views {
         let body: [Vector3] = if view.back > 0 { [Vector3.zero, side, -side, Vector3(0, -3.5, 0)] } else { [] }
         let before: Set[BasePart] = Set([])
 
-        -- A lamp right before the camera covers the picture, wherever the player is.
-        for part in workspace.GetPartBoundsInRadius(eye, NEAR, close) {
+        -- A lamp or a pillar right before the camera covers the picture, wherever the player is.
+        for part in workspace.GetPartBoundsInRadius(eye + self.at.LookVector * BEFORE, NEAR, close) {
             before.add(part)
         }
 
@@ -482,7 +487,11 @@ pub struct Views {
         let aside = math.abs(view.aside)
         let room = if aside == 0 { 0 } else { self.side.reach(free, from, right, way.UpVector, aside, dt) }
         let beside = from + right * room
-        let misses = if view.climbs { math.max((view.back - was) * CLIMBS, aside - room) } else { math.min(aside - room, was * LOOKS_DOWN) }
+
+        -- A step nearer to the head than asked is still beside it.
+        let spare = math.min(ASIDE - OFF, aside / 2)
+        let lacks = if aside == 0 { 0 } else { math.max(aside - room - spare, 0) * aside / (aside - spare) }
+        let misses = if view.climbs { math.max((view.back - was) * CLIMBS, lacks) } else { math.min(lacks, was * LOOKS_DOWN) }
         let head = beside + Vector3(0, self.rise(free, beside, way.LookVector * -was, misses, if view.climbs { 9 } else { 5 }, dt), 0)
         self.from = beside
         self.out = if view.back == 0 { 0 } else { self.arm.reach(free, head, -way.LookVector, way.UpVector, view.back, dt) }

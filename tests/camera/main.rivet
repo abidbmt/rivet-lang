@@ -354,6 +354,19 @@ test("a pillar between the camera and the player turns see-through, and solid ag
 
     near(lamp.LocalTransparencyModifier, 0.8)
     lamp.Destroy()
+
+    -- And a pillar beside its way, as wide as a third of the picture. One behind the camera stays.
+    pillar.Position = Vector3(605.5, 5, 7)
+    let behind = Part(Size: Vector3(4, 20, 4), Position: Vector3(600, 5, 18), Anchored: true, Parent: workspace)
+    behind.AddTag("Pillar")
+
+    for _ in 1..120 {
+        views.see_past(views.at.Position, 1 / 60)
+    }
+
+    near(pillar.LocalTransparencyModifier, 0.8)
+    near(behind.LocalTransparencyModifier, 0)
+    behind.Destroy()
     pillar.Destroy()
 }
 
