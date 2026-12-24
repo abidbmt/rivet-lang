@@ -1,0 +1,1269 @@
+--!nocheck
+-- Each player's side of a test, beside the stand-in server (`server.luau`):
+-- the client's program, run for each player who joins, in a world of their
+-- own, with a network between the two.
+--
+-- A player's world is made from what the server sends, as Roblox makes it:
+-- each frame, what changed in the services Roblox replicates goes to every
+-- side, and one who joins late gets all of it as it is then. Nothing else
+-- crosses: a table is copied, an Instance becomes the other side's own copy
+-- or nil, a function is nil, and what a client changes stays with it. Code
+-- that reaches an Instance of another side stops the test (`server.luau`).
+--
+-- The network has a delay each way of half the ping, and up to a fifth of the
+-- ping more (jitter). What is lost is sent again, unless it went by an
+-- UnreliableRemoteEvent. Remote calls keep the order they were sent in, over
+-- every RemoteEvent together, but a call and a change to an Instance may
+-- arrive either way round; unreliable calls may pass each other and be lost.
+-- Roblox's page on remotes says so (read 2026-12-24:
+-- https://create.roblox.com/docs/scripting/events/remote). The numbers come
+-- from seeds of this file, never from `math.random`, so a run is the same
+-- every time, and the server's numbers are what they are with no side on.
+--
+-- What Roblox doesn't say, and this file had to choose, is listed in
+-- `questions.md` beside it, to be asked of a real client.
+
+return function(S, options)
+	local I = S.inside
+	local FRAME, server, rec, methods = I.FRAME, I.server, I.rec, I.methods
+	local make, set, set_parent, event, fire, gap = I.make, I.set, I.set_parent, I.event, I.fire, I.gap
+	local run_deferred = I.run_deferred
+	I.own_sources[debug.info(1, "s")] = true
+
+	local ping, loss = options.ping, options.loss
+	local perfect = ping == 0 and loss == 0
+	local jitter = ping / 5
+
+	-- The services Roblox shows a client, with what is in them.
+	local SHOWN = {
+		"Workspace", "Players", "Lighting", "ReplicatedFirst", "ReplicatedStorage", "StarterGui",
+		"StarterPack", "StarterPlayer", "Teams", "SoundService",
+	}
+
+	local sides = {} -- each player's side that runs, in the order they joined
+	local side_of = {} -- by the test player
+	local joined, without = 0, 0
+	local notes = {}
+
+	-----------------------------------------------------------------------
+	-- The network
+	-----------------------------------------------------------------------
+
+	local seeds = 0
+	-- Numbers from 0 to 1, the same every run (Lehmer's generator).
+	local function numbers()
+		seeds += 1
+		local state = (seeds * 7368787) % 2147483647
+		return function(): number
+			state = state * 16807 % 2147483647
+			return state / 2147483647
+		end
+	end
+
+	-- One way, one kind of call. A reliable lane keeps its order, and what
+	-- goes in one frame goes together.
+	local function lane(reliable: boolean)
+		return { reliable = reliable, next = numbers(), items = {}, last = 0, sent_at = -1 }
+	end
+
+	local function send(l, item)
+		local now = I.frame()
+		if l.reliable and l.sent_at == now then
+			item.at = l.last
+			table.insert(l.items, item)
+			return true
+		end
+		local delay = 0
+		if not perfect then
+			delay = ping / 2 + l.next() * jitter
+			while l.next() < loss do
+				if not l.reliable then
+					return false
+				end
+				-- Missed after a round trip, and sent again.
+				delay += ping + 2 * FRAME
+			end
+		end
+		local at = now + math.ceil(delay / FRAME - 1e-9)
+		if l.reliable then
+			at = math.max(at, l.last)
+			l.last, l.sent_at = at, now
+		end
+		item.at = at
+		table.insert(l.items, item)
+		return true
+	end
+
+	-- What has arrived by now, in the order it did.
+	local function arrived(l)
+		local now, out, left = I.frame(), {}, {}
+		for _, item in l.items do
+			table.insert(if item.at <= now then out else left, item)
+		end
+		if #out > 0 then
+			l.items = left
+			if not l.reliable then
+				for n, item in out do
+					item.n = n
+				end
+				table.sort(out, function(a, b)
+					return if a.at == b.at then a.n < b.n else a.at < b.at
+				end)
+			end
+		end
+		return out
+	end
+
+	-----------------------------------------------------------------------
+	-- Values on the way
+	-----------------------------------------------------------------------
+
+	-- An Instance, a player or a remote on the way: `to` its place on the
+	-- side it left.
+	local AWAY = {}
+
+	-- A copy of a value as it leaves, or of a buffer or table as it lands.
+	local function carry(v, deep: number?)
+		local t = type(v)
+		if t == "userdata" then
+			return if rec[v] ~= nil then setmetatable({ to = v }, AWAY) else nil
+		elseif t == "table" then
+			if rawget(v, "rivet_root") ~= nil then
+				return setmetatable({ to = v.rivet_root }, AWAY)
+			elseif rawget(v, "rivet_remote") then
+				return setmetatable({ to = v }, AWAY)
+			end
+			local meta = getmetatable(v)
+			if type(meta) == "table" and type(rawget(meta, "__type")) == "string" then
+				return v -- a CFrame, a Color3, an enum's item: nothing changes one
+			end
+			if (deep or 0) > 100 then
+				error("tables nested too deep, or a table in itself, can't go through a remote", 0)
+			end
+			local n, count = rawlen(v), 0
+			for _ in v do
+				count += 1
+			end
+			if n > 0 and count > n then
+				gap("can't say what Roblox sends of a table with both a list's places and other keys")
+			end
+			local out = {}
+			for k, x in v do
+				local kt = type(k)
+				if n == 0 and kt == "number" then
+					k = tostring(k)
+				elseif kt ~= "string" and kt ~= "number" then
+					k = tostring(k)
+				end
+				out[k] = carry(x, (deep or 0) + 1)
+			end
+			return out
+		elseif t == "buffer" then
+			local b = buffer.create(buffer.len(v))
+			buffer.copy(b, 0, v)
+			return b
+		elseif t == "function" or t == "thread" then
+			return nil
+		end
+		return v
+	end
+
+	-- The value where it lands: `find` gives that side's own Instance.
+	local function land(v, find)
+		local t = type(v)
+		if t == "table" then
+			local meta = getmetatable(v)
+			if meta == AWAY then
+				return find(v.to)
+			elseif meta ~= nil then
+				return v
+			end
+			local out = {}
+			for k, x in v do
+				out[k] = land(x, find)
+			end
+			return out
+		elseif t == "buffer" then
+			return carry(v)
+		end
+		return v
+	end
+
+	local function carry_all(...)
+		local values = table.pack(...)
+		for k = 1, values.n do
+			values[k] = carry(values[k])
+		end
+		return values
+	end
+
+	local function land_all(values, find)
+		local out = table.create(values.n)
+		for k = 1, values.n do
+			out[k] = land(values[k], find)
+		end
+		return table.unpack(out, 1, values.n)
+	end
+
+	-----------------------------------------------------------------------
+	-- What the server shows: its changes, a frame at a time
+	-----------------------------------------------------------------------
+
+	local dirty = {} -- what changed since the last frame, in order
+	local known = {} -- each of the server's Instances the sides were sent
+	local shown = {} -- what holds them: the services shown, and each player
+	local remotes, waiting_remotes = {}, {}
+	-- What a test player's own fields say to every client.
+	local FIELDS = { "Character", "Team", "Neutral", "DisplayName", "Presence" }
+	local people = {} -- each player the sides know, with what they were sent
+
+	local function on_show(i): boolean
+		local p = i
+		while p ~= nil do
+			if shown[p] then
+				return true
+			end
+			p = rec[p].parent
+		end
+		return false
+	end
+
+	-- What a side is told of an Instance: its properties as they are, those
+	-- that name an Instance apart, since each side has its own.
+	local function told(i, only: { [string]: boolean }?)
+		local r = rec[i]
+		local props, refs = {}, nil
+		for key, v in r.props do
+			if only == nil or only[key] then
+				if type(v) == "userdata" and rec[v] ~= nil then
+					refs = refs or {}
+					table.insert(refs, { key, v })
+				else
+					props[key] = v
+				end
+			end
+		end
+		return props, refs
+	end
+
+	local function attribute(v)
+		return if getmetatable(v) == I.handle_meta then setmetatable({ to = v.instance }, AWAY) else v
+	end
+
+	local function add(ops, i)
+		if known[i] then
+			return
+		end
+		known[i] = true
+		local r = rec[i]
+		local props, refs = told(i)
+		local attrs = {}
+		for name, v in r.attrs do
+			attrs[name] = attribute(v)
+		end
+		table.insert(ops, {
+			kind = "new", i = i, class = r.class.name, parent = r.parent, props = props, refs = refs,
+			attrs = attrs, tags = methods.GetTags(i), fixed = r.fixed,
+		})
+		for _, k in r.kids do
+			add(ops, k)
+		end
+	end
+
+	local function forget(i)
+		if known[i] and not shown[i] then
+			known[i] = nil
+			for _, k in rec[i].kids do
+				forget(k)
+			end
+		end
+	end
+
+	local function person(p, ops)
+		local was = people[p]
+		if was == nil then
+			was = {}
+			people[p] = was
+			shown[p.rivet_root], known[p.rivet_root] = true, true
+			table.insert(ops, {
+				kind = "player", i = p.rivet_root,
+				props = { Name = p.Name, DisplayName = p.DisplayName, UserId = p.UserId, LocaleId = p.LocaleId },
+			})
+			for _, k in rec[p.rivet_root].kids do
+				add(ops, k)
+			end
+		end
+	end
+
+	local function fields(p, ops)
+		local was = people[p]
+		for _, key in FIELDS do
+			if was[key] ~= p[key] then
+				was[key] = p[key]
+				table.insert(ops, { kind = "field", i = p.rivet_root, key = key, value = carry(p[key]) })
+			end
+		end
+	end
+
+	-- A remote of the game's is a table of the test's (`runtime::PLAY`): the
+	-- sides are sent it once it is where they see it.
+	local function show_remotes(ops)
+		local left = {}
+		for _, r in waiting_remotes do
+			if r.Parent ~= nil and known[r.Parent] then
+				table.insert(remotes, r)
+				table.insert(ops, { kind = "remote", r = r })
+			else
+				table.insert(left, r)
+			end
+		end
+		waiting_remotes = left
+	end
+
+	local function touch(i, r, key: string)
+		local d = r.touched
+		if d == nil then
+			d = {}
+			r.touched = d
+			table.insert(dirty, i)
+		end
+		if not d[key] then
+			d[key] = true
+			table.insert(d, key)
+		end
+	end
+
+	-- What changed this frame, as every side is sent it.
+	local function changes(list)
+		local ops = {}
+		for _, p in list do
+			if people[p] == nil then
+				person(p, ops)
+			end
+		end
+		local all = dirty
+		dirty = {}
+		for _, i in all do
+			local r = rec[i]
+			local d = r.touched
+			r.touched = nil
+			local shows = shown[i] or (d.Parent == nil and known[i]) or on_show(i)
+			if shows and not known[i] then
+				-- From the highest that is new, so each has its parent.
+				local top = i
+				while not known[rec[top].parent] do
+					top = rec[top].parent
+				end
+				add(ops, top)
+			elseif known[i] and not shows then
+				table.insert(ops, { kind = "gone", i = i, destroyed = r.locked })
+				forget(i)
+			elseif shows then
+				local only, any = {}, false
+				for _, key in ipairs(d) do
+					local first = string.sub(key, 1, 1)
+					if key == "Parent" then
+						table.insert(ops, { kind = "move", i = i, parent = r.parent })
+					elseif first == "@" then
+						local name = string.sub(key, 2)
+						table.insert(ops, { kind = "attribute", i = i, name = name, value = attribute(r.attrs[name]) })
+					elseif first == "#" then
+						local tag = string.sub(key, 2)
+						table.insert(ops, { kind = "tag", i = i, tag = tag, on = r.tags[tag] == true })
+					else
+						only[key], any = true, true
+					end
+				end
+				if any then
+					local props, refs = told(i, only)
+					table.insert(ops, { kind = "set", i = i, props = props, refs = refs })
+				end
+			end
+		end
+		show_remotes(ops)
+		for _, p in list do
+			fields(p, ops)
+		end
+		return ops
+	end
+
+	-- Everything the server shows as it is now, for the first side, or for
+	-- one who joins the others late.
+	local function everything(list)
+		known, people = {}, {}
+		for _, r in waiting_remotes do
+			table.insert(remotes, r)
+		end
+		waiting_remotes, remotes = remotes, {}
+		for _, i in dirty do
+			rec[i].touched = nil
+		end
+		dirty = {}
+		local ops = {}
+		for _, name in SHOWN do
+			local service = server.services[name]
+			shown[service], known[service] = true, true
+			local props, refs = told(service)
+			table.insert(ops, { kind = "set", i = service, props = props, refs = refs })
+			for name, v in rec[service].attrs do
+				table.insert(ops, { kind = "attribute", i = service, name = name, value = attribute(v) })
+			end
+			for _, k in rec[service].kids do
+				add(ops, k)
+			end
+		end
+		for _, p in list do
+			person(p, ops)
+		end
+		show_remotes(ops)
+		for _, p in list do
+			fields(p, ops)
+		end
+		return ops
+	end
+
+	-----------------------------------------------------------------------
+	-- A player's world
+	-----------------------------------------------------------------------
+
+	-- The side's own copy of one of the server's Instances, or nil.
+	local function finder(side)
+		return function(i)
+			return side.twin[i]
+		end
+	end
+
+	-- Sets a property that names an Instance the side may not have yet.
+	local function refer(side, i, key: string, to)
+		local there = side.twin[to]
+		if there ~= nil then
+			set(i, rec[i], key, there)
+		else
+			side.unmet[to] = side.unmet[to] or {}
+			table.insert(side.unmet[to], { i, key })
+		end
+	end
+
+	local function met(side, server_i, i)
+		side.twin[server_i] = i
+		side.origin[i] = server_i
+		local list = side.unmet[server_i]
+		if list ~= nil then
+			side.unmet[server_i] = nil
+			for _, u in list do
+				set(u[1], rec[u[1]], u[2], i)
+			end
+		end
+	end
+
+	local function set_attribute(side, i, name: string, v)
+		if getmetatable(v) == AWAY then
+			v = side.twin[v.to]
+		end
+		methods.SetAttribute(i, name, v)
+	end
+
+	local apply = {}
+	function apply.new(side, op)
+		local parent = side.twin[op.parent]
+		if parent == nil or side.twin[op.i] ~= nil or rec[parent].locked and rec[parent].parent == nil then
+			return
+		end
+		local i = make(op.class, nil, true)
+		local r = rec[i]
+		for key, v in op.props do
+			r.props[key] = v
+		end
+		for name, v in op.attrs do
+			set_attribute(side, i, name, v)
+		end
+		for _, tag in op.tags do
+			I.add_tag(i, tag)
+		end
+		met(side, op.i, i)
+		if op.refs then
+			for _, ref in op.refs do
+				refer(side, i, ref[1], ref[2])
+			end
+		end
+		set_parent(i, parent)
+		r.fixed = op.fixed
+	end
+	function apply.set(side, op)
+		local i = side.twin[op.i]
+		if i == nil then
+			return
+		end
+		local r = rec[i]
+		for key, v in op.props do
+			-- As the server keeps it: worked out there already.
+			if r.props[key] ~= v then
+				r.props[key] = v
+				local said = if v == I.NIL then nil else v
+				I.changed(i, key, said)
+				if key == "Health" and I.is_a(r.class, "Humanoid") then
+					fire(i, "HealthChanged", said)
+					local died = r.signals.Died
+					if said <= 0 and died ~= nil and #died.list > 0 then
+						side.gap = side.gap or { "needs physics to fire `Humanoid.Died`", "" }
+					end
+				end
+			end
+		end
+		if op.refs then
+			for _, ref in op.refs do
+				refer(side, i, ref[1], ref[2])
+			end
+		end
+	end
+	function apply.attribute(side, op)
+		local i = side.twin[op.i]
+		if i ~= nil then
+			set_attribute(side, i, op.name, op.value)
+		end
+	end
+	function apply.tag(side, op)
+		local i = side.twin[op.i]
+		if i ~= nil then
+			(if op.on then I.add_tag else I.remove_tag)(i, op.tag)
+		end
+	end
+	function apply.move(side, op)
+		local i, parent = side.twin[op.i], side.twin[op.parent]
+		if i ~= nil and parent ~= nil and not rec[i].locked then
+			set_parent(i, parent)
+		end
+	end
+	local function drop(side, server_i)
+		local i = side.twin[server_i]
+		if i ~= nil then
+			side.twin[server_i] = nil
+			side.origin[i] = nil
+			for _, k in rec[i].kids do
+				if side.origin[k] ~= nil then
+					drop(side, side.origin[k])
+				end
+			end
+		end
+		return i
+	end
+	function apply.gone(side, op)
+		local i = side.twin[op.i]
+		if i == nil then
+			return
+		end
+		if op.destroyed then
+			methods.Destroy(i)
+		elseif not rec[i].locked then
+			set_parent(i, nil)
+		end
+		drop(side, op.i)
+	end
+	function apply.remote(side, op)
+		local r = op.r
+		local i = make(r.ClassName, nil, true)
+		rec[i].props.Name = r.Name
+		side.remote_of[i] = r
+		met(side, r, i)
+		set_parent(i, side.twin[r.Parent])
+	end
+	function apply.player(side, op)
+		local i = side.player
+		if op.i ~= side.p.rivet_root then
+			i = make("Player", nil, true)
+		end
+		for key, v in op.props do
+			rec[i].props[key] = v
+		end
+		met(side, op.i, i)
+		set_parent(i, side.services.Players)
+		if i ~= side.player then
+			fire(side.services.Players, "PlayerAdded", i)
+		end
+	end
+	function apply.field(side, op)
+		local i = side.twin[op.i]
+		if i == nil then
+			return
+		end
+		local r = rec[i]
+		local v = land(op.value, finder(side))
+		if op.key == "Character" then
+			local old = r.props.Character
+			if old ~= nil and old ~= I.NIL then
+				fire(i, "CharacterRemoving", old)
+			end
+			set(i, r, "Character", v)
+			if v ~= nil then
+				fire(i, "CharacterAdded", v)
+			end
+		else
+			set(i, r, op.key, v)
+		end
+	end
+	function apply.left(side, op)
+		local i = side.twin[op.i]
+		if i ~= nil then
+			fire(side.services.Players, "PlayerRemoving", i)
+			methods.Destroy(i)
+			drop(side, op.i)
+		end
+	end
+
+	-- A remote's call as the side hears it. A RemoteEvent keeps it until
+	-- something listens; an UnreliableRemoteEvent drops it.
+	local function hear(side, item)
+		local i = side.twin[item.r]
+		if i == nil then
+			-- It overtook the remote itself.
+			table.insert(side.early, item)
+			return
+		end
+		local s = event(i, "OnClientEvent")
+		for _, c in s.list do
+			if c.Connected then
+				s.fire(land_all(item.values, finder(side)))
+				return
+			end
+		end
+		if item.reliable then
+			s.held = s.held or {}
+			table.insert(s.held, table.pack(land_all(item.values, finder(side))))
+		end
+	end
+
+	-----------------------------------------------------------------------
+	-- What a client has that a server hasn't
+	-----------------------------------------------------------------------
+
+	-- Events of Roblox's that this file fires, and those only a player at
+	-- their screen causes, whom no test has.
+	local DRIVEN = {}
+	for _, name in {
+		"OnClientEvent", "PreRender", "RenderStepped", "PreAnimation", "PreSimulation", "PostSimulation",
+		"Stepped", "Pressed", "Released", "StateChanged", "CharacterAdded", "CharacterRemoving",
+		"InputBegan", "InputChanged", "InputEnded", "TouchTap", "TouchTapInWorld", "TouchStarted",
+		"TouchMoved", "TouchEnded", "TouchLongPress", "TouchPan", "TouchPinch", "TouchRotate", "TouchSwipe",
+		"JumpRequest", "LastInputTypeChanged", "GamepadConnected", "GamepadDisconnected", "TextBoxFocused",
+		"TextBoxFocusReleased", "WindowFocused", "WindowFocusReleased", "MouseButton1Click",
+		"MouseButton1Down", "MouseButton1Up", "MouseButton2Click", "MouseEnter", "MouseLeave", "MouseMoved",
+		"MouseWheelForward", "MouseWheelBackward", "Focused", "FocusLost", "PromptShown", "PromptHidden",
+		"MenuOpened", "MenuClosed", "Died", "PromptProductPurchaseFinished", "PromptGamePassPurchaseFinished",
+	} do
+		DRIVEN[name] = true
+	end
+
+	local Vector2, CFrame = S.Vector2, S.CFrame
+	local Ray = I.record_type("Ray", { "Origin", "Direction" })
+	-- A font only goes from the game to its text: nothing here is drawn.
+	local Font = I.record_type("Font", { "from" })
+	rawset(Font, "fromEnum", Font.new)
+	-- The screen a test player looks at, with Roblox's top bar over it.
+	local SCREEN, BAR = Vector2.new(1280, 720), 58
+
+	-- From half a stud ahead of the camera, as Roblox's (asked of 0.751,
+	-- 2026-12-24).
+	local function camera_ray(camera, x: number, y: number, depth: number?)
+		local at, size = camera.CFrame, camera.ViewportSize
+		local high = math.tan(math.rad(camera.FieldOfView) / 2)
+		local through = at:VectorToWorldSpace(vector.create(
+			(x / size.X * 2 - 1) * high * size.X / size.Y,
+			(1 - y / size.Y * 2) * high,
+			-1
+		))
+		local way = vector.normalize(through)
+		return Ray.new(at.Position + through * 0.5 + way * (depth or 0), way)
+	end
+	local function on_screen(camera, point: vector)
+		local size = camera.ViewportSize
+		local high = math.tan(math.rad(camera.FieldOfView) / 2)
+		local o = camera.CFrame:PointToObjectSpace(point)
+		local depth = -o.z
+		local x = (o.x / (depth * high * size.X / size.Y) + 1) / 2 * size.X
+		local y = (1 - o.y / (depth * high)) / 2 * size.Y
+		return x, y, depth, depth > 0 and x >= 0 and x <= size.X and y >= 0 and y <= size.Y
+	end
+
+	local function state_of(i)
+		local r = rec[i]
+		if r.state ~= nil then
+			return r.state
+		end
+		local kind = r.props.Type
+		if kind == S.Enum.InputActionType.Direction1D then
+			return 0
+		elseif kind == S.Enum.InputActionType.Direction2D then
+			return Vector2.new(0, 0)
+		elseif kind == nil or kind == S.Enum.InputActionType.Bool then
+			return false
+		end
+		gap(`can't say the state of an InputAction of {kind}`)
+	end
+	local function act(i, value)
+		if state_of(i) == value then
+			return
+		end
+		rec[i].state = value
+		fire(i, "StateChanged", value)
+		if type(value) == "boolean" then
+			fire(i, if value then "Pressed" else "Released")
+		end
+	end
+
+	local function nothing() end
+
+	local CLASS_METHODS = {
+		Players = {
+			GetPlayers = function(i)
+				local out = {}
+				for _, k in rec[i].kids do
+					if rec[k].class.name == "Player" then
+						table.insert(out, k)
+					end
+				end
+				return out
+			end,
+			GetPlayerByUserId = function(i, id: number)
+				for _, k in rec[i].kids do
+					if rec[k].props.UserId == id then
+						return k
+					end
+				end
+				return nil
+			end,
+			GetPlayerFromCharacter = function(i, body)
+				for _, k in rec[i].kids do
+					if body ~= nil and rec[k].props.Character == body then
+						return k
+					end
+				end
+				return nil
+			end,
+		},
+		Camera = {
+			ViewportPointToRay = camera_ray,
+			ScreenPointToRay = function(camera, x: number, y: number, depth: number?)
+				return camera_ray(camera, x, y + BAR, depth)
+			end,
+			WorldToViewportPoint = function(camera, point: vector)
+				local x, y, depth, seen = on_screen(camera, point)
+				return vector.create(x, y, depth), seen
+			end,
+			WorldToScreenPoint = function(camera, point: vector)
+				local x, y, depth, seen = on_screen(camera, point)
+				return vector.create(x, y - BAR, depth), seen
+			end,
+		},
+		UserInputService = {
+			-- The mouse rests in the middle of the screen, and nothing is held.
+			GetMouseLocation = function()
+				return Vector2.new(SCREEN.X / 2, SCREEN.Y / 2)
+			end,
+			IsKeyDown = function()
+				return false
+			end,
+			IsMouseButtonPressed = function()
+				return false
+			end,
+			GetFocusedTextBox = function()
+				return nil
+			end,
+		},
+		VRService = {
+			GetUserCFrameEnabled = function()
+				return false
+			end,
+			RecenterUserHeadCFrame = nothing,
+		},
+		HapticService = {
+			IsMotorSupported = function()
+				return false
+			end,
+			SetMotor = nothing,
+		},
+		RunService = {
+			BindToRenderStep = function(i, name: string, order: number, f)
+				local side = rec[i].side
+				table.insert(side.bound, { name = name, order = order, f = f, n = #side.bound })
+				table.sort(side.bound, function(a, b)
+					return if a.order == b.order then a.n < b.n else a.order < b.order
+				end)
+			end,
+			UnbindFromRenderStep = function(i, name: string)
+				local bound = rec[i].side.bound
+				for k = #bound, 1, -1 do
+					if bound[k].name == name then
+						table.remove(bound, k)
+					end
+				end
+			end,
+		},
+		StarterGui = { SetCoreGuiEnabled = nothing, SetCore = nothing },
+		InputAction = {
+			GetState = state_of,
+			Fire = act,
+		},
+		WorldRoot = {
+			BulkMoveTo = function(_, parts, frames)
+				for k, part in parts do
+					part.CFrame = frames[k]
+				end
+			end,
+		},
+	}
+	local function fire_server(reliable: boolean)
+		return function(i, ...)
+			local side = rec[i].side
+			local r = side.remote_of[i]
+			if r == nil then
+				return -- the client's own, which the server hasn't
+			end
+			-- What an `input struct` sends for a key is the test's to send
+			-- (`press`, `hold`), as with no side on.
+			if string.sub(r.Name, 1, 6) == "input " then
+				return
+			end
+			side.sent += 1
+			local item = { r = r, values = carry_all(...) }
+			if not send(if reliable then side.up else side.up_quick, item) then
+				side.lost += 1
+			end
+		end
+	end
+	CLASS_METHODS.RemoteEvent = { FireServer = fire_server(true) }
+	CLASS_METHODS.UnreliableRemoteEvent = { FireServer = fire_server(false) }
+
+	-- What the client's program sees in place of Roblox's globals, each
+	-- side's its own: a client's clock starts when it does, and its random
+	-- numbers are not the server's.
+	local function globals(side)
+		local out = setmetatable({}, { __index = S })
+		local function since()
+			return (I.frame() - side.began) * FRAME
+		end
+		out.game, out.workspace = side.game, side.services.Workspace
+		out.os = table.clone(S.os)
+		out.os.clock = function()
+			return 1000 * side.number + since()
+		end
+		out.time = since
+		out.elapsedTime = since
+		out.print = function(...)
+			I.print(`{side.name}:`, ...)
+		end
+		out.warn = function(...)
+			if side.gap == nil then
+				S.warn(`{side.name}:`, ...)
+			end
+		end
+		local next_number = numbers()
+		out.math = table.clone(math)
+		out.math.random = function(a: number?, b: number?)
+			local x = next_number()
+			if a == nil then
+				return x
+			elseif b == nil then
+				a, b = 1, a
+			end
+			if b < a then
+				error("invalid argument to 'random' (interval is empty)", 2)
+			end
+			return a + math.floor(x * (b - a + 1))
+		end
+		out.math.randomseed = nothing
+		out.Random = setmetatable({
+			new = function(seed: number?)
+				return S.Random.new(seed or math.floor(next_number() * 2147483647))
+			end,
+		}, { __index = S.Random })
+		out.Ray, out.Font = Ray, Font
+		out._G, out.shared = {}, {}
+		out.rivet_require = options.packages and options.packages(out) or function(name)
+			gap(`can't find the package \`{name}\` for a player's side`)
+		end
+		return out
+	end
+
+	local function new_side(p)
+		joined += 1
+		local side = {
+			name = p.Name, p = p, number = joined, services = {}, tags = {}, tag_added = {}, tag_removed = {},
+			waiting = {}, driven = DRIVEN, class_methods = CLASS_METHODS, server_time = 0, bound = {},
+			twin = {}, origin = {}, remote_of = {}, unmet = {}, early = {}, began = I.frame(),
+			shown = lane(true), down = lane(true), down_quick = lane(false),
+			up = lane(true), up_quick = lane(false), heard = 0, sent = 0, lost = 0,
+		}
+		-- Roblox lets a client move its own player's body, and sends the
+		-- server where it is. Here the test moves it, on the server: what the
+		-- client does to it stays on its side, and the report says so.
+		function side.moved(i)
+			if side.started then
+				local body = rec[side.player].props.Character
+				if body ~= nil and body ~= I.NIL and methods.IsDescendantOf(i, body) then
+					side.moved = nil
+					table.insert(notes, `--rivet-side-- moved\t{side.name}`)
+				end
+			end
+		end
+		I.on(side, function()
+			local game = I.new_game()
+			for _, name in SHOWN do
+				local service = methods.GetService(game, name)
+				side.twin[server.services[name]] = service
+				side.origin[service] = server.services[name]
+			end
+			local player = make("Player", nil, true)
+			side.player = player
+			rec[player].props.Name = p.Name
+			rec[player].props.UserId = p.UserId
+			make("PlayerGui", player, true)
+			make("PlayerScripts", player, true)
+			set_parent(player, side.services.Players)
+			rec[side.services.Players].props.LocalPlayer = player
+			local camera = make("Camera", side.services.Workspace, true)
+			local props = rec[camera].props
+			props.CameraType = S.Enum.CameraType.Custom
+			props.CFrame = CFrame.new(0, 20, 20) * CFrame.Angles(-math.pi / 4, 0, 0)
+			props.FieldOfView = 70
+			props.HeadScale = 1
+			props.ViewportSize = SCREEN
+			side.camera = camera
+			rec[side.services.Workspace].props.CurrentCamera = camera
+			local input = rec[methods.GetService(game, "UserInputService")].props
+			input.PreferredInput = S.Enum.PreferredInput.KeyboardAndMouse
+			input.MouseBehavior = S.Enum.MouseBehavior.Default
+			input.MouseIconEnabled = true
+			input.KeyboardEnabled, input.MouseEnabled = true, true
+			input.TouchEnabled, input.GamepadEnabled, input.VREnabled = false, false, false
+			rec[methods.GetService(game, "VRService")].props.VREnabled = false
+			rec[methods.GetService(game, "GuiService")].props.ViewportDisplaySize = S.Enum.DisplaySize.Medium
+		end)
+		return side
+	end
+
+	-- Roblox's own camera, while the game leaves it to Roblox: behind the
+	-- player's head and over it, looking where their body does.
+	local function follow(side)
+		local camera = rec[side.camera].props
+		if camera.CameraType ~= S.Enum.CameraType.Custom then
+			return
+		end
+		local body = rec[side.player].props.Character
+		if body == nil or body == I.NIL then
+			return
+		end
+		local root = methods.FindFirstChild(body, "HumanoidRootPart")
+		local at = root and rec[root].props.CFrame
+		if at ~= nil and at ~= side.followed then
+			side.followed = at
+			local to = at * CFrame.new(0, 4, 12.5)
+			set(side.camera, rec[side.camera], "CFrame", CFrame.lookAt(to.Position, at.Position + vector.create(0, 1.5, 0)))
+		end
+	end
+
+	local function start(side)
+		-- A player's own copy of what the game puts on every screen.
+		local gui = methods.FindFirstChild(side.player, "PlayerGui")
+		for _, k in methods.GetChildren(side.services.StarterGui) do
+			local copy = methods.Clone(k)
+			if copy ~= nil then
+				set_parent(copy, gui)
+			end
+		end
+		side.started = true
+		if options.client ~= nil then
+			follow(side)
+			I.resume_on(side, coroutine.create(options.client), globals(side))
+		end
+	end
+
+	-----------------------------------------------------------------------
+	-- Each frame
+	-----------------------------------------------------------------------
+
+	local function stopped(side): boolean
+		return side.gap ~= nil or side.gone == true
+	end
+
+	local function side_frame(side)
+		for _, item in arrived(side.shown) do
+			for _, op in item.ops do
+				apply[op.kind](side, op)
+			end
+			if not side.started then
+				start(side)
+			end
+		end
+		if not side.started or stopped(side) then
+			return
+		end
+		local early = side.early
+		side.early = {}
+		for _, item in early do
+			hear(side, item)
+		end
+		for _, item in arrived(side.down) do
+			side.heard += 1
+			hear(side, item)
+		end
+		for _, item in arrived(side.down_quick) do
+			side.heard += 1
+			hear(side, item)
+		end
+		run_deferred()
+		follow(side)
+		for _, b in table.clone(side.bound) do
+			I.resume_on(side, coroutine.create(b.f), FRAME)
+		end
+		local signals = rec[side.services.RunService].signals
+		local function now(name: string, ...)
+			local s = signals[name]
+			if s ~= nil and not stopped(side) then
+				s.now(...)
+				run_deferred()
+			end
+		end
+		now("PreRender", FRAME)
+		now("RenderStepped", FRAME)
+		now("PreAnimation", FRAME)
+		now("Stepped", (I.frame() - side.began) * FRAME, FRAME)
+		now("PreSimulation", FRAME)
+		now("PostSimulation", FRAME)
+		I.run_due(side)
+		now("Heartbeat", FRAME)
+	end
+
+	local sides_api = {}
+	local listed = {} -- the test's players, as it keeps them
+
+	-- What the players' programs sent, as it reaches the server.
+	function sides_api.arrive()
+		for _, side in table.clone(sides) do
+			for _, l in { side.up, side.up_quick } do
+				for _, item in arrived(l) do
+					local function find(i)
+						local there = if item.own then i else side.origin[i]
+						-- A player goes as the test's own.
+						for _, p in listed do
+							if p.rivet_root == there then
+								return p
+							end
+						end
+						return there
+					end
+					for _, f in item.r.handlers do
+						S.task.spawn(f, side.p, land_all(item.values, find))
+					end
+				end
+			end
+		end
+	end
+
+	function sides_api.frame()
+		if #sides == 0 then
+			return
+		end
+		local ops = nil
+		for _, side in sides do
+			if side.shown_all then
+				ops = ops or changes(listed)
+				if #ops > 0 then
+					send(side.shown, { ops = ops })
+				end
+			end
+		end
+		for _, side in sides do
+			if not side.shown_all then
+				side.shown_all = true
+				send(side.shown, { ops = everything(listed) })
+			end
+		end
+		for _, side in sides do
+			if not stopped(side) then
+				I.on(side, side_frame, side)
+				run_deferred()
+			end
+		end
+	end
+
+	-----------------------------------------------------------------------
+	-- What the test's players do (`runtime::PLAY`)
+	-----------------------------------------------------------------------
+
+	function sides_api.remote(r)
+		r.rivet_remote = true
+		table.insert(waiting_remotes, r)
+	end
+
+	function sides_api.join(p, list)
+		listed = list
+		if #sides >= options.most then
+			without += 1
+			return
+		end
+		if #sides == 0 then
+			I.watch(touch)
+		end
+		local side = new_side(p)
+		table.insert(sides, side)
+		side_of[p] = side
+	end
+
+	-- Who has left hears and sends nothing more, and what was on its way
+	-- either way is lost.
+	function sides_api.leave(p)
+		local side = side_of[p]
+		if side ~= nil then
+			side.gone = true
+			side_of[p] = nil
+			table.remove(sides, table.find(sides, side))
+			sides_api.tell(side)
+			if #sides == 0 then
+				I.watch(nil)
+				for _, i in dirty do
+					rec[i].touched = nil
+				end
+				dirty = {}
+			end
+		end
+		if people[p] ~= nil then
+			people[p] = nil
+			for _, other in sides do
+				if other.shown_all then
+					send(other.shown, { ops = { { kind = "left", i = p.rivet_root } } })
+				end
+			end
+			shown[p.rivet_root] = nil
+			forget(p.rivet_root)
+		end
+	end
+
+	function sides_api.call(r, p, ...)
+		if #sides == 0 then
+			return
+		end
+		local values = carry_all(...)
+		for _, side in sides do
+			if p == nil or side.p == p then
+				local reliable = r.ClassName == "RemoteEvent"
+				if not send(if reliable then side.down else side.down_quick, { r = r, values = values, reliable = reliable }) then
+					side.lost += 1
+				end
+			end
+		end
+	end
+
+	-- A server remote a test calls for a player: over the network when it
+	-- has a delay or a loss; `false` when it is heard at once.
+	function sides_api.from(p, r, ...)
+		local side = side_of[p]
+		if perfect or side == nil then
+			return false
+		end
+		local reliable = r.ClassName == "RemoteEvent"
+		send(if reliable then side.up else side.up_quick, { r = r, own = true, values = carry_all(...) })
+		return true
+	end
+
+	-- Waits until the server has heard all a test sent for a player, so the
+	-- test's next line finds it done, as with no delay.
+	function sides_api.heard(p)
+		local side = side_of[p]
+		if perfect or side == nil or not coroutine.isyieldable() then
+			return
+		end
+		local function waiting(): boolean
+			for _, l in { side.up, side.up_quick } do
+				for _, item in l.items do
+					if item.own then
+						return true
+					end
+				end
+			end
+			return false
+		end
+		while not side.gone and waiting() do
+			S.task.wait()
+		end
+	end
+
+	-- A key a test presses, for the player's own `input struct` too.
+	function sides_api.input(p, remote: string, value)
+		local side = side_of[p]
+		local struct, name = string.match(remote, "^input (.-)%.(.+)$")
+		if side == nil or not side.started or stopped(side) or struct == nil then
+			return
+		end
+		I.on(side, function()
+			local context = methods.FindFirstChild(side.services.ReplicatedStorage, struct)
+			local action = context and methods.FindFirstChild(context, name)
+			if action ~= nil and rec[action].class.name == "InputAction" and rec[context].props.Enabled ~= false then
+				act(action, value)
+			end
+		end)
+	end
+
+	-- Whether a player's program runs, for one who has a side.
+	function sides_api.ready(p): boolean
+		local side = side_of[p]
+		return perfect or side == nil or side.started == true
+	end
+
+	function sides_api.ping(): number
+		return ping
+	end
+
+	-- How long an answer takes to reach a player.
+	function sides_api.back(p): number
+		return if side_of[p] == nil then 0 else ping / 2
+	end
+
+	function sides_api.tell(side)
+		if side.gap ~= nil then
+			table.insert(notes, `--rivet-side-- stopped\t{side.name}\t{side.gap[1]}\t{side.gap[2]}`)
+		end
+		if options.verbose then
+			local count = 0
+			for _ in side.origin do
+				count += 1
+			end
+			table.insert(notes, `--rivet-side-- heard\t{side.name}\t{count}\t{side.heard}\t{side.sent}\t{side.lost}`)
+		end
+	end
+
+	-- The test is over: each side goes on alone until it has started, and
+	-- heard what was on its way, and a little longer, so a mistake there
+	-- isn't missed because the test was short.
+	function sides_api.finish()
+		local until_ = I.frame() + 10
+		for _, side in sides do
+			for _, l in { side.shown, side.down, side.down_quick } do
+				for _, item in l.items do
+					until_ = math.max(until_, item.at + 10)
+				end
+			end
+		end
+		local limit = I.frame() + 600
+		while #sides > 0 and I.frame() < math.min(until_, limit) do
+			I.next_frame()
+			for _, side in sides do
+				if not side.shown_all then
+					until_ = math.max(until_, I.frame() + math.ceil((ping * 0.7) / FRAME) + 10)
+				end
+			end
+			sides_api.frame()
+		end
+		for _, side in sides do
+			sides_api.tell(side)
+		end
+		if without > 0 then
+			table.insert(notes, `--rivet-side-- without\t{without}`)
+		end
+		for _, note in notes do
+			I.print(note)
+		end
+	end
+
+	S.sides = sides_api
+	return sides_api
+end

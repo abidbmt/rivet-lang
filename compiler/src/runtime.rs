@@ -4354,6 +4354,9 @@ local rivet_remotes = {}
 local function rivet_remote(class)
 	local r = { ClassName = class, Name = class, Parent = nil, handlers = {}, sent = {} }
 	table.insert(rivet_remotes, r)
+	if rivet_sides ~= nil then
+		rivet_sides.remote(r)
+	end
 	r.OnServerEvent = {
 		Connect = function(_, f)
 			table.insert(r.handlers, f)
@@ -4362,9 +4365,15 @@ local function rivet_remote(class)
 	}
 	function r.FireClient(_, p, ...)
 		table.insert(r.sent, { p, table.pack(...) })
+		if rivet_sides ~= nil then
+			rivet_sides.call(r, p, ...)
+		end
 	end
 	function r.FireAllClients(_, ...)
 		table.insert(r.sent, { false, table.pack(...), if RIVET_WEIGH then table.clone(rivet_list) else nil })
+		if rivet_sides ~= nil then
+			rivet_sides.call(r, nil, ...)
+		end
 	end
 	function r.IsA(_, c)
 		return c == class or c == "Instance"
@@ -4456,9 +4465,9 @@ local function rivet_person(name, id, locale)
 	function p.GetFullName()
 		return "Players." .. name
 	end
-	-- A test player sends nothing over a network, so its ping is none.
+	-- A test player sends nothing over a network, unless `--ping` gives one.
 	function p.GetNetworkPing()
-		return 0
+		return if rivet_sides ~= nil then rivet_sides.ping() else 0
 	end
 	function p.IsDescendantOf(_, x)
 		return x == rivet_stand or x == rivet_stand_game
@@ -4517,6 +4526,9 @@ function rivet_play.join(name, at, loading, locale)
 	end
 	p.Parent = rivet_stand
 	table.insert(rivet_list, p)
+	if rivet_sides ~= nil then
+		rivet_sides.join(p, rivet_list)
+	end
 	rivet_stand.PlayerAdded.fire(p)
 	if p.Character ~= nil then
 		p.CharacterAdded.fire(p.Character)
@@ -4549,6 +4561,9 @@ function rivet_play.join(name, at, loading, locale)
 		end
 		task.wait()
 	end
+	while rivet_sides ~= nil and not rivet_sides.ready(p) do
+		task.wait()
+	end
 	return p
 end
 function rivet_play.leave(p)
@@ -4557,6 +4572,9 @@ function rivet_play.leave(p)
 		return
 	end
 	table.remove(rivet_list, i)
+	if rivet_sides ~= nil then
+		rivet_sides.leave(p)
+	end
 	local sessions = {}
 	for _, kind in rivet_play.kinds do
 		sessions[kind] = kind.sessions[p]
@@ -4586,9 +4604,17 @@ function rivet_play.leave(p)
 	p.Parent = nil
 	p.rivet_root:Destroy()
 end
-function rivet_play.from(p, r)
+-- What a test's player sends. Over a network with a delay (`--ping`), the
+-- test goes on once the server has heard it, unless told not to wait.
+function rivet_play.from(p, r, on)
 	return {
 		FireServer = function(_, ...)
+			if rivet_sides ~= nil and rivet_sides.from(p, r, ...) then
+				if not on then
+					rivet_sides.heard(p)
+				end
+				return
+			end
 			for _, f in r.handlers do
 				task.spawn(f, p, ...)
 			end
@@ -4600,14 +4626,15 @@ function rivet_play.ask(p, r, reply, name, ...)
 	rivet_asks += 1
 	local n = rivet_asks
 	local from = #reply.sent
-	for _, f in r.handlers do
-		task.spawn(f, p, n, ...)
-	end
+	rivet_play.from(p, r, true):FireServer(n, ...)
 	local started = os.clock()
 	while true do
 		for i = from + 1, #reply.sent do
 			local s = reply.sent[i]
 			if s[1] == p and s[2][1] == n then
+				if rivet_sides ~= nil and rivet_sides.back(p) > 0 then
+					task.wait(rivet_sides.back(p))
+				end
 				if s[2][2] == true then
 					return s[2][3]
 				elseif s[2][2] == false then
@@ -4675,7 +4702,7 @@ local function rivet_play_poses(p, heard)
 		values[i] = mine[a[1]] or heard.resting(p, a[4])
 	end
 	rivet_pose_numbers[p] = (rivet_pose_numbers[p] or 0) + 1
-	rivet_play.from(p, heard.sure):FireServer(rivet_pose_numbers[p], table.unpack(values, 1, #heard.tracked))
+	rivet_play.from(p, heard.sure, true):FireServer(rivet_pose_numbers[p], table.unpack(values, 1, #heard.tracked))
 end
 function rivet_play.input(p, verb, moves, value)
 	if verb == "pose" then
@@ -4730,10 +4757,13 @@ function rivet_play.input(p, verb, moves, value)
 				return
 			end
 			rivet_states[p][key] = now
+			if rivet_sides ~= nil then
+				rivet_sides.input(p, remote.Name, now)
+			end
 			if kind == "Bool" or kind == "Aim" then
 				rivet_play_poses(p, heard)
 			end
-			local client = rivet_play.from(p, remote)
+			local client = rivet_play.from(p, remote, true)
 			if hears == "presses" then
 				if now == true and kind == "Aim" then
 					client:FireServer(rivet_play_aim(value))
@@ -4765,6 +4795,9 @@ function rivet_play.input(p, verb, moves, value)
 			end
 		end
 	end
+	if rivet_sides ~= nil then
+		rivet_sides.heard(p)
+	end
 end
 local rivet_failed = nil
 rivet_real_game:GetService("ScriptContext").Error:Connect(function(message)
@@ -4792,6 +4825,9 @@ else
 	local started = os.clock()
 	while rivet_result == nil and rivet_failed == nil and os.clock() - started < RIVET_LIMIT do
 		task.wait()
+	end
+	if rivet_sides ~= nil then
+		rivet_sides.finish()
 	end
 	if rivet_failed ~= nil and (rivet_result == nil or rivet_result == "ok") then
 		rivet_result = "error\n" .. rivet_failed

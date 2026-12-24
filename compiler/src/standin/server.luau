@@ -15,6 +15,11 @@
 -- Its clock counts frames of 16,667 µs; a wait moves it on at once. Events are
 -- deferred, as on the test place: a handler runs once the thread that fired
 -- it yields or ends. Random numbers start from the same seed each run.
+--
+-- Each player who joins a test has a side of their own beside the server's
+-- (`players.luau`): a world, with its own `game`, Instances, tags and threads.
+-- What runs now is on one side, `current`; an Instance belongs to the side
+-- that made it, and code of another that reaches it is this file's mistake.
 
 local data = require("./data")
 
@@ -27,11 +32,23 @@ local frame = 0
 local epoch = 1797283421 -- the first run's clock on Roblox, so dates look real
 
 ---------------------------------------------------------------------------
+-- Sides
+---------------------------------------------------------------------------
+
+local server = {
+	server = true, name = "the server", services = {}, tags = {}, tag_added = {}, tag_removed = {},
+	waiting = {}, driven = {}, class_methods = {}, server_time = 0,
+}
+local current = server
+-- What tells the players' sides of the server's changes, once one is on.
+local touched = nil
+
+---------------------------------------------------------------------------
 -- Gaps
 ---------------------------------------------------------------------------
 
 local own_source = debug.info(1, "s")
-local gap_first = nil
+local own_sources = { [own_source] = true }
 
 -- The first line of the test's task (not of this server) on the stack.
 local function where(): string
@@ -40,7 +57,7 @@ local function where(): string
 		if source == nil then
 			break
 		end
-		if source ~= own_source and source ~= "[C]" and line ~= nil and line > 0 then
+		if not own_sources[source] and source ~= "[C]" and line ~= nil and line > 0 then
 			return `{string.gsub(source, "^@", "")}:{line}`
 		end
 	end
@@ -51,8 +68,8 @@ local new_instance_service
 local roblox_typeof
 
 local function gap(what: string): never
-	if gap_first == nil then
-		gap_first = { what, where() }
+	if current.gap == nil then
+		current.gap = { what, where() }
 	end
 	error(setmetatable({ rivet_gap = what }, {
 		__tostring = function()
@@ -71,7 +88,7 @@ end
 -- An error Roblox gives, at the line of the test's task that caused it.
 local function fail(message: string): never
 	local level = 2
-	while debug.info(level, "s") == own_source do
+	while own_sources[debug.info(level, "s")] do
 		level += 1
 	end
 	error(message, level)
@@ -102,28 +119,37 @@ end
 -- The clock and threads
 ---------------------------------------------------------------------------
 
-local waiting = {} -- { at, order, thread, values }
+-- A side's `waiting` holds { at, order, thread, values }.
 local order = 0
-local deferred = {} -- { thread, values, keep }
-local errored = nil -- the ScriptContext.Error signal, once made
+local deferred = {} -- { thread, values, side }
+local errored = nil -- the server's ScriptContext.Error signal, once made
 
 local function report(message: any)
-	if type(message) == "table" and message.rivet_gap then
+	if type(message) == "table" and message.rivet_gap or current ~= server and current.gap ~= nil then
 		return
 	end
 	if errored then
-		errored.fire(tostring(message), "", nil)
+		message = tostring(message)
+		errored.fire(if current == server then message else `on {current.name}'s side: {message}`, "", nil)
 	end
 end
 
-local function resume(thread: thread, ...)
-	if coroutine.status(thread) ~= "suspended" then
+-- Resumes a thread on its side. A side that reached a gap runs no more: what
+-- it would do from there, this server can't say.
+local function resume_on(side, thread: thread, ...)
+	if side.gap ~= nil and side ~= server or side.gone or coroutine.status(thread) ~= "suspended" then
 		return
 	end
+	local was = current
+	current = side
 	local ok, message = coroutine.resume(thread, ...)
 	if not ok then
 		report(message)
 	end
+	current = was
+end
+local function resume(thread: thread, ...)
+	resume_on(current, thread, ...)
 end
 
 local function thread_of(f: any): thread
@@ -132,11 +158,11 @@ end
 
 local function later(frames: number, thread: thread, ...)
 	order += 1
-	table.insert(waiting, { frame + frames, order, thread, table.pack(...) })
+	table.insert(current.waiting, { frame + frames, order, thread, table.pack(...) })
 end
 
 local function defer(thread: thread, ...)
-	table.insert(deferred, { thread, table.pack(...) })
+	table.insert(deferred, { thread, table.pack(...), current })
 end
 
 -- Runs every deferred thread and handler, and those they defer, as Roblox
@@ -151,7 +177,7 @@ local function run_deferred()
 		local list = deferred
 		deferred = {}
 		for _, d in list do
-			resume(d[1], table.unpack(d[2], 1, d[2].n))
+			resume_on(d[3], d[1], table.unpack(d[2], 1, d[2].n))
 		end
 	end
 end
@@ -189,6 +215,7 @@ function task.wait(seconds: number?): number
 	return frames * FRAME
 end
 function task.cancel(thread: thread)
+	local waiting = current.waiting
 	for i = #waiting, 1, -1 do
 		if waiting[i][3] == thread then
 			table.remove(waiting, i)
@@ -243,18 +270,18 @@ local function signal(name: string?)
 	function s.fire(...)
 		for _, c in table.clone(s.list) do
 			if c.Connected then
-				defer(coroutine.create(function(...)
+				table.insert(deferred, { coroutine.create(function(...)
 					if c.Connected then
 						c.f(...)
 					end
-				end), ...)
+				end), table.pack(...), c.side })
 			end
 		end
 	end
 	function s.now(...)
 		for _, c in table.clone(s.list) do
 			if c.Connected then
-				resume(coroutine.create(c.f), ...)
+				resume_on(c.side, coroutine.create(c.f), ...)
 			end
 		end
 	end
@@ -264,8 +291,16 @@ function signal_meta.Connect(s, f)
 	if type(f) ~= "function" then
 		error("Attempt to connect failed: Passed value is not a function", 2)
 	end
-	local c = setmetatable({ Connected = true, f = f }, connection_meta)
+	local c = setmetatable({ Connected = true, f = f, side = current }, connection_meta)
 	table.insert(s.list, c)
+	-- What a remote kept until something listened.
+	local held = s.held
+	if held ~= nil then
+		s.held = nil
+		for _, values in held do
+			s.fire(table.unpack(values, 1, values.n))
+		end
+	end
 	return c
 end
 function signal_meta.Once(s, f)
@@ -369,12 +404,8 @@ end
 -- CFrame: a position and a rotation matrix, in 32-bit floats as Roblox's.
 local CF = typed("CFrame")
 local function cf(x, y, z, a, b, c, d, e, f, g, h, i)
-	return setmetatable({
-		f32(x), f32(y), f32(z),
-		f32(a), f32(b), f32(c),
-		f32(d), f32(e), f32(f),
-		f32(g), f32(h), f32(i),
-	}, CF)
+	local p, q, r, s = vector.create(x, y, z), vector.create(a, b, c), vector.create(d, e, f), vector.create(g, h, i)
+	return setmetatable({ p.x, p.y, p.z, q.x, q.y, q.z, r.x, r.y, r.z, s.x, s.y, s.z }, CF)
 end
 -- Rotations are worked out in 32-bit floats, a step at a time, as Roblox's are.
 local function rot_x(t)
@@ -395,38 +426,29 @@ end
 local function dot3(a, b, c, d, e, f)
 	return f32(f32(f32(a * b) + f32(c * d)) + f32(e * f))
 end
+-- Three `dot3`s at once, since Luau's vectors work each number out in 32
+-- bits: each row of `a` times the rows of `b`.
+local create = vector.create
 local function mat_mul(a, b)
-	return {
-		dot3(a[1], b[1], a[2], b[4], a[3], b[7]),
-		dot3(a[1], b[2], a[2], b[5], a[3], b[8]),
-		dot3(a[1], b[3], a[2], b[6], a[3], b[9]),
-		dot3(a[4], b[1], a[5], b[4], a[6], b[7]),
-		dot3(a[4], b[2], a[5], b[5], a[6], b[8]),
-		dot3(a[4], b[3], a[5], b[6], a[6], b[9]),
-		dot3(a[7], b[1], a[8], b[4], a[9], b[7]),
-		dot3(a[7], b[2], a[8], b[5], a[9], b[8]),
-		dot3(a[7], b[3], a[8], b[6], a[9], b[9]),
-	}
+	local b1, b2, b3 = create(b[1], b[2], b[3]), create(b[4], b[5], b[6]), create(b[7], b[8], b[9])
+	local x = b1 * a[1] + b2 * a[2] + b3 * a[3]
+	local y = b1 * a[4] + b2 * a[5] + b3 * a[6]
+	local z = b1 * a[7] + b2 * a[8] + b3 * a[9]
+	return { x.x, x.y, x.z, y.x, y.y, y.z, z.x, z.y, z.z }
 end
+-- A CFrame of a rotation that is in 32 bits already.
 local function from_mat(x, y, z, m)
-	return cf(x, y, z, m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9])
+	local p = create(x, y, z)
+	return setmetatable({ p.x, p.y, p.z, m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9] }, CF)
 end
 local function rot_of(c)
 	return { c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11], c[12] }
 end
-local function apply(c, v: vector): vector
-	return vector.create(
-		f32(dot3(c[4], v.x, c[5], v.y, c[6], v.z) + c[1]),
-		f32(dot3(c[7], v.x, c[8], v.y, c[9], v.z) + c[2]),
-		f32(dot3(c[10], v.x, c[11], v.y, c[12], v.z) + c[3])
-	)
-end
 local function turn(c, v: vector): vector
-	return vector.create(
-		dot3(c[4], v.x, c[5], v.y, c[6], v.z),
-		dot3(c[7], v.x, c[8], v.y, c[9], v.z),
-		dot3(c[10], v.x, c[11], v.y, c[12], v.z)
-	)
+	return create(c[4], c[7], c[10]) * v.x + create(c[5], c[8], c[11]) * v.y + create(c[6], c[9], c[12]) * v.z
+end
+local function apply(c, v: vector): vector
+	return turn(c, v) + create(c[1], c[2], c[3])
 end
 local function inverse(c)
 	local r = { c[4], c[7], c[10], c[5], c[8], c[11], c[6], c[9], c[12] }
@@ -453,7 +475,7 @@ local function exact_inverse(c)
 	local x = -(r[1] * c[1] + r[2] * c[2] + r[3] * c[3])
 	local y = -(r[4] * c[1] + r[5] * c[2] + r[6] * c[3])
 	local z = -(r[7] * c[1] + r[8] * c[2] + r[9] * c[3])
-	return from_mat(x, y, z, r)
+	return cf(x, y, z, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9])
 end
 local function look_at(at: vector, target: vector, up: vector?)
 	local look = vector.normalize(target - at)
@@ -568,6 +590,23 @@ local cf_methods = {
 		return math.atan2(-c[9], c[12]), math.asin(math.clamp(c[6], -1, 1)), math.atan2(-c[5], c[4])
 	end,
 }
+-- Part of the way from one to another: the place straight, and the turn about
+-- the one axis that takes the first to the second.
+function cf_methods.Lerp(a, b, t: number)
+	local p = vector.create(a[1], a[2], a[3])
+	p += (vector.create(b[1], b[2], b[3]) - p) * t
+	local d = mat_mul({ a[4], a[7], a[10], a[5], a[8], a[11], a[6], a[9], a[12] }, rot_of(b))
+	local axis = vector.create(d[8] - d[6], d[3] - d[7], d[4] - d[2])
+	local s, c = vector.magnitude(axis) / 2, (d[1] + d[5] + d[9] - 1) / 2
+	if s < 1e-6 then
+		if c < 0 then
+			gap("can't say which way `CFrame:Lerp` turns between two that face apart")
+		end
+		return from_mat(p.x, p.y, p.z, rot_of(if t < 0.5 then a else b))
+	end
+	local part = CFrame.fromAxisAngle(axis, math.atan2(s, c) * t)
+	return from_mat(p.x, p.y, p.z, mat_mul(rot_of(a), rot_of(part)))
+end
 cf_methods.toWorldSpace = cf_methods.ToWorldSpace
 cf_methods.toObjectSpace = cf_methods.ToObjectSpace
 cf_methods.inverse = cf_methods.Inverse
@@ -1034,11 +1073,15 @@ local function class(name: string)
 		kind = if super then table.clone(super.kind) else {},
 		ty = if super then table.clone(super.ty) else {},
 		chain = { name },
+		is = { Instance = true },
 	}
 	if super then
 		for _, n in super.chain do
 			table.insert(c.chain, n)
 		end
+	end
+	for _, n in c.chain do
+		c.is[n] = true
 	end
 	for prop, t in string.gmatch(d[2], "(%w+):(%a)") do
 		c.kind[prop] = "p"
@@ -1058,10 +1101,7 @@ local function class(name: string)
 end
 
 local function is_a(c, name: string): boolean
-	if name == "Instance" then
-		return true
-	end
-	return table.find(c.chain, name) ~= nil
+	return c.is[name] == true
 end
 
 -- What a property is before the game sets it, as Roblox 0.750 gives it.
@@ -1229,7 +1269,6 @@ local function kept_as_read(v): boolean
 	return type(v) == "table" and getmetatable(v) == KEPT_AS_READ
 end
 local rec = setmetatable({}, { __mode = "k" }) -- each Instance's record
-local game -- the DataModel
 local instance_meta = {}
 
 local function record(i)
@@ -1240,7 +1279,7 @@ local function full_name(i): string
 	local r = rec[i]
 	local name = r.props.Name
 	local p = r.parent
-	while p ~= nil and p ~= game do
+	while p ~= nil and not rec[p].top do
 		name = rec[p].props.Name .. "." .. name
 		p = rec[p].parent
 	end
@@ -1250,10 +1289,11 @@ end
 local function in_game(i): boolean
 	local p = i
 	while p ~= nil do
-		if p == game then
+		local r = rec[p]
+		if r.top then
 			return true
 		end
-		p = rec[p].parent
+		p = r.parent
 	end
 	return false
 end
@@ -1283,8 +1323,7 @@ local function fire(i, name: string, ...)
 	end
 end
 
-local tags = {} -- tag -> { [Instance]: true }
-local tag_added, tag_removed = {}, {}
+-- A side's `tags`: tag -> { [Instance]: true }.
 local function tag_signal(list, tag)
 	local s = list[tag]
 	if s == nil then
@@ -1296,6 +1335,9 @@ end
 
 local function changed(i, prop: string, value: any)
 	local r = rec[i]
+	if touched ~= nil and r.side == server then
+		touched(i, r, prop)
+	end
 	if is_a(r.class, "ValueBase") and prop == "Value" then
 		fire(i, "Changed", value)
 	else
@@ -1365,7 +1407,7 @@ local function set_parent(i, parent)
 	if was ~= now then
 		local function moved(x)
 			for tag in rec[x].tags do
-				local s = (if now then tag_added else tag_removed)[tag]
+				local s = (if now then rec[x].side.tag_added else rec[x].side.tag_removed)[tag]
 				if s then
 					s.fire(x)
 				end
@@ -1385,7 +1427,7 @@ end
 local function where_part(i, r, prop: string)
 	if r.props.Anchored ~= true and in_game(i) then
 		local p = i
-		while p ~= nil and p ~= game do
+		while p ~= nil and not rec[p].top do
 			if rec[p].class.name == "Workspace" then
 				needs_physics(`move a loose part (\`{r.class.name}.{prop}\`)`)
 			end
@@ -1497,6 +1539,9 @@ local function set(i, r, key: string, v: any)
 		elseif key == "Size" then
 			v = vector.max(v, vector.create(0.001, 0.001, 0.001))
 		end
+		if key == "CFrame" and r.side ~= server and r.side.moved ~= nil then
+			r.side.moved(i)
+		end
 	end
 	if is_a(c, "Humanoid") then
 		if key == "Health" then
@@ -1529,6 +1574,7 @@ local methods = {}
 local class_methods = {}
 local add_tag, remove_tag
 
+local made_count = 0
 local function make(class_name: string, parent: any?, any_class: boolean?)
 	local c = class(class_name)
 	if c == nil or not (c.creatable or any_class) then
@@ -1539,9 +1585,10 @@ local function make(class_name: string, parent: any?, any_class: boolean?)
 	for k, v in instance_meta do
 		meta[k] = v
 	end
+	made_count += 1
 	rec[i] = {
-		class = c, props = { Name = class_name }, kids = {}, parent = nil, attrs = {},
-		tags = {}, signals = {}, prop_signals = {}, attr_signals = {}, locked = false,
+		made = made_count, class = c, props = { Name = class_name }, kids = {}, parent = nil, attrs = {},
+		tags = {}, signals = {}, prop_signals = {}, attr_signals = {}, locked = false, side = current,
 	}
 	if parent ~= nil then
 		set_parent(i, parent)
@@ -1554,13 +1601,21 @@ end
 
 instance_meta.__index = function(i, key)
 	local r = rec[i]
+	if r.side ~= current then
+		error(`the stand-in let {current.name} reach {full_name(i)} of {r.side.name}`)
+	end
 	local c = r.class
 	local kind = c.kind[key]
 	if kind == "p" or key == "Name" or key == "Parent" or key == "ClassName" then
 		return get(i, r, key)
 	elseif kind == "m" then
+		local theirs = r.side.class_methods
 		for _, n in c.chain do
-			local own = class_methods[n]
+			local own = theirs[n]
+			if own and own[key] then
+				return own[key]
+			end
+			own = class_methods[n]
 			if own and own[key] then
 				return own[key]
 			end
@@ -1573,11 +1628,11 @@ instance_meta.__index = function(i, key)
 	elseif kind == "e" then
 		for _, n in c.chain do
 			local own = physics_events[n]
-			if own and own[key] then
+			if own and own[key] and not r.side.driven[key] then
 				needs_physics(`fire \`{c.name}.{key}\``)
 			end
 		end
-		if not driven[key] and not (key == "Ended" and ends[c.name]) then
+		if not driven[key] and not r.side.driven[key] and not (key == "Ended" and ends[c.name]) then
 			gap(`never fires \`{c.name}.{key}\`: Roblox fires it on its own`)
 		end
 		return event(i, key)
@@ -1593,6 +1648,9 @@ instance_meta.__index = function(i, key)
 end
 instance_meta.__newindex = function(i, key, v)
 	local r = rec[i]
+	if r.side ~= current then
+		error(`the stand-in let {current.name} set {full_name(i)} of {r.side.name}`)
+	end
 	local kind = r.class.kind[key]
 	if kind == "p" or key == "Name" or key == "Parent" then
 		set(i, r, key, v)
@@ -1735,7 +1793,7 @@ local function copy_of(i, made)
 	cr.attrs = table.clone(r.attrs)
 	cr.tags = table.clone(r.tags)
 	for tag in cr.tags do
-		tags[tag][copy] = true
+		cr.side.tags[tag][copy] = true
 	end
 	for _, k in r.kids do
 		local kc = copy_of(k, made)
@@ -1825,6 +1883,9 @@ function methods.SetAttribute(i, name: string, v: any)
 		return
 	end
 	r.attrs[name] = v
+	if touched ~= nil and r.side == server then
+		touched(i, r, "@" .. name)
+	end
 	fire(i, "AttributeChanged", name)
 	local s = r.attr_signals[name]
 	if s ~= nil then
@@ -2132,9 +2193,8 @@ methods.Pause = nothing
 methods.Resume = nothing
 
 -- Services
-local services = {}
-function methods.GetService(_, name: string)
-	local s = services[name]
+function methods.GetService(i, name: string)
+	local s = rec[i].side.services[name]
 	if s then
 		return s
 	end
@@ -2145,8 +2205,8 @@ function methods.GetService(_, name: string)
 	s = new_instance_service(name)
 	return s
 end
-function methods.FindService(_, name: string)
-	return services[name]
+function methods.FindService(i, name: string)
+	return rec[i].side.services[name]
 end
 
 new_instance_service = function(name: string)
@@ -2157,9 +2217,10 @@ new_instance_service = function(name: string)
 	end
 	rec[i] = {
 		class = class(name), props = { Name = name }, kids = {}, parent = nil, attrs = {},
-		tags = {}, signals = {}, prop_signals = {}, attr_signals = {}, locked = true,
+		tags = {}, signals = {}, prop_signals = {}, attr_signals = {}, locked = true, side = current,
 	}
-	services[name] = i
+	current.services[name] = i
+	local game = current.game
 	if game ~= nil then
 		rec[i].parent = game
 		table.insert(rec[game].kids, i)
@@ -2176,17 +2237,17 @@ function methods.IsLoaded()
 end
 
 -- RunService
-function methods.IsServer()
-	return true
+function methods.IsServer(i)
+	return rec[i].side == server
 end
-function methods.IsClient()
-	return false
+function methods.IsClient(i)
+	return rec[i].side ~= server
 end
 function methods.IsStudio()
 	return false
 end
-function methods.IsRunning()
-	return false
+function methods.IsRunning(i)
+	return rec[i].side ~= server
 end
 function methods.IsEdit()
 	return false
@@ -2199,10 +2260,14 @@ add_tag = function(i, tag: string)
 		return
 	end
 	r.tags[tag] = true
-	tags[tag] = tags[tag] or {}
-	tags[tag][i] = true
-	if in_game(i) and tag_added[tag] then
-		tag_added[tag].fire(i)
+	if touched ~= nil and r.side == server then
+		touched(i, r, "#" .. tag)
+	end
+	local side = r.side
+	side.tags[tag] = side.tags[tag] or {}
+	side.tags[tag][i] = true
+	if in_game(i) and side.tag_added[tag] then
+		side.tag_added[tag].fire(i)
 	end
 end
 remove_tag = function(i, tag: string)
@@ -2211,9 +2276,13 @@ remove_tag = function(i, tag: string)
 		return
 	end
 	r.tags[tag] = nil
-	tags[tag][i] = nil
-	if in_game(i) and tag_removed[tag] then
-		tag_removed[tag].fire(i)
+	if touched ~= nil and r.side == server then
+		touched(i, r, "#" .. tag)
+	end
+	local side = r.side
+	side.tags[tag][i] = nil
+	if in_game(i) and side.tag_removed[tag] then
+		side.tag_removed[tag].fire(i)
 	end
 end
 -- A structured line, written with its values filled in, as Roblox's Output
@@ -2264,24 +2333,29 @@ class_methods.CollectionService = {
 	GetTags = function(_, i)
 		return methods.GetTags(i)
 	end,
-	GetTagged = function(_, tag: string)
+	-- In the order the Instances were made, so every run is the same: Luau
+	-- walks a table of Instances by where each is in memory.
+	GetTagged = function(service, tag: string)
 		local out = {}
-		for i in tags[tag] or {} do
+		for i in rec[service].side.tags[tag] or {} do
 			if in_game(i) then
 				table.insert(out, i)
 			end
 		end
+		table.sort(out, function(a, b)
+			return rec[a].made < rec[b].made
+		end)
 		return out
 	end,
-	GetInstanceAddedSignal = function(_, tag: string)
-		return tag_signal(tag_added, tag)
+	GetInstanceAddedSignal = function(service, tag: string)
+		return tag_signal(rec[service].side.tag_added, tag)
 	end,
-	GetInstanceRemovedSignal = function(_, tag: string)
-		return tag_signal(tag_removed, tag)
+	GetInstanceRemovedSignal = function(service, tag: string)
+		return tag_signal(rec[service].side.tag_removed, tag)
 	end,
-	GetAllTags = function()
+	GetAllTags = function(service)
 		local out = {}
-		for tag in tags do
+		for tag in rec[service].side.tags do
 			table.insert(out, tag)
 		end
 		return out
@@ -2296,9 +2370,9 @@ function methods.AddItem(_, i, seconds: number?)
 end
 
 -- Teams
-function methods.GetTeams()
+function methods.GetTeams(i)
 	local out = {}
-	for _, k in rec[services.Teams].kids do
+	for _, k in rec[i].kids do
 		if rec[k].class.name == "Team" then
 			table.insert(out, k)
 		end
@@ -2309,10 +2383,10 @@ end
 -- Workspace
 -- Roblox's server time moves between two reads in one frame, by about a
 -- microsecond (probe.luau), so each read is a microsecond past the last.
-local server_time = 0
-function methods.GetServerTimeNow()
-	server_time = math.max(server_time + 1e-6, epoch + frame * FRAME)
-	return server_time
+function methods.GetServerTimeNow(i)
+	local side = rec[i].side
+	side.server_time = math.max(side.server_time + 1e-6, epoch + frame * FRAME)
+	return side.server_time
 end
 
 -- HttpService
@@ -2434,26 +2508,35 @@ end
 -- The DataModel
 ---------------------------------------------------------------------------
 
-game = new_instance_service("DataModel")
-services.DataModel = nil
-rec[game].props.Name = "Game"
-for _, name in {
-	"Workspace", "Players", "Lighting", "ReplicatedFirst", "ReplicatedStorage", "ServerScriptService",
-	"ServerStorage", "StarterGui", "StarterPack", "StarterPlayer", "Teams", "SoundService",
-	"CollectionService", "RunService", "DataStoreService", "HttpService", "ScriptContext",
-} do
-	methods.GetService(game, name)
+-- A side's DataModel, with the services every one has.
+local function new_game()
+	local game = new_instance_service("DataModel")
+	current.services.DataModel = nil
+	current.game = game
+	local r = rec[game]
+	r.top = true
+	r.props.Name = "Game"
+	for _, name in {
+		"Workspace", "Players", "Lighting", "ReplicatedFirst", "ReplicatedStorage", "ServerScriptService",
+		"ServerStorage", "StarterGui", "StarterPack", "StarterPlayer", "Teams", "SoundService",
+		"CollectionService", "RunService", "DataStoreService", "HttpService", "ScriptContext",
+	} do
+		methods.GetService(game, name)
+	end
+	r.props.PlaceId = 1
+	r.props.GameId = 1
+	r.props.JobId = "rivet-stand-in"
+	r.props.PlaceVersion = 1
+	r.props.CreatorId = 0
+	return game
 end
+local game = new_game()
+local services = server.services
 -- StarterPlayer's two folders stay where they are, as on Roblox (asked of a
 -- Luau execution task on 0.751, 2026-12-15).
 for _, name in { "StarterPlayerScripts", "StarterCharacterScripts" } do
 	rec[make(name, services.StarterPlayer, true)].fixed = true
 end
-rec[game].props.PlaceId = 1
-rec[game].props.GameId = 1
-rec[game].props.JobId = "rivet-stand-in"
-rec[game].props.PlaceVersion = 1
-rec[game].props.CreatorId = 0
 errored = event(services.ScriptContext, "Error")
 
 local workspace = services.Workspace
@@ -2512,37 +2595,51 @@ local stepped = event(services.RunService, "Stepped")
 local pre = event(services.RunService, "PreSimulation")
 local post = event(services.RunService, "PostSimulation")
 
+-- Resumes a side's threads due this frame, in the order they began to wait.
+local function run_due(side)
+	local waiting = side.waiting
+	local due = {}
+	for k = #waiting, 1, -1 do
+		if waiting[k][1] <= frame then
+			table.insert(due, table.remove(waiting, k))
+		end
+	end
+	table.sort(due, function(a, b)
+		return a[2] < b[2]
+	end)
+	for _, w in due do
+		resume_on(side, w[3], table.unpack(w[4], 1, w[4].n))
+		run_deferred()
+	end
+end
+
 -- Runs a task's body until it ends, frame by frame, then says whether it
--- reached a gap, after a line `--rivet-gap--`.
+-- reached a gap, after a line `--rivet-gap--`. The players' sides, when the
+-- task has any, hear and run each frame after the server.
 function S.run(main: () -> ())
 	math.randomseed(1)
 	local thread = coroutine.create(main)
 	resume(thread)
 	run_deferred()
-	while coroutine.status(thread) ~= "dead" and gap_first == nil do
+	while coroutine.status(thread) ~= "dead" and server.gap == nil do
 		frame += 1
-		local due = {}
-		for k = #waiting, 1, -1 do
-			if waiting[k][1] <= frame then
-				table.insert(due, table.remove(waiting, k))
-			end
-		end
-		table.sort(due, function(a, b)
-			return a[2] < b[2]
-		end)
-		for _, w in due do
-			resume(w[3], table.unpack(w[4], 1, w[4].n))
+		if S.sides ~= nil then
+			S.sides.arrive()
 			run_deferred()
 		end
+		run_due(server)
 		stepped.now(frame * FRAME, FRAME)
 		pre.now(FRAME)
 		post.now(FRAME)
 		run_deferred()
 		heartbeat.now(FRAME)
 		run_deferred()
+		if S.sides ~= nil then
+			S.sides.frame()
+		end
 	end
-	if gap_first ~= nil then
-		print(`--rivet-gap--\n{gap_first[1]}\n{gap_first[2]}`)
+	if server.gap ~= nil then
+		print(`--rivet-gap--\n{server.gap[1]}\n{server.gap[2]}`)
 	end
 	return nil
 end
@@ -2781,8 +2878,8 @@ S.kept = function(bytes: string)
 				if r then
 					local tag = strings[t]
 					r.tags[tag] = true
-					tags[tag] = tags[tag] or {}
-					tags[tag][i] = true
+					server.tags[tag] = server.tags[tag] or {}
+					server.tags[tag][i] = true
 				end
 			end
 			local attr_count
@@ -2801,5 +2898,31 @@ S.kept = function(bytes: string)
 	end
 	return kept
 end
+
+-- What the players' sides are built on (`players.luau`).
+S.inside = {
+	FRAME = FRAME, NIL = NIL, server = server, rec = rec, own_sources = own_sources, methods = methods,
+	class = class, is_a = is_a, make = make, get = get, set = set, set_parent = set_parent, changed = changed,
+	event = event, fire = fire, signal = signal, in_game = in_game, new_game = new_game, gap = gap, fail = fail,
+	handle_of = handle_of, handle_meta = handle_meta, add_tag = add_tag, remove_tag = remove_tag,
+	run_due = run_due, run_deferred = run_deferred, resume_on = resume_on, record_type = record_type,
+	print = roblox_print,
+	frame = function()
+		return frame
+	end,
+	-- A frame on, for the sides alone, once the test is over.
+	next_frame = function()
+		frame += 1
+	end,
+	on = function(side, f, ...)
+		local was = current
+		current = side
+		f(...)
+		current = was
+	end,
+	watch = function(f)
+		touched = f
+	end,
+}
 
 return S

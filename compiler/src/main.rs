@@ -85,6 +85,7 @@ usage:
                                     world is kept there too
   rivet run <file.rivet> [-O0|-O1]  compile and run off Roblox, on Luau's own runtime
   rivet test <project|file.rivet> [-O0|-O1] [--coverage|--roblox [--next]] [--verbose]
+             [--ping <ms>] [--loss <%>]
                                     run the program's tests off Roblox, each on its own,
                                     those that reach Roblox on Rivet's stand-in server;
                                     with --coverage, list the lines no test ran; with
@@ -318,8 +319,30 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
         ["test", rest @ ..] if !rest.is_empty() => {
             let mut run = TestRun::default();
             let mut paths = Vec::new();
-            for a in rest {
+            let mut rest = rest.iter();
+            while let Some(a) = rest.next() {
                 match *a {
+                    "--ping" | "--loss" => {
+                        let n = rest.next().and_then(|n| n.parse::<f64>().ok());
+                        let most = if *a == "--ping" { 5000.0 } else { 90.0 };
+                        let Some(n) = n.filter(|n| (0.0..=most).contains(n)) else {
+                            eprintln!(
+                                "{a} takes {} from 0 to {most}, as in `{a} {}`",
+                                if *a == "--ping" {
+                                    "the milliseconds there and back,"
+                                } else {
+                                    "how many of a hundred sends are lost,"
+                                },
+                                if *a == "--ping" { 150 } else { 2 }
+                            );
+                            return ExitCode::FAILURE;
+                        };
+                        if *a == "--ping" {
+                            run.network.ping = n;
+                        } else {
+                            run.network.loss = n;
+                        }
+                    }
                     "--coverage" => run.coverage = true,
                     "--roblox" => run.roblox = true,
                     "--next" => run.next = true,
@@ -329,7 +352,11 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
                 }
             }
             match paths[..] {
-                [path] if !(run.coverage && run.roblox) && (run.roblox || !run.next) => {
+                [path]
+                    if !(run.coverage && run.roblox)
+                        && (run.roblox || !run.next)
+                        && (!run.roblox || run.network == rivet::standin::Network::default()) =>
+                {
                     rivet::tests::WEIGH.store(run.verbose, std::sync::atomic::Ordering::Relaxed);
                     return test(Path::new(path), level, run);
                 }
@@ -911,13 +938,15 @@ fn profile(path: &Path, dump: Option<&Path>, level: Level) -> ExitCode {
     }
 }
 
-/// How `rivet test` runs: `--coverage`, `--roblox`, `--next`, `--verbose`.
+/// How `rivet test` runs: `--coverage`, `--roblox`, `--next`, `--verbose`,
+/// and the network to each player's side, `--ping` and `--loss`.
 #[derive(Default, Clone, Copy)]
 struct TestRun {
     coverage: bool,
     roblox: bool,
     next: bool,
     verbose: bool,
+    network: rivet::standin::Network,
 }
 
 /// Compiles a program's tests and runs each off Roblox, and with `roblox`
@@ -978,6 +1007,7 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
         // There Roblox is asked about each asset id too.
         let mut server = None;
         let mut turned_on = None;
+        let mut side_lines = None;
         let assets = if roblox && !run.next {
             rivet::tests::asset_ids(&plan.program)
         } else {
@@ -994,7 +1024,18 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
         };
         let on = match &plan.roblox {
             Some((module, names)) => {
-                let stand_in = rivet::standin::run(module, names, &luau_binary())?;
+                // Each player who joins has the client's program running too.
+                let client = rivet::compile_sides(&f, level)
+                    .map_err(|d| rivet::diag::render_all(&d, &f))?
+                    .client;
+                let sides = rivet::standin::Sides {
+                    client: client.as_ref(),
+                    network: run.network,
+                    coverage,
+                };
+                let (stand_in, counted) =
+                    rivet::standin::run_with(module, Some(&sides), names, &luau_binary())?;
+                side_lines = counted.zip(client.map(|c| c.map));
                 if roblox {
                     let dir = if path.is_dir() {
                         path
@@ -1053,6 +1094,12 @@ fn test(path: &Path, level: Level, run: TestRun) -> ExitCode {
         );
         if let (Some(lines), Some(module)) = (lines, &plan.off) {
             print!("{}", rivet::tests::coverage_report(&lines, &f, &module.map));
+        }
+        if let Some((lines, map)) = side_lines {
+            print!(
+                "on the players' sides, {}",
+                rivet::tests::coverage_report(&lines, &f, &map)
+            );
         }
         Ok(outcomes.iter().all(|o| o.passed))
     });
