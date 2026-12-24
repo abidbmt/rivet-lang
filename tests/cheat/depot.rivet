@@ -91,7 +91,7 @@ client remote fn flood(units: [int], each: number, queued: bool, seconds: number
     }
 }
 
-fn heavy(ana: Player, name: string, each: number, queued: bool, seconds: number) {
+test fn heavy(ana: Player, name: string, each: number, queued: bool, seconds: number) {
     let mine = men_of(.West)
     flood(ana, mine, each, queued, seconds)
     await task.wait(seconds + 0.5)
@@ -102,6 +102,7 @@ fn heavy(ana: Player, name: string, each: number, queued: bool, seconds: number)
     }
 
     print("+ {name}: seconds {seconds}, waiting {waits}")
+    expect(waits <= mine.len() * 10)
 }
 
 test("flood: an honest player gives two orders a second") {
