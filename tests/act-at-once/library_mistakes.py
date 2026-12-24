@@ -58,7 +58,7 @@ MISTAKES = [
     ('told between two steps, it goes back','            if thing.track.newest {\n                tick','            if false {\n                tick'),
     ('an older count is a press','if newer > 0 and newer < 128 {','if newer > 0 {'),
     ('a screen may stand still','    viewer.view += PACE\n',''),
-    ('a long frame not made up for','margin - math.max(math.ceil(self.stride - 0.1) - 2, 0)','margin'),
+    ('a long frame not made up for','soon - math.max(math.ceil(self.stride - 0.1) - 2, 0)','margin'),
     ('a long frame not sent whole','math.min(due + AGAIN,','math.min(1 + AGAIN,'),
     ('age of an earlier press unknown','sample.pressed.push(heard.tick - buffer.readu8(b, at + 1))','sample.pressed.push(heard.tick - i + 1)'),
     ('a number that is none sent','if finite(sent) { sent } else { 0 }','sent'),

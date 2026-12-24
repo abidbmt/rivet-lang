@@ -33,7 +33,7 @@ MISTAKES = [
     ('act', 'news of a vehicle without an ease', '                run.hands = word\n                run.news = true\n', '                run.hands = word\n'),
     ('act', 'late news of a vehicle without an ease', 'run.news = run.news or run.pace < 1', 'run.news = run.news'),
     ('act', 'a put vehicle eased', '        let cuts = run.put and run.news', '        let cuts = false'),
-    ('act', 'a gone vehicle kept', 'self.leads(thing) or self.is_present(thing) {\n                self.lose(id)', 'self.leads(thing) or self.is_present(thing) {\n                let _ = id'),
+    ('act', 'a gone vehicle kept', 'self.is_present(thing) and self.at.by_id[id] != nil {\n                self.lose(id)', 'self.is_present(thing) and self.at.by_id[id] != nil {\n                let _ = id'),
     ('act', 'nearer left out', 'self.moment.nearer = self.rules.nearer', 'self.moment.nearer = 0'),
     ('act', 'late vehicles never sent', '(samples[1].present - samples[1].view)', '(samples[1].view - samples[1].view)'),
     ('act', 'many things in one long message', 'let MOST_BYTES = 940', 'let MOST_BYTES = 94000'),
