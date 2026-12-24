@@ -9,6 +9,7 @@ Each guide takes one job a Roblox game does, and shows the Rivet for it, start t
 | [State every client sees](synced.md) | a round, a scoreboard, a lot on sale, on every screen | a remote per change, or ReplicaService, Replion |
 | [Saving](saving.md) | coins and progress kept between visits; Robux purchases | ProfileStore, DataStore retries, `ProcessReceipt` |
 | [Acting at once](at-once.md) | a dash, a blow or a car that shows at once on its player's screen, while the server decides | the same rule written once a side, and the code that undoes a wrong guess |
+| [What others move, on your screen](others-move.md) | people, cars and who sits in them, drawn evenly on every screen, however late the messages | interpolation buffers and network ownership, by hand for each kind of thing |
 | [Screens](screens.md) | a screen that shows the game's state and keeps up with it | `Instance.new` chains, React or Fusion |
 | [Text for players](text.md) | names, prices, counts and places, in rich text that can't break | `gsub` of `<` and `&`, `addCommas`, `if n == 1 then` for plurals |
 | [Input](input.md) | controls for keyboard, gamepad and touch, written once | `UserInputService` per device, ContextActionService |

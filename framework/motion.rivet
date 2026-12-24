@@ -15,10 +15,15 @@ let SHARP = 6
 let PUT = 2
 
 -- News that is late: so many steps at full speed, then slower, to a stop.
-let GUESS = 6
+pub let GUESS = 6
 
--- How a correction goes: a spring's smooth time in seconds. One larger than FAR studs isn't slid.
-let FADE = 0.1
+-- A vehicle that nothing is heard of runs on for so many steps, then slower, to a stop.
+let RUN_ON = 21
+
+-- How a correction goes: a spring's smooth time in seconds, a vehicle's longer. One larger than FAR
+-- studs isn't slid, or than a quarter of a second's way for a fast thing.
+pub let FADE = 0.1
+pub let FADE_LONG = 0.2
 let FAR = 12
 
 -- What a message says of a thing's way beside its place: its speeds and turns in the last steps, the
@@ -135,14 +140,23 @@ pub struct RivetPace {
 
         RivetMoves(speeds: [speed], turns: [turn], more: more)
     }
+
+    -- What a vehicle's message says: its hands tell the rest.
+    fn told_short(self, more: bool) -> RivetMoves {
+        RivetMoves(put: put_in(self.speeds), more: more)
+    }
 }
 
 -- Which of these steps put the thing elsewhere, 0 for none.
 fn put_in(speeds: [Vector3]) -> int {
-    for i in 1..speeds.len() - 1 {
-        let far = speeds[i].Magnitude
+    let last = speeds.len()
 
-        if far > PUT * RATE and speeds[i + 1].Magnitude * 3 < far and (i == 1 or speeds[i - 1].Magnitude * 3 < far) {
+    for (i, speed) in speeds.enumerate() {
+        let far = speed.Magnitude
+        let after = i == 1 or speeds[i - 1].Magnitude * 3 < far
+        let before = i == last or speeds[i + 1].Magnitude * 3 < far
+
+        if last > 1 and far > PUT * RATE and after and before {
             return i
         }
     }
@@ -166,25 +180,139 @@ struct RivetPoint {
     put: bool = false
 }
 
--- What a curve gives at a moment.
-struct RivetPose {
-    at: Vector3
-    speed: Vector3
-    facing: CFrame
-    turn: Vector3
-}
-
 fn capped(value: Vector3, most: number) -> Vector3 {
     let size = value.Magnitude
     if size > most { value * (most / size) } else { value }
 }
 
 -- A critically damped spring back to nothing.
-fn faded(off: Vector3, speed: Vector3, dt: number) -> (Vector3, Vector3) {
-    let y = 2 / FADE
+fn faded(off: Vector3, speed: Vector3, dt: number, time: number) -> (Vector3, Vector3) {
+    let y = 2 / time
     let j = speed + off * y
     let e = math.exp(-y * dt)
     ((off + j * dt) * e, (speed - j * (y * dt)) * e)
+}
+
+-- What a thing is drawn off from where it belongs, after it turned out to be somewhere else: it goes on
+-- from where it was, and eases over.
+pub struct RivetEase {
+    time: number = FADE
+    easing: bool = false
+    off: Vector3 = Vector3.zero
+    speed: Vector3 = Vector3.zero
+    turn: Vector3 = Vector3.zero
+    turning: Vector3 = Vector3.zero
+
+    -- So far from where it was drawn to where it belongs, and so much faster it went than it should.
+    fn add(self, off: Vector3, speed: Vector3, turn: Vector3, turning: Vector3, going: number) {
+        if not self.easing {
+            if off.Magnitude + turn.Magnitude < 1e-6 {
+                return
+            }
+
+            self.easing = true
+        }
+
+        self.off += off
+        self.speed += speed
+        self.turn += turn
+        self.turning += turning
+
+        if self.off.Magnitude > math.max(FAR, going / 4) {
+            self.cut()
+        }
+    }
+
+    fn cut(self) {
+        self.easing = false
+        self.off = Vector3.zero
+        self.speed = Vector3.zero
+        self.turn = Vector3.zero
+        self.turning = Vector3.zero
+    }
+
+    -- Where to draw what belongs at `at` in this frame.
+    fn draw(self, at: CFrame, dt: number) -> CFrame {
+        if not self.easing {
+            return at
+        }
+
+        let (off, speed) = faded(self.off, self.speed, dt, self.time)
+        let (turn, turning) = faded(self.turn, self.turning, dt, self.time)
+        self.off = off
+        self.speed = speed
+        self.turn = turn
+        self.turning = turning
+
+        if off.Magnitude + turn.Magnitude < 1e-4 {
+            self.cut()
+        }
+
+        turned(turn) * at.Rotation + (at.Position + off)
+    }
+}
+
+-- What is on the screen of one thing: where it belongs, in the space of what carries it, and how far
+-- off it is drawn. `space` is the id of its carrier, 0 for the world. It belongs on the way from
+-- `here` to `next`, a step apart, at so much of that speed.
+pub struct RivetShown {
+    space: int = 0
+    at: CFrame? = nil
+    here: CFrame = CFrame()
+    next: CFrame = CFrame()
+    pace: number = 0
+    ease: RivetEase = RivetEase()
+
+    -- It belongs so far along this way now, in the same space as before. With `news` it didn't come
+    -- there from where the last frame had it.
+    fn go(self, here: CFrame, next: CFrame, part: number, pace: number, news: bool, dt: number) -> CFrame {
+        let at = if here == next { here } else { here.Lerp(next, part) }
+
+        if news {
+            if let was = self.at {
+                let old = RATE * self.pace
+                let new = RATE * pace
+                let speed_was = (self.next.Position - self.here.Position) * old
+                let speed = (next.Position - here.Position) * new
+                let turn = turn_between(here, next) * new
+
+                self.ease.add(
+                    was.Position - (at.Position - speed * dt),
+                    speed_was - speed,
+                    turn_between(turned(turn * -dt) * at.Rotation, was),
+                    turn_between(self.here, self.next) * old - turn,
+                    speed.Magnitude,
+                )
+            }
+        }
+
+        self.at = at
+        self.here = here
+        self.next = next
+        self.pace = pace
+        at
+    }
+
+    -- It belongs to another space from this frame on, in which it was drawn at `was`.
+    fn enter(self, space: int, was: CFrame?, at: CFrame) {
+        self.space = space
+        self.ease.cut()
+
+        if let was = was {
+            self.ease.add(was.Position - at.Position, Vector3.zero, turn_between(at, was), Vector3.zero, 0)
+        }
+    }
+}
+
+-- How far a vehicle has run on, in steps, so many steps after the newest word of it, and how fast it
+-- runs then, 1 for as fast as the server.
+pub fn run_on(steps: number) -> (number, number) {
+    if steps <= RUN_ON {
+        return (steps, 1)
+    }
+
+    let left = math.exp((RUN_ON - steps) / (RUN_ON / 2))
+    (RUN_ON + RUN_ON / 2 * (1 - left), left)
 }
 
 pub struct RivetPath {
@@ -192,18 +320,26 @@ pub struct RivetPath {
 
     -- Whether it goes on by messages that may be lost: what isn't told then isn't known.
     more: bool = false
-    fresh: bool = false
+
+    -- The oldest step that news since the last frame told of.
+    fresh: number = math.huge
 
     -- News of being put elsewhere that came after its moment was drawn: nothing to ease from.
     cut: bool = false
+
+    -- How many steps it goes on at full speed after the newest word.
+    guess: int = GUESS
     moment: number = 0
     known: int = 0
-    pose: RivetPose? = nil
-    off: Vector3 = Vector3.zero
-    off_speed: Vector3 = Vector3.zero
-    off_turn: Vector3 = Vector3.zero
-    off_turning: Vector3 = Vector3.zero
-    easing: bool = false
+
+    -- Where the last frame had it, how fast, and between which two points, or after which one, at so
+    -- much of its speed.
+    place: CFrame? = nil
+    speed: Vector3 = Vector3.zero
+    from: RivetPoint? = nil
+    to: RivetPoint? = nil
+    left: number = 1
+    ease: RivetEase = RivetEase()
 
     fn put(self, point: RivetPoint) {
         let points = self.points
@@ -230,7 +366,7 @@ pub struct RivetPath {
         }
 
         self.more = moves.more
-        self.fresh = true
+        self.fresh = math.min(self.fresh, step - told)
 
         if told == 0 {
             let zero = Vector3.zero
@@ -273,8 +409,8 @@ pub struct RivetPath {
         }
     }
 
-    -- Where it was at a moment. `known` is the step up to which all is told.
-    fn at(self, moment: number, known: int) -> RivetPose? {
+    -- To where it was at a moment. `known` is the step up to which all is told.
+    fn go(self, moment: number, known: int) {
         let points = self.points
         var i = points.len()
 
@@ -282,29 +418,74 @@ pub struct RivetPath {
             i -= 1
         }
 
-        if i == 0 {
-            return nil
-        }
-
         let a = points[i]
-        let since = math.max(moment - a.step, 0)
+        let since = moment - a.step
+        self.from = a
+        self.to = nil
 
-        if i == points.len() or a.step > moment {
-            -- Nobody said that it went on.
-            if a.step > moment or not self.more and known > a.step {
-                return RivetPose(at: a.at.Position, speed: Vector3.zero, facing: a.at.Rotation, turn: Vector3.zero)
-            }
-
-            return onward(a, since)
+        -- Before all that is known, or nobody said that it went on.
+        if since < 0 or i == points.len() and not self.more and known > a.step {
+            self.place = a.at
+            self.speed = Vector3.zero
+            self.left = 0
+            return
         }
 
-        let b = points[i + 1]
-
-        if b.put {
-            return onward(a, since)
+        if i < points.len() and not points[i + 1].put {
+            self.between(a, points[i + 1], since / (points[i + 1].step - a.step))
+            return
         }
 
-        between(a, b, since / (b.step - a.step))
+        var steps = since
+        var left = 1.0
+
+        if since > self.guess {
+            left = math.exp((self.guess - since) / (GUESS / 2))
+            steps = self.guess + GUESS / 2 * (1 - left)
+        }
+
+        let far = steps / RATE
+        self.place = turned(a.turn_after * far) * a.at.Rotation + (a.at.Position + a.after * far)
+        self.speed = a.after * left
+        self.left = left
+    }
+
+    -- Along a curve that leaves `a` and comes to `b` at the speeds they had there, and never overshoots.
+    fn between(self, a: RivetPoint, b: RivetPoint, s: number) {
+        let steps = b.step - a.step
+        let h = steps / RATE
+        let s2 = s * s
+        let s3 = s2 * s
+        let leave = h * (s3 - 2 * s2 + s)
+        let come = h * (s3 - s2)
+        let way = 3 * s2 - 2 * s3
+        let start = a.at.Position
+        let d = b.at.Position - start
+        let most = 3 * d.Magnitude / h
+        let v0 = capped(a.after, most)
+        let v1 = capped(b.before, most)
+        let at = start + d * way + v0 * leave + v1 * come
+
+        -- Within two steps no turn is seen to be uneven.
+        self.place = if steps <= 2 {
+            let facing = a.at.Lerp(b.at, s)
+            facing + (at - facing.Position)
+        } else {
+            let turn = turn_between(a.at, b.at)
+            let most_turn = 3 * turn.Magnitude / h
+            let by = turn * way + capped(a.turn_after, most_turn) * leave + capped(b.turn_before, most_turn) * come
+            turned(by) * a.at.Rotation + at
+        }
+
+        self.speed = d * ((6 * s - 6 * s2) / h) + v0 * (3 * s2 - 4 * s + 1) + v1 * (3 * s2 - 2 * s)
+        self.to = b
+    }
+
+    -- How it turned in the last frame.
+    fn turning(self) -> Vector3 {
+        let a = self.from ?? return Vector3.zero
+        let b = self.to ?? return a.turn_after * self.left
+        turn_between(a.at, b.at) * (RATE / (b.step - a.step))
     }
 
     -- Where to draw it at this moment. What came since the last frame may say that it was drawn
@@ -314,63 +495,33 @@ pub struct RivetPath {
 
         -- To hear that it didn't go on is news too.
         let stopped = not self.more and self.known <= last and known > last and self.moment > last
+        let news = stopped or self.fresh <= (self.to?.step ?? self.fresh)
         self.known = known
 
         if self.cut {
             self.cut = false
-            self.easing = false
-        } else if self.fresh or stopped {
-            if let was = self.pose {
-                if let now = self.at(self.moment, known) {
-                    self.ease(was, now)
-                }
+            self.ease.cut()
+        } else if news {
+            if let was = self.place {
+                let speed = self.speed
+                let turn = self.turning()
+                self.go(self.moment, known)
+
+                self.ease.add(
+                    was.Position - self.place!.Position,
+                    speed - self.speed,
+                    turn_between(self.place!, was),
+                    turn - self.turning(),
+                    self.speed.Magnitude,
+                )
             }
         }
 
-        self.fresh = false
-        let pose = self.at(moment, known) ?? return nil
+        self.fresh = math.huge
+        self.go(moment, known)
         self.moment = moment
-        self.pose = pose
         self.forget(moment)
-
-        if not self.easing {
-            return pose.facing + pose.at
-        }
-
-        let (off, off_speed) = faded(self.off, self.off_speed, dt)
-        let (off_turn, off_turning) = faded(self.off_turn, self.off_turning, dt)
-        self.off = off
-        self.off_speed = off_speed
-        self.off_turn = off_turn
-        self.off_turning = off_turning
-        self.easing = off.Magnitude + off_turn.Magnitude > 1e-4
-        turned(off_turn) * pose.facing + (pose.at + off)
-    }
-
-    fn ease(self, was: RivetPose, now: RivetPose) {
-        let off = was.at - now.at
-        let turn = turn_between(now.facing, was.facing)
-
-        if not self.easing {
-            if off.Magnitude + turn.Magnitude < 1e-6 {
-                return
-            }
-
-            self.off = Vector3.zero
-            self.off_speed = Vector3.zero
-            self.off_turn = Vector3.zero
-            self.off_turning = Vector3.zero
-        }
-
-        self.easing = true
-        self.off += off
-        self.off_speed += was.speed - now.speed
-        self.off_turn += turn
-        self.off_turning += was.turn - now.turn
-
-        if self.off.Magnitude > FAR {
-            self.easing = false
-        }
+        self.ease.draw(self.place!, dt)
     }
 
     -- What no frame will ask for again.
@@ -394,56 +545,41 @@ fn speed_in(speeds: [Vector3], i: int, put: int, near: int) -> Vector3 {
     }
 }
 
-fn onward(a: RivetPoint, since: number) -> RivetPose {
-    var steps = since
-    var left = 1.0
-
-    if since > GUESS {
-        left = math.exp((GUESS - since) / (GUESS / 2))
-        steps = GUESS + GUESS / 2 * (1 - left)
-    }
-
-    let far = steps / RATE
-
-    RivetPose(
-        at: a.at.Position + a.after * far,
-        speed: a.after * left,
-        facing: turned(a.turn_after * far) * a.at.Rotation,
-        turn: a.turn_after * left,
-    )
-}
-
--- A curve that leaves `a` and comes to `b` at the speeds they had there, and never overshoots.
-fn between(a: RivetPoint, b: RivetPoint, s: number) -> RivetPose {
-    let h = (b.step - a.step) / RATE
-    let s2 = s * s
-    let s3 = s2 * s
-    let leave = h * (s3 - 2 * s2 + s)
-    let come = h * (s3 - s2)
-    let way = 3 * s2 - 2 * s3
-    let leaving = 3 * s2 - 4 * s + 1
-    let coming = 3 * s2 - 2 * s
-    let going = (6 * s - 6 * s2) / h
-    let d = b.at.Position - a.at.Position
-    let most = 3 * d.Magnitude / h
-    let v0 = capped(a.after, most)
-    let v1 = capped(b.before, most)
-    let turn = turn_between(a.at, b.at)
-    let most_turn = 3 * turn.Magnitude / h
-    let w0 = capped(a.turn_after, most_turn)
-    let w1 = capped(b.turn_before, most_turn)
-
-    RivetPose(
-        at: a.at.Position + d * way + v0 * leave + v1 * come,
-        speed: d * going + v0 * leaving + v1 * coming,
-        facing: turned(turn * way + w0 * leave + w1 * come) * a.at.Rotation,
-        turn: turn * going + w0 * leaving + w1 * coming,
-    )
-}
-
 ------------------------------------------------------------------------
 -- The moment a screen shows
 ------------------------------------------------------------------------
+
+-- The moment runs this much faster or slower to come where it belongs: nobody sees it. So many steps
+-- off, it goes there at once.
+let HURRY = 0.05
+let LOST = 30
+
+-- A clock that comes to where it should be so gently that nobody sees it, or at once from far off.
+pub struct RivetEven {
+    at: number = 0
+    started: bool = false
+
+    -- How much of what it is off it makes good in a step, for a goal that wavers.
+    pull: number = 1
+
+    fn follow(self, goal: number, steps: number) {
+        if not self.started {
+            self.started = true
+            self.at = goal
+            return
+        }
+
+        self.at += steps
+        let off = goal - self.at
+        let most = HURRY * steps
+
+        if math.abs(off) > LOST {
+            self.at = goal
+        } else {
+            self.at += math.clamp(off * math.min(self.pull * steps, 1), -most, most)
+        }
+    }
+}
 
 -- How much of the lateness of the last seconds the moment stays behind, and two steps more for
 -- messages that aren't there yet.
@@ -451,18 +587,19 @@ let SURE = 0.95
 let LOOK_BACK = 3 * RATE
 let SPARE = 2
 
--- The moment runs this much faster or slower to come where it belongs: nobody sees it. So many steps
--- off, it goes there at once.
-let HURRY = 0.05
-let LOST = 30
-
 pub struct RivetMoment {
     -- Steps gone by on this machine, and the step of the server that is drawn.
     time: number = 0
-    shown: number = 0
+    shown: RivetEven = RivetEven()
+
+    -- So many steps nearer to now than what was told, the rest guessed.
+    nearer: int = 0
 
     -- How many steps behind the newest word there could be, in whole steps so that it seldom changes.
     behind: number = 0
+
+    -- The lateness of a message that is neither quick nor slow.
+    usual: number = 0
     started: bool = false
     waiting: [int] = []
     late: [number] = []
@@ -501,13 +638,10 @@ pub struct RivetMoment {
         }
 
         if self.started {
-            let next = self.shown + steps
-            let off = self.time - self.behind - next
-            let most = HURRY * steps
-            self.shown = if math.abs(off) > LOST { next + off } else { next + math.clamp(off, -most, most) }
+            self.shown.follow(self.time - self.behind + self.nearer, steps)
         }
 
-        self.shown
+        self.shown.at
     }
 
     fn measure(self) {
@@ -525,12 +659,12 @@ pub struct RivetMoment {
 
         let sorted = self.late[old + 1..self.late.len()]
         sorted.sort(|a, b| a < b)
+        self.usual = sorted[(sorted.len() + 1) // 2]
         let want = sorted[math.min(math.floor(SURE * sorted.len()) + 1, sorted.len())] + SPARE
 
         if not self.started {
             self.started = true
             self.behind = math.ceil(want)
-            self.shown = self.time - self.behind
         } else if want > self.behind or want < self.behind - 1.25 {
             self.behind = math.ceil(want - 1e-6)
         }
