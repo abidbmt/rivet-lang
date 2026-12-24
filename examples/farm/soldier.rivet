@@ -16,6 +16,10 @@ pub enum Doing {
 pub enum Side {
     South
     North
+
+    fn other(self) -> Side {
+        if self == .South { .North } else { .South }
+    }
 }
 
 -- Which way a side looks from its wall: at the farm.

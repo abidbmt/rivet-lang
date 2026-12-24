@@ -3,7 +3,7 @@ use far.{Body, size_of}
 use numbers.{METRE}
 use pose.{Pose}
 use soldier.{Side}
-use steps.{Stride}
+use steps.{Pace, Stride}
 
 -- A soldier on the screen: one mesh of the four, the gun and its magazine, on bones that a pose is written to.
 
@@ -43,7 +43,7 @@ pub struct Worn {
 
     -- The shared step on the bones, or `nil` for a pose of its own.
     step: Stride? = nil
-    row: int? = nil
+    pace: Pace? = nil
 
     -- What the bones are set to, and what they go over from: how far that is, 0 to 1.
     now: [CFrame] = []
@@ -159,13 +159,13 @@ pub client fn show(id: int, side: Side, body: Body, pixels: number, seen: bool, 
     }
 
     -- From one row of steps to another, or to a pose of its own, the limbs go over in a moment.
-    if body.row != man.row and man.now.len() > 0 {
+    if body.pace != man.pace and man.now.len() > 0 {
         man.was = man.now
         man.mixed = 0
     }
 
     let mixes = man.mixed < 1
-    man.row = body.row
+    man.pace = body.pace
     man.mixed = math.min(man.mixed + dt / MIX, 1)
 
     let goal = if let step = body.step {

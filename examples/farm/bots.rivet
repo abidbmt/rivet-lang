@@ -104,7 +104,7 @@ let luck = Random.new()
 let CLEAR = 1 * METRE
 
 -- Who stands in this step, of the south and of the north.
-var standing: [[Soldier]] = [[], []]
+var standing: [Side: [Soldier]] = [.South: [], .North: []]
 
 -- How many fire at each enemy.
 let firing: [int: int] = [:]
@@ -176,7 +176,7 @@ fn look_round(bot: Bot, tick: int) {
     let from = eye(bot.man)
     let ahead = ahead_of(bot.man.near.body.yaw)
     let me = bot.man.near.body.at
-    let enemies = standing[if bot.man.near.side == .South { 2 } else { 1 }]
+    let enemies = standing[bot.man.near.side.other()]!
     let looks = math.ceil(enemies.len() / AT_A_LOOK)
     let look = tick // LOOK_EVERY
 
@@ -474,7 +474,7 @@ fn others_firing(bot: Bot) -> int {
 fn mate_ahead(man: Soldier, from: Vector3, to: Vector3) -> bool {
     let way = to - from
 
-    standing[if man.near.side == .South { 1 } else { 2 }].find(|other| {
+    standing[man.near.side]!.find(|other| {
         if other.id == man.id {
             return false
         }
@@ -495,7 +495,7 @@ fn look_beside(bot: Bot) {
     var least = 2 * METRE
     bot.beside = nil
 
-    for side in standing {
+    for (_, side) in standing {
         for other in side {
             if other.id == bot.man.id {
                 continue
@@ -822,11 +822,11 @@ pub fn think(tick: int) {
     ways = there
     let ways = there
 
-    standing = [[], []]
+    standing = [.South: [], .North: []]
 
     for man in arena.at.all {
         if not fallen(man.near) {
-            standing[if man.near.side == .South { 1 } else { 2 }].push(man)
+            standing[man.near.side]!.push(man)
         }
 
         if man.own().rifle.shots > (shots[man.id] ?? 0) {

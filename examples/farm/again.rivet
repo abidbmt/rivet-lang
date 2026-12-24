@@ -1023,6 +1023,11 @@ client fn back_to_it() {
     }
 }
 
+-- The death that whoever leads the evening shows now.
+client fn led() -> Showing? {
+    if (showing?.place ?? 0) > 0 { showing } else { nil }
+}
+
 client {
     on Watch.again.Pressed {
         if showing != nil {
@@ -1041,23 +1046,21 @@ client {
     }
 
     on Lead.death.StateChanged |by| {
-        if let now = showing {
-            if now.place > 0 and by != 0 {
-                lead(now.place - math.round(by))
-            }
+        let now = led() ?? return
+
+        if by != 0 {
+            lead(now.place - math.round(by))
         }
     }
 
     on Lead.eyes.Pressed {
-        if let now = showing {
-            if now.place > 0 {
-                look_with(now, match now.eyes {
-                    Mine => .Theirs
-                    Theirs => .Above
-                    Above => .Mine
-                })
-            }
-        }
+        let now = led() ?? return
+
+        look_with(now, match now.eyes {
+            Mine => .Theirs
+            Theirs => .Above
+            Above => .Mine
+        })
     }
 
     on Lead.speed.Pressed {

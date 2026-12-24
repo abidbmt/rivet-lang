@@ -1,4 +1,5 @@
 use rivet.spring.{eased}
+use numbers.{numbers}
 use soldier.{Near}
 
 -- What the left hand does while the gun is reloaded, and where the magazine is: from the time since it began alone, so
@@ -26,10 +27,22 @@ struct Key {
     holds: bool = false
 }
 
+-- When the old magazine is out, the new one in, and the hands are back.
+fn times(empty: bool) -> (number, number, number) {
+    let gun = numbers.man.gun
+
+    if empty {
+        let home = gun.empty_out_in + gun.empty_in_in
+        (gun.empty_out_in, home, home + gun.empty_home_in + gun.empty_back_in)
+    } else {
+        let home = gun.out_in + gun.in_in
+        (gun.out_in, home, home + gun.back_in)
+    }
+}
+
 -- `pouch` is where the hand finds the next magazine, against the gun.
 fn keys(empty: bool, pouch: CFrame) -> [Key] {
-    let out = if empty { 0.73 } else { 0.60 }
-    let home = out + if empty { 1.37 } else { 1.38 }
+    let (out, home, _) = times(empty)
     let below = CFrame(0, -0.75, 0.12) * MAGAZINE
 
     let all = [
@@ -58,7 +71,7 @@ fn keys(empty: bool, pouch: CFrame) -> [Key] {
 pub fn reloading(near: Near, age: number, chest: fn(number) -> CFrame) -> Reload? {
     match near.arms.grip {
         Reloading(empty) => {
-            let long = if empty { 2.88 } else { 2.32 }
+            let (_, _, long) = times(empty)
             let tips = eased(age / 0.4) * (1 - eased((age - long + 0.45) / 0.45))
             let all = keys(empty, chest(tips) * POUCH)
             var i = 1
@@ -83,8 +96,7 @@ pub fn reloading(near: Near, age: number, chest: fn(number) -> CFrame) -> Reload
 pub fn gives(near: Near, age: number) -> number {
     match near.arms.grip {
         Reloading(empty) => {
-            let out = if empty { 0.73 } else { 0.60 }
-            let home = out + if empty { 1.37 } else { 1.38 }
+            let (out, home, _) = times(empty)
 
             let knock = |at: number, long: number| {
                 let t = math.clamp((age - at) / long, 0, 1)
