@@ -5827,9 +5827,9 @@ end
 
 local function rivet_moved(a: CFrame, b: CFrame?): boolean
 	return b == nil
-		or (a.Position - b.Position).Magnitude > 0.01
-		or a.LookVector:Dot(b.LookVector) < 0.99995
-		or a.UpVector:Dot(b.UpVector) < 0.99995
+		or vector.magnitude(a.Position - b.Position) > 0.01
+		or vector.dot(a.LookVector, b.LookVector) < 0.99995
+		or vector.dot(a.UpVector, b.UpVector) < 0.99995
 end
 
 local function rivet_poses(defs: { any }, sure: RemoteEvent?, stream: UnreliableRemoteEvent?)

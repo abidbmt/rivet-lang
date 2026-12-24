@@ -1160,6 +1160,18 @@ return function(S, options)
 		return true
 	end
 
+	-- Whether a call marked `mark` is still on its way to the server.
+	local function on_way(side, mark: string): boolean
+		for _, l in { side.up, side.up_quick } do
+			for _, item in l.items do
+				if item[mark] then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
 	-- Waits until the server has heard all a test sent for a player, so the
 	-- test's next line finds it done, as with no delay.
 	function sides_api.heard(p)
@@ -1167,17 +1179,7 @@ return function(S, options)
 		if perfect or side == nil or not coroutine.isyieldable() then
 			return
 		end
-		local function waiting(): boolean
-			for _, l in { side.up, side.up_quick } do
-				for _, item in l.items do
-					if item.own then
-						return true
-					end
-				end
-			end
-			return false
-		end
-		while not side.gone and waiting() do
+		while not side.gone and on_way(side, "own") do
 			S.task.wait()
 		end
 	end
@@ -1198,10 +1200,24 @@ return function(S, options)
 		end)
 	end
 
-	-- Whether a player's program runs, for one who has a side.
+	-- Whether a player's program runs, and the server has heard what it sent
+	-- as it started, such as whether they wear a headset: a test's next line
+	-- comes after it.
 	function sides_api.ready(p): boolean
 		local side = side_of[p]
-		return perfect or side == nil or side.started == true
+		if side == nil or stopped(side) then
+			return true
+		elseif not side.started then
+			return false
+		elseif not side.first then
+			side.first = true
+			for _, l in { side.up, side.up_quick } do
+				for _, item in l.items do
+					item.first = true
+				end
+			end
+		end
+		return not on_way(side, "first")
 	end
 
 	function sides_api.ping(): number
