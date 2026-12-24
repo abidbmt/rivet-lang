@@ -25,7 +25,7 @@ other-languages.rivet:34:29: error[syntax]: a function that sets a name has its 
 other-languages.rivet:39:5: error[syntax]: `on` is a word of Rivet's own, so nothing else can be named it
   39 |     on: bool = false
      |     ^^
-    help: choose another name, such as `is_on`, or `how_many` for a count
+    help: choose another name, such as `is_on`
 other-languages.rivet:42:10: error[syntax]: `type` is a word of Rivet's own, so nothing else can be named it
   42 | fn named(type: string) {
      |          ^^^^

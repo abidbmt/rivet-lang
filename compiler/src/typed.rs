@@ -1561,6 +1561,9 @@ pub struct Program {
     /// In a play build, the game's numbers that `rivet dev` can change while
     /// a match runs; empty in any other (`crate::numbers`).
     pub numbers: Vec<crate::numbers::Number>,
+    /// Built for `rivet test --coverage`, which counts the lines that ran: a
+    /// small function stays a call, or its own line would count as never run.
+    pub counted: bool,
 }
 
 /// A file of the game as Luau code sees it: the module Rivet writes beside

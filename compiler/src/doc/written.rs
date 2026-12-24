@@ -518,7 +518,7 @@ pub fn page(name: &str, source: bool) -> Option<String> {
     let (path, text) = PAGES
         .iter()
         .find(|(p, _)| *p == name || p.rsplit('/').next() == Some(name))?;
-    if source {
+    if source && section.is_none() {
         return Some(text.to_string());
     }
     let all = sections(text);
@@ -534,6 +534,16 @@ pub fn page(name: &str, source: bool) -> Option<String> {
     Some(out)
 }
 
+/// Whether the page of Rivet's forms says this word: then it isn't another
+/// name misspelt.
+pub fn in_the_forms(word: &str) -> bool {
+    PAGES
+        .iter()
+        .filter(|(path, _)| *path == "language.md")
+        .flat_map(|(_, text)| text.split(|c: char| !c.is_alphanumeric() && c != '_'))
+        .any(|w| w == word)
+}
+
 /// A page without the lines that say its place among the guides.
 fn plain(text: &str) -> String {
     match (text.find("<!--"), text.find("-->")) {
@@ -544,14 +554,22 @@ fn plain(text: &str) -> String {
     }
 }
 
-/// A page's sections, each with its title: first what comes before any.
+/// A page's sections, each with its title: first what comes before any. A
+/// page of only a part or two, as language.md is, has its sections a level
+/// down.
 pub fn sections(text: &str) -> Vec<(&str, &str)> {
+    let headings = |mark| text.lines().filter(|l| l.starts_with(mark)).count();
+    let mark = if headings("## ") < 3 && headings("### ") > 2 {
+        "### "
+    } else {
+        "## "
+    };
     let mut starts = vec![0];
     let mut code = false;
     let mut at = 0;
     for line in text.split_inclusive('\n') {
         code ^= line.starts_with("```");
-        if !code && line.starts_with("## ") {
+        if !code && line.starts_with(mark) {
             starts.push(at);
         }
         at += line.len();
@@ -560,7 +578,7 @@ pub fn sections(text: &str) -> Vec<(&str, &str)> {
     let mut out = Vec::new();
     for w in starts.windows(2) {
         let own = &text[w[0]..w[1]];
-        match own.strip_prefix("## ").and_then(|o| o.split_once('\n')) {
+        match own.strip_prefix(mark).and_then(|o| o.split_once('\n')) {
             Some((title, body)) => out.push((title.trim(), body)),
             None => out.push(("", own)),
         }

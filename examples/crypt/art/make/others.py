@@ -31,8 +31,8 @@ def add(a,b): n=len(a['v']); return dict(v=np.vstack([a['v'],b['v']]),t=np.vstac
 def skirt(V,q,hip=.95,deep=.3,most=.95):
     W=np.zeros((len(V),len(ORDER))); s=np.clip((hip-V[:,1])/deep,0,1)*most; mid=np.clip(abs(V[:,0])/.1,0,1); a=np.where(V[:,0]>0,O('RThigh'),O('LThigh')); b=np.where(V[:,0]>0,O('LThigh'),O('RThigh')); r=np.arange(len(V)); W[:,O('Hips')]=1-s; W[r,a]+=s*(.5+.5*mid); W[r,b]+=s*(.5-.5*mid); return W
 def skeleton():
-    g,ms=mesh(WORK+'/obja/glb/b8e05af2.glb'); m=ms[0]; k=1.75/np.ptp(m['v'][:,1]); V=(m['v']-[0,m['v'][:,1].min(),0])*k; c,l=islands(m['v'],m['i'],1e-4/k); V=V*FLIP; T=m['i']; uv=inside(m['uv'],T)
-    J=dict(Hips=(0,.94,0),Belly=(0,1.05,.035),Chest=(0,1.17,.045),Neck=(0,1.5,.03),Head=(0,1.6,.01),RCollar=(.02,1.45,.0),RArm=(.165,1.425,.03),RFore=(.222,1.125,.012),RHand=(.27,.848,.0),RGrip=(.3,.755,-.03),RThigh=(.12,.885,-.035),RShin=(.085,.49,-.02),RFoot=(.085,.055,.0),RToe=(.095,.015,-.1))
+    g,ms=mesh(WORK+'/obja/glb/b8e05af2.glb'); m=ms[0]; k=1.75/np.ptp(m['v'][:,1]); V=(m['v']-[0,m['v'][:,1].min(),0])*k; c,l=islands(m['v'],m['i'],1e-4/k); V=V*FLIP; V0=V.copy(); T=m['i']; uv=inside(m['uv'],T)
+    J=dict(Hips=(0,.94,0),Belly=(0,1.05,.035),Chest=(0,1.17,.045),Neck=(0,1.5,.03),Head=(0,1.6,.01),RCollar=(.02,1.45,.0),RArm=(.165,1.425,.03),RFore=(.222,1.125,.012),RHand=(.27,.848,.0),RGrip=(.3,.773,-.0385),RThigh=(.12,.885,-.035),RShin=(.085,.49,-.02),RFoot=(.085,.055,.0),RToe=(.095,.015,-.1))
     W=np.zeros((len(V),len(ORDER))); y=V[:,1]
     for q in range(c):
         s=l==q; C=V[s].mean(0); x=abs(C[0]); S='R' if C[0]>0 else 'L'; big=s.sum()
@@ -52,8 +52,15 @@ def skeleton():
     # Thin bones a little thicker, so that they show in a dark hall.
     N=normals(V,T,180); limb=W[:,[O(a+b) for a in 'LR' for b in('Arm','Fore','Thigh','Shin','Hand')]].sum(1); V=V+N*(.0045*limb+.002)[:,None]
     m=dict(v=V,t=T,uv=spot(uv,(0,0),1024,2048),w=W)
-    for S,s in(('R',1),('L',-1)):
-        h=W[:,O(S+'Hand')]>.5; thumb=h&(V[:,0]*s>.318)&(V[:,1]<.835); fist(m,h&~thumb&(V[:,1]<.8),(s*.293,.775,-.012),(s*.15,-1,-.05),(0,0,-1),.019,3.3); m['v'][thumb]+=[-s*.035,-.01,-.03]
+    # Each finger is bent at its joints, bone by bone: round a grip on the right, half open on the left.
+    mids=np.array([V0[l==q].mean(0) for q in range(c)])
+    def bone(q,s): return l==(q if s>0 else int(np.argmin(np.linalg.norm(mids-mids[q]*[-1,1,1],axis=1))))
+    for s,close,over in((1,(80,172,235),(80,12,8)),(-1,(22,58,88),(25,15,20))):
+        for chain,turns in(((5,4,3),close),((10,9,8),close),((18,17,16),close),((24,23,22),close),((2,1,0),over)):
+            at=None
+            for q,a in zip(chain,turns):
+                b=bone(q,s); old=V[b].copy(); top=old[old[:,1]>old[:,1].max()-.004].mean(0); low=old[old[:,1]<old[:,1].min()+.004].mean(0); a=np.radians(a); R=np.array([[1,0,0],[0,np.cos(a),-np.sin(a)],[0,np.sin(a),np.cos(a)]])
+                at=top if at is None else at; m['v'][b]=(old-top)@R.T+at; at=(low-top)@R.T+at
     rag=(1034/2048,10/2048,2038/2048,1014/2048); half=(rag[0],rag[1],rag[2],(rag[1]+rag[3])/2); m=add(m,ragged([(1.0,.165,.115,-.01),(.94,.19,.145,-.012),(.85,.215,.165,-.02),(.75,.215,.17,-.022),(.66,.215,.17,-.024),(.56,.22,.175,-.024)],half,4,lambda V,q:skirt(V,q,.97,.2,1)))
     def cape(V,q):
         W=np.zeros((len(V),len(ORDER))); a=np.clip((abs(V[:,0])-.1)/.12,0,1)*.55*np.clip(q*2,0,1); r=np.arange(len(V)); W[:,O('Chest')]=1-a; W[r,np.where(V[:,0]>0,O('RArm'),O('LArm'))]=a; return W
