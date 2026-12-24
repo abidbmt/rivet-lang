@@ -172,6 +172,7 @@ Rivet is private, and nothing in it is stable until its owner says it goes publi
 - **You want it on your computer.** [Get started](start.md): install it, make a game, see it in Studio.
 - **You are building something specific.** The [guides](guides/README.md) take one job each: players, remotes, saving, screens, input, tests.
 - **You need one answer.** Search, at the top of the list of pages, by Rivet's word, by Luau's (`RemoteEvent`, `task.wait`) or by an error's text. The [reference](reference/README.md) has every form, command and file, and [Errors explained](errors.md) what the common errors mean.
+- **You have been here before.** [What changed](changed.md) has every change to how Rivet looks, before and after, newest first.
 - **You want it to read well.** [The style guide](style.md) says how good Rivet is written.
 
 ## The pages

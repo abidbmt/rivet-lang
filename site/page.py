@@ -1,7 +1,7 @@
 """The owner's page: whether the published one is behind, and building it.
 
     python3 site/page.py              # what changed since the page was last published; exit 1 when it is behind
-    python3 site/page.py build        # site/build/, every file the page is published from
+    python3 site/page.py build        # site/build/, every file of the page, and which of them to publish
     python3 site/page.py published    # after publishing site/build: what it was made from is what is published
 
 What the published page was made from is kept in /mnt/project-files/rivet/page.json, or --state FILE.
@@ -104,7 +104,7 @@ def sources():
     }
 
 
-def build():
+def build(state):
     shutil.rmtree(OUT, ignore_errors=True)
     for d in ("docs", "games"):
         (OUT / d).mkdir(parents=True)
@@ -137,9 +137,13 @@ def build():
     shutil.copy(HERE / "playground/target/wasm32-unknown-unknown/release/rivet_playground.wasm", OUT / "rivet.wasm")
     commit = subprocess.run(["git", "rev-parse", "--short=10", "HEAD"], cwd=ROOT, check=True,
                             capture_output=True, text=True).stdout.strip()
-    write("made-from.json", {"commit": commit, **sources()})
-    files = [p for p in OUT.rglob("*") if p.is_file()]
-    print(f"{OUT}: {len(files)} files, {sum(p.stat().st_size for p in files) / 1e6:.1f} MB, from {commit}")
+    files = {p.relative_to(OUT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+             for p in sorted(OUT.rglob("*")) if p.is_file()}
+    write("made-from.json", {"commit": commit, **sources(), "files": files})
+    print(f"{OUT}: {len(files)} files, {sum((OUT / f).stat().st_size for f in files) / 1e6:.1f} MB, from {commit}")
+    was = json.loads(state.read_text("utf-8")).get("files", {}) if state.exists() else {}
+    print("to publish: " + json.dumps([f for f, h in files.items() if was.get(f) != h]))
+    print("to remove: " + json.dumps([f for f in was if f not in files]))
 
 
 def behind(state):
@@ -168,7 +172,7 @@ def main(args):
         case []:
             behind(state)
         case ["build"]:
-            build()
+            build(state)
         case ["published"]:
             shutil.copyfile(OUT / "made-from.json", state)
             print(f"{state}: the published page is site/build")
