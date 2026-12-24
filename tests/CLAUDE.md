@@ -9,3 +9,4 @@
 | `convert/` | Luau games from the collection, as their repositories hold them, each beside what `rivet convert` writes from it (`x.rivet/`); `x.port` names the port whose stand-in it plays on, printing what the original prints. |
 | `fix/` | `game/`, a game in every old form that has a fix and every warning whose fix is sure, and `fixed/`, what `rivet fix` writes from it, which checks; `game.out`, what it prints. A change of form adds its old form to `game/`. |
 | `standin/` | `probe.luau`, the same questions for Rivet's stand-in server (`compiler/src/standin/`, where `rivet test` runs tests that reach Roblox) and a real one; `probe.roblox`, Roblox's answers, which `cargo test` holds the stand-in to; `check.py` asks Roblox again. |
+| `ways/` | `rivet.ways` and `rivet.crowd` on grounds made of chance, with floors, stairs, ladders and walls that come and go: each answer against one worked out the slow way. |
