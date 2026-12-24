@@ -1,0 +1,169 @@
+use dials.{Seen}
+use flight.{Body, Inside, axes}
+use pen.{Pen, pen}
+use units.{STUD, feet}
+
+-- The two screens on the panel, and the two lamps on the hood. Left: from above, who is around. Right: the engine, the
+-- fuel, and the hardest pull so far.
+
+let SIDE = 0.148 / STUD
+let DOTS = 970
+let INK = Color3.fromRGB(120, 255, 150)
+let DIM = Color3.fromRGB(46, 120, 66)
+let HUNTED = Color3.fromRGB(255, 200, 70)
+let FRIEND = Color3.fromRGB(110, 200, 255)
+let HOT = Color3.fromRGB(255, 140, 50)
+
+-- The fuel it holds, in kg, and what is little.
+let FULL = 3160
+let LITTLE = 550
+
+-- A screen is drawn 15 times a second.
+let EACH = 1 / 15
+
+struct Lamp {
+    face: Part
+    glow: Color3
+    word: TextLabel
+}
+
+struct Screens {
+    around: Pen
+    state: Pen
+    caution: Lamp
+    warning: Lamp
+    since: number = 0
+    most: number = 1
+}
+
+client var screens: Screens? = nil
+
+client fn lamp(text: string, color: Color3, parent: Model) -> Lamp {
+    let face = Part(
+        Name: text,
+        Size: Vector3(0.056 / STUD, 0.019 / STUD, 0.02),
+        Color: Color3.fromRGB(24, 22, 20),
+        Material: .SmoothPlastic,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        CastShadow: false,
+        Parent: parent,
+    )
+
+    let gui = SurfaceGui(Face: .Back, CanvasSize: Vector2(310, 110), LightInfluence: 0, Parent: face)
+
+    let word = TextLabel(
+        Size: UDim2(1, 0, 1, 0),
+        BackgroundTransparency: 1,
+        Font: .RobotoMono,
+        TextSize: 62,
+        Text: text,
+        TextColor3: Color3.fromRGB(70, 62, 50),
+        Parent: gui,
+    )
+
+    Lamp(face: face, glow: color, word: word)
+}
+
+client fn light(lamp: Lamp, lit: bool) {
+    lamp.face.Material = if lit { .Neon } else { .SmoothPlastic }
+    lamp.face.Color = if lit { lamp.glow } else { Color3.fromRGB(24, 22, 20) }
+    lamp.word.TextColor3 = if lit { Color3.fromRGB(20, 12, 4) } else { Color3.fromRGB(70, 62, 50) }
+}
+
+pub client fn build_screens(model: Model) {
+    let around = pen("Around", SIDE, SIDE, DOTS, INK, 1, 0)
+    let state = pen("State", SIDE, SIDE, DOTS, INK, 1, 0)
+    around.part.Parent = model
+    state.part.Parent = model
+
+    screens = Screens(
+        around: around,
+        state: state,
+        caution: lamp("CAUTION", Color3.fromRGB(255, 170, 40), model),
+        warning: lamp("WARNING", Color3.fromRGB(255, 50, 36), model),
+    )
+}
+
+-- From above, the nose up: rings around the aircraft, and each of the others with the height between.
+client fn show_around(pen: Pen, body: Body, others: [Seen]) {
+    let (_, _, back) = axes(body)
+    let ahead = Vector3(-back.X, 0, -back.Z)
+    let front = if ahead.Magnitude > 0.01 { ahead.Unit } else { Vector3(0, 0, -1) }
+    let right = front.Cross(Vector3.yAxis)
+    let middle = Vector2(pen.size.X / 2, pen.size.Y * 0.62)
+    var nearest = 1e9
+
+    for other in others {
+        nearest = math.min(nearest, other.metres)
+    }
+
+    -- What the outer ring stands for.
+    let reach = if nearest < 4500 { 5000 } else if nearest < 18000 { 20000 } else { 80000 }
+    let wide = pen.size.X * 0.44
+    pen.begin()
+    pen.ring(middle, wide, 4, DIM, 24)
+    pen.ring(middle, wide / 2, 4, DIM, 16)
+    pen.path([middle + Vector2(0, -26), middle + Vector2(-18, 20), middle + Vector2(18, 20), middle + Vector2(0, -26)], 6)
+    pen.say("{reach // 1000} km", Vector2(18, 38), 58, .Left)
+
+    for other in others {
+        let flat = other.way * other.metres
+        let at = Vector2(flat.Dot(right), -flat.Dot(front)) / reach * wide
+        let held = middle + (if at.Magnitude > wide { at.Unit * wide } else { at })
+        let color = if other.name == nil { HUNTED } else { FRIEND }
+        pen.path([held + Vector2(-16, -16), held + Vector2(16, -16), held + Vector2(16, 16), held + Vector2(-16, 16), held + Vector2(-16, -16)], 7, color)
+        let above = math.round(feet(flat.Y) / 1000)
+        pen.say(if above == 0 { "=" } else if above > 0 { "+{above}" } else { "{above}" }, held + Vector2(26, 0), 54, .Left, color)
+    }
+
+    pen.finish()
+}
+
+client fn show_state(pen: Pen, body: Body, inside: Inside, most: number) {
+    let left = 26
+    let right = pen.size.X - 26
+
+    let bar = |y: number, full: number, color: Color3| {
+        pen.line(Vector2(left, y), Vector2(right, y), 26, Color3.fromRGB(16, 40, 24))
+        pen.line(Vector2(left, y), Vector2(math.lerp(left, right, math.clamp(full, 0.01, 1)), y), 26, color)
+    }
+
+    pen.begin()
+    let burns = body.power > 50
+    pen.say(if burns { "BURNER" } else { "ENGINE" }, Vector2(left, 44), 54, .Left, if burns { HOT } else { INK })
+    pen.say("{math.round(body.power)}%", Vector2(right, 44), 66, .Right)
+    bar(96, body.power / 100, if burns { HOT } else { INK })
+
+    let little = inside.fuel < LITTLE
+    pen.say("FUEL kg", Vector2(left, 190), 54, .Left, if little { HOT } else { INK })
+    pen.say("{math.round(inside.fuel / 10) * 10}", Vector2(right, 190), 66, .Right)
+    bar(242, inside.fuel / FULL, if little { HOT } else { INK })
+
+    pen.say("BRAKE", Vector2(left, 336), 54, .Left, if inside.brake > 3 { HOT } else { DIM })
+    pen.say("{math.round(inside.brake)}°", Vector2(right, 336), 54, .Right, if inside.brake > 3 { HOT } else { DIM })
+    pen.say("MOST g", Vector2(left, 428), 54, .Left)
+    pen.say(string.format("%.1f", most), Vector2(right, 428), 66, .Right)
+    pen.finish()
+}
+
+-- `warns`: too low or too slow.
+pub client fn show_screens(body: Body, inside: Inside, others: [Seen], warns: bool, dt: number) {
+    let screens = screens ?? return
+    screens.most = math.max(screens.most, inside.load)
+    screens.since += dt
+
+    if screens.since < EACH {
+        return
+    }
+
+    screens.since = 0
+    show_around(screens.around, body, others)
+    show_state(screens.state, body, inside, screens.most)
+
+    -- A warning blinks, twice a second.
+    light(screens.caution, inside.fuel < LITTLE)
+    light(screens.warning, warns and (os.clock() * 2) % 1 < 0.6)
+}

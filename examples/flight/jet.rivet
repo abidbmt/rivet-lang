@@ -11,10 +11,14 @@ asset struct Hangar {
 
     @id("rbxasset://textures/particles/smoke_main.dds")
     mist: Image
+
+    -- A round light that is soft to its edge.
+    @file("art/glow.png")
+    glow: Image
 }
 
-let ORANGE = Color3.fromRGB(255, 104, 24)
-let BLUE = Color3.fromRGB(40, 112, 214)
+let ORANGE = Color3.fromRGB(206, 78, 22)
+let BLUE = Color3.fromRGB(38, 78, 134)
 let RED = Color3.fromRGB(255, 40, 30)
 let GREEN = Color3.fromRGB(40, 255, 110)
 
@@ -29,7 +33,6 @@ enum Moves {
     Lead
     Rudder
     Brake(up: number)
-    Flame(long: number)
 }
 
 struct Piece {
@@ -40,6 +43,16 @@ struct Piece {
     rest: CFrame
     middle: CFrame
     moves: Moves
+}
+
+-- One light of the burner's flame: how wide it is as it goes, in studs at its true size.
+struct Flame {
+    emitter: ParticleEmitter
+    wide: [(number, number)]
+    speed: number = 0
+
+    -- How far the burner has to be lit for it to show.
+    from: number = 0
 }
 
 struct Puffs {
@@ -53,7 +66,11 @@ pub struct Jet {
     pieces: [Piece] = []
     points: [(Attachment, Vector3)] = []
     nozzles: [BasePart] = []
-    flames: [BasePart] = []
+    flames: [Flame] = []
+    heat: BasePart? = nil
+
+    -- The bubble and who sits in it.
+    inner: [BasePart] = []
     glow: PointLight
     strobe: BasePart
     wings: [Puffs] = []
@@ -80,10 +97,6 @@ fn moves_of(name: string) -> Moves {
         .Rudder
     } else if string.match(name, "^Brake") != nil {
         .Brake(up: if string.match(name, "Up") != nil { 1 } else { -1 })
-    } else if name == "Veil" {
-        .Flame(long: 1)
-    } else if name == "Core" or name == "Diamonds" {
-        .Flame(long: 0.9)
     } else {
         .Fixed
     }
@@ -99,7 +112,6 @@ fn turn_of(moves: Moves, inside: Inside) -> number {
         Rudder => -inside.rudder
         Brake(up) => -up * inside.brake
         Fixed => 0
-        Flame(_) => 0
     }
 }
 
@@ -130,6 +142,57 @@ client fn mist_on(at: BasePart, size: number, rate: number, clear: number) -> Pu
     Puffs(emitter: emitter, size: size, rate: rate)
 }
 
+fn point(step: (number, number), scale: number) -> NumberSequenceKeypoint {
+    let (at, wide) = step
+    NumberSequenceKeypoint(at, wide * scale)
+}
+
+fn sized(wide: [(number, number)], scale: number) -> NumberSequence {
+    let steps = wide.map(|step| point(step, scale))
+    NumberSequence(steps)
+}
+
+-- The burner's flame is only light: a red veil, a core of violet, and a row of bright places where the jet's waves meet,
+-- each smaller than the one before.
+client fn flames(body: BasePart, exit: Vector3) -> [Flame] {
+    let list: [Flame] = []
+
+    fn add(behind: number, wide: [(number, number)], color: Color3, bright: number, clear: number, lasts: number, speed: number, rate: number, from: number) {
+        let at = Attachment(Position: exit + Vector3(0, 0, behind), Parent: body)
+
+        let emitter = ParticleEmitter(
+            Texture: Hangar.glow,
+            Enabled: false,
+            Color: ColorSequence(color),
+            LightEmission: 1,
+            LightInfluence: 0,
+            Brightness: bright,
+            LockedToPart: true,
+            EmissionDirection: .Back,
+            Size: sized(wide, 1),
+            Transparency: NumberSequence(clear, 1),
+            Lifetime: NumberRange(lasts * 0.85, lasts),
+            Speed: NumberRange(speed),
+            Rotation: NumberRange(0, 360),
+            Rate: rate,
+            Parent: at,
+        )
+
+        list.push(Flame(emitter: emitter, wide: wide, speed: speed, from: from))
+    }
+
+    -- The picture is brightest in its middle third, so each is drawn some twice as wide as it looks.
+    add(-1.5, [(0, 6.4), (0.3, 7), (1, 2.6)], Color3.fromRGB(255, 88, 36), 1.5, 0.8, 0.13, 150, 190, 0)
+    add(-1.5, [(0, 4.4), (0.4, 4), (1, 1.4)], Color3.fromRGB(160, 132, 255), 1.6, 0.78, 0.1, 140, 170, 0)
+
+    for k in 0..5 {
+        let wide = 3.6 * 0.86 ^ k
+        add(1.6 + k * 2.15, [(0, wide), (1, wide)], Color3.fromRGB(255, 190, 130), 1.4, 0.74, 0.07, 0, 45, 0.1 + k * 0.13)
+    }
+
+    list
+}
+
 client fn streak(a: Attachment, b: Attachment, lasts: number, clear: number, wide: number) -> Trail {
     Trail(
         Attachment0: a,
@@ -157,17 +220,19 @@ pub client fn jet(hunted: bool) -> Jet {
         (a, b)
     }
 
-    let (right_low, right_high) = pair(body.TipR, 0.08)
-    let (left_low, left_high) = pair(body.TipL, 0.08)
+    let (right_low, right_high) = pair(body.TipR, 0.04)
+    let (left_low, left_high) = pair(body.TipL, 0.04)
     let (jet_low, jet_high) = pair(body.Jet, 1.1)
     let glow = PointLight(Color: Color3.fromRGB(255, 170, 110), Range: 26, Brightness: 0, Parent: body.Jet)
+    let flames = flames(body, body.Jet.Position)
     let strobe = model.Strobe
 
     let made = Jet(
         model: model,
         glow: glow,
         strobe: strobe,
-        tips: [streak(right_low, right_high, 1.4, 0.35, 4), streak(left_low, left_high, 1.4, 0.35, 4)],
+        flames: flames,
+        tips: [streak(right_low, right_high, 1.4, 0.4, 5), streak(left_low, left_high, 1.4, 0.4, 5)],
         white: streak(jet_low, jet_high, 14, 0.45, 9),
     )
 
@@ -191,17 +256,21 @@ pub client fn jet(hunted: bool) -> Jet {
             made.clouds.push(part)
         }
 
+        if part.Name == "Glass" or part.Name == "Cabin" {
+            made.inner.push(part)
+        }
+
         match part.Name {
             "Glass" => part.Reflectance = 0.12
             "Marks" => part.Color = if hunted { ORANGE } else { BLUE }
-            "Veil" | "Core" | "Diamonds" | "Heat" => made.flames.push(part)
+            "Heat" => made.heat = part
             "LampR" => part.Color = GREEN
             "LampL" => part.Color = RED
             "TailLamp" | "Strobe" => part.Color = Color3.fromRGB(255, 255, 255)
             _ => {}
         }
 
-        if part.Name == "Veil" or part.Name == "Core" or part.Name == "Diamonds" or part.Name == "Heat" or string.match(part.Name, "Lamp") != nil or part.Name == "Strobe" {
+        if part.Name == "Heat" or string.match(part.Name, "Lamp") != nil or part.Name == "Strobe" {
             part.Material = .Neon
             part.CastShadow = false
         }
@@ -265,6 +334,11 @@ client fn enlarge(jet: Jet, metres: number) {
         point.Position = at * scale
     }
 
+    for flame in jet.flames {
+        flame.emitter.Size = sized(flame.wide, scale)
+        flame.emitter.Speed = NumberRange(flame.speed * scale)
+    }
+
     for puffs in jet.wings {
         puffs.emitter.Size = NumberSequence(puffs.size * 0.6 * scale, puffs.size * scale)
         puffs.emitter.Speed = NumberRange(50 * scale, 90 * scale)
@@ -295,19 +369,13 @@ client fn burn(jet: Jet, power: number, dt: number) {
     let lit = jet.burns > 0.05
 
     for flame in jet.flames {
-        flame.Transparency = match flame.Name {
-            "Heat" => if lit { 0 } else { 1 - math.clamp(power / 100 - 0.2, 0, 0.3) }
-            "Veil" => if lit { 1 - 0.20 * jet.burns * flicker } else { 1 }
-            "Core" => if lit { 1 - 0.42 * jet.burns * flicker } else { 1 }
-            _ => if lit { 1 - 0.55 * jet.burns * flicker } else { 1 }
-        }
+        flame.emitter.Enabled = lit and jet.burns > flame.from
+    }
 
-        flame.Color = match flame.Name {
-            "Heat" => Color3.fromRGB(255, 132, 60)
-            "Veil" => Color3.fromRGB(255, 122, 70)
-            "Core" => Color3.fromRGB(176, 150, 255)
-            _ => Color3.fromRGB(255, 214, 170)
-        }
+    -- The turbine glows dark red when it only pushes.
+    if let heat = jet.heat {
+        heat.Color = if lit { Color3.fromRGB(255, 120, 50) } else { Color3.fromRGB(150, 44, 16) }
+        heat.Transparency = if lit { 0 } else { 1 - math.clamp(power / 100 - 0.2, 0, 0.3) }
     }
 
     jet.glow.Brightness = jet.burns * 5 * flicker
@@ -322,17 +390,9 @@ pub client fn show_jet(jet: Jet, at: CFrame, body: Body, inside: Inside, metres:
     let places: [CFrame] = []
 
     for piece in jet.pieces {
-        var middle = piece.middle
-
-        if let Flame(long) = piece.moves {
-            let stretch = math.max(jet.burns, 0.05) * long
-            piece.part.Size = Vector3(piece.size.X, piece.size.Y, piece.size.Z * stretch) * scale
-            middle = CFrame(middle.X, middle.Y, middle.Z * stretch)
-        }
-
         let turn = CFrame.Angles(math.rad(turn_of(piece.moves, inside)), 0, 0)
         parts.push(piece.part)
-        places.push(at * (piece.rest.Rotation + piece.rest.Position * scale) * turn * (middle.Rotation + middle.Position * scale))
+        places.push(at * (piece.rest.Rotation + piece.rest.Position * scale) * turn * (piece.middle.Rotation + piece.middle.Position * scale))
     }
 
     workspace.BulkMoveTo(parts, places, .FireCFrameChanged)
@@ -356,7 +416,7 @@ pub client fn show_jet(jet: Jet, at: CFrame, body: Body, inside: Inside, metres:
 
     for tip in jet.tips {
         tip.Enabled = mist.tips > 0.05
-        tip.Lifetime = 0.2 + 2.2 * mist.tips
+        tip.Lifetime = 0.15 + 0.9 * mist.tips
     }
 
     jet.white.Enabled = mist.exhaust and body.power > 15
@@ -371,11 +431,9 @@ pub client fn show_jet(jet: Jet, at: CFrame, body: Body, inside: Inside, metres:
     }
 }
 
--- Out of sight, as one's own is from inside.
-pub client fn hide_jet(jet: Jet) {
-    jet.model.PivotTo(CFrame(0, -30000, 0))
-
-    for tip in jet.tips {
-        tip.Enabled = false
+-- One's own from inside: without its glass and the pilot, since one sits there.
+pub client fn sit_in(jet: Jet, sits: bool) {
+    for part in jet.inner {
+        part.LocalTransparencyModifier = if sits { 1 } else { 0 }
     }
 }

@@ -1,6 +1,8 @@
 -- One camera that several rules can ask. A game ranks its rules in one list, `Views(rules: [("dead", dead), ("foot",
 -- foot)])`. Each says in a few lines the `View` it wants now, or `nil`. In every frame the first that wants one has the
--- picture. From one to the next it glides by itself, and it never stands in a wall.
+-- picture. From one to the next it glides by itself, but goes dark for a blink when they are more than 40 studs apart,
+-- and it never stands in a wall. It doesn't give the picture back to Roblox's own camera, so ordinary play needs a rule
+-- too: the last one, which always wants a picture.
 --
 --     use rivet.camera.{View, Views}
 --     use rivet.gaze.{Gaze}
