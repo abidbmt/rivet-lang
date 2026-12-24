@@ -95,6 +95,7 @@ pub struct Ways {
     doors_of: [[RivetDoor]] = []        -- of each block
     inner: [[RivetDoor]] = []           -- and the joins that begin and end in it
     torn: [int] = []                    -- blocks to read again
+    tied: [int] = []                    -- blocks with a new join
 
     walks: [int: RivetWalk] = [:]
     asked: int = 0
@@ -170,6 +171,11 @@ pub struct Ways {
     -- A way between two places that aren't beside each other, there and back: from the last square of a
     -- stair to the first upstairs, or over a wall. `long` is what it is worth, in studs.
     fn join(self, from: Vector3, to: Vector3, long: number? = nil) {
+        -- Which floor a place is on turns on what is open there.
+        if self.torn.len() > 0 {
+            self.fresh()
+        }
+
         let a = self.square_at(from)
         let b = self.square_at(to)
         let far = (long ?? (to - from).Magnitude) / self.cell
@@ -189,7 +195,8 @@ pub struct Ways {
             far: far,
         ))
 
-        self.link([self.block_of(a), self.block_of(b)])
+        self.tied.push(self.block_of(a))
+        self.tied.push(self.block_of(b))
     }
 
     -- The ground is no longer as it was between two corners: a wall stands there, or a door is open.
@@ -460,7 +467,7 @@ pub struct Ways {
     -- Everything from here on is for the questions above.
 
     fn fresh(self) {
-        if self.torn.len() > 0 {
+        if self.torn.len() > 0 or self.tied.len() > 0 {
             let renew = self.renew
             renew()
         }
@@ -667,11 +674,17 @@ pub struct Ways {
             }
         }
 
-        if others.len() == 0 {
-            return
+        let touched = others.copy()
+
+        for block in self.tied {
+            touched.push(block)
         }
 
-        let touched = others.copy()
+        self.tied.clear()
+
+        if touched.len() == 0 {
+            return
+        }
 
         for block in others {
             self.find_room(block, touched)
