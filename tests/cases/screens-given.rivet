@@ -36,11 +36,11 @@ client fn plane_row(plane: Plane) -> Frame {
 
     Frame(Name: "{plane}") {
         if owned {
-            label("Fly", UDim2(0, 100, 0, 30))
+            label("Fly", UDim2(0, 100, 0, 44))
         } else {
             let button = TextButton(
                 Text: "Buy",
-                Size: UDim2(0, 100, 0, 30),
+                Size: UDim2(0, 100, 0, 44),
             )
 
             on button.Activated {

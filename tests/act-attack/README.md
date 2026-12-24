@@ -30,6 +30,7 @@ After the last of it nothing more is lost. A second and twice the way there and 
 - Others are drawn where the server had them at the step the screen shows. Cars may be a tenth of a second off, and for a second after the server stood still as far ahead as it did.
 - No thing is there that the server doesn't have, and none is missing.
 - Each event of others was heard once, and each of her own once. No press did two acts.
+- In every second game: what her screen told and the server never did was taken back (`screen.undone`), and nothing else is gone.
 - No step of hers stopped with an error, at any time.
 - Nothing grows.
 
