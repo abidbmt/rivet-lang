@@ -969,7 +969,7 @@ test("a held key looks closely, with the sight and without it, but not in a run"
 -- Where the scope's round and its dot are on the screen, and whether the gun is out of the picture.
 client remote fn looks_through() -> (bool, Vector2, bool) {
     let round = Players.LocalPlayer!.PlayerGui!.FindFirstChild("Scope")!.FindFirstChildOfClass("Frame")! as? Frame ?? return (false, Vector2.zero, false)
-    (round.Visible, Vector2(round.Position.X.Offset, round.Position.Y.Offset), hand!.root.Position.Y < -400)
+    (round.Visible, Vector2(round.Position.X.Scale, round.Position.Y.Scale), hand!.root.Position.Y < -400)
 }
 
 test("on the sight Z folds the scope in: four times nearer, and out again") {
@@ -986,8 +986,8 @@ test("on the sight Z folds the scope in: four times nearer, and out again") {
     expect(rifle.scope)
     expect(math.abs(await nearer(ana) / on_sight - numbers.man.sight.scope) < 0.05)
     let (round, middle, gone) = await looks_through(ana)
-    print("the round is at {middle}")
     expect(round and gone)
+    expect((middle - Vector2(0.5, 0.5)).Magnitude < 0.05)
 
     -- The gun comes down, and one sees over it again.
     release(ana, .MouseRightButton)

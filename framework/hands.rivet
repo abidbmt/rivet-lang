@@ -16,7 +16,7 @@
 -- The model is a folder made of the parts `Carbine` names, and the clips move its 48 joints.
 
 use rivet.effect.{Burst, Effect, Flare, Happening, Scar, show}
-use rivet.rifle.{Arms, Grip, Gun, Hold, Rifle, Shooting}
+use rivet.rifle.{Arms, Grip, Gun, Rifle, Shooting}
 use rivet.scope.{Scope}
 use rivet.sound.{Gunshot, Recording, load_sounds, play}
 use rivet.spring.{Spring, eased, settled}
@@ -416,13 +416,14 @@ pub struct Hand {
         self.flash.Light.Brightness = 2.2 * bright * self.bright
     }
 
-    -- After `hold_up`, for a rifle that has a scope: `scoped` when it is folded in.
-    fn look_through(self, scoped: bool, hold: Hold, how: Gun) {
+    -- After `hold_up`, for a rifle that has a scope: `scoped` when it is folded in, and `through` from `at_scope`.
+    fn look_through(self, scoped: bool, through: number, how: Gun) {
         let dt = math.clamp(os.clock() - self.looked, 0, 0.1)
         self.looked = os.clock()
 
-        if self.scope.draw(self.lies, how, hold, scoped, dt) {
-            for part in [self.root, self.dot, self.tube] {
+        if self.scope.draw(self.lies, how, scoped, through, dt) {
+            -- The flash too: four times nearer it would fill the picture.
+            for part in [self.root, self.dot, self.tube, self.flash] {
                 part.CFrame = CFrame(0, -500, 0)
             }
         }

@@ -1027,6 +1027,7 @@ client fn look_through(now: Showing, id: int, body: Stance) {
         let gun = lower * gun_at(eye, near.body, near.arms, hold, tired, numbers.man)
         let since = since_shot(id, tick) + now.held
         hand?.hold_up(near.arms, gun, numbers.man.gun, .Full, since < 0.1, since, lower * shoulders_at(eye, hold, numbers.man.gun))
+        hand?.look_through(false, 0, numbers.man.gun)
         let _ = hand?.sounds(near.arms)
     } else {
         hand?.put_away()
@@ -1043,6 +1044,7 @@ client fn look_as_seen(now: Showing, seen: Seen) {
         hand?.put_away()
     } else {
         hand?.hold_up(seen.near.arms, seen.gun, numbers.man.gun, seen.load, seen.pulled, seen.since, seen.shoulders)
+        hand?.look_through(seen.scoped, seen.through, numbers.man.gun)
         let _ = hand?.sounds(seen.near.arms)
     }
 }

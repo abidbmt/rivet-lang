@@ -2,7 +2,7 @@
 -- with the dot where the barrel points. `Hand.look_through` in rivet.hands draws it, and `Focus` in rivet.rifle narrows
 -- the view for it. Whether it is folded in is the rifle's own `scope`.
 
-use rivet.rifle.{Gun, Hold, at_scope}
+use rivet.rifle.{Gun}
 use rivet.spring.{Spring, settled}
 
 -- Its middle behind the glass of the sight, its size, and the hinge on the rail that it folds about, in studs.
@@ -14,7 +14,8 @@ client let HINGE = Vector3(0.062, -0.1, 0)
 -- How much of the picture's height the round takes.
 client let ROUND = 0.92
 
--- What the screen shows of it: from 0 to 1 how black it is around, where the round is, and where the dot.
+-- What the screen shows of it: from 0 to 1 how black it is around, where the round is, and where the dot, as shares
+-- of the screen.
 client var black = 0.0
 client var middle = Vector2.zero
 client var points = Vector2.zero
@@ -24,7 +25,7 @@ client fn seen() -> ScreenGui {
         Frame(
             Visible: black > 0,
             AnchorPoint: Vector2(0.5, 0.5),
-            Position: UDim2.fromOffset(middle.X, middle.Y),
+            Position: UDim2.fromScale(middle.X, middle.Y),
             Size: UDim2.fromScale(ROUND, ROUND),
             BackgroundTransparency: 1,
         ) {
@@ -33,17 +34,38 @@ client fn seen() -> ScreenGui {
             UIStroke(Color: Color3.new(0, 0, 0), Transparency: 1 - black, Thickness: workspace.CurrentCamera?.ViewportSize.Magnitude ?? 2000)
         }
 
+        -- The dot, and three thin posts that find it before a dark house or a bright sky.
         Frame(
             Visible: black > 0.5,
-            AnchorPoint: Vector2(0.5, 0.5),
-            Position: UDim2.fromOffset(points.X, points.Y),
-            Size: UDim2.fromOffset(5, 5),
-            BackgroundColor3: Color3.fromRGB(255, 34, 20),
-            BorderSizePixel: 0,
+            Position: UDim2.fromScale(points.X, points.Y),
+            Size: UDim2.fromOffset(0, 0),
+            BackgroundTransparency: 1,
         ) {
-            UICorner(CornerRadius: UDim(0.5, 0))
+            post(Vector2(-110, 0), Vector2(140, 2))
+            post(Vector2(110, 0), Vector2(140, 2))
+            post(Vector2(0, 110), Vector2(2, 140))
+
+            Frame(
+                AnchorPoint: Vector2(0.5, 0.5),
+                Size: UDim2.fromOffset(6, 6),
+                BackgroundColor3: Color3.fromRGB(255, 34, 20),
+                BorderSizePixel: 0,
+            ) {
+                UICorner(CornerRadius: UDim(0.5, 0))
+            }
         }
     }
+}
+
+client fn post(at: Vector2, size: Vector2) -> Frame {
+    Frame(
+        AnchorPoint: Vector2(0.5, 0.5),
+        Position: UDim2.fromOffset(at.X, at.Y),
+        Size: UDim2.fromOffset(size.X, size.Y),
+        BackgroundColor3: Color3.new(0, 0, 0),
+        BackgroundTransparency: 0.3,
+        BorderSizePixel: 0,
+    )
 }
 
 client fn piece(shape: Enum.PartType, size: Vector3, colour: Color3) -> Part {
@@ -67,19 +89,15 @@ pub struct Scope {
     parts: [(Part, CFrame)] = []
     fold: Spring = Spring()
 
-    -- `there` is the gun as drawn. True when the eye is behind the scope: then the gun itself is out of the picture.
-    fn draw(self, there: CFrame, gun: Gun, hold: Hold, scoped: bool, dt: number) -> bool {
+    -- `there` is the gun as drawn, and `through` is `at_scope`. True when the eye is behind the scope: then the gun itself
+    -- is out of the picture.
+    fn draw(self, there: CFrame, gun: Gun, scoped: bool, through: number, dt: number) -> bool {
         self.fold = settled(self.fold, 20, 0.75, Vector3(if scoped { 1 } else { 0 }, 0, 0), dt)
-
-        if not scoped and self.fold.at.X < 0.01 and self.parts.len() == 0 {
-            return false
-        }
 
         if self.parts.len() == 0 {
             self.make()
         }
 
-        let through = at_scope(hold, scoped)
         let camera = workspace.CurrentCamera!
         let out = CFrame(HINGE) * CFrame.Angles(0, 0, math.rad(-100) * (1 - self.fold.at.X)) * CFrame(-HINGE)
         let lies = there * CFrame(gun.lens + Vector3(0, 0, BEHIND)) * out
@@ -93,9 +111,9 @@ pub struct Scope {
         if through > 0 {
             let (dot, _) = camera.WorldToViewportPoint(camera.CFrame.Position + there.LookVector * 1000)
             let off = (there * CFrame(gun.lens)).PointToObjectSpace(camera.CFrame.Position)
-            let high = camera.ViewportSize.Y
-            points = Vector2(dot.X, dot.Y)
-            middle = points + Vector2(-off.X, off.Y) * high
+            let size = camera.ViewportSize
+            points = Vector2(dot.X, dot.Y) / size
+            middle = points + Vector2(-off.X * size.Y / size.X, off.Y)
         }
 
         through >= 1
