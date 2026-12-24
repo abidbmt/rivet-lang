@@ -1357,6 +1357,32 @@ client {
 }
 ```
 
+`@sent(nearest: 1 / 256)` before a field says how fine it is sent: to the nearest 256th. The side that sends keeps its own value as it is; only the copy on the other side is rounded. A number then takes one to four bytes, by how large it is, instead of eight, so a small number that is sent often costs little. It goes before a `number`, a `Vector3`, a `Vector2` or a `CFrame`, and before a list, a map or an optional of them. A CFrame says how fine its turn is too, within so many radians: `turn: 1 / 1000`; without it the turn goes whole. How fine is a number written out, or a `let` of the file that is. An int needs no word: it is sent whole, in the fewest bytes. `@sent(never)` leaves a field out: the other side has its default, written out, whatever the sender's holds. Both words hold in every remote and `synced var` that carries the struct. What a server remote gives back isn't packed, so it goes with every number whole, and it can't hold a field that is never sent.
+
+```rivet
+let FINE = 1 / 256
+
+struct Glider {
+    @sent(nearest: FINE, turn: 1 / 1000)
+    frame: CFrame
+
+    @sent(nearest: FINE)
+    speed: Vector3 = Vector3(0, 0, 0)
+
+    @sent(nearest: 0.01)
+    heat: number = 0
+
+    -- For the server's own sums.
+    @sent(never)
+    pushed: Vector3 = Vector3(0, 0, 0)
+}
+
+@latest
+client remote fn show_glider(glider: Glider) {
+    print("at {glider.frame.Position}, {glider.heat} hot")
+}
+```
+
 A server remote can give back a value, or several as a tuple, `-> (bool, string)`, none of them optional. Its client waits for it with `await`, and the call stops, naming the line, if the server dropped it or stopped in it. What the server sent that player before the answer arrives first. An Instance given back alone, `-> Model`, is waited for as a client remote's is, and the call stops if it never comes; inside a list or a struct it is `Model?`. A `client remote fn` gives back nothing, since the server never waits on a client.
 
 ```rivet

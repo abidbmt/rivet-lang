@@ -1,0 +1,5 @@
+ok    a field goes as fine as it says, and the sender's stays
+ok    a CFrame goes with its turn, rounded or whole
+ok    the server's endless number goes as it is, and a client's is dropped
+ok    a loop over a list reads the default of what is never sent
+4 tests: 4 passed, 0 failed

@@ -176,6 +176,10 @@ const AT: &[(&str, &str)] = &[
         "@latest: only the newest call of a client remote matters",
     ),
     (
+        "sent",
+        "@sent(nearest: 1 / 256): how fine a remote sends a field, or @sent(never)",
+    ),
+    (
         "was",
         "@was(old): the name a save, an attribute or a tag still has",
     ),

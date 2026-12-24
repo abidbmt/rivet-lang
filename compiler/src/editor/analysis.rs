@@ -115,7 +115,8 @@ pub fn analyze(file: SourceFile, at: Option<u32>) -> Analysis {
             return a;
         }
     };
-    let (program, mut diags, names) = crate::check::check_names(&tree, &file.parts, at);
+    let (mut program, mut diags, names) = crate::check::check_names(&tree, &file.parts, at);
+    program.carry();
     if file.api().is_some_and(|p| p.plugin) {
         diags.extend(crate::plugin::mistakes(&tree));
     }
@@ -829,6 +830,11 @@ impl Analysis {
                         && !later
                     {
                         Some((Kind::Property, 0))
+                    } else if let Some((a, _, false)) = in_attr
+                        && a == "sent"
+                        && name == "never"
+                    {
+                        Some((Kind::Keyword, 0))
                     } else if in_attr.is_some() && next == Some(&Tok::Colon) {
                         Some((Kind::Parameter, 0))
                     } else if prev == Some(&Tok::At) {

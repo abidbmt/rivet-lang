@@ -160,7 +160,19 @@ const PATTERNS: &[(&str, &[&str])] = &[
     ),
     // Roblox's callbacks whose messages say "in Rivet", before the Luau
     // globals that do too.
-    ("remote", &["Roblox's `OnClientInvoke`*"]),
+    (
+        "remote",
+        &[
+            "Roblox's `OnClientInvoke`*",
+            "`@sent` *",
+            "`@sent(*",
+            "a field takes one `@sent`",
+            "how fine a field is sent *",
+            "`turn` is how fine a CFrame's turn is sent*",
+            "the other side fills in `*` with its default*",
+            "`*` is never sent*",
+        ],
+    ),
     ("files", &["Roblox's `OnInvoke`*"]),
     // A Luau global Rivet writes another way, before the words its message
     // shares with others.

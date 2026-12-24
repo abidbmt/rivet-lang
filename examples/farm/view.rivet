@@ -90,6 +90,12 @@ client fn ask() {
     }
 }
 
+-- Where the eye looks: where the hands point it, and where the shots have pushed it.
+pub client fn looking() -> CFrame {
+    let pushed = held.climb.at + held.rest
+    CFrame.fromOrientation(math.clamp(pitch + math.rad(pushed.Y), -1.4, 1.4), yaw + math.rad(pushed.X), 0)
+}
+
 -- After them: the soldier as they are at this very moment, and the camera at their eye.
 pub client fn draw(dt: number) {
     shift *= math.exp(-12 * dt)

@@ -516,6 +516,83 @@ main.rivet:11:17: error[values]: `Wall` holds values: `Piece.Wall(height)`
      |                 ^^^^^
 ```
 
+### How fine a number goes
+
+A `number` takes eight bytes, and a `Vector3` twelve. A place that nobody can see move by a 256th of a stud can go in fewer: say so where the field is.
+
+```rivet
+let FINE = 1 / 256
+
+struct Cart {
+    @sent(nearest: FINE, turn: 1 / 1000)
+    frame: CFrame
+
+    @sent(nearest: FINE)
+    speed: Vector3
+
+    @sent(nearest: 0.01)
+    fuel: number = 1
+
+    -- For the server's own sums.
+    @sent(never)
+    pushed: Vector3 = Vector3(0, 0, 0)
+}
+
+@latest
+client remote fn show_cart(cart: Cart) {
+    news = "the cart is at {cart.frame.Position}, with {cart.fuel} left"
+}
+```
+
+```luau,beside
+local PLACE = 256
+local TURN = 4000
+
+local function pack(cart): buffer
+	local b = buffer.create(12 + 1 + 6 + 6 + 1)
+	local at, speed = cart.frame.Position, cart.speed
+
+	buffer.writei32(b, 0, math.round(at.X * PLACE))
+	buffer.writei32(b, 4, math.round(at.Y * PLACE))
+	buffer.writei32(b, 8, math.round(at.Z * PLACE))
+
+	-- The turn: the largest of the quaternion's four numbers is left out.
+	local axis, angle = cart.frame:ToAxisAngle()
+	local s = math.sin(angle / 2)
+	local q = { axis.X * s, axis.Y * s, axis.Z * s, math.cos(angle / 2) }
+	local most = 1
+
+	for i = 2, 4 do
+		if math.abs(q[i]) > math.abs(q[most]) then
+			most = i
+		end
+	end
+
+	buffer.writeu8(b, 12, most)
+	local sign, place = if q[most] < 0 then -1 else 1, 13
+
+	for i = 1, 4 do
+		if i ~= most then
+			buffer.writei16(b, place, math.round(q[i] * sign * TURN))
+			place += 2
+		end
+	end
+
+	-- One faster than 127 studs a second comes out wrong.
+	buffer.writei16(b, 19, math.round(speed.X * PLACE))
+	buffer.writei16(b, 21, math.round(speed.Y * PLACE))
+	buffer.writei16(b, 23, math.round(speed.Z * PLACE))
+	buffer.writeu8(b, 25, math.round(cart.fuel * 100))
+	return b
+end
+
+-- And `unpack` on the other side, which has to be changed with it each time.
+```
+
+The server's own cart keeps its numbers whole: only what the client gets is rounded, so nothing the server adds up drifts. A small number takes fewer bytes than a large one, and none is ever too large. `turn` is how far a CFrame's turn may be off, in radians; without it the turn goes whole. `@sent(never)` leaves a field out, and the client has its default. Words like these hold in every remote and `synced var` that carries a `Cart`; what a server remote gives back goes whole.
+
+An int needs no word. It is sent whole, in the fewest bytes that hold it.
+
 ### An Instance the player may not have yet
 
 An Instance reaches a player a moment after the server makes it, and one far away only once they come near (`StreamingEnabled`). In Luau, a client that is sent a part made in the same moment gets `nil`. In Rivet, a client remote's function runs once every Instance it takes is there, so `chest: Part` is always a part:

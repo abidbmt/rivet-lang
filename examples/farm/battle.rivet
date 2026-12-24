@@ -1,9 +1,11 @@
 use rivet.act.{RATE}
 use arena.{arena}
+use field.{field}
+use ways.{ways_of}
 use bots.{bots}
 use harm.{hits}
 use numbers.{METRE, numbers}
-use soldier.{fallen, start}
+use soldier.{ahead_of, fallen, start}
 
 -- The bots fight each other for some minutes, and the numbers say what kind of fight it is.
 
@@ -74,6 +76,48 @@ test("four fight four") {
 
     for (why, count) in plans {
         print("  {math.round(count / (minutes * 0.6 * bots.len()))}% {why}")
+    }
+}
+
+-- A player who stops right before a bot of their own: on the field, in the yard, before a door and in it.
+test("nobody walks through a player") {
+    numbers.fighting.a_side = 2
+    await task.wait(1)
+    let player = arena.add()
+    player.near.side = .South
+    await task.wait(2)
+    let bot = bots.find(|bot| bot.man.near.side == .South)!
+    let ways = ways_of(field)
+
+    let walks = [
+        (Vector3(-5, 0, 35), Vector3(-8.6, 0, 20), 1.5),
+        (Vector3(-8, 0, 14), Vector3(0, 0, 6), 1.5),
+        (Vector3(9.9, 0, 5), Vector3(10, 0, -3), 0.8),
+        (Vector3(9.9, 0, 5), Vector3(10, 0, -3), 1.6),
+        (Vector3(9.9, 0, 5), Vector3(10, 0, -3), 2.4),
+    ]
+
+    for (from, to, wait) in walks {
+        start(player)
+        player.near.at = Vector3(-50, 0, 50) * METRE
+        start(bot.man)
+        bot.alive = false
+        bot.man.near.at = from * METRE
+        await task.wait(0.1)
+        bot.goal = ways.nearest(to * METRE)
+        bot.ends = arena.at.tick + 60 * RATE
+        await task.wait(wait)
+        player.near.at = bot.man.near.at + ahead_of(bot.man.near.yaw) * (1.5 * METRE)
+        var least = 100.0
+        let began = arena.at.tick
+
+        while arena.at.tick < began + 8 * RATE and (bot.man.near.at - ways.spots[bot.goal].at).Magnitude > METRE {
+            await task.wait(1 / RATE)
+            least = math.min(least, (bot.man.near.at - player.near.at).Magnitude / METRE)
+        }
+
+        print("from {from}, the player at {player.near.at / METRE}: {short(least)} metres at the least, {short((arena.at.tick - began) / RATE)} seconds to the goal")
+        expect(least > 0.45)
     }
 }
 
