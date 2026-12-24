@@ -287,7 +287,7 @@ struct RivetWay {
 -- whether it was told that way, so that the one after it is a way from it and not a jump. `showing` is the `near` on the
 -- screen now, and of which step. `under` is what carried it at each step that `places` holds, and `ways` a
 -- client's: its way in the space of each carrier it had, from which step.
-struct RivetTrack[N, O] {
+pub struct RivetTrack[N, O] {
     near: N
     own: O? = nil
     held: [int] = []

@@ -1,0 +1,395 @@
+use rivet.act.{host, screen_of, Host, Nothing, Packet, Rules, Since, Step, Thing}
+use rivet.witness.{scene_of, witness_of, Scene, Witness}
+use wire.{Wire, apart, connect}
+
+pub enum Doing {
+    Up
+    Over(way: Vector3, times: int)
+}
+
+pub enum Tool {
+    None
+    Lamp
+}
+
+pub struct Near {
+    at: Vector3 = Vector3.zero
+    look: CFrame = CFrame()
+    doing: Doing = .Up
+    tool: Tool = .None
+    since: Since = Since()
+    tall: bool = true
+    name: string = "a"
+    bag: [int] = []
+    fine: number = 0
+}
+
+pub enum Sound {
+    Quiet
+    Bang(of: int, at: Vector3)
+}
+
+-- How the things here were at a step, kept by the test itself.
+struct Was {
+    tick: int
+    at: Vector3
+    fine: number
+    turned: number
+    up: bool
+    times: int
+    lamp: bool
+    tall: bool
+    name: string
+    bag: int
+    age: number
+}
+
+type Man = Thing[Near, Nothing, Nothing, Nothing]
+type Now = Step[Near, Nothing, Nothing, Nothing, Sound]
+
+fn rules(step: fn(Man, Now)) -> Rules[Near, Nothing, Nothing, Nothing, Sound] {
+    Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Nothing(), step: step)
+}
+
+type Server = Host[Near, Nothing, Nothing, Nothing, Sound]
+type Kept = Witness[Near, Nothing, Nothing, Nothing, Sound]
+type Again = Scene[Near, Nothing, Nothing, Nothing, Sound]
+
+-- A server whose witness sends at once what it is asked for, as a copy, to one scene.
+struct Stage {
+    server: Server
+    witness: Kept
+    scene: Again
+}
+
+fn stage(step: fn(Man, Now), minutes: number = 5, most: int = 64000000, also: (fn(Man) -> [number])? = nil) -> Stage {
+    let act = rules(step)
+    let scene = scene_of(rules(step))
+    let server = host(act, |_: Player, _: Packet[Near, Nothing, Sound]| {}, |_, _| {})
+
+    let witness = witness_of(server, |_, piece| {
+        scene.hear(apart(piece))
+    }, also: also, minutes: minutes, most: most)
+
+    Stage(server: server, witness: witness, scene: scene)
+}
+
+fn was(man: Man, tick: int) -> Was {
+    let near = man.near
+
+    let (up, times) = match near.doing {
+        Up => (true, 0)
+        Over(_, times) => (false, times)
+    }
+
+    Was(
+        tick: tick,
+        at: near.at,
+        fine: near.fine,
+        turned: near.look.LookVector.X,
+        up: up,
+        times: times,
+        lamp: near.tool == .Lamp,
+        tall: near.tall,
+        name: near.name,
+        bag: near.bag.len(),
+        age: near.since.age(),
+    )
+}
+
+fn same(a: Was, b: Was) -> bool {
+    (a.at - b.at).Magnitude < 0.001 and math.abs(a.fine - b.fine) < 0.0002 and math.abs(a.turned - b.turned) < 0.001 and a.up == b.up
+        and a.times == b.times and a.lamp == b.lamp and a.tall == b.tall and a.name == b.name and a.bag == b.bag and math.abs(a.age - b.age) < 1e-6
+}
+
+-- Everything of a thing changes, each at its own time.
+fn busy(man: Man, at: Now) {
+    let near = man.near
+    let beat = at.tick + man.id * 7
+
+    if beat % 100 < 70 {
+        near.at += Vector3(0.2, 0, man.id / 100)
+        near.look *= CFrame.Angles(0, 0.03, 0)
+    }
+
+    near.fine = math.sin(at.now())
+
+    if beat % 45 == 0 {
+        near.doing = if near.doing == .Up { .Over(way: Vector3(1, 0, 0), times: at.tick) } else { .Up }
+        near.since.start()
+        near.tool = if near.tool == .Lamp { .None } else { .Lamp }
+        at.tell(.Bang(man.id, near.at))
+    }
+
+    if beat % 80 == 0 {
+        near.tall = not near.tall
+        near.name = "at {at.tick}"
+        near.bag.push(at.tick)
+        at.tell(.Quiet)
+    }
+}
+
+-- Runs the server on, and hands the pieces over that wait.
+fn turn(stage: Stage, steps: int, each: fn(int) = |_| {}) {
+    for _ in 1..steps {
+        stage.server.turn()
+        each(stage.server.at.tick)
+    }
+}
+
+
+test("what a scene shows is what the things were, whatever is in them") {
+    let ana = await join("Ana")
+    let stage = stage(busy)
+    let history: [int: [int: Was]] = [:]
+
+    let note = |tick: int| {
+        for man in stage.server.at.all {
+            history[man.id] = history[man.id] ?? [:]
+            history[man.id]![tick] = was(man, tick)
+        }
+    }
+
+    let men = [stage.server.add(), stage.server.add(), stage.server.add()]
+    turn(stage, 333, note)
+    let late = stage.server.add()
+    turn(stage, 100, note)
+    stage.server.remove(men[2])
+    turn(stage, 97, note)
+    let number = stage.witness.play(ana, [1, 2, 3, late.id], 60, 525)
+    turn(stage, 400)
+    let scene = stage.scene
+    expect(scene.number == number and scene.from == 60 and scene.till == 525)
+    expect(scene.ready(525))
+    var checked = 0
+    var off = 0.0
+    var wide = 0
+    var seen = 0
+
+    for (id, steps) in history {
+        let reel = scene.reel(id)!
+
+        for tick in 60..524 {
+            let thing = scene.thing(id, scene.had(tick))
+            let there = steps[tick]
+
+            -- A thing's first step is told a step late, and the steps between two that are kept are worked out.
+            if there == nil {
+                expect(thing == nil or tick == 333)
+            } else if let thing = thing {
+                let far = (thing.near.at - there!.at).Magnitude
+                off = math.max(off, far)
+                seen += 1
+
+                if far > 0.01 {
+                    wide += 1
+                }
+
+                if tick % 60 != 0 and reel.ticks.contains(tick) and reel.looked.contains(tick) {
+                    checked += 1
+                    let now = was(thing, tick)
+
+                    if not same(now, there!) {
+                        print("thing {id} at {tick}: {now} was {there!}")
+                        expect(false)
+                        return
+                    }
+                }
+            } else {
+                print("thing {id} is missing at {tick}")
+                expect(false)
+                return
+            }
+        }
+    }
+
+    expect(checked > 370)
+
+    -- Three steps' way, where one begins or ends.
+    expect(off < 0.61)
+    print("{wide} of {seen} steps are more than a hundredth of a stud off")
+    expect(wide < seen / 10)
+}
+
+test("events come at their step, and only of whom the scene is about") {
+    let ana = await join("Ana")
+    let stage = stage(busy)
+    let told: [(int, int, Sound)] = []
+
+    for _ in 1..3 {
+        let _ = stage.server.add()
+    }
+
+    stage.server.overheard.push(|of, what| told.push((stage.server.at.tick, of, what)))
+    turn(stage, 400)
+
+    -- From outside a step, about a thing.
+    stage.server.tell(stage.server.at.all[1], .Quiet)
+    turn(stage, 20)
+    let _ = stage.witness.play(ana, [1, 3], 0, 410)
+    turn(stage, 400)
+    let heard = stage.scene.heard(-1, 1000)
+
+    let right = told.filter(|one| {
+        let (tick, of, _) = one
+        tick <= 410 and of != 2
+    })
+
+    expect(heard.len() == right.len() and heard.len() > 20)
+
+    for (i, event) in heard.enumerate() {
+        let (tick, of, what) = right[i]
+        expect(event.tick == tick and event.of == of)
+
+        match what {
+            Quiet => expect(event.what == .Quiet)
+            Bang(of, at) => match event.what {
+                Bang(whose, there) => expect(whose == of and (at - there).Magnitude < 0.001)
+                Quiet => expect(false)
+            }
+        }
+    }
+}
+
+test("it keeps so many minutes and so many bytes, and no more") {
+    let short = stage(busy, minutes: 0.1)
+    let small = stage(busy, most: 9000)
+
+    for _ in 1..10 {
+        let _ = short.server.add()
+        let _ = small.server.add()
+    }
+
+    var most = 0
+
+    let watch = |_: int| {
+        most = math.max(most, small.witness.bytes)
+    }
+
+    turn(short, 1200)
+    turn(small, 1200, watch)
+    expect(short.witness.first() == 1200 - 60 * 7)
+    expect(short.witness.blocks.len() == 6)
+    expect(most <= 9000 and most > 5000)
+    expect(small.witness.first() > 600)
+
+    -- A shape that is in no block any more is forgotten.
+    expect(short.witness.kinds.len() < 160)
+}
+
+test("a stretch that is gone, or not there yet, is left out") {
+    let ana = await join("Ana")
+    let stage = stage(busy, minutes: 0.1)
+    let _ = stage.server.add()
+    turn(stage, 1200)
+    let _ = stage.witness.play(ana, [1, 99], 0, 5000)
+    let first = stage.witness.first()
+    turn(stage, 200)
+    expect(stage.scene.from == first and first > 700)
+    expect(stage.scene.till == 1195)
+    expect(stage.scene.thing(1, stage.scene.had(1100)) != nil)
+    expect(stage.scene.thing(99, stage.scene.had(1100)) == nil)
+}
+
+test("nothing of a second that is hidden is sent") {
+    let ana = await join("Ana")
+    let stage = stage(busy)
+    let _ = stage.server.add()
+    let _ = stage.server.add()
+    turn(stage, 600)
+    let _ = stage.witness.play(ana, [1, 2], 0, 590, hides: |id, tick| id == 2 and tick >= 300)
+    turn(stage, 200)
+    let scene = stage.scene
+    expect(scene.thing(2, scene.had(200)) != nil)
+    expect(scene.reels[2]!.looked[scene.reels[2]!.looked.len()] < 300)
+    expect(scene.thing(1, scene.had(500)) != nil)
+    expect(scene.heard(300, 600).filter(|event| event.of == 2).len() == 0)
+
+    -- And nothing after its end, to the step.
+    for (_, reel) in scene.reels {
+        expect(reel.looked[reel.looked.len()] <= 590)
+    }
+}
+
+test("a number that is none, or past all bounds, spoils nothing") {
+    let ana = await join("Ana")
+
+    let stage = stage(|man, at| {
+        man.near.at += Vector3(0.2, 0, 0)
+        man.near.fine = if at.tick % 3 == 0 { 0 / 0 } else if at.tick % 3 == 1 { 1 / 0 } else { -5e20 }
+    })
+
+    let _ = stage.server.add()
+    turn(stage, 200)
+    let _ = stage.witness.play(ana, [1], 0, 190)
+    turn(stage, 60)
+    let thing = stage.scene.thing(1, stage.scene.had(150))!
+    expect(math.abs(thing.near.at.X - 0.2 * 149) < 0.21)
+}
+
+test("what the game keeps beside a thing comes with it") {
+    let ana = await join("Ana")
+    let stage = stage(busy, also: |man| [man.near.fine * 2, man.id])
+    let _ = stage.server.add()
+    let _ = stage.server.add()
+    turn(stage, 200)
+    let _ = stage.witness.play(ana, [1, 2], 0, 190)
+    turn(stage, 60)
+
+    for tick in 10..180 {
+        let more = stage.scene.also(2, tick)
+        expect(math.abs(more[1] - math.sin(tick / 60) * 2) < 0.08 and more[2] == 2)
+    }
+}
+
+-- What a screen drew at one frame.
+struct Drew {
+    tick: int
+    shown: number
+    at: Vector3
+    known: int
+}
+
+test("a player's eyes are what their screen drew, on a bad line") {
+    let ana = await join("Ana")
+    let stage = stage(busy)
+    let wire = Wire(way: 0.075, jitter: 0.02, loss: 2)
+    let screen = screen_of(rules(busy), ana, |_| {})
+    connect(wire, stage.server, screen)
+    let mine = stage.server.add(ana)
+    let other = stage.server.add()
+    let drew: [Drew] = []
+
+    for step in 1..900 {
+        wire.deliver(step / 60)
+        stage.server.turn()
+        wire.deliver((step + 0.5) / 60)
+        screen.frame(1 / 60)
+
+        if step > 300 {
+            if let thing = screen.at.thing(other.id) {
+                drew.push(Drew(tick: screen.at.tick, shown: screen.shown, at: screen.near(thing).at, known: thing.track.ticks[thing.track.ticks.len()]))
+            }
+        }
+    }
+
+    let _ = stage.witness.play(ana, [mine.id, other.id], 240, 880)
+    turn(stage, 400)
+    let scene = stage.scene
+    let off: [number] = []
+    let late: [number] = []
+
+    for one in drew {
+        if one.tick < 870 {
+            let view = scene.eyes(mine.id, one.tick)
+            late.push(math.abs(view.shown - one.shown))
+            off.push((scene.thing(other.id, view)!.near.at - one.at).Magnitude)
+        }
+    }
+
+    late.sort(|a, b| a < b)
+    off.sort(|a, b| a < b)
+    print("steps off: {late[late.len() // 2]} in the middle, {late[late.len() * 99 // 100]} in 99 of 100; studs {off[off.len() // 2]} and {off[off.len() * 99 // 100]}")
+    expect(late[late.len() * 95 // 100] < 0.5)
+    expect(off[off.len() * 95 // 100] < 0.1)
+}

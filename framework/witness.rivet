@@ -1,0 +1,1811 @@
+-- The last minutes again: every thing of an arena of `rivet.act`, what each player's screen showed of them,
+-- and every event, kept within a fixed memory, and a stretch of it played again on a player's screen.
+-- How to use it: framework/witness.md.
+
+use rivet.act.{Host, Rules, RivetClock, RivetTrack, Step, Thing, RATE}
+
+-- Steps in a block, the piece in which time is kept, dropped and sent.
+let BLOCK = 60
+
+-- A thing is looked at in one step of four, a quarter of them in each, and in the step in which it tells an event.
+-- Between two looks somebody who turns round while they run is two centimetres off at the most.
+let EVERY = 4
+
+-- How fine a number is kept: a 4096th, of a stud a tenth of a millimetre. And the largest one kept.
+let FINE = 4096
+let MOST = 1e11
+
+-- The first byte of a record holds its step in the block, and these: that it was told of in that step, and that
+-- it was on its way there since the record before, and didn't stand still until then.
+let TOLD = 64
+let MOVED = 128
+
+-- What stands for the length of a record that says everything, not only what changed.
+let WHOLE = 255
+
+-- In a block's buffer: the head of a block, and of one thing in it.
+let HEAD = 14
+let ROW = 14
+let STAYS = 255
+
+-- How often a piece is sent, in steps.
+let PIECE_EACH = 4
+
+------------------------------------------------------------------------
+-- Any plain value as a row of numbers
+------------------------------------------------------------------------
+
+enum RivetPart {
+    Number
+    Flag
+    Vector
+    Frame
+
+    -- A struct, a list, a map or a case that holds something.
+    Fields
+
+    -- A text, a case that holds nothing, anything else: it is part of the shape.
+    Same
+}
+
+-- What a value is made of. Two values of one shape differ in their numbers alone.
+struct RivetShape {
+    keys: [any] = []
+    parts: [RivetPart] = []
+    same: [any] = []
+    inside: [int: RivetShape] = [:]
+
+    -- How many numbers it has, and the place of the first one of each part.
+    count: int = 0
+    first: [int] = []
+
+    -- Whether it is a `Since`, whose clock isn't kept.
+    since: bool = false
+}
+
+fn fields_of(value: any) -> [string: any]? {
+    let fields = value as? [string: any] ?? return nil
+    if value is CFrame or value is Color3 or table.isfrozen(fields) { nil } else { fields }
+}
+
+fn part_of(value: any) -> RivetPart {
+    if value as? number != nil {
+        .Number
+    } else if value as? bool != nil {
+        .Flag
+    } else if value as? Vector3 != nil {
+        .Vector
+    } else if value is CFrame {
+        .Frame
+    } else if fields_of(value) != nil {
+        .Fields
+    } else {
+        .Same
+    }
+}
+
+fn name_of(value: any) -> string {
+    if let fields = value as? [any] {
+        if value is Color3 { "{value}" } else { "={fields[1]}" }
+    } else {
+        "{value}"
+    }
+}
+
+-- The shape of a value, its name written to `name`: the same on every machine.
+fn shape_of(value: any, name: [string]) -> RivetShape {
+    let shape = RivetShape()
+    let fields = fields_of(value) ?? return shape
+    let named: [(string, any)] = []
+    shape.since = fields["thaws"] != nil and fields["froze"] != nil
+
+    for (key, _) in fields {
+        if key != "clock" or not shape.since {
+            named.push(("{key}", key))
+        }
+    }
+
+    named.sort(|a, b| {
+        let (x, _) = a
+        let (y, _) = b
+        x < y
+    })
+
+    for (text, key) in named {
+        let item = fields[key]
+        let part = part_of(item)
+        shape.keys.push(key)
+        shape.parts.push(part)
+        shape.same.push(if part == .Same { item } else { false })
+        name.push(text)
+
+        shape.first.push(shape.count)
+
+        shape.count += match part {
+            Number | Flag => 1
+            Vector => 3
+            Frame => 6
+            Fields | Same => 0
+        }
+
+        match part {
+            Fields => {
+                name.push("(")
+                let inside = shape_of(item, name)
+                shape.inside[shape.keys.len()] = inside
+                shape.count += inside.count
+                name.push(")")
+            }
+            Same => name.push(name_of(item))
+            _ => name.push("{part}")
+        }
+    }
+
+    shape
+}
+
+-- A number as it is kept.
+fn whole(value: number) -> number {
+    if value > -MOST and value < MOST {
+        (value * FINE + 0.5) // 1
+    } else if value >= MOST {
+        MOST * FINE
+    } else if value <= -MOST {
+        -MOST * FINE
+    } else {
+        0
+    }
+}
+
+-- A row of numbers is a buffer, eight bytes for each: `at` counts them from 0.
+fn put(row: buffer, at: int, value: number) {
+    buffer.writef64(row, at * 8, whole(value))
+}
+
+fn number_in(row: buffer, at: int) -> number {
+    buffer.readf64(row, at * 8) / FINE
+}
+
+fn put_vector(row: buffer, at: int, vector: Vector3) {
+    put(row, at, vector.X)
+    put(row, at + 1, vector.Y)
+    put(row, at + 2, vector.Z)
+}
+
+fn vector_in(row: buffer, at: int) -> Vector3 {
+    Vector3(number_in(row, at), number_in(row, at + 1), number_in(row, at + 2))
+}
+
+fn put_frame(row: buffer, at: int, frame: CFrame) {
+    let (x, y, z) = frame.ToOrientation()
+    put_vector(row, at, frame.Position)
+    put(row, at + 3, x)
+    put(row, at + 4, y)
+    put(row, at + 5, z)
+}
+
+fn frame_in(row: buffer, at: int) -> CFrame {
+    CFrame(vector_in(row, at)) * CFrame.fromOrientation(number_in(row, at + 3), number_in(row, at + 4), number_in(row, at + 5))
+}
+
+-- Writes a value's numbers into `row` from place `at` on, and gives how many are there then. -1 when the value
+-- has another shape.
+fn gather(fields: [string: any], shape: RivetShape, row: buffer, at: int) -> int {
+    let parts = shape.parts
+    let keys = shape.keys
+    var at = at
+
+    for i in 1..keys.len() {
+        let item = fields[keys[i]]
+
+        match parts[i] {
+            Number => {
+                put(row, at, item as? number ?? return -1)
+                at += 1
+            }
+            Vector => {
+                put_vector(row, at, item as? Vector3 ?? return -1)
+                at += 3
+            }
+            Same => {
+                if item != shape.same[i] {
+                    return -1
+                }
+            }
+            Flag => {
+                put(row, at, if item as? bool ?? return -1 { 1 } else { 0 })
+                at += 1
+            }
+            Frame => {
+                put_frame(row, at, item as? CFrame ?? return -1)
+                at += 6
+            }
+            Fields => {
+                at = gather(fields_of(item) ?? return -1, shape.inside[i]!, row, at)
+
+                if at < 0 {
+                    return -1
+                }
+            }
+        }
+    }
+
+    if fields.len() != keys.len() + (if shape.since and fields["clock"] != nil { 1 } else { 0 }) { -1 } else { at }
+}
+
+-- What a record is made in: where the bits lie that say which numbers changed, one for each, and after them how
+-- much those changed. `last` holds sixteen bytes for each number: it as it was, and as it was kept.
+struct RivetRecord {
+    bytes: buffer
+    bits: int
+    last: buffer
+}
+
+-- Adds a number to a record if it changed, and gives where the next one goes.
+fn change(into: RivetRecord, place: int, value: number, at: int) -> int {
+    let last = into.last
+
+    if value == buffer.readf64(last, place * 16) {
+        return at
+    }
+
+    let now = whole(value)
+    let by = now - buffer.readf64(last, place * 16 + 8)
+    buffer.writef64(last, place * 16, value)
+
+    if by == 0 {
+        return at
+    }
+
+    let bytes = into.bytes
+    let bit = into.bits + place // 8
+    buffer.writef64(last, place * 16 + 8, now)
+    buffer.writeu8(bytes, bit, buffer.readu8(bytes, bit) + bit32.lshift(1, place % 8))
+
+    -- Most changes take one byte or two.
+    let left = if by > 0 { by * 2 } else { -by * 2 - 1 }
+
+    if left < 128 {
+        buffer.writeu8(bytes, at, left)
+        at + 1
+    } else if left < 16384 {
+        buffer.writeu16(bytes, at, left % 128 + 128 + left // 128 * 256)
+        at + 2
+    } else {
+        write_int(bytes, at, by)
+    }
+}
+
+fn change_vector(into: RivetRecord, place: int, value: Vector3, at: int) -> int {
+    change(into, place + 2, value.Z, change(into, place + 1, value.Y, change(into, place, value.X, at)))
+}
+
+fn change_frame(into: RivetRecord, place: int, frame: CFrame, at: int) -> int {
+    let (x, y, z) = frame.ToOrientation()
+    let after = change_vector(into, place, frame.Position, at)
+    change(into, place + 5, z, change(into, place + 4, y, change(into, place + 3, x, after)))
+}
+
+-- Adds what changed of a value to a record, and gives where the next number goes. -1 when the value has another
+-- shape. A field holds one type or nothing, and a case's name comes before what it holds, so that is all that is
+-- asked of each.
+fn changes(into: RivetRecord, fields: [string: any], shape: RivetShape, place: int, at: int) -> int {
+    let parts = shape.parts
+    let keys = shape.keys
+    let first = shape.first
+    let last = into.last
+    var at = at
+
+    for i in 1..keys.len() {
+        let item = fields[keys[i]]
+
+        if item == nil {
+            return -1
+        }
+
+        match parts[i] {
+            Number => {
+                let value: number = item
+
+                if value != buffer.readf64(last, (place + first[i]) * 16) {
+                    at = change(into, place + first[i], value, at)
+                }
+            }
+            Vector => {
+                let vector: Vector3 = item
+                let from = place + first[i]
+
+                if vector.X != buffer.readf64(last, from * 16) {
+                    at = change(into, from, vector.X, at)
+                }
+
+                if vector.Y != buffer.readf64(last, from * 16 + 16) {
+                    at = change(into, from + 1, vector.Y, at)
+                }
+
+                if vector.Z != buffer.readf64(last, from * 16 + 32) {
+                    at = change(into, from + 2, vector.Z, at)
+                }
+            }
+            Same => {
+                if item != shape.same[i] {
+                    return -1
+                }
+            }
+            Flag => {
+                let value: bool = item
+                at = change(into, place + first[i], if value { 1 } else { 0 }, at)
+            }
+            Frame => {
+                let frame: CFrame = item
+                at = change_frame(into, place + first[i], frame, at)
+            }
+            Fields => {
+                let inner: [string: any] = item
+                at = changes(into, inner, shape.inside[i]!, place + first[i], at)
+
+                if at < 0 {
+                    return -1
+                }
+            }
+        }
+    }
+
+    if not shape.since and fields.len() != keys.len() { -1 } else { at }
+}
+
+-- The value again, from its shape and its numbers.
+fn build(shape: RivetShape, row: buffer, from: int, clock: RivetClock) -> (any, int) {
+    let fields: [string: any] = [:]
+    var at = from
+
+    for (i, key) in shape.keys.enumerate() {
+        match shape.parts[i] {
+            Number => {
+                fields[key] = number_in(row, at)
+                at += 1
+            }
+            Vector => {
+                fields[key] = vector_in(row, at)
+                at += 3
+            }
+            Same => fields[key] = shape.same[i]
+            Flag => {
+                fields[key] = number_in(row, at) != 0
+                at += 1
+            }
+            Frame => {
+                fields[key] = frame_in(row, at)
+                at += 6
+            }
+            Fields => {
+                let (inner, next) = build(shape.inside[i]!, row, at, clock)
+                fields[key] = inner
+                at = next
+            }
+        }
+    }
+
+    if shape.since {
+        fields["clock"] = clock
+    }
+
+    (fields, at)
+}
+
+-- A number in as few bytes as it takes, seven bits in each, the smallest first. Gives where the next one goes.
+fn write_int(b: buffer, at: int, value: number) -> int {
+    var left = if value >= 0 { value * 2 } else { -value * 2 - 1 }
+    var at = at
+
+    while left >= 128 {
+        buffer.writeu8(b, at, left % 128 + 128)
+        left = left // 128
+        at += 1
+    }
+
+    buffer.writeu8(b, at, left)
+    at + 1
+}
+
+fn read_int(b: buffer, at: int) -> (number, int) {
+    var at = at
+    var byte = buffer.readu8(b, at)
+    var value = byte % 128
+    var unit = 128
+
+    while byte >= 128 {
+        at += 1
+        byte = buffer.readu8(b, at)
+        value += byte % 128 * unit
+        unit *= 128
+    }
+
+    (if value % 2 == 0 { value / 2 } else { -(value + 1) / 2 }, at + 1)
+}
+
+------------------------------------------------------------------------
+-- Keeping
+------------------------------------------------------------------------
+
+-- A shape by its number. `one` is a value of it, by which another machine finds the shape again: the game's own
+-- types say how it is sent. `placed` says that a place goes with it, `kinds` that it says when vehicles are shown.
+struct RivetKind[T] {
+    number: int
+    shape: RivetShape
+    one: T
+    placed: bool = false
+    kinds: bool = false
+    extras: int = 0
+
+    -- The last block that holds one.
+    used: int = 0
+}
+
+-- What is kept of one thing in the block that runs, and in the one before until that is put away.
+struct RivetTape[N, O, K, H] {
+    thing: Thing[N, O, K, H]
+    block: int
+    bytes: buffer = buffer.create(512)
+    size: int = 0
+    old: buffer = buffer.create(512)
+    old_size: int = 0
+    old_block: int = -1
+
+    -- The step in its block from which it was there, and at which it went, in this block and in the old one.
+    from: int = 0
+    old_from: int = 0
+    gone: int = STAYS
+
+    -- The newest step of its track that is kept, its shape and its numbers.
+    tick: int = -1
+    kind: RivetKind[N]? = nil
+    last: buffer = buffer.create(0)
+    count: int = 0
+
+    -- It told an event in this step.
+    soon: bool = false
+}
+
+-- What a step's event was: how many steps ago the others were on the screen of whoever told it goes along.
+struct RivetNoise[E] {
+    tick: int
+    of: int
+    behind: number
+    what: E
+}
+
+-- A stretch of one block as it is sent. `text` is the block's bytes, or a part of them. What follows are the
+-- shapes in it that the player wasn't sent yet, with a thing's `near` or an event of each.
+pub struct Piece[N, E] {
+    scene: int
+    from: int
+    till: int
+    block: int
+    size: int
+    text: string
+    kinds: [RivetSent] = []
+    near: [N] = []
+    sounds: [int] = []
+    heard: [E] = []
+}
+
+pub struct RivetSent {
+    number: int
+    placed: bool
+    kinds: bool
+    extras: int
+}
+
+-- What is on its way to a player.
+struct RivetParcel[N, E] {
+    player: Player
+    scene: int
+    from: int
+    till: int
+    blocks: [(int, string)] = []
+    shapes: [[RivetKind[N]]] = []
+    noises: [[RivetKind[E]]] = []
+    next: int = 1
+    sent: int = 0
+}
+
+pub struct Witness[N, O, K, H, E] {
+    host: Host[N, O, K, H, E]
+    show: (fn(Player, Piece[N, E]))? = nil
+    also: (fn(Thing[N, O, K, H]) -> [number])? = nil
+
+    -- How many blocks are kept, and how many bytes at the most.
+    longest: int
+    most: int
+
+    -- Bytes a second to one player.
+    pace: number
+
+    tapes: [RivetTape[N, O, K, H]] = []
+    of: [int: RivetTape[N, O, K, H]] = [:]
+    next_id: int = 1
+    blocks: [int: buffer] = [:]
+    oldest: int = 0
+    newest: int = -1
+    bytes: int = 0
+
+    kinds: [string: RivetKind[N]] = [:]
+    noises: [string: RivetKind[E]] = [:]
+    numbered: int = 0
+
+    -- The events of the block that runs and the one before.
+    events: buffer = buffer.create(4096)
+    events_size: int = 0
+    events_block: int = 0
+    old_events: buffer = buffer.create(4096)
+    old_events_size: int = 0
+
+    tick: int = 0
+    scenes: int = 0
+    parcels: [RivetParcel[N, E]] = []
+    row: buffer = buffer.create(8 * 64)
+    record: RivetRecord = RivetRecord(bytes: buffer.create(0), bits: 0, last: buffer.create(0))
+
+    -- The first and the last step that can be shown again.
+    fn first(self) -> int {
+        self.oldest * BLOCK
+    }
+
+    fn last(self) -> int {
+        self.tick - EVERY - 1
+    }
+
+    -- After a step of the server.
+    fn step(self, tick: int) {
+        if tick <= self.tick {
+            return
+        }
+
+        self.tick = tick
+        let host = self.host
+
+        while self.next_id < host.next_id {
+            if let thing = host.at.by_id[self.next_id] {
+                let tape: RivetTape[N, O, K, H] = RivetTape(thing: thing, block: tick // BLOCK, from: tick % BLOCK)
+                self.tapes.push(tape)
+                self.of[thing.id] = tape
+            }
+
+            self.next_id += 1
+        }
+
+        let turn = tick % EVERY
+
+        for (i, tape) in self.tapes.enumerate() {
+            if i % EVERY == turn or tape.soon {
+                tape.soon = false
+                self.look(tape, tick)
+            }
+        }
+
+        if self.events_block != tick // BLOCK {
+            self.turn_events(tick // BLOCK)
+        }
+
+        if tick % BLOCK == EVERY and tick > BLOCK {
+            self.put_away(tick // BLOCK - 1)
+        }
+
+        if tick % PIECE_EACH == 0 and self.parcels.len() > 0 {
+            self.post()
+        }
+    }
+
+    -- Keeps what is new of one thing.
+    fn look(self, tape: RivetTape[N, O, K, H], tick: int) {
+        let thing = tape.thing
+
+        if thing.gone {
+            if tape.gone == STAYS {
+                tape.gone = if tape.block == tick // BLOCK { tick % BLOCK } else { BLOCK }
+            }
+
+            return
+        }
+
+        let track = thing.track
+        let now = track.ticks.len()
+        let block = tick // BLOCK
+
+        if now == 0 {
+            return
+        }
+
+        let at = track.ticks[now]
+
+        if at > tape.tick {
+            if at // BLOCK > tape.block {
+                self.turn(tape, at // BLOCK)
+            }
+
+            -- A thing just made was told at the step before the one it is first seen in.
+            let moved = now > 1 and (track.ticks[now - 1] > tape.tick or track.evens[now - 1])
+            self.keep(tape, track.nears[now], math.max(at, tape.block * BLOCK), moved, tick)
+            tape.tick = at
+        }
+
+        if block > tape.block {
+            self.turn(tape, block)
+        }
+
+        if at < tick - 1 {
+            self.keep_rest(tape, tick)
+        }
+    }
+
+    -- A new block of a thing begins with all there is to say of it.
+    fn turn(self, tape: RivetTape[N, O, K, H], block: int) {
+        let bytes = tape.old
+        tape.old = tape.bytes
+        tape.old_size = tape.size
+        tape.old_block = tape.block
+        tape.old_from = tape.from
+        tape.bytes = bytes
+        tape.size = 0
+        tape.from = 0
+        tape.block = block
+        let kind = tape.kind ?? return
+        kind.used = block
+        let at = tape.size
+        self.write_whole(tape, kind, 0)
+        buffer.writeu8(tape.bytes, at, 0)
+    }
+
+    -- What a thing was at a step it was told of: its `near`, and the rest.
+    fn keep(self, tape: RivetTape[N, O, K, H], near: N, at: int, moved: bool, tick: int) {
+        let host = self.host
+        let thing = tape.thing
+        let place = if host.rules.place != nil and not host.rules.moves_itself(thing) { thing.track.places[tick % 64] } else { nil }
+        let extras: [number] = if let also = self.also { also(thing) } else { [] }
+        let flags = at % BLOCK + TOLD + (if moved { MOVED } else { 0 })
+        let fields = fields_of(near) ?? return
+
+        if let kind = tape.kind {
+            if kind.placed == (place != nil) and kind.extras == extras.len() {
+                let into = self.begin(tape)
+                let first = into.bits + (tape.count + 7) // 8
+                let at = changes(into, fields, kind.shape, 0, first)
+
+                if at >= 0 {
+                    self.end(tape, kind, flags, first, self.rest(tape, into, kind.shape.count, place, extras, tick, at))
+                    return
+                }
+            }
+        }
+
+        -- A shape it didn't have until now: all there is to say of it.
+        let kind = self.kind_of(near, place != nil, host.rules.kind != nil, extras.len())
+        let count = kind.shape.count + 8 + extras.len()
+        self.widen(count)
+        tape.kind = kind
+        tape.last = buffer.create(count * 16)
+        let _ = gather(fields, kind.shape, self.row, 0)
+
+        for i in 0..kind.shape.count - 1 {
+            buffer.writef64(tape.last, i * 16, 0 / 0)
+            buffer.writef64(tape.last, i * 16 + 8, buffer.readf64(self.row, i * 8))
+        }
+
+        tape.count = count
+        let into = RivetRecord(bytes: buffer.create(count * 12), bits: 0, last: tape.last)
+        let _ = self.rest(tape, into, kind.shape.count, place, extras, tick, count)
+        tape.count = kind.shape.count + 1 + extras.len() + (if place != nil { 6 } else { 0 }) + (if kind.kinds { 1 } else { 0 })
+        kind.used = tape.block
+        self.write_whole(tape, kind, flags)
+    }
+
+    -- What may change while nothing is told of a thing: where Roblox has it, how far behind its player's screen
+    -- is, and what the game wants kept beside.
+    fn keep_rest(self, tape: RivetTape[N, O, K, H], tick: int) {
+        let kind = tape.kind ?? return
+        let also = self.also
+
+        if also == nil and not kind.placed and tape.thing.player == nil {
+            return
+        }
+
+        let extras: [number] = if let also = also { also(tape.thing) } else { [] }
+
+        if extras.len() != kind.extras {
+            return
+        }
+
+        let place = if kind.placed { tape.thing.track.places[tick % 64] ?? return } else { nil }
+        let into = self.begin(tape)
+        let first = into.bits + (tape.count + 7) // 8
+        self.end(tape, kind, tick % BLOCK, first, self.rest(tape, into, kind.shape.count, place, extras, tick, first))
+    }
+
+    -- What goes beside a `near`, from place `from` on.
+    fn rest(
+        self,
+        tape: RivetTape[N, O, K, H],
+        into: RivetRecord,
+        from: int,
+        place: CFrame?,
+        extras: [number],
+        tick: int,
+        at: int,
+    ) -> int {
+        var at = at
+        var number = from
+
+        if let place = place {
+            at = change_frame(into, number, place, at)
+            number += 6
+        }
+
+        var behind = 1.0
+        var ahead = 1.0
+
+        if tape.thing.player != nil {
+            if let viewer = self.host.viewer_of(tape.thing.player) {
+                behind = tick - viewer.view
+                ahead = tick - viewer.present
+            }
+        }
+
+        at = change(into, number, behind, at)
+        number += 1
+
+        if self.host.rules.kind != nil {
+            at = change(into, number, ahead, at)
+            number += 1
+        }
+
+        for i in 1..extras.len() {
+            at = change(into, number, extras[i], at)
+            number += 1
+        }
+
+        at
+    }
+
+    -- A record at the end of a thing's bytes, in which nothing changed yet.
+    fn begin(self, tape: RivetTape[N, O, K, H]) -> RivetRecord {
+        self.room(tape, tape.count)
+        buffer.fill(tape.bytes, tape.size + 2, 0, (tape.count + 7) // 8)
+        let into = self.record
+        into.bytes = tape.bytes
+        into.bits = tape.size + 2
+        into.last = tape.last
+        into
+    }
+
+    -- Its numbers go from `first` to `at`.
+    fn end(self, tape: RivetTape[N, O, K, H], kind: RivetKind[N], flags: int, first: int, at: int) {
+        let size = at - tape.size - 2
+
+        if at == first and flags < TOLD {
+            return
+        } else if size >= WHOLE {
+            self.write_whole(tape, kind, flags)
+            return
+        }
+
+        buffer.writeu8(tape.bytes, tape.size, flags)
+        buffer.writeu8(tape.bytes, tape.size + 1, size)
+        tape.size = at
+    }
+
+    fn widen(self, count: int) {
+        if buffer.len(self.row) < count * 8 {
+            self.row = buffer.create(count * 16)
+        }
+    }
+
+    fn room(self, tape: RivetTape[N, O, K, H], count: int) {
+        let most = tape.size + 16 + count * 10
+
+        if buffer.len(tape.bytes) < most {
+            let more = buffer.create(most * 2)
+            buffer.copy(more, 0, tape.bytes, 0, tape.size)
+            tape.bytes = more
+        }
+    }
+
+    fn write_whole(self, tape: RivetTape[N, O, K, H], kind: RivetKind[N], flags: int) {
+        self.room(tape, tape.count)
+        let b = tape.bytes
+        let from = tape.size
+        var at = from + 6
+
+        for i in 0..tape.count - 1 {
+            at = write_int(b, at, buffer.readf64(tape.last, i * 16 + 8))
+        }
+
+        buffer.writeu8(b, from, flags)
+        buffer.writeu8(b, from + 1, WHOLE)
+        buffer.writeu16(b, from + 2, at - from - 6)
+        buffer.writeu16(b, from + 4, kind.number)
+        tape.size = at
+    }
+
+    fn kind_of(self, near: N, placed: bool, kinds: bool, extras: int) -> RivetKind[N] {
+        let name: [string] = []
+        let shape = shape_of(near, name)
+        name.push("{placed}{extras}")
+        let text = name.join(" ")
+
+        if let kind = self.kinds[text] {
+            return kind
+        }
+
+        self.numbered = self.numbered % 65535 + 1
+        let kind: RivetKind[N] = RivetKind(number: self.numbered, shape: shape, one: near, placed: placed, kinds: kinds, extras: extras)
+        self.kinds[text] = kind
+        kind
+    }
+
+    -- An event, as it is told in a step.
+    fn hears(self, of: int, what: E) {
+        let tick = self.host.at.tick
+        let name: [string] = []
+        let shape = shape_of(what, name)
+        let text = if fields_of(what) == nil { name_of(what) } else { name.join(" ") }
+        let block = tick // BLOCK
+
+        if block != self.events_block {
+            self.turn_events(block)
+        }
+
+        var kind = self.noises[text]
+
+        if kind == nil {
+            self.numbered = self.numbered % 65535 + 1
+            kind = RivetKind(number: self.numbered, shape: shape, one: what)
+            self.noises[text] = kind!
+        }
+
+        kind!.used = block
+        self.widen(shape.count)
+
+        if let tape = self.of[of] {
+            tape.soon = true
+        }
+
+        let row = self.row
+        let count = if let fields = fields_of(what) { gather(fields, shape, row, 0) } else { 0 }
+        let need = self.events_size + 32 + count * 9
+
+        if buffer.len(self.events) < need {
+            let more = buffer.create(need * 2)
+            buffer.copy(more, 0, self.events, 0, self.events_size)
+            self.events = more
+        }
+
+        let b = self.events
+        let from = self.events_size
+        let viewer = self.host.viewer_of(self.host.at.by_id[of]?.player)
+        var at = write_int(b, from + 5, of)
+        at = write_int(b, at, whole(if let viewer = viewer { tick - viewer.view } else { 1 }))
+
+        for i in 0..count - 1 {
+            at = write_int(b, at, buffer.readf64(row, i * 8))
+        }
+
+        buffer.writeu8(b, from, tick % BLOCK)
+        buffer.writeu16(b, from + 1, at - from)
+        buffer.writeu16(b, from + 3, kind!.number)
+        self.events_size = at
+    }
+
+    fn turn_events(self, block: int) {
+        let bytes = self.old_events
+        self.old_events = self.events
+        self.old_events_size = self.events_size
+        self.events = bytes
+        self.events_size = 0
+        self.events_block = block
+    }
+
+    -- One block of everything into one buffer. The oldest go when there are too many, or too much.
+    fn put_away(self, block: int) {
+        let there = self.tapes.filter(|tape| self.stretch(tape, block) != nil)
+        let made = self.pack(block, there, nil, BLOCK, self.old_events, self.old_events_size)
+        self.blocks[block] = made
+        self.bytes += buffer.len(made)
+        self.newest = block
+
+        if self.oldest == 0 and self.blocks[0] == nil {
+            self.oldest = block
+        }
+
+        while self.oldest < block and (block - self.oldest >= self.longest or self.bytes > self.most) {
+            self.bytes -= buffer.len(self.blocks[self.oldest]!)
+            self.blocks.remove(self.oldest)
+            self.oldest += 1
+        }
+
+        for (text, kind) in self.kinds {
+            if kind.used < self.oldest {
+                self.kinds.remove(text)
+
+                for tape in self.tapes {
+                    if tape.kind?.number == kind.number {
+                        self.kinds[text] = kind
+                    }
+                }
+            }
+        }
+
+        for (text, kind) in self.noises {
+            if kind.used < self.oldest {
+                self.noises.remove(text)
+            }
+        }
+
+        self.tapes.retain(|tape| {
+            if tape.gone != STAYS and tape.block <= block {
+                self.of.remove(tape.thing.id)
+                return false
+            }
+
+            true
+        })
+    }
+
+    -- Where a thing's part of a block lies while it isn't put away: its bytes, how many, from which step, and
+    -- at which it went.
+    fn stretch(self, tape: RivetTape[N, O, K, H], block: int) -> (buffer, int, int, int)? {
+        if tape.block == block and tape.size > 0 {
+            (tape.bytes, tape.size, tape.from, tape.gone)
+        } else if tape.old_block == block and tape.old_size > 0 {
+            (tape.old, tape.old_size, tape.old_from, STAYS)
+        } else {
+            nil
+        }
+    }
+
+    -- Lays things of a block into one buffer, up to a step in it, with the events that are for whoever sees it.
+    fn pack(
+        self,
+        block: int,
+        tapes: [RivetTape[N, O, K, H]],
+        ids: [int: bool]?,
+        till: int,
+        events: buffer,
+        events_size: int,
+    ) -> buffer {
+        let rows: [RivetCutRow] = []
+
+        for tape in tapes {
+            let (bytes, size, from, gone) = self.stretch(tape, block) ?? continue
+            rows.push(RivetCutRow(id: tape.thing.id, bytes: bytes, at: 0, size: size, from: from, gone: gone))
+        }
+
+        lay(block, rows, ids, till, events, 0, events_size)
+    }
+
+    -- What of these things was in a block, up to a step in it.
+    fn cut_block(self, block: int, ids: [int: bool], till: int) -> buffer? {
+        if let bytes = self.blocks[block] {
+            let rows: [RivetCutRow] = []
+
+            for i in 1..buffer.readu16(bytes, 4) {
+                let row = row_at(bytes, i)
+
+                if ids[row.id] != nil {
+                    rows.push(row)
+                }
+            }
+
+            let from = buffer.readu32(bytes, 6)
+            return lay(block, rows, ids, till, bytes, from, buffer.readu32(bytes, 10))
+        }
+
+        if block < self.oldest {
+            return nil
+        }
+
+        let tapes = self.tapes.filter(|tape| ids[tape.thing.id] != nil)
+        let now = block == self.events_block
+        self.pack(block, tapes, ids, till, if now { self.events } else { self.old_events }, if now { self.events_size } else { self.old_events_size })
+    }
+
+    -- Sends a player what these things did from one step to another, and gives the scene's number: `scene.hear`
+    -- has it on their side. `hides` takes a thing out of a second of it that its player may not see.
+    fn play(self, player: Player, ids: [int], from: int, till: int, hides: (fn(int, int) -> bool)? = nil) -> int {
+        self.scenes += 1
+        let first = math.max(from, self.first())
+        let last = math.min(till, self.last())
+        let parcel: RivetParcel[N, E] = RivetParcel(player: player, scene: self.scenes, from: first, till: last)
+        let by_number: [int: RivetKind[N]] = [:]
+        let by_noise: [int: RivetKind[E]] = [:]
+
+        for (_, kind) in self.kinds {
+            by_number[kind.number] = kind
+        }
+
+        for (_, kind) in self.noises {
+            by_noise[kind.number] = kind
+        }
+
+        -- What a block begins with is what was told before it: a moment earlier there are two to draw between.
+        for block in math.max(first - EVERY * 2, self.first()) // BLOCK..last // BLOCK {
+            let seen: [int: bool] = [:]
+
+            for id in ids {
+                if hides == nil or not hides!(id, block * BLOCK) {
+                    seen[id] = true
+                }
+            }
+
+            let bytes = self.cut_block(block, seen, math.min(last - block * BLOCK, BLOCK)) ?? continue
+            let (kinds, noises) = numbers_in(bytes)
+            let shapes: [RivetKind[N]] = []
+            let sounds: [RivetKind[E]] = []
+
+            for number in kinds {
+                if let kind = by_number[number] {
+                    by_number.remove(number)
+                    shapes.push(kind)
+                }
+            }
+
+            for number in noises {
+                if let kind = by_noise[number] {
+                    by_noise.remove(number)
+                    sounds.push(kind)
+                }
+            }
+
+            parcel.blocks.push((block, buffer.tostring(bytes)))
+            parcel.shapes.push(shapes)
+            parcel.noises.push(sounds)
+        }
+
+        self.parcels.retain(|other| other.player != player)
+        self.parcels.push(parcel)
+        self.scenes
+    }
+
+    -- Nothing more of it goes to a player.
+    fn stop(self, player: Player) {
+        self.parcels.retain(|parcel| parcel.player != player)
+    }
+
+    -- A piece to each player who waits for one.
+    fn post(self) {
+        let show = self.show ?? return
+        let most = math.floor(self.pace * PIECE_EACH / RATE)
+
+        self.parcels.retain(|parcel| {
+            if parcel.next > parcel.blocks.len() {
+                return false
+            }
+
+            let (block, text) = parcel.blocks[parcel.next]
+            let size = string.len(text)
+            let part = string.sub(text, parcel.sent + 1, parcel.sent + most)
+            let piece: Piece[N, E] = Piece(scene: parcel.scene, from: parcel.from, till: parcel.till, block: block, size: size, text: part)
+
+            if parcel.sent == 0 {
+                for kind in parcel.shapes[parcel.next] {
+                    piece.kinds.push(RivetSent(number: kind.number, placed: kind.placed, kinds: kind.kinds, extras: kind.extras))
+                    piece.near.push(kind.one)
+                }
+
+                for kind in parcel.noises[parcel.next] {
+                    piece.sounds.push(kind.number)
+                    piece.heard.push(kind.one)
+                }
+            }
+
+            parcel.sent += string.len(part)
+
+            if parcel.sent >= size {
+                parcel.next += 1
+                parcel.sent = 0
+            }
+
+            show(parcel.player, piece)
+            parcel.next <= parcel.blocks.len()
+        })
+    }
+}
+
+------------------------------------------------------------------------
+-- A block's bytes
+------------------------------------------------------------------------
+
+struct RivetCutRow {
+    id: int
+    bytes: buffer
+    at: int
+    size: int
+    from: int
+    gone: int
+}
+
+-- The `i`th thing of a block's buffer.
+fn row_at(b: buffer, i: int) -> RivetCutRow {
+    let at = HEAD + (i - 1) * ROW
+
+    RivetCutRow(
+        id: buffer.readu32(b, at),
+        bytes: b,
+        at: buffer.readu32(b, at + 4),
+        size: buffer.readu32(b, at + 8),
+        from: buffer.readu8(b, at + 12),
+        gone: buffer.readu8(b, at + 13),
+    )
+}
+
+-- Where the record after this one is.
+fn after_record(b: buffer, at: int) -> int {
+    let size = buffer.readu8(b, at + 1)
+    if size == WHOLE { at + 6 + buffer.readu16(b, at + 2) } else { at + 2 + size }
+}
+
+-- One buffer with some things of a block and its events: how it is kept, and how it is sent.
+fn lay(
+    block: int,
+    rows: [RivetCutRow],
+    ids: [int: bool]?,
+    till: int,
+    events: buffer,
+    events_from: int,
+    events_size: int,
+) -> buffer {
+    var size = HEAD
+
+    for row in rows {
+        if till < BLOCK {
+            var at = row.at
+            let last = row.at + row.size
+
+            while at < last and buffer.readu8(row.bytes, at) % TOLD <= till {
+                at = after_record(row.bytes, at)
+            }
+
+            row.size = at - row.at
+        }
+
+        size += ROW + row.size
+    }
+
+    -- Each event that goes along, by where it lies.
+    let heard: [int] = []
+    var heard_size = 0
+
+    if ids == nil and till >= BLOCK {
+        heard_size = events_size
+    } else {
+        var at = events_from
+
+        while at < events_from + events_size {
+            let long = buffer.readu16(events, at + 1)
+            let (of, _) = read_int(events, at + 5)
+
+            if buffer.readu8(events, at) <= till and (ids == nil or ids![math.floor(of)] != nil) {
+                heard.push(at)
+                heard_size += long
+            }
+
+            at += long
+        }
+    }
+
+    let made = buffer.create(size + heard_size)
+    buffer.writeu32(made, 0, block)
+    buffer.writeu16(made, 4, rows.len())
+    buffer.writeu32(made, 6, size)
+    buffer.writeu32(made, 10, heard_size)
+    var at = HEAD + rows.len() * ROW
+
+    for (i, row) in rows.enumerate() {
+        let head = HEAD + (i - 1) * ROW
+        buffer.writeu32(made, head, row.id)
+        buffer.writeu32(made, head + 4, at)
+        buffer.writeu32(made, head + 8, row.size)
+        buffer.writeu8(made, head + 12, row.from)
+        buffer.writeu8(made, head + 13, row.gone)
+        buffer.copy(made, at, row.bytes, row.at, row.size)
+        at += row.size
+    }
+
+    if ids == nil and till >= BLOCK {
+        buffer.copy(made, at, events, events_from, events_size)
+    } else {
+        for from in heard {
+            let long = buffer.readu16(events, from + 1)
+            buffer.copy(made, at, events, from, long)
+            at += long
+        }
+    }
+
+    made
+}
+
+-- The numbers of the shapes in a block's buffer, of its things and of its events.
+fn numbers_in(b: buffer) -> ([int], [int]) {
+    let kinds: [int] = []
+    let noises: [int] = []
+    let known: [int: bool] = [:]
+
+    for i in 1..buffer.readu16(b, 4) {
+        let row = row_at(b, i)
+        var at = row.at
+
+        while at < row.at + row.size {
+            if buffer.readu8(b, at + 1) == WHOLE {
+                let number = buffer.readu16(b, at + 4)
+
+                if known[number] == nil {
+                    known[number] = true
+                    kinds.push(number)
+                }
+            }
+
+            at = after_record(b, at)
+        }
+    }
+
+    var at = buffer.readu32(b, 6)
+
+    while at < buffer.len(b) {
+        let number = buffer.readu16(b, at + 3)
+
+        if known[number] == nil {
+            known[number] = true
+            noises.push(number)
+        }
+
+        at += buffer.readu16(b, at + 1)
+    }
+
+    (kinds, noises)
+}
+
+-- Keeps every thing of an arena from now on, for so many minutes and in at most so many bytes: the oldest goes
+-- first. `show` sends a player a piece of a scene, through a client remote of the game's own, which knows its
+-- types. `also` gives numbers worth keeping beside a thing's `near`, as many each time.
+pub fn witness_of[N, O, K, H, E](
+    host: Host[N, O, K, H, E],
+    show: (fn(Player, Piece[N, E]))? = nil,
+    also: (fn(Thing[N, O, K, H]) -> [number])? = nil,
+    minutes: number = 5,
+    most: int = 64000000,
+    pace: number = 40000,
+) -> Witness[N, O, K, H, E] {
+    let witness: Witness[N, O, K, H, E] = Witness(
+        host: host,
+        show: show,
+        also: also,
+        longest: math.ceil(minutes * 60),
+        most: most,
+        pace: pace,
+    )
+
+    host.after.push(|tick| witness.step(tick))
+    host.overheard.push(|of, what| witness.hears(of, what))
+    witness
+}
+
+------------------------------------------------------------------------
+-- Playing it again
+------------------------------------------------------------------------
+
+-- Whose eyes a scene is seen with, and when: `tick` is their own step, `shown` the step of the server that people
+-- were drawn at, `present` that vehicles were, and `known` the last step that was told of them.
+pub struct View {
+    me: int = 0
+    tick: number
+    shown: number
+    present: number
+    known: number
+}
+
+-- An event of a scene: at which step, by whose step it was told, and how many steps ago the others were on that
+-- one's screen.
+pub struct Heard[E] {
+    tick: int
+    of: int
+    behind: number
+    what: E
+}
+
+-- What a player's machine has of one thing.
+struct RivetReel[N] {
+    id: int
+    from: int
+    gone: int = -1
+    ticks: [int] = []
+    nears: [N] = []
+    evens: [bool] = []
+
+    -- At each step looked at, also those in which nothing was told.
+    looked: [int] = []
+    behind: [number] = []
+    ahead: [number] = []
+    extras: [[number]] = []
+    places: [int: CFrame] = [:]
+
+    -- Every near, also what a block began with.
+    all: [N] = []
+}
+
+-- A part of a block that waits to be read.
+struct RivetLeft {
+    bytes: buffer
+    block: int
+    row: RivetCutRow
+}
+
+pub struct Scene[N, O, K, H, E] {
+    rules: Rules[N, O, K, H, E]
+
+    -- Gives a `near` between two steps.
+    step: Step[N, O, K, H, E]
+    number: int = 0
+    from: int = 0
+    till: int = 0
+
+    -- The last step that is here.
+    here: int = -1
+
+    parts: [string] = []
+    size: int = 0
+    kinds: [int: RivetKind[N]] = [:]
+    noises: [int: RivetKind[E]] = [:]
+    reels: [int: RivetReel[N]] = [:]
+    ids: [int] = []
+    left: [RivetLeft] = []
+    events: [Heard[E]] = []
+
+    -- A piece of it, as the server's `show` gave it. A new scene takes the place of the old one.
+    fn hear(self, piece: Piece[N, E]) {
+        if piece.scene != self.number {
+            self.number = piece.scene
+            self.from = piece.from
+            self.till = piece.till
+            self.here = -1
+            self.parts = []
+            self.size = 0
+            self.kinds = [:]
+            self.noises = [:]
+            self.reels = [:]
+            self.ids = []
+            self.left = []
+            self.events = []
+        }
+
+        for (i, sent) in piece.kinds.enumerate() {
+            self.kinds[sent.number] = RivetKind(
+                number: sent.number,
+                shape: shape_of(piece.near[i], []),
+                one: piece.near[i],
+                placed: sent.placed,
+                kinds: sent.kinds,
+                extras: sent.extras,
+            )
+        }
+
+        for (i, number) in piece.sounds.enumerate() {
+            self.noises[number] = RivetKind(number: number, shape: shape_of(piece.heard[i], []), one: piece.heard[i])
+        }
+
+        self.parts.push(piece.text)
+        self.size += string.len(piece.text)
+
+        if self.size >= piece.size {
+            let bytes = buffer.fromstring(self.parts.join(""))
+            self.parts = []
+            self.size = 0
+            self.open(bytes, piece.block)
+        }
+    }
+
+    fn open(self, bytes: buffer, block: int) {
+        for i in 1..buffer.readu16(bytes, 4) {
+            self.left.push(RivetLeft(bytes: bytes, block: block, row: row_at(bytes, i)))
+        }
+
+        var at = buffer.readu32(bytes, 6)
+
+        while at < buffer.len(bytes) {
+            let tick = block * BLOCK + buffer.readu8(bytes, at)
+            let next = at + buffer.readu16(bytes, at + 1)
+            let kind = self.noises[buffer.readu16(bytes, at + 3)]
+            let (of, a) = read_int(bytes, at + 5)
+            let (behind, b) = read_int(bytes, a)
+            var from = b
+            var count = 0
+            let row = buffer.create(next * 8 - from * 8)
+
+            while from < next {
+                let (value, after) = read_int(bytes, from)
+                buffer.writef64(row, count * 8, value)
+                count += 1
+                from = after
+            }
+
+            if let kind = kind {
+                let what: E = if count == 0 and fields_of(kind.one) == nil { kind.one } else {
+                    let (value, _) = build(kind.shape, row, 0, RivetClock(tick: tick))
+                    value
+                }
+
+                self.events.push(Heard(tick: tick, of: math.floor(of), behind: behind / FINE, what: what))
+            }
+
+            at = next
+        }
+
+        self.here = math.min(block * BLOCK + BLOCK, self.till)
+    }
+
+    -- Reads some of what waits. A game may call it once a frame, so that no frame has much to do.
+    fn read(self, most: int = 6) {
+        for _ in 1..math.min(most, self.left.len()) {
+            self.read_one(self.left.remove(1))
+        }
+    }
+
+    fn read_one(self, left: RivetLeft) {
+        let start = left.block * BLOCK
+        let id = left.row.id
+        let made: RivetReel[N] = RivetReel(id: id, from: start + left.row.from)
+        let reel = self.reels[id] ?? made
+
+        if self.reels[id] == nil {
+            self.reels[id] = reel
+            self.ids.push(id)
+        }
+
+        if left.row.gone != STAYS {
+            reel.gone = start + left.row.gone
+        }
+
+        let b = left.bytes
+        var row = buffer.create(0)
+        var kind: RivetKind[N]? = nil
+        var count = 0
+        var at = left.row.at
+
+        while at < left.row.at + left.row.size {
+            let flags = buffer.readu8(b, at)
+            let tick = start + flags % TOLD
+            let next = after_record(b, at)
+
+            if buffer.readu8(b, at + 1) == WHOLE {
+                kind = self.kinds[buffer.readu16(b, at + 4)]
+                var from = at + 6
+                count = 0
+                row = buffer.create(next * 8 - from * 8)
+
+                while from < next {
+                    let (value, after) = read_int(b, from)
+                    buffer.writef64(row, count * 8, value)
+                    count += 1
+                    from = after
+                }
+            } else {
+                var from = at + 2 + (count + 7) // 8
+
+                for i in 0..count - 1 {
+                    if buffer.readu8(b, at + 2 + i // 8) // 2 ^ (i % 8) % 2 == 1 {
+                        let (value, after) = read_int(b, from)
+                        buffer.writef64(row, i * 8, buffer.readf64(row, i * 8) + value)
+                        from = after
+                    }
+                }
+            }
+
+            if let kind = kind {
+                self.note(reel, kind, row, tick, flags % MOVED >= TOLD, flags >= MOVED)
+            }
+
+            at = next
+        }
+    }
+
+    fn note(self, reel: RivetReel[N], kind: RivetKind[N], row: buffer, tick: int, told: bool, moved: bool) {
+        let (value, used) = build(kind.shape, row, 0, RivetClock(tick: tick))
+        let near: N = value
+        var at = used
+        var place: CFrame? = nil
+
+        if kind.placed {
+            place = frame_in(row, at)
+            at += 6
+        }
+
+        let behind = number_in(row, at)
+        at += 1
+        var ahead = behind
+
+        if kind.kinds {
+            ahead = number_in(row, at)
+            at += 1
+        }
+
+        let extras: [number] = []
+
+        for i in 0..kind.extras - 1 {
+            extras.push(number_in(row, at + i))
+        }
+
+        -- What a scene begins with counts as told, so that it can be drawn.
+        let told_last = reel.ticks.len()
+
+        if told and told_last > 0 and reel.ticks[told_last] >= tick {
+            reel.nears[told_last] = near
+        } else if told or told_last == 0 {
+            if moved and told_last > 0 {
+                -- It had stood still, and went off since the last look.
+                if tick - reel.ticks[told_last] > EVERY * 2 {
+                    reel.ticks.push(tick - EVERY)
+                    reel.nears.push(reel.nears[told_last])
+                    reel.evens.push(true)
+                }
+
+                reel.evens[reel.ticks.len()] = true
+
+                -- As often as the players are told of it.
+                if tick - reel.ticks[reel.ticks.len()] > 2 {
+                    self.halfway(reel, near, tick)
+                }
+            }
+
+            reel.ticks.push(tick)
+            reel.nears.push(near)
+            reel.evens.push(false)
+        }
+
+        let last = reel.looked.len()
+
+        if last > 0 and reel.looked[last] == tick {
+            reel.all[last] = near
+            reel.behind[last] = behind
+            reel.ahead[last] = ahead
+            reel.extras[last] = extras
+            reel.places.remove(last)
+        } else {
+            reel.looked.push(tick)
+            reel.all.push(near)
+            reel.behind.push(behind)
+            reel.ahead.push(ahead)
+            reel.extras.push(extras)
+        }
+
+        if let place = place {
+            reel.places[reel.looked.len()] = place
+        }
+    }
+
+    fn halfway(self, reel: RivetReel[N], near: N, tick: int) {
+        let last = reel.ticks.len()
+        let track: RivetTrack[N, O] = RivetTrack(near: near, ticks: [reel.ticks[last], tick], nears: [reel.nears[last], near], evens: [true, false])
+        let thing: Thing[N, O, K, H] = Thing(id: 0, near: near, hands: self.rules.hands, track: track)
+        self.step.view = tick - 2
+        reel.nears.push(self.step.near(thing))
+        reel.ticks.push(tick - 2)
+        reel.evens.push(true)
+    }
+
+    fn reel(self, id: int) -> RivetReel[N]? {
+        if self.left.len() > 0 {
+            self.left.retain(|left| {
+                if left.row.id == id {
+                    self.read_one(left)
+                }
+
+                left.row.id != id
+            })
+        }
+
+        self.reels[id]
+    }
+
+    -- Whether a step of it can be shown already.
+    fn ready(self, tick: number) -> bool {
+        self.here >= tick
+    }
+
+    -- As the server had it at a step.
+    fn had(self, tick: number) -> View {
+        View(tick: tick, shown: tick, present: tick, known: tick + EVERY)
+    }
+
+    -- As a thing's own player had it on the screen at a step of theirs. One that the server led sees what the
+    -- server had a step ago.
+    fn eyes(self, id: int, tick: number) -> View {
+        let view = View(me: id, tick: tick, shown: tick - 1, present: tick - 1, known: tick - 1)
+        let reel = self.reel(id) ?? return view
+        let i = last_by(reel.looked, tick)
+
+        if i == 0 or reel.behind[i] <= 1 {
+            return view
+        }
+
+        let next = math.min(i + 1, reel.looked.len())
+        let share = if next > i { (tick - reel.looked[i]) / (reel.looked[next] - reel.looked[i]) } else { 0 }
+
+        -- The hands of a step tell of the frame before it.
+        view.shown = tick - math.lerp(reel.behind[i], reel.behind[next], share) + 1
+        view.present = tick - math.lerp(reel.ahead[i], reel.ahead[next], share) + 1
+        view.known = view.shown - self.rules.nearer + 1
+        view
+    }
+
+    -- What the game kept beside a thing, at a step: its numbers on their way from one to the next.
+    fn also(self, id: int, tick: number) -> [number] {
+        let reel = self.reel(id) ?? return []
+        let i = last_by(reel.looked, tick)
+
+        if i == 0 {
+            return []
+        }
+
+        let now = reel.extras[i].copy()
+
+        if i < reel.looked.len() and reel.extras[i + 1].len() == now.len() {
+            let share = (tick - reel.looked[i]) / (reel.looked[i + 1] - reel.looked[i])
+
+            for (n, value) in now.enumerate() {
+                now[n] = math.lerp(value, reel.extras[i + 1][n], share)
+            }
+        }
+
+        now
+    }
+
+    -- A thing as it was in a view, or `nil` when it wasn't there. Its `near` is between two steps, and its track
+    -- holds what was told of it by then.
+    fn thing(self, id: int, view: View) -> Thing[N, O, K, H]? {
+        let reel = self.reel(id) ?? return nil
+        let own = id == view.me
+        let tick = if own { view.tick } else { view.shown }
+
+        if tick < reel.from or reel.gone >= 0 and tick >= reel.gone {
+            return nil
+        }
+
+        let track: RivetTrack[N, O] = RivetTrack(near: self.rules.near)
+        let thing: Thing[N, O, K, H] = Thing(id: id, near: self.rules.near, hands: self.rules.hands, track: track)
+
+        self.fill(reel, thing, tick, tick + BLOCK)
+        let vehicle = self.rules.is_vehicle(thing) and not own
+        let moment = if vehicle { view.present } else { tick }
+
+        if vehicle {
+            self.fill(reel, thing, moment, moment + BLOCK)
+        }
+
+        self.step.tick = math.floor(moment)
+        self.step.view = moment
+        thing.near = self.step.near(thing)
+
+        -- What wasn't told yet is guessed, as it was on that screen.
+        if not own and not vehicle and view.known < moment {
+            let near = thing.near
+            self.fill(reel, thing, tick, view.known)
+            thing.near = near
+        }
+
+        thing
+    }
+
+    -- Lays what was told of a thing round a moment into its track.
+    fn fill(self, reel: RivetReel[N], thing: Thing[N, O, K, H], tick: number, known: number) {
+        let track = thing.track
+        track.ticks = []
+        track.nears = []
+        track.evens = []
+        let at = math.max(last_by(reel.ticks, math.min(tick, known)), 1)
+
+        for i in math.max(at - 1, 1)..math.min(at + 2, reel.ticks.len()) {
+            if i <= at or reel.ticks[i] <= known {
+                track.ticks.push(reel.ticks[i])
+                track.nears.push(reel.nears[i])
+                track.evens.push(reel.evens[i])
+            }
+        }
+
+        let now = track.ticks.len()
+
+        if now > 0 {
+            thing.near = track.nears[math.max(last_by(track.ticks, tick), 1)]
+            track.near = thing.near
+            track.tick = track.ticks[now]
+        }
+
+        let i = last_by(reel.looked, tick)
+
+        if i > 0 {
+            if let place = reel.places[i] {
+                track.drawn = if let next = reel.places[i + 1] {
+                    place.Lerp(next, (tick - reel.looked[i]) / (reel.looked[i + 1] - reel.looked[i]))
+                } else {
+                    place
+                }
+            }
+        }
+    }
+
+    -- Every thing that was there in a view, in the order they were told of.
+    fn things(self, view: View) -> [Thing[N, O, K, H]] {
+        let all: [Thing[N, O, K, H]] = []
+
+        for left in self.left.copy() {
+            let _ = self.reel(left.row.id)
+        }
+
+        for id in self.ids {
+            if let thing = self.thing(id, view) {
+                all.push(thing)
+            }
+        }
+
+        all
+    }
+
+    -- Where a thing stood in a view: where the game's `place` has it, in the space of what carried it.
+    fn place(self, thing: Thing[N, O, K, H], view: View) -> CFrame? {
+        self.place_in(thing, view, 0)
+    }
+
+    fn place_in(self, thing: Thing[N, O, K, H], view: View, deep: int) -> CFrame? {
+        if not self.rules.moves_itself(thing) {
+            return thing.track.drawn
+        }
+
+        let place = self.rules.place_of(thing) ?? return nil
+        let under = self.rules.carrier(thing)
+
+        if under == 0 {
+            place
+        } else if deep > 8 {
+            nil
+        } else {
+            let carrier = self.thing(under, view) ?? return nil
+            (self.place_in(carrier, view, deep + 1) ?? return nil) * place
+        }
+    }
+
+    -- The events after one step, up to another.
+    fn heard(self, from: number, till: number) -> [Heard[E]] {
+        self.events.filter(|event| event.tick > from and event.tick <= till)
+    }
+}
+
+-- The last of these steps, which rise, that isn't after a moment, or 0.
+fn last_by(ticks: [int], tick: number) -> int {
+    var low = 0
+    var high = ticks.len()
+
+    while low < high {
+        let middle = (low + high + 1) // 2
+
+        if ticks[middle] <= tick {
+            low = middle
+        } else {
+            high = middle - 1
+        }
+    }
+
+    low
+}
+
+-- A player's side: what the pieces are put together in.
+pub fn scene_of[N, O, K, H, E](rules: Rules[N, O, K, H, E]) -> Scene[N, O, K, H, E] {
+    -- For it everything is a person, drawn where the server had it.
+    let plain: Rules[N, O, K, H, E] = Rules(
+        near: rules.near,
+        own: rules.own,
+        kept: rules.kept,
+        hands: rules.hands,
+        step: rules.step,
+        careful: false,
+    )
+
+    Scene(rules: rules, step: Step(rules: plain, server: false, say: |_| {}))
+}
