@@ -1,6 +1,22 @@
 -- A ground made of boxes: what people walk on and into, what a bullet strikes and what hides somebody. The same
 -- list makes the parts players see, so what is seen is what is met. How to use it: docs/guides/soldier.md.
 --
+--     use rivet.boxes.{Boxes}
+--
+--     enum Stuff {
+--         Grass
+--         Wall
+--     }
+--
+--     let field: Boxes[Stuff] = Boxes(ground: .Grass, stops: |_| true)
+--     field.box(0, 0, -12, wide: 4, high: 2.4, deep: 0.3, stuff: .Wall)
+--
+--     if let hit = field.struck(Vector3(0, 5, 0), Vector3(0, 5, -100)) {
+--         print("a bullet stops at {hit.at}")
+--     }
+--
+-- Change first: `stops` says what a bullet doesn't pass, and `hides` what nobody sees through.
+--
 -- It is built in metres and asked in studs. `S` is what a box is made of, an enum of the game's.
 
 use rivet.metre.{METRE}

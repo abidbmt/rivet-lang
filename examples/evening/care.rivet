@@ -232,7 +232,6 @@ pub fn lower(evening: Evening, by: Trooper) {
 }
 
 -- The other way round: whoever carries this one, if anybody does, lets go.
--- Whoever carries `man` sets him down. For a man whom nobody carries nothing happens.
 fn carrier_sets_down(evening: Evening, man: Trooper) {
     if man.carried_by != 0 {
         if let by = evening.man(man.carried_by) {

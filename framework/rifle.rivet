@@ -1,6 +1,31 @@
 -- A rifle in somebody's hands: how it lies in them, the trigger, the kick and the magazine. One step of it, the
 -- same on every side of a `rivet.act` game. How to use it: docs/guides/soldier.md.
 --
+--     use rivet.boxes.{Boxes}
+--     use rivet.rifle.{Arms, Handling, Rifle, RifleHands, handle}
+--     use rivet.walk.{Limits, WalkHands, Walker}
+--
+--     enum Stuff {
+--         Grass
+--     }
+--
+--     let field: Boxes[Stuff] = Boxes(ground: .Grass, stops: |_| true)
+--     let numbers = Handling()
+--     let body = Walker()
+--     let arms = Arms(grip: .Ready)
+--     let rifle = Rifle.full(numbers.shooting)
+--     rifle.single = false        -- fires as long as the trigger is held
+--
+--     -- The steps of a soldier who holds the trigger for a second.
+--     for tick in 1..60 {
+--         if let Fired(from, way) = handle(rifle, field, body, arms, WalkHands(), RifleHands(trigger: true), numbers, Limits(), 1, tick) {
+--             print("a shot from {from} along {way}")
+--         }
+--     }
+--
+-- Change first: `Shooting(rounds: 30, per_minute: 800, climb: 28.3)` in `Handling`, then `Aiming`, how the gun lies
+-- in the hands.
+--
 -- It trails the view, breathes, walks and kicks, and the bullets leave along the barrel, so the same few functions
 -- move the gun a player sees and the shot the server judges. A turn is (up, left, roll left) in degrees, a move
 -- (right, up, back) in studs. Who holds it is a `Walker` of `rivet.walk`.
