@@ -208,6 +208,8 @@ fn step(
 }
 ```
 
+A step that goes through a map or a set is an error too where the order matters, as when the first one it comes to takes the most: the same keys come in another order on each side. [What to write](errors.md#again-a-function-that-runs-again-which-keeps-or-reads-what-doesnt-go-back)
+
 A library of your own says the same with two marks: [`@again` and `@once`](../language.md#functions-that-run-again).
 
 ### Who is playing, who is in a part, a player's life: calls now
