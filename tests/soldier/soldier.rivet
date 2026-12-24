@@ -23,7 +23,9 @@ pub struct Near {
 }
 
 pub struct Own {
+    @sent(nearest: 0.01)
     tired: number = 0
+
     rifle: Rifle = Rifle()
 }
 

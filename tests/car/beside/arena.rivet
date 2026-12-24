@@ -29,6 +29,5 @@ pub fn rules(chassis: Chassis, land: Land, together: bool) -> Rules[CarMotion, N
         step: |car, at| drive(car.near, chassis, car.hands, land, others(car, at, chassis)),
         place: |car| car.near.at,
         kind: |_| if together { .Together } else { .Vehicle },
-        close: |mine, told| mine.close(told),
     )
 }

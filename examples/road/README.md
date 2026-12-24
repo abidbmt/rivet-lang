@@ -25,7 +25,6 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [umpire.rivet](umpire.rivet) | Who is out and for how long, when a vehicle is lost, and a new one for its crew |
 | [pointing.rivet](pointing.rivet) | One of the crew shows the others a place |
 | [things.rivet](things.rivet), [arena.rivet](arena.rivet) | What a car and a man are, and all of them on the server and on each screen |
-| [wire.rivet](wire.rivet) | The same as they are sent |
 | [seats.rivet](seats.rivet) | Who sits where: in, out, and from seat to seat |
 | [outline.rivet](outline.rivet), [shape.rivet](shape.rivet) | The corners of the armour, and the grey body cut from them |
 | [aboard.rivet](aboard.rivet) | A vehicle and its crew as this screen draws them |

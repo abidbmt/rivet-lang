@@ -1,4 +1,4 @@
-use rivet.act.{host, screen_of, Host, Nothing, Packet, Rules, Screen, Since, Step, Thing, ThingKind}
+use rivet.act.{host, screen_of, Host, Nothing, Rules, Screen, Since, Step, Thing, ThingKind}
 use wire.{Wire, connect}
 
 pub enum Doing {
@@ -142,7 +142,7 @@ pub fn rig(
     let act = rules(step)
     act.reach = reach
     act.nearer = nearer
-    let server = host(act, |_: Player, _: Packet[Near, Nothing, Sound]| {}, |_, _| {})
+    let server = host(act)
     let theirs = rules(step)
     theirs.nearer = nearer
     let screen = screen_of(theirs, player, |sound| heard.push(sound))

@@ -308,6 +308,49 @@ fn ends(car: Part) -> number {
 }
 ```
 
+### `rivet.act` sends by itself
+
+Each game wrote the remotes between its `host` and its `screen`, and most of them packed what went through. Now `host(rules)` is all: each player is told only what changed since what their machine holds, as fine as `@sent` says at the field. The farm's players get 7.3 KB a second instead of 26.4. `close` and `close_own` go too: a guess was near enough within four steps of `nearest`. And one `rules` serves both sides. [What is sent](../framework/act.md#what-is-sent)
+
+```rivet,before
+client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
+
+client remote fn show(packet: Packet[NearSent, Nothing, Nothing]) {
+    screen.hear(repacked(packet, near_heard, |own| own))
+}
+
+@latest
+client remote fn show_newest(packet: Packet[NearSent, Nothing, Nothing]) {
+    screen.hear_newest(repacked(packet, near_heard, |own| own))
+}
+
+let sleds = host(
+    rules,
+    |player, packet| show(player, repacked(packet, near_sent, |own| own)),
+    |player, packet| show_newest(player, repacked(packet, near_sent, |own| own)),
+)
+```
+
+```rivet,new
+use rivet.act.{host, screen_of, Nothing, Rules, Step, Thing}
+
+struct Near {
+    @sent(nearest: 1 / 256)
+    at: Vector3 = Vector3(0, 0, 0)
+}
+
+type Sled = Thing[Near, Nothing, Nothing, Nothing]
+
+fn step(sled: Sled, _: Step[Near, Nothing, Nothing, Nothing, Nothing]) {
+    sled.near.at += Vector3(0, 0, -1)
+}
+
+let rules = Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Nothing(), step: step)
+
+client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
+let sleds = host(rules)
+```
+
 ### A field says how fine it is sent
 
 Four games packed what they send by hand: a second struct of whole numbers beside the real one, and two functions that turn one into the other. Now the field says it, and the second struct and both functions go. The server keeps its own value whole; only the copy that is sent is rounded. `@sent(never)` leaves a field out. [How fine a number goes](guides/remotes.md#how-fine-a-number-goes)
@@ -678,65 +721,6 @@ client {
     let (point, on_screen) = camera.WorldToViewportPoint(Vector3(0, 5, 0))
     print("{point.X} {on_screen}")
 }
-```
-
-### `rivet.act` sends one packet
-
-One `rules` serves both sides, and the server sends one `Packet`, which holds all it says. A game took a message apart into four values, passed each through its remote by hand, and named the types of its rules a second time. The setup below was 12 lines and is 10. [Acting at once](guides/at-once.md#the-two-sides)
-
-```rivet,before
-fn rules() -> Rules[Near, Nothing, Nothing, Hands, Sound] {
-    Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
-}
-
-client let screen = screen_of(rules(), Players.LocalPlayer!, |sound| {
-    match sound {
-        Swish(runner) => print("swish {runner}")
-    }
-})
-
-client remote fn show(packet: Packet, near: [Near], own: [Nothing], heard: [Sound]) {
-    screen.hear(packet, near, own, heard)
-}
-
-let runners = host(rules(), |player, packet, near, own, heard| show(player, packet, near, own, heard))
-```
-
-```rivet,new
-use rivet.act.{host, screen_of, Nothing, Packet, Press, Rules, Step, Thing}
-
-struct Near {
-    dashes: int = 0
-}
-
-struct Hands {
-    dash: Press = Press()
-}
-
-enum Sound {
-    Swish(runner: int)
-}
-
-fn step(runner: Thing[Near, Nothing, Nothing, Hands], at: Step[Near, Nothing, Nothing, Hands, Sound]) {
-    if runner.hands.dash.take() {
-        runner.near.dashes += 1
-        at.tell(.Swish(runner.id))
-    }
-}
-
-let rules = Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
-
-client let screen = screen_of(rules, Players.LocalPlayer!, |sound| {
-    match sound {
-        Swish(runner) => print("swish {runner}")
-    }
-})
-
-client remote fn show(packet: Packet[Near, Nothing, Sound]) {
-    screen.hear(packet)
-}
-
-let runners = host(rules, |player, packet| show(player, packet))
 ```
 
 ### Save at once, and know it worked

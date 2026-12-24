@@ -39,13 +39,16 @@ pub fn measure(players: [Player]) {
     let steps = if REAL { 900 } else { 30 }
     let count = players.len()
     var messages = 0
-    var rows = 0
+    var bytes = 0
+    let server = host(crowd())
 
-    let server = host(crowd(), |_, packet| {
+    let count_it = |_: Player, data: buffer| {
         messages += 1
-        rows += packet.rows.len()
-    })
+        bytes += buffer.len(data)
+    }
 
+    server.show = count_it
+    server.newest = count_it
     let fighters = players.map(|player| server.add(player))
 
     for player in players {
@@ -110,7 +113,7 @@ pub fn measure(players: [Player]) {
     }
 
     let late = turns[steps // 3..steps]
-    print("{count} fighters: a step {part(late, 0.5)} ms, one in a hundred {part(late, 0.99)} ms, most {part(late, 1)} ms; {messages // steps} messages a step, {rows // steps} rows")
+    print("{count} fighters: a step {part(late, 0.5)} ms, one in a hundred {part(late, 0.99)} ms, most {part(late, 1)} ms; {messages // steps} messages a step, {bytes // steps} bytes")
 
     -- Fifteen steps again, of one player's fighter among those near.
     let agains: [number] = []
