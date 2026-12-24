@@ -34,9 +34,12 @@ let ROOM = 1 * METRE
 -- In studs a second: nobody is moved out of another's way faster.
 let GIVES_WAY = 3.5 * METRE
 
--- So fast a player who walks against a foe of their own weight moves them, from just before they touch.
+-- So fast a player who walks against several foes of their own weight moves them, from just before they touch.
 let SHOULDERS = 1 * METRE
 let NUDGED = 0.12 * METRE
+
+-- Whom the game leads stops so much further off from a player who runs at them, at most.
+let EARLY = 1.5 * METRE
 
 -- No body is wider than this from its middle.
 let WIDEST = 3 * METRE
@@ -80,6 +83,10 @@ pub struct Fighting {
     -- The moves begun so far, so that each is met once.
     moves: int = 0
     flying: Flying? = nil
+
+    -- In studs a second: how they got along in their last step. Only the server asks for it.
+    @sent(never)
+    went: Vector3 = Vector3.zero
 
     fn go(self, to: Doing) {
         self.doing = to
@@ -457,9 +464,9 @@ pub struct Fight[N, O, K, H, E] {
         if let round = self.round { round(near) } else { self.kit(near).round }
     }
 
-    -- Where a step to `to` ends among the others. Whoever walks into a foe stops there, and nobody moves a player.
-    -- Whom the game leads goes out of a player's way, foes slowly, so that one can shoulder a way out of a ring of
-    -- them. Out of each other's they go by weight.
+    -- Where a step to `to` ends among the others. Whoever walks into a foe stops there or slides past, and nobody moves
+    -- a player. Several foes round one player give a little, so that nobody is shut in. Whom the game leads keeps an
+    -- arm's length from a player, and more from one who runs at them: that player's screen shows them where they were.
     fn apart(self, man: Thing[N, O, K, H], to: Vector3, at: Step[N, O, K, H, E]) -> Vector3 {
         let round = self.round_of(man.near)
         let from = self.at(man.near)
@@ -483,7 +490,13 @@ pub struct Fight[N, O, K, H, E] {
 
             let theirs = self.round_of(other.near)
             let room = round + theirs
-            let keeps = room + if carried { self.how.arms * METRE } else { 0 }
+            let by_player = man.player == nil and other.player != nil
+            var keeps = room + if carried or by_player { self.how.arms * METRE } else { 0 }
+
+            if by_player and off.Magnitude > 0.01 {
+                let comes = self.fighting(other.near).went.Dot(off.Unit)
+                keeps += math.clamp(comes * (at.reach(other) - at.tick) * DT, 0, EARLY)
+            }
 
             -- What a screen shows of them is asked only of those near enough to matter: it costs the most.
             if off.Magnitude >= keeps + NUDGED or not self.shown(man, other, at).up() {
@@ -492,7 +505,7 @@ pub struct Fight[N, O, K, H, E] {
 
             let foes = self.foes(man.near, other.near)
 
-            if foes {
+            if foes or by_player {
                 bars.push((there, keeps))
             }
 
@@ -503,9 +516,9 @@ pub struct Fight[N, O, K, H, E] {
 
             let deep = room - off.Magnitude
 
-            if man.player == nil and other.player != nil {
+            if by_player {
                 let weight = math.min(theirs * theirs / (round * round), 1)
-                let near = deep + if foes and self.walks_at(other, off) { NUDGED } else { 0 }
+                let near = deep + if foes and self.walks_at(other, off) and self.hemmed(other, man, at) { NUDGED } else { 0 }
                 push += off.Unit * math.clamp(near, 0, if foes { SHOULDERS * weight * DT } else { GIVES_WAY * DT })
             } else if deep > 0 and man.player == nil {
                 push += off.Unit * (deep * theirs * theirs / (round * round + theirs * theirs))
@@ -520,7 +533,21 @@ pub struct Fight[N, O, K, H, E] {
             push = push.Unit * most
         }
 
-        barred(from, to - from, bars, carried) + push
+        -- Nobody whom the game leads is pushed into a player by another, either.
+        let ends = if man.player == nil { barred(from, to - from + push, bars, carried) } else { barred(from, to - from, bars, carried) + push }
+        mine.went = (ends - from) / DT
+        ends
+    }
+
+    -- Whether another foe than this one stands against a player too.
+    fn hemmed(self, player: Thing[N, O, K, H], but: Thing[N, O, K, H], at: Step[N, O, K, H, E]) -> bool {
+        let here = self.at(player.near)
+        let round = self.round_of(player.near) + 2 * NUDGED
+
+        at.things().any(|foe| {
+            let off = self.at(foe.near) - here
+            foe.id != but.id and off.Magnitude < round + WIDEST and self.foes(player.near, foe.near) and self.fighting(foe.near).up() and off.Magnitude < round + self.round_of(foe.near)
+        })
     }
 
     -- Whether somebody's hands walk them a way.
