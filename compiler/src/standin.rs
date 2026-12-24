@@ -163,12 +163,28 @@ const ENUMS: &[&str] = &[
 /// own `require` stays as `rivet_require`, for the game's packages: the
 /// stand-in's `require` is a gap, for a script's require of a ModuleScript.
 pub fn task_file(module: &crate::luau::Luau, i: usize, sides: Option<&Sides>) -> String {
+    task_file_with(module, i, sides, "")
+}
+
+/// `task_file`, with Luau of its own on the first line, right after the
+/// stand-in: what plays a game at random (`crate::random`).
+pub fn task_file_with(
+    module: &crate::luau::Luau,
+    i: usize,
+    sides: Option<&Sides>,
+    head: &str,
+) -> String {
     let names = GLOBALS.join(", ");
     let values: Vec<String> = GLOBALS.iter().map(|g| format!("rivet_s.{g}")).collect();
+    // A random play says for itself how far its players are.
+    let (to, lost) = match head {
+        "" => ("", ""),
+        _ => (" + rivet_random.ping / 1000", " + rivet_random.loss / 100"),
+    };
     let with = match sides {
         None => String::new(),
         Some(s) => format!(
-            "local rivet_sides = require(\"./players\")(rivet_s, {{ ping = {}, loss = {}, most = {MOST_SIDES}, verbose = {}, client = {}, packages = {} }}) ",
+            "local rivet_sides = require(\"./players\")(rivet_s, {{ ping = {}{to}, loss = {}{lost}, most = {MOST_SIDES}, verbose = {}, client = {}, packages = {} }}) ",
             s.network.ping / 1000.0,
             s.network.loss / 100.0,
             crate::tests::WEIGH.load(std::sync::atomic::Ordering::Relaxed),
@@ -185,7 +201,7 @@ pub fn task_file(module: &crate::luau::Luau, i: usize, sides: Option<&Sides>) ->
         ),
     };
     format!(
-        "local rivet_require = require local rivet_s = require(\"./server\") {with}local {names} = {} return rivet_s.run(function() {}end)\n",
+        "local rivet_require = require local rivet_s = require(\"./server\") {head}{with}local {names} = {} return rivet_s.run(function() {}end)\n",
         values.join(", "),
         with_lerp(&crate::tests::task_script(module, i, false))
     )
@@ -504,13 +520,43 @@ pub fn run_with(
     result
 }
 
-fn run_in(
+/// Runs the `i`th test alone.
+pub fn run_one(
     module: &crate::luau::Luau,
     sides: Option<&Sides>,
-    names: &[String],
+    i: usize,
     luau: &Path,
+) -> Result<Outcome, String> {
+    let dir = std::env::temp_dir().join(format!(
+        "rivet-standin-{}-{}",
+        std::process::id(),
+        RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let out = write_files(module, sides, &dir).and_then(|()| {
+        let text = crate::tests::uninlined(&task_file(module, i, sides));
+        std::fs::write(dir.join("task.luau"), text).map_err(|e| e.to_string())?;
+        Command::new(crate::tests::absolute(luau))
+            .arg("./task.luau")
+            .current_dir(&dir)
+            .output()
+            .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))
+    });
+    let _ = std::fs::remove_dir_all(&dir);
+    let text = module
+        .map
+        .translate(&crate::tests::printed(&out?), "./task.luau");
+    Ok(outcome("", &take_notes(&text).0))
+}
+
+/// Writes what a test's task needs beside it in `dir`: the stand-in, its
+/// data, each player's side, the game's packages and what it keeps of its
+/// place.
+pub fn write_files(
+    module: &crate::luau::Luau,
+    sides: Option<&Sides>,
     dir: &Path,
-) -> Result<(Vec<Outcome>, Option<crate::tests::Coverage>), String> {
+) -> Result<(), String> {
     let write =
         |name: &str, text: &str| std::fs::write(dir.join(name), text).map_err(|e| e.to_string());
     write("server.luau", SERVER)?;
@@ -547,6 +593,17 @@ fn run_in(
         std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
         std::fs::write(&path, text).map_err(|e| e.to_string())?;
     }
+    Ok(())
+}
+
+fn run_in(
+    module: &crate::luau::Luau,
+    sides: Option<&Sides>,
+    names: &[String],
+    luau: &Path,
+    dir: &Path,
+) -> Result<(Vec<Outcome>, Option<crate::tests::Coverage>), String> {
+    write_files(module, sides, dir)?;
     let mut outcomes = Vec::new();
     let counting = sides.filter(|s| s.coverage).and_then(|s| s.client);
     let mut hits = std::collections::HashMap::new();

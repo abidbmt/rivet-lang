@@ -511,7 +511,9 @@ return function(S, options)
 				if key == "Health" and I.is_a(r.class, "Humanoid") then
 					fire(i, "HealthChanged", said)
 					local died = r.signals.Died
-					if said <= 0 and died ~= nil and #died.list > 0 then
+					if said <= 0 and died ~= nil and #died.list > 0 and S.on_gap ~= nil then
+						fire(i, "Died")
+					elseif said <= 0 and died ~= nil and #died.list > 0 then
 						side.gap = side.gap or { "needs physics to fire `Humanoid.Died`", "" }
 					end
 				end
@@ -1300,6 +1302,8 @@ return function(S, options)
 		end
 	end
 
+	-- What random play presses on a screen, and reads of the network.
+	sides_api.sides = sides
 	S.sides = sides_api
 	return sides_api
 end

@@ -68,7 +68,10 @@ local new_instance_service
 local roblox_typeof
 
 local function gap(what: string): never
-	if current.gap == nil then
+	if S.on_gap ~= nil then
+		-- Random play goes on past one (`random.luau`): only its thread ends.
+		S.on_gap(what, where())
+	elseif current.gap == nil then
 		current.gap = { what, where() }
 	end
 	error(setmetatable({ rivet_gap = what }, {
@@ -129,7 +132,9 @@ local errored = nil -- the server's ScriptContext.Error signal, once made
 -- `standin.rs` reads it; a player's side stops here.
 local function vector_gap(message: string)
 	local method = string.match(message, "attempt to index vector with '(%w+)'")
-	if method ~= nil and current ~= server and current.gap == nil then
+	if method ~= nil and S.on_gap ~= nil then
+		S.on_gap(`has no \`Vector3.{method}\``, string.match(message, "[%w%./_-]+:%d+") or "")
+	elseif method ~= nil and current ~= server and current.gap == nil then
 		current.gap = { `has no \`Vector3.{method}\``, string.match(message, "[%w%./_-]+:%d+") or "" }
 	end
 end
@@ -165,7 +170,12 @@ local function resume_on(side, thread: thread, ...)
 	end
 	local was = current
 	current = side
+	-- Random play times what runs in one go, and what it runs inside.
+	local outer = S.on_resume and S.on_resume()
 	local ok, message = coroutine.resume(thread, ...)
+	if S.on_resume ~= nil then
+		S.on_resumed(outer)
+	end
 	if not ok then
 		report(message)
 	end
@@ -1662,6 +1672,9 @@ instance_meta.__index = function(i, key)
 		for _, n in c.chain do
 			local own = physics_events[n]
 			if own and own[key] and not r.side.driven[key] then
+				if S.on_gap ~= nil and S.random_fires[key] then
+					return event(i, key)
+				end
 				needs_physics(`fire \`{c.name}.{key}\``)
 			end
 		end
@@ -2680,6 +2693,9 @@ function S.run(main: () -> ())
 	run_deferred()
 	while coroutine.status(thread) ~= "dead" and server.gap == nil do
 		frame += 1
+		if S.on_frame ~= nil then
+			S.on_frame()
+		end
 		if S.sides ~= nil then
 			S.sides.arrive()
 			run_deferred()
@@ -2691,6 +2707,9 @@ function S.run(main: () -> ())
 		run_deferred()
 		heartbeat.now(FRAME)
 		run_deferred()
+		if S.on_step ~= nil then
+			S.on_step()
+		end
 		if S.sides ~= nil then
 			S.sides.frame()
 		end
@@ -2995,6 +3014,7 @@ S.inside = {
 	frame = function()
 		return frame
 	end,
+	where = where,
 	-- A frame on, for the sides alone, once the test is over.
 	next_frame = function()
 		frame += 1
