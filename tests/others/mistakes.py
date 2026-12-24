@@ -2,7 +2,7 @@
 
     python3 tests/others/mistakes.py [numbers]    # all of them: about 2 minutes
 
-Each is tried on the tests of `kinds.rivet` alone, then of `touch.rivet`, `edges.rivet` and `lead.rivet`, then on the whole folder.
+Each is tried on the tests of `kinds.rivet` alone, then of `touch.rivet`, `edges.rivet`, `lead.rivet` and `own.rivet`, then on the whole folder.
 """
 import re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -24,7 +24,7 @@ MISTAKES = [
     ('motion', 'far is slid too', 'if self.off.Magnitude > math.max(FAR, going / 4 * self.slow) or not (sum < math.huge) {', 'if false {'),
     ('motion', 'a vehicle runs on for good', '    if steps <= RUN_ON {', '    if steps <= 100000 {'),
     ('act', 'own things step by step', '        var next = run.places[2] ?? here', '        var next = here'),
-    ('act', 'a vehicle in the past', '        self.present = math.max(self.now.at, self.shown)', '        self.present = self.shown'),
+    ('act', 'a vehicle in the past', '        self.present = math.max(self.server_now.at, self.shown)', '        self.present = self.shown'),
     ('act', 'a vehicle judged as people are', '        } else if self.rules.is_vehicle(of) {\n            self.present\n', '        } else if false {\n            self.present\n'),
     ('act', "a vehicle's hands untold", '            row.hands = hands_of(thing.hands, self.layout, thing.track.held)', '            row.hands = hands_of(self.rules.hands, self.layout, thing.track.held)'),
     ('act', 'a rider judged in the world', '        self.carried(under, if whole { at } else { at.Lerp(next, shown - from) }, deep)', '        self.carried(0, if whole { at } else { at.Lerp(next, shown - from) }, deep)'),
@@ -45,7 +45,7 @@ MISTAKES = [
     ('act', 'a rider drawn without its car', 'if under != 0 and base == nil {', 'if false {'),
     ('act', 'her rider in the seat, not the car', 'return self.carried(rules.carrier(of), of.track.places[self.tick % BACK], deep)', 'return of.track.places[self.tick % BACK]'),
     ('act', "a state judged that no screen was told", 'if told or track.untold and (not track.steady or self.rules.is_vehicle(thing)) {', 'if told or track.untold {'),
-    ('act', "a car's clock jumps without an ease", 'if math.abs(self.now.at - expected) > PUT {', 'if false {'),
+    ('act', "a car's clock jumps without an ease", 'if math.abs(self.server_now.at - expected) > PUT {', 'if false {'),
     ('act', 'silence taken for agreement', 'track.newest = not makes or row.goes_on', 'track.newest = not makes'),
     ('act', 'a jet put elsewhere at each step', 'step.Magnitude > PUT and (step - last).Magnitude > PUT', 'step.Magnitude > PUT'),
     ('act', 'an angle the long way round', 'if math.abs(math.abs(y - x) - turn) < turn / 8 {', 'if false {'),
@@ -67,6 +67,8 @@ MISTAKES = [
     ('act', 'the oldest of her things first', 'if a.led == b.led { a.id < b.id } else { a.led < b.led }', 'a.id < b.id'),
     ('act', 'a truck from afar heard of late', '        if let viewer = self.viewer_of(player) {\n            viewer.fresh = true', '        if let viewer = self.viewer_of(player) {\n            viewer.fresh = viewer.fresh'),
     ('motion', 'a new driver slid as fast as any', 'let SLOW_TURN = 4', 'let SLOW_TURN = 1'),
+    ('act', 'her own numbers stand between two steps', 'now.own_part = at_moment(blend_of(own, run?.ghost?.own_part ?? own, self.left), tick, self.left)', 'now.own_part = own'),
+    ('act', 'her own numbers at once after a press', 'now.own_part = at_moment(blend_of(own, before, -self.left), tick, self.left)', 'now.own_part = own'),
     ('motion', 'put in a silence', 'if way > FAR + 3 * speed', 'if false and way > FAR + 3 * speed'),
     ('motion', 'the past after a freeze', 'self.froze = self.froze or steps > 15', 'self.froze = false'),
     ('motion', 'back in one frame after a stall', '> JUMPED {', '> JUMPED * 1000 {'),
@@ -97,7 +99,7 @@ def failed(library, alone):
 def one(number):
     file, name, right, wrong = MISTAKES[number]
     library = dict(LIBRARY, **{file: LIBRARY[file].replace(right, wrong, 1)})
-    found = failed(library, 'kinds') or failed(library, 'touch') or failed(library, 'edges') or failed(library, 'lead') or failed(library, None)
+    found = failed(library, 'kinds') or failed(library, 'touch') or failed(library, 'edges') or failed(library, 'lead') or failed(library, 'own') or failed(library, None)
     print(f'{"found  " if found else "MISSED "} {number:2} {name}{": " + found if found else ""}', flush=True)
     return bool(found)
 

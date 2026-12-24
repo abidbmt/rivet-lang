@@ -675,7 +675,7 @@ fn remember_near[N, O](track: RivetTrack[N, O], tick: int, near: N, even: bool) 
 -- where some are tables, and so is a player who joined.
 fn fields_of(value: any) -> [string: any]? {
     let fields = value as? [string: any] ?? return nil
-    if value is CFrame or value is Color3 or fields["UserId"] != nil { nil } else { fields }
+    if value is CFrame or value is Color3 or value is Vector2 or fields["UserId"] != nil { nil } else { fields }
 }
 
 -- A case that holds nothing is one frozen table for the whole program, and stays that one.
@@ -854,30 +854,71 @@ fn wind(value: any, clock: RivetClock, tick: int) {
 -- Hands: what a player presses and holds, a sample a step
 ------------------------------------------------------------------------
 
--- A field of a game's hands, or of a struct that they hold, whose field is `of`.
-struct RivetHeld {
-    of: string? = nil
+-- One of a game's hands, by its name, in a struct of the hands where it is `under` one.
+struct RivetHand {
     name: string
+    under: string? = nil
 
-    fn at(self, fields: [string: any]) -> [string: any] {
-        fields_of(fields[self.of ?? return fields]) ?? fields
+    -- What holds it, in the fields of a thing's hands.
+    fn holder(self, fields: [string: any]) -> [string: any] {
+        let under = self.under ?? return fields
+        fields[under]
     }
 
-    fn read(self, fields: [string: any]) -> any {
-        self.at(fields)[self.name]
+    fn of(self, fields: [string: any]) -> any {
+        self.holder(fields)[self.name]
     }
 }
 
--- The fields of a game's hands by what they hold, in the order both sides find them.
+-- A game's hands by what they hold, in the order both sides find them.
 struct RivetLayout {
-    presses: [RivetHeld] = []
-    flags: [RivetHeld] = []
-    numbers: [RivetHeld] = []
-    vectors: [RivetHeld] = []
+    presses: [RivetHand] = []
+    flags: [RivetHand] = []
+    numbers: [RivetHand] = []
+    vectors: [RivetHand] = []
+
+    -- Vector2s, each two numbers after the plain ones.
+    sticks: [RivetHand] = []
+
+    fn reals(self) -> int {
+        self.numbers.len() + self.sticks.len() * 2
+    }
 
     -- How many bytes the hands of one step take.
     fn size(self) -> int {
-        self.presses.len() * 2 + self.flags.len() + self.numbers.len() * 4 + self.vectors.len() * 12
+        self.presses.len() * 2 + self.flags.len() + self.reals() * 4 + self.vectors.len() * 12
+    }
+
+    -- The hands of a struct, by their names in order.
+    fn find(self, fields: [string: any], under: string? = nil) {
+        let names: [string] = []
+
+        for (name, _) in fields {
+            names.push(name)
+        }
+
+        names.sort(|a, b| a < b)
+
+        for name in names {
+            let value = fields[name]
+            let hand = RivetHand(name: name, under: under)
+
+            if value as? bool != nil {
+                self.flags.push(hand)
+            } else if value as? number != nil {
+                self.numbers.push(hand)
+            } else if value as? Vector3 != nil {
+                self.vectors.push(hand)
+            } else if value as? Vector2 != nil {
+                self.sticks.push(hand)
+            } else if is_press(value) {
+                self.presses.push(hand)
+            } else if under == nil and fields_of(value) != nil {
+                self.find(fields_of(value)!, under: name)
+            } else {
+                error("hands hold a `Press`, a bool, a number, a Vector2, a Vector3 or a struct of these, and `{name}` is none of them")
+            }
+        }
     }
 }
 
@@ -901,45 +942,15 @@ fn is_press(value: any) -> bool {
 
 fn layout_of(hands: any) -> RivetLayout {
     let layout = RivetLayout()
-    lay_out(layout, hands, nil)
+    layout.find(fields_of(hands) ?? [:])
     layout
-}
-
--- Adds the fields of the hands, or of the struct in their field `of`.
-fn lay_out(layout: RivetLayout, hands: any, of: string?) {
-    let fields = fields_of(hands) ?? [:]
-    let names: [string] = []
-
-    for (name, _) in fields {
-        names.push(name)
-    }
-
-    names.sort(|a, b| a < b)
-
-    for name in names {
-        let value = fields[name]
-
-        if value as? bool != nil {
-            layout.flags.push(RivetHeld(of: of, name: name))
-        } else if value as? number != nil {
-            layout.numbers.push(RivetHeld(of: of, name: name))
-        } else if value as? Vector3 != nil {
-            layout.vectors.push(RivetHeld(of: of, name: name))
-        } else if is_press(value) {
-            layout.presses.push(RivetHeld(of: of, name: name))
-        } else if of == nil and fields_of(value) != nil {
-            lay_out(layout, value, name)
-        } else {
-            error("hands hold a `Press`, a bool, a number or a Vector3, or a struct of them, and `{name}` is none of these")
-        }
-    }
 }
 
 fn presses_of(hands: any, layout: RivetLayout) -> [Press] {
     let fields = fields_of(hands) ?? [:]
 
-    layout.presses.map(|held| {
-        let press: Press = held.read(fields)
+    layout.presses.map(|hand| {
+        let press: Press = hand.of(fields)
         press
     })
 }
@@ -954,6 +965,18 @@ fn as_sent(value: number) -> number {
 
 fn vector_sent(value: Vector3) -> Vector3 {
     if finite(value.X + value.Y + value.Z) { value } else { Vector3.zero }
+}
+
+fn numbers_of(fields: [string: any], layout: RivetLayout) -> [number] {
+    let numbers = layout.numbers.map(|hand| hand.of(fields) as? number ?? 0)
+
+    for hand in layout.sticks {
+        let stick = hand.of(fields) as? Vector2 ?? Vector2.zero
+        numbers.push(stick.X)
+        numbers.push(stick.Y)
+    }
+
+    numbers
 }
 
 fn sample_of(
@@ -977,9 +1000,9 @@ fn sample_of(
         present: present,
         presses: presses,
         pressed: pressed,
-        flags: layout.flags.map(|held| held.read(fields) as? bool ?? false),
-        numbers: layout.numbers.map(|held| as_sent(held.read(fields) as? number ?? 0)),
-        vectors: layout.vectors.map(|held| vector_sent(held.read(fields) as? Vector3 ?? Vector3.zero)),
+        flags: layout.flags.map(|hand| hand.of(fields) as? bool ?? false),
+        numbers: numbers_of(fields, layout).map(as_sent),
+        vectors: layout.vectors.map(|hand| vector_sent(hand.of(fields) as? Vector3 ?? Vector3.zero)),
     )
 }
 
@@ -989,9 +1012,9 @@ fn hands_of(hands: any, layout: RivetLayout, held: [int]) -> RivetHands {
 
     RivetHands(
         held: held,
-        flags: layout.flags.map(|held| held.read(fields) as? bool ?? false),
-        numbers: layout.numbers.map(|held| held.read(fields) as? number ?? 0),
-        vectors: layout.vectors.map(|held| held.read(fields) as? Vector3 ?? Vector3(0, 0, 0)),
+        flags: layout.flags.map(|hand| hand.of(fields) as? bool ?? false),
+        numbers: numbers_of(fields, layout),
+        vectors: layout.vectors.map(|hand| hand.of(fields) as? Vector3 ?? Vector3(0, 0, 0)),
     )
 }
 
@@ -1028,32 +1051,41 @@ fn wear(hands: any, presses: [Press], layout: RivetLayout, sample: RivetSample?,
             hear_press(press, sample.presses[i], math.min(sample.pressed[i], tick), tick)
         }
 
-        for (i, held) in layout.flags.enumerate() {
-            held.at(fields)[held.name] = sample.flags[i]
+        for (i, hand) in layout.flags.enumerate() {
+            hand.holder(fields)[hand.name] = sample.flags[i]
         }
 
-        for (i, held) in layout.numbers.enumerate() {
-            held.at(fields)[held.name] = sample.numbers[i]
+        for (i, hand) in layout.numbers.enumerate() {
+            hand.holder(fields)[hand.name] = sample.numbers[i]
         }
 
-        for (i, held) in layout.vectors.enumerate() {
-            held.at(fields)[held.name] = sample.vectors[i]
+        for (i, hand) in layout.sticks.enumerate() {
+            let at = layout.numbers.len() + i * 2
+            hand.holder(fields)[hand.name] = Vector2(sample.numbers[at - 1], sample.numbers[at])
+        }
+
+        for (i, hand) in layout.vectors.enumerate() {
+            hand.holder(fields)[hand.name] = sample.vectors[i]
         }
     } else {
         for press in presses {
             hear_press(press, press.heard, tick, tick)
         }
 
-        for held in layout.flags {
-            held.at(fields)[held.name] = false
+        for hand in layout.flags {
+            hand.holder(fields)[hand.name] = false
         }
 
-        for held in layout.numbers {
-            held.at(fields)[held.name] = 0
+        for hand in layout.numbers {
+            hand.holder(fields)[hand.name] = 0
         }
 
-        for held in layout.vectors {
-            held.at(fields)[held.name] = Vector3(0, 0, 0)
+        for hand in layout.sticks {
+            hand.holder(fields)[hand.name] = Vector2(0, 0)
+        }
+
+        for hand in layout.vectors {
+            hand.holder(fields)[hand.name] = Vector3(0, 0, 0)
         }
     }
 }
@@ -1235,7 +1267,7 @@ fn read_hands(data: string, layout: RivetLayout) -> RivetHeard? {
             at += 1
         }
 
-        for _ in layout.numbers {
+        for _ in 1..layout.reals() {
             let value = buffer.readf32(b, at)
 
             if not finite(value) {
@@ -1490,12 +1522,6 @@ pub struct Host[N, O, K, H, E] {
 
             if tick > now {
                 viewer.samples[tick] = sample
-            } else if i == 1 {
-                -- Hands that come too late still tell of a press.
-                if let last = viewer.now {
-                    last.presses = sample.presses
-                    last.pressed = sample.pressed
-                }
             }
         }
     }
@@ -1792,15 +1818,15 @@ pub struct Host[N, O, K, H, E] {
         }
     }
 
-    -- What it rides, or itself. A player's reach goes by that, so that the two come and go together.
-    fn lowest(self, thing: Thing[N, O, K, H]) -> Thing[N, O, K, H]? {
+    -- Where it is for a player's reach: where its carrier is, so that the two come and go together.
+    fn whereabouts(self, thing: Thing[N, O, K, H]) -> Vector3? {
         var on_it = thing
 
         for _ in 0..DEEP {
             let under = self.rules.carrier(on_it)
 
             if under == 0 {
-                return on_it
+                return on_it.track.last
             }
 
             on_it = self.at.by_id[under] ?? return nil
@@ -1825,7 +1851,7 @@ pub struct Host[N, O, K, H, E] {
 
         for thing in self.at.all {
             if thing.player == viewer.player {
-                if let at = self.lowest(thing)?.track?.last {
+                if let at = self.whereabouts(thing) {
                     from.push(at)
                 }
             }
@@ -1835,25 +1861,14 @@ pub struct Host[N, O, K, H, E] {
             viewer.from_where = from
         }
 
-        -- Who gets into a car that wasn't near enough yet brings it along.
-        let stays: [int: bool] = [:]
-
-        for thing in self.at.all {
-            if reach > 0 and viewer.knows[thing.id] != nil {
-                stays[self.lowest(thing)?.id ?? 0] = true
-            }
-        }
-
         for thing in self.at.all {
             let theirs = thing.player == viewer.player
             let known = viewer.knows[thing.id] != nil
             var near = true
 
             if reach > 0 and not theirs {
-                let under = self.lowest(thing)
-
-                if let there = under?.track?.last {
-                    near = is_near(there, viewer.from_where, if stays[under!.id] != nil { reach * 1.1 } else { reach })
+                if let there = self.whereabouts(thing) {
+                    near = is_near(there, viewer.from_where, if known { reach * 1.1 } else { reach })
                 }
             }
 
@@ -2144,6 +2159,13 @@ struct RivetRun[N, O, K, H] {
     moment: number = 0
 }
 
+-- A hand that goes as a key does, and what it is while nothing is pressed.
+struct RivetFollowed {
+    hand: RivetHand
+    action: InputAction
+    nothing: any
+}
+
 pub struct Screen[N, O, K, H, E] {
     rules: Rules[N, O, K, H, E]
     careful: bool
@@ -2157,6 +2179,11 @@ pub struct Screen[N, O, K, H, E] {
     -- each step with its number.
     hands: H
     read: (fn(int))? = nil
+
+    -- The keys it follows, and whether the hands hold what they say.
+    keys: InputContext? = nil
+    followed: [RivetFollowed] = []
+    holds: bool = false
 
     -- Called after a thing of the player's own was put right, with its `near` as it was before.
     moved: (fn(Thing[N, O, K, H], N))? = nil
@@ -2178,7 +2205,7 @@ pub struct Screen[N, O, K, H, E] {
     shown: number = 0
     present: number = 0
     moment: RivetMoment = RivetMoment()
-    now: RivetEven = RivetEven(pull: 0.03)
+    server_now: RivetEven = RivetEven(pull: 0.03)
 
     -- How many steps a frame has, on average.
     stride: number = 1
@@ -2269,6 +2296,99 @@ pub struct Screen[N, O, K, H, E] {
         }
 
         blend_at(thing.track, self.shown - self.rules.nearer) ?? thing.near
+    }
+
+    -- All of a thing as it is in this frame, as `near` says: a copy, with its `own()` too where this side
+    -- knows it.
+    fn now(self, thing: Thing[N, O, K, H]) -> Thing[N, O, K, H] {
+        let now: Thing[N, O, K, H] = Thing(
+            id: thing.id,
+            player: thing.player,
+            near: self.near(thing),
+            own_part: copy_if(thing.own_part),
+            hands: thing.hands,
+            presses: thing.presses,
+            gone: thing.gone,
+            made: thing.made,
+            led: thing.led,
+            track: thing.track,
+        )
+
+        if not self.leads(thing) {
+            return now
+        }
+
+        if let own = thing.own_part {
+            let run = self.runs[thing.id]
+            let tick = self.at.tick
+
+            if self.left < 0 {
+                let before = thing.track.memories[tick - 1]?.own ?? own
+                now.own_part = at_moment(blend_of(own, before, -self.left), tick, self.left)
+            } else if run != nil and run?.first == tick {
+                now.own_part = at_moment(blend_of(own, run?.ghost?.own_part ?? own, self.left), tick, self.left)
+            }
+        }
+
+        now
+    }
+
+    -- The player's hands go as their keys do: `screen.follow(Keys)`, each as the key of its own name. A
+    -- `Press` is pressed, and a bool, a number or a Vector2 is what the key is, set before each `read`. With
+    -- `Keys.Enabled = false` the hands let go of them all, and what `read` sets stays.
+    fn follow(self, keys: InputContext) until life {
+        let followed: [RivetFollowed] = []
+
+        let find = |hands: [RivetHand], kind: Enum.InputActionType, nothing: any| {
+            for hand in hands {
+                if let action = keys.FindFirstChild(hand.name) as? InputAction {
+                    if action.Type != kind {
+                        error("`{hand.name}` in the hands isn't what `{hand.name}` in the keys is, {action.Type}")
+                    }
+
+                    followed.push(RivetFollowed(hand: hand, action: action, nothing: nothing))
+                }
+            }
+        }
+
+        find(self.layout.presses, .Bool, nil)
+        find(self.layout.flags, .Bool, false)
+        find(self.layout.numbers, .Direction1D, 0)
+        find(self.layout.sticks, .Direction2D, Vector2.zero)
+
+        if followed.len() == 0 {
+            error("no hand has the name of a key")
+        }
+
+        for its in followed {
+            if its.nothing == nil {
+                on its.action.Pressed until life {
+                    if keys.Enabled {
+                        let press: Press = its.hand.of(fields_of(self.hands)!)
+                        press.press()
+                    }
+                }
+            }
+        }
+
+        self.keys = keys
+        self.followed = followed.filter(|its| its.nothing != nil)
+    }
+
+    fn feel_keys(self) {
+        let keys = self.keys ?? return
+        let works = keys.Enabled
+
+        if not works and not self.holds {
+            return
+        }
+
+        self.holds = works
+        let fields = fields_of(self.hands) ?? return
+
+        for its in self.followed {
+            its.hand.holder(fields)[its.hand.name] = if works { its.action.GetState() } else { its.nothing }
+        }
     }
 
     -- Runs it on Roblox: each frame, before it is drawn.
@@ -2465,7 +2585,7 @@ pub struct Screen[N, O, K, H, E] {
                         track.showing = known.near
                     }
 
-                    self.follow(known, packet.tick, row)
+                    self.follow_row(known, packet.tick, row)
                 }
             }
 
@@ -2575,7 +2695,7 @@ pub struct Screen[N, O, K, H, E] {
     }
 
     -- What a message says of another's place, which its `near` holds, goes on the way it is drawn along.
-    fn follow(self, thing: Thing[N, O, K, H], tick: int, row: RivetRow) {
+    fn follow_row(self, thing: Thing[N, O, K, H], tick: int, row: RivetRow) {
         let track = thing.track
 
         -- Roblox moves it now.
@@ -2814,6 +2934,8 @@ pub struct Screen[N, O, K, H, E] {
             self.at.tick += 1
             let tick = self.at.tick
 
+            self.feel_keys()
+
             if let read = self.read {
                 read(tick)
             }
@@ -2847,7 +2969,7 @@ pub struct Screen[N, O, K, H, E] {
             }
         }
 
-        self.told.retain(|told| math.max(told.tick, told.was) > math.min(self.at.tick - REMEMBERED, self.view - SAME_EVENT))
+        self.told.retain(|told| told.tick > math.min(self.at.tick - REMEMBERED, self.view - SAME_EVENT))
 
         self.mine.part = self.left
         self.show_others(dt)
@@ -2907,17 +3029,17 @@ pub struct Screen[N, O, K, H, E] {
     fn follow_present(self, dt: number) {
         let heard = self.moment.time - self.moment.usual
         let goal = if let early = self.early { (heard + self.at.tick + self.left - early) / 2 } else { heard }
-        let expected = self.now.at + dt * RATE
-        self.now.follow(math.max(goal, self.shown, self.view), dt * RATE)
+        let expected = self.server_now.at + dt * RATE
+        self.server_now.follow(math.max(goal, self.shown, self.view), dt * RATE)
 
         -- The clock jumped, and nobody moved.
-        if math.abs(self.now.at - expected) > PUT {
+        if math.abs(self.server_now.at - expected) > PUT {
             for (_, run) in self.runs {
                 run.news = true
             }
         }
 
-        self.present = math.max(self.now.at, self.shown)
+        self.present = math.max(self.server_now.at, self.shown)
         self.present_clock.tick = math.floor(self.present)
         self.present_clock.part = self.present - self.present_clock.tick
     }
@@ -3280,21 +3402,20 @@ pub struct Screen[N, O, K, H, E] {
             }
         }
 
-        -- One is known a few steps later than all the rest: that step's word is still on its way.
+        -- One is known at a later step than all the rest: that step's word is still on its way.
         for thing in things {
-            if thing.track.tick > tick and thing.track.tick < tick + 5 {
+            if thing.track.tick > tick {
                 return
             }
         }
 
         for thing in things {
             let track = thing.track
-            let told = math.max(tick, track.tick)
 
-            if let memory = track.memories[told] {
+            if let memory = track.memories[tick] {
                 wrong = wrong or not self.agrees(thing, memory)
             } else {
-                wrong = wrong or told > self.at.tick
+                wrong = wrong or tick > self.at.tick
             }
         }
 
@@ -3329,8 +3450,8 @@ pub struct Screen[N, O, K, H, E] {
     -- Everything the steps since `tick` changed goes back together, and they run again.
     fn go_back(self, tick: int) {
         self.backs += 1
+        let now = math.max(self.at.tick, tick)
         let things = self.led()
-        var now = math.max(self.at.tick, tick)
         let before = things.map(|thing| thing.near)
         let stood: [int: CFrame] = [:]
 
@@ -3340,6 +3461,8 @@ pub struct Screen[N, O, K, H, E] {
             }
         }
 
+        self.moving = false
+
         for told in self.told {
             let from = if told.claimed { tick } else { tick - SAME_EVENT }
             told.loose = told.loose or math.max(told.tick, told.was) > from
@@ -3347,17 +3470,29 @@ pub struct Screen[N, O, K, H, E] {
 
         self.mine.tick = tick
         self.mine.part = 0
-        self.moving = false
 
         for thing in things {
-            now = math.max(now, thing.track.tick)
+            let track = thing.track
+            thing.near = copy_of(track.near)
 
-            -- One that is known at a later step joins there.
-            if thing.track.tick > tick {
-                self.moving = true
-            } else {
-                self.put_right(thing, tick)
+            -- A message may round `own`: where this side's was near enough, it stays.
+            let own = track.memories[tick]?.own
+            let known = if self.rules.close_own != nil and own != nil and self.own_near_enough(own, track.own) { own } else { track.own }
+            thing.own_part = copy_if(known)
+
+            if let run = self.runs[thing.id] {
+                run.news = true
+                run.put = run.put or track.put
             }
+
+            track.put = false
+
+            hold_again(thing.presses, track.held)
+            wind(thing.near, self.mine, tick)
+            wind(thing.own_part, self.mine, tick)
+            track.memories = [:]
+            wind(track.near, RivetClock(tick: tick), tick)
+            track.memories[tick] = RivetMemory(near: track.near, own: known, held: track.held)
         }
 
         -- Where `place` reads the thing's own `near`, it stands elsewhere now; a character doesn't.
@@ -3365,8 +3500,8 @@ pub struct Screen[N, O, K, H, E] {
             self.moving = self.moving or self.place_now(thing) != stood[thing.id]
         }
 
-        if now > self.at.tick {
-            self.jump(now)
+        if tick > self.at.tick {
+            self.jump(tick)
         }
 
         self.at.tick = tick
@@ -3375,12 +3510,6 @@ pub struct Screen[N, O, K, H, E] {
             self.at.tick += 1
             self.again += 1
             self.run_step(self.at.tick, true)
-
-            for thing in things {
-                if thing.track.tick == self.at.tick {
-                    self.put_right(thing, self.at.tick)
-                }
-            }
         }
 
         if let moved = self.moved {
@@ -3390,31 +3519,6 @@ pub struct Screen[N, O, K, H, E] {
                 }
             }
         }
-    }
-
-    -- A thing as the server had it after this step.
-    fn put_right(self, thing: Thing[N, O, K, H], tick: int) {
-        let track = thing.track
-        thing.near = copy_of(track.near)
-
-        -- A message may round `own`: where this side's was near enough, it stays.
-        let own = track.memories[tick]?.own
-        let known = if self.rules.close_own != nil and own != nil and self.own_near_enough(own, track.own) { own } else { track.own }
-        thing.own_part = copy_if(known)
-
-        if let run = self.runs[thing.id] {
-            run.news = true
-            run.put = run.put or track.put
-        }
-
-        track.put = false
-
-        hold_again(thing.presses, track.held)
-        wind(thing.near, self.mine, tick)
-        wind(thing.own_part, self.mine, tick)
-        track.memories = [:]
-        wind(track.near, RivetClock(tick: tick), tick)
-        track.memories[tick] = RivetMemory(near: track.near, own: known, held: track.held)
     }
 
     fn place_now(self, thing: Thing[N, O, K, H]) -> CFrame? {
@@ -3437,9 +3541,7 @@ pub struct Screen[N, O, K, H, E] {
         if again and self.moving {
             for thing in self.at.all {
                 if self.leads(thing) {
-                    if thing.track.tick < tick {
-                        stand(thing.track, tick, self.place_now(thing))
-                    }
+                    stand(thing.track, tick, self.place_now(thing))
                 } else if let place = self.sits(thing) {
                     stand(thing.track, tick, place)
                 }
@@ -3448,10 +3550,6 @@ pub struct Screen[N, O, K, H, E] {
 
         -- An error in one thing's step ends that `spawn`, and the others and the screen go on.
         for thing in things {
-            if again and thing.track.tick >= tick {
-                continue
-            }
-
             let hands = self.hands_at(thing, tick)
 
             if thing.player != self.me {
@@ -3585,12 +3683,7 @@ pub struct Screen[N, O, K, H, E] {
         if let told = self.same_event(what, from, tick, again: true) {
             told.loose = false
             told.tick = tick
-
-            -- The server's step stays: a return to before it runs the event again, whenever it ran here.
-            if not told.claimed {
-                told.was = tick
-            }
-
+            told.was = tick
             return
         }
 

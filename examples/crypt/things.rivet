@@ -1,6 +1,6 @@
 use arena.{screen}
 use items.{ITEMS, Item}
-use keys.{Keys}
+use keys.{Keys, Menu}
 use pack.{Owned, Pack, ask_to_wear, item_named}
 use tooltip.{Line, explain}
 
@@ -9,10 +9,6 @@ use tooltip.{Line, explain}
 
 client var shows = false
 client var over: Owned? = nil
-
-pub client fn reads() -> bool {
-    shows
-}
 
 let PALE = Color3.fromRGB(240, 240, 240)
 let DIM = Color3.fromRGB(190, 195, 203)
@@ -121,8 +117,9 @@ client {
         }
     }
 
-    on Keys.things.Pressed {
+    on Menu.things.Pressed {
         shows = not shows
+        Keys.Enabled = not shows
         over = nil
         UserInputService.MouseBehavior = if shows { .Default } else { .LockCenter }
         UserInputService.MouseIconEnabled = shows
