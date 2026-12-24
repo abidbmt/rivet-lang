@@ -83,7 +83,7 @@ struct Group {
 
 -- A block of men, ten abreast, sent to a place.
 fn group(course: Course, count: int, from: Vector3, goal: Vector3, kind: Kind = .Rifleman) -> Group {
-    let apart = kind.kit().round * 2.3
+    let apart = kind.kit().radius * 2.3
     let units: [Unit] = []
 
     for i in 0..count - 1 {
@@ -190,7 +190,7 @@ fn look_how_near(near: [number]) {
 
         for other in Unit {
             if other != unit {
-                nearest = math.min(nearest, (unit.at - other.at).Magnitude / (unit.kit.round + other.kit.round))
+                nearest = math.min(nearest, (unit.at - other.at).Magnitude / (unit.kit.radius + other.kit.radius))
             }
         }
 
@@ -252,21 +252,21 @@ test("men who stand in a gap let the others through, and go back", empty: true) 
     }
 
     let men = group(course, 100, WEST, EAST)
-    let run = run(course, [men, Group(units: guards, ideal: men.ideal)])
-    check(run, 1.5)
+    let went = run(course, [men, Group(units: guards, ideal: men.ideal)])
+    check(went, 1.5)
 }
 
 test("a new order ten times a second never stops them", empty: true) {
     let course = course_of(Ground.bare(ACROSS), nil)
     let men = group(course, 100, WEST, EAST)
 
-    let run = run(course, [men], |tick| {
+    let went = run(course, [men], |tick| {
         if tick <= 60 {
             give(course.field, men.units, .Walk(EAST + Vector3(tick % 7, 0, tick % 5)))
         }
     })
 
-    check(run, 1.5)
+    check(went, 1.5)
 }
 
 test("men who were given one and the same place come to rest beside each other", empty: true) {
@@ -275,7 +275,7 @@ test("men who were given one and the same place come to rest beside each other",
 
     var given = false
 
-    let run = run(course, [men], |_| {
+    let went = run(course, [men], |_| {
         if not given and not men.units.any(|man| not man.leg.has_place()) {
             given = true
 
@@ -286,7 +286,7 @@ test("men who were given one and the same place come to rest beside each other",
     })
 
     expect(given)
-    expect(run.left == 0)
+    expect(went.left == 0)
 }
 
 test("cars and men go through a gap together", empty: true) {
