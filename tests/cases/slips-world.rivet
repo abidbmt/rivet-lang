@@ -1,0 +1,30 @@
+-- A world the server makes that a player with no character isn't sent, and a
+-- loop at the file's top that never ends.
+Players.CharacterAutoLoads = false
+var tries = 0
+
+for i in 1..20 {
+    Part(Name: "Rock", Position: Vector3(i * 100, 0, 0), Anchored: true, Parent: workspace)
+}
+
+-- One that ends, and one that runs beside the file, are right.
+loop {
+    await task.wait(1)
+    tries += 1
+
+    if tries > 3 {
+        break
+    }
+}
+
+spawn {
+    loop {
+        await task.wait(tries)
+        tries += 1
+    }
+}
+
+loop {
+    await task.wait(5)
+    print("{tries} tries")
+}

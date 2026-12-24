@@ -1,0 +1,198 @@
+-- Lines that check and run, and do something else than they say. Each
+-- function that warns has one beside it that is right, and says nothing.
+
+saved struct Purse {
+    coins: int = 0
+    gems: int = 0
+}
+
+struct Coin {
+    name: string
+    left: int = 3
+}
+
+let coins: [Coin] = []
+
+fn drop_coin(coin: Coin) {
+    for (i, one) in coins.enumerate() {
+        if one == coin {
+            coins.remove(i)
+            return
+        }
+    }
+}
+
+-- Each `remove` moves the rest down, and the loop passes over the next.
+fn tick() {
+    for (i, coin) in coins.enumerate() {
+        coin.left -= 1
+
+        if coin.left == 0 {
+            coins.remove(i)
+        }
+    }
+
+    for coin in coins {
+        if coin.left < 0 {
+            drop_coin(coin)
+        }
+    }
+}
+
+fn right_tick(name: string) {
+    for (i, coin) in coins.enumerate() {
+        if coin.name == name {
+            coins.remove(i)
+            break
+        }
+    }
+
+    for coin in coins {
+        if coin.name == name {
+            drop_coin(coin)
+            return
+        }
+    }
+
+    for coin in coins.copy() {
+        drop_coin(coin)
+    }
+
+    coins.retain(|coin| coin.left > 0)
+}
+
+-- The second test takes nothing the first left.
+fn rank(points: int, team: string) -> string {
+    if points >= 10 {
+        "bronze"
+    } else if points >= 50 {
+        "silver"
+    } else if 100 < points and team == "red" {
+        "gold"
+    } else {
+        "none"
+    }
+}
+
+fn right_rank(points: int, team: string) -> string {
+    if points >= 100 and team == "red" {
+        "gold"
+    } else if points >= 100 {
+        "silver"
+    } else if points > 10 or team == "blue" {
+        "bronze"
+    } else if points >= 10 {
+        "tin"
+    } else {
+        "none"
+    }
+}
+
+fn lava(at: CFrame) -> Part {
+    let part = Part(Name: "Lava", Position: Vector3(0, 4, 0), CFrame: at)
+    part.Color = Color3.fromRGB(255, 0, 0)
+    part.Color = Color3.fromRGB(255, 90, 0)
+    part
+}
+
+fn right_lava(at: CFrame) -> Part {
+    let part = Part(Name: "Lava", CFrame: at, Color: Color3.fromRGB(255, 90, 0))
+    part.Position += Vector3(0, 4, 0)
+    part.Position += Vector3(0, part.Position.Y, 0)
+    part.Anchored = false
+    part.Anchored = true
+    part
+}
+
+fn pay(from: Player, to: Player, cost: int) {
+    let buyer = Purse.of(from) ?? return
+    let seller = Purse.of(to) ?? return
+    buyer.coins -= cost
+    seller.coins += cost
+}
+
+fn right_pay(from: Player, to: Player, cost: int) {
+    let _ = await Purse.trade(from, to, |buyer, seller| {
+        buyer.coins -= cost
+        seller.coins += cost
+    })
+
+    let purse = Purse.of(from) ?? return
+    let other = Purse.of(to) ?? return
+    purse.coins -= cost
+    purse.gems += 1
+    other.gems += 1
+}
+
+client fn shop_screen(gui: Instance) -> ScreenGui {
+    ScreenGui(Name: "Shop", Parent: gui) {
+        TextLabel(Text: "Shop")
+    }
+}
+
+client fn shop_panel() -> Frame {
+    Frame(Name: "Shop") {
+        TextLabel(Text: "Shop")
+    }
+}
+
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+
+    ScreenGui(Name: "Market", Parent: gui) {
+        TextLabel(Text: "Market")
+        shop_screen(gui)
+        shop_panel()
+    }
+
+    let _ = shop_screen(gui)
+}
+
+-- What a function value reads, no screen follows.
+var line = "one"
+
+fn followed(text: string) -> TextLabel {
+    TextLabel(Text: text)
+}
+
+fn line_text() -> string {
+    "{line}!"
+}
+
+test("a screen and a function value") {
+    let label = |text: fn() -> string| TextLabel(Text: text())
+    let given = |text: string| TextLabel(Text: text)
+    let shout = || "{line}!"
+    let plain = |of: int| "{of}!"
+    let shown = [label(|| line), given("{line}!"), TextLabel(Text: shout())]
+    let right = [followed(line), TextLabel(Text: line_text()), TextLabel(Text: plain(5)), given("five")]
+    line = "two"
+    expect(shown.map(|s| s.Text).join(" ") == "one one! one!")
+    expect(right.map(|s| s.Text).join(" ") == "two two! 5! five")
+}
+
+test("a loop that takes items out passes over the next") {
+    for name in ["a", "b", "c", "d"] {
+        coins.push(Coin(name: name, left: 1))
+    }
+
+    tick()
+    expect(coins.len() == 2)
+    right_tick("b")
+    expect(coins.len() == 0)
+}
+
+test("the rest runs as written") {
+    expect(rank(70, "red") == "bronze")
+    expect(right_rank(100, "red") == "gold")
+    expect(right_rank(100, "green") == "silver")
+    expect(right_rank(10, "green") == "tin")
+    expect(lava(CFrame(1, 2, 3)).Position == Vector3(1, 2, 3))
+    expect(right_lava(CFrame(1, 2, 3)).Position == Vector3(1, 12, 3))
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    pay(ana, bo, 5)
+    await right_pay(ana, bo, 5)
+    let purse = Purse.of(bo)!
+    expect(purse.coins == 10)
+}
