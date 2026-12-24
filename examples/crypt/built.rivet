@@ -1,0 +1,73 @@
+use map.{CELL, DEEP, HIGH, WIDE, is_stone, marked}
+use numbers.{METRE}
+
+-- The crypt as grey parts, made from the map.
+
+fn block(name: string, at: Vector3, size: Vector3, grey: int, parent: Instance) {
+    Part(
+        Name: name,
+        Size: size,
+        CFrame: CFrame(at),
+        Anchored: true,
+        CanCollide: false,
+        CanTouch: false,
+        Color: Color3.fromRGB(grey, grey, grey),
+        Material: .Concrete,
+        Parent: parent,
+    )
+}
+
+-- Whether a stone square has an open one beside it; the rest is never seen.
+fn seen(column: int, row: int) -> bool {
+    for (over, down) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+        if not is_stone(column + over, row + down) {
+            return true
+        }
+    }
+
+    false
+}
+
+pub fn build() {
+    let crypt = Folder(Name: "Crypt", Parent: workspace)
+    let wide = WIDE * CELL
+    let deep = DEEP * CELL
+    block("Floor", Vector3(wide / 2, -1, deep / 2), Vector3(wide, 2, deep), 105, crypt)
+    block("Roof", Vector3(wide / 2, HIGH + 1, deep / 2), Vector3(wide, 2, deep), 70, crypt)
+
+    for row in 0..DEEP - 1 {
+        var from = -1
+
+        for column in 0..WIDE {
+            let stone = column < WIDE and is_stone(column, row) and seen(column, row)
+
+            if stone and from < 0 {
+                from = column
+            } else if not stone and from >= 0 {
+                let long = (column - from) * CELL
+                block("Wall", Vector3(from * CELL + long / 2, HIGH / 2, (row + 0.5) * CELL), Vector3(long, HIGH, CELL), 135, crypt)
+                from = -1
+            }
+        }
+    }
+
+    for at in marked("*") {
+        let torch = Part(
+            Name: "Torch",
+            Size: Vector3(0.6, 0.6, 0.6),
+            CFrame: CFrame(at + Vector3(0, 2.4 * METRE, 0)),
+            Anchored: true,
+            CanCollide: false,
+            Material: .Neon,
+            Color: Color3.fromRGB(255, 214, 170),
+            Parent: crypt,
+        )
+
+        PointLight(Range: 13 * METRE, Brightness: 1.1, Color: Color3.fromRGB(255, 214, 170), Parent: torch)
+    }
+
+    Lighting.Ambient = Color3.fromRGB(70, 72, 78)
+    Lighting.OutdoorAmbient = Color3.fromRGB(70, 72, 78)
+    Lighting.Brightness = 0
+    Lighting.ClockTime = 0
+}

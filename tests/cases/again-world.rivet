@@ -1,0 +1,30 @@
+-- What a function that runs again may ask of the world: a ray, what stays the same while the game runs,
+-- and chance from a seed it was given.
+struct Car {
+    player: Player? = nil
+    at: Vector3 = Vector3.zero
+    fall: number = 0
+    steps: int = 0
+}
+
+struct Drive {
+    @again
+    step: fn(Car)
+}
+
+let road = RaycastParams.new()
+
+let drive = Drive(step: |car| {
+    car.steps += 1
+    let dice = Random(car.steps)
+    car.fall += dice.NextNumber()
+    let mine = car.player == Players.LocalPlayer or (car.player?.UserId ?? 0) % 2 == 0
+    let hit = workspace.Raycast(car.at, Vector3(0, -5, 0), road)
+    car.fall += if hit == nil and mine { workspace.Gravity / 60 } else { 0 }
+
+    if let hit = hit {
+        car.at = hit.Position + hit.Normal
+    }
+})
+
+drive.step(Car())

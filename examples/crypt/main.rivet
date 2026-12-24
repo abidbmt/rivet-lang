@@ -1,0 +1,37 @@
+use arena.{arena, screen}
+use bodies.{draw_bodies}
+use built.{build}
+use foes.{foe, think}
+use fighter.{start}
+use hud.{draw_hud}
+use map.{middle}
+use person.{watched}
+use view.{draw_view}
+
+build()
+arena.before = think
+arena.run()
+let _ = foe("Swordsman", 8, 10, facing: 2.9)
+
+on Players.entered |player, stay| {
+    let man = arena.add(player)
+    man.kept().home = middle(8, 16)
+    start(man)
+
+    on stay.ended {
+        arena.remove(man)
+    }
+}
+
+client {
+    screen.drawn = |dt| {
+        draw_view(dt)
+        draw_bodies(dt)
+        draw_hud()
+        watched()
+    }
+
+    screen.run()
+    UserInputService.MouseBehavior = .LockCenter
+    UserInputService.MouseIconEnabled = false
+}

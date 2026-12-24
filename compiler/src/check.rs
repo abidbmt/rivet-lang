@@ -162,6 +162,17 @@ pub fn check_names(
     }
     if c.diags.is_empty() {
         c.sides();
+        // A step that keeps something outside what it is given: the mistake
+        // to tell where the name's side is wrong too, since `client let`
+        // would not mend it.
+        let (again, names) = crate::again::check(&c.p, parts);
+        c.diags.retain(|d| {
+            !names.iter().any(|&l| {
+                let name = &c.p.locals[l as usize].name;
+                d.message.starts_with(&format!("`{name}` lives on "))
+            })
+        });
+        c.diags.extend(again);
     }
     // A call its function's first lines surely stop, `every(0)`.
     let stops = crate::opening::check(&c.p);
@@ -3083,6 +3094,8 @@ impl<'a> Checker<'a> {
                         children: None,
                         was: Vec::new(),
                         life: Vec::new(),
+                        again: Vec::new(),
+                        once: Vec::new(),
                         kept_as: None,
                         entity,
                         params,
@@ -3364,6 +3377,7 @@ impl<'a> Checker<'a> {
                         self.in_defaults = false;
                         fields.push((name.text.clone(), t, d));
                         self.leaderboard_attr(sid, attrs, t, Some(*ty), name);
+                        self.again_attr(sid, attrs, t, name);
                         if let Some(u) = until
                             && self.field_until(sid, name, u)
                         {
@@ -3604,6 +3618,8 @@ impl<'a> Checker<'a> {
             children: Some(class),
             was: Vec::new(),
             life: Vec::new(),
+            again: Vec::new(),
+            once: Vec::new(),
             kept_as: None,
             entity: None,
             params: Vec::new(),
@@ -3649,6 +3665,8 @@ impl<'a> Checker<'a> {
             children: None,
             was: vec![None, None],
             life: Vec::new(),
+            again: Vec::new(),
+            once: Vec::new(),
             kept_as: None,
             entity: None,
             params: Vec::new(),
@@ -5469,7 +5487,7 @@ impl<'a> Checker<'a> {
     fn was(&mut self, attrs: &[tree::Attr]) -> Option<(String, Span)> {
         let mut found = None;
         for a in attrs {
-            if a.name.text == "leaderboard" {
+            if matches!(a.name.text.as_str(), "leaderboard" | "again" | "once") {
                 continue;
             }
             if a.name.text != "was" {
@@ -5836,6 +5854,46 @@ impl<'a> Checker<'a> {
             return false;
         }
         true
+    }
+
+    /// `@again` before a field that holds a function the struct's owner runs
+    /// again after going back, and `@once` before a bool that is true where
+    /// it never runs again (`crate::again`).
+    fn again_attr(&mut self, sid: StructId, attrs: &[tree::Attr], ty: TypeId, name: &tree::Name) {
+        for a in attrs {
+            let again = match a.name.text.as_str() {
+                "again" => true,
+                "once" => false,
+                _ => continue,
+            };
+            let held = self.p.types.strip_optional(ty);
+            let (fits, msg, help) = if again {
+                (
+                    matches!(self.p.types.get(held), Ty::Fn(..) | Ty::Error),
+                    "`@again` goes before a field that holds a function",
+                    "`@again step: fn(Car)`: what is given to it may change only what it is given, since it runs again after going back",
+                )
+            } else {
+                (
+                    held == ty && matches!(self.p.types.get(ty), Ty::Bool | Ty::Error),
+                    "`@once` goes before a bool",
+                    "`@once server: bool`: under `if at.server`, a function that `@again` marks never runs again",
+                )
+            };
+            if !fits {
+                self.diags
+                    .push(Diagnostic::new(a.span, msg.to_string()).help(help));
+                continue;
+            }
+            if a.args.is_some() {
+                let msg = format!("`@{}` takes no values", a.name.text);
+                self.error(a.span, msg);
+                continue;
+            }
+            let def = &mut self.p.structs[sid as usize];
+            let list = if again { &mut def.again } else { &mut def.once };
+            list.push(name.text.clone());
+        }
     }
 
     /// `@leaderboard` before a field or a method of a saved or player

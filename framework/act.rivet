@@ -4,6 +4,7 @@
 
 use rivet.motion.{RivetEven, RivetMoment, RivetMoves, RivetPace, RivetPath, RivetShown, run_on}
 use rivet.motion.{FADE, FADE_LONG, GUESS}
+use rivet.numbers.{numbers_at}
 
 -- Steps a second, on the server and on every client.
 pub let RATE = 60
@@ -293,7 +294,10 @@ pub struct Rules[N, O, K, H, E] {
     own: O
     kept: K
     hands: H
+
+    @again
     step: fn(Thing[N, O, K, H], Step[N, O, K, H, E])
+
     place: (fn(Thing[N, O, K, H]) -> CFrame?)? = nil
     kind: (fn(Thing[N, O, K, H]) -> ThingKind)? = nil
     reach: number = 0
@@ -332,7 +336,10 @@ pub struct Rules[N, O, K, H, E] {
 -- The step that runs now, and what it may ask.
 pub struct Step[N, O, K, H, E] {
     rules: Rules[N, O, K, H, E]
+
+    @once
     server: bool
+
     tick: int = 0
 
     -- The step of the server that the player's screen showed when they acted, with its part.
@@ -1204,6 +1211,7 @@ pub struct Host[N, O, K, H, E] {
         let at = self.at
         at.tick += 1
         self.clock.tick = at.tick
+        numbers_at(self.rules.name, at.tick)
 
         if let before = self.before {
             before(at.tick)
@@ -2402,7 +2410,9 @@ pub struct Screen[N, O, K, H, E] {
         at.view = self.shown
         at.present = self.present
         at.me = ghost
+        numbers_at(self.rules.name, run.till)
         self.rules.step(ghost, at)
+        numbers_at(self.rules.name, self.at.tick)
         wind(ghost.near, self.guess_clock, run.till)
         wind(ghost.own_part, self.guess_clock, run.till)
     }
@@ -2670,6 +2680,7 @@ pub struct Screen[N, O, K, H, E] {
 
     -- One step of the player's own things.
     fn run_step(self, tick: int, again: bool) {
+        numbers_at(self.rules.name, tick)
         self.mine.tick = tick
         self.mine.part = 0
         self.at.say = |what| self.say(what)

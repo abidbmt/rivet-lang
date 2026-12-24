@@ -279,33 +279,36 @@ pub fn run_with(dir: &Path, level: Level, luau: &Path, play: bool) -> ! {
     let mut seen = snapshot(&root);
     for (i, watched) in places.iter().enumerate() {
         let dir = watched.dir.as_path();
+        // The game's place first, when it has none: it is written with the
+        // game's own build, and Studio's is the one build/ keeps, whose line
+        // maps name the lines of what Studio runs.
+        let build = dir.join("build");
+        let place = project::PLACE_FILES[..2]
+            .iter()
+            .map(|f| build.join(f))
+            .find(|p| p.exists());
+        let made = match &place {
+            Some(_) => None,
+            None => Some(project::place(dir, level, None, false)),
+        };
         let (text, outcome) = step(dir, level);
         send(&watched.server, dir, &outcome);
         let _ = write!(stdout, "{text}");
         if outcome.is_ok() {
             let _ = write!(stdout, "{}", tests(dir, level, luau));
         }
-        let build = outcome
-            .as_ref()
-            .map(|b| b.build.clone())
-            .unwrap_or_else(|_| dir.join("build"));
-        let place = project::PLACE_FILES[..2]
-            .iter()
-            .map(|f| build.join(f))
-            .find(|p| p.exists());
-        let place = match place {
-            Some(p) => Some(p),
-            None if outcome.is_ok() => match project::place(dir, level, None, false) {
-                Ok(made) => {
-                    println!("made {}", shown(&made.place));
-                    Some(made.place)
-                }
-                Err(e) => {
-                    println!("no place made: {e}");
-                    None
-                }
-            },
-            None => None,
+        let place = match made {
+            None => place,
+            // The build above has said why.
+            Some(_) if outcome.is_err() => None,
+            Some(Ok(made)) => {
+                println!("made {}", shown(&made.place));
+                Some(made.place)
+            }
+            Some(Err(e)) => {
+                println!("no place made: {e}");
+                None
+            }
         };
         if let Some(server) = &watched.server {
             let open = place
