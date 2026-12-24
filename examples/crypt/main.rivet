@@ -7,6 +7,7 @@ use friends.{add_companion, companions, help_along}
 use hud.{draw_hud}
 use map.{middle}
 use numbers.{GROUP}
+use pack.{dress}
 use person.{watched}
 use signs.{draw_signs}
 use strain.{feel, unstrained}
@@ -20,6 +21,7 @@ begin()
 
 arena.before = |tick| {
     go_on(tick)
+    dress(tick)
     think(tick)
     help_along(tick)
     feel()
