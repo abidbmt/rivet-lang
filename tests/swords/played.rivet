@@ -323,6 +323,10 @@ client remote fn guard_by_eye(yaw: number, shields: bool) {
     }
 }
 
+client remote fn throw() {
+    screen.hands.throw.press()
+}
+
 client remote fn cut() {
     screen.hands.fight.cut.press()
 }
@@ -530,4 +534,26 @@ test("however many there are, two strike at a time, and the one with stones keep
     expect(most == 2)
     expect(struck >= 4)
     expect(nearest > 3 * METRE)
+}
+
+test("a knife thrown from the very same spot strikes, and leaves nobody without a place") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    await task.wait(0.5)
+    clear()
+    let one = arena.of(ana)[1]
+    let two = arena.of(bo)[1]
+    stand(one, Vector3.zero)
+    stand(two, Vector3.zero)
+    guard_by_eye(ana, 0, false)
+    throw(ana)
+
+    for _ in 1..RATE {
+        await task.wait(1 / RATE)
+        one.near.at = Vector3.zero
+        two.near.at = Vector3.zero
+    }
+
+    await task.wait(1)
+    expect(two.near.fight.health == 85)
 }
