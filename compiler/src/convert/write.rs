@@ -79,6 +79,15 @@ pub struct Game<'a> {
     constructors: HashMap<u32, Vec<String>>,
     /// Each table constructor's `name = value` fields, in Luau's names.
     named_fields: HashMap<u32, Vec<String>>,
+    /// Each module kept as Luau whose Luau, read as `use "@game/..." as x`
+    /// reads it, types these names: a file that calls only those uses it
+    /// by its path alone.
+    pub luau_typed: HashMap<usize, HashSet<String>>,
+    /// Files whose kept modules are each written with a block of what the
+    /// file calls, since the checker turned the path alone away.
+    pub luau_blocks: HashSet<usize>,
+    /// Files written with a kept module used by its path alone.
+    pub luau_bare: std::cell::RefCell<HashSet<usize>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -279,6 +288,9 @@ impl<'a> Game<'a> {
             made_first: HashMap::new(),
             constructors: HashMap::new(),
             named_fields: HashMap::new(),
+            luau_typed: HashMap::new(),
+            luau_blocks: HashSet::new(),
+            luau_bare: Default::default(),
         };
         for u in units {
             walk_all(&u.chunk.body, &mut |e| {
@@ -1680,12 +1692,22 @@ impl<'g, 'a> Writer<'g, 'a> {
             let _ = writeln!(head, "use \"@game/{}\"", self.g.units[u].path.join("/"));
         }
         for (u, decls) in std::mem::take(&mut self.luau_uses) {
-            let _ = writeln!(
-                head,
-                "use \"@game/{}\" as {} {{",
-                self.g.units[u].path.join("/"),
-                self.g.luau_alias(u)
-            );
+            let path = self.g.units[u].path.join("/");
+            let alias = self.g.luau_alias(u);
+            // The module's Luau types every name this file calls: Rivet
+            // reads them there, so they aren't written twice.
+            if !self.g.luau_blocks.contains(&self.unit)
+                && self
+                    .g
+                    .luau_typed
+                    .get(&u)
+                    .is_some_and(|typed| decls.keys().all(|n| typed.contains(n)))
+            {
+                let _ = writeln!(head, "use \"@game/{path}\" as {alias}");
+                self.g.luau_bare.borrow_mut().insert(self.unit);
+                continue;
+            }
+            let _ = writeln!(head, "use \"@game/{path}\" as {alias} {{");
             for d in decls.values() {
                 let _ = writeln!(head, "    {d}");
             }

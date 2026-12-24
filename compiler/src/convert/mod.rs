@@ -167,7 +167,9 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
         })
         .collect();
     required.sort();
-    let _ = std::fs::remove_dir_all(scratch);
+    // Files the checker refused with a kept module used by its path alone:
+    // written again with a block of what each calls.
+    let mut blocks: HashSet<usize> = HashSet::new();
     loop {
         loop {
             let mut more = false;
@@ -184,7 +186,52 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
                 break;
             }
         }
-        let game = write::Game::new(&units, &types, kept.clone());
+        let mut kept_units: Vec<usize> = kept.iter().copied().filter(|&i| !as_model[i]).collect();
+        kept_units.sort();
+        // A script that holds others kept as Luau, or a world file, is its
+        // folder's `init`, as Rojo writes it.
+        let holds = |path: &[String]| {
+            let inside = |p: &[String]| p.len() > path.len() && p.starts_with(path);
+            kept_units.iter().any(|&j| inside(&units[j].path))
+                || world.iter().any(|(f, _)| {
+                    let p: Vec<String> = f
+                        .trim_start_matches("place/")
+                        .split('/')
+                        .map(str::to_string)
+                        .collect();
+                    inside(&p)
+                })
+        };
+        let kept_paths: Vec<(usize, String)> = kept_units
+            .iter()
+            .map(|&i| {
+                let u = &units[i];
+                let ext = match u.kind {
+                    UnitKind::Server => ".server.luau",
+                    UnitKind::Client => ".client.luau",
+                    UnitKind::Module => ".luau",
+                };
+                let file = if holds(&u.path) {
+                    format!("place/{}/init{ext}", u.path.join("/"))
+                } else {
+                    format!("place/{}{ext}", u.path.join("/"))
+                };
+                (i, file)
+            })
+            .collect();
+        // The Luau kept, where the checker reads a module used by its path
+        // alone.
+        let _ = std::fs::remove_dir_all(scratch);
+        for (i, file) in &kept_paths {
+            let p = scratch.join(file);
+            if let Some(d) = p.parent() {
+                std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+            }
+            std::fs::write(&p, &sources[*i]).map_err(|e| format!("{}: {e}", p.display()))?;
+        }
+        let mut game = write::Game::new(&units, &types, kept.clone());
+        game.luau_typed = luau_typed(scratch, &game, &kept_units);
+        game.luau_blocks = blocks.clone();
         let mut files = Vec::new();
         let mut notes = Vec::new();
         let mut refused = false;
@@ -252,7 +299,6 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
             files.push((usize::MAX, "main.rivet".into(), String::new()));
         }
         // The checker, on the files as they'd be written.
-        let _ = std::fs::remove_dir_all(scratch);
         std::fs::create_dir_all(scratch).map_err(|e| format!("{}: {e}", scratch.display()))?;
         for (_, name, text) in &files {
             std::fs::write(scratch.join(name), text).map_err(|e| e.to_string())?;
@@ -277,41 +323,24 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
             return Err(crate::diag::render_all(&errors, &source));
         }
         if !blamed.is_empty() {
-            kept.extend(blamed);
+            // One that used a kept module by its path alone tries the
+            // blocks before it is kept as Luau.
+            let bare = game.luau_bare.borrow();
+            let retry: Vec<usize> = blamed
+                .iter()
+                .copied()
+                .filter(|i| bare.contains(i) && !blocks.contains(i))
+                .collect();
+            if retry.is_empty() {
+                kept.extend(blamed);
+            } else {
+                blocks.extend(retry);
+            }
             continue;
         }
-        let mut kept_units: Vec<usize> = kept.iter().copied().filter(|&i| !as_model[i]).collect();
-        kept_units.sort();
-        // A script that holds others kept as Luau, or a world file, is its
-        // folder's `init`, as Rojo writes it.
-        let holds = |path: &[String]| {
-            let inside = |p: &[String]| p.len() > path.len() && p.starts_with(path);
-            kept_units.iter().any(|&j| inside(&units[j].path))
-                || world.iter().any(|(f, _)| {
-                    let p: Vec<String> = f
-                        .trim_start_matches("place/")
-                        .split('/')
-                        .map(str::to_string)
-                        .collect();
-                    inside(&p)
-                })
-        };
-        let kept_files: Vec<(String, String, String)> = kept_units
-            .iter()
-            .map(|&i| {
-                let u = &units[i];
-                let ext = match u.kind {
-                    UnitKind::Server => ".server.luau",
-                    UnitKind::Client => ".client.luau",
-                    UnitKind::Module => ".luau",
-                };
-                let file = if holds(&u.path) {
-                    format!("place/{}/init{ext}", u.path.join("/"))
-                } else {
-                    format!("place/{}{ext}", u.path.join("/"))
-                };
-                (file, sources[i].clone(), why[i].clone().unwrap_or_default())
-            })
+        let kept_files: Vec<(String, String, String)> = kept_paths
+            .into_iter()
+            .map(|(i, file)| (file, sources[i].clone(), why[i].clone().unwrap_or_default()))
             .collect();
         let warnings = warned
             .iter()
@@ -341,6 +370,74 @@ pub fn convert(dir: &Path, keep: &[String], scratch: &Path) -> Result<Converted,
             world,
         });
     }
+}
+
+/// Each kept module's names its Luau types, as `use "@game/..." as x` reads
+/// them from `scratch`'s `place/` folder (`packages::luau::read_place`): a
+/// function whose values and result all have types, and a value with one.
+/// What the Luau leaves untyped is `any` there, so it isn't.
+fn luau_typed(
+    scratch: &Path,
+    game: &write::Game,
+    kept: &[usize],
+) -> std::collections::HashMap<usize, HashSet<String>> {
+    use crate::roblox::{ApiType, Sig};
+    fn says_any(t: &ApiType) -> bool {
+        match t {
+            ApiType::Any => true,
+            ApiType::Optional(t) | ApiType::List(t) => says_any(t),
+            ApiType::Map(k, v) => says_any(k) || says_any(v),
+            ApiType::Fn(ps, r) => ps.iter().any(says_any) || says_any(r),
+            ApiType::Tuple(ts) | ApiType::Event(ts) | ApiType::Generic(_, ts) => {
+                ts.iter().any(says_any)
+            }
+            _ => false,
+        }
+    }
+    let typed = |s: &Sig| {
+        s.params.iter().all(|p| !says_any(&p.ty))
+            && s.rest.as_ref().is_none_or(|r| !says_any(r))
+            && !says_any(&s.ret)
+    };
+    let mut out = std::collections::HashMap::new();
+    let Some(root) = tree::place_scripts(scratch) else {
+        return out;
+    };
+    let modules: Vec<usize> = kept
+        .iter()
+        .copied()
+        .filter(|&u| game.units[u].kind == UnitKind::Module)
+        .collect();
+    let uses: Vec<(String, Vec<String>)> = modules
+        .iter()
+        .map(|&u| (game.luau_alias(u), game.units[u].path.clone()))
+        .collect();
+    for (&u, read) in modules
+        .iter()
+        .zip(crate::packages::luau::read_place(&root, &uses))
+    {
+        let Ok(read) = read else { continue };
+        let lib = read.library;
+        let mut names: HashSet<String> = lib
+            .consts
+            .iter()
+            .filter(|(_, t)| !says_any(t))
+            .map(|(n, _)| n.clone())
+            .collect();
+        for (n, _) in &lib.functions {
+            if lib
+                .functions
+                .iter()
+                .filter(|(m, _)| m == n)
+                .all(|(_, s)| typed(s))
+            {
+                names.insert(n.clone());
+            }
+        }
+        names.retain(|n| !lib.left_out.contains_key(n));
+        out.insert(u, names);
+    }
+    out
 }
 
 /// What `rivet convert` says: the files written, those kept as Luau and
