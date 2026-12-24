@@ -3,7 +3,8 @@ use units.{Unit, Kind, add_unit, remove_everyone}
 use crowd.{step_crowd, STEP}
 use orders.{give, carry_on}
 use sight.{look_round, sees, forget_all}
-use fight.{fire}
+use fight.{fire, bury}
+use guns.{run_plants, new_plants}
 
 -- The battle, ten steps a second: who sees whom, who fires, who goes on to the next order, and everybody
 -- a step on.
@@ -20,6 +21,8 @@ pub fn see_and_fire() {
     tick += 1
     look_round()
     fire(tick)
+    run_plants(tick)
+    bury()
 }
 
 pub fn walk() {
@@ -46,6 +49,7 @@ pub fn muster(side: int, kind: Kind, count: int, heart: Vector3) -> [Unit] {
 pub fn clear_battle() {
     remove_everyone()
     forget_all()
+    new_plants()
     tick = 0
 }
 
@@ -136,6 +140,13 @@ test("men told to hold stay there when others walk through them") {
     }
 
     expect(men.find(|unit| unit.at.X < AHEAD.X) == nil)
+}
+
+test("a gun fires at whoever its side sees, and its shells strike") {
+    let foes = muster(2, .Rifleman, 40, Vector3(330, 0, 256))
+    muster(1, .Rifleman, 1, Vector3(270, 0, 256))[1].health = 1000000
+    run(90)
+    expect(foes.filter(|unit| Unit.has(unit)).len() < 40)
 }
 
 bench("a step of a battle, 600 a side") {
