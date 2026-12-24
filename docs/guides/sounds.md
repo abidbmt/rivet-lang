@@ -1,0 +1,155 @@
+# Sounds from a place
+
+A shot from behind the barn, steps in the grass to your left, twelve guns at once. `rivet.sound` plays each from where it is, so that a player with headphones can point at it with eyes shut. A game says what was recorded and how much it says; one line plays it.
+
+[Animations, sounds and images](assets.md) names the files. A click of a menu, or a sound nobody has to find, needs no more than that.
+
+```rivet
+use rivet.sound.{Recording, play}
+
+asset struct Recorded {
+    @id(9120972444)
+    steps: Sound
+
+    @id(9120811299)
+    lid: Sound
+}
+
+client let STEP = Recording(
+    file: Recorded.steps,
+    takes: [(0.25, 0.51), (1.2, 1.46), (2.1, 2.38)],
+    loud: 0.5,
+    carries: 40,
+    warns: 10,
+)
+
+client let LID = Recording(file: Recorded.lid)
+
+client fn stepped(body: BasePart) {
+    play(STEP, follow: || body.Position)
+}
+
+client fn opened(chest: Vector3) {
+    play(LID, chest)
+}
+```
+
+```luau,beside
+local SHEET = "rbxassetid://9120972444"
+local STEPS = { { 0.25, 0.51 }, { 1.2, 1.46 }, { 2.1, 2.38 } }
+local METRE = 1 / 0.28
+local last = 0
+
+local function stepped(body: BasePart)
+	local take = math.random(1, #STEPS)
+
+	if take == last then
+		take = take % #STEPS + 1
+	end
+
+	last = take
+
+	local sound = Instance.new("Sound")
+	sound.SoundId = SHEET
+	sound.PlaybackRegionsEnabled = true
+	sound.PlaybackRegion = NumberRange.new(STEPS[take][1], STEPS[take][2])
+	sound.PlaybackSpeed = 0.95 + math.random() * 0.1
+	sound.Volume = 0.5
+	sound.RollOffMode = Enum.RollOffMode.InverseTapered
+	sound.RollOffMaxDistance = 40 * METRE
+	sound.Parent = body
+
+	-- As late as sound takes to come. A wall, a room, and which of forty sounds matter are still to write.
+	local camera = workspace.CurrentCamera :: Camera
+	local late = (camera.CFrame.Position - body.Position).Magnitude / METRE / 340
+
+	task.delay(late, function()
+		sound:Play()
+	end)
+
+	task.delay(late + 1, function()
+		sound:Destroy()
+	end)
+end
+```
+
+`play` on the player's machine, `client` code. With a place, a sound is heard from there; with `follow`, it goes with a body as that is drawn; with neither, it is in the player's own head: their own steps, their own bolt.
+
+## What a recording says
+
+| Field | What it is | Unless said |
+|---|---|---|
+| `file` | the `Sound` of an `asset struct` | |
+| `takes` | from and to, in seconds of the file; one plays, never the same twice running | all of the file |
+| `loud`, `speed`, `differs` | how loud, how fast (slower is deeper), and by how much each differs from the last | 1, 1, 0.05 |
+| `near`, `carries` | metres: as loud as it gets within the first, gone at the second | 2.5, 60 |
+| `says` | how much it matters: `.Little`, `.Some`, `.Much` or `.Danger` | `.Little` |
+| `warns` | metres: nearer than this it says `.Much`, as a step behind you does | 0 |
+
+A stud is 0.28 metres, as Roblox counts. A place is in studs, as everywhere in Roblox.
+
+`play(STEP, at, loud: 0.5, speed: 1.2)` changes one sound. `load_sounds([STEP, LID])` loads the files before they are needed; one that isn't loaded is late the first time.
+
+## A shot
+
+A bullet is faster than sound. Whoever it passes hears its crack first, from the air beside them, and then the gun, from where it is. `play_shot` works out both:
+
+```rivet
+use rivet.sound.{Gunshot, play_shot}
+
+asset struct Guns {
+    @id(9117399569)
+    sheet: Sound
+}
+
+client let RIFLE = Gunshot(
+    near: Recording(file: Guns.sheet, takes: [(0.2, 0.5), (0.7, 1)], near: 12, carries: 900),
+    mid: Recording(file: Guns.sheet, takes: [(1.2, 2.1)], near: 12, carries: 900),
+    crack: Recording(file: Guns.sheet, takes: [(2.3, 2.4)]),
+)
+
+client remote fn shot(number: int, muzzle: Vector3, way: Vector3) {
+    play_shot(RIFLE, muzzle, way, by: number)
+}
+```
+
+`near` is the gun beside you, `mid` at some 50 metres, `far` at some 300, and `rings` what rings after it. Only `near` is needed; the others make a far gun sound far, which a quiet near one doesn't. `flies: 80` says how many metres the bullet went before something stopped it. `by` is whose gun it is, by any number of the game's own: its next shot cuts the ring of its last, so a burst stays clear.
+
+A bullet that passes within 4 metres of the player is `.Danger`: it always plays, and the others hush for a moment.
+
+## An engine
+
+`keep` plays a sound that goes on until its `end`, round and round:
+
+```rivet
+use rivet.sound.{SteadySound, keep}
+
+asset struct Tractor {
+    @id(9118173739)
+    engine: Sound
+}
+
+client let ENGINE = Recording(file: Tractor.engine, near: 4, carries: 250)
+
+client fn started(hull: BasePart) -> SteadySound {
+    keep(ENGINE, || hull.Position)
+}
+
+client fn turned(engine: SteadySound, revs: number) {
+    engine.set(loud: 0.3 + revs / 5000, speed: revs / 1500)
+}
+```
+
+## What Rivet does with it
+
+- **As late as it is far.** Sound goes 340 metres a second: a gun at 200 metres is heard 0.6 seconds after its flash.
+- **Two ears on a head.** Roblox's own sound leaves the far ear silent from 45 degrees on, and sounds the same ahead and behind. `rivet.sound` puts seven speakers round a measured head, so each ear gets a sound as late and as dull as a real one. A listener who got only recordings pointed at 40 of 40 shots within 15 degrees; with Roblox's own sound, at 23.
+- **Walls.** What is behind one is duller, and stays where it is. A wall is an anchored part that collides and is larger than a person.
+- **Rooms.** A closed room rings, by its size.
+- **What matters plays.** At most 24 sounds from a place play at once, and 6 in the player's own head. A new one takes the place of the one that says least. `says` counts first, and then how loud it is.
+
+`sound_out` is the fader all of it comes out of: a volume setting is `sound_out.Volume = 0.5`.
+
+## In a test
+
+`heard` holds the last hundred sounds this player was given: the recording, from where, how `late`, how `loud`, through how much `walls`, and what it `says`. No file is loaded in a test, so none plays there.

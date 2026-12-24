@@ -1,0 +1,84 @@
+use rivet.sound.{Gunshot, Recording, heard, keep, play, play_shot}
+
+asset struct Recorded {
+    @id(1)
+    sheet: Sound
+}
+
+let METRE = 1 / 0.28
+
+client let STEP = Recording(file: Recorded.sheet, takes: [(1, 1.2), (2, 2.3)], loud: 0.5, near: 2, carries: 40, warns: 10)
+client let LID = Recording(file: Recorded.sheet, takes: [(3, 3.4)])
+
+client let RIFLE = Gunshot(
+    near: Recording(file: Recorded.sheet, takes: [(4, 4.3)], near: 12, carries: 900),
+    mid: Recording(file: Recorded.sheet, takes: [(5, 6)], near: 12, carries: 900),
+    crack: Recording(file: Recorded.sheet, takes: [(7, 7.1)], carries: 60),
+)
+
+client fn name_of(recording: Recording) -> string {
+    if recording == STEP {
+        "step"
+    } else if recording == LID {
+        "lid"
+    } else if recording == RIFLE.near {
+        "near"
+    } else if recording == RIFLE.crack {
+        "crack"
+    } else {
+        "mid"
+    }
+}
+
+client fn rounded(n: number) -> number {
+    math.round(n * 100) / 100
+}
+
+server remote fn told(player: Player, lines: [string]) {
+    for line in lines {
+        print(line)
+    }
+}
+
+client remote fn listen() {
+    let ear = workspace.CurrentCamera!.CFrame.Position
+
+    fn off(x: number, z: number) -> Vector3 {
+        ear + Vector3(x, 0, z) * METRE
+    }
+
+    play(LID)
+    play(STEP, off(5, 0))
+    play(STEP, off(20, 0))
+    play(STEP, off(50, 0))
+    play_shot(RIFLE, off(100, 1), Vector3(-1, 0, 0), by: 1)
+    play_shot(RIFLE, off(0, 15), Vector3(0, 0, 1), by: 2)
+
+    -- Behind a wall of stone, and then behind one of wood.
+    let wall = Part(
+        Size: Vector3(60, 30, 2),
+        Position: ear + Vector3(0, 0, -20),
+        Anchored: true,
+        Material: .Concrete,
+        Parent: workspace,
+    )
+
+    play(STEP, off(0, -15))
+    wall.Material = .WoodPlanks
+    play(STEP, off(0, -15))
+    let engine = keep(LID, || off(3, 0), loud: 0.5)
+    await task.wait(1)
+    engine.end()
+
+    told(heard.map(|it| {
+        let place = if it.at == nil { "own head" } else { "{rounded(it.late)} s late" }
+        "{name_of(it.recording)}: {place}, loud {rounded(it.loud)}, walls {rounded(it.walls)}, says {it.says}, by {it.by}"
+    }))
+}
+
+test("what reaches a player, how late and how loud") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    listen(ana)
+    await task.wait(3)
+}

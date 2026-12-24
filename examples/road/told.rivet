@@ -1,10 +1,11 @@
 use rivet.act.{RATE}
+use rivet.sound.{play}
 use aboard.{Aboard, mine, worker}
 use arena.{me, screen}
 use numbers.{METRE}
 use pointing.{pointed, points_until}
 use shells.{laid}
-use sounds.{play}
+use sounds.{LOADED}
 use things.{Gun, car_of, man_of}
 use vehicle.{Place, Turret}
 use view.{sighted, wish}
@@ -56,7 +57,7 @@ client fn hear_loading(found: Aboard) {
     let gun = gun_of(found) ?? return
 
     if loading and gun.wait == 0 {
-        play("loaded", 1, found.at.Position / METRE, volume: 0.7, speed: 0.8, near: 4, carries: 15)
+        play(LOADED)
     }
 
     loading = gun.wait > 0

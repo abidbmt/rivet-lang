@@ -1,0 +1,704 @@
+-- What a player hears: a sound from where it is, as late as sound comes, for two ears on a head, duller behind a
+-- wall and ringing in a room. When more sounds come at once than anyone can tell apart, those that matter play.
+-- How to use it: docs/guides/sounds.md.
+
+let STUDS = 1 / 0.28        -- in a metre
+let GOES = 340.3            -- metres a second, in air
+let BULLET = 880            -- metres a second, unless the shot says
+
+let PLACED = 24             -- sounds from a place that play at once: more, and none can be told from another
+let OWN = 6                 -- and in the player's own head
+let CUT = 0.04              -- seconds in which a shot takes the place of the same gun's last
+let AHEAD = 0.05            -- seconds before its time a sound is given to Roblox, which starts it to the sample
+
+let FALLS = 3.6             -- decibels lost each time the distance doubles: real ones lose 6, but speakers have less to give
+let EDGE = 0.7              -- of how far it carries: from here on a sound fades to nothing
+
+let WALL_DULLS = 11         -- decibels of its high tones a wall of stone takes
+let WALL_TAKES = 3          -- and of all of it
+let MOST_WALLS = 2.0
+let WALL = 1.6 * STUDS      -- as long and as high as that, or sound bends round it
+
+let CLOSE_BY = 4            -- metres: a bullet that passes so near was meant for this player
+let CRACKS = 40             -- metres from its way that its crack is heard
+let HUSH = 0.25             -- of themselves, for the others while a shot at the player sounds
+let HUSH_FOR = 0.3
+
+-- How much a sound says. When not all can play, those that say more do.
+pub enum Says {
+    Little
+    Some
+    Much
+    Danger
+
+    -- In decibels: how much louder a sound that says nothing would have to be to play instead.
+    fn weight(self) -> number {
+        match self {
+            Little => 0
+            Some => 30
+            Much => 70
+            Danger => 200
+        }
+    }
+}
+
+-- One kind of sound: where it is recorded and how it goes.
+pub struct Recording {
+    file: Sound
+
+    -- From and to, in seconds of the file. One of them plays, never the same twice running. Empty is all of it.
+    takes: [(number, number)] = []
+
+    loud: number = 1
+
+    -- Slower is deeper. Each goes a little faster or slower than the last, by `differs`.
+    speed: number = 1
+    differs: number = 0.05
+
+    -- In metres: as loud as it gets within `near`, and gone at `carries`.
+    near: number = 2.5
+    carries: number = 60
+
+    says: Says = .Little
+
+    -- Within this many metres it says `Much`, as a step behind you does.
+    warns: number = 0
+}
+
+-- A gun: what is heard beside it, at some 50 metres and at some 300, what rings after it, and the crack of its
+-- bullet, which comes from the air beside the player and before the shot.
+pub struct Gunshot {
+    near: Recording
+    mid: Recording? = nil
+    far: Recording? = nil
+    rings: Recording? = nil
+    crack: Recording? = nil
+    bullet: number = BULLET
+}
+
+-- A sound a player was given, or that was left out for others. `rivet test` can ask for them.
+pub struct HeardSound {
+    recording: Recording
+    at: Vector3?
+    late: number
+    loud: number
+    walls: number
+    says: Says
+    by: int
+    played: bool = false
+}
+
+-- A sound that goes on, such as an engine, until `end`.
+pub struct SteadySound {
+    recording: Recording
+    place: fn() -> Vector3?
+    loud: number = 1
+    speed: number = 1
+    ended: bool = false
+
+    fn set(self, loud: number, speed: number = 1) {
+        self.loud = loud
+        self.speed = speed
+    }
+
+    fn end(self) {
+        self.ended = true
+    }
+}
+
+------------------------------------------------------------------------
+-- The rules, which know nothing of Roblox
+------------------------------------------------------------------------
+
+struct RivetCue {
+    heard: HeardSound
+
+    -- A shot cuts the ring of the last one by the same gun.
+    cuts: bool = false
+
+    place: (fn() -> Vector3?)? = nil
+    speed: number = 1
+
+    fn weight(self) -> number {
+        self.heard.says.weight() + 20 * math.log10(math.max(self.heard.loud, 0.0001))
+    }
+}
+
+-- How loud it still is after `far` metres.
+fn after_metres(far: number, near: number, carries: number) -> number {
+    if far >= carries {
+        return 0
+    }
+
+    let left = math.clamp((carries - far) / (carries * (1 - EDGE)), 0, 1)
+    10 ^ (-FALLS / 20 * math.log(math.max(far / near, 1), 2)) * left
+}
+
+-- Where a bullet faster than sound was when its crack left for the ear, and how near it passes in metres. `nil` when
+-- none gets there: the ear is beside the gun or behind it, or something stopped the bullet before.
+fn crack_from(ear: Vector3, gun: Vector3, way: Vector3, flies: number, bullet: number) -> (Vector3, number)? {
+    if bullet <= GOES {
+        return nil
+    }
+
+    let to = (ear - gun) / STUDS
+    let along = to.Dot(way)
+    let passes = (to - way * along).Magnitude
+    let far = along - passes / math.sqrt((bullet / GOES) ^ 2 - 1)
+
+    if far <= 0 or far > flies {
+        return nil
+    }
+
+    (gun + way * (far * STUDS), passes)
+}
+
+-- How much of each recording is in a shot from `far` metres: beside the gun, at 50, at 300.
+fn layers(far: number) -> (number, number, number) {
+    let near = math.clamp((40 - far) / 18, 0, 1)
+    let distant = math.clamp((far - 130) / 90, 0, 1)
+    (math.sqrt(near), math.sqrt((1 - near) * (1 - distant)), math.sqrt(distant))
+}
+
+struct RivetSlot {
+    cue: RivetCue? = nil
+    starts: number = 0
+    ends: number = 0
+
+    -- The start of a sound says more than its ring.
+    fn weight(self, now: number) -> number {
+        let cue = self.cue ?? return -math.huge
+
+        if now >= self.ends {
+            return -math.huge
+        }
+
+        cue.weight() - math.max(now - self.starts - 0.15, 0) * 60
+    }
+}
+
+-- The slot this sound takes, or `nil` when all that play say more.
+fn slot_for(slots: [RivetSlot], cue: RivetCue, now: number) -> int? {
+    var least = cue.weight()
+    var found: int? = nil
+
+    for (i, slot) in slots.enumerate() {
+        let weight = slot.weight(now)
+
+        if weight < least {
+            least = weight
+            found = i
+        }
+    }
+
+    found
+}
+
+------------------------------------------------------------------------
+-- The head. Two speakers on two ears give no place: Roblox leaves the far ear silent from 45 degrees on, and the same
+-- ahead and behind. So what reaches the player comes from seven speakers round a measured head, and gets to each ear
+-- as late and as dull as it did there. It costs the same however many sounds play.
+------------------------------------------------------------------------
+
+-- How sound goes from one side to one ear, fitted to the KEMAR head (Bill Gardner and Keith Martin, MIT, 1994).
+struct RivetEarWay {
+    gain: number
+    late: number
+    shelf: number
+    lift: number
+    peak: number
+    narrow: number
+    push: number
+}
+
+let FRONT_MIDDLE = RivetEarWay(gain: -4.48, late: 0, shelf: 2095, lift: 3.13, peak: 7697, narrow: 1.925, push: -14)
+let FRONT_NEAR = RivetEarWay(gain: -2.49, late: 0, shelf: 2252, lift: 4.62, peak: 7827, narrow: 2.461, push: -12.29)
+let FRONT_FAR = RivetEarWay(gain: -6.29, late: 0.000305, shelf: 3829, lift: -3.56, peak: 7713, narrow: 2.387, push: -14)
+let SIDE_NEAR = RivetEarWay(gain: -3.97, late: 0, shelf: 6372, lift: 6.62, peak: 747, narrow: 0.6, push: 4.92)
+let SIDE_FAR = RivetEarWay(gain: -8.28, late: 0.000707, shelf: 4709, lift: -12.84, peak: 508, narrow: 0.6, push: 3.73)
+let BACK_NEAR = RivetEarWay(gain: -2.52, late: 0, shelf: 11982, lift: 5.36, peak: 7737, narrow: 1.407, push: -14)
+let BACK_FAR = RivetEarWay(gain: -6.5, late: 0.000269, shelf: 3918, lift: -7.37, peak: 1064, narrow: 2.223, push: -2.62)
+
+client fn wire(from: Instance, to: Instance, out: string = "Output", into: string = "Input") {
+    Wire(SourceInstance: from, TargetInstance: to, SourceName: out, TargetName: into, Parent: to)
+}
+
+client fn lay(way: RivetEarWay, from: Instance, pins: [string], head: Instance, ear: string) {
+    let echo = AudioEcho(DryLevel: -80, WetLevel: way.gain, Feedback: 0, RampTime: 0, DelayTime: 0.001 + way.late, Parent: head)
+    let shelf = AudioFilter(FilterType: .HighShelf, Frequency: way.shelf, Gain: way.lift, Parent: head)
+    let peak = AudioFilter(FilterType: .Peak, Frequency: way.peak, Q: way.narrow, Gain: way.push, Parent: head)
+
+    for pin in pins {
+        wire(from, echo, out: pin)
+    }
+
+    wire(echo, shelf)
+    wire(shelf, peak)
+    wire(peak, head, into: ear)
+}
+
+client fn head_of(listener: AudioListener) -> AudioChannelMixer {
+    let head = AudioChannelMixer(Layout: .Stereo, Parent: SoundService)
+    let around = AudioChannelSplitter(Layout: .Surround_7_1_4, Parent: SoundService)
+    wire(listener, around)
+
+    for (near, far) in [("Left", "Right"), ("Right", "Left")] {
+        lay(FRONT_MIDDLE, around, ["Center"], head, near)
+        lay(FRONT_NEAR, around, [near, "Top{near}"], head, near)
+        lay(FRONT_FAR, around, [near, "Top{near}"], head, far)
+        lay(SIDE_NEAR, around, ["Surround{near}"], head, near)
+        lay(SIDE_FAR, around, ["Surround{near}"], head, far)
+        lay(BACK_NEAR, around, ["Back{near}", "TopBack{near}"], head, near)
+        lay(BACK_FAR, around, ["Back{near}", "TopBack{near}"], head, far)
+    }
+
+    head
+}
+
+------------------------------------------------------------------------
+-- The world round the player
+------------------------------------------------------------------------
+
+-- What stands between: 1 for a wall of stone, 0.6 for one of wood. What moves, and what is smaller than a person, lets
+-- sound round it.
+client fn walls_between(from: Vector3, to: Vector3) -> number {
+    let way = to - from
+    let far = way.Magnitude
+    var at = from
+    var walls = 0.0
+
+    for _ in 1..8 {
+        let hit = workspace.Raycast(at, to - at) ?? break
+        let part = hit.Instance
+        let size = part.Size
+        let big = math.max(size.X, size.Y, size.Z) > WALL and size.X + size.Y + size.Z - math.max(size.X, size.Y, size.Z) - math.min(size.X, size.Y, size.Z) > WALL
+
+        if part.Anchored and part.CanCollide and big {
+            walls += match hit.Material {
+                Wood | WoodPlanks | Glass | Plaster | Fabric => 0.6
+                _ => 1
+            }
+        }
+
+        if walls >= MOST_WALLS {
+            return MOST_WALLS
+        }
+
+        at = hit.Position + way / far * 0.05
+
+        if (at - from).Magnitude >= far {
+            break
+        }
+    }
+
+    walls
+}
+
+-- How many metres to the first thing that way, when it is one that stands still.
+client fn still_part(from: Vector3, way: Vector3) -> number? {
+    let hit = workspace.Raycast(from, way) ?? return nil
+    if hit.Instance.Anchored { hit.Distance / STUDS } else { nil }
+}
+
+-- How closed the room round a point is, from 0 in a field to 1, and how many metres to its walls.
+client fn room_round(at: Vector3) -> (number, number) {
+    var closed = 0
+    var far = 0.0
+
+    for i in 0..7 {
+        let turn = i * math.pi / 4 + 0.2
+        let wall = still_part(at, Vector3(math.sin(turn), 0, math.cos(turn)) * (14 * STUDS))
+        closed += if wall == nil { 0 } else { 1 }
+        far += wall ?? 14
+    }
+
+    let under = still_part(at, Vector3(0, 9 * STUDS, 0)) != nil
+    (closed / 8 * if under { 1 } else { 0.25 }, far / 8)
+}
+
+------------------------------------------------------------------------
+-- What plays
+------------------------------------------------------------------------
+
+struct RivetVoice {
+    slot: RivetSlot
+    player: AudioPlayer
+    wall: AudioFilter? = nil
+    place: Attachment? = nil
+    cut_at: number? = nil
+}
+
+struct RivetWaiting {
+    cue: RivetCue
+    due: number
+}
+
+struct RivetSteady {
+    kept: SteadySound
+    voice: RivetVoice
+    walls: number = 0
+    looked: number = 0
+}
+
+client let ear = AudioListener(AudioInteractionGroup: "Rivet")
+client let ear_at = Attachment(Name: "RivetEar")
+
+-- Where all of it comes out. A game's setting for loudness goes on its `Volume`.
+pub client let sound_out = AudioFader(Name: "RivetSound")
+
+client let room = AudioFader(Name: "RivetRoom")
+client let ring = AudioReverb(DryLevel: -80, WetLevel: -16, DecayTime: 1.5, HighCutFrequency: 3000)
+client let own = AudioFader(Name: "RivetOwn")
+client let placed: [RivetVoice] = []
+client let in_head: [RivetVoice] = []
+client let waiting: [RivetWaiting] = []
+client let going: [RivetSteady] = []
+client let loading: [string: AudioPlayer] = [:]
+client let last: [Recording: int] = [:]
+client let luck = Random.new()
+client var hushed_until = 0.0
+
+-- The last hundred sounds, the newest last: what a test asks for.
+pub client let heard: [HeardSound] = []
+
+client fn voice(from_a_place: bool) -> RivetVoice {
+    if not from_a_place {
+        let player = AudioPlayer(Parent: SoundService)
+        wire(player, own)
+        return RivetVoice(slot: RivetSlot(), player: player)
+    }
+
+    let place = Attachment(Name: "RivetSound", Parent: workspace.Terrain)
+    let player = AudioPlayer(Parent: place)
+    let wall = AudioFilter(FilterType: .HighShelf, Frequency: 1800, Gain: 0, Parent: place)
+
+    -- How loud it is at the ear, what is between and how the room rings are worked out here: Roblox's own walls move a
+    -- sound to the middle of the wall, and its rooms change with the player's graphics level.
+    let emitter = AudioEmitter(AcousticSimulationEnabled: false, AudioInteractionGroup: "Rivet", Parent: place)
+    emitter.SetDistanceAttenuation([0: 1, 10000: 1])
+    wire(player, wall)
+    wire(wall, emitter)
+    wire(wall, room)
+    RivetVoice(slot: RivetSlot(), player: player, wall: wall, place: place)
+}
+
+client fn load(file: Sound) -> AudioPlayer {
+    let id = file.SoundId
+
+    if let found = loading[id] {
+        return found
+    }
+
+    let made = AudioPlayer(Asset: id, Parent: SoundService)
+    loading[id] = made
+    made
+}
+
+-- Loads recordings before they are needed. One that isn't loaded is late the first time.
+pub client fn load_sounds(recordings: [Recording]) {
+    for recording in recordings {
+        load(recording.file)
+    }
+}
+
+client fn ear_place() -> Vector3 {
+    ear_at.WorldPosition
+}
+
+client fn hear(recording: Recording, at: Vector3?, late: number, loud: number, says: Says, by: int, place: (fn() -> Vector3?)?, cuts: bool, speed: number) {
+    load(recording.file)
+    var says = says
+    var share = loud * recording.loud
+    var walls = 0.0
+
+    if let from = at {
+        let far = (from - ear_place()).Magnitude / STUDS
+
+        if recording.warns > far and says.weight() < Says.Much.weight() {
+            says = .Much
+        }
+
+        share *= after_metres(far, recording.near, recording.carries)
+
+        if share < 0.003 {
+            return
+        }
+
+        walls = walls_between(ear_place(), from)
+        share *= 10 ^ (-WALL_TAKES * walls / 20)
+    }
+
+    let given = HeardSound(recording: recording, at: at, late: late, loud: share, walls: walls, says: says, by: by)
+    heard.push(given)
+
+    if heard.len() > 100 {
+        heard.remove(1)
+    }
+
+    waiting.push(RivetWaiting(cue: RivetCue(heard: given, cuts: cuts, place: place, speed: speed), due: SoundService.GetMixerTime() + late))
+}
+
+-- Plays a sound: from `at`, or in the player's own head without it. `follow` says where it is while it plays, such as
+-- `|| body.Position`, so that it goes with a body as that is drawn. `by` is whose it is, by a number of the game's own.
+pub client fn play(recording: Recording, at: Vector3? = nil, follow: (fn() -> Vector3?)? = nil, loud: number = 1, speed: number = 1, by: int = 0) {
+    let from = at ?? if let place = follow { place() } else { nil }
+    let late = if from == nil { 0 } else { (from! - ear_place()).Magnitude / STUDS / GOES }
+    hear(recording, from, late, loud, recording.says, by, follow, false, speed)
+}
+
+-- Plays somebody else's shot, from the gun at `at` along `way`: the crack of the bullet where it passes, then the gun as
+-- it sounds from so far. `flies` is how many metres the bullet goes before something stops it.
+pub client fn play_shot(gun: Gunshot, at: Vector3, way: Vector3, flies: number = 600, by: int = 0) {
+    let ear = ear_place()
+    let far = (at - ear).Magnitude / STUDS
+    let late = far / GOES
+    var says = Says.Some
+
+    if let (from, passes) = crack_from(ear, at, way.Unit, flies, gun.bullet) {
+        if passes < CLOSE_BY {
+            says = .Danger
+        }
+
+        if let crack = gun.crack {
+            if passes < CRACKS {
+                let there = (from - at).Magnitude / STUDS / gun.bullet + (ear - from).Magnitude / STUDS / GOES
+                hear(crack, from, there, (2 / math.max(passes, 2)) ^ 0.75, says, by, nil, false, 1)
+            }
+        }
+    }
+
+    -- What wasn't recorded from farther off is the nearest there is.
+    let (near, mid, distant) = layers(far)
+    let parts = [(gun.near, near), (gun.mid ?? gun.near, mid), (gun.far ?? gun.mid ?? gun.near, distant)]
+    let shares: [Recording: number] = [:]
+
+    for (recording, share) in parts {
+        shares[recording] = math.max(shares[recording] ?? 0, share)
+    }
+
+    for (recording, share) in shares {
+        if share > 0.05 {
+            hear(recording, at, late, share, says, by, nil, true, 1)
+        }
+    }
+
+    if let rings = gun.rings {
+        hear(rings, at, late, 1, .Little, by, nil, true, 1)
+    }
+}
+
+-- Plays a sound that goes on, such as an engine, where `place` says it is, until its `end`.
+pub client fn keep(recording: Recording, place: fn() -> Vector3?, loud: number = 1, speed: number = 1) -> SteadySound {
+    let kept = SteadySound(recording: recording, place: place, loud: loud, speed: speed)
+    let voice = voice(true)
+    voice.player.Asset = recording.file.SoundId
+    voice.player.Looping = true
+    voice.player.Volume = 0
+
+    if recording.takes.len() > 0 {
+        let (from, to) = recording.takes[1]
+        voice.player.PlaybackRegion = NumberRange(from, to)
+        voice.player.LoopRegion = NumberRange(from, to)
+    }
+
+    voice.player.Play(nil)
+    going.push(RivetSteady(kept: kept, voice: voice))
+    kept
+}
+
+-- One of a recording's takes, never the same twice running.
+client fn take_of(recording: Recording, long: number) -> (number, number) {
+    let count = recording.takes.len()
+
+    if count == 0 {
+        return (0, long)
+    }
+
+    var number = luck.NextInteger(1, count)
+
+    if number == last[recording] {
+        number = number % count + 1
+    }
+
+    last[recording] = number
+    recording.takes[number]
+}
+
+client fn start(next: RivetWaiting, now: number) {
+    let cue = next.cue
+    let given = cue.heard
+    let voices = if given.at == nil { in_head } else { placed }
+
+    if cue.cuts {
+        for voice in voices {
+            let old = voice.slot.cue ?? continue
+
+            if old.heard.by == given.by and old.cuts and voice.cut_at == nil and voice.slot.starts < next.due - 0.01 {
+                voice.cut_at = next.due
+                voice.slot.ends = math.min(voice.slot.ends, next.due + CUT)
+            }
+        }
+    }
+
+    let i = slot_for(voices.map(|voice| voice.slot), cue, now) ?? return
+    given.played = true
+
+    if given.says == .Danger {
+        hushed_until = math.max(hushed_until, next.due + HUSH_FOR)
+    }
+
+    let recording = given.recording
+    let voice = voices[i]
+    let player = voice.player
+    player.Stop(nil)
+
+    if player.Asset != recording.file.SoundId {
+        player.Asset = recording.file.SoundId
+    }
+
+    let (from, to) = take_of(recording, load(recording.file).TimeLength)
+    let speed = recording.speed * cue.speed * (1 + luck.NextNumber(-recording.differs, recording.differs))
+    player.PlaybackRegion = NumberRange(from, to)
+    player.PlaybackSpeed = speed
+    player.TimePosition = from
+    player.Volume = volume_of(cue, now)
+
+    if let at = given.at {
+        voice.place!.WorldPosition = at
+        voice.wall!.Gain = -WALL_DULLS * given.walls
+    }
+
+    player.Play(math.max(next.due, now))
+    voice.cut_at = nil
+    voice.slot = RivetSlot(cue: cue, starts: next.due, ends: next.due + (to - from) / speed)
+}
+
+client fn volume_of(cue: RivetCue, now: number) -> number {
+    let hushed = cue.heard.says != .Danger and cue.heard.at != nil and now < hushed_until
+    cue.heard.loud * if hushed { HUSH } else { 1 }
+}
+
+client fn go_on(voice: RivetVoice, now: number) {
+    let cue = voice.slot.cue ?? return
+    var left = 1.0
+
+    if let from = voice.cut_at {
+        left = 1 - math.clamp((now - from) / CUT, 0, 1)
+    }
+
+    if left == 0 or now >= voice.slot.ends {
+        if left == 0 {
+            voice.player.Stop(nil)
+        }
+
+        voice.cut_at = nil
+        voice.slot = RivetSlot()
+        return
+    }
+
+    let volume = volume_of(cue, now) * left
+
+    if volume != voice.player.Volume {
+        voice.player.Volume = volume
+    }
+
+    if let place = cue.place {
+        voice.place!.WorldPosition = place() ?? return
+    }
+}
+
+client fn go_on_kept(it: RivetSteady, now: number) -> bool {
+    let kept = it.kept
+    let voice = it.voice
+
+    if kept.ended {
+        voice.place!.Destroy()
+        return false
+    }
+
+    let recording = kept.recording
+    let found = kept.place()
+
+    if found == nil {
+        voice.player.Volume = 0
+    }
+
+    let at = found ?? return true
+
+    let far = (at - ear_place()).Magnitude / STUDS
+
+    if now > it.looked + 0.25 {
+        it.looked = now
+        it.walls = if far < recording.carries { walls_between(ear_place(), at) } else { 0 }
+        voice.wall!.Gain = -WALL_DULLS * it.walls
+    }
+
+    voice.place!.WorldPosition = at
+    voice.player.PlaybackSpeed = recording.speed * kept.speed
+    voice.player.Volume = recording.loud * kept.loud * after_metres(far, recording.near, recording.carries) * 10 ^ (-WALL_TAKES * it.walls / 20)
+    true
+}
+
+client {
+    let out = AudioLimiter(MaxLevel: -1, Release: 0.1, Parent: SoundService)
+    let speakers = AudioDeviceOutput(Parent: SoundService)
+    ear_at.Parent = workspace.Terrain
+    ear.Parent = ear_at
+
+    for made in [sound_out, room, ring, own] {
+        made.Parent = SoundService
+    }
+
+    wire(head_of(ear), sound_out)
+    wire(room, ring)
+    wire(ring, sound_out)
+    wire(own, sound_out)
+    wire(sound_out, out)
+    wire(out, speakers)
+
+    for _ in 1..PLACED {
+        placed.push(voice(true))
+    }
+
+    for _ in 1..OWN {
+        in_head.push(voice(false))
+    }
+
+    on RunService.PreRender {
+        if let camera = workspace.CurrentCamera {
+            ear_at.WorldCFrame = camera.CFrame
+        }
+
+        let now = SoundService.GetMixerTime()
+
+        waiting.retain(|next| {
+            if next.due > now + AHEAD {
+                return true
+            }
+
+            if not load(next.cue.heard.recording.file).IsReady {
+                return next.due > now - 1
+            }
+
+            start(next, now)
+            false
+        })
+
+        for voice in placed {
+            go_on(voice, now)
+        }
+
+        for voice in in_head {
+            go_on(voice, now)
+        }
+
+        going.retain(|it| go_on_kept(it, now))
+    }
+
+    every(0.25) {
+        let (closed, far) = room_round(ear_place())
+        ring.WetLevel = -16 + 19 * closed
+        ring.DecayTime = if closed > 0.5 { 0.25 + 0.08 * far } else { 1.5 }
+        ring.HighCutFrequency = 3000 + 4500 * closed
+    }
+}

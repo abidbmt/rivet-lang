@@ -1,3 +1,4 @@
+use rivet.sound.{play, play_shot}
 use aboard.{aboard, carrier, mine}
 use arena.{screen}
 use ground.{my_ground}
@@ -5,7 +6,7 @@ use hit.{hit, machine}
 use numbers.{METRE}
 use rays.{meets}
 use shells.{Shell, fly}
-use sounds.{play}
+use sounds.{BLAST, CANNON, EARTH_HIT, GLANCED, PIERCED}
 use things.{Mark, Seat, Sight, car_of}
 
 -- What is seen and heard of a shot: the flash, the shell on its way, and where it meets something. It flies here by the
@@ -57,21 +58,21 @@ client fn struck(at: Vector3, how: Mark) {
     match how {
         Dust => {
             puff(at, 1.6, 1.4, EARTH)
-            play("earth", 3, at, volume: 0.6, speed: 0.6, near: 6, carries: 250)
+            play(EARTH_HIT, at * METRE)
         }
         Spark => {
             puff(at, 0.7, 0.25, SPARK, bright: true)
-            play("steel", 3, at, volume: 0.9, speed: 0.8, near: 6, carries: 500)
+            play(GLANCED, at * METRE)
         }
         Hole => {
             puff(at, 1, 0.3, FIRE, bright: true)
             puff(at, 1.4, 1.6, SMOKE)
-            play("steel", 3, at, volume: 1, speed: 0.55, near: 8, carries: 600)
+            play(PIERCED, at * METRE)
         }
         Blast => {
             puff(at, 1.8, 0.2, FIRE, bright: true)
             puff(at, 3, 1.8, SMOKE)
-            play("gun", 4, at, volume: 0.9, speed: 0.4, near: 10, carries: 900)
+            play(BLAST, at * METRE)
         }
     }
 }
@@ -104,8 +105,7 @@ pub client fn see(sight: Sight) {
             -- The crew's own smoke is small, or they would see nothing else.
             let ours = mine_in(number)
             puff(at + way * if ours { 4 } else { 1 }, if ours { 0.7 } else { 1.8 }, if ours { 0.35 } else { 0.9 }, SMOKE)
-            play("gun", 4, at, volume: 1, speed: 0.55, near: 12, carries: 1200)
-            play("echo", 1, at, volume: 0.6, speed: 0.6, near: 40, carries: 1500)
+            play_shot(CANNON, at * METRE, way, by: number)
         }
         Struck(at, how) => struck(at, how)
     }
