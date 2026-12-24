@@ -126,6 +126,10 @@ MISTAKES = [
     ('frames as uneven as the clock is read','let SLACK = 0.1','let SLACK = 0'),
     ('who stopped at the first look is never seen','(asks or self.stopped.len() > 0) and','asks and'),
     ('told of before its row is made','            if near and not known {\n','            if near and not known {\n                viewer.knows[thing.id] = self.at.tick\n'),
+    ('the others read in the middle of a step', 'if self.server { of.track.near } else { of.track.memories[self.tick - 1]?.near ?? of.near }', 'of.near'),
+    ('a rider a frame behind the car of all', 'self.sits(thing) ?? thing.track.drawn', 'thing.track.drawn'),
+    ('a crash heard twice', 'thing?.player == self.me or thing?.track?.together == true {', 'thing?.player == self.me {'),
+    ('the step to come finds the others where they stood long ago','            self.stand_all(self.at.tick + 1)\n',''),
 ]
 
 

@@ -1,11 +1,8 @@
 """Plants one mistake at a time in how others are drawn, and says which test finds it.
 
-    python3 tests/others/mistakes.py [numbers]    # all of them: about 2 minutes
-
-Each is tried on the tests of `kinds.rivet` alone, then of `touch.rivet`, `edges.rivet`, `lead.rivet`, `own.rivet` and `small.rivet`, then on the whole folder.
+    python3 tests/others/mistakes.py [numbers]    # all of them: about 25 minutes
 """
 import os, re, shutil, subprocess, sys, tempfile
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -53,11 +50,8 @@ MISTAKES = [
     ('act', 'a body a step at a time', 'let near = rules.near_blends.blend(old, track.nears[i + 1], math.max(moment - from, 0) / (to - from))', 'let near = rules.near_walks.copy(old)'),
     ('act', 'a body judged at another moment than its place', 'if self.rules.is_vehicle(of) { self.present } else { self.view - self.rules.nearer }', 'self.view'),
     ('act', 'hands to come untold', 'let COMING = 12', 'let COMING = 0'),
-    ('act', 'the others read in the middle of a step', 'if self.server { of.track.near } else { of.track.memories[self.tick - 1]?.near ?? of.near }', 'of.near'),
     ('act', "another's new hands unheeded", '?? track.last_hands!, HARDLY) {\n                self.must = true', '?? track.last_hands!, HARDLY) {\n                self.must = self.must'),
     ('act', 'a car of all put elsewhere eased', 'run.put = run.put or track.put', 'run.put = run.put'),
-    ('act', 'a rider a frame behind the car of all', 'self.sits(thing) ?? thing.track.drawn', 'thing.track.drawn'),
-    ('act', 'a crash heard twice', 'thing?.player == self.me or thing?.track?.together == true {', 'thing?.player == self.me {'),
     ('act', 'a clock put right at once', 'let MOST_SLOWLY = 6', 'let MOST_SLOWLY = 0'),
     ('act', 'who watches sends nothing', 'if self.led().len() > 0 {', 'if self.own() != nil {'),
     ('act', 'a car of everybody waits for who gets its wheel', '            if not track.together {\n                track.memories = [:]\n                thing.near', '            track.memories = [:]\n\n            if not track.together {\n                thing.near'),
@@ -96,13 +90,11 @@ MISTAKES = [
 ]
 
 
-def failed(library, alone):
+def failed(library):
     """The first test that fails with this library, or nothing."""
     with tempfile.TemporaryDirectory() as folder:
         copy = Path(folder) / 'others'
         shutil.copytree(HERE, copy)
-        if alone:
-            (copy / f'{alone}.rivet').replace(copy / 'main.rivet')
         for name, text in library.items():
             (Path(folder) / f'{name}.rivet').write_text(text)
         try:
@@ -119,7 +111,7 @@ def failed(library, alone):
 def one(number):
     file, name, right, wrong = MISTAKES[number]
     library = dict(LIBRARY, **{file: LIBRARY[file].replace(right, wrong, 1)})
-    found = failed(library, 'kinds') or failed(library, 'touch') or failed(library, 'edges') or failed(library, 'lead') or failed(library, 'own') or failed(library, 'small') or failed(library, None)
+    found = failed(library)
     print(f'{"found  " if found else "MISSED "} {number:2} {name}{": " + found if found else ""}', flush=True)
     return bool(found)
 
@@ -130,6 +122,7 @@ for number in numbers:
         sys.exit(f'the framework no longer has the line of the mistake `{MISTAKES[number][1]}`: point {__file__} to where it is now')
 if '--lines' in sys.argv:
     sys.exit()
-with ThreadPoolExecutor(3) as pool:
-    found = list(pool.map(one, numbers))
+
+# One at a time: `rivet test` runs its tests side by side already.
+found = [one(number) for number in numbers]
 print(f'{sum(found)} of {len(found)} found')

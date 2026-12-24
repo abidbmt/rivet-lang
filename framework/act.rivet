@@ -3538,8 +3538,10 @@ pub struct Screen[N, O, K, H, E] {
         self.guess.all = self.at.all
         self.guess.by_id = self.at.by_id
 
-        -- The step to come reads where the others are now.
-        each(self.stopped, self.led(), |thing| thing.id, |thing| stand(thing.track, self.at.tick + 1, self.place_now(thing)))
+        -- The step to come, which draws her on her way there, reads where all are now.
+        if self.led().len() > 0 {
+            self.stand_all(self.at.tick + 1)
+        }
 
         self.run_vehicles(dt)
 
