@@ -1392,3 +1392,33 @@ test("a press while the line gets a second slower sounds once") {
     print("wrong: {wrong.join("; ")}")
     expect(wrong.len() == 0)
 }
+
+test("her steps run again once for what the server alone knew, also when it is told in two messages") {
+    let ana = await join("Ana")
+    var pushes = 0
+    var backs = 0
+
+    for seed in 1..6 {
+        let r = rig(ana, || rules(|one, at| {
+            one.near.load = string.rep(string.char(65 + at.tick % 26), 600)
+        }), jitter: 0.03, seed: seed)
+
+        let all = [r.server.add(ana), r.server.add(ana)]
+        r.run(120)
+        let was = r.screen.backs
+
+        for _ in 1..6 {
+            for one in all {
+                one.near.x += 10
+            }
+
+            pushes += 1
+            r.run(60)
+        }
+
+        backs += r.screen.backs - was
+    }
+
+    print("{pushes} times, and her steps ran again {backs} times")
+    expect(backs == pushes)
+}
