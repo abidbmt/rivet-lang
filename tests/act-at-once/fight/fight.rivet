@@ -201,7 +201,7 @@ fn sweep(f: Fighter, at: Now, n: int, struck: [int]) {
 
         let seen = at.seen(foe).near
 
-        if seen.doing is .Dead or seen.doing is .Dodge and seen.since.age() < SAFE {
+        if seen.doing is .Dead or (seen.doing is .Dodge and seen.since.age() < SAFE) {
             continue
         }
 

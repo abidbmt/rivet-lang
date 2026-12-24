@@ -318,7 +318,7 @@ client remote fn guard_by_eye(yaw: number, shields: bool) {
             let move = other.near.kind.kit().move(fighting.move() ?? continue)
             let age = fighting.since.age()
             let near = (place.Position - me.near.at).Magnitude < 3 * METRE
-            hands.guard = hands.guard or move.throws == nil and near and age > move.winds - 0.06 and age < move.winds + move.cuts
+            hands.guard = hands.guard or (move.throws == nil and near and age > move.winds - 0.06 and age < move.winds + move.cuts)
         }
     }
 }

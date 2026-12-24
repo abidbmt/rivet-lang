@@ -553,6 +553,9 @@ pub struct Tree {
     /// What stands after a `??` with an operator in it and no brackets round
     /// it, `size - 2` in `left ?? size - 2`.
     pub unbracketed: std::collections::HashSet<ExprId>,
+    /// Each `a and b` that stands beside an `or` with no brackets round it, in
+    /// the order they are written.
+    pub loose_ands: Vec<ExprId>,
 }
 
 impl Tree {

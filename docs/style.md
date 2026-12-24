@@ -353,7 +353,7 @@ fn chore_color(chore: Chore) -> Color3 {
 
 Strangers changed our games and wrote down each line they had to read again. Nearly always it was one of these six.
 
-**Brackets where `and` meets `or`.** `and` goes first, but nobody should have to remember it. More than two conditions in one line are better as names, one for each case, and the line that decides says which.
+**Brackets where `and` meets `or`.** `and` goes first, but nobody should have to remember it: a line without them warns, and `rivet fix` writes them. More than two conditions in one line are better as names, one for each case, and the line that decides says which.
 
 ```rivet
 struct Sentry {

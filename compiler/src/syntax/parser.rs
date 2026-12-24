@@ -1977,7 +1977,14 @@ impl Parser<'_> {
                         Tok::Percent => (BinOp::Mod, L_CAST),
                         _ => (BinOp::Pow, L_UNARY),
                     };
-                    let (right, _) = self.binary(right_min)?;
+                    let (right, right_level) = self.binary(right_min)?;
+                    if op == BinOp::Or {
+                        for (side, level) in [(left, level), (right, right_level)] {
+                            if level == L_AND {
+                                self.tree.loose_ands.push(side);
+                            }
+                        }
+                    }
                     ExprKind::Binary(op, left, right)
                 }
             };

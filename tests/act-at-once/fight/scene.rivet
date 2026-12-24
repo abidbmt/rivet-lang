@@ -405,7 +405,7 @@ pub fn wrong_poses(scene: Scene, seen: Seen, name: string, off: int) -> (int, in
 
         for tick in math.max(step - off, 1)..math.min(step + off, scene.last()) {
             let line = scene.line(name, tick)
-            right = right or line.clip == pose.clip and math.abs(line.age - pose.age) <= 0.02 + math.abs(step - tick) / 60
+            right = right or (line.clip == pose.clip and math.abs(line.age - pose.age) <= 0.02 + math.abs(step - tick) / 60)
         }
 
         if not right {

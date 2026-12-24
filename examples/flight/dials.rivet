@@ -385,7 +385,7 @@ pub client fn show_dials(on_what: Shown, camera: Camera, body: Body, inside: Ins
 
     for name in ["speed", "left", "height", "right", "power"] {
         if let label = dials.words[name] {
-            label.Visible = outside or on_what == .Helmet and name != "right" and name != "power"
+            label.Visible = outside or (on_what == .Helmet and name != "right" and name != "power")
         }
     }
 }

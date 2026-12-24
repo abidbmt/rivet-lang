@@ -131,7 +131,7 @@ pub fn step(plane: Aircraft, at: Step[Near, Nothing, Nothing, Hands, Nothing]) {
     let anew = asks and not near.asked
     near.asked = asks
 
-    if near.body.at.Y < 4 or at.server and anew {
+    if near.body.at.Y < 4 or (at.server and anew) {
         if at.server {
             begin(plane, at.things(), hands.meet)
         } else {

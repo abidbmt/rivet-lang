@@ -19,7 +19,7 @@ fn idle_by_block(side: Side) -> [int: Group] {
     let groups: [int: Group] = [:]
 
     for unit in Unit {
-        if unit.side != side or unit.task != nil or unit.going and unit.march != nil or unit.foe != nil {
+        if unit.side != side or unit.task != nil or (unit.going and unit.march != nil) or unit.foe != nil {
             continue
         }
 

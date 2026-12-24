@@ -219,7 +219,7 @@ pub fn grey_pilot(grey: Grey, near: Near, tick: int, stick: Stick, players: [Air
         least = 1500
     }
 
-    let mood = if new != nil and hunter > FAR { Mood.Waits } else if least > FAR or grey.mood == .Returns and least > BACK { Mood.Returns } else { Mood.Hunted }
+    let mood = if new != nil and hunter > FAR { Mood.Waits } else if least > FAR or (grey.mood == .Returns and least > BACK) { Mood.Returns } else { Mood.Hunted }
 
     if mood != grey.mood {
         grey.mood = mood
