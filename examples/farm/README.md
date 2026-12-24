@@ -30,7 +30,8 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [others.rivet](others.rivet), [far.rivet](far.rivet) | The other soldiers on the screen. Who is near is worked out by themselves, in at most 1.5 ms a frame. Whoever is far away waits until a move could be seen |
 | [steps.rivet](steps.rivet) | Who is far away takes a step from a row that all share: each way of going is walked once, by the same rules as a near soldier, and kept as 32 poses |
 | [pose.rivet](pose.rivet), [skeleton.rivet](skeleton.rivet) | How a soldier's body stands, from what everybody is told of them |
-| [feet.rivet](feet.rivet), [arms.rivet](arms.rivet), [fall.rivet](fall.rivet) | Where the feet step, what the left hand does in a reload, and how a body falls. No recorded movement plays |
+| [feet.rivet](feet.rivet), [arms.rivet](arms.rivet), [fall.rivet](fall.rivet) | Where the feet step, what the left hand does in a reload, and how a body falls |
+| [swings.rivet](swings.rivet) | How a foot goes in the steps a walk doesn't have, measured from recordings: a stop, down on the knee, a quick step and stairs. Where it lands is worked out, never recorded |
 | [worn.rivet](worn.rivet) | The body that wears the pose, in its side's uniform |
 | [shown.rivet](shown.rivet), [sounds.rivet](sounds.rivet) | The gun in your hands, the flash, the marks, the sounds |
 | [clips.rivet](clips.rivet) | The hands' clips |
@@ -42,4 +43,4 @@ W, A, S and D walk, Shift runs, C crouches, Q and E lean, Space climbs what is u
 
 ## Whose work is in it
 
-[credits.toml](credits.toml) says who made each file in `art/` and what lets the game use it; a build stops at one without its line. The heights of a foot in one step of the walk and the run, in feet.rivet, are from Microsoft Rocketbox too, [MIT](ROCKETBOX-LICENSE.txt), and the clips in clips.rivet from DJMaesen's carbine.
+[credits.toml](credits.toml) says who made each file in `art/` and what lets the game use it; a build stops at one without its line. The heights of a foot in one step of the walk and the run, in feet.rivet, are from Microsoft Rocketbox too, [MIT](ROCKETBOX-LICENSE.txt), and the clips in clips.rivet from DJMaesen's carbine. The recorded steps in swings.rivet are from Ohio State's and Carnegie Mellon's recordings, both named in credits.toml.

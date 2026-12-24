@@ -100,19 +100,7 @@ fn sends(evening: Evening, officer: Trooper, squad: Squad, place: Place, ways: W
 }
 
 fn weakest(evening: Evening, squads: [Squad]) -> Squad? {
-    var best: Squad? = nil
-    var least = math.huge
-
-    for squad in squads {
-        let men = strong(evening, squad)
-
-        if men < least {
-            best = squad
-            least = men
-        }
-    }
-
-    best
+    squads.least(|squad| strong(evening, squad))
 }
 
 -- The officer is at the place that is ours farthest out: by truck from the camp, on foot from the last one.
