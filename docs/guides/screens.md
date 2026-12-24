@@ -48,7 +48,7 @@ screen.Parent = playerGui
 
 ## Properties that follow
 
-A property follows what its value reads. When a `var` it reads changes, by `=` or through its name (`names.push(x)`, `stats.coins += 1`), the property is set again, through every function the value calls:
+A property follows what its value reads, through every function the value calls. When a `var` it reads changes, the property is set again:
 
 ```rivet
 client var coins = 0
@@ -118,6 +118,35 @@ end
 ```
 
 When `got_coins` sets `coins`, the first label's text is set again; the second label reads nothing that changed, so nothing is done to it. Changes one after another, `first = top` then `last = bottom`, set what follows them once, after both.
+
+A `var` that holds a struct, list or map is followed into it, and the change may be made through any name: the `var`'s own, a loop's, a `let`'s, or that of a function given one of the rows. Every label below shows the new coins after `pay_all`, and after `pay`:
+
+```rivet
+struct Row {
+    name: string
+    coins: int = 0
+}
+
+client var rows = [Row(name: "Ana"), Row(name: "Bo")]
+
+client fn board() -> Frame {
+    Frame() {
+        for row in rows {
+            TextLabel(Text: "{row.name}: {row.coins} coins")
+        }
+    }
+}
+
+client fn pay(row: Row, coins: int) {
+    row.coins += coins
+}
+
+client fn pay_all() {
+    for row in rows {
+        pay(row, 5)
+    }
+}
+```
 
 A loop that makes an Instance each turn meets this too. Every Part below follows `x`, so all of them would end where the last one is; Rivet warns, and shows the line that keeps each turn's value:
 

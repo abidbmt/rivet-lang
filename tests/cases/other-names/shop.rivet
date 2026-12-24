@@ -1,0 +1,20 @@
+pub struct Row {
+    name: string
+    coins: int = 0
+
+    fn earn(self, by: int) {
+        self.coins += by
+    }
+}
+
+pub var stock: [Row] = []
+
+pub fn sell_all() {
+    for one in stock {
+        one.coins += 1
+    }
+}
+
+pub fn refill() {
+    stock = [Row(name: "Axe"), Row(name: "Bow")]
+}

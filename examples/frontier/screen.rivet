@@ -5,7 +5,7 @@ use rules.{Kind}
 use rivet.note.{note}
 use rivet.time.{clock, clock_to}
 use look.{side_color, PANEL_COLOR, TEXT_COLOR, GOOD, BAD, GRASS_COLOR, TREE_COLOR, WATER_COLOR, GOLD_COLOR, STONE_COLOR, BERRY_COLOR, TOP_BAR, MINIMAP, PANEL_WIDTH, PANEL_HEIGHT}
-use show.{shown, known, ground, buildings_changed}
+use show.{shown, known, ground}
 use wire.{Commander}
 use view.{focus_x, focus_z, height}
 use controls.{Act, selected, picked_building, hint, drag_from, drag_to, acts, act_label, act_cost, slot, can_pay}
@@ -300,8 +300,6 @@ client fn minimap() -> Frame {
 }
 
 client fn selection_text() -> string {
-    let _ = buildings_changed
-
     if picked_building != 0 {
         let building = known[picked_building] ?? return ""
         let view = building.view

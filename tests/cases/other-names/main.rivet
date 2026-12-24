@@ -1,0 +1,334 @@
+-- A screen shows a change to what a `var` holds through whatever name makes
+-- it: a loop's, a `let`'s, a function's, another list's, a method's.
+use shop.{Row, stock, sell_all, refill}
+
+fn pay(row: Row) {
+    row.coins += 1
+}
+
+fn fill(list: [Row]) {
+    list.push(Row(name: "Cy"))
+}
+
+-- Top to bottom, as the list lays them out.
+fn text_of(list: Frame) -> string {
+    var labels = list.GetChildren().filter(|child| child is TextLabel).map(|child| (child as? TextLabel)!)
+    labels.sort(|a, b| a.LayoutOrder < b.LayoutOrder)
+    var all = ""
+
+    for label in labels {
+        all += "{label.Text} "
+    }
+
+    all
+}
+
+fn board(rows: [Row]) -> Frame {
+    Frame() {
+        UIListLayout()
+
+        for row in rows {
+            TextLabel(Text: "{row.name}{row.coins}")
+        }
+    }
+}
+
+test("a loop changes each") {
+    var rows = [Row(name: "Ana"), Row(name: "Bo")]
+    let list = board(rows)
+
+    for row in rows {
+        row.coins += 1
+    }
+
+    expect(text_of(list) == "Ana1 Bo1 ")
+}
+
+test("one taken by name") {
+    var rows = [Row(name: "Ana"), Row(name: "Bo")]
+    let list = board(rows)
+    let row = rows[1]
+    row.coins += 1
+    expect(text_of(list) == "Ana1 Bo0 ")
+}
+
+test("a function changes one") {
+    var rows = [Row(name: "Ana"), Row(name: "Bo")]
+    let list = board(rows)
+    pay(rows[1])
+    expect(text_of(list) == "Ana1 Bo0 ")
+}
+
+test("a function fills the list") {
+    var rows = [Row(name: "Ana"), Row(name: "Bo")]
+    let list = board(rows)
+    fill(rows)
+    expect(text_of(list) == "Ana0 Bo0 Cy0 ")
+}
+
+test("a `let` takes the last out, and what it gives is used") {
+    var rows = [Row(name: "Ana"), Row(name: "Bo")]
+    let list = board(rows)
+    let last = rows.pop()
+    expect(last?.name == "Bo")
+    expect(text_of(list) == "Ana0 ")
+}
+
+fn paid(row: Row) -> int {
+    row.coins += 1
+    row.coins
+}
+
+fn pay_first(rows: [Row]) -> int {
+    return paid(rows[1])
+}
+
+test("a call that gives a value, in a condition, a `let` and a last line") {
+    var rows = [Row(name: "Ana"), Row(name: "Bo")]
+    let list = board(rows)
+
+    if paid(rows[1]) == 1 {
+        expect(text_of(list) == "Ana0 Bo0 ")
+    }
+
+    expect(text_of(list) == "Ana1 Bo0 ")
+    let now = pay_first(rows)
+    expect(now == 2)
+    expect(text_of(list) == "Ana2 Bo0 ")
+
+    let give = || paid(rows[2])
+    expect(give() == 1)
+    expect(text_of(list) == "Ana2 Bo1 ")
+}
+
+test("one row in two lists, and a `var` that holds it alone") {
+    let ana = Row(name: "Ana")
+    var rows = [ana, Row(name: "Bo")]
+    var best = [ana]
+    var picked: Row? = nil
+    let all = board(rows)
+    let top = board(best)
+    let one = TextLabel(Text: "{picked?.coins ?? 0}")
+    picked = rows[1]
+    rows[1].coins = 7
+    expect(text_of(all) == "Ana7 Bo0 ")
+    expect(text_of(top) == "Ana7 ")
+    expect(one.Text == "7")
+
+    for row in best {
+        row.coins = 8
+    }
+
+    expect(text_of(all) == "Ana8 Bo0 ")
+    expect(one.Text == "8")
+}
+
+test("a struct a map holds") {
+    var by_name: [string: Row] = [:]
+    by_name["Ana"] = Row(name: "Ana")
+    let label = TextLabel(Text: "{by_name["Ana"]?.coins ?? 0}")
+    let ana = by_name["Ana"] ?? return
+    ana.coins = 3
+    expect(label.Text == "3")
+
+    for (_, row) in by_name {
+        row.coins += 1
+    }
+
+    expect(label.Text == "4")
+}
+
+var shop = [Row(name: "Axe"), Row(name: "Bow")]
+
+fn discount(by: int) {
+    for one in shop {
+        if one.name == "Bow" {
+            continue
+        }
+
+        one.coins -= by
+    }
+}
+
+fn first_of(list: [Row]) -> Row {
+    list[1]
+}
+
+test("a top-level `var`, changed in a function that names it another way") {
+    let list = board(shop)
+    discount(2)
+    expect(text_of(list) == "Axe-2 Bow0 ")
+    first_of(shop).coins = 5
+    expect(text_of(list) == "Axe5 Bow0 ")
+}
+
+test("a loop that waits tells each as it goes") {
+    var rows = [Row(name: "Ana"), Row(name: "Bo")]
+    let list = board(rows)
+    var seen = ""
+
+    for row in rows {
+        row.coins += 1
+        await task.wait()
+        seen += "{text_of(list)}/"
+    }
+
+    expect(seen == "Ana1 Bo0 /Ana1 Bo1 /")
+}
+
+test("a row made here is told once it is in the list") {
+    var rows: [Row] = []
+    let list = board(rows)
+    let row = Row(name: "Ana")
+    row.coins = 4
+    rows.push(row)
+    row.coins += 1
+    expect(text_of(list) == "Ana5 ")
+}
+
+test("a method that changes its struct, and a function of another file") {
+    refill()
+    let list = board(stock)
+    stock[1].earn(5)
+    expect(text_of(list) == "Axe5 Bow0 ")
+
+    sell_all()
+    expect(text_of(list) == "Axe6 Bow1 ")
+
+    for row in stock {
+        row.earn(1)
+    }
+
+    expect(text_of(list) == "Axe7 Bow2 ")
+    stock.clear()
+}
+
+struct Side {
+    name: string
+    scores: [int] = []
+    bags: [string: [int]] = [:]
+}
+
+fn add_to(scores: [int], more: int) {
+    scores.push(more)
+}
+
+test("lists in a struct, in a map and in a list") {
+    var sides = [Side(name: "red"), Side(name: "blue")]
+    var grid = [[1, 2], [3, 4]]
+    let label = TextLabel(Text: "{sides[1].scores.len()} {sides[1].bags["a"]?.len() ?? 0}")
+    let corner = TextLabel(Text: "{grid[2][1]}")
+
+    for side in sides {
+        add_to(side.scores, 3)
+        side.bags["a"] = [1]
+    }
+
+    expect(label.Text == "1 1")
+
+    let red = sides[1]
+    let bag = red.bags["a"] ?? return
+    bag.push(2)
+    red.scores.clear()
+    expect(label.Text == "0 2")
+
+    let row = grid[2]
+    row[1] = 9
+    expect(corner.Text == "9")
+}
+
+test("what a screen doesn't read is not told: a block it made stays") {
+    var rows = [Row(name: "Ana"), Row(name: "Bo")]
+    var scores = [1, 2]
+    let other = [3]
+    let side = Side(name: "red", scores: [4])
+
+    let frame = Frame() {
+        if rows.len() > 1 {
+            Frame(Name: "many")
+        }
+
+        if scores.len() > 1 {
+            Frame(Name: "scored")
+        }
+    }
+
+    let many = frame.FindFirstChild("many")
+    let scored = frame.FindFirstChild("scored")
+
+    for row in rows {
+        row.coins += 1
+    }
+
+    other.push(5)
+    side.scores.push(6)
+    expect(frame.FindFirstChild("many") == many)
+    expect(frame.FindFirstChild("scored") == scored)
+
+    let same = scores
+    same.push(7)
+    expect(frame.FindFirstChild("scored") != scored)
+}
+
+event fn clicked(by: int)
+
+test("a handler and a function value change it by another name") {
+    var rows = [Row(name: "Ana")]
+    let list = board(rows)
+    let ana = rows[1]
+
+    on clicked until list |by| {
+        ana.coins += by
+    }
+
+    clicked(4)
+    await task.wait()
+    expect(text_of(list) == "Ana4 ")
+
+    let twice = |row: Row| {
+        row.coins *= 2
+    }
+
+    twice(ana)
+    expect(text_of(list) == "Ana8 ")
+}
+
+entity struct Foe {
+    name: string
+    health: int = 100
+}
+
+struct Aim {
+    foe: Foe
+}
+
+fn hit(foe: Foe) {
+    foe.health -= 10
+}
+
+test("an entity a `var` holds, alone, in a list and in a struct") {
+    let bat = Foe.add(name: "Bat")
+    var target: Foe? = nil
+    var foes = [bat]
+    var aims = [Aim(foe: bat)]
+    let alone = TextLabel(Text: "{target?.health ?? 0}")
+    let listed = TextLabel(Text: "{foes[1].health}")
+    let deep = TextLabel(Text: "{aims[1].foe.health}")
+    let shown = || "{alone.Text} {listed.Text} {deep.Text}"
+
+    target = bat
+    hit(bat)
+    expect(shown() == "90 90 90")
+
+    for foe in Foe {
+        foe.health -= 1
+    }
+
+    expect(shown() == "89 89 89")
+
+    if let foe = target {
+        foe.health = 5
+    }
+
+    expect(shown() == "5 5 5")
+}
