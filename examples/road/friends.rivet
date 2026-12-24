@@ -35,7 +35,7 @@ fn who(number: int) -> string {
 test("programs take the seats that are left, and make room for players") {
     let ana = await join("Ana")
     await task.wait(3.5)
-    let number = man(ana).seat!.number
+    let number = man(ana).seat!.car
     expect(who(number) == "Ana program program")
 
     -- To the gun: the program there takes the wheel.

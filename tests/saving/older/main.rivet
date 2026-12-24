@@ -1,0 +1,31 @@
+-- The game before an update, for `storm.luau`: its servers run on beside those of `newer/`, over the same saves.
+enum Rank {
+    Rookie
+    Veteran
+}
+
+enum Hold {
+    Fit
+    Down(left: int)
+}
+
+struct Item {
+    name: string
+    rank: Rank = .Rookie
+}
+
+saved struct Purse {
+    count: int = 0
+    gems: int = 10
+    rank: Rank = .Rookie
+    hold: Hold = .Fit
+    bag: [Item] = []
+    best: [string: int] = [:]
+}
+
+fn give(from: Player, to: Player) -> bool {
+    await Purse.trade(from, to, |a, b| {
+        a.gems -= 1
+        b.gems += 1
+    })
+}

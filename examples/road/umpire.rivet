@@ -115,7 +115,7 @@ pub fn give_up(number: int) {
 @limit(per_second: 3)
 pub server remote fn give_it_up(player: Player) {
     let who = arena.of(player).find(|mover| man_of(mover.near) != nil) ?? return
-    give_up((man_of(who.near)?.seat ?? return).number)
+    give_up((man_of(who.near)?.seat ?? return).car)
 }
 
 fn mind(post: Post, tick: int) {
@@ -155,7 +155,7 @@ fn begin_again(post: Post, mover: Mover) {
     let back = post.crew.filter(|one| {
         let (man, _) = one
         let seat = man_of(man.near)?.seat
-        arena.at.thing(man.id) != nil and (seat == nil or seat?.number == post.number)
+        arena.at.thing(man.id) != nil and (seat == nil or seat?.car == post.number)
     })
 
     for (man, _) in back {

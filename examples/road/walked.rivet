@@ -1,4 +1,4 @@
-use aboard.{aboard, carrier, mine}
+use aboard.{aboard, mine}
 use arena.{arena, screen}
 use drawn.{men}
 use fleet.{Model}
@@ -47,7 +47,7 @@ client var watching = false
 client fn in_the_bed() {
     for mover in screen.things() {
         let man = man_of(screen.near(mover)) ?? continue
-        let truck = carrier(man.seat ?? continue) ?? continue
+        let truck = screen.at.thing((man.seat ?? continue).car) ?? continue
         let found = aboard(truck) ?? continue
         let body = men[mover.id] ?? continue
 
@@ -223,7 +223,7 @@ test("a man in the road is thrown aside") {
     await task.wait(1)
     press_seat(ben)
     await task.wait(0.5)
-    let (_, car) = numbered(man(ana).seat!.number)!
+    let (_, car) = numbered(man(ana).seat!.car)!
     man(ben).at = ground.on_road(car.at.X + 12)
     hold(ben, 0, 0, 0)
     hold(ana, 1, 0, 0)
@@ -231,7 +231,7 @@ test("a man in the road is thrown aside") {
 
     for _ in 1..240 {
         await task.wait()
-        let (_, car) = numbered(man(ana).seat!.number)!
+        let (_, car) = numbered(man(ana).seat!.car)!
         let there: Vector3 = car.at.PointToObjectSpace(man(ben).at)
 
         if math.abs(there.X) < 0.9 and math.abs(there.Z) < 1.7 {

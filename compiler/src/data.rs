@@ -510,7 +510,7 @@ pub fn show(
             Some(raw) => match rivet_value(p, raw, *ty) {
                 Some(v) => v,
                 None => format!(
-                    "{}  -- not a `{}`: the game gives its default",
+                    "{}  -- not a `{}`: the game has its default, and this stays until it sets another",
                     raw.write(),
                     p.types.name(*ty)
                 ),

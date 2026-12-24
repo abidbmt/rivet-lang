@@ -1252,7 +1252,8 @@ fn write_with(
         && !program.mine_shows.is_empty()
         && program.structs.iter().any(|s| s.saved || s.per_player);
     let syncs = side == Side::Server && !testing && !program.synced.is_empty();
-    if keyed_rows || mine_sent || syncs {
+    let saves = side == Side::Server && !testing && program.structs.iter().any(|s| s.saved);
+    if keyed_rows || mine_sent || syncs || saves {
         w.lines(crate::runtime::SAME);
     }
     if syncs {
@@ -1582,7 +1583,11 @@ fn write_with(
     let cases = program.kept_enums(&kept);
     let sets = saves_set(program, &kept, &cases);
     if codec {
-        w.lines(&crate::runtime::codec(sets, !cases.is_empty()));
+        w.lines(&crate::runtime::codec(
+            sets,
+            !cases.is_empty(),
+            !saved.is_empty(),
+        ));
         if !mine.is_empty() {
             w.lines(crate::runtime::MIRROR);
         }
@@ -1624,7 +1629,7 @@ fn write_with(
         w.line("rivet_per_player_start()");
     }
     if side == Side::Client && !mirrored.is_empty() {
-        w.lines(&crate::runtime::codec(sets, !cases.is_empty()));
+        w.lines(&crate::runtime::codec(sets, !cases.is_empty(), false));
         if story {
             w.lines(crate::runtime::MINE_STORY);
         } else {

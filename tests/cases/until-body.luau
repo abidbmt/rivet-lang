@@ -25,7 +25,6 @@ end
 local greet, give_life
 local players_in: {any} = {}
 local players_loading: {any} = {}
-local players_heard: boolean = false
 local greeters: {any} = {}
 
 @native local function player_comes(player)
@@ -96,14 +95,9 @@ end
 end
 
 @native local function hear_players()
-	if players_heard then
-		return
-	end
-
-	players_heard = true
 	local always = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
 
-	rivet_tie(Players.PlayerAdded:Connect(rivet_thread("`on` at rivet/players.rivet:81", function(player)
+	rivet_tie(Players.PlayerAdded:Connect(rivet_thread("`on` at rivet/players.rivet:76", function(player)
 		if player.Presence == Enum.PlayerPresence.Connected then
 			player_comes(player)
 		else
@@ -111,7 +105,7 @@ end
 		end
 	end, true)), always)
 
-	rivet_tie(Players.PlayerRemoving:Connect(rivet_thread("`on` at rivet/players.rivet:89", function(player)
+	rivet_tie(Players.PlayerRemoving:Connect(rivet_thread("`on` at rivet/players.rivet:84", function(player)
 		player_leaves(player)
 	end, true)), always)
 
@@ -133,7 +127,7 @@ end
 	local run = g.heard
 	g.stays[player] = stay
 
-	task.spawn(rivet_thread("`spawn` at rivet/players.rivet:112", function()
+	task.spawn(rivet_thread("`spawn` at rivet/players.rivet:107", function()
 		rivet_run(run, player, stay)
 	end))
 end
@@ -174,7 +168,6 @@ end
 hear_players()
 
 @native local function Players_entered(self, heard, life)
-	hear_players()
 	local g: {any} = {heard = heard, stays = {}, live = true}
 	table.insert(greeters, g)
 
@@ -182,19 +175,17 @@ hear_players()
 		greet(g, player)
 	end
 
-	life:Connect(rivet_thread("`on` at rivet/players.rivet:145", function()
+	life:Connect(rivet_thread("`on` at rivet/players.rivet:143", function()
 		drop_greeter(g)
 	end, true))
 end
 
 local function Players_playing(self)
-	hear_players()
 	return table.clone(players_in)
 end
 
 local spawners: {any} = {}
 local livings: {any} = {}
-local lives_heard: boolean = false
 
 @native local function life_stops(player, l: {any})
 	local it = l.watch
@@ -395,14 +386,9 @@ local function lives_come(player, stay)
 end
 
 local function hear_lives()
-	if lives_heard then
-		return
-	end
-
-	lives_heard = true
 	local always = setmetatable({ a = false, b = false, items = false, up = false }, rivet_lives)
 
-	local _11 = rivet_thread("`entered` at rivet/lives.rivet:185", function(player, stay)
+	local _11 = rivet_thread("`entered` at rivet/lives.rivet:180", function(player, stay)
 		lives_come(player, stay)
 	end, true)
 
@@ -412,7 +398,6 @@ end
 hear_lives()
 
 @native local function Players_spawned(self, heard, life)
-	hear_lives()
 	local s: {any} = {heard = heard, lives = {}, live = true}
 	table.insert(spawners, s)
 
@@ -420,7 +405,7 @@ hear_lives()
 		give_life(s, player)
 	end
 
-	life:Connect(rivet_thread("`on` at rivet/lives.rivet:205", function()
+	life:Connect(rivet_thread("`on` at rivet/lives.rivet:203", function()
 		drop_spawner(s)
 	end, true))
 end

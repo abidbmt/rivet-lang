@@ -3,7 +3,7 @@
 `run.py` writes small valid Rivet programs at random and looks for one the compiler gets wrong. It asks two things of each program:
 
 - It prints the same at -O0 and at -O1.
-- It prints the same as its **twin**, the program written another way: a value moved into a `let`, a function written out in place, a block wrapped in a function, two independent lines swapped, every name changed, an inner name that takes the name of something outside it. A bug that both levels share only shows here.
+- It prints the same as its **twin**, the program written another way: a value moved into a `let`, a function written out in place, a block wrapped in a function, two independent lines swapped, every name changed, an inner name that takes the name of something outside it, what every program shares moved into a file of its own. A bug that both levels share only shows here.
 
 Luau that Luau refuses, and a compiler that crashes or takes over 20 seconds, are findings too. Each finding is cut down to a short program that still fails.
 
@@ -42,7 +42,7 @@ To cover a new form of Rivet, add a line for it to the list of its type in `Make
 
 What it can't write yet, so nothing here has looked for a bug in it:
 
-- a program of more than one file, `use`, `pub` and `impl`
+- `impl`, more than two files, and files that use each other in a circle
 - a screen, input, a tween, an area or a sound: on a player's side it writes only values, lists, structs, entities, waits and remotes
 - `number`s with a fraction, but for a few, and `Vector3`, `CFrame` and `buffer`
 - `every`, a generic function or struct of its own, and a trait but `Scored`

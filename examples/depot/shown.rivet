@@ -12,7 +12,8 @@ use map.{base_of}
 -- where it should be within a few frames.
 
 let SLIDES = 10             -- how fast it slides over: the larger the faster
-let STEADY = 4              -- how fast it takes to a new way: the smaller the calmer it turns
+let STEADY = 3              -- how fast it takes to a new way: the smaller the calmer it turns
+let SURE = 0.6              -- of its pace: slower than this for a while, and it keeps facing as it did
 let STRIDE = 0.55           -- how far through a step of the legs each stud takes it
 let LEADS = 0.35            -- seconds that a unit follows a click before the server has spoken
 
@@ -224,13 +225,22 @@ pub client fn paint(id: int, picked: bool) {
 }
 
 client fn turn(unit: Shown, dt: number) {
-    -- In a crowd a man is pushed this way and that: he faces where he has been going for a while.
-    unit.going = unit.going.Lerp(unit.lead ?? unit.speed, math.min(dt * STEADY, 1))
+    let pace = unit.kind.pace()
+
+    -- In a crowd a man is pushed this way and that: he faces where he has been going for a while, and a slow
+    -- step tells little of that. A click he obeys at once.
+    if let lead = unit.lead {
+        unit.going = lead
+    } else {
+        let share = math.min(unit.speed.Magnitude / pace, 1)
+        unit.going = unit.going.Lerp(unit.speed, math.min(dt * STEADY * share * share, 1))
+    }
+
     var way = unit.going
 
     if let foe = shown[unit.foe] {
         way = foe.part.Position - unit.part.Position
-    } else if way.Magnitude < unit.kind.pace() / 4 {
+    } else if way.Magnitude < pace * SURE {
         return
     }
 

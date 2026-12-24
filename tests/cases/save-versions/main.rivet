@@ -1,0 +1,206 @@
+-- One save, and versions of the game that hold other things in it: what this one can't read stays as it was saved.
+enum Rank {
+    Rookie
+    Veteran
+}
+
+enum Hold {
+    Fit
+    Down(left: int)
+}
+
+struct Item {
+    name: string
+    rank: Rank = .Rookie
+}
+
+struct Gate {
+    key: string
+    open: bool
+}
+
+saved struct Soldier {
+    name: string = ""
+    rank: Rank = .Rookie
+    level: int = 1
+    hold: Hold = .Fit
+    bag: [Item] = []
+    gates: [Gate] = []
+    ranks: [Rank] = []
+    best: [string: int] = [:]
+    medals: Set[Rank] = Set([])
+    pet: Item? = nil
+}
+
+var reasons: [string] = []
+
+on Soldier.not_loaded |_, why| {
+    reasons.push(why)
+}
+
+fn store() -> DataStore {
+    DataStoreService.GetDataStore("Soldier")!
+}
+
+fn put(player: Player, raw: [string: any]) {
+    await store().SetAsync("player_{player.UserId}", raw)
+}
+
+fn kept(player: Player) -> [string: any] {
+    let (raw, _) = await store().GetAsync("player_{player.UserId}")
+    raw as? [string: any] ?? [:]
+}
+
+-- A value of the save, found by its keys: `bag.2.rank`.
+fn at(raw: [string: any], path: string) -> string {
+    var here: any = raw
+
+    for key in string.split(path, ".") {
+        if let list = here as? [any] {
+            if let i = int.parse(key) {
+                if i <= list.len() {
+                    here = list[i]
+                    continue
+                }
+            }
+        }
+
+        let map = here as? [string: any] ?? return "nothing"
+        here = map[key] ?? return "nothing"
+    }
+
+    "{here}"
+}
+
+fn newer() -> [string: any] {
+    let down: [string: any] = ["left": 60, "by": "Ivan"]
+    let sword: [string: any] = ["name": "sword", "rank": "Legend", "shine": 7]
+    let lamp: [string: any] = ["name": "lamp", "rank": "Veteran", "shine": 8]
+    let north: [string: any] = ["key": "north", "open": true]
+    let south: [string: any] = ["key": "south", "open": "half"]
+    let pet: [string: any] = ["name": "Rex", "rank": "Veteran", "fed": 3]
+
+    [
+        "name": "Karl",
+        "rank": "Legend",
+        "level": 2.5,
+        "hold": ["Down": down],
+        "bag": [sword, lamp],
+        "gates": [north, south],
+        "ranks": ["Veteran", "Legend", "Rookie"],
+        "best": ["jump": 2.5, "run": 9],
+        "medals": ["Legend": true, "Veteran": true],
+        "pet": pet,
+        "born": 5,
+    ]
+}
+
+test("what this game can't read has its default, and stays saved as it was") {
+    let ana = await join("Ana")
+    await leave(ana)
+    await put(ana, newer())
+    let back = await join("Ana")
+    let soldier = Soldier.of(back)!
+    expect(soldier.name == "Karl")
+    expect(soldier.rank == .Rookie)
+    expect(soldier.level == 1)
+    expect(soldier.bag.len() == 2 and soldier.bag[1].rank == .Rookie and soldier.bag[2].rank == .Veteran)
+    expect(soldier.gates.len() == 1)
+    expect(soldier.ranks.len() == 2)
+    expect(soldier.best["jump"] == nil and soldier.best["run"] == 9)
+    expect(soldier.medals.len() == 1)
+    soldier.name = "Emil"
+    await leave(back)
+    let raw = await kept(ana)
+    expect(at(raw, "name") == "Emil")
+    expect(at(raw, "rank") == "Legend")
+    expect(at(raw, "level") == "2.5")
+    expect(at(raw, "hold.Down.left") == "60" and at(raw, "hold.Down.by") == "Ivan")
+    expect(at(raw, "bag.1.rank") == "Legend" and at(raw, "bag.1.shine") == "7" and at(raw, "bag.2.shine") == "8")
+    expect(at(raw, "gates.2.open") == "half")
+    expect(at(raw, "ranks.1") == "Veteran" and at(raw, "ranks.2") == "Rookie" and at(raw, "ranks.3") == "Legend")
+    expect(at(raw, "best.jump") == "2.5")
+    expect(at(raw, "medals.Legend") == "true")
+    expect(at(raw, "pet.fed") == "3")
+    expect(at(raw, "born") == "5")
+}
+
+test("what the game sets is saved over it") {
+    let ana = await join("Ana")
+    await leave(ana)
+    await put(ana, newer())
+    let back = await join("Ana")
+    let soldier = Soldier.of(back)!
+    soldier.rank = .Veteran
+    soldier.level += 1
+    soldier.best["jump"] = 4
+    soldier.bag[1].rank = .Veteran
+    soldier.hold = .Fit
+    expect(await Soldier.save(back))
+
+    -- Set back to its default, it is that.
+    soldier.rank = .Rookie
+    await leave(back)
+    let raw = await kept(ana)
+    expect(at(raw, "rank") == "Rookie")
+    expect(at(raw, "level") == "2")
+    expect(at(raw, "best.jump") == "4")
+    expect(at(raw, "bag.1.rank") == "Veteran" and at(raw, "bag.1.shine") == "7")
+    expect(at(raw, "hold") == "Fit")
+}
+
+test("it goes with a thing that is moved, and with a case that changes") {
+    let ana = await join("Ana")
+    await leave(ana)
+    await put(ana, newer())
+    let back = await join("Ana")
+    let soldier = Soldier.of(back)!
+    let sword = soldier.bag[1]
+    soldier.bag = soldier.bag.filter(|item| item.name == "lamp")
+    soldier.pet = sword
+    soldier.hold = .Down(left: 59)
+    soldier.gates = []
+    await leave(back)
+    let raw = await kept(ana)
+    expect(at(raw, "pet.name") == "sword" and at(raw, "pet.rank") == "Legend" and at(raw, "pet.shine") == "7")
+    expect(at(raw, "bag.1.shine") == "8" and at(raw, "bag.2") == "nothing")
+    expect(at(raw, "hold.Down.left") == "59" and at(raw, "hold.Down.by") == "Ivan")
+    expect(at(raw, "gates.1.key") == "south")
+}
+
+test("a server older than a save it can't read leaves it alone, and the game hears why") {
+    let ana = await join("Ana")
+    await leave(ana)
+    let raw = newer()
+    raw["rivet_versions"] = ["{game.PlaceId}": game.PlaceVersion + 1]
+    await put(ana, raw)
+    reasons.clear()
+    let back = await join("Ana")
+    expect(Soldier.of(back) == nil)
+    expect(reasons.len() == 1)
+    print(reasons[1])
+    expect(not await Soldier.save(back))
+    await leave(back)
+    expect(at(await kept(ana), "rank") == "Legend")
+}
+
+test("a server older than a save it can read takes it") {
+    let ana = await join("Ana")
+    await leave(ana)
+    let down: [string: any] = ["left": 60, "by": "Ivan"]
+
+    let raw: [string: any] = [
+        "name": "Karl",
+        "hold": ["Down": down],
+        "born": 5,
+        "rivet_versions": ["{game.PlaceId}": game.PlaceVersion + 1],
+    ]
+
+    await put(ana, raw)
+    let back = await join("Ana")
+    expect(Soldier.of(back)!.name == "Karl")
+    await leave(back)
+    let after = await kept(ana)
+    expect(at(after, "born") == "5" and at(after, "hold.Down.by") == "Ivan")
+    expect(at(after, "rivet_versions.{game.PlaceId}") == "{game.PlaceVersion + 1}")
+}

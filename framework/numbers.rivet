@@ -1,5 +1,6 @@
 -- For the numbers `rivet dev` changes while a match runs: the framework says which step it is about to
 -- run, so that a number changes at the same step on the server and on every player's side, also when
--- one of them runs a step again. Only the build `rivet dev` sends to Studio holds this call.
+-- one of them runs a step again. The server also says how many steps the player farthest ahead runs
+-- before it, and a change waits that long. Only the build `rivet dev` sends to Studio holds this call.
 
-pub fn numbers_at(_name: string, _tick: int) {}
+pub fn numbers_at(_name: string, _tick: int, _ahead: (fn() -> int)? = nil) {}

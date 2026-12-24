@@ -1,0 +1,48 @@
+slips.rivet:31:13: warning: this takes an item out of `coins` while this loop walks it, so the loop passes over the next one
+  31 |             coins.remove(i)
+     |             ^^^^^^^^^^^^^^^
+    help: keep the items that stay with `coins.retain(|item| ...)`, or walk a copy, `for item in coins.copy()`
+slips.rivet:37:13: warning: `drop_coin` takes an item out of `coins` while this loop walks it, so the loop passes over the next one
+  37 |             drop_coin(coin)
+     |             ^^^^^^^^^^^^^^^
+    help: keep the items that stay with `coins.retain(|item| ...)`, or walk a copy, `for item in coins.copy()`
+slips.rivet:68:15: warning: `points >= 10` on line 66 takes all of these already, so this branch never runs
+  68 |     } else if points >= 50 {
+     |               ^^^^^^^^^^^^
+    help: put this test above that one
+slips.rivet:70:15: warning: `points >= 10` on line 66 takes all of these already, so this branch never runs
+  70 |     } else if 100 < points and team == "red" {
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: put this test above that one
+slips.rivet:92:45: warning: `CFrame` after it says where the part is and how it is turned, so this `Position` is lost
+  92 |     let part = Part(Name: "Lava", Position: Vector3(0, 4, 0), CFrame: at)
+     |                                             ^^^^^^^^^^^^^^^^
+    help: remove `Position`, or work it into the `CFrame`
+slips.rivet:93:5: warning: line 94 sets `part.Color` again, so this value is lost
+  93 |     part.Color = Color3.fromRGB(255, 0, 0)
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: remove the line, or set what it was meant for
+slips.rivet:111:5: warning: two players' `coins` change one after the other, so a server that stops between their saves loses it or doubles it
+  111 |     seller.coins += cost
+      |     ^^^^^^^^^^^^^^^^^^^^
+     help: change both in `Purse.trade(a, b, |x, y| { ... })`, which saves both or neither
+slips.rivet:144:9: warning: `shop_screen` puts its ScreenGui in `gui`, but a line of this block goes in the block's Instance, so its `Parent` is lost
+  144 |         shop_screen(gui)
+      |         ^^^^^^^^^^^^^^^^
+     help: make it on a line of its own before the block: `let _ = shop_screen(gui)`
+slips.rivet:163:56: warning: `Text` calls `text`, a function value, so it is set once and won't follow `line`
+  163 |     let label = |text: fn() -> string| TextLabel(Text: text())
+      |                                                        ^^^^^^
+     help: take the value itself as `text`, not a function that works it out, in a function of the file: a screen in that follows what it is given
+slips.rivet:167:24: warning: `label` is a function value, so `Text` in it is set once and won't follow `line`
+  167 |     let shown = [label(|| line), given("{line}!"), TextLabel(Text: shout())]
+      |                        ^^^^^^^
+     help: make `label` a function of the file, outside this one: a screen in that follows what it is given
+slips.rivet:167:40: warning: `given` is a function value, so `Text` in it is set once and won't follow `line`
+  167 |     let shown = [label(|| line), given("{line}!"), TextLabel(Text: shout())]
+      |                                        ^^^^^^^^^
+     help: make `given` a function of the file, outside this one: a screen in that follows what it is given
+slips.rivet:167:68: warning: `Text` calls `shout`, a function value, so it is set once and won't follow `line`
+  167 |     let shown = [label(|| line), given("{line}!"), TextLabel(Text: shout())]
+      |                                                                    ^^^^^^^
+     help: make `shout` a function of the file, outside this one: a screen follows what that reads
