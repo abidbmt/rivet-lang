@@ -1,8 +1,5 @@
 use rivet.car.{Axle, Chassis, Gearbox}
 
--- Five cars that share one step.
-
--- Numbers alone: no gears, and what isn't said is the usual.
 pub let JEEP = Chassis(
     weight: 1100,
     hull_at: Vector3(0, 0.75, 0),
@@ -13,7 +10,6 @@ pub let JEEP = Chassis(
     motor: .Straight(pull: 6000, power: 60000),
 )
 
--- The road's armoured car and its truck.
 pub let HERON = Chassis(
     weight: 7600,
     hull_at: Vector3(0, 0.98, -0.05),
@@ -28,64 +24,4 @@ pub let HERON = Chassis(
     turning: .Wheels(most: 26, fast: 38),
     brakes: 0.62,
     air: 3.7,
-)
-
-pub let TRUCK = Chassis(
-    weight: 5500,
-    hull_at: Vector3(0, 1.3, 0.05),
-    hull: Vector3(2.2, 1.3, 5.9),
-    middle: Vector3(0, 1.1, 0.4),
-    heavy: Vector3(2.1, 1.6, 6),
-    axles: [
-        Axle(at: Vector3(0.85, 0.25, -2.2), steers: true),
-        Axle(at: Vector3(0.85, 0.25, 1.2)),
-        Axle(at: Vector3(0.85, 0.25, 2.2)),
-    ],
-    round: 0.45,
-    travel: 0.35,
-    sinks: 0.2,
-    motor: .Geared(Gearbox(pull: 290, strong: 1200, power: 68000, fast: 2750, gears: [47, 28, 16.8, 10.2, 6.5])),
-    turning: .Wheels(most: 30, fast: 38),
-    brakes: 0.5,
-    air: 4.2,
-)
-
--- The racer of the trial at 700 km/h, as near as wheels come to it: the air holds it down.
-pub let RACER = Chassis(
-    weight: 900,
-    hull_at: Vector3(0, 0.45, 0),
-    hull: Vector3(1.9, 0.5, 4.6),
-    middle: Vector3(0, 0.35, 0),
-    axles: [Axle(at: Vector3(0.8, 0.3, -1.35), steers: true), Axle(at: Vector3(0.8, 0.3, 1.35))],
-    round: 0.33,
-    travel: 0.12,
-    sinks: 0.04,
-    damped: 0.55,
-    motor: .Straight(pull: 14000, power: 1900000),
-    turning: .Wheels(most: 24, fast: 100),
-    brakes: 1.6,
-    grip: 1.6,
-    air: 0.42,
-    press: 3.4,
-)
-
-pub let TANK = Chassis(
-    weight: 26000,
-    hull_at: Vector3(0, 1.15, 0),
-    hull: Vector3(3, 1.2, 5.9),
-    middle: Vector3(0, 1.05, 0),
-    axles: [
-        Axle(at: Vector3(1.25, 0.25, -2)),
-        Axle(at: Vector3(1.25, 0.25, -1)),
-        Axle(at: Vector3(1.25, 0.25, 0)),
-        Axle(at: Vector3(1.25, 0.25, 1)),
-        Axle(at: Vector3(1.25, 0.25, 2)),
-    ],
-    round: 0.4,
-    wide: 0.45,
-    travel: 0.35,
-    sinks: 0.18,
-    motor: .Geared(Gearbox(pull: 1450, strong: 1200, power: 370000, fast: 2400, gears: [48, 25, 15, 9.6, 6.6], heft: 2.5)),
-    turning: .Tracks(fast: 45),
-    air: 6,
 )

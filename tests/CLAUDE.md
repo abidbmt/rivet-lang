@@ -11,6 +11,7 @@
 | `saving/` | `storm.luau`, many servers on one clock and one data store that fails: random storms of crashes, closing servers and lost connections, and the plug pulled at each step of short scenes, over what Rivet writes for `main.rivet`'s saved struct. `cargo test --test saving` runs it; a fault names its storm, which plays the same again. |
 | `soldier/` | The game of [the soldier's guide](../docs/guides/soldier.md), word for word: `rivet.walk`, `rivet.rifle`, `rivet.bullet` and `rivet.boxes` at a player's own keys, and the bullet's fall against the Army's manual. |
 | `standin/` | `probe.luau`, the same questions for Rivet's stand-in server (`compiler/src/standin/`, where `rivet test` runs tests that reach Roblox) and a real one; `probe.roblox`, Roblox's answers, which `cargo test` holds the stand-in to; `check.py` asks Roblox again. |
+| `car/` | `rivet.car`, the car every game shares: its figures, Roblox's real world, a driver far away, a game of 40 ([README](car/README.md)). `cargo test --test car`. |
 | `skyline/` | `rivet.skyline` on hills and woods made of chance: each look against one that takes no short cut, and what is remembered against a fresh look. |
 | `moment/` | What a hit shows, and how things move: `spring/` holds `rivet.spring` against its law at 30 and 240 frames a second, and plays a door on another screen from one message. |
 | `ways/` | `rivet.ways` and `rivet.crowd` on grounds made of chance, with floors, stairs, ladders and walls that come and go: each answer against one worked out the slow way. |

@@ -1,0 +1,86 @@
+-- Roblox's own car: a body on four springs, four wheels that turn on their axles by a motor. As the car trial of
+-- December 2026 tuned it: studs, seconds, Roblox's mass.
+
+let SIZE = Vector3(6.5, 2, 15)
+let MOUNTS = [Vector3(-2.9, -0.2, -4.8), Vector3(2.9, -0.2, -4.8), Vector3(-2.9, -0.2, 4.8), Vector3(2.9, -0.2, 4.8)]
+let RADIUS = 1.3
+let WIDTH = 0.7
+let TRAVEL = 2
+let TOPS = 1.5
+let QUARTER = 6.5 * 2 * 15 * 0.7 / 4
+let TOP = 115
+let ALONG = CFrame.fromMatrix(Vector3.zero, Vector3.yAxis, Vector3.xAxis)
+
+pub struct Sprung {
+    model: Model
+    base: Part
+    slides: [Attachment]
+    axles: [CylindricalConstraint]
+    steer: number = 0
+
+    fn press(self, gas: number, wish: number) {
+        let speed = self.base.AssemblyLinearVelocity.Dot(self.base.CFrame.LookVector)
+        let most = math.lerp(0.55, 0.09, math.min(math.abs(speed) / 80, 1))
+        self.steer += math.clamp(-wish * most - self.steer, -2.5 / 60, 2.5 / 60)
+
+        for (i, mount) in MOUNTS.enumerate() {
+            if i <= 2 {
+                self.slides[i].CFrame = CFrame.Angles(0, self.steer * 1.2, 0) * ALONG + mount
+            }
+
+            let axle = self.axles[i]
+            axle.AngularVelocity = -math.sign(gas) * TOP / RADIUS
+            axle.MotorMaxTorque = 70 * QUARTER * RADIUS * math.max(0, 1 - math.abs(speed) / TOP) * math.abs(gas)
+        }
+    }
+}
+
+pub fn sprung(at: CFrame) -> Sprung {
+    let model = Model(Name: "Sprung", Parent: workspace)
+    let wheel_mass = math.pi * RADIUS * RADIUS * WIDTH * 0.7
+    let base = Part(Size: SIZE, CFrame: at, Parent: model)
+    base.CustomPhysicalProperties = PhysicalProperties((QUARTER - wheel_mass) * 4 / (SIZE.X * SIZE.Y * SIZE.Z), 0.3, 0, 100, 100)
+    base.CollisionGroup = "Apart"
+    let car = Sprung(model: model, base: base, slides: [], axles: [])
+
+    for mount in MOUNTS {
+        let wheel = Part(
+            Shape: .Cylinder,
+            Size: Vector3(WIDTH, RADIUS * 2, RADIUS * 2),
+            CustomPhysicalProperties: PhysicalProperties(0.7, 1.05, 0, 100, 100),
+            CFrame: at * CFrame.new(mount - Vector3(0, TRAVEL - 1, 0)),
+            CollisionGroup: "Apart",
+            Parent: model,
+        )
+
+        let slide = Attachment(CFrame: ALONG + mount, Parent: base)
+        let hub = Attachment(Parent: wheel)
+
+        let axle = CylindricalConstraint(
+            Attachment0: slide,
+            Attachment1: hub,
+            InclinationAngle: 90,
+            LimitsEnabled: true,
+            LowerLimit: -TRAVEL,
+            UpperLimit: 0.2,
+            AngularActuatorType: .Motor,
+            MotorMaxAngularAcceleration: math.huge,
+            Parent: base,
+        )
+
+        let _ = SpringConstraint(
+            Attachment0: Attachment(Position: mount + Vector3(0, TOPS, 0), Parent: base),
+            Attachment1: hub,
+            FreeLength: TOPS + TRAVEL,
+            Stiffness: QUARTER * 14 * 14,
+            Damping: 14 * QUARTER,
+            Parent: base,
+        )
+
+        let _ = NoCollisionConstraint(Part0: base, Part1: wheel, Parent: wheel)
+        car.slides.push(slide)
+        car.axles.push(axle)
+    }
+
+    car
+}

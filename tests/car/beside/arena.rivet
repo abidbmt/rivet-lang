@@ -1,0 +1,34 @@
+use rivet.act.{Nothing, Rules, Step, Thing, ThingKind}
+use rivet.car.{CarMotion, CarOther, Chassis, Land, Pedals, drive, seen_as}
+
+-- A game of cars, whole: each screen drives its own, and all touch.
+
+pub type Car = Thing[CarMotion, Nothing, Nothing, Pedals]
+type Now = Step[CarMotion, Nothing, Nothing, Pedals, Nothing]
+
+fn others(car: Car, at: Now, chassis: Chassis) -> [CarOther] {
+    let near: [CarOther] = []
+
+    for other in at.things() {
+        let place = at.place(other) ?? continue
+
+        if other.id != car.id and (place.Position - car.near.at.Position).Magnitude < 40 {
+            near.push(seen_as(chassis, at.near(other)))
+        }
+    }
+
+    near
+}
+
+pub fn rules(chassis: Chassis, land: Land, together: bool) -> Rules[CarMotion, Nothing, Nothing, Pedals, Nothing] {
+    Rules(
+        near: CarMotion(),
+        own: Nothing(),
+        kept: Nothing(),
+        hands: Pedals(),
+        step: |car, at| drive(car.near, chassis, car.hands, land, others(car, at, chassis)),
+        place: |car| car.near.at,
+        kind: |_| if together { .Together } else { .Vehicle },
+        close: |mine, told| mine.close(told),
+    )
+}

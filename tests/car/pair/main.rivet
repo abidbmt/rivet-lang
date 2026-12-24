@@ -33,6 +33,7 @@ struct Ride {
     ping: number = 0.1
     loss: number = 0
     fast: number = 55
+    together: bool = false
 
     -- What else is there: on the server's side and, late, on the driver's. Then the steps go by the server's clock, as its
     -- physics does.
@@ -61,7 +62,7 @@ fn ride(players: [Player], this: Ride) -> Seen {
     let copies = Folder(Name: "Copies", Parent: workspace)
     let real = Folder(Name: "Real", Parent: workspace)
     let loose: [Loose] = if let things = this.things { things(Course(folder: real), copies) } else { [] }
-    let server = host(rules(JEEP, Land.of([course.folder, real])), |_, _| {}, |_, _| {})
+    let server = host(rules(JEEP, Land.of([course.folder, real]), this.together), |_, _| {}, |_, _| {})
     let theirs = Land.of([course.folder, copies])
     theirs.server = false
     theirs.wheels.RespectCanCollide = false
@@ -69,7 +70,7 @@ fn ride(players: [Player], this: Ride) -> Seen {
     let seats: [Seat] = []
 
     for (i, player) in players.enumerate() {
-        let screen = screen_of(rules(JEEP, theirs), player, |_| {})
+        let screen = screen_of(rules(JEEP, theirs, this.together), player, |_| {})
         let wire = Wire(ping: this.ping, jitter: 0.02, loss: this.loss, random: Random.new(i))
         connect(wire, server, screen)
         put_at(server.add(player).near, Vector3(0, 0.6, 49 + i * 6))
@@ -176,7 +177,8 @@ test("a minute's drive over kerbs, ruts and a ramp") {
 
 test("among others who bump into it") {
     let all = [await join("Ana"), await join("Bo"), await join("Cy")]
-    let _ = await ride(all, Ride(name: "among three", seconds: 40))
+    let _ = await ride(all, Ride(name: "among three, each drawn where the server has it", seconds: 40))
+    let _ = await ride(all, Ride(name: "among three who touch on every screen", seconds: 40, together: true))
 }
 
 fn heavy(course: Course, size: number, at: Vector3, dense: number) -> Part {

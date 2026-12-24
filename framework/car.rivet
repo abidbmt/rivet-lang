@@ -97,8 +97,12 @@ pub struct Chassis {
 
 pub struct Pedals {
     -- Forwards or back, and to the right: -1 to 1. Against the way it rolls, the pedal is the brake.
+    @sent(nearest: 1 / 120)
     gas: number = 0
+
+    @sent(nearest: 1 / 120)
     steer: number = 0
+
     brake: bool = false
 }
 
@@ -106,17 +110,17 @@ pub struct Pedals {
 
 pub struct CarMotion {
     -- The middle of its weight.
-    @sent(nearest: 1 / 512, turn: 1 / 5000)
+    @sent(nearest: 1 / 256, turn: 1 / 2000)
     at: CFrame = CFrame()
 
-    @sent(nearest: 1 / 128)
+    @sent(nearest: 1 / 64)
     speed: Vector3 = Vector3.zero
 
-    @sent(nearest: 1 / 256)
+    @sent(nearest: 1 / 120)
     spin: Vector3 = Vector3.zero
 
     -- How far its wheels are turned, in radians to the right; of tracks, the lever.
-    @sent(nearest: 1 / 4096)
+    @sent(nearest: 1 / 2048)
     steer: number = 0
 
     -- Below 0 is backwards. While it changes, the seconds left.
@@ -125,28 +129,29 @@ pub struct CarMotion {
     @sent(nearest: 1 / 120)
     change: number = 0
 
-    @sent(nearest: 4)
+    @sent(nearest: 30)
     revs: number = 600
 
     -- How steep the way has been, 1 for straight up: the gearbox goes by it.
-    @sent(nearest: 1 / 128)
+    @sent(nearest: 1 / 60)
     climb: number = 0
 
     -- How far the ground has pulled each tyre out of shape, forwards and to the right, and how far it has pushed the wheel
     -- up, in metres. The right wheel of the first axle, the left one, the right one of the second.
-    @sent(nearest: 1 / 2048)
+    -- Not sent: within half a metre rolled it is as it was.
+    @sent(never)
     bent: [Vector3] = []
 
     -- For how many steps it has stood still.
     still: int = 0
 
-    -- Metres rolled, for the wheels that are drawn.
-    @sent(nearest: 1 / 64)
+    -- How far round the wheels are, in radians, for those that are drawn.
+    @sent(nearest: 1 / 10)
     rolled: number = 0
 
     -- What is left of the engine, from 0 to 1, whether anybody can hold the wheel, and the wheels that are gone, by
     -- their numbers.
-    @sent(nearest: 1 / 128)
+    @sent(nearest: 1 / 60)
     pull: number = 1
 
     steers: bool = true
@@ -155,7 +160,7 @@ pub struct CarMotion {
     -- How fast the loose thing goes that it last ran into, and for how many steps its driver's screen goes by that: what
     -- the server gave the thing is seen there only a moment later.
     @sent(nearest: 1 / 16)
-    shoved: Vector3 = Vector3.zero
+    shoved: Vector3? = nil
 
     shoves: int = 0
 
@@ -192,8 +197,7 @@ pub struct CarMotion {
         let axle = chassis.axles[(wheel + 1) // 2]
         let up = if wheel > self.bent.len() { chassis.sinks } else { math.clamp(self.bent[wheel].Z, 0, chassis.travel + 0.1) }
         let turned = if axle.steers { -self.steer } else { 0 }
-        let rolls = -self.rolled / chassis.round % (2 * math.pi)
-        CFrame(mirrored(axle.at, wheel) - chassis.middle + Vector3(0, up, 0)) * CFrame.Angles(0, turned, 0) * CFrame.Angles(rolls, 0, 0)
+        CFrame(mirrored(axle.at, wheel) - chassis.middle + Vector3(0, up, 0)) * CFrame.Angles(0, turned, 0) * CFrame.Angles(-self.rolled, 0, 0)
     }
 }
 
@@ -431,12 +435,16 @@ fn half[G: CarGround](motion: CarMotion, chassis: Chassis, pedals: Pedals, groun
 
     if first and motion.shoves > 0 {
         motion.shoves -= 1
+
+        if motion.shoves == 0 {
+            motion.shoved = nil
+        }
     }
 
     if found.len() > 0 {
         for touch in found {
-            if touch.late and motion.shoves > 0 {
-                touch.goes = motion.shoved
+            if touch.late {
+                touch.goes = motion.shoved ?? touch.goes
             }
         }
 
@@ -454,7 +462,7 @@ fn half[G: CarGround](motion: CarMotion, chassis: Chassis, pedals: Pedals, groun
         }
     }
 
-    motion.rolled = (motion.rolled + along * DT) % 1000
+    motion.rolled = (motion.rolled + along * DT / chassis.round) % (2 * math.pi)
     let turned = motion.spin.Magnitude * DT
     let to = motion.at.Position + motion.speed * DT
     let at = if turned > UNSET { CFrame.fromAxisAngle(motion.spin.Unit, turned) * motion.at.Rotation } else { motion.at }
@@ -966,6 +974,7 @@ fn push_loose(touch: CarTouch, part: BasePart) {
 -- The world as Roblox has it: every part, wedge, mesh and terrain in the folders a game names. What stands loose in them
 -- is pushed on the server, by its own weight. Nothing a car is drawn with belongs in them, and nobody's character.
 pub struct Land: CarGround {
+    world: [Instance] = []
     wheels: RaycastParams
     hulls: RaycastParams
 
@@ -977,20 +986,44 @@ pub struct Land: CarGround {
     feels: fn(CarTouch, BasePart, Vector3)
     pushes: fn(CarTouch, BasePart)
 
+    -- The folders with what stands in the world, and Roblox's terrain besides.
     fn of(world: [Instance], holds: (fn(Enum.Material) -> (number, number, number))? = nil) -> Land {
         let wheels = RaycastParams.new()
         wheels.FilterType = .Include
-        wheels.FilterDescendantsInstances = world
         wheels.RespectCanCollide = true
 
         -- A box that grows to its whole size on the spot: what it meets first is what it is in, and how much it had grown
         -- says how deep.
         let hulls = RaycastParams.new()
         hulls.FilterType = .Include
-        hulls.FilterDescendantsInstances = world
         hulls.RespectCanCollide = true
         hulls.SizeGradient = 1 / CORE - 1
-        Land(wheels: wheels, hulls: hulls, cover: holds ?? cover, server: RunService.IsServer(), feels: feel_loose, pushes: push_loose)
+
+        let land = Land(
+            wheels: wheels,
+            hulls: hulls,
+            cover: holds ?? cover,
+            server: RunService.IsServer(),
+            feels: feel_loose,
+            pushes: push_loose,
+        )
+
+        if let terrain = workspace.Terrain {
+            land.add(terrain)
+        }
+
+        for folder in world {
+            land.add(folder)
+        }
+
+        land
+    }
+
+    -- One more: on a player's machine, a folder that comes a moment after the game.
+    fn add(self, folder: Instance) {
+        self.world.push(folder)
+        self.wheels.FilterDescendantsInstances = self.world
+        self.hulls.FilterDescendantsInstances = self.world
     }
 
     fn metre(self) -> number {

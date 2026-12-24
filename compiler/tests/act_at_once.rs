@@ -161,6 +161,8 @@ fn the_network_is_one_file() {
         "act-at-once/edges",
         "act-attack/short",
         "act-attack/lies",
+        "car/pair",
+        "car/beside",
     ] {
         assert!(of(game) == of("act-at-once/fight"), "{game}");
     }
