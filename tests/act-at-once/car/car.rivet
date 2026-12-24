@@ -30,18 +30,5 @@ pub fn rules(ray: Cast) -> Rules[Near, Nothing, Nothing, Keys, Nothing] {
                 move(driven.near.car, driven.near.parked, throttle, steer, ray)
             }
         },
-        close: |mine, theirs| {
-            mine.section == theirs.section and alike(mine.car, theirs.car) and alike(mine.parked, theirs.parked)
-        },
     )
-}
-
--- Near enough that nobody sees the difference.
-fn alike(a: Body, b: Body) -> bool {
-    let turn = a.at.LookVector.Dot(b.at.LookVector)
-
-    (a.at.Position - b.at.Position).Magnitude <= 0.05
-        and (a.velocity - b.velocity).Magnitude <= 0.4
-        and (a.spin - b.spin).Magnitude <= 0.1
-        and turn >= 0.99998
 }
