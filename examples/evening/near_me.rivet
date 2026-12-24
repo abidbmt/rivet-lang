@@ -68,7 +68,7 @@ pub client fn look_near() {
             hint = "F  get off"
             return
         }
-        Up => {}
+        Up if me.near.body.climb == nil => {}
         _ => return
     }
 

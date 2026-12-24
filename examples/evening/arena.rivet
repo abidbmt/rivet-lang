@@ -5,7 +5,7 @@ use rivet.act.{host, screen_of, Packet, Rules}
 use rivet.bullet.{Flight, shot}
 use rivet.rifle.{handle, handle_plainly}
 use rivet.walk.{lie, walk}
-use soldier.{Near, Own, Kept, Hands, Noise, Soldier, Now, able}
+use soldier.{Near, Own, Kept, Hands, Noise, Soldier, Now, limits}
 use valley.{field, my_field}
 
 -- The soldiers: one step for each, 60 times a second, on the server and on their own player's machine.
@@ -30,7 +30,7 @@ fn step(field: Field, man: Soldier, at: Now, work: Work) {
     let near = man.near
     let hands = man.hands
     let rifle = man.own().rifle
-    let can = able(near, man.own().tired)
+    let can = limits(near, man.own().tired)
 
     -- Only a player looks along the gun itself.
     let did = if man.player != nil {
@@ -57,7 +57,7 @@ fn legs(field: Field, man: Soldier) -> bool {
     let own = man.own()
     let body = near.body
     let how = numbers.man.walking
-    let can = able(near, own.tired)
+    let can = limits(near, own.tired)
     body.look(hands.walk)
 
     match near.doing {

@@ -8,7 +8,7 @@
 use rivet.act.{Later, Press, RATE, Since}
 use rivet.bullet.{Cartridge, reach}
 use rivet.spring.{Spring, settled}
-use rivet.walk.{Able, Walker, WalkHands, Walking, ahead_of, right_of}
+use rivet.walk.{Limits, Walker, WalkHands, Walking, ahead_of, right_of}
 
 let METRE = 1 / 0.28        -- studs
 let DT = 1 / RATE
@@ -301,14 +301,14 @@ pub fn handle[G: Cover](
     walk: WalkHands,
     hands: RifleHands,
     how: Handling,
-    able: Able,
+    limits: Limits,
     seed: int,
     tick: int,
 ) -> Did {
-    let Able(may) = able
+    let Limits(may) = limits
     let Handling(walking, aiming, gun) = how
     rifle.next -= DT
-    arms.low = may == .All and body.climb == nil and body.runs(walk, able)
+    arms.low = may == .All and body.climb == nil and body.runs(walk, limits)
     arms.shaken = math.max(arms.shaken - DT / aiming.calm_in, 0)
 
     for _ in rifle.blows.take(tick) {
@@ -317,7 +317,7 @@ pub fn handle[G: Cover](
         rifle.jar(Vector3(1, 0.6 * side, side) * aiming.flinch)
     }
 
-    rifle.hold = carried(ground, body, arms, rifle.hold, walk, how, able, DT, step: true)
+    rifle.hold = carried(ground, body, arms, rifle.hold, walk, how, limits, DT, step: true)
 
     -- The body behind the gun is pushed round and up, and the look with it.
     if walk.there {
@@ -368,7 +368,7 @@ pub fn handle[G: Cover](
             } else if (hands.trigger and not rifle.single or hands.fire.waits()) and rifle.next <= 1e-6 and rifle.hold.carry.at.Y < 0.3 and free and may == .All {
                 let _ = hands.fire.take()
                 rifle.next += 60 / how.shooting.per_minute
-                let (from, way) = fire(rifle, ground, body, arms, how, able.tired, seed)
+                let (from, way) = fire(rifle, ground, body, arms, how, limits.tired, seed)
                 did = .Fired(from, way)
             }
         }
@@ -394,12 +394,12 @@ pub fn handle_plainly[G: Cover](
     walk: WalkHands,
     hands: RifleHands,
     how: Handling,
-    able: Able,
+    limits: Limits,
     seed: int,
     tick: int,
 ) -> Did {
     let calm_in = how.aiming.calm_in
-    let free = able.may != .Nothing and body.climb == nil
+    let free = limits.may != .Nothing and body.climb == nil
 
     if rifle.next > 0 {
         rifle.next = math.max(rifle.next - DT, 0)
@@ -441,7 +441,7 @@ pub fn handle_plainly[G: Cover](
         Ready => {
             if hands.reload.take() and rifle.spare.len() > 0 {
                 arms.go(.Reloading(empty: not rifle.chambered))
-            } else if hands.fire.waits() and rifle.next <= 0 and rifle.rounds > 0 and free and able.may == .All {
+            } else if hands.fire.waits() and rifle.next <= 0 and rifle.rounds > 0 and free and limits.may == .All {
                 let _ = hands.fire.take()
                 let (from, way) = fire_plainly(rifle, ground, body, arms, how, seed, tick)
                 return .Fired(from, way)
@@ -528,15 +528,15 @@ pub fn carried[G: Cover](
     was: Hold,
     hands: WalkHands,
     how: Handling,
-    able: Able,
+    limits: Limits,
     dt: number,
     step: bool = false,
 ) -> Hold {
-    let Able(tired, may) = able
+    let Limits(tired, may) = limits
     let Handling(walking, aiming, shooting) = how
     let hold = was.copy()
     let climbing = body.climb != nil or may == .Nothing
-    let low = climbing or may == .Carry or body.runs(hands, able)
+    let low = climbing or may == .Carry or body.runs(hands, limits)
 
     if step and hands.there {
         let looks = Vector3(math.deg(hands.yaw), math.deg(hands.pitch), 0)

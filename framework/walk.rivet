@@ -93,9 +93,9 @@ pub enum May {
     Nothing
 }
 
--- What a body can do in this step, which its game says: how tired it is, 0 rested to 1 spent, and what its hands
+-- What holds a body back in this step, which its game says: how tired it is, 0 rested to 1 spent, and what its hands
 -- may. With `limp` it neither runs nor climbs, and goes no faster than so many metres a second.
-pub struct Able {
+pub struct Limits {
     tired: number = 0
     limp: number? = nil
     may: May = .All
@@ -158,8 +158,8 @@ pub struct Walker {
     }
 
     -- Whether the hands ask for a run and the body can.
-    fn runs(self, hands: WalkHands, able: Able) -> bool {
-        able.limp == nil and hands.run and hands.ahead > 0.5 and not hands.aim and not hands.crouch and self.crouch < 0.5
+    fn runs(self, hands: WalkHands, limits: Limits) -> bool {
+        limits.limp == nil and hands.run and hands.ahead > 0.5 and not hands.aim and not hands.crouch and self.crouch < 0.5
     }
 
     -- Where the feet are: on the way over while they climb.
@@ -201,7 +201,7 @@ pub struct Walker {
 }
 
 -- One step. Whether a climb began.
-pub fn walk[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, able: Able) -> bool {
+pub fn walk[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, limits: Limits) -> bool {
     body.look(hands)
 
     if let climb = body.climb {
@@ -217,7 +217,7 @@ pub fn walk[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
         return false
     }
 
-    if hands.climb.take() and able.limp == nil {
+    if hands.climb.take() and limits.limp == nil {
         if let climb = climb_from(body, ground, how) {
             body.velocity = Vector3(0, 0, 0)
             body.climb = climb
@@ -225,8 +225,8 @@ pub fn walk[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
         }
     }
 
-    stand(body, ground, hands, how, able, DT)
-    move(body, ground, hands, how, able, DT)
+    stand(body, ground, hands, how, limits, DT)
+    move(body, ground, hands, how, limits, DT)
     false
 }
 
@@ -237,7 +237,7 @@ pub fn lie[G: Ground](body: Walker, ground: G) {
 }
 
 -- Down, up and to the sides, for `dt` seconds.
-pub fn stand[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, able: Able, dt: number) {
+pub fn stand[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, limits: Limits, dt: number) {
     let metre = how.metre
     let low = body.at.Y + how.step_high * metre
     let up = body.at.Y + how.high * metre
@@ -247,7 +247,7 @@ pub fn stand[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking,
     body.crouch = toward(body.crouch, if down { 1 } else { 0 }, dt / how.crouch_in)
 
     -- The head goes out only as far as nothing is in its way.
-    var lean = if body.runs(hands, able) { 0.0 } else { math.clamp(hands.lean, -1, 1) }
+    var lean = if body.runs(hands, limits) { 0.0 } else { math.clamp(hands.lean, -1, 1) }
     let eye = body.eye(body.at, 0, how)
 
     while math.abs(lean) > 0.1 and ground.blocked(eye + right_of(body.yaw) * (lean * how.lean_far * metre), 0.16 * metre, eye.Y - 0.1 * metre, eye.Y + 0.1 * metre) {
@@ -258,7 +258,7 @@ pub fn stand[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking,
 }
 
 -- Over the ground, for `dt` seconds.
-pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, able: Able, dt: number) {
+pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, limits: Limits, dt: number) {
     let metre = how.metre
 
     -- What the hands ask for, and how fast this body gives it.
@@ -271,15 +271,15 @@ pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
         wish = wish.Unit
     }
 
-    let running = body.runs(hands, able)
+    let running = body.runs(hands, limits)
 
     let speed = if running {
-        how.run_speed * (1 - how.tired_slow * able.tired)
+        how.run_speed * (1 - how.tired_slow * limits.tired)
     } else {
         math.lerp(if hands.aim { how.aim_speed } else { how.walk_speed }, how.crouch_speed, body.crouch)
     }
 
-    wish *= math.min(speed, able.limp ?? speed) * metre
+    wish *= math.min(speed, limits.limp ?? speed) * metre
 
     var velocity = Vector3(body.velocity.X, 0, body.velocity.Z)
     var fall = body.velocity.Y
@@ -377,6 +377,22 @@ pub fn climb_from[G: Ground](body: Walker, ground: G, how: Walking) -> Climb? {
 
     let top = body.at + ahead * (far + 0.45 * metre)
     Climb(from: body.at, over: onto, to: Vector3(top.X, edge, top.Z))
+}
+
+-- How a round column from `low` to `high` must move, level, to come free of a box that may be tilted and on the move:
+-- a vehicle's hull, a lift, a gate. For a `Ground` that isn't all `rivet.boxes`. With `aside` only by its left or
+-- right, so that what drives at somebody doesn't push them along in front.
+pub fn out_of(box: CFrame, size: Vector3, at: Vector3, round: number, low: number, high: number, aside: bool = false) -> Vector3 {
+    let there: Vector3 = box.PointToObjectSpace(Vector3(at.X, low, at.Z))
+    let x = size.X / 2 + round - math.abs(there.X)
+    let z = size.Z / 2 + round - math.abs(there.Z)
+
+    if x <= 0 or z <= 0 or there.Y > size.Y / 2 or there.Y + high - low < -size.Y / 2 {
+        return Vector3.zero
+    }
+
+    let way = if x < z or aside { Vector3(x * math.sign(there.X), 0, 0) } else { Vector3(0, 0, z * math.sign(there.Z)) }
+    box.VectorToWorldSpace(way) * Vector3(1, 0, 1)
 }
 
 pub fn ahead_of(yaw: number) -> Vector3 {

@@ -6,7 +6,7 @@ use measure.{pressed, put_right}
 use numbers.{METRE, numbers}
 use rivet.rifle.{Hold, carried, eye_frame, gun_at}
 use rivet.walk.{move, stand}
-use soldier.{Hands, Near, able, facing}
+use soldier.{Hands, Near, limits, facing}
 use death.{low_eye}
 use others.{shoulders, shoulders_yaw, stance_of}
 use truck.{seat_at}
@@ -97,7 +97,7 @@ pub client fn draw(dt: number) {
     shown.body = shown.body.copy()
     let body = shown.body
     let more = (if since < 0 { 1 + since } else { since }) / RATE
-    let can = able(shown, man.own().tired)
+    let can = limits(shown, man.own().tired)
     let how = numbers.man
 
     if shown.doing == .Up and body.climb == nil {

@@ -2,7 +2,7 @@ use body.{Part}
 use numbers.{numbers}
 use rivet.act.{Since, Step, Thing}
 use rivet.rifle.{Arms, Rifle, RifleHands}
-use rivet.walk.{Able, Walker, WalkHands}
+use rivet.walk.{Limits, Walker, WalkHands}
 
 -- What a soldier of this game is: a body and a rifle, as every game has them, and what is only the evening's.
 
@@ -89,8 +89,8 @@ pub fn fallen(near: Near) -> bool {
 }
 
 -- What their wounds, what they carry and how they lie leave a soldier's legs and hands.
-pub fn able(near: Near, tired: number) -> Able {
-    Able(
+pub fn limits(near: Near, tired: number) -> Limits {
+    Limits(
         tired: tired,
         limp: if near.burden { numbers.caring.carry } else if near.hurt { numbers.caring.limp } else { nil },
         may: if near.doing != .Up { .Nothing } else if near.burden { .Carry } else { .All },
