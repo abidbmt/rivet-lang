@@ -1,4 +1,17 @@
 -- A choice by chance: `pick(items, chance, roll)`.
+--
+--     use rivet.random.{pick}
+--
+--     struct Prize {
+--         name: string
+--         chance: number
+--     }
+--
+--     let prizes = [Prize(name: "coin", chance: 9), Prize(name: "gem", chance: 1)]
+--
+--     if let prize = pick(prizes, |prize| prize.chance, math.random()) {
+--         print(prize.name)
+--     }
 
 -- One of `items`, each as likely as its `chance` says, from a roll between 0 and 1: `math.random()`
 -- in a game, a number in a test. `nil` only for an empty list.

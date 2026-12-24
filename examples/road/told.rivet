@@ -1,5 +1,4 @@
 use rivet.act.{RATE}
-use rivet.sound.{play}
 use aboard.{Aboard, gunner, mine, worker}
 use arena.{SLOW, me, screen}
 use front.{orders}
@@ -8,7 +7,6 @@ use numbers.{METRE}
 use pointing.{pointed, points_until}
 use rivet.window.{fit, room}
 use shells.{laid}
-use sounds.{LOADED}
 use things.{Gun, car_of, man_of}
 use vehicle.{Place, Turret}
 use view.{ROUND, back_at, wish, zoom}
@@ -47,7 +45,6 @@ client var hit_at = 0.0
 
 -- The first moments, while the valley is built, are dark.
 client let began = os.clock()
-client var loading = false
 
 client fn degrees(turn: number) -> string {
     let whole = math.round(math.deg(turn))
@@ -62,16 +59,6 @@ client fn holds(turret: Turret, gun: Gun) -> string {
 -- What is in the gun, for him who loads as well.
 client fn gun_of(found: Aboard) -> Gun? {
     if found.vehicle.turret == nil { nil } else { gunner(found)?.gun ?? found.car.gun }
-}
-
-client fn hear_loading(found: Aboard) {
-    let gun = gun_of(found) ?? return
-
-    if loading and gun.wait == 0 {
-        play(LOADED)
-    }
-
-    loading = gun.wait > 0
 }
 
 client fn reads(found: Aboard, place: Place) -> string {
@@ -229,7 +216,6 @@ pub client fn tell() {
 
     if let (found, place, man) = mine() {
         broken = state(found, aims: place.job == .Gunner)
-        hear_loading(found)
         dark = if man.out { math.max(dark, 0.6) } else { dark }
 
         if place.job == .Gunner and zoom > 0 {

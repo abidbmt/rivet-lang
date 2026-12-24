@@ -2,6 +2,7 @@ use arena.{arena, screen}
 use drawn.{draw_all}
 use front.{new_car, run_front}
 use ground.{my_ground}
+use hear.{hear}
 use measure.{note}
 use picture.{draw_picture}
 use programs.{run_programs}
@@ -62,6 +63,7 @@ client {
         draw_all()
         draw_shots(dt)
         look(dt)
+        hear(dt)
         draw_picture(dt)
         tell()
     }

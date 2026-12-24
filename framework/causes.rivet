@@ -1,6 +1,24 @@
 -- A number that is made of named causes: a sword's harm with three things worn, a run on a wounded leg. The fight, the
 -- number on the screen and the lines under it come from the same words. How to use it: docs/guides/causes.md.
 --
+--     use rivet.causes.{Cause, Causes, Change}
+--
+--     enum Measure {
+--         Harm
+--         Pace
+--     }
+--
+--     let WORN: Causes[Measure] = Causes(all: || [
+--         Cause(name: "Whetted edge", changes: [Change(of: .Harm, add: 4)]),
+--         Cause(name: "Mud", changes: [Change(of: .Pace, times: 0.7)]),
+--     ])
+--
+--     let holds = [2]     -- somebody stands in the mud
+--     print("runs {WORN.total(holds, .Pace, 5)} metres a second")
+--
+-- Change first: None: every number is a cause of the game's own. A `Change` can `add`, give a `share` more, `times`
+-- it, or cap it with `most`.
+--
 -- Nothing is put on or taken off here. What holds now is a list the game keeps anyway, and each number is worked out
 -- from it, so a cause that ends leaves nothing behind, and a step that goes back takes its causes with it.
 

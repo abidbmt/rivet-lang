@@ -423,7 +423,7 @@ local _55 = nil
 local _56 = math.huge
 
 for _, man: {any} in men do
-	local _57 = over(man.x)
+	local _57 = if man.x > 1 then math.huge else 0 / 0
 
 	if _57 < _56 then
 		_55, _56 = man, _57

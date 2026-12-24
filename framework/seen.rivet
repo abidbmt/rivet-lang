@@ -1,5 +1,12 @@
 -- How long a player has had the game before them. Words count their time by it, so none are over before their screen is
 -- there: what Roblox still loads and a frame that froze don't count.
+--
+--     use rivet.seen.{seen, seen_for}
+--
+--     client {
+--         await seen_for(5)
+--         print("they have had the game before them for {seen()} seconds")
+--     }
 
 -- A frame longer than this shows nothing new for the rest of it, in seconds.
 let FROZE = 0.1

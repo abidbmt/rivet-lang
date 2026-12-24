@@ -1,0 +1,227 @@
+use dials.{Seen}
+use flight.{Body, Inside, axes}
+use pen.{Pen, pen}
+use units.{STUD, air_at, dial, feet, knots}
+
+-- The glass in front of the pilot. Its light seems to come from far away: a line of it lies on the world and not on the
+-- glass, whichever way the head moves, and ends where the glass ends.
+
+let GREEN = Color3.fromRGB(40, 255, 90)
+let LINE = 7
+let SMALL = 58
+let LARGE = 72
+
+-- As art/cockpit.py has it, from the eye: 25 by 28 cm, 55 cm ahead, its top nearer than its foot.
+let WIDE = 0.25 / STUD
+let HIGH = 0.28 / STUD
+let LEAN = 27
+let DOTS = 1000
+let AT = Vector3(0, -0.065 / STUD, -0.55 / STUD)
+
+struct Glass {
+    pen: Pen
+    most: number = 1
+}
+
+client var glass: Glass? = nil
+
+fn hangs() -> CFrame {
+    CFrame(AT) * CFrame.Angles(math.rad(LEAN), 0, 0)
+}
+
+pub client fn build_glass(model: Model) {
+    let sheet = pen("Glass", WIDE, HIGH, DOTS, GREEN, 2, 1)
+    sheet.part.Parent = model
+    glass = Glass(pen: sheet)
+}
+
+-- Where a direction, seen from `eye`, meets the glass, in dots. Both as the aircraft has them, from the pilot's eye.
+fn meets(way: Vector3, eye: Vector3) -> Vector2? {
+    let at = hangs()
+    let out = at.LookVector
+    let toward = way.Dot(out)
+
+    if toward < 0.05 {
+        return nil
+    }
+
+    let spot = at.PointToObjectSpace(eye + way * ((AT - eye).Dot(out) / toward))
+    Vector2((spot.X + WIDE / 2) * DOTS, (HIGH / 2 - spot.Y) * DOTS)
+}
+
+fn whole(value: number) -> string {
+    "{math.round(value)}"
+}
+
+-- 24350 as 24,350.
+fn commas(value: number) -> string {
+    let whole = math.round(value)
+    if whole < 1000 { "{whole}" } else { "{whole // 1000},{string.format("%03d", whole % 1000)}" }
+}
+
+-- A scale that runs past a number: `step` between two strokes, every fifth of them long.
+client fn scale(pen: Pen, x: number, middle: number, value: number, step: number, side: number) {
+    let first = math.ceil(value / step - 4.5)
+
+    for k in first..first + 8 {
+        let y = middle - (k - value / step) * 34
+
+        if math.abs(y - middle) > 46 {
+            pen.line(Vector2(x, y), Vector2(x + side * (if k % 5 == 0 { 36 } else { 18 }), y), LINE)
+        }
+    }
+}
+
+-- `eye` is where the camera is, `seat` where the pilot's eye belongs. Both in the world, as it is drawn.
+pub client fn show_glass(seat: CFrame, eye: Vector3, body: Body, inside: Inside, others: [Seen]) {
+    let glass = glass ?? return
+    let pen = glass.pen
+    let off = seat.PointToObjectSpace(eye)
+    let seen = |way: Vector3| meets(seat.VectorToObjectSpace(way), off)
+    pen.begin()
+
+    let (_, _, back) = axes(body)
+    let nose = back * -1
+    let fast = body.speed.Magnitude
+    let path = if fast > 1 { body.speed.Unit } else { nose }
+    let height = body.at.Y * STUD
+
+    -- The nose.
+    if let at = seen(nose) {
+        for (a, b) in [(-26, -9), (9, 26)] {
+            pen.line(at + Vector2(a, 0), at + Vector2(b, 0), LINE)
+            pen.line(at + Vector2(0, a), at + Vector2(0, b), LINE)
+        }
+    }
+
+    -- Where it flies to. Below the glass's foot it waits there, crossed out.
+    let true_path = seen(path) ?? (pen.size * 0.5)
+    let held = Vector2(math.clamp(true_path.X, 250, pen.size.X - 250), math.clamp(true_path.Y, 60, pen.size.Y - 170))
+    pen.ring(held, 20, LINE)
+    pen.line(held + Vector2(-52, 0), held + Vector2(-20, 0), LINE)
+    pen.line(held + Vector2(20, 0), held + Vector2(52, 0), LINE)
+    pen.line(held + Vector2(0, -44), held + Vector2(0, -20), LINE)
+
+    if (held - true_path).Magnitude > 1 {
+        pen.line(held + Vector2(-20, -20), held + Vector2(20, 20), LINE)
+        pen.line(held + Vector2(-20, 20), held + Vector2(20, -20), LINE)
+    }
+
+    -- The horizon, and a rung each 5 degrees, across where it flies to.
+    let flat = Vector3(path.X, 0, path.Z)
+    let ahead = if flat.Magnitude > 0.02 { flat.Unit } else { Vector3(nose.X, 0, nose.Z + 0.001).Unit }
+    let across = ahead.Cross(Vector3.yAxis)
+    let climbs = math.deg(math.asin(math.clamp(path.Y, -1, 1)))
+    let nearest = math.round(climbs / 5)
+
+    for k in nearest - 3..nearest + 3 {
+        let steep = k * 5
+
+        if math.abs(steep) > 85 {
+            continue
+        }
+
+        let to = ahead * math.cos(math.rad(steep)) + Vector3.yAxis * math.sin(math.rad(steep))
+        let inner = 0.045
+        let outer = if k == 0 { 0.17 } else { 0.105 }
+
+        for side in [-1, 1] {
+            let a = seen(to + across * side * inner) ?? continue
+            let b = seen(to + across * side * outer) ?? continue
+
+            if k >= 0 {
+                pen.line(a, b, LINE)
+            } else {
+                for part in 0..2 {
+                    pen.line(a.Lerp(b, part * 0.36), a.Lerp(b, part * 0.36 + 0.24), LINE)
+                }
+            }
+
+            if k != 0 {
+                -- A short stroke at its end points to the horizon.
+                let toward = seen(to + across * side * outer - Vector3.yAxis * (if k > 0 { 0.014 } else { -0.014 })) ?? continue
+                pen.line(b, toward, LINE)
+                let beside = seen(to + across * side * (outer + 0.028)) ?? continue
+
+                if beside.X > 235 and beside.X < pen.size.X - 235 and beside.Y < pen.size.Y - 150 {
+                    pen.say("{math.abs(steep)}", beside, 40)
+                }
+            }
+        }
+    }
+
+    -- The nearest other, while it is off the glass: a line from the nose towards it, and how many degrees to go.
+    var nearest_one: Seen? = nil
+
+    for other in others {
+        if other.metres < (nearest_one?.metres ?? 1e9) {
+            nearest_one = other
+        }
+    }
+
+    if let other = nearest_one {
+        let at = seen(other.way)
+        let away = math.deg(nose.Angle(other.way))
+
+        let shown = at != nil and at.X > 40 and at.X < pen.size.X - 40 and at.Y > 40 and at.Y < pen.size.Y - 40
+
+        if let from = if shown { nil } else { seen(nose) } {
+            let local: Vector3 = seat.VectorToObjectSpace(other.way)
+            let side = Vector2(local.X, -local.Y)
+
+            if side.Magnitude > 0.001 {
+                pen.line(from + side.Unit * 34, from + side.Unit * 120, LINE)
+                pen.say("{math.round(away)}", from + side.Unit * 160, 44)
+            }
+        }
+
+        pen.say(if other.metres < 1000 { "{math.round(other.metres / 10) * 10} m" } else { "{string.format("%.1f", other.metres / 1000)} km" }, Vector2(pen.size.X - 36, 640), SMALL, .Right)
+    }
+
+    -- Speed at the left, height at the right, each in its box beside a scale that runs.
+    let middle = 420
+    let shown = knots(dial(fast, height))
+    let high = feet(height)
+    scale(pen, 226, middle, shown, 10, -1)
+    scale(pen, pen.size.X - 226, middle, high, 100, 1)
+
+    for (x0, x1) in [(24.0, 176.0), (pen.size.X - 214, pen.size.X - 10)] {
+        pen.path([Vector2(x0, middle - 40), Vector2(x1, middle - 40), Vector2(x1, middle + 40), Vector2(x0, middle + 40), Vector2(x0, middle - 40)], 4)
+    }
+
+    pen.say(whole(shown), Vector2(166, middle), LARGE, .Right)
+    pen.say(commas(math.round(high / 10) * 10), Vector2(pen.size.X - 18, middle), if high >= 9995 { 60 } else { LARGE }, .Right)
+
+    glass.most = math.max(glass.most, inside.load)
+    pen.say(string.format("%.1f", inside.load), Vector2(60, 170), LARGE, .Left)
+    pen.say("{string.format("%.2f", fast / air_at(height).sound)} M", Vector2(36, 640), SMALL, .Left)
+    pen.say("{string.format("%.1f", glass.most)} G", Vector2(36, 700), SMALL, .Left)
+    pen.say("{math.round(inside.alpha)}°", Vector2(36, 760), SMALL, .Left)
+
+    -- The way it heads, along the foot.
+    let heads = (math.deg(math.atan2(nose.X, -nose.Z)) + 360) % 360
+    let foot = pen.size.Y - 92
+
+    for k in math.ceil(heads / 5 - 3)..math.floor(heads / 5 + 3) {
+        let x = pen.size.X / 2 + (k * 5 - heads) * 13
+        pen.line(Vector2(x, foot), Vector2(x, foot + (if k % 2 == 0 { 26 } else { 14 })), LINE)
+
+        if k % 2 == 0 {
+            pen.say(string.format("%02d", (k // 2) % 36), Vector2(x, foot + 54), 44)
+        }
+    }
+
+    pen.line(Vector2(pen.size.X / 2, foot - 30), Vector2(pen.size.X / 2, foot - 6), LINE)
+    pen.finish()
+}
+
+test("the nose lies on the glass above its middle, and a head that moves keeps it on the world") {
+    let nose = Vector3(0, 0, -1)
+    let still = meets(nose, Vector3.zero)!
+    expect(math.abs(still.X - WIDE * DOTS / 2) < 1)
+    expect(still.Y > 60 and still.Y < HIGH * DOTS / 2)
+
+    -- A head 3 cm lower sees the same star through a lower place of the glass.
+    let lower = meets(nose, Vector3(0, -0.03 / STUD, 0))!
+    expect(lower.Y > still.Y + 60)
+}
