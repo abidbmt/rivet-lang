@@ -112,7 +112,14 @@ fn head(tick: int) {
             continue
         }
 
-        let turn = wish(unit, tick) - unit.speed
+        let wish = wish(unit, tick)
+
+        -- Its last steps to its place say nothing of where it goes.
+        if wish.Magnitude > unit.kind.pace() / 3 {
+            unit.way = wish.Unit
+        }
+
+        let turn = wish - unit.speed
         let most = GRIP * STEP
         unit.speed += if turn.Magnitude > most { turn.Unit * most } else { turn }
         unit.at += unit.speed * STEP
