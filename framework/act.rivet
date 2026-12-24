@@ -394,10 +394,12 @@ pub struct Thing[N, O, K, H] {
 
 -- What a game says of its things, the same on both sides. `place` is where a thing stands on this
 -- side now; `kind` what it is, a Roblox character when a game doesn't say; `reach` how many studs
--- away it is told, 0 for everywhere; `nearer` draws people so many steps nearer to now than what was
--- told of them, the rest guessed; `close` and `close_own` whether what a client guessed of `near` and
--- of `own` is near enough to what the server told; `careful` runs each step on a player's side twice, to find what it keeps outside its
--- thing, as it does in Studio and in tests when a game doesn't say.
+-- away it is told, 0 for everywhere; `sees` whether a player whose own thing is at a place is told
+-- of another, asked on the server four times a second; `nearer` draws people so many steps nearer to
+-- now than what was told of them, the rest guessed; `close` and `close_own` whether what a client
+-- guessed of `near` and of `own` is near enough to what the server told; `careful` runs each step on
+-- a player's side twice, to find what it keeps outside its thing, as it does in Studio and in tests
+-- when a game doesn't say.
 pub struct Rules[N, O, K, H, E] {
     near: N
     own: O
@@ -410,6 +412,7 @@ pub struct Rules[N, O, K, H, E] {
     place: (fn(Thing[N, O, K, H]) -> CFrame?)? = nil
     kind: (fn(Thing[N, O, K, H]) -> ThingKind)? = nil
     reach: number = 0
+    sees: (fn(Player, Vector3, Thing[N, O, K, H]) -> bool)? = nil
     nearer: int = 0
     close: (fn(N, N) -> bool)? = nil
     close_own: (fn(O, O) -> bool)? = nil
@@ -1755,15 +1758,15 @@ pub struct Host[N, O, K, H, E] {
         }
     }
 
-    -- Where it is for a player's reach: where its carrier is, so that the two come and go together.
-    fn whereabouts(self, thing: Thing[N, O, K, H]) -> Vector3? {
+    -- What carries it in the end, or itself. A player is told of the two together.
+    fn base_of(self, thing: Thing[N, O, K, H]) -> Thing[N, O, K, H]? {
         var on_it = thing
 
         for _ in 0..DEEP {
             let under = self.rules.carrier(on_it)
 
             if under == 0 {
-                return on_it.track.last
+                return on_it
             }
 
             on_it = self.at.by_id[under] ?? return nil
@@ -1772,10 +1775,25 @@ pub struct Host[N, O, K, H, E] {
         nil
     }
 
-    -- Which things a player is near enough to be told of. A few players look round at each step.
-    fn look_round(self, viewer: RivetViewer[N, O, E]) {
+    -- Whether one is near enough and in sight, which anything is for a player who has no place yet.
+    fn is_told(self, viewer: RivetViewer[N, O, E], thing: Thing[N, O, K, H]) -> bool {
+        let there = thing.track.last ?? return true
+        let from = viewer.from_where
         let reach = self.rules.reach
-        let turn = reach > 0 and (self.at.tick + viewer.player.UserId) % 15 == 0
+        let far = if viewer.knows[thing.id] != nil { reach * 1.1 } else { reach }
+
+        if reach > 0 and not is_near(there, from, far) {
+            return false
+        }
+
+        let sees = self.rules.sees ?? return true
+        from.len() == 0 or from.find(|eye| eye == there or sees(viewer.player, eye, thing)) != nil
+    }
+
+    -- Which things a player is told of. A few players look round at each step.
+    fn look_round(self, viewer: RivetViewer[N, O, E]) {
+        let asks = self.rules.reach > 0 or self.rules.sees != nil
+        let turn = asks and (self.at.tick + viewer.player.UserId) % 15 == 0
 
         if not viewer.fresh and not turn {
             return
@@ -1788,7 +1806,7 @@ pub struct Host[N, O, K, H, E] {
 
         for thing in self.at.all {
             if thing.player == viewer.player {
-                if let at = self.whereabouts(thing) {
+                if let at = self.base_of(thing)?.track.last {
                     from.push(at)
                 }
             }
@@ -1798,14 +1816,18 @@ pub struct Host[N, O, K, H, E] {
             viewer.from_where = from
         }
 
+        -- Asked once for what carries many.
+        let seen: [int: bool] = [:]
+
         for thing in self.at.all {
             let theirs = thing.player == viewer.player
             let known = viewer.knows[thing.id] != nil
             var near = true
 
-            if reach > 0 and not theirs {
-                if let there = self.whereabouts(thing) {
-                    near = is_near(there, viewer.from_where, if known { reach * 1.1 } else { reach })
+            if asks and not theirs {
+                if let base = self.base_of(thing) {
+                    near = seen[base.id] ?? self.is_told(viewer, base)
+                    seen[base.id] = near
                 }
             }
 
