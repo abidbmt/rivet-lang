@@ -1136,7 +1136,7 @@ impl<'a> Checker<'a> {
 
     /// What keeps a top-level `let` of this file from being constant: the
     /// first name in it that isn't.
-    fn not_written(&self, name: &str, depth: u32) -> Option<String> {
+    fn unwritten_let(&self, name: &str, depth: u32) -> Option<String> {
         let value = self.tree.top.iter().find_map(|&s| {
             let st = self.tree.stmt(s);
             match &st.kind {
@@ -1163,7 +1163,7 @@ impl<'a> Checker<'a> {
             ExprKind::Binary(_, a, b) => self
                 .unwritten(*a, depth)
                 .or_else(|| self.unwritten(*b, depth)),
-            ExprKind::Name(n) => self.not_written(n, depth + 1).or(Some(n.clone())),
+            ExprKind::Name(n) => self.unwritten_let(n, depth + 1).or(Some(n.clone())),
             _ => None,
         }
     }
@@ -2537,7 +2537,7 @@ impl<'a> Checker<'a> {
             } else {
                 format!("a default can't read `{name}`, which another file makes")
             };
-            let by = self.not_written(name, 0).filter(|_| here);
+            let by = self.unwritten_let(name, 0).filter(|_| here);
             d = Diagnostic::new(span, msg).help(match by {
                 Some(n) => format!(
                     "`{n}` in it isn't. A default reads a `let` of this file whose value is a number, a string or a bool written out, or worked out from such `let`s: write the value here, or give it where the struct is made"
