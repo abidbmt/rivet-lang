@@ -183,6 +183,34 @@ every(1) {
 
 Five more: two players' saves changed one after the other, which `Purse.trade` saves both or neither of; a property set on two lines in a row; a function's ScreenGui with a `Parent` of its own, made inside another Instance's block; `CharacterAutoLoads = false` where the server makes the world, which a player with no character is hardly sent; and a screen that calls a function value, or is made in one, which is set once.
 
+### A screen can show who can play
+
+`Players.playing()` in a screen was an error about a name of Rivet's own framework, and on a client `player.life()` was `nil` for ever unless an `on Players.spawned` had started there. Now both sides hear joins and lives from the start, and both only read, so a screen follows them. [Properties that follow](guides/screens.md#properties-that-follow)
+
+```rivet,before
+client var here = 0
+
+client {
+    on Players.entered |_, stay| {
+        here += 1
+
+        on stay.ended {
+            here -= 1
+        }
+    }
+}
+
+client fn count_label() -> TextLabel {
+    TextLabel(Text: "{here} here")
+}
+```
+
+```rivet,new
+client fn count_label() -> TextLabel {
+    TextLabel(Text: "{Players.playing().len()} here")
+}
+```
+
 ### Rows stay in their list's order
 
 A list that went from Ana, Bo, Cy to Cy, Ana, Bo kept its three rows, and kept them where they were: a leaderboard could show 4, 1, 2, 3. A line an `if` made again came back last. Now every child of a `UIListLayout` or `UIGridLayout` stays in the order written, with no change to your code. Rivet gives them their `LayoutOrder`; where you give one yourself, the order is yours. [Lists and choices](guides/screens.md#lists-and-choices-for-if-and-match-in-the-tree)
