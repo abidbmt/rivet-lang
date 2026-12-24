@@ -228,7 +228,7 @@ Also of this kind, listed elsewhere: VR Hands, Heartopia.
 The mod is [Assetto T-180](https://github.com/ohyeah2389/Assetto-T-180). What makes its cars drive like the film's, read from its code:
 
 - **Every wheel turns all the way round.** The driver sets how far the car slides, and a computer turns the four wheels to hold that slide. So the car goes sideways at full speed and still goes where it is steered.
-- **A jet pushes where the nose points.** It pulls the car through a slide. It heats up and loses push, so it has to be let go. The car weighs 850 kg, and the Mach 6 has 1,168 hp and passes 700 km/h.
+- **A jet pushes where the nose points.** It pulls the car through a slide. It heats up and loses push, so it has to be let go. The Mach 6 weighs 775 kg, has 1,168 hp and passes 700 km/h.
 - **It presses itself to the road, harder the faster it goes.** By its numbers it stays on a ceiling from about 200 km/h.
 - **It jumps on jacks.** Hold to charge for two seconds, let go to jump, with the front, the rear or one side alone.
 
