@@ -1,5 +1,10 @@
 # Many things at once
 
+<!-- guide 210
+job: thousands of bullets, motes or enemies
+luau: one table per field by hand, pools
+-->
+
 Bullets, motes, sparks, enemies: things a game makes by the thousand each second and throws away. As one Luau table each, they are slow to walk and leave garbage the collector must sweep, so fast Luau keeps one list per field, by hand, with a free list for the gaps. That is what an `entity struct` writes for you.
 
 ```rivet

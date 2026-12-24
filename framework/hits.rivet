@@ -1,3 +1,6 @@
+-- What a ray meets, and who is near: `ray(from, to, except: [body])`, `player_of(part)` and `players_near(at, reach)`,
+-- nearest first. How to use it: docs/guides/areas.md.
+
 -- What a ray met: the part, the point, the way the face it met looks, and whose body it is.
 pub struct Hit {
     part: BasePart

@@ -1,5 +1,10 @@
 # Hour, light and weather
 
+<!-- guide 240
+job: dusk, fog and rain that every screen shows at the same moment, and that the rules know when they say who sees whom
+luau: a loop that sets `ClockTime`, fog on the client, and guards who see through it
+-->
+
 Dusk falls while the truck drives out, fog lies on the field until nine, a storm covers your steps. Every screen shows the same sky at the same moment, and the rules ask the same sky who can see whom.
 
 `rivet.sky` keeps it on the server as one value. `rivet.daylight` draws it.

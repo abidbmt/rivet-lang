@@ -1,5 +1,10 @@
 # What players build is there tomorrow
 
+<!-- guide 105
+job: walls, wrecks and crates that stay from one evening to the next, and sandbags that are never there twice
+luau: a table a square in a data store, session locks and `UpdateAsync` by hand
+-->
+
 Forty players dig in for two hours. The next evening their walls stand where they left them, the crates hold what was put in, and the wreck by the bridge has one evening left.
 
 `rivet.worlds` keeps such things in Roblox's data stores. The ground is cut into squares, and each square is saved by itself, so a wall that changes doesn't write the whole map.

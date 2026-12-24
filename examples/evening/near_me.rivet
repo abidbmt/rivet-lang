@@ -3,7 +3,6 @@ use evening.{Mine, fill_bags, lend_hand, shoulder}
 use evening_clock.{seconds, truck_run}
 use keys.{Keys, bags_key, hand_key, reading, shoulder_key}
 use numbers.{METRE, numbers}
-use people.{Role}
 use rivet.window.{fit, room}
 use soldier.{Soldier}
 use told.{middle, width}
@@ -17,25 +16,13 @@ client var whom = 0
 
 -- Whoever lies or limps in reach, those who lie first.
 client fn someone(me: Soldier) -> Soldier? {
-    var best: Soldier? = nil
-    var least = numbers.caring.reach * METRE
-
-    for man in screen.things() {
-        if man.id == me.id or man.near.side != me.near.side {
-            continue
-        }
-
+    screen.things().least(|man| {
+        let ours = man.id != me.id and man.near.side == me.near.side
         let lies = man.near.doing is .Down
-
         let far = (man.near.body.at - me.near.body.at).Magnitude + if lies { 0 } else { METRE }
 
-        if (lies or man.near.hurt) and far < least {
-            least = far
-            best = man
-        }
-    }
-
-    best
+        if ours and (lies or man.near.hurt) and far < numbers.caring.reach * METRE { far } else { nil }
+    })
 }
 
 client fn at_truck(me: Soldier) -> bool {
@@ -58,11 +45,11 @@ pub client fn look_near() {
     state = ""
     let me = screen.own() ?? return
     let mine = Mine.mine
-    let heals = mine.paper.role == .Medic or mine.paper.role == .Doctor
+    let heals = mine.paper.role.heals()
 
-    state = match mine.word {
-        "wounded" => "You are wounded, and limp.{time_left(mine.left)} {if mine.helped { "A medic comes to you: stay where you are." } else { "Go to a white helmet, or back to the camp." }}"
-        "dying" => "You can't get up.{time_left(mine.left)} {if mine.helped { "Somebody is on the way to you." } else { "Nobody can come yet." }}"
+    state = match mine.state {
+        Wounded => "You are wounded, and limp.{time_left(mine.left)} {if mine.helped { "A medic comes to you: stay where you are." } else { "Go to a white helmet, or back to the camp." }}"
+        Dying => "You can't get up.{time_left(mine.left)} {if mine.helped { "Somebody is on the way to you." } else { "Nobody can come yet." }}"
         _ => if mine.fills { "You fill your pouches." } else { "" }
     }
 

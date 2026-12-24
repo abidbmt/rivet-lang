@@ -31,17 +31,11 @@ client var verb = Verb.Go
 client var minutes = 15
 
 client fn putting(which: Sign) -> bool {
-    match tool {
-        Put(sign) => sign == which
-        _ => false
-    }
+    tool == .Put(which)
 }
 
 client fn saying(which: Word) -> bool {
-    match tool {
-        Say(word) => word == which
-        _ => false
-    }
+    tool == .Say(which)
 }
 
 -- The way being drawn, in studs.
@@ -87,6 +81,13 @@ client fn words(text: string, point: Vector3, color: Color3, size: int, above: n
         Font: .BuilderSansBold,
         ZIndex: 4,
     )
+}
+
+client fn colour_of(verb: Verb) -> Color3 {
+    match verb {
+        Go => BLUE
+        Hold => RED
+    }
 }
 
 -- A way with its points, and what it asks at its end.
@@ -283,7 +284,7 @@ client fn board(place: UDim2, size: UDim2) -> Frame {
         ground()
 
         for order in Mine.mine.paper.orders {
-            drawn_way(order.way, asks(order), if order.verb == .Go { BLUE } else { RED })
+            drawn_way(order.way, asks(order), colour_of(order.verb))
         }
 
         for mark in Mine.mine.paper.marks {
@@ -294,7 +295,7 @@ client fn board(place: UDim2, size: UDim2) -> Frame {
             told(report)
         }
 
-        drawn_way(way, "{squad_name(squad)}: {if verb == .Go { "there" } else { "hold" }}", INK)
+        drawn_way(way, "{squad_name(squad)}: {verb.word()}", INK)
 
         if UserInputService.PreferredInput == .Gamepad {
             for place in Place.cases {

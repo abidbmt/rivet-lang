@@ -1,10 +1,10 @@
-use rivet.spring.{Follower, Spring, settled}
-
 -- One camera that several rules can ask. A game ranks its rules in one list, `Views(rules: [("dead", dead), ("foot",
 -- foot)])`. Each says in a few lines the `View` it wants now, or `nil`. In every frame the first that wants one has the
 -- picture. From one to the next it glides by itself, and it never stands in a wall.
 --
 -- What the player's hand turns is shown in the same frame, also on the way. Only what they don't steer is eased.
+
+use rivet.spring.{Follower, Spring, settled}
 
 pub struct View {
     -- The eye; or the head that the camera stays behind, which is never in a wall.

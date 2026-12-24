@@ -1,5 +1,10 @@
 # A camera that never fights the player
 
+<!-- guide 215
+job: behind the shoulder, through a sight, in a car, from above: ranked rules, no cut between them, and never in a wall
+luau: one long `RenderStepped` function of `if`s, or the PlayerModule forked
+-->
+
 Behind the shoulder, through a sight, in a car, above a friend after a death: most games have four or five views. Written by hand they become one long function of `if`s that cuts from one to the next and ends up inside walls. This guide makes three of them in about 10 minutes, each a few lines, with `rivet.camera`.
 
 ## 1. The first view

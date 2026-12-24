@@ -1,6 +1,4 @@
-use arena.{arena}
-use seats.{crew_of}
-use things.{man_of}
+use seats.{crew_of, man_led_by}
 
 -- One of the crew shows the others a place. A program among them does something about it.
 
@@ -24,8 +22,7 @@ pub fn show_crew(number: int, at: Vector3) {
 
 @limit(per_second: 3)
 pub server remote fn point_at(player: Player, at: Vector3) {
-    let who = arena.of(player).find(|mover| man_of(mover.near) != nil) ?? return
-    let seat = man_of(who.near)?.seat ?? return
+    let seat = man_led_by(player)?.seat ?? return
     asked[seat.car] = at
     show_crew(seat.car, at)
 }

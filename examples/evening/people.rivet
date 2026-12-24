@@ -1,4 +1,4 @@
-use life.{Life}
+use life.{Life, State}
 use numbers.{METRE, numbers}
 use soldier.{Side}
 use truck.{Truck}
@@ -39,12 +39,23 @@ pub enum Role {
             Doctor => "doctor"
         }
     }
+
+    fn heals(self) -> bool {
+        self == .Medic or self == .Doctor
+    }
 }
 
 -- What the officer asks of a squad.
 pub enum Verb {
     Go
     Hold
+
+    fn word(self) -> string {
+        match self {
+            Go => "there"
+            Hold => "hold"
+        }
+    }
 }
 
 -- An order, as the paper of whoever knows it has it. `by` is on the evening's clock, in seconds.
@@ -142,9 +153,9 @@ pub struct Trooper {
     task: Task = .Rest
     life: Life
 
-    -- What the evening last heard of the life: fit, wounded, dying, captured or dead. And whether it is a player's that
+    -- What the evening last heard of the life. And whether it is a player's that
     -- ended, which nobody is told of yet.
-    word: string = "fit"
+    state: State = .Fit
     unsure: bool = false
 
     -- Whom a program goes to, and whom somebody is helping since when, standing where.
@@ -183,12 +194,12 @@ pub struct Trooper {
     }
 
     fn fit(self) -> bool {
-        self.word == "fit"
+        self.state == .Fit
     }
 
     -- On their feet, wounded or not.
     fn up(self) -> bool {
-        (self.word == "fit" or self.word == "wounded") and self.carried_by == 0 and self.seat == 0
+        (self.state == .Fit or self.state == .Wounded) and self.carried_by == 0 and self.seat == 0
     }
 
     -- Whether they have an enemy in mind that is worth firing at.
@@ -196,8 +207,15 @@ pub struct Trooper {
         self.foe != 0 and clock - self.foe_last < numbers.fighting.remember_for
     }
 
+    -- Whether a fight is where they are. An enemy whom they only see far off isn't one.
+    fn in_fight(self, clock: number) -> bool {
+        let near = self.foe != 0 and (self.foe_at - self.at).Magnitude < numbers.fighting.fires * METRE
+
+        near or clock - self.fired < 10 or self.scared > clock
+    }
+
     fn down(self) -> bool {
-        self.word == "dying"
+        self.state == .Dying
     }
 
     -- A program that does something else than follow its leader.
@@ -381,7 +399,7 @@ pub struct Evening {
             life: life ?? Life(id: "{id}", name: name),
         )
 
-        man.word = man.life.hold.word()
+        man.state = man.life.hold.state()
         self.men.push(man)
         self.wrote(man)
         man
@@ -409,14 +427,7 @@ pub struct Evening {
             return (.Doctor, 0)
         }
 
-        var best = 1
-
-        for squad in self.squads {
-            if self.of_squad(squad.number).len() < self.of_squad(best).len() {
-                best = squad.number
-            }
-        }
-
+        let best = self.squads.least(|squad| self.of_squad(squad.number).len())?.number ?? 1
         let men = self.of_squad(best)
 
         if not men.any(|man| man.role == .Leader) {

@@ -48,7 +48,11 @@ fn lead(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
         squad.back = nil
         set_out(squad, order.way, leader.at)
         let where = words_for(order.goal())
-        evening.says(leader, if order.verb == .Hold { "We take and hold {where}. Behind me!" } else { "We go to {where}. Behind me!" })
+
+        evening.says(leader, match order.verb {
+            Hold => "We take and hold {where}. Behind me!"
+            Go => "We go to {where}. Behind me!"
+        })
     }
 
     let men = near_leader(evening, squad, leader)
@@ -86,7 +90,12 @@ fn lead(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
     march(evening, squad, leader, men, ways)
 
     if squad.there and not was {
-        let _ = report(evening, leader, if order.verb == .Hold { .Taken } else { .Here }, leader.at)
+        let word: Word = match order.verb {
+            Hold => .Taken
+            Go => .Here
+        }
+
+        let _ = report(evening, leader, word, leader.at)
         evening.says(leader, "We stay here. Everybody find cover, and look east.")
     }
 }
@@ -266,10 +275,7 @@ fn goal_of(squad: Squad) -> Vector3? {
 }
 
 fn posted(man: Trooper, about: Vector3) -> bool {
-    match man.task {
-        Post(at, _, _) => (at - about).Magnitude < 45 * METRE
-        _ => false
-    }
+    if let Post(at, _, _) = man.task { (at - about).Magnitude < 45 * METRE } else { false }
 }
 
 -- So many posts about a point, behind something against whoever comes from `ahead`, no two within three metres.

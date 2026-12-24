@@ -1,5 +1,10 @@
 # Saving
 
+<!-- guide 40
+job: coins and progress kept between visits; Robux purchases
+luau: ProfileStore, DataStore retries, `ProcessReceipt`
+-->
+
 A player's coins, level and items, kept between visits. In Luau, that is a data store with retries, budgets, a session lock so two servers don't both write a save, autosaves, a save when the player leaves and when the server shuts down, and migrations when the shape changes. Most games use ProfileStore for it, about 2,200 lines. In Rivet it is a `saved struct`.
 
 ```rivet

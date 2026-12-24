@@ -81,6 +81,13 @@ pub fn read_in_loop(
         if matches!(p.expr(e).kind, TExprKind::Closure { .. }) {
             return false;
         }
+        if let Some(body) = p.in_place_fn(e) {
+            let mut found = false;
+            p.each_expr_in_block(body, &mut |e| found |= reads.contains(&e));
+            if found {
+                return true;
+            }
+        }
         p.children(e).into_iter().any(|c| expr(p, c, reads))
             || p.inner_blocks(e)
                 .into_iter()
@@ -291,6 +298,18 @@ impl Walk<'_> {
                     return self.check(*o, st);
                 }
                 st
+            }
+            // A list's function written in place runs now, once for each
+            // item, as a loop's lines do.
+            TExprKind::Retain(list, _)
+            | TExprKind::Sort(list, _)
+            | TExprKind::ListFn(_, list, _)
+                if let Some(body) = p.in_place_fn(e) =>
+            {
+                let st = self.expr(*list, st);
+                let removes = self.a.block(p, body).removes(self.sid);
+                let after = self.nested(body, st, removes);
+                join(st, after)
             }
             TExprKind::Closure { body, .. } => {
                 self.later(body);
