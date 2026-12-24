@@ -118,7 +118,7 @@ MISTAKES = [
     ('what messages still go on from is thrown away','self.ticks[2] <= since','self.ticks[2] <= since + HOLDS'),
     ('what comes twice is counted twice','            if tick > track.counted and not makes {','            if not makes {'),
     ('what is thrown away is counted','                if not makes or near == nil {\n                    return','                if not makes or near == nil {\n                    taken += 1\n                    return'),
-    ('an older message is the newest','            if tick < track.tick or not makes','            if not makes'),
+    ('an older message is the newest','            if tick < track.tick or (not makes','            if (not makes'),
     ('a frozen machine holds what comes','if self.holds < 0 or ago < 0 or ago > 255 { 255 }','if self.holds < 0 or ago > 255 { 255 }'),
     ('what stopped halfway is never told','            let turned = track.turned\n            track.turned = true\n','            let turned = track.turned\n'),
     ('presses before the first message kept','            self.drop_presses()\n            return','            return'),
