@@ -5009,18 +5009,24 @@ impl Writer<'_> {
             Ty::Data(d, _) => {
                 let name = &api.datatypes[*d as usize].name;
                 match name.as_str() {
+                    // One whose numbers end may still have no length: Roblox's
+                    // vectors are 32 bits (`endless` in wire.rs).
                     "Vector3" => {
-                        format!("typeof({v}) == \"Vector3\" and ({v}.X + {v}.Y + {v}.Z) * 0 == 0")
+                        format!("typeof({v}) == \"Vector3\" and vector.dot({v}, {v}) * 0 == 0")
                     }
-                    "Vector2" => format!("typeof({v}) == \"Vector2\" and ({v}.X + {v}.Y) * 0 == 0"),
+                    "Vector2" => format!(
+                        "typeof({v}) == \"Vector2\" and {v}.X * {v}.X + {v}.Y * {v}.Y < {:e}",
+                        wire::FAR
+                    ),
                     "Color3" => {
                         format!("typeof({v}) == \"Color3\" and ({v}.R + {v}.G + {v}.B) * 0 == 0")
                     }
-                    // Its point (1, 1, 1) is made of all its twelve numbers,
-                    // so one that isn't real shows there.
-                    "CFrame" => format!(
-                        "typeof({v}) == \"CFrame\" and vector.magnitude({v} * Vector3.one) * 0 == 0"
-                    ),
+                    "CFrame" => {
+                        let long = ["Position", "XVector", "YVector", "ZVector"]
+                            .map(|part| format!("vector.magnitude({v}.{part})"))
+                            .join(" + ");
+                        format!("typeof({v}) == \"CFrame\" and ({long}) * 0 == 0")
+                    }
                     _ => format!("typeof({v}) == \"{name}\""),
                 }
             }

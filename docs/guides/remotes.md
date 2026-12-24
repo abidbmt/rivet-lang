@@ -107,6 +107,7 @@ What the checks cover, all the way in, through each field of a struct, each item
 
 - every value has its type, or is `nil` only where the type has `?`
 - a number is a real one, not NaN or an infinity, and so is each number of a `Vector3`, `Vector2`, `CFrame` or `Color3`
+- a vector has a length: Roblox's vectors are 32 bits, so that of `Vector3(1e30, 0, 0)` is infinite, and it is dropped
 - a string is valid UTF-8 of at most 200 characters
 - a list or map holds at most 200 items
 

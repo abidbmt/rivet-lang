@@ -5928,10 +5928,10 @@ const INPUT_HEARD: &str = r#"@!pose local function rivet_heard(actions: { any })
 @!aim	local rest = { Bool = false, Direction1D = 0, Direction2D = Vector2.zero }
 @aim	local rest = { Bool = false, Aim = false, Direction1D = 0, Direction2D = Vector2.zero }
 @aim
-@aim	-- Where a client says its player aimed: a finite point, and a part or
+@aim	-- Where a client says its player aimed: a point with a length, and a part or
 @aim	-- nothing; the press is dropped otherwise.
 @aim	local function aimed(at, part)
-@aim		if typeof(at) ~= "Vector3" or (at.X + at.Y + at.Z) * 0 ~= 0 then
+@aim		if typeof(at) ~= "Vector3" or vector.dot(at, at) * 0 ~= 0 then
 @aim			return nil
 @aim		elseif part ~= nil and not (typeof(part) == "Instance" and part:IsA("BasePart")) then
 @aim			return nil
@@ -6190,7 +6190,10 @@ const INPUT_HEARD: &str = r#"@!pose local function rivet_heard(actions: { any })
 @pose
 @pose			local x, y, z, a, b, c, d, e, f, g, h, k = v:GetComponents()
 @pose
-@pose			if (x + y + z + a + b + c + d + e + f + g + h + k) * 0 ~= 0 then
+@pose			-- Roblox's vectors are 32 bits: the length of a longer one is infinite.
+@pose			local squares = x * x + y * y + z * z + a * a + b * b + c * c + d * d + e * e + f * f + g * g + h * h + k * k
+@pose
+@pose			if not (squares < 3.4e38) then
 @pose				return
 @pose			end
 @pose		end
