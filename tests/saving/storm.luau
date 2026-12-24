@@ -1394,7 +1394,8 @@ elseif MODE == "edges" then
 		w.connect(1, two)
 		w.run(30)
 		check("it is theirs where they are", two.kind.saves[1] ~= nil and one.kind.saves[1] == nil)
-		w.run(40)
+		-- A server hears at its next write that its save was taken.
+		w.run(100)
 		check("and stays so", two.kind.saves[1] ~= nil and two.players[1] ~= nil and w.tally.kicks == 0)
 		judge(w, "a server that still waits")
 	end
