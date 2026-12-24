@@ -1,0 +1,37 @@
+struct Snap {
+    id: int
+    position: Vector3
+}
+
+enum Spell {
+    Fire
+    Ice
+}
+
+server remote fn cast(player: Player, spell: Spell, at: Vector3) {
+    print(at.X + at.Z)
+}
+
+server remote fn aim(player: Player, at: Vector3, n: int) {
+    print(at)
+}
+
+client remote fn show(snaps: [Snap]) {
+    for e in snaps {
+        print(e.position.X)
+    }
+}
+
+client remote fn spot(spell: Spell, at: Vector3) {
+    print(at)
+}
+
+client remote fn send(x: number) {
+    cast(.Fire, Vector3(x, 2, 3))
+    cast(.Ice, Vector3.one * x)
+}
+
+on Players.PlayerAdded |player| {
+    show(player, [Snap(id: 1, position: Vector3(1, 2, 3))])
+    spot(player, .Fire, Vector3(1, 2, 3))
+}

@@ -1,0 +1,25 @@
+snapshot: Luau 0.750, 2026-12-22, 4 cores, a shared cloud machine
+== off Roblox, interpreted, -O2
+rivet                        21.543 us a snapshot   (9 runs: 22.728, 15.901, 16.84, 23.368, 24.524, 21.543, 23.81, 16.358, 19.55)
+                         over the target, run by run: middle 1.116, faster in 4 of 9
+target                       18.169 us a snapshot   (9 runs: 18.413, 16.951, 24.841, 16.691, 17.953, 21.641, 18.173, 18.169, 17.525)
+rivet                         0.321 us a cast   (9 runs: 0.422, 0.287, 0.303, 0.409, 0.449, 0.313, 0.425, 0.295, 0.321)
+                         over the target, run by run: middle 0.991, faster in 5 of 9
+target                        0.324 us a cast   (9 runs: 0.355, 0.312, 0.382, 0.292, 0.319, 0.469, 0.327, 0.308, 0.324)
+bytes, as Roblox would send them before (and after) packing:
+rivet                    show 1612, cast 29
+target                   show 1612, cast 29
+== off Roblox, native, --codegen -O2
+rivet                         3.890 us a snapshot   (9 runs: 3.653, 3.516, 3.89, 5.397, 7.102, 3.681, 3.439, 3.998, 6.946)
+                         over the target, run by run: middle 0.773, faster in 6 of 9
+target                        4.816 us a snapshot   (9 runs: 4.723, 4.661, 4.816, 5.043, 6.749, 5.968, 4.667, 5.569, 4.765)
+rivet                         0.176 us a cast   (9 runs: 0.16, 0.162, 0.176, 0.292, 0.321, 0.173, 0.163, 0.181, 0.222)
+                         over the target, run by run: middle 0.769, faster in 6 of 9
+target                        0.231 us a cast   (9 runs: 0.245, 0.205, 0.229, 0.176, 0.261, 0.25, 0.231, 0.245, 0.199)
+bytes, as Roblox would send them before (and after) packing:
+rivet                    show 1612, cast 29
+target                   show 1612, cast 29
+
+real	0m1.596s
+user	0m1.411s
+sys	0m0.121s

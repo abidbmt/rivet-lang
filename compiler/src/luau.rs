@@ -4907,9 +4907,9 @@ impl Writer<'_> {
 
     /// A remote's call whose values pack where it is made (`wire::in_place`):
     /// the values are worked out in order, each written into a buffer of
-    /// their size as it comes, and a Vector3 made for the call is written as
-    /// its three numbers, never made. What the call sends: the player first
-    /// when `first` is 1, then the buffer.
+    /// their size as it comes, and a Vector3 in one call, one made for the
+    /// call by `vector.create`, a fast call. What the call sends: the player
+    /// first when `first` is 1, then the buffer.
     fn pack_in_place(&mut self, f: FnId, args: &[TExprId], first: usize) -> Option<String> {
         let (size, slots) = self.in_place(f)?;
         // Each value, or a vector's parts when it is made here.
@@ -4917,8 +4917,8 @@ impl Writer<'_> {
         let mut made: Vec<bool> = Vec::new();
         for (&a, (_, slot)) in args[first..].iter().zip(&slots) {
             match (slot, &self.p.expr(a).kind) {
-                (wire::Slot::Parts(parts), TExprKind::Static(path, xs))
-                    if path == "Vector3.new" && parts.len() == 3 && xs.len() == 3 =>
+                (wire::Slot::Vector3, TExprKind::Static(path, xs))
+                    if path == "Vector3.new" && xs.len() == 3 =>
                 {
                     exprs.extend(xs);
                     made.push(true);
@@ -4944,21 +4944,24 @@ impl Writer<'_> {
                     let v = vs.next().unwrap().text;
                     self.line(&format!("buffer.writeu8({b}, {at}, if {v} then 1 else 0)"));
                 }
-                wire::Slot::Parts(parts) => {
-                    let whole = if made {
-                        None
+                wire::Slot::Vector3 => {
+                    let v = if made {
+                        let xs: Vec<String> = (0..3).map(|_| vs.next().unwrap().text).collect();
+                        format!("vector.create({})", xs.join(", "))
                     } else {
-                        let v = vs.next().unwrap().text;
-                        let t = self.temp();
-                        self.line(&format!("local {t} = {v}"));
-                        Some(t)
+                        vs.next().unwrap().text
                     };
+                    self.line(&format!("buffer.writevectorf32x3({b}, {at}, {v})"));
+                }
+                wire::Slot::Parts(parts) => {
+                    let v = vs.next().unwrap().text;
+                    let t = self.temp();
+                    self.line(&format!("local {t} = {v}"));
                     for (k, part) in parts.iter().enumerate() {
-                        let v = match &whole {
-                            Some(t) => format!("{t}.{part}"),
-                            None => vs.next().unwrap().text,
-                        };
-                        self.line(&format!("buffer.writef32({b}, {}, {v})", at + 4 * k as u32));
+                        self.line(&format!(
+                            "buffer.writef32({b}, {}, {t}.{part})",
+                            at + 4 * k as u32
+                        ));
                     }
                 }
             }

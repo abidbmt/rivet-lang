@@ -114,7 +114,9 @@ pub(super) enum Slot {
     As(&'static str),
     /// A bool, as 1 or 0.
     Bool,
-    /// A Vector3, Vector2 or Color3: each part an f32, by its Luau name.
+    /// A Vector3: its three f32s, in one call.
+    Vector3,
+    /// A Vector2 or Color3: each part an f32, by its Luau name.
     Parts(&'static [&'static str]),
 }
 
@@ -519,7 +521,16 @@ impl Gen<'_, '_> {
                     }
                 });
             }
-            Shape::Vector3 | Shape::Vector2 | Shape::Color3 => {
+            // The same 12 bytes as its three f32s, in one call
+            // (decisions/2026-12-22-0700-a-vector3-goes-in-a-buffer-with-one-call.md).
+            Shape::Vector3 => {
+                self.line(&format!(
+                    "buffer.writevectorf32x3(out, {}, {v})",
+                    self.here(0)
+                ));
+                self.pend += 12;
+            }
+            Shape::Vector2 | Shape::Color3 => {
                 let parts = parts_of(s);
                 // A field's value is read once, not once a part.
                 let v = if v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
@@ -882,6 +893,18 @@ impl Gen<'_, '_> {
         }
     }
 
+    /// A Vector3 read only by its parts: read whole in one call, then each
+    /// part into its local, in order.
+    fn read_parts(&mut self, parts: &[(String, String)]) {
+        let v = self.name("p");
+        let (b, at) = (self.n("b"), self.here(0));
+        self.line(&format!("local {v} = buffer.readvectorf32x3({b}, {at})"));
+        let names: Vec<&str> = parts.iter().map(|(_, n)| n.as_str()).collect();
+        let reads: Vec<String> = parts.iter().map(|(p, _)| format!("{v}.{p}")).collect();
+        self.line(&format!("local {} = {}", names.join(", "), reads.join(", ")));
+        self.pend += 12;
+    }
+
     /// Room for `n` bytes to read at `at`, when reading a client's buffer.
     fn bound(&mut self, n: u32) {
         if self.guarded && !self.fixed && !self.checked {
@@ -1015,14 +1038,20 @@ impl Gen<'_, '_> {
                 }
                 self.line("end");
             }
-            Shape::Vector3 | Shape::Vector2 | Shape::Color3 | Shape::CFrame => {
-                // `vector.create` is Roblox's Vector3 made by a fast call.
+            Shape::Vector3 => {
+                // Roblox's Vector3 is Luau's vector, read whole in one call.
+                self.bound(12);
+                self.line(&format!(
+                    "local {v} = buffer.readvectorf32x3({b}, {})",
+                    self.here(0)
+                ));
+                self.pend += 12;
+                if self.guarded {
+                    self.fail(&format!("({v}.X + {v}.Y + {v}.Z) * 0 ~= 0"));
+                }
+            }
+            Shape::Vector2 | Shape::Color3 | Shape::CFrame => {
                 let (make, n, check) = match s {
-                    Shape::Vector3 => (
-                        "vector.create",
-                        3,
-                        Some(format!("({v}.X + {v}.Y + {v}.Z) * 0 ~= 0")),
-                    ),
                     Shape::Vector2 => ("Vector2.new", 2, Some(format!("({v}.X + {v}.Y) * 0 ~= 0"))),
                     Shape::Color3 => (
                         "Color3.new",
@@ -1436,7 +1465,8 @@ impl Writer<'_> {
                 Shape::Case(_) => (Slot::As("u16"), 2),
                 Shape::Number => (Slot::As("f64"), 8),
                 Shape::Bool => (Slot::Bool, 1),
-                Shape::Vector3 | Shape::Vector2 | Shape::Color3 => {
+                Shape::Vector3 => (Slot::Vector3, 12),
+                Shape::Vector2 | Shape::Color3 => {
                     let parts = parts_of(&shape);
                     (Slot::Parts(parts), 4 * parts.len() as u32)
                 }
@@ -1548,18 +1578,8 @@ impl Writer<'_> {
             match hear.parts.get(&l) {
                 Some(parts) => {
                     g.bound(12);
-                    let mut reads = Vec::new();
-                    for (k, (_, local)) in parts.iter().enumerate() {
-                        reads.push(format!("buffer.readf32(rivet_b, {})", g.here(k as u32 * 4)));
-                        let _ = local;
-                    }
+                    g.read_parts(parts);
                     let names: Vec<&str> = parts.iter().map(|(_, n)| n.as_str()).collect();
-                    g.line(&format!(
-                        "local {} = {}",
-                        names.join(", "),
-                        reads.join(", ")
-                    ));
-                    g.pend += 12;
                     g.fail(&format!("({}) * 0 ~= 0", names.join(" + ")));
                 }
                 None => g.unpack(&self.names[l as usize], s),
@@ -1619,10 +1639,14 @@ impl Writer<'_> {
                 continue;
             }
             if let Some(parts) = z.parts.get(&name) {
-                for (_, local) in parts {
-                    let at = g.here(0);
-                    g.line(&format!("local {local} = buffer.readf32(rivet_b, {at})"));
-                    g.pend += 4;
+                if matches!(shape, Shape::Vector3) {
+                    g.read_parts(parts);
+                } else {
+                    for (_, local) in parts {
+                        let at = g.here(0);
+                        g.line(&format!("local {local} = buffer.readf32(rivet_b, {at})"));
+                        g.pend += 4;
+                    }
                 }
                 continue;
             }

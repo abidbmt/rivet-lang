@@ -1,0 +1,91 @@
+# Unfinished (halted 2026-12-22). What the measuring code printed, copied from the thread
+# "Write a Vector3 with one buffer call". check.luau and parts.luau are here; a.rivet is the sample
+# whose Luau was compared before and after the compiler change; ir.luau was read with
+# `luau-compile --codegenir -O2`. snapshot-before-off.out is `bench/targets/run.py snapshot rivet
+# target` on main before the change (noisy: one short run of nine).
+
+== check.luau, off Roblox, Luau 0.750, interpreted (-O2)
+1536 vectors: 0 write differently, 0 parts read differently
+write a Vector3, three calls                      54.83 ns
+write a Vector3, one call                         20.59 ns
+write three numbers, three calls                  93.08 ns
+write three numbers, made and one call            55.75 ns
+read a Vector3, three calls, checked              79.86 ns
+read a Vector3, one call, checked                 49.03 ns
+read a Vector3, three calls                       54.64 ns
+read a Vector3, one call                          25.83 ns
+read three numbers, three calls, checked          93.53 ns
+read three numbers, one call and parts, checked   58.52 ns
+
+== check.luau, off Roblox, native (--codegen -O2)
+1536 vectors: 0 write differently, 0 parts read differently
+write a Vector3, three calls                      25.58 ns
+write a Vector3, one call                          5.48 ns
+write three numbers, three calls                  10.59 ns
+write three numbers, made and one call            11.26 ns
+read a Vector3, three calls, checked               9.61 ns
+read a Vector3, one call, checked                  6.54 ns
+read a Vector3, three calls                       10.78 ns
+read a Vector3, one call                           5.09 ns
+read three numbers, three calls, checked          10.89 ns
+read three numbers, one call and parts, checked   10.32 ns
+
+== check.luau, on Roblox 0.751.0.7511598 (python3 tools/roblox-run.py)
+1536 vectors: 0 write differently, 0 parts read differently
+write a Vector3, three calls                      37.86 ns
+write a Vector3, one call                         15.73 ns
+write three numbers, three calls                  37.71 ns
+write three numbers, made and one call            28.98 ns
+read a Vector3, three calls, checked              48.22 ns
+read a Vector3, one call, checked                 27.83 ns
+read a Vector3, three calls                       34.64 ns
+read a Vector3, one call                          14.86 ns
+read three numbers, three calls, checked          47.89 ns
+read three numbers, one call and parts, checked   35.01 ns
+
+== check.luau with --!native first, on Roblox 0.751.0.7511598 (a Luau execution task runs no native code: same as above)
+write a Vector3, three calls                      37.97 ns
+write a Vector3, one call                         14.46 ns
+write three numbers, three calls                  37.68 ns
+write three numbers, made and one call            27.20 ns
+read a Vector3, three calls, checked              47.13 ns
+read a Vector3, one call, checked                 27.94 ns
+read a Vector3, three calls                       32.81 ns
+read a Vector3, one call                          14.33 ns
+read three numbers, three calls, checked          47.83 ns
+read three numbers, one call and parts, checked   36.61 ns
+
+== parts.luau, off Roblox, interpreted
+three calls into locals               49.93 ns
+one call, parts where read            43.02 ns
+one call, parts into locals           41.30 ns
+three calls, two parts read           33.15 ns
+one call, two parts read              28.33 ns
+
+== parts.luau, off Roblox, native
+three calls into locals                5.19 ns
+one call, parts where read             5.52 ns
+one call, parts into locals            5.49 ns
+three calls, two parts read            4.08 ns
+one call, two parts read               4.00 ns
+
+== parts.luau, on Roblox 0.751.0.7511598
+three calls into locals               34.02 ns
+one call, parts where read            31.37 ns
+one call, parts into locals           29.29 ns
+three calls, two parts read           20.27 ns
+one call, two parts read              19.82 ns
+
+== native off Roblox, three repeats of the two close forms (check.luau, then parts.luau)
+write three numbers, three calls / made and one call: 13.50 / 14.50, 10.44 / 11.44, 10.19 / 11.57 ns
+read three numbers checked, three calls / one call and parts: 15.17 / 14.27, 11.84 / 10.70, 11.02 / 10.56 ns
+parts into locals, three calls / one call: 4.80 / 5.23, 8.68 / 8.88, 7.87 / 8.58 ns
+
+# Flags on 2026-12-22 (clientsettingscdn.roblox.com/v2/settings/application/<app>): FFlagLuauBufferVectorLibrary
+# and FFlagLuauBufferVectorFastcalls True in PCDesktopClient, PCStudioApp, AndroidApp, iOSApp; RCCService
+# isn't public, but the functions run on a server (above). Luau's CLI turns every Luau flag on by default,
+# so the off-Roblox runs and luau-analyze (0.750) know both functions.
+
+# Left: cargo fmt/clippy/test with RIVET_ACCEPT=1 and read the diff; snapshot and wire benches after;
+# the target's Luau to use the one call too; the decision entry the wire.rs comment names
+# (decisions/2026-12-22-0700-a-vector3-goes-in-a-buffer-with-one-call.md, not written); state.md.
