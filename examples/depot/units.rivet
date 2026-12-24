@@ -93,6 +93,11 @@ pub enum Leg {
             ToEnd | InSight => false
         }
     }
+
+    -- Whether it sees where it goes, be it a place or somebody.
+    fn sees_end(self) -> bool {
+        self == .Straight or self == .InSight
+    }
 }
 
 pub entity struct Unit {

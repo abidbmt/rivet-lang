@@ -54,6 +54,8 @@ fn look(unit: Unit, march: March) {
     } else if unit.leg == .Alone or slow or (unit.at - march.goal).Magnitude < LOST {
         unit.leg = .Alone
         hand_on(unit, march)
+    } else {
+        unit.leg = .ToPlace
     }
 }
 
@@ -151,7 +153,7 @@ fn both_see(unit: Unit, other: Unit) -> bool {
 
 -- Two of one order who touch change places when that brings both nearer.
 fn touch(unit: Unit, other: Unit) {
-    if unit.leg != .Straight or other.leg != .Straight or unit.kind != other.kind {
+    if not unit.leg.sees_end() or not other.leg.sees_end() or unit.kind != other.kind {
         return
     }
 
@@ -269,7 +271,7 @@ fn press_apart(field: Field) {
 -- Who walks to a place in sight looks whether one beside them would rather have it.
 fn trade(tick: int) {
     for unit in Unit {
-        if not unit.going or unit.leg != .Straight or (tick + unit.id) % TRADE_EVERY != 0 {
+        if not unit.going or not unit.leg.sees_end() or (tick + unit.id) % TRADE_EVERY != 0 {
             continue
         }
 
