@@ -2,7 +2,7 @@ use rivet.act.{RATE}
 use arena.{screen}
 use field.{my_field}
 use keys.{Keys}
-use measure.{pressed}
+use measure.{pressed, put_right}
 use hold.{carried, eye_frame, gun_at}
 use numbers.{METRE, numbers}
 use soldier.{Near, Hands, Hold, facing, fallen}
@@ -147,6 +147,7 @@ client {
 
         if off.Magnitude < 2 * METRE {
             shift += off
+            put_right(off.Magnitude / METRE)
         } else {
             pitch = 0
         }

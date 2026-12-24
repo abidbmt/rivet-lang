@@ -161,12 +161,16 @@ A mistake builds nothing: the terminal shows the error, Studio's output says the
 
 `rivet setup` installed Rivet's extension for VS Code. Open the game's folder (File, Open Folder, `my-game`), and you get:
 
-- errors under the code as you type, before you save
+- errors under the code as you type, before you save, each mistake in the file at once
 - colours from how Rivet reads the code
-- completion after `.`, and of every name in scope
+- completion that starts with what fits: after `Part(`, a part's properties; after `is .`, the enum's cases; a name from another file brings its `use`
+- a mark in the margin for where each line runs: `S` the server, `C` each player's client, `SC` both
 - go to definition, find every use, and rename across files
-- hover for a name's type
+- hover for a name's type; for a remote, how many bytes a call sends and when; for state, where it changes; for a word such as `until`, what these docs say of it
+- "Rivet: Go to Where It Changes or Is Sent", in the menu of a right click
 - `rivet fmt`'s layout on every save
+
+The setting `rivet.marks` turns the marks off.
 
 Another editor can start the same language server with `rivet lsp`.
 
