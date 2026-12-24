@@ -2,6 +2,7 @@ use arena.{heard, screen}
 use body.{Stance, stood}
 use far.{draw_far, in_view, pixels}
 use field.{my_field}
+use numbers.{METRE}
 use pose.{Drawn, shot_by, struck_by}
 use soldier.{Noise, Side, Soldier}
 use view.{away}
@@ -16,9 +17,16 @@ pub client fn stance_of(man: Soldier) -> Stance {
     stood(man, screen.shown, screen.near(man))
 }
 
+-- Further than anybody runs between two frames, in studs.
+client let JUMP = 3 * METRE
+
 -- One soldier in this frame.
 pub client fn draw_one(id: int, side: Side, stance: Stance, dt: number) {
-    let figure = figures[id] ?? Drawn()
+    let last = figures[id]
+
+    -- Whoever is suddenly elsewhere stands there on new feet: the old ones are where they were put down.
+    let jumped = last != nil and last!.known and (stance.feet - last!.at).Magnitude > JUMP
+    let figure = if jumped { Drawn() } else { last ?? Drawn() }
     figures[id] = figure
     let eye = workspace.CurrentCamera?.CFrame.Position ?? stance.feet
     let near = pixels((stance.feet - eye).Magnitude)
