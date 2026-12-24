@@ -1,0 +1,164 @@
+-- A client remote that takes an Instance runs once the player has it, so
+-- its type is true. One whose type says it may be `nil` runs at once.
+struct Near {
+    body: Part
+    owner: Player? = nil
+    lit: Part? = nil
+    speed: number
+}
+
+enum Word {
+    Found(Part)
+    Nothing
+}
+
+var heard: [string] = []
+
+server remote fn answer(player: Player, line: string) {
+    heard.push(line)
+}
+
+client remote fn unearthed(chest: Part) {
+    answer("unearthed {chest.Name}")
+}
+
+client remote fn opened(player: Player, lid: Part) {
+    answer("opened {player.Name} {lid.Name}")
+}
+
+client remote fn maybe(chest: Part?) {
+    answer("maybe {chest?.Name ?? "nothing"}")
+}
+
+client remote fn crowd(near: [Near], word: Word, doors: [string: Part]) {
+    for n in near {
+        answer("crowd {n.body.Name} {n.owner?.Name ?? "nobody"} {n.lit?.Name ?? "dark"} {n.speed}")
+    }
+
+    match word {
+        Found(part) => answer("word {part.Name}")
+        Nothing => answer("word nothing")
+    }
+
+    for (name, door) in doors {
+        answer("door {name} {door.Name}")
+    }
+}
+
+@latest
+client remote fn newest(near: Near) {
+    answer("newest {near.body.Name} {near.speed}")
+}
+
+client remote fn both(handle: InstanceHandle, part: Part) {
+    answer("both {handle.Get()?.Name ?? "nothing"} {part.Name}")
+}
+
+-- An answer is waited for as a value is.
+server remote fn box_of(player: Player, where: string) -> Part {
+    part("Box", if where == "here" { workspace } else { ServerStorage })
+}
+
+server remote fn box_if(player: Player, there: bool) -> Part? {
+    if there { part("Lid", workspace) } else { nil }
+}
+
+client remote fn ask() {
+    let box = await box_of("here")
+    answer("box {box.Name}")
+    let lid = await box_if(true)
+    answer("lid {lid?.Name ?? "nothing"}")
+    let none = await box_if(false)
+    answer("lid {none?.Name ?? "nothing"}")
+}
+
+-- What a synced name holds may be nil, and reads so until it is there.
+synced var goal = Goal(what: "none")
+
+struct Goal {
+    what: string
+    at: Part? = nil
+}
+
+synced var flag: Part? = nil
+
+client remote fn look() {
+    answer("goal {goal.what} {goal.at?.Name ?? "nothing"} {flag?.Name ?? "nothing"}")
+}
+
+fn part(name: string, parent: Instance) -> Part {
+    Part(Name: name, Parent: parent)
+}
+
+test("an Instance made in the same moment is there") {
+    let ana = await join("Ana")
+    let chest = part("Chest", workspace)
+
+    unearthed(ana, chest)
+    opened(ana, ana, chest)
+    opened.all(ana, chest)
+    maybe(ana, chest)
+    maybe(ana, nil)
+    newest(ana, Near(body: chest, speed: 2))
+    both(ana, InstanceHandle.new(chest), chest)
+
+    crowd(
+        ana,
+        [Near(body: chest, owner: ana, speed: 1), Near(body: chest, lit: chest, speed: 2)],
+        .Found(chest),
+        ["north": chest],
+    )
+
+    await task.wait(1)
+
+    expect(heard.join(", ") == "unearthed Chest, opened Ana Chest, opened Ana Chest, maybe Chest, maybe nothing, newest Chest 2, both Chest Chest, crowd Chest Ana dark 1, crowd Chest nobody Chest 2, word Chest, door north Chest")
+    expect(unearthed.last(ana) == chest)
+    expect(newest.last(ana)?.body == chest)
+    expect(maybe.last(ana) == nil)
+    maybe(ana, chest)
+    expect(maybe.last(ana) == chest)
+}
+
+test("one that comes later is waited for, and one that never comes is left out") {
+    let ana = await join("Ana")
+    heard = []
+
+    let chest = part("Chest", ServerStorage)
+    unearthed(ana, chest)
+    newest(ana, Near(body: chest, speed: 1))
+    maybe(ana, chest)
+    await task.wait(3)
+    expect(heard.join(", ") == "maybe nothing")
+
+    newest(ana, Near(body: part("Lid", workspace), speed: 2))
+    await task.wait(1)
+    chest.Parent = workspace
+    await task.wait(1)
+    expect(heard.join(", ") == "maybe nothing, newest Lid 2, unearthed Chest")
+
+    let never = part("Never", ServerStorage)
+    unearthed(ana, never)
+    unearthed(ana, never)
+    await task.wait(12)
+    expect(heard.len() == 3)
+}
+
+test("an answer is waited for, and a synced name holds what may be nil") {
+    let ana = await join("Ana")
+    heard = []
+
+    expect((await box_of(ana, "here")).Name == "Box")
+    expect((await box_if(ana, false)) == nil)
+
+    ask(ana)
+    await task.wait(14)
+    expect(heard.join(", ") == "box Box, lid Lid, lid nothing")
+
+    heard = []
+    flag = part("Flag", workspace)
+    goal = Goal(what: "north", at: flag)
+    await task.wait(1)
+    look(ana)
+    await task.wait(1)
+    expect(heard.join(", ") == "goal north Flag Flag")
+}
