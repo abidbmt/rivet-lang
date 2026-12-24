@@ -179,6 +179,22 @@ client fn turned(engine: SteadySound, revs: number) {
 
 Without a place, `keep(WIND)` is all round the player, in both ears as it was recorded: wind, rain, a far town.
 
+## Words
+
+`say_aloud` says words in one of Roblox's own voices, from a mouth. All else gives way until they are said:
+
+```rivet
+use rivet.sound.{say_aloud}
+
+client let BRITON = 1
+
+client fn orders(leader: Model, words: string) {
+    say_aloud(words, voice: BRITON, place: || leader.PrimaryPart?.Position)
+}
+```
+
+Without a `place` it is a voice in the player's own head, as over a radio. [Roblox's list](https://create.roblox.com/docs/audio/objects#list-of-artificial-voices) has the voices' numbers. Roblox makes the words on its servers, at most 300 characters at once and some six times a minute for each player on the server, and what comes too often is not said at all. So words that matter are on the screen too.
+
 ## A camera behind the player
 
 The ears are at the camera. When that hangs three metres behind a player's back, whoever comes up behind them is heard ahead. `hear_from` puts the ears at their head:

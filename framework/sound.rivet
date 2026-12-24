@@ -28,6 +28,9 @@ let DRY = 0.15              -- of itself, for the ring of the room meanwhile, an
 let DRY_FOR = 0.6           -- what comes to it straight, and a ring comes from everywhere
 let LIFT = 1.8              -- and that much more than itself such a shot is, when all the other places are taken
 let COMES_BACK = 0.3        -- seconds until what gave way to a loud sound is back by two thirds
+let MOUTH = 4               -- metres within which words are as loud as they get
+let SHOUT = 120             -- and at which they are gone
+let WORDS = 8               -- decibels by which all else gives way to words
 
 -- How much a sound says. When not all can play, those that say more do.
 pub enum Says {
@@ -424,6 +427,9 @@ client var hushed_until = -math.huge
 client var gives_way = 0.0
 client var gave_way_at = -math.huge
 
+-- Until when somebody speaks, to whom all else gives way.
+client var speaks_until = -math.huge
+
 client var dry_until = -math.huge
 
 -- Of how far sounds carry in still, dry air.
@@ -594,6 +600,41 @@ pub client fn keep(recording: Recording, place: (fn() -> Vector3?)? = nil, loud:
     kept
 }
 
+-- Says words aloud in one of Roblox's own voices, from where `place` says a mouth is, or in the player's own head. All else
+-- gives way until they are said. The voices' numbers: https://create.roblox.com/docs/audio/objects#list-of-artificial-voices.
+-- Roblox makes them on its servers, for each player some six a minute, so what matters is on the screen as well.
+pub client fn say_aloud(words: string, voice: int = 1, place: (fn() -> Vector3?)? = nil, loud: number = 1, speed: number = 1) {
+    let mouth = Attachment(Name: "RivetMouth", Parent: workspace.Terrain)
+    let speech = AudioTextToSpeech(Text: words, VoiceId: "{voice}", Speed: speed, Volume: loud, Parent: mouth)
+
+    if place == nil {
+        wire(speech, own)
+    } else {
+        let emitter = AudioEmitter(AcousticSimulationEnabled: false, AudioInteractionGroup: "Rivet", Parent: mouth)
+        emitter.SetDistanceAttenuation([0: 1, 10000: 1])
+        wire(speech, emitter)
+    }
+
+    spawn {
+        if await speech.LoadAsync() == .Success {
+            speech.Play()
+            let ends = SoundService.GetMixerTime() + speech.TimeLength / speed
+            speaks_until = math.max(speaks_until, ends)
+
+            while SoundService.GetMixerTime() < ends {
+                if let place = place {
+                    mouth.WorldPosition = place() ?? break
+                    speech.Volume = loud * after_metres((mouth.WorldPosition - ear_place()).Magnitude / STUDS, MOUTH, SHOUT)
+                }
+
+                await task.wait()
+            }
+        }
+
+        mouth.Destroy()
+    }
+}
+
 -- Ends what plays of a recording for one `by`: a growl breaks off when its owner is struck.
 pub client fn stop(recording: Recording, by: int) {
     let now = SoundService.GetMixerTime()
@@ -721,7 +762,8 @@ client fn make_way(given: HeardSound, due: number) {
 
 -- By how many decibels all else gives way at this moment.
 client fn still_gives(now: number) -> number {
-    gives_way * math.exp(-math.max(now - gave_way_at, 0) / COMES_BACK)
+    let words = WORDS * math.exp(-math.max(now - speaks_until, 0) / COMES_BACK)
+    math.max(gives_way * math.exp(-math.max(now - gave_way_at, 0) / COMES_BACK), words)
 }
 
 -- What is left of a sound beside a louder one. What hushes others gives way to none.

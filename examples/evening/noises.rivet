@@ -1,0 +1,178 @@
+use arena.{heard, screen}
+use evening.{speaks}
+use numbers.{METRE, numbers}
+use others.{stance_of}
+use rivet.sound.{play, say_aloud}
+use rivet.walk.{Walker}
+use soldier.{Soldier, fallen}
+use sounds.{BREATH, Boots, GEAR_RUN, GEAR_WALK, MAG_IN, MAG_OUT, ON_GRASS, ON_STONE, ON_WOOD, PAIN, RELOADING}
+use valley.{my_field}
+use view.{shown}
+
+-- What a player hears of the men, themself among them: boots, gear, breath and voices.
+
+let RUNS = 0.62             -- of a run's loudness: from here on the foot comes down as in a run
+let GEAR = 18               -- metres from which gear is heard
+let OUT_OF_BREATH = 0.35    -- how tired one has to be to hear it
+let SAYS_AGAIN = 20         -- seconds between two shouts of the same side
+
+-- How far the steps of somebody who moves so are heard, in metres, and how loud they are.
+client fn heard_as(body: Walker) -> (number, number) {
+    let speed = body.velocity.Magnitude / METRE
+    let loud = math.clamp(speed / numbers.man.walking.run_speed, 0.1, 1) * if body.crouch > 0.5 { 0.4 } else { 1 }
+    (8 + 32 * loud, loud)
+}
+
+-- Roblox's own voices of men: a Briton, two Americans and an Australian.
+client let VOICES = [1, 3, 5, 7]
+
+-- The steps each soldier has gone, as this screen shows them.
+client let paces: [int: int] = [:]
+
+client let changing: Set[int] = Set([])
+client var breathes_at = 0.0
+client var shouted_at = -math.huge
+
+client fn ground_under(feet: Vector3) -> Boots {
+    let up = Vector3.yAxis * (0.1 * METRE)
+
+    match my_field.struck(feet + up, feet - up)?.stuff ?? .Ground {
+        Stone | Steel => ON_STONE
+        Wood => ON_WOOD
+
+        -- Under a roof the ground is a floor.
+        _ => if my_field.struck(feet + up, feet + Vector3.yAxis * (9 * METRE)) == nil { ON_GRASS } else { ON_STONE }
+    }
+}
+
+-- Each voice its own: some deeper, some higher.
+client fn voice_of(id: int) -> number {
+    0.92 + id * 7 % 5 * 0.04
+}
+
+-- A foot that comes down is heard: a run over the yard, a crouched step hardly over a room.
+client fn hear_steps(me: Soldier?) {
+    for man in screen.things() {
+        let mine = man.id == me?.id
+        let near = if mine { shown } else { stance_of(man).near }
+        let body = near.body
+        let gone = math.floor(body.stride * 2)
+
+        if gone == (paces[man.id] ?? gone) or fallen(near) {
+            paces[man.id] = gone
+            continue
+        }
+
+        paces[man.id] = gone
+        let (carries, loud) = heard_as(body)
+        let boots = ground_under(if mine { body.at } else { man.near.body.at })
+        let runs = loud > RUNS
+        let boot = if runs { boots.run } else { boots.walk }
+        let gear = if runs { GEAR_RUN } else { GEAR_WALK }
+
+        if mine {
+            play(boot, loud: 0.15 * loud ^ 0.5)
+            play(gear, loud: 0.2 * loud)
+            continue
+        }
+
+        let at = man.near.body.at
+        let far = (at - shown.body.at).Magnitude / METRE
+
+        if far < carries {
+            play(boot, at, loud: loud, by: man.id)
+        }
+
+        if far < GEAR {
+            play(gear, at + Vector3.yAxis * METRE, loud: loud, by: man.id)
+        }
+    }
+
+    for (id, _) in paces {
+        if screen.at.thing(id) == nil {
+            paces.remove(id)
+        }
+    }
+}
+
+-- Who changes the magazine is heard at it from close by, and tells their own side.
+client fn hear_changes(me: Soldier?) {
+    let now = os.clock()
+
+    for man in screen.things() {
+        if man.id == me?.id {
+            continue
+        }
+
+        if man.near.arms.grip is not .Reloading {
+            changing.remove(man.id)
+            continue
+        }
+
+        if changing.has(man.id) {
+            continue
+        }
+
+        changing.add(man.id)
+
+        let hands = || man.near.body.at + Vector3.yAxis * (1.2 * METRE)
+
+        after(0.4) {
+            play(MAG_OUT, hands(), by: man.id)
+        }
+
+        after(1.85) {
+            play(MAG_IN, hands(), by: man.id)
+        }
+
+        if man.near.side == me?.near.side and now - shouted_at > SAYS_AGAIN {
+            shouted_at = now
+            play(RELOADING, hands(), speed: voice_of(man.id), by: man.id)
+        }
+    }
+}
+
+-- After a long run one hears oneself breathe, slower as it comes back.
+client fn hear_breath(me: Soldier?) {
+    let tired = me?.own()?.tired ?? 0
+    let now = os.clock()
+
+    if tired < OUT_OF_BREATH or fallen(shown) or now < breathes_at {
+        return
+    }
+
+    let hard = math.clamp((tired - OUT_OF_BREATH) / (1 - OUT_OF_BREATH), 0, 1)
+    breathes_at = now + math.lerp(1.6, 0.75, hard)
+    play(BREATH, loud: 0.4 + 0.6 * hard)
+}
+
+pub client fn hear_bodies() {
+    let me = screen.own()
+    hear_steps(me)
+    hear_changes(me)
+    hear_breath(me)
+}
+
+client {
+    -- What somebody says is heard from their mouth, over everything else.
+    speaks = |id, words| {
+        let place = || {
+            let man = screen.at.thing(id) ?? return nil
+            man.near.body.at + Vector3.yAxis * (1.6 * METRE)
+        }
+
+        say_aloud(words, voice: VOICES[id % VOICES.len() + 1], place: place, speed: 1.1)
+    }
+
+    heard.push(|sound| {
+        if let Struck(of, _, _, _, _) = sound {
+            let man = screen.at.thing(of)
+
+            if of == screen.own()?.id {
+                play(PAIN, loud: 0.5)
+            } else if let man = man {
+                play(PAIN, man.near.body.at + Vector3.yAxis * (1.5 * METRE), speed: voice_of(of), by: of)
+            }
+        }
+    })
+}

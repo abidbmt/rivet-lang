@@ -1,4 +1,4 @@
-use rivet.sound.{Gunshot, Recording, hear_from, heard, keep, play, play_shot, stop}
+use rivet.sound.{Gunshot, Recording, hear_from, heard, keep, play, play_shot, say_aloud, stop}
 
 asset struct Recorded {
     @id(1)
@@ -242,4 +242,27 @@ test("a game puts the ears at a head, and ends one sound of one body") {
     expect(lines[1] == "2 metres, stopped false")
     expect(lines[2] == "10 metres, stopped false")
     expect(lines[3] == "10 metres, stopped true")
+}
+
+client remote fn listen_to_words() {
+    let wind = keep(OPEN)
+    let made = SoundService.GetChildren()
+    let player = (made[made.len()] as? AudioPlayer)!
+    await task.wait(0.2)
+    let mouth = workspace.CurrentCamera!.CFrame.Position + Vector3(0, 0, -8) * METRE
+    say_aloud("Keep that house down!", voice: 3, place: || mouth)
+    await task.wait(0.5)
+    let during = player.Volume
+    await task.wait(2.5)
+    told(["{rounded(during)}", "{rounded(player.Volume)}"])
+    wind.end()
+}
+
+test("all else gives way to words until they are said") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    listen_to_words(ana)
+    await task.wait(5)
+    expect(lines[1] == "0.4")
+    expect(lines[2] == "1")
 }
