@@ -36,6 +36,9 @@ client let bodies: [int: Body] = [:]
 
 let CROWD = 4 * METRE
 
+-- How white the player gets there: their own colours still show.
+let GLOWS = 0.25
+
 let HEAD = 1
 let CHEST = 2
 let ARM = 3
@@ -214,8 +217,9 @@ client fn outlined(body: Body) -> Highlight {
     }
 
     Highlight(
+        FillColor: Color3.new(1, 1, 1),
         FillTransparency: 1,
-        OutlineColor: Color3.fromRGB(150, 195, 255),
+        OutlineColor: Color3.new(1, 1, 1),
         OutlineTransparency: 1,
         DepthMode: .AlwaysOnTop,
         Adornee: me,
@@ -255,10 +259,12 @@ pub client fn draw_bodies(dt: number) {
         }
     }
 
-    -- With two others or more around them the player has an outline, so they find themselves. It comes and goes slowly.
+    -- With two others or more around them the player has a white line and a little light on them, so they find themselves.
+    -- It comes and goes slowly.
     if let outline = bodies[me?.id ?? 0]?.outline {
         let to = if near >= 2 { 0 } else { 1 }
         outline.OutlineTransparency = math.lerp(to, outline.OutlineTransparency, math.exp(-4 * dt))
+        outline.FillTransparency = 1 - GLOWS * (1 - outline.OutlineTransparency)
     }
 
     for (id, gone) in bodies {

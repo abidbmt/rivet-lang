@@ -68,6 +68,9 @@ let LOOKS_DOWN = 0.5
 -- And with `climbs` it goes up by so much of what is missing behind.
 let CLIMBS = 0.4
 
+-- And looks lower by so much of how high it went.
+let LOWER = 0.6
+
 type Free = fn(Vector3, Vector3) -> number
 
 -- How far out the camera is, held in by walls.
@@ -482,8 +485,10 @@ pub struct Views {
             return way + at
         }
 
-        -- As much lower as that place lies from up here; to the side the hand's way stays.
-        let to = beside + way.LookVector * view.climbs - at
+        -- As much lower as that place lies from up here; to the side the hand's way stays. The higher it is, the lower it looks,
+        -- so the feet stay in the picture too.
+        let lower = Vector3(0, (head.Y - beside.Y) * LOWER, 0)
+        let to = beside + way.LookVector * view.climbs - lower - at
         let down = math.atan2(-to.Y, math.sqrt(to.X ^ 2 + to.Z ^ 2)) - math.asin(-way.LookVector.Y)
         way * CFrame.Angles(-math.clamp(down, 0, 1.2), 0, 0) + at
     }

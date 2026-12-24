@@ -182,8 +182,13 @@ test("backed against a wall the camera climbs, and the player stays in the pictu
         let head = now.Inverse() * (feet + Vector3(0, 6, 0))
         let low = math.deg(math.atan2(-head.Y, -head.Z))
 
-        -- Half the picture is 35 degrees. Only a man who runs into the wall leaves it, for a tenth of a second.
-        expect(-head.Z > 2.5 and low < if i < 62 or i > 90 { 36 } else { 43 })
+        -- Half the picture is 35 degrees: the head is well inside it, and once they stand there the feet too.
+        expect(-head.Z > 2.5 and low < 32)
+
+        if i > 72 {
+            let foot = now.Inverse() * feet
+            expect(math.deg(math.atan2(-foot.Y, -foot.Z)) < 32)
+        }
 
         if let last = last {
             expect(math.deg(math.acos(math.clamp(last.LookVector.Dot(now.LookVector), -1, 1))) < 4)
