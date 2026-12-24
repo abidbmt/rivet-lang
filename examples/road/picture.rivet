@@ -197,7 +197,7 @@ pub client fn draw_picture(dt: number) {
 client {
     let gui = await Players.LocalPlayer!.PlayerGui ?? return
 
-    let shown = ScreenGui(Name: "Picture", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
+    let shown = ScreenGui(Name: "Picture", DisplayOrder: 1, ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
         Frame(
             Name: "Hit",
             Visible: age < SHOWS,
@@ -211,12 +211,12 @@ client {
             TextLabel(
                 Text: said,
                 Position: UDim2.fromScale(0, 1),
-                Size: UDim2(1, 0, 0, 96),
+                Size: UDim2(1, 0, 0, 110),
                 BackgroundColor3: Color3.fromRGB(24, 28, 27),
                 BackgroundTransparency: 0.25,
                 BorderSizePixel: 0,
                 TextColor3: Color3.fromRGB(235, 235, 230),
-                TextSize: 17,
+                TextSize: 20,
                 TextWrapped: true,
                 Font: .BuilderSansMedium,
             )

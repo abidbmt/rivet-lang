@@ -25,6 +25,9 @@ client var points_far = ""
 client var dark = 0.0
 client var broken = ""
 client var hit_at = 0.0
+
+-- The first moments, while the valley is built, are dark.
+client let began = os.clock()
 client var loading = false
 
 client fn degrees(turn: number) -> string {
@@ -148,14 +151,14 @@ client fn show_point(camera: Camera) {
 pub client fn tell() {
     let camera = workspace.CurrentCamera ?? return
     marks = []
-    dark = 0
+    dark = if os.clock() - began < 1.5 { 1 } else { 0 }
     broken = ""
     show_point(camera)
 
     if let (found, place, man) = mine() {
         broken = state(found)
         hear_loading(found)
-        dark = if man.out { 0.75 } else { 0 }
+        dark = if man.out { math.max(dark, 0.6) } else { dark }
 
         if place.job == .Gunner and sighted {
             in_sight(camera, found.vehicle.turret ?? return, man.gun)

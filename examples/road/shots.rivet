@@ -1,4 +1,4 @@
-use aboard.{aboard, carrier}
+use aboard.{aboard, carrier, mine}
 use arena.{screen}
 use ground.{my_ground}
 use hit.{hit, machine}
@@ -76,6 +76,11 @@ client fn struck(at: Vector3, how: Mark) {
     }
 }
 
+client fn mine_in(number: int) -> bool {
+    let (found, _, _) = mine() ?? return false
+    found.car.number == number
+}
+
 pub client fn see(sight: Sight) {
     match sight {
         Shot(number, at, way, fast, shell) => {
@@ -94,8 +99,11 @@ pub client fn see(sight: Sight) {
             )
 
             Tracer.add(number: number, shell: kind, at: at, velocity: way * fast, part: part)
-            puff(at, 1.1, 0.08, FIRE, bright: true)
-            puff(at + way, 1.5, 0.9, SMOKE)
+            puff(at, 0.8, 0.06, FIRE, bright: true)
+
+            -- The crew's own smoke is small, or they would see nothing else.
+            let ours = mine_in(number)
+            puff(at + way * if ours { 4 } else { 1 }, if ours { 0.7 } else { 1.8 }, if ours { 0.35 } else { 0.9 }, SMOKE)
             play("gun", 4, at, volume: 1, speed: 0.55, near: 12, carries: 1200)
             play("echo", 1, at, volume: 0.6, speed: 0.6, near: 40, carries: 1500)
         }
