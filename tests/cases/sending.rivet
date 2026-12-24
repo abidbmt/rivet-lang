@@ -203,6 +203,12 @@ test("a struct that holds one is given it for its type") {
     let n = of.write(0, ["a": [Vector3(1, 2, 3)]], nil)
     let (back, _) = of.read(of.taken(n), 0, nil)
     expect(back["a"]![1] == Vector3(1, 2, 3))
+
+    -- Into a buffer of its own, behind what is there.
+    let many = buffer.create(40)
+    of.put(n, many, 7)
+    let (again, after) = of.read(many, 7, nil)
+    expect(again["a"]![1] == Vector3(1, 2, 3) and after == 7 + n)
 }
 
 test("a copy shares nothing") {
