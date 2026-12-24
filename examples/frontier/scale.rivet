@@ -5,7 +5,6 @@ use numbers.{FINE, SIZE}
 use rules.{Kind}
 use state.{Match, new_match}
 use map.{start_of}
-use paths.{forget_fields}
 use orders.{Log, give}
 use halls.{add_unit}
 use step.{step}
@@ -19,7 +18,6 @@ fn war(seed: int) -> (Match, Log) {
     }
 
     let m = new_match(seed, names, names.map(|_| 0), names.map(|_| true))
-    forget_fields()
     let log = Log()
     let kinds: [Kind] = [.Spearman, .Swordsman, .Archer, .Knight]
     let middle = SIZE // 2 * FINE

@@ -1577,9 +1577,10 @@ fn write_with(
     let codec = side == Side::Server && !testing && (!saved.is_empty() || players_mine);
     // A game that saves no set leaves a set's Luau out.
     let kept = program.kept();
-    let sets = saves_set(program, &kept);
+    let cases = program.kept_enums(&kept);
+    let sets = saves_set(program, &kept, &cases);
     if codec {
-        w.lines(&crate::runtime::codec(sets));
+        w.lines(&crate::runtime::codec(sets, !cases.is_empty()));
         if !mine.is_empty() {
             w.lines(crate::runtime::MIRROR);
         }
@@ -1596,7 +1597,7 @@ fn write_with(
         w.lines(&crate::runtime::saved(trades, w.play));
     }
     if codec {
-        w.shapes(&kept);
+        w.shapes(&kept, &cases);
     }
     if side == Side::Server && !saved.is_empty() && !testing {
         for &s in &saved {
@@ -1621,13 +1622,13 @@ fn write_with(
         w.line("rivet_per_player_start()");
     }
     if side == Side::Client && !mirrored.is_empty() {
-        w.lines(&crate::runtime::codec(sets));
+        w.lines(&crate::runtime::codec(sets, !cases.is_empty()));
         if story {
             w.lines(crate::runtime::MINE_STORY);
         } else {
             w.lines(&crate::runtime::mine(sets));
         }
-        w.shapes(&kept);
+        w.shapes(&kept, &cases);
         for &s in &mirrored {
             w.mine(s);
         }
@@ -2201,7 +2202,7 @@ fn has_list_write(p: &Program, b: &Block) -> bool {
 /// Whether a data store keeps a set, or `.mine` sends one: a field of a kept
 /// struct, or a player struct's field a client reads, holds one, inside an
 /// optional, a list or a map.
-fn saves_set(p: &Program, kept: &[bool]) -> bool {
+fn saves_set(p: &Program, kept: &[bool], cases: &[EnumId]) -> bool {
     fn has(p: &Program, ty: crate::types::TypeId) -> bool {
         match p.types.get(ty) {
             Ty::Set(_) => true,
@@ -2216,11 +2217,15 @@ fn saves_set(p: &Program, kept: &[bool]) -> bool {
             .iter()
             .any(|(name, ty, _)| names.contains(name) && has(p, *ty))
     });
-    mine || p
-        .structs
-        .iter()
-        .zip(kept)
-        .any(|(s, &k)| k && s.fields.iter().any(|(_, ty, _)| has(p, *ty)))
+    let in_case = cases.iter().any(|&e| {
+        let held = p.enums[e as usize].cases.iter().flat_map(|c| &c.fields);
+        held.into_iter().any(|(_, ty)| has(p, *ty))
+    });
+    mine || in_case
+        || p.structs
+            .iter()
+            .zip(kept)
+            .any(|(s, &k)| k && s.fields.iter().any(|(_, ty, _)| has(p, *ty)))
 }
 
 /// The `expect`s of a test that can end without running one: none of them
@@ -4683,15 +4688,23 @@ impl Writer<'_> {
         self.line("end");
     }
 
-    /// Each struct a saved field holds gets its shape first, empty, so
-    /// shapes can name each other; then each is filled.
-    fn shapes(&mut self, kept: &[bool]) {
+    /// Each struct a saved field holds, and each enum whose cases hold
+    /// values, gets its shape first, empty, so shapes can name each other;
+    /// then each is filled.
+    fn shapes(&mut self, kept: &[bool], cases: &[EnumId]) {
         let nested: Vec<StructId> = (0..self.p.structs.len() as StructId)
             .filter(|&s| kept[s as usize] && !self.p.structs[s as usize].saved)
             .collect();
         for &s in &nested {
             let name = &self.p.structs[s as usize].name;
             self.line(&format!("local rivet_shape_{name} = {{}}"));
+        }
+        for &e in cases {
+            let name = &self.p.enums[e as usize].name;
+            self.line(&format!("local rivet_cases_{name} = {{ tags = {{}} }}"));
+        }
+        for &e in cases {
+            self.cases_shape(e);
         }
         for &s in &nested {
             let name = self.p.structs[s as usize].name.clone();
@@ -4704,6 +4717,35 @@ impl Writer<'_> {
             self.indent -= 1;
             self.line("}");
         }
+    }
+
+    /// Each case of an enum whose cases hold values: the one table of a case
+    /// with none, or each value's name and shape, in order.
+    fn cases_shape(&mut self, e: EnumId) {
+        let def = self.p.enums[e as usize].clone();
+        self.line(&format!("rivet_cases_{}.tags = {{", def.name));
+        self.indent += 1;
+        for (c, case) in def.cases.iter().enumerate() {
+            let held = if case.fields.is_empty() {
+                let whole = self
+                    .declared_cases
+                    .get(&(e, c as u32))
+                    .cloned()
+                    .unwrap_or_else(|| format!("{{\"{}\"}}", case.name));
+                format!("whole = {whole}")
+            } else {
+                let names = case.kept_names();
+                let values: Vec<String> = names
+                    .iter()
+                    .zip(&case.fields)
+                    .map(|(name, (_, ty))| format!("{{\"{name}\", {}}}", self.shape(*ty)))
+                    .collect();
+                values.join(", ")
+            };
+            self.line(&format!("{} = {{{held}}},", case.name));
+        }
+        self.indent -= 1;
+        self.line("}");
     }
 
     /// One entry a field: its name, its shape, a function that gives its
@@ -4797,6 +4839,9 @@ impl Writer<'_> {
             Ty::String | Ty::Rich => "\"string\"".into(),
             Ty::Bool => "\"bool\"".into(),
             Ty::Data(d, _) => format!("\"{}\"", api.datatypes[*d as usize].name),
+            Ty::OwnEnum(e, _) if self.p.enums[*e as usize].has_data() => {
+                format!("rivet_cases_{}", self.p.enums[*e as usize].name)
+            }
             // A case is kept by its name, so a save outlives a reordering.
             Ty::OwnEnum(e, _) => format!("{{cases = {}}}", self.case_names(*e)),
             Ty::Optional(t) => format!("{{maybe = {}}}", self.shape(*t)),

@@ -4,7 +4,7 @@ use crew.{turret_at}
 use ground.{my_ground}
 use numbers.{METRE, studs}
 use shape.{pieces}
-use things.{Man, Mover, man_of}
+use things.{Man, Mover, Side, man_of}
 use vehicle.{Moves, Vehicle}
 use wheels.{heading, lift}
 
@@ -14,6 +14,8 @@ use wheels.{heading, lift}
 struct Shown {
     folder: Folder
     parts: [BasePart]
+    shades: [Color3]
+    lost: bool = false
     offs: [CFrame]
     moves: [Moves]
     wheels: [BasePart]
@@ -26,6 +28,8 @@ struct Figure {
     head: Part
 }
 
+let EAST = Color3.fromRGB(150, 128, 92)
+let BURNT = Color3.fromRGB(26, 24, 22)
 let CLOTH = Color3.fromRGB(122, 116, 98)
 let SKIN = Color3.fromRGB(176, 150, 130)
 
@@ -41,16 +45,17 @@ client fn plain(part: BasePart, folder: Folder) {
     part.Parent = folder
 }
 
-client fn made(vehicle: Vehicle) -> Shown {
+client fn made(vehicle: Vehicle, side: Side) -> Shown {
     let folder = Folder(Name: vehicle.name, Parent: workspace)
-    let shown = Shown(folder: folder, parts: [], offs: [], moves: [], wheels: [])
+    let shown = Shown(folder: folder, parts: [], shades: [], offs: [], moves: [], wheels: [])
 
     for piece in pieces(vehicle) {
         let part: BasePart = if piece.wedge { WedgePart() } else { Part() }
         part.Size = piece.size
-        part.Color = piece.shade
+        part.Color = if side == .East { piece.shade.Lerp(EAST, 0.6) } else { piece.shade }
         plain(part, folder)
         shown.parts.push(part)
+        shown.shades.push(part.Color)
         shown.offs.push(piece.at)
         shown.moves.push(piece.moves)
     }
@@ -88,6 +93,15 @@ client fn put(shown: Shown, found: Aboard) {
     }
 
     let car = found.car
+
+    if car.lost != shown.lost {
+        shown.lost = car.lost
+
+        for (i, part) in shown.parts.enumerate() {
+            part.Color = if car.lost { BURNT } else { shown.shades[i] }
+        }
+    }
+
     car.at = found.at.Rotation + found.at.Position / METRE
 
     for (i, wheel) in chassis.wheels.enumerate() {
@@ -176,7 +190,7 @@ client fn draw_cars() {
     for mover in screen.things() {
         let found = aboard(mover) ?? continue
         let number = found.car.number
-        let shown = cars[number] ?? made(found.vehicle)
+        let shown = cars[number] ?? made(found.vehicle, found.car.side)
         cars[number] = shown
         seen[number] = true
         put(shown, found)

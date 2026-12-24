@@ -709,7 +709,11 @@ pub struct RivetMoment {
 
         let sorted = self.late[old + 1..self.late.len()]
         sorted.sort(|a, b| a < b)
-        self.usual = sorted[(sorted.len() + 1) // 2]
+
+        -- Of the last few alone: after the server stood still, all are later at once.
+        let last = self.late[math.max(self.late.len() - 14, 1)..self.late.len()]
+        last.sort(|a, b| a < b)
+        self.usual = last[(last.len() + 1) // 2]
         let want = sorted[math.min(math.floor(SURE * sorted.len()) + 1, sorted.len())] + SPARE
 
         if not self.started {

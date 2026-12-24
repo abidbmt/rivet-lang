@@ -3,7 +3,7 @@ use crew.{crew}
 use drive.{drive, placed}
 use ground.{Valley, WEST, ground, my_ground}
 use numbers.{METRE, studs}
-use things.{Car, Hands, What, Man, Mover, Near, Now, car_of, kind_of, man_of, same_seat}
+use things.{Car, Hands, Kept, Man, Mover, Near, Now, Sight, What, car_of, kind_of, man_of, same_seat}
 use touch.{Other, seen_as}
 use wire.{NearSent, near_heard, near_sent}
 
@@ -16,15 +16,13 @@ let NEAR = 9             -- metres between two middles
 fn step(land: Valley, me: Player?, mover: Mover, at: Now) {
     match mover.near.what {
         Car(car) => {
-            if mover.hands.back.take() {
+            if mover.hands.back.take() and car.speed.Magnitude < 1.5 and car.able.steers {
                 let x = math.clamp(car.at.X, WEST + 20, -WEST - 20)
                 let east = if car.at.LookVector.X < 0 { math.pi } else { 0 }
-                let fresh = placed(land, car.model.table(), x, land.on_road(x).Z, land.heading(x) + east)
-                fresh.model = car.model
-                fresh.number = car.number
-                fresh.turn = car.turn
-                fresh.lift = car.lift
-                mover.near.what = .Car(fresh)
+                car.at = placed(land, car.model.table(), x, land.on_road(x).Z, land.heading(x) + east).at
+                car.speed = Vector3.zero
+                car.spin = Vector3.zero
+                car.still = 0
             } else {
                 drive(land, car.model.table(), car, mover.hands, others: if at.server or mover.player == me { others(mover, car, at) } else { [] })
             }
@@ -84,6 +82,8 @@ fn close_car(a: Car, b: Car) -> bool {
         and math.abs(a.steer - b.steer) < 0.003
         and math.abs(a.turn - b.turn) < 0.001
         and math.abs(a.lift - b.lift) < 0.001
+        and a.gun.shell == b.gun.shell and a.gun.wait == b.gun.wait
+        and a.able.same(b.able) and a.burning == b.burning and a.lost == b.lost
 }
 
 fn close_man(a: Man, b: Man) -> bool {
@@ -92,13 +92,14 @@ fn close_man(a: Man, b: Man) -> bool {
         and (a.speed - b.speed).Magnitude < 0.05
         and math.abs(a.turn - b.turn) < 0.001
         and math.abs(a.lift - b.lift) < 0.001
+        and a.gun.shell == b.gun.shell and a.gun.wait == b.gun.wait and a.out == b.out
 }
 
-pub fn rules(land: Valley, me: Player? = nil) -> Rules[Near, Nothing, Nothing, Hands, Nothing] {
+pub fn rules(land: Valley, me: Player? = nil) -> Rules[Near, Nothing, Kept, Hands, Sight] {
     Rules(
         near: Near(),
         own: Nothing(),
-        kept: Nothing(),
+        kept: Kept(),
         hands: Hands(),
         step: |mover, at| step(land, me, mover, at),
         place: place,
@@ -109,12 +110,12 @@ pub fn rules(land: Valley, me: Player? = nil) -> Rules[Near, Nothing, Nothing, H
 
 pub client let screen = screen_of(rules(my_ground, me: Players.LocalPlayer), Players.LocalPlayer!, |_| {})
 
-client remote fn show(packet: Packet[NearSent, Nothing, Nothing]) {
+client remote fn show(packet: Packet[NearSent, Nothing, Sight]) {
     screen.hear(repacked(packet, near_heard, |own| own))
 }
 
 @latest
-client remote fn show_newest(packet: Packet[NearSent, Nothing, Nothing]) {
+client remote fn show_newest(packet: Packet[NearSent, Nothing, Sight]) {
     screen.hear_newest(repacked(packet, near_heard, |own| own))
 }
 

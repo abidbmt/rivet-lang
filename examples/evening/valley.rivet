@@ -60,6 +60,19 @@ pub fn road() -> [Vector3] {
     })
 }
 
+-- The road's points between two points, in studs, in the order one passes them.
+pub fn along_road(from: Vector3, to: Vector3) -> [Vector3] {
+    let points = road().map(|point| point * METRE)
+    let between = points.filter(|point| (point.X - from.X) * (point.X - to.X) < 0)
+
+    if to.X < from.X {
+        between.sort(|a, b| a.X > b.X)
+    }
+
+    between.push(to)
+    between
+}
+
 -- The place that holds a point, or the nearest one.
 pub fn place_at(at: Vector3) -> Place {
     var best = Place.Camp
@@ -319,13 +332,14 @@ fn country(field: Field) {
         Place.cases.find(|place| (place.at() - here).Magnitude < place.round() + room * METRE) == nil
     }
 
-    for i in -11..11 {
-        for j in -4..4 {
-            let x = i * 62 + luck.NextNumber(-16, 16)
-            let z = j * 62 + luck.NextNumber(-16, 16)
+    -- Walls, and hedges on banks of earth: every fifty metres something to get behind.
+    for i in -14..14 {
+        for j in -5..5 {
+            let x = i * 50 + luck.NextNumber(-13, 13)
+            let z = j * 50 + luck.NextNumber(-13, 13)
             let long = luck.NextNumber(18, 40)
-            let along = luck.NextNumber() < 0.42
-            let stone = luck.NextNumber() < 0.35
+            let along = luck.NextNumber() < 0.3
+            let stone = luck.NextNumber() < 0.4
             let half = long / 2
 
             if not empty(x, z, 28) or from_road(field.road, x, z) < if along { 9 } else { half + 5 } {
@@ -333,7 +347,7 @@ fn country(field: Field) {
             }
 
             let gap = Hole(along: half + luck.NextNumber(-6, 6), wide: 2, to: 1.8)
-            let high = if stone { 1.15 } else { 1.8 }
+            let high = if stone { 1.15 } else { 1.45 }
             let thick = if stone { 0.45 } else { 1.1 }
             let stuff: Stuff = if stone { .Stone } else { .Leaves }
 
@@ -341,6 +355,14 @@ fn country(field: Field) {
                 field.wall(x - half, z, x + half, z, 0, high, thick, stuff, [gap])
             } else {
                 field.wall(x, z - half, x, z + half, 0, high, thick, stuff, [gap])
+            }
+
+            if not stone {
+                if along {
+                    field.wall(x - half, z, x + half, z, 0, 0.95, 1.2, .Ground, [gap])
+                } else {
+                    field.wall(x, z - half, x, z + half, 0, 0.95, 1.2, .Ground, [gap])
+                }
             }
         }
     }

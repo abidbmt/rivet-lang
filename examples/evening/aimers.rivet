@@ -1,0 +1,189 @@
+use rivet.act.{RATE}
+use arena.{arena}
+use evening_clock.{seconds}
+use field.{Field}
+use numbers.{METRE, numbers}
+use people.{Evening, Trooper}
+use soldier.{Soldier}
+use spring.{Spring, settled}
+use walk.{eye_of, feet_of}
+
+-- What the hands of a program do with an enemy: up over the wall and down behind it, the gun on him, and bursts. Whom
+-- they mind is the rules' to say (eyes.rivet), where they stand too (fighters.rivet).
+
+let TAU = 2 * math.pi
+
+-- A gun that would move by less than this share of its miss is left where it is until it fires: every turn is told to
+-- everybody near.
+let STILL = 0.7
+
+pub struct Aim {
+    -- Where the hands look, (yaw, pitch) in radians, and how far off, as a share of the first shot's miss.
+    look: Spring = Spring()
+    foe: int = 0
+    off: number = 1
+    sway: number = 0
+
+    -- Down behind something, and the step at which that changes.
+    down: bool = false
+    turns: int = 0
+    burst: int = 0
+    waits: int = 0
+}
+
+let luck = Random.new()
+
+pub fn new_aim() -> Aim {
+    Aim(sway: luck.NextNumber(0, 100))
+}
+
+fn mate_ahead(evening: Evening, who: Trooper, from: Vector3, to: Vector3) -> bool {
+    let way = to - from
+    let long = way.Dot(way)
+
+    for other in evening.men {
+        if other.side == who.side and other.id != who.id {
+            let middle = other.at + Vector3(0, 1.1 * METRE, 0)
+            let along = (middle - from).Dot(way) / long
+
+            if along > 0 and along < 1 and (from + way * along - middle).Magnitude < 0.8 * METRE {
+                return true
+            }
+        }
+    }
+
+    false
+}
+
+-- The hands of somebody who stands at their post, or was met on the way. `cover` is the way to what they stand behind,
+-- `nil` in the open. Gives whether they fight, so that nothing else turns them.
+pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: Aim, cover: Vector3?, tick: int) -> bool {
+    let hands = man.hands
+    let near = man.near
+    let own = man.own()
+    let fighting = numbers.fighting
+    let clock = seconds()
+    hands.aim = false
+
+    let reaches = (who.foe_at - near.at).Magnitude < fighting.fires * METRE
+
+    if near.burden or not who.fights(clock) or not reaches {
+        aim.foe = 0
+        aim.burst = 0
+
+        -- The magazine, when nobody looks.
+        if own.rounds < 12 and near.grip == .Ready {
+            hands.reload.press()
+        }
+
+        return false
+    }
+
+    if aim.foe != who.foe {
+        aim.foe = who.foe
+        aim.off = 1
+        aim.burst = 0
+        aim.look.at = Vector3(near.yaw, near.pitch, 0)
+        aim.look.speed = Vector3.zero
+    }
+
+    let from = eye_of(near, feet_of(near), near.lean)
+
+    -- Between two looks the eyes stay on whoever they see.
+    let seen = if who.foe_seen { arena.at.thing(who.foe)?.near } else { nil }
+    let feet = if let seen = seen { feet_of(seen) } else { who.foe_at }
+    let speed = seen?.velocity ?? Vector3.zero
+    let off = feet + Vector3(0, who.foe_up * METRE, 0) - from
+    let far = off.Magnitude / METRE
+    let mark = off + speed * (far / 850 + 0.1)
+
+    -- Up and down.
+    let covered = cover != nil and (feet - near.at).Unit.Dot(cover!) > 0.4
+    let changes = near.grip != .Ready
+    let scared = near.shaken > 0.45 or who.scared > clock
+
+    if covered {
+        if scared {
+            -- Down, and down for as long as they go on passing.
+            aim.down = true
+            aim.turns = math.max(aim.turns, tick + math.floor(fighting.hide_for * RATE * 0.5))
+        } else if tick > aim.turns {
+            aim.down = not aim.down
+            aim.turns = tick + math.floor((if aim.down { fighting.hide_for } else { fighting.show_for }) * RATE * luck.NextNumber(0.6, 1.5))
+        }
+    } else {
+        -- In the open they are on the knee.
+        aim.down = true
+    }
+
+    let hidden = covered and (aim.down or changes or own.rounds == 0)
+    hands.crouch = hidden or not covered
+    hands.aim = not hidden and not hands.run
+
+    let settles = 1 / (fighting.settles_in * RATE)
+    let least = if speed.Magnitude > METRE { fighting.running_off } else { fighting.later_off } / fighting.first_off
+    aim.off = if who.foe_seen { math.clamp(aim.off - settles + near.shaken * settles * 1.5, least, 1.2) } else { math.min(aim.off + settles, 1) }
+
+    -- Nobody holds still on a point: the aim goes about it, less with every moment they look.
+    let t = tick / RATE + aim.sway * 7
+    let miss = math.rad(fighting.first_off * aim.off)
+    let wild = Vector3(math.sin(t * 1.7) + 0.6 * math.sin(t * 3.1 + 1), math.sin(t * 1.3 + 2) + 0.6 * math.sin(t * 2.7), 0) * miss
+    let way = mark.Unit
+    let now = aim.look.at
+    let yaw = math.atan2(-way.X, -way.Z) + wild.X
+    let to = Vector3(now.X + ((yaw - now.X + math.pi) % TAU - math.pi), math.asin(math.clamp(way.Y, -1, 1)) + wild.Y, 0)
+    aim.look = settled(aim.look, fighting.follow, 0.9, to, 1 / RATE)
+
+    if aim.burst > 0 or (aim.look.at - Vector3(hands.yaw, hands.pitch, 0)).Magnitude > miss * STILL {
+        hands.yaw = aim.look.at.X
+        hands.pitch = math.clamp(aim.look.at.Y, -1.3, 1.3)
+    }
+
+    let turned = (to - aim.look.at).Magnitude
+
+    if own.rounds == 0 or own.rounds < 8 and hidden {
+        if near.grip == .Ready {
+            hands.reload.press()
+        }
+    }
+
+    if aim.waits > 0 {
+        aim.waits -= 1
+        return true
+    }
+
+    let recent = who.foe_seen or clock - who.foe_last < 3
+
+    if hidden or not recent or changes or own.hold.carry.at.X < 0.9 or far > fighting.fires or own.rounds == 0 {
+        aim.burst = 0
+        return true
+    }
+
+    let wide = math.atan(0.3 / far) + miss
+
+    if aim.burst == 0 {
+        if turned > wide or field.struck(from, from + way * (6 * METRE)) != nil or mate_ahead(evening, who, from, from + mark) {
+            return true
+        }
+
+        aim.burst = if far < 14 { luck.NextInteger(3, 6) } else if far < 60 { luck.NextInteger(1, 3) } else { luck.NextInteger(1, 2) }
+
+        if not who.foe_seen {
+            aim.burst = 1
+        }
+
+        -- Exactly on the mark first.
+        return true
+    }
+
+    if own.next <= 0 and turned < wide * 2 {
+        hands.fire.press()
+        aim.burst -= 1
+
+        if aim.burst == 0 {
+            aim.waits = math.floor(RATE * luck.NextNumber(0.5, 1.2) * if far > 60 { 1.7 } else { 1 })
+        }
+    }
+
+    true
+}

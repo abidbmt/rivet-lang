@@ -1,7 +1,7 @@
 use arena.{screen}
 use fighter.{Fighter, Near, kind_of}
 use numbers.{OPEN_NEAR, RAISE_NEAR}
-use visit.{chest_at, last_found, visit}
+use visit.{chest_at, finds, last_found, visit}
 
 -- What the player is told: their health and what the shield still takes, the two friends' health, what to do, and
 -- what the key does here.
@@ -67,7 +67,11 @@ client fn task() -> string {
         Wave(_) => "{visit.left} are left"
         Lull(_) => "Quiet, for now. {visit.left} are left"
         Free => "It is over. Go back up the steps"
-        Over(out) => if out { "You got out. What you found is yours" } else { "The crypt keeps you, and what you found" }
+        Over(_) => match finds() {
+            Yours => "You got out. What you found is yours"
+            Saving => "You got out. Saving what you found"
+            Lost => "The crypt keeps you, and what you found"
+        }
     }
 }
 

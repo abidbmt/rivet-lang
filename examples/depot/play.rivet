@@ -145,7 +145,7 @@ fn order_of(side: int, command: Command) -> Order? {
 }
 
 fn on_map(at: Vector3) -> bool {
-    at.Y == 0 and FIELD.ways.area_at(at) != 0
+    at.Y == 0 and FIELD.ways.open_at(at)
 }
 
 -- Tells both sides what they see of this step.

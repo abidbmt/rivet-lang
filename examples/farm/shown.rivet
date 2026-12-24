@@ -240,6 +240,10 @@ pub client fn put_away() {
     hand.root.CFrame = CFrame(0, -500, 0)
     hand.dot.CFrame = CFrame(0, -500, 0)
     hand.tube.CFrame = CFrame(0, -500, 0)
+
+    -- A flash that was lit goes out with the gun.
+    hand.flash.Face.Enabled = false
+    hand.flash.Light.Enabled = false
 }
 
 -- The gun as a soldier's hands hold it: so many seconds after its last shot, the trigger pulled or not, and

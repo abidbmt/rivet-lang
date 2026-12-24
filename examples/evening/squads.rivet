@@ -1,6 +1,7 @@
+use fighters.{bounds, contact, stand_and_fire}
 use numbers.{METRE}
 use orders.{report, understood}
-use people.{Evening, Order, SPACING, Squad, Task, Trooper}
+use people.{Evening, SPACING, Squad, Task, Trooper, Word}
 use valley.{Place}
 use ways.{Spot, Ways}
 
@@ -9,10 +10,16 @@ use ways.{Spot, Ways}
 
 let THERE = 6 * METRE
 let SPREAD = 26         -- metres about a goal in which they take cover
+let FEW = 4             -- so many left in a fight fall back
+let ENOUGH = 7          -- and so many go on again
 
 pub fn squads_think(evening: Evening, ways: Ways) {
     for squad in evening.squads {
         let leader = evening.leader(squad.number) ?? continue
+
+        if not leader.up() {
+            continue
+        }
 
         if leader.player == nil {
             lead(evening, squad, leader, ways)
@@ -39,38 +46,112 @@ fn lead(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
     if order.id != squad.order {
         let _ = understood(evening, leader)
         squad.order = order.id
-        squad.leg = nearest_leg(order, leader.at)
-        squad.there = false
+        squad.back = nil
+        set_out(squad, order.way, leader.at)
     }
+
+    let men = near_leader(evening, squad, leader)
+
+    if let back = squad.back {
+        -- Too few: back to the last place that is ours, and on again once the recruits are there.
+        if men.len() >= ENOUGH {
+            squad.back = nil
+            set_out(squad, order.way, leader.at)
+        } else if (leader.at - back).Magnitude > THERE {
+            leader.task = .Go(back, contact(evening, men))
+        }
+
+        return
+    }
+
+    if men.len() <= FEW and not squad.there and contact(evening, men) {
+        squad.back = ways.spots[ways.nearest(refuge(evening, leader.at))].at
+        let _ = report(evening, leader, .Enemy, leader.foe_at)
+        return
+    }
+
+    let was = squad.there
+    march(evening, squad, leader, men, ways)
+
+    if squad.there and not was {
+        let _ = report(evening, leader, if order.verb == .Hold { .Taken } else { .Here }, leader.at)
+    }
+}
+
+-- The nearest place of ours that lies behind.
+fn refuge(evening: Evening, at: Vector3) -> Vector3 {
+    var best = Place.Camp.at()
+
+    for owned in evening.owned {
+        let there = owned.place.at()
+
+        if owned.side == .South and there.X < at.X - 40 * METRE and there.X > best.X {
+            best = there
+        }
+    }
+
+    best
+}
+
+fn near_leader(evening: Evening, squad: Squad, leader: Trooper) -> [Trooper] {
+    evening.of_squad(squad.number).filter(|man| man.up() and (man.at - leader.at).Magnitude < 120 * METRE)
+}
+
+pub fn set_out(squad: Squad, way: [Vector3], from: Vector3) {
+    squad.way = way
+    squad.leg = nearest_leg(way, from)
+    squad.there = false
+    squad.bounds = 0
+}
+
+-- On along the squad's way, from cover to cover where somebody shoots. Both sides march so.
+pub fn march(evening: Evening, squad: Squad, leader: Trooper, men: [Trooper], ways: Ways) {
+    if squad.way.len() == 0 or leader.busy() {
+        return
+    }
+
+    let goal = squad.way[squad.way.len()]
 
     if squad.there {
         return
     }
 
-    let next = order.way[squad.leg]
+    while squad.leg < squad.way.len() and (squad.way[squad.leg] - leader.at).Magnitude < THERE {
+        squad.leg += 1
+    }
 
-    if (next - leader.at).Magnitude > THERE {
-        leader.task = .Go(next, false)
+    let left = (goal - leader.at).Magnitude
+
+    if contact(evening, men) {
+        -- Straight at it from near, along the way from farther off.
+        bounds(evening, ways, squad, men, if left < 130 * METRE { goal } else { squad.way[squad.leg] })
+
+        if left < 18 * METRE {
+            squad.there = true
+        }
+
         return
     }
 
-    if squad.leg < order.way.len() {
-        squad.leg += 1
-        leader.task = .Go(order.way[squad.leg], false)
+    if left > THERE {
+        leader.task = .Go(squad.way[squad.leg], false)
         return
     }
 
     squad.there = true
-    let _ = report(evening, leader, .Here, leader.at)
-    leader.task = posts(ways, order.goal(), Vector3.xAxis, 1)[1]
+    leader.task = posts(ways, goal, ahead_of_side(squad), 1)[1]
+}
+
+pub fn ahead_of_side(squad: Squad) -> Vector3 {
+    if squad.side == .South { Vector3.xAxis } else { -Vector3.xAxis }
 }
 
 -- The first point of the way that isn't behind him.
-fn nearest_leg(order: Order, at: Vector3) -> int {
+fn nearest_leg(way: [Vector3], at: Vector3) -> int {
     var best = 1
     var least = math.huge
 
-    for (i, point) in order.way.enumerate() {
+    for (i, point) in way.enumerate() {
         let far = (point - at).Magnitude
 
         if far < least {
@@ -82,7 +163,7 @@ fn nearest_leg(order: Order, at: Vector3) -> int {
     best
 }
 
-fn follow(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
+pub fn follow(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
     let trail = squad.trail
 
     if trail.len() == 0 or (leader.at - trail[trail.len()]).Magnitude > 2 * METRE {
@@ -94,12 +175,29 @@ fn follow(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
         }
     }
 
-    let others = evening.of_squad(squad.number).filter(|man| man.id != leader.id and man.player == nil and not man.busy())
+    let men = evening.of_squad(squad.number)
+    let others = men.filter(|man| man.id != leader.id and man.player == nil and not man.busy())
+
+    -- Whoever minds an enemy fires, and nobody marches past them. They stay about their leader.
+    if contact(evening, men.filter(|man| (man.at - leader.at).Magnitude < 120 * METRE)) {
+        let bold = squad.back == nil
+        stand_and_fire(evening, ways, men, if leader.player != nil { leader.at } else { nil }, 22)
+
+        if bold {
+            for man in others {
+                if not man.fights(evening.clock) and (man.at - leader.at).Magnitude > 45 * METRE {
+                    man.task = .Go(leader.at, true)
+                }
+            }
+
+            return
+        }
+    }
 
     if evening.clock - squad.stands > 4 and squad.stands > 0 and (leader.at - Place.Camp.at()).Magnitude > Place.Camp.round() {
         -- He stopped: round him, each behind something.
-        if others.find(|man| not posted(man)) != nil {
-            let spots = posts(ways, leader.at, Vector3.xAxis, others.len(), taken: [leader.at])
+        if others.find(|man| not posted(man, leader.at)) != nil {
+            let spots = posts(ways, leader.at, ahead_of_side(squad), others.len(), taken: [leader.at])
 
             for (i, man) in others.enumerate() {
                 man.task = spots[i]
@@ -125,9 +223,9 @@ fn follow(evening: Evening, squad: Squad, leader: Trooper, ways: Ways) {
     }
 }
 
-fn posted(man: Trooper) -> bool {
+fn posted(man: Trooper, about: Vector3) -> bool {
     match man.task {
-        Post(_, _) => true
+        Post(at, _, _) => (at - about).Magnitude < 45 * METRE
         _ => false
     }
 }
@@ -138,20 +236,22 @@ pub fn posts(ways: Ways, at: Vector3, ahead: Vector3, count: int, taken: [Vector
     let near = |spot: Spot| (spot.at - at).Magnitude - (spot.at - at).Dot(ahead) * 0.4
     spots.sort(|a, b| near(a) < near(b))
     let found: [Vector3] = []
+    let tasks: [Task] = []
 
     for spot in spots {
         let near_it = |other: Vector3| (other - spot.at).Magnitude < 3 * METRE
 
         if found.len() < count and found.find(near_it) == nil and taken.find(near_it) == nil {
             found.push(spot.at)
+            tasks.push(.Post(spot.at, ahead, true))
         }
     }
 
     -- What is left lies in a ring in the open.
     for i in found.len() + 1..count {
         let turn = CFrame.Angles(0, i * 2.4, 0) * Vector3(0, 0, (4 + i) * METRE)
-        found.push(ways.spots[ways.nearest(at + turn)].at)
+        tasks.push(.Post(ways.spots[ways.nearest(at + turn)].at, ahead, false))
     }
 
-    found.map(|spot| Task.Post(spot, ahead))
+    tasks
 }

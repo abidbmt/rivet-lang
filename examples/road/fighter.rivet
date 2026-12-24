@@ -1,0 +1,329 @@
+use rivet.act.{RATE}
+use arena.{arena}
+use chance.{bell}
+use crew.{muzzle}
+use ground.{ground}
+use pilot.{pilot, stuck_for}
+use rays.{meets}
+use seats.{numbered, sits_in}
+use shells.{Shell, laid}
+use things.{Car, Hands, Man, Mover, Side, car_of, man_of}
+use umpire.{give_up}
+use vehicle.{Job, Turret, Vehicle}
+
+-- A program in a seat of an armoured car, as good as a man who has done it before: he takes time to see somebody and to
+-- lay the gun, guesses how far it is and how fast they go, sees where his shell went, and does better with the next.
+
+let LOOKS_EVERY = 10     -- steps
+let FARTHEST = 550       -- metres he makes a car out at
+let WATCHES = 40         -- seconds at the end of his way
+let FORGETS = 8          -- seconds after he last saw it
+
+-- One in three is farther off than these: what he guesses the distance by, as a share, a car's speed by, and how he holds
+-- the gun, in radians.
+let FAR_OFF = 0.24
+let SPEED_OFF = 0.35
+let HOLDS = 0.0016
+let LEARNS = 0.5         -- what is left of a mistake after a shot he saw land
+let HOLDS_FOR = 0.9      -- seconds on the target before he fires
+
+pub enum Plan {
+    -- Along the road until somebody is there to fight.
+    Drives
+
+    -- At the end of it, looking out.
+    Watches
+    Fights
+
+    -- Somewhere else, since he was hit or has fired from one place for long.
+    Moves
+}
+
+pub struct Fighter {
+    number: int
+
+    -- Metres east: where he begins, the far end of his way, and which of them he drives to.
+    home: number
+    ahead: number
+    to: number = 0
+    plan: Plan = .Drives
+
+    -- Whom he looks at, how far he has made them out, 0 to 1, and when he last saw them.
+    target: int = 0
+    sure: number = 0
+    seen: bool = false
+    last: int = 0
+
+    -- His mistakes, as shares and radians. They are new with each target.
+    far_off: number = 0
+    speed_off: number = 0
+    aside: number = 0
+    high: number = 0
+
+    -- For how long the gun has been on, when he saw his last shell land, and how often he has fired from here.
+    held: number = 0
+    lands: int = 0
+    shots: int = 0
+    moves_to: number = 0
+    waits: int = 0
+    stuck: int = 0
+    beaten: int = 0
+}
+
+let luck = Random()
+
+fn place_for(vehicle: Vehicle, job: Job) -> int {
+    for (i, place) in vehicle.places.enumerate() {
+        if place.job == job {
+            return i
+        }
+    }
+
+    0
+}
+
+-- The program that sits there, if one does and he can do anything.
+fn program(car: Mover, vehicle: Vehicle, job: Job) -> (Mover, Man)? {
+    let mover = sits_in(car, place_for(vehicle, job)) ?? return nil
+    let man = man_of(mover.near) ?? return nil
+    if mover.player == nil and not man.out { (mover, man) } else { nil }
+}
+
+fn middle(car: Car) -> Vector3 {
+    let vehicle = car.model.table()
+    car.at * (vehicle.hull_at - vehicle.chassis.middle)
+}
+
+-- Whether a car's hull or its top can be seen from another.
+fn sees(from: Car, to: Car) -> bool {
+    let vehicle = from.model.table()
+    let eye = from.at * ((vehicle.turret?.sight ?? Vector3(0, 2, 0)) - vehicle.chassis.middle)
+    let there = middle(to)
+    meets(ground, eye, there + Vector3(0, 0.3, 0), fine: 4) == nil or meets(ground, eye, there + Vector3(0, 1, 0), fine: 4) == nil
+}
+
+fn enemies(side: Side) -> [Car] {
+    let found: [Car] = []
+
+    for mover in arena.at.things() {
+        let car = car_of(mover.near) ?? continue
+
+        if car.side != side and not car.lost {
+            found.push(car)
+        }
+    }
+
+    found
+}
+
+-- A sixth of a second of looking: at the one he fights, or else at the nearest he can see.
+fn look(fighter: Fighter, car: Car, tick: int) {
+    let me = car.at.Position
+    let there = enemies(car.side)
+    there.sort(|a, b| (a.at.Position - me).Magnitude < (b.at.Position - me).Magnitude)
+    var found = there.find(|other| other.number == fighter.target and sees(car, other))
+
+    if found == nil and (fighter.sure < 1 or tick - fighter.last > 2 * RATE) {
+        found = there.find(|other| (other.at.Position - me).Magnitude < FARTHEST and sees(car, other))
+    }
+
+    fighter.seen = found != nil
+
+    if let other = found {
+        if other.number != fighter.target {
+            meet(fighter, other.number)
+        }
+
+        -- Far off it takes him longer, and less for one that moves.
+        let far = (other.at.Position - me).Magnitude
+        let takes = math.lerp(1, 6, math.clamp((far - 100) / 900, 0, 1)) * if other.speed.Magnitude > 1 { 0.6 } else { 1.2 }
+        fighter.sure = math.min(fighter.sure + LOOKS_EVERY / RATE / takes, 1)
+        fighter.last = tick
+    } else if tick - fighter.last > FORGETS * RATE or there.find(|other| other.number == fighter.target) == nil {
+        fighter.target = 0
+        fighter.sure = 0
+    }
+}
+
+pub fn meet(fighter: Fighter, number: int) {
+    fighter.target = number
+    fighter.sure = 0
+    fighter.far_off = bell(luck) * FAR_OFF
+    fighter.speed_off = bell(luck) * SPEED_OFF
+    hold(fighter)
+    fighter.held = 0
+}
+
+-- He was fired at: now he knows from where.
+pub fn alarm(fighter: Fighter, by: int, tick: int) {
+    if fighter.sure < 1 {
+        meet(fighter, by)
+        fighter.sure = 1
+        fighter.last = tick
+    }
+
+    fighter.shots += 2
+}
+
+-- Where he wants the gun to point, in the world, and how long the shell takes.
+pub fn wants(fighter: Fighter, car: Car, other: Car, shell: Shell, from: Vector3) -> (Vector3, number) {
+    let to = middle(other)
+    let far = (to - from).Magnitude * (1 + fighter.far_off)
+    let (_, takes) = laid(shell, far)
+    let to = to + (other.speed * (1 + fighter.speed_off) - car.speed) * takes
+    let (rise, _) = laid(shell, far)
+    let way = to - from
+    let flat = Vector3(way.X, 0, way.Z).Magnitude
+    let up = math.atan2(way.Y, flat) + rise + fighter.high
+    let round = math.atan2(-way.X, -way.Z) + fighter.aside
+    (CFrame.Angles(0, round, 0) * CFrame.Angles(up, 0, 0) * Vector3(0, 0, -1), takes)
+}
+
+-- He saw his shell land.
+pub fn learn(fighter: Fighter) {
+    fighter.far_off = fighter.far_off * LEARNS + bell(luck) * 0.05
+    fighter.speed_off = fighter.speed_off * LEARNS + bell(luck) * 0.1
+}
+
+-- No two shots are held alike.
+fn hold(fighter: Fighter) {
+    fighter.aside = bell(luck) * HOLDS
+    fighter.high = bell(luck) * HOLDS
+}
+
+fn lay(fighter: Fighter, car: Car, gunner: Mover, man: Man, turret: Turret, tick: int) {
+    let hands = gunner.hands
+    hands.place = man.seat?.place ?? 0
+
+    if tick == fighter.lands {
+        learn(fighter)
+    }
+
+    let other = if fighter.sure == 1 { numbered(fighter.target) } else { nil }
+
+    if other == nil {
+        -- Slowly from side to side, looking for somebody.
+        hands.turn = math.sin(tick / RATE * 0.25 + fighter.number) * 0.6
+        hands.lift = 0
+        fighter.held = 0
+        return
+    }
+
+    let (_, other) = other!
+    let vehicle = car.model.table()
+    let (from, points) = muzzle(vehicle, car.at, man.turn, man.lift)
+    let shell = turret.shells[man.gun.shell]
+    let (way, takes) = wants(fighter, car, other, shell, from)
+    let inside: Vector3 = car.at.VectorToObjectSpace(way)
+
+    -- His hand is thrown about while the car rolls.
+    let shakes = 0.0008 + car.speed.Magnitude * 0.0012
+    let t = tick / RATE + fighter.number * 5
+    hands.turn = math.atan2(-inside.X, -inside.Z) + shakes * math.sin(t * 2.3)
+    hands.lift = math.asin(math.clamp(inside.Y, -1, 1)) + shakes * math.sin(t * 3.1 + 1)
+
+    let size = 1 / math.max((middle(other) - from).Magnitude, 30)
+    fighter.held = if (points - way).Magnitude < math.max(size * 0.5, 0.0015) { fighter.held + 1 / RATE } else { 0 }
+
+    if fighter.seen and fighter.held > HOLDS_FOR and man.gun.wait == 0 and car.able.shoot > 0 and tick > fighter.lands {
+        hands.fire.press()
+        fighter.held = 0
+        fighter.shots += 1
+        fighter.lands = tick + math.ceil((takes + 0.5) * RATE)
+        hold(fighter)
+    }
+}
+
+fn steer(fighter: Fighter, car: Car, hands: Hands, tick: int) {
+    let vehicle = car.model.table()
+    let x = car.at.Position.X
+
+    let fights = fighter.sure == 1 and fighter.seen
+
+    match fighter.plan {
+        Drives => {
+            if fights {
+                fighter.plan = .Fights
+                fighter.shots = 0
+                fighter.waits = tick + luck.NextInteger(18, 30) * RATE
+            } else if math.abs(fighter.to - x) < 8 {
+                fighter.to = if fighter.to == fighter.home { fighter.ahead } else { fighter.home }
+                fighter.plan = .Watches
+                fighter.waits = tick + WATCHES * RATE
+            }
+
+            pilot(ground, vehicle, car, hands, fighter.to, fastest: 9)
+        }
+        Watches => {
+            stand(hands)
+
+            if fights or tick > fighter.waits {
+                fighter.plan = .Drives
+            }
+        }
+        Fights => {
+            stand(hands)
+
+            if fighter.sure == 0 {
+                fighter.plan = .Drives
+            } else if fighter.shots >= 4 or tick > fighter.waits {
+                fighter.plan = .Moves
+                let way = if luck.NextNumber() < 0.5 { -1 } else { 1 }
+                fighter.moves_to = math.clamp(x + way * luck.NextNumber(25, 50), -700, 700)
+                fighter.waits = tick + 10 * RATE
+            }
+        }
+        Moves => {
+            pilot(ground, vehicle, car, hands, fighter.moves_to, fastest: 7, backs: true)
+
+            if math.abs(fighter.moves_to - x) < 5 or tick > fighter.waits {
+                fighter.plan = if fighter.sure == 1 { .Fights } else { .Drives }
+                fighter.shots = 0
+                fighter.waits = tick + luck.NextInteger(18, 30) * RATE
+            }
+        }
+    }
+
+    fighter.stuck = stuck_for(fighter.stuck, car, hands)
+}
+
+fn stand(hands: Hands) {
+    hands.gas = 0
+    hands.steer = 0
+    hands.brake = true
+}
+
+-- One step of the programs in one car. A player's seats are left to them.
+pub fn fight(fighter: Fighter, tick: int) {
+    let (mover, car) = numbered(fighter.number) ?? return
+    let vehicle = car.model.table()
+
+    if car.lost {
+        fighter.target = 0
+        fighter.sure = 0
+        fighter.plan = .Drives
+        fighter.to = fighter.ahead
+        return
+    }
+
+    let gunner = program(mover, vehicle, .Gunner)
+
+    if (tick + fighter.number) % LOOKS_EVERY == 0 and (gunner != nil or program(mover, vehicle, .Commander) != nil) {
+        look(fighter, car, tick)
+    }
+
+    if let (gunner, man) = gunner {
+        lay(fighter, car, gunner, man, vehicle.turret ?? return, tick)
+    }
+
+    -- With nobody left to shoot at, he waits a while before he leaves a car that won't drive.
+    fighter.beaten = if car.able.drive == 0 and car.able.steers and fighter.sure < 1 { fighter.beaten + 1 } else { 0 }
+
+    if fighter.beaten > 15 * RATE and program(mover, vehicle, .Driver) != nil {
+        give_up(fighter.number)
+    }
+
+    if program(mover, vehicle, .Driver) != nil {
+        steer(fighter, car, mover.hands, tick)
+    }
+}

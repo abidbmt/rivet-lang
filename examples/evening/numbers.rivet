@@ -146,6 +146,72 @@ pub struct Driving {
     turns_in: number = 25
 }
 
+-- How a program fights.
+pub struct Fighting {
+    -- Metres: how far they make somebody out at all, and how far they fire.
+    sees: number = 320
+    fires: number = 230
+
+    -- And how near an enemy has to be before a squad on the march goes from cover to cover.
+    stops: number = 200
+
+    -- How far off the first shot is meant, in degrees, how far the later ones, and how many seconds that takes.
+    first_off: number = 2.6
+    later_off: number = 0.75
+    settles_in: number = 3
+
+    -- Never closer than this at somebody who runs.
+    running_off: number = 1.8
+
+    -- How fast the hands follow the eyes, in radians a second for a spring.
+    follow: number = 9
+
+    -- So many fire at one enemy; the rest look for another, or move.
+    at_once: int = 3
+
+    -- Seconds behind something, over it, how long a bullet that passed keeps them down, and how long they mind somebody
+    -- they no longer see.
+    hide_for: number = 1.6
+    show_for: number = 3.4
+    down_for: number = 3
+    remember_for: number = 10
+
+    -- Seconds from one half of a squad's bound to the other's, and how far one goes, in metres.
+    bound_every: number = 11
+    bound: number = 32
+}
+
+-- The other side.
+pub struct Wars {
+    -- So many of theirs for each of ours, at the places and behind them.
+    scale: number = 2.5
+
+    -- A group that is down to this share of its men gives its place up.
+    gives_up: number = 0.4
+
+    -- Minutes until they come again for a place they lost, at least and at most, and how many come.
+    again_least: number = 6
+    again_most: number = 10
+    comes: int = 14
+
+    -- So many at a place are enough, and the next to come go to the one behind it.
+    enough: int = 16
+
+    -- Minutes after which an attack that isn't through goes back.
+    tries_for: number = 9
+
+    -- Minutes from one truck of theirs to the next, and how many it brings.
+    truck_every: number = 9
+    brings: int = 9
+
+    -- Metres from any of ours within which a group has bodies, and beyond which it loses them.
+    real_within: number = 495
+    number_beyond: number = 575
+
+    -- Seconds a place has to be somebody's alone until it is theirs.
+    owned_after: number = 25
+}
+
 -- The evening itself.
 pub struct Evenings {
     squads: int = 4
@@ -156,6 +222,9 @@ pub struct Evenings {
 
     -- What the clock on the wall says when it begins, in hours.
     begins: int = 19
+
+    -- Minutes until it is over.
+    lasts: number = 90
 }
 
 pub struct Numbers {
@@ -165,6 +234,8 @@ pub struct Numbers {
     evening: Evenings = Evenings()
     caring: Caring = Caring()
     driving: Driving = Driving()
+    fighting: Fighting = Fighting()
+    war: Wars = Wars()
     looking: Looking = Looking()
 }
 

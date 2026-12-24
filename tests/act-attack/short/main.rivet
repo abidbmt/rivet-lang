@@ -298,6 +298,38 @@ test("a press in the first moment of the server's standing still sounds once") {
     expect(wrong.len() == 0)
 }
 
+test("what her step tells by the clock is heard once, also when the server stood still for a second") {
+    let ana = await join("Ana")
+
+    let r = rig(ana, || rules(|one, at| {
+        if at.tick % 30 == 0 {
+            at.tell(.Tick(at.tick))
+        }
+    }))
+
+    let _ = r.server.add(ana)
+    r.run(100)
+
+    for _ in 1..60 {
+        r.screen.frame(1 / 60)
+        r.wire.now += 1 / 60
+    }
+
+    r.run(300)
+    let times: [int: int] = [:]
+
+    for sound in r.heard {
+        match sound {
+            Tick(n) => { times[n] += 1 }
+            _ => {}
+        }
+    }
+
+    let ticks = times.len()
+    print("{r.heard.len()} sounds of {ticks} ticks")
+    expect(ticks > 10 and r.heard.len() == ticks)
+}
+
 test("a press right after her machine stood still sounds once, also while she goes on at every step") {
     let ana = await join("Ana")
     let wrong: [string] = []
@@ -355,7 +387,14 @@ test("who has no thing left sees cars where they are, also after the server stoo
 
 test("a car that has no place any more isn't drawn") {
     let ana = await join("Ana")
-    let r = rig(ana, cars)
+
+    let make = || {
+        let made = cars()
+        made.step = |one, _| { one.near.x += 1 }
+        made
+    }
+
+    let r = rig(ana, make)
     let _ = r.server.add(ana)
     let car = r.server.add()
     r.run(200)
@@ -453,4 +492,123 @@ test("at 10 frames a second her clock goes back too when the server stood still"
     let ahead = r.screen.at.tick - r.server.at.tick
     print("two seconds later it is {ahead} steps ahead of the server's")
     expect(ahead < 20)
+}
+
+test("a car that becomes a person who stands is shown as it was told, not as it was guessed") {
+    let ana = await join("Ana")
+
+    let make = || {
+        let made = cars()
+        made.place = |one| CFrame(one.near.x, 0, 0)
+        made.kind = |one| if one.near.out { .Person } else { .Vehicle }
+        made
+    }
+
+    let r = rig(ana, make)
+    let _ = r.server.add(ana)
+    let car = r.server.add()
+    r.run(200)
+    car.near.out = true
+    r.run(120)
+    let near = r.screen.at.thing(car.id)!.near
+    print("a person: {near.out}, at {near.x}, and the server has it at {car.near.x}")
+    expect(near.out and near.x == car.near.x)
+}
+
+test("a second after the server stood still, cars are drawn where they are again") {
+    let ana = await join("Ana")
+    let r = rig(ana, cars, ping: 0.04)
+    let _ = r.server.add(ana)
+    let _ = r.server.add()
+    r.run(300)
+
+    for _ in 1..36 {
+        r.screen.frame(1 / 60)
+        r.wire.now += 1 / 60
+    }
+
+    r.run(60)
+    let ahead = r.screen.present - r.server.at.tick
+    print("cars are drawn {string.format("%.1f", ahead)} steps ahead of the server")
+    expect(math.abs(ahead) < 6)
+}
+
+test("the hands that were sent before the clock went back are what the server had") {
+    let ana = await join("Ana")
+    let r = rig(ana)
+    let _ = r.server.add(ana)
+    r.run(200)
+
+    for n in 1..70 {
+        r.screen.hands.lean = n % 7
+        r.screen.frame(1 / 60)
+        r.wire.now += 1 / 60
+
+        if n <= 10 {
+            r.server.turn()
+            r.wire.deliver(r.wire.now)
+        }
+    }
+
+    r.screen.hands.lean = 0
+    let before = r.screen.backs
+    r.run(200)
+    print("she goes back {r.screen.backs - before} times")
+    expect(r.screen.backs - before <= 2)
+}
+
+test("a new body has its `own()` from its first step, whatever message comes first") {
+    let ana = await join("Ana")
+    var stopped = 0
+
+    for seed in 1..30 {
+        let r = rig(ana, || rules(|one, _| {
+            one.near.out = true
+            one.own().apart += 1
+            one.near.out = false
+        }), jitter: 0.08, seed: seed, newest: true)
+
+        let _ = r.server.add(ana)
+        let _ = r.server.add()
+
+        for _ in 1..60 {
+            r.run(1)
+            stopped += r.screen.at.things().filter(|one| one.near.out).len()
+        }
+    }
+
+    print("{stopped} steps stopped with an error")
+    expect(stopped == 0)
+}
+
+test("no car is drawn later than it was told, also when both machines stand still as she joins") {
+    let ana = await join("Ana")
+    let r = rig(ana, cars, ping: 0.02)
+    let _ = r.server.add(ana)
+    let _ = r.server.add()
+    r.run(12)
+
+    for _ in 1..25 {
+        r.screen.frame(1 / 60)
+        r.wire.now += 1 / 60
+    }
+
+    r.wire.now += 20 / 60
+
+    for _ in 1..50 {
+        r.server.turn()
+        r.wire.deliver(r.wire.now + 1 / 60)
+    }
+
+    r.screen.frame(70 / 60)
+    r.run(20)
+    var late = -10.0
+
+    for _ in 1..60 {
+        r.run(1)
+        late = math.max(late, r.screen.view - r.screen.present)
+    }
+
+    print("cars are drawn up to {string.format("%.1f", late)} steps later than what is told")
+    expect(late < 0.5)
 }

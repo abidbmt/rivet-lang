@@ -1,4 +1,5 @@
-use evening.{Mine, choose, draw_mark, evening, heard_it, order, tell_officer, who_is}
+use evening.{Mine, choose, draw_mark, evening, heard_it, order, plan, tell_officer, who_is}
+use north.{at_peace}
 use numbers.{METRE, numbers}
 use orders.{send}
 
@@ -74,16 +75,17 @@ test("an order reaches one leader's machine and no other") {
 }
 
 test("a squad of programs marches along the line drawn for it, and takes cover where it ends") {
+    at_peace(evening, plan)
     numbers.evening.gathers = 60
     await task.wait(1)
     let officer = evening.officer()!
-    let goal = metres(-560, 2)
+    let goal = metres(-622, 10)
     let there = |squad: int| evening.of_squad(squad).map(|man| math.round((man.at - goal).Magnitude / METRE))
     let before = there(2)
-    expect(send(evening, officer, 1, .Hold, [metres(-640, 60), goal], 900))
+    expect(send(evening, officer, 1, .Hold, [metres(-664, 40), goal], 900))
     await task.wait(6)
     expect(evening.leader(1)!.paper.orders[1].heard)
-    await task.wait(110)
+    await task.wait(55)
     print("metres from the goal: {there(1)}")
     expect(there(1).filter(|far| far > 32).len() == 0)
 
