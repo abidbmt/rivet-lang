@@ -144,6 +144,48 @@ test("one press is one act and one sound, however soon and however far") {
     }
 }
 
+test("what her screen told and the server never did is called undone, once, and nothing else is") {
+    let ana = await join("Ana")
+
+    -- The server says no.
+    let no = rules(|one, _| {
+        let _ = one.hands.go.take()
+    })
+
+    for ping in [0.05, 0.15, 0.3] {
+        for agrees in [true, false] {
+            let r = rig(ana, if agrees { rules() } else { no }, ping: ping)
+            let undone: [int] = []
+            r.screen.undone = |_| undone.push(r.screen.view)
+            r.server.add(ana)
+            r.run(200)
+
+            for _ in 1..5 {
+                r.press()
+                let told = r.screen.at.tick + 1
+                r.run(100)
+                expect(undone.len() == 0 or undone[undone.len()] - told <= 5)
+            }
+
+            expect(r.heard.len() == 5 and undone.len() == (if agrees { 0 } else { 5 }))
+        }
+    }
+
+    -- A press that never got there.
+    let r = rig(ana)
+    let undone: [Sound] = []
+    r.screen.undone = |sound| undone.push(sound)
+    r.server.add(ana)
+    r.run(200)
+    let send = r.screen.send
+    r.screen.send = |_| {}
+    r.press()
+    r.run(40)
+    r.screen.send = send
+    r.run(200)
+    expect(r.heard.len() == 1 and undone.len() == 1)
+}
+
 test("two seconds after she joins, her screen is no further ahead than it must be") {
     let ana = await join("Ana")
 
