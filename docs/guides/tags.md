@@ -1,5 +1,10 @@
 # Tags and attributes
 
+<!-- guide 160
+job: things placed in Studio, with fields of their own
+luau: CollectionService, attributes by string
+-->
+
 Some things are placed in Studio, not made in code: the spinners in an obby, the doors of a house, the shops on a map. Each has a few values of its own, its speed, its price. In Luau, that is a CollectionService tag spelled as a string and attributes read by string, each read checked by hand.
 
 In Rivet it is a `tag struct`:

@@ -1,5 +1,10 @@
 # Packages and Luau
 
+<!-- guide 320
+job: code by others, and Luau already in the place
+luau: Wally, pesde, Rojo
+-->
+
 Code by others comes in three ways: a Luau package from Wally's or pesde's registry, a Rivet package from a folder, a git address or a Rivet registry, and Luau that is already in your place. `rivet` takes each without Rojo, Wally or pesde installed.
 
 ## Adding a package

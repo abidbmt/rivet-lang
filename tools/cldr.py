@@ -395,8 +395,8 @@ def main():
     ords = [ordinal_of(locale, ordinals) for _, locale, _ in LANGUAGES]
 
     out = [
-        f"-- Written by tools/cldr.py from CLDR {TAG} (github.com/unicode-org/cldr-json): change that,",
-        "-- not this. rivet.text reads it.",
+        "-- Roblox's 46 languages, and how each writes numbers, plurals, lists and ordinals, for rivet.text. Written by",
+        f"-- tools/cldr.py from CLDR {TAG} (github.com/unicode-org/cldr-json): change that, not this.",
         "",
         "-- The languages Roblox translates a game into, one case each (creator-docs 922ac3d7,",
         "-- production/localization/language-codes.md).",

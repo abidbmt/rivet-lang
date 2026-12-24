@@ -58,27 +58,21 @@ fn want(one: Led) {
     let (leader, behind) = nearest(at, |other| other.player != nil and other.near.fight.up())
     let (lying, away) = nearest(at, |other| other.near.side == man.near.side and not other.near.fight.up())
 
-    if let lying = lying {
-        if away < 16 * METRE and far > 2.2 * METRE {
-            if away > RAISE_NEAR * 0.7 {
-                minds.head_for(man, lying.near.at, true)
-            }
-
-            man.hands.help = away < RAISE_NEAR
-            return
+    if lying != nil and away < 16 * METRE and far > 2.2 * METRE {
+        if away > RAISE_NEAR * 0.7 {
+            minds.head_for(man, lying.near.at, true)
         }
+
+        man.hands.help = away < RAISE_NEAR
+        return
     }
 
-    if let foe = foe {
-        if far < FRIEND_SEES and (leader == nil or behind < 9 * METRE) and open_between(at + Vector3.yAxis, foe.near.at + Vector3.yAxis) {
-            minds.spar(one, foe)
-            return
-        }
+    if foe != nil and far < FRIEND_SEES and (leader == nil or behind < 9 * METRE) and open_between(at + Vector3.yAxis, foe.near.at + Vector3.yAxis) {
+        minds.spar(one, foe)
+        return
     }
 
-    if let leader = leader {
-        if behind > KEEPS_BY {
-            minds.head_for(man, leader.near.at, behind > KEEPS_BY * 2)
-        }
+    if leader != nil and behind > KEEPS_BY {
+        minds.head_for(man, leader.near.at, behind > KEEPS_BY * 2)
     }
 }
