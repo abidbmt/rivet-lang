@@ -532,4 +532,102 @@ for _, name in { "StarterPlayerScripts", "StarterCharacterScripts" } do
 	say(name .. " still there", starter:FindFirstChild(name) == folder)
 end
 
+-- Which of an event's handlers runs first.
+local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
+local function handlers(name, signal, fire)
+	local ran, held = {}, {}
+	for i = 1, 3 do
+		held[i] = signal:Connect(function()
+			table.insert(ran, tostring(i))
+		end)
+	end
+	fire()
+	table.insert(ran, "then")
+	task.wait()
+	for _, c in held do
+		c:Disconnect()
+	end
+	say("handlers of " .. name, table.concat(ran, " "))
+end
+local heard = Instance.new("Folder")
+local worth = Instance.new("IntValue")
+handlers("a property's changed signal", heard:GetPropertyChangedSignal("Name"), function()
+	heard.Name = "a"
+end)
+handlers("Changed", heard.Changed, function()
+	heard.Name = "b"
+end)
+handlers("an attribute's changed signal", heard:GetAttributeChangedSignal("Hp"), function()
+	heard:SetAttribute("Hp", 1)
+end)
+handlers("AttributeChanged", heard.AttributeChanged, function()
+	heard:SetAttribute("Hp", 2)
+end)
+handlers("ChildAdded", heard.ChildAdded, function()
+	Instance.new("Folder").Parent = heard
+end)
+handlers("ChildRemoved", heard.ChildRemoved, function()
+	heard:ClearAllChildren()
+end)
+handlers("AncestryChanged", heard.AncestryChanged, function()
+	heard.Parent = workspace
+end)
+handlers("GetInstanceAddedSignal", CollectionService:GetInstanceAddedSignal("Probed"), function()
+	heard:AddTag("Probed")
+end)
+handlers("IntValue.Changed", worth.Changed, function()
+	worth.Value = 3
+end)
+handlers("Destroying", heard.Destroying, function()
+	heard:Destroy()
+end)
+handlers("Heartbeat, a frame", RunService.Heartbeat, function() end)
+
+local ran = {}
+local function run(name)
+	return function()
+		table.insert(ran, name)
+	end
+end
+worth.Changed:Connect(run("the first"))
+task.spawn(function()
+	worth.Changed:Wait()
+	table.insert(ran, "a wait")
+end)
+worth.Changed:Once(run("a Once"))
+worth.Changed:Connect(run("the last"))
+worth.Value = 4
+worth.Value = 5
+task.wait()
+say("handlers of two changes, one waiting, one Once", table.concat(ran, ", "))
+
+ran = {}
+local first, second, third
+first = RunService.Heartbeat:Connect(function()
+	table.insert(ran, "1")
+end)
+second = RunService.Heartbeat:Connect(function()
+	table.insert(ran, "2 cuts 1")
+	first:Disconnect()
+	third = third or RunService.Heartbeat:Connect(run("3"))
+end)
+task.wait()
+table.insert(ran, "the next frame")
+task.wait()
+second:Disconnect()
+third:Disconnect()
+say("handlers cut and added as a frame runs", table.concat(ran, ", "))
+
+ran = {}
+local beat = RunService.Heartbeat:Connect(run("Heartbeat"))
+for i = 1, 3 do
+	task.delay(0, run("delay " .. i))
+	task.defer(run("defer " .. i))
+end
+task.wait()
+beat:Disconnect()
+task.wait()
+say("a frame's own order", table.concat(ran, ", "))
+
 print(table.concat(out, "\n"))

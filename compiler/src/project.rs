@@ -1423,7 +1423,9 @@ pub fn packages_model(packages: &crate::packages::tree::Item) -> Result<Vec<u8>,
 /// What a test's task on Roblox is sent as its binary input: the game's
 /// `Packages`, and a `Kept` Folder holding, for each instance the game keeps
 /// of its place, a Folder named by its path (`Workspace/Map`) with the
-/// instance in it, as the stand-in makes it (`standin::kept_luau`).
+/// instance in it, as the stand-in makes it (`standin::kept_luau`). A
+/// service's own settings aren't in it: the task sets them
+/// (`tests::service_settings`).
 pub fn input_model(
     packages: Option<&crate::packages::tree::Item>,
     kept: &[Kept],
@@ -1437,7 +1439,16 @@ pub fn input_model(
         let all = dom.add(Instance::new("Folder", "Kept"), Some(f));
         for k in kept {
             let holder = dom.add(Instance::new("Folder", &k.key()), Some(all));
-            dom.graft(&k.dom, k.dom.roots[0], Some(holder));
+            let root = k.dom.roots[0];
+            if k.path.len() > 1 {
+                dom.graft(&k.dom, root, Some(holder));
+                continue;
+            }
+            // No task can make a service: a Folder brings what it holds.
+            let service = dom.add(Instance::new("Folder", &k.path[0]), Some(holder));
+            for &c in &k.dom.instances[root].children {
+                dom.graft(&k.dom, c, Some(service));
+            }
         }
     }
     dom.write()

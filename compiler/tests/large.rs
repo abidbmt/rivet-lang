@@ -85,7 +85,13 @@ fn holds(name: &str, files: &[(String, String)], tests: usize) {
                 said.extend(rivet::tests::run(module, &luau_binary()).unwrap());
             }
             if let Some((module, names)) = &plan.roblox {
-                said.extend(rivet::standin::run(module, names, &luau_binary()).unwrap());
+                let client = rivet::compile_sides(&file, Level::O1).ok().unwrap().client;
+                let sides = rivet::standin::Sides {
+                    client: client.as_ref(),
+                    ..Default::default()
+                };
+                let ran = rivet::standin::run_with(module, Some(&sides), names, &luau_binary());
+                said.extend(ran.unwrap().0);
             }
             for o in &said {
                 assert!(o.passed, "{name}: {}\n{}", o.name, o.detail);
