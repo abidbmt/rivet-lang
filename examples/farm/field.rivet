@@ -160,6 +160,11 @@ fn lane(field: Field) {
     field.box(-46, 0, -1.5, 1.7, 0.95, 0.9, .Wood, turn: -12)
 }
 
+-- Where the trees stand, in metres.
+pub fn trees() -> [(number, number)] {
+    [(-50, 34), (-38, 44), (-24, 30), (28, 40), (40, 34), (52, 20), (46, 4), (30, -4), (50, -16), (36, -44), (24, -52), (-22, -42), (-38, -50), (-52, -38), (-44, -16), (-52, 14), (4, 46), (-30, 12), (30, 12), (8, -56)]
+}
+
 -- Around the farm: walls to lie behind, hedges, trees, and the edge nobody walks past.
 fn fields(field: Field) {
     -- The south field, with the wall you wake at.
@@ -176,7 +181,7 @@ fn fields(field: Field) {
     field.wall(-8, -37, 14, -37, 0, 1.7, 1.1, .Leaves, [Hole(along: 12, wide: 2, to: 1.7)])
     field.wall(-34, -24, -34, -8, 0, 1.8, 1.1, .Leaves)
 
-    for tree in [(-50, 34), (-38, 44), (-24, 30), (28, 40), (40, 34), (52, 20), (46, 4), (30, -4), (50, -16), (36, -44), (24, -52), (-22, -42), (-38, -50), (-52, -38), (-44, -16), (-52, 14), (4, 46), (-30, 12), (30, 12), (8, -56)] {
+    for tree in trees() {
         let (x, z) = tree
         field.box(x, 0, z, 0.55, 3.2, 0.55, .Wood, turn: x * 7)
         field.box(x, 2.6, z, 3.4, 3, 3.4, .Leaves, turn: x * 7)
@@ -228,6 +233,7 @@ pub fn build(field: Field) -> Folder {
             Anchored: true,
             Color: box.stuff.grey(),
             Material: .SmoothPlastic,
+            CanCollide: box.stuff.stops(),
             Parent: if box.stuff.stops() { solid } else { leaves },
         )
     }
