@@ -20,7 +20,7 @@ end)
 
 ```rivet
 use rivet.act.{host, screen_of, Nothing, Packet, Rules, Thing, RATE}
-use rivet.witness.{scene_of, witness_of, Piece}
+use rivet.witness.{scene_of, witness_of, ScenePiece}
 
 pub struct Near {
     at: CFrame = CFrame(0, 3, 0)
@@ -61,7 +61,7 @@ client remote fn show_newest(packet: Packet[Near, Nothing, Sound]) {
     screen.hear_newest(packet)
 }
 
-client remote fn show_again(piece: Piece[Near, Sound]) {
+client remote fn show_again(piece: ScenePiece[Near, Sound]) {
     scene.hear(piece)
 }
 
@@ -139,8 +139,8 @@ What isn't sent can't be found on a player's machine. A game that tells a player
 |---|---|
 | `scene.number`, `from`, `till` | which scene it is, and its first and last step |
 | `scene.ready(tick)` | whether that step is here already |
-| `scene.eyes(id, tick)` | a `View`: what that player's screen showed at a step of theirs, the others as late as they were there |
-| `scene.had(tick)` | a `View`: what the server had at that step |
+| `scene.eyes(id, tick)` | a `SceneView`: what that player's screen showed at a step of theirs, the others as late as they were there |
+| `scene.had(tick)` | a `SceneView`: what the server had at that step |
 | `scene.things(view)`, `thing(id, view)` | the things in a view, as the game's own drawing takes them. `near` lies between two steps |
 | `scene.place(thing, view)` | where one stood, by the rules' `place` |
 | `scene.also(id, tick)` | the numbers of `also` |

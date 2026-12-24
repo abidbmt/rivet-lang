@@ -477,7 +477,7 @@ struct RivetNoise[E] {
 
 -- A stretch of one block as it is sent. `text` is the block's bytes, or a part of them. What follows are the
 -- shapes in it that the player wasn't sent yet, with a thing's `near` or an event of each.
-pub struct Piece[N, E] {
+pub struct ScenePiece[N, E] {
     scene: int
     from: int
     till: int
@@ -512,7 +512,7 @@ struct RivetParcel[N, E] {
 
 pub struct Witness[N, O, K, H, E] {
     host: Host[N, O, K, H, E]
-    show: (fn(Player, Piece[N, E]))? = nil
+    show: (fn(Player, ScenePiece[N, E]))? = nil
     also: (fn(Thing[N, O, K, H]) -> [number])? = nil
 
     -- How many blocks are kept, and how many bytes at the most.
@@ -1084,7 +1084,7 @@ pub struct Witness[N, O, K, H, E] {
             let (block, text) = parcel.blocks[parcel.next]
             let size = string.len(text)
             let part = string.sub(text, parcel.sent + 1, parcel.sent + most)
-            let piece: Piece[N, E] = Piece(scene: parcel.scene, from: parcel.from, till: parcel.till, block: block, size: size, text: part)
+            let piece: ScenePiece[N, E] = ScenePiece(scene: parcel.scene, from: parcel.from, till: parcel.till, block: block, size: size, text: part)
 
             if parcel.sent == 0 {
                 for kind in parcel.shapes[parcel.next] {
@@ -1269,7 +1269,7 @@ fn numbers_in(b: buffer) -> ([int], [int]) {
 -- types. `also` gives numbers worth keeping beside a thing's `near`, as many each time.
 pub fn witness_of[N, O, K, H, E](
     host: Host[N, O, K, H, E],
-    show: (fn(Player, Piece[N, E]))? = nil,
+    show: (fn(Player, ScenePiece[N, E]))? = nil,
     also: (fn(Thing[N, O, K, H]) -> [number])? = nil,
     minutes: number = 5,
     most: int = 64000000,
@@ -1295,7 +1295,7 @@ pub fn witness_of[N, O, K, H, E](
 
 -- Whose eyes a scene is seen with, and when: `tick` is their own step, `shown` the step of the server that people
 -- were drawn at, `present` that vehicles were, and `known` the last step that was told of them.
-pub struct View {
+pub struct SceneView {
     me: int = 0
     tick: number
     shown: number
@@ -1305,7 +1305,7 @@ pub struct View {
 
 -- An event of a scene: at which step, by whose step it was told, and how many steps ago the others were on that
 -- one's screen.
-pub struct Heard[E] {
+pub struct SceneHeard[E] {
     tick: int
     of: int
     behind: number
@@ -1358,10 +1358,10 @@ pub struct Scene[N, O, K, H, E] {
     reels: [int: RivetReel[N]] = [:]
     ids: [int] = []
     left: [RivetLeft] = []
-    events: [Heard[E]] = []
+    events: [SceneHeard[E]] = []
 
     -- A piece of it, as the server's `show` gave it. A new scene takes the place of the old one.
-    fn hear(self, piece: Piece[N, E]) {
+    fn hear(self, piece: ScenePiece[N, E]) {
         if piece.scene != self.number {
             self.number = piece.scene
             self.from = piece.from
@@ -1433,7 +1433,7 @@ pub struct Scene[N, O, K, H, E] {
                     value
                 }
 
-                self.events.push(Heard(tick: tick, of: math.floor(of), behind: behind / FINE, what: what))
+                self.events.push(SceneHeard(tick: tick, of: math.floor(of), behind: behind / FINE, what: what))
             }
 
             at = next
@@ -1611,14 +1611,14 @@ pub struct Scene[N, O, K, H, E] {
     }
 
     -- As the server had it at a step.
-    fn had(self, tick: number) -> View {
-        View(tick: tick, shown: tick, present: tick, known: tick + EVERY)
+    fn had(self, tick: number) -> SceneView {
+        SceneView(tick: tick, shown: tick, present: tick, known: tick + EVERY)
     }
 
     -- As a thing's own player had it on the screen at a step of theirs. One that the server led sees what the
     -- server had a step ago.
-    fn eyes(self, id: int, tick: number) -> View {
-        let view = View(me: id, tick: tick, shown: tick - 1, present: tick - 1, known: tick - 1)
+    fn eyes(self, id: int, tick: number) -> SceneView {
+        let view = SceneView(me: id, tick: tick, shown: tick - 1, present: tick - 1, known: tick - 1)
         let reel = self.reel(id) ?? return view
         let i = last_by(reel.looked, tick)
 
@@ -1660,7 +1660,7 @@ pub struct Scene[N, O, K, H, E] {
 
     -- A thing as it was in a view, or `nil` when it wasn't there. Its `near` is between two steps, and its track
     -- holds what was told of it by then.
-    fn thing(self, id: int, view: View) -> Thing[N, O, K, H]? {
+    fn thing(self, id: int, view: SceneView) -> Thing[N, O, K, H]? {
         let reel = self.reel(id) ?? return nil
         let own = id == view.me
         let tick = if own { view.tick } else { view.shown }
@@ -1732,7 +1732,7 @@ pub struct Scene[N, O, K, H, E] {
     }
 
     -- Every thing that was there in a view, in the order they were told of.
-    fn things(self, view: View) -> [Thing[N, O, K, H]] {
+    fn things(self, view: SceneView) -> [Thing[N, O, K, H]] {
         let all: [Thing[N, O, K, H]] = []
 
         for left in self.left.copy() {
@@ -1749,11 +1749,11 @@ pub struct Scene[N, O, K, H, E] {
     }
 
     -- Where a thing stood in a view: where the game's `place` has it, in the space of what carried it.
-    fn place(self, thing: Thing[N, O, K, H], view: View) -> CFrame? {
+    fn place(self, thing: Thing[N, O, K, H], view: SceneView) -> CFrame? {
         self.place_in(thing, view, 0)
     }
 
-    fn place_in(self, thing: Thing[N, O, K, H], view: View, deep: int) -> CFrame? {
+    fn place_in(self, thing: Thing[N, O, K, H], view: SceneView, deep: int) -> CFrame? {
         if not self.rules.moves_itself(thing) {
             return thing.track.drawn
         }
@@ -1772,7 +1772,7 @@ pub struct Scene[N, O, K, H, E] {
     }
 
     -- The events after one step, up to another.
-    fn heard(self, from: number, till: number) -> [Heard[E]] {
+    fn heard(self, from: number, till: number) -> [SceneHeard[E]] {
         self.events.filter(|event| event.tick > from and event.tick <= till)
     }
 }
