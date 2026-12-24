@@ -307,7 +307,7 @@ A player is next to the server, unless a run says how far:
 rivet test my-game --ping 150 --loss 2
 ```
 
-Everything then takes 75 to 105 ms each way, and 2% of it is lost and sent again, or lost for good when it went by `@latest`. A test's line that calls a remote or presses a key for a player goes on once the server has heard it. The clock is still the test's own, so a run takes no longer, and goes the same way every time. This finds what a fast network hides, such as a call that names a part Roblox hasn't shown the player yet:
+Everything then takes 75 to 105 ms each way, and 2% of it is lost and sent again, or lost for good when it went by `@latest`. A test's line that calls a remote or presses a key for a player goes on once the server has heard it. The clock is still the test's own, so a run takes no longer, and goes the same way every time. This finds what a fast network hides, such as a call that names a part Roblox hasn't shown the player yet ([Bad connections](bad-connections.md) has what to write instead):
 
 ```rivet,new
 server remote fn buy(player: Player, name: string) {
