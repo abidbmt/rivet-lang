@@ -26,6 +26,7 @@ use crate::types::{
     UNIT,
 };
 
+mod both;
 mod copies;
 mod habits;
 mod lines;
@@ -157,6 +158,7 @@ pub fn check_names(
         naming: None,
         top_vars: HashSet::new(),
         one_side: HashMap::new(),
+        not_same: Vec::new(),
         told_once: Vec::new(),
     };
     c.diags.extend(text_diags);
@@ -187,6 +189,8 @@ pub fn check_names(
     c.heard();
     c.helpers_in_tests();
     c.top_lines();
+    c.changed_tables();
+    c.made_on_both();
     c.changed_tables();
     c.changed_on_one();
     c.below_sides();
@@ -853,6 +857,9 @@ struct Checker<'a> {
     /// Each `let` of both sides that is one side's as its code alone changes
     /// it, and the call that does: `field.box(...)`.
     one_side: HashMap<LocalId, String>,
+    /// Why each side can't make its own of a top-level `let`, by what making
+    /// it does: "rolls a number".
+    not_same: Vec<(LocalId, String)>,
     /// Where a step has a client read what only the server has, and where
     /// that is told with the `if at.server` it goes under.
     told_once: Vec<(Span, Span)>,
@@ -2804,7 +2811,7 @@ impl<'a> Checker<'a> {
                 && local.side == Side::Both
                 && matches!(
                     self.p.types.get(self.p.types.base(local.ty)),
-                    Ty::List(_) | Ty::Struct(..)
+                    Ty::List(_) | Ty::Map(..) | Ty::Set(_) | Ty::Struct(..)
                 )
             {
                 local.side = Side::Server;
@@ -21699,30 +21706,7 @@ impl<'a> Checker<'a> {
     /// Whether a top-level `let`'s value can be worked out again on each
     /// side: plain values with no effects, which no code can change.
     fn shareable(&self, v: TExprId) -> bool {
-        let ty = self.p.expr(v).ty;
-        let plain = match self.p.types.get(self.p.types.base(ty)) {
-            Ty::Int
-            | Ty::Number
-            | Ty::String
-            | Ty::Rich
-            | Ty::Bool
-            | Ty::Data(..)
-            | Ty::Enum(_)
-            | Ty::OwnEnum(..) => true,
-            // A table of written values, such as a game's moves or prices:
-            // each side makes its own, as it does a number.
-            Ty::List(_) => true,
-            Ty::Struct(s, _) => {
-                let def = &self.p.structs[*s as usize];
-                !def.saved
-                    && !def.per_player
-                    && def.tag.is_none()
-                    && def.children.is_none()
-                    && def.entity.is_none()
-            }
-            _ => false,
-        };
-        plain && self.pure(v)
+        self.each_its_own(self.p.expr(v).ty) && self.pure(v)
     }
 
     fn pure(&self, v: TExprId) -> bool {
@@ -22191,9 +22175,16 @@ impl<'a> Checker<'a> {
                                         "`{how}` changes a client's own alone: a `server remote fn` changes the server's"
                                     ),
                                     _ => format!(
-                                        "`{how}` changes the server's alone. Make it whole in a function, and give the client its own: `client let mine = made()`"
+                                        "`{how}` changes the server's alone. Make it whole in a function, `let {name} = made()`, and each side has its own",
+                                        name = local.name
                                     ),
                                 });
+                            } else if side == Side::Client
+                                && let Some((_, why)) = self.not_same.iter().find(|(n, _)| n == l)
+                            {
+                                wrong = wrong.help(format!(
+                                    "working it out {why}, so a client can't make the same: send it in a client remote, or give the client its own with `client let`"
+                                ));
                             }
                             let plain = wrong.help.clone();
                             let wrong = told(wrong);

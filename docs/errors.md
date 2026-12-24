@@ -952,7 +952,7 @@ client {
 main.rivet:13:11: error[side]: `field` lives on the server, and this runs on the client
   13 |     print(field.walls.len())
      |           ^^^^^
-    help: `field.wall(...)` changes the server's alone. Make it whole in a function, and give the client its own: `client let mine = made()`
+    help: `field.wall(...)` changes the server's alone. Make it whole in a function, `let field = made()`, and each side has its own
 ```
 
 Make it whole in a function, and each side has its own, with the walls in it:
@@ -973,14 +973,36 @@ fn made() -> Field {
 }
 
 let field = made()
-client let mine = made()
 
 client {
-    print(mine.walls.len())
+    print(field.walls.len())
 }
 
 print(field.walls.len())
 ```
+
+What a function makes is on both sides only where each side would make the same. One that rolls a number, reads a clock, an Instance or a `var`, or changes something is the server's:
+
+```rivet,fails
+fn rolled() -> [int] {
+    [1, 2, 3].map(|_| math.random(1, 6))
+}
+
+let dice = rolled()
+
+client {
+    print(dice[1])
+}
+```
+
+```text
+main.rivet:8:11: error[side]: `dice` lives on the server, and this runs on the client
+  8 |     print(dice[1])
+    |           ^^^^
+   help: working it out rolls a number, so a client can't make the same: send it in a client remote, or give the client its own with `client let`
+```
+
+With a `Random` and a seed, `Random(7).NextInteger(1, 6)`, both roll the same.
 
 ### `launch` can't run on the client: `shots` lives on the server
 

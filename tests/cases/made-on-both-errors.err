@@ -1,0 +1,36 @@
+made-on-both-errors.rivet:66:11: error[side]: `dice` lives on the server, and this runs on the client
+  66 |     print(dice.walls.len())
+     |           ^^^^
+    help: working it out rolls a number, so a client can't make the same: send it in a client remote, or give the client its own with `client let`
+made-on-both-errors.rivet:67:11: error[side]: `ends` lives on the server, and this runs on the client
+  67 |     print(ends)
+     |           ^^^^
+    help: working it out reads a clock, so a client can't make the same: send it in a client remote, or give the client its own with `client let`
+made-on-both-errors.rivet:68:11: error[side]: `board` lives on the server, and this runs on the client
+  68 |     print(board.walls.len())
+     |           ^^^^^
+    help: working it out reads `score`, the server's, so a client can't make the same: send it in a client remote, or give the client its own with `client let`
+made-on-both-errors.rivet:69:11: error[side]: `count` lives on the server, and this runs on the client
+  69 |     print(count)
+     |           ^^^^^
+    help: working it out changes `made`, so a client can't make the same: send it in a client remote, or give the client its own with `client let`
+made-on-both-errors.rivet:70:11: error[side]: `one` lives on the server, and this runs on the client
+  70 |     print(one)
+     |           ^^^
+    help: working it out goes by a map's order, so a client can't make the same: send it in a client remote, or give the client its own with `client let`
+made-on-both-errors.rivet:71:11: error[side]: `parts` lives on the server, and this runs on the client
+  71 |     print(parts)
+     |           ^^^^^
+    help: working it out makes a `Part`, so a client can't make the same: send it in a client remote, or give the client its own with `client let`
+made-on-both-errors.rivet:72:11: error[side]: `children` lives on the server, and this runs on the client
+  72 |     print(children)
+     |           ^^^^^^^^
+    help: working it out reads `spots`, the server's, so a client can't make the same: send it in a client remote, or give the client its own with `client let`
+made-on-both-errors.rivet:73:11: error[side]: `changed` lives on the server, and this runs on the client
+  73 |     print(changed.walls.len())
+     |           ^^^^^^^
+    help: give the client its own with `client let`, or send it in a client remote
+made-on-both-errors.rivet:74:11: error[side]: `names` lives on the server, and this runs on the client
+  74 |     print(names.len())
+     |           ^^^^^
+    help: give the client its own with `client let`, or send it in a client remote
