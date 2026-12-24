@@ -1,5 +1,5 @@
--- A key drawn as the key it is, for a hint: what the player holds, on their own keyboard. A mouse button is a mouse with
--- that button lit, and a gamepad's button is Roblox's own picture of it.
+-- A key drawn as the key it is, for a hint of which key to press: what the player holds, on their own keyboard. A mouse
+-- button is a mouse with that button lit, and a gamepad's button is Roblox's own picture of it.
 --
 --     use rivet.keycap.{keycap}
 --

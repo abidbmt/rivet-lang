@@ -13,11 +13,11 @@ second-slips.rivet:28:9: error[syntax]: cases that do the same go with `|` betwe
 second-slips.rivet:38:11: error[syntax]: `until` is a word of Rivet's own, so nothing else can be named it
   38 |     Lying(until: Moment)
      |           ^^^^^
-    help: choose another name
+    help: choose another name, such as `moment`
 second-slips.rivet:44:15: error[syntax]: `until` is a word of Rivet's own, so nothing else can be named it
   44 |         Lying(until) => {
      |               ^^^^^
-    help: choose another name
+    help: choose another name, such as `ends`
 second-slips.rivet:55:13: error[syntax]: `on` starts a line of its own, not a value among others
   55 |             on Activated {
      |             ^^

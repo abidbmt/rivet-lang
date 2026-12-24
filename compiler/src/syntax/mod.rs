@@ -11,4 +11,4 @@ pub mod parser;
 pub mod print;
 pub mod tree;
 
-pub use parser::parse;
+pub use parser::{parse, parse_mended};

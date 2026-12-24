@@ -65,7 +65,7 @@ main.rivet:1:8: error[syntax]: this `(` is never closed
 
 A bracket left open, a word Rivet doesn't have, a string with no closing quote. The mark points at where reading stopped making sense, which may be a little before the real slip. `rivet fmt` and the editor's colours show where the text stops reading as you meant.
 
-The rest of the file is still checked, so one line that can't be read doesn't hide the mistakes in the others. What may only follow from that line isn't told.
+The rest of the file is still checked, as if the bracket, the `,` or the name were right, so one line that can't be read doesn't hide the mistakes in the others. What may only follow from that line isn't told.
 
 ### what Luau or another language writes
 
@@ -127,10 +127,10 @@ struct Lamp {
 main.rivet:2:5: error[syntax]: `on` is a word of Rivet's own, so nothing else can be named it
   2 |     on: bool = false
     |     ^^
-   help: choose another name, such as `is_on`, or `how_many` for a count
+   help: choose another name, such as `is_on`
 ```
 
-`on` starts a handler, so a field, a `let` or a function needs another name. The same goes for `type`, `match`, `in`, `use` and the rest of [Rivet's words](reference/README.md).
+`on` starts a handler, so a field, a `let` or a function needs another name. The rest of the file is read as if the word were a name, so it is told once. The same goes for `type`, `match`, `in`, `use` and the rest of [Rivet's words](reference/README.md).
 
 ## `no-name`: a name that isn't there
 
