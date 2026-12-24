@@ -236,7 +236,7 @@ fn gunnery(ben: Player, who: Who, far: number) -> number {
 
     await task.wait(60)
     print("+ {who} at {far} m: seconds 60, shots {score.shots}, hits {score.hits}")
-    print("{who}: the farthest hit was {math.round(score.behind * 10) / 10} m behind the middle of the car, which is {HERON.hull.Z} m long")
+    print("{who}: the farthest hit was {math.round(score.behind * 10) / 10} m behind the middle of the car, which is {HERON.chassis.hull.Z} m long")
     score.behind
 }
 
@@ -373,7 +373,7 @@ test("asks: the gunner is shown the end of the world") {
 
         let (_, car) = numbered(seat.car)!
 
-        if not (car.at.Position.Magnitude < 1e6) {
+        if not (car.motion.at.Position.Magnitude < 1e6) {
             odd += 1
         }
     }

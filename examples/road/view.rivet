@@ -99,7 +99,7 @@ client fn from_behind(_: number) -> View? {
         way: gaze.frame() * CFrame.Angles(-0.16, 0, 0),
         rides: level(found.at),
         lags: 5,
-        back: (found.vehicle.hull.Z + 5) * METRE,
+        back: (found.vehicle.chassis.hull.Z + 5) * METRE,
         wide: 65,
     )
 }
