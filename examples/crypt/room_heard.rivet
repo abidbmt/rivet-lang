@@ -1,5 +1,7 @@
 use rivet.sound.{SteadySound, keep, play}
 use arena.{screen}
+use lamps.{FLAME}
+use masonry.{plan_crypt}
 use map.{is_stone, marked, middle, open_between, square}
 use numbers.{METRE}
 use sounds.{CHEST, DRIP, DRUM, FIRE, FOUND, GATE, HORN, HOST, WIND}
@@ -8,8 +10,8 @@ use visit.{Stage, chest_at, last_found, visit}
 -- The crypt itself: torches, drips and the wind at the steps. It is quieter while somebody near fights, and falls silent
 -- before the rush.
 
-let TORCH = Vector3(0, 2.4 * METRE, 0)
-client let STEPS = middle(5, 36)
+-- The wind comes down the steps, in the wall at the end of the long passage.
+client let STEPS = middle(2, 33) + Vector3(0, 2 * METRE, 0)
 
 -- Seconds after the chest is open.
 let DRUMS = [2.6, 4.1, 5.2, 6, 6.6]
@@ -107,13 +109,15 @@ client fn listen(here: Vector3) {
 }
 
 client {
-    for (i, at) in marked("*").enumerate() {
+    for (i, foot) in plan_crypt().torches.enumerate() {
+        let flame = (foot * CFrame(FLAME)).Position
+
         -- Each burns a little faster than the last, or two would sound as one.
-        let fire = keep(FIRE, || at + TORCH, speed: 0.9 + 0.013 * (i % 16))
+        let fire = keep(FIRE, || flame, speed: 0.9 + 0.013 * (i % 16))
         room.push(fire)
     }
 
-    room.push(keep(WIND, || STEPS + TORCH))
+    room.push(keep(WIND, || STEPS))
 
     every(0.1) {
         let me = screen.own() ?? return

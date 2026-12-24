@@ -1,6 +1,6 @@
 # The crypt
 
-The slice of the plan with swords (step 7): three friends, a crypt under a chapel, and a rush of forty. Everything is in grey boxes until the fight feels right. It holds the fight, from the steps to the chest, through the rush and out, and what you carry out of it.
+The slice of the plan with swords (step 7): three friends, a crypt under a chapel, and a rush of forty. The fighters are boxes until the fight feels right; the crypt round them is stone. It holds the fight, from the steps to the chest, through the rush and out, and what you carry out of it.
 
 You are not a Roblox character. A fighter is a thing of [rivet.act](../../framework/act.md): one step moves it, 60 times a second, on the server and at once on your own machine. An enemy is the same thing, whose keys the server presses.
 
@@ -23,7 +23,11 @@ The fight itself is every game's: [rivet.moves](../../framework/moves.rivet) is 
 | [numbers.rivet](numbers.rivet) | Every number that tunes the fight, under its name |
 | [kinds.rivet](kinds.rivet) | Who fights here: a kind of fighter, player or enemy, is one entry with its moves, its habits and its letter on the map |
 | [map.rivet](map.rivet) | The crypt, 90 by 60 metres, a letter for each metre and a half: walls for bodies, blades and looks |
-| [built.rivet](built.rivet) | The grey parts made from it |
+| [rooms.rivet](rooms.rivet), [looks.rivet](looks.rivet) | The rooms and passages found in the map's letters, and what makes each its own |
+| [masonry.rivet](masonry.rivet) | Which stone lies where, worked out from the map: a changed map builds itself anew |
+| [built.rivet](built.rivet) | The dark blocks behind the stone that stop a look and a sound, and the stone on each screen |
+| [lamps.rivet](lamps.rivet), [chest.rivet](chest.rivet) | Torches, candles, the moon on the steps, the air; the chest and its shrine |
+| [placed.rivet](placed.rivet) | The test that nothing drawn stands more than a hand into the open floor |
 | [fighter.rivet](fighter.rivet) | What a fighter is, who knows what of them, and where [the fight](../../docs/guides/swords.md) finds its part of it |
 | [fight.rivet](fight.rivet) | The step: the fight, then the legs, and lying until a friend helps |
 | [foes.rivet](foes.rivet) | The enemies, led by [rivet.turns](../../framework/turns.rivet): who stands where |
@@ -48,6 +52,8 @@ The fight itself is every game's: [rivet.moves](../../framework/moves.rivet) is 
 | [guide.rivet](guide.rivet) | Shows that script the way through a whole visit |
 | [played.rivet](played.rivet), [sound_played.rivet](sound_played.rivet) | The tests, and those of what a player hears |
 
+**One finds the way by looking.** The moon shines down the steps at the end of the long passage, and the shrine with the chest glows gold at the end of the other. The hall has red cloth, one room is full of bones, one lies under water.
+
 W, A, S and D walk, Shift runs, the mouse turns you. The left button cuts, up to three times in a row; R is the heavy blow, which beats a shield aside. The right button raises the shield: raised just before the sword arrives, it parries, and the enemy stands open. E opens the chest, and raises a friend while you hold it. C opens what you own.
 
 ## Whose work is in it
@@ -55,3 +61,13 @@ W, A, S and D walk, Shift runs, the mouse turns you. The left button cuts, up to
 | What | Maker | License | Taken |
 |---|---|---|---|
 | The sounds, cut and layered from 95 recordings, each in [sound/credits.md](sound/credits.md) | 42 makers, in the Sonniss GameAudioGDC bundles | Sonniss GameAudioGDC, free in games | 24 December 2026 |
+
+The crypt's stones, vaults, graves and bones are Rivet's own, shaped by [art/place/src](art/place/src/export.py). Its pictures, the chest and the figure come from Poly Haven, each with its line in [credits.toml](credits.toml). Made again from the files Poly Haven gives, in a folder for each:
+
+```sh
+python3 art/place/src/export.py art/place/kit.glb
+python3 art/place/src/scans.py <files> art/place/things.glb
+python3 art/place/src/pictures.py <files> art/place/grain
+rivet assets . 126266032320624    # sends what changed to the scratch place
+python3 art/place/materials.py    # the materials, with the pictures' ids
+```
