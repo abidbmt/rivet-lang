@@ -92,9 +92,9 @@ fn sends(evening: Evening, officer: Trooper, squad: Squad, place: Place, ways: W
     let leader = evening.leader(squad.number) ?? return
     let (x, z) = SIDES[(squad.number + evening.sent) % SIDES.len() + 1]
     let goal = place.at() + Vector3(x, 0, z) * METRE
-    let has = officer.paper.orders.find(|order| order.squad == squad.number)
+    let has_it = officer.paper.orders.find(|order| order.squad == squad.number and (order.goal() - goal).Magnitude <= 30 * METRE) != nil
 
-    if (has?.goal() ?? Vector3.one * math.huge - goal).Magnitude > 30 * METRE {
+    if not has_it {
         let _ = send(evening, officer, squad.number, .Hold, way_to(ways, leader, goal), math.floor(evening.clock) + 15 * 60)
     }
 }

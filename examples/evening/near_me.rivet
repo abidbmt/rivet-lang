@@ -57,7 +57,7 @@ pub client fn look_near() {
     state = match mine.word {
         "wounded" => "You are wounded, and limp. You have {time_left(mine.left)}. Find a medic."
         "dying" => "You can't get up. You have {time_left(mine.left)}. Call for a medic."
-        _ => ""
+        _ => if mine.fills { "You fill your pouches." } else { "" }
     }
 
     whom = 0

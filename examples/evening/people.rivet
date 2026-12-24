@@ -230,6 +230,9 @@ pub struct Squad {
     -- When a half of it last went on under fire.
     moved: number = 0
 
+    -- When its leader last called out that there is somebody.
+    called: number = -1000
+
     -- In a fight: which half goes next, and when.
     half: int = 0
     bounds: number = 0
@@ -318,6 +321,9 @@ pub struct Evening {
     -- Rounds fired by programs, and bullets that hit somebody, of ours and of theirs.
     fired: [int] = [0, 0]
     hits: [int] = [0, 0]
+
+    -- Somebody says something, to be heard by whoever of his squad is near.
+    says: fn(Trooper, string) = |_, _| {}
 
     -- Somebody's paper changed.
     wrote: fn(Trooper) = |_| {}

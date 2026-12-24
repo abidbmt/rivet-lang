@@ -1,6 +1,6 @@
 use arena.{heard, screen}
 use evening.{begin_as, end_as, tell_why}
-use map.{o_clock}
+use evening_clock.{o_clock}
 use numbers.{METRE}
 use soldier.{Near, eased}
 use told.{say}
