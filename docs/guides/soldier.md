@@ -520,5 +520,5 @@ For the rifle it says one thing more, as a `Walls`: how much of a straight way i
 ## What is left to you
 
 - **Bodies.** The others are two boxes here. `limbs` is all that a bullet and the screen know of them, so a drawn body starts there.
-- **The gun in the hands.** Here it is one grey part. A modelled one goes to the same place, `gun_at`.
+- **The gun in the hands.** Here it is one grey part. A modelled one goes to the same place, `gun_at`. With `weight: 1` in `Aiming` it hangs behind the hands and settles after them, and `shoulders_at` says where the shoulders are, for arms that give: `Hand.hold_up` takes it.
 - **Programs.** They fill the same `hands` that a player's keys do. For a hundred of them, `handle_plainly` is a cheaper `handle` without the sway that nobody looks through.
