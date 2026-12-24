@@ -4,9 +4,11 @@ use arena.{arena}
 use bags.{Row, ground, rows}
 use care.{get_off, take_wheel}
 use evening.{evening, plan, who_is}
+use evening_clock.{began}
 use north.{at_peace}
 use numbers.{METRE}
 use truck.{Run, Truck, WHEEL, the_road}
+use truck_seen.{lamps_burn}
 use valley.{Place}
 use voice.{real_players}
 use wheels.{TRUCK, Trying, go_on, on_road, played, solid, truck_here}
@@ -68,19 +70,9 @@ client remote fn floor_it(gas: number) {
     }
 }
 
-client remote fn ask_truck() {
-    let (at, _) = truck_here() ?? return
-    say_truck(at.Position)
-}
-
-player struct TruckSeen {
-    at: Vector3 = Vector3.zero
-}
-
-server remote fn say_truck(player: Player, at: Vector3) {
-    if let seen = TruckSeen.of(player) {
-        seen.at = at
-    }
+client remote fn truck_seen() -> Vector3 {
+    let (at, _) = truck_here() ?? return Vector3.zero
+    at.Position
 }
 
 test("a player drives it, gets off, and it stands where they left it") {
@@ -100,9 +92,7 @@ test("a player drives it, gets off, and it stands where they left it") {
     await task.wait(3)
 
     let to = evening.truck.place(evening.clock).Position
-    ask_truck(ana)
-    await task.wait(0.3)
-    let seen = TruckSeen.of(ana)!.at
+    let seen = await truck_seen(ana)
     print("{math.round((to - from).Magnitude / METRE)} metres on, and {math.round((seen - to).Magnitude / METRE * 100)} cm from where Ana sees it")
     expect((to - from).Magnitude > 20 * METRE)
     expect((seen - to).Magnitude < 0.1 * METRE)
@@ -112,4 +102,18 @@ test("a player drives it, gets off, and it stands where they left it") {
     expect(evening.truck.seats[WHEEL] == 0)
     expect((evening.truck.place(evening.clock).Position - to).Magnitude < METRE)
     expect((man.at - to).Magnitude < 5 * METRE)
+}
+
+client remote fn burns() -> bool {
+    lamps_burn()
+}
+
+test("its lamps burn once it gets dark, and not by day") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    expect(not await burns(ana))
+
+    began -= 80 * 60
+    await task.wait(1)
+    expect(await burns(ana))
 }
