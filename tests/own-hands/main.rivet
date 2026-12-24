@@ -1,4 +1,4 @@
-use rivet.act.{host, screen_of, Nothing, Packet, Press, Rules, Step, Thing}
+use rivet.act.{host, screen_of, Nothing, Press, Rules, Step, Thing}
 use rivet.gaze.{Gaze}
 
 -- A player's own keys and mouse, from the key to the server's step.
@@ -70,16 +70,7 @@ let rules = Rules(
 
 client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
 
-client remote fn show(packet: Packet[Near, Nothing, Nothing]) {
-    screen.hear(packet)
-}
-
-@latest
-client remote fn show_newest(packet: Packet[Near, Nothing, Nothing]) {
-    screen.hear_newest(packet)
-}
-
-let arena = host(rules, |player, packet| show(player, packet), |player, packet| show_newest(player, packet))
+let arena = host(rules)
 arena.run()
 
 client let gaze = Gaze()

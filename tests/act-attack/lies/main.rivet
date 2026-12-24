@@ -83,7 +83,7 @@ fn rig(player: Player, ping: number = 0.1, jitter: number = 0, cooldown: number 
     }
 
     let act = || Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step, careful: false)
-    let server = host(act(), |_, _| {})
+    let server = host(act())
     let screen = screen_of(act(), player, |_| {})
     let wire = Wire(ping: ping, jitter: jitter)
     connect(wire, server, screen)
@@ -200,13 +200,14 @@ test("a claim to have seen him longer ago") {
     }
 }
 
--- The bytes of hands: the step, then for each step before it how far behind the screen was, the press's
--- count and age, and which way she walks.
-fn bytes(tick: int, behind: number, count: int, age: int, walk: number, steps: int = 1, again: bool = false) -> string {
-    let b = buffer.create(5 + steps * 8)
-    buffer.writeu32(b, 0, tick % 4294967296)
-    buffer.writeu8(b, 4, steps)
-    var at = 5
+-- The bytes of hands: how many steps ago she holds all of, 255 for none, and the step, then for each step
+-- before it how far behind the screen was, the press's count and age, and which way she walks.
+fn bytes(tick: int, behind: number, count: int, age: int, walk: number, steps: int = 1, again: bool = false, holds: int = 255) -> string {
+    let b = buffer.create(6 + steps * 8)
+    buffer.writeu8(b, 0, holds)
+    buffer.writeu32(b, 1, tick % 4294967296)
+    buffer.writeu8(b, 5, steps)
+    var at = 6
 
     for i in 1..steps {
         let same = again and i > 1
@@ -322,7 +323,7 @@ test("a machine that sends anything") {
         let text = if n % 2 == 0 {
             let steps = random.NextInteger(0, 40)
             let number = numbers[random.NextInteger(1, numbers.len())]
-            bytes(r.server.at.tick + random.NextInteger(-300, 300), random.NextNumber() * 140, random.NextInteger(0, 255), random.NextInteger(0, 255), number, steps: steps)
+            bytes(r.server.at.tick + random.NextInteger(-300, 300), random.NextNumber() * 140, random.NextInteger(0, 255), random.NextInteger(0, 255), number, steps: steps, holds: random.NextInteger(0, 255))
         } else {
             let b = buffer.create(random.NextInteger(0, 60))
 

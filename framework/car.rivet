@@ -109,14 +109,15 @@ pub struct Pedals {
 -- How a car goes
 
 pub struct CarMotion {
-    -- The middle of its weight.
-    @sent(nearest: 1 / 256, turn: 1 / 2000)
+    -- The middle of its weight. Nothing puts its heading right but the server, and at full speed a turn that is a
+    -- little off soon puts the car elsewhere: so the turn is sent finer than anybody sees.
+    @sent(nearest: 1 / 256, turn: 1 / 8000)
     at: CFrame = CFrame()
 
     @sent(nearest: 1 / 64)
     speed: Vector3 = Vector3.zero
 
-    @sent(nearest: 1 / 120)
+    @sent(nearest: 1 / 480)
     spin: Vector3 = Vector3.zero
 
     -- How far its wheels are turned, in radians to the right; of tracks, the lever.
@@ -170,21 +171,6 @@ pub struct CarMotion {
             self.gone.push(wheel)
             self.still = 0
         }
-    }
-
-    -- Whether two sides came to the same: closer than anybody sees, and no closer than places are rounded to be sent.
-    -- For `close` in a game's `Rules`.
-    fn close(self, other: CarMotion) -> bool {
-        (self.at.Position - other.at.Position).Magnitude < 0.04
-            and (self.speed - other.speed).Magnitude < 0.2
-            and (self.spin - other.spin).Magnitude < 0.03
-            and self.at.LookVector.Dot(other.at.LookVector) > 0.999998
-            and self.at.UpVector.Dot(other.at.UpVector) > 0.999998
-            and self.gear == other.gear
-            and math.abs(self.steer - other.steer) < 0.003
-            and self.steers == other.steers
-            and math.abs(self.pull - other.pull) < 0.01
-            and self.gone.len() == other.gone.len()
     }
 
     -- Where a wheel is, from the middle of the car's weight and in metres: for the model that is drawn. `nil` when it is

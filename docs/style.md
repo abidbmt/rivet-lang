@@ -1130,6 +1130,37 @@ client fn slammed(door: BasePart) {
 }
 ```
 
+## Hour and weather
+
+The hour, fog and rain are `rivet.sky`'s, set once on the server, and `show_sky` draws them on every screen. Who can make out whom is `shows(eye, at)`, never a distance of the game's own beside a fog of Roblox's: the two would soon say different things. A loop never sets `ClockTime`.
+
+```rivet
+use rivet.daylight.{show_sky}
+use rivet.sky.{MIST, shows, sky}
+
+sky.go(hour: 6, pace: 12)
+sky.turn(MIST, over: 600)
+
+fn spots(guard: Vector3, thief: Vector3) -> bool {
+    shows(guard, thief)
+}
+
+client {
+    show_sky(soaks: [workspace])
+}
+```
+
+```rivet,avoid
+every(1) {
+    Lighting.ClockTime += 0.02
+    Lighting.FogEnd = 1800
+}
+
+fn spots(guard: Vector3, thief: Vector3) -> bool {
+    (thief - guard).Magnitude < 1500
+}
+```
+
 ## Areas and hits
 
 A player coming into a part is `on part.entered |player, stay|`, and what lasts while they are in it is tied to `stay`; `part.players()` is who is in it now. A part that only marks an area is `CanCollide: false` and `CanQuery: false`, so rays pass it. A shot that lands at once, a laser or a gun, is `rivet.hits`' `ray`, skipping the shooter's body; who is around a point is `players_near`; and the player whose character holds a part is `player_of(part)`, never `Players.GetPlayerFromCharacter` of the part's `Parent`, which an accessory's handle doesn't have as its character.
@@ -1485,7 +1516,7 @@ fn start_race() {
 }
 ```
 
-A field sent many times a second says how fine it goes, `@sent(nearest: 1 / 256)`, and one the other side can do without says `@sent(never)`. No second struct of whole numbers, and no pair of functions that turn one into the other.
+A field sent many times a second says how fine it goes, `@sent(nearest: 1 / 256)`, and one the other side can do without says `@sent(never)`. No second struct of whole numbers, and no pair of functions that turn one into the other. What `rivet.act` moves needs no remote at all: the words stand at the fields of its `near` and `own`.
 
 `rivet.note`'s `tell(player, text)` and `tell.all(text)` put a line on a player's screen; `rivet.round`'s `wait_for_players` and `count_down` run a round's start.
 
