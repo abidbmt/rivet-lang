@@ -1,0 +1,274 @@
+use rivet.goals.{Ask, RivetGoals, goals, teach}
+use arena.{arena, screen}
+use evening.{Mine, choose, evening, plan, who_is}
+use evening_clock.{seconds, truck_run}
+use keys.{Keys, reading}
+use north.{at_peace}
+use numbers.{METRE, numbers}
+use soldier.{Soldier, fallen}
+use told.{line}
+use truck.{my_road, truck_place}
+use valley.{Place}
+use view.{played}
+
+-- What the evening teaches: whom to go with, the map, the breath, and how a recruit gets to a squad that is far away.
+-- Nothing while anybody could be shot.
+
+pub enum Lesson {
+    Map
+    Follow
+    Breath
+    Truck
+}
+
+pub text Taught in English {
+    Map => "Your map"
+    Follow(name: string, way: string) => "Follow {name}, {way}"
+    Breath => "Hold your breath"
+    Truck => "Take the truck to your squad"
+}
+
+pub let lessons = goals(Lesson.cases, |lesson| "{lesson}")
+
+-- A leader who is farther away than this is out of sight, and one this near is followed, in metres.
+let FAR = 120
+let WITH = 14
+
+-- An enemy this near and in the picture is no time for words, in metres.
+let DANGER = 80
+
+------------------------------------------------------------------------
+-- Whom a player goes with
+------------------------------------------------------------------------
+
+-- The leader of a player's squad, as anybody of the squad knows them: 0 for whoever leads or has none.
+pub player struct Led {
+    by: int = 0
+    name: string = ""
+
+    -- Whether they are too far away to walk after.
+    far: bool = false
+}
+
+every(1) {
+    for man in evening.men {
+        let led = Led.of(man.player ?? continue) ?? continue
+        led.by = 0
+        let leader = evening.leader(man.squad) ?? continue
+
+        if leader == man or not leader.up() {
+            continue
+        }
+
+        led.by = leader.id
+        led.name = leader.name
+        led.far = (leader.at - man.at).Magnitude > FAR * METRE
+    }
+}
+
+------------------------------------------------------------------------
+-- When each is needed
+------------------------------------------------------------------------
+
+-- The player's soldier, while they are well, play it themselves and nothing else is said.
+client fn free() -> Soldier? {
+    let me = screen.own() ?? return nil
+    let mine = Mine.mine
+    let busy = mine.word != "fit" or mine.helps or mine.carries
+
+    if busy or reading or played != nil or line != "" or me.near.doing != .Walking { nil } else { me }
+}
+
+client fn in_camp(at: Vector3) -> bool {
+    (at - Place.Camp.at()).Magnitude < Place.Camp.round()
+}
+
+client fn in_danger(me: Soldier) -> bool {
+    let camera = workspace.CurrentCamera ?? return true
+
+    me.near.shaken > 0 or screen.things().find(|man| {
+        if man.near.side == me.near.side or fallen(man.near) or (man.near.at - me.near.at).Magnitude > DANGER * METRE {
+            return false
+        }
+
+        let (_, on_screen) = camera.WorldToViewportPoint(man.near.at + Vector3(0, METRE, 0))
+        on_screen
+    }) != nil
+}
+
+-- From the player's feet to their leader's, once that one has left the camp and while they see each other.
+client fn to_leader() -> Vector3? {
+    let me = screen.own() ?? return nil
+    let leader = screen.at.thing(Led.mine.by) ?? return nil
+    if in_camp(leader.near.at) { nil } else { leader.near.at - me.near.at }
+}
+
+-- Where the leader is, as somebody would say it who looks where the player looks.
+client fn way_to_leader() -> string {
+    let off = CFrame.Angles(0, -(screen.own()?.near.yaw ?? 0), 0) * (to_leader() ?? Vector3.zero)
+
+    if math.abs(off.X) > math.abs(off.Z) {
+        if off.X > 0 { "to your right" } else { "to your left" }
+    } else {
+        if off.Z > 0 { "behind you" } else { "ahead" }
+    }
+}
+
+client fn truck_stands() -> bool {
+    let at = truck_place(my_road, truck_run, seconds()).Position
+    seconds() >= truck_run.began + truck_run.takes() and in_camp(at)
+}
+
+client fn rides() -> bool {
+    match screen.own()?.near.doing ?? .Walking {
+        Riding(_) => true
+        _ => false
+    }
+}
+
+client fn ask(lesson: Lesson) -> Ask[Lesson] {
+    match lesson {
+        Map => Ask(
+            text: Taught.Map,
+            key: Keys.map,
+            needed: || {
+                let me = free() ?? return false
+                me.near.velocity.Magnitude < METRE / 2 and not in_danger(me)
+            },
+            done: || reading,
+            wait: 5,
+        )
+        Follow => Ask(
+            text: Taught.Follow(name: Led.mine.name, way: way_to_leader()),
+            needed: || {
+                let me = free() ?? return false
+                let off = to_leader() ?? return false
+                off.Magnitude > WITH * METRE and not in_danger(me)
+            },
+
+            done: || (to_leader()?.Magnitude ?? math.huge) < WITH * METRE,
+        )
+        Breath => Ask(
+            text: Taught.Breath,
+            key: Keys.run,
+            needed: || (free()?.own().hold.carry.at.X ?? 0) > 0.9,
+            done: || (screen.own()?.own().hold.still ?? 0) > 0.5,
+            wait: 0.5,
+        )
+        Truck => Ask(
+            text: Taught.Truck,
+            needed: || {
+                let me = free() ?? return false
+                Led.mine.by != 0 and Led.mine.far and in_camp(me.near.at) and truck_stands()
+            },
+            done: rides,
+        )
+    }
+}
+
+client {
+    teach(Lesson.cases, ask, high: 0.72)
+}
+
+------------------------------------------------------------------------
+-- A recruit who does each
+------------------------------------------------------------------------
+
+test fn comes_to(player: Player, lesson: Lesson) {
+    var waits = 0
+
+    while not RivetGoals.of(player)!.came.has("{lesson}") and waits < 120 {
+        await task.wait(0.1)
+        waits += 1
+    }
+
+    expect(waits < 120)
+    await task.wait(4)
+}
+
+-- Puts somebody down somewhere, as nobody in the game can.
+test fn put(id: int, at: Vector3) {
+    let body = arena.at.thing(id)!
+    body.near.at = at
+    body.near.velocity = Vector3.zero
+}
+
+test fn learn(player: Player, lesson: Lesson) {
+    let man = who_is(player)!
+    let leader = evening.leader(man.squad)!
+    let camp = Place.Camp.at()
+    let truck = evening.truck.tail(evening.clock)
+    let home = truck + Vector3(0, 0, 6) * METRE
+
+    match lesson {
+        Map => {
+            await comes_to(player, lesson)
+            press(player, .M)
+            await task.wait(0.5)
+            press(player, .M)
+        }
+        Follow => {
+            let out = camp + Vector3(Place.Camp.round() + 30 * METRE, 0, 0)
+            put(leader.id, out)
+            put(man.id, out - Vector3(40, 0, 0) * METRE)
+            await comes_to(player, lesson)
+            put(man.id, out - Vector3(8, 0, 0) * METRE)
+            await task.wait(1.5)
+            put(leader.id, home + Vector3(6, 0, 0) * METRE)
+            put(man.id, home)
+        }
+        Breath => {
+            hold(player, .MouseRightButton)
+            await comes_to(player, lesson)
+            hold(player, .LeftShift)
+            await task.wait(1.5)
+            release(player, .LeftShift)
+            release(player, .MouseRightButton)
+        }
+        Truck => {
+            put(man.id, home)
+            put(leader.id, Place.Depot.at())
+            await comes_to(player, lesson)
+            put(man.id, truck)
+            await task.wait(0.5)
+            press(player, .F)
+            await task.wait(1)
+            press(player, .F)
+            await task.wait(0.5)
+            put(leader.id, home + Vector3(6, 0, 0) * METRE)
+        }
+    }
+
+    await task.wait(1.2)
+}
+
+test("a recruit learns the map, the squad, the breath and the truck in any order, and is told of none twice") {
+    at_peace(evening, plan)
+    numbers.evening.gathers = 60
+    let luck = Random.new(3)
+
+    for name in ["Ana", "Bo", "Cy"] {
+        let player = await join(name)
+        await task.wait(9)
+
+        -- On Roblox a test's player has no screen.
+        if not arena.of(player)[1].hands.there {
+            return
+        }
+
+        if who_is(player)!.role != .Rifleman {
+            choose(player, .Rifleman)
+            await task.wait(7)
+        }
+
+        let order = Lesson.cases.copy()
+        luck.Shuffle(order)
+
+        for lesson in order {
+            await learn(player, lesson)
+            expect(lessons.knows(player, lesson))
+        }
+
+        await leave(player)
+    }
+}

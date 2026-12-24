@@ -6,7 +6,8 @@ use rivet.window.{fit}
 
 -- One goal: what is asked, when, and how one sees that it is done.
 pub struct Ask[G] {
-    -- Four words or fewer. The key is drawn before them.
+    -- Four words or fewer. The key is drawn before them. They are read again while they show, so they may say
+    -- where something is now.
     text: Rich
 
     -- The action it speaks of. Without `done`, using it while it is needed is what does it.
@@ -39,7 +40,7 @@ let LINGERS = 1.5
 struct Line {
     -- Its place among the game's goals.
     number: int
-    text: Rich
+    text: fn() -> Rich
     key: InputAction?
     needed: fn() -> bool
     done: (fn() -> bool)?
@@ -295,7 +296,6 @@ client var ring: UIStroke? = nil
 
 client fn say(line: Line?) {
     asking = line?.number ?? 0
-    text = line?.text ?? ""
     key = line?.key
     ring?.Destroy()
     ring = nil
@@ -361,7 +361,7 @@ pub client fn teach[G](all: [G], ask: fn(G) -> Ask[G], high: number = 0.6) {
 
         let line = Line(
             number: number,
-            text: one.text,
+            text: || ask(goal).text,
             key: one.key,
             needed: one.needed,
             done: one.done,
@@ -396,6 +396,8 @@ client {
                 was = line
                 say(line)
             }
+
+            text = if let line = line { line.text() } else { "" }
         }
     }
 
