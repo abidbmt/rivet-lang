@@ -19,6 +19,10 @@ pub struct Burst {
     picture: string = SPARK
     color: Color3 = Color3.fromRGB(255, 255, 255)
     size: (number, number) = (0.3, 0)
+
+    -- Drawn out along the way it flies, as a tongue of flame: at 1 it is twice as long as its size and half as wide, 3 is
+    -- the most. 0 is round.
+    long: number = 0
     lasts: (number, number) = (0.2, 0.5)
     speed: (number, number) = (6, 16)
 
@@ -288,7 +292,11 @@ client fn emitter_of(burst: Burst, at: Attachment) -> ParticleEmitter {
         Lifetime: NumberRange.new(short, long),
         Speed: NumberRange.new(slow, fast),
         SpreadAngle: Vector2(burst.spread, burst.spread),
-        Rotation: NumberRange.new(0, 360),
+        Rotation: if burst.long > 0 { NumberRange.new(0) } else { NumberRange.new(0, 360) },
+        Orientation: if burst.long > 0 { .VelocityParallel } else { .FacingCamera },
+
+        -- One that flies along its way has its width along it, and below 0 is wider.
+        Squash: NumberSequence.new(-burst.long),
         Acceleration: Vector3(0, -burst.falls, 0),
         Drag: burst.slows,
         LightEmission: burst.bright,
