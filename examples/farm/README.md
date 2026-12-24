@@ -39,8 +39,4 @@ W, A, S and D walk, Shift runs, C crouches, Q and E lean, Space climbs what is u
 
 ## Whose work is in it
 
-| What | Maker | License | Taken |
-|---|---|---|---|
-| The soldier's body and pictures, from Military_Male_04 of [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), changed; and the heights of a foot in one step of its walk and its run | Microsoft | [MIT](ROCKETBOX-LICENSE.txt) | 24 December 2026 |
-| The carbine, the hands and their clips, from ["fps animated carbine"](https://sketchfab.com/3d-models/fps-animated-carbine-62977bb4c53047a185b9f3a0cdf56b87), changed | DJMaesen, who must be named wherever the gun is shown | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 24 December 2026 |
-| The sounds, each cut and layered from recordings in the Sonniss GameAudioGDC bundles of 2015 to 2020: Coll Anderson, 3maze, Audiobeast, Levan Nadashvili, Pole Position Production, Double Trouble Audio, Gamemaster Audio, Soundrangers, BlueZone, Olivier Girardot, SculpTunes | as named | Sonniss GameAudioGDC, free in games | 24 December 2026 |
+[credits.toml](credits.toml) says who made each file in `art/` and what lets the game use it; a build stops at one without its line. The heights of a foot in one step of the walk and the run, in feet.rivet, are from Microsoft Rocketbox too, [MIT](ROCKETBOX-LICENSE.txt), and the clips in clips.rivet from DJMaesen's carbine.

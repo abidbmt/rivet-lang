@@ -47,6 +47,9 @@ pub struct SourceFile {
     /// The id on Roblox of each file an asset struct's `@file` names, by its
     /// path in the game, from `assets.lock` (`crate::assets`).
     pub assets: std::collections::HashMap<String, u64>,
+    /// The files those name, read, with whose each is and the game's limits
+    /// (`crate::assets::found`); `None` for a file alone.
+    pub found: Option<std::sync::Arc<crate::assets::found::Found>>,
     /// For `rivet dev`'s build alone, which goes to Studio: the folder under
     /// Studio's content folder that holds the game's files no `assets.lock`
     /// id is kept for yet, `rivet/<game>`. Each such `@file` is then
@@ -145,6 +148,7 @@ impl SourceFile {
             scopes: std::collections::HashMap::new(),
             products: std::collections::HashMap::new(),
             assets: std::collections::HashMap::new(),
+            found: None,
             in_studio: None,
             saves: None,
             dir: None,

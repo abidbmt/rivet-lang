@@ -1,7 +1,7 @@
-# Animations, sounds and images
+# Models, animations, sounds and images
 
 <!-- guide 140
-job: named once by id, played by name
+job: named once by file or id, used by name
 luau: `"rbxassetid://..."` strings, LoadAnimation by hand
 -->
 
@@ -78,7 +78,7 @@ main.rivet:5:5: warning: `images/coin.png` isn't on Roblox yet, so `coin` shows 
    help: `rivet assets <game> <place id>` uploads it and writes its id in assets.lock; `rivet publish` does too
 ```
 
-`rivet assets my-game <place id>` uploads each file that isn't on Roblox yet, or changed since, as the owner of the place's game, and keeps its id in `assets.lock`, beside `rivet.toml`. The next build writes the ids in, and the warnings go. `rivet publish` uploads first, by itself. Keep `assets.lock` in version control, so nobody uploads the same file twice.
+`rivet assets my-game <place id>` uploads each file that isn't on Roblox yet, or changed since, as the owner of the place's game, and keeps its id in `assets.lock`, beside `rivet.toml`. Nothing goes up before [`credits.toml` says whose it is](#whose-it-is-and-what-it-costs). The next build writes the ids in, and the warnings go. `rivet publish` uploads first, by itself. Keep `assets.lock` in version control, so nobody uploads the same file twice.
 
 ```text
 $ rivet assets my-game 126266032320624
@@ -86,7 +86,7 @@ uploaded sounds/chime.wav: 75946704103621
 uploaded images/coin.png: 86471768414552
 ```
 
-Until then, `rivet dev` and `rivet play` show each file in Studio anyway: they copy it into Studio's content folder and their build, which goes only to Studio, plays or shows it from there, `rbxasset://rivet/my-game/images/coin.png`. The warning stays, since the file is still not on Roblox. A place built to publish, with `rivet place` or `rivet publish`, never holds such a path; it works only on the computer that made it.
+Until then, `rivet dev` and `rivet play` show each file in Studio anyway: they copy it into Studio's content folder and their build, which goes only to Studio, plays or shows it from there, `rbxasset://rivet/my-game/images/coin.png`. One that changed since its upload is shown as it is now. The warning stays, since the file is still not on Roblox. A place built to publish, with `rivet place` or `rivet publish`, never holds such a path; it works only on the computer that made it.
 
 ```text
 in Studio before it is uploaded: rbxasset://rivet/my-game/sounds/chime.wav
@@ -94,7 +94,150 @@ in Studio before it is uploaded: rbxasset://rivet/my-game/images/coin.png
 built my-game in 41 ms: main changed
 ```
 
-A sound is a `.mp3`, `.ogg`, `.wav` or `.flac` file, up to 7 minutes; an image a `.png`, `.jpg`, `.bmp` or `.tga`. Roblox reviews a new sound before it plays, which takes a few minutes. An animation is made in Studio's Animation Editor, so it keeps `@id`. A mesh is imported with Studio's 3D Importer and kept in [`place/`](../reference/project.md#place).
+A sound is a `.mp3`, `.ogg`, `.wav` or `.flac` file, up to 7 minutes; an image a `.png`, `.jpg`, `.bmp` or `.tga`. Roblox reviews a new sound before it plays, which takes a few minutes. A map or a model built in Studio can stay in [`place/`](../reference/project.md#place) instead, where Studio changes it.
+
+## Models, by the names in their file
+
+A model is a file too: an `asset struct` names it, and its parts and points have the names the file gives them. This rifle was made in Blender, whose file has a `Body` with an empty called `Muzzle` in it:
+
+```rivet,piece
+asset struct Armory {
+    @file("art/carbine.glb")
+    gun: Model
+
+    @file("art/carbine.glb")
+    reload: Animation
+}
+
+fn draw_gun_at(at: CFrame) -> Armory.gun {
+    let gun = Armory.gun.Clone()
+
+    gun.PivotTo(at)
+    gun.Parent = workspace
+    return gun
+}
+
+fn fire(gun: Armory.gun) {
+    flash(gun.Body.Muzzle.WorldPosition)
+}
+```
+
+```luau,beside
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- The rifle as Studio's 3D Importer made it, put here by hand. The importer
+-- leaves out Blender's empties, so the muzzle is typed from the drawing.
+local gun = ReplicatedStorage.Assets.Carbine
+local MUZZLE = Vector3.new(0, 0.5, -3.5)
+
+local function drawCarbine(at: CFrame): Model
+	local copy = gun:Clone()
+	copy:PivotTo(at)
+	copy.Parent = workspace
+	return copy
+end
+
+local function fire(gun: Model)
+	local body = gun:FindFirstChild("Body") :: BasePart?
+
+	if body then
+		flash(body.CFrame * MUZZLE)
+	end
+end
+```
+
+A wrong name is an error, before the game runs. In Luau, the gun fires from its middle, or stops with `nil`:
+
+```text
+main.rivet:18:20: error[asset]: `Armory.gun.Body` has no `Muzle` in `art/carbine.glb`
+  18 |     flash(gun.Body.Muzle.WorldPosition)
+     |                    ^^^^^
+    help: did you mean `Muzzle`?
+```
+
+- **The file** is a `.glb`, which Blender writes with File, Export, glTF 2.0, or a `.rbxm` saved from Studio. One stud is one unit of the file.
+- **Names.** Each object is a part, each empty in it an `Attachment`, each bone a `Bone`, a group a `Model`. Two of the same name side by side, or a name with a dot or a space, such as Blender's `Cube.001`, is reached with `FindFirstChild`.
+- **`Armory.gun`** is the model itself, kept in ReplicatedStorage; `Armory.gun.Clone()` is a copy to use. As a type, `Armory.gun` is such a copy, and `Armory.gun.Body` that part of one.
+- **`wall: MeshPart`** instead of `Model` is for a file that holds one part, and `kit: Folder` for a folder saved from Studio, with whatever is in it: a model, its sounds, its lights.
+- **A shape shown many times** in the file goes up once and is drawn together, however the file holds it.
+- **Its look** is the file's: colours, pictures, and how clear or leaf-like a picture is. A material in Blender named as a `MaterialVariant` in the game's `place/`, such as `Bricks`, becomes that one.
+- **Before it is uploaded,** the parts are grey boxes of the right size and place, so the game is written and tested without waiting.
+
+## An animation's moments, from its file
+
+The magazine clicks out at 0.33 seconds, says the animator. That number is in the file: in Blender, give the action a custom property, `mag_out`, whose value is the second it comes at, and export with Custom Properties ticked. The code reads it by name:
+
+```rivet,piece
+if since >= Armory.reload.moments.mag_out {
+    click()
+}
+
+on Armory.of(hands).reload.moments.mag_out {
+    click()
+}
+```
+
+```luau,beside
+local MAG_OUT = 0.33 -- as the animator said; type it again when the animation changes
+
+if since >= MAG_OUT then
+	click()
+end
+
+track:GetMarkerReachedSignal("mag_out"):Connect(click) -- misspelt, it is never heard
+```
+
+`Armory.reload.length` is how long the animation is, and `for (name, at) in Armory.reload.moments` goes through every moment. A `.glb` that holds several animations gives each field the one of its own name, or the one `animation:` names: `@file("art/carbine.glb", animation: "Reload")`. An animation goes to Roblox only when the game plays it, `Armory.of(hands).reload.Play()`: that needs a skeleton in the file.
+
+## Whose it is, and what it costs
+
+`credits.toml`, beside `rivet.toml`, says of each file who made it, where it is from, what lets the game use it and when it was taken. A folder's name covers all in it:
+
+```toml
+[[credit]]
+files = ["art/carbine.glb", "sounds/rifle/"]
+name = "Carbine"
+maker = "Quaternius"
+source = "https://quaternius.com"
+license = "CC0"
+taken = "2026-12-24"
+```
+
+The credits a player reads write themselves from it, `use rivet.credits.{credits}`: a list of a `Credit` each, with its `name`, `maker`, `source` and `license`.
+
+`[limits]` in `rivet.toml` says what the game may cost a phone:
+
+```toml
+[limits]
+model_triangles = 20000
+view_triangles = 300000
+picture_megabytes = 200
+```
+
+`rivet assets my-game`, without a place, says what each file costs, whose it is and where it stands:
+
+```text
+$ rivet assets my-game
+art/carbine.glb  model  19,184 triangles  42.7 MB  Quaternius, CC0  on Roblox
+sounds/shot.ogg  sound                             nobody's yet     not uploaded
+
+pictures: 42.7 MB of a phone's memory, of 200 MB
+the fullest view, of the place: 212,480 triangles, of 300,000
+  340 `Fern`: 95,200
+  12 `Roof`: 61,080
+  88 `Fence`: 21,120
+```
+
+A view is what a player standing in the place sees at once, a phone's screen wide, looking whichever way holds the most. It counts what is behind walls too, and what `place/` keeps and each model of its own, not what the game makes as it runs.
+
+A build for players, `rivet build`, `rivet place` or `rivet publish`, stops when a file has no credit, or one that forbids the game, such as `CC BY-NC`; when a file changed since its upload; and when a limit is passed. While the game is being made, in `rivet dev`, `check` and `test`, each is a warning. A file that is gone, or was renamed, is an error everywhere:
+
+```text
+main.rivet:10:11: error[asset]: there is no file `sounds/chime.wav` in the game's folder
+  10 |     @file("sounds/chime.wav", volume: 0.5)
+     |           ^^^^^^^^^^^^^^^^^^
+    help: the same file is `sounds/bell.wav` now
+```
 
 ## Each id, checked on Roblox
 
