@@ -53,6 +53,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rivet::lints::Lint;
 use rivet::optimize::Level;
@@ -479,224 +480,250 @@ impl Pairs {
 
 #[test]
 fn every_sample_in_the_docs_is_true() {
-    let scratch = std::env::temp_dir().join(format!("rivet-docs-{}", std::process::id()));
-    let mut wrong = Vec::new();
-    let mut rivet_blocks = 0;
-    let accept = std::env::var_os("RIVET_ACCEPT").is_some();
-    for page in pages() {
-        let text = std::fs::read_to_string(&page).unwrap();
-        let all = blocks(&text);
-        // With RIVET_ACCEPT=1, a block of what Rivet says that is wrong is
-        // written again as Rivet says it: (the block's fence line, the text).
-        let mut fixes: Vec<(usize, String)> = Vec::new();
-        let mut program = Program::default();
-        // place/ files shown before the program that reads them starts.
-        let mut place: Vec<(String, String)> = Vec::new();
-        // The page's Rivet beside its Luau, since its program started.
-        let mut pairs = Pairs::default();
-        let mut i = 0;
-        while i < all.len() {
-            let b = &all[i];
-            let next = all.get(i + 1);
-            let lang = b.info.first().map(String::as_str).unwrap_or("");
-            let flags: Vec<&str> = b.info.iter().skip(1).map(String::as_str).collect();
-            i += 1;
-            // `rivet explain` needs no program, so it is checked anywhere.
-            if lang == "text" && b.text.starts_with("$ rivet explain") {
-                let (said, expected) = b.text.split_once('\n').unwrap_or((&b.text, ""));
-                match command(&program, said, &scratch) {
-                    Ok(out) if out == expected => {}
-                    Ok(out) if accept => fixes.push((b.line, format!("{said}\n{out}"))),
-                    Ok(out) => wrong.push(format!(
-                        "{}: `{said}` prints\n{out}and the page says\n{expected}",
-                        at(&page, b.line)
-                    )),
-                    Err(e) => wrong.push(format!("{}: {e}", at(&page, b.line))),
-                }
-                continue;
+    let pages = pages();
+    let next = AtomicUsize::new(0);
+    // Each core takes pages in turn, in a folder of its own.
+    let mut read: Vec<(usize, Vec<String>, usize)> = std::thread::scope(|s| {
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+        let (pages, next) = (&pages, &next);
+        let each = |core: usize| {
+            let scratch =
+                std::env::temp_dir().join(format!("rivet-docs-{}-{core}", std::process::id()));
+            let mut read = Vec::new();
+            loop {
+                let i = next.fetch_add(1, Ordering::Relaxed);
+                let Some(page) = pages.get(i) else { break };
+                let (wrong, blocks) = every_sample_is_true(page, &scratch);
+                read.push((i, wrong, blocks));
             }
-            if lang == "luau" {
-                if flags.contains(&"beside")
-                    && let Err(e) = has_its_rivet(&all, i - 1)
-                {
-                    wrong.push(format!("{}: {e}", at(&page, b.line)));
-                }
-                if let Err(e) = luau_compiles(&b.text, &scratch) {
-                    wrong.push(format!("{}: {e}", at(&page, b.line)));
-                }
-                if let Some(name) = b
-                    .text
-                    .lines()
-                    .next()
-                    .and_then(|l| l.strip_prefix("-- "))
-                    .filter(|n| n.starts_with("place/") && n.ends_with(".luau"))
-                {
-                    place.push((name.to_string(), b.text.clone()));
-                }
-                continue;
-            }
-            if lang != "rivet" {
-                continue;
-            }
-            rivet_blocks += 1;
-            if !flags.contains(&"before") && rivet::syntax::parse(&b.text).is_ok() {
-                match format(&b.text) {
-                    Ok(laid) if laid != b.text => wrong.push(format!(
-                        "{}: not in rivet fmt's layout; it would be:\n{laid}",
-                        at(&page, b.line)
-                    )),
-                    _ => {}
-                }
-            }
-            // What a change replaced, which Rivet may no longer read, or a line
-            // that needs a file or a package the page doesn't show.
-            if flags.iter().any(|f| matches!(*f, "before" | "piece")) {
-                continue;
-            }
-            let alone = flags.iter().any(|f| matches!(*f, "fails" | "warns"));
-            if alone {
-                // Read as `rivet check` reads a game of one main.rivet, with
-                // Rivet's framework.
-                // With `kits`, their packages too.
-                let loaded = if flags.contains(&"kits") {
-                    let mut only = Program {
-                        kits: true,
-                        ..Program::default()
-                    };
-                    only.add(&b.text);
-                    Ok(only.source())
-                } else {
-                    let files = vec![("main.rivet".to_string(), b.text.clone())];
-                    rivet::project::load_files_or_mistakes(files)
-                };
-                let expected = match next {
-                    Some(n) if n.info.first().map(String::as_str) == Some("text") => {
-                        i += 1;
-                        n.text.clone()
-                    }
-                    _ => {
-                        wrong.push(format!(
-                            "{}: a `fails` or `warns` block is followed by a ```text block of what Rivet says",
-                            at(&page, b.line)
-                        ));
-                        continue;
-                    }
-                };
-                let said = match loaded {
-                    Err(Mistakes::In(file, diags)) => rivet::diag::render_all(&diags, &file),
-                    Err(Mistakes::Io(e)) => panic!("{e}"),
-                    Ok(file) => what_rivet_says(&file, flags.contains(&"fails")),
-                };
-                if said == "it compiles\n" {
-                    wrong.push(format!("{}: a `fails` sample compiles", at(&page, b.line)));
-                } else if said != expected && accept {
-                    fixes.push((all[i - 1].line, said));
-                } else if said != expected {
-                    wrong.push(format!(
-                        "{}: Rivet says\n{said}and the page says\n{expected}",
-                        at(&page, b.line)
-                    ));
-                }
-                continue;
-            }
-            if flags.iter().any(|f| matches!(*f, "new" | "starter"))
-                && let Err(e) = clean(&program, &page, b.line)
-            {
-                wrong.push(e);
-            }
-            if flags.contains(&"starter") {
-                if b.text != rivet::setup::STARTS[0].files[0].1 {
-                    wrong.push(format!(
-                        "{}: this is not the game `rivet new` writes (starters/pad/main.rivet)",
-                        at(&page, b.line)
-                    ));
-                }
-                program = Program::default();
-            }
-            if flags.contains(&"new") {
-                program = Program::default();
-                pairs = Pairs::default();
-            }
-            if flags.contains(&"kits") {
-                program.kits = true;
-            }
-            if let Some(f) = flags
-                .iter()
-                .find(|f| !matches!(**f, "new" | "starter" | "fails" | "warns" | "kits"))
-            {
-                wrong.push(format!("{}: no flag `{f}`", at(&page, b.line)));
-            }
-            program.place.append(&mut place);
-            program.add(&b.text);
-            if let Err(e) = compiles(&program, &page, b.line) {
-                wrong.push(e);
-                continue;
-            }
-            // Its Luau may stand between it and the commands after it.
-            let luau = all.get(i).filter(|n| n.info == ["luau", "beside"]);
-            pairs.add(&b.text, luau.map(|l| (l.text.as_str(), l.line)));
-            let after = i + usize::from(luau.is_some());
-            if all
-                .get(after)
-                .is_some_and(|n| n.text.starts_with("$ rivet run "))
-            {
-                wrong.extend(
-                    pairs
-                        .differ(&scratch)
-                        .into_iter()
-                        .map(|(line, e)| format!("{}: {e}", at(&page, line))),
-                );
-            }
-            // The commands right after it, one block each, are run in turn.
-            let mut beside = luau.is_some();
-            while let Some(n) = all.get(i + usize::from(beside))
-                && n.info.first().map(String::as_str) == Some("text")
-                && [
-                    "$ rivet run ",
-                    "$ rivet test ",
-                    "$ rivet story ",
-                    "$ rivet check ",
-                    "$ rivet doc ",
-                ]
-                    .iter()
-                    .any(|c| n.text.starts_with(c))
-                // A line `...` marks an excerpt of another program's run.
-                && !n.text.lines().any(|l| l == "...")
-            {
-                if std::mem::take(&mut beside) {
-                    // Checked as the loop's own turn checks it.
-                    if let Err(e) = luau_compiles(&all[i].text, &scratch) {
-                        wrong.push(format!("{}: {e}", at(&page, all[i].line)));
-                    }
-                    i += 1;
-                }
-                i += 1;
-                let (said, expected) = n.text.split_once('\n').unwrap();
-                match command(&program, said, &scratch) {
-                    Ok(out) if out == expected => {}
-                    Ok(out) if accept => fixes.push((n.line, format!("{said}\n{out}"))),
-                    Ok(out) => wrong.push(format!(
-                        "{}: `{said}` prints\n{out}and the page says\n{expected}",
-                        at(&page, n.line)
-                    )),
-                    Err(e) => wrong.push(format!("{}: {e}", at(&page, n.line))),
-                }
-            }
-        }
-        if let Err(e) = clean(&program, &page, text.lines().count()) {
-            wrong.push(e);
-        }
-        links(&page, &text, &mut wrong);
-        if !fixes.is_empty() {
-            std::fs::write(&page, fixed(&text, &fixes)).unwrap();
-        }
-    }
-    let _ = std::fs::remove_dir_all(&scratch);
+            let _ = std::fs::remove_dir_all(&scratch);
+            read
+        };
+        let cores: Vec<_> = (0..cores).map(|c| s.spawn(move || each(c))).collect();
+        cores.into_iter().flat_map(|c| c.join().unwrap()).collect()
+    });
+    read.sort_by_key(|(i, ..)| *i);
     assert!(
-        rivet_blocks > 100 || std::env::var_os("RIVET_DOCS").is_some(),
+        read.iter().map(|(_, _, blocks)| blocks).sum::<usize>() > 100
+            || std::env::var_os("RIVET_DOCS").is_some(),
         "the docs have their samples"
     );
+    let wrong: Vec<String> = read.into_iter().flat_map(|(_, wrong, _)| wrong).collect();
     assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
+}
+
+/// What is wrong on a page, and how many `rivet` blocks it has.
+fn every_sample_is_true(page: &Path, scratch: &Path) -> (Vec<String>, usize) {
+    let accept = std::env::var_os("RIVET_ACCEPT").is_some();
+    let mut wrong = Vec::new();
+    let mut rivet_blocks = 0;
+    let text = std::fs::read_to_string(page).unwrap();
+    let all = blocks(&text);
+    // With RIVET_ACCEPT=1, a block of what Rivet says that is wrong is
+    // written again as Rivet says it: (the block's fence line, the text).
+    let mut fixes: Vec<(usize, String)> = Vec::new();
+    let mut program = Program::default();
+    // place/ files shown before the program that reads them starts.
+    let mut place: Vec<(String, String)> = Vec::new();
+    // The page's Rivet beside its Luau, since its program started.
+    let mut pairs = Pairs::default();
+    let mut i = 0;
+    while i < all.len() {
+        let b = &all[i];
+        let next = all.get(i + 1);
+        let lang = b.info.first().map(String::as_str).unwrap_or("");
+        let flags: Vec<&str> = b.info.iter().skip(1).map(String::as_str).collect();
+        i += 1;
+        // `rivet explain` needs no program, so it is checked anywhere.
+        if lang == "text" && b.text.starts_with("$ rivet explain") {
+            let (said, expected) = b.text.split_once('\n').unwrap_or((&b.text, ""));
+            match command(&program, said, scratch) {
+                Ok(out) if out == expected => {}
+                Ok(out) if accept => fixes.push((b.line, format!("{said}\n{out}"))),
+                Ok(out) => wrong.push(format!(
+                    "{}: `{said}` prints\n{out}and the page says\n{expected}",
+                    at(page, b.line)
+                )),
+                Err(e) => wrong.push(format!("{}: {e}", at(page, b.line))),
+            }
+            continue;
+        }
+        if lang == "luau" {
+            if flags.contains(&"beside")
+                && let Err(e) = has_its_rivet(&all, i - 1)
+            {
+                wrong.push(format!("{}: {e}", at(page, b.line)));
+            }
+            if let Err(e) = luau_compiles(&b.text, scratch) {
+                wrong.push(format!("{}: {e}", at(page, b.line)));
+            }
+            if let Some(name) = b
+                .text
+                .lines()
+                .next()
+                .and_then(|l| l.strip_prefix("-- "))
+                .filter(|n| n.starts_with("place/") && n.ends_with(".luau"))
+            {
+                place.push((name.to_string(), b.text.clone()));
+            }
+            continue;
+        }
+        if lang != "rivet" {
+            continue;
+        }
+        rivet_blocks += 1;
+        if !flags.contains(&"before") && rivet::syntax::parse(&b.text).is_ok() {
+            match format(&b.text) {
+                Ok(laid) if laid != b.text => wrong.push(format!(
+                    "{}: not in rivet fmt's layout; it would be:\n{laid}",
+                    at(page, b.line)
+                )),
+                _ => {}
+            }
+        }
+        // What a change replaced, which Rivet may no longer read, or a line
+        // that needs a file or a package the page doesn't show.
+        if flags.iter().any(|f| matches!(*f, "before" | "piece")) {
+            continue;
+        }
+        let alone = flags.iter().any(|f| matches!(*f, "fails" | "warns"));
+        if alone {
+            // Read as `rivet check` reads a game of one main.rivet, with
+            // Rivet's framework.
+            // With `kits`, their packages too.
+            let loaded = if flags.contains(&"kits") {
+                let mut only = Program {
+                    kits: true,
+                    ..Program::default()
+                };
+                only.add(&b.text);
+                Ok(only.source())
+            } else {
+                let files = vec![("main.rivet".to_string(), b.text.clone())];
+                rivet::project::load_files_or_mistakes(files)
+            };
+            let expected = match next {
+                Some(n) if n.info.first().map(String::as_str) == Some("text") => {
+                    i += 1;
+                    n.text.clone()
+                }
+                _ => {
+                    wrong.push(format!(
+                        "{}: a `fails` or `warns` block is followed by a ```text block of what Rivet says",
+                        at(page, b.line)
+                    ));
+                    continue;
+                }
+            };
+            let said = match loaded {
+                Err(Mistakes::In(file, diags)) => rivet::diag::render_all(&diags, &file),
+                Err(Mistakes::Io(e)) => panic!("{e}"),
+                Ok(file) => what_rivet_says(&file, flags.contains(&"fails")),
+            };
+            if said == "it compiles\n" {
+                wrong.push(format!("{}: a `fails` sample compiles", at(page, b.line)));
+            } else if said != expected && accept {
+                fixes.push((all[i - 1].line, said));
+            } else if said != expected {
+                wrong.push(format!(
+                    "{}: Rivet says\n{said}and the page says\n{expected}",
+                    at(page, b.line)
+                ));
+            }
+            continue;
+        }
+        if flags.iter().any(|f| matches!(*f, "new" | "starter"))
+            && let Err(e) = clean(&program, page, b.line)
+        {
+            wrong.push(e);
+        }
+        if flags.contains(&"starter") {
+            if b.text != rivet::setup::STARTS[0].files[0].1 {
+                wrong.push(format!(
+                    "{}: this is not the game `rivet new` writes (starters/pad/main.rivet)",
+                    at(page, b.line)
+                ));
+            }
+            program = Program::default();
+        }
+        if flags.contains(&"new") {
+            program = Program::default();
+            pairs = Pairs::default();
+        }
+        if flags.contains(&"kits") {
+            program.kits = true;
+        }
+        if let Some(f) = flags
+            .iter()
+            .find(|f| !matches!(**f, "new" | "starter" | "fails" | "warns" | "kits"))
+        {
+            wrong.push(format!("{}: no flag `{f}`", at(page, b.line)));
+        }
+        program.place.append(&mut place);
+        program.add(&b.text);
+        if let Err(e) = compiles(&program, page, b.line) {
+            wrong.push(e);
+            continue;
+        }
+        // Its Luau may stand between it and the commands after it.
+        let luau = all.get(i).filter(|n| n.info == ["luau", "beside"]);
+        pairs.add(&b.text, luau.map(|l| (l.text.as_str(), l.line)));
+        let after = i + usize::from(luau.is_some());
+        if all
+            .get(after)
+            .is_some_and(|n| n.text.starts_with("$ rivet run "))
+        {
+            wrong.extend(
+                pairs
+                    .differ(scratch)
+                    .into_iter()
+                    .map(|(line, e)| format!("{}: {e}", at(page, line))),
+            );
+        }
+        // The commands right after it, one block each, are run in turn.
+        let mut beside = luau.is_some();
+        while let Some(n) = all.get(i + usize::from(beside))
+            && n.info.first().map(String::as_str) == Some("text")
+            && [
+                "$ rivet run ",
+                "$ rivet test ",
+                "$ rivet story ",
+                "$ rivet check ",
+                "$ rivet doc ",
+            ]
+                .iter()
+                .any(|c| n.text.starts_with(c))
+            // A line `...` marks an excerpt of another program's run.
+            && !n.text.lines().any(|l| l == "...")
+        {
+            if std::mem::take(&mut beside) {
+                // Checked as the loop's own turn checks it.
+                if let Err(e) = luau_compiles(&all[i].text, scratch) {
+                    wrong.push(format!("{}: {e}", at(page, all[i].line)));
+                }
+                i += 1;
+            }
+            i += 1;
+            let (said, expected) = n.text.split_once('\n').unwrap();
+            match command(&program, said, scratch) {
+                Ok(out) if out == expected => {}
+                Ok(out) if accept => fixes.push((n.line, format!("{said}\n{out}"))),
+                Ok(out) => wrong.push(format!(
+                    "{}: `{said}` prints\n{out}and the page says\n{expected}",
+                    at(page, n.line)
+                )),
+                Err(e) => wrong.push(format!("{}: {e}", at(page, n.line))),
+            }
+        }
+    }
+    if let Err(e) = clean(&program, page, text.lines().count()) {
+        wrong.push(e);
+    }
+    links(page, &text, &mut wrong);
+    if !fixes.is_empty() {
+        std::fs::write(page, fixed(&text, &fixes)).unwrap();
+    }
+    (wrong, rivet_blocks)
 }
 
 /// The page with each block that starts on a fix's line holding its text.
