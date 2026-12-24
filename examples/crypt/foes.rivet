@@ -169,7 +169,7 @@ fn call(foe: Foe, tick: int) {
 
 -- Towards a place, round the walls.
 pub fn head_for(man: Fighter, to: Vector3, run: bool) {
-    man.hands.yaw = yaw_to(WAYS.heading(man.near.at, to))
+    man.hands.yaw = yaw_to(WAYS.heading(man.near.at, to) ?? return)
     man.hands.ahead = 1
     man.hands.run = run
 }

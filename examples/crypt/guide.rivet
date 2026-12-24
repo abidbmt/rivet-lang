@@ -32,7 +32,8 @@ pub fn lead(player: Player) {
     }
 
     let far = (goal - man.near.at).Magnitude
-    go(player, man.near.at + WAYS.heading(man.near.at, goal) * math.min(far, 2 * CELL))
+    let way = WAYS.heading(man.near.at, goal) ?? return
+    go(player, man.near.at + way * math.min(far, 2 * CELL))
 }
 
 -- Pressing 2 in Studio lets the script play a visit, and prints how smoothly it ran.

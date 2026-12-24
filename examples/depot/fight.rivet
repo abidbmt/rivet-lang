@@ -1,4 +1,4 @@
-use rivet.near.{Near}
+use rivet.crowd.{Crowd}
 use map.{FIELD}
 use units.{Unit, remove_unit}
 use sight.{sees, put_out}
@@ -27,7 +27,7 @@ pub struct Loss {
 pub let fallen: [Loss] = []
 
 -- Each side's units, by where they stand.
-let sides: [Near[Unit]] = [Near(cell: 32), Near(cell: 32)]
+let sides: [Crowd[Unit]] = [Crowd(cell: 32), Crowd(cell: 32)]
 
 fn sort_by_side() {
     for of_side in sides {
@@ -42,7 +42,7 @@ fn sort_by_side() {
 fn can_hit(unit: Unit, foe: Unit) -> bool {
     (foe.at - unit.at).Magnitude <= unit.kind.range() + foe.round
         and sees(unit.side, foe.at)
-        and FIELD.ways.sees(unit.at, foe.at)
+        and FIELD.ways.straight(unit.at, foe.at)
 }
 
 -- The nearest foe that it can hit.

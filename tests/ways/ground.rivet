@@ -55,7 +55,20 @@ pub fn strewn(dice: Random, across: int, boxes: int, floors: int = 1) -> Ground 
         }
     }
 
+    for _ in 1..boxes // 10 {
+        add_ladder(ground, dice)
+    }
+
     ground
+}
+
+-- Over a wall one square thick or two, along Z.
+fn add_ladder(ground: Ground, dice: Random) {
+    let x = dice.NextInteger(0, ground.across - 1)
+    let z = dice.NextInteger(0, ground.across - 4)
+    let far = dice.NextInteger(2, 3)
+    let floor = dice.NextInteger(1, ground.shut.len())
+    ground.stairs.push((middle(x, z, floor), middle(x, z + far, floor)))
 }
 
 -- A stair climbs along X between two walls, under a hole in the floor above, and ends beside a landing.

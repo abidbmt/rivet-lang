@@ -1,8 +1,8 @@
-use rivet.near.{Near}
+use rivet.crowd.{Crowd}
 use rivet.ways.{Ways}
 use ground.{Ground, CELL, HIGH, middle, strewn}
 
--- What `rivet.ways` and `rivet.near` say, held against the slow and simple way to say it.
+-- What `rivet.ways` and `rivet.crowd` say, held against the slow and simple way to say it.
 
 let GROUNDS = 40            -- random ones in each test: raise it to look for the rare one
 let NOWHERE = 1e9
@@ -59,12 +59,13 @@ fn slow_walk(ground: Ground, start: int) -> [number] {
         for (last, landing) in ground.stairs {
             let a = square_of(ground, last)
             let b = square_of(ground, landing)
+            let long = (landing - last).Magnitude / CELL
 
             if ground_open(ground, a) and ground_open(ground, b) {
                 if here == a {
-                    reach(b, 3.6)
+                    reach(b, long)
                 } else if here == b {
-                    reach(a, 3.6)
+                    reach(a, long)
                 }
             }
         }
@@ -106,31 +107,15 @@ fn walked(ways: Ways, from: Vector3, to: Vector3) -> number? {
             return step
         }
 
-        let heading = ways.heading(at, to)
-        let next = over_stair(ways, at, heading) ?? ways.slide(at, at + heading)
+        -- Nobody falls or climbs here by itself.
+        let heading = ways.heading(at, to) ?? return nil
+        let next = ways.join_at(at, to) ?? ways.slide(at, at + heading)
 
         if not ways.open_at(next) {
             return nil
         }
 
         at = next
-    }
-
-    nil
-}
-
--- Nobody falls or climbs here by itself: who walks on from a landing is at the other end.
-fn over_stair(ways: Ways, at: Vector3, heading: Vector3) -> Vector3? {
-    for door in ways.joins {
-        for (from, to) in [(door.mid_a, door.mid_b), (door.mid_b, door.mid_a)] {
-            let way = Vector3(to.X - from.X, 0, to.Z - from.Z).Unit
-
-            let off = at - from
-
-            if math.max(math.abs(off.X), math.abs(off.Y), math.abs(off.Z)) < CELL / 2 + 0.01 and (heading - way).Magnitude < 0.01 {
-                return to
-            }
-        }
     }
 
     nil
@@ -157,7 +142,7 @@ test("a way is found where there is one, and is about as short as can be") {
 
                 if slow == NOWHERE {
                     nowhere += 1
-                    expect(ways.heading(from, to).Magnitude == 0)
+                    expect(ways.heading(from, to) == nil)
                     continue
                 }
 
@@ -233,7 +218,8 @@ test("a goal inside a wall is the open square nearest to it") {
     ground.close(18, 18, 4, 9)
     let ways = ways_of(ground)
     let from = middle(3, 21)
-    expect(ways.heading(from, middle(19, 21)).X > 0.9)
+    expect(ways.heading(from, middle(19, 21))!.X > 0.9)
+    expect(ways.leads(from, middle(19, 21)))
     expect(ways.nearest_open(middle(18, 21)) == middle(17, 21))
 }
 
@@ -253,25 +239,25 @@ test("who is near is who looking at everybody finds") {
     let dice = Random.new(6)
 
     for _ in 1..GROUNDS {
-        let near: Near[int] = Near(cell: dice.NextNumber(2, 30))
+        let crowd: Crowd[int] = Crowd(cell: dice.NextNumber(2, 30))
         let all: [Vector3] = []
 
         for i in 1..200 {
             let at = Vector3(dice.NextNumber(-80, 80), dice.NextNumber(0, 10), dice.NextNumber(-80, 80))
             all.push(at)
-            near.put(i, at)
+            crowd.put(i, at)
         }
 
         for _ in 1..20 {
             let at = Vector3(dice.NextNumber(-90, 90), 0, dice.NextNumber(-90, 90))
             let reach = dice.NextNumber(0, 60)
             let slow = slow_near(all, at, reach)
-            let quick = near.within(at, reach)
+            let quick = crowd.within(at, reach)
             quick.sort(|a, b| a < b)
             expect("{quick}" == "{slow}")
             slow.retain(|i| i % 3 == 0)
             slow.sort(|a, b| (all[a] - at).Magnitude < (all[b] - at).Magnitude)
-            let best = near.nearest(at, reach, |i| i % 3 == 0)
+            let best = crowd.nearest(at, reach, |i| i % 3 == 0)
             expect(best == if slow.len() == 0 { nil } else { slow[1] })
         }
     }
@@ -282,29 +268,62 @@ test("whoever stands too close is pushed apart, big and small alike, and whoever
     let ways = Ways.of(64, 64, CELL, |_, _| true)
 
     for _ in 1..GROUNDS {
-        let near: Near[int] = Near(cell: 5)
+        let crowd: Crowd[int] = Crowd(cell: 5)
         let at: [Vector3] = []
-        let round: [number] = []
+        let radius: [number] = []
 
         for _ in 1..60 {
             at.push(Vector3(dice.NextNumber(80, 170), 0, dice.NextNumber(80, 170)))
-            round.push(if dice.NextNumber() < 0.2 { 6 } else { 2 })
+            radius.push(if dice.NextNumber() < 0.2 { 6 } else { 2 })
         }
 
         for _ in 1..60 {
-            near.clear()
+            crowd.clear()
 
             for (i, spot) in at.enumerate() {
-                near.put(i, spot, round: round[i])
+                crowd.put(i, spot, radius: radius[i])
             }
 
-            near.push_apart(ways, |i, to| { at[i] = to })
+            crowd.push_apart(ways, |i, to| { at[i] = to })
         }
 
         for (i, one) in at.enumerate() {
             for j in i + 1..at.len() {
-                expect((one - at[j]).Magnitude > (round[i] + round[j]) * 0.95)
+                expect((one - at[j]).Magnitude > (radius[i] + radius[j]) * 0.95)
             }
         }
+    }
+}
+
+test("a step far longer than a square goes through no wall") {
+    let ground = strewn(Random.new(8), 40, 0)
+    ground.close(20, 0, 1, 40)
+    let ways = ways_of(ground)
+    expect(ways.slide(middle(10, 10), middle(30, 14)).X < 20 * CELL)
+    expect(ways.slide(middle(10, 10), middle(12, 14)) == middle(12, 14))
+}
+
+test("of two ladders at one place, the better one is taken, and only by who goes up") {
+    let ways = Ways.of(40, 20, CELL, |x, _| x != 20)
+    let foot = middle(19, 5)
+    ways.join(foot, middle(21, 5), long: 30)
+    ways.join(foot, middle(21, 9), long: 20)
+    expect(ways.join_at(foot, middle(35, 5)) == middle(21, 9))
+    expect(ways.join_at(foot, middle(30, 5)) == middle(21, 9))
+    expect(ways.join_at(foot, middle(2, 15)) == nil)
+    expect(ways.join_at(middle(2, 5), middle(35, 5)) == nil)
+    expect(ways.join_at(middle(21, 5), middle(2, 15)) == foot)
+    expect(ways.heading(foot, middle(35, 5))!.X > 0)
+}
+
+test("nothing leads into or out of nowhere") {
+    let ways = Ways.of(20, 20, CELL, |_, _| true)
+    let outside = middle(-3, 5)
+
+    for (from, to) in [(outside, middle(5, 5)), (middle(5, 5), outside)] {
+        expect(ways.heading(from, to) == nil)
+        expect(ways.far(from, to) == nil)
+        expect(not ways.leads(from, to))
+        expect(not ways.straight(from, to))
     }
 }

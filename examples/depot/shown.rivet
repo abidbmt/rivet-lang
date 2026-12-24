@@ -200,7 +200,7 @@ pub client fn lead(ids: [int], goal: Vector3) {
             continue
         }
 
-        unit.lead = ways.heading(at, goal) * unit.kind.pace()
+        unit.lead = (ways.heading(at, goal) ?? continue) * unit.kind.pace()
         unit.lead_from = at
         unit.lead_step = now
         unit.off = Vector3(0, 0, 0)
