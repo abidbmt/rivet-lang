@@ -265,8 +265,10 @@ impl Analysis {
                     ix.defs.insert(l.span.start, (l.span, Sym::Local(i as u32)));
                 }
             }
+            let dones: HashSet<_> = self.program.dones().collect();
             for (i, f) in self.program.fns.iter().enumerate() {
-                if self.text(f.span) == f.name {
+                // `on strike`'s event has the span of `saved remote fn strike`.
+                if self.text(f.span) == f.name && !dones.contains(&(i as u32)) {
                     ix.defs.insert(f.span.start, (f.span, Sym::Fn(i as u32)));
                 }
             }
@@ -1091,6 +1093,7 @@ impl Analysis {
                     let f = &p.fns[f as usize];
                     let words = match (f.side, f.remote) {
                         _ if f.event => "event ",
+                        _ if f.ruling.is_some() => "saved remote ",
                         (_, crate::typed::Remote::Server) => "server remote ",
                         (_, crate::typed::Remote::Client) => "client remote ",
                         (crate::typed::Side::Server, _) => "server ",

@@ -1618,6 +1618,10 @@ pub fn baseplate() -> Dom {
         },
     );
     dom.add(part, Some(workspace));
+    // Without a Sky Roblox draws no Atmosphere, and says nothing (seen in
+    // Studio 0.752, 2026-12-24).
+    let lighting = dom.service("Lighting");
+    dom.add(Instance::new("Sky", "Sky"), Some(lighting));
     dom
 }
 

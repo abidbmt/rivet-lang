@@ -104,6 +104,11 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/time.rivet",
         include_str!("../../framework/time.rivet"),
     ),
+    ("rivet/sky.rivet", include_str!("../../framework/sky.rivet")),
+    (
+        "rivet/daylight.rivet",
+        include_str!("../../framework/daylight.rivet"),
+    ),
     (
         "rivet/boxes.rivet",
         include_str!("../../framework/boxes.rivet"),
