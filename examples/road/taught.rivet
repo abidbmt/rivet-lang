@@ -4,7 +4,7 @@ use arena.{arena, screen}
 use fleet.{Model}
 use keys.{Keys}
 use numbers.{METRE}
-use seats.{fresh, others, park}
+use seats.{others, park}
 use things.{Car, Man, car_of, man_of}
 use vehicle.{Job}
 use view.{played, sighted}
@@ -182,13 +182,11 @@ test fn learn(player: Player, lesson: Lesson) {
     await task.wait(1)
 }
 
--- How far in front of the tank a truck of theirs stands, in metres.
-let AHEAD = 90
-
 test("whoever comes to the road learns each thing when it is needed, in any order, and is told of none twice") {
     let luck = Random.new(3)
 
     let truck = car_of(park(Model.Truck, -655, side: .East).near)!
+    var camp: CFrame? = nil
 
     for name in ["Ana", "Bo", "Cy"] {
         let player = await join(name)
@@ -197,9 +195,12 @@ test("whoever comes to the road learns each thing when it is needed, in any orde
         luck.Shuffle(order)
 
         for lesson in order {
-            -- The program that drives while the player shoots has taken the tank on.
+            -- The program that drives while the player shoots takes the tank on, to the mines at last.
             let tank = others(truck.number)[1]
-            truck.motion.at = fresh(.Truck, truck.number, tank.motion.at.X + AHEAD, .East).motion.at
+            let start = camp ?? tank.motion.at
+            camp = start
+            tank.motion.at = start
+            tank.motion.speed = Vector3.zero
 
             if not lessons.knows(player, lesson) {
                 await learn(player, lesson)

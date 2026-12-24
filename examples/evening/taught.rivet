@@ -1,16 +1,15 @@
 use rivet.goals.{Ask, RivetGoals, goals, teach}
 use arena.{arena, screen}
 use evening.{Mine, choose, evening, plan, who_is}
-use evening_clock.{seconds, truck_run}
 use first.{begin, first_words, way}
 use keys.{Keys, hand_key, reading}
 use north.{at_peace}
 use numbers.{METRE, numbers}
 use soldier.{Soldier, fallen}
 use told.{line}
-use truck.{my_road, truck_place}
 use valley.{Place}
 use view.{played}
+use truck_seen.{truck_now, truck_stands}
 
 -- What the evening teaches: whom to go with, the map, the breath, and how a recruit gets to a squad that is far away.
 -- Nothing while the first words stand there, or while anybody could be shot.
@@ -127,23 +126,16 @@ client fn follows() -> bool {
     behind and off.Magnitude < WITH * METRE
 }
 
--- From the player's feet to the truck, while it waits in the camp.
+-- From the player's feet to where one climbs on, while the truck stands in the camp.
 client fn to_truck() -> Vector3? {
     let me = screen.own() ?? return nil
-    if truck_stands() { truck_at() - me.near.body.at } else { nil }
+    let tail = (truck_now() * CFrame(0, 0, 4 * METRE)).Position
+    if truck_stands() and in_camp(tail) { tail - me.near.body.at } else { nil }
 }
 
 -- As a soldier says a distance.
 client fn tens(to: Vector3?) -> int {
     math.round((to?.Magnitude ?? 0) / METRE / 10) * 10
-}
-
-client fn truck_at() -> Vector3 {
-    (truck_place(my_road, truck_run, seconds()) * CFrame(0, 0, 4 * METRE)).Position
-}
-
-client fn truck_stands() -> bool {
-    seconds() >= truck_run.began + truck_run.takes() and in_camp(truck_at())
 }
 
 client fn rides() -> bool {
