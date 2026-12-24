@@ -660,6 +660,7 @@ fn with_text(file: &SourceFile, more: &HashMap<usize, String>) -> SourceFile {
     out.scopes = file.scopes.clone();
     out.products = file.products.clone();
     out.assets = file.assets.clone();
+    out.found = file.found.clone();
     out.in_studio = file.in_studio.clone();
     out.saves = file.saves.clone();
     out.dir = file.dir.clone();

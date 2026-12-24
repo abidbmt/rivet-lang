@@ -1,0 +1,82 @@
+use rivet.credits.{credits}
+
+asset struct Rifle {
+    @file("art/carbine.glb")
+    gun: Model
+
+    @file("art/reload.glb")
+    reload: Animation
+
+    @file("sounds/chime.wav", volume: 0.5)
+    shot: Sound
+}
+
+asset struct Arms {
+    @file("art/wave.glb")
+    body: Model
+
+    @file("art/wave.glb", priority: .Action)
+    wave: Animation
+}
+
+fn fire(gun: Rifle.gun) {
+    Rifle.of(gun.Carbine.Body).shot.Play()
+}
+
+test("a copy has the file's parts and points, by name") {
+    let gun = Rifle.gun.Clone()
+
+    gun.Parent = workspace
+    fire(gun)
+    expect((gun.Carbine.Body.Size - Vector3(1, 2, 6)).Magnitude < 0.01)
+    expect((gun.Carbine.Body.Muzzle.WorldPosition - Vector3(0, 1.5, 3.5)).Magnitude < 0.01)
+    expect(gun.WallA.Color.R > 0.9)
+}
+
+test("a wall shown twice is one shape on Roblox") {
+    expect(Rifle.gun.WallA.MeshId == Rifle.gun.WallB.MeshId)
+    expect(Rifle.gun.WallA.MeshId != Rifle.gun.Carbine.Body.MeshId)
+}
+
+test("a move's moments come from its file") {
+    expect(Rifle.reload.moments.mag_out == 0.33)
+    expect(Rifle.reload.length == 1)
+
+    var heard = ""
+
+    for (name, at) in Rifle.reload.moments {
+        heard += "{name} {at} "
+    }
+
+    expect(heard == "mag_out 0.33 mag_in 1.8 ")
+}
+
+test("the credits write themselves") {
+    expect(credits.len() == 2)
+    expect(credits[1].name == "Boxes with names")
+}
+
+test("a moment is heard as the move plays") {
+    let arms = Arms.body.Clone()
+
+    arms.Parent = workspace
+
+    let wave = Arms.of(arms).wave
+
+    on Arms.of(arms).wave.moments.mag_out {
+        print("out")
+    }
+
+    wave.Play()
+    await task.wait(2)
+    expect(wave.Length == 1)
+}
+
+test("a point on a bone is where the bone is") {
+    let arms = Arms.body.Clone()
+
+    arms.Parent = workspace
+
+    let hand = arms.RootPart.root.arm.hand
+    expect((hand.Muzzle.WorldPosition - Vector3(-0.146, 1.776, -1.171)).Magnitude < 0.01)
+}
