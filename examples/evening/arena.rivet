@@ -1,12 +1,12 @@
-use rivet.act.{host, screen_of, Rules}
-use arms.{arms}
 use field.{Field, SEEN}
-use numbers.{METRE}
-use valley.{field, my_field}
-use gun.{Launch, gun}
 use harm.{fly_on, launch}
-use soldier.{Near, Own, Kept, Hands, Noise, Soldier, Now}
-use walk.{walk}
+use numbers.{METRE, numbers}
+use rivet.act.{host, screen_of, Rules}
+use rivet.bullet.{Flight, shot}
+use rivet.rifle.{handle, handle_plainly}
+use rivet.walk.{lie, walk}
+use soldier.{Near, Own, Kept, Hands, Noise, Soldier, Now, limits}
+use valley.{field, my_field}
 
 -- The soldiers: one step for each, 60 times a second, on the server and on their own player's machine.
 
@@ -16,42 +16,82 @@ let NEARER = 6
 
 -- What only the server does in a step: a bullet that leaves a gun, and those in the air.
 pub struct Work {
-    launch: Launch = |_, _| {}
+    launch: fn(Soldier, Flight) = |_, _| {}
     fly: fn(Soldier, Now) = |_, _| {}
 }
 
 fn step(field: Field, man: Soldier, at: Now, work: Work) {
     work.fly(man, at)
 
-    if man.player == nil {
-        if not still(man) {
-            let _ = walk(field, man)
+    if man.player != nil {
+        if legs(field, man) {
+            at.tell(.Climb(man.id))
         }
-
-        arms(field, man, at, work.launch)
-        return
+    } else if not still(man) {
+        let _ = legs(field, man)
     }
 
-    if walk(field, man) {
-        at.tell(.Climb(man.id))
+    let near = man.near
+    let hands = man.hands
+    let rifle = man.own().rifle
+    let can = limits(near, man.own().tired)
+
+    -- Only a player looks along the gun itself.
+    let did = if man.player != nil {
+        handle(rifle, field, near.body, near.arms, hands.legs, hands.gun, numbers.man, can, man.id, at.tick)
+    } else {
+        handle_plainly(rifle, field, near.body, near.arms, hands.legs, hands.gun, numbers.man, can, man.id, at.tick)
     }
 
-    gun(field, man, at, work.launch)
+    match did {
+        Fired(from, way) => {
+            at.tell(.Shot(man.id, rifle.shots, from, way))
+            work.launch(man, shot(from, way, numbers.man.shooting.cartridge))
+        }
+        Dry => at.tell(.Dry(man.id))
+        Switched => at.tell(.Switch(man.id))
+        Nothing => {}
+    }
+}
+
+-- One step of the legs, whatever they are on. Whether a climb began.
+fn legs(field: Field, man: Soldier) -> bool {
+    let near = man.near
+    let hands = man.hands
+    let own = man.own()
+    let body = near.body
+    let how = numbers.man.walking
+    let can = limits(near, own.tired)
+    body.look(hands.legs)
+
+    match near.doing {
+        Up => {
+            if walk(body, field, hands.legs, how, can) {
+                near.arms.go(.Raising)
+                return true
+            }
+        }
+        Down(_) | Fallen(_) => lie(body, field)
+        Carried(_) | Riding(_) => body.velocity = Vector3.zero
+    }
+
+    own.tired = how.tired(own.tired, near.doing is not .Up or body.climb != nil or body.runs(hands.legs, can))
+    false
 }
 
 -- Whether a program's body stands as it is to stand: then there is nothing to work out.
 fn still(man: Soldier) -> bool {
-    let near = man.near
-    let hands = man.hands
+    let body = man.near.body
+    let hands = man.hands.legs
 
-    match near.doing {
+    match man.near.doing {
         Carried(_) | Riding(_) => return true
-        Down(_) | Fallen(_) => return near.since.age() > 2
-        _ => {}
+        Down(_) | Fallen(_) => return man.near.since.age() > 2
+        Up => {}
     }
 
-    hands.ahead == 0 and hands.side == 0 and not hands.climb.waits() and near.doing is .Walking and near.velocity == Vector3.zero
-        and near.crouch == if hands.crouch { 1 } else { 0 }
+    hands.walk == Vector2.zero and not hands.climb.waits() and body.climb == nil and body.velocity == Vector3.zero
+        and body.crouch == if hands.crouch { 1 } else { 0 }
 }
 
 pub fn rules(field: Field, work: Work = Work()) -> Rules[Near, Own, Kept, Hands, Noise] {
@@ -64,7 +104,7 @@ pub fn rules(field: Field, work: Work = Work()) -> Rules[Near, Own, Kept, Hands,
         nearer: NEARER,
 
         -- Nobody is told of who stands past the haze.
-        place: |man| CFrame(man.near.at),
+        place: |man| CFrame(man.near.body.at),
         reach: (SEEN + 20) * METRE,
     )
 }

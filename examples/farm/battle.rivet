@@ -1,11 +1,12 @@
 use rivet.act.{RATE}
+use rivet.walk.{ahead_of}
 use arena.{arena}
 use field.{field}
 use ways.{ways_of}
 use bots.{bots}
 use harm.{hits}
 use numbers.{METRE, numbers}
-use soldier.{ahead_of, fallen, start}
+use soldier.{fallen, start}
 
 -- The bots fight each other for some minutes, and the numbers say what kind of fight it is.
 
@@ -39,7 +40,7 @@ test("four fight four") {
         for bot in bots {
             let man = bot.man
             let id = man.id
-            let now = man.own().shots
+            let now = man.own().rifle.shots
             shots += math.max(now - (last[id] ?? 0), 0)
             last[id] = now
 
@@ -53,15 +54,15 @@ test("four fight four") {
             }
 
             born[id] = born[id] ?? second
-            let gone = (man.near.at - (was[id] ?? man.near.at)).Magnitude / METRE
-            was[id] = man.near.at
+            let gone = (man.near.body.at - (was[id] ?? man.near.body.at)).Magnitude / METRE
+            was[id] = man.near.body.at
             walked += math.min(gone, 6)
             plans[bot.why] += 1
             still[id] = if gone < 0.2 { (still[id] ?? 0) + 1 } else { 0 }
 
             if still[id] == 25 {
                 stuck += 1
-                print("still for 25 seconds at {man.near.at / METRE}: {bot.why}")
+                print("still for 25 seconds at {man.near.body.at / METRE}: {bot.why}")
             }
         }
     }
@@ -99,24 +100,24 @@ test("nobody walks through a player") {
 
     for (from, to, wait) in walks {
         start(player)
-        player.near.at = Vector3(-50, 0, 50) * METRE
+        player.near.body.at = Vector3(-50, 0, 50) * METRE
         start(bot.man)
         bot.alive = false
-        bot.man.near.at = from * METRE
+        bot.man.near.body.at = from * METRE
         await task.wait(0.1)
         bot.goal = ways.nearest(to * METRE)
         bot.ends = arena.at.tick + 60 * RATE
         await task.wait(wait)
-        player.near.at = bot.man.near.at + ahead_of(bot.man.near.yaw) * (1.5 * METRE)
+        player.near.body.at = bot.man.near.body.at + ahead_of(bot.man.near.body.yaw) * (1.5 * METRE)
         var least = 100.0
         let began = arena.at.tick
 
-        while arena.at.tick < began + 8 * RATE and (bot.man.near.at - ways.spots[bot.goal].at).Magnitude > METRE {
+        while arena.at.tick < began + 8 * RATE and (bot.man.near.body.at - ways.spots[bot.goal].at).Magnitude > METRE {
             await task.wait(1 / RATE)
-            least = math.min(least, (bot.man.near.at - player.near.at).Magnitude / METRE)
+            least = math.min(least, (bot.man.near.body.at - player.near.body.at).Magnitude / METRE)
         }
 
-        print("from {from}, the player at {player.near.at / METRE}: {short(least)} metres at the least, {short((arena.at.tick - began) / RATE)} seconds to the goal")
+        print("from {from}, the player at {player.near.body.at / METRE}: {short(least)} metres at the least, {short((arena.at.tick - began) / RATE)} seconds to the goal")
         expect(least > 0.45)
     }
 }
@@ -142,21 +143,21 @@ fn hunted(strafes: bool, crouch: bool) {
             start(target)
             start(bot.man)
             bot.alive = false
-            bot.man.near.at = Vector3(17, 0, 57 - far) * METRE
-            bot.man.near.yaw = math.pi
-            target.hands.there = true
-            target.hands.crouch = crouch
-            let shots = bot.man.own().shots
+            bot.man.near.body.at = Vector3(17, 0, 57 - far) * METRE
+            bot.man.near.body.yaw = math.pi
+            target.hands.legs.there = true
+            target.hands.legs.crouch = crouch
+            let shots = bot.man.own().rifle.shots
             let from = arena.at.tick
             let hit = hits.len()
 
             while not fallen(target.near) and arena.at.tick < from + 7 * RATE {
-                target.hands.side = if not strafes { 0 } else if arena.at.tick % 90 < 45 { 1 } else { -1 }
+                target.hands.legs.walk = Vector2(if not strafes { 0 } else if arena.at.tick % 90 < 45 { 1 } else { -1 }, 0)
                 await task.wait(1 / RATE)
             }
 
             times.push((arena.at.tick - from) / RATE)
-            rounds.push(bot.man.own().shots - shots)
+            rounds.push(bot.man.own().rifle.shots - shots)
 
             if hits.len() > hit and hits[hit + 1].number == shots + 1 {
                 firsts += 1

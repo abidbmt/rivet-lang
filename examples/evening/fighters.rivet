@@ -69,7 +69,7 @@ fn cover_for(evening: Evening, ways: Ways, man: Trooper, about: Vector3, within:
 
         let from = spot.at + Vector3(0, 1.6 * METRE, 0)
 
-        if ways.field.first(ways.field.cells, from, man.foe_at + Vector3(0, 1.5 * METRE, 0) - from, 1) == nil {
+        if ways.field.free(from, man.foe_at + Vector3(0, 1.5 * METRE, 0)) == 1 {
             return spot
         }
 

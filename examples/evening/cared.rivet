@@ -215,7 +215,7 @@ test("a squad far from the camp gets its recruit by truck") {
 
     for man in squad {
         let body = arena.at.thing(man.id)!
-        body.near.at = Place.Ford.at() + (tail - Place.Camp.at()) * 0.2 + Vector3(man.id, 0, 0)
+        body.near.body.at = Place.Ford.at() + (tail - Place.Camp.at()) * 0.2 + Vector3(man.id, 0, 0)
     }
 
     await task.wait(3)

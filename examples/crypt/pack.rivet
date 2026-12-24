@@ -75,8 +75,8 @@ pub server remote fn ask_to_wear(player: Player, number: int) {
 }
 
 -- What a pack says is worn is worn in the fight, from the next time its owner stands ready.
-pub fn dress(tick: int) {
-    if tick % 10 != 0 {
+pub fn dress() {
+    if arena.at.tick % 10 != 0 {
         return
     }
 

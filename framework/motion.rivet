@@ -718,8 +718,8 @@ pub struct RivetMoment {
             self.fresh = true
             let last = if self.came.len() > 0 { self.came[self.came.len()] } else { nil }
 
-            if last != nil and last!.time == self.time and last!.late == self.time - step {
-                last!.count += 1
+            if last != nil and last.time == self.time and last.late == self.time - step {
+                last.count += 1
             } else {
                 let late = RivetLate(late: self.time - step, time: self.time)
                 table.insert(self.sorted, self.rank(late.late), late)

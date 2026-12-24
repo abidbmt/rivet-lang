@@ -68,7 +68,7 @@ pub fn begin(seed: int) -> Fast {
 
 -- Metres a second.
 fn pace(man: Trooper, run: bool) -> number {
-    let walking = numbers.walking
+    let walking = numbers.man.walking
 
     if man.carries != 0 {
         numbers.caring.carry

@@ -47,7 +47,7 @@ do
 
 		local a2 = vector.create(buffer.readf32(b, at + 1), buffer.readf32(b, at + 5), buffer.readf32(b, at + 9))
 
-		if (a2.X + a2.Y + a2.Z) * 0 ~= 0 then
+		if vector.dot(a2, a2) * 0 ~= 0 then
 			return false
 		end
 
@@ -83,7 +83,7 @@ local function cast(player, rivet_b)
 
 	local at_X, at_Y, at_Z = buffer.readf32(rivet_b, rivet_at + 1), buffer.readf32(rivet_b, rivet_at + 5), buffer.readf32(rivet_b, rivet_at + 9)
 
-	if (at_X + at_Y + at_Z) * 0 ~= 0 then
+	if not (at_X * at_X + at_Y * at_Y + at_Z * at_Z < 3.4e38) then
 		return
 	end
 

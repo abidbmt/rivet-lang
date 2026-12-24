@@ -52,7 +52,7 @@ fn hears(man: Fighter, player: Fighter) -> bool {
 }
 
 -- Looks and listens. Whether there is somebody new to go after.
-pub fn sense(man: Fighter, mind: Mind, tick: int) -> bool {
+pub fn sense(man: Fighter, mind: Mind) -> bool {
     var best: Fighter? = nil
     var least = math.huge
 
@@ -73,19 +73,19 @@ pub fn sense(man: Fighter, mind: Mind, tick: int) -> bool {
 
     if let player = best {
         let new = mind.of == nil
-        learn(mind, player, tick)
+        learn(mind, player)
         return new
     }
 
-    if mind.of != nil and tick - mind.at > FORGETS_AFTER * RATE {
+    if mind.of != nil and arena.at.tick - mind.at > FORGETS_AFTER * RATE {
         mind.of = nil
     }
 
     false
 }
 
-pub fn learn(mind: Mind, player: Fighter, tick: int) {
+pub fn learn(mind: Mind, player: Fighter) {
     mind.of = player.id
     mind.last = player.near.at
-    mind.at = tick
+    mind.at = arena.at.tick
 }

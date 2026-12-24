@@ -3775,8 +3775,8 @@ pub struct Screen[N, O, K, H, E] {
             run.speed = Vector3.zero
             run.turning = Vector3.zero
         } else if steps > 0 and not run.put {
-            run.speed = (at!.Position - was!.Position) * (RATE / steps)
-            run.turning = turn_between(was!, at!) * (RATE / steps)
+            run.speed = (at.Position - was.Position) * (RATE / steps)
+            run.turning = turn_between(was, at) * (RATE / steps)
             run.over = steps
         }
 
@@ -3790,7 +3790,7 @@ pub struct Screen[N, O, K, H, E] {
         let (ran, _) = run_on(math.max(self.present + looks - base, 0))
         let next = if at == nil { nil } else if track.more or self.view <= base { self.place_on(run, ran) } else { at }
         let here = track.drawn ?? next ?? CFrame()
-        let jumps = run.put or next != nil and (next!.Position - here.Position - run.speed * (looks / RATE)).Magnitude > math.max(PUT, run.speed.Magnitude / 4)
+        let jumps = run.put or next != nil and (next.Position - here.Position - run.speed * (looks / RATE)).Magnitude > math.max(PUT, run.speed.Magnitude / 4)
 
         let left = if begins { run.speed } else { run.went(self.drawn_at) }
         run.next = next ?? here

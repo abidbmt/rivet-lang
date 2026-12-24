@@ -45,6 +45,14 @@ ok    a newcomer joins the smaller side
 1 test: 1 passed, 0 failed
 ```
 
+`--only` runs those with the words in their name, or those of one file, `--only rules.rivet`. `rivet bench` takes it too:
+
+```text
+$ rivet test my-game --only newcomer
+ok    a newcomer joins the smaller side
+1 test: 1 passed, 0 failed
+```
+
 A case that holds values is compared whole, and `is` asks only which case it is:
 
 ```rivet
@@ -442,7 +450,7 @@ FAIL  a player sees the map
 1 test: 0 passed, 1 failed
 ```
 
-What a client changes stays on its side, as on Roblox. A test's own lines are the server's: to check a player's side, have the client send what it has, or read what it printed. To see what a screen shows in each of its states, write a [story](screens.md#seeing-a-screen-without-playing).
+What a client changes stays on its side, as on Roblox. A test's own lines are the server's: to check a player's side, have the client send what it has, or read what it printed. A remote only tests call is not in the live game, so no player can. To see what a screen shows in each of its states, write a [story](screens.md#seeing-a-screen-without-playing).
 
 A player is next to the server, unless a run says how far:
 

@@ -252,7 +252,7 @@ fn lay(fighter: Fighter, car: Car, gunner: Mover, man: Man, turret: Turret, tick
 
     let (_, other) = other
     let vehicle = car.model.table()
-    let (from, points) = muzzle(vehicle, car.at, man.turn, man.lift)
+    let (from, points) = muzzle(vehicle, car.at, man.body.yaw, man.body.pitch)
     let shell = turret.shells[man.gun.shell]
 
     -- The solid shell for a car, the one that bursts for a truck.

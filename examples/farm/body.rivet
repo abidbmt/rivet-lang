@@ -1,7 +1,7 @@
-use numbers.{METRE, numbers}
 use rivet.act.{RATE, RivetClock}
+use rivet.walk.{Climbing}
+use numbers.{METRE, numbers}
 use soldier.{Near, Soldier}
-use walk.{feet_of}
 
 -- How a soldier stood at one moment. The picture of them and what a bullet meets both come from it, so a player
 -- hits what the screen showed.
@@ -30,11 +30,20 @@ let FARTHEST = 8
 
 fn stance(near: Near, tick: int, part: number) -> Stance {
     let near = near.copy()
+    let clock = RivetClock(tick: tick, part: part)
     near.since = near.since.copy()
-    near.grip_since = near.grip_since.copy()
-    near.since.clock = RivetClock(tick: tick, part: part)
-    near.grip_since.clock = near.since.clock
-    Stance(feet: feet_of(near), near: near)
+    near.since.clock = clock
+    near.arms = near.arms.copy()
+    near.arms.since = near.arms.since.copy()
+    near.arms.since.clock = clock
+    near.body = near.body.copy()
+
+    if let climb = near.body.climb {
+        near.body.climb = Climbing(from: climb.from, over: climb.over, to: climb.to, since: climb.since.copy())
+        near.body.climb!.since.clock = clock
+    }
+
+    Stance(feet: near.body.feet(numbers.man.walking), near: near)
 }
 
 -- How a soldier stood at a moment, in steps of the server. The place is straight on between what is known, and
@@ -56,28 +65,28 @@ pub fn stood(man: Soldier, moment: number, body: Near) -> Stance {
     let there = stance(track.nears[i], tick, moment - tick)
 
     if i == track.ticks.len() {
-        if there.near.doing is .Walking {
+        if there.near.doing is .Up and there.near.body.climb == nil {
             let seconds = math.min(moment - track.ticks[i], FARTHEST) / RATE
             let speed = flat_speed(there.near)
-            there.feet += there.near.velocity * seconds
-            there.near.stride += speed * seconds / numbers.walking.pace(speed, there.near.crouch)
+            there.feet += there.near.body.velocity * seconds
+            there.near.body.stride += speed * seconds / numbers.man.walking.pace(speed, there.near.body.crouch)
         }
     } else {
         -- What stood still was told of only once it moved again, one step or two before the next word.
         let to = track.ticks[i + 1]
         let from = math.max(track.ticks[i], to - 2)
         let next = track.nears[i + 1]
-        let there_next = feet_of(next)
+        let there_next = next.body.feet(numbers.man.walking)
 
         if moment > from and (there_next - there.feet).Magnitude < METRE {
             let t = (moment - from) / (to - from)
-            there.near.stride = math.lerp(there.near.stride, next.stride, t)
+            there.near.body.stride = math.lerp(there.near.body.stride, next.body.stride, t)
             there.feet = there.feet.Lerp(there_next, t)
         }
     }
 
     -- A new life looks its own way at once.
-    if (body.at - there.near.at).Magnitude < 3 * METRE {
+    if (body.body.at - there.near.body.at).Magnitude < 3 * METRE {
         turned(there, body)
     }
 
@@ -106,28 +115,28 @@ pub fn glanced(man: Soldier, moment: number, older: number) -> Glance? {
         i -= 1
     }
 
-    if i == 0 or track.nears[i].doing is not .Walking {
+    if i == 0 or track.nears[i].doing is not .Up or track.nears[i].body.climb != nil {
         return nil
     }
 
     let near = track.nears[i]
-    var feet = near.at
-    var stride = near.stride
+    var feet = near.body.at
+    var stride = near.body.stride
 
     if i == last {
         let seconds = math.clamp(moment - track.ticks[i], 0, FARTHEST) / RATE
         let speed = flat_speed(near)
-        feet += near.velocity * seconds
-        stride += speed * seconds / numbers.walking.pace(speed, near.crouch)
+        feet += near.body.velocity * seconds
+        stride += speed * seconds / numbers.man.walking.pace(speed, near.body.crouch)
     } else {
         let next = track.nears[i + 1]
         let to = track.ticks[i + 1]
         let from = math.max(track.ticks[i], to - 2)
 
-        if next.doing is .Walking and moment > from and (next.at - feet).Magnitude < METRE {
+        if next.doing is .Up and next.body.climb == nil and moment > from and (next.body.at - feet).Magnitude < METRE {
             let t = (moment - from) / (to - from)
-            stride = math.lerp(stride, next.stride, t)
-            feet = feet.Lerp(next.at, t)
+            stride = math.lerp(stride, next.body.stride, t)
+            feet = feet.Lerp(next.body.at, t)
         }
     }
 
@@ -139,33 +148,33 @@ pub fn glanced(man: Soldier, moment: number, older: number) -> Glance? {
         k -= 1
     }
 
-    var yaw = track.nears[k].yaw
+    var yaw = track.nears[k].body.yaw
 
     if k < last {
         let to = track.ticks[k + 1]
         let from = math.max(track.ticks[k], to - 2)
-        let turn = (track.nears[k + 1].yaw - yaw + math.pi) % (2 * math.pi) - math.pi
+        let turn = (track.nears[k + 1].body.yaw - yaw + math.pi) % (2 * math.pi) - math.pi
         yaw += turn * math.clamp((then - from) / (to - from), 0, 1)
     }
 
-    Glance(feet: feet, yaw: yaw, stride: stride, near: near, raised: (moment - near.grip_since.began) / RATE)
+    Glance(feet: feet, yaw: yaw, stride: stride, near: near, raised: (moment - near.arms.since.began) / RATE)
 }
 
 fn turned(there: Stance, body: Near) {
     let near = there.near
-    near.yaw = body.yaw
-    near.pitch = body.pitch
-    near.crouch = body.crouch
-    near.lean = body.lean
-    near.velocity = body.velocity
+    near.body.yaw = body.body.yaw
+    near.body.pitch = body.body.pitch
+    near.body.crouch = body.body.crouch
+    near.body.lean = body.body.lean
+    near.body.velocity = body.body.velocity
 
     -- Up and down steps the feet go at a pace of their own, which the speed doesn't tell.
-    if near.doing is .Walking and near.velocity.Y == 0 {
-        there.feet = Vector3(there.feet.X, body.at.Y, there.feet.Z)
+    if near.doing is .Up and near.body.climb == nil and near.body.velocity.Y == 0 {
+        there.feet = Vector3(there.feet.X, body.body.at.Y, there.feet.Z)
     }
 }
 
 -- Metres a second over the ground.
 pub fn flat_speed(near: Near) -> number {
-    Vector3(near.velocity.X, 0, near.velocity.Z).Magnitude / METRE
+    Vector3(near.body.velocity.X, 0, near.body.velocity.Z).Magnitude / METRE
 }

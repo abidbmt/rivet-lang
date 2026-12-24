@@ -15,7 +15,7 @@ import re
 from programs import COMMON, LITERALS
 from tree import EXPRS, LINES, Node, block, cases, from_text, path_to, swap_in
 
-NEVER = "never"  # a `var` that is always false, though a function that never runs sets it
+NEVER = "never_so"  # a `var` that is always false, though a function that never runs sets it
 TRUTH = "truth"  # the same, always true
 
 CLOBBERS = {

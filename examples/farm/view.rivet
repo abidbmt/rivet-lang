@@ -1,19 +1,18 @@
 use rivet.act.{RATE}
+use rivet.gaze.{Gaze}
+use rivet.rifle.{Hold, STEEP, gun_at, own_eye}
+use rivet.walk.{Settle}
 use arena.{screen}
-use field.{my_field}
+use death.{alive_again, dying}
 use keys.{Keys}
 use measure.{pressed, put_right}
-use hold.{carried, eye_frame, gun_at}
-use numbers.{METRE, numbers}
-use soldier.{Near, Hands, Hold, facing, fallen}
-use death.{alive_again, dying}
-use walk.{stand, move, feet_of}
+use numbers.{numbers}
+use soldier.{Hands, Near, facing, fallen}
 
 -- What a player sees through their soldier's eyes, and what their hands ask for.
 
--- Where the player looks. It turns with the mouse in the same frame.
-pub client var yaw = 0.0
-pub client var pitch = 0.0
+-- Where the player looks.
+pub client let gaze = Gaze()
 
 client var crouched = false
 
@@ -27,108 +26,87 @@ pub client var away = false
 -- The soldier the view belongs to now.
 client var mine = 0
 client var down = false
+client let settle = Settle()
 
--- The soldier as drawn: a copy, moved on from the last step to this frame.
+-- The soldier and their hold of the gun as drawn, at this very moment.
 pub client var shown = Near()
 pub client var held = Hold()
 
 -- Where the gun is, against no wobble of the camera's own: the bullets leave along it.
 pub client var gun = CFrame()
 
--- The soldier before the last step, and how far a correction moved them, which the view takes back little by
--- little.
-client var before = Near()
-client var held_before = Hold()
-client var shift = Vector3.zero
-
--- The mouse turns by the same share of the picture on the sight as at the hip.
-client fn turn(by: Vector2) {
-    let view = workspace.CurrentCamera?.FieldOfView ?? numbers.looking.view
-    let share = math.tan(math.rad(view / 2)) / math.tan(math.rad(numbers.looking.view / 2))
-    let kick = math.rad(held.rest.Y)
-    yaw = (yaw - math.rad(by.X) * share + math.pi) % (2 * math.pi) - math.pi
-    pitch = math.clamp(pitch - math.rad(by.Y) * share, -1.4 - kick, 1.4 - kick)
-}
-
--- Before each step: what the hands ask for.
+-- Before each step, after the keys: what else the hands ask for.
 client fn ask() {
     let hands = screen.hands
-    let walk = Keys.walk.GetState()
-    hands.there = true
+    hands.legs.there = true
 
     if let play = played {
         play(hands, 1 / RATE)
-        yaw = hands.yaw
-        pitch = hands.pitch
+        gaze.yaw = hands.legs.yaw
+        gaze.pitch = hands.legs.pitch
         return
     }
 
     if away {
-        hands.ahead = 0
-        hands.side = 0
-        hands.lean = 0
-        hands.run = false
-        hands.aim = false
-        hands.trigger = false
-        hands.look = false
+        hands.legs.walk = Vector2.zero
+        hands.legs.lean = 0
+        hands.legs.run = false
+        hands.legs.aim = false
+        hands.gun.trigger = false
+        hands.gun.look = false
+
+        for press in [hands.legs.climb, hands.gun.fire, hands.gun.reload, hands.gun.switch] {
+            let _ = press.take()
+        }
+
         return
     }
 
-    hands.ahead = walk.Y
-    hands.side = walk.X
-    hands.lean = Keys.lean.GetState()
-    hands.run = Keys.run.GetState()
-    hands.aim = Keys.aim.GetState()
-    hands.crouch = crouched
-    hands.trigger = Keys.fire.GetState()
-    hands.look = Keys.reload.GetState()
-    hands.yaw = yaw
-    hands.pitch = pitch
-
-    if hands.run and hands.ahead > 0.5 {
+    if hands.legs.run and hands.legs.walk.Y > 0.5 {
         crouched = false
     }
+
+    hands.legs.crouch = crouched
+    hands.legs.yaw = gaze.yaw
+    hands.legs.pitch = gaze.pitch
+    hands.gun.trigger = Keys.fire.GetState()
+    hands.gun.look = Keys.reload.GetState()
 }
 
 -- Where the eye looks: where the hands point it, and where the shots have pushed it.
 pub client fn looking() -> CFrame {
     let pushed = held.climb.at + held.rest
-    CFrame.fromOrientation(math.clamp(pitch + math.rad(pushed.Y), -1.4, 1.4), yaw + math.rad(pushed.X), 0)
+    CFrame.fromOrientation(math.clamp(gaze.pitch + math.rad(pushed.Y), -STEEP, STEEP), gaze.yaw + math.rad(pushed.X), 0)
 }
 
--- After them: the soldier as they are at this very moment, and the camera at their eye.
+-- The camera at the soldier's eye, and the gun in their hands.
 pub client fn draw(dt: number) {
-    shift *= math.exp(-12 * dt)
-    let man = screen.own() ?? return
+    let man = screen.now(screen.own() ?? return)
 
     if man.id != mine or down and not fallen(man.near) {
         mine = man.id
         alive_again()
-        yaw = facing(man.near.side)
-        pitch = 0
+        gaze.yaw = facing(man.near.side)
+        gaze.pitch = 0
         crouched = false
-        shift = Vector3.zero
     }
 
     down = fallen(man.near)
+    let how = numbers.man
+    shown = man.near
+    held = man.own().rifle.hold
+    let body = shown.body
 
-    -- Below zero when a press ran the step early: it is still on its way there.
-    let since = screen.left
-    let hands = screen.hands
-    shown = if since < 0 { before.copy() } else { man.near.copy() }
-    let more = (if since < 0 { 1 + since } else { since }) / RATE
+    let at = settle.place(body, dt)
+    let eye = own_eye(body, held, at, gaze.yaw, gaze.pitch, how.walking)
+    gun = gun_at(eye, body, shown.arms, held, man.own().tired, how)
 
-    if shown.doing is .Walking {
-        stand(my_field, shown, hands, more)
-        move(my_field, shown, hands, man.own().tired, more)
-    }
+    let kick = math.rad(held.rest.Y)
+    gaze.mouse = if away { 0 } else { numbers.looking.mouse }
+    gaze.view = numbers.looking.view
+    gaze.low = -STEEP - kick
+    gaze.high = STEEP - kick
 
-    let tired = man.own().tired
-    held = carried(my_field, shown, if since < 0 { held_before } else { man.own().hold }, tired, hands, more)
-    let pushed = held.climb.at + held.rest
-    let feet = feet_of(shown) + shift
-    let eye = eye_frame(shown, held, feet, yaw + math.rad(pushed.X), math.clamp(pitch + math.rad(pushed.Y), -1.4, 1.4))
-    gun = gun_at(eye, shown, held, tired)
     let camera = workspace.CurrentCamera ?? return
     camera.CameraType = .Scriptable
     camera.FieldOfView = math.lerp(numbers.looking.view, numbers.looking.sight_view, math.clamp(held.carry.at.X, 0, 1))
@@ -142,30 +120,15 @@ pub client fn draw(dt: number) {
 }
 
 client {
-    screen.read = |_| {
-        ask()
+    screen.follow(Keys)
+    gaze.run(Keys)
+    screen.read = |_| ask()
 
-        if let man = screen.own() {
-            before = man.near.copy()
-            held_before = man.own().hold.copy()
-        }
-    }
-
-    -- Put right, the view goes there little by little; a new life begins where it begins.
     screen.moved = |man, was| {
-        let off = feet_of(was) - feet_of(man.near)
-
-        if off.Magnitude < 2 * METRE {
-            shift += off
-            put_right(off.Magnitude / METRE)
+        if let far = settle.moved(was.body, man.near.body, numbers.man.walking) {
+            put_right(far)
         } else {
-            pitch = 0
-        }
-    }
-
-    on UserInputService.InputChanged |input| {
-        if input.UserInputType == .MouseMovement and not away {
-            turn(Vector2(input.Delta.X, input.Delta.Y) * numbers.looking.mouse)
+            gaze.pitch = 0
         }
     }
 
@@ -176,38 +139,12 @@ client {
     }
 
     on Keys.climb.Pressed {
-        if away {
-            return
-        }
-
-        screen.hands.climb.press()
         pressed()
     }
 
     on Keys.fire.Pressed {
-        if away {
-            return
-        }
-
         -- Whoever clicks plays: a script that a stray key started stops.
         played = nil
-        screen.hands.fire.press()
         pressed()
-    }
-
-    on Keys.switch.Pressed {
-        if away {
-            return
-        }
-
-        screen.hands.switch.press()
-    }
-
-    on Keys.reload.Pressed {
-        if away {
-            return
-        }
-
-        screen.hands.reload.press()
     }
 }

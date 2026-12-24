@@ -80,7 +80,7 @@ pub struct Fighting {
     }
 
     fn up(self) -> bool {
-        self.doing != .Fallen
+        self.doing is not .Fallen
     }
 
     -- The move they are in, or `nil`.

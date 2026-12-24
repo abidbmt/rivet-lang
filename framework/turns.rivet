@@ -433,7 +433,7 @@ pub struct Minds[N, O, K, H, E] {
         hands.yaw = yaw_to(there - here)
 
         -- Struck too often, they strike back at once, whoever's turn it is.
-        if fighting.flinched >= kit.patience and fighting.doing == .Ready {
+        if fighting.flinched >= kit.patience and fighting.doing is .Ready {
             self.turn_to(mind, .Strike(2, false), tick, 1, 1)
         }
 

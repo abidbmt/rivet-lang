@@ -502,7 +502,7 @@ struct Afoot: Ground {
 }
 ```
 
-For the rifle it says one thing more, as a `Cover`: how much of a straight way is free.
+For the rifle it says one thing more, as a `Walls`: how much of a straight way is free.
 
 ## What is left to you
 
