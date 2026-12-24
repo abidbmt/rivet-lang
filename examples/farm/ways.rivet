@@ -1,27 +1,35 @@
-use rivet.ways.{Ways}
 use field.{Field, HALF, farm}
 use numbers.{METRE}
 use soldier.{Near}
 use walk.{climb_from}
 
--- The ways over the farm for a soldier's body, upstairs too, and the spots a bot goes to: a few metres apart,
--- some with something to hide behind.
-
-let CELL = 0.5 * METRE
-let APART = 5 * METRE
-let ACROSS = math.floor(2 * HALF / CELL)
-let CLIMB = 6 * METRE       -- what a climb is worth: nearer than this they walk round
+-- Where a bot can stand and walk: spots a few metres apart, on the ground and upstairs, joined where a soldier
+-- can walk straight from one to the other, and which of them have something to hide behind.
 
 pub struct Spot {
     at: Vector3
+    next: [Way] = []
 
     -- The way to what one crouches behind here and fires over, or `nil` in the open.
     cover: Vector3? = nil
 }
 
-pub struct Places {
-    ways: Ways
+pub struct Way {
+    to: int
+    far: number
+
+    -- Over something, and not past it.
+    climb: bool = false
+}
+
+let APART = 5 * METRE
+let LONGEST = 8 * METRE
+
+pub struct Ways {
     spots: [Spot] = []
+
+    -- For each spot somebody goes to: the next one on the way there, from every other.
+    routes: [int: [int]] = [:]
 
     fn nearest(self, at: Vector3) -> int {
         var best = 1
@@ -39,54 +47,45 @@ pub struct Places {
 
         best
     }
-}
 
-fn middle(x: int, z: int, y: number) -> Vector3 {
-    Vector3((x + 0.5) * CELL - HALF, y, (z + 0.5) * CELL - HALF)
-}
+    -- The spot to walk to next, on the way from one to another.
+    fn toward(self, from: int, goal: int) -> int {
+        let route = self.routes[goal] ?? self.route_to(goal)
+        self.routes[goal] = route
+        route[from]
+    }
 
--- A stair's steps are walked on as the floor below them is.
-fn on_stairs(field: Field, at: Vector3) -> bool {
-    field.flights.find(|flight| {
-        let (foot, top) = flight
-        at.Y == 0 and foot.Y < 1 and math.abs(at.X - foot.X) < 0.3 * METRE and (at.Z - foot.Z) * (at.Z - top.Z) < 0
-    }) != nil
-}
+    -- Whether the way from one spot to the next one goes over something.
+    fn climbs(self, from: int, to: int) -> bool {
+        self.spots[from].next.find(|way| way.to == to)?.climb == true
+    }
 
-fn ground_of(field: Field) -> Ways {
-    let ways = Ways.of(ACROSS, ACROSS, CELL, |x, z| {
-        let at = middle(x, z, 0)
-        free(field, at, 0.3) or on_stairs(field, at)
-    }, corner: Vector3(-HALF, 0, -HALF))
+    fn route_to(self, goal: int) -> [int] {
+        let next = self.spots.map(|_| 0)
+        let far = self.spots.map(|_| math.huge)
+        let open = [goal]
+        next[goal] = goal
+        far[goal] = 0
+        var i = 1
 
-    let floors: [number] = []
+        while i <= open.len() {
+            let here = open[i]
+            i += 1
 
-    for flight in field.flights {
-        let (_, top) = flight
+            -- A climb leads both ways, so the way back is as good.
+            for way in self.spots[here].next {
+                let long = far[here] + way.far
 
-        if floors.find(|high| high == top.Y) == nil {
-            floors.push(top.Y)
+                if long < far[way.to] - 0.01 and (not way.climb or self.climbs(way.to, here)) {
+                    far[way.to] = long
+                    next[way.to] = here
+                    open.push(way.to)
+                }
+            }
         }
+
+        next
     }
-
-    floors.sort(|a, b| a < b)
-
-    for high in floors {
-        ways.add_floor(high, |x, z| {
-            let at = middle(x, z, high)
-
-            -- The last steps of a stair are nearly as high.
-            free(field, at, 0.3) and high - field.floor(at, 0.05 * METRE, high) < 0.05 * METRE
-        })
-    }
-
-    for flight in field.flights {
-        let (foot, top) = flight
-        let up = Vector3(0, 0, math.sign(top.Z - foot.Z))
-        ways.join(top - up * (1.4 * METRE), top)
-    }
-
-    ways
 }
 
 fn free(field: Field, at: Vector3, round: number) -> bool {
@@ -95,10 +94,22 @@ fn free(field: Field, at: Vector3, round: number) -> bool {
         and math.abs(field.floor(at, 0.05 * METRE, at.Y + 0.2 * METRE) - at.Y) < 0.1 * METRE
 }
 
-pub fn places_of(field: Field) -> Places {
-    let ways = ground_of(field)
-    let places = Places(ways: ways)
-    let spots = places.spots
+fn walkable(field: Field, from: Vector3, to: Vector3) -> bool {
+    let off = to - from
+    let looks = math.ceil(off.Magnitude / (0.35 * METRE))
+
+    for i in 1..looks {
+        if not free(field, from + off * (i / looks), 0.3) {
+            return false
+        }
+    }
+
+    true
+}
+
+pub fn ways_of(field: Field) -> Ways {
+    let ways = Ways()
+    let spots = ways.spots
 
     let add = |at: Vector3, cover: Vector3?, apart: number| {
         let taken = spots.find(|spot| (spot.at - at).Magnitude < apart * METRE and (cover == nil or spot.cover != nil))
@@ -167,38 +178,58 @@ pub fn places_of(field: Field) -> Places {
         }
     }
 
-    -- Over walls and through windows, from one side's cover to the other's.
-    for a in spots {
-        let cover = a.cover ?? continue
-        let (_, to) = climb_from(field, Near(at: a.at, yaw: math.atan2(-cover.X, -cover.Z))) ?? continue
+    for (i, a) in spots.enumerate() {
+        for j in i + 1..spots.len() {
+            let b = spots[j]
+            let far = (a.at - b.at).Magnitude
 
-        let other = spots.find(|b| {
-            b != a and (b.at - to).Magnitude < 0.6 * METRE and (b.cover ?? Vector3.zero).Dot(cover) < -0.9
-        })
-
-        if let b = other {
-            ways.join(a.at, b.at, long: CLIMB)
+            if far < LONGEST and math.abs(a.at.Y - b.at.Y) < 0.1 and walkable(field, a.at, b.at) {
+                a.next.push(Way(to: j, far: far))
+                b.next.push(Way(to: i, far: far))
+            }
         }
     }
 
-    places
+    -- Over walls and through windows, from one side's cover to the other's.
+    for (i, a) in spots.enumerate() {
+        let cover = a.cover ?? continue
+        let (_, to) = climb_from(field, Near(at: a.at, yaw: math.atan2(-cover.X, -cover.Z))) ?? continue
+
+        for (j, b) in spots.enumerate() {
+            if j != i and (b.at - to).Magnitude < 0.6 * METRE and (b.cover ?? Vector3.zero).Dot(cover) < -0.9 {
+                a.next.push(Way(to: j, far: 6 * METRE, climb: true))
+            }
+        }
+    }
+
+    for flight in field.flights {
+        let (foot, top) = flight
+        let a = ways.nearest(foot)
+        let b = ways.nearest(top)
+        let far = (top - foot).Magnitude * 1.5
+        spots[a].next.push(Way(to: b, far: far))
+        spots[b].next.push(Way(to: a, far: far))
+    }
+
+    ways
 }
 
 test("every spot can be walked to from every other") {
     let field = farm()
-    let places = places_of(field)
-    let home = places.spots[places.nearest(Vector3(-3, 0, 41) * METRE)]
+    let ways = ways_of(field)
+    let start = ways.nearest(Vector3(-3, 0, 41) * METRE)
+    let route = ways.route_to(start)
     var lost = 0
 
-    for spot in places.spots {
-        if not places.ways.leads(spot.at, home.at) {
+    for (i, next) in route.enumerate() {
+        if next == 0 {
             lost += 1
-            print("cut off: {spot.at / METRE}")
+            print("cut off: {ways.spots[i].at / METRE}")
         }
     }
 
-    let covers = places.spots.filter(|spot| spot.cover != nil).len()
-    let upstairs = places.spots.filter(|spot| spot.at.Y > 1).len()
-    print("{places.spots.len()} spots, {covers} with cover, {upstairs} upstairs")
+    let covers = ways.spots.filter(|spot| spot.cover != nil).len()
+    let upstairs = ways.spots.filter(|spot| spot.at.Y > 1).len()
+    print("{ways.spots.len()} spots, {covers} with cover, {upstairs} upstairs")
     expect(lost <= 6)
 }

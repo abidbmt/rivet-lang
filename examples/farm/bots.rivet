@@ -5,7 +5,7 @@ use numbers.{METRE, numbers}
 use soldier.{Near, Soldier, Side, fallen, start, ahead_of, right_of}
 use spring.{Spring, settled}
 use walk.{eye_of, feet_of}
-use ways.{Places, places_of}
+use ways.{Ways, ways_of}
 
 -- The bots: what they see and hear, what they make of it, and what their hands do. They move and shoot through
 -- the same hands as a player, with the same body and the same gun.
@@ -61,6 +61,7 @@ pub struct Bot {
     why: string = ""
 
     -- The spots: the last one passed, the one they go to, and the one before it on the way.
+    from: int = 1
     goal: int = 1
     known: [int: Known] = [:]
     target: int = 0
@@ -93,7 +94,7 @@ pub struct Bot {
 }
 
 pub var bots: [Bot] = []
-var places: Places? = nil
+var ways: Ways? = nil
 let luck = Random.new()
 
 -- Who stands in this step, of the south and of the north.
@@ -296,12 +297,12 @@ fn taken(bot: Bot, spot: int) -> bool {
 
 -- The best spot with something between it and an enemy: `side` asks for one from which the enemy is seen from
 -- another side than from there, `least` and `most` how far they walk for it, in metres.
-fn cover_from(bot: Bot, places: Places, enemy: Vector3, least: number, most: number, side: Vector3? = nil) -> int? {
+fn cover_from(bot: Bot, ways: Ways, enemy: Vector3, least: number, most: number, side: Vector3? = nil) -> int? {
     let me = bot.man.near.at
     var best: int? = nil
     var cost = math.huge
 
-    for (i, spot) in places.spots.enumerate() {
+    for (i, spot) in ways.spots.enumerate() {
         let cover = spot.cover ?? continue
         let walk = (spot.at - me).Magnitude / METRE
 
@@ -334,7 +335,7 @@ fn cover_from(bot: Bot, places: Places, enemy: Vector3, least: number, most: num
 }
 
 -- Where to look for somebody: at cover about the house, the barn and the yard, nearer to the other side with time.
-fn next_place(bot: Bot, places: Places) -> int {
+fn next_place(bot: Bot, ways: Ways) -> int {
     let me = bot.man.near.at
     let mate = partner(bot)
     let toward = if bot.man.near.side == .South { -1 } else { 1 }
@@ -342,7 +343,7 @@ fn next_place(bot: Bot, places: Places) -> int {
     var best = bot.goal
     var least = math.huge
 
-    for (i, spot) in places.spots.enumerate() {
+    for (i, spot) in ways.spots.enumerate() {
         if spot.cover == nil and spot.at.Y < 1 or i == bot.goal {
             continue
         }
@@ -371,23 +372,23 @@ fn next_place(bot: Bot, places: Places) -> int {
     best
 }
 
-fn decide(bot: Bot, places: Places, tick: int) {
+fn decide(bot: Bot, ways: Ways, tick: int) {
     let own = bot.man.own()
     let mate = partner(bot)
-    let there = (places.spots[bot.goal].at - bot.man.near.at).Magnitude < 0.9 * METRE
+    let there = (ways.spots[bot.goal].at - bot.man.near.at).Magnitude < 0.9 * METRE
     let known = target_of(bot)
 
     if known == nil {
         if bot.plan != .Advance {
-            go_to(bot, .Advance, next_place(bot, places), "nobody about", 14)
+            go_to(bot, .Advance, next_place(bot, ways), "nobody about", 14)
         } else if there and tick > bot.ends or tick > bot.ends + RATE * 12 {
             -- One of a pair moves while the other looks.
-            let waits = mate != nil and mate!.plan == .Advance and mate!.pair == bot.pair and (places.spots[mate!.goal].at - mate!.man.near.at).Magnitude > 1.5 * METRE
+            let waits = mate != nil and mate!.plan == .Advance and mate!.pair == bot.pair and (ways.spots[mate!.goal].at - mate!.man.near.at).Magnitude > 1.5 * METRE
 
             if waits and tick < bot.ends + RATE * 12 {
                 bot.why = "watches while the other moves"
             } else {
-                go_to(bot, .Advance, next_place(bot, places), "on to the next place", 5)
+                go_to(bot, .Advance, next_place(bot, ways), "on to the next place", 5)
             }
         }
 
@@ -398,12 +399,12 @@ fn decide(bot: Bot, places: Places, tick: int) {
     let enemy = known.at
     let knee = bot.man.near.at + Vector3(0, 0.9 * METRE, 0)
     bot.low = known.seen and (enemy - knee).Magnitude > 15 * METRE and field.sees(knee, known.mark)
-    let cover = places.spots[bot.goal].cover
+    let cover = ways.spots[bot.goal].cover
     let covered = there and cover != nil and (enemy - bot.man.near.at).Unit.Dot(cover!) > 0.5
 
     -- Hit or without a round, first out of sight.
     if own.rounds == 0 and not covered and bot.plan != .Hide {
-        go_to(bot, .Hide, cover_from(bot, places, enemy, 0, 14) ?? bot.goal, "empty, looks for cover", 5)
+        go_to(bot, .Hide, cover_from(bot, ways, enemy, 0, 14) ?? bot.goal, "empty, looks for cover", 5)
         return
     }
 
@@ -413,7 +414,7 @@ fn decide(bot: Bot, places: Places, tick: int) {
                 bot.stays = tick + math.floor(numbers.fighting.fires_first * RATE * luck.NextNumber(0.7, 1.4))
             }
 
-            if let spot = cover_from(bot, places, enemy, 0, 18) {
+            if let spot = cover_from(bot, ways, enemy, 0, 18) {
                 go_to(bot, .Hold, spot, if known.seen { "sees somebody, takes cover" } else { "heard somebody, takes cover" }, 7)
             } else {
                 go_to(bot, .Hold, bot.goal, "no cover near, shoots from here", 3)
@@ -433,13 +434,13 @@ fn decide(bot: Bot, places: Places, tick: int) {
             let fires = mate != nil and mate!.plan == .Hold and mate!.target != 0
 
             if fires or not known.seen {
-                if let spot = cover_from(bot, places, enemy, 7, 34, side: (mate?.man ?? bot.man).near.at) {
+                if let spot = cover_from(bot, ways, enemy, 7, 34, side: (mate?.man ?? bot.man).near.at) {
                     go_to(bot, .Flank, spot, if fires { "goes round while the other fires" } else { "goes to look where he was" }, 14)
                     return
                 }
             }
 
-            go_to(bot, .Hold, cover_from(bot, places, enemy, 2.5, 14) ?? bot.goal, "fires from another place", 6)
+            go_to(bot, .Hold, cover_from(bot, ways, enemy, 2.5, 14) ?? bot.goal, "fires from another place", 6)
         }
         Flank => {
             if there or tick > bot.ends {
@@ -473,7 +474,7 @@ fn mate_ahead(bot: Bot, from: Vector3, to: Vector3) -> bool {
     }) != nil
 }
 
-fn act(bot: Bot, places: Places, tick: int) {
+fn act(bot: Bot, ways: Ways, tick: int) {
     let man = bot.man
     let near = man.near
     let own = man.own()
@@ -481,7 +482,7 @@ fn act(bot: Bot, places: Places, tick: int) {
     let fighting = numbers.fighting
     let known = target_of(bot)
     let from = eye(man)
-    let goal = places.spots[bot.goal]
+    let goal = ways.spots[bot.goal]
     let there = (goal.at - near.at).Magnitude < 0.5 * METRE
     let fights = known?.seen == true
     let fresh = known != nil and tick - known!.last < RATE * 4
@@ -499,12 +500,22 @@ fn act(bot: Bot, places: Places, tick: int) {
     let looks = known == nil and tick - bot.glimpsed < RATE // 2
 
     if not there and tick > bot.stays and not looks {
-        way = places.ways.heading(near.at, goal.at) ?? Vector3.zero
+        let next = ways.toward(bot.from, bot.goal)
 
-        -- Over a wall, or up the stairs, which are walked.
-        if let other = places.ways.join_at(near.at, goal.at) {
-            if math.abs(other.Y - near.at.Y) < 0.5 * METRE {
-                over = other - near.at
+        if next == 0 {
+            bot.from = ways.nearest(near.at)
+        } else {
+            let to = if bot.from == bot.goal { goal.at } else { ways.spots[next].at }
+            let off = Vector3(to.X - near.at.X, 0, to.Z - near.at.Z)
+
+            if off.Magnitude < 0.45 * METRE and near.doing == .Walking {
+                bot.from = next
+            } else if ways.climbs(bot.from, next) and (ways.spots[bot.from].at - near.at).Magnitude < 0.7 * METRE {
+                over = off
+            }
+
+            if off.Magnitude > 0.05 {
+                way = off.Unit
             }
         }
     }
@@ -513,11 +524,12 @@ fn act(bot: Bot, places: Places, tick: int) {
     if tick % RATE == 0 {
         if way != Vector3.zero and (near.at - bot.was).Magnitude < 0.3 * METRE {
             bot.stuck += 1
+            bot.from = ways.nearest(near.at)
 
             if bot.stuck > 3 {
                 bot.stuck = 0
                 bot.ends = 0
-                bot.goal = places.nearest(near.at)
+                bot.goal = ways.nearest(near.at)
             }
         } else {
             bot.stuck = 0
@@ -673,9 +685,9 @@ fn act(bot: Bot, places: Places, tick: int) {
 
 -- What the bots do in this step.
 pub fn think(tick: int) {
-    let there = places ?? places_of(field)
-    places = there
-    let places = there
+    let there = ways ?? ways_of(field)
+    ways = there
+    let ways = there
 
     standing = [[], []]
 
@@ -714,7 +726,8 @@ pub fn think(tick: int) {
             bot.target = 0
             bot.burst = 0
             bot.plan = .Advance
-            bot.goal = places.nearest(man.near.at)
+            bot.from = ways.nearest(man.near.at)
+            bot.goal = bot.from
             bot.ends = tick + luck.NextInteger(0, RATE * 2)
             bot.look = Spring(at: Vector3(man.near.yaw, 0, 0))
         }
@@ -726,9 +739,9 @@ pub fn think(tick: int) {
 
         if tick >= bot.thinks {
             bot.thinks = tick + luck.NextInteger(15, 30)
-            decide(bot, places, tick)
+            decide(bot, ways, tick)
         }
 
-        act(bot, places, tick)
+        act(bot, ways, tick)
     }
 }
