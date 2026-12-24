@@ -513,6 +513,8 @@ fn gift(player: Player, friend: int) -> bool {
 
 Its lines can't wait, and what it is given and gives back is what a save can hold: numbers, strings, structs and so on, but no Player and no Part. Send a user id, not a player.
 
+**While it is being written,** for a moment or as long as the data store is down, the server that has the save sees what `strike` took as gone, and what it gave as not there yet, so nobody spends a gift that may have to go back. Something set in the place of what was there, a field or an item, has its new value at once.
+
 **Many at once are cheap, one after another are not.** Everything that is asked of one save at the same time goes in one write. A save is written five times in a row, then once every 6 seconds, so a sixth ask in the same breath waits for its turn.
 
 A change to two saves that must happen together is a [trade](#trades-between-players), on one server.

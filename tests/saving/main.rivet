@@ -43,6 +43,10 @@ saved remote fn fine(purse: Purse, gems: int) -> bool {
 
     purse.gems -= gems
     purse.spent += gems
+
+    -- A thing in the place of another, of the same name.
+    let last = purse.bag.pop() ?? return true
+    purse.bag.push(Thing(name: last.name, uses: last.uses + 1))
     true
 }
 

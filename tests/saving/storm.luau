@@ -31,6 +31,8 @@ local function new_world(seed: number)
 		},
 		-- Who hears each topic of the MessagingService.
 		hears = {},
+		-- Each thing asked for, by whom; those nobody was to give; and how often each server heard that one was given.
+		asked = {}, never = {}, heard = {},
 	}
 	-- Luau alone has no `Random`: a small one, the same on every machine.
 	local state = seed * 2654435 % 2147483647 + 1
@@ -744,8 +746,6 @@ local function storm_world(seed: number, users: number)
 	w.users = users
 	-- Each thing that a save which answered `true` held, by its name.
 	w.made = {}
-	-- Each thing asked for, by whom; those nobody was to give; and how often each server heard that one was given.
-	w.asked, w.never, w.heard = {}, {}, {}
 	w.wrote = function(name, key, value, server)
 		if name == "global/Purse" then
 			local user = tonumber(string.sub(key, 8))
@@ -1793,6 +1793,30 @@ elseif MODE == "edges" then
 		w.run(80)
 		check("nor does later", one.kind.saves[1] ~= nil and #one.kind.saves[1].bag == 0)
 		judge(w, "asked of a server without the store")
+	end
+
+	-- The server that has it did it, and can't write that down before nobody waits any more.
+	do
+		local w = storm_world(1, 1)
+		local one, two = new_server(w), new_server(w)
+		w.connect(1, one)
+		w.run(2)
+		one.award(1)
+		w.run(3)
+		two.fine(1)
+		for _ = 1, 60 do
+			if one.kind.sessions[1].trade == nil then
+				w.run(0.05)
+			end
+		end
+		one.line.away = true
+		local purse = one.kind.saves[1]
+		check("a thing in the place of another is there at once", #purse.bag == 1 and purse.bag[1].uses == 1)
+		w.run(40)
+		one.line.away = false
+		w.run(20)
+		check("what was withdrawn is undone", #purse.bag == 1 and purse.bag[1].uses == 0 and purse.spent == 0)
+		judge(w, "withdrawn while it was written")
 	end
 
 	-- What was asked comes to the store late, when nobody waits for it any more.

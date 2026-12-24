@@ -16,10 +16,16 @@ struct Blow {
     hard: int = 1
 }
 
+struct Medal {
+    name: string
+    bars: int = 0
+}
+
 saved struct Person {
     lives: [string: Life] = ["Ana": Life()]
     coins: int = 0
     gifts: Set[string] = Set([])
+    medals: [Medal] = []
 }
 
 saved remote fn strike(person: Person, name: string, blow: Blow) -> Verdict {
@@ -55,6 +61,13 @@ saved remote fn give(person: Person, gift: string, coins: int, note: string?) {
     if note == "nothing left" {
         error("a gift of nothing")
     }
+}
+
+-- A bar is a new medal in the old one's place.
+saved remote fn decorate(person: Person, name: string) {
+    let last = person.medals.pop() ?? Medal(name: name, bars: -1)
+    person.medals.push(Medal(name: last.name, bars: last.bars + 1))
+    person.coins += 100
 }
 
 var seen: [string] = []
@@ -149,4 +162,22 @@ test("a server that stops as soon as the store has it did it whole") {
     await task.wait(3)
     let person = Person.of(await join("Ana"))!
     expect(person.coins == 10 and person.gifts.has("hat"))
+}
+
+test("until the store has it, what it gives isn't there, and nothing it changes is missing") {
+    let ana = await join("Ana")
+    let person = Person.of(ana)!
+    expect(await decorate(ana, "cross"))
+    outage(seconds: 5)
+
+    spawn {
+        expect(await decorate(ana, "cross"))
+    }
+
+    await task.wait(2)
+    expect(person.coins == 100)
+    expect(person.medals.len() == 1 and person.medals[1].bars == 1)
+    await task.wait(20)
+    expect(person.coins == 200)
+    expect(person.medals.len() == 1 and person.medals[1].bars == 1)
 }

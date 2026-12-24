@@ -3531,15 +3531,18 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		return was.of
 	end
 	-- Finds what the trade changed in a value: gives the value until the
-	-- trade has ended, and the change, or nil when there is none.
+	-- trade has ended, and the change, or nil when there is none. In a
+	-- list, what one save's own change puts in the place of another item is
+	-- there at once, as what is set in a field or at a key is. In a trade
+	-- (not `alone`) it is given and taken, as any other item.
 	local split
-	local function split_items(shape: any, was: any, now: any): (any, any)
-		local change = { gained = {}, lost = {}, parts = {}, of = now }
+	local function split_items(shape: any, was: any, now: any, alone: boolean): (any, any)
+		local change = { gained = {}, lost = {}, parts = {}, of = now, swapped = {} }
 		if shape.list then
 			local number = shape.list == "int" or shape.list == "number"
 			if number and #now == #was.parts then
 				for i, item in was.parts do
-					now[i], change.parts[i] = split(shape.list, item, now[i])
+					now[i], change.parts[i] = split(shape.list, item, now[i], alone)
 				end
 				return now, if next(change.parts) ~= nil then change else nil
 			end
@@ -3557,7 +3560,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 					left[item] -= 1
 					stayed[item] = (stayed[item] or 0) + 1
 					if not plain then
-						_, change.parts[item] = split(shape.list, notes[item], item)
+						_, change.parts[item] = split(shape.list, notes[item], item, alone)
 					end
 				else
 					table.insert(change.gained, { i, item })
@@ -3568,7 +3571,17 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				if (stayed[key] or 0) > 0 then
 					stayed[key] -= 1
 				else
-					table.insert(change.lost, { i, item })
+					local at = nil
+					if alone and not plain then
+						for n, gained in change.gained do
+							at = if gained[1] == i then n else at
+						end
+					end
+					if at ~= nil then
+						table.insert(change.swapped, { was = item, now = table.remove(change.gained, at)[2] })
+					else
+						table.insert(change.lost, { i, item })
+					end
 				end
 			end
 			for i = #change.gained, 1, -1 do
@@ -3586,22 +3599,25 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 					change.gained[k] = item
 					now[k] = nil
 				elseif not shape.set then
-					now[k], change.parts[k] = split(shape.map, was.parts[k], item)
+					now[k], change.parts[k] = split(shape.map, was.parts[k], item, alone)
 				end
 			end
 			change.counts = number
 		end
-		if next(change.gained) == nil and next(change.lost) == nil and next(change.parts) == nil then
+		if
+			next(change.gained) == nil and next(change.lost) == nil and next(change.parts) == nil
+			and #change.swapped == 0
+		then
 			return now, nil
 		end
 		return now, change
 	end
-	function split(shape: any, was: any, now: any): (any, any)
+	function split(shape: any, was: any, now: any, alone: boolean): (any, any)
 		if type(shape) ~= "string" and shape.maybe then
 			if was == nil or now == nil then
 				return nil, if was == now then nil else { was = was, now = now, gift = was == nil }
 			end
-			return split(shape.maybe, was, now)
+			return split(shape.maybe, was, now, alone)
 		elseif shape == "int" or shape == "number" then
 			local held = math.min(was, now)
 			return held, if was == now then nil else { was = was, now = now, held = held }
@@ -3617,11 +3633,11 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			local parts = {}
 			for _, field in shape.fields do
 				local name = field[1]
-				now[name], parts[name] = split(field[2], was.parts[name], now[name])
+				now[name], parts[name] = split(field[2], was.parts[name], now[name], alone)
 			end
 			return now, if next(parts) ~= nil then { of = now, parts = parts, unread = was.unread } else nil
 		end
-		return split_items(shape, was, now)
+		return split_items(shape, was, now, alone)
 	end
 	-- Ends a trade's change to a value, which may have changed since: gives
 	-- what the trade gave when it is `done`, or else what it took.
@@ -3659,6 +3675,12 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 				ended(item_shape, k, part, done)
 			elseif v[k] ~= nil or part.held ~= nil then
 				v[k] = ended(item_shape, v[k], part, done)
+			end
+		end
+		for _, item in if done then {} else change.swapped do
+			local at = table.find(v, item.now)
+			if at ~= nil then
+				v[at] = restored(item_shape, item.was)
 			end
 		end
 		for k, item in if done then change.gained else change.lost do
@@ -3750,8 +3772,8 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 		local ea, eb = encoded(saved, ra), encoded(saved, rb)
 		local ran, err = pcall(change, ra, rb)
 		local ta, tb = changes(saved, sa, ea), changes(saved, sb, eb)
-		local _, ca = split(shape, na, ra)
-		local _, cb = split(shape, nb, rb)
+		local _, ca = split(shape, na, ra, false)
+		local _, cb = split(shape, nb, rb, false)
 		local kept: boolean? = nil
 		local function finish(did: boolean)
 			ended(shape, ra, ca, did)
@@ -3969,7 +3991,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 					far = far or ask.far
 					i += 1
 				else
-					local _, change = split(shape, was, record)
+					local _, change = split(shape, was, record, true)
 					ended(shape, record, change, false)
 					was = noted(shape, record)
 					now, i = before, 1
@@ -3979,7 +4001,7 @@ local function rivet_saved_start(kinds: { any }, products: { [number]: { any } }
 			end
 			local trade = changes(saved, session, before)
 			if trade.any or far then
-				local _, change = split(shape, was, record)
+				local _, change = split(shape, was, record, true)
 				trade.asks = list
 				session.trade = trade
 				shown(saved, record)
