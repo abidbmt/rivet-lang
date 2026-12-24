@@ -130,6 +130,8 @@ add('host', *[part('charge', a, a + 3.6, .1, 1.6, .9, 100) for a in (8.4, 16.0)]
 add('chest', mix((part('tomb', .1, 2.9, .05, .4, 1, 45), 0, 0), (hit('chest', 1.09, .8, .5), -2, 2.7)))
 add('gate', part('tomb', 5.9, 8.6, .05, .8, .85, 40)); add('found', mix((part('shing', .1, .8, .003, .5, 1., 1500), 0, 0), (part('leather', .3, .7, .01, .2), -8, 0)))
 
+add('splash', *[fade(part('puddle', t - .03, t + .4, .004, .25, by, 180), .002, .2) for t, by in [(.9, 1.), (2.36, 1.08), (3.86, .95), (5.3, 1.), (13.9, 1.05), (22.3, .97)]])
+
 parts, at, rows = [np.zeros(R // 5)], .2, {}
 for n, x in S.items(): rows[n] = [round(at, 4), round(at + len(x) / R, 4)]; parts += [x, np.zeros(int(.12 * R))]; at += len(x) / R + int(.12 * R) / R
 y = np.concatenate(parts).astype(np.float32); os.makedirs(out, exist_ok=True)
