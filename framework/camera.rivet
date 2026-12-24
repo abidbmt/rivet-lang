@@ -1,8 +1,8 @@
 -- One camera that several rules can ask. A game ranks its rules in one list, `Views(rules: [("dead", dead), ("foot",
 -- foot)])`. Each says in a few lines the `View` it wants now, or `nil`. In every frame the first that wants one has the
 -- picture. From one to the next it glides by itself, but goes dark for a blink when they are more than 40 studs apart,
--- and it never stands in a wall. It doesn't give the picture back to Roblox's own camera, so ordinary play needs a rule
--- too: the last one, which always wants a picture.
+-- and it never stands in a wall. Ordinary play needs a rule too: the last one, which always wants a picture. A game that
+-- plays with Roblox's own camera says `borrows: true` instead, and has it back whenever no rule wants the picture.
 --
 --     use rivet.camera.{View, Views}
 --     use rivet.gaze.{Gaze}
@@ -317,6 +317,13 @@ fn free_of_parts(from: Vector3, to: Vector3) -> number {
     1
 }
 
+-- How Roblox's own camera was when a rule took the picture.
+struct Lent {
+    kind: Enum.CameraType
+    wide: number
+    at: CFrame
+}
+
 pub struct Views {
     -- First come those that matter most.
     rules: [(string, fn(number) -> View?)]
@@ -331,6 +338,11 @@ pub struct Views {
     -- The tag of what turns see-through while it stands between the camera and the player, or right before the camera:
     -- pillars, trees, lamps.
     clears: string = ""
+
+    -- For a game with Roblox's own camera: that has the picture whenever no rule wants it, as after two seconds that show
+    -- who caught the player. The picture goes dark for a blink on its way back, and the player looks where they did before.
+    borrows: bool = false
+    lent: Lent? = nil
 
     -- The eye that has the picture now, without any glide or shake: for all that is aimed.
     at: CFrame = CFrame.identity
@@ -381,12 +393,11 @@ pub struct Views {
     -- Once in each frame, after everything is drawn. `shake` moves only the picture.
     fn draw(self, dt: number, shake: CFrame = CFrame.identity) {
         let camera = workspace.CurrentCamera ?? return
-        self.move(dt)
-        let shown = self.shown ?? return
-        camera.CameraType = .Scriptable
-        camera.FieldOfView = self.wide
-        camera.CFrame = shown * shake
-        self.see_past(shown.Position, dt)
+        self.show(camera, dt, shake)
+
+        if let shown = self.shown {
+            self.see_past(shown.Position, dt)
+        }
 
         if self.dark > 0 or self.shade != nil {
             self.show_dark()
@@ -400,6 +411,30 @@ pub struct Views {
             board.Visible = self.explains
             board.Text = self.told()
         }
+    }
+
+    -- Sets the camera, and nothing else.
+    fn show(self, camera: Camera, dt: number, shake: CFrame = CFrame.identity) {
+        if self.borrows and self.lent == nil {
+            self.shown = camera.CFrame
+            self.wide = camera.FieldOfView
+        }
+
+        let wanted = self.move(dt)
+
+        if self.borrows {
+            if not wanted {
+                self.give_back(camera, dt)
+                return
+            }
+
+            self.lent = self.lent ?? Lent(kind: camera.CameraType, wide: camera.FieldOfView, at: camera.CFrame)
+        }
+
+        let shown = self.shown ?? return
+        camera.CameraType = .Scriptable
+        camera.FieldOfView = self.wide
+        camera.CFrame = shown * shake
     }
 
     -- What stands before the player's head, sides or legs turns see-through, and solid again after.
@@ -459,8 +494,33 @@ pub struct Views {
         if let free = self.free { free(from, to) } else { free_of_parts(from, to) }
     }
 
-    -- What `draw` shows, without a screen.
-    fn move(self, dt: number) {
+    -- Dark first, then the camera as it was, and clear again.
+    fn give_back(self, camera: Camera, dt: number) {
+        if let lent = self.lent {
+            self.darkens = true
+            self.clear(dt)
+
+            if not self.darkens {
+                camera.CameraType = lent.kind
+                camera.FieldOfView = lent.wide
+                camera.CFrame = lent.at.Rotation + camera.CFrame.Position
+                self.lent = nil
+                self.rule = ""
+                self.view = nil
+
+                for (part, _) in self.cleared {
+                    part.LocalTransparencyModifier = 0
+                }
+
+                self.cleared.clear()
+            }
+        } else {
+            self.clear(dt)
+        }
+    }
+
+    -- What `draw` shows, without a screen, and whether a rule wants the picture.
+    fn move(self, dt: number) -> bool {
         if self.free == nil {
             let bodies = self.except.copy()
 
@@ -476,9 +536,11 @@ pub struct Views {
         for (name, rule) in self.rules {
             if let view = rule(dt) {
                 self.take(name, view, dt)
-                return
+                return true
             }
         }
+
+        false
     }
 
     fn take(self, name: string, view: View, dt: number) {
