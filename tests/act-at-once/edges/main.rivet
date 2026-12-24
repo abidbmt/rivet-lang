@@ -3,12 +3,18 @@ use wire.{Wire, connect}
 
 -- The library's edges, each on one server and one screen with a network between them: late and lost
 -- hands, machines that stand still, things that come and go, and what a message may tell.
+pub value struct Able {
+    drive: number
+    shoot: number
+}
+
 pub struct Near {
     x: number = 0
     acts: int = 0
     big: number = 1000000
     clock: number = 90
     since: Since = Since()
+    able: Able = Able(drive: 1, shoot: 0.5)
 }
 
 pub struct Own {
@@ -885,6 +891,21 @@ test("a new `Since` in the own part of what no player leads runs too") {
     one.own().rest = Since()
     r.run(61)
     expect(one.own().rest.steps() == 60)
+}
+
+test("a value struct is the same one in every copy") {
+    let ana = await join("Ana")
+    let hurt = Able(drive: 0.5, shoot: 0.5)
+    let r = rig(ana)
+    let one = r.server.add(ana)
+    let other = r.server.add()
+    r.run(60)
+    expect(one.near.able == Able(drive: 1, shoot: 0.5) and r.own().able == one.near.able)
+    one.near.able = hurt
+    other.near.able = hurt
+    r.run(60)
+    expect(r.own().able == hurt and r.screen.at.thing(other.id)?.near.able == hurt)
+    expect(r.screen.at.thing(one.id)?.near.able == Able(drive: 0.5, shoot: 0.5))
 }
 
 test("what is built on a host hears of every step and every event") {

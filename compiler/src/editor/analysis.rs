@@ -1576,7 +1576,7 @@ pub fn sig_text(s: &Sig) -> String {
     let ret = if s.ret == ApiType::Unit {
         String::new()
     } else {
-        format!(" -> {}", api_ty(&s.ret))
+        format!(" -> {}{}", if s.each { "..." } else { "" }, api_ty(&s.ret))
     };
     let generics = if s.generics.is_empty() {
         String::new()

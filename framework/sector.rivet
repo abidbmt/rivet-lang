@@ -82,6 +82,10 @@ fn packed(value: any, place: string) -> any {
     let items = value as? [string: any] ?? error("{place} holds something that a data store can't keep")
 
     if table.isfrozen(items) {
+        if (value as? [any])!.len() == 0 {
+            error("{place} holds a value struct: from a data store, `==` wouldn't know it again. Make it a plain struct")
+        }
+
         error("{place} holds an enum's case that has no values, of an enum whose other cases have some: from a data store, `==` wouldn't know it again. Give it a value, or keep it as an enum of its own")
     }
 

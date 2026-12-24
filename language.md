@@ -2155,7 +2155,7 @@ client {
 
 ### Files
 
-A game is a folder of `.rivet` files, each a module with names of its own. `pub` lets other files use a name; `use file.{names}` brings them in, and `use shared.look.{GOLD}` reads `shared/look.rivet`. A file runs after the files it uses, every file is part of the game, and `main.rivet` runs last. Functions, structs and enums can be used both ways around a circle of `use`s; a value, or a line that runs at the start, only from a file that ran before. Structs, enums and remotes have one name in the whole game. No file or folder of a game is named `rivet`: that is Rivet's framework.
+A game is a folder of `.rivet` files, each a module with names of its own. `pub` lets other files use a name; `use file.{names}` brings them in, and `use shared.look.{GOLD}` reads `shared/look.rivet`. A file runs after the files it uses, every file is part of the game, and `main.rivet` runs last. Functions, structs and enums can be used both ways around a circle of `use`s; a value, or a line that runs at the start, only from a file that ran before. A struct or enum that isn't `pub` is its file's own, so two files can each have a `Body`; `pub` types, saved and player structs, and remotes have one name in the whole game. No file or folder of a game is named `rivet`: that is Rivet's framework.
 
 ```rivet
 -- gems.rivet

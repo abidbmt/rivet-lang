@@ -5,6 +5,46 @@ Every change to how Rivet code looks, newest first: what was written before, wha
 
 ## 24 December 2026
 
+### A struct that isn't `pub` is its file's own
+
+Two files of a game could not both have a `struct Body`, though neither showed it to anybody, so one of them became `RoadBody`. Now a struct, an enum, a trait or a `type` that isn't `pub` belongs to its file, as a function always did. `pub` types, `saved` and `player` structs, and remotes still have one name in the whole game: Roblox and saved data know them by it. [Files](tour/13-files.md)
+
+```rivet,before
+-- road.rivet, in a game whose vehicle.rivet has a `Body` too
+struct RoadBody {
+    weight: int
+}
+```
+
+```rivet,new
+-- road.rivet, in a game whose vehicle.rivet has a `Body` too
+struct Body {
+    weight: int
+}
+```
+
+### A CFrame's methods give a Vector3
+
+`PointToObjectSpace` and the five like it take one place or several, and gave `any`, so each call was followed by its type. Now one place gives a Vector3, and two give two. [Rivet's words and Roblox's](reference/builtins.md)
+
+```rivet,before
+fn beside(car: Part, place: Vector3) -> number {
+    let there: Vector3 = car.CFrame.PointToObjectSpace(place)
+    there.X
+}
+```
+
+```rivet,new
+fn beside(car: Part, place: Vector3) -> number {
+    car.CFrame.PointToObjectSpace(place).X
+}
+
+fn ends(car: Part) -> number {
+    let (front, back) = car.CFrame.PointToWorldSpace(Vector3(0, 0, -6), Vector3(0, 0, 6))
+    front.Y - back.Y
+}
+```
+
 ### A field says how fine it is sent
 
 Four games packed what they send by hand: a second struct of whole numbers beside the real one, and two functions that turn one into the other. Now the field says it, and the second struct and both functions go. The server keeps its own value whole; only the copy that is sent is rounded. `@sent(never)` leaves a field out. [How fine a number goes](guides/remotes.md#how-fine-a-number-goes)

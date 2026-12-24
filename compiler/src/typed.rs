@@ -1379,6 +1379,11 @@ pub struct Program {
     /// out (`crate::proofs`); empty at `-O0`.
     pub proven: Proven,
     pub types: Types,
+    /// The Luau's name for each struct and enum that isn't `pub` and is
+    /// named as another file's: the second `Body` is `Body_2` there, and
+    /// `Body` in every message (`Program::name_apart`).
+    pub struct_again: HashMap<StructId, String>,
+    pub enum_again: HashMap<EnumId, String>,
     /// What properties and blocks follow, each a set the writer names:
     /// what changes it, and so runs them again. Made by `crate::follow`.
     pub shows: Vec<ShowKey>,
@@ -1695,6 +1700,17 @@ impl Program {
             .filter(|(_, (name, _, _))| !def.unsent(name))
             .map(|(t, _)| t)
             .collect()
+    }
+
+    /// Gives the types named as another file's their own names, for the
+    /// writer: `types` keeps the written one, which messages show.
+    pub fn name_apart(&mut self) {
+        for (s, name) in std::mem::take(&mut self.struct_again) {
+            self.structs[s as usize].name = name;
+        }
+        for (e, name) in std::mem::take(&mut self.enum_again) {
+            self.enums[e as usize].name = name;
+        }
     }
 
     /// Notes what each struct and enum a remote carries holds, at any

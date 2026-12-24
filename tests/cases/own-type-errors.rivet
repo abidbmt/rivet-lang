@@ -1,0 +1,37 @@
+-- Rivet's own type names, and a game's type named as one of Roblox's.
+
+struct Moment {
+    second: int
+}
+
+enum Rich {
+    Yes
+    No
+}
+
+type Lifetime = Model {
+    Lamp: BasePart
+}
+
+trait Fit {
+    fn size(self) -> int
+}
+
+struct Vector3 {
+    lanes: int
+}
+
+fn passed(moment: Moment, rich: Rich) -> int {
+    match rich {
+        Yes => moment.second
+        No => 0
+    }
+}
+
+fn lane(at: Vector3) -> int {
+    at.lanes
+}
+
+fn of_part(part: Part) -> int {
+    lane(part.Position)
+}
