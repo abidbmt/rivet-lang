@@ -89,16 +89,17 @@ What the study of 24 December says about it:
 
 ## Ready to play
 
-In grey boxes: the numbers hold. The owner plays them one by one since the evening of 24 December, and says what is good.
+In grey boxes. By the night of 24 December the owner had played all seven, and new builds follow their words.
 
-| What | Where it stands on 24 December |
-|---|---|
-| The farm | Final for a first fight. One corner is finished in its art |
-| The road | One armoured car, with programs in the free seats |
-| The crypt | Swords, the rush of 40, loot that stays. **Played:** enemies shoved the player and slid behind their back, no sound cues, weak models and animations. Mending the movement comes first, then fighters, place and sound |
-| The depot | 1,200 units, up to the server's limit |
-| The first evening | 38 against 100, programs in every free seat. A hundred evenings played by programs held together |
-| Beside the slices | Two cars that touch at 700 km/h, and an F-16. **The race, played:** the right direction, not fun to drive yet. Sliding has to be how one takes a corner, and nothing unseen may hold the car. It is built anew, with a look and a sound |
+| What | The owner | What it becomes |
+|---|---|---|
+| The farm | "So far the most impressive one" | Rifles held as soldiers hold them, hands that aren't stiff, better sound, a replay that is exact |
+| The F-16 | "Pretty good", "going into the right direction" | Its real flight, a stick that answers the hand, its shape and its sound |
+| The road | "Pretty decent" | A steadied gun and a zoom (done), hits and an engine with their causes, vehicles, valley and sound |
+| The race | "The right direction", "not quite fun" | Sliding is how one takes a corner, and nothing unseen holds the car |
+| The crypt | Shoved about by enemies who then stood behind them, no sound cues | Movement first, then fighters, place and sound |
+| The depot | "Not fun at all": a swarm on too small a map, and guns that beat whoever attacks | Squads instead of single men, several times the room, guns as a choice, several places worth holding |
+| The first evening | "Not fun at all": where to go, what to do, and bots like props | Twenty good minutes with one squad and one goal. Its soldiers get a mind of their own task |
 
 ## The language
 
@@ -131,13 +132,14 @@ It also gets what nearly every excellent Roblox game builds for itself: weapons 
 | Slice | What you do |
 |---|---|
 | The farm | A rifle fight around a farmhouse, 2 to 8 players and bots |
-| The first evening | 20 to 40 players of one community against AI, one named character each, a truck that breaks and can be mended, medics, capture and rescue, and an officer with a map. Five places change hands, and the front is kept until the next evening |
+| The first evening | First twenty minutes with one squad: ride out, take one place, hold it. When those are good, 20 to 40 players of one community against AI, one named character each, medics, capture and rescue, an officer with a map, and a front that is kept until the next evening |
 | The road | Crew an armoured car, hit a target at 1,200 m, watch what killed you |
 | The crypt | Three friends, swords, a rush of 40 enemies, loot that is still there tomorrow |
-| The depot | Command 600 units a side, fed by a factory |
+| The depot | Command an army of squads over several places worth holding, fed by a factory |
 
 - **Grey boxes first,** until it feels right. Then one corner is finished completely, and only then the rest.
-- **Numbers judge first,** then an agent that hasn't seen the code, then the owner. The one who builds never judges. Only the owner calls a game done.
+- **Somebody watches it played.** Three minutes on film, as one who opens it for the first time, and the five worst things are mended before the owner gets it. The first evening passed a hundred evenings played by programs. In its first two minutes the owner found it no fun, and nobody of us had watched one fight. A program's number shows that something holds, never that it is fun.
+- **Then numbers,** then an agent that hasn't seen the code, then the owner. The one who builds never judges. Only the owner calls a game done.
 - **Art and sound cost nothing:** free packs whose license allows it, each on a list with maker, source and license. A missing line fails the build.
 
 **The farm is milsim grade.** Its guns are measured against the real rifle: weight, rate of fire, bullet speed and drop. There is no crosshair, no hit mark and no ammunition number. It must also hold these:
@@ -197,6 +199,8 @@ The rest:
 - On the owner's PC other players are drawn at most 0.7 pixels off their true path, with 0.2 hitches a second (the bars: 1.5 and 0.5). No phone has run it, and no real player's line.
 - A fight's step for 20 fighters takes 0.4 to 0.7 ms on a real server. With 140 it is 5 to 9 ms, by how fast the server is: Roblox's differ by up to 1.7 times. The aim is 6.
 - **Hard limit 2 is close, not yet held.** With the sending to every player in it, a step takes this long beside one an expert writes, in ms on the same real server: road 2.7 against 2.4, crypt 1.0 against 0.9, depot 4.0 against 3.5, farm 5.4 to 7.2 against 4.3 to 5.3. The evening with 38 players takes 5 to 13 ms, by how fast the server is, and fits. In the morning of 24 December it took 23.
+- **Soldiers that are programs don't fight yet.** On 24 December 36 attacked 12 for three minutes. Each walked 201 m to gain 44, and 2,706 shots killed one man.
+- **Reading Rivet is as hard as before.** Ten new strangers made the ten changes of the morning again: no hidden bug (one before), but as many places read twice (23, and 24 before) and as many lines. The library is harder to look into than Luau's.
 - A server commands 1,200 units, and that is its limit: 95 of 100 steps take up to 6.8 ms, in a bar of 8.
 - **No weak phone has run anything yet.** Grass, soldiers and far shapes are the risk.
 - **Nobody can stop a machine that aims.** At 200 ms it won 183 of 200 fights in the farm, and a person's program 109. Every other lie we tried gains nothing any more, or little.
