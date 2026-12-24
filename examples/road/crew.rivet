@@ -103,7 +103,8 @@ fn shoot(mover: Mover, man: Man, car: Car, turret: Turret, at: Now) {
 
     -- From where he saw it, as the vehicle carries him: his shell flies on with its speed.
     let seat = man.seat ?? return
-    let there = at.place(at.thing(seat.car) ?? return) ?? return
+    let ride = at.thing(seat.car) ?? return
+    let there = at.place(ride) ?? return
     let shell = turret.shells[gun.shell]
     let (from, way) = muzzle(car.model.table(), there.Rotation + there.Position / METRE, man.body.yaw, man.body.pitch)
     let velocity = way * shell.speed + car.motion.speed

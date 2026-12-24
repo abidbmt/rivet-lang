@@ -1,6 +1,6 @@
 use arena.{arena, screen}
 use bodies.{draw_bodies}
-use built.{build}
+use built.{build, draw_crypt}
 use fighter.{Fighter}
 use foes.{minds}
 use friends.{add_companion, companions, help_along}
@@ -67,6 +67,8 @@ on Players.entered |player, stay| {
 }
 
 client {
+    draw_crypt()
+
     screen.drawn = |dt| {
         draw_view(dt)
         draw_bodies(dt)

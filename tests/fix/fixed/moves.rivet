@@ -77,3 +77,5 @@ let busy = true
 print(busy == (not men.any(|man| man.name == "Cy")))
 print(men.count(|man| man.colour == .Red))
 print(men.first()?.name ?? "nobody")
+let tall: int? = nil
+print(tall ?? (men.len() + 1))

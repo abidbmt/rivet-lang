@@ -276,7 +276,7 @@ client fn fire_once(stats: GunStats) {
     let camera = workspace.CurrentCamera ?? return
     let from = gun.Handle.Muzzle.WorldPosition
     let target = ray(camera.CFrame.Position, camera.CFrame.Position + camera.CFrame.LookVector * 1000, except: [body])
-    let aim_at = target?.at ?? camera.CFrame.Position + camera.CFrame.LookVector * 1000
+    let aim_at = target?.at ?? (camera.CFrame.Position + camera.CFrame.LookVector * 1000)
     let toward = CFrame.lookAt(from, aim_at)
     let hits: [BasePart] = []
     let ends: [Vector3] = []
@@ -287,7 +287,7 @@ client fn fire_once(stats: GunStats) {
 
     for direction in spray(toward, stats) {
         let hit = ray(from, from + direction * stats.range, except: [body])
-        ends.push(hit?.at ?? from + direction * stats.range)
+        ends.push(hit?.at ?? (from + direction * stats.range))
 
         if let part = hit?.part {
             if let zombie = zombie_of(part) {

@@ -557,7 +557,7 @@ test("what stood at no number for a while is drawn where it is again") {
             r.run(30)
             foe.near.x = 5
             r.run(120)
-            let there = r.screen.place(r.screen.at.thing(foe.id)!)?.Position?.X ?? 0 / 0
+            let there = r.screen.place(r.screen.at.thing(foe.id)!)?.Position?.X ?? (0 / 0)
 
             if not (math.abs(there - foe.near.x) < 3) {
                 wrong.push("{kind} after {bad}: {there}")
@@ -1364,6 +1364,28 @@ test("a count goes on once after her clock jumped back, also when one of a step'
             if count != 1 {
                 wrong.push("seed {seed}, {name}, {count} times")
             }
+        }
+    }
+
+    print("wrong: {wrong.join("; ")}")
+    expect(wrong.len() == 0)
+}
+
+test("a press while the line gets a second slower sounds once") {
+    let ana = await join("Ana")
+    let wrong: [string] = []
+
+    for press in 60..95 {
+        let r = rig(ana)
+        let _ = r.server.add(ana)
+        r.run(120)
+        r.wire.ping = 1.4
+        r.run(press)
+        r.screen.hands.go.press()
+        r.run(300)
+
+        if r.heard.len() != 1 {
+            wrong.push("{press} steps later: {r.heard.len()} times")
         }
     }
 

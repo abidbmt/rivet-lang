@@ -1,0 +1,308 @@
+use flight.{Body, Inside, axes}
+use jet.{enlarged}
+use units.{STUD, air_at, dial, feet, knots}
+
+-- What the glass in front shows, in green lines that lie on the world: where the nose points, where it
+-- flies to, the horizon and how steep, the mouse's aim, the other aircraft. Numbers beside them.
+let GREEN = Color3.fromRGB(150, 255, 180)
+let DIM = Color3.fromRGB(70, 190, 110)
+
+-- One of the others: which way, how far, and the name of the player who flies it.
+pub struct Seen {
+    id: int
+    way: Vector3
+    metres: number
+    name: string?
+}
+
+struct Dials {
+    screen: ScreenGui? = nil
+
+    -- How far the numbers on each side have moved out of a frame's way, and are to move.
+    left: number = 0
+    right: number = 0
+    left_to: number = 0
+    right_to: number = 0
+    rungs: [Frame] = []
+    marks: [string: GuiObject] = [:]
+    words: [string: TextLabel] = [:]
+}
+
+client let dials = Dials()
+
+client fn words(name: string, at: UDim2, side: Enum.TextXAlignment, size: int) -> TextLabel {
+    let label = TextLabel(
+        Name: name,
+        AnchorPoint: Vector2(if side == .Right { 1 } else if side == .Center { 0.5 } else { 0 }, 0.5),
+        Position: at,
+        Size: UDim2(0, 0, 0, size + 8),
+        AutomaticSize: .X,
+        BackgroundColor3: Color3.new(0, 0, 0),
+        BackgroundTransparency: 0.5,
+        BorderSizePixel: 0,
+        TextColor3: GREEN,
+        TextStrokeTransparency: 0.2,
+        TextSize: size,
+        TextXAlignment: side,
+        Font: .Code,
+        Text: "",
+    )
+
+    dials.words[name] = label
+    label
+}
+
+client fn ring(name: string, size: int, round: bool, color: Color3) -> Frame {
+    let frame = Frame(Name: name, AnchorPoint: Vector2(0.5, 0.5), Size: UDim2(0, size, 0, size), BackgroundTransparency: 1) {
+        UIStroke(Color: color, Thickness: 2)
+        UICorner(CornerRadius: UDim(if round { 0.5 } else { 0 }, 0))
+    }
+
+    dials.marks[name] = frame
+    frame
+}
+
+client fn bar(size: UDim2, color: Color3) -> Frame {
+    Frame(AnchorPoint: Vector2(0.5, 0.5), Size: size, BackgroundColor3: color, BorderSizePixel: 0)
+}
+
+pub client fn build_dials() {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
+    let screen = ScreenGui(Name: "Dials", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui)
+
+    for i in -8..8 {
+        let below = i < 0
+        let rung = Frame(AnchorPoint: Vector2(0.5, 0.5), Size: UDim2(0, if i == 0 { 560 } else { 230 }, 0, 2), BackgroundTransparency: 1)
+
+        for side in [0, 1] {
+            let part = bar(UDim2(0.36, 0, 0, if below { 1 } else { 2 }), if below { DIM } else { GREEN })
+            part.Position = UDim2(if side == 0 { 0.18 } else { 0.82 }, 0, 0.5, 0)
+            part.Parent = rung
+        }
+
+        if i != 0 {
+            let number = TextLabel(Text: "{i * 10}", Position: UDim2(1, 6, 0.5, -9), Size: UDim2(0, 34, 0, 18), BackgroundTransparency: 1, TextColor3: GREEN, TextSize: 15, Font: .Code)
+            number.Parent = rung
+        }
+
+        rung.Parent = screen
+        dials.rungs.push(rung)
+    }
+
+    let nose = Frame(AnchorPoint: Vector2(0.5, 0.5), Size: UDim2(0, 26, 0, 26), BackgroundTransparency: 1, Parent: screen) {
+        Frame(AnchorPoint: Vector2(0.5, 0.5), Position: UDim2(0.5, 0, 0.5, 0), Size: UDim2(1, 0, 0, 2), BackgroundColor3: GREEN, BorderSizePixel: 0)
+        Frame(AnchorPoint: Vector2(0.5, 0.5), Position: UDim2(0.5, 0, 0.5, 0), Size: UDim2(0, 2, 1, 0), BackgroundColor3: GREEN, BorderSizePixel: 0)
+    }
+
+    dials.marks["nose"] = nose
+
+    ring("path", 16, true, GREEN).Parent = screen
+    ring("aim", 34, true, Color3.fromRGB(255, 255, 255)).Parent = screen
+
+    words("speed", UDim2(0.5, -300, 0.5, -6), .Right, 40).Parent = screen
+    words("left", UDim2(0.5, -300, 0.5, 38), .Right, 24).Parent = screen
+    words("height", UDim2(0.5, 300, 0.5, -6), .Left, 40).Parent = screen
+    words("right", UDim2(0.5, 300, 0.5, 38), .Left, 24).Parent = screen
+    words("power", UDim2(0.5, -300, 0.5, 72), .Right, 24).Parent = screen
+    let help = words("help", UDim2(0.5, 0, 1, -36), .Center, 20)
+    help.Size = UDim2(0, 0, 0, 50)
+    help.TextColor3 = Color3.fromRGB(230, 230, 230)
+    help.Parent = screen
+    dials.screen = screen
+}
+
+-- Where a direction in the world lies on the screen.
+client fn on_screen(camera: Camera, to: Vector3) -> (Vector2, bool) {
+    let local: Vector3 = camera.CFrame.VectorToObjectSpace(to)
+    let view = camera.ViewportSize
+    let scale = view.Y / 2 / math.tan(math.rad(camera.FieldOfView) / 2)
+    let ahead = math.max(-local.Z, 0.001)
+    (Vector2(view.X / 2 + local.X / ahead * scale, view.Y / 2 - local.Y / ahead * scale), local.Z < -0.05)
+}
+
+client fn mark(name: string, camera: Camera, to: Vector3?) {
+    let frame = dials.marks[name] ?? return
+
+    if to == nil {
+        frame.Visible = false
+    }
+
+    let (at, seen) = on_screen(camera, to ?? return)
+    frame.Visible = seen
+    frame.Position = UDim2(0, at.X, 0, at.Y)
+}
+
+-- Where the frame of another goes: around it, or at the screen's edge on the side to turn to.
+client fn edge(camera: Camera, way: Vector3) -> Vector2 {
+    let (at, seen) = on_screen(camera, way)
+    let view = camera.ViewportSize
+    let middle = view / 2
+    let local: Vector3 = camera.CFrame.VectorToObjectSpace(way)
+    let flat = Vector2(local.X, -local.Y)
+    let off = if seen { at - middle } else if flat.Magnitude > 0.001 { flat.Unit * 1e5 } else { Vector2(0, -1e5) }
+    let out = math.max(math.abs(off.X) / (middle.X - 120), math.abs(off.Y) / (middle.Y - 130), 1)
+    middle + off / out
+}
+
+let GREY = Color3.fromRGB(255, 210, 90)
+let FRIEND = Color3.fromRGB(120, 200, 255)
+
+fn far(metres: number) -> string {
+    if metres < 1000 { "{math.round(metres)} m" } else { "{string.format("%.1f", metres / 1000)} km" }
+}
+
+-- Where a side's numbers stand: in the middle, or lower or higher when a frame lies there. `taken` is from
+-- where to where the frames and their lines lie on that side. The numbers come back a little later than they
+-- go, so a frame on the border doesn't shake them.
+fn room_for(taken: [(number, number)], now: number) -> number {
+    let free = |room: number, more: number| {
+        for (top, bottom) in taken {
+            if top < room + 90 + more and bottom > room - 32 - more {
+                return false
+            }
+        }
+
+        true
+    }
+
+    if free(0, if now == 0 { 0 } else { 30 }) {
+        return 0
+    }
+
+    for room in [now, 200, -200] {
+        if room != 0 and free(room, 0) {
+            return room
+        }
+    }
+
+    now
+}
+
+-- A frame and a line for each of the others: the hunted one yellow, a player blue and with a name.
+client fn show_others(camera: Camera, others: [Seen], dt: number) {
+    let screen = dials.screen ?? return
+    let here = Set(others.map(|other| "other{other.id}"))
+
+    for (name, frame) in dials.marks {
+        if string.find(name, "other") != nil and not here.has(name) {
+            frame.Destroy()
+            dials.words[name]?.Destroy()
+            dials.marks.remove(name)
+            dials.words.remove(name)
+        }
+    }
+
+    let middle = camera.ViewportSize / 2
+    let lines: [(number, number, number)] = []
+    let left: [(number, number)] = []
+    let right: [(number, number)] = []
+
+    for other in others {
+        let name = "other{other.id}"
+        let color = if other.name == nil { GREY } else { FRIEND }
+
+        if dials.marks[name] == nil {
+            ring(name, 44, false, color).Parent = screen
+            let label = words(name, UDim2(), .Center, 24)
+            label.TextColor3 = color
+            label.Parent = screen
+        }
+
+        let spot = edge(camera, other.way)
+
+        -- The frame goes around what is drawn, 9 m wide and more: half as wide again.
+        let dots = 9.1 * enlarged(other.metres) / math.max(other.metres, 1) * middle.Y / math.tan(math.rad(camera.FieldOfView) / 2)
+        let wide = math.clamp(dots * 1.5, 44, 240)
+
+        if let frame = dials.marks[name] {
+            frame.Position = UDim2(0, spot.X, 0, spot.Y)
+            frame.Size = UDim2(0, wide, 0, wide)
+        }
+
+        let off = spot - middle
+        var line = spot.Y
+        var half = 60.0
+
+        if let label = dials.words[name] {
+            label.Text = if let who = other.name { "{who}  {far(other.metres)}" } else { far(other.metres) }
+
+            -- A letter of this font is half as wide as it is high.
+            half = math.max(half, string.len(label.Text) * 6)
+            let x = math.clamp(spot.X, half + 8, middle.X * 2 - half - 8)
+
+            -- Under its frame, over it near the bottom, and past the line of one that lies there already.
+            let down = if off.Y > 150 { -1 } else { 1 }
+            line = spot.Y + (wide / 2 + 20) * down
+
+            for (at, half_there, y) in lines {
+                if math.abs(at - x) < half_there + half and math.abs(y - line) < 28 {
+                    line = y + 28 * down
+                }
+            }
+
+            lines.push((x, half, line))
+            label.Position = UDim2(0, x, 0, line)
+        }
+
+        if math.abs(off.X) - math.max(half, wide / 2) < 500 and math.abs(off.X) + math.max(half, wide / 2) > 290 {
+            let span = (math.min(off.Y - wide / 2 - 2, line - middle.Y - 16), math.max(off.Y + wide / 2 + 2, line - middle.Y + 16))
+            (if off.X < 0 { left } else { right }).push(span)
+        }
+    }
+
+    dials.left_to = room_for(left, dials.left_to)
+    dials.right_to = room_for(right, dials.right_to)
+    let part = 1 - math.exp(-dt * 14)
+    dials.left = math.lerp(dials.left, dials.left_to, part)
+    dials.right = math.lerp(dials.right, dials.right_to, part)
+
+    for (name, side, at) in [("speed", -1, -6), ("left", -1, 38), ("power", -1, 72), ("height", 1, -6), ("right", 1, 38)] {
+        if let label = dials.words[name] {
+            label.Position = UDim2(0.5, side * 300, 0.5, at + (if side < 0 { dials.left } else { dials.right }))
+        }
+    }
+}
+
+client fn say(name: string, text: string) {
+    if let label = dials.words[name] {
+        label.Text = text
+    }
+}
+
+fn whole(value: number) -> string {
+    "{math.round(value)}"
+}
+
+pub client fn show_dials(camera: Camera, body: Body, inside: Inside, throttle: number, aim: Vector3?, others: [Seen], help: string, dt: number) {
+    let (_, _, back) = axes(body)
+    let nose = back * -1
+    mark("nose", camera, nose)
+    mark("path", camera, if body.speed.Magnitude > 1 { body.speed.Unit } else { nil })
+    mark("aim", camera, aim)
+    show_others(camera, others, dt)
+
+    -- The rungs lie on the world at the nose's heading.
+    let flat = Vector3(nose.X, 0, nose.Z)
+    let ahead = if flat.Magnitude > 0.01 { flat.Unit } else { Vector3(0, 0, -1) }
+    let look = camera.CFrame
+    let tilt = math.deg(math.atan2(look.RightVector.Y, look.UpVector.Y))
+
+    for (k, rung) in dials.rungs.enumerate() {
+        let steep = math.rad((k - 9) * 10)
+        let (at, seen) = on_screen(camera, ahead * math.cos(steep) + Vector3.yAxis * math.sin(steep))
+        let from_nose = math.abs(math.asin(math.clamp(nose.Y, -1, 1)) - steep)
+        rung.Visible = seen and (k == 9 or from_nose < 0.35)
+        rung.Position = UDim2(0, at.X, 0, at.Y)
+        rung.Rotation = tilt
+    }
+
+    let height = body.at.Y * STUD
+    let speed = body.speed.Magnitude
+    say("speed", whole(knots(dial(speed, height))))
+    say("left", "M {string.format("%.2f", speed / air_at(height).sound)}   {string.format("%.1f", inside.load)} g   {whole(inside.alpha)}°")
+    say("height", "{whole(feet(height) / 10)}0")
+    say("right", "{whole(feet(body.speed.Y) * 60 / 100)}00 ft/min   {whole((math.deg(math.atan2(nose.X, -nose.Z)) + 360) % 360)}°")
+    say("power", "{whole(throttle * 100)}%{if body.power > 78 { "  BURNER" } else { "" }}   {whole(inside.fuel)} kg")
+
+    say("help", help)
+}

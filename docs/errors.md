@@ -96,6 +96,25 @@ main.rivet:8:8: error[syntax]: `!` before a value is `not` in Rivet
 
 `!`, `&&`, `||`, `~=`, `#list`, `elseif`, `function`, `then` and `end`, `part:Destroy()`, `'text'` and a table's `{ }` each name what Rivet writes. Where there is only one way to write it, `rivet fix` does.
 
+### `??` with more than one value after it
+
+```rivet,fails
+fn cut(left: int?, size: int) -> int {
+    left ?? size - 2
+}
+
+print(cut(nil, 8))
+```
+
+```text
+main.rivet:2:5: error[syntax]: `??` takes all of `size - 2`, so write its brackets: `left ?? (size - 2)`
+  2 |     left ?? size - 2
+    |     ^^^^^^^^^^^^^^^^
+   help: or `(left ?? size) - 2`, if that is what is meant
+```
+
+`??` takes all of what follows it, so `left ?? size - 2` gives `left` whole and never takes 2 from it. It could be read the other way too, so the brackets say which is meant. `rivet fix` writes what the line did.
+
 ### a word of Rivet's own as a name
 
 ```rivet,fails
@@ -908,6 +927,59 @@ main.rivet:4:11: error[side]: `round` lives on the server, and this runs on the 
 
 A name on one side doesn't exist on the other. Send it: a [`synced var`](guides/synced.md) for state every client shows, a [client remote](guides/remotes.md) for a moment, or `client let` for the client's own.
 
+A `let` of a list or struct is on both sides while no code changes it. The top lines of a file run on the server, so a line that changes it, itself or through a method, makes it the server's:
+
+```rivet,fails
+struct Field {
+    walls: [Vector3] = []
+
+    fn wall(self, at: Vector3) {
+        self.walls.push(at)
+    }
+}
+
+let field = Field()
+field.wall(Vector3(0, 0, 9))
+
+client {
+    print(field.walls.len())
+}
+```
+
+```text
+main.rivet:13:11: error[side]: `field` lives on the server, and this runs on the client
+  13 |     print(field.walls.len())
+     |           ^^^^^
+    help: `field.wall(...)` changes the server's alone. Make it whole in a function, and give the client its own: `client let mine = made()`
+```
+
+Make it whole in a function, and each side has its own, with the walls in it:
+
+```rivet
+struct Field {
+    walls: [Vector3] = []
+
+    fn wall(self, at: Vector3) {
+        self.walls.push(at)
+    }
+}
+
+fn made() -> Field {
+    let field = Field()
+    field.wall(Vector3(0, 0, 9))
+    field
+}
+
+let field = made()
+client let mine = made()
+
+client {
+    print(mine.walls.len())
+}
+
+print(field.walls.len())
+```
+
 ### name the player first
 
 ```rivet,fails
@@ -1691,6 +1763,7 @@ A warning marks code that checks but is likely a slip. It never stops a build, a
 | a `loop` that waits and never ends, straight in a file | no line after it runs, and the game's tests never begin | `every(5) { ... }`, or `spawn { loop { ... } }` |
 | `if n >= 1 { } else if n >= 5 { }` | the first test takes all of the second's numbers, so that branch never runs | put the narrower test first |
 | `list.remove(i)` in a `for` over the same list, itself or in a function it calls | the rest move down a place, so the loop passes over the next one | `list.retain(\|item\| ...)`, or walk a copy, `for item in list.copy()` |
+| `spare.paint.shine = 1`, where `let spare = gold.copy()` | `copy()` copies one level, so the paint is still the one `gold` holds, and both change | `spare.paint = spare.paint.copy()` on the line before; where both are meant to change, `gold.paint.shine = 1` |
 | `part.Color = red` then `part.Color = orange`; `Part(Position: p, CFrame: c)` | the first is lost | remove it, or set what it was meant for |
 | a function's `ScreenGui(Parent: gui)` made as a line of another Instance's block | the block puts it in that Instance, so its own `Parent` is lost | make it on a line of its own, before the block |
 | `buyer.coins -= cost` then `seller.coins += cost`, two players' saves | a server that stops between the two saves loses the coins or doubles them | `Purse.trade(a, b, \|x, y\| { ... })`, which saves both or neither |

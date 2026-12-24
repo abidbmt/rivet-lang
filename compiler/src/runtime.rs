@@ -5815,10 +5815,10 @@ local function rivet_remove(e: any, h: number)
 		e[k][s] = nil
 	end
 end
-local function rivet_has(e: any, h: number): boolean
+@native local function rivet_has(e: any, h: number): boolean
 	return e[5][h % 16777216] == h
 end
-local function rivet_slot(e: any, h: number, ...): number
+@native local function rivet_slot(e: any, h: number, ...): number
 	local s = h % 16777216
 	if e[5][s] == h then
 		return s

@@ -2,7 +2,7 @@ use arena.{arena}
 use crew.{seen_by}
 use ground.{Valley}
 use chance.{bell}
-use hit.{Machine, Stage, hit, machine, near_miss}
+use hit.{Machine, Stage, hit, new_machine, near_miss}
 use rays.{meets}
 use seats.{crew_of, numbered}
 use shells.{Shell, fly}
@@ -54,7 +54,7 @@ pub var falls: [Fall] = []
 
 -- The armour and the parts of a vehicle.
 pub fn machine_of(car: Car) -> Machine {
-    let found = machines[car.number] ?? machine(car.model.table())
+    let found = machines[car.number] ?? new_machine(car.model.table())
     machines[car.number] = found
     found
 }

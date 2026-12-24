@@ -1,6 +1,6 @@
 # The crypt
 
-The slice of the plan with swords (step 7): three friends, a crypt under a chapel, and a rush of forty. Everything is in grey boxes until the fight feels right. It holds the fight, from the steps to the chest, through the rush and out, and what you carry out of it.
+The slice of the plan with swords (step 7): three friends, a crypt under a chapel, and a rush of forty. The fighters are boxes until the fight feels right; the crypt round them is stone. It holds the fight, from the steps to the chest, through the rush and out, and what you carry out of it.
 
 You are not a Roblox character. A fighter is a thing of [rivet.act](../../framework/act.md): one step moves it, 60 times a second, on the server and at once on your own machine. An enemy is the same thing, whose keys the server presses.
 
@@ -16,12 +16,18 @@ The fight itself is every game's: [rivet.moves](../../framework/moves.rivet) is 
 
 **The enemies are fair.** They see by the light you carry and hear your steps, so with the shield up you creep past their backs. Two strike at you at a time at most, and a brute strikes alone. Whoever you don't see waits longer, and a mark at the edge of sight shows their blow half a second or more before it lands.
 
+**You hear a blow before you see it.** A light one is told by a short, high rasp or bark; a heavy one by a long, low growl that grows, with steel dragged up. Each kind of enemy has its own voice, from where it stands. The warning ends as the blade cuts, and breaks off when its owner is struck. A blow at you is louder than anything, and louder still from behind; everything else hushes for a moment. After it come your own blows, then the fights of others, then steps, and the room last. The room falls silent before the rush.
+
 | File | What it holds |
 |---|---|
 | [numbers.rivet](numbers.rivet) | Every number that tunes the fight, under its name |
 | [kinds.rivet](kinds.rivet) | Who fights here: a kind of fighter, player or enemy, is one entry with its moves, its habits and its letter on the map |
 | [map.rivet](map.rivet) | The crypt, 90 by 60 metres, a letter for each metre and a half: walls for bodies, blades and looks |
-| [built.rivet](built.rivet) | The grey parts made from it |
+| [rooms.rivet](rooms.rivet), [looks.rivet](looks.rivet) | The rooms and passages found in the map's letters, and what makes each its own |
+| [masonry.rivet](masonry.rivet) | Which stone lies where, worked out from the map: a changed map builds itself anew |
+| [built.rivet](built.rivet) | The dark blocks behind the stone that stop a look and a sound, and the stone on each screen |
+| [lamps.rivet](lamps.rivet), [chest.rivet](chest.rivet) | Torches, candles, the moon on the steps, the air; the chest and its shrine |
+| [placed.rivet](placed.rivet) | The test that nothing drawn stands more than a hand into the open floor |
 | [fighter.rivet](fighter.rivet) | What a fighter is, who knows what of them, and where [the fight](../../docs/guides/swords.md) finds its part of it |
 | [fight.rivet](fight.rivet) | The step: the fight, then the legs, and lying until a friend helps |
 | [foes.rivet](foes.rivet) | The enemies, led by [rivet.turns](../../framework/turns.rivet): who stands where |
@@ -35,12 +41,18 @@ The fight itself is every game's: [rivet.moves](../../framework/moves.rivet) is 
 | [friends.rivet](friends.rivet) | The friends the game plays for whoever is missing |
 | [arena.rivet](arena.rivet) | The fighters on the server and on each screen |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [hud.rivet](hud.rivet), [signs.rivet](signs.rivet) | The controls, the camera, what you are told, the marks at the edge of sight |
-| [bodies.rivet](bodies.rivet), [blows.rivet](blows.rivet), [sounds.rivet](sounds.rivet) | The fighters as boxes, what each end of a blow looks like, sounds |
+| [bodies.rivet](bodies.rivet), [blows.rivet](blows.rivet) | The fighters as boxes, and what each end of a blow looks like |
+| [sounds.rivet](sounds.rivet) | Every sound, how loud it is and how far it carries, and what each kind of fighter sounds of |
+| [bodies_heard.rivet](bodies_heard.rivet) | The warning before a blow, steps, falls, the player's own breath, and where their ears are |
+| [fight_heard.rivet](fight_heard.rivet), [room_heard.rivet](room_heard.rivet) | What each end of a blow sounds of; torches, drips, the wind, and the rush as it comes |
+| [takes.rivet](takes.rivet), [sound/](sound/credits.md) | Where each sound lies in the one uploaded file, whose recordings they are, and how they are cut |
 | [taught.rivet](taught.rivet) | What the crypt teaches, a key and a few words the first time each is needed, never again to whoever has done it |
 | [why.rivet](why.rivet) | What felled you: the last blows, and what each cause did to them |
 | [person.rivet](person.rivet) | Somebody at the keys who sees the screen a fifth to a quarter of a second late, for tests and films |
 | [guide.rivet](guide.rivet) | Shows that script the way through a whole visit |
-| [played.rivet](played.rivet) | The tests |
+| [played.rivet](played.rivet), [sound_played.rivet](sound_played.rivet) | The tests, and those of what a player hears |
+
+**One finds the way by looking.** The moon shines down the steps at the end of the long passage, and the shrine with the chest glows gold at the end of the other. The hall has red cloth, one room is full of bones, one lies under water.
 
 W, A, S and D walk, Shift runs, the mouse turns you. The left button cuts, up to three times in a row; R is the heavy blow, which beats a shield aside. The right button raises the shield: raised just before the sword arrives, it parries, and the enemy stands open. E opens the chest, and raises a friend while you hold it. C opens what you own.
 
@@ -48,4 +60,14 @@ W, A, S and D walk, Shift runs, the mouse turns you. The left button cuts, up to
 
 | What | Maker | License | Taken |
 |---|---|---|---|
-| Three sounds of steel, `rbxassetid` 9120972444, 9120811299 and 9120871244 | Roblox's own sound library | Free in Roblox games | 24 December 2026 |
+| The sounds, cut and layered from 95 recordings, each in [sound/credits.md](sound/credits.md) | 42 makers, in the Sonniss GameAudioGDC bundles | Sonniss GameAudioGDC, free in games | 24 December 2026 |
+
+The crypt's stones, vaults, graves and bones are Rivet's own, shaped by [art/place/src](art/place/src/export.py). Its pictures, the chest and the figure come from Poly Haven, each with its line in [credits.toml](credits.toml). Made again from the files Poly Haven gives, in a folder for each:
+
+```sh
+python3 art/place/src/export.py art/place/kit.glb
+python3 art/place/src/scans.py <files> art/place/things.glb
+python3 art/place/src/pictures.py <files> art/place/grain
+rivet assets . 126266032320624    # sends what changed to the scratch place
+python3 art/place/materials.py    # the materials, with the pictures' ids
+```

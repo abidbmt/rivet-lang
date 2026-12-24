@@ -1,0 +1,126 @@
+use rivet.sound.{SteadySound, keep, play}
+use arena.{screen}
+use lamps.{FLAME}
+use masonry.{plan_crypt}
+use map.{is_stone, marked, middle, open_between, square}
+use numbers.{METRE}
+use sounds.{CHEST, DRIP, DRUM, FIRE, FOUND, GATE, HORN, HOST, WIND}
+use visit.{Stage, chest_at, last_found, visit}
+
+-- The crypt itself: torches, drips and the wind at the steps. It is quieter while somebody near fights, and falls silent
+-- before the rush.
+
+-- The wind comes down the steps, in the wall at the end of the long passage.
+client let STEPS = middle(2, 33) + Vector3(0, 2 * METRE, 0)
+
+-- Seconds after the chest is open.
+let DRUMS = [2.6, 4.1, 5.2, 6, 6.6]
+let CLOSE = 9 * METRE
+
+client let room: [SteadySound] = []
+client let luck = Random.new()
+
+-- How loud the room is, from 0 to 1, and on its way to.
+client var level = 1.0
+client var drips = 0.0
+
+-- When this stage began, and how many of the drums have sounded.
+client var stage = "Explore"
+client var since = 0.0
+client var drummed = 0
+client var found = 0
+client var rush = Vector3.zero
+
+client fn fight_is_near(here: Vector3) -> bool {
+    screen.things().any(|man| man.near.side != 1 and man.near.fight.up() and (man.near.fight.move() != nil or man.near.fight.guards()) and (man.near.at - here).Magnitude < CLOSE)
+}
+
+-- Where a rush comes from, as well as this screen can tell: the nearest of its places that isn't in view.
+client fn rush_from(here: Vector3) -> Vector3 {
+    let eyes = Vector3(0, 1.6 * METRE, 0)
+    let all = marked("r").filter(|at| (at - here).Magnitude > 12 * METRE and not open_between(here + eyes, at + eyes))
+    all.sort(|a, b| (a - here).Magnitude < (b - here).Magnitude)
+    (if all.len() > 0 { all[1] } else { marked("r")[1] }) + eyes
+}
+
+client fn drip(here: Vector3) {
+    let turn = luck.NextNumber(0, 2 * math.pi)
+    let at = here + Vector3(math.sin(turn), 0, math.cos(turn)) * (luck.NextNumber(3, 14) * METRE)
+
+    if not is_stone(square(at.X), square(at.Z)) {
+        play(DRIP, Vector3(at.X, 0, at.Z))
+    }
+}
+
+client fn turned(to: Stage, here: Vector3) {
+    match to {
+        Coming => {
+            play(CHEST, chest_at())
+            drummed = 0
+            rush = rush_from(here)
+        }
+        Wave(_) => {
+            rush = rush_from(here)
+            play(HORN, rush)
+            play(HOST, rush)
+        }
+        Free => play(GATE, STEPS)
+        _ => {}
+    }
+}
+
+client fn listen(here: Vector3) {
+    let now = os.clock()
+
+    if "{visit.stage}" != stage {
+        stage = "{visit.stage}"
+        since = now
+        turned(visit.stage, here)
+    }
+
+    let coming = visit.stage is .Coming
+
+    if coming and drummed < DRUMS.len() and now - since > DRUMS[drummed + 1] {
+        drummed += 1
+        play(DRUM, rush, loud: 0.5 + drummed * 0.1)
+    }
+
+    let (_, times) = last_found()
+
+    if times > found {
+        play(FOUND)
+    }
+
+    found = times
+    let to = if coming { 0.12 } else if fight_is_near(here) { 0.35 } else { 1 }
+    level = math.lerp(level, to, 0.08)
+
+    for sound in room {
+        sound.set(level)
+    }
+
+    if now > drips {
+        drips = now + luck.NextNumber(1.2, 4.5)
+
+        if level > 0.6 {
+            drip(here)
+        }
+    }
+}
+
+client {
+    for (i, foot) in plan_crypt().torches.enumerate() {
+        let flame = (foot * CFrame(FLAME)).Position
+
+        -- Each burns a little faster than the last, or two would sound as one.
+        let fire = keep(FIRE, || flame, speed: 0.9 + 0.013 * (i % 16))
+        room.push(fire)
+    }
+
+    room.push(keep(WIND, || STEPS))
+
+    every(0.1) {
+        let me = screen.own() ?? return
+        listen((screen.place(me) ?? return).Position)
+    }
+}

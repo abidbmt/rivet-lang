@@ -8,7 +8,7 @@ use drive.{placed}
 use fighter.{Fighter, learn, meet, wants}
 use ground.{ground}
 use heron.{HERON}
-use hit.{hit, machine}
+use hit.{hit, new_machine}
 use numbers.{METRE}
 use outline.{mistakes}
 use pilot.{Driver, pilot}
@@ -58,7 +58,7 @@ test("the same shot tells the same story, and armour of both kinds") {
                 var drives = 0.0
 
                 for _ in 1..2 {
-                    let one = machine(table)
+                    let one = new_machine(table)
                     let stages = hit(one, shell, from, (to - from).Unit * speed_at(shell, 500), 7, sway: 0.03)
                     told.push(story(one, shell, 500, stages))
                     drives = able(one).drive
@@ -73,7 +73,7 @@ test("the same shot tells the same story, and armour of both kinds") {
 
 -- Whether a shell hits a car that drives on evenly.
 fn lands(from: Vector3, way: Vector3, other: Car) -> bool {
-    let target = machine(HERON)
+    let target = new_machine(HERON)
     var at = from
     var velocity = way * SOLID.speed
 
@@ -132,7 +132,8 @@ client var last = 0.0
 client fn lay_exactly() {
     played = |hands| {
         let (found, _, man) = mine() ?? return
-        let other = aboard(screen.at.thing(aims_at) ?? return) ?? return
+        let target = screen.at.thing(aims_at) ?? return
+        let other = aboard(target) ?? return
         let shell = SOLID
         let car = found.at.Rotation + found.at.Position / METRE
         let (from, points) = muzzle(found.vehicle, car, man.body.yaw, man.body.pitch)
@@ -178,10 +179,6 @@ fn car_now(number: int) -> Car {
     car
 }
 
-client remote fn leave_it() {
-    give_it_up()
-}
-
 fn put(number: int, x: number, z: number, yaw: number) {
     let (mover, car) = numbered(number)!
     let there = placed(ground, car.model, x, z, yaw)
@@ -223,10 +220,10 @@ test("who jumped out of a burning car comes back to its next one, and the driver
     expect(car_now(number).able.drive == 0 and not car_now(number).lost)
 
     -- Not the gunner's to say while Ana drives.
-    leave_it(ben)
+    give_it_up(ben)
     await task.wait(0.5)
     expect(not car_now(number).lost)
-    leave_it(ana)
+    give_it_up(ana)
     await task.wait(0.5)
     expect(car_now(number).lost)
 }

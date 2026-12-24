@@ -1,0 +1,569 @@
+use units.{air_at, dial, knots}
+
+-- What an F-16 sounds like at a moment: how loud and how fast each of its recordings goes, for who sits in it and for
+-- who hears it go past. Only numbers, so that a test can ask for them. `hear.rivet` plays them.
+
+-- The burner lights at this much power: below it the engine runs dry.
+let DRY = 50
+
+-- The air's force at a fast cruise, in pascals: 500 knots on the dial.
+let CRUISE = 40000
+
+-- The angle to the air, in degrees, at which the wing begins to shake: at sea level, and how much sooner 12,200 m up.
+-- So many degrees later it lets go.
+let SHAKES = 15
+let SOONER = 5.5
+let HIGH = 12200
+let LETS_GO = 9
+
+-- The angle at which the strakes' vortex is as loud as it gets in a fast cruise.
+let TWISTS = 14
+
+-- A pull that has to be breathed against, in g, and the one that takes all he has.
+let STRAINS = 4
+let ALL_HE_HAS = 9
+
+-- How loud a recording goes, and how fast.
+pub struct Tone {
+    loud: number = 0
+    speed: number = 1
+}
+
+-- What the ear needs to know of the aircraft it sits in.
+pub struct Seat {
+    power: number = 0
+
+    -- Metres, metres a second, degrees, g.
+    height: number = 0
+    speed: number = 0
+    climbs: number = 0
+    nose_up: number = 0
+    alpha: number = 0
+    load: number = 1
+
+    -- The brake from 0 to 1, and the fuel left in kg.
+    brake: number = 0
+    fuel: number = 1000
+
+    -- The air of another's wake, from 0 to 1.
+    wake: number = 0
+}
+
+pub struct Voice {
+    -- The engine: its compressor, itself through the frame, its push at full dry power, and the burner.
+    whine: Tone = Tone()
+    hum: Tone = Tone()
+    pull: Tone = Tone()
+    burn: Tone = Tone()
+
+    -- The air at the canopy, deep and high, and the vortex the strakes throw off as it pulls.
+    air: Tone = Tone()
+    hiss: Tone = Tone()
+    rush: Tone = Tone()
+
+    -- The wing near its most, and past it.
+    shake: Tone = Tone()
+    tears: Tone = Tone()
+    brake: Tone = Tone()
+    horn: Tone = Tone()
+
+    -- What the ear has followed so far.
+    trembles: number = 0
+    lost: number = 0
+    burns: number = 0
+    speaks: number = 0
+
+    -- How hard he strains, from 0 to 1. It rises with the pull and takes seconds to leave him.
+    effort: number = 0
+    breath: Breath = Breath()
+    warned: Warned = Warned()
+}
+
+-- `now` on its way to `wish`, there in some `time` seconds.
+fn follow(now: number, wish: number, time: number, dt: number) -> number {
+    math.lerp(wish, now, math.exp(-dt / time))
+}
+
+-- 0 below `from`, 1 above `to`, and evenly between.
+fn part(value: number, from: number, to: number) -> number {
+    let x = math.clamp((value - from) / (to - from), 0, 1)
+    x * x * (3 - 2 * x)
+}
+
+-- The air's force on it, in pascals.
+fn force(seat: Seat) -> number {
+    air_at(seat.height).density * seat.speed ^ 2 / 2
+}
+
+-- The angle at which the wing begins to shake so high up.
+pub fn shakes_from(height: number) -> number {
+    SHAKES - SOONER * math.clamp(height / HIGH, 0, 1)
+}
+
+-- One moment on, in the seat.
+pub fn sound(voice: Voice, seat: Seat, dt: number) {
+    let press = force(seat) / CRUISE
+    let blows = math.sqrt(press)
+
+    -- The wing says most, so the rest gives way to it. It needs air to shake in.
+    let past = seat.alpha - shakes_from(seat.height)
+    let hard = math.clamp(press / 0.35, 0.2, 1.3) ^ 0.5
+    voice.trembles = follow(voice.trembles, math.max(part(past, -1, 5) * hard, seat.wake), 0.06, dt)
+    voice.lost = follow(voice.lost, part(past, LETS_GO - 5, LETS_GO + 1) * hard, 0.08, dt)
+    let warns = 1 - 0.4 * voice.speaks
+    let lifts = math.clamp(seat.alpha / TWISTS * blows, 0, 1)
+    let yields = (1 - 0.4 * math.max(lifts * 0.6, voice.trembles * 0.6, voice.lost)) * warns
+
+    let dry = math.clamp(seat.power / DRY, 0, 1)
+    let more = math.clamp((seat.power - DRY) / (100 - DRY), 0, 1)
+    voice.burns = follow(voice.burns, if more > 0.02 { 0.5 + 0.5 * more } else { 0 }, if more > 0.02 { 0.25 } else { 0.12 }, dt)
+    voice.whine.loud = (0.05 + 0.1 * dry) * (1 - 0.35 * voice.burns) * yields
+    voice.whine.speed = 0.68 + 0.32 * dry
+    voice.hum.loud = (0.16 + 0.14 * dry) * yields
+    voice.hum.speed = 0.8 + 0.25 * dry
+    voice.pull.loud = 0.5 * dry ^ 2 * yields
+    voice.pull.speed = 0.82 + 0.2 * dry
+    voice.burn.loud = 0.8 * voice.burns * yields
+    voice.burn.speed = 0.86 + 0.16 * voice.burns
+
+    voice.air.loud = 0.58 * math.min(press, 2.4) ^ 0.9 * yields
+    voice.air.speed = 0.72 + 0.34 * math.min(blows, 1.6)
+    voice.hiss.loud = 0.28 * math.min(press, 2.4) ^ 1.1 * yields
+    voice.hiss.speed = 0.7 + 0.34 * math.min(blows, 1.6)
+
+    -- The vortex: the harder the wing lifts. Past its most it bursts, and the blows take over.
+    voice.rush.loud = 2.2 * lifts ^ 1.3 * (1 - 0.5 * voice.lost) * warns
+    voice.rush.speed = 0.72 + 0.24 * math.min(blows, 1.6) + 0.2 * part(seat.alpha, 2, 20)
+
+    voice.shake.loud = 1.15 * voice.trembles * (1 - 0.55 * voice.lost) * warns
+    voice.shake.speed = 0.85 + 0.25 * math.min(blows, 1.5)
+    voice.tears.loud = 1.5 * voice.lost * warns
+    voice.tears.speed = 0.85 + 0.25 * math.min(blows, 1.5)
+    voice.brake.loud = 0.75 * seat.brake * math.min(press, 1.6) ^ 0.7 * yields
+    voice.brake.speed = 0.8 + 0.3 * math.min(blows, 1.5)
+}
+
+------------------------------------------------------------------------
+-- What happens once: the burner, his breath, a warning
+------------------------------------------------------------------------
+
+pub enum Beat {
+    -- The burner lights, or goes out.
+    Light
+    Out
+
+    -- He breathes in or out at rest, holds his breath against the pull and changes it in half a second, or pants after.
+    -- How hard, from 0 to 1.
+    In(hard: number)
+    Puff(hard: number)
+    Strain(hard: number)
+    Pant(hard: number)
+
+    Low
+    Fuel
+}
+
+struct Breath {
+    -- Seconds until the next, and whether he has his lungs full.
+    next: number = 1
+    full: bool = false
+    holds: bool = false
+}
+
+-- What it said, and how long ago.
+struct Warned {
+    lit: bool? = nil
+    slow: bool = false
+    low: number = 100
+    fuel: number = 100
+}
+
+-- Between two breaths against a pull, in seconds: as pilots are taught, three held and a half to change it.
+let HOLDS = 3
+
+fn breathe(voice: Voice, load: number, dt: number) -> Beat? {
+    let breath = voice.breath
+    let wish = math.clamp((load - STRAINS) / (ALL_HE_HAS - STRAINS), 0, 1)
+    let hard = voice.effort
+    voice.effort = follow(hard, wish, if wish > hard { 0.5 } else { 5 }, dt)
+    breath.next -= dt
+
+    -- A pull begins: whatever he was at, he fills his lungs and closes his lips.
+    if load > STRAINS + 0.6 and not breath.holds {
+        breath.holds = true
+        breath.full = true
+        breath.next = HOLDS * 0.8
+        return .In(hard: 0.9)
+    }
+
+    if load < STRAINS and breath.holds {
+        breath.holds = false
+        breath.full = false
+        breath.next = 0.5
+        return .Puff(hard: 0.4 + 0.6 * hard)
+    }
+
+    if breath.next > 0 {
+        return nil
+    }
+
+    if breath.holds {
+        breath.next = HOLDS
+        return .Strain(hard: hard)
+    }
+
+    if hard > 0.25 {
+        breath.next = 1.9 - 0.8 * hard
+        breath.full = false
+        return .Pant(hard: hard)
+    }
+
+    breath.full = not breath.full
+    breath.next = if breath.full { 1.5 } else { 2.6 }
+    if breath.full { Beat.In(hard: 0.2 + hard) } else { Beat.Puff(hard: 0.2 + hard) }
+}
+
+-- Seconds between two of the same warning.
+let LOW_AGAIN = 1.1
+let FUEL_AGAIN = 20
+
+-- So much fuel is left when it first says so, in kg, and when it says so three times as often.
+let LITTLE_FUEL = 550
+let NO_FUEL = 150
+
+-- The horn of the real one: nose up by 45 degrees below 100 knots, straight up below 200. In level flight ours sounds
+-- below 125, which the real one leaves to the pilot.
+pub fn too_slow(seat: Seat) -> bool {
+    let shown = knots(dial(seat.speed, seat.height))
+    shown < math.max(125, 100 + 100 * math.clamp((seat.nose_up - 45) / 45, 0, 1))
+}
+
+-- Whether a hard pull that began in two seconds would come out too near the sea.
+pub fn too_low(seat: Seat) -> bool {
+    if seat.climbs > -5 {
+        return false
+    }
+
+    let down = math.asin(math.clamp(-seat.climbs / math.max(seat.speed, 1), 0, 1))
+    let round = seat.speed ^ 2 / (5 * 9.81)
+    seat.height < round * (1 - math.cos(down)) - seat.climbs * 2 + 40
+}
+
+fn warn(voice: Voice, seat: Seat, dt: number) -> Beat? {
+    let warned = voice.warned
+    let slow = too_slow(seat)
+    warned.low += dt
+    warned.fuel += dt
+    warned.slow = slow
+    let low = too_low(seat)
+    let speaks = slow or low or warned.fuel < 1.2
+    voice.speaks = follow(voice.speaks, if speaks { 1 } else { 0 }, 0.08, dt)
+
+    -- The ground comes first, and the horn is silent for it.
+    voice.horn.loud = follow(voice.horn.loud, if slow and not low { 0.5 } else { 0 }, 0.03, dt)
+
+    if low {
+        if warned.low > LOW_AGAIN {
+            warned.low = 0
+            return .Low
+        }
+
+        return nil
+    }
+
+    let again = if seat.fuel < NO_FUEL { FUEL_AGAIN / 3 } else { FUEL_AGAIN }
+
+    if seat.fuel < LITTLE_FUEL and not slow and warned.fuel > again {
+        warned.fuel = 0
+        return .Fuel
+    }
+
+    nil
+}
+
+-- What there is to hear once since the last moment. Ask before `sound`.
+pub fn beats(voice: Voice, seat: Seat, dt: number) -> [Beat] {
+    let list: [Beat] = []
+    let lit = seat.power > DRY + 1
+
+    if let was = voice.warned.lit {
+        if lit != was {
+            list.push(if lit { .Light } else { .Out })
+        }
+    }
+
+    voice.warned.lit = lit
+
+    if let beat = breathe(voice, seat.load, dt) {
+        list.push(beat)
+    }
+
+    if let beat = warn(voice, seat, dt) {
+        list.push(beat)
+    }
+
+    list
+}
+
+------------------------------------------------------------------------
+-- From outside
+------------------------------------------------------------------------
+
+-- What reaches an ear from a jet: from its nose the hiss of its compressor, from behind the roar, torn by the burner,
+-- and from far away only the deep of it.
+pub struct Past {
+    nose: Tone = Tone()
+    roar: Tone = Tone()
+    rip: Tone = Tone()
+    far: Tone = Tone()
+}
+
+-- So near, in metres, it is as loud as it gets.
+let NEAR = 70
+
+-- What the canopy and the helmet let through, of the deep and of the high.
+let DEEP_THROUGH = 0.8
+let HIGH_THROUGH = 0.25
+
+-- `ahead` is 1 for an ear before its nose and -1 for one behind it. `inside` is for an ear under a canopy.
+pub fn sound_past(past: Past, power: number, ahead: number, metres: number, pitch: number, inside: bool) {
+    let dry = math.clamp(power / DRY, 0, 1)
+    let more = math.clamp((power - DRY) / (100 - DRY), 0, 1)
+    let burns = if more > 0.02 { 0.55 + 0.45 * more } else { 0 }
+    let front = (1 + ahead) / 2
+    let behind = 1 - front
+
+    -- 4.5 dB less for each doubling of the way: a real one loses 6, but speakers have less to give.
+    let falls = 1.4 * (NEAR / math.max(metres, NEAR)) ^ 0.75
+    let deep = falls * if inside { DEEP_THROUGH } else { 1 }
+    let high = falls * if inside { HIGH_THROUGH } else { 1 }
+
+    -- The air takes the high tones first.
+    past.nose.loud = 0.55 * front ^ 1.5 * (0.35 + 0.65 * dry) * (1 - part(metres, 250, 1400)) * high
+    let roars = (0.1 + 0.55 * dry + 0.55 * burns) * (0.1 + 0.9 * behind ^ 1.3)
+    let away = part(metres, 500, 3500)
+    past.roar.loud = roars * (1 - 0.85 * away) * if inside { DEEP_THROUGH * 0.6 * falls } else { high }
+    past.rip.loud = 0.95 * burns * behind ^ 1.6 * (1 - part(metres, 400, 2500)) * high
+    past.far.loud = roars * (0.45 + 0.75 * away) * deep
+
+    for tone in [past.nose, past.roar, past.rip, past.far] {
+        tone.speed = pitch
+    }
+
+    past.nose.speed = pitch * (0.75 + 0.25 * dry)
+}
+
+-- Where an aircraft was, which way it went and pointed, and how hard its engine ran.
+pub struct Was {
+    when: number
+    at: Vector3
+    goes: Vector3
+    nose: Vector3
+    power: number
+}
+
+-- How fast sound goes here, in metres a second, and how far back it is kept, in seconds.
+let SOUND = 335
+let KEPT = 12
+
+-- An aircraft's way through the air, in metres, as an ear hears it: late by how far it was, and all at once when it
+-- comes faster than its own sound.
+pub struct Trail {
+    was: [Was] = []
+
+    -- When what is heard now left it.
+    left: number = -math.huge
+}
+
+pub struct Heard {
+    was: Was
+    metres: number
+    ahead: number
+    pitch: number
+
+    -- Its own sound came all at once: a bang.
+    bang: bool
+}
+
+-- Thirty places a second are enough, however many frames are drawn.
+let APART = 1 / 30
+
+pub fn keep_was(trail: Trail, was: Was) {
+    let count = trail.was.len()
+
+    if count > 1 and was.when - trail.was[count - 1].when < APART {
+        trail.was[count] = was
+        return
+    }
+
+    trail.was.push(was)
+
+    while trail.was.len() > 2 and trail.was[1].when < was.when - KEPT {
+        trail.was.remove(1)
+    }
+}
+
+-- When a sound that left it at `was` gets to the ear.
+fn comes(was: Was, ear: Vector3) -> number {
+    was.when + (ear - was.at).Magnitude / SOUND
+}
+
+fn between(a: Was, b: Was, x: number) -> Was {
+    Was(
+        when: math.lerp(a.when, b.when, x),
+        at: a.at.Lerp(b.at, x),
+        goes: a.goes.Lerp(b.goes, x),
+        nose: a.nose.Lerp(b.nose, x),
+        power: math.lerp(a.power, b.power, x),
+    )
+}
+
+-- What an ear at `ear` that itself moves by `ear_goes` hears of it at `now`: the last that has arrived. `nil` while
+-- none has: it comes faster than its sound.
+pub fn hear_it(trail: Trail, ear: Vector3, ear_goes: Vector3, now: number) -> Heard? {
+    let list = trail.was
+
+    var i = list.len()
+
+    while i > 0 {
+        let was = list[i]
+        let arrives = comes(was, ear)
+
+        if arrives > now {
+            i -= 1
+            continue
+        }
+
+        var from = was
+
+        if i < list.len() {
+            let next = comes(list[i + 1], ear)
+
+            if next > arrives {
+                from = between(was, list[i + 1], math.clamp((now - arrives) / (next - arrives), 0, 1))
+            }
+        }
+
+        let to = ear - from.at
+        let metres = math.max(to.Magnitude, 1)
+        let way = to / metres
+
+        -- An ear that flees faster than sound hears nothing from behind.
+        if ear_goes.Dot(way) > SOUND * 0.95 {
+            return nil
+        }
+
+        let pitch = math.clamp((SOUND - ear_goes.Dot(way)) / math.max(SOUND - from.goes.Dot(way), 1), 0.45, 1.9)
+
+        -- What it sounded before is over: the ear stood outside of all of it until now.
+        let bang = from.goes.Magnitude > SOUND and from.when - math.max(trail.left, list[1].when) > 0.3
+        trail.left = from.when
+        return Heard(was: from, metres: metres, ahead: from.nose.Dot(way), pitch: pitch, bang: bang)
+    }
+
+    nil
+}
+
+let STEP = 1 / 60
+
+-- What an ear 120 m beside its way hears of a jet so fast, that is level with it after 9 seconds: when it hears the
+-- first of it, how often it bangs, and the pitch before and after.
+fn passes(fast: number) -> (number, int, number, number) {
+    let trail = Trail()
+    var first = 0.0
+    var bangs = 0
+    var before = 1.0
+    var after = 1.0
+
+    for tick in 1..60 * 16 {
+        let now = tick * STEP
+        let goes = Vector3(0, 0, -fast)
+        keep_was(trail, Was(when: now, at: goes * (now - 9), goes: goes, nose: goes.Unit, power: 100))
+
+        if let heard = hear_it(trail, Vector3(120, 0, 0), Vector3.zero, now) {
+            first = if first == 0 { now } else { first }
+            bangs += if heard.bang { 1 } else { 0 }
+            before = if now < 8 { heard.pitch } else { before }
+            after = heard.pitch
+        }
+    }
+
+    (first, bangs, before, after)
+}
+
+test("a jet comes high and goes low, without a bang") {
+    let (first, bangs, before, after) = passes(200)
+    expect(first < 8)
+    expect(bangs == 0)
+    expect(before > 1.5)
+    expect(after < 0.7)
+}
+
+test("one faster than its sound is not heard until it has gone by, and then with one bang") {
+    let (first, bangs, _, after) = passes(430)
+    expect(first > 9)
+    expect(bangs == 1)
+    expect(after < 0.6)
+}
+
+-- All that is heard once in so many seconds of the same flying.
+fn heard_in(seconds: number, seat: Seat) -> [Beat] {
+    let voice = Voice()
+    let list: [Beat] = []
+
+    for _ in 1..math.round(seconds * 60) {
+        for beat in beats(voice, seat, STEP) {
+            list.push(beat)
+        }
+
+        sound(voice, seat, STEP)
+    }
+
+    list
+}
+
+test("at 9 g the breath is held for three seconds at a time") {
+    let strains = heard_in(20, Seat(height: 3000, speed: 280, load: 9, alpha: 9)).count(|beat| beat is .Strain)
+    expect(strains >= 6 and strains <= 7)
+}
+
+test("the warnings come when they should, and never in a fast level flight") {
+    let level = Seat(height: 3000, speed: 250)
+    expect(not too_slow(level))
+    expect(not too_low(level))
+    expect(heard_in(30, level).all(|beat| beat is not .Low and beat is not .Fuel))
+    expect(too_slow(Seat(height: 1000, speed: 50)))
+
+    -- Straight up it needs more.
+    let slow = Seat(height: 1000, speed: 90)
+    expect(not too_slow(slow))
+    slow.nose_up = 90
+    expect(too_slow(slow))
+
+    expect(too_low(Seat(height: 500, speed: 250, climbs: -200)))
+    expect(not too_low(Seat(height: 5000, speed: 250, climbs: -200)))
+    expect(heard_in(30, Seat(height: 3000, speed: 250, fuel: 400)).count(|beat| beat is .Fuel) == 2)
+}
+
+test("the wing shakes before it lets go, and sooner high up") {
+    let voice = Voice()
+    let seat = Seat(height: 1000, speed: 200, alpha: 8)
+
+    let feel = |alpha: number| {
+        seat.alpha = alpha
+
+        for _ in 1..60 {
+            sound(voice, seat, STEP)
+        }
+
+        (voice.shake.loud, voice.tears.loud)
+    }
+
+    let (calm, _) = feel(8)
+    let (shakes, holds) = feel(18)
+    let (_, tears) = feel(26)
+    expect(calm < 0.05)
+    expect(shakes > 0.5 and holds < 0.05)
+    expect(tears > 0.8)
+    expect(shakes_from(12000) < shakes_from(0) - 4)
+}

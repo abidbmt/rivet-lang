@@ -24,6 +24,7 @@ mod fresh;
 mod heard;
 mod held;
 mod lets;
+pub use lets::blocks;
 mod made;
 mod making;
 mod parts;

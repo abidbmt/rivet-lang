@@ -170,7 +170,7 @@ pub fn stand(man: Soldier, at: Vector3) {
 }
 ```
 
-- **`Near`** is what everybody is told. `Walker` is the body, `Arms` is what the hands do.
+- **`Near`** is what everybody is told. `Walker` is the body, `Arms` is what the hands do: whether the gun is low for a run or at the eye, and whether a magazine is being changed.
 - **`Own`** is what only their player knows: how tired they are, and the rounds in the rifle.
 - **`Doing`** is yours. The library knows nothing of falling, sitting or being carried. It asks one thing: how much a soldier can do now. That is `limits`.
 
@@ -520,5 +520,5 @@ For the rifle it says one thing more, as a `Walls`: how much of a straight way i
 ## What is left to you
 
 - **Bodies.** The others are two boxes here. `limbs` is all that a bullet and the screen know of them, so a drawn body starts there.
-- **The gun in the hands.** Here it is one grey part. A modelled one goes to the same place, `gun_at`.
+- **The gun in the hands.** Here it is one grey part. A modelled one goes to the same place, `gun_at`. With `weight: 1` in `Aiming` it hangs behind the hands and settles after them, and `shoulders_at` says where the shoulders are, for arms that give: `Hand.hold_up` takes it.
 - **Programs.** They fill the same `hands` that a player's keys do. For a hundred of them, `handle_plainly` is a cheaper `handle` without the sway that nobody looks through.
