@@ -1,0 +1,377 @@
+use flight.{Body, Inside, Stick, fly, axes, bank}
+use units.{GRAVITY, STUD, air_at, dial, feet, from_feet, from_knots, knots, studs}
+
+-- The model against published figures. Nothing here changes it.
+
+struct Held {
+    climb: number       -- m/s it could climb with the push it has to spare
+    load: number        -- g
+    rate: number        -- degrees a second
+    alpha: number
+}
+
+-- Flies it at one height and one speed for so many seconds, held there by hand, in a level turn that
+-- asks for so many g, and gives what it had to spare. Its own computer flies it.
+fn hold(height: number, speed: number, load: number, power: number, fuel: number, seconds: number) -> Held {
+    let body = Body(at: Vector3(0, studs(height), 0), speed: Vector3(0, 0, -speed), power: power)
+    let inside = Inside(fuel: fuel)
+    let throttle = if power > 50 { (power + 117.38) / 217.38 } else { power / 64.94 }
+    let stick = Stick(throttle: throttle)
+    var spare = 0.0
+    var loads = 0.0
+    var alphas = 0.0
+    let steps = math.round(seconds * 60)
+
+    for i in 1..steps {
+        let lean = math.acos(math.clamp(1 / math.max(inside.load, 1), 0, 1))
+        let goal = if load > 1.01 { lean } else { 0 }
+        stick.roll = math.clamp((goal - bank(body)) * 1.2, -1, 1)
+        stick.pitch = (load - 1) / 8
+        fly(body, inside, stick, 1 / 60, 4)
+        inside.fuel = fuel
+
+        let after = body.speed.Magnitude
+        let flat = Vector3(body.speed.X, 0, body.speed.Z).Unit * speed
+
+        if i > steps // 2 {
+            spare += (after - speed) * 60 * speed / GRAVITY
+            loads += inside.load
+            alphas += inside.alpha
+        }
+
+        body.speed = flat
+        body.at = Vector3(body.at.X, studs(height), body.at.Z)
+    }
+
+    let n = steps - steps // 2
+    let g = loads / n
+
+    Held(
+        climb: spare / n,
+        load: g,
+        rate: math.deg(GRAVITY * math.sqrt(math.max(g * g - 1, 0)) / speed),
+        alpha: alphas / n,
+    )
+}
+
+-- The hardest level turn that costs no speed.
+fn sustained(height: number, speed: number, power: number, fuel: number) -> Held {
+    var low = 1.0
+    var high = 9.0
+    var best = hold(height, speed, 9, power, fuel, 6)
+
+    if best.climb >= 0 {
+        return best
+    }
+
+    for _ in 1..9 {
+        let middle = (low + high) / 2
+        best = hold(height, speed, middle, power, fuel, 6)
+
+        if best.climb > 0 {
+            low = middle
+        } else {
+            high = middle
+        }
+    }
+
+    best
+}
+
+fn one(x: number) -> number {
+    math.round(x * 10) / 10
+}
+
+pub let HALF = 1581
+
+test("top speed") {
+    for feet_up in [0, 10000, 20000, 30000, 40000, 50000] {
+        let height = from_feet(feet_up)
+        var fastest = 0.0
+
+        for step in 60..230 {
+            let mach = step / 100
+            let held = hold(height, mach * air_at(height).sound, 1, 100, HALF, 4)
+
+            if held.climb > 0 {
+                fastest = mach
+            }
+        }
+
+        let dry = hold(height, 0.9 * air_at(height).sound, 1, 50, HALF, 4)
+        print("{feet_up} ft: Mach {fastest}, spare at Mach 0.9 without burner {one(dry.climb)} m/s")
+    }
+}
+
+test("climb at sea level") {
+    for step in 5..12 {
+        let mach = step / 10
+        let held = hold(0, mach * 340.3, 1, 100, HALF, 4)
+        print("Mach {mach}: {math.round(feet(held.climb) * 60)} ft/min")
+    }
+}
+
+test("sustained turns") {
+    for feet_up in [0, 5000, 10000, 15000, 30000] {
+        let height = from_feet(feet_up)
+        let sound = air_at(height).sound
+
+        for step in 2..6 {
+            let mach = 0.2 + step * 0.1 + 0.1
+            let held = sustained(height, mach * sound, 100, HALF)
+            let top = hold(height, mach * sound, 9, 100, HALF, 6)
+            print("{feet_up} ft Mach {one(mach)} ({math.round(knots(dial(mach * sound, height)))} kt): keeps {one(held.load)} g {one(held.rate)} deg/s at {one(held.alpha)} deg; most {one(top.load)} g {one(top.rate)} deg/s at {one(top.alpha)} deg")
+        }
+    }
+}
+
+test("slow flight") {
+    for speed in [130, 120, 110, 100, 95, 90, 85, 80, 75, 70, 65, 60, 55, 50] {
+        let held = hold(0, from_knots(speed * 1.0), 1, 30, HALF, 6)
+        print("{speed} kt: {one(held.load)} g, alpha {one(held.alpha)}")
+    }
+}
+
+test("rolls") {
+    for case in [(0.5, 10000), (0.8, 10000), (0.9, 30000), (0.6, 30000), (1.2, 30000)] {
+        let (mach, feet_up) = case
+        let height = from_feet(feet_up)
+        let body = Body(at: Vector3(0, studs(height), 0), speed: Vector3(0, 0, -mach * air_at(height).sound), power: 50)
+        let inside = Inside()
+        let stick = Stick(throttle: 0.77)
+
+        for _ in 1..120 {
+            fly(body, inside, stick, 1 / 60, 4)
+        }
+
+        stick.roll = 1
+        var fastest = 0.0
+        var slip = 0.0
+        var to_90 = 0.0
+        var rolled = 0.0
+
+        for i in 1..90 {
+            fly(body, inside, stick, 1 / 60, 4)
+            fastest = math.max(fastest, math.deg(body.spin.X))
+            rolled += math.deg(body.spin.X) / 60
+            let (right, _, _) = axes(body)
+            slip = math.max(slip, math.abs(math.deg(math.asin(body.speed.Unit.Dot(right)))))
+
+            if rolled >= 90 and to_90 == 0 {
+                to_90 = i / 60
+            }
+        }
+
+        print("Mach {mach} at {feet_up} ft: {math.round(fastest)} deg/s, 90 deg in {one(to_90 * 100) / 100} s, slips {one(slip)} deg")
+    }
+}
+
+test("what NASA's simulator did: a full roll at the angle limit") {
+    let height = from_feet(30000)
+    let nose_up = math.rad(12.5)
+
+    let body = Body(
+        at: Vector3(0, studs(height), 0),
+        speed: Vector3(0, 0, -98),
+        turned: Vector3(math.sin(nose_up), 0, 0),
+        turned_w: math.cos(nose_up),
+        power: 60,
+    )
+
+    let inside = Inside(fuel: HALF, angle: 25, flap: 25, pitch_asked: 7.8, pitch_lead: 3.2, flap_lag: 25)
+    let stick = Stick(throttle: 0.82, pitch: 1)
+
+    for i in 1..360 {
+        stick.roll = math.clamp(-bank(body), -1, 1)
+        fly(body, inside, stick, 1 / 60, 4)
+
+        if i % 60 == 0 {
+            print("before: {one(inside.alpha)} deg, {one(inside.load)} g, {math.round(knots(dial(body.speed.Magnitude, body.at.Y * STUD)))} kt on the dial, climbs {one(body.speed.Y)}, tail {one(inside.tail)}")
+        }
+    }
+
+    stick.roll = 1
+    var rolled = 0.0
+    var least = 90.0
+    var most = 0.0
+    var slip = 0.0
+    var yaw = 0.0
+    var gone_at = 0.0
+
+    for i in 1..780 {
+        -- NASA's pilot let go of the stick after 4.4 seconds.
+        if i == 264 {
+            stick.roll = 0
+        }
+
+        fly(body, inside, stick, 1 / 60, 4)
+        rolled += math.deg(body.spin.X) / 60
+        let (right, _, _) = axes(body)
+        slip = math.max(slip, math.abs(math.deg(math.asin(body.speed.Unit.Dot(right)))))
+        yaw = math.max(yaw, math.abs(math.deg(body.spin.Z)))
+
+        if i < 240 {
+            least = math.min(least, inside.alpha)
+        }
+
+        most = math.max(most, inside.alpha)
+
+        if inside.alpha > 30 and gone_at == 0 {
+            gone_at = rolled
+        }
+
+        if i % 30 == 0 {
+            print("{one(i / 60)} s: alpha {one(inside.alpha)}, rolled {math.round(rolled)}, p {math.round(math.deg(body.spin.X))} q {math.round(math.deg(body.spin.Y))} r {math.round(math.deg(body.spin.Z))}, tail {one(inside.tail)}")
+        }
+    }
+
+    print("falls to {one(least)}, departs after {math.round(gone_at)} deg of roll, up to {one(most)} deg, slips {one(slip)}, yaws {one(yaw)} deg/s")
+}
+
+test("the deep stall") {
+    for start in [40, 50, 55, 60, 65, 70, 80] {
+        let body = Body(at: Vector3(0, studs(9000), 0), speed: Vector3(0, -120 * math.sin(math.rad(start)), -120 * math.cos(math.rad(start))), power: 20)
+        let inside = Inside(fuel: HALF, angle: 30, tail: 25, summed: 20)
+        let stick = Stick(throttle: 0.3)
+
+        for _ in 1..1800 {
+            fly(body, inside, stick, 1 / 60, 4)
+        }
+
+        print("from {start}: after 30 s alpha {one(inside.alpha)}, falls {math.round(-body.speed.Y)} m/s, tail {one(inside.tail)}")
+    }
+}
+
+test("slowest at one g") {
+    let body = Body(at: Vector3(0, studs(300), 0), speed: Vector3(0, 0, -90), power: 0)
+    let inside = Inside(fuel: HALF)
+    let stick = Stick(throttle: 0, pitch: 0.1)
+    var slowest = 200.0
+
+    for i in 1..1800 {
+        stick.pitch = math.clamp(stick.pitch + (-body.speed.Y * 0.05 - body.pull.Y * 0.1) * 0.03, 0, 1)
+        stick.roll = math.clamp(-bank(body), -1, 1)
+        fly(body, inside, stick, 1 / 60, 4)
+
+        if inside.load >= 0.98 * math.cos(math.rad(inside.alpha)) {
+            slowest = math.min(slowest, body.speed.Magnitude)
+        }
+
+        if i % 120 == 0 {
+            print("{i // 60} s {math.round(knots(body.speed.Magnitude))} kt alpha {one(inside.alpha)} g {one(inside.load)} sinks {one(-body.speed.Y)}")
+        }
+    }
+}
+
+-- The same 30 seconds of hard flying, whatever flies it.
+pub fn hard_flying(i: int, stick: Stick) {
+    let second = i / 60
+    stick.throttle = if second < 12 { 1 } else { 0.7 }
+    stick.pitch = if second % 5 < 2.6 { 1.0 } else if second % 5 < 3.4 { -0.3 } else { 0.2 }
+    stick.roll = if second % 3 < 0.5 { 1.0 } else if second % 3 > 1.8 and second % 3 < 2.2 { -1.0 } else { 0.0 }
+    stick.yaw = if second % 7 > 6 { 0.5 } else { 0.0 }
+}
+
+test("a shorter step flies the same path") {
+    let fine = [Body(at: Vector3(0, studs(5000), 0), speed: Vector3(0, 0, -260), power: 100)]
+    fine.pop()
+
+    for parts in [64, 16, 8, 4, 2, 1] {
+        let body = Body(at: Vector3(0, studs(5000), 0), speed: Vector3(0, 0, -260), power: 100)
+        let inside = Inside(fuel: HALF)
+        let stick = Stick()
+        var most = 0.0
+
+        for i in 1..1800 {
+            hard_flying(i, stick)
+            fly(body, inside, stick, 1 / 60, parts)
+            most = math.max(most, inside.load)
+        }
+
+        if fine.len() == 0 {
+            fine.push(body)
+        }
+
+        print("{parts * 60} a second: {one((body.at - fine[1].at).Magnitude * STUD)} m from the finest after 30 s, speed {one(body.speed.Magnitude)}, most {one(most)} g")
+    }
+}
+
+test("the stick at every corner: how fast it answers, and whether it swings") {
+    for case in [(0.45, 0), (0.9, 0), (1.2, 0), (0.6, 20000), (0.9, 30000), (1.6, 40000), (2.0, 40000)] {
+        let (mach, feet_up) = case
+        let height = from_feet(feet_up)
+        let speed = mach * air_at(height).sound
+        let body = Body(at: Vector3(0, studs(height), 0), speed: Vector3(0, 0, -speed), power: 90)
+        let inside = Inside(fuel: HALF)
+        let stick = Stick(throttle: 0.95)
+
+        for _ in 1..180 {
+            fly(body, inside, stick, 1 / 60, 4)
+        }
+
+        stick.pitch = 0.25
+        var most = 0.0
+        var half = 0.0
+        var swings = 0
+        var last = 0.0
+        var rising = true
+
+        for i in 1..240 {
+            fly(body, inside, stick, 1 / 60, 4)
+            most = math.max(most, inside.load)
+
+            if inside.load > 2 and half == 0 {
+                half = i / 60
+            }
+
+            if rising and inside.load < last - 0.02 {
+                rising = false
+                swings += 1
+            } else if not rising and inside.load > last + 0.02 {
+                rising = true
+                swings += 1
+            }
+
+            last = inside.load
+        }
+
+        print("Mach {mach} at {feet_up} ft: asked 3 g, reaches 2 in {one(half * 100) / 100} s, tops at {one(most * 10) / 10}, ends at {one(inside.load * 10) / 10}, turns back {swings} times, tail {one(inside.tail)}")
+    }
+}
+
+test("the nose stands still when it flies fast and low") {
+    for case in [(0.9, 0), (1.2, 0), (1.34, 0), (1.3, 10000), (1.56, 10000), (1.8, 20000), (2.05, 40000)] {
+        let (mach, feet_up) = case
+        let height = from_feet(feet_up)
+        let speed = mach * air_at(height).sound
+        let body = Body(at: Vector3(0, studs(height), 0), speed: Vector3(0, 0, -speed), power: 100)
+        let inside = Inside(fuel: HALF)
+        let stick = Stick(throttle: 1)
+        var low = 1e9
+        var high = -1e9
+        var half = 0.0
+
+        for i in 1..1200 {
+            if i > 600 {
+                stick.pitch = 0.25
+            }
+
+            fly(body, inside, stick, 1 / 60, 4)
+
+            -- It keeps its place, so the air stays the same.
+            body.at = Vector3(0, studs(height), 0)
+
+            if i > 300 and i < 600 {
+                low = math.min(low, inside.load)
+                high = math.max(high, inside.load)
+            }
+
+            if i > 600 and half == 0 and inside.load > 2 {
+                half = (i - 600) / 60
+            }
+        }
+
+        print("Mach {mach} at {feet_up} ft: shakes {one((high - low) * 500) / 1000} g to each side; 3 g asked, 2 in {one(half * 100) / 100} s, {one(inside.load * 10) / 10} g after 10 s")
+        expect(high - low < 0.04)
+    }
+}

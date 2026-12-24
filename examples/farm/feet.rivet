@@ -213,9 +213,9 @@ fn over_edges(field: Field, from: CFrame, to: CFrame) -> number {
 -- one under the hip on its toes.
 pub fn standing(side: number, down: number) -> (Vector3, number) {
     if side < 0 {
-        (Vector3(-0.42, 0, -0.35).Lerp(Vector3(-0.55, 0, -0.35), down), 0.05)
+        (Vector3(-0.5, 0, -0.55).Lerp(Vector3(-0.55, 0, -0.35), down), 0.05)
     } else {
-        (Vector3(0.45, 0, 0.55).Lerp(Vector3(0.32, 0, 2.42), down), -0.25)
+        (Vector3(0.55, 0, 0.65).Lerp(Vector3(0.32, 0, 2.42), down), -0.3)
     }
 }
 

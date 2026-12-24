@@ -2,6 +2,7 @@ use arena.{arena}
 use evening.{evening, plan, who_is}
 use first.{first_words}
 use harm.{launch}
+use leader_seen.{leader_named}
 use life.{State}
 use north.{at_peace}
 use numbers.{METRE, numbers}
@@ -14,6 +15,10 @@ use voice.{real_players}
 -- The first minute of a player, played by a script for its tests.
 
 -- What stands on the player's screen: read there, not on the server.
+client remote fn name_over_head() -> string {
+    leader_named()
+}
+
 client remote fn words_of() -> string {
     first_words()
 }
@@ -52,8 +57,9 @@ fn face(player: Player, at: Vector3) -> Soldier {
 test("the first words say when the squad leaves, and stay until they were seen") {
     real_players = false
     let ana = await join("Ana")
-    await task.wait(15)
+    await task.wait(8)
     let leader = evening.leader(who_is(ana)!.squad)!
+    expect(await name_over_head(ana) == leader.name)
     let began = leader.at
     expect(string.find(await words_of(ana), "leaves in") != nil)
     expect((leader.at - began).Magnitude < METRE)
