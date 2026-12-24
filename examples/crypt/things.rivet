@@ -15,7 +15,7 @@ pub let DUST = Color3.fromRGB(179, 168, 147)
 let SLAB = Color3.fromRGB(46, 41, 36)
 let BRONZE = Color3.fromRGB(112, 82, 44)
 
-client let bag = Window(keys: Keys)
+client var bag = Window(keys: Keys)
 
 -- The number of the thing it explains.
 client var over = 0
@@ -131,7 +131,7 @@ client fn list(at: UDim2, size: UDim2) -> ScrollingFrame {
 
 client fn explained(at: UDim2, size: UDim2) -> ScrollingFrame {
     part(at, size) {
-        words(shown()?.name ?? "Pick a thing to see what it does", 28, BONE, font: .GrenzeGotisch)
+        words(shown()?.name ?? if Pack.mine.things.len() == 0 { "You carry nothing yet. A chest at the end of a crypt mends that." } else { "Pick a thing to see what it does" }, 28, BONE, font: .GrenzeGotisch)
 
         for line in lines_for(shown()) {
             words("{line.what}: {line.before} → {line.after}", 22, BONE)
@@ -170,13 +170,13 @@ client fn things() -> ScreenGui {
             }
 
             let close = TextButton(
-                Text: "✕",
+                Text: "×",
                 AnchorPoint: Vector2(1, 0),
                 Position: UDim2(1, 0, 0, 0),
                 Size: UDim2(0, 44, 0, 44),
                 BackgroundTransparency: 1,
                 TextColor3: DUST,
-                TextSize: 26,
+                TextSize: 36,
             )
 
             on close.Activated {
