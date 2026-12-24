@@ -19,10 +19,7 @@ fn sees(man: Fighter, player: Fighter) -> bool {
 fn hears(man: Fighter, player: Fighter) -> bool {
     let speed = player.near.velocity.Magnitude / METRE
 
-    let strikes = match player.near.fight.doing {
-        Move(_) => true
-        _ => false
-    }
+    let strikes = player.near.fight.doing is .Move
 
     let carries = if strikes {
         HEARS_STEEL

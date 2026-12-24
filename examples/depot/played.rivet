@@ -19,7 +19,7 @@ test("a player commands a side, and its men start in the next step") {
 
     command(ana, men, .Walk(base_of(.West) + Vector3(0, 0, 150)), false)
     await task.wait(0.15)
-    expect(men.filter(|id| everyone[id]!.speed.Magnitude > 5).len() > 50)
+    expect(men.count(|id| everyone[id]!.speed.Magnitude > 5) > 50)
 }
 
 test("nobody commands the other side's men, or sends any into a wall") {

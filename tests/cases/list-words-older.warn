@@ -1,0 +1,33 @@
+list-words-older.rivet:8:4: warning: a list has a word for this: `men.any(|man| man.x > 3)`
+  8 | if men.find(|man| man.x > 3) != nil {
+    |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+list-words-older.rivet:12:4: warning: a list has a word for this: `not men.any(|man| man.x > 3)`
+  12 | if men.find(|man| man.x > 3) == nil and men.len() > 0 {
+     |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+list-words-older.rivet:16:7: warning: a list has a word for this: `men.count(|man| man.x > 3)`
+  16 | print(men.filter(|man| man.x > 3).len())
+     |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+list-words-older.rivet:17:7: warning: a list has a word for this: `men.any(|man| man.x > 3)`
+  17 | print(men.filter(|man| man.x > 3).len() > 0)
+     |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+list-words-older.rivet:18:7: warning: a list has a word for this: `not men.any(|man| man.x > 3)`
+  18 | print(men.filter(|man| man.x > 3).len() == 0)
+     |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+list-words-older.rivet:19:7: warning: a list has a word for this: `men.count(|man| man.x > 3)`
+  19 | print(men.filter(|man| man.x > 3).len() >= 2)
+     |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+list-words-older.rivet:20:7: warning: a list has a word for this: `men.len() > 0`
+  20 | print(men.find(|_| true) != nil)
+     |       ^^^^^^^^^^^^^^^^^^^^^^^^^
+list-words-older.rivet:21:7: warning: a list has a word for this: `men.first()`
+  21 | print(men.find(|_| true)?.name)
+     |       ^^^^^^^^^^^^^^^^^^
+list-words-older.rivet:22:7: warning: a list has a word for this: `men.len() > 0`
+  22 | print(men.first() != nil)
+     |       ^^^^^^^^^^^^^^^^^^
+list-words-older.rivet:25:7: warning: a list has a word for this: `men.any(|man| { ...`
+  25 | print(men.find(|man| {
+     |       ^^^^^^^^^^^^^^^^
+list-words-older.rivet:37:7: warning: a list has a word for this: `men.map(|man| man.x).count(|x| x > 2)`
+  37 | print(men.map(|man| man.x).filter(|x| x > 2).len())
+     |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

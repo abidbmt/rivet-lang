@@ -46,7 +46,7 @@ client fn label(text: string, size: UDim2, at: UDim2) -> TextLabel {
 }
 
 client fn playing() -> bool {
-    lobby.phase == .Playing
+    lobby.phase is .Playing
 }
 
 -- The minimap's ground: the land most of each tile is, a frame for each run of one land in a row.
@@ -177,7 +177,7 @@ client fn lobby_text() -> string {
 client fn lobby_panel() -> Frame {
     Frame(
         Name: "Lobby",
-        Visible: lobby.phase != .Playing and lobby.phase != .Over,
+        Visible: lobby.phase is not .Playing and lobby.phase is not .Over,
         AnchorPoint: Vector2(0.5, 0.5),
         Position: UDim2(0.5, 0, 0.5, 0),
         Size: UDim2(0, 420, 0, 420),
@@ -228,7 +228,7 @@ client fn lobby_panel() -> Frame {
 client fn results_panel() -> Frame {
     Frame(
         Name: "Results",
-        Visible: lobby.phase == .Over,
+        Visible: lobby.phase is .Over,
         AnchorPoint: Vector2(0.5, 0.5),
         Position: UDim2(0.5, 0, 0.5, 0),
         Size: UDim2(0, 640, 0, 360),

@@ -90,10 +90,7 @@ pub fn go(man: Soldier, to: Doing) {
 }
 
 pub fn fallen(near: Near) -> bool {
-    match near.doing {
-        Fallen(_) => true
-        _ => false
-    }
+    near.doing is .Fallen
 }
 
 -- What their wounds, what they carry and how they lie leave a soldier's legs and hands.
@@ -101,7 +98,7 @@ pub fn limits(near: Near, tired: number) -> Limits {
     Limits(
         tired: tired,
         limp: if near.burden { numbers.caring.carry } else if near.hurt { numbers.caring.limp } else { nil },
-        may: if near.doing != .Up { .Nothing } else if near.burden { .Carry } else { .All },
+        may: if near.doing is not .Up { .Nothing } else if near.burden { .Carry } else { .All },
     )
 }
 
