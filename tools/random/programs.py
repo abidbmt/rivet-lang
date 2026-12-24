@@ -382,16 +382,17 @@ def name(text, type):
 class Scope:
     """What the lines being written can use."""
 
-    def __init__(self, names, result=None, loop=False, waits=False, depth=1, defer=False):
+    def __init__(self, names, result=None, loop=False, waits=False, depth=1, defer=False, ends=False):
         self.names = dict(names)
         self.result = result
         self.loop = loop
         self.waits = waits
         self.depth = depth
         self.defer = defer
+        self.ends = ends  # whether a Lifetime can end these lines where they wait
 
     def inner(self, **change):
-        keep = dict(result=self.result, loop=self.loop, waits=self.waits, depth=self.depth + 1, defer=self.defer)
+        keep = dict(result=self.result, loop=self.loop, waits=self.waits, depth=self.depth + 1, defer=self.defer, ends=self.ends)
         return Scope(self.names, **{**keep, **change})
 
     def value(self):
@@ -422,6 +423,7 @@ class Maker:
         self.count = 0
         self.fns = []
         self.heat = "heat" if "entity-field-n" in self.off else "n"
+        self.head = 0 if "call-in-loop-head" in self.off else 1  # how deep a loop's first line goes
         self.made = {}
         self.weights = {}
         if world:  # a stop ends the test, so most programs have none
@@ -516,8 +518,9 @@ class Maker:
             two = s.inner(loop=False)
             two.names[xs] = ("[int]", False)
             two.names[m] = ("int", False)
-            parts = ["(match ", self.case(s, d - 1), " { A => ", self.value(type, s, d - 1)]
-            if r.random() < 0.4:
+            value = self.case(s, d - 1)
+            parts = ["(match ", value, " { A => ", self.value(type, s, d - 1)]
+            if r.random() < 0.4 and self.guards(value):
                 k = self.fresh("n")
                 three = s.inner(loop=False)
                 three.names[k] = ("int", False)
@@ -527,6 +530,10 @@ class Maker:
             parts = ["(match ", self.plain(s, d - 1), " { Low => ", self.value(type, s, d - 1)]
             parts += [", Mid | High => ", self.value(type, s, d - 1), " })"]
         return Node("match", parts, type)
+
+    def guards(self, value):
+        """Whether an arm of a `match` on this value may have an `if`."""
+        return "guard-on-field" not in self.off or not value.text().endswith(".e")
 
     def lamb(self, s, params, type, d, info=None):
         """`|n| ...`, given to a call."""
@@ -927,6 +934,7 @@ class Maker:
         r = self.rng
         v = lambda t, d=2: self.value(t, s, d)
         n = lambda kind, *parts, **info: [Node(kind, parts, **info)]
+        gone = 0 if "set-spark-by-call" in self.off else 1  # how deep a value goes that might remove the Spark
         out = [
             ("var", 5, lambda: self.let(s, "m", "int", True, self.small(s))),
             ("let", 6, lambda: self.let(s, "v", "int", value=self.small(s))),
@@ -944,7 +952,7 @@ class Maker:
             ("print", 5, lambda: n("print", 'print("', self.fresh("#"), " {", v(r.choice(["int", "int", "E", "V", "K", "[int]", "P"])), "} {", v("int"), '}")')),
             ("print-one", 2, lambda: n("print", "print(", v(r.choice(["int", "string", "[int]", "V", "int?", "bool"])), ")")),
             ("set-field", 5, lambda: n("set", self.base(s, 1), r.choice([".a", ".b"]), " = ", self.small(s))),
-            ("add-field", 3, lambda: n("set", self.base(s, 1), r.choice([".a", ".b"]), r.choice([" += ", " -= "]), self.small(s))),
+            ("add-field", 3, lambda: self.add_field(s)),
             ("set-list-field", 1, lambda: n("set", self.base(s, 1), ".xs = ", v("[int]", 1), ".copy()")),
             ("set-case", 2, lambda: n("set", self.base(s, 1), ".e = ", v("E"))),
             ("set-plain", 1, lambda: n("set", self.base(s, 1), ".k = ", v("K"))),
@@ -960,11 +968,11 @@ class Maker:
             ("turn", 2, lambda: n("do", v("P", 1), ".turn()")),
             ("call", 3, lambda: n("do", "let _ = ", v("int"))),
             ("set-spark", 4, lambda: self.move(s)),
-            ("light-spark", 1, lambda: n("set", v("Spark", 1), ".lit = ", v("bool", 1))),
-            ("mark-spark", 1, lambda: n("set", v("Spark", 1), ".mark = ", v("int?", 1))),
+            ("light-spark", 1, lambda: n("set", v("Spark", 1), ".lit = ", v("bool", gone))),
+            ("mark-spark", 1, lambda: n("set", v("Spark", 1), ".mark = ", v("int?", gone))),
             ("set-mate", 2, lambda: n("set", self.base(s, 1), ".mate = ", r.choice(["nil", "gb"]))),
             ("new-mate", 1, lambda: n("set", self.base(s, 1), ".mate = Box(item: ", v("int"), ")")),
-            ("push-foe", 2, lambda: n("raw", "if foes.len() < 30 ", block(n("do", "foes.push(Foe(x: ", v("int"), ", hp: ", v("int"), "))")))),
+            ("push-foe", 2, lambda: n("raw", "if foes.len() < 30 ", block(n("do", "foes.push(Foe(x: ", v("int"), ", hp: ", v("int", 0 if "call-in-pushed-foe" in self.off else 2), "))")))),
             ("retain-foes", 2, lambda: n("raw", "foes.retain(|f| f.hp > ", self.number(), ")")),
             ("clear-foes", 1, lambda: n("raw", "foes.clear()")),
             ("set-tile", 2, lambda: n("set", "tiles[", v("V"), "] ", r.choice(["= ", "+= "]), self.small(s))),
@@ -978,12 +986,12 @@ class Maker:
             ("push-row", 2, lambda: n("raw", "if grid.len() < 9 ", block(n("do", "grid.push(", v("[int]"), ".copy())")))),
             ("set-cell", 2, lambda: n("set", f"grid[{r.choice([1, 2])}][1]", r.choice([" = ", " += "]), self.small(s))),
             ("keep-call", 2, lambda: n("raw", "if calls.len() < 9 ", block(n("do", "calls.push(", self.fn_value(s, 2), ")")))),
-            ("keep", 2, lambda: n("set", "kept[", v("int", 1), "] = ", v("P"))),
+            ("keep", 2, lambda: n("set", "kept[", v("int", 0 if "call-in-key" in self.off else 1), "] = ", v("P"))),
             ("sort-by", 2, lambda: n("do", v("[int]", 1), ".sort(|x, y| (x * ", self.number(1, 5), " % 7) < (y * ", self.number(1, 5), " % 7))")),
             ("sub-list", 1, lambda: self.sub_list(s)),
             ("take", 2, lambda: self.take(s)),
             ("bell", 3, lambda: n("do", "bell(", v("int"), ")")),
-            ("print-number", 1, lambda: n("print", "print(half(", v("int"), " * 0.5))")),
+            ("print-number", 1, lambda: n("print", "print(half(", v("int", 0 if "learned-in-math" in self.off else 2), " * 0.5))")),
             ("remove-spark", 1, lambda: n("do", "Spark.remove(", v("Spark", 1), ")")),
         ]
         for type in ("int", "V", "E", "K", "int?", "string"):
@@ -996,7 +1004,7 @@ class Maker:
             out += [
                 ("let-lamp", 4, lambda: self.let(s, "lamp", "Lamp")),
                 ("let-bank", 2, lambda: self.let(s, "bank", "Bank")),
-                ("set-lamp", 5, lambda: n("set", v("Lamp", 1), ".power", r.choice([" = ", " += "]), self.small(s))),
+                ("set-lamp", 5, lambda: self.set_lamp(s)),
                 ("light-lamp", 1, lambda: n("set", v("Lamp", 1), ".lit = ", v("bool", 1))),
                 ("mark-lamp", 1, lambda: n("set", v("Lamp", 1), ".mark = ", v("int?", 1))),
                 ("note-lamp", 1, lambda: n("set", v("Lamp", 1), ".note = ", v("string", 1))),
@@ -1013,7 +1021,7 @@ class Maker:
                 ("ring", 3, lambda: n("do", "rang(", v("int"), ")")),
                 ("say", 1, lambda: n("do", "say(", v("Player", 1), ", ", v("string"), ")")),
             ]
-            if s.waits:
+            if s.waits and not (s.ends and "trade-cut-short" in self.off):
                 out.append(("deal", 4, lambda: n("print", 'print("deal {await deal(', v("Player", 1), ", ", v("Player", 1), ", ", v("int"), ')}")')))
                 out.append(("trade", 4, lambda: self.trade(s)))
         if s.depth < 4:
@@ -1052,12 +1060,23 @@ class Maker:
             out.append(("wait", 2, lambda: n("raw", f"await task.wait({r.randint(1, 4)})")))
         return self.pick(out)
 
+    def add_field(self, s):
+        owner = self.base(s, 1)
+        return [Node("set", [owner, self.rng.choice([".a", ".b"]), self.change(owner, " += ", " -= "), self.small(s)])]
+
     def move(self, s):
-        op = self.rng.choice([" = ", " += "])
         one = self.spark(s, 1)
-        if op == " += " and one.kind != "var" and "add-to-new-spark" in self.off:
-            op = " = "
-        return [Node("set", [one, self.rng.choice([".at", f".{self.heat}"]), op, self.small(s)])]
+        value = self.small(s, 0 if "set-spark-by-call" in self.off else 2)
+        return [Node("set", [one, self.rng.choice([".at", f".{self.heat}"]), self.change(one, " += "), value])]
+
+    def set_lamp(self, s):
+        lamp = self.lamp(s, 1)
+        return [Node("set", [lamp, ".power", self.change(lamp, " += "), self.small(s)])]
+
+    def change(self, owner, *ops):
+        """`=`, or one of `ops`, for a field of `owner`."""
+        op = self.rng.choice([" = ", *ops])
+        return " = " if "change-by-call" in self.off and "(" in owner.text() else op
 
     def push(self, s):
         xs = self.list(s, 0)
@@ -1108,7 +1127,7 @@ class Maker:
         two.names[xs] = ("[int]", False)
         two.names[m] = ("int", False)
         arms = [Node("raw", ["A => ", self.body(s.inner(), 0, 2)])]
-        if self.rng.random() < 0.5:
+        if self.rng.random() < 0.5 and self.guards(value):
             k = self.fresh("n")
             three = s.inner()
             three.names[k] = ("int", False)
@@ -1119,14 +1138,14 @@ class Maker:
 
     def each(self, s):
         n = self.fresh("x")
-        xs = self.list(s, 1)
+        xs = self.list(s, self.head)
         inner = s.inner(loop=True)
         inner.names[n] = ("int", False)
         return [Node("for", [f"for {n} in ", xs, " ", self.body(inner, 1, 3)], name=n)]
 
     def places(self, s):
         i, n = self.fresh("i"), self.fresh("x")
-        xs = self.list(s, 1)
+        xs = self.list(s, self.head)
         inner = s.inner(loop=True)
         inner.names[i] = inner.names[n] = ("int", False)
         return [Node("raw", [f"for ({i}, {n}) in ", xs, ".enumerate() ", self.body(inner, 1, 3)])]
@@ -1142,7 +1161,7 @@ class Maker:
 
     def count_up(self, s):
         n = self.fresh("i")
-        high = self.call("int", "(", self.int(s, 1), " % 5)", pure=True) if self.rng.random() < 0.6 else self.number(1, 4)
+        high = self.call("int", "(", self.int(s, self.head), " % 5)", pure=True) if self.rng.random() < 0.6 else self.number(1, 4)
         low = self.number(-1, 2)
         inner = s.inner(loop=True)
         inner.names[n] = ("int", False)
@@ -1269,7 +1288,7 @@ class Maker:
         n = self.fresh("x")
         inner = s.inner(loop=True)
         inner.names[n] = ("int", False)
-        return [Node("raw", [f"for {n} in Countdown(left: ", self.int(s, 1), " % 4) ", self.body(inner, 1, 3)])]
+        return [Node("raw", [f"for {n} in Countdown(left: ", self.int(s, self.head), " % 4) ", self.body(inner, 1, 3)])]
 
     def seated(self, s):
         """A tuple that may not be there, taken apart."""
@@ -1311,7 +1330,7 @@ class Maker:
         inner = lambda: s.inner(result=None, loop=False, waits=False)
         out = [Node("raw", [f"let {n} = Lifetime()"])]
         out.append(Node("raw", [f"on {n}.ended ", self.body(inner(), 1, 2)]))
-        spawn = self.body(s.inner(result=None, loop=False, waits=True), 1, 3)
+        spawn = self.body(s.inner(result=None, loop=False, waits=True, ends=True), 1, 3)
         spawn.parts.insert(0, Node("raw", [f"await task.wait({self.rng.randint(1, 3)})"]))
         out.append(Node("raw", [f"spawn until {n} ", spawn]))
         out.append(Node("raw", [f"after({self.rng.randint(1, 4)}) until {n} ", self.body(inner(), 1, 2)]))
