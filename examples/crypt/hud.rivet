@@ -4,6 +4,7 @@ use numbers.{OPEN_NEAR, RAISE_NEAR}
 use rivet.effect.{flinch}
 use rivet.window.{fit, room}
 use visit.{chest_at, finds, last_found, visit}
+use why.{told_of, why, words}
 
 -- What the player is told: their health and what the shield still takes, the two friends' health, what to do, and
 -- what the key does here.
@@ -178,8 +179,11 @@ client fn hud() -> ScreenGui {
             BackgroundTransparency: 1,
         ) {
             UIListLayout(Padding: UDim(0, 4))
-            line(task(), 26)
+
+            -- Whoever lies there reads what felled them in the task's place.
+            line(if words == "" { task() } else { "" }, 26)
             line(found, 22)
+            line(words, 20)
         }
 
         Frame(
@@ -206,6 +210,11 @@ story("a friend is down beside you") {
     second = 0.6
     prompt = "Hold {pressed("E", "X", "Help")} to raise them: 40 of 100"
     found = "You found: Whetted edge. {pressed("C", "Y", "Things")} shows what it does"
+    hud()
+}
+
+story("what felled you") {
+    words = "What felled you:\n26 the Warden's cut\n34 the Brute's sweep\n{told_of(why(Near(kind: 4, doing: .Cut(2)), 90, false)!)}"
     hud()
 }
 

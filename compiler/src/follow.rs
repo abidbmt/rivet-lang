@@ -23,6 +23,7 @@ mod built;
 mod heard;
 mod held;
 mod made;
+mod making;
 
 use crate::diag::Diagnostic;
 use crate::source::Span;
@@ -291,7 +292,7 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
             );
         }
         let w = resolve(&writes_block(p, mk, b), &fn_writes);
-        if w.keys.iter().any(|k| keys.contains(k)) {
+        if !w.keys.is_disjoint(keys) && !making::changes(p, mk, b).is_disjoint(keys) {
             diags.push(Diagnostic::new(
                 p.expr(*e).span,
                 format!(
@@ -1431,7 +1432,8 @@ fn life_keys(p: &Program, s: StructId) -> Vec<ShowKey> {
         .collect()
 }
 
-fn writes_expr(p: &Program, mk: &Sent, e: TExprId, t: &mut Touch) {
+/// What an expression itself changes and calls, without what is in it.
+fn writes_here(p: &Program, mk: &Sent, e: TExprId, t: &mut Touch) {
     t.keys.extend(change_keys(p, mk, e).0);
     match &p.expr(e).kind {
         TExprKind::Call(f, _) => match p.expr(*f).kind {
@@ -1520,6 +1522,10 @@ fn writes_expr(p: &Program, mk: &Sent, e: TExprId, t: &mut Touch) {
         | TExprKind::Dirty(..)
         | TExprKind::Synced(_) => {}
     }
+}
+
+fn writes_expr(p: &Program, mk: &Sent, e: TExprId, t: &mut Touch) {
+    writes_here(p, mk, e, t);
     for c in p.children(e) {
         writes_expr(p, mk, c, t);
     }

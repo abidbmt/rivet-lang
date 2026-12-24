@@ -1417,6 +1417,24 @@ main.rivet:7:17: error[screen]: this block is made again each time `names` chang
 
 A screen's block follows the values it reads and is made again when they change, long after the function that first made it has returned. So it gives the screen and changes nothing else ([screens](guides/screens.md)).
 
+What a handler in it does comes later, so a row's own button may take the row out of the list:
+
+```rivet
+client var things = ["Ring", "Sword"]
+
+client fn bag() -> Frame {
+    Frame() {
+        for name in things {
+            let button = TextButton(Text: name)
+
+            on button.Activated {
+                things.retain(|thing| thing != name)
+            }
+        }
+    }
+}
+```
+
 A block that reads the clock, or a property that Roblox changes without telling, such as a Part's `Position`, would be made again every frame. Read it in a property, which is set again instead: `Visible: part.Position.Y < 0`.
 
 ## `rich`: rich text's tags, and a `Rich` where a string goes

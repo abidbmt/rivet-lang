@@ -85,7 +85,10 @@ jobs:
       - name: The framework's tests, and those of a run on Roblox's servers
         if: matrix.part == 'framework'
         working-directory: compiler
+        env:
+          PR: ${{ github.event.pull_request.number }}
         run: |
+          if [ -z "$PR" ]; then export RIVET_LONG=1; fi
           cargo test --no-run --test act_at_once --test random --test sector --test servers --test ways
           cargo test --test servers &
           cargo test --test act_at_once --test random --test sector --test ways
@@ -94,7 +97,10 @@ jobs:
       - name: Every other test
         if: matrix.part == 'others'
         working-directory: compiler
+        env:
+          PR: ${{ github.event.pull_request.number }}
         run: |
+          if [ -z "$PR" ]; then export RIVET_LONG=1; fi
           others=$(ls tests/*.rs | sed 's|tests/\(.*\)\.rs|\1|' | grep -v -x -E 'cases|cheat|act_at_once|random|sector|servers|ways' | sed 's|^|--test |')
           cargo test --lib --bins $others
           cargo test --doc

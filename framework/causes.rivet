@@ -1,0 +1,248 @@
+-- A number that is made of named causes: a sword's harm with three things worn, a run on a wounded leg. The fight, the
+-- number on the screen and the lines under it come from the same words. How to use it: docs/guides/causes.md.
+--
+-- Nothing is put on or taken off here. What holds now is a list the game keeps anyway, and each number is worked out
+-- from it, so a cause that ends leaves nothing behind, and a step that goes back takes its causes with it.
+
+let ONCE = 1                -- seconds an answer is kept: a number `rivet dev` changes shows after that
+
+-- What one cause does to one number. `add` comes first, for all causes; then `share`, 0.15 for 15 in 100 more, whose
+-- shares add up; then each `times`; and last `least` and `most`, of which the tightest counts, and `most` over `least`.
+pub struct Change[M] {
+    of: M
+    add: number = 0
+    share: number = 0
+    times: number = 1
+    least: number = -math.huge
+    most: number = math.huge
+}
+
+pub struct Cause[M] {
+    name: string
+    changes: [Change[M]]
+}
+
+-- One cause of a number, and what the number was once this one had joined.
+struct Entry {
+    from: string
+    now: number
+}
+
+-- One line under a number. `text` has its sign, but for the first.
+pub struct SumLine {
+    from: string
+    by: number
+    text: string
+}
+
+-- A number, and all it is made of, in the order it came about: `Sum.of("the blow", 30).times("your shield", 1 / 3)`.
+pub struct Sum {
+    entries: [Entry]
+    total: number
+
+    fn of(from: string, base: number) -> Sum {
+        Sum(entries: [Entry(from: from, now: base)], total: base)
+    }
+
+    -- What it is now, whatever this did to it. What does nothing isn't told.
+    fn to(self, from: string, now: number) -> Sum {
+        if now != self.total {
+            self.entries.push(Entry(from: from, now: now))
+            self.total = now
+        }
+
+        self
+    }
+
+    fn add(self, from: string, by: number) -> Sum {
+        self.to(from, self.total + by)
+    }
+
+    fn times(self, from: string, by: number) -> Sum {
+        self.to(from, self.total * by)
+    }
+
+    fn at_least(self, from: string, least: number) -> Sum {
+        self.to(from, math.max(self.total, least))
+    }
+
+    fn at_most(self, from: string, most: number) -> Sum {
+        self.to(from, math.min(self.total, most))
+    }
+
+    -- The total as a screen shows it, and a line for each cause. The lines add up to the total shown, however they are
+    -- rounded: each is what the rounded number moves by as its cause joins. `unit` is what one is on the screen.
+    fn shown(self, places: int = 0, unit: number = 1) -> (string, [SumLine]) {
+        let whole = 10 ^ places
+        var told = 0.0
+
+        let lines: [SumLine] = []
+
+        for (i, entry) in self.entries.enumerate() {
+            let now = math.round(entry.now * unit * whole) + 0      -- never -0
+            let by = (now - told) / whole
+            let sign = if i > 1 and by >= 0 { "+" } else { "" }
+            lines.push(SumLine(from: entry.from, by: by, text: "{sign}{string.format("%.{places}f", by)}"))
+            told = now
+        }
+
+        (string.format("%.{places}f", told / whole), lines)
+    }
+}
+
+-- What some causes do to one number together, whatever it is without them.
+struct Worth {
+    add: number = 0
+    share: number = 0
+    times: number = 1
+    least: number = -math.huge
+    most: number = math.huge
+
+    -- So many shares taken off leave nothing, and never less.
+    fn of(self, base: number) -> number {
+        math.min(math.max((base + self.add) * math.max(1 + self.share, 0) * self.times, self.least), self.most)
+    }
+}
+
+struct Node[T] {
+    answer: T? = nil
+    next: [int: Node[T]] = [:]
+}
+
+-- What was worked out, by the numbers it was asked with. A step that may run again asks through `look`, which hides from
+-- the compiler that something is kept: nothing shows whether an answer was remembered, so it may.
+struct Stock[T] {
+    root: Node[T] = Node()
+    since: number = 0
+}
+
+struct Memory[T] {
+    stock: Stock[T] = Stock()
+
+    look: fn(Stock[T], [int], int, fn([int], int) -> T) -> T = |stock, holds, of, make| {
+        if os.clock() - stock.since > ONCE {
+            stock.root = Node()
+            stock.since = os.clock()
+        }
+
+        var node = stock.root
+
+        for i in 0..holds.len() {
+            let one = if i == 0 { of } else { holds[i] }
+
+            if let next = node.next[one] {
+                node = next
+            } else {
+                let next: Node[T] = Node()
+                node.next[one] = next
+                node = next
+            }
+        }
+
+        if let answer = node.answer {
+            return answer
+        }
+
+        let made = make(holds, of)
+        node.answer = made
+        made
+    }
+
+    fn find(self, holds: [int], of: int, make: fn([int], int) -> T) -> T {
+        self.look(self.stock, holds, of, make)
+    }
+}
+
+-- An answer that depends on nothing but some whole numbers, worked out once and then remembered:
+-- `let DRESSED = Answers(make: |worn, kind| dress(KINDS[kind], worn))`, and `DRESSED.find(near.wears, near.kind)`. Both
+-- sides may ask, in a step too. Never change what it gives.
+pub struct Answers[T] {
+    make: fn([int], int) -> T
+    memory: Memory[T] = Memory()
+
+    fn find(self, holds: [int], of: int = 0) -> T {
+        self.memory.find(holds, of, self.make)
+    }
+}
+
+-- All the causes a game has. What holds now is a list of their places, which may be sent, and may name one twice:
+-- `WORN.total(near.wears, .Harm, 20)`.
+pub struct Causes[M] {
+    all: fn() -> [Cause[M]]
+    memory: Memory[[M: Worth]] = Memory()
+
+    -- The number. The same causes give the same one to the last digit, in whatever order they came.
+    fn total(self, holds: [int], of: M, base: number) -> number {
+        if holds.len() == 0 {
+            return base
+        }
+
+        let worth = self.memory.find(holds, 0, |holds, _| together(self.all(), holds))[of] ?? return base
+        worth.of(base)
+    }
+
+    -- The same number, and what each cause did to it. `from` is what the number is called without any.
+    fn sum(self, holds: [int], of: M, base: number, from: string = "yours") -> Sum {
+        let sum = Sum.of(from, base)
+        let found: [(string, Change[M])] = []
+        let all = self.all()
+
+        for place in holds {
+            for change in all[place].changes {
+                if change.of == of {
+                    found.push((all[place].name, change))
+                }
+            }
+        }
+
+        for (name, change) in found {
+            sum.add(name, change.add)
+        }
+
+        let added = sum.total
+        var share = 1.0
+
+        for (name, change) in found {
+            share += change.share
+            sum.to(name, if change.share == 0 { sum.total } else { added * math.max(share, 0) })
+        }
+
+        for (name, change) in found {
+            sum.times(name, change.times)
+        }
+
+        for (name, change) in found {
+            sum.at_least(name, change.least)
+        }
+
+        for (name, change) in found {
+            sum.at_most(name, change.most)
+        }
+
+        -- Added up in this order it may be off in the last digit.
+        let total = self.total(holds, of, base)
+        sum.entries[sum.entries.len()].now = total
+        sum.total = total
+        sum
+    }
+}
+
+fn together[M](all: [Cause[M]], holds: [int]) -> [M: Worth] {
+    let found: [M: Worth] = [:]
+    let sorted = holds.copy()
+    sorted.sort(|a, b| a < b)
+
+    for place in sorted {
+        for change in all[place].changes {
+            let worth = found[change.of] ?? Worth()
+            worth.add += change.add
+            worth.share += change.share
+            worth.times *= change.times
+            worth.least = math.max(worth.least, change.least)
+            worth.most = math.min(worth.most, change.most)
+            found[change.of] = worth
+        }
+    }
+
+    found
+}

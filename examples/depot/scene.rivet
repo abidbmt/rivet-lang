@@ -1,6 +1,6 @@
 use map.{ACROSS, HEIGHT, all_blocks}
 use ground.{CELL}
-use look.{GRASS, ROCK, BELT, machine_color, machine_height}
+use look.{BEYOND, GRASS, ROCK, BELT, machine_color, machine_height}
 use sides.{Side}
 use plant.{Plant, SIZE}
 
@@ -22,6 +22,8 @@ client fn box(name: string, at: Vector3, size: Vector3, color: Color3) -> Part {
 }
 
 client {
+    -- Beyond the map's edge the land goes on in the dark, so that nobody looks into nothing.
+    box("Beyond", Vector3(across / 2, -1.6, across / 2), Vector3(2000, 1, 2000), BEYOND)
     box("Ground", Vector3(across / 2, -0.5, across / 2), Vector3(across, 1, across), GRASS)
 
     for block in all_blocks() {

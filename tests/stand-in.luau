@@ -1,9 +1,9 @@
 -- A stand-in for the little of Roblox some case tests need off Roblox: a
--- clock, `task` and `os.clock` on it, and Instances with a name, a parent
--- and `Destroying`. A Roblox program that has an `.out` beside it in
--- tests/cases runs on it: the program's Luau is made the function
--- `program`, on the same lines, with this after it, and runs at -O2 until
--- nothing is left to run. Every such case runs on real Roblox too
+-- clock, `task` and `os.clock` on it, `Vector3.new`, and Instances with a
+-- name, a parent and `Destroying`. A Roblox program that has an `.out`
+-- beside it in tests/cases runs on it: the program's Luau is made the
+-- function `program`, on the same lines, with this after it, and runs at
+-- -O2 until nothing is left to run. Every such case runs on real Roblox too
 -- (tests/roblox).
 local now = 0
 local queue = {}
@@ -15,6 +15,9 @@ os = setmetatable({
 		return now
 	end,
 }, { __index = os })
+
+-- Roblox's Vector3 is Luau's own vector.
+Vector3 = { new = vector.create }
 
 -- A thread to resume at a time; those due at the same time go in the order
 -- they were put in.
