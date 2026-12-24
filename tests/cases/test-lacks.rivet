@@ -1,0 +1,27 @@
+-- What a player's side lacks on the stand-in is said before the tests run: one
+-- that stops there could leave every test passing.
+let seat = Seat(Name: "Seat", Anchored: true, Parent: workspace)
+
+server remote fn sit(player: Player) {
+    let body = player.Character?.FindFirstChildOfClass("Humanoid") ?? return
+    seat.Sit(body)
+}
+
+client remote fn bought(item: string) {
+    print("bought {item}: press {UserInputService.GetStringForKeyCode(.B)}")
+}
+
+client {
+    let pad = Part(Anchored: true, Parent: workspace)
+
+    on pad.Touched |_| {
+        sit()
+    }
+}
+
+test("what is bought is heard") {
+    let ana = await join("Ana")
+
+    bought(ana, "Crate")
+    expect(bought.last(ana) == "Crate")
+}

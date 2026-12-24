@@ -3,7 +3,6 @@ use crew.{turret_at}
 use fleet.{Model}
 use hit.{Machine, State}
 use numbers.{METRE}
-use rivet.window.{fit, room}
 use shape.{pieces}
 use vehicle.{Vehicle}
 
@@ -195,19 +194,16 @@ pub client fn draw_picture(dt: number) {
     }
 }
 
-client fn picture() -> ScreenGui {
-    -- The touch buttons are at the right.
-    let left = UserInputService.PreferredInput == .Touch
+client {
+    let gui = await Players.LocalPlayer!.PlayerGui ?? return
 
-    ScreenGui(Name: "Picture", DisplayOrder: 1, ResetOnSpawn: false, IgnoreGuiInset: true) {
-        fit()
-
+    let shown = ScreenGui(Name: "Picture", DisplayOrder: 1, ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
         Frame(
             Name: "Hit",
             Visible: age < SHOWS,
-            AnchorPoint: Vector2(if left { 0 } else { 1 }, 0),
-            Position: UDim2(if left { 0 } else { 1 }, if left { 16 } else { -16 }, 0, if room().X < 600 { 110 } else { 60 }),
-            Size: if room().X < 600 { UDim2(1, -32, 0.2, 0) } else { UDim2.fromScale(0.34, if room().Y < 500 { 0.28 } else { 0.36 }) },
+            AnchorPoint: Vector2(1, 0),
+            Position: UDim2(1, -16, 0, 60),
+            Size: UDim2.fromScale(0.34, 0.36),
             BackgroundColor3: Color3.fromRGB(24, 28, 27),
             BackgroundTransparency: 0.25,
             BorderSizePixel: 0,
@@ -215,29 +211,17 @@ client fn picture() -> ScreenGui {
             TextLabel(
                 Text: said,
                 Position: UDim2.fromScale(0, 1),
-                Size: UDim2(1, 0, 0, 0),
-                AutomaticSize: .Y,
+                Size: UDim2(1, 0, 0, 110),
                 BackgroundColor3: Color3.fromRGB(24, 28, 27),
                 BackgroundTransparency: 0.25,
                 BorderSizePixel: 0,
                 TextColor3: Color3.fromRGB(235, 235, 230),
-                TextSize: 18,
+                TextSize: 20,
                 TextWrapped: true,
                 Font: .BuilderSansMedium,
             )
         }
     }
-}
 
-client {
-    let gui = await Players.LocalPlayer!.PlayerGui ?? return
-    let shown = picture()
-    shown.Parent = gui
     window.Parent = shown.FindFirstChild("Hit")
-}
-
-story("where a shell went in") {
-    age = 0
-    said = "Through the side of the hull, 60 mm at 34 degrees. The driver is out, and the gun can't fire."
-    picture()
 }

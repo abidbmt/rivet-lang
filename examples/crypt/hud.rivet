@@ -159,7 +159,7 @@ client {
 story("a friend is down beside you") {
     first = 0
     second = 0.6
-    prompt = "Hold {pressed("E", "X", "Help")} to raise them: 40 of 100"
-    found = "You found: Whetted edge. {pressed("C", "Y", "Things")} shows what it does"
+    prompt = "Hold E to raise them: 40 of 100"
+    found = "You found: Whetted edge. C shows what it does"
     hud()
 }

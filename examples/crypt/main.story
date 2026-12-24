@@ -79,4 +79,4 @@ an empty bag
       ScrollingFrame  at {0.45, 10}, {0, 52}  size {0.55, -10}, {1, -52}
         UIListLayout
         UIPadding
-        TextLabel  text "You carry nothing yet. A chest at the end of a crypt mends that."  size {1, 0}, {0, 0}
+        TextLabel  text "Pick a thing to see what it does"  size {1, 0}, {0, 0}

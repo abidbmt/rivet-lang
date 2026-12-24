@@ -135,7 +135,7 @@ Runs the program's tests off Roblox, each on its own: those that need only Luau 
 
 ### `rivet story <project|file.rivet> [<name>] [--pictures <folder>] [-O0|-O1]`
 
-Shows the program's `story` blocks on Rivet's stand-in server, or only the one named: each screen an Instance a line, with its name, text or image, place, size, and whether it is hidden, and of a long run of bare Frames the first eight. Then it says what is wrong with it on a phone held either way, a tablet, a computer and a TV, as it is and with the largest text and longer words: words cut off, a button too small for a finger, or one a gamepad can't get to. With `--pictures`, it draws each on every one into that folder, and `index.html` there shows them all. It fails if a story stops or a screen is wrong. `rivet test` shows each once too. See [language.md](../../language.md#stories).
+Shows the program's `story` blocks on Rivet's stand-in server, or only the one named: each screen an Instance a line, with its name, text or image, place, size, and whether it is hidden. Then it says what is wrong with it on a phone held either way, a tablet, a computer and a TV, as it is and with the largest text and longer words: words cut off, a button too small for a finger, or one a gamepad can't get to. With `--pictures`, it draws each on every one into that folder, and `index.html` there shows them all. It fails if a story stops or a screen is wrong. `rivet test` shows each once too. See [language.md](../../language.md#stories).
 
 ### `rivet bench <project|file.rivet> [-O0|-O1] [--seconds <n>]`
 

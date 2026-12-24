@@ -4874,25 +4874,9 @@ local function rivet_line(x: Instance, depth: number)
 		end
 	end
 	print(table.concat(parts, "  "))
-	-- Of a long run of bare Frames, as a map is drawn with, the first few.
-	local bare = 0
-	local function rest()
-		if bare > 8 then
-			print(`{string.rep("  ", depth + 1)}and {bare - 8} more like it`)
-		end
-		bare = 0
-	end
 	for _, child in x:GetChildren() do
-		if child.ClassName == "Frame" and child.Name == "Frame" and #child:GetChildren() == 0 then
-			bare += 1
-		else
-			rest()
-		end
-		if bare <= 8 then
-			rivet_line(child, depth + 1)
-		end
+		rivet_line(child, depth + 1)
 	end
-	rest()
 end
 print("--rivet-story--")
 rivet_line(rivet_shown, 0)
@@ -5054,6 +5038,16 @@ function rivet_stand.GetPlayerFromCharacter(_, body)
 	end
 	return nil
 end
+-- A test player's id is no account of Roblox's, so its name is said here.
+function rivet_stand.GetNameFromUserIdAsync(_, id)
+	task.wait()
+	for name, one in rivet_ids do
+		if one == id then
+			return name
+		end
+	end
+	return rivet_players_real:GetNameFromUserIdAsync(id)
+end
 setmetatable(rivet_stand, {
 	__index = function(_, k)
 		local v = rivet_players_real[k]
@@ -5205,6 +5199,11 @@ local function rivet_person(name, id, locale)
 	end
 	function p.Kick()
 		task.spawn(rivet_play.leave, p)
+	end
+	-- From the head, and 0 without a character, as on Roblox.
+	function p.DistanceFromCharacter(_, point)
+		local head = p.Character and p.Character:FindFirstChild("Head")
+		return if head ~= nil then (head.Position - point).Magnitude else 0
 	end
 	-- As on Roblox: the old body's `CharacterRemoving`, then it is
 	-- destroyed, then a new one where it stood, and `CharacterAdded`.

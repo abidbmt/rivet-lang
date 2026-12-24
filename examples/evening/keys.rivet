@@ -1,5 +1,3 @@
-use rivet.window.{Window}
-
 pub client input struct Keys {
     @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
     walk: Vector2
@@ -45,8 +43,4 @@ pub client input struct Keys {
 }
 
 -- Whether the player reads the map: then the mouse is for the map, and the gun stays down.
-pub client let chart = Window()
-
-pub client fn reading() -> bool {
-    chart.open
-}
+pub client var reading = false

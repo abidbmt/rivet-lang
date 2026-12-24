@@ -83,10 +83,10 @@ client fn put_on(belt: Belt, step: int) {
 client fn new_label() -> TextLabel {
     TextLabel(
         AnchorPoint: Vector2(0.5, 0.5),
-        AutomaticSize: .XY,
+        Size: UDim2.fromOffset(140, 18),
         BackgroundTransparency: 1,
-        Font: .Sarpanch,
-        TextSize: if GuiService.ViewportDisplaySize == .Large { 24 } else { 16 },
+        Font: .GothamBold,
+        TextSize: 14,
         TextColor3: Color3(1, 0.85, 0.5),
         TextStrokeTransparency: 0.4,
         Parent: signs,

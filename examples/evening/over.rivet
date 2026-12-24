@@ -1,7 +1,6 @@
 use evening_clock.{o_clock}
 use numbers.{numbers}
 use people.{Evening}
-use rivet.window.{fit, room}
 use told.{say}
 use valley.{Place}
 
@@ -66,58 +65,27 @@ client fn told_of(life: Lived) -> string {
 client fn words(text: string, size: int) -> TextLabel {
     TextLabel(
         Text: text,
-        Size: UDim2(1, 0, 0, 0),
-        AutomaticSize: .Y,
+        Size: UDim2.fromScale(0.9, size / 900),
         BackgroundTransparency: 1,
-        TextWrapped: true,
         TextColor3: Color3.fromRGB(225, 225, 220),
-        TextSize: size,
+        TextScaled: true,
         Font: .BuilderSansBold,
     )
-}
-
-client fn over() -> ScreenGui {
-    ScreenGui(Name: "Over", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 30, Enabled: last != nil) {
-        fit()
-
-        Frame(Size: UDim2.fromScale(1, 1), BackgroundColor3: Color3.new(0, 0, 0)) {
-            -- An evening can hold more lives than a phone has room for.
-            ScrollingFrame(
-                AnchorPoint: Vector2(0.5, 0),
-                Position: UDim2(0.5, 0, 0, if room().X < 600 { 110 } else { 72 }),
-                Size: UDim2(1, -48, 1, -120),
-                BackgroundTransparency: 1,
-                BorderSizePixel: 0,
-                CanvasSize: UDim2(0, 0, 0, 0),
-                AutomaticCanvasSize: .Y,
-                ScrollBarThickness: 6,
-            ) {
-                UIListLayout(HorizontalAlignment: .Center, VerticalAlignment: if room().Y < 500 or room().X < 600 { .Top } else { .Center }, Padding: UDim(0, 8), SortOrder: .LayoutOrder)
-                words(last?.how ?? "", if room().Y < 500 { 32 } else { 44 })
-                words(last?.dead ?? "", 22)
-                words("You were", 20)
-
-                for life in last?.lives ?? [] {
-                    words(told_of(life), 22)
-                }
-            }
-        }
-    }
 }
 
 client {
     let gui = await Players.LocalPlayer!.PlayerGui ?? return
 
-    over().Parent = gui
-}
+    ScreenGui(Name: "Over", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 30, Enabled: last != nil, Parent: gui) {
+        Frame(Size: UDim2.fromScale(1, 1), BackgroundColor3: Color3.new(0, 0, 0)) {
+            UIListLayout(HorizontalAlignment: .Center, VerticalAlignment: .Center, Padding: UDim(0, 8), SortOrder: .LayoutOrder)
+            words(last?.how ?? "", 44)
+            words(last?.dead ?? "", 22)
+            words("You were", 18)
 
-story("the evening is over") {
-    let lives: [Lived] = []
-
-    for i in 1..5 {
-        lives.push(Lived(name: "Rasmus Zeller", squad: "Third Squad", died: if i < 5 { i * 600 } else { nil }, cause: "a shot in the chest"))
+            for life in last?.lives ?? [] {
+                words(told_of(life), 22)
+            }
+        }
     }
-
-    last = Last(how: "It is late. The front stays where it is.", dead: "41 of ours are dead, and 37 of theirs.", lives: lives)
-    over()
 }

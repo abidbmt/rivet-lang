@@ -746,7 +746,12 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                 ran.unwrap().0
             });
             let outcomes = rivet::tests::merge(&plan.program, &plan.reach, off, on);
-            let report = rivet::tests::report(&outcomes);
+            // What a player's side lacks there is said first.
+            let lacks = plan.roblox.as_ref().map(|(module, _)| {
+                rivet::standin::lacks(&plan.program, module, &file, &luau_binary()).unwrap()
+            });
+            let lacks = lacks.unwrap_or_default();
+            let report = format!("{lacks}{}", rivet::tests::report(&outcomes));
             let is_example = path.starts_with(repo().join("examples"));
             if is_example && outcomes.iter().any(|o| !o.passed) {
                 failures.push(format!(
@@ -908,14 +913,33 @@ fn stories_show_their_screens() {
 /// again and writes them to `probe.roblox`).
 #[test]
 fn the_stand_in_answers_as_roblox_did() {
-    let probe = std::fs::read_to_string(repo().join("tests/standin/probe.luau")).unwrap();
-    let roblox = std::fs::read_to_string(repo().join("tests/standin/probe.roblox")).unwrap();
+    answers_as_roblox_did("probe");
+}
+
+/// The same of the math of CFrame, Vector3 and Vector2, to the last digit.
+#[test]
+fn the_stand_ins_math_is_robloxs() {
+    answers_as_roblox_did("math");
+}
+
+/// The same of tweens, parts in a box, BindableEvents, collision groups,
+/// ordered data stores and BrickColors.
+#[test]
+fn the_stand_in_calls_as_roblox_does() {
+    answers_as_roblox_did("calls");
+}
+
+fn answers_as_roblox_did(name: &str) {
+    let read =
+        |end| std::fs::read_to_string(repo().join(format!("tests/standin/{name}.{end}"))).unwrap();
+    let (probe, roblox) = (read("luau"), read("roblox"));
     let out = rivet::standin::run_file(&probe, &luau_binary()).unwrap();
     // Where an error was raised names a different file on each side.
     let answers: Vec<String> = out
         .lines()
         .map(|line| match line.split_once(" = ") {
             Some((q, a)) => {
+                let (stops, a) = a.split_at(if a.starts_with("stops: ") { 7 } else { 0 });
                 let a = match a.split_once(": ") {
                     Some((at, rest))
                         if at.rsplit_once(':').is_some_and(|(_, n)| {
@@ -926,7 +950,7 @@ fn the_stand_in_answers_as_roblox_did() {
                     }
                     _ => a,
                 };
-                format!("{q} = {a}")
+                format!("{q} = {stops}{a}")
             }
             None => line.to_string(),
         })
