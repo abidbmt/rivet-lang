@@ -1266,7 +1266,8 @@ pub fn run(
                             let total = shared.lock().unwrap();
                             further(&total.new, seed)
                         };
-                        let limit = (run.seconds / 6.0).clamp(4.0, 20.0);
+                        let left = run.seconds - began.elapsed().as_secs_f64();
+                        let limit = (run.seconds / 6.0).min(left).clamp(4.0, 20.0);
                         // Every third play counts the lines that run, which
                         // is slower.
                         let (mut played, lines) = if turn % 3 == 0 {
@@ -1999,10 +2000,11 @@ fn totals(
         }
     }
     if !total.hits.is_empty() {
-        out.push_str(&lines_ran(file, "server", module, &total.hits));
+        let mut sides = vec![(module, &total.hits)];
         if let Some(client) = client {
-            out.push_str(&lines_ran(file, "players' sides", client, &total.side_hits));
+            sides.push((client, &total.side_hits));
         }
+        out.push_str(&lines_ran(file, &sides));
     }
     if !total.gaps.is_empty() {
         out.push_str("where the stand-in can't say what Roblox does, code stopped there:\n");
@@ -2053,15 +2055,9 @@ fn short_of(why: &str) -> String {
     lines[lines.len().saturating_sub(6)..].join("\n  ")
 }
 
-/// How many of the game's own lines ran on a side, and each function none of
-/// whose lines did.
-fn lines_ran(
-    file: &SourceFile,
-    side: &str,
-    module: &crate::luau::Luau,
-    hits: &HashMap<u32, u64>,
-) -> String {
-    let c = crate::tests::covered(module, hits);
+/// How much of the game's own code ran, on the server or on a player's side,
+/// and the longest stretches of it that ran on neither.
+fn lines_ran(file: &SourceFile, sides: &[(&crate::luau::Luau, &HashMap<u32, u64>)]) -> String {
     // The map names lines of the text played, whose files are longer: each
     // is told by its file and its line there.
     let own: HashMap<&str, u32> = file
@@ -2077,27 +2073,40 @@ fn lines_ran(
         })
         .collect();
     let tests = test_lines(file);
-    let place = |l: u32| -> Option<(String, u32)> {
-        let at = module.map.place(l);
-        let (name, line) = at.rsplit_once(':')?;
-        let line: u32 = line.parse().ok()?;
-        (!name.starts_with("rivet/")
-            && !crate::framework::FILES.iter().any(|(f, _)| *f == name)
-            && line <= *own.get(name)?
-            && !tests.contains(&(name.to_string(), line)))
-        .then(|| (name.to_string(), line))
-    };
-    let ran: BTreeSet<(String, u32)> = c.ran.iter().filter_map(|&l| place(l)).collect();
-    let missed: BTreeSet<(String, u32)> = c.missed.iter().filter_map(|&l| place(l)).collect();
+    let mut ran: BTreeSet<(String, u32)> = BTreeSet::new();
+    let mut missed = BTreeSet::new();
+    for (module, hits) in sides {
+        let place = |l: u32| -> Option<(String, u32)> {
+            let at = module.map.place(l);
+            let (name, line) = at.rsplit_once(':')?;
+            let line: u32 = line.parse().ok()?;
+            (!name.starts_with("rivet/")
+                && !crate::framework::FILES.iter().any(|(f, _)| *f == name)
+                && line <= *own.get(name)?
+                && !tests.contains(&(name.to_string(), line)))
+            .then(|| (name.to_string(), line))
+        };
+        let c = crate::tests::covered(module, hits);
+        ran.extend(c.ran.iter().filter_map(|&l| place(l)));
+        missed.extend(c.missed.iter().filter_map(|&l| place(l)));
+    }
+    let missed: Vec<(String, u32)> = missed.difference(&ran).cloned().collect();
     let all = ran.len() + missed.len();
     if all == 0 {
         return String::new();
     }
     let mut out = format!(
-        "on the {side}, {} of {all} lines ran ({}%)\n",
+        "{} of the game's {all} lines ran ({}%)\n",
         ran.len(),
         ran.len() * 100 / all
     );
+    // Each line nothing reached, for whoever works on this file.
+    if std::env::var_os("RIVET_LINES").is_some() {
+        for (name, line) in &missed {
+            let part = file.parts.iter().find(|p| p.name == *name).unwrap();
+            eprintln!("{name}:{line} {}", file.line_text(part.lines_before + line));
+        }
+    }
     // The longest stretches nothing reached.
     let mut runs: Vec<(String, u32, u32, u32)> = Vec::new();
     for (name, line) in &missed {
@@ -2115,7 +2124,7 @@ fn lines_ran(
         }
     }
     runs.sort_by_key(|r| std::cmp::Reverse(r.3));
-    for (name, from, to, _) in runs.iter().take(6) {
+    for (name, from, to, _) in runs.iter().take(8) {
         let part = file.parts.iter().find(|p| p.name == *name).unwrap();
         let text = file.line_text(part.lines_before + from).trim();
         out.push_str(&format!("  never: {name}:{from}-{to}  {text}\n"));
@@ -2123,27 +2132,69 @@ fn lines_ran(
     out
 }
 
-/// Every line of the game's tests, by file.
+/// Every line of the game's tests by file, and of each function only they
+/// call.
 fn test_lines(file: &SourceFile) -> BTreeSet<(String, u32)> {
-    let mut out = BTreeSet::new();
+    // Each line's file and number, and the function it is in.
+    struct Line<'a> {
+        at: (String, u32),
+        text: &'a str,
+        within: Option<&'a str>,
+        test: bool,
+    }
+    let mut lines = Vec::new();
+    let mut names = BTreeSet::new();
     for (i, part) in file.parts.iter().enumerate() {
         let end = file
             .parts
             .get(i + 1)
             .map_or(file.text.len(), |p| p.start as usize);
-        let mut inside = false;
-        for (n, line) in file.text[part.start as usize..end].lines().enumerate() {
-            if line.starts_with("test(") || line.starts_with("bench(") || line.starts_with("story(")
+        let (mut test, mut within) = (false, None);
+        for (n, text) in file.text[part.start as usize..end].lines().enumerate() {
+            if ["test(", "bench(", "story("]
+                .iter()
+                .any(|w| text.starts_with(w))
             {
-                inside = true;
+                test = true;
             }
-            if inside {
-                out.insert((part.name.clone(), n as u32 + 1));
+            let head = text
+                .trim_start_matches("pub ")
+                .trim_start_matches("client ");
+            if let Some(rest) = head.strip_prefix("fn ") {
+                within = rest
+                    .split(|c: char| !c.is_alphanumeric() && c != '_')
+                    .next();
+                names.extend(within);
             }
-            if line.starts_with('}') {
-                inside = false;
+            if !text.starts_with("use ") && !text.trim_start().starts_with("--") {
+                lines.push(Line {
+                    at: (part.name.clone(), n as u32 + 1),
+                    text,
+                    within,
+                    test,
+                });
+            }
+            if text.starts_with('}') {
+                (test, within) = (false, None);
             }
         }
     }
-    out
+    loop {
+        let mut called = BTreeSet::new();
+        for line in lines.iter().filter(|l| !l.test) {
+            for word in line.text.split(|c: char| !c.is_alphanumeric() && c != '_') {
+                if line.within != Some(word) && names.contains(word) {
+                    called.insert(word);
+                }
+            }
+        }
+        let before = lines.iter().filter(|l| l.test).count();
+        for line in &mut lines {
+            line.test |= line.within.is_some_and(|name| !called.contains(name));
+        }
+        if lines.iter().filter(|l| l.test).count() == before {
+            break;
+        }
+    }
+    lines.into_iter().filter(|l| l.test).map(|l| l.at).collect()
 }

@@ -200,6 +200,9 @@ return function(S, args, load_script)
 	local LONG, NEVER = 0.25, 2
 	function S.on_resumed()
 		depth -= 1
+		if depth == 0 and S.inside.loading then
+			S.inside.loading, slow = false, nil -- a side's first run, before anything is on its screen
+		end
 		if depth == 0 and slow ~= nil then
 			fault("long", `ran more than {LONG * 1000} ms in one go{slow}`)
 			slow = nil
@@ -1043,7 +1046,8 @@ return function(S, args, load_script)
 			return input(...)
 		end
 		local function whole()
-			S.task.wait()
+			-- The server's first moments, with nobody in it yet, are its start.
+			S.task.wait(1)
 			began = true
 			local started = real_clock()
 			local before = held(true)
@@ -1081,8 +1085,14 @@ return function(S, args, load_script)
 			for _, p in table.clone(list) do
 				S.task.spawn(run.leave, nil, p.Name)
 			end
-			S.task.wait(if script == nil then EMPTY * FRAME else 8)
-			if script == nil and not over then
+			-- In a game with a costly step, what is held is not counted after
+			-- a long play: the wait for it would take longer than the play.
+			local empty, waited = real_clock(), 0
+			while waited < (if script == nil then EMPTY else 480) and real_clock() - empty < math.max(3, real_limit / 3) do
+				S.task.wait(1)
+				waited += 60
+			end
+			if script == nil and not over and waited >= EMPTY then
 				left_behind(before)
 			end
 			began = false
