@@ -1099,6 +1099,7 @@ test("who dies sees it again with both pairs of eyes, and any key brings them ba
     let ana = await join("Ana")
     await task.wait(1.5)
     let hers = arena.of(ana)[1]
+    let put = arena.at.tick
     await shot_soon(ana)
     await task.wait(1)
     let death = deaths[deaths.len()]
@@ -1122,6 +1123,9 @@ test("who dies sees it again with both pairs of eyes, and any key brings them ba
     let mine = await what_shows(ana)
     print("{mine}, off by {off(mine, death.victim)}")
     expect(mine.title == "As you saw it, at half speed" and mine.time < death.tick - 1 and close(off(mine, death.victim)))
+
+    -- It begins where she was put before she fell, not where she stood until then.
+    expect(mine.time > put)
 
     await task.wait((death.tick - 1 - mine.time) / RATE * 2 + 1)
     let ends = await what_shows(ana)

@@ -298,17 +298,19 @@ client fn struck_of(body: Stance, part: string) -> Vector3 {
     limb?.at.Position ?? chest_of(body)
 }
 
--- The step in which somebody's life began that they lived in this one.
+-- The step in which somebody's life began that they lived in this one, or since which nobody put them elsewhere.
 client fn life_from(id: int, till: int) -> int {
     var from = till
+    var feet = (body_in(id, scene.had(till)) ?? return from).feet
 
     while from > scene.from {
         let body = body_in(id, scene.had(from - 1)) ?? break
 
-        if fallen(body.near) {
+        if fallen(body.near) or (body.feet - feet).Magnitude > METRE {
             break
         }
 
+        feet = body.feet
         from -= 1
     }
 
@@ -956,7 +958,7 @@ pub struct Shows {
 pub client fn shows() -> Shows {
     let labels = Players.LocalPlayer!.FindFirstChild("PlayerGui")!.FindFirstChild("Again")!.GetChildren()
     let read = |i: int| (labels[i] as? TextLabel)!.Text
-    Shows(title: read(1), why: string.split(read(2), "\n"), hint: read(3), told: line, time: showing?.time ?? 0, line: line_made.len(), eye: workspace.CurrentCamera!.CFrame)
+    Shows(title: read(1), why: string.split(read(2), "\n"), hint: "{read(3)}{read(4)}", told: line, time: showing?.time ?? 0, line: line_made.len(), eye: workspace.CurrentCamera!.CFrame)
 }
 
 -- Seconds it stands still at the end.
@@ -1089,17 +1091,19 @@ client {
     }
 }
 
--- A line of words, hung from its top or stood on its bottom: the reason grows upward, away from the line under it.
-client fn words(text: string, at: number, size: int, up: bool) -> TextLabel {
+-- Lines of words: in the middle, or on the left where they leave the gun free. Those on the left grow upward.
+client fn words(text: string, at: number, size: int, left: bool) -> TextLabel {
     TextLabel(
         Text: text,
-        AnchorPoint: Vector2(0.5, if up { 1 } else { 0 }),
-        Position: UDim2.fromScale(0.5, at),
-        Size: UDim2(0, 900, 0, 100),
+        AnchorPoint: Vector2(if left { 0 } else { 0.5 }, if left { 1 } else { 0 }),
+        Position: UDim2.fromScale(if left { 0.03 } else { 0.5 }, at),
+        Size: UDim2.fromScale(if left { 0.45 } else { 0.9 }, 0.3),
+        TextWrapped: true,
+        TextXAlignment: if left { .Left } else { .Center },
         BackgroundTransparency: 1,
         TextColor3: Color3.fromRGB(235, 235, 230),
         TextStrokeTransparency: 0.2,
-        TextYAlignment: if up { .Bottom } else { .Top },
+        TextYAlignment: if left { .Bottom } else { .Top },
         TextSize: size,
         Font: .BuilderSansBold,
     )
@@ -1109,8 +1113,9 @@ client {
     let gui = await Players.LocalPlayer!.PlayerGui ?? return
 
     ScreenGui(Name: "Again", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui) {
-        words(title, 0.06, 26, up: false)
-        words(why, 0.91, 28, up: true)
-        words(hint, 0.92, 20, up: false)
+        words(title, 0.06, 26, left: false)
+        words(why, 0.91, 28, left: true)
+        words(if showing == nil { "" } else { hint }, 0.96, 20, left: true)
+        words(if showing == nil { hint } else { "" }, 0.92, 20, left: false)
     }
 }

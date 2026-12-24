@@ -170,6 +170,14 @@ client fn hear_shot(of: int, number: int, from: Vector3, way: Vector3) {
 }
 
 client {
+    -- Who falls in the moment they fire has fired nothing: the server was told too late.
+    screen.undone = |sound| {
+        match sound {
+            Shot(of, number, _, _) => flying.retain(|one| one.round.of != of or one.round.number != number)
+            _ => {}
+        }
+    }
+
     heard.push(|sound| {
         if away {
             return
