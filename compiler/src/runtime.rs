@@ -3889,7 +3889,10 @@ local function rivet_mine(name: string, fresh: () -> any, fields: { any }, ...: 
 				end
 			end
 		end
-		rivet_show_sets(nil, nil, table.unpack(shows))
+		-- With nothing that follows a field, `rivet_show_sets` isn't written.
+		if #shows > 0 then
+			rivet_show_sets(nil, nil, table.unpack(shows))
+		end
 	end)
 	return mine
 end"#;
