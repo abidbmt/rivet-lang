@@ -89,7 +89,8 @@ A rifleman's ninety minutes, on average: 55 fighting, 22 waiting, 9 walking, 1 r
 | [carers.rivet](carers.rivet) | What programs do for them, and when the truck drives |
 | [truck.rivet](truck.rivet), [evening_clock.rivet](evening_clock.rivet) | Where the truck is, which follows from when it left: nobody has to be told of it as it drives |
 | [near_me.rivet](near_me.rivet), [death.rivet](death.rivet) | What a player can do for whoever lies near, and what they see at the end |
-| [kept.rivet](kept.rivet) | The only file that knows how a player's life is kept. Behind it, from the trial: [life.rivet](life.rivet), [keeper.rivet](keeper.rivet), [papers.rivet](papers.rivet), [shelf.rivet](shelf.rivet), [rolls.rivet](rolls.rivet) |
+| [kept.rivet](kept.rivet), [life.rivet](life.rivet) | How a player's life is kept: `saved struct Person`, and a body that stays when its player leaves. A life's own rules |
+| [lived.rivet](lived.rivet) | What stays of a life when lines are lost, the store fails and servers end, as tests |
 | [north.rivet](north.rivet) | The other side: where it is, when it gives up, and when it comes again |
 | [eyes.rivet](eyes.rivet), [fighters.rivet](fighters.rivet), [aimers.rivet](aimers.rivet) | What a program sees, where it takes cover, and what its hands do with the gun |
 | [voice.rivet](voice.rivet) | Whose voice is heard where, and the radio |
