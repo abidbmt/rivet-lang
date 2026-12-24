@@ -42,14 +42,14 @@ client fn free() -> Soldier? {
 client fn in_danger(me: Soldier) -> bool {
     let camera = workspace.CurrentCamera ?? return true
 
-    me.near.arms.shaken > 0 or screen.things().find(|man| {
+    me.near.arms.shaken > 0 or screen.things().any(|man| {
         if man.near.side == me.near.side or fallen(man.near) or (man.near.body.at - me.near.body.at).Magnitude > DANGER * METRE {
             return false
         }
 
         let (_, on_screen) = camera.WorldToViewportPoint(man.near.body.at + Vector3(0, METRE, 0))
         on_screen
-    }) != nil
+    })
 }
 
 -- Whether the soldier is like this, and nobody is about.
@@ -91,7 +91,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
             text: Taught.Magazine,
             key: Keys.reload,
             needed: || calm(|me| me.own().rifle.rounds < numbers.man.shooting.rounds * 2 / 3),
-            done: || is_so(|me| me.near.arms.grip == .Looking),
+            done: || is_so(|me| me.near.arms.grip is .Looking),
         )
         Automatic => Ask(
             text: Taught.Automatic,

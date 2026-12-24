@@ -89,7 +89,7 @@ client fn free() -> Soldier? {
     let me = screen.own() ?? return nil
     let mine = Mine.mine
     let busy = mine.word != "fit" or mine.helps or mine.carries or first_words() != "" or line != ""
-    let on_foot = me.near.doing == .Up and me.near.body.climb == nil
+    let on_foot = me.near.doing is .Up and me.near.body.climb == nil
 
     if busy or reading() or played != nil or not on_foot { nil } else { me }
 }
@@ -97,14 +97,14 @@ client fn free() -> Soldier? {
 client fn in_danger(me: Soldier) -> bool {
     let camera = workspace.CurrentCamera ?? return true
 
-    me.near.arms.shaken > 0 or screen.things().find(|man| {
+    me.near.arms.shaken > 0 or screen.things().any(|man| {
         if man.near.side == me.near.side or fallen(man.near) or (man.near.body.at - me.near.body.at).Magnitude > DANGER * METRE {
             return false
         }
 
         let (_, on_screen) = camera.WorldToViewportPoint(man.near.body.at + Vector3(0, METRE, 0))
         on_screen
-    }) != nil
+    })
 }
 
 -- From the player's feet to their leader's, once that one is on the way and while they see each other.
@@ -158,10 +158,7 @@ client fn truck_stands() -> bool {
 }
 
 client fn rides() -> bool {
-    match screen.own()?.near.doing ?? .Up {
-        Riding(_) => true
-        _ => false
-    }
+    (screen.own()?.near.doing ?? .Up) is .Riding
 }
 
 client fn ask(lesson: Lesson) -> Ask[Lesson] {

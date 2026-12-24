@@ -39,10 +39,10 @@ client fn near_me(like: fn(Fighting) -> bool) -> bool {
         return false
     }
 
-    screen.things().find(|foe| {
+    screen.things().any(|foe| {
         let far = (foe.near.at - me.near.at).Magnitude
         foe.near.side != me.near.side and far < SIGN_NEAR and like(fight.drawn(screen, foe))
-    }) != nil
+    })
 }
 
 client fn strikes_near() -> bool {
@@ -94,12 +94,10 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
 
 client {
     shows.push(|noise| {
-        match noise {
-            Fight(clash) => match clash {
-                Parries(of, _) => if of == screen.own()?.id { parried = true }
-                _ => {}
+        if let Fight(clash) = noise {
+            if let Parries(of, _) = clash {
+                if of == screen.own()?.id { parried = true }
             }
-            _ => {}
         }
     })
 

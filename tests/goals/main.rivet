@@ -374,7 +374,7 @@ test fn visit(name: string, save: int, order: [Lesson]) {
     for (i, lesson) in Lesson.cases.enumerate() {
         let had = bit32.extract(save, i - 1) == 1
         expect(lessons.knows(back, lesson))
-        expect(counts.filter(|one| one == "{name} {lesson} Done").len() == if had { 0 } else { 1 })
+        expect(counts.count(|one| one == "{name} {lesson} Done") == if had { 0 } else { 1 })
         expect(not had or not counts.contains("{name} {lesson} Came"))
     }
 

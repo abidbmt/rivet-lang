@@ -355,7 +355,7 @@ pub fn drive[G: CarGround](
 -- A car that has stood still for a moment stays so until something moves it: nothing of it is worked out, or sent.
 fn rests(motion: CarMotion, pedals: Pedals, others: [CarOther]) -> bool {
     let moves = motion.speed.Magnitude > 0.07 or motion.spin.Magnitude > 0.02 or pedals.gas != 0 or math.abs(motion.steer) > 0.001 or pedals.steer != 0
-    let pushed = others.find(|other| other.speed.Magnitude > 0.1) != nil
+    let pushed = others.any(|other| other.speed.Magnitude > 0.1)
 
     if moves or pushed {
         motion.still = 0
@@ -381,7 +381,7 @@ fn moved[G: CarGround](motion: CarMotion, chassis: Chassis, ground: G, metre: nu
     let found: [CarTouch] = []
     let at = motion.at.Rotation + motion.at.Position / metre
     ground.meets(at * CFrame(chassis.hull_at - chassis.middle), chassis.hull, found)
-    let hit = found.find(|touch| touch.deep > 0.03 or touch.goes.Magnitude > 0.2) != nil
+    let hit = found.any(|touch| touch.deep > 0.03 or touch.goes.Magnitude > 0.2)
 
     if hit {
         motion.still = 0
