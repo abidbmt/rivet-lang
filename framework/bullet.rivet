@@ -120,8 +120,8 @@ pub fn flies[S, P, N, O, K, H](
     things: [Thing[N, O, K, H]],
     feet: fn(Thing[N, O, K, H]) -> Vector3,
     limbs: fn(Thing[N, O, K, H]) -> [Limb[P]]?,
-    passes: fn(Thing[N, O, K, H]),
-    near: number,
+    passes: fn(Thing[N, O, K, H]) = |_| {},
+    near: number = 1.6,
 ) -> Met[Thing[N, O, K, H], S, P]? {
     let from = round.flight.at
     fly(round.flight)

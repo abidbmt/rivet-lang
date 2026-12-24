@@ -79,6 +79,7 @@ pub type Now = Step[Near, Own, Kept, Hands, Noise]
 pub fn go(man: Soldier, to: Doing) {
     man.near.doing = to
     man.near.since.start()
+    man.near.body.climb = nil
 }
 
 pub fn fallen(near: Near) -> bool {

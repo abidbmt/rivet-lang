@@ -1,5 +1,6 @@
 use rivet.gaze.{Gaze}
 use rivet.rifle.{STEEP, gun_at, own_eye}
+use rivet.walk.{Settle}
 use field.{METRE}
 use keys.{Keys}
 use soldier.{Soldier, heard, limbs, numbers, screen}
@@ -13,18 +14,18 @@ client fn grey(size: Vector3, color: Color3) -> Part {
 }
 
 client let rifle = grey(Vector3(0.05, 0.14, 0.85) * METRE, Color3.fromRGB(52, 54, 58))
+client let settle = Settle()
 client let bodies: [int: [Part]] = [:]
 
-client fn draw_mine(mine: Soldier) {
+client fn draw_mine(mine: Soldier, dt: number) {
     let man = screen.now(mine)
     let body = man.near.body
     let hold = man.own().rifle.hold
-    let at = (screen.place(mine) ?? return).Position
-    let eye = own_eye(body, hold, at, gaze.yaw, gaze.pitch, numbers.walking)
+    let eye = own_eye(body, hold, settle.place(body, dt), gaze.yaw, gaze.pitch, numbers.walking)
     let camera = workspace.CurrentCamera ?? return
     camera.CameraType = .Scriptable
     camera.FieldOfView = math.lerp(70, 50, math.clamp(hold.carry.at.X, 0, 1))
-    camera.CFrame = eye
+    camera.CFrame = if man.near.doing == .Up { eye } else { gaze.frame() + limbs(man.near)[1].at.Position }
     rifle.CFrame = gun_at(eye, body, man.near.arms, hold, man.own().tired, numbers) * CFrame(0, 0.45, -0.6)
 }
 
@@ -39,10 +40,10 @@ client fn draw_other(man: Soldier) {
     }
 }
 
-client fn draw() {
+client fn draw(dt: number) {
     for man in screen.things() {
         if man.player == screen.me {
-            draw_mine(man)
+            draw_mine(man, dt)
         } else {
             draw_other(man)
         }
@@ -69,6 +70,11 @@ client {
         hands.legs.yaw = gaze.yaw
         hands.legs.pitch = gaze.pitch
         hands.gun.trigger = Keys.fire.GetState()
+        hands.gun.look = Keys.reload.GetState()
+    }
+
+    screen.moved = |man, was| {
+        let _ = settle.moved(was.body, man.near.body, numbers.walking)
     }
 
     heard.push(|sound| {
@@ -82,6 +88,6 @@ client {
         }
     })
 
-    screen.drawn = |_| draw()
+    screen.drawn = |dt| draw(dt)
     screen.run()
 }

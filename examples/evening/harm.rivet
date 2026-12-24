@@ -46,9 +46,12 @@ pub fn fly_on(man: Soldier, at: Now) {
     let near = numbers.man.aiming.passes_within
 
     mine.retain(|round| {
-        match flies(round, field, at.all, |other| other.near.body.at, |other| limbs_met(stood(other, moment)), |other| shake(other, at), near) ?? return round.flies_on() {
+        let met = flies(round, field, at.all, |other| other.near.body.at, |other| limbs_met(stood(other, moment)), |other| shake(other, at), near)
+
+        -- Gone once it met something. Only bodies matter here: a screen shows what it does to a wall.
+        match met ?? return round.flies_on() {
             Body(other, part, _) => hurt(other, part, round, at)
-            _ => {}
+            Wall(_) => {}
         }
 
         false

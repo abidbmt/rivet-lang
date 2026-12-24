@@ -23,8 +23,12 @@ pub struct Work {
 fn step(field: Field, man: Soldier, at: Now, work: Work) {
     work.fly(man, at)
 
-    if (man.player != nil or not still(man)) and legs(field, man) and man.player != nil {
-        at.tell(.Climb(man.id))
+    if man.player != nil {
+        if legs(field, man) {
+            at.tell(.Climb(man.id))
+        }
+    } else if not still(man) {
+        let _ = legs(field, man)
     }
 
     let near = man.near

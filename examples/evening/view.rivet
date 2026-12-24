@@ -1,11 +1,12 @@
 use rivet.act.{RATE}
 use rivet.gaze.{Gaze}
 use rivet.rifle.{Hold, STEEP, gun_at, own_eye}
+use rivet.walk.{Settle}
 use arena.{screen}
 use death.{low_eye}
 use keys.{Keys, reading}
 use measure.{pressed, put_right}
-use numbers.{METRE, numbers}
+use numbers.{numbers}
 use others.{shoulders, shoulders_yaw, stance_of}
 use soldier.{Hands, Near, facing}
 use truck.{seat_at}
@@ -23,6 +24,7 @@ pub client var played: (fn(Hands, number))? = nil
 
 -- The soldier the view belongs to now.
 client var mine = 0
+client let settle = Settle()
 
 -- The soldier and their hold of the gun as drawn, at this very moment.
 pub client var shown = Near()
@@ -62,7 +64,7 @@ client fn ask() {
 }
 
 -- The camera at the soldier's eye, and the gun in their hands.
-pub client fn draw() {
+pub client fn draw(dt: number) {
     let man = screen.now(screen.own() ?? return)
 
     if man.id != mine {
@@ -77,8 +79,7 @@ pub client fn draw() {
     held = man.own().rifle.hold
     let body = shown.body
 
-    -- Put right by the server, they are drawn there little by little.
-    let at = (screen.place(man) ?? return).Position
+    let at = settle.place(body, dt)
     let eye = own_eye(body, held, at, gaze.yaw, gaze.pitch, how.walking)
     gun = gun_at(eye, body, shown.arms, held, man.own().tired, how)
 
@@ -113,10 +114,8 @@ client {
     screen.read = |_| ask()
 
     screen.moved = |man, was| {
-        let off = was.body.feet(numbers.man.walking) - man.near.body.feet(numbers.man.walking)
-
-        if off.Magnitude < 2 * METRE {
-            put_right(off.Magnitude / METRE)
+        if let far = settle.moved(was.body, man.near.body, numbers.man.walking) {
+            put_right(far)
         } else {
             gaze.pitch = 0
         }

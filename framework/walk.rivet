@@ -231,8 +231,9 @@ pub fn walk[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
     false
 }
 
--- One step of a body whose legs do nothing: it lies, and sinks to what is under it.
+-- One step of a body whose legs do nothing: it lies, off any climb, and sinks to what is under it.
 pub fn lie[G: Ground](body: Walker, ground: G) {
+    body.climb = nil
     body.velocity = Vector3.zero
     body.at -= Vector3(0, math.min(body.at.Y - ground.floor(body.at, 0.1, body.at.Y + 0.1), SINKS), 0)
 }
@@ -378,6 +379,31 @@ pub fn climb_from[G: Ground](body: Walker, ground: G, how: Walking) -> Climb? {
 
     let top = body.at + ahead * (far + 0.45 * metre)
     Climb(from: body.at, over: onto, to: Vector3(top.X, edge, top.Z))
+}
+
+-- How a player's own view takes it when the server puts them right: it goes there little by little, and at once where
+-- they are put somewhere else altogether. One for each player's screen.
+pub struct Settle {
+    off: Vector3 = Vector3.zero
+
+    -- For `screen.moved`. How far it was, in metres, or `nil` for somewhere else altogether.
+    fn moved(self, was: Walker, body: Walker, how: Walking) -> number? {
+        let off = was.feet(how) - body.feet(how)
+
+        if off.Magnitude > 2 * how.metre {
+            self.off = Vector3.zero
+            return nil
+        }
+
+        self.off += off
+        off.Magnitude / how.metre
+    }
+
+    -- Where a body is drawn in this frame, for `own_eye`.
+    fn place(self, body: Walker, dt: number) -> Vector3 {
+        self.off *= math.exp(-12 * dt)
+        body.at + self.off
+    }
 }
 
 -- How a round column from `low` to `high` must move, level, to come free of a box that may be tilted and on the move:

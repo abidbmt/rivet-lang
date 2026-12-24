@@ -83,23 +83,41 @@ fn step(man: Soldier, at: Now) {
     }
 }
 
--- What a bullet can strike of somebody, the head first.
+let HEAD = Vector3(0.2, 0.26, 0.22) * METRE
+
+-- Somebody as boxes: what others see, and what a bullet strikes. The head comes first.
 pub fn limbs(near: Near) -> [Limb[Place]] {
-    let at = CFrame(near.body.feet(numbers.walking)) * CFrame.Angles(0, near.body.yaw, 0)
-    let high = if near.doing == .Up { numbers.walking.eye_high - numbers.walking.crouch_down * near.body.crouch } else { 0.3 }
+    let feet = near.body.feet(numbers.walking)
+    let turn = CFrame.Angles(0, near.body.yaw, 0)
+
+    if near.doing == .Fallen {
+        return [
+            Limb(part: .Head, at: turn * CFrame(0, 0.15 * METRE, -0.9 * METRE) + feet, size: HEAD),
+            Limb(part: .Body, at: turn * CFrame(0, 0.15 * METRE, 0) + feet, size: Vector3(0.45, 0.28, 1.5) * METRE),
+        ]
+    }
+
+    let head = near.body.eye(feet, near.body.lean, numbers.walking)
+    let high = (head - feet).Y - 0.13 * METRE
 
     [
-        Limb(part: .Head, at: at * CFrame(0, high * METRE, 0), size: Vector3(0.2, 0.26, 0.22) * METRE),
-        Limb(part: .Body, at: at * CFrame(0, high * METRE / 2, 0), size: Vector3(0.45, high - 0.2, 0.28) * METRE),
+        Limb(part: .Head, at: turn + head, size: HEAD),
+        Limb(part: .Body, at: turn + feet + Vector3(0, high / 2, 0), size: Vector3(0.45 * METRE, high, 0.28 * METRE)),
     ]
 }
 
 -- Their bullets on by one step, on the server. Each is judged by what its shooter's screen showed.
 fn fly(man: Soldier, at: Now) {
     man.kept().flying.retain(|round| {
-        let met = flies(round, field, at.things(), |other| other.near.body.at, |other| limbs(at.seen(other).near), |_| {}, near: 1.6)
+        let feet = |other: Soldier| other.near.body.at
 
-        match met ?? return round.flies_on() {
+        let boxes = |other: Soldier| -> [Limb[Place]]? {
+            let seen = at.near(other)
+            if seen.doing == .Up { limbs(seen) } else { nil }
+        }
+
+        -- Until it meets something, it stays in the list for a second and a half.
+        match flies(round, field, at.things(), feet, boxes) ?? return round.flies_on() {
             Body(other, _, there) => {
                 other.near.doing = .Fallen
                 other.near.since.start()

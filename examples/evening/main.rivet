@@ -23,7 +23,7 @@ client {
     screen.drawn = |dt| {
         draw_truck(dt)
         draw_others()
-        draw()
+        draw(dt)
         draw_gun()
         draw_shots(dt)
         draw_map()

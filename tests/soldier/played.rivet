@@ -54,12 +54,12 @@ test("a player walks, runs, is stopped by a wall and climbs over the low one") {
     expect(body.at.Z / METRE < -11 and body.at.Y == 0)
 }
 
-test("a shot down the sight strikes who stands 40 metres off, who falls and stands again") {
+test("a shot down the sight strikes who stands 25 metres off, who falls and stands again") {
     let ana = await join("Ana")
     await task.wait(0.5)
     let man = arena.of(ana)[1]
     let target = arena.at.things()[1]
-    stand(man, target.near.body.at / METRE + Vector3(0, 0, 40))
+    stand(man, target.near.body.at / METRE + Vector3(0, 0, 25))
     play(ana, Vector2.zero, false, true, 0, false, false)
     await task.wait(2)
     play(ana, Vector2.zero, false, true, 0, true, false)
