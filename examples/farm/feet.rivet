@@ -139,7 +139,7 @@ let CATCHES = 1.1
 let CATCHES_AHEAD = 0.35
 
 -- An angle by the shorter way round.
-pub fn short(turn: number) -> number {
+pub fn shorter_way(turn: number) -> number {
     (turn + math.pi) % TAU - math.pi
 }
 
@@ -248,7 +248,7 @@ pub fn walk_feet(feet: Feet, body: Stance, field: Field, dt: number) {
     var goal = near.body.yaw - 0.35
 
     if moves {
-        let way = short(math.atan2(-flat.X, -flat.Z) - near.body.yaw)
+        let way = shorter_way(math.atan2(-flat.X, -flat.Z) - near.body.yaw)
         let most = if feet.backwards { 1.45 } else { 1.95 }
 
         -- Who turns round in a run still goes the old way, and slows down: that isn't walking backwards.
@@ -256,13 +256,13 @@ pub fn walk_feet(feet: Feet, body: Stance, field: Field, dt: number) {
         feet.backwards = math.abs(way) > most and (feet.backwards or not slows)
 
         if feet.backwards or math.abs(way) <= most {
-            goal = near.body.yaw + math.clamp(if feet.backwards { short(way + math.pi) } else { way }, -1.05, 0.75)
+            goal = near.body.yaw + math.clamp(if feet.backwards { shorter_way(way + math.pi) } else { way }, -1.05, 0.75)
         }
-    } else if math.abs(short(goal - feet.hips)) < 0.6 and math.abs(feet.turning) < 0.5 {
+    } else if math.abs(shorter_way(goal - feet.hips)) < 0.6 and math.abs(feet.turning) < 0.5 {
         goal = feet.hips
     }
 
-    let pull = short(goal - feet.hips) * 100 - feet.turning * 20
+    let pull = shorter_way(goal - feet.hips) * 100 - feet.turning * 20
     feet.turning += pull * dt
     feet.hips += feet.turning * dt
     feet.walks += ((if moves { 1 } else { 0 }) - feet.walks) * (1 - math.exp(-12 * dt))
@@ -444,6 +444,8 @@ fn step_foot(foot: Foot, other: Foot, now: Frame, out: number) {
 
     -- `stride` counts strides, so a foot's place in its own is known on every machine.
     let share = down_for(speed)
+
+    -- The right foot is half a stride behind the left.
     let phase = (near.body.stride + feet.ahead + if foot.side < 0 { 0 } else { 0.5 }) % 1
     let each = numbers.man.walking.pace(speed, near.body.crouch) * METRE / (1 + MORE * math.max(feet.left.stairs, feet.right.stairs))
     let left = (1 - phase) * each / (speed * METRE)
@@ -464,7 +466,7 @@ fn step_foot(foot: Foot, other: Foot, now: Frame, out: number) {
     let across = (foot.print.Position - other.print.Position).Dot(turn.RightVector) * foot.side < -0.1
     let crossed = round and across and (phase + 0.5) % 1 < 0.5 + share
 
-    if foot.step < 0 and not alone and (phase >= share and left > 0.1 or crossed or foot.far or foot.print.Y > body.feet.Y + 1) {
+    if foot.step < 0 and not alone and ((phase >= share and left > 0.1) or crossed or foot.far or foot.print.Y > body.feet.Y + 1) {
         foot.step = 0
         foot.remains = 1
         foot.from = foot.print
@@ -550,13 +552,13 @@ fn stand_foot(foot: Foot, other: Foot, now: Frame, to: CFrame) {
     let Frame(feet, body, field, speed, down, dt) = now
     let print = foot.print
     let off = Vector3(to.X - print.X, 0, to.Z - print.Z)
-    let turned = math.abs(short(math.atan2(-to.LookVector.X, -to.LookVector.Z) - math.atan2(-print.LookVector.X, -print.LookVector.Z)))
+    let turned = math.abs(shorter_way(math.atan2(-to.LookVector.X, -to.LookVector.Z) - math.atan2(-print.LookVector.X, -print.LookVector.Z)))
     let rushes = feet.kneels or speed > 0.3
 
     if foot.step >= 0 and foot.swing == nil {
         -- In the air already, on a step of the walk: from there on it comes down where it will stand. With both in the
         -- air, the one further on comes first.
-        let first = other.step < 0 or foot.step > other.step or foot.step == other.step and foot.side < 0
+        let first = other.step < 0 or foot.step > other.step or (foot.step == other.step and foot.side < 0)
         let swing = step_to_rest(feet, foot, CFrame.Angles(0, -feet.hips, 0) * off, first, speed)
         foot.swing = swing
         foot.looked = foot.step > 0.75
@@ -614,7 +616,7 @@ fn carry_foot(foot: Foot, was: number, speed: number, dt: number) {
 
         -- No faster than a leg swings, or turns: then it lands later.
         let far = Vector3(foot.to.X - foot.print.X, 0, foot.to.Z - foot.print.Z).Magnitude
-        let turn = math.abs(short(math.atan2(-foot.to.LookVector.X, -foot.to.LookVector.Z) - math.atan2(-foot.print.LookVector.X, -foot.print.LookVector.Z)))
+        let turn = math.abs(shorter_way(math.atan2(-foot.to.LookVector.X, -foot.to.LookVector.Z) - math.atan2(-foot.print.LookVector.X, -foot.print.LookVector.Z)))
         let share = math.clamp(math.min(share, (14 + 2.4 * speed * METRE) * dt / math.max(far, 1e-3), 16 * dt / math.max(turn, 1e-3)), 0, 1)
         let there = foot.print.Lerp(foot.to, share)
         foot.print = there
@@ -643,7 +645,7 @@ pub fn climb_feet(feet: Feet, body: Stance, field: Field, climb: Climbing, dt: n
     let age = climb.since.age()
     let turn = CFrame.Angles(0, near.body.yaw, 0)
     let on_top = CFrame(over + turn * Vector3(-0.35, 0, 0.1)) * turn
-    let pull = short(near.body.yaw - feet.hips) * 100 - feet.turning * 20
+    let pull = shorter_way(near.body.yaw - feet.hips) * 100 - feet.turning * 20
     feet.turning += pull * dt
     feet.hips += feet.turning * dt
     feet.walks = 0

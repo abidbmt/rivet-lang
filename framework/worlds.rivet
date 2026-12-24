@@ -385,7 +385,7 @@ pub struct Placed[T] {
             return
         }
 
-        if deal.comes and not done or deal.goes and done {
+        if (deal.comes and not done) or (deal.goes and done) {
             self.drop()
             return
         }
@@ -1502,7 +1502,7 @@ pub struct World {
         -- A player who left has no bag here any more, and it was this one that was written.
         let now = of(player)
 
-        if not saving.kept or now != nil and now != bag {
+        if not saving.kept or (now != nil and now != bag) {
             return false
         }
 

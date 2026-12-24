@@ -24,6 +24,11 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/parts.rivet",
         include_str!("../../framework/parts.rivet"),
     ),
+    // Before all that reckon in metres.
+    (
+        "rivet/metre.rivet",
+        include_str!("../../framework/metre.rivet"),
+    ),
     // Before `act`, which reads its numbers.
     (
         "rivet/motion.rivet",

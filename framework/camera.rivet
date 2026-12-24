@@ -127,7 +127,7 @@ struct Arm {
                         hits[k] = most
                     }
 
-                    post = post or i <= MIDDLE and last > MIDDLE
+                    post = post or (i <= MIDDLE and last > MIDDLE)
                 }
             }
 
@@ -527,7 +527,7 @@ pub struct Views {
         let was = self.rides ?? view.rides
         self.rides = view.rides
 
-        if view.lags == 0 or was == view.rides and self.late == CFrame.identity {
+        if view.lags == 0 or (was == view.rides and self.late == CFrame.identity) {
             self.late = CFrame.identity
             return view.rides
         }
@@ -559,7 +559,7 @@ pub struct Views {
             return
         }
 
-        if far > HIDES or not view.through and self.free_way(view.from, shown.Position) < 0.999 {
+        if far > HIDES or (not view.through and self.free_way(view.from, shown.Position) < 0.999) {
             self.darkens = true
             return
         }
@@ -642,7 +642,7 @@ pub struct Views {
         lines.push("")
         lines.push("wants: {tenth(view.back)} back, {tenth(view.aside)} aside, {tenth(view.wide)} degrees")
 
-        if self.arm.held and view.back > 0 or self.side.held and view.aside != 0 {
+        if (self.arm.held and view.back > 0) or (self.side.held and view.aside != 0) {
             lines.push("a wall: {tenth(self.out)} back, {tenth(self.side.out?.at.X ?? 0)} aside")
         }
 

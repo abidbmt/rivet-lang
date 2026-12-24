@@ -437,7 +437,7 @@ pub struct RivetPath {
             let after = if i == 0 { 1 } else { i }
             let ago = i + 1
             let came = moves.put == ago
-            self.cut = self.cut or came and step - i <= self.moment
+            self.cut = self.cut or (came and step - i <= self.moment)
 
             self.put(RivetPoint(
                 step: step - i,

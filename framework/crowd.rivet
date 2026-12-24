@@ -356,7 +356,7 @@ pub struct Crowd[T] {
                 }
 
                 var other = first_in(grid, square + row * ROW + column)
-                let forward = row > 0 or row == 0 and column > 0
+                let forward = row > 0 or (row == 0 and column > 0)
 
                 while other != 0 {
                     if (forward or sizes[other] <= small) and (goes or moves[other]) and (at - spots[other]).Magnitude < reach + sizes[other] {

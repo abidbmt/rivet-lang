@@ -3,9 +3,9 @@
 --
 -- It is built in metres and asked in studs. `S` is what a box is made of, an enum of the game's.
 
+use rivet.metre.{METRE}
 use rivet.walk.{Ground, Walls}
 
-let METRE = 1 / 0.28        -- studs
 let CELL = 4 * METRE
 
 -- The widest anything that looks something up may be, so that one cell holds all it can touch.

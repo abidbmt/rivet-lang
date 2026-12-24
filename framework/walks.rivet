@@ -125,7 +125,7 @@ pub fn blended(a: any, b: any, t: number) -> any {
     for (key, item) in from {
         let after = next[key]
         let place: any = key
-        another = another or place == 1 and item as? string != nil and item != after
+        another = another or (place == 1 and item as? string != nil and item != after)
         to[key] = if after == nil { copied(item) } else { blended(item, after, t) }
     }
 

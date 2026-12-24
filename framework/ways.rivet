@@ -277,7 +277,7 @@ pub struct Ways {
     fn join_at(self, at: Vector3, to: Vector3) -> Vector3? {
         self.fresh()
 
-        if not self.inside(at) or (to - at).Magnitude < STRAIGHT * self.cell and self.straight(at, to) {
+        if not self.inside(at) or ((to - at).Magnitude < STRAIGHT * self.cell and self.straight(at, to)) {
             return nil
         }
 
@@ -390,7 +390,7 @@ pub struct Ways {
                 return false
             }
 
-            if left_z == 0 or left_x > 0 and next_x < next_z {
+            if left_z == 0 or (left_x > 0 and next_x < next_z) {
                 at += step_x
                 next_x += each_x
                 left_x -= 1
@@ -1252,7 +1252,7 @@ pub struct Ways {
             let least = walk.far[door.number]
 
             -- Of two ways as long as each other always the same one, whichever was found first.
-            if far > least or far == least and after >= walk.after[door.number] {
+            if far > least or (far == least and after >= walk.after[door.number]) {
                 return
             }
 

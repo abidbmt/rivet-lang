@@ -6,11 +6,11 @@
 -- time. There is one judge for all of them, `judge`, and one place that carries out what it says, `land`.
 
 use rivet.act.{Later, Press, RATE, Screen, Since, Step, Thing}
+use rivet.metre.{METRE}
 use rivet.moves.{Blade, Kit, Move, Poses, Way, between, blade_at, touches, turn_from, way_in, yaw_of, yaw_to}
 use rivet.spring.{eased}
 use rivet.walk.{ahead_of, right_of}
 
-let METRE = 1 / 0.28
 let DT = 1 / RATE
 
 -- The blade is looked at so often in a step: its tip never moves further between two looks than a body is wide.

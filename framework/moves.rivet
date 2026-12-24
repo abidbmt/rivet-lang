@@ -4,10 +4,9 @@
 -- The blade a player sees and the blade that strikes are the same one, worked out from the move and its age. So a pose,
 -- a sound and the judge can't disagree. Lengths are studs, times seconds, and turns degrees.
 
+use rivet.metre.{METRE}
 use rivet.spring.{eased}
 use rivet.walk.{ahead_of, right_of}
-
-let METRE = 1 / 0.28
 
 -- How far around its middle line a blade reaches.
 let EDGE = 0.05 * METRE

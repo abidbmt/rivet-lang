@@ -1,0 +1,3 @@
+-- A metre in studs, for whoever reckons in metres: Roblox counts a stud as 0.28 metres.
+
+pub let METRE = 1 / 0.28    -- studs

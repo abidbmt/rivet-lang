@@ -5,8 +5,8 @@
 
 use rivet.act.{Thing}
 use rivet.boxes.{Boxes, Struck, meets}
+use rivet.metre.{METRE}
 
-let METRE = 1 / 0.28        -- studs
 let FALL = 9.80665
 let SOUND = 340.3
 let AIR = 1.225
