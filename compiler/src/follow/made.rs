@@ -3,10 +3,10 @@
 //! into names, fields, parameters and results. Two names with one of them in
 //! common may be two names for one list.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use super::changed;
-use crate::typed::{Block, FnId, ListFn, LocalId, Pattern, Place, Program};
+use crate::typed::{Block, EnumId, FnId, ListFn, LocalId, Pattern, Place, Program};
 use crate::typed::{StructId, TExprId, TExprKind, TStmt};
 use crate::types::{Ty, TypeId};
 
@@ -16,7 +16,9 @@ enum Node {
     Field(StructId, String),
     /// What a function gives.
     Gives(FnId),
-    /// What function values are given and give, and what enums' cases hold.
+    /// What an enum's cases hold.
+    Cases(EnumId),
+    /// What function values are given and give, and what `Ok` and `Err` hold.
     Loose,
     /// The list or map a change is made in.
     Changed(TExprId),
@@ -81,6 +83,25 @@ impl Made {
         self.of(Node::Changed(target))
     }
 
+    /// What enums' cases hold.
+    pub fn cases(&self) -> impl Iterator<Item = TExprId> + '_ {
+        let cases = self
+            .nodes
+            .iter()
+            .filter(|(n, _)| matches!(n, Node::Cases(_)));
+        cases.flat_map(|(_, &i)| self.may[i].iter().copied())
+    }
+
+    /// Each list or map some code changes that is surely none of `these`.
+    pub fn spared(&self, these: &BTreeSet<TExprId>) -> HashSet<TExprId> {
+        let changed = self.nodes.iter().filter_map(|(n, &i)| match n {
+            Node::Changed(e) => Some((*e, i)),
+            _ => None,
+        });
+        let others = changed.filter(|&(_, i)| self.may[i].is_disjoint(these));
+        others.map(|(e, _)| e).collect()
+    }
+
     fn of(&self, n: Node) -> impl Iterator<Item = TExprId> + '_ {
         let n = self.nodes.get(&n);
         n.into_iter().flat_map(|&n| self.may[n].iter().copied())
@@ -103,8 +124,9 @@ impl Made {
             return t;
         }
         let out = match p.types.get(ty) {
-            Ty::List(_) | Ty::Map(..) | Ty::Set(_) => true,
+            Ty::List(_) | Ty::Map(..) | Ty::Set(_) | Ty::Param(_) | Ty::Any => true,
             Ty::Optional(t) => self.tabled(p, *t),
+            Ty::Result(t, e) => self.tabled(p, *t) || self.tabled(p, *e),
             Ty::Tuple(items) => items.clone().iter().any(|&t| self.tabled(p, t)),
             _ => false,
         };
@@ -117,6 +139,8 @@ impl Made {
         match p.types.get(ty) {
             Ty::List(t) | Ty::Set(t) | Ty::Map(_, t) => self.tabled(p, *t),
             Ty::Optional(t) => self.nested(p, *t),
+            // What Luau gives back may be what it was given.
+            Ty::Any => true,
             _ => true,
         }
     }
@@ -146,11 +170,17 @@ impl Made {
             TExprKind::Index(o, _)
             | TExprKind::ListIndex(o, _)
             | TExprKind::ListRemove(o, _)
+            | TExprKind::Remove(o, _)
             | TExprKind::ListFn(ListFn::Find, o, _)
             | TExprKind::Pop(o)
             | TExprKind::TupleGet(o, _)
+            | TExprKind::MakeOk(Some(o))
+            | TExprKind::MakeErr(o)
+            | TExprKind::Try(o)
+            | TExprKind::TryCall(o)
+            | TExprKind::Catch(o)
             | TExprKind::Await(o) => self.goes(p, *o, to),
-            TExprKind::Coalesce(a, b) => {
+            TExprKind::Coalesce(a, b) | TExprKind::OrElse(a, b) => {
                 self.goes(p, *a, to);
                 self.goes(p, *b, to);
             }
@@ -169,8 +199,23 @@ impl Made {
                 }
             }
             TExprKind::Nil => {}
+            TExprKind::Static(path, _) if path == "table.clone" && !self.nested(p, x.ty) => {
+                self.may[to].insert(e);
+            }
+            // Luau's code may give back what it was given, as `table.move`
+            // and `table.remove` do.
+            TExprKind::Static(_, args) | TExprKind::Method(_, _, args) => {
+                self.may[to].insert(e);
+                for &a in args {
+                    self.goes(p, a, to);
+                }
+            }
             TExprKind::ListFn(ListFn::Map, _, f) => {
                 self.may[to].insert(e);
+                if self.nested(p, x.ty) {
+                    let from = self.node(Node::Loose);
+                    self.to[from].push(to);
+                }
                 if let TExprKind::Closure { body, .. } = &p.expr(*f).kind
                     && let Some(t) = body.tail
                 {
@@ -217,10 +262,15 @@ impl Made {
         self.goes(p, target, at);
     }
 
-    /// What only function values and enums' cases give a name.
-    fn loose(&mut self, p: &Program, l: LocalId) {
+    /// What only a function value gives a name.
+    fn given(&mut self, p: &Program, l: LocalId) {
+        let from = self.node(Node::Loose);
+        self.named(p, l, from);
+    }
+
+    fn named(&mut self, p: &Program, l: LocalId, from: usize) {
         if self.tabled(p, p.locals[l as usize].ty) {
-            let (from, to) = (self.node(Node::Loose), self.node(Node::Local(l)));
+            let to = self.node(Node::Local(l));
             self.to[from].push(to);
         }
     }
@@ -265,7 +315,7 @@ impl Made {
                 TStmt::While { body, .. } | TStmt::Range { body, .. } => self.block(p, body, gives),
                 TStmt::On { params, body, .. } => {
                     for &l in params {
-                        self.loose(p, l);
+                        self.given(p, l);
                     }
                     self.block(p, body, None);
                 }
@@ -282,7 +332,7 @@ impl Made {
     }
 
     fn expr(&mut self, p: &Program, e: TExprId, gives: Option<usize>) {
-        if let Some((_, target)) = changed(p, e) {
+        for target in changed(p, e) {
             self.change(p, target);
         }
         let mut skip = None;
@@ -293,14 +343,33 @@ impl Made {
                 }
             }
             TExprKind::Push(l, v) | TExprKind::SetAdd(l, v) => self.put(p, *v, *l),
+            TExprKind::Static(_, args) => {
+                if let Some(into) = crate::effects::changes_given(p, e) {
+                    for &a in args.iter().filter(|&&a| a != into) {
+                        self.put(p, a, into);
+                    }
+                }
+            }
+            // Its value is named by a `match`, as an enum's is.
+            TExprKind::MakeOk(Some(v)) | TExprKind::MakeErr(v) => {
+                let to = self.node(Node::Loose);
+                self.goes(p, *v, to);
+            }
             TExprKind::NewStruct(s, fields) => {
                 for (f, v) in fields {
                     let to = self.node(Node::Field(*s, f.clone()));
                     self.goes(p, *v, to);
                 }
             }
-            TExprKind::NewCase(_, _, items) => {
-                let to = self.node(Node::Loose);
+            TExprKind::EntityAdd(s, fields) => {
+                for (i, v) in fields {
+                    let f = p.structs[*s as usize].fields[*i as usize].0.clone();
+                    let to = self.node(Node::Field(*s, f));
+                    self.goes(p, *v, to);
+                }
+            }
+            TExprKind::NewCase(en, _, items) => {
+                let to = self.node(Node::Cases(*en));
                 for &v in items {
                     self.goes(p, v, to);
                 }
@@ -323,7 +392,7 @@ impl Made {
             // A named function given as a value.
             TExprKind::Fn(g) => {
                 for &l in &p.fns[*g as usize].params {
-                    self.loose(p, l);
+                    self.given(p, l);
                 }
                 let (from, to) = (self.node(Node::Gives(*g)), self.node(Node::Loose));
                 self.to[from].push(to);
@@ -339,7 +408,7 @@ impl Made {
             }
             TExprKind::Closure { params, body } => {
                 for &l in params {
-                    self.loose(p, l);
+                    self.given(p, l);
                 }
                 let to = self.node(Node::Loose);
                 self.block(p, body, Some(to));
@@ -356,12 +425,16 @@ impl Made {
                 let to = self.node(Node::Local(*l));
                 self.goes(p, *cond, to);
             }
-            TExprKind::Match { arms, .. } => {
+            TExprKind::Match { scrutinee, arms } => {
+                let holds = match p.types.get(p.types.strip_optional(p.expr(*scrutinee).ty)) {
+                    Ty::OwnEnum(en, _) => self.node(Node::Cases(*en)),
+                    _ => self.node(Node::Loose),
+                };
                 for a in arms {
                     for pat in &a.pats {
                         if let Pattern::Case(_, names) = pat {
                             for &l in names.iter().flatten() {
-                                self.loose(p, l);
+                                self.named(p, l, holds);
                             }
                         }
                     }

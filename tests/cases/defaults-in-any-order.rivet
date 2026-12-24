@@ -1,0 +1,83 @@
+-- A default that makes a struct holds that one's defaults, wherever either is written.
+
+struct Game {
+    hero: Hero = Hero(name: "Ana")
+    make: fn() -> Hero = || Hero()
+    held: Box[Hero] = Box(held: Hero())
+    list: [Hero] = [Hero(), Hero(name: "Bo")]
+    by: [string: Hero] = ["a": Hero()]
+    goal: Goal = .Chase(who: Hero(health: 5))
+    spot: Spot = Spot()
+    text: string = "{Hero().name}"
+    deep: Deep = Deep()
+}
+
+struct Deep {
+    a: Deeper = Deeper()
+}
+
+struct Deeper {
+    b: Deepest = Deepest()
+}
+
+struct Deepest {
+    c: int = START
+}
+
+let START = 7
+
+entity struct Mob {
+    look: Hero = Hero(name: "mob")
+}
+
+enum Goal {
+    Idle
+    Chase(who: Hero)
+}
+
+struct Box[T] {
+    held: T
+    spare: Spare[T] = Spare()
+}
+
+struct Spare[T] {
+    all: [T] = []
+    n: int = 9
+}
+
+struct Hero {
+    name: string = "Cy"
+    health: int = 100
+    spot: Spot = Spot(x: 2)
+}
+
+value struct Spot {
+    x: int = 1
+    y: Tall = Tall()
+}
+
+value struct Tall {
+    z: int = 3
+}
+
+let game = Game()
+print("{game.hero.name} {game.hero.health} {game.make().health} {game.held.held.spot.x} {game.held.spare.n} {game.list.len()}")
+print("{game.list[2].name} {game.by["a"]!.spot.y.z} {game.spot == Spot()} {game.text} {game.deep.a.b.c}")
+
+match game.goal {
+    Chase(who) => print("{who.name} {who.health}")
+    Idle => print("idle")
+}
+
+let mob = Mob.add()
+print("{mob.look.name} {mob.look.spot.x}")
+game.hero.health -= 1
+print("{game.hero.health} {Game().hero.health}")
+
+-- One that holds itself ends where a field is given.
+struct Knot {
+    tied: Knot? = Knot(tied: nil)
+    turns: int = 2
+}
+
+print("{Knot().tied!.turns}")

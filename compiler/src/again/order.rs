@@ -576,6 +576,18 @@ impl Order<'_, '_> {
                     self.tell(&w);
                 }
             }
+            // `table.insert(list, 1, item)` puts each before the last one.
+            TExprKind::Static(ref path, ref args)
+                if let Some(o) = crate::effects::library_changes(path, args)
+                    && !matches!(path.as_str(), "table.clear" | "table.sort")
+                    && path.starts_with("table.") =>
+            {
+                let w = self.place_of(o, frame);
+                self.item(&w);
+                if matches!(w, Where::Before(..)) {
+                    self.tell(&w);
+                }
+            }
             TExprKind::Remove(o, _)
             | TExprKind::SetAdd(o, _)
             | TExprKind::Clear(o)
