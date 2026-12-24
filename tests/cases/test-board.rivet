@@ -1,0 +1,13 @@
+-- An ordered data store, on the stand-in: on Roblox this would write one.
+test("a board of three has two pages of two") {
+    let board = DataStoreService.GetOrderedDataStore("test-calls")!
+
+    await board.SetAsync("Ana", 30)
+    await board.SetAsync("Ben", 50)
+    await board.SetAsync("Cleo", 40)
+
+    let page = (await board.GetSortedAsync(false, 2))!
+    expect(not page.IsFinished)
+    await page.AdvanceToNextPageAsync()
+    expect(page.IsFinished)
+}
