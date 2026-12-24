@@ -874,7 +874,9 @@ test("two players are on two sides, and who dies is told where the shot came fro
     await task.wait(2.5)
     ask_line(ana)
     await task.wait(0.5)
-    expect(not fallen(hers.near) and read == "")
+
+    -- By now the screen may say who is on her side, as it does once everything is loaded.
+    expect(not fallen(hers.near) and string.find(read, "Hit in") == nil)
 }
 
 client remote fn fight_on() {
