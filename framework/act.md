@@ -235,7 +235,7 @@ A **thing** is what a step changes. `arena.add(player)` makes one, led by that p
 | `thing.own()` | its own player and the server | stops with an error |
 | `thing.kept()` | the server | stops with an error |
 
-Put in them plain values: numbers, strings, bools, Vector3s, CFrames, structs, enums, lists and maps. Name another thing by its `id`, never by the thing itself or its Player. Change them in place, or put in new ones. The library sends what changed. What a step changes in `near` and `own()` arrives together.
+Put in them plain values: numbers, strings, bools, Vector3s, CFrames, Color3s, structs, enums, lists and maps. Name another thing by its `id`, never by the thing itself or its Player. Change them in place, or put in new ones. The library sends what changed. What a step changes in `near` and `own()` arrives together.
 
 What must go back together is one thing. Two cars that crash into each other are one thing with two bodies in its `near`.
 
@@ -243,14 +243,14 @@ What must go back together is one thing. Two cars that crash into each other are
 
 `step(thing, at)` runs 60 times a second for each thing: on the server for all, and on a player's machine for their own. It is the same function on both.
 
-- **It reads and changes only its own thing.** Whatever else it keeps, such as a `var` of the file, isn't put back when the server disagrees. In Studio (`careful`) each step runs twice from the same start, and stops with an error naming the field that came out different. It can't see a `var` that never changes the thing or its events, such as a count: look for those yourself.
+- **It reads and changes only its own thing.** Whatever else it keeps, such as a `var` of the file, isn't put back when the server disagrees. In Studio (`careful`) each step runs twice from the same start, and stops with an error naming the field that came out different. It can't see three things, so look for them yourself: a `var` that never changes the thing or its events, such as a count; the machine's clock; and another thing's `near` read straight where `at.seen(other)` was meant.
 - **What it does to others goes under `if at.server`.** On a player's machine, a step that changes another's thing stops with an error in `careful`.
 - **It may guess at what the server will decide for its own thing,** such as that a parry staggers it. A wrong guess is put back. What only the server can know goes under `if at.server`.
 - **No chance, clock or Instance in it.** Use `at.now()` for the time.
 - `at.things()`, `at.thing(id)`: the things this side knows, the oldest first on every side.
 - `at.seen(other)`: a copy of another thing as the player's screen showed it when they acted. Judge a hit by it: its `near` and the age of each `Since` are theirs. Change `other`, not the copy. The server's `other` may have died since: test that too, under `at.server`.
 - `at.place(thing)`: where it stood on that screen, or where the step's own thing stands now. `nil` where `rules.place` gave none.
-- `at.tell(event)`: everybody near hears it once: this player at once, the others from the server. The function given to `screen_of` plays it.
+- `at.tell(event)`: everybody near hears it once: this player at once, the others from the server. The function given to `screen_of` plays it. The two sides' tellings are one event when they are within half a second and hold the same, places within 4 studs and numbers with a fraction within a tenth.
 
 ## Since
 
@@ -261,7 +261,7 @@ A state is a value and a `Since`: set the value and call `start()` together, as 
 | `since.age()` | seconds run, in the frame drawn too |
 | `since.phase(0.2, 0.1, 0.3)` | which stretch it is in, 1 to 4 here, and whether this is that stretch's first step |
 | `since.beat(0.5)` | whether a beat falls on this step, the first after 0.5 s |
-| `since.freeze(0.06)` | stands still from the next step on, for so long. The longest wins, and a `start()` during it counts from its end |
+| `since.freeze(0.06)` | stands still from the next step on, for so long. The longest wins, and a `start()` during it counts from its end. On a `Since()` that a remote made just now it stops with an error: `start()` the old one instead |
 | `since.frozen()` | whether it stands still in this step |
 
 Times are whole steps: 0.2 s is 12. A step that begins with `if near.since.frozen() { return }` leaves presses waiting until it ends.
@@ -271,7 +271,7 @@ Times are whole steps: 0.2 s is 12. A step that begins with `if near.since.froze
 What a player presses and holds: a struct of `Press`es, bools, numbers and Vector3s. The client sets `screen.hands`, at any time, or in `screen.read = |tick| { ... }`, which runs before each step.
 
 - `press()` on the client, `take()` in the step: one press is taken once, and one never taken is gone after `keep` seconds. `waits()` looks without taking.
-- When hands come late, the server repeats the last ones for 0.1 s, then takes none held. A press is never lost with a message.
+- When hands come late, the server repeats the last ones for 0.1 s, then takes none held. A press isn't lost with a message, unless it is older than `keep` by the time it comes. A press with no thing of the player's to do it is none.
 - Numbers come as the client sent them. Clamp them in the step.
 
 ## The server, outside a step
@@ -308,7 +308,7 @@ Say in `rules.close` when a guess was near enough, `|mine, told| -> bool`, or ea
 
 ## Rules
 
-`near`, `own`, `kept`, `hands` are what each thing starts with; `Nothing()` where there is none. `place` gives where a thing stands on this side now. `reach` is how many studs away a thing is told, 0 for everywhere, which is what it is when a game doesn't say. `name` tells two hosts of one game apart.
+`near`, `own`, `kept`, `hands` are what each thing starts with; `Nothing()` where there is none. `place` gives where a thing stands on this side now. `reach` is how many studs away a thing is told, 0 for everywhere, which is what it is when a game doesn't say. `name` tells two hosts of one game apart: two that run need two names.
 
 The functions `show` and `screen_of`'s last need the game's own types, so each game writes them as above.
 
@@ -319,6 +319,7 @@ The functions `show` and `screen_of`'s last need the game's own types, so each g
 ## Limits
 
 - Each player has one screen for each host, and a step runs only for their own things. A pet that a player leads is theirs too: `arena.add(player)` twice.
-- A thing remembers 1 second for `seen`. Someone further behind than that is judged by what they saw 1 second ago.
-- An error in one step ends the whole turn of the server for that sixtieth of a second.
+- A thing remembers 1 second for `seen`. Someone further behind than that is judged by what they saw 1 second ago. The player's own machine says how far behind it is, and may not say less than before: a cheat can play as somebody a second behind, no more.
+- An error in one thing's step doesn't stop the others'. That thing stands still until its step runs through again.
+- When the server or a player's machine stands still for half a second or more, that player's hands count again within about a second.
 - It needs no Server Authority, and doesn't use it.

@@ -4,6 +4,7 @@ What every game wrote again, written once in Rivet (plan step 13). A game reads 
 
 | File | What it gives |
 |---|---|
+| [act.rivet](act.rivet) | A player's own actions at once on their machine and on the server, which decides: things with states since when, going back, who is told what. [act.md](act.md) says how to use it, with a whole game |
 | [hits.rivet](hits.rivet) | `ray(from, to, except: [body])`, the first part a ray meets as a `Hit` with the player whose body it is; `player_of(part)`; `players_near(at, reach, except: [player])`, nearest first |
 | [language.rivet](language.rivet) | `Language`, Roblox's 46 languages; `Plural`, CLDR's forms; `language_of_locale("es-mx")` as `.Spanish`; `plural_of(n, language)`, and each language's signs, grouping, list words and ordinals. Written by `python3 tools/cldr.py` from CLDR 48, never by hand |
 | [note.rivet](note.rivet) | `tell(player, text)`, a line on a player's screen, a `Rich`, for 4 seconds, `tell.all(text)` for everyone, and `note`, the client's line now |
