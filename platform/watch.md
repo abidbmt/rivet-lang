@@ -20,6 +20,10 @@ A Luau or Roblox fact used in a decision comes from the log, these notes or the 
 | API changes by version | `https://setup-rbxcdn.github.io/ref/updates/index.html` | A community site: each client version with the API members it adds, removes and changes, often before a release note. |
 | Client files by version | `https://github.com/MaximumADHD/Roblox-Client-Tracker`, branch `roblox`, through git | A community mirror: `API-Dump.json`, `LuauTypes.d.luau`, `FVariables.txt` (flag names without values). A new `FFlagLuau...` name hints at Luau work before any post. Flag values come from `clientsettingscdn.roblox.com/v2/settings/application/<app>`. |
 | Open Cloud and Creator Hub | `https://create.roblox.com/docs/cloud/reference/features/<feature>.md`, and other docs pages with `.md` added | Each page starts with a `last_updated` line, which moves on every page at once when the site is rebuilt; the entry keeps a hash of each page's text without that line, so a run can tell a rebuild from a change. Since the week of 2026-12-07 Roblox also lists each week's endpoint changes, a page a week, `https://create.roblox.com/docs/cloud/updates/<that week's Monday>.md`: read every one since the bookmark, one log line per feature. Read again every page Rivet relies on: `luau-execution` and `places` now, and any added later. Their source is `Roblox/creator-docs` through git, which can lag the live site by days. Bookmark `docs_through`. |
+| Roblox's index for AI tools | `https://create.roblox.com/docs/best-practices.json`, named by `https://create.roblox.com/docs/llms.txt` | Features with a `status` (stable, beta, deprecated), what each replaces, a date and its post. Compared each day with the list in the newest entry that holds one: a feature that is new, or whose status changed, gets a line. |
+| Search of the docs | `https://create.roblox.com/docs/api/search?q=...` | Answers in JSON, to find a page. |
+
+The last two can be wrong, the owner warns, and leave things out. They say where to look: a fact is taken only from the page or post behind them, or from our own measurement. Where those disagree, the measurement counts and the log says so.
 
 **Luau**
 
