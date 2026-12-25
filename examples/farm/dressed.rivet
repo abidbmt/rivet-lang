@@ -4,7 +4,7 @@ use kit.{Shapes, copied, finished, place_of, shape}
 use numbers.{METRE}
 use soil.{Soil, soil_at}
 use pieces.{Stood}
-use stands.{lights, stood, tuft_at}
+use stands.{stood, tuft_at}
 
 -- The farm as it looks. Each player's own machine puts it up over the boxes, and the server only lays the ground.
 
@@ -32,6 +32,12 @@ fn slot(soil: Soil) -> int {
 pub fn lay_ground() {
     let terrain = workspace.Terrain ?? return
     let white = Color3.new(1, 1, 1)
+
+    -- They come with the place file, and a test server has a place of its own.
+    if not ["Turf", "Mud", "Track"].all(|name| MaterialService.FindFirstChild(name) != nil) {
+        return
+    }
+
     terrain.SetMaterialSlot(slot(.Grass), .LeafyGrass, "Turf", Color3.fromRGB(205, 235, 175))
     terrain.SetMaterialSlot(slot(.Dry), .LeafyGrass, "Turf", Color3.fromRGB(220, 232, 180))
     terrain.SetMaterialSlot(slot(.Mud), .Mud, "Mud", white)
@@ -68,33 +74,6 @@ pub fn lay_ground() {
     terrain.WriteVoxelChannels(region, CELL, channels)
 }
 
--- Roblox carries no light round corners by itself, so a little of it falls in at each window and door.
-client fn let_light_in(world: Folder) {
-    for (at, wide, high) in lights(my_field) {
-        Part(
-            Name: "Daylight",
-            Size: Vector3(wide * METRE, high * METRE, 0.05),
-            CFrame: at.Rotation + at.Position * METRE,
-            Anchored: true,
-            CanCollide: false,
-            CanTouch: false,
-            CanQuery: false,
-            CastShadow: false,
-            Transparency: 1,
-            Parent: world,
-        ) {
-            SurfaceLight(
-                Face: .Front,
-                Angle: 120,
-                Range: 22,
-                Brightness: if at.Y < 2.5 { 0.75 } else { 0.5 },
-                Color: Color3.new(0.9, 0.94, 1),
-                Shadows: at.Y < 2.5,
-            )
-        }
-    }
-}
-
 -- All that stands. `true` when it is up.
 pub client fn put_up() {
     let world = Folder(Name: "Dressed")
@@ -109,7 +88,6 @@ pub client fn put_up() {
         model.Parent = world
     }
 
-    let_light_in(world)
     world.Parent = workspace
 
     for (i, one) in stood(my_field).enumerate() {

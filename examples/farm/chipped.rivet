@@ -1,9 +1,9 @@
+use built.{fit_of}
 use field.{Field, Stuff, field, my_field}
 use kit.{Bits}
 use numbers.{METRE}
 use rivet.effect.{Burst, Effect, show, smoke}
 use soil.{Area}
-use stands.{shown_as}
 
 -- What a bullet knocks off what the farm is really made of: splinters, straw, plaster, chips of stone, earth, leaves.
 -- The mark and the sound come from the gun's own kit (shown.rivet).
@@ -20,11 +20,6 @@ pub enum Made {
 -- The rooms of the house, between the inner faces of its walls: what is struck from in there is plaster.
 let ROOMS = Area(west: 4.15, north: -9.85, east: 15.85, south: -2.15)
 
-let BALE = 1.25     -- metres, the least a bale is wide and deep
-
--- The sacks on their pallet are as wide as a bale.
-let PALLET = Area(west: -15.6, north: 3.4, east: -13.6, south: 5.4)
-
 -- What was struck, by the box that is there.
 pub fn made_of(farm: Field, stuff: Stuff, at: Vector3) -> Made? {
     let place = at / METRE
@@ -34,12 +29,8 @@ pub fn made_of(farm: Field, stuff: Stuff, at: Vector3) -> Made? {
         Leaves => .Leaf
         Ground => if ROOMS.has(place.X, place.Z, 0) { .Boards } else { .Earth }
         Wood => {
-            let bale = farm.near(at.X, at.Z).any(|box| {
-                let size = box.size / METRE
-                box.stuff == .Wood and box.touches(at.X, at.Z, 0.1) and shown_as(box) == .Thing and math.abs(size.X - size.Z) < 0.01 and size.X > BALE - 0.01
-            })
-
-            if bale and not PALLET.has(place.X, place.Z, 0) { .Straw } else { .Boards }
+            let bale = farm.near(at.X, at.Z).any(|box| box.touches(at.X, at.Z, 0.1) and (fit_of(box)?.names.contains("Bale") ?? false))
+            if bale { .Straw } else { .Boards }
         }
         _ => if ROOMS.has(place.X, place.Z, 0) { .Plaster } else { .Stones }
     }
