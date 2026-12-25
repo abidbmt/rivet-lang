@@ -3,7 +3,8 @@
 //! from as it walks it, a value set twice, a trade of two saves in two
 //! writes. `silent.rs` holds the one that needs the order things run in.
 
-use std::collections::{BTreeSet, HashSet};
+use crate::fast::HashSet;
+use std::collections::BTreeSet;
 
 use super::Linter;
 use crate::lints::Lint;
@@ -410,7 +411,7 @@ impl<'a> Linter<'a> {
 
     /// `Part(Position: p, CFrame: c)`: the CFrame says where it is too, so
     /// the place written first is lost.
-    fn place_lost(&mut self, props: &[(String, TExprId)]) {
+    fn place_lost(&mut self, props: &[(Name, TExprId)]) {
         let Some(frame) = props.iter().position(|(n, _)| n == "CFrame") else {
             return;
         };

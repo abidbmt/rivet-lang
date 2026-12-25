@@ -1,0 +1,245 @@
+use rivet.loading.{loading}
+use rivet.bullet.{shot}
+use rivet.music.{Layer, Tune, end_music, load_music, music_now, play_music, set_tense}
+use arena.{arena, heard, screen}
+use harm.{launch}
+use holding.{Farm, farm}
+use numbers.{METRE, numbers}
+use soldier.{Side, fallen, start}
+
+-- The farm's music: one theme, and what each moment has of it. While they shoot there is none, and nothing in it is struck
+-- like a step as long as somebody may walk near. music/README.md says how it is made.
+
+asset struct Songs {
+    @file("music/before.ogg")
+    before: Sound
+
+    @file("music/after.ogg")
+    after: Sound
+
+    @file("music/death.ogg")
+    death: Sound
+
+    @file("music/won.ogg")
+    won: Sound
+
+    @file("music/lost.ogg")
+    lost: Sound
+
+    @file("music/low.ogg")
+    low: Sound
+
+    @file("music/middle.ogg")
+    middle: Sound
+
+    @file("music/high.ogg")
+    high: Sound
+}
+
+-- One that nobody has to listen through: they are dead, or it is over.
+client fn once(file: Sound, bars: int, loud: number, gives_way: bool = false) -> Tune {
+    Tune(layers: [Layer(file: file)], bpm: 63, bars: bars, once: true, loud: loud, gives_way: gives_way)
+}
+
+-- From the walls to the first shot.
+client let BEFORE = once(Songs.before, 19, 0.5, gives_way: true)
+
+-- When it has been quiet for a while after a fight.
+client let AFTER = once(Songs.after, 5, 0.4, gives_way: true)
+
+client let DEATH = once(Songs.death, 3, 1)
+client let WON = once(Songs.won, 7, 0.7)
+client let LOST = once(Songs.lost, 6, 0.7)
+
+-- While a side is about to win: more of it, the nearer that comes.
+client let NEARLY = Tune(
+    layers: [Layer(file: Songs.low), Layer(file: Songs.middle, from: 0.3), Layer(file: Songs.high, from: 0.65)],
+    bpm: 63,
+    bars: 4,
+    loud: 0.5,
+    starts: 0.15,
+    swells: 4,
+)
+
+let NEAR_THE_END = 40       -- seconds before a side wins that one hears it come
+let A_FIGHT = 12            -- shots after which it was one
+let CALM = 25               -- seconds without a shot until it is over
+let RARELY = 120            -- seconds from one such calm to the next, at least
+let FALLS = 0.6             -- seconds a fall is heard alone
+let WAKES = 2.5             -- and in which its music goes once they live again
+
+-- What the music goes by, and what it said last.
+client var shots = 0
+client var shot_at = -math.huge
+client var calm_at = -math.huge
+client var died_at = -math.huge
+client var told_end = false
+client var told_start = false
+
+-- How near a side is to winning, from 0 to 1.
+fn nearly(farm: Farm) -> number {
+    let holder = farm.holder ?? return 0
+    1 - math.clamp((numbers.fighting.holds_for - farm.held_by(holder)) / NEAR_THE_END, 0, 1)
+}
+
+fn untouched(farm: Farm) -> bool {
+    farm.holder == nil and farm.won == nil
+}
+
+client fn go_by(mine: Side, alive: bool) {
+    let now = os.clock()
+    let playing = music_now()?.tune
+
+    if let won = farm.won {
+        if not told_end {
+            told_end = true
+            play_music(if won == mine { WON } else { LOST }, comes: .AtOnce, fades: 1)
+        }
+
+        told_start = false
+        return
+    }
+
+    told_end = false
+
+    if nearly(farm) > 0 {
+        set_tense(nearly(farm))
+
+        if playing != NEARLY and playing != DEATH {
+            play_music(NEARLY, comes: .AtOnce, fades: 1)
+        }
+
+        return
+    }
+
+    if playing == NEARLY {
+        end_music(fades: 3)
+    }
+
+    if playing == DEATH and alive and now - died_at > 1 {
+        end_music(fades: WAKES)
+    }
+
+    if untouched(farm) and not told_start and playing == nil and now - shot_at > 5 {
+        told_start = true
+        play_music(BEFORE, comes: .AtOnce)
+    }
+
+    if alive and playing == nil and shots >= A_FIGHT and now - shot_at > CALM and now - calm_at > RARELY {
+        calm_at = now
+        shots = 0
+        play_music(AFTER, comes: .AtOnce)
+    }
+}
+
+-- A shot ends what belongs to the quiet.
+client fn shot_heard() {
+    shots += 1
+    shot_at = os.clock()
+    let playing = music_now()?.tune
+
+    if playing == BEFORE or playing == AFTER {
+        end_music(fades: 1.5)
+    }
+}
+
+client {
+    load_music([BEFORE, AFTER, DEATH, WON, LOST, NEARLY])
+
+    heard.push(|sound| {
+        match sound {
+            Shot(_, _, _, _) => shot_heard()
+            Struck(of, _, _, _, _, dead) => {
+                if dead and of == screen.own()?.id {
+                    died_at = os.clock()
+
+                    after(FALLS) {
+                        if farm.won == nil {
+                            play_music(DEATH, comes: .AtOnce, fades: 0.5)
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    })
+
+    every(0.25) {
+        if let me = screen.own() {
+            if not loading {
+                go_by(me.near.side, not fallen(me.near))
+            }
+        }
+    }
+}
+
+------------------------------------------------------------------------
+-- Each moment has its own
+------------------------------------------------------------------------
+
+client remote fn what_plays() -> string {
+    let tunes = ["before": BEFORE, "after": AFTER, "death": DEATH, "won": WON, "lost": LOST, "nearly": NEARLY]
+    let now = music_now()?.tune
+
+    for (name, tune) in tunes {
+        if tune == now {
+            return name
+        }
+    }
+
+    "nothing"
+}
+
+test("before the fight there is music, the first shot ends it, and a fall and an end have their own") {
+    numbers.fighting.a_side = 0
+    numbers.fighting.holds_for = 60
+    let ana = await join("Ana")
+    await task.wait(9)
+    let man = arena.of(ana)[1]
+
+    -- On Roblox a test's player has no screen.
+    if not man.hands.legs.there {
+        return
+    }
+
+    expect(await what_plays(ana) == "before")
+
+    let enemy = arena.add()
+    enemy.near.side = man.near.side.other()
+    enemy.kept().home = Vector3(-50, 0, 50) * METRE
+    start(enemy)
+    await task.wait(1.5)
+    enemy.hands.legs.there = true
+    enemy.hands.gun.fire.press()
+    await task.wait(3)
+    expect(enemy.own().rifle.shots == 1)
+    expect(await what_plays(ana) == "nothing")
+
+    -- She falls.
+    let from = Vector3(-2.8, 1.6, 8) * METRE
+    let chest = man.near.body.at + Vector3(0, 1.2, 0) * METRE
+
+    for _ in 1..2 {
+        launch(enemy, shot(from, (chest - from).Unit, numbers.man.shooting.cartridge))
+        await task.wait(0.2)
+    }
+
+    expect(fallen(man.near))
+    await task.wait(1)
+    expect(await what_plays(ana) == "death")
+
+    -- The other side has the farm: nothing, until it is about to win.
+    enemy.near.body.at = Vector3(0, 0, 0)
+    await task.wait(12)
+    expect(farm.holder == enemy.near.side)
+    expect(await what_plays(ana) == "nothing")
+    await task.wait(12)
+    expect(await what_plays(ana) == "nearly")
+
+    while farm.won == nil {
+        await task.wait(1)
+    }
+
+    await task.wait(1)
+    expect(await what_plays(ana) == "lost")
+}

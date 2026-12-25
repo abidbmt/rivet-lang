@@ -1963,6 +1963,7 @@ pub fn scene_of[N, O, K, H, E](rules: Rules[N, O, K, H, E]) -> Scene[N, O, K, H,
         hands_walks: rules.hands_walks,
         near_blends: rules.near_blends,
         own_blends: rules.own_blends,
+        hands_hold: rules.hands_hold,
     )
 
     Scene(rules: rules, step: Step(rules: plain, server: false, say: |_| {}))

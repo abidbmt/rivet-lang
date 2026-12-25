@@ -1,5 +1,17 @@
--- The bell, from Roblox's own library.
+use rivet.sound.{Recording}
+
+-- The sounds, from Roblox's own library.
 pub asset struct Bells {
-    @id(10128760939, volume: 1, range: 200)
+    @id(10128760939)
     toll: Sound
+
+    @id(10128760939)
+    ding: Sound
+
+    @id(9120972444)
+    swish: Sound
 }
+
+pub client let TOLL = Recording(file: Bells.toll, near: 14, carries: 150, says: .Much)
+pub client let DING = Recording(file: Bells.ding, loud: 0.5, speed: 1.4)
+pub client let SWISH = Recording(file: Bells.swish, loud: 0.7)

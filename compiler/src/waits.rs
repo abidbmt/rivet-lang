@@ -14,9 +14,9 @@
 //! wait, since it may run where Luau cannot yield; a `fn` inside a block can,
 //! as a top-level one can, when it is only ever called.
 
-use std::collections::HashSet;
-
 use crate::diag::Diagnostic;
+use crate::effects::stmt_roots;
+use crate::fast::{HashMap, HashSet};
 use crate::roblox::{Member, api};
 use crate::typed::*;
 
@@ -33,7 +33,7 @@ pub fn check(p: &Program) -> Vec<Diagnostic> {
     let mut c = Check {
         p,
         waits: &waits,
-        callees: HashSet::new(),
+        callees: HashSet::default(),
         diags: Vec::new(),
         children: false,
         defer: false,
@@ -77,35 +77,44 @@ pub fn check(p: &Program) -> Vec<Diagnostic> {
     c.diags
 }
 
-/// Which functions can wait, to a fixed point: a function waits when its own
-/// lines call one that does. So does a `fn` inside a block.
+/// Which functions can wait: one whose own lines wait, or call one that
+/// does. So does a `fn` inside a block.
 pub fn waiting_fns(p: &Program) -> Waits {
-    let mut waits = Waits {
-        fns: vec![false; p.fns.len()],
-        locals: HashSet::new(),
-    };
     let mut inner = Vec::new();
     inner_fns(p, &p.body, &mut inner);
     for f in &p.fns {
         inner_fns(p, &f.body, &mut inner);
     }
-    loop {
-        let mut changed = false;
-        for (i, f) in p.fns.iter().enumerate() {
-            if !waits.fns[i] && block_waits(p, &waits, &f.body) {
-                waits.fns[i] = true;
-                changed = true;
+    let nobody = Waits {
+        fns: vec![false; p.fns.len()],
+        locals: HashSet::default(),
+    };
+    let first = p.fns.len();
+    let named = inner.iter().enumerate();
+    let named: HashMap<LocalId, usize> = named.map(|(i, &(l, _))| (l, first + i)).collect();
+    let (mut itself, mut calls) = (Vec::new(), Vec::new());
+    let bodies = p.fns.iter().map(|f| &f.body);
+    for b in bodies.chain(inner.iter().map(|&(_, b)| b)) {
+        let mut called: Vec<usize> = Vec::new();
+        itself.push(any_own(p, b, &mut |e| {
+            if let TExprKind::Call(f, _) = p.expr(e).kind {
+                match p.expr(f).kind {
+                    TExprKind::Fn(g) => called.push(g as usize),
+                    TExprKind::Local(l) => called.extend(named.get(&l)),
+                    _ => {}
+                }
             }
-        }
-        for &(l, body) in &inner {
-            if !waits.locals.contains(&l) && block_waits(p, &waits, body) {
-                waits.locals.insert(l);
-                changed = true;
-            }
-        }
-        if !changed {
-            return waits;
-        }
+            call_waits(p, &nobody, e)
+        }));
+        // A remote sends a message, and its caller goes on.
+        called.retain(|&g| g >= first || p.fns[g].remote == Remote::No);
+        calls.push(called);
+    }
+    let waits = crate::effects::reaching(&calls, |f| itself[f]);
+    let locals = inner.iter().zip(&waits[first..]);
+    Waits {
+        locals: locals.filter(|(_, w)| **w).map(|((l, _), _)| *l).collect(),
+        fns: waits[..first].to_vec(),
     }
 }
 
@@ -126,7 +135,7 @@ fn inner_fns<'p>(p: &'p Program, b: &'p Block, out: &mut Vec<(LocalId, &'p Block
         {
             out.push((*local, body));
         }
-        for e in crate::effects::stmt_roots(s) {
+        for e in stmt_roots(s) {
             expr(p, e, out);
         }
         match s {
@@ -270,10 +279,7 @@ fn first_wait(p: &Program, waits: &Waits, b: &Block) -> Option<crate::source::Sp
 
 /// Where a line first waits, if it does: the `await`, or the call.
 pub fn stmt_wait(p: &Program, waits: &Waits, s: &TStmt) -> Option<crate::source::Span> {
-    if let Some(e) = crate::effects::stmt_roots(s)
-        .into_iter()
-        .find(|&e| expr_waits(p, waits, e))
-    {
+    if let Some(e) = stmt_roots(s).into_iter().find(|&e| expr_waits(p, waits, e)) {
         return Some(wait_in(p, waits, e));
     }
     match s {
@@ -311,44 +317,42 @@ fn wait_in(p: &Program, waits: &Waits, e: TExprId) -> crate::source::Span {
 /// Whether a block's own lines can wait: not those of the handlers, timers,
 /// `spawn` blocks, functions and function values inside it.
 pub fn block_waits(p: &Program, waits: &Waits, b: &Block) -> bool {
-    b.stmts.iter().any(|s| stmt_waits(p, waits, s))
-        || b.tail.is_some_and(|t| expr_waits(p, waits, t))
-}
-
-fn stmt_waits(p: &Program, waits: &Waits, s: &TStmt) -> bool {
-    let roots = crate::effects::stmt_roots(s);
-    if roots.iter().any(|&e| expr_waits(p, waits, e)) {
-        return true;
-    }
-    match s {
-        TStmt::While { body, .. }
-        | TStmt::Range { body, .. }
-        | TStmt::Each { body, .. }
-        | TStmt::Defer { body, .. } => block_waits(p, waits, body),
-        _ => false,
-    }
+    any_own(p, b, &mut |e| call_waits(p, waits, e))
 }
 
 fn expr_waits(p: &Program, waits: &Waits, e: TExprId) -> bool {
-    if call_waits(p, waits, e) {
-        return true;
-    }
-    if p.children(e).into_iter().any(|c| expr_waits(p, waits, c)) {
-        return true;
-    }
-    if let TExprKind::Match { arms, .. } = &p.expr(e).kind
-        && arms
-            .iter()
-            .any(|a| a.guard.is_some_and(|g| expr_waits(p, waits, g)))
-    {
+    any_in(p, e, &mut |e| call_waits(p, waits, e))
+}
+
+/// Whether `is` says yes to an expression of a block's own lines.
+fn any_own(p: &Program, b: &Block, is: &mut impl FnMut(TExprId) -> bool) -> bool {
+    b.stmts.iter().any(|s| {
+        stmt_roots(s).iter().any(|&e| any_in(p, e, is))
+            || match s {
+                TStmt::While { body, .. }
+                | TStmt::Range { body, .. }
+                | TStmt::Each { body, .. }
+                | TStmt::Defer { body, .. } => any_own(p, body, is),
+                _ => false,
+            }
+    }) || b.tail.is_some_and(|t| any_in(p, t, is))
+}
+
+/// The same of an expression and those in it, but for a function value's.
+fn any_in(p: &Program, e: TExprId, is: &mut impl FnMut(TExprId) -> bool) -> bool {
+    if is(e) || p.children(e).iter().any(|&c| any_in(p, c, is)) {
         return true;
     }
     match &p.expr(e).kind {
         TExprKind::Closure { .. } => false,
-        _ => p
-            .inner_blocks(e)
-            .into_iter()
-            .any(|b| block_waits(p, waits, b)),
+        TExprKind::Match { arms, .. } => {
+            let mut guards = arms.iter().filter_map(|a| a.guard);
+            guards.any(|g| any_in(p, g, is)) || arms.iter().any(|a| any_own(p, &a.body, is))
+        }
+        TExprKind::If { then, els, .. } => {
+            any_own(p, then, is) || els.as_ref().is_some_and(|b| any_own(p, b, is))
+        }
+        _ => false,
     }
 }
 
@@ -397,7 +401,7 @@ impl Check<'_> {
             (self.children, self.defer, self.entities) = was;
             return;
         }
-        for e in crate::effects::stmt_roots(s) {
+        for e in stmt_roots(s) {
             self.expr(e, false, in_closure);
         }
         match s {

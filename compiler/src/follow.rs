@@ -17,7 +17,9 @@
 //! What `.mine` holds is told apart by type, as in `crate::effects`: a
 //! property that reads any Progress's `coins` follows `Progress.mine.coins`.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::cell::OnceCell;
+use std::collections::BTreeSet;
+use std::rc::Rc;
 
 mod after;
 mod built;
@@ -33,6 +35,8 @@ mod parts;
 mod plain;
 
 use crate::diag::Diagnostic;
+use crate::effects::{reaching, with_reached};
+use crate::fast::{HashMap, HashSet};
 use crate::source::Span;
 use crate::typed::*;
 use crate::types::{Ty, TypeId};
@@ -53,8 +57,10 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
     let screens = lets::of_screens(p);
     let mut lets = lets::followed(p, &screens);
     let mut round = 0;
+    // The program stays as it is until the last round.
+    let made = OnceCell::new();
     loop {
-        match follow_into(p, &screens, lets, round) {
+        match follow_into(p, &screens, &made, lets, round) {
             Ok(diags) => return diags,
             Err((more, next)) => (lets, round) = (more, next),
         }
@@ -67,6 +73,7 @@ pub fn follow(p: &mut Program) -> Vec<Diagnostic> {
 fn follow_into(
     p: &mut Program,
     screens: &HashMap<LocalId, TExprId>,
+    made: &OnceCell<Rc<made::Made>>,
     lets: HashSet<LocalId>,
     round: usize,
 ) -> Result<Vec<Diagnostic>, (HashSet<LocalId>, usize)> {
@@ -116,7 +123,8 @@ fn follow_into(
             mk.extend(type_keys(p, ty));
         }
     }
-    let mk = &Sent::new(p, mk, lets);
+    let made = || made.get_or_init(|| Rc::new(made::Made::new(p)));
+    let mk = &Sent::new(p, mk, lets, || made());
 
     // What each function changes and reads, through what it calls. A
     // function's own names are new on each call, so a caller follows none of
@@ -135,38 +143,16 @@ fn follow_into(
             .retain(|k| !matches!(k, ShowKey::Local(l) if !top.contains(l)));
         t
     };
-    let mut fn_writes: Vec<Touch> = p
-        .fns
-        .iter()
-        .map(|f| outside(writes_block(p, mk, &f.body)))
-        .collect();
-    let mut fn_reads: Vec<Touch> = p
-        .fns
-        .iter()
-        .map(|f| outside(reads_block(p, mk, &f.body)))
-        .collect();
-    loop {
-        let mut changed = false;
-        for f in 0..p.fns.len() {
-            for g in fn_writes[f].calls.clone() {
-                let t = fn_writes[g as usize].clone();
-                changed |= merge(&mut fn_writes[f], &t);
-            }
-            for g in fn_reads[f].calls.clone() {
-                let t = fn_reads[g as usize].clone();
-                changed |= merge(&mut fn_reads[f], &t);
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
-
     // Everything any code changes; a mirrored struct is changed by the server.
     let mut written: BTreeSet<ShowKey> = writes_block(p, mk, &p.body).keys;
-    for f in &p.fns {
-        written.extend(writes_block(p, mk, &f.body).keys);
-    }
+    let writes = |f: &Function| {
+        let t = writes_block(p, mk, &f.body);
+        written.extend(t.keys.iter().cloned());
+        outside(t)
+    };
+    let fn_writes = &through_calls(p.fns.iter().map(writes).collect());
+    let reads = |f: &Function| outside(reads_block(p, mk, &f.body));
+    let fn_reads = &through_calls(p.fns.iter().map(reads).collect());
     for (_, keys) in &held {
         written.extend(keys.iter().cloned());
     }
@@ -186,7 +172,7 @@ fn follow_into(
     let by_name = written.clone();
     let holds = held::holders(p, mk);
     written.extend(holds.keys().map(|&l| ShowKey::Local(l)));
-    let mut found = through(p, mk, &written, &fn_reads, &fn_writes, &built, screens);
+    let mut found = through(p, mk, &written, fn_reads, fn_writes, &built, screens);
     for round in round..3 {
         let blocks = || lets::bound(p, &mut found.remakes.iter().map(|(e, _)| *e));
         let mut more = match round {
@@ -211,7 +197,7 @@ fn follow_into(
     let asks = parts::asks(p, &found, &holds, &own, &holding);
     let others = found
         .follows(|k| matches!(k, ShowKey::Local(l) if holds.contains_key(l)))
-        .then(|| Held::new(p, &holds, &top, &found, &asks));
+        .then(|| Held::new(p, &holds, &top, &found, &asks, made().clone()));
     written.retain(|k| {
         let read = |l| others.as_ref().is_some_and(|h| h.read.contains_key(l));
         by_name.contains(k) || matches!(k, ShowKey::Local(l) if read(l))
@@ -219,7 +205,7 @@ fn follow_into(
     if !found.warnings.is_empty()
         || found.follows(|k| matches!(k, ShowKey::Local(_)) && !written.contains(k))
     {
-        found = through(p, mk, &written, &fn_reads, &fn_writes, &built, screens);
+        found = through(p, mk, &written, fn_reads, fn_writes, &built, screens);
     }
     // What a `let` holds is followed where it is read and code changes it;
     // what the code of each frame changes many times over, and what any code
@@ -275,10 +261,10 @@ fn follow_into(
         let TExprKind::NewInstance(_, list) = &p.expr(*e).kind else {
             continue;
         };
-        let (name, v) = list[*j].clone();
+        let (name, v) = list[*j];
         let mut t = Touch::default();
         writes_expr(p, mk, v, &mut t);
-        let t = resolve(&t, &fn_writes);
+        let t = resolve(&t, fn_writes);
         let what = names(p, keys);
         if !t.keys.is_empty() || t.other {
             diags.push(
@@ -333,7 +319,7 @@ fn follow_into(
                 .help("leave with `return`, `break` or `continue` outside the Instance's block"),
             );
         }
-        let w = resolve(&writes_block(p, mk, b), &fn_writes);
+        let w = resolve(&writes_block(p, mk, b), fn_writes);
         if !w.keys.is_disjoint(keys) && !making::changes(p, mk, b).is_disjoint(keys) {
             diags.push(Diagnostic::new(
                 p.expr(*e).span,
@@ -561,7 +547,7 @@ fn follow_into(
             client_roots.push(&f.body);
         }
     }
-    let mut on_client: HashSet<TExprId> = HashSet::new();
+    let mut on_client: HashSet<TExprId> = HashSet::default();
     let mut client_written: BTreeSet<ShowKey> = BTreeSet::new();
     for b in &client_roots {
         p.each_expr_in_block(b, &mut |e| {
@@ -587,8 +573,8 @@ fn follow_into(
 
     // A `for x in list` whose rows read nothing that changes, besides `x`
     // and what follows by itself, keeps each row while its item stays.
-    let mut keyed: HashSet<TExprId> = HashSet::new();
-    let mut anew: HashSet<TExprId> = HashSet::new();
+    let mut keyed: HashSet<TExprId> = HashSet::default();
+    let mut anew: HashSet<TExprId> = HashSet::default();
     for (e, keys) in &remakes {
         let TExprKind::Remake { body, .. } = &p.expr(*e).kind else {
             continue;
@@ -668,9 +654,9 @@ fn follow_into(
     // A kept row's properties that read its item only through fields it
     // reads nowhere else are set again by themselves when one item's field
     // changes; the row stays.
-    let mut patched: HashMap<TExprId, Vec<String>> = HashMap::new();
+    let mut patched: HashMap<TExprId, Vec<Name>> = HashMap::default();
     let following: HashSet<TExprId> = remakes.iter().map(|(e, _)| *e).collect();
-    let mut wraps: Vec<(TExprId, usize, LocalId, Vec<String>)> = Vec::new();
+    let mut wraps: Vec<(TExprId, usize, LocalId, Vec<Name>)> = Vec::new();
     for &e in &keyed {
         let TExprKind::Remake { body, .. } = &p.expr(e).kind else {
             continue;
@@ -694,7 +680,7 @@ fn follow_into(
         let pure = |x: TExprId| {
             let mut t = Touch::default();
             writes_expr(p, mk, x, &mut t);
-            let t = resolve(&t, &fn_writes);
+            let t = resolve(&t, fn_writes);
             t.keys.is_empty() && !t.other && !has_await(p, x)
         };
         let mut r = RowReads {
@@ -703,7 +689,7 @@ fn follow_into(
             pure: &pure,
             follows: &following,
             later: 0,
-            fixed: HashSet::new(),
+            fixed: HashSet::default(),
             whole: false,
             props: Vec::new(),
         };
@@ -711,10 +697,10 @@ fn follow_into(
         if r.whole {
             continue;
         }
-        let fields: Vec<String> = p.structs[*s as usize]
+        let fields: Vec<Name> = p.structs[*s as usize]
             .fields
             .iter()
-            .map(|f| f.0.clone())
+            .map(|f| f.0)
             .filter(|f| !r.fixed.contains(f))
             .collect();
         if fields.is_empty() {
@@ -753,7 +739,7 @@ fn follow_into(
         }
     }
     // Each set a kept row joins, with the fields its rows set by themselves.
-    let mut patch_fields: HashSet<(u32, String)> = HashSet::new();
+    let mut patch_fields: HashSet<(u32, Name)> = HashSet::default();
     for (e, keys) in remakes {
         let shows = idx(&keys);
         let fields = patched.remove(&e).unwrap_or_default();
@@ -770,7 +756,7 @@ fn follow_into(
             }
         }
         for &i in &shows {
-            patch_fields.extend(fields.iter().map(|f| (i, f.clone())));
+            patch_fields.extend(fields.iter().map(|f| (i, *f)));
         }
         if let TExprKind::Remake {
             shows: s,
@@ -845,20 +831,20 @@ struct RowReads<'a> {
     /// How many function values deep the walk is: what is made there may be
     /// made later, outside the row's making.
     later: u32,
-    fixed: HashSet<String>,
+    fixed: HashSet<Name>,
     whole: bool,
-    props: Vec<(TExprId, usize, BTreeSet<String>)>,
+    props: Vec<(TExprId, usize, BTreeSet<Name>)>,
 }
 
 impl RowReads<'_> {
     /// `prop`, inside a property that may be set again: the fields it reads.
-    fn expr(&mut self, e: TExprId, prop: &mut Option<BTreeSet<String>>) {
+    fn expr(&mut self, e: TExprId, prop: &mut Option<BTreeSet<Name>>) {
         let p = self.p;
         match &p.expr(e).kind {
             TExprKind::Field(o, f) if p.expr(*o).kind == TExprKind::Local(self.item) => {
                 match prop {
-                    Some(fs) => fs.insert(f.clone()),
-                    None => self.fixed.insert(f.clone()),
+                    Some(fs) => fs.insert(*f),
+                    None => self.fixed.insert(*f),
                 };
                 return;
             }
@@ -934,7 +920,7 @@ impl RowReads<'_> {
         found
     }
 
-    fn block(&mut self, b: &Block, prop: &mut Option<BTreeSet<String>>) {
+    fn block(&mut self, b: &Block, prop: &mut Option<BTreeSet<Name>>) {
         for s in &b.stmts {
             match s {
                 // A function made in the row may read the item later.
@@ -967,7 +953,7 @@ impl RowReads<'_> {
             for e in crate::effects::stmt_roots(s) {
                 self.expr(e, prop);
             }
-            for inner in stmt_blocks(s) {
+            if let Some(inner) = stmt_block(s) {
                 match s {
                     TStmt::On { .. }
                     | TStmt::After { .. }
@@ -984,12 +970,20 @@ impl RowReads<'_> {
     }
 }
 
-fn merge(a: &mut Touch, b: &Touch) -> bool {
-    let before = (a.keys.len(), a.calls.len(), a.other);
+fn merge(a: &mut Touch, b: &Touch) {
     a.keys.extend(b.keys.iter().cloned());
     a.calls.extend(b.calls.iter().copied());
     a.other |= b.other;
-    before != (a.keys.len(), a.calls.len(), a.other)
+}
+
+/// What each function touches, with what those it calls do.
+type ByFn = Vec<Rc<Touch>>;
+
+/// Adds to what each function touches itself what those it calls do.
+fn through_calls(own: Vec<Touch>) -> ByFn {
+    let calls = |t: &Touch| t.calls.iter().map(|&g| g as usize).collect();
+    let calls: Vec<Vec<usize>> = own.iter().map(calls).collect();
+    with_reached(own, &calls, merge)
 }
 
 /// Every key a client's `.mine` holds: its fields, and the fields, lists and
@@ -1006,7 +1000,7 @@ fn mirror_keys(p: &Program, s: StructId) -> BTreeSet<ShowKey> {
     let mut out = BTreeSet::new();
     for (name, t, _) in &p.structs[s as usize].fields {
         if sent.contains(name) {
-            out.insert(ShowKey::Field(s, name.clone()));
+            out.insert(ShowKey::Field(s, *name));
             out.extend(type_keys(p, *t));
         }
     }
@@ -1022,7 +1016,7 @@ fn type_keys(p: &Program, ty: TypeId) -> BTreeSet<ShowKey> {
             Ty::Struct(s, _) | Ty::Entity(s) => {
                 seen.push(ty);
                 for (name, t, _) in &p.structs[*s as usize].fields {
-                    out.insert(ShowKey::Field(*s, name.clone()));
+                    out.insert(ShowKey::Field(*s, *name));
                     ty_keys(p, *t, seen, out);
                 }
             }
@@ -1108,7 +1102,7 @@ fn names(p: &Program, keys: &BTreeSet<ShowKey>) -> String {
 }
 
 /// What a piece of code touches, with what the functions it calls do.
-fn resolve(t: &Touch, by_fn: &[Touch]) -> Touch {
+fn resolve(t: &Touch, by_fn: &[Rc<Touch>]) -> Touch {
     let mut out = t.clone();
     for &g in &t.calls {
         merge(&mut out, &by_fn[g as usize]);
@@ -1126,21 +1120,36 @@ struct Sent {
     /// Each `let` a screen follows into, as it does a `var`. What changes
     /// in one is told by what it is (`held`), not by its name.
     lets: HashSet<LocalId>,
+    /// The named functions' parameters: what a call through one changes is
+    /// counted at each call of its function, where the value given is
+    /// written.
+    params: HashSet<LocalId>,
 }
 
 impl Sent {
-    fn new(p: &Program, keys: BTreeSet<ShowKey>, mut lets: HashSet<LocalId>) -> Sent {
+    /// These keys, told apart by type alone.
+    fn by_type(p: &Program, keys: BTreeSet<ShowKey>, lets: HashSet<LocalId>) -> Sent {
+        Sent {
+            keys,
+            others: HashSet::default(),
+            lets,
+            params: p.fns.iter().flat_map(|f| &f.params).copied().collect(),
+        }
+    }
+
+    fn new<'a>(
+        p: &Program,
+        keys: BTreeSet<ShowKey>,
+        mut lets: HashSet<LocalId>,
+        made: impl FnOnce() -> &'a made::Made,
+    ) -> Sent {
         // What a name holds that is sent, or a player's own, is told already.
         lets.retain(|&l| !type_keys(p, p.locals[l as usize].ty).is_subset(&keys));
         let table = |k: &ShowKey| matches!(k, ShowKey::List(_) | ShowKey::Map(_));
         if !keys.iter().any(table) {
-            return Sent {
-                keys,
-                others: HashSet::new(),
-                lets,
-            };
+            return Sent::by_type(p, keys, lets);
         }
-        let made = made::Made::new(p);
+        let made = made();
         let mut held: BTreeSet<TExprId> = made.cases().collect();
         for &(l, _) in &p.synced {
             held.extend(made.local(l));
@@ -1150,8 +1159,10 @@ impl Sent {
                 held.extend(made.field(*s, f));
             }
         }
-        let others = made.spared(&held);
-        Sent { keys, others, lets }
+        Sent {
+            others: made.spared(&held),
+            ..Sent::by_type(p, keys, lets)
+        }
     }
 
     /// Whether a screen follows this name: a `var`, or a `let` that holds
@@ -1198,10 +1209,10 @@ fn read_keys(p: &Program, mk: &Sent, e: TExprId) -> Vec<ShowKey> {
             return key.into_iter().collect();
         }
         TExprKind::Field(o, f) => match p.types.get(p.expr(*o).ty) {
-            Ty::Struct(s, _) | Ty::Entity(s) => ShowKey::Field(*s, f.clone()),
+            Ty::Struct(s, _) | Ty::Entity(s) => ShowKey::Field(*s, *f),
             _ => match &p.expr(*o).kind {
                 TExprKind::Service(service) if !holds_instance(p, p.expr(e).ty) => {
-                    return vec![ShowKey::Prop(service.clone(), f.clone())];
+                    return vec![ShowKey::Prop(service.clone(), f.to_string())];
                 }
                 _ => return heard::key(p, *o, f).into_iter().collect(),
             },
@@ -1310,7 +1321,7 @@ fn reads_in(p: &Program, mk: &Sent, counts: Counts, b: &Block, t: &mut Touch) {
             let keys = each_keys(p, mk, *list);
             t.keys.extend(keys.into_iter().filter(|k| counts(k, *list)));
         }
-        for inner in stmt_blocks(s) {
+        if let Some(inner) = stmt_block(s) {
             reads_in(p, mk, counts, inner, t);
         }
     }
@@ -1319,8 +1330,8 @@ fn reads_in(p: &Program, mk: &Sent, counts: Counts, b: &Block, t: &mut Touch) {
     }
 }
 
-/// The blocks a statement holds, but not a declared function's body.
-fn stmt_blocks(s: &TStmt) -> Vec<&Block> {
+/// The block a statement holds, but not a declared function's body.
+fn stmt_block(s: &TStmt) -> Option<&Block> {
     match s {
         TStmt::While { body, .. }
         | TStmt::Range { body, .. }
@@ -1329,10 +1340,8 @@ fn stmt_blocks(s: &TStmt) -> Vec<&Block> {
         | TStmt::After { body, .. }
         | TStmt::Spawn { body, .. }
         | TStmt::Client { body, .. }
-        | TStmt::Defer { body, .. } => vec![body],
-        TStmt::Fn { .. } | TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => {
-            vec![]
-        }
+        | TStmt::Defer { body, .. } => Some(body),
+        TStmt::Fn { .. } | TStmt::Let { .. } | TStmt::Expr { .. } | TStmt::Assign { .. } => None,
     }
 }
 
@@ -1371,7 +1380,7 @@ fn place_keys(p: &Program, mk: &Sent, place: &Place) -> (Vec<ShowKey>, Option<TE
         }
         Place::Field(o, f) => {
             let own = match p.types.get(p.expr(*o).ty) {
-                Ty::Struct(s, _) | Ty::Entity(s) => known(p, mk, ShowKey::Field(*s, f.clone())),
+                Ty::Struct(s, _) | Ty::Entity(s) => known(p, mk, ShowKey::Field(*s, *f)),
                 // An Instance tells itself.
                 _ if p.types.class_of(p.expr(*o).ty).is_some() => return (Vec::new(), None),
                 _ => Vec::new(),
@@ -1418,18 +1427,12 @@ fn change_keys(p: &Program, mk: &Sent, e: TExprId) -> (Vec<ShowKey>, Vec<TExprId
     (keys, targets)
 }
 
-/// A named function's parameter: what a call through it changes is counted
-/// at each call of the function, where the value given is written.
-fn is_fn_param(p: &Program, l: LocalId) -> bool {
-    p.fns.iter().any(|f| f.params.contains(&l))
-}
-
 /// What `Ready.reset()` changes: every field of every player's.
 fn reset_keys(p: &Program, s: StructId) -> Vec<ShowKey> {
     p.structs[s as usize]
         .fields
         .iter()
-        .map(|(f, _, _)| ShowKey::Field(s, f.clone()))
+        .map(|(f, _, _)| ShowKey::Field(s, *f))
         .collect()
 }
 
@@ -1438,7 +1441,7 @@ fn life_keys(p: &Program, s: StructId) -> Vec<ShowKey> {
     p.structs[s as usize]
         .life
         .iter()
-        .map(|f| ShowKey::Field(s, f.clone()))
+        .map(|f| ShowKey::Field(s, *f))
         .collect()
 }
 
@@ -1453,7 +1456,7 @@ fn writes_here(p: &Program, mk: &Sent, e: TExprId, t: &mut Touch) {
             // A function given to a named function, `best(bucket, |c| c.weight)`:
             // what it changes is counted where it is given, as a function
             // value written there or a named function given by name.
-            TExprKind::Local(l) if is_fn_param(p, l) => {}
+            TExprKind::Local(l) if mk.params.contains(&l) => {}
             _ => t.other = true,
         },
         // A named function given as a value may be called by whoever gets it.
@@ -1547,29 +1550,31 @@ fn writes_expr(p: &Program, mk: &Sent, e: TExprId, t: &mut Touch) {
         }
     }
     for b in p.inner_blocks(e) {
-        let w = writes_block(p, mk, b);
-        merge(t, &w);
+        writes_in(p, mk, b, t);
     }
 }
 
 fn writes_block(p: &Program, mk: &Sent, b: &Block) -> Touch {
     let mut t = Touch::default();
+    writes_in(p, mk, b, &mut t);
+    t
+}
+
+fn writes_in(p: &Program, mk: &Sent, b: &Block, t: &mut Touch) {
     for s in &b.stmts {
         for e in crate::effects::stmt_roots(s) {
-            writes_expr(p, mk, e, &mut t);
+            writes_expr(p, mk, e, t);
         }
         if let TStmt::Assign { place, .. } = s {
             t.keys.extend(place_keys(p, mk, place).0);
         }
-        for inner in stmt_blocks(s) {
-            let w = writes_block(p, mk, inner);
-            merge(&mut t, &w);
+        if let Some(inner) = stmt_block(s) {
+            writes_in(p, mk, inner, t);
         }
     }
     if let Some(e) = b.tail {
-        writes_expr(p, mk, e, &mut t);
+        writes_expr(p, mk, e, t);
     }
-    t
 }
 
 fn has_await(p: &Program, e: TExprId) -> bool {
@@ -1750,7 +1755,7 @@ fn saved_root(p: &Program, mut e: TExprId, pick: impl Fn(StructId) -> bool) -> O
 /// `list[i].field = value`, with a named list, an index that is a name or a
 /// number, and a value that calls and changes nothing: after it, `list[i]` is
 /// the item that changed.
-fn one_item(p: &Program, s: &TStmt) -> Option<(TExprId, TExprId, String)> {
+fn one_item(p: &Program, s: &TStmt) -> Option<(TExprId, TExprId, Name)> {
     let TStmt::Assign {
         place: Place::Field(o, field),
         value,
@@ -1787,7 +1792,7 @@ fn one_item(p: &Program, s: &TStmt) -> Option<(TExprId, TExprId, String)> {
                 | TExprKind::Interp(_)
         );
     });
-    (named && quiet).then(|| (list, index, field.clone()))
+    (named && quiet).then_some((list, index, *field))
 }
 
 struct Mark<'a> {
@@ -1796,7 +1801,7 @@ struct Mark<'a> {
     synced: &'a [(LocalId, BTreeSet<ShowKey>)],
     mk: &'a Sent,
     /// Each set a kept row joins, with each field its rows set by themselves.
-    patch_fields: &'a HashSet<(u32, String)>,
+    patch_fields: &'a HashSet<(u32, Name)>,
     /// The `var`s a statement, loop or last line changes through another
     /// name, by [`held::id_of`].
     told: &'a HashMap<TExprId, Vec<u32>>,
@@ -1992,7 +1997,7 @@ impl Mark<'_> {
         &self,
         p: &mut Program,
         c: &Changed,
-        item: Option<(TExprId, TExprId, String)>,
+        item: Option<(TExprId, TExprId, Name)>,
         span: Span,
         out: &mut Vec<TStmt>,
     ) {
@@ -2033,7 +2038,7 @@ impl Mark<'_> {
                 Some((list, index, field))
                     if shows
                         .iter()
-                        .any(|&i| self.patch_fields.contains(&(i, field.clone()))) =>
+                        .any(|&i| self.patch_fields.contains(&(i, field))) =>
                 {
                     let (lt, it) = (p.expr(list).ty, p.expr(index).ty);
                     let (lk, ik) = (p.expr(list).kind.clone(), p.expr(index).kind.clone());
@@ -2202,7 +2207,7 @@ fn through_values(
         Diagnostic::warning(crate::lints::Lint::SetOnce, at, message).help(help)
     };
     // Each function value kept in a `let`, and each its parameters.
-    let mut kept: HashMap<LocalId, &[LocalId]> = HashMap::new();
+    let mut kept: HashMap<LocalId, &[LocalId]> = HashMap::default();
     let mut note = |b: &Block| {
         for b in crate::effects::blocks_within(p, b) {
             for s in &b.stmts {
@@ -2224,7 +2229,7 @@ fn through_values(
     }
     let mut out = Vec::new();
     // Each name a property or a head reads, with which.
-    let mut read: HashMap<LocalId, String> = HashMap::new();
+    let mut read: HashMap<LocalId, String> = HashMap::default();
     for (spot, _) in spots {
         if matches!(spot, Spot::Prop(e, _) | Spot::Remake(e) if built.has(*e)) {
             continue;
@@ -2339,43 +2344,31 @@ fn through(
     p: &Program,
     mk: &Sent,
     written: &BTreeSet<ShowKey>,
-    fn_reads: &[Touch],
-    fn_writes: &[Touch],
+    fn_reads: &[Rc<Touch>],
+    fn_writes: &[Rc<Touch>],
     built: &built::Built,
     lets: &HashMap<LocalId, TExprId>,
 ) -> Through {
     // Every parameter, by its function and place.
-    let mut param_of: HashMap<LocalId, (FnId, usize)> = HashMap::new();
+    let mut param_of: HashMap<LocalId, (FnId, usize)> = HashMap::default();
     for (f, func) in p.fns.iter().enumerate() {
         for (i, &l) in func.params.iter().enumerate() {
             param_of.insert(l, (f as FnId, i));
         }
     }
     // The functions that make an Instance, themselves or through a call.
-    let mut makes_fn: HashSet<FnId> = HashSet::new();
-    loop {
-        let mut more = false;
-        for (f, func) in p.fns.iter().enumerate() {
-            if makes_fn.contains(&(f as FnId)) {
-                continue;
-            }
-            let mut found = false;
-            p.each_expr_in_block(&func.body, &mut |x| {
-                found |= match &p.expr(x).kind {
-                    TExprKind::NewInstance(..) | TExprKind::Remake { .. } => true,
-                    TExprKind::Fn(g) => makes_fn.contains(g),
-                    _ => false,
-                };
-            });
-            if found {
-                makes_fn.insert(f as FnId);
-                more = true;
-            }
-        }
-        if !more {
-            break;
-        }
+    let (mut makes_one, mut named) = (Vec::new(), Vec::new());
+    for func in &p.fns {
+        let (mut makes, mut fns) = (false, Vec::new());
+        p.each_expr_in_block(&func.body, &mut |x| match &p.expr(x).kind {
+            TExprKind::NewInstance(..) | TExprKind::Remake { .. } => makes = true,
+            TExprKind::Fn(g) => fns.push(*g as usize),
+            _ => {}
+        });
+        makes_one.push(makes);
+        named.push(fns);
     }
+    let makes_fn = reaching(&named, |f| makes_one[f]);
     // Whether working a value out makes an Instance: what it makes follows
     // what it reads itself.
     let makes = |e: TExprId| -> bool {
@@ -2383,7 +2376,7 @@ fn through(
         p.each_expr(e, &mut |x| {
             found |= match &p.expr(x).kind {
                 TExprKind::NewInstance(..) | TExprKind::Remake { .. } => true,
-                TExprKind::Fn(g) => makes_fn.contains(g),
+                TExprKind::Fn(g) => makes_fn[*g as usize],
                 _ => false,
             };
         });
@@ -2454,8 +2447,8 @@ fn through(
     // one that can't, as it changes something, `false`. One that makes an
     // Instance or holds a function is neither: it is never worked out again,
     // and nothing warns.
-    let mut able: HashMap<LocalId, bool> = HashMap::new();
-    let mut let_seen: HashMap<LocalId, Seen> = HashMap::new();
+    let mut able: HashMap<LocalId, bool> = HashMap::default();
+    let mut let_seen: HashMap<LocalId, Seen> = HashMap::default();
     for (&l, &v) in lets {
         let mut s = see(v);
         kept(v, &mut s.keys);
@@ -2494,7 +2487,7 @@ fn through(
     };
     // An entity that a block's head names is the one it named while the block
     // stays, and what is in it changes: what reads it follows the head.
-    let mut ones: HashSet<LocalId> = HashSet::new();
+    let mut ones: HashSet<LocalId> = HashSet::default();
     for (i, x) in p.exprs.iter().enumerate() {
         let id = i as TExprId;
         if let TExprKind::Remake { body, .. } = x.kind {
@@ -2556,7 +2549,7 @@ fn through(
             calls.push((g, args.clone()));
         }
     }
-    let mut arg_seen: HashMap<TExprId, Seen> = HashMap::new();
+    let mut arg_seen: HashMap<TExprId, Seen> = HashMap::default();
     for (_, args) in &calls {
         for &a in args {
             let mut s = see(a);
@@ -2595,13 +2588,13 @@ fn through(
         }
     };
     let reach = |heads: bool| -> HashMap<LocalId, String> {
-        let mut reached: HashMap<LocalId, String> = HashMap::new();
+        let mut reached: HashMap<LocalId, String> = HashMap::default();
         for (spot, s) in &spots {
             if heads && !matches!(spot, Spot::Remake(_)) {
                 continue;
             }
             let mut ps = Vec::new();
-            params_in(s, &let_seen, &param_of, &mut ps, &mut HashSet::new());
+            params_in(s, &let_seen, &param_of, &mut ps, &mut HashSet::default());
             for l in ps {
                 reached.entry(l).or_insert_with(|| spot_prop(*spot));
             }
@@ -2619,7 +2612,7 @@ fn through(
                         &let_seen,
                         &param_of,
                         &mut ps,
-                        &mut HashSet::new(),
+                        &mut HashSet::default(),
                     );
                     for l in ps {
                         if let std::collections::hash_map::Entry::Vacant(v) = reached.entry(l) {
@@ -2674,9 +2667,9 @@ fn through(
         k
     }
     let pure_args: HashSet<TExprId> = arg_seen.keys().copied().filter(|&a| pure(a)).collect();
-    let mut lazy: HashSet<LocalId> = HashSet::new();
+    let mut lazy: HashSet<LocalId> = HashSet::default();
     loop {
-        let mut memo = HashMap::new();
+        let mut memo = HashMap::default();
         let mut more = false;
         for (g, args) in &calls {
             for (&y, &a) in p.fns[*g as usize].params.iter().zip(args) {
@@ -2698,17 +2691,17 @@ fn through(
         }
     }
 
-    let mut memo = HashMap::new();
+    let mut memo = HashMap::default();
     let mut out = Through {
         props: Vec::new(),
         remakes: Vec::new(),
         given: Vec::new(),
-        lazy: HashMap::new(),
-        again: HashMap::new(),
-        extra: HashMap::new(),
+        lazy: HashMap::default(),
+        again: HashMap::default(),
+        extra: HashMap::default(),
         warnings: Vec::new(),
         heads: Vec::new(),
-        read: HashSet::new(),
+        read: HashSet::default(),
     };
     // The `let`s worked out again: those a screen reads whose values follow
     // something, and those their values read.
@@ -2822,7 +2815,7 @@ fn through(
                     &lazy,
                     &let_seen,
                     &others,
-                    &mut HashMap::new(),
+                    &mut HashMap::default(),
                 )
                 .is_empty()
             {
@@ -2877,12 +2870,18 @@ fn through(
         },
         params: &|e| {
             let mut out = Vec::new();
-            params_in(&see(e), &let_seen, &param_of, &mut out, &mut HashSet::new());
+            params_in(
+                &see(e),
+                &let_seen,
+                &param_of,
+                &mut out,
+                &mut HashSet::default(),
+            );
             out
         },
     };
     warnings.extend(after::warnings(p, built, lets, reads));
-    let mut seen_lets: HashSet<LocalId> = HashSet::new();
+    let mut seen_lets: HashSet<LocalId> = HashSet::default();
     while let Some(l) = needed.pop() {
         if !seen_lets.insert(l) {
             continue;
@@ -2899,7 +2898,7 @@ fn through(
         }
     }
     out.again = seen_lets.iter().map(|&l| (l, lets[&l])).collect();
-    let mut by_fn: HashMap<FnId, Vec<(usize, LocalId)>> = HashMap::new();
+    let mut by_fn: HashMap<FnId, Vec<(usize, LocalId)>> = HashMap::default();
     for &l in &lazy {
         out.extra.insert(l, BTreeSet::from([ShowKey::Given(l)]));
         let (f, i) = param_of[&l];

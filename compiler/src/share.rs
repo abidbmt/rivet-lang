@@ -41,7 +41,7 @@
 //! The top level runs once, and its lines are split between the server and
 //! each client, so nothing is moved there; the blocks inside it are done.
 
-use std::collections::HashSet;
+use crate::fast::HashSet;
 
 use crate::effects::{Analysis, Effects, does, stmt_roots};
 use crate::typed::*;
@@ -53,7 +53,7 @@ pub(crate) enum Key {
     Num(u64),
     /// A field, with the struct it belongs to; none for a data type's, such
     /// as a Vector3's, which never changes.
-    Field(Box<Key>, Option<StructId>, String),
+    Field(Box<Key>, Option<StructId>, Name),
     /// A list's length, with the list's type.
     Len(Box<Key>, TypeId),
     /// A list's place, with the list's type.
@@ -77,6 +77,20 @@ impl Key {
         }
     }
 
+    /// Whether `e` is a read of the same kind, before its own key is made.
+    fn may_be(&self, p: &Program, e: TExprId) -> bool {
+        match (self, &p.expr(e).kind) {
+            (Key::Field(_, _, f), TExprKind::Field(_, g)) => f == g,
+            (Key::Local(l), TExprKind::Local(m)) => l == m,
+            (Key::Num(_), TExprKind::Number(_))
+            | (Key::Len(..), TExprKind::ListLen(_))
+            | (Key::Item(..), TExprKind::ListIndex(..))
+            | (Key::Child(..), TExprKind::Child(..))
+            | (Key::Attr(..), TExprKind::Attr(..)) => true,
+            _ => false,
+        }
+    }
+
     fn mentions(&self, ls: &HashSet<LocalId>) -> bool {
         match self {
             Key::Local(l) => ls.contains(l),
@@ -96,7 +110,7 @@ impl Key {
             Key::Local(l) => e.sets_local(*l),
             Key::Num(_) => false,
             Key::Field(b, s, f) => {
-                s.is_some_and(|s| e.sets_field(s, f) || e.removes(s)) || b.killed_by(e)
+                s.is_some_and(|s| e.sets_field(s, *f) || e.removes(s)) || b.killed_by(e)
             }
             Key::Len(b, t) => e.resizes(*t) || b.killed_by(e),
             Key::Item(b, i, t) => {
@@ -108,11 +122,11 @@ impl Key {
 
     /// A name for the local that holds it.
     fn name(&self, p: &Program) -> String {
-        let field = |s: &StructId, i: &u32| p.structs[*s as usize].fields[*i as usize].0.clone();
+        let field = |s: &StructId, i: &u32| p.structs[*s as usize].fields[*i as usize].0;
         let base = |k: &Key| match k {
             Key::Local(l) => p.locals[*l as usize].name.clone(),
-            Key::Field(_, _, f) => f.clone(),
-            Key::Child(_, s, i, _) | Key::Attr(_, s, i) => field(s, i),
+            Key::Field(_, _, f) => f.to_string(),
+            Key::Child(_, s, i, _) | Key::Attr(_, s, i) => field(s, i).to_string(),
             _ => "value".to_string(),
         };
         match self {
@@ -138,15 +152,15 @@ pub(crate) fn key(p: &Program, e: TExprId) -> Option<Key> {
                 return None;
             }
             match p.types.get(p.expr(*o).ty) {
-                Ty::Struct(s, _) => Some(Key::Field(Box::new(key(p, *o)?), Some(*s), f.clone())),
+                Ty::Struct(s, _) => Some(Key::Field(Box::new(key(p, *o)?), Some(*s), *f)),
                 // A grouped entity's field, which no read can find removed;
                 // its keys are left to the writer, which knows them per group.
                 Ty::Entity(s) if p.grouped.contains(s) && !p.is_entity_key(*s, f) => {
-                    Some(Key::Field(Box::new(key(p, *o)?), Some(*s), f.clone()))
+                    Some(Key::Field(Box::new(key(p, *o)?), Some(*s), *f))
                 }
                 // A Luau package's table can change at any call.
                 Ty::Data(d, _) if crate::roblox::api().datatypes[*d as usize].package => None,
-                Ty::Data(..) => Some(Key::Field(Box::new(key(p, *o)?), None, f.clone())),
+                Ty::Data(..) => Some(Key::Field(Box::new(key(p, *o)?), None, *f)),
                 _ => None,
             }
         }
@@ -174,7 +188,7 @@ pub fn share_reads(p: &mut Program) {
     let a = Analysis::new(p);
     // Struct defaults are one expression for every struct made: never
     // touched.
-    let mut shared = HashSet::new();
+    let mut shared = HashSet::default();
     for s in &p.structs {
         for (_, _, d) in &s.fields {
             if let Some(d) = d {
@@ -187,7 +201,7 @@ pub fn share_reads(p: &mut Program) {
     // The top level's names that never change: inside a function they are
     // read from outside it, so a loop there reads them once before it. A
     // list kept by field is left alone: its loops read its columns once.
-    let columns = crate::storage::storage(p).columns;
+    let columns = crate::storage::kept_by_field(p, &a);
     let top = p
         .body
         .stmts
@@ -335,6 +349,10 @@ struct Scan<'a> {
 impl Scan<'_> {
     fn stmts(&mut self, stmts: &[TStmt], tail: Option<TExprId>) {
         for (i, s) in stmts.iter().enumerate() {
+            // Once the key is dead, no read after it is one of its.
+            if !self.live {
+                return;
+            }
             self.stmt = i;
             self.statement(s);
         }
@@ -354,6 +372,9 @@ impl Scan<'_> {
     }
 
     fn statement(&mut self, s: &TStmt) {
+        if !self.live {
+            return;
+        }
         match s {
             TStmt::Let { value, .. } => self.expr(*value),
             TStmt::Expr { expr, .. } => self.expr(*expr),
@@ -362,8 +383,7 @@ impl Scan<'_> {
                     self.expr(e);
                 }
                 self.acted = true;
-                let eff = self.a.write(self.p, place);
-                if self.k.killed_by(&eff) {
+                if self.live && self.a.write_does(self.p, place, |d| self.k.killed_by(d)) {
                     self.live = false;
                 }
             }
@@ -444,7 +464,13 @@ impl Scan<'_> {
     }
 
     fn expr(&mut self, e: TExprId) {
-        if self.live && !self.shared.contains(&e) && key(self.p, e).as_ref() == Some(self.k) {
+        if !self.live {
+            return;
+        }
+        if self.k.may_be(self.p, e)
+            && !self.shared.contains(&e)
+            && key(self.p, e).as_ref() == Some(self.k)
+        {
             self.found.push(Occ {
                 node: e,
                 stmt: self.stmt,
@@ -523,8 +549,7 @@ impl Scan<'_> {
         if does(self.p, e).in_order() {
             self.acted = true;
         }
-        let eff = self.a.node(self.p, e);
-        if self.k.killed_by(&eff) {
+        if self.live && self.a.node_does(self.p, e, |d| self.k.killed_by(d)) {
             self.live = false;
         }
     }
@@ -671,7 +696,7 @@ impl Sharer {
         else {
             return false;
         };
-        let (o, f, value, span) = (*o, f.clone(), *value, *span);
+        let (o, f, value, span) = (*o, *f, *value, *span);
         let s = match p.types.get(p.expr(o).ty) {
             Ty::Struct(s, _) => *s,
             Ty::Entity(s) if p.grouped.contains(s) && !p.is_entity_key(*s, &f) => *s,
@@ -768,7 +793,7 @@ impl Sharer {
             let e = self.a.stmt(p, &b.stmts[j]);
             !e.all && !e.yields
         };
-        let mut tried = HashSet::new();
+        let mut tried = HashSet::default();
         for e in roots {
             if self.shared.contains(&e) {
                 continue;
@@ -958,7 +983,7 @@ fn post_order(p: &Program, e: TExprId, out: &mut Vec<TExprId>) {
 
 /// Every name a statement declares, in the blocks inside it too.
 fn declared_in_stmt(p: &Program, s: &TStmt) -> HashSet<LocalId> {
-    let mut out = HashSet::new();
+    let mut out = HashSet::default();
     let b = Block {
         stmts: vec![s.clone()],
         tail: None,
@@ -972,7 +997,7 @@ pub(crate) fn declared_in_expr(p: &Program, e: TExprId) -> HashSet<LocalId> {
         stmts: Vec::new(),
         tail: Some(e),
     };
-    let mut out = HashSet::new();
+    let mut out = HashSet::default();
     declared_in_block(p, &b, &mut out);
     out
 }

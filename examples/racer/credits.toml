@@ -29,3 +29,11 @@ maker = "Airborne Sound, Bluezone Corporation, Coll Anderson, Digital Rain Lab, 
 source = "https://sonniss.com/gameaudiogdc"
 license = "Sonniss GameAudioGDC, free in games"
 taken = "2026-12-24"
+
+[[credit]]
+files = ["music/"]
+name = "Elevate, its tracks put together anew as layers"
+maker = "Fupi"
+source = "https://opengameart.org/content/elevate-instrument-tracks"
+license = "CC0"
+taken = "2026-12-25"

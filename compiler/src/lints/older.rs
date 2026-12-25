@@ -3,7 +3,7 @@
 //! it shorter, checks more, or works on every device. Each names the form,
 //! as docs/style.md does, and goes when the code is written in it.
 
-use std::collections::{HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
 
 use super::{Lint, Linter};
 use crate::diag::Fix;
@@ -577,7 +577,7 @@ impl<'a> Linter<'a> {
     /// in the same block: an Instance destroyed by hand when a `Lifetime`
     /// ends, which `let glow = Highlight(...) until round` says.
     pub(super) fn destroyed_by_hand(&mut self, stmts: &[tree::StmtId]) {
-        let mut made: HashMap<&str, String> = HashMap::new();
+        let mut made: HashMap<&str, String> = HashMap::default();
         for &s in stmts {
             match &self.tree.stmt(s).kind {
                 StmtKind::Decl {
@@ -1160,7 +1160,7 @@ impl<'a> Linter<'a> {
         }
         // A function value made here, or a block run later, that reads
         // `list[i]`: it reads the list when it runs.
-        let mut in_place: HashSet<TExprId> = HashSet::new();
+        let mut in_place: HashSet<TExprId> = HashSet::default();
         p.each_expr_in_block(body, &mut |e| {
             if let TExprKind::Retain(_, f) | TExprKind::Sort(_, f) | TExprKind::ListFn(_, _, f) =
                 &p.expr(e).kind
@@ -1252,7 +1252,7 @@ impl<'a> Linter<'a> {
                     let Ty::Struct(s, _) = p.types.get(p.expr(*o).ty) else {
                         return false;
                     };
-                    if eff.fields.contains(&(*s, f.clone())) {
+                    if eff.fields.contains(&(*s, *f)) {
                         return false;
                     }
                     e = *o;

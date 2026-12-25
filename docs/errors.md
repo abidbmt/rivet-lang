@@ -1289,6 +1289,39 @@ main.rivet:1:18: error[remote]: a server remote's first value is the player who 
 
 Roblox says which player called, so the server always knows, and a client can't claim to be another player. A client calls `buy("sword")`, and the server's function takes `(player: Player, item: string)`. The same code covers what a remote can send: values a client can't fake into something else, and `@limit` on how often it may be called ([remotes](guides/remotes.md)). A remote can give back an Instance by itself, `-> Part`: its `await` waits until the client has it. Inside a list or a struct nothing would wait for it, so that is an error ([an Instance the player may not have yet](guides/remotes.md#an-instance-the-player-may-not-have-yet)).
 
+What a player's hands hold in [`rivet.act`](guides/at-once.md) is sent too, field by field: a `Press`, a bool, a number, a Vector2, a Vector3, or a struct of these. A field that can't be sent is an error where it is written:
+
+```rivet,fails
+use rivet.act.{Nothing, Rules, Step, Thing}
+
+enum Gait { Walk, Run }
+
+struct Near {
+    speed: int = 16
+}
+
+struct Hands {
+    gait: Gait = .Walk
+}
+
+type Runner = Thing[Near, Nothing, Nothing, Hands]
+
+fn step(runner: Runner, at: Step[Near, Nothing, Nothing, Hands, Nothing]) {
+    runner.near.speed = if runner.hands.gait == .Run { 32 } else { 16 }
+}
+
+let rules = Rules(near: Near(), own: Nothing(), kept: Nothing(), hands: Hands(), step: step)
+```
+
+```text
+main.rivet:10:5: error[remote]: `Hands.gait` can't be sent: a player's hands hold no `Gait`
+  10 |     gait: Gait = .Walk
+     |     ^^^^
+    help: they hold `Press`es, bools, numbers, Vector2s, Vector3s and structs of these
+```
+
+Here `runs: bool = false` says as much. What the player hasn't chosen yet may be `nil`, `gear: int? = nil`, and is sent as `nil`.
+
 ## `synced`: a synced var changed where it can't be
 
 ```rivet,fails

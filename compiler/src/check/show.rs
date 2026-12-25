@@ -185,7 +185,7 @@ impl Checker<'_> {
                 for (i, (name, fty, _)) in def.fields.iter().enumerate() {
                     let fty = self.of_args(ty, *fty);
                     let me = self.read(v, span);
-                    let field = self.p.add(TExprKind::Field(me, name.clone()), fty, span);
+                    let field = self.p.add(TExprKind::Field(me, *name), fty, span);
                     let shown = self.inner_piece(field);
                     let sep = if i == 0 { "" } else { ", " };
                     parts.push(Piece::Text(format!("{sep}{name}: ")));

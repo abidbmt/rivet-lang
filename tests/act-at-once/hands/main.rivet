@@ -1,0 +1,232 @@
+use rivet.act.{Host, Nothing, Press, Rules, Screen, host, screen_of}
+use rivet.car.{Pedals}
+use wire.{Wire, connect}
+
+-- What a player's hands hold, on its way to the server: each kind of it, and what may be `nil`.
+pub struct Legs {
+    walk: Vector2 = Vector2.zero
+    jump: Press = Press()
+    lean: number? = nil
+}
+
+pub struct Hands {
+    legs: Legs = Legs()
+
+    -- `nil` until she chooses.
+    gear: int? = nil
+    lamp: bool? = nil
+    goal: Vector3? = nil
+    stick: Vector2? = nil
+
+    count: int = 0
+    aim: Vector3 = Vector3.zero
+    held: bool = false
+}
+
+-- The same, with nothing that may be `nil`.
+pub struct Plain {
+    legs: PlainLegs = PlainLegs()
+    gear: int = 0
+    lamp: bool = false
+    goal: Vector3 = Vector3.zero
+    stick: Vector2 = Vector2.zero
+    count: int = 0
+    aim: Vector3 = Vector3.zero
+    held: bool = false
+}
+
+pub struct PlainLegs {
+    walk: Vector2 = Vector2.zero
+    jump: Press = Press()
+    lean: number = 0
+}
+
+struct Rolls {
+    far: int = 0
+}
+
+struct Rig[H] {
+    wire: Wire = Wire(ping: 0.1)
+    server: Host[Rolls, Nothing, Nothing, H, Nothing]
+    screen: Screen[Rolls, Nothing, Nothing, H, Nothing]
+    sent: [int] = []
+
+    fn run(self, steps: int) {
+        for _ in 1..steps {
+            let time = self.wire.now
+            self.screen.frame(1 / 60)
+            self.wire.deliver(time + 1 / 120)
+            self.server.turn()
+            self.wire.deliver(time + 1 / 60)
+        }
+    }
+
+    -- How long her longest message was.
+    fn longest(self) -> int {
+        self.sent.least(|long| -long) ?? 0
+    }
+}
+
+fn rig[H](player: Player, act: Rules[Rolls, Nothing, Nothing, H, Nothing]) -> Rig[H] {
+    let r: Rig[H] = Rig(server: host(act), screen: screen_of(act, player, |_| {}))
+    connect(r.wire, r.server, r.screen)
+    let send = r.screen.send
+
+    r.screen.send = |text| {
+        r.sent.push(string.len(text))
+        send(text)
+    }
+
+    r.server.add(player)
+    r.run(200)
+    r
+}
+
+fn hands_rules() -> Rules[Rolls, Nothing, Nothing, Hands, Nothing] {
+    Rules(near: Rolls(), own: Nothing(), kept: Nothing(), hands: Hands(), step: |_, _| {})
+}
+
+test("what may be `nil` comes as it is chosen, and is `nil` again when it is let go") {
+    let ana = await join("Ana")
+    let r = rig(ana, hands_rules())
+    let hers = r.screen.hands
+    let there = r.server.of(ana)[1].hands
+    expect(there.gear == nil and there.lamp == nil and there.goal == nil and there.stick == nil and there.legs.lean == nil)
+
+    -- 0 and `false` are choices too.
+    hers.gear = 0
+    hers.lamp = false
+    hers.goal = Vector3.zero
+    hers.stick = Vector2.zero
+    hers.legs.lean = 0
+    r.run(30)
+    expect(there.gear == 0 and there.lamp == false and there.goal == Vector3.zero and there.stick == Vector2.zero and there.legs.lean == 0)
+
+    hers.gear = -1
+    hers.lamp = true
+    hers.goal = Vector3(1, 2, 3)
+    hers.stick = Vector2(1, -1)
+    hers.legs.lean = 0.5
+    r.run(30)
+    expect(there.gear == -1 and there.lamp == true and there.goal == Vector3(1, 2, 3) and there.stick == Vector2(1, -1) and there.legs.lean == 0.5)
+
+    hers.gear = nil
+    hers.lamp = nil
+    hers.goal = nil
+    hers.stick = nil
+    hers.legs.lean = nil
+    r.run(30)
+    expect(there.gear == nil and there.lamp == nil and there.goal == nil and there.stick == nil and there.legs.lean == nil)
+}
+
+test("the rest comes beside it as before") {
+    let ana = await join("Ana")
+    let r = rig(ana, hands_rules())
+    let hers = r.screen.hands
+    let there = r.server.of(ana)[1].hands
+    hers.legs.walk = Vector2(0.5, 1)
+    hers.count = 7
+    hers.aim = Vector3(4, 5, 6)
+    hers.held = true
+    hers.legs.jump.press()
+    r.run(12)
+    expect(there.legs.walk == Vector2(0.5, 1) and there.count == 7 and there.aim == Vector3(4, 5, 6) and there.held)
+    expect(there.legs.jump.take())
+    expect(there.gear == nil)
+}
+
+test("a gear by hand of `rivet.car`'s `Pedals`, on a network that loses three of ten messages") {
+    let ana = await join("Ana")
+    let act: Rules[Rolls, Nothing, Nothing, Pedals, Nothing] = Rules(near: Rolls(), own: Nothing(), kept: Nothing(), hands: Pedals(), step: |_, _| {})
+    let r = rig(ana, act)
+    r.wire.loss = 30
+    r.wire.jitter = 0.03
+    let there = r.server.of(ana)[1].hands
+
+    var wrong = 0
+
+    -- 3, `nil`, 0, `nil`, -1, `nil` and so on.
+    for turn in 1..120 {
+        let gear = if turn % 2 == 0 { nil } else { 3 - turn % 5 }
+        r.screen.hands.gear = gear
+        r.run(40)
+        wrong += if there.gear == gear { 0 } else { 1 }
+    }
+
+    print("{wrong} of 120 wrong")
+    expect(wrong == 0)
+}
+
+test("when her hands don't come any more, what may be `nil` is let go") {
+    let ana = await join("Ana")
+    let r = rig(ana, hands_rules())
+    let there = r.server.of(ana)[1].hands
+    r.screen.hands.gear = 4
+    r.run(30)
+    expect(there.gear == 4)
+    r.screen.send = |_| {}
+    r.run(60)
+    expect(there.gear == nil)
+}
+
+test("every screen has the hands of a car that touches others, and what is `nil` in them") {
+    let ana = await join("Ana")
+
+    let act: Rules[Rolls, Nothing, Nothing, Pedals, Nothing] = Rules(
+        near: Rolls(),
+        own: Nothing(),
+        kept: Nothing(),
+        hands: Pedals(),
+        step: |car, _| { car.near.far += 1 },
+        kind: |_| .Together,
+    )
+
+    let r = rig(ana, act)
+    let car = r.server.add()
+
+    for turn in 1..12 {
+        let gear = if turn % 2 == 0 { nil } else { 3 - turn % 5 }
+        car.hands.gear = gear
+        r.run(40)
+        let seen = r.screen.things().find(|other| other.id == car.id)!
+        expect(seen.hands.gear == gear)
+    }
+}
+
+test("a hand that may be `nil` costs a byte a step, and a game without one pays nothing") {
+    let ana = await join("Ana")
+    let plain: Rules[Rolls, Nothing, Nothing, Plain, Nothing] = Rules(near: Rolls(), own: Nothing(), kept: Nothing(), hands: Plain(), step: |_, _| {})
+    let without = rig(ana, plain)
+    let with = rig(ana, hands_rules())
+
+    let walks = || {
+        for step in 1..30 {
+            with.screen.hands.aim = Vector3(step, 0, 0)
+            without.screen.hands.aim = Vector3(step, 0, 0)
+            with.run(1)
+            without.run(1)
+        }
+    }
+
+    with.sent.clear()
+    without.sent.clear()
+    walks()
+
+    -- 6 bytes for a message, and for each of the 5 steps in it 2 for the view, 2 for a press, 1 for a bool, 4 for a
+    -- number, 8 for a Vector2 and 12 for a Vector3.
+    let step = 2 + 2 + 2 + 3 * 4 + 2 * 8 + 2 * 12
+    expect(without.longest() == 6 + 5 * step)
+    expect(with.longest() == 6 + 5 * (step + 5))
+}
+
+test("a client that lies gets a whole number rounded") {
+    let ana = await join("Ana")
+    let r = rig(ana, hands_rules())
+    let hands: any = r.screen.hands
+    let lies = hands as? [string: any] ?? error("no hands")
+    let there = r.server.of(ana)[1].hands
+    lies["count"] = 1.6
+    lies["gear"] = 2.4
+    r.run(30)
+    expect(there.count == 2 and there.gear == 2)
+}

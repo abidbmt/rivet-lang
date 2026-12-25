@@ -28,7 +28,10 @@ let FADES = 0.25            -- seconds in which it does: cut off, an echo is hea
 let BLOWS = 0.12            -- and a blow under the next of the same gun
 let BREAKS = 0.04           -- seconds in which a sound ends that the game stops
 let RINGS_DOWN = 25         -- decibels a second that a sound loses once it has begun
-let AHEAD = 0.05            -- seconds before its time a sound is given to Roblox, which starts it to the sample
+let DROPS = 0.045           -- seconds at its start that Roblox leaves out of a sound at most: so much of the silence before it goes first
+let DROPPED = 0.024         -- and nearly always, and all that follows comes so much sooner
+let SOONEST = 0.064         -- seconds until what Roblox is given at once is heard
+let AHEAD = 0.1             -- seconds before its time it is given, to start on time
 
 let FALLS = 3.6             -- decibels lost each time the distance doubles: real ones lose 6, but speakers have less to give
 let EDGE = 0.7              -- of how far it carries: from here on a sound fades to nothing
@@ -54,6 +57,8 @@ let COMES_BACK = 0.3        -- seconds until what gave way to a loud sound is ba
 let ECHOES = 0.5            -- of the decibels by which the rest gives way, what rings after a shot does
 let MOUTH = 4               -- metres within which words are as loud as they get
 let SHOUT = 120             -- and at which they are gone
+let MUSIC_YIELDS = 12       -- decibels by which music gives way to what warns the player, such as a step behind them
+let MUSIC_WAITS = 2.5       -- seconds after the last such sound until the music comes back
 let WORDS = 8               -- decibels by which all else gives way to words
 
 -- How much a sound says. When not all can play, those that say more do.
@@ -567,6 +572,9 @@ client var speaks_until = -math.huge
 
 client var dry_until = -math.huge
 
+-- When the last sound came that warns the player, which music gives way to.
+client var warned_at = -math.huge
+
 -- Of how far sounds carry in still, dry air.
 client var carried = 1.0
 
@@ -687,6 +695,10 @@ client fn hear(recording: Recording, at: Vector3?, late: number, loud: number, s
 
         walls = walls_to(from, by, SoundService.GetMixerTime()) + shut_from(recording)
         share *= 10 ^ (-WALL_TAKES * walls / 20)
+
+        if says.weight() >= Says.Much.weight() {
+            warned_at = SoundService.GetMixerTime()
+        }
     }
 
     let given = HeardSound(recording: recording, at: at, late: late, loud: share, walls: walls, says: says, by: by)
@@ -885,9 +897,10 @@ client fn start(next: RivetWaiting, now: number) {
 
     let (from, to) = take_of(recording, load(recording.file).TimeLength)
     let speed = recording.speed * cue.speed * (1 + luck.NextNumber(-recording.differs, recording.differs))
-    player.PlaybackRegion = NumberRange(from, to)
+    let early = math.min(DROPS * speed, from)
+    player.PlaybackRegion = NumberRange(from - early, to)
     player.PlaybackSpeed = speed
-    player.TimePosition = from
+    player.TimePosition = from - early
     given.hushed = hushes(given, now)
     voice.volume = volume_of(cue, now)
     player.Volume = voice.volume
@@ -897,10 +910,12 @@ client fn start(next: RivetWaiting, now: number) {
         voice.wall!.Gain = -WALL_DULLS * given.walls
     }
 
-    player.Play(math.max(next.due, now))
+    let first = early / speed - DROPPED
+    let starts = math.max(next.due, now + SOONEST + first)
+    player.Play(starts - first)
     voice.cut_at = nil
     voice.begun = false
-    voice.slot = RivetSlot(cue: cue, starts: next.due, ends: next.due + (to - from) / speed)
+    voice.slot = RivetSlot(cue: cue, starts: starts, ends: starts + (to - from) / speed)
 }
 
 client fn hushes(given: HeardSound, now: number) -> bool {
@@ -956,7 +971,7 @@ client fn go_on(voice: RivetVoice, now: number) {
     let cue = voice.slot.cue ?? return
     var left = 1.0
 
-    if not voice.begun and now >= voice.slot.starts {
+    if not voice.begun and now >= voice.slot.starts - SOONEST {
         voice.begun = true
         make_way(cue.heard, voice.slot.starts, voice.slot.ends)
     }
@@ -1131,4 +1146,16 @@ client {
     every(0.25) {
         there = room_round(ear_place())
     }
+}
+
+-- How loud music is at this moment, from 0 to 1: as the player set it, and less beside a shot, words, and what warns them.
+-- It is for `rivet.music`, which plays it. Music that gives way to nothing is only as loud as the player set it.
+pub client fn music_share(gives_way: bool = true) -> number {
+    if not gives_way {
+        return wanted_of(.Music)
+    }
+
+    let now = SoundService.GetMixerTime()
+    let yields = MUSIC_YIELDS * math.exp(-math.max(now - warned_at - MUSIC_WAITS, 0) / 1.5)
+    wanted_of(.Music) * 10 ^ (-(still_gives(now) + yields) / 20)
 }

@@ -1,0 +1,20 @@
+use rivet.sound.{Recording}
+
+-- The sounds, from Roblox's own library.
+pub asset struct Sounds {
+    @id(10128760939)
+    chime: Sound
+
+    @id(9116653976)
+    thud: Sound
+
+    @id(9120972444)
+    swish: Sound
+}
+
+pub client let CHIME = Recording(file: Sounds.chime, loud: 0.6, carries: 30)
+pub client let PAID = Recording(file: Sounds.chime, loud: 0.6, speed: 1.4, carries: 30)
+pub client let SPOTTED = Recording(file: Sounds.chime, speed: 1.8, carries: 50, says: .Much)
+pub client let BELL = Recording(file: Sounds.chime, loud: 0.8, speed: 0.7, carries: 100, says: .Some)
+pub client let WONDER = Recording(file: Sounds.swish, loud: 0.5, speed: 0.8, carries: 30)
+pub client let CAUGHT = Recording(file: Sounds.thud, carries: 40, says: .Much)

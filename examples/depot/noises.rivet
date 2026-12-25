@@ -54,18 +54,18 @@ client fn cannon(speed: number) -> Gunshot {
     )
 }
 
-client let RIFLE = [Side.West: rifle(1.05), .East: rifle(0.88)]
+pub client let RIFLE = [Side.West: rifle(1.05), .East: rifle(0.88)]
 client let BURST = [Side.West: machine_gun(1.05), .East: machine_gun(0.88)]
-client let TWENTY = [Side.West: cannon(1.05), .East: cannon(0.9)]
+pub client let TWENTY = [Side.West: cannon(1.05), .East: cannon(0.9)]
 
-client let FIELD_GUN = Gunshot(
+pub client let FIELD_GUN = Gunshot(
     near: Recording(file: Heard.sheet, takes: [(147.565, 150.13), (150.33, 152.908), (153.108, 155.673)], loud: 1.1, near: 14, carries: 900, says: .Much, hushes: 5),
     far: Recording(file: Heard.sheet, takes: [(155.873, 159.273), (159.473, 162.609), (162.809, 165.75), (165.95, 169.35)], loud: 1.2, near: 25, carries: 1200, says: .Much, hushes: 3),
 )
 
-client let SHELL_COMES = Recording(file: Heard.sheet, takes: [(169.55, 171.65), (171.85, 173.812), (174.012, 176.27)], loud: 0.5, near: 12, carries: 220, says: .Much)
+pub client let SHELL_COMES = Recording(file: Heard.sheet, takes: [(169.55, 171.65), (171.85, 173.812), (174.012, 176.27)], loud: 0.5, near: 12, carries: 220, says: .Much)
 
-client let SHELL_LANDS = Gunshot(
+pub client let SHELL_LANDS = Gunshot(
     near: Recording(file: Heard.sheet, takes: [(176.47, 179.222), (179.422, 182.422), (182.622, 185.234), (185.434, 188.424)], loud: 1.1, near: 12, carries: 900, says: .Much, hushes: 7),
     far: Recording(file: Heard.sheet, takes: [(188.625, 192.225), (192.424, 196.024), (196.225, 199.825)], loud: 1, near: 25, carries: 1200, says: .Much, hushes: 3),
 )

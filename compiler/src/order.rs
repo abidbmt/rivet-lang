@@ -12,7 +12,7 @@
 //! Code that gives any of the children a `LayoutOrder` orders them itself:
 //! nothing is numbered there.
 
-use std::collections::{HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
 
 use crate::roblox::api;
 use crate::typed::{BinOp, Block, FnId, Local, LocalId, Made, Place, Program, Side};
@@ -194,8 +194,8 @@ fn turn_width(lines: &[Line]) -> (i64, i64) {
 
 impl<'a> Trees<'a> {
     fn new(p: &'a Program) -> Self {
-        let mut made = HashMap::new();
-        let mut ordered = HashSet::new();
+        let mut made = HashMap::default();
+        let mut ordered = HashSet::default();
         for b in crate::effects::all_blocks(p) {
             for s in &b.stmts {
                 match s {
@@ -287,7 +287,6 @@ impl<'a> Trees<'a> {
                 let blocks: Vec<Vec<Line>> = self
                     .p
                     .inner_blocks(e)
-                    .into_iter()
                     .map(|b| self.lines(b, owner))
                     .collect();
                 if blocks.iter().any(|b| !b.is_empty()) {

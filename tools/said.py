@@ -95,11 +95,13 @@ class Kept:
     """Where the owner's sentences stand: a row of their points, or a page that quotes them word for word."""
 
     PAGES = ("said/*.md", "plan.md", "notes.md", "briefs/*.md", "trials/*/owner-*.md", "trials/*/result.md")
+    # Nobody reads it whole, so what stands there alone is as good as forgotten.
+    UNREAD = "briefs/common-in-full.md"
     RUN = 6
 
     def __init__(self, quotes):
         self.quotes, self.pages = quotes, {}
-        for path in sorted(p for part in self.PAGES for p in glob.glob(f"{FOLDER}/{part}")):
+        for path in sorted(p for part in self.PAGES for p in glob.glob(f"{FOLDER}/{part}") if not p.endswith(self.UNREAD)):
             with open(path, encoding="utf-8", errors="replace") as file:
                 self.pages[os.path.relpath(path, FOLDER)] = f" {plain(file.read())} "
 

@@ -8,7 +8,8 @@
 //! change without a signal, which are worked out again every frame, as the
 //! clock is, and those that never change.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
+use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
 use crate::roblox::{Member, api};
@@ -21,7 +22,7 @@ const TELLS: &str = include_str!("../../roblox/tells.txt");
 fn listed(class: &str, prop: &str) -> Option<bool> {
     static LISTED: OnceLock<HashMap<(&str, &str), bool>> = OnceLock::new();
     let listed = LISTED.get_or_init(|| {
-        let mut out = HashMap::new();
+        let mut out = HashMap::default();
         for line in TELLS.lines().filter(|l| !l.starts_with("--")) {
             let mut words = line.split(' ');
             let silent = words.next() == Some("silent");
@@ -82,8 +83,8 @@ pub(super) fn sets(keys: &BTreeSet<ShowKey>) -> BTreeSet<ShowKey> {
 /// the functions they call.
 pub(super) fn say(p: &mut Program, roots: Vec<TExprId>) {
     let mut reads: Vec<TExprId> = Vec::new();
-    let mut fns: HashSet<FnId> = HashSet::new();
-    let mut seen: HashSet<TExprId> = HashSet::new();
+    let mut fns: HashSet<FnId> = HashSet::default();
+    let mut seen: HashSet<TExprId> = HashSet::default();
     let mut next: Vec<FnId> = Vec::new();
     let mut note = |e: TExprId, next: &mut Vec<FnId>| {
         if !seen.insert(e) {
@@ -110,7 +111,11 @@ pub(super) fn say(p: &mut Program, roots: Vec<TExprId>) {
             continue;
         };
         let (ty, span) = (p.expr(o).ty, p.expr(o).span);
-        let name = p.add(TExprKind::String(prop.clone()), crate::types::STRING, span);
+        let name = p.add(
+            TExprKind::String(prop.to_string()),
+            crate::types::STRING,
+            span,
+        );
         let said = p.add(
             TExprKind::Static("rivet_see".into(), vec![o, name]),
             ty,

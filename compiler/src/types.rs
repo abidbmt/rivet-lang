@@ -1,7 +1,8 @@
 //! Rivet's types. Each is stored once and named by a `TypeId`, so comparing
 //! two types is comparing two numbers.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
+use std::collections::BTreeSet;
 use std::sync::Mutex;
 
 use crate::roblox::{Api, ApiType, api};
@@ -161,13 +162,13 @@ impl Default for Types {
     fn default() -> Types {
         let mut t = Types {
             list: Vec::new(),
-            ids: HashMap::new(),
+            ids: HashMap::default(),
             tables: Vec::new(),
             open_tables: Vec::new(),
             struct_names: Vec::new(),
             enum_names: Vec::new(),
             param_names: Vec::new(),
-            tag_bases: HashMap::new(),
+            tag_bases: HashMap::default(),
             distinct_names: Vec::new(),
             distinct_bases: Vec::new(),
             called: Vec::new(),
@@ -449,7 +450,7 @@ impl Types {
 
     /// The type as Rivet writes it.
     pub fn name(&self, id: TypeId) -> String {
-        self.written(id, &HashMap::new())
+        self.written(id, &HashMap::default())
     }
 
     /// The type as the code of one of the game's files calls it, for a
@@ -817,7 +818,7 @@ impl Types {
 
     /// A type from Roblox's API.
     pub fn from_api(&mut self, t: &ApiType) -> TypeId {
-        self.from_api_in(t, &HashMap::new())
+        self.from_api_in(t, &HashMap::default())
     }
 
     /// A type from a package's API, with its type parameters' types in

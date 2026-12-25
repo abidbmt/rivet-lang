@@ -390,7 +390,7 @@ client let marks = beside(
 
 ## Hands
 
-What a player presses and holds: a struct of `Press`es, bools, numbers, Vector2s and Vector3s, or of structs of these, one deep.
+What a player presses and holds: a struct of `Press`es, bools, numbers, Vector2s and Vector3s, or of structs of these, one deep. All but a `Press` and a struct may be `nil`, for what the player hasn't chosen, `gear: int? = nil`: that costs a byte a step. Anything else is an error where it is written.
 
 - `screen.follow(Keys)`, once: each hand goes as the key of its own name in a `client input struct`. A `Press` is pressed; a bool is the button, a number the two keys, a Vector2 the stick. A key without a hand is the game's own, such as `heal` above.
 - `Keys.Enabled = false` lets go of them all, for a menu or a death, and presses are none until it is true again. The key that closes the menu goes in an `input struct` of its own.

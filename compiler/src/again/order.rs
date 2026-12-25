@@ -7,7 +7,7 @@
 //! each item by itself, to add up, to keep the most or the least, or to fill a
 //! list that it sorts. What it can't tell is let through.
 
-use std::collections::HashSet;
+use crate::fast::HashSet;
 use std::rc::Rc;
 
 use super::{Code, Frame, Known, Source, Walk, find, names_in, stmt_blocks};
@@ -236,7 +236,7 @@ impl Order<'_, '_> {
 
     /// Whether `e` may be another value for each item.
     fn varies(&self, e: TExprId, frame: &Rc<Frame>) -> bool {
-        self.differs(e, frame, &mut HashSet::new())
+        self.differs(e, frame, &mut HashSet::default())
     }
 
     fn differs(&self, e: TExprId, frame: &Rc<Frame>, seen: &mut HashSet<LocalId>) -> bool {
@@ -264,7 +264,7 @@ impl Order<'_, '_> {
                 });
         }
         let p = self.p();
-        let mut inside = p.children(e);
+        let mut inside = p.children(e).to_vec();
         for b in p.inner_blocks(e) {
             inside.extend(b.stmts.iter().flat_map(crate::effects::stmt_roots));
             inside.extend(b.tail);

@@ -126,7 +126,30 @@ main.rivet:3:5: error[input]: `swing` has no gamepad button, so a player with a 
    help: give it one too, such as `.ButtonX`
 ```
 
-A `Vector2` has no touch button: Roblox's own thumbstick moves on a phone.
+A `Vector2` has no touch button: Roblox's own thumbstick moves on a phone. It shows only for a player with a character of Roblox's. A game that moves its own things, as with [`rivet.act`](at-once.md), takes `rivet.thumb` for walking and `rivet.gaze` for looking, and then both thumbs work on a phone:
+
+```rivet
+use rivet.gaze.{Gaze}
+use rivet.thumb.{Thumb}
+
+client input struct Moves {
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    walk: Vector2
+}
+
+client let gaze = Gaze()
+client let thumb = Thumb()
+
+client {
+    gaze.run(Moves)
+    thumb.run(Moves)
+
+    on RunService.PreRender {
+        let way = thumb.walk(Moves.walk.GetState())
+        print("goes {way}, looks to {gaze.yaw}")
+    }
+}
+```
 
 ### Keys Roblox uses too
 

@@ -38,8 +38,8 @@ enum Holds {
     /// One value, or a table nothing changes: it stays the same one.
     One,
     /// A struct with a clock, `Since`.
-    Since(Vec<(String, TypeId)>),
-    Struct(Vec<(String, TypeId)>),
+    Since(Vec<(Name, TypeId)>),
+    Struct(Vec<(Name, TypeId)>),
     Enum(EnumId),
     Optional(TypeId),
     List(TypeId),
@@ -78,6 +78,97 @@ impl Checker<'_> {
             given.push((name, self.p.add(TExprKind::Fn(f), fty, span)));
         }
         self.p.add(TExprKind::NewStruct(s, given), ty, span)
+    }
+
+    /// What each of a player's hands holds, the `hands` of `rivet.act`'s
+    /// `Rules`, by its name: they are sent by it, also one that is `nil` at
+    /// first, which the table the hands are in Luau doesn't show.
+    pub(super) fn hands_hold(&mut self, hands: TypeId, span: Span) -> TExprId {
+        let mut found = Vec::new();
+        self.hands_in(hands, None, span, &mut found);
+        let ty = self.p.types.add(Ty::Map(STRING, STRING));
+        let mut entries = Vec::new();
+        for (name, holds) in found {
+            let name = self.p.add(TExprKind::String(name), STRING, span);
+            let holds = self.p.add(TExprKind::String(holds), STRING, span);
+            entries.push((name, holds));
+        }
+        self.p.add(TExprKind::NewMap(entries), ty, span)
+    }
+
+    /// Those of one struct, which is `under` a name in the hands. One that
+    /// can't be sent is an error where it is written.
+    fn hands_in(
+        &mut self,
+        ty: TypeId,
+        under: Option<&str>,
+        span: Span,
+        found: &mut Vec<(String, String)>,
+    ) {
+        let &Ty::Struct(s, _) = self.p.types.get(ty) else {
+            if ty != ERROR {
+                let msg = format!(
+                    "`{}` can't be sent: a player's hands are a struct",
+                    self.name_of(ty)
+                );
+                self.error(span, msg);
+            }
+            return;
+        };
+        for (i, ty) in self.p.held(ty).into_iter().enumerate() {
+            let field = self.p.structs[s as usize].fields[i].0;
+            let name = under.map_or(field.to_string(), |u| format!("{u}.{field}"));
+            let (inner, maybe) = match self.p.types.get(self.p.types.base(ty)) {
+                Ty::Optional(t) => (self.p.types.base(*t), true),
+                _ => (self.p.types.base(ty), false),
+            };
+            let holds = match self.p.types.get(inner).clone() {
+                Ty::Error => continue,
+                Ty::Bool => "bool",
+                Ty::Int => "int",
+                Ty::Number | Ty::Moment => "number",
+                Ty::Data(d, _) => match api().datatypes[d as usize].name.as_str() {
+                    name @ ("Vector2" | "Vector3") => name,
+                    _ => "",
+                },
+                Ty::Struct(held, _) if self.press == Some(held) && !maybe => "Press",
+                Ty::Struct(..) if under.is_none() && !maybe => {
+                    self.hands_in(inner, Some(&field), span, found);
+                    continue;
+                }
+                _ => "",
+            };
+            if !holds.is_empty() {
+                let maybe = if maybe { "?" } else { "" };
+                found.push((name, format!("{holds}{maybe}")));
+                continue;
+            }
+            let named = Sym::Field(s, i as u32);
+            let at = self.names.defs.iter().find(|(_, sym)| *sym == named);
+            let at = at.map_or(span, |(at, _)| *at);
+            if self.diags.iter().any(|d| d.span == at) {
+                continue;
+            }
+            let of = self.name_of(inner);
+            let (why, help) = match self.p.types.get(inner) {
+                Ty::Struct(..) if maybe => (
+                    format!("a `{of}` in a player's hands is always there"),
+                    format!("`{field}: {of} = {of}()`"),
+                ),
+                Ty::Struct(..) if under.is_some() => (
+                    "a struct in a player's hands holds no other".to_string(),
+                    "write what it holds into this one".to_string(),
+                ),
+                _ => (
+                    format!("a player's hands hold no `{of}`"),
+                    "they hold `Press`es, bools, numbers, Vector2s, Vector3s and structs of these"
+                        .to_string(),
+                ),
+            };
+            let in_struct = &self.p.structs[s as usize].name;
+            let msg = format!("`{in_struct}.{field}` can't be sent: {why}");
+            self.diags.push(Diagnostic::new(at, msg).help(help));
+        }
     }
 
     /// The function that walks a type, made the first time it is asked for.
@@ -217,7 +308,7 @@ impl Checker<'_> {
                 if def.saved || def.per_player || def.input.is_some() || def.asset {
                     return Holds::Open;
                 }
-                let names: Vec<String> = def.fields.iter().map(|f| f.0.clone()).collect();
+                let names: Vec<Name> = def.fields.iter().map(|f| f.0).collect();
                 let fields: Vec<_> = names.into_iter().zip(self.p.held(base)).collect();
                 if fields.iter().any(|&(_, t)| self.is_clock(t)) {
                     Holds::Since(fields)
@@ -392,7 +483,7 @@ impl Checker<'_> {
 
     fn field_of(&mut self, of: LocalId, name: &str, ty: TypeId, span: Span) -> TExprId {
         let me = self.read(of, span);
-        self.p.add(TExprKind::Field(me, name.to_string()), ty, span)
+        self.p.add(TExprKind::Field(me, name.into()), ty, span)
     }
 
     /// `if let held = v { some } else { nil }`, or without the `else` where
@@ -530,7 +621,7 @@ impl Checker<'_> {
         }
     }
 
-    fn new_of(&mut self, ty: TypeId, given: Vec<(String, TExprId)>, span: Span) -> TExprId {
+    fn new_of(&mut self, ty: TypeId, given: Vec<(Name, TExprId)>, span: Span) -> TExprId {
         let base = self.p.types.base(ty);
         let &Ty::Struct(s, _) = self.p.types.get(base) else {
             unreachable!("only a struct has fields")
@@ -694,7 +785,7 @@ impl Checker<'_> {
                         .expect("it holds a clock");
                     let (of, clock) = (self.read(me, span), self.read(g.by, span));
                     out.push(TStmt::Assign {
-                        place: Place::Field(of, name.clone()),
+                        place: Place::Field(of, name.as_str().into()),
                         value: clock,
                         span,
                     });

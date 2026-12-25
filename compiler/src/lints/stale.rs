@@ -11,8 +11,8 @@
 //! where it is sure: an amount, added to or taken from, that nothing reads or
 //! sets in between.
 
+use crate::fast::HashSet;
 use std::cell::OnceCell;
-use std::collections::HashSet;
 
 use super::{Lint, Linter};
 use crate::changes::{Set, own_line, reads, same_place};
@@ -128,7 +128,7 @@ fn place_of(p: &Program, e: TExprId) -> Option<Read> {
         TExprKind::Field(o, f)
             if matches!(p.types.get(p.expr(*o).ty), Ty::Struct(..) | Ty::Entity(_)) =>
         {
-            Read::Place(Place::Field(*o, f.clone()))
+            Read::Place(Place::Field(*o, *f))
         }
         TExprKind::Index(o, k) => Read::Place(Place::Index(*o, *k)),
         TExprKind::ListIndex(o, k) => Read::Place(Place::ListIndex(*o, *k)),

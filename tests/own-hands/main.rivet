@@ -1,5 +1,6 @@
 use rivet.act.{host, screen_of, Nothing, Press, Rules, Step, Thing}
 use rivet.gaze.{Gaze}
+use rivet.thumb.{Thumb}
 
 -- A player's own keys and mouse, from the key to the server's step.
 
@@ -139,4 +140,24 @@ test("the look: the same share of the picture through a sight, and it stops at i
     camera.FieldOfView = 8
     gaze.turn(10, 0)
     expect(math.abs(math.pi / 2 - gaze.yaw - math.rad(10) * math.tan(math.rad(4)) / math.tan(math.rad(35))) < 1e-6)
+}
+
+test("a finger turns the look, and the left thumb walks: up is ahead, and at its ring's edge it is all the way") {
+    let gaze = Gaze(finger: 0.5, view: 70)
+    let camera = Camera(FieldOfView: 70, Parent: workspace)
+    workspace.CurrentCamera = camera
+    gaze.touched = Vector2(600, 100)
+    gaze.finger_moved(Vector2(620, 90))
+    expect(math.abs(gaze.yaw + math.rad(10)) < 1e-6 and math.abs(gaze.pitch - math.rad(5)) < 1e-6)
+
+    let thumb = Thumb(far: 50)
+    let keys = Vector2(0, -1)
+    expect(thumb.walk(keys) == keys)
+    thumb.from = Vector2(100, 200)
+    thumb.moved(Vector2(100, 175))
+    expect(thumb.walk(keys) == Vector2(0, 0.5))
+    thumb.moved(Vector2(300, 200))
+    expect(thumb.walk(keys) == Vector2(1, 0))
+    thumb.moved(Vector2(102, 200))
+    expect(thumb.walk(keys) == keys)
 }

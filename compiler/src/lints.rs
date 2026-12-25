@@ -9,7 +9,7 @@
 //! when the code says what it means. Only the game's own files are linted,
 //! never a package's.
 
-use std::collections::{HashMap, HashSet};
+use crate::fast::{HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::assets::found::Uncredited;
@@ -305,14 +305,14 @@ pub fn lint(tree: &Tree, p: &Program, names: &Names, file: &SourceFile) -> Vec<D
         names,
         file,
         out: Vec::new(),
-        asked: HashSet::new(),
-        uses: HashMap::new(),
-        sets: HashSet::new(),
-        matches: HashMap::new(),
-        else_ifs: HashSet::new(),
-        joined: HashSet::new(),
+        asked: HashSet::default(),
+        uses: HashMap::default(),
+        sets: HashSet::default(),
+        matches: HashMap::default(),
+        else_ifs: HashSet::default(),
+        joined: HashSet::default(),
         analysis: None,
-        lets: HashMap::new(),
+        lets: HashMap::default(),
     };
     for &(span, sym) in &names.uses {
         l.uses.entry(sym).or_default().push(span);
@@ -1411,7 +1411,7 @@ impl<'a> Linter<'a> {
     /// The locals the source declares, grouped by where: the checker may
     /// check a block twice, and make a local each time.
     fn declared(&self) -> HashMap<(u32, u32), Vec<LocalId>> {
-        let mut by_span: HashMap<(u32, u32), Vec<LocalId>> = HashMap::new();
+        let mut by_span: HashMap<(u32, u32), Vec<LocalId>> = HashMap::default();
         for (i, l) in self.p.locals.iter().enumerate() {
             if l.made != Made::No || l.span.end <= l.span.start {
                 continue;
@@ -1435,8 +1435,8 @@ impl<'a> Linter<'a> {
         decls.sort();
         let synced: HashSet<LocalId> = self.p.synced.iter().map(|(l, _)| *l).collect();
         // What each declared name is: read, set again.
-        let mut read_of: HashMap<(u32, u32), bool> = HashMap::new();
-        let mut set_of: HashMap<(u32, u32), bool> = HashMap::new();
+        let mut read_of: HashMap<(u32, u32), bool> = HashMap::default();
+        let mut set_of: HashMap<(u32, u32), bool> = HashMap::default();
         for ((start, end), ids) in &decls {
             let span = Span {
                 start: *start,
@@ -1459,7 +1459,7 @@ impl<'a> Linter<'a> {
             set_of.insert((*start, *end), set);
         }
         let groups = self.var_tuples();
-        let mut grouped_said: HashSet<usize> = HashSet::new();
+        let mut grouped_said: HashSet<usize> = HashSet::default();
         for ((start, end), ids) in decls {
             let span = Span { start, end };
             let local = &self.p.locals[ids[0] as usize];
@@ -1674,7 +1674,7 @@ impl<'a> Linter<'a> {
     /// What declared each local, for whether and how its warning is given.
     fn local_kinds(&self) -> HashMap<LocalId, Kind> {
         let p = self.p;
-        let mut kinds = HashMap::new();
+        let mut kinds = HashMap::default();
         let values = self.fn_values();
         for (id, f) in p.fns.iter().enumerate() {
             // A function passed as a value, or one Roblox calls, takes the
@@ -1758,7 +1758,7 @@ impl<'a> Linter<'a> {
     /// back. Their parameters are what their callers give.
     fn fn_values(&self) -> HashSet<FnId> {
         let p = self.p;
-        let mut callees: HashSet<TExprId> = HashSet::new();
+        let mut callees: HashSet<TExprId> = HashSet::default();
         let mut named: Vec<(TExprId, FnId)> = Vec::new();
         let mut see = |e: TExprId| match &p.expr(e).kind {
             TExprKind::Call(c, _) => {
@@ -2126,8 +2126,8 @@ impl<'a> Linter<'a> {
         };
         // What the arms above take, each with the line of the arm; a case
         // all of whose cases in one value the arms above name has none.
-        let mut taken_cases: HashMap<u32, Option<u32>> = HashMap::new();
-        let mut taken_inner: HashMap<(u32, usize, u32), u32> = HashMap::new();
+        let mut taken_cases: HashMap<u32, Option<u32>> = HashMap::default();
+        let mut taken_inner: HashMap<(u32, usize, u32), u32> = HashMap::default();
         let mut taken_values: Vec<(TExprKind, u32)> = Vec::new();
         let mut any: Option<u32> = None;
         let mut found: Vec<(Span, String, &'static str)> = Vec::new();
@@ -2265,7 +2265,7 @@ impl<'a> Linter<'a> {
     /// declared and inside themselves.
     fn uncalled(&mut self) {
         let p = self.p;
-        let mut called: HashSet<FnId> = HashSet::new();
+        let mut called: HashSet<FnId> = HashSet::default();
         let mut note = |e: TExprId, own: Option<FnId>| match &p.expr(e).kind {
             TExprKind::Fn(f) | TExprKind::FireAll(f, _) | TExprKind::SavedAsk(f, ..) => {
                 if own != Some(*f) {

@@ -3,9 +3,9 @@
 //! until they give it, so a change in one is no change of what a screen
 //! follows.
 
-use std::collections::HashSet;
+use crate::fast::HashSet;
 
-use super::{Sent, Touch, merge, type_keys, writes_block};
+use super::{ByFn, Sent, through_calls, type_keys, writes_block};
 use crate::typed::*;
 use crate::types::Ty;
 
@@ -86,13 +86,13 @@ pub fn makers(
         };
         !p.fns[g as usize].params.iter().any(given) && reach.iter().all(quiet)
     };
-    let mut roots: HashSet<FnId> = HashSet::new();
-    let mut makers: HashSet<FnId> = HashSet::new();
+    let mut roots: HashSet<FnId> = HashSet::default();
+    let mut makers: HashSet<FnId> = HashSet::default();
     for g in 0..p.fns.len() as FnId {
         if changes[g as usize].keys.is_empty() {
             continue;
         }
-        let mut reach: HashSet<FnId> = HashSet::new();
+        let mut reach: HashSet<FnId> = HashSet::default();
         let mut next = vec![g];
         while let Some(g) = next.pop() {
             if reach.insert(g) {
@@ -125,19 +125,7 @@ pub fn makers(
 }
 
 /// What each function changes, through what it calls.
-pub fn writes(p: &Program, all: &Sent) -> Vec<Touch> {
+pub fn writes(p: &Program, all: &Sent) -> ByFn {
     let blocks = p.fns.iter().map(|f| &f.body);
-    let mut out: Vec<Touch> = blocks.map(|b| writes_block(p, all, b)).collect();
-    loop {
-        let mut more = false;
-        for f in 0..out.len() {
-            for g in out[f].calls.clone() {
-                let theirs = out[g as usize].clone();
-                more |= merge(&mut out[f], &theirs);
-            }
-        }
-        if !more {
-            return out;
-        }
-    }
+    through_calls(blocks.map(|b| writes_block(p, all, b)).collect())
 }

@@ -298,6 +298,7 @@ fn ruts(stood: [Stood], from: number, to: number, middle: fn(number) -> number) 
                 let which = if chance(x, side, 22) < 0.5 { "A" } else { "B" }
                 let size = Vector3(1.1 + chance(x, side, 23) * 0.8, 1, 0.55)
                 stood.push(Stood(name: "Mark_puddle{which}", at: turned + Vector3(x, 0.036, z), size: size))
+                stood.push(Stood(name: "Pool{which}", at: turned + Vector3(x, 0.041, z), size: size))
             }
         }
     }

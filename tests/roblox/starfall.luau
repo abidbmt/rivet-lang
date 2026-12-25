@@ -140,7 +140,7 @@ check("a star lands beside a gatherer", knocked)
 -- A third of 30, or of 20 if a second star landed first.
 local lost = tonumber(string.match(A.last("tell", bo) or "", "^A star landed beside you: (%d+) dust flew from your hands$"))
 check("it knocks a third of the dust from their hands", knocked and lost ~= nil and lost >= 6 and lost <= 11)
-check("and throws them clear, on their own client", typeof(A.last("shaken", bo)) == "Vector3")
+check("and throws them clear, on their own client", typeof(A.last("thrown", bo)) == "Vector3")
 
 -- Motes go out.
 local first, first_at = nil, math.huge

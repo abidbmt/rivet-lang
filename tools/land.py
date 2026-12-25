@@ -10,11 +10,18 @@ git merge origin/main`), settle it, push, and run this again. Expected files
 that conflict are written again, not merged by hand:
 `RIVET_ACCEPT=1 cargo test`, then read the diff.
 
+A pull request that changes no page says in its text what it learned and where
+that is written, or that it learned nothing, in one line:
+
+    Learned: Roblox cuts a part over 2,048 studs without a word, docs/guides/traps.md
+    Learned: nothing
+
 When main's checks fail on the merge, fix forward at once with a pull request
 merged the same way: main is red for every thread until then.
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -54,6 +61,7 @@ def repo_name():
 
 
 REPO = repo_name()
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def wait_for_checks(sha, what):
@@ -75,6 +83,22 @@ def wait_for_checks(sha, what):
             said = left
         time.sleep(10)
     return [f"  still not done after {WAIT // 60} minutes: https://github.com/{REPO}/commit/{sha}"]
+
+
+def unsaid(pr, files):
+    """What a pull request leaves out of what it learned, or nothing. A game's own page is read by nobody else."""
+    if any(f.endswith(".md") and not f.startswith("examples/") for f in files):
+        return None
+    said = re.search(r"^\W*Learned:\W*(.+)$", pr["body"] or "", re.M)
+    if not said:
+        return ("It changes no page. What did you learn that another thread would need: what Roblox does without a word, "
+                "what you tried and dropped, what the next one trips over? Write it on a page, then add a line to the "
+                "pull request's text, `Learned: <what>, <the page>`, or `Learned: nothing`, and run this again.")
+    if said[1].lower().startswith("nothing"):
+        return None
+    if not any(os.path.exists(os.path.join(ROOT, f)) for f in re.findall(r"[\w./-]+\.\w+", said[1])):
+        return f"\"{said[0].strip()}\" names no file that is there: say where it is written."
+    return None
 
 
 def message_of(n):
@@ -105,6 +129,9 @@ def main():
         pr = get(f"repos/{REPO}/pulls/{n}")
     if not pr["mergeable"]:
         sys.exit(f"#{n} conflicts with main: git fetch origin main && git merge origin/main, settle it, push, and run this again.")
+    files = [f["filename"] for f in get(f"repos/{REPO}/pulls/{n}/files?per_page=100")]
+    if left_out := unsaid(pr, files):
+        sys.exit(f"#{n} is not merged. {left_out}")
     head = pr["head"]["sha"]
     failed = wait_for_checks(head, f"#{n}'s checks")
     if failed:
@@ -129,7 +156,6 @@ def main():
         print("Merged. A newer merge is on main already, and its checks speak for yours too.")
     else:
         print("Main's checks pass on it.")
-    files = [f["filename"] for f in get(f"repos/{REPO}/pulls/{n}/files?per_page=100")]
     if any(f == "language.md" or f.startswith(("docs/", "site/")) for f in files):
         print("The owner's page is behind: python3 site/page.py publish")
 
