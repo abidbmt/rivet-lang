@@ -1,5 +1,5 @@
 use country.{Country}
-use fields.{FAR_NORTH, FAR_SOUTH, Field, Land, VERGE, land_at}
+use fields.{FAR_NORTH, FAR_SOUTH, Field, Land, VERGE, bent, land_at}
 use ground.{Kind, Valley}
 use numbers.{ROAD, SIDE, WEST}
 
@@ -86,18 +86,27 @@ fn border(valley: Valley, from: Vector3, to: Vector3, high: bool, chance: Random
     let parts = [(from, from + way * (gate - GATE / 2)), (from + way * (gate + GATE / 2), to)]
 
     for (a, b) in parts {
-        if high {
-            bank(valley, a, b, chance)
-        } else {
-            hedge(valley, a, b, chance)
+        -- Three pieces at a time, as the field's edge bends.
+        let count = math.max(math.round((b - a).Magnitude / (PIECE * 3)), 1)
+
+        for i in 1..count {
+            let west = bent(valley, a.Lerp(b, (i - 1) / count))
+            let east = bent(valley, a.Lerp(b, i / count))
+
+            if high {
+                bank(valley, west, east, chance)
+            } else {
+                hedge(valley, west, east, chance)
+            }
         }
     }
 
     -- A tree that was left to stand in it, each 30 metres or so.
     for i in 1..math.floor(far / 32) {
-        let at = from + way * ((i - chance.NextNumber(0.2, 0.8)) * 32)
+        let along = (i - chance.NextNumber(0.2, 0.8)) * 32
 
-        if math.abs((at - from).Magnitude - gate) > GATE {
+        if math.abs(along - gate) > GATE {
+            let at = bent(valley, from + way * along)
             tree(valley, "Oak{chance.NextInteger(1, 3)}", at.X, at.Z, chance.NextNumber(0.6, 0.85), chance)
         }
     }
@@ -283,7 +292,8 @@ fn woods(valley: Valley, chance: Random) {
                 let z = edge_of(valley, field, x) + field.side * chance.NextNumber(0.5, 3)
 
                 if chance.NextNumber() < 0.88 {
-                    bush(valley, x, z, chance.NextNumber(1, 1.5), chance)
+                    let at = bent(valley, Vector3(x, 0, z))
+                    bush(valley, at.X, at.Z, chance.NextNumber(1, 1.5), chance)
                 }
             }
 
@@ -296,14 +306,13 @@ fn woods(valley: Valley, chance: Random) {
 
                 while field.side * near + deep < ends {
                     let z = near + field.side * deep
-                    let at_x = x + chance.NextNumber(-2.6, 2.6)
-                    let at_z = z + chance.NextNumber(-2.6, 2.6)
+                    let at = bent(valley, Vector3(x + chance.NextNumber(-2.6, 2.6), 0, z + chance.NextNumber(-2.6, 2.6)))
 
-                    if land_at(valley, at_x, at_z) == .Wood {
-                        tree(valley, "Oak{chance.NextInteger(1, 3)}", at_x, at_z, chance.NextNumber(0.75, 1.15), chance)
+                    if land_at(valley, at.X, at.Z) == .Wood {
+                        tree(valley, "Oak{chance.NextInteger(1, 3)}", at.X, at.Z, chance.NextNumber(0.75, 1.15), chance)
 
                         if chance.NextNumber() < 0.45 {
-                            bush(valley, at_x + 3.4, at_z + 1.5, chance.NextNumber(0.7, 1.1), chance)
+                            bush(valley, at.X + 3.4, at.Z + 1.5, chance.NextNumber(0.7, 1.1), chance)
                         }
                     }
 

@@ -1,4 +1,4 @@
-use fields.{Land, Skin, VERGE, land_at}
+use fields.{Land, Skin, VERGE, bent, land_at}
 use ground.{Cover, Valley}
 use numbers.{SIDE, WEST}
 
@@ -144,7 +144,8 @@ fn field(made: Surface, land: Valley, x: number, side: int) -> [int] {
     var z: number = side * SIDE
 
     while (z - edge) * side > APART {
-        row.push(made.corner(land, x, z, 2.5))
+        let at = bent(land, Vector3(x, 0, z))
+        row.push(made.corner(land, at.X, at.Z, 2.5))
         z -= side * CELL
     }
 
