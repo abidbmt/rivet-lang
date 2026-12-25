@@ -3,37 +3,45 @@ use dust.{draw_dust}
 use fields.{Land, Skin}
 use grass.{draw_grass}
 use ground.{Valley}
-use hills.{draw_hills}
-use mesh.{Sheet, Side, lay}
+use valley_kit.{draw_hills}
+use valley_kit.mesh.{Sheet, Side, lay}
 use numbers.{METRE, SIDE, WEST}
-use squares.{draw_near, put}
+use valley_kit.squares.{draw_near, put}
 use stands.{Stood}
 use surface.{Face, Surface, patches, surface, under}
-use valley_kit.{copied, copies, far_shape, skin_of}
+use valley_kit.shade.{Shades, size_of}
+use valley_kit.shapes.{copied, copies, far_shape, skin_of}
 
 -- The valley as each player's machine makes it for itself: the server needs none of it.
 
 -- How long a stretch of ground is made at a time, in metres.
 pub let STRETCH = 15
 
+-- And of the ground under it.
+pub let BELOW = 150
+
 value struct Shade {
     land: Land
     light: int
+    dark: int               -- of `DARKS`
 }
+
+let DARKS = 8
+let DARKEST = 0.45      -- how much of its light the ground loses in the shade
 
 fn shaded(shade: Shade) -> Color3 {
     let tint = shade.land.tint()
-    let light = 0.88 + shade.light * 0.03
+    let light = (0.88 + shade.light * 0.03) * (1 - DARKEST * shade.dark / DARKS)
     Color3.new(tint.R * light, tint.G * light, tint.B * light)
 }
 
 -- What of a stretch wears one skin.
-pub fn sheet_of(made: Surface, skin: Skin) -> Sheet {
+pub fn sheet_of(made: Surface, skin: Skin, shades: Shades = Shades(sun: Vector3.yAxis)) -> Sheet {
     let sheet = Sheet()
 
     -- Only the corners that this skin has.
     let place: [int: int] = [:]
-    let shades: [Shade: int] = [:]
+    let known: [Shade: int] = [:]
 
     let placed = |corner: int| {
         if place[corner] == nil {
@@ -49,14 +57,14 @@ pub fn sheet_of(made: Surface, skin: Skin) -> Sheet {
     -- Each corner of a side has its own shade.
     let color_at = |corner: int, land: Land| {
         let at = made.points[corner]
-        let shade = Shade(land: land, light: patches(at.X, at.Z))
+        let shade = Shade(land: land, light: patches(at.X, at.Z), dark: math.round(shades.at(at.X, at.Z) * DARKS))
 
-        if shades[shade] == nil {
+        if known[shade] == nil {
             sheet.colors.push(shaded(shade))
-            shades[shade] = sheet.colors.len()
+            known[shade] = sheet.colors.len()
         }
 
-        shades[shade]!
+        known[shade]!
     }
 
     for Face(a, b, c, skin: its, land) in made.faces {
@@ -69,11 +77,11 @@ pub fn sheet_of(made: Surface, skin: Skin) -> Sheet {
     sheet
 }
 
-client fn draw(world: Folder, made: Surface, skin: Skin) {
-    await lay(world, "{skin}", sheet_of(made, skin), skin_of("{skin}"))
+client fn draw(world: Folder, made: Surface, skin: Skin, shades: Shades = Shades(sun: Vector3.yAxis)) {
+    await lay(world, "{skin}", sheet_of(made, skin, shades), skin_of("{skin}"))
 }
 
-let AT_ONCE = 120       -- things put up in a frame, so that the picture goes on while the valley is made
+let AT_ONCE = 60        -- things put up in a frame, so that the picture goes on while the valley is made
 
 -- What of the valley follows the eye, each frame.
 pub client fn draw_valley(_: number) {
@@ -129,7 +137,17 @@ pub client fn build(land: Valley) {
         Parent: world,
     )
 
-    await draw(world, under(land), .Turf)
+    for i in 0..WEST * -2 // BELOW - 1 {
+        let from = WEST + i * BELOW
+        await draw(world, under(land, from, from + BELOW), .Turf)
+        await task.wait()
+    }
+
+    let shades = Shades(sun: Lighting.GetSunDirection())
+
+    for one in land.stood {
+        shades.add(one.at.Position, size_of(one.name), times: one.size)
+    }
 
     -- A stretch at a time, or the first second would stand still.
     var x = WEST
@@ -138,7 +156,7 @@ pub client fn build(land: Valley) {
         let made = surface(land, x, x + STRETCH)
 
         for skin in Skin.cases {
-            await draw(world, made, skin)
+            await draw(world, made, skin, shades: shades)
         }
 
         x += STRETCH

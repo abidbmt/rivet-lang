@@ -247,6 +247,29 @@ for k in range(2):
     kit[f'Barrel{k + 1}'] = barrel(70 + k)
 
 
+# The dark stone round a passage's barrel: it closes the joints, and no light of a room comes in over the vault.
+def haunch(half=W, rise=1.5, long=W - 0.04, n=14):
+    h = Heap()
+    x = np.linspace(-1, 1, n + 1)
+    low = np.c_[x * (half + 0.08), SPRING + arch(x * half, half, rise) + 0.1]
+    low[[0, -1], 1] = SPRING
+    loop = np.r_[low, [[half + 0.08, TOP], [-half - 0.08, TOP]]]
+    m = len(loop)
+    for z in (-long / 2, long / 2):
+        h.add([(*p, z) for p in loop], [], STONE * 0.3)
+    for i in range(m):
+        h.f.append((i, (i + 1) % m, m + (i + 1) % m, m + i))
+    for i in range(n):  # its two ends, strip by strip up to the top
+        for z in (-long / 2, long / 2):
+            (x0, y0), (x1, y1) = low[i], low[i + 1]
+            k = [(x0, y0, z), (x1, y1, z), (x1, TOP, z), (x0, TOP, z)]
+            quad(h, *(k if z > 0 else k[::-1]), STONE * 0.3)
+    return h
+
+
+kit['Haunch'] = haunch()
+
+
 def rib(half, rise, deep, thick, seed, n=22, lead=0.2, stilt=0.0, scale_z=1.0):
     """An arch of cut stones in the plane z = 0, hanging `deep` below the vault."""
     h, rng = Heap(), np.random.default_rng(seed)

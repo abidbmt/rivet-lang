@@ -3,7 +3,7 @@ use crew.{angles, muzzle}
 use aboard.{mine}
 use ground.{ground}
 use numbers.{METRE}
-use picture.{said}
+use picture.{what}
 use pilot.{pilot}
 use pointing.{point_at}
 use rays.{meets}
@@ -95,8 +95,8 @@ client fn plays(dt: number) {
         print("FIRST {told_at} s | {place.name} zoom {zoom} | at {math.round(car.motion.at.X)} | {line} | {goal} | {word}{broken} | sees {its}")
     }
 
-    if said != hit_was {
-        hit_was = said
+    if what != hit_was {
+        hit_was = what
         print("HIT {math.floor(t)} s | {hit_was}")
     }
 

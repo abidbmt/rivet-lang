@@ -1,0 +1,75 @@
+use numbers.{METRE}
+
+-- Trees by the square of ground they stand on: whole near the eye, and as a picture of themselves from far off.
+
+struct Square {
+    middle: Vector3
+    near: Folder
+    far: Folder
+    whole: bool = false
+}
+
+let SQUARE = 40         -- metres
+let NEAR = 150          -- metres to where a tree is a picture of itself
+
+client let squares: [Square] = []
+client let found: [Vector3: Square] = [:]
+client var turn = 0
+
+client fn square_at(at: Vector3) -> Square {
+    let corner = Vector3(math.floor(at.X / SQUARE), 0, math.floor(at.Z / SQUARE)) * SQUARE
+
+    if let known = found[corner] {
+        return known
+    }
+
+    let square = Square(
+        middle: corner + Vector3(SQUARE / 2, at.Y, SQUARE / 2),
+        near: Folder(Name: "Near"),
+        far: Folder(Name: "Far", Parent: workspace),
+    )
+
+    squares.push(square)
+    found[corner] = square
+    square
+}
+
+-- What stands at a place, in metres: its shapes, and its picture.
+pub client fn put(at: Vector3, whole: [MeshPart], picture: MeshPart) {
+    let square = square_at(at)
+
+    for part in whole {
+        part.Parent = square.near
+    }
+
+    picture.Parent = square.far
+}
+
+-- Which squares are shown whole, by how large they are in the picture. Some of them each frame, so that whoever puts
+-- his eye to a sight doesn't stop the picture.
+pub client fn draw_near(camera: Camera) {
+    let eye = camera.CFrame.Position / METRE
+    let way = camera.CFrame.LookVector
+    let closer = 70 / camera.FieldOfView
+    var changes = 0
+
+    for _ in 1..squares.len() {
+        turn = turn % squares.len() + 1
+        let square = squares[turn]
+        let toward = square.middle - eye
+        let far = Vector3(toward.X, 0, toward.Z).Magnitude
+        let ahead = toward.Dot(way) > far * 0.9
+        let whole = far < NEAR * (if ahead { closer } else { 1 }) + (if square.whole { 12 } else { 0 })
+
+        if whole != square.whole {
+            square.whole = whole
+            square.near.Parent = if whole { workspace } else { nil }
+            square.far.Parent = if whole { nil } else { workspace }
+            changes += 1
+
+            if changes >= 6 {
+                return
+            }
+        }
+    }
+}

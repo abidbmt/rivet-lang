@@ -130,7 +130,9 @@ client fn made(id: int, near: Near) -> Body {
     let sword = part("Sword")!
     let shield = part("Shield")
     let hilt = seat(sword).Inverse()
-    let low = Attachment(Position: hilt * Vector3(0, 0, -0.35 * METRE), Parent: sword)
+
+    -- Only the end of the blade leaves a streak: along the whole of it, a cut looks like a pane of glass.
+    let low = Attachment(Position: hilt * Vector3(0, 0, -kind.kit.blade * 0.72), Parent: sword)
     let tip = Attachment(Position: hilt * Vector3(0, 0, -kind.kit.blade), Parent: sword)
 
     let trail = Trail(
@@ -138,8 +140,9 @@ client fn made(id: int, near: Near) -> Body {
         Attachment1: tip,
         Lifetime: 0.1,
         Color: ColorSequence.new(Color3.fromRGB(235, 238, 242)),
-        Transparency: NumberSequence.new(0.6, 1),
-        LightEmission: 0.3,
+        Transparency: NumberSequence.new(0.65, 1),
+        WidthScale: NumberSequence.new(1, 0.1),
+        LightEmission: 0.2,
         Enabled: false,
         Parent: sword,
     )

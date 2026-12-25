@@ -43,7 +43,7 @@ test("the drawn ground is whole, and lies where the wheels roll") {
 
 -- Else a hole in the ground would show the sky, or the ground its own dark lining.
 test("what lies under the ground stays under it, and close") {
-    let made = under(ground)
+    let made = under(ground, WEST, -WEST)
     let chance = Random(5)
     var least = math.huge
     var most = 0.0

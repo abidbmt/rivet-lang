@@ -1,6 +1,6 @@
 use dressed.{shade}
 use field.{LONG, Stuff, WIDE}
-use hills.{field_of, of_field}
+use valley_kit.{field_of, of_field}
 use numbers.{METRE}
 use soil.{lane_at, soil_at, track_at}
 use valley.{Place, flats, from_road, road}
@@ -26,14 +26,14 @@ pub enum Under {
     -- grows blades of its own, as high as a knee.
     fn look(self) -> (Enum.Material, string, Color3) {
         match self {
-            Grass => (.LeafyGrass, "ValleyTurf", Color3.fromRGB(184, 192, 164))
-            Dry => (.LeafyGrass, "ValleyTurf", Color3.fromRGB(196, 184, 146))
-            Stubble => (.LeafyGrass, "ValleyTurf", Color3.fromRGB(228, 200, 148))
+            Grass => (.LeafyGrass, "ValleyTurf", Color3.fromRGB(250, 255, 226))
+            Dry => (.LeafyGrass, "ValleyTurf", Color3.fromRGB(255, 244, 196))
+            Stubble => (.LeafyGrass, "ValleyTurf", Color3.fromRGB(255, 236, 184))
             Soil => (.Ground, "Track", Color3.fromRGB(224, 196, 160))
             Litter => (.Mud, "Mud", Color3.fromRGB(226, 190, 150))
             Mud => (.Mud, "Mud", Color3.new(1, 1, 1))
             Track => (.Ground, "Track", Color3.new(1, 1, 1))
-            Yard => (.LeafyGrass, "ValleyTurf", Color3.fromRGB(168, 180, 146))
+            Yard => (.LeafyGrass, "ValleyTurf", Color3.fromRGB(228, 240, 200))
             Bed => (.Mud, "Mud", Color3.fromRGB(150, 150, 140))
         }
     }

@@ -43,7 +43,7 @@ client fn seen() -> (string, string, string, string) {
     }
 
     let eye = workspace.CurrentCamera?.CFrame ?? CFrame.identity
-    ("{words.join(";")}", "{eye.Position} {eye.LookVector} {workspace.CurrentCamera?.FieldOfView ?? 0}", "{count} {math.round(parts * 100)}", "{sounds}")
+    ("{string.split(words.join(";"), "\n").join(" ")}", "{eye.Position} {eye.LookVector} {workspace.CurrentCamera?.FieldOfView ?? 0}", "{count} {math.round(parts * 100)}", "{sounds}")
 }
 
 client {

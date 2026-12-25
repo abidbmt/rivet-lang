@@ -45,7 +45,7 @@ LIGHT = {
     "GlobalShadows": True,
     "PrioritizeLightingQuality": True,
 }
-AIR = {"Density": 0.27, "Offset": 0.1, "Color": (0.76, 0.78, 0.80), "Decay": (0.50, 0.53, 0.56), "Glare": 0.15, "Haze": 1.1}
+AIR = {"Density": 0.27, "Offset": 0.1, "Color": (0.76, 0.78, 0.80), "Decay": (0.50, 0.53, 0.56), "Glare": 0.05, "Haze": 0.9}
 BLOOM = {"Intensity": 0.25, "Size": 20.0, "Threshold": 1.8}
 COLOR = {"Contrast": 0.06, "Saturation": -0.12, "TintColor": (1, 0.985, 0.955)}
 RAYS = {"Intensity": 0.03, "Spread": 0.6}
