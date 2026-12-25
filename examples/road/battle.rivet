@@ -1,6 +1,6 @@
 use arena.{arena}
 use crew.{seen_by}
-use flying.{Flying}
+use flying.{Flying, in_the_air}
 use ground.{Valley}
 use hit.{Machine, Stage, hit, new_machine, near_miss}
 use rays.{meets}
@@ -67,11 +67,7 @@ pub fn fly_on(land: Valley) -> [Report] {
     reports = []
     falls = []
 
-    for flying in Flying {
-        if not advance(land, flying, arena.at.thing(flying.by)?.kept()?.seen ?? as_it_is()) {
-            Flying.remove(flying)
-        }
-    }
+    in_the_air.retain(|flying| advance(land, flying, arena.at.thing(flying.by)?.kept()?.seen ?? as_it_is()))
 
     reports
 }

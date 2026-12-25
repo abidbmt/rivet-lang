@@ -27,17 +27,17 @@ About 3,300 lines of Rivet, in ten files:
 | [moves.rivet](moves.rivet) | Every weapon's moves as data: wind-up, swing, recovery, the blade's arc, reach, damage. The sweep of an arc, blocks and parries, the pose a move draws. 13 tests off Roblox |
 | [field.rivet](field.rivet) | The field, the ruins' walls and the hill, a line walled or not, where each side musters |
 | [look.rivet](look.rivet) | Colours |
-| [fighters.rivet](fighters.rivet) | `Fighter`, an `entity struct` for players and bots alike; its stance, a state machine; what the server tells clients; the look-back; the grid |
+| [fighters.rivet](fighters.rivet) | `Fighter`, one struct for players and bots alike; its stance, a state machine; what the server tells clients; the look-back; the grid |
 | [combat.rivet](combat.rivet) | Acting, swinging, landing a blow, blocking, staggering, falling: one step of a fighter |
 | [bots.rivet](bots.rivet) | Bots choose a foe, close in, wait their turn, circle, swing, block and dodge, a few times a second |
-| [battle.rivet](battle.rivet) | Sides, waves, the battle, players' fighters, the saved record, the remotes; 5 tests with players |
+| [battle.rivet](battle.rivet) | Sides, waves, the battle, players' fighters, the saved record, the remotes; tests with players |
 | [draw.rivet](draw.rivet) | Each client draws every fighter from what the server sends: bodies, blades, sparks, sounds |
 | [screen.rivet](screen.rivet) | The controls and the screen: health, stamina, combo, the clock, the feed, the board, the pick |
 | [main.rivet](main.rivet) | The start |
 
 ```sh
 cd compiler
-cargo run -- test ../examples/fray            # 22 tests, 5 with players on the stand-in server
+cargo run -- test ../examples/fray            # 23 tests, some with players on the stand-in server
 cargo run -- test ../examples/fray --roblox   # and those on a real server, where both must agree
 cargo run -- place ../examples/fray           # build/place.rbxl: open it in Studio and press Play
 python3 ../tools/roblox-run.py ../examples/fray 90   # 90 seconds of a battle of 80 bots on real Roblox
@@ -54,7 +54,7 @@ python3 ../tools/roblox-run.py ../examples/fray 90   # 90 seconds of a battle of
     says so), and each swing keeps whom it struck.
 48. **Animations.** Moves are data both sides read. The server sweeps from the numbers, each
     client draws the same numbers from the swing's `Moment`, so no animation event times a hit.
-50. **Many NPCs.** 80 fighters are columns of an `entity struct` on the server, no Instance; each
+50. **Many NPCs.** 80 fighters are a list of structs on the server, no Instance; each
     client draws its own bodies with one `workspace.BulkMoveTo` a frame.
 60. **State machines.** A fighter's stance says which moves it allows. It caught three mistakes
     while the game was written: a muster that went straight to a fight, a dodge out of a block and
@@ -84,8 +84,7 @@ seconds, 15 December 2026:
   number is. Every weapon's moves are written once, read by the server's sweep and the client's
   drawing ([the decision](../../decisions/2026-12-15-1600-shared-tables.md)).
 - **A field's bounds are kept per struct.** A bot's facing, `math.round(...) % 256`, is one byte on
-  the wire; before, a field of the same name set on an entity made every struct's field of that
-  name unknown, and it went as a varint.
+  the wire, whatever another struct's field of that name holds.
 - The stand-in player answers `GetNetworkPing()`, with 0.
 
 ## Left

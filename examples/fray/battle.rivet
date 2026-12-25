@@ -1,5 +1,5 @@
 use moves.{Weapon, facing_at, face_of}
-use fighters.{Fighter, Act, News, Spot, HEALTH, Stance, take_wire, give_back_wire, remember, sort_into_cells, shown, spot_of}
+use fighters.{Fighter, on_field, Act, News, Spot, HEALTH, Stance, take_wire, give_back_wire, remember, sort_into_cells, shown, spot_of}
 use combat.{news, act, step_fighter, fall, hurt, pace, stance_changed, thrown, fell}
 use bots.{step_bots}
 use field.{Side, muster, facing, GALLERY}
@@ -90,7 +90,7 @@ on Record.added |player, record| {
 pub server remote fn ask(player: Player, what: Act) {
     let f = Warrior.of(player)?.fighter ?? return
 
-    if Fighter.has(f) {
+    if not f.gone {
         act(f, what, Moment.now())
     }
 }
@@ -136,7 +136,7 @@ pub fn spawn_bot(side: Side) -> Fighter {
     bots_made += 1
     let at = muster(side, math.random(1, 36))
 
-    let f = Fighter.add(
+    let f = Fighter(
         side: side,
         weapon: Weapon.cases[bots_made % 4 + 1],
         wire: take_wire(),
@@ -145,6 +145,7 @@ pub fn spawn_bot(side: Side) -> Fighter {
         skill: 0.25 + math.random() * 0.55,
     )
 
+    on_field.push(f)
     news.push(came(f))
     f
 }
@@ -163,7 +164,7 @@ fn spawn_player(player: Player) {
     body.PivotTo(facing_at(at + Vector3(0, 3, 0), facing(side)))
     body.Humanoid.WalkSpeed = warrior.pick.set().walk
 
-    let f = Fighter.add(
+    let f = Fighter(
         side: side,
         weapon: warrior.pick,
         player: player,
@@ -172,6 +173,7 @@ fn spawn_player(player: Player) {
         face: facing(side),
     )
 
+    on_field.push(f)
     warrior.fighter = f
     warrior.wire = f.wire
     warrior.hp = HEALTH
@@ -180,13 +182,13 @@ fn spawn_player(player: Player) {
 
 -- A player's fighter stands where their character stands, and faces where it faces.
 fn follow_players() {
-    for f in Fighter {
+    for f in on_field {
         let player = f.player ?? continue
 
         if player.Parent == nil {
             news.push(.Went(wire: f.wire))
             give_back_wire(f.wire)
-            Fighter.remove(f)
+            f.gone = true
             continue
         }
 
@@ -196,7 +198,7 @@ fn follow_players() {
             if f.stance is not .Down {
                 -- Whoever struck them last may have fallen since, and is no fighter any more.
                 let by = f.last_by
-                fall(f, if by != nil and Fighter.has(by) { by } else { nil })
+                fall(f, if by != nil and not by.gone { by } else { nil })
             }
 
             continue
@@ -206,6 +208,8 @@ fn follow_players() {
         f.at = root.Position - Vector3(0, 3, 0)
         f.face = face_of(root.CFrame.LookVector)
     }
+
+    on_field.retain(|f| not f.gone)
 }
 
 on stance_changed |f| {
@@ -306,7 +310,7 @@ on Players.entered |player, _| {
     -- What the new client hasn't heard: every fighter, and what each is doing.
     let all: [News] = []
 
-    for f in Fighter {
+    for f in on_field {
         all.push(came(f))
         let stance = shown(f.stance)
 
@@ -340,17 +344,17 @@ pub fn step(dt: number) {
     remember(now)
     step_bots(dt, now)
 
-    for f in Fighter {
+    for f in on_field {
         step_fighter(f, dt, now)
     }
 
     var stags = 0
     var boars = 0
 
-    for f in Fighter {
+    for f in on_field {
         if f.stance is .Down {
             give_back_wire(f.wire)
-            Fighter.remove(f)
+            f.gone = true
             continue
         }
 
@@ -369,6 +373,7 @@ pub fn step(dt: number) {
         }
     }
 
+    on_field.retain(|f| not f.gone)
     battle.stags_up = stags
     battle.boars_up = boars
 
@@ -383,7 +388,7 @@ pub fn step(dt: number) {
         since_spots = 0
         spots.clear()
 
-        for f in Fighter {
+        for f in on_field {
             if f.player == nil {
                 spots.push(spot_of(f.wire, f.at, f.face))
             }
@@ -416,11 +421,13 @@ fn fill() {
 }
 
 fn clear_field() {
-    for f in Fighter {
+    for f in on_field {
         news.push(.Went(wire: f.wire))
         give_back_wire(f.wire)
-        Fighter.remove(f)
+        f.gone = true
     }
+
+    on_field.clear()
 
     for player in Players.playing() {
         if let warrior = Warrior.of(player) {
@@ -615,7 +622,7 @@ test("a player falls like any other when whoever struck them last has fallen sin
     hurt(mine, foe, 1, 0, 0, Moment.now())
     fall(foe, nil)
     await task.wait(0.2)
-    expect(not Fighter.has(foe))
+    expect(foe.gone)
     ana.Character!.Humanoid.Health = 0
     await task.wait(0.2)
     expect(Warrior.of(ana)?.fighter == nil and Warrior.of(ana)?.falls == 1)

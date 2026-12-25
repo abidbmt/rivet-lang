@@ -34,7 +34,7 @@ pub struct Known {
     part: Part
 }
 
-client entity struct Flying {
+struct Flying {
     part: Part
     from: Vector3
     to: Vector3
@@ -42,6 +42,7 @@ client entity struct Flying {
     lasts: number
 }
 
+client let arrows: [Flying] = []
 pub client var ground: Ground? = nil
 pub client var shown: [int: Shown] = [:]
 pub client var known: [int: Known] = [:]
@@ -429,7 +430,7 @@ pub client remote fn see_shots(shots: [ShotView]) {
             Parent: into,
         )
 
-        Flying.add(part: part, from: from, to: to, started: now, lasts: shot.steps * TICK)
+        arrows.push(Flying(part: part, from: from, to: to, started: now, lasts: shot.steps * TICK))
     }
 }
 
@@ -473,18 +474,18 @@ client {
             workspace.BulkMoveTo(parts, places, .FireCFrameChanged)
         }
 
-        for arrow in Flying {
+        arrows.retain(|arrow| {
             let t = (now - arrow.started) / arrow.lasts
 
             if t >= 1 {
                 arrow.part.Destroy()
-                Flying.remove(arrow)
-                continue
+                return false
             }
 
             let at = arrow.from.Lerp(arrow.to, t) + Vector3(0, 4 * t * (1 - t) * 3, 0)
             arrow.part.CFrame = CFrame.lookAt(at, arrow.to)
-        }
+            true
+        })
     }
 
     every(0.25) {

@@ -5,7 +5,7 @@ use shells.{Shell}
 
 let SPREAD = 0.0003      -- radians, of a gun that is held still
 
-pub entity struct Flying {
+pub struct Flying {
     by: int                -- the man who fired it
     number: int            -- and his vehicle's
     shell: Shell
@@ -15,20 +15,16 @@ pub entity struct Flying {
     seed: int
 }
 
+pub let in_the_air: [Flying] = []
+
 let luck = Random()
 
 pub fn launch(by: int, number: int, shell: Shell, from: Vector3, velocity: Vector3) {
     let aside = Vector3(bell(luck), bell(luck), bell(luck)) * (SPREAD * velocity.Magnitude)
-    Flying.add(by: by, number: number, shell: shell, from: from, at: from, velocity: velocity + aside, seed: luck.NextInteger(1, 1000000))
+    in_the_air.push(Flying(by: by, number: number, shell: shell, from: from, at: from, velocity: velocity + aside, seed: luck.NextInteger(1, 1000000)))
 }
 
 -- Whether a shell of his is still to come down.
 pub fn waits(by: int) -> bool {
-    for flying in Flying {
-        if flying.by == by {
-            return true
-        }
-    }
-
-    false
+    in_the_air.any(|flying| flying.by == by)
 }
