@@ -16,7 +16,8 @@
 use rivet.metre.{METRE}
 use rivet.bullet.{Limb}
 use rivet.spring.{eased}
-use rivet.person.{Stance, flat_speed}
+use rivet.person.{Stance, falls, flat_speed}
+use rivet.prone.{leg_down, trunk}
 use rivet.feet.{Feet, HIPS, down_for, hips_go, standing, way_of}
 use rivet.fall.{resting}
 use rivet.figure.{Goals, follow, hung, lower, smooth, under, upper}
@@ -47,10 +48,10 @@ fn block(part: Part, from: Vector3, to: Vector3, right: Vector3, wide: number, d
 
 pub fn shapes[G: Ground](body: Stance, ground: G) -> [Limb[Part]] {
     match body.near.posture {
-        Stands | Sits => upright(body)
+        Stands | Sits => upright(body, ground)
         Lies(way, _) => {
             -- Until they are nearly down a bullet meets them as they stood.
-            if body.near.since.age() < 0.45 { upright(body) } else { lying(body, ground, way) }
+            if body.near.since.age() < 0.45 { upright(body, ground) } else { lying(body, ground, way) }
         }
         Slung => slung(body)
     }
@@ -65,7 +66,8 @@ pub fn limbs_met[G: Ground](body: Stance, ground: G) -> [Limb[Part]]? {
 }
 
 fn lying[G: Ground](body: Stance, ground: G, way: Vector3) -> [Limb[Part]] {
-    let at = resting(ground, body.feet, way, body.near.body.yaw, body.near.body.crouch > 0.6)
+    let (feet, up, kneels) = falls(body, way)
+    let at = resting(ground, feet, up, body.near.body.yaw, kneels)
     let hips = (at[1] + at[2]) / 2
     let chest = (at[3] + at[4]) / 2
     let right = at[4] - at[3]
@@ -98,7 +100,7 @@ fn slung(body: Stance) -> [Limb[Part]] {
     ]
 }
 
-fn upright(body: Stance) -> [Limb[Part]] {
+fn upright[G: Ground](body: Stance, ground: G) -> [Limb[Part]] {
     let near = body.near
     let down = eased(near.body.crouch)
     let flat = Vector3(near.body.velocity.X, 0, near.body.velocity.Z)
@@ -110,6 +112,13 @@ fn upright(body: Stance) -> [Limb[Part]] {
     upper(body, goals, if near.arms.low { 1 } else { 0 }, if near.arms.aims { 1 } else { 0 })
     follow(goals, yaw - near.body.yaw)
     lower(body, goals, Feet(hips: yaw))
+
+    if near.body.prone > 0 {
+        let (chest, hips) = trunk(body, ground, goals.head, goals.chest, goals.hips)
+        goals.chest = chest
+        goals.hips = hips
+    }
+
     let (neck, chest) = under(goals)
     let hips_turn = goals.hips.Rotation
     let belly_turn = hips_turn.Lerp(chest.Rotation, 0.5)
@@ -139,6 +148,13 @@ fn upright(body: Stance) -> [Limb[Part]] {
             let ahead = if swings { math.lerp(-0.55, 0.45, eased(t)) } else { 0.45 - t }
             let lift = if swings { math.sin(t * math.pi) * 0.25 * math.clamp(speed / 2.6, 0.55, 1.5) } else { 0 }
             ankle = body.feet + flat.Unit * (ahead * long) + turn * Vector3(side * 0.32, 0, 0.35) + Vector3(0, 0.4 + lift * METRE, 0)
+        }
+
+        if near.body.prone > 0 {
+            let down = leg_down(body, ground, hip, side, turn + ankle)
+            made.push(block(.Leg, hip, down.knee, hips.RightVector, 0.17, 0.17, 0))
+            made.push(block(.Leg, down.knee, down.ankle, hips.RightVector, 0.13, 0.13, 0.12))
+            continue
         }
 
         let (knee, foot) = bent(hip, ankle, THIGH, SHIN, turn * Vector3(side * 0.1, 0.1, -1))

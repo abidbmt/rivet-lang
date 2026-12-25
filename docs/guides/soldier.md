@@ -11,7 +11,7 @@ Rivet has these parts ready. This guide puts them together on a flat field, from
 
 | Part | What it does | What it asks of you |
 |---|---|---|
-| `rivet.walk` | a body: walk, run, crouch, lean, climb, fall | a ground, and what the hands want |
+| `rivet.walk` | a body: walk, run, crouch, lie down, crawl, lean, climb, fall | a ground, and what the hands want |
 | `rivet.rifle` | arms and a rifle: sway, aim, trigger, kick, magazines | the same, and a body |
 | `rivet.bullet` | a bullet that slows and falls, and whom it meets | the boxes of a body |
 | `rivet.boxes` | a ground made of boxes, for all three | your boxes |
@@ -467,6 +467,24 @@ pub synced var numbers = Handling(
 ```
 
 `Walking` has the legs, `Aiming` how still the gun is, `Shooting` the rounds and the kick, and `Gun` what a gun measures and how long its magazine takes. Another rifle is another `Gun` and another `Shooting`.
+
+## Lie down and crawl
+
+`hands.legs.prone` lies down for as long as it is true: over the knee and one hand, in a second and a half. Bring a key for it, and tell the hands and the view:
+
+```rivet,piece
+client var lies = false
+
+client fn ask() {
+    screen.hands.legs.prone = lies
+}
+
+client fn look(body: Walker) {
+    gaze.yaw = body.held(gaze.yaw, numbers.walking)
+}
+```
+
+Who lies crawls at `crawl_speed`, and the gun fires only once they lie still. Then it rests on the ground: it wavers and kicks less, by `prone` in `Aiming` and `climb_prone` in `Shooting`. They turn the head and the arms at once and the body after it, which is what `held` keeps to. A bullet meets the lying body, as everybody sees it. Nobody lies down where the legs have no room, and nobody gets up under a low roof.
 
 ## Add a state of your own
 
