@@ -77,7 +77,7 @@ pub fn pace_of(near: Person, raised: number, how: Handling) -> Going? {
         _ => false
     }
 
-    if near.posture is not .Stands or near.body.climb != nil or not plain or math.abs(near.body.lean) > 0.15 or (near.body.crouch > 0.1 and near.body.crouch < 0.9) {
+    if near.posture is not .Stands or near.body.climb != nil or near.body.prone > 0 or not plain or math.abs(near.body.lean) > 0.15 or (near.body.crouch > 0.1 and near.body.crouch < 0.9) {
         return nil
     }
 

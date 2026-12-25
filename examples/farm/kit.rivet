@@ -139,13 +139,13 @@ pub asset struct Bits {
 }
 
 -- What throws no shadow worth its cost: what grows low, and what lies far off.
-let NO_SHADOW = ["Grass", "Sward", "Dandelion", "Dock", "Nettles", "Fern", "Mark_", "Pool", "Pane", "Flags", "Purlins", "Rail", "Muck", "Hill", "FarTree", "FarTrunk"]
+let NO_SHADOW = ["Grass", "Sward", "Dandelion", "Dock", "Nettles", "Fern", "Mark_", "Pane", "Flags", "Purlins", "Rail", "Muck", "Hill", "FarTree", "FarTrunk"]
 
 fn starts(name: string, with: string) -> bool {
     string.sub(name, 1, string.len(with)) == with
 }
 
--- What a picture can't say of a shape: glass is clear, and water shines.
+-- What a picture can't say of a shape: glass is clear.
 pub client fn finished(part: BasePart) {
     let name = part.Name
     part.Anchored = true
@@ -159,12 +159,6 @@ pub client fn finished(part: BasePart) {
         part.Color = Color3.fromRGB(168, 182, 184)
         part.Transparency = 0.3
         part.Reflectance = 0.3
-    } else if starts(name, "Pool") {
-        -- Muddy water in a rut: as a mirror it was a pale sheet with cut edges.
-        part.Material = .SmoothPlastic
-        part.Color = Color3.fromRGB(74, 66, 54)
-        part.Transparency = 0.5
-        part.Reflectance = 0.06
     }
 }
 

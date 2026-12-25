@@ -72,7 +72,7 @@ Work on your thread's branch, with the tests your change touches passing. Push, 
 
 **Main is checked at its newest merge,** and at the first of each ten minutes. `land.py` waits for main's own checks on your merge, or says that a newer one's speak for it. When they fail for you, see to it at once, also when another's merge did it: main is red for every thread until then. Fix forward with a pull request merged the same way.
 
-**The owner's page is published by the thread whose merge changed it.** After a merge that touches docs/, language.md, site/ or a small game, run `python3 site/page.py`. When it says the page is behind, build and publish it as [site/README.md](site/README.md) says, once main's checks pass.
+**The owner's page is published by the thread whose merge changed it.** After a merge that touches docs/, language.md, site/ or a small game, run `python3 site/page.py publish` and make the call it prints ([site/README.md](site/README.md)).
 
 **A conflict with main is yours to settle:** `git fetch origin main && git merge origin/main`. Never merge an expected file by hand (`.out`, `.err`, `.warn`, `.tests`, a case's `.luau`): take either side, run `RIVET_ACCEPT=1 cargo test`, and read the diff. A branch behind main without a conflict needs nothing: its checks run merged with main.
 

@@ -19,7 +19,7 @@
 use rivet.metre.{METRE}
 use rivet.act.{RATE, Since, Thing}
 use rivet.rifle.{Arms, Handling}
-use rivet.walk.{Walker}
+use rivet.walk.{Walker, ahead_of}
 
 -- How a soldier stood at one moment. The picture of them and what a bullet meets both come from it, so a player
 -- hits what the screen showed.
@@ -87,6 +87,19 @@ let FARTHEST = 8
 fn stance[N: Seen, O, K, H](man: Thing[N, O, K, H], how: Handling, moment: number) -> Stance {
     let near = man.near_at(moment).person()
     Stance(feet: near.body.feet(how.walking), near: near, how: how)
+}
+
+-- From where somebody falls, and which way the head goes: `(feet, way, from the knee)`. A body that lies has its head at
+-- its place, and stays there.
+pub fn falls(body: Stance, way: Vector3) -> (Vector3, Vector3, bool) {
+    let near = body.near.body
+
+    if near.prone > 0.4 {
+        let ahead = ahead_of(near.along)
+        (body.feet - ahead * (body.how.walking.long * METRE), ahead, false)
+    } else {
+        (body.feet, way, near.crouch > 0.6)
+    }
 }
 
 -- How a soldier stood at a moment, in steps of the server. The place is straight on between what is known, and
@@ -193,7 +206,7 @@ pub fn glanced[N: Seen, O, K, H](man: Thing[N, O, K, H], how: Handling, moment: 
 
     let near = track.nears[i].person()
 
-    if near.posture is not .Stands or near.body.climb != nil {
+    if near.posture is not .Stands or near.body.climb != nil or near.body.prone > 0 {
         return nil
     }
 
@@ -243,6 +256,8 @@ fn turned(there: Stance, body: Person) {
     near.body.pitch = body.body.pitch
     near.body.crouch = body.body.crouch
     near.body.lean = body.body.lean
+    near.body.prone = body.body.prone
+    near.body.along = body.body.along
     near.body.velocity = body.body.velocity
 
     -- Up and down steps the feet go at a pace of their own, which the speed doesn't tell.

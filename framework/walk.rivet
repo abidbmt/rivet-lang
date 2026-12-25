@@ -101,8 +101,28 @@ pub struct Walking {
     -- Crouched, one who walks holds the eye this much higher than one on the knee: nobody walks on such bent legs.
     crouch_rises: number = 0.2
 
-    -- Metres of ground for two steps, as this body goes now.
+    -- Lying down goes over the knee: from there to the ground and back. The eye of who lies is so high, the head is over
+    -- the body's place, and the feet are so long behind it.
+    prone_in: number = 0.95
+    prone_up_in: number = 1.25
+    eye_prone: number = 0.32
+    high_prone: number = 0.48
+    long: number = 1.65
+
+    -- On the elbows: how fast, the ground for one pull of each arm, how fast the body turns in a second, and how far off
+    -- it the look may go.
+    crawl_speed: number = 0.75
+    crawl_pace: number = 0.9
+    crawls_in: number = 0.4
+    prone_turn: number = 60
+    prone_looks: number = 50
+
+    -- Metres of ground for two steps, or two pulls of the arms, as this body goes now.
     fn stride(self, body: Walker) -> number {
+        if body.prone > 0.5 {
+            return self.crawl_pace
+        }
+
         let speed = body.flat_speed() / self.metre
         let sidesteps = sideways(body.way()) * shuffles(speed, body.crouch)
         stride_at(speed, body.aside(), sidesteps: sidesteps) * self.pace * (1 - self.pace_crouched * body.crouch * (1 - sidesteps))
@@ -142,6 +162,7 @@ pub struct WalkHands {
     lean: number = 0
     run: bool = false
     crouch: bool = false
+    prone: bool = false
     aim: bool = false
     climb: Press = Press()
 }
@@ -231,6 +252,14 @@ pub struct Walker {
     @sent(nearest: 0.01)
     lean: number = 0
 
+    -- 0 on the knee to 1 flat on the ground. While it is over 0, `crouch` stays 1.
+    @sent(nearest: 0.01)
+    prone: number = 0
+
+    -- Which way the body of who lies points, in radians: the look turns off it, and the body comes after.
+    @sent(nearest: 1 / 256)
+    along: number = 0
+
     -- The strides made so far, two steps each: the feet and the hands go by it.
     @sent(nearest: 1 / 64)
     stride: number = 0
@@ -248,9 +277,26 @@ pub struct Walker {
         }
     }
 
+    -- The nearest to `yaw` that this body can look: who lies turns the head and the arms only so far off the body. A
+    -- player's own view takes it too, with `gaze.yaw = body.held(gaze.yaw, how)`.
+    fn held(self, yaw: number, how: Walking) -> number {
+        if self.prone == 0 {
+            return yaw
+        }
+
+        let most = math.lerp(math.pi, math.rad(how.prone_looks), math.min(self.prone * 2, 1))
+        let off = shorter(yaw - self.along)
+        if math.abs(off) <= most { yaw } else { self.along + math.clamp(off, -most, most) }
+    }
+
+    -- Whether they are on the way down or up, or crawl: then the arms carry them, and the gun can't fire.
+    fn crawls(self, hands: WalkHands) -> bool {
+        self.prone > 0 and (self.prone < 1 or not hands.prone or hands.walk.Magnitude > 0.1)
+    }
+
     -- Whether the hands ask for a run and the body can.
     fn runs(self, hands: WalkHands, limits: Limits) -> bool {
-        limits.limp == nil and hands.run and hands.walk.Y > 0.5 and not hands.aim and not hands.crouch and self.crouch < 0.5
+        limits.limp == nil and hands.run and hands.walk.Y > 0.5 and not hands.aim and not hands.crouch and not hands.prone and self.crouch < 0.5
     }
 
     -- Which way it goes, against its look, in radians to the left.
@@ -272,8 +318,9 @@ pub struct Walker {
 
     -- The eye of somebody whose feet are at `feet`, and who leans by `lean`.
     fn eye(self, feet: Vector3, lean: number, how: Walking) -> Vector3 {
-        let down = how.crouch_down - how.crouch_rises * eased(self.flat_speed() / how.metre / how.crouch_speed)
-        let high = how.eye_high - down * eased(self.crouch) - 0.07 * lean * lean
+        let rises = how.crouch_rises * eased(self.flat_speed() / how.metre / how.crouch_speed) * (1 - math.min(self.prone * 3, 1))
+        let kneels = how.eye_high - (how.crouch_down - rises) * eased(self.crouch) - 0.07 * lean * lean
+        let high = math.lerp(kneels, how.eye_prone, sunk(self.prone))
         feet + Vector3(0, high * how.metre, 0) + right_of(self.yaw) * (lean * how.lean_far * how.metre)
     }
 
@@ -283,9 +330,22 @@ pub struct Walker {
     }
 }
 
+-- How much of the way from the knee to the ground the eye has gone: a hand is on the ground at a third of the time, and
+-- the elbows at two.
+pub fn sunk(prone: number) -> number {
+    let t = 1 - prone
+    1 - t * t * (1 + 0.35 * prone)
+}
+
+-- An angle in radians, by the shorter way round.
+fn shorter(turn: number) -> number {
+    (turn + math.pi) % (2 * math.pi) - math.pi
+}
+
 -- One step. Whether a climb began.
 pub fn walk[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, limits: Limits) -> bool {
     body.look(hands)
+    body.yaw = body.held(body.yaw, how)
 
     if let climb = body.climb {
         body.crouch = toward(body.crouch, 0.8, DT / how.crouch_in)
@@ -300,7 +360,7 @@ pub fn walk[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
         return false
     }
 
-    if hands.climb.take() and limits.limp == nil {
+    if hands.climb.take() and limits.limp == nil and body.prone == 0 {
         if let climb = climb_from(body, ground, how) {
             body.velocity = Vector3(0, 0, 0)
             body.climb = climb
@@ -326,12 +386,14 @@ pub fn stand[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking,
     let low = body.at.Y + how.step_high * metre
     let up = body.at.Y + how.high * metre
 
+    lie_down(body, ground, hands, how, limits, dt)
+
     -- Nobody rises into a ceiling.
-    let down = hands.crouch or (body.crouch > 0.3 and ground.blocked(body.at, how.round * metre * 0.8, low, up))
+    let down = hands.crouch or body.prone > 0 or hands.prone or (body.crouch > 0.3 and ground.blocked(body.at, how.round * metre * 0.8, low, up))
     body.crouch = toward(body.crouch, if down { 1 } else { 0 }, dt / how.crouch_in)
 
     -- The head goes out only as far as nothing is in its way.
-    var lean = if body.runs(hands, limits) { 0.0 } else { math.clamp(hands.lean, -1, 1) }
+    var lean = if body.runs(hands, limits) or body.prone > 0 { 0.0 } else { math.clamp(hands.lean, -1, 1) }
     let eye = body.eye(body.at, 0, how)
 
     while math.abs(lean) > 0.1 and ground.blocked(eye + right_of(body.yaw) * (lean * how.lean_far * metre), 0.16 * metre, eye.Y - 0.1 * metre, eye.Y + 0.1 * metre) {
@@ -339,6 +401,84 @@ pub fn stand[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking,
     }
 
     body.lean = leaned(body.lean, if math.abs(lean) > 0.1 { lean } else { 0 }, dt, how)
+}
+
+-- How far the crouch is before the knee is down.
+let ON_KNEE = 0.7
+
+-- From the knee to the ground and back, and the body round after the look.
+fn lie_down[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, limits: Limits, dt: number) {
+    let metre = how.metre
+
+    if body.prone == 0 {
+        if not hands.prone or limits.may != .All or body.crouch < ON_KNEE or body.velocity.Y != 0 {
+            return
+        }
+
+        body.along = way_to_lie(body, ground, how) ?? return
+    }
+
+    let low = body.at.Y + how.step_high * metre
+    let roof = ground.blocked(body.at, how.round * metre * 0.8, low, body.at.Y + (how.high - how.crouch_down) * metre)
+    let down = roof or (hands.prone and limits.may != .Carry and (body.prone == 1 or room_to_lie(body, ground, body.along, how) != nil))
+    body.prone = toward(body.prone, if down { 1 } else { 0 }, dt / if down { how.prone_in } else { how.prone_up_in })
+
+    -- The legs come round after the look, and all the way before a crawl: not through a wall.
+    let off = shorter(body.yaw - body.along)
+    let rests = if hands.walk.Magnitude > 0.1 { 0.02 } else { 0.3 }
+
+    if math.abs(off) > rests and body.prone > 0 {
+        let to = body.along + math.sign(off) * math.min(math.rad(how.prone_turn) * dt, math.abs(off) - rests)
+
+        if legs_free(ground, body.at, to, how) or not legs_free(ground, body.at, body.along, how) {
+            body.along = to
+        }
+    }
+}
+
+-- Whether nothing stands where the legs of who lies at `at` are.
+fn legs_free[G: Ground](ground: G, at: Vector3, along: number, how: Walking) -> bool {
+    let metre = how.metre
+    let back = ahead_of(along) * -metre
+
+    for far in [0.55, 1.0, 1.45] {
+        if ground.blocked(at + back * far, 0.2 * metre, at.Y + how.step_high * metre, at.Y + how.high_prone * metre) {
+            return false
+        }
+    }
+
+    true
+}
+
+-- How far the body has to go ahead before its legs have room to lie that way, in metres, or `nil` where they never have.
+fn room_to_lie[G: Ground](body: Walker, ground: G, along: number, how: Walking) -> number? {
+    let metre = how.metre
+    let (low, up) = (body.at.Y + how.step_high * metre, body.at.Y + how.high_prone * metre)
+
+    for tenths in 0..8 {
+        let at = body.at + ahead_of(along) * (tenths * 0.2 * metre)
+
+        if tenths > 0 and ground.blocked(at, how.round * metre, low, up) {
+            return nil
+        }
+
+        if legs_free(ground, at, along, how) {
+            return tenths * 0.2
+        }
+    }
+
+    nil
+}
+
+-- Which way to lie: as they look, or as near to it as the walls leave room.
+fn way_to_lie[G: Ground](body: Walker, ground: G, how: Walking) -> number? {
+    for off in [0, 0.4, -0.4, 0.8, -0.8] {
+        if legs_free(ground, body.at, body.yaw + off, how) {
+            return body.yaw + off
+        }
+    }
+
+    if room_to_lie(body, ground, body.yaw, how) != nil { body.yaw } else { nil }
 }
 
 -- A lean goes out fast and comes to its end slowly.
@@ -360,12 +500,24 @@ pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
         wish = wish.Unit
     }
 
+    -- On the way down or up nobody goes anywhere, but for the legs' room.
+    if body.prone > 0 and body.prone < 1 {
+        let far = if hands.prone { room_to_lie(body, ground, body.along, how) ?? 0 } else { 0 }
+        wish = if far > 0 { ahead_of(body.along) } else { Vector3.zero }
+    } else if body.prone == 1 {
+        wish *= if ahead > 0 { 1 } else { 0.6 }
+    }
+
     let running = body.runs(hands, limits)
 
-    let speed = if running {
+    var speed = if running {
         how.run_speed * (1 - how.tired_slow * limits.tired)
     } else {
         math.lerp(if hands.aim { how.aim_speed } else { how.walk_speed }, how.crouch_speed, body.crouch)
+    }
+
+    if body.prone > 0 {
+        speed = if body.prone < 1 { how.long / how.prone_in } else { how.crawl_speed }
     }
 
     wish *= math.min(speed, limits.limp ?? speed) * metre
@@ -374,7 +526,9 @@ pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
     var fall = body.velocity.Y
     let gains = wish.Magnitude > 0 and wish.Dot(velocity) >= velocity.Magnitude * velocity.Magnitude * 0.7
 
-    let change = if gains and running {
+    let change = if body.prone == 1 {
+        how.crawl_speed / how.crawls_in
+    } else if gains and running {
         how.run_speed / how.full_run_in
     } else if gains {
         how.walk_speed / how.full_speed_in
@@ -388,12 +542,19 @@ pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
 
     var at = body.at + velocity * dt
     let low = body.at.Y + how.step_high * metre
-    let up = body.at.Y + math.lerp(how.high, how.high - how.crouch_down, body.crouch) * metre
+    let high = math.lerp(math.lerp(how.high, how.high - how.crouch_down, body.crouch), how.high_prone, body.prone)
+    let up = body.at.Y + high * metre
 
     for _ in 1..TWICE {
         let (free, keeps) = ground.freed(at, velocity, how.round * metre, low, up)
         at = free
         velocity = keeps
+    }
+
+    -- Who crawls backwards or aside stops where the legs meet a wall.
+    if body.prone == 1 and not legs_free(ground, at, body.along, how) and legs_free(ground, body.at, body.along, how) {
+        at = Vector3(body.at.X, at.Y, body.at.Z)
+        velocity = Vector3.zero
     }
 
     -- Up and down stairs the feet keep to a pace of their own; past an edge the body falls.

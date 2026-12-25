@@ -57,6 +57,9 @@ pub fn too_fast(track: Track, s: number, speed: number, seconds: number) -> int 
 -- come round with the other key alone, and by then the car is off the road.
 let SUDDEN = 350
 
+-- But only where it begins so within so many seconds: with both keys down through a gentle beginning, the car turns in too far.
+let COMES = 0.8
+
 -- A bend that asks for less of the key than this is taken with short presses: held down, the key turns the car in too far.
 let TAPS = 0.5
 
@@ -73,7 +76,7 @@ pub fn asks(track: Track, s: number, fast: number, seconds: number, all: bool) -
         let v2 = fast * fast
         let side = v2 * track.turn_at(at) + GRAVITY * right.Y
         let load = math.max(v2 * track.climb_at(at) + GRAVITY * up.Y, 5)
-        most = math.max(most, nose_in(math.abs(side), fast, load, 0) / key, if math.abs(side) > SUDDEN { 2 } else { 0 })
+        most = math.max(most, nose_in(math.abs(side), fast, load, 0) / key, if math.abs(side) > SUDDEN and seconds * k / 10 < COMES { 2 } else { 0 })
     }
 
     most

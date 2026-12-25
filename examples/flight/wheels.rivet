@@ -179,7 +179,7 @@ pub fn touch(body: Body, inside: Inside, wheels: Wheels, stick: Stick) -> (Groun
             let slips = moves.Dot(side)
             let stops = mass * leg.share * 60 * 0.3
             let rough = if on_runway(at) { ROLLS } else { 0.12 }
-            let drags = bears * (rough + (if leg.brakes and stick.brake { BRAKES } else { 0 }))
+            let drags = bears * (rough + (if leg.brakes and stick.halts { BRAKES } else { 0 }))
             let angle = math.atan2(math.abs(slips), math.max(math.abs(along), 0.5))
             let holds = bears * HOLDS * math.min(angle / 0.12, 1)
             let push = lies * bears - way * math.clamp(along * stops, -drags, drags) - side * math.clamp(slips * stops, -holds, holds)
