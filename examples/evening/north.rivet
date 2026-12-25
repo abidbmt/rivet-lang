@@ -20,6 +20,9 @@ let PACE = 1.35
 let OFF_ROAD = 170 * METRE
 let ASIDE = 90 * METRE
 
+-- From so far a shot is heard.
+let HEARS = 250 * METRE
+
 -- So many stay in the house when the others go.
 let LAST = 2
 
@@ -102,12 +105,13 @@ fn raise(evening: Evening, band: Band, ways: Ways) {
     let squad = band.squad
     let men = evening.of_squad(squad.number)
     let marches = band.want != .Hold and not squad.arrived
-    let places: [Task] = if marches { [] } else { posts(ways, band.at, ahead_of_side(squad.side), band.strength) }
+    let stands = band.before and squad.eased
+    let places: [Task] = if marches or stands { [] } else { posts(ways, band.at, ahead_of_side(squad.side), band.strength) }
 
     for i in 1..math.min(band.count, 6) {
         let n = men.len() + i
 
-        let task = if marches { Task.Rest } else { places[math.min(n, places.len())] }
+        let task = if marches { Task.Rest } else if stands { stands_about(band.at, n) } else { places[math.min(n, places.len())] }
 
         let at = match task {
             Post(at, _, _) => at
@@ -124,6 +128,12 @@ fn raise(evening: Evening, band: Band, ways: Ways) {
     if band.count == 0 {
         band.real = true
     }
+}
+
+-- With the others in a ring in the open, and nobody looks for whoever comes.
+fn stands_about(at: Vector3, n: int) -> Task {
+    let off = CFrame.Angles(0, n * 2.1, 0).LookVector
+    Task.Post(at + off * 1.6 * METRE, -off, false)
 }
 
 fn dissolve(evening: Evening, band: Band) {
@@ -209,6 +219,16 @@ fn think_band(evening: Evening, band: Band, seconds: number, ways: Ways) {
     }
 
     band.at = middle / up.len()
+
+    if squad.eased {
+        if not alarmed(evening, band, up) {
+            return
+        }
+
+        squad.eased = false
+        band.since = evening.clock
+    }
+
     let fights = contact(evening, up)
 
     if not fights {
@@ -228,7 +248,7 @@ fn think_band(evening: Evening, band: Band, seconds: number, ways: Ways) {
     let late = evening.clock > (band.ends ?? math.huge)
 
     if band.before {
-        if fights and (fought > numbers.war.before_for or up.len() < band.strength) {
+        if fights and (fought > numbers.war.before_for or up.len() < LAST) {
             to_the_others(evening, band, up, ways)
         }
     } else if beaten and band.want == .Hold and band.ends == nil {
@@ -270,9 +290,18 @@ fn think_band(evening: Evening, band: Band, seconds: number, ways: Ways) {
     }
 }
 
--- So many stand before a place, where they are seen first, and run back to it once somebody comes.
+-- Whether those who reckoned with nobody do now: one of them saw somebody, or there was a shot.
+fn alarmed(evening: Evening, band: Band, up: [Trooper]) -> bool {
+    let clock = evening.clock
+    let shot = evening.men.any(|man| clock - man.fired < 3 and (man.at - band.at).Magnitude < HEARS)
+    shot or up.any(|man| man.foe_seen or man.scared > clock)
+}
+
+-- So many stand about before a place, where they are seen first, and run back to it once somebody has come.
 pub fn post_before(evening: Evening, place: Place, at: Vector3, count: int) {
-    add_band(evening, place, at, count).before = true
+    let band = add_band(evening, place, at, count)
+    band.before = true
+    band.squad.eased = true
 }
 
 -- Back over the open to those who hold the place, all of them at a run.

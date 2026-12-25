@@ -164,6 +164,9 @@ pub enum Why {
 
     -- His turn to go on.
     Turn
+
+    -- They know where he fires from.
+    Known
 }
 
 -- How somebody is, which shows in how he fights.
@@ -426,9 +429,12 @@ pub struct Squad {
     -- How far from the middle of a place they hold it, in metres.
     round: number = 26
 
-    -- While it holds a place: when it saw them come, and whether nobody fires until its leader says so.
+    -- When it saw them come to a place it holds, and whether nobody fires until its leader says so.
     came: number? = nil
     quiet: bool = false
+
+    -- Whether it reckons with nobody: then its men make out only who comes near.
+    eased: bool = false
 
     -- Where it falls back to, when too few of it are left.
     falls_back_to: Vector3? = nil

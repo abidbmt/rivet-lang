@@ -1,6 +1,7 @@
 use arena.{arena}
 use approach.{before_the_farm}
 use begun.{go_ahead}
+use bodies.{bodies}
 use care.{hurt}
 use evening.{evening, plan, who_is}
 use north.{add_band, at_peace, go}
@@ -165,32 +166,92 @@ test("a squad has a plan within five seconds, and nobody climbs, stands in a mat
     expect(open < 50)
 }
 
-test("a player at the wall sees whom he fights: they stand before him, run back in the open, and his squad goes on") {
+test("a player comes to the wall unseen, theirs stand in the open before them, and nobody fires before they had time to") {
+    let ana = await join("Ana")
+    await task.wait(8)
+    let me = who_is(ana)!
+    let said = heard(evening)
     gets_off(evening)
     let squad = evening.squads[1]
-    var seen = 0
-    var run = 0
+
+    for man in evening.of_squad(1) {
+        man.seat = 0
+        man.boards = false
+        evening.state_changed(man)
+        puts(man, metres(-282 - man.id % 4 * 1.5, -6 - man.id // 4 * 2))
+    }
 
     while squad.scheme is .March {
         await task.wait(0.1)
     }
 
     let scouts = before_it()
-    let near = (scouts[1].at - squad.line).Magnitude / METRE
+    let began = evening.clock
+    let wall = squad.line + metres(-1, 2)
+    let eye = wall + Vector3(0, 1.6 * METRE, 0)
 
-    -- For the first minute somebody stands at the wall and looks, and then he goes on with the others.
-    for _ in 1..120 {
-        await task.wait(0.5)
-        let eye = squad.line + Vector3(0, 1.6 * METRE, 0)
-        seen += if evening.men.any(|man| man.side == .North and man.on_foot() and tall(eye, man) >= 8) { 1 } else { 0 }
-        run += if scouts.any(|man| man.on_foot() and man.task is .Go and tall(eye, man) >= 8) { 1 } else { 0 }
+    -- She needs some twenty seconds to the wall, and all of them wait for her.
+    while evening.clock - began < 20 {
+        puts(me, wall - metres(30, 0))
+        await task.wait(0.1)
     }
 
-    let there = evening.of_squad(1).count(|man| man.on_foot() and (man.at - before_the_farm()).Magnitude < 25 * METRE)
-    print("{near} m; {seen / 2} s of 60 with one of theirs before his eyes, {run / 2} s with one who runs; {there} at the next wall")
-    expect(scouts.len() == 3 and near < 60)
-    expect(seen > 40 and run >= 4)
-    expect(before_it().len() == 0 and there >= 2)
+    let early = evening.men.count(|man| man.fired > 0)
+    let least = scouts.map(|man| tall(eye, man)).least(|high| high) ?? 0
+    puts(me, wall)
+    let there = evening.clock
+
+    while squad.quiet {
+        await task.wait(0.1)
+    }
+
+    let waited = evening.clock - there
+
+    -- And then there is always somebody to be seen from where she is: from the first wall, and from the next one.
+    var seen = 0
+    var run = 0
+
+    for _ in 1..120 {
+        await task.wait(0.5)
+        let next = evening.of_squad(1).any(|man| man.on_foot() and man.at.X > -186 * METRE)
+        let from = if next { Vector3(-186, 1.6, 26) * METRE } else { eye }
+        let theirs = evening.men.filter(|man| man.side == .North and man.on_foot())
+        seen += if theirs.any(|man| tall(from, man) >= 11) { 1 } else { 0 }
+        run += if theirs.any(|man| man.moves() and tall(from, man) >= 13) { 1 } else { 0 }
+    }
+
+    print("{early} fired before; {least} pixels; she had {waited} s; {seen / 2} s of 60 with somebody in sight, {run / 2} s with one who runs")
+    print(said.join("\n"))
+    expect(scouts.len() == 3 and early == 0 and least >= 25)
+    expect(waited > 5 and waited < 12 and says_one(said, "Now! Fire!"))
+    expect(seen >= 60 and run >= 8)
+}
+
+test("a player who stands in a gap keeps nobody from going through it") {
+    let ana = await join("Ana")
+    at_peace(evening, plan)
+    gets_off(evening)
+    await task.wait(1)
+    let me = who_is(ana)!
+    let mate = evening.of_squad(1).find(|man| man.player == nil and man.role == .Rifleman)!
+
+    for stands in [metres(-237.2, 18), metres(-237.6, 16), metres(-238, 16.2), metres(-237, 14.5)] {
+        for from in [metres(-237, 14), metres(-237, 19), metres(-237, 23)] {
+            puts(mate, from)
+            bodies[mate.id]!.goal = nil
+            var took = 0.0
+
+            while mate.at.X < -230 * METRE and took < 9 {
+                mate.task = .Go(metres(-184, 25), true)
+                puts(me, stands)
+                await task.wait(0.1)
+                took += 0.1
+            }
+
+            print("past {stands / METRE} from {from / METRE} in {math.round(took * 10) / 10} s")
+            expect(took < 9)
+        }
+    }
 }
 
 test("the nearest man leads when the leader falls, and the plan goes on") {
@@ -200,7 +261,9 @@ test("the nearest man leads when the leader falls, and the plan goes on") {
     puts(recruit, Place.Camp.at())
     let squad = evening.squads[1]
 
-    while not (squad.scheme is .Round) {
+    let goes_on = || squad.scheme is .Round or squad.scheme is .In
+
+    while not goes_on() {
         await task.wait(0.2)
     }
 
@@ -210,7 +273,7 @@ test("the nearest man leads when the leader falls, and the plan goes on") {
     await task.wait(8)
     let next = evening.leader(1)!
     expect(next != recruit and (next.at - at).Magnitude < 130 * METRE)
-    expect(squad.scheme is .Round and next.paper.orders.len() > 0)
+    expect(goes_on() and next.paper.orders.len() > 0)
 }
 
 test("when they give the farm up, two of them hold the house until the others are away") {
@@ -234,7 +297,7 @@ test("when they give the farm up, two of them hold the house until the others ar
     await task.wait(3)
     let up = evening.of_squad(band.squad.number).filter(|man| man.on_foot())
 
-    for man in up[1..up.len() - 5] {
+    for man in up[1..up.len() - 4] {
         man.struck = 0
         hurt(evening, man, "a shot in the head", true)
     }

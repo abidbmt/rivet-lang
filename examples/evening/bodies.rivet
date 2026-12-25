@@ -7,7 +7,7 @@ use people.{Evening, Task, Trooper}
 use rivet.walk.{ahead_of, right_of}
 use soldier.{Doing, Soldier, go, start}
 use truck.{seat_at}
-use ways.{Leg, ways}
+use ways.{Leg, clear, ways}
 
 -- The bodies of the programs: what a task asks for, done by the same hands a player has.
 
@@ -31,8 +31,10 @@ pub struct Program {
     was: Vector3 = Vector3.zero
     stuck: int = 0
 
-    -- Who stands near enough to walk into: a player, or one of the programs.
+    -- Who stands near enough to walk into: a player, or one of the programs. And on which side one goes past, 1 on their
+    -- left, -1 on their right: once it is chosen it stays so until one is past.
     beside: Soldier? = nil
+    side: int = 0
 }
 
 pub let bodies: [int: Program] = [:]
@@ -167,6 +169,7 @@ fn between(man: Soldier, other: Soldier) -> Vector3? {
 
 fn look_beside(evening: Evening, body: Program) {
     var least = AWAY
+    let was = body.beside
     body.beside = nil
 
     for man in evening.men {
@@ -183,6 +186,10 @@ fn look_beside(evening: Evening, body: Program) {
                 body.beside = other
             }
         }
+    }
+
+    if body.beside != was {
+        body.side = 0
     }
 }
 
@@ -216,13 +223,18 @@ fn make_room(body: Program) {
     let way = ahead * hands.walk.Y + right * hands.walk.X
     let to = off.Unit
     let into = math.max(way.Dot(to), 0)
-
-    -- Past him on the side that brings one on, if there is room.
     let left = to.Cross(Vector3.yAxis)
-    let first = if left.Dot(way) < -0.1 { -left } else { left }
-    let at = body.man.near.body.at
-    let round = if field.blocked(at + first * 0.7 * METRE, 0.27 * METRE, at.Y + 0.4 * METRE, at.Y + 1.6 * METRE) { -first } else { first }
-    let asked = way + (round - to) * into - to * math.max(1 - off.Magnitude / CLEAR, 0) * 2
+
+    if into == 0 {
+        body.side = 0
+    } else if body.side == 0 {
+        -- Past them on the side that brings one on, if there is room between them and a wall.
+        let first = if left.Dot(way) < -0.1 { -1 } else { 1 }
+        let there = other.near.body.at + left * first * 0.8 * METRE
+        body.side = if field.blocked(there, 0.27 * METRE, there.Y + 0.4 * METRE, there.Y + 1.6 * METRE) { -first } else { first }
+    }
+
+    let asked = way + (left * body.side - to) * into - to * math.max(1 - off.Magnitude / CLEAR, 0) * 2
     let goes = if asked.Magnitude > 1 { asked.Unit } else { asked }
     hands.walk = Vector2(goes.Dot(right), goes.Dot(ahead))
 }
@@ -301,7 +313,8 @@ pub fn move_bodies(evening: Evening, tick: int) {
                 } else if not aim_at(evening, field, body.who, man, body.aim, if behind { look } else { nil }, tick) {
                     -- One in three looks over what is there, the others wait on the knee. They look another way now and
                     -- then, and not without end: whoever turns has to be told to everybody near.
-                    hands.crouch = tick // (RATE * 4) % 3 != id % 3
+                    let eased = evening.squad_of(body.who)?.eased == true and not behind
+                    hands.crouch = not eased and tick // (RATE * 4) % 3 != id % 3
                     let turns = Random.new(tick // (RATE * 5) * 100 + id).NextNumber(-0.9, 0.9)
                     turn(body, look + ahead_of(math.atan2(-look.X, -look.Z) + turns) * 1.4)
                 }
@@ -385,7 +398,11 @@ fn walk_on(body: Program, run: bool, tick: int) -> bool {
     let leg = body.legs[body.leg]
     let off = Vector3(leg.at.X - near.at.X, 0, leg.at.Z - near.at.Z)
 
-    if off.Magnitude < 0.45 * METRE {
+    -- Where somebody stands on the way it is enough to be near, if one can go straight on from there.
+    let next = if body.leg < body.legs.len() { body.legs[body.leg + 1] } else { leg }
+    let near_it = body.beside != nil and next != leg and off.Magnitude < 1.4 * METRE and clear(field, near.at, next.at)
+
+    if off.Magnitude < 0.45 * METRE or near_it {
         -- In a climb the body stands where it began, and may be told to go right there: it goes on once it is down.
         if near.climb != nil {
             return false

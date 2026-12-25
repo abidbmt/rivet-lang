@@ -142,6 +142,11 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     let gathers = squad != nil and squad.scheme is .Round and who.job == .Round and not squad.told_there and not scared
     let quiet = gathers or squad?.quiet == true
 
+    -- Whoever hasn't fired yet hasn't got the range.
+    if quiet {
+        aim.off = 1
+    }
+
     let hidden = covered and (aim.down or gathers or changes or rifle.rounds == 0)
     hands.legs.crouch = hidden or not covered
     hands.legs.aim = not hidden and not hands.legs.run
