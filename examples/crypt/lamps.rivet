@@ -56,8 +56,8 @@ client var eyes: PointLight? = nil
 
 client fn burn(at: CFrame, parent: Instance, number: int) {
     let place = spot(at * CFrame(FLAME), parent)
-    let light = PointLight(Range: 14 * METRE, Brightness: 1.4, Color: FIRE, Shadows: true, Parent: place)
-    fires.push(Fire(light: light, bright: 1.4, beat: number * 7.3))
+    let light = PointLight(Range: 12 * METRE, Brightness: 1.5, Color: FIRE, Shadows: true, Parent: place)
+    fires.push(Fire(light: light, bright: 1.5, beat: number * 7.3))
 
     ParticleEmitter(
         Texture: Motes.flame,
@@ -163,8 +163,8 @@ client fn gild(shrine: CFrame, parent: Instance) {
 }
 
 client fn light_ring(at: CFrame, parent: Instance, number: int) {
-    let light = PointLight(Range: 13 * METRE, Brightness: 0.75, Color: CANDLE, Shadows: true, Parent: spot(at * CFrame(RING), parent))
-    fires.push(Fire(light: light, bright: 0.75, beat: number * 3.1 + 100))
+    let light = PointLight(Range: 11 * METRE, Brightness: 0.5, Color: CANDLE, Shadows: true, Parent: spot(at * CFrame(RING), parent))
+    fires.push(Fire(light: light, bright: 0.5, beat: number * 3.1 + 100))
 
     ParticleEmitter(
         Texture: Motes.flame,
@@ -201,8 +201,8 @@ pub client fn light_up(plan: Plan, parent: Instance) {
     }
 
     eyes = PointLight(Range: 12 * METRE, Brightness: 0.4, Color: Color3.fromRGB(214, 224, 255), Parent: spot(CFrame(), parent))
-    Lighting.Ambient = Color3.fromRGB(74, 74, 86)
-    Lighting.OutdoorAmbient = Color3.fromRGB(74, 74, 86)
+    Lighting.Ambient = Color3.fromRGB(58, 62, 80)
+    Lighting.OutdoorAmbient = Color3.fromRGB(58, 62, 80)
     Lighting.Brightness = 0
     Lighting.ClockTime = 0
     Lighting.EnvironmentDiffuseScale = 0
