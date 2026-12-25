@@ -289,7 +289,7 @@ pub fn sim[G: Ground](car: Car, hands: Hands, ground: G, out: Push) {
 
                 if brakes {
                     let part = if is_front { BRAKE_FRONT / 2 } else { (1 - BRAKE_FRONT) / 2 }
-                    stops = -gas * (BRAKE + pressed(fast)) * part
+                    stops = math.max(-gas * (BRAKE + pressed(fast)) * part, 10)
                 }
 
                 let slack = (LETS - math.min(askew, 1) * EASES) * PULL_BEST * math.max(math.abs(along), 20)

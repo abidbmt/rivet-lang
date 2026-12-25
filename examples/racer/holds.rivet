@@ -1,0 +1,125 @@
+-- What always has to hold in a race, whatever is pressed. The game says so in its tests and in random play.
+
+use rivet.holds.{grows}
+use track.{Track}
+use course.{course}
+use car.{Car, Hands, put}
+use world.{World, add, step}
+use numbers.{FASTEST, STEP, TUMBLES}
+
+-- What always holds in the race, whoever drives and whatever they press.
+
+fn who(world: World, seat: int) -> string {
+    let car = world.cars[seat]
+    string.format("car %d at %.1f studs of the road, %.0f studs a second", seat, car.s, car.speed.Magnitude)
+}
+
+fn broken(v: Vector3) -> bool {
+    v != v or v.Magnitude == math.huge
+}
+
+-- What is wrong with the server's cars, asked once a frame.
+pub struct Watch {
+    world: World
+    track: Track
+
+    -- For how many frames in a row two cars have been in each other, and each car has lain below the road.
+    inside: [string: int] = [:]
+    below: [int: int] = [:]
+    was: [int: Vector3] = [:]
+
+    fn wrong(self) -> string? {
+        for (seat, car) in self.world.cars.enumerate() {
+            if not car.there {
+                self.was.remove(seat)
+                continue
+            }
+
+            if let how = self.whole(car) ?? self.placed(seat, car) ?? self.apart(seat, car) {
+                return "{who(self.world, seat)}: {how}"
+            }
+        }
+
+        nil
+    }
+
+    fn whole(self, car: Car) -> string? {
+        if broken(car.at) or broken(car.speed) or broken(car.look) or broken(car.up) or broken(car.spin) {
+            return "something of it is no number"
+        }
+
+        if car.speed.Magnitude > FASTEST + 1 or car.spin.Magnitude > TUMBLES + 0.01 {
+            return "too fast, turning at {car.spin.Magnitude}"
+        }
+
+        let square = math.abs(car.look.Magnitude - 1) < 0.01 and math.abs(car.up.Magnitude - 1) < 0.01 and math.abs(car.look.Dot(car.up)) < 0.01
+        if square { nil } else { "its nose and its roof aren't square" }
+    }
+
+    fn placed(self, seat: int, car: Car) -> string? {
+        let (high, _, _) = self.track.above(car.at, car.s)
+        self.below[seat] = if car.lost == 0 and high < -1 and high > -6 { (self.below[seat] ?? 0) + 1 } else { 0 }
+
+        if self.below[seat]! > 30 {
+            return "it stays {high} above the road"
+        }
+
+        let far = (car.at - (self.was[seat] ?? car.at)).Magnitude
+        self.was[seat] = car.at
+        let (middle, _, _) = self.track.frame(car.s)
+
+        -- Up to six steps are made up for in a frame. Whoever is put back stands over the middle.
+        if far > FASTEST * STEP * 7 and (car.at - middle).Magnitude > 45 {
+            return "it jumped {far} studs"
+        }
+
+        nil
+    }
+
+    fn apart(self, seat: int, car: Car) -> string? {
+        for (other, it) in self.world.cars.enumerate() {
+            if other <= seat {
+                continue
+            }
+
+            let key = "{seat} {other}"
+            self.inside[key] = if it.there and (car.at - it.at).Magnitude < 3 { (self.inside[key] ?? 0) + 1 } else { 0 }
+
+            if self.inside[key]! > 20 {
+                return "it is stuck in {who(self.world, other)}"
+            }
+        }
+
+        nil
+    }
+}
+
+-- How a car does that stands on the start straight at `fast`, with these hands, after `seconds`.
+fn does(fast: number, seconds: number, hands: Hands) -> Car {
+    let track = course()
+    let world = World()
+    let car = Car()
+    add(world, car)
+    put(car, track, 200, 0, fast)
+
+    for _ in 1..math.round(seconds * 60) {
+        step(world, [hands], track)
+    }
+
+    car
+}
+
+fn aside(car: Car) -> number {
+    let (_, floor, _) = course().above(car.at, car.s)
+    let (_, ahead, _) = course().frame(car.s)
+    math.deg(math.asin(math.clamp(car.look.Dot(ahead.Cross(floor)), -1, 1)))
+}
+
+test("each control does something, and more of it does more") {
+    grows("gas", [-1, -0.5, 0, 0.5, 1], |gas| does(200, 1, Hands(gas: gas)).speed.Magnitude, by: 3)
+    grows("steering", [-1, -0.5, 0, 0.5, 1], |steer| aside(does(200, 0.5, Hands(gas: 0.5, steer: steer))), by: 2)
+    let plain = does(250, 1, Hands(gas: 1)).speed.Magnitude
+    expect(does(250, 1, Hands(gas: 1, jet: true)).speed.Magnitude > plain + 20)
+    let slid = aside(does(200, 0.5, Hands(gas: 0.5, steer: 1, slide: 1)))
+    expect(slid > aside(does(200, 0.5, Hands(gas: 0.5, steer: 1))) + 2)
+}

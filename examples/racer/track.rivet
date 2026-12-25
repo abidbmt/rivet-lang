@@ -31,6 +31,9 @@ pub struct Track {
     rail_left: [bool] = []
     rail_right: [bool] = []
 
+    -- How much of what the tyres hold a computer driver uses on it, every 200 studs. Empty: the same everywhere.
+    known: [number] = []
+
     -- How far the road goes to each side, measured on it, and half the width of a hole in its middle.
     left: [number] = []
     right: [number] = []
