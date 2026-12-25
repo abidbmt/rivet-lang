@@ -262,6 +262,27 @@ return function(S, sides)
 	local last_screen = ""
 	local last_words = ""
 
+	-- A text whose labels are all other ones each time one looks is made anew every frame, and Roblox never gets to show it.
+	local labels, before, renewed = {}, {}, {}
+	local function is_new(label, text: string)
+		labels[text] = labels[text] or {}
+		labels[text][label] = true
+	end
+
+	local function look_for_new()
+		for text, now in labels do
+			local stays = before[text] == nil
+			for label in now do
+				stays = stays or before[text][label] ~= nil
+			end
+			renewed[text] = if stays then 0 else (renewed[text] or 0) + 1
+			if renewed[text] == 20 then
+				say("R", text)
+			end
+		end
+		before, labels = labels, {}
+	end
+
 	local function words(laid, list, off: { number })
 		local function walk(node)
 			for _, k in node.kids do
@@ -281,6 +302,7 @@ return function(S, sides)
 						if text ~= "" and mx > cut[1] and mx < cut[3] and my > cut[2] and my < cut[4] then
 							local box = string.format("%.0f %.0f %.0f %.0f", k.said.x + off[1], k.said.y + off[2], k.said.wide, k.said.high)
 							table.insert(list, `{box} {if x:IsA("GuiButton") then "button" else "text"} {text}`)
+							is_new(x, text)
 						end
 					end
 					walk(k)
@@ -481,6 +503,7 @@ return function(S, sides)
 		try("the world", world, side.services.Workspace, now, camera.CFrame.Position)
 		local said = screen(side)
 		try("the signs", signs, side, said)
+		look_for_new()
 		try("the sounds", sounds, side)
 		local all = table.concat(said, " ~~ ")
 		if all ~= last_words then

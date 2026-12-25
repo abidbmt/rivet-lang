@@ -35,9 +35,10 @@ The ring at the mouse is red, with the reason, where a click would do nothing.
 
 ## What one hears
 
-The ears are halfway between the camera and the ground, so a fight one goes near to gets loud (`noises.rivet`). Some
-nine shots a second are heard of the hundreds one sees, the nearest first; theirs are deeper than ours. Squads in
-trouble out of sight call over the radio, and it says who holds what (`radio.rivet`).
+The ears are halfway between the camera and the ground, so a fight one goes near to gets loud, and from high up it is
+far off (`noises.rivet`). Hundreds of shots a second are seen and some ten heard, the nearest first, fewer from high up;
+theirs are deeper than ours. Squads in trouble out of sight call over the radio, and it says who holds what
+(`radio.rivet`).
 
 ## What decides the war
 
