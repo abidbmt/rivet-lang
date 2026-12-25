@@ -700,3 +700,65 @@ fn assets_upload_once_and_their_ids_go_in() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A file of a package from a folder goes up once: its id is kept beside the
+/// package, so another game that uses it, here through a package of its own,
+/// uploads nothing.
+#[test]
+fn a_package_s_files_upload_once_for_every_game() {
+    let dir = std::env::temp_dir().join(format!("rivet-assets-kit-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let game = root().join("tests/roblox/assets");
+    for f in ["credits.toml", "sounds/chime.wav"] {
+        let to = dir.join("kit").join(f);
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::copy(game.join(f), to).unwrap();
+    }
+    let write = |file: &str, text: &str| {
+        let to = dir.join(file);
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::write(to, text).unwrap();
+    };
+    write(
+        "kit/lib.rivet",
+        "pub asset struct Bell {\n    @file(\"sounds/chime.wav\")\n    chime: Sound\n}\n\npub fn ring(x: Part) {\n    Bell.of(x).chime.Play()\n}\n",
+    );
+    write(
+        "town/lib.rivet",
+        "use kit.{ring}\n\npub fn toll(x: Part) {\n    ring(x)\n}\n",
+    );
+    write("town/rivet.toml", "[packages]\nkit = \"../kit\"\n");
+    write("one/main.rivet", "use kit.{ring}\n\nring(Part())\n");
+    write("one/rivet.toml", "[packages]\nkit = \"../kit\"\n");
+    write("two/main.rivet", "use town.{toll}\n\ntoll(Part())\n");
+    write("two/rivet.toml", "[packages]\ntown = \"../town\"\n");
+
+    let world = Arc::new(Mutex::new(World::default()));
+    let base = stand_in(world.clone());
+    for g in ["one", "two"] {
+        let at = dir.join(g);
+        let at = at.to_str().unwrap();
+        let (ok, out) = rivet(&base, &["check", at]);
+        assert!(ok == (g == "two"), "{out}");
+        assert_eq!(out.contains("isn't on Roblox yet"), g == "one", "{out}");
+        let (ok, out) = rivet(&base, &["assets", at, "77"]);
+        assert!(ok, "{out}");
+        if g == "one" {
+            assert_eq!(out, "uploaded ../kit/sounds/chime.wav: 9001\n");
+        } else {
+            assert_eq!(
+                out,
+                "its one file is on Roblox already, as assets.lock says\n"
+            );
+        }
+        let (ok, out) = rivet(&base, &["build", at]);
+        assert!(ok, "{out}");
+        let luau = std::fs::read_to_string(dir.join(g).join("build/luau/main.luau")).unwrap();
+        assert!(luau.contains(r#"id = "rbxassetid://9001""#), "{luau}");
+        assert!(!dir.join(g).join("assets.lock").exists());
+    }
+    assert_eq!(world.lock().unwrap().uploads.len(), 1);
+    let lock = std::fs::read_to_string(dir.join("kit/assets.lock")).unwrap();
+    assert!(lock.contains("file = \"sounds/chime.wav\""), "{lock}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

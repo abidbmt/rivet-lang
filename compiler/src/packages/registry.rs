@@ -263,7 +263,7 @@ impl Registry {
     /// alone, and checks them against the index's hash.
     pub fn fetch(&self, name: &str, release: &Release, to: &Path) -> Result<(), String> {
         let from = self.root.join(name).join(release.version.to_string());
-        super::copy_rivet(&from, to)?;
+        super::copy_rivet(&from, to, true)?;
         let got = files_hash(to)?;
         if got != release.blake3 {
             return Err(format!(
@@ -279,8 +279,7 @@ impl Registry {
 /// package, `/` between folders, then its length and its bytes, in the
 /// paths' order.
 pub fn files_hash(dir: &Path) -> Result<String, String> {
-    let mut files = Vec::new();
-    super::rivet_package_files(dir, dir, &mut files)?;
+    let files = super::whole_package_files(dir)?;
     let mut named: Vec<(String, PathBuf)> = files
         .into_iter()
         .map(|p| {
@@ -419,7 +418,7 @@ fn put(reg: &Registry, dir: &Path, name: &str, version: &Version) -> Result<(), 
         ));
     }
     let to = reg.root.join(name).join(version.to_string());
-    super::copy_rivet(dir, &to)?;
+    super::copy_rivet(dir, &to, true)?;
     let hash = files_hash(&to)?;
     let index = reg.root.join(name).join(INDEX);
     let mut text = std::fs::read_to_string(&index).unwrap_or_else(|_| {
@@ -439,7 +438,7 @@ fn check(dir: &Path, log: &mut dyn FnMut(&str)) -> Result<(), String> {
     let scratch = std::env::temp_dir().join(format!("rivet-publish-check-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&scratch);
     let result = (|| {
-        super::copy_rivet(dir, &scratch)?;
+        super::copy_rivet(dir, &scratch, true)?;
         std::fs::write(scratch.join("main.rivet"), "").map_err(|e| e.to_string())?;
         super::install(&scratch, log)?;
         let file = crate::project::load(&scratch)?;

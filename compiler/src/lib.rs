@@ -423,7 +423,7 @@ fn checked(file: &SourceFile) -> Result<(typed::Program, Vec<Diagnostic>), Vec<D
         if let Some(id) = file.assets.get(f) {
             item.id = format!("rbxassetid://{id}");
         } else if let Some(folder) = &file.in_studio {
-            item.id = format!("rbxasset://{folder}/{f}");
+            item.id = format!("rbxasset://{folder}/{}", assets::in_content(f));
         }
     }
     let warnings = lints::lint(&tree, &program, &names, file);

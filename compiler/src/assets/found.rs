@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use super::glb::Glb;
 use super::model::{self, Model, Piece};
-use crate::packages::toml;
+use crate::packages::{Kit, toml};
 use crate::place::Dom;
 
 /// The file beside `rivet.toml` that says whose each asset is.
@@ -45,7 +45,8 @@ pub struct Credit {
     pub source: String,
     pub license: String,
     pub taken: String,
-    pub line: usize,
+    /// Where it is written: `credits.toml:12`.
+    pub at: String,
 }
 
 impl Credit {
@@ -118,6 +119,8 @@ pub struct Found {
     pub locked: Vec<super::Locked>,
     /// The triangles of each mesh on Roblox somebody counted.
     pub meshes: HashMap<u64, u64>,
+    /// The Rivet packages, whose files are in folders of their own.
+    pub kits: Vec<Kit>,
 }
 
 thread_local! {
@@ -144,7 +147,7 @@ pub fn here() -> Option<Arc<Found>> {
 }
 
 /// Each path the text names with `@file`.
-fn named(text: &str) -> Vec<String> {
+pub fn named(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for piece in text.split("@file(").skip(1) {
         if let Some(path) = piece
@@ -159,20 +162,57 @@ fn named(text: &str) -> Vec<String> {
     out
 }
 
-/// The game's assets, as the text of its files names them.
-pub fn find(dir: &Path, root: &Path, text: &str) -> Result<Found, String> {
-    let (locked, meshes) = super::read_all(dir)?;
+/// The Rivet packages of the game a folder is, or is a place of, each with
+/// its folder as a path from this one.
+pub fn kits(
+    dir: &Path,
+    root: &Path,
+    installed: &crate::packages::Installed,
+) -> Result<Vec<Kit>, String> {
+    let mut kits = installed.sources()?;
+    if dir != root {
+        for k in kits.iter_mut().filter(|k| !Path::new(&k.at).is_absolute()) {
+            k.at = format!("../{}", k.at);
+        }
+    }
+    Ok(kits)
+}
+
+/// The game's assets, as its files name them: each file's path in the game,
+/// and its text.
+pub fn find<'a>(
+    dir: &Path,
+    root: &Path,
+    kits: Vec<Kit>,
+    files: impl Iterator<Item = (&'a str, &'a str)>,
+) -> Result<Found, String> {
+    let (mut locked, mut meshes) = (Vec::new(), HashMap::new());
+    for k in &kits {
+        let (theirs, counted) = super::read_all(&dir.join(&k.at))?;
+        locked.extend(theirs.into_iter().map(|l| super::Locked {
+            file: format!("{}/{}", k.at, l.file),
+            ..l
+        }));
+        meshes.extend(counted);
+    }
+    let own = super::read_all(dir)?;
+    locked.extend(own.0);
+    meshes.extend(own.1);
     let mut found = Found {
         dir: dir.to_path_buf(),
-        credits: credits(dir, root)?,
+        credits: credits(dir, root, &kits)?,
         limits: limits(root)?,
         locked,
         meshes,
+        kits,
         ..Found::default()
     };
-    for path in named(text) {
-        let file = read(&dir.join(&path));
-        found.files.insert(path, file);
+    for (part, text) in files {
+        for path in named(text) {
+            let path = found.key(part, &path);
+            let file = read(&dir.join(&path));
+            found.files.insert(path, file);
+        }
     }
     Ok(found)
 }
@@ -264,9 +304,25 @@ impl File {
     }
 }
 
-/// The game's `credits.toml`; none when it has none.
-fn credits(dir: &Path, root: &Path) -> Result<Vec<Credit>, String> {
-    let Some((path, text)) = [dir, root].iter().find_map(|d| {
+/// The game's `credits.toml`, then each package's own, whose files are then
+/// named from the game's folder too.
+fn credits(dir: &Path, root: &Path, kits: &[Kit]) -> Result<Vec<Credit>, String> {
+    let mut out = credits_of(&[dir, root])?;
+    for k in kits {
+        for mut c in credits_of(&[&dir.join(&k.at)])? {
+            c.files
+                .iter_mut()
+                .for_each(|f| *f = format!("{}/{f}", k.at));
+            c.at = format!("{}/{}", k.at, c.at);
+            out.push(c);
+        }
+    }
+    Ok(out)
+}
+
+/// The `credits.toml` of the first of these folders to have one.
+fn credits_of(folders: &[&Path]) -> Result<Vec<Credit>, String> {
+    let Some((path, text)) = folders.iter().find_map(|d| {
         let path = d.join(CREDITS);
         Some((path.clone(), std::fs::read_to_string(&path).ok()?))
     }) else {
@@ -285,7 +341,7 @@ fn credits(dir: &Path, root: &Path) -> Result<Vec<Credit>, String> {
             )));
         }
         let mut c = Credit {
-            line: t.line,
+            at: format!("{CREDITS}:{}", t.line),
             ..Credit::default()
         };
         for (key, value, line) in &t.entries {
@@ -324,10 +380,10 @@ fn credits(dir: &Path, root: &Path) -> Result<Vec<Credit>, String> {
     Ok(out)
 }
 
-/// `rivet.credits`, whose list is the game's `credits.toml`.
-pub fn credits_in(module: &str, dir: &Path, root: &Path) -> Result<String, String> {
+/// `rivet.credits`, whose list is the game's `credits.toml`, and its packages'.
+pub fn credits_in(module: &str, dir: &Path, root: &Path, kits: &[Kit]) -> Result<String, String> {
     let mut list = String::from("[\n");
-    for c in credits(dir, root)? {
+    for c in credits(dir, root, kits)? {
         // The name of its first file, where nobody gave it one.
         let first = c.files.first().map_or("", String::as_str);
         let name = match c.name.as_str() {
@@ -392,6 +448,34 @@ fn limits(root: &Path) -> Result<Limits, String> {
 }
 
 impl Found {
+    /// A file as the game knows it: the path from the game's folder, of what
+    /// a file of code names from its own, the game's or its package's.
+    pub fn key(&self, part: &str, path: &str) -> String {
+        let of = crate::source::package_of(part);
+        match self.kits.iter().find(|k| Some(k.folder.as_str()) == of) {
+            Some(k) => format!("{}/{path}", k.at),
+            None => path.to_string(),
+        }
+    }
+
+    /// The package a file is in, and its path there; `None` for the game's.
+    pub fn kit<'a>(&self, key: &'a str) -> Option<(&Kit, &'a str)> {
+        self.kits.iter().find_map(|k| {
+            let rest = key.strip_prefix(k.at.as_str())?.strip_prefix('/')?;
+            Some((k, rest))
+        })
+    }
+
+    /// The folder that says whose a file is and keeps its id, from the
+    /// game's, and the file's path there: its package's own, or the game's
+    /// (`""`), for a package fetched too, whose folder is only a copy.
+    pub fn keeper<'a>(&self, key: &'a str) -> (&str, &'a str) {
+        match self.kit(key) {
+            Some((k, path)) if !k.fetched => (&k.at, path),
+            _ => ("", key),
+        }
+    }
+
     pub fn file(&self, path: &str) -> Option<&Arc<File>> {
         self.files.get(path).and_then(Option::as_ref)
     }
@@ -418,9 +502,10 @@ impl Found {
     /// in it and another file of the folder holds the same.
     pub fn renamed(&self, path: &str) -> Option<String> {
         let was = &self.lock(path)?.hash;
+        let own = self.kit(path).map_or("", |(k, _)| &k.at);
         let mut folders = vec![
             self.dir.join(path).parent()?.to_path_buf(),
-            self.dir.clone(),
+            self.dir.join(own),
         ];
         folders.dedup();
         for folder in folders {
@@ -464,7 +549,7 @@ impl Found {
         let mut whole = false;
         for c in self.credits.iter().filter(|c| c.covers(path)) {
             if let Some(w) = c.wrong() {
-                return Some(Uncredited::Wrong(c.line, w));
+                return Some(Uncredited::Wrong(c.at.clone(), w));
             }
             whole = true;
         }
@@ -475,10 +560,11 @@ impl Found {
 /// Why nobody can say the game may use a file.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Uncredited {
-    /// `credits.toml` doesn't name it.
+    /// No `credits.toml` names it.
     Nowhere,
-    /// Its credit, at that line, leaves something out or forbids the game.
-    Wrong(usize, String),
+    /// Its credit, there (`credits.toml:12`), leaves something out or forbids
+    /// the game.
+    Wrong(String, String),
 }
 
 /// An animation's length in seconds and its moments, in order.

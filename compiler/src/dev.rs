@@ -47,7 +47,14 @@ fn snapshot(dir: &Path) -> Snapshot {
     }
     let mut out = Vec::new();
     walk(dir, &mut out);
+    // A package from a folder is changed there; its copy here is the build's.
+    for kit in crate::packages::from_folders(dir) {
+        let copy = dir.join(crate::packages::FOLDER).join(&kit.folder);
+        out.retain(|f| !f.0.starts_with(&copy));
+        walk(&dir.join(&kit.at), &mut out);
+    }
     out.sort();
+    out.dedup();
     out
 }
 

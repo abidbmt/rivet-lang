@@ -141,6 +141,12 @@ impl SourceFile {
             .clone()
     }
 
+    /// The text of the file at `i` of `parts`.
+    pub fn text_of(&self, i: usize) -> &str {
+        let end = self.parts.get(i + 1).map(|p| p.start as usize);
+        &self.text[self.parts[i].start as usize..end.unwrap_or(self.text.len())]
+    }
+
     pub fn new(name: impl Into<String>, text: impl Into<String>) -> SourceFile {
         let text = text.into();
         let line_starts = line_starts(&text);

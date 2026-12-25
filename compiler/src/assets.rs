@@ -36,6 +36,10 @@ use found::{File, Found, Holds, Uncredited};
 /// The file beside `rivet.toml` that keeps the ids.
 pub const LOCK: &str = "assets.lock";
 
+/// The service whose folder in `place/` holds a game's or a package's
+/// materials.
+pub const MATERIALS: &str = "MaterialService";
+
 /// One uploaded file.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Locked {
@@ -101,9 +105,20 @@ pub fn read(dir: &Path) -> Result<Vec<Locked>, String> {
     Ok(read_all(dir)?.0)
 }
 
-/// Each file's id, for the compiler.
-pub fn ids(dir: &Path) -> Result<HashMap<String, u64>, String> {
-    Ok(read(dir)?.into_iter().map(|l| (l.file, l.id)).collect())
+/// Each file's id, for the compiler. The first of a file's counts.
+pub fn ids(locked: &[Locked]) -> HashMap<String, u64> {
+    locked
+        .iter()
+        .rev()
+        .map(|l| (l.file.clone(), l.id))
+        .collect()
+}
+
+/// Where a file stands under the game's folder in Studio's content folder: a
+/// package's, `../kit/art/tree.png`, as `kit/art/tree.png`.
+pub fn in_content(key: &str) -> String {
+    let parts = key.split('/').filter(|p| !p.is_empty() && *p != "..");
+    parts.collect::<Vec<_>>().join("/").replace(':', "")
 }
 
 /// The lock as text, sorted by file, then the meshes by number.
@@ -299,7 +314,7 @@ pub fn models(program: &crate::typed::Program, file: &SourceFile) -> Vec<Kept> {
         let def = &program.structs[sid as usize];
         let mut dom = match &read.holds {
             Holds::Glb(_, m) => {
-                let variants = variants.get_or_insert_with(|| variants_of(&found.dir));
+                let variants = variants.get_or_insert_with(|| variants_of(found));
                 m.dom(&item.name, found.made(path).as_ref(), variants)
             }
             Holds::Roblox(dom, _) => dom.clone(),
@@ -335,12 +350,20 @@ pub fn models(program: &crate::typed::Program, file: &SourceFile) -> Vec<Kept> {
     out
 }
 
-/// The MaterialVariants a game keeps in `place/MaterialService`, by name,
-/// each with the material it is one of.
-fn variants_of(dir: &Path) -> HashMap<String, u32> {
+/// The MaterialVariants a game and its packages keep in
+/// `place/MaterialService`, by name, each with the material it is one of. The
+/// game's own come last, so they win.
+fn variants_of(found: &Found) -> HashMap<String, u32> {
     let mut out = HashMap::new();
-    let folder = dir.join(crate::project::KEPT).join("MaterialService");
-    for e in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+    let kits = found.kits.iter().map(|k| k.at.as_str());
+    let files = kits.chain([""]).flat_map(|at| {
+        let place = found.dir.join(at).join(crate::project::KEPT);
+        std::fs::read_dir(place.join(MATERIALS))
+            .into_iter()
+            .flatten()
+            .flatten()
+    });
+    for e in files {
         let Ok(dom) = crate::project::read_kept(&e.path()) else {
             continue;
         };
@@ -558,7 +581,7 @@ pub fn report(dir: &Path) -> Result<String, String> {
                 1 => "one file".into(),
                 n => format!("{n} files"),
             },
-            credit_help(&without)
+            credit_help(&found, &without)
         ));
     }
     Ok(out)
@@ -622,17 +645,21 @@ pub fn upload(dir: &Path, place: u64) -> Result<String, String> {
     let file = crate::project::load(dir)?;
     let found = file.found.clone().unwrap_or_default();
     let wanted = wanted(&file)?;
-    let (mut locked, mut meshes) = read_all(dir)?;
+    // A package's own files keep their ids in its own lock, so the next game
+    // that uses it uploads nothing: each lock, by its folder.
+    let mut locks: Vec<(&str, Lock)> = vec![("", read_all(dir)?)];
+    for k in found.kits.iter().filter(|k| !k.fetched) {
+        locks.push((&k.at, read_all(&dir.join(&k.at))?));
+    }
     // Whose a file is comes before anything is public.
     let mut nobodys = Vec::new();
     for w in &wanted {
         match found.uncredited(w.path()) {
             Some(Uncredited::Nowhere) if !nobodys.contains(&w.path()) => nobodys.push(w.path()),
-            Some(Uncredited::Wrong(line, why)) => {
+            Some(Uncredited::Wrong(at, why)) => {
                 return Err(format!(
-                    "nothing is uploaded: `{}`'s credit, {}:{line}, {why}",
-                    w.path(),
-                    found::CREDITS
+                    "nothing is uploaded: `{}`'s credit, {at}, {why}",
+                    w.path()
                 ));
             }
             _ => {}
@@ -641,7 +668,7 @@ pub fn upload(dir: &Path, place: u64) -> Result<String, String> {
     if !nobodys.is_empty() {
         return Err(format!(
             "nothing is uploaded before it says whose it is: {}",
-            credit_help(&nobodys)
+            credit_help(&found, &nobodys)
         ));
     }
     let mut said = String::new();
@@ -659,7 +686,10 @@ pub fn upload(dir: &Path, place: u64) -> Result<String, String> {
                 bytes.len() / (1024 * 1024)
             ));
         }
-        let kept = locked.iter().find(|l| l.file == w.key && l.hash == h);
+        let kept = found.locked.iter().find(|l| l.file == w.key && l.hash == h);
+        let (at, key) = found.keeper(&w.key);
+        let (_, (locked, meshes)) = locks.iter_mut().find(|l| l.0 == at).unwrap();
+        let folder = dir.join(at);
         let made = dir.join(made_file(path));
         let id = match kept {
             Some(_) if w.kind != Kind::Model || made.is_file() => continue,
@@ -674,13 +704,13 @@ pub fn upload(dir: &Path, place: u64) -> Result<String, String> {
                     }
                 };
                 let id = upload_one(&bytes, w, &who)?;
-                locked.retain(|l| l.file != w.key);
+                locked.retain(|l| l.file != key);
                 locked.push(Locked {
-                    file: w.key.clone(),
+                    file: key.to_string(),
                     hash: h,
                     id,
                 });
-                write(dir, &locked, &meshes)?;
+                write(&folder, locked, meshes)?;
                 said.push_str(&format!("uploaded {}: {id}\n", w.key));
                 id
             }
@@ -698,7 +728,7 @@ pub fn upload(dir: &Path, place: u64) -> Result<String, String> {
                 meshes.insert(mesh, *shape);
             }
             std::fs::write(&made, dom.write()?).map_err(|e| format!("{}: {e}", made.display()))?;
-            write(dir, &locked, &meshes)?;
+            write(&folder, locked, meshes)?;
         }
     }
     // The meshes of models kept in Roblox's own format, in the place or named.
@@ -714,7 +744,7 @@ pub fn upload(dir: &Path, place: u64) -> Result<String, String> {
         });
     for dom in kept.iter().map(|k| &k.dom).chain(doms) {
         for m in dom.instances.iter().filter_map(model::mesh_of) {
-            if !meshes.contains_key(&m) && !unknown.contains(&m) {
+            if !found.meshes.contains_key(&m) && !unknown.contains(&m) {
                 unknown.push(m);
             }
         }
@@ -731,14 +761,24 @@ pub fn upload(dir: &Path, place: u64) -> Result<String, String> {
                 "{missed} meshes belong to others, who don't let anybody count them\n"
             ));
         }
+        let (locked, meshes) = &mut locks[0].1;
         meshes.extend(counts);
-        write(dir, &locked, &meshes)?;
+        write(dir, locked, meshes)?;
     }
-    // A file no `@file` names any more leaves the lock.
-    let before = locked.len();
-    locked.retain(|l| wanted.iter().any(|w| w.key == l.file));
-    if locked.len() != before {
-        write(dir, &locked, &meshes)?;
+    // A file no `@file` names any more leaves the lock. A package's stays for
+    // as long as its code names it, whatever this game does with it.
+    for (at, (locked, meshes)) in &mut locks {
+        let before = locked.len();
+        locked.retain(|l| match *at {
+            "" => wanted.iter().any(|w| w.key == l.file),
+            at => {
+                let path = l.file.split('#').next().unwrap();
+                found.files.contains_key(&format!("{at}/{path}"))
+            }
+        });
+        if locked.len() != before {
+            write(&dir.join(*at), locked, meshes)?;
+        }
     }
     if said.is_empty() {
         said = format!(
@@ -766,16 +806,33 @@ fn counted(m: &model::Model) -> Vec<u64> {
     out
 }
 
-/// The lines `credits.toml` needs for these files.
-pub fn credit_help(paths: &[&str]) -> String {
+/// The lines `credits.toml` needs for these files; those a package lacks go
+/// in its own.
+pub fn credit_help(found: &Found, paths: &[&str]) -> String {
+    let mut by: Vec<(&str, Vec<&str>)> = Vec::new();
+    for p in paths {
+        let (at, path) = found.keeper(p);
+        match by.iter_mut().find(|b| b.0 == at) {
+            Some(b) => b.1.push(path),
+            None => by.push((at, vec![path])),
+        }
+    }
+    let each: Vec<String> = by.iter().map(|(at, paths)| credit_in(at, paths)).collect();
+    each.join("\nand ")
+}
+
+fn credit_in(at: &str, paths: &[&str]) -> String {
     let list: Vec<String> = paths.iter().map(|p| format!("\"{p}\"")).collect();
+    let file = match at {
+        "" => format!("{}, beside rivet.toml,", found::CREDITS),
+        at => format!("{at}/{}, the package's own,", found::CREDITS),
+    };
     let list = match list.as_slice() {
         [one] => one.clone(),
         many => format!("\n    {},\n", many.join(",\n    ")),
     };
     format!(
-        "write it in {}, beside rivet.toml, as:\n\n[[credit]]\nfiles = [{list}]\nmaker = \"who made it\"\nsource = \"the page it is from, or how you made it\"\nlicense = \"CC0, or CC BY 4.0, or ours\"\ntaken = \"the day you took it, 2026-12-24\"\n",
-        found::CREDITS
+        "write it in {file} as:\n\n[[credit]]\nfiles = [{list}]\nmaker = \"who made it\"\nsource = \"the page it is from, or how you made it\"\nlicense = \"CC0, or CC BY 4.0, or ours\"\ntaken = \"the day you took it, 2026-12-24\"\n"
     )
 }
 
@@ -1001,7 +1058,18 @@ mod tests {
         let (back, counts) = read_all(&dir).unwrap();
         assert_eq!(counts, meshes);
         assert_eq!(back, [locked[1].clone(), locked[0].clone()]);
-        assert_eq!(ids(&dir).unwrap()["sounds/thunk.ogg"], 123);
+        assert_eq!(ids(&back)["sounds/thunk.ogg"], 123);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_package_s_file_in_studio_s_content() {
+        for (key, there) in [
+            ("sounds/a.wav", "sounds/a.wav"),
+            ("../../kits/valley/art/a.png", "kits/valley/art/a.png"),
+            ("C:/kits/a.png", "C/kits/a.png"),
+        ] {
+            assert_eq!(super::in_content(key), there);
+        }
     }
 }

@@ -435,7 +435,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
             "* is not a path inside the game's folder",
             "Roblox can't take * as a *",
             "a model is a file of the game*",
-            "there is no file `*` in the game's folder",
+            "there is no file `*` in *",
             "`*.glb` *",
             "`*.rbxm` *",
             "`*.rbxmx` *",
