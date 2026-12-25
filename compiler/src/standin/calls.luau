@@ -549,6 +549,10 @@ return function(S)
 	-----------------------------------------------------------------------
 
 	class_methods.ContentProvider = {
+		-- As Studio says of a picture Roblox's server has finished (2026-12-25).
+		GetAssetFetchStatus = function()
+			return S.Enum.AssetFetchStatus.None
+		end,
 		PreloadAsync = function(_, list: { any }, told: any)
 			if told ~= nil then
 				gap("can't say how each thing `PreloadAsync` loads went")

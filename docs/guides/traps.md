@@ -259,7 +259,7 @@ client fn starts() {
 
 `turn_on` gives back what steers, a `Vector2` or a `number`. A shot or a jump waits for a new press. `rivet.loading` and `rivet.window` do it by themselves.
 
-Seen: 2026-12-25, in what Roblox's staff wrote on 2025-11-05; not yet tried in Studio
+Seen: 2026-12-25, in Studio with a held W
 
 ## Told on other pages
 
