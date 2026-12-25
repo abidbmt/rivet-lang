@@ -460,4 +460,3 @@ pub fn slope(degrees: number, cover: Cover) -> Valley {
 
 -- The valley, worked out on each side from the same rule.
 pub let ground = valley(home())
-pub client let my_ground = valley(home())
