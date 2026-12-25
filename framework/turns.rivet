@@ -44,6 +44,9 @@ use rivet.walk.{ahead_of, right_of}
 let KEEPS_OFF = 1.6 * METRE
 let AHEAD = 0.8
 
+-- And so far beyond a body's width from the middle of a foe who lies there.
+let LIES = 0.9 * METRE
+
 -- What one kind does by habit.
 pub struct Habits {
     -- How often, of one, they hold their shield up while they wait, choose the heavy move, and meet a blow that comes
@@ -391,18 +394,26 @@ pub struct Minds[N, O, K, H, E] {
         false
     }
 
-    -- Off from where a player stands, whatever else the hands want.
+    -- Off from where a player stands, whatever else the hands want, and out of a foe who lies there.
     fn stand_clear(self, man: Thing[N, O, K, H]) {
         let hands = self.fight.hands(man.hands)
         let yaw = self.yaw(man)
 
-        for player in self.arena.at.things() {
-            if player.player == nil or player.id == man.id or not self.fight.fighting(player.near).up() {
+        for other in self.arena.at.things() {
+            let up = self.fight.fighting(other.near).up()
+
+            let keeps = if other.id == man.id {
+                continue
+            } else if up and other.player != nil {
+                KEEPS_OFF
+            } else if not up and self.fight.foes(man.near, other.near) {
+                self.fight.round_of(other.near) + LIES
+            } else {
                 continue
             }
 
-            let off = self.place(man) - self.place(player)
-            let lacks = 1 - off.Magnitude / KEEPS_OFF
+            let off = self.place(man) - self.place(other)
+            let lacks = 1 - off.Magnitude / keeps
 
             if lacks <= 0 or off.Magnitude < 0.01 {
                 continue

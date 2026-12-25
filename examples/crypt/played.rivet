@@ -365,6 +365,22 @@ test("an enemy stands its ground, and a friend goes out of a player's way") {
     clear()
 }
 
+test("a friend steps out of an enemy who lies there") {
+    clear()
+    arena.before = nil
+    let ana = await join("Ana")
+    let man = arena.of(ana)[1]
+    man.kept().home = middle(34, 14)
+    start(man)
+    let at = man.near.at + Vector3(2.2, 0, 0) * METRE
+    puppet("Brute", at, 0).near.fight.go(.Fallen)
+    add_companion(at + Vector3(0.2, 0, 0.1) * METRE)
+    arena.before = |_| help_along()
+    await task.wait(1.5)
+    expect((companions[1].man.near.at - at).Magnitude > 1.1 * METRE)
+    clear()
+}
+
 test("whoever is helped up gets up where they lie, without a jump") {
     clear()
     let ana = await join("Ana")
