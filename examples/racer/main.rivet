@@ -17,7 +17,7 @@ use eye.{bump, cut, look, sits_in, stand_at}
 use hear.{listen}
 use log.{MEASURE, drew, hear, results, stepped}
 use engine.{MOTOR, TURNS}
-use screen.{Row, revs, gear, speed, heat, charge, turned, pedal, lap, best, place, of, rivals, network, said, big, rows, helps, by_pad}
+use screen.{Row, revs, gear, speed, heat, charge, turned, pedal, lap, best, place, of, rivals, network, said, big, rows, helps, by_pad, scale}
 
 -- The race: eight seats, each a player's, a computer's or empty. Every side runs `World.step` on the same cars.
 
@@ -201,7 +201,12 @@ fn place_in(seat: int) {
         s += 150 + number_of(seat) * 90
     }
 
-    put(car, track, s, (seat - 4.5) * 10, fast)
+    -- Nor in a bend, upside down or in the air: at the last easy place, no faster than one can take it over.
+    if holders.len() > 1 or bots[seat] != nil {
+        s = track.behind(s)
+    }
+
+    put(car, track, s, (seat - 4.5) * 10, math.min(fast, 300))
     car.heat = 0
     car.spin = Vector3.zero
     car.there = true
@@ -283,6 +288,7 @@ client remote fn raced(begins: int, done: [int], times: [number]) {
     goes_at = begins
     finished.clear()
     took.clear()
+    rows = []
 
     for (i, seat) in done.enumerate() {
         finished.push(seat)
@@ -290,8 +296,19 @@ client remote fn raced(begins: int, done: [int], times: [number]) {
     }
 }
 
-on Players.entered |player, stay| {
-    let seat = free_seat() ?? return
+client remote fn all_taken() {
+    said = "every car has its driver   you get the next free one"
+}
+
+-- A player gets a car, in place of a computer driver if need be. Where every car has its player, they wait for one.
+fn sit(player: Player) {
+    let seat = free_seat()
+
+    if seat == nil {
+        all_taken(player)
+        return
+    }
+
     bots.remove(seat)
     server.take(seat, nil)
     forget(seat)
@@ -305,11 +322,24 @@ on Players.entered |player, stay| {
     } else {
         raced(player, begins, done, times)
     }
+}
+
+on Players.entered |player, stay| {
+    sit(player)
 
     on stay.ended {
+        let seat = seat_of(player) ?? return
         holders.remove(seat)
         server.world.cars[seat].there = false
         forget(seat)
+
+        for other in Players.playing() {
+            if other != player and seat_of(other) == nil {
+                sit(other)
+                return
+            }
+        }
+
         fill()
         name.all(names())
     }
@@ -525,6 +555,8 @@ client fn tell_screen(client: Client, dt: number) {
     turned = math.round(car.steer * 50) / 50
     pedal = math.round(car.gas * 20) / 20
     by_pad = UserInputService.PreferredInput == .Gamepad
+    let high = workspace.CurrentCamera?.ViewportSize.Y ?? 900
+    scale = math.clamp(math.round(high / 90) / 10, 0.5, 2)
     let over = finished.any(|it| it == client.me)
     let since = (client.tick - goes_at) / 60
     let on_way = goes_at > 0 and since >= 0
@@ -672,6 +704,11 @@ client {
         -- Off to the line, or back on the road: the view goes along at once.
         if (me.at - seen_at).Magnitude > 200 {
             cut(me, my_track)
+
+            -- Who changes gears by hand goes on from the gear that fits, not in the sixth from the line.
+            if by_hand > 0 {
+                by_hand = me.line.gear
+            }
         }
 
         seen_at = me.at
