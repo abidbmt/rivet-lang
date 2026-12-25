@@ -249,7 +249,7 @@ test("a player who stands in a gap keeps nobody from going through it") {
                 took += 0.1
             }
 
-            print("past {stands / METRE} from {from / METRE} in {math.round(took * 10) / 10} s")
+            print("past {stands / METRE} from {from / METRE} in {math.round(took * 10) / 10} s, now at {mate.at / METRE}")
             expect(took < 9)
         }
     }
