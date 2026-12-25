@@ -50,6 +50,6 @@ The large games lie in one invented country, today or in the near future: no rea
 4. Somebody who hasn't seen the code looks at it. Who builds never judges.
 5. Choose between versions yourself, by measuring. Ask the owner only between two that lie far apart, and never about what hands learn, such as driving: they get one build and say what feels wrong. A small difference worth showing is a film: both side by side, the same moment, the numbers written in.
 
-Light, materials, sound, frames and feel show only on the owner's PC, one film for each new build: `trials/play-machine/how-to.md` beside the games' folders says how to ask. Speed is measured once a game, on three real servers, with a fixed sum timed in the same run: a step of it against careful Luau written by hand and, for a large game, a full server's step and what each player is sent.
+Light, materials, sound, frames and feel show only on the owner's PC, one film for each new build. Ask with `python3 ../tools/watch.py farm --job <request.md>`, which plays the request here first and shows what its camera sees; `--job` alone says how one is written. Speed is measured once a game, on three real servers, with a fixed sum timed in the same run: a step of it against careful Luau written by hand and, for a large game, a full server's step and what each player is sent.
 
 A new large game adds its page, `site/games/<game>.md`. A small one shows only if [README.md](README.md) lists it; the others are tests.

@@ -7,7 +7,7 @@ asks it of every game it plays.
 Both only where the camera stays behind the player's body. What a player walks into is seldom there on an easy way, so
 such a game is also asked with `--play walls`.
 """
-import collections, os, sys
+import collections, copy, os, sys
 
 import numpy as np
 
@@ -16,6 +16,7 @@ METRE = 1 / 0.28     # studs
 HIDDEN = 0.4         # seconds that the player is hidden before it counts
 LEAP = 2.0           # studs the eye's way changes from one frame to the next
 WITHIN = 40.0        # studs: farther than that it's a new place, not a jump
+BOXES = 200.0        # studs ahead in which a box that stands for an unknown shape counts
 BEHIND = 20.0        # studs the camera is from the player's body at most
 
 # Where the picture is asked whether something lies over the lens, as shares of its half.
@@ -63,21 +64,50 @@ class Drawn:
 class Look:
     """One moment, ten times a second."""
 
-    def __init__(self, t, eye, bodies, near):
-        self.t, self.eye, self.bodies, self.near = t, eye, bodies, near
+    def __init__(self, t, eye, bodies, near, boxes=()):
+        self.t, self.eye, self.bodies, self.near, self.boxes = t, eye, bodies, near, boxes
+
+    def met(self, to, less):
+        """The names of what stands on that way from the eye, but for its last studs."""
+        long, names = np.linalg.norm(to), []
+        for part, at, axes in self.near:
+            part.at, part.axes = at, axes
+            if part.before(self.eye[:3], to) * long < long - less:
+                names.append(part.name)
+        return names
+
+    def ways(self):
+        """Fifteen ways from the eye into the picture, one stud ahead each."""
+        right, up = self.eye[3:6], self.eye[6:9]
+        way, wide = np.cross(up, right), np.tan(np.radians(self.eye[9]) / 2)
+        return [way + right * x * wide * self.eye[10] / self.eye[11] + up * y * wide for x, y in GRID]
+
+    def shapeless(self):
+        """What lies over a third of the picture and is drawn as a box, since nobody here knows its shape."""
+        names = [next((p.name for p in self.boxes if p.before(self.eye[:3], way * BOXES) < 1), None) for way in self.ways()]
+        names = [name for name in names if name]
+        return max(names, key=names.count) if len(names) >= len(GRID) / 3 else None
+
+    def over_the_lens(self):
+        """What lies over a third of the picture, right before the camera."""
+        over = [self.met(way * 1.2, 0) for way in self.ways()]
+        names = sum(over, [])
+        return max(names, key=names.count) if sum(map(bool, over)) >= len(GRID) / 3 else None
 
 
-def read(record, shapes):
-    """Every look, and where the eye was in each frame."""
+def read(record, shapes, only=None, far=0):
+    """Every look, or those at the times in `only` with what stands so far away, and where the eye was in each frame."""
     parts, eye, bodies, looks, eyes, t = {}, None, {}, [], [], 0.0
 
     def close():
-        if eye is None:
+        if eye is None or only is not None and t not in only:
             return
         at = eye[:3]
-        near = [p for p in parts.values() if p.known and p.clear < 0.9 and np.abs(p.at - at).max() < p.far + 16
-                and np.linalg.norm(p.at - at) < p.far + 16]
-        looks.append(Look(t, eye, dict(bodies), [(p, p.at, p.axes) for p in near]))
+        reach = 16 if only is None else far + 16
+        near = [p for p in parts.values() if p.known and p.clear < 0.9 and np.abs(p.at - at).max() < p.far + reach
+                and np.linalg.norm(p.at - at) < p.far + reach]
+        boxes = [copy.copy(p) for p in parts.values() if not p.known and p.kind == "Mesh" and p.clear < 0.9] if only else ()
+        looks.append(Look(t, eye, dict(bodies), [(p, p.at, p.axes) for p in near], boxes))
 
     for line in open(record, errors="replace"):
         kind = line[:2]
@@ -136,29 +166,15 @@ def own(looks):
 def hidden(looks, me):
     behind, lens = collections.defaultdict(list), collections.defaultdict(list)
     for look in looks:
-        eye, right, up = look.eye[:3], look.eye[3:6], look.eye[6:9]
-        way, wide = np.cross(up, right), np.tan(np.radians(look.eye[9]) / 2)
-
-        def met(to, less):
-            """The names of what stands there, and how near the first is."""
-            long, names, first = np.linalg.norm(to), [], 1.0
-            for part, at, axes in look.near:
-                part.at, part.axes = at, axes
-                share = part.before(eye, to)
-                if share * long < long - less:
-                    names.append(part.name)
-                    first = min(first, share)
-            return names, first * long
-
+        eye = look.eye[:3]
         if me in look.bodies:
             body = look.bodies[me]
             # The belly, the chest and the head.
-            shut = [met(body[k] - eye, 0.8)[0] for k in (0, 1, 3)]
+            shut = [look.met(body[k] - eye, 0.8) for k in (0, 1, 3)]
             if sum(map(bool, shut)) >= 2:
                 behind[max(sum(shut, []), key=sum(shut, []).count)].append(look.t)
-        over = [met((way + right * x * wide * look.eye[10] / look.eye[11] + up * y * wide) * 1.2, 0)[0] for x, y in GRID]
-        if sum(map(bool, over)) >= len(GRID) / 3:
-            lens[max(sum(over, []), key=sum(over, []).count)].append(look.t)
+        if name := look.over_the_lens():
+            lens[name].append(look.t)
     out = []
     for name, moments in behind.items():
         out += [(a, f"`{name}` stands between the camera and the player from {a:.1f} to {b:.1f} s.") for a, b in stretches(moments, HIDDEN)]
@@ -183,15 +199,33 @@ def jumps(looks, eyes, me):
     return out
 
 
-def find(record, models):
-    """What went wrong, a sentence each, in the order in which it was seen."""
+def shapes_of(models):
     sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     import weigh
 
     shapes = {}
     for model, path in models.items():
         shapes.update(weigh.shapes_of(path, model))
-    looks, eyes = read(record, shapes)
+    return shapes
+
+
+def stills(record, models, times, on, far):
+    """What lies over the lens in the looks at these times, or before the thing `on`, which the camera looks at from so
+    far: {time: [sentence]}. And what is drawn as a box all over such a look."""
+    out, boxes = {}, set()
+    for look in read(record, shapes_of(models), times, far)[0]:
+        boxes.add(look.shapeless())
+        if name := look.over_the_lens():
+            out[look.t] = [f"`{name}` lies right before the camera."]
+        # The last third of the way may be the thing's own.
+        elif on and (names := look.met(np.cross(look.eye[6:9], look.eye[3:6]) * far, far / 3)):
+            out[look.t] = [f"`{names[0]}` stands between the camera and `{on}`."]
+    return out, boxes - {None}
+
+
+def find(record, models):
+    """What went wrong, a sentence each, in the order in which it was seen."""
+    looks, eyes = read(record, shapes_of(models))
     me = own(looks)
     if me is None:
         return []

@@ -355,8 +355,9 @@ async function as_picture(svg) {
   return p;
 }
 
-// Draws the frames from `from` to before `to`, and says of each how light it is, and how much of it changed.
-async function film(models, from, to) {
+// Draws the frames from `from` to before `to`, or of them those in `only`, and says of each how light it is, how much of
+// it changed and, without the screen over it, how far its colours lie apart. The clock in the corner begins at `zero`.
+async function film(models, from, to, only, zero = 0) {
   const shapes = {}, pictures = {};
   for (const [name, make] of Object.entries({box, ball, cylinder, wedge, corner})) shapes[name] = {corners: make()};
   for (const [name, url] of Object.entries(models)) await read_glb(url, name, shapes, pictures);
@@ -369,10 +370,14 @@ async function film(models, from, to) {
   const h = whole.getContext('2d'), s = small.getContext('2d', {willReadFrequently: true}), out = [];
   let i = -1, start = 0, before = null;
   const finish = async () => {
-    if (i < from || i >= to || !W.camera) return;
+    if (i < from || i >= to || only && !only.includes(i) || !W.camera) return;
     draw(P, W, shapes);
     const k = WIDE / W.camera[10], day = daylight(W.clock);
     h.drawImage(P.canvas, 0, 0, WIDE, HIGH);
+    s.drawImage(P.canvas, 0, 0, 64, 36);
+    const bare = s.getImageData(0, 0, 64, 36).data, mean = [0, 0, 0]; let spread = 0;
+    for (let n = 0; n < bare.length; n++) if (n % 4 < 3) mean[n % 4] += bare[n] / 2304;
+    for (let n = 0; n < bare.length; n++) if (n % 4 < 3) spread += Math.abs(bare[n] - mean[n % 4]);
     h.save(); h.scale(k, k);
     for (const one of W.signs.sort((a, b) => b.at[4] - a.at[4])) { const p = await as_picture(one.svg); if (p) h.drawImage(p, one.at[0], one.at[1], one.at[2], one.at[3]); }
     const screen = W.screen && await as_picture(W.screen);
@@ -381,9 +386,9 @@ async function film(models, from, to) {
     s.drawImage(whole, 0, 0, 64, 36);
     const d = s.getImageData(0, 0, 64, 36).data; let light = 0, moved = 0;
     for (let n = 0; n < d.length; n += 4) { light += d[n] + d[n + 1] + d[n + 2]; if (before) moved += Math.abs(d[n] - before[n]) + Math.abs(d[n + 1] - before[n + 1]) + Math.abs(d[n + 2] - before[n + 2]); }
-    out.push({i, t: W.now, light: light / 6912 / 255, moved: before ? moved / 6912 / 255 : 1});
+    out.push({i, t: W.now, light: light / 6912 / 255, spread: spread / 6912 / 255, moved: before ? moved / 6912 / 255 : 1});
     before = d;
-    h.font = '600 13px sans-serif'; h.fillStyle = 'rgba(0,0,0,.55)'; h.fillRect(WIDE - 66, 0, 66, 20); h.fillStyle = '#fff'; h.fillText(W.now.toFixed(1) + ' s', WIDE - 58, 15);
+    h.font = '600 13px sans-serif'; h.fillStyle = 'rgba(0,0,0,.55)'; h.fillRect(WIDE - 66, 0, 66, 20); h.fillStyle = '#fff'; h.fillText((W.now - zero).toFixed(1) + ' s', WIDE - 58, 15);
     await shot(i, whole.toDataURL('image/jpeg', .86));
   };
   while (start < text.length) {
