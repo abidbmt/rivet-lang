@@ -51,6 +51,12 @@ pub client input struct Keys {
     map: bool
 }
 
+-- To lie down. A pad's button for it is the one that carries, and lies down while nobody is there to be carried.
+pub client input struct Low {
+    @keys(.X, .DPadDown, touch: "Lie down")
+    prone: bool
+}
+
 -- Whether the player reads the map: then the mouse is for the map, and the gun stays down.
 pub client var chart = Window()
 

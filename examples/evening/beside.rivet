@@ -12,8 +12,9 @@ let LEFT = 25       -- whoever is farther from him has gone with others
 let AGAIN = 11      -- seconds until they are spoken to again
 let THERE = 4       -- and until the next word once they came and lie beside whoever called them
 let IDLE = 5        -- who hasn't fired for so long is shown somebody to fire at
-let WORTH = 25
-let SEES = 3        -- of five directions, in which he sees a man a hundred metres off
+let WORTH = 25       -- metres that one direction more is worth
+let WALK = 0.3       -- and a metre of the way there
+let STAYS = 20       -- and that he has been called to him already
 let POST = 12       -- metres from the mate at whose side a player holds a place
 let CALLED_IN = 60  -- seconds in which a player is called to their post in a place just taken
 let WAITS = 15      -- metres a player may be behind the mate who takes them along
@@ -40,7 +41,7 @@ pub fn mind_players(evening: Evening, ways: Ways, squad: Squad, foes: [Known]) {
         let stay = mates.filter(|man| not goes(man))
 
         let his = stay.find(|man| man.minds == player.id)
-        let near = if squad.scheme is .Hold { looks_out(ways, stay, his, player) } else { his } ?? nearest(stay, player) ?? continue
+        let near = if squad.scheme is .Hold { looks_out(ways, stay, his, player, evening.clock - squad.since > CALLED_IN) } else { his } ?? nearest(stay, player) ?? continue
         let mate = if along != nil and (near.place() - player.at).Magnitude > LEFT * METRE { along } else { near }
 
         for man in evening.of_squad(squad.number) {
@@ -63,18 +64,22 @@ fn nearest(mates: [Trooper], player: Trooper) -> Trooper? {
 }
 
 -- In a place they hold: one who looks where the others come from and sees far from his post outside, so that the player
--- beside him sees them too. He stays the same as long as he does.
-fn looks_out(ways: Ways, mates: [Trooper], his: Trooper?, player: Trooper) -> Trooper? {
-    let view = |man: Trooper| view_from(ways, man.place(), Vector3.xAxis)
-
-    if his != nil and his.watches == nil and outside(ways, his.place()) and view(his) >= SEES {
+-- beside him sees them too. Once all have found their places he stays the same.
+fn looks_out(ways: Ways, mates: [Trooper], his: Trooper?, player: Trooper, settled: bool) -> Trooper? {
+    if his != nil and settled {
         return his
     }
 
-    -- One direction more is worth so many metres of the way to him.
     let ahead = mates.filter(|man| man.watches == nil)
     let out = ahead.filter(|man| outside(ways, man.place()))
-    let far = |man: Trooper| (man.place() - player.at).Magnitude / METRE - view(man) * WORTH
+
+    -- Farther to the east is better, and so is a direction more. The way there counts for little: they have a minute.
+    let far = |man: Trooper| {
+        let view = view_from(ways, man.place(), Vector3.xAxis)
+        let way = (man.place() - player.at).Magnitude / METRE
+        way * WALK - man.place().X / METRE - view * WORTH - if man == his { STAYS } else { 0 }
+    }
+
     out.least(far) ?? nearest(ahead, player)
 }
 

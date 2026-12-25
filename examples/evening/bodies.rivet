@@ -119,6 +119,9 @@ pub fn look_where(evening: Evening) {
             } else {
                 who.at = man.near.body.at
 
+                let up = man.near.body.eye(Vector3.zero, 0, numbers.man.walking).Y / METRE
+                who.tall = math.clamp(math.round(up * 10) / 10, 0.3, 1.58)
+
                 if who.player != nil and man.near.body.velocity.Magnitude > RUNS * METRE {
                     who.ran = evening.clock
                 }

@@ -3,6 +3,7 @@ use approach.{before_the_farm}
 use begun.{go_ahead}
 use bodies.{bodies}
 use care.{hurt}
+use eyes.{seen_from}
 use evening.{evening, plan, who_is}
 use north.{add_band, at_peace, go, owner}
 use numbers.{METRE, numbers}
@@ -252,6 +253,32 @@ test("a player who stands in a gap keeps nobody from going through it") {
             expect(took < 9)
         }
     }
+}
+
+test("whoever lies or crouches behind a wall is out of sight, and stands up into it") {
+    let ana = await join("Ana")
+    at_peace(evening, plan)
+    gets_off(evening)
+    await task.wait(1)
+    let me = who_is(ana)!
+    puts(me, metres(-236.9, 9))
+    let theirs = metres(-197, 9) + Vector3(0, 1.6 * METRE, 0)
+    await task.wait(1)
+    let stands = seen_from(field, theirs, me)
+
+    press(ana, .X)
+    await task.wait(2.5)
+    let (lies, low) = (seen_from(field, theirs, me), me.tall)
+
+    press(ana, .C)
+    await task.wait(2.5)
+    let (kneels, knee) = (seen_from(field, theirs, me), me.tall)
+
+    press(ana, .C)
+    await task.wait(1.5)
+    print("{low} metres lying, {knee} on the knee, {me.tall} upright")
+    expect(stands != nil and lies == nil and kneels == nil and seen_from(field, theirs, me) != nil)
+    expect(low < 0.5 and knee > 0.8 and knee < 1.2 and me.tall > 1.5)
 }
 
 test("the nearest man leads when the leader falls, and the plan goes on") {

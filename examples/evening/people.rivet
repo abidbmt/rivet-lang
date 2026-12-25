@@ -187,7 +187,7 @@ pub enum Nature {
 pub struct View {
     from: Vector3
     to: Vector3
-    low: int
+    tall: number
     up: number?
 }
 
@@ -200,6 +200,9 @@ pub struct Trooper {
     player: Player? = nil
     paper: Paper
     at: Vector3
+
+    -- Metres from the feet to the top of what can be seen of them: who is on the knee or on the ground is lower.
+    tall: number = 1.58
     task: Task = .Rest
     life: Life
     nature: Nature = .Steady

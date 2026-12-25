@@ -1,11 +1,12 @@
 use rivet.act.{RATE, host}
 use rivet.holds.{always, grows}
+use rivet.sound.{heard}
 use arena.{arena, rules, screen}
 use fighter.{Fighter, body_of, kind_of, start}
 use foes.{minds}
 use items.{ITEMS}
 use kinds.{kind_named}
-use map.{HIGH, free, is_stone, middle, square}
+use map.{HIGH, free, is_stone, middle, square, walls_before}
 use numbers.{MANNERS, METRE}
 use pack.{Pack, item_named}
 
@@ -198,10 +199,16 @@ test("each control does something, and more of it does more") {
 }
 
 client {
-    always("the camera is in the open, between the floor and the roof", || {
+    always("the camera is in the open or in the wall it looks out of, between the floor and the roof", || {
         let me = screen.own() ?? return nil
         let _ = screen.place(me) ?? return nil
-        let at = workspace.CurrentCamera!.CFrame.Position
-        if at.Y > 0 and at.Y < HIGH and not in_stone(at) { nil } else { "{at / METRE}, behind {who(me)}" }
+        let eye = workspace.CurrentCamera!.CFrame
+        let at = eye.Position
+        if at.Y > 0 and at.Y < HIGH and (not in_stone(at) or walls_before(at, eye.LookVector).len() > 0) { nil } else { "{at / METRE}, behind {who(me)}" }
+    })
+
+    always("every sound is as loud as a number says", || {
+        let wrong = heard.find(|one| one.loud != one.loud)
+        if let one = wrong { "{one.recording.takes.len()} takes, by {one.by}" } else { nil }
     })
 }

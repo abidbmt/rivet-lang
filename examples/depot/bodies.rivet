@@ -115,7 +115,7 @@ pub fn barrel_of(kind: Kind) -> Figure? {
     }
 }
 
--- The fallen lose their side's color, so that nobody takes them for men who lie and fire.
+-- The fallen lose most of their side's color, so that nobody takes them for men who lie and fire.
 pub fn fallen_color(side: Side) -> Color3 {
-    side_color(side).Lerp(SOIL, 0.8)
+    side_color(side).Lerp(SOIL, 0.55)
 }

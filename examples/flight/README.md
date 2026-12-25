@@ -66,7 +66,7 @@ With a controller the left stick is the aircraft's own: at 450 knots half of it 
 
 The grey one flies wide turns before somebody new until they steer. Then it turns, and comes back when it gets too far from everybody. The first two also wait for who hunts them, some 450 m ahead. Within 1,500 m of it a ring shows where to point the nose, and is red when the gun would hit. With the white circle in the ring, within 3.5 degrees of its middle, the pilot holds the nose on it; who holds the stick itself does that alone. From outside, the picture goes where the mouse does with a level horizon, and the aircraft flies after it: over the top it rolls back gently; with M it turns with the aircraft. Each time the grey one was brought down, the next turns harder and changes its mind sooner.
 
-H shows every key. Until then one line at a time says what is of use just now, and never again once it was done.
+K shows every key. Until then one line at a time says what is of use just now, and never again once it was done.
 
 ## What it tells the pilot
 
@@ -89,6 +89,8 @@ Ours, from no source: one wakes after 5 seconds, where the centrifuge took 15, t
 ## The gun
 
 An M61: 6,000 rounds a minute, 511 of them, by [General Dynamics' sheet for the F-16](https://www.gd-ots.com/wp-content/uploads/2017/11/F-16.pdf), and 1,050 m/s with the [PGU-28](https://en.wikipedia.org/wiki/M61_Vulcan). A round falls, slows in the air and carries the speed of its aircraft. Only the server says whom one met: where both were at that step. An empty gun is full again after 6 seconds, until there is a runway to land on for more.
+
+A hit counts for the part it meets: rounds beside the body hurt that wing, rounds from behind the engine, and all others the tank. A wing without its outer half carries 0.15 less of all the lift and rolls the aircraft to that side, the more the harder it pulls; both follow from the wing's shape. A hit engine gives down to a fifth of its push, and a holed tank loses up to 6 kg a second; these two are guesses. The panel names what is hit, and the crew at the runway mends it. With one wing half gone the mouse still flies it, but a turn of 60° takes 5 seconds and not 4.
 
 Ours, from no source: how fast a round slows, how far they scatter, that a round counts within 4 m of the aircraft's middle line, and that 25 bring it down. With the ring red that takes a second at 600 m.
 
@@ -142,6 +144,7 @@ Not solid yet: trees, houses, the airfield's sheds and its tower, and another ai
 - **NASA's own columns for the brake** are used only above 15 to 25° between wing and air, where its report opened it to leave a deep stall. Flatter, they give it 0.39 of lift: the aircraft flew nose down and slowed no more than without it.
 - **Introduction to Aeronautics**, Brandt, Stiles, Bertin and Whitford, table 4.4: the drag from Mach 0.3 to 2, read through pages that quote it.
 - **Ours, from no source:** how far the lift moves back above Mach 1, how the push grows there, the fuel the burner takes, and how much less the tail does above 43.4 kN/m², where NASA's figures stop. So the top speeds are a weak check.
+- **Air close to the ground:** NASA measured it in 24 landings of an F-15 ([TM-4604](https://ntrs.nasa.gov/citations/19950005778), equations 10 to 12), whose wing is as slender as this one's. The last nine metres carry 0.05 to 0.14 of lift more, the more the slower it sinks, and push the nose down.
 - **Left out of NASA's model:** what the tail does to roll and yaw, what flying sideways does to lift and drag, and most of what the leading flap does sideways. NASA's roll at the limit slips 25° sideways, this one 11°.
 
 The published turns are pilots' readings of their own charts, on f-16.net's forum. No table comes from another simulator.

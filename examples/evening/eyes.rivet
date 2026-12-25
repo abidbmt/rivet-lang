@@ -1,4 +1,3 @@
-use arena.{arena}
 use field.{Field, SEEN}
 use numbers.{METRE, numbers}
 use people.{Evening, Known, Trooper, View}
@@ -8,11 +7,8 @@ use weather.{daylight}
 -- only know of from their mates, and whom they mind.
 
 let EYE = 1.6 * METRE
-
--- Metres above the feet of somebody's chest and head: upright, on the knee and lying.
-let CHEST = [1.15, 0.65, 0.25]
-let HEAD = [1.58, 0.95, 0.4]
-
+let CHEST = 0.43    -- metres from the head down to the chest
+let LEAST = 0.2     -- and no lower than this over the ground
 let LOOKS = 3       -- so many may be looked for in one look
 let SHOUTS = 50 * METRE
 
@@ -21,17 +17,9 @@ struct Seen {
     far: number
 }
 
--- How low they are: 1 upright, 2 on the knee, 3 lying.
-fn stoops(man: Trooper) -> int {
-    let body = arena.at.thing(man.id)?.near.body ?? return 1
-    if body.prone > 0.5 { 3 } else if body.crouch > 0.5 { 2 } else { 1 }
-}
-
 -- What of somebody can be seen from a place, as metres above their feet, or `nil`.
 pub fn seen_from(field: Field, from: Vector3, to: Trooper) -> number? {
-    let low = stoops(to)
-
-    for up in [CHEST[low], HEAD[low]] {
+    for up in [math.max(to.tall - CHEST, LEAST), to.tall] {
         let there = to.at + Vector3(0, up * METRE, 0)
 
         if field.sees(from, there) {
@@ -44,23 +32,22 @@ pub fn seen_from(field: Field, from: Vector3, to: Trooper) -> number? {
 
 -- The same as long as neither has moved or got up: the walls don't.
 fn view_of(field: Field, man: Trooper, eye: Vector3, other: Trooper) -> number? {
-    let low = stoops(other)
-
     if let view = man.views[other.id] {
-        if view.from == eye and view.to == other.at and view.low == low {
+        if view.from == eye and view.to == other.at and view.tall == other.tall {
             return view.up
         }
     }
 
     let up = seen_from(field, eye, other)
-    man.views[other.id] = View(from: eye, to: other.at, low: low, up: up)
+    man.views[other.id] = View(from: eye, to: other.at, tall: other.tall, up: up)
     up
 }
 
 -- How surely somebody `off` metres away is made out in one look, in the open. In the dusk a man is made out as one by day
 -- is from as much farther off, but the flash of his gun is seen as ever.
 fn notices(off: number, other: Trooper, clock: number, light: number, told: bool) -> number {
-    let as_by_day = off / light
+    -- Who lies in the grass is made out as one who stands is from farther off.
+    let as_by_day = off / light * if other.tall < 0.6 { 1.6 } else { 1 }
 
     let moves = match other.task {
         Go(_, _) | Along(_) => true
