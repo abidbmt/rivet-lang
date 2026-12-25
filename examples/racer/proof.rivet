@@ -4,6 +4,8 @@ use course.{course, part}
 use driver.{Driver}
 use finger.{ALL_BELOW, turned}
 use numbers.{STEP}
+use race.{grid}
+use rival.{Seen, fighter, hands_of}
 use world.{World, add, step}
 
 -- What has to stay true of the car and the lap, whatever is changed. How it feels only a player can say.
@@ -105,4 +107,52 @@ test("the server hears what the player holds, half a trigger too") {
     assert(hands[1].gas == 0.5)
     assert(hands[1].jet)
     assert(read_words("anything a cheat sends") == nil)
+}
+
+test("seven computer drivers go round in a pack, and hardly one falls off") {
+    let track = course()
+    let world = World()
+    let seen = Seen()
+    let drivers = [1, 2, 3, 4, 5, 6, 7].map(|n| fighter(n, n * 77))
+
+    for n in 1..7 {
+        let (s, u) = grid(track, n)
+        let car = Car()
+        put(car, track, s, u, 0)
+        add(world, car)
+    }
+
+    let from = world.cars[1].s
+    var falls = 0
+    var tick = 0
+
+    while world.cars[1].s < from + track.length and tick < 100 / STEP {
+        tick += 1
+        seen.note(world, track)
+        let lost = world.cars.map(|car| car.lost)
+        let hands: [Hands] = []
+
+        for (n, it) in drivers.enumerate() {
+            hands.push(hands_of(it, n, tick, world, seen, track, nil, n, 7))
+        }
+
+        step(world, hands, track)
+
+        for (n, car) in world.cars.enumerate() {
+            if lost[n] > 1.3 and car.lost == 0 {
+                falls += 1
+            }
+        }
+    }
+
+    let first = world.cars[1].s
+    var last = first
+
+    for car in world.cars {
+        last = math.min(last, car.s)
+    }
+
+    assert(falls <= 2, "they fell off {falls} times")
+    assert(first >= from + track.length, "the first is only at {math.round(first)}")
+    assert(first - last < 5000, "the last is {math.round(first - last)} studs behind")
 }
