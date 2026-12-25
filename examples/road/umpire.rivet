@@ -8,7 +8,7 @@ use fleet.{Model}
 use ground.{ground}
 use harm.{harm_of}
 use hit.{Machine, State, state}
-use miss.{tell_misses}
+use miss.{tell_misses, tell_wreck}
 use picture.{Picture, picture_of, show_picture}
 use seats.{crew_of, free, fresh, man_led_by, numbered, park, sit}
 use story.{able, hopeless, story, useless}
@@ -132,7 +132,8 @@ fn judge(report: Report) {
         }
     }
 
-    if car.lost {
+    if report.wreck {
+        tell_wreck(report.from)
         return
     }
 

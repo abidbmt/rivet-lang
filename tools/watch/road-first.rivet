@@ -31,6 +31,7 @@ client var wrong_for = 0.0
 client var drove = false
 client var swaps = false
 client var dead_for = 0.0
+client var steers_for = 0.0
 client var looks_at = 0.0
 client var hit_was = ""
 
@@ -129,6 +130,16 @@ client fn plays(dt: number) {
         dead_for = 0
         print("FIRST {math.floor(t)} s: R, leaves it")
         give_it_up()
+    }
+
+    let nobody = place.job == .Gunner and not car.able.steers and not car.lost
+    steers_for = if nobody { steers_for + dt } else { 0 }
+
+    if steers_for > 3 {
+        steers_for = 0
+        print("FIRST {math.floor(t)} s: 1, as the screen says")
+        take_seat(1)
+        asked_at = os.clock() + 3
     }
 
     if place.job == .Gunner and t > 90 and not drove and other == nil {
