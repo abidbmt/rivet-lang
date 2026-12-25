@@ -20,7 +20,7 @@ use told.{light_up, tell}
 use umpire.{umpire}
 use valley_kit.shapes.{skin_of}
 use view.{look}
-use world.{build, draw_valley}
+use world.{build, draw_valley, laid}
 
 -- Three to a car, and a road to the farm that the other side holds.
 
@@ -37,7 +37,9 @@ arena.run()
 sky.go(hour: 16.4, pace: 0)
 sky.turn(Weather(cloud: 0.25, sees: 9000, wind: Vector3(3, 0, 1)), over: 0)
 let herons: [int] = []
-client let MADE = 4             -- seconds
+client let NEAR = 14            -- stretches of the ground: as far as the first bend
+client let PAINTS = 2           -- seconds until ground that was just laid wears its pictures: before that it is white
+client let MADE = 5.5           -- seconds at least
 client let begun = os.clock()
 
 -- The first seat without a player. Programs take the others. Whoever gets a new car begins at its gun, with somebody to
@@ -108,8 +110,11 @@ client {
         await load_skins()
         await load_ground()
 
-        -- The valley is made from the eye outwards: by now it stands as far as the first bend.
-        await task.wait(MADE - os.clock() + begun)
+        while laid < NEAR {
+            await task.wait()
+        }
+
+        await task.wait(math.max(PAINTS, MADE - os.clock() + begun))
         light_up()
         sees_valley()
     }
