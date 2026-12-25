@@ -127,7 +127,7 @@ def shroud(seed):
     return h.add(P, F, C)
 
 
-def recess(h, l, r, y0, y1, deep, rng, tone=0.62, arched=0, n=10):
+def recess(h, l, r, y0, y1, deep, rng, tone=0.95, arched=0, n=10):
     """The inside of a hole in the wall: back, floor, sides and top."""
     if arched == 0:
         top = [(l, y1), (r, y1)]
@@ -139,8 +139,8 @@ def recess(h, l, r, y0, y1, deep, rng, tone=0.62, arched=0, n=10):
     k = len(loop)
     c = STONE * tone
     P = [(x, y, 0) for x, y in loop] + [(x, y, -deep) for x, y in loop]
-    h.add(P, [(i, k + i, k + (i + 1) % k, (i + 1) % k) for i in range(k)], [c] * k + [c * 0.45] * k)
-    h.add([(x, y, -deep) for x, y in loop], [tuple(range(k))[::-1]], c * 0.4)
+    h.add(P, [(i, k + i, k + (i + 1) % k, (i + 1) % k) for i in range(k)], [c] * k + [c * 0.8] * k)
+    h.add([(x, y, -deep) for x, y in loop], [tuple(range(k))[::-1]], c * 0.85)
 
 
 def cut_arch(h, seed, y0, y1, ys, wide, w, l, r, bottom, spring, rise, voussoir=0.3, across=1.0, out=0.02):
@@ -332,7 +332,7 @@ kit['Dead'], kit['DeadBones'] = dead(120)
 def grave(seed):
     h, rng = Heap(), np.random.default_rng(seed)
     cut_arch(h, seed, 0, SPRING, DRESSED, (0.5, 0.85), T, -1.15, 1.15, 0, 1.45, 1.2)
-    recess(h, -1.15, 1.15, 0, 1.45, 1.05, rng, arched=1.2, tone=0.7)
+    recess(h, -1.15, 1.15, 0, 1.45, 1.05, rng, arched=1.2)
     box(h, (-1.12, 0, -1.0), (1.12, 0.16, -0.02), STONE * 0.9, bevel=0.03, rng=rng)
     box(h, (-1.0, 0.16, -0.92), (1.0, 0.72, -0.12), STONE * 1.05, bevel=0.02, rng=rng)
     for i in range(5):  # small arches along its side
