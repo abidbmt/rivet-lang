@@ -6,7 +6,7 @@ use rivet.spring.{eased}
 use rivet.walk.{WalkHands, Walker}
 use again.{again, deaths, leaders, shows, Shows, OLD}
 use arena.{arena, heard, screen, rules}
-use field.{field}
+use field.{HALF, field}
 use bots.{bots}
 use rivet.person.{Stance}
 use told.{line}
@@ -1232,6 +1232,22 @@ client remote fn what_shows() -> Shows {
 }
 
 -- The same step moves a player and a bot, so one body stands for both.
+test("nobody climbs over the fence around the farm, and a bullet goes through it") {
+    numbers.fighting.a_side = 0
+
+    for way in [Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis] {
+        let aside = way.Cross(Vector3.yAxis) * (5 * METRE)
+        let ends = await lead(way * (HALF - 3 * METRE) + aside, [way * (HALF + 4 * METRE) + aside], climb: true)
+        expect(ends.Dot(way) * METRE < HALF)
+
+        -- Over the wall it goes on, and lower it stops.
+        let eye = way * (HALF - 9 * METRE) + aside + Vector3.yAxis * (1.7 * METRE)
+        let far = way * (12 * METRE)
+        expect(field.struck(eye, eye + far) == nil)
+        expect(field.struck(eye, eye + far - Vector3.yAxis * (1.2 * METRE))?.stuff == .Stone)
+    }
+}
+
 test("nobody walks through a low wall, and it stays in the picture") {
     numbers.fighting.a_side = 0
     let man = arena.add()
@@ -1250,7 +1266,10 @@ test("nobody walks through a low wall, and it stays in the picture") {
             -- The steps of a stair are as thin, and no wall.
             let short = math.max(wall.size.X, wall.size.Z) < 2 * METRE
 
-            if short or wall_here(wall, foot) < 1 or field.blocked(from, 0.4 * METRE, foot.Y + 0.4 * METRE, foot.Y + 1.7 * METRE) or field.floor(from, 0.1, foot.Y + 0.1) < foot.Y - 0.1 {
+            -- Nobody gets to the far side of the wall around the farm.
+            let outside = math.max(math.abs(from.X), math.abs(from.Z)) > HALF
+
+            if short or outside or wall_here(wall, foot) < 1 or field.blocked(from, 0.4 * METRE, foot.Y + 0.4 * METRE, foot.Y + 1.7 * METRE) or field.floor(from, 0.1, foot.Y + 0.1) < foot.Y - 0.1 {
                 continue
             }
 

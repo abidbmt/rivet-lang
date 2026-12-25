@@ -25,7 +25,7 @@ pub fn made_of(farm: Field, stuff: Stuff, at: Vector3) -> Made? {
     let place = at / METRE
 
     match stuff {
-        Steel => nil
+        Steel | Wire => nil
         Leaves => .Leaf
         Ground => if ROOMS.has(place.X, place.Z, 0) { .Boards } else { .Earth }
         Wood => {

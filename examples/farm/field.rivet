@@ -1,3 +1,4 @@
+use farmstead.{barn, farmhouse}
 use numbers.{METRE}
 use rivet.boxes.{Box, Boxes, Hole, door, window}
 
@@ -11,9 +12,12 @@ pub enum Stuff {
     Steel
     Leaves
 
-    -- A bullet passes what only hides.
+    -- The fence on the wall around the farm: nobody climbs it.
+    Wire
+
+    -- A bullet passes leaves and wire.
     fn stops(self) -> bool {
-        self != .Leaves
+        self != .Leaves and self != .Wire
     }
 
     fn grey(self) -> Color3 {
@@ -23,13 +27,12 @@ pub enum Stuff {
             Wood => Color3.fromRGB(128, 124, 119)
             Steel => Color3.fromRGB(186, 190, 196)
             Leaves => Color3.fromRGB(92, 100, 91)
+            Wire => Color3.fromRGB(186, 190, 196)
         }
     }
 }
 
 pub let HALF = 60 * METRE
-let FLOOR = 2.9     -- metres, from one floor to the next
-let SLAB = 0.25
 
 -- What they fight for: the house, the barn and the yard, with both sides of the wall about them, in metres.
 let WEST = -21
@@ -46,97 +49,13 @@ pub fn outside(at: Vector3) -> number {
 pub type Field = Boxes[Stuff]
 
 pub fn farm() -> Field {
-    let field: Field = Boxes(ground: .Ground, stops: |stuff| stuff.stops(), bars: |stuff| stuff == .Leaves)
-    farmhouse(field)
-    barn(field)
+    let field: Field = Boxes(ground: .Ground, stops: |stuff| stuff.stops(), bars: |stuff| not stuff.stops())
+    farmhouse(field, .Stone, .Wood)
+    barn(field, .Stone, .Wood)
     yard(field)
     lane(field)
     fields(field)
     field
-}
-
--- 12 by 8 metres. Below: the hall with the stairs, the kitchen and the living room. Above: two bedrooms.
-fn farmhouse(field: Field) {
-    let west = 4.0
-    let east = 16.0
-    let north = -10.0
-    let south = -2.0
-    let thick = 0.4
-
-    for level in 0..1 {
-        let y = level * FLOOR
-        let below = level == 0
-        let front = if below { [window(2), door(6), window(10)] } else { [window(2), window(6), window(10)] }
-        let back = if below { [window(2.2), window(5.9, wide: 0.8), door(10)] } else { [window(2.2), window(9.8)] }
-        field.wall(west, south, east, south, y, FLOOR, thick, .Stone, front)
-        field.wall(west, north, east, north, y, FLOOR, thick, .Stone, back)
-        field.wall(west, north + 0.2, west, south - 0.2, y, FLOOR, thick, .Stone, [window(2), window(5.6)])
-        field.wall(east, north + 0.2, east, south - 0.2, y, FLOOR, thick, .Stone, [window(2), window(5.6)])
-    }
-
-    -- The hall runs from front to back between the kitchen, in the west, and the living room.
-    field.wall(8.6, north + 0.2, 8.6, south - 0.2, 0, FLOOR - SLAB, 0.15, .Wood, [door(5.6)])
-    field.wall(11.4, north + 0.2, 11.4, south - 0.2, 0, FLOOR - SLAB, 0.15, .Wood, [door(5.9)])
-    field.stairs(9.25, -4.6, 0, 1.15, -4.4, FLOOR, 15, .Wood)
-
-    -- The floor above, open over the stairs.
-    field.box(6.3, FLOOR - SLAB, -6, 4.6, SLAB, 8, .Wood)
-    field.box(12.9, FLOOR - SLAB, -6, 6.1, SLAB, 8, .Wood)
-    field.box(9.25, FLOOR - SLAB, -3.3, 1.3, SLAB, 2.6, .Wood)
-    field.box(9.25, FLOOR - SLAB, -9.45, 1.3, SLAB, 1.1, .Wood)
-
-    -- Above, the landing has a bedroom on each side.
-    field.wall(8.5, north + 0.2, 8.5, south - 0.2, FLOOR, FLOOR - SLAB, 0.15, .Wood, [door(0.75), door(6.2)])
-    field.wall(11.4, north + 0.2, 11.4, south - 0.2, FLOOR, FLOOR - SLAB, 0.15, .Wood, [door(2)])
-    field.wall(9.95, -8.7, 9.95, -4.8, FLOOR, 0.95, 0.1, .Wood)
-    field.box(10, FLOOR * 2, -6, 12.8, 0.25, 8.8, .Wood)
-    roof(field, 10, FLOOR * 2 + 0.25, -6, 12.8, 8.8)
-
-    -- Something to stand behind in each room.
-    field.box(5.6, 0, -8.9, 2.2, 0.92, 0.7, .Wood)
-    field.box(6.3, 0, -5.4, 1.6, 0.76, 0.9, .Wood)
-    field.box(13.6, 0, -7.4, 2.1, 0.8, 0.9, .Wood)
-    field.box(15.4, 0, -3.8, 0.5, 1.9, 1.2, .Wood)
-    field.box(5.4, FLOOR, -7.2, 1.6, 0.6, 2.1, .Wood)
-    field.box(14.6, FLOOR, -4.4, 2.1, 0.6, 1.6, .Wood)
-    field.box(12.1, FLOOR, -9.2, 1.2, 1.9, 0.6, .Wood)
-}
-
--- Three slabs, each narrower, stand for a roof whose ridge runs the longer way.
-fn roof(field: Field, x: number, y: number, z: number, wide: number, deep: number) {
-    for i in 0..2 {
-        let share = 1 - i * 0.3
-        field.box(x, y + i * 0.6, z, if wide < deep { wide * share } else { wide }, 0.6, if wide < deep { deep } else { deep * share }, .Stone)
-    }
-}
-
--- 10 by 17 metres, north-west of the house: doors at both ends, a loft over half of it, bales below.
-fn barn(field: Field) {
-    let west = -20.0
-    let east = -10.0
-    let north = -27.0
-    let south = -10.0
-    let big = Hole(along: 5, wide: 3.4, to: 3.3)
-
-    field.wall(west, south, east, south, 0, 5.4, 0.3, .Wood, [big])
-    field.wall(west, north, east, north, 0, 5.4, 0.3, .Wood, [big])
-    field.wall(west, north + 0.15, west, south - 0.15, 0, 5.4, 0.3, .Wood, [window(4), window(13)])
-    field.wall(east, north + 0.15, east, south - 0.15, 0, 5.4, 0.3, .Wood, [window(4), door(9.5), window(14)])
-    field.box(-15, 5.4, -18.5, 10.8, 0.25, 17.8, .Wood)
-    roof(field, -15, 5.65, -18.5, 10.8, 17.8)
-
-    -- The loft, with its stairs against the west wall and an opening to shoot from in the south.
-    field.box(-15, 2.75, -23.4, 9.7, 0.25, 6.6, .Wood)
-    field.stairs(-19.2, -15.1, 0, 1.2, -5, 3, 16, .Wood)
-    field.wall(-18.4, -20.1, -10.2, -20.1, 3, 0.9, 0.12, .Wood)
-
-    for (i, bale) in [(-12.2, -13.2), (-12.2, -14.5), (-17.4, -12.4), (-14.6, -18.2), (-13.3, -18.2), (-17.6, -22.8), (-11.6, -24.6)].enumerate() {
-        let (x, z) = bale
-        field.box(x, 0, z, 1.25, if i % 3 == 0 { 1.7 } else { 0.85 }, 1.25, .Wood)
-    }
-
-    field.box(-12.5, 3, -22.4, 1.25, 0.85, 1.25, .Wood)
-    field.box(-16.2, 3, -21.2, 1.25, 0.85, 1.25, .Wood)
 }
 
 -- Between the house and the barn, inside a stone wall you can fire over and climb.
@@ -164,7 +83,7 @@ fn yard(field: Field) {
     field.wall(16.6, -20, 21, -20, 0, 2.4, 0.15, .Wood, [door(1.2)])
     field.wall(21, -23.9, 21, -20.1, 0, 2.4, 0.15, .Wood, [window(2)])
     field.wall(16.6, -23.9, 16.6, -20.1, 0, 2.4, 0.15, .Wood)
-    field.box(18.8, 2.4, -22, 4.8, 0.15, 4.4, .Wood)
+    field.box(18.8, 2.4, -22, 5.3, 0.15, 4.9, .Wood)
 }
 
 -- In from the west to the yard's gate, a hedge on both sides that hides you and stops no bullet.
@@ -207,11 +126,15 @@ fn fields(field: Field) {
         field.box(x, 0, z, 1.3, 1.2, 1.3, .Wood, turn: turn)
     }
 
+    -- A low wall with a wire fence on it. A bullet goes over the wall.
     let edge = 60.5
-    field.wall(-61, -edge, 61, -edge, 0, 2.6, 1, .Stone)
-    field.wall(-61, edge, 61, edge, 0, 2.6, 1, .Stone)
-    field.wall(-edge, -60, -edge, 60, 0, 2.6, 1, .Stone)
-    field.wall(edge, -60, edge, 60, 0, 2.6, 1, .Stone)
+
+    for (low, high, stuff) in [(0.0, 1.2, Stuff.Stone), (1.2, 1.4, Stuff.Wire)] {
+        field.wall(-61, -edge, 61, -edge, low, high, 0.5, stuff)
+        field.wall(-61, edge, 61, edge, low, high, 0.5, stuff)
+        field.wall(-edge, -60.25, -edge, 60.25, low, high, 0.5, stuff)
+        field.wall(edge, -60.25, edge, 60.25, low, high, 0.5, stuff)
+    }
 }
 
 -- The parts bullets meet: what stops one is in `Solid`, what only hides is in `Leaves`. Players see those that `seen` says

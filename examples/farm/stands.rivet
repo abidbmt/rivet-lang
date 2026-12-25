@@ -11,7 +11,10 @@ use soil.{ROOFED, lane_at, off_path, off_road, soil_at, track_at}
 -- What a box is shown as.
 pub enum Shown {
     Wall
+
+    -- The wall around the farm, and the fence on it, which its shape brings along.
     Edge
+    Fence
     Hedge
     Trunk
     Crown
@@ -37,6 +40,11 @@ pub fn shown_as(box: Box[Stuff]) -> Shown {
     let size = box.size / METRE
     let thick = math.min(size.X, size.Z)
 
+    -- The back of the stairs, in the house and in the barn.
+    if near_to(thick, 0.06) {
+        return .Boards
+    }
+
     if at.X > 3.5 and at.X < 16.5 and at.Z > -10.5 and at.Z < 2 {
         return .House
     }
@@ -46,10 +54,10 @@ pub fn shown_as(box: Box[Stuff]) -> Shown {
     }
 
     match box.stuff {
-        Stone => if near_to(size.Y, 1.15) and near_to(thick, 0.45) { .Wall } else if near_to(size.Y, 2.6) { .Edge } else if in_barn(at) { .Barn } else { .Grey }
+        Stone => if near_to(size.Y, 1.15) and near_to(thick, 0.45) { .Wall } else if near_to(size.Y, 1.2) and near_to(thick, 0.5) { .Edge } else if in_barn(at) { .Barn } else { .Grey }
         Leaves => if near_to(size.X, 3.4) { .Crown } else { .Hedge }
-        Wood => if near_to(size.X, 0.55) and near_to(size.Y, 3.2) { .Trunk } else if in_barn(at) and (near_to(size.X, 1.2) or thick > 3) { .Barn } else if thick < 0.31 { .Boards } else { .Grey }
-        _ => .Grey
+        Wood => if near_to(size.X, 0.55) and near_to(size.Y, 3.2) { .Trunk } else if in_barn(at) and (near_to(size.X, 1.2) or thick > 3 or at.Y > 5.4) { .Barn } else if thick < 0.31 { .Boards } else { .Grey }
+        _ => if near_to(thick, 0.5) { .Fence } else { .Grey }
     }
 }
 
