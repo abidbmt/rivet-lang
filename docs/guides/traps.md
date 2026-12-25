@@ -126,6 +126,12 @@ return not Instance.new("Part").Anchored and workspace.FallenPartsDestroyHeight 
 
 Seen: 2026-12-25, Roblox 0.751.0.7511605
 
+## After a cut, a wall lacks half its boards
+
+The camera is put elsewhere at once, and for two or three pictures some of what stands there isn't drawn. Roblox leaves out what was hidden, and [asks for it beside the drawing](https://devforum.roblox.com/t/3300953), so the answer is probably that of the place before. No script sees it, and a film does. Let the picture go dark for the cut, and stay dark for a tenth of a second after it. The farm does so where [a death is shown again](https://github.com/abidbmt/rivet-lang/blob/main/examples/farm/death.rivet) with other eyes: look for `dim`.
+
+Seen: 2026-12-25, in a film of the farm
+
 ## Something is gone from one frame to the next
 
 A number that is none, `0 / 0`, got into a property: a frame that took 0 seconds, the way between two places that are one, a share of nothing. Roblox takes it without a word. A part put there is a million studs down, a sound keeps its loudness, a bar on the screen has no size. `rivet test` stops at the line:

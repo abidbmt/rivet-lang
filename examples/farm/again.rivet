@@ -8,7 +8,7 @@ use rivet.window.{fit, room}
 use rivet.witness.{ScenePiece, SceneView, scene_of, witness_of}
 use aimed.{Aim, aim_at, last_aims}
 use arena.{arena, screen}
-use death.{darken}
+use death.{darken, darkness, dim}
 use rivet.person.{Person, Stance, stood}
 use rivet.others.{Ahead, Drawing, cut_to, draw_man, draw_only, hide_man}
 use field.{field}
@@ -240,6 +240,9 @@ struct Showing {
     -- What is on the screen, and what comes next.
     take: Take? = nil
     next: Take? = nil
+
+    -- When the picture last went over to other eyes.
+    cut_at: number = -math.huge
 
     -- How everybody stands in the fight, to go back to.
     back: Ahead = Ahead()
@@ -1438,12 +1441,15 @@ pub struct Shows {
     time: number
     line: int
     eye: CFrame
+
+    -- From 0, all is seen, to 1.
+    dark: number
 }
 
 pub client fn shows() -> Shows {
     let labels = Players.LocalPlayer!.FindFirstChild("PlayerGui")!.FindFirstChild("Again")!.GetDescendants().filter(|part| part is TextLabel)
     let read = |i: int| (labels[i] as? TextLabel)!.Text
-    Shows(title: read(1), why: string.split(read(2), "\n"), hint: read(3), told: line, time: showing?.take?.time ?? 0, line: line_made.len(), eye: workspace.CurrentCamera!.CFrame)
+    Shows(title: read(1), why: string.split(read(2), "\n"), hint: read(3), told: line, time: showing?.take?.time ?? 0, line: line_made.len(), eye: workspace.CurrentCamera!.CFrame, dark: darkness())
 }
 
 -- Seconds it stands still at the end, and the last of them in which the fight is worked out again, unseen.
@@ -1471,24 +1477,41 @@ client fn go_next(now: Showing, take: Take) {
     }
 }
 
--- What comes next is worked out ahead of its time, and once the one before is over there is the cut to it.
-client fn go_over(now: Showing) {
+-- What comes next is worked out ahead of its time, and once the one before is over there is the cut to it. Gives whether
+-- that cut waits for the dark.
+client fn go_over(now: Showing) -> bool {
     let over = (now.take?.held ?? math.huge) > STANDS
 
     if now.next == nil {
-        let eyes = eyes_after(now) ?? return
+        let eyes = eyes_after(now) ?? return false
 
         if now.begins and (eyes == .Mine or now.theirs_ready) and (over or now.place == 0) {
             go_next(now, take_with(now, eyes))
         }
     }
 
-    let next = now.next ?? return
+    let next = now.next ?? return false
 
-    if next.ready and now.ready and (over or next.at_once) {
-        cut(now, next)
+    if not (next.ready and now.ready and (over or next.at_once)) {
+        return false
     }
+
+    -- The first comes at once, since the key was pressed for it.
+    if now.take == nil {
+        cut(now, next)
+    } else if darkness() == 1 {
+        cut(now, next)
+        now.cut_at = os.clock()
+    } else {
+        return true
+    }
+
+    false
 }
+
+-- Roblox draws some of what comes into the picture two or three frames late: a barn stood there without half its boards.
+-- So the picture stays dark for so many seconds after a cut.
+let LATE = 0.1
 
 -- In every frame: whether a death is on the screen in place of the fight.
 pub client fn draw_again(dt: number) -> bool {
@@ -1528,7 +1551,8 @@ pub client fn draw_again(dt: number) -> bool {
         return false
     }
 
-    go_over(now)
+    let cuts = go_over(now)
+    dim(cuts or os.clock() - now.cut_at < LATE, dt)
     let take = now.take ?? return false
 
     if now.next == nil and eyes_after(now) == nil {

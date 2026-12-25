@@ -71,6 +71,20 @@ pub client fn lighten(dt: number) {
     dark = math.max(0, dark - dt / LIGHT_IN)
 }
 
+-- Seconds a cut to elsewhere takes to go dark, and to come back.
+let CUT_IN = 0.1
+let CUT_OUT = 0.3
+
+-- Each frame while a death is shown again: dark for a cut to other eyes, and light otherwise.
+pub client fn dim(cuts: bool, dt: number) {
+    dark = math.clamp(dark + if cuts { dt / CUT_IN } else { -dt / CUT_OUT }, 0, 1)
+}
+
+-- From 0, all is seen, to 1.
+pub client fn darkness() -> number {
+    dark
+}
+
 -- Whether hardly anything is to be seen.
 pub client fn is_dark() -> bool {
     dark > 0.5
