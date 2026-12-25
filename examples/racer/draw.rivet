@@ -1,4 +1,3 @@
-use rivet.loading.{breathe}
 use shape.{Bag, Shape, Skin}
 
 -- Puts a shape or a block into the world.
@@ -83,8 +82,6 @@ pub client fn dressed(name: string, bag: Bag, into: Instance, shades: bool = fal
 
 -- Some faces of a shape as one part. Its corners keep their own ways up, so it is shaded as the smooth thing it is.
 client fn draw(name: string, shape: Shape, skin: Skin, some: [int], into: Instance, shades: bool) {
-    await breathe()
-
     -- Only the corners these faces use.
     let place: [int: int] = [:]
     let points: [Vector3] = []
@@ -171,10 +168,7 @@ client fn draw(name: string, shape: Shape, skin: Skin, some: [int], into: Instan
     }
 
     part.Color = Color3(1, 1, 1)
-
-    -- The road is rough stone: painted steel throws the low sun back as a hard white band.
-    let is_road = skin == .Steel and (name == "Road" or name == "Line")
-    part.Material = if skin == .Neon { .Neon } else if is_road { .Concrete } else { .SmoothPlastic }
+    part.Material = if skin == .Neon { .Neon } else { .SmoothPlastic }
     part.CFrame = CFrame(middle)
 
     part.Parent = into
