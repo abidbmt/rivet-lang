@@ -430,7 +430,7 @@ pub client fn show_news(news: string, warning: string) {
 
 -- The sight: a ring where the nose has to point for the gun to hit. Red when it does: `beside` is by how many metres
 -- it misses. A cross lies on the other aircraft, which is `its` way, for a moment when a round met, `since` seconds ago.
-pub client fn show_sight(camera: Camera, points: Vector3?, its: Vector3?, beside: number, gun: Gun, since: number) {
+pub client fn show_sight(on_what: Shown, camera: Camera, points: Vector3?, its: Vector3?, beside: number, gun: Gun, since: number) {
     mark("sight", camera, points)
     mark("hit", camera, if since < 0.15 { its } else { nil })
     let lies = beside < 6
@@ -442,6 +442,24 @@ pub client fn show_sight(camera: Camera, points: Vector3?, its: Vector3?, beside
         }
     }
 
-    let empty = if gun.left == 0 { "NEW ROUNDS IN {math.ceil(gun.loads / 60)}" } else { "GUN {gun.left}" }
-    say("gun", "{empty}{if gun.downs > 0 { "   DOWN {gun.downs}" } else { "" }}{if gun.hurt > 0.05 { "   DAMAGE {math.round(gun.hurt * 100)}%" } else { "" }}")
+    -- On the glass the rounds stand beside the other numbers.
+    let parts: [string] = []
+
+    if on_what != .Glass or gun.left == 0 {
+        parts.push(if gun.left == 0 { "NEW ROUNDS IN {math.ceil(gun.loads / 60)}" } else { "GUN {gun.left}" })
+    }
+
+    if gun.downs > 0 {
+        parts.push("DOWN {gun.downs}")
+    }
+
+    if gun.hurt > 0.05 {
+        parts.push("DAMAGE {math.round(gun.hurt * 100)}%")
+    }
+
+    say("gun", parts.join("   "))
+
+    if let label = dials.words["gun"] {
+        label.Visible = parts.len() > 0
+    }
 }

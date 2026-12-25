@@ -67,6 +67,8 @@ Ours, from no source: how fast a round slows, how far they scatter, that a round
 - **The wing:** a rush that grows with the angle, then a tremble, then a tearing when it lets go. Ease the pull when it trembles.
 - **The breath** above 4 g: held for three seconds, changed in half a second, and a pant after it.
 - **Warnings:** a steady horn for too slow, a rising whoop for too low, two beeps for little fuel.
+- **The gun** buzzes for as long as it fires, 100 rounds a second. One's own hits tick, a round that strikes one's own aircraft knocks, and one that is lost goes off as far away as it is.
+- **From outside** the breath is gone, and the air, the wing and the gun stay.
 - **Another's jet** comes nearly silent and roars once it has gone by. One faster than sound comes with a bang.
 
 ## Whose numbers

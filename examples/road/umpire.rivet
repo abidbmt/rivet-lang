@@ -1,25 +1,32 @@
 use rivet.act.{RATE}
+use rivet.car.{CarMotion}
+use aid.{homes, restock}
 use arena.{arena}
-use battle.{Report, fly_on, mend, part_of, with_crew}
+use battle.{Report, falls, fly_on, machine_of, mend, move_wreck, with_crew}
 use dents.{MOST, dent_of}
 use fleet.{Model}
 use ground.{ground}
-use hit.{FALLS, Machine, SORE, state}
+use harm.{harm_of}
+use hit.{Machine, State, state}
+use miss.{tell_misses}
 use picture.{Picture, picture_of, show_picture}
 use seats.{crew_of, free, fresh, man_led_by, numbered, park, sit}
 use story.{able, story}
 use things.{Car, Mark, Mover, Side, car_of, man_of}
+use vehicle.{wheel_of}
+use wear.{hurt_engine, wear}
+use wounds.{Wounds}
 
--- What comes of the hits, on the server: who is out and for how long, what burns, when a car is lost, and a new one for its
--- crew.
+-- What comes of the hits, on the server: what wears on in each vehicle and each man, when a car is lost, the wreck it
+-- leaves, and a new one for its crew.
 
-let OUT = 12             -- seconds until a man who was hit comes round
-let BURNS = 14           -- until the fire reaches the ammunition
-let AGAIN = 8            -- until a crew has a new vehicle
+let AGAIN = 8            -- seconds until a crew has a new vehicle
 let APART = 7            -- metres between two vehicles that begin
+let EVERY = 12           -- steps from one look at what wears on to the next
+let WRECKS = 6           -- that stay; the oldest goes for a new one
 
--- Where a vehicle begins, and begins again. The steps are 0 while it is whole. `crew` is who was in it when it was lost, or
--- when it began to burn: they come back to it, also from outside.
+-- Where a vehicle begins, and begins again: at the step `again`, 0 while it is whole. `crew` is who was in it when it was
+-- lost, or when it began to burn: they come back to it, also from outside.
 struct Post {
     model: Model
     number: int
@@ -27,12 +34,13 @@ struct Post {
     side: Side
     way: number            -- the way it looks: 1 east, -1 west
     once: bool             -- it doesn't come back
-    blows: int = 0
     again: int = 0
     crew: [(Mover, int)] = []
 }
 
 let posts: [Post] = []
+let wrecks: [Mover] = []
+let luck = Random()
 
 client remote fn hear_picture(picture: Picture) {
     show_picture(picture)
@@ -43,6 +51,7 @@ client remote fn hear_picture(picture: Picture) {
 pub fn station(model: Model, x: number, side: Side = .West, way: number? = nil, once: bool = false) -> int {
     let way = way ?? if side == .West { 1 } else { -1 }
     let number = car_of(park(model, free_from(x, way), side: side, way: way).near)!.number
+    homes[number] = x
     posts.push(Post(model: model, number: number, x: x, side: side, way: way, once: once))
     number
 }
@@ -52,19 +61,22 @@ pub fn begins_at(number: int, x: number, way: number) {
     let post = posts.find(|one| one.number == number) ?? return
     post.x = x
     post.way = way
+    homes[number] = x
 }
 
--- It is taken off the road, with the programs in it.
+-- It is taken off the road, with the programs who were in it.
 pub fn clear_away(number: int) {
     let (mover, _) = numbered(number) ?? return
 
-    for (man, _) in crew_of(number) {
-        if man.player == nil {
+    for man in arena.at.things() {
+        if man.player == nil and (man_of(man.near)?.seat?.car == number or man.kept().got_out_of == number) {
             arena.remove(man)
         }
     }
 
     mend(number)
+    restock(number)
+    homes.remove(number)
     arena.remove(mover)
 }
 
@@ -81,21 +93,21 @@ fn mark(report: Report) -> Mark {
     }
 }
 
--- Whether more than half of those who crew it are out.
+-- Whether nobody in it can do anything more.
 fn beaten(machine: Machine) -> bool {
-    var crew = 0
-    var out = 0
+    var men = 0
 
-    for (i, place) in machine.vehicle.places.enumerate() {
-        let index = part_of(machine.vehicle, i) ?? continue
+    for (i, man) in machine.men {
+        if not machine.empty[i] {
+            men += 1
 
-        if place.job != .Rider and not machine.empty[index] {
-            crew += 1
-            out += if state(machine, index) == .Out { 1 } else { 0 }
+            if not man.down() {
+                return false
+            }
         }
     }
 
-    out * 2 > crew
+    men > 0
 }
 
 fn judge(report: Report) {
@@ -113,7 +125,6 @@ fn judge(report: Report) {
         return
     }
 
-    machine.lost = machine.lost or beaten(machine)
     settle(car)
     let text = story(machine, report.shell, report.far, report.stages)
     let picture = picture_of(report, machine, car.model, text)
@@ -127,12 +138,35 @@ fn judge(report: Report) {
     }
 }
 
--- What the car can do now.
-fn settle(car: Car) {
+-- What the car can do now, and what every screen is told of it.
+pub fn settle(car: Car) {
     let machine = with_crew(car)
+    machine.lost = machine.lost or beaten(machine)
+    hurt_engine(machine)
     car.able = able(machine)
-    car.burning = machine.burning
+    car.harm = harm_of(machine)
+    car.burning = machine.fire > 0 or machine.powder > 0
     car.lost = machine.lost
+
+    for (i, part) in machine.vehicle.parts.enumerate() {
+        if part.job == .Wheel {
+            turn_wheel(car.motion, wheel_of(machine.vehicle, part), state(machine, i))
+        }
+    }
+}
+
+fn turn_wheel(motion: CarMotion, wheel: int, now: State) {
+    match now {
+        Whole => {
+            if motion.flat.contains(wheel) or motion.gone.contains(wheel) {
+                motion.flat.retain(|other| other != wheel)
+                motion.gone.retain(|other| other != wheel)
+                motion.still = 0
+            }
+        }
+        Hurt => motion.burst_tyre(wheel)
+        Out => motion.lose_wheel(wheel)
+    }
 }
 
 -- Its crew leaves a car that will never drive again.
@@ -161,28 +195,17 @@ fn mind(post: Post, tick: int) {
 
     if (car.burning or car.lost) and post.crew.len() == 0 {
         post.crew = crew_of(post.number)
-    }
-
-    if car.burning and post.blows == 0 {
-        post.blows = tick + BURNS * RATE
-    }
-
-    if post.blows > 0 and tick >= post.blows and not car.lost {
-        with_crew(car).lost = true
-        settle(car)
+    } else if not car.burning and not car.lost {
+        post.crew = []
     }
 
     if car.lost and post.again == 0 {
         post.again = tick + AGAIN * RATE
-
-        for (man, _) in crew_of(post.number) {
-            man_of(man.near)!.out = true
-            man.kept().wakes = post.again
-        }
     }
 
     if post.again > 0 and tick >= post.again {
         if post.once {
+            leave_wreck(mover)
             clear_away(post.number)
         } else {
             begin_again(post, mover)
@@ -191,7 +214,9 @@ fn mind(post: Post, tick: int) {
 }
 
 fn begin_again(post: Post, mover: Mover) {
+    leave_wreck(mover)
     mend(post.number)
+    restock(post.number)
     mover.near.what = .Car(fresh(post.model, post.number, free_from(post.x, post.way, but: post.number), post.side, post.way))
 
     let back = post.crew.filter(|one| {
@@ -201,7 +226,7 @@ fn begin_again(post: Post, mover: Mover) {
     })
 
     for (man, _) in back {
-        man.kept().taken = 0
+        man_of(man.near)!.wounds = Wounds()
         man_of(man.near)!.out = false
     }
 
@@ -216,8 +241,23 @@ fn begin_again(post: Post, mover: Mover) {
     }
 
     post.again = 0
-    post.blows = 0
     post.crew = []
+}
+
+-- The lost car stays where it stopped, as a thing of its own.
+fn leave_wreck(mover: Mover) {
+    let car = car_of(mover.near) ?? return
+    let wreck = arena.add()
+    move_wreck(car.number, wreck.id)
+    car.number = wreck.id
+    wreck.near.what = .Car(car)
+    wrecks.push(wreck)
+
+    if wrecks.len() > WRECKS {
+        let oldest = wrecks.remove(1)
+        mend(oldest.id)
+        arena.remove(oldest)
+    }
 }
 
 -- Where nothing else stands on the road, from a place back.
@@ -240,16 +280,24 @@ fn free_from(from: number, way: number, but: int = 0) -> number {
     from
 }
 
-fn mind_man(mover: Mover, tick: int) {
-    let man = man_of(mover.near) ?? return
-    let kept = mover.kept()
+-- `EVERY` steps of what goes on in a vehicle.
+fn wear_on(car: Car) {
+    let machine = machine_of(car)
 
-    if not man.out and kept.taken >= FALLS {
-        man.out = true
-        kept.wakes = tick + OUT * RATE
-    } else if man.out and tick >= kept.wakes {
-        man.out = false
-        kept.taken = SORE
+    wear(machine, EVERY / RATE, luck)
+
+    settle(car)
+}
+
+fn mind_man(mover: Mover) {
+    let man = man_of(mover.near) ?? return
+    man.wounds.bleed(EVERY / RATE)
+    let lost = if let seat = man.seat { numbered(seat.car) } else { nil }
+
+    if let (_, car) = lost {
+        man.out = car.lost or man.wounds.down()
+    } else {
+        man.out = man.wounds.down()
     }
 }
 
@@ -263,17 +311,21 @@ pub fn umpire(tick: int) {
         judge(report)
     }
 
+    tell_misses(falls)
+
+    -- In each step a twelfth of them.
+    for mover in arena.at.things() {
+        if (tick + mover.id) % EVERY == 0 {
+            match mover.near.what {
+                Car(car) => wear_on(car)
+                Man(_) => mind_man(mover)
+            }
+        }
+    }
+
     for post in posts {
         mind(post, tick)
     }
 
     posts.retain(|post| numbered(post.number) != nil)
-
-    for mover in arena.at.things() {
-        mind_man(mover, tick)
-
-        if tick % 10 == 0 {
-            settle(car_of(mover.near) ?? continue)
-        }
-    }
 }

@@ -1,8 +1,10 @@
+use rivet.engine.{EngineNow}
 use chance.{bell}
 use plate.{Met, strike, worth}
 use rays.{box_on}
 use shells.{Shell}
 use vehicle.{Job, Part, Plate, Vehicle, facing, point}
+use wounds.{Limb, Wounds}
 
 -- A shell meets a vehicle: which plates and parts lie on its way, what each does to it, and what the splinters behind a
 -- plate reach. The whole way is written down as a list of stages. Places are metres from the point on the ground under
@@ -41,15 +43,32 @@ struct Room {
     sides: [Face] = []
 }
 
--- One vehicle in the battle. `taken` holds the energy each part has taken, in kilojoules, and `empty` which parts nobody
--- sits in. `turn` is the turret's, to the left.
+-- One vehicle in the battle. For each part: the energy it has taken, in kilojoules, how large its holes are, in square
+-- centimetres, whether nobody sits there, and whether a man there can be seen from
+-- outside. `men` are those who sit there, by their parts. `turn` is the turret's, to the left.
 pub struct Machine {
     vehicle: Vehicle
     rooms: [Room] = []
+    tough: [Tough] = []
     taken: [number] = []
+    holes: [number] = []
     empty: [bool] = []
+    bare: [bool] = []
+    men: [int: Wounds] = [:]
+
+    -- Which part each place's man is.
+    sits: [int] = []
+
+    -- The men whose hands are on something else.
+    busy: Set[int] = Set([])
     turn: number = 0
-    burning: bool = false
+
+    -- Its water, oil and fuel, and how hot it is: the car's own.
+    engine: EngineNow = EngineNow()
+
+    -- How much of the vehicle is on fire, and how much of its powder: at 1 it blows.
+    fire: number = 0
+    powder: number = 0
     lost: bool = false
 }
 
@@ -67,17 +86,28 @@ pub fn new_machine(vehicle: Vehicle) -> Machine {
         made.rooms.push(room)
     }
 
-    for _ in vehicle.parts {
+    for (i, part) in vehicle.parts.enumerate() {
+        made.tough.push(tough(part.job))
         made.taken.push(0)
+        made.holes.push(0)
         made.empty.push(false)
+        made.bare.push(vehicle.places.any(|place| place.name == part.name and place.seen))
+
+        if part.job.man() {
+            made.men[i] = Wounds()
+        }
+    }
+
+    for place in vehicle.places {
+        for (i, part) in vehicle.parts.enumerate() {
+            if part.name == place.name {
+                made.sits.push(i)
+            }
+        }
     }
 
     made
 }
-
--- Kilojoules that a man falls to, and what he has taken who has come round.
-pub let FALLS = 0.4
-pub let SORE = 0.1
 
 -- Kilojoules that hurt a part and that end it, and how much steel it is like to a shell that goes through it, in
 -- millimetres.
@@ -89,19 +119,26 @@ struct Tough {
 
 fn tough(job: Job) -> Tough {
     match job {
-        Driver | Gunner | Commander | Rider => Tough(hurt: 0.08, out: FALLS, stops: 1)
+        Driver | Gunner | Commander | Rider => Tough(hurt: math.huge, out: math.huge, stops: 1)
         Engine => Tough(hurt: 3, out: 60, stops: 60)
         Gearbox => Tough(hurt: 5, out: 80, stops: 80)
-        Fuel => Tough(hurt: 0.5, out: 10, stops: 4)
+        Fuel => Tough(hurt: 0.3, out: 60, stops: 4)
         Ammunition => Tough(hurt: 1.5, out: 15, stops: 15)
         Gun => Tough(hurt: 10, out: 100, stops: 80)
         TurretRing => Tough(hurt: 10, out: 100, stops: 40)
         Wheel => Tough(hurt: 2, out: 40, stops: 10)
+        Radiator => Tough(hurt: 0.2, out: 20, stops: 4)
+        Sight => Tough(hurt: 0.02, out: 0.2, stops: 3)
+        Battery => Tough(hurt: 0.5, out: 2, stops: 8)
     }
 }
 
 pub fn state(machine: Machine, index: int) -> State {
-    let its = tough(machine.vehicle.parts[index].job)
+    if let man = machine.men[index] {
+        return if man.down() { .Out } else if man.hurt() { .Hurt } else { .Whole }
+    }
+
+    let its = machine.tough[index]
     let taken = machine.taken[index]
     if taken >= its.out { .Out } else if taken >= its.hurt { .Hurt } else { .Whole }
 }
@@ -117,6 +154,17 @@ let FUSE = 0.3           -- metres a thin shell goes on behind a plate
 let BLAST = 0.15         -- of the charge goes into what the shell bursts on
 let BLAST_REACH = 3      -- metres
 
+let CHIP = 0.5           -- square centimetres, the hole a splinter makes
+
+-- What sets petrol alight, in the tank and on the engine: how often a shell through it does, and a splinter.
+let LIGHTS = 0.5
+let SPARKS = 0.08
+
+-- What sets powder off: a shell always does, and how much of it at once; a splinter that gets through a case, sometimes.
+let FLASH = 0.25
+let SMOULDERS = 0.02
+let CATCHES = 0.3
+
 -- One shot on its way through one machine. A place or a way is kept twice: as the hull sees it, and as the turret does.
 struct Trail {
     machine: Machine
@@ -125,22 +173,58 @@ struct Trail {
     luck: Random
     stages: [Stage] = []
 
-    fn harm(self, index: int, energy: number, at: Vector3) {
+    -- `hole` is how large a one it makes, in square centimetres: a splinter's, or the shell's own.
+    fn harm(self, index: int, energy: number, at: Vector3, hole: number = CHIP) {
         let machine = self.machine
+        let part = machine.vehicle.parts[index]
         let before = state(machine, index)
-        machine.taken[index] += energy
+
+        if let man = machine.men[index] {
+            man.take(self.limb(part, at), energy)
+        } else {
+            machine.taken[index] += energy
+        }
+
         let after = state(machine, index)
 
-        if after == before {
+        if after != before {
+            self.stages.push(Stage(at: at, event: .Harmed(index, after)))
+        }
+
+        if after == .Whole {
             return
         }
 
-        self.stages.push(Stage(at: at, event: .Harmed(index, after)))
+        if part.job.holds() {
+            machine.holes[index] += hole
+        }
 
-        if after == .Out {
-            let job = machine.vehicle.parts[index].job
-            machine.burning = machine.burning or job == .Fuel
-            machine.lost = machine.lost or job == .Ammunition
+        let through = hole > CHIP
+
+        if (part.job == .Fuel or part.job == .Engine) and self.luck.NextNumber() < (if through { LIGHTS } else { SPARKS }) {
+            machine.fire = math.max(machine.fire, 0.1)
+        } else if part.job == .Ammunition {
+            if through {
+                machine.powder = math.max(machine.powder, FLASH)
+            } else if self.luck.NextNumber() < CATCHES {
+                machine.powder = math.max(machine.powder, SMOULDERS)
+            }
+        }
+    }
+
+    -- Where in his box a man was struck.
+    fn limb(self, part: Part, at: Vector3) -> Limb {
+        let there: Vector3 = if part.turns { self.turret.PointToObjectSpace(at) } else { at }
+        let off = (there - part.at) / part.size
+
+        if off.Y > 0.3 {
+            .Head
+        } else if off.Y < -0.1 {
+            .Legs
+        } else if math.abs(off.X) > 0.3 {
+            .Arms
+        } else {
+            .Chest
         }
     }
 
@@ -155,15 +239,18 @@ struct Trail {
         self.stages.push(Stage(at: at, event: .Burst))
 
         for (i, part) in self.machine.vehicle.parts.enumerate() {
-            if self.machine.empty[i] or (not part.outside and part.job != .Rider) {
+            if self.machine.empty[i] or (not part.outside and not self.machine.bare[i]) {
                 continue
             }
 
-            let there = if part.turns { self.turret * part.at } else { part.at }
+            -- Of the commander only the head is out of his hatch.
+            let bare = if part.job == .Commander { part.size.Y * 0.4 } else { part.size.Y * self.luck.NextNumber(-0.5, 0.5) }
+            let place = if part.job.man() { part.at + Vector3(0, bare, 0) } else { part.at }
+            let there = if part.turns { self.turret * place } else { place }
             let far = math.max((there - at).Magnitude, 0.3)
 
-            if far < BLAST_REACH {
-                let face = part.size.Y * math.max(part.size.X, part.size.Z)
+            if far < BLAST_REACH and not shielded(self.machine, at, there, self.turret) {
+                let face = part.size.Y * math.max(part.size.X, part.size.Z) * if part.job == .Commander { 0.15 } else { 1 }
                 let share = math.min(face / (4 * math.pi * far * far), 1)
                 self.harm(i, self.shell.bursts * CHARGE * SHARE * share, there)
             }
@@ -202,14 +289,35 @@ struct Trail {
             if let index = met {
                 let there = at + going * first
                 self.stages.push(Stage(at: at, event: .Splinter(there)))
-                self.harm(index, energy / SPLINTERS, there)
+
+                -- Most splinters are small and a few are large, as Mott found of shells' fragments.
+                let size = math.log(1 - self.luck.NextNumber())
+                self.harm(index, energy / SPLINTERS * size * size / 2, there)
             }
         }
     }
 }
 
+-- Whether the vehicle's own body is between two places outside it.
+fn shielded(machine: Machine, from: Vector3, to: Vector3, turret: CFrame) -> bool {
+    for share in [0.35, 0.65] {
+        let at = from.Lerp(to, share)
+
+        if machine.rooms.any(|room| inside(room, if room.turns { turret.PointToObjectSpace(at) } else { at })) {
+            return true
+        }
+    }
+
+    false
+}
+
 fn part_on(part: Part, at: Vector3, way: Vector3, at_turret: Vector3, way_turret: Vector3) -> number? {
     if part.turns { box_on(part.at, part.size, at_turret, way_turret) } else { box_on(part.at, part.size, at, way) }
+}
+
+fn hole_of(shell: Shell) -> number {
+    let wide = shell.width / 10
+    math.pi / 4 * wide * wide
 }
 
 struct Crossing {
@@ -380,7 +488,7 @@ pub fn hit(machine: Machine, shell: Shell, at: Vector3, velocity: Vector3, seed:
         }
 
         if shell.kind == .Thin {
-            track.harm(crossing.part, shell.bursts * CHARGE * BLAST, there)
+            track.harm(crossing.part, shell.bursts * CHARGE * BLAST, there, hole: hole_of(shell))
 
             if entered {
                 track.burst(there, way)
@@ -399,7 +507,7 @@ pub fn hit(machine: Machine, shell: Shell, at: Vector3, velocity: Vector3, seed:
             Glanced | Stopped | Broke | Burst => speed = 0
         }
 
-        track.harm(crossing.part, math.max(before - shell.mass * speed * speed / 2000, before * SHARE), there)
+        track.harm(crossing.part, math.max(before - shell.mass * speed * speed / 2000, before * SHARE), there, hole: hole_of(shell))
 
         if speed == 0 {
             track.stages.push(Stage(at: there, event: .Spent(entered)))

@@ -53,6 +53,24 @@ pub enum Job {
     Gun
     TurretRing
     Wheel
+    Radiator
+    Sight
+    Battery
+
+    fn man(self) -> bool {
+        match self {
+            Driver | Gunner | Commander | Rider => true
+            Engine | Gearbox | Fuel | Ammunition | Gun | TurretRing | Wheel | Radiator | Sight | Battery => false
+        }
+    }
+
+    -- Whether something runs out of it through a hole: fuel, water, or the engine's oil.
+    fn holds(self) -> bool {
+        match self {
+            Engine | Fuel | Radiator => true
+            Driver | Gunner | Commander | Rider | Gearbox | Ammunition | Gun | TurretRing | Wheel | Sight | Battery => false
+        }
+    }
 }
 
 -- A box: its middle and its size.
@@ -143,4 +161,21 @@ pub fn facing(plate: Plate) -> Vector3 {
 pub fn point(plate: Plate) -> Vector3 {
     let round = math.rad(plate.faces)
     Vector3(math.sin(round) * plate.out, plate.high, -math.cos(round) * plate.out)
+}
+
+-- The number that `CarMotion` has for a wheel: the right one of the first axle is 1, the left one 2.
+pub fn wheel_of(vehicle: Vehicle, part: Part) -> int {
+    var found = 1
+    var near = math.huge
+
+    for (i, axle) in vehicle.chassis.axles.enumerate() {
+        let off = math.abs(axle.at.Z - part.at.Z)
+
+        if off < near {
+            near = off
+            found = i * 2 - if part.at.X > 0 { 1 } else { 0 }
+        }
+    }
+
+    found
 }

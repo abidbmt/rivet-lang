@@ -61,7 +61,7 @@ the map of an officer
           Frame  at {0.106667, 0}, {0.516667, 0}  size {0.0738022, 0}, {0.00833333, 0}
           Frame  at {0.163333, 0}, {0.448333, 0}  size {0.0564222, 0}, {0.00833333, 0}
           Frame  at {0.21, 0}, {0.413333, 0}  size {0.0486667, 0}, {0.00833333, 0}
-          and 1439 more like it
+          and 1456 more like it
           TextLabel  text "CAMP"  at {0.04, 0}, {0.451667, 0}  size {0, 0}, {0, 0}
           TextLabel  text "FORD"  at {0.233333, 0}, {0.31, 0}  size {0, 0}, {0, 0}
           TextLabel  text "FARM"  at {0.413333, 0}, {0.485, 0}  size {0, 0}, {0, 0}
@@ -176,7 +176,7 @@ the map of a leader
           Frame  at {0.106667, 0}, {0.516667, 0}  size {0.0738022, 0}, {0.00833333, 0}
           Frame  at {0.163333, 0}, {0.448333, 0}  size {0.0564222, 0}, {0.00833333, 0}
           Frame  at {0.21, 0}, {0.413333, 0}  size {0.0486667, 0}, {0.00833333, 0}
-          and 1439 more like it
+          and 1456 more like it
           TextLabel  text "CAMP"  at {0.04, 0}, {0.451667, 0}  size {0, 0}, {0, 0}
           TextLabel  text "FORD"  at {0.233333, 0}, {0.31, 0}  size {0, 0}, {0, 0}
           TextLabel  text "FARM"  at {0.413333, 0}, {0.485, 0}  size {0, 0}, {0, 0}
@@ -272,7 +272,7 @@ the map of a rifleman
           Frame  at {0.106667, 0}, {0.516667, 0}  size {0.0738022, 0}, {0.00833333, 0}
           Frame  at {0.163333, 0}, {0.448333, 0}  size {0.0564222, 0}, {0.00833333, 0}
           Frame  at {0.21, 0}, {0.413333, 0}  size {0.0486667, 0}, {0.00833333, 0}
-          and 1439 more like it
+          and 1456 more like it
           TextLabel  text "CAMP"  at {0.04, 0}, {0.451667, 0}  size {0, 0}, {0, 0}
           TextLabel  text "FORD"  at {0.233333, 0}, {0.31, 0}  size {0, 0}, {0, 0}
           TextLabel  text "FARM"  at {0.413333, 0}, {0.485, 0}  size {0, 0}, {0, 0}

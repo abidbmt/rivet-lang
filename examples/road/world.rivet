@@ -14,21 +14,21 @@ use valley_kit.{copied, copies, far_shape, skin_of}
 -- The valley as each player's machine makes it for itself: the server needs none of it.
 
 -- How long a stretch of ground is made at a time, in metres.
-let STRETCH = 15
+pub let STRETCH = 15
 
 value struct Shade {
     land: Land
     light: int
 }
 
-client fn shaded(shade: Shade) -> Color3 {
+fn shaded(shade: Shade) -> Color3 {
     let tint = shade.land.tint()
     let light = 0.88 + shade.light * 0.03
     Color3.new(tint.R * light, tint.G * light, tint.B * light)
 }
 
--- What of a stretch wears one skin, as one part.
-client fn draw(world: Folder, made: Surface, skin: Skin) {
+-- What of a stretch wears one skin.
+pub fn sheet_of(made: Surface, skin: Skin) -> Sheet {
     let sheet = Sheet()
 
     -- Only the corners that this skin has.
@@ -66,7 +66,11 @@ client fn draw(world: Folder, made: Surface, skin: Skin) {
         }
     }
 
-    await lay(world, "{skin}", sheet, skin_of("{skin}"))
+    sheet
+}
+
+client fn draw(world: Folder, made: Surface, skin: Skin) {
+    await lay(world, "{skin}", sheet_of(made, skin), skin_of("{skin}"))
 }
 
 let AT_ONCE = 120       -- things put up in a frame, so that the picture goes on while the valley is made

@@ -1,0 +1,161 @@
+use arena.{arena}
+use battle.{machine_of, with_crew}
+use heron.{HERON}
+use hit.{Machine, new_machine, state}
+use front.{peace}
+use programs.{holder}
+use seats.{crew_of, man_led_by, numbered, take_seat}
+use things.{Car, Man, car_of, man_of}
+use vehicle.{Job}
+use tally.{run}
+use wear.{hurt_engine}
+
+-- After a hit: what gets worse, what the crew does about it, and how a car comes home and is whole again.
+
+fn car_now(number: int) -> Car {
+    let (_, car) = numbered(number)!
+    car
+}
+
+fn part(machine: Machine, job: Job) -> int {
+    for (i, part) in machine.vehicle.parts.enumerate() {
+        if part.job == job {
+            return i
+        }
+    }
+
+    0
+}
+
+fn man_in(number: int, place: int) -> Man? {
+    for (man, its) in crew_of(number) {
+        if its == place {
+            return man_of(man.near)
+        }
+    }
+
+    nil
+}
+
+fn tells(number: int) -> string {
+    let car = car_now(number)
+    let machine = machine_of(car)
+    let hurt: [string] = []
+
+    for (i, part) in machine.vehicle.parts.enumerate() {
+        if not part.job.man() and state(machine, i) != .Whole {
+            hurt.push("{part.name} {state(machine, i)}")
+        }
+    }
+
+    let men: [string] = []
+
+    for (man, place) in crew_of(number) {
+        let its = man_of(man.near)!
+        men.push("{place}: blood {math.round(its.wounds.blood * 100)} {its.does?.deed.task ?? .PutOut} {its.does != nil}")
+    }
+
+    "x {math.round(car.motion.at.X)} {math.round(car.motion.speed.Magnitude * 3.6)} km/h water {car.motion.engine.water} heat {car.motion.engine.heat} fire {car.harm.fire} drive {car.able.drive} [{hurt.join(", ")}] {men.join("; ")}"
+}
+
+test("a car with a holed radiator, a flat tyre and a wounded gunner comes home and is mended by its crew") {
+    peace = true
+    let number = holder(.Heron, -300, -180)
+    await task.wait(9)
+    let machine = with_crew(car_now(number))
+    machine.taken[part(machine, .Radiator)] = 1
+    machine.holes[part(machine, .Radiator)] = 0.5
+    machine.taken[part(machine, .Wheel)] = 5
+    machine.men[part(machine, .Gunner)]!.take(.Legs, 1)
+
+    await task.wait(0.5)
+    var waits = 0
+
+    while waits < 40 and (car_now(number).harm.parts.any(|part| part != .Whole) or car_now(number).motion.engine.water < 1) {
+        await task.wait(5)
+        waits += 1
+    }
+
+    let car = car_now(number)
+    print("after {waits * 5} s: {tells(number)}")
+    expect(not car.lost and waits < 40)
+
+    for place in 1..3 {
+        expect(man_in(number, place)!.wounds.bleeds == 0)
+    }
+}
+
+test("a small fire is put out in time, and nobody puts out burning powder: they jump, and the wreck stays") {
+    peace = true
+    let number = holder(.Heron, -300, -290)
+    await task.wait(3)
+    with_crew(car_now(number)).fire = 0.15
+    await task.wait(8)
+    print(tells(number))
+    expect(car_now(number).harm.fire == 0)
+    let machine = with_crew(car_now(number))
+    machine.powder = 0.02
+    let at = car_now(number).motion.at.Position
+    await task.wait(3)
+    expect(crew_of(number).len() == 0)
+    await task.wait(12)
+    expect(car_now(number).lost)
+    await task.wait(8)
+
+    -- Whoever held the road has no new one, and the old one lies where it blew.
+    expect(numbered(number) == nil)
+
+    expect(arena.at.things().any(|mover| {
+        let car = car_of(mover.near) ?? return false
+        car.lost and (car.motion.at.Position - at).Magnitude < 12
+    }))
+}
+
+test("an engine without water seizes in minutes, and sooner with the pedal down") {
+    let took: [number] = []
+
+    for works in [0.3, 1] {
+        let one = new_machine(HERON)
+        one.holes[part(one, .Radiator)] = 0.5
+        var seconds = 0.0
+
+        while one.engine.state != .Seized and seconds < 3000 {
+            hurt_engine(one)
+            run(one, works, 0.1)
+            seconds += 0.1
+        }
+
+        print("at {works} of its power: {math.round(seconds)} s")
+        took.push(seconds)
+    }
+
+    expect(took[2] > 180 and took[2] < 420 and took[1] > took[2] * 1.5)
+}
+
+test("when the driver of a truck falls, a soldier takes the wheel") {
+    peace = true
+    let number = holder(.Truck, -300, -100)
+    await task.wait(5)
+    let machine = with_crew(car_now(number))
+    machine.men[part(machine, .Driver)]!.take(.Head, 6)
+    await task.wait(2)
+    print(tells(number))
+    expect(car_now(number).able.steers and not man_in(number, 1)!.out)
+}
+
+test("a player whose man is down goes on as another of the crew") {
+    let ana = await join("Ana")
+    await task.wait(4)
+    let number = man_led_by(ana)!.seat!.car
+    man_led_by(ana)!.wounds.take(.Head, 1)
+    await task.wait(1)
+
+    -- The program that loads has taken the wheel, and she hangs in its seat.
+    let place = man_led_by(ana)!.seat!.place
+    expect(man_led_by(ana)!.out and place == 3)
+    take_seat(ana, 1)
+    await task.wait(0.3)
+    let man = man_led_by(ana)!
+    expect(not man.out and man.seat!.car == number and man.seat!.place == 1)
+    expect(man_in(number, place)!.wounds.head == 1)
+}

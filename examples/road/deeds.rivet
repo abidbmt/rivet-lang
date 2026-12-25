@@ -1,0 +1,50 @@
+-- What one of the crew can do for the car or a mate, and how far he is with it.
+
+pub enum Task {
+    PutOut
+    Bandage
+    Glass
+    Plug
+    Fill
+    Wheel
+
+    -- Only where the car began: there is everything there, and a doctor.
+    Mend
+    Care
+
+    -- Seconds, with two good hands. For the game: a real wheel takes a crew a quarter of an hour.
+    fn takes(self) -> number {
+        match self {
+            PutOut => 5
+            Bandage => 8
+            Glass => 12
+            Plug => 8
+            Fill => 8
+            Wheel => 25
+            Mend => 12
+            Care => 12
+        }
+    }
+
+    -- Whether it is done from beside the car.
+    fn outside(self) -> bool {
+        match self {
+            PutOut | Bandage | Glass => false
+            Plug | Fill | Wheel | Mend | Care => true
+        }
+    }
+}
+
+-- `of` is the number of the man it is for, or of the vehicle's part.
+pub value struct Deed {
+    task: Task
+    of: int = 0
+}
+
+pub struct Doing {
+    deed: Deed
+
+    -- How much of it is done, from 0 to 1.
+    @sent(nearest: 1 / 50)
+    done: number = 0
+}

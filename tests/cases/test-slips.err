@@ -13,7 +13,7 @@ test-slips.rivet:19:16: error[no-member]: Instance has no `Text`
 test-slips.rivet:21:12: error[maybe-nil]: `two` may be nil (Instance?), so it has no `Text`
   21 |     expect(two.Text == "a")
      |            ^^^
-    help: handle the nil where `two` is made: `let two = frame.FindFirstChildWhichIsA("TextLabel")!`
+    help: the call gives a plain Instance: say which kind it is, `let two = (frame.FindFirstChildWhichIsA("TextLabel") as? TextLabel)!`
 test-slips.rivet:24:20: error[no-member]: Instance has no `Position`
   24 |         print(part.Position)
      |                    ^^^^^^^^
@@ -33,7 +33,7 @@ test-slips.rivet:33:11: error[maybe-nil]: `ana.Character` may be nil (Character?
 test-slips.rivet:34:46: error[maybe-nil]: expected Model, and this is Instance?
   34 |     let who = Players.GetPlayerFromCharacter(model)
      |                                              ^^^^^
-    help: `on part.entered |player| { ... }` gives the player who steps on a part, with nothing to look up; elsewhere check first, `(body as? Model)!`
+    help: `on part.entered |player| { ... }` gives the player who steps on a part, with nothing to look up; elsewhere check first, `let model = (body as? Model)!`
 test-slips.rivet:35:19: error[no-member]: whether an Instance is a `Part` is asked with `as?`, not `as`
   35 |     let as_part = frame as Part
      |                   ^^^^^^^^^^^^^

@@ -70,3 +70,26 @@ pub fn passes(door: Door) -> bool {
         Shut => false
     }
 }
+
+pub struct Guard {
+    awake: bool = true
+    post: Post? = nil
+}
+
+pub struct Post {
+    lit: bool = false
+}
+
+pub fn watched(guard: Guard) -> bool {
+    guard.awake and guard.post?.lit ?? false
+}
+
+pub fn told(names: [string], line: string) -> string {
+    names.append(line.trim())
+
+    if line.find("50%") != nil and names.length > 1 {
+        return line.upper()
+    }
+
+    line.sub(1, 3)
+}

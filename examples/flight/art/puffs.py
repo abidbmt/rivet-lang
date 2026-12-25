@@ -54,8 +54,8 @@ for k in range(4):
     grain = np.asarray(Image.fromarray(dice.random((90, 90)).astype(np.float32)).resize((512, 512), Image.BICUBIC)) - .5
     A = np.clip(up(alpha) + grain * .16 * (up(alpha) > .03) * (1 - up(alpha)), 0, 1)
     T = np.clip(up(gaussian_filter(tone, .5)) * 1.10 + grain * .04, 0, 1)[..., None]
-    shade, light = np.array([164, 176, 194.]), np.array([255, 252, 246.])
-    rgb = shade + (light - shade) * np.clip((T - .38) / .52, 0, 1)
+    shade, light = np.array([146, 164, 194.]), np.array([255, 254, 250.])
+    rgb = shade + (light - shade) * np.clip((T - .36) / .44, 0, 1)
     im = np.dstack([rgb, A * 255]).clip(0, 255).astype(np.uint8)
     sheet.paste(Image.fromarray(im), ((k % 2) * 512, (k // 2) * 512))
 sheet.save(os.path.join(out, 'puffs.png'))
@@ -98,8 +98,8 @@ for _ in range(130):
     cx, cy, w = dice.integers(n), dice.integers(n), dice.uniform(3, 9)
     dx, dy = (np.arange(n) - cx + n / 2) % n - n / 2, (np.arange(n) - cy + n / 2) % n - n / 2
     caps = np.maximum(caps, np.exp(-(dx[None, :] / w) ** 2 - (dy[:, None] / w / .4) ** 2) * np.clip(broken * .7 + .5, 0, 1))
-col = np.array([22, 58, 82.]) * (1 + np.clip(tall, -2, 2) * .10)[..., None]
+col = np.array([12, 46, 74.]) * (1 + np.clip(tall, -2, 2) * .10)[..., None]
 col = col + (np.array([225, 232, 236.]) - col) * (caps * .8)[..., None]
 Image.fromarray(col.clip(0, 255).astype(np.uint8)).save(os.path.join(out, 'sea-color.jpg'), quality=90)
-Image.fromarray((60 + caps * 150).clip(0, 255).astype(np.uint8)).save(os.path.join(out, 'sea-rough.jpg'), quality=85)
+Image.fromarray((150 + caps * 80).clip(0, 255).astype(np.uint8)).save(os.path.join(out, 'sea-rough.jpg'), quality=85)
 print('sea', col.mean((0, 1)).round())
