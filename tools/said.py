@@ -6,6 +6,7 @@
     python3 tools/said.py add <thread> <time> <id> < words    # one message, from a page too short to be saved
     python3 tools/said.py open              # what has no place yet, and what else the pages show
     python3 tools/said.py mark <id> <place> # a row, a page, "answered" or "no point"
+    python3 tools/said.py threads < lines   # the threads that are new or changed: id|open|title, or id|resolved|title
 
 `take` reads what `read_thread` and `read_project_chat` gave (limit 100: such
 a page is saved to a file by itself, a shorter one is not), the list of the
@@ -18,6 +19,9 @@ notes), and prints those that stand nowhere. Each is judged once: it gets a row
 or a line on a page, or a mark that it needs none. It also names a place that is gone, a card without
 an answer, a page that is missing between two reads, and a build that a thread
 handed over and the owner's page doesn't name.
+
+`threads` keeps every thread it knew, since `stale.py` tells by them what a
+page still calls running.
 
 The words stay in the project's folder, overhaul/said/. They never go into the
 repository, which is public.
@@ -227,6 +231,24 @@ def show(store):
             store.builds[where] = [at, build, True]
 
 
+def threads(text):
+    """Write down what is new of the threads: each by the end of its id, open or resolved, and its title."""
+    path = f"{FOLDER}/said/threads.tsv"
+    with open(path, encoding="utf-8") as file:
+        known = dict(line.rstrip("\n").split("\t", 1) for line in file if line.strip())
+    for line in filter(None, map(str.strip, text.split("\n"))):
+        id, state, title = (part.strip() for part in line.split("|", 2))
+        if state not in ("open", "resolved"):
+            sys.exit(f"open or resolved, not {state}: {line}")
+        id = next((tail for tail in known if id.endswith(tail) or tail.endswith(id)), id)
+        if known.get(id) != f"{state}\t{title}":
+            print(f"{title}: {state}" + ("" if id in known else ", new"))
+            known[id] = f"{state}\t{title}"
+    with open(path + ".new", "w", encoding="utf-8") as file:
+        file.writelines(f"{id}\t{rest}\n" for id, rest in known.items())
+    os.replace(path + ".new", path)
+
+
 def main():
     store, asked = Store(), sys.argv[1:]
     if asked[:1] == ["take"] and asked[1:]:
@@ -242,6 +264,8 @@ def main():
         print("\n".join(a for a in asked[1:] if not any(id.endswith(a) for id in store.said)) or "It has them all")
     elif asked == ["open"]:
         show(store)
+    elif asked == ["threads"]:
+        return threads(sys.stdin.read())
     else:
         sys.exit(__doc__)
     store.keep()

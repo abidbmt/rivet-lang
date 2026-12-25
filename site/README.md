@@ -67,10 +67,11 @@ The doc holds language.md as it was last mirrored; that copy is `/mnt/project-fi
 ```sh
 python3 site/mirror.py --changed /mnt/project-files/rivet/language-mirror.md
 # {"changed": ["Optional values and maps", "Planned / Values"], "gone": []}
+diff /mnt/project-files/rivet/language-mirror.md language.md   # the sentences that changed: each has its own line
 python3 site/mirror.py > /tmp/sections.json   # every section as [key, markdown]
 ```
 
-Find each changed section's blocks in the doc (a `search` read for a line of it gives each block's id and hash), replace them with the new markdown, guarded by that hash and the read's rev, (a new section goes after the one before it), then copy language.md over `language-mirror.md`. Links to the repository's files point at `main` on GitHub.
+Read Claude Docs' `guide`, `topic.editing`, before the first edit. A few changed sentences are quicker mended one by one than as whole sections. Otherwise find each changed section's blocks in the doc (a `search` read for a line of it gives each block's id and hash), replace them with the new markdown, guarded by that hash and the read's rev, (a new section goes after the one before it), then copy language.md over `language-mirror.md`. Links to the repository's files point at `main` on GitHub.
 
 ## Reading the comments
 
