@@ -9,6 +9,7 @@ use arena.{arena, heard, screen, rules}
 use field.{HALF, field}
 use bots.{bots}
 use rivet.person.{Stance}
+use loading.{loading}
 use told.{line}
 use look_over.{wall_here}
 use harm.{Hit, hits, launch}
@@ -1063,6 +1064,17 @@ client remote fn sees() -> number {
     workspace.CurrentCamera!.FieldOfView
 }
 
+-- Once the black is gone: before that nobody's keys do anything.
+client remote fn plays() -> bool {
+    not loading
+}
+
+test fn can_play(player: Player) {
+    while not (await plays(player)) {
+        await task.wait(0.5)
+    }
+}
+
 -- How many times nearer everything seems than over the gun.
 test fn nearer(player: Player) -> number {
     math.tan(math.rad(numbers.man.sight.view / 2)) / math.tan(math.rad(await sees(player) / 2))
@@ -1071,7 +1083,7 @@ test fn nearer(player: Player) -> number {
 test("a held key looks closely, with the sight and without it, but not in a run") {
     numbers.fighting.a_side = 0
     let ana = await join("Ana")
-    await task.wait(4)
+    await can_play(ana)
     let closer = numbers.man.sight.closer
     expect(math.abs(await nearer(ana) - 1) < 0.01)
 
@@ -1109,7 +1121,7 @@ client remote fn looks_through() -> (bool, Vector2, bool) {
 test("on the sight Z folds the scope in: four times nearer, and out again") {
     numbers.fighting.a_side = 0
     let ana = await join("Ana")
-    await task.wait(4)
+    await can_play(ana)
     let rifle = arena.of(ana)[1].own().rifle
 
     hold(ana, .MouseRightButton)
