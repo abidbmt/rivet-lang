@@ -3,7 +3,7 @@
 | Script | What it does |
 |---|---|
 | `check.sh` | Every check a pull request needs, here, as GitHub runs them |
-| `land.py` | A pull request merged once its checks pass |
+| `land.py` | A pull request merged once its checks pass. One that changes no page says in its text what it learned, and where that is written: `Learned: <what>, <page>`, or `Learned: nothing` |
 | `needed.sh` | Whether a pull request can touch what one part of GitHub's checks reads; a game or a page skips the others |
 | `kept.sh` | The built compiler, kept from one run of GitHub's checks to the next, so a run builds only what changed |
 | `lists.py` | A README with its list filled in from what each file says of itself: `docs/changed`, `docs/guides`, `framework`, `tests` |
