@@ -19,6 +19,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+mod after;
 mod built;
 mod fresh;
 mod heard;
@@ -2899,6 +2900,19 @@ fn through(
             );
         }
     }
+    let reads = after::Reads {
+        keys: &mut |e| {
+            let mut s = see(e);
+            kept(e, &mut s.keys);
+            full(&s, &lazy, &let_seen, &able, &mut memo)
+        },
+        params: &|e| {
+            let mut out = Vec::new();
+            params_in(&see(e), &let_seen, &param_of, &mut out, &mut HashSet::new());
+            out
+        },
+    };
+    warnings.extend(after::warnings(p, built, lets, reads));
     let mut seen_lets: HashSet<LocalId> = HashSet::new();
     while let Some(l) = needed.pop() {
         if !seen_lets.insert(l) {

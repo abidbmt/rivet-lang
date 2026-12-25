@@ -890,7 +890,7 @@ fn coverage_names_the_rivet_lines_no_test_ran() {
         expect(&expected, &report, failures, "coverage report");
         true
     });
-    // RIVET_GAMES may leave out a game that has one.
+    // One is a game's, and RIVET_GAMES may leave that out.
     let least = if std::env::var_os("RIVET_GAMES").is_some() {
         1
     } else {

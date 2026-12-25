@@ -21,6 +21,10 @@ impl Span {
             end: self.end.max(other.end),
         }
     }
+
+    pub fn holds(self, other: Span) -> bool {
+        self.start <= other.start && other.end <= self.end
+    }
 }
 
 pub struct SourceFile {
