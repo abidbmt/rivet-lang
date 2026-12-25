@@ -965,7 +965,12 @@ client {
     }
 
     screen.run()
+
+    -- Nobody steers before they see where they are.
+    Keys.Enabled = false
     await cover_until_loaded([all_of_it(), all_clouds(), office!.model, mine!.model])
+    Keys.Enabled = true
+    grip = Vector2.zero
 }
 
 test("it runs: a player flies, the other is there") {

@@ -1,4 +1,5 @@
 use dressed.{put_up}
+use keys.{Keys}
 use kit.{Shapes, finished}
 use uniforms.{both_dressed}
 
@@ -51,6 +52,8 @@ client {
         }
     }
 
+    -- Nobody walks or fires behind the black.
+    Keys.Enabled = false
     let gui = await Players.LocalPlayer!.PlayerGui ?? return
 
     let shade = ScreenGui(Name: "Loading", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 10, Parent: gui) {
@@ -76,6 +79,7 @@ client {
         }
 
         loading = false
+        Keys.Enabled = true
         shade.Destroy()
 
         for part in samples {

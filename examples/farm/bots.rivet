@@ -301,9 +301,19 @@ fn mark_on(from: Vector3, other: Soldier) -> Vector3? {
 -- Who left the game is no more to be minded than who fell.
 let GONE = Near(doing: .Fallen(Vector3.zero))
 
--- Whether a player still stands at the wall where they came up, and reads or looks about.
+-- Seconds after which nobody waits any longer for a player whose game still loads.
+let LOADS = 90
+
+-- Whether a player still stands at the wall where they came up, and reads or looks about, or their game still loads.
 fn reads(man: Soldier) -> bool {
-    man.player != nil and (man.near.body.at - man.kept().home).Magnitude < 3 * METRE and man.near.since.age() < numbers.fighting.waits_for_player
+    if man.player == nil or (man.near.body.at - man.kept().home).Magnitude > 3 * METRE {
+        return false
+    }
+
+    let waits = numbers.fighting.waits_for_player
+    let came = man.kept().came
+    let age = man.near.since.age()
+    age < waits or (if came == 0 { age < LOADS } else { arena.at.tick - came < waits * RATE })
 }
 
 -- As many as a look takes in. Of more enemies, the rest wait for the looks after it.
@@ -1329,4 +1339,30 @@ pub fn think(tick: int) {
 
         act(bot, ways, tick)
     }
+}
+
+test("behind the black of a game that still loads nobody walks or fires, and nobody shoots at them") {
+    numbers.fighting.a_side = 0
+    let ana = await join("Ana")
+    let hers = arena.of(ana)[1]
+    await task.wait(1)
+    let from = hers.near.body.at
+    hold(ana, .W)
+    hold(ana, .MouseLeftButton)
+    await task.wait(3)
+    expect((hers.near.body.at - from).Magnitude < 0.1 and hers.own().rifle.shots == 0)
+    expect(reads(hers) and hers.kept().came == 0)
+
+    release(ana, .MouseLeftButton)
+    release(ana, .W)
+    await task.wait(8)
+
+    -- On Roblox a test's player has no screen.
+    if not hers.hands.legs.there {
+        return
+    }
+
+    hold(ana, .W)
+    await task.wait(3)
+    expect((hers.near.body.at - from).Magnitude > METRE and hers.kept().came > 0 and reads(hers))
 }
