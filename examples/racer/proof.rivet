@@ -4,7 +4,7 @@ use course.{course, part}
 use driver.{Driver}
 use finger.{ALL_BELOW, turned}
 use hints.{Hints}
-use numbers.{STEP}
+use numbers.{FASTEST, TUMBLES, STEP}
 use race.{Laps, grid}
 use rival.{Seen, fighter, hands_of}
 use net.{MIND_AHEAD}
@@ -281,4 +281,42 @@ test("seven computer drivers go round in a pack, and hardly one falls off") {
     assert(falls <= 6, "they fell off {falls} times")
     assert(first >= from + track.length, "the first is only at {math.round(first)}")
     assert(first - last < 5000, "the last is {math.round(first - last)} studs behind")
+}
+
+test("whatever somebody presses, no car gets stuck, lost for good or thrown about") {
+    let track = course()
+    let world = World()
+    let dice = Random.new(7)
+    let hands: [Hands] = []
+    let still: [int] = []
+
+    for i in 1..8 {
+        let car = Car()
+        add(world, car)
+        put(car, track, i * track.length / 8, 0, 200)
+        hands.push(Hands(gas: 1))
+        still.push(0)
+    }
+
+    for _ in 1..60 * 25 {
+        for held in hands {
+            if dice.NextInteger(1, 25) == 1 {
+                held.steer = dice.NextInteger(-1, 1)
+                held.slide = if dice.NextInteger(1, 5) == 1 { 1 } else { 0 }
+                held.gas = if dice.NextInteger(1, 8) == 1 { -1 } else { 1 }
+                held.jet = dice.NextInteger(1, 4) == 1
+                held.jack = dice.NextInteger(1, 10) == 1
+            }
+        }
+
+        step(world, hands, track)
+
+        for (i, car) in world.cars.enumerate() {
+            let fast = car.speed.Magnitude
+            assert(fast >= 0 and fast <= FASTEST, "a car goes {fast} studs a second at {car.s}")
+            assert(car.spin.Magnitude <= TUMBLES + 0.01, "a car turns {car.spin.Magnitude} at {car.s}")
+            still[i] = if fast < 15 { still[i] + 1 } else { 0 }
+            assert(still[i] < 360, "a car has stood still for six seconds at {math.round(car.s)}")
+        }
+    }
 }
