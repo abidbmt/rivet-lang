@@ -25,8 +25,9 @@ def recording(path):
 
 
 class Played:
-    def __init__(self, asset, first, last, speed, loud, loops, at, place):
+    def __init__(self, asset, first, last, speed, loud, loops, at, place, into, back):
         self.asset, self.first, self.last, self.loops, self.at, self.end = asset, first, last, loops, at, None
+        self.into, self.back = into, back  # where in it that one began, and where it goes round to
         self.marks = [(at, loud, speed, place)]
 
 
@@ -45,7 +46,7 @@ def read(record):
         elif kind == "S":
             if rest[0] in going:
                 going[rest[0]].end = min(going[rest[0]].end or 1e9, float(rest[7]))
-            one = Played(rest[1], *map(float, rest[2:6]), rest[6] == "1", float(rest[7]), place_of(rest[8]))
+            one = Played(rest[1], *map(float, rest[2:6]), rest[6] == "1", float(rest[7]), place_of(rest[8]), *map(float, rest[9:11]))
             going[rest[0]] = one
             sounds.append(one)
         elif kind == "X" and rest[0] in going:
@@ -82,7 +83,7 @@ def mix(record, folders, out):
         if len(cut) < 2:
             continue
         start = max(one.at, 0)
-        lasts = long - start if one.loops else len(cut) / RATE / max(one.marks[0][2], 0.05)
+        lasts = long - start if one.loops else (len(cut) / RATE - one.into) / max(one.marks[0][2], 0.05)
         end = min(start + lasts, long, one.end if one.end is not None else long)
         count = int((end - start) * RATE)
         if count <= 0 or max(mark[1] for mark in one.marks) < 0.001:
@@ -91,8 +92,12 @@ def mix(record, folders, out):
         marks = [mark for mark in one.marks if mark[0] <= end]
         at = [mark[0] for mark in marks]
         loud = np.interp(t, at, [mark[1] for mark in marks])
-        place = np.cumsum(np.interp(t, at, [mark[2] for mark in marks]))
-        place = place % (len(cut) - 1) if one.loops else np.minimum(place, len(cut) - 1)
+        place = one.into * RATE + np.cumsum(np.interp(t, at, [mark[2] for mark in marks]))
+        if one.loops:
+            back = min(one.back * RATE, len(cut) - 2)
+            place = np.where(place < len(cut) - 1, place, back + (place - back) % (len(cut) - 1 - back))
+        else:
+            place = np.minimum(place, len(cut) - 1)
         sound = np.interp(place, np.arange(len(cut)), cut) * loud
         # A cut end clicks.
         fade = min(count, 400)

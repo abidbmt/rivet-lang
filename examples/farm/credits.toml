@@ -389,3 +389,11 @@ maker = "Greg Zaal (photo), Jarod Guest (sky edits)"
 source = "https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky"
 license = "CC0"
 taken = "2026-12-24"
+
+[[credit]]
+files = ["music/"]
+name = "The farm's theme, our own, played with the recordings of VSCO 2 Community Edition 1.1"
+maker = "Versilian Studios (the recordings: Sam Gossner, Simon Dalzell)"
+source = "https://github.com/sgossner/VSCO-2-CE"
+license = "CC0"
+taken = "2026-12-25"

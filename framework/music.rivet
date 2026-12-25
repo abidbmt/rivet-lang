@@ -1,0 +1,401 @@
+-- Music while you play: a tune that has more in it the tenser the game is, each change on the beat, and out of the way when
+-- there is something to hear. Each player hears their own. How to use it: docs/guides/music.md.
+--
+--     use rivet.music.{Layer, Tune, play_music, set_tense}
+--
+--     asset struct Songs {
+--         @id(1837879082)
+--         pads: Sound
+--
+--         @id(1837879083)
+--         with_drums: Sound
+--     }
+--
+--     client let RACE = Tune(
+--         layers: [Layer(file: Songs.pads), Layer(file: Songs.with_drums, from: 0.4)],
+--         bpm: 120,
+--         bars: 16,
+--     )
+--
+--     client {
+--         play_music(RACE)
+--         set_tense(0.7)
+--     }
+--
+-- Change first: `from` of each layer, which says how tense it has to be for that one, and `loud` of the tune.
+
+use rivet.sound.{Recording, load_sounds, music_share, sound_out}
+
+let AHEAD = 0.08            -- seconds before its time a tune is given to Roblox, which starts it to the sample
+let CROSSES = 0.12          -- seconds in which one layer takes another's place, all of it before the bar
+let CLINGS = 0.05           -- how much less tense than its `from` it has to get until a layer goes, so that none comes and goes
+let GOES_OUT = 0.4          -- and in which one tune goes when another takes its place
+let TOO_LATE = 1.5          -- seconds after which a tune that plays once isn't worth playing: its moment is over
+let EDGE = 0.02             -- seconds before a bar from which a tune that goes on faster is heard: a frame, so its first beat is whole
+let STEP = 0.004            -- how much louder or quieter is worth telling Roblox
+
+-- One recording of a whole tune, with more in it than the one before: the pads, the pads and the bass, all of it. All of a
+-- tune's are equally long and begin together, and only one is heard. Roblox starts two sounds up to 26 ms apart, also when it
+-- is given the same moment for both (measured 2026-12-25), so drums and bass in files of their own don't stay together.
+pub struct Layer {
+    file: Sound
+
+    -- How tense it is, from 0 to 1, when this layer takes the place of the one before.
+    from: number = 0
+
+    loud: number = 1
+}
+
+-- A piece of music. It goes round until the game ends it, or plays `once`.
+pub struct Tune {
+    layers: [Layer]
+    bpm: number
+
+    -- How many beats a bar has, and after how many bars it goes round.
+    beats: int = 4
+    bars: int
+
+    once: bool = false
+    loud: number = 1
+
+    -- Seconds of silence in each file before the first beat. Roblox leaves out the first 24 ms of every sound, and now and
+    -- then 50 (measured 2026-12-25), so without some the first beat has no edge: 0.15 is enough.
+    starts: number = 0
+
+    -- Seconds in which it comes in, for one that begins with no beat.
+    swells: number = 0
+
+    fn beat(self) -> number {
+        60 / self.bpm
+    }
+
+    fn bar(self) -> number {
+        self.beats * self.beat()
+    }
+
+    fn length(self) -> number {
+        self.bars * self.bar()
+    }
+}
+
+-- When a tune begins while another plays: on that one's next bar, on its next beat, or at once.
+pub enum Comes {
+    OnBar
+    OnBeat
+    AtOnce
+}
+
+-- What plays, or will on the next bar. `rivet test` can ask for it, also where no sound file ever comes.
+pub struct NowPlaying {
+    tune: Tune
+    speed: number
+
+    -- On the mixer's clock, when its first bar was or would have been. `nil` until its files have come.
+    first_bar: number? = nil
+
+    -- Which of its layers is heard: 1 is the first.
+    layer: int
+}
+
+------------------------------------------------------------------------
+-- The beat, which knows nothing of Roblox
+------------------------------------------------------------------------
+
+-- The first moment from `now` on that lies a whole number of `long` after `since`.
+fn next_after(now: number, since: number, long: number) -> number {
+    since + math.ceil((now - since) / long - 0.0001) * long
+}
+
+-- When a new tune may begin beside one whose first bar was at `first`.
+fn begins_at(tune: Tune, speed: number, first: number, comes: Comes, now: number) -> number {
+    match comes {
+        OnBar => next_after(now, first, tune.bar() / speed)
+        OnBeat => next_after(now, first, tune.beat() / speed)
+        AtOnce => now
+    }
+}
+
+-- How many bars into itself a tune is at a moment that is one of its bars.
+fn bars_in(tune: Tune, speed: number, first: number, at: number) -> int {
+    math.round((at - first) / (tune.bar() / speed)) % tune.bars
+}
+
+-- Which layer is heard when it is so tense and `was` is heard: the last one that it is tense enough for. 0 is none.
+fn heard_at(tense: number, froms: [number], was: int) -> int {
+    var found = 0
+
+    for (i, from) in froms.enumerate() {
+        if tense >= from - if i <= was { CLINGS } else { 0 } {
+            found = i
+        }
+    }
+
+    found
+}
+
+------------------------------------------------------------------------
+-- What plays
+------------------------------------------------------------------------
+
+struct RivetTune {
+    now: NowPlaying
+    players: [AudioPlayer]
+    comes: Comes
+    asked: number
+    ends: number = math.huge
+
+    -- One that goes on where another was plays unheard until then, on the mixer's clock.
+    unheard: number = -math.huge
+
+    -- It fades from then on, for so long.
+    leaves: number = math.huge
+    fades: number = GOES_OUT
+
+    -- For which bar the layers last heard how tense it is, how much of each is there, and what its player was told.
+    heard_for: int = -1
+    shares: [number]
+    volumes: [number]
+
+    fn leave(self, at: number, fades: number) {
+        if at < self.leaves {
+            self.leaves = at
+            self.fades = math.max(fades, 0.01)
+        }
+    }
+
+    fn left(self, now: number) -> number {
+        1 - math.clamp((now - self.leaves) / self.fades, 0, 1)
+    }
+
+    fn gone(self, now: number) -> bool {
+        now >= math.min(self.ends, self.leaves + self.fades)
+    }
+}
+
+-- All music comes through it, so that what is louder is told to Roblox once, not for each layer.
+client let music_out = AudioFader(Name: "RivetMusic", Volume: 1)
+client var through = 1.0
+
+client let going: [RivetTune] = []
+client var tense = 0.0
+
+fn froms_of(tune: Tune) -> [number] {
+    tune.layers.map(|layer| layer.from)
+}
+
+client fn made(tune: Tune, speed: number, comes: Comes, asked: number) -> RivetTune {
+    let players = tune.layers.map(|layer| {
+        let player = AudioPlayer(
+            Name: "RivetMusic",
+            Asset: layer.file.SoundId,
+            Looping: not tune.once,
+            PlaybackRegion: NumberRange(0, tune.starts + tune.length()),
+            LoopRegion: NumberRange(tune.starts, tune.starts + tune.length()),
+            PlaybackSpeed: speed,
+            Volume: 0,
+            Parent: SoundService,
+        )
+
+        Wire(SourceInstance: player, TargetInstance: music_out, Parent: player)
+        player
+    })
+
+    RivetTune(
+        now: NowPlaying(tune: tune, speed: speed, layer: heard_at(tense, froms_of(tune), 0)),
+        players: players,
+        comes: comes,
+        asked: asked,
+        shares: tune.layers.map(|_| 0.0),
+        volumes: tune.layers.map(|_| 0.0),
+    )
+}
+
+-- What the player hears, or will as soon as it may begin.
+client fn newest() -> RivetTune? {
+    let last = going.last() ?? return nil
+    if last.leaves < math.huge { nil } else { last }
+}
+
+-- Loads tunes before they are needed. One that isn't loaded begins late the first time.
+pub client fn load_music(tunes: [Tune]) {
+    for tune in tunes {
+        load_sounds(tune.layers.map(|layer| Recording(file: layer.file)))
+    }
+}
+
+-- Plays a tune in place of the one that plays, which fades for `fades` seconds. The same tune at another speed goes on in
+-- the bar where it is: `speed: 1.06` is a semitone higher and that much faster, as a last lap wants it.
+pub client fn play_music(tune: Tune, speed: number = 1, comes: Comes = .OnBar, fades: number = GOES_OUT) {
+    if let playing = newest() {
+        if playing.now.tune == tune and playing.now.speed == speed {
+            return
+        }
+
+        -- One that never began has nothing to end.
+        if playing.now.first_bar == nil {
+            drop(playing)
+        } else {
+            playing.fades = fades
+        }
+    }
+
+    going.push(made(tune, speed, comes, SoundService.GetMixerTime()))
+}
+
+-- The music goes, in so many seconds.
+pub client fn end_music(fades: number = 2) {
+    let now = SoundService.GetMixerTime()
+
+    for playing in going {
+        playing.leave(if playing.now.first_bar == nil { -math.huge } else { now }, fades)
+    }
+}
+
+-- How tense the game is from now on, from 0 to 1: which layer is heard, from the next bar on.
+pub client fn set_tense(share: number) {
+    tense = math.clamp(share, 0, 1)
+}
+
+-- What plays, or `nil` when nothing does.
+pub client fn music_now() -> NowPlaying? {
+    newest()?.now
+}
+
+client fn drop(playing: RivetTune) {
+    for player in playing.players {
+        player.Destroy()
+    }
+
+    going.retain(|other| other != playing)
+}
+
+-- Its files are there: it begins, on the beat of the one before it.
+client fn begin(next: RivetTune, before: RivetTune?, now: number) {
+    let tune = next.now.tune
+    let speed = next.now.speed
+    let early = tune.starts / speed
+    var at = now + AHEAD + early
+    var bar = 0
+
+    if let last = before {
+        if let first = last.now.first_bar {
+            let its = last.now
+            at = begins_at(its.tune, its.speed, first, next.comes, at)
+
+            if its.tune == tune and not tune.once {
+                at = begins_at(tune, its.speed, first, .OnBar, at)
+                bar = bars_in(tune, its.speed, first, at)
+            }
+
+            last.leave(at, last.fades)
+        }
+    }
+
+    for player in next.players {
+        player.TimePosition = bar * tune.bar()
+        player.Play(at - early)
+    }
+
+    if bar > 0 {
+        next.unheard = at - EDGE
+    }
+
+    next.now.first_bar = at - bar * tune.bar() / speed
+
+    if tune.once {
+        next.ends = at + tune.length() / speed
+    }
+}
+
+client fn go_on(playing: RivetTune, now: number, dt: number) {
+    let first = playing.now.first_bar ?? return
+    let tune = playing.now.tune
+
+    -- How tense it is counts from a bar on, and at the start.
+    let bar = math.floor((now + CROSSES - first) / (tune.bar() / playing.now.speed))
+    let starts = playing.heard_for < 0
+
+    if bar != playing.heard_for {
+        playing.now.layer = heard_at(tense, froms_of(tune), if starts { 0 } else { playing.now.layer })
+        playing.heard_for = math.max(bar, 0)
+    }
+
+    let comes = if tune.swells > 0 { math.clamp((now - first) / tune.swells, 0, 1) } else { 1 }
+    let left = if now < playing.unheard { 0 } else { comes * playing.left(now) }
+
+    for (i, layer) in tune.layers.enumerate() {
+        let was = playing.shares[i]
+        let wants = if i == playing.now.layer { 1 } else { 0 }
+        let share = if starts { wants } else { was + math.clamp(wants - was, -dt / CROSSES, dt / CROSSES) }
+        playing.shares[i] = share
+        let volume = share * layer.loud * tune.loud * left
+
+        if math.abs(volume - playing.volumes[i]) > STEP or (volume == 0 and playing.volumes[i] != 0) {
+            playing.volumes[i] = volume
+            playing.players[i].Volume = volume
+        }
+    }
+}
+
+client {
+    music_out.Parent = SoundService
+    Wire(SourceInstance: music_out, TargetInstance: sound_out, Parent: music_out)
+
+    on RunService.PreRender |dt| {
+        if going.len() == 0 {
+            return
+        }
+
+        let now = SoundService.GetMixerTime()
+        let share = music_share()
+
+        if math.abs(share - through) > STEP {
+            through = share
+            music_out.Volume = share
+        }
+
+        var before: RivetTune? = nil
+
+        for playing in going.copy() {
+            if playing.now.first_bar == nil {
+                if playing.now.tune.once and now - playing.asked > TOO_LATE {
+                    drop(playing)
+                } else if playing.players.all(|player| player.IsReady) {
+                    begin(playing, before, now)
+                }
+            }
+
+            go_on(playing, now, dt)
+
+            if playing.gone(now) {
+                drop(playing)
+            } else {
+                before = playing
+            }
+        }
+    }
+}
+
+test("a tune begins on the next bar, on the next beat or at once") {
+    let tune = Tune(layers: [], bpm: 120, bars: 4)
+    expect(tune.bar() == 2 and tune.length() == 8)
+    expect(begins_at(tune, 1, 100, .OnBar, 100.1) == 102)
+    expect(begins_at(tune, 1, 100, .OnBar, 102) == 102)
+    expect(begins_at(tune, 1, 100, .OnBeat, 100.1) == 100.5)
+    expect(begins_at(tune, 1, 100, .AtOnce, 100.1) == 100.1)
+
+    -- Twice as fast, a bar is half as long.
+    expect(begins_at(tune, 2, 100, .OnBar, 100.1) == 101)
+}
+
+test("the same tune goes on in the bar where it was") {
+    let tune = Tune(layers: [], bpm: 120, bars: 4)
+    expect(bars_in(tune, 1, 100, 106) == 3)
+    expect(bars_in(tune, 1, 100, 110) == 1)
+}
+
+test("the layer that is heard is the last one it is tense enough for, and it clings a little") {
+    let froms = [0, 0.4, 0.6]
+    expect(heard_at(0, froms, 0) == 1 and heard_at(0.4, froms, 1) == 2 and heard_at(1, froms, 1) == 3)
+    expect(heard_at(0.57, froms, 3) == 3 and heard_at(0.57, froms, 2) == 2 and heard_at(0.5, froms, 3) == 2)
+}

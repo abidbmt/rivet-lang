@@ -50,6 +50,7 @@ What the bots do, each with its test in battle.rivet:
 | [others.rivet](others.rivet), [uniforms.rivet](uniforms.rivet) | The other soldiers on the screen, and what each side wears. The library draws them: [rivet.others](../../framework/others.rivet) says who is worked out by themselves and who takes a shared step, [rivet.figure](../../framework/figure.rivet) how a body stands, [rivet.feet](../../framework/feet.rivet) where the feet go, and [rivet.shapes](../../framework/shapes.rivet) what a bullet meets of it |
 | [shown.rivet](shown.rivet) | The gun in your hands, the flash, the marks |
 | [sounds.rivet](sounds.rivet), [takes.rivet](takes.rivet) | Every sound, how loud it is and what gives way to it, and where each lies in the one uploaded file |
+| [music.rivet](music.rivet), [music/](music/README.md) | The music before the fight, after it, at a death and at the end; whose it is and how it was made |
 | [bodies.rivet](bodies.rivet) | What you hear of the soldiers: steps by the ground and by walk or run, gear, breath after a run, cries, and a friend who calls that they reload |
 | [country.rivet](country.rivet) | The farm when nobody shoots: wind, leaves, birds that stop at the first shot, a gate that creaks |
 | [clips.rivet](clips.rivet) | The hands' clips |
