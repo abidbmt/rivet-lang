@@ -5,6 +5,7 @@ use numbers.{METRE}
 use pose.{Build, Elbows, Hold, LEFT_ARM, RIGHT_ARM, RIGHT_GRIP, Row, Print, Wants, hand_of, lowered, posed, print_between, print_in}
 use rivet.melee.{Fighting}
 use rivet.spring.{eased}
+use rivet.steps.{rise_at}
 
 -- One fighter's figure from frame to frame: the bones, the sword and the shield, worked out from what they do and how
 -- they go. Nothing here is an Instance, so a test can look at it.
@@ -142,7 +143,7 @@ pub struct Figure {
         let round = self.feet.cycle * 2 * math.pi
         let turn = math.cos(round) * walks
         let over = math.sin(round) * walks
-        let high = math.lerp(-1.9 * math.cos(2 * round - 0.6), -3 * math.cos(2 * round - 2 * math.pi * self.feet.down), runs) * walks
+        let high = rise_at(self.feet.cycle, self.speed.Magnitude / METRE) * 100 * walks
         row[1] -= math.lerp(2.6, 1.2, runs) * over
         row[2] += high - math.lerp(1, 3, runs) * walks
         row[5] -= math.lerp(7, 11, runs) * turn

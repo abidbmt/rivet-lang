@@ -17,7 +17,7 @@ use rivet.metre.{METRE}
 use rivet.person.{Person, Stance, flat_speed}
 use rivet.skeleton.{BELLY_AT, CHEST_AT, HEAD_AT, NECK_AT, SHIN, THIGH, bent}
 use rivet.spring.{eased}
-use rivet.upper.{Way, crawls, hand_at, on_ground}
+use rivet.upper.{Way, crawls, gun_crawls, hand_crawls, on_ground}
 use rivet.walk.{Ground, ahead_of, right_of}
 
 let TAU = 2 * math.pi
@@ -122,12 +122,8 @@ pub fn leg_down[G: Ground](body: Stance, ground: G, hip: Vector3, side: number, 
 -- The left hand on the ground: ahead of the shoulder, and by turns with the other in a crawl.
 pub fn hand_down[G: Ground](body: Stance, ground: G) -> CFrame {
     let near = body.near
-    let yaw = near.body.yaw
-    let (far, high) = crawls(near.body.stride * TAU, false)
-    let crawls = goes(near)
-    let at = body.feet + (ahead_of(yaw) * (0.24 + 0.45 * math.lerp(0.8, far, crawls)) - right_of(yaw) * 0.24) * METRE
-    let up = under(ground, at, body.feet) + (0.03 + 0.1 * high * crawls) * METRE
-    hand_at(Vector3(at.X, up, at.Z), ahead_of(yaw) + right_of(yaw) * 0.45, Vector3(0, -1, 0))
+    let there = CFrame(body.feet) * CFrame.Angles(0, near.body.yaw, 0) * hand_crawls(near.body.stride * TAU, goes(near))
+    there + Vector3(0, under(ground, there.Position, body.feet) - body.feet.Y, 0)
 }
 
 -- From 0 to 1: how much that hand is off the gun, for who carries it low.
@@ -138,11 +134,7 @@ pub fn hand_bears(near: Person) -> number {
 -- The gun of who crawls or is on the way: in the right hand, on its side across the forearm, over the ground.
 pub fn gun_on_arm[G: Ground](body: Stance, ground: G) -> CFrame {
     let near = body.near
-    let (far, high) = crawls(near.body.stride * TAU, true)
-    let crawls = goes(near)
-    let (far, high) = (math.lerp(0.8, far, crawls), high * crawls)
-    let place = body.how.gun.crawl_at + Vector3(0, 0.1 * high, 0.5 - far) * (0.45 * METRE)
-    let turn = body.how.gun.crawl_turn + Vector3(3 * high, -5 * far, 4 * high)
+    let gun = body.how.gun
     let at = Vector3(body.feet.X, under(ground, body.feet, body.feet), body.feet.Z)
-    CFrame(at) * CFrame.Angles(0, near.body.yaw, 0) * CFrame(place) * CFrame.fromOrientation(math.rad(turn.X), math.rad(turn.Y), math.rad(turn.Z))
+    CFrame(at) * CFrame.Angles(0, near.body.yaw, 0) * gun_crawls(near.body.stride * TAU, goes(near), gun.crawl_at, gun.crawl_turn)
 }

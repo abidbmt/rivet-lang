@@ -9,11 +9,11 @@
 
 ```sh
 python3 site/page.py              # what changed since it was last published; it exits 1 when the page is behind
-python3 site/page.py publish      # builds and checks main's newest green commit, and prints the call that publishes it: three minutes
-python3 site/page.py published    # after that call: writes down what is published now
+python3 site/page.py publish      # builds and checks main's newest green commit, and prints the calls that publish it: four minutes
+python3 site/page.py published    # after them: writes down what is published now
 ```
 
-`publish` needs a checkout with nothing uncommitted, and comes back to its branch by itself. It waits for the checks that run on main, so don't wait for them first. Then make the call it prints: `publish_files` is a tool of the session's, which no script can call.
+`publish` needs a checkout with nothing uncommitted, and comes back to its branch by itself. It takes the newest commit of main whose checks have passed, and names the changes to the docs that came after it. Then make the two calls it prints, `read_file` and `publish_files`: they are tools of the session's, which no script can call.
 
 To see a change of your own before it lands:
 
