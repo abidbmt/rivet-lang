@@ -19,7 +19,7 @@ SMALLER = 10                    # the file has all that much smaller, since Robl
 # What an eye shall see on the screen, from shade to sun. The bright ones lie far apart, so that a cloud keeps its shape with
 # the sun behind the eye: photographs have as much between the knobs of a sunny side and its creases.
 LEVELS = [0, .25, .5, .72, .88, .95, 1]
-SEEN = np.array([[122, 137, 165.], [146, 159, 183.], [171, 182, 200.], [193, 201, 214.], [214, 219, 226.], [229, 231, 234.], [242, 241, 238.]])
+SEEN = np.array([[134, 148, 172.], [161, 173, 193.], [187, 196, 209.], [206, 212, 221.], [221, 224, 229.], [232, 233, 235.], [242, 241, 238.]])
 
 
 def painted(seen):
@@ -155,7 +155,7 @@ class Field:
             sky += w * (.55 * np.exp(-s / 40) + .45 * np.exp(-s / 220))
         sky /= sum(w[3] for w in ways)
         # Its folds are darker than its bulges, on the bright side too.
-        folds = sum(w * (self.at(b, places) - .5) for w, b in ((1.3, self.near), (2.3, self.wide)))
+        folds = sum(w * (self.at(b, places) - .5) for w, b in ((.6, self.near), (1.9, self.wide)))
         return np.clip((.58 * sun * (.25 + .75 * faces) + .33 * sky) * np.clip(1 - folds * deep, .45, 1.12), 0, 1)
 
 
