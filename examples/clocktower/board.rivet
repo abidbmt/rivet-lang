@@ -1,7 +1,7 @@
 -- What every player sees of each climber: when their climb began, so every screen runs its
 -- clock with nothing sent, and their fastest this round.
 pub struct Row {
-    name: string
+    player: Player?
     started: Moment? = nil
     best: number? = nil
     rings: int = 0
@@ -10,36 +10,30 @@ pub struct Row {
 pub synced var board: [Row] = []
 
 pub fn row_of(player: Player) -> Row? {
-    board.find(|row| row.name == player.Name)
+    board.find(|row| row.player == player)
 }
 
 -- Whoever rang fastest this round, if anyone rang.
 pub fn fastest() -> Row? {
-    var top: Row? = nil
-
-    for row in board {
-        let best = row.best ?? continue
-
-        if best < (top?.best ?? (best + 1)) {
-            top = row
-        }
-    }
-
-    top
+    board.filter(|row| row.best != nil).least(|row| row.best ?? 0)
 }
 
 on Players.PlayerRemoving |player| {
-    board.retain(|row| row.name != player.Name)
+    board.retain(|row| row.player != player)
 }
 
 test("the fastest is whoever rang quickest") {
+    let ana = await join("Ana")
+    let bo = await join("Bo")
+    let cy = await join("Cy")
+
     board = [
-        Row(name: "Ana", best: 41.5, rings: 2),
-        Row(name: "Bo"),
-        Row(name: "Cy", best: 38.25, rings: 1),
+        Row(player: ana, best: 41.5, rings: 2),
+        Row(player: bo),
+        Row(player: cy, best: 38.25, rings: 1),
     ]
 
-    expect(fastest()!.name == "Cy")
-    board = [Row(name: "Bo")]
+    expect(fastest()!.player == cy)
+    board = [Row(player: bo)]
     expect(fastest() == nil)
 }

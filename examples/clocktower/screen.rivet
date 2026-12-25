@@ -2,15 +2,15 @@ use rules.{GIFT_COINS}
 use look.{PANEL, LIGHT, DIM, GOLD}
 use board.{Row, board}
 use round.{Round, round}
-use climbers.{Tower, Climber}
+use climbers.{Climber}
 use keeper.{Keeper, open_gift}
-use rivet.keycap.{keycap}
 use rivet.note.{note}
 use rivet.time.{clock, clock_to, clock_since}
+use rivet.window.{fit}
 
 client fn mine() -> Row? {
-    let me = Players.LocalPlayer?.Name ?? return nil
-    board.find(|row| row.name == me)
+    let me = Players.LocalPlayer ?? return nil
+    board.find(|row| row.player == me)
 }
 
 client fn round_text() -> string {
@@ -28,7 +28,7 @@ client fn round_text() -> string {
 client fn climb_text(row: Row) -> string {
     let running = if let started = row.started { clock_since(started, places: 1) } else { "-" }
     let best = if let took = row.best { clock(took, places: 2) } else { "-" }
-    "{row.name}   {running}   best {best}"
+    "{row.player?.Name ?? "?"}   {running}   best {best}"
 }
 
 client fn wind_text() -> string {
@@ -51,11 +51,6 @@ client fn gift_text() -> string {
     }
 }
 
--- A phone shows Rivet's touch buttons, so it needs no hints.
-client fn by_touch() -> bool {
-    UserInputService.PreferredInput == .Touch
-}
-
 client fn label(text: string, colour: Color3, high: int) -> TextLabel {
     TextLabel(
         Text: text,
@@ -67,29 +62,13 @@ client fn label(text: string, colour: Color3, high: int) -> TextLabel {
     )
 }
 
-client fn hint(action: InputAction, text: string) -> Frame {
-    Frame(Visible: not by_touch(), Size: UDim2(1, 0, 0, 26), BackgroundTransparency: 1) {
-        UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 6), VerticalAlignment: .Center)
-        keycap(action, high: 24)
-
-        TextLabel(
-            Text: text,
-            Size: UDim2(0, 0, 1, 0),
-            BackgroundTransparency: 1,
-            TextColor3: DIM,
-            TextScaled: true,
-            TextXAlignment: .Left,
-        ) {
-            UIFlexItem(FlexMode: .Fill)
-        }
-    }
-}
-
 client {
     let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Clocktower", ResetOnSpawn: false, Parent: gui) {
+        fit()
+
         TextLabel(
             Text: round_text(),
             AnchorPoint: Vector2(0.5, 0),
@@ -108,7 +87,7 @@ client {
         Frame(
             AnchorPoint: Vector2(0, 1),
             Position: UDim2(0, 16, 1, -16),
-            Size: UDim2(0, 320, 0, 168),
+            Size: UDim2(0, 320, 0, 112),
             BackgroundColor3: PANEL,
             BackgroundTransparency: 0.35,
         ) {
@@ -117,8 +96,6 @@ client {
             UIListLayout(Padding: UDim(0, 4))
             label(if let row = mine() { climb_text(row) } else { "" }, GOLD, 30)
             label(wind_text(), LIGHT, 22)
-            hint(Tower.wind, "Wind up")
-            hint(Tower.ring, "Ring the bell, at the top")
 
             let gift = TextButton(
                 Text: gift_text(),
