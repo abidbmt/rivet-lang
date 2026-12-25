@@ -7,8 +7,11 @@
 | `needed.sh` | Whether a pull request can touch what one part of GitHub's checks reads; a game or a page skips the others |
 | `kept.sh` | The built compiler, kept from one run of GitHub's checks to the next, so a run builds only what changed |
 | `lists.py` | A README with its list filled in from what each file says of itself: `docs/changed`, `docs/guides`, `framework`, `tests` |
+| `stale.py` | What our own pages say that is no longer true: a file, a script or a name that is gone. A step of `lint`. `--folder /mnt/project-files` asks it of the project's folder once a day: what waits for a pull request that landed, a date that passed, a request to the PC that is done |
+| `said.py` | The owner's words, each with where it is kept, so none is forgotten: run once a day, in the project's folder alone |
 | `luau-diff.py` | What a change does to a program's Luau, against main |
 | `rename-anvil.py` | Rivet renamed to Anvil, and a branch brought across the rename |
+| `run-workflow.py` | The workflow `rivet new` writes, run here step by step as GitHub would; `check.sh` asks it of every starting point |
 | `release-build.sh` | The zips for Windows, macOS and Linux, built on Linux |
 | `build-luau.sh` | Luau for the tests |
 | `roblox-run.py` | A run on real Roblox, for some seconds, or of a Luau file |

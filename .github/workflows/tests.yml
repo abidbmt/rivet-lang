@@ -262,6 +262,10 @@ jobs:
             git log -1 --format='Testing %h: %s'
           fi
 
+      # Also for a pull request of pages alone, which skips the rest: pages are what it reads.
+      - name: Nothing in our pages is gone
+        run: python3 tools/stale.py
+
       - name: Whether the change can touch this
         env:
           PR: ${{ github.event.pull_request.number }}
