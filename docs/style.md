@@ -2346,6 +2346,40 @@ fn share_of(pot: int, players: int) -> int {
 }
 ```
 
+Whoever thinks, moves or is drawn once a step or a frame goes through `each`, not a `for`: an error in one ends that one's turn, and the next has theirs. In a `for`, everybody after the one that failed stands still.
+
+```rivet
+use rivet.each.{each}
+
+struct Guard {
+    post: Vector3
+    at: Vector3 = Vector3.zero
+}
+
+let guards = [Guard(post: Vector3(8, 0, 0)), Guard(post: Vector3(0, 0, 8))]
+
+on RunService.Heartbeat |dt| {
+    each(guards, |guard| {
+        guard.at = guard.at.Lerp(guard.post, math.min(dt, 1))
+    })
+}
+```
+
+```rivet,avoid
+struct Guard {
+    post: Vector3
+    at: Vector3 = Vector3.zero
+}
+
+let guards = [Guard(post: Vector3(8, 0, 0)), Guard(post: Vector3(0, 0, 8))]
+
+on RunService.Heartbeat |dt| {
+    for guard in guards {
+        guard.at = guard.at.Lerp(guard.post, math.min(dt, 1))
+    }
+}
+```
+
 ## Speed
 
 Write the plain form first. Don't copy a field into a local to read it faster, keep one list per field, or write a loop out by hand: the compiler reads a field once while nothing could change it, removes the checks it proves never fire, and an `entity struct` keeps its fields in columns. `rivet profile` names the lines that are slow, in Rivet's names.

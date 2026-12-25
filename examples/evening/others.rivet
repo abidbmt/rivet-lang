@@ -1,3 +1,4 @@
+use rivet.each.{each}
 use arena.{NEARER, heard, screen}
 use field.{Field}
 use numbers.{METRE, numbers}
@@ -68,9 +69,9 @@ pub client fn draw_others(dt: number) {
     let me = screen.own()
     let now = drawing(dt)
 
-    for man in screen.things() {
+    each(screen.things(), |man| {
         if man.id == me?.id {
-            continue
+            return
         }
 
         draw_man(man, now, || stance_of(man))
@@ -78,7 +79,7 @@ pub client fn draw_others(dt: number) {
         if let body = body_seen(man.id) {
             draw_head(man, body, now.eye.from)
         }
-    }
+    })
 
     draw_only(numbers.man, |id| id != me?.id and screen.at.thing(id) != nil)
 

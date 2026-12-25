@@ -1,4 +1,5 @@
 use rivet.act.{RATE}
+use rivet.each.{each}
 use aimers.{Aim, aim_at, hit_now, new_aim}
 use arena.{arena}
 use valley.{field}
@@ -253,7 +254,13 @@ pub fn move_bodies(evening: Evening, tick: int) {
     var walks = 0
     carry_on(evening)
 
-    for (id, body) in bodies {
+    let all: [Program] = []
+
+    for (_, body) in bodies {
+        all.push(body)
+    }
+
+    each(all, |body| {
         let man = body.man
         let hands = man.hands.legs
         hands.there = true
@@ -262,12 +269,12 @@ pub fn move_bodies(evening: Evening, tick: int) {
         hands.prone = false
 
         if not body.who.on_foot() {
-            continue
+            return
         }
 
         if lies_down(evening, body, tick) {
             change_way(body)
-            continue
+            return
         }
 
         match body.who.task {
@@ -330,20 +337,20 @@ pub fn move_bodies(evening: Evening, tick: int) {
                     -- One in three looks over what is there, the others wait on the knee. They look another way now and
                     -- then, and not without end: whoever turns has to be told to everybody near.
                     let eased = evening.squad_of(body.who)?.eased == true and not behind
-                    hands.crouch = not eased and tick // (RATE * 4) % 3 != id % 3
+                    hands.crouch = not eased and tick // (RATE * 4) % 3 != body.who.id % 3
 
                     if body.who.foe != 0 {
                         -- Where a mate says somebody is, or he himself saw him go behind something.
                         turn(body, body.who.foe_at - man.near.body.at)
                     } else {
-                        let turns = Random.new(tick // (RATE * 5) * 100 + id).NextNumber(-0.9, 0.9)
+                        let turns = Random.new(tick // (RATE * 5) * 100 + body.who.id).NextNumber(-0.9, 0.9)
                         turn(body, look + ahead_of(math.atan2(-look.X, -look.Z) + turns) * 1.4)
                     }
                 }
             }
         }
 
-        if (tick + id) % 6 == 0 {
+        if (tick + body.who.id) % 6 == 0 {
             look_beside(evening, body)
             let to = if body.who.in_fight(evening.clock) { 0 } else { 1 }
             man.near.ease = math.clamp(to, man.near.ease - 0.5, man.near.ease + 0.25)
@@ -351,7 +358,7 @@ pub fn move_bodies(evening: Evening, tick: int) {
 
         make_room(body)
         change_way(body)
-    }
+    })
 }
 
 -- From standing to a run takes a person a third of a second, and to turn round twice that.

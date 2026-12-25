@@ -1,4 +1,5 @@
 use rivet.car.{stand_on}
+use rivet.each.{each}
 use rivet.effect.{Effect, Flare, fire, show, smoke, sparks}
 use aboard.{Aboard, aboard, mine, near}
 use beside.{worked}
@@ -263,8 +264,8 @@ client fn side_of(man: Man) -> Side {
 }
 
 client fn draw_men(dt: number) {
-    for mover in screen.things() {
-        let man = man_of(near(mover)) ?? continue
+    each(screen.things(), |mover| {
+        let man = man_of(near(mover)) ?? return
         let shown = men[mover.id] ?? figure(side_of(man))
         men[mover.id] = shown
 
@@ -279,7 +280,7 @@ client fn draw_men(dt: number) {
         } else {
             hide(shown)
         }
-    }
+    })
 
     for (id, gone) in men {
         if screen.at.thing(id) == nil {
@@ -292,14 +293,14 @@ client fn draw_men(dt: number) {
 client fn draw_cars() {
     let seen: [int: bool] = [:]
 
-    for mover in screen.things() {
-        let found = aboard(mover) ?? continue
+    each(screen.things(), |mover| {
+        let found = aboard(mover) ?? return
         let number = found.car.number
         let shown = cars[number] ?? made(found)
         cars[number] = shown
         seen[number] = true
         put(shown, found)
-    }
+    })
 
     for (number, gone) in cars {
         if seen[number] == nil {
