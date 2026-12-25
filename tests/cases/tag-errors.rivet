@@ -68,6 +68,7 @@ tag struct Bench: BasePart {
 fn speak(part: BasePart) {
     let sign = Sign.add(part, words: "Whoever reads this sign has read more than it can hold.")
     sign.words = "Whoever reads this sign has read more than it can hold."
+
     -- Roblox counts bytes, and each of these letters is two.
     sign.words = "Çok güzel, öğlen dörtte görüşürüz şöförüm."
 }

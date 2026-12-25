@@ -72,9 +72,9 @@ tag-errors.rivet:69:38: error[tag]: a string attribute holds at most 50 bytes, a
 tag-errors.rivet:70:18: error[tag]: a string attribute holds at most 50 bytes, and this has 55
   70 |     sign.words = "Whoever reads this sign has read more than it can hold."
      |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-tag-errors.rivet:72:18: error[tag]: a string attribute holds at most 50 bytes, and this has 56 in its 42 letters
-  72 |     sign.words = "Çok güzel, öğlen dörtte görüşürüz şöförüm."
+tag-errors.rivet:73:18: error[tag]: a string attribute holds at most 50 bytes, and this has 56 in its 42 letters
+  73 |     sign.words = "Çok güzel, öğlen dörtte görüşürüz şöförüm."
      |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-tag-errors.rivet:140:5: error[tag]: an Instance has at most 64 attributes, and this is the 65th field
-  140 |     f65: int = 0
+tag-errors.rivet:141:5: error[tag]: an Instance has at most 64 attributes, and this is the 65th field
+  141 |     f65: int = 0
       |     ^^^
