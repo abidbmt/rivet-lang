@@ -90,6 +90,10 @@ let CROWD = 4 * METRE
 -- How clear the player's line is there, 0 to 1: they must stand out, and never look like glass.
 let LINE = 0.5
 
+-- How much of a body in the way is seen through at least: a little is never right, for Roblox then draws a body's far side
+-- over its near one, the head over the hood. So it is whole, or nearly gone, and quickly from one to the other.
+let GONE = 0.75
+
 -- Within how many metres the skin is the finest, and the middle one.
 let FINE = 7
 let MIDDLE = 18
@@ -285,6 +289,18 @@ client fn outlined(body: Body) -> Highlight {
     )
 }
 
+-- How much of a body is seen through next, when so much of it is in the way.
+fn seen_through(now: number, blocks: number, dt: number) -> number {
+    let hides = blocks > if now > 0 { 0.25 } else { 0.4 }
+    let to = if hides { math.max(blocks, GONE) } else { 0 }
+
+    if now < to {
+        math.min(now + 8 * dt, to)
+    } else {
+        math.max(now - 8 * dt, to)
+    }
+}
+
 pub client fn draw_bodies(dt: number) {
     let me = screen.own()
     let eye = workspace.CurrentCamera?.CFrame ?? CFrame()
@@ -299,8 +315,9 @@ pub client fn draw_bodies(dt: number) {
         let chest = Vector3(0, 1.1 * METRE, 0)
         let wide = kind_of(man.near).kit.high * 0.31
         let mine = (screen.place(me ?? man) ?? place).Position
-        let clear = if own { 0 } else { in_the_way(place.Position + chest, eye.Position, mine + chest, wide: wide) }
+        let blocks = if own { 0 } else { in_the_way(place.Position + chest, eye.Position, mine + chest, wide: wide) }
         let body = bodies[man.id] ?? continue
+        let clear = seen_through(body.clear, blocks, dt)
 
         if own {
             body.outline = body.outline ?? outlined(body)
@@ -308,7 +325,7 @@ pub client fn draw_bodies(dt: number) {
             near += 1
         }
 
-        if math.abs(body.clear - clear) > 0.03 {
+        if body.clear != clear {
             body.clear = clear
 
             for part in body.model.GetChildren() {
@@ -407,4 +424,32 @@ test("every body has its bones, its three skins and its sword") {
         expect(seat(sword).Position.Z - sword.Size.Z / 2 < -0.9 * METRE)
         expect(root!.CFrame.LookVector.Z > 0.9)
     }
+}
+
+test("a body is whole again when it is out of the way, and never a little see-through") {
+    var clear: number = 0
+
+    for blocks in [0.1, 0.3, 0.39] {
+        clear = seen_through(clear, blocks, 1 / 60)
+        expect(clear == 0)
+    }
+
+    for _ in 1..10 {
+        clear = seen_through(clear, 0.5, 1 / 60)
+    }
+
+    expect(clear == GONE)
+
+    -- Right before the camera there is nothing of it.
+    for _ in 1..10 {
+        clear = seen_through(clear, 1, 1 / 60)
+    }
+
+    expect(clear == 1)
+
+    for _ in 1..10 {
+        clear = seen_through(clear, 0.02, 1 / 60)
+    }
+
+    expect(clear == 0)
 }
