@@ -1,0 +1,216 @@
+-- `x += v` works out `v` first, then reads `x` and sets it: what else
+-- changed `x` while the line waited stays.
+saved struct Purse {
+    coins: int = 100
+}
+
+player struct Round {
+    score: int = 100
+}
+
+struct Till {
+    held: int = 100
+    names: string = "a"
+    prices: [int] = [100, 200]
+    counts: [string: int] = ["a": 100]
+}
+
+struct Money {
+    coins: int
+
+    fn +(self, other: Money) -> Money {
+        Money(coins: self.coins + other.coins)
+    }
+}
+
+entity struct Foe {
+    health: int = 100
+}
+
+var total = 100
+synced var shown = 100
+var purse = Money(coins: 100)
+var till = Till()
+
+fn after_a_while[T](value: T) -> T {
+    await task.wait(3)
+    value
+}
+
+test("each place keeps what changed while the line waited") {
+    let ana = await join("Ana")
+    let saved = Purse.of(ana)!
+    let round = Round.of(ana)!
+    let foe = Foe.add()
+    let part = Part(Transparency: 0, Parent: workspace)
+    let kept = till
+
+    spawn { total -= await after_a_while(20) }
+    spawn { shown -= await after_a_while(20) }
+    spawn { purse += await after_a_while(Money(coins: 1)) }
+    spawn { saved.coins -= await after_a_while(20) }
+    spawn { round.score -= await after_a_while(20) }
+    spawn { foe.health -= await after_a_while(20) }
+    spawn { till.held *= await after_a_while(2) }
+    spawn { till.names += await after_a_while("c") }
+    spawn { till.prices[2] -= await after_a_while(20) }
+    spawn { till.counts["a"] -= await after_a_while(20) }
+    spawn { till.counts["new"] += await after_a_while(1) }
+    spawn { part.Transparency += await after_a_while(0.25) }
+
+    await task.wait(1)
+    total += 500
+    shown += 500
+    purse += Money(coins: 500)
+    saved.coins += 500
+    round.score += 500
+    foe.health += 500
+    till.held += 500
+    till.names += "b"
+    till.prices[2] += 500
+    till.counts["a"] += 500
+    till.counts["new"] += 5
+    part.Transparency += 0.5
+
+    -- The line named its place as it began.
+    till = Till()
+    await task.wait(5)
+
+    expect(total == 580)
+    expect(shown == 580)
+    expect(purse.coins == 601)
+    expect(saved.coins == 580)
+    expect(round.score == 580)
+    expect(foe.health == 580)
+    expect(kept.held == 1200)
+    expect(kept.names == "abc")
+    expect(kept.prices[2] == 680)
+    expect(kept.counts["a"] == 580)
+    expect(kept.counts["new"] == 6)
+    expect(part.Transparency == 0.75)
+    expect(till.held == 100)
+}
+
+tag struct Rock: Part {
+    hits: int = 100
+}
+
+test("a tag struct's field, and a wait in an `if`") {
+    let rock = Rock.add(Part(Parent: workspace))
+    let tired = true
+
+    spawn { rock.hits -= await after_a_while(20) }
+
+    spawn {
+        total = 100
+
+        total += if tired {
+            await task.wait(3)
+            20
+        } else {
+            1
+        }
+    }
+
+    await task.wait(1)
+    rock.hits += 500
+    total += 500
+    await task.wait(5)
+
+    expect(rock.hits == 580)
+    expect(total == 620)
+}
+
+-- What the line's own call changes stays too.
+fn sell_all(from: Till) -> int {
+    from.held -= 7
+    20
+}
+
+fn pay_in() -> int {
+    total += 5
+    1
+}
+
+fn first_price(from: Till) -> int {
+    let price = from.prices.remove(1)
+    from.counts["a"] = 1
+    price
+}
+
+test("a call on the line changes the same place") {
+    let shop = Till()
+    shop.held += sell_all(shop)
+    expect(shop.held == 113)
+
+    total = 100
+    total += pay_in()
+    expect(total == 106)
+
+    shop.counts["a"] += first_price(shop)
+    expect(shop.counts["a"] == 101)
+}
+
+-- `list` and `i` of `list[i]` are worked out once, before the value.
+var at = 1
+
+fn move_on() -> int {
+    at += 1
+    1000
+}
+
+test("the place is the one the line began with") {
+    let prices = [1, 2, 3]
+    at = 1
+    prices[at] += move_on()
+    prices[at] += move_on()
+    expect(prices[1] == 1001)
+    expect(prices[2] == 1002)
+    expect(at == 3)
+
+    spawn { prices[at] += await after_a_while(10) }
+    await task.wait(1)
+    at = 1
+    await task.wait(5)
+    expect(prices[3] == 13)
+    expect(prices[1] == 1001)
+}
+
+-- And the value reads what working out the place changed.
+struct Dial {
+    turned: int = 0
+
+    fn next(self) -> int {
+        self.turned += 1
+        self.turned
+    }
+}
+
+test("the place is worked out before the value") {
+    let dial = Dial()
+    let marks = [0, 0]
+    marks[dial.next()] += dial.copy().turned * 10
+    marks[dial.next()] += dial.turned * 10
+    expect(marks[1] == 10)
+    expect(marks[2] == 20)
+
+    let named: [int: int] = [:]
+    named[dial.next()] += dial.copy().turned * 10
+    named[dial.next()] += dial.turned * 10
+    expect(named[3] == 30)
+    expect(named[4] == 40)
+}
+
+-- A name only its own lines set can't change while it waits.
+test("a name of its own reads as it always did") {
+    var sum = 0
+    var most = 0
+
+    for price in [3, 5] {
+        sum += await after_a_while(price)
+        most = math.max(most, await after_a_while(price))
+    }
+
+    expect(sum == 8)
+    expect(most == 5)
+}
