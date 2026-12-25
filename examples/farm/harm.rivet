@@ -16,8 +16,17 @@ pub struct Hit {
     far: number = 0
 }
 
--- Every bullet that struck somebody, for the tests.
-pub var hits: [Hit] = []
+-- The last bullets that struck somebody, for the tests: a server plays on for days.
+pub let hits: [Hit] = []
+let KEEPS = 200
+
+fn keep(hit: Hit) {
+    if hits.len() >= KEEPS {
+        hits.remove(1)
+    }
+
+    hits.push(hit)
+}
 
 pub fn launch(man: Soldier, flight: Flight) {
     man.kept().flying.push(Round(of: man.id, number: man.own().rifle.shots, flight: flight, came: flight.at))
@@ -53,7 +62,7 @@ fn hurt(man: Soldier, part: Part, round: Round, at: Now) {
 
     -- The shooter's screen still showed them standing: who has fallen falls once.
     if fallen(man.near) {
-        hits.push(Hit(of: round.of, number: round.number, who: man.id, dead: false, far: far))
+        keep(Hit(of: round.of, number: round.number, who: man.id, dead: false, far: far))
         return
     }
 
@@ -64,7 +73,7 @@ fn hurt(man: Soldier, part: Part, round: Round, at: Now) {
     }
 
     let dead = kept.health <= 0
-    hits.push(Hit(of: round.of, number: round.number, who: man.id, dead: dead, far: far))
+    keep(Hit(of: round.of, number: round.number, who: man.id, dead: dead, far: far))
     at.tell(.Struck(of: man.id, by: round.of, number: round.number, from: round.came, part: part, dead: dead))
 
     if dead {
