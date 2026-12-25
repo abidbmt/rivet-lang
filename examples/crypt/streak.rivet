@@ -1,0 +1,90 @@
+use fighter.{fight}
+use numbers.{METRE}
+use rivet.melee.{Fighting}
+use rivet.moves.{Kit, blade_at, way_in}
+
+-- The streak behind a blade that cuts: an arc along the way its tip has just come. A `Trail` has a corner for each frame,
+-- and a cut goes half round in eight of them; this one is worked out from the move, so it is round at any rate of frames.
+
+let LASTS = 0.06    -- seconds of the cut that show behind the blade
+
+-- A curve from where the tip is to where it was, as a beam takes it: its ends, and its two points between.
+pub struct Arc {
+    head: Vector3
+    after_head: Vector3
+    before_tail: Vector3
+    tail: Vector3
+}
+
+-- The arc now, seen from where they stand and face. `nil` while nothing cuts.
+pub fn arc_of(kit: Kit, fighting: Fighting) -> Arc? {
+    let place = fighting.move() ?? return nil
+    let move = kit.move(place)
+
+    if move.throws != nil {
+        return nil
+    }
+
+    let age = fighting.since.age()
+    let head = math.min(age, move.winds + move.cuts)
+    let tail = math.max(age - LASTS, move.winds)
+
+    if head - tail < 0.004 {
+        return nil
+    }
+
+    let tip = |age: number| blade_at(kit, way_in(kit, place, age, fight.how.poses.rest), Vector3.zero, 0).tip
+
+    -- How far the tip goes at each end in a third of the arc's time: with that the curve leaves and comes as the tip does.
+    let third = (head - tail) / 3
+    let bit = third / 100
+    let last = (tip(head) - tip(head - bit)) * 100
+    let first = (tip(tail + bit) - tip(tail)) * 100
+
+    Arc(head: tip(head), after_head: tip(head) - last, before_tail: tip(tail) + first, tail: tip(tail))
+}
+
+pub struct Streak {
+    beam: Beam
+    head: Attachment
+    tail: Attachment
+
+    fn draw(self, kit: Kit, fighting: Fighting) {
+        let arc = arc_of(kit, fighting)
+        self.beam.Enabled = arc != nil
+
+        if let arc = arc {
+            -- A beam leaves its first end along its X, and comes to its last along its X.
+            self.beam.CurveSize0 = (arc.after_head - arc.head).Magnitude
+            self.beam.CurveSize1 = (arc.tail - arc.before_tail).Magnitude
+            self.head.CFrame = along(arc.head, arc.after_head - arc.head)
+            self.tail.CFrame = along(arc.tail, arc.tail - arc.before_tail)
+        }
+    }
+}
+
+fn along(at: Vector3, way: Vector3) -> CFrame {
+    CFrame.lookAt(at, at + way) * CFrame.Angles(0, math.pi / 2, 0)
+}
+
+-- One for a fighter whose `root` stands and faces as they do.
+pub client fn streak(root: BasePart) -> Streak {
+    let head = Attachment(Parent: root)
+    let tail = Attachment(Parent: root)
+
+    let beam = Beam(
+        Attachment0: head,
+        Attachment1: tail,
+        Width0: 0.09 * METRE,
+        Width1: 0,
+        FaceCamera: true,
+        Color: ColorSequence.new(Color3.fromRGB(235, 238, 242)),
+        Transparency: NumberSequence.new(0.45, 1),
+        LightEmission: 0.2,
+        Segments: 16,
+        Enabled: false,
+        Parent: root,
+    )
+
+    Streak(beam: beam, head: head, tail: tail)
+}
