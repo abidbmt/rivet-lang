@@ -1,0 +1,175 @@
+use arena.{arena}
+use keys.{Keys, Low}
+use look.{keep_short_grass}
+use rivet.settings.{choice, look, pausing, put_setting, settings, settings_shown, slide}
+use rivet.sound.{hold_sounds, set_loud, wanted_of}
+use sounds.{CASE, PAIN}
+use valley_kit.squares.{whole_within}
+use view.{gaze, wide}
+use wheels.{trucks}
+
+-- What each player sets for their own hand, ears and machine.
+
+-- Metres to where a tree is a picture of itself, by the steps of its row.
+let TREES = [60, 100, 150]
+
+-- And of short grass round the eye.
+let GRASS = [0, 15, 36]
+
+client fn have_settings() {
+    let looks = look(gaze, sight: true)
+    looks.push(slide("Field of view", at: 70, from: 60, to: 90, step: 1, shows: |at| "{at}°", sets: |at| { wide = at }))
+
+    settings(
+        [
+            ("Look", looks),
+            ("Sound", [
+                slide("Effects", sets: |at| set_loud(.Effect, at)),
+                slide("Voices", sets: |at| set_loud(.Voice, at)),
+            ]),
+            ("Picture", [
+                choice("Whole trees", ["Close by", "Halfway", "Far"], at: 3, sets: |at| { whole_within = TREES[math.round(at)] }),
+                choice("Shadows", ["None", "All"], at: 2, sets: |at| { Lighting.GlobalShadows = at == 2 }),
+                choice("Short grass", ["None", "Close by", "All"], at: 3, sets: |at| keep_short_grass(GRASS[math.round(at)])),
+            ]),
+        ],
+        keys: [("On your feet", [Keys, Low])],
+        named: [
+            Keys.walk: ["Forward", "Left", "Back", "Right"],
+            Keys.lean: ["Lean left", "Lean right"],
+            Keys.run: ["Run, and hold your breath"],
+            Keys.closely: ["Look closely, or fold the scope in"],
+            Keys.switch: ["Single shots or bursts"],
+            Keys.hand: ["Help, get on the truck"],
+            Keys.shoulder: ["Carry somebody"],
+            Keys.bags: ["Lay sandbags"],
+            Low.prone: ["Lie down"],
+        ],
+        waits: hold_sounds,
+    )
+}
+
+client {
+    have_settings()
+}
+
+pausing(|stops| {
+    arena.rests = stops
+    trucks.rests = stops
+})
+
+------------------------------------------------------------------------
+-- Each row changes the game
+------------------------------------------------------------------------
+
+-- What a player's eyes and ears have of it, one thing for each row.
+struct Felt {
+    -- Degrees to the right and up, for a hundred points of the mouse either way.
+    right: number
+    up: number
+
+    view: number
+    case: number
+    pain: number
+    trees: int
+    shadows: bool
+    short: int
+}
+
+client remote fn felt() -> Felt {
+    var (trees, short) = (0, 0)
+
+    for folder in workspace.GetChildren() {
+        trees += if folder.Name == "Near" { folder.GetChildren().len() } else { 0 }
+    }
+
+    for one in workspace.FindFirstChild("Tufts")?.GetChildren() ?? [] {
+        let tuft = one as? BasePart ?? continue
+        let is_short = ["Sward", "Rough", "Stubb"].contains(string.sub(tuft.Name, 1, 5))
+        short += if is_short { 1 } else { 0 }
+    }
+
+    let (yaw, pitch) = (gaze.yaw, gaze.pitch)
+    gaze.mouse_moved(Vector3(100, 100, 0))
+    let (right, up) = (math.deg(yaw - gaze.yaw), math.deg(gaze.pitch - pitch))
+    gaze.yaw = yaw
+    gaze.pitch = pitch
+
+    Felt(
+        right: right,
+        up: up,
+        view: workspace.CurrentCamera!.FieldOfView,
+        case: wanted_of(CASE.kind),
+        pain: wanted_of(PAIN.kind),
+        trees: trees,
+        shadows: Lighting.GlobalShadows,
+        short: short,
+    )
+}
+
+client remote fn put(row: string, at: number) {
+    put_setting(row, at)
+}
+
+test("each row of the settings changes the evening") {
+    let ana = await join("Ana")
+    await task.wait(12)
+    let was = await felt(ana)
+    expect(was.right > 0 and was.up < 0 and was.case == 1 and was.pain == 1 and was.trees > 0 and was.shadows and was.short > 0)
+
+    put(ana, "Mouse", 2)
+    put(ana, "Up and down turned over", 2)
+    put(ana, "Field of view", 90)
+    put(ana, "Effects", 0.5)
+    put(ana, "Voices", 0)
+    put(ana, "Whole trees", 1)
+    put(ana, "Shadows", 1)
+    put(ana, "Short grass", 2)
+    await task.wait(3)
+    let now = await felt(ana)
+    expect(math.abs(now.right / was.right - 2) < 0.01 and now.up > 0)
+    expect(now.view > was.view + 15)
+    expect(now.case == 0.5 and now.pain == 0)
+    expect(now.trees < was.trees and not now.shadows)
+    expect(now.short > 0 and now.short < was.short)
+
+    put(ana, "Short grass", 1)
+    await task.wait(1)
+    let least = await felt(ana)
+    expect(least.short < 2)
+}
+
+client remote fn mouse_is_free() -> bool {
+    UserInputService.MouseBehavior == .Default
+}
+
+test("the evening waits for who is alone and reads the settings, and goes on from there") {
+    let ana = await join("Ana")
+    await task.wait(12)
+    expect(not await mouse_is_free(ana))
+    press(ana, .O)
+    await task.wait(0.5)
+    expect(await mouse_is_free(ana))
+    let (men, wheels) = (arena.at.tick, trucks.at.tick)
+    await task.wait(10)
+    expect(arena.at.tick == men and trucks.at.tick == wheels)
+    press(ana, .O)
+    await task.wait(2)
+    expect(arena.at.tick - men > 60 and trucks.at.tick - wheels > 60)
+    expect(not await mouse_is_free(ana))
+}
+
+story("how one looks round in the evening") {
+    have_settings()
+    settings_shown("Look")
+}
+
+story("the evening's keys") {
+    have_settings()
+    settings_shown("Keys")
+}
+
+story("what the evening's picture can do without") {
+    have_settings()
+    settings_shown("Picture")
+}

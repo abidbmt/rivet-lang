@@ -42,6 +42,7 @@ The fight itself is every game's: [rivet.moves](../../framework/moves.rivet) is 
 | [friends.rivet](friends.rivet) | The friends the game plays for whoever is missing |
 | [arena.rivet](arena.rivet) | The fighters on the server and on each screen |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [hud.rivet](hud.rivet), [signs.rivet](signs.rivet) | The controls, the camera, what you are told, the marks at the edge of sight |
+| [settings.rivet](settings.rivet) | What each player sets for themselves, with O: looking, keys, sound, picture. Alone, the crypt waits meanwhile |
 | [strokes.rivet](strokes.rivet) | How a body goes in each blow, in a fall and in coming up, as numbers measured from recordings of people |
 | [carriage.rivet](carriage.rivet), [feet.rivet](feet.rivet) | How a fighter carries their body, from what they do; where their feet stand, which never slide |
 | [pose.rivet](pose.rivet), [builds.rivet](builds.rivet), [figure.rivet](figure.rivet) | Every bone worked out from that, how long each body's bones are, and all of it from frame to frame, with its tests in [figured.rivet](figured.rivet) |

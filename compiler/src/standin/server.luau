@@ -3012,11 +3012,13 @@ class_methods.AnimationTrack = {
 -- short of its end: one that starts inside a part or on its face passes
 -- through it, and one that ends on a face misses it, while one that starts the
 -- least bit outside meets it at once (probe.luau, checked on 0.751). A Block is
--- its box and a Ball its sphere; a ray that meets the box of any other shape is
--- a gap. Terrain is never met. A ball and a box let along a line, `Spherecast` and
+-- its box, a Ball its sphere and a Cylinder a true one along its X, as thick as
+-- the smaller of its Y and Z; a ray that meets the box of any other shape is a
+-- gap. Terrain is never met. A ball and a box let along a line, `Spherecast` and
 -- `Blockcast`, go by the same rules.
 local RaycastResult = record_type("RaycastResult", { "Instance", "Position", "Normal", "Distance", "Material" })
-local function ray_box(o: vector, d: vector, half: vector): (number?, vector)
+local ray = {}
+function ray.box(o: vector, d: vector, half: vector): (number?, vector)
 	local near, far, normal = -math.huge, math.huge, vector.zero
 	for axis = 1, 3 do
 		local oa = if axis == 1 then o.x elseif axis == 2 then o.y else o.z
@@ -3047,7 +3049,7 @@ local function ray_box(o: vector, d: vector, half: vector): (number?, vector)
 	end
 	return near, normal
 end
-local function ray_ball(o: vector, d: vector, r: number): (number?, vector)
+function ray.ball(o: vector, d: vector, r: number): (number?, vector)
 	local a = vector.dot(d, d)
 	local b = 2 * vector.dot(o, d)
 	local c = vector.dot(o, o) - r * r
@@ -3061,9 +3063,51 @@ local function ray_ball(o: vector, d: vector, r: number): (number?, vector)
 	end
 	return t, vector.normalize(o + d * t)
 end
+-- A cylinder lies along X. Along its side a ray must come nearer than the side
+-- itself, on an end's rim it is met, and where a ray meets end and side at
+-- once, the way out lies between both (1,229 rays at 1,201 cylinders on 0.751).
+function ray.cylinder(o: vector, d: vector, half: number, r: number): (number?, vector)
+	local near, far, normal = -math.huge, math.huge, vector.zero
+	if math.abs(d.x) < 1e-12 then
+		if math.abs(o.x) > half then
+			return nil, vector.zero
+		end
+	else
+		local t1, t2 = (-half - o.x) / d.x, (half - o.x) / d.x
+		near, far = math.min(t1, t2), math.max(t1, t2)
+		normal = vector.create(-math.sign(d.x), 0, 0)
+	end
+	local a = d.y * d.y + d.z * d.z
+	local c = o.y * o.y + o.z * o.z - r * r
+	if a < 1e-12 then
+		if c > 0 then
+			return nil, vector.zero
+		end
+	else
+		local b = o.y * d.y + o.z * d.z
+		local q = b * b - a * c
+		if q <= 0 then
+			return nil, vector.zero
+		end
+		local root = math.sqrt(q)
+		local t = (-b - root) / a
+		local out = vector.create(0, (o.y + d.y * t) / r, (o.z + d.z * t) / r)
+		if math.abs(t - near) < 1e-6 then
+			normal = vector.normalize(normal + out)
+		elseif t > near then
+			near, normal = t, out
+		end
+		far = math.min(far, (-b + root) / a)
+	end
+	if near > far or near <= 0 or near >= 1 then
+		return nil, vector.zero
+	end
+	return near, normal
+end
 -- The first part a cast meets: `test` gives how far along it is, from 0 to 1,
 -- the way out of the part and where they touch, for a part's place, size and
--- shape. `reach` is how far from its line the cast can touch.
+-- shape. `reach` is how far from its line the cast can touch. Only a ray
+-- (`reach` 0) knows a cylinder.
 local function first_met(world, origin: vector, direction: vector, reach: number, params, test)
 	local filter = if params then params.FilterDescendantsInstances else {}
 	local include = params ~= nil and params.FilterType == Enum.RaycastFilterType.Include
@@ -3117,7 +3161,8 @@ local function first_met(world, origin: vector, direction: vector, reach: number
 		local t, n, p = test(where_part(i, r, "CFrame"), get(i, r, "Size"), shape)
 		if t ~= nil and S.random_fires == nil then
 			-- Random play takes any other shape for its box.
-			if shape ~= nil and shape ~= Enum.PartType.Block and shape ~= Enum.PartType.Ball then
+			local round = shape == Enum.PartType.Ball or shape == Enum.PartType.Cylinder and reach == 0
+			if shape ~= nil and shape ~= Enum.PartType.Block and not round then
 				gap(`can't cast at a part of shape {shape.Name}`)
 			elseif not part and named ~= "VehicleSeat" then
 				gap(`can't cast at a {named}`)
@@ -3267,9 +3312,11 @@ class_methods.WorldRoot = {
 			local o, d = apply(back, origin), turn(back, direction)
 			local t, n
 			if shape == Enum.PartType.Ball then
-				t, n = ray_ball(o, d, math.min(size.x, size.y, size.z) / 2)
+				t, n = ray.ball(o, d, math.min(size.x, size.y, size.z) / 2)
+			elseif shape == Enum.PartType.Cylinder then
+				t, n = ray.cylinder(o, d, size.x / 2, math.min(size.y, size.z) / 2)
 			else
-				t, n = ray_box(o, d, size / 2)
+				t, n = ray.box(o, d, size / 2)
 			end
 			return t, if t ~= nil then turn(at, n) else n, nil
 		end)
@@ -3281,7 +3328,7 @@ class_methods.WorldRoot = {
 			local t, n, p
 			if shape == Enum.PartType.Ball then
 				local ball = math.min(size.x, size.y, size.z) / 2
-				t, n = ray_ball(o, d, ball + radius)
+				t, n = ray.ball(o, d, ball + radius)
 				p = n * ball
 			else
 				t, n, p = sphere_box(o, d, radius, size / 2)

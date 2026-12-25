@@ -7,9 +7,6 @@ use soldier.{Now, Soldier, fallen, go}
 
 -- The bullets on the server, and what they do to who they hit or only pass. The server alone decides it.
 
--- The bullets in the air, by whose they are.
-let flying: [int: [Round]] = [:]
-
 -- That a bullet struck somebody: whose, which of theirs, and whom.
 pub struct Hit {
     of: int
@@ -23,24 +20,13 @@ pub struct Hit {
 pub var hits: [Hit] = []
 
 pub fn launch(man: Soldier, flight: Flight) {
-    let round = Round(of: man.id, number: man.own().rifle.shots, flight: flight, came: flight.at)
-
-    if let mine = flying[man.id] {
-        mine.push(round)
-    } else {
-        flying[man.id] = [round]
-    }
+    man.kept().flying.push(Round(of: man.id, number: man.own().rifle.shots, flight: flight, came: flight.at))
 }
 
 -- A shooter's bullets on by one step, in the shooter's own step: while they fly, the moment they are judged by
 -- goes on as the shooter's screen does.
 pub fn fly_on(man: Soldier, at: Now) {
-    let mine = flying[man.id] ?? return
-    mine.retain(|round| stays_in_the_air(round, at))
-
-    if mine.len() == 0 {
-        flying.remove(man.id)
-    }
+    man.kept().flying.retain(|round| stays_in_the_air(round, at))
 }
 
 -- Moves one on by a step, and hurts whom it meets. Whether it is still in the air then.

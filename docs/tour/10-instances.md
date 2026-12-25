@@ -48,6 +48,8 @@ main.rivet:3:16: error[no-member]: `Enum.Material` has no `Neom`
    help: did you mean `Neon`?
 ```
 
+A part falls unless you say `Anchored: true`. What else Roblox lets go wrong without a word is in [What Roblox doesn't tell you](../guides/traps.md).
+
 `.Neon` is short for `Enum.Material.Neon` wherever the type is known, as with Rivet's own enums. `Vector3(0, 3, 0)` is `Vector3.new`; every data type is made the same way.
 
 ## Children in a block

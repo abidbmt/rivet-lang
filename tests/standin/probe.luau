@@ -393,6 +393,36 @@ say("Raycast from inside a part", inside)
 local round = workspace:Raycast(Vector3.new(480, 6.8, 1.8), Vector3.new(40, 0, 0))
 say("Raycast meets a ball", round and `{round.Instance.Name} {round.Position}`)
 
+-- Raycast at a cylinder: it lies along X, as thick as the smaller of its Y and Z.
+local drum = Instance.new("Part")
+drum.Name = "RayDrum"
+drum.Shape = Enum.PartType.Cylinder
+drum.Anchored = true
+drum.Size = Vector3.new(10, 4, 6)
+drum.Position = Vector3.new(700, 505, 0)
+drum.Parent = workspace
+local function drummed(o: Vector3, d: Vector3)
+	local h = workspace:Raycast(drum.Position + o, d)
+	if h == nil then
+		return nil
+	end
+	local p, n = h.Position - drum.Position, h.Normal
+	return string.format("%s at %.2f %.2f %.2f, out %.2f %.2f %.2f, %.2f away", h.Instance.Name, p.X + 0, p.Y + 0, p.Z + 0, n.X + 0, n.Y + 0, n.Z + 0, h.Distance)
+end
+say("Raycast at a cylinder, down", drummed(Vector3.new(0, 10, 0), Vector3.new(0, -20, 0)))
+say("Raycast at a cylinder's wider side", drummed(Vector3.new(0, 0, 10), Vector3.new(0, 0, -20)))
+say("Raycast at a cylinder's end", drummed(Vector3.new(20, 0, 0), Vector3.new(-40, 0, 0)))
+say("Raycast past a cylinder's end, in its box's corner", drummed(Vector3.new(20, 1.5, 1.5), Vector3.new(-40, 0, 0)))
+say("Raycast at an end, on its rim", drummed(Vector3.new(20, 2, 0), Vector3.new(-40, 0, 0)))
+say("Raycast that only touches a cylinder's side", drummed(Vector3.new(0, 2, 10), Vector3.new(0, 0, -20)))
+say("Raycast at a cylinder's rim from both sides", drummed(Vector3.new(7, 4, 0), Vector3.new(-4, -4, 0)))
+say("Raycast from inside a cylinder", drummed(Vector3.zero, Vector3.new(0, 20, 0)))
+say("Raycast that ends on a cylinder's side", drummed(Vector3.new(0, 10, 0), Vector3.new(0, -8, 0)))
+drum.CFrame *= CFrame.Angles(0.4, -0.7, 1.1)
+for k, from in { Vector3.new(12, 9, 4), Vector3.new(-8, 10, -11), Vector3.new(3, -14, 6), Vector3.new(-15, 2, 1), Vector3.new(2, 3, 13) } do
+	say(`Raycast at a turned cylinder, {k}`, drummed(from, Vector3.new(0.7, 0.4, -0.5) - from * 1.5))
+end
+
 -- Raycast from inside a part, on its face, or ending on one
 local cube = Instance.new("Part")
 cube.Name = "RayCube"

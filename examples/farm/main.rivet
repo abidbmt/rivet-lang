@@ -24,7 +24,7 @@ wardens()
 arena.before = |tick| {
     if tick % RATE == 0 {
         fill()
-        bring_back(tick)
+        bring_back()
     }
 
     hold_farm(tick)

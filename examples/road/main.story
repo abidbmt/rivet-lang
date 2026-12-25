@@ -180,6 +180,434 @@ the driver's dials, and an engine that boils
         UIStroke
         Frame  at {0.5, 0}, {0.5, 0}  size {1.8, 0}, {1.8, 0}
           UICorner
+how one looks round on the road
+  ScreenGui  "Settings"
+    UIScale
+    Frame  at {0.5, 0}, {0.5, 0}  size {1, -24}, {1, -24}
+      UISizeConstraint
+      UICorner
+      UIPadding
+      TextLabel  text "The game goes on meanwhile."  size {1, -56}, {0, 0}
+      TextButton  "Close"  text "×"  at {1, 0}, {0, 0}  size {0, 44}, {0, 44}
+      Frame  at {0, 0}, {0, 52}  size {0, 150}, {0, 0}
+        UIListLayout
+        TextButton  text "Look"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Sound"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Picture"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Keys"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+      ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
+        UIListLayout
+        UIPadding
+        TextButton  text "As the game had it"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Mouse"  size {1, -256}, {0, 0}
+          TextButton  "Mouse −"  text "−"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
+          TextButton  "Mouse bar"  text "1.00"  size {0, 170}, {0, 34}
+            UICorner
+            Frame  at {0, 0}, {1, 0}  size {0.230769, 0}, {0, 5}
+          TextButton  "Mouse +"  text "+"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Through the sight"  size {1, -256}, {0, 0}
+          TextButton  "Through the sight −"  text "−"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
+          TextButton  "Through the sight bar"  text "1.00"  size {0, 170}, {0, 34}
+            UICorner
+            Frame  at {0, 0}, {1, 0}  size {0.473684, 0}, {0, 5}
+          TextButton  "Through the sight +"  text "+"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Up and down turned over"  size {1, -256}, {0, 0}
+          TextButton  "Up and down turned over −"  text "−"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
+          TextButton  "Up and down turned over bar"  text "No"  size {0, 170}, {0, 34}
+            UICorner
+            Frame  at {0, 0}, {1, 0}  size {0, 0}, {0, 5}  hidden
+          TextButton  "Up and down turned over +"  text "+"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Field of view"  size {1, -256}, {0, 0}
+          TextButton  "Field of view −"  text "−"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
+          TextButton  "Field of view bar"  text "70°"  size {0, 170}, {0, 34}
+            UICorner
+            Frame  at {0, 0}, {1, 0}  size {0.333333, 0}, {0, 5}
+          TextButton  "Field of view +"  text "+"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
+the road's keys
+  ScreenGui  "Settings"
+    UIScale
+    Frame  at {0.5, 0}, {0.5, 0}  size {1, -24}, {1, -24}
+      UISizeConstraint
+      UICorner
+      UIPadding
+      TextLabel  text "The game goes on meanwhile."  size {1, -56}, {0, 0}
+      TextButton  "Close"  text "×"  at {1, 0}, {0, 0}  size {0, 44}, {0, 44}
+      Frame  at {0, 0}, {0, 52}  size {0, 150}, {0, 0}
+        UIListLayout
+        TextButton  text "Look"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Sound"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Picture"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Keys"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+      ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
+        UIListLayout
+        UIPadding
+        TextButton  text "As the game had it"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextLabel  text "In the car and on foot"  size {1, 0}, {0, 0}
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Brake, back"  size {1, 0}, {0, 0}
+          TextButton  "Keys.gas, down"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "S"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Gas"  size {1, 0}, {0, 0}
+          TextButton  "Keys.gas, up"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "W"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Forward on foot"  size {1, 0}, {0, 0}
+          TextButton  "Keys.stick, up"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "↑"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Left"  size {1, 0}, {0, 0}
+          TextButton  "Keys.stick, left"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "A"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Back on foot"  size {1, 0}, {0, 0}
+          TextButton  "Keys.stick, down"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "↓"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Right"  size {1, 0}, {0, 0}
+          TextButton  "Keys.stick, right"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "D"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Brake"  size {1, 0}, {0, 0}
+          TextButton  "Keys.brake"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "Space"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Fire"  size {1, 0}, {0, 0}
+          TextButton  "Keys.fire"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              Frame  size {0, 21}, {0, 29}
+                UICorner
+                UIStroke
+                Frame  at {0, 2}, {0, 2}  size {0.5, -4}, {0.42, 0}
+                  UICorner
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "The other shell"  size {1, 0}, {0, 0}
+          TextButton  "Keys.swap"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "F"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Point at something"  size {1, 0}, {0, 0}
+          TextButton  "Keys.point"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "Q"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Back onto the road"  size {1, 0}, {0, 0}
+          TextButton  "Keys.back"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "R"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "From behind"  size {1, 0}, {0, 0}
+          TextButton  "Keys.view"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "V"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "In or out"  size {1, 0}, {0, 0}
+          TextButton  "Keys.seat"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "E"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "The first seat"  size {1, 0}, {0, 0}
+          TextButton  "Keys.first"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "One"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "The second seat"  size {1, 0}, {0, 0}
+          TextButton  "Keys.second"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "Two"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "The third seat"  size {1, 0}, {0, 0}
+          TextButton  "Keys.third"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "Three"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Sight"  size {1, 0}, {0, 0}
+          TextButton  "Keys.sight"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              Frame  size {0, 21}, {0, 29}
+                UICorner
+                UIStroke
+                Frame  at {0.5, 2}, {0, 2}  size {0.5, -4}, {0.42, 0}
+                  UICorner
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "Help, with your hands"  size {1, 0}, {0, 0}
+          TextButton  "Aid.help"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "H"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "The other thing to do"  size {1, 0}, {0, 0}
+          TextButton  "Aid.other"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "G"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "A gear up"  size {1, 0}, {0, 0}
+          TextButton  "Lever.up"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "X"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "A gear down"  size {1, 0}, {0, 0}
+          TextButton  "Lever.down"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "Z"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          Frame  size {1, -156}, {0, 0}
+            UIListLayout
+            TextLabel  text "The car changes gears"  size {1, 0}, {0, 0}
+          TextButton  "Lever.itself"  text ""  size {0, 150}, {0, 42}
+            UICorner
+            UIPadding
+            Frame  at {0.5, 0}, {0.5, 0}  size {0, 0}, {0, 0}
+              TextLabel  text "C"  size {0, 26}, {0, 26}
+                UICorner
+                UIPadding
+what the road's picture can do without
+  ScreenGui  "Settings"
+    UIScale
+    Frame  at {0.5, 0}, {0.5, 0}  size {1, -24}, {1, -24}
+      UISizeConstraint
+      UICorner
+      UIPadding
+      TextLabel  text "The game goes on meanwhile."  size {1, -56}, {0, 0}
+      TextButton  "Close"  text "×"  at {1, 0}, {0, 0}  size {0, 44}, {0, 44}
+      Frame  at {0, 0}, {0, 52}  size {0, 150}, {0, 0}
+        UIListLayout
+        TextButton  text "Look"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Sound"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Picture"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        TextButton  text "Keys"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+      ScrollingFrame  at {0, 166}, {0, 52}  size {1, -166}, {1, -52}
+        UIListLayout
+        UIPadding
+        TextButton  text "As the game had it"  size {1, 0}, {0, 34}
+          UICorner
+          UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Whole trees"  size {1, -256}, {0, 0}
+          TextButton  "Whole trees −"  text "−"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
+          TextButton  "Whole trees bar"  text "Far"  size {0, 170}, {0, 34}
+            UICorner
+            Frame  at {0, 0}, {1, 0}  size {1, 0}, {0, 5}  hidden
+          TextButton  "Whole trees +"  text "+"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
+        Frame  size {1, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Shadows"  size {1, -256}, {0, 0}
+          TextButton  "Shadows −"  text "−"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
+          TextButton  "Shadows bar"  text "All"  size {0, 170}, {0, 34}
+            UICorner
+            Frame  at {0, 0}, {1, 0}  size {1, 0}, {0, 5}  hidden
+          TextButton  "Shadows +"  text "+"  size {0, 34}, {0, 34}
+            UICorner
+            UIPadding
 a gunner's sight
   ScreenGui  "Told"
     UIScale

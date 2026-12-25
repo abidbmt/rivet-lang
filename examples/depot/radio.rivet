@@ -189,7 +189,7 @@ client fn say(takes: [(number, number)], loud: number) {
     var starts = 0.0
 
     for (from, to) in takes {
-        let words = Recording(file: Radio.sheet, takes: [(from, to)], loud: loud, differs: 0, says: .Much, hushes: 5)
+        let words = Recording(file: Radio.sheet, takes: [(from, to)], loud: loud, differs: 0, says: .Much, hushes: 5, kind: .Voice)
 
         after(starts) {
             play(words)

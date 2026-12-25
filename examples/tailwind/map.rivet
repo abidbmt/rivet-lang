@@ -74,15 +74,23 @@ fn ground(parent: Instance, middle: Vector3, along: Vector3, long: number, acros
     let deep = top + 40
     let at = Vector3(middle.X, top - deep / 2, middle.Z)
 
-    Part(
-        Name: "Ground",
-        Size: Vector3(across, deep, long),
-        CFrame: CFrame.lookAt(at, at + along),
-        Color: color,
-        Material: material,
-        Anchored: true,
-        Parent: parent,
-    )
+    -- Roblox makes no block longer than a tile.
+    let pieces = math.ceil(long / TILE)
+    let piece = long / pieces
+
+    for i in 0..pieces {
+        let spot = at + along * ((i + 0.5) * piece - long / 2)
+
+        Part(
+            Name: "Ground",
+            Size: Vector3(across, deep, piece),
+            CFrame: CFrame.lookAt(spot, spot + along),
+            Color: color,
+            Material: material,
+            Anchored: true,
+            Parent: parent,
+        )
+    }
 
     for way in [1, -1] {
         disc(parent, middle + along * (way * long / 2), across, top - 0.5, color, material)

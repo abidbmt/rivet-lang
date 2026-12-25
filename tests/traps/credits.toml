@@ -1,0 +1,7 @@
+[[credit]]
+files = ["art/"]
+name = "A crate turned inside out"
+maker = "Rivet"
+source = "compiler/tests/traps.rs"
+license = "ours"
+taken = "2026-12-25"
