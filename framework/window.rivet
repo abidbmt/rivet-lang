@@ -51,15 +51,56 @@ client input struct RivetWindowKeys {
     back: bool
 }
 
+-- Keys that are off as long as a window needs them off.
+struct Off {
+    windows: int = 0
+
+    -- Whether they are on again after it: so they were, or the game turned them on meanwhile.
+    after: bool
+    ends: Lifetime = Lifetime()
+}
+
+client let offs: [InputContext: Off] = [:]
+
+client fn hold_off(keys: InputContext) {
+    if let off = offs[keys] {
+        off.windows += 1
+        return
+    }
+
+    let off = Off(windows: 1, after: keys.Enabled)
+    offs[keys] = off
+    keys.Enabled = false
+
+    on keys.GetPropertyChangedSignal("Enabled") until off.ends {
+        if keys.Enabled and offs[keys] == off {
+            off.after = true
+            keys.Enabled = false
+        }
+    }
+}
+
+client fn let_go(keys: InputContext) {
+    let off = offs[keys] ?? return
+    off.windows -= 1
+
+    if off.windows == 0 {
+        offs.remove(keys)
+        off.ends.end()
+        keys.Enabled = keys.Enabled or off.after
+    }
+}
+
 -- The window that is open: one at a time.
 client var top: Window? = nil
 
 -- What is on its way up now, which ends where it rests.
 client let rising: Set[GuiObject] = Set([])
 
--- `keys` are the game's own, off while it is open.
+-- `keys` are the game's own, off while it is open, and `others` more of them.
 pub struct Window {
     keys: InputContext? = nil
+    others: [InputContext] = []
     open: bool = false
 
     -- While it is true B and Backspace don't close it: the window waits for a key of its own.
@@ -72,6 +113,16 @@ pub struct Window {
     -- How the mouse was before.
     mouse: Enum.MouseBehavior = .Default
     icon: bool = true
+
+    fn held(self) -> [InputContext] {
+        let all = self.others.map(|one| one)
+
+        if let keys = self.keys {
+            all.push(keys)
+        }
+
+        all
+    }
 
     fn show(self) {
         if self.open {
@@ -87,8 +138,8 @@ pub struct Window {
         UserInputService.MouseBehavior = .Default
         UserInputService.MouseIconEnabled = true
 
-        if let keys = self.keys {
-            keys.Enabled = false
+        for keys in self.held() {
+            hold_off(keys)
         }
 
         if let screen = self.screen {
@@ -108,8 +159,8 @@ pub struct Window {
         UserInputService.MouseBehavior = self.mouse
         UserInputService.MouseIconEnabled = self.icon
 
-        if let keys = self.keys {
-            keys.Enabled = true
+        for keys in self.held() {
+            let_go(keys)
         }
 
         if let screen = self.screen {

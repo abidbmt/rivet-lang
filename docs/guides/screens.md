@@ -932,7 +932,7 @@ Four habits keep a screen whole on a phone and with Roblox's largest text:
 
 ## A bag, with a mouse, a finger or a gamepad
 
-A window opens over the game. `Window(keys: Keys)` knows whether it is open, and `window("Bag", bag)` is its ScreenGui. While it is open the mouse is free and the game's keys are off, their touch buttons with them. A gamepad always has something in it picked, and B, or Backspace on a keyboard, closes it. One window is open at a time. It is a `var`, so that a screen that reads `bag.open`, such as `Visible: not bag.open`, follows it:
+A window opens over the game. `Window(keys: Keys)` knows whether it is open, and `window("Bag", bag)` is its ScreenGui. While it is open the mouse is free and the game's keys are off, their touch buttons with them. They are on again once no window needs them off, if they were before or the game turned them on meanwhile. A gamepad always has something in it picked, and B, or Backspace on a keyboard, closes it. One window is open at a time. It is a `var`, so that a screen that reads `bag.open`, such as `Visible: not bag.open`, follows it:
 
 ```rivet
 use rivet.window.{Window, finger, window}
