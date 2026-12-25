@@ -26,6 +26,7 @@
 
 use rivet.act.{Press, RATE, Since}
 use rivet.spring.{eased}
+use rivet.steps.{shuffles, sideways, stride_at}
 
 let DT = 1 / RATE
 let FALL = 9.81
@@ -93,13 +94,12 @@ pub struct Walking {
     rested_in: number = 25
     tired_slow: number = 0.3
 
-    -- Metres of ground for two steps: these, and so many more for each metre a second. No walk is slower than
-    -- `pace_from`. Crouched they are shorter by a share, and so they are sideways and backwards.
-    pace_least: number = 0.75
-    pace_more: number = 0.6
-    pace_from: number = 0.6
+    -- How long the steps are against those of people (`rivet.steps`), and how much shorter crouched.
+    pace: number = 1
     pace_crouched: number = 0.2
-    pace_aside: number = 0.2
+
+    -- Crouched, one who walks holds the eye this much higher than one on the knee: nobody walks on such bent legs.
+    crouch_rises: number = 0.2
 
     -- Lying down goes over the knee: from there to the ground and back. The eye of who lies is so high, the head is over
     -- the body's place, and the feet are so long behind it.
@@ -117,15 +117,15 @@ pub struct Walking {
     prone_turn: number = 60
     prone_looks: number = 50
 
-    -- As this body goes now.
-    fn pace(self, body: Walker) -> number {
+    -- Metres of ground for two steps, or two pulls of the arms, as this body goes now.
+    fn stride(self, body: Walker) -> number {
         if body.prone > 0.5 {
             return self.crawl_pace
         }
 
-        let speed = Vector3(body.velocity.X, 0, body.velocity.Z).Magnitude / self.metre
-        let long = self.pace_least + self.pace_more * math.max(speed, self.pace_from)
-        long * (1 - self.pace_crouched * body.crouch) * (1 - self.pace_aside * body.aside())
+        let speed = body.flat_speed() / self.metre
+        let sidesteps = sideways(body.way()) * shuffles(speed, body.crouch)
+        stride_at(speed, body.aside(), sidesteps: sidesteps) * self.pace * (1 - self.pace_crouched * body.crouch * (1 - sidesteps))
     }
 
     -- How tired somebody is a step later, 0 rested to 1 spent, who works hard or rests.
@@ -299,6 +299,11 @@ pub struct Walker {
         limits.limp == nil and hands.run and hands.walk.Y > 0.5 and not hands.aim and not hands.crouch and not hands.prone and self.crouch < 0.5
     }
 
+    -- Which way it goes, against its look, in radians to the left.
+    fn way(self) -> number {
+        math.atan2(-self.velocity.X, -self.velocity.Z) - self.yaw
+    }
+
     -- How much it goes sideways or backwards, 0 not at all to 1.
     fn aside(self) -> number {
         let flat = Vector3(self.velocity.X, 0, self.velocity.Z)
@@ -313,7 +318,8 @@ pub struct Walker {
 
     -- The eye of somebody whose feet are at `feet`, and who leans by `lean`.
     fn eye(self, feet: Vector3, lean: number, how: Walking) -> Vector3 {
-        let kneels = how.eye_high - how.crouch_down * eased(self.crouch) - 0.07 * lean * lean
+        let rises = how.crouch_rises * eased(self.flat_speed() / how.metre / how.crouch_speed) * (1 - math.min(self.prone * 3, 1))
+        let kneels = how.eye_high - (how.crouch_down - rises) * eased(self.crouch) - 0.07 * lean * lean
         let high = math.lerp(kneels, how.eye_prone, sunk(self.prone))
         feet + Vector3(0, high * how.metre, 0) + right_of(self.yaw) * (lean * how.lean_far * how.metre)
     }
@@ -571,7 +577,7 @@ pub fn move[G: Ground](body: Walker, ground: G, hands: WalkHands, how: Walking, 
     let gone = Vector3(at.X - body.at.X, 0, at.Z - body.at.Z).Magnitude / metre
     body.at = Vector3(at.X, y, at.Z)
     body.velocity = Vector3(velocity.X, fall, velocity.Z)
-    body.stride += gone / how.pace(body)
+    body.stride += gone / how.stride(body)
 }
 
 -- The climb from here: onto the edge ahead, and down behind it, or up on top where it is wide. `nil` where there
