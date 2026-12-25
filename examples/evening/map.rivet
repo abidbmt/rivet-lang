@@ -164,31 +164,50 @@ client fn group() -> Frame {
     }
 }
 
--- The ground: every wall and house that shows at this size, the road, the stream and the woods.
+-- What of the ground shows at this size: every wall and house, the road, the stream and the woods.
+struct Patch {
+    at: UDim2
+    size: UDim2
+    turn: number
+    color: Color3
+}
+
+client fn patches() -> [Patch] {
+    let all = flats().map(|flat| Patch(
+        at: at(flat.at),
+        size: UDim2.fromScale(flat.size.X / (LONG * 2), flat.size.Z / (WIDE * 2)),
+        turn: flat.turn,
+        color: if flat.stuff == .Road { Color3.fromRGB(196, 182, 150) } else { Color3.fromRGB(142, 168, 186) },
+    ))
+
+    for box in field.boxes {
+        if math.max(box.size.X, box.size.Z) > 3 * METRE {
+            all.push(Patch(
+                at: at(box.at),
+                size: UDim2.fromScale(math.max(box.size.X / (LONG * 2), 0.0009), math.max(box.size.Z / (WIDE * 2), 0.0022)),
+                turn: box.turn,
+                color: if box.stuff == .Leaves { Color3.fromRGB(140, 158, 122) } else { Color3.fromRGB(104, 98, 90) },
+            ))
+        }
+    }
+
+    all
+}
+
+-- Picked once. A list of the field's own boxes would be compared with the map in every frame, folded or not: 3 ms.
+client let PATCHES = patches()
+
 client fn ground() -> Frame {
     Frame(Name: "Ground", Size: UDim2.fromScale(1, 1), BackgroundTransparency: 1) {
-        for flat in flats() {
+        for patch in PATCHES {
             Frame(
                 AnchorPoint: Vector2(0.5, 0.5),
-                Position: at(flat.at),
-                Size: UDim2.fromScale(flat.size.X / (LONG * 2), flat.size.Z / (WIDE * 2)),
-                Rotation: -math.deg(flat.turn),
-                BackgroundColor3: if flat.stuff == .Road { Color3.fromRGB(196, 182, 150) } else { Color3.fromRGB(142, 168, 186) },
+                Position: patch.at,
+                Size: patch.size,
+                Rotation: -math.deg(patch.turn),
+                BackgroundColor3: patch.color,
                 BorderSizePixel: 0,
             )
-        }
-
-        for box in field.boxes {
-            if math.max(box.size.X, box.size.Z) > 3 * METRE {
-                Frame(
-                    AnchorPoint: Vector2(0.5, 0.5),
-                    Position: at(box.at),
-                    Size: UDim2.fromScale(math.max(box.size.X / (LONG * 2), 0.0009), math.max(box.size.Z / (WIDE * 2), 0.0022)),
-                    Rotation: -math.deg(box.turn),
-                    BackgroundColor3: if box.stuff == .Leaves { Color3.fromRGB(140, 158, 122) } else { Color3.fromRGB(104, 98, 90) },
-                    BorderSizePixel: 0,
-                )
-            }
         }
 
         for place in Place.cases {

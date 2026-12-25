@@ -2208,6 +2208,54 @@ client {
 }
 ```
 
+## Music
+
+Music that plays during the game is a `Tune`, and the game only says how tense it is or names the moment: `set_tense(speed / 200)`, `play_music(WON, comes: .OnBeat)`.
+When it changes and how long it fades is the library's.
+No `Sound` with `Looped` and no volume tweened by hand.
+
+```rivet
+use rivet.music.{Layer, Tune, play_music, set_tense}
+
+asset struct Songs {
+    @id(1837879082)
+    pads: Sound
+
+    @id(1837879083)
+    with_drums: Sound
+}
+
+client let RACE = Tune(
+    layers: [Layer(file: Songs.pads), Layer(file: Songs.with_drums, from: 0.4)],
+    bpm: 120,
+    bars: 16,
+    starts: 0.15,
+)
+
+client {
+    play_music(RACE)
+}
+
+client fn drives(speed: number) {
+    set_tense(speed / 200)
+}
+```
+
+```luau,beside
+local pads = SoundService.Pads
+local withDrums = SoundService.WithDrums
+pads:Play()
+withDrums:Play()
+
+local function drives(speed: number)
+	local fast = speed / 200 >= 0.4
+	TweenService:Create(pads, TweenInfo.new(0.5), { Volume = if fast then 0 else 1 }):Play()
+	TweenService:Create(withDrums, TweenInfo.new(0.5), { Volume = if fast then 1 else 0 }):Play()
+end
+```
+
+[Music while you play](guides/music.md) says how the files are cut.
+
 ## Animations and sounds
 
 Every animation and sound is named once, by its id, in an `asset struct`, and played by name.

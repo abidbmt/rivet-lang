@@ -23,6 +23,7 @@ client fn have_settings() {
             ("Sound", [
                 slide("Effects", sets: |at| set_loud(.Effect, at)),
                 slide("Voices", sets: |at| set_loud(.Voice, at)),
+                slide("Music", sets: |at| set_loud(.Music, at)),
             ]),
             ("Picture", [
                 choice("Shadows", ["None", "Not of grass", "All"], at: 3, sets: |at| {

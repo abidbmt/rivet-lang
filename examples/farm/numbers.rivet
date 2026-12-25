@@ -77,6 +77,10 @@ pub struct Fighting {
     -- Seconds they stand and fire when they see somebody first, before they look for cover.
     fires_first: number = 1.8
 
+    -- About how long whoever is on the way stops to fire at somebody they see, and how long they then go on, in seconds.
+    halts_for: number = 1.4
+    halts_every: number = 3
+
     -- So many go with each player of theirs.
     go_with: int = 2
 

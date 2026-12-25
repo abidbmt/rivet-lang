@@ -38,7 +38,7 @@ class_methods.AudioPlayer = {
 		local p = rec[i].props
 		table.insert(S.heard, {
 			i = i, side = current, at = at or frame * FRAME - 4294967296, asset = tostring(p.Asset or ""),
-			region = p.PlaybackRegion or S.NumberRange.new(0, 1), speed = p.PlaybackSpeed or 1, volume = p.Volume or 1, loops = p.Looping == true,
+			region = p.PlaybackRegion or S.NumberRange.new(0, 1), from = p.TimePosition or 0, back = p.LoopRegion and p.LoopRegion.Min or 0, speed = p.PlaybackSpeed or 1, volume = p.Volume or 1, loops = p.Looping == true,
 		})
 	end,
 	Stop = function(i)

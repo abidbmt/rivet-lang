@@ -18,6 +18,7 @@ use build.{build, light}
 use look.{Shell, shell, show, treads}
 use eye.{bump, cut, look, sits_in, stand_at}
 use hear.{listen}
+use music.{Pace, follow}
 use log.{MEASURE, drew, hear, results, stepped}
 use engine.{MOTOR, TURNS}
 use rivet.keycap.{key_word}
@@ -420,6 +421,7 @@ client var by_mouse = false
 client var view = 1
 client var early = 0.0
 client let laps = Laps()
+client let pace = Pace()
 client let hints = Hints()
 
 -- Whether the screen shows them. N changes that.
@@ -597,6 +599,12 @@ client fn tell_screen(client: Client, dt: number) {
             }, if ALONE { 5 } else { 2.5 })
         }
     }
+
+    if on_way and not over {
+        pace.step(laps.now, car.s / my_track.length % 1, (client.tick - laps.from) / 60)
+    }
+
+    follow(car.speed.Magnitude, place, of, on_way, (not ALONE and laps.now == ROUNDS) or pace.counts(), over, dt)
 
     if not over {
         lap = if ALONE {
