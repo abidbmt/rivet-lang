@@ -209,7 +209,11 @@ class Job:
         for line in open(path, encoding="utf-8"):
             if line.startswith("#") or not line.strip():
                 continue
-            second, camera, sees = re.split(r"\s{2,}", line.strip(), maxsplit=2)
+            parts = re.split(r"\s{2,}", line.strip(), maxsplit=2)
+            if len(parts) != 3 or not re.fullmatch(NUMBER, parts[0]):
+                self.wrong.append(f"{path}: `{line.strip()}` isn't a second, a camera and what one sees, with two spaces between them.")
+                continue
+            second, camera, sees = parts
             self.stills.append(float(second))
             self.six_of.append(sees)
             if at := AT.fullmatch(camera):

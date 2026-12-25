@@ -1,0 +1,8 @@
+# Six pictures of each build, always the same, to lie beside the last build's: python3 tools/watch.py examples/depot --six
+# The second at which each is taken, its camera, and what one sees. Change none without a reason: the last build's was taken here.
+24  the game's  what a new player sees first
+29  at 516 60 300 to 516 0 148  a place with its flag
+34  at 290 45 600 to 260 0 540  the squads at the start, from close by
+39  at 340 40 120 to 316 0 240  a wood
+44  at 130 40 440 to 64 0 376  the works in the corner
+49  at 512 420 900 to 512 0 420  the whole field from high above
