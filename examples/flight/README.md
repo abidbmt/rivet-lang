@@ -25,6 +25,7 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [seeker.rivet](seeker.rivet) | The eye of the next missile, while it still hangs at the wing |
 | [shoots.rivet](shoots.rivet) | One's own missiles, from the tone in the ear until they leave |
 | [plumes.rivet](plumes.rivet) | Missiles and flares as one sees them: fire, light and smoke |
+| [smoke.rivet](smoke.rivet) | Smoke behind what flies fast: puffs so close together that they show as one |
 | [tracers.rivet](tracers.rivet) | The rounds as one sees them, the flash, and the smoke of who was hit |
 | [sense.rivet](sense.rivet) | What the pilot feels: the trembling wing, a long pull, another's wake |
 | [hints.rivet](hints.rivet) | What a newcomer is told, one line at a time, when it is of use |
