@@ -91,6 +91,19 @@ fn steep(hills: Hills, x: number, z: number) -> Vector3 {
     Vector3(here - hill(hills, x + 8, z), 8, here - hill(hills, x, z + 8))
 }
 
+-- Where a line of cells lies, in metres. The one nearest to the valley's edge lies on it, or the ground out there would
+-- begin a few metres after the valley's own ends, and one saw the sky between them.
+fn line(i: int, half: number) -> number {
+    let at = i * CELL
+    let off = math.abs(at) - half
+    if off > -CELL / 2 and off <= CELL / 2 { math.sign(at) * half } else { at }
+}
+
+-- Whether the cells from this line to the next lie in the valley.
+fn inside(i: int, half: number) -> bool {
+    math.abs(line(i, half)) <= half and math.abs(line(i + 1, half)) <= half
+}
+
 -- Where each strip of the ground out there begins, in cells.
 pub fn strips() -> [int] {
     let from: [int] = []
@@ -201,7 +214,7 @@ pub fn ground_beyond(hills: Hills, from: int) -> Sheet {
 
     for i in from..from + STRIP {
         for j in -DEEP..DEEP {
-            let (x, z) = (i * CELL, j * CELL)
+            let (x, z) = (line(i, hills.half.X), line(j, hills.half.Z))
             let light = math.round(math.clamp(math.noise(x / 90, z / 90, 5) * 5 + 2, 0, 4))
             strip.add(Vector3(x, hill(hills, x, z), z), steep(hills, x, z).Unit, tint(x, z), light)
         }
@@ -209,7 +222,7 @@ pub fn ground_beyond(hills: Hills, from: int) -> Sheet {
 
     for i in from..from + STRIP - 1 {
         for j in -DEEP..DEEP - 1 {
-            if outside(hills, (i + 0.5) * CELL, (j + 0.5) * CELL) == 0 {
+            if inside(i, hills.half.X) and inside(j, hills.half.Z) {
                 continue
             }
 
