@@ -38,8 +38,8 @@ client fn shot(takes: [(number, number)], loud: number, hushes: number) -> Recor
 pub client let SOUNDS = GunSounds(
     shot: Gunshot(
         near: shot(NEAR_AT, 0.6, hushes: 7),
-        mid: shot(MID_AT, 0.9, hushes: 6),
-        far: shot(FAR_AT, 1.1, hushes: 3),
+        mid: shot(MID_AT, 1.3, hushes: 6),
+        far: shot(FAR_AT, 1.5, hushes: 3),
         rings: answers(some(RING_OPEN_AT, 0.9, near: 12, carries: 900), RING_YARD_AT, RING_ROOM_AT),
         crack: some(CRACK_AT, 0.45, near: 400, carries: 900, says: .Some, hushes: 5),
     ),
@@ -67,9 +67,9 @@ pub client let WHINE = some(WHINE_AT, 0.8, near: 5, carries: 120)
 pub client let SELECT = own(SELECT_AT, 0.6)
 pub client let CASE = some(CASE_AT, 0.2, near: 1.5, carries: 15)
 
--- A run is heard 50 metres off, as `heard_as` has it.
+-- A run is heard 50 metres off, as `heard_as` has it. At ten metres it is as loud as the player's own.
 client fn boots(takes: [(number, number)]) -> Recording {
-    some(takes, 0.95, carries: 50, warns: 10)
+    some(takes, 0.6, near: 1.5, carries: 50, warns: 10)
 }
 
 -- Boots, by what is under them.
