@@ -1,0 +1,8 @@
+-- A mark a second that nobody takes away: nothing to see in a play of minutes, and too many in an evening.
+-- `rivet test --random --minutes 60` finds it.
+
+let marks: [Part] = []
+
+every(1) {
+    marks.push(Part(Name: "Mark", Anchored: true, Parent: workspace))
+}

@@ -445,6 +445,27 @@ pub fn grey_pilot(grey: Grey, near: Near, tick: int, stick: Stick, players: [Air
         Returns => lead(near, tick, stick, friend.near.body)
         Hunted => hunted(near, tick - grey.since, stick, friend.near.body)
     }
+
+    if let aside = dodges(near.body, friend.near.body) {
+        fly_to(near, aside, stick)
+    }
+}
+
+-- Where it turns its nose when the two would pass within 40 m of each other in the next two seconds: away from there.
+fn dodges(body: Body, other: Body) -> Vector3? {
+    let off = (other.at - body.at) * STUD
+    let by = other.speed - body.speed
+    let passes = off + by * math.clamp(-off.Dot(by) / math.max(by.Dot(by), 0.001), 0, 2)
+
+    if passes.Magnitude > 40 {
+        return nil
+    }
+
+    let (_, up, back) = axes(body)
+    let away = if passes.Magnitude < 1 { up } else { passes.Unit * -1 }
+    let across = away - back * away.Dot(back)
+
+    (if across.Magnitude < 0.1 { up } else { across.Unit } - back).Unit
 }
 
 fn one(value: number) -> string {

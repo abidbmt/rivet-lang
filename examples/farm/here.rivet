@@ -1,0 +1,11 @@
+use rivet.here.{Moments, moment_key}
+use again.{witness}
+use arena.{arena, screen}
+
+-- In Studio, U keeps the last 15 seconds for whoever mends the farm.
+
+Moments(host: arena, witness: witness).keep()
+
+client {
+    moment_key(screen)
+}

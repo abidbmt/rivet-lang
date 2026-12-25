@@ -2,18 +2,42 @@ use units.{STUD}
 
 -- The airfield on Haven: 3 km of runway, 60 m wide, which art/land.py has painted on the island too. All in metres.
 
--- Its middle, from the island's.
-pub let FIELD = Vector3(-4300, 9, 1500)
+-- Its middle, from where one starts.
+pub let FIELD = Vector3(1900, 9, -9000)
+
+-- What stands there and stops an aircraft, and where its middle lies from the runway's: the sheds along the apron, the
+-- tower with its glass, and the house at its foot.
+pub struct Solid {
+    size: Vector3
+    at: Vector3
+    color: Color3
+    material: Enum.Material
+}
+
+let ASPHALT = Color3.fromRGB(74, 76, 79)
+let WHITE = Color3.fromRGB(226, 226, 220)
+let CONCRETE = Color3.fromRGB(140, 140, 136)
+
+fn shed(k: int) -> Solid {
+    Solid(size: Vector3(70, 14, 50), at: Vector3(-300 + k * 120, 7, 285), color: Color3.fromRGB(122, 128, 122), material: .Metal)
+}
+
+pub let SOLID = [
+    shed(0),
+    shed(1),
+    shed(2),
+    shed(3),
+    shed(4),
+    Solid(size: Vector3(9, 26, 9), at: Vector3(420, 13, 275), color: CONCRETE, material: .Concrete),
+    Solid(size: Vector3(15, 5, 15), at: Vector3(420, 28.5, 275), color: Color3.fromRGB(40, 60, 66), material: .Glass),
+    Solid(size: Vector3(60, 9, 24), at: Vector3(480, 4.5, 290), color: CONCRETE, material: .Concrete),
+]
 
 -- A part of it, and where its middle lies from the runway's.
 pub struct Built {
     part: Part
     at: Vector3
 }
-
-let ASPHALT = Color3.fromRGB(74, 76, 79)
-let WHITE = Color3.fromRGB(226, 226, 220)
-let CONCRETE = Color3.fromRGB(140, 140, 136)
 
 pub client fn build_field() -> [Built] {
     let built: [Built] = []
@@ -60,17 +84,17 @@ pub client fn build_field() -> [Built] {
         }
     }
 
-    -- Sheds along the apron, and the tower.
+    for solid in SOLID {
+        put(solid.size, solid.at, solid.color, solid.material)
+    }
+
+    -- The sheds' roofs and doors, and the tower's lid.
     for k in 0..4 {
         let x = -300 + k * 120
-        put(Vector3(70, 14, 50), Vector3(x, 7, 285), Color3.fromRGB(122, 128, 122), .Metal)
         put(Vector3(74, 1.5, 54), Vector3(x, 14.5, 285), Color3.fromRGB(90, 98, 92), .Metal)
         put(Vector3(56, 11, 1), Vector3(x, 5.5, 259.8), Color3.fromRGB(44, 48, 50), .Metal)
     }
 
-    put(Vector3(9, 26, 9), Vector3(420, 13, 275), CONCRETE, .Concrete)
-    put(Vector3(15, 5, 15), Vector3(420, 28.5, 275), Color3.fromRGB(40, 60, 66), .Glass)
     put(Vector3(17, 1.2, 17), Vector3(420, 31.6, 275), CONCRETE, .Concrete)
-    put(Vector3(60, 9, 24), Vector3(480, 4.5, 290), CONCRETE, .Concrete)
     built
 }

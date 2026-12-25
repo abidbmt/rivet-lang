@@ -21,7 +21,6 @@ import argparse, glob, json, os, re, shutil, subprocess, sys, time
 from copied import copy_game
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "watch"))
-from hear import mix  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.join(ROOT, "tools/watch")
@@ -189,6 +188,9 @@ def said_on_screen(record):
 
 def with_sound(record, film, folders):
     """Lays the mix under the film."""
+    # Only a film with sound needs numpy, which hear.py does its sums with.
+    from hear import mix
+
     heard = mix(record, folders, record + ".m4a")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", film + ".mp4", "-i", record + ".m4a", "-map", "0:v", "-map", "1:a",
                     "-c", "copy", "-movflags", "+faststart", record + ".mp4"], check=True)

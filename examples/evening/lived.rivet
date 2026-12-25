@@ -77,31 +77,35 @@ test("a rested player's body goes, and a program comes for it") {
     expect(await arrives(await join("Ana")) == name)
 }
 
-test("the plug pulled at each write of a death: whoever was told is dead for good") {
+test fn pulls_the_plug(writes: int) {
     ninety()
     begin()
+    let ana = await join("Ana")
+    let name = await arrives(ana)
+    await task.wait(2)
+    crash(after_writes: writes)
+    hurt(evening, who_is(ana)!, "a shot in the head", true)
+    await task.wait(5)
+    let told = dead(name)
+    crash()
+    let back = await join("Ana")
 
-    for writes in 1..2 {
-        let ana = await join("Ana{writes}")
-        let name = await arrives(ana)
-        await task.wait(2)
-        crash(after_writes: writes)
-        hurt(evening, who_is(ana)!, "a shot in the head", true)
-        await task.wait(5)
-        let told = dead(name)
-        crash()
-        let back = await join("Ana{writes}")
-
-        while Person.of(back) == nil {
-            await task.wait(1)
-        }
-
-        let lives = Person.of(back)!.lives
-        let first = lives.find(|life| life.name == name)
-        print("after {writes} writes: told {told}, in the store {if let life = first { "{life.hold.state()}" } else { "nobody" }}")
-        expect(not told or first!.dead())
-        await leave(back)
+    while Person.of(back) == nil {
+        await task.wait(1)
     }
+
+    let lives = Person.of(back)!.lives
+    let first = lives.find(|life| life.name == name)
+    print("after {writes} writes: told {told}, in the store {if let life = first { "{life.hold.state()}" } else { "nobody" }}")
+    expect(not told or first!.dead())
+}
+
+test("the plug pulled at the first write of a death: whoever was told is dead for good") {
+    await pulls_the_plug(1)
+}
+
+test("the plug pulled at the second write of a death: whoever was told is dead for good") {
+    await pulls_the_plug(2)
 }
 
 test("a server that ends hurts nobody") {

@@ -72,11 +72,13 @@ client var time = 0.0
 
 -- In every frame while it plays: at half speed, as runner 1 had it on their screen.
 client fn draw_again(dt: number) {
-    time = math.clamp(time + dt * RATE / 2, scene.from, scene.till)
+    scene.read()
 
-    if not scene.ready(time) {
+    if not scene.ready(scene.till) or not scene.is_read() {
         return
     }
+
+    time = math.clamp(time + dt * RATE / 2, scene.from, scene.till)
 
     let view = scene.eyes(1, time)
 
@@ -120,6 +122,7 @@ The farm shows a death with both pairs of eyes, the bullet's line and the reason
 | `witness.play(player, ids, from, till)` | sends what these things did from one step to another, and gives the scene's number. A new scene takes the place of the player's old one |
 | `hides: \|id, tick\| ...` | given to `play`, it leaves a thing out of a second of it: whom that player may not see |
 | `witness.stop(player)` | nothing more of it is sent |
+| `witness.cut(from, till)` | the same pieces at once, for whoever keeps them: [`rivet.here`](here.rivet) prints them |
 | `witness.first()`, `last()` | the steps that can be shown |
 
 What isn't sent can't be found on a player's machine. A game that tells a player only of who is near (`reach`) hides the others with `hides`, and one where a place is worth knowing ends the scene at the death.
@@ -132,6 +135,7 @@ What isn't sent can't be found on a player's machine. A game that tells a player
 |---|---|
 | `scene.number`, `from`, `till` | which scene it is, and its first and last step |
 | `scene.ready(tick)` | whether that step is here already |
+| `scene.read()` | unpacks a little of what came. Call it in each frame until `scene.is_read()`, or all of it is unpacked in the first frame that is shown, which then takes several times as long |
 | `scene.eyes(id, tick)` | a `SceneView`: what that player's screen showed at a step of theirs, the others as late as they were there |
 | `scene.had(tick)` | a `SceneView`: what the server had at that step |
 | `scene.things(view)`, `thing(id, view)` | the things in a view, as the game's own drawing takes them. `near` lies between two steps |

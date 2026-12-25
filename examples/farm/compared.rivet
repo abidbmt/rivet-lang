@@ -9,6 +9,7 @@ use played.{can_play, fight_on}
 use rivet.act.{RATE}
 use shown.{hand}
 use rivet.bullet.{shot}
+use rivet.worn.{model_of}
 use soldier.{fallen, start}
 use view.{away}
 
@@ -67,8 +68,37 @@ client fn frame(moment: number) -> Frame {
     Frame(moment: moment, eye: camera.CFrame, view: camera.FieldOfView, gun: camera.CFrame.ToObjectSpace(hand!.root.CFrame), others: others)
 }
 
-client {
+-- What each of the others wears, and how many got a new model within half a second, at the most. One who comes back
+-- into the fight does. To copy everybody's is a pause that one sees.
+client let wearing: [int: Model] = [:]
+client let new_at: [number] = []
+client var new_models = 0
+
+client fn see_models() {
+    for man in screen.things() {
+        let model = model_of(man.id) ?? continue
+
+        if let before = wearing[man.id] {
+            if before != model {
+                new_at.push(os.clock())
+            }
+        }
+
+        wearing[man.id] = model
+    }
+
+    new_at.retain(|at| os.clock() - at < 0.5)
+    new_models = math.max(new_models, new_at.len())
+}
+
+client remote fn models_again() -> int {
+    new_models
+}
+
+-- A test asks for it. Otherwise nothing is kept: in a real game nobody would ever let go of it again.
+client remote fn keep_frames() {
     looks.push(|| {
+        see_models()
         let me = screen.own() ?? return
 
         if hand == nil {
@@ -239,6 +269,7 @@ test fn falls_after(player: Player, seconds: int) -> bool {
 
 test("a replay shows what the screen showed") {
     let ana = await join("Ana")
+    keep_frames(ana)
     await can_play(ana)
 
     -- Longer than a replay goes back. In some of them a bot is faster.
@@ -256,8 +287,10 @@ test("a replay shows what the screen showed") {
     press(ana, .K)
     await task.wait(12)
     let off = held_against(await all_frames(ana, .Mine), await all_frames(ana, .Live))
-    print(told(off))
+    let again = await models_again(ana)
+    print("{told(off)}; {again} new models at once")
     expect(off.eye.len() > 400 and is_exact(off, 0.1))
+    expect(again <= 3)
 }
 
 -- How many deaths the next test looks at.
@@ -267,6 +300,10 @@ let DEATHS = 2
 test("the eyes of the one who shot show what their screen showed") {
     numbers.fighting.a_side = 0
     let players = [await join("Ana"), await join("Ben")]
+
+    for player in players {
+        keep_frames(player)
+    }
 
     -- Until their screens' clocks have settled.
     await task.wait(10)

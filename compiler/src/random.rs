@@ -41,6 +41,9 @@ pub struct Run {
     pub loss: Option<f64>,
     /// Plays at once, each a Luau of its own.
     pub at_once: usize,
+    /// One play that lasts this many of the game's minutes, and what is held
+    /// after each.
+    pub minutes: Option<u32>,
 }
 
 impl Default for Run {
@@ -53,6 +56,7 @@ impl Default for Run {
             ping: None,
             loss: None,
             at_once: std::thread::available_parallelism().map_or(2, |n| n.get()),
+            minutes: None,
         }
     }
 }
@@ -973,14 +977,18 @@ impl Built {
             .arg("./task.luau")
             .arg("-a")
             .arg(id)
-            .arg(GAME_SECONDS.to_string())
+            .arg(run.minutes.map_or(GAME_SECONDS, |n| n * 60).to_string())
             .arg(limit.to_string())
             .arg(&name)
             .arg(run.players.to_string());
-        if run.ping.is_some() || run.loss.is_some() {
+        let asked = run.ping.is_some() || run.loss.is_some() || run.minutes.is_some();
+        if asked {
             command
                 .arg((run.ping.unwrap_or(0.0)).to_string())
                 .arg((run.loss.unwrap_or(0.0)).to_string());
+        }
+        if run.minutes.is_some() {
+            command.arg("hour");
         }
         let text = until(command, Duration::from_secs_f64(limit * 4.0 + 60.0));
         if script.is_some() {
@@ -1018,18 +1026,27 @@ const GAME_SECONDS: u32 = 240;
 
 /// Runs a command to its end, or stops it after `most`.
 fn until(mut command: Command, most: Duration) -> Result<String, String> {
-    use std::io::Read;
+    use std::io::{BufRead, Read};
     let mut child = command
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
-    let mut out = child.stdout.take().unwrap();
+    let mut out = std::io::BufReader::new(child.stdout.take().unwrap());
     let mut err = child.stderr.take().unwrap();
     let reads = std::thread::spawn(move || {
         let mut bytes = Vec::new();
-        let _ = out.read_to_end(&mut bytes);
-        bytes
+        loop {
+            let from = bytes.len();
+            if out.read_until(b'\n', &mut bytes).unwrap_or(0) == 0 {
+                return bytes;
+            }
+            let line = String::from_utf8_lossy(&bytes[from..]);
+            if let Some(minute) = line.strip_prefix("--rivet-random--minute\t") {
+                println!("{}", row(minute));
+                bytes.truncate(from);
+            }
+        }
     });
     let errors = std::thread::spawn(move || {
         let mut bytes = Vec::new();
@@ -1335,13 +1352,16 @@ pub fn run(
         .map_err(|d| crate::diag::render_all(&d, &played_file))?
         .client;
     let built = Built::new(module, client.as_ref(), luau, "")?;
+    let game_name = game.map_or(file.name.clone(), |g| g.display().to_string());
+    if run.minutes.is_some() {
+        return long(&built, run, &game_name);
+    }
     // Luau writes how often each line ran into the folder it runs in, so each
     // play that counts them at one time has its own.
     let counting = (0..run.at_once.max(1))
         .map(|n| Built::new(module, client.as_ref(), luau, &format!("-lines-{n}")))
         .collect::<Result<Vec<Built>, String>>()?;
 
-    let game_name = game.map_or(file.name.clone(), |g| g.display().to_string());
     let began = Instant::now();
     let mut total = Total::default();
     if let Some(id) = &run.only {
@@ -1434,20 +1454,7 @@ pub fn run(
     ));
     for (n, (f, short)) in faults.iter().zip(&shorts).enumerate() {
         let short = short.as_ref().unwrap();
-        out.push_str(&format!(
-            "\nfault {}: {}\n",
-            n + 1,
-            match f.kind.as_str() {
-                "stop" => "the game's code stops",
-                "never" => "code that never ends",
-                "long" => "code that takes too long",
-                "step" => "steps that take too long",
-                "grows" => "something grows without end",
-                "save" => "a save goes wrong",
-                "differs" => "a player's side differs from the server",
-                k => k,
-            }
-        ));
+        out.push_str(&format!("\nfault {}: {}\n", n + 1, in_words(&f.kind)));
         for line in crate::tests::stopped(&short.message)
             .trim_start_matches("stopped with an error: ")
             .lines()
@@ -1527,6 +1534,79 @@ pub fn run(
         client.as_ref(),
     ));
     Ok((out, faults.is_empty() && total.broke.is_empty()))
+}
+
+/// One play of so many minutes with the first player here to its end: a line
+/// for each minute of what is held while they play, and what kept growing.
+fn long(built: &Built, run: &Run, game_name: &str) -> Result<(String, bool), String> {
+    let id = run.only.clone().unwrap_or(run.from.to_string());
+    let began = Instant::now();
+    println!("                        the server                      | a player's side");
+    println!(
+        "minute players step ms     MB Instances  waiting on blocks | Instances waiting calls"
+    );
+    let played = built.play(&id, run, LONG_LIMIT, None, false).0;
+    if let Some(why) = &played.broke {
+        return Err(format!("the game can't play itself: {}", short_of(why)));
+    }
+    let mut out = format!(
+        "\n{game_name} played itself for {} of its own time, in {}, up to {} players at once\n",
+        length(played.frames as f64 / 60.0),
+        length(began.elapsed().as_secs_f64()),
+        played.players,
+    );
+    for (n, (kind, _, frame, message)) in played.faults.iter().enumerate() {
+        out.push_str(&format!("\nfault {}: {}\n", n + 1, in_words(kind)));
+        for line in crate::tests::stopped(message)
+            .trim_start_matches("stopped with an error: ")
+            .lines()
+        {
+            out.push_str(&format!("  {line}\n"));
+        }
+        out.push_str(&format!("  after {}\n", length(*frame as f64 / 60.0)));
+    }
+    if played.faults.is_empty() {
+        out.push_str("\nno faults\n");
+    }
+    Ok((out, played.faults.is_empty()))
+}
+
+/// What was held after a minute, as `random.luau` says it, under its headings.
+fn row(minute: &str) -> String {
+    let numbers: Vec<f64> = minute
+        .split('\t')
+        .map(|n| n.trim().parse().unwrap_or(0.0))
+        .collect();
+    let at = |i: usize| numbers.get(i).copied().unwrap_or(0.0);
+    format!(
+        "{:6} {:7} {:7.2} {:6.1} {:9} {:8} {:9} | {:9} {:7} {:5}",
+        at(0),
+        at(1),
+        at(2),
+        at(3),
+        at(4),
+        at(5),
+        at(6),
+        at(7),
+        at(8),
+        at(9),
+    )
+}
+
+/// How long a long play may take, in real seconds.
+const LONG_LIMIT: f64 = 7200.0;
+
+fn in_words(kind: &str) -> &str {
+    match kind {
+        "stop" => "the game's code stops",
+        "never" => "code that never ends",
+        "long" => "code that takes too long",
+        "step" => "steps that take too long",
+        "grows" => "something grows without end",
+        "save" => "a save goes wrong",
+        "differs" => "a player's side differs from the server",
+        kind => kind,
+    }
 }
 
 fn length(seconds: f64) -> String {

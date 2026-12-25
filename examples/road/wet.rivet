@@ -10,8 +10,8 @@ let WIDEST = 1.7         -- metres of a full puddle
 let FILLS = 30           -- seconds until it is full, once a vehicle stands
 let SINKS = 45           -- and until it has dried, once nothing more runs into it
 let STANDS = 0.4         -- metres a second
-let EVERY = 1.3          -- metres from one spot to the next
-let MOST = 40            -- spots of one leak
+let EVERY = 1.3          -- metres from one spot to the next, for who drives slowly
+let DRIPS = 0.45         -- seconds, for who drives fast
 let DRIES = 26           -- seconds until one is gone
 let FADES = 6            -- of them, the last, in which it pales
 let OVER = 0.02          -- metres that all this lies over the ground
@@ -37,12 +37,21 @@ pub struct Wet {
     puddles: [Puddle] = []
     stood: int = 0
 
-    -- The spots, one after the other and round again, when each was left, and where the last one is.
-    spots: [MeshPart] = []
-    left: [number] = []
+    -- The spots, how many were ever laid, and the last one: where it is, and how many seconds ago.
+    spots: [Spot] = []
     laid: int = 0
     last: Vector3 = Vector3.zero
+    since: number = 0
 }
+
+-- `age` is in seconds. One that has dried is laid again.
+struct Spot {
+    part: MeshPart
+    age: number = 0
+}
+
+-- What vehicles left that are out of sight or gone.
+client let drying: [Wet] = []
 
 -- `dt` seconds of the puddles: one fills where the vehicle stands, and the others dry where they lie.
 fn fill(wet: Wet, stands: bool, under: Vector3, dt: number) {
@@ -94,43 +103,74 @@ fn lay(part: MeshPart, at: Vector3, wide: number, n: int) {
     part.CFrame = limb(place * METRE, up, CFrame.Angles(0, n * 2.4, 0).RightVector)
 }
 
-fn drip(wet: Wet, under: Vector3, now: number) {
-    if (wet.last - under).Magnitude < EVERY {
+fn drip(wet: Wet, under: Vector3, dt: number) {
+    wet.since += dt
+
+    if wet.since < DRIPS or (wet.last - under).Magnitude < EVERY {
         return
     }
 
     let n = wet.laid
     wet.laid += 1
     wet.last = under
-    let i = n % MOST + 1
+    wet.since = 0
 
-    if wet.spots.len() < i {
-        wet.spots.push(piece(wet))
-        wet.left.push(now)
-    }
-
-    wet.left[i] = now
-    lay(wet.spots[i], under + Vector3(math.sin(n * 1.7), 0, math.cos(n * 2.9)) * 0.12, 0.2 + n * 0.618 % 1 * 0.3, n)
+    let spot = wet.spots.find(|spot| spot.age >= DRIES) ?? added(wet)
+    spot.age = 0
+    lay(spot.part, under + Vector3(math.sin(n * 1.7), 0, math.cos(n * 2.9)) * 0.12, 0.2 + n * 0.618 % 1 * 0.3, n)
 }
 
--- `dt` seconds of a leak over the place `under`, in metres, of a vehicle that drives `fast` metres a second.
-pub fn wets(wet: Wet, runs: bool, under: Vector3, fast: number, dt: number) {
-    let now = os.clock()
-    let stands = runs and fast < STANDS
-    fill(wet, stands, under, dt)
+fn added(wet: Wet) -> Spot {
+    let spot = Spot(part: piece(wet))
+    wet.spots.push(spot)
+    spot
+}
 
+-- `dt` seconds of what lies on the ground.
+fn dries(wet: Wet, dt: number) {
     for puddle in wet.puddles {
         lay(puddle.part, puddle.lies, WIDEST * math.sqrt(puddle.full), puddle.number)
         puddle.part.Transparency = math.max(puddle.dry, CLEAR)
     }
 
+    for spot in wet.spots {
+        spot.age += dt
+        spot.part.Transparency = math.clamp((spot.age - DRIES + FADES) / FADES, THIN, 1)
+    }
+}
+
+-- `dt` seconds of a leak over the place `under`, in metres, of a vehicle that drives `fast` metres a second.
+pub fn wets(wet: Wet, runs: bool, under: Vector3, fast: number, dt: number) {
+    let stands = runs and fast < STANDS
+    fill(wet, stands, under, dt)
+
     if runs and not stands {
-        drip(wet, under, now)
+        drip(wet, under, dt)
     }
 
-    for (i, spot) in wet.spots.enumerate() {
-        spot.Transparency = math.clamp((now - wet.left[i] - DRIES + FADES) / FADES, THIN, 1)
+    dries(wet, dt)
+}
+
+-- The vehicle is out of sight or gone, and what it left still dries.
+pub client fn leave(wet: Wet) {
+    drying.push(wet)
+}
+
+pub client fn dry_what_is_left(dt: number) {
+    drying.retain(|wet| not dried(wet, dt))
+}
+
+-- `dt` more seconds of it, and whether nothing of it is left.
+fn dried(wet: Wet, dt: number) -> bool {
+    fill(wet, false, Vector3.zero, dt)
+    dries(wet, dt)
+    let gone = wet.puddles.len() == 0 and wet.spots.all(|spot| spot.age >= DRIES)
+
+    if gone {
+        wet.folder.Destroy()
     }
+
+    gone
 }
 
 test("a puddle grows where the car stands, and dries there when it stands elsewhere") {
@@ -152,18 +192,38 @@ test("a puddle grows where the car stands, and dries there when it stands elsewh
     expect(first.part.Parent == nil)
 }
 
-test("who drives leaves spots on the road, and no more than so many") {
+test("who drives leaves spots that lie on the road, and each dries where it is") {
     let wet = Wet(folder: Folder(), tint: Color3.new(1, 1, 1))
+    let step = 1 / 30
+    var jumps = 0
 
-    for i in 0..200 {
-        wets(wet, true, Vector3(0.5 * i, 0, 0), 8, 0.06)
+    -- A minute at 25 km/h, twice as long as a spot takes to dry.
+    for i in 0..60 * 30 {
+        let was = wet.spots.map(|spot| (spot.part.Position, spot.part.Transparency))
+        wets(wet, true, Vector3(7 * i * step, 0, 0), 7, step)
+
+        for (k, (at, clear)) in was.enumerate() {
+            let part = wet.spots[k].part
+            jumps += if part.Transparency > clear + 0.05 or (part.Position != at and clear < 0.95) { 1 } else { 0 }
+        }
     }
 
-    expect(wet.laid > 60 and wet.spots.len() == MOST)
+    expect(jumps == 0)
     expect(wet.puddles.len() == 0)
+    expect(wet.spots.len() > 40 and wet.spots.len() < 70)
 
     for spot in wet.spots {
-        let at = spot.Position / METRE
+        let at = spot.part.Position / METRE
         expect(math.abs(at.Y - ground.earth(at.X, at.Z)) < 0.05)
     }
+}
+
+test("what a vehicle left goes on drying when it is out of sight") {
+    let folder = Folder(Parent: workspace)
+    let wet = Wet(folder: folder, tint: Color3.new(1, 1, 1))
+    wets(wet, true, Vector3(5, 0, 0), 0, 10)
+    expect(not dried(wet, SINKS / 2))
+    expect(folder.Parent != nil and wet.puddles[1].part.Transparency > 0.4 and wet.puddles[1].part.Transparency < 0.6)
+    expect(dried(wet, SINKS))
+    expect(folder.Parent == nil)
 }

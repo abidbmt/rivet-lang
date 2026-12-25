@@ -15,6 +15,11 @@ let AT_ONCE = 250       -- things put up in a frame, while the screen is still b
 let SQUARE = 1.1
 let NEAR = 20
 
+-- What a player with a weak machine takes away: short grass past so many metres, and the shadows of what grows. What
+-- hides somebody who lies in it always stands.
+client var short_within: number = NEAR
+client var shaded = true
+
 -- The ground is written in cells of four studs: so many from the middle to each side.
 let CELLS = 60
 let CELL = 4
@@ -129,6 +134,7 @@ pub client fn put_up() {
                 let square = square_of(one.at.Position)
                 let there: [Tuft] = rooted[square] ?? []
                 there.push(Tuft(one: one, part: part))
+                part.CastShadow = part.CastShadow and shaded
                 rooted[square] = there
             }
         }
@@ -138,24 +144,30 @@ pub client fn put_up() {
 client let bed = Folder(Name: "Tufts")
 client let grown: [Vector3: Tuft] = [:]
 client let spare: [string: [Tuft]] = [:]
-client var stands_at = Vector3(1e6, 0, 0)
+client let NOWHERE = Vector3(1e6, 0, 0)
+client var stands_at = NOWHERE
 
 -- Short grass lies too low to throw a shadow or to be trodden down.
 fn is_short(one: Stood) -> bool {
     string.sub(one.name, 1, 5) == "Sward"
 }
 
-client fn plant(square: Vector3, field: Field) {
+client fn plant(square: Vector3, far: number, field: Field) {
     let one = tuft_at(field, square.X * SQUARE, square.Z * SQUARE) ?? return
+
+    if is_short(one) and far * SQUARE > short_within {
+        return
+    }
 
     if let old = spare[one.name]?.pop() {
         let from = shape(one.name) ?? return
         old.part.Size = from.Size * one.size
         old.part.CFrame = place_of(from, one)
+        old.part.Parent = bed
         grown[square] = Tuft(one: one, part: old.part)
     } else if let part = copied(one) {
         -- So near, a tuft without a shadow seems to float.
-        part.CastShadow = not is_short(one)
+        part.CastShadow = shaded and not is_short(one)
         part.Parent = bed
         grown[square] = Tuft(one: one, part: part)
     }
@@ -188,9 +200,53 @@ client fn move_tufts() {
         for j in -reach..reach {
             let where = square + Vector3(i, 0, j)
 
-            if (where - square).Magnitude <= reach and grown[where] == nil {
-                plant(where, field)
+            let far = (where - square).Magnitude
+
+            if far <= reach and grown[where] == nil {
+                plant(where, far, field)
             }
+        }
+    }
+}
+
+-- Short grass from now on only so many metres round the eye.
+pub client fn keep_short_grass(within: number) {
+    short_within = within
+    stands_at = NOWHERE
+
+    for (where, tuft) in grown {
+        if is_short(tuft.one) {
+            grown.remove(where)
+            let list = spare[tuft.one.name] ?? []
+            list.push(tuft)
+            spare[tuft.one.name] = list
+        }
+    }
+
+    for (_, tufts) in spare {
+        for tuft in tufts {
+            tuft.part.Parent = nil
+        }
+    }
+}
+
+-- Whether what grows throws a shadow from now on.
+pub client fn shade_grass(on_ground: bool) {
+    shaded = on_ground
+
+    for (_, tuft) in grown {
+        tuft.part.CastShadow = shaded and not is_short(tuft.one)
+    }
+
+    for (_, tufts) in spare {
+        for tuft in tufts {
+            tuft.part.CastShadow = shaded and not is_short(tuft.one)
+        }
+    }
+
+    for (_, tufts) in rooted {
+        for tuft in tufts {
+            tuft.part.CastShadow = shaded
         }
     }
 }
