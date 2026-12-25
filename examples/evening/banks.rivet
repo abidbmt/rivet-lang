@@ -1,0 +1,55 @@
+use numbers.{METRE}
+use pieces.{Stood, chance, near_to, one_of}
+use valley.{field}
+
+-- What grows on the banks of earth under the hedges. Bare, a bank is a smooth green sheet before the eye of whoever
+-- kneels behind it.
+
+let HIGH = 0.95             -- metres, by which a bank is known among the boxes of earth
+
+-- How high its side begins and ends, in metres, and how far from its middle.
+let LOW = 0.2
+let LOW_OUT = 0.47
+let TOP = 0.85
+let TOP_OUT = 0.24
+
+let SIDE = 0.4              -- metres from its middle, and so many to each side of that a place counts as on it
+let WIDE = 0.15
+let PLANTS = ["GrassA", "GrassB", "GrassA", "GrassB", "Nettles", "Fern", "Dock"]
+let LEANS = 0.8             -- how far it leans outward, as what grows on a steep side does
+let SUNK = 0.06
+
+-- The plant for a place, moved onto the side of the bank it is on, or `nil` where there is none.
+pub fn on_bank(x: number, z: number) -> Stood? {
+    let here = Vector3(x, 0, z)
+
+    let bank = field.near(x * METRE, z * METRE).find(|box| {
+        box.stuff == .Ground and near_to(box.size.Y / METRE, HIGH) and box.touches(x * METRE, z * METRE, WIDE * METRE)
+    }) ?? return nil
+
+    let along_x = bank.size.X > bank.size.Z
+    let middle = CFrame.Angles(0, bank.turn + if along_x { 0 } else { math.pi / 2 }, 0) + bank.at * Vector3(1, 0, 1) / METRE
+    let off = middle.PointToObjectSpace(here)
+    let long = math.max(bank.size.X, bank.size.Z) / METRE
+
+    if math.abs(math.abs(off.Z) - SIDE) > WIDE or math.abs(off.X) > long / 2 - 0.2 {
+        return nil
+    }
+
+    let side = math.sign(off.Z)
+    let turned = CFrame.Angles(side * LEANS, 0, 0) * CFrame.Angles(0, chance(x, z, 31) * 2 * math.pi, 0)
+    let up = chance(x, z, 32)
+    let foot = Vector3(off.X, math.lerp(LOW, TOP, up), side * (math.lerp(LOW_OUT, TOP_OUT, up) - SUNK))
+    Stood(name: one_of(PLANTS, chance(x, z, 33)), at: middle * CFrame(foot) * turned, size: Vector3.one * (0.55 + chance(x, z, 34) * 0.3))
+}
+
+test("something grows along both sides of a bank, and not beside it") {
+    let bank = field.boxes.find(|box| box.stuff == .Ground and near_to(box.size.Y / METRE, HIGH) and box.turn == 0 and box.size.Z > box.size.X)!
+    let at = bank.at / METRE
+
+    for side in [-1, 1] {
+        let one = on_bank(at.X + side * SIDE, at.Z)!
+        expect(math.abs(one.at.Position.X - at.X - side * SIDE) < 0.25)
+        expect(on_bank(at.X + side * 1.2, at.Z) == nil)
+    }
+}

@@ -54,11 +54,15 @@ always("nobody stands in a wall", || stuck.first(15, |man| {
 }))
 
 let floating = Long()
+let heights: [int: number] = [:]
 
+-- Whoever walks down a flight of stairs is above the step below them all the way, but comes down.
 always("nobody stands on air", || floating.first(45, |man| {
     let body = man.near.body
+    let was = heights[man.id] ?? math.huge
+    heights[man.id] = body.at.Y
     let floor = field.floor(body.at, numbers.man.walking.round * METRE * 0.5, body.at.Y + 0.1)
-    body.velocity.Y == 0 and body.at.Y - floor > 0.05 * METRE
+    body.velocity.Y == 0 and body.at.Y >= was and body.at.Y - floor > 0.05 * METRE
 }))
 
 always("everybody of the evening has a body, and nobody two parts at once", || {
