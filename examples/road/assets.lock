@@ -17,8 +17,8 @@ id = 139434616503753
 
 [[asset]]
 file = "art/vehicles/marks.glb"
-hash = "ab6a59b06ef9137aa1f9e23eafa3b72e43d73e22d7e9068eeb97190394f6b131"
-id = 102083647192557
+hash = "aefb8d6eccc56c1350c6a04b0ff8baf320c9a6cc9ff0df7fff00d5bceb0a5255"
+id = 74402765069139
 
 [[asset]]
 file = "art/vehicles/truck.glb"
@@ -460,6 +460,10 @@ triangles = 180
 [[mesh]]
 id = 103775454704606
 triangles = 32
+
+[[mesh]]
+id = 104026503339119
+triangles = 312
 
 [[mesh]]
 id = 104437322230282

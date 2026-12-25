@@ -102,59 +102,80 @@ pub fn able(machine: Machine) -> Able {
     )
 }
 
+-- What a shell did, for the moment before the next one, and how, for whoever has longer.
+pub struct Story {
+    what: string
+    how: string
+}
+
+let SENTENCES = 2        -- of what it did
+let SOON = 300           -- seconds: what lasts longer isn't said
+
 fn listed(names: [string]) -> string {
     let count = names.len()
     if count < 2 { names.join("") } else { "{names[1..count - 1].join(", ")} and {names[count]}" }
 }
 
-pub fn story(machine: Machine, shell: Shell, far: number, stages: [Stage]) -> string {
-    let states: [int: State] = [:]
+-- As a sentence of its own. The rest of a long list is counted.
+fn sentence(names: [string], does: string) -> string {
+    let names = if names.len() > 3 { [names[1], names[2], "{names.len() - 2} more"] } else { names }
+    let words = "{listed(names)} {does}."
+    "{string.upper(string.sub(words, 1, 1))}{string.sub(words, 2)}"
+}
+
+-- The way of the shell: what it met first, and where it ended.
+fn way_of(stages: [Stage]) -> string {
     var way = ""
     var after = ""
     var plates = 0
-    var outside = false
 
     for stage in stages {
         match stage.event {
             Met(plate, thick, angle, how) => {
                 plates += 1
-                let place = "the {plate}, {math.round(thick)} mm at {math.round(angle)}°"
 
-                let first = match how {
-                    Through => "went through {place}"
-                    Glanced => "glanced off {place}"
-                    Stopped(short) => "was stopped by {place}: it had {math.floor(short * 100)}% of the speed it needed"
-                    Broke(short) => "broke up on {place}: it had {math.floor(short * 100)}% of the speed it needed"
-                    Burst => "burst on {place}"
+                if plates > 1 {
+                    after = if how is .Through { ", out through the {plate}" } else { "" }
+                    continue
                 }
 
-                let next = match how {
-                    Through => "came out through the {plate}"
-                    Glanced | Stopped | Broke | Burst => "stayed inside"
+                let ends = match how {
+                    Through => ""
+                    Glanced => ": glanced off"
+                    Stopped(short) => ": stopped, it had {math.floor(short * 100)}% of the speed it needed"
+                    Broke(short) => ": broke up, it had {math.floor(short * 100)}% of the speed it needed"
+                    Burst => ": burst on it"
                 }
 
-                outside = plates == 1 and how is .Burst
-
-                if plates == 1 {
-                    way = first
-                } else {
-                    after = ", and {next}"
-                }
+                way = "{plate}, {math.round(thick)} mm at {math.round(angle)}°{ends}"
             }
-            Harmed(part, now) => states[part] = now
             Burst => if way == "" {
                 way = "burst beside it"
-            } else if plates > 0 and not outside {
-                after = ", and burst inside"
+            } else if string.sub(way, -11) != "burst on it" {
+                after = ", burst inside"
             }
             Spent(entered) => if entered {
-                after = ", and stayed inside"
-            } else if plates == 0 {
-                way = "was stopped outside"
+                after = ", stayed inside"
             }
-            Splinter | Left => {}
+            Harmed(_, _) | Splinter(_) | Left => {}
         }
     }
+
+    if way == "" { "only what is outside" } else { "{way}{after}" }
+}
+
+-- `own` is for the crew that was hit, and `could` what the vehicle could do before.
+pub fn story(machine: Machine, shell: Shell, far: number, stages: [Stage], own: bool = false, could: Able = Able()) -> Story {
+    let states: [int: State] = [:]
+
+    for stage in stages {
+        if let Harmed(part, now) = stage.event {
+            states[part] = now
+        }
+    }
+
+    let who = if own { "We" } else { "It" }
+    let did: [string] = []
 
     let named = |wants: State| {
         let names: [string] = []
@@ -165,52 +186,63 @@ pub fn story(machine: Machine, shell: Shell, far: number, stages: [Stage]) -> st
             }
         }
 
-        listed(names)
-    }
-
-    if way == "" {
-        way = if named(.Out) == "" and named(.Hurt) == "" { "missed" } else { "only struck what is outside" }
-    }
-
-    let said = ["The {shell.name} from {math.round(far)} m {way}{after}."]
-
-    if named(.Out) != "" {
-        said.push("Knocked out: {named(.Out)}.")
-    }
-
-    if named(.Hurt) != "" {
-        said.push("Damaged: {named(.Hurt)}.")
+        names
     }
 
     if machine.powder > 0 {
-        said.push(if machine.powder > 0.1 { "Its powder burns: jump out!" } else { "Its powder smoulders: nothing puts that out." })
-        return said.join(" ")
-    }
-
-    if machine.fire > 0 {
-        said.push("Its fuel burns.")
-    }
-
-    for (i, part) in machine.vehicle.parts.enumerate() {
-        if machine.holes[i] > 0 and left(machine, part.job) > 0 and states[i] != nil {
-            said.push(runs(part.job, left(machine, part.job) * litres(machine.vehicle, part.job) / runs_out(machine.holes[i])))
-        }
+        did.push(if machine.powder <= 0.1 { "The powder smoulders." } else if own { "The powder burns: jump out!" } else { "Its powder burns." })
+    } else if machine.lost {
+        did.push("{who} {if own { "are" } else { "is" }} out of the fight.")
+    } else if machine.fire > 0 {
+        did.push("{who} {if own { "burn" } else { "burns" }}.")
     }
 
     let can = able(machine)
     let lost: [string] = []
 
-    for (left, job, what) in [(can.drive, Job.Engine, "drive"), (can.shoot, Job.Gun, "shoot"), (can.aim, Job.TurretRing, "turn the turret")] {
-        if left == 0 and has(machine, job) {
+    for (had, left, job, what) in [
+        (could.drive, can.drive, Job.Engine, "drive"),
+        (could.shoot, can.shoot, Job.Gun, "fire"),
+        (could.aim, can.aim, Job.TurretRing, "turn the turret"),
+    ] {
+        if had > 0 and left == 0 and has(machine, job) and not machine.lost {
             lost.push(what)
         }
     }
 
-    if lost.len() > 0 {
-        said.push("It can't {lost.join(" or ")}.")
+    let out = named(.Out)
+    let hurt = named(.Hurt)
+
+    if out.len() > 0 {
+        did.push(sentence(out, "out"))
     }
 
-    said.join(" ")
+    if lost.len() > 0 {
+        did.push("{who} can't {lost.join(" or ")}.")
+    }
+
+    for (i, part) in machine.vehicle.parts.enumerate() {
+        if machine.holes[i] > 0 and left(machine, part.job) > 0 and states[i] != nil {
+            let lasts = left(machine, part.job) * litres(machine.vehicle, part.job) / runs_out(machine.holes[i])
+
+            if lasts < SOON {
+                did.push(runs(part.job, lasts))
+            }
+        }
+    }
+
+    if hurt.len() > 0 {
+        did.push(sentence(hurt, "hit"))
+    }
+
+    if did.len() == 0 {
+        let through = stages.any(|stage| if let Met(_, _, _, how) = stage.event { how is .Through } else { false })
+        did.push(if through { "Straight through. Nothing new." } else if own { "Our armour holds." } else { "Its armour holds." })
+    }
+
+    let way = way_of(stages)
+    let first = if own { "We were hit" } else { "Hit" }
+    Story(what: did[1..math.min(SENTENCES, did.len())].join(" "), how: "{first}: {shell.name}, {math.round(far)} m, {way}.")
 }
 
 -- What runs out, and how long it lasts.
@@ -221,5 +253,5 @@ fn runs(job: Job, lasts: number) -> string {
         _ => "Oil"
     }
 
-    "{what} runs out: {if lasts < 100 { "{math.ceil(lasts / 5) * 5} s" } else { "{math.round(lasts / 60)} min" }}."
+    "{what} gone in {if lasts < 100 { "{math.ceil(lasts / 5) * 5} s" } else { "{math.round(lasts / 60)} min" }}."
 }

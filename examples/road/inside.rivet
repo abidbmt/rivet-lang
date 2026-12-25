@@ -89,8 +89,12 @@ let SETTLES = 0.12       -- seconds until a needle has gone two thirds of its wa
 struct Inside {
     kind: Kind
     folder: Folder
+
+    -- What is there only for who drives: the needles, the window of the gear and the lamp.
+    board: Folder
     walls: MeshPart? = nil
     wheel: MeshPart? = nil
+    light: PointLight? = nil
     needles: [Part] = []
     shows: [number] = [0, 0, 0, 0, 0]
     gear: TextLabel? = nil
@@ -101,7 +105,7 @@ client var inside: Inside? = nil
 
 client fn built(kind: Kind) -> Inside {
     let folder = Folder(Name: "Inside", Parent: workspace)
-    let made = Inside(kind: kind, folder: folder)
+    let made = Inside(kind: kind, folder: folder, board: Folder(Name: "Board"))
 
     if kind == .Heron {
         let walls = Skins.cabin.Cabin.Clone()
@@ -122,7 +126,7 @@ client fn built(kind: Kind) -> Inside {
 
         -- What comes in at the flap and the hatch, for the eye that got used to it.
         let light = Attachment(Position: walls.PivotOffset * (Vector3(0, 1.55, -1) * METRE), Parent: walls)
-        PointLight(Brightness: 0.3, Range: 7, Color: Color3.fromRGB(214, 224, 230), Shadows: false, Parent: light)
+        made.light = PointLight(Brightness: 0.3, Range: 7, Color: Color3.fromRGB(214, 224, 230), Shadows: false, Parent: light)
         made.wheel = wheel
     }
 
@@ -131,12 +135,12 @@ client fn built(kind: Kind) -> Inside {
 
         let needle = Part(
             Size: Vector3(0.06 * long, long, 0.02 * long),
-            Color: Color3.fromRGB(226, 214, 180),
+            Color: Color3.fromRGB(176, 164, 132),
             Material: .Neon,
             CastShadow: false,
         )
 
-        still(needle, folder)
+        still(needle, made.board)
         made.needles.push(needle)
     }
 
@@ -147,8 +151,8 @@ client fn built(kind: Kind) -> Inside {
 
     gear.Parent = SurfaceGui(Face: .Back, CanvasSize: Vector2(60, 60), LightInfluence: 0, Parent: window)
     let lamp = Part(Shape: .Ball, Size: Vector3.one * (0.017 * size), Color: Color3.fromRGB(255, 60, 40), Material: .Neon, CastShadow: false)
-    still(window, folder)
-    still(lamp, folder)
+    still(window, made.board)
+    still(lamp, made.board)
     made.needles.push(window)
     made.gear = gear
     made.lamp = lamp
@@ -163,6 +167,13 @@ fn reads(found: Aboard) -> [number] {
     [speed, motion.revs, motion.engine.heat, oil, motion.engine.fuel]
 }
 
+-- The vehicle whose inside is drawn. An armoured car's is there for all of its crew: its pictures take Roblox seconds to
+-- bring, and who changes his seat would sit before empty dials.
+client fn sits_in() -> (Aboard, Kind)? {
+    let (found, _, _) = mine() ?? return nil
+    if found.car.model == .Heron and not found.car.lost { (found, found.car.model) } else { drives_inside() }
+}
+
 -- Whether the player looks out from the driver's place, with his board before him.
 pub client fn drives_inside() -> (Aboard, Kind)? {
     let (found, place, _) = mine() ?? return nil
@@ -171,11 +182,12 @@ pub client fn drives_inside() -> (Aboard, Kind)? {
 
 client fn clear() {
     inside?.folder.Destroy()
+    inside?.board.Destroy()
     inside = nil
 }
 
 pub client fn draw_inside(dt: number) {
-    let there = drives_inside()
+    let there = sits_in()
 
     if there == nil {
         clear()
@@ -199,6 +211,17 @@ pub client fn draw_inside(dt: number) {
 
     if let wheel = shown.wheel {
         wheel.CFrame = under * studs(cab.wheel) * CFrame.Angles(0, 0, wheel_turn(found.car.motion.steer)) * wheel.PivotOffset.Inverse()
+    }
+
+    let drives = drives_inside() != nil
+    shown.board.Parent = if drives { shown.folder } else { nil }
+
+    if let light = shown.light {
+        light.Enabled = drives
+    }
+
+    if not drives {
+        return
     }
 
     let board = under * studs(cab.board)

@@ -51,7 +51,7 @@ pub struct Skin {
 }
 
 let GLASS = Color3.fromRGB(38, 48, 46)
-let BURNT = Color3.fromRGB(84, 76, 70)
+let BURNT = Color3.fromRGB(92, 77, 66)
 let SOOT = Color3.fromRGB(165, 155, 146)
 
 pub fn still(part: BasePart, folder: Folder) {
