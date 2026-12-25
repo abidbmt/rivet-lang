@@ -18,6 +18,13 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [legs.rivet](legs.rivet) | The wheels as one sees them, plain until the jet's model has its own |
 | [landing.rivet](landing.rivet) | Tests that take off, glide and land |
 | [gun.rivet](gun.rivet) | The gun: how a round flies, whom it meets, and where to point for that |
+| [missile.rivet](missile.rivet) | The missile that follows heat: its motor, how it turns, its fuse |
+| [heat.rivet](heat.rivet) | How hot an aircraft is from each side, and what a missile's eye sees |
+| [flares.rivet](flares.rivet) | Flares: how they fall, and how long they burn |
+| [arsenal.rivet](arsenal.rivet) | The missiles in the air, which the server flies, and who sees one come |
+| [seeker.rivet](seeker.rivet) | The eye of the next missile, while it still hangs at the wing |
+| [shoots.rivet](shoots.rivet) | One's own missiles, from the tone in the ear until they leave |
+| [plumes.rivet](plumes.rivet) | Missiles and flares as one sees them: fire, light and smoke |
 | [tracers.rivet](tracers.rivet) | The rounds as one sees them, the flash, and the smoke of who was hit |
 | [sense.rivet](sense.rivet) | What the pilot feels: the trembling wing, a long pull, another's wake |
 | [hints.rivet](hints.rivet) | What a newcomer is told, one line at a time, when it is of use |
@@ -63,6 +70,8 @@ Move the mouse, and the aircraft flies to the white circle: the farther it is fr
 | G | Wheels in and out | B |
 | F | View from the seat or from outside. The flaps, F's job there, move by themselves | Y |
 | Left and right mouse button | Shoot, nearer | RT, LB |
+| Space | A missile, once its tone sings | RB |
+| 1, held | Flares, four a second | Select |
 
 Ours: N makes the mouse the stick itself, where back pulls and stays pulled and sideways rolls and springs back. J starts anew behind the grey one, L before the runway, T beside another player, and K shows all keys. Roblox's shift lock is off, since Shift is the throttle.
 
@@ -100,6 +109,28 @@ A hit counts for the part it meets: rounds beside the body hurt that wing, round
 
 Ours, from no source: how fast a round slows, how far they scatter, that a round counts within 4 m of the aircraft's middle line, and that 25 bring it down. With the ring red that takes a second at 600 m.
 
+## The missile
+
+Two AIM-9L, one at each wing tip. The missile's eye sees 3.5° at once. It looks along the nose, or at the target that R locked. It growls while something warm is near, and sings once it holds that: then a green diamond lies on it, and Space lets the missile go. It flies by itself from there. Two new ones hang there after 45 seconds, or at once on the runway.
+
+The server flies it, and says whom it hit. Every screen draws it on from the newest word, as it does another's aircraft.
+
+| What | Ours | Published |
+|---|---|---|
+| Weight, push, for how long | 185 lb, 2,880 lb, 5 s | the same: the US Navy's [Intercept Procedures Textbook](https://navyflightmanuals.tpub.com/P-825/Fuse-105.htm), page 98 |
+| How much faster than who shot it | Mach 2.1 low down, 2.9 at 10 km | "Mach 2.0": the same page |
+| Its eye: how wide, how fast, how far aside | 3.5°, 24° a second, 40° | the same page |
+| Hardest turn; the fuse is ready after | 45 g; 1,000 ft | the same page |
+| Its drag, and what a turn costs it | by speed and lift | [NASA TP-1316](https://ntrs.nasa.gov/citations/19780024124), figures 3 and 4, for the same shape with a sharp nose; half as much again for the round glass is ours |
+| Hits at who flies straight | 30 of 30 within its reach | 21 of 24 in the Falklands ([Wikipedia](https://en.wikipedia.org/wiki/AIM-9_Sidewinder)) |
+| Hits at who throws flares | 0 of 30 when they come three a second in time | 11 of 48 in 1991, by a later one that knows flares ([from RAND's count](https://navy-matters.blogspot.com/2014/01/rand-air-combat-report.html)) |
+
+From behind it reaches some 5 km at 1,500 m high, and 9 km at 9,000. From the side it needs more than 600 m, since nearer the target crosses faster than its eye turns.
+
+**How one gets away.** What it follows is heat: from behind it sees the engine's mouth from 11 km, from before only 3 to 4, and with the burner lit from far more. So: the burner off, turn across its way, and flares, which are as hot as a jet with its burner for 4 seconds ([US patent 5,561,260](https://patents.google.com/patent/US5561260A), its own test). The grey one does so three quarters of a second after it sees one come. It doesn't see what comes from right behind or below: from there it gets no warning, and neither do you.
+
+Ours, from no source: how faint a heat it still sees, how fast its fins take hold, that it bursts within 9 m, how much that hurts, the 30 flares, and how soon there are new ones.
+
 ## What the pilot hears
 
 - **The engine** goes up and down with its real power, seconds after the throttle. The burner lights with a blow, from power 50 on.
@@ -108,6 +139,7 @@ Ours, from no source: how fast a round slows, how far they scatter, that a round
 - **The breath** above 4 g: held for three seconds, changed in half a second, and a pant after it.
 - **Warnings:** a steady horn for too slow, a rising whoop for too low, two beeps for little fuel.
 - **The gun** buzzes for as long as it fires, 100 rounds a second. One's own hits tick, a round that strikes one's own aircraft knocks, and one that is lost goes off as far away as it is.
+- **The missile's eye** growls when something warm is near it, and sings when it holds that. The motor of one that leaves roars for its five seconds, and a flare pops.
 - **From outside** the breath is gone, and the air, the wing and the gun stay.
 - **Another's jet** comes nearly silent and roars once it has gone by. One faster than sound comes with a bang.
 
@@ -123,6 +155,7 @@ Ours, from no source: how fast a round slows, how far they scatter, that a round
 | Nobody is under the ground, jumps, bears ten g, or has less than nothing in a tank | [main.rivet](main.rivet), all the time |
 | Who joins starts level, high and near a friend | [main.rivet](main.rivet) |
 | The wheels one sees stand on the runway | main.rivet |
+| Two players see one missile in one place, and a hit is the server's word | main.rivet, also with 100 ms and 2% lost |
 
 What one sees is what one hits: trees (their outermost twigs give way), houses, the airfield's sheds and its tower, and another aircraft within 7 m of one's middle, which brings both down.
 
@@ -159,12 +192,13 @@ The published turns are pilots' readings of their own charts, on f-16.net's foru
 
 ## Whose work is in it
 
-The sounds are cut and layered from free recordings of the Sonniss GameAudioGDC bundles: [credits.toml](credits.toml) has their makers. The hiss of the air, the horn and the two other warnings are made by a script.
+The sounds are cut and layered from free recordings of the Sonniss GameAudioGDC bundles: [credits.toml](credits.toml) has their makers. The hiss of the air, the horn, the two other warnings and the missile's sounds are made by scripts.
 
-The mist's picture is Roblox's own `smoke_main`. The aircraft and its cockpit are ours, measured from the three-view in NASA TP-1538 (figure 2); [credits.toml](credits.toml) has its line. It has no maker's emblem and no air force's. The islands are worked out from noise and running water, after no real place. Made again with Python, NumPy, SciPy and Pillow, then uploaded:
+The mist's picture is Roblox's own `smoke_main`. The aircraft and its cockpit are ours, measured from the three-view in NASA TP-1538 (figure 2); [credits.toml](credits.toml) has its line. It has no maker's emblem and no air force's. The islands are worked out from noise and running water, after no real place. Made again with Python, NumPy, SciPy, Pillow and Blender's `bpy`, then uploaded:
 
 ```sh
 python3 examples/flight/art/jet.py examples/flight/art/jet.glb 4096
+python3 examples/flight/art/missile_sound.py examples/flight/sounds
 python3 examples/flight/art/cockpit.py examples/flight/art/cockpit.glb 2048
 python3 examples/flight/art/land.py examples/flight/art
 python3 examples/flight/art/clouds.py examples/flight/art

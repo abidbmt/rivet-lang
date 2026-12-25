@@ -1,5 +1,6 @@
 use flight.{Body, Inside, Stick, axes, bank, fly, PARTS}
 use gun.{REACH, Rounds, hurts, meets, shoot, sight}
+use missile.{Missile}
 use plane.{Aircraft, Near, ahead_of, put}
 use sense.{bear, eased}
 use units.{GRAVITY, STUD, air_at, studs}
@@ -363,6 +364,9 @@ pub enum Mood {
 pub struct Grey {
     mood: Mood = .Waits
     since: int = 0
+
+    -- Since when it sees a missile come, and 0 while it sees none.
+    missile: int = 0
 }
 
 -- And farther than this it is a dot nobody finds, and may never catch up: it starts anew before the nearest.
@@ -449,6 +453,32 @@ pub fn grey_pilot(grey: Grey, near: Near, tick: int, stick: Stick, players: [Air
     if let aside = dodges(near.body, friend.near.body) {
         fly_to(near, aside, stick)
     }
+}
+
+-- How long it takes to grasp that a missile comes, in steps, and how long it goes on throwing flares.
+let GRASPS = 45
+
+-- A missile that it sees: it turns across its way as hard as it can, without the burner, and throws flares. Says whether.
+pub fn flees(grey: Grey, near: Near, tick: int, missile: Missile?, stick: Stick) -> bool {
+    if missile == nil {
+        grey.missile = 0
+    } else if grey.missile == 0 {
+        grey.missile = tick
+    }
+
+    let it = missile ?? return false
+
+    if tick - grey.missile < GRASPS {
+        return false
+    }
+
+    let (_, up, back) = axes(near.body)
+    let to = (it.at - near.body.at).Unit
+    let across = back * -1 - to * -back.Dot(to)
+    let flat = if across.Magnitude < 0.2 { up } else { across.Unit }
+    fly_to(near, (flat - Vector3(0, 0.15, 0)).Unit, stick)
+    stick.throttle = 0.7
+    (tick - grey.missile) % 60 < 30
 }
 
 -- Where it turns its nose when the two would pass within 40 m of each other in the next two seconds: away from there.

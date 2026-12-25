@@ -1,0 +1,103 @@
+use rivet.act.{Nothing, Rules, Thing, host}
+use flares.{drop_old}
+use flight.{Body, axes}
+use gun.{Part, blown}
+use missile.{Missile, NEAR, Prey, burns_still, fly_missile, launched}
+use plane.{Aircraft, Said, leaving, thrown_flares}
+use units.{STUD}
+
+-- The missiles in the air. The server flies them, and every screen draws each on from the newest word of it, as it does the
+-- other aircraft: so all see one missile in one place.
+
+pub type InAir = Thing[Missile, Nothing, Nothing, Nothing]
+type InAirRules = Rules[Missile, Nothing, Nothing, Nothing, Nothing]
+
+pub fn missile_rules() -> InAirRules {
+    Rules(
+        near: Missile(),
+        own: Nothing(),
+        kept: Nothing(),
+        hands: Nothing(),
+        step: |_, _| {},
+        place: |it| CFrame.new(it.near.at),
+        kind: |_| .Person,
+        name: "missiles",
+    )
+}
+
+pub let in_air = host(missile_rules())
+
+-- What is hurt by a burst at `at`: the side it came from, or from behind the engine.
+fn part_near(body: Body, at: Vector3) -> Part {
+    let (right, _, back) = axes(body)
+    let off = (at - body.at) * STUD
+    let aside = off.Dot(right)
+
+    if math.abs(aside) > 2.5 {
+        if aside > 0 { .RightWing } else { .LeftWing }
+    } else if off.Dot(back) > 0 {
+        .Engine
+    } else {
+        .Tank
+    }
+}
+
+-- Before each step of the aircraft: those that just left, and a step of all that fly.
+pub fn fly_missiles(all: [Aircraft], tick: int, tell: fn(Aircraft, Said)) {
+    for it in leaving {
+        in_air.add().near = launched(it.by.near.body, it.from, it.eye, it.by.id)
+    }
+
+    leaving.clear()
+    drop_old(thrown_flares, tick)
+    let whole = all.filter(|it| it.near.gun.falls == 0 and it.near.wreck == 0)
+
+    for missile in in_air.at.things() {
+        let near = missile.near
+        let prey = whole.filter(|it| it.id != near.by).map(|it| Prey(id: it.id, body: it.near.body))
+        let over = fly_missile(near, prey, thrown_flares, tick) ?? continue
+        in_air.remove(missile)
+        let by = all.find(|it| it.id == near.by) ?? all[1]
+
+        match over {
+            Burst(of, metres) => {
+                tell(by, .Bursts(by: near.by, at: near.at, of: of))
+                let hit = all.find(|it| it.id == of) ?? continue
+
+                if blown(hit.near.gun, hit.near.inside, metres, NEAR, part_near(hit.near.body, near.at)) {
+                    tell(by, .Down(by: near.by, of: of))
+                    by.near.gun.downs += 1
+                }
+            }
+            Ground => tell(by, .Bursts(by: near.by, at: near.at, of: 0))
+            Spent => {}
+        }
+    }
+}
+
+-- How far off one sees a missile: its fire, and later only its smoke. Ours.
+let SEES_FIRE = 6000.0
+let SEES_SMOKE = 1500.0
+
+-- The nearest missile that somebody at `body` sees, if they look round as a pilot does: not what comes from right behind or
+-- from under the floor.
+pub fn sees_missile(id: int, body: Body) -> Missile? {
+    var nearest: Missile? = nil
+    var least = 1e9
+    let (_, up, back) = axes(body)
+
+    for missile in in_air.at.things() {
+        let off = (missile.near.at - body.at) * STUD
+        let far = off.Magnitude
+        let to = off.Unit
+        let hidden = to.Dot(back) > 0.94 or (to.Dot(up) < -0.6)
+        let comes = missile.near.speed.Dot(off) < 0
+
+        if missile.near.by != id and comes and not hidden and far < least and far < (if burns_still(missile.near) { SEES_FIRE } else { SEES_SMOKE }) {
+            nearest = missile.near
+            least = far
+        }
+    }
+
+    nearest
+}

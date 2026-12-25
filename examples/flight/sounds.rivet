@@ -66,6 +66,17 @@ pub client let GUN = Recording(file: Shot.sheet, takes: [(0.35, 2.35)], near: 70
 pub client let GUNS = Recording(file: Shot.sheet, takes: [(2.6, 4.6)], near: 70, carries: 400, differs: 0)
 pub client let GUNEND = Recording(file: Shot.sheet, takes: [(4.75, 5.85)], differs: 0.05)
 
+-- The missile's eye that growls and sings, its motor, and a flare: art/missile_sound.py makes them.
+asset struct Missiles {
+    @file("sounds/missile.ogg")
+    sheet: Sound
+}
+
+pub client let GROWL = Recording(file: Missiles.sheet, takes: [(0.35, 2.35)], near: 70, carries: 400, differs: 0, kind: .Voice)
+pub client let SING = Recording(file: Missiles.sheet, takes: [(2.6, 4.6)], near: 70, carries: 400, differs: 0, kind: .Voice)
+pub client let MOTOR = Recording(file: Missiles.sheet, takes: [(4.85, 7.85)], near: 90, carries: 5000, says: .Much, differs: 0.04)
+pub client let THROW = Recording(file: Missiles.sheet, takes: [(8.05, 8.55)], near: 40, carries: 800, differs: 0.06)
+
 -- A round strikes, one's own far off, and one is lost.
 pub client let STRUCK = Recording(file: Shot.sheet, takes: [(6.05, 6.6), (6.8, 7.35), (7.55, 8.1)], says: .Much, differs: 0.05)
 pub client let TICK = Recording(file: Shot.sheet, takes: [(8.3, 8.39)], differs: 0.05)

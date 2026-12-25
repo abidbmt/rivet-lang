@@ -1,5 +1,6 @@
-use rivet.act.{Nothing, Rules, Step, Thing}
+use rivet.act.{Nothing, Press, Rules, Step, Thing}
 use air.{wind_at}
+use flares.{Flare, thrown}
 use flight.{Body, Inside, Stick, fly, PARTS, axes, settle}
 use gun.{Gun, Rounds, goes_down, hurts, meets, rams, shoot}
 use ground.{pulls_up, saves}
@@ -9,6 +10,15 @@ use wheels.{Broke, RUNWAY, Wheels, comes_in, floor_at, handle, on_runway, touch}
 
 -- Half its fuel.
 pub let HALF = 1581
+
+-- One at each wing tip, and 30 flares. Ours: how long new ones take where one doesn't land for them.
+let MISSILES = 2
+let MISSILES_TAKE = 60 * 45
+let FLARES = 30
+let FLARES_TAKE = 60 * 30
+
+-- A flare each quarter of a second while the key is held.
+let FLARE_EACH = 15
 
 -- An aircraft that a player leads through `rivet.act`. Everything that flies it is in `near`. How fine
 -- each number is sent stands beside it: two machines may differ in the last digit of a sine.
@@ -30,6 +40,12 @@ pub struct Near {
 
     -- Whether the aircraft pulls up by itself just now.
     saves: bool = false
+
+    -- Missiles at the wing tips, flares in the belly, and the steps until there are new ones.
+    missiles: int = MISSILES
+    missiles_come: int = 0
+    flares: int = FLARES
+    flares_come: int = 0
 }
 
 pub struct Hands {
@@ -40,6 +56,11 @@ pub struct Hands {
     brake: bool = false
     halts: bool = false
     fire: bool = false
+
+    -- A missile, and which way its eye looks: the pilot's machine turns it, as they hear its tone.
+    launch: Press = Press(keep: 0.2)
+    eye: Vector3 = Vector3(0, 0, -1)
+    flare: bool = false
 
     -- To 400 m behind the hunted one, or behind another player.
     again: bool = false
@@ -60,6 +81,11 @@ pub enum Said {
     Down(by: int, of: int)
     Rams(one: int, other: int)
     Breaks(of: int)
+
+    -- A missile leaves the wing, one bursts near somebody, and a flare is thrown.
+    Launches(by: int)
+    Bursts(by: int, at: Vector3, of: int)
+    Throws(by: int, flare: Flare)
 }
 
 pub type Aircraft = Thing[Near, Nothing, Rounds, Hands]
@@ -162,6 +188,10 @@ pub fn put(near: Near, from: Near) {
     near.broke = nil
     near.wreck = 0
     near.saves = false
+    near.missiles = MISSILES
+    near.missiles_come = 0
+    near.flares = FLARES
+    near.flares_come = 0
     near.life += 1
 }
 
@@ -180,6 +210,77 @@ fn comes_back(plane: Aircraft, all: [Aircraft]) -> Near {
     }
 
     if let friend = nearest { ahead_of(friend.near.body, 1200, 150) } else { start() }
+}
+
+-- Missiles that just left, for the server to fly: who shot, from which wing, and which way the eye looks.
+pub struct Leaving {
+    by: Aircraft
+    from: Vector3
+    eye: Vector3
+}
+
+pub let leaving: [Leaving] = []
+
+-- The flares in the air, as the server knows them.
+pub let thrown_flares: [Flare] = []
+
+-- Where a missile hangs, in metres from the aircraft's middle: right and back.
+let TIP = Vector3(4.775, 0, 0.4)
+
+pub fn tip_of(body: Body, left: bool) -> Vector3 {
+    let (right, _, back) = axes(body)
+    body.at + (right * (if left { -TIP.X } else { TIP.X }) + back * TIP.Z) / STUD
+}
+
+-- The missiles and the flares, a step.
+fn arms(plane: Aircraft, at: Now, holds: bool) {
+    let near = plane.near
+    let hands = plane.hands
+
+    if near.missiles_come > 0 {
+        near.missiles_come -= 1
+
+        if near.missiles_come == 0 {
+            near.missiles = MISSILES
+        }
+    }
+
+    if near.flares_come > 0 {
+        near.flares_come -= 1
+
+        if near.flares_come == 0 {
+            near.flares = FLARES
+        }
+    }
+
+    if hands.launch.take() and holds and near.missiles > 0 and near.wheels.rests == 0 {
+        near.missiles -= 1
+
+        if near.missiles == 0 {
+            near.missiles_come = MISSILES_TAKE
+        }
+
+        at.tell(.Launches(by: plane.id))
+
+        if at.server {
+            leaving.push(Leaving(by: plane, from: tip_of(near.body, near.missiles == 0), eye: hands.eye))
+        }
+    }
+
+    if hands.flare and holds and near.flares > 0 and at.tick % FLARE_EACH == 0 {
+        near.flares -= 1
+
+        if near.flares == 0 {
+            near.flares_come = FLARES_TAKE
+        }
+
+        let flare = thrown(near.body, at.tick)
+        at.tell(.Throws(by: plane.id, flare: flare))
+
+        if at.server {
+            thrown_flares.push(flare)
+        }
+    }
 }
 
 -- Its rounds against all others. The server's word counts: there each aircraft is where this step has it.
@@ -286,6 +387,10 @@ fn serve(near: Near) {
 
     near.inside.fuel = math.max(near.inside.fuel, math.min(near.inside.fuel + 6, HALF))
     near.gun.left = math.min(near.gun.left + 2, Gun().left)
+    near.missiles = MISSILES
+    near.missiles_come = 0
+    near.flares = FLARES
+    near.flares_come = 0
     near.gun.hurt = math.max(near.gun.hurt - 0.01, 0)
     let inside = near.inside
     inside.left_wing = math.max(inside.left_wing - 0.01, 0)
@@ -372,6 +477,7 @@ pub fn step(plane: Aircraft, at: Now) {
     shoot(near.gun, if at.server { plane.kept() } else { nil }, near.body, hands.fire and holds == 1, at.tick)
     strike(plane, at)
     collide(plane, at)
+    arms(plane, at, holds == 1)
 
     -- The grey one is flown by a machine, which bears any load.
     if plane.player != nil {

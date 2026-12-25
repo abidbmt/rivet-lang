@@ -29,3 +29,11 @@ maker = "Claude, for this game, by art/land.py, art/clouds.py and art/sea.py"
 source = "worked out from noise and running water, after no real place"
 license = "the game's own"
 taken = "2026-12-24"
+
+[[credit]]
+files = ["sounds/missile.ogg"]
+name = "The growl and the song of a missile's eye, its motor, and a flare"
+maker = "Claude, for this game, by art/missile_sound.py"
+source = "worked out from waves and noise, and no recording"
+license = "the game's own"
+taken = "2026-12-25"
