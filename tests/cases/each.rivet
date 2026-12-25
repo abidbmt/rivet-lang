@@ -16,6 +16,8 @@ fn steps() -> string {
     guards.map(|guard| "{guard.name} {guard.steps}").join(", ")
 }
 
+-- Bo fails at each turn, and everybody else has theirs.
+await task.wait(1)
 each(guards, walk)
 print(steps())
 
