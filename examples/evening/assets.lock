@@ -112,18 +112,18 @@ id = 134160305612657
 
 [[asset]]
 file = "art/place/grain/straw-color.jpg"
-hash = "41219cb08c42f4b31a31ed4b4ebcd23b23eafa4fd5b9ca64c8360331c71830b8"
-id = 93891423577020
+hash = "06195dca45999f3201b0678e28561152707507899aaf971c188178c47897fd7d"
+id = 100858009819578
 
 [[asset]]
 file = "art/place/grain/straw-normal.jpg"
-hash = "a5c6532cda96d57cf81495c07f865f38b006b40056b216ea0160a951d5b4bf5b"
-id = 122039490015812
+hash = "b44fbec36bc489f4d62efa8478f7ae9594896beda70235b2a3c08b7b4d925ab8"
+id = 91820934250576
 
 [[asset]]
 file = "art/place/grain/straw-rough.jpg"
-hash = "73193cb312997cfef20c6e175838c6fd6a5be1de613575e586088a925a27ebb4"
-id = 129857573687704
+hash = "67863d3a451831e6f5bc7b84572755e1dfc259cde6f91b64c65883fc30298c0a"
+id = 86635986992968
 
 [[asset]]
 file = "art/place/grain/track-color.jpg"
@@ -162,8 +162,8 @@ id = 133081753166209
 
 [[asset]]
 file = "art/place/kit.glb"
-hash = "c536e7b320d7cdb91ca6ff4883fcf3e4f02495d13851287510727084c9f42656"
-id = 128037788293786
+hash = "a7ac220792d07b86f2cd5f142c2e519d658c409546c9e307b33e52b7ceeda830"
+id = 103700176248117
 
 [[asset]]
 file = "art/place/land.glb"
@@ -791,6 +791,10 @@ id = 131648289402725
 triangles = 500
 
 [[mesh]]
+id = 131967258056621
+triangles = 814
+
+[[mesh]]
 id = 131994694413920
 triangles = 352
 
@@ -1345,6 +1349,10 @@ triangles = 308
 [[mesh]]
 id = 94263252507804
 triangles = 3
+
+[[mesh]]
+id = 94427819816384
+triangles = 814
 
 [[mesh]]
 id = 94432532673992
