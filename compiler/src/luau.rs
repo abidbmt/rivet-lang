@@ -1054,13 +1054,6 @@ fn write_with<'a>(
             "local {alias} = rivet_luau_module(require(\"{path}\"), \"{path}\"{names})"
         ));
     }
-    // A Luau module the game runs for what it does, as the game starts,
-    // in the order written; tests run without them.
-    if side == Side::Server && tests.is_none() {
-        for path in &program.runs {
-            w.line(&format!("require(\"{path}\")"));
-        }
-    }
     let past_end = used.iter().any(|&e| {
         matches!(program.expr(e).kind, TExprKind::ListIndex(..))
             && !program.proven.in_range.contains(&e)

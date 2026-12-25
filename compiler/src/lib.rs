@@ -118,6 +118,20 @@ pub fn compile_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagn
     })
 }
 
+/// The mistakes that show only in the Luau of `program`, which the editor has
+/// checked and found no other in.
+pub(crate) fn past_checks(
+    mut program: typed::Program,
+    file: &SourceFile,
+) -> Result<(), Vec<Diagnostic>> {
+    deep(|| {
+        roblox::with(file.api().as_deref(), || {
+            given_ids(&mut program, file);
+            written(ready(program, file), file, Level::O1, true).map(drop)
+        })
+    })
+}
+
 /// The same for the players who join a test: with the remotes only tests call.
 pub fn compile_test_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<Diagnostic>> {
     deep(|| {
@@ -157,12 +171,16 @@ pub fn deep<T: Send>(f: impl FnOnce() -> T + Send) -> T {
 }
 
 /// Runs two parts of the work side by side, and waits for both.
-fn both<A: Send, B: Send>(a: impl FnOnce() -> A + Send, b: impl FnOnce() -> B + Send) -> (A, B) {
+pub(crate) fn both<A, B: Send>(a: impl FnOnce() -> A, b: impl FnOnce() -> B + Send) -> (A, B) {
     #[cfg(target_arch = "wasm32")]
     return (a(), b());
     #[cfg(not(target_arch = "wasm32"))]
     std::thread::scope(|scope| {
-        let other = scope.spawn(|| deep(b));
+        let other = std::thread::Builder::new()
+            .name("rivet".into())
+            .stack_size(STACK)
+            .spawn_scoped(scope, roblox::carried(b))
+            .expect("a thread for the compiler");
         let a = a();
         match other.join() {
             Ok(b) => (a, b),
@@ -171,12 +189,62 @@ fn both<A: Send, B: Send>(a: impl FnOnce() -> A + Send, b: impl FnOnce() -> B + 
     })
 }
 
+/// `f` of each, worked out on a few threads: a large game has 100 files and
+/// names 200 more, and reading them one after another took a fifth of its
+/// check.
+pub(crate) fn side_by_side<T: Sync, U: Send>(all: &[T], f: impl Fn(&T) -> U + Sync) -> Vec<U> {
+    const THREADS: usize = 4;
+    if cfg!(target_arch = "wasm32") || all.len() < THREADS {
+        return all.iter().map(f).collect();
+    }
+    // Each takes the next that nobody has, so that one large file holds up
+    // only its own thread.
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let work = || {
+        let mut mine = Vec::new();
+        loop {
+            let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let Some(x) = all.get(i) else { return mine };
+            mine.push((i, f(x)));
+        }
+    };
+    let mut done: Vec<(usize, U)> = std::thread::scope(|scope| {
+        let thread = || std::thread::Builder::new().stack_size(STACK);
+        let threads: Vec<_> = (0..THREADS)
+            .map(|_| thread().spawn_scoped(scope, work).expect("a thread"))
+            .collect();
+        let done = threads.into_iter().flat_map(|t| match t.join() {
+            Ok(mine) => mine,
+            Err(e) => std::panic::resume_unwind(e),
+        });
+        done.collect()
+    });
+    done.sort_by_key(|(i, _)| *i);
+    done.into_iter().map(|(_, u)| u).collect()
+}
+
 fn compile_sides_now(
     file: &SourceFile,
     level: Level,
     live: bool,
 ) -> Result<Sides, Vec<Diagnostic>> {
-    let (mut program, warnings) = checked(file)?;
+    let found = Found::new(file)?;
+    // The lints read the program as it was found, beside the rest.
+    let program = found.program.clone();
+    let (sides, warnings) = both(
+        || written(ready(program, file), file, level, live),
+        || found.warnings(file),
+    );
+    sides.map(|s| Sides { warnings, ..s })
+}
+
+/// The Luau of a program with no errors, its warnings still to come.
+fn written(
+    mut program: typed::Program,
+    file: &SourceFile,
+    level: Level,
+    live: bool,
+) -> Result<Sides, Vec<Diagnostic>> {
     if live {
         tests::leave_out_remotes(&mut program);
     }
@@ -184,15 +252,11 @@ fn compile_sides_now(
         .then(|| on_client::left_out(&program))
         .flatten();
     let made = |p: typed::Program| optimize::optimize(p, level);
-    let api = file.api();
     // What a client runs where the server alone does more, optimized by
     // itself: no read of the server's is moved out of its block.
     let ((program, storage), mut theirs) = match theirs {
         Some(theirs) => {
-            let (all, theirs) = both(
-                || made(program),
-                || roblox::with(api.as_deref(), || made(theirs)),
-            );
+            let (all, theirs) = both(|| made(program), || made(theirs));
             (all, Some(theirs))
         }
         None => (made(program), None),
@@ -214,11 +278,8 @@ fn compile_sides_now(
                 .as_ref()
                 .map_or((&program, &storage), |(p, s)| (p, s));
             let header = header(", the client's part,");
-            luau::has_client(&program).then(|| {
-                roblox::with(api.as_deref(), || {
-                    luau::write_side(p, storage, file, &header, luau::Side::Client)
-                })
-            })
+            luau::has_client(&program)
+                .then(|| luau::write_side(p, storage, file, &header, luau::Side::Client))
         },
     );
     past_limits(std::iter::once(&mut server).chain(client.as_mut()))?;
@@ -237,7 +298,7 @@ fn compile_sides_now(
     Ok(Sides {
         server,
         client,
-        warnings,
+        warnings: Vec::new(),
         models: assets::models(&program, file),
         saves: saves::of(&program),
         numbers: program.numbers,
@@ -375,26 +436,55 @@ fn all_mistakes(file: &SourceFile, first: Diagnostic) -> Vec<Diagnostic> {
         .collect()
 }
 
-/// The typed program, and what the lints found in it. The lints read the
-/// program as the checker gave it, before any optimization level, so every
-/// level gives the same warnings.
+/// The typed program, and what the lints found in it.
 fn checked(file: &SourceFile) -> Result<(typed::Program, Vec<Diagnostic>), Vec<Diagnostic>> {
-    let tree = match syntax::parse(&file.text) {
-        Ok(tree) => tree,
-        Err(d) => return Err(all_mistakes(file, d)),
-    };
-    let (mut program, mut diags, names) = assets::found::with(file.found.as_ref(), || {
-        check::check_names(&tree, &file.parts, None)
-    });
-    if file.api().is_some_and(|p| p.plugin) {
-        diags.extend(plugin::mistakes(&tree));
+    let found = Found::new(file)?;
+    let warnings = found.warnings(file);
+    Ok((ready(found.program, file), warnings))
+}
+
+/// What the checker makes of a file with no errors.
+struct Found {
+    tree: syntax::tree::Tree,
+    program: typed::Program,
+    names: names::Names,
+}
+
+impl Found {
+    fn new(file: &SourceFile) -> Result<Found, Vec<Diagnostic>> {
+        let tree = match syntax::parse(&file.text) {
+            Ok(tree) => tree,
+            Err(d) => return Err(all_mistakes(file, d)),
+        };
+        let (mut program, mut diags, names) = assets::found::with(file.found.as_ref(), || {
+            check::check_names(&tree, &file.parts, None)
+        });
+        if file.api().is_some_and(|p| p.plugin) {
+            diags.extend(plugin::mistakes(&tree));
+        }
+        // A saved struct an earlier build had, whose saves none keeps now.
+        diags.extend(saves::lost(&program, &names, file));
+        editor::cases::tell(&mut diags, &tree, &program, &names, file);
+        if !diags.is_empty() {
+            return Err(diags);
+        }
+        given_ids(&mut program, file);
+        Ok(Found {
+            tree,
+            program,
+            names,
+        })
     }
-    // A saved struct an earlier build had, whose saves none keeps now.
-    diags.extend(saves::lost(&program, &names, file));
-    editor::cases::tell(&mut diags, &tree, &program, &names, file);
-    if !diags.is_empty() {
-        return Err(diags);
+
+    /// What the lints find. They read the program as the checker gave it,
+    /// before any optimization level, so every level gives the same warnings.
+    fn warnings(&self, file: &SourceFile) -> Vec<Diagnostic> {
+        lints::lint(&self.tree, &self.program, &self.names, file)
     }
+}
+
+/// Gives what Roblox knows by an id the id it has.
+fn given_ids(program: &mut typed::Program, file: &SourceFile) {
     // Each developer product's id, where `rivet products` made it.
     for f in program.fns.iter_mut() {
         if let Some(p) = &mut f.product {
@@ -411,14 +501,17 @@ fn checked(file: &SourceFile) -> Result<(typed::Program, Vec<Diagnostic>), Vec<D
             item.id = format!("rbxasset://{folder}/{}", assets::in_content(f));
         }
     }
-    let warnings = lints::lint(&tree, &program, &names, file);
+}
+
+/// A checked program as every later stage reads it.
+fn ready(mut program: typed::Program, file: &SourceFile) -> typed::Program {
     program.erase_distinct();
     program.carry();
     // How entity structs are kept is chosen before any optimization level,
     // so every level keeps them the same way.
     program.grouped = entities::grouped(&program);
     numbers::ready(&mut program, file);
-    Ok((program, warnings))
+    program
 }
 
 /// Every test of a program, and the modules that run them: the tests off

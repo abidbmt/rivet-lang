@@ -607,11 +607,7 @@ impl<'a> Linter<'a> {
                         continue;
                     };
                     let at = self.tree.expr(*owner).span;
-                    let life = self
-                        .p
-                        .exprs
-                        .iter()
-                        .any(|x| x.span == at && x.ty == crate::types::LIFETIME);
+                    let life = self.exprs_at(at).any(|x| x.ty == crate::types::LIFETIME);
                     if f.text != "ended" || !life {
                         continue;
                     }
@@ -658,10 +654,9 @@ impl<'a> Linter<'a> {
             return None;
         };
         crate::roblox::api().class(class)?;
-        let made = self.p.exprs.iter().any(|x| {
-            x.span == self.tree.expr(e).span
-                && matches!(&x.kind, TExprKind::NewInstance(c, _) if c == class)
-        });
+        let made = self
+            .exprs_at(self.tree.expr(e).span)
+            .any(|x| matches!(&x.kind, TExprKind::NewInstance(c, _) if c == class));
         made.then(|| class.clone())
     }
 
