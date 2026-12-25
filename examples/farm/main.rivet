@@ -52,7 +52,7 @@ client {
 
         if not draw_again(dt) {
             draw_others(dt)
-            draw_gun()
+            draw_gun(dt)
             remember()
         }
 

@@ -1,7 +1,7 @@
 whose side you are on
   ScreenGui  "Told"
     UIScale
-    TextLabel  text "Your side wears blue. Shoot who wears sand."  at {0.5, 0}, {0.24, 0}  size {0, 0}, {0, 0}
+    TextLabel  text "You wear blue, the enemy wears sand."  at {0.5, 0}, {0.24, 0}  size {0, 0}, {0, 0}
       UICorner
       UIPadding
       UISizeConstraint
