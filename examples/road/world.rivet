@@ -1,12 +1,15 @@
-use beyond.{beyond, line_beyond, trees_beyond}
+use beyond.{hills_of, line_beyond}
 use dust.{draw_dust}
 use fields.{Land, Skin}
 use grass.{draw_grass}
 use ground.{Valley}
-use kit.{copied, copies, far_shape, skin_of}
+use hills.{draw_hills}
+use mesh.{Sheet, Side, lay}
 use numbers.{METRE, SIDE, WEST}
+use squares.{draw_near, put}
 use stands.{Stood}
 use surface.{Face, Surface, patches, surface, under}
+use valley_kit.{copied, copies, far_shape, skin_of}
 
 -- The valley as each player's machine makes it for itself: the server needs none of it.
 
@@ -26,112 +29,47 @@ client fn shaded(shade: Shade) -> Color3 {
 
 -- What of a stretch wears one skin, as one part.
 client fn draw(world: Folder, made: Surface, skin: Skin) {
-    let faces = made.faces.filter(|face| face.skin == skin)
-
-    if faces.len() == 0 {
-        return
-    }
-
-    let options: [string: any] = [:]
-    let mesh = AssetService.CreateEditableMesh(options) ?? return
+    let sheet = Sheet()
 
     -- Only the corners that this skin has.
     let place: [int: int] = [:]
-    let used: [int] = []
+    let shades: [Shade: int] = [:]
 
-    for Face(a, b, c) in faces {
-        for corner in [a, b, c] {
-            if place[corner] == nil {
-                used.push(corner)
-                place[corner] = used.len()
-            }
+    let placed = |corner: int| {
+        if place[corner] == nil {
+            sheet.points.push(made.points[corner])
+            sheet.ups.push(made.ups[corner])
+            sheet.uvs.push(made.laid(corner, skin))
+            place[corner] = sheet.points.len()
+        }
+
+        place[corner]!
+    }
+
+    -- Each corner of a side has its own shade.
+    let color_at = |corner: int, land: Land| {
+        let at = made.points[corner]
+        let shade = Shade(land: land, light: patches(at.X, at.Z))
+
+        if shades[shade] == nil {
+            sheet.colors.push(shaded(shade))
+            shades[shade] = sheet.colors.len()
+        }
+
+        shades[shade]!
+    }
+
+    for Face(a, b, c, skin: its, land) in made.faces {
+        if its == skin {
+            let colors = (color_at(a, land), color_at(b, land), color_at(c, land))
+            sheet.sides.push(Side(a: placed(a), b: placed(b), c: placed(c), colors: colors))
         }
     }
 
-    var least = made.points[used[1]]
-    var most = least
-
-    for corner in used {
-        least = least.Min(made.points[corner])
-        most = most.Max(made.points[corner])
-    }
-
-    let middle = (least + most) / 2
-    let corners = mesh.BatchAdd(.Vertex, used.map(|at| (made.points[at] - middle) * METRE)) as? [any] ?? return
-    let ups = mesh.BatchAdd(.Normal, used.map(|at| made.ups[at])) as? [any] ?? return
-    let uvs = mesh.BatchAdd(.UV, used.map(|at| made.laid(at, skin))) as? [any] ?? return
-    let shades: [Shade: any] = [:]
-    let sides: [[any]] = []
-    let side_ups: [[any]] = []
-    let side_uvs: [[any]] = []
-    let side_shades: [[any]] = []
-
-    for Face(a, b, c, land) in faces {
-        let side: [any] = []
-        let side_up: [any] = []
-        let side_uv: [any] = []
-        let side_shade: [any] = []
-
-        for corner in [a, b, c] {
-            let at = made.points[corner]
-            let shade = Shade(land: land, light: patches(at.X, at.Z))
-            let color = shades[shade] ?? mesh.AddColor(shaded(shade), 1)
-            shades[shade] = color
-            side_shade.push(color)
-            side.push(corners[place[corner]!])
-            side_up.push(ups[place[corner]!])
-            side_uv.push(uvs[place[corner]!])
-        }
-
-        sides.push(side)
-        side_ups.push(side_up)
-        side_uvs.push(side_uv)
-        side_shades.push(side_shade)
-    }
-
-    let added = mesh.BatchAdd(.Face, sides)
-    mesh.BatchSetFaceAttributes(added, side_ups)
-    mesh.BatchSetFaceAttributes(added, side_uvs)
-    mesh.BatchSetFaceAttributes(added, side_shades)
-
-    -- It never changes again, so the copy that can be changed is let go: a phone has room for few.
-    let (_, kept) = await AssetService.CreateDataModelContentAsync(Content.fromObject(mesh), options)
-    let exact: [string: any] = ["CollisionFidelity": Enum.CollisionFidelity.Box, "RenderFidelity": Enum.RenderFidelity.Precise]
-    let part = await AssetService.CreateMeshPartAsync(kept ?? return, exact) ?? return
-    mesh.Destroy()
-    part.Name = "{skin}"
-
-    -- A hair wider than its corners, or the sky shows as single dots where two stretches meet.
-    part.Size *= Vector3(1.0006, 1, 1)
-    part.Anchored = true
-    part.CanCollide = false
-    part.CanTouch = false
-    part.CanQuery = false
-    part.CastShadow = false
-    part.Color = Color3.new(1, 1, 1)
-    part.CFrame = CFrame(middle * METRE)
-
-    if let worn = skin_of(skin)?.Clone() {
-        worn.Parent = part
-    }
-
-    part.Parent = world
+    await lay(world, "{skin}", sheet, skin_of("{skin}"))
 }
 
--- A square of the valley: what stands in it as it is, and as it looks from far off.
-struct Square {
-    middle: Vector3
-    near: Folder
-    far: Folder
-    whole: bool = false
-}
-
-let SQUARE = 40         -- metres
 let AT_ONCE = 120       -- things put up in a frame, so that the picture goes on while the valley is made
-let NEAR = 150          -- metres to where a tree is a picture of itself
-
-client let squares: [Square] = []
-client var turn = 0
 
 -- What of the valley follows the eye, each frame.
 pub client fn draw_valley(_: number) {
@@ -141,65 +79,28 @@ pub client fn draw_valley(_: number) {
     draw_dust()
 }
 
--- Which squares are shown whole, by how large they are in the picture. Some of them each frame, so that a gunner who
--- puts his eye to the sight doesn't stop the picture.
-client fn draw_near(camera: Camera) {
-    let eye = camera.CFrame.Position / METRE
-    let way = camera.CFrame.LookVector
-    let closer = 70 / camera.FieldOfView
-    var changes = 0
-
-    for _ in 1..squares.len() {
-        turn = turn % squares.len() + 1
-        let square = squares[turn]
-        let toward = square.middle - eye
-        let far = Vector3(toward.X, 0, toward.Z).Magnitude
-        let ahead = toward.Dot(way) > far * 0.9
-        let whole = far < NEAR * (if ahead { closer } else { 1 }) + (if square.whole { 12 } else { 0 })
-
-        if whole != square.whole {
-            square.whole = whole
-            square.near.Parent = if whole { workspace } else { nil }
-            square.far.Parent = if whole { nil } else { workspace }
-            changes += 1
-
-            if changes >= 6 {
-                return
-            }
-        }
-    }
-}
-
-client fn square_of(at: Vector3) -> Square {
-    let square = Square(middle: at, near: Folder(Name: "Near"), far: Folder(Name: "Far", Parent: workspace))
-    squares.push(square)
-    square
-}
-
 client fn plant(world: Folder, stood: [Stood]) {
-    let found: [Vector3: Square] = [:]
-
     for (i, one) in stood.enumerate() {
         if i % AT_ONCE == 0 {
             await task.wait()
         }
 
-        let far = far_shape(one.name)
+        let whole = copies(one.name, one.at, Vector3.one * one.size)
 
-        -- A house is drawn whole from everywhere: it is what one knows a place by.
-        if far == nil {
-            copies(one, world)
-            continue
+        if let far = far_shape(one.name) {
+            if let picture = copied(far, one.at, Vector3.one * one.size) {
+                put(one.at.Position, whole, picture)
+            }
+        } else {
+            -- A house is drawn whole from everywhere: it is what one knows a place by.
+            show(world, whole)
         }
+    }
+}
 
-        let corner = Vector3(math.floor(one.at.X / SQUARE), 0, math.floor(one.at.Z / SQUARE)) * SQUARE
-        let square = found[corner] ?? square_of(corner + Vector3(SQUARE / 2, one.at.Y, SQUARE / 2))
-        found[corner] = square
-        copies(one, square.near)
-
-        if let part = copied(far, one.at, one.size) {
-            part.Parent = square.far
-        }
+client fn show(world: Folder, parts: [MeshPart]) {
+    for part in parts {
+        part.Parent = world
     }
 }
 
@@ -243,25 +144,8 @@ pub client fn build(land: Valley) {
     await plant(world, land.stood)
 
     for one in line_beyond(land) {
-        copies(one, world)
+        show(world, copies(one.name, one.at, Vector3.one * one.size))
     }
 
-    let country = beyond(land.country)
-
-    for skin in Skin.cases {
-        await draw(world, country, skin)
-        await task.wait()
-    }
-
-    for (i, one) in trees_beyond(land.country).enumerate() {
-        if i % (AT_ONCE * 3) == 0 {
-            await task.wait()
-        }
-
-        if let shape = far_shape(one.name) {
-            if let part = copied(shape, one.at, one.size) {
-                part.Parent = world
-            }
-        }
-    }
+    await draw_hills(world, hills_of(land.country))
 }

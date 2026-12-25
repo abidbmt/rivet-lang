@@ -127,8 +127,40 @@ pub fn read_kept(file: &Path) -> Result<Dom, String> {
     Ok(dom)
 }
 
-/// Everything a game keeps of its place, by path, from `place/`.
+/// Everything a game keeps of its place, by path, from `place/`, and the
+/// materials of its Rivet packages. A material the game keeps itself wins.
 pub fn kept(dir: &Path) -> Result<Vec<Kept>, String> {
+    let mut out = kept_in(dir)?;
+    let own = out.len();
+    let root = root_of(dir)?;
+    let installed = crate::packages::installed(&root)?;
+    // The folder of the package each after the game's own is from.
+    let mut from: Vec<String> = Vec::new();
+    for kit in crate::assets::found::kits(dir, &root, &installed)? {
+        let mut theirs = kept_in(&dir.join(&kit.at))?;
+        theirs.retain(|k| k.path.len() > 1 && k.path[0] == assets::MATERIALS);
+        for k in theirs {
+            let Some(i) = out.iter().position(|o| o.path == k.path) else {
+                out.push(k);
+                from.push(kit.at.clone());
+                continue;
+            };
+            if i >= own && std::fs::read(&out[i].file).ok() != std::fs::read(&k.file).ok() {
+                return Err(format!(
+                    "{} and {} each have a material called `{}`: keep the one you mean in the game's own {KEPT}/{}/",
+                    from[i - own],
+                    kit.at,
+                    k.path[1..].join("/"),
+                    assets::MATERIALS
+                ));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Everything one folder's `place/` keeps.
+fn kept_in(dir: &Path) -> Result<Vec<Kept>, String> {
     fn walk(root: &Path, at: &Path, out: &mut Vec<Kept>) -> Result<(), String> {
         let mut entries: Vec<PathBuf> = std::fs::read_dir(at)
             .map_err(|e| format!("{}: {e}", at.display()))?
@@ -889,8 +921,9 @@ pub fn load_using(
         texts.insert(name.clone(), text);
     }
     crate::framework::add(&all, &mut texts).map_err(LoadError::Io)?;
+    let kits = crate::assets::found::kits(dir, root, &installed).map_err(LoadError::Io)?;
     if let Some(text) = texts.get_mut("rivet/credits.rivet") {
-        *text = crate::assets::found::credits_in(text, dir, root).map_err(LoadError::Io)?;
+        *text = crate::assets::found::credits_in(text, dir, root, &kits).map_err(LoadError::Io)?;
     }
     let no_lines = std::collections::HashMap::new();
     let names = Aliases {
@@ -939,8 +972,13 @@ pub fn load_using(
     if let Some(made) = crate::products::read(dir).map_err(LoadError::Io)? {
         file.products = made.ids.into_iter().collect();
     }
-    file.assets = crate::assets::ids(dir).map_err(LoadError::Io)?;
-    let found = crate::assets::found::find(dir, root, &file.text).map_err(LoadError::Io)?;
+    let written = file
+        .parts
+        .iter()
+        .enumerate()
+        .map(|(i, p)| (p.name.as_str(), file.text_of(i)));
+    let found = crate::assets::found::find(dir, root, kits, written).map_err(LoadError::Io)?;
+    file.assets = crate::assets::ids(&found.locked);
     file.found = Some(std::sync::Arc::new(found));
     file.saves = crate::saves::read(dir).map_err(LoadError::Io)?;
     file.dir = Some(dir.to_path_buf());
@@ -1304,7 +1342,8 @@ pub fn build_for(dir: &Path, level: Level, studio: bool) -> Result<Built, String
             let plays = matches!(w.kind, assets::Kind::Sound | assets::Kind::Image);
             if plays && (changed || !file.assets.contains_key(&w.key)) {
                 file.assets.remove(&w.key);
-                in_studio.push((dir.join(&w.key), format!("{folder}/{}", w.key)));
+                let to = format!("{folder}/{}", assets::in_content(&w.key));
+                in_studio.push((dir.join(&w.key), to));
             }
         }
         file.in_studio = Some(folder);
