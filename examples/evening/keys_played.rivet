@@ -34,7 +34,10 @@ test fn alone() -> (Player, Soldier) {
     expect(await is_open(ana))
     let man = arena.of(ana)[1]
     man.near.body.at = OPEN * METRE
-    await task.wait(0.3)
+
+    -- What stands and lies in the valley comes from the store within its first second or two, and nobody digs before. A
+    -- player's own machine takes longer than a test's to open.
+    await task.wait(1.3)
     (ana, man)
 }
 

@@ -176,9 +176,13 @@ pub client fn load(work: block) {
     running += 1
     given += 1
 
+    -- Also when it ends in an error: the output says which, and the player isn't kept in the dark for it.
     spawn {
+        defer {
+            running -= 1
+        }
+
         await work()
-        running -= 1
     }
 }
 
