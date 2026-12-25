@@ -123,6 +123,22 @@ let STAYS = 90
 
 client var left: [Left] = []
 
+-- Roblox packs bodies on bones together by where they stand, and packs them anew whenever one moves. A Model that has a
+-- Humanoid is packed by itself, once. This one does nothing else: no states, no name, no health.
+client fn pack_alone(body: Model) {
+    if body.FindFirstChildOfClass("Humanoid") == nil {
+        Humanoid(
+            EvaluateStateMachine: false,
+            DisplayDistanceType: .None,
+            HealthDisplayType: .AlwaysOff,
+            RequiresNeck: false,
+            BreakJointsOnDeath: false,
+            AutomaticScalingEnabled: false,
+            Parent: body,
+        )
+    }
+}
+
 client fn dress(body: Model) -> Worn {
     let root = (body.FindFirstChild("RootPart") as? BasePart)!
     let sizes = [1, 2, 3, 4].map(|size| (body.FindFirstChild("MeshBody{size}") as? BasePart)!)
@@ -139,6 +155,7 @@ client fn dress(body: Model) -> Worn {
     }
 
     made.unseen()
+    pack_alone(body)
     body.Parent = workspace
     made
 }

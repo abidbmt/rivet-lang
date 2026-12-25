@@ -9,7 +9,7 @@ taken = "2026-12-24"
 [[credit]]
 files = ["sounds.rivet"]
 name = "The F-16's sounds, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2020"
-maker = "3maze, Airborne Sound, BlueZone, Digital Rain Lab, Fascinated Sound, Gamemaster Audio, Ivo Vicic, Olivier Girardot, Pole Position Production, ShapingWaves, Sound Ex Machina, Soundopolis, Soundrangers, Stefano Cremona, Timothy McHugh, toneglowlibraries"
+maker = "3maze, Airborne Sound, BlueZone, Digital Rain Lab, Fascinated Sound, FLYSOUND, Gamemaster Audio, Ivo Vicic, Justsoundeffects, Mechanical Wave, Olivier Girardot, Pole Position Production, ShapingWaves, Sound Ex Machina, Soundopolis, Soundrangers, Stefano Cremona, Timothy McHugh, toneglowlibraries"
 source = "https://sonniss.com/gameaudiogdc"
 license = "Sonniss GameAudioGDC, free in games"
 taken = "2026-12-24"
@@ -36,4 +36,12 @@ name = "The growl and the song of a missile's eye, its motor, and a flare"
 maker = "Claude, for this game, by art/missile_sound.py"
 source = "worked out from waves and noise, and no recording"
 license = "the game's own"
+taken = "2026-12-25"
+
+[[credit]]
+files = ["sounds/spoken.ogg"]
+name = "\"Pull up\", said by the aircraft"
+maker = "Claude, for this game, by art/spoken_sound.py, with the voice en_US-ljspeech-high by Bryce Beattie"
+source = "https://huggingface.co/rhasspy/piper-voices, learned from the LJ Speech recordings, in the public domain"
+license = "public domain"
 taken = "2026-12-25"

@@ -12,8 +12,8 @@ id = 99930058198507
 
 [[asset]]
 file = "art/knight.glb"
-hash = "523f5349c651774ea3422096cb6729a0b3181033e787045619543acb22e824ff"
-id = 101835740385273
+hash = "2a988a0ebd8cc943b6e8aa8b969c12a2cca773a4fb57186b55b54e652567e6aa"
+id = 72544781956506
 
 [[asset]]
 file = "art/place/grain/bone-color.jpg"
@@ -402,6 +402,10 @@ id = 99486836217442
 triangles = 580
 
 [[mesh]]
+id = 99928746529691
+triangles = 8455
+
+[[mesh]]
 id = 100259964754179
 triangles = 16750
 
@@ -602,6 +606,10 @@ id = 121535776664259
 triangles = 7327
 
 [[mesh]]
+id = 121605338442749
+triangles = 2888
+
+[[mesh]]
 id = 121611945655852
 triangles = 4784
 
@@ -796,6 +804,10 @@ triangles = 600
 [[mesh]]
 id = 138749718592475
 triangles = 420
+
+[[mesh]]
+id = 139011772777942
+triangles = 18780
 
 [[mesh]]
 id = 139615954244512
