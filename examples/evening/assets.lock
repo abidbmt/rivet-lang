@@ -157,13 +157,13 @@ id = 113160648742146
 
 [[asset]]
 file = "art/place/house.glb"
-hash = "9a26de8f49a7cc35526ae038e152dd1e2aaddcbf9296b16dbdae718834b584d3"
-id = 103787843579403
+hash = "4f83339599ffb1fde462e6b2734d55ecc5bac74f824947a433b896905d79daba"
+id = 108508130213008
 
 [[asset]]
 file = "art/place/kit.glb"
-hash = "ece6f7ad18c7e386c54c249f049407120217028fa356d857a867df00c92a99b3"
-id = 85965111307518
+hash = "96fc436486d5781252c423d83c868083048286fd54526f17254d894a32bdc45c"
+id = 121455907884080
 
 [[asset]]
 file = "art/place/land.glb"
@@ -245,6 +245,10 @@ triangles = 24
 [[mesh]]
 id = 101067203081281
 triangles = 888
+
+[[mesh]]
+id = 101392566711435
+triangles = 1564
 
 [[mesh]]
 id = 101397866964664
@@ -431,6 +435,10 @@ id = 106919573511863
 triangles = 1741
 
 [[mesh]]
+id = 107207138924974
+triangles = 2696
+
+[[mesh]]
 id = 107559044955853
 triangles = 354
 
@@ -483,6 +491,10 @@ id = 111073691188577
 triangles = 322
 
 [[mesh]]
+id = 111106003136501
+triangles = 1564
+
+[[mesh]]
 id = 111501541388336
 triangles = 522
 
@@ -501,6 +513,10 @@ triangles = 1392
 [[mesh]]
 id = 111989977731174
 triangles = 762
+
+[[mesh]]
+id = 111993944158104
+triangles = 2696
 
 [[mesh]]
 id = 112206511134210
@@ -561,6 +577,10 @@ triangles = 52
 [[mesh]]
 id = 114152779870872
 triangles = 440
+
+[[mesh]]
+id = 114164365261423
+triangles = 188
 
 [[mesh]]
 id = 114313861302431
@@ -691,8 +711,16 @@ id = 120604069439244
 triangles = 40
 
 [[mesh]]
+id = 121335294748840
+triangles = 3532
+
+[[mesh]]
 id = 121368707312248
 triangles = 1800
+
+[[mesh]]
+id = 121473589565525
+triangles = 184
 
 [[mesh]]
 id = 121630948818158
@@ -1335,6 +1363,10 @@ id = 79672674968533
 triangles = 777
 
 [[mesh]]
+id = 80201099761276
+triangles = 32
+
+[[mesh]]
 id = 80267960796354
 triangles = 1392
 
@@ -1531,6 +1563,10 @@ id = 88917090753877
 triangles = 380
 
 [[mesh]]
+id = 89046595930509
+triangles = 3532
+
+[[mesh]]
 id = 89284428177429
 triangles = 9774
 
@@ -1593,6 +1629,10 @@ triangles = 698
 [[mesh]]
 id = 91920664208233
 triangles = 878
+
+[[mesh]]
+id = 91948636177774
+triangles = 184
 
 [[mesh]]
 id = 92512030245699
@@ -1687,6 +1727,10 @@ id = 96296341615379
 triangles = 1514
 
 [[mesh]]
+id = 96332251565762
+triangles = 192
+
+[[mesh]]
 id = 96364589051655
 triangles = 11620
 
@@ -1757,6 +1801,10 @@ triangles = 24
 [[mesh]]
 id = 98457066066848
 triangles = 40
+
+[[mesh]]
+id = 98535599549384
+triangles = 120
 
 [[mesh]]
 id = 98746322504271
