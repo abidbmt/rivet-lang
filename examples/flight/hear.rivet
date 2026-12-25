@@ -302,9 +302,9 @@ pub client fn hear_struck() {
     }
 }
 
--- The eye of the missile: it growls the louder the more it sees, and sings when it holds that.
-pub client fn hear_eye(strong: number, holds: bool, ready: bool) {
-    growls?.set(if ready and not holds { math.clamp(strong, 0, 1) * 0.35 + 0.06 } else { 0 }, 0.9 + math.clamp(strong, 0, 1) * 0.2)
+-- The eye of the missile: it growls the louder the nearer something warm comes to its middle, and sings when it holds that.
+pub client fn hear_eye(near: number, strong: number, holds: bool, ready: bool) {
+    growls?.set(if ready and not holds and near > 0 { 0.12 + near * 0.4 } else { 0 }, 0.85 + near * 0.3)
     sings?.set(if ready and holds { 0.28 + math.clamp(math.log(math.max(strong, 1)) * 0.05, 0, 0.2) } else { 0 }, 1)
 }
 

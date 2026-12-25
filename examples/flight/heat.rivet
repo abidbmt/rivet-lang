@@ -43,6 +43,11 @@ fn light(hot: Hot, from: Vector3) -> number {
     hot.heat / (far * far) * math.exp(-far / CLEAR)
 }
 
+-- Whether the eye would see it, if it looked there.
+pub fn bright_enough(hot: Hot, from: Vector3) -> bool {
+    light(hot, from) >= FAINT
+}
+
 -- The way to what the eye sees when it looks along `eye`, and how strong that is: 1 is just enough. Of several hot things it
 -- sees one spot between them, nearest to the brightest: that is why flares work.
 pub fn seen_heat(eye: Vector3, from: Vector3, all: [Hot]) -> (Vector3?, number) {

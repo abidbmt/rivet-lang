@@ -468,7 +468,8 @@ client fn hears(said: Said) {
         Bursts(by, at, of) => {
             bursts_there(at, place_now(own))
 
-            if by == own {
+            -- Who falls themselves reads that, and no more.
+            if by == own and screen.own()?.near.gun.falls == 0 {
                 news = if of == 0 { "Your missile hit the ground" } else { "Your missile bursts beside it" }
                 news_until = os.clock() + 3
 
@@ -1316,7 +1317,10 @@ test("the grey one sees a missile come from the side, turns and throws flares") 
     let bo = await join("Bo")
     await task.wait(2)
     let plane = faces_grey(ana, 3000, 90)
-    await task.wait(0.5)
+
+    -- Locked, the eye follows it, wherever her nose is.
+    press(ana, .V)
+    await task.wait(1)
     press(ana, .Space)
     var burn = 0
 

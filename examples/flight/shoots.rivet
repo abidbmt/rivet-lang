@@ -10,6 +10,7 @@ use plumes.{end_missiles, flares_seen, light_flare, show_flares, show_missile}
 use seeker.{Seeker, look}
 use tracers.{bursts}
 use units.{STUD}
+use world.{drawn_at}
 
 -- One's own missiles, from the tone in the ear until they leave, and all that fly, as one sees them.
 
@@ -52,20 +53,21 @@ pub client fn aim_missile(camera: Camera, near: Near, body: Body, locked: Vector
     }
 
     look(seeker, body, locked, hot, dt)
-    hear_eye(seeker.strong, seeker.holds, ready(near))
+    hear_eye(seeker.near, seeker.strong, seeker.holds, ready(near))
     show_eye(camera, if eye_holds(near) { seeker.eye } else { nil })
 }
 
 pub client fn show_weapons(body: Body, clock: number, moved: bool, dt: number) {
     let here: Set[int] = Set([])
+    let eye = drawn_at(body.at)
 
     for it in missiles.things() {
         here.add(it.id)
-        show_missile(it.id, it.track.near, clock, body.at, moved, dt)
+        show_missile(it.id, it.track.near, clock, eye, moved, dt)
     }
 
     end_missiles(here)
-    show_flares(clock, body.at, moved)
+    show_flares(clock, eye, moved)
 }
 
 pub client fn leaves_there(at: Vector3, own: Vector3) {
