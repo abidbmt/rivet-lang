@@ -150,6 +150,8 @@ end
 
 The farm goes further. Its bots look around in turns like these, and make a plan only every quarter to half a second, each at its own moment. A person takes about as long to react, so nobody can tell.
 
+Whoever does something every few frames has to begin at a different number than the others, or all take the same turn. The crypt's bodies far from the camera are worked out every second to fourth frame, and each counted from 0 as it came: so all eleven fell into one frame, and it took three times as long as the next. Counted from their own `id`, `frames % 3 == 0`, the frames over 5 ms fell from 193 to 39 in two minutes (off Roblox, 25 December 2026).
+
 ## Time one thing
 
 A `bench` stands beside a test, and times what is in its `measure`:
