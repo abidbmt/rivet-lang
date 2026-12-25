@@ -186,6 +186,7 @@ pub fn gather() {
     numbers.driving.waits = 6
     numbers.driving.turns_in = 12
     numbers.war.owned_after = 8
+    numbers.war.gives_up = 0.5
     evening.truck.ahead = DROP
     plan.again = math.huge
     plan.truck = math.huge
@@ -194,7 +195,7 @@ pub fn gather() {
         evening.owned.push(Owned(place: place, side: if place == .Camp or place == .Ford { .South } else { .North }))
     }
 
-    let _ = add_band(evening, .Farm, Place.Farm.at(), numbers.twenty.holds)
+    add_band(evening, .Farm, Place.Farm.at(), numbers.twenty.holds).squad.eased = true
     post_before(evening, .Farm, before_the_farm(), numbers.twenty.before)
     evening.squads.push(Squad(number: 1))
     let _ = add(.Leader, 1)

@@ -1,3 +1,4 @@
+use aboard.{one_frame}
 use ailing.{draw_ails}
 use arena.{arena, screen}
 use dashboard.{read_dials}
@@ -87,17 +88,19 @@ client fn load_ground() {
 
 client {
     screen.drawn = |dt| {
-        note(dt)
-        draw_all(dt)
-        draw_fumes()
-        draw_shots(dt)
-        look(dt)
-        draw_valley(dt)
-        hear(dt)
-        draw_picture(dt)
-        tell()
-        draw_ails()
-        read_dials()
+        one_frame(|| {
+            note(dt)
+            draw_all(dt)
+            draw_fumes()
+            draw_shots(dt)
+            look(dt)
+            draw_valley(dt)
+            hear(dt)
+            draw_picture(dt)
+            tell()
+            draw_ails()
+            read_dials()
+        })
     }
 
     screen.heard = see

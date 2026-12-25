@@ -141,6 +141,9 @@ pub fn fight(evening: Evening, ways: Ways, squad: Squad, leader: Trooper, men: [
 
             turn_to(evening, squad, .Cover)
 
+            -- Unseen so far, they stay so until all of them are at the line.
+            squad.quiet = squad.side == .South and not fired_at and seen.all(|foe| evening.clock - foe.fired > numbers.fighting.waits)
+
             -- To a line from which they see into the place, if there is one not far off.
             let line = line_before(ways, leader.at, goal)
             let near = line != nil and (line - leader.at).Magnitude < 60 * METRE
@@ -173,6 +176,12 @@ pub fn fight(evening: Evening, ways: Ways, squad: Squad, leader: Trooper, men: [
             if foes.len() == 0 and lasts > numbers.fighting.waits {
                 go_on(evening, squad, leader, men, goal)
                 return false
+            } else if squad.quiet {
+                if not creeps(evening, squad, men, foes) {
+                    squad.quiet = false
+                    squad.since = evening.clock
+                    order(evening, squad, leader, "Now! Fire!")
+                }
             } else if squad.failed > 0 {
                 -- Once they were thrown back they fire until some of theirs have fallen, before anybody goes again.
                 if winning(squad, men) or (squad.failed < TRIES and lasts > numbers.fighting.again) {
@@ -211,6 +220,8 @@ pub fn fight(evening: Evening, ways: Ways, squad: Squad, leader: Trooper, men: [
         -- The other side fires as soon as it sees somebody.
         Hold => if squad.side == .South {
             hold(evening, squad, leader, men, foes, goal)
+        } else {
+            change_places(evening, ways, men, foes, goal, squad.round)
         }
     }
 
@@ -240,6 +251,24 @@ pub fn fight(evening: Evening, ways: Ways, squad: Squad, leader: Trooper, men: [
     }
 
     true
+}
+
+-- Whether they still hold their fire: until all of them are at the line and a player there has had time to look, or
+-- somebody fires.
+fn creeps(evening: Evening, squad: Squad, men: [Trooper], foes: [Known]) -> bool {
+    let clock = evening.clock
+    let players = evening.of_squad(squad.number).filter(|man| man.player != nil and man.on_foot())
+    let fired = foes.any(|foe| foe.fired > squad.since) or men.any(|man| man.scared > clock) or players.any(|player| player.fired > squad.since)
+    let there = |man: Trooper| man.busy() or ((man.at - squad.line).Magnitude < squad.spread * METRE and not man.moves())
+
+    if not squad.told_there and men.all(there) and players.all(there) {
+        squad.told_there = true
+        squad.there_at = clock
+    }
+
+    let aims = if players.len() > 0 { numbers.fighting.takes_aim } else { 1 }
+    let ready = squad.told_there and clock - squad.there_at > aims
+    not (fired or ready or clock - squad.since > numbers.fighting.creeps)
 }
 
 -- Whoever sees nobody from his place fires at one whom the others know of, if he can hit where that one was.
@@ -326,6 +355,23 @@ pub fn fall_back(evening: Evening, ways: Ways, squad: Squad, men: [Trooper], to:
 ------------------------------------------------------------------------
 -- What each does
 ------------------------------------------------------------------------
+
+-- One at a time those who hold a place go on to another one there, once he has fired for a while: nobody fires from
+-- where he is expected, and whoever attacks sees them.
+fn change_places(evening: Evening, ways: Ways, men: [Trooper], foes: [Known], goal: Vector3, round: number) {
+    let clock = evening.clock
+    let just = |man: Trooper| man.moves() or clock - man.placed < numbers.war.moves_every
+
+    if men.len() < 3 or foes.len() == 0 or men.any(just) {
+        return
+    }
+
+    let man = men.filter(|man| free(man) and man.fit() and clock - man.fired < 8).least(|man| man.placed) ?? return
+
+    if let next = place_for(evening, ways, man, Need(about: goal, within: round, away: numbers.war.moves_far), foes) {
+        go_to_place(evening, man, next.spot, .Known)
+    }
+}
 
 fn act(evening: Evening, ways: Ways, squad: Squad, man: Trooper, foes: [Known], goal: Vector3, going: int, all: int) {
     match squad.scheme {

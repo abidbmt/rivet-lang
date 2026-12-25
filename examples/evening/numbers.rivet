@@ -98,6 +98,11 @@ pub struct Fighting {
     -- Seconds from the first enemy until the leader says what they do.
     decides: number = 3.5
 
+    -- Seconds they hold their fire at most when nobody has seen them come, and seconds a player among them has to look
+    -- and to fire first once all of them are there.
+    creeps: number = 45
+    takes_aim: number = 7
+
     -- And how long they only fire, once those who went round were thrown back.
     again: number = 30
 
@@ -106,7 +111,7 @@ pub struct Fighting {
     shows: number = 0.5
     round_in: number = 120
     shakes: number = 10
-    shakes_most: number = 60
+    shakes_most: number = 25
 
     -- A man on the move stops for an enemy this near, in metres.
     meets: number = 14
@@ -141,7 +146,14 @@ pub struct Wars {
     last_for: number = 100
 
     -- Seconds those before a place fight there until they run back to it.
-    before_for: number = 14
+    before_for: number = 20
+
+    -- Seconds after which one of those who hold a place fires from another one near, and metres to that at least.
+    moves_every: number = 6
+    moves_far: number = 7
+
+    -- Metres within which those who reckon with nobody make somebody out.
+    eased_sees: number = 22
 
     -- Seconds they go back from cover to cover before they run.
     backs_for: number = 40
