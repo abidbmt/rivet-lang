@@ -4,7 +4,7 @@ use rivet.metre.{METRE}
 use rivet.spring.{eased}
 use rivet.steps.{down_at, hips_to, run_share, shuffles}
 use rivet.walk.{Climbing, Ground, Walker}
-use rivet.person.{Stance}
+use rivet.person.{Rest, STOPS, Stance}
 use rivet.skeleton.{ANKLE_AT, HEEL_AT, curve, mirrored}
 use rivet.swings.{AHEAD, BACK, BRAKE_RUN, BRAKE_WALK, FOLLOW_RUN, FOLLOW_WALK, KNEE_AHEAD, KNEE_BACK, KNEE_BEHIND, LEFT, RIGHT, STAIRS_DOWN, STAIRS_UP, Swing}
 
@@ -155,12 +155,10 @@ let AHEAD_RUN = 0.4
 -- How far beside the other foot one lands in a turn, at least, in studs.
 let APART = 0.7
 
--- In small steps sideways: how far ahead of the hips' middle the one foot lands, and behind it the other, in studs.
-let SHUFFLES = 0.5
-
-fn smooth_side(across: number) -> number {
-    eased((math.abs(across) - 0.45) / 0.3)
-}
+-- In small steps to a side one foot lands ahead of the hips' middle and the other behind it, so that they close up and
+-- never cross: how far apart they are then, and how far ahead and behind at most, in studs.
+let CLOSES = 0.3
+let SHUFFLES = 0.7
 
 -- How far off its place a foot may stay, in studs, when he kneels.
 let NEAR = 0.6
@@ -274,6 +272,19 @@ fn goes_on(feet: Feet, seconds: number, turns_back: bool) -> Vector3 {
     feet.way * (time - against / feet.way.Dot(feet.way) * time * time / 2)
 }
 
+-- Who goes down on the knee while he slows down: no word says yet where he comes to rest, so how fast he slows does.
+-- Without it the feet would walk on, and be far apart when the hips are down.
+fn brought_to_rest(feet: Feet, body: Stance, speed: number) -> Stance {
+    let slows = if speed > 0.3 { -feet.way.Unit.Dot(feet.gains) / METRE } else { 0 }
+
+    if slows < STOPS {
+        return body
+    }
+
+    let rest = Rest(feet: body.feet + feet.way * (speed / slows / 2), kneels: true)
+    Stance(feet: body.feet, near: body.near, how: body.how, ahead: body.ahead, rest: rest)
+}
+
 pub fn walk_feet[G: Ground](feet: Feet, body: Stance, field: G, dt: number) {
     let near = body.near
     let flat = Vector3(near.body.velocity.X, 0, near.body.velocity.Z)
@@ -290,7 +301,7 @@ pub fn walk_feet[G: Ground](feet: Feet, body: Stance, field: G, dt: number) {
 
     if moves {
         let way = way_of(near.body)
-        let most = if feet.backwards { 1.45 } else { 1.95 }
+        let most = if feet.backwards { 1.45 } else { 1.7 }
 
         -- Who turns round in a run still goes the old way, and slows down: that isn't walking backwards.
         let slows = flat.Dot(feet.gains) < -SLOWS * METRE * flat.Magnitude
@@ -317,14 +328,14 @@ pub fn walk_feet[G: Ground](feet: Feet, body: Stance, field: G, dt: number) {
         feet.kneels = false
     }
 
-    feet.throws -= dt
-    feet.flies = if feet.left.step >= 0 and feet.right.step >= 0 { feet.flies + dt } else { 0 }
-
     if feet.known and dt > 0 {
         feet.gains = feet.gains.Lerp((flat - feet.way) / dt, 1 - math.exp(-30 * dt))
     }
 
     feet.way = flat
+    let body = if body.rest == nil and feet.kneels { brought_to_rest(feet, body, speed) } else { body }
+    feet.throws -= dt
+    feet.flies = if feet.left.step >= 0 and feet.right.step >= 0 { feet.flies + dt } else { 0 }
 
     let stood = feet.stops
     feet.stops = speed < 0.3 or body.rest != nil
@@ -622,17 +633,20 @@ fn step_foot[G: Ground](foot: Foot, other: Foot, now: Frame[G], out: number) {
             let turn = turn * CFrame.Angles(0, angle, 0)
             let goes = velocity + feet.gains * math.min(in_time + 0.1, 0.25)
             let way = goes / math.max(goes.Magnitude, velocity.Magnitude)
-            let beside = turn * Vector3(foot.side * math.lerp(0.3, 0.42, down), 0, 0.05)
+            let wide = math.lerp(0.3, 0.42, down)
+            let beside = turn * Vector3(foot.side * wide, 0, 0.05)
             let gone = goes_on(feet, if round { in_time } else { math.min(in_time - lands_at, 0.5) }, brakes and body.rest == nil and speed > 0.5)
             let ahead = body.feet + feet.under * (1 - 0.45 * down) + gone + way * (share * each * lands_ahead(runs) + foot.stairs * (if foot.from.Y > foot.to.Y { 0.2 } else { 0.3 }))
 
-            -- Turning, never across the other foot, or the legs would cross.
-            let between = (ahead + beside - other.print.Position).Dot(turn.RightVector) * foot.side
-            let apart = if math.abs(angle) > 0.2 { math.clamp(APART - between, 0, 1.2) } else { 0 }
-
-            -- In small steps sideways the feet close up and open again, and don't cross: one leads, the other follows.
+            -- In small steps to a side one foot leads and the other follows, by as much as one step goes to the side.
             let across = way.Dot(turn.RightVector)
-            let leads = way * (foot.side * math.sign(across) * SHUFFLES * shuffles(speed, down) * smooth_side(across))
+            let leads = math.clamp((each / 2 * math.abs(across) + CLOSES - 2 * wide) / math.max(2 * math.abs(across), 0.1), 0, SHUFFLES)
+            let leads = way * (foot.side * math.sign(across) * leads * shuffles(speed, down))
+
+            -- Never across the other foot, turning or in small steps, or the legs would cross.
+            let between = (ahead + beside + leads - other.print.Position).Dot(turn.RightVector) * foot.side
+            let least = if math.abs(angle) > 0.2 { APART } else { CLOSES * shuffles(speed, down) }
+            let apart = if least > 0 { math.clamp(least - between, 0, 1.2) } else { 0 }
             let there = ahead + beside + leads + turn.RightVector * (foot.side * apart)
             foot.to = placed(field, there, turn * CFrame.Angles(0, out * 0.3, 0), ground(field, body.feet, there, body.step()), way, body.step())
             foot.over = over_edges(field, foot.from, foot.to)

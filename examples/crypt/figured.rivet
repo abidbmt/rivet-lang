@@ -157,6 +157,8 @@ test("arms go with the legs, and a cut is quicker than its wind-up") {
         let start = stands(man)
         var low = math.huge
         var high = -math.huge
+        var least = math.huge
+        var most = -math.huge
 
         for step in 1..2 * RATE {
             let at = start + start.LookVector * (step / RATE * 3 * METRE)
@@ -165,11 +167,18 @@ test("arms go with the legs, and a cut is quicker than its wind-up") {
             if step > RATE {
                 low = math.min(low, drawn.sword.Position.Y)
                 high = math.max(high, drawn.sword.Position.Y)
+                let shield = at.PointToObjectSpace(drawn.shield.Position).X
+                least = math.min(least, shield)
+                most = math.max(most, shield)
             }
         }
 
         expect(high - low > 0.04 * METRE)
         expect(high - low < 0.3 * METRE)
+
+        -- A shield hangs on the shoulders, and swings from side to side with them.
+        expect(most - least > 0.05 * METRE)
+        expect(most - least < 0.4 * METRE)
     }
 
     let one = KINDS[1]

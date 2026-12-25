@@ -1,5 +1,5 @@
 use kinds.{KINDS}
-use built.{blocks_in}
+use built.{blocks_in, round}
 use map.{CELL, DEEP, WIDE, Stretch, is_stone, let_in, middle, square, walls_before}
 use numbers.{METRE, CAMERA_FAR, CAMERA_HIGH, CAMERA_NEAR}
 use view.{behind}
@@ -131,18 +131,40 @@ test("with a wall at their back the player stays in the picture, whichever way t
 }
 
 -- The blocks that are drawn, for a camera that looks out of these walls.
-fn drawn_from(walls: [Stretch]) -> RaycastParams {
+fn drawn_from(walls: [Stretch], panes: Instance) -> RaycastParams {
     let gone = blocks_in(walls)
     let all = workspace.FindFirstChild("Crypt")!.GetChildren()
+    let drawn = all.filter(|one| (one as? Part)?.Transparency == 0 and not gone.any(|block| block == one))
+
+    for wall in walls {
+        for (at, size) in round(wall) {
+            drawn.push(Part(Name: "Pane", Size: size, CFrame: CFrame(at), Anchored: true, Parent: panes))
+        }
+    }
+
     let meets = RaycastParams()
     meets.FilterType = .Include
-    meets.FilterDescendantsInstances = all.filter(|one| (one as? Part)?.Transparency == 0 and not gone.any(|block| block == one))
+    meets.FilterDescendantsInstances = drawn
     meets
 }
 
-test("no block stands between the camera and the player, at any wall of the crypt") {
+-- Whether that line leaves the stone by another face than these, with nothing drawn before: into another room.
+fn strays(eye: Vector3, way: Vector3, walls: [Stretch], meets: RaycastParams) -> bool {
+    for i in 1..200 {
+        let at = eye + way * (i * 0.1)
+
+        if not is_stone(square(at.X), square(at.Z)) {
+            return not walls.any(|wall| wall.has(at)) and workspace.Raycast(eye, way * (i * 0.1), meets) == nil
+        }
+    }
+
+    false
+}
+
+test("no stone stands between the camera and the player, and no other room is seen, at any wall of the crypt") {
     var spots = 0
     var bad = 0
+    var other = 0
 
     for row in 0..DEEP - 1 {
         for column in 0..WIDE - 1 {
@@ -164,17 +186,27 @@ test("no block stands between the camera and the player, at any wall of the cryp
                     }
 
                     let eye = views.shown!.Position
-                    let meets = drawn_from(walls_before(eye, way.LookVector))
+                    let walls = walls_before(eye, way.LookVector)
+                    let panes = Folder(Parent: workspace)
+                    let meets = drawn_from(walls, panes)
 
                     for high in [1.2, 1.7] {
                         if workspace.Raycast(eye, feet + Vector3(0, high * METRE, 0) - eye, meets) != nil {
                             bad += 1
                         }
                     }
+
+                    for aside in [-40, -30, -20, 20, 30, 40] {
+                        if walls.len() > 0 and strays(eye, (way * CFrame.Angles(0, math.rad(aside), 0)).LookVector, walls, meets) {
+                            other += 1
+                        }
+                    }
+
+                    panes.Destroy()
                 }
             }
         }
     }
 
-    expect(spots > 30 and bad == 0)
+    expect(spots > 30 and bad == 0 and other == 0)
 }

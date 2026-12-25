@@ -10,6 +10,21 @@ use rivet.steps.{rise_at}
 -- One fighter's figure from frame to frame: the bones, the sword and the shield, worked out from what they do and how
 -- they go. Nothing here is an Instance, so a test can look at it.
 
+-- When in a stride each of these is at its most, in degrees after the left foot came down, for a walker and for a runner:
+-- the hips turned to the left, the right hip higher, the shoulders turned to the left, the body furthest to the right,
+-- and the right hand furthest ahead. The first four are the middle of 14 recorded walks and 10 runs, as in
+-- `rivet.figure`; the arms come a little after the shoulders.
+let HIPS_TURN = Vector2(210, 65)
+let HIPS_TIP = Vector2(-75, -160)
+let SHOULDERS = Vector2(10, -35)
+let SWAYS = Vector2(-55, -115)
+let ARMS = Vector2(26, -20)
+
+-- How far something that comes once in a stride is, -1 to 1. `runs` is how much they run, 0 to 1.
+fn in_step(round: number, most: Vector2, runs: number) -> number {
+    math.cos(round - math.rad(math.lerp(most.X, most.Y, runs)))
+}
+
 -- Seconds in which the feet go over from where they stood to where whoever falls has them, and back.
 let LIES_IN = 0.18
 
@@ -69,7 +84,8 @@ pub struct Figure {
         let lean = place.VectorToObjectSpace(jolt + Vector3.yAxis.Cross(leans))
         let row = self.carriage.row.copy()
         let sword = self.carriage.sword.copy()
-        let shield = self.carriage.shield_at(build) + self.sway(row, sword, loose_of(kind) * if self.carriage.faces > 0.5 { 0.5 } else { 1 })
+        let moved = self.sway(row, sword, loose_of(kind) * if self.carriage.faces > 0.5 { 0.5 } else { 1 })
+        let shield = moved * self.carriage.shield_at(build)
 
         let other = if build.haft > 0 {
             Hold(at: sword.at - sword.way * build.haft, way: sword.way)
@@ -128,50 +144,52 @@ pub struct Figure {
     --
     -- What the hands hold pumps with the legs, the right hand with the left foot, and comes a little after the body: a
     -- fighter who steps with his guard up lifts his hands by 7 to 19 cm (ACCAD, Male2 E3 to E6). `loose` is how much.
-    -- Returns how far the shield goes with it.
-    fn sway(self, row: Row, sword: Hold, loose: number) -> Vector3 {
+    -- Returns how the shield goes with it, which hangs on the shoulders.
+    fn sway(self, row: Row, sword: Hold, loose: number) -> CFrame {
         let breath = math.sin(self.clock * 1.9)
         let walks = self.feet.walking
         row[7] += 1.6 * breath
         row[1] += 1.6 * math.sin(self.clock * 0.55) * (1 - walks)
         row[9] += 1.5 * math.sin(self.clock * 0.55 + 0.7) * (1 - walks)
         row[5] = math.lerp(row[5], 0, walks) + self.feet.hips * 100
-        row[8] = math.lerp(row[8], row[8] * 0.6, walks) + self.feet.hips * 22
+        row[8] = math.lerp(row[8], row[8] * math.lerp(0.6, 0.3, self.feet.running), walks) + self.feet.hips * 22
+        row[9] = math.lerp(row[9], row[9] * 0.3, walks)
 
         let metre = METRE * self.build.size
         sword.at += Vector3(0, 0.006 * breath, 0) * metre
 
         if walks < 0.02 {
-            return Vector3(0, 0.005 * breath, 0) * metre
+            return CFrame(0, 0.005 * breath * metre, 0)
         }
 
         let runs = self.feet.running
         let round = self.feet.cycle * 2 * math.pi
-        let turn = math.cos(round) * walks
-        let over = math.sin(round) * walks
         let high = rise_at(self.feet.cycle, self.speed.Magnitude / METRE) * 100 * walks
-        row[1] -= math.lerp(2.6, 1.2, runs) * over
+        row[1] += math.lerp(2.6, 1.2, runs) * in_step(round, SWAYS, runs) * walks
         row[2] += high - math.lerp(1, 3, runs) * walks
-        row[5] -= math.lerp(7, 11, runs) * turn
-        row[6] -= math.lerp(6, 4, runs) * over
-        row[8] += math.lerp(8, 20, runs) * turn
+        row[5] += math.lerp(8, 12, runs) * in_step(round, HIPS_TURN, runs) * walks
+        row[6] += math.lerp(6, 5, runs) * in_step(round, HIPS_TIP, runs) * walks
         row[7] -= math.lerp(1.5, 3, runs) * math.cos(2 * round - 0.5) * walks
-        row[9] += math.lerp(3, 2, runs) * over
+        row[9] -= math.lerp(3, 2, runs) * in_step(round, HIPS_TIP, runs) * walks
+
+        let shoulders = math.lerp(8, 20, runs) * in_step(round, SHOULDERS, runs) * walks
+        row[8] += shoulders
 
         -- Slow steps move the arms less.
         let pumps = loose * math.min(self.speed.Magnitude / metre / 2, 1)
-        let late = math.cos(round - 0.45) * walks * pumps
+        let late = in_step(round, ARMS, runs) * walks * pumps
         let bounce = math.cos(2 * round - 2 * math.pi * self.feet.down - 1.1) * walks * pumps
         let high = Vector3(0, 0.01 * high, 0)
-        let up = math.lerp(0.036, 0.055, runs)
-        let ahead = math.lerp(0.04, 0.06, runs)
+        let up = math.lerp(0.045, 0.08, runs)
+        let ahead = math.lerp(0.05, 0.1, runs)
         sword.at += (high + Vector3(-0.015 * late, up * late - 0.014 * bounce, -ahead * late)) * metre
         sword.way = (sword.way + Vector3(0.03 * late, 0.05 * late - 0.03 * bounce, 0.06 * late)).Unit
 
         -- A free hand swings further than one with a board on its arm.
         row[11] -= 6 * late
         row[12] += 9 * late
-        (high + Vector3(-0.01 * late, -0.7 * up * late - 0.012 * bounce, 0.7 * ahead * late)) * metre
+        let carried = (high + Vector3(-0.01 * late, -0.7 * up * late - 0.012 * bounce, 0.5 * ahead * late)) * metre
+        CFrame.fromOrientation(0.04 * late, shoulders / 100, 0.05 * late) + carried
     }
 }
 

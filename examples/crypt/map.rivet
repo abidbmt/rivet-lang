@@ -57,8 +57,8 @@ let IN_STONE = 1.3 * METRE
 let ALONG = 0.4
 let STRAIGHT = 0.72
 
--- How far to each side a wall isn't drawn while the camera is in it.
-pub let ALONG_WALL = 12 * METRE
+-- How far to each side a wall isn't drawn while the camera is in it, where it goes on so far.
+let ALONG_WALL = 12 * METRE
 
 -- What `struck` gives for a line that nothing stops.
 pub let FREE = 2.0
@@ -235,28 +235,50 @@ pub fn let_in(from: Vector3, to: Vector3, look: Vector3) -> number {
     share + math.min(goes, most) / long
 }
 
--- A stretch of a wall's face, so far to each side: its middle, and the way out of the stone. What is farther along is
--- drawn, and closes the picture at its edge.
+-- A stretch of a wall's face: its middle, the way out of the stone, and how far it goes to each side.
 pub struct Stretch {
     at: Vector3
     out: Vector3
+    half: number
 
-    -- Whether something is on that face, or let into it.
+    -- Whether something is on that face, let into it, or on the side of the door it ends at.
     fn has(self, at: Vector3) -> bool {
         let off = at - self.at
         let before = off.Dot(self.out)
         let beside = Vector3(off.X, 0, off.Z) - self.out * before
-        before < 0.35 * METRE and before > -CELL and beside.Magnitude < ALONG_WALL
+        before < 0.35 * METRE and before > -CELL and beside.Magnitude < self.half + 0.35 * METRE
     }
 
     -- Whether a block reaches into the stone behind that face.
     fn meets(self, at: Vector3, size: Vector3) -> bool {
         let off = at - (self.at - self.out * CELL / 2)
         let deep = Vector3(math.abs(self.out.X), 0, math.abs(self.out.Z)) * CELL / 2
-        let along = Vector3(math.abs(self.out.Z), 0, math.abs(self.out.X)) * ALONG_WALL
+        let along = Vector3(math.abs(self.out.Z), 0, math.abs(self.out.X)) * self.half
         let reach = deep + along + size / 2 - Vector3.one * 0.1
         math.abs(off.X) < reach.X and math.abs(off.Z) < reach.Z
     }
+}
+
+-- The face of this square on that side, on to where the wall ends: at a door, or at the wall it meets in a corner.
+fn face(column: int, row: int, x: int, z: int) -> Stretch {
+    let out = Vector3(x, 0, z)
+    let along = Vector3(math.abs(z), 0, math.abs(x))
+    let far = [0, 0]
+
+    for (side, way) in [(1, -1), (2, 1)] {
+        for i in 1..math.floor(ALONG_WALL / CELL) {
+            let (over, down) = (column + math.abs(z) * i * way, row + math.abs(x) * i * way)
+
+            if not is_stone(over, down) or is_stone(over + x, down + z) {
+                break
+            }
+
+            far[side] = i
+        }
+    }
+
+    let aside = along * ((far[2] - far[1]) / 2)
+    Stretch(at: middle(column, row) + (out / 2 + aside) * CELL, out: out, half: (far[1] + far[2] + 1) / 2 * CELL)
 }
 
 -- The wall that a camera inside it looks out of, both walls in the corner between them, and none in the open.
@@ -275,8 +297,7 @@ pub fn walls_before(eye: Vector3, look: Vector3) -> [Stretch] {
 
     for (x, z) in [(over, 0), (0, down)] {
         if corner or not is_stone(column + x, row + z) {
-            let out = Vector3(x, 0, z)
-            found.push(Stretch(at: middle(column, row) + out * CELL / 2, out: out))
+            found.push(face(column, row, x, z))
         }
     }
 
