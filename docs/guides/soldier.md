@@ -522,12 +522,14 @@ pub struct Near: Seen {
 
 A posture is one of four: `Stands`, `Lies` with the way the bullet went, `Sits` on a bench, and `Slung` over somebody's shoulders. Whoever lies and lives gets up again by themselves once they stand.
 
-In `view.rivet`, `draw_other` goes, and this draws them all:
+In `view.rivet`, `bodies` and `draw_other` go, and this draws them all:
 
 ```rivet,piece
 use rivet.figures.{eye_now}
 use rivet.others.{Drawing, draw_man, draw_only}
 use rivet.person.{stood}
+use field.{Field, METRE, field}
+use soldier.{Near, Soldier, limbs, numbers}
 
 asset struct Bodies {
     @file("art/soldier.rbxm")
@@ -538,11 +540,11 @@ client fn draw_others(dt: number) {
     let moment = screen.shown
 
     let now: Drawing[Field, Near] = Drawing(
-        ground: my_field,
+        ground: field,
         how: numbers,
         dress: |_| Bodies.soldier.Clone(),
         moment: moment,
-        nearer: 6,
+        nearer: 0,
         dt: dt,
         eye: eye_now(),
     )
@@ -555,9 +557,17 @@ client fn draw_others(dt: number) {
 
     draw_only(numbers, |id| screen.at.thing(id) != nil)
 }
+
+client fn draw(dt: number) {
+    if let mine = screen.things().find(|man| man.player == screen.me) {
+        draw_mine(mine, dt)
+    }
+
+    draw_others(dt)
+}
 ```
 
-- `nearer` is your game's `nearer` in `Rules`, or 0 without one: how many steps newer the place is than the look.
+- `nearer` is the same number as in your `Rules`, which has none here, so 0: how many steps newer the place is than the look.
 - `show_shot` and `show_hit` make a gun jump and throw whoever is hit. Call them where the game hears of it.
 - A bullet meets what is drawn: `limbs_met` of `rivet.shapes`, instead of `limbs`, gives head, chest and legs of that same body.
 
