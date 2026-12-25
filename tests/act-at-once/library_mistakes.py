@@ -14,7 +14,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LIBRARY = (HERE.parent.parent / 'framework/act.rivet').read_text()
 LATE = ['--ping', '150', '--loss', '2']
-GAMES = [('edges', []), ('since', []), ('stops', []), ('../act-attack/short', []), ('dash', []), ('fight', LATE), ('../act-attack/games', [])]
+GAMES = [('edges', []), ('since', []), ('kept', []), ('stops', []), ('../act-attack/short', []), ('dash', []), ('fight', LATE), ('../act-attack/games', [])]
 
 # What it breaks, the library's line, and the wrong one.
 MISTAKES = [
@@ -135,6 +135,12 @@ MISTAKES = [
     ('an age before a freeze leaves it out','now + self.thaws - self.froze','math.max(now, self.thaws)'),
     ('one in no thing yet has no age','let now = if self.began < NO_STEP { UNPUT } else { moment }','let now = moment'),
     ('what was told of it, itself and no copy','walks.copy(near_at(self.track, tick) ?? self.near)','near_at(self.track, tick) ?? self.near'),
+    ('a wait a step too long','step_of(self) < self.ends.began','step_of(self) <= self.ends.began'),
+    ('a wait in a thing counts by whoever ran last','    it.ends.clock?.tick ?? step_now','    step_now'),
+    ('the step to come not told to what no thing holds','        step_now = at.tick\n',''),
+    ('what goes with a thing stays','        let its = kept.all[thing.id] ?? return\n        kept.all.remove(thing.id)\n','        let its = kept.all[thing.id] ?? return\n'),
+    ('one that is gone is kept again','        if not thing.gone {\n            self.all[thing.id] = made\n        }','        self.all[thing.id] = made'),
+    ('a screen says nothing of who left it','            for told in self.at.when_gone {\n                spawn { told(thing) }\n            }\n',''),
 ]
 
 

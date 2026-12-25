@@ -239,8 +239,14 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
         }),
         ["place", dir, flags @ ..] => match place_flags(flags) {
             Some((template, archive, who)) => {
+                let began = std::time::Instant::now();
                 rivet::project::place_for(Path::new(dir), level, template, archive, who).map(|o| {
+                    let took = began.elapsed();
                     eprint!("{}", o.warnings);
+                    eprint!(
+                        "{}",
+                        rivet::traps::told(Path::new(dir), &luau_binary(), took)
+                    );
                     if o.place == o.model {
                         println!("built {}", shown(&o.place))
                     } else {
@@ -299,7 +305,13 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             }
             _ => Err(USAGE.to_string()),
         },
-        ["assets", dir] => rivet::assets::report(Path::new(dir)).map(|r| print!("{r}")),
+        ["assets", dir] => rivet::assets::report(Path::new(dir)).map(|r| {
+            print!("{r}");
+            print!(
+                "{}",
+                rivet::traps::told_of_blocks(Path::new(dir), &luau_binary())
+            );
+        }),
         ["assets", dir, place] => match place.parse() {
             Ok(place) => rivet::assets::upload(Path::new(dir), place).map(|r| print!("{r}")),
             _ => Err(USAGE.to_string()),

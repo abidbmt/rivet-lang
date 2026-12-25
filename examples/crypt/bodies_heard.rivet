@@ -1,3 +1,4 @@
+use rivet.each.{each}
 use rivet.sound.{Recording, hear_from, play, stop}
 use arena.{screen}
 use bodies.{lands}
@@ -210,8 +211,8 @@ client {
         let mine = screen.place(me)?.Position ?? return
         let now = os.clock()
 
-        for man in screen.things() {
-            let at = screen.place(man)?.Position ?? continue
+        each(screen.things(), |man| {
+            let at = screen.place(man)?.Position ?? return
             let body = bodies[man.id] ?? Body(at: at, moves: man.near.fight.moves, up: man.near.fight.up())
             bodies[man.id] = body
             let own = man.id == me.id
@@ -222,7 +223,7 @@ client {
             if own {
                 breathe(me, body, now, dt)
             }
-        }
+        })
 
         for (id, _) in bodies {
             if screen.at.thing(id) == nil {

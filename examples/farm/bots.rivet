@@ -1,4 +1,5 @@
 use rivet.act.{RATE}
+use rivet.each.{each}
 use rivet.sky.{contrast}
 use rivet.spring.{Spring, settled}
 use rivet.walk.{Walker, ahead_of, right_of}
@@ -1579,13 +1580,16 @@ pub fn think(tick: int) {
         }
     }
 
-    for (i, bot) in bots.enumerate() {
+    var turn = tick
+
+    each(bots, |bot| {
         let man = bot.man
+        turn += 1
 
         if fallen(man.near) {
             bot.alive = false
             man.hands.gun.trigger = false
-            continue
+            return
         }
 
         if not bot.alive {
@@ -1605,11 +1609,11 @@ pub fn think(tick: int) {
 
         feel(bot, tick, fell)
 
-        if (tick + i) % 6 == 0 {
+        if turn % 6 == 0 {
             look_beside(bot)
         }
 
-        if (tick + i) % LOOK_EVERY == 0 {
+        if turn % LOOK_EVERY == 0 {
             look_round(bot, tick)
             hear_steps(bot, tick)
             choose(bot, tick)
@@ -1621,7 +1625,7 @@ pub fn think(tick: int) {
         }
 
         act(bot, ways, tick)
-    }
+    })
 }
 
 test("behind the black of a game that still loads nobody walks or fires, and nobody shoots at them") {

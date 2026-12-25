@@ -7742,6 +7742,9 @@ impl Writer<'_> {
                 self.unpromote(promoted);
             }
             TStmt::Each {
+                var, list, body, ..
+            } if self.p.walks_matches(*list) => self.each_match(*var, *list, body),
+            TStmt::Each {
                 key,
                 var,
                 list,
@@ -9698,6 +9701,70 @@ impl Writer<'_> {
         make
     }
 
+    /// `for (key, value) in string.gmatch(line, "(%w+)=(%w*)")`: Luau's own
+    /// loop over the matches, each capture straight in its local, with no
+    /// list and no table for a match, unless the loop names the match whole.
+    fn each_match(&mut self, var: Option<LocalId>, list: TExprId, body: &Block) {
+        let row = self.row_each.take();
+        let mut over = self.value(list).text;
+        let n = match self.p.types.get(self.p.expr(list).ty) {
+            Ty::List(t) => match self.p.types.get(*t) {
+                Ty::Tuple(ts) => ts.len(),
+                _ => 1,
+            },
+            _ => 1,
+        };
+        let whole = var.map_or("_".to_string(), |v| self.typed_name(v));
+        // A match of several captures as one value, where one is needed.
+        let mut held = None;
+        let mut rest = None;
+        let names = match var {
+            Some(v) if n > 1 => match self.parts_taken(v, n, body, 0) {
+                Some((parts, k)) if row.is_none() => {
+                    rest = Some(Block {
+                        stmts: body.stmts[k..].to_vec(),
+                        tail: body.tail,
+                    });
+                    let name = |l: Option<LocalId>| l.map_or("_".into(), |l| self.typed_name(l));
+                    parts.into_iter().map(name).collect::<Vec<_>>().join(", ")
+                }
+                _ => {
+                    let names = (0..n).map(|_| self.temp()).collect::<Vec<_>>().join(", ");
+                    held = Some(format!("local {whole} = {{ {names} }}"));
+                    names
+                }
+            },
+            _ => whole.clone(),
+        };
+        let body = rest.as_ref().unwrap_or(body);
+        // A row kept while its match stays the same.
+        if let Some(owner) = row {
+            let item = var.map_or("_".to_string(), |v| self.names[v as usize].clone());
+            let make = self.row_maker(&whole, None, owner, body);
+            self.line(&format!("for {names} in {over} do"));
+            self.indent += 1;
+            if let Some(held) = held {
+                self.line(&held);
+            }
+            self.line(&format!("rivet_row({item}, {make})"));
+            self.indent -= 1;
+            self.line("end");
+            return;
+        }
+        let promoted = self.promote(body, &mut [(list, &mut over)]);
+        self.line(&format!("for {names} in {over} do"));
+        self.indent += 1;
+        if let Some(held) = held {
+            self.line(&held);
+        }
+        self.enter_loop(body);
+        self.loop_block(body, &Tail::Discard);
+        self.leave_loop();
+        self.indent -= 1;
+        self.line("end");
+        self.unpromote(promoted);
+    }
+
     /// Whether a kept row names each Instance it puts in its owner itself
     /// (`rivet_made`), so the owner's children are never read: in the row
     /// the owner is only a `Parent` its own lines set as they run, and every
@@ -11643,32 +11710,7 @@ impl Writer<'_> {
         if self.p.types.is_optional(ts[0]) {
             return None;
         }
-        let mut parts: Vec<Option<LocalId>> = vec![None; ts.len()];
-        let mut k = 0;
-        for s in &then.stmts {
-            let TStmt::Let { local, value, .. } = s else {
-                break;
-            };
-            let TExprKind::TupleGet(t, at) = self.p.expr(*value).kind else {
-                break;
-            };
-            if !matches!(self.p.expr(t).kind, TExprKind::Local(l) if l == whole) {
-                break;
-            }
-            parts[at as usize] = Some(*local);
-            k += 1;
-        }
-        let mut reads = 0;
-        self.p.each_expr_in_block(then, &mut |x| {
-            if matches!(self.p.expr(x).kind, TExprKind::Local(l) if l == whole) {
-                reads += 1;
-            }
-        });
-        let plain =
-            |l: &LocalId| !self.spilled.contains(l) && !self.storage.columns.contains_key(l);
-        if reads != k || !parts.iter().flatten().all(plain) {
-            return None;
-        }
+        let (parts, k) = self.parts_taken(whole, ts.len(), then, 0)?;
         let first = match parts[0] {
             Some(l) => self.names[l as usize].clone(),
             None => self.temp(),
@@ -11696,6 +11738,45 @@ impl Writer<'_> {
         Some(k)
     }
 
+    /// Whether a name is a Luau local of its own.
+    fn plain_local(&self, l: LocalId) -> bool {
+        !self.spilled.contains(&l) && !self.storage.columns.contains_key(&l)
+    }
+
+    /// The names that the `let`s of `b` from its statement `from` on give the
+    /// `n` parts of the tuple in `whole`, and how many `let`s those are, when
+    /// nothing else in `b` reads the tuple: it needs no table then.
+    fn parts_taken(
+        &self,
+        whole: LocalId,
+        n: usize,
+        b: &Block,
+        from: usize,
+    ) -> Option<(Vec<Option<LocalId>>, usize)> {
+        let is_whole =
+            |e: TExprId| matches!(self.p.expr(e).kind, TExprKind::Local(l) if l == whole);
+        let mut parts: Vec<Option<LocalId>> = vec![None; n];
+        let mut k = 0;
+        for s in &b.stmts[from..] {
+            let TStmt::Let { local, value, .. } = s else {
+                break;
+            };
+            let TExprKind::TupleGet(t, at) = self.p.expr(*value).kind else {
+                break;
+            };
+            if !is_whole(t) {
+                break;
+            }
+            parts[at as usize] = Some(*local);
+            k += 1;
+        }
+        let mut reads = 0;
+        self.p
+            .each_expr_in_block(b, &mut |e| reads += usize::from(is_whole(e)));
+        let plain = parts.iter().flatten().all(|&l| self.plain_local(l));
+        (reads == k && plain).then_some((parts, k))
+    }
+
     fn parts_let(&mut self, b: &Block, i: usize) -> Option<usize> {
         let TStmt::Let {
             local: whole,
@@ -11712,32 +11793,10 @@ impl Writer<'_> {
             Ty::Tuple(ts) => ts.len(),
             _ => return None,
         };
-        let mut parts: Vec<Option<LocalId>> = vec![None; arity];
-        let mut k = 0;
-        for s in &b.stmts[i + 1..] {
-            let TStmt::Let { local, value, .. } = s else {
-                break;
-            };
-            let TExprKind::TupleGet(t, at) = self.p.expr(*value).kind else {
-                break;
-            };
-            if !matches!(self.p.expr(t).kind, TExprKind::Local(l) if l == *whole) {
-                break;
-            }
-            parts[at as usize] = Some(*local);
-            k += 1;
-        }
-        let mut reads = 0;
-        self.p.each_expr_in_block(b, &mut |x| {
-            if matches!(self.p.expr(x).kind, TExprKind::Local(l) if l == *whole) {
-                reads += 1;
-            }
-        });
-        let plain =
-            |l: &LocalId| !self.spilled.contains(l) && !self.storage.columns.contains_key(l);
-        if reads != k || !parts.iter().flatten().all(plain) || !plain(whole) {
+        if !self.plain_local(*whole) {
             return None;
         }
+        let (parts, k) = self.parts_taken(*whole, arity, b, i + 1)?;
         self.at = self.file.text_line(span.start);
         let mut names: Vec<String> = parts
             .iter()

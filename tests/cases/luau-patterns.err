@@ -31,6 +31,6 @@ luau-patterns.rivet:11:25: error[values]: this pattern opens a `(` and never clo
      |                         ^^^^^^^
     help: `%(` is a `(` in the text
 luau-patterns.rivet:13:33: error[values]: a `%` in a pattern says what the next character means, and nothing follows this one
-  13 | let words = string.gmatch(text, "%")
+  13 | for word in string.gmatch(text, "%") {
      |                                 ^^^
     help: `%%` is a percent sign: `"%%"`

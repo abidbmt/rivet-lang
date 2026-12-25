@@ -44,6 +44,7 @@ mod walks;
 mod whose;
 mod words;
 
+pub(crate) use luau_text::captures;
 pub(crate) use slips::{BLOCK_AFTER, HEARD, PLACES};
 
 /// Checks a program: one file, or a project's files one after another in the
@@ -125,6 +126,7 @@ pub fn check_names(
         looping: None,
         in_bench: None,
         pinned: HashMap::new(),
+        looped: None,
         through: HashSet::new(),
         as_is: None,
         type_params: HashMap::new(),
@@ -776,6 +778,8 @@ struct Checker<'a> {
     /// Tree expressions already checked, read as this instead: the value
     /// before `?.`, as the local it is held in.
     pinned: HashMap<ExprId, TExprId>,
+    /// What the `for` being checked goes over (`unwalked_matches`).
+    looped: Option<Span>,
     /// The values before a `?.` whose chain is being checked: the `?.`
     /// after each reads on, as `.` does (`opt_chain`).
     through: HashSet<ExprId>,
@@ -12593,8 +12597,20 @@ impl<'a> Checker<'a> {
                     );
                     return;
                 }
-                _ => self.expr(iter, None),
+                _ => {
+                    self.looped = Some(it.span);
+                    self.expr(iter, None)
+                }
             };
+            // Each match in turn, as over a list of them, which Luau never makes.
+            if let Some(item) = self.each_match(list) {
+                let item = if self.names_captures(pat, list) {
+                    item
+                } else {
+                    ERROR
+                };
+                self.p.exprs[list as usize].ty = self.p.types.add(Ty::List(item));
+            }
             let lty = self.p.expr(list).ty;
             let item = match self.p.types.get(lty).clone() {
                 Ty::List(t) => t,
@@ -16816,6 +16832,10 @@ impl<'a> Checker<'a> {
                         if path == "string.match" || path == "string.find" {
                             ret = self.pattern_result(&path, pattern.as_deref(), args.len());
                         }
+                        if path == "string.gmatch" && self.looped != Some(span) {
+                            self.unwalked_matches(args, &targs, span);
+                            return self.err_expr(span);
+                        }
                         let args = targs;
                         return self.p.add(TExprKind::Static(path, args), ret, span);
                     }
@@ -19127,7 +19147,12 @@ impl<'a> Checker<'a> {
             pattern
         };
         let mut parts: Vec<TypeId> = if find { vec![INT, INT] } else { Vec::new() };
-        let mut caps: Vec<TypeId> = Vec::new();
+        let mut caps: Vec<TypeId> = pattern
+            .map(luau_text::captures)
+            .unwrap_or_default()
+            .into_iter()
+            .map(luau_text::capture)
+            .collect();
         // A pattern every item of which may be left out matches every text, so it never gives `nil`:
         // `^%s*(.-)%s*$` does; held at both ends, only when a `.*` or `.-` can take the rest (`^%s*$` can't).
         let mut all_optional = pattern.is_some() && given == 2;
@@ -19159,30 +19184,8 @@ impl<'a> Checker<'a> {
                             continue;
                         }
                     }
-                    b'[' => {
-                        i += 1;
-                        if b.get(i) == Some(&b'^') {
-                            i += 1;
-                        }
-                        // A `]` first in a set is the character itself.
-                        if b.get(i) == Some(&b']') {
-                            i += 1;
-                        }
-                        while i < b.len() && b[i] != b']' {
-                            i += if b[i] == b'%' { 2 } else { 1 };
-                        }
-                        i += 1;
-                    }
-                    b'(' => {
-                        caps.push(if b.get(i + 1) == Some(&b')') {
-                            INT
-                        } else {
-                            STRING
-                        });
-                        i += 1;
-                        continue;
-                    }
-                    b')' => {
+                    b'[' => i = luau_text::set_end(b, i).unwrap_or(b.len()),
+                    b'(' | b')' => {
                         i += 1;
                         continue;
                     }

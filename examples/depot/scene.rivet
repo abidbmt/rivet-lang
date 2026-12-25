@@ -26,7 +26,13 @@ client {
     load() {
         -- Beyond the map's edge the land goes on in the dark, so that nobody looks into nothing.
         -- Neon because no sun shines on it, and the ground is concrete because plastic that large mirrors the sun.
-        box("Beyond", Vector3(across / 2, -1.6, across / 2), Vector3(4000, 1, 4000), BEYOND, material: .Neon)
+        -- Four of them, since Roblox makes no part over 2,048 studs wide.
+        for x in [-1, 1] {
+            for z in [-1, 1] {
+                box("Beyond", Vector3(across / 2 + x * 1000, -1.6, across / 2 + z * 1000), Vector3(2000, 1, 2000), BEYOND, material: .Neon)
+            }
+        }
+
         box("Ground", Vector3(across / 2, -0.5, across / 2), Vector3(across, 1, across), GRASS, material: .Concrete)
 
         for block in all_rocks() {

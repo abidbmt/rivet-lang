@@ -1,0 +1,40 @@
+use rivet.each.{each}
+
+struct Guard {
+    name: string
+    steps: int = 0
+}
+
+let guards = ["Ana", "Bo", "Cy", "Di"].map(|name| Guard(name: name))
+
+fn walk(guard: Guard) {
+    assert(guard.name != "Bo", "Bo has no legs")
+    guard.steps += 1
+}
+
+fn steps() -> string {
+    guards.map(|guard| "{guard.name} {guard.steps}").join(", ")
+}
+
+-- Bo fails at each turn, and everybody else has theirs.
+await task.wait(1)
+each(guards, walk)
+print(steps())
+
+-- `return` ends one's turn.
+each(guards, |guard| {
+    if guard.name == "Ana" {
+        return
+    }
+
+    walk(guard)
+})
+
+print(steps())
+
+-- The last one fails, everybody does, and nobody is there.
+each([guards[1], guards[2], guards[2], guards[1]], walk)
+print(steps())
+each([guards[2]], walk)
+each([], walk)
+print(steps())

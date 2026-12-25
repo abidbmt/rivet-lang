@@ -729,14 +729,18 @@ client fn sign() {
             Text: if line == "" { "U: something is wrong here" } else { line },
             AnchorPoint: Vector2(0, 1),
             Position: UDim2(0, 12, 1, -82),
-            Size: UDim2.fromOffset(420, 18),
-            BackgroundTransparency: 1,
-            TextSize: if line == "" { 12 } else { 16 },
+            AutomaticSize: .XY,
+            BackgroundColor3: Color3.new(0, 0, 0),
+            BackgroundTransparency: if line == "" { 0.55 } else { 0.35 },
+            Font: .BuilderSansBold,
+            TextSize: if line == "" { 15 } else { 20 },
             TextColor3: Color3.new(1, 1, 1),
-            TextTransparency: if line == "" { 0.55 } else { 0 },
-            TextStrokeTransparency: 0.7,
-            TextXAlignment: .Left,
-        )
+            TextTransparency: if line == "" { 0.1 } else { 0 },
+            TextStrokeTransparency: if line == "" { 0.7 } else { 0.3 },
+        ) {
+            UICorner(CornerRadius: UDim(0, 4))
+            UIPadding(PaddingLeft: UDim(0, 8), PaddingRight: UDim(0, 8), PaddingTop: UDim(0, 4), PaddingBottom: UDim(0, 4))
+        }
 
         if asks {
             TextBox(
@@ -748,7 +752,7 @@ client fn sign() {
                 BackgroundTransparency: 0.25,
                 Text: "",
                 AnchorPoint: Vector2(0, 1),
-                Position: UDim2(0, 12, 1, -108),
+                Position: UDim2(0, 12, 1, -116),
                 Size: UDim2.fromOffset(420, 30),
                 TextSize: 16,
                 TextXAlignment: .Left,

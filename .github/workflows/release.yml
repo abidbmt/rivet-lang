@@ -223,6 +223,8 @@ jobs:
           path: out
           merge-multiple: true
 
+      # A 403 here, "Resource not accessible by integration": a file of .github/workflows/ changed on main while this
+      # built, and GitHub then refuses the older commit. Run it again by hand; a re-run of the same run fails again.
       - name: Release 0.2.<run>, with notes from the pull requests since the last
         env:
           GH_TOKEN: ${{ github.token }}

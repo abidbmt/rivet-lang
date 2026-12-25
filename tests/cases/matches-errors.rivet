@@ -1,0 +1,45 @@
+let line = "gold=40 rope=3"
+let shape = "(%w+)=(%w*)"
+
+-- Each capture has a name.
+for (key, value) in string.gmatch(line, "%w+") {
+    print("{key} {value}")
+}
+
+for (key, value) in string.gmatch(line, "(%w+)=") {
+    print("{key} {value}")
+}
+
+for (key, value) in string.gmatch(line, "(%w+)(=)(%w*)") {
+    print("{key} {value}")
+}
+
+for (key, value) in string.gmatch(line, shape) {
+    print("{key} {value}")
+}
+
+-- A capture is a text, and `()` an int.
+for (at, word) in string.gmatch(line, "()(%a+)") {
+    let wrong: int = word
+    let right: int = at
+}
+
+-- The matches are no value of their own.
+let words = string.gmatch(line, "%a+")
+
+for word in words {
+    print(word)
+}
+
+let pairs_of = string.gmatch(line, "(%w+)=(%w*)")
+print(string.gmatch(line, shape))
+
+-- A `^` holds nothing at the start here.
+for word in string.gmatch(line, "^%a+") {
+    print(word)
+}
+
+-- They have no places.
+for (i, word) in string.gmatch(line, "%a+").enumerate() {
+    print("{i} {word}")
+}
