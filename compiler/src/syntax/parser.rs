@@ -537,6 +537,20 @@ impl Parser<'_> {
                         (over, kind) = (arg.value, "map");
                     }
                 }
+                // `string.gmatch(line, "(%w+)=(%w*)")` and `line:gmatch(...)`
+                // give the captures of each match, not a place and an item.
+                let called = match &self.tree.expr(over).kind {
+                    ExprKind::Call(f, _) => match &self.tree.expr(*f).kind {
+                        ExprKind::Field(_, m) => m.text == "gmatch",
+                        _ => false,
+                    },
+                    _ => false,
+                };
+                let method =
+                    self.at(&Tok::Colon) && matches!(self.peek2(), Tok::Name(n) if n == "gmatch");
+                if called || method {
+                    kind = "matches";
+                }
                 let from = names;
                 let to = self.from(names);
                 let pair = self.quote(from).to_string();
@@ -554,6 +568,13 @@ impl Parser<'_> {
                 let (d, text) = match kind {
                     "map" => (d.help(format!("`{map} {{`")), map),
                     "list" => (d.help(format!("`{list} {{`")), list),
+                    "matches" => {
+                        let call = match method {
+                            true => format!("for ({pair}) in string.gmatch({of}, ...)"),
+                            false => map.clone(),
+                        };
+                        (d.help(format!("`{call} {{`")), map)
+                    }
                     _ => (
                         d.help(format!(
                             "a list's items, each after its place: `{list} {{`; a map's keys and values: `{map} {{`"

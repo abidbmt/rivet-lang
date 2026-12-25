@@ -1,0 +1,32 @@
+three
+small
+words
+gold: 40
+rope: 3
+lamp: 0
+gold
+rope
+lamp
+go from 1 to 2
+far from 4 to 6
+40
+3
+gold
+rope
+lamp
+[("gold", "40"), ("rope", "3"), ("lamp", "")]
+40
+3
+3
+3
+rope times 2
+next
+1
+2
+sail
+gold40
+rope3
+lamp
+a1
+b2
+c3

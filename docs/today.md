@@ -346,6 +346,16 @@ visited.add("cave")
 print(visited.has("cave"))
 ```
 
+### The pieces of a text
+
+Every match of a pattern, and each capture by its name. [The pieces of a text](tour/08-collections.md#the-pieces-of-a-text)
+
+```rivet,new
+for (kind, count) in string.gmatch("goblin x12, ogre x2", "(%a+) x(%d+)") {
+    print("{count} of {kind}")
+}
+```
+
 ## Structs
 
 Every rule: [Structs](../language.md#structs).

@@ -365,9 +365,10 @@ fn tag(target: Instance) {
 }
 "#;
 
-#[test]
-fn a_tree_built_by_hand_converts_to_one_tree_and_plays_the_same() {
-    let dir = std::env::temp_dir().join(format!("rivet-convert-trees-{}", std::process::id()));
+/// A game of one server script, converted: what `rivet convert` gives, the
+/// text of its `main.rivet`, and the folder it was done in.
+fn converted_script(name: &str, script: &str) -> (rivet::convert::Converted, String, PathBuf) {
+    let dir = std::env::temp_dir().join(format!("rivet-convert-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("game/src")).unwrap();
     std::fs::write(
@@ -375,10 +376,34 @@ fn a_tree_built_by_hand_converts_to_one_tree_and_plays_the_same() {
         r#"{"name": "Trees", "tree": {"$className": "DataModel", "ServerScriptService": {"$className": "ServerScriptService", "$path": "src"}}}"#,
     )
     .unwrap();
-    std::fs::write(dir.join("game/src/Main.server.lua"), TREES).unwrap();
+    std::fs::write(dir.join("game/src/Main.server.lua"), script).unwrap();
     let out = rivet::convert::convert(&dir.join("game"), &[], &dir.join("scratch")).unwrap();
     assert!(out.kept.is_empty(), "kept as Luau: {:?}", out.kept);
     let (_, main) = out.files.iter().find(|(n, _)| n == "main.rivet").unwrap();
+    let main = main.clone();
+    (out, main, dir)
+}
+
+/// Whether the Rivet in `main` prints what the script it was written from
+/// does, at every level; gives what that is.
+fn plays_as_the_script(dir: &Path, main: &str, script: &str) -> String {
+    std::fs::create_dir_all(dir.join("rivet")).unwrap();
+    std::fs::write(dir.join("rivet/main.rivet"), main).unwrap();
+    let file = rivet::project::load(&dir.join("rivet")).unwrap();
+    let luau = luau_binary();
+    let want = rivet::standin::run_file(script, &luau).unwrap();
+    for &level in &Level::ALL {
+        let sides = rivet::compile_sides(&file, level)
+            .unwrap_or_else(|d| panic!("{}", rivet::diag::render_all(&d, &file)));
+        let printed = rivet::standin::run_file(&sides.server.text, &luau).unwrap();
+        assert_eq!(printed, want, "at {}", level.name());
+    }
+    want
+}
+
+#[test]
+fn a_tree_built_by_hand_converts_to_one_tree_and_plays_the_same() {
+    let (out, main, dir) = converted_script("trees", TREES);
     assert!(
         main.starts_with(TREES_RIVET),
         "rivet convert wrote:\n{main}"
@@ -390,22 +415,85 @@ fn a_tree_built_by_hand_converts_to_one_tree_and_plays_the_same() {
         .collect();
     assert_eq!(warned.len(), 1, "{:?}", out.warnings);
     assert!(warned[0].contains("`value` is built by hand"), "{warned:?}");
-
-    std::fs::create_dir_all(dir.join("rivet")).unwrap();
-    std::fs::write(dir.join("rivet/main.rivet"), main).unwrap();
-    let file = rivet::project::load(&dir.join("rivet")).unwrap();
-    let luau = luau_binary();
-    let want = rivet::standin::run_file(TREES, &luau).unwrap();
+    let printed = plays_as_the_script(&dir, &main, TREES);
     assert!(
-        want.contains("in: Dummy 3"),
-        "the original printed:\n{want}"
+        printed.contains("in: Dummy 3"),
+        "the original printed:\n{printed}"
     );
-    for &level in &Level::ALL {
-        let sides = rivet::compile_sides(&file, level)
-            .unwrap_or_else(|d| panic!("{}", rivet::diag::render_all(&d, &file)));
-        let printed = rivet::standin::run_file(&sides.server.text, &luau).unwrap();
-        assert_eq!(printed, want, "at {}", level.name());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Loops over a pattern's matches: called both ways, with fewer names than
+/// captures, a place in the text, a pattern kept in a name.
+const MATCHES: &str = r#"local line = "gold=40 rope=3"
+
+for word in string.gmatch("hold the gate", "%a+") do
+	print(word)
+end
+
+for key, value in line:gmatch("(%w+)=(%w*)") do
+	print(key, tonumber(value))
+end
+
+for key in string.gmatch(line, "(%w+)=(%w*)") do
+	print(key)
+end
+
+for at, word in line:gmatch("()(%a+)") do
+	print(at + 1, word)
+end
+
+local digits = "%d+"
+
+local function written(text: string): number
+	local total = 0
+	for count in text:gmatch(digits) do
+		total += #count
+	end
+	return total
+end
+
+print(written(line))
+"#;
+
+const MATCHES_RIVET: &str = r#"let line = "gold=40 rope=3"
+
+for word in string.gmatch("hold the gate", "%a+") {
+    print(word)
+}
+
+for (key, value) in string.gmatch(line, "(%w+)=(%w*)") {
+    print("{key} {number.parse(value)!}")
+}
+
+for (key, _) in string.gmatch(line, "(%w+)=(%w*)") {
+    print(key)
+}
+
+for (at, word) in string.gmatch(line, "()(%a+)") {
+    print("{at + 1} {word}")
+}
+
+let digits = "%d+"
+
+fn written(text: string) -> int {
+    var total = 0
+
+    for count in string.gmatch(text, digits) {
+        total += string.len(count)
     }
+
+    total
+}
+
+print(written(line))
+"#;
+
+#[test]
+fn a_loop_over_a_patterns_matches_converts_and_plays_the_same() {
+    let (_, main, dir) = converted_script("matches", MATCHES);
+    assert_eq!(main, MATCHES_RIVET, "rivet convert wrote:\n{main}");
+    plays_as_the_script(&dir, &main, MATCHES);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -851,6 +851,26 @@ for i in 1..finishers.len() {
 }
 ```
 
+Every piece of a text that fits a pattern is `for word in string.gmatch(text, "%a+")`, with a name for each capture. Not a `string.find` that starts again after the last piece.
+
+```rivet
+let wave = "goblin x12, ogre x2"
+
+for (kind, count) in string.gmatch(wave, "(%a+) x(%d+)") {
+    print("{count} of {kind}")
+}
+```
+
+```rivet,avoid
+var from = 1
+
+loop {
+    let (_, last, kind, count) = string.find(wave, "(%a+) x(%d+)", from) ?? break
+    print("{count} of {kind}")
+    from = last + 1
+}
+```
+
 One of a list, each as likely as its weight, is `pick` from `rivet.random`, with a roll between 0 and 1: `math.random()` in a game, a number in a test, so the test says which it gets. Not a roll of 1 to 100 counted down by hand. A shuffle is Roblox's own, `dice.Shuffle(list)`, which shuffles the list in place; not a swap loop by hand.
 
 ```rivet

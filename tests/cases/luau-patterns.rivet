@@ -10,7 +10,9 @@ print(string.match(text, "%a+)") ?? "")
 print(string.gsub(text, "fuel", "100% %x"))
 print(string.gsub(text, "(half", "full"))
 
-let words = string.gmatch(text, "%")
+for word in string.gmatch(text, "%") {
+    print(word)
+}
 
 -- These are as Luau has them.
 print(string.find(text, "50%", 1, true) != nil)
