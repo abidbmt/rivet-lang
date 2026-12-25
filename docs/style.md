@@ -2210,7 +2210,9 @@ client {
 
 ## Music
 
-Music that plays during the game is a `Tune`, and the game only says how tense it is or names the moment: `set_tense(speed / 200)`, `play_music(WON, comes: .OnBeat)`. When it changes and how long it fades is the library's. No `Sound` with `Looped` and no volume tweened by hand.
+Music that plays during the game is a `Tune`, and the game only says how tense it is or names the moment: `set_tense(speed / 200)`, `play_music(WON, comes: .OnBeat)`.
+When it changes and how long it fades is the library's.
+No `Sound` with `Looped` and no volume tweened by hand.
 
 ```rivet
 use rivet.music.{Layer, Tune, play_music, set_tense}
