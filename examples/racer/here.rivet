@@ -1,0 +1,9 @@
+use rivet.here.{moment_key_alone}
+use keys.{Keys}
+
+-- In Studio, U keeps the last 15 seconds of the screen for whoever mends the race: the eye, the keys, the sounds and the
+-- words. Its cars are in no arena, so what they did is not in it.
+
+client {
+    moment_key_alone(Keys)
+}
