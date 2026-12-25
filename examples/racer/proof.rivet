@@ -136,6 +136,77 @@ test("who holds the gas and does what the screen says gets round the fast bends"
     }
 }
 
+-- Three newcomers, each later than the last, fall off so often in a lap each at most. With hints that ended after the
+-- first bends it was 34 times.
+let MANY = 18
+
+-- How many times somebody falls off in a lap who does what the screen says, `late` steps after it says it. Where it says
+-- nothing of a bend, he taps the keys to stay in the middle.
+fn falls_led_by_hints(late: int) -> int {
+    let track = course()
+    let world = World()
+    let car = Car()
+    add(world, car)
+    put(car, track, 100, 0, 0)
+
+    let hands = Hands(gas: 1)
+    let hints = Hints()
+    let eye = Driver(care: 0.72, u: 0)
+    let sees = Hands()
+    let said: [string] = []
+    let wants: [number] = []
+    var tap = 0
+    var told = 0
+    var since = 0
+    var falls = 0
+
+    while car.s < track.length + 60 and said.len() < 60 * 120 {
+        eye.hold(car, track, sees)
+        wants.push(sees.steer)
+        said.push(hints.next(car, hands, track, "S", "SPACE", "SHIFT", "A", "D", true, 1 / 60))
+
+        let now = if said.len() > late { said[said.len() - late] } else { "" }
+        let off = wants[math.max(wants.len() - late, 1)] - car.steer
+        since += 1
+
+        if since > 5 {
+            let had = tap
+            tap = if off > 0.15 { 1 } else if off < -0.15 { -1 } else { 0 }
+
+            if tap != had {
+                since = 0
+            }
+        }
+
+        let both = string.find(now, "hold both") != nil
+
+        told = if string.find(now, "D   hold") != nil { 1 } else if string.find(now, "A   hold") != nil { -1 } else if string.find(now, "let go of SPACE") != nil { told } else { 0 }
+        hands.slide = if both { 1 } else { 0 }
+        hands.steer = turned(if told != 0 { told } else { tap }, car.speed.Magnitude, both)
+        hands.gas = if string.find(now, "brake") != nil { -1 } else if string.find(now, "let go of the gas") != nil { 0 } else { 1 }
+
+        let was = car.lost
+        step(world, [hands], track)
+
+        if was == 0 and car.lost > 0 {
+            falls += 1
+        }
+    }
+
+    falls
+}
+
+test("the screen leads a newcomer round the whole lap, with a fall here and there") {
+    -- From a sixth of a second late to a quarter.
+    var all = 0
+
+    for late in [9, 12, 15] {
+        all += falls_led_by_hints(late)
+    }
+
+    assert(all <= MANY, "{all} falls in three laps")
+}
+
 test("the server hears what the player holds, half a trigger too") {
     let (tick, hands) = read_words(write_words(7, [Hands(steer: -0.25, gas: 0.5, jet: true)]))!
     assert(tick == 7)

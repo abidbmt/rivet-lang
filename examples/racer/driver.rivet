@@ -25,10 +25,13 @@ fn left_over(track: Track, s: number, speed: number, care: number, lean: number)
 
 let ROOM = 20
 
+-- How much of the road's width a driver counts on: the rest is for what goes wrong.
+let COUNTS_ON = 0.7
+
 -- How far up its outer side the road goes there, in radians, with room for the car.
 fn furthest(track: Track, s: number) -> number {
     let (flat, curl) = track.shape(s)
-    math.clamp((track.edge(s, -math.sign(track.turn_at(s))) - ROOM - flat) / curl, 0, 1.2)
+    math.clamp((track.edge(s, -math.sign(track.turn_at(s))) * COUNTS_ON - ROOM - flat) / curl, 0, 1.2)
 }
 
 -- How far up the outer side a car has to go so that its tyres hold it there at this speed, or nil when they don't.
