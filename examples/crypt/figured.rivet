@@ -149,3 +149,50 @@ test("a foot that is down stays where it is, at a walk and at a run") {
         }
     }
 }
+
+test("arms go with the legs, and a cut is quicker than its wind-up") {
+    for (kind, one) in KINDS.enumerate() {
+        let (_, man) = alone(kind)
+        let body = figure(one, man.near.at)
+        let start = stands(man)
+        var low = math.huge
+        var high = -math.huge
+
+        for step in 1..2 * RATE {
+            let at = start + start.LookVector * (step / RATE * 3 * METRE)
+            let drawn = body.frame(one, man.near.fight, at, Vector3.zero, 0, 1 / RATE)
+
+            if step > RATE {
+                low = math.min(low, drawn.sword.Position.Y)
+                high = math.max(high, drawn.sword.Position.Y)
+            }
+        }
+
+        expect(high - low > 0.04 * METRE)
+        expect(high - low < 0.3 * METRE)
+    }
+
+    let one = KINDS[1]
+    let (server, man) = alone(1)
+    let body = figure(one, man.near.at)
+    var was = body.frame(one, man.near.fight, stands(man), Vector3.zero, 0, 1 / RATE).sword.Position
+    var winding = 0.0
+    var cutting = 0.0
+    man.near.fight.moves += 1
+    man.near.fight.go(.Move(place: 1))
+
+    while man.near.fight.since.age() < one.kit.move(1).winds + one.kit.move(1).cuts {
+        server.turn()
+        let there = body.frame(one, man.near.fight, stands(man), Vector3.zero, 0, 1 / RATE).sword.Position
+        let gone = (there - was).Magnitude
+        was = there
+
+        if man.near.fight.since.age() < one.kit.move(1).winds {
+            winding = math.max(winding, gone)
+        } else {
+            cutting = math.max(cutting, gone)
+        }
+    }
+
+    expect(winding < cutting * 0.6)
+}

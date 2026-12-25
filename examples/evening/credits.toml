@@ -32,10 +32,18 @@ taken = "2026-12-24"
 
 [[credit]]
 files = ["others.rivet"]
-name = "Open Motion Project: eleven steps measured from it, changed"
+name = "Open Motion Project: eleven steps measured from it, and the middle of many more, changed"
 maker = "ACCAD, The Ohio State University"
 source = "https://accad.osu.edu/research/motion-lab/mocap-system-and-data"
 license = "CC BY 3.0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["others.rivet"]
+name = "Locomotion Dataset: the middle of many walked and run steps, measured from it"
+maker = "Gustavo Eggert Boehs, Milton Luiz Horn Vieira, Flavio Andalo and Wiliam Machado de Andrade, UFSC"
+source = "https://tecmidia.ufsc.br/en/locomotion-dataset/"
+license = "May be included in products that are sold; the recordings themselves may not be resold"
 taken = "2026-12-24"
 
 [[credit]]

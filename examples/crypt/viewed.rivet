@@ -1,5 +1,5 @@
 use kinds.{KINDS}
-use map.{CELL, struck}
+use map.{CELL, is_stone, let_in, square, walls_before}
 use numbers.{METRE, CAMERA_FAR, CAMERA_HIGH, CAMERA_NEAR}
 use view.{behind}
 use rivet.camera.{Views}
@@ -32,7 +32,7 @@ test("out of no door the picture lurches, and no stone comes near it for nothing
                     let goes = if back { -ahead } else { ahead }
                     let way = CFrame.lookAt(Vector3.zero, goes) * CFrame.Angles(0, math.rad(turned), 0) * CFrame.Angles(-0.2, 0, 0)
                     var head = start
-                    let views = Views(rules: [("shoulder", |_| behind(head, way, 1))], free: struck)
+                    let views = Views(rules: [("shoulder", |_| behind(head, way, 1))], free: |a, b| let_in(a, b, way.LookVector))
                     var last: CFrame? = nil
 
                     for i in 0..math.floor((to - from).Magnitude / paces.run * 60) {
@@ -79,5 +79,52 @@ test("the player fills half of the picture, and in a crowd not much less") {
         let share = (low(0) - low(1.8 * METRE)) / 2
         expect(share > least and share < most)
         expect(low(0) < 1 and low(1.8 * METRE) < -0.1)
+    }
+}
+
+test("with a wall at their back the player stays in the picture, whichever way they turn") {
+    -- Below, above, left and right of the hall, a little away from the pillars and the doors.
+    for (spot, out) in [(at(31.5, 24), -Vector3.zAxis), (at(31.5, 7), Vector3.zAxis), (at(23, 20.5), Vector3.xAxis), (at(45, 19.5), -Vector3.xAxis)] {
+        for off in [0.31, 0.6, 1.5] {
+            let feet = spot + out * off * METRE
+            expect(not is_stone(square(feet.X), square(feet.Z)))
+            var way = CFrame.identity
+            let views = Views(rules: [("shoulder", |_| behind(feet + Vector3(0, CAMERA_HIGH, 0), way, 1))], free: |a, b| let_in(a, b, way.LookVector))
+            var last: CFrame? = nil
+
+            -- Once round in four seconds.
+            for i in -60..240 {
+                way = CFrame.Angles(0, math.rad(math.max(i, 0) * 1.5), 0) * CFrame.Angles(-0.15, 0, 0)
+                views.move(1 / 60)
+                let now = views.shown!
+                let half = math.tan(math.rad(views.wide / 2))
+                let what = "{off} m off {spot / CELL}, turned {math.max(i, 0) * 1.5}"
+
+                -- From 4:3 on, the head and the shoulders.
+                for high in [1.2, 1.7] {
+                    let seen = now.Inverse() * (feet + Vector3(0, high * METRE, 0))
+                    let (x, y) = (seen.X / -seen.Z / half, seen.Y / -seen.Z / half)
+
+                    if i >= 0 and (seen.Z > -1 or math.abs(x) > 1.2 or math.abs(y) > 1) {
+                        error("{what}: {high} m up is at {x}, {y}")
+                    }
+                }
+
+                if let last = last {
+                    let step = (now.Position - last.Position).Magnitude
+
+                    if i > 0 and step > 1.3 {
+                        error("{what}: {step} studs in one frame")
+                    }
+                }
+
+                -- In the stone it always knows which wall it looks out of.
+                if is_stone(square(now.Position.X), square(now.Position.Z)) {
+                    expect(walls_before(now.Position, now.LookVector).any(|wall| wall.out == out))
+                }
+
+                last = now
+            }
+        }
     }
 }

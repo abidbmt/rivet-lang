@@ -150,10 +150,9 @@ client var drives = false
 pub client fn draw_ails() {
     let found: [Line] = []
     helps = ""
-    done = 0
-    next = false
     let man = man_of(near(me() ?? return)) ?? return
     let car = car_here(man)
+    var help = ""
 
     if let car = car {
         let vehicle = car.model.table()
@@ -185,9 +184,7 @@ pub client fn draw_ails() {
 
         if man.can.len() > 0 {
             let deed = man.does?.deed ?? man.can[chosen % man.can.len() + 1]
-            helps = says(deed, vehicle)
-            done = man.does?.done ?? 0
-            next = man.can.len() > 1
+            help = says(deed, vehicle)
         }
     }
 
@@ -199,6 +196,9 @@ pub client fn draw_ails() {
     }
 
     ails = found
+    helps = help
+    done = if help == "" { 0 } else { man.does?.done ?? 0 }
+    next = help != "" and man.can.len() > 1
     drives = if let (_, place, _) = mine() { place.job == .Driver } else { false }
 }
 
@@ -213,7 +213,9 @@ client {
     }
 }
 
-client fn shade(line: Line) -> Color3 {
+client fn shade(line: Line?) -> Color3 {
+    let line = line ?? return Color3.new()
+
     if line.good {
         return Color3.fromRGB(158, 214, 140)
     }
@@ -227,6 +229,10 @@ client fn key() -> string {
         Gamepad => "Hold ◄"
         _ => "Hold Help"
     }
+}
+
+client fn line(i: int) -> Line? {
+    if i <= ails.len() { ails[i] } else { nil }
 }
 
 -- A phone has no button for it: there it is the most urgent thing first.
@@ -254,15 +260,16 @@ client fn ailing() -> ScreenGui {
             UIListLayout(Padding: UDim(0, 2))
 
             -- A phone held upright has its buttons under the third.
-            for line in if upright { ails[1..math.min(3, ails.len())] } else { ails } {
+            for i in 1..if upright { 3 } else { MOST } {
                 TextLabel(
-                    Text: line.text,
+                    Visible: line(i) != nil,
+                    Text: line(i)?.text ?? "",
                     Size: UDim2(1, 0, 0, 0),
                     AutomaticSize: .Y,
                     BackgroundTransparency: 1,
                     TextXAlignment: .Left,
                     TextWrapped: true,
-                    TextColor3: shade(line),
+                    TextColor3: shade(line(i)),
                     TextStrokeTransparency: 0.2,
                     TextSize: if small { 16 } else { 20 },
                     Font: .BuilderSansBold,

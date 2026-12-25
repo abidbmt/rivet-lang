@@ -366,7 +366,7 @@ test("a walk is the same on the server and on the player's screen") {
     await task.wait(1)
     let man = arena.of(ana)[1]
     numbers.fighting.a_side = 0
-    man.near.body.at = metres(-6, 0, 41)
+    man.near.body.at = metres(-9, 0, 41)
     await task.wait(3)
     let before = await her_own(ana)
     play(ana, wander())
