@@ -320,7 +320,7 @@ test("nobody shows up whom the machine wasn't told of") {
 }
 
 -- Two enemies who stand still, 30 metres apart, so that nobody hears the other.
-test fn told_of(from: Vector3, at: Vector3) -> bool {
+test fn told_of(from: Vector3, at: Vector3, prone: number = 0) -> bool {
     let me = arena.add()
     let other = arena.add()
 
@@ -328,6 +328,8 @@ test fn told_of(from: Vector3, at: Vector3) -> bool {
         man.near.side = side
         man.kept().home = place * METRE
         start(man)
+        man.near.body.crouch = prone
+        man.near.body.prone = prone
     }
 
     let told = knows_of(me, other, 1000)
@@ -346,6 +348,14 @@ test("whoever shows through a hedge, over a wall or past a corner is told of, an
     expect(told_of(Vector3(-6.5, 0, 25), Vector3(-6.5, 0, -8)))
     expect(not told_of(Vector3(12, 0, 24), Vector3(12, 0, -14)))
     expect(not told_of(Vector3(0, 0, -20), Vector3(-30, 0, -20)))
+}
+
+test("who lies behind a low wall is hidden by it, and not in the open or behind a hedge") {
+    -- The yard's south wall lies between two who both lie, then the open field, then the south hedge.
+    expect(told_of(Vector3(-14, 0, 32), Vector3(-14, 0, 8)))
+    expect(not told_of(Vector3(-14, 0, 32), Vector3(-14, 0, 8), prone: 1))
+    expect(told_of(Vector3(20, 0, 14), Vector3(38, 0, 18), prone: 1))
+    expect(told_of(Vector3(2, 0, 30), Vector3(2, 0, 13), prone: 1))
 }
 
 -- What one step of the server costs while twenty fight, in milliseconds: the bots' thoughts, the soldiers and
