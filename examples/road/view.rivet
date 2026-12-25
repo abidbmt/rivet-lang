@@ -1,4 +1,4 @@
-use aboard.{eye, mine}
+use aboard.{eye, mine, near}
 use arena.{PUTS_BACK, me, screen}
 use crew.{angles, between, muzzle}
 use ground.{ground}
@@ -227,7 +227,7 @@ client fn see_loss() {
 
 pub client fn look(dt: number) {
     let my_mover = me() ?? return
-    let man = man_of(screen.near(my_mover)) ?? return
+    let man = man_of(near(my_mover)) ?? return
     settle(man)
     see_loss()
 

@@ -1,6 +1,6 @@
 use rivet.car.{stand_on}
 use rivet.effect.{Effect, Flare, fire, show, smoke, sparks}
-use aboard.{Aboard, aboard, mine}
+use aboard.{Aboard, aboard, mine, near}
 use arena.{me, screen}
 use crew.{turret_at}
 use crewman.{Does}
@@ -229,7 +229,7 @@ client fn side_of(man: Man) -> Side {
 
 client fn draw_men(dt: number) {
     for mover in screen.things() {
-        let man = man_of(screen.near(mover)) ?? continue
+        let man = man_of(near(mover)) ?? continue
         let shown = men[mover.id] ?? figure(side_of(man))
         men[mover.id] = shown
 

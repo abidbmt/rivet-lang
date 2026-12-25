@@ -1,5 +1,5 @@
 use rivet.window.{fit, room}
-use aboard.{mine}
+use aboard.{mine, near}
 use arena.{me, screen}
 use deeds.{Deed}
 use harm.{BOILS}
@@ -25,11 +25,11 @@ client var next = false
 
 client fn car_here(man: Man) -> Car? {
     if let seat = man.seat {
-        return car_of(screen.near(screen.at.thing(seat.car) ?? return nil))
+        return car_of(near(screen.at.thing(seat.car) ?? return nil))
     }
 
     for mover in screen.things() {
-        let car = car_of(screen.near(mover)) ?? continue
+        let car = car_of(near(mover)) ?? continue
 
         if not car.lost and (car.motion.at.Position - man.body.at).Magnitude < 5 {
             return car
@@ -151,7 +151,7 @@ pub client fn draw_ails() {
     helps = ""
     done = 0
     next = false
-    let man = man_of(screen.near(me() ?? return)) ?? return
+    let man = man_of(near(me() ?? return)) ?? return
     let car = car_here(man)
 
     if let car = car {
@@ -162,7 +162,7 @@ pub client fn draw_ails() {
         }
 
         for other in screen.things() {
-            let its = man_of(screen.near(other)) ?? continue
+            let its = man_of(near(other)) ?? continue
 
             if other.id == me()?.id {
                 continue
