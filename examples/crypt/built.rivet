@@ -1,3 +1,4 @@
+use rivet.loading.{breathe}
 use chest.{draw_chests}
 use lamps.{light_up}
 use looks.{PASSAGE}
@@ -531,6 +532,7 @@ pub client fn draw_crypt() {
     let crypt = Folder(Name: "Stone", Parent: workspace)
 
     for piece in made.pieces {
+        await breathe()
         set(piece, piece.name, crypt)
 
         for more in ["Bones", "Linen"] {

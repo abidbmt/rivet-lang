@@ -225,11 +225,6 @@ pub fn hides(worn: Worn) -> bool {
     worn.flap or worn.moves == .Gun
 }
 
--- Their pictures, before anybody sees them: without theirs they are white.
-pub client fn load_skins() {
-    await ContentProvider.PreloadAsync([Skins.cabin, Skins.heron, Skins.truck, Skins.marks, Skins.flat, Skins.wet])
-}
-
 -- What a fire has left so far, 0 for nothing and 1 for all: black where the paint was, and soot on the rest.
 pub client fn char(skin: Skin, paint: Color3, share: number) {
     let soot = Color3.new(1, 1, 1).Lerp(SOOT, share)

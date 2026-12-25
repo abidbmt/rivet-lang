@@ -1,5 +1,5 @@
 use arena.{screen}
-use fighter.{Fighter}
+use fighter.{Fighter, body_of}
 use rivet.spring.{Follower, eased}
 use rivet.moves.{turn_from}
 use keys.{Keys}
@@ -15,6 +15,7 @@ use rivet.gaze.{Gaze}
 
 let CROWD = 4                 -- so many enemies are a crowd
 let CROWDED = 4.5 * METRE     -- when they are so near
+let FACED = 5.5 * METRE       -- and no pillar hides who is so near
 
 -- The camera comes after a body that goes: about a third of a metre at a run, so one sees them set off, turn and stop.
 let COMES_AFTER = 32
@@ -45,6 +46,30 @@ client fn crowd_at(man: Fighter, at: Vector3) -> int {
     }
 
     count
+}
+
+-- Where the enemies stand that the player has to see: their chest and both sides, as the camera looks at them.
+client fn faced(aside: Vector3) -> [Vector3] {
+    let places: [Vector3] = []
+    let man = screen.own() ?? return places
+    let at = screen.place(man) ?? return places
+
+    for other in screen.things() {
+        let place = screen.place(other) ?? continue
+
+        if other.near.side == man.near.side or not other.near.fight.up() or (place.Position - at.Position).Magnitude > FACED {
+            continue
+        }
+
+        let kit = body_of(other.near).kit
+        let chest = place.Position + Vector3(0, kit.high * 0.65, 0)
+
+        for side in [-1, 0, 1] {
+            places.push(chest + aside * (side * kit.round * 0.8))
+        }
+    }
+
+    places
 }
 
 -- What the camera stays behind: a little after the body, and never through a wall.
@@ -87,6 +112,7 @@ client fn shoulder(dt: number) -> View? {
 client let views = Views(rules: [("shoulder", shoulder)], free: |from, to| let_in(from, to, looks), clears: "SeeThrough")
 
 pub client fn draw_view(dt: number) {
+    views.sees = faced(views.at.RightVector)
     views.draw(dt, shake: shaken())
     look_out(views.shown ?? return, views.view!.from)
 }
