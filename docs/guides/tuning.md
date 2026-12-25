@@ -95,4 +95,30 @@ Two things to know:
 - With [Server Authority](../reference/project.md), Roblox runs the steps and doesn't tell Rivet which is next, so a change holds from when it arrives.
 - An editor with unsaved changes in the same file will say the file changed. Save before you use the panel.
 
-Only the build `rivet dev` sends to Studio has any of this. `rivet publish` and `rivet place` write each number into the code, as before.
+## In a place you give someone
+
+Someone who only plays has no `rivet dev`. `rivet place my-game --sliders` makes a place that carries the panel itself: they open the file in Studio, press Play, and turn numbers with nothing else running.
+
+They see plain names and few of them, at most eight, so the game says which in its `rivet.toml`:
+
+```toml
+[sliders]
+FALL = "How fast the coin falls, 1 to 60"
+"Coin.worth" = "What a coin is worth"
+```
+
+The key is the number's name as the panel has it. With `1 to 60` at the end, the slider stops there: for a number the game divides by, or one that breaks it when it is too high. A whole number goes in whole steps, unless an end has a point, `0 to 3.0`. When two files have a `FALL`, `"coins.rivet FALL"` says which. A name that is no number of the game's, or one that only the start reads, stops the build and names its line.
+
+In play, a small line says the keys. **I** opens the panel, with a button for every other number of the game. **Y** goes back and forth between the numbers the game came with and theirs. Nothing changes until they turn something.
+
+Each slider they let go of is a line in Studio's output, and so in its log, with what it was, what it is and when:
+
+```text
+RIVET-HERE 1766650000-number3 number 0/0 game=coins version=none file=main.rivet name=FALL from=12 to=20 ours=12 at=41.3
+```
+
+`from` is what it was before this pull, `ours` what the game came with, and `at` the seconds since the match began.
+
+The panel runs in Studio alone. Should such a place ever be published, no player sees it, but its numbers are read from a table all the same, so publish with `rivet publish`.
+
+`rivet publish`, and `rivet place` without `--sliders`, write each number into the code, with nothing of this in them.
