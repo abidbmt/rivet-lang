@@ -67,7 +67,7 @@ pub client let WHINE = some(WHINE_AT, 0.8, near: 5, carries: 120)
 pub client let SELECT = own(SELECT_AT, 0.6)
 pub client let CASE = some(CASE_AT, 0.2, near: 1.5, carries: 15)
 
--- A run is heard 50 metres off, as `heard_as` has it. At ten metres it is as loud as the player's own.
+-- A run is heard 50 metres off, as `heard_as` has it. At twelve metres it is as loud as the player's own.
 client fn boots(takes: [(number, number)]) -> Recording {
     some(takes, 0.6, near: 1.5, carries: 50, warns: 10)
 }
