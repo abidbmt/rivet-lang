@@ -27,30 +27,44 @@ gui.IgnoreGuiInset = true
 
 local line = Instance.new("TextLabel")
 line.Name = "Line"
--- Over what games keep in the corner: bars, a line about the network.
+-- Over U's word, which lies over the bars games keep in the corner.
 line.AnchorPoint = Vector2.new(0, 1)
-line.Position = UDim2.new(0, 12, 1, -64)
-line.Size = UDim2.fromOffset(420, 18)
-line.BackgroundTransparency = 1
-line.TextSize = 13
+line.Position = UDim2.new(0, 12, 1, -112)
+line.AutomaticSize = Enum.AutomaticSize.XY
+line.BackgroundColor3 = Color3.new(0, 0, 0)
+line.BackgroundTransparency = 0.55
+line.Font = Enum.Font.BuilderSansBold
+line.TextSize = 15
 line.TextColor3 = Color3.new(1, 1, 1)
-line.TextTransparency = 0.3
-line.TextStrokeTransparency = 0.6
-line.TextXAlignment = Enum.TextXAlignment.Left
+line.TextTransparency = 0.1
+line.TextStrokeTransparency = 0.7
 line.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 4)
+corner.Parent = line
+
+local padding = Instance.new("UIPadding")
+padding.PaddingLeft = UDim.new(0, 8)
+padding.PaddingRight = UDim.new(0, 8)
+padding.PaddingTop = UDim.new(0, 4)
+padding.PaddingBottom = UDim.new(0, 4)
+padding.Parent = line
 
 -- A button that is seen and `Modal` frees a mouse the game holds, and the
 -- panel takes the clicks on it.
 local side = Instance.new("TextButton")
 side.Name = "Panel"
-side.AnchorPoint = Vector2.new(1, 0.5)
-side.Position = UDim2.new(1, -12, 0.5, 0)
+-- High up, under Roblox's own buttons: what one watches stands lower.
+side.AnchorPoint = Vector2.new(1, 0)
+side.Position = UDim2.new(1, -12, 0, 64)
 side.Text = ""
 side.AutoButtonColor = false
 side.BorderSizePixel = 0
 side.Modal = true
 side.Visible = false
 side.Parent = gui
+Panel.free(side)
 
 local event: RemoteEvent
 local playing, turned = "ours", false
@@ -73,7 +87,7 @@ local show = Panel.draw(side, {
 	few = function(count: number?)
 		side.Size = if count
 			then UDim2.fromOffset(400, 100 + count * Panel.FEW)
-			else UDim2.new(0, 440, 1, -80)
+			else UDim2.new(0, 440, 1, -76)
 	end,
 	note = "What you turn is written to Studio's log, for us.",
 })
@@ -93,7 +107,7 @@ event.OnClientEvent:Connect(function(text: string)
 	if before ~= playing then
 		line.TextTransparency, line.TextSize = 0, 20
 		task.delay(1.5, function()
-			line.TextTransparency, line.TextSize = 0.3, 13
+			line.TextTransparency, line.TextSize = 0.1, 15
 		end)
 	end
 end)

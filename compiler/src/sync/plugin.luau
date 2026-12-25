@@ -1017,6 +1017,7 @@ local function screen(plugin: Plugin, relay: (heard: (any) -> ()) -> (string, an
 	side.Modal = true
 	side.Visible = false
 	side.Parent = gui
+	Panel.free(side)
 
 	local ask = nil
 	local show = nil

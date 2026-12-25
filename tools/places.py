@@ -382,9 +382,11 @@ def try_out(folder, out, baseplate, plain):
     copy = os.path.join(CACHE, "try", os.path.basename(os.path.abspath(folder)))
     shutil.rmtree(copy, ignore_errors=True)
     copy_game(folder, copy)
-    if not baseplate:
-        with open(os.path.join(copy, "no_baseplate.rivet"), "w") as f:
-            f.write(NO_BASEPLATE)
+    # Its end is no number: tools/here.py takes one for a pull request.
+    now = datetime.datetime.now(datetime.timezone.utc)
+    version = f"{os.path.basename(copy)}-try-{now:%d-%H%M}-g{run('git', 'rev-parse', '--short', 'HEAD').strip()}"
+    with open(os.path.join(copy, "try_version.rivet"), "w") as f:
+        f.write(f'{"" if baseplate else NO_BASEPLATE}workspace.SetAttribute("Version", "{version}")\n')
     place(os.path.join(ROOT, "compiler/target/release/rivet"), copy, fresh_template(), plain)
     shutil.copyfile(os.path.join(copy, "build/place.rbxl"), out)
     print(out)

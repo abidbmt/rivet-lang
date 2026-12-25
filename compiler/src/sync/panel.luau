@@ -134,6 +134,10 @@ function Panel.draw(root: Instance, tools)
 	local names = if own then { "ours", "yours" } else { "A", "B" }
 	local few = own
 	local c = colors()
+	if own then
+		-- Over a game, not in Studio's own window: read at a glance.
+		c.text, c.dim = Color3.fromRGB(235, 235, 235), Color3.fromRGB(190, 190, 190)
+	end
 	local state: any = { list = {}, values = {}, seq = 0, listed = 0 }
 	local rows = {}
 	local open: { [string]: boolean } = {}
@@ -281,7 +285,6 @@ function Panel.draw(root: Instance, tools)
 			Name = "Foot",
 			Position = UDim2.new(0, 2 * PAD, 1, -ROW - 2),
 			Size = UDim2.new(1, -3 * PAD, 0, ROW),
-			TextSize = TEXT,
 			TextColor3 = c.dim,
 			Text = tools.note,
 		}, frame)
@@ -623,6 +626,43 @@ function Panel.draw(root: Instance, tools)
 		end
 		return state
 	end
+end
+
+-- Gives the player the mouse and its pointer while `side`, which lies over the
+-- game, is seen: a game that aims holds the one and hides the other. What the
+-- game had is back once `side` is gone.
+function Panel.free(side: GuiObject)
+	local RunService = game:GetService("RunService")
+	local UserInputService = game:GetService("UserInputService")
+	local held, hidden, each = nil, false, nil
+	side:GetPropertyChangedSignal("Visible"):Connect(function()
+		if side.Visible and not each then
+			-- Again each frame: the game may take it back, and gets what it
+			-- asked for last.
+			local function free()
+				if UserInputService.MouseBehavior ~= Enum.MouseBehavior.Default then
+					held = UserInputService.MouseBehavior
+					UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+				end
+				if not UserInputService.MouseIconEnabled then
+					hidden = true
+					UserInputService.MouseIconEnabled = true
+				end
+			end
+			free()
+			each = RunService.RenderStepped:Connect(free)
+		elseif not side.Visible and each then
+			each:Disconnect()
+			each = nil
+			if held then
+				UserInputService.MouseBehavior = held
+			end
+			if hidden then
+				UserInputService.MouseIconEnabled = false
+			end
+			held, hidden = nil, false
+		end
+	end)
 end
 
 -- What changed between two answers, as a line for the player's screen.

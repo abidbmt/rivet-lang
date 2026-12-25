@@ -114,10 +114,10 @@ In play, a small line says the keys. **I** opens the panel, with a button for ev
 Each slider they let go of is a line in Studio's output, and so in its log, with what it was, what it is and when:
 
 ```text
-RIVET-HERE 1766650000-number3 number 0/0 game=coins version=none file=main.rivet name=FALL from=12 to=20 ours=12 at=41.3
+RIVET-HERE 1766650000-number3 number 0/0 game=coins version=code-9f3a61c07be2d584 file=main.rivet name=FALL from=12 to=20 ours=12 at=41.3
 ```
 
-`from` is what it was before this pull, `ours` what the game came with, and `at` the seconds since the match began.
+`from` is what it was before this pull, `ours` what the game came with, and `at` the seconds since the match began. `version` is the workspace's attribute `Version`, when the game sets one, and otherwise a name for the code that every change to it changes.
 
 The panel runs in Studio alone. Should such a place ever be published, no player sees it, but its numbers are read from a table all the same, so publish with `rivet publish`.
 
