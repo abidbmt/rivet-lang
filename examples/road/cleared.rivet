@@ -60,25 +60,29 @@ test("the road is cleared place after place, the truck gets through, and it goes
     expect(orders.name == "the mud")
 }
 
-test("with the next place far away, one of them comes to meet us") {
+test("a place is ours when one of our cars is there, and with the next one far away somebody comes to meet us") {
     let ana = await join("Ana")
     await task.wait(1)
     let (_, car) = numbered(man_led_by(ana)!.seat!.car)!
 
-    -- Two places are cleared from the camp.
-    for _ in 1..2 {
-        for one in theirs() {
-            with_crew(one).lost = true
-        }
-
-        await task.wait(2)
+    for one in theirs() {
+        with_crew(one).lost = true
     }
 
-    expect(orders.name == "the ford")
-    let far = orders.at - car.motion.at.X
-    let away = theirs().map(|one| (one.motion.at.Position - car.motion.at.Position).Magnitude)
-    print("they are {away} m away, and the ford {far}")
+    await task.wait(2)
+    expect(orders.name == "the first bend" and orders.open)
+    put(car, -600)
+    await task.wait(1)
+    expect(orders.name == "the second bend" and not orders.open)
 
-    -- From how near depends on where nobody of ours sees him.
-    expect(far > 400 and away.any(|one| one < far - 50))
+    -- Back at the camp nobody of theirs is near.
+    put(car, -690)
+    await task.wait(1)
+    let before = theirs()[1].motion.at.X
+    await task.wait(14)
+    let after = theirs()[1].motion.at.X
+    print("he came from {before} to {after}")
+
+    -- Uphill from a stand he is slow.
+    expect(after < before - 5)
 }

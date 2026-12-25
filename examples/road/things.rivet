@@ -92,6 +92,9 @@ pub struct Kept {
     -- The car that a player got out of. It waits for him.
     got_out_of: int = 0
 
+    -- Since which step a player's man is down, 0 while he isn't.
+    down_since: int = 0
+
     -- The step at which a car is put back onto the road, 0 for none.
     put_back: int = 0
 }

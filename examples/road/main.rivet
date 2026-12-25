@@ -11,7 +11,7 @@ use picture.{draw_picture}
 use programs.{run_programs}
 use rivet.daylight.{show_sky}
 use rivet.sky.{Weather, sky}
-use seats.{free, get_out, numbered, sit}
+use seats.{free, get_out, go_on, numbered, sit}
 use shots.{draw_shots, see}
 use skin.{load_skins}
 use things.{Mover}
@@ -25,6 +25,7 @@ use world.{build, draw_valley}
 arena.before = |tick| {
     umpire(tick)
     run_front(tick)
+    go_on(tick)
     run_programs(tick)
 }
 
