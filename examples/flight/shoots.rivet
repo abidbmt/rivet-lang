@@ -20,6 +20,15 @@ pub client fn eye_way() -> Vector3 {
     seeker.eye
 }
 
+-- Whether a missile would leave now, with something before its eye.
+pub client fn eye_holds(near: Near) -> bool {
+    seeker.holds and ready(near)
+}
+
+client fn ready(near: Near) -> bool {
+    near.missiles > 0 and near.wheels.rests == 0 and near.wreck == 0 and near.gun.falls == 0
+}
+
 -- Why no missile leaves just now, if one can't.
 pub client fn stays_because(near: Near) -> string? {
     if near.missiles == 0 {
@@ -43,9 +52,8 @@ pub client fn aim_missile(camera: Camera, near: Near, body: Body, locked: Vector
     }
 
     look(seeker, body, locked, hot, dt)
-    let ready = near.missiles > 0 and near.wheels.rests == 0 and near.wreck == 0 and near.gun.falls == 0
-    hear_eye(seeker.strong, seeker.holds, ready)
-    show_eye(camera, if ready and seeker.holds { seeker.eye } else { nil })
+    hear_eye(seeker.strong, seeker.holds, ready(near))
+    show_eye(camera, if eye_holds(near) { seeker.eye } else { nil })
 }
 
 pub client fn show_weapons(body: Body, clock: number, moved: bool, dt: number) {

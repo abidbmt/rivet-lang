@@ -15,7 +15,7 @@ use pilot.{Both, Grey, Helper, flees, fly_both, grey_pilot, press, turned}
 use gun.{REACH, sight}
 use plane.{Aircraft, Near, Said, begin, put, rules, start, too_fast, waits}
 use plumes.{flares_seen}
-use shoots.{aim_missile, bursts_there, eye_way, leaves_there, missiles, show_weapons, stays_because, throws_there}
+use shoots.{aim_missile, bursts_there, eye_holds, eye_way, leaves_there, missiles, show_weapons, stays_because, throws_there}
 use sense.{Wake, dark, felt, leave, tremble}
 use screens.{show_screens}
 use sticks.{bend, feet_and_power, flown_by}
@@ -478,6 +478,7 @@ client fn launches() -> string? {
 
     if because == nil {
         screen.hands.launch.press()
+        hints.done.add(.Missile)
     }
 
     because
@@ -930,6 +931,7 @@ client fn hint_of(near: Near, body: Body, target: Body?, range: number, at: CFra
         off: if way.Magnitude > 1 { math.deg(at.LookVector.Angle(way)) } else { 0 },
         unseen: unseen,
         below: under and looks,
+        holds: eye_holds(near),
         throttle: throttle,
         flown: flown,
     )

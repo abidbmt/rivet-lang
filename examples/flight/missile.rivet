@@ -258,7 +258,7 @@ test("it hits who flies straight, mostly who turns, and seldom who throws flares
     let dice = Random(7)
     let shares: [Does: number] = [:]
 
-    for does in [Does.Straight, .Turns, .Flares] {
+    for does in Does.cases {
         var hits = 0
         var line = ""
 
