@@ -1,0 +1,183 @@
+use dressed.{shade}
+use field.{LONG, Stuff, WIDE}
+use hills.{field_of, of_field}
+use numbers.{METRE}
+use soil.{lane_at, soil_at, track_at}
+use valley.{Place, flats, from_road, road}
+
+-- What the valley's ground is made of at each place, in metres. It is flat, as the evening's rules have it.
+
+pub enum Under {
+    Grass
+    Dry
+    Stubble
+    Soil
+    Litter
+    Mud
+    Track
+
+    -- The farm's own grass.
+    Yard
+
+    -- Under the stream.
+    Bed
+
+    -- What it shows of place/MaterialService/, and what that is laid over with. None of it is `Grass`, on which Roblox
+    -- grows blades of its own, as high as a knee.
+    fn look(self) -> (Enum.Material, string, Color3) {
+        match self {
+            Grass => (.LeafyGrass, "ValleyTurf", Color3.fromRGB(184, 192, 164))
+            Dry => (.LeafyGrass, "ValleyTurf", Color3.fromRGB(196, 184, 146))
+            Stubble => (.LeafyGrass, "ValleyTurf", Color3.fromRGB(228, 200, 148))
+            Soil => (.Ground, "Track", Color3.fromRGB(224, 196, 160))
+            Litter => (.Mud, "Mud", Color3.fromRGB(226, 190, 150))
+            Mud => (.Mud, "Mud", Color3.new(1, 1, 1))
+            Track => (.Ground, "Track", Color3.new(1, 1, 1))
+            Yard => (.LeafyGrass, "ValleyTurf", Color3.fromRGB(168, 180, 146))
+            Bed => (.Mud, "Mud", Color3.fromRGB(150, 150, 140))
+        }
+    }
+}
+
+let ROAD = road()
+let WATERS = flats().filter(|flat| flat.stuff == .Water)
+let CAMP = Place.Camp.at() / METRE
+let FARM = Place.Farm.at() / METRE
+
+-- The other places, where people live: their ground is trodden.
+let LIVED = [Place.Ford, .Sawmill, .Hamlet, .Depot].map(|place| place.at() / METRE)
+
+-- From 0 to 1, in patches as large as `size` metres.
+fn patchy(x: number, z: number, size: number, which: number) -> number {
+    math.clamp(math.noise(x / size, z / size, which) * 0.9 + 0.5, 0, 1)
+}
+
+-- What lies within twelve metres of a square of ground: most squares have neither.
+struct Near {
+    road: bool
+    stream: bool
+}
+
+let SQUARE = 16         -- metres
+let REACH = SQUARE * 0.71 + 12
+
+fn wets(x: number, z: number, more: number) -> bool {
+    WATERS.any(|flat| {
+        let off = CFrame.Angles(0, -flat.turn, 0) * (Vector3(x, 0, z) - flat.at / METRE)
+        math.abs(off.X) < flat.size.X / METRE / 2 + more and math.abs(off.Z) < flat.size.Z / METRE / 2 + more
+    })
+}
+
+fn all_near() -> [Vector3: Near] {
+    let nears: [Vector3: Near] = [:]
+    let east = math.ceil(LONG / METRE / SQUARE)
+    let south = math.ceil(WIDE / METRE / SQUARE)
+
+    for i in -east..east {
+        for j in -south..south {
+            let (x, z) = ((i + 0.5) * SQUARE, (j + 0.5) * SQUARE)
+            let road = from_road(ROAD, x, z) < REACH
+            let stream = wets(x, z, REACH)
+
+            if road or stream {
+                nears[Vector3(i, 0, j)] = Near(road: road, stream: stream)
+            }
+        }
+    }
+
+    nears
+}
+
+let nears = all_near()
+
+fn near(x: number, z: number) -> Near? {
+    nears[Vector3(math.floor(x / SQUARE), 0, math.floor(z / SQUARE))]
+}
+
+-- How far a place is from the road's middle, or 100 where the road is not near.
+pub fn off_road(x: number, z: number) -> number {
+    if near(x, z)?.road ?? false { from_road(ROAD, x, z) } else { 100 }
+}
+
+pub fn in_stream(x: number, z: number, more: number = 0) -> bool {
+    (near(x, z)?.stream ?? false) and wets(x, z, more)
+}
+
+-- The farm's lane and its track go on until they meet the road. From the farm's middle.
+fn on_way(x: number, z: number) -> bool {
+    x > -99 and x < -50 and math.abs(z - lane_at(x)) < 1.3 or math.abs(x) > 50 and x > -92 and x < 101 and math.abs(z - track_at(x)) < 1.4
+}
+
+fn trodden(rough: number) -> Under {
+    if rough < 0.3 { .Mud } else if rough < 0.6 { .Track } else { .Dry }
+}
+
+pub fn under(x: number, z: number) -> Under {
+    let rough = patchy(x, z, 3.2, 1) * 0.65 + patchy(x, z, 1.1, 2) * 0.35
+    let off = off_road(x, z)
+
+    -- Two ruts, grass between them, and grass that comes in from both sides. The bridge is part of it.
+    if off < 0.35 + rough * 0.35 {
+        return .Dry
+    }
+
+    if off < 1.6 {
+        return if rough < 0.27 { .Mud } else { .Track }
+    }
+
+    if off < 3.4 and rough < 0.44 {
+        return .Track
+    }
+
+    if off > 3.6 {
+        if in_stream(x, z) {
+            return .Bed
+        }
+
+        if in_stream(x, z, 1 + rough * 2) {
+            return .Mud
+        }
+    }
+
+    let farm = Vector3(x, 0, z) - FARM
+
+    if math.max(math.abs(farm.X), math.abs(farm.Z)) < 50 + rough * 10 {
+        return match soil_at(farm.X, farm.Z, 1) {
+            Grass => .Yard
+            Dry => .Yard
+            Mud => .Mud
+            Track => .Track
+        }
+    }
+
+    if on_way(farm.X, farm.Z) {
+        return if rough < 0.42 { .Mud } else { .Track }
+    }
+
+    let here = Vector3(x, 0, z)
+
+    if (here - CAMP).Magnitude < 30 + rough * 14 or LIVED.any(|at| (here - at).Magnitude < 20 + rough * 14) {
+        return trodden(rough)
+    }
+
+    if shade(x, z) > rough {
+        return .Litter
+    }
+
+    if off < 9 {
+        return if rough < 0.55 { .Dry } else { .Grass }
+    }
+
+    let (i, j) = field_of(x, z)
+    let roll = of_field(i, j, 4)
+
+    if roll < 0.3 {
+        .Stubble
+    } else if roll < 0.36 {
+        .Soil
+    } else if patchy(x, z, 14, 3) < 0.3 + roll * 0.4 {
+        .Dry
+    } else {
+        .Grass
+    }
+}

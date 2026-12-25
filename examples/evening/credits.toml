@@ -21,3 +21,435 @@ maker = "344 Audio, 3maze, Alexander Kopeikin, Articulated Sounds, Audiobeast, A
 source = "https://sonniss.com/gameaudiogdc"
 license = "Sonniss GameAudioGDC, free in games"
 taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/"]
+name = "The house, the walls, the hills and how it is put together"
+maker = "Rivet"
+source = "scripts of our own, kept with the project"
+license = "ours"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "WoodenTable_01"
+maker = "Ethan Place"
+source = "https://polyhaven.com/a/WoodenTable_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "painted_wooden_chair_01"
+maker = "Kuutti Siitonen"
+source = "https://polyhaven.com/a/painted_wooden_chair_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "painted_wooden_cabinet"
+maker = "Kirill Sannikov"
+source = "https://polyhaven.com/a/painted_wooden_cabinet"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "vintage_cabinet_01"
+maker = "Rico Cilliers"
+source = "https://polyhaven.com/a/vintage_cabinet_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "barrel_stove"
+maker = "MP"
+source = "https://polyhaven.com/a/barrel_stove"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "metal_jug"
+maker = "Anzor Lezhava"
+source = "https://polyhaven.com/a/metal_jug"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "wooden_bucket_01"
+maker = "James Ray Cock"
+source = "https://polyhaven.com/a/wooden_bucket_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "wooden_bucket_02"
+maker = "James Ray Cock"
+source = "https://polyhaven.com/a/wooden_bucket_02"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "old_tyre"
+maker = "MP"
+source = "https://polyhaven.com/a/old_tyre"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "rusted_spade_01"
+maker = "Blemonade"
+source = "https://polyhaven.com/a/rusted_spade_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "wooden_axe"
+maker = "Ulan Cabanilla"
+source = "https://polyhaven.com/a/wooden_axe"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "watering_can_metal_01"
+maker = "Charles Nderitu"
+source = "https://polyhaven.com/a/watering_can_metal_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "wicker_basket_01"
+maker = "Kuutti Siitonen"
+source = "https://polyhaven.com/a/wicker_basket_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "wooden_lantern_01"
+maker = "James Ray Cock"
+source = "https://polyhaven.com/a/wooden_lantern_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "brass_pot_01"
+maker = "Rico Cilliers"
+source = "https://polyhaven.com/a/brass_pot_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "wooden_crate_01"
+maker = "James Ray Cock"
+source = "https://polyhaven.com/a/wooden_crate_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "wooden_broom"
+maker = "Balen"
+source = "https://polyhaven.com/a/wooden_broom"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "dry_branches_medium_01"
+maker = "Rico Cilliers"
+source = "https://polyhaven.com/a/dry_branches_medium_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "rubber_boots"
+maker = "L"
+source = "https://polyhaven.com/a/rubber_boots"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "pot_enamel_01"
+maker = "Kuutti Siitonen"
+source = "https://polyhaven.com/a/pot_enamel_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "mantel_clock_01"
+maker = "Yann Kervran, Rico Cilliers"
+source = "https://polyhaven.com/a/mantel_clock_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "metal_jerrycan"
+maker = "Sean Buckley"
+source = "https://polyhaven.com/a/metal_jerrycan"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "old_bed_frame"
+maker = "Luca B"
+source = "https://polyhaven.com/a/old_bed_frame"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/house.glb"]
+name = "wooden_bowl_01"
+maker = "Oliver Harries"
+source = "https://polyhaven.com/a/wooden_bowl_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/kit.glb"]
+name = "celandine_01"
+maker = "Rob Tuytel, Rico Cilliers"
+source = "https://polyhaven.com/a/celandine_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/kit.glb"]
+name = "dandelion_01"
+maker = "Rob Tuytel, Rico Cilliers"
+source = "https://polyhaven.com/a/dandelion_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/kit.glb"]
+name = "fern_02"
+maker = "Rob Tuytel, Rico Cilliers"
+source = "https://polyhaven.com/a/fern_02"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/kit.glb"]
+name = "grass_medium_01"
+maker = "Rob Tuytel, Rico Cilliers"
+source = "https://polyhaven.com/a/grass_medium_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/kit.glb"]
+name = "grass_medium_02"
+maker = "Rico Cilliers"
+source = "https://polyhaven.com/a/grass_medium_02"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/kit.glb"]
+name = "nettle_plant"
+maker = "Rob Tuytel, Rico Cilliers"
+source = "https://polyhaven.com/a/nettle_plant"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/kit.glb"]
+name = "shrub_01"
+maker = "Rico Cilliers"
+source = "https://polyhaven.com/a/shrub_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/kit.glb"]
+name = "weed_plant_02"
+maker = "Rob Tuytel, Rico Cilliers"
+source = "https://polyhaven.com/a/weed_plant_02"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/grain/"]
+name = "rock_08"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/rock_08"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/grain/"]
+name = "rough_wood"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/rough_wood"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/grain/"]
+name = "white_plaster_rough_01"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/white_plaster_rough_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/grain/"]
+name = "bark_brown_02"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/bark_brown_02"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/grain/"]
+name = "wood_peeling_paint_weathered"
+maker = "Rob Tuytel, Dimitrios Savva"
+source = "https://polyhaven.com/a/wood_peeling_paint_weathered"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/grain/"]
+name = "brown_mud_03"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/brown_mud_03"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/grain/"]
+name = "forrest_ground_01"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/forrest_ground_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/grain/"]
+name = "grass_path_3"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/grass_path_3"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/sky/"]
+name = "evening_road_01_puresky"
+maker = "Sergej Majboroda (photo), Jarod Guest (sky edits)"
+source = "https://polyhaven.com/a/evening_road_01_puresky"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/place/grain/"]
+name = "withered_grass"
+maker = "Charlotte Baglioni"
+source = "https://polyhaven.com/a/withered_grass"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/valley/grown.glb", "art/valley/built.glb", "art/valley/ground.glb"]
+name = "The valley's trees, hedges, houses, camp and grounds, with the pictures below in them"
+maker = "Rivet"
+source = "art/valley/src"
+license = "ours"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/valley/grain/wall-color.jpg", "art/valley/grain/wall-normal.jpg", "art/valley/grain/wall-rough.jpg", "art/valley/grain/lime-color.jpg", "art/valley/grain/lime-normal.jpg", "art/valley/grain/lime-rough.jpg"]
+name = "rock_08, cut into stones by art/valley/src/pictures.py"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/rock_08"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/valley/grain/rubble-color.jpg", "art/valley/grain/rubble-normal.jpg", "art/valley/grain/rubble-rough.jpg"]
+name = "broken_wall, changed"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/broken_wall"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/valley/grain/slate-color.jpg", "art/valley/grain/slate-normal.jpg", "art/valley/grain/slate-rough.jpg"]
+name = "grey_roof_01, changed"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/grey_roof_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/valley/grain/planks-color.jpg", "art/valley/grain/planks-normal.jpg", "art/valley/grain/planks-rough.jpg"]
+name = "weathered_planks, changed"
+maker = "Dario Barresi, Dimitrios Savva"
+source = "https://polyhaven.com/a/weathered_planks"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/valley/grain/bark-color.jpg", "art/valley/grain/bark-normal.jpg", "art/valley/grain/bark-rough.jpg"]
+name = "jolcham_oak_bark_01, changed"
+maker = "Charlotte Baglioni"
+source = "https://polyhaven.com/a/jolcham_oak_bark_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/valley/grain/iron-color.jpg", "art/valley/grain/iron-normal.jpg", "art/valley/grain/iron-rough.jpg"]
+name = "corrugated_iron_02, changed"
+maker = "Jenelle van Heerden, Sergej Majboroda"
+source = "https://polyhaven.com/a/corrugated_iron_02"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/valley/grain/cloth-color.jpg", "art/valley/grain/cloth-normal.jpg", "art/valley/grain/cloth-rough.jpg"]
+name = "hessian_230, changed"
+maker = "colormass, Rico Cilliers"
+source = "https://polyhaven.com/a/hessian_230"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/valley/grain/stubble-color.jpg", "art/valley/grain/stubble-normal.jpg", "art/valley/grain/stubble-rough.jpg"]
+name = "withered_grass, changed"
+maker = "Charlotte Baglioni"
+source = "https://polyhaven.com/a/withered_grass"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/valley/grain/turf-color.jpg", "art/valley/grain/turf-normal.jpg", "art/valley/grain/turf-rough.jpg"]
+name = "forrest_ground_01, changed"
+maker = "Rob Tuytel"
+source = "https://polyhaven.com/a/forrest_ground_01"
+license = "CC0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["art/valley/props.glb"]
+name = "old_military_crate, wooden_military_crate, metal_jerrycan_green, Barrel_01, old_tyre and wine_barrel_01, with fewer triangles"
+maker = "Jack Mavar, Prabhjinder Singh, Ulan Cabanilla, Jorge Camacho, MP and James Ray Cock"
+source = "https://polyhaven.com/models"
+license = "CC0"
+taken = "2026-12-24"

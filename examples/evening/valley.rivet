@@ -3,6 +3,7 @@ use farm.{farm, roof}
 use field.{Field, Flat, LONG, Stuff, WIDE, strip}
 use numbers.{METRE}
 use rivet.boxes.{Boxes, Hole, door, window}
+use roadside.{roadside}
 
 -- The valley: the camp in the west and five places along one road, about 280 metres from one to the next.
 
@@ -135,7 +136,23 @@ pub fn valley() -> Field {
     depot(field)
     field.from(0, 0)
     country(field)
+    roadside(field, road())
+    banks(field)
     field
+}
+
+-- Earth in every hedge and bush, or a man could stand in it and see out unseen.
+fn banks(field: Field) {
+    let earth = field.boxes.filter(|box| box.stuff == .Ground)
+
+    for box in field.boxes.filter(|box| box.stuff == .Leaves and box.bottom < 0.1 * METRE) {
+        let size = box.size / METRE
+        let high = if size.Y > 1.4 { 0.95 } else { 0.5 }
+
+        if not earth.any(|other| math.abs(other.at.X - box.at.X) + math.abs(other.at.Z - box.at.Z) < 0.5 * METRE) {
+            field.box(box.at.X / METRE, 0, box.at.Z / METRE, size.X * 0.98, high, size.Z * 0.98, .Ground, turn: math.deg(box.turn))
+        }
+    }
 }
 
 fn at(field: Field, place: Place) {

@@ -56,7 +56,7 @@ pub fn shown_as(box: Box[Stuff]) -> Shown {
         Stone => if near_to(size.Y, 1.15) and near_to(thick, 0.45) { .Wall } else if near_to(size.Y, 2.6) { .Edge } else if in_barn(at) { .Barn } else { .Grey }
         Leaves => if near_to(size.X, 3.4) { .Crown } else { .Hedge }
         Wood => if near_to(size.X, 0.55) and near_to(size.Y, 3.2) { .Trunk } else if in_barn(at) and (near_to(size.X, 1.2) or thick > 3) { .Barn } else if thick < 0.31 { .Boards } else { .Grey }
-        Steel | Ground => .Grey
+        _ => .Grey
     }
 }
 
