@@ -351,7 +351,7 @@ pub fn tuft_at(field: Field, x: number, z: number) -> Stood? {
 
     let soil = soil_at(x, z, 1)
 
-    if off_road(x, z) < 1.2 or off_path(x, z) < 0.8 or (soil != .Grass and soil != .Dry) and roll > 0.03 {
+    if off_road(x, z) < 1.2 or off_path(x, z) < 0.8 or ((soil != .Grass and soil != .Dry) and roll > 0.03) {
         return nil
     }
 

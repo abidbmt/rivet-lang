@@ -434,7 +434,7 @@ pub fn fight(fighter: Fighter, tick: int) {
         give_up(fighter.number)
     }
 
-    if fighter.stays or car.burning or needs_hands(car) and fighter.sure == 0 and car.motion.speed.Magnitude < 0.5 {
+    if fighter.stays or car.burning or (needs_hands(car) and fighter.sure == 0 and car.motion.speed.Magnitude < 0.5) {
         stand(fighter.driver, mover.hands)
     } else {
         steer(fighter, car, mover.hands, tick)

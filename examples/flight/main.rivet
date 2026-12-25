@@ -616,7 +616,7 @@ client fn hint_of(near: Near, body: Body, target: Body?, range: number, at: CFra
 
     let now = hints.now
 
-    if push > 0 and now == .Faster or push < 0 and now == .Slower or near.stick.brake and now == .Brake {
+    if (push > 0 and now == .Faster) or (push < 0 and now == .Slower) or (near.stick.brake and now == .Brake) {
         hints.done.add(now!)
     }
 

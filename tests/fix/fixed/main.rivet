@@ -44,6 +44,12 @@ let scores = [3, 5, 3]
 scores.sort(|a, b| a > b)
 print(scores.len())
 
+fn leaves(night: bool, hurt: bool, calls: int) -> bool {
+    (night and calls == 0) or hurt
+}
+
+print(leaves(true, false, 0))
+
 fn halfway(low: number, high: number) -> number {
     math.lerp(low, high, 0.5)
 }

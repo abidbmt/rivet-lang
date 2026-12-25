@@ -675,7 +675,7 @@ pub fn pass(tick: int) {
         18 => {
             carers_think(evening)
 
-            if not evening.alone or now.part != .Boards and now.part != .Rides {
+            if not evening.alone or (now.part != .Boards and now.part != .Rides) {
                 truck_thinks(evening)
             }
         }
