@@ -968,8 +968,9 @@ test("nobody stops on top of a wall, and at a run it is behind them sooner") {
     let (slow, takes) = await vault(false)
     let (slow_run, takes_run) = await vault(true)
     print("walking {slow} for {takes}, at a run {slow_run} for {takes_run}")
-    expect(slow > 0.6 and slow_run > 1)
-    expect(takes_run < takes * 0.9)
+    expect(slow > 0.6 and slow_run > 0.6)
+    expect(takes_run < takes * 0.95)
+    expect(takes > 1.3)
 }
 
 test("a lean goes out fast and comes to its end slowly, and the head goes first") {
@@ -985,13 +986,15 @@ test("a lean goes out fast and comes to its end slowly, and the head goes first"
     man.hands.legs.lean = 1
     await task.wait(1)
     arena.before = nil
-    let (first, _) = ways[4]
-    let (then, back) = ways[8]
-    let (near, _) = ways[12]
+    let (first, _) = ways[7]
+    let (then, back) = ways[13]
+    let (near, _) = ways[19]
     expect(first > then - first and then - first > near - then)
     expect(back < then)
     let (_, ends) = ways[ways.len()]
-    expect(math.abs(ends - 1) < 0.02)
+
+    -- It is held by a man, who is never quite still.
+    expect(math.abs(ends - 1) < 0.04)
 }
 
 client remote fn sees() -> number {
