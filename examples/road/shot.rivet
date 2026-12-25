@@ -64,7 +64,8 @@ test("the same shot tells the same story, and armour of both kinds") {
                 for _ in 1..2 {
                     let one = new_machine(table)
                     let stages = hit(one, shell, from, (to - from).Unit * speed_at(shell, 500), 7, sway: 0.03)
-                    told.push(story(one, shell, 500, stages))
+                    let its = story(one, shell, 500, stages)
+                    told.push("{its.what} {its.how}")
                     drives = able(one).drive
                 }
 
