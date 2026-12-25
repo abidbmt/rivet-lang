@@ -141,7 +141,9 @@ fn an_hour_in_one_go_says_what_never_stops_growing() {
     for game in ["steady", "left"] {
         let (passed, said) = hour(&format!("tests/random-play/{game}.rivet"));
         assert!(passed && said.contains("no faults"), "{said}");
-        // The least the server held at once, early and late.
+        // The least the server held at once, early and late. A table of the
+        // test server that has doubled makes it a third more in some plays;
+        // each fault these two are for made it 1.9 times as much or more.
         let least = |from: f64, to: f64| {
             said.lines()
                 .map(|l| {
@@ -155,7 +157,7 @@ fn an_hour_in_one_go_says_what_never_stops_growing() {
         };
         let (early, late) = (least(6.0, 16.0), least(36.0, 46.0));
         assert!(
-            late < early * 1.2,
+            late < early * 1.6,
             "{game}: {early} MB, then {late} MB\n{said}"
         );
     }
