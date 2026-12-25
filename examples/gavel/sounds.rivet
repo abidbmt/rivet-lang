@@ -1,0 +1,60 @@
+use rules.{PLINTH, BLOCK}
+use look.{GOLD, OAK}
+use rivet.sound.{Recording, play}
+use rivet.effect.{Effect, Flare, show, sparks, puff}
+
+-- The sounds, from Roblox's own library.
+pub asset struct Sounds {
+    @id(10128760939)
+    chime: Sound
+
+    @id(9116653976)
+    thud: Sound
+
+    @id(9120972444)
+    swish: Sound
+}
+
+client let KNOCK = Recording(file: Sounds.thud, speed: 1.5, near: 12, carries: 90, says: .Much)
+client let BID = Recording(file: Sounds.swish, loud: 0.4, speed: 1.3, near: 10, carries: 80)
+client let GOING = Recording(file: Sounds.chime, loud: 0.35, speed: 2, says: .Little)
+client let OUTBID = Recording(file: Sounds.chime, speed: 0.6, says: .Much)
+client let WON = Recording(file: Sounds.chime, speed: 1.2, says: .Much)
+
+-- What only you hear.
+pub enum Cue {
+    Outbid
+    Won
+}
+
+pub client remote fn heard(cue: Cue) {
+    play(match cue {
+        Outbid => OUTBID
+        Won => WON
+    })
+}
+
+pub client remote fn bid_rang() {
+    play(BID, PLINTH)
+}
+
+-- The last three seconds of a lot.
+pub client remote fn going() {
+    play(GOING)
+}
+
+-- The gavel hits its block, and a lot that sold sparkles on its plinth.
+pub client remote fn struck(sold: bool) {
+    let knock = Effect(
+        matters: .Much,
+        bursts: [puff(1.6, 0.5, color: OAK, count: 6)],
+        sound: |at| play(KNOCK, at),
+    )
+
+    show(knock, BLOCK)
+
+    if sold {
+        let taken = Effect(bursts: [sparks(30)], flare: Flare(color: GOLD, bright: 4, reach: 18, lasts: 0.5))
+        show(taken, PLINTH + Vector3(0, 1.5, 0))
+    }
+}

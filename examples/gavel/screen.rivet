@@ -1,14 +1,17 @@
-use rules.{opening, next_bid, collection_worth, title, rarity}
-use look.{PANEL, LIGHT, GOLD, GREEN, DIM, rarity_color, rarity_name}
+use rules.{MARROW, next_bid, collection_worth, title}
+use look.{PANEL, LIGHT, GOLD, GREEN, DIM}
 use collector.{Collector}
 use rivet.note.{note}
-use auction.{Stage, Lot, lot, sales, board, bid}
+use auction.{Stage, Lot, Lesson, lot, sales, board, bid}
+use rivet.goals.{Ask, teach}
+use rivet.window.{fit}
+use rivet.text.{grouped}
 
 client fn headline() -> string {
     match lot.stage {
         Waiting => "Waiting for collectors"
         Open => "Lot {lot.number}: {lot.curio.name()}"
-        Sold(to, price) => "Sold to {to} for {price}!"
+        Sold(to, price) => "Sold to {to} for {grouped(price)}!"
         Unsold => "No sale: the {lot.curio.name()} goes back"
     }
 }
@@ -18,8 +21,8 @@ client fn bid_text() -> string {
         return ""
     }
 
-    let leader = lot.leader ?? return "Opening at {opening(lot.curio)}"
-    "{lot.bid} coins, {leader}"
+    let leader = lot.leader ?? return "Opening at {grouped(lot.curio.opening())}"
+    "{grouped(lot.bid)} coins, {leader}"
 }
 
 client fn clock_text() -> string {
@@ -41,7 +44,7 @@ client fn mine(name: string?) -> bool {
 
 client fn bid_button(raise: int, x: int) -> TextButton {
     let button = TextButton(
-        Text: "Bid {next_bid(lot.bid, lot.curio, raise)}",
+        Text: "Bid {grouped(next_bid(lot.bid, lot.curio, raise))}",
         Visible: lot.stage is .Open,
         Position: UDim2(0.5, x, 0, 152),
         Size: UDim2(0, 120, 0, 40),
@@ -64,12 +67,12 @@ client fn bid_button(raise: int, x: int) -> TextButton {
 client fn sale_text(i: int) -> string {
     let sale = sales[sales.len() + 1 - i]
     let who = sale.to ?? return "Lot {sale.number}: {sale.curio.name()}, unsold"
-    "Lot {sale.number}: {sale.curio.name()} to {who} for {sale.price}"
+    "Lot {sale.number}: {sale.curio.name()} to {who} for {grouped(sale.price)}"
 }
 
 client fn row_text(i: int) -> string {
     let row = board[i]
-    "{i}. {row.name}   {row.worth}   ({row.count})"
+    "{i}. {row.name}   {grouped(row.worth)}   ({row.count})"
 }
 
 client fn lot_panel() -> Frame {
@@ -88,13 +91,13 @@ client fn lot_panel() -> Frame {
             Position: UDim2(0, 12, 0, 8),
             Size: UDim2(1, -24, 0, 34),
             BackgroundTransparency: 1,
-            TextColor3: if lot.stage is .Open { rarity_color(lot.curio) } else { LIGHT },
+            TextColor3: if lot.stage is .Open { lot.curio.rarity().colour() } else { LIGHT },
             TextScaled: true,
             Font: .Fantasy,
         )
 
         TextLabel(
-            Text: if lot.stage is .Open { "{rarity_name(rarity(lot.curio))}, the catalogue says {lot.curio.worth()}" } else { "" },
+            Text: if lot.stage is .Open { "{lot.curio.rarity()}, the catalogue says {grouped(lot.curio.worth())}" } else { "" },
             Position: UDim2(0, 12, 0, 44),
             Size: UDim2(1, -24, 0, 20),
             BackgroundTransparency: 1,
@@ -125,13 +128,29 @@ client fn lot_panel() -> Frame {
     }
 }
 
+client fn purse_text() -> string {
+    let worth = collection_worth(Collector.mine.owned)
+    "{grouped(Collector.mine.coins)} coins    worth {grouped(worth)}    {title(worth)}"
+}
+
+client fn can_bid() -> bool {
+    lot.stage is .Open and not mine(lot.leader) and Collector.mine.coins >= next_bid(lot.bid, lot.curio, 10)
+}
+
 client {
+    teach(Lesson.cases, |lesson| match lesson {
+        Bid => Ask(text: "Press a bid button", needed: || can_bid(), done: || mine(lot.leader), wait: 1)
+        Outbid => Ask(text: "Outbid Old Marrow", needed: || lot.leader == MARROW and can_bid(), after: .Bid, wait: 1)
+    })
+
     let me = Players.LocalPlayer!
     let gui = await me.PlayerGui ?? return
 
     ScreenGui(Name: "Gavel", ResetOnSpawn: false, Parent: gui) {
+        fit()
+
         TextLabel(
-            Text: "{Collector.mine.coins} coins    worth {collection_worth(Collector.mine.owned)}    {title(collection_worth(Collector.mine.owned))}",
+            Text: purse_text(),
             Position: UDim2(0, 16, 0, 16),
             Size: UDim2(0, 420, 0, 30),
             BackgroundTransparency: 1,
@@ -199,16 +218,6 @@ client {
                 )
             }
         }
-
-        TextLabel(
-            Text: "Bid with the buttons. Old Marrow bids too, up to what a curio is worth to him.",
-            Position: UDim2(0.5, -300, 1, -34),
-            Size: UDim2(0, 600, 0, 20),
-            BackgroundTransparency: 1,
-            TextColor3: LIGHT,
-            TextStrokeTransparency: 0.6,
-            TextScaled: true,
-        )
 
         TextLabel(
             Text: note,
