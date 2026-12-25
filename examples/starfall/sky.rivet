@@ -4,7 +4,7 @@ use gatherer.{gather, bank, knock}
 use sounds.{landed}
 
 -- A star on its way down.
-pub entity struct Star {
+pub struct Star {
     part: Part
     at: Vector3
     speed: Vector3
@@ -12,7 +12,7 @@ pub entity struct Star {
 }
 
 -- A mote of stardust, thrown out where a star lands. Walk near it and it flies to you.
-pub entity struct Mote {
+pub struct Mote {
     at: Vector3
     speed: Vector3
     age: number = 0
@@ -20,6 +20,9 @@ pub entity struct Mote {
     dim: bool = false
     part: Part? = nil
 }
+
+let stars: [Star] = []
+let motes: [Mote] = []
 
 -- Somebody on the meadow this step, and where their feet are.
 struct Walker {
@@ -74,7 +77,7 @@ fn throw(at: Vector3, speed: Vector3, sky: Folder) {
         Parent: sky,
     )
 
-    Mote.add(at: at, speed: speed, part: part)
+    motes.push(Mote(at: at, speed: speed, part: part))
 }
 
 fn drop_star(sky: Folder) {
@@ -114,7 +117,7 @@ fn drop_star(sky: Folder) {
         )
     }
 
-    Star.add(part: part, at: from, speed: (aim - from).Unit * STAR_SPEED, size: size)
+    stars.push(Star(part: part, at: from, speed: (aim - from).Unit * STAR_SPEED, size: size))
 }
 
 -- A star lands: it breaks into motes, and anyone beside it is thrown clear, dropping dust.
@@ -138,30 +141,27 @@ fn land(at: Vector3, size: number, sky: Folder) {
 }
 
 fn step_stars(dt: number, sky: Folder) {
-    for star in Star {
+    stars.retain(|star| {
         star.at += star.speed * dt
 
         if star.at.Y > GROUND {
             star.part.Position = star.at
-            continue
+            return true
         }
 
-        let at = Vector3(star.at.X, GROUND, star.at.Z)
-        let size = star.size
         star.part.Destroy()
-        Star.remove(star)
-        land(at, size, sky)
-    }
+        land(Vector3(star.at.X, GROUND, star.at.Z), star.size, sky)
+        false
+    })
 }
 
 fn step_motes(dt: number) {
-    for mote in Mote {
+    motes.retain(|mote| {
         mote.age += dt
 
         if mote.age > MOTE_LIFE {
             mote.part?.Destroy()
-            Mote.remove(mote)
-            continue
+            return false
         }
 
         -- The nearest walker in reach pulls the mote in, and gathers it once it is close.
@@ -171,8 +171,7 @@ fn step_motes(dt: number) {
             if (walker.spot - mote.at).Magnitude < TAKE {
                 gather(walker.player)
                 mote.part?.Destroy()
-                Mote.remove(mote)
-                continue
+                return false
             }
         }
 
@@ -186,7 +185,7 @@ fn step_motes(dt: number) {
             drift(mote, dt)
         }
 
-        let part = mote.part ?? continue
+        let part = mote.part ?? return true
 
         if moving {
             part.Position = mote.at
@@ -196,7 +195,9 @@ fn step_motes(dt: number) {
             mote.dim = true
             part.Transparency = 0.6
         }
-    }
+
+        true
+    })
 }
 
 fn nearest(at: Vector3) -> Walker? {
@@ -242,7 +243,7 @@ pub fn run_sky() {
 }
 
 test("a mote thrown up falls, bounces and comes to rest on the ground") {
-    let mote = Mote.add(at: Vector3(0, 6, 0), speed: Vector3(4, 20, 0))
+    let mote = Mote(at: Vector3(0, 6, 0), speed: Vector3(4, 20, 0))
 
     for _ in 1..600 {
         drift(mote, 1 / 60)
@@ -251,22 +252,4 @@ test("a mote thrown up falls, bounces and comes to rest on the ground") {
     expect(mote.resting)
     expect(math.abs(mote.at.Y - (GROUND + MOTE_SIZE / 2)) < 0.001)
     expect(mote.at.X > 3)
-}
-
-test("motes are counted as they come and go") {
-    let a = Mote.add(at: Vector3(0, 1, 0), speed: Vector3(0, 0, 0))
-    let b = Mote.add(at: Vector3(5, 1, 0), speed: Vector3(0, 0, 0))
-    expect(Mote.len() == 2)
-    Mote.remove(a)
-    expect(Mote.len() == 1)
-    expect(not Mote.has(a))
-    expect(Mote.has(b))
-    var seen = 0
-
-    for mote in Mote {
-        seen += 1
-        expect(mote.at.X == 5)
-    }
-
-    expect(seen == 1)
 }

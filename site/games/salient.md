@@ -67,7 +67,7 @@ end
 ```
 
 ## slip: Damage for the wrong part
-guns.rivet: `hurt(victim, wound(gun, zone), by)` → `hurt(victim, wound(zone, gun), by)`
+guns.rivet: `hurt(victim, wound(round.gun, zone), round.by)` → `hurt(victim, wound(zone, round.gun), round.by)`
 
 In Luau the gun and the body part are both strings or numbers, so the swap runs, and every hit does the damage of a table lookup that gives nil.
 
