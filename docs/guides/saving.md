@@ -257,6 +257,7 @@ The answer is about the save as it was when you asked: everything in it by then 
 
 - **It waits as long as it takes.** While the store is down it keeps trying, for minutes if it must, and answers when it is written. So nothing has to be put back: the death stands, and is told late.
 - **As a player leaves,** `on Players.PlayerRemoving` still has the save. What it changes there is in the last save, and asking there is answered too.
+- **A server that shuts down, as for an update, makes everybody leave first.** `PlayerRemoving` runs for each player, and `game.BindToClose` says why only after it ([told by makers](https://devforum.roblox.com/t/maintaining-win-streak-on-bindtoclose/3134592); Roblox's pages don't say). So what a game takes from whoever leaves a fight, an update takes from all. The crypt [waits three seconds](../../examples/crypt/visit.rivet) with the save held, and takes nothing if the server stops.
 - **`false` means this server doesn't have the save:** it hasn't loaded yet, the player has left and the server couldn't write their last save before it closed, or another server took it over. Nothing more can be kept here, so say nothing.
 - **A server that stops before the answer** never reaches the next line. The save then holds the change or doesn't, and nobody was told.
 

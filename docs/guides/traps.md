@@ -334,4 +334,5 @@ Seen: 2026-12-25, Roblox 0.751.0.7511605
 - Models are white, then their pictures pop in: [Loading](loading.md).
 - A key does two things, or nothing, as O does under Roblox's own camera: [Keys Roblox uses too](input.md#keys-roblox-uses-too).
 - A player's screen gets `nil` for a part that is there: [Waiting for what isn't there yet](../tour/11-events.md#waiting-for-what-isnt-there-yet).
+- An update takes from everybody what a game takes from whoever leaves a fight: [Saving at once](saving.md#saving-at-once).
 - What Rivet itself can't do: [Not yet](../not-yet.md).
