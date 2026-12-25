@@ -51,7 +51,7 @@ Whoever is within 60 metres hears a player's own voice from that character's mou
 Two and a half men of theirs for each seat of ours hold the five places. They give one up when four in ten are left of them, or when they are three to one, and six to ten minutes later fourteen come for it again. A truck brings them nine more every nine minutes, until all have come.
 
 - **Far away they are numbers.** A group is a count that moves on the map, and becomes men 495 metres from the nearest of ours. Nobody is told of who stands past 450.
-- **A squad fights with a plan**, on both sides, and ours says it aloud. Its leader calls the first enemy, five seconds later he sends three men round them and keeps the rest firing, and once some of theirs have fallen they go in, a few at a time. [plans.rivet](plans.rivet) holds it.
+- **A squad fights with a plan**, on both sides, and ours says it aloud. Its leader calls the first enemy, five seconds later he sends three men round them and keeps the rest firing, and once some of theirs have fallen they go in, a few at a time. Those at the side stay down until all three are there. When they are thrown back, everybody stays down and fires before anybody goes again, and when the leader falls, the man nearest to him leads and the plan goes on. [plans.rivet](plans.rivet) holds it.
 - **A player has a part in it.** Whoever is nearest calls them by name to the wall, shows them whom to fire at, and takes them along when they go in ([beside.rivet](beside.rivet)).
 - **A place that is taken is held.** The leader says who watches which side, and nobody fires before those who come are near or fire themselves ([holds.rivet](holds.rivet)). They come straight on or from one side, and an attack that gets nowhere goes back after four minutes.
 - **Nobody moves without a reason that has a name:** an order, fire from the side, nothing to get behind, nobody to be seen, or his turn to go in. Once in a good place he stays there and fires.
@@ -130,12 +130,20 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 | [fast.rivet](fast.rivet) | An evening without bodies, a second a step |
 | [bodies.rivet](bodies.rivet) | The bodies of the programs: a task done by the same hands a player has |
 | [valley.rivet](valley.rivet), [farm.rivet](farm.rivet), [approach.rivet](approach.rivet), [field.rivet](field.rivet) | The camp and five places, the ground before the farm, and the list of boxes they are |
+| [roadside.rivet](roadside.rivet) | What one sees from the truck: hedges that close the view and open it, a barn, trees and telephone poles |
+| [dressed.rivet](dressed.rivet), [houses.rivet](houses.rivet) | What each box looks like: a shape of the farm's or the valley's, or the box itself in stone, wood or cloth under a roof |
+| [under.rivet](under.rivet), [look.rivet](look.rivet) | What lies underfoot, and each player's machine putting it all up: the ground, the shapes, the hills beyond, the grass near the eye |
+| [drawn.rivet](drawn.rivet) | Tests: what is drawn is what blocks, and nobody hides in a hedge unseen |
 | [ways.rivet](ways.rivet) | Where a man can stand, walk and hide, and the way from anywhere to anywhere |
 | [map.rivet](map.rivet) | The map in a player's hands |
 | [played.rivet](played.rivet), [cared.rivet](cared.rivet), [driven.rivet](driven.rivet), [fights.rivet](fights.rivet), [planned.rivet](planned.rivet), [dug.rivet](dug.rivet) | The tests |
+
+**The look comes from two other games.** `kit`, `built`, `pieces`, `stands` and `soil` are links to the [farm's](../farm/README.md) files, `mesh`, `squares`, `valley_kit` and `hills` to the [road's](../road/README.md), and so are `art/place`, `art/valley` and the materials in `place/`. After either has sent new shapes to Roblox, `python3 art/borrow.py` takes over their ids and whose work they are.
+
+**The boxes stay the rule.** Move a wall in valley.rivet or farm.rivet, and what is seen moves with it.
 
 A soldier who walks, holds a rifle and fires is the library's, the same as the farm's: `rivet.walk`, `rivet.rifle`, `rivet.bullet`, `rivet.boxes` and `rivet.hands`. [soldier.rivet](soldier.rivet) and [arena.rivet](arena.rivet) say what one is here, and [numbers.rivet](numbers.rivet) how it feels. [The guide](../../docs/guides/soldier.md) makes one from nothing.
 
 ## Whose work is in it
 
-The carbine, the hands and their clips are the farm's: see [its list](../farm/README.md#whose-work-is-in-it). The sounds are the farm's recordings, set louder from far off, since the evening fights at 200 metres ([sounds.rivet](sounds.rivet)); their makers are in [credits.toml](credits.toml). The truck's engine is the [road's](../road/README.md), worked out by a program.
+The carbine, the hands and their clips are the farm's: see [its list](../farm/README.md#whose-work-is-in-it). The sounds are the farm's recordings, set louder from far off, since the evening fights at 200 metres ([sounds.rivet](sounds.rivet)); their makers are in [credits.toml](credits.toml), with those of the farm's and the valley's pictures. The truck's engine is the [road's](../road/README.md), worked out by a program.

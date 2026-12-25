@@ -1,3 +1,4 @@
+use houses.{Face}
 use numbers.{METRE}
 use rivet.boxes.{Boxes}
 
@@ -65,8 +66,9 @@ pub fn strip(x: number, z: number, to_x: number, to_z: number, wide: number, stu
     )
 }
 
--- The parts players see: what stops a bullet is in `Solid`, what only hides is in `Leaves`.
-pub fn build(field: Field, flats: [Flat]) -> Folder {
+-- The parts that bullets and wheels meet: what stops a bullet is in `Solid`, what only hides is in `Leaves`. Players see
+-- those that have a face, and of the others the shapes that stand over them (look.rivet).
+pub fn build(field: Field, faces: [int: Face]) -> Folder {
     workspace.FindFirstChild("Baseplate")?.Destroy()
 
     let world = Folder(Name: "Valley") {
@@ -81,43 +83,36 @@ pub fn build(field: Field, flats: [Flat]) -> Folder {
             Size: Vector3(LONG / 2, 4, WIDE * 2.4),
             CFrame: CFrame((i - 1.5) * LONG / 2, -2, 0),
             Anchored: true,
-            Color: Stuff.Ground.grey(),
-            Material: .SmoothPlastic,
+            Transparency: 1,
+            CastShadow: false,
             Parent: solid,
         )
     }
 
-    for box in field.boxes {
-        Part(
+    for (i, box) in field.boxes.enumerate() {
+        let part = Part(
             Name: "{box.stuff}",
             Size: box.size,
             CFrame: CFrame(box.at) * CFrame.Angles(0, box.turn, 0),
             Anchored: true,
-            Color: box.stuff.grey(),
-            Material: .SmoothPlastic,
+            Transparency: 1,
+            CastShadow: false,
             Parent: if box.stuff.stops() { solid } else { leaves },
         )
-    }
 
-    for flat in flats {
-        Part(
-            Name: "Flat",
-            Size: Vector3(flat.size.X, 0.1, flat.size.Z),
-            CFrame: CFrame(flat.at) * CFrame.Angles(0, flat.turn, 0),
-            Anchored: true,
-            CanCollide: false,
-            CanQuery: false,
-            Color: flat.stuff.grey(),
-            Material: .SmoothPlastic,
-            Parent: world,
-        )
+        if let face = faces[i] {
+            face.put_on(part)
+        }
     }
 
     world.Parent = workspace
 
-    -- An even grey light: no blue in the shadows, so the two sides' colours can be told apart. The hour does the rest.
-    Lighting.EnvironmentDiffuseScale = 0.15
-    Lighting.Ambient = Color3.fromRGB(150, 147, 141)
-    Lighting.OutdoorAmbient = Color3.fromRGB(132, 130, 124)
+    -- Darker in the houses than outside, and no blue in the shadows, so the two sides' colours can be told apart. The
+    -- hour does the rest.
+    Lighting.EnvironmentDiffuseScale = 1
+    Lighting.EnvironmentSpecularScale = 0.5
+    Lighting.Ambient = Color3.fromRGB(84, 82, 80)
+    Lighting.OutdoorAmbient = Color3.fromRGB(150, 150, 152)
+    Lighting.ExposureCompensation = 0.25
     world
 }

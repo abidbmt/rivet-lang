@@ -15,6 +15,7 @@ use ways.{Ways}
 let COVER_ROUND = 34    -- metres one runs for something to get behind
 let BASE_ROUND = 22     -- and about its line in which the base lies
 let PLACE_ROUND = 26    -- and about a place that is held
+let TRIES = 2           -- so often they go round, and then they only fire until it is worth going in
 let IN_PLACE = 16       -- so near to the end of their way those who go round are there
 
 pub fn ahead_of_side(side: Side) -> Vector3 {
@@ -55,7 +56,11 @@ pub fn turn_to(evening: Evening, squad: Squad, scheme: Scheme) {
     -- What was found once is no longer so.
     if scheme is .Cover or scheme is .March {
         squad.scout = nil
+    }
+
+    if scheme is .March {
         squad.felled = 0
+        squad.failed = 0
     }
 }
 
@@ -160,6 +165,11 @@ pub fn fight(evening: Evening, ways: Ways, squad: Squad, leader: Trooper, men: [
             if foes.len() == 0 and lasts > numbers.fighting.waits {
                 go_on(evening, squad, leader, men, goal)
                 return false
+            } else if squad.failed > 0 {
+                -- Once they were thrown back they fire until some of theirs have fallen, before anybody goes again.
+                if winning(squad, men) or (squad.failed < TRIES and lasts > numbers.fighting.again) {
+                    decide(evening, squad, leader, men, foes)
+                }
             } else if lasts > 9 or (lasts > numbers.fighting.decides and squad.scout?.done != false) {
                 decide(evening, squad, leader, men, foes)
             }
@@ -310,7 +320,11 @@ fn act(evening: Evening, ways: Ways, squad: Squad, man: Trooper, foes: [Known], 
     match squad.scheme {
         March => {}
         Look => settle(evening, ways, man, Need(about: squad.line, within: BASE_ROUND), foes)
-        Cover => settle(evening, ways, man, Need(about: squad.line, within: COVER_ROUND), foes)
+        Cover => {
+            -- Whoever is left of those who went round stays where he is.
+            let need = if man.job == .Round { Need(about: man.place(), within: 12) } else { Need(about: squad.line, within: COVER_ROUND) }
+            settle(evening, ways, man, need, foes)
+        }
         Hold => settle(evening, ways, man, Need(about: goal, within: PLACE_ROUND), foes)
         Round(way) => {
             let end = way[way.len()].at
@@ -328,6 +342,11 @@ fn act(evening: Evening, ways: Ways, squad: Squad, man: Trooper, foes: [Known], 
         }
         In => go_in(evening, ways, man, foes, goal, going, all)
     }
+}
+
+-- Whether so many of theirs have fallen that it is time to go in: three for each eight of ours.
+fn winning(squad: Squad, men: [Trooper]) -> bool {
+    squad.felled * 8 >= men.len() * 3
 }
 
 -- Whether at most one in three of theirs has fired within the last moments.
@@ -396,14 +415,16 @@ fn decide(evening: Evening, squad: Squad, leader: Trooper, men: [Trooper], foes:
     squad.line = leader.place()
 
     for man in men {
-        man.job = .Base
+        if (man.at - squad.line).Magnitude < 40 * METRE {
+            man.job = .Base
+        }
     }
 
     -- Those who go round: fit, and not the leader or the medic, who are needed where the others are.
-    let fit = men.filter(|man| free(man) and man.fit() and man.role == .Rifleman)
+    let fit = men.filter(|man| free(man) and man.fit() and man.role == .Rifleman and man.job == .Base)
     let count = if men.len() >= 7 { 3 } else { 2 }
 
-    if fit.len() > count and foes.len() > 0 {
+    if fit.len() > count and foes.len() > 0 and not (squad.failed > 0 and winning(squad, men)) {
         if let way = squad.scout?.found {
             let start = way[1].at
             fit.sort(|a, b| (a.at - start).Magnitude < (b.at - start).Magnitude)
@@ -427,7 +448,7 @@ fn decide(evening: Evening, squad: Squad, leader: Trooper, men: [Trooper], foes:
     }
 
     turn_to(evening, squad, .In)
-    order(evening, squad, leader, "There is no way round. From cover to cover, a few at a time!")
+    order(evening, squad, leader, if squad.failed > 0 { "There are fewer of them now. In, a few at a time!" } else { "There is no way round. From cover to cover, a few at a time!" })
 }
 
 -- Those who went round: there, held up, or on their way.
@@ -445,10 +466,14 @@ fn see_round(evening: Evening, squad: Squad, leader: Trooper, men: [Trooper], fo
     if team.len() < 2 and lasts < 20 {
         -- Hit before they were off: others go.
         decide(evening, squad, leader, men, foes)
-    } else if team.len() < 2 {
+    } else if team.len() < 2 and winning(squad, men) {
         turn_to(evening, squad, .In)
-        order(evening, squad, leader, "They don't get through! We go in from here!")
-    } else if squad.told_there and evening.clock - squad.there_at > numbers.fighting.shakes and hardly_fire(evening, foes) and (squad.felled * 8 >= men.len() * 3 or evening.clock - squad.there_at > numbers.fighting.shakes_most) {
+        order(evening, squad, leader, "They have lost too many to stop us. In!")
+    } else if team.len() < 2 {
+        turn_to(evening, squad, .Cover)
+        squad.failed += 1
+        order(evening, squad, leader, "They didn't get through! Stay down, all of you, and keep firing!")
+    } else if squad.told_there and evening.clock - squad.there_at > numbers.fighting.shakes and hardly_fire(evening, foes) and (winning(squad, men) or evening.clock - squad.there_at > numbers.fighting.shakes_most) {
         turn_to(evening, squad, .In)
         order(evening, squad, leader, "Now! In, a few at a time!")
     } else if lasts > numbers.fighting.round_in {

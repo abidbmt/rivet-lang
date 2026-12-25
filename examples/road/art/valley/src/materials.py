@@ -5,7 +5,7 @@ import re
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 # The numbers of Roblox's own materials that are shown until the pictures are there.
-STONE, SLATE, WOOD, IRON, CLOTH, GRASS, CONCRETE = 880, 800, 528, 1040, 1312, 1280, 816
+STONE, SLATE, WOOD, IRON, CLOTH, GRASS, LEAFY, CONCRETE = 880, 800, 528, 1040, 1312, 1280, 1284, 816
 METRE = 1 / 0.28
 
 # A material's name, its pictures, the material it is one of, and how many metres a picture covers.
@@ -18,6 +18,9 @@ MATERIALS = [
     ("ValleyBark", "bark", WOOD, 1.2),
     ("ValleyStraw", "stubble", CLOTH, 1.4),
     ("ValleyEarth", "turf", GRASS, 5),
+
+    # The same for terrain: on `Grass` Roblox grows blades of its own, as high as a knee.
+    ("ValleyTurf", "turf", LEAFY, 5),
     ("ValleyIron", "iron", IRON, 1.6),
     ("ValleyCloth", "cloth", CLOTH, 0.6),
 

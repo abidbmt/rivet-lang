@@ -137,7 +137,12 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
         aim.down = true
     }
 
-    let hidden = covered and (aim.down or changes or rifle.rounds == 0)
+    -- Nobody fires before the leader says so, and those who went round stay down until all of them are there.
+    let squad = if who.player == nil { evening.squad_of(who) } else { nil }
+    let gathers = squad != nil and squad.scheme is .Round and who.job == .Round and not squad.told_there and not scared
+    let quiet = gathers or squad?.quiet == true
+
+    let hidden = covered and (aim.down or gathers or changes or rifle.rounds == 0)
     hands.legs.crouch = hidden or not covered
     hands.legs.aim = not hidden and not hands.legs.run
 
@@ -175,8 +180,7 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
         return true
     }
 
-    -- Whoever keeps them down fires at where they were too, and nobody before the leader says so.
-    let quiet = who.player == nil and evening.squad_of(who)?.quiet == true
+    -- Whoever keeps them down fires at where they were too.
     let recent = who.foe_seen or clock - who.foe_last < if who.keeps { fighting.remember_for } else { 3 }
 
     if hidden or quiet or not recent or changes or rifle.hold.carry.at.X < 0.9 or far > fighting.fires or rifle.rounds == 0 {

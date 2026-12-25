@@ -1,4 +1,5 @@
 use arena.{arena}
+use care.{hurt}
 use evening.{evening, plan, who_is}
 use north.{add_band, at_peace, go}
 use numbers.{METRE}
@@ -134,6 +135,26 @@ test("a squad has a plan within five seconds, and nobody climbs, stands in a mat
     expect(climbs == 0)
     expect(inside < 20)
     expect(open < 50)
+}
+
+test("the nearest man leads when the leader falls, and the plan goes on") {
+    -- The first in the list is a recruit, who is still in the camp.
+    let recruit = evening.of_squad(1).find(|man| man.role == .Rifleman)!
+    gets_off(evening)
+    puts(recruit, Place.Camp.at())
+    let squad = evening.squads[1]
+
+    while not (squad.scheme is .Round) {
+        await task.wait(0.2)
+    }
+
+    let leader = evening.leader(1)!
+    let at = leader.at
+    hurt(evening, leader, "a shot in the head", true)
+    await task.wait(8)
+    let next = evening.leader(1)!
+    expect(next != recruit and (next.at - at).Magnitude < 130 * METRE)
+    expect(squad.scheme is .Round and next.paper.orders.len() > 0)
 }
 
 test("a mate tells the player by name where to lie, and then whom to fire at") {
