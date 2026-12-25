@@ -34,9 +34,9 @@ The valley is 1,500 by 400 metres. From the camp in the west the road goes over 
 | [country.rivet](country.rivet) | What makes this valley another than the next: its land, its road's line, its ford, where people settled. `home()` is the game's, `found(7)` another whole one |
 | [fields.rivet](fields.rivet), [stands.rivet](stands.rivet) | Whose land is what, and what stands on it: the box that stops something, and the shape that shows it |
 | [surface.rivet](surface.rivet) | The ground as one surface of triangles, from the numbers the wheels use |
-| [hills.rivet](hills.rivet), [beyond.rivet](beyond.rivet) | The hills round the valley, for the evening's too, and the power line over them |
-| [valley_kit.rivet](valley_kit.rivet), [art/valley/](art/valley) | The shapes the valley is put together from, and the scripts that made them. The first evening wears them too, by links to these files |
-| [mesh.rivet](mesh.rivet), [laid.rivet](laid.rivet), [squares.rivet](squares.rivet) | A surface that a player's machine makes for itself, in pieces that Roblox takes, the test that measures them, and trees that are pictures from far off, for the evening too |
+| [beyond.rivet](beyond.rivet) | What goes on beyond the valley: its hills, and the power line over them |
+| [kits/valley/](../../kits/valley) | The shapes, pictures and materials the valley is put together from, the hills round it, and a surface that a player's machine makes for itself. The first evening wears them too: `use valley_kit.shapes.{copies}` |
+| [laid.rivet](laid.rivet) | The test that measures every piece of the ground before Roblox does |
 | [world.rivet](world.rivet), [grass.rivet](grass.rivet), [dust.rivet](dust.rivet) | The valley on a player's screen, what grows close to the eye, and the dust behind a car |
 | [drawn.rivet](drawn.rivet) | The vehicles and men where they are |
 | [skin.rivet](skin.rivet), [inside.rivet](inside.rivet) | The finished models, made from the same armour, with a test that holds them against it; and what a driver has round him: the flap, the wheel in his hands, five dials |
@@ -89,7 +89,7 @@ The valley lies in the country of the farm and the evening, late in a summer of 
 
 A ditch runs along the road, 30 to 45 centimetres deep.
 
-To change a shape or a picture: `art/valley/src/` holds the scripts, each says at its top how it runs, and they need `pip install bpy`. `rivet assets` uploads the files, and then `python3 art/valley/src/materials.py` writes the materials. The ground is our own surface and not Roblox's terrain: that has a corner each 1.12 metres, so it fills in the ruts (measured on Roblox: 7 centimetres too high in a rut against the road's middle).
+To change a shape or a picture: `kits/valley/art/src/` holds the scripts, each says at its top how it runs, and they need `pip install bpy`. `rivet assets` uploads the files, and then `python3 ../../kits/valley/art/src/materials.py` writes the materials. The ground is our own surface and not Roblox's terrain: that has a corner each 1.12 metres, so it fills in the ruts (measured on Roblox: 7 centimetres too high in a rut against the road's middle).
 
 ## Whose work is in it
 

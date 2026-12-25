@@ -1,0 +1,2 @@
+-- Lengths are metres here. Only what is drawn is in studs.
+pub let METRE = 1 / 0.28    -- studs

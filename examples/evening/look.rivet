@@ -1,13 +1,13 @@
 use dressed.{dressed}
 use field.{LONG, WIDE}
-use hills.{Hills, draw_hills}
+use valley_kit.{Hills, draw_hills}
 use kit.{Shapes, copied as farm_copied, finished, place_of, shape}
 use numbers.{METRE}
 use pieces.{Stood, chance, one_of}
-use squares.{draw_near, put}
+use valley_kit.squares.{draw_near, put}
 use under.{Under, off_road, under}
 use valley.{Place, field, flats}
-use valley_kit.{copied, copies, far_shape, shapes}
+use valley_kit.shapes.{copied, copies, far_shape, shapes}
 
 -- The valley as each player's machine puts it up for itself, over the boxes of field.rivet. The server needs none of it.
 
@@ -245,6 +245,9 @@ fn tuft(x: number, z: number) -> Stood? {
     at(x, z, one_of(names, chance(x, z, 25)), size + chance(x, z, 27) * 0.35)
 }
 
+-- So near it throws a shadow: without any a meadow looks flat.
+let SHADED = 12         -- metres
+
 let PLANTS = 60         -- of each bed, looked for in a frame
 
 client let beds = [Bed(step: 2.1, reach: 17, plant: sward), Bed(step: 1.1, reach: 18, plant: tuft)]
@@ -272,6 +275,8 @@ client fn draw_bed(bed: Bed, eye: Vector3) {
                 let list = bed.spare[part.Name] ?? []
                 list.push(part)
                 bed.spare[part.Name] = list
+            } else {
+                part.CastShadow = (where - square).Magnitude * bed.step < SHADED
             }
         }
 
@@ -303,6 +308,7 @@ client fn grow(bed: Bed, where: Vector3) {
     let part = bed.spare[one.name]?.pop() ?? low(from) ?? return
     part.Size = from.Size * one.size
     part.CFrame = place_of(from, one)
+    part.CastShadow = (where - bed.stands_at).Magnitude * bed.step < SHADED
     bed.grown[where] = part
 }
 

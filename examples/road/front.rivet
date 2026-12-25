@@ -1,9 +1,10 @@
 use rivet.act.{RATE}
+use drive.{placed}
 use fleet.{Model}
 use ground.{ground}
 use programs.{friend, holder, meet, send, supplies}
 use rays.{meets}
-use seats.{numbered}
+use seats.{numbered, others}
 use things.{Car}
 use umpire.{begins_at}
 
@@ -35,11 +36,14 @@ let NEAR = 170           -- metres: with none of ours this near to the next plac
 let THERE = 160          -- a place is ours with nobody left and one of our cars this near to it
 let MEETS = 110          -- and this far before the first of our cars
 let COMES = [20, 240]    -- how far behind it they come from, the nearest that nobody of ours sees
+let FAR = 60             -- farther than that behind it, he doesn't have to drive the whole way
 let APART = 14           -- between two of them
 let BEHIND = 60          -- and how far before a place that was taken a new car of ours begins
 let FOLLOWS = 70         -- metres behind the last of our cars the truck stays
 let BAD = 6              -- times as long as the best of them until the first shot, at the start of the first way
 let GOOD = 2.5
+let LOOKS = 20           -- steps from one look at the road to the next
+let QUIET = 8            -- seconds without any of them on the way to an empty place, until one more comes
 let RESTS = 12           -- seconds at the end of the road, before it goes back
 
 -- What the players are told: which place is next, where it is, how many still hold it, and the last thing that happened.
@@ -60,6 +64,7 @@ var way = 1
 var ahead: [Place] = []
 var held: [int]? = nil     -- who holds the first of those, `nil` before they come
 var coming: [int]? = nil   -- and who holds the second, once nobody is left at the first
+var quiet = 0              -- for how many steps nobody has come
 var front = CAMP.at        -- where a new car of ours begins
 var trips = 0
 var rests_until = 0
@@ -166,8 +171,54 @@ fn come_to_us() {
     }
 
     if who > 0 {
-        meet(who, meeting(nearest * way) ?? return, -way)
+        let at = meeting(nearest * way) ?? return
+        bring_near(who, at)
+        meet(who, at, -way)
     }
+}
+
+-- On the way to a place that nobody holds, one more comes once it has been quiet for a while.
+fn keep_coming() {
+    let numbers = coming ?? return
+
+    if numbers.any(holds) or left() > 0 {
+        quiet = 0
+        return
+    }
+
+    quiet += LOOKS
+
+    if quiet > QUIET * RATE {
+        quiet = 0
+        let at = meeting(ahead[2].at) ?? return
+        let model: Model = if numbers.len() % 2 == 0 { .Truck } else { .Heron }
+        numbers.push(holder(model, math.clamp(at + way * hidden(at), -735, 735), at, errs: errs()))
+    }
+}
+
+-- Whoever has far to go, and is seen neither where he is nor there, is there at once: nobody waits a minute for him.
+fn bring_near(number: int, at: number) {
+    let (_, car) = numbered(number) ?? return
+
+    if (car.motion.at.X - at) * way < FAR + COMES[1] {
+        return
+    }
+
+    let x = at + way * hidden(at)
+
+    if (car.motion.at.X - x) * way < FAR or seen(car.motion.at.X) or seen(x) or taken_up(x) {
+        return
+    }
+
+    let turned = if way > 0 { math.pi } else { 0 }
+    car.motion.at = placed(ground, car.model, x, ground.on_road(x).Z, ground.heading(x) + turned).motion.at
+    car.motion.speed = Vector3.zero
+    car.motion.spin = Vector3.zero
+    car.motion.still = 0
+}
+
+fn taken_up(x: number) -> bool {
+    others(0).any(|car| (car.motion.at.Position - ground.on_road(x)).Magnitude < APART)
 }
 
 fn holds(number: int) -> bool {
@@ -257,7 +308,7 @@ set_out("The farm is cut off. Clear the road for the truck with the supplies.")
 pub var peace = false
 
 pub fn run_front(tick: int) {
-    if tick % 20 != 0 or peace {
+    if tick % LOOKS != 0 or peace {
         return
     }
 
@@ -277,6 +328,8 @@ pub fn run_front(tick: int) {
         } else if left() != orders.left {
             say(orders.word)
         }
+
+        keep_coming()
 
         return
     }

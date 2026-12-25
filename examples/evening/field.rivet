@@ -106,13 +106,5 @@ pub fn build(field: Field, faces: [int: Face]) -> Folder {
     }
 
     world.Parent = workspace
-
-    -- Darker in the houses than outside, and no blue in the shadows, so the two sides' colours can be told apart. The
-    -- hour does the rest.
-    Lighting.EnvironmentDiffuseScale = 1
-    Lighting.EnvironmentSpecularScale = 0.5
-    Lighting.Ambient = Color3.fromRGB(84, 82, 80)
-    Lighting.OutdoorAmbient = Color3.fromRGB(150, 150, 152)
-    Lighting.ExposureCompensation = 0.25
     world
 }

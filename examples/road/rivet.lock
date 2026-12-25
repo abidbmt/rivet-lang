@@ -1,0 +1,8 @@
+# Written by rivet: the exact packages this game builds with. Keep it beside rivet.toml.
+
+[game]
+valley_kit = "rivet"
+
+[[rivet]]
+name = "valley_kit"
+source = "../../kits/valley"
