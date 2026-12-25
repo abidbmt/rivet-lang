@@ -230,9 +230,9 @@ pub synced var numbers = Numbers(
             stop_in: 0.2,
 
             crouch_in: 0.35,
-            lean_in: 0.22,
+            lean_in: 0.36,
             lean_far: 0.38,
-            lean_tilt: 11,
+            lean_tilt: 5,
 
             -- The highest step taken without climbing, and how fast the body rises and sinks on stairs.
             step_high: 0.35,
@@ -240,8 +240,9 @@ pub synced var numbers = Numbers(
 
             climb_low: 0.45,
             climb_high: 1.35,
-            climb_up_in: 0.65,
-            climb_over_in: 0.5,
+            -- As long as people with a rifle and a load need over a chest-high wall. A low one is a step.
+            climb_up_in: 1.1,
+            climb_over_in: 0.8,
 
             -- Seen from above the body is a circle this wide from its middle, and its feet are half that.
             round: 0.27,
@@ -324,11 +325,10 @@ pub synced var numbers = Numbers(
             kick_sight: 52,
         ),
 
-        -- In a run the rifle is across the chest, with both hands on it.
+        -- In a run and over a wall the rifle is across the chest, below where one looks for people.
         gun: Gun(
             low_turn: Vector3(22, 48, -14),
             low_move: Vector3(1.15, -1.15, -0.95),
-            one_handed: 0,
         ),
     ),
 )
