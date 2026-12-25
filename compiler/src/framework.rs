@@ -275,6 +275,15 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/witness.rivet",
         include_str!("../../framework/witness.rivet"),
     ),
+    // Reads what the witness has.
+    (
+        "rivet/here.rivet",
+        include_str!("../../framework/here.rivet"),
+    ),
+    (
+        "rivet/reopened.rivet",
+        include_str!("../../framework/reopened.rivet"),
+    ),
     (
         "rivet/worlds.rivet",
         include_str!("../../framework/worlds.rivet"),
