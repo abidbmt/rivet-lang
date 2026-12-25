@@ -114,6 +114,49 @@ fn every_name_of_the_runtime_begins_with_rivet() {
     assert!(other.is_empty(), "{other:?}");
 }
 
+/// The names a line of Luau declares: `local function f(`, `local a, b = `.
+fn declared(text: &str) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    for after in text.split("local ").skip(1) {
+        let names = after.strip_prefix("function ").unwrap_or(after);
+        for name in names.split(['=', '(', '\n']).next().unwrap().split(',') {
+            let name = name.split(':').next().unwrap().trim();
+            if name.starts_with("rivet_") && !name.contains(' ') {
+                out.insert(name.to_string());
+            }
+        }
+    }
+    out
+}
+
+/// What random play and the stand-in write around a game's Luau has names of
+/// its own. Both once had a `rivet_loops`: every game whose screens follow
+/// the clock stopped in random play, and nowhere else.
+#[test]
+fn what_is_put_around_a_game_takes_no_name_of_the_runtime() {
+    let names = |files: &[&str]| {
+        let read = |f: &&str| {
+            std::fs::read_to_string(format!("{}/src/{f}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+        };
+        declared(&files.iter().map(read).collect::<String>())
+    };
+    let runtime = names(&["runtime.rs", "runtime/hidden.rs"]);
+    let around = names(&["random.rs", "standin.rs"]);
+    assert!(runtime.contains("rivet_loops"), "{runtime:?}");
+    assert!(around.contains("rivet_random_loop"), "{around:?}");
+    // These they look for in the runtime's text, to change its lines.
+    let sought = [
+        "rivet_dirty",
+        "rivet_mine",
+        "rivet_ok",
+        "rivet_pick",
+        "rivet_sync",
+        "rivet_tests",
+    ];
+    let both: Vec<_> = runtime.intersection(&around).collect();
+    assert_eq!(both, sought, "a name in both, or one no longer sought");
+}
+
 /// The file language.md's Studio plugin is shown as.
 const PLUGIN: &str = "tidy/main.rivet";
 

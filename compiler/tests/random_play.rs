@@ -173,3 +173,19 @@ fn an_hour_in_one_go_says_what_never_stops_growing() {
         );
     }
 }
+
+/// A game whose screens follow the clock and loop: the runtime's part for
+/// them runs in a play too.
+#[test]
+fn a_game_with_moving_screens_plays_itself() {
+    let (passed, said) = rivet(&[
+        "test",
+        "--random",
+        "--play",
+        "1",
+        "--players",
+        "2",
+        "tests/hidden",
+    ]);
+    assert!(passed, "{said}");
+}
