@@ -152,6 +152,46 @@ print(area(3, 4))
 
 A Rivet package may name packages of its own in its own `rivet.toml`. They install beside the game's; one the game names the same way, at the same version, is shared.
 
+### Its models, pictures and sounds
+
+Two games that share a kit of models keep it in a folder beside them. An `@file` in a package is a path in the package's own folder, and so is everything about it:
+
+```rivet,piece
+-- kits/valley/lib.rivet
+pub asset struct Built {
+    @file("art/built.glb")
+    kit: Model
+}
+```
+
+```rivet,piece
+-- games/evening/main.rivet, after `rivet add games/evening ../../kits/valley`
+use valley.{Built}
+
+let barn = Built.kit.FindFirstChild("BarnWall")
+```
+
+```luau,beside
+-- Both places hold a copy of the kit, put there by hand
+local kit = game:GetService("ReplicatedStorage").ValleyKit
+
+local barn = kit:FindFirstChild("BarnWall")
+```
+
+```text
+kits/valley/
+  lib.rivet
+  rivet.toml
+  art/built.glb           the model, and built.glb.rbxm, what Roblox made of it
+  assets.lock             its id on Roblox
+  credits.toml            whose it is
+  place/MaterialService/  the materials it wears
+```
+
+The files stay in the kit's folder, and every game reads them there. `rivet assets games/evening <place id>` uploads what the kit lacks on Roblox and writes the ids beside the kit, so the next game uploads nothing. Both games need the same owner on Roblox, since a file belongs to whoever uploaded it. The kit's credits are in each game's [`rivet.credits`](assets.md#whose-it-is-and-what-it-costs), and its materials in each place. A material of the same name in the game's own `place/` wins. `[limits]` are the game's.
+
+A package from git or a registry brings the files its code names along, into `packages/`.
+
 ## Publishing a Rivet package
 
 A Rivet registry is a git repository, or a folder, that `rivet publish` puts packages in. A package names itself, its version and the registry in its `rivet.toml`:
