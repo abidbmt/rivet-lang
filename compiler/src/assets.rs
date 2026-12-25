@@ -584,6 +584,9 @@ pub fn report(dir: &Path) -> Result<String, String> {
             credit_help(&found, &without)
         ));
     }
+    for w in crate::traps::in_files(&found) {
+        out.push_str(&format!("\n{w}"));
+    }
     Ok(out)
 }
 

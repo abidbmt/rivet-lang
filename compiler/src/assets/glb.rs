@@ -77,6 +77,17 @@ pub struct Shape {
     pub high: [f64; 3],
     pub material: Option<usize>,
     positions: usize,
+    corners: Option<usize>,
+}
+
+/// A shape where it stands in the file, with all its faces.
+pub struct Drawn {
+    pub name: String,
+    /// Which mesh it is of, and which of that mesh's shapes.
+    pub shape: (usize, usize),
+    pub material: Option<usize>,
+    /// Each face's corners, counted against the clock from its front.
+    pub faces: Vec<[[f64; 3]; 3]>,
 }
 
 /// A shape as it is uploaded: by itself, and turned and sized as `turned`
@@ -380,6 +391,7 @@ impl Glb {
                     high: floats(points.get("max"), [0.0; 3]),
                     material: int(p.get("material")).filter(|m| *m < self.materials.len()),
                     positions,
+                    corners: int(p.get("indices")),
                 });
             }
             meshes.push(Mesh { name, shapes });
@@ -463,6 +475,72 @@ impl Glb {
             }
         }
         (low, high)
+    }
+
+    /// Every shape of the file where it stands, face by face. A body with
+    /// bones stands as it was made.
+    pub fn drawn(&self) -> Vec<Drawn> {
+        let mut out = Vec::new();
+        let mut stack: Vec<(usize, Mat)> = self.top.iter().rev().map(|n| (*n, SAME)).collect();
+        while let Some((i, under)) = stack.pop() {
+            let node = &self.nodes[i];
+            let world = times(&under, &node.local);
+            stack.extend(node.children.iter().rev().map(|c| (*c, world)));
+            let Some(mesh) = node.mesh else { continue };
+            let m = if node.skin.is_some() { SAME } else { world };
+            for (k, s) in self.meshes[mesh].shapes.iter().enumerate() {
+                let Some(faces) = self.faces(s, &m) else {
+                    continue;
+                };
+                out.push(Drawn {
+                    name: node.name.clone(),
+                    shape: (mesh, k),
+                    material: s.material,
+                    faces,
+                });
+            }
+        }
+        out
+    }
+
+    /// A shape's faces once `m` has moved it: `None` when the file doesn't
+    /// hold them.
+    fn faces(&self, s: &Shape, m: &Mat) -> Option<Vec<[[f64; 3]; 3]>> {
+        let points = self.numbers(s.positions)?;
+        let points = points.as_chunks::<3>().0;
+        let moved: Vec<[f64; 3]> = points
+            .iter()
+            .map(|p| [0, 1, 2].map(|r| m[r][0] * p[0] + m[r][1] * p[1] + m[r][2] * p[2] + m[r][3]))
+            .collect();
+        let order: Vec<usize> = match s.corners {
+            Some(a) => {
+                // `numbers` gives whole ones as shares of their most.
+                let kind = int(self.json.at("accessors").arr().get(a)?.get("componentType"));
+                let most = match kind {
+                    Some(5121) => 255.0,
+                    Some(5123) => 65535.0,
+                    _ => 1.0,
+                };
+                let shares = self.numbers(a)?;
+                shares.iter().map(|n| (n * most).round() as usize).collect()
+            }
+            None => (0..moved.len()).collect(),
+        };
+        // In a mirror the front is the back.
+        let a = |r: usize, c: usize| m[r % 3][c % 3];
+        let mirrored = (0..3)
+            .map(|c| a(0, c) * (a(1, c + 1) * a(2, c + 2) - a(2, c + 1) * a(1, c + 2)))
+            .sum::<f64>()
+            < 0.0;
+        let mut faces = Vec::with_capacity(order.len() / 3);
+        for t in order.as_chunks::<3>().0 {
+            let t = if mirrored { [t[0], t[2], t[1]] } else { *t };
+            if t.iter().any(|i| *i >= moved.len()) {
+                return None;
+            }
+            faces.push(t.map(|i| moved[i]));
+        }
+        Some(faces)
     }
 
     fn read_moves(&self) -> Result<Vec<Move>, String> {

@@ -240,6 +240,7 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             Some((template, archive)) => {
                 rivet::project::place(Path::new(dir), level, template, archive).map(|o| {
                     eprint!("{}", o.warnings);
+                    eprint!("{}", rivet::traps::told(Path::new(dir), &luau_binary()));
                     if o.place == o.model {
                         println!("built {}", shown(&o.place))
                     } else {
@@ -298,7 +299,13 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             }
             _ => Err(USAGE.to_string()),
         },
-        ["assets", dir] => rivet::assets::report(Path::new(dir)).map(|r| print!("{r}")),
+        ["assets", dir] => rivet::assets::report(Path::new(dir)).map(|r| {
+            print!("{r}");
+            print!(
+                "{}",
+                rivet::traps::told_of_blocks(Path::new(dir), &luau_binary())
+            );
+        }),
         ["assets", dir, place] => match place.parse() {
             Ok(place) => rivet::assets::upload(Path::new(dir), place).map(|r| print!("{r}")),
             _ => Err(USAGE.to_string()),
