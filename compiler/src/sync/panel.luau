@@ -3,10 +3,16 @@
 -- file's order, with a slider and the file's own comments. A number turned
 -- here goes to `rivet dev`, which hands it to the match on the server and on
 -- every player's screen, and writes it into its file (compiler/src/tune.rs).
+--
+-- A place made with `rivet place --sliders` has it too, with no `rivet dev`:
+-- there it shows the few numbers the game chose, by their plain names, and
+-- the others behind a button (compiler/src/tune/sliders.rs).
 
 local Panel = {}
 
 local ROW = 22
+-- One of the few numbers a game chose: its name, and its slider below.
+Panel.FEW = 2 * ROW + 6
 local PAD = 8
 -- With more numbers than this, each file starts closed.
 local MANY = 60
@@ -120,8 +126,13 @@ end
 
 -- Draws the panel into `root`, a widget or any other place for a GUI.
 -- `ask(path, body)` sends to `rivet dev`; `mouse()` is where the mouse is in
--- `root`; `key` says and changes the key that plays the other set.
+-- `root`; `key` says and changes the key that plays the other set. In a place
+-- with sliders of its own, `few(count)` hears how many numbers show, or nil
+-- for all of them, and `note` stands at the bottom.
 function Panel.draw(root: Instance, tools)
+	local own = tools.few ~= nil
+	local names = if own then { "ours", "yours" } else { "A", "B" }
+	local few = own
 	local c = colors()
 	local state: any = { list = {}, values = {}, seq = 0, listed = 0 }
 	local rows = {}
@@ -191,8 +202,31 @@ function Panel.draw(root: Instance, tools)
 		Position = UDim2.new(1, -PAD - 70, 0, PAD),
 		Size = UDim2.fromOffset(70, ROW + 2),
 		Text = "Restart",
+		Visible = not own,
 	}, frame, function()
 		tools.ask("/restart", {})
+	end)
+	local title = label({
+		Name = "Title",
+		Position = UDim2.fromOffset(2 * PAD, PAD),
+		Size = UDim2.new(1, -2 * PAD - 76, 0, ROW + 2),
+		Font = Enum.Font.SourceSansBold,
+		Text = "Pull until it feels right",
+		Visible = few,
+	}, frame)
+	search.Visible = not few
+	local more
+	more = button({
+		Name = "More",
+		Position = UDim2.new(1, -PAD - 70, 0, PAD),
+		Size = UDim2.fromOffset(70, ROW + 2),
+		Text = "All",
+		Visible = own,
+	}, frame, function()
+		few = not few
+		more.Text = if few then "All" else "Few"
+		title.Visible, search.Visible = few, not few
+		draw()
 	end)
 
 	-- The two sets, and the key between them.
@@ -202,11 +236,12 @@ function Panel.draw(root: Instance, tools)
 		BackgroundTransparency = 1,
 	}, frame)
 	local sets = {}
-	for i, name in { "A", "B" } do
+	local wide = if own then 60 else 34
+	for i, name in names do
 		sets[name] = button({
 			Name = name,
-			Position = UDim2.fromOffset((i - 1) * 34, 0),
-			Size = UDim2.fromOffset(34, ROW),
+			Position = UDim2.fromOffset((i - 1) * wide, 0),
+			Size = UDim2.fromOffset(wide, ROW),
 			Text = name,
 		}, bar, function()
 			if state.playing ~= name then
@@ -220,6 +255,7 @@ function Panel.draw(root: Instance, tools)
 		Position = UDim2.fromOffset(76, 0),
 		Size = UDim2.fromOffset(110, ROW),
 		Text = `change: {tools.key()}`,
+		Visible = not own,
 	}, bar, function()
 		keyButton.Text = `change: {tools.key(true)}`
 	end)
@@ -233,10 +269,28 @@ function Panel.draw(root: Instance, tools)
 		tools.ask("/compare", { one = true })
 	end)
 
+	if own then
+		label({
+			Name = "Which",
+			Position = UDim2.fromOffset(2 * wide + PAD, 0),
+			Size = UDim2.new(1, -2 * wide - PAD, 1, 0),
+			TextColor3 = c.dim,
+			Text = `{tools.key()} goes back and forth`,
+		}, bar)
+		label({
+			Name = "Foot",
+			Position = UDim2.new(0, 2 * PAD, 1, -ROW - 2),
+			Size = UDim2.new(1, -3 * PAD, 0, ROW),
+			TextSize = TEXT,
+			TextColor3 = c.dim,
+			Text = tools.note,
+		}, frame)
+	end
+
 	local list = make("ScrollingFrame", {
 		Name = "List",
 		Position = UDim2.fromOffset(0, PAD + 2 * ROW + 16),
-		Size = UDim2.new(1, 0, 1, -(PAD + 2 * ROW + 16)),
+		Size = UDim2.new(1, 0, 1, -(PAD + 2 * ROW + 16) - (if own then ROW + 4 else 0)),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 8,
@@ -326,7 +380,10 @@ function Panel.draw(root: Instance, tools)
 		end
 	end
 
+	-- One of the few has its plain name on a line of its own, over its slider.
 	local function add(item, order: number, name: string)
+		local top = if few then ROW else 0
+		local left = if few then UDim.new(0, 2 * PAD) else UDim.new(0.4, 6)
 		local row: any = { item = item, key = `{item.file} {item.name}` }
 		if first[row.key] == nil then
 			first[row.key] = state.values[item.n]
@@ -334,22 +391,25 @@ function Panel.draw(root: Instance, tools)
 		local holder = make("Frame", {
 			Name = item.name,
 			LayoutOrder = order,
-			Size = UDim2.new(1, 0, 0, ROW),
+			Size = UDim2.new(1, 0, 0, if few then Panel.FEW else ROW),
 			BackgroundTransparency = 1,
 		}, list)
 		local said = WHEN[item.when]
+		if own then
+			said = if few or item.when ~= "part" then nil else "in part"
+		end
 		label({
 			Position = UDim2.fromOffset(2 * PAD, 0),
-			Size = UDim2.new(0.4, -2 * PAD, 1, 0),
-			Text = if said then `{name}  ({said})` elseif item.beside ~= "" then `{name}  {item.beside}` else name,
+			Size = if few then UDim2.new(1, -3 * PAD, 0, ROW) else UDim2.new(0.4, -2 * PAD, 1, 0),
+			Text = if said then `{name}  ({said})` elseif item.beside ~= "" and not few then `{name}  {item.beside}` else name,
 		}, holder)
 		-- A taller place to press than the line that is drawn.
 		row.track = make("TextButton", {
 			Name = "Track",
 			Text = "",
 			AutoButtonColor = false,
-			Position = UDim2.new(0.4, 6, 0, 0),
-			Size = UDim2.new(0.6, -6 - 60 - 60 - PAD, 1, 0),
+			Position = UDim2.new(left, UDim.new(0, top)),
+			Size = UDim2.new(1 - left.Scale, -left.Offset - 60 - 60 - PAD, 0, ROW),
 			BackgroundTransparency = 1,
 		}, holder)
 		local rail = make("Frame", {
@@ -376,7 +436,7 @@ function Panel.draw(root: Instance, tools)
 		}, rail)
 		row.box = make("TextBox", {
 			Name = "Value",
-			Position = UDim2.new(1, -PAD - 120, 0, 2),
+			Position = UDim2.new(1, -PAD - 120, 0, top + 2),
 			Size = UDim2.fromOffset(56, ROW - 4),
 			BackgroundColor3 = c.field,
 			BorderColor3 = c.line,
@@ -388,7 +448,7 @@ function Panel.draw(root: Instance, tools)
 		}, holder)
 		row.was = button({
 			Name = "Was",
-			Position = UDim2.new(1, -PAD - 60, 0, 2),
+			Position = UDim2.new(1, -PAD - 60, 0, top + 2),
 			Size = UDim2.fromOffset(60, ROW - 4),
 			BackgroundTransparency = 1,
 			TextColor3 = c.dim,
@@ -416,6 +476,10 @@ function Panel.draw(root: Instance, tools)
 		end)
 		row.box.FocusLost:Connect(function()
 			local value = tonumber(row.box.Text)
+			-- The game named this one's ends, and may not work past them.
+			if value and item.fixed then
+				value = math.clamp(value, item.low, item.high)
+			end
 			if value and value ~= state.values[item.n] then
 				send(item, if item.whole then math.round(value) else value, true)
 			end
@@ -434,6 +498,22 @@ function Panel.draw(root: Instance, tools)
 			if child:IsA("GuiObject") then
 				child:Destroy()
 			end
+		end
+		if few then
+			local chosen = {}
+			for _, item in state.list do
+				if item.says then
+					chosen[item.rank] = item
+				end
+			end
+			for order, item in chosen do
+				add(item, order, item.says)
+			end
+			note.Visible = false
+			tools.few(#chosen)
+			return
+		elseif own then
+			tools.few(nil)
 		end
 		local order = 0
 		local file, group, above = nil, nil, nil
@@ -528,7 +608,7 @@ function Panel.draw(root: Instance, tools)
 		for name, set in sets do
 			set.BackgroundColor3 = if state.playing == name then c.on else c.button
 		end
-		only.Visible = state.compares
+		only.Visible = state.compares and not own
 		only.Text = `keep only {state.playing}`
 		restart.BackgroundColor3 = if state.due then c.on else c.button
 		-- A held slider keeps its row: the new list waits until it is let go.

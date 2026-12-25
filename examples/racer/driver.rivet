@@ -135,6 +135,11 @@ pub fn nose_in(need: number, speed: number, floor: number, jet: number) -> numbe
 
 -- How quickly a driver turns the wheel past where he wants the nose, to bring it there sooner.
 let LEADS = 0.6
+
+-- How far off the nose counts at most, in radians, when he steers against a slide: with more he throws the car over to the other
+-- side, and back again.
+let CATCHES = 0.4
+
 pub let SLIDE_PAYS = 1
 
 -- How hard a driver steers toward its line, and against drifting off it.
@@ -150,6 +155,10 @@ let CALMLY = 0.45
 
 -- How much of a bend he still steers for at its end, when the road he looks at is straight already.
 let HOLDS_ON = 0.8
+
+-- Into a bend the other way the nose has to swing across, and that takes its time: so many seconds sooner he begins, for
+-- a car that slides as far as it can.
+let SWINGS = 0.2
 
 -- Below this speed a car is steered by where its nose points: how far aside at most, and how hard.
 let CRAWLS = 130
@@ -181,7 +190,11 @@ pub struct Driver {
 
         -- Out of a bend he holds the wheel until the road is straight: who lets go sooner runs wide.
         let is_now = track.turn_at(car.s)
-        let bend = if is_now * comes >= 0 and math.abs(is_now) > math.abs(comes) { math.lerp(comes, is_now, HOLDS_ON) } else { comes }
+        let held_on = if is_now * comes >= 0 and math.abs(is_now) > math.abs(comes) { math.lerp(comes, is_now, HOLDS_ON) } else { comes }
+
+        -- The further he slides, the sooner he turns for a bend the other way.
+        let then = track.turn_at(car.s + fast * (SOON + math.abs(car.slide) * SWINGS))
+        let bend = if car.slide * then < 0 and math.abs(then) > STRAIGHT { then } else { held_on }
 
         -- Over the jump near the middle: the dish throws whoever lands on its side.
         let lane = if track.leap > 0 and track.gap(car.s, 900) < 900 { self.u * 0.35 } else { self.u }
@@ -208,7 +221,9 @@ pub struct Driver {
         let most_in = if math.abs(bend) < STRAIGHT { CALMLY } else { FURTHEST * 0.05 }
         let want = math.min(turned, most_in) * math.sign(wish)
         let points = car.slide * 1.5
-        hands.steer = math.clamp((want + (want - points) * LEADS) / TURN_IN, -1, 1)
+        let misses = want - points
+        let turns_by = if misses * points < 0 { math.clamp(misses, -CATCHES, CATCHES) } else { misses }
+        hands.steer = math.clamp((want + turns_by * LEADS) / TURN_IN, -1, 1)
 
         -- Hardly rolling, after a push or a spin, it brings the nose back onto the road like any car.
         if fast < CRAWLS {

@@ -1,4 +1,5 @@
-//! The game's numbers in a play build, the one `rivet dev` sends to Studio.
+//! The game's numbers in a play build: the one `rivet dev` sends to Studio, and
+//! the one `rivet place --sliders` makes.
 //!
 //! A number written in a top-level `let` or `var`, or as a field's default,
 //! is read there from a table, `rivet_n`, where every other build has it
@@ -92,7 +93,7 @@ pub fn ready(p: &mut Program, file: &SourceFile) {
         .fns
         .iter()
         .position(|f| f.name == AT && part_name(file, f.span) == crate::framework::NUMBERS);
-    if file.in_studio.is_none() {
+    if file.in_studio.is_none() && !file.sliders {
         if let Some(at) = at {
             close(p, at as FnId);
         }
