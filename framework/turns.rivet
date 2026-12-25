@@ -44,6 +44,9 @@ use rivet.walk.{ahead_of, right_of}
 let KEEPS_OFF = 1.6 * METRE
 let AHEAD = 0.8
 
+-- They don't stand shoulder to shoulder with each other either.
+let APART = 1.8 * METRE
+
 -- And so far beyond a body's width from the middle of a foe who lies there.
 let LIES = 0.9 * METRE
 
@@ -394,7 +397,7 @@ pub struct Minds[N, O, K, H, E] {
         false
     }
 
-    -- Off from where a player stands, whatever else the hands want, and out of a foe who lies there.
+    -- Off from where a player or a friend stands, whatever else the hands want, and out of a foe who lies there.
     fn stand_clear(self, man: Thing[N, O, K, H]) {
         let hands = self.fight.hands(man.hands)
         let yaw = self.yaw(man)
@@ -406,6 +409,8 @@ pub struct Minds[N, O, K, H, E] {
                 continue
             } else if up and other.player != nil {
                 KEEPS_OFF
+            } else if up and not self.fight.foes(man.near, other.near) {
+                APART
             } else if not up and self.fight.foes(man.near, other.near) {
                 self.fight.round_of(other.near) + LIES
             } else {

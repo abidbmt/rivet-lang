@@ -178,12 +178,14 @@ fn call(number: int) {
     turn(.Wave(number))
 }
 
--- Where the next one comes from: a place that nobody has in view.
+-- Where the next one comes from: one of the two places nearest to a player that nobody has in view, so nobody waits long.
 fn unseen() -> Vector3 {
     let eyes = Vector3(0, 1.6 * METRE, 0)
     let hidden = marked("r").filter(|at| not friends().any(|man| open_between(man.near.at + eyes, at + eyes) or (man.near.at - at).Magnitude < 12 * METRE))
     let all = if hidden.len() > 0 { hidden } else { marked("r") }
-    all[luck.NextInteger(1, all.len())]
+    let from = friends().find(|man| man.player != nil)?.near.at ?? chest_at()
+    all.sort(|a, b| (a - from).Magnitude < (b - from).Magnitude)
+    all[luck.NextInteger(1, math.min(all.len(), 2))]
 }
 
 -- Somebody new: down the steps, or at the nearest place that is safe when the enemies are there already.

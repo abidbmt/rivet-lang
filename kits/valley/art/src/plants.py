@@ -110,7 +110,7 @@ def hedge(seed, long=4.0, high=2.5, bank=0.75, cards=80, tint=0.95):
             for z, y in ring:
                 j = 0 if i in (0, 4) else rng.uniform(-0.1, 0.1)
                 P.append((x, y + j, z + j))
-                C.append(np.minimum(1, np.array([0.64, 0.74, 0.44]) * (1 - 0.4 * max(y, 0) / bank) * rng.uniform(0.92, 1.08)))
+                C.append(np.minimum(1, np.array([0.53, 0.56, 0.49]) * (1 - 0.25 * max(y, 0) / bank) * rng.uniform(0.92, 1.08)))
         n = len(ring)
         F = [(i * n + k, i * n + k + 1, (i + 1) * n + k + 1, (i + 1) * n + k) for i in range(4) for k in range(n - 1)]
         e.add(P, F, C)
