@@ -5,7 +5,7 @@ use hear.{build_sound, hear_hit, hear_lost, hear_struck, listen, seat_of}
 use jet.{Jet, jet, show_jet, sit_in}
 use clouds.{show_clouds}
 use chase.{Eased, carried, flown_on, level_to}
-use dials.{Seen, Shown, build_dials, show_dark, show_dials, show_news, show_sight}
+use dials.{Seen, Shown, build_dials, cover_until_loaded, show_dark, show_dials, show_news, show_sight}
 use flight.{Body, Stick, axes}
 use hints.{Hint, Hints, Stands, next, words}
 use pilot.{Grey, Gunner, Helper, fly_to, grey_pilot, holds_on}
@@ -14,7 +14,7 @@ use plane.{Near, Said, begin, put, rules, start}
 use sense.{Wake, dark, eased, felt, leave, tremble}
 use screens.{show_screens}
 use voice.{too_low, too_slow}
-use world.{build_world, drawn_at, move_world, place_of, show_air}
+use world.{all_of_it, build_world, drawn_at, move_world, place_of, show_air}
 use tracers.{begin_tracers, bursts, end_tracers, show_gun}
 use units.{STUD, studs}
 
@@ -676,6 +676,7 @@ client {
     }
 
     screen.run()
+    await cover_until_loaded([all_of_it(), office!.model, mine!.model])
 }
 
 test("it runs: a player flies, the other is there") {
