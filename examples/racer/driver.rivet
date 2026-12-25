@@ -148,8 +148,13 @@ let RISES = 0.8
 -- How far he points the nose in at most to change lanes on a straight, in radians: with more the car swings back and forth.
 let CALMLY = 0.45
 
--- Below this speed a car is steered by where its nose points.
+-- How much of a bend he still steers for at its end, when the road he looks at is straight already.
+let HOLDS_ON = 0.8
+
+-- Below this speed a car is steered by where its nose points: how far aside at most, and how hard.
 let CRAWLS = 130
+let ASIDE = 0.15
+let TURNS_BACK = 1.5
 
 -- A driver that reads the road: keeps `u` studs from the middle at up to `most` studs a second.
 pub struct Driver {
@@ -172,8 +177,11 @@ pub struct Driver {
         let drift = car.speed.Dot(right)
 
         -- Where it will be when the steering has come round.
-        let soon = SOON
-        let bend = track.turn_at(car.s + fast * soon)
+        let comes = track.turn_at(car.s + fast * SOON)
+
+        -- Out of a bend he holds the wheel until the road is straight: who lets go sooner runs wide.
+        let is_now = track.turn_at(car.s)
+        let bend = if is_now * comes >= 0 and math.abs(is_now) > math.abs(comes) { math.lerp(comes, is_now, HOLDS_ON) } else { comes }
 
         -- Over the jump near the middle: the dish throws whoever lands on its side.
         let lane = if track.leap > 0 and track.gap(car.s, 900) < 900 { self.u * 0.35 } else { self.u }
@@ -204,8 +212,8 @@ pub struct Driver {
 
         -- Hardly rolling, after a push or a spin, it brings the nose back onto the road like any car.
         if fast < CRAWLS {
-            let aim = (ahead + right * math.clamp(off * 0.02, -0.5, 0.5)).Unit
-            hands.steer = math.clamp(aim.Dot(car.look.Cross(car.up)) * 3, -1, 1)
+            let aim = (ahead + right * math.clamp(off * 0.02, -ASIDE, ASIDE)).Unit
+            hands.steer = math.clamp(aim.Dot(car.look.Cross(car.up)) * TURNS_BACK, -1, 1)
         }
 
         hands.slide = 0
