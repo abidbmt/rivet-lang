@@ -6,7 +6,6 @@ use field.{build}
 use first.{read_first}
 use goal_seen.{find_goal}
 use map.{draw_map}
-use measure.{drawn}
 use near_me.{look_near}
 use leader_seen.{find_leader}
 use look.{draw_country, put_up}
@@ -16,6 +15,7 @@ use truck_seen.{draw_truck}
 use valley.{field}
 use view.{draw}
 use wheels.{park, trucks}
+use war_kit.measure.{drawn, measure}
 
 let stands = build(field, dressed.faced).FindFirstChild("Solid") as? Folder
 gather()
@@ -40,6 +40,7 @@ client {
         drawn(dt)
     }
 
+    measure(|| (screen.backs, screen.at.tick - screen.view))
     screen.run()
 
     load() {

@@ -1,8 +1,8 @@
-use numbers.{METRE, numbers}
+use lib.{Field, Stuff}
 use rivet.act.{RATE}
 use rivet.boxes.{Box}
-use rivet.walk.{Walker}
-use war_kit.{Field, Stuff}
+use rivet.metre.{METRE}
+use rivet.walk.{Walker, Walking}
 
 -- A wall to look over stays in sight. With the body against it, it would be below the picture, and a player who
 -- can't go on would see nothing in their way.
@@ -29,8 +29,8 @@ pub fn wall_here(box: Box[Stuff], feet: Vector3) -> number {
     math.clamp(inside / (0.6 * METRE), 0, 1)
 }
 
--- One step back from it, but for whoever crouches behind it.
-pub fn stand_off(field: Field, body: Walker) {
+-- One step back from it, until so many metres are between, but for whoever crouches behind it.
+pub fn stand_off(field: Field, body: Walker, how: Walking, off: number) {
     for box in field.near(body.at.X, body.at.Z) {
         let share = wall_here(box, body.at) * (1 - body.crouch)
 
@@ -38,7 +38,7 @@ pub fn stand_off(field: Field, body: Walker) {
             continue
         }
 
-        let round = numbers.man.walking.round + numbers.looking.off_walls * share
+        let round = how.round + off * share
         let push = box.push(body.at.X, body.at.Z, round * METRE) ?? continue
 
         if push.Magnitude > 0 {

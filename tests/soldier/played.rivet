@@ -49,7 +49,7 @@ test("a player walks, runs, is stopped by a wall and climbs over the low one") {
     await task.wait(1.5)
     let from = body.at
     await task.wait(1)
-    expect((body.at - from).Magnitude / METRE > 4.8)
+    expect((body.at - from).Magnitude / METRE > 0.95 * numbers.walking.run_speed)
 
     -- The low wall is 10 metres north, and 0.4 thick.
     stand(man, Vector3(-5, 0, -7))

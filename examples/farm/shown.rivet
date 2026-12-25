@@ -1,10 +1,8 @@
 use arena.{heard, screen}
 use bodies.{hear_bodies}
 use chipped.{blow_up, chip_off, through_leaves}
-use country.{startle}
 use field.{field}
 use harm.{Hit}
-use measure.{answered, struck}
 use numbers.{METRE, numbers}
 use others.{gun_of, stance_of}
 use rivet.boxes.{Struck}
@@ -16,10 +14,13 @@ use rivet.rifle.{at_scope}
 use rivet.sound.{play, play_shot}
 use rivet.shapes.{limbs_met}
 use soldier.{Noise, Soldier}
-use sounds.{CASE, SELECT, SOUNDS, WHINE}
+use sounds.{SOUNDS}
 use told.{say}
 use view.{away, free, gun, held, shoulders, shown}
 use war_kit.clips.{IDLE, LOOK, RAISE, RELOAD, RELOAD_EMPTY}
+use war_kit.country.{startle}
+use war_kit.measure.{answered}
+use war_kit.sounds.{CASE, SELECT, WHINE}
 use war_kit.{Stuff}
 
 -- What a player sees and hears of the guns: the carbine in their own hands, the flash, what a bullet
@@ -140,6 +141,9 @@ pub client fn dust_again(from: number, till: number) {
         }
     }
 }
+
+-- The player's own bullets that struck somebody on this screen.
+pub client var struck: [Hit] = []
 
 client fn strike_man(round: Round, man: Soldier, at: Vector3) {
     hand?.wounds(at, at - round.came)

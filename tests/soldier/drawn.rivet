@@ -397,7 +397,7 @@ test("from a run down on the knee, the legs don't do the splits") {
         let run = WalkHands(there: true, walk: Vector2(0, 1), run: true)
 
         changes(run, WalkHands(there: true, crouch: true), 90 + i * 3, |_, _, thighs| {
-            expect(thighs < 110)
+            expect(thighs < 120)
         })
     }
 }

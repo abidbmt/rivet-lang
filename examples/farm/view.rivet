@@ -9,9 +9,9 @@ use death.{alive_again, darken, dying, lighten}
 use hurt.{ache}
 use keys.{Keys}
 use loading.{begun}
-use measure.{pressed, put_right}
 use numbers.{METRE, numbers}
 use soldier.{Hands, Near, fallen, wakes_to}
+use war_kit.measure.{pressed, put_right}
 
 -- What a player sees through their soldier's eyes, and what their hands ask for.
 
