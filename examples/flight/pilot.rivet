@@ -458,6 +458,13 @@ pub fn grey_pilot(grey: Grey, near: Near, tick: int, stick: Stick, players: [Air
 -- How long it takes to grasp that a missile comes, in steps, and how long it goes on throwing flares.
 let GRASPS = 45
 
+-- Whether it looks over its shoulder now, where it sees who comes from right behind. The first one never does. Each time it was
+-- brought down the next one does so for longer, from one second in eight to four. What it has seen it keeps in sight. Ours.
+pub fn looks_back(grey: Grey, near: Near, tick: int) -> bool {
+    let lost = near.gun.lost
+    grey.missile != 0 or (lost > 0 and tick / 60 % 8 < math.min(0.5 + 0.5 * lost, 4))
+}
+
 -- A missile that it sees: it turns across its way as hard as it can, without the burner, and throws flares. Says whether.
 pub fn flees(grey: Grey, near: Near, tick: int, missile: Missile?, stick: Stick) -> bool {
     if missile == nil {
