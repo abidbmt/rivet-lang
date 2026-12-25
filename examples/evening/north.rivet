@@ -20,6 +20,9 @@ let PACE = 1.35
 let OFF_ROAD = 170 * METRE
 let ASIDE = 90 * METRE
 
+-- So many stay in the house when the others go.
+let LAST = 2
+
 -- When the next group comes again, and the next truck of theirs.
 pub struct Plan {
     again: number? = nil
@@ -217,9 +220,18 @@ fn think_band(evening: Evening, band: Band, seconds: number, ways: Ways) {
     let fought = evening.clock - band.since
     let stuck = band.want == .Attack and fought > 60 * numbers.war.tries_for
     let spent = band.want == .Hold and band.place != .Depot and fought > 60 * numbers.war.holds_for
-    let beaten = band.want != .Back and band.place != .Depot and fights and too_few(evening, up, .North, band.at, band.strength * numbers.war.gives_up)
+    let many = band.strength * numbers.war.gives_up
+    let few = if band.ends != nil { up.len() < LAST } else { fights and too_few(evening, up, .North, band.at, many) }
+    let beaten = band.want != .Back and band.place != .Depot and few
 
-    if stuck or spent or beaten {
+    -- The last in the house go when the others are away.
+    let late = evening.clock > (band.ends ?? math.huge)
+
+    if beaten and band.want == .Hold and band.ends == nil {
+        leave_two(evening, band, up, ways)
+    }
+
+    if stuck or spent or beaten or late {
         go(evening, band, next_east(band.place), true, ways)
 
         for man in up {
@@ -230,7 +242,7 @@ fn think_band(evening: Evening, band: Band, seconds: number, ways: Ways) {
     match band.want {
         Hold => {
             squad.scheme = .Hold
-            let _ = fight(evening, ways, squad, leader, up, band.at)
+            let _ = fight(evening, ways, squad, leader, up, if band.ends != nil { squad.line } else { band.at })
         }
         Attack | Back => {
             if band.want == .Back {
@@ -252,6 +264,44 @@ fn think_band(evening: Evening, band: Band, seconds: number, ways: Ways) {
             }
         }
     }
+}
+
+-- The middle of the house there, at the foot of its stairs.
+fn house_near(ways: Ways, at: Vector3) -> Vector3? {
+    for (foot, _) in ways.field.flights {
+        if (foot - at).Magnitude < 40 * METRE {
+            return foot
+        }
+    }
+
+    nil
+}
+
+-- Two of them stay in the house at the place, where there is one, and fire from its windows until the others are away.
+fn leave_two(evening: Evening, band: Band, up: [Trooper], ways: Ways) {
+    let house = house_near(ways, band.at) ?? return
+    let fit = up.filter(|man| man.fit() and man.role != .Leader)
+
+    if fit.len() < LAST + 1 {
+        return
+    }
+
+    fit.sort(|a, b| (a.at - house).Magnitude < (b.at - house).Magnitude)
+    let rear = add_band(evening, band.place, band.at, 0)
+    rear.real = true
+    rear.strength = LAST
+    rear.ends = evening.clock + numbers.war.last_for
+    rear.squad.line = house
+    rear.squad.round = 8
+    rear.squad.known = band.squad.known.copy()
+
+    for man in fit[1..LAST] {
+        man.squad = rear.squad.number
+        man.task = .Rest
+        up.retain(|other| other != man)
+    }
+
+    band.strength -= LAST
 }
 
 -- Away, the slower ones too, each by himself.
