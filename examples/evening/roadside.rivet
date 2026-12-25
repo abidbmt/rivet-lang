@@ -63,7 +63,7 @@ pub fn roadside(field: Field, road: [Vector3]) {
     }
 }
 
-let SPAN = 42           -- metres from one pole to the next, as long as the kit's wires are
+let SPAN = 42           -- metres from one pole to the next
 
 -- The telephone's poles, from the camp to the farm, on the north side of the road.
 pub fn poles(road: [Vector3]) -> [Vector3] {
