@@ -11,7 +11,7 @@ asset struct Kit {
 }
 
 pub client fn dressed(side: Side) -> Model {
-    let uniform = if side == .South { Kit.uniforms.Blue } else { Kit.uniforms.Sand }
+    let uniform = if side == .South { Kit.uniforms.Grey } else { Kit.uniforms.Sand }
     let body = Kit.soldier.Clone()
 
     for size in [body.MeshBody1, body.MeshBody2, body.MeshBody3, body.MeshBody4] {

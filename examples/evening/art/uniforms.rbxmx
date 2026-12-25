@@ -5,8 +5,8 @@
     </Properties>
     <Item class="SurfaceAppearance" referent="RBX1">
       <Properties>
-        <string name="Name">Blue</string>
-        <Content name="ColorMapContent"><uri>rbxassetid://140440503689450</uri></Content>
+        <string name="Name">Grey</string>
+        <Content name="ColorMapContent"><uri>rbxassetid://76799831807625</uri></Content>
         <Content name="NormalMapContent"><uri>rbxassetid://122124363864666</uri></Content>
         <Content name="RoughnessMapContent"><uri>rbxassetid://125843258325305</uri></Content>
       </Properties>

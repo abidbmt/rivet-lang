@@ -57,12 +57,18 @@ client var mate: Part? = nil
 client var behind = false
 client var name = ""
 
+-- The mate over whose head the sign stands with their name, or 0: no other name belongs there.
+pub client var signed = 0
+
 -- Where the sign stands on the screen, in pixels, and whether the place is out of the picture: then it is at its edge.
 client var sign_at = Vector2.zero
 client var beyond = false
 
 -- From the screen's edge to a sign for what is out of the picture, in pixels.
 client let EDGE = 60
+
+-- Above that share of the screen's height stands what is said.
+client let BELOW_WORDS = 0.27
 
 client fn leader() -> string {
     if Led.mine.by == 0 { "your squad" } else { Led.mine.name }
@@ -101,7 +107,7 @@ client fn look_at_mates(me: int) {
         let off = head.Position - eye.Position
         let looks = eye.LookVector.Dot(off.Unit)
 
-        if man.id != me and man.id != Led.mine.by and off.Magnitude < NAMED * METRE and looks > best {
+        if man.id != me and man.id != Led.mine.by and man.id != signed and off.Magnitude < NAMED * METRE and looks > best {
             best = looks
             mate = head
             name = called
@@ -118,7 +124,7 @@ client fn put_sign(at: Vector3) {
 
     -- Behind one's back it is at the side one has to turn to.
     let x = if not beyond { seen.X } else if off.X < 0 { EDGE } else { size.X - EDGE }
-    let y = if beyond { size.Y * 0.4 } else { math.clamp(seen.Y, size.Y * 0.16, size.Y * 0.8) }
+    let y = if beyond { size.Y * 0.4 } else { math.clamp(seen.Y, size.Y * BELOW_WORDS, size.Y * 0.8) }
     sign_at = Vector2(math.round(x), math.round(y))
 }
 
@@ -129,6 +135,7 @@ pub client fn find_goal() {
         what = ""
         place = nil
         mate = nil
+        signed = 0
         return
     }
 
@@ -137,6 +144,7 @@ pub client fn find_goal() {
     how = new_how
     place = at
     marks = ""
+    signed = 0
     var over: number = if now.part == .Boards { 3 } else { OVER }
 
     -- First to them: they know the way, and the wall to lie behind.
@@ -149,7 +157,7 @@ pub client fn find_goal() {
         let name = if called { Led.mine.called } else { leader() }
         how = if called { "{name} calls you. Go to them." } else { "{name} went ahead. Go to them." }
         place = me.near.body.at + off
-        marks = if called { "{name}  " } else { "" }
+        marks = "{name}  "
         over = 2.6
     }
 
@@ -166,6 +174,10 @@ pub client fn find_goal() {
         -- Round a hedge or a house the sign stands at its corner, not behind it.
         let first = if behind { Led.mine.round } else { nil }
         put_sign((first ?? at) + Vector3(0, over, 0) * METRE)
+
+        if behind and first == nil {
+            signed = if Led.mine.beside != 0 { Led.mine.beside } else { Led.mine.by }
+        }
     }
 
     aims = held.carry.at.X > 0.5
