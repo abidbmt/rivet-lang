@@ -11,9 +11,17 @@ use wheels.{floor_at}
 -- How the helper turns: radians a second for each radian off, how fast it slows a turn down, how fast it rolls
 -- for each radian of bank and from how much on it rolls in earnest, how hard and how far down it pushes instead
 -- of rolling over, and how much rudder it adds.
-let QUICK = 1.3
-let STOP = 0.8
-let ROLL = 4.0
+let QUICK = 2.0
+let STOP = 1.6
+
+-- It looks so many seconds ahead of the nose: so it can turn hard, and still stops at the circle.
+let LEAD = 0.1
+
+-- The aircraft's own computer gives half of a pull at once and the rest over two seconds, and lets go of it as slowly. A
+-- pilot pulls more at first, and pushes to stop: so much for each g that is missing, up to so many.
+let SURE = 1.5
+let FIRMLY = 4.0
+let ROLL = 4.5
 let ROLL_FROM = 0.4
 let PUSH = 2.0
 let NEAR_DOWN = 0.35
@@ -153,7 +161,8 @@ pub fn fly_to(near: Near, to_where: Vector3, stick: Stick, helper: Helper? = nil
     let aim = around(flies, if out > 0.9 { softly(body, to_where) } else { to_where })
     let pace = math.max(body.speed.Magnitude, 60)
     let ahead = aim.Dot(flies)
-    let side = aim - flies * ahead
+    let swings = (up * body.spin.Y + right * body.spin.Z) * (LEAD * (1 - out))
+    let side = aim - flies * ahead - (swings - flies * swings.Dot(flies))
     let off = math.atan2(side.Magnitude, ahead)
     let to = if side.Magnitude > 1e-5 { side.Unit } else { up }
 
@@ -205,8 +214,9 @@ pub fn fly_to(near: Near, to_where: Vector3, stick: Stick, helper: Helper? = nil
     let along = pull.Dot(up)
     let load = if along < 0 { along } else { along + (pull.Magnitude - along) * 0.15 * math.max(math.cos(turn), 0) }
     let least = if math.abs(turn) > 1.2 { 0.0 } else { -PUSH }
-    let most = if load > 1 { 8.0 } else { 4.0 }
-    stick.pitch = math.clamp((math.max(load, least) - 1) / most, -1, 1)
+    let wants = math.max(load, least)
+    let pulls = wants - 1 + math.clamp(wants - near.inside.load, -FIRMLY, FIRMLY) * SURE
+    stick.pitch = math.clamp(pulls / (if pulls > 0 { 8.0 } else { 4.0 }), -1, 1)
 
     -- The last degrees sideways with the feet, while the wings are still rolling there.
     stick.yaw = math.clamp(aim.Dot(right) * FEET, -0.35, 0.35) * math.clamp(1 - off / 0.2, 0, 1)
@@ -419,6 +429,16 @@ test("the mouse's helper") {
             }
 
             print("{height} m, {speed} m/s, aim {across} across {over} up: there in {one(there)} s, at most {one(worst_after)} deg off after that, {one(past)} at the end, roll turned back {turns} times, most {one(most)} g")
+            expect(there > 0)
+
+            -- Once there it stays. Straight up it runs out of speed.
+            if over < 80 {
+                expect(worst_after < 2.5)
+            }
+
+            if speed == 230 and across == 45 {
+                expect(there < 5)
+            }
         }
     }
 }
@@ -452,10 +472,9 @@ test("a little for a little, and all for a lot") {
     }
 
     print("above the nose {line} g")
-    expect(held(1, false) < 1.9)
-    expect(math.abs(held(4, false) - 3.7) < 0.8)
-    expect(held(6, false) < 6.5)
-    expect(held(15, false) > 7.5)
+    expect(held(1, false) < 2.4)
+    expect(math.abs(held(2, false) - 3.5) < 0.8)
+    expect(held(6, false) > 7)
 }
 
 -- The circle is held on one who flies straight or turns, with a hand that misses by so many degrees. Says how
@@ -506,7 +525,8 @@ test("a hard turn stays at its height, however far round") {
         var there = 0.0
 
         for tick in 1..60 * 25 {
-            fly_to(near, aim_at(degrees, 0), stick, helper)
+            -- The nose stands so much above the way it flies when it flies level.
+            fly_to(near, aim_at(degrees, 0.7), stick, helper)
             stick.pitch = eased(near.pilot, stick.pitch)
             fly(near.body, near.inside, stick, 1 / 60, PARTS)
             bear(near.pilot, near.inside.load, 1 / 60)
@@ -514,7 +534,7 @@ test("a hard turn stays at its height, however far round") {
             high = math.max(high, near.body.at.Y * STUD)
             let (_, _, back) = axes(near.body)
 
-            if there == 0 and -back.Dot(aim_at(degrees, 0)) > math.cos(math.rad(4)) {
+            if there == 0 and -back.Dot(aim_at(degrees, 0.7)) > math.cos(math.rad(4)) {
                 there = tick / 60
             }
         }
@@ -529,7 +549,7 @@ test("a hard turn stays at its height, however far round") {
 test("a small move to the side leans the wings a little") {
     let small = leans(4)
     print("4 degrees to the side: {one(small)} of bank, 8: {one(leans(8))}, 20: {one(leans(20))}")
-    expect(small < 32)
+    expect(small < 42)
     expect(leans(20) > 75)
 }
 

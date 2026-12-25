@@ -8,7 +8,7 @@ use bots.{Bot, bots, farm_goes_to, remove_bot}
 use harm.{hits}
 use known.{knows_of}
 use numbers.{METRE, numbers}
-use soldier.{Soldier, fallen, go, start}
+use soldier.{Side, Soldier, fallen, go, start}
 
 -- The bots fight each other for some minutes, and the numbers say what kind of fight it is.
 
@@ -317,6 +317,35 @@ test("nobody shows up whom the machine wasn't told of") {
     await task.wait(60)
     print("told of {math.round(told / pairs * 100)} of 100 enemies, {math.round(looks / pairs * 100)} in sight; {late} of {looks} looks saw one who wasn't told of yet")
     expect(looks > 1000 and late < looks / 200)
+}
+
+-- Two enemies who stand still, 30 metres apart, so that nobody hears the other.
+test fn told_of(from: Vector3, at: Vector3) -> bool {
+    let me = arena.add()
+    let other = arena.add()
+
+    for (man, side, place) in [(me, Side.South, from), (other, Side.North, at)] {
+        man.near.side = side
+        man.kept().home = place * METRE
+        start(man)
+    }
+
+    let told = knows_of(me, other, 1000)
+    arena.at.all.clear()
+    told
+}
+
+test("whoever shows through a hedge, over a wall or past a corner is told of, and who is behind the house isn't") {
+    -- From behind the hedge before each side's own wall.
+    expect(told_of(Vector3(0, 0, 27), Vector3(0, 0, -4)))
+    expect(told_of(Vector3(-4, 0, -39), Vector3(-4, 0, -9)))
+
+    -- Through the leaves of the lane's hedge, over the yard's wall, and past a corner of the house.
+    expect(told_of(Vector3(-50, 0, 20), Vector3(-50, 0, -10)))
+    expect(told_of(Vector3(-10, 0, 30), Vector3(-10, 0, 0)))
+    expect(told_of(Vector3(-6.5, 0, 25), Vector3(-6.5, 0, -8)))
+    expect(not told_of(Vector3(12, 0, 24), Vector3(12, 0, -14)))
+    expect(not told_of(Vector3(0, 0, -20), Vector3(-30, 0, -20)))
 }
 
 -- What one step of the server costs while twenty fight, in milliseconds: the bots' thoughts, the soldiers and

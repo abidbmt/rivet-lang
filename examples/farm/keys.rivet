@@ -16,6 +16,9 @@ pub client input struct Keys {
     @keys(.C, .ButtonB, touch: "Crouch")
     crouch: bool
 
+    @keys(.X, .DPadDown, touch: "Lie down")
+    prone: bool
+
     @keys(.Space, .ButtonA, touch: "Climb")
     climb: bool
 

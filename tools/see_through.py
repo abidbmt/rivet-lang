@@ -5,6 +5,8 @@
     python3 tools/see_through.py --whole examples/farm/art/place/house.glb  all of it as it stands, from around it and from above
     python3 tools/see_through.py --whole house.glb --from 6,1.6,-6 ...      also from these places in it, in studs, up is Y
 
+    python3 tools/see_through.py --poses 8 examples/crypt/art/*.glb         a body with bones also in poses by chance
+
 Many lines of sight are drawn, and each has to meet the front of something first. It names each shape whose back is met,
 and by how many of a thousand lines. Leaves and other see-through things pass. More than `--most`
 of a thousand (default 4) fails.
@@ -21,7 +23,14 @@ import sys
 import numpy as np
 
 KINDS = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
-WIDE = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
+WIDE = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
+# How far a joint goes round X, Y and Z, in degrees, and on which it hangs: a file may hang all of them on one root.
+LIMBS = {
+    "Belly": ("Hips", 12, 12, 9), "Chest": ("Belly", 12, 15, 9), "Neck": ("Chest", 9, 15, 7), "Head": ("Neck", 12, 18, 9),
+    "Collar": ("Chest", 6, 6, 9), "Arm": ("Collar", 42, 24, 36), "Fore": ("Arm", 42, 6, 6), "Hand": ("Fore", 18, 12, 12),
+    "Grip": ("Hand", 0, 0, 0),
+    "Thigh": ("Hips", 33, 9, 12), "Shin": ("Thigh", 36, 0, 0), "Foot": ("Shin", 15, 6, 6), "Toe": ("Foot", 12, 0, 0),
+}
 # Two faces of one leaf lie so close, in studs, that the eye can't tell them apart.
 SAME = 0.004
 
@@ -53,20 +62,28 @@ def read(path):
         m[:3, 3] = node.get("translation", [0, 0, 0])
         return m
 
-    shapes, clear = [], set()
+    shapes, clear, holds = [], set(), []
     for mesh in told["meshes"]:
-        parts = []
+        parts, held = [], []
         for one in mesh["primitives"]:
             corners, order = values(one["attributes"]["POSITION"]).astype(float), values(one["indices"]).ravel().astype(int)
             parts.append(corners[order].reshape(-1, 3, 3))
+            if "JOINTS_0" in one["attributes"]:
+                share = values(one["attributes"]["WEIGHTS_0"]).astype(float)
+                held.append((values(one["attributes"]["JOINTS_0"]).astype(int)[order], share[order] / share[order].sum(1, keepdims=True)))
             if "material" in one and told["materials"][one["material"]].get("alphaMode", "OPAQUE") != "OPAQUE":
                 clear.add(mesh["name"])
         shapes.append(np.concatenate(parts))
-    found = []
+        holds.append([np.concatenate(x) for x in zip(*held)])
+    found, bones = [], {}
 
     def walk(i, above):
         node = told["nodes"][i]
         m = above @ turn(node)
+        if "mesh" in node and "skin" in node and holds[node["mesh"]]:
+            joints = [told["nodes"][k] for k in told["skins"][node["skin"]]["joints"]]
+            rests = values(told["skins"][node["skin"]]["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1).astype(float)
+            bones[told["meshes"][node["mesh"]]["name"]] = ([j.get("name", "") for j in joints], np.linalg.inv(rests), *holds[node["mesh"]])
         if "mesh" in node:
             found.append((told["meshes"][node["mesh"]]["name"], shapes[node["mesh"]] @ m[:3, :3].T + m[:3, 3], np.linalg.det(m[:3, :3]) < 0))
         for child in node.get("children", []):
@@ -74,7 +91,36 @@ def read(path):
 
     for i in told["scenes"][told.get("scene", 0)]["nodes"]:
         walk(i, np.eye(4))
-    return [(name, t[:, ::-1] if flipped else t) for name, t, flipped in found], clear
+    return [(name, t[:, ::-1] if flipped else t) for name, t, flipped in found], clear, bones
+
+
+def posed(triangles, bones, luck):
+    """A body with each joint turned by chance, as far as it goes: a coat opens, and an arm shows its other side."""
+    names, rests, joints, shares = bones
+    turned = {}
+
+    def turn(name):
+        side, plain = (name[0], name[1:]) if name[:1] in ("L", "R") and name[1:] in LIMBS else ("", name)
+        if name in turned or name not in names:
+            return turned.get(name, np.eye(4))
+        rest, own = rests[names.index(name)], np.eye(4)
+        above = np.eye(4)
+        if plain in LIMBS:
+            up, *far = LIMBS[plain]
+            above = turn(side + up if side + up in names else up)
+            for axis, most in enumerate(far):
+                a, (i, j) = np.radians(luck.uniform(-most, most)), ((1, 2), (2, 0), (0, 1))[axis]
+                step = np.eye(4)
+                step[i, i] = step[j, j] = np.cos(a)
+                step[j, i], step[i, j] = np.sin(a), -np.sin(a)
+                own = own @ step
+        turned[name] = above @ rest @ own @ np.linalg.inv(rest)
+        return turned[name]
+
+    moves = np.stack([turn(n) for n in names])
+    at = triangles.reshape(-1, 3)
+    out = sum(shares[:, k, None] * (np.einsum("nij,nj->ni", moves[joints[:, k], :3, :3], at) + moves[joints[:, k], :3, 3]) for k in range(joints.shape[1]))
+    return out.reshape(-1, 3, 3)
 
 
 def doubled(triangles):
@@ -147,12 +193,25 @@ def check(what, names, owner, triangles, eyes, ways, most):
     return fails
 
 
+def check_poses(name, triangles, bones, told, luck):
+    """The same in poses by chance, in all of them together."""
+    met = backs = 0
+    for _ in range(told.poses):
+        t = posed(triangles, bones, luck)
+        first, back, _ = looks(t, *around(t, max(told.lines // told.poses, 1), luck, -1))
+        met, backs = met + (first >= 0).sum(), backs + ((first >= 0) & back).sum()
+    share = 1000 * backs / max(met, 1)
+    print(f"{'FAIL' if share > told.most else 'ok  '}  {name} in {told.poses} poses: {share:.1f} of 1000 lines meet a back")
+    return share > told.most
+
+
 def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("files", nargs="+")
     ask.add_argument("--whole", action="store_true")
     ask.add_argument("--from", dest="places", action="append", default=[])
     ask.add_argument("--lines", type=int, default=1500)
+    ask.add_argument("--poses", type=int, default=0, help="in how many poses by chance a body with bones is looked at, besides at rest")
     ask.add_argument("--most", type=float, default=4)
     ask.add_argument("--together", default="", help="shapes that are one thing in two materials: Trunk+Bark,Cart+Load")
     ask.add_argument("--not", dest="without", default="", help="shapes to leave out, by how their names begin: Pane,Hill")
@@ -160,7 +219,7 @@ def main():
     luck, failed, count = np.random.default_rng(1), 0, 0
     without = tuple(x for x in told.without.split(",") if x)
     for path in told.files:
-        all_of_it, clear = read(path)
+        all_of_it, clear, bones = read(path)
         things = [(n, t) for n, t in all_of_it if not (without and n.startswith(without))]
         if told.whole:
             triangles, owner = np.concatenate([t for _, t in things]), np.repeat(np.arange(len(things)), [len(t) for _, t in things])
@@ -190,6 +249,10 @@ def main():
             count += 1
             # What stands on the ground is not looked at from below.
             failed += check(name, [name], np.zeros(len(t), int), t, *around(t, told.lines, luck, 0.02), told.most)
+            # In all poses together, for a joint can go further by chance than anybody's does.
+            if name in bones and told.poses:
+                count += 1
+                failed += check_poses(name, t, bones[name], told, luck)
     print(f"{count} checked, {failed} wrong")
     sys.exit(1 if failed else 0)
 

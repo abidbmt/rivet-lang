@@ -1,12 +1,13 @@
 use units.{Air}
 
 -- The engine: NASA TP-1538, table VI, up to the speed of sound, in pounds, from sea level to
--- 50,000 feet. One row for each height; five speeds, Mach 0.2 to 1.
+-- 50,000 feet. One row for each height; five speeds, Mach 0.2 to 1. The idle engine below Mach 0.6 and 40,000 feet pushes
+-- 100 to 900 pounds more than there: so it comes down as far as the flight tests in the flight manual, figure A6-1.
 let IDLE: [[number]] = [
-    [635, 60, -1020, -2700, -3600],
-    [425, 25, -710, -1900, -1400],
-    [690, 345, -300, -1300, -595],
-    [1010, 755, 350, -247, -342],
+    [735, 160, -1020, -2700, -3600],
+    [725, 325, -710, -1900, -1400],
+    [1240, 895, 0, -1300, -595],
+    [1910, 1655, 1000, -247, -342],
     [1330, 1130, 910, 600, -200],
     [1700, 1525, 1360, 1100, 700],
 ]

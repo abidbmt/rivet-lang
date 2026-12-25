@@ -73,6 +73,34 @@ def quat(m):
     from scipy.spatial.transform import Rotation as Q; return Q.from_matrix(m[:3,:3]).as_quat()
 def png(img,q=None):
     b=io.BytesIO(); img.save(b,'JPEG',quality=q) if q else img.save(b,'PNG'); return b.getvalue()
+BENDS=dict(Belly=(20,20,15),Chest=(20,25,15),Neck=(15,25,12),Head=(20,30,15),Collar=(10,10,15),Arm=(70,40,60),Fore=(70,10,10),Hand=(30,20,20),Thigh=(55,15,20),Shin=(60,0,0),Foot=(25,10,10),Toe=(20,0,0))
+def poses(V,W,F,count=14,seed=2):
+    """The body as it rests, and in poses by chance about as far as its joints go: what is seen in them is seen in a fight."""
+    from scipy.spatial.transform import Rotation as Q; rng=np.random.default_rng(seed); up={b:a for a,b in TAIL.items()}; up.update(LCollar='Chest',RCollar='Chest',LThigh='Hips',RThigh='Hips'); yield V
+    for _ in range(count):
+        M={}; out=np.zeros_like(V)
+        for k,n in enumerate(ORDER):
+            b=BENDS.get(n.lstrip('LR') if n[1:] in BENDS else n,(0,0,0)); R=np.eye(4); R[:3,:3]=Q.from_euler('xyz',np.clip(rng.normal(size=3)*.6,-1,1)*b,degrees=True).as_matrix(); own=F[n]@R@np.linalg.inv(F[n]); M[n]=M[up[n]]@own if n in up else own
+            on=W[:,k]>0; out[on]+=W[on,k:k+1]*(V[on]@M[n][:3,:3].T+M[n][:3,3])
+        yield out
+def seen(m,F):
+    """Which triangles anybody ever sees, and which of them from behind: lines go out from each side of each, in each pose, and
+    one that meets nothing ends in an eye."""
+    import bpy; from mathutils.bvhtree import BVHTree; rng=np.random.default_rng(1); V,T=m['v'],m['t']; free=np.zeros((2,len(T)),int); spots=np.array([[1,1,1],[4,1,1],[1,4,1],[1,1,4]],float); spots/=spots.sum(1,keepdims=True); t=T.tolist()
+    for P in poses(V,m['w'],F,9):
+        tree=BVHTree.FromPolygons(P.tolist(),t); c=P[T]; n=np.cross(c[:,1]-c[:,0],c[:,2]-c[:,0]); n/=np.maximum(np.linalg.norm(n,axis=1),1e-15)[:,None]
+        for w in spots:
+            at=np.einsum('k,nkd->nd',w,c)
+            for side,s in enumerate((1,-1)):
+                d=rng.normal(size=(len(T),3)); d/=np.linalg.norm(d,axis=1,keepdims=True); k=(d*n).sum(1)*s; d=np.where((k<0)[:,None],-d,d); ok=abs(k)>.15; o=at+n*s*2e-4
+                free[side]+=np.array([g and tree.ray_cast(a,b)[0] is None for a,b,g in zip(o.tolist(),d.tolist(),ok)])
+    return free[0]>0,free[1]>0
+def bared(m,F):
+    """Without what nobody ever sees: the head in a hood, the body in a coat. Fewer triangles, and nothing to show through."""
+    f,b=seen(m,F); T=m['t'][f|b]; u,i=np.unique(T,return_inverse=True); print('  of',len(m['t']),'triangles seen',len(T)); return dict({k:a[u] for k,a in m.items() if k!='t'},t=i.reshape(-1,3))
+def lined(m,F):
+    """Roblox draws only the front of a triangle: what is seen from behind, as the inside of a coat, gains its own back, and so do those beside it."""
+    V,T=m['v'],m['t']; at=np.unique(np.round(V/1e-4).astype(int),axis=0,return_inverse=True)[1].ravel()[T]; near=np.zeros(at.max()+1,bool); near[at[seen(m,F)[1]]]=True; b=T[near[at].sum(1)>1][:,::-1]; u,i=np.unique(b,return_inverse=True); r={k:np.concatenate([a,a[u]]) for k,a in m.items() if k!='t'}; r['n'][len(V):]*=-1; r['t']=np.concatenate([T,i.reshape(-1,3)+len(V)]); print('  lined',len(b)); return r
 class File:
     """Writes one .glb: a skeleton whose joints all hang from `root`, skinned shapes, and still ones beside them."""
     def __init__(s): s.b=b''; s.views=[]; s.acc=[]; s.nodes=[]; s.meshes=[]; s.mats=[]; s.img=[]; s.top=[]; s.skins=[]
@@ -93,6 +121,7 @@ class File:
         for n in ORDER: m=F[n].copy(); m[:3,3]*=STUDS; i=np.linalg.inv(m).T; i[:3,3]=0; i[3,3]=1; inv.append(i)
         inv.append(np.eye(4)); s.skins.append(dict(joints=kids+[len(s.nodes)-1],skeleton=len(s.nodes)-1,inverseBindMatrices=s.put(np.array(inv,'f4').reshape(-1,16),'MAT4',5126)))
     def shape(s,name,m,mat,points={},skin=True):
+        if skin: m=lined(bared(m,s.F),s.F)
         at=dict(POSITION=s.put((m['v']*STUDS).astype('f4'),'VEC3',5126,34962,True),NORMAL=s.put(m['n'].astype('f4'),'VEC3',5126,34962),TEXCOORD_0=s.put(m['uv'].astype('f4'),'VEC2',5126,34962))
         if skin: j,w=four(m['w']); at.update(JOINTS_0=s.put(j.astype('u2'),'VEC4',5123,34962),WEIGHTS_0=s.put(w.astype('f4'),'VEC4',5126,34962))
         s.meshes.append(dict(name=name,primitives=[dict(attributes=at,indices=s.put(m['t'].astype('u4').ravel(),'SCALAR',5125,34963),material=mat)])); n=dict(name=name,mesh=len(s.meshes)-1)

@@ -1,5 +1,5 @@
 use flight.{Body, Inside, Stick, fly, axes, bank}
-use units.{GRAVITY, STUD, air_at, dial, feet, from_feet, from_knots, knots, studs}
+use units.{GRAVITY, STUD, air_at, dial, feet, from_dial, from_feet, from_knots, knots, studs}
 
 -- The model against published figures. Nothing here changes it.
 
@@ -10,13 +10,19 @@ struct Held {
     alpha: number
 }
 
+-- The stick that keeps it at a height.
+fn level_stick(body: Body, height: number) -> number {
+    math.clamp((height - body.at.Y * STUD) * 0.002 - body.speed.Y * 0.02 - body.pull.Y * 0.02, -1, 1)
+}
+
 -- Flies it at one height and one speed for so many seconds, held there by hand, in a level turn that
 -- asks for so many g, and gives what it had to spare. Its own computer flies it.
-fn hold(height: number, speed: number, load: number, power: number, fuel: number, seconds: number) -> Held {
+fn hold(height: number, speed: number, load: number, power: number, fuel: number, seconds: number, brake: bool = false) -> Held {
     let body = Body(at: Vector3(0, studs(height), 0), speed: Vector3(0, 0, -speed), power: power)
     let inside = Inside(fuel: fuel)
     let throttle = if power > 50 { (power + 117.38) / 217.38 } else { power / 64.94 }
-    let stick = Stick(throttle: throttle)
+    let stick = Stick(throttle: throttle, brake: brake)
+    let level = load <= 1.01
     var spare = 0.0
     var loads = 0.0
     var alphas = 0.0
@@ -24,23 +30,26 @@ fn hold(height: number, speed: number, load: number, power: number, fuel: number
 
     for i in 1..steps {
         let lean = math.acos(math.clamp(1 / math.max(inside.load, 1), 0, 1))
-        let goal = if load > 1.01 { lean } else { 0 }
+        let goal = if level { 0 } else { lean }
         stick.roll = math.clamp((goal - bank(body)) * 1.2, -1, 1)
-        stick.pitch = (load - 1) / 8
+        stick.pitch = if level { level_stick(body, height) } else { (load - 1) / 8 }
         fly(body, inside, stick, 1 / 60, 4)
         inside.fuel = fuel
 
         let after = body.speed.Magnitude
-        let flat = Vector3(body.speed.X, 0, body.speed.Z).Unit * speed
 
         if i > steps // 2 {
-            spare += (after - speed) * 60 * speed / GRAVITY
+            spare += (after - speed) * 60 * speed / GRAVITY + (if level { body.speed.Y } else { 0 })
             loads += inside.load
             alphas += inside.alpha
         }
 
-        body.speed = flat
-        body.at = Vector3(body.at.X, studs(height), body.at.Z)
+        if level {
+            body.speed = body.speed.Unit * speed
+        } else {
+            body.speed = Vector3(body.speed.X, 0, body.speed.Z).Unit * speed
+            body.at = Vector3(body.at.X, studs(height), body.at.Z)
+        }
     }
 
     let n = steps - steps // 2
@@ -100,18 +109,34 @@ test("top speed") {
 
         let dry = hold(height, 0.9 * air_at(height).sound, 1, 50, HALF, 4)
         print("{feet_up} ft: Mach {fastest}, spare at Mach 0.9 without burner {one(dry.climb)} m/s")
+
+        -- Published: Mach 2.05 at 40,000 feet, and 1.2 that it may do at the sea, where ours has some to spare.
+        if feet_up == 40000 {
+            expect(math.abs(fastest - 2.05) < 0.1)
+        } else if feet_up == 0 {
+            expect(fastest > 1.2 and fastest < 1.45)
+        }
     }
 }
 
 test("climb at sea level") {
+    var best = 0.0
+
     for step in 5..12 {
         let mach = step / 10
         let held = hold(0, mach * 340.3, 1, 100, HALF, 4)
+        best = math.max(best, feet(held.climb) * 60)
         print("Mach {mach}: {math.round(feet(held.climb) * 60)} ft/min")
     }
+
+    -- Published: 50,000 to 62,000.
+    expect(best > 50000 and best < 62000)
 }
 
 test("sustained turns") {
+    var keeps = 0.0
+    var hardest = 0.0
+
     for feet_up in [0, 5000, 10000, 15000, 30000] {
         let height = from_feet(feet_up)
         let sound = air_at(height).sound
@@ -121,7 +146,28 @@ test("sustained turns") {
             let held = sustained(height, mach * sound, 100, HALF)
             let top = hold(height, mach * sound, 9, 100, HALF, 6)
             print("{feet_up} ft Mach {one(mach)} ({math.round(knots(dial(mach * sound, height)))} kt): keeps {one(held.load)} g {one(held.rate)} deg/s at {one(held.alpha)} deg; most {one(top.load)} g {one(top.rate)} deg/s at {one(top.alpha)} deg")
+
+            if feet_up == 15000 {
+                keeps = math.max(keeps, held.rate)
+                hardest = math.max(hardest, top.rate)
+            }
         }
+    }
+
+    -- At 15,000 feet pilots read 14 degrees a second off their charts for the turn that costs no speed, and 18 to 20 for
+    -- the hardest.
+    expect(math.abs(keeps - 14) < 1.4)
+    expect(hardest > 18 and hardest < 20.5)
+}
+
+test("the hardest pull at each speed is what flight tests gave") {
+    -- The flight manual's figure A1-9, the line of the first limiter, at 25,000 pounds.
+    for case in [(150, 1.42), (200, 2.52), (250, 3.76), (300, 5.07), (350, 6.57), (400, 7.95), (450, 8.9)] {
+        let (on_dial, theirs) = case
+        let height = from_feet(5000)
+        let held = hold(height, from_dial(from_knots(on_dial), height), 9, 50, 3623, 8)
+        print("{on_dial} kt: {string.format("%.2f", held.load)} g at {one(held.alpha)} deg; the manual {theirs}")
+        expect(math.abs(held.load / theirs - 1) < 0.1)
     }
 }
 
@@ -129,6 +175,13 @@ test("slow flight") {
     for speed in [130, 120, 110, 100, 95, 90, 85, 80, 75, 70, 65, 60, 55, 50] {
         let held = hold(0, from_knots(speed * 1.0), 1, 30, HALF, 6)
         print("{speed} kt: {one(held.load)} g, alpha {one(held.alpha)}")
+
+        -- The manual's chart ends at one g with 126 knots at 25,000 pounds: 114 for this weight. Below it, it sinks.
+        if speed >= 120 {
+            expect(held.load > 0.97)
+        } else if speed <= 105 {
+            expect(held.load < 0.95)
+        }
     }
 }
 
@@ -163,6 +216,11 @@ test("rolls") {
         }
 
         print("Mach {mach} at {feet_up} ft: {math.round(fastest)} deg/s, 90 deg in {one(to_90 * 100) / 100} s, slips {one(slip)} deg")
+
+        -- Its computer asks for 308 at most (NASA TP-1538, figure 64), and the tail and the air give less of it.
+        expect(fastest > 185 and fastest < 308)
+        expect(to_90 < 1)
+        expect(slip < 4)
     }
 }
 
@@ -197,6 +255,8 @@ test("what NASA's simulator did: a full roll at the angle limit") {
     var slip = 0.0
     var yaw = 0.0
     var gone_at = 0.0
+    var to_90 = 0.0
+    var to_180 = 0.0
 
     for i in 1..780 {
         -- NASA's pilot let go of the stick after 4.4 seconds.
@@ -209,6 +269,14 @@ test("what NASA's simulator did: a full roll at the angle limit") {
         let (right, _, _) = axes(body)
         slip = math.max(slip, math.abs(math.deg(math.asin(body.speed.Unit.Dot(right)))))
         yaw = math.max(yaw, math.abs(math.deg(body.spin.Z)))
+
+        if rolled > 90 and to_90 == 0 {
+            to_90 = i / 60
+        }
+
+        if rolled > 180 and to_180 == 0 {
+            to_180 = i / 60
+        }
 
         if i < 240 {
             least = math.min(least, inside.alpha)
@@ -225,6 +293,9 @@ test("what NASA's simulator did: a full roll at the angle limit") {
         }
     }
 
+    print("90 degrees after {one(to_90)} s and 180 after {one(to_180)}; NASA's table V: 2.6 and 3.8")
+    expect(math.abs(to_90 - 2.6) < 0.3)
+    expect(math.abs(to_180 - 3.8) < 0.4)
     print("falls to {one(least)}, departs after {math.round(gone_at)} deg of roll, up to {one(most)} deg, slips {one(slip)}, yaws {one(yaw)} deg/s")
 }
 
@@ -239,6 +310,11 @@ test("the deep stall") {
         }
 
         print("from {start}: after 30 s alpha {one(inside.alpha)}, falls {math.round(-body.speed.Y)} m/s, tail {one(inside.tail)}")
+
+        -- NASA's stays at some 60 degrees, whatever the stick does.
+        if start == 55 or start == 60 or start == 65 {
+            expect(math.abs(inside.alpha - 60) < 4)
+        }
     }
 }
 
@@ -247,11 +323,14 @@ test("slowest at one g") {
     let inside = Inside(fuel: HALF)
     let stick = Stick(throttle: 0, pitch: 0.1)
     var slowest = 200.0
+    var steepest = 0.0
 
     for i in 1..1800 {
         stick.pitch = math.clamp(stick.pitch + (-body.speed.Y * 0.05 - body.pull.Y * 0.1) * 0.03, 0, 1)
         stick.roll = math.clamp(-bank(body), -1, 1)
         fly(body, inside, stick, 1 / 60, 4)
+
+        steepest = math.max(steepest, inside.alpha)
 
         if inside.load >= 0.98 * math.cos(math.rad(inside.alpha)) {
             slowest = math.min(slowest, body.speed.Magnitude)
@@ -261,6 +340,10 @@ test("slowest at one g") {
             print("{i // 60} s {math.round(knots(body.speed.Magnitude))} kt alpha {one(inside.alpha)} g {one(inside.load)} sinks {one(-body.speed.Y)}")
         }
     }
+
+    -- The computer lets it go to 25 degrees or a little more, and it never falls off.
+    expect(steepest > 23 and steepest < 29)
+    expect(knots(slowest) > 95 and knots(slowest) < 130)
 }
 
 -- The same 30 seconds of hard flying, whatever flies it.
@@ -293,6 +376,11 @@ test("a shorter step flies the same path") {
         }
 
         print("{parts * 60} a second: {one((body.at - fine[1].at).Magnitude * STUD)} m from the finest after 30 s, speed {one(body.speed.Magnitude)}, most {one(most)} g")
+
+        -- The game's own step.
+        if parts == 4 {
+            expect((body.at - fine[1].at).Magnitude * STUD < 300)
+        }
     }
 }
 
@@ -336,6 +424,10 @@ test("the stick at every corner: how fast it answers, and whether it swings") {
         }
 
         print("Mach {mach} at {feet_up} ft: asked 3 g, reaches 2 in {one(half * 100) / 100} s, tops at {one(most * 10) / 10}, ends at {one(inside.load * 10) / 10}, turns back {swings} times, tail {one(inside.tail)}")
+        expect(half < 1.1)
+        expect(most < 3.1)
+        expect(math.abs(inside.load - 3) < 0.25)
+        expect(swings <= 1)
     }
 }
 
@@ -373,5 +465,102 @@ test("the nose stands still when it flies fast and low") {
 
         print("Mach {mach} at {feet_up} ft: shakes {one((high - low) * 500) / 1000} g to each side; 3 g asked, 2 in {one(half * 100) / 100} s, {one(inside.load * 10) / 10} g after 10 s")
         expect(high - low < 0.04)
+    }
+}
+
+-- How far it comes and how long it takes from one height to another, at one speed on the dial: miles and minutes.
+fn way(on_dial: number, most_mach: number, power: number, fuel: number, from: number, to: number) -> (number, number) {
+    let slice = (to - from) / 6
+    var miles = 0.0
+    var minutes = 0.0
+
+    for i in 1..6 {
+        let height = from_feet(from + slice * (i - 0.5))
+        let speed = math.min(from_dial(from_knots(on_dial), height), most_mach * air_at(height).sound)
+        let climb = hold(height, speed, 1, power, fuel, 16).climb
+        let time = from_feet(slice) / climb
+        minutes += time / 60
+        miles += time * math.sqrt(speed * speed - climb * climb) / 1852
+    }
+
+    (miles, minutes)
+}
+
+test("it glides as far as the flight manual says") {
+    -- Figure A6-3: 17,000 pounds, the engine dead, down to the sea. That is this one with its tanks empty.
+    for case in [(200, 40000, 55.7), (250, 40000, 51.5), (300, 40000, 41.8), (200, 20000, 26.5), (250, 20000, 24.1), (300, 20000, 19.6)] {
+        let (on_dial, height, theirs) = case
+        let (miles, minutes) = way(on_dial, 2, 0, 0, height, 0)
+        print("{on_dial} kt from {height} ft: {one(miles)} NM in {one(minutes)} min; the manual {theirs} NM")
+        expect(math.abs(miles / theirs - 1) < 0.07)
+    }
+}
+
+test("with the engine idle it glides farther, as the flight manual says") {
+    -- Figure A6-1: 24,000 pounds at 200 knots, down to the sea.
+    for case in [(10000, 19.5), (20000, 41.5), (30000, 68.8)] {
+        let (height, theirs) = case
+        let (miles, minutes) = way(200, 2, 0, 3169, height, 0)
+        print("from {height} ft: {one(miles)} NM in {one(minutes)} min; the manual {theirs} NM")
+        expect(math.abs(miles / theirs - 1) < 0.08)
+    }
+}
+
+test("it climbs without the burner as the flight manual says") {
+    -- Figure A3-4: 20,000 pounds, 450 knots and then Mach 0.88, to 30,000 feet in 2.3 minutes.
+    let (miles, minutes) = way(450, 0.88, 50, 1355, 0, 30000)
+    print("30,000 ft in {one(minutes)} min and {one(miles)} NM; the manual 2.3 min and 23 NM")
+    expect(math.abs(minutes / 2.3 - 1) < 0.15)
+}
+
+test("how it slows down") {
+    for case in [(1000, 450, false, 1), (1000, 450, true, 1), (15000, 450, false, 1), (15000, 450, true, 1), (1000, 450, false, 4), (1000, 450, true, 4)] {
+        let (feet_up, from, brakes, pulls) = case
+        let height = from_feet(feet_up)
+        let speed = from_dial(from_knots(from), height)
+        let body = Body(at: Vector3(0, studs(height), 0), speed: Vector3(0, 0, -speed), power: 30)
+        let inside = Inside(fuel: HALF)
+        let stick = Stick(throttle: 0.46)
+        var to_350 = 0.0
+        var to_250 = 0.0
+
+        for i in 1..6000 {
+            -- Two seconds to settle, then the lever goes to idle.
+            if i == 120 {
+                stick.throttle = 0
+                stick.brake = brakes
+            }
+
+            let lean = if pulls > 1 { math.acos(1 / math.max(inside.load, 1)) } else { 0 }
+            stick.roll = math.clamp((lean - bank(body)) * 1.2, -1, 1)
+            stick.pitch = if pulls > 1 { (pulls - 1) / 8 } else { level_stick(body, height) }
+            fly(body, inside, stick, 1 / 60, 4)
+            inside.fuel = HALF
+
+            if i < 120 {
+                body.speed = body.speed.Unit * speed
+            }
+
+            if pulls > 1 {
+                body.speed = Vector3(body.speed.X, 0, body.speed.Z).Unit * body.speed.Magnitude
+                body.at = Vector3(0, studs(height), 0)
+            }
+
+            let shown = knots(dial(body.speed.Magnitude, height))
+
+            if to_350 == 0 and shown < 350 {
+                to_350 = i / 60 - 2
+            }
+
+            if to_250 == 0 and shown < 250 {
+                to_250 = i / 60 - 2
+            }
+        }
+
+        print("{feet_up} ft, {pulls} g, idle, brake {if brakes { "out" } else { "in" }}: {from} to 350 kt in {one(to_350)} s, to 250 in {one(to_250)} s")
+
+        if brakes {
+            expect(to_250 < 33)
+        }
     }
 }
