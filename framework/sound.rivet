@@ -54,6 +54,8 @@ let COMES_BACK = 0.3        -- seconds until what gave way to a loud sound is ba
 let ECHOES = 0.5            -- of the decibels by which the rest gives way, what rings after a shot does
 let MOUTH = 4               -- metres within which words are as loud as they get
 let SHOUT = 120             -- and at which they are gone
+let MUSIC_YIELDS = 12       -- decibels by which music gives way to what warns the player, such as a step behind them
+let MUSIC_WAITS = 2.5       -- seconds after the last such sound until the music comes back
 let WORDS = 8               -- decibels by which all else gives way to words
 
 -- How much a sound says. When not all can play, those that say more do.
@@ -567,6 +569,9 @@ client var speaks_until = -math.huge
 
 client var dry_until = -math.huge
 
+-- When the last sound came that warns the player, which music gives way to.
+client var warned_at = -math.huge
+
 -- Of how far sounds carry in still, dry air.
 client var carried = 1.0
 
@@ -687,6 +692,10 @@ client fn hear(recording: Recording, at: Vector3?, late: number, loud: number, s
 
         walls = walls_to(from, by, SoundService.GetMixerTime()) + shut_from(recording)
         share *= 10 ^ (-WALL_TAKES * walls / 20)
+
+        if says.weight() >= Says.Much.weight() {
+            warned_at = SoundService.GetMixerTime()
+        }
     }
 
     let given = HeardSound(recording: recording, at: at, late: late, loud: share, walls: walls, says: says, by: by)
@@ -1131,4 +1140,16 @@ client {
     every(0.25) {
         there = room_round(ear_place())
     }
+}
+
+-- How loud music is at this moment, from 0 to 1: as the player set it, and less beside a shot, words, and what warns them.
+-- It is for `rivet.music`, which plays it. Music that gives way to nothing is only as loud as the player set it.
+pub client fn music_share(gives_way: bool = true) -> number {
+    if not gives_way {
+        return wanted_of(.Music)
+    }
+
+    let now = SoundService.GetMixerTime()
+    let yields = MUSIC_YIELDS * math.exp(-math.max(now - warned_at - MUSIC_WAITS, 0) / 1.5)
+    wanted_of(.Music) * 10 ^ (-(still_gives(now) + yields) / 20)
 }

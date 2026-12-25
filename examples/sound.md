@@ -1,6 +1,6 @@
 # What a game sounds like
 
-Every sound goes through `rivet.sound`: [the guide](../docs/guides/sounds.md) has a shot, an engine, a room, words and tests, and `rivet doc rivet.sound` its names. `rivet.motor` is one engine voice for every game. How a file becomes a sound is [docs/guides/assets.md](../docs/guides/assets.md). What was measured is in `/mnt/project-files/rivet/overhaul/trials/`: `sound/`, `crypt/sound/`, `road/sound/`, `flight/sound/`, each with its `tools/`.
+Every sound goes through `rivet.sound`: [the guide](../docs/guides/sounds.md) has a shot, an engine, a room, words and tests, and `rivet doc rivet.sound` its names. `rivet.motor` is one engine voice for every game. Music that follows the game is `rivet.music`, and [its guide](../docs/guides/music.md) says how the files are cut. How a file becomes a sound is [docs/guides/assets.md](../docs/guides/assets.md). What was measured is in `/mnt/project-files/rivet/overhaul/trials/`: `sound/`, `crypt/sound/`, `road/sound/`, `flight/sound/`, each with its `tools/`.
 
 ## What a sound is for
 
