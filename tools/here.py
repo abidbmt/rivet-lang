@@ -8,6 +8,9 @@
     python3 tools/here.py <log> --open last --test /tmp/farm-moment       a copy of the game with a test in it that plays
                                                                           the same moment: rivet test --only "the moment"
 
+How a line in the log is made stands in framework/here.rivet, above `print_part`. A short one of another kind, such as a
+number that was moved, is listed as it is.
+
 It needs no Studio: the game's own code runs on Rivet's stand-in server. Everybody goes where they went, the player's own
 soldier is led by the hands it had, through the rules as they are in this checkout, and the camera stands where it stood.
 So the film shows the moment as the code of today draws it, and the lines that begin with "again" say where today's
@@ -22,7 +25,7 @@ sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "watch"
 import watch  # noqa: E402
 from copied import copy_game  # noqa: E402
 
-LINE = re.compile(r"RIVET-HERE (\d+-\d+) (server|screen|word) (\d+)/(\d+) ?(.*)")
+LINE = re.compile(r"RIVET-HERE (\d+-\w+) (\w+) (\d+)/(\d+) ?(.*)")
 UNZIP = """const z = require('zlib'), all = [];
 process.stdin.on('data', d => all.push(d)).on('end', () => process.stdout.write(z.zstdDecompressSync(Buffer.concat(all))));"""
 
@@ -61,7 +64,7 @@ def whole(part):
 def list_them(found):
     for name, parts in found.items():
         when = time.strftime("%d %B, %H:%M:%S UTC", time.gmtime(int(name.split("-")[0])))
-        says = [f"{side}: {part['about']}" for side, part in parts.items() if side != "word"]
+        says = [f"{kind}: {part['about']}" for kind, part in parts.items() if kind != "word"]
         if "word" in parts:
             says.append("in words: " + whole(parts["word"]).decode())
         print(f"{name}  {when}  " + "  ".join(says))
@@ -151,7 +154,8 @@ def main():
         sys.exit("no moment is in it: a game prints one a few seconds after U was pressed")
     if not ask.open:
         return list_them(found)
-    name = list(found)[-1] if ask.open == "last" else ask.open
+    whole_ones = [name for name, parts in found.items() if "server" in parts or "screen" in parts]
+    name = whole_ones[-1] if ask.open == "last" and whole_ones else ask.open
     if name not in found:
         sys.exit(f"no {name} in it: " + ", ".join(found))
     parts = found[name]

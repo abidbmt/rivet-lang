@@ -1,5 +1,5 @@
 use rivet.act.{Press, RATE, Rules, Step, Thing, host, screen_of}
-use rivet.here.{Moments, keep_moment, moment_key}
+use rivet.here.{Moments, keep_moment, moment_key, print_short}
 use rivet.witness.{witness_of}
 
 -- A small game with the key in it: runners who walk, turn and hop, one of them a player.
@@ -117,5 +117,6 @@ pub client remote fn run_and_hop() {
 }
 
 pub client remote fn presses() {
+    print_short("number", "name=speed from=12 to=14 by=Ana")
     await keep_moment()
 }

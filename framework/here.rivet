@@ -289,6 +289,15 @@ fn without_names(bytes: string, players: [Player]) -> string {
     clean
 }
 
+-- What gets out of Studio, and how: a printed line stands in Studio's log, and `tools/here.py` finds it there by its first
+-- word. A line is
+--
+--     RIVET-HERE <id> <kind> <i>/<n> <text>
+--
+-- `<id>` is the time in seconds, a dash, and a count with letters before it or none: `1797283439-1`. The parts of one
+-- moment have the same. Line 0 of a part says in plain words what it is, and lines 1 to n are its bytes, zstd and then
+-- Base64, cut every `LINE` letters. What is short is line 0 of 0, all of it plain, as `field=value`: see `print_short`.
+-- The kinds are `server`, `screen` and `word` here, and any other a part of Rivet's own adds. No line names a player.
 fn print_part(id: string, side: string, about: string, bytes: string, players: [Player]) {
     let small: buffer = EncodingService.CompressBuffer(buffer.fromstring(without_names(bytes, players)), .Zstd, 9)
     let letters = buffer.tostring(EncodingService.Base64Encode(small))
@@ -297,6 +306,16 @@ fn print_part(id: string, side: string, about: string, bytes: string, players: [
 
     for i in 1..many {
         print("{MARK} {id} {side} {i}/{many} {string.sub(letters, (i - 1) * LINE + 1, i * LINE)}")
+    }
+}
+
+client var shorts = 0
+
+-- One plain line of a kind of its own, in Studio alone: `print_short("number", "name=suppression from=1 to=1.2")`.
+pub client fn print_short(kind: string, text: string) {
+    if works() {
+        shorts += 1
+        print("{MARK} {math.floor(os.time())}-{kind}{shorts} {kind} 0/0 {without_names(text, came_here)}")
     }
 }
 
