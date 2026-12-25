@@ -15,6 +15,9 @@ pub client var begun = false
 -- For so many seconds: nothing in Roblox tells when the pictures are on.
 client let SEEN_FOR = 7
 
+-- After so many the black goes, whatever is still missing: a farm half dressed can be played, and black can't.
+client let AT_MOST = 45
+
 client var bodies: [Model] = []
 
 -- One of each shape of the farm, small, so that its pictures are there when the black goes.
@@ -34,6 +37,27 @@ client fn show_samples() {
                 samples.push(part)
             }
         }
+    }
+}
+
+client fn lift(shade: ScreenGui) {
+    if not loading {
+        return
+    }
+
+    loading = false
+    Keys.Enabled = true
+    shade.Destroy()
+
+    for part in samples {
+        part.Destroy()
+    }
+
+    samples.clear()
+
+    -- They stay, far below the ground, so that nothing is thrown out again.
+    for body in bodies {
+        body.PivotTo(CFrame(0, -300, 0))
     }
 }
 
@@ -78,19 +102,11 @@ client {
             await task.wait()
         }
 
-        loading = false
-        Keys.Enabled = true
-        shade.Destroy()
+        lift(shade)
+    }
 
-        for part in samples {
-            part.Destroy()
-        }
-
-        samples.clear()
-
-        -- They stay, far below the ground, so that nothing is thrown out again.
-        for body in bodies {
-            body.PivotTo(CFrame(0, -300, 0))
-        }
+    spawn {
+        await task.wait(AT_MOST)
+        lift(shade)
     }
 }

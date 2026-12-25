@@ -79,6 +79,7 @@ W, A, S and D walk, Shift runs, the mouse turns you. The left button cuts, up to
 | Nobody is stuck, whatever is pressed | played.rivet |
 | Whoever comes in has a place of their own, away from the enemies | played.rivet |
 | Wherever the server stops, no thing is lost and none is there twice | played.rivet |
+| One player who stands still keeps the others in the crypt for 90 seconds at most | played.rivet |
 | A blow is heard to come | [sound_played.rivet](sound_played.rivet) |
 
 ## Whose work is in it
