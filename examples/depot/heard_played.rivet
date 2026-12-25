@@ -1,0 +1,34 @@
+use rivet.sound.{heard}
+use map.{base_of}
+use squads.{squads_of}
+use play.{command}
+use radio.{is_radio}
+
+-- What a player hears of a battle, for the tests.
+
+var words = 0
+var others = 0
+var left_out = 0
+
+server remote fn tell_heard(_player: Player, said: int, rest: int, out: int) {
+    words = said
+    others = rest
+    left_out = out
+}
+
+client remote fn ask_heard() {
+    let said = heard.count(|it| is_radio(it.recording))
+    tell_heard(said, heard.len() - said, heard.count(|it| not it.played))
+}
+
+test("a battle is heard, and the radio over it, and hardly a sound that was chosen is left out") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+    command(ana, squads_of(.West).map(|squad| squad.id), .Fight(base_of(.East), nil), false)
+    await task.wait(30)
+    ask_heard(ana)
+    await task.wait(0.5)
+    expect(others > 40)
+    expect(left_out < 20)
+    expect(words > 0)
+}

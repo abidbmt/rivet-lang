@@ -8,6 +8,7 @@ use view.{eye}
 use look.{side_color, picked_color}
 use bodies.{Body, take_body, put_away, figure_of, barrel_of, fallen_color}
 use shots.{draw_shot}
+use noises.{heard_shot, heard_fall}
 
 -- What a player sees of the squads. The server says where a squad is, what shape it has and who of it still stands;
 -- its men are this client's own work: each walks to his spot at a man's pace, round the rocks, lies down when
@@ -257,6 +258,7 @@ pub client remote fn see_words(tick: int, words: [Word]) {
 client fn falls(squad: Shown, man: Man) {
     squad.men.retain(|other| other != man)
     let color = fallen_color(squad.side)
+    heard_fall(man.at, squad.kind.on_wheels())
 
     if squad.kind.on_wheels() {
         man.body.paint(color)
@@ -332,6 +334,7 @@ client fn fire(squad: Shown, dt: number) {
         let man = squad.men[math.random(1, squad.men.len())]
         let at = foe.men[math.random(1, foe.men.len())]
         let from = muzzle(squad.kind, man)
+        heard_shot(squad.kind, squad.side, squad.id * 100 + man.number, from, at.at)
 
         for i in 1..burst {
             let miss = Vector3(math.random() - 0.5, math.random() * 0.4, math.random() - 0.5) * 9
