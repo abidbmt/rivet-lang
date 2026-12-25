@@ -33,6 +33,7 @@ pub struct Report {
     stages: [Stage]
     at: Vector3
     way: Vector3           -- as the vehicle sees it
+    wreck: bool            -- it was lost already
 }
 
 let luck = Random()
@@ -124,6 +125,7 @@ fn report(flying: Flying, car: Car, stages: [Stage], at: Vector3, way: Vector3) 
         stages: stages,
         at: at,
         way: way,
+        wreck: car.lost,
     ))
 }
 

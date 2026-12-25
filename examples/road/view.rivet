@@ -111,7 +111,7 @@ client fn from_seat(_: number) -> View? {
 }
 
 -- The steps of what he can look through. A cracked sight has only the first, and a broken one none.
-client fn zooms() -> [number]? {
+pub client fn zooms() -> [number]? {
     let (found, place, _) = mine() ?? return nil
 
     match place.job {

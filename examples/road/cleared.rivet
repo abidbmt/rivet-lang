@@ -2,7 +2,7 @@ use battle.{with_crew}
 use drive.{placed}
 use front.{orders}
 use ground.{ground}
-use seats.{man_led_by, numbered, others}
+use seats.{man_led_by, numbered, others, take_seat}
 use things.{Car}
 
 -- The whole road, there and half of the way back: who holds a place comes when a player's car does, and with the last of
@@ -68,6 +68,9 @@ test("a place is ours when one of our cars is there, and with the next one far a
     await task.wait(1)
     let (_, car) = numbered(man_led_by(ana)!.seat!.car)!
 
+    -- At the wheel, so that the car stays where it is.
+    take_seat(ana, 1)
+
     for one in theirs() {
         with_crew(one).lost = true
     }
@@ -76,9 +79,7 @@ test("a place is ours when one of our cars is there, and with the next one far a
     await task.wait(2)
     expect(orders.name == "the first bend" and orders.open and theirs().len() == 1)
     let before = theirs()[1].motion.at.X
-    await task.wait(7)
-    put(car, -690)
-    await task.wait(5)
+    await task.wait(14)
     let after = theirs()[1].motion.at.X
     print("he came from {before} to {after}")
 
@@ -88,11 +89,7 @@ test("a place is ours when one of our cars is there, and with the next one far a
     -- When he is lost too, and the way stays quiet, there is one more.
     with_crew(theirs()[1]).lost = true
 
-    for _ in 1..2 {
-        put(car, -690)
-        await task.wait(5)
-    }
-
+    await task.wait(10)
     expect(orders.open and theirs().len() == 1)
     put(car, -600)
     await task.wait(1)

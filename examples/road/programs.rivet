@@ -2,9 +2,10 @@ use rivet.act.{RATE}
 use aid.{at_home}
 use arena.{arena}
 use battle.{falls}
-use fighter.{Fighter, alarm, fight, order}
+use fighter.{Fighter, alarm, fight, order, blocked}
 use fleet.{Model}
 use mates.{lend_hands, mind_crew, needs_hands}
+use miss.{stopped_before}
 use pilot.{Driver, drive_to, stand}
 use pointing.{asked}
 use seats.{crew_of, numbered, sit, sits_in}
@@ -21,6 +22,7 @@ let SHAKEN = 12          -- seconds after a hit until its crew gets out to mend 
 let HOLDERS_SEE = 330
 
 -- Metres a second, of a truck that comes to meet us.
+let BEGINS = 3           -- seconds a player's new car stands before it drives off
 let HURRY = 12
 
 struct Trip {
@@ -32,6 +34,9 @@ struct Trip {
 let trips: [Trip] = []
 let fighters: [Fighter] = []
 let friends: [Fighter] = []
+
+-- The step it is.
+var now = 0
 
 fn manned_by_programs(model: Model, x: number, way: number, places: [int], side: Side = .East, once: bool = true) -> int {
     let number = station(model, x, side: side, way: way, once: once)
@@ -69,7 +74,7 @@ pub fn holder(model: Model, x: number, to: number, errs: number = 2.5) -> int {
 -- An armoured car for players, which programs drive where `send` says as long as nobody aboard says otherwise.
 pub fn friend(x: number, way: number) -> int {
     let number = station(.Heron, x, way: way)
-    let fighter = Fighter(number: number, driver: Driver(home: x, ahead: x), helps: true)
+    let fighter = Fighter(number: number, driver: Driver(home: x, ahead: x), helps: true, begins: now + BEGINS * RATE)
     fighters.push(fighter)
     friends.push(fighter)
     number
@@ -90,8 +95,7 @@ pub fn send(number: int, to: number, back: number) {
     }
 }
 
--- The step it is, and until when a car that was hit isn't left alone.
-var now = 0
+-- Until when a car that was hit isn't left alone.
 let shaken: [int: int] = [:]
 
 -- From now on its crew minds that it is shot at.
@@ -211,8 +215,19 @@ pub fn run_programs(tick: int) {
 
         let (_, car) = numbered(fighter.number) ?? continue
 
+        for hit in hits {
+            if hit.from == fighter.number and hit.wreck and fighter.helps {
+                let (_, wreck) = numbered(hit.number) ?? continue
+                blocked(fighter, wreck, tick)
+            } else if hit.from == fighter.number {
+                fighter.stopped = 0
+            }
+        }
+
         for fall in falls {
-            if fall.from != fighter.number and (fall.at - car.motion.at.Position).Magnitude < 25 {
+            if fall.from == fighter.number and fighter.helps {
+                blocked(fighter, stopped_before(fall) ?? continue, tick)
+            } else if fall.from != fighter.number and (fall.at - car.motion.at.Position).Magnitude < 25 {
                 alarm(fighter, fall.from, tick)
             }
         }
