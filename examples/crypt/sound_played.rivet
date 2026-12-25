@@ -2,11 +2,12 @@ use rivet.sound.{heard}
 use arena.{arena, screen, shows}
 use fighter.{Fighter, fight, kind_of}
 use foes.{foe_at, minds}
-use friends.{companions}
+use friends.{add_companion, companions}
 use kinds.{kind_named}
 use map.{middle}
 use numbers.{METRE}
-use sounds.{MY_CREEP, MY_RUN, MY_WALK, voice_of}
+use sounds.{GATE, HORN, MY_CREEP, MY_HURT, MY_RUN, MY_WALK, ON_ME, RUNS, voice_of}
+use visit.{visit}
 
 -- The crypt played by a script, for the tests of what a player hears.
 
@@ -83,6 +84,12 @@ client remote fn ask_heard() {
             return "own step"
         }
 
+        for (recording, name) in [(ON_ME, "struck"), (MY_HURT, "hurt"), (RUNS, "friend runs"), (HORN, "horn"), (GATE, "gate")] {
+            if it.recording == recording {
+                return name
+            }
+        }
+
         let voice = voice_of((screen.at.thing(it.by) ?? return "other").near)
 
         if it.recording == voice.light.at_me or it.recording == voice.heavy.at_me {
@@ -145,6 +152,7 @@ test("every blow that reaches the player was heard to come, a light one as light
     ask_heard(ana)
     await task.wait(0.5)
     expect(told.contains("warning") and not told.contains("left out"))
+    expect(told.contains("struck") and told.contains("hurt"))
 }
 
 test("a warning breaks off when whoever gives it is struck") {
@@ -188,5 +196,28 @@ test("a player's own steps are heard as they walk, and not while they stand") {
 
     if told.len() > 0 {
         expect(stood == 0 and walked >= 4 and walked <= 8)
+    }
+}
+
+test("a friend who runs is heard, and so are the horn before a wave and the gate that opens") {
+    let (ana, man) = await alone("Ana")
+    add_companion(man.near.at + Vector3(2 * METRE, 0, 0))
+    let friend = companions[1].man
+
+    arena.before = |_| {
+        friend.hands.fight.walk = Vector2(0, 1)
+        friend.hands.fight.run = true
+    }
+
+    await task.wait(2)
+    visit.stage = .Wave(1)
+    await task.wait(0.5)
+    visit.stage = .Free
+    await task.wait(0.5)
+    ask_heard(ana)
+    await task.wait(0.4)
+
+    if told.len() > 0 {
+        expect(told.contains("friend runs") and told.contains("horn") and told.contains("gate"))
     }
 }

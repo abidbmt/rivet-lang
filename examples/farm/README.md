@@ -87,4 +87,4 @@ Add its box to field.rivet. If it is a wall, a hedge, a tree, a bale or boards o
 
 ## Whose work is in it
 
-[credits.toml](credits.toml) says who made each file in `art/` and what lets the game use it; a build stops at one without its line. The heights of a foot in one step of the walk and the run, in [rivet.feet](../../framework/feet.rivet), are from Microsoft Rocketbox too, [MIT](ROCKETBOX-LICENSE.txt), and the clips in clips.rivet from DJMaesen's carbine. The recorded steps in [rivet.swings](../../framework/swings.rivet) are from Ohio State's and Carnegie Mellon's recordings, both named in credits.toml.
+[credits.toml](credits.toml) says who made each file in `art/` and what lets the game use it; a build stops at one without its line. The heights of a foot in one step of the walk and the run, in [rivet.feet](../../framework/feet.rivet), are from Microsoft Rocketbox too, [MIT](ROCKETBOX-LICENSE.txt), and the shape of the hands from DJMaesen's carbine. The rifle and the clips in clips.rivet are our own. The recorded steps in [rivet.swings](../../framework/swings.rivet) are from Ohio State's and Carnegie Mellon's recordings, both named in credits.toml.
