@@ -1,0 +1,147 @@
+use arena.{arena, screen}
+use numbers.{METRE, numbers}
+use soldier.{Hands}
+use view.{played}
+
+-- One soldier in every way of moving, seen by another player, for `senses.py`, which reads from the world's name which
+-- it is. joins: Ben
+
+-- What Ben does, one after another: its name, how many seconds, which way he walks, and what else.
+struct Does {
+    name: string
+    lasts: number
+    walk: Vector2 = Vector2.zero
+    run: bool = false
+    aim: bool = false
+    crouch: bool = false
+    prone: bool = false
+
+    -- How far the look goes round in the first `turns_in` seconds of it, in degrees to the left.
+    turn: number = 0
+    turns_in: number = 0.5
+}
+
+let AHEAD = Vector2(0, 1)
+let BACK = Vector2(0, -1)
+let RIGHT = Vector2(1, 0)
+let LEFT = Vector2(-1, 0)
+
+-- He ends about where he began, so that he stays on open ground.
+let ALL = [
+    Does(name: "stand", lasts: 4),
+    Does(name: "stand aiming", lasts: 4, aim: true),
+    Does(name: "aside", lasts: 4, walk: RIGHT),
+    Does(name: "aside", lasts: 4, walk: LEFT),
+    Does(name: "aside aiming", lasts: 4, walk: RIGHT, aim: true),
+    Does(name: "aside aiming", lasts: 4, walk: LEFT, aim: true),
+    Does(name: "back", lasts: 4, walk: BACK),
+    Does(name: "ahead", lasts: 3, walk: AHEAD),
+    Does(name: "stop from a walk", lasts: 2),
+    Does(name: "back aiming", lasts: 4, walk: BACK, aim: true),
+    Does(name: "ahead aiming", lasts: 3, walk: AHEAD, aim: true),
+    Does(name: "stop", lasts: 2),
+    Does(name: "turn 90", lasts: 2.5, turn: 90),
+    Does(name: "turn 90", lasts: 2.5, turn: 90),
+    Does(name: "turn 90", lasts: 2.5, turn: -90),
+    Does(name: "turn 90", lasts: 2.5, turn: -90),
+    Does(name: "turn 180", lasts: 3, turn: 180, turns_in: 0.9),
+    Does(name: "turn 180", lasts: 3, turn: -180, turns_in: 0.9),
+    Does(name: "run", lasts: 3, walk: AHEAD, run: true),
+    Does(name: "stop from a run", lasts: 2),
+    Does(name: "stop", lasts: 1.5, turn: 180),
+    Does(name: "run", lasts: 3, walk: AHEAD, run: true),
+    Does(name: "stop from a run", lasts: 2),
+    Does(name: "stop", lasts: 1.5, turn: 180),
+    Does(name: "down on the knee", lasts: 2.5, crouch: true),
+    Does(name: "kneel", lasts: 3, crouch: true),
+    Does(name: "kneel aiming", lasts: 3, crouch: true, aim: true),
+    Does(name: "crouched aside", lasts: 4, walk: RIGHT, crouch: true),
+    Does(name: "crouched aside", lasts: 4, walk: LEFT, crouch: true),
+    Does(name: "crouched back", lasts: 4, walk: BACK, crouch: true),
+    Does(name: "crouched ahead", lasts: 4, walk: AHEAD, crouch: true),
+    Does(name: "knee", lasts: 1.5, crouch: true),
+    Does(name: "lie down", lasts: 2.5, prone: true),
+    Does(name: "lie", lasts: 2, prone: true),
+    Does(name: "crawl", lasts: 6, walk: AHEAD, prone: true),
+    Does(name: "lie", lasts: 1.5, prone: true),
+    Does(name: "get up", lasts: 3),
+]
+
+synced var begins = false
+client var began: number? = nil
+
+client fn moves(hands: Hands) {
+    if not begins {
+        return
+    }
+
+    began = began ?? os.clock()
+    let since = os.clock() - began!
+    var from = 0.0
+    var yaw = 0.0
+
+    for does in ALL {
+        let into = since - from
+
+        if into < does.lasts {
+            workspace.Name = does.name
+            hands.legs.walk = does.walk
+            hands.legs.run = does.run
+            hands.legs.aim = does.aim
+            hands.legs.crouch = does.crouch or does.prone
+            hands.legs.prone = does.prone
+            hands.legs.yaw = yaw + math.rad(does.turn) * math.min(into / does.turns_in, 1)
+            return
+        }
+
+        from += does.lasts
+        yaw += math.rad(does.turn)
+    }
+
+    workspace.Name = "done"
+    hands.legs.walk = Vector2.zero
+}
+
+client {
+    spawn {
+        while screen.own() == nil {
+            await task.wait(0.1)
+        }
+
+        played = |hands, _| {
+            hands.legs.there = true
+            hands.legs.pitch = 0
+
+            if Players.LocalPlayer!.Name == "Ben" {
+                hands.legs.yaw = 0
+                moves(hands)
+            } else {
+                -- Whoever looks on turns with him.
+                let me = screen.own() ?? return
+                let him = screen.things().find(|man| man.id != me.id) ?? return
+                let to = him.near.body.at - me.near.body.at
+                hands.legs.yaw = math.atan2(-to.X, -to.Z)
+                let ours = Hands()
+                moves(ours)
+            }
+        }
+    }
+}
+
+numbers.fighting.a_side = 0
+
+spawn {
+    while arena.at.all.count(|man| man.player != nil) < 2 {
+        await task.wait(0.1)
+    }
+
+    await task.wait(3)
+
+    for man in arena.at.all {
+        man.near.body.at = (if man.player?.Name == "Ben" { Vector3(0, 0, 15) } else { Vector3(-10, 0, 22) }) * METRE
+        man.near.body.velocity = Vector3.zero
+    }
+
+    await task.wait(2)
+    begins = true
+}
