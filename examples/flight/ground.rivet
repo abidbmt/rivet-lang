@@ -6,9 +6,9 @@ use units.{GRAVITY, STUD, studs}
 let PULL = 5.0
 
 -- How long until the wings are level, in seconds for each radian, and until the pull is there. How much it leaves.
-let ROLLS = 0.3
-let WAITS = 0.7
-let LEAVES = 45.0
+let ROLLS = 0.2
+let WAITS = 0.5
+let LEAVES = 60.0
 
 -- How far the wings are from level, in radians, to the side the stick has to go.
 fn leans(body: Body) -> number {
@@ -95,7 +95,9 @@ test("it never hits the sea, however one dives, and leaves who flies low alone")
 
         print("{steep} degrees down at {speed} m/s, {bank} of bank{if pushes < 0 { ", pushing" } else { "" }}: caught at {math.round(began)} m, lowest {math.round(lowest)} m, {string.format("%.1f", most)} g")
         expect(lowest > 8)
-        expect(lowest < 250)
+
+        -- Not much earlier than it had to.
+        expect(lowest < 80 + began * 0.15)
     }
 
     expect(not saves(Body(at: Vector3(0, studs(60), 0), speed: Vector3(0, -2, -300)), 1, false))
