@@ -11,6 +11,8 @@ use numbers.{METRE, numbers}
 use people.{Trooper}
 use soldier.{Soldier}
 use sounds.{BREATH, CASE, MAG_IN, MAG_OUT, ON_GRASS, SELECT, SOUNDS}
+use valley.{Place, field}
+use view.{gaze}
 
 -- What each of a player's keys does, and what they and the one beside them hear of it, for the tests.
 
@@ -95,6 +97,49 @@ test("on a phone the left thumb walks") {
     await task.wait(0.5)
     let (still, _) = await goes(man)
     assert(ahead > 1 and right > 0.8 and math.abs(still) < 0.1, "ahead {ahead}, right {right}, still {still}")
+}
+
+client remote fn look_to(yaw: number) {
+    gaze.yaw = yaw
+}
+
+test("who runs down the farmhouse's stairs doesn't stand on air") {
+    let (ana, man) = await alone()
+    let farm = Place.Farm.at()
+
+    let (foot, top) = field.flights.least(|flight| {
+        let (foot, _) = flight
+        (foot - farm).Magnitude
+    })!
+
+    let down = foot - top
+    look_to(ana, math.atan2(-down.X, -down.Z))
+    man.near.body.at = top
+    await task.wait(0.3)
+    hold(ana, .W)
+    hold(ana, .LeftShift)
+
+    -- She is above the step below her for many frames, and comes down in each of them.
+    var above = 0
+    var hangs = 0
+    var was = top.Y
+
+    for _ in 1..180 {
+        await task.wait()
+        let body = man.near.body
+        let floor = field.floor(body.at, numbers.man.walking.round * METRE * 0.5, body.at.Y + 0.1)
+
+        if body.velocity.Y == 0 and body.at.Y - floor > 0.05 * METRE {
+            above += 1
+            hangs += if body.at.Y >= was { 1 } else { 0 }
+        }
+
+        was = body.at.Y
+    }
+
+    release(ana, .W)
+    release(ana, .LeftShift)
+    assert(above > 20 and hangs == 0 and was < 0.1, "above {above}, hanging {hangs}, now at {was}")
 }
 
 -- What the player was given to hear, by name.

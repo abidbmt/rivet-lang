@@ -1,6 +1,7 @@
-use rules.{Design, Fitting, LANES, COURSE, ENTRIES, LONGEST, check, speed, prize}
+use rules.{Design, Fitting, NAME, LANES, COURSE, ENTRIES, LONGEST, check, speed, prize}
 use captain.{Captain}
 use rivet.note.{tell}
+use rivet.typed.{filtered}
 use water.{build_boat, spot}
 
 -- What every screen shows of the race.
@@ -29,9 +30,17 @@ var open = true
 var finished = 0
 
 -- A player's design, from their screen. Rivet checks it is a `Design`
--- before this runs; the dock checks it is a boat it will launch.
+-- before this runs; the dock checks it is a boat it will launch. A name
+-- that Roblox's filter can't be asked about isn't shown.
 @limit(per_second: 1)
 pub server remote fn launch(player: Player, design: Design) {
+    let typed = design.name
+    let shown = if typed != nil and utf8.len(typed) <= NAME { await filtered(player, typed) } else { nil }
+
+    if player.Parent == nil {
+        return
+    }
+
     let captain = Captain.of(player) ?? return
 
     if not open {
@@ -53,7 +62,7 @@ pub server remote fn launch(player: Player, design: Design) {
         Ok(price) => {
             captain.coins -= price
             let lane = entries.len() + 1
-            let name = design.name ?? "{player.Name}'s {design.hull}"
+            let name = shown ?? "{player.Name}'s {design.hull}"
             let boat = build_boat(design, name, lane)
 
             entries.push(Entry(
@@ -184,12 +193,15 @@ fn sloop(fittings: [Fitting]) -> Design {
 test("a boat that fits is launched into a lane and paid for") {
     let ana = await join("Ana")
     launch(ana, Design(name: "Gull", hull: .Sloop, fittings: [.Sail(height: 2), .Lantern]))
-    expect(tell.last(ana) == "Gull waits in lane 1, for 41 coins")
+    await task.wait(0.1)
+
+    -- A test's player has no account, so the filter can't be asked.
+    expect(entries[1].name == "Ana's Sloop" and entries[1].lane == 1)
     expect(Captain.of(ana)!.coins == 19)
-    expect(workspace.FindFirstChild("Gull") != nil)
+    expect(workspace.FindFirstChild("Ana's Sloop") != nil)
     await task.wait(1)
     launch(ana, sloop([]))
-    expect(tell.last(ana) == "Gull is already at the dock")
+    expect(entries.len() == 1 and tell.last(ana) == "Ana&apos;s Sloop is already at the dock")
 }
 
 test("the dock turns away a boat that doesn't fit, and charges nothing") {
@@ -210,8 +222,8 @@ test("the fastest boat wins the race and its prize") {
     let cy = await join("Cy")
     let di = await join("Di")
     Captain.of(cy)!.coins = 200
-    launch(cy, Design(name: "Swift", hull: .Clipper, fittings: [.Oars(pairs: 3), .Oars(pairs: 3)]))
-    launch(di, Design(name: "Slow", hull: .Sloop, fittings: [.Oars(pairs: 1)]))
+    launch(cy, Design(name: nil, hull: .Clipper, fittings: [.Oars(pairs: 3), .Oars(pairs: 3)]))
+    launch(di, Design(name: nil, hull: .Sloop, fittings: [.Oars(pairs: 1)]))
     expect(entries.len() == 2)
     var waited = 0
 
@@ -222,5 +234,5 @@ test("the fastest boat wins the race and its prize") {
 
     expect(Captain.of(cy)!.wins == 1)
     expect(Captain.of(cy)!.coins == 200 - 132 + 60)
-    expect(tell.last(cy) == "Swift came in first: +60 coins")
+    expect(tell.last(cy) == "Cy&apos;s Clipper came in first: +60 coins")
 }

@@ -5,7 +5,7 @@ job: names, prices, counts and places, in rich text that can't break
 luau: `gsub` of `<` and `&`, `addCommas`, `if n == 1 then` for plurals
 -->
 
-What a player reads is put together from the game's values: a name, a price, a count, a place on the board. Rivet checks rich text as it compiles, escapes what a player typed, and writes numbers and counts the way players read them. There is no `string.gsub` of `<` and `&`, no `addCommas`, and no `if n == 1 then "egg" else "eggs"`.
+What a player reads is put together from the game's values: a name, a price, a count, a place on the board. Rivet checks rich text as it compiles, escapes what a player typed, asks Roblox's filter in one call, and writes numbers and counts the way players read them. There is no `string.gsub` of `<` and `&`, no `addCommas`, and no `if n == 1 then "egg" else "eggs"`.
 
 ## Rich text
 
@@ -93,10 +93,13 @@ A string goes into a `Rich` escaped wherever one is wanted: given to a function 
 
 ```rivet
 -- feed.rivet
+use rivet.typed.{filtered}
+
 pub synced var feed: [Rich] = []
 
 pub fn say(player: Player, text: string) {
-    feed.push("<b>{player.DisplayName}</b>: {text}")
+    let shown = await filtered(player, text) ?? return
+    feed.push("<b>{player.DisplayName}</b>: {shown}")
 }
 ```
 
@@ -121,6 +124,45 @@ main.rivet:7:11: error[wrong-type]: expected string, and this is Rich
     |           ^^^^
    help: a `Rich` holds tags and escapes (`&lt;` for `<`), so it goes where rich text is shown: a `Rich`, a label's `Text`, `DisplaySystemMessage`
 ```
+
+## What a player typed
+
+A name for a boat, a wish, a sign: before others see what a player typed, Roblox's filter has to. [Roblox takes a game down](https://create.roblox.com/docs/ui/text-filtering) that leaves it out, until it is there. Only its own chat asks by itself. `filtered` asks on the server:
+
+```rivet
+-- signs.rivet
+use rivet.typed.{filtered}
+
+pub synced var sign = "Welcome"
+
+@limit(per_second: 1, words: 40)
+pub server remote fn write(player: Player, words: string) {
+    sign = await filtered(player, words) ?? return
+}
+```
+
+```luau,beside
+local TextService = game:GetService("TextService")
+
+local function filtered(player: Player, text: string): string?
+	local ok, shown = pcall(function()
+		local result = TextService:FilterStringAsync(text, player.UserId)
+		return result:GetNonChatStringForBroadcastAsync()
+	end)
+
+	return if ok then shown else nil
+end
+
+writeRemote.OnServerEvent:Connect(function(player, words)
+	local shown = filtered(player, words)
+
+	if shown then
+		sign.Text = shown
+	end
+end)
+```
+
+It puts `#` for what isn't allowed. It waits, so what was true before may not be after: the player may have left. It gives `nil` when Roblox can't be asked, and in a test, whose players have no account; then nobody else may see the text. What is saved is filtered again when it is shown, since what is allowed changes.
 
 ## Rich text in chat
 
