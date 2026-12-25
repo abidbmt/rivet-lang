@@ -2,28 +2,6 @@
 
 What people who come from Luau or another language reach for and don't find, each with what to write instead. Every sample here is tried against today's Rivet with each change: once Rivet can do it, the check fails and the entry goes. The forms that are planned are in [Every form, under Planned](../language.md#planned).
 
-## Walk over every match of a pattern
-
-```rivet,fails
-for word in string.gmatch("red green", "%a+") {
-    print(word)
-}
-```
-
-```text
-main.rivet:1:13: error[flow]: `for` goes over a range, `1..10`, a list, a map, a set or an `Iterator`, and this is any
-  1 | for word in string.gmatch("red green", "%a+") {
-    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-```
-
-Until then, cut the text up, or look for one match at a time with `string.find`:
-
-```rivet,new
-for word in string.split("red green", " ") {
-    print(word)
-}
-```
-
 ## Wait for a Roblox event in the middle of a function
 
 ```rivet,fails
