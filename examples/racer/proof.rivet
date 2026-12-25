@@ -5,7 +5,7 @@ use driver.{Driver}
 use finger.{ALL_BELOW, turned}
 use hints.{Hints}
 use numbers.{STEP}
-use race.{grid}
+use race.{Laps, grid}
 use rival.{Seen, fighter, hands_of}
 use net.{MIND_AHEAD}
 use world.{World, add, step}
@@ -72,7 +72,7 @@ test("a key turns the wheel less far round at speed, and all the way with the sl
     assert(turned(0, 400, false) == 0)
 }
 
--- Somebody takes the wheel from the program at 520 studs a second, where the road bends up a wall, and holds the gas and one key.
+-- At 520 studs a second, where the road bends up a wall, somebody holds the gas and one key.
 test("the gas and one key held stay on the road in a fast bend") {
     let track = course()
     let (from, till) = part("wall")
@@ -81,17 +81,8 @@ test("the gas and one key held stay on the road in a fast bend") {
         let world = World()
         let car = Car()
         add(world, car)
-        put(car, track, 100, 0, 200)
-        let driver = Driver(care: 0.7)
-        let hands = Hands()
-
-        while car.s < take {
-            driver.hold(car, track, hands)
-            step(world, [hands], track)
-        }
-
-        hands.gas = 1
-        hands.jet = false
+        put(car, track, take, 0, 520)
+        let hands = Hands(gas: 1)
 
         while car.s < till - 60 and car.lost == 0 {
             hands.steer = turned(-1, car.speed.Magnitude, false)
@@ -126,6 +117,7 @@ test("who holds the gas and does what the screen says gets round the fast bends"
                 let now = if said.len() > LATE { said[said.len() - LATE] } else { "" }
 
                 hands.steer = if string.find(now, "D ") != nil { 1 } else { 0 }
+                hands.slide = if string.find(now, "now SPACE") != nil { 1 } else { 0 }
                 hands.gas = if string.find(now, "brake") != nil { -1 } else if string.find(now, "let go") != nil { 0 } else { 1 }
                 step(world, [hands], track)
             }
@@ -178,6 +170,7 @@ fn falls_led_by_hints(late: int) -> int {
 
         told = if string.find(now, "D   hold") != nil { 1 } else if string.find(now, "A   hold") != nil { -1 } else { 0 }
         hands.steer = if told != 0 { told } else { tap }
+        hands.slide = if told != 0 and string.find(now, "SPACE") != nil { 1 } else { 0 }
         hands.gas = if string.find(now, "brake") != nil { -1 } else if string.find(now, "let go of the gas") != nil { 0 } else { 1 }
 
         let was = car.lost
@@ -200,6 +193,31 @@ test("the screen leads a newcomer round the whole lap, with a fall here and ther
     }
 
     assert(all <= MANY, "{all} falls in three laps")
+}
+
+test("a lap's time is that of a whole lap") {
+    let laps = Laps()
+    laps.wait(600)
+    assert(laps.over(1, 700) == nil)
+    assert(laps.over(2, 600 + 4200) == 70)
+    assert(laps.over(3, 4800 + 4320) == 72)
+    assert(laps.best == 70)
+
+    -- Whoever comes into a race in its third lap has driven none of it.
+    let late = Laps()
+    assert(late.over(3, 9000) == nil)
+    assert(late.over(4, 9100) == nil)
+    assert(late.over(5, 9100 + 4260) == 71)
+    assert(late.best == 71)
+}
+
+test("asking to be put back never gets a car ahead") {
+    let track = course()
+
+    for k in 0..math.floor(track.length / 100) {
+        let s = track.length + k * 100
+        assert(track.behind(s) <= s, "from {s} to {track.behind(s)}")
+    }
 }
 
 test("the server hears what the player holds, half a trigger too") {

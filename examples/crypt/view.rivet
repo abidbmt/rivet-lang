@@ -4,7 +4,7 @@ use rivet.spring.{Follower, eased}
 use rivet.moves.{turn_from}
 use keys.{Keys}
 use map.{struck}
-use numbers.{METRE, CAMERA_FAR, CAMERA_HIGH, CAMERA_NEAR, CAMERA_WIDE}
+use numbers.{METRE, CAMERA_ASIDE, CAMERA_FAR, CAMERA_HIGH, CAMERA_NEAR, CAMERA_WIDE}
 use person.{played, plays}
 use rivet.camera.{View, Views}
 use rivet.effect.{shaken}
@@ -28,7 +28,7 @@ client let after = Follower(answer: COMES_AFTER)
 client var back = CAMERA_NEAR
 
 pub fn behind(chest: Vector3, way: CFrame, man: int, back: number = CAMERA_NEAR) -> View {
-    View(from: chest, way: way, aside: 0.65 * METRE, back: back, climbs: true, wide: CAMERA_WIDE, of: man)
+    View(from: chest, way: way, aside: CAMERA_ASIDE, back: back, climbs: true, wide: CAMERA_WIDE, of: man)
 }
 
 client fn crowd_at(man: Fighter, at: Vector3) -> int {
