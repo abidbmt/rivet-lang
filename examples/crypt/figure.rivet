@@ -169,15 +169,15 @@ pub struct Figure {
         let late = in_step(round, ARMS, runs) * walks * pumps
         let bounce = math.cos(2 * round - 2 * math.pi * self.feet.down - 1.1) * walks * pumps
         let high = Vector3(0, 0.01 * high, 0)
-        let up = math.lerp(0.045, 0.08, runs)
-        let ahead = math.lerp(0.05, 0.1, runs)
-        sword.at += (high + Vector3(-0.015 * late, up * late - 0.014 * bounce, -ahead * late)) * metre
-        sword.way = (sword.way + Vector3(0.03 * late, 0.05 * late - 0.03 * bounce, 0.06 * late)).Unit
+        let up = math.lerp(0.055, 0.11, runs)
+        let ahead = math.lerp(0.07, 0.14, runs)
+        sword.at += (high + Vector3(-math.lerp(0.02, 0.055, runs) * late, up * late - 0.014 * bounce, -ahead * late)) * metre
+        sword.way = (sword.way + Vector3(-0.08 * late, 0.05 * late - 0.03 * bounce, 0.14 * late)).Unit
 
         -- A free hand swings further than one with a board on its arm.
         row[11] -= 6 * late
         row[12] += 9 * late
-        let carried = (high + Vector3(-0.01 * late, -0.7 * up * late - 0.012 * bounce, 0.5 * ahead * late)) * metre
+        let carried = (high + Vector3(-0.01 * late, -0.5 * up * late - 0.012 * bounce, 0.36 * ahead * late)) * metre
         CFrame.fromOrientation(0.04 * late, shoulders / 100, 0.05 * late) + carried
     }
 }
@@ -192,7 +192,7 @@ pub struct Drawn {
 -- Bones rattle, and a board and a club weigh.
 fn loose_of(kind: Kind) -> number {
     match kind.name {
-        "Skeleton" => 1.4
+        "Skeleton" => 1.15
         "Brute" => 0.9
         "Shield-bearer" => 0.85
         _ => 1

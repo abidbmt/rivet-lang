@@ -173,12 +173,14 @@ test("arms go with the legs, and a cut is quicker than its wind-up") {
             }
         }
 
-        expect(high - low > 0.04 * METRE)
-        expect(high - low < 0.3 * METRE)
+        -- As far as a runner's hand, for a body of this size.
+        let metre = METRE * body.build.size
+        expect(high - low > 0.04 * metre)
+        expect(high - low < 0.3 * metre)
 
         -- A shield hangs on the shoulders, and swings from side to side with them.
-        expect(most - least > 0.05 * METRE)
-        expect(most - least < 0.4 * METRE)
+        expect(most - least > 0.05 * metre)
+        expect(most - least < 0.4 * metre)
     }
 
     let one = KINDS[1]
