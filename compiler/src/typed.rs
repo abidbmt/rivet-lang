@@ -74,6 +74,9 @@ pub enum Builtin {
     /// `expect(a == b)`, or another comparison, on values a failure can
     /// show: its values are the two sides, and a failure shows both.
     ExpectCmp(BinOp),
+    /// `expect(a and b)`: an `expect` of each, in order, so a failure names
+    /// the one that isn't so. Its values are those `expect`s.
+    ExpectAll,
     /// `int.parse(text)`: the whole number the text writes, as Luau's
     /// `tonumber` reads it, if it is one an int holds exactly; else nil.
     ParseInt,
@@ -126,7 +129,7 @@ impl Builtin {
             Builtin::Print => "print",
             Builtin::Warn => "warn",
             Builtin::Error => "error",
-            Builtin::Expect | Builtin::ExpectCmp(_) => "expect",
+            Builtin::Expect | Builtin::ExpectCmp(_) | Builtin::ExpectAll => "expect",
             Builtin::ParseInt => "rivet_int_parse",
             Builtin::ParseNumber => "rivet_number_parse",
             Builtin::Quote => "rivet_quote",

@@ -131,6 +131,7 @@ end
 $ rivet test my-game --ping 150 --loss 2
 ok    every crate is seen to land
 1 test: 1 passed, 0 failed
+1 test printed something: --verbose shows it
 ```
 
 It holds for a player who joins later too, and for a part that streams in as they walk. For a model whose children you need, `await model as? Chest` waits for them: [Waiting for what isn't there yet](../tour/11-events.md#waiting-for-what-isnt-there-yet).
