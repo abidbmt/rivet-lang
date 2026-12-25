@@ -169,9 +169,9 @@ client fn build_sea() {
         wave.Material = .Sand
         wave.MaterialVariant = "Sea"
 
-        -- They end softly, in a circle.
-        let out = Vector2(k % 11 - 5, k // 11 - 5).Magnitude
-        wave.Transparency = math.clamp((out - 1) * 0.22, 0, 1)
+        -- They end in a circle, 3 km away. All are solid: one that is seen through at all has no gleam of the sun, and
+        -- its edge showed.
+        wave.Transparency = if Vector2(k % 11 - 5, k // 11 - 5).Magnitude > 5.2 { 1 } else { 0 }
         waves.push(wave)
     }
 
@@ -201,6 +201,11 @@ client fn build_sea() {
         ]),
         Parent: bed,
     )
+}
+
+-- What it is made of, to be loaded before one sees it.
+pub client fn all_of_it() -> Instance {
+    world
 }
 
 pub client fn build_world() {

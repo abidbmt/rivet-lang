@@ -194,9 +194,10 @@ client fn seen(mover: Mover, man: Man) -> Seen? {
             return nil
         }
 
-        let at = found.world(turret_at(found.vehicle, found.turn) * CFrame(place.at))
-        let look = Vector2(man.body.yaw - found.turn, man.body.pitch)
-        return Seen(does: if hangs { .Hangs } else { .Looks_out }, at: at, high: place.high, look: look, aboard: true)
+        -- All of him turns to where he looks, or he would look over his own back.
+        let turns = CFrame.Angles(0, if hangs { 0 } else { man.body.yaw - found.turn }, 0)
+        let at = found.world(turret_at(found.vehicle, found.turn) * CFrame(place.at) * turns)
+        return Seen(does: if hangs { .Hangs } else { .Looks_out }, at: at, high: place.high, look: Vector2(0, man.body.pitch), aboard: true)
     }
 
     if place.job == .Driver {

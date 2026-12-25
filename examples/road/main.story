@@ -17,7 +17,11 @@ where a shell went in
   ScreenGui  "Picture"
     UIScale
     Frame  "Hit"  at {1, -16}, {0, 60}  size {0.34, 0}, {0.36, 0}
-      TextLabel  text "We were hit. The solid shell from 63 m went through the driver's plate, 16 mm at 58°, and came out through the back. Knocked out: driver. Fuel runs out: 85 s."  at {0, 0}, {1, 0}  size {1, 0}, {0, 48}
+      Frame  at {0, 0}, {1, 0}  size {1, 0}, {0, 0}
+        UIPadding
+        UIListLayout
+        TextLabel  text "Driver, gunner and commander out. We can't drive or fire."  size {1, 0}, {0, 70}
+        TextLabel  text "We were hit: solid shell, 154 m, front right corner, 12 mm at 47°, stayed inside."  size {1, 0}, {0, 44}
 the driver's dials, and an engine that boils
   ScreenGui  "Dashboard"
     UIScale

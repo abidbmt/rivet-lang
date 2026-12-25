@@ -31,9 +31,9 @@ let PLACES = [
 
 let FARM = Place(name: "the farm", at: 650, held_by: [.Heron, .Heron, .Truck])
 
-let NEAR = 330           -- metres: with none of ours this near to the next place, one of them comes to meet us
+let NEAR = 170           -- metres: with none of ours this near to the next place, one of them comes to meet us
 let THERE = 160          -- a place is ours with nobody left and one of our cars this near to it
-let MEETS = 170          -- and this far before the first of our cars
+let MEETS = 110          -- and this far before the first of our cars
 let COMES = [20, 240]    -- how far behind it they come from, the nearest that nobody of ours sees
 let APART = 14           -- between two of them
 let BEHIND = 60          -- and how far before a place that was taken a new car of ours begins
