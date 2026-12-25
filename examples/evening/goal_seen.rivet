@@ -54,7 +54,7 @@ client var aims = false
 client var mate: Part? = nil
 
 -- Whether whoever leads or calls is so far off that one has to go to them first.
-client var behind = false
+pub client var behind = false
 client var name = ""
 
 -- The mate over whose head the sign stands with their name, or 0: no other name belongs there.
