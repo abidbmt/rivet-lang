@@ -45,7 +45,7 @@ def main(to):
     grain = noise(1.1)
     damp = step(deep, 0.30, 0.44)                       # the ground is dark here
     stands = damp * step(0.6 * noise(7) + 0.8 * noise(2.2) + 1.1 * (deep - 0.8), 0.7, 1.7)   # and here it stands between the grains
-    cover = damp * (0.68 + 0.05 * grain) + stands * 0.14
+    cover = damp * (0.56 + 0.05 * grain) + stands * 0.12
     color = np.array([0.105, 0.095, 0.080]) * (1 - stands[..., None]) + np.array([0.040, 0.042, 0.042]) * stands[..., None]
     rough = 0.74 - 0.40 * stands + 0.05 * grain
 
