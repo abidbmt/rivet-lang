@@ -3,31 +3,52 @@ use fighter.{fight, kind_of}
 use rivet.moves.{turn_from, yaw_to}
 use numbers.{SIGN_NEAR}
 
--- A mark at the edge of sight for each enemy who winds up where the player can't see them, on the side they
--- come from.
+-- For each enemy who winds up where the player can't see them, an arc round the middle of the screen, on the side they
+-- come from: thin and amber as the blow begins, thick and red as it lands.
 
 let MOST = 4
 
-client fn arrow() -> Frame {
-    Frame(
-        Size: UDim2(0, 560, 0, 560),
+-- How wide the ring is that the arcs are cut from, against the height of the screen.
+let RING = 0.56
+
+let WARNS = Color3.fromRGB(240, 180, 90)
+let LANDS = Color3.fromRGB(225, 40, 24)
+
+struct Mark {
+    ring: Frame
+    line: UIStroke
+}
+
+-- A ring of which only the top is seen, so that it is turned to where the blow comes from.
+client fn mark() -> Mark {
+    let line = UIStroke(Color: WARNS, Thickness: 4) {
+        UIGradient(
+            Rotation: 90,
+            Transparency: NumberSequence.new([
+                NumberSequenceKeypoint.new(0, 0),
+                NumberSequenceKeypoint.new(0.07, 0.1),
+                NumberSequenceKeypoint.new(0.17, 1),
+                NumberSequenceKeypoint.new(1, 1),
+            ]),
+        )
+    }
+
+    let ring = Frame(
+        Size: UDim2(RING, 0, RING, 0),
+        SizeConstraint: .RelativeYY,
         AnchorPoint: Vector2(0.5, 0.5),
         Position: UDim2(0.5, 0, 0.5, 0),
         BackgroundTransparency: 1,
         Visible: false,
     ) {
-        Frame(
-            Name: "Bar",
-            Size: UDim2(0, 120, 0, 8),
-            AnchorPoint: Vector2(0.5, 0),
-            Position: UDim2(0.5, 0, 0, 0),
-            BackgroundColor3: Color3.fromRGB(255, 255, 255),
-            BorderSizePixel: 0,
-        )
+        UICorner(CornerRadius: UDim(0.5, 0))
     }
+
+    line.Parent = ring
+    Mark(ring: ring, line: line)
 }
 
-client let marks = [arrow(), arrow(), arrow(), arrow()]
+client let marks = [mark(), mark(), mark(), mark()]
 
 pub client fn draw_signs() {
     let me = screen.own() ?? return
@@ -50,16 +71,17 @@ pub client fn draw_signs() {
             continue
         }
 
-        -- Thicker the nearer the blow is.
         used += 1
         let mark = marks[used]
-        mark.Visible = true
-        mark.Rotation = -math.deg(turn_from(look, yaw_to(at - me.near.at)))
-        mark.Size = UDim2(0, 560, 0, math.lerp(620, 520, math.min(age / move.winds, 1)))
+        let near_it = math.min(age / move.winds, 1)
+        mark.ring.Visible = true
+        mark.ring.Rotation = -math.deg(turn_from(look, yaw_to(at - me.near.at)))
+        mark.line.Thickness = math.lerp(4, 14, near_it)
+        mark.line.Color = WARNS.Lerp(LANDS, near_it)
     }
 
     for i in used + 1..MOST {
-        marks[i].Visible = false
+        marks[i].ring.Visible = false
     }
 }
 
@@ -68,6 +90,6 @@ client {
     let signs = ScreenGui(Name: "Signs", ResetOnSpawn: false, IgnoreGuiInset: true, Parent: gui)
 
     for mark in marks {
-        mark.Parent = signs
+        mark.ring.Parent = signs
     }
 }
