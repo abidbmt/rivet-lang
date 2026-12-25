@@ -1311,6 +1311,10 @@ return function(S, args, load_script)
 	function a_minute(n: number)
 		local t = real_clock()
 		local h = held(true)
+		-- Only the Luau that `tools/heap.py` builds can write down all it holds.
+		if _G.heapdump ~= nil then
+			_G.heapdump(n)
+		end
 		local side, kinds = side_of_first(), {}
 		local got = {
 			step = spent / math.max(steps, 1) * 1000, memory = h.memory / 1024, instances = h.instances,

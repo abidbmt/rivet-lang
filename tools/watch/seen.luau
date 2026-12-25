@@ -194,7 +194,7 @@ return function(S, sides)
 				table.insert(limbs, string.format("%.3f %.3f %.3f %.3f %.3f %.3f 0.42", p.X, p.Y, p.Z, p.X, p.Y + 0.45, p.Z))
 			end
 		end
-		say("K", tinted(color or S.Color3.new(0.6, 0.6, 0.6)), table.concat(limbs, ","), table.concat(held, ","))
+		say("K", tinted(color or S.Color3.new(0.6, 0.6, 0.6)), table.concat(limbs, ","), table.concat(held, ","), id_of(i))
 	end
 
 	local billboards = {}
@@ -537,6 +537,9 @@ return function(S, sides)
 				return false
 			end)
 		end
+		-- For `faults.py`, which finds a jump of the picture: the eye in every frame.
+		local at = rec[side.camera].props.CFrame.Position
+		say("P", string.format("%.3f %.3f %.3f", at.X, at.Y, at.Z))
 		if (I.frame() - begun) % EVERY ~= 0 then
 			return
 		end

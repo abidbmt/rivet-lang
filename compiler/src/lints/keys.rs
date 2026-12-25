@@ -68,7 +68,7 @@ impl Linter<'_> {
 
     pub(super) fn lost_keys(&mut self) {
         let mut told: HashSet<Of> = HashSet::default();
-        for b in self.blocks() {
+        for &b in self.blocks().iter() {
             for s in &b.stmts {
                 match s {
                     TStmt::Assign {

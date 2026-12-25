@@ -4,13 +4,15 @@ use rivet.rifle.{Focus, FreeHand, Hold, STEEP, free_hand, gun_at, head_of, own_e
 use rivet.walk.{Settle}
 use arena.{screen}
 use death.{low_eye}
-use keys.{Keys, Low, reading}
+use keys.{Keys, Low, reading, wanted_way}
 use measure.{pressed, put_right}
 use numbers.{numbers}
 use others.{shoulders, shoulders_yaw, stance_of}
 use soldier.{Hands, Near, facing}
 use truck.{seat_at}
 use truck_seen.{truck_now}
+use twenty.{now}
+use valley.{Place}
 
 -- What a player sees through their soldier's eyes, and what their hands ask for.
 
@@ -23,14 +25,20 @@ pub client var wide: number? = nil
 client var crouched = false
 client var lies = false
 
+-- One thumb looks and presses the buttons, so by touch one press of "Aim" or "Run" holds it: the next lets go, and so
+-- does standing still for a run.
+client var aims = false
+client var runs = false
+
 -- Whether somebody lies in reach: then a pad's button for lying down carries them.
 pub client var carries = false
 
 -- What plays instead of the player's own keys, in a test or a film.
 pub client var played: (fn(Hands, number))? = nil
 
--- The soldier the view belongs to now.
+-- The soldier the view belongs to now, and whether they sat on the truck when it was last drawn.
 client var mine = 0
+client var rode = false
 client let settle = Settle()
 client let focus = Focus()
 
@@ -55,6 +63,14 @@ client fn ask() {
         gaze.yaw = hands.legs.yaw
         gaze.pitch = hands.legs.pitch
         return
+    }
+
+    hands.legs.walk = wanted_way()
+
+    if UserInputService.PreferredInput == .Touch {
+        runs = runs and hands.legs.walk.Y > 0.5
+        hands.legs.aim = aims
+        hands.legs.run = runs
     }
 
     if hands.legs.run and hands.legs.walk.Y > 0.5 {
@@ -91,8 +107,19 @@ pub client fn draw(dt: number) {
         gaze.pitch = 0
         crouched = false
         lies = false
+        rode = false
     }
 
+    -- Off the truck they look the way they are to go, not at its boards.
+    let rides = man.near.doing is .Riding
+
+    if rode and not rides and now.alone and now.part != .Boards {
+        let way = Place.Farm.at() - man.near.body.at
+        gaze.yaw = math.atan2(-way.X, -way.Z)
+        gaze.pitch = 0
+    }
+
+    rode = rides
     let how = numbers.man
     shown = man.near
     held = man.own().rifle.hold
@@ -157,6 +184,14 @@ client {
         if not reading() and not (carries and UserInputService.PreferredInput == .Gamepad) {
             lies = not lies
         }
+    }
+
+    on Keys.aim.Pressed {
+        aims = not aims
+    }
+
+    on Keys.run.Pressed {
+        runs = not runs
     }
 
     on Keys.closely.Pressed {

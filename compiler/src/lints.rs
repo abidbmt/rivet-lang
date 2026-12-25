@@ -10,6 +10,7 @@
 //! never a package's.
 
 use crate::fast::{HashMap, HashSet};
+use std::cell::OnceCell;
 use std::rc::Rc;
 
 use crate::assets::found::Uncredited;
@@ -313,6 +314,8 @@ pub fn lint(tree: &Tree, p: &Program, names: &Names, file: &SourceFile) -> Vec<D
         joined: HashSet::default(),
         analysis: None,
         lets: HashMap::default(),
+        blocks: OnceCell::new(),
+        written: OnceCell::new(),
     };
     for &(span, sym) in &names.uses {
         l.uses.entry(sym).or_default().push(span);
@@ -372,9 +375,40 @@ struct Linter<'a> {
     /// The value each `let` names, for a lint that follows a name back to
     /// where its value came from.
     lets: HashMap<LocalId, TExprId>,
+    /// Every block of the program, listed when a lint first asks.
+    blocks: OnceCell<Rc<Vec<&'a Block>>>,
+    /// Where each expression is written, listed when a lint first asks.
+    written: OnceCell<Written>,
+}
+
+/// The expressions at each place of the source, first to last.
+struct Written {
+    first: HashMap<(u32, u32), TExprId>,
+    /// The next expression at the same place, for each expression.
+    next: Vec<Option<TExprId>>,
+}
+
+impl Written {
+    fn new(p: &Program) -> Written {
+        let mut first = HashMap::default();
+        first.reserve(p.exprs.len());
+        let mut next = vec![None; p.exprs.len()];
+        for (i, x) in p.exprs.iter().enumerate().rev() {
+            next[i] = first.insert((x.span.start, x.span.end), i as TExprId);
+        }
+        Written { first, next }
+    }
 }
 
 impl<'a> Linter<'a> {
+    /// The expressions the checker made of what is written at a span.
+    fn exprs_at(&self, span: Span) -> impl Iterator<Item = &'a TExpr> {
+        let p = self.p;
+        let at = self.written.get_or_init(|| Written::new(p));
+        let first = at.first.get(&(span.start, span.end)).copied();
+        std::iter::successors(first, |&e| at.next[e as usize]).map(|e| p.expr(e))
+    }
+
     fn text(&self, span: Span) -> &'a str {
         let (s, e) = (span.start as usize, span.end as usize);
         self.file.text.get(s..e).unwrap_or("")
@@ -1690,7 +1724,7 @@ impl<'a> Linter<'a> {
                 kinds.insert(l, k);
             }
         }
-        for b in self.blocks() {
+        for &b in self.blocks().iter() {
             for s in &b.stmts {
                 match s {
                     TStmt::Let { local, value, .. } => {
@@ -1798,14 +1832,17 @@ impl<'a> Linter<'a> {
 
     /// Every block of the program: the top level, each function's body, and
     /// every block inside them, each once.
-    fn blocks(&self) -> Vec<&'a Block> {
+    fn blocks(&self) -> Rc<Vec<&'a Block>> {
         let p = self.p;
-        let mut out = Vec::new();
-        blocks_of(p, &p.body, &mut out);
-        for f in &p.fns {
-            blocks_of(p, &f.body, &mut out);
-        }
-        out
+        let all = self.blocks.get_or_init(|| {
+            let mut out = Vec::new();
+            blocks_of(p, &p.body, &mut out);
+            for f in &p.fns {
+                blocks_of(p, &f.body, &mut out);
+            }
+            Rc::new(out)
+        });
+        all.clone()
     }
 
     /// `use shop.{price}`, where the file never uses `price`.
@@ -1878,7 +1915,7 @@ impl<'a> Linter<'a> {
         self.slips_written();
         self.studio_only();
         let p = self.p;
-        for b in self.blocks() {
+        for &b in self.blocks().iter() {
             for s in &b.stmts {
                 if let TStmt::Let { local, value, .. } = s
                     && !p.locals[*local as usize].mutable
@@ -1887,7 +1924,7 @@ impl<'a> Linter<'a> {
                 }
             }
         }
-        for b in self.blocks() {
+        for &b in self.blocks().iter() {
             for s in &b.stmts {
                 if let TStmt::Expr { expr, .. } = s {
                     self.dropped(*expr);

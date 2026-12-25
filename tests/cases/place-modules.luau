@@ -3,8 +3,6 @@ require("@game/ServerScriptService/Rounds")
 require("@game/ReplicatedStorage/Logging")
 
 local shop = rivet_luau_module(require("@game/ServerScriptService/Modules/ShopManager"), "@game/ServerScriptService/Modules/ShopManager", "init", "applyUpgrades", "price")
-require("@game/ServerScriptService/Rounds")
-require("@game/ReplicatedStorage/Logging")
 shop.init()
 print(shop.VERSION)
 local cost: number = shop.price("speed") or 0

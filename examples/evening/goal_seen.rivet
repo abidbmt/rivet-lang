@@ -167,7 +167,7 @@ pub client fn find_goal() {
 
     if behind and off != nil {
         let name = if called { Led.mine.called } else { leader() }
-        how = if called { "{name} calls you. Go to them." } else { "{name} went ahead. Go to them." }
+        how = if called { "{name} of your squad calls you. Go to them." } else { "{name} went ahead. Go to them." }
         place = me.near.body.at + off
         marks = "{name}  "
         over = 2.6

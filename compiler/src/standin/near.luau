@@ -56,6 +56,11 @@ return function(rec)
 		end
 	end
 
+	-- A part's place in the tree is empty from now on, and holds on to nothing until the tree is made anew.
+	local function leave(entry)
+		entry.gone, entry.i, entry.r, entry.world = true, nil, nil, nil
+	end
+
 	-- An Instance has another parent now, with all that is in it.
 	function near.parent(i, parent)
 		if not any then
@@ -69,7 +74,7 @@ return function(rec)
 			end
 			if entry ~= nil then
 				if entry.still then
-					entry.gone = true
+					leave(entry)
 				else
 					unlist(entry)
 				end
@@ -84,9 +89,9 @@ return function(rec)
 	-- A part was moved, sized, anchored or let go.
 	function near.moved(entry)
 		if entry.still then
-			-- Its place in the tree is empty from now on.
-			entry.gone = true
-			add(entry.world, entry.i, entry.r)
+			local world, i, r = entry.world, entry.i, entry.r
+			leave(entry)
+			add(world, i, r)
 		else
 			entry.moved = entry.world.casts
 			entry.known = false

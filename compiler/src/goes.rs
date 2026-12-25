@@ -39,9 +39,10 @@ struct Fact {
 
 type Know = HashMap<Path, Fact>;
 
-pub fn check(p: &mut Program) -> Vec<Diagnostic> {
+/// The mistakes, and the changes of case that are proven (`Program::goes_proven`).
+pub fn check(p: &Program) -> (Vec<Diagnostic>, HashSet<TExprId>) {
     if !p.enums.iter().any(|e| e.machine && e.cases.len() <= 64) {
-        return Vec::new();
+        return Default::default();
     }
     let mut g = Goes {
         p,
@@ -54,9 +55,7 @@ pub fn check(p: &mut Program) -> Vec<Diagnostic> {
     for f in &p.fns {
         g.block(&f.body, Know::default());
     }
-    let (diags, proven) = (g.diags, g.proven);
-    p.goes_proven = proven;
-    diags
+    (g.diags, g.proven)
 }
 
 struct Goes<'a> {

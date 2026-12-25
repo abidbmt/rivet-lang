@@ -447,6 +447,7 @@ def passed(names):
     known = read("places.json")
     for name in names:
         new = known.get(name, {}).get("new") or sys.exit(f"{name}: nothing new is built")
+        last = known[name].get("owner", {}).get("file")
         theirs = os.path.join(FILES, KNOWN[name])
         before = theirs.replace(".rbxl", "-old.rbxl")
         if os.path.exists(theirs):
@@ -454,9 +455,9 @@ def passed(names):
         shutil.copyfile(os.path.join(PLACES, new["file"]), theirs)
         known[name] = {"owner": new}
         write("places.json", known)
-        # Builds that nobody will open again.
+        # Builds that nobody will open again. The owner's last one stays: a message still links to it.
         for file in os.listdir(PLACES):
-            if re.fullmatch(rf"{name}(-\d+)+\.rbxl", file) and file != new["file"]:
+            if re.fullmatch(rf"{name}(-\d+)+\.rbxl", file) and file not in (new["file"], last):
                 os.remove(os.path.join(PLACES, file))
         print(f"{name}: {KNOWN[name]} is {new['file']} now, the one before is {os.path.basename(before)}")
 

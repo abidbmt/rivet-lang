@@ -54,7 +54,7 @@ impl Linter<'_> {
         let p = self.p;
         let mut sets = None;
         let mut found: Vec<Shared> = Vec::new();
-        for b in self.blocks() {
+        for &b in self.blocks().iter() {
             for (i, s) in b.stmts.iter().enumerate() {
                 if let TStmt::Let { local, value, .. } = s
                     && !p.locals[*local as usize].mutable

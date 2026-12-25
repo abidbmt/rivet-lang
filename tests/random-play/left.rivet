@@ -1,5 +1,10 @@
 -- Each player's own side makes a world of its own and looks through it. When they leave, all of it goes: an hour in
--- which people come and go holds no more than its first minutes.
+-- which people come and go holds no more than its first minutes. Their place on the leaderboard goes too.
+
+player struct Purse {
+    @leaderboard
+    coins: int = 0
+}
 
 client {
     for n in 1..400 {

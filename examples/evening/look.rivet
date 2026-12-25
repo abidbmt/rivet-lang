@@ -9,6 +9,7 @@ use valley_kit.squares.{draw_near, put}
 use under.{Under, off_road, under}
 use valley.{Place, field, flats}
 use valley_kit.shapes.{copied, copies, far_shape, shapes, tint}
+use wires.{hang_wires}
 
 -- The valley as each player's machine puts it up for itself, over the boxes of field.rivet. The server needs none of it.
 
@@ -183,6 +184,7 @@ pub client fn put_up() {
         await lay_ground()
     }
 
+    hang_wires()
     await put_up_country(world)
     await put_up_farm(world)
     await draw_hills(world, HILLS)

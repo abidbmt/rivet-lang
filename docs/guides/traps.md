@@ -34,9 +34,31 @@ warning: `Floor` and `Path` have a face in one place, which flickers: near (0.7,
   help: move one 0.05 studs out, or make it end where the other begins
 ```
 
-It doesn't look at models from Blender put into each other, nor at a block whose shape isn't a box. There, look yourself.
+It doesn't look at models from Blender put into each other, nor at a block whose shape isn't a box. There, look yourself. Of one shape by itself it tells the next two.
 
 Seen: a film in Studio is asked for, 2026-12-25
+
+## Leaves flicker
+
+A card of leaves with a face for each side, both in one place. Roblox draws a picture with holes from both sides, asked or not, so each of the two is drawn twice there, and the least step changes which one wins. It is the same for any material that asks for both sides. `rivet place` tells you:
+
+```text
+art/kit.glb: warning: `TreeLeaves` has two faces in one place, back to back, which flicker: Roblox draws each from both sides there, and they are lit differently
+  help: move the two 0.02 studs apart where the file is made, or leave one of them out
+```
+
+Seen: 2026-12-25, in films on a PC
+
+## Leaves are white against the sun
+
+The normals of a tree's leaves often point out of its crown, on both sides of each leaf, so that the crown looks round. Then the side you see against the sun is lit as the sunny side is. `rivet place` tells you:
+
+```text
+art/kit.glb: warning: `HedgeA`, `TreeLeaves` have faces that are lit from behind: against the sun they are as bright as their sunny side
+  help: turn their normals to the side they look to where the file is made, as `kits/valley/art/src/heap.py` does with leaves
+```
+
+Seen: 2026-12-25, in films on a PC
 
 ## You see into a shape
 
@@ -98,6 +120,23 @@ Part(
 ```luau
 -- Still true?
 return not Instance.new("Part").Anchored and workspace.FallenPartsDestroyHeight == -500
+```
+
+Seen: 2026-12-25, Roblox 0.751.0.7511605
+
+## Something is gone from one frame to the next
+
+A number that is none, `0 / 0`, got into a property: a frame that took 0 seconds, the way between two places that are one, a share of nothing. Roblox takes it without a word. A part put there is a million studs down, a sound keeps its loudness, a bar on the screen has no size. `rivet test` stops at the line:
+
+```text
+stopped with an error: on Ana's side: gauge.rivet:12: Size of Bar is set to 0 / 0, which is no number. Roblox takes it without a word, and the thing is gone or stays as it was. A frame can take 0 seconds, and two places can be one: ask before you divide
+```
+
+```luau
+-- Still true?
+local part = Instance.new("Part")
+part.Position = Vector3.new(0 / 0, 1, 1)
+return part.Position.Y < -1000
 ```
 
 Seen: 2026-12-25, Roblox 0.751.0.7511605
