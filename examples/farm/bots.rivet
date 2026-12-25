@@ -1,7 +1,7 @@
 use rivet.act.{RATE}
 use rivet.sky.{contrast}
 use rivet.spring.{Spring, settled}
-use rivet.walk.{ahead_of, right_of}
+use rivet.walk.{Walker, ahead_of, right_of}
 use arena.{arena}
 use field.{field, outside}
 use numbers.{METRE, numbers}
@@ -135,8 +135,15 @@ pub var bots: [Bot] = []
 -- The number of the last team that left a wall.
 var teams = 1
 
--- Worked out once, as the server starts: it takes longer than a step has.
+-- Worked out once, as the server starts, with the way from everywhere to each cover: it takes longer than a step has.
 let ways = ways_of(field)
+
+for (goal, spot) in ways.spots.enumerate() {
+    if spot.cover != nil {
+        ways.toward(goal, goal)
+    }
+}
+
 let luck = Random.new()
 
 -- How near a bot comes to anybody else, and how near he stands to a player, who has his rifle right before the eyes else.
@@ -502,10 +509,54 @@ fn go_to(bot: Bot, plan: Plan, goal: int, why: string, seconds: number) {
     bot.ends = arena.at.tick + math.floor(seconds * RATE * luck.NextNumber(0.8, 1.25))
 }
 
--- Whether a player of theirs stands there already.
+-- The players of theirs who stand and look out.
+fn looking_out(bot: Bot) -> [Soldier] {
+    standing[bot.man.near.side]!.filter(|man| man.player != nil and man.near.body.velocity.Magnitude < METRE)
+}
+
+-- Whether a player of theirs stands there already, or somebody there would stand in the middle of his picture.
 fn by_player(bot: Bot, spot: int) -> bool {
     let at = ways.spots[spot].at
+
     standing[bot.man.near.side]!.any(|man| man.player != nil and (man.near.body.at - at).Magnitude < CLEAR_OF_PLAYER)
+        or looking_out(bot).any(|man| {
+            let off = at - man.near.body.at
+            off.Magnitude < 5 * METRE and off.Unit.Dot(ahead_of(man.near.body.yaw)) > 0.8
+        })
+}
+
+-- What a way there costs, in metres, because it goes close through the picture of a player who stands and looks out.
+fn bothers(bot: Bot, goal: int) -> number {
+    let me = bot.man.near.body.at
+    let players = looking_out(bot).filter(|man| (man.near.body.at - me).Magnitude < 15 * METRE)
+
+    if players.len() == 0 {
+        return 0
+    }
+
+    var at = me
+    var next = if bot.from == goal { goal } else { ways.toward(bot.from, goal) }
+
+    while next != 0 {
+        let to = ways.spots[next].at
+
+        if players.any(|man| crosses(man.near.body, at, to)) {
+            return 12
+        }
+
+        at = to
+        next = if next == goal { 0 } else { ways.toward(next, goal) }
+    }
+
+    0
+}
+
+-- Whether who walks from one place to another goes past right before somebody's eyes.
+fn crosses(body: Walker, from: Vector3, to: Vector3) -> bool {
+    let (a, b) = (from - body.at, to - body.at)
+    let (left, right) = (a.Dot(right_of(body.yaw)), b.Dot(right_of(body.yaw)))
+    let ahead = a.Lerp(b, left / (left - right)).Dot(ahead_of(body.yaw)) / METRE
+    left * right < 0 and ahead > 0 and ahead < 7
 }
 
 fn taken(bot: Bot, spot: int) -> bool {
@@ -551,6 +602,10 @@ fn cover_from(bot: Bot, ways: Ways, enemy: Vector3, least: number, most: number,
         -- Not too far to walk, not too far to shoot, in the farm rather than before it, and from there he can be shot at.
         -- Whoever goes while others fire may go far for it.
         var worth = walk * (if side == nil { 0.7 } else { 0.2 }) + math.abs(far - likes) * 0.5 + outside(spot.at) + just_left(bot, i) + luck.NextNumber(0, 6)
+
+        if worth < cost {
+            worth += bothers(bot, i)
+        }
 
         if let him = him {
             let beside = spot.at - him
@@ -656,6 +711,10 @@ fn next_place(bot: Bot, ways: Ways) -> int {
             worth += math.abs((spot.at - middle).Magnitude / METRE - 5) * 0.8
         }
 
+        if worth < least {
+            worth += bothers(bot, i)
+        }
+
         if worth < least and not taken(bot, i) {
             best = i
             least = worth
@@ -718,7 +777,9 @@ fn heads(him: Soldier) -> Vector3 {
 fn place_by(bot: Bot, ways: Ways, him: Soldier) -> int {
     let body = him.near.body
     let ahead = heads(him)
-    let aside = if bots.find(|other| other.friend == him.id) == bot { ASIDE } else { -ASIDE }
+    let side = |other: Bot| (other.man.near.body.at - body.at).Dot(right_of(body.yaw))
+    let left = bots.filter(|other| other.friend == him.id).least(side) == bot
+    let aside = if left { ASIDE } else { -ASIDE }
     let to = body.at + body.velocity * COMES + CFrame.Angles(0, aside, 0) * ahead * (AHEAD * METRE)
     let from = eye(him)
     var best = bot.goal
@@ -735,7 +796,11 @@ fn place_by(bot: Bot, ways: Ways, him: Soldier) -> int {
         let off = spot.at - body.at
         let turned = Vector3(off.X, 0, off.Z).Unit.Dot(ahead)
         let hidden = turned < 0.75 or not field.sees(from, spot.at + Vector3.yAxis * (1.2 * METRE))
-        let worth = far + if spot.cover == nil { 4 } else { 0 } + if hidden { 10 } else { 0 } + if turned > 0.96 { 10 } else { 0 } - if i == bot.goal { 3 } else { 0 }
+        var worth = far + if spot.cover == nil { 4 } else { 0 } + if hidden { 10 } else { 0 } + if turned > 0.96 { 10 } else { 0 } - if i == bot.goal { 3 } else { 0 }
+
+        if worth < least {
+            worth += bothers(bot, i)
+        }
 
         if worth < least {
             best = i
