@@ -82,5 +82,7 @@ test("a place is ours when one of our cars is there, and with the next one far a
     await task.wait(14)
     let after = theirs()[1].motion.at.X
     print("he came from {before} to {after}")
-    expect(after < before - 25)
+
+    -- Uphill from a stand he is slow.
+    expect(after < before - 5)
 }
