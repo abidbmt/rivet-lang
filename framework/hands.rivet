@@ -421,8 +421,8 @@ pub struct Hand {
         let dt = math.clamp(os.clock() - self.drawn, 1 / 1000, 0.1)
         self.drawn = os.clock()
         let (move, turn) = worked(arms)
-        self.moved = settled(self.moved, 26, 0.6, move, dt)
-        self.turns = settled(self.turns, 24, 0.55, turn, dt)
+        self.moved = settled(self.moved, 16, 0.9, move, dt)
+        self.turns = settled(self.turns, 15, 0.88, turn, dt)
         let held = gun
         let gun = held * CFrame(self.moved.at) * turned(self.turns.at)
         self.root.CFrame = gun
