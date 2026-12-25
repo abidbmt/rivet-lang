@@ -7,7 +7,7 @@ use others.{gun_of, stance_of}
 use rivet.boxes.{Struck}
 use rivet.bullet.{Round, flies, shot}
 use rivet.daylight.{flash_far}
-use rivet.effect.{Moments, show}
+use rivet.effect.{Moments, light_at}
 use rivet.hands.{Carbine, Clips, Hand, by_feel, flash, load_of, take_up}
 use rivet.rifle.{at_scope}
 use rivet.sound.{play, play_shot}
@@ -16,7 +16,7 @@ use soldier.{Noise, Soldier}
 use sounds.{SOUNDS}
 use told.{say}
 use view.{away, free, gun, held, shoulders, shown}
-use war_kit.chipped.{Made, Site, blast_at, blow_up, chip_off, lit_as, made_of, sunlit, through_leaves}
+use war_kit.chipped.{Made, Site, blast_at, blow_up, face_of, light_in, made_of, strike, through_leaves}
 use war_kit.clips.{IDLE, LOOK, RAISE, RELOAD, RELOAD_EMPTY}
 use war_kit.soil.{soil_at}
 use war_kit.country.{startle}
@@ -26,6 +26,10 @@ use war_kit.sounds.{CASE, SELECT, WHINE}
 use war_kit.{Stuff}
 
 let site = Site(field: field, soil: |at| soil_at(at.X / METRE, at.Z / METRE, 1))
+
+client {
+    light_at = |at| light_in(field, at, Lighting.GetSunDirection())
+}
 
 -- What a player sees and hears of the guns: the carbine in their own hands, the flash, what a bullet
 -- strikes. Nothing here decides anything.
@@ -92,7 +96,7 @@ pub struct Dust {
 pub client let dust: [Dust] = []
 
 -- `out` is where a bullet comes out of boards again: one hears it only where it goes in.
-client fn strike(stuff: Stuff, at: Vector3, side: Vector3, out: bool = false) {
+client fn strikes(stuff: Stuff, at: Vector3, side: Vector3, out: bool = false) {
     let kind = match stuff {
         Steel => "steel"
         Wood => "wood"
@@ -102,16 +106,7 @@ client fn strike(stuff: Stuff, at: Vector3, side: Vector3, out: bool = false) {
 
     let hand = hand ?? return
 
-    var blow = lit_as(site, hand.struck[kind]!, at, side)
-
-    if out {
-        blow = blow.copy()
-        blow.sound = nil
-    }
-
-    show(blow, at, side)
-
-    chip_off(site, stuff, at, side)
+    strike(site, hand.struck[kind]!, stuff, at, side, out: out)
     let glances = (kind == "stone" or kind == "steel") and math.random() < GLANCES
 
     if glances {
@@ -129,10 +124,7 @@ pub client fn dust_again(from: number, till: number) {
 
     for one in dust {
         if one.clock > from and one.clock <= till {
-            let blow = lit_as(site, hand.struck[one.kind]!, one.at, one.side).copy()
-            blow.scar = nil
-            show(blow, one.at, one.side)
-            chip_off(site, one.stuff, one.at, one.side)
+            strike(site, hand.struck[one.kind]!, one.stuff, one.at, one.side, again: true)
 
             if one.glances {
                 play(WHINE, one.at)
@@ -155,11 +147,10 @@ client fn strike_man(round: Round, man: Soldier, at: Vector3) {
 -- Splinters on both sides, and most of them where it comes out.
 client fn go_through(board: Struck[Stuff], way: Vector3) {
     if board.side != Vector3.zero {
-        strike(board.stuff, board.at, board.side)
+        strikes(board.stuff, board.at, board.side)
     }
 
-    strike(board.stuff, board.out, way, out: true)
-    chip_off(site, board.stuff, board.out, way)
+    strikes(board.stuff, board.out, face_of(site, board.out, way), out: true)
 }
 
 -- Bullets fly on screen as they do on the server, among the others as this screen drew them.
@@ -181,7 +172,7 @@ pub client fn draw_shots(dt: number) {
             if let met = flies(round, field, screen.things(), |man| man.near.body.at, |man| limbs_met(stance_of(man), field), pierces: pierces) {
                 moments.show(round.came, || {
                     match met {
-                        Wall(wall) => strike(wall.stuff, wall.at, wall.side)
+                        Wall(wall) => strikes(wall.stuff, wall.at, wall.side)
                         Body(man, _, at) => strike_man(round, man, at)
                     }
                 })
@@ -307,14 +298,23 @@ test("a bullet knocks off what is seen there") {
     expect(made_of(site, .Steel, metres(-3.4, 1.5, 26)) == nil)
 }
 
-test("what a bullet knocks off lies in the shade in the barn and behind a wall, and in the sun in the field") {
+test("dust is dark in the barn, and a hole lies flat on the board that a bullet came out of") {
     let metres = |x: number, y: number, z: number| Vector3(x, y, z) * METRE
+    let light = |at: Vector3, sun: Vector3| light_in(field, at, sun)
     let sun = Vector3(0, 1, 1).Unit
-    expect(sunlit(field, metres(4, 0, 32), Vector3.yAxis, sun))
-    expect(not sunlit(field, metres(-9.85, 1, -25), Vector3.xAxis, sun) and not sunlit(field, metres(-9.85, 1, -25), -Vector3.xAxis, sun))
+    expect(light(metres(4, 0.1, 32), sun) == 1)
+    expect(light(metres(-15, 1.5, -18), sun) == 0.25)
 
     -- The south wall's far side, and its near one.
-    expect(not sunlit(field, metres(0, 0.5, 37.7), -Vector3.zAxis, sun))
-    expect(sunlit(field, metres(0, 0.5, 38.3), Vector3.zAxis, sun))
-    expect(sunlit(field, metres(-9.85, 1, -25), Vector3.xAxis, -sun))
+    expect(light(metres(0, 0.5, 37.6), sun) == 0.55)
+    expect(light(metres(0, 0.5, 38.4), sun) == 1)
+
+    -- At night nothing throws a shadow, and it is still darker under a roof.
+    expect(light(metres(0, 0.5, 37.6), -sun) == 1)
+    expect(light(metres(-15, 1.5, -18), -sun) == 0.25)
+
+    let way = Vector3(-0.8, 0, 0.6)
+    let board = field.struck(metres(-8, 1.5, -21), metres(-8, 1.5, -21) + way * 5 * METRE)!
+    expect(board.wood > 0)
+    expect((face_of(site, board.out, way) - Vector3(-1, 0, 0)).Magnitude < 0.01)
 }

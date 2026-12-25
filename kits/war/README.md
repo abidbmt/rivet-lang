@@ -15,7 +15,7 @@ let grey = dressed(.South)
 | [farmstead.rivet](farmstead.rivet) | The farmhouse and the barn as boxes |
 | [boards.rivet](boards.rivet) | Which boxes a bullet goes through, and how much wood they hold |
 | [between.rivet](between.rivet) | What stands between a rifle and somebody, for whoever is played by a program: walls, leaves, boards he ran behind |
-| [chipped.rivet](chipped.rivet) | What a bullet knocks off what it strikes: splinters, straw, plaster, earth, and leaves out of a hedge |
+| [chipped.rivet](chipped.rivet) | What a bullet does to what it strikes: the hole, and what comes off, splinters, straw, plaster, earth, and leaves out of a hedge. And how much light a place gets, for dust and splinters |
 | [stands.rivet](stands.rivet), [built.rivet](built.rivet), [pieces.rivet](pieces.rivet) | What is seen instead of a box: which shape stands on which, and what grows between them |
 | [look_over.rivet](look_over.rivet) | A low wall stops a soldier a little before it, so that it stays in the picture |
 | [soil.rivet](soil.rivet) | Where the farm's ground is grass, mud or track |

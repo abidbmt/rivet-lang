@@ -2,13 +2,13 @@ use built.{fit_of}
 use lib.{Field, Stuff}
 use pieces.{near_to}
 use rivet.boxes.{Box}
-use rivet.effect.{Burst, Effect, dimmed, puff, show}
+use rivet.effect.{Burst, Effect, Scar, puff, show}
 use rivet.metre.{METRE}
 use shapes.{Bits}
 use soil.{Area, Soil}
 
--- What a bullet knocks off what a place is really made of: splinters, straw, plaster, chips of stone, earth, leaves.
--- The mark and the sound come from the gun's own kit.
+-- What a bullet knocks off what a place is really made of: splinters, straw, plaster, chips of stone, earth, leaves. And
+-- the hole it leaves there. The sound and the dust come from the gun's own kit.
 
 -- A game's place, for a bullet that strikes it.
 pub struct Site {
@@ -104,39 +104,74 @@ client let OFF: [Made: Effect] = [
     ]),
 ]
 
-let REACH = 60      -- metres from which something still throws its shadow here
-let SHADE = 0.5     -- the light on what flies in the shade
-
--- Whether the sun shines on what comes off there. At night nothing throws a shadow here.
-pub fn sunlit(field: Field, at: Vector3, side: Vector3, sun: Vector3) -> bool {
-    let from = at + side * (0.3 * METRE)
-    sun.Y <= 0 or field.struck(from, from + sun * (REACH * METRE)) == nil
+-- A hole, so many metres high. A rifle's is as wide as a pencil, which nobody sees across a room, so the boards round it
+-- are torn wide and pale. Boards here stand upright, and so do the fibres.
+client fn hole(picture: string, high: number, turned: bool = false) -> Scar {
+    Scar(picture: picture, size: high * METRE, lasts: 90, turned: turned)
 }
 
-client let shades: [(Effect, Effect)] = []
+client let HOLES: [Made: Scar] = [
+    .Boards: hole(Bits.hole, 0.11),
+    .Plaster: hole(Bits.crater, 0.15, turned: true),
+    .Stones: hole(Bits.crater, 0.12, turned: true),
+]
 
--- An effect as the light is there.
-pub client fn lit_as(site: Site, effect: Effect, at: Vector3, side: Vector3) -> Effect {
-    if sunlit(site.field, at, side, Lighting.GetSunDirection()) {
-        return effect
+client let TORN = hole(Bits.torn, 0.17)
+
+-- What is drawn stands a little before the box that a bullet strikes, or behind it: boards by 6 mm, the stones of a wall
+-- by a few times that. This far out, nearly every mark is seen, and none seems to hang in the air.
+let PROUD = 0.01
+
+-- A bullet strikes. `blow` is what the gun's own kit has for it. Where a bullet comes `out` of boards again, more comes
+-- off, and nobody hears it. `again` is for a second look, when the hole is there already.
+pub client fn strike(site: Site, blow: Effect, stuff: Stuff, at: Vector3, side: Vector3, out: bool = false, again: bool = false) {
+    let made = made_of(site, stuff, at)
+    let at = at + side * (PROUD * METRE)
+    let shown = blow.copy()
+
+    if let made = made {
+        shown.scar = if out and made == .Boards { TORN } else { HOLES[made] ?? blow.scar }
     }
 
-    for pair in shades {
-        let (light, dark) = pair
-
-        if light == effect {
-            return dark
-        }
+    if out {
+        shown.sound = nil
     }
 
-    let dark = dimmed(effect, SHADE)
-    shades.push((effect, dark))
-    dark
+    if again {
+        shown.scar = nil
+    }
+
+    show(shown, at, side)
+    let off = OFF[made ?? return]!
+
+    for _ in 1.. (if out { 2 } else { 1 }) {
+        show(off, at, side)
+    }
 }
 
-pub client fn chip_off(site: Site, stuff: Stuff, at: Vector3, side: Vector3) {
-    let made = made_of(site, stuff, at) ?? return
-    show(lit_as(site, OFF[made]!, at, side), at, side)
+-- Which way the face looks that a bullet came out of.
+pub fn face_of(site: Site, out: Vector3, way: Vector3) -> Vector3 {
+    let near = way * (0.05 * METRE)
+    let back = site.field.struck(out + near, out - near) ?? return way
+
+    if back.side == Vector3.zero { way } else { back.side }
+}
+
+let ROOF = 12       -- metres over a place within which a roof keeps the day out
+let SUN = 40        -- metres towards the sun within which a wall throws its shade
+
+-- How much of the light of the open a place gets with the `sun` over there: in a room a quarter, and in the shade of a
+-- wall a little over half.
+pub fn light_in(field: Field, at: Vector3, sun: Vector3) -> number {
+    if sun.Y > 0 and field.free(at, at + sun * (SUN * METRE)) == 1 {
+        1
+    } else if field.free(at, at + Vector3.yAxis * (ROOF * METRE)) < 1 {
+        0.25
+    } else if sun.Y > 0 {
+        0.55
+    } else {
+        1
+    }
 }
 
 let SEEN = 90       -- metres from which falling leaves are seen

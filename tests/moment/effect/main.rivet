@@ -1,4 +1,4 @@
-use rivet.effect.{Burst, Effect, Flare, Moments, Scar, budget, dimmed, flinch, shaken, show}
+use rivet.effect.{Burst, Effect, Flare, Moments, Scar, budget, flinch, light_at, shaken, show}
 
 -- A hit shows all of itself in one frame, it can be taken back whole, and what matters least goes first.
 
@@ -221,21 +221,51 @@ test("what a player has to see from afar looks no smaller there") {
     expect(math.abs(told[1].flinch - 3) < 0.05)
 }
 
--- How red the first grain of each burst is: of a pale one, of one that shines by itself, and of one made in Studio.
-client remote fn show_dimmed() {
-    let made = ParticleEmitter(Color: ColorSequence(Color3(0.8, 0.8, 0.8)), LightEmission: 0)
-    let pale = Color3(1, 1, 1)
-    let all = Effect(bursts: [Burst(color: pale), Burst(color: pale, bright: 1), Burst(like: made)])
-    let dim = dimmed(all, 0.5)
-    let of = |i: int| dim.bursts[i].color.R
-    let keys: [ColorSequenceKeypoint] = dim.bursts[3].like!.Color.Keypoints
-    tell_room([math.round(of(1) * 100), math.round(of(2) * 100), math.round(keys[1].Value.R * 100), math.round(all.bursts[1].color.R * 100)])
+client let PALE = Color3(0.8, 0.6, 0.4)
+
+client let DUST = Effect(bursts: [
+    Burst(color: PALE),
+    Burst(color: PALE, bright: 1),
+    Burst(like: ParticleEmitter(Name: "Made", Color: ColorSequence(PALE), LightInfluence: 1, Lifetime: NumberRange(0.2, 0.5))),
+])
+
+-- How red the dust is in the last place, what glows by itself, and the dust made in Studio, in hundredths.
+client fn reds() -> [int] {
+    let found = [0, 0, 0]
+
+    for it in workspace.FindFirstChild("Effects")!.GetDescendants() {
+        if let jet = it as? ParticleEmitter {
+            let colors: [ColorSequenceKeypoint] = jet.Color.Keypoints
+            let place = if jet.Name == "Made" { 3 } else if jet.LightEmission > 0 { 2 } else { 1 }
+            found[place] = math.round(colors[1].Value.R * 100)
+        }
+    }
+
+    found
 }
 
-test("an effect in the shade is darker, and what shines by itself is not") {
+-- Under the sky, in a dark room, and under the sky again, each after the last has gone.
+client remote fn dust_in_the_dark() {
+    let given: [int] = []
+
+    for light in [1, 0.25, 1] {
+        light_at = |_| light
+        show(DUST, ahead(8))
+
+        for red in reds() {
+            given.push(red)
+        }
+
+        await task.wait(6)
+    }
+
+    tell_room(given)
+}
+
+test("dust is as dark as the room it rises in, and what glows is not") {
     let ana = await join("Ana")
     await task.wait(1)
-    show_dimmed(ana)
-    await task.wait(0.5)
-    expect("{room}" == "[50, 100, 40, 100]")
+    dust_in_the_dark(ana)
+    await task.wait(20)
+    expect("{room}" == "[80, 80, 80, 43, 80, 43, 80, 80, 80]")
 }

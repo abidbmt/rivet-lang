@@ -376,7 +376,9 @@ Seen: 2026-12-25, Roblox 0.751.0.7511605
 
 ## Dust and splinters shine in a dark barn
 
-Particles lie in no shadow. The sun lights them behind a wall and under a roof as in the open field, also with a `LightInfluence` of 1, so pale splinters look like sparks there. Ask the rules whether anything stands between the place and the sun, and show the same effect darker: `dimmed(effect, 0.5)` of `rivet.effect`, made once and kept. The farm does so in [`lit_as`](https://github.com/abidbmt/rivet-lang/blob/main/kits/war/chipped.rivet).
+Particles lie in no shadow. The sun lights them behind a wall and under a roof as in the open field, also with a `LightInfluence` of 1, so pale splinters look like sparks there: about four times as bright as the wall they came off. A lower `Brightness` changes nothing, for it counts only at a `LightInfluence` of 0. Make their `Color` darker.
+
+[`rivet.effect`](hits.md#in-a-dark-room) does it for everything it shows, once the game says how much light a place gets.
 
 Seen: 2026-12-25, in a film of shots through the boards of a barn
 

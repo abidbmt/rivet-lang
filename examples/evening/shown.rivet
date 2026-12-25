@@ -6,7 +6,7 @@ use others.{gun_of, stance_of}
 use rivet.boxes.{Struck}
 use rivet.bullet.{Round, flies, shot}
 use rivet.daylight.{flash_far}
-use rivet.effect.{Moments, show}
+use rivet.effect.{Moments, light_at}
 use rivet.hands.{Carbine, Clips, Hand, by_feel, flash, load_of, take_up}
 use rivet.rifle.{at_scope}
 use rivet.sky.{sky}
@@ -16,7 +16,7 @@ use told.{say}
 use under.{under}
 use valley.{Place, field}
 use view.{arms_from, free, gun, held, shown}
-use war_kit.chipped.{Site, blow_up, chip_off, lit_as, through_leaves}
+use war_kit.chipped.{Site, blow_up, face_of, light_in, strike, through_leaves}
 use war_kit.clips.{IDLE, LOOK, RAISE, RELOAD, RELOAD_EMPTY}
 use war_kit.soil.{Soil}
 use war_kit.country.{startle}
@@ -36,6 +36,10 @@ fn soil(at: Vector3) -> Soil {
 }
 
 let site = Site(field: field, soil: soil, farm: Place.Farm.at())
+
+client {
+    light_at = |at| light_in(field, at, Lighting.GetSunDirection())
+}
 
 -- What a player sees and hears of the guns: the carbine in their own hands, the flash, what a bullet
 -- strikes. Nothing here decides anything.
@@ -90,7 +94,7 @@ client let moments: Moments[Vector3] = Moments()
 client let GLANCES = 0.2
 
 -- `out` is where a bullet comes out of boards again: one hears it only where it goes in.
-client fn strike(stuff: Stuff, at: Vector3, side: Vector3, out: bool = false) {
+client fn strikes(stuff: Stuff, at: Vector3, side: Vector3, out: bool = false) {
     let hand = hand ?? return
 
     let kind = match stuff {
@@ -100,16 +104,7 @@ client fn strike(stuff: Stuff, at: Vector3, side: Vector3, out: bool = false) {
         _ => "earth"
     }
 
-    var blow = lit_as(site, hand.struck[kind]!, at, side)
-
-    if out {
-        blow = blow.copy()
-        blow.sound = nil
-    }
-
-    show(blow, at, side)
-
-    chip_off(site, stuff, at, side)
+    strike(site, hand.struck[kind]!, stuff, at, side, out: out)
 
     if (kind == "stone" or kind == "steel") and math.random() < GLANCES {
         play(WHINE, at)
@@ -119,11 +114,10 @@ client fn strike(stuff: Stuff, at: Vector3, side: Vector3, out: bool = false) {
 -- Splinters on both sides, and most of them where it comes out.
 client fn go_through(board: Struck[Stuff], way: Vector3) {
     if board.side != Vector3.zero {
-        strike(board.stuff, board.at, board.side)
+        strikes(board.stuff, board.at, board.side)
     }
 
-    strike(board.stuff, board.out, way, out: true)
-    chip_off(site, board.stuff, board.out, way)
+    strikes(board.stuff, board.out, face_of(site, board.out, way), out: true)
 }
 
 -- Bullets fly on screen as they do on the server, among the others as this screen drew them.
@@ -140,7 +134,7 @@ pub client fn draw_shots(dt: number) {
             if let met = flies(round, field, screen.things(), |man| man.near.body.at, |man| limbs_to_hit(stance_of(man), field), pierces: pierces) {
                 moments.show(round.came, || {
                     match met {
-                        Wall(wall) => strike(wall.stuff, wall.at, wall.side)
+                        Wall(wall) => strikes(wall.stuff, wall.at, wall.side)
                         Body(_, _, at) => hand?.wounds(at, at - round.came)
                     }
                 })

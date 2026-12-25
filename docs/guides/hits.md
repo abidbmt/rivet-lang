@@ -151,7 +151,22 @@ client let SCRATCH = Effect(
 )
 ```
 
-A `Scar` is a picture on what was hit, or with `like:` a part made in Studio. `show`'s third value is the way out of the surface, which a ray gives as its `Normal`.
+A `Scar` is a picture on what was hit, or with `like:` a part made in Studio. `show`'s third value is the way out of the surface, which a ray gives as its `Normal`. Each is turned another way than the last. With `turned: false` they all stand upright, for what lies along a grain, as a hole in boards.
+
+Make it as large as it has to be seen. A bullet's real hole is a dark dot of a few pixels across a room, and nobody finds it on a dark wall. A pale torn rim, 10 cm wide, is found at once.
+
+## In a dark room
+
+Roblox lights dust and smoke [in a room as in the open field](traps.md#dust-and-splinters-shine-in-a-dark-barn). Say how much light your rooms get, once for the whole game, and everything that `show` lets fly there is as dark as its wall. What is `bright`, sparks and fire, stays as it is:
+
+```rivet,piece
+client {
+    -- A quarter under a roof.
+    light_at = |at| if walls.free(at, at + Vector3.yAxis * 40) < 1 { 0.25 } else { 1 }
+}
+```
+
+`walls` are the game's own [boxes](soldier.md). The farm asks for the sun too: `light_in` in [its kit](../../kits/war/chipped.rivet).
 
 ## When there is too much
 
