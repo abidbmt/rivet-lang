@@ -291,7 +291,7 @@ pub client let screen = screen_of(rules(), Players.LocalPlayer!, |clash| {
 pub let arena = host(rules())
 ```
 
-`fight.step` does the hands, the blade and whatever comes at this one. Everything a fighter does goes on in it, so it runs for whoever has fallen too. With `able: false` the hands hold nothing, for somebody who opens a door. It gives back how fast a blow throws them back. The rest is the legs: `faced` turns the body, slower in a blow; `stride` is its speed, which a move or a raised shield holds back; `apart` keeps bodies out of each other. Nobody moves a player: whoever walks into a foe stops there, players walk through their friends, and whom the game leads steps out of a player's way. Only a blow that lands moves a player, the way it came. On a ground with walls, the last line goes through whatever keeps your bodies out of them.
+`fight.step` does the hands, the blade and whatever comes at this one. Everything a fighter does goes on in it, so it runs for whoever has fallen too. With `able: false` the hands hold nothing, for somebody who opens a door. It gives back how fast a blow throws them back. The rest is the legs: `faced` turns the body, slower in a blow; `stride` is its speed, which a move or a raised shield holds back; `apart` keeps bodies out of each other. Nobody moves a player: whoever walks into a foe stops there or slides past, and players walk through their friends. Whom the game leads stands its ground, keeps an arm's length from a player, and a friend goes aside. Only a blow that lands moves a player, the way it came. On a ground with walls, give `apart` what keeps your bodies out of them, `walls: |to| free(to)`: then no wall pushes one body into another.
 
 ## Raiders who take turns
 
