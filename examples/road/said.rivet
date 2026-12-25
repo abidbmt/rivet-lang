@@ -1,7 +1,8 @@
 use rivet.sound.{Recording, play}
 use aboard.{Aboard, aboard, mine, worker}
 use arena.{screen}
-use sounds.{SAYS_CLOSE, SAYS_DRIVER_HIT, SAYS_ENGINE_GONE, SAYS_FIRE, SAYS_GLANCED, SAYS_GUNNER_HIT, SAYS_HE_BURNS, SAYS_HIT, SAYS_WHEEL_LOST}
+use harm.{BOILS}
+use sounds.{SAYS_CLOSE, SAYS_DRIVER_HIT, SAYS_ENGINE_GONE, SAYS_FIRE, SAYS_FUEL, SAYS_GET_OUT, SAYS_GLANCED, SAYS_GUNNER_HIT, SAYS_HE_BURNS, SAYS_HIT, SAYS_HOT, SAYS_JAMMED, SAYS_WATER, SAYS_WHEEL_LOST}
 use things.{Mark, man_of}
 use vehicle.{Job}
 
@@ -27,6 +28,11 @@ struct Crew {
     drives: bool
     wheels: int
     lost: bool
+    water: bool
+    fuel: bool
+    hot: bool
+    powder: bool
+    jammed: bool
 }
 
 client let lines: [Line] = []
@@ -117,10 +123,35 @@ pub client fn went_close() {
     }
 }
 
+client fn is_jammed(found: Aboard) -> bool {
+    for (i, part) in found.vehicle.parts.enumerate() {
+        if part.job == .TurretRing and found.car.harm.part(i) == .Out {
+            return true
+        }
+    }
+
+    false
+}
+
 client fn watch(found: Aboard) {
     let car = found.car
     let out = [Job.Driver, Job.Gunner, Job.Commander].filter(|job| is_out(found, job))
-    let now = Crew(number: car.number, out: out, burning: car.burning, drives: car.able.drive > 0, wheels: car.motion.gone.len(), lost: car.lost)
+    let engine = car.motion.engine
+
+    let now = Crew(
+        number: car.number,
+        out: out,
+        burning: car.harm.fire > 0,
+        drives: car.able.drive > 0,
+        wheels: car.motion.gone.len(),
+        lost: car.lost,
+        water: engine.water_leak > 0,
+        fuel: engine.fuel_leak > 0,
+        hot: engine.heat > BOILS,
+        powder: car.harm.powder > 0,
+        jammed: is_jammed(found),
+    )
+
     let before = was
     was = now
 
@@ -136,14 +167,28 @@ client fn watch(found: Aboard) {
         say(.Commander, SAYS_GUNNER_HIT, later: 0.5)
     }
 
-    if now.burning and not before.burning {
+    if now.powder and not before.powder {
+        say(.Commander, SAYS_GET_OUT)
+    } else if now.burning and not before.burning {
         say(.Commander, SAYS_FIRE, later: 0.7)
+    }
+
+    if now.jammed and not before.jammed {
+        say(.Gunner, SAYS_JAMMED, later: 0.8)
     }
 
     if now.wheels > before.wheels {
         say(.Driver, SAYS_WHEEL_LOST, later: 0.8)
-    } else if before.drives and not now.drives and car.able.steers {
+    }
+
+    if before.drives and not now.drives and car.able.steers {
         say(.Driver, SAYS_ENGINE_GONE, later: 0.8)
+    } else if now.hot and not before.hot {
+        say(.Driver, SAYS_HOT)
+    } else if now.water and not before.water {
+        say(.Driver, SAYS_WATER, later: 1.5)
+    } else if now.fuel and not before.fuel {
+        say(.Driver, SAYS_FUEL, later: 1.5)
     }
 }
 
