@@ -1,9 +1,9 @@
-use places.{Place}
 use map.{base_of}
 use squads.{Kind}
 use shown.{shown, my_side, step_now, Shown}
 use wire.{Plight}
 use view.{eye}
+use radio.{Trouble, where_is, say_trouble, say_no_shells}
 
 -- What happens where the player isn't looking: a squad under fire, in the flank or on the run calls, and a key looks
 -- there. A side has 32 squads on a kilometre of ground, and nobody can watch them all.
@@ -30,6 +30,7 @@ client var shouts: [Shout] = []
 -- How each of ours fared when last looked at.
 client let fared: [int: Plight] = [:]
 client let hot: Set[int] = Set([])
+client let loaded: Set[int] = Set([])
 
 fn name_of(kind: Kind) -> string {
     match kind {
@@ -40,33 +41,11 @@ fn name_of(kind: Kind) -> string {
     }
 }
 
-pub client fn where_is(at: Vector3) -> string {
-    var best = "at our base"
-    var best_far = (at - base_of(my_side)).Magnitude
-    let theirs = (at - base_of(my_side.other())).Magnitude
-
-    if theirs < best_far {
-        best = "at their base"
-        best_far = theirs
-    }
-
-    for place in Place.cases {
-        let far = (at - place.at()).Magnitude
-
-        if far < best_far {
-            best = "by the {place.name()}"
-            best_far = far
-        }
-    }
-
-    best
-}
-
 client fn is_in_view(at: Vector3) -> bool {
     (at - eye.focus).Magnitude < eye.height * 0.8
 }
 
-pub client fn shout(text: string, at: Vector3) {
+client fn shout(kind: Kind, trouble: Trouble, at: Vector3) {
     let now = os.clock()
     shouts = shouts.filter(|one| now - one.since < QUIET)
 
@@ -76,29 +55,37 @@ pub client fn shout(text: string, at: Vector3) {
         return
     }
 
-    let one = Shout(text: "{text} {where_is(at)}", at: at, since: now)
+    let spot = where_is(at, my_side)
+    let one = Shout(text: "{name_of(kind)} {trouble.text()} {spot.text()}", at: at, since: now)
     shouts.push(one)
     last = one
+    say_trouble(kind, trouble, spot)
 }
 
 client fn listen(squad: Shown, at: Vector3) {
-    let name = name_of(squad.kind)
     let was = fared[squad.id] ?? .None
     fared[squad.id] = squad.plight
 
     if squad.plight != was {
         if squad.plight == .Flanked {
-            shout("{name} flanked", at)
+            shout(squad.kind, .Flank, at)
         } else if squad.plight == .Runs {
-            shout("{name} broke, and run home", at)
+            shout(squad.kind, .Broke, at)
         }
+    }
+
+    if squad.shells > 0 {
+        loaded.add(squad.id)
+    } else if loaded.has(squad.id) {
+        loaded.remove(squad.id)
+        say_no_shells()
     }
 
     if squad.pinned == 0 {
         hot.remove(squad.id)
     } else if not hot.has(squad.id) {
         hot.add(squad.id)
-        shout("{name} under fire", at)
+        shout(squad.kind, .Fire, at)
     }
 }
 

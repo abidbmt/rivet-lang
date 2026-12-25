@@ -29,8 +29,6 @@
   LayoutOrder 3
 ( ImageLabel
   BackgroundTransparency 3 Image 3 Size 3
-( InputActionLabel
-  InputAction 10 Size 10 TextColor3 9
 ( IntValue
   Name 16 Parent 16 Value 9
 ( Model
@@ -288,7 +286,7 @@ line
   nil 54 BoolValue 53 UIListLayout 46 Lighting 45 block 45 loop 37 ScreenGui 34 light 33
   false 30 pose 29 PointLight 27 every 26 BillboardGui 25 UIPadding 23 hold 22 copy 21
   SpawnLocation 20 at 20 buffer 20 break 19 CFrame 18 add 18 workspace 17 Model 15
-  player 15 log 14 TweenService 12 UserInputService 11 last 11 InputActionLabel 10 all 10 Enum 9
+  player 15 log 14 TweenService 12 UserInputService 11 last 11 all 10 Enum 9
   IntValue 9 SurfaceGui 9 Folder 8 Players 8 print 8 release 8 Ok 7 fn 7
   Moment 6 NumberValue 6 WeldConstraint 6 leave 6 one 6 push 6 UIStroke 5 clock 5
   move 5 now 5 Pose 4 UDim2 4 measure 4 not 4 size 4 tag 4
@@ -302,7 +300,7 @@ line LBrace
   var 100 TextLabel 93 await 86 Part 83 math 62 Frame 61 self 32 on 28
   UIListLayout 26 Vector3 23 loop 23 PointLight 22 spawn 22 Color3 19 after 19 nil 19
   light 18 BillboardGui 17 round 14 workspace 14 at 12 Lighting 11 UserInputService 10 break 10
-  Enum 9 InputActionLabel 9 buffer 9 copy 9 CFrame 8 Model 8 Players 8 SurfaceGui 8
+  Enum 9 buffer 9 copy 9 CFrame 8 Model 8 Players 8 SurfaceGui 8
   block 8 player 7 BoolValue 6 Moment 6 hold 6 clock 5 NumberValue 4 add 4
   all 4 every 4 now 4 print 4 Ok 3 UDim2 3 b 3 dark 3
   last 3 leave 3 log 3 move 3 not 3 press 3 push 3 tag 3

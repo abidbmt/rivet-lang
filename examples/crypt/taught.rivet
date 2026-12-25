@@ -138,8 +138,8 @@ test fn learn(player: Player, lesson: Lesson) {
         enemy.man.near.fight.health = 60
 
         -- The friends stay with the chest, or the enemy would fight them instead.
-        for friend in companions {
-            friend.man.near.at = chest_at()
+        for (i, friend) in companions.enumerate() {
+            friend.man.near.at = chest_at() + Vector3(-1.5, 0, i) * METRE
         }
 
         raised -= 1

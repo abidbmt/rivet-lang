@@ -5,3 +5,35 @@ maker = "Rivet"
 source = "art/make/army.py"
 license = "ours"
 taken = "2026-12-25"
+
+[[credit]]
+files = ["noises.rivet", "radio.rivet"]
+name = "Guns, shells, blasts, the factory and the radio's noise, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2024"
+maker = "Airborne Sound, BlueZone, DavidDumais, Double Trouble Audio, Eiravaein Works, Fascinated Sound, Kpow Sounds, Pole Position, Sergey Eybog, Soundopolis"
+source = "https://sonniss.com/gameaudiogdc"
+license = "Sonniss GameAudioGDC, free in games"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["radio.rivet"]
+name = "The radio's words, said by Kokoro-82M with its stock voices: a program's, and no real person's"
+maker = "hexgrad"
+source = "https://huggingface.co/hexgrad/Kokoro-82M"
+license = "Apache 2.0"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["noises.rivet"]
+name = "Rifles, cries and the wind: the farm's, cut and layered from the Sonniss GameAudioGDC bundles, 2015 to 2024"
+maker = "344 Audio, 3maze, Alexander Kopeikin, Articulated Sounds, Audiobeast, Audionym, BlueZone, Bottle Rocket Fx, Coll Anderson, Detunized, Double Trouble Audio, Gamemaster Audio, Hzandbits, Ivo Vicic, Jake Fielding, Joshua Reinhardt, Justsoundeffects, Levan Nadashvili, Matt Script, Mechanical Wave, Mindful Audio, Olivier Girardot, PMSFX, Pole Position, Pole Position Production, SculpTunes, SoundBits, SoundMorph, Soundopolis, Soundrangers, The Sound Pack Tree, Tovusound"
+source = "https://sonniss.com/gameaudiogdc"
+license = "Sonniss GameAudioGDC, free in games"
+taken = "2026-12-24"
+
+[[credit]]
+files = ["noises.rivet", "engines.rivet"]
+name = "A car's engine and its end, and birds: the road's, cut and layered from the Sonniss GameAudioGDC bundles, 2016 to 2024"
+maker = "3maze, BlueZone, Charlie Atanasyan, DavidDumais, Digital Rain Lab, Eneas Mentzel, FLYSOUND, Fascinated Sound, Gamemaster Audio, Hzandbits, Ivo Vicic, Justsoundeffects, Pole Position, Pole Position Production, RZ Post, Raconteur Sound, Sound Spark, SoundHolder, Soundrangers"
+source = "https://sonniss.com/gameaudiogdc"
+license = "Sonniss GameAudioGDC, free in games"
+taken = "2026-12-24"

@@ -1,5 +1,5 @@
 use rivet.ways.{Ways}
-use map.{CELL, DEEP, WIDE, is_stone}
+use map.{CELL, DEEP, WIDE, is_open}
 
 -- The ways through the crypt, for whoever the game walks.
-pub let WAYS = Ways.of(WIDE, DEEP, CELL, |column, row| not is_stone(column, row))
+pub let WAYS = Ways.of(WIDE, DEEP, CELL, is_open)

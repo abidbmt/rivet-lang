@@ -1,4 +1,4 @@
-input.rivet:25:26: warning: `player` is never read
-  25 | on Net.jar.StateChanged |player, step| {
+input.rivet:27:26: warning: `player` is never read
+  27 | on Net.jar.StateChanged |player, step| {
      |                          ^^^^^^
     help: write `_` in its place

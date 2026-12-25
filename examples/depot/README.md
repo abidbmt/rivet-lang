@@ -33,6 +33,12 @@ The ring at the mouse is red, with the reason, where a click would do nothing.
   warn. A gun carries 8, and gets more near the stores, at the base or the crossroads. Who fires is seen by all.
 - **A squad that is pinned with 4 of 10 men left** runs home, unless it was told to hold.
 
+## What one hears
+
+The ears are halfway between the camera and the ground, so a fight one goes near to gets loud (`noises.rivet`). Some
+nine shots a second are heard of the hundreds one sees, the nearest first; theirs are deeper than ours. Squads in
+trouble out of sight call over the radio, and it says who holds what (`radio.rivet`).
+
 ## What decides the war
 
 | Place | What it is good for |

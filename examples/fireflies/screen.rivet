@@ -1,4 +1,5 @@
 use rules.{Glow}
+use rivet.keycap.{keycap}
 use rivet.time.{clock_to}
 use look.{PANEL, LIGHT, DIM}
 use flies.{color_of}
@@ -43,25 +44,23 @@ client fn headline() -> string {
     }
 }
 
--- A key's or button's picture, as Roblox draws it for the device in hand, and what it does.
+-- The key or button of the device in hand, and what it does.
 client fn hint(action: InputAction, text: string) -> Frame {
     Frame(Size: UDim2(1, 0, 0, 30), BackgroundTransparency: 1) {
-        InputActionLabel(
-            InputAction: action,
-            Size: UDim2(0, 30, 0, 30),
-            TextColor3: LIGHT,
-        )
+        UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 8), VerticalAlignment: .Center)
+        keycap(action, high: 26)
 
         TextLabel(
             Text: text,
-            Position: UDim2(0, 38, 0, 0),
-            Size: UDim2(1, -38, 1, 0),
+            Size: UDim2(0, 0, 1, 0),
             BackgroundTransparency: 1,
             TextColor3: LIGHT,
             TextStrokeTransparency: 0.5,
             TextScaled: true,
             TextXAlignment: .Left,
-        )
+        ) {
+            UIFlexItem(FlexMode: .Fill)
+        }
     }
 }
 

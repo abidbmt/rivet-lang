@@ -1,4 +1,5 @@
 use flight.{Body, Inside, Stick, fly, axes, bank}
+use engine.{push}
 use units.{GRAVITY, STUD, air_at, dial, feet, from_dial, from_feet, from_knots, knots, studs}
 
 -- The model against published figures. Nothing here changes it.
@@ -510,7 +511,7 @@ test("it climbs without the burner as the flight manual says") {
     -- Figure A3-4: 20,000 pounds, 450 knots and then Mach 0.88, to 30,000 feet in 2.3 minutes.
     let (miles, minutes) = way(450, 0.88, 50, 1355, 0, 30000)
     print("30,000 ft in {one(minutes)} min and {one(miles)} NM; the manual 2.3 min and 23 NM")
-    expect(math.abs(minutes / 2.3 - 1) < 0.15)
+    expect(math.abs(minutes / 2.3 - 1) < 0.13)
 }
 
 test("how it slows down") {
@@ -562,5 +563,53 @@ test("how it slows down") {
         if brakes {
             expect(to_250 < 33)
         }
+    }
+}
+
+-- What it burns in level flight, in pounds an hour, `pounds` heavy and so many knots fast through the air.
+fn burns(feet_up: number, pounds: number, fast: number) -> number {
+    let height = from_feet(feet_up)
+    let air = air_at(height)
+    let speed = from_knots(fast)
+    var low = 0.0
+    var high = 100.0
+
+    -- Flown slowly it takes long to settle.
+    for _ in 1..9 {
+        let middle = (low + high) / 2
+
+        if hold(height, speed, 1, middle, pounds * 0.45359 - 7717, 30).climb > 0 {
+            high = middle
+        } else {
+            low = middle
+        }
+    }
+
+    let (_, burned) = push((low + high) / 2, height, speed / air.sound, air)
+    burned * 7936.64
+}
+
+test("it burns the fuel that the flight manual says, level at each speed and height") {
+    -- Figure A4-6, no load under the wings, 20,000 pounds: knots through the air, and pounds an hour.
+    let sea = [(210, 2210), (240, 2270), (300, 2680), (360, 3380), (420, 4210), (480, 5290), (540, 6730), (600, 9460)]
+    let at_16 = [(210, 2160), (270, 1890), (330, 2040), (390, 2360), (450, 2880), (510, 3600), (570, 5190), (600, 8460)]
+    let at_30 = [(240, 2390), (300, 1790), (360, 1700), (420, 1830), (480, 2150), (540, 3010), (570, 4890)]
+    let at_35 = [(300, 1870), (360, 1670), (420, 1690), (480, 1920), (540, 2990), (570, 4940)]
+
+    for (feet_up, speeds) in [(0, sea), (16000, at_16), (30000, at_30), (35000, at_35)] {
+        for (fast, theirs) in speeds {
+            let ours = burns(feet_up, 20000, fast)
+            print("{feet_up} ft, {fast} knots: {math.round(ours)} pounds an hour, the manual {theirs}, {math.round((ours / theirs - 1) * 100)}%")
+            expect(math.abs(ours / theirs - 1) < 0.13)
+        }
+    }
+}
+
+test("heavy and slow it drags what the flight manual says") {
+    -- The same figure: feet, pounds, knots, and pounds an hour. The wing carries half as much again as in the test before.
+    for (feet_up, pounds, fast, theirs) in [(0, 28000, 210, 3060), (0, 32000, 210, 3610), (0, 36000, 210, 4260), (16000, 28000, 240, 3050), (16000, 32000, 240, 3900), (16000, 36000, 240, 5000), (16000, 28000, 210, 3910), (16000, 32000, 210, 5410), (30000, 24000, 300, 2260), (30000, 24000, 270, 2700), (30000, 32000, 330, 3220), (35000, 28000, 330, 2980)] {
+        let ours = burns(feet_up, pounds, fast)
+        print("{feet_up} ft, {pounds} pounds, {fast} knots: {math.round(ours)} pounds an hour, the manual {theirs}, {math.round((ours / theirs - 1) * 100)}%")
+        expect(math.abs(ours / theirs - 1) < 0.1)
     }
 }

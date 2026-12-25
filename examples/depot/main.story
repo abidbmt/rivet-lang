@@ -41,8 +41,12 @@ the war from above
         UISizeConstraint
         UIPadding
         UIListLayout
-        TextLabel  text "Machine gunners under fire by the Crossroads. Look:"  size {1, -32}, {0, 0}
-        InputActionLabel  size {0, 26}, {0, 26}
+        TextLabel  text "Machine gunners under fire by the Crossroads. Look:"  size {1, -76}, {0, 0}
+        Frame  size {0, 0}, {0, 0}
+          UIListLayout
+          TextLabel  text "Space"  size {0, 24}, {0, 24}
+            UICorner
+            UIPadding
     TextButton  "Map"  text ""  at {1, -10}, {1, -48}  size {0, 210}, {0, 210}
 
   small  computer: "Lookout" is 17 high, too small to read there
@@ -66,33 +70,69 @@ a click that can't be walked to
         UIListLayout
         Frame  size {0, 0}, {0, 0}
           UIListLayout
-          InputActionLabel  size {0, 26}, {0, 26}
+          Frame  size {0, 0}, {0, 0}
+            UIListLayout
+            Frame  size {0, 19}, {0, 27}
+              UICorner
+              UIStroke
+              Frame  at {0, 2}, {0, 2}  size {0.5, -4}, {0.42, 0}
+                UICorner
           TextLabel  text "pick"  size {0, 0}, {0, 0}
         Frame  size {0, 0}, {0, 0}
           UIListLayout
-          InputActionLabel  size {0, 26}, {0, 26}
+          Frame  size {0, 0}, {0, 0}
+            UIListLayout
+            TextLabel  text "G"  size {0, 24}, {0, 24}
+              UICorner
+              UIPadding
           TextLabel  text "all"  size {0, 0}, {0, 0}
         Frame  size {0, 0}, {0, 0}
           UIListLayout
-          InputActionLabel  size {0, 26}, {0, 26}
+          Frame  size {0, 0}, {0, 0}
+            UIListLayout
+            TextLabel  text "F"  size {0, 24}, {0, 24}
+              UICorner
+              UIPadding
           TextLabel  text "guns: fire at a place"  size {0, 0}, {0, 0}
         Frame  size {0, 0}, {0, 0}
           UIListLayout
-          InputActionLabel  size {0, 26}, {0, 26}
+          Frame  size {0, 0}, {0, 0}
+            UIListLayout
+            Frame  size {0, 19}, {0, 27}
+              UICorner
+              UIStroke
+              Frame  at {0.5, 2}, {0, 2}  size {0.5, -4}, {0.42, 0}
+                UICorner
           TextLabel  text "send, drag for a front"  size {0, 0}, {0, 0}
         Frame  size {0, 0}, {0, 0}
           UIListLayout
-          InputActionLabel  size {0, 26}, {0, 26}
+          Frame  size {0, 0}, {0, 0}
+            UIListLayout
+            TextLabel  text "R"  size {0, 24}, {0, 24}
+              UICorner
+              UIPadding
           TextLabel  text "run there"  size {0, 0}, {0, 0}
         Frame  size {0, 0}, {0, 0}
           UIListLayout
-          InputActionLabel  size {0, 26}, {0, 26}
+          Frame  size {0, 0}, {0, 0}
+            UIListLayout
+            TextLabel  text "H"  size {0, 24}, {0, 24}
+              UICorner
+              UIPadding
           TextLabel  text "hold to the last"  size {0, 0}, {0, 0}
         Frame  size {0, 0}, {0, 0}
           UIListLayout
-          InputActionLabel  size {0, 26}, {0, 26}
+          Frame  size {0, 0}, {0, 0}
+            UIListLayout
+            TextLabel  text "X"  size {0, 24}, {0, 24}
+              UICorner
+              UIPadding
           TextLabel  text "stop"  size {0, 0}, {0, 0}
         Frame  size {0, 0}, {0, 0}
           UIListLayout
-          InputActionLabel  size {0, 26}, {0, 26}
+          Frame  size {0, 0}, {0, 0}
+            UIListLayout
+            TextLabel  text "Shift"  size {0, 24}, {0, 24}
+              UICorner
+              UIPadding
           TextLabel  text "one after another"  size {0, 0}, {0, 0}

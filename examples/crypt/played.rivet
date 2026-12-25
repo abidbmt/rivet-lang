@@ -15,7 +15,7 @@ use foes.{foe, foe_at, hunter, minds}
 use map.{free, middle, open_between, struck, CELL, WIDE, is_stone, square}
 use numbers.{FENCING, METRE}
 use strain.{feel, strain_of}
-use visit.{Luck, end, visit}
+use visit.{Luck, chest_at, end, visit}
 use why.{told_of, why, words}
 use person.{Seen, seen}
 
@@ -510,7 +510,7 @@ test("enemies hear a run and not a creep, see by the light, and lose who hides")
 test("however many there are, two strike at a time, and a brute strikes alone") {
     minds.luck = Random.new(2)
     clear()
-    let man = walker(middle(34, 14))
+    let man = walker(middle(31, 14))
     man.hands.fight.there = true
 
     for i in 0..5 {
@@ -758,7 +758,7 @@ test("the server's step with forty at once") {
     }
 
     for i in 1..40 {
-        let _ = hunter(if i % 10 == 0 { "Brute" } else if i % 4 == 0 { "Shield-bearer" } else { "Skeleton" }, middle(24 + i % 20, 8 + i // 20 * 14))
+        let _ = hunter(if i % 10 == 0 { "Brute" } else if i % 4 == 0 { "Shield-bearer" } else { "Skeleton" }, middle(24 + i % 20, 8 + (i - 1) // 20 * 14))
     }
 
     let steps: [number] = []
@@ -991,6 +991,40 @@ fn at_the_steps() {
     for i in 1..12 {
         let _ = hunter(if i % 6 == 0 { "Brute" } else { "Skeleton" }, middle(3 + i % 6, 31 + i // 6 * 2))
     }
+}
+
+test("whoever comes down the steps has a place of their own, however many there are") {
+    clear()
+
+    for name in ["Ana", "Ben", "Cem", "Dan", "Eva", "Fay", "Gus", "Hal"] {
+        await join(name)
+    }
+
+    await task.wait(1)
+    let men = arena.at.things().filter(|man| man.player != nil)
+    expect(men.len() == 8)
+
+    for man in men {
+        expect(not men.any(|other| other.id != man.id and (other.near.at - man.near.at).Magnitude < 0.6 * METRE))
+    }
+
+    clear()
+}
+
+test("an enemy comes round the chest to whoever stands beside it") {
+    clear()
+    let man = walker(chest_at() + Vector3(0.3, 0, 2.5) * METRE)
+    let foe = hunter("Skeleton", chest_at() - Vector3(-0.3, 0, 2.5) * METRE).man
+
+    for _ in 1..6 * RATE {
+        minds.think()
+        arena.frame(1 / RATE)
+    }
+
+    expect((foe.near.at - man.near.at).Magnitude < 3 * METRE)
+    expect(foe.near.at.Z > chest_at().Z)
+    clear()
+    arena.remove(man)
 }
 
 test("whoever comes in when the visit is lost stands until the next one") {

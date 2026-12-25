@@ -1,4 +1,4 @@
-use map.{marked}
+use map.{free, marked}
 use numbers.{METRE}
 use rivet.spring.{eased}
 use visit.{visit}
@@ -49,6 +49,22 @@ pub client fn draw_chests(shrine: CFrame, parent: Instance) {
     figure.Size *= 0.72
     figure.CFrame = figure.CFrame.Rotation + figure.Position * 0.72
     stand(figure, shrine * CFrame(Vector3(0, 0.56, -0.5) * METRE) * CFrame.Angles(0, math.pi, 0), parent)
+}
+
+test("a body stops where the chest is drawn") {
+    let at = marked("c")[1]
+    let size = Scans.things.Chest.Size
+    let round = 0.3 * METRE
+
+    for (way, half) in [(Vector3(1, 0, 0), size.Z / 2), (Vector3(0, 0, 1), size.X / 2), (Vector3(0, 0, -1), size.X / 2)] {
+        var body = at - way * 2 * METRE
+
+        for _ in 1..100 {
+            body = free(body + way * 0.05 * METRE, round)
+        }
+
+        expect(math.abs((at - body).Magnitude - half - round) < 0.03 * METRE)
+    }
 }
 
 client {

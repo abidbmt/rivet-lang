@@ -258,9 +258,11 @@ Each press and release goes among them, an `Aim`'s with its point and part. A `n
 
 ## What the player sees
 
-Rivet makes Roblox's own input actions from the struct on each client: `Controls` is the `InputContext`, and `Controls.swing` its `InputAction`. So `InputActionLabel(InputAction: Controls.swing)` draws the key, button or finger for the device in hand, and `Controls.Enabled = false` turns them all off.
+Rivet makes Roblox's own input actions from the struct on each client: `Controls` is the `InputContext`, and `Controls.swing` its `InputAction`. `Controls.Enabled = false` turns them all off.
 
-It is Roblox's own and does well for a single letter. A longer name runs out of the label's size, a mouse button is `RMB`, and an action with a key each way says `None`. For a hint that everybody reads, `use rivet.keycap.{keycap}` and write `keycap(Controls.swing)`: a cap with the key's name, a mouse with the button lit, both keys side by side, or the gamepad's picture.
+To show a player which key to press, `use rivet.keycap.{keycap}` and write `keycap(Controls.swing)`: a cap with the key's name, a mouse with the button lit, both keys side by side, or the gamepad's picture, for the device in hand. By touch it is empty, since the button is on the screen. `keycap(Controls.swing, high: 24)` draws it smaller, beside small words.
+
+Roblox has a label for this too, `InputActionLabel`, but only Studio has it so far (read on 25 December 2026): you would see the key, and your players would not. Rivet [warns of it](../errors.md#warnings).
 
 The touch buttons are Rivet's: at the right of the screen above Roblox's jump button, three high and as many columns as they need, shown only while the player plays by touch and the struct is on (`Keys.Enabled`).
 
@@ -269,6 +271,8 @@ The touch buttons are Rivet's: at the right of the screen above Roblox's jump bu
 A `client input struct` stays on the client: its screens hear it, and the server can't. Use it for menus:
 
 ```rivet
+use rivet.keycap.{keycap}
+
 client input struct Menu {
     @keys(.Tab, .ButtonSelect, touch: "Scores")
     scores: bool
@@ -285,7 +289,7 @@ client {
     }
 
     ScreenGui(Name: "Hints", ResetOnSpawn: false, Parent: gui) {
-        InputActionLabel(InputAction: Controls.swing)
+        keycap(Controls.swing)
         TextLabel(Text: "Turning {Controls.turn.GetState()}", Visible: showing)
     }
 }
@@ -313,9 +317,17 @@ local hints = Instance.new("ScreenGui")
 hints.Name = "Hints"
 hints.ResetOnSpawn = false
 
-local hint = Instance.new("InputActionLabel")
-hint.InputAction = swing
+-- The key's name alone: a mouse button and a gamepad's button each need a picture
+local hint = Instance.new("TextLabel")
 hint.Parent = hints
+
+local function show_key()
+	local binding = swing.PreferredBinding
+	hint.Text = if binding then UserInputService:GetStringForKeyCode(binding.KeyCode) else ""
+end
+
+show_key()
+swing:GetPropertyChangedSignal("PreferredBinding"):Connect(show_key)
 
 local turning = Instance.new("TextLabel")
 turning.Text = "Turning 0"
@@ -358,6 +370,7 @@ test("a swing counts on a gamepad and on a phone") {
 $ rivet test my-game
 ok    a swing counts on a gamepad and on a phone
 1 test: 1 passed, 0 failed
+1 test printed something: --verbose shows it
 ```
 
 A test reads what the game reads. A game that hears `swing` pressed and nothing more keeps no state for it, since no client sends one, so its tests can't read `Controls.of(ana).swing` either:
@@ -584,6 +597,7 @@ test("a throw lands where Ana aims") {
 $ rivet test my-game
 ok    a throw lands where Ana aims
 1 test: 1 passed, 0 failed
+1 test printed something: --verbose shows it
 ```
 
 Don't read `UserInputService.InputBegan` or a mouse's `Button1Down` for a game's controls: they leave out the gamepad and touch, and the server never hears them. Don't aim with a mouse's `Hit` or `Target` either: on a gamepad it is where a mouse last was, and on touch the last tap.

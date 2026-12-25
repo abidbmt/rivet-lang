@@ -91,7 +91,21 @@ pub fn middle(column: int, row: int) -> Vector3 {
     Vector3((column + 0.5) * CELL, 0, (row + 0.5) * CELL)
 }
 
--- A circle moved out of the stone it is in, seen from above. No body is wider than a square.
+-- How much of its square the chest leaves free, in front of it and to each side. Behind it is the wall.
+let BEFORE_CHEST = 0.42 * METRE
+let BESIDE_CHEST = 0.15 * METRE
+let CHEST = string.byte("c")
+
+fn is_chest(column: int, row: int) -> bool {
+    column >= 0 and row >= 0 and column < WIDE and row < DEEP and letter(column, row) == CHEST
+}
+
+-- Whether one can walk there.
+pub fn is_open(column: int, row: int) -> bool {
+    not is_stone(column, row) and not is_chest(column, row)
+}
+
+-- A circle moved out of the stone it is in, and out of the chest, seen from above. No body is wider than a square.
 pub fn free(at: Vector3, round: number) -> Vector3 {
     var x = at.X
     var z = at.Z
@@ -100,12 +114,16 @@ pub fn free(at: Vector3, round: number) -> Vector3 {
     for corners in 0..1 {
         for row in square(z - round)..square(z + round) {
             for column in square(x - round)..square(x + round) {
-                if not is_stone(column, row) {
+                let chest = is_chest(column, row)
+
+                if not chest and not is_stone(column, row) {
                     continue
                 }
 
-                let off_x = x - math.clamp(x, column * CELL, (column + 1) * CELL)
-                let off_z = z - math.clamp(z, row * CELL, (row + 1) * CELL)
+                let before = if chest { BEFORE_CHEST } else { 0 }
+                let beside = if chest { BESIDE_CHEST } else { 0 }
+                let off_x = x - math.clamp(x, column * CELL + before, (column + 1) * CELL)
+                let off_z = z - math.clamp(z, row * CELL + beside, (row + 1) * CELL - beside)
 
                 if (off_x != 0 and off_z != 0) != (corners == 1) {
                     continue
