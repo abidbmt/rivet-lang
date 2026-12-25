@@ -835,7 +835,8 @@ return function(S, options)
 				end
 				return out
 			end,
-			GetPlayerByUserId = function(i, id: number)
+			GetPlayerByUserId = function(i, id: any)
+				id = if S.typeof(id) == "User" then id.Id else id
 				for _, k in rec[i].kids do
 					if rec[k].props.UserId == id then
 						return k
