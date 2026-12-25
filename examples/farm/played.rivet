@@ -1568,3 +1568,34 @@ test("whoever leads sees a death half a minute later, also from above") {
     await task.wait(0.2)
     expect((await what_shows(ana)).title == "")
 }
+
+test("the key that shows a death again counts a moment before the screen has heard of it, and not from long before") {
+    numbers.fighting.a_side = 0
+    let ana = await join("Ana")
+    await task.wait(9)
+    let man = arena.of(ana)[1]
+
+    -- On Roblox a test's player has no screen.
+    if not man.hands.legs.there {
+        return
+    }
+
+    let enemy = arena.add()
+    enemy.near.side = man.near.side.other()
+
+    for (early, title) in [(0.1, "As you saw it, at half speed"), (1.5, "")] {
+        start(man)
+        await task.wait(1.5)
+        press(ana, .K)
+        await task.wait(early)
+        expect(not fallen(man.near))
+        man.kept().health = 1
+        let from = Vector3(-2.8, 1.6, 8) * METRE
+        let chest = man.near.body.at + Vector3(0, 1.2, 0) * METRE
+        launch(enemy, shot(from, (chest - from).Unit, numbers.man.shooting.cartridge))
+        await task.wait(2)
+        expect(fallen(man.near) and (await what_shows(ana)).title == title)
+        press(ana, .Space)
+        await task.wait(3)
+    }
+}
