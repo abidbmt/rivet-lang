@@ -814,7 +814,7 @@ client fn menu_screen() -> ScreenGui {
 }
 
 -- How the menu is opened: always there for a finger, and for a key until the player has been in it or the first minute
--- is over.
+-- is over. Not while the game still loads.
 client fn way_in() -> ScreenGui {
     ScreenGui(Name: "Settings button", ResetOnSpawn: false, ScreenInsets: .TopbarSafeInsets) {
         let press = TextButton(
@@ -830,7 +830,7 @@ client fn way_in() -> ScreenGui {
             TextSize: 18,
             Font: paint.font,
             Selectable: false,
-            Visible: not menu.open and (UserInputService.PreferredInput == .Touch or (seen() < 60 and not found)),
+            Visible: not menu.open and seen() > 0 and (UserInputService.PreferredInput == .Touch or (seen() < 60 and not found)),
         ) {
             UICorner(CornerRadius: UDim(0, 6))
             UIPadding(PaddingLeft: UDim(0, 10), PaddingRight: UDim(0, 10))
