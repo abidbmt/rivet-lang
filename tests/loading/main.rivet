@@ -144,7 +144,7 @@ fn there_at(shapes: int, asks: number, came: number, grows: [(number, number)]) 
         }
 
         pictures.look(at, if at >= asks and at < came { shapes } else { 0 }, if at >= came { shapes } else { 0 })
-        pictures.weigh(at, takes, at < came)
+        pictures.weigh(at, takes, if at < came { 1 } else { 0 })
 
         if at > asks and pictures.there(at) and pictures.quiet(at) {
             return at
@@ -205,7 +205,7 @@ fn f16_at(from: number, to: number, more: [(number, number)]) -> number {
         }
 
         pictures.look(at, if at >= 1.16 and at < 2.44 { 1 } else { 0 }, if at >= 2.44 { 1 } else { 0 })
-        pictures.weigh(at, takes, at < 2.44 or (at > from and at < to))
+        pictures.weigh(at, takes, if at < 2.44 or (at > from and at < to) { 1 } else { 0 })
 
         if at > 1.2 and pictures.there(at) {
             return at
@@ -243,7 +243,7 @@ test("a picture that comes finished is waited for while Roblox fetches it") {
         }
 
         pictures.look(at, 0, 0)
-        pictures.weigh(at, takes, at < 7)
+        pictures.weigh(at, takes, if at < 7 { 1 } else { 0 })
         expect(pictures.there(at))
 
         if pictures.quiet(at) {
@@ -261,7 +261,7 @@ test("the small things a game fetches all the time don't hold it back") {
     -- The F-16's third first start: its paint was finished at 4.88, and it stayed dark until 7.9.
     let pictures = Pictures()
     var at = 2.94
-    pictures.weigh(at, 65.67, true)
+    pictures.weigh(at, 65.67, 1)
     pictures.look(at, 0, 1)
 
     while at < 10 and not (pictures.there(at) and pictures.quiet(at)) {
@@ -272,16 +272,30 @@ test("the small things a game fetches all the time don't hold it back") {
             fetches = fetches or (at > from and at < to)
         }
 
-        pictures.weigh(at, if at < 4.88 { 65.67 } else { 76.34 }, fetches)
+        pictures.weigh(at, if at < 4.88 { 65.67 } else { 76.34 }, if fetches { 1 } else { 0 })
     }
 
     expect(at > 5.8 and at < 7.1)
 }
 
+test("a picture that only gets sharper is waited for a moment, and much that comes is waited for longer") {
+    -- The road, once built at 1.72: much came until 2.55, and one picture grew in steps until 6.2.
+    let pictures = Pictures()
+    pictures.weigh(2.5, 20, 120)
+    expect(not pictures.sharpens(2.6, 0.9))
+    pictures.weigh(4.6, 21, 1)
+    expect(not pictures.sharpens(4.6, 2.9))
+    expect(pictures.sharpens(4.8, 3.1))
+
+    -- A slow connection.
+    pictures.weigh(7, 40, 60)
+    expect(not pictures.sharpens(7.5, 5.8))
+}
+
 test("a picture Roblox has finished isn't waited for") {
     let pictures = Pictures()
     pictures.look(1, 0, 0)
-    pictures.weigh(1, 20, false)
-    pictures.weigh(3, 22, false)
+    pictures.weigh(1, 20, 0)
+    pictures.weigh(3, 22, 0)
     expect(pictures.there(3))
 }
