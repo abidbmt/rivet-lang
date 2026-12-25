@@ -52,6 +52,9 @@ pub struct Seat {
     passes: number = 0
 
     fires: bool = false
+
+    -- The aircraft pulls up by itself.
+    saves: bool = false
 }
 
 pub struct Voice {
@@ -169,7 +172,9 @@ pub enum Beat {
     Strain(hard: number)
     Pant(hard: number)
 
+    -- Too low, "pull up" while the aircraft does so by itself, and little fuel.
     Low
+    Pull
     Fuel
 }
 
@@ -186,6 +191,7 @@ struct Warned {
     fired: bool = false
     slow: bool = false
     low: number = 100
+    pull: number = 100
     fuel: number = 100
 }
 
@@ -236,7 +242,11 @@ fn breathe(voice: Voice, load: number, dt: number) -> Beat? {
 
 -- Seconds between two of the same warning.
 let LOW_AGAIN = 1.1
+let PULL_AGAIN = 1.5
 let FUEL_AGAIN = 20
+
+-- So long the whoop is, in seconds: no word is said over it.
+let WHOOPS = 0.76
 
 -- So much fuel is left when it first says so, in kg, and when it says so three times as often.
 let LITTLE_FUEL = 550
@@ -264,14 +274,25 @@ fn warn(voice: Voice, seat: Seat, dt: number) -> Beat? {
     let warned = voice.warned
     let slow = too_slow(seat)
     warned.low += dt
+    warned.pull += dt
     warned.fuel += dt
     warned.slow = slow
     let low = too_low(seat)
-    let speaks = slow or low or warned.fuel < 1.2
+    let speaks = slow or low or seat.saves or warned.fuel < 1.2
     voice.speaks = follow(voice.speaks, if speaks { 1 } else { 0 }, 0.08, dt)
 
     -- The ground comes first, and the horn is silent for it.
-    voice.horn.loud = follow(voice.horn.loud, if slow and not low { 0.5 } else { 0 }, 0.03, dt)
+    voice.horn.loud = follow(voice.horn.loud, if slow and not low and not seat.saves { 0.5 } else { 0 }, 0.03, dt)
+
+    -- It says what it does itself, and what the pilot should: nothing else is said until it has.
+    if seat.saves {
+        if warned.pull > PULL_AGAIN and warned.low > WHOOPS {
+            warned.pull = 0
+            return .Pull
+        }
+
+        return nil
+    }
 
     if low {
         if warned.low > LOW_AGAIN {
@@ -599,6 +620,26 @@ test("the warnings come when they should, and never in a fast level flight") {
     expect(too_low(Seat(height: 500, speed: 250, climbs: -200)))
     expect(not too_low(Seat(height: 5000, speed: 250, climbs: -200)))
     expect(heard_in(30, Seat(height: 3000, speed: 250, fuel: 400)).count(|beat| beat is .Fuel) == 2)
+}
+
+test("it says \"pull up\" while the aircraft saves itself, and nothing over it") {
+    let dive = Seat(height: 500, speed: 250, climbs: -200, fuel: 100, saves: true)
+    let said = heard_in(6, dive)
+    expect(said.count(|beat| beat is .Pull) == 4)
+    expect(said.all(|beat| beat is not .Low and beat is not .Fuel))
+
+    -- A whoop that has begun ends first.
+    let voice = Voice()
+    dive.saves = false
+    expect(beats(voice, dive, STEP).any(|beat| beat is .Low))
+    dive.saves = true
+    var waits = 0
+
+    while waits < 600 and not beats(voice, dive, STEP).any(|beat| beat is .Pull) {
+        waits += 1
+    }
+
+    expect(waits > 40 and waits < 50)
 }
 
 test("the wing shakes before it lets go, and sooner high up") {

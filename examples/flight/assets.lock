@@ -90,6 +90,11 @@ file = "sounds/missile.ogg"
 hash = "01129141e7ff6711e66f3f581aa30dac5f2e43031337fb0b6ff394fb7edbb699"
 id = 92434214569229
 
+[[asset]]
+file = "sounds/spoken.ogg"
+hash = "f788875c4e53c9179afde3ddeaddc715dc3ab63939fcb3b6b9bd8faecf56155b"
+id = 136416912135164
+
 [[mesh]]
 id = 70494471146509
 triangles = 684
