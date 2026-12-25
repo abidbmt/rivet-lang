@@ -19,12 +19,12 @@
   <Item class="Sky" referent="RBX15">
     <Properties>
       <string name="Name">Sky</string>
-      <Content name="SkyboxBk"><url>rbxassetid://92974587656925</url></Content>
+      <Content name="SkyboxBk"><url>rbxassetid://75298689261156</url></Content>
       <Content name="SkyboxDn"><url>rbxassetid://103357278474847</url></Content>
       <Content name="SkyboxFt"><url>rbxassetid://84662512204656</url></Content>
       <Content name="SkyboxLf"><url>rbxassetid://86774109080719</url></Content>
-      <Content name="SkyboxRt"><url>rbxassetid://81749306086019</url></Content>
-      <Content name="SkyboxUp"><url>rbxassetid://131016991892781</url></Content>
+      <Content name="SkyboxRt"><url>rbxassetid://80193866611033</url></Content>
+      <Content name="SkyboxUp"><url>rbxassetid://73768186085099</url></Content>
       <bool name="CelestialBodiesShown">false</bool>
       <int name="StarCount">0</int>
     </Properties>
@@ -36,8 +36,8 @@
       <float name="Offset">0.1</float>
       <Color3 name="Color"><R>0.76</R><G>0.78</G><B>0.8</B></Color3>
       <Color3 name="Decay"><R>0.5</R><G>0.53</G><B>0.56</B></Color3>
-      <float name="Glare">0.15</float>
-      <float name="Haze">1.1</float>
+      <float name="Glare">0.05</float>
+      <float name="Haze">0.9</float>
     </Properties>
   </Item>
   <Item class="BloomEffect" referent="RBX17">
