@@ -934,26 +934,13 @@ return function(S, options)
 		StarterGui = { SetCoreGuiEnabled = nothing, SetCore = nothing },
 		-- A shape or a picture the game makes itself is `nil` on a device whose memory for them is used up, which every
 		-- game has to be ready for. So the first player of a test gets a shape, the second none, the third one, and
-		-- so on. A picture is `nil` for all of them: nothing here would draw it. And the first has room for 8 at one
-		-- time, as Studio on a PC (asked of 0.751, 2026-12-25), so a game that makes all its shapes at once misses some.
+		-- so on. A picture is `nil` for all of them: nothing here would draw it.
 		AssetService = {
 			CreateEditableMesh = function(i)
-				local side = rec[i].side
-				if side.number % 2 == 0 then
-					return nil
-				end
-				local held = {}
-				for _, mesh in side.meshes do
-					if not rec[mesh].locked then
-						table.insert(held, mesh)
-					end
-				end
-				side.meshes = held
-				if #held >= 8 then
+				if rec[i].side.number % 2 == 0 then
 					return nil
 				end
 				local mesh = make("EditableMesh", nil, true)
-				table.insert(held, mesh)
 				rec[mesh].shape = { corners = {}, counts = {}, triangles = 0 }
 				return mesh
 			end,
@@ -1072,7 +1059,7 @@ return function(S, options)
 		local side = {
 			name = p.Name, p = p, number = joined, services = {}, tags = {}, tag_added = {}, tag_removed = {},
 			waiting = {}, driven = DRIVEN, class_methods = CLASS_METHODS, server_time = 0, bound = {},
-			twin = {}, origin = {}, remote_of = {}, unmet = {}, early = {}, meshes = {}, began = I.frame(),
+			twin = {}, origin = {}, remote_of = {}, unmet = {}, early = {}, began = I.frame(),
 			shown = lane(true), down = lane(true), down_quick = lane(false),
 			up = lane(true), up_quick = lane(false), heard = 0, sent = 0, lost = 0,
 		}

@@ -1097,34 +1097,6 @@ client {
 }
 ```
 
-A shape worked out in code is filled in by `mesh_part`, each in a `load` of its own.
-`AssetService.CreateEditableMesh` in a loop gives `nil` for the ninth, and a piece is missing without a word.
-
-```rivet
-use rivet.loading.{load}
-use rivet.mesh.{mesh_part}
-
-client fn slope(wide: number) {
-    let made = await mesh_part(|mesh| {
-        let corners = [Vector3.zero, Vector3(0, 0, wide), Vector3(wide, 0, 0)].map(|at| mesh.AddVertex(at))
-        mesh.AddTriangle(corners[1], corners[2], corners[3])
-    })
-
-    match made {
-        Ok(part) => part.Parent = workspace
-        Err(why) => warn("A slope is missing: {why}")
-    }
-}
-
-client {
-    for wide in 1..40 {
-        load() {
-            await slope(wide)
-        }
-    }
-}
-```
-
 ## What an Instance holds
 
 A `type` with children names what a model holds; `as?` checks it once, and then `chest.Lid` reads the child.

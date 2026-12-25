@@ -675,11 +675,6 @@ client {
     load() {
         await build(my_track)
         lay_strips(my_track, workspace)
-    }
-
-    -- Its pieces come one by one, each in a `load` of its own.
-    spawn {
-        await loaded()
         built = true
     }
 

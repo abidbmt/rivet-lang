@@ -1,7 +1,6 @@
 //! What a player waits for before a game's first picture, `rivet.loading`:
 //! `tests/loading/` builds a small world in the dark, once to its end and once
-//! without one. In `tests/loading-late/` an earlier file holds up a later one,
-//! and `tests/mesh/` makes forty shapes where eight fit, `rivet.mesh`.
+//! without one. In `tests/loading-late/` an earlier file holds up a later one.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -49,9 +48,4 @@ fn dark_until_all_is_there_and_never_for_ever() {
 #[test]
 fn dark_for_what_a_file_held_up_loads() {
     passes("tests/loading-late");
-}
-
-#[test]
-fn every_mesh_a_game_makes_has_its_turn() {
-    passes("tests/mesh");
 }

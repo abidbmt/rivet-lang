@@ -1,5 +1,3 @@
-use rivet.loading.{load}
-use rivet.mesh.{mesh_part}
 use shape.{Bag, Shape, Skin}
 
 -- Puts a shape or a block into the world.
@@ -44,7 +42,7 @@ pub client fn slab(name: string, size: Vector3, at: CFrame, color: Color3, mater
 let MOST = 9500
 let SQUARE = 800
 
--- Every shape of a bag, each in its skin. They come by themselves, a few at a time: `loaded` waits for them.
+-- Every shape of a bag, each in its skin.
 pub client fn dressed(name: string, bag: Bag, into: Instance, shades: bool = false) {
     for (skin, shape) in bag.shapes {
         var least = shape.points.first() ?? continue
@@ -69,10 +67,7 @@ pub client fn dressed(name: string, bag: Bag, into: Instance, shades: bool = fal
                 squares[square] = [i]
                 order.push(square)
             } else if list.len() >= MOST {
-                load() {
-                    await draw(name, shape, skin, list, into, shades)
-                }
-
+                await draw(name, shape, skin, list, into, shades)
                 squares[square] = [i]
             } else {
                 list.push(i)
@@ -80,21 +75,8 @@ pub client fn dressed(name: string, bag: Bag, into: Instance, shades: bool = fal
         }
 
         for square in order {
-            load() {
-                await draw(name, shape, skin, squares[square]!, into, shades)
-            }
+            await draw(name, shape, skin, squares[square]!, into, shades)
         }
-    }
-}
-
--- The road is of rough stone: painted steel throws the low sun back as a hard white band.
-fn material_of(name: string, skin: Skin) -> Enum.Material {
-    if skin == .Neon {
-        .Neon
-    } else if skin == .Steel and (name == "Road" or name == "Line") {
-        .Concrete
-    } else {
-        .SmoothPlastic
     }
 }
 
@@ -125,63 +107,69 @@ client fn draw(name: string, shape: Shape, skin: Skin, some: [int], into: Instan
     }
 
     let middle = (least + most) / 2
+    let options: [string: any] = [:]
+    let mesh = AssetService.CreateEditableMesh(options) ?? return
+    let corners = mesh.BatchAdd(.Vertex, points.map(|at| at - middle)) as? [any] ?? return
+    let normals = mesh.BatchAdd(.Normal, ups) as? [any] ?? return
+    let pictures = mesh.BatchAdd(.UV, spots) as? [any] ?? return
+    let colors: [int: any] = [:]
+    let faces: [[any]] = []
+    let face_ups: [[any]] = []
+    let face_spots: [[any]] = []
+    let face_colors: [[any]] = []
 
-    let made = await mesh_part(|mesh| {
-        let corners = mesh.BatchAdd(.Vertex, points.map(|at| at - middle)) as? [any] ?? return
-        let normals = mesh.BatchAdd(.Normal, ups) as? [any] ?? return
-        let pictures = mesh.BatchAdd(.UV, spots) as? [any] ?? return
-        let colors: [int: any] = [:]
-        let faces: [[any]] = []
-        let face_ups: [[any]] = []
-        let face_spots: [[any]] = []
-        let face_colors: [[any]] = []
+    let color_of = |k: int| {
+        let tint = tints[k]
+        let key = math.round(tint.R * 255) * 65536 + math.round(tint.G * 255) * 256 + math.round(tint.B * 255)
+        let known = colors[key]
 
-        let color_of = |k: int| {
-            let tint = tints[k]
-            let key = math.round(tint.R * 255) * 65536 + math.round(tint.G * 255) * 256 + math.round(tint.B * 255)
-            let known = colors[key]
-
-            if known == nil {
-                let fresh = mesh.AddColor(tint, 1)
-                colors[key] = fresh
-                fresh
-            } else {
-                known
-            }
+        if known == nil {
+            let made = mesh.AddColor(tint, 1)
+            colors[key] = made
+            made
+        } else {
+            known
         }
-
-        for i in some {
-            let face = shape.faces[i]
-            let (a, b, c, d) = (place[face[1]]!, place[face[2]]!, place[face[3]]!, place[face[4]]!)
-
-            for (x, y, z) in [(a, b, c), (a, c, d)] {
-                faces.push([corners[x], corners[y], corners[z]])
-                face_ups.push([normals[x], normals[y], normals[z]])
-                face_spots.push([pictures[x], pictures[y], pictures[z]])
-                face_colors.push([color_of(x), color_of(y), color_of(z)])
-            }
-        }
-
-        let added = mesh.BatchAdd(.Face, faces)
-        mesh.BatchSetFaceAttributes(added, face_ups)
-        mesh.BatchSetFaceAttributes(added, face_spots)
-        mesh.BatchSetFaceAttributes(added, face_colors)
-    })
-
-    match made {
-        Ok(part) => {
-            part.Name = "{name} {skin}"
-
-            if shades and skin != .Neon {
-                shading.push(part)
-                part.CastShadow = road_shades
-            }
-
-            part.Color = Color3(1, 1, 1)
-            part.Material = material_of(name, skin)
-            part.CFrame = CFrame(middle)
-            part.Parent = into
-        }
-        Err(why) => warn("A piece of the track is missing, {name} {skin}: {why}")
     }
+
+    for i in some {
+        let face = shape.faces[i]
+        let (a, b, c, d) = (place[face[1]]!, place[face[2]]!, place[face[3]]!, place[face[4]]!)
+
+        for (x, y, z) in [(a, b, c), (a, c, d)] {
+            faces.push([corners[x], corners[y], corners[z]])
+            face_ups.push([normals[x], normals[y], normals[z]])
+            face_spots.push([pictures[x], pictures[y], pictures[z]])
+            face_colors.push([color_of(x), color_of(y), color_of(z)])
+        }
+    }
+
+    let made = mesh.BatchAdd(.Face, faces)
+    mesh.BatchSetFaceAttributes(made, face_ups)
+    mesh.BatchSetFaceAttributes(made, face_spots)
+    mesh.BatchSetFaceAttributes(made, face_colors)
+
+    -- It never changes again, so the copy that can be changed is let go: it costs a phone much.
+    let (_, kept) = await AssetService.CreateDataModelContentAsync(Content.fromObject(mesh), options)
+    let content = kept ?? return
+    let fidelity: [string: any] = ["CollisionFidelity": Enum.CollisionFidelity.Box, "RenderFidelity": Enum.RenderFidelity.Precise]
+    let part = await AssetService.CreateMeshPartAsync(content, fidelity) ?? return
+    mesh.Destroy()
+    part.Name = "{name} {skin}"
+    part.Anchored = true
+    part.CanCollide = false
+    part.CanQuery = false
+    part.CanTouch = false
+    part.CastShadow = false
+
+    if shades and skin != .Neon {
+        shading.push(part)
+        part.CastShadow = road_shades
+    }
+
+    part.Color = Color3(1, 1, 1)
+    part.Material = if skin == .Neon { .Neon } else { .SmoothPlastic }
+    part.CFrame = CFrame(middle)
+
+    part.Parent = into
 }
