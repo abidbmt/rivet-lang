@@ -7,8 +7,8 @@ use numbers.{METRE}
 use sounds.{CHEST, DRIP, DRUM, FIRE, FOUND, GATE, HORN, HOST, WIND}
 use visit.{Stage, chest_at, last_found, visit}
 
--- The crypt itself: torches, drips and the wind at the steps. It is quieter while somebody near fights, and falls silent
--- before the rush.
+-- The crypt itself: its air, torches, drips and the wind at the steps. It is quieter while somebody near fights, and
+-- falls silent before the rush.
 
 -- The wind comes down the steps, in the wall at the end of the long passage.
 client let STEPS = middle(2, 33) + Vector3(0, 2 * METRE, 0)
@@ -16,6 +16,10 @@ client let STEPS = middle(2, 33) + Vector3(0, 2 * METRE, 0)
 -- Seconds after the chest is open.
 let DRUMS = [2.6, 4.1, 5.2, 6, 6.6]
 let CLOSE = 9 * METRE
+
+-- The air of the halls, all round the player: without it the middle of a hall is dead silent.
+let AIR = 0.3
+let AIR_SPEED = 0.7
 
 client let room: [SteadySound] = []
 client let luck = Random.new()
@@ -118,9 +122,11 @@ client {
     }
 
     room.push(keep(WIND, || STEPS))
+    let air = keep(WIND, loud: AIR, speed: AIR_SPEED)
 
     every(0.1) {
         let me = screen.own() ?? return
         listen((screen.place(me) ?? return).Position)
+        air.set(level * AIR, AIR_SPEED)
     }
 }
