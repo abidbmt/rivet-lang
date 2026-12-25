@@ -15,7 +15,7 @@ let WAITS_FOR = 8   -- and the seconds he waits for them
 
 pub fn mind_players(evening: Evening, ways: Ways, squad: Squad, foes: [Known]) {
     for player in evening.of_squad(squad.number) {
-        if player.player == nil or player.leads() or not player.on_foot() or evening.clock - player.told < AGAIN {
+        if player.player == nil or player.leads() or not player.on_foot() or evening.clock - player.told < if squad.scheme is .In { 2 * AGAIN } else { AGAIN } {
             continue
         }
 
