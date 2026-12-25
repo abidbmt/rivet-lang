@@ -4,6 +4,7 @@ use rivet.keycap.{key_word}
 use rivet.settings.{pausing, settings_open}
 use settings.{mouse_of_hand, stick_of_hand, wide}
 use keys.{Keys, Wheels}
+use rivet.here.{Moments, moment_key}
 use cockpit.{Cockpit, SEAT, cockpit, hide_cockpit, show_cockpit}
 use glass.{show_glass}
 use rivet.holds.{always}
@@ -52,6 +53,8 @@ sky.before = |tick| {
     grey.near.inside.fuel = 1500
 }
 
+-- In Studio, U keeps the last 15 seconds for whoever mends the flight.
+Moments(host: sky).keep()
 sky.run()
 
 -- Who flies alone against the grey one can read the settings in peace.
@@ -850,6 +853,7 @@ client {
     mine = jet(false)
     build_sound()
     UserInputService.MouseIconEnabled = false
+    moment_key(screen)
     screen.read = hold
     screen.drawn = draw
 
