@@ -10,7 +10,8 @@ What the bots do, each with its test in battle.rivet:
 
 - **They go together.** They leave the wall in teams of four, over the field all at a run and in the farm two by two while the others look. The fallen come back three at a time, or with a player. Nobody leaves the wall while a player still stands there and reads. Players wake farther from the gap in the wall than the others, so that nobody runs past their eyes to it, and their first look has the farm, the gap and the two who go with them in the picture.
 - **They go for the farm,** and in it to cover that looks out to where the other side comes from. Who has it stays in it. Who lost it comes back five at a time and doesn't stop at a sound. Who sees somebody on the way stops for about a second, fires, and goes on. Once most of them are there, half of them run into the half that the others hold while the rest fire, and then those.
-- **They aim and fire only at whom their own eyes saw,** and for two and a half seconds after at the edge he went behind, while the air to it is clear. A sound tells them where to go and to look, not where to aim. With a wall before the barrel nobody fires. Past the very edge of a hedge nobody fires either, since the other sees only leaves there.
+- **They aim and fire only at whom their own eyes saw,** and for two and a half seconds after at the edge he went behind, while the air to it is clear. A sound tells them where to go and to look, not where to aim. With a wall before the barrel nobody fires. Past the very edge of a hedge nobody fires either, since the other sees only leaves there. Who runs behind boards before their eyes, within 25 metres, is fired at through them for a second and a half.
+- **They know what boards are worth.** A bullet goes through the walls of the barn, the shed and the rooms, and through floors, so who is fired at there gets behind a stone wall, a bale or the cart.
 - **They are seen.** From where a side's bots are, somebody of the other side is in sight four fifths of the time.
 - **Whoever is shot at in the open runs to cover,** and looks where he runs. Only from somebody within twelve metres nobody runs.
 - **They go round a wall rather than over it:** a climb counts as much as 16 metres of way, and nobody goes back to the place they just left.
@@ -23,10 +24,8 @@ What the bots do, each with its test in battle.rivet:
 |---|---|
 | [numbers.rivet](numbers.rivet) | Every number that tunes the feel, under its name. They change while the game runs |
 | [field.rivet](field.rivet) | The farm, 120 by 120 metres, as one list of boxes. They are what stops a body and a bullet, and nobody sees them |
-| [farmstead.rivet](farmstead.rivet) | The farmhouse and the barn among them, which the evening's farm has too |
-| [stands.rivet](stands.rivet), [built.rivet](built.rivet), [pieces.rivet](pieces.rivet) | What is seen instead: which shape stands on which box, and what grows between them. A box that moves takes its shape along |
-| [soil.rivet](soil.rivet) | Where the ground is grass, mud or track |
-| [kit.rivet](kit.rivet), [dressed.rivet](dressed.rivet) | The shapes themselves, and each player's machine putting them up |
+| [kits/war/](../../kits/war) | What the farm shares with the [evening](../evening/README.md): the farmhouse and the barn as boxes, the shapes that are seen instead, which of them stands on which box, which boxes a bullet goes through, where the ground is mud or track, the uniforms, the hands' clips, and where each sound lies in the one uploaded file |
+| [dressed.rivet](dressed.rivet) | Each player's machine putting the shapes up. A box that moves takes its shape along |
 | [chipped.rivet](chipped.rivet) | What a bullet knocks off what it strikes: splinters, straw, plaster, earth, and leaves out of a hedge |
 | [stood.rivet](stood.rivet) | Tests that what is drawn stands where its box is |
 | [soldier.rivet](soldier.rivet) | What a soldier is here, and who knows what of them |
@@ -47,13 +46,12 @@ What the bots do, each with its test in battle.rivet:
 | [keys.rivet](keys.rivet) | The controls |
 | [settings.rivet](settings.rivet) | What each player sets for themselves, with O: looking, keys, sound, picture. Alone, the farm waits meanwhile |
 | [view.rivet](view.rivet) | The camera at the soldier's eye, and what the hands ask for |
-| [others.rivet](others.rivet), [uniforms.rivet](uniforms.rivet) | The other soldiers on the screen, and what each side wears. The library draws them: [rivet.others](../../framework/others.rivet) says who is worked out by themselves and who takes a shared step, [rivet.figure](../../framework/figure.rivet) how a body stands, [rivet.feet](../../framework/feet.rivet) where the feet go, and [rivet.shapes](../../framework/shapes.rivet) what a bullet meets of it |
+| [others.rivet](others.rivet) | The other soldiers on the screen. The library draws them: [rivet.others](../../framework/others.rivet) says who is worked out by themselves and who takes a shared step, [rivet.figure](../../framework/figure.rivet) how a body stands, [rivet.feet](../../framework/feet.rivet) where the feet go, and [rivet.shapes](../../framework/shapes.rivet) what a bullet meets of it |
 | [shown.rivet](shown.rivet) | The gun in your hands, the flash, the marks |
-| [sounds.rivet](sounds.rivet), [takes.rivet](takes.rivet) | Every sound, how loud it is and what gives way to it, and where each lies in the one uploaded file |
+| [sounds.rivet](sounds.rivet) | Every sound, how loud it is and what gives way to it |
 | [music.rivet](music.rivet), [music/](music/README.md) | The music before the fight, after it, at a death and at the end; whose it is and how it was made |
 | [bodies.rivet](bodies.rivet) | What you hear of the soldiers: steps by the ground and by walk or run, gear, breath after a run, cries, and a friend who calls that they reload |
 | [country.rivet](country.rivet) | The farm when nobody shoots: wind, leaves, birds that stop at the first shot, a gate that creaks |
-| [clips.rivet](clips.rivet) | The hands' clips |
 | [here.rivet](here.rivet) | In Studio, U keeps the last 15 seconds and the next 2: `python3 tools/here.py <Studio's log>` films them here and says what the rules knew |
 | [measure.rivet](measure.rivet) | What a playtest in Studio logs |
 | [morning.rivet](morning.rivet) | A foggy morning that the sun clears in a quarter of an hour, for players and programs alike. The farm starts at noon; in Studio the 5 key makes it morning |
@@ -73,6 +71,7 @@ Each line names what asks it. The first four are asked in every frame of every t
 | Nobody stands in a wall for longer than a quarter of a second | holds.rivet |
 | Nobody stands on air | holds.rivet |
 | A step gives the same whoever takes it, the server or the player's own machine | [rivet.act](../../framework/act.md) |
+| A bullet goes through boards, marks both sides and hurts less behind them | played.rivet, and [the library's own](../../tests/boxes/main.rivet) |
 | What stops a bullet is where it is drawn, and what is drawn solid stops one | [stood.rivet](stood.rivet), and [tools/drawn.py](../../tools/drawn.py) on every triangle |
 | Nobody gets over the fence around the farm | [played.rivet](played.rivet) |
 | Nobody aims or fires at somebody behind a wall, and through a window they do | [battle.rivet](battle.rivet) |
@@ -84,8 +83,8 @@ Each line names what asks it. The first four are asked in every frame of every t
 
 ## A new thing in the field
 
-Add its box to field.rivet. If it is a wall, a hedge, a tree, a bale or boards of a size the farm already has, it is dressed by itself. Anything else needs a shape in `art/place/kit.glb`, as large as its box, and its size in `FITS` in built.rivet; until then a test says that the box is grey. After a change to `art/place/`, `rivet assets examples/farm <place>` sends the files, and `python3 art/place/src/materials.py` writes the materials and the light into `place/`.
+Add its box to field.rivet. If it is a wall, a hedge, a tree, a bale or boards of a size the farm already has, it is dressed by itself. Anything else needs a shape in `art/place/kit.glb` of [the kit](../../kits/war), as large as its box, and its size in `FITS` in the kit's built.rivet; until then a test says that the box is grey. After a change to `art/place/` there, `rivet assets examples/farm <place>` sends the files, and `python3 kits/war/art/place/src/materials.py` writes the materials, and the farm's light into its `place/`.
 
 ## Whose work is in it
 
-[credits.toml](credits.toml) says who made each file in `art/` and what lets the game use it; a build stops at one without its line. The heights of a foot in one step of the walk and the run, in [rivet.feet](../../framework/feet.rivet), are from Microsoft Rocketbox too, [MIT](ROCKETBOX-LICENSE.txt), and the shape of the hands from DJMaesen's carbine. The rifle and the clips in clips.rivet are our own. The recorded steps in [rivet.swings](../../framework/swings.rivet) are from Ohio State's and Carnegie Mellon's recordings, both named in credits.toml.
+[credits.toml](credits.toml) and [the kit's](../../kits/war/credits.toml) say who made each file in `art/` and what lets the game use it; a build stops at one without its line. The heights of a foot in one step of the walk and the run, in [rivet.feet](../../framework/feet.rivet), are from Microsoft Rocketbox too, [MIT](ROCKETBOX-LICENSE.txt), and the shape of the hands from DJMaesen's carbine. The rifle and the hands' clips are our own. The recorded steps in [rivet.swings](../../framework/swings.rivet) are from Ohio State's and Carnegie Mellon's recordings, both named in credits.toml.

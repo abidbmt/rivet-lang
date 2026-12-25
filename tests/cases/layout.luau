@@ -22,27 +22,27 @@ local function pick(n: number)
 	return if n > 2 then {"Hitting", "the gate", n} else {"Stunned", n}
 end
 
-local grub: {any} = {name = "Grub", health = 20, goal = "Walking", goal_1 = false, goal_2 = false}
-local slug: {any} = {name = "Slug", goal = "Hitting", goal_1 = "the wall", goal_2 = 3, health = 20}
-grub.goal, grub.goal_1, grub.goal_2 = slug.goal, slug.goal_1, slug.goal_2
-print(describe(if grub.goal == "Walking" then Goal_Walking else if grub.goal == "Waiting" then Goal_Waiting else {grub.goal, grub.goal_1, grub.goal_2}))
-local mite: {any} = {name = "Mite", goal = grub.goal, goal_1 = grub.goal_1, goal_2 = grub.goal_2, health = 20}
-slug.goal, slug.goal_1, slug.goal_2 = "Waiting", false, false
-print(describe(if mite.goal == "Walking" then Goal_Walking else if mite.goal == "Waiting" then Goal_Waiting else {mite.goal, mite.goal_1, mite.goal_2}) .. ", " .. describe(if slug.goal == "Walking" then Goal_Walking else if slug.goal == "Waiting" then Goal_Waiting else {slug.goal, slug.goal_1, slug.goal_2}))
+local grub: {any} = {"Grub", 20, "Walking", false, false}
+local slug: {any} = {"Slug", 20, "Hitting", "the wall", 3}
+grub[3], grub[4], grub[5] = slug[3], slug[4], slug[5]
+print(describe(if grub[3] == "Walking" then Goal_Walking else if grub[3] == "Waiting" then Goal_Waiting else {grub[3], grub[4], grub[5]}))
+local mite: {any} = {"Mite", 20, grub[3], grub[4], grub[5]}
+slug[3], slug[4], slug[5] = "Waiting", false, false
+print(describe(if mite[3] == "Walking" then Goal_Walking else if mite[3] == "Waiting" then Goal_Waiting else {mite[3], mite[4], mite[5]}) .. ", " .. describe(if slug[3] == "Walking" then Goal_Walking else if slug[3] == "Waiting" then Goal_Waiting else {slug[3], slug[4], slug[5]}))
 local later: {any} = {"Stunned", 7}
-mite.goal, mite.goal_1, mite.goal_2 = later[1], later[2], later[3]
-print(describe(if mite.goal == "Walking" then Goal_Walking else if mite.goal == "Waiting" then Goal_Waiting else {mite.goal, mite.goal_1, mite.goal_2}))
+mite[3], mite[4], mite[5] = later[1], later[2], later[3]
+print(describe(if mite[3] == "Walking" then Goal_Walking else if mite[3] == "Waiting" then Goal_Waiting else {mite[3], mite[4], mite[5]}))
 local _2 = pick(5)
-mite.goal, mite.goal_1, mite.goal_2 = _2[1], _2[2], _2[3]
-print(describe(if mite.goal == "Walking" then Goal_Walking else if mite.goal == "Waiting" then Goal_Waiting else {mite.goal, mite.goal_1, mite.goal_2}))
-slug.goal, slug.goal_1, slug.goal_2 = "Stunned", 1, false
-slug.goal, slug.goal_1, slug.goal_2 = "Walking", false, false
-print(slug.goal == "Walking")
-print(slug.goal ~= "Waiting")
-local goals: {any} = {if grub.goal == "Walking" then Goal_Walking else if grub.goal == "Waiting" then Goal_Waiting else {grub.goal, grub.goal_1, grub.goal_2}, if slug.goal == "Walking" then Goal_Walking else if slug.goal == "Waiting" then Goal_Waiting else {slug.goal, slug.goal_1, slug.goal_2}}
-table.insert(goals, if mite.goal == "Walking" then Goal_Walking else if mite.goal == "Waiting" then Goal_Waiting else {mite.goal, mite.goal_1, mite.goal_2})
-local named: {any} = {["slug"] = if slug.goal == "Walking" then Goal_Walking else if slug.goal == "Waiting" then Goal_Waiting else {slug.goal, slug.goal_1, slug.goal_2}}
-mite.goal, mite.goal_1, mite.goal_2 = "Waiting", false, false
+mite[3], mite[4], mite[5] = _2[1], _2[2], _2[3]
+print(describe(if mite[3] == "Walking" then Goal_Walking else if mite[3] == "Waiting" then Goal_Waiting else {mite[3], mite[4], mite[5]}))
+slug[3], slug[4], slug[5] = "Stunned", 1, false
+slug[3], slug[4], slug[5] = "Walking", false, false
+print(slug[3] == "Walking")
+print(slug[3] ~= "Waiting")
+local goals: {any} = {if grub[3] == "Walking" then Goal_Walking else if grub[3] == "Waiting" then Goal_Waiting else {grub[3], grub[4], grub[5]}, if slug[3] == "Walking" then Goal_Walking else if slug[3] == "Waiting" then Goal_Waiting else {slug[3], slug[4], slug[5]}}
+table.insert(goals, if mite[3] == "Walking" then Goal_Walking else if mite[3] == "Waiting" then Goal_Waiting else {mite[3], mite[4], mite[5]})
+local named: {any} = {["slug"] = if slug[3] == "Walking" then Goal_Walking else if slug[3] == "Waiting" then Goal_Waiting else {slug[3], slug[4], slug[5]}}
+mite[3], mite[4], mite[5] = "Waiting", false, false
 
 for _, g: {any} in goals do
 	print(describe(g))
@@ -52,13 +52,13 @@ print(describe(named["slug"] or Goal_Waiting))
 print((goals[2] or rivet_past_end(goals, 2)) == Goal_Walking)
 
 local function calm(e: {any})
-	e.goal, e.goal_1, e.goal_2 = "Waiting", false, false
+	e[3], e[4], e[5] = "Waiting", false, false
 	return false
 end
 
-grub.goal, grub.goal_1, grub.goal_2 = "Hitting", "the moat", 2
+grub[3], grub[4], grub[5] = "Hitting", "the moat", 2
 local said: string
-local _3 = if grub.goal == "Walking" then Goal_Walking else if grub.goal == "Waiting" then Goal_Waiting else {grub.goal, grub.goal_1, grub.goal_2}
+local _3 = if grub[3] == "Walking" then Goal_Walking else if grub[3] == "Waiting" then Goal_Waiting else {grub[3], grub[4], grub[5]}
 local _4 = _3[1]
 
 if _4 == "Hitting" and _3[3] > 5 then
@@ -68,7 +68,7 @@ elseif _4 == "Hitting" and calm(grub) then
 	said = "never"
 elseif _4 == "Hitting" then
 	local target = _3[2]
-	said = "hitting " .. target .. ", now " .. describe(if grub.goal == "Walking" then Goal_Walking else if grub.goal == "Waiting" then Goal_Waiting else {grub.goal, grub.goal_1, grub.goal_2})
+	said = "hitting " .. target .. ", now " .. describe(if grub[3] == "Walking" then Goal_Walking else if grub[3] == "Waiting" then Goal_Waiting else {grub[3], grub[4], grub[5]})
 else
 	said = "other"
 end
@@ -96,16 +96,16 @@ for i = 1, 6 do
 	end
 end
 
-local boss: {any} = {name = "Boss", health = 50, goal = "Walking", goal_1 = false, goal_2 = false}
-boss.goal, boss.goal_1, boss.goal_2 = "Hitting", "the base", 0
+local boss: {any} = {"Boss", 50, "Walking", false, false}
+boss[3], boss[4], boss[5] = "Hitting", "the base", 0
 
 do
 	local _8 = #enemies.name + 1
-	enemies.name[_8] = boss.name
-	enemies.health[_8] = boss.health
-	enemies.goal[_8] = boss.goal
-	enemies.goal_1[_8] = boss.goal_1
-	enemies.goal_2[_8] = boss.goal_2
+	enemies.name[_8] = boss[1]
+	enemies.health[_8] = boss[2]
+	enemies.goal[_8] = boss[3]
+	enemies.goal_1[_8] = boss[4]
+	enemies.goal_2[_8] = boss[5]
 end
 
 print(#enemies.name)
@@ -186,11 +186,14 @@ do
 	for e = 1, _12 do
 		if enemies_health[e] > 8 then
 			_11 += 1
-			enemies_name[_11] = enemies_name[e]
-			enemies_health[_11] = enemies_health[e]
-			enemies_goal[_11] = enemies_goal[e]
-			enemies_goal_1[_11] = enemies_goal_1[e]
-			enemies_goal_2[_11] = enemies_goal_2[e]
+
+			if _11 ~= e then
+				enemies_name[_11] = enemies_name[e]
+				enemies_health[_11] = enemies_health[e]
+				enemies_goal[_11] = enemies_goal[e]
+				enemies_goal_1[_11] = enemies_goal_1[e]
+				enemies_goal_2[_11] = enemies_goal_2[e]
+			end
 		end
 	end
 
@@ -227,18 +230,18 @@ local function add(e: {any})
 	table.insert(crowd, e)
 end
 
-add({name = "Ant", health = 20, goal = "Walking", goal_1 = false, goal_2 = false})
-add({name = "Bee", health = 3, goal = "Walking", goal_1 = false, goal_2 = false})
+add({"Ant", 20, "Walking", false, false})
+add({"Bee", 3, "Walking", false, false})
 
 for _, e: {any} in crowd do
-	if e.health < 10 then
+	if e[2] < 10 then
 		table.insert(kept, e)
 	end
 end
 
 for _, e: {any} in crowd do
-	if e.health > 10 then
-		add({name = "Cub", health = 20, goal = "Walking", goal_1 = false, goal_2 = false})
+	if e[2] > 10 then
+		add({"Cub", 20, "Walking", false, false})
 	end
 
 	if #crowd > 4 then
@@ -246,29 +249,29 @@ for _, e: {any} in crowd do
 	end
 end
 
-;(kept[1] or rivet_past_end(kept, 1)).health = 99
-print(`{#crowd} {(crowd[2] or rivet_past_end(crowd, 2)).health} {#kept}`)
-local box: {any} = {size = 2, count = 0}
+;(kept[1] or rivet_past_end(kept, 1))[2] = 99
+print(`{#crowd} {(crowd[2] or rivet_past_end(crowd, 2))[2]} {#kept}`)
+local box: {any} = {2, 0}
 
 @native local function grow(b: {any})
-	b.size *= 2
+	b[1] *= 2
 end
 
-print(box.size * box.size)
-box.size += 1
-print(box.size * box.size)
+print(box[1] * box[1])
+box[1] += 1
+print(box[1] * box[1])
 grow(box)
-print(box.size + box.size)
+print(box[1] + box[1])
 local sizes: {any} = {1, 2, 3}
 
 @native local function total(b: {any})
 	local t: number = 0
-	local b_size: number = b.size
+	local b_size: number = b[1]
 	local sizes_len: number = #sizes
 
 	for _, s: number in sizes do
 		t += s * b_size + sizes_len
-		b.count += 1
+		b[2] += 1
 	end
 
 	return t
@@ -280,7 +283,7 @@ print(total(box))
 	local t: number = 0
 
 	for _, s: number in sizes do
-		t = t + b.size
+		t = t + b[1]
 		grow(b)
 	end
 

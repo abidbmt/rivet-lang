@@ -12,6 +12,7 @@ use rivet.camera.{View, Views, heading, level}
 use rivet.effect.{shaken}
 use rivet.gaze.{Gaze}
 use rivet.settings.{settings_open}
+use rivet.thumb.{Thumb}
 use seats.{in_or_out, take_seat}
 use things.{Hands, Man, Seat, car_of, man_of}
 use thumbs.{pushed}
@@ -63,6 +64,9 @@ pub client var back_at = 0.0
 -- Where the mouse has turned him: from north on foot and at a gun, from the front of what he is in elsewhere.
 pub client let gaze = Gaze(mouse: MOUSE, stick: 0, view: 70)
 
+-- By touch the left thumb walks, and drives.
+pub client let thumb = Thumb()
+
 -- Degrees from the top of the picture to the bottom, from a seat and on foot.
 pub client var wide = 70.0
 client var sat: Seat? = nil
@@ -79,7 +83,7 @@ client fn free_way(from: Vector3, to: Vector3) -> number {
 -- A key is all or nothing, but a driver's arms take a moment: a tap is a small correction.
 client fn turn_wheel(hands: Hands) {
     let drives = if let (_, place, _) = mine() { place.job == .Driver } else { false }
-    let stick = pushed(Keys.stick.GetState())
+    let stick = pushed(thumb.walk(Keys.stick.GetState()))
     hands.steer = stick.X
 
     -- A driver's pedals are the triggers alone, and who walks has the stick for both.
@@ -333,6 +337,7 @@ client fn point() {
 client {
     screen.follow(Keys)
     gaze.run(Keys)
+    thumb.run(Keys)
 
     screen.read = |_| {
         let hands = screen.hands

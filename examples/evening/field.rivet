@@ -1,46 +1,9 @@
 use houses.{Face}
 use numbers.{METRE}
-use rivet.boxes.{Boxes}
+use war_kit.{Field, Stuff}
 
 -- The valley as a list of boxes, 1,500 by 600 metres. The parts players see are made from it, and so are the
 -- walls they walk into, so the server and every player walk through exactly the same place.
-
-pub enum Stuff {
-    Ground
-    Stone
-    Wood
-    Steel
-    Leaves
-
-    -- The thick hedge round the valley: a bullet goes through, a body and a truck don't.
-    Edge
-
-    -- Only seen, underfoot.
-    Road
-    Water
-
-    -- What stops a bullet, and with it a body.
-    fn stops(self) -> bool {
-        self != .Leaves and self != .Edge
-    }
-
-    -- What stops a body.
-    fn bars(self) -> bool {
-        self != .Leaves
-    }
-
-    fn grey(self) -> Color3 {
-        match self {
-            Ground => Color3.fromRGB(112, 114, 110)
-            Stone => Color3.fromRGB(150, 150, 150)
-            Wood => Color3.fromRGB(128, 124, 119)
-            Steel => Color3.fromRGB(186, 190, 196)
-            Leaves | Edge => Color3.fromRGB(92, 100, 91)
-            Road => Color3.fromRGB(134, 132, 126)
-            Water => Color3.fromRGB(92, 104, 114)
-        }
-    }
-}
 
 -- From the middle to the east and west edges, and to the north and south ones.
 pub let LONG = 750 * METRE
@@ -48,8 +11,6 @@ pub let WIDE = 300 * METRE
 
 -- How far off anybody is still told of by day, in metres. The air is clearer than that, so nobody fades before.
 pub let SEEN = 450
-
-pub type Field = Boxes[Stuff]
 
 -- What stops nobody and is only seen, underfoot: the road and the stream. In studs.
 pub struct Flat {

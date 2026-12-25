@@ -10,6 +10,8 @@ Each thing counts for the shortest way that leads to it. A way reads from the ou
 player's side, `^shown` a variable that a function keeps, `#` a place in a list or a map. The last lines weigh every Instance
 of the test server, which no game holds: `REC`.
 
+It plays at `-O0`, where a struct's table still names its fields. In a built game most structs are arrays, of half the size.
+
 Luau can write down its heap but its program has no word for it, so this builds one that has, beside the tests' own (a few
 minutes, once)."""
 
@@ -242,7 +244,7 @@ def main() -> None:
         rivet = ROOT / "compiler/target/release/rivet"
         done = subprocess.run(
             [str(rivet), "test", "--random", "--minutes", str(max(minutes) + 1), "--players", asks.players, "--ping", "200",
-             "--loss", "5", str(pathlib.Path(asks.game).resolve())],
+             "--loss", "5", "-O0", str(pathlib.Path(asks.game).resolve())],
             env={**os.environ, "RIVET_LUAU": str(luau()), "RIVET_HEAP": str(folder), "RIVET_HEAP_AT": asks.at},
             cwd=ROOT, capture_output=True, text=True,
         )

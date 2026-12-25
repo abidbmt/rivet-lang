@@ -32,7 +32,7 @@ shapes = "../shapes"
 authority = "server"
 ```
 
-`[packages]` names each package by the name the code gives it; `rivet add` and `rivet remove` write it. `[registry]` `rivet = "..."` names the Rivet registry, a git address or a folder, that `rivet:` packages come from. A Rivet package's own `rivet.toml` has `[package]`, its `name = "scope/name"` and `version`, for `rivet publish`. `[place]` `authority = "server"` runs the game under Roblox's Server Authority ([shipping](../guides/shipping.md#server-authority)). `[limits]` holds the game to what a phone can draw: `model_triangles` for each model, `view_triangles` for the fullest view of the place and `picture_megabytes` for the pictures together; past one, no build for players is made ([what it costs](../guides/assets.md#whose-it-is-and-what-it-costs)). `[sliders]` names up to eight of the game's numbers in plain words, for whoever plays a place made with `rivet place --sliders` ([change a number while you play](../guides/tuning.md#in-a-place-you-give-someone)). A game with none of these needs no `rivet.toml`. A folder whose `rivet.toml` has `[plugin]`, with nothing in it, is a Studio plugin, not a game ([Studio plugins](../../language.md#studio-plugins)).
+`[packages]` names each package by the name the code gives it; `rivet add` and `rivet remove` write it. `[registry]` `rivet = "..."` names the Rivet registry, a git address or a folder, that `rivet:` packages come from. A Rivet package's own `rivet.toml` has `[package]`, its `name = "scope/name"` and `version`, for `rivet publish`. `[place]` `authority = "server"` runs the game under Roblox's Server Authority ([shipping](../guides/shipping.md#server-authority)). `luau = true` says that Luau which only Studio holds uses the game's files ([Rivet from Luau](../guides/packages.md#rivet-from-luau)); for a script under `place/` Rivet knows it. `[limits]` holds the game to what a phone can draw: `model_triangles` for each model, `view_triangles` for the fullest view of the place and `picture_megabytes` for the pictures together; past one, no build for players is made ([what it costs](../guides/assets.md#whose-it-is-and-what-it-costs)). `[sliders]` names up to eight of the game's numbers in plain words, for whoever plays a place made with `rivet place --sliders` ([change a number while you play](../guides/tuning.md#in-a-place-you-give-someone)). A game with none of these needs no `rivet.toml`. A folder whose `rivet.toml` has `[plugin]`, with nothing in it, is a Studio plugin, not a game ([Studio plugins](../../language.md#studio-plugins)).
 
 ## place/
 
@@ -94,7 +94,7 @@ Plot = "Garden"
 
 | Path | What it holds |
 |---|---|
-| `build/luau/` | the server's and the client's Luau, and each one's line map, `<module>.luau.map`: for each Luau line, its Rivet line; and beside `main.luau`, each file's typed module for Luau code, `shop.luau` for `shop.rivet` |
+| `build/luau/` | the server's and the client's Luau, and each one's line map, `<module>.luau.map`: for each Luau line, its Rivet line; and beside `main.luau`, each file's typed module for [Luau of the game's own](../guides/packages.md#rivet-from-luau), `shop.luau` for `shop.rivet`: closed in a game that has none |
 | `build/place.rbxl` | from `rivet place`: a whole place to open in Studio, or your template with Rivet's scripts in it |
 | `build/place.rbx` | the same as a Roblox Archive, with `--archive` or an archive template |
 | `build/rivet.rbxm` | the `Rivet` folder alone, as a model |

@@ -4,6 +4,7 @@ use rivet.act.{Since, Step, Thing}
 use rivet.person.{Person, Seen}
 use rivet.rifle.{Arms, Rifle, RifleHands}
 use rivet.walk.{Limits, Walker, WalkHands}
+use war_kit.uniforms.{Side}
 
 -- What a soldier of this game is: a body and a rifle, as every game has them, and what is only the evening's.
 
@@ -18,11 +19,6 @@ pub enum Doing {
     -- On somebody's shoulders, and on a seat of the truck.
     Carried(by: int)
     Riding(seat: int)
-}
-
-pub enum Side {
-    South
-    North
 }
 
 -- Which way a side looks: ours to the east, theirs to the west.

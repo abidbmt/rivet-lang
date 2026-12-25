@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Whether one can look through what a .glb draws: Roblox shows only the front of a triangle, so a shape without a back is open from behind.
 
-    python3 tools/see_through.py examples/farm/art/place/kit.glb            each shape by itself, looked at from all around
-    python3 tools/see_through.py --whole examples/farm/art/place/house.glb  all of it as it stands, from around it and from above
+    python3 tools/see_through.py kits/war/art/place/kit.glb                 each shape by itself, looked at from all around
+    python3 tools/see_through.py --whole kits/war/art/place/house.glb       all of it as it stands, from around it and from above
     python3 tools/see_through.py --whole house.glb --from 6,1.6,-6 ...      also from these places in it, in studs, up is Y
 
     python3 tools/see_through.py --poses 8 examples/crypt/art/*.glb         a body with bones also in poses by chance

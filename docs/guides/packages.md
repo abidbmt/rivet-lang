@@ -346,7 +346,14 @@ use "@game/ServerScriptService/Chat/FilterDead"
 
 ## Rivet from Luau
 
-Luau that stays, beside a game moving to Rivet, uses the game's files with their types. Rivet writes a typed module beside `main` for each file but `main.rivet`, `ServerScriptService.Rivet.shop` for `shop.rivet`. It gives the file's `pub` functions, its structs' and enums' functions, and an enum's cases when they hold no values. Its `pub` structs and enums are its types:
+Luau that stays, beside a game moving to Rivet, uses the game's files with their types. That is Luau under `place/`, or a script only Studio holds, which `rivet.toml` then says:
+
+```toml
+[place]
+luau = true
+```
+
+Any other game's files are closed, which lets Rivet write its structs the fastest way: a script that requires one stops, and the error gives these two lines. For an open file Rivet writes a typed module beside `main` for each file but `main.rivet`, `ServerScriptService.Rivet.shop` for `shop.rivet`. It gives the file's `pub` functions, its structs' and enums' functions, and an enum's cases when they hold no values. Its `pub` structs and enums are its types:
 
 ```luau
 --!strict

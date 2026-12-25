@@ -20,6 +20,7 @@ Every sound goes through `rivet.sound`: [the guide](../docs/guides/sounds.md) ha
 ## Judging it
 
 - **Louder sounds better in every comparison.** Make both equally loud first.
+- **A peak at or over 0 dB in a film is the film's, not the game's.** `rivet.sound` ends in a limiter at -1 dB. The farm's shots, held to -1 dB and saved as a film saves its sound (AAC), came back 6 to 7 dB higher at 96 kbit a second and 4 at 192, a few samples long. Whether the limiter is pushed is worked out from the sound files, not read from a film.
 - **Nobody here can hear.** Two measuring listeners that agree are worth more than one, and the owner's ear more than both. Say that a program measured it.
 - **`tools/watch.py` plays a game's sounds as loud as the game does,** but not its walls and rooms: those need the owner's PC, one film for each new build.
 - **For the owner:** the same half minute before and after, in one film, with what to listen for in one line each.

@@ -75,7 +75,7 @@ pub let STRIKE = 2
 pub let WORK = 3
 pub let LOADED = 4
 
-pub entity struct Unit {
+pub struct Unit {
     id: int
     kind: Kind
     side: int
@@ -175,7 +175,7 @@ pub struct Match {
     sides: [Side]
     buildings: [Building] = []
 
-    -- Every unit, in the order made: a match goes over them so, never in the entity store's own order.
+    -- Every unit, in the order made.
     units: [Unit] = []
     arrows: [Arrow] = []
     by_number: [int: Building] = [:]
@@ -207,7 +207,7 @@ pub struct Match {
     fn unit(self, id: int) -> Unit? {
         let unit = self.by_id[id] ?? return nil
 
-        if Unit.has(unit) and unit.hp > 0 { unit } else { nil }
+        if unit.hp > 0 { unit } else { nil }
     }
 
     fn building(self, number: int) -> Building? {
@@ -265,10 +265,6 @@ pub fn place_units(m: Match) {
 }
 
 pub fn new_match(seed: int, names: [string], teams: [int], computers: [bool]) -> Match {
-    for unit in Unit {
-        Unit.remove(unit)
-    }
-
     let sides: [Side] = []
 
     for (i, name) in names.enumerate() {

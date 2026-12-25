@@ -25,7 +25,7 @@ end
 end
 
 local function rivet_text_Miner(value: {any})
-	return "Miner(name: " .. rivet_quote(value.name) .. ", weights: " .. rivet_text_list_string_number(value.weights) .. ")"
+	return "Miner(name: " .. rivet_quote(value[1]) .. ", weights: " .. rivet_text_list_string_number(value[2]) .. ")"
 end
 
 @native function rivet_text_list_string_number(value: {any})
@@ -93,8 +93,8 @@ bag[0] = (bag[0] or 0) + 1
 bag[0] = (bag[0] or 0) + 1
 bag[1] = (bag[1] or 0) - 3
 print(rivet_text_list_Ore_int(bag))
-local miner: {any} = {name = "Ana", weights = {}}
-miner.weights["iron"] = (miner.weights["iron"] or 0) + 2.5
+local miner: {any} = {"Ana", {}}
+miner[2]["iron"] = (miner[2]["iron"] or 0) + 2.5
 print(rivet_text_Miner(miner))
 local asked: number = 0
 
@@ -166,10 +166,10 @@ _7[2] *= 10
 print(rivet_text_list_int_(grid))
 
 local function Coins_add(self: {any}, other: {any})
-	return {count = self.count + other.count}
+	return {self[1] + other[1]}
 end
 
-local purses: {any} = {{count = 1}, {count = 2}}
+local purses: {any} = {{1}, {2}}
 local picks: number = 0
 
 local function pick()
@@ -178,8 +178,8 @@ local function pick()
 end
 
 local _8 = pick()
-purses[_8] = Coins_add(purses[_8], {count = 10})
-print(purses[2].count)
+purses[_8] = Coins_add(purses[_8], {10})
+print(purses[2][1])
 print(picks)
 local short: {any} = {1, 2}
 local value___: number = short[4] or rivet_past_end(short, 4)

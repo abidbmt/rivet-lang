@@ -115,11 +115,34 @@ fn here<'p>(p: &Program, list: &'p [(String, FnId)], side: Side) -> Vec<(&'p str
 /// The typed module of each file with a function on this side, by its path
 /// in the side's `Rivet` folder (`shop`, `shared/money`), beside the side's
 /// module, `module` (`main` or `client`).
+///
+/// In a game that has no Luau of its own, as far as Rivet can see, each is
+/// closed: it stops whoever requires it, and says what to write.
 pub fn modules(p: &Program, side: Side, module: &str) -> Vec<(String, String)> {
+    let closed = p.closed.iter().map(|path| (path.clone(), closed(path)));
     exported(p, side)
         .into_iter()
         .map(|x| (x.export.path.clone(), typed_module(p, &x, module)))
+        .chain(closed)
         .collect()
+}
+
+/// The module of a file that is closed to Luau. A script that only Studio
+/// holds may still require it, and is told the line that opens it.
+fn closed(path: &str) -> String {
+    format!(
+        r#"--!strict
+local closed: any = error([[
+{path}.rivet is closed to Luau, because Rivet found no script in this game's place/ folder.
+A script in Studio requires it, so add these two lines to rivet.toml and build again:
+
+[place]
+luau = true
+]], 0)
+
+return closed
+"#
+    )
 }
 
 /// What one file's typed module calls each type it names: the file's own by

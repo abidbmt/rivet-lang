@@ -1,12 +1,12 @@
 use arena.{arena}
 use evening.{evening, plan}
-use field.{Stuff}
 use known.{CHEST, EYE_STEPS, MAN_STEPS, NEAR, TALL, WAYS, may_see, walls}
 use north.{at_peace}
 use numbers.{METRE, numbers}
 use rivet.boxes.{Box, meets}
 use soldier.{Soldier}
 use valley.{Place, field}
+use war_kit.{Stuff}
 
 -- What `may_see` answers, held against the slow and simple way to ask it: all lines at once, and every wall for each.
 

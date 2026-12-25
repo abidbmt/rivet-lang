@@ -2,7 +2,7 @@ use meter.{note}
 use map.{FIELD, ACROSS}
 use ground.{CELL}
 use sides.{Side}
-use squads.{Squad, Order, everyone, breaks}
+use squads.{Squad, Order, everyone, breaks, on_field}
 use orders.{give}
 use battle.{muster_side, clear_battle, see_and_fire, walk, tick}
 use march.{STEP}
@@ -86,7 +86,7 @@ on Players.entered |player| {
     show_plant(player, side)
     let known: [Fresh] = []
 
-    for squad in Squad {
+    for squad in on_field {
         if side.is_in(squad.known) {
             known.push(fresh_of(squad))
         }
@@ -170,7 +170,7 @@ fn tell() {
         let gone = lost.filter(|loss| side.is_in(loss.known)).map(|loss| loss.id)
         let fresh: [Fresh] = []
 
-        for squad in Squad {
+        for squad in on_field {
             let is_seen = squad.side == side or sees(side, squad) or tick < squad.seen_until
             let knows = side.is_in(squad.known)
 

@@ -117,7 +117,7 @@ rivet_watch(remote_open_chest, "open_chest", "a text of more than 200 characters
 
 local function offers(player)
 	remote_heard:FireClient(player, rivet_pack.heard({"Wait", 3}, 2))
-	return {{item = "Sword", price = 10}, {item = "Shield", price = 7}}
+	return {{"Sword", 10}, {"Shield", 7}}
 end
 
 remote_offers.OnServerEvent:Connect(rivet_thread("remote `offers`", function(player, rivet_n)

@@ -2,37 +2,37 @@
 local Ways_renew
 
 local function Ways_fresh(self: {any})
-	if #self.torn > 0 then
+	if #self[1] > 0 then
 		Ways_renew(self)
 	end
 end
 
 function Ways_renew(self: {any})
-	local self_torn: {any} = self.torn
-	self.count += #self_torn
+	local self_torn: {any} = self[1]
+	self[3] += #self_torn
 	table.clear(self_torn)
 end
 
 local function Ways_inside(self: {any}, x: number)
-	return x >= 0 and x < self.wide
+	return x >= 0 and x < self[2]
 end
 
 local function Ways_part(self: {any}, x: number)
-	return if x >= 0 and x < self.wide then x / self.wide else -1
+	return if x >= 0 and x < self[2] then x / self[2] else -1
 end
 
 local function Pile_full(self: {any})
-	return #self.items >= self.most
+	return #self[1] >= self[2]
 end
 
 local function Pile_put(self: {any}, item)
 	if not Pile_full(self) then
-		table.insert(self.items, item)
+		table.insert(self[1], item)
 	end
 end
 
 local function Fox_angry(self: {any})
-	return self.mood == "Angry"
+	return self[1] == "Angry"
 end
 
 local function short(turn: number)
@@ -58,23 +58,23 @@ local function next()
 	return turns
 end
 
-local ways: {any} = {torn = {}, wide = 4, count = 0}
+local ways: {any} = {{}, 4, 0}
 
-if #ways.torn > 0 then
+if #ways[1] > 0 then
 	Ways_fresh(ways)
 end
 
-table.insert(ways.torn, 3)
-table.insert(ways.torn, 4)
+table.insert(ways[1], 3)
+table.insert(ways[1], 4)
 
-if #ways.torn > 0 then
+if #ways[1] > 0 then
 	Ways_fresh(ways)
 end
 
-print(`{ways.count} {#ways.torn}`)
+print(`{ways[3]} {#ways[1]}`)
 
 for i = 3, 5 do
-	print(`{i >= 0 and i < ways.wide} {if i >= 0 and i < ways.wide then i / ways.wide else -1} {(i * 2.5 + math.pi) % 6 - math.pi}`)
+	print(`{i >= 0 and i < ways[2]} {if i >= 0 and i < ways[2] then i / ways[2] else -1} {(i * 2.5 + math.pi) % 6 - math.pi}`)
 end
 
 print(8)
@@ -88,19 +88,19 @@ local kept: number = 5
 local before: number = kept - 1
 kept = 9
 print(`{before} {kept - 1}`)
-local fox: {any} = {ways = ways, mood = "Calm", mood_1 = false}
-fox.mood, fox.mood_1 = "Angry", "Ana"
-print(`{fox.mood == "Angry"} {2 >= 0 and 2 < fox.ways.wide}`)
-local pile: {any} = {items = {}, most = 2}
+local fox: {any} = {"Calm", false, ways}
+fox[1], fox[2] = "Angry", "Ana"
+print(`{fox[1] == "Angry"} {2 >= 0 and 2 < fox[3][2]}`)
+local pile: {any} = {{}, 2}
 
 for _, name: string in {"a", "b", "c"} do
 	Pile_put(pile, name)
 end
 
-print(`{Pile_full(pile)} {table.concat(pile.items, " ")}`)
+print(`{Pile_full(pile)} {table.concat(pile[1], " ")}`)
 
 local function _2(x: number)
-	return x >= 0 and x < ways.wide
+	return x >= 0 and x < ways[2]
 end
 
 local function _3(x: number)
@@ -110,4 +110,4 @@ end
 local tests: {any} = {_2, _3}
 print(`{tests[1](3)} {tests[2](3)}`)
 print(over(7, 2))
-print(over(7, #ways.torn))
+print(over(7, #ways[1]))

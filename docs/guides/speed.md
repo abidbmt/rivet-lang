@@ -362,7 +362,7 @@ How the values are packed into bytes is Rivet's work. How fine a number is sent 
 
 ## Thousands of things
 
-A list of structs is right for a few hundred things. For bullets, sparks or units by the thousand there is the `entity struct`, which Rivet keeps in a faster shape: [Many things at once](entities.md). [Frontier](../../examples/frontier) steps 1,600 units at war in 3.3 to 3.5 ms with it (off Roblox, native, 22 December 2026).
+A list of structs holds thousands: 50,000 enemies, each handed to a function, take 2.0 ms a step on Roblox's servers (25 December 2026). For sparks and bullets, which come and go by the thousand and which nobody keeps by name, there is the `entity struct`: 1.1 ms for as many. [Which one to take](entities.md#or-a-list-of-structs). [Frontier](../../examples/frontier) steps 1,600 units at war in 3.3 to 3.5 ms with it (off Roblox, native, 22 December 2026).
 
 ## Where to go next
 

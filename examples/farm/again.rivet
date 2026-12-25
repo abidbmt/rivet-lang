@@ -12,17 +12,19 @@ use bodies.{cry_out, forget_steps, hear_step}
 use death.{darken}
 use rivet.person.{Person, Stance, stood}
 use rivet.others.{Ahead, Drawing, cut_to, draw_man, draw_only, hide_man}
-use field.{Field, field}
+use field.{field}
 use keys.{Keys}
 use numbers.{METRE, numbers}
 use others.{act_out, draw_others, drawing}
 use rivet.shapes.{shapes}
 use remember.{Seen, heard_then, hurt_before, last_seconds, seen_at}
 use shown.{dust_again, hand, play_noise}
-use soldier.{Near, Noise, Side, Soldier, fallen, limits}
+use soldier.{Near, Noise, Soldier, fallen, limits}
 use told.{line, silent}
 use view.{away}
 use rivet.worn.{hide_left, model_of}
+use war_kit.{Field}
+use war_kit.uniforms.{Side}
 
 -- A death again: its last seconds as whoever fell saw them, then as whoever shot did, at half speed, with the
 -- bullet's line. Whoever leads the evening sees any death of the last five minutes, also from above.
@@ -291,6 +293,11 @@ client var showing: Showing? = nil
 -- Whether the last death may still be asked for: once it was shown, only the next one.
 client var offered = true
 
+-- When the key was last pressed. A death is on its way for a moment before the screen shows it, and whoever presses then
+-- means it too, for so many seconds.
+client var pressed_at = -math.huge
+let EARLY = 1
+
 -- The words on the screen.
 client var title = ""
 client var why = ""
@@ -413,6 +420,9 @@ enum Sight {
 
     -- Leaves are between, which hide and stop no bullet.
     Leaves
+
+    -- And boards, which a bullet goes through.
+    Boards
     Hidden
 }
 
@@ -420,6 +430,7 @@ client fn sight(eye: Vector3, body: Stance) -> Sight {
     let head = head_of(body)
     let chest = chest_of(body)
     let free = |to: Vector3| field.struck(eye, to) == nil
+    let shot_through = |to: Vector3| not field.shields(eye, to)
 
     if field.sees(eye, chest) {
         .Plain
@@ -427,6 +438,8 @@ client fn sight(eye: Vector3, body: Stance) -> Sight {
         .Head
     } else if free(head) or free(chest) {
         .Leaves
+    } else if shot_through(head) or shot_through(chest) {
+        .Boards
     } else {
         .Hidden
     }
@@ -539,6 +552,8 @@ client fn why_mine(now: Showing) -> [string] {
             lines.push("{if saw.len() == 0 { "You never saw them" } else { "You looked away from them" }}: they were {side_of(last.way)}.")
         } else if last.sight == .Leaves {
             lines.push("You couldn't see them: leaves hid them, and leaves stop no bullet.")
+        } else if last.sight == .Boards {
+            lines.push("You couldn't see them behind boards, and a bullet goes through boards.")
         } else if last.sight == .Hidden {
             lines.push("You couldn't see them behind their cover.")
         } else if turned > 22 {
@@ -603,7 +618,11 @@ client fn why_theirs(now: Showing) -> [string] {
     now.saw_from = math.min(now.fired - first * 4, now.fired - RATE)
 
     lines.push(if all.len() == 0 or first == 0 {
-        if all.len() > 0 and all[1].sight == .Leaves { "They fired through the leaves." } else { "They fired at what little they saw of you." }
+        match if all.len() == 0 { Sight.Hidden } else { all[1].sight } {
+            Leaves => "They fired through the leaves."
+            Boards => "They fired through the boards between you."
+            _ => "They fired at what little they saw of you."
+        }
     } else {
         let what = if all[1].sight == .Head { "your head" } else { "you" }
 
@@ -1479,6 +1498,11 @@ pub client fn draw_again(dt: number) -> bool {
         offered = offered or not fallen(near)
         let age = near.since.age()
         hint = if offered and fallen(near) and age > 0.7 { "{again_key()}\nBack in {math.max(math.ceil(numbers.fighting.back_in - age), 1)}" } else { "" }
+
+        if fallen(near) and os.clock() - pressed_at < EARLY {
+            pressed_at = -math.huge
+            again()
+        }
     }
 
     let now = showing ?? return false
@@ -1550,8 +1574,8 @@ client {
     on Watch.again.Pressed {
         if showing != nil {
             back_to_it()
-        } else if fallen(screen.own()?.near ?? return) {
-            again()
+        } else {
+            pressed_at = os.clock()
         }
     }
 
@@ -1612,7 +1636,10 @@ client {
     }
 }
 
--- While a replay runs, its words stand on the left, where they leave the gun free.
+-- While a replay runs, its words stand on the left, where they leave the gun free, and beside the two small signs that a
+-- build for a trial has there.
+let BESIDE = 216
+
 client fn left() -> bool {
     title != "" and room().X >= 600
 }
@@ -1673,7 +1700,7 @@ client fn again_words() -> ScreenGui {
         Frame(
             AnchorPoint: Vector2(if left() { 0 } else { 0.5 }, if title == "" { 0 } else { 1 }),
             Position: if left() {
-                UDim2(0.03, 0, 1, -12)
+                UDim2(0, if room().Y < 500 { 0.03 * room().X } else { BESIDE }, 1, -12)
             } else if title != "" {
                 UDim2(0.5, middle(), 1, -12)
             } else {

@@ -12,6 +12,7 @@ use crate::fast::{HashMap, HashSet};
 
 use crate::assets::found::{Found, Holds};
 use crate::assets::model;
+use crate::attributes;
 use crate::both;
 use crate::changes::Set;
 use crate::diag::{Diagnostic, Fix};
@@ -22,6 +23,7 @@ use crate::syntax::tree::{
     self, Arg, AssignOp, Cond, DeclKind, Else, ExprId, ExprKind, PatKind, PrefixOp, StmtId,
     StmtKind, Tree, TypeKind,
 };
+use crate::tests::thousands;
 use crate::typed::*;
 use crate::types::{
     ANY, BOOL, BUFFER, ERROR, INT, LIFETIME, MOMENT, NEVER, NIL, NUMBER, RICH, STRING, Ty, TypeId,
@@ -3651,6 +3653,7 @@ impl<'a> Checker<'a> {
                     }
                     if self.parts[m].name == crate::framework::SENDING {
                         self.p.sending = Some(sid);
+                        self.p.made.push(sid);
                     }
                     if self.parts[m].name == crate::framework::WALKS {
                         self.walkers.push(sid);
@@ -4009,7 +4012,7 @@ impl<'a> Checker<'a> {
         for (sid, base, members, m) in tags {
             self.enter(m);
             let fields = self.p.structs[sid as usize].fields.clone();
-            self.tag_fields(base, &fields, members);
+            self.tag_fields(sid, base, &fields, members);
         }
         for (sid, kids, m) in kid_types {
             self.enter(m);
@@ -4266,6 +4269,7 @@ impl<'a> Checker<'a> {
         });
         self.p.types.struct_names.push("Aim".to_string());
         self.aim = Some(sid);
+        self.p.made.push(sid);
         sid
     }
 
@@ -4492,6 +4496,7 @@ impl<'a> Checker<'a> {
     /// none named as one of the class's own members.
     fn tag_fields(
         &mut self,
+        sid: StructId,
         base: u32,
         fields: &[(Name, TypeId, Option<TExprId>)],
         members: &[tree::Member],
@@ -4504,33 +4509,46 @@ impl<'a> Checker<'a> {
                 _ => None,
             })
             .collect();
+        // What an Instance's attributes hold together, once every field is set.
+        let (all, _) = attributes::bytes(&self.p, sid, fields.len());
+        if fields.len() <= attributes::FIELDS
+            && all > attributes::MOST
+            && let Some(over) = (1..=fields.len())
+                .find(|n| attributes::bytes(&self.p, sid, *n).0 > attributes::MOST)
+        {
+            let msg = format!(
+                "an Instance's attributes hold {} bytes, and every field of `{}` takes {}: `{}` is the first with no room",
+                thousands(attributes::MOST as u64),
+                self.p.structs[sid as usize].name,
+                thousands(all as u64),
+                fields[over - 1].0,
+            );
+            self.diags.push(Diagnostic::new(spans[over - 1], msg).help(
+                "a field takes its name's letters, 6 bytes more, and its value: a CFrame 49, a Vector3 12, a number 8, a string its letters and 4",
+            ));
+        }
         for (n, ((name, ty, default), at)) in fields.iter().zip(spans).enumerate() {
-            // What Next Generation Replication, which Server Authority
-            // needs, copies to clients: 64 attributes of an Instance, names
-            // and strings of at most 50 characters (create.roblox.com/docs/
-            // projects/server-authority, "Attribute limits", 2026-12-14).
-            if n == 64 {
+            // With Next Generation Replication, which Server Authority needs,
+            // an Instance takes 64 attributes, with names and strings of at
+            // most 50 bytes: setting more stops the code (asked of a real
+            // server, 0.751, 2026-12-25).
+            if n == attributes::FIELDS {
                 self.error(
                     at,
-                    "Roblox copies at most 64 attributes of an Instance to clients, and this is the 65th field".to_string(),
+                    "an Instance has at most 64 attributes, and this is the 65th field".to_string(),
                 );
             }
             let length = name.chars().count();
             if length > 50 {
                 self.error(
                     at,
-                    format!("Roblox copies an attribute to clients only when its name has at most 50 characters, and `{name}` has {length}"),
+                    format!(
+                        "an attribute's name has at most 50 letters, and `{name}` has {length}"
+                    ),
                 );
             }
-            if let Some(d) = default
-                && let TExprKind::String(s) = &self.p.expr(*d).kind
-                && s.chars().count() > 50
-            {
-                let (length, span) = (s.chars().count(), self.p.expr(*d).span);
-                self.error(
-                    span,
-                    format!("Roblox copies a string attribute to clients only when it has at most 50 characters, and this has {length}"),
-                );
+            if let Some(d) = default {
+                self.attribute_text(*d);
             }
             let instance = self.p.types.class_of(*ty).is_some();
             if instance {
@@ -4564,6 +4582,25 @@ impl<'a> Checker<'a> {
                     format!("{class} has its own `{name}`, so a field can't take the name"),
                 );
             }
+        }
+    }
+
+    /// A text written for an attribute that is longer than one holds.
+    fn attribute_text(&mut self, v: TExprId) {
+        let x = self.p.expr(v);
+        if let TExprKind::String(s) = &x.kind
+            && s.len() > attributes::LETTERS
+        {
+            let (bytes, letters, span) = (s.len(), s.chars().count(), x.span);
+            let each = if letters < bytes {
+                format!(" in its {letters} letters")
+            } else {
+                String::new()
+            };
+            self.error(
+                span,
+                format!("a string attribute holds at most 50 bytes, and this has {bytes}{each}"),
+            );
         }
     }
 
@@ -10111,6 +10148,7 @@ impl<'a> Checker<'a> {
         let ospan = self.p.expr(o).span;
         if op == AssignOp::Set {
             let v = self.expr_to(value, ty);
+            self.attribute_text(v);
             self.read_across(Set::Attr(o, sid, i), v, (target, value), span);
             let e = self.p.add(TExprKind::SetAttr(o, sid, i, v), UNIT, span);
             out.stmts.push(TStmt::Expr { expr: e, span });
@@ -14227,6 +14265,7 @@ impl<'a> Checker<'a> {
                     }
                     let ty = fields[i].1;
                     let v = self.expr_to(a.value, ty);
+                    self.attribute_text(v);
                     values.push((i as u32, v));
                 }
                 self.p.add(TExprKind::TagAdd(sid, o, values), me, span)

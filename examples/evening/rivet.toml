@@ -2,3 +2,4 @@
 # `rivet add` writes here; rivet.lock holds the exact versions.
 [packages]
 valley_kit = "../../kits/valley"
+war_kit = "../../kits/war"

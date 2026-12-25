@@ -1,0 +1,8 @@
+# Written by rivet: the exact packages this game builds with. Keep it beside rivet.toml.
+
+[game]
+war_kit = "rivet"
+
+[[rivet]]
+name = "war_kit"
+source = "../../kits/war"

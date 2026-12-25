@@ -145,10 +145,11 @@ jobs:
         working-directory: compiler
         run: cargo test --test cases tests_written_in_rivet
 
-      - name: The cheaters in the games
+      # The cheaters in the games, and games that play themselves at random (tests/plays.rs).
+      - name: The games, played by cheaters and at random
         if: env.SKIP == '' && matrix.part == 'cheats'
         working-directory: compiler
-        run: cargo test --test cheat
+        run: cargo test --test cheat --test plays
 
       - name: The case tests
         if: env.SKIP == '' && matrix.part == 'cases'
@@ -219,7 +220,7 @@ jobs:
           if [ -n "$ONLY_READERS" ]; then
             files=$(grep -l -E 'examples|docs|\.md|site/|ports|tests/cases' tests/*.rs)
           fi
-          others=$(echo "$files" | sed 's|tests/\(.*\)\.rs|\1|' | grep -v -x -E 'cases|cheat|act_at_once|car|random|saving|sector|servers|ways|worlds' | sed 's|^|--test |')
+          others=$(echo "$files" | sed 's|tests/\(.*\)\.rs|\1|' | grep -v -x -E 'cases|cheat|plays|act_at_once|car|random|saving|sector|servers|ways|worlds' | sed 's|^|--test |')
           cargo test --lib --bins $others
           cargo test --doc
 

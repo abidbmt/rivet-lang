@@ -110,6 +110,31 @@ main.rivet:12:13: error[wrong-type]: expected Mote, and this is Star
      |             ^^^^
 ```
 
+## Or a list of structs
+
+A list of plain structs holds thousands too, since Rivet writes each struct as an array in the Luau, `mob[1]` for `mob.at`. Which one is faster depends on who else holds the things. One step on Roblox's servers (25 December 2026), of 50,000 enemies in the first two rows:
+
+| | `entity struct` | List of structs |
+|---|---|---|
+| One loop does it all, and nobody else holds one | **1.1 ms** | 2.3 ms |
+| Each is handed to a function, and three are kept by name | 4.3 ms | **2.0 ms** |
+| A whole game's step: 1,600 units at war ([the frontier](../../examples/frontier/README.md)) | 5.8 ms | **4.7 ms** |
+
+So sparks, motes and bullets are an `entity struct`: they come and go by the thousand, and leave the collector nothing to sweep. Soldiers, enemies and cars are a list of structs: a squad, a target or a driver keeps one by name. Below some thousands it matters little, 0.02 ms against 0.04 for 1,000 things in one loop: take whichever reads better.
+
+```rivet
+struct Soldier {
+    at: Vector3
+    foe: Soldier? = nil
+}
+
+let army: [Soldier] = []
+
+fn aim(one: Soldier, others: [Soldier]) {
+    one.foe = others.least(|other| (other.at - one.at).Magnitude)
+}
+```
+
 ## Where they live
 
 On the server, or on each client with `client entity struct`. They can't be saved or sent through a remote: send what they hold. They have [no methods yet](../not-yet.md#a-method-on-an-entity-or-a-tag): write a function.

@@ -21,16 +21,19 @@ struct Long {
 
     fn first(self, most: int, wrong: fn(Soldier) -> bool) -> string? {
         var worst: string? = nil
+        let now: [int: int] = [:]
 
         for man in arena.at.all {
             let frames = if man.near.doing is .Up and man.near.body.climb == nil and wrong(man) { (self.frames[man.id] ?? 0) + 1 } else { 0 }
-            self.frames[man.id] = frames
+            now[man.id] = frames
 
             if frames > most {
                 worst = worst ?? who(man)
             }
         }
 
+        -- Only of who is here, or it would grow with everybody who ever came.
+        self.frames = now
         worst
     }
 }
@@ -54,16 +57,25 @@ always("nobody stands in a wall", || stuck.first(15, |man| {
 }))
 
 let floating = Long()
-let heights: [int: number] = [:]
+var heights: [int: number] = [:]
 
 -- Whoever walks down a flight of stairs is above the step below them all the way, but comes down.
-always("nobody stands on air", || floating.first(45, |man| {
-    let body = man.near.body
-    let was = heights[man.id] ?? math.huge
-    heights[man.id] = body.at.Y
-    let floor = field.floor(body.at, numbers.man.walking.round * METRE * 0.5, body.at.Y + 0.1)
-    body.velocity.Y == 0 and body.at.Y >= was and body.at.Y - floor > 0.05 * METRE
-}))
+always("nobody stands on air", || {
+    let found = floating.first(45, |man| {
+        let body = man.near.body
+        let was = heights[man.id] ?? math.huge
+        let floor = field.floor(body.at, numbers.man.walking.round * METRE * 0.5, body.at.Y + 0.1)
+        body.velocity.Y == 0 and body.at.Y >= was and body.at.Y - floor > 0.05 * METRE
+    })
+
+    heights = [:]
+
+    for man in arena.at.all {
+        heights[man.id] = man.near.body.at.Y
+    }
+
+    found
+})
 
 always("everybody of the evening has a body, and nobody two parts at once", || {
     for man in evening.men {

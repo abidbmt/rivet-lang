@@ -25,6 +25,7 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 | [seeker.rivet](seeker.rivet) | The eye of the next missile, while it still hangs at the wing |
 | [shoots.rivet](shoots.rivet) | One's own missiles, from the tone in the ear until they leave |
 | [plumes.rivet](plumes.rivet) | Missiles and flares as one sees them: fire, light and smoke |
+| [blast.rivet](blast.rivet) | What one sees when an aircraft is hit: flash, burning fuel, torn smoke, pieces |
 | [smoke.rivet](smoke.rivet) | Smoke behind what flies fast: puffs so close together that they show as one |
 | [tracers.rivet](tracers.rivet) | The rounds as one sees them, the flash, and the smoke of who was hit |
 | [sense.rivet](sense.rivet) | What the pilot feels: the trembling wing, a long pull, another's wake |
@@ -159,6 +160,10 @@ Ours, from no source: how faint a heat it still sees, how fast its fins take hol
 | Two players see one missile in one place, and a hit is the server's word | main.rivet, also with 100 ms and 2% lost |
 
 What one sees is what one hits: trees (their outermost twigs give way), houses, the airfield's sheds and its tower, and another aircraft within 7 m of one's middle, which brings both down.
+
+## On a phone
+
+It can't be flown there yet. Its touch buttons are shown, but the throttle has none, and neither the circle nor the stick follows a finger. `rivet.thumb` for `Keys.stick` isn't enough: the game takes a phone for a mouse (`by_mouse`), so a thumb counts as whole keys, and without a throttle it never leaves the runway. It needs a lever for the throttle, a thumb for the stick by how far it is pushed, and words of its own in the hints.
 
 ## Whose numbers
 

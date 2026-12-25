@@ -1,7 +1,7 @@
 use map.{FIELD, base_of}
 use orders.{give}
 use sides.{Side, Both}
-use squads.{Squad, Kind, add_squad, squads_of, walks}
+use squads.{Squad, Kind, add_squad, squads_of, walks, on_field}
 use places.{Place, places_of, holder, is_supplied}
 use guns.{plants}
 
@@ -109,7 +109,7 @@ fn come(side: Side, kind: Kind, gate: Vector3) {
 fn strength_in(base: Side, of: Side) -> int {
     var men = 0
 
-    for squad in Squad {
+    for squad in on_field {
         if squad.side == of and squad.kind != .Gun and (squad.at - base_of(base)).Magnitude < AT_BASE {
             men += if squad.kind == .Car { 10 } else { squad.men.len() }
         }
@@ -138,7 +138,7 @@ pub fn run_camps(tick: int) {
         }
     }
 
-    for squad in Squad {
+    for squad in on_field {
         if (tick + squad.id) % FILLS == 0 {
             fill_up(squad, camps.of(squad.side), tick)
         }

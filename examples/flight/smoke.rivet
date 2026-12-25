@@ -5,12 +5,35 @@ pub asset struct Clouds {
     smoke: Image
 }
 
+-- What a puff is like. It starts `small` studs wide, is `large` after so many `seconds`, and thins out all the while.
+pub struct Kind {
+    color: ColorSequence
+
+    -- How far apart they lie, in studs, and how far off the way at most.
+    each: number
+    strays: number = 0
+    small: number
+    large: number
+
+    -- How clear it is as it comes, 0 to 1, and whether it shows only a little later, behind a fire.
+    clear: number
+    late: bool = false
+    seconds: number
+
+    -- How much it shines by itself, 0 to 1.
+    glows: number = 0
+
+    -- Torn: some twice as wide as others, and gone twice as soon.
+    uneven: bool = false
+}
+
 -- Smoke along a way: a puff every so many studs, each from a place of its own, since something as fast as a missile is 60
 -- studs farther in the next frame. Puffs less than half of their width apart run together, wider apart they show as beads.
 pub struct Smoke {
     mouths: [ParticleEmitter]
     next: int = 1
     each: number
+    strays: number = 0
     last: Vector3? = nil
 
     -- How clear a puff is as it comes, 0 to 1.
@@ -35,7 +58,7 @@ pub struct Smoke {
             self.next = self.next % self.mouths.len() + 1
 
             if let at = mouth.Parent as? Attachment {
-                at.WorldPosition = from + step * k
+                at.WorldPosition = from + step * k + aside(self.strays)
                 mouth.Emit(1)
             }
         }
@@ -70,6 +93,13 @@ pub struct Smoke {
     }
 }
 
+client let dice = Random()
+
+-- Up to `most` studs off to each side.
+client fn aside(most: number) -> Vector3 {
+    if most == 0 { Vector3.zero } else { Vector3(dice.NextNumber(-most, most), dice.NextNumber(-most, most), dice.NextNumber(-most, most)) * 0.7 }
+}
+
 pub client fn unseen() -> Part {
     Part(
         Size: Vector3.one,
@@ -91,9 +121,20 @@ client fn thins(clear: number) -> NumberSequence {
     ])
 }
 
--- Puffs that start `small` studs wide, are `large` after so many seconds, and thin out all the while.
-pub client fn smoke(color: Color3, many: int, each: number, small: number, large: number, clear: number, seconds: number) -> Smoke {
+client fn comes_late(clear: number) -> NumberSequence {
+    NumberSequence([
+        NumberSequenceKeypoint(0, 1),
+        NumberSequenceKeypoint(0.12, clear),
+        NumberSequenceKeypoint(0.3, math.lerp(clear, 1, 0.45), 0.08),
+        NumberSequenceKeypoint(1, 1),
+    ])
+}
+
+-- `many` emitters that take turns: as many as one frame may need.
+pub client fn smoke(kind: Kind, many: int) -> Smoke {
     let holder = unseen()
+    let uneven = kind.uneven
+    let half = math.lerp(kind.small, kind.large, 0.6)
 
     let mouths: [ParticleEmitter] = []
 
@@ -101,18 +142,18 @@ pub client fn smoke(color: Color3, many: int, each: number, small: number, large
         mouths.push(
             ParticleEmitter(
                 Texture: Clouds.smoke,
-                Color: ColorSequence(color),
-                LightInfluence: 1,
-                LightEmission: 0.1,
+                Color: kind.color,
+                LightInfluence: 1 - kind.glows,
+                LightEmission: math.max(kind.glows, 0.1),
                 Size: NumberSequence([
-                    NumberSequenceKeypoint(0, small),
-                    NumberSequenceKeypoint(0.06, math.lerp(small, large, 0.6)),
-                    NumberSequenceKeypoint(1, large, large * 0.2),
+                    NumberSequenceKeypoint(0, kind.small),
+                    NumberSequenceKeypoint(if uneven { 0.25 } else { 0.06 }, half, if uneven { half * 0.35 } else { 0 }),
+                    NumberSequenceKeypoint(1, kind.large, kind.large * (if uneven { 0.4 } else { 0.2 })),
                 ]),
-                Transparency: thins(clear),
+                Transparency: if kind.late { comes_late(kind.clear) } else { thins(kind.clear) },
                 -- Nearly alike, so that no puff outlives those beside it, and slow, so that none leaves them.
-                Lifetime: NumberRange(seconds * 0.94, seconds),
-                Speed: NumberRange(0, 1.2),
+                Lifetime: NumberRange(kind.seconds * (if uneven { 0.45 } else { 0.94 }), kind.seconds),
+                Speed: NumberRange(0, if uneven { 7 } else { 1.2 }),
                 SpreadAngle: Vector2(180, 180),
                 Rotation: NumberRange(0, 360),
                 RotSpeed: NumberRange(-12, 12),
@@ -122,7 +163,7 @@ pub client fn smoke(color: Color3, many: int, each: number, small: number, large
         )
     }
 
-    Smoke(mouths: mouths, each: each, clears: clear)
+    Smoke(mouths: mouths, each: kind.each, strays: kind.strays, clears: kind.clear)
 }
 
 -- The last puffs thin out where they are, and then it is gone.

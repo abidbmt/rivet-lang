@@ -18,17 +18,17 @@ game:GetService("RunService").Heartbeat:Connect(rivet_thread("screens", @native 
 	rivet_spend(os.clock() - from)
 end, true, function() rivet_clock = nil end))
 
-local foes: {any} = {{name = "Rat", target = nil, health = 100}, {name = "Bat", target = nil, health = 100}}
+local foes: {any} = {{"Rat", nil, 100}, {"Bat", nil, 100}}
 local rat: {any} = foes[1] or rivet_past_end(foes, 1)
 
 RunService.Heartbeat:Connect(rivet_thread("`on` at made-once.rivet:13", @native function(dt: number)
 	for _, foe: {any} in foes do
-		foe.health -= dt
+		foe[3] -= dt
 	end
 end, true))
 
 local function worst()
-	local rat_health_: number = rat.health
+	local rat_health_: number = rat[3]
 	return if rat_health_ < 50 then rat_health_ else nil
 end
 
@@ -67,7 +67,7 @@ table.insert(rivet_tick_runs, @native function(_4: { { any } })
 	local _5, _6 = _4[1], _4[2]
 
 	for _7 = #_5, 1, -1 do
-		local _8 = `{rat.health}`
+		local _8 = `{rat[3]}`
 
 		if _8 ~= _6[_7] then
 			_6[_7] = _8
@@ -80,8 +80,8 @@ end)
 	local _9 = table.create(#foes)
 
 	for _10, foe: {any} in foes do
-		local _11 = foe.name
-		local _12 = math.ceil(foe.health) + 0
+		local _11 = foe[1]
+		local _12 = math.ceil(foe[3]) + 0
 		if _12 * 0 ~= 0 then rivet_whole("math.ceil") end
 		_9[_10] = `{_11}: {_12}`
 	end
@@ -94,7 +94,7 @@ end)
 
 	do
 		do
-			local rat_health__: number = rat.health
+			local rat_health__: number = rat[3]
 			local health: number? = if rat_health__ < 50 then rat_health__ else nil
 
 			if health ~= nil then
@@ -110,14 +110,14 @@ end)
 			if part_ == 1 then
 				do
 					local _15 = Instance.new("TextLabel")
-					_15.Text = rat.name .. " is hurt"
+					_15.Text = rat[1] .. " is hurt"
 					_15.Parent = frame_
 				end
 			end
 		end
 
 		local function _16()
-			return if rat.health < 50 then 1 else 0
+			return if rat[3] < 50 then 1 else 0
 		end
 
 		rivet_part(frame_, _16, _14, rivet_shows[2])
@@ -127,7 +127,7 @@ end)
 			local _18 = 0
 
 			for _, foe: {any} in foes do
-				if foe.health > 0 then
+				if foe[3] > 0 then
 					_18 += 1
 					_17[_18] = foe
 				end
@@ -136,7 +136,7 @@ end)
 			for _, foe: {any} in _17 do
 				do
 					local _19 = Instance.new("TextLabel")
-					_19.Text = foe.name
+					_19.Text = foe[1]
 					_19.Parent = frame_
 				end
 			end
@@ -144,7 +144,7 @@ end)
 
 		do
 			local _20 = Instance.new("TextLabel")
-			local _21 = `{rat.health}`
+			local _21 = `{rat[3]}`
 			_20.Text = _21
 			rivet_tick(rivet_ticks[1], _20, _21)
 			_20.Parent = frame_
@@ -168,7 +168,7 @@ end
 board().Parent = workspace
 
 local function _24()
-	local rat_health: number = rat.health
+	local rat_health: number = rat[3]
 	return if rat_health < 50 then rat_health else nil
 end
 

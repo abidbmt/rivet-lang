@@ -1,10 +1,11 @@
 use rivet.act.{RATE}
-use field.{Stuff, field}
+use field.{field}
 use numbers.{METRE, numbers}
 use rivet.boxes.{Box, meets}
 use rivet.sky.{sees_from}
 use rivet.walk.{Walker, ahead_of}
 use soldier.{Soldier, fallen}
+use war_kit.{Stuff}
 
 -- Whom a player's machine is told of: whoever they see or hear, and whoever they may see in a moment. The rest
 -- isn't on that machine at all, so no cheat can show them.

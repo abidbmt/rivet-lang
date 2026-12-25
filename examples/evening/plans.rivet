@@ -5,8 +5,8 @@ use numbers.{METRE, numbers}
 use people.{Evening, Known, Scheme, Squad, Trooper}
 use places.{Need, go_to_place, place_for, posts, settle, toward}
 use scouts.{new_scout}
-use soldier.{Side}
 use ways.{Ways}
+use war_kit.uniforms.{Side}
 
 -- How a squad fights, on either side. Its leader has a scheme and says it, each man has a part in it, and it holds until
 -- something breaks it. First everybody gets behind something and fires back. Then some keep them down while three go

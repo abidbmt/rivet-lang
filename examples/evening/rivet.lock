@@ -2,7 +2,12 @@
 
 [game]
 valley_kit = "rivet"
+war_kit = "rivet"
 
 [[rivet]]
 name = "valley_kit"
 source = "../../kits/valley"
+
+[[rivet]]
+name = "war_kit"
+source = "../../kits/war"

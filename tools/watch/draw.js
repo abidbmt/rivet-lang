@@ -1,7 +1,7 @@
 // What `seen.luau` wrote down, drawn: node tools/watch/draw.js <what to draw>.json, as tools/watch.py writes it.
 // Four browsers draw a quarter of the film each. A page keeps the state of the world as the record tells it, and draws
 // it with WebGL: boxes, balls, cylinders, wedges and the shapes of the game's .glb files, under one sun with shadows,
-// and over it the screen, which the stand-in has laid out as Roblox does.
+// and over it the screen, which the stand-in has laid out as Roblox does. With `stills`, only those looks, and no film.
 const {chromium} = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const {spawn} = require('child_process');
@@ -19,7 +19,7 @@ const server = http.createServer((q, r) => {
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   const times = [];
   for (const line of fs.readFileSync(ask.record, 'latin1').split('\n')) if (line.startsWith('T\t')) times.push(+line.split('\t')[1]);
-  const pages = 4, shots = ask.record + '.shots';
+  const pages = ask.stills ? 2 : 4, shots = ask.record + '.shots';
   fs.rmSync(shots, {recursive: true, force: true});
   fs.mkdirSync(shots);
   const seen = [];
@@ -30,13 +30,16 @@ const server = http.createServer((q, r) => {
     page.on('console', m => { if (!m.text().includes('GL Driver')) console.log(m.text()); });
     await page.exposeFunction('shot', (i, data) => fs.promises.writeFile(path.join(shots, String(i).padStart(6, '0') + '.jpg'), data.slice(23), 'base64'));
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    const only = ask.stills && ask.stills.filter((_, i) => i % pages === k);
+    if (only && !only.length) return browser.close();
     const from = Math.floor(times.length * k / pages), to = Math.floor(times.length * (k + 1) / pages);
-    seen.push(...await page.evaluate(([m, a, b]) => film(m, a, b), [models, from, to]));
+    seen.push(...await page.evaluate(([m, b]) => film(m, ...b), [models, only ? [Math.min(...only), Math.max(...only) + 1, only, ask.zero] : [from, to]]));
     await browser.close();
   }));
   server.close();
   seen.sort((a, b) => a.i - b.i);
   fs.writeFileSync(ask.record + '.light', JSON.stringify(seen));
+  if (ask.stills) return;
   const rate = times.length > 1 ? (times.length - 1) / (times.at(-1) - times[0]) : 10;
   await new Promise((done, fail) => spawn('ffmpeg', ['-v', 'error', '-y', '-framerate', rate.toFixed(3), '-i', path.join(shots, '%06d.jpg'),
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', ask.out + '.mp4'], {stdio: 'inherit'})

@@ -146,7 +146,7 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 | [over.rivet](over.rivet), [tally.rivet](tally.rivet) | How an evening ends, and what it was for each who played it |
 | [fast.rivet](fast.rivet) | An evening without bodies, a second a step |
 | [bodies.rivet](bodies.rivet) | The bodies of the programs: a task done by the same hands a player has |
-| [valley.rivet](valley.rivet), [farm.rivet](farm.rivet), [farmstead.rivet](farmstead.rivet), [approach.rivet](approach.rivet), [field.rivet](field.rivet) | The camp and five places, the ground before the farm, and the list of boxes they are |
+| [valley.rivet](valley.rivet), [farm.rivet](farm.rivet), [approach.rivet](approach.rivet), [field.rivet](field.rivet) | The camp and five places, the ground before the farm, and the list of boxes they are |
 | [roadside.rivet](roadside.rivet) | What one sees from the truck: hedges that close the view and open it, a barn, trees and telephone poles |
 | [dressed.rivet](dressed.rivet), [houses.rivet](houses.rivet) | What each box looks like: a shape of the farm's or the valley's, or the box itself in stone, wood or cloth under a roof |
 | [under.rivet](under.rivet), [look.rivet](look.rivet) | What lies underfoot, and each player's machine putting it all up: the ground, the shapes, the hills beyond, the grass near the eye |
@@ -156,7 +156,7 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 | [here.rivet](here.rivet) | In Studio, U keeps the last 15 seconds and the next 2: `python3 tools/here.py <Studio's log>` films them here and says what the rules knew |
 | [played.rivet](played.rivet), [cared.rivet](cared.rivet), [driven.rivet](driven.rivet), [fights.rivet](fights.rivet), [planned.rivet](planned.rivet), [dug.rivet](dug.rivet), [glances.rivet](glances.rivet) | The tests |
 
-**The look comes from two places.** The valley's shapes, materials and hills are the package [kits/valley/](../../kits/valley), which the [road](../road/README.md) wears too. `kit`, `built`, `pieces`, `stands` and `soil` are links to the [farm's](../farm/README.md) files, and so are `art/place` and its materials in `place/`. After the farm has sent new shapes to Roblox, `python3 art/borrow.py` takes over their ids and whose work they are.
+**The look comes from two places.** The valley's shapes, materials and hills are the package [kits/valley/](../../kits/valley), which the [road](../road/README.md) wears too. The farm's, with the soldiers and what they wear, are the package [kits/war/](../../kits/war), which the [farm](../farm/README.md) wears too.
 
 **The boxes stay the rule.** Move a wall in valley.rivet or farm.rivet, and what is seen moves with it.
 
@@ -164,4 +164,4 @@ A soldier who walks, holds a rifle and fires is the library's, the same as the f
 
 ## Whose work is in it
 
-The carbine, the hands and their clips are the farm's: see [its list](../farm/README.md#whose-work-is-in-it). The sounds are the farm's recordings, set louder from far off, since the evening fights at 200 metres ([sounds.rivet](sounds.rivet)); their makers are in [credits.toml](credits.toml), with those of the farm's and the valley's pictures. The truck's engine is the [road's](../road/README.md), worked out by a program.
+The carbine and the hands are the farm's: see [its list](../farm/README.md#whose-work-is-in-it). The sounds are the farm's recordings, set louder from far off, since the evening fights at 200 metres ([sounds.rivet](sounds.rivet)); their makers are in [credits.toml](credits.toml). The makers of the farm's and the valley's pictures stand in the credits of [their](../../kits/war/credits.toml) [kits](../../kits/valley/credits.toml). The truck's engine is the [road's](../road/README.md), worked out by a program.

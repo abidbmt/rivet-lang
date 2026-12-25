@@ -438,8 +438,8 @@ print(\"{total}\")
         let until = from + text[from..].find("end").unwrap();
         text[from..until].to_string()
     };
-    assert!(!steps(&file).contains("GUN.damage"), "read once, before");
+    assert!(!steps(&file).contains("GUN[1]"), "read once, before");
     file.in_studio = Some("rivet/check".into());
     let text = steps(&file);
-    assert!(text.contains("GUN.damage"), "{text}");
+    assert!(text.contains("GUN[1]"), "{text}");
 }

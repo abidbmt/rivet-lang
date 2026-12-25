@@ -1,6 +1,6 @@
 //! Where values live in the Luau, at `-O1`: the layout the writer follows.
 //!
-//! Three choices, each invisible to the Rivet program:
+//! Four choices, each invisible to the Rivet program:
 //!
 //! - **An enum field keeps its case in the struct's own fields.** A struct
 //!   field holding an enum whose cases have values is the case's name, and
@@ -19,6 +19,13 @@
 //!   place in the list. This is the layout fast hand-written Luau uses (pain
 //!   36): `enemies.position[i]` instead of `enemies[i].position`.
 //!
+//! - **A plain struct is an array.** `Mob(at: spot, health: 20)` is
+//!   `{spot, 20}` and `mob.health` is `mob[2]`, unless something besides the
+//!   Luau written here sees the table, which then keeps its fields' names
+//!   (`Program::seen`). Reading a place is as quick as reading a name, the
+//!   table takes half the memory, and nothing has to be proven of where the
+//!   struct goes.
+//!
 //! - **A value struct of constants is made once.** `Cell(x: 2, y: 0)` inside
 //!   a loop or a function is a local at the top, made as the module starts,
 //!   since its pool would give the same table each time anyway.
@@ -31,6 +38,9 @@ use crate::fast::{HashMap, HashSet};
 use crate::effects::{Analysis, all_blocks, stmt_roots};
 use crate::typed::*;
 use crate::types::Ty;
+
+/// Luau reads a place up to this one in one step (`LOP_GETTABLEN`).
+const MOST_PLACES: usize = 256;
 
 #[derive(Default)]
 pub struct Storage {
@@ -56,6 +66,10 @@ pub struct Storage {
     /// is made once at the top and read from its local there
     /// (`luau::made_once`).
     pub made_once: bool,
+    /// The plain structs written as an array, `{at, 20}`, each with its Luau
+    /// keys in the order of their places: a read is one step whatever holds
+    /// the struct, and its table takes half the memory (`Program::seen`).
+    pub arrays: HashMap<StructId, Vec<String>>,
     /// What the program's code changes, which finding these took.
     pub effects: Option<Analysis>,
 }
@@ -75,6 +89,12 @@ impl Storage {
             TExprKind::Local(l) => self.items.get(&l).copied(),
             _ => None,
         }
+    }
+
+    /// Where a struct written as an array keeps a key, counted from 1.
+    pub fn place(&self, s: StructId, key: &str) -> Option<usize> {
+        let keys = self.arrays.get(&s)?;
+        Some(1 + keys.iter().position(|k| k == key).expect("a field"))
     }
 
     /// The Luau keys a flat field's slots take, after its own.
@@ -311,6 +331,13 @@ pub fn storage(p: &Program, effects: Analysis) -> Storage {
     whole_reads(p, &parents, &mut out);
     cases_in_parts(p, &parents, &mut out);
     columns(p, &blocks, &effects, &parents, &mut out);
+    for (s, seen) in p.seen().into_iter().enumerate() {
+        let s = s as StructId;
+        let keys = out.keys(p, s);
+        if !seen && !keys.is_empty() && keys.len() <= MOST_PLACES {
+            out.arrays.insert(s, keys);
+        }
+    }
     out.entity_rows = true;
     out.made_once = true;
     out.effects = Some(effects);

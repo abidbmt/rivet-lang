@@ -2,7 +2,7 @@ use map.{base_of}
 use play.{command}
 use sides.{Side}
 use fight.{sees}
-use squads.{Squad, everyone}
+use squads.{everyone, on_field}
 
 -- What a player gains in the depot whose machine lies, beside an honest one.
 
@@ -12,7 +12,7 @@ let RUN = 1
 fn men_of(side: Side) -> [int] {
     let men: [int] = []
 
-    for squad in Squad {
+    for squad in on_field {
         if squad.side == side {
             men.push(squad.id)
         }

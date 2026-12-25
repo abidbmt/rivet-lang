@@ -3,14 +3,14 @@ use banks.{on_bank}
 use dressed.{dressed}
 use field.{LONG, WIDE}
 use valley_kit.{Hills, draw_hills}
-use kit.{Shapes, copied as farm_copied, finished, place_of, shape}
 use numbers.{METRE}
-use pieces.{Stood, chance, one_of}
 use valley_kit.squares.{draw_near, put}
 use under.{Under, off_road, under}
 use valley.{Place, field, flats}
 use valley_kit.shapes.{copied, copies, far_shape, shapes, tint}
 use wires.{hang_wires}
+use war_kit.pieces.{Stood, chance, one_of}
+use war_kit.shapes.{Shapes, copied as farm_copied, finished, place_of, shape}
 
 -- The valley as each player's machine puts it up for itself, over the boxes of field.rivet. The server needs none of it.
 

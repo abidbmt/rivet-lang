@@ -1,0 +1,23 @@
+-- A shape of the kit and where it goes, and chance that is the same on every screen.
+
+-- A shape and where it stands, in metres.
+pub struct Stood {
+    name: string
+    at: CFrame
+    size: Vector3 = Vector3.one
+}
+
+-- The same number between 0 and 1 for the same place, whoever asks and whenever.
+pub fn chance(x: number, z: number, which: int) -> number {
+    let mixed = math.sin(x * 127.1 + z * 311.7 + which * 74.7) * 43758.5453
+    mixed - math.floor(mixed)
+}
+
+-- Which of a list.
+pub fn one_of(names: [string], roll: number) -> string {
+    names[math.min(math.floor(roll * names.len()) + 1, names.len())]
+}
+
+pub fn near_to(a: number, b: number) -> bool {
+    math.abs(a - b) < 0.03
+}

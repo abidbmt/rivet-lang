@@ -28,7 +28,8 @@ use screens.{show_screens}
 use sticks.{bend, feet_and_power, flown_by}
 use voice.{too_low, too_slow}
 use world.{build_world, drawn_at, move_world, origin, place_of, show_air}
-use tracers.{begin_tracers, bursts, end_tracers, show_gun}
+use tracers.{begin_tracers, end_tracers, show_gun}
+use blast.{breaks_apart, crashes}
 use units.{STUD, studs}
 use wheels.{Broke, RUNWAY, floor_at, holds_back, holds_speed, on_runway}
 use legs.{Legs, drop_legs, legs, show_legs, soles}
@@ -468,7 +469,7 @@ client fn hears(said: Said) {
                 news_until = os.clock() + 4
             }
         }
-        Breaks(of) => blows_up(of, own)
+        Breaks(of) => blows_up(of, own, on_ground: true)
         Launches(by) => leaves_there(place_now(by), place_now(own))
         Bursts(by, at, of) => {
             bursts_there(at, place_now(own))
@@ -497,11 +498,12 @@ client fn place_now(id: int) -> Vector3 {
     (if id == screen.own()?.id { its.near } else { its.track.near }).body.at
 }
 
-client fn blows_up(id: int, own: int) {
+client fn blows_up(id: int, own: int, on_ground: bool = false) {
     let its = screen.at.thing(id) ?? return
-    let there = (if id == own { its.near } else { its.track.near }).body.at
-    bursts(there)
+    let body = (if id == own { its.near } else { its.track.near }).body
+    let there = body.at
     let me = screen.own()?.near.body.at ?? there
+    if on_ground { crashes(there) } else { breaks_apart(there, body.speed, me) }
     hear_lost(if id == own { nil } else { there - me })
 }
 

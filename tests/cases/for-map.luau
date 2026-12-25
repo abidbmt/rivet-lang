@@ -34,16 +34,16 @@ end
 
 print(left)
 print(rivet_map_len(scores))
-local listeners: {any} = {[1] = {name = "a", heard = 0}, [2] = {name = "b", heard = 0}}
+local listeners: {any} = {[1] = {"a", 0}, [2] = {"b", 0}}
 
 for _, l: {any} in listeners do
-	l.heard += 1
+	l[2] += 1
 end
 
 local heard: number = 0
 
 for _, l: {any} in listeners do
-	heard = heard + l.heard
+	heard = heard + l[2]
 end
 
 print(heard)

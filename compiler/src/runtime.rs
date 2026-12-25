@@ -1220,6 +1220,33 @@ pub fn life(defer: bool, end_written: bool) -> String {
     }
 }
 
+/// Sets an attribute of a tag struct whose texts may be so long that they
+/// don't fit in what Roblox holds for an Instance (`crate::attributes`), and
+/// says so where the game's code sets it: Roblox's own words name neither the
+/// Instance nor the field.
+const SET_ATTRIBUTE: &str = r##"local function rivet_set_attribute(i: Instance, name: string, value: any, level: number?)
+	local set, why = pcall(i.SetAttribute, i, name, value)
+	if set then
+		return
+	end
+	if string.find(why, "total payload", 1, true) ~= nil then
+		why = `no room for \`{name}\` in {i:GetFullName()}: an Instance's attributes hold 1,024 bytes, and a text takes its letters and 4 more. Keep long texts elsewhere, such as in a \`synced var\``
+	end
+	error(why, level or 2)
+end
+"##;
+
+/// `TAGS`, for a side that sets such a struct when `asked`.
+pub fn tags(asked: bool) -> String {
+    if !asked {
+        return TAGS.to_string();
+    }
+    let set = "i:SetAttribute(name, value)";
+    debug_assert!(TAGS.contains(set));
+    let tags = TAGS.replacen(set, "rivet_set_attribute(i, name, value, 3)", 1);
+    format!("{SET_ATTRIBUTE}{tags}")
+}
+
 /// Tag structs (`tag struct Rock: BasePart`): an Instance with the tag
 /// `Rock`, of the class, is a Rock, and its fields are its attributes.
 /// `rivet_tag` sets the attributes given, then the tag, so whoever hears the
@@ -1228,7 +1255,7 @@ pub fn life(defer: bool, end_written: bool) -> String {
 /// its own thread, then for each that gets it, once until it loses it.
 /// `rivet_watch_tag` runs a followed set when a field changes on any Rock,
 /// or when the Rocks change.
-pub const TAGS: &str = r##"local rivet_tags = game:GetService("CollectionService")
+const TAGS: &str = r##"local rivet_tags = game:GetService("CollectionService")
 local function rivet_tag(i: Instance, tag: string, ...: any): any
 	for k = 1, select("#", ...), 2 do
 		local name, value = select(k, ...)
@@ -4728,7 +4755,7 @@ type RivetSet = {
 @hear local function rivet_set(hears: boolean?): RivetSet
 @hear 	return { list = {}, live = {}, dead = 0, one = nil, hears = hears }
 end
-local function rivet_show_each(set: RivetSet, item: any?, field: string?)
+local function rivet_show_each(set: RivetSet, item: any?, field: any?)
 	local list, live = set.list, set.live
 	for j = 1, #list do
 		local show = list[j]
@@ -4738,7 +4765,7 @@ local function rivet_show_each(set: RivetSet, item: any?, field: string?)
 	end
 end
 -- Small enough that Luau writes it in place at -O2.
-local function rivet_show(set: RivetSet, item: any?, field: string?)
+local function rivet_show(set: RivetSet, item: any?, field: any?)
 	local one = set.one
 	if one ~= nil then
 		one(item, field)
@@ -4747,7 +4774,7 @@ local function rivet_show(set: RivetSet, item: any?, field: string?)
 	end
 end
 -- What follows several of the changes runs once.
-local function rivet_show_sets(item: any?, field: string?, ...: RivetSet)
+local function rivet_show_sets(item: any?, field: any?, ...: RivetSet)
 	local ran = {}
 	for i = 1, select("#", ...) do
 		local set = select(i, ...)
@@ -5349,7 +5376,7 @@ local function rivet_made(row: any, instance: Instance)
 	end
 end
 @fields-begin
-local function rivet_field(row: any, set: (any) -> (), field: string)
+local function rivet_field(row: any, set: (any) -> (), field: any)
 	local fields = row.fields
 	if fields == nil then
 		row.fields = { [field] = set }
@@ -5412,7 +5439,7 @@ end
 			end
 		end
 	end
-	local function run(item: any?, field: string?)
+	local function run(item: any?, field: any?)
 @fields-begin
 		-- One item's field changed: its row's properties that read it are
 		-- set again, and the row stays. Anything else runs the whole list.
@@ -5672,7 +5699,7 @@ pub fn rows(fields: bool, order: bool, own: bool, of: Screens) -> String {
         params += "own: boolean, ";
     }
     if fields {
-        params += "fields: { [string]: boolean }?, ";
+        params += "fields: { [any]: boolean }?, ";
     }
     if of.costs {
         params += "name: string?, ";

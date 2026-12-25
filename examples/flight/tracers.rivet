@@ -1,6 +1,7 @@
+use blast.{Blaze, blaze, loses_fuel}
 use flight.{Body}
 use gun.{Gun, Shot, leaves, round_at}
-use smoke.{Clouds, Smoke, leave, smoke}
+use smoke.{Clouds, Kind, Smoke, leave, smoke}
 use units.{studs}
 use world.{drawn_at, place_of}
 
@@ -12,6 +13,10 @@ struct Trailing {
     -- What a hit one leaves behind it as it flies, and what rises from it where it lies or rolls.
     smoke: Smoke? = nil
     rises: ParticleEmitter
+
+    -- The fuel that burns behind it for a moment once it falls, and whether it did fall.
+    blaze: Blaze? = nil
+    fell: bool = false
     fire: ParticleEmitter
     flash: Part
     light: PointLight
@@ -20,6 +25,17 @@ struct Trailing {
     shots: [Shot] = []
     last: int = 0
 }
+
+-- What a hit one leaves behind it: grey enough that a look along it isn't into a black hole.
+client let HURT = Kind(
+    color: ColorSequence(Color3.fromRGB(58, 56, 56), Color3.fromRGB(95, 94, 95)),
+    each: 5,
+    strays: 3,
+    small: 7,
+    large: 30,
+    clear: 0.85,
+    seconds: 4,
+)
 
 client let rounds: [Part] = []
 client let trailing: [int: Trailing] = [:]
@@ -107,6 +123,10 @@ pub client fn show_gun(id: int, body: Body, gun: Gun, eye: Vector3, now: number,
         its.smoke?.clear()
         its.rises.Clear()
         its.fire.Clear()
+
+        for it in its.blaze?.smokes ?? [] {
+            it.clear()
+        }
     }
 
     -- Thin at first, and black and thick once it falls.
@@ -116,12 +136,32 @@ pub client fn show_gun(id: int, body: Body, gun: Gun, eye: Vector3, now: number,
     its.rises.Rate = 25 + gun.hurt * 60
 
     if smokes and flies {
-        let black = its.smoke ?? smoke(Color3.fromRGB(40, 40, 44), 12, 5, 7, 32, 0.8, 4)
+        let black = its.smoke ?? smoke(HURT, 12)
         its.smoke = black
-        black.thin(if gun.falls > 0 { 0.5 } else { math.lerp(0.85, 0.6, gun.hurt) })
+        black.thin(if gun.falls > 0 { 0.66 } else { math.lerp(0.88, 0.72, gun.hurt) })
         black.along(its.seat.Position, (its.seat.Position - eye).Magnitude)
     } else {
         its.smoke?.stop()
+    }
+
+    if gun.falls > 0 and not its.fell {
+        its.blaze = blaze(now, (its.seat.Position - eye).Magnitude)
+    }
+
+    its.fell = gun.falls > 0
+
+    if let burning = its.blaze {
+        for it in burning.smokes {
+            if loses_fuel(burning, now) {
+                it.along(its.seat.Position, 0)
+            } else {
+                leave(it, 4)
+            }
+        }
+
+        if not loses_fuel(burning, now) {
+            its.blaze = nil
+        }
     }
 
     -- The steps since the last frame. After a pause the old ones are left out.
@@ -185,19 +225,4 @@ pub client fn end_tracers(here: Set[int]) {
             trailing.remove(id)
         }
     }
-}
-
--- A cloud where one was brought down.
-pub client fn bursts(at: Vector3) {
-    let seat = glows(Vector3(1, 1, 1), Color3.new(0, 0, 0))
-    seat.Transparency = 1
-    seat.CFrame = CFrame(drawn_at(at))
-    let fire = puffs(seat, Color3.fromRGB(255, 170, 70), 30, 60, 0.7)
-    let smoke = puffs(seat, Color3.fromRGB(50, 50, 54), 30, 90, 4)
-    fire.LightEmission = 1
-    fire.Speed = NumberRange(20, 60)
-    smoke.Speed = NumberRange(10, 30)
-    fire.Emit(24)
-    smoke.Emit(30)
-    Debris.AddItem(seat, 5)
 }

@@ -7,11 +7,11 @@ use numbers.{METRE, numbers}
 use officer.{officer_thinks}
 use plans.{scouts_look}
 use people.{Evening, Role, Squad, Trooper}
-use soldier.{Side}
 use squads.{squads_think}
 use truck.{Run, Truck}
 use valley.{Place}
 use ways.{Leg, ways}
+use war_kit.uniforms.{Side}
 
 -- An evening without bodies: the same rules, minds, walls and ways, and dice for the bullets. A step is a second.
 

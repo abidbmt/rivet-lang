@@ -1,0 +1,312 @@
+"""A request to the owner's PC: what it has to say, and whether the same was asked before. `watch.py --job` reads it,
+plays it here and lets it go out."""
+import concurrent.futures, datetime, glob, hashlib, os, re
+
+TOP = "/mnt/project-files"
+MACHINE = f"{TOP}/rivet/overhaul/trials/play-machine"
+
+FORM = '''A request is a file named <task>-<name>-<number>.md. It begins with these lines, and free text may follow them:
+
+    # 91: are the farm's mended things right from close by
+
+    Place: /mnt/project-files/rivet/overhaul/trials/farm-look/places/farm-things-5.rbxl
+    Plays: nobody
+    Camera: the game's
+    From: "THING: bale"
+    Film: 0 to 40 s
+    Stills: 2, 5.5, 9, 12.5
+    Question: does the basket in the yard have a woven floor?
+
+Place    one place. If there is no such file yet, it is built from the game's folder.
+Plays    `nobody`, `a program` (the game's folder holds it, or `--play` names it), or `the keys`, with the steps in a
+         block of code below: `wait 0.5`, `down W`, `up W`, `press R`, `mouse click left`, `mouse down right`.
+Camera   `the game's`, also when the test's own code moves it; `at 10 5 20 to 0 5 0`, in studs; or `on Truck from 0 6 20`,
+         which goes with the thing of that name: to its right, up, and behind it.
+From     the words of the output at which second 0 is, for the film and for the keys. Without this line it is when the
+         player joins. What a real computer loads takes longer than here, so let the test say when it begins. For a
+         game with `rivet.loading`, a file `film.rivet` beside the others is enough:
+
+             use rivet.loading.{loaded}
+
+             client {
+                 spawn {
+                     await loaded()
+                     print("SEEN")
+                 }
+             }
+Film     from when to when, in seconds.
+Stills   at which seconds. The check here draws them, and more up to six.
+Question one line, one question. What else to look at goes into the text below.
+Run      in place of Film, Camera and Stills when only numbers or the output are wanted: `Run: 0 to 80 s`.
+Again    only for a place that was filmed already: why the film that is there doesn't answer.'''
+
+FIELDS = ("Place", "Plays", "Camera", "From", "Film", "Stills", "Question", "Run", "Again", "Checked")
+LINE = re.compile(rf"^\**({'|'.join(FIELDS)}):\**[ \t]*(.*?)[ \t]*$", re.M)
+NUMBER = r"-?\d+(?:\.\d+)?"
+SPAN = re.compile(rf"({NUMBER}) to ({NUMBER}) s")
+AT = re.compile(rf"at ({NUMBER}) ({NUMBER}) ({NUMBER}) to ({NUMBER}) ({NUMBER}) ({NUMBER})")
+ON = re.compile(rf"on (.+) from ({NUMBER}) ({NUMBER}) ({NUMBER})")
+
+DIGITS = "Zero One Two Three Four Five Six Seven Eight Nine".split()
+KEYS = {"Shift": "LeftShift", "Ctrl": "LeftControl", "Control": "LeftControl", "Alt": "LeftAlt", "Enter": "Return",
+        "Esc": "Escape", **{str(n): name for n, name in enumerate(DIGITS)}}
+BUTTONS = {"left": "MouseLeftButton", "right": "MouseRightButton", "middle": "MouseMiddleButton"}
+
+# Where the camera of a request stands, here and on the PC: the same lines of Luau. `workspace` is the player's own.
+EYE = """local function eye(workspace, CFrame, Vector3)
+{}
+end
+"""
+STANDS = "\treturn CFrame.lookAt(Vector3.new({}, {}, {}), Vector3.new({}, {}, {}))"
+GOES = """	local thing = workspace:FindFirstChild("{}", true)
+	if thing == nil then
+		return nil
+	end
+	local at = if thing:IsA("Model") then thing:GetPivot() else thing.CFrame
+	local ahead = Vector3.new(at.LookVector.X, 0, at.LookVector.Z)
+	if math.abs(ahead.X) + math.abs(ahead.Z) < 0.01 then
+		ahead = Vector3.new(0, 0, -1)
+	end
+	local from = CFrame.lookAt(at.Position, at.Position + ahead) * Vector3.new({}, {}, {})
+	return CFrame.lookAt(from, at.Position)"""
+ON_THE_PC = """
+## The camera, for the PC
+
+Run on the client once play has begun:
+
+```lua
+{}game:GetService("RunService"):BindToRenderStep("RivetFilm", 2001, function()
+	local at = eye(workspace, CFrame, Vector3)
+	if at then
+		workspace.CurrentCamera.CFrame, workspace.CurrentCamera.FieldOfView = at, 70
+	end
+end)
+```
+"""
+
+
+class Job:
+    def __init__(self, path):
+        self.path = os.path.abspath(path)
+        self.name = os.path.basename(path).removesuffix(".md")
+        self.text = open(path, encoding="utf-8").read()
+        self.fields = {}
+        self.wrong = []
+        for name, value in LINE.findall(self.text):
+            if name in self.fields:
+                self.wrong.append(f"`{name}:` stands there twice. One request asks one thing of one place.")
+            self.fields[name] = value
+        self.place = self.fields.get("Place", "").strip("`")
+        self.question = self.fields.get("Question", "")
+        self.starts = self.fields.get("From", "").strip("`").strip('"')
+        self.runs = "Run" in self.fields
+        self.steps, self.stills, self.eye, self.on = [], [], None, None
+        # How far the camera is from the thing it goes with, in studs.
+        self.far = 0.0
+        self.since = self.until = 0.0
+        self.read()
+
+    def read(self):
+        lacks = self.wrong.append
+        if not re.fullmatch(r"\d+-[\w-]+-\d+", self.name):
+            lacks(f"The file is called {self.name}.md, and has to be <task>-<name>-<number>.md.")
+        needs = ["Place", "Plays", "Question"] + (["Run"] if self.runs else ["Camera", "Film", "Stills"])
+        for name in needs:
+            if not self.fields.get(name):
+                lacks(f"No `{name}:` line.")
+        for name in ("Film", "Camera", "Stills"):
+            if self.runs and name in self.fields:
+                lacks(f"`Run:` is for numbers alone, and `{name}:` is there too.")
+        if self.place and not re.fullmatch(rf"{TOP}/\S+\.rbxlx?", self.place):
+            lacks(f"`Place:` is one path under {TOP}/ that ends in .rbxl, and nothing else on its line.")
+        if self.question and (self.question.count("?") != 1 or not self.question.endswith("?")):
+            lacks("`Question:` is one question on one line, with one question mark at its end.")
+        if "From" in self.fields and not self.starts:
+            lacks("`From:` names no words of the output.")
+        self.read_time()
+        self.read_camera()
+        self.read_plays()
+
+    def read_time(self):
+        name = "Run" if self.runs else "Film"
+        said = self.fields.get(name)
+        if not said:
+            return
+        span = SPAN.fullmatch(said)
+        if not span or not 0 <= float(span[1]) < float(span[2]):
+            self.wrong.append(f"`{name}:` says from when to when, as `{name}: 0 to 40 s`.")
+            return
+        self.since, self.until = float(span[1]), float(span[2])
+        said = self.fields.get("Stills")
+        if self.runs or not said:
+            return
+        numbers = re.split(r",\s*", said.removesuffix(" s"))
+        if not all(re.fullmatch(NUMBER, n) for n in numbers):
+            self.wrong.append("`Stills:` are seconds with commas between them, as `Stills: 2, 5.5, 9`.")
+            return
+        self.stills = sorted(set(map(float, numbers)))
+        for at in self.stills:
+            if not self.since <= at <= self.until:
+                self.wrong.append(f"The still at {at:g} s is outside the film, {self.since:g} to {self.until:g} s.")
+
+    def read_camera(self):
+        said = self.fields.get("Camera")
+        if not said or said == "the game's":
+            return
+        if at := AT.fullmatch(said):
+            if at.group(1, 2, 3) == at.group(4, 5, 6):
+                self.wrong.append("The camera looks at the point where it stands.")
+            self.eye = EYE.format(STANDS.format(*at.groups()))
+        elif on := ON.fullmatch(said):
+            self.on = on[1].strip("`\"")
+            if '"' in self.on or "\\" in self.on or not any(map(float, on.group(2, 3, 4))):
+                self.wrong.append("`Camera: on` takes a name, and a point that isn't the thing itself.")
+            self.far = sum(float(v) ** 2 for v in on.group(2, 3, 4)) ** 0.5
+            self.eye = EYE.format(GOES.format(self.on, *on.group(2, 3, 4)))
+        else:
+            self.wrong.append("`Camera:` is `the game's`, `at 10 5 20 to 0 5 0` or `on Truck from 0 6 20`.")
+
+    def read_plays(self):
+        said = self.fields.get("Plays")
+        block = re.search(r"^```\w*\n(.*?)^```", self.text, re.M | re.S)
+        if said not in (None, "", "nobody", "a program", "the keys"):
+            self.wrong.append("`Plays:` is `nobody`, `a program` or `the keys`.")
+        if said != "the keys":
+            return
+        if not block:
+            self.wrong.append("`Plays: the keys`, and no block of code says which.")
+            return
+        for line in block[1].splitlines():
+            for one in re.sub(r"\(.*|\s{2,}\S.*", "", line.strip()).split(","):
+                if one.strip():
+                    self.read_step(one.strip())
+        ends = sum(value for verb, value in self.steps if verb == "wait")
+        if self.until and ends > self.until:
+            self.wrong.append(f"The keys go on until {ends:g} s, and the film ends at {self.until:g} s.")
+        if not any(verb != "wait" for verb, _ in self.steps):
+            self.wrong.append("The keys press nothing.")
+
+    def read_step(self, said):
+        if m := re.fullmatch(r"wait (\d+(?:\.\d+)?)", said):
+            self.steps.append(("wait", float(m[1])))
+        elif m := re.fullmatch(r"mouse (click|down|up) (left|right|middle)", said):
+            self.steps.append(({"click": "press", "down": "hold", "up": "release"}[m[1]], BUTTONS[m[2]]))
+        elif m := re.fullmatch(r"(press|down|up) (\w+)", said):
+            key = KEYS.get(m[2], m[2][:1].upper() + m[2][1:])
+            if key == "One":
+                self.wrong.append("The 1 key can't be sent: Studio keeps it for itself.")
+            self.steps.append(({"press": "press", "down": "hold", "up": "release"}[m[1]], key))
+        else:
+            self.wrong.append(f"No step `{said}`: there are wait, down, up, press, and mouse click, down and up.")
+
+    def six(self):
+        """The stills it asks for, and between them so many more that there are six."""
+        out = list(self.stills)
+        while len(out) < 6:
+            edges = sorted({self.since, *out, self.until})
+            a, b = max(zip(edges, edges[1:]), key=lambda two: two[1] - two[0])
+            out.append(round((a + b) / 2, 1))
+            if b - a < 0.4:
+                break
+        return sorted(set(out))
+
+
+def digest(path):
+    sums = hashlib.sha256()
+    with open(path, "rb") as f:
+        while part := f.read(1 << 20):
+            sums.update(part)
+    return sums.hexdigest()[:8]
+
+
+def digest_of(game):
+    """What a game's folder is, without what was built from it."""
+    sums = hashlib.sha256()
+    for where, folders, files in os.walk(game):
+        folders[:] = sorted(f for f in folders if f != "build")
+        for file in sorted(files):
+            path = os.path.join(where, file)
+            sums.update(f"{os.path.relpath(path, game)} {digest(path)}\n".encode())
+    return sums.hexdigest()
+
+
+def results(name):
+    """What the PC brought for a request, wherever it lies now."""
+    found = [f for f in glob.glob(f"{MACHINE}/done/{name}/*") if not f.endswith(".md")]
+    found += glob.glob(f"{TOP}/{name}-*") + glob.glob(f"{TOP}/rivet/overhaul/films/*/*/{name}*")
+    # `farm-look-1` is no result of `farm-look`.
+    return sorted(f for f in found if not re.match(r"-\d", os.path.basename(f)[len(name):]) or f.startswith(MACHINE))
+
+
+def drew(files):
+    """The first line of a result that says whether Roblox drew."""
+    for file in files:
+        if file.endswith(".txt"):
+            with open(file, encoding="utf-8", errors="replace") as f:
+                if said := re.search(r"^DREW: .*", f.read(4000), re.M):
+                    return said[0]
+    return None
+
+
+def asked_before(job, build):
+    """Every request for this place that waits, or whose results show this build of it: its name, its question, its
+    results."""
+    built = os.path.getmtime(job.place)
+
+    def pages_in(folder):
+        return [one.path for one in os.scandir(folder) if one.name.endswith(".md") and one.name not in ("README.md", job.name + ".md")]
+
+    def same(page):
+        with open(page, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        if job.place not in text:
+            return None
+        name = os.path.basename(page).removesuffix(".md")
+        files = results(name)
+        known = re.search(r"^Checked: .*\bplace ([0-9a-f]{8})\b", text, re.M)
+        # The page may be older than its place, so the results' own time says which build they show.
+        if files and (known[1] != build if known else min(map(os.path.getmtime, files)) < built):
+            return None
+        if not files and "/queue/" not in page:
+            return None
+        asked = re.search(r"^\**Questions?:\**\s*(.*)", text, re.M)
+        return name, asked[1] if asked else "?", files
+
+    # The project's folder is a network's, where each question takes a while.
+    with concurrent.futures.ThreadPoolExecutor(48) as pool:
+        folders = [f"{MACHINE}/queue", f"{MACHINE}/done", *(one.path for one in os.scandir(f"{MACHINE}/done") if one.is_dir())]
+        pages = sorted(sum(pool.map(pages_in, folders), []))
+        return [one for one in pool.map(same, pages) if one]
+
+
+def refused(job, build):
+    """Why it needn't go out: the film is there, or the request waits already."""
+    if job.fields.get("Again"):
+        return []
+    out = []
+    for name, asked, files in asked_before(job, build):
+        line = drew(files)
+        if not files:
+            out.append(f"{name} waits, and is of the same place. It asks: {asked}")
+        elif not (line and line.startswith("DREW: NO")):
+            out.append(f"{name} has filmed this build already. It asked: {asked}\n"
+                       + "\n".join(f"      {f}" for f in [*files[:8], *([line] if line else [])]))
+    if out:
+        out.append("Answer from what is there, or say in an `Again:` line why it doesn't answer.")
+    return out
+
+
+def send(job, build, sees):
+    """Puts it into the PC's row, with what was seen here and the camera for the PC."""
+    to = f"{MACHINE}/queue/{job.name}.md"
+    for there in (to, f"{MACHINE}/done/{job.name}", f"{MACHINE}/done/{job.name}.md"):
+        if os.path.exists(there):
+            return None, f"{there} is there already. Give yours the next number."
+    now = datetime.datetime.now(datetime.timezone.utc)
+    text = LINE.sub(lambda m: "" if m[1] == "Checked" else m[0], job.text).rstrip()
+    said = f"Checked: {now.day} {now:%B %H:%M} UTC, without Studio, place {build}: {sees}"
+    # After the last of its lines, so that they stay together.
+    last = max(m.end() for m in LINE.finditer(text))
+    with open(to, "w", encoding="utf-8") as f:
+        f.write(text[:last] + "\n" + said + text[last:] + "\n" + (ON_THE_PC.format(job.eye) if job.eye else ""))
+    return to, None

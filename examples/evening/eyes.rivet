@@ -1,7 +1,8 @@
-use field.{Field, SEEN}
+use field.{SEEN}
 use numbers.{METRE, numbers}
 use people.{Evening, Known, Trooper, View}
 use weather.{daylight}
+use war_kit.{Field}
 
 -- What programs make out of the other side, each once a second and a few of them in each step: whom they see, whom they
 -- only know of from their mates, and whom they mind.

@@ -1,0 +1,97 @@
+-- A struct that Roblox is given or gives as an `any`, and each it holds, keep their fields' names.
+
+struct Inner {
+    left: int
+}
+
+struct Sent {
+    name: string
+    inner: Inner
+    more: [Inner]
+}
+
+struct Got {
+    name: string
+    left: int?
+}
+
+struct Rung {
+    name: string
+    left: int? = nil
+    times: int
+}
+
+-- One that only generic code gives as an `any`, by the type that stands in its `T`'s place.
+struct Hand {
+    left: int
+    grip: string
+}
+
+struct Taped {
+    at: number
+    many: int
+}
+
+struct Tape[T] {
+    last: T
+
+    fn text(self) -> string {
+        text_of(self.last)
+    }
+}
+
+struct Deck {
+    tape: Tape[Taped]
+}
+
+fn text_of[T](value: T) -> string {
+    HttpService.JSONEncode(value)
+}
+
+-- One no `any` holds: an array.
+struct Own {
+    name: string
+    left: int
+}
+
+let bell = BindableEvent()
+var heard: Rung? = nil
+let own: [Own] = []
+
+on bell.Event |what: Rung| {
+    heard = what
+}
+
+test("Roblox reads a struct's fields by their names") {
+    let sent = Sent(name: "a", inner: Inner(left: 1), more: [Inner(left: 2), Inner(left: 3)])
+    let text = HttpService.JSONEncode(sent)
+    expect(string.find(text, "\"name\"") != nil)
+    expect(string.find(text, "\"left\":3") != nil)
+}
+
+test("Roblox's own table is a struct") {
+    let got: Got = HttpService.JSONDecode("\{\"name\":\"b\",\"left\":4\}")
+    expect(got.name == "b")
+    expect(got.left == 4)
+}
+
+test("a struct goes through a BindableEvent whole") {
+    bell.Fire(Rung(name: "c", times: 2))
+    await task.wait(0.1)
+    expect(heard?.name == "c")
+    expect(heard?.left == nil)
+    expect(heard?.times == 2)
+}
+
+test("generic code gives Roblox a struct") {
+    expect(string.find(text_of([Hand(left: 7, grip: "firm")]), "\"grip\":\"firm\"") != nil)
+
+    let deck = Deck(tape: Tape(last: Taped(at: 2.5, many: 3)))
+    expect(string.find(deck.tape.text(), "\"many\":3") != nil)
+}
+
+test("one of the game's own is an array") {
+    own.push(Own(name: "d", left: 5))
+    own[1].left += 1
+    expect("{own[1].name} {own[1].left}" == "d 6")
+}
