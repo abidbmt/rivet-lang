@@ -1,0 +1,17 @@
+-- A `)` is missing in the last line. Guessing what was meant once stopped the compiler at the block above it.
+struct Crate {
+    size: int
+}
+
+let ups = [1: 2, 2: 4]
+
+spawn {
+    let crates = [Crate(size: 1), Crate(size: 2)]
+
+    crates
+        .retain(|crate|
+                ups[crate.size] == 4
+        )
+
+    print("never {crates.len(}")
+}

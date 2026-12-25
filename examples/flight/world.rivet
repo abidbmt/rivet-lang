@@ -1,6 +1,7 @@
-use clouds.{build_clouds, move_clouds}
+use clouds.{build_clouds, move_clouds, show_clouds}
 use field.{FIELD, build_field}
 use flight.{Body, axes}
+use glint.{build_glint, show_glint}
 use units.{STUD}
 
 -- A sea with nine islands in it, which comes again every 72 km: art/land.py makes their shapes and pictures. All of it
@@ -31,24 +32,10 @@ asset struct Land {
 
     @file("art/land-3.jpg")
     third: Image
-
-    @file("art/glitter.png")
-    glitter: Image
-
-    -- What place/MaterialService/Sea.rbxmx is made of.
-    @file("art/sea-color.jpg")
-    color: Image
-
-    @file("art/sea-normal.jpg")
-    normal: Image
-
-    @file("art/sea-rough.jpg")
-    rough: Image
 }
 
 let FAR = 16384
 let CELL = 4096
-let WAVE = 2048
 let AROUND = 72000 / STUD
 let SPECKS = 70
 let ROOM = 420
@@ -71,12 +58,9 @@ struct Isle {
 
 client let world = Folder(Name: "World", Parent: workspace)
 client let isles: [Isle] = []
-client let waves: [Instance] = []
-client var waves_at = Vector3(1e9, 0, 1e9)
 client let specks: [Instance] = []
 client let speck_at: [Vector3] = []
 client var sea: Part? = nil
-client var shine: Beam? = nil
 client var long = 0.35
 
 -- From the model's place to the drawn one.
@@ -158,50 +142,12 @@ client fn draw_large(thing: Instance, picture: string, at: Vector3) {
 }
 
 client fn build_sea() {
-    -- One plate to the end of sight, and near the player waves with light on them.
+    -- One plate to the end of sight. glint.rivet lays the waves and the sun's road on it.
     let water = plain(Vector3(2000, 1, 2000), SEA)
     water.Reflectance = 0.06
     BlockMesh(Scale: Vector3(600, 1, 600), Parent: water)
     sea = water
-
-    for k in 0..120 {
-        let wave = plain(Vector3(WAVE, 1, WAVE), Color3(1, 1, 1))
-        wave.Material = .Sand
-        wave.MaterialVariant = "Sea"
-
-        -- They end softly, in a circle. Against the sun the edge of the first ones shows, since only a solid part has its
-        -- gleam; but all of them solid end in dark steps, which one sees from everywhere.
-        let out = Vector2(k % 11 - 5, k // 11 - 5).Magnitude
-        wave.Transparency = math.clamp((out - 1) * 0.22, 0, 1)
-        waves.push(wave)
-    }
-
-    -- The sun on the water: Roblox's sea is flat, so its glitter is laid on it, towards the sun.
-    let bed = plain(Vector3.one, SEA)
-    bed.Name = "Shine"
-    bed.Transparency = 1
-    let near = Attachment(Name: "Near", Parent: bed)
-    let away = Attachment(Name: "Away", Parent: bed)
-
-    shine = Beam(
-        Attachment0: near,
-        Attachment1: away,
-        Texture: Land.glitter,
-        TextureMode: .Stretch,
-        TextureSpeed: 0,
-        LightEmission: 1,
-        LightInfluence: 0,
-        Segments: 24,
-        FaceCamera: false,
-        Color: ColorSequence(Color3.fromRGB(255, 238, 208)),
-        Transparency: NumberSequence([
-            NumberSequenceKeypoint(0, 1),
-            NumberSequenceKeypoint(0.3, 0.55),
-            NumberSequenceKeypoint(0.6, 0.45),
-            NumberSequenceKeypoint(1, 1),
-        ]),
-        Parent: bed,
-    )
+    build_glint(world)
 }
 
 -- What it is made of and painted with, to be loaded before one sees it.
@@ -224,7 +170,7 @@ pub client fn build_world() {
 
     for _ in 1..SPECKS {
         let speck = plain(Vector3(0.35, 0.35, 0.35), Color3(0.93, 0.95, 0.97))
-        speck.Transparency = 0.55
+        speck.Transparency = 0.85
         specks.push(speck)
         speck_at.push(Vector3(dice.NextNumber(), dice.NextNumber(), dice.NextNumber()) * ROOM)
     }
@@ -232,26 +178,6 @@ pub client fn build_world() {
 
 fn snapped(value: number, by: number) -> number {
     math.floor(value / by + 0.5) * by
-}
-
--- Where the sun is in the water: as far below the horizon as it stands over it.
-client fn move_shine(at: Vector3) {
-    let beam = shine ?? return
-    let from = beam.Attachment0 ?? return
-    let to = beam.Attachment1 ?? return
-    let sun = Lighting.GetSunDirection()
-    let flat = Vector3(sun.X, 0, sun.Z)
-    let high = math.max(at.Y, 30 / STUD)
-    let steep = math.asin(math.clamp(sun.Y, 0.05, 1))
-    let along = if flat.Magnitude > 0.01 { flat.Unit } else { Vector3.zAxis }
-    let near = high / math.tan(math.min(steep + 0.45, 1.45))
-    let away = math.min(high / math.tan(math.max(steep - 0.3, 0.03)), SEES * 0.8)
-    let turned = CFrame.fromMatrix(Vector3.zero, along, along.Cross(Vector3.yAxis) * -1, Vector3.yAxis * -1)
-    let foot = Vector3(at.X, 3, at.Z) - origin
-    from.WorldCFrame = turned + (foot + along * near)
-    to.WorldCFrame = turned + (foot + along * away)
-    beam.Width0 = Vector2(near, high).Magnitude * 0.8
-    beam.Width1 = Vector2(away, high).Magnitude * 0.8
 }
 
 -- Before anything else of a frame: where the world is around `at`.
@@ -299,21 +225,6 @@ pub client fn move_world(at: Vector3, speed: Vector3) -> bool {
         water.CFrame = CFrame(Vector3(at.X, -0.5, at.Z) - origin)
     }
 
-    let under = Vector3(snapped(at.X, WAVE), -0.2, snapped(at.Z, WAVE)) - origin
-
-    if under != waves_at {
-        waves_at = under
-        let places: [CFrame] = []
-
-        for k in 0..120 {
-            places.push(CFrame(under + Vector3(k % 11 - 5, 0, k // 11 - 5) * WAVE))
-        }
-
-        workspace.BulkMoveTo(waves, places, .FireCFrameChanged)
-    }
-
-    move_shine(at)
-
     -- The specks stand in the air; one that is left behind comes again in front. Each is drawn as long
     -- as it moves in a frame of a sixtieth, as an eye would see it.
     let shown: [CFrame] = []
@@ -340,8 +251,10 @@ pub client fn move_world(at: Vector3, speed: Vector3) -> bool {
     far
 }
 
--- How thick the air is: `misty` 0 is a clear day, 1 the middle of a cloud.
-pub client fn show_air(misty: number) {
+-- After the camera has its place: the clouds, the sun on the sea, and how thick the air is.
+pub client fn show_air(eye: CFrame) {
+    let misty = show_clouds(eye)
+    show_glint(eye.Position + origin, origin, 1 - misty)
     Lighting.FogEnd = math.exp(math.lerp(math.log(SEES), math.log(700), math.min(misty * 1.3, 1)))
     Lighting.FogColor = HAZE.Lerp(CLOUD, misty)
 }

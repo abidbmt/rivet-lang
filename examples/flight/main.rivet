@@ -3,7 +3,7 @@ use cockpit.{Cockpit, SEAT, cockpit, hide_cockpit, show_cockpit}
 use glass.{show_glass}
 use hear.{build_sound, hear_hit, hear_lost, hear_struck, listen, seat_of}
 use jet.{Jet, jet, show_jet, sit_in}
-use clouds.{show_clouds}
+use clouds.{all_clouds}
 use chase.{Eased, carried, flown_on, level_to}
 use dials.{Seen, Shown, build_dials, cover_until_loaded, show_dark, show_dials, show_news, show_sight}
 use flight.{Body, Inside, Stick, axes}
@@ -49,11 +49,7 @@ sky.before = |tick| {
 
 sky.run()
 
--- Roblox's shift lock would swallow Shift, which is the throttle.
-StarterPlayer.EnableMouseLockOption = false
-
 on Players.entered |player, stay| {
-    player.DevEnableMouseLock = false
     let mine = sky.add(player)
     begin(mine, sky.at.things(), true)
 
@@ -103,8 +99,8 @@ client input struct Keys {
     @keys(.T, .DPadDown, touch: "Friend")
     meet: bool
 
-    -- These two are for the mouse alone: Start and Select are Roblox's own on a controller, and do nothing here.
-    @keys(.Two, .ButtonStart, touch: nil)
+    -- These two are for the mouse alone, and do nothing on a controller.
+    @keys(.Two, .ButtonR1, touch: nil)
     chase: bool
 
     @keys(.N, .ButtonSelect, touch: nil)
@@ -640,7 +636,7 @@ client fn draw(dt: number) {
         camera.FieldOfView = math.lerp(70, 28, nearer)
     }
 
-    show_air(show_clouds(camera.CFrame))
+    show_air(camera.CFrame)
 
     if let own = mine {
         sit_in(own, inside_view and near.wreck == 0)
@@ -934,7 +930,7 @@ client {
     }
 
     screen.run()
-    await cover_until_loaded([all_of_it(), office!.model, mine!.model])
+    await cover_until_loaded([all_of_it(), all_clouds(), office!.model, mine!.model])
 }
 
 test("it runs: a player flies, the other is there") {

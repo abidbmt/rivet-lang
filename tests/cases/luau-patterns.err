@@ -1,0 +1,36 @@
+luau-patterns.rivet:4:25: error[values]: a `%` in a pattern says what the next character means, and nothing follows this one
+  4 | print(string.find(text, "50%") != nil)
+    |                         ^^^^^
+   help: `%%` is a percent sign: `"50%%"`
+luau-patterns.rivet:5:26: error[values]: this pattern opens a set with `[` and never closes it
+  5 | print(string.match(text, "[%a") ?? "")
+    |                          ^^^^^
+   help: `%[` is a `[` in the text
+luau-patterns.rivet:6:26: error[values]: `%b` takes two characters after it
+  6 | print(string.match(text, "%b(") ?? "")
+    |                          ^^^^^
+   help: `%b()` is from a `(` to the `)` that closes it
+luau-patterns.rivet:7:26: error[values]: `%f` takes a set after it
+  7 | print(string.match(text, "%f%a") ?? "")
+    |                          ^^^^^^
+   help: `%f[%w]` is where a word begins
+luau-patterns.rivet:8:26: error[values]: this pattern opens a `(` and never closes it
+  8 | print(string.match(text, "(%a+") ?? "")
+    |                          ^^^^^^
+   help: `%(` is a `(` in the text
+luau-patterns.rivet:9:26: error[values]: this pattern closes a `(` it never opened
+  9 | print(string.match(text, "%a+)") ?? "")
+    |                          ^^^^^^
+   help: `%)` is a `)` in the text
+luau-patterns.rivet:10:33: error[values]: a `%` in what `string.gsub` puts in goes before a digit, as in `%1`, or another `%`
+  10 | print(string.gsub(text, "fuel", "100% %x"))
+     |                                 ^^^^^^^^^
+    help: `%%` is a percent sign: `"100%% %%x"`
+luau-patterns.rivet:11:25: error[values]: this pattern opens a `(` and never closes it
+  11 | print(string.gsub(text, "(half", "full"))
+     |                         ^^^^^^^
+    help: `%(` is a `(` in the text
+luau-patterns.rivet:13:33: error[values]: a `%` in a pattern says what the next character means, and nothing follows this one
+  13 | let words = string.gmatch(text, "%")
+     |                                 ^^^
+    help: `%%` is a percent sign: `"%%"`

@@ -847,3 +847,36 @@ if MEASURE {
         }
     }
 }
+
+test("a player gets a car, and leaves it free for the next") {
+    let ana = await join("Ana")
+    let ben = await join("Ben")
+    let hers = seat_of(ana)
+    expect(hers != nil and seat_of(ben) != nil and hers != seat_of(ben))
+    expect(server.world.cars[hers!].there)
+
+    await leave(ana)
+    expect(holders.len() == 1)
+
+    let cem = await join("Cem")
+    expect(seat_of(cem) != nil and seat_of(cem) != seat_of(ben))
+}
+
+test("the ninth player waits, and gets the first car that is free") {
+    let all: [Player] = []
+
+    for n in 1..SEATS {
+        all.push(await join("P{n}"))
+    }
+
+    expect(holders.len() == SEATS)
+
+    let ninth = await join("Ninth")
+    expect(seat_of(ninth) == nil)
+
+    let freed = seat_of(all[3])!
+    await leave(all[3])
+    expect(seat_of(ninth) == freed)
+    expect(server.world.cars[freed].there)
+    expect(holders.len() == SEATS)
+}

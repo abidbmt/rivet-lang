@@ -1,0 +1,264 @@
+use units.{STUD}
+
+-- The waves of the sea, and the sun's road on them: pictures that lie still on the water, laid in strips round the eye. How
+-- strong the road is, is worked out for each piece of water: how many of its waves lean so that they throw the sun into the
+-- eye, by how often waves lean how far (Cox and Munk, 1954). So it lies where it does on a real sea, narrow and long under a
+-- low eye, wide under a high one, and its flashes stay on the water while the eye goes past them.
+
+asset struct Shine {
+    -- Waves by daylight: their backs are lighter than the sea, their fronts darker, and a few break.
+    @file("art/sea-waves.png")
+    waves: Image
+
+    -- The few steep waves that flash by themselves, and the many that gleam together.
+    @file("art/sea-flash.png")
+    flash: Image
+
+    @file("art/sea-gleam.png")
+    gleam: Image
+
+    -- The same from far away, where an eye sees no single wave.
+    @file("art/sea-flash-far.png")
+    flash_far: Image
+
+    @file("art/sea-gleam-far.png")
+    gleam_far: Image
+}
+
+-- Strips of water that point to the sun, side by side: `wide` metres from one to the next, for all that lies between `from`
+-- and `to` metres away. Each is twice as wide and soft to its sides, so that two make one brightness. They begin `behind`
+-- metres behind the eye.
+struct Net {
+    wide: number
+    from: number
+    to: number
+    long: number
+    behind: number = 0
+    many: int = 18
+}
+
+let ROAD = [
+    Net(wide: 60, from: 0, to: 1000, long: 1440),
+    Net(wide: 300, from: 1000, to: 5500, long: 7200),
+    Net(wide: 1500, from: 5500, to: 1e9, long: 36000),
+]
+
+-- Waves lie all round the eye.
+let WAVES = [
+    Net(wide: 110, from: 0, to: 950, long: 2640, behind: 1320, many: 24),
+    Net(wide: 480, from: 950, to: 4300, long: 11520, behind: 5760, many: 24),
+]
+
+let KEYS = 20
+
+-- How much waves lean in a wind of 5 m/s: the mean square of their slope.
+let LEAN = 0.029
+
+struct Strip {
+    net: Net
+    turn: int
+    count: int
+    near: Attachment
+    away: Attachment
+
+    -- The waves of this strip, or else the sun on them.
+    waves: Beam? = nil
+    gleam: Beam? = nil
+    flash: Beam? = nil
+}
+
+client let strips: [Strip] = []
+client var turn = 0
+client var counted_from = Vector3(1e9, 0, 0)
+
+-- How bright the sun is in the water at `spot`, of the sun's own light.
+fn glow(eye: Vector3, spot: Vector3, sun: Vector3) -> number {
+    let to = (eye - spot).Unit
+    let face = (to + sun).Unit
+    let up = math.max(face.Y, 0.01)
+    let lean = (1 - up * up) / (up * up)
+    let many = math.exp(-lean / LEAN) / (math.pi * LEAN)
+
+    -- Water gives back 2 parts in 100 of what falls straight on it, and nearly all of what only grazes it.
+    let given = math.lerp((1 - math.clamp(to.Dot(face), 0, 1)) ^ 5, 1, 0.02)
+    many * given / (4 * math.max(to.Y, 0.12) * up ^ 4)
+}
+
+fn rises(value: number, from: number, to: number) -> number {
+    let t = math.clamp((value - from) / (to - from), 0, 1)
+    t * t * (3 - 2 * t)
+}
+
+-- How much of a place so many metres away is this net's: what one leaves, the next one takes.
+fn share(net: Net, away: number) -> number {
+    let begins = if net.from == 0 { 1 } else { rises(away, net.from * 0.7, net.from * 1.3) }
+    begins * (1 - rises(away, net.to * 0.7, net.to * 1.3))
+}
+
+client fn beam(near: Attachment, away: Attachment, net: Net, picture: string, bright: number, into: Instance) -> Beam {
+    Beam(
+        Attachment0: near,
+        Attachment1: away,
+        Width0: net.wide * 2 / STUD,
+        Width1: net.wide * 2 / STUD,
+        Texture: picture,
+        TextureMode: .Wrap,
+        TextureLength: net.wide * 2 / STUD,
+        TextureSpeed: 0,
+        LightEmission: 1,
+        LightInfluence: 0,
+        Brightness: bright,
+        FaceCamera: false,
+        Segments: 60,
+        Color: ColorSequence(Color3.fromRGB(255, 243, 222)),
+        Transparency: NumberSequence(1),
+        Parent: into,
+    )
+}
+
+pub client fn build_glint(into: Instance) {
+    let bed = Part(Name: "Glint", Anchored: true, CanCollide: false, CanQuery: false, CanTouch: false, CastShadow: false, Transparency: 1, Size: Vector3.one, CFrame: CFrame(), Parent: into)
+
+    for (which, net) in ROAD.enumerate() {
+        let far = which == ROAD.len()
+
+        for k in 1..net.many {
+            let near = Attachment(Parent: bed)
+            let away = Attachment(Parent: bed)
+            let gleam = beam(near, away, net, if far { Shine.gleam_far } else { Shine.gleam }, if far { 1.6 } else { 1 }, bed)
+            let flash = beam(near, away, net, if far { Shine.flash_far } else { Shine.flash }, 3, bed)
+            strips.push(Strip(net: net, turn: which, count: k, near: near, away: away, gleam: gleam, flash: flash))
+        }
+    }
+
+    for (which, net) in WAVES.enumerate() {
+        for k in 1..net.many {
+            let near = Attachment(Parent: bed)
+            let away = Attachment(Parent: bed)
+            let waves = beam(near, away, net, Shine.waves, 1, bed)
+            waves.LightEmission = 0
+            waves.Color = ColorSequence(Color3(1, 1, 1))
+            strips.push(Strip(net: net, turn: which, count: k, near: near, away: away, waves: waves))
+        }
+    }
+}
+
+-- Where the keys of a strip lie, 0 to 1: closer together near the eye.
+fn key_at(net: Net, k: int) -> number {
+    let t = (k - 1) / (KEYS - 1)
+
+    if net.behind == 0 {
+        t ^ 1.5
+    } else {
+        let off = t * 2 - 1
+        0.5 + math.sign(off) * math.abs(off) ^ 1.5 / 2
+    }
+}
+
+client fn show_strip(strip: Strip, eye: Vector3, origin: Vector3, sun: Vector3, clear: number) {
+    let along = Vector3(sun.X, 0, sun.Z).Unit
+    let side = along.Cross(Vector3.yAxis)
+    let net = strip.net
+    let wide = net.wide / STUD
+    let long = net.long / STUD
+
+    -- Of all the strips of the sea this one is the nearest that is its own. Strips begin at different places of the picture.
+    let place = math.round(eye.Dot(side) / wide)
+    let which = strip.count + math.round((place - strip.count) / net.many) * net.many
+    let shift = (which * 0.618) % 1 * wide * 2
+    let start = math.floor((eye.Dot(along) - net.behind / STUD - shift) / (wide * 2)) * wide * 2 + shift
+    let foot = along * start + side * (which * wide)
+    let off = math.abs(which * wide - eye.Dot(side)) / (wide * net.many / 2)
+    let edge = 1 - rises(off, 0.75, 1)
+    let first: [NumberSequenceKeypoint] = []
+    let second: [NumberSequenceKeypoint] = []
+    var most = 0.0
+
+    for k in 1..KEYS {
+        let t = key_at(net, k)
+        let spot = foot + along * (t * long)
+        let away = (Vector3(spot.X, eye.Y, spot.Z) - eye).Magnitude * STUD
+        let part = share(net, away) * edge * clear
+
+        if strip.waves != nil {
+            most = math.max(most, part)
+            first.push(NumberSequenceKeypoint(t, 1 - part))
+        } else {
+            let seen = part * math.exp(-away / 26000)
+            let light = if seen > 0.002 { glow(eye, spot, sun) } else { 0 }
+            let gleam = seen * (1 - math.exp(-light * 9))
+            let flash = seen * (1 - math.exp(-light * 90))
+            most = math.max(most, flash)
+            first.push(NumberSequenceKeypoint(t, 1 - gleam))
+            second.push(NumberSequenceKeypoint(t, 1 - flash))
+        }
+    }
+
+    for (drawn, keys) in [(strip.waves ?? strip.gleam, first), (strip.flash, second)] {
+        let beam = drawn ?? continue
+        beam.Enabled = most > 0.01
+
+        if most > 0.01 {
+            beam.Transparency = NumberSequence(keys)
+        }
+    }
+
+    if most > 0.01 {
+        let lies = CFrame.fromMatrix(Vector3.zero, along, side * -1, Vector3.yAxis * -1)
+        let from = foot + Vector3(0, if strip.waves != nil { 0.8 } else { 1.4 }, 0) - origin
+        strip.near.CFrame = lies + from
+        strip.away.CFrame = lies + (from + along * long)
+    }
+}
+
+-- After the camera has its place, where it is in the world. A third of the strips each frame, or all when what they are
+-- drawn from moved.
+pub client fn show_glint(eye: Vector3, origin: Vector3, clear: number) {
+    let sun = Lighting.GetSunDirection()
+    let all = origin != counted_from
+    counted_from = origin
+    turn = turn % 3 + 1
+
+    for strip in strips {
+        if all or strip.turn == turn {
+            show_strip(strip, eye, origin, sun, clear)
+        }
+    }
+}
+
+test("the sun's road lies towards the sun: under a high eye it is short of the horizon, and there is none behind") {
+    let sun = Vector3(math.cos(math.rad(26)), math.sin(math.rad(26)), 0)
+
+    let brightest = |high: number| {
+        var far = 0.0
+        var most = 0.0
+
+        for k in 1..600 {
+            let light = glow(Vector3(0, high, 0), Vector3(k * high / 50, 0, 0), sun)
+
+            if light > most {
+                far = k / 50
+                most = light
+            }
+        }
+
+        far
+    }
+
+    print("brightest {brightest(1000)} times as far out as the eye is high; the sun alone would be at {1 / math.tan(math.rad(26))}")
+    expect(brightest(1000) >= 1.8)
+    expect(glow(Vector3(0, 1000, 0), Vector3(2050, 0, 0), sun) > 20 * glow(Vector3(0, 1000, 0), Vector3(2050, 0, 1800), sun))
+    expect(glow(Vector3(0, 1000, 0), Vector3(-2050, 0, 0), sun) < 0.0001)
+}
+
+test("the three nets share the sea between them, and none of it twice") {
+    for away in [0, 500, 900, 1200, 3000, 5000, 7000, 20000] {
+        var total = 0.0
+
+        for net in ROAD {
+            total += share(net, away)
+        }
+
+        expect(math.abs(total - 1) < 0.001)
+    }
+}
