@@ -1,18 +1,17 @@
 use flight.{Body}
 use gun.{Gun, Shot, leaves, round_at}
+use smoke.{Clouds, Smoke, leave, smoke}
 use units.{studs}
 use world.{drawn_at, place_of}
 
 -- What one sees of a gun: the rounds as they fly, the flash, and the smoke of an aircraft that was hit.
 
-asset struct Clouds {
-    @id("rbxasset://textures/particles/smoke_main.dds")
-    smoke: Image
-}
-
 struct Trailing {
     seat: Part
-    smoke: ParticleEmitter
+
+    -- What a hit one leaves behind it as it flies, and what rises from it where it lies or rolls.
+    smoke: Smoke? = nil
+    rises: ParticleEmitter
     fire: ParticleEmitter
     flash: Part
     light: PointLight
@@ -68,13 +67,18 @@ client fn trail_of(id: int) -> Trailing {
 
     let new = Trailing(
         seat: seat,
-        smoke: puffs(seat, Color3.fromRGB(40, 40, 44), 5, 26, 3),
+        rises: puffs(seat, Color3.fromRGB(40, 40, 44), 5, 26, 3),
         fire: puffs(seat, Color3.fromRGB(255, 150, 50), 9, 3, 0.4),
         flash: flash,
         light: PointLight(Color: Color3.fromRGB(255, 200, 120), Brightness: 2.5, Range: 16, Enabled: false, Parent: flash),
     )
 
+    -- A flame that stays at the tail: left where it was, it would lie there in single balls.
     new.fire.LightEmission = 1
+    new.fire.LockedToPart = true
+    new.fire.EmissionDirection = .Back
+    new.fire.SpreadAngle = Vector2(12, 12)
+    new.fire.Speed = NumberRange(40, 70)
     trailing[id] = new
     new
 }
@@ -89,8 +93,6 @@ pub client fn show_gun(id: int, body: Body, gun: Gun, eye: Vector3, now: number,
     let its = trail_of(id)
     let at = place_of(body)
     its.seat.CFrame = at * CFrame(0, 0, studs(6))
-    its.smoke.Enabled = gun.hurt > 0.25 or gun.falls > 0
-    its.smoke.Rate = 25 + gun.hurt * 60
     its.fire.Enabled = gun.falls > 0
     its.flash.CFrame = at * CFrame(-studs(0.905), studs(0.35), -studs(5.1))
 
@@ -102,8 +104,24 @@ pub client fn show_gun(id: int, body: Body, gun: Gun, eye: Vector3, now: number,
     its.light.Enabled = burns
 
     if moved {
-        its.smoke.Clear()
+        its.smoke?.clear()
+        its.rises.Clear()
         its.fire.Clear()
+    }
+
+    -- Thin at first, and black and thick once it falls.
+    let smokes = gun.hurt > 0.25 or gun.falls > 0
+    let flies = body.speed.Magnitude > 60
+    its.rises.Enabled = smokes and not flies
+    its.rises.Rate = 25 + gun.hurt * 60
+
+    if smokes and flies {
+        let black = its.smoke ?? smoke(Color3.fromRGB(40, 40, 44), 12, 5, 7, 32, 0.8, 4)
+        its.smoke = black
+        black.thin(if gun.falls > 0 { 0.5 } else { math.lerp(0.85, 0.6, gun.hurt) })
+        black.along(its.seat.Position, (its.seat.Position - eye).Magnitude)
+    } else {
+        its.smoke?.stop()
     }
 
     -- The steps since the last frame. After a pause the old ones are left out.
@@ -159,6 +177,11 @@ pub client fn end_tracers(here: Set[int]) {
         if not here.has(id) {
             its.seat.Destroy()
             its.flash.Destroy()
+
+            if let black = its.smoke {
+                leave(black, 4)
+            }
+
             trailing.remove(id)
         }
     }
