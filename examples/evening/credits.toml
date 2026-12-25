@@ -55,6 +55,14 @@ license = "Apache 2.0"
 taken = "2026-12-25"
 
 [[credit]]
+files = ["art/truck.glb"]
+name = "The Marten truck, the road's"
+maker = "Rivet"
+source = "examples/road/art/vehicles/src/truck.py"
+license = "ours"
+taken = "2026-12-24"
+
+[[credit]]
 files = ["art/place/"]
 name = "The house, the walls, the hills and how it is put together"
 maker = "Rivet"
@@ -484,12 +492,4 @@ name = "old_military_crate, wooden_military_crate, metal_jerrycan_green, Barrel_
 maker = "Jack Mavar, Prabhjinder Singh, Ulan Cabanilla, Jorge Camacho, MP and James Ray Cock"
 source = "https://polyhaven.com/models"
 license = "CC0"
-taken = "2026-12-24"
-
-[[credit]]
-files = ["art/truck.glb"]
-name = "The Marten truck, the road's"
-maker = "Rivet"
-source = "examples/road/art/vehicles/src/truck.py"
-license = "ours"
 taken = "2026-12-24"
