@@ -5,6 +5,7 @@ use field.{LONG, WIDE}
 use keys.{Keys, chart, reading}
 use numbers.{METRE}
 use people.{Mark, Order, Paper, Report, Role, Sign, Verb, Word, squad_name}
+use rivet.settings.{settings_open}
 use rivet.window.{finger, room, window}
 use valley.{Place, field, flats, words_for}
 
@@ -515,8 +516,9 @@ client {
 
 -- In each frame: whose the mouse is, and where the player stands by what they see.
 pub client fn draw_map() {
-    UserInputService.MouseBehavior = if reading() { .Default } else { .LockCenter }
-    UserInputService.MouseIconEnabled = reading()
+    let is_free = reading() or settings_open()
+    UserInputService.MouseBehavior = if is_free { .Default } else { .LockCenter }
+    UserInputService.MouseIconEnabled = is_free
 
     if reading() {
         if let me = screen.own() {

@@ -70,16 +70,17 @@ client let SHELL_LANDS = Gunshot(
     far: Recording(file: Heard.sheet, takes: [(188.625, 192.225), (192.424, 196.024), (196.225, 199.825)], loud: 1, near: 25, carries: 1200, says: .Much, hushes: 3),
 )
 
-client let CRY = Recording(
+pub client let CRY = Recording(
     file: Heard.rifles,
     takes: [(163.5534, 164.0034), (164.2034, 165.1034), (165.3034, 165.8534), (166.0534, 166.8534)],
     loud: 0.3,
     differs: 0.12,
     near: 8,
     carries: 110,
+    kind: .Voice,
 )
 
-client let CAR_BURSTS = Recording(file: Heard.car, takes: [(274.6193, 278.2193), (278.3193, 281.9193)], loud: 1, near: 12, carries: 900, says: .Much, hushes: 6)
+pub client let CAR_BURSTS = Recording(file: Heard.car, takes: [(274.6193, 278.2193), (278.3193, 281.9193)], loud: 1, near: 12, carries: 900, says: .Much, hushes: 6)
 client let WORKS = Recording(file: Heard.sheet, takes: [(200.024, 212.024)], loud: 0.5, near: 25, carries: 170)
 client let WIND = Recording(file: Heard.rifles, takes: [(171.0461, 195.0461)])
 client let BIRDS = Recording(file: Heard.car, takes: [(163.7093, 184.2093)])

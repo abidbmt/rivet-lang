@@ -44,14 +44,14 @@ pub client let LIGHT = Recording(file: Flown.sheet, takes: [(75.68998, 77.08998)
 pub client let OUT = Recording(file: Flown.sheet, takes: [(77.28998, 78.08998)], differs: 0.04)
 
 -- Breath in a mask: in, out, changed in half a second against a pull, and panting after it.
-pub client let IN = Recording(file: Flown.sheet, takes: [(78.28998, 79.2056), (82.49706, 83.44046), (86.44825, 87.39165)], differs: 0.04)
-pub client let PUFF = Recording(file: Flown.sheet, takes: [(79.4056, 80.36285), (83.64046, 84.38937), (87.59165, 88.50723)], differs: 0.04)
-pub client let STRAIN = Recording(file: Flown.sheet, takes: [(80.56285, 81.08712), (84.58937, 85.12317), (88.70723, 89.24102)], differs: 0.04)
-pub client let PANT = Recording(file: Flown.sheet, takes: [(81.28712, 82.29706), (85.32317, 86.24825), (89.44102, 90.4461)], differs: 0.04)
+pub client let IN = Recording(file: Flown.sheet, takes: [(78.28998, 79.2056), (82.49706, 83.44046), (86.44825, 87.39165)], differs: 0.04, kind: .Voice)
+pub client let PUFF = Recording(file: Flown.sheet, takes: [(79.4056, 80.36285), (83.64046, 84.38937), (87.59165, 88.50723)], differs: 0.04, kind: .Voice)
+pub client let STRAIN = Recording(file: Flown.sheet, takes: [(80.56285, 81.08712), (84.58937, 85.12317), (88.70723, 89.24102)], differs: 0.04, kind: .Voice)
+pub client let PANT = Recording(file: Flown.sheet, takes: [(81.28712, 82.29706), (85.32317, 86.24825), (89.44102, 90.4461)], differs: 0.04, kind: .Voice)
 
 -- Too low, and little fuel.
-pub client let WHOOP = Recording(file: Flown.sheet, takes: [(93.8461, 94.6061)], says: .Danger, differs: 0)
-pub client let FUEL = Recording(file: Flown.sheet, takes: [(94.8061, 95.4661)], says: .Much, differs: 0)
+pub client let WHOOP = Recording(file: Flown.sheet, takes: [(93.8461, 94.6061)], says: .Danger, differs: 0, kind: .Voice)
+pub client let FUEL = Recording(file: Flown.sheet, takes: [(94.8061, 95.4661)], says: .Much, differs: 0, kind: .Voice)
 
 -- One faster than its own sound has gone by.
 pub client let BOOM = Recording(file: Flown.sheet, takes: [(90.6461, 93.6461)], near: 60, carries: 6000, says: .Danger, differs: 0.04)
@@ -72,8 +72,8 @@ asset struct Missiles {
     sheet: Sound
 }
 
-pub client let GROWL = Recording(file: Missiles.sheet, takes: [(0.35, 2.35)], near: 70, carries: 400, differs: 0)
-pub client let SING = Recording(file: Missiles.sheet, takes: [(2.6, 4.6)], near: 70, carries: 400, differs: 0)
+pub client let GROWL = Recording(file: Missiles.sheet, takes: [(0.35, 2.35)], near: 70, carries: 400, differs: 0, kind: .Voice)
+pub client let SING = Recording(file: Missiles.sheet, takes: [(2.6, 4.6)], near: 70, carries: 400, differs: 0, kind: .Voice)
 pub client let MOTOR = Recording(file: Missiles.sheet, takes: [(4.85, 7.85)], near: 90, carries: 5000, says: .Much, differs: 0.04)
 pub client let THROW = Recording(file: Missiles.sheet, takes: [(8.05, 8.55)], near: 40, carries: 800, differs: 0.06)
 

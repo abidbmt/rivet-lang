@@ -1,0 +1,150 @@
+use glint.{Sea, sea}
+use keys.{Keys, Mouse, Wheels}
+use rivet.settings.{choice, put_setting, settings, settings_shown, slide, switch, with_mouse}
+use rivet.sound.{hold_sounds, set_loud, wanted_of}
+use sounds.{GUN, WHOOP}
+
+-- What each player sets for their own hand, ears and machine.
+
+-- How far the mouse goes, whether forward pulls, and how wide one sees, in degrees.
+client var mouse_share = 1.0
+client var turned_over = false
+pub client var wide = 70.0
+
+-- What the mouse did and what the stick asks for, as this hand means it.
+pub client fn mouse_of_hand(by: Vector2) -> Vector2 {
+    by * mouse_share
+}
+
+pub client fn stick_of_hand(push: Vector2) -> Vector2 {
+    if turned_over { push * Vector2(1, -1) } else { push }
+}
+
+client fn have_settings() {
+    settings(
+        [
+            ("Flying", [
+                slide("Mouse", from: 0.1, to: 4, shows: |at| string.format("%.2f", at), sets: |at| { mouse_share = at }, there: with_mouse),
+                switch("Push to climb", sets: |yes| { turned_over = yes }),
+                slide("Field of view", at: 70, from: 60, to: 90, step: 1, shows: |at| "{at}°", sets: |at| { wide = at }),
+            ]),
+            ("Sound", [
+                slide("Effects", sets: |at| set_loud(.Effect, at)),
+                slide("Breath and warnings", sets: |at| set_loud(.Voice, at)),
+            ]),
+            ("Picture", [
+                choice("Sea", ["Flat", "Waves", "Waves and sun"], at: 3, sets: |at| { sea = Sea.cases[math.round(at)] }),
+                choice("Shadows", ["None", "All"], at: 2, sets: |at| { Lighting.GlobalShadows = at == 2 }),
+            ]),
+        ],
+        keys: [("In the air", [Keys, Mouse, Wheels])],
+        named: [
+            Keys.stick: ["Push", "Roll left", "Pull", "Roll right"],
+            Keys.other: ["More power", "Rudder left", "Less power", "Rudder right"],
+            Keys.brake: ["Air brake"],
+            Keys.fire: ["Gun"],
+            Keys.launch: ["Missile"],
+            Keys.flare: ["Flares"],
+            Keys.view: ["Cockpit or outside"],
+            Keys.around: ["Look around"],
+            Keys.look: ["Look at the target"],
+            Keys.lock: ["Lock the target"],
+            Keys.next: ["The next target"],
+            Keys.zoom: ["Nearer"],
+            Keys.again: ["Behind the grey one"],
+            Keys.meet: ["To the other player"],
+            Mouse.chase: ["Fly after the grey one"],
+            Mouse.way: ["Circle, or the mouse as stick"],
+            Keys.gear: ["Wheels up or down"],
+            Keys.home: ["Before the runway"],
+            Keys.help: ["All keys on the screen"],
+            Wheels.halts: ["Wheel brakes"],
+        ],
+        waits: hold_sounds,
+    )
+}
+
+client {
+    have_settings()
+}
+
+------------------------------------------------------------------------
+-- Each row changes the game
+------------------------------------------------------------------------
+
+-- What a player's eyes and ears have of it, one thing for each row.
+struct Felt {
+    view: number
+    mouse: Vector2
+    stick: Vector2
+    gun: number
+    whoop: number
+    waves: int
+    shadows: bool
+}
+
+client remote fn felt() -> Felt {
+    var waves = 0
+
+    for one in workspace.GetDescendants() {
+        let beam = one as? Beam ?? continue
+        let is_sea = beam.Segments == 60
+        waves += if is_sea and beam.Enabled { 1 } else { 0 }
+    }
+
+    Felt(
+        view: workspace.CurrentCamera!.FieldOfView,
+        mouse: mouse_of_hand(Vector2(10, 10)),
+        stick: stick_of_hand(Vector2(0.5, 1)),
+        gun: wanted_of(GUN.kind),
+        whoop: wanted_of(WHOOP.kind),
+        waves: waves,
+        shadows: Lighting.GlobalShadows,
+    )
+}
+
+client remote fn put(row: string, at: number) {
+    put_setting(row, at)
+}
+
+test("each row of the settings changes the flight") {
+    let ana = await join("Ana")
+    await task.wait(5)
+    let was = await felt(ana)
+    expect(was.mouse == Vector2(10, 10) and was.stick == Vector2(0.5, 1))
+    expect(was.gun == 1 and was.whoop == 1 and was.waves > 0 and was.shadows)
+
+    put(ana, "Mouse", 2)
+    put(ana, "Push to climb", 2)
+    put(ana, "Field of view", 85)
+    put(ana, "Effects", 0.5)
+    put(ana, "Breath and warnings", 0)
+    put(ana, "Sea", 2)
+    put(ana, "Shadows", 1)
+    await task.wait(0.5)
+    let now = await felt(ana)
+    expect(now.mouse == Vector2(20, 20) and now.stick == Vector2(0.5, -1))
+    expect(math.abs(now.view - was.view - 15) < 2)
+    expect(now.gun == 0.5 and now.whoop == 0)
+    expect(now.waves > 0 and now.waves < was.waves and not now.shadows)
+
+    put(ana, "Sea", 1)
+    await task.wait(0.5)
+    let least = await felt(ana)
+    expect(least.waves == 0)
+}
+
+story("how one flies") {
+    have_settings()
+    settings_shown("Flying")
+}
+
+story("the flight's keys") {
+    have_settings()
+    settings_shown("Keys")
+}
+
+story("what the flight's picture can do without") {
+    have_settings()
+    settings_shown("Picture")
+}

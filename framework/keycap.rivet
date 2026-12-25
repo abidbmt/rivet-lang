@@ -128,6 +128,40 @@ client fn cap(word: string, high: int) -> TextLabel {
     }
 }
 
+-- The name of an action's key within a sentence, on what the player holds: "press {key_word(Keys.open, touch: "Open")}". By
+-- touch it is what its button says. `which` is one of several, in the order W, A, S, D, or down before up.
+pub client fn key_word(action: InputAction, touch: string, which: int = 1) -> string {
+    let codes = codes_of(action)
+
+    if which > codes.len() {
+        return touch
+    }
+
+    let code = codes[which]
+
+    if on_mouse(code) {
+        return match code {
+            MouseLeftButton => "left mouse button"
+            MouseRightButton => "right mouse button"
+            _ => "middle mouse button"
+        }
+    }
+
+    if not on_gamepad(code) {
+        return word_of(code)
+    }
+
+    let name = string.split("{code}", ".")[3]
+
+    if string.sub(name, 1, 4) == "DPad" {
+        "D-pad {string.lower(string.sub(name, 5))}"
+    } else if string.sub(name, 1, 6) == "Button" {
+        string.sub(name, 7)
+    } else {
+        if name == "Thumbstick1" { "left stick" } else { "right stick" }
+    }
+}
+
 -- One key by itself, for a menu of keys.
 pub client fn cap_of(code: Enum.KeyCode, high: int = 32) -> GuiObject {
     if on_mouse(code) {

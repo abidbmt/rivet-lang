@@ -104,6 +104,13 @@ pub struct Kept {
 
     -- The step at which a car is put back onto the road, 0 for none.
     put_back: int = 0
+
+    -- Who took a seat in the vehicle, so that nobody has to look through all the men for them.
+    riders: Set[int] = Set([])
+
+    -- Since when the vehicle stands at home, 0 while it doesn't, and until when it isn't left alone after a hit.
+    home: int = 0
+    shaken: int = 0
 }
 
 pub enum What {
