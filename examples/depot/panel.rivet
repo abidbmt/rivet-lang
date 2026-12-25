@@ -334,12 +334,15 @@ pub client fn war() -> ScreenGui {
     }
 }
 
+-- By touch it is as wide as there is room and goes on below. Elsewhere it is as wide as its words: a text that may wrap
+-- and sets its own width keeps the width of the words before, on Roblox, and loses its last ones.
 client fn line(text: string, size: int, color: Color3, order: int) -> TextLabel {
     TextLabel(
         LayoutOrder: order,
         Text: text,
-        AutomaticSize: .XY,
-        TextWrapped: true,
+        Size: UDim2(if by_touch { 1 } else { 0 }, 0, 0, 0),
+        AutomaticSize: if by_touch { .Y } else { .XY },
+        TextWrapped: by_touch,
         BackgroundColor3: PAPER,
         BackgroundTransparency: 0.3,
         BorderSizePixel: 0,
@@ -347,7 +350,6 @@ client fn line(text: string, size: int, color: Color3, order: int) -> TextLabel 
         TextSize: size,
         Font: .Sarpanch,
     ) {
-        UISizeConstraint(MaxSize: Vector2(if by_touch { 280 } else { 760 }, math.huge))
         UIPadding(PaddingLeft: UDim(0, 10), PaddingRight: UDim(0, 10), PaddingTop: UDim(0, 2), PaddingBottom: UDim(0, 3))
     }
 }

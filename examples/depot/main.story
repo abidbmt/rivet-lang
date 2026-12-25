@@ -29,13 +29,10 @@ the war from above
           UIPadding
           TextLabel  text "Ore field"  size {0, 0}, {0, 0}
       TextLabel  text "Hold on, and push at their base"  size {0, 0}, {0, 0}
-        UISizeConstraint
         UIPadding
       TextLabel  text "Men a minute: 30 to us, 15 to them.  Fallen: 0 of ours, 0 of theirs"  size {0, 0}, {0, 0}
-        UISizeConstraint
         UIPadding
       TextLabel  text "We hold the Crossroads"  size {0, 0}, {0, 0}
-        UISizeConstraint
         UIPadding
       Frame  size {1, 0}, {0, 0}
         UISizeConstraint

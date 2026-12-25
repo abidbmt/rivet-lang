@@ -173,9 +173,7 @@ client fn look_ahead() {
         aim_at = top
     }
 
-    -- It is at the corner until the mouse has moved, or a finger touched.
-    let is_nowhere = mouse == Vector2.zero
-    aim = if picked.len() == 0 or over_map or is_nowhere { .Nothing } else { aim_now(mouse) }
+    aim = if picked.len() == 0 or over_map { .Nothing } else { aim_now(mouse) }
 }
 
 client fn aim_now(mouse: Vector2) -> Aim {
@@ -380,6 +378,10 @@ fn joined(ids: [int], more: [int]) -> [int] {
 
 client var mouse_at = Vector2(0, 0)
 
+-- Until the mouse moves or a finger touches, Roblox says that it is in a corner, and nothing is said of what lies there.
+client var first_at: Vector2? = nil
+client var has_moved = false
+
 client {
     on Hand.pick.Pressed {
         let at = UserInputService.GetMouseLocation()
@@ -463,6 +465,8 @@ client {
 
     on RunService.PreRender {
         mouse_at = UserInputService.GetMouseLocation()
+        first_at = first_at ?? mouse_at
+        has_moved = has_moved or mouse_at != first_at
         look_ahead()
         box_to = mouse_at
         draw_signs(Set(picked))
@@ -474,7 +478,7 @@ client {
         let size = if mode == .Shell { 40 } else { eye.height * 0.035 }
         cursor.Size = Vector3(0.2, size, size)
         cursor.Color = aim_color()
-        cursor.Transparency = if aim is .Nothing { 1 } else { 0.45 }
+        cursor.Transparency = if aim is .Nothing or not has_moved { 1 } else { 0.45 }
         mark.Transparency = math.min((os.clock() - sent) * 1.6, 1)
     }
 }
@@ -548,6 +552,7 @@ client fn hand() -> ScreenGui {
             TextSize: 22,
             TextStrokeTransparency: 0,
             TextColor3: aim_color(),
+            Visible: has_moved,
             Text: aim_text(),
         )
 
@@ -599,6 +604,7 @@ client {
 story("a click that can't be walked to") {
     picked = [1, 2, 3]
     aim = .NoWay
+    has_moved = true
     mouse_at = Vector2(200, 200)
     box_from = Vector2(100, 100)
     box_to = Vector2(200, 200)
