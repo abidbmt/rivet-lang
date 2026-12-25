@@ -54,14 +54,14 @@ MAIN = os.path.join(CACHE, "main")
 FILES = "/mnt/project-files/rivet"
 PLACES = os.path.join(FILES, "games")
 
-# Each place, and where its code is: a game of examples/, or a trial's own folder.
+# Each place, and where its code is.
 GAMES = {
     "farm": "examples/farm",
     "evening": "examples/evening",
     "road": "examples/road",
     "crypt": "examples/crypt",
     "depot": "examples/depot",
-    "racer": os.path.join(CACHE, "racer"),
+    "racer": "examples/racer",
     "flight": "examples/flight",
 }
 
@@ -78,6 +78,9 @@ KNOWN = {
 
 # Files of a game that only its tests need.
 LEFT_OUT = {"depot": ["courses.rivet"]}
+
+# A line that a game has another way in its place: the owner races seven computer drivers from the start.
+OTHERWISE = {"racer": ("main.rivet", "let ALONE = true\n", "let ALONE = false\n")}
 
 NO_BASEPLATE = 'workspace.FindFirstChild("Baseplate")?.Destroy()\n'
 
@@ -139,17 +142,6 @@ def pull_request(commit):
     return max(map(int, found))
 
 
-def source(name):
-    folder = os.path.join(MAIN, GAMES[name])
-    if name == "racer":
-        # Its trial keeps the game and what is played of it apart, and its thread still works there.
-        trial = os.path.join(FILES, "overhaul/trials/racer")
-        shutil.rmtree(folder, ignore_errors=True)
-        for part in ("game", "play"):
-            shutil.copytree(os.path.join(trial, part), folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns("wire.rivet"))
-    return folder
-
-
 def libraries(folder):
     """The framework's files a game uses, and those they use."""
     found, left = set(), list(ALWAYS)
@@ -168,10 +160,18 @@ def copy_of(name):
     """The game's code in a folder of its own, ready to build."""
     folder = os.path.join(CACHE, "games", name)
     shutil.rmtree(folder, ignore_errors=True)
-    copy_game(source(name), folder, leaves=("build", "*.luau.map"))
+    copy_game(os.path.join(MAIN, GAMES[name]), folder, leaves=("build", "*.luau.map"))
     for file in LEFT_OUT.get(name, []):
         if os.path.exists(os.path.join(folder, file)):
             os.remove(os.path.join(folder, file))
+    if name in OTHERWISE:
+        file, line, instead = OTHERWISE[name]
+        path = os.path.join(folder, file)
+        code = open(path).read()
+        if code.count(line) != 1:
+            raise RuntimeError(f"{file} of {name} has no line {line.strip()!r} any more: see OTHERWISE")
+        with open(path, "w") as f:
+            f.write(code.replace(line, instead))
     return folder
 
 
@@ -204,14 +204,8 @@ def digest(folder):
 def build_one(name, version, template, known, wanted, plain):
     rivet = os.path.join(MAIN, "compiler/target/release/rivet")
     folder = copy_of(name)
-    if os.path.isabs(GAMES[name]):
-        # A trial isn't rewritten when Rivet's look changes, as the games of examples/ are.
-        run(rivet, "fix", folder)
     run(rivet, "build", folder)
     luau = digest(folder)
-    if os.path.isabs(GAMES[name]):
-        # A trial's own code changes without a pull request, so the hour tells its builds apart.
-        version = f"{version}-{datetime.datetime.now(datetime.timezone.utc):%H%M}"
     if not wanted and any(one["luau"] == luau for one in known.get(name, {}).values()):
         return None
     with open(os.path.join(folder, "version.rivet"), "w") as f:
@@ -255,7 +249,7 @@ def build(names, commit, plain):
 def bare_copy(name, folder):
     """The game without its tests, with a mouse that stays where it is: the stand-in has none."""
     shutil.rmtree(folder, ignore_errors=True)
-    copy_game(source(name), folder)
+    copy_game(os.path.join(MAIN, GAMES[name]), folder)
     for file in os.listdir(folder):
         if file.endswith(".rivet"):
             path = os.path.join(folder, file)
@@ -409,7 +403,7 @@ def news(names):
         print(f"\n{new['file']}, since {old['file'] if old else 'the first'}")
         if not old:
             continue
-        paths = libraries(source(name)) + ([GAMES[name]] if not os.path.isabs(GAMES[name]) else [])
+        paths = libraries(os.path.join(MAIN, GAMES[name])) + [GAMES[name]]
         for line in run("git", "log", "--format=%s", f"{old['commit']}..{new['commit']}", "--", *paths).splitlines():
             found = re.search(r"^(.*) \(#(\d+)\)$", line)
             title, number = (found[1], found[2]) if found else (line, "?")
