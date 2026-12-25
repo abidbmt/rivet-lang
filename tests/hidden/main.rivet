@@ -190,6 +190,18 @@ client remote fn reads_right() -> bool {
     text_of_time() == "{now}" and wide.Size.X.Offset == now and rows.GetChildren().len() == now
 }
 
+-- A part of it by its name, which a block made while nobody saw it.
+type Parts = Frame {
+    Row1: TextLabel
+    Row2: TextLabel?
+}
+
+client remote fn finds_by_name() -> bool {
+    let rows = window.FindFirstChild("Rows") as? Parts ?? return false
+    let second = rows.Row2 ?? return false
+    rows.Row1.Text == "1 of {seconds()}" and second.Text == "2 of {seconds()}"
+}
+
 client remote fn reads_right_as_it_opens() -> bool {
     window.Enabled = true
     text_of_time() == "{seconds()}"
@@ -210,6 +222,12 @@ test("code that reads it finds what it would show now") {
 
 client remote fn times_made() -> int {
     made
+}
+
+test("a part of it is found by its name") {
+    let ana = await join("Ana")
+    await task.wait(2.5)
+    expect(await finds_by_name(ana))
 }
 
 test("lines that do more than show go on") {

@@ -47,6 +47,10 @@ const LAID_OUT: &[&str] = &[
     "TextFits",
 ];
 
+/// The events that tell of what comes into a thing. What leaves one that is
+/// off is told as it is drawn: `rivet.window` hears that of each window.
+const COMES: &[&str] = &["ChildAdded", "DescendantAdded"];
+
 /// The methods that say what is in a thing.
 const LISTS: &[&str] = &[
     "FindFirstChild",
@@ -250,7 +254,7 @@ impl Hidden {
         if !self.any() {
             return false;
         }
-        let Some(c) = p.types.class_of(p.expr(object).ty) else {
+        let Some(c) = (p.types).class_of(p.types.strip_optional(p.expr(object).ty)) else {
             return false;
         };
         if LISTS.contains(&name) {
@@ -332,6 +336,17 @@ impl Heard {
                 TExprKind::Field(o, n) if n == "Changed" => {
                     heard.all.extend(p.types.class_of(p.expr(*o).ty));
                 }
+                // Who waits for a row, or is told of each, may be the only
+                // one who ever opens the window.
+                TExprKind::Field(o, n) if COMES.contains(&n.as_str()) => {
+                    heard.lists |= p.types.class_of(p.expr(*o).ty).is_some_and(on_screen);
+                }
+                TExprKind::Method(o, m, _) if m == "WaitForChild" => {
+                    heard.lists |= p.types.class_of(p.expr(*o).ty).is_some_and(on_screen);
+                }
+                TExprKind::ChildWait(o, ..) | TExprKind::AsKidsWait(o, _) => {
+                    heard.lists |= p.types.class_of(p.expr(*o).ty).is_some_and(on_screen);
+                }
                 _ => {}
             }
         }
@@ -367,6 +382,11 @@ impl Heard {
         self.all.iter().any(|&a| meet(a, c))
             || self.props.iter().any(|(a, n)| n == prop && meet(*a, c))
     }
+}
+
+/// Whether one of this class is a screen, or on one.
+fn on_screen(c: u32) -> bool {
+    is(c, "GuiBase2d") || is(c, "UIBase")
 }
 
 /// Whether what is in one of this class may be on a screen: the player's

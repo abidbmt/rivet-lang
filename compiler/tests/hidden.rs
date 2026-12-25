@@ -42,7 +42,7 @@ fn nobody_sees_an_old_value() {
             String::from_utf8_lossy(&out.stdout)
         );
         assert!(out.status.success(), "{args:?}:\n{said}");
-        assert!(said.contains("9 passed"), "{args:?}:\n{said}");
+        assert!(said.contains("10 passed"), "{args:?}:\n{said}");
         assert!(!said.contains("warning"), "{args:?}:\n{said}");
     }
 }

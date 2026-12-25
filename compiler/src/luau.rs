@@ -13632,12 +13632,14 @@ impl Writer<'_> {
                     .types
                     .class_of(from)
                     .is_some_and(|c| crate::roblox::api().is_a(c as usize, class as usize));
-                let v = self.value(*v);
+                let from = *v;
+                let v = self.value(from).text;
+                let v = self.looked(from, v, "FindFirstChild");
                 let kids = self.kids_name(*s);
                 if known {
-                    Val::atom(format!("rivet_as_kids({}, {kids}, false)", v.text))
+                    Val::atom(format!("rivet_as_kids({v}, {kids}, false)"))
                 } else {
-                    Val::atom(format!("rivet_as_kids({}, {kids})", v.text))
+                    Val::atom(format!("rivet_as_kids({v}, {kids})"))
                 }
             }
             TExprKind::AsKidsSure(v, s, what, name) => {
@@ -13650,16 +13652,15 @@ impl Writer<'_> {
                     .types
                     .class_of(from)
                     .is_some_and(|c| crate::roblox::api().is_a(c as usize, class as usize));
-                let v = self.value(*v);
+                let from = *v;
+                let v = self.value(from).text;
+                let v = self.looked(from, v, "FindFirstChild");
                 let kids = self.kids_name(*s);
                 let (mut w, mut n) = (String::new(), String::new());
                 string(&mut w, what);
                 string(&mut n, name);
                 let known = if known { ", false" } else { "" };
-                Val::atom(format!(
-                    "rivet_as_kids_sure({}, {kids}, {w}, {n}{known})",
-                    v.text
-                ))
+                Val::atom(format!("rivet_as_kids_sure({v}, {kids}, {w}, {n}{known})"))
             }
             TExprKind::AsKidsWait(v, s) => {
                 let v = self.value(*v);
@@ -13687,11 +13688,13 @@ impl Writer<'_> {
                 {
                     return Val::atom(n.clone());
                 }
-                let o = self.value(*o);
+                let from = *o;
+                let o = self.value(from).text;
+                let o = self.looked(from, o, "FindFirstChild");
                 let (name, ty, _) = &self.p.structs[*s as usize].fields[*i as usize];
                 if !self.p.types.is_optional(*ty) {
                     // `as?` looked at its class: a read finds it by name.
-                    return Val::atom(format!("rivet_child_sure({}, \"{name}\")", o.text));
+                    return Val::atom(format!("rivet_child_sure({o}, \"{name}\")"));
                 }
                 // Only the class: a child's own children are looked at when
                 // they are read.
@@ -13701,7 +13704,7 @@ impl Writer<'_> {
                     .class_of(self.p.types.strip_optional(*ty))
                     .unwrap();
                 let class = &crate::roblox::api().classes[class as usize].name;
-                Val::atom(format!("rivet_child({}, \"{name}\", \"{class}\")", o.text))
+                Val::atom(format!("rivet_child({o}, \"{name}\", \"{class}\")"))
             }
             TExprKind::Attr(o, s, i) => {
                 let o = self.value(*o);

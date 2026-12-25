@@ -424,7 +424,7 @@ This goes on while a window is off:
 - a screen in the world, a `SurfaceGui` or a `BillboardGui`, and what is in nothing yet
 - a window that is on, and hides its frame with `Visible: false`: to hide what costs much, switch its `ScreenGui` off
 
-Code that looks into a window that is off finds it as it would be now: `label.Text`, `frame.AbsoluteSize` and `rows.GetChildren()` work it out first. Only a [Luau package](packages.md) that reads the window by itself finds it as it was when it closed.
+Code that looks into a window that is off finds it as it would be now: `label.Text`, `frame.AbsoluteSize` and `rows.GetChildren()` work it out first. Only a [Luau package](packages.md) that reads the window by itself finds it as it was when it closed, and `ChildRemoved` tells of a row that went meanwhile as the window opens.
 
 When all screens together take over 1 ms in nearly every frame, Rivet says so, and names the loop that takes most of it. The MicroProfiler shows them as `screens`, with each loop of 32 rows or more by its place:
 
