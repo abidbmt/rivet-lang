@@ -904,7 +904,9 @@ fn change_gear(chassis: Chassis, box: Gearbox, sheet: Sheet, motion: CarMotion, 
     let low = box.engine.idle * LOW
     let most = if way > 0 { box.gears.len() } else { math.min(3, box.gears.len()) }
     let down_at = math.lerp(0.28, 0.46, pressed) * fast
-    let up_at = math.lerp(0.5, 0.94, pressed) * fast
+
+    -- With the foot up it keeps its gear: the brake may be next, and the engine holds the car better.
+    let up_at = if pressed < 0.05 { 0.94 } else { math.lerp(0.5, 0.94, pressed) } * fast
 
     if gear < most and turns > up_at {
         -- Only if the next gear still pulls after what the change costs, or it would be back at once.
