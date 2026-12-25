@@ -5,7 +5,8 @@
     python3 tools/places.py build farm crypt      these, changed or not
     python3 tools/places.py news                  what is new in each since the one the owner has
     python3 tools/places.py look                  what a new player reads in the first half minute of each,
-                                                  off Roblox at 100 ms; fails on one who reads nothing
+                                                  off Roblox at 100 ms, and what stands near them
+                                                  without a shadow; fails on one who reads nothing
     python3 tools/places.py keys farm             what each of its keys changes on a new player's screen, pressed
                                                   12 seconds after they came; --at 90 presses later. A key
                                                   that changes nothing says so in the game, or isn't offered
@@ -262,7 +263,8 @@ def look_one(name):
         if (plain := re.sub(r"[\d.:]+", "0", words)) != last:
             seen.append((int(second), words))
             last = plain
-    return seen, out.stdout + out.stderr
+    shadows = [(int(a), int(b), what) for a, b, what in re.findall(r"SHADOWS (\d+) (\d+) (.*)", out.stdout)]
+    return seen, shadows, out.stdout + out.stderr
 
 
 def keys(name, at):
@@ -324,7 +326,7 @@ def look(names):
     silent = []
     names = names or list(GAMES)
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        for name, (seen, out) in zip(names, pool.map(look_one, names)):
+        for name, (seen, shadows, out) in zip(names, pool.map(look_one, names)):
             print(f"\n{name}")
             for second, words in seen:
                 print(f"  {second:2} s  {words[:300] or '(nothing)'}")
@@ -332,6 +334,11 @@ def look(names):
                 print("  its player's side didn't run:\n" + out[-400:])
             if not any(words and second <= 5 for second, words in seen):
                 silent.append(name)
+            dark = sum(one[0] for one in shadows)
+            bare = sorted((one[1:] for one in shadows if one[1]), reverse=True)
+            bright = sum(count for count, _ in bare)
+            print(f"  {dark} of {dark + bright} things that stand near the player throw a shadow"
+                  + (f"; not {', '.join(f'{count} {what}' for count, what in bare[:12])}" if bare else ""))
     if silent:
         sys.exit(f"nothing to read in the first 5 seconds: {', '.join(silent)}")
 

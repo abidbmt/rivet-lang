@@ -1,4 +1,4 @@
--- Put into a copy of a game by tools/places.py: what a new player reads in the first half minute.
+-- Put into a copy of a game by tools/places.py: what a new player reads in the first half minute, and what throws no shadow.
 
 client fn words_in(node: Instance, list: [string]) {
     for child in node.GetChildren() {
@@ -36,6 +36,36 @@ client {
             let list: [string] = []
             words_in(gui, list)
             print("LOOK {math.round(os.clock() - from)} {list.join(" | ")}")
+        }
+    }
+}
+
+-- What stands taller than two studs within 200 of the eye, and whether it throws a shadow: `SHADOWS <with one> <without> <name>`.
+client {
+    spawn {
+        await task.wait(25)
+        let eye = workspace.CurrentCamera?.CFrame.Position ?? return
+        let with: [string: int] = [:]
+        let without: [string: int] = [:]
+
+        for thing in workspace.GetDescendants() {
+            let part = thing as? BasePart ?? continue
+
+            if part.Anchored and part.Transparency < 0.9 and part.Size.Y >= 2 and (part.Position - eye).Magnitude < 200 {
+                if part.CastShadow {
+                    with[part.Name] += 1
+                } else {
+                    without[part.Name] += 1
+                }
+            }
+        }
+
+        for (name, count) in with {
+            print("SHADOWS {count} 0 {name}")
+        }
+
+        for (name, count) in without {
+            print("SHADOWS 0 {count} {name}")
         }
     }
 }
