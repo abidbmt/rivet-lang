@@ -88,6 +88,22 @@ pub fn useless(machine: Machine) -> bool {
     rolls(machine) == 0 and (not armed or works(machine, .Gun, 1) == 0)
 }
 
+-- Whether a crew of programs leaves it: it won't drive again, or one of them at most can still do something. Without this
+-- an armoured car took six hits before it was out of the fight, and with it two or three.
+pub fn hopeless(machine: Machine) -> bool {
+    var men = 0
+    var down = 0
+
+    for (i, man) in machine.men {
+        if not machine.empty[i] {
+            men += 1
+            down += if man.down() { 1 } else { 0 }
+        }
+    }
+
+    men > 0 and (rolls(machine) == 0 or down >= math.min(men, 2))
+}
+
 pub fn able(machine: Machine) -> Able {
     if machine.lost {
         return Able(drive: 0, shoot: 0, aim: 0, loads: 0, sees: 0, power: 0, steers: false)

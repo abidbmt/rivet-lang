@@ -11,7 +11,7 @@ use hit.{Machine, State, state}
 use miss.{tell_misses}
 use picture.{Picture, picture_of, show_picture}
 use seats.{crew_of, free, fresh, man_led_by, numbered, park, sit}
-use story.{able, story, useless}
+use story.{able, hopeless, story, useless}
 use things.{Car, Mark, Mover, Side, car_of, man_of}
 use vehicle.{wheel_of}
 use wear.{hurt_engine, wear}
@@ -114,6 +114,13 @@ fn beaten(machine: Machine) -> bool {
     men > 0
 }
 
+fn has_player(number: int) -> bool {
+    crew_of(number).any(|one| {
+        let (man, _) = one
+        man.player != nil
+    })
+}
+
 fn judge(report: Report) {
     let (mover, car) = numbered(report.number) ?? return
     let machine = with_crew(car)
@@ -127,6 +134,11 @@ fn judge(report: Report) {
 
     if car.lost {
         return
+    }
+
+    -- Players say themselves when they leave a car.
+    if hopeless(machine) and not has_player(car.number) {
+        machine.lost = true
     }
 
     settle(car)
