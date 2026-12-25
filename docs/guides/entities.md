@@ -77,7 +77,7 @@ end)
 
 `Spark.add(...)` gives a handle, a whole number never used again, with the fields given and the defaults. `Spark.remove(x)` takes one out, and does nothing for one already out. `for x in Spark` goes over every one, in no set order: one removed is skipped, and one added during the loop may take a removed one's place and be visited. A loop over them can't wait.
 
-`Spark.has(x)` asks whether one is still there, and `Spark.len()` counts them. Reading or setting a field of one removed stops, naming the line, rather than reading another spark's value.
+`Spark.has(x)` asks whether one is still there, and `Spark.len()` counts them. Reading or setting a field of one removed stops, naming the line, rather than reading another spark's value. A screen that shows one that is removed [keeps its last words](screens.md#lists-and-choices-for-if-and-match-in-the-tree).
 
 ```rivet
 let first = Spark.add(at: Vector3(0, 0, 0))

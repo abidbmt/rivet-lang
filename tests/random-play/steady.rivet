@@ -1,0 +1,6 @@
+-- The same marks, each gone after twenty seconds: an hour of it holds no more than a minute.
+
+every(1) {
+    let mark = Part(Name: "Mark", Anchored: true, Parent: workspace)
+    task.delay(20, || mark.Destroy())
+}

@@ -108,3 +108,24 @@ fn both_sides_know_the_same_in_a_sound_game() {
     let (passed, said) = rivet(&["test", "--random", "--play", "1", "--players", "4", game]);
     assert!(passed && said.contains("no faults"), "{said}");
 }
+
+#[test]
+fn an_hour_in_one_go_says_what_never_stops_growing() {
+    let hour = |game: &str| {
+        rivet(&[
+            "test",
+            "--random",
+            "--minutes",
+            "46",
+            "--players",
+            "2",
+            game,
+        ])
+    };
+    let (passed, said) = hour("tests/random-play/grows.rivet");
+    assert!(!passed, "{said}");
+    assert!(said.contains("`marks` at grows.rivet:4: "), "{said}");
+    assert!(said.contains("more of Part \"Mark\""), "{said}");
+    let (passed, said) = hour("tests/random-play/steady.rivet");
+    assert!(passed && said.contains("no faults"), "{said}");
+}

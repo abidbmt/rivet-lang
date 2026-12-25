@@ -26,6 +26,9 @@ return function(S, args, load_script)
 	local script = if args[4] and args[4] ~= "" then load_script(args[4]) else nil
 	local most_players = tonumber(args[5]) or 200
 	local fixed_ping, fixed_loss = tonumber(args[6]), tonumber(args[7])
+	-- `--hour`: one play that lasts `seconds`, with the first player here to
+	-- its end, and what is held told every minute.
+	local hour = args[8] == "hour"
 
 	-----------------------------------------------------------------------
 	-- Numbers
@@ -70,6 +73,9 @@ return function(S, args, load_script)
 	-- A player's side costs as much as the server does, so most plays have
 	-- one or two; the others are here without theirs.
 	out.sides = pick({ 1, 1, 2, 2, 4, 8 })
+	if hour then
+		crowd, out.sides = math.min(most_players, 8), 2
+	end
 	if script ~= nil then
 		out.ping, out.loss, out.sides = script.ping or 0, script.loss or 0, script.sides or 8
 	end
@@ -450,12 +456,14 @@ return function(S, args, load_script)
 	local step_began = 0
 	local last, last_at = table.create(60, 0), 0
 	local worst = 0
+	local spent, steps = 0, 0 -- on the server's steps since the last minute of an hour
 	function S.on_frame()
 		step_began, own = real_clock(), 0
 	end
 	function S.on_step()
 		last_at = last_at % 60 + 1
 		last[last_at] = real_clock() - step_began - own
+		spent, steps = spent + last[last_at], steps + 1
 		if last_at == 60 and began then
 			local sorted = table.clone(last)
 			table.sort(sorted)
@@ -934,8 +942,12 @@ return function(S, args, load_script)
 		end
 	end
 
-	local keeping = true -- not while a visit is done again: it is printed once
+	local keeping = not hour -- not while a visit is done again: it is printed once
+	local stays = nil -- who is here for the whole hour
 	local function perform(op)
+		if op[2] == stays and (op[1] == "leave" or op[1] == "leaving") then
+			return
+		end
 		if keeping then
 			table.insert(ops, op)
 			current_op = #ops
@@ -1112,6 +1124,8 @@ return function(S, args, load_script)
 		end
 	end
 
+	local a_minute -- told below, with what is held
+
 	-- How each player is this time: quick or slow, roaming, a cheat.
 	local function manners(): number
 		pace, roam, bold, screens = unit(), 0.05 + unit() * 0.5, if chance(0.3) then 0.15 else 0, unit() * 0.6
@@ -1121,7 +1135,21 @@ return function(S, args, load_script)
 	local function visit(target: number, started: number)
 		local next_name = 2
 		local until_frame = I.frame() + manners()
+		local first, minute = I.frame(), 0
 		while real_clock() - started < real_limit and faults < 40 and not over do
+			if hour then
+				-- They change every four minutes, and nobody ends it.
+				if I.frame() - first >= seconds * 60 then
+					break
+				elseif I.frame() >= until_frame then
+					manners()
+					until_frame = I.frame() + 4 * 3600
+				end
+				if I.frame() - first >= (minute + 1) * 3600 then
+					minute += 1
+					a_minute(minute)
+				end
+			end
 			local on = tonumber(names[next_name])
 			if on ~= nil and #ops >= on then
 				choices_of(tonumber(names[next_name + 1]) or 1)
@@ -1247,6 +1275,120 @@ return function(S, args, load_script)
 			waits = if names then waits else nil,
 			kinds = if names then kinds else nil, sizes = counted,
 		}
+	end
+
+	-- An hour: each minute what is held while they play, by the server and by
+	-- the first of them, whose side is there from the start to the end.
+	local minutes = {}
+	local heard_before = 0
+	local function side_of_first()
+		for _, side in S.sides.sides do
+			if side.started and side.p.Name == stays then
+				return side
+			end
+		end
+		return nil
+	end
+	local function hers(side, kinds): number
+		local n = 0
+		local function count(i)
+			local r = rec[i]
+			n += 1
+			local kind = `{r.class.name} "{r.props.Name}"`
+			kinds[kind] = (kinds[kind] or 0) + 1
+			for _, k in r.kids do
+				count(k)
+			end
+		end
+		count(side.game)
+		return n
+	end
+	function a_minute(n: number)
+		local t = real_clock()
+		local h = held(true)
+		local side, kinds = side_of_first(), {}
+		local got = {
+			step = spent / math.max(steps, 1) * 1000, memory = h.memory / 1024, instances = h.instances,
+			waiting = h.waiting, listening = h.listening, sizes = h.sizes, waits = h.waits, kinds = h.kinds,
+			hers = if side then hers(side, kinds) else 0, her_waiting = if side then #side.waiting else 0,
+			heard = if side then side.heard - heard_before else 0, her_kinds = kinds,
+		}
+		heard_before = if side then side.heard else 0
+		spent, steps = 0, 0
+		-- The names are kept of two minutes only, or they would be what grows.
+		if minutes[n - 1] ~= nil and n - 1 ~= 15 then
+			minutes[n - 1].kinds, minutes[n - 1].her_kinds, minutes[n - 1].waits = nil, nil, nil
+		end
+		minutes[n] = got
+		say("minute", n, #list, got.step, got.memory, got.instances, got.waiting, got.listening, got.hers, got.her_waiting, got.heard)
+		own += real_clock() - t
+	end
+	-- What still rises after the first quarter of an hour: the middle of each
+	-- ten minutes lies over the ten before, and the last over the first by more
+	-- than a tenth.
+	local function judge_hour()
+		local n = #minutes
+		if n < 45 then
+			return
+		end
+		local function middle(from: number, of: (any) -> number): number
+			local all = {}
+			for k = from, from + 9 do
+				table.insert(all, of(minutes[k]))
+			end
+			table.sort(all)
+			return (all[5] + all[6]) / 2
+		end
+		local function rises(of: (any) -> number, least: number): (number?, number?)
+			local was, first = -math.huge, nil
+			for from = 16, n - 9, 10 do
+				local now = middle(from, of)
+				if now <= was then
+					return nil
+				end
+				was, first = now, first or now
+			end
+			if was - first < math.max(first * 0.1, least) then
+				return nil
+			end
+			return first, was
+		end
+		local function most(kinds, from): string
+			local kind, by = "nothing by name", 0
+			for name, k in kinds do
+				local d = k - ((from or {})[name] or 0)
+				if d > by then
+					kind, by = name, d
+				end
+			end
+			return `{by} more of {kind}`
+		end
+		local at_first, at_last = minutes[15], minutes[n]
+		for _, one in {
+			{ "Instances on the server", "instances", 20, at_first.kinds, at_last.kinds },
+			{ "Instances on a player's side", "hers", 20, at_first.her_kinds, at_last.her_kinds },
+			{ "threads that wait on the server", "waiting", 10, at_first.waits, at_last.waits },
+			{ "threads that wait on a player's side", "her_waiting", 10 },
+			{ "`on` blocks on the server", "listening", 10 },
+			{ "memory, in MB", "memory", 5 },
+			{ "a step of the server, in ms", "step", 0.2 },
+		} do
+			local from, to = rises(function(m)
+				return m[one[2]]
+			end, one[3])
+			if from then
+				local what = if one[5] then `, {most(one[5], one[4])}` else ""
+				fault("grows", `{one[1]}: {math.round(from * 10) / 10} after 15 minutes, {math.round(to * 10) / 10} at the end{what}`)
+			end
+		end
+		for name in at_last.sizes do
+			local from, to = rises(function(m)
+				return m.sizes[name] or 0
+			end, 10)
+			if from then
+				fault("grows", string.format("%s: %d after 15 minutes, %d at the end", name, from, to))
+			end
+		end
 	end
 
 	-- How long a server stays empty before what is left counts, in frames:
@@ -1453,7 +1595,14 @@ return function(S, args, load_script)
 					judge_growth(left)
 				end
 			else
+				if hour then
+					perform({ "join", name_of(1) })
+					stays = name_of(1)
+				end
 				visit(crowd, started)
+				if hour then
+					judge_hour()
+				end
 			end
 			-- A second of calm, so what was under way ends.
 			S.task.wait(1.5)
