@@ -615,10 +615,10 @@ A fault is one of these:
 | code that takes too long | more than a quarter of a second in one go |
 | steps that take too long | a server's step longer than three frames, second after second |
 | something grows without end | Instances, waiting threads, `on` blocks, a list or memory that each visit leaves more of, once everybody has left |
-| a save goes wrong | a value that can't be saved, or a save that didn't load |
+| a save goes wrong | a value that can't be saved, a save that didn't load, or one that the game changed after its player had left and it was written for the last time, so that the change is lost |
 | a player's side differs from the server | a field of a `.mine`, or a `synced var`, that stood still on the server and is still something else on a player's side seconds later |
 
-A refused call or your own `warn` is no fault. After the faults come the lines of the game that no play ran, longest first: a fault there isn't found. Where the stand-in can't say what Roblox does, that thread stops and the report says so. It has no physics: a player who walks into a part touches it, but a loose part stays where the game put it.
+A refused call or your own `warn` is no fault. After the faults come the lines of the game that no play ran, longest first: a fault there isn't found. Where the stand-in can't say what Roblox does, that thread stops and the report says so. It has no physics: a player who walks into a part touches it, but a loose part stays where the game put it. Each player's machine stands still now and then for up to 5 seconds, as when a picture loads; the next frame has all their time.
 
 `rivet test --random` plays for a minute; give it a time to play longer, `10m` or `8h`. Each play has a number, and `--play 37` plays that one again, the same way. `--from 1000` starts at another number, so a second night plays other games. `--players 8` is how many are here at once at most, `--ping 150 --loss 2` puts all of them that far away, and `--at-once 2` leaves the rest of your computer free. It ends with an error when it found a fault, as a failed test does.
 

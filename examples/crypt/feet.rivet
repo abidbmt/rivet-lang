@@ -1,6 +1,6 @@
 use rivet.feet.{forth, lands_ahead, lifted, rolled, stands_for}
 use rivet.spring.{eased}
-use rivet.steps.{hips_to, run_share, shuffles, sideways, stride_at}
+use rivet.steps.{hips_to, hips_turned, run_share, shuffles, sideways, stride_at}
 use numbers.{METRE}
 use pose.{Print, Row}
 
@@ -268,10 +268,9 @@ fn turn_hips(feet: Feet, goes: Goes, walks: bool, dt: number) {
         goal = hips_to(off, feet.backwards, shuffles(goes.velocity.Magnitude / METRE, size: goes.size))
     }
 
-    let quick = 13
-    feet.turning += ((goal - feet.hips) * quick * quick - feet.turning * 2 * quick) * math.min(dt, 1 / 30)
-    feet.turning = math.clamp(feet.turning, -TURNS, TURNS)
-    feet.hips += feet.turning * dt
+    let (gone, turning) = hips_turned(goal - feet.hips, feet.turning, 13, TURNS, dt)
+    feet.hips += gone
+    feet.turning = turning
 }
 
 pub fn step(feet: Feet, goes: Goes, dt: number) {

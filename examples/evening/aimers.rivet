@@ -204,12 +204,14 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     let gathers = squad != nil and squad.scheme is .Round and who.job == .Round and not squad.told_there and not scared
     let quiet = gathers or squad?.quiet == true
 
-    -- While they wait for that they look over it for long, and are down for long: nobody bobs up and down.
-    let holds = quiet and not scared
+    -- While they wait for that, or have had nobody to fire at for a while, they look over it for long, and are down for
+    -- long: nobody bobs up and down.
+    let idle = not who.foe_seen and clock - math.max(who.foe_last, who.fired) > 3
+    let holds = (quiet or idle) and not scared
     let calm = if holds { 4 } else { 1 }
 
     if aim.holds and not holds {
-        aim.turns = tick
+        aim.turns = if aim.down { tick } else { tick + math.floor(fighting.show_for * dares * RATE) }
     }
 
     aim.holds = holds

@@ -1,6 +1,8 @@
 use rivet.spring.{eased}
 use crewman.{AtWheel, Does, Joints, pose}
+use moved.{move, tells}
 use numbers.{METRE}
+use rivet.eye.{Eye}
 use things.{Side}
 
 -- The men on the screen: the farm's soldier, in the uniform of his side, with his bones set to a pose.
@@ -49,6 +51,9 @@ pub struct Figure {
     was: Joints = []
     mixed: number = 1
 
+    -- Where his model is, `nil` before it is anywhere.
+    placed: CFrame? = nil
+
     -- Where he was drawn last, and his leap: from where, and how far it is, 0 to 1.
     aboard: bool = false
     stood: CFrame = CFrame.identity
@@ -67,6 +72,7 @@ let NEAR_BY = 7          -- metres: from farther he didn't leap, he was put ther
 let PULLS = 4.6          -- radians a second that a spanner goes round
 let STILL = 60           -- metres from which his breath and his steps on the spot aren't seen
 let GONE = 900           -- and from which he isn't
+let REACH = 1.2          -- metres from his middle to his ends
 
 pub client fn figure(side: Side) -> Figure {
     let body = Kit.soldier.Clone()
@@ -136,11 +142,23 @@ client fn leapt(man: Figure, seen: Seen, dt: number) -> CFrame {
     man.stood
 }
 
-pub client fn stand(man: Figure, seen: Seen, dt: number) {
-    let camera = workspace.CurrentCamera ?? return
+client fn put(man: Figure, place: CFrame, eye: Eye) {
+    let was = man.placed
 
-    -- As far as it looks, through a sight too.
-    let far = (camera.CFrame.Position - seen.at.Position).Magnitude / METRE * math.tan(math.rad(camera.FieldOfView) / 2) / 0.7
+    if was == nil or tells(was, place, REACH, eye.size(place.Position), eye.sees(place.Position)) {
+        man.placed = place
+        move(man.root, place)
+    }
+}
+
+-- How wide the view is, against the usual one of 70 degrees. Through a sight a man looks nearer than he is.
+pub client fn width() -> number {
+    let camera = workspace.CurrentCamera ?? return 1
+    math.tan(math.rad(camera.FieldOfView) / 2) / 0.7
+}
+
+pub client fn stand(man: Figure, seen: Seen, eye: Eye, wide: number, dt: number) {
+    let far = (eye.from - seen.at.Position).Magnitude / METRE * wide
 
     if far > GONE {
         hide(man)
@@ -162,7 +180,7 @@ pub client fn stand(man: Figure, seen: Seen, dt: number) {
         man.model.Parent = workspace
     }
 
-    man.root.CFrame = leapt(man, seen, dt)
+    var place = leapt(man, seen, dt)
     let fast = Vector3(seen.speed.X, 0, seen.speed.Z).Magnitude
     let changes = seen.does != man.does
 
@@ -171,6 +189,7 @@ pub client fn stand(man: Figure, seen: Seen, dt: number) {
         man.mixed = if man.now.len() > 0 { 0 } else { 1 }
         man.does = seen.does
     } else if far > STILL and fast < 0.2 and man.mixed >= 1 and man.now.len() > 0 {
+        put(man, place, eye)
         return
     }
 
@@ -185,9 +204,11 @@ pub client fn stand(man: Figure, seen: Seen, dt: number) {
 
         -- His eyes are before his collar.
         if seen.does != .Drives {
-            man.root.CFrame *= CFrame(0, 0, 0.5)
+            place *= CFrame(0, 0, 0.5)
         }
     }
+
+    put(man, place, eye)
 
     let share = eased(man.mixed)
 

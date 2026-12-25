@@ -1457,6 +1457,13 @@ A server remote with no loop and no call but `math`'s can't run that long, and i
 slow: the remote `crunch` ran 17.6 ms in one go (a frame has 16.7 ms)
 ```
 
+What a client's screens read once a frame is timed together, under the name `screens`, and each loop of 32 rows or more in it by its place.
+It is reported when it takes over 1 ms in more than 100 of 120 frames, and again when it takes twice as long:
+
+```text
+slow: the screens take 2.9 ms of every frame (a frame has 16.7 ms), most of it the `for` at map.rivet:181
+```
+
 `rivet profile` reads a profile in the same names, with Rivet's lines: an export from Studio's Script Profiler, or, off Roblox, `luau --profile`:
 
 ```text
@@ -1662,6 +1669,8 @@ The newest still arrives, sent again reliably within 2 seconds, a player's first
 A remote whose values always pack past 997 bytes can't be `@latest`, and a call that does goes reliably.
 
 ```rivet
+use rivet.typed.{filtered}
+
 client let label = TextLabel(Text: "Click to build")
 
 server remote fn place_wall(player: Player, at: Vector3) {
@@ -1692,7 +1701,8 @@ server remote fn wave(player: Player) {
 
 @limit(per_second: 1, text: 500)
 server remote fn shout(player: Player, text: string) {
-    show_text.all("{player.Name}: {text}")
+    let shown = await filtered(player, text) ?? return
+    show_text.all("{player.Name}: {shown}")
 }
 
 enum Piece {
@@ -2400,6 +2410,8 @@ The few that Roblox changes without telling, such as a Part's `Position`, a soun
 A property that reads `Moment.now()`, through the functions it calls, follows the clock: it is worked out again every frame, and set only when what it shows changed, so `"{clock_to(ends)} left"` is set once a second.
 An `if` or `match` whose head reads the clock, or what Roblox changes without telling, asks every frame, and is made again only when its answer changes: `if Moment.now() < ends { ... }`.
 An `if let` or a `match` that names what it read, and a `for` that skips some rows, could be made again every frame, so they are errors there, unless what they name is an entity.
+What is read once a frame waits while the `ScreenGui` it is in has `Enabled` false, and is worked out before the picture that shows it, or before a line reads it from there.
+A `Sound`, the `ScreenGui`'s own properties, a block whose lines do more than show, and what is in no `ScreenGui` don't wait ([a window that is switched off](docs/guides/screens.md#a-window-that-is-switched-off)).
 A client remote can send lists, structs, maps keyed by strings or enums, and enums with values.
 
 What is built in the world stays as it was built: a Part, a light or a sound follows a name at the top of a file, or a `var` a handler sets, `on prompt.Triggered { is_open = not is_open }`, a synced name, `Garden.mine`, a tag's field, a service's property and the clock.
@@ -2527,6 +2539,7 @@ A `Rich` in a plain string is an error, since its tags would show; a client can'
 Roblox's chat shows rich text, so `DisplaySystemMessage` and `DisplayBubble` take a `Rich`, and a chat message's `Text` and `PrefixText` are one (a player's `<` is `&lt;` in it); `SendAsync` takes a string, which Roblox escapes.
 In Luau a `Rich` is a string.
 
+`rivet.typed`'s `filtered(player, text)` is what a player typed as others may see it, by Roblox's filter: it waits, and is `nil` when Roblox can't be asked, as in a test.
 `rivet.text` writes numbers and counts as players read them (see "Rivet's framework"): `grouped(12345)` is `"12,345"`, `short(45600000)` is `"45.6M"`, `count(eggs, "egg")` is `"1 egg"` or `"3 eggs"`, `ordinal(2)` is `"2nd"`, and `listed(names)` is `"Ana, Bo and Cy"`.
 
 ```rivet
@@ -3232,6 +3245,7 @@ What every game wrote again comes with Rivet, written in Rivet.
 | `rivet.camera.{View, Views, Above, ground_at, level, heading, in_the_way}` | One camera that several rules can ask. A rule is a function that gives the `View` it wants now or `nil`: `View(from: head, way: gaze.frame(), aside: 2.5, back: 11)`, or an eye without `aside` and `back`. `Views(rules: [("dead", dead), ("foot", foot)])` ranks them, and with `views.draw(dt)` once a frame the first that wants the picture has it. From one to the next it glides, in about `comes` seconds; the hand's turn is seen in the same frame; and it is never in a wall. Parts with the tag `clears: "Pillar"` turn see-through while they stand before the player, or before a place in `views.sees`. `rides` is what turns the player without their hand, a car, and `lags` lets the picture come after it. `views.at` is the eye to aim along, and `views.explain()` shows in Studio which rule has the picture. `Above` is the view from above, `ground_at(point)` the ground under a point of the screen |
 | `rivet.effect.{Effect, Burst, Flare, Scar, Matters, show, sparks, smoke, fire, flinch, shaken, Moments, budget}` | What a hit is, said once: `Effect(matters: .Much, bursts: [sparks(40)], flare: Flare(), scar: Scar(picture: id), sound: play_it, shake: 0.8)`. `show(PARRIED, at, way, who: id, shake: 1.6)` lets all of it happen in one frame, and gives a `Happening`, which `take_back()` ends at once. `flinch(id)` is 1 in the frame of a hit on `id` and fades; `camera.CFrame = eye * shaken()` shakes the picture alone, and not for a player who asked Roblox for less motion. `budget` is the most particles, lights and marks at once: `.Little` goes first and a `.Warning` never. With `no_smaller: 100` an effect looks no smaller from farther than 100 studs. `Moments[E]` keeps what was shown for each of `rivet.act`'s events, for `screen.undone` to take back |
 | `rivet.text.{grouped, short, count, ordinal, listed, plural, language_of, language_here}` | `grouped(n)` is `"12,345"`, and `grouped(n, places: 2)` `"1,234.50"`; `short(n)` is three digits and a suffix, `"999"`, `"1.23K"`, `"45.6M"`, `"789B"`, then `T`, `Qd`, `Qn`, `Sx`, `Sp`, `Oc`, `No`, `Dc`, rounded down so it never shows more than there is, and `short(n, places: 1)` `"1.2K"`; `count(n, "egg")` is `"1 egg"`, `"0 eggs"` or `"1,200 eggs"`, and `count(n, "goose", "geese")` names a plural that isn't `s` added; `ordinal(n)` is `"1st"`, `"12th"`, `"22nd"`; `listed(names)` is `"Ana"`, `"Ana and Bo"` or `"Ana, Bo and Cy"`; each takes `language: .Spanish` and writes as it does, `"1.234,50"`, `"2.º"`, `"Ana, Bo y Cy"`; `plural(n, .Polish)` is the form `n` takes, `.Few` for 3; `language_of(player)` is the language their Roblox is set to, `.English` for one Rivet has no rules for, and `language_here()` a client's own player's |
+| `rivet.typed.{filtered}` | `await filtered(player, text)` is what a player typed as others may see it, by Roblox's filter, or `nil` when it can't be asked |
 | `rivet.language.{Language, Plural, language_of_locale, plural_of}` | `Language`, Roblox's 46 languages, `.English` to `.Vietnamese`; `Plural`, CLDR's forms, `.Zero`, `.One`, `.Two`, `.Few`, `.Many`, `.Other`; `language_of_locale("es-mx")` is `.Spanish`, or `nil`; the rules are CLDR 48's, written by `tools/cldr.py` |
 | `rivet.time.{clock, clock_to, clock_since}` | `clock(seconds)` is `"2:05"`, or `"1:02:05"` past an hour, and `clock(seconds, places: 1)` is `"2:05.3"`; `clock_to(ends)` counts down to a `Moment`, rounding up, so it shows `"0:00"` only once `ends` is here; `clock_since(start)` counts up from one |
 

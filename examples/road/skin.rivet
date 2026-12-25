@@ -42,6 +42,7 @@ pub struct Worn {
 
     -- The driver's flap, shut from outside: he looks out where it is.
     flap: bool = false
+    hidden: bool = false
 }
 
 -- A wheel's part, how it is turned on its hub so that its outer side is outside, and where it is from there.
@@ -50,6 +51,10 @@ pub struct Round {
     wheel: int
     side: CFrame
     off: CFrame
+
+    -- Where its hub was in the car when that was last worked out, in metres. `nil` for one that has come off.
+    hub: CFrame? = nil
+    shows: bool = true
 }
 
 -- A wheel without air. `low` is how much lower its hub stands than the car already lets it down, in metres.

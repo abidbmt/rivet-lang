@@ -395,7 +395,7 @@ fn outcome(path: &Path, level: Level, scratch: &Path) -> Result<Outcome, String>
     })
 }
 
-/// The lines of `compiler/src/runtime.rs`, without their indent, and the
+/// The lines of `compiler/src/runtime.rs` and its parts, without their indent, and the
 /// names of its functions.
 struct Runtime {
     lines: std::collections::HashSet<String>,
@@ -404,7 +404,9 @@ struct Runtime {
 
 impl Runtime {
     fn read() -> Runtime {
-        let text = std::fs::read_to_string(repo().join("compiler/src/runtime.rs")).unwrap();
+        let text = ["runtime.rs", "runtime/hidden.rs"]
+            .map(|f| std::fs::read_to_string(repo().join("compiler/src").join(f)).unwrap())
+            .join("\n");
         let mut runtime = Runtime {
             lines: Default::default(),
             functions: Default::default(),
@@ -414,10 +416,13 @@ impl Runtime {
             // `@fields ` before a line says which programs get it.
             let line = line.split_once("#\"").map_or(line, |(_, l)| l);
             let line = line.split_once("\"#").map_or(line, |(l, _)| l).trim();
-            let line = match line.split_once(' ') {
-                Some((mark, l)) if mark.starts_with('@') && mark != "@native" => l.trim(),
-                _ => line,
-            };
+            let mut line = line;
+            while let Some((mark, l)) = line.split_once(' ')
+                && mark.starts_with('@')
+                && mark != "@native"
+            {
+                line = l.trim();
+            }
             // `format!` may fill something in just before a function.
             if let Some(at) = line.find("function rivet_") {
                 let name = function_name(&line[at..]).unwrap();

@@ -1,4 +1,5 @@
 use rivet.loading.{breathe}
+use banks.{on_bank}
 use dressed.{dressed}
 use field.{LONG, WIDE}
 use valley_kit.{Hills, draw_hills}
@@ -190,7 +191,8 @@ pub client fn put_up() {
     await draw_hills(world, HILLS)
 }
 
--- What grows close to the eye: one bed of short grass, which reaches further, and one of tufts.
+-- What grows close to the eye: one bed of short grass, which reaches further, one of tufts, and one
+-- on the banks.
 struct Bed {
     step: number            -- metres from one plant to the next
     reach: int              -- so many steps round the eye
@@ -254,7 +256,7 @@ let SHADED = 30         -- metres
 
 let PLANTS = 60         -- of each bed, looked for in a frame
 
-client let beds = [Bed(step: 2.1, reach: 17, plant: sward), Bed(step: 1.1, reach: 18, plant: tuft)]
+client let beds = [Bed(step: 2.1, reach: 17, plant: sward), Bed(step: 1.1, reach: 18, plant: tuft), Bed(step: 0.3, reach: 18, plant: on_bank)]
 client let ground = Folder(Name: "Tufts")
 
 -- Short grass only so many metres round the eye. The tufts stay, and with them all that could hide somebody.

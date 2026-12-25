@@ -11,7 +11,7 @@ use keys.{Keys}
 use loading.{begun}
 use measure.{pressed, put_right}
 use numbers.{METRE, numbers}
-use soldier.{Hands, Near, facing, fallen}
+use soldier.{Hands, Near, fallen, wakes_to}
 
 -- What a player sees through their soldier's eyes, and what their hands ask for.
 
@@ -124,7 +124,7 @@ pub client fn draw(dt: number) {
         mine = man.id
         life = man.own().life
         alive_again(man.near.body.at)
-        gaze.yaw = facing(man.near.side)
+        gaze.yaw = wakes_to(man.near.side, man.near.body.at)
         gaze.pitch = 0
         crouched = false
         lies = false
@@ -279,7 +279,7 @@ test("who has fired a lot still walks where they look") {
     }
 
     man.own().rifle.single = false
-    man.near.body.at = Vector3(-8, 0, 34) * METRE
+    man.near.body.at = Vector3(0, 0, 34) * METRE
     fire_and_walk(ana, 40)
     await task.wait(41.5)
     let went = await heading(ana)

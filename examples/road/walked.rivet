@@ -1,4 +1,6 @@
-use aboard.{aboard, mine}
+use rivet.camera.{level}
+use rivet.eye.{eye_now}
+use aboard.{Aboard, aboard, mine}
 use arena.{arena, me, screen}
 use drawn.{men}
 use fleet.{Model}
@@ -10,7 +12,7 @@ use front.{peace}
 use seats.{get_out, in_or_out, led_by, man_led_by, numbered, sit, sits_in, take_seat}
 use things.{Mover, car_of, man_of}
 use umpire.{clear_away, station}
-use view.{played}
+use view.{gaze, played}
 use wounds.{GRAVE, LIGHT, Wounds}
 
 -- Getting in and out, changing seats while it rolls, and standing in the bed of a truck.
@@ -29,13 +31,26 @@ client remote fn stands_at() -> Vector3 {
     man_of(screen.near(me()!))!.body.at
 }
 
--- How far each man in a bed is drawn from where he stood in it when the watch began, in metres.
+-- How far each man in a bed is drawn from where he stood in it when the watch began, in pixels on this screen.
 client let stood: [int: Vector3] = [:]
+client let in_view: [int: int] = [:]
 client var slips = 0.0
 client var looks = 0
 client var watching = false
 
+-- Whoever isn't in the truck turns his head to it.
+client fn look_at(truck: Aboard) {
+    let (own, _, _) = mine() ?? return
+
+    if own.car.number != truck.car.number {
+        let way = level(own.at).VectorToObjectSpace(truck.at.Position - own.at.Position)
+        gaze.yaw = math.atan2(-way.X, -way.Z)
+    }
+}
+
 client fn in_the_bed() {
+    let eye = eye_now()
+
     for mover in screen.things() {
         let man = man_of(screen.near(mover)) ?? continue
         let seat = man.seat ?? continue
@@ -47,10 +62,19 @@ client fn in_the_bed() {
             continue
         }
 
+        look_at(found)
+
+        -- Beside the screen, and in the frame that he comes onto it, he may be a little off: nobody can tell.
+        in_view[mover.id] = if eye.sees(found.at.Position) { (in_view[mover.id] ?? 0) + 1 } else { 0 }
+
+        if in_view[mover.id]! < 3 {
+            continue
+        }
+
         let there: Vector3 = found.at.PointToObjectSpace(body.root.Position)
         let first = stood[mover.id] ?? there
         stood[mover.id] = first
-        slips = math.max(slips, (there - first).Magnitude)
+        slips = math.max(slips, (there - first).Magnitude / METRE * eye.size(found.at.Position))
         looks += 1
     }
 }
@@ -98,9 +122,9 @@ test("two men stand still in the bed of a truck on a rough road, for whoever loo
     await task.wait(25)
     let anas = await slipped(ana)
     let bens = await slipped(ben)
-    print("the truck at {car_of(truck.near)!.motion.at.X}, {car_of(truck.near)!.motion.speed.Magnitude * 3.6} km/h; off by {anas.far * METRE} studs for Ana in {anas.looks} looks, {bens.far * METRE} for Ben")
-    expect(anas.looks > 1000 and anas.far * METRE < 0.05)
-    expect(bens.far * METRE < 0.05)
+    print("the truck at {car_of(truck.near)!.motion.at.X}, {car_of(truck.near)!.motion.speed.Magnitude * 3.6} km/h; off by {anas.far} pixels for Ana in {anas.looks} looks, {bens.far} for Ben")
+    expect(anas.looks > 1000 and anas.far < 0.5)
+    expect(bens.far < 0.5)
 }
 
 test("the driver leaves the wheel at speed, another takes it, and nobody is thrown out") {

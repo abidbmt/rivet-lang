@@ -3441,7 +3441,7 @@ function methods.IsEdit()
 	return false
 end
 
--- CollectionService
+-- CollectionService. The tags of a side hold on to nothing: what was destroyed goes, tagged or not.
 add_tag = function(i, tag: string)
 	local r = rec[i]
 	if r.tags[tag] then
@@ -3452,7 +3452,7 @@ add_tag = function(i, tag: string)
 		touched(i, r, "#" .. tag)
 	end
 	local side = r.side
-	side.tags[tag] = side.tags[tag] or {}
+	side.tags[tag] = side.tags[tag] or setmetatable({}, { __mode = "k" })
 	side.tags[tag][i] = true
 	if in_game(i) and side.tag_added[tag] then
 		side.tag_added[tag].fire(i)
@@ -3980,6 +3980,9 @@ roblox_typeof = function(v: any): string
 	elseif t == "userdata" and rec[v] ~= nil then
 		return "Instance"
 	elseif t == "table" then
+		if rawget(v, "rivet_root") ~= nil then
+			return "Instance" -- a test's player, a table only here
+		end
 		local m = getmetatable(v)
 		if type(m) == "table" and type(rawget(m, "__type")) == "string" then
 			return m.__type
@@ -4556,7 +4559,7 @@ S.kept = function(bytes: string)
 				if r then
 					local tag = strings[t]
 					r.tags[tag] = true
-					server.tags[tag] = server.tags[tag] or {}
+					server.tags[tag] = server.tags[tag] or setmetatable({}, { __mode = "k" })
 					server.tags[tag][i] = true
 				end
 			end

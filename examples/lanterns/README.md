@@ -33,13 +33,12 @@ The pains it removes (plan.md):
 
 8. **Errors are plain text; `pcall` loses what went wrong, and a failure is easy to ignore.** A rule
    gives back `Result[T, E]`, its error an enum the screen turns into words. `try` passes an error up;
-   before a Roblox call it catches the call's error, so the filter's failure is a value to `match`,
+   before a Roblox call it catches the call's error, so the call's failure is a value to `match`,
    not a `pcall` pair. A Result nobody looks at is a compile error.
 
 ```rivet
-fn shown_wish(player: Player, wish: string) -> Result[string, string] {
-    let filtered = try await TextService.FilterStringAsync(wish, player.UserId) ?? return Err("no filter result")
-    Ok(try await filtered.GetNonChatStringForBroadcastAsync())
+fn region_of(player: Player) -> Result[string, string] {
+    Ok(try await LocalizationService.GetCountryRegionForPlayerAsync(player))
 }
 ```
 

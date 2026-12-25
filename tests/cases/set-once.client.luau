@@ -1,10 +1,17 @@
 -- Without Rivet's runtime, whose text is compiler/src/runtime.rs.
 local rivet_clock: number? = nil
+
 local rivet_shows = {
 	rivet_set(), -- the clock
 }
 
-game:GetService("RunService").PreRender:Connect(@native function() rivet_clock = workspace:GetServerTimeNow() local ok, message = pcall(rivet_show, rivet_shows[1]) rivet_clock = nil if not ok then error(message, 0) end end)
+game:GetService("RunService").PreRender:Connect(rivet_thread("screens", @native function()
+	local from = os.clock()
+	rivet_clock = workspace:GetServerTimeNow()
+	rivet_show(rivet_shows[1])
+	rivet_clock = nil
+	rivet_spend(os.clock() - from)
+end, true, function() rivet_clock = nil end))
 
 local round: number = 1
 local asked: number = 0

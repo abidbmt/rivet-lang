@@ -2,6 +2,7 @@ use rules.{Hue, LANTERN_COST, LIGHT_GIFT, check_wish, may_light, drift}
 use look.{LIGHT, hue_color}
 use keeper.{Keeper}
 use rivet.note.{tell}
+use rivet.typed.{filtered}
 use meadow.{DOCK}
 
 let LIFE = 70        -- seconds a lantern flies
@@ -23,12 +24,6 @@ var sky: [Lantern] = []
 player struct Wisher {
     region: string = ""
     last_release: number = -100
-}
-
--- The wish as everyone may see it, or what went wrong on Roblox's side.
-fn shown_wish(player: Player, wish: string) -> Result[string, string] {
-    let filtered = try await TextService.FilterStringAsync(wish, player.UserId) ?? return Err("no filter result")
-    Ok(try await filtered.GetNonChatStringForBroadcastAsync())
 }
 
 fn region_of(player: Player) -> Result[string, string] {
@@ -59,24 +54,23 @@ pub server remote fn release(player: Player, text: string) {
     wisher.last_release = os.clock()
     keeper.sparks -= LANTERN_COST
 
-    match await shown_wish(player, wish) {
-        Ok(shown) => {
-            if player.Parent == nil {
-                return
-            }
+    let shown = await filtered(player, wish)
 
-            let head = player.Character?.Head
-            launch(player, shown, keeper.hue, head?.Position ?? DOCK)
-            keeper.released += 1
-            tell(player, "Your lantern is up. Others can click it to light it")
-        }
-        Err(problem) => {
-            print("TextService could not read a wish: {problem}")
-            wisher.last_release = -100
-            keeper.sparks += LANTERN_COST
-            tell(player, "The wind took that wish before it could be read. Your sparks are back")
-        }
+    if player.Parent == nil {
+        return
     }
+
+    if shown == nil {
+        wisher.last_release = -100
+        keeper.sparks += LANTERN_COST
+        tell(player, "The wind took that wish before it could be read. Your sparks are back")
+        return
+    }
+
+    let head = player.Character?.Head
+    launch(player, shown, keeper.hue, head?.Position ?? DOCK)
+    keeper.released += 1
+    tell(player, "Your lantern is up. Others can click it to light it")
 }
 
 fn launch(owner: Player, wish: string, hue: Hue, from: Vector3) {

@@ -1,0 +1,312 @@
+use raw
+
+-- What follows the clock waits while the ScreenGui above it is switched off,
+-- and no line of the game can tell: each test is a way in which one could.
+-- `raw` is Luau's, and reads a thing as it is.
+
+client let began = Moment.now()
+
+client fn seconds() -> int {
+    math.floor(Moment.now() - began)
+}
+
+client fn first(n: int) -> [int] {
+    let out: [int] = []
+
+    for i in 1..n {
+        out.push(i)
+    }
+
+    out
+}
+
+client var names = ["ant", "bee", "cat", "dog"]
+client var loud = false
+client var made = 0
+
+client fn named(name: string) -> string {
+    if loud { string.upper(name) } else { name }
+}
+
+-- It takes what it says from who makes it, the clock among it.
+client fn sign(text: string) -> TextLabel {
+    TextLabel(Name: "Sign", Text: text)
+}
+
+client let window = ScreenGui(Name: "Window", Enabled: false) {
+    TextLabel(Name: "Time", Text: "{seconds()}")
+    Frame(Name: "Wide", Size: UDim2.fromOffset(seconds(), 10))
+    sign("{seconds()}")
+
+    Frame(Name: "Rows") {
+        for i in first(seconds()) {
+            TextLabel(Name: "Row{i}", Text: "{i} of {seconds()}")
+        }
+    }
+
+    -- What a row says is told of a change, and so is the list.
+    Frame(Name: "Names") {
+        for i in first(math.min(names.len(), seconds())) {
+            TextLabel(Name: "Name{i}", Text: named(names[i]))
+        }
+    }
+
+    -- These lines do more than show, so they go on.
+    Frame(Name: "Counted") {
+        if seconds() >= 1 {
+            made += 1
+            TextLabel(Name: "Late")
+        }
+    }
+
+    Sound(Name: "Hum", Volume: math.min(seconds() / 100, 1))
+}
+
+client let hud = ScreenGui(Name: "Hud") {
+    TextLabel(Name: "Time", Text: "{seconds()}")
+}
+
+client let apart = Frame(Name: "Apart") {
+    TextLabel(Name: "Time", Text: "{seconds()}")
+}
+
+client let board = Part(Name: "Board", Anchored: true) {
+    BillboardGui(Name: "Over", Enabled: false) {
+        TextLabel(Name: "Time", Text: "{seconds()}")
+    }
+}
+
+client {
+    let me = Players.LocalPlayer ?? return
+    let screens = await me.PlayerGui ?? return
+    window.Parent = screens
+    hud.Parent = screens
+    board.Parent = workspace
+}
+
+-- What the window shows at `path`, whether it was worked out or not.
+client remote fn shown(path: string) -> string {
+    raw.text(window, path)
+}
+
+client remote fn count(path: string) -> int {
+    math.round(raw.count(window, path))
+}
+
+-- Whether all of it is as it should be now, asked in one go, since a second
+-- may pass on the way.
+client remote fn is_right() -> bool {
+    let now = "{seconds()}"
+    let last = raw.text(window, "Rows/Row{now}")
+    raw.text(window, "Time") == now and raw.text(window, "Sign") == now and raw.count(window, "Rows") == seconds() and last == "{now} of {now}"
+}
+
+test("a window that is off waits, and what is beside it doesn't") {
+    let ana = await join("Ana")
+    await task.wait(2.5)
+    expect(await shown(ana, "Time") == "0")
+    expect(await shown(ana, "Sign") == "0")
+    expect(await count(ana, "Rows") == 0)
+    expect(await beside_is_right(ana))
+}
+
+-- The screen beside it, a sign in the world, and one that is in nothing.
+client remote fn beside_is_right() -> bool {
+    let now = "{seconds()}"
+    raw.text(hud, "Time") == now and raw.text(board, "Over/Time") == now and raw.text(apart, "Time") == now
+}
+
+client remote fn open(is_on: bool) {
+    window.Enabled = is_on
+}
+
+test("it is right in the frame that opens it, and goes on from there") {
+    let ana = await join("Ana")
+    await task.wait(2.5)
+    open(ana, true)
+    await task.wait(0.1)
+    expect(await is_right(ana))
+    await task.wait(1)
+    expect(await is_right(ana))
+    open(ana, false)
+    await task.wait(0.5)
+    let was = await count(ana, "Rows")
+    await task.wait(1)
+    expect(await count(ana, "Rows") == was)
+    expect(not await is_right(ana))
+}
+
+-- Roblox tells of a change after what runs now, so this opens the window
+-- after the frame's screens were worked out. The picture comes next, and then
+-- the frame's physics.
+client remote fn opened_late() -> bool {
+    var is_right = false
+    let life = Lifetime()
+
+    on window.GetPropertyChangedSignal("DisplayOrder") until life {
+        window.Enabled = true
+    }
+
+    on RunService.PreRender until life {
+        window.DisplayOrder += 1
+    }
+
+    on RunService.PreSimulation until life {
+        is_right = raw.text(window, "Time") == "{seconds()}"
+        life.end()
+    }
+
+    await task.wait(0.1)
+    is_right
+}
+
+test("one opened after the frame's screens were worked out is right in that picture") {
+    let ana = await join("Ana")
+    await task.wait(2.5)
+    expect(await opened_late(ana))
+}
+
+client remote fn blinked() -> string {
+    window.Enabled = true
+    window.Enabled = false
+    await task.wait(0.1)
+    raw.text(window, "Time")
+}
+
+test("one opened and closed again within a frame goes on waiting") {
+    let ana = await join("Ana")
+    await task.wait(2.5)
+    expect(await blinked(ana) == "0")
+    open(ana, true)
+    await task.wait(0.1)
+    expect(await is_right(ana))
+}
+
+-- What code finds in a window that is off: a text, a size, how many rows.
+client remote fn reads_right() -> bool {
+    let wide = window.FindFirstChild("Wide") as? Frame ?? return false
+    let rows = window.FindFirstChild("Rows") ?? return false
+    let now = seconds()
+    text_of_time() == "{now}" and wide.Size.X.Offset == now and rows.GetChildren().len() == now
+}
+
+-- A part of it by its name, which a block made while nobody saw it.
+type Parts = Frame {
+    Row1: TextLabel
+    Row2: TextLabel?
+}
+
+client remote fn finds_by_name() -> bool {
+    let rows = window.FindFirstChild("Rows") as? Parts ?? return false
+    let second = rows.Row2 ?? return false
+    rows.Row1.Text == "1 of {seconds()}" and second.Text == "2 of {seconds()}"
+}
+
+client remote fn reads_right_as_it_opens() -> bool {
+    window.Enabled = true
+    text_of_time() == "{seconds()}"
+}
+
+client fn text_of_time() -> string {
+    let time = window.FindFirstChild("Time") as? TextLabel ?? return "no time"
+    time.Text
+}
+
+test("code that reads it finds what it would show now") {
+    let ana = await join("Ana")
+    await task.wait(2.5)
+    expect(await reads_right(ana))
+    await task.wait(1)
+    expect(await reads_right_as_it_opens(ana))
+}
+
+client remote fn times_made() -> int {
+    made
+}
+
+test("a part of it is found by its name") {
+    let ana = await join("Ana")
+    await task.wait(2.5)
+    expect(await finds_by_name(ana))
+}
+
+test("lines that do more than show go on") {
+    let ana = await join("Ana")
+    await task.wait(2.5)
+    expect(await count(ana, "Counted") == 1)
+    expect(await times_made(ana) == 1)
+    expect(await hums_right(ana))
+}
+
+client remote fn hums_right() -> bool {
+    math.round(raw.volume(window, "Hum") * 100) == seconds()
+}
+
+client remote fn move_time() {
+    let time = window.FindFirstChild("Time") ?? return
+    time.Parent = hud
+}
+
+test("what is moved out of it goes on, and what is moved into it waits") {
+    let ana = await join("Ana")
+    await task.wait(2.5)
+    move_time(ana)
+    await task.wait(1)
+    expect(await shown(ana, "Time") == "nothing")
+    expect(await both_right(ana))
+    put_apart(ana)
+    await task.wait(1)
+    let was = await in_window(ana)
+    await task.wait(1)
+    expect(await in_window(ana) == was)
+}
+
+-- The hud's own and the one that came to it.
+client remote fn both_right() -> bool {
+    let right = hud.GetChildren().filter(|x| raw.text(x, "") == "{seconds()}")
+    right.len() == 2
+}
+
+client remote fn put_apart() {
+    apart.Parent = window
+}
+
+client remote fn in_window() -> string {
+    raw.text(window, "Apart/Time")
+}
+
+client remote fn change_names() {
+    names.pop()
+    names.pop()
+    loud = true
+    names.pop()
+}
+
+test("rows of a list that got shorter meanwhile are never asked") {
+    let ana = await join("Ana")
+    open(ana, true)
+    await task.wait(4.5)
+    expect(await count(ana, "Names") == 4)
+    open(ana, false)
+    await task.wait(1)
+    change_names(ana)
+    await task.wait(1)
+    expect(await count(ana, "Names") == 4)
+    expect(await shown(ana, "Names/Name1") == "ant")
+    open(ana, true)
+    await task.wait(0.1)
+    expect(await count(ana, "Names") == 1)
+    expect(await shown(ana, "Names/Name1") == "ANT")
+}
+
+client remote fn end_window() {
+    window.Destroy()
+}
+
+test("one that is destroyed while it is off ends") {
+    let ana = await join("Ana")
+    await task.wait(1)
+    end_window(ana)
+    await task.wait(2)
+    expect(await beside_is_right(ana))
+}

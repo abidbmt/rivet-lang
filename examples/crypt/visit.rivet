@@ -36,15 +36,70 @@ pub synced var visit = Visit()
 -- The visit under way, by a name that no other has on any server.
 var this_visit = HttpService.GenerateGUID(false)
 
-on Players.PlayerRemoving |player| {
-    if let pack = Pack.of(player) {
-        pack.left = this_visit
+-- Seconds after which whoever left has left, and wasn't let go by a server that stops.
+let LEFT_FOR_GOOD = 3
+
+-- Who left within the last seconds with something they had found, and the visit they left.
+let leaving: [int: string] = [:]
+
+-- The server is stopping, and not since everybody left.
+var stops = false
+
+fn mark(user: int) {
+    let left = leaving[user] ?? return
+    leaving.remove(user)
+
+    if let pack = Pack.of(user) {
+        pack.left = left
     }
 }
+
+-- A server that stops for an update lets everybody go first and says so after, so nobody has left until some seconds
+-- have shown that it goes on.
+on Players.PlayerRemoving |player| {
+    let user = player.UserId
+    let pack = Pack.of(player) ?? return
+
+    if stops or not pack.things.any(|thing| thing.found) {
+        return
+    }
+
+    leaving[user] = this_visit
+    let sure = Lifetime()
+
+    spawn {
+        await task.wait(LEFT_FOR_GOOD)
+
+        if stops {
+            leaving.remove(user)
+        } else {
+            mark(user)
+        }
+
+        sure.end()
+    }
+
+    let _ = await Pack.hold(player, until: sure)
+}
+
+-- One that stops since everybody left is no way out.
+pub fn stopping(why: Enum.CloseReason) {
+    stops = why != .ServerEmpty
+
+    if not stops {
+        for (user, _) in leaving {
+            mark(user)
+        }
+    }
+}
+
+game.BindToClose(stopping)
 
 -- Whoever left goes on when they come back to the same visit. In any other, what they had found is lost: else it
 -- would pay to leave when a visit goes wrong. A server that stopped takes nothing from anybody.
 on Pack.added |player, pack| {
+    mark(player.UserId)
+
     if pack.left != "" and pack.left != this_visit {
         settle_up(player, false)
     }

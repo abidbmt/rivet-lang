@@ -143,9 +143,10 @@ fn there_at(shapes: int, asks: number, came: number, grows: [(number, number)]) 
             }
         }
 
-        pictures.look(at, if at >= asks and at < came { shapes * 4 } else { 0 }, if at >= came { shapes * 4 } else { 0 }, takes)
+        pictures.look(at, if at >= asks and at < came { shapes } else { 0 }, if at >= came { shapes } else { 0 })
+        pictures.weigh(at, takes, at < came)
 
-        if at > asks and pictures.there(at) {
+        if at > asks and pictures.there(at) and pictures.quiet(at) {
             return at
         }
 
@@ -158,23 +159,104 @@ fn there_at(shapes: int, asks: number, came: number, grows: [(number, number)]) 
 test("a new picture is waited for until the device has finished it") {
     -- One of 4,096 pixels, one of 512, and four of 2,048 at once.
     let large = there_at(1, 1, 3.47, [(15.25, 42.6)])
-    expect(large > 17 and large < 18)
+    expect(large > 16 and large < 17)
 
     let small = there_at(1, 1, 2.38, [(2.61, 0.7)])
-    expect(small > 4 and small < 5)
+    expect(small > 3.5 and small < 4)
 
     let four = there_at(4, 1, 3.25, [(9.15, 10.7), (9.29, 10.7), (9.93, 2.7), (9.94, 8), (10.32, 10.7)])
-    expect(four > 12 and four < 13)
+    expect(four > 11 and four < 12)
 
     -- A small one and a large one together.
     let two = there_at(2, 1, 3.47, [(4.2, 2.7), (15.25, 42.6)])
-    expect(two > 17 and two < 18)
+    expect(two > 16 and two < 17)
+}
+
+-- What the F-16's first start said on a PC: seconds, MB. Its paint had come at 2.44 and was finished at 4.42, and it is the
+-- only one that gave nothing back.
+let F16: [(number, number)] = [
+    (0, 28.05), (1.12, 28.52), (1.15, 28.43), (1.47, 30.63), (1.53, 30.17), (1.62, 30.84), (1.65, 30.67), (1.8, 34.01), (1.83, 33.17),
+    (1.91, 35.84), (1.94, 35.17), (2.1, 48.51), (2.13, 45.17), (2.24, 50.51), (2.27, 49.17), (2.41, 70.51), (2.44, 65.17), (4.42, 75.84),
+]
+
+-- When its paint counts as there, while Roblox fetches something else from one second to another, and with what else came.
+fn f16_at(from: number, to: number, more: [(number, number)]) -> number {
+    let pictures = Pictures()
+    var at = 0.0
+
+    while at < 20 {
+        var takes = 0.0
+
+        for (when, all) in F16 {
+            if when <= at + 0.001 {
+                takes = all
+            }
+        }
+
+        for (when, much) in more {
+            if when <= at + 0.001 {
+                takes += much
+            }
+        }
+
+        pictures.look(at, if at >= 1.16 and at < 2.44 { 1 } else { 0 }, if at >= 2.44 { 1 } else { 0 })
+        pictures.weigh(at, takes, at < 2.44 or (at > from and at < to))
+
+        if at > 1.2 and pictures.there(at) {
+            return at
+        }
+
+        at += 0.01
+    }
+
+    at
+}
+
+test("the F-16's paint is waited for, and nothing else is taken for it") {
+    let alone = f16_at(3.08, 3.4, [])
+    expect(alone > 5.4 and alone < 5.5)
+
+    -- Something else is fetched just when the paint is finished: this start once stayed dark for 17 seconds.
+    let meanwhile = f16_at(4.3, 4.65, [])
+    expect(meanwhile > 5.4 and meanwhile < 5.5)
+
+    -- Another picture comes just before it, and gives its quarter back.
+    let another = f16_at(2.9, 3.2, [(3.2, 5.33), (3.23, -1.33)])
+    expect(another > 5.4 and another < 5.5)
+}
+
+test("a picture that comes finished is waited for while Roblox fetches it") {
+    -- One of 4,096 pixels: its ids are never asked for, and it grows in steps from 3.6 seconds on, until 7.
+    let pictures = Pictures()
+    var at = 0.0
+    var takes = 60.0
+    var quiet_at: number? = nil
+
+    while at < 12 {
+        if at > 3.5 and at < 7 {
+            takes += 0.3
+        }
+
+        pictures.look(at, 0, 0)
+        pictures.weigh(at, takes, at < 7)
+        expect(pictures.there(at))
+
+        if pictures.quiet(at) {
+            quiet_at = quiet_at ?? at
+        }
+
+        at += 0.1
+    }
+
+    let opens = quiet_at ?? 0
+    expect(opens > 7.4 and opens < 8)
 }
 
 test("a picture Roblox has finished isn't waited for, and one that never comes keeps nobody") {
     let pictures = Pictures()
-    pictures.look(1, 0, 0, 20)
-    pictures.look(3, 0, 0, 22)
+    pictures.look(1, 0, 0)
+    pictures.weigh(1, 20, false)
+    pictures.weigh(3, 22, false)
     expect(pictures.there(3))
 
     let never = there_at(1, 1, 2, [])

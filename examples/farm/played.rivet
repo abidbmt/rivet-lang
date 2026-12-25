@@ -3,6 +3,8 @@ use rivet.act.{RATE, host, screen_of}
 use rivet.bullet.{shot}
 use rivet.hands.{by_feel}
 use rivet.rifle.{eye_frame, gun_at}
+use rivet.sound.{heard as heard_here}
+use sounds.{SOUNDS}
 use rivet.spring.{eased}
 use rivet.walk.{WalkHands, Walker}
 use again.{again, deaths, leaders, shows, Shows, OLD}
@@ -1305,6 +1307,10 @@ test("eight players fight among twelve bots") {
 -- A death again
 ------------------------------------------------------------------------
 
+client remote fn own_shots_heard() -> int {
+    heard_here.count(|it| it.recording == SOUNDS.own_shot)
+}
+
 client remote fn what_shows() -> Shows {
     shows()
 }
@@ -1459,6 +1465,10 @@ test("who dies sees it again with both pairs of eyes, and any key brings them ba
     let had_cover = ends.why.any(|line| string.find(line, "ooked out from behind") != nil)
     expect(not had_cover or not theirs.why.any(|line| string.find(line, "in plain sight") != nil))
 
+    -- She hasn't fired. In their place she hears the shot that killed her as one of her own.
+    await task.wait((death.tick - theirs.time) / RATE * 2 + 0.5)
+    expect(await own_shots_heard(ana) > 0)
+
     expect(fallen(hers.near))
     press(ana, .Space)
     await task.wait(0.3)
@@ -1484,6 +1494,12 @@ test("whoever leads sees a death half a minute later, also from above") {
     launch(arena.of(ana)[1], shot(head + metres(0, 0, 20), Vector3(0, 0, -1), numbers.man.shooting.cartridge))
     await task.wait(0.5)
     expect(deaths.len() == 1)
+    let other = dummy(-6, 14)
+    await task.wait(1)
+    let head = other.near.body.at + metres(0, 1.66, 0)
+    launch(arena.of(ana)[1], shot(head + metres(0, 0, 20), Vector3(0, 0, -1), numbers.man.shooting.cartridge))
+    await task.wait(0.5)
+    expect(deaths.len() == 2)
 
     press(ana, .L)
     await task.wait(2)
@@ -1494,10 +1510,26 @@ test("whoever leads sees a death half a minute later, also from above") {
     leaders.push(ana.UserId)
     press(ana, .L)
     await task.wait(2)
-    press(ana, .Up)
-    press(ana, .Up)
-    await task.wait(1)
-    let above = await what_shows(ana)
+
+    -- The last one first. Left is the one before it, and right the one after.
+    for (step, place) in [(|| {}, "1 of 2"), (|| press(ana, .Left), "2 of 2"), (|| press(ana, .Right), "1 of 2")] {
+        step()
+        await task.wait(1.5)
+        let title = (await what_shows(ana)).title
+        assert(string.find(title, place) != nil, "not {place}: {title}")
+    }
+
+    -- By itself it goes from one pair of eyes to the other, so from above comes one or two keys later.
+    var above = await what_shows(ana)
+
+    for _ in 1..3 {
+        if string.find(above.title, "From above") == nil {
+            press(ana, .Up)
+            await task.wait(0.6)
+            above = await what_shows(ana)
+        }
+    }
+
     print(above)
     expect(string.find(above.title, "From above") != nil and above.eye.Position.Y > 5 * METRE)
 

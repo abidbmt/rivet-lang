@@ -1,5 +1,5 @@
 use rivet.shapes.{Part}
-use numbers.{numbers}
+use numbers.{METRE, numbers}
 use rivet.act.{Since, Step, Thing, Until}
 use rivet.bullet.{Round}
 use rivet.person.{Person, Seen}
@@ -27,6 +27,17 @@ pub enum Side {
 -- Which way a side looks from its wall: at the farm.
 pub fn facing(side: Side) -> number {
     if side == .South { 0 } else { math.pi }
+}
+
+-- How far beside the middle of the picture that gap may be.
+let IN_VIEW = math.rad(45)
+
+-- Which way a player looks who wakes there: at the farm, with the gap in their wall and the mates before it in the picture.
+pub fn wakes_to(side: Side, at: Vector3) -> number {
+    let gap = if side == .South { Vector3(-5, 0, 38) } else { Vector3(5, 0, -48) } * METRE
+    let off = CFrame.fromOrientation(0, facing(side), 0).VectorToObjectSpace(gap - at)
+    let turn = math.atan2(-off.X, -off.Z)
+    facing(side) + turn - math.clamp(turn, -IN_VIEW, IN_VIEW)
 }
 
 -- What everybody is told.

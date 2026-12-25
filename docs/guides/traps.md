@@ -263,9 +263,78 @@ client fn starts() {
 
 Seen: 2026-12-25, in Studio with a held W
 
+## Two players are taken for one
+
+`DisplayName` is not one player's alone: two players on a server may show the same ([Roblox](https://create.roblox.com/docs/reference/engine/classes/Player#DisplayName)). Who is found by it is the wrong one now and then. Show it, and tell players apart by the `Player` or its `UserId`.
+
+```rivet,new
+struct Bid {
+    by: int
+    name: string
+    coins: int
+}
+
+synced var highest: Bid? = nil
+
+client fn i_lead() -> bool {
+    highest?.by == Players.LocalPlayer!.UserId
+}
+```
+
+Seen: 2026-12-25, on Roblox's page
+
+## Roblox takes your game down for a name
+
+What a player types for others to see, as a boat's name or a wish on a sign, has to go through Roblox's filter first. A game that leaves it out [is removed until it does](https://create.roblox.com/docs/ui/text-filtering), and nothing says so while you build it. Roblox's own chat asks by itself; everything else asks here:
+
+```rivet,new
+use rivet.typed.{filtered}
+
+synced var sign = "Welcome"
+
+@limit(per_second: 1, words: 40)
+server remote fn write(player: Player, words: string) {
+    sign = await filtered(player, words) ?? return
+}
+```
+
+Seen: 2026-12-25, on Roblox's page
+
+## A body spins after a pause
+
+While a picture loads or the window is dragged, a machine draws nothing. The next frame's `dt` is all of that time, five seconds if it was so long. A speed of your own, `at += speed * dt`, then goes far past its goal and swings back. `settled` works out where a spring is after any time:
+
+```rivet,new
+use rivet.spring.{Spring, settled}
+
+client {
+    let door = Part(Parent: workspace, Anchored: true)
+    var angle = Spring()
+
+    on RunService.PreRender |dt| {
+        angle = settled(angle, 10, 1, Vector3(0, math.rad(90), 0), dt)
+        door.CFrame = CFrame.Angles(0, angle.at.Y, 0)
+    }
+}
+```
+
+What comes so many times a second, such as shots or sparks, takes `math.min(dt, 0.25)`, or five seconds of it come at once. `rivet test --random` lets each player's machine stand still now and then.
+
+```luau
+-- Still true?
+local RunService = game:GetService("RunService")
+RunService.Heartbeat:Wait()
+local from = os.clock()
+while os.clock() - from < 0.5 do end
+return RunService.Heartbeat:Wait() > 0.45
+```
+
+Seen: 2026-12-25, Roblox 0.751.0.7511605
+
 ## Told on other pages
 
 - Models are white, then their pictures pop in: [Loading](loading.md).
 - A key does two things, or nothing, as O does under Roblox's own camera: [Keys Roblox uses too](input.md#keys-roblox-uses-too).
 - A player's screen gets `nil` for a part that is there: [Waiting for what isn't there yet](../tour/11-events.md#waiting-for-what-isnt-there-yet).
+- An update takes from everybody what a game takes from whoever leaves a fight: [Saving at once](saving.md#saving-at-once).
 - What Rivet itself can't do: [Not yet](../not-yet.md).
