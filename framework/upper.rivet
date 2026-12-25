@@ -7,6 +7,7 @@
 --     let (bow, head) = over_wall(0.4)
 --     print("so far down and ahead: {bow}, the head turned by {head}")
 
+use rivet.metre.{METRE}
 use rivet.spring.{eased}
 
 -- A number that goes through its keys, (seconds, number), without stopping at them: only where it turns round, and at
@@ -128,6 +129,23 @@ pub fn crawls(phase: number, right: bool) -> (number, number) {
     } else {
         (eased(t - 1), math.sin((t - 1) * math.pi))
     }
+}
+
+-- The left hand on the ground, and the gun in the right one, for somebody whose eye is over (0, 0, 0) and looks along -Z:
+-- by turns as much as they go, 0 to 1, and else where an arm bears best.
+pub fn hand_crawls(phase: number, goes: number) -> CFrame {
+    let (far, high) = crawls(phase, false)
+    let place = Vector3(-0.24, 0.03 + 0.1 * high * goes, -0.24 - 0.45 * math.lerp(0.8, far, goes)) * METRE
+    hand_at(place, Vector3(0.45, 0, -1), Vector3(0, -1, 0))
+}
+
+pub fn gun_crawls(phase: number, goes: number, at: Vector3, turn: Vector3) -> CFrame {
+    let (far, high) = crawls(phase, true)
+    let far = math.lerp(0.8, far, goes)
+    let high = high * goes
+    let place = at + Vector3(0, 0.1 * high, 0.5 - far) * (0.45 * METRE)
+    let turn = turn + Vector3(3 * high, -5 * far, 4 * high)
+    CFrame(place) * CFrame.fromOrientation(math.rad(turn.X), math.rad(turn.Y), math.rad(turn.Z))
 }
 
 -- The chest rolls over the arm that bears, and comes ahead by fits.

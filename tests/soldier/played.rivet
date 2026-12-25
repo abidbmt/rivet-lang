@@ -1,6 +1,9 @@
 use rivet.bullet.{Cartridge, reach}
 use rivet.boxes.{Boxes}
+use rivet.act.{RATE}
 use rivet.hands.{flash}
+use rivet.rifle.{Aiming, Arms, FreeHand, Handling, Hold, carried, free_hand}
+use rivet.upper.{crawls}
 use rivet.walk.{Limits, WalkHands, Walker, walk}
 use arena.{arena, screen}
 use field.{Field, METRE, field}
@@ -236,4 +239,45 @@ test("the legs of who lies need room: with a wall behind they go ahead, and betw
     }
 
     expect(body.prone == 1)
+}
+
+test("a hand that bears a crawl stays where it is on the ground, and none jumps on the way down or up") {
+    let how = Handling(walking: numbers.walking, aiming: Aiming(weight: 1))
+    let body = Walker(at: Vector3(-20, 0, 0) * METRE)
+    let arms = Arms(grip: .Ready)
+    let ground: Field = Boxes(ground: .Grass, stops: |_| true)
+    var hold = Hold()
+    var last = FreeHand()
+    var bore = false
+    var slides = 0.0
+    var jumps = 0.0
+
+    for tick in 1..10 * RATE {
+        let now = tick / RATE
+        let goes = now > 2.5 and now < 6.5
+        let hands = WalkHands(there: true, prone: now < 7.5, walk: Vector2(0, if goes { 1 } else { 0 }))
+        walk(body, ground, hands, how.walking, Limits())
+        hold = carried(ground, body, arms, hold, hands, how, Limits(), 1 / RATE, step: true)
+        let free = free_hand(CFrame(body.eye(body.at, 0, how.walking)), body, hold, how)
+        jumps = math.max(jumps, math.abs(free.by - last.by))
+        let (_, high) = crawls(body.stride * math.pi * 2, false)
+        let bears = now > 3.5 and goes and high == 0
+
+        if bears and bore {
+            slides = math.max(slides, (free.at.Position - last.at.Position).Magnitude)
+            expect(free.by > 0.99)
+        }
+
+        if now > 7.2 and now < 7.5 {
+            expect(free.by < 0.01)
+        }
+
+        bore = bears
+        last = free
+    }
+
+    print("slides {slides} studs a step, comes and goes by {jumps} a step")
+    expect(slides < 0.003)
+    expect(jumps < 0.2)
+    expect(last.by < 0.01)
 }
