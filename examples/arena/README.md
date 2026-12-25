@@ -2,7 +2,7 @@
 
 Fight with three tools from the backpack: a sword, a fireball and a heal. Four training dummies walk
 to the nearest player and hit them; a defeated dummy comes back after six seconds. Every defeat by a
-player counts on the leaderboard and shows on everyone's screen. About 430 lines of Rivet, in
+player counts on the leaderboard and shows on everyone's screen. About 510 lines of Rivet, in
 [main.rivet](main.rivet).
 
 ```sh

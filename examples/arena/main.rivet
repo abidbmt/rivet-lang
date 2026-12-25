@@ -1,5 +1,7 @@
-use rivet.note.{tell, note}
+use rivet.effect.{Effect, Flare, fire, show, smoke}
 use rivet.hits.{players_near}
+use rivet.note.{tell, note}
+use rivet.sound.{Recording, play}
 
 let ARENA = 60              -- the arena's radius, in studs
 let WALL = 6
@@ -37,15 +39,83 @@ enum Ability {
             Heal => 8
         }
     }
+
+    fn color(self) -> Color3 {
+        match self {
+            Sword => Color3.fromRGB(220, 220, 240)
+            Fireball => Color3.fromRGB(255, 120, 30)
+            Heal => Color3.fromRGB(80, 230, 120)
+        }
+    }
 }
 
 fn ability_named(name: string) -> Ability? {
-    match name {
-        "Sword" => .Sword
-        "Fireball" => .Fireball
-        "Heal" => .Heal
-        _ => nil
+    Ability.cases.find(|ability| "{ability}" == name)
+}
+
+-- What every screen shows and hears, where it happens.
+enum Blow {
+    Swung
+    Threw
+    Burst
+    Healed
+    Fallen
+}
+
+asset struct Sounds {
+    @id(9120972444)
+    swish: Sound
+
+    @id(9116653976)
+    hit: Sound
+
+    @id(10128760939)
+    ding: Sound
+
+    @id(9120871244)
+    drop: Sound
+}
+
+client let SWISH = Recording(file: Sounds.swish, loud: 0.6, carries: 40)
+client let HIT = Recording(file: Sounds.hit, loud: 0.9, carries: 60)
+client let DING = Recording(file: Sounds.ding, loud: 0.5, carries: 30)
+client let DROP = Recording(file: Sounds.drop, loud: 0.8, carries: 50)
+
+client let SWUNG = Effect(
+    bursts: [fire(4, Color3.fromRGB(230, 230, 255))],
+    sound: |at| play(SWISH, at),
+)
+
+client let THREW = Effect(sound: |at| play(SWISH, at, speed: 0.7))
+
+client let BURST = Effect(
+    matters: .Much,
+    bursts: [fire(7, Color3.fromRGB(255, 160, 40)), smoke(5)],
+    flare: Flare(color: Color3.fromRGB(255, 160, 40), reach: 18, lasts: 0.15),
+    sound: |at| play(HIT, at),
+)
+
+client let HEALED = Effect(
+    bursts: [fire(6, Color3.fromRGB(80, 230, 120))],
+    flare: Flare(color: Color3.fromRGB(80, 230, 120), lasts: 0.2),
+    sound: |at| play(DING, at),
+)
+
+client let FALLEN = Effect(
+    bursts: [smoke(5)],
+    sound: |at| play(DROP, at),
+)
+
+client remote fn blow(what: Blow, at: Vector3) {
+    let effect = match what {
+        Swung => SWUNG
+        Threw => THREW
+        Burst => BURST
+        Healed => HEALED
+        Fallen => FALLEN
     }
+
+    show(effect, at)
 }
 
 -- The arena: a round floor, a wall around it, a spawn in the middle.
@@ -83,12 +153,12 @@ SpawnLocation(
 )
 
 -- The backpack: one tool for each ability, given to every player at each spawn.
-fn give(ability: Ability, handle: Color3) {
+fn give(ability: Ability) {
     Tool(Name: "{ability}", CanBeDropped: false, Parent: StarterPack) {
         Part(
             Name: "Handle",
             Size: Vector3(0.6, 0.6, 2),
-            Color: handle,
+            Color: ability.color(),
             Material: .Neon,
             CanCollide: false,
             Massless: true,
@@ -96,9 +166,9 @@ fn give(ability: Ability, handle: Color3) {
     }
 }
 
-give(.Sword, Color3.fromRGB(220, 220, 240))
-give(.Fireball, Color3.fromRGB(255, 120, 30))
-give(.Heal, Color3.fromRGB(80, 230, 120))
+for ability in Ability.cases {
+    give(ability)
+}
 
 -- Kills, on the leaderboard; and when each ability is ready again, which the player's screen shows.
 player struct Fighter {
@@ -178,25 +248,6 @@ fn hurt(body: Body, amount: number, by: Player? = nil) {
     tell.all("{killer.Name} defeated {body.name}")
 }
 
-fn flash(at: Vector3, color: Color3, size: number) {
-    let part = Part(
-        Shape: .Ball,
-        Size: Vector3(size, size, size),
-        CFrame: CFrame(at),
-        Color: color,
-        Material: .Neon,
-        Transparency: 0.4,
-        Anchored: true,
-        CanCollide: false,
-        CanQuery: false,
-        Parent: workspace,
-    )
-
-    after(0.15) {
-        part.Destroy()
-    }
-}
-
 -- Training dummies walk to the nearest player and hit them.
 fn spawn_dummy(home: Vector3) {
     let model = Model(Name: "Dummy", Parent: workspace) {
@@ -255,35 +306,31 @@ fn step_dummies(now: number, dt: number) {
     }
 }
 
--- A defeated dummy goes, and comes back later.
-fn clear_dummies() {
-    for dummy in dummies {
-        if dummy.humanoid.Health > 0 {
-            continue
-        }
-
-        flash(dummy.root.Position, Color3.fromRGB(120, 120, 120), size: 5)
-        dummy.model.Destroy()
-        let home = dummy.home
-
-        after(DUMMY_BACK) {
-            spawn_dummy(home)
-        }
+-- A defeated dummy goes, and comes back later. Whether it still stands.
+fn still_stands(dummy: Dummy) -> bool {
+    if dummy.humanoid.Health > 0 {
+        return true
     }
 
-    dummies.retain(|dummy| dummy.humanoid.Health > 0)
+    blow.all(.Fallen, dummy.root.Position)
+    dummy.model.Destroy()
+    let home = dummy.home
+
+    after(DUMMY_BACK) {
+        spawn_dummy(home)
+    }
+
+    false
 }
 
 -- The abilities, on the server: the client asks, the server checks and acts.
-struct Fireball {
+entity struct Fireball {
     part: Part
     position: Vector3
     velocity: Vector3
     owner: Player
     ends: number
 }
-
-let fireballs: [Fireball] = []
 
 fn swing(player: Player, body: Body) {
     let front = body.root.CFrame.LookVector
@@ -300,7 +347,7 @@ fn swing(player: Player, body: Body) {
         }
     }
 
-    flash(body.root.Position + front * 4, Color3.fromRGB(230, 230, 255), size: 4)
+    blow.all(.Swung, body.root.Position + front * 4)
 }
 
 fn throw(player: Player, body: Body, at: Vector3) {
@@ -326,18 +373,20 @@ fn throw(player: Player, body: Body, at: Vector3) {
         Parent: workspace,
     )
 
-    fireballs.push(Fireball(
+    blow.all(.Threw, start)
+
+    Fireball.add(
         part: part,
         position: start,
         velocity: aim.Unit * FIREBALL_SPEED,
         owner: player,
         ends: os.clock() + FIREBALL_LIFE,
-    ))
+    )
 }
 
 fn heal(body: Body) {
     body.humanoid.Health = math.min(body.humanoid.MaxHealth, body.humanoid.Health + HEAL)
-    flash(body.root.Position, Color3.fromRGB(80, 230, 120), size: 6)
+    blow.all(.Healed, body.root.Position)
 }
 
 fn cast(player: Player, ability: Ability, at: Vector3) {
@@ -361,7 +410,7 @@ fn cast(player: Player, ability: Ability, at: Vector3) {
 fn step_fireballs(now: number, dt: number) {
     let targets = bodies()
 
-    for ball in fireballs {
+    for ball in Fireball {
         ball.position += ball.velocity * dt
         ball.part.CFrame = CFrame(ball.position)
 
@@ -372,7 +421,7 @@ fn step_fireballs(now: number, dt: number) {
 
             if (body.root.Position - ball.position).Magnitude <= FIREBALL_SIZE {
                 hurt(body, FIREBALL_HIT, by: ball.owner)
-                flash(ball.position, Color3.fromRGB(255, 160, 40), size: 7)
+                blow.all(.Burst, ball.position)
                 ball.ends = 0
                 break
             }
@@ -380,17 +429,16 @@ fn step_fireballs(now: number, dt: number) {
 
         if now >= ball.ends {
             ball.part.Destroy()
+            Fireball.remove(ball)
         }
     }
-
-    fireballs.retain(|ball| now < ball.ends)
 }
 
 on RunService.Heartbeat |dt| {
     let now = os.clock()
     step_dummies(now, dt)
     step_fireballs(now, dt)
-    clear_dummies()
+    dummies.retain(|dummy| still_stands(dummy))
 }
 
 -- Each player's screen: the cooldowns, and who defeated whom.
