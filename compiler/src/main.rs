@@ -26,12 +26,13 @@ usage:
                                     the game's Luau named by its Rivet line. With a
                                     `rivet dev` of the game running, asks it instead
   rivet build <project> [-O0|-O1]   write the project's build folder
-  rivet place <project> [-O0|-O1] [--template <place>] [--archive]
+  rivet place <project> [-O0|-O1] [--template <place>] [--archive] [--sliders]
                                     build, then make build/place.rbxl and build/rivet.rbxm;
                                     with a template, a place file or a Roblox Archive, the
                                     place is it with Rivet's scripts put in; with --archive
                                     or an archive as the template, the place is
-                                    build/place.rbx, an archive
+                                    build/place.rbx, an archive; with --sliders, whoever plays
+                                    it in Studio turns the game's numbers on a panel, key I
   rivet publish <project> <place id> [--live] [--restart] [-O0|-O1]
                                     build into the place as it is on Roblox and upload it
                                     through Open Cloud: a saved version, or with --live a
@@ -237,8 +238,8 @@ fn dispatch(rest: &[&str], level: Level) -> ExitCode {
             println!("built {}", shown(&b.build))
         }),
         ["place", dir, flags @ ..] => match place_flags(flags) {
-            Some((template, archive)) => {
-                rivet::project::place(Path::new(dir), level, template, archive).map(|o| {
+            Some((template, archive, who)) => {
+                rivet::project::place_for(Path::new(dir), level, template, archive, who).map(|o| {
                     eprint!("{}", o.warnings);
                     if o.place == o.model {
                         println!("built {}", shown(&o.place))
@@ -649,19 +650,21 @@ fn publish(dir: &str, place: &str, flags: &[&str], level: Level) -> Result<(), S
     Ok(())
 }
 
-/// `rivet place`'s flags after the project: `--template <place>` and
-/// `--archive`, each at most once, in either order.
-fn place_flags<'a>(flags: &[&'a str]) -> Option<(Option<&'a Path>, bool)> {
-    let (mut template, mut archive) = (None, false);
+/// `rivet place`'s flags after the project: `--template <place>`,
+/// `--archive` and `--sliders`, each at most once, in any order.
+fn place_flags<'a>(flags: &[&'a str]) -> Option<(Option<&'a Path>, bool, rivet::project::For)> {
+    use rivet::project::For;
+    let (mut template, mut archive, mut who) = (None, false, For::Players);
     let mut rest = flags.iter();
     while let Some(flag) = rest.next() {
         match *flag {
             "--template" if template.is_none() => template = Some(Path::new(*rest.next()?)),
             "--archive" if !archive => archive = true,
+            "--sliders" if who == For::Players => who = For::Trying,
             _ => return None,
         }
     }
-    Some((template, archive))
+    Some((template, archive, who))
 }
 
 /// `rivet fmt`: each file in its layout, written back, or with `--check`
