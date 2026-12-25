@@ -1,4 +1,4 @@
-use numbers.{METRE}
+use rivet.metre.{METRE}
 
 -- The shapes that the valley is put together from, and the pictures its ground wears.
 
