@@ -119,6 +119,9 @@ pub struct Recording {
 
     -- It is in what the player is shut in, as the engine of their own tank is, so `shut_in` leaves it as it is.
     aboard: bool = false
+
+    -- Which of its takes played last.
+    took: int = 0
 }
 
 -- A gun: what is heard beside it, at some 50 metres and at some 300, what rings after it, and the crack of its
@@ -564,7 +567,6 @@ client let in_head: [RivetVoice] = []
 client let waiting: [RivetWaiting] = []
 client let going: [RivetSteady] = []
 client let loading: [string: AudioPlayer] = [:]
-client let last: [Recording: int] = [:]
 client let luck = Random.new()
 
 -- The mixer's clock begins some 4 billion seconds below 0, so what comes before any time is not 0.
@@ -857,11 +859,11 @@ client fn take_of(recording: Recording, long: number) -> (number, number) {
 
     var number = luck.NextInteger(1, count)
 
-    if number == last[recording] {
+    if number == recording.took {
         number = number % count + 1
     }
 
-    last[recording] = number
+    recording.took = number
     recording.takes[number]
 }
 
