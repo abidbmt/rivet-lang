@@ -7600,6 +7600,16 @@ end
 	return context, out
 end"#;
 
+/// A game that binds Shift: Roblox locks the mouse on the same key, unless
+/// `EnableMouseLockOption` is off when a player joins. Only the server can
+/// turn it off, and in Studio the player may be there before it runs.
+pub const INPUT_SHIFT: &str = r#"-- Shift is one of this game's keys, so it doesn't lock the mouse too.
+game:GetService("StarterPlayer").EnableMouseLockOption = false
+
+for _, player in game:GetService("Players"):GetPlayers() do
+	player.DevEnableMouseLock = false
+end"#;
+
 /// A client's heads and hands (`Pose`s): each a table whose `GetState()` is
 /// where it is in the world now. With a headset, the `UserCFrame` Roblox
 /// tracks, from the camera and its `HeadScale`, as Roblox's `VRService`

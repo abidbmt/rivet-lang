@@ -4283,6 +4283,11 @@ impl Writer<'_> {
     fn inputs(&mut self) {
         let defs = self.p.inputs.clone();
         if self.side == Side::Server {
+            let shift = |k: &Keys| k.parts().iter().any(|(k, _)| k.ends_with("Shift"));
+            let mut actions = defs.iter().flat_map(|d| &d.actions);
+            if actions.any(|a| a.keys.iter().any(shift)) {
+                self.lines(crate::runtime::INPUT_SHIFT);
+            }
             let heard: Vec<&InputDef> = defs
                 .iter()
                 .filter(|d| self.p.structs[d.sid as usize].input == Some(Side::Server))

@@ -1378,6 +1378,8 @@ local PhysicalProperties = record_type(
 	"PhysicalProperties",
 	{ "Density", "Friction", "Elasticity", "FrictionWeight", "ElasticityWeight" }
 )
+local User = record_type("User", { "Id" })
+User.fromId = User.new
 local Rect = record_type("Rect", { "Min", "Max" }, function(a, b, c, d)
 	if type(a) == "number" then
 		return { Min = Vector2.new(a, b), Max = Vector2.new(c, d) }
@@ -1586,6 +1588,7 @@ end
 -- What a property is before the game sets it, as Roblox 0.750 gives it.
 local defaults = {
 	["InputContext.Enabled"] = true,
+	["StarterPlayer.EnableMouseLockOption"] = true,
 	["BasePart.Anchored"] = false,
 	["BasePart.CanCollide"] = true,
 	["BasePart.CanTouch"] = true,
@@ -4088,6 +4091,7 @@ S.ColorSequenceKeypoint = ColorSequenceKeypoint
 S.TweenInfo = TweenInfo
 S.PhysicalProperties = PhysicalProperties
 S.Rect = Rect
+S.User = User
 S.DateTime = DateTime
 S.InstanceHandle = {
 	new = function(i)

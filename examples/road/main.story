@@ -8,6 +8,7 @@ what is wrong after a hit
       TextLabel  text "Driving home to mend it"  size {1, 0}, {0, 0}
       TextLabel  text "Water 35%     131°"  size {1, 0}, {0, 0}
       TextLabel  text "The front left wheel is flat"  size {1, 0}, {0, 0}
+      TextLabel  text ""  size {1, 0}, {0, 0}  hidden
     Frame  at {0.5, 0}, {0.8, 0}  size {0, 420}, {0, 0}
       UIListLayout
       TextLabel  text "Hold H: put the fire out     G: something else"  size {1, 0}, {0, 0}
