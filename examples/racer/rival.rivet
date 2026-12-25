@@ -49,9 +49,9 @@ let EACH = 22
 
 -- How much of what the tyres hold the best of them uses, how much less each one behind it, how much more than they hold
 -- one asks for that errs, and seconds from one mistake to the next.
-let BEST = 0.72
-let WORSE = 0.055
-let LATE = 0.1
+let BEST = 0.66
+let WORSE = 0.025
+let LATE = 0.04
 let ERRS = 40
 
 -- How hard the first of them drives off at the line.
@@ -68,9 +68,9 @@ pub fn pace(number: int) -> number {
     PACE - number * EACH
 }
 
--- In which lane it goes then.
+-- In which lane it goes then: further out they fall off where the road ends in a fast bend.
 fn lane(number: int) -> number {
-    (if number % 2 == 1 { -1 } else { 1 }) * (7 + number * 1.5)
+    (if number % 2 == 1 { -1 } else { 1 }) * 7
 }
 
 -- How long, in steps, a computer driver's turn to come close lasts. One has it at a time, of many two, and one that
