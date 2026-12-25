@@ -2,7 +2,7 @@
 
 You know Luau and Roblox. This page puts each Luau habit beside the Rivet that replaces it, so you can read the tour fast and write Rivet the way it is meant to be written. Every Rivet sample compiles, and every Luau one is valid Luau.
 
-Rivet compiles to Luau and runs on Roblox's own engine, so everything you know about Roblox's classes, services and events still holds. What changes is what the compiler checks for you, and how much you write.
+Rivet compiles to Luau and runs on Roblox's own engine, so everything you know about Roblox's classes, services and events still holds. What changes is what the compiler checks for you, and how much you write. What you will look for and not find is in [What Rivet can't do yet](not-yet.md).
 
 ## The syntax in one table
 
@@ -16,6 +16,7 @@ Rivet compiles to Luau and runs on Roblox's own engine, so everything you know a
 | `for i = 1, 10 do ... end` | `for i in 1..10 { ... }` |
 | `for _, v in list do` / `for k, v in map do` | `for v in list` / `for (k, v) in map` |
 | `for i, v in list do` | `for (i, v) in list.enumerate()` |
+| `for k, v in string.gmatch(text, "(%a+)=(%d+)") do` | `for (k, v) in string.gmatch(text, "(%a+)=(%d+)")`, its captures counted |
 | `while x do ... end`, `repeat ... until x` | `while x { ... }`, `loop { ... }` with `break` |
 | `task.delay(5, f)` | `after(5) { ... }` |
 | `task.spawn` of `while true do task.wait(5) ... end` | `every(5) { ... }`, on a schedule that doesn't drift |

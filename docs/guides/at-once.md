@@ -311,7 +311,7 @@ It refuses the rest of what would come out different the second time, and says w
 
 | In a step | Write |
 |---|---|
-| `os.clock()`, `Moment.now()` | `at.now()`, or a `Since` |
+| `os.clock()`, `Moment.now()` | `at.now()`, a `Since`, or an [`Until`](../../framework/act.md#until) |
 | `math.random()` | `Random(at.tick).NextNumber()` |
 | `runner.player?.Character` | `at.place(runner)`, or a value the server put in `kept` or `near` |
 | a sound, a remote, a new Part | `at.tell(...)`, and make it where the screen hears it |

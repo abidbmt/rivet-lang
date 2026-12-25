@@ -1274,6 +1274,10 @@ fn reads_of(p: &Program, mk: &Sent, counts: Counts, e: TExprId, t: &mut Touch) {
 
 /// What a `for` reads as it goes: a list's items, or a map's entries.
 fn each_keys(p: &Program, mk: &Sent, list: TExprId) -> Vec<ShowKey> {
+    // Nothing changes what a pattern's matches hold.
+    if p.walks_matches(list) {
+        return Vec::new();
+    }
     known(p, mk, table_key(p, list))
 }
 

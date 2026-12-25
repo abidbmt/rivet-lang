@@ -1,0 +1,124 @@
+-- Each match of a pattern, walked by a `for` as Luau's own loop does.
+let line = "gold=40 rope=3 lamp="
+
+for word in string.gmatch("three  small words", "%a+") {
+    print(word)
+}
+
+for (name, count) in string.gmatch(line, "(%a+)=(%d*)") {
+    print("{name}: {int.parse(count) ?? 0}")
+}
+
+-- One capture is a name alone, and `()` is a place in the text.
+for name in string.gmatch(line, "(%a+)=") {
+    print(name)
+}
+
+for (at, word, after) in string.gmatch("go far", "()(%a+)()") {
+    print("{word} from {at} to {after - 1}")
+}
+
+for (_, count) in string.gmatch(line, "(%a+)=(%d+)") {
+    print(count)
+}
+
+for (name, _) in string.gmatch(line, "(%a+)=(%d*)") {
+    print(name)
+}
+
+-- A match of several captures under one name is a tuple.
+let pairs_of: [(string, string)] = []
+
+for pair in string.gmatch(line, "(%a+)=(%d*)") {
+    pairs_of.push(pair)
+}
+
+print(pairs_of)
+
+-- A pattern the call doesn't write gives its first capture, as `string.match` does.
+let digits = "%d+"
+
+for number in string.gmatch(line, digits) {
+    print(number)
+}
+
+var found = 0
+
+for _ in string.gmatch("a,b,,c", ",") {
+    found += 1
+}
+
+print(found)
+
+for _ in string.gmatch(line, "(%a)(%d)") {
+    found += 1
+}
+
+print(found)
+
+-- The text is worked out once, `break` and `continue` do as they do, and a loop inside another reads its name.
+var asked = 0
+
+fn orders() -> string {
+    asked += 1
+    "2x rope; 1x lamp; stop; 5x map"
+}
+
+orders: for order in string.gmatch(orders(), "[^;]+") {
+    if string.find(order, "stop") != nil {
+        break
+    }
+
+    for (count, thing) in string.gmatch(order, "(%d+)x (%a+)") {
+        if thing == "lamp" {
+            continue orders
+        }
+
+        print("{thing} times {count}")
+    }
+
+    print("next")
+}
+
+print(asked)
+
+fn count_of(text: string, pattern: string) -> int {
+    var n = 0
+
+    for _ in string.gmatch(text, pattern) {
+        n += 1
+    }
+
+    n
+}
+
+fn first_long(text: string, least: int) -> string? {
+    for word in string.gmatch(text, "%S+") {
+        if string.len(word) >= least {
+            return word
+        }
+    }
+
+    nil
+}
+
+print(count_of("a-b-c", "%-"))
+print(first_long("we sail at dawn", 4) ?? "none")
+
+-- A capture kept by a function made in the loop is that turn's own.
+let says: [fn() -> string] = []
+
+for (name, count) in string.gmatch(line, "(%a+)=(%d*)") {
+    says.push(|| "{name}{count}")
+}
+
+for say in says {
+    print(say())
+}
+
+-- The loop's own text is read before its names are made.
+for line in ["a=1 b=2", "c=3"] {
+    for (line, n) in string.gmatch(line, "(%a)=(%d)") {
+        print("{line}{n}")
+    }
+}

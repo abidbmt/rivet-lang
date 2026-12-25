@@ -28,6 +28,7 @@ A car isn't on Roblox's physics. One step moves it, 60 times a second, on the se
 | [stretch.rivet](stretch.rivet), [road.rivet](road.rivet), [coast.rivet](coast.rivet), [build.rivet](build.rivet) | The road cut into faces, the road, its bay, and all of it put into the world |
 | [shape.rivet](shape.rivet), [draw.rivet](draw.rivet) | Shapes made of numbers, and those put on Roblox |
 | [hear.rivet](hear.rivet), [voice.rivet](voice.rivet), [sounds.rivet](sounds.rivet) | What the driver hears, how the motor and the jet sound, and the recordings |
+| [here.rivet](here.rivet) | In Studio, U keeps the last 15 seconds of the screen: the eye, the keys, the sounds and the words. `python3 tools/here.py <Studio's log>` writes them down |
 | [log.rivet](log.rivet), [meter.rivet](meter.rivet), [rig.rivet](rig.rivet), [record.rivet](record.rivet) | The measured version: what each screen drew against what was true |
 | [drawn.rivet](drawn.rivet) | The test that the drawn road is the driven one |
 | [proof.rivet](proof.rivet) | The tests: a program drives the lap, the gas and one key hold a fast bend, the server hears the hands, seven computer drivers stay on the road |

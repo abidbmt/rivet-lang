@@ -183,6 +183,17 @@ fn shaft(from: Vector3, way: Vector3, column: int, row: int) -> number {
     }
 }
 
+-- How far along a way the floor or the roof is, from 0 to 1, or `FREE`.
+fn level(from: Vector3, to: Vector3) -> number {
+    if to.Y < 0 {
+        from.Y / (from.Y - to.Y)
+    } else if to.Y > HIGH {
+        (HIGH - from.Y) / (to.Y - from.Y)
+    } else {
+        FREE
+    }
+}
+
 -- How far along the way from one place to another the first stone, the floor or the roof is, from 0 to 1, or
 -- `FREE`.
 pub fn struck(from: Vector3, to: Vector3) -> number {
@@ -197,13 +208,7 @@ pub fn struck(from: Vector3, to: Vector3) -> number {
     var next_z = if way.Z == 0 { math.huge } else { ((row + if down > 0 { 1 } else { 0 }) * CELL - from.Z) / way.Z }
     var share = 0.0
 
-    let level = if to.Y < 0 {
-        from.Y / (from.Y - to.Y)
-    } else if to.Y > HIGH {
-        (HIGH - from.Y) / way.Y
-    } else {
-        FREE
-    }
+    let level = level(from, to)
 
     while share <= 1 {
         if is_stone(column, row) {
@@ -232,15 +237,21 @@ pub fn struck(from: Vector3, to: Vector3) -> number {
 -- from behind. Only as deep as it looks straight out of it: along a wall one would see the inside of the stone. Past a wall's
 -- corner and a pillar it goes on.
 pub fn let_in(from: Vector3, to: Vector3, look: Vector3) -> number {
+    let level = level(from, to)
+    math.min(through(from, to, look, level), level)
+}
+
+-- As `let_in`, but no more than the stone keeps it. No wall goes on beyond `level`, where the floor or the roof is.
+fn through(from: Vector3, to: Vector3, look: Vector3, level: number) -> number {
     let share = struck(from, to)
     let way = to - from
     let long = Vector3(way.X, 0, way.Z).Magnitude
 
-    if share <= 0 or share > 1 or long < 0.01 {
+    if share <= 0 or share > 1 or share >= level or long < 0.01 {
         return share
     }
 
-    -- A little farther ahead it is in the stone, or else the floor or the roof was in the way.
+    -- A little farther ahead it is in the stone.
     let ahead = way / long
     let at = from + way * share
     let inside = at + ahead * 0.01
@@ -260,7 +271,7 @@ pub fn let_in(from: Vector3, to: Vector3, look: Vector3) -> number {
     }
 
     let after = share + goes / long
-    let past = goes < cuts and after < 1
+    let past = goes < cuts and after < math.min(level, 1)
     let beyond = if past { math.lerp(after, 1, math.min(let_in(from + way * after, to, look), 1)) } else { 1 }
 
     if pillar {

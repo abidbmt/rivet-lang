@@ -261,7 +261,8 @@ fn tell_side(side: Side, news: News) {
     }
 }
 
--- A step takes three frames, one for each part, so that none of them is long.
+-- A step takes three frames, one for each part, so that none of them is long. The next part's turn is set first: when
+-- one stops with an error, the battle goes on.
 var behind = 0.0
 var part = 1
 
@@ -270,11 +271,13 @@ on RunService.Heartbeat |dt| {
 
     if part == 1 and behind >= STEP and not over {
         behind -= STEP
+        part = 2
         let start = os.clock()
         see_and_fire()
         note("fire", start)
-        part = 2
     } else if part == 2 {
+        part = 3
+
         for side in Side.cases {
             if players_of(side).len() == 0 {
                 think(side, tick)
@@ -284,12 +287,11 @@ on RunService.Heartbeat |dt| {
         let start = os.clock()
         walk()
         note("walk", start)
-        part = 3
     } else if part == 3 {
+        part = 1
         let start = os.clock()
         tell()
         note("tell", start)
-        part = 1
     }
 }
 

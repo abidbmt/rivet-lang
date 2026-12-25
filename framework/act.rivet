@@ -161,6 +161,9 @@ let NO_STEP = -549755813888
 -- What began more seconds ago than this, 115 days, began this many ago.
 let AGES = 10000000
 
+-- The step this side runs, or ran last: an `Until` that no thing holds counts by it.
+var step_now = 0
+
 -- Since when something is so: a state, a buff. It counts steps, so it is the same on every side. Whatever
 -- holds it, in a list, a case or a struct of its own, `rivet.act` tells it which step runs.
 pub struct Since {
@@ -270,6 +273,36 @@ pub struct Since {
         } else {
             error("this `Since` was told of at one step, and counts to none by itself: `thing.near_at(moment)` gives all of it at a moment, `since.age_at(moment)` only its age")
         }
+    }
+}
+
+fn step_of(it: Until) -> int {
+    it.ends.clock?.tick ?? step_now
+}
+
+-- Until when something goes on: how long somebody ducks, when a bot thinks again. A new one is over. It counts steps
+-- wherever it stands: in a thing, in a bot's own struct, in a list or as a file's `let`.
+pub struct Until {
+    -- One that begins when this is over: in a thing it is told the step as any other.
+    @private
+    ends: Since = Since()
+
+    -- From now on, for so many seconds.
+    fn lasts(self, seconds: number) {
+        self.ends.began = step_of(self) + steps_of(seconds)
+    }
+
+    fn runs(self) -> bool {
+        step_of(self) < self.ends.began
+    }
+
+    fn over(self) -> bool {
+        step_of(self) >= self.ends.began
+    }
+
+    -- Seconds until it is over, and below 0 how long it has been.
+    fn left(self) -> number {
+        (self.ends.began - step_of(self)) / RATE
     }
 }
 
@@ -687,6 +720,9 @@ pub struct Step[N, O, K, H, E] {
     all: [Thing[N, O, K, H]] = []
     by_id: [int: Thing[N, O, K, H]] = [:]
     say: fn(E)
+
+    -- Told of each thing that is gone from this side.
+    when_gone: [fn(Thing[N, O, K, H])] = []
 
     -- The moment of this step, in seconds.
     fn now(self) -> number {
@@ -1566,6 +1602,44 @@ struct RivetOutlook[N, O, K, H] {
     owned: [Player: RivetOwned] = [:]
 }
 
+-- What a file keeps of each thing: `beside` makes it.
+pub struct Beside[N, O, K, H, X] {
+    make: fn(Thing[N, O, K, H]) -> X
+
+    -- What it holds now, by the things' ids.
+    all: [int: X] = [:]
+
+    -- A thing's own, made when it is first asked for. Of a thing that is gone nothing is kept.
+    fn of(self, thing: Thing[N, O, K, H]) -> X {
+        if let its = self.all[thing.id] {
+            return its
+        }
+
+        let made = self.make(thing)
+
+        if not thing.gone {
+            self.all[thing.id] = made
+        }
+
+        made
+    }
+}
+
+-- Something of its own for each thing, gone with the thing: `beside(arena.at, |man| Strain())` on the server, and
+-- `beside(screen.at, |man| body_of(man), gone: |body| body.Destroy())` on a screen, where a thing is gone too once
+-- it is out of sight for good.
+pub fn beside[N, O, K, H, E, X](at: Step[N, O, K, H, E], make: fn(Thing[N, O, K, H]) -> X, gone: fn(X) = |_| {}) -> Beside[N, O, K, H, X] {
+    let kept: Beside[N, O, K, H, X] = Beside(make: make)
+
+    at.when_gone.push(|thing| {
+        let its = kept.all[thing.id] ?? return
+        kept.all.remove(thing.id)
+        gone(its)
+    })
+
+    kept
+}
+
 pub struct Host[N, O, K, H, E] {
     rules: Rules[N, O, K, H, E]
 
@@ -1724,6 +1798,10 @@ pub struct Host[N, O, K, H, E] {
         }
 
         self.told.remove(thing.id)
+
+        for told in self.at.when_gone {
+            spawn { told(thing) }
+        }
     }
 
     -- The moment of the last step, in seconds.
@@ -1848,6 +1926,7 @@ pub struct Host[N, O, K, H, E] {
     fn turn(self) {
         let at = self.at
         at.tick += 1
+        step_now = at.tick
         self.clock.tick = at.tick
 
         numbers_at(self.rules.name, at.tick, || {
@@ -3137,6 +3216,10 @@ pub struct Screen[N, O, K, H, E] {
             thing.gone = true
             self.at.by_id.remove(id)
             self.at.all = self.at.all.filter(|other| other.id != id)
+
+            for told in self.at.when_gone {
+                spawn { told(thing) }
+            }
         }
     }
 
@@ -3209,6 +3292,7 @@ pub struct Screen[N, O, K, H, E] {
         self.moment.nearer = self.rules.nearer
         self.theirs.tick = tick
         self.at.tick = tick + 20
+        step_now = self.at.tick
         self.first = self.at.tick
     }
 
@@ -3645,6 +3729,7 @@ pub struct Screen[N, O, K, H, E] {
 
         self.turns = [:]
         self.at.tick = to
+        step_now = to
         self.first = to
     }
 
@@ -4021,8 +4106,10 @@ pub struct Screen[N, O, K, H, E] {
         at.view = self.shown
         at.present = self.present
         at.me = ghost
+        step_now = run.till
         numbers_at(self.rules.name, run.till)
         self.rules.step(ghost, at)
+        step_now = self.at.tick
         numbers_at(self.rules.name, self.at.tick)
         self.rules.near_walks.wind(ghost.near, self.guess_clock, run.till)
         self.rules.wind_own(ghost.own_part, self.guess_clock, run.till)
@@ -4581,6 +4668,7 @@ pub struct Screen[N, O, K, H, E] {
     -- One step of the player's own things.
     fn run_step(self, tick: int, again: bool) {
         numbers_at(self.rules.name, tick)
+        step_now = tick
         self.mine.tick = tick
         self.mine.part = 0
         self.at.say = |what| self.say(what)

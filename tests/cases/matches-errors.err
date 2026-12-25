@@ -1,0 +1,39 @@
+matches-errors.rivet:5:5: error[values]: this pattern captures nothing, so each match is one text
+  5 | for (key, value) in string.gmatch(line, "%w+") {
+    |     ^^^^^^^^^^^^
+   help: `( )` around a piece of the pattern captures it: `"(%w+)=(%w*)"` gives `(key, value)`
+matches-errors.rivet:9:5: error[values]: this pattern has 1 capture, and `for` names 2
+  9 | for (key, value) in string.gmatch(line, "(%w+)=") {
+    |     ^^^^^^^^^^^^
+   help: put `( )` around each piece of the pattern that a name is for: `"(%w+)=(%w*)"`
+matches-errors.rivet:13:5: error[values]: this pattern has 3 captures, and `for` names 2
+  13 | for (key, value) in string.gmatch(line, "(%w+)(=)(%w*)") {
+     |     ^^^^^^^^^^^^
+    help: each `( )` in the pattern is a capture, and `_` leaves one out: `for (key, _) in ...`
+matches-errors.rivet:17:5: error[values]: this pattern isn't written in the call, so each match gives its first capture alone
+  17 | for (key, value) in string.gmatch(line, shape) {
+     |     ^^^^^^^^^^^^
+    help: write the pattern in the call itself: `string.gmatch(line, "(%w+)=(%w*)")`
+matches-errors.rivet:23:22: error[wrong-type]: expected int, and this is string
+  23 |     let wrong: int = word
+     |                      ^^^^
+matches-errors.rivet:28:13: error[flow]: only a `for` goes over the matches of `string.gmatch`: they aren't a value to keep
+  28 | let words = string.gmatch(line, "%a+")
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `for found in string.gmatch(line, "%a+") { ... }`
+matches-errors.rivet:34:16: error[flow]: only a `for` goes over the matches of `string.gmatch`: they aren't a value to keep
+  34 | let pairs_of = string.gmatch(line, "(%w+)=(%w*)")
+     |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `for (key, value) in string.gmatch(line, "(%w+)=(%w*)") { ... }`
+matches-errors.rivet:35:7: error[flow]: only a `for` goes over the matches of `string.gmatch`: they aren't a value to keep
+  35 | print(string.gmatch(line, shape))
+     |       ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `for found in string.gmatch(line, shape) { ... }`
+matches-errors.rivet:38:33: error[values]: `string.gmatch` looks through the whole text, so a `^` first in its pattern is the character itself
+  38 | for word in string.gmatch(line, "^%a+") {
+     |                                 ^^^^^^
+    help: `string.match` looks at the start alone, and `%^` is a `^` in the text
+matches-errors.rivet:43:18: error[flow]: only a `for` goes over the matches of `string.gmatch`: they aren't a value to keep
+  43 | for (i, word) in string.gmatch(line, "%a+").enumerate() {
+     |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    help: `for found in string.gmatch(line, "%a+") { ... }`

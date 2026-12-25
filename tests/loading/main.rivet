@@ -31,7 +31,7 @@ client remote fn side() -> Side {
         }
     }
 
-    let flashes = workspace.GetChildren().filter(|one| one.Name == "Flash").map(|one| (one as? Part)!.Position.Y)
+    let flashes = (workspace.FindFirstChild("Loaded")?.GetChildren() ?? []).filter(|one| one.Name == "Flash").map(|one| (one as? Part)!.Position.Y)
 
     Side(
         dark: loading,

@@ -1,0 +1,82 @@
+var orders = "rope=2 lamp=1"
+
+fn board(holder: Instance) -> Instance {
+    Frame(Name: "Board", Parent: holder) {
+        UIListLayout()
+
+        for (name, count) in string.gmatch(orders, "(%a+)=(%d+)") {
+            TextLabel(Name: name, Text: "{count} {name}")
+        }
+    }
+}
+
+fn words(holder: Instance) -> Instance {
+    Frame(Name: "Words", Parent: holder) {
+        UIListLayout()
+
+        for word in string.gmatch(orders, "%a+") {
+            TextLabel(Name: word, Text: word)
+        }
+    }
+}
+
+-- Made once, each in the order written.
+fn title(holder: Instance, text: string) -> Instance {
+    Frame(Name: "Title", Parent: holder) {
+        UIListLayout()
+
+        for word in string.gmatch(text, "%a+") {
+            TextLabel(Name: word, Text: word)
+        }
+
+        for (first, rest) in string.gmatch(text, "(%a)(%a*)") {
+            TextLabel(Name: "{rest}{first}", Text: first)
+        }
+    }
+}
+
+fn shown(within: Instance) -> string {
+    let labels: [TextLabel] = []
+
+    for child in within.GetChildren() {
+        labels.push(child as? TextLabel ?? continue)
+    }
+
+    labels.sort(|a, b| a.LayoutOrder < b.LayoutOrder)
+    labels.map(|label| label.Text).join(", ")
+}
+
+let shelf = board(workspace)
+let said = words(workspace)
+
+test("a row for each match, which follows the text") {
+    expect(shown(shelf) == "2 rope, 1 lamp")
+    expect(shown(said) == "rope, lamp")
+    let lamp = said.FindFirstChild("lamp")
+    orders = "map=5 lamp=1 rope=3"
+    expect(shown(shelf) == "5 map, 1 lamp, 3 rope")
+    expect(shown(said) == "map, lamp, rope")
+    expect(said.FindFirstChild("lamp") == lamp)
+    orders = ""
+    expect(shown(shelf) == "")
+}
+
+test("rows made once stand in the order of the text") {
+    expect(shown(title(workspace, "hold the gate")) == "hold, the, gate, h, t, g")
+}
+
+fn late(text: string) -> string {
+    await task.wait(1)
+    text
+}
+
+test("a loop waits before its matches and in them") {
+    var seen = ""
+
+    for (key, value) in string.gmatch(await late("a=1 b=2"), "(%a)=(%d)") {
+        await task.wait(1)
+        seen = "{seen}{key}{value}"
+    }
+
+    expect(seen == "a1b2")
+}

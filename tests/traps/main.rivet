@@ -1,0 +1,47 @@
+asset struct Things {
+    @file("art/crate.glb")
+    crate: Model
+}
+
+let GRASS = Color3.fromRGB(90, 130, 70)
+let WOOD = Color3.fromRGB(150, 90, 60)
+let STONE = Color3.fromRGB(200, 200, 200)
+
+Part(
+    Name: "Ground",
+    Size: Vector3(3000, 1, 3000),
+    Position: Vector3(0, 0, 0),
+    Color: GRASS,
+    Anchored: true,
+    Parent: workspace,
+)
+
+Part(
+    Name: "Floor",
+    Size: Vector3(40, 1, 40),
+    Position: Vector3(0, 1, 0),
+    Color: WOOD,
+    Anchored: true,
+    Parent: workspace,
+)
+
+Part(
+    Name: "Path",
+    Size: Vector3(4, 1, 60),
+    Position: Vector3(0, 1, 0),
+    Color: STONE,
+    Anchored: true,
+    Parent: workspace,
+)
+
+let crate = Things.crate.Clone()
+crate.Parent = workspace
+
+Part(
+    Name: "Lamp",
+    Size: Vector3(2, 1, 2),
+    Position: Vector3(0, 14, 0),
+    Color: STONE,
+    Material: .Neon,
+    Parent: workspace,
+)
