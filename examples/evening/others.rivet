@@ -2,7 +2,8 @@ use rivet.each.{each}
 use arena.{NEARER, heard, screen}
 use field.{Field}
 use numbers.{METRE, numbers}
-use rivet.figures.{Body, eye_now}
+use rivet.eye.{eye_now}
+use rivet.figures.{Body}
 use rivet.others.{Drawing, body_seen, draw_man, draw_only, show_hit, show_shot}
 use rivet.person.{Stance, stood}
 use rivet.worn.{model_of}

@@ -230,6 +230,8 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/gaits.rivet",
         include_str!("../../framework/gaits.rivet"),
     ),
+    // Before `figures`, which asks it how large somebody is.
+    ("rivet/eye.rivet", include_str!("../../framework/eye.rivet")),
     (
         "rivet/figures.rivet",
         include_str!("../../framework/figures.rivet"),

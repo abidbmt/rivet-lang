@@ -1,27 +1,36 @@
 use rivet.car.{stand_on}
 use rivet.each.{each}
 use rivet.effect.{Effect, Flare, fire, show, smoke, sparks}
+use rivet.eye.{Eye, eye_now}
 use aboard.{Aboard, aboard, mine, near}
 use beside.{worked}
 use arena.{me, screen}
 use crew.{turret_at}
 use crewman.{Does}
 use ground.{ground}
-use harm.{Harm}
 use dents.{Scratch, scratch}
 use inside.{at_wheel, cab_of, draw_inside, drives_inside, wheel_turn}
-use men.{Figure, Seen, figure, hide, stand}
+use men.{Figure, Seen, figure, hide, stand, width}
+use moved.{move, move_all, tells}
 use numbers.{METRE, studs}
 use skin.{Skin, airless, char, dress, hides, roll_flat, still, take_off}
 use things.{Man, Mover, Side, car_of, man_of}
-use vehicle.{Vehicle, wheel_of}
 use wreck.{thrown}
 use view.{behind, zoom}
 
 -- The vehicles and the men. The hull is where the library has it in this frame; the wheels stand on the
 -- ground under it, and the men on what carries them.
 
-struct Shown {
+-- Where a vehicle's parts were when they last moved.
+pub struct Stood {
+    hull: CFrame
+    turret: CFrame
+    gun: CFrame
+    steer: number
+    scratches: int
+}
+
+pub struct Shown {
     folder: Folder
     skin: Skin
     scratches: [Scratch] = []
@@ -31,6 +40,7 @@ struct Shown {
     burnt: number = 0
     blown_at: number? = nil
     drawn: bool = false
+    stood: Stood? = nil
 
     -- The black hole where the turret sat.
     hole: Part? = nil
@@ -44,6 +54,21 @@ let CHEST = 1.15         -- metres over the ground, where somebody's hands are w
 let LOWEST = 0.45        -- and between these for a part of a vehicle
 let HIGHEST = 1.35
 
+-- Far off, the wheels wait: a frame moves one by so many metres on the worst road, and it may be so many pixels off. But
+-- they never wait for longer than so many frames.
+let BUMPS = 0.03
+let OFF = 0.5
+let WAITS = 8
+
+let REACH = 4            -- metres from a vehicle's middle to its ends
+let SHADE = 8            -- and to where its shadow ends
+
+-- New vehicles and new men in a frame, at most: each is many parts to copy. Whoever is large on the screen, in pixels for
+-- a metre, comes at once.
+let CARS = 1
+let MEN = 3
+let LARGE = 20
+
 client let BLEW = Effect(
     matters: .Much,
     bursts: [fire(5 * METRE, count: 10), sparks(60, 90), smoke(8 * METRE, 5, Color3.fromRGB(48, 44, 40), count: 20)],
@@ -52,7 +77,8 @@ client let BLEW = Effect(
     felt: 80 * METRE,
 )
 
-client let cars: [int: Shown] = [:]
+pub client let cars: [int: Shown] = [:]
+client var frames = 0
 pub client let men: [int: Figure] = [:]
 
 client fn made(found: Aboard) -> Shown {
@@ -62,18 +88,19 @@ client fn made(found: Aboard) -> Shown {
     shown
 }
 
-client fn drives_it(found: Aboard) -> bool {
-    let (its, place, _) = mine() ?? return false
-    its.car.number == found.car.number and place.job == .Driver and not behind
+-- The number of the car that the player drives and sees from his seat.
+client fn driven() -> int? {
+    let (its, place, _) = mine() ?? return nil
+    if place.job == .Driver and not behind { its.car.number } else { nil }
 }
 
-client fn put(shown: Shown, found: Aboard) {
+client fn put(shown: Shown, found: Aboard, eye: Eye, drives: bool) {
     let vehicle = found.vehicle
     let chassis = vehicle.chassis
+    let armed = vehicle.turret != nil
     let hull = found.world(CFrame(-chassis.middle))
-    var turret = found.world(turret_at(vehicle, found.turn))
-    var gun = found.gun()
-    let drives = drives_it(found)
+    var turret = if armed { found.world(turret_at(vehicle, found.turn)) } else { hull }
+    var gun = if armed { found.gun() } else { hull }
     let harm = found.car.harm
     let burnt = if found.car.lost { 1 } else { 0.8 * harm.fire }
 
@@ -94,19 +121,12 @@ client fn put(shown: Shown, found: Aboard) {
     }
 
     for worn in shown.skin.worn {
-        let on_it = match worn.moves {
-            Hull => hull
-            Turret => turret
-            Gun => gun
+        let hidden = drives and hides(worn)
+
+        if hidden != worn.hidden {
+            worn.hidden = hidden
+            worn.part.LocalTransparencyModifier = if hidden { 1 } else { 0 }
         }
-
-        worn.part.CFrame = on_it * worn.off
-
-        worn.part.LocalTransparencyModifier = if drives and hides(worn) { 1 } else { 0 }
-    }
-
-    if let wheel = shown.skin.steer {
-        wheel.CFrame = hull * studs(cab_of(found.car.model).wheel) * CFrame.Angles(0, 0, wheel_turn(found.car.motion.steer)) * wheel.PivotOffset.Inverse()
     }
 
     let car = found.car
@@ -124,21 +144,81 @@ client fn put(shown: Shown, found: Aboard) {
         shown.scratches.push(scratch(vehicle, car.dents[i], shown.folder) ?? break)
     }
 
-    for mark in shown.scratches {
-        mark.part.CFrame = (if mark.moves == .Turret { turret } else { hull }) * mark.off
+    let motion = car.motion
+    motion.at = found.at.Rotation + found.at.Position / METRE
+    let pixels = eye.size(found.at.Position)
+    let on_screen = eye.sees(found.at.Position, SHADE)
+    let now = Stood(hull: hull, turret: turret, gun: gun, steer: motion.steer, scratches: shown.scratches.len())
+
+    let goes = goes(shown.stood, now, pixels, on_screen)
+
+    if goes {
+        shown.stood = now
+        put_body(shown, found, now)
     }
 
-    car.motion.at = found.at.Rotation + found.at.Position / METRE
+    -- A wheel goes with the hull in each frame. How it stands in it is worked out as often as somebody can tell.
+    let every = if goes and on_screen { math.clamp(math.floor(OFF / (BUMPS * pixels)), 1, WAITS) } else { WAITS }
+    let turns = not shown.drawn or (frames + car.number) % every == 0
 
-    let motion = car.motion
-    stand_on(motion, chassis, ground)
+    if turns {
+        stand_on(motion, chassis, ground)
+
+        for round in shown.skin.rounds {
+            round.hub = motion.wheel(chassis, round.wheel)
+        }
+    }
+
+    if goes or turns {
+        roll(shown, found)
+    }
+
+    shown.drawn = true
+}
+
+-- Whether somebody can tell that a vehicle isn't where it was drawn last.
+fn goes(was: Stood?, now: Stood, pixels: number, on_screen: bool) -> bool {
+    let was = was ?? return true
+
+    tells(was.hull, now.hull, REACH, pixels, on_screen)
+        or tells(was.turret, now.turret, REACH, pixels, on_screen)
+        or tells(was.gun, now.gun, REACH, pixels, on_screen)
+        or was.steer != now.steer
+        or was.scratches != now.scratches
+}
+
+client fn put_body(shown: Shown, found: Aboard, now: Stood) {
+    for worn in shown.skin.worn {
+        let on_it = match worn.moves {
+            Hull => now.hull
+            Turret => now.turret
+            Gun => now.gun
+        }
+
+        move(worn.part, on_it * worn.off)
+    }
+
+    if let wheel = shown.skin.steer {
+        move(wheel, now.hull * studs(cab_of(found.car.model).wheel) * CFrame.Angles(0, 0, wheel_turn(now.steer)) * wheel.PivotOffset.Inverse())
+    }
+
+    for mark in shown.scratches {
+        move(mark.part, (if mark.moves == .Turret { now.turret } else { now.hull }) * mark.off)
+    }
+}
+
+client fn roll(shown: Shown, found: Aboard) {
+    let motion = found.car.motion
 
     for round in shown.skin.rounds {
-        let wheel = motion.wheel(chassis, round.wheel)
-
         -- `nil` for a wheel that has come off.
-        let sags = wheel != nil and flat(vehicle, harm, round.wheel)
-        round.part.Transparency = if wheel == nil or sags { 1 } else { 0 }
+        let sags = round.hub != nil and motion.flat.contains(round.wheel)
+        let shows = round.hub != nil and not sags
+
+        if shows != round.shows {
+            round.shows = shows
+            round.part.Transparency = if shows { 0 } else { 1 }
+        }
 
         if not sags {
             if let flat = shown.skin.flats[round.wheel] {
@@ -147,33 +227,22 @@ client fn put(shown: Shown, found: Aboard) {
             }
         }
 
-        let hub = studs(motion.at * (wheel ?? continue)) * round.side
-        round.part.CFrame = hub * round.off
+        let hub = studs(motion.at * (round.hub ?? continue)) * round.side
 
         if sags {
             let flat = shown.skin.flats[round.wheel] ?? airless(found.car.model, round.part, shown.folder)
             shown.skin.flats[round.wheel] = flat
             roll_flat(flat, hub, found.at.UpVector)
+        } else {
+            move(round.part, hub * round.off)
         }
     }
-
-    shown.drawn = true
 }
 
 client fn opened(folder: Folder) -> Part {
     let hole = Part(Shape: .Cylinder, Size: Vector3(0.01, 1.15, 1.15) * METRE, Color: Color3.fromRGB(8, 7, 7), Material: .SmoothPlastic, CastShadow: false)
     still(hole, folder)
     hole
-}
-
-fn flat(vehicle: Vehicle, harm: Harm, wheel: int) -> bool {
-    for (i, part) in vehicle.parts.enumerate() {
-        if part.job == .Wheel and harm.part(i) == .Hurt and wheel_of(vehicle, part) == wheel {
-            return true
-        }
-    }
-
-    false
 }
 
 -- Where the turret went when the shells in it blew up, in the hull's frame. `nil` while it sits on its ring.
@@ -263,21 +332,33 @@ client fn side_of(man: Man) -> Side {
     car_of((screen.at.thing(seat.car) ?? return .West).near)?.side ?? .West
 }
 
-client fn draw_men(dt: number) {
+client fn draw_men(eye: Eye, dt: number) {
+    let me = me()?.id
+    let wide = width()
+    var made = 0
+
     each(screen.things(), |mover| {
         let man = man_of(near(mover)) ?? return
-        let shown = men[mover.id] ?? figure(side_of(man))
-        men[mover.id] = shown
+        let shown = men[mover.id]
 
         -- Of himself the player sees his chest and his hands, unless he looks through a glass or from behind.
-        let mine = mover.id == me()?.id
+        let mine = mover.id == me
+        let there = if mine and (behind or zoom > 0 or man.out) { nil } else { seen(mover, man) }
 
-        if mine and (behind or zoom > 0 or man.out) {
-            hide(shown)
-        } else if let there = seen(mover, man) {
+        if let there = there {
+            if shown == nil and made >= MEN and eye.size(there.at.Position) < LARGE {
+                return
+            }
+
+            if shown == nil {
+                made += 1
+            }
+
+            let shown = shown ?? figure(side_of(man))
+            men[mover.id] = shown
             there.looks_out = mine
-            stand(shown, there, dt)
-        } else {
+            stand(shown, there, eye, wide, dt)
+        } else if let shown = shown {
             hide(shown)
         }
     })
@@ -290,16 +371,27 @@ client fn draw_men(dt: number) {
     }
 }
 
-client fn draw_cars() {
+client fn draw_cars(eye: Eye) {
+    let driven = driven()
     let seen: [int: bool] = [:]
+    var fresh = 0
 
     each(screen.things(), |mover| {
         let found = aboard(mover) ?? return
         let number = found.car.number
+        seen[number] = true
+
+        if cars[number] == nil {
+            if fresh >= CARS and eye.size(found.at.Position) < LARGE {
+                return
+            }
+
+            fresh += 1
+        }
+
         let shown = cars[number] ?? made(found)
         cars[number] = shown
-        seen[number] = true
-        put(shown, found)
+        put(shown, found, eye, number == driven)
     })
 
     for (number, gone) in cars {
@@ -311,7 +403,10 @@ client fn draw_cars() {
 }
 
 pub client fn draw_all(dt: number) {
-    draw_cars()
+    let eye = eye_now()
+    frames += 1
+    draw_cars(eye)
     draw_inside(dt)
-    draw_men(dt)
+    draw_men(eye, dt)
+    move_all()
 }
