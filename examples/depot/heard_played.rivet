@@ -21,11 +21,14 @@ client remote fn ask_heard() {
     tell_heard(said, heard.len() - said, heard.count(|it| not it.played))
 }
 
+-- The key that looks where somebody calls: in the picture a fight is loud.
 test("a battle is heard, and the radio over it, and hardly a sound that was chosen is left out") {
     let ana = await join("Ana")
     await task.wait(0.5)
     command(ana, squads_of(.West).map(|squad| squad.id), .Fight(base_of(.East), nil), false)
-    await task.wait(30)
+    await task.wait(25)
+    press(ana, .Space)
+    await task.wait(5)
     ask_heard(ana)
     await task.wait(0.5)
     expect(others > 40)
