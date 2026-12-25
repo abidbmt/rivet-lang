@@ -39,6 +39,15 @@ pub client input struct Keys {
     sight: bool
 }
 
+-- For what the crew does with their hands after a hit. A gamepad's driver steers with the same buttons: he has none free.
+pub client input struct Aid {
+    @keys(.H, .DPadLeft, touch: "Help")
+    help: bool
+
+    @keys(.G, .DPadRight, touch: nil)
+    other: bool
+}
+
 -- The driver's hand on the gear lever, and off it again. On a gamepad they are the gunner's buttons.
 pub client input struct Lever {
     @keys(.X, .ButtonR1, touch: nil)

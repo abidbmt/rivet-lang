@@ -1,5 +1,5 @@
-use arena.{arena}
-use care.{hurt}
+use arena.{arena, screen}
+use care.{hurt, lift}
 use evening.{evening, lend_hand, plan, who_is}
 use north.{at_peace}
 use numbers.{METRE, numbers}
@@ -17,6 +17,11 @@ client remote fn gets_on() {
 -- What stands at the top of the player's screen.
 client remote fn goal_seen() -> string {
     goal_words()
+}
+
+-- How often the player's machine was put right by the server.
+client remote fn put_right() -> int {
+    screen.backs
 }
 
 -- Puts the player on the truck and rides out.
@@ -51,7 +56,11 @@ test("the truck waits for the player, and leaves when they sit") {
     expect(evening.of_squad(1).count(|man| man.seat != 0) == 6)
 
     -- She is seven metres behind it, and has to go there.
+    let backs = await put_right(ana)
     let rode = await ride_out(ana)
+
+    -- Once every 25 metres, which nobody sees who sits on the truck.
+    expect(await put_right(ana) - backs < 30)
     print("{rode} seconds on the road, off {math.round((man.at - Place.Farm.at()).Magnitude / METRE)} metres before the farm's middle")
     expect(rode > 40 and man.seat == 0)
     expect(evening.of_squad(1).all(|man| man.seat == 0))
@@ -101,6 +110,18 @@ test("whoever lies there can go on as another of the squad, who stands where he 
     }
 
     expect(was.state == .Dying)
+
+    -- A mate carries her a while, which her own machine is not put right for in every step.
+    let mate = evening.of_squad(1).find(|man| man.role == .Rifleman and man != was)!
+    arena.at.thing(mate.id)!.near.body.at = was.at
+    mate.at = was.at
+    expect(lift(evening, mate, was))
+    await task.wait(0.5)
+    let backs = await put_right(ana)
+    mate.task = .Go(was.at + Vector3(-60, 0, 0) * METRE, true)
+    await task.wait(4)
+    print("carried {math.round((was.at - mate.at).Magnitude)} studs from the mate, put right {await put_right(ana) - backs} times")
+    expect(await put_right(ana) - backs < 12)
     gets_on(ana)
     await task.wait(8)
     let now = who_is(ana)!

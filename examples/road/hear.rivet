@@ -6,7 +6,7 @@ use rivet.sound.{Recording, SteadySound, keep, play, play_shot, shut_in}
 use aboard.{Aboard, aboard, gunner, mine}
 use arena.{screen}
 use crew.{turret_at}
-use ground.{Cover, my_ground}
+use ground.{Cover, ground}
 use numbers.{METRE}
 use said.{say, saw_hit, talk, went_close}
 use sounds.{AIR, BIRDS, BLAZE, BODY, BRAKES, CANNON, CASE, CHANGES, CRANK, DIES, ENGINE, ENGINE_INSIDE, FEED, FIRE_INSIDE, GROUNDS, HISS, JOLT, LOST, OWN_SHOT, POPS, RATTLE, RIM, RINGING, SAYS_LOADED, SHUTS, SPLASH, STARTS, Strike, WIND}
@@ -109,14 +109,13 @@ client fn breech_of(number: int?) -> Vector3? {
     found.world(turret_at(found.vehicle, found.turn) * back).Position
 }
 
--- How its engine is for the ear: one that was shot out stands still.
+-- How its engine is for the ear.
 client fn engine_now(car: Car) -> EngineState {
-    if car.able.drive > 0 and not car.lost { car.motion.engine.state } else { .Stopped }
+    if car.lost { .Seized } else { car.motion.engine.state }
 }
 
 client fn misses(car: Car, vehicle: Vehicle) -> number {
-    let engine = engine_in(vehicle.chassis) ?? return 0
-    math.max(car.motion.engine.misses(engine), 1 - car.motion.pull)
+    car.motion.engine.misses(engine_in(vehicle.chassis) ?? return 0)
 }
 
 client fn knocks(car: Car, vehicle: Vehicle) -> number {
@@ -237,7 +236,7 @@ client fn hear_ground(cabin: Cabin, found: Aboard, dt: number) {
     for i in 1..count {
         let wheel = motion.wheel(chassis, i) ?? continue
         let at = (motion.at * wheel).Position
-        let cover = my_ground.cover(at.X, at.Z)
+        let cover = ground.cover(at.X, at.Z)
         under[cover] += 1 / count
     }
 

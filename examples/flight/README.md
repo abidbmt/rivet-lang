@@ -37,7 +37,7 @@ The aircraft is a thing of [rivet.act](../../framework/act.md): one step flies i
 
 Move the mouse, and the aircraft flies to the white circle: the farther it is from the nose, the harder it pulls, and at 10 to 15 degrees that is all it has. To the side a little only leans it: 4 degrees give some 27 of bank. M makes the mouse the stick itself: back pulls and stays pulled, sideways rolls and springs back. S pulls, W pushes, A and D roll, Q and E are the rudder. Left Shift gives power and Z takes it away, since Ctrl with A, S or W is a command of Studio's. Space is the brake, the left mouse button shoots, C turns the head to the other aircraft until C again or until it is behind the seat, the right mouse button brings it nearer, V goes behind the aircraft, R starts anew behind the grey one, and T beside another player.
 
-The grey one flies wide turns before somebody new until they steer. Then it turns, and comes back when it gets too far from everybody. Within 1,500 m of it a ring shows where to point the nose, and is red when the gun would hit. Each time the grey one was brought down, the next turns harder and changes its mind sooner.
+The grey one flies wide turns before somebody new until they steer. Then it turns, and comes back when it gets too far from everybody. The first two also wait for who hunts them, some 450 m ahead. Within 1,500 m of it a ring shows where to point the nose, and is red when the gun would hit. With the white circle in the ring, within 3.5 degrees of its middle, the pilot holds the nose on it; who holds the stick itself does that alone. From outside, the picture goes where the mouse does with a level horizon, and the aircraft flies after it: over the top it rolls back gently; with M it turns with the aircraft. Each time the grey one was brought down, the next turns harder and changes its mind sooner.
 
 H shows every key. Until then one line at a time says what is of use just now, and never again once it was done.
 
@@ -56,7 +56,7 @@ Ours, from no source: one wakes after 5 seconds, where the centrifuge took 15, t
 
 ## The gun
 
-An M61: 6,000 rounds a minute, 511 of them, by [General Dynamics' sheet for the F-16](https://www.gd-ots.com/wp-content/uploads/2017/11/F-16.pdf), and 1,050 m/s with the [PGU-28](https://en.wikipedia.org/wiki/M61_Vulcan). A round falls, slows in the air and carries the speed of its aircraft. Only the server says whom one met: where both were at that step.
+An M61: 6,000 rounds a minute, 511 of them, by [General Dynamics' sheet for the F-16](https://www.gd-ots.com/wp-content/uploads/2017/11/F-16.pdf), and 1,050 m/s with the [PGU-28](https://en.wikipedia.org/wiki/M61_Vulcan). A round falls, slows in the air and carries the speed of its aircraft. Only the server says whom one met: where both were at that step. An empty gun is full again after 6 seconds, until there is a runway to land on for more.
 
 Ours, from no source: how fast a round slows, how far they scatter, that a round counts within 4 m of the aircraft's middle line, and that 25 bring it down. With the ring red that takes a second at 600 m.
 
@@ -67,6 +67,8 @@ Ours, from no source: how fast a round slows, how far they scatter, that a round
 - **The wing:** a rush that grows with the angle, then a tremble, then a tearing when it lets go. Ease the pull when it trembles.
 - **The breath** above 4 g: held for three seconds, changed in half a second, and a pant after it.
 - **Warnings:** a steady horn for too slow, a rising whoop for too low, two beeps for little fuel.
+- **The gun** buzzes for as long as it fires, 100 rounds a second. One's own hits tick, a round that strikes one's own aircraft knocks, and one that is lost goes off as far away as it is.
+- **From outside** the breath is gone, and the air, the wing and the gun stay.
 - **Another's jet** comes nearly silent and roars once it has gone by. One faster than sound comes with a bang.
 
 ## Whose numbers

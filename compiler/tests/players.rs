@@ -21,6 +21,11 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
+
+use rivet::optimize::Level;
+use rivet::source::SourceFile;
+use rivet::standin::{Sides, UNFINISHED, run_with};
 
 const NETWORKS: [&[&str]; 2] = [&[], &["--ping", "150", "--loss", "2"]];
 
@@ -162,4 +167,49 @@ fn a_network_is_a_ping_and_a_loss() {
         let (passed, said) = rivet_test(&args, "tests/players/right/late.rivet");
         assert!(!passed && said.contains(why), "{args:?}: {said}");
     }
+}
+
+/// A test that outlasts `Sides::patience` is given up, which is no failure,
+/// and the tests beside it say what they always do.
+#[test]
+fn a_test_can_be_given_up() {
+    let text = r#"test("short") {
+    let ana = await join("Ana")
+    expect(ana.Name == "Ana")
+}
+
+test("wrong") {
+    let ana = await join("Ana")
+    expect(ana.Name == "Ben")
+}
+
+test("endless") {
+    let ana = await join("Ana")
+    var steps = 0
+    while steps >= 0 { steps += 1 }
+    expect(ana.Name == "Ana")
+}
+"#;
+    let file = SourceFile::alone("patience.rivet", text);
+    let plan = rivet::plan_tests(&file, Level::O1, false)
+        .unwrap_or_else(|d| panic!("{}", rivet::diag::render_all(&d, &file)))
+        .unwrap();
+    let (module, names) = plan.roblox.unwrap();
+    let sides = Sides {
+        patience: Some(Duration::from_secs(3)),
+        ..Default::default()
+    };
+    let (outcomes, _) = run_with(&module, Some(&sides), &names, &luau_binary()).unwrap();
+    let went: Vec<_> = outcomes
+        .iter()
+        .map(|o| (o.name.as_str(), o.passed, o.detail == UNFINISHED))
+        .collect();
+    assert_eq!(
+        went,
+        [
+            ("short", true, false),
+            ("wrong", false, false),
+            ("endless", true, true)
+        ]
+    );
 }

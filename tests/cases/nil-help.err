@@ -13,7 +13,7 @@ nil-help.rivet:28:9: error[maybe-nil]: `root` may be nil (BasePart?), so it has 
 nil-help.rivet:34:7: error[wrong-type]: a `{value}` in a string is never nil, and this is string?
   34 |     "{name} is here"
      |       ^^^^
-    help: handle the nil where `name` is made: `let name = player.Character?.Name ?? return ""`
+    help: say what to show for a nil: `{name ?? "none"}`
 nil-help.rivet:38:5: error[maybe-nil]: `part` may be nil (Part?), so it has no `Transparency` to set
   38 |     part.Transparency = 1
      |     ^^^^

@@ -408,4 +408,3 @@ fn country(field: Field) {
 
 -- The place, worked out on each side from the same list.
 pub let field = valley()
-pub client let my_field = valley()

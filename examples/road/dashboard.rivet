@@ -59,7 +59,7 @@ pub client fn read_dials() {
     let engine = engine_in(found.vehicle.chassis) ?? return
 
     -- With the car's own board before him he reads that, but on a small screen it is too small.
-    if place.job != .Driver or found.car.lost or drives_inside() != nil and not small() {
+    if place.job != .Driver or found.car.lost or (drives_inside() != nil and not small()) {
         return
     }
 

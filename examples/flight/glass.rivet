@@ -1,5 +1,6 @@
 use dials.{Seen}
 use flight.{Body, Inside, axes}
+use gun.{Gun}
 use pen.{Pen, pen}
 use units.{STUD, air_at, dial, feet, knots}
 
@@ -7,9 +8,9 @@ use units.{STUD, air_at, dial, feet, knots}
 -- glass, whichever way the head moves, and ends where the glass ends.
 
 let GREEN = Color3.fromRGB(40, 255, 90)
-let LINE = 7
-let SMALL = 58
-let LARGE = 72
+let LINE = 8
+let SMALL = 66
+let LARGE = 80
 
 -- As art/cockpit.py has it, from the eye: 25 by 28 cm, 55 cm ahead, its top nearer than its foot.
 let WIDE = 0.25 / STUD
@@ -30,7 +31,7 @@ fn hangs() -> CFrame {
 }
 
 pub client fn build_glass(model: Model) {
-    let sheet = pen("Glass", WIDE, HIGH, DOTS, GREEN, 2, 1)
+    let sheet = pen("Glass", WIDE, HIGH, DOTS, GREEN, 2, 1, 0.5)
     sheet.part.Parent = model
     glass = Glass(pen: sheet)
 }
@@ -73,7 +74,7 @@ client fn scale(pen: Pen, x: number, middle: number, value: number, step: number
 }
 
 -- `eye` is where the camera is, `seat` where the pilot's eye belongs. Both in the world, as it is drawn.
-pub client fn show_glass(seat: CFrame, eye: Vector3, body: Body, inside: Inside, others: [Seen]) {
+pub client fn show_glass(seat: CFrame, eye: Vector3, body: Body, inside: Inside, gun: Gun, others: [Seen]) {
     let glass = glass ?? return
     let pen = glass.pen
     let off = seat.PointToObjectSpace(eye)
@@ -197,6 +198,8 @@ pub client fn show_glass(seat: CFrame, eye: Vector3, body: Body, inside: Inside,
     pen.say("{string.format("%.2f", fast / air_at(height).sound)} M", Vector2(36, 640), SMALL, .Left)
     pen.say("{string.format("%.1f", glass.most)} G", Vector2(36, 700), SMALL, .Left)
     pen.say("{math.round(inside.alpha)}°", Vector2(36, 760), SMALL, .Left)
+
+    pen.say(if gun.left > 0 { "GUN {gun.left}" } else { "EMPTY" }, Vector2(pen.size.X - 36, 700), SMALL, .Right)
 
     -- The way it heads, along the foot.
     let heads = (math.deg(math.atan2(nose.X, -nose.Z)) + 360) % 360

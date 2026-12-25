@@ -13,7 +13,7 @@ fn step(man: Swordsman, at: Now) {
 
     if near.fight.up() and not near.fight.since.frozen() {
         near.yaw = fight.faced(near, near.yaw, hands)
-        near.velocity = fight.stride(near, near.velocity, near.yaw, hands, near.kind.paces())
+        near.velocity = fight.stride(near, near.velocity, near.yaw, hands, near.paces())
         near.at = fight.apart(man, near.at + near.velocity / RATE, at)
     }
 }

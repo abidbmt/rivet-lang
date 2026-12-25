@@ -1,0 +1,32 @@
+use hit.{Machine, State, state}
+
+-- What a hit has left of a vehicle, for every screen: what draws it, what is heard of it, and what its crew reads. Its water,
+-- oil, fuel and heat are in `Car.motion.engine`.
+
+pub let BOILS = 105      -- degrees, at which its water begins to go as steam
+
+pub struct Harm {
+    -- One for each part, in the order of the vehicle's table. Empty while it is whole.
+    parts: [State] = []
+
+    -- 0 for none, 1 for all of the vehicle. Once some of the powder burns, it blows at 1.
+    @sent(nearest: 1 / 50)
+    fire: number = 0
+
+    @sent(nearest: 1 / 50)
+    powder: number = 0
+
+    fn part(self, index: int) -> State {
+        if index <= self.parts.len() { self.parts[index] } else { .Whole }
+    }
+}
+
+pub fn harm_of(machine: Machine) -> Harm {
+    let made = Harm(fire: machine.fire, powder: machine.powder)
+
+    for i in 1..machine.vehicle.parts.len() {
+        made.parts.push(state(machine, i))
+    }
+
+    made
+}

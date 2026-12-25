@@ -6,7 +6,7 @@ use rivet.sound.{play, say_aloud}
 use rivet.walk.{Walker}
 use soldier.{Soldier, fallen}
 use sounds.{BREATH, Boots, GEAR_RUN, GEAR_WALK, MAG_IN, MAG_OUT, ON_GRASS, ON_STONE, ON_WOOD, PAIN, RELOADING}
-use valley.{my_field}
+use valley.{field}
 use view.{shown}
 
 -- What a player hears of the men, themself among them: boots, gear, breath and voices.
@@ -36,12 +36,12 @@ client var shouted_at = -math.huge
 client fn ground_under(feet: Vector3) -> Boots {
     let up = Vector3.yAxis * (0.1 * METRE)
 
-    match my_field.struck(feet + up, feet - up)?.stuff ?? .Ground {
+    match field.struck(feet + up, feet - up)?.stuff ?? .Ground {
         Stone | Steel => ON_STONE
         Wood => ON_WOOD
 
         -- Under a roof the ground is a floor.
-        _ => if my_field.struck(feet + up, feet + Vector3.yAxis * (9 * METRE)) == nil { ON_GRASS } else { ON_STONE }
+        _ => if field.struck(feet + up, feet + Vector3.yAxis * (9 * METRE)) == nil { ON_GRASS } else { ON_STONE }
     }
 }
 

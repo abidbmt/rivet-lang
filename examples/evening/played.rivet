@@ -139,7 +139,7 @@ test("a radio is heard by whoever has one, and by nobody else") {
     speak(bo, true)
     speak(cy, true)
     let heard = Mine.of(ana)!.on_air
-    expect(heard.len() == 1 and heard[1] == bo.UserId)
+    expect(heard.len() == 1 and heard[1] == bo)
     expect(Mine.of(cy)!.on_air.len() == 0 and Mine.of(bo)!.on_air.len() == 0)
 
     -- Whoever can't get up works no radio.

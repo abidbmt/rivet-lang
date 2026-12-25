@@ -3,7 +3,7 @@ use fighter.{Fighter, Led, start}
 use foes.{minds}
 use kinds.{kind_named}
 use map.{open_between}
-use numbers.{METRE, FRIEND_SEES, KEEPS_BY, RAISE_NEAR}
+use numbers.{METRE, FRIEND_SEES, KEEPS_BY, RAISE_NEAR, THEIRS}
 use rivet.turns.{Mind}
 
 -- The friends the game plays for whoever is missing. They walk with a player, fight, and raise the fallen.
@@ -67,12 +67,25 @@ fn want(one: Led) {
         return
     }
 
-    if foe != nil and far < FRIEND_SEES and (leader == nil or behind < 9 * METRE) and open_between(at + Vector3.yAxis, foe.near.at + Vector3.yAxis) {
-        minds.spar(one, foe)
+    if minds.gives_way(man) {
+        return
+    }
+
+    -- The one before a player is theirs, as long as there is another.
+    let (free, off) = nearest(at, |other| {
+        other.near.side != man.near.side and other.near.fight.up() and (leader == nil or (other.near.at - leader.near.at).Magnitude > THEIRS)
+    })
+
+    let mine = if off < FRIEND_SEES { free } else { foe }
+
+    if mine != nil and far < FRIEND_SEES and (leader == nil or behind < 9 * METRE) and open_between(at + Vector3.yAxis, mine.near.at + Vector3.yAxis) {
+        minds.spar(one, mine)
         return
     }
 
     if leader != nil and behind > KEEPS_BY {
         minds.head_for(man, leader.near.at, behind > KEEPS_BY * 2)
+    } else {
+        minds.stand_clear(man)
     }
 }

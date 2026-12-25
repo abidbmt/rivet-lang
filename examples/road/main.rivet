@@ -1,8 +1,10 @@
+use ailing.{draw_ails}
 use arena.{arena, screen}
 use dashboard.{read_dials}
 use drawn.{draw_all}
 use front.{new_car, run_front}
-use ground.{my_ground}
+use fumes.{draw_fumes}
+use ground.{ground}
 use hear.{hear}
 use measure.{note}
 use picture.{draw_picture}
@@ -68,12 +70,14 @@ client {
     screen.drawn = |dt| {
         note(dt)
         draw_all(dt)
+        draw_fumes()
         draw_shots(dt)
         look(dt)
         draw_valley(dt)
         hear(dt)
         draw_picture(dt)
         tell()
+        draw_ails()
         read_dials()
     }
 
@@ -82,5 +86,5 @@ client {
     show_sky()
     UserInputService.MouseBehavior = .LockCenter
     UserInputService.MouseIconEnabled = false
-    await build(my_ground)
+    await build(ground)
 }

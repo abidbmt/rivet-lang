@@ -1,0 +1,301 @@
+use arena.{arena}
+use battle.{machine_of}
+use deeds.{Deed, Doing, Task}
+use hit.{Machine, State, state}
+use things.{Car, Man, Mover, car_of, man_of}
+use vehicle.{Job}
+use wear.{left, renew_engine}
+use wounds.{Wounds}
+use seats.{crew_of, numbered}
+
+-- What the crew can do about it with their own hands: a fire, a wound, a hole, a wheel. Each takes its time, and who does it
+-- does nothing else meanwhile.
+
+let REACH = 4.5          -- metres to the middle of the car, for somebody beside it
+let STANDS = 0.4         -- metres a second, under which one can work on a car from outside
+let BLEEDS = 1 / 2000    -- of his blood each second, what is worth a bandage
+let QUENCHES = 0.2       -- of the whole car's fire, each second
+
+-- What a car carries for it: seconds in its extinguisher, cans of water, wheels and glasses.
+struct Stores {
+    bottle: number = 5
+    water: int = 1
+    wheels: int = 1
+    glasses: int = 1
+}
+
+let stores: [int: Stores] = [:]
+
+pub fn stores_of(number: int) -> Stores {
+    let found = stores[number] ?? Stores()
+    stores[number] = found
+    found
+}
+
+pub fn restock(number: int) {
+    stores.remove(number)
+}
+
+-- Where each car is at home, in metres east: where it began.
+pub let homes: [int: number] = [:]
+let HOME = 45
+
+pub fn at_home(car: Car) -> bool {
+    let home = homes[car.number] ?? return false
+    math.abs(car.motion.at.X - home) < HOME
+}
+
+-- The car that a man can do something for: the one he is in, or one that stands beside him.
+pub fn car_by(who: Mover, man: Man) -> Car? {
+    if let seat = man.seat {
+        let (_, car) = numbered(seat.car) ?? return nil
+        return car
+    }
+
+    -- A program sees to its own.
+    if who.player == nil {
+        let (_, car) = numbered(who.kept().got_out_of) ?? return nil
+        return if within(car, man) { car } else { nil }
+    }
+
+    for mover in arena.at.things() {
+        let car = car_of(mover.near) ?? continue
+
+        if within(car, man) {
+            return car
+        }
+    }
+
+    nil
+}
+
+fn within(car: Car, man: Man) -> bool {
+    not car.lost and car.motion.speed.Magnitude < STANDS and (car.motion.at.Position - man.body.at).Magnitude < REACH
+}
+
+-- What a man can do now, the most urgent first.
+pub fn deeds(who: Mover) -> [Deed] {
+    let man = man_of(who.near) ?? return []
+    let found: [Deed] = []
+
+    if man.out {
+        return found
+    }
+
+    let car = car_by(who, man)
+
+    if let car = car {
+        if car.lost {
+            return found
+        }
+
+        let machine = machine_of(car)
+
+        if machine.fire > 0 and stores_of(car.number).bottle > 0 {
+            found.push(Deed(task: .PutOut))
+        }
+    }
+
+    bandages(who, man, car, found)
+
+    if let car = car {
+        if man.seat != nil {
+            if part_in(machine_of(car), .Sight) != nil and stores_of(car.number).glasses > 0 {
+                found.push(Deed(task: .Glass))
+            }
+        } else {
+            beside(who, car, found)
+        }
+    }
+
+    found
+}
+
+fn bandages(who: Mover, man: Man, car: Car?, found: [Deed]) {
+    let near: [Mover] = []
+
+    for (mate, _) in crew_of(car?.number ?? 0) {
+        near.push(mate)
+    }
+
+    -- On foot, himself, and for a player those who stand beside him.
+    if man.seat == nil and who.player == nil {
+        near.push(who)
+    } else if man.seat == nil {
+        for other in arena.at.things() {
+            let its = man_of(other.near) ?? continue
+
+            if its.seat == nil and (its.body.at - man.body.at).Magnitude < 2.5 {
+                near.push(other)
+            }
+        }
+    }
+
+    let hurt = near.filter(|other| {
+        let wounds = man_of(other.near)!.wounds
+        wounds.bleeds > BLEEDS and not wounds.dead()
+    })
+
+    hurt.sort(|a, b| man_of(a.near)!.wounds.bleeds > man_of(b.near)!.wounds.bleeds)
+
+    for other in hurt {
+        found.push(Deed(task: .Bandage, of: other.id))
+    }
+}
+
+-- The part of a job that isn't whole.
+fn part_in(machine: Machine, job: Job) -> int? {
+    for (i, part) in machine.vehicle.parts.enumerate() {
+        if part.job == job and state(machine, i) != .Whole {
+            return i
+        }
+    }
+
+    nil
+}
+
+fn see_to(who: Mover, man: Man, found: [Deed]) {
+    if man.wounds.hurt() and not man.wounds.dead() {
+        found.push(Deed(task: .Care, of: who.id))
+    }
+}
+
+fn beside(who: Mover, car: Car, found: [Deed]) {
+    let machine = machine_of(car)
+    let its = stores_of(car.number)
+
+    for (i, part) in machine.vehicle.parts.enumerate() {
+        if part.job.holds() and machine.holes[i] > 0 {
+            found.push(Deed(task: .Plug, of: i))
+        }
+    }
+
+    let home = at_home(car)
+
+    -- The doctor at home.
+    if home {
+        see_to(who, man_of(who.near)!, found)
+
+        for (mate, _) in crew_of(car.number) {
+            see_to(mate, man_of(mate.near)!, found)
+        }
+    }
+
+    for (i, part) in machine.vehicle.parts.enumerate() {
+        if part.job == .Radiator and machine.holes[i] == 0 and machine.engine.water < 0.6 and its.water > 0 {
+            found.push(Deed(task: .Fill))
+        }
+    }
+
+    for (i, part) in machine.vehicle.parts.enumerate() {
+        let now = state(machine, i)
+
+        if part.job.man() or (now == .Whole and left(machine, part.job) > 0.5) {
+            continue
+        }
+
+        if home {
+            found.push(Deed(task: .Mend, of: i))
+        } else if part.job == .Wheel and its.wheels > 0 {
+            found.push(Deed(task: .Wheel, of: i))
+        }
+    }
+}
+
+-- `dt` seconds of what a man does: `wants` is what his hands ask for, `nil` for nothing.
+pub fn work(who: Mover, wants: Deed?, dt: number) {
+    let man = man_of(who.near) ?? return
+    let deed = wants
+
+    if deed == nil or man.out {
+        man.does = nil
+        return
+    }
+
+    let doing = man.does ?? Doing(deed: deed)
+
+    if doing.deed != deed {
+        doing.deed = deed
+        doing.done = 0
+    }
+
+    man.does = doing
+
+    -- For somebody without hands to spare it takes twice as long, and longer. The doctor has his own.
+    let hands = if deed.task == .Care { 1 } else { math.max(man.wounds.hands(), 0.4) }
+    doing.done += hands / deed.task.takes() * dt
+
+    if deed.task == .PutOut {
+        quench(who, man, dt)
+    } else if doing.done >= 1 {
+        man.does = nil
+        finish(who, man, deed)
+    }
+}
+
+fn quench(who: Mover, man: Man, dt: number) {
+    let car = car_by(who, man) ?? return
+    let machine = machine_of(car)
+    let its = stores_of(car.number)
+    its.bottle = math.max(its.bottle - dt, 0)
+    machine.fire -= QUENCHES * dt
+
+    if machine.fire < 0.02 {
+        machine.fire = 0
+        man.does = nil
+    }
+}
+
+fn finish(who: Mover, man: Man, deed: Deed) {
+    match deed.task {
+        Bandage => man_of((arena.at.thing(deed.of) ?? return).near)?.wounds.bandage()
+        Care => {
+            let other = man_of((arena.at.thing(deed.of) ?? return).near) ?? return
+            other.wounds = Wounds()
+        }
+        PutOut | Glass | Plug | Fill | Wheel | Mend => finish_car(who, man, deed)
+    }
+}
+
+fn finish_car(who: Mover, man: Man, deed: Deed) {
+    let car = car_by(who, man) ?? return
+    let machine = machine_of(car)
+    let its = stores_of(car.number)
+    let part = deed.of
+
+    match deed.task {
+        Glass => {
+            its.glasses -= 1
+            machine.taken[part_in(machine, .Sight) ?? return] = 0
+        }
+        Plug => machine.holes[part] = 0
+        Fill => {
+            its.water -= 1
+            machine.engine.water = math.min(machine.engine.water + 0.7, 1)
+        }
+        Wheel => {
+            its.wheels -= 1
+            machine.taken[part] = 0
+        }
+        Mend => {
+            machine.taken[part] = 0
+            machine.holes[part] = 0
+
+            match machine.vehicle.parts[part].job {
+                Engine => renew_engine(machine.engine)
+                Radiator => machine.engine.water = 1
+                Fuel => machine.engine.fuel = 1
+                Gearbox | Ammunition | Gun | TurretRing | Wheel | Sight | Battery | Driver | Gunner | Commander | Rider => {}
+            }
+        }
+        PutOut | Bandage | Care => {}
+    }
+}
+
+-- Whether anybody in a car or beside it still works on it.
+pub fn worked_on(number: int) -> bool {
+    crew_of(number).any(|one| {
+        let (man, _) = one
+        man_of(man.near)?.does != nil
+    })
+}

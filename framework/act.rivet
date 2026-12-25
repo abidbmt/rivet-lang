@@ -759,8 +759,8 @@ pub struct Step[N, O, K, H, E] {
             return self.stood(of)
         }
 
-        if me != nil and (me.id == of.id or me.player != nil and me.player == of.player) or me == nil and self.server
-            or not self.server and self.rules.is_vehicle(of) {
+        if (me != nil and (me.id == of.id or (me.player != nil and me.player == of.player))) or (me == nil and self.server)
+            or (not self.server and self.rules.is_vehicle(of)) {
                 if let whole = self.whole {
                     whole(of)
                 }
@@ -783,13 +783,13 @@ pub struct Step[N, O, K, H, E] {
         let moves = rules.moves_itself(of)
         let me = self.me
 
-        if moves and (me == nil and self.server or me?.id == of.id) {
+        if moves and ((me == nil and self.server) or me?.id == of.id) {
             return self.carried(rules.carrier(of), rules.place_of(of), deep)
         }
 
         -- A player's own things are all at the step that runs, on both sides, and so is what every
         -- screen runs.
-        let own = me != nil and me.player != nil and me.player == of.player or rules.is_together(of)
+        let own = (me != nil and me.player != nil and me.player == of.player) or rules.is_together(of)
 
         if not self.server and own {
             return self.carried(rules.carrier(of), of.track.places[self.tick % BACK], deep)
@@ -885,7 +885,7 @@ fn remember_near[N, O](track: RivetTrack[N, O], tick: int, near: N, even: bool) 
     track.nears.push(near)
     track.evens.push(even)
 
-    if track.ticks.len() > BACK * 2 or track.ticks.len() > 2 and track.ticks[2] < tick - BACK {
+    if track.ticks.len() > BACK * 2 or (track.ticks.len() > 2 and track.ticks[2] < tick - BACK) {
         while track.ticks.len() > 1 and track.ticks[2] < tick - BACK {
             let _ = track.ticks.remove(1)
             let _ = track.nears.remove(1)
@@ -908,7 +908,7 @@ fn differs(a: any, b: any, apart: number = 0) -> string? {
     if let x = a as? number {
         let y = b as? number ?? return ""
 
-        if x != x and y != y or x % 1 + y % 1 != 0 and math.abs(x - y) <= apart * math.max(1, math.min(math.abs(x), math.abs(y))) {
+        if (x != x and y != y) or (x % 1 + y % 1 != 0 and math.abs(x - y) <= apart * math.max(1, math.min(math.abs(x), math.abs(y)))) {
             return nil
         }
 
@@ -1987,7 +1987,7 @@ pub struct Host[N, O, K, H, E] {
             }
 
             -- Told that it goes on, and it doesn't.
-            var settled = track.goes_on and not changed or turned
+            var settled = (track.goes_on and not changed) or turned
             track.goes_on = false
 
             if track.steady and track.quiet >= 15 {
@@ -2000,12 +2000,12 @@ pub struct Host[N, O, K, H, E] {
             -- is shown at every step.
             let told = track.steady and tick % 2 == 0
 
-            if told or track.untold and (not track.steady or self.rules.is_vehicle(thing)) {
+            if told or (track.untold and (not track.steady or self.rules.is_vehicle(thing))) {
                 track.untold = false
                 remember_near(track, tick, track.near, track.steady)
             }
 
-            if track.steady and tick % 2 != 0 or not (track.steady or near or own or hands or settled) {
+            if (track.steady and tick % 2 != 0) or not (track.steady or near or own or hands or settled) {
                 track.turned = false
                 return
             }
@@ -2245,7 +2245,7 @@ pub struct Host[N, O, K, H, E] {
             head.said = []
         }
 
-        if not even or news and viewer.moving.len() == 0 {
+        if not even or (news and viewer.moving.len() == 0) {
             return
         }
 
@@ -2999,7 +2999,7 @@ pub struct Screen[N, O, K, H, E] {
             let thing = self.known[id] ?? continue
             self.known.remove(id)
 
-            if self.leads(thing) or self.is_present(thing) and self.at.by_id[id] != nil {
+            if self.leads(thing) or (self.is_present(thing) and self.at.by_id[id] != nil) {
                 self.lose(id)
             } else {
                 self.ahead.push(RivetAhead(tick: head.tick, gone: id))
@@ -3019,7 +3019,7 @@ pub struct Screen[N, O, K, H, E] {
         let ways = thing.track.ways
         let under = if ways.len() == 0 { 0 } else { ways[ways.len()].under }
         let carrier = self.known[under]?.track
-        thing.track.runs_on or carrier?.runs_on == true or carrier?.together == true or under > 0 and carrier == nil
+        thing.track.runs_on or carrier?.runs_on == true or carrier?.together == true or (under > 0 and carrier == nil)
     }
 
     fn lose(self, id: int) {
@@ -3132,7 +3132,7 @@ pub struct Screen[N, O, K, H, E] {
             let near_then = if row.whole { nil } else { track_then?.past_near?.at(since) }
             let own_then = if row.whole { nil } else { track_then?.past_own?.at(since) }
 
-            if not row.whole and (row.near and near_then == nil or row.own and own_then == nil) {
+            if not row.whole and ((row.near and near_then == nil) or (row.own and own_then == nil)) {
                 return -1
             }
 
@@ -3212,7 +3212,7 @@ pub struct Screen[N, O, K, H, E] {
 
             -- Only who leads a thing is told its `own`. Where that doesn't fit, the word that somebody else
             -- leads it is still on its way, and until then all stays as it is.
-            if tick < track.tick or not makes and row.own != (known.player == self.me) {
+            if tick < track.tick or (not makes and row.own != (known.player == self.me)) {
                 return
             }
 
@@ -3658,8 +3658,9 @@ pub struct Screen[N, O, K, H, E] {
         self.mine.part = self.left
         self.show_others(dt)
 
+        -- In a `spawn` of its own, so that a long frame says whether the game's drawing took it.
         if let drawn = self.drawn {
-            drawn(dt)
+            spawn { drawn(dt) }
         }
     }
 
@@ -3959,7 +3960,7 @@ pub struct Screen[N, O, K, H, E] {
         let far = way.Magnitude
         self.starts += 1
         run.small = self.starts > STARTS and sharp.at.LookVector.Dot(way) < MIDDLE * far
-        run.put = run.put or not run.small and self.jumped
+        run.put = run.put or (not run.small and self.jumped)
     }
 
     -- What a word of it says, and how far it has run on by now.
@@ -4068,7 +4069,7 @@ pub struct Screen[N, O, K, H, E] {
         let next = if at == nil { nil } else if track.more or self.view <= base { self.place_on(run, ran) } else { at }
         let here = track.drawn ?? next ?? CFrame()
         let off = (next ?? here).Position - here.Position - run.speed * (looks / RATE)
-        let jumps = run.put or next != nil and is_put(off) and off.Magnitude > run.speed.Magnitude / 4
+        let jumps = run.put or (next != nil and is_put(off) and off.Magnitude > run.speed.Magnitude / 4)
 
         let left = if begins { run.speed } else { run.went(self.drawn_at) }
         run.next = next ?? here
@@ -4496,7 +4497,7 @@ pub struct Screen[N, O, K, H, E] {
         -- An error in one thing's step ends that `spawn`, and the others and the screen go on.
         for thing in things {
             -- One that is new here waits until it is put right for the first time.
-            if again and thing.track.tick >= tick or thing.track.memories.len() == 0 {
+            if (again and thing.track.tick >= tick) or thing.track.memories.len() == 0 {
                 continue
             }
 

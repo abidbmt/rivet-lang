@@ -907,7 +907,15 @@ fn change_gear(chassis: Chassis, box: Gearbox, sheet: Sheet, motion: CarMotion, 
     }
 
     if gear > 1 and turns < down_at and (gear > 2 or not crawls(chassis, box, sheet) or (turns < low and pressed > 0.5 and takes > STEEP)) {
-        shift(motion, box, (gear - 1) * way)
+        -- After a hard stop straight to the gear that fits, not through all of them.
+        let least = if crawls(chassis, box, sheet) { 2 } else { 1 }
+        var to = gear - 1
+
+        while to > least and turns_at(chassis, box, to, speed) < down_at {
+            to -= 1
+        }
+
+        shift(motion, box, to * way)
     }
 }
 

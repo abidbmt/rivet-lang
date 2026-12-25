@@ -1,8 +1,11 @@
 use rivet.car.{CarMotion}
 use rivet.act.{Nothing, Press, Step, Thing, ThingKind}
+use deeds.{Deed, Doing}
 use fleet.{Model}
+use harm.{Harm}
 use rivet.walk.{Walker}
 use story.{Able}
+use wounds.{Wounds}
 
 -- What there is on the road, on the server and on every screen. Places are in metres, and turns in radians, to the left.
 
@@ -38,6 +41,7 @@ pub struct Car {
 
     -- What the shells have left it.
     able: Able = Able()
+    harm: Harm = Harm()
     burning: bool = false
     lost: bool = false
     dents: [Dent] = []
@@ -58,17 +62,13 @@ pub struct Man {
     -- The gun he sits at.
     gun: Gun = Gun()
 
-    -- Hit, and knows nothing until he comes round.
+    -- What he has taken, and whether he knows nothing of the world: down, or in a car that is lost.
+    wounds: Wounds = Wounds()
     out: bool = false
-}
 
--- A shell that left a gun: which of its vehicle's, from where, and how fast.
-pub struct Fired {
-    model: Model
-    number: int
-    shell: int
-    at: Vector3
-    velocity: Vector3
+    -- What he is doing for the car or a mate, and for a player what he could do, the most urgent first.
+    does: Doing? = nil
+    can: [Deed] = []
 }
 
 -- A vehicle as somebody saw it, and how its turret was turned.
@@ -78,14 +78,13 @@ pub struct Seen {
     turn: number
 }
 
--- What only the server knows of a man: how much he has taken, in kilojoules, and the step at which he comes round. What he
--- fired in this step, and what he saw then, as long as he waits for a shell to come down.
+-- What only the server knows of a man: what he sees, as long as he waits for a shell to come down.
 pub struct Kept {
-    taken: number = 0
-    wakes: int = 0
-    fired: [Fired] = []
     seen: [Seen] = []
-    waits: bool = false
+
+    -- Which of the things he can do he has chosen, from 0, and for a program what it wants to do.
+    choice: int = 0
+    wants: Deed? = nil
 
     -- A program that only keeps a seat taken: it goes when a player wants the seat.
     stands_in: bool = false
@@ -119,6 +118,10 @@ pub struct Hands {
 
     -- The other shell into the gun.
     swap: Press = Press()
+
+    -- What he can do for the car or a mate, as long as it is held, and the next thing instead of the first.
+    help: bool = false
+    other: Press = Press()
 
     -- Back onto the middle of the road, on its wheels.
     back: Press = Press()

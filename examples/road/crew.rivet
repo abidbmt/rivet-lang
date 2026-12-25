@@ -1,8 +1,9 @@
 use rivet.act.{RATE}
-use ground.{Valley}
+use flying.{launch, waits}
+use ground.{Valley, ground}
 use numbers.{METRE, studs}
 use rivet.walk.{Ground, Limits, WalkHands, Walker, Walking, out_of, walk}
-use things.{Car, Fired, Hands, Man, Mover, Now, Seat, Seen, car_in, car_of, man_of}
+use things.{Car, Hands, Man, Mover, Now, Seat, Seen, car_in, car_of, man_of}
 use vehicle.{Place, Turret, Vehicle}
 
 -- One step of a man: he walks, stands on what carries him, or turns the turret by its cranks and fires.
@@ -12,10 +13,10 @@ pub let AFOOT = Walking(metre: 1)
 let ON_BOARD = 1.4       -- metres a second
 let CRANK = 9            -- close to where he wants it he turns slower: by so much of what is left, each second
 
-pub fn crew(land: Valley, mover: Mover, man: Man, at: Now) {
+pub fn crew(mover: Mover, man: Man, at: Now) {
     let hands = mover.hands
 
-    if at.server and mover.kept().waits {
+    if at.server and waits(mover.id) {
         mover.kept().seen = seen_by(at)
     }
 
@@ -54,7 +55,7 @@ pub fn crew(land: Valley, mover: Mover, man: Man, at: Now) {
     }
 
     look(man, hands)
-    walk(man.body, Afoot(land: land, at: at), WalkHands(walk: Vector2(hands.steer, hands.gas)), AFOOT, Limits())
+    walk(man.body, Afoot(land: ground, at: at), WalkHands(walk: Vector2(hands.steer, hands.gas)), AFOOT, Limits())
 }
 
 fn look(man: Man, hands: Hands) {
@@ -72,7 +73,7 @@ pub fn between(from: number, to: number) -> number {
 fn crank(turret: Turret, man: Man, hands: Hands, car: Car) {
     let body = man.body
     let able = car.able.aim
-    let taken = car.motion.spin * (DT * (1 - if able < 1 { 0 } else { turret.steadied }))
+    let taken = car.motion.spin * (DT * (1 - turret.steadied * car.able.power))
 
     if taken.Magnitude > 1e-6 {
         aim(body, CFrame.fromAxisAngle(taken.Unit, taken.Magnitude) * way_of(body.yaw, body.pitch))
@@ -124,10 +125,10 @@ fn loading(turret: Turret, car: Car, at: Now) -> int {
 
     let helped = loader != nil and at.things().any(|other| {
         let its = man_of(other.near) ?? return false
-        its.seat == Seat(car: car.number, place: loader) and not its.out
+        its.seat == Seat(car: car.number, place: loader) and not its.out and its.does == nil
     })
 
-    math.round((if helped { turret.loads } else { turret.alone }) / math.max(car.able.shoot, 0.25) * RATE)
+    math.round((if helped { turret.loads } else { turret.alone }) / math.max(car.able.shoot * if helped { car.able.loads } else { 1 }, 0.25) * RATE)
 }
 
 fn shoot(mover: Mover, man: Man, car: Car, turret: Turret, at: Now) {
@@ -154,9 +155,8 @@ fn shoot(mover: Mover, man: Man, car: Car, turret: Turret, at: Now) {
     at.tell(.Shot(seat.car, from, velocity.Unit, velocity.Magnitude, gun.shell))
 
     if at.server {
-        let kept = mover.kept()
-        kept.fired.push(Fired(model: car.model, number: seat.car, shell: gun.shell, at: from, velocity: velocity))
-        kept.seen = seen_by(at)
+        launch(mover.id, seat.car, shell, from, velocity)
+        mover.kept().seen = seen_by(at)
     }
 }
 

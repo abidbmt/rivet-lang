@@ -122,7 +122,7 @@ pub client fn build_dials() {
     ring("aim", 34, true, Color3.fromRGB(255, 255, 255)).Parent = screen
 
     -- The gun's sight, what it says of itself, and what is written large.
-    let sight = ring("sight", 44, true, RED)
+    let sight = ring("sight", 84, true, RED)
     let dot = bar(UDim2(0, 5, 0, 5), RED)
     dot.Position = UDim2(0.5, 0, 0.5, 0)
     dot.Parent = sight
@@ -412,7 +412,7 @@ pub client fn show_dials(on_what: Shown, camera: Camera, body: Body, inside: Ins
 
     for name in ["speed", "left", "height", "right", "power"] {
         if let label = dials.words[name] {
-            label.Visible = outside or on_what == .Helmet and name != "right" and name != "power"
+            label.Visible = outside or (on_what == .Helmet and name != "right" and name != "power")
         }
     }
 }
@@ -430,7 +430,7 @@ pub client fn show_news(news: string, warning: string) {
 
 -- The sight: a ring where the nose has to point for the gun to hit. Red when it does: `beside` is by how many metres
 -- it misses. A cross lies on the other aircraft, which is `its` way, for a moment when a round met, `since` seconds ago.
-pub client fn show_sight(camera: Camera, points: Vector3?, its: Vector3?, beside: number, gun: Gun, since: number) {
+pub client fn show_sight(on_what: Shown, camera: Camera, points: Vector3?, its: Vector3?, beside: number, gun: Gun, since: number) {
     mark("sight", camera, points)
     mark("hit", camera, if since < 0.15 { its } else { nil })
     let lies = beside < 6
@@ -442,6 +442,24 @@ pub client fn show_sight(camera: Camera, points: Vector3?, its: Vector3?, beside
         }
     }
 
-    let empty = if gun.left == 0 { "EMPTY: R" } else { "GUN {gun.left}" }
-    say("gun", "{empty}{if gun.downs > 0 { "   DOWN {gun.downs}" } else { "" }}{if gun.hurt > 0.05 { "   DAMAGE {math.round(gun.hurt * 100)}%" } else { "" }}")
+    -- On the glass the rounds stand beside the other numbers.
+    let parts: [string] = []
+
+    if on_what != .Glass or gun.left == 0 {
+        parts.push(if gun.left == 0 { "NEW ROUNDS IN {math.ceil(gun.loads / 60)}" } else { "GUN {gun.left}" })
+    }
+
+    if gun.downs > 0 {
+        parts.push("DOWN {gun.downs}")
+    }
+
+    if gun.hurt > 0.05 {
+        parts.push("DAMAGE {math.round(gun.hurt * 100)}%")
+    }
+
+    say("gun", parts.join("   "))
+
+    if let label = dials.words["gun"] {
+        label.Visible = parts.len() > 0
+    }
 }

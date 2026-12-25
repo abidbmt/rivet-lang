@@ -38,7 +38,14 @@ use rivet.act.{Host, RATE, Thing}
 use rivet.melee.{Fight, FightHands}
 use rivet.metre.{METRE}
 use rivet.moves.{turn_from, yaw_to}
-use rivet.walk.{ahead_of}
+use rivet.walk.{ahead_of, right_of}
+
+-- A friend stands so far from a player, middle to middle, and looks so many seconds ahead for where the player goes.
+let KEEPS_OFF = 1.6 * METRE
+let AHEAD = 0.8
+
+-- And so far beyond a body's width from the middle of a foe who lies there.
+let LIES = 0.9 * METRE
 
 -- What one kind does by habit.
 pub struct Habits {
@@ -319,7 +326,7 @@ pub struct Minds[N, O, K, H, E] {
     }
 
     -- A friend of the players at somebody: just out of their reach, in for a row of moves, and out again. They wait
-    -- for nobody's turn.
+    -- for nobody's turn, and stand clear of the players.
     fn spar(self, mind: Mind[N, O, K, H], foe: Thing[N, O, K, H]) {
         let man = mind.man
         let hands = self.fight.hands(man.hands)
@@ -331,6 +338,7 @@ pub struct Minds[N, O, K, H, E] {
         let _ = self.ward(mind, habits.reads)
         let want = if mind.left > 0 { reach * 0.8 } else { self.fight.kit(foe.near).reach() + 0.4 * METRE }
         hands.walk = Vector2(mind.side * 0.4, math.clamp((far - want) / METRE * 2, -1, 1))
+        self.stand_clear(man)
 
         if hands.guard or self.arena.at.tick < mind.till {
             return
@@ -351,6 +359,68 @@ pub struct Minds[N, O, K, H, E] {
 
             mind.left -= 1
             mind.till = self.arena.at.tick + math.round(RATE * if mind.left > 0 { 0.4 } else { self.rest(habits) })
+        }
+    }
+
+    -- Runs aside from a player whose way goes past them too near. Whether they do: then their hands want nothing else.
+    fn gives_way(self, man: Thing[N, O, K, H]) -> bool {
+        for player in self.arena.at.things() {
+            if player.player == nil or player.id == man.id or not self.fight.fighting(player.near).up() {
+                continue
+            }
+
+            let went = self.fight.fighting(player.near).went
+            let off = self.place(man) - self.place(player)
+
+            if went.Magnitude < METRE or off.Magnitude > went.Magnitude * AHEAD + KEEPS_OFF {
+                continue
+            }
+
+            -- How they stand to each other when the player is nearest.
+            let soon = off.Dot(went) / went.Dot(went)
+            let beside = off - went * soon
+
+            if soon <= 0 or soon > AHEAD or beside.Magnitude >= KEEPS_OFF {
+                continue
+            }
+
+            let hands = self.fight.hands(man.hands)
+            hands.yaw = yaw_to(if beside.Magnitude < 0.1 * METRE { Vector3(-went.Z, 0, went.X) } else { beside })
+            hands.walk = Vector2(0, 1)
+            hands.run = true
+            return true
+        }
+
+        false
+    }
+
+    -- Off from where a player stands, whatever else the hands want, and out of a foe who lies there.
+    fn stand_clear(self, man: Thing[N, O, K, H]) {
+        let hands = self.fight.hands(man.hands)
+        let yaw = self.yaw(man)
+
+        for other in self.arena.at.things() {
+            let up = self.fight.fighting(other.near).up()
+
+            let keeps = if other.id == man.id {
+                continue
+            } else if up and other.player != nil {
+                KEEPS_OFF
+            } else if not up and self.fight.foes(man.near, other.near) {
+                self.fight.round_of(other.near) + LIES
+            } else {
+                continue
+            }
+
+            let off = self.place(man) - self.place(other)
+            let lacks = 1 - off.Magnitude / keeps
+
+            if lacks <= 0 or off.Magnitude < 0.01 {
+                continue
+            }
+
+            let way = Vector2(off.Unit.Dot(right_of(yaw)), off.Unit.Dot(ahead_of(yaw)))
+            hands.walk += way * (math.min(lacks * 3, 1) - math.min(hands.walk.Dot(way), 0))
         }
     }
 

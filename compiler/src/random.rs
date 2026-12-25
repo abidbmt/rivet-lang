@@ -2121,7 +2121,7 @@ fn fails_too(
             ping: short.ping,
             loss: short.loss,
         },
-        coverage: false,
+        ..Default::default()
     };
     crate::standin::run_one(module, Some(&sides), i, luau).is_ok_and(|o| !o.passed)
 }

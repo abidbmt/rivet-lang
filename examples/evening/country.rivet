@@ -1,4 +1,4 @@
-use valley.{my_field}
+use valley.{field}
 use numbers.{METRE}
 use rivet.sound.{Recording, keep, play}
 use sounds.{BIRD, CROW, LEAVES, WIND}
@@ -20,7 +20,7 @@ client fn quiet() -> number {
     os.clock() - shot_at
 }
 
-client let CROWNS = my_field.boxes.filter(|box| box.stuff == .Leaves and box.size.Y > 2.5 * METRE).map(|box| box.at)
+client let CROWNS = field.boxes.filter(|box| box.stuff == .Leaves and box.size.Y > 2.5 * METRE).map(|box| box.at)
 
 client var nearest: Vector3? = nil
 
@@ -65,7 +65,7 @@ client {
         let now = os.clock()
         let blows = 1 + 0.8 * math.noise(now / 7, 0.5) + 0.4 * math.noise(now / 2.3, 7.5)
         let here = ear()
-        let inside = my_field.struck(here, here + Vector3.yAxis * (8 * METRE)) != nil
+        let inside = field.struck(here, here + Vector3.yAxis * (8 * METRE)) != nil
         wind.set(blows * if inside { 0.4 } else { 1 })
         leaves.set(blows ^ 2)
     }

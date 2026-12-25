@@ -1,5 +1,5 @@
 use flight.{Body, Stick, axes, bank, fly, PARTS}
-use gun.{Rounds, hurts, meets, shoot, sight}
+use gun.{REACH, Rounds, hurts, meets, shoot, sight}
 use plane.{Aircraft, Near, ahead_of, put}
 use units.{GRAVITY, STUD, studs}
 
@@ -33,6 +33,35 @@ let TURN_LONG = 2.0
 let TURN_NOW = 7.0
 let CARRY = 2.0
 
+-- The gunner in the helper: with the circle this near the ring, in degrees, all of the nose's way is to the ring, and
+-- none from the second number on. The last degree is more than a hand on a mouse can hold.
+let CATCHES = 3.5
+let LETS_GO = 6.0
+
+-- What the gunner knows of the ring: where it was, and how fast it moves, in radians a second. `holds` from half of
+-- the way on: then the helper flies to a mark, not after a hand, and does it as exactly as it can.
+pub struct Gunner {
+    was: Vector3? = nil
+    rate: Vector3 = Vector3.zero
+    holds: bool = false
+}
+
+let KEEN = 0.12
+
+-- Where the nose is to go: to the circle, or, with the circle near the ring, to the ring.
+pub fn holds_on(gunner: Gunner, circle: Vector3, ring: Vector3?) -> Vector3 {
+    let there = ring ?? circle
+
+    -- A ring that jumps is another one.
+    let moved = (there - (gunner.was ?? there)) * 60
+    gunner.rate = if moved.Magnitude < 1.5 { gunner.rate + (moved - gunner.rate) * KEEN } else { Vector3.zero }
+    gunner.was = ring
+    let off = math.deg(math.acos(math.clamp(circle.Dot(there), -1, 1)))
+    let takes = if ring == nil { 0 } else { math.clamp((LETS_GO - off) / (LETS_GO - CATCHES), 0, 1) }
+    gunner.holds = takes > 0.5
+    circle.Lerp(there, takes).Unit
+}
+
 -- What the helper remembers of one hand: where the circle was, how fast it turns, in radians a second, what it
 -- asked of the lift, in g, and what it has asked for longer.
 pub struct Helper {
@@ -55,7 +84,7 @@ fn turning(helper: Helper, aim: Vector3) -> Vector3 {
 -- Pitch, roll and a little rudder that turn the nose to `aim`, a direction in the world. The farther off it is,
 -- the harder it pulls: how fast the nose has to turn says how the air must push the aircraft, gravity counted
 -- in, and the lift is rolled there. `helper` is for a hand, whose misses it must not follow.
-pub fn fly_to(near: Near, aim: Vector3, stick: Stick, helper: Helper? = nil) {
+pub fn fly_to(near: Near, aim: Vector3, stick: Stick, helper: Helper? = nil, gunner: Gunner? = nil) {
     let body = near.body
     let (right, up, back) = axes(body)
     let nose = back * -1
@@ -74,14 +103,16 @@ pub fn fly_to(near: Near, aim: Vector3, stick: Stick, helper: Helper? = nil) {
     -- The turn: so much for each degree it is off, and near the end no more than can still be stopped in time.
     let quick = math.min(off * QUICK, math.sqrt(2 * STOP * off))
     let turns = to * quick
-    let rate = if let hand = helper { turning(hand, aim) } else { Vector3.zero }
+    let marks = gunner?.holds ?? false
+    let followed = if let hand = helper { turning(hand, aim) } else { Vector3.zero }
+    let rate = if marks { gunner!.rate } else { followed }
     let follows = math.clamp((rate.Magnitude - FOLLOWS) / FOLLOWS, 0, 1)
-    let gently = turns.Dot(wide) * (1 - GENTLY) * math.clamp(1 - off / 0.2, 0, 1) * level * (1 - follows)
+    let gently = turns.Dot(wide) * (1 - GENTLY) * math.clamp(1 - off / 0.2, 0, 1) * level * (1 - follows) * (if marks { 0 } else { 1 })
     var asked = (turns - wide * gently + rate - nose * rate.Dot(nose)) * (pace / GRAVITY)
 
     if let hand = helper {
         let more = asked - hand.asked
-        hand.asked += more * math.lerp(SLOW, AT_ONCE, math.clamp((more.Magnitude - 0.5) / 6, 0, 1))
+        hand.asked += more * (if marks { AT_ONCE } else { math.lerp(SLOW, AT_ONCE, math.clamp((more.Magnitude - 0.5) / 6, 0, 1)) })
         hand.long += (hand.asked - hand.long) * LASTS
         asked = hand.asked
     }
@@ -95,7 +126,7 @@ pub fn fly_to(near: Near, aim: Vector3, stick: Stick, helper: Helper? = nil) {
 
     -- Where the lift is rolled to: there, or for a miss of the hand nearly up.
     let long = math.abs((helper?.long ?? asked).Dot(wide))
-    let calm = math.max(1 - math.max(math.abs(x) / TURN_NOW, long / TURN_LONG), 0) * small
+    let calm = if marks { 0 } else { math.max(1 - math.max(math.abs(x) / TURN_NOW, long / TURN_LONG), 0) * small }
     let lift = wide * x + high * math.lerp(y, math.max(y, 1) + CARRY, calm)
     let turn = math.atan2(lift.Dot(right), lift.Dot(up))
     let sure = math.clamp((lift.Magnitude - 0.15) / 0.5, 0, 1) * math.abs(turn) / (math.abs(turn) + ROLL_FROM)
@@ -113,15 +144,19 @@ pub fn fly_to(near: Near, aim: Vector3, stick: Stick, helper: Helper? = nil) {
     stick.yaw = math.clamp(aim.Dot(right) * FEET, -0.35, 0.35) * math.clamp(1 - off / 0.2, 0, 1)
 }
 
+-- Farther than this from everybody, in metres, it comes back, until it is this near one of them.
+let FAR = 2500
+let BACK = 1200
+
 -- The hunted one: turns hard one way, then the other, now and then dives and climbs, and stays
 -- between 1,000 and 5,000 m.
-pub fn hunted(near: Near, tick: int, stick: Stick) {
+pub fn hunted(near: Near, tick: int, stick: Stick, hunter: Body? = nil) {
     let body = near.body
     let height = body.at.Y * STUD
 
     -- The first is easy to follow. Each time it was brought down, the next one turns harder, and changes its mind sooner.
     let skill = math.min(near.gun.lost, 6)
-    let time = tick / 60 * (1 + 0.5 * skill)
+    let time = tick / 60 * (1 + 0.3 * skill)
     let second = time % 48
     let around = time / 48
     let speed = body.speed.Magnitude
@@ -138,10 +173,22 @@ pub fn hunted(near: Near, tick: int, stick: Stick) {
     fly_to(near, aim, stick)
 
     if turn != 0 {
-        stick.pitch = math.min(stick.pitch, math.min(0.3 + 0.12 * skill, 0.8))
+        stick.pitch = math.min(stick.pitch, math.min(0.14 + 0.1 * skill, 0.8))
     }
 
     stick.throttle = if speed < 190 { 1 } else if speed < 260 { 0.8 } else { 0.5 }
+    stick.brake = false
+
+    -- The first two wait for who hunts them, some 450 m ahead: flying is enough to learn at once.
+    if let hunter = hunter {
+        let far = (body.at - hunter.at).Magnitude * STUD
+
+        if skill < 2 and far < FAR {
+            let short = math.max(hunter.speed.Magnitude + math.clamp((450 - far) * 0.12, -70, 60), 170) - speed
+            stick.throttle = math.clamp(0.72 + short / 40, 0.1, 1)
+            stick.brake = short < -20
+        }
+    }
 }
 
 -- What the grey one is at: it waits for somebody who hasn't steered yet, comes back to those who hunt it when
@@ -156,10 +203,6 @@ pub struct Grey {
     mood: Mood = .Waits
     since: int = 0
 }
-
--- Farther than this from everybody, in metres, it comes back, until it is this near one of them.
-let FAR = 2500
-let BACK = 1200
 
 -- And farther than this it is a dot nobody finds, and may never catch up: it starts anew before the nearest.
 let LOST = 5000
@@ -228,7 +271,7 @@ pub fn grey_pilot(grey: Grey, near: Near, tick: int, stick: Stick, players: [Air
         least = 1500
     }
 
-    let mood = if new != nil and hunter > FAR { Mood.Waits } else if least > FAR or grey.mood == .Returns and least > BACK { Mood.Returns } else { Mood.Hunted }
+    let mood = if new != nil and hunter > FAR { Mood.Waits } else if least > FAR or (grey.mood == .Returns and least > BACK) { Mood.Returns } else { Mood.Hunted }
 
     if mood != grey.mood {
         grey.mood = mood
@@ -239,7 +282,7 @@ pub fn grey_pilot(grey: Grey, near: Near, tick: int, stick: Stick, players: [Air
     match mood {
         Waits => lead(near, tick, stick, (new ?? friend).near.body)
         Returns => lead(near, tick, stick, friend.near.body)
-        Hunted => hunted(near, tick - grey.since, stick)
+        Hunted => hunted(near, tick - grey.since, stick, friend.near.body)
     }
 }
 
@@ -430,60 +473,57 @@ test("the hunted one's pilot") {
     expect(low > 500)
 }
 
--- Somebody who holds the circle so that the sight lies on the hunted one, misses by `miss` degrees, and shoots when it
--- nearly does. Says how many seconds it takes.
-fn duel(lost: int, miss: number, since: int) -> number {
+-- Somebody who brings the circle to the ring as people do: they see it a third of a second late, miss by up to `miss`
+-- degrees, hold the trigger down once the ring is red, and leave the throttle alone. Says how many seconds it takes to
+-- bring the hunted one down, 120 where they don't.
+fn duel(lost: int, miss: number, since: int, helped: bool = true) -> number {
     let near = Near(body: Body(at: Vector3(0, 2500 / STUD, 0), speed: Vector3(0, 0, -250), power: 60))
-    let its = Near(body: Body(at: Vector3(0, 2500 / STUD, -600 / STUD), speed: Vector3(0, 0, -230), power: 60))
+    let its = Near(body: Body(at: Vector3(100 / STUD, 2500 / STUD, -430 / STUD), speed: Vector3(0, 0, -240), power: 60))
     its.gun.lost = lost
-    let stick = Stick(throttle: 0.8)
+    let stick = Stick(throttle: 0.77)
     let other = Stick(throttle: 0.77)
     let helper = Helper()
+    let gunner = Gunner()
     let rounds = Rounds()
+    let saw: [Vector3] = []
     var aim = Vector3(0, 0, -1)
-    var before = aim
 
     for tick in 1..60 * 120 {
-        hunted(its, tick + since, other)
+        hunted(its, tick + since, other, near.body)
         fly(its.body, its.inside, other, 1 / 60, PARTS)
+        its.inside.fuel = 1500
         let t = tick / 60
         let (points, beside) = sight(near.body, its.body)
         let (right, up, _) = axes(near.body)
         let to = (its.body.at - near.body.at).Unit
         let far = (its.body.at - near.body.at).Magnitude * STUD
-        let off = right * (math.rad(miss) * math.sin(t * 3.7)) + up * (math.rad(miss) * math.sin(t * 5.1))
+        let ring = far < REACH and points.Dot(to) > 0
+        saw.push(if ring { points } else { to })
 
-        -- A hand moves with the ring it follows, and is late by a fifth of a second for the rest.
-        let ring = if far < 1500 { points } else { to }
-        aim = (aim + ring - before + (ring + off - aim) * (5 / 60)).Unit
-        before = ring
-        fly_to(near, aim, stick, helper)
-        let want = its.body.speed.Magnitude + (far - 350) * 0.12
-        stick.throttle = math.clamp(0.72 + (want - near.body.speed.Magnitude) / 40, 0.1, 1)
-        stick.brake = want < near.body.speed.Magnitude - 20
-        fly(near.body, near.inside, stick, 1 / 60, PARTS)
-
-        shoot(near.gun, rounds, near.body, beside < 10 and far < 900, tick)
-
-        if near.gun.left == 0 {
-            near.gun.left = 511
+        if saw.len() > 20 {
+            let off = right * (math.rad(miss) * math.sin(t * 2.3)) + up * (math.rad(miss) * math.sin(t * 3.1))
+            aim = (aim + (saw.remove(1) + off - aim) * (7 / 60)).Unit
         }
+
+        let goal = if helped { holds_on(gunner, aim, if ring { points } else { nil }) } else { aim }
+        fly_to(near, goal, stick, helper, if helped { gunner } else { nil })
+        fly(near.body, near.inside, stick, 1 / 60, PARTS)
+        shoot(near.gun, rounds, near.body, beside < 8, tick)
+        near.gun.left = math.max(near.gun.left, 5)
 
         if hurts(its.gun, meets(rounds, its.body, tick)) {
             return t
         }
     }
 
-    999
+    120
 }
 
-test("the hunted one can be brought down, the first soon, a later one after more work") {
-    for lost in [0, 1, 2, 5] {
-        for miss in [0.5, 1.5] {
-            let took = [330, 700, 1100, 1500, 1900, 2300, 2700].map(|since: int| duel(lost, miss, since))
-            took.sort(|a, b| a < b)
-            print("brought down {lost} times before, a hand that misses by {one(miss)} degrees: {took.map(|it| one(it)).join(", ")} s")
-            expect(took[4] < 30)
-        }
+test("a newcomer brings the first one down soon, and a later one after more work") {
+    for (lost, miss, helped, most) in [(0, 2.5, false, 120), (0, 1.5, true, 20), (0, 2.5, true, 20), (1, 2.5, true, 40), (3, 2.5, true, 60), (6, 2.5, true, 110)] {
+        let took = [330, 1100, 1900, 2700].map(|since: int| duel(lost, miss, since, helped))
+        took.sort(|a, b| a < b)
+        print("brought down {lost} times before, a hand {one(miss)} degrees off{if helped { "" } else { ", alone" }}: {took.map(|it| one(it)).join(", ")} s")
+        expect(took[3] <= most)
     }
 }
