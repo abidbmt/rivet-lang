@@ -1,6 +1,9 @@
 use rules.{FASTEST, BASE, BELL_AT, BELL_REACH, WIND, WOUND, JUMP, WOUND_JUMP}
+use assets.{DING, SWISH}
 use board.{row_of}
 use round.{to_base}
+use rivet.goals.{Ask, goals, teach, asking}
+use rivet.sound.{play}
 
 -- What a climber does, on a computer, a gamepad or a phone.
 pub input struct Tower {
@@ -9,6 +12,34 @@ pub input struct Tower {
 
     @keys(.Q, .ButtonY, touch: "Wind")
     wind: bool
+}
+
+-- What a new climber is told, when they first need it and never again.
+pub enum Lesson {
+    Wind
+    Ring
+}
+
+pub let lessons = goals(Lesson.cases, |lesson| "{lesson}")
+
+client fn by_the_bell() -> bool {
+    let body = Players.LocalPlayer?.Character ?? return false
+    (body.HumanoidRootPart.Position - BELL_AT).Magnitude <= BELL_REACH
+}
+
+client {
+    teach(Lesson.cases, |lesson| match lesson {
+        Wind => Ask(text: "Jump higher", key: Tower.wind, wait: 8)
+        Ring => Ask(text: "Ring the bell", key: Tower.ring, needed: || by_the_bell(), wait: 1)
+    })
+}
+
+client remote fn wound_up() {
+    play(SWISH)
+}
+
+pub client remote fn ding() {
+    play(DING)
 }
 
 -- A climber rang the bell, this many seconds after their climb began.
@@ -52,6 +83,7 @@ on Tower.wind.Pressed |player| {
     }
 
     climber.wind_ready = Moment.now() + WIND
+    wound_up(player)
     let humanoid = body.Humanoid
     humanoid.UseJumpPower = false
     humanoid.JumpHeight = WOUND_JUMP
@@ -87,6 +119,23 @@ test("the bell can't be rung from below, or quicker than anyone climbs") {
     root.Position = BASE
     press(bo, .ButtonX)
     expect(row.rings == 0)
+}
+
+-- Which lesson her screen shows now, or 0.
+client remote fn told() -> int {
+    asking
+}
+
+test("the bell is taught by the bell, once") {
+    let ana = await join("Ana", at: BASE)
+    await task.wait(1)
+    ana.Character!.HumanoidRootPart.Position = BELL_AT + Vector3(4, -3, 0)
+    await task.wait(2)
+    expect((await told(ana)) == 2)
+    expect(not lessons.knows(ana, .Ring))
+    press(ana, .E)
+    await task.wait(0.5)
+    expect(lessons.knows(ana, .Ring))
 }
 
 test("a wind lasts a few seconds, and is ready again after its wait") {

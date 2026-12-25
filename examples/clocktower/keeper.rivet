@@ -1,5 +1,5 @@
 use rules.{RING_COINS, GIFT_COINS, GIFT_EVERY}
-use climbers.{rang}
+use climbers.{rang, ding}
 use rivet.note.{tell}
 use rivet.time.{clock}
 
@@ -47,6 +47,7 @@ pub server remote fn open_gift(player: Player) {
 
     keeper.coins += GIFT_COINS
     keeper.gift = Moment.now() + GIFT_EVERY
+    ding(player)
     tell(player, "A gift of {GIFT_COINS} coins")
 }
 
