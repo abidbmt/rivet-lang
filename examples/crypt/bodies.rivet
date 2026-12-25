@@ -52,9 +52,10 @@ struct Body {
     lamp: Attachment
     figure: Figure
 
-    -- What was worked out last, how many frames ago, and how many seconds have gone since.
+    -- What was worked out last, and how many seconds have gone since. The frames are counted from another number for
+    -- each, so that they take turns: all of them in one frame made it three times as long as the next.
     drawn: Drawn? = nil
-    frames: int = 0
+    frames: int
     owed: number = 0
     at: Vector3
 
@@ -171,6 +172,7 @@ client fn made(id: int, near: Near) -> Body {
         streak: streak(root),
         lamp: lamp,
         figure: figure(kind, near.at, id),
+        frames: id,
         at: near.at,
         head: near.at,
         chest: near.at,
@@ -214,7 +216,7 @@ client fn draw(man: Fighter, place: CFrame, eye: CFrame, dt: number) {
     body.frames += 1
     var drawn = body.drawn
 
-    if drawn == nil or body.frames >= waits_for(at, eye) {
+    if drawn == nil or body.frames % waits_for(at, eye) == 0 {
         body.figure.carriage.gives = body.gives * math.exp(-11 * (Moment.now() - body.met))
         let now = body.figure.frame(kind, fighting, place, body.jolt * flinch(man.id, 7), near.raised / 100, body.owed)
 
@@ -229,7 +231,6 @@ client fn draw(man: Fighter, place: CFrame, eye: CFrame, dt: number) {
         }
 
         body.owed = 0
-        body.frames = 0
         body.drawn = now
         drawn = now
     }
