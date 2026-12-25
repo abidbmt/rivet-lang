@@ -54,7 +54,7 @@ The fight itself is every game's: [rivet.moves](../../framework/moves.rivet) is 
 | [why.rivet](why.rivet) | What felled you: the last blows, and what each cause did to them |
 | [person.rivet](person.rivet) | Somebody at the keys who sees the screen a fifth to a quarter of a second late, for tests and films |
 | [guide.rivet](guide.rivet) | Shows that script the way through a whole visit |
-| [viewed.rivet](viewed.rivet) | The test that the camera runs through every passage without a lurch |
+| [viewed.rivet](viewed.rivet) | The tests that the camera runs through every passage without a lurch, and that a player with a wall at their back stays in the picture |
 | [played.rivet](played.rivet), [sound_played.rivet](sound_played.rivet) | The tests, and those of what a player hears |
 
 **One finds the way by looking.** The moon shines down the steps at the end of the long passage, and the shrine with the chest glows gold at the end of the other. The hall has red cloth, one room is full of bones, one lies under water.
@@ -70,7 +70,7 @@ W, A, S and D walk, Shift runs, the mouse turns you. The left button cuts, up to
 | At most two strike at a player at a time, and a brute strikes alone | holds.rivet, all the time |
 | Whoever comes in the rush reaches the players, and is held up nowhere | holds.rivet, all the time |
 | Of what one wears there is one thing on each spot | holds.rivet, all the time |
-| The camera is in the open | holds.rivet, all the time |
+| The camera is in the open, or in the wall it looks out of, which isn't drawn then | holds.rivet, all the time |
 | Each control does something, and more of it does more | holds.rivet |
 | What one sees stops one, where one sees it: walls, pillars, the chest | [placed.rivet](placed.rivet), [chest.rivet](chest.rivet) |
 | The sword that is drawn is the one that cuts, and a foot that is down doesn't slide | [figured.rivet](figured.rivet) |
