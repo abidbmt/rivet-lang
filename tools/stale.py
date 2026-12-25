@@ -32,7 +32,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # What was true on its day, and says so.
 HISTORY = ("docs/changed/", "decisions/", "decisions.md", "platform/log.md")
 # A folder that a command makes, and an example of a name.
-MADE = ("site/pages.json", "site/build", ".github/workflows/rivet.yml", "decisions/2026-12-15-0421", "docs/docs-tour.")
+MADE = ("compiler/target/", "site/pages.json", "site/build", ".github/workflows/rivet.yml", "decisions/2026-12-15-0421", "docs/docs-tour.")
 NAME = re.compile(r"`([A-Za-z_][\w.]*)(?:\([^`]*\))?` (?:in|of|from) \[?`([\w./-]+\.(?:rivet|rs|py|toml|yml|luau))`")
 MONTHS = "January February March April May June July August September October November December".split()
 
