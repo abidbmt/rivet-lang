@@ -1,3 +1,4 @@
+use rivet.each.{each}
 use calls.{direction, order}
 use holds.{take_places}
 use numbers.{METRE}
@@ -27,11 +28,11 @@ let TRAIL_STEP = 2 * METRE
 
 -- The squads think one after the other: `part` counts from 0 to one less than `of`.
 pub fn squads_think(evening: Evening, ways: Ways, part: int = 0, of: int = 1) {
-    for squad in evening.squads {
-        let leader = evening.leader(squad.number) ?? continue
+    each(evening.squads, |squad| {
+        let leader = evening.leader(squad.number) ?? return
 
         if squad.number % of != part or not leader.on_foot() {
-            continue
+            return
         }
 
         let men = near_leader(evening, squad, leader)
@@ -44,7 +45,7 @@ pub fn squads_think(evening: Evening, ways: Ways, part: int = 0, of: int = 1) {
 
         if not fights {
             follow(evening, squad, leader, ways)
-            continue
+            return
         }
 
         -- Whoever is not with them yet comes.
@@ -53,7 +54,7 @@ pub fn squads_think(evening: Evening, ways: Ways, part: int = 0, of: int = 1) {
                 man.task = .Go(leader.at, true)
             }
         }
-    }
+    })
 }
 
 -- The way from where he stands to the order's end, one point after the other. Gives whether they are in a fight instead.

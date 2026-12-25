@@ -892,6 +892,9 @@ pub struct Above {
     edge: number = 8
     mouse_is_here: bool = false
 
+    -- While it is true neither the wheel nor the edge moves it: the mouse is for a menu.
+    rests: bool = false
+
     -- From now on the wheel zooms, and the mouse at the edge moves it.
     fn run(self) until life {
         on UserInputService.WindowFocusReleased until life {
@@ -902,7 +905,7 @@ pub struct Above {
             if input.UserInputType == .MouseMovement {
                 -- Until then Roblox says the mouse is in the corner.
                 self.mouse_is_here = true
-            } else if input.UserInputType == .MouseWheel {
+            } else if input.UserInputType == .MouseWheel and not self.rests {
                 self.zoom(1 - input.Position.Z * 0.12)
             }
         }
@@ -927,7 +930,7 @@ pub struct Above {
     }
 
     fn at_edge(self) -> Vector2 {
-        if not self.mouse_is_here or self.edge == 0 {
+        if self.rests or not self.mouse_is_here or self.edge == 0 {
             return Vector2.zero
         }
 

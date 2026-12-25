@@ -42,6 +42,7 @@ The fight itself is every game's: [rivet.moves](../../framework/moves.rivet) is 
 | [friends.rivet](friends.rivet) | The friends the game plays for whoever is missing |
 | [arena.rivet](arena.rivet) | The fighters on the server and on each screen |
 | [keys.rivet](keys.rivet), [view.rivet](view.rivet), [hud.rivet](hud.rivet), [signs.rivet](signs.rivet) | The controls, the camera, what you are told, the marks at the edge of sight |
+| [settings.rivet](settings.rivet) | What each player sets for themselves, with O: looking, keys, sound, picture. Alone, the crypt waits meanwhile |
 | [strokes.rivet](strokes.rivet) | How a body goes in each blow, in a fall and in coming up, as numbers measured from recordings of people |
 | [carriage.rivet](carriage.rivet), [feet.rivet](feet.rivet) | How a fighter carries their body, from what they do; where their feet stand, which never slide |
 | [pose.rivet](pose.rivet), [builds.rivet](builds.rivet), [figure.rivet](figure.rivet) | Every bone worked out from that, how long each body's bones are, and all of it from frame to frame, with its tests in [figured.rivet](figured.rivet) |
@@ -66,12 +67,12 @@ W, A, S and D walk, Shift runs, the mouse turns you. The left button cuts, up to
 
 | What | Asked by |
 |---|---|
-| Everybody is on the floor and in the open, and nobody stands in a wall, in the chest or in another. Two players go through each other: neither can shut the other in | [holds.rivet](holds.rivet), all the time |
+| Everybody is on the floor and in the open, and nobody stands in a wall, in the chest or in another. Two players go through each other, so neither can shut the other in, and go apart once both stand still | [holds.rivet](holds.rivet), all the time |
 | Who stands has health, and nobody has more than they can | holds.rivet, all the time |
 | At most two strike at a player at a time, and a brute strikes alone | holds.rivet, all the time |
 | Whoever comes in the rush reaches the players, and is held up nowhere | holds.rivet, all the time |
 | Of what one wears there is one thing on each spot | holds.rivet, all the time |
-| The camera is in the open, in a pillar, or in the wall it looks out of, which isn't drawn then | holds.rivet, all the time |
+| The camera is over the floor and under the roof, in the open, in a pillar, or in the wall it looks out of, which isn't drawn then | holds.rivet, all the time, and [viewed.rivet](viewed.rivet) |
 | Every sound has a loudness | holds.rivet, all the time |
 | Each control does something, and more of it does more | holds.rivet |
 | What one sees stops one, where one sees it: walls, pillars, the chest | [placed.rivet](placed.rivet), [chest.rivet](chest.rivet), and [tools/drawn.py](../../tools/drawn.py) on every triangle |

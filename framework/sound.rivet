@@ -625,7 +625,8 @@ pub client fn hold_sounds(on_hold: bool) {
     held_back = on_hold
 }
 
-client fn wanted_of(kind: Kind) -> number {
+-- The share of its loudness that a recording of this kind has now, 0 while sounds are held: for a test.
+pub client fn wanted_of(kind: Kind) -> number {
     if held_back { 0 } else { wanted[kind] ?? 1 }
 }
 

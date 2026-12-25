@@ -20,13 +20,6 @@ let RESTS = 8            -- seconds at home until others have taken the places o
 let NEAR = 0.25          -- metres from where he wants to stand that are near enough
 let GIVES_UP = 40        -- moves of his hands on his way to a part, until he works from where he has got to
 
-pub struct Crew {
-    -- Since when it stands at home, 0 while it doesn't.
-    home: int = 0
-}
-
-let crews: [int: Crew] = [:]
-
 fn up(mover: Mover) -> Man? {
     let man = man_of(mover.near) ?? return nil
     if man.out { nil } else { man }
@@ -60,7 +53,7 @@ pub fn mind_crew(number: int, tick: int, calm: bool) {
 
     take_seats(mover, car, calm)
     share_out(mover, car, calm)
-    renew(number, car, tick)
+    renew(number, tick)
 }
 
 fn jump_out(number: int) {
@@ -200,18 +193,18 @@ fn machine_leaks(car: Car, part: int) -> bool {
 }
 
 -- At home others take the places of the dead.
-fn renew(number: int, car: Car, tick: int) {
-    let crew = crews[number] ?? Crew()
-    crews[number] = crew
+fn renew(number: int, tick: int) {
+    let (mover, car) = numbered(number) ?? return
+    let kept = mover.kept()
 
     if not at_home(car) or car.motion.speed.Magnitude > STILL {
-        crew.home = 0
+        kept.home = 0
         return
     }
 
-    crew.home = if crew.home == 0 { tick } else { crew.home }
+    kept.home = if kept.home == 0 { tick } else { kept.home }
 
-    if tick - crew.home < RESTS * RATE {
+    if tick - kept.home < RESTS * RATE {
         return
     }
 

@@ -18,6 +18,7 @@ A car isn't on Roblox's physics. One step moves it, 60 times a second, on the se
 | [numbers.rivet](numbers.rivet), [tune.rivet](tune.rivet) | Every number that tunes the car, and what makes one car another than the next |
 | [car.rivet](car.rivet), [engine.rivet](engine.rivet) | What a car is, what a driver holds, and its motor and gears |
 | [finger.rivet](finger.rivet), [keys.rivet](keys.rivet) | How far a key turns the wheel, and every key and button |
+| [settings.rivet](settings.rivet) | What each player sets for themselves, with O: steering, keys, sound, picture. Alone, the race waits meanwhile |
 | [track.rivet](track.rivet), [course.rivet](course.rivet) | What a road is and what a wheel asks of it; the lap, which a program wrote from its line |
 | [rules.rivet](rules.rivet), [race.rivet](race.rivet) | When a car is lost and put back; the start, the laps and the places |
 | [world.rivet](world.rivet), [touch.rivet](touch.rivet) | One step of all cars, and of two that touch |
@@ -28,6 +29,7 @@ A car isn't on Roblox's physics. One step moves it, 60 times a second, on the se
 | [stretch.rivet](stretch.rivet), [road.rivet](road.rivet), [coast.rivet](coast.rivet), [build.rivet](build.rivet) | The road cut into faces, the road, its bay, and all of it put into the world |
 | [shape.rivet](shape.rivet), [draw.rivet](draw.rivet) | Shapes made of numbers, and those put on Roblox |
 | [hear.rivet](hear.rivet), [voice.rivet](voice.rivet), [sounds.rivet](sounds.rivet) | What the driver hears, how the motor and the jet sound, and the recordings |
+| [here.rivet](here.rivet) | In Studio, U keeps the last 15 seconds of the screen: the eye, the keys, the sounds and the words. `python3 tools/here.py <Studio's log>` writes them down |
 | [log.rivet](log.rivet), [meter.rivet](meter.rivet), [rig.rivet](rig.rivet), [record.rivet](record.rivet) | The measured version: what each screen drew against what was true |
 | [drawn.rivet](drawn.rivet) | The test that the drawn road is the driven one |
 | [proof.rivet](proof.rivet) | The tests: a program drives the lap, the gas and one key hold a fast bend, the server hears the hands, seven computer drivers stay on the road |

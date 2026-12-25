@@ -1,3 +1,6 @@
+use keys.{Keys, Wheel}
+use rivet.keycap.{key_word}
+
 -- What stands on the screen: the speed, the jet's heat, the jacks' charge, the lap, and the keys.
 
 pub client var speed = 0
@@ -84,39 +87,50 @@ client fn plate(place: UDim2, from: Vector2, size: UDim2, shown: bool) -> Frame 
     }
 }
 
-let KEYBOARD = [
-    "W S   drive, brake",
-    "A D   turn the nose in: the car slides round",
-    "Space   with A or D: all the way round, for tight bends",
-    "Shift   jet: pushes where the nose points",
-    "E   hold and let go: jump",
-    "Z X   change gears yourself, G   the car does it",
-    "In the air   W lifts the nose, S drops it",
-    "R   back on the road, or the next race",
-    "C   how many computer drivers",
-    "P   the computer drives your car",
-    "V   three views from behind, and one from the car",
-    "M   how you steer: keys, less far at speed or not, or the mouse",
-    "F   the forces as arrows",
-    "N   the hints on the screen, or none",
-    "H   hide this, or show it again",
-]
+-- Every key, by the names it has for this player at the moment they are shown.
+client fn all_keys(shows: bool) -> [string] {
+    if not shows {
+        return []
+    }
 
-let PAD = [
-    "Left stick   turn the nose in: the car slides round",
-    "R2 L2   drive, brake",
-    "R1   with the stick: sharper, the nose goes further",
-    "A   jet: pushes where the nose points",
-    "L1   hold and let go: jump",
-    "X B   change gears yourself, L3   the car does it",
-    "Y   back on the road, or the next race",
-    "R3   three views from behind, and one from the car",
-    "D-pad up   how many computer drivers",
-    "D-pad down   the computer drives your car",
-    "D-pad left   the forces as arrows",
-    "View, or Share   the hints on the screen, or none",
-    "D-pad right   hide this, or show it again",
-]
+    let of = |action: InputAction| key_word(action, touch: "")
+    let turn = |which: int| key_word(Keys.drive, touch: "", which: which)
+
+    let lines = if by_pad {
+        [
+            "Left stick   turn the nose in: the car slides round",
+            "{key_word(Keys.gas, touch: "", which: 2)} {of(Keys.gas)}   drive, brake",
+            "{of(Keys.slide)}   with the stick: sharper, the nose goes further",
+        ]
+    } else {
+        [
+            "{turn(1)} {turn(3)}   drive, brake",
+            "{turn(2)} {turn(4)}   turn the nose in: the car slides round",
+            "{of(Keys.slide)}   with {turn(2)} or {turn(4)}: all the way round, for tight bends",
+            "In the air   {turn(1)} lifts the nose, {turn(3)} drops it",
+            "{of(Wheel.steers)}   how you steer: keys, less far at speed or not, or the mouse",
+        ]
+    }
+
+    let others = [
+        "{of(Keys.jet)}   jet: pushes where the nose points",
+        "{of(Keys.jack)}   hold and let go: jump",
+        "{of(Keys.down)} {of(Keys.up)}   change gears yourself, {of(Keys.gears)}   the car does it",
+        "{of(Keys.back)}   back on the road, or the next race",
+        "{of(Keys.view)}   three views from behind, and one from the car",
+        "{of(Keys.rivals)}   how many computer drivers",
+        "{of(Keys.watch)}   the computer drives your car",
+        "{of(Keys.arrows)}   the forces as arrows",
+        "{of(Keys.leads)}   the hints on the screen, or none",
+        "{of(Keys.help)}   hide this, or show it again",
+    ]
+
+    for text in others {
+        lines.push(text)
+    }
+
+    lines
+}
 
 client {
     let me = Players.LocalPlayer ?? return
@@ -232,7 +246,7 @@ client {
             UIListLayout(Padding: UDim(0, 2))
             UIPadding(PaddingLeft: UDim(0, 14), PaddingTop: UDim(0, 10))
 
-            for text in if by_pad { PAD } else { KEYBOARD } {
+            for text in all_keys(helps) {
                 line(text, 17, UDim2(), Vector2(), .Left)
             }
         }

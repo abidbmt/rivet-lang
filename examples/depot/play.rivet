@@ -15,6 +15,7 @@ use places.{Place, holder, taking}
 use camp.{camp_of, men_a_minute, loser, FALLS}
 use news.{Standing, Taking, News, see_standing, see_news}
 use guns.{plants, fired}
+use rivet.settings.{pausing}
 use plant_shown.{BeltView, ShellView, see_plant, see_belts, see_shells}
 
 -- The game on the server: who commands which side, the battle's steps, and what each side is told.
@@ -261,20 +262,34 @@ fn tell_side(side: Side, news: News) {
     }
 }
 
--- A step takes three frames, one for each part, so that none of them is long.
+-- A step takes three frames, one for each part, so that none of them is long. The next part's turn is set first: when
+-- one stops with an error, the battle goes on.
 var behind = 0.0
 var part = 1
 
+-- Whether the battle waits: who plays alone against the computer can read the settings in peace.
+var rests = false
+
+pausing(|stops| {
+    rests = stops
+})
+
 on RunService.Heartbeat |dt| {
+    if rests {
+        return
+    }
+
     behind = math.min(behind + dt, STEP * 2)
 
     if part == 1 and behind >= STEP and not over {
         behind -= STEP
+        part = 2
         let start = os.clock()
         see_and_fire()
         note("fire", start)
-        part = 2
     } else if part == 2 {
+        part = 3
+
         for side in Side.cases {
             if players_of(side).len() == 0 {
                 think(side, tick)
@@ -284,19 +299,18 @@ on RunService.Heartbeat |dt| {
         let start = os.clock()
         walk()
         note("walk", start)
-        part = 3
     } else if part == 3 {
+        part = 1
         let start = os.clock()
         tell()
         note("tell", start)
-        part = 1
     }
 }
 
 begin_battle()
 
 every(1) {
-    if over {
+    if over or rests {
         return
     }
 
@@ -306,6 +320,10 @@ every(1) {
         tell_side(side.other(), .Won)
 
         after(10) {
+            while rests {
+                await task.wait(0.5)
+            }
+
             begin_battle()
         }
     }

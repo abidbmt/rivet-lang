@@ -328,6 +328,66 @@ fn began(boxer: Boxer, shown: number) -> bool {
 }
 ```
 
+## Until
+
+How long something goes on from now, such as how long a bot keeps its head down, is an `Until`. A new one is over.
+
+```rivet
+use rivet.act.{Until}
+
+struct Nerve {
+    ducks: Until = Until()
+}
+
+let luck = Random()
+
+fn keeps_down(nerve: Nerve, shot_at: bool) -> bool {
+    if shot_at and nerve.ducks.over() {
+        nerve.ducks.lasts(2 * luck.NextNumber(0.6, 1.4))
+    }
+
+    nerve.ducks.runs()
+}
+```
+
+| Call | Gives |
+|---|---|
+| `until.lasts(0.5)` | from now on, for half a second |
+| `until.runs()`, `until.over()` | whether it still goes on, or no longer |
+| `until.left()` | seconds until it is over, and below 0 how long it has been |
+
+It counts whole steps, and it needn't stand in a thing: a bot's own struct, a list and a file's `let` hold one as well, and it counts the steps this side runs. In a thing's `near` it is right on every screen, as a `Since` is. A `freeze` doesn't stop it.
+
+## What a file keeps of each thing
+
+`beside` holds something of its own for each thing: how a shooter's arms shake, or the body a screen draws. It is made when it is first asked for, and goes with the thing.
+
+```rivet
+use rivet.act.{beside}
+
+struct Strain {
+    hard: number = 0
+}
+
+let strains = beside(runners.at, |_| Strain())
+
+fn tire(runner: Runner) {
+    strains.of(runner).hard += 1
+}
+```
+
+On a screen, `gone` clears away what was drawn. A thing is gone there when it left the game, or when this side no longer hears of it:
+
+```rivet
+client let marks = beside(
+    screen.at,
+    |runner| Part(Name: "Mark {runner.id}", Anchored: true, Parent: workspace),
+    gone: |mark| mark.Destroy(),
+)
+```
+
+`strains.all` is the map of what it holds now, by the things' ids. What a step changes doesn't belong here, since it isn't put back: that stays in the thing.
+
 ## Hands
 
 What a player presses and holds: a struct of `Press`es, bools, numbers, Vector2s and Vector3s, or of structs of these, one deep. All but a `Press` and a struct may be `nil`, for what the player hasn't chosen, `gear: int? = nil`: that costs a byte a step. Anything else is an error where it is written.

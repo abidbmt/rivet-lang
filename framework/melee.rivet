@@ -75,6 +75,9 @@ let GIVES_WAY = 3.5 * METRE
 let SHOULDERS = 1 * METRE
 let NUDGED = 0.12 * METRE
 
+-- Two players on one side who stand still in each other go apart so fast. On their way they go through each other.
+let DRIFTS = 0.6 * METRE
+
 -- Whom the game leads stops so much further off from a player who runs at them, at most.
 let EARLY = 1.5 * METRE
 
@@ -523,6 +526,7 @@ pub struct Fight[N, O, K, H, E] {
         let mine = self.fighting(man.near)
         let place = mine.move()
         let carried = place != nil and carries(mine, self.kit(man.near).move(place))
+        let still = (to - from).Magnitude < 0.01 * METRE
         let bars: [(Vector3, number)] = []
         var push = Vector3.zero
 
@@ -583,6 +587,8 @@ pub struct Fight[N, O, K, H, E] {
                 push += off.Unit * (deep * theirs * theirs / (round * round + theirs * theirs))
             } else if deep > 0 and foes and other.player != nil {
                 push += off.Unit * (deep / 2)
+            } else if deep > 0 and other.player != nil and still and self.fighting(other.near).went.Magnitude < 2 * DRIFTS {
+                push += off.Unit * math.min(deep / 2, DRIFTS * DT)
             }
         }
 
