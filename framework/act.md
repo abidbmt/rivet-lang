@@ -366,6 +366,7 @@ Remotes, blows from traps, rounds: read and change any thing straight, at any ti
 | `arena.now()` | the time in seconds, of the last step, for cooldowns |
 | `arena.tell(thing, event)` | everybody near the thing hears it |
 | `arena.before = \|tick\| { ... }` | runs before each step |
+| `arena.rests = true` | no step runs, here or on any screen, until it is false again: a pause |
 | `arena.remove(thing)` | it is gone on every screen |
 
 A client asks for such a change through a `server remote` of the game's own, and sees it when the server has made it.
