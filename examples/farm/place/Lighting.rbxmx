@@ -2,29 +2,29 @@
   <Item class="Lighting" referent="RBX20">
     <Properties>
       <string name="Name">Lighting</string>
-      <Color3 name="Ambient"><R>0.11</R><G>0.107</G><B>0.105</B></Color3>
+      <Color3 name="Ambient"><R>0.3</R><G>0.295</G><B>0.285</B></Color3>
       <Color3 name="OutdoorAmbient"><R>0.38</R><G>0.41</G><B>0.47</B></Color3>
-      <Color3 name="ColorShift_Top"><R>0.14</R><G>0.07</G><B>0</B></Color3>
-      <float name="Brightness">3.4</float>
+      <Color3 name="ColorShift_Top"><R>0.07</R><G>0.04</G><B>0</B></Color3>
+      <float name="Brightness">2.9</float>
       <float name="EnvironmentDiffuseScale">1.0</float>
-      <float name="EnvironmentSpecularScale">1.0</float>
+      <float name="EnvironmentSpecularScale">0.5</float>
       <float name="ShadowSoftness">0.12</float>
-      <float name="ExposureCompensation">0.1</float>
+      <float name="ExposureCompensation">0.0</float>
       <float name="GeographicLatitude">52.0</float>
       <bool name="GlobalShadows">true</bool>
       <bool name="PrioritizeLightingQuality">true</bool>
-      <string name="TimeOfDay">16:25:00</string>
+      <string name="TimeOfDay">15:00:00</string>
       <token name="Technology">4</token>
     </Properties>
   <Item class="Sky" referent="RBX15">
     <Properties>
       <string name="Name">Sky</string>
-      <Content name="SkyboxBk"><url>rbxassetid://124039981515345</url></Content>
-      <Content name="SkyboxDn"><url>rbxassetid://103461060165645</url></Content>
-      <Content name="SkyboxFt"><url>rbxassetid://102100502033760</url></Content>
-      <Content name="SkyboxLf"><url>rbxassetid://104292780760476</url></Content>
-      <Content name="SkyboxRt"><url>rbxassetid://91208942825954</url></Content>
-      <Content name="SkyboxUp"><url>rbxassetid://138301963441739</url></Content>
+      <Content name="SkyboxBk"><url>rbxassetid://92974587656925</url></Content>
+      <Content name="SkyboxDn"><url>rbxassetid://103357278474847</url></Content>
+      <Content name="SkyboxFt"><url>rbxassetid://84662512204656</url></Content>
+      <Content name="SkyboxLf"><url>rbxassetid://86774109080719</url></Content>
+      <Content name="SkyboxRt"><url>rbxassetid://81749306086019</url></Content>
+      <Content name="SkyboxUp"><url>rbxassetid://131016991892781</url></Content>
       <bool name="CelestialBodiesShown">false</bool>
       <int name="StarCount">0</int>
     </Properties>
@@ -34,8 +34,8 @@
       <string name="Name">Atmosphere</string>
       <float name="Density">0.27</float>
       <float name="Offset">0.1</float>
-      <Color3 name="Color"><R>0.8</R><G>0.76</G><B>0.7</B></Color3>
-      <Color3 name="Decay"><R>0.55</R><G>0.52</G><B>0.5</B></Color3>
+      <Color3 name="Color"><R>0.76</R><G>0.78</G><B>0.8</B></Color3>
+      <Color3 name="Decay"><R>0.5</R><G>0.53</G><B>0.56</B></Color3>
       <float name="Glare">0.15</float>
       <float name="Haze">1.1</float>
     </Properties>
