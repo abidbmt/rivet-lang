@@ -10,7 +10,11 @@ film, farm.jpg one picture every five seconds, and farm.txt what the screen said
 
 `--play first` is `tools/watch/<game>-first.rivet`: a file of the game's own that plays it as somebody new does, and
 reads only what the screen says. It begins by itself, in a `client` block, and may `use` any name of the game's files,
-`pub` or not. Without `--play` the player stands where the game puts them.
+`pub` or not. Without `--play` the player stands where the game puts them. `--play walls` is for a game with its camera
+behind the player: the player walks backwards into whatever is there and looks round, again and again.
+
+It names what games got wrong three times and more (`watch/faults.py`): a camera that jumps, stone between it and the
+player, something right before the lens. `--no-film` says only that, in half the time.
 
 It draws the game's parts, the shapes of its own `.glb` files, beams, signs and every screen, under one sun with
 shadows. Under it lie the sounds of the game's `AudioPlayer`s (`watch/hear.py`), where the uploaded file is at
@@ -26,7 +30,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.join(ROOT, "tools/watch")
 STANDIN = os.path.join(ROOT, "compiler/src/standin")
 SOUNDS = "/mnt/project-files/rivet/overhaul/trials/*/sound"
-CACHE = os.path.expanduser("~/.cache/rivet-watch")
+CACHE = os.path.expanduser(os.environ.get("WATCH_CACHE", "~/.cache/rivet-watch"))
 FIRST_LINE = ("Not Roblox: its light, materials, effects, frame rate and feel are not here. Skeletons are drawn as bones, "
               "Roblox's own meshes as boxes. What stands where, what moves and what the screen says is the game's own.")
 
@@ -44,6 +48,19 @@ class_methods.AudioPlayer = {
 	Stop = function(i)
 		table.insert(S.heard, { i = i, side = current, at = frame * FRAME - 4294967296, stops = true })
 	end,
+"""
+
+
+# `--play walls`: so many seconds backwards, and then once round.
+WALKS = 3
+WALLS = """    await task.wait(5)
+
+    for _ in 1..{times} {{
+        hold(ana, .S)
+        await task.wait({walks})
+        release(ana, .S)
+        await task.wait(5)
+    }}
 """
 
 
@@ -66,6 +83,10 @@ def luau(args):
     put("server.luau", "\t\t\tS.sides.frame()\n",
         '\t\t\tS.sides.frame()\n\t\t\tS.watch = S.watch or require("./seen")(S, S.sides)\n\t\t\tS.watch()\n')
     put("server.luau", "class_methods.AudioPlayer = {\n\tPlay = function() end,\n\tStop = function() end,\n", HEARD)
+    if os.environ.get("WATCH_WALLS"):
+        shutil.copy(os.path.join(HERE, "walls.luau"), ".")
+        put("server.luau", "\t\t\tS.sides.frame()\n",
+            f'\t\t\tS.walls = S.walls or require("./walls")(S, S.sides, {WALKS})\n\t\t\tS.walls()\n\t\t\tS.sides.frame()\n')
     # Every mesh of the game's files says which shape it is: Rivet leaves the ids out.
     put("server.luau", "\treturn kept\nend\n", '\trequire("./seen-files")(rec, kept)\n\treturn kept\nend\n')
     shutil.copy(os.path.join(HERE, "seen-files.luau"), ".")
@@ -81,7 +102,7 @@ def without_tests(code):
     return re.sub(r"\n(@\w+[^\n]*\n)*(test|bench|story)(\(| fn )[^\n]*\{\n.*?\n\}(?=\n|$)", "\n", code, flags=re.S)
 
 
-def copy_of(game, play, seconds):
+def copy_of(game, play, seconds, walls=False):
     folder = os.path.join(CACHE, os.path.basename(game))
     shutil.rmtree(folder, ignore_errors=True)
     copy_game(game, folder)
@@ -105,11 +126,21 @@ def copy_of(game, play, seconds):
     # Naming what a screen is laid out from is what puts it in the stand-in's data.
     rust = open(os.path.join(ROOT, "compiler/src/standin.rs")).read()
     screens = re.search(r'const ON_A_SCREEN: &str = "(.*?)";', rust, re.S)[1].replace("\\\n", " ")
-    screens = re.sub(r"\s+", " ", screens)
+    screens = re.sub(r"\s+", " ", screens) + " Enum.UserInputType Enum.UserInputState"
     with open(os.path.join(folder, "watched.rivet"), "w") as f:
-        f.write(f'test("watched") {{\n    let names = "{screens}"\n    let _ = await join("Ana")\n'
-                f'    await task.wait({seconds})\n    expect(names != "")\n}}\n')
+        plays = f"    await task.wait({seconds})\n"
+        if walls:
+            plays = WALLS.format(times=max(1, (seconds - 5) // (WALKS + 5)), walks=WALKS)
+        f.write(f'test("watched") {{\n    let names = "{screens}"\n    let ana = await join("Ana")\n'
+                f'{plays}    expect(names != "" and ana.Name != "")\n}}\n')
     return folder
+
+
+def faults_in(record, folder):
+    # Here, since `here.py` runs without numpy.
+    import faults
+
+    return faults.find(record, models(folder))
 
 
 def models(folder):
@@ -198,11 +229,10 @@ def with_sound(record, film, folders):
     return heard
 
 
-def tell(name, record, out, said, seconds, heard):
+def tell(record, out, said, seconds, heard, wrong):
     light = json.load(open(record + ".light"))
     times = [f["t"] for f in light]
     lines = [FIRST_LINE, ""]
-    wrong = []
     for a, b in spans(times, [f["light"] < 0.02 for f in light], 3):
         wrong.append(f"The screen is black from {a:.1f} to {b:.1f} s.")
     for a, b in spans(times, [f["moved"] < 0.0004 for f in light], 5):
@@ -264,8 +294,9 @@ def main():
         luau(sys.argv[2:])
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ask.add_argument("game")
-    ask.add_argument("--play", help="`first`, or a file")
+    ask.add_argument("--play", help="`first`, `walls`, or a file")
     ask.add_argument("--seconds", type=int, default=180)
+    ask.add_argument("--no-film", action="store_true", help="only what went wrong, in words")
     ask.add_argument("--out", help="the folder the film goes to: the game's build/ by default")
     ask.add_argument("--sounds", nargs="*", default=glob.glob(SOUNDS), help="folders with the files of uploaded sounds, "
                      "each with its assets.lock.json: those of the project's trials by default")
@@ -273,6 +304,9 @@ def main():
     game = os.path.abspath(ask.game)
     name = os.path.basename(game)
     play = ask.play
+    walls = play == "walls"
+    if walls:
+        play, os.environ["WATCH_WALLS"] = None, "1"
     if play and not os.path.exists(play):
         play = os.path.join(HERE, f"{name}-{ask.play}.rivet")
         if not os.path.exists(play):
@@ -280,7 +314,7 @@ def main():
     out = os.path.abspath(ask.out or os.path.join(game, "build"))
     os.makedirs(CACHE, exist_ok=True)
     os.makedirs(out, exist_ok=True)
-    folder = copy_of(game, play, ask.seconds)
+    folder = copy_of(game, play, ask.seconds, walls)
     record = folder + ".seen"
     if os.path.exists(record):
         os.remove(record)
@@ -288,8 +322,12 @@ def main():
     said = play_it(folder, record)
     if not os.path.exists(record) or os.path.getsize(record) == 0:
         sys.exit("the player's side didn't run:\n" + "\n".join(
-            line for line in said.splitlines() if "warning" not in line)[-3000:])
+            line for line in said.splitlines() if "warning" not in line and not re.match(r" *(\d* *\||help:)", line))[-3000:])
     print(f"played in {time.time() - began:.0f} s")
+    if ask.no_film:
+        found = faults_in(record, folder) + ([said[said.rfind("FAIL  watched"):]] if "FAIL  watched" in said else [])
+        print("\n".join(found or ["Nothing went wrong that it knows."]))
+        return
     began = time.time()
     with open(folder + ".json", "w") as f:
         json.dump({"record": record, "models": models(folder), "out": os.path.join(out, name)}, f)
@@ -298,7 +336,7 @@ def main():
     film = os.path.join(out, name)
     sheet(film, ask.seconds)
     heard = with_sound(record, film, ask.sounds)
-    for one in tell(name, record, film, said, ask.seconds, heard):
+    for one in tell(record, film, said, ask.seconds, heard, faults_in(record, folder)):
         print("  " + one)
     print(f"{film}.mp4, .jpg and .txt")
 
