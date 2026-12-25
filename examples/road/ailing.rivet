@@ -176,7 +176,7 @@ pub client fn draw_ails() {
         }
 
         if car.homeward and not car.lost {
-            found.push(Line(text: "The driver takes it home to mend it", bad: 0.65))
+            found.push(Line(text: "Driving home to mend it", bad: 0.65))
         }
 
         if man.can.len() > 0 {
@@ -301,7 +301,7 @@ story("what is wrong after a hit") {
     ails = [
         Line(text: "Fire", bad: 0.8),
         Line(text: "The gunner: arm, 85 s to live", bad: 0.8),
-        Line(text: "The driver takes it home to mend it", bad: 0.65),
+        Line(text: "Driving home to mend it", bad: 0.65),
         Line(text: "Water 35%     131°", bad: 0.4),
         Line(text: "The front left wheel is flat", bad: 0.2),
     ]
