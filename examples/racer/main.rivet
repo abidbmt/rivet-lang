@@ -21,7 +21,7 @@ use log.{MEASURE, drew, hear, results, stepped}
 use engine.{MOTOR, TURNS}
 use rivet.keycap.{key_word}
 use rivet.settings.{pausing, settings_open}
-use settings.{mouse_share, stick_share, waits}
+use settings.{waits, wheel_by_mouse, wheel_by_stick}
 use screen.{Row, revs, gear, speed, heat, charge, turned, pedal, lap, best, place, of, rivals, network, said, big, rows, helps, by_pad, scale}
 
 -- The race: eight seats, each a player's, a computer's or empty. Every side runs `World.step` on the same cars.
@@ -442,8 +442,7 @@ client remote fn news(seat: int, data: string) {
 -- Where the mouse stands, as a steering wheel: all the way round a third of the screen's height from the middle.
 client fn mouse_at() -> number {
     let screen = workspace.CurrentCamera?.ViewportSize ?? return 0
-    let off = (UserInputService.GetMouseLocation().X - screen.X / 2) / (screen.Y / 3) * mouse_share
-    math.clamp(off, -1, 1)
+    wheel_by_mouse((UserInputService.GetMouseLocation().X - screen.X / 2) / (screen.Y / 3))
 }
 
 -- The gear the player has put in, or 0 while the car changes by itself.
@@ -498,7 +497,7 @@ client fn held() -> Hands {
     let fast = if let client = mine { client.world.cars[client.me].speed.Magnitude } else { 0 }
 
     Hands(
-        steer: if pad { math.sign(drive.X) * math.min(math.abs(drive.X) * stick_share, 1) ^ 1.4 } else { key_turns(math.sign(drive.X), fast, slides or not opens) },
+        steer: if pad { wheel_by_stick(drive.X) } else { key_turns(math.sign(drive.X), fast, slides or not opens) },
         slide: if slides { 1 } else { 0 },
         gas: math.clamp((if pad { 0 } else { drive.Y }) + Keys.gas.GetState(), -1, 1),
         jet: Keys.jet.GetState(),

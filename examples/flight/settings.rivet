@@ -7,9 +7,18 @@ use sounds.{GUN, WHOOP}
 -- What each player sets for their own hand, ears and machine.
 
 -- How far the mouse goes, whether forward pulls, and how wide one sees, in degrees.
-pub client var mouse_share = 1.0
-pub client var turned_over = false
+client var mouse_share = 1.0
+client var turned_over = false
 pub client var wide = 70.0
+
+-- What the mouse did and what the stick asks for, as this hand means it.
+pub client fn mouse_of_hand(by: Vector2) -> Vector2 {
+    by * mouse_share
+}
+
+pub client fn stick_of_hand(push: Vector2) -> Vector2 {
+    if turned_over { push * Vector2(1, -1) } else { push }
+}
 
 client fn have_settings() {
     settings(
@@ -64,6 +73,8 @@ client {
 -- What a player's eyes and ears have of it, one thing for each row.
 struct Felt {
     view: number
+    mouse: Vector2
+    stick: Vector2
     gun: number
     whoop: number
     waves: int
@@ -81,6 +92,8 @@ client remote fn felt() -> Felt {
 
     Felt(
         view: workspace.CurrentCamera!.FieldOfView,
+        mouse: mouse_of_hand(Vector2(10, 10)),
+        stick: stick_of_hand(Vector2(0.5, 1)),
         gun: wanted_of(GUN.kind),
         whoop: wanted_of(WHOOP.kind),
         waves: waves,
@@ -96,8 +109,11 @@ test("each row of the settings changes the flight") {
     let ana = await join("Ana")
     await task.wait(5)
     let was = await felt(ana)
+    expect(was.mouse == Vector2(10, 10) and was.stick == Vector2(0.5, 1))
     expect(was.gun == 1 and was.whoop == 1 and was.waves > 0 and was.shadows)
 
+    put(ana, "Mouse", 2)
+    put(ana, "Push to climb", 2)
     put(ana, "Field of view", 85)
     put(ana, "Effects", 0.5)
     put(ana, "Breath and warnings", 0)
@@ -105,6 +121,7 @@ test("each row of the settings changes the flight") {
     put(ana, "Shadows", 1)
     await task.wait(0.5)
     let now = await felt(ana)
+    expect(now.mouse == Vector2(20, 20) and now.stick == Vector2(0.5, -1))
     expect(math.abs(now.view - was.view - 15) < 2)
     expect(now.gun == 0.5 and now.whoop == 0)
     expect(now.waves > 0 and now.waves < was.waves and not now.shadows)

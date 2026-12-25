@@ -1,7 +1,7 @@
 use rivet.act.{host, screen_of}
 use rivet.keycap.{key_word}
 use rivet.settings.{pausing, settings_open}
-use settings.{mouse_share, turned_over, wide}
+use settings.{mouse_of_hand, stick_of_hand, wide}
 use keys.{Keys, Wheels}
 use cockpit.{Cockpit, SEAT, cockpit, hide_cockpit, show_cockpit}
 use glass.{show_glass}
@@ -313,7 +313,7 @@ client fn hold(tick: int) {
     }
 
     if not by_mouse {
-        let (pitch, roll) = flown_by(if turned_over { push * Vector2(1, -1) } else { push })
+        let (pitch, roll) = flown_by(stick_of_hand(push))
         hands.pitch = pitch
         hands.roll = roll
         hands.yaw = rudder * 0.6
@@ -371,7 +371,7 @@ client fn moved(way: Vector3, by: Vector2, camera: Camera) -> Vector3 {
 }
 
 client fn move_aim(camera: Camera) {
-    let by = UserInputService.GetMouseDelta() * mouse_share
+    let by = mouse_of_hand(UserInputService.GetMouseDelta())
 
     if Keys.around.GetState() {
         glance = moved(glance ?? camera.CFrame.LookVector, by, camera)
@@ -380,7 +380,7 @@ client fn move_aim(camera: Camera) {
         mouse_went += by.Magnitude
 
         if grips {
-            let to = grip + Vector2(by.X / 260, if turned_over { -by.Y } else { by.Y } / 420) * (camera.FieldOfView / 74)
+            let to = grip + stick_of_hand(Vector2(by.X / 260, by.Y / 420)) * (camera.FieldOfView / 74)
             grip = Vector2(math.clamp(to.X, -1, 1), math.clamp(to.Y, -0.6, 1))
         } else {
             aim = moved(aim, by, camera)

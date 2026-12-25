@@ -8,8 +8,17 @@ use rivet.sound.{hold_sounds}
 -- What each player sets for their own hand, ears and machine.
 
 -- How far round the wheel goes for the same way of the mouse, and of the stick.
-pub client var mouse_share = 1.0
-pub client var stick_share = 1.0
+client var mouse_share = 1.0
+client var stick_share = 1.0
+
+-- How far round the wheel is, 1 for all the way, with the mouse so far from the middle, and with the stick.
+pub client fn wheel_by_mouse(off: number) -> number {
+    math.clamp(off * mouse_share, -1, 1)
+}
+
+pub client fn wheel_by_stick(push: number) -> number {
+    math.sign(push) * math.min(math.abs(push) * stick_share, 1) ^ 1.4
+}
 
 -- Whether the server waits for this player, who reads them.
 pub client var waits = false
@@ -69,6 +78,8 @@ client {
 -- What a player's eyes and ears have of it, one thing for each row.
 struct Felt {
     view: number
+    mouse: number
+    stick: number
     own: number
     others: number
     shadows: bool
@@ -78,6 +89,8 @@ struct Felt {
 client remote fn felt() -> Felt {
     Felt(
         view: workspace.CurrentCamera!.FieldOfView,
+        mouse: wheel_by_mouse(0.2),
+        stick: wheel_by_stick(0.5),
         own: own_loud,
         others: others_loud,
         shadows: Lighting.GlobalShadows,
@@ -95,12 +108,15 @@ test("each row of the settings changes the race") {
     let was = await felt(ana)
     expect(was.own == 1 and was.others == 1 and was.shadows and was.shaded > 0)
 
+    put(ana, "Mouse", 2)
+    put(ana, "Stick", 1.5)
     put(ana, "Field of view", 80)
     put(ana, "Your car", 0.5)
     put(ana, "Other cars", 0)
     put(ana, "Shadows", 2)
     await task.wait(0.5)
     let now = await felt(ana)
+    expect(now.mouse > was.mouse * 1.9 and now.stick > was.stick * 1.5)
     expect(math.abs(now.view - was.view - 14) < 1)
     expect(now.own == 0.5 and now.others == 0)
     expect(now.shadows and now.shaded == 0)
