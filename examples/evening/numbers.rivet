@@ -133,8 +133,12 @@ pub struct Twenties {
     -- Minutes for the farm, or it stays theirs.
     takes: number = 14
 
+    -- With fewer men fit than this, for so many seconds, the squad is beaten.
+    least: int = 2
+    gives_up_in: number = 8
+
     -- Seconds in which everybody reads how it ended, until it begins again.
-    ends: number = 40
+    ends: number = 20
 }
 
 -- The evening itself.

@@ -642,7 +642,9 @@ fn carry_foot(foot: Foot, was: number, speed: number, dt: number) {
 pub fn climb_feet(feet: Feet, body: Stance, field: Field, climb: Climbing, dt: number) {
     let near = body.near
     let Climbing(over, to) = climb
-    let age = climb.since.age()
+    let faster = 1.15 / climb.lasts(numbers.man.walking)
+    let age = climb.since.age() * faster
+    let dt = dt * faster
     let turn = CFrame.Angles(0, near.body.yaw, 0)
     let on_top = CFrame(over + turn * Vector3(-0.35, 0, 0.1)) * turn
     let pull = shorter_way(near.body.yaw - feet.hips) * 100 - feet.turning * 20
