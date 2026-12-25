@@ -2,11 +2,15 @@ use carriage.{Carriage, build_of, standing, strap}
 use feet.{Feet, Goes, print_of, step}
 use kinds.{Kind}
 use numbers.{METRE}
-use pose.{Build, Elbows, Hold, LEFT_ARM, RIGHT_ARM, RIGHT_GRIP, Row, Wants, hand_of, lowered, posed, print_in}
+use pose.{Build, Elbows, Hold, LEFT_ARM, RIGHT_ARM, RIGHT_GRIP, Row, Print, Wants, hand_of, lowered, posed, print_between, print_in}
 use rivet.melee.{Fighting}
+use rivet.spring.{eased}
 
 -- One fighter's figure from frame to frame: the bones, the sword and the shield, worked out from what they do and how
 -- they go. Nothing here is an Instance, so a test can look at it.
+
+-- Seconds in which the feet go over from where they stood to where whoever falls has them, and back.
+let LIES_IN = 0.18
 
 pub struct Figure {
     build: Build
@@ -21,6 +25,11 @@ pub struct Figure {
     -- How far the hips are down for the feet to reach the ground.
     low: number = 0
     elbows: Elbows = Elbows()
+
+    -- How much the feet are those of somebody who lies, 0 to 1, and where those were last.
+    laid: number = 0
+    laid_left: Print = Print()
+    laid_right: Print = Print()
 
     -- Seconds they have been there. No two breathe together.
     clock: number
@@ -73,9 +82,19 @@ pub struct Figure {
         var left = print_of(self.feet.left, place)
         var right = print_of(self.feet.right, place)
 
+        self.laid = math.clamp(self.laid + dt / if footing.laid { LIES_IN } else { -LIES_IN }, 0, 1)
+
         if footing.laid {
-            left = print_in(build, row, -1)
-            right = print_in(build, row, 1)
+            self.laid_left = print_in(build, row, -1)
+            self.laid_right = print_in(build, row, 1)
+        }
+
+        if self.laid > 0 {
+            left = print_between(left, self.laid_left, eased(self.laid))
+            right = print_between(right, self.laid_right, eased(self.laid))
+        }
+
+        if self.laid == 1 {
             self.feet.there = false
         }
 

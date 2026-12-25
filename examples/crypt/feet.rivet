@@ -72,6 +72,10 @@ let HIPS_TURN = 0.95
 let LUNGE = 0.58 * METRE
 let CM = METRE / 100
 
+-- No foot goes faster than this through the air, or up and down, in metres a second.
+let FAST = 9
+let LIFTS = 3
+
 fn turn_from(from: number, to: number) -> number {
     (to - from + math.pi) % (2 * math.pi) - math.pi
 }
@@ -97,13 +101,16 @@ fn put(foot: Foot, at: Vector3, yaw: number) {
 }
 
 -- A foot in the air, `t` of its way to where it lands.
-fn swing(foot: Foot, to: Vector3, yaw: number, t: number, high: number) {
+fn swing(foot: Foot, to: Vector3, yaw: number, t: number, high: number, dt: number) {
     -- So much of what is left of the way: where it lands may change until it does.
     let done = eased(foot.step)
     let share = if t >= 1 { 1 } else { (eased(t) - done) / (1 - done) }
-    foot.at = foot.at.Lerp(to, share)
+    let goes = (to - foot.at) * share
+    let most = FAST * METRE * dt
+    foot.at += if goes.Magnitude > most { goes.Unit * most } else { goes }
     foot.yaw += turn_from(foot.yaw, yaw) * share
-    foot.lift = math.sin(math.pi * t) * high
+    let lifts = LIFTS * METRE * dt
+    foot.lift = math.clamp(math.sin(math.pi * t) * high, foot.lift - lifts, foot.lift + lifts)
     foot.step = t
 }
 
@@ -136,7 +143,6 @@ fn walk(feet: Feet, foot: Foot, other: Foot, goes: Goes, yaw: number, dt: number
     if phase < down {
         if foot.step >= 0 {
             foot.step = -1
-            foot.lift = 0
             feet.lands = foot.side
         }
 
@@ -165,7 +171,7 @@ fn walk(feet: Feet, foot: Foot, other: Foot, goes: Goes, yaw: number, dt: number
         to += hips.RightVector * (foot.side * (least - apart))
     }
 
-    swing(foot, to, yaw - foot.side * 0.1, t, (0.045 + 0.045 * math.min(speed, 4.5)) * one)
+    swing(foot, to, yaw - foot.side * 0.1, t, (0.045 + 0.045 * math.min(speed, 4.5)) * one, dt)
 
     -- Off the toes, the shin hangs, and the heel comes down first.
     let hangs = (0.45 + 0.5 * feet.running) * math.max(ahead, 0.3)
@@ -196,11 +202,11 @@ fn stand(feet: Feet, goes: Goes, yaw: number, dt: number) {
             }
 
             let t = math.min(foot.step + dt / takes, 1)
-            swing(foot, to, to_yaw, t, math.min(0.03 * METRE + long * 0.12, 0.12 * METRE) * goes.size)
+            swing(foot, to, to_yaw, t, math.min(0.03 * METRE + long * 0.12, 0.12 * METRE) * goes.size, dt)
             foot.heel = math.sin(math.pi * math.min(t * 1.1, 1)) * 0.3
 
             if t >= 1 {
-                put(foot, to, to_yaw)
+                foot.step = -1
                 feet.lands = foot.side
             }
         } else {
@@ -288,6 +294,10 @@ pub fn step(feet: Feet, goes: Goes, dt: number) {
 
     for foot in [feet.left, feet.right] {
         foot.at = Vector3(foot.at.X, goes.place.Position.Y, foot.at.Z)
+
+        if foot.step < 0 {
+            foot.lift = math.max(foot.lift - LIFTS * METRE * dt, 0)
+        }
     }
 }
 

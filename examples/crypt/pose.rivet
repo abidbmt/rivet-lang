@@ -44,9 +44,9 @@ pub struct Hold {
 
 pub struct Print {
     -- The ball of the foot on the ground, which way it points, and how far the heel is up.
-    at: Vector3
-    yaw: number
-    heel: number
+    at: Vector3 = Vector3.zero
+    yaw: number = 0
+    heel: number = 0
 
     -- Whether it is on its way through the air.
     flies: bool = false
@@ -130,6 +130,15 @@ pub fn row_on(rows: [number], along: number) -> Row {
     }
 
     row
+}
+
+pub fn print_between(from: Print, to: Print, share: number) -> Print {
+    Print(
+        at: from.at.Lerp(to.at, share),
+        yaw: math.lerp(from.yaw, to.yaw, share),
+        heel: math.lerp(from.heel, to.heel, share),
+        flies: from.flies or to.flies,
+    )
 }
 
 -- A foot as a row has it: where nothing stands, as they fall and lie.
