@@ -33,7 +33,7 @@ let FETCHES = 10            -- seconds it waits at most while Roblox fetches: a 
 let GIVES_BACK = 0.2        -- how much of its memory a picture that was only fetched gives back at once: a quarter, in the next frame
 let KEEPS = 0.15            -- seconds until what grew and gave nothing back is one that the device has finished
 let SETTLES = 1.0           -- seconds after the device finished a new picture, for the next: four at once came 0.6 apart
-let FINISHES = 14           -- seconds it works on one at most: 11.7 for 4,096 pixels, 3 for 2,048 (a strong PC, 2026-12-25)
+let FINISHES = 3.5          -- seconds it waits for that at most: 2,048 pixels took 3 (a strong PC, 2026-12-25), and a sign can be missed
 let FADES = 0.3             -- seconds the dark takes to go
 
 let DARK_SHARE = 0.012      -- seconds of each frame that `breathe` gives to building while it is dark

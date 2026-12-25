@@ -157,19 +157,24 @@ fn there_at(shapes: int, asks: number, came: number, grows: [(number, number)]) 
 }
 
 test("a new picture is waited for until the device has finished it") {
-    -- One of 4,096 pixels, one of 512, and four of 2,048 at once.
-    let large = there_at(1, 1, 3.47, [(15.25, 42.6)])
-    expect(large > 16 and large < 17)
-
+    -- One of 512 pixels, and one of 2,048.
     let small = there_at(1, 1, 2.38, [(2.61, 0.7)])
     expect(small > 3.5 and small < 4)
 
-    let four = there_at(4, 1, 3.25, [(9.15, 10.7), (9.29, 10.7), (9.93, 2.7), (9.94, 8), (10.32, 10.7)])
-    expect(four > 11 and four < 12)
+    let usual = there_at(1, 1, 2.9, [(5.88, 10.7)])
+    expect(usual > 6.3 and usual < 7)
+}
 
-    -- A small one and a large one together.
-    let two = there_at(2, 1, 3.47, [(4.2, 2.7), (15.25, 42.6)])
-    expect(two > 16 and two < 17)
+test("a picture that is never seen to finish costs little") {
+    -- One of 4,096 pixels takes 12 seconds. Three came and one of them isn't counted. None is.
+    let large = there_at(1, 1, 3.47, [(15.25, 42.6)])
+    expect(large > 6.9 and large < 7.2)
+
+    let missed = there_at(3, 1, 2, [(2.5, 2.7), (2.9, 10.7)])
+    expect(missed > 5.4 and missed < 5.8)
+
+    let never = there_at(1, 1, 2, [])
+    expect(never > 5.4 and never < 5.8)
 }
 
 -- What the F-16's first start said on a PC: seconds, MB. Its paint had come at 2.44 and was finished at 4.42, and it is the
@@ -273,13 +278,10 @@ test("the small things a game fetches all the time don't hold it back") {
     expect(at > 5.8 and at < 7.1)
 }
 
-test("a picture Roblox has finished isn't waited for, and one that never comes keeps nobody") {
+test("a picture Roblox has finished isn't waited for") {
     let pictures = Pictures()
     pictures.look(1, 0, 0)
     pictures.weigh(1, 20, false)
     pictures.weigh(3, 22, false)
     expect(pictures.there(3))
-
-    let never = there_at(1, 1, 2, [])
-    expect(never > 15 and never < 17)
 }
