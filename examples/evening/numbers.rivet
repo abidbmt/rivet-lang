@@ -161,10 +161,8 @@ pub struct Twenties {
     calls: number = 14
     waits: number = 45
 
-    -- Seconds from the farm taken, or an attack beaten, until they set out for it. They are seen some fifty later, and
-    -- so many before that the leader calls everybody to their places.
+    -- Seconds from the farm taken, or an attack beaten, until they set out for it. They are seen some fifty later.
     quiet: number = 45
-    places: number = 25
 
     -- Minutes for the farm, or it stays theirs.
     takes: number = 14
