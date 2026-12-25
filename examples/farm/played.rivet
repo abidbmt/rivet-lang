@@ -8,14 +8,14 @@ use again.{again, deaths, leaders, shows, Shows, OLD}
 use arena.{arena, heard, screen, rules}
 use field.{field}
 use bots.{bots}
-use body.{Stance}
+use rivet.person.{Stance}
 use told.{line}
 use look_over.{wall_here}
 use harm.{Hit, hits, launch}
 use measure.{pressed, struck}
 use numbers.{METRE, numbers}
-use pose.{Drawn, draw_body}
-use shapes.{shapes}
+use rivet.figure.{Drawn, draw_body}
+use rivet.shapes.{shapes}
 use shown.{hand}
 use others.{stance_of}
 use soldier.{Hands, Near, Soldier, facing, fallen, start}
@@ -147,7 +147,7 @@ client fn enemy_seen(me: Soldier, eye: Vector3) -> Vector3? {
             continue
         }
 
-        let chest = shapes(stance_of(other))[2].at.Position + metres(0, 0.12, 0)
+        let chest = shapes(stance_of(other), field)[2].at.Position + metres(0, 0.12, 0)
         let far = (chest - eye).Magnitude
 
         if far < least and field.sees(eye, chest) {
@@ -518,7 +518,7 @@ client remote fn shoot_at(id: int, count: int, aim: bool) {
 
     played = |hands, dt| {
         let target = screen.at.thing(id) ?? return
-        let chest = shapes(stance_of(target))[2].at.Position
+        let chest = shapes(stance_of(target), field)[2].at.Position
         let way = (chest - gun * numbers.man.gun.muzzle).Unit
         let look = gun.LookVector
         let left = math.atan2(-way.X, -way.Z) - math.atan2(-look.X, -look.Z)
@@ -613,7 +613,7 @@ test("a frame of no length, and a number that is none, leave no trace in a soldi
         near.body.at += near.body.velocity * dt
         near.body.stride += dt * 1.5
 
-        for joint in draw_body(figure, Stance(feet: near.body.at, near: near), field, dt).joints {
+        for joint in draw_body(figure, Stance(feet: near.body.at, near: near.person(), how: numbers.man), field, dt).joints {
             expect(math.isfinite(joint.X + joint.Y + joint.Z + joint.LookVector.X))
         }
     }
@@ -655,7 +655,7 @@ test("whoever crouches behind a stone wall is hidden by it") {
     for look in [-0.6, 0, 0.6] {
         near.body.pitch = look
 
-        for limb in shapes(Stance(feet: Vector3.zero, near: near)) {
+        for limb in shapes(Stance(feet: Vector3.zero, near: near.person(), how: numbers.man), field) {
             let turn = limb.at
             let half = limb.size / 2
             let top = turn.Y + math.abs(turn.RightVector.Y) * half.X + math.abs(turn.UpVector.Y) * half.Y + math.abs(turn.LookVector.Y) * half.Z
@@ -765,7 +765,7 @@ test("others see whether a soldier aims, is at the ready or runs") {
         var gun = CFrame()
 
         for _ in 1..60 {
-            gun = draw_body(figure, Stance(feet: man.near.body.feet(numbers.man.walking), near: near), field, 1 / 60).gun
+            gun = draw_body(figure, Stance(feet: man.near.body.feet(numbers.man.walking), near: near.person(), how: numbers.man), field, 1 / 60).gun
         }
 
         let eye = near.body.eye(near.body.feet(numbers.man.walking), 0, numbers.man.walking)

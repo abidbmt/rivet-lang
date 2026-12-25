@@ -94,6 +94,11 @@ pub fn send(number: int, to: number, back: number) {
 var now = 0
 let shaken: [int: int] = [:]
 
+-- From now on its crew minds that it is shot at.
+pub fn shot_at(number: int) {
+    shaken[number] = now + SHAKEN * RATE
+}
+
 -- Whether nobody shoots at a car, or is to be shot at by it. At home the crew mends it with an enemy in sight.
 fn calm(number: int) -> bool {
     if now <= (shaken[number] ?? 0) {
@@ -167,7 +172,7 @@ pub fn run_programs(tick: int) {
     now = tick
 
     for hit in hits {
-        shaken[hit.number] = tick + SHAKEN * RATE
+        shot_at(hit.number)
     }
 
     trips.retain(|trip| numbered(trip.number) != nil)

@@ -3,7 +3,7 @@ use battle.{machine_of, with_crew}
 use heron.{HERON}
 use hit.{Machine, new_machine, state}
 use front.{peace}
-use programs.{holder}
+use programs.{holder, shot_at}
 use seats.{GOES_ON, crew_of, man_led_by, numbered, take_seat}
 use things.{Car, Man, car_of, man_of}
 use vehicle.{Job}
@@ -148,13 +148,18 @@ test("an engine without water seizes in minutes, and sooner with the pedal down"
     expect(took[2] > 180 and took[2] < 420 and took[1] > took[2] * 1.5)
 }
 
-test("when the driver of a truck falls, a soldier takes the wheel") {
+test("when the driver of a truck falls it stands, and a soldier takes the wheel once nobody shoots at it") {
     peace = true
     let number = holder(.Truck, -300, -100)
     await task.wait(5)
     let machine = with_crew(car_now(number))
+    let (_, car) = numbered(number)!
     machine.men[part(machine, .Driver)]!.take(.Head, 6)
-    await task.wait(2)
+    shot_at(number)
+    await task.wait(9)
+    print(tells(number))
+    expect(not car.able.steers and car.motion.speed.Magnitude < 0.5)
+    await task.wait(6)
     print(tells(number))
     expect(car_now(number).able.steers and not man_in(number, 1)!.out)
 }

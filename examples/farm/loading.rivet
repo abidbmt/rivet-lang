@@ -1,6 +1,6 @@
 use dressed.{put_up}
 use kit.{Shapes, finished}
-use worn.{both_dressed}
+use uniforms.{both_dressed}
 
 -- Black, until the pictures of the soldiers and the gun are there. Roblox shows a body plain white before, can't
 -- load a SurfaceAppearance ahead, and loads one only for what the camera sees: so one of each side stands
