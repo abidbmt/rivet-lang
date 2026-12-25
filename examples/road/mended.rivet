@@ -2,8 +2,10 @@ use arena.{arena}
 use battle.{machine_of, with_crew}
 use heron.{HERON}
 use hit.{Machine, new_machine, state}
+use flying.{launch}
 use front.{peace}
 use programs.{holder, shot_at}
+use rounds.{SOLID}
 use seats.{GOES_ON, crew_of, man_led_by, numbered, take_seat}
 use things.{Car, Man, car_of, man_of}
 use vehicle.{Job}
@@ -83,6 +85,46 @@ test("a car with a holed radiator, a flat tyre and a wounded gunner comes home a
     for place in 1..3 {
         expect(man_in(number, place)!.wounds.bleeds == 0)
     }
+}
+
+test("a car whose engine and gun are both out is left, and with one of them it goes on") {
+    peace = true
+    let number = holder(.Heron, -300, -180)
+
+    -- Away from where it began, where its crew could mend it.
+    await task.wait(12)
+    let machine = with_crew(car_now(number))
+    machine.taken[part(machine, .Gun)] = 1000
+    await task.wait(8)
+    expect(not car_now(number).lost)
+    machine.taken[part(machine, .Engine)] = 1000
+    await task.wait(8)
+    print(tells(number))
+    expect(car_now(number).lost)
+}
+
+test("a crew of programs leaves a car that won't drive again at the next hit, and a player's crew doesn't") {
+    peace = true
+    let ana = await join("Ana")
+    await task.wait(1)
+    let ours = man_led_by(ana)!.seat!.car
+    let theirs = holder(.Heron, -300, -180)
+    await task.wait(2)
+
+    for number in [theirs, ours] {
+        let car = car_now(number)
+        let machine = with_crew(car)
+        machine.taken[part(machine, .Engine)] = math.huge
+
+        -- Into the nose from close by.
+        let at = car.motion.at
+        let from: Vector3 = at * Vector3(0, 1.4, -40)
+        launch(0, 0, SOLID, from, (at * Vector3(0, 1, 0) - from).Unit * 700)
+    }
+
+    await task.wait(0.5)
+    expect(car_now(theirs).lost)
+    expect(not car_now(ours).lost and car_now(ours).able.drive == 0)
 }
 
 test("a small fire is put out in time, and nobody puts out burning powder: they jump, and the wreck stays") {
