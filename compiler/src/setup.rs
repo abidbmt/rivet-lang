@@ -253,14 +253,7 @@ pub fn setup() -> Result<String, String> {
             out.push_str(&format!("{name} is already in {}\n", to.display()));
             continue;
         }
-        // A running rivet.exe can't be overwritten on Windows, but it can be
-        // renamed out of the way.
-        if dst.exists() {
-            let old = to.join(format!("{name}.old"));
-            let _ = std::fs::remove_file(&old);
-            let _ = std::fs::rename(&dst, &old);
-        }
-        std::fs::copy(&src, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
+        put_program(&src, &dst)?;
         out.push_str(&format!("copied {name} to {}\n", to.display()));
     }
 
@@ -298,6 +291,41 @@ pub fn setup() -> Result<String, String> {
     out.push_str(&install_neovim()?);
     out.push_str("\nOpen a new terminal, then: rivet new my-game\n");
     Ok(out)
+}
+
+/// Copies a program over an installed one, which may be running. Windows lets
+/// nobody overwrite or delete a running program, but it can be renamed out of
+/// the way: to `rivet.exe.old`, or `rivet.exe.old2` while an older one still
+/// runs under that name. Those no longer running are deleted.
+pub fn put_program(src: &Path, dst: &Path) -> Result<(), String> {
+    let olds = || (1..).map(|n| if n == 1 { String::new() } else { n.to_string() });
+    let old = |n: String| {
+        let mut name = dst.as_os_str().to_owned();
+        name.push(format!(".old{n}"));
+        PathBuf::from(name)
+    };
+    for past in olds().take(20).map(old) {
+        let _ = std::fs::remove_file(past);
+    }
+    let mut moved = None;
+    if dst.exists() {
+        let free = olds().map(old).find(|p| !p.exists()).unwrap();
+        std::fs::rename(dst, &free).map_err(|e| {
+            format!(
+                "{} can't be replaced ({e}): close what runs Rivet (`rivet dev`, VS Code), then try again",
+                dst.display()
+            )
+        })?;
+        moved = Some(free);
+    }
+    std::fs::copy(src, dst).map(|_| ()).map_err(|e| {
+        // The one that was there stays the installed one.
+        if let Some(moved) = moved {
+            let _ = std::fs::remove_file(dst);
+            let _ = std::fs::rename(moved, dst);
+        }
+        format!("{}: {e}", dst.display())
+    })
 }
 
 fn same_file(a: &Path, b: &Path) -> bool {
