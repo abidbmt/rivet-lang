@@ -1,5 +1,5 @@
 use rivet.act.{RATE}
-use aid.{homes}
+use aid.{at_home, homes}
 use chance.{bell}
 use crew.{angles, muzzle}
 use ground.{ground}
@@ -425,6 +425,8 @@ pub fn fight(fighter: Fighter, tick: int) {
 
     -- With nobody left to shoot at, he waits a while before he leaves a car that won't drive.
     fighter.beaten = if car.able.drive == 0 and car.able.steers and fighter.sure < 1 { fighter.beaten + 1 } else { 0 }
+
+    car.homeward = driver != nil and fighter.plan == .Limps and not at_home(car)
 
     if driver == nil {
         return
