@@ -2,6 +2,7 @@ use rules.{Prize, GONDOLAS, UP, needle, radians, gondola_turn, coins_text, ticke
 use look.{RED, BRASS, STEEL, SKY, PANEL, LIGHT, DIM, GOLD, TICKET}
 use purse.{Purse, board, since_opened}
 use fair.{Hands, DIAL_AT}
+use rivet.keycap.{keycap}
 use rivet.note.{note}
 use rivet.text.{ordinal}
 
@@ -141,18 +142,20 @@ client {
                 label(prize_text(prize), LIGHT, 22)
             }
 
-            Frame(Visible: not by_touch(), Size: UDim2(1, 0, 0, 22), BackgroundTransparency: 1) {
-                InputActionLabel(InputAction: Hands.work, Size: UDim2(0, 22, 0, 22), TextColor3: LIGHT)
+            Frame(Visible: not by_touch(), Size: UDim2(1, 0, 0, 26), BackgroundTransparency: 1) {
+                UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 6), VerticalAlignment: .Center)
+                keycap(Hands.work, high: 24)
 
                 TextLabel(
                     Text: "Swing, buy or choose where you stand",
-                    Position: UDim2(0, 28, 0, 0),
-                    Size: UDim2(1, -28, 1, 0),
+                    Size: UDim2(0, 0, 1, 0),
                     BackgroundTransparency: 1,
                     TextColor3: DIM,
                     TextScaled: true,
                     TextXAlignment: .Left,
-                )
+                ) {
+                    UIFlexItem(FlexMode: .Fill)
+                }
             }
         }
 

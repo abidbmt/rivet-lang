@@ -3,6 +3,7 @@ use look.{PANEL, LIGHT, DIM, GOLD, gem_colour}
 use hoard.{Hoard, Digger, diggers}
 use market.{Hands}
 use trading.{Trader}
+use rivet.keycap.{keycap}
 use rivet.note.{note}
 
 client fn digger_text(digger: Digger) -> string {
@@ -54,18 +55,20 @@ client fn gem_box(gem: Gem) -> Frame {
 }
 
 client fn hint(action: InputAction, text: string) -> Frame {
-    Frame(Visible: not by_touch(), Size: UDim2(1, 0, 0, 22), BackgroundTransparency: 1) {
-        InputActionLabel(InputAction: action, Size: UDim2(0, 22, 0, 22), TextColor3: LIGHT)
+    Frame(Visible: not by_touch(), Size: UDim2(1, 0, 0, 26), BackgroundTransparency: 1) {
+        UIListLayout(FillDirection: .Horizontal, Padding: UDim(0, 6), VerticalAlignment: .Center)
+        keycap(action, high: 24)
 
         TextLabel(
             Text: text,
-            Position: UDim2(0, 28, 0, 0),
-            Size: UDim2(1, -28, 1, 0),
+            Size: UDim2(0, 0, 1, 0),
             BackgroundTransparency: 1,
             TextColor3: DIM,
             TextScaled: true,
             TextXAlignment: .Left,
-        )
+        ) {
+            UIFlexItem(FlexMode: .Fill)
+        }
     }
 }
 
@@ -132,7 +135,7 @@ client {
         Frame(
             AnchorPoint: Vector2(0, 1),
             Position: UDim2(0, 16, 1, -16),
-            Size: UDim2(0, 320, 0, 150),
+            Size: UDim2(0, 320, 0, 170),
             BackgroundColor3: PANEL,
             BackgroundTransparency: 0.35,
         ) {

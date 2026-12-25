@@ -10,6 +10,7 @@ use look.{side_color, PICKED, PAPER, STENCIL, AIM, CAN, CANNOT, GRASS, ROCK, WOO
 use view.{eye}
 use map.{ACROSS, Block, all_rocks, all_woods}
 use ground.{CELL}
+use rivet.keycap.{keycap}
 use rivet.window.{fit}
 
 -- What lies over the picture: a sign over each squad, by which one reads the battle and picks, the three places, a
@@ -277,7 +278,7 @@ client fn call(text: string) -> Frame {
         -- By touch the button says "Look" itself.
         TextLabel(
             Text: if by_touch { text } else { "{text}. Look:" },
-            Size: UDim2(1, if by_touch { 0 } else { -32 }, 0, 0),
+            Size: UDim2(1, if by_touch { 0 } else { -76 }, 0, 0),
             AutomaticSize: .Y,
             TextWrapped: true,
             BackgroundTransparency: 1,
@@ -286,12 +287,7 @@ client fn call(text: string) -> Frame {
             Font: .Sarpanch,
         )
 
-        InputActionLabel(
-            InputAction: Call.look,
-            Visible: not by_touch,
-            Size: UDim2(0, 26, 0, 26),
-            TextColor3: PICKED,
-        )
+        keycap(Call.look, high: 24)
     }
 }
 
