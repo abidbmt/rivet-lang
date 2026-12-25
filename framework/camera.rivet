@@ -301,7 +301,7 @@ let close = OverlapParams.new()
 let CLEAR = 0.88
 let TOUCHES = 5          -- so near the camera nothing of it is left, in studs: even a little would veil half the picture
 let APART = 9            -- and from here on it is only as clear as `CLEAR`
-let STAYS = 0.4          -- seconds it stays clear after it was in the way, so that it doesn't come and go
+let STAYS = 1.2          -- seconds it stays clear after it was in the way, so that it doesn't come and go
 let NEAR = 5.5           -- studs around a place so many studs before the camera
 let BEFORE = 3
 
@@ -352,6 +352,9 @@ pub struct Views {
     -- The tag of what turns see-through while it stands between the camera and the player, or right before the camera:
     -- pillars, trees, lamps.
     clears: string = ""
+
+    -- Where else that turns see-through, for a game to set each frame: before whoever the player fights, say.
+    sees: [Vector3] = []
 
     -- For a game with Roblox's own camera: that has the picture whenever no rule wants it, as after two seconds that show
     -- who caught the player. The picture goes dark for a blink on its way back, and the player looks where they did before.
@@ -531,8 +534,14 @@ pub struct Views {
             before.add(part)
         }
 
-        for part in body {
-            let way = view.from + part - eye
+        let places = body.map(|part| view.from + part)
+
+        for place in self.sees {
+            places.push(place)
+        }
+
+        for place in places {
+            let way = place - eye
             var from = eye
 
             for _ in 1..3 {
