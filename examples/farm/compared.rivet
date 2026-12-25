@@ -8,6 +8,7 @@ use played.{fight_on, shot_soon}
 use rivet.act.{RATE}
 use shown.{hand}
 use soldier.{fallen}
+use rivet.worn.{model_of}
 use view.{away}
 
 -- Whether a replay shows what a screen showed: every frame of the last seconds before a death, on the screen of
@@ -65,8 +66,36 @@ client fn frame(moment: number) -> Frame {
     Frame(moment: moment, eye: camera.CFrame, view: camera.FieldOfView, gun: camera.CFrame.ToObjectSpace(hand!.root.CFrame), others: others)
 }
 
+-- What each of the others wears, and how many got a new model within half a second, at the most. One who comes back
+-- into the fight does. To copy everybody's is a pause that one sees.
+client let wearing: [int: Model] = [:]
+client let new_at: [number] = []
+client var new_models = 0
+
+client fn see_models() {
+    for man in screen.things() {
+        let model = model_of(man.id) ?? continue
+
+        if let before = wearing[man.id] {
+            if before != model {
+                new_at.push(os.clock())
+            }
+        }
+
+        wearing[man.id] = model
+    }
+
+    new_at.retain(|at| os.clock() - at < 0.5)
+    new_models = math.max(new_models, new_at.len())
+}
+
+client remote fn models_again() -> int {
+    new_models
+}
+
 client {
     looks.push(|| {
+        see_models()
         let me = screen.own() ?? return
 
         if hand == nil {
@@ -234,8 +263,10 @@ test("a replay shows what the screen showed") {
         }
     }
 
-    print(told(off))
+    let again = await models_again(ana)
+    print("{told(off)}; {again} new models at once")
     expect(off.eye.len() > 50 and is_exact(off, 0.1))
+    expect(again <= 3)
 }
 
 -- Two players fight each other, and whoever falls sees the other's eyes too.

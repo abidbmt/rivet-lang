@@ -596,6 +596,7 @@ client fn draw(dt: number) {
 
 - `nearer` is the same number as in your `Rules`, which has none here, so 0: how many steps newer the place is than the look.
 - `show_shot` and `show_hit` make a gun jump and throw whoever is hit. Call them where the game hears of it.
+- `start_over()` is for a cut to another moment, when a replay begins or ends: everybody stands on new feet, and nothing of a fall or a hit goes on. They keep their models. `draw_only` with nobody in it would throw those away, and to copy them again is a pause that one sees. `hide_man(id)`, in place of `draw_man`, is for one who isn't to be seen for a while.
 - A bullet meets what is drawn: `limbs_met` of `rivet.shapes`, instead of `limbs`, gives head, chest and legs of that same body.
 
 The model is one Model with a `RootPart` that holds the bones, and four meshes on them, the finest first. [The farm's](../../examples/farm/art/soldier.rbxm) is one to take, from Microsoft Rocketbox, and [uniforms.rivet](../../examples/farm/uniforms.rivet) gives it another cloth. The steps are measured from recordings of people, whose makers want to be named: copy the lines of `soldier.rbxm` and of `others.rivet` in [the farm's credits.toml](../../examples/farm/credits.toml).

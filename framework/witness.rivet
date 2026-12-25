@@ -1663,6 +1663,11 @@ pub struct Scene[N, O, K, H, E] {
         self.here >= tick
     }
 
+    -- Whether nothing of it waits to be read. What does is read when it is first asked for, all in that frame.
+    fn is_read(self) -> bool {
+        self.left.len() == 0
+    }
+
     -- As the server had it at a step.
     fn had(self, tick: number) -> SceneView {
         SceneView(tick: tick, shown: tick, present: tick, known: tick + EVERY)

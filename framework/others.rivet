@@ -38,7 +38,7 @@ use rivet.figures.{Body, Eye, draw_far, drawn_all, goes_along, shares}
 use rivet.person.{Seen, Stance, glanced}
 use rivet.rifle.{Handling}
 use rivet.walk.{Ground, Walls}
-use rivet.worn.{all_shown, has_room, show, take_away, wear, wears}
+use rivet.worn.{all_shown, has_room, hide, is_shown, keep_only, move_anew, show, wear, wears}
 
 client var bodies: [int: Body] = [:]
 
@@ -58,6 +58,9 @@ pub struct Drawing[G, N] {
     nearer: int
     dt: number
     eye: Eye
+
+    -- Whether it goes on the screen, or is only worked out: a replay runs its first moments ahead unseen.
+    shows: bool = true
 }
 
 client fn body_of(id: int, feet: Vector3) -> Body {
@@ -79,7 +82,7 @@ client fn draw_cheap[N: Seen, O, K, H, G](man: Thing[N, O, K, H], now: Drawing[G
     if let body = bodies[man.id] {
         body.late += now.dt
 
-        if body.rests > 0 {
+        if body.rests > 0 and is_shown(man.id) {
             body.rests -= 1
             return true
         }
@@ -94,7 +97,10 @@ client fn draw_cheap[N: Seen, O, K, H, G](man: Thing[N, O, K, H], now: Drawing[G
         return false
     }
 
-    show(man.id, body, size, seen, body.late)
+    if now.shows {
+        show(man.id, body, size, seen, body.late)
+    }
+
     body.late = 0
     true
 }
@@ -118,8 +124,25 @@ pub client fn draw_man[N: Seen, O, K, H, G: Ground + Walls](man: Thing[N, O, K, 
     let size = now.eye.size(stance.feet)
     let seen = now.eye.sees(stance.feet)
     draw_far(body, stance, now.ground, now.dt, size, seen)
-    show(man.id, body, size, seen, now.dt)
+
+    if now.shows {
+        show(man.id, body, size, seen, now.dt)
+    }
+
     body.late = 0
+}
+
+-- As after a cut in a film, when a replay begins or ends: everybody stands on new feet, and nothing of the moment
+-- before goes on in them. They keep their models, since to put on a new one takes a millisecond each.
+pub client fn start_over() {
+    bodies.clear()
+    move_anew()
+}
+
+-- One who isn't to be seen in this frame but will be again, so their model stays: `there` of `draw_only` says yes.
+pub client fn hide_man(id: int) {
+    bodies.remove(id)
+    hide(id)
 }
 
 -- After everybody is drawn: whoever isn't among these is no longer.
@@ -127,10 +150,10 @@ pub client fn draw_only(how: Handling, there: fn(int) -> bool) {
     for (id, _) in bodies {
         if not there(id) {
             bodies.remove(id)
-            take_away(id)
         }
     }
 
+    keep_only(there)
     all_shown()
     drawn_all(how)
 }

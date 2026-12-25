@@ -41,6 +41,18 @@ pub struct Worn {
 
     -- A fallen body that lies still is written once.
     lies: bool = false
+
+    -- Whether the place and the pose are of the moment that goes on, and not from before a cut.
+    shown: bool = false
+
+    fn anew(self) {
+        self.shown = false
+        self.step = nil
+        self.pace = nil
+        self.now = []
+        self.mixed = 1
+        self.lies = false
+    }
 }
 
 -- Seconds in which the limbs go over from one way of going to another, far away.
@@ -90,6 +102,10 @@ pub client fn wears(id: int) -> bool {
     worn[id] != nil
 }
 
+pub client fn is_shown(id: int) -> bool {
+    worn[id]?.shown ?? false
+}
+
 -- What a soldier wears from now on: a Model with a `RootPart` that holds the bones, and the four meshes `MeshBody1` to
 -- `MeshBody4`, the finest first.
 pub client fn wear(id: int, body: Model) {
@@ -101,6 +117,7 @@ pub client fn wear(id: int, body: Model) {
 pub client fn show(id: int, body: Body, pixels: number, seen: bool, dt: number) {
     let man = worn[id] ?? return
     let size = size_of(pixels)
+    man.shown = true
 
     if size != man.size {
         if man.size > 0 {
@@ -148,7 +165,7 @@ pub client fn show(id: int, body: Body, pixels: number, seen: bool, dt: number) 
 
         step.bones
     } else {
-        if figure.waits > 0 and not mixes {
+        if figure.waits > 0 and not mixes and man.now.len() > 0 {
             return
         }
 
@@ -209,9 +226,29 @@ pub client fn model_of(id: int) -> Model? {
     worn[id]?.model
 }
 
-pub client fn take_away(id: int) {
-    if let man = worn[id] {
-        man.model.Destroy()
-        worn.remove(id)
+-- Nobody goes over from the pose they had: the next one is another moment's.
+pub client fn move_anew() {
+    for (_, man) in worn {
+        man.anew()
+    }
+}
+
+pub client fn hide(id: int) {
+    let man = worn[id] ?? return
+
+    if man.size > 0 {
+        man.sizes[man.size].Transparency = 1
+        man.size = 0
+        man.anew()
+    }
+}
+
+-- Whoever isn't among these is no longer.
+pub client fn keep_only(there: fn(int) -> bool) {
+    for (id, man) in worn {
+        if not there(id) {
+            man.model.Destroy()
+            worn.remove(id)
+        }
     }
 }
