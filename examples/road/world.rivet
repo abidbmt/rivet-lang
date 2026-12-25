@@ -108,6 +108,9 @@ client fn plant(world: Folder, stood: [Stood]) {
             if let picture = copied(far, one.at, Vector3.one * one.size) {
                 put(one.at.Position, whole, picture)
             }
+        } else if string.sub(one.name, -5) == "Wires" {
+            -- Thinner than a point of the picture, a wire far off is a row of dots.
+            put(one.at.Position, whole)
         } else {
             -- A house is drawn whole from everywhere: it is what one knows a place by.
             show(world, whole)
@@ -191,9 +194,6 @@ pub client fn build(land: Valley) {
         await plant(world, things[from]!)
     }
 
-    for one in line_beyond(land) {
-        show(world, copies(one.name, one.at, Vector3.one * one.size))
-    }
-
+    await plant(world, line_beyond(land))
     await draw_hills(world, hills_of(land.country))
 }

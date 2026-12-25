@@ -20,6 +20,7 @@ let LEAD = 0.1
 -- The aircraft's own computer gives half of a pull at once and the rest over two seconds, and lets go of it as slowly. A
 -- pilot pulls more at first, and pushes to stop: so much for each g that is missing, up to so many.
 let SURE = 1.5
+let LATE = 0.4
 let FIRMLY = 4.0
 let ROLL = 4.5
 let ROLL_FROM = 0.4
@@ -50,6 +51,9 @@ pub struct Helper {
     rate: Vector3 = Vector3.zero
     asked: Vector3 = Vector3.zero
     long: Vector3 = Vector3.zero
+
+    -- How much of the rolling a key does, 0 to 1. Then the wings don't wait for the pull.
+    rolled: number = 0
 }
 
 -- How fast the circle itself turns: who keeps it on a turning aircraft gets the nose there, not behind it. A
@@ -73,6 +77,9 @@ pub struct Both {
     -- Where the nose was, and how far the circle still is from it from before the key.
     nose: Vector3 = Vector3.zero
     rest: Vector3 = Vector3.zero
+
+    -- How much of the nose's way the circle goes along: all of it while a key pulls or the mouse asks for nothing.
+    along: number = 1
 }
 
 -- How far from the nose the mouse has to bring the circle to steer again, in degrees.
@@ -101,7 +108,7 @@ pub fn turned(both: Both, body: Body, inside: Inside) -> CFrame {
 
     let nose = leads(body, inside)
     let around = both.nose.Cross(nose)
-    if around.Magnitude > 0.000001 { CFrame.fromAxisAngle(around.Unit, both.nose.Angle(nose)) } else { CFrame() }
+    if around.Magnitude > 0.000001 { CFrame.fromAxisAngle(around.Unit, both.nose.Angle(nose) * both.along) } else { CFrame() }
 }
 
 -- What the keys say goes over what else steers, each on its own axis. A key is all or nothing: a hand would take a fifth
@@ -125,12 +132,12 @@ pub fn fly_both(near: Near, circle: Vector3, push: Vector2, both: Both, stick: S
         both.flies = true
         both.nose = nose
         both.rest = aim - nose
+        both.along = 1
         helper.asked = Vector3.zero
         helper.long = Vector3.zero
     }
 
     if both.flies {
-        -- As far from the nose as it was, whatever the nose did.
         let turn = turned(both, near.body, near.inside)
         aim = turn * aim
         both.rest = turn * both.rest
@@ -143,12 +150,17 @@ pub fn fly_both(near: Near, circle: Vector3, push: Vector2, both: Both, stick: S
         let goal = (aim - rest).Unit
         let off = math.deg(goal.Angle(nose))
         asks = math.clamp((off - TAKES_OVER * 0.7) / 1.5, 0, 1)
+
+        -- With no key that pulls, the nose goes to where the mouse put the circle, as ever.
+        both.along = math.max(1 - asks, math.min(math.abs(both.keys.Y) * 2, 1))
         helper.aim = goal
         helper.rate = Vector3.zero
+        helper.rolled = math.abs(both.keys.X)
         fly_to(near, goal, stick, helper)
 
         if not pressed and both.keys.Magnitude < 0.05 and (grounded or off > TAKES_OVER) {
             both.flies = false
+            helper.rolled = 0
         }
     } else {
         fly_to(near, aim, stick, helper)
@@ -278,9 +290,11 @@ pub fn fly_to(near: Near, to_where: Vector3, stick: Stick, helper: Helper? = nil
     let sure = math.clamp((lift.Magnitude - 0.15) / 0.5, 0, 1) * math.abs(turn) / (math.abs(turn) + ROLL_FROM)
     stick.roll = math.clamp(turn * ROLL * sure / 5.375, -1, 1)
 
-    -- The pull waits until the lift points there, all but a small part.
+    -- The pull waits until the lift points there, all but a small part. While a key rolls it on, the pull has to begin
+    -- before that, for the aircraft takes a while to give it.
     let pull = wide * x + high * y
-    let along = pull.Dot(up)
+    let by_then = -body.spin.X * LATE * (helper?.rolled ?? 0)
+    let along = pull.Dot(up) * math.cos(by_then) - pull.Dot(right) * math.sin(by_then)
     let load = if along < 0 { along } else { along + (pull.Magnitude - along) * 0.15 * math.max(math.cos(turn), 0) }
     let least = if math.abs(turn) > 1.2 { 0.0 } else { -PUSH }
     let wants = math.max(load, least)
@@ -781,27 +795,51 @@ test("keys and mouse don't fight over it") {
     expect(off() < 1)
 }
 
-test("a key and the mouse together: A rolls, the mouse pulls") {
-    let near = Near(body: Body(at: Vector3(0, 3000 / STUD, 0), speed: Vector3(0, 0, -250), power: 60))
+test("a key and the mouse together: A rolls, and the pull goes to the circle") {
+    let near = Near(body: Body(at: Vector3(0, 3000 / STUD, 0), speed: Vector3(0, 0, -230), power: 60))
     let stick = Stick(throttle: 0.77)
     let helper = Helper()
     let both = Both()
+    let circle = aim_at(0, 22)
     var aim = aim_at(0, 0)
     var rolled = 0.0
-    var most = 0.0
+    var upright = 0.0
+    var on_its_back = 0.0
 
-    for tick in 1..150 {
-        if tick == 60 {
-            aim = aim_at(0, 12)
+    -- A for six seconds, the mouse after half of the first, and then nothing for three.
+    for tick in 1..540 {
+        if tick == 30 {
+            aim = circle
         }
 
-        aim = fly_both(near, aim, Vector2(if tick > 30 { -1 } else { 0 }, 0), both, stick, helper)
+        let held = tick <= 360
+        aim = fly_both(near, aim, Vector2(if held { -1 } else { 0 }, 0), both, stick, helper)
         fly(near.body, near.inside, stick, 1 / 60, PARTS)
-        rolled += math.abs(math.deg(near.body.spin.X)) / 60
-        most = math.max(most, near.inside.load)
+
+        if held {
+            rolled += math.abs(math.deg(near.body.spin.X)) / 60
+        }
+
+        -- Once round first: the pull takes a while to come.
+        if held and tick > 120 {
+            let leans = math.abs(math.deg(bank(near.body)))
+
+            if leans < 20 {
+                upright = math.max(upright, near.inside.load)
+            } else if leans > 160 {
+                on_its_back = math.max(on_its_back, near.inside.load)
+            }
+        }
     }
 
-    print("A for two seconds: {one(rolled)} degrees rolled, with the mouse 12 degrees up {one(most)} g")
-    expect(rolled > 200)
-    expect(most > 2.5)
+    let (_, _, back) = axes(near.body)
+    let off = math.deg((back * -1).Angle(circle))
+    print("A for six seconds: {math.round(rolled)} degrees rolled, {one(upright)} g upright and {one(on_its_back)} on its back, let go for three: {one(off)} degrees from the circle")
+    expect(rolled > 900)
+    expect(upright > 4)
+    expect(on_its_back < 2.2)
+
+    -- The circle stayed where the mouse had put it.
+    expect(math.deg(aim.Angle(circle)) < 6)
+    expect(math.deg((back * -1).Angle(aim)) < 2)
 }

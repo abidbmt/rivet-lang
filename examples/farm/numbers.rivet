@@ -60,6 +60,12 @@ pub struct Fighting {
     wounded_for: number = 4.5
     ducks_for: number = 1.6
 
+    -- Who is hit in the open, or nearly, lies down when what is there to get behind is farther than so many metres, and
+    -- gets up again after about so many seconds.
+    lies_hit_from: number = 4
+    lies_from: number = 8
+    lies_for: number = 5
+
     -- How far off the first shot is meant, in degrees, how far the later ones, and how long that takes.
     first_off: number = 3
     later_off: number = 0.45
@@ -70,6 +76,12 @@ pub struct Fighting {
 
     -- Seconds they stand and fire when they see somebody first, before they look for cover.
     fires_first: number = 1.8
+
+    -- So many go with each player of theirs.
+    go_with: int = 2
+
+    -- Each mate who minds an enemy already makes him seem so many metres farther to the next.
+    spreads: number = 8
 
     -- So many bots fire at one enemy at once; the others move.
     at_once: int = 2

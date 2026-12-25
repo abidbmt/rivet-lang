@@ -36,16 +36,20 @@ client fn square_at(at: Vector3) -> Square {
     square
 }
 
--- What stands at a place, in metres: its shapes, and its picture.
-pub client fn put(at: Vector3, whole: [MeshPart], picture: MeshPart) {
+-- What stands at a place, in metres: its shapes, and its picture if it is seen from far off.
+pub client fn put(at: Vector3, whole: [MeshPart], picture: MeshPart? = nil) {
     let square = square_at(at)
 
     for part in whole {
         part.Parent = square.near
     }
 
-    picture.Parent = square.far
-    square.parts += whole.len() + 1
+    square.parts += whole.len()
+
+    if let picture = picture {
+        picture.Parent = square.far
+        square.parts += 1
+    }
 }
 
 -- Which squares are shown whole, by how large they are in the picture. Some of them each frame, so that whoever puts
