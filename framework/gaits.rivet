@@ -41,11 +41,21 @@ struct Gait {
     figure: Drawn = Drawn()
     made: int = 0
     steps: [Stride] = []
+
+    -- When somebody last took a step of it.
+    used: number = 0
 }
 
 let WAYS = 8
 let PITCH = 0.25    -- radians from one to the next
 client let gaits: [Going: Gait] = [:]
+
+-- So many gaits are kept, each about 200 KB: in an hour the soldiers of a battle go in hundreds of ways, and one
+-- that nobody goes any more is made again within a quarter of a second.
+let KEPT = 48
+
+-- Nobody's gait goes while it is in use, however many there are.
+let IN_USE = 5.0
 
 -- A flat place, for making them.
 struct Flat: Ground + Walls {
@@ -107,9 +117,33 @@ pub fn pace_of(near: Person, raised: number, how: Handling) -> Going? {
 }
 
 client fn gait_for(pace: Going) -> Gait {
-    let known = gaits[pace] ?? Gait(pace: pace)
-    gaits[pace] = known
-    known
+    let known = gaits[pace]
+
+    if known == nil and gaits.len() >= KEPT {
+        forget()
+    }
+
+    let gait = known ?? Gait(pace: pace)
+    gait.used = os.clock()
+    gaits[pace] = gait
+    gait
+}
+
+-- Lets go of the gait that nobody has gone for the longest time.
+client fn forget() {
+    var oldest = os.clock() - IN_USE
+    var last: Gait? = nil
+
+    for (_, gait) in gaits {
+        if gait.used < oldest {
+            oldest = gait.used
+            last = gait
+        }
+    }
+
+    if let last = last {
+        gaits.remove(last.pace)
+    }
 }
 
 fn posed(pose: Pose, by: CFrame) -> Pose {

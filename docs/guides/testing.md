@@ -637,6 +637,48 @@ fault 1: something grows without end
   Instances on the server: 1273 in minutes 16 to 25, 2471 in minutes 36 to 45, 1800 more of Part "Mark"
 ```
 
+`MB` counts all of it, the players' sides too. When it climbs and no list is named, look for a map the game fills with what it makes once and uses again: it is full only when everything has been seen, which takes hours. The farm kept the steps of soldiers far away for each speed, way and height of the look, 200 KB each. Say how many stay, and let go of the one used longest ago:
+
+```rivet,new
+struct Drawing {
+    of: string
+    used: number = 0
+}
+
+let KEPT = 50
+
+client let drawings: [string: Drawing] = [:]
+
+client fn drawing(of: string) -> Drawing {
+    let there = drawings[of]
+
+    if there == nil and drawings.len() >= KEPT {
+        var oldest = ""
+        var used = math.huge
+
+        for (name, one) in drawings {
+            if one.used < used {
+                oldest = name
+                used = one.used
+            }
+        }
+
+        drawings.remove(oldest)
+    }
+
+    let one = there ?? Drawing(of: of)
+    one.used = os.clock()
+    drawings[of] = one
+    one
+}
+
+client {
+    print(drawing("oak").of)
+}
+```
+
+What a list keeps for each player or bot, by their id, goes into their own struct: it goes with them.
+
 ## What always holds
 
 Some things hold whatever happens: nobody stands in a wall, a tank is never below empty. Say each once, in the game, and every test asks it in every frame:
