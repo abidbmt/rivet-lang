@@ -1,0 +1,133 @@
+-- Smoke behind what flies: the missiles', the flares', and that of an aircraft that was hit.
+
+pub asset struct Clouds {
+    @id("rbxasset://textures/particles/smoke_main.dds")
+    smoke: Image
+}
+
+-- Smoke along a way: a puff every so many studs, each from a place of its own, since something as fast as a missile is 60
+-- studs farther in the next frame. Puffs less than half of their width apart run together, wider apart they show as beads.
+pub struct Smoke {
+    mouths: [ParticleEmitter]
+    next: int = 1
+    each: number
+    last: Vector3? = nil
+
+    -- How clear a puff is as it comes, 0 to 1.
+    clears: number
+
+    -- `off` studs from the eye. A little farther apart far off, but not much: who shot flies past there two seconds later.
+    fn along(self, to: Vector3, off: number) {
+        let from = self.last ?? to
+        let way = to - from
+        let each = math.max(self.each * math.clamp(off / 250, 1, 1.4), way.Magnitude / self.mouths.len())
+        let many = math.floor(way.Magnitude / each + 0.001)
+
+        if many < 1 {
+            self.last = from
+            return
+        }
+
+        let step = way.Unit * each
+
+        for k in 1..many {
+            let mouth = self.mouths[self.next]
+            self.next = self.next % self.mouths.len() + 1
+
+            if let at = mouth.Parent as? Attachment {
+                at.WorldPosition = from + step * k
+                mouth.Emit(1)
+            }
+        }
+
+        self.last = from + step * many
+    }
+
+    -- It stops here, and goes on elsewhere. What is there stays until it has thinned out.
+    fn stop(self) {
+        self.last = nil
+    }
+
+    -- Puffs as clear as `clear` from now on, 0 to 1. Only when that changes by a twentieth.
+    fn thin(self, clear: number) {
+        if math.abs(clear - self.clears) < 0.05 {
+            return
+        }
+
+        self.clears = clear
+
+        for mouth in self.mouths {
+            mouth.Transparency = thins(clear)
+        }
+    }
+
+    fn clear(self) {
+        self.last = nil
+
+        for mouth in self.mouths {
+            mouth.Clear()
+        }
+    }
+}
+
+pub client fn unseen() -> Part {
+    Part(
+        Size: Vector3.one,
+        Transparency: 1,
+        Anchored: true,
+        CanCollide: false,
+        CanQuery: false,
+        CanTouch: false,
+        CastShadow: false,
+        Parent: workspace,
+    )
+}
+
+client fn thins(clear: number) -> NumberSequence {
+    NumberSequence([
+        NumberSequenceKeypoint(0, clear),
+        NumberSequenceKeypoint(0.3, math.lerp(clear, 1, 0.45), 0.08),
+        NumberSequenceKeypoint(1, 1),
+    ])
+}
+
+-- Puffs that start `small` studs wide, are `large` after so many seconds, and thin out all the while.
+pub client fn smoke(color: Color3, many: int, each: number, small: number, large: number, clear: number, seconds: number) -> Smoke {
+    let holder = unseen()
+
+    let mouths: [ParticleEmitter] = []
+
+    for _ in 1..many {
+        mouths.push(
+            ParticleEmitter(
+                Texture: Clouds.smoke,
+                Color: ColorSequence(color),
+                LightInfluence: 1,
+                LightEmission: 0.1,
+                Size: NumberSequence([
+                    NumberSequenceKeypoint(0, small),
+                    NumberSequenceKeypoint(0.06, math.lerp(small, large, 0.6)),
+                    NumberSequenceKeypoint(1, large, large * 0.2),
+                ]),
+                Transparency: thins(clear),
+                -- Nearly alike, so that no puff outlives those beside it, and slow, so that none leaves them.
+                Lifetime: NumberRange(seconds * 0.94, seconds),
+                Speed: NumberRange(0, 1.2),
+                SpreadAngle: Vector2(180, 180),
+                Rotation: NumberRange(0, 360),
+                RotSpeed: NumberRange(-12, 12),
+                Enabled: false,
+                Parent: Attachment(Parent: holder),
+            ),
+        )
+    }
+
+    Smoke(mouths: mouths, each: each, clears: clear)
+}
+
+-- The last puffs thin out where they are, and then it is gone.
+pub client fn leave(smoke: Smoke, seconds: number) {
+    if let holder = smoke.mouths[1].Parent?.Parent {
+        Debris.AddItem(holder, seconds)
+    }
+}

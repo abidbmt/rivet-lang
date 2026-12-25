@@ -12,7 +12,7 @@ In the folder it asks the same, and what only time makes wrong: a pull request
 said to wait that has landed, a date that has passed, a task under "Start now"
 that runs, a build that has a newer one, a request to the PC that is done, has
 a later one or waits for days, and a copy that isn't the repository's. Each finding is one
-line. The daily run mends them (overhaul/said/README.md in the folder).
+line. Who looks for what was forgotten mends them (overhaul/said/README.md in the folder).
 
 A page that tells what was true on its day is left out: docs/changed/,
 decisions/, the watch's log, and a task's page once its thread has ended.
@@ -33,6 +33,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HISTORY = ("docs/changed/", "decisions/", "decisions.md", "platform/log.md")
 # A folder that a command makes, and an example of a name.
 MADE = ("compiler/target/", "site/pages.json", "site/build", ".github/workflows/rivet.yml", "decisions/2026-12-15-0421", "docs/docs-tour.")
+# What a line says of a thread that has ended, so it isn't told again.
+ENDED = re.compile(r"\b([Dd]one|ended|answered|finished)\b")
+# A request with several runs brings its results one by one: this long after the last, it is done.
+QUIET = 30 * 60
 NAME = re.compile(r"`([A-Za-z_][\w.]*)(?:\([^`]*\))?` (?:in|of|from) \[?`([\w./-]+\.(?:rivet|rs|py|toml|yml|luau))`")
 MONTHS = "January February March April May June July August September October November December".split()
 
@@ -128,7 +132,7 @@ class Folder:
         # What main has is asked anew: a page that is right about the newest merge would look wrong.
         git("fetch", "--quiet", "origin", "main")
         self.landed = {int(n) for n in re.findall(r"\(#(\d+)\)$", git("log", "--format=%s", "origin/main"), re.M)}
-        # Each thread's id, whether it has ended, and its title: the daily run writes them down.
+        # Each thread's id, whether it has ended, and its title, as `said.py threads` wrote them down.
         self.threads = {}
         if os.path.exists(f"{self.overhaul}/said/threads.tsv"):
             for line in open(f"{self.overhaul}/said/threads.tsv", encoding="utf-8"):
@@ -238,9 +242,10 @@ class Folder:
                         what = "runs" if known[0] == "open" else "has ended"
                         self.say(page, n, f"{m[1]} is under \"Start now\" and {what}: \"{known[1]}\"")
             if part.startswith("Running"):
-                for title in re.findall(r"\"([^\"]+)\"", line):
+                for m in re.finditer(r"\"([^\"]+)\"", line):
+                    said = ENDED.search(line[max(0, m.start() - 200):m.end() + 60])
                     for state, name in self.threads.values():
-                        if name == title.rstrip(",.") and state == "resolved":
+                        if name == m[1].rstrip(",.") and state == "resolved" and not said:
                             self.say(page, n, f"\"{name}\" is under \"Running\" and has ended")
 
     def builds(self):
@@ -277,7 +282,9 @@ class Folder:
         waiting = {os.path.basename(f)[:-3] for f in glob.glob(f"{folder}/queue/[0-9]*.md")}
         done = set(os.listdir(f"{folder}/done"))
         top = os.listdir(self.top)
-        done_here = {q for q in waiting if q in done or any(f.startswith(q) and not f[len(q):len(q) + 1].isdigit() for f in top)}
+        results = {q: [f for f in top if f.startswith(q) and not f[len(q):len(q) + 1].isdigit()] for q in waiting}
+        running = {q for q, files in results.items() if any(time.time() - os.path.getmtime(f"{self.top}/{f}") < QUIET for f in files)}
+        done_here = {q for q in waiting - running if q in done or results[q]}
         if done_here:
             self.say(f"{folder}/queue", 0, f"{len(done_here)} of {len(waiting)} requests have their results and stand here still: "
                      + ", ".join(sorted(done_here)[:6]) + (" …" if len(done_here) > 6 else ""))
@@ -285,7 +292,7 @@ class Folder:
         for q in waiting | done:
             if m := re.match(r"(.*)-(\d+)$", q):
                 last[m[1]] = max(last[m[1]], int(m[2]))
-        for q in sorted(waiting - done_here):
+        for q in sorted(waiting - done_here - running):
             m = re.match(r"(.*)-(\d+)$", q)
             known = self.thread(int(q.split("-")[0]))
             if m and int(m[2]) < last[m[1]]:

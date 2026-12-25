@@ -33,6 +33,7 @@
 
 pub mod inflate;
 pub mod luau;
+pub mod needs;
 pub mod outdated;
 pub mod pesde;
 pub mod registry;

@@ -369,11 +369,9 @@ fn side_packages(beside: &[(String, String)]) -> Vec<(String, String)> {
     let mut out = Vec::new();
     let mut list = String::new();
     for (rel, text) in beside {
-        let Some(path) = rel.strip_suffix(".luau").or(rel.strip_suffix(".lua")) else {
+        let Some(path) = crate::packages::needs::module_path(rel) else {
             continue;
         };
-        // A folder's own module goes by the folder's name.
-        let path = path.strip_suffix("/init").unwrap_or(path);
         // What the tests off Roblox put before a package's first line.
         let text = text
             .strip_prefix(crate::packages::STAND_INS)
@@ -389,7 +387,7 @@ fn side_packages(beside: &[(String, String)]) -> Vec<(String, String)> {
         out.push((
             format!("side/{rel}"),
             format!(
-                "return function(require, rivet_g) {}{text}\nend\n",
+                "return function(require, rivet_g, script) {}{text}\nend\n",
                 globals_of(&text)
             ),
         ));
@@ -402,6 +400,15 @@ fn side_packages(beside: &[(String, String)]) -> Vec<(String, String)> {
         format!("local files = {{\n{list}}}\n{SIDE_REQUIRE}"),
     ));
     out
+}
+
+/// Whether a package that names this global needs Roblox, or the stand-in: the
+/// tests off Roblox have no such thing (`packages::STAND_INS`, and Luau's own).
+pub fn only_robloxs(name: &str) -> bool {
+    const THERE: &[&str] = &[
+        "task", "os", "typeof", "type", "print", "warn", "debug", "Vector3", "Random", "require",
+    ];
+    name == "script" || (GLOBALS.contains(&name) && !THERE.contains(&name))
 }
 
 /// The line that takes, from `rivet_g`, each of Roblox's globals that a
@@ -437,13 +444,73 @@ const FIND_PACKAGES: &str =
     "local rivet_packages = require(\"./side_packages\") rivet_require = rivet_packages(rivet_s) ";
 
 /// How a package's module is found, by the path Luau's `require` takes:
-/// from the module that asks, `./` beside it, `../` above, `@self/` in it.
+/// from the module that asks, `./` beside it, `../` above, `@self/` in it, or
+/// by its place from the module's own `script`, as `script.Parent.Signal`.
 const SIDE_REQUIRE: &str = r#"local rivet_require = require
+-- Each file, and each folder on the way to one.
+local places = {}
+for path in files do
+	local at: string? = path
+	while at do
+		places[at] = true
+		at = string.match(at, "^(.*)/[^/]*$")
+	end
+end
 return function(globals)
 	local made = {}
 	local load
+	-- A script or a folder of the packages', as far as a package looks for its
+	-- own parts with it.
+	local nodes, path_of = {}, {}
+	local function node(path: string)
+		if nodes[path] or not places[path] then
+			return nodes[path]
+		end
+		local parts = string.split(path, "/")
+		local name = table.remove(parts)
+		local class = if files[path] then "ModuleScript" else "Folder"
+		local own = { Name = name, ClassName = class }
+		function own.FindFirstChild(_, child: string)
+			return node(`{path}/{child}`)
+		end
+		function own.WaitForChild(_, child: string)
+			return node(`{path}/{child}`) or error(`Infinite yield possible on '{path}:WaitForChild("{child}")'`, 2)
+		end
+		function own.IsA(_, of: string)
+			return of == class or of == "Instance" or class == "ModuleScript" and of == "LuaSourceContainer"
+		end
+		function own.GetChildren()
+			local out = {}
+			for at in places do
+				if string.match(at, "^(.*)/[^/]*$") == path then
+					table.insert(out, at)
+				end
+			end
+			table.sort(out)
+			for i, at in out do
+				out[i] = node(at)
+			end
+			return out
+		end
+		local it = setmetatable({}, {
+			__index = function(_, key: string)
+				if key == "Parent" then
+					return node(table.concat(parts, "/"))
+				end
+				return own[key] or node(`{path}/{key}`) or error(`{key} is not a valid member of {class} "{path}"`, 2)
+			end,
+			__tostring = function()
+				return name
+			end,
+		})
+		nodes[path], path_of[it] = it, path
+		return it
+	end
 	local function from(at: string)
-		return function(name: string)
+		return function(name: any)
+			if path_of[name] then
+				return load(path_of[name])
+			end
 			local parts = string.split(at, "/")
 			if string.sub(name, 1, 6) == "@self/" then
 				name = string.sub(name, 7)
@@ -467,7 +534,7 @@ return function(globals)
 			if file == nil then
 				error(`no package module {path}`, 0)
 			end
-			m = { rivet_require(file)(from(path), globals) }
+			m = { rivet_require(file)(from(path), globals, node(path)) }
 			made[path] = m
 		end
 		return m[1]

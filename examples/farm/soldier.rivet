@@ -30,7 +30,7 @@ pub fn facing(side: Side) -> number {
 }
 
 -- How far beside the middle of the picture that gap may be.
-let IN_VIEW = math.rad(45)
+let IN_VIEW = math.rad(32)
 
 -- Which way a player looks who wakes there: at the farm, with the gap in their wall and the mates before it in the picture.
 pub fn wakes_to(side: Side, at: Vector3) -> number {

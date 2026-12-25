@@ -1480,6 +1480,15 @@ fn walled(eye: Vector3, way: Vector3, far: number) -> bool {
     [aside, -aside].any(|off| field.free(muzzle + off, muzzle + off + way * math.min(far * 0.9, 4 * METRE)) < 1)
 }
 
+-- The leaves of a hedge are drawn a hand wider than they count.
+let FRINGE = 0.2 * METRE
+
+-- Whether the way to somebody goes so close past leaves that they see only those, and are hit out of a hedge.
+pub fn past_leaves(eye: Vector3, mark: Vector3) -> bool {
+    let aside = (mark - eye).Cross(Vector3.yAxis).Unit * FRINGE
+    [aside, -aside].any(|off| not field.sees(eye + off, mark + off) and field.struck(eye + off, mark + off) == nil)
+}
+
 -- The trigger, in bursts: `turned` is how far the hands are off, and within `wide` they hit.
 fn fire(bot: Bot, now: Now, turned: number, wide: number, hidden: bool) {
     let man = bot.man
@@ -1502,7 +1511,7 @@ fn fire(bot: Bot, now: Now, turned: number, wide: number, hidden: bool) {
     let far = (known.mark - now.from).Magnitude / METRE
 
     if bot.burst == 0 {
-        if turned <= wide and walled(now.from, looks_along(bot), far * METRE) {
+        if turned <= wide and (walled(now.from, looks_along(bot), far * METRE) or past_leaves(now.from, known.mark)) {
             -- Seen, but not to be hit from here: after a second they look for another place.
             bot.blocked += 1
 

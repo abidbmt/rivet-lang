@@ -329,6 +329,20 @@ return RunService.Heartbeat:Wait() > 0.45
 
 Seen: 2026-12-25, Roblox 0.751.0.7511605
 
+## Smoke behind something fast falls into balls
+
+A `ParticleEmitter` gives so many puffs a second (`Rate`), however fast its part flies. At 890 studs a second, 85 of them lie 10 studs apart. Seen from behind it looks whole, and a few seconds later there is a row of balls. More `Rate` helps only up to one speed.
+
+Give a puff each so many studs instead, with `Rate` 0 and `Emit(1)`: put an `Attachment` at the place of each puff between the last frame and this one, and one emitter in each. Whether one emitter could do several places in a frame wasn't tried. Three things keep it whole:
+
+- The puffs lie less than half of their width apart, also far off: who follows is there two seconds later.
+- They live equally long, or the last ones stand alone.
+- They drift slowly, by `Speed`, or they leave each other.
+
+[examples/flight/smoke.rivet](../../examples/flight/smoke.rivet) does this for missiles, flares and burning aircraft.
+
+Seen: 2026-12-25, in films on a PC
+
 ## Told on other pages
 
 - Models are white, then their pictures pop in: [Loading](loading.md).

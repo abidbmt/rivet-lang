@@ -37,6 +37,10 @@ client remote fn text_there() -> string {
     tools.label("hello").Text
 }
 
+client remote fn sum_there() -> number {
+    tools.sum()
+}
+
 test("a package finds each side's own game") {
     let ana = await join("Ana")
     let bo = await join("Bo")
@@ -44,6 +48,7 @@ test("a package finds each side's own game") {
     expect(await name_there(ana) == "Ana")
     expect(await name_there(bo) == "Bo")
     expect(await text_there(bo) == "hello")
+    expect(await sum_there(bo) == 5)
 }
 
 test("a package finds the server's game") {
@@ -60,6 +65,23 @@ test("a package finds the server's game") {
     expect(tools.half(Vector3(2, 4, 6)) == Vector3(1, 2, 3))
     expect(tools.me() == "the server")
     expect(tools.label("hello").Text == "hello")
+}
+
+-- No line of these names anything of Roblox's: only the package does.
+test("a package finds its own parts by its script") {
+    expect(tools.sum() == 5)
+}
+
+test("a package alone needs Roblox") {
+    expect(tools.me() == "the server")
+}
+
+fn halfway(to: Vector3) -> Vector3 {
+    tools.half(to)
+}
+
+test("a package alone needs Roblox, by way of a function") {
+    expect(halfway(Vector3(2, 4, 6)) == Vector3(1, 2, 3))
 }
 
 story("a label from a package") {

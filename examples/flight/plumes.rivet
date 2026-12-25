@@ -1,54 +1,11 @@
 use flares.{Flare, burns, flare_at}
 use jet.{Hangar, enlarged}
 use missile.{Missile, burns_still}
+use smoke.{Smoke, leave, smoke, unseen}
 use units.{STUD}
 use world.{drawn_at}
 
 -- The missiles and the flares as one sees them: the body, its fire for five seconds, and the smoke that stays behind.
-
--- Smoke along a way: a puff every so many studs, each from a place of its own, since something as fast as a missile is 60
--- studs farther in the next frame. Puffs less than half of their width apart run together, wider apart they show as beads.
-struct Smoke {
-    mouths: [ParticleEmitter]
-    next: int = 1
-    each: number
-    last: Vector3? = nil
-
-    -- `off` studs from the eye. A little farther apart far off, but not much: who shot flies past there two seconds later.
-    fn along(self, to: Vector3, off: number) {
-        let from = self.last ?? to
-        let way = to - from
-        let each = math.max(self.each * math.clamp(off / 250, 1, 1.4), way.Magnitude / self.mouths.len())
-        let many = math.floor(way.Magnitude / each + 0.001)
-
-        if many < 1 {
-            self.last = from
-            return
-        }
-
-        let step = way.Unit * each
-
-        for k in 1..many {
-            let mouth = self.mouths[self.next]
-            self.next = self.next % self.mouths.len() + 1
-
-            if let at = mouth.Parent as? Attachment {
-                at.WorldPosition = from + step * k
-                mouth.Emit(1)
-            }
-        }
-
-        self.last = from + step * many
-    }
-
-    fn clear(self) {
-        self.last = nil
-
-        for mouth in self.mouths {
-            mouth.Clear()
-        }
-    }
-}
 
 struct Seen {
     body: MeshPart
@@ -82,64 +39,7 @@ struct Burning {
 
 client let flying: [int: Seen] = [:]
 client let burning: [Burning] = []
-
-client fn unseen() -> Part {
-    Part(
-        Size: Vector3.one,
-        Transparency: 1,
-        Anchored: true,
-        CanCollide: false,
-        CanQuery: false,
-        CanTouch: false,
-        CastShadow: false,
-        Parent: workspace,
-    )
-}
-
--- Puffs that start `small` studs wide, are `large` after so many seconds, and thin out all the while.
-client fn smoke(many: int, each: number, small: number, large: number, clear: number, seconds: number) -> Smoke {
-    let holder = unseen()
-
-    let mouths: [ParticleEmitter] = []
-
-    for _ in 1..many {
-        mouths.push(
-            ParticleEmitter(
-                Texture: Hangar.mist,
-                Color: ColorSequence(Color3.fromRGB(236, 238, 242)),
-                LightInfluence: 1,
-                LightEmission: 0.1,
-                Size: NumberSequence([
-                    NumberSequenceKeypoint(0, small),
-                    NumberSequenceKeypoint(0.06, math.lerp(small, large, 0.6)),
-                    NumberSequenceKeypoint(1, large, large * 0.2),
-                ]),
-                Transparency: NumberSequence([
-                    NumberSequenceKeypoint(0, clear),
-                    NumberSequenceKeypoint(0.3, math.lerp(clear, 1, 0.45), 0.08),
-                    NumberSequenceKeypoint(1, 1),
-                ]),
-                -- Nearly alike, so that no puff outlives those beside it, and slow, so that none leaves them.
-                Lifetime: NumberRange(seconds * 0.94, seconds),
-                Speed: NumberRange(0, 1.2),
-                SpreadAngle: Vector2(180, 180),
-                Rotation: NumberRange(0, 360),
-                RotSpeed: NumberRange(-12, 12),
-                Enabled: false,
-                Parent: Attachment(Parent: holder),
-            ),
-        )
-    }
-
-    Smoke(mouths: mouths, each: each)
-}
-
--- The last puffs thin out where they are, and then it is gone.
-client fn leave(smoke: Smoke, seconds: number) {
-    if let holder = smoke.mouths[1].Parent?.Parent {
-        Debris.AddItem(holder, seconds)
-    }
-}
+client let WHITE = Color3.fromRGB(236, 238, 242)
 
 client fn fire(at: Instance, color: Color3, from: number, to: number, clear: number, lasts: number, speed: number, rate: number) -> Fire {
     let emitter = ParticleEmitter(
@@ -234,7 +134,7 @@ client fn new_one(missile: Missile) -> Seen {
             fire(mouth, Color3.fromRGB(255, 236, 200), 1.5, 0.5, 0.1, 0.05, 70, 120),
         ],
         light: PointLight(Color: Color3.fromRGB(255, 200, 120), Brightness: 4, Range: 30, Parent: mouth),
-        smoke: smoke(20, 3.2, 5, 20, 0.66, 6),
+        smoke: smoke(WHITE, 20, 3.2, 5, 20, 0.66, 6),
         size: body.Size,
         was: missile.copy(),
     )
@@ -263,7 +163,7 @@ pub client fn light_flare(flare: Flare) {
                 fire(part, Color3.fromRGB(255, 246, 225), 3.4, 2.2, 0.05, 0.07, 0, 50),
             ],
             light: PointLight(Color: Color3.fromRGB(255, 220, 170), Brightness: 6, Range: 40, Parent: part),
-            smoke: smoke(12, 2.2, 3.5, 11, 0.62, 3),
+            smoke: smoke(WHITE, 12, 2.2, 3.5, 11, 0.62, 3),
         ),
     )
 }

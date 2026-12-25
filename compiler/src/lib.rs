@@ -589,7 +589,7 @@ fn plan_tests_now(
     let (program, storage) = optimize::optimize(program, level);
     let mut reach = tests::reach(&program, file);
     if coverage {
-        tests::testable(&program, &mut reach);
+        tests::testable(&program, file, &mut reach);
     }
     let all = program
         .fns

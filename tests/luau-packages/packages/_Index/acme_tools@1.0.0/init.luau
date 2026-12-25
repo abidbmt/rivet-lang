@@ -1,5 +1,6 @@
 -- Each function needs another of Roblox's globals.
 local Players = game:GetService("Players")
+local Parts = require(script.Parts)
 
 local tools = {}
 
@@ -23,6 +24,10 @@ function tools.label(text: string): TextLabel
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.BackgroundColor3 = Color3.new(0, 0, 0)
 	return label
+end
+
+function tools.sum(): number
+	return Parts.sum
 end
 
 function tools.me(): string
