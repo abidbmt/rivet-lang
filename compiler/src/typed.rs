@@ -1266,14 +1266,19 @@ pub enum TExprKind {
         owner: TExprId,
         shows: Vec<u32>,
         body: TExprId,
-        /// Of an `if` or `match` whose head is worked out every frame, as it
-        /// reads the clock: that head, a function value that gives the number
-        /// of the part to make, which `body` then takes. The children are
-        /// made again only when it gives another.
+        /// Of an `if` or `match`: its head, a function value that gives the
+        /// number of the part to make, and what the head names, which `body`
+        /// then takes. The children are made again only when it gives
+        /// another. None where the block's own lines read what the head
+        /// does, so any change makes it again.
         part: Option<TExprId>,
         /// A `for x in list` whose rows depend only on `x`: a row whose item
         /// is the same as before is kept rather than made again.
         keyed: bool,
+        /// Whether it stays only while the struct, list or map it is made
+        /// from is the very same, as a handler in it changes that or asks
+        /// for it (`crate::follow`'s `itself`).
+        itself: bool,
         /// The fields of a kept row's item that it reads only in `RowField`s.
         fields: Vec<String>,
         /// Kept rows a list lays out: the number before the first row's, to

@@ -33,8 +33,18 @@ pub fn makers(
         p.walk_block(b, &mut |at| {
             let e = match at {
                 At::Expr(e) => e,
-                // A function's own body is gone through as its own.
-                At::Stmt(s) => return !matches!(s, TStmt::Fn { .. }),
+                At::Stmt(s) => {
+                    // `target = boss`: a name set is one named too.
+                    if let TStmt::Assign {
+                        place: Place::Local(l),
+                        ..
+                    } = s
+                    {
+                        out.locals.insert(*l);
+                    }
+                    // A function's own body is gone through as its own.
+                    return !matches!(s, TStmt::Fn { .. });
+                }
             };
             match &p.expr(e).kind {
                 TExprKind::Fn(g) => {

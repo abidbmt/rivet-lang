@@ -4925,9 +4925,9 @@ pub fn follow(hears: bool) -> String {
     pick(FOLLOW, hears)
 }
 
-/// An `if` or `match` among an Instance's children whose head is worked out
-/// every frame: the head gives the number of the part to make, and the
-/// children are made again only when it gives another.
+/// An `if` or `match` among an Instance's children: the head gives the number
+/// of the part to make, and the children are made again only when it gives
+/// another, however often what it reads is set.
 pub const PART: &str = r#"local function rivet_part(owner: Instance, head: () -> number, body: (number) -> (), ...: RivetSet)
 	local part = -1
 	local turned = rivet_set()
@@ -4944,6 +4944,39 @@ pub const PART: &str = r#"local function rivet_part(owner: Instance, head: () ->
 		body(part)
 	end, turned)
 end"#;
+
+/// [`PART`], where the head gives names too: `if let foe = target` gives the
+/// part and the foe, and the children are made again only when it gives
+/// another part or another foe. `how` says when a name's value is the same:
+/// `"is"`, when it is the one it was; for a struct, list or map `"holds"`,
+/// when it holds what that did as the children were made, so a change inside
+/// it is seen; and `"both"`, where the children change it or ask for it.
+pub const PART_NAMED: &str = r##"local function rivet_part_named(owner: Instance, head: () -> ...any, body: (...any) -> (), how: string, ...: RivetSet)
+	local given: { any } = {}
+	local was, n = given, 0
+	local turned = rivet_set()
+	local function ask(...: any)
+		local same = n > 0
+		n = select("#", ...)
+		for i = 1, n do
+			local now = (select(i, ...))
+			if how ~= "holds" and given[i] ~= now or how ~= "is" and not rivet_same(was[i], now) then
+				same = false
+			end
+		end
+		if not same then
+			given = { ... }
+			was = if how == "is" then given else rivet_copy(given, 0)
+			rivet_show(turned)
+		end
+	end
+	rivet_follow(owner, function()
+		ask(head())
+	end, ...)
+	rivet_remake(owner, function()
+		body(table.unpack(given, 1, n))
+	end, turned)
+end"##;
 
 /// A text's lines, those after `@hear ` where a screen listens to Roblox's
 /// own Instances, and those after `@plain ` where none does.
@@ -5055,6 +5088,20 @@ end
 	rivet_tick_end()
 end"##;
 
+/// A value as it is now, to see later whether something in it changed.
+pub const COPY: &str = r##"local function rivet_copy(v: any, depth: number): any
+	if typeof(v) ~= "table" then
+		return v
+	elseif depth > 32 then
+		return {}
+	end
+	local out = {}
+	for k, x in v do
+		out[k] = rivet_copy(x, depth + 1)
+	end
+	return out
+end"##;
+
 /// Rows kept by their item: `for x in list` among an Instance's children, when
 /// each row depends only on `x`. When the list changes, a row whose item is
 /// the same as the one it was made for stays, with its Instances and what
@@ -5077,19 +5124,7 @@ end"##;
 /// `order` is given where a list lays the rows out: they take the numbers
 /// after it as their `LayoutOrder`, each higher than the row's before it, so
 /// a row that goes or comes last sets no other's (`crate::order`).
-const ROWS: &str = r##"local function rivet_copy(v: any, depth: number): any
-	if typeof(v) ~= "table" then
-		return v
-	elseif depth > 32 then
-		return {}
-	end
-	local out = {}
-	for k, x in v do
-		out[k] = rivet_copy(x, depth + 1)
-	end
-	return out
-end
-local rivet_row: (any, (any, any, number?) -> (), number?) -> () = nil :: any
+const ROWS: &str = r##"local rivet_row: (any, (any, any, number?) -> (), number?) -> () = nil :: any
 local function rivet_made(row: any, instance: Instance)
 	if row.made == nil then
 		row.made = instance
@@ -5232,9 +5267,16 @@ end
 @fields-end
 		-- A row is kept while its item is the same, and over `enumerate()`
 		-- its place too.
+		local function stays(r, item: any, place: number?): boolean
+@own 			-- One that changes its item, or asks for it, has the very one.
+@own 			if own and r.of ~= item then
+@own 				return false
+@own 			end
+			return not taken[r] and r.place == place and rivet_same(r.item, item)
+		end
 		local function row(item: any, make: (any, any, number?) -> (), place: number?)
 			local r = old[#new + 1]
-			if r ~= nil and not taken[r] and r.place == place and rivet_same(r.item, item) then
+			if r ~= nil and stays(r, item, place) then
 				taken[r] = true
 @fields 				keep(r, item)
 @plain 				table.insert(new, r)
@@ -5249,7 +5291,7 @@ end
 			end
 @fields-end
 			for _, r in old do
-				if not taken[r] and r.place == place and rivet_same(r.item, item) then
+				if stays(r, item, place) then
 					taken[r] = true
 @fields 					keep(r, item)
 @plain 					table.insert(new, r)
@@ -5257,6 +5299,7 @@ end
 				end
 			end
 			r = { item = if flat then table.clone(item) else rivet_copy(item, 0), place = place }
+@own 			r.of = item
 			local outer = rivet_scope
 			rivet_scope = r
 			make(item, r, place)
@@ -5330,14 +5373,18 @@ end"##;
 
 /// [`ROWS`], with the lines that set one item's field again (`rivet_field`,
 /// `rivet_show_item`) when some kept row on this side has them, those that
-/// number the rows when a list lays some out, and those that listen to what
-/// a list's head reads of Roblox's own Instances.
-pub fn rows(fields: bool, order: bool, hears: bool) -> String {
+/// number the rows when a list lays some out, those for a row that holds on
+/// to its item itself, and those that listen to what a list's head reads of
+/// Roblox's own Instances.
+pub fn rows(fields: bool, order: bool, own: bool, hears: bool) -> String {
     let mut out = Vec::new();
     let mut keep = true;
     let mut params = String::new();
     if order {
         params += "order: number?, ";
+    }
+    if own {
+        params += "own: boolean, ";
     }
     if fields {
         params += "fields: { [string]: boolean }?, ";
@@ -5354,6 +5401,9 @@ pub fn rows(fields: bool, order: bool, hears: bool) -> String {
             _ if !keep => {}
             _ if line.starts_with("@hear ") => {
                 out.extend(line.strip_prefix("@hear ").filter(|_| hears));
+            }
+            _ if line.starts_with("@own ") => {
+                out.extend(line.strip_prefix("@own ").filter(|_| own));
             }
             _ => match (line.strip_prefix("@fields "), line.strip_prefix("@plain ")) {
                 (Some(l), _) if fields => out.push(l),

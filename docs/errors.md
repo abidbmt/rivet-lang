@@ -1664,7 +1664,7 @@ on Players.PlayerAdded |player| {
 ```
 
 ```text
-main.rivet:7:17: error[screen]: this block is made again each time `names` changes, so nothing in it can leave the lines around it
+main.rivet:7:17: error[screen]: this block is made again when `names` changes, so nothing in it can leave the lines around it
   7 |                 return
     |                 ^^^^^^
    help: leave with `return`, `break` or `continue` outside the Instance's block
@@ -1690,7 +1690,7 @@ client fn bag() -> Frame {
 }
 ```
 
-A plain `if` or `match` that reads the clock, or a property that Roblox changes without telling, such as a Part's `Position`, asks every frame and is made again only when its answer changes. An `if let`, a `match` that names a case's values, and a `for` that skips some of its rows can't tell, and would be made again every frame, so they are errors. Ask it in a plain `if`, or read it in a property: `Visible: part.Position.Y < 0`.
+A plain `if` or `match` that reads the clock, or a property that Roblox changes without telling, such as a Part's `Position`, asks every frame and is made again only when its answer changes. An `if let` or a `match` that names what it read could be made again every frame, and so could a `for` that skips some of its rows, so they are errors. One that names an entity, `if let foe = nearest()`, is none: it is made again only when it is another foe. Ask it in a plain `if`, or read it in a property: `Visible: part.Position.Y < 0`.
 
 ## `rich`: rich text's tags, and a `Rich` where a string goes
 

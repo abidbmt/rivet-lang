@@ -11530,6 +11530,7 @@ impl<'a> Checker<'a> {
                 body,
                 part: None,
                 keyed: false,
+                itself: false,
                 fields: Vec::new(),
                 order: None,
             },
