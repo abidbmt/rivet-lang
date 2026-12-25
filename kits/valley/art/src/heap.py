@@ -69,6 +69,13 @@ class Heap:
             F += [tuple(range(sides)), tuple((len(points) - 1) * sides + k for k in reversed(range(sides)))]
         return s.add(P, F, C)
 
+    def turned(s, normal, out):
+        """The normal of a card's side that looks `out`. Lit as the crown is, the back of a leaf on the sunny side would
+        be white for whoever looks against the sun; and blades that all look up mirror it."""
+        if s.look == 'leaves':
+            return unit(normal + out * (0.15 + 1.6 * max(0, -np.dot(normal, out))))
+        return unit(normal + out * 0.35) if s.look in ('weeds', 'corn') else normal
+
     def card(s, middle, right, up, cell, normal, color=1.0, both=True):
         """A flat picture round `middle`; `cell` is its left, top, right and bottom in the whole picture, 0 to 1."""
         m, r, u = (np.asarray(x, float) for x in (middle, right, up))
@@ -80,9 +87,10 @@ class Heap:
         # Its back lies behind it by a hair: in one place Roblox would draw now this one and now that one, and it flickers.
         apart = np.cross(r, u)
         apart *= (0.005 if s.look in ('weeds', 'corn') else 0.025) / 2 / (np.linalg.norm(apart) + 1e-9)
-        s.add([p + apart for p in P], [(0, 1, 2, 3)], K, T, N)
+        out = unit(apart)
+        s.add([p + apart for p in P], [(0, 1, 2, 3)], K, T, [s.turned(n, out) for n in N])
         if both:
-            s.add([p - apart for p in P], [(3, 2, 1, 0)], K, T, N)
+            s.add([p - apart for p in P], [(3, 2, 1, 0)], K, T, [s.turned(n, -out) for n in N])
         return s
 
 
