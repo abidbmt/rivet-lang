@@ -1,4 +1,5 @@
 use rivet.keycap.{key_word}
+use rivet.thumb.{Thumb}
 use rivet.window.{Window}
 
 pub client input struct Keys {
@@ -63,6 +64,18 @@ pub client var chart = Window()
 
 pub client fn reading() -> bool {
     chart.open
+}
+
+pub client let thumb = Thumb()
+
+client {
+    thumb.run(Keys)
+}
+
+-- Which way the player walks or drives, by the keys, a stick or the left thumb. Over the map a finger is the map's.
+pub client fn wanted_way() -> Vector2 {
+    let keys = Keys.walk.GetState()
+    if reading() { keys } else { thumb.walk(keys) }
 }
 
 -- What the player calls a key, by what they hold and what they set.

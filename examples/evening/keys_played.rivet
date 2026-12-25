@@ -5,6 +5,7 @@ use arena.{arena}
 use bags.{digging}
 use care.{hurt}
 use evening.{evening, ninety, plan, who_is}
+use keys.{thumb}
 use north.{at_peace}
 use numbers.{METRE, numbers}
 use people.{Trooper}
@@ -77,6 +78,23 @@ test("the keys walk where they say, run, lean and shoot, and the player hears th
     release(ana, .E)
     await task.wait(0.5)
     await shoots(ana, man)
+}
+
+-- The left thumb, so many points from where it came down.
+client remote fn push_thumb(to: Vector2) {
+    thumb.moved(thumb.from + to)
+}
+
+test("on a phone the left thumb walks") {
+    let (ana, man) = await alone()
+    push_thumb(ana, Vector2(0, -60))
+    let (ahead, _) = await goes(man)
+    push_thumb(ana, Vector2(60, 0))
+    let (_, right) = await goes(man)
+    push_thumb(ana, Vector2.zero)
+    await task.wait(0.5)
+    let (still, _) = await goes(man)
+    assert(ahead > 1 and right > 0.8 and math.abs(still) < 0.1, "ahead {ahead}, right {right}, still {still}")
 }
 
 -- What the player was given to hear, by name.
