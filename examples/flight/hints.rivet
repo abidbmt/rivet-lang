@@ -93,7 +93,7 @@ pub fn words(hint: Hint, mouse: bool) -> string {
         Brake => "{if mouse { "H" } else { "LT" }}: air brake, or you fly past it"
         Again => "Lost it? {if mouse { "J" } else { "Start" }} puts you behind it again"
         Grip => "N: the mouse becomes the stick itself, and N again the circle"
-        Inside => "{if mouse { "F2" } else { "Y" }}: sit in the cockpit"
+        Inside => "{if mouse { "F" } else { "Y" }}: sit in the cockpit"
         Nearer => "{if mouse { "Hold the right mouse button" } else { "Hold LB" }}: look closer"
     }
 }

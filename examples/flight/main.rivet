@@ -49,7 +49,11 @@ sky.before = |tick| {
 
 sky.run()
 
+-- Roblox's shift lock would swallow Shift, which is the throttle.
+StarterPlayer.EnableMouseLockOption = false
+
 on Players.entered |player, stay| {
+    player.DevEnableMouseLock = false
     let mine = sky.add(player)
     begin(mine, sky.at.things(), true)
 
@@ -75,7 +79,7 @@ client input struct Keys {
     @keys(.MouseLeftButton, .ButtonR2, touch: "Gun")
     fire: bool
 
-    @keys(.F2, .ButtonY, touch: "View")
+    @keys(.F, .ButtonY, touch: "View")
     view: bool
 
     @keys(.C, .ButtonL3, touch: nil)
@@ -127,7 +131,7 @@ fn help_text(mouse: bool, grips: bool, friends: int) -> string {
         let less = if RunService.IsStudio() { "Z" } else { "Ctrl" }
         let meet = if friends > 0 { "   T: to the other player" } else { "" }
         let moves = if grips { "The mouse is the stick: back pulls, sideways rolls   N: fly to a circle" } else { "The aircraft flies to the white circle: move the mouse   N: the mouse is the stick" }
-        return "{moves}   Left mouse button: gun   J: behind the grey one{meet}\nShift and {less} or the wheel: power   H air brake   B wheel brakes   S pulls, W pushes, A/D roll, Q/E rudder   G wheels   L: before the runway, to land\nhold C: look around   R: lock the target   V: the next one   X: look at it   hold right mouse: nearer   F2 cockpit, F3 outside"
+        return "{moves}   Left mouse button: gun   J: behind the grey one{meet}\nShift and {less} or the wheel: power   H air brake   B wheel brakes   S pulls, W pushes, A/D roll, Q/E rudder   G wheels   L: before the runway, to land\nhold C: look around   R: lock the target   V: the next one   X: look at it   hold right mouse: nearer   F: cockpit or outside"
     }
 
     let meet = if friends > 0 { "   D-pad down: to the other player" } else { "" }
@@ -491,10 +495,6 @@ client fn draw(dt: number) {
     let body = carried(near.body, (clock - screen.at.tick) / 60)
     ease *= math.exp(-dt / 0.06)
     body.at += ease
-
-    if UserInputService.IsKeyDown(.F3) {
-        inside_view = false
-    }
 
     if by_mouse {
         move_aim(camera)
