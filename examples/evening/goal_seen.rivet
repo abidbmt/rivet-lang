@@ -161,8 +161,11 @@ pub client fn find_goal() {
     }
 
     if let at = place {
-        put_sign(at + Vector3(0, over, 0) * METRE)
         far = math.round((at - me.near.body.at).Magnitude / METRE / 5) * 5
+
+        -- Round a hedge or a house the sign stands at its corner, not behind it.
+        let first = if behind { Led.mine.round } else { nil }
+        put_sign((first ?? at) + Vector3(0, over, 0) * METRE)
     }
 
     aims = held.carry.at.X > 0.5
