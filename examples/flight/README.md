@@ -127,7 +127,7 @@ The server flies it, and says whom it hit. Every screen draws it on from the new
 
 From behind it reaches some 5 km at 1,500 m high, and 9 km at 9,000. From the side it needs more than 600 m, since nearer the target crosses faster than its eye turns.
 
-**How one gets away.** What it follows is heat: from behind it sees the engine's mouth from 11 km, from before only 3 to 4, and with the burner lit from far more. So: the burner off, turn across its way, and flares, which are as hot as a jet with its burner for 4 seconds ([US patent 5,561,260](https://patents.google.com/patent/US5561260A), its own test). The grey one does so three quarters of a second after it sees one come. It doesn't see what comes from right behind or below: from there it gets no warning, and neither do you.
+**How one gets away.** What it follows is heat: from behind it sees the engine's mouth from 11 km, from before only 3 to 4, and with the burner lit from far more. So: the burner off, turn across its way, and flares, which are as hot as a jet with its burner for 4 seconds ([US patent 5,561,260](https://patents.google.com/patent/US5561260A), its own test). The grey one does so three quarters of a second after it sees one come. It doesn't see what comes from below, and the first one doesn't see what comes from right behind either. Each time it was brought down, the next one looks over its shoulder for longer: one second in eight, at most four. You get no warning either, so look back.
 
 Ours, from no source: how faint a heat it still sees, how fast its fins take hold, that it bursts within 9 m, how much that hurts, the 30 flares, and how soon there are new ones.
 

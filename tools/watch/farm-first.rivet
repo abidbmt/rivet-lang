@@ -4,7 +4,7 @@ use again.{again}
 use arena.{screen}
 use numbers.{METRE}
 use played.{fight}
-use soldier.{Hands, facing, fallen}
+use soldier.{Hands, facing, fallen, wakes_to}
 use taught.{Lesson}
 use view.{away, played}
 
@@ -19,6 +19,7 @@ client var done_at = 0.0
 client var dead_for = 0.0
 client var deaths = 0
 client var calm_for = 0.0
+client var woke: number? = nil
 
 client fn obey(hands: Hands, dt: number, ahead: number) {
     if asking != asked {
@@ -109,14 +110,15 @@ client fn plays() {
         dead_for = 0
         let ahead = facing(me.near.side)
 
-        -- They read, look about, and walk straight on.
+        -- They read, look about from where they woke, and walk straight on.
         if time < 7 {
+            woke = woke ?? wakes_to(me.near.side, me.near.body.at)
             hands.legs.walk = Vector2.zero
-            hands.legs.yaw = ahead + math.sin(math.max(0, time - 2) * 1.2) * 0.5
+            hands.legs.yaw = (woke ?? ahead) + math.sin(math.max(0, time - 2) * 1.2) * 0.5
             hands.legs.pitch = 0
         } else if time < 24 and deaths == 0 {
             if (me.near.body.at.Z / METRE) * (if me.near.side == .South { 1 } else { -1 }) > 36 {
-                hands.legs.yaw = ahead
+                hands.legs.yaw = woke ?? ahead
                 hands.legs.walk = Vector2(0, 1)
             } else {
                 fights(hands, dt)
