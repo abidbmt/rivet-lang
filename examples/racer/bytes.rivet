@@ -109,6 +109,10 @@ fn alike_hands(a: Hands, b: Hands) -> bool {
     a.steer == b.steer and a.slide == b.slide and a.gas == b.gas and a.jet == b.jet and a.jack == b.jack and a.gear == b.gear
 }
 
+-- How often a car's hands change in one piece of news at most: with eight cars it stays under the 1,000 bytes that go
+-- over the wire at once.
+let MOST = 10
+
 -- The cars that are there, and the hands known of each from this step on, those that stay the same once.
 pub fn write_news(tick: int, margin: int, cars: [Car], hands: [[Hands]]) -> string {
     let b = buffer.create(2000)
@@ -137,7 +141,7 @@ pub fn write_news(tick: int, margin: int, cars: [Car], hands: [[Hands]]) -> stri
             if k > 1 and alike_hands(held, list[k - 1]) {
                 same += 1
                 buffer.writeu8(b, at - 5, same)
-            } else if count < 12 {
+            } else if count < MOST {
                 count += 1
                 same = 1
                 buffer.writeu8(b, at, 1)

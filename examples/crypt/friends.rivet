@@ -3,8 +3,9 @@ use fighter.{Fighter, Led, start}
 use foes.{minds}
 use kinds.{kind_named}
 use map.{open_between}
-use numbers.{METRE, FRIEND_SEES, KEEPS_BY, RAISE_NEAR, THEIRS}
+use numbers.{METRE, CAMERA_FAR, FRIEND_SEES, KEEPS_BY, RAISE_NEAR, THEIRS, VIEW_ASIDE}
 use rivet.turns.{Mind}
+use rivet.walk.{ahead_of, right_of}
 
 -- The friends the game plays for whoever is missing. They walk with a player, fight, and raise the fallen.
 
@@ -80,6 +81,7 @@ fn want(one: Led) {
 
     if mine != nil and far < FRIEND_SEES and (leader == nil or behind < 9 * METRE) and open_between(at + Vector3.yAxis, mine.near.at + Vector3.yAxis) {
         minds.spar(one, mine)
+        out_of_view(man)
         return
     }
 
@@ -87,5 +89,30 @@ fn want(one: Led) {
         minds.head_for(man, leader.near.at, behind > KEEPS_BY * 2)
     } else {
         minds.stand_clear(man)
+    }
+
+    out_of_view(man)
+}
+
+-- Aside from between a player and their camera, or the player looks through a ghost.
+fn out_of_view(man: Fighter) {
+    for player in arena.at.things() {
+        if player.player == nil or not player.near.fight.up() {
+            continue
+        }
+
+        let looks = player.hands.fight.yaw
+        let off = man.near.at - player.near.at
+        let behind = -off.Dot(ahead_of(looks))
+        let aside = off.Dot(right_of(looks))
+
+        if behind < 0 or behind > CAMERA_FAR + METRE or math.abs(aside) > VIEW_ASIDE {
+            continue
+        }
+
+        -- The camera stands to the right, so from the middle the left is the shorter way.
+        let way = right_of(looks) * if aside > 0.3 * METRE { 1 } else { -1 }
+        let yaw = man.hands.fight.yaw
+        man.hands.fight.walk += Vector2(way.Dot(right_of(yaw)), way.Dot(ahead_of(yaw)))
     }
 }
