@@ -8,14 +8,14 @@ A car isn't on Roblox's physics. One step moves it, 60 times a second, on the se
 
 **The keys:** W and S drive and brake, A and D turn the nose in, SPACE with them turns it in further, SHIFT is the jet. On a controller the left stick steers and R2 and L2 drive and brake, as far as they are pressed. H shows them all.
 
-**A held key** turns the wheel all the way round for a quarter of a second, then eases to a little over half. All the way round for as long as it is held turned the car off the inner side of every long bend, at any speed. It knows nothing of the road, and M turns it off.
+**A key** is on or off, and a wheel isn't. So a key turns the wheel less far round the faster the car goes: all the way up to 220 studs a second, 38% at 400. All the way round at any speed took the car off the inner side of a fast bend within a second. It knows nothing of the road. SPACE turns it all the way at any speed, and M goes on to keys that always do, and to the mouse as the wheel.
 
 | File | What it holds |
 |---|---|
 | [sim.rivet](sim.rivet) | One step of a car: the steering's computer, the springs, the tyres, the jet and the air |
 | [numbers.rivet](numbers.rivet), [tune.rivet](tune.rivet) | Every number that tunes the car, and what makes one car another than the next |
 | [car.rivet](car.rivet), [engine.rivet](engine.rivet) | What a car is, what a driver holds, and its motor and gears |
-| [finger.rivet](finger.rivet), [keys.rivet](keys.rivet) | A key as a hand on a wheel, and every key and button |
+| [finger.rivet](finger.rivet), [keys.rivet](keys.rivet) | How far a key turns the wheel, and every key and button |
 | [track.rivet](track.rivet), [course.rivet](course.rivet) | What a road is and what a wheel asks of it; the lap, which a program wrote from its line |
 | [rules.rivet](rules.rivet), [race.rivet](race.rivet) | When a car is lost and put back; the start, the laps and the places |
 | [world.rivet](world.rivet), [touch.rivet](touch.rivet) | One step of all cars, and of two that touch |
@@ -27,7 +27,7 @@ A car isn't on Roblox's physics. One step moves it, 60 times a second, on the se
 | [shape.rivet](shape.rivet), [draw.rivet](draw.rivet) | Shapes made of numbers, and those put on Roblox |
 | [hear.rivet](hear.rivet), [voice.rivet](voice.rivet), [sounds.rivet](sounds.rivet) | What the driver hears, how the motor and the jet sound, and the recordings |
 | [log.rivet](log.rivet), [meter.rivet](meter.rivet), [rig.rivet](rig.rivet), [record.rivet](record.rivet) | The measured version: what each screen drew against what was true |
-| [proof.rivet](proof.rivet) | The tests: a program drives the lap, a held key eases, the server hears the hands |
+| [proof.rivet](proof.rivet) | The tests: a program drives the lap, the gas and one key hold a fast bend, the server hears the hands |
 | [art/](art/car2.py) | The car's shape and the script that makes it |
 
 **To publish it,** its game needs "Allow Mesh / Image APIs" on (Experience Settings, Security), since each player's machine makes the road itself. Studio needs nothing.

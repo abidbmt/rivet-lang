@@ -1,8 +1,8 @@
 use bytes.{read_words, write_words}
 use car.{Car, Hands, put}
-use course.{course}
+use course.{course, part}
 use driver.{Driver}
-use finger.{BITES, Finger, HOLDS, OPENS}
+use finger.{ALL_BELOW, turned}
 use numbers.{STEP}
 use world.{World, add, step}
 
@@ -61,26 +61,41 @@ test("a program drives the lap without falling off, and the nose doesn't jerk") 
     assert(lap.jerks < 20, "the nose jerked in {lap.jerks} steps")
 }
 
-test("a held key turns all the way round, then eases") {
-    let finger = Finger()
-    var asks = 0.0
+test("a key turns the wheel less far round at speed, and all the way with the slide's key") {
+    assert(turned(1, ALL_BELOW, false) == 1)
+    assert(turned(-1, 400, false) > -0.5, "it asks {turned(-1, 400, false)}")
+    assert(turned(-1, 400, true) == -1)
+    assert(turned(0, 400, false) == 0)
+}
 
-    for _ in 1..math.round(BITES / STEP) {
-        asks = finger.turns(1, false, STEP)
+-- Somebody takes the wheel from the program at 520 studs a second, where the road bends up a wall, and holds the gas and one key.
+test("the gas and one key held stay on the road in a fast bend") {
+    let track = course()
+    let (from, till) = part("wall")
+
+    for take in [from + 240, from + 330, from + 420] {
+        let world = World()
+        let car = Car()
+        add(world, car)
+        put(car, track, 100, 0, 200)
+        let driver = Driver(care: 0.7)
+        let hands = Hands()
+
+        while car.s < take {
+            driver.hold(car, track, hands)
+            step(world, [hands], track)
+        }
+
+        hands.gas = 1
+        hands.jet = false
+
+        while car.s < till - 60 and car.lost == 0 {
+            hands.steer = turned(-1, car.speed.Magnitude, false)
+            step(world, [hands], track)
+        }
+
+        assert(car.lost == 0, "taken over at {math.round(take)} it left the road at {math.round(car.s)}")
     }
-
-    assert(asks == 1)
-
-    for _ in 1..math.round(OPENS / STEP) + 2 {
-        asks = finger.turns(1, false, STEP)
-    }
-
-    assert(math.abs(asks - HOLDS) < 0.01, "it holds {asks}")
-
-    -- With the slide's key it stays all the way round, and a new press begins anew.
-    assert(finger.turns(1, true, STEP) == 1)
-    assert(finger.turns(0, false, STEP) == 0)
-    assert(finger.turns(-1, false, STEP) == -1)
 }
 
 test("the server hears what the player holds, half a trigger too") {

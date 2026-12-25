@@ -1,10 +1,10 @@
 use course.{course}
 use car.{Car, Hands, put}
 use net.{Client, Server}
-use numbers.{BACK_SPEED, STEP}
+use numbers.{BACK_SPEED}
 use bytes.{read_news, read_words, write_words}
 use fighter.{Fighter}
-use finger.{Finger}
+use finger.{turned as key_turns}
 use rival.{Seen, fighter, hands_of}
 use race.{LAPS, goal, grid, lap_of, place_of}
 use hints.{Hints}
@@ -398,8 +398,7 @@ client fn shift(by: int) {
     by_hand = to
 }
 
--- A and D held: all the way round first, then back to where a long bend is held. M changes that.
-client let finger = Finger()
+-- Whether A and D turn the wheel less far round the faster the car goes. M changes that.
 client var opens = true
 
 -- What the player's hands hold at this moment.
@@ -422,9 +421,10 @@ client fn held() -> Hands {
     }
 
     let slides = Keys.slide.GetState()
+    let fast = if let client = mine { client.world.cars[client.me].speed.Magnitude } else { 0 }
 
     Hands(
-        steer: if pad { math.sign(drive.X) * math.abs(drive.X) ^ 1.4 } else { finger.turns(math.sign(drive.X), slides or not opens, STEP) },
+        steer: if pad { math.sign(drive.X) * math.abs(drive.X) ^ 1.4 } else { key_turns(math.sign(drive.X), fast, slides or not opens) },
         slide: if slides { 1 } else { 0 },
         gas: math.clamp((if pad { 0 } else { drive.Y }) + Keys.gas.GetState(), -1, 1),
         jet: Keys.jet.GetState(),
@@ -691,7 +691,7 @@ client {
         stand_at(view)
     }
 
-    -- By turns: A and D that ease, A and D that don't, and the mouse, with its buttons as gas and brake.
+    -- By turns: A and D that turn less far at speed, A and D that don't, and the mouse, with its buttons as gas and brake.
     on Keys.steers.Pressed {
         if by_pad {
             return
@@ -700,10 +700,10 @@ client {
         if by_mouse {
             by_mouse = false
             opens = true
-            tell("A and D steer: held, the wheel comes back a little for long bends", 3)
+            tell("A and D steer: less far round the faster you go", 3)
         } else if opens {
             opens = false
-            tell("A and D steer: held, the wheel stays all the way round", 3)
+            tell("A and D steer: all the way round at any speed", 3)
         } else {
             by_mouse = true
             tell("the mouse steers   left button gas, right button brake", 3)
