@@ -1,0 +1,164 @@
+use field.{Stuff}
+use numbers.{METRE}
+use pieces.{chance, near_to}
+use rivet.boxes.{Box}
+
+-- The valley's houses, sheds and tents: their walls are the boxes themselves in stone, wood or cloth, and here is what
+-- stands on them: a pitched roof over its flat slabs, gables, a chimney, sills and shutters.
+
+-- What a box is seen in: a material of place/MaterialService/ and what it is laid over with.
+pub struct Face {
+    material: Enum.Material
+    variant: string
+    color: Color3 = Color3.new(1, 1, 1)
+
+    fn put_on(self, part: BasePart) {
+        part.Material = self.material
+        part.MaterialVariant = self.variant
+        part.Color = self.color
+        part.Transparency = 0
+        part.CastShadow = true
+    }
+}
+
+pub let STONES = Face(material: .Cobblestone, variant: "ValleyWall")
+pub let PLANKS = Face(material: .WoodPlanks, variant: "ValleyPlanks", color: Color3.fromRGB(206, 192, 172))
+pub let OLIVE = Face(material: .WoodPlanks, variant: "ValleyPlanks", color: Color3.fromRGB(198, 206, 150))
+pub let LOGS = Face(material: .WoodPlanks, variant: "ValleyBark")
+pub let IRON = Face(material: .CorrodedMetal, variant: "ValleyIron", color: Color3.fromRGB(120, 138, 118))
+let RUBBLE = Face(material: .Cobblestone, variant: "ValleyRubble")
+let LIME = Face(material: .Cobblestone, variant: "ValleyLime")
+let SLATE = Face(material: .Slate, variant: "ValleySlate")
+let CLOTH = Face(material: .Fabric, variant: "ValleyCloth", color: Color3.fromRGB(240, 232, 196))
+
+-- The shutters' paint, one for each house.
+let PAINTS = [Color3.fromRGB(92, 112, 96), Color3.fromRGB(104, 122, 138), Color3.fromRGB(134, 74, 60), Color3.fromRGB(148, 132, 104)]
+
+-- What nobody walks into, in metres: a slab, or a wedge that falls toward its front.
+pub struct Slab {
+    size: Vector3
+    at: CFrame
+    face: Face
+    wedge: bool = false
+}
+
+let OVER = 0.25         -- metres that a roof reaches past its slab
+let THICK = 0.14
+
+pub fn roofed(roof: Box[Stuff], box: Box[Stuff]) -> bool {
+    let off = (box.at - roof.at) / METRE
+    let half = roof.size / METRE / 2
+    math.abs(off.X) < half.X and math.abs(off.Z) < half.Z and box.bottom < roof.bottom + 0.1
+}
+
+-- What a house's walls are of: one in three is whitewashed.
+pub fn stone_of(roof: Box[Stuff]) -> Face {
+    if roof.stuff == .Wood {
+        return CLOTH
+    }
+
+    let roll = chance(math.round(roof.at.X), math.round(roof.at.Z), 5)
+    if roll < 0.33 { LIME } else if roll < 0.66 { RUBBLE } else { STONES }
+}
+
+-- A roof whose ridge runs along X, over the slab that is the lowest of it.
+fn pitched(slabs: [Slab], slab: Box[Stuff], rise: number, face: Face, gable: Face) {
+    let at = Vector3(slab.at.X, slab.bottom, slab.at.Z) / METRE
+    let wide = slab.size.X / METRE
+    let half = slab.size.Z / METRE / 2 + OVER
+    let steep = math.atan2(rise, half)
+
+    -- The ridge, over where both sides meet.
+    slabs.push(Slab(size: Vector3(wide + OVER * 2 + 0.04, 0.12, 0.3), at: CFrame(at + Vector3(0, rise + 0.17, 0)), face: face))
+
+    for side in [-1, 1] {
+        slabs.push(Slab(
+            size: Vector3(wide + OVER * 2, THICK, math.sqrt(half * half + rise * rise)),
+            at: CFrame(at + Vector3(0, rise / 2 + 0.1, side * half / 2)) * CFrame.Angles(side * steep, 0, 0),
+            face: face,
+        ))
+
+        for end in [-1, 1] {
+            let middle = at + Vector3(end * (wide / 2 - 0.58), rise / 2, side * half / 2)
+
+            slabs.push(Slab(
+                size: Vector3(0.34, rise, half),
+                at: CFrame(middle) * CFrame.Angles(0, if side < 0 { 0 } else { math.pi }, 0),
+                face: gable,
+                wedge: true,
+            ))
+        }
+    }
+}
+
+-- A sill or the wall over an opening, dressed from outside.
+fn opening(slabs: [Slab], box: Box[Stuff], roof: Box[Stuff], paint: Face) {
+    let size = box.size / METRE
+    let along = size.X > size.Z
+    let long = math.max(size.X, size.Z)
+    let thick = math.min(size.X, size.Z)
+    let low = box.bottom / METRE
+    let at = Vector3(box.at.X, 0, box.at.Z) / METRE
+    let turned = CFrame.Angles(0, if along { 0 } else { math.pi / 2 }, 0)
+    let off = (box.at - roof.at) / METRE
+    let out = if along { Vector3(0, 0, math.sign(off.Z)) } else { Vector3(math.sign(off.X), 0, 0) }
+
+    if low < 0.1 {
+        slabs.push(Slab(size: Vector3(long + 0.2, 0.09, thick + 0.16), at: turned + at + Vector3(0, size.Y - 0.04, 0), face: STONES))
+        return
+    }
+
+    slabs.push(Slab(size: Vector3(long + 0.4, 0.22, thick + 0.06), at: turned + at + Vector3(0, low + 0.11, 0), face: STONES))
+
+    -- Over a window, and not over a door.
+    if not near_to(long, 1.1) {
+        return
+    }
+
+    for side in [-1, 1] {
+        let beside = turned * Vector3(side * (long / 2 + 0.29), 0, 0) + out * (thick / 2 + 0.03)
+        slabs.push(Slab(size: Vector3(0.54, 1.2, 0.05), at: turned + at + beside + Vector3(0, low - 0.6, 0), face: paint))
+    }
+}
+
+-- Whether the box at `i` is what a roof begins with. If so, all that stands on the walls under it is laid.
+pub fn house(slabs: [Slab], boxes: [Box[Stuff]], i: int) -> bool {
+    let slab = boxes[i]
+    let size = slab.size / METRE
+
+    if slab.stuff == .Wood and size.Y < 0.16 and size.X > 6 and size.Z > 5 {
+        pitched(slabs, slab, if size.X > 6.5 { 0.5 } else { 1 }, CLOTH, CLOTH)
+        return true
+    }
+
+    -- Three slabs, each narrower than the one below it.
+    let lowest = slab.stuff == .Stone and near_to(size.Y, 0.6) and i + 2 <= boxes.len() and near_to(boxes[i + 1].bottom, slab.bottom + 0.6 * METRE) and near_to(boxes[i + 2].bottom, slab.bottom + 1.2 * METRE)
+
+    if not lowest {
+        return false
+    }
+
+    let gable = stone_of(slab)
+    pitched(slabs, slab, 2.2, SLATE, gable)
+    let at = Vector3(slab.at.X, slab.bottom, slab.at.Z) / METRE
+    let roll = chance(at.X, at.Z, 6)
+    let end = if roll < 0.5 { -1 } else { 1 }
+    slabs.push(Slab(size: Vector3(0.7, 1.5, 0.8), at: CFrame(at + Vector3(end * (size.X / 2 - 0.8), 2.4, 0)), face: STONES))
+
+    slabs.push(Slab(size: Vector3(0.84, 0.12, 0.94), at: CFrame(at + Vector3(end * (size.X / 2 - 0.8), 3.2, 0)), face: STONES))
+
+    -- A ceiling of boards, as wide as the walls.
+    slabs.push(Slab(size: Vector3(size.X - 0.8, 0.05, size.Z - 0.8), at: CFrame(at + Vector3(0, 0.03, 0)), face: PLANKS))
+    let paint = Face(material: PLANKS.material, variant: PLANKS.variant, color: PAINTS[math.min(math.floor(roll * PAINTS.len()) + 1, PAINTS.len())])
+
+    for box in boxes {
+        let its = box.size / METRE
+        let part = box.stuff == .Stone and its.Y < 0.96 and math.max(its.X, its.Z) < 1.2 and math.min(its.X, its.Z) < 0.51
+
+        if part and roofed(slab, box) {
+            opening(slabs, box, slab, paint)
+        }
+    }
+
+    true
+}
