@@ -126,6 +126,8 @@ fn an_hour_in_one_go_says_what_never_stops_growing() {
     assert!(!passed, "{said}");
     assert!(said.contains("`marks` at grows.rivet:4: "), "{said}");
     assert!(said.contains("more of Part \"Mark\""), "{said}");
-    let (passed, said) = hour("tests/random-play/steady.rivet");
-    assert!(passed && said.contains("no faults"), "{said}");
+    for game in ["steady", "left"] {
+        let (passed, said) = hour(&format!("tests/random-play/{game}.rivet"));
+        assert!(passed && said.contains("no faults"), "{said}");
+    }
 }

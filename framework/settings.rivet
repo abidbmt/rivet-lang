@@ -1,0 +1,1032 @@
+-- A game's settings: what each player changes to fit their hand, their ears and their machine, kept for them from one
+-- visit to the next. One menu in every game, opened with O, a gamepad's Select held down, or the button at the top of a
+-- phone's screen. How to use it: docs/guides/settings.md.
+--
+--     use rivet.gaze.{Gaze}
+--     use rivet.settings.{choice, look, settings}
+--
+--     client input struct Keys {
+--         @keys(.R, .ButtonX, touch: "Reload")
+--         reload: bool
+--     }
+--
+--     client let gaze = Gaze()
+--     client let grass = choice("Grass", ["Little", "Some", "All of it"], at: 3)
+--
+--     client {
+--         settings([("Look", look(gaze)), ("Picture", [grass])], keys: [("On foot", [Keys])])
+--         print("{grass.at} of 3")
+--     }
+--
+-- Change first: the rows. The game reads `grass.at` where it draws grass, or hears of a change with `sets`.
+
+use rivet.gaze.{Gaze}
+use rivet.keycap.{cap_of, on_gamepad}
+use rivet.seen.{seen}
+use rivet.window.{Window, finger, room, window}
+
+-- One row of the menu: a number the player slides, or one of a few words.
+pub struct Setting {
+    name: string
+    at: number
+    from: number
+    to: number
+    step: number
+    shows: fn(number) -> string
+
+    -- Called with each change, and once with what the player had last time.
+    sets: fn(number) = |_| {}
+
+    -- Whether the row is there: the mouse's isn't while a gamepad is in hand.
+    there: fn() -> bool = || true
+
+    -- One of a few words, which the first follows after the last.
+    turns: bool = false
+
+    -- What it is until the player changes it.
+    first: number
+
+    -- For a row that is a switch.
+    fn is_on(self) -> bool {
+        self.at == self.to
+    }
+
+    fn put(self, to: number) {
+        let steps = math.round((math.clamp(to, self.from, self.to) - self.from) / self.step)
+        let to = math.min(self.from + steps * self.step, self.to)
+
+        if math.abs(to - self.at) > self.step / 100 {
+            self.at = to
+            self.sets(to)
+        }
+    }
+
+    fn go(self, steps: int) {
+        let to = self.at + steps * self.step
+        let over = self.turns and (to > self.to + self.step / 2 or to < self.from - self.step / 2)
+
+        if over {
+            self.put(if steps > 0 { self.from } else { self.to })
+        } else {
+            self.put(to)
+        }
+    }
+}
+
+fn percent(share: number) -> string {
+    "{math.round(share * 100)}%"
+}
+
+-- A number the player slides. As it is, a share from nothing to all: `slide("Voices", sets: |at| ...)`.
+pub fn slide(
+    name: string,
+    at: number = 1,
+    from: number = 0,
+    to: number = 1,
+    step: number = 0.05,
+    shows: fn(number) -> string = percent,
+    sets: fn(number) = |_| {},
+    there: fn() -> bool = || true,
+) -> Setting {
+    Setting(name: name, at: at, from: from, to: to, step: step, shows: shows, sets: sets, there: there, first: at)
+}
+
+-- One of a few words. `at` is which of them, from 1.
+pub fn choice(name: string, of: [string], at: int = 1, sets: fn(number) = |_| {}, there: fn() -> bool = || true) -> Setting {
+    Setting(
+        name: name,
+        at: at,
+        from: 1,
+        to: of.len(),
+        step: 1,
+        shows: |at| of[math.round(at)],
+        sets: sets,
+        there: there,
+        turns: true,
+        first: at,
+    )
+}
+
+-- Yes or no: `inverted.is_on()`.
+pub fn switch(name: string, at: bool = false, sets: fn(bool) = |_| {}, there: fn() -> bool = || true) -> Setting {
+    choice(name, ["No", "Yes"], at: if at { 2 } else { 1 }, sets: |at| sets(at == 2), there: there)
+}
+
+pub client fn with_mouse() -> bool {
+    UserInputService.PreferredInput == .KeyboardAndMouse
+}
+
+pub client fn with_gamepad() -> bool {
+    UserInputService.PreferredInput == .Gamepad
+}
+
+-- A `Gaze` isn't turned by a finger, so a phone's menu has none of its rows.
+client fn not_by_finger() -> bool {
+    UserInputService.PreferredInput != .Touch
+}
+
+-- How fast the player looks round with a `Gaze`: the mouse, the stick, and through a sight where the game has one. The
+-- mouse's is a share of what Roblox's own menu says for all games.
+pub client fn look(gaze: Gaze, sight: bool = false) -> [Setting] {
+    let times = |at: number| string.format("%.2f", at)
+
+    let rows = [
+        slide("Mouse", from: 0.1, to: 4, shows: times, sets: |at| { gaze.by_mouse = at }, there: with_mouse),
+        slide("Stick", from: 0.1, to: 3, shows: times, sets: |at| { gaze.by_stick = at }, there: with_gamepad),
+    ]
+
+    if sight {
+        rows.push(slide("Through the sight", from: 0.1, to: 2, shows: times, sets: |at| { gaze.by_sight = at }, there: not_by_finger))
+    }
+
+    rows.push(switch("Up and down turned over", sets: |yes| { gaze.turned_over = yes }, there: not_by_finger))
+    rows
+}
+
+------------------------------------------------------------------------
+-- The keys a player can choose
+------------------------------------------------------------------------
+
+-- The rest is Roblox's own, such as Escape, F9 and the slash that opens the chat, or on few keyboards.
+let LETTERS_1: [Enum.KeyCode] = [.A, .B, .C, .D, .E, .F, .G, .H, .I, .J, .K, .L, .M]
+let LETTERS_2: [Enum.KeyCode] = [.N, .O, .P, .Q, .R, .S, .T, .U, .V, .W, .X, .Y, .Z]
+let DIGITS: [Enum.KeyCode] = [.Zero, .One, .Two, .Three, .Four, .Five, .Six, .Seven, .Eight, .Nine]
+let ABOVE: [Enum.KeyCode] = [.F1, .F2, .F3, .F4, .F5, .F6, .F7, .F8, .F10]
+let MOVES: [Enum.KeyCode] = [.Up, .Down, .Left, .Right, .Home, .End, .PageUp, .PageDown, .Insert, .Delete, .Backspace]
+let SIDES: [Enum.KeyCode] = [.Space, .Tab, .Return, .LeftShift, .RightShift, .LeftControl, .RightControl, .LeftAlt, .RightAlt]
+let SIGNS: [Enum.KeyCode] = [.Comma, .Period, .Semicolon, .Quote, .Backquote, .Minus, .Equals, .LeftBracket, .RightBracket]
+let PAD_1: [Enum.KeyCode] = [.KeypadZero, .KeypadOne, .KeypadTwo, .KeypadThree, .KeypadFour, .KeypadFive, .KeypadSix]
+let PAD_2: [Enum.KeyCode] = [.KeypadSeven, .KeypadEight, .KeypadNine, .KeypadPeriod, .KeypadDivide, .KeypadMultiply, .KeypadMinus, .KeypadPlus, .KeypadEnter]
+let MOUSE: [Enum.KeyCode] = [.MouseLeftButton, .MouseRightButton, .MouseMiddleButton]
+let GAMEPAD_1: [Enum.KeyCode] = [.ButtonA, .ButtonB, .ButtonX, .ButtonY, .ButtonL1, .ButtonR1, .ButtonL2, .ButtonR2, .ButtonL3, .ButtonR3]
+let GAMEPAD_2: [Enum.KeyCode] = [.ButtonSelect, .DPadUp, .DPadDown, .DPadLeft, .DPadRight]
+
+fn by_name() -> [string: Enum.KeyCode] {
+    let all: [string: Enum.KeyCode] = [:]
+
+    for some in [LETTERS_1, LETTERS_2, DIGITS, ABOVE, MOVES, SIDES, SIGNS, PAD_1, PAD_2, MOUSE, GAMEPAD_1, GAMEPAD_2] {
+        for code in some {
+            all["{code}"] = code
+        }
+    }
+
+    all
+}
+
+-- As a save holds them.
+let CHOICES = by_name()
+
+------------------------------------------------------------------------
+-- The server: what each player has changed, and a game that waits
+------------------------------------------------------------------------
+
+-- What differs from the game's own, and no more: a number the game changes reaches all who never touched it.
+pub saved struct RivetSettings {
+    numbers: [string: number] = [:]
+
+    keys: [string: string] = [:]
+}
+
+-- All that a player changed, whole: they can only fool themselves.
+@limit(per_second: 5)
+pub server remote fn keep_settings(player: Player, numbers: [string: number], keys: [string: string]) {
+    let kept = RivetSettings.of(player) ?? return
+    kept.numbers = numbers
+    kept.keys = keys
+}
+
+-- Any key can be chosen, and Shift would lock the mouse as well.
+StarterPlayer.EnableMouseLockOption = false
+
+var waits: (fn(bool))? = nil
+let reading: Set[Player] = Set([])
+
+-- Whether the game waits for its only player, who is in the menu.
+synced var rivet_waits = false
+
+-- On the server: how the game stops while the only player who is there reads the menu, and goes on after it. With
+-- somebody else there it isn't called, and the menu says that the game goes on.
+pub fn pausing(stops: fn(bool)) {
+    waits = stops
+}
+
+fn decide() {
+    let stops = waits ?? return
+    let there = Players.GetPlayers()
+    let wait = there.len() == 1 and reading.has(there[1])
+
+    if wait != rivet_waits {
+        rivet_waits = wait
+        stops(wait)
+    }
+}
+
+@limit(per_second: 10)
+pub server remote fn reads_settings(player: Player, open: bool) {
+    if open { reading.add(player) } else { reading.remove(player) }
+    decide()
+}
+
+on Players.PlayerAdded {
+    decide()
+}
+
+on Players.entered |player, stay| {
+    on stay.ended {
+        reading.remove(player)
+        decide()
+    }
+}
+
+------------------------------------------------------------------------
+-- The keys
+------------------------------------------------------------------------
+
+enum Side {
+    Whole
+    Up
+    Left
+    Down
+    Right
+
+    fn word(self) -> string {
+        match self {
+            Whole => ""
+            Up => ", up"
+            Left => ", left"
+            Down => ", down"
+            Right => ", right"
+        }
+    }
+}
+
+-- One key of one action.
+struct Slot {
+    id: string
+    name: string
+    action: InputAction
+    binding: InputBinding
+    side: Side
+    pad: bool
+    first: Enum.KeyCode
+
+    fn code(self) -> Enum.KeyCode {
+        code_at(self.binding, self.side)
+    }
+
+    fn set(self, code: Enum.KeyCode) {
+        match self.side {
+            Whole => { self.binding.KeyCode = code }
+            Up => { self.binding.Up = code }
+            Left => { self.binding.Left = code }
+            Down => { self.binding.Down = code }
+            Right => { self.binding.Right = code }
+        }
+    }
+
+    -- A stick has no other to change places with.
+    fn stays(self) -> bool {
+        string.find("{self.first}", "Thumbstick") != nil
+    }
+}
+
+struct Group {
+    name: string
+    slots: [Slot] = []
+}
+
+fn code_at(binding: InputBinding, side: Side) -> Enum.KeyCode {
+    match side {
+        Whole => binding.KeyCode
+        Up => binding.Up
+        Left => binding.Left
+        Down => binding.Down
+        Right => binding.Right
+    }
+}
+
+-- `look_closely` is "Look closely".
+fn said(field: string) -> string {
+    let (words, _) = string.gsub(field, "_", " ")
+    "{string.upper(string.sub(words, 1, 1))}{string.sub(words, 2)}"
+}
+
+client let groups: [Group] = []
+client let contexts: [InputContext] = []
+
+client fn slots_of(context: InputContext, words: [InputAction: [string]]) -> [Slot] {
+    let slots: [Slot] = []
+
+    for one in context.GetChildren() {
+        let action = one as? InputAction ?? continue
+        let named = words[action] ?? []
+
+        for child in action.GetChildren() {
+            let binding = child as? InputBinding ?? continue
+
+            -- As the keys are written: a number's are left and right, and a Vector2's up, left, down and right.
+            let sides = if action.Type == .Direction1D { [Side.Whole, .Down, .Up] } else { [Side.Whole, .Up, .Left, .Down, .Right] }
+            var number = 0
+
+            for side in sides {
+                let code = code_at(binding, side)
+
+                if code == .None {
+                    continue
+                }
+
+                number += 1
+                let plain = if action.Type == .Direction1D and side == .Down { ", back" } else if action.Type == .Direction1D and side == .Up { ", on" } else { side.word() }
+                let pad = on_gamepad(code)
+
+                slots.push(Slot(
+                    id: "{context.Name}.{action.Name}{if pad { " pad" } else { "" }}{side.word()}",
+                    name: if number <= named.len() and (side != .Whole or action.Type == .Bool) { named[number] } else { "{said(action.Name)}{plain}" },
+                    action: action,
+                    binding: binding,
+                    side: side,
+                    pad: pad,
+                    first: code,
+                ))
+            }
+        }
+    }
+
+    slots
+}
+
+-- What else in its group the player pressed onto the same key. Two that shared it from the start are never wanted at once.
+client fn shares(slot: Slot) -> [string] {
+    let group = groups.find(|one| one.slots.contains(slot)) ?? return []
+    let code = slot.code()
+    group.slots.filter(|other| other != slot and other.code() == code and other.first != slot.first).map(|other| other.name)
+}
+
+------------------------------------------------------------------------
+-- What is kept
+------------------------------------------------------------------------
+
+struct Page {
+    title: string
+    rows: [Setting]
+}
+
+client let pages: [Page] = []
+
+-- What the server said last, with this visit's changes in it.
+client var numbers: [string: number] = [:]
+client var keys: [string: string] = [:]
+client var changed = false
+
+client fn keep_number(row: Setting) {
+    if row.at == row.first {
+        numbers.remove(row.name)
+    } else {
+        numbers[row.name] = row.at
+    }
+
+    changed = true
+}
+
+client fn keep_key(slot: Slot) {
+    if slot.code() == slot.first {
+        keys.remove(slot.id)
+    } else {
+        keys[slot.id] = "{slot.code()}"
+    }
+
+    changed = true
+}
+
+client fn take_up() {
+    for page in pages {
+        for row in page.rows {
+            if let at = numbers[row.name] {
+                row.put(at)
+            }
+        }
+    }
+
+    for group in groups {
+        for slot in group.slots {
+            if let code = CHOICES[keys[slot.id] ?? ""] {
+                slot.set(code)
+            }
+        }
+    }
+}
+
+client remote fn settings_known(known_numbers: [string: number], known_keys: [string: string]) {
+    numbers = known_numbers
+    keys = known_keys
+    take_up()
+}
+
+------------------------------------------------------------------------
+-- The menu
+------------------------------------------------------------------------
+
+client input struct RivetSettingsKeys {
+    -- On a gamepad it is held.
+    @keys(.O, .ButtonSelect, touch: nil)
+    open: bool
+}
+
+-- How the menu looks, so that it can wear a game's own colors.
+pub struct Paint {
+    dark: Color3 = Color3.fromRGB(16, 16, 18)
+    plate: Color3 = Color3.fromRGB(40, 40, 44)
+    light: Color3 = Color3.fromRGB(235, 235, 230)
+    quiet: Color3 = Color3.fromRGB(170, 170, 166)
+    warns: Color3 = Color3.fromRGB(255, 190, 90)
+    font: Enum.Font = .BuilderSansBold
+}
+
+client var paint = Paint()
+client var menu = Window()
+
+-- The title of the page that shows.
+client var page = ""
+
+-- The key that is asked for, and why the last one pressed can't be it.
+client var asked: Slot? = nil
+client var refused = ""
+
+client var made: ScreenGui? = nil
+
+-- What the game does on this side while it waits, and whether it does now.
+client var here: fn(bool) = |_| {}
+client var waited = false
+
+-- Whether the player opened it in this visit: then they know how.
+client var found = false
+
+let KEYS = "Keys"
+
+client fn titles() -> [string] {
+    let all = pages.map(|one| one.title)
+
+    if groups.len() > 0 and UserInputService.PreferredInput != .Touch {
+        all.push(KEYS)
+    }
+
+    all
+}
+
+client fn words(text: string, size: int, color: Color3, wide: UDim = UDim(1, 0)) -> TextLabel {
+    TextLabel(
+        Text: text,
+        Size: UDim2(wide.Scale, wide.Offset, 0, 0),
+        AutomaticSize: .Y,
+        BackgroundTransparency: 1,
+        TextWrapped: true,
+        TextXAlignment: .Left,
+        TextColor3: color,
+        TextSize: size,
+        Font: paint.font,
+    )
+}
+
+client fn button(text: string, size: UDim2, lit: bool = false) -> TextButton {
+    TextButton(
+        Text: text,
+        Size: size,
+        AutomaticSize: .Y,
+        BackgroundColor3: if lit { paint.light } else { paint.plate },
+        BorderSizePixel: 0,
+        TextWrapped: true,
+        TextColor3: if lit { paint.dark } else { paint.light },
+        TextSize: 20,
+        Font: paint.font,
+    ) {
+        UICorner(CornerRadius: UDim(0, 6))
+        UIPadding(PaddingLeft: UDim(0, 6), PaddingRight: UDim(0, 6))
+    }
+}
+
+-- One step as it is pressed, and more while it is held down.
+client fn stepper(name: string, sign: string, row: Setting, steps: int) -> TextButton {
+    let press = button(sign, UDim2(0, finger(), 0, finger()))
+    press.Name = "{name} {sign}"
+    var held = 0
+
+    let let_go = || {
+        held += 1
+    }
+
+    on press.Activated {
+        row.go(steps)
+        keep_number(row)
+    }
+
+    on press.MouseButton1Down {
+        held += 1
+        let mine = held
+        await task.wait(0.4)
+
+        while held == mine and menu.open {
+            row.go(steps)
+            keep_number(row)
+            await task.wait(0.06)
+        }
+    }
+
+    on press.MouseButton1Up {
+        let_go()
+    }
+
+    on press.MouseLeave {
+        let_go()
+    }
+
+    press
+}
+
+-- What the number is, and how far along: a mouse or a finger puts it anywhere at once.
+client fn bar(row: Setting) -> TextButton {
+    let share = (row.at - row.from) / (row.to - row.from)
+
+    let slides = TextButton(
+        Name: "{row.name} bar",
+        Text: row.shows(row.at),
+        Size: UDim2(0, if room().X < 600 { 84 } else { 170 }, 0, finger()),
+        BackgroundColor3: paint.plate,
+        BorderSizePixel: 0,
+        TextColor3: paint.light,
+        TextSize: 20,
+        Font: paint.font,
+        AutoButtonColor: false,
+        AutomaticSize: .Y,
+        TextWrapped: true,
+        ClipsDescendants: true,
+    ) {
+        UICorner(CornerRadius: UDim(0, 6))
+
+        Frame(
+            AnchorPoint: Vector2(0, 1),
+            Position: UDim2(0, 0, 1, 0),
+            Size: UDim2(share, 0, 0, 5),
+            BackgroundColor3: paint.light,
+            BorderSizePixel: 0,
+            Visible: not row.turns,
+        )
+    }
+
+    -- A press on one of a few words is the next one. A gamepad has no pointer, so it goes a step.
+    on slides.Activated {
+        if row.turns or with_gamepad() {
+            row.go(1)
+            keep_number(row)
+        }
+    }
+
+    var held = false
+
+    let put = |at: Vector3| {
+        let along = (at.X - slides.AbsolutePosition.X) / math.max(slides.AbsoluteSize.X, 1)
+        row.put(row.from + (row.to - row.from) * along)
+        keep_number(row)
+    }
+
+    on slides.InputBegan |input| {
+        if row.turns or not (input.UserInputType == .MouseButton1 or input.UserInputType == .Touch) {
+            return
+        }
+
+        held = true
+        put(input.Position)
+    }
+
+    on UserInputService.InputChanged until slides |input| {
+        if held and (input.UserInputType == .MouseMovement or input.UserInputType == .Touch) {
+            put(input.Position)
+        }
+    }
+
+    on UserInputService.InputEnded until slides |input| {
+        if input.UserInputType == .MouseButton1 or input.UserInputType == .Touch {
+            held = false
+        }
+    }
+
+    slides
+}
+
+client fn line() -> Frame {
+    Frame(Size: UDim2(1, 0, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1) {
+        UIListLayout(FillDirection: .Horizontal, HorizontalFlex: .SpaceBetween, VerticalAlignment: .Center, Padding: UDim(0, 6))
+    }
+}
+
+client fn setting_row(row: Setting) -> Frame {
+    line() {
+        words(row.name, 20, paint.light, wide: UDim(1, -(2 * finger() + if room().X < 600 { 84 } else { 170 } + 18)))
+        stepper(row.name, "−", row, -1)
+        bar(row)
+        stepper(row.name, "+", row, 1)
+    }
+}
+
+client fn key_row(slot: Slot) -> Frame {
+    let others = shares(slot)
+    let pressed = finger() + 8
+
+    line() {
+        Frame(Size: UDim2(1, -156, 0, 0), AutomaticSize: .Y, BackgroundTransparency: 1) {
+            UIListLayout()
+            words(slot.name, 20, if others.len() > 0 { paint.warns } else { paint.light })
+
+            if others.len() > 0 {
+                words("The same key: {others.join(", ")}", 18, paint.warns)
+            }
+        }
+
+        let change = button("", UDim2(0, 150, 0, pressed)) {
+            Frame(
+                AnchorPoint: Vector2(0.5, 0.5),
+                Position: UDim2.fromScale(0.5, 0.5),
+                AutomaticSize: .XY,
+                BackgroundTransparency: 1,
+            ) {
+                cap_of(slot.code(), high: 26)
+            }
+        }
+
+        change.Name = slot.id
+
+        on change.Activated {
+            if not slot.stays() {
+                ask_for(slot)
+            }
+        }
+    }
+}
+
+client fn shown_rows() -> [Setting] {
+    let shown = pages.find(|one| one.title == page) ?? return []
+    shown.rows.filter(|row| row.there())
+}
+
+client fn shown_slots(group: Group) -> [Slot] {
+    group.slots.filter(|slot| slot.pad == with_gamepad())
+}
+
+-- All of the page as the game has it.
+client fn put_back() {
+    if page == KEYS {
+        for group in groups {
+            for slot in shown_slots(group) {
+                slot.set(slot.first)
+                keep_key(slot)
+            }
+        }
+    } else {
+        for row in shown_rows() {
+            row.put(row.first)
+            keep_number(row)
+        }
+    }
+}
+
+client fn how_it_goes_on() -> string {
+    if rivet_waits { "The game waits for you." } else { "The game goes on meanwhile." }
+}
+
+client fn body(at: UDim2, size: UDim2) -> ScrollingFrame {
+    ScrollingFrame(
+        Position: at,
+        Size: size,
+        BackgroundTransparency: 1,
+        BorderSizePixel: 0,
+        CanvasSize: UDim2(0, 0, 0, 0),
+        AutomaticCanvasSize: .Y,
+        ScrollingDirection: .Y,
+        ScrollBarThickness: 6,
+        ScrollBarImageColor3: paint.quiet,
+        Selectable: false,
+    ) {
+        UIListLayout(Padding: UDim(0, 8))
+        UIPadding(PaddingRight: UDim(0, 14))
+
+        if page == KEYS {
+            for group in groups {
+                words(group.name, 18, paint.quiet)
+
+                for slot in shown_slots(group) {
+                    key_row(slot)
+                }
+            }
+        } else {
+            for row in shown_rows() {
+                setting_row(row)
+            }
+        }
+
+        let back = button("As the game had it", UDim2(1, 0, 0, finger()))
+
+        on back.Activated {
+            put_back()
+        }
+    }
+}
+
+client fn tabs(at: UDim2, size: UDim2, upright: bool) -> Frame {
+    Frame(Position: at, Size: size, AutomaticSize: .Y, BackgroundTransparency: 1) {
+        if upright {
+            UIGridLayout(CellSize: UDim2(0.5, -3, 0, finger()), CellPadding: UDim2(0, 6, 0, 6))
+        } else {
+            UIListLayout(Padding: UDim(0, 6))
+        }
+
+        for title in titles() {
+            let tab = button(title, UDim2(1, 0, 0, finger()), lit: title == page)
+
+            on tab.Activated {
+                page = title
+            }
+        }
+    }
+}
+
+-- Over the menu while a key is asked for, so that a click is that key and presses nothing below.
+client fn asks(slot: Slot) -> TextButton {
+    TextButton(
+        Name: "Asks",
+        Text: if refused != "" { refused } else { "Press the new key for “{slot.name}”.\nWait, and it stays as it was." },
+        Size: UDim2(1, 0, 1, 0),
+        ZIndex: 5,
+        BackgroundColor3: paint.dark,
+        BackgroundTransparency: 0.05,
+        BorderSizePixel: 0,
+        AutoButtonColor: false,
+        TextWrapped: true,
+        TextColor3: paint.light,
+        TextSize: 26,
+        Font: paint.font,
+    )
+}
+
+client fn menu_screen() -> ScreenGui {
+    window("Settings", menu) {
+        Frame(
+            AnchorPoint: Vector2(0.5, 0.5),
+            Position: UDim2.fromScale(0.5, 0.5),
+            Size: UDim2(1, -24, 1, -24),
+            BackgroundColor3: paint.dark,
+            BackgroundTransparency: 0.06,
+            BorderSizePixel: 0,
+        ) {
+            UISizeConstraint(MaxSize: Vector2(760, 560))
+            UICorner(CornerRadius: UDim(0, 8))
+            UIPadding(PaddingLeft: UDim(0, 16), PaddingRight: UDim(0, 8), PaddingTop: UDim(0, 8), PaddingBottom: UDim(0, 12))
+            words(how_it_goes_on(), 18, paint.quiet, wide: UDim(1, -56))
+
+            let close = TextButton(
+                Name: "Close",
+                Text: "×",
+                AnchorPoint: Vector2(1, 0),
+                Position: UDim2(1, 0, 0, 0),
+                Size: UDim2(0, 44, 0, 44),
+                BackgroundTransparency: 1,
+                TextColor3: paint.light,
+                TextSize: 34,
+            )
+
+            on close.Activated {
+                menu.hide()
+            }
+
+            if room().X < 600 {
+                let rows = (titles().len() + 1) // 2
+                let high = 52 + rows * (finger() + 6) + 6
+                tabs(UDim2(0, 0, 0, 52), UDim2(1, -8, 0, 0), upright: true)
+                body(UDim2(0, 0, 0, high), UDim2(1, 0, 1, -high))
+            } else {
+                tabs(UDim2(0, 0, 0, 52), UDim2(0, 150, 0, 0), upright: false)
+                body(UDim2(0, 166, 0, 52), UDim2(1, -166, 1, -52))
+            }
+
+            if let slot = asked {
+                asks(slot)
+            }
+        }
+    }
+}
+
+-- How the menu is opened: always there for a finger, and for a key until the player has been in it or the first minute
+-- is over.
+client fn way_in() -> ScreenGui {
+    ScreenGui(Name: "Settings button", ResetOnSpawn: false, ScreenInsets: .TopbarSafeInsets) {
+        let press = TextButton(
+            Text: if with_gamepad() { "Settings: hold" } else { "Settings" },
+            AnchorPoint: Vector2(1, 0),
+            Position: UDim2(1, -8, 0, 2),
+            Size: UDim2(0, 0, 1, -4),
+            AutomaticSize: .X,
+            BackgroundColor3: paint.dark,
+            BackgroundTransparency: 0.35,
+            BorderSizePixel: 0,
+            TextColor3: paint.light,
+            TextSize: 18,
+            Font: paint.font,
+            Selectable: false,
+            Visible: not menu.open and (UserInputService.PreferredInput == .Touch or (seen() < 60 and not found)),
+        ) {
+            UICorner(CornerRadius: UDim(0, 6))
+            UIPadding(PaddingLeft: UDim(0, 10), PaddingRight: UDim(0, 10))
+        }
+
+        on press.Activated {
+            menu.toggle()
+        }
+    }
+}
+
+------------------------------------------------------------------------
+-- A new key
+------------------------------------------------------------------------
+
+-- So long it waits for one, in seconds.
+let ASKS_FOR = 6
+
+client fn ask_for(slot: Slot) {
+    asked = slot
+    refused = ""
+    menu.holds = true
+
+    after(ASKS_FOR) {
+        if asked == slot {
+            stop_asking()
+        }
+    }
+}
+
+-- The key that ended it is still going down: a moment later it may close the menu again.
+client fn stop_asking() {
+    asked = nil
+
+    after(0.2) {
+        if asked == nil {
+            menu.holds = false
+        }
+    }
+}
+
+client fn code_of(input: InputObject) -> Enum.KeyCode {
+    match input.UserInputType {
+        MouseButton1 => .MouseLeftButton
+        MouseButton2 => .MouseRightButton
+        MouseButton3 => .MouseMiddleButton
+        _ => input.KeyCode
+    }
+}
+
+-- The player pressed this, which counts while a key is asked for. A test calls it, since its keys go to actions alone.
+pub client fn choose_key(code: Enum.KeyCode) {
+    let slot = asked ?? return
+
+    if CHOICES["{code}"] == nil {
+        refused = "That key can't be chosen. Press another one."
+    } else if on_gamepad(code) == slot.pad {
+        slot.set(code)
+        keep_key(slot)
+        stop_asking()
+    }
+}
+
+client {
+    on UserInputService.InputBegan |input| {
+        choose_key(code_of(input))
+    }
+
+    on RivetSettingsKeys.open.Pressed {
+        if menu.holds or UserInputService.GetFocusedTextBox() != nil {
+            return
+        }
+
+        if with_gamepad() and not menu.open {
+            await task.wait(0.5)
+
+            if not RivetSettingsKeys.open.GetState() {
+                return
+            }
+        }
+
+        menu.toggle()
+    }
+
+    on RunService.PreRender {
+        if rivet_waits != waited {
+            waited = rivet_waits
+            here(waited)
+        }
+    }
+
+    -- What the player changed goes to the server together, a moment after the last change.
+    every(0.5) {
+        if changed {
+            changed = false
+            keep_settings(numbers, keys)
+        }
+    }
+}
+
+-- The game's menu, once: its pages of rows by their titles, and `keys`, its `input struct`s in groups that are wanted at
+-- the same time. An action is called after its field, `look_closely` as "Look closely", unless `named` says otherwise,
+-- in the order of its keys: `named: [Keys.lean: ["Lean left", "Lean right"]]`. `waits` is called on this player's side when
+-- the game stops for them, and when it goes on: `waits: hold_sounds`.
+pub client fn settings(
+    all: [(string, [Setting])],
+    keys: [(string, [InputContext])] = [],
+    named: [InputAction: [string]] = [:],
+    colors: Paint = Paint(),
+    waits: fn(bool) = |_| {},
+) {
+    if pages.len() > 0 {
+        error("a game has one menu of settings")
+    }
+
+    paint = colors
+
+    for (title, rows) in all {
+        pages.push(Page(title: title, rows: rows))
+    }
+
+    for (name, each) in keys {
+        let group = Group(name: name)
+
+        for context in each {
+            contexts.push(context)
+
+            for slot in slots_of(context, named) {
+                group.slots.push(slot)
+            }
+        }
+
+        groups.push(group)
+    }
+
+    page = titles().first() ?? ""
+    take_up()
+    let screen = menu_screen()
+    made = screen
+
+    -- The game's keys are off as long as it is open, and then as they were.
+    let were: [InputContext: bool] = [:]
+
+    on screen.GetPropertyChangedSignal("Enabled") {
+        reads_settings(screen.Enabled)
+
+        for context in contexts {
+            if screen.Enabled {
+                were[context] = context.Enabled
+                context.Enabled = false
+            } else {
+                context.Enabled = were[context] ?? true
+            }
+        }
+
+        if screen.Enabled {
+            found = true
+        } else {
+            asked = nil
+        }
+    }
+
+    here = waits
+
+    spawn {
+        let gui = await Players.LocalPlayer!.PlayerGui ?? return
+        screen.Parent = gui
+        way_in().Parent = gui
+    }
+}
+
+-- Puts a row where a player would, by its name: for a test, or a key of the game's own that turns it on and off.
+pub client fn put_setting(name: string, at: number) {
+    for page in pages {
+        for row in page.rows {
+            if row.name == name {
+                row.put(at)
+                keep_number(row)
+                return
+            }
+        }
+    }
+
+    error("no row of the settings is called `{name}`")
+}
+
+-- The menu, open at one of its pages, for a game's `story`, which calls `settings` first.
+pub client fn settings_shown(title: string) -> ScreenGui {
+    page = title
+    menu.show()
+    made ?? error("a story calls `settings` before `settings_shown`")
+}
+
+on RivetSettings.added |player, kept| {
+    settings_known(player, kept.numbers, kept.keys)
+}
+
+-- Without the save they play with the game's own settings, and what they change holds for this visit.
+on RivetSettings.not_loaded {}

@@ -34,6 +34,9 @@ client var life = 0
 client let settle = Settle()
 client let focus = Focus()
 
+-- How wide the player sees without a sight, in degrees, once they chose it.
+pub client var wide: number? = nil
+
 -- The soldier and their hold of the gun as drawn, at this very moment.
 pub client var shown = Near()
 pub client var held = Hold()
@@ -128,7 +131,9 @@ pub client fn draw(dt: number) {
 
     let kick = math.rad(held.rest.Y)
     gaze.mouse = if away { 0 } else { numbers.looking.mouse }
-    gaze.view = how.sight.view
+    let sight = how.sight.copy()
+    sight.view = wide ?? sight.view
+    gaze.view = sight.view
     gaze.low = math.lerp(-STEEP, LIES_LOW, body.prone) - kick
     gaze.high = math.lerp(STEEP, LIES_HIGH, body.prone) - kick
     gaze.pitch = math.clamp(gaze.pitch, gaze.low, gaze.high)
@@ -136,14 +141,14 @@ pub client fn draw(dt: number) {
     let camera = workspace.CurrentCamera ?? return
     camera.CameraType = .Scriptable
     let closely = not away and (if shown.arms.aims { Keys.run.GetState() } else { Keys.closely.GetState() })
-    camera.FieldOfView = focus.view(how.sight, shown.arms, held, closely, dt, man.own().rifle.scope)
+    camera.FieldOfView = focus.view(sight, shown.arms, held, closely, dt, man.own().rifle.scope)
     camera.CFrame = eye * head_of(held)
     begun = true
 
     if down {
         let (falls, turned) = dying(eye)
         camera.CFrame = falls
-        camera.FieldOfView = math.lerp(numbers.man.sight.view, numbers.looking.death_view, turned)
+        camera.FieldOfView = math.lerp(sight.view, numbers.looking.death_view, turned)
     }
 
     ache(dt, away)

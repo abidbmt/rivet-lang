@@ -1563,6 +1563,10 @@ pub struct Host[N, O, K, H, E] {
     -- Called before each step, with its number: what the game does once a step.
     before: (fn(int))? = nil
 
+    -- While it is true no step runs, here or on any screen, and then all go on from where they were: for a game that
+    -- waits while its only player reads a menu.
+    rests: bool = false
+
     -- The things that stopped with an error.
     stopped: [int: bool] = [:]
 
@@ -2412,7 +2416,15 @@ pub struct Host[N, O, K, H, E] {
         let frames = RivetFrames()
 
         on RunService.Heartbeat until life |told| {
-            self.frame(frames.length(told, os.clock()))
+            let dt = frames.length(told, os.clock())
+
+            if self.rests != (ReplicatedStorage.GetAttribute("Rests of {name}") == true) {
+                ReplicatedStorage.SetAttribute("Rests of {name}", self.rests)
+            }
+
+            if not self.rests {
+                self.frame(dt)
+            }
         }
     }
 }
@@ -2971,7 +2983,12 @@ pub struct Screen[N, O, K, H, E] {
                 self.eyes = RivetEyes(at: camera.CFrame, view: camera.FieldOfView, high: size.Y, wide: size.X)
             }
 
-            self.frame(frames.length(told, os.clock()))
+            let dt = frames.length(told, os.clock())
+
+            -- The host rests, and so does this side: both go on from the same step.
+            if ReplicatedStorage.GetAttribute("Rests of {name}") != true {
+                self.frame(dt)
+            }
         }
     }
 

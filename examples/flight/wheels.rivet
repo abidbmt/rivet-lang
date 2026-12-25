@@ -1,5 +1,6 @@
 use flight.{Body, Ground, Inside, Stick, axes}
 use hills.{ground_at}
+use stands.{meets_thing}
 use units.{GRAVITY, STUD, dial, from_knots, knots}
 
 -- The wheels: springs that hold it up, tyres that roll one way and hold the other, brakes, and what breaks it.
@@ -60,6 +61,8 @@ pub enum Broke {
     Hill
     Hard
     Scraped
+    Tree
+    House
 }
 
 -- Haven's runway: its middle, in metres, half as long and half as wide.
@@ -108,6 +111,13 @@ pub fn touch(body: Body, inside: Inside, wheels: Wheels, stick: Stick) -> (Groun
 
     -- The air under the wing feels the ground from a wing's span up.
     let over = at.Y - floor - STANDS
+
+    if let thing = meets_thing(body, at.Y - floor) {
+        return (nil, match thing {
+            Tree => .Tree
+            House => .House
+        })
+    }
 
     if over > 10 {
         wheels.rests = 0

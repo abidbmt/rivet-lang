@@ -140,6 +140,8 @@ Roblox listens to some keys itself. Shift is the one that Rivet frees for a game
 | `.Slash` | opens the chat | both happen |
 | `.Escape`, `.F9`, `.F11`, `.F12`, `.Print`, and a gamepad's `.ButtonStart` | its menu, its console, the whole screen, a video, a picture | an error: no game can have them |
 
+A player changes the keys themselves in [the settings](settings.md).
+
 Shift with F1 to F5 shows Roblox's own statistics, so a game whose players run with Shift leaves F1 to F5 alone.
 
 ## On the server

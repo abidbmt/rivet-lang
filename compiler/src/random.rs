@@ -751,8 +751,6 @@ struct Played {
     sides: u64,
     /// Where the game's own dice began. A test's begin at 1.
     luck: u64,
-    /// What was held after each minute of a long play, as `minute` says it.
-    minutes: Vec<Vec<f64>>,
     /// It never got to its end: what it printed instead.
     broke: Option<String>,
 }
@@ -821,7 +819,6 @@ fn read(text: &str) -> Played {
                 }
                 p.left.push(parts[1].clone());
             }
-            "minute" => p.minutes.push((1..parts.len()).map(num).collect()),
             "broke" => p.broke = Some(parts[1..].join("\t")),
             "growth" if std::env::var_os("RIVET_GROWTH").is_some() => eprintln!("{line}"),
             "end" => {
@@ -1029,18 +1026,27 @@ const GAME_SECONDS: u32 = 240;
 
 /// Runs a command to its end, or stops it after `most`.
 fn until(mut command: Command, most: Duration) -> Result<String, String> {
-    use std::io::Read;
+    use std::io::{BufRead, Read};
     let mut child = command
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("could not run Luau ({e}); set $RIVET_LUAU"))?;
-    let mut out = child.stdout.take().unwrap();
+    let mut out = std::io::BufReader::new(child.stdout.take().unwrap());
     let mut err = child.stderr.take().unwrap();
     let reads = std::thread::spawn(move || {
         let mut bytes = Vec::new();
-        let _ = out.read_to_end(&mut bytes);
-        bytes
+        loop {
+            let from = bytes.len();
+            if out.read_until(b'\n', &mut bytes).unwrap_or(0) == 0 {
+                return bytes;
+            }
+            let line = String::from_utf8_lossy(&bytes[from..]);
+            if let Some(minute) = line.strip_prefix("--rivet-random--minute\t") {
+                println!("{}", row(minute));
+                bytes.truncate(from);
+            }
+        }
     });
     let errors = std::thread::spawn(move || {
         let mut bytes = Vec::new();
@@ -1535,36 +1541,20 @@ pub fn run(
 fn long(built: &Built, run: &Run, game_name: &str) -> Result<(String, bool), String> {
     let id = run.only.clone().unwrap_or(run.from.to_string());
     let began = Instant::now();
+    println!("                        the server                      | a player's side");
+    println!(
+        "minute players step ms     MB Instances  waiting on blocks | Instances waiting calls"
+    );
     let played = built.play(&id, run, LONG_LIMIT, None, false).0;
     if let Some(why) = &played.broke {
         return Err(format!("the game can't play itself: {}", short_of(why)));
     }
     let mut out = format!(
-        "{game_name} played itself for {} of its own time, in {}, up to {} players at once\n\n",
+        "\n{game_name} played itself for {} of its own time, in {}, up to {} players at once\n",
         length(played.frames as f64 / 60.0),
         length(began.elapsed().as_secs_f64()),
         played.players,
     );
-    out.push_str("                        the server                      | a player's side\n");
-    out.push_str(
-        "minute players step ms     MB Instances  waiting on blocks | Instances waiting calls\n",
-    );
-    for m in &played.minutes {
-        let at = |i: usize| m.get(i).copied().unwrap_or(0.0);
-        out.push_str(&format!(
-            "{:6} {:7} {:7.2} {:6.1} {:9} {:8} {:9} | {:9} {:7} {:5}\n",
-            at(0),
-            at(1),
-            at(2),
-            at(3),
-            at(4),
-            at(5),
-            at(6),
-            at(7),
-            at(8),
-            at(9),
-        ));
-    }
     for (n, (kind, _, frame, message)) in played.faults.iter().enumerate() {
         out.push_str(&format!("\nfault {}: {}\n", n + 1, in_words(kind)));
         for line in crate::tests::stopped(message)
@@ -1579,6 +1569,28 @@ fn long(built: &Built, run: &Run, game_name: &str) -> Result<(String, bool), Str
         out.push_str("\nno faults\n");
     }
     Ok((out, played.faults.is_empty()))
+}
+
+/// What was held after a minute, as `random.luau` says it, under its headings.
+fn row(minute: &str) -> String {
+    let numbers: Vec<f64> = minute
+        .split('\t')
+        .map(|n| n.trim().parse().unwrap_or(0.0))
+        .collect();
+    let at = |i: usize| numbers.get(i).copied().unwrap_or(0.0);
+    format!(
+        "{:6} {:7} {:7.2} {:6.1} {:9} {:8} {:9} | {:9} {:7} {:5}",
+        at(0),
+        at(1),
+        at(2),
+        at(3),
+        at(4),
+        at(5),
+        at(6),
+        at(7),
+        at(8),
+        at(9),
+    )
 }
 
 /// How long a long play may take, in real seconds.

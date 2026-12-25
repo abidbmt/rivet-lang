@@ -1449,6 +1449,10 @@ test("who dies sees it again with both pairs of eyes, and any key brings them ba
     print("{theirs}, off by {off(theirs, death.shooter)}")
     expect(theirs.title == "As the one who shot you saw it, at half speed" and close(off(theirs, death.shooter)))
 
+    -- Her reason and theirs don't speak against each other: who looked out from behind cover wasn't in plain sight.
+    let had_cover = ends.why.any(|line| string.find(line, "ooked out from behind") != nil)
+    expect(not had_cover or not theirs.why.any(|line| string.find(line, "in plain sight") != nil))
+
     expect(fallen(hers.near))
     press(ana, .Space)
     await task.wait(0.3)
