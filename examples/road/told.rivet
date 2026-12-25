@@ -25,9 +25,11 @@ client var line = ""
 client var crew = ""
 client var drives = false        -- who reads it sits at the wheel
 
--- How far under the middle of the picture a shell comes down, as a share of it, for each of `FAR`.
+-- How far under the middle of the picture a shell comes down, as a share of it, for each of `FAR`, while he looks through
+-- the sight.
 let FAR = [400, 600, 800, 1000]
-client var marks: [number] = []
+client var marks = [0.5, 0.5, 0.5, 0.5]
+client var marked = false
 
 let NEARLY = 0.06        -- radians beside the middle of the picture that are still aimed at
 
@@ -215,11 +217,22 @@ client fn touched() -> bool {
 }
 
 client fn show_point(camera: Camera) {
-    points = nil
-    var at = pointed ?? return
+    points = point_at(camera)
+
+    -- Two marks on one spot can't be read, and the enemy is the nearer matter.
+    let it = place_at ?? return
+    let point = points ?? return
+
+    if math.abs(it.X - point.X) < 0.12 and math.abs(it.Y - point.Y) < 0.08 {
+        place_at = nil
+    }
+}
+
+client fn point_at(camera: Camera) -> Vector2? {
+    var at = pointed ?? return nil
 
     if Moment.now() > points_until {
-        return
+        return nil
     }
 
     -- An enemy's mark goes with him. Through the sight one looks at him, and not at a mark.
@@ -240,19 +253,14 @@ client fn show_point(camera: Camera) {
     let size = camera.ViewportSize
     let round = ROUND * 0.42 * size.Y / size.X
 
-    if zoom == 0 {
-        points = there
-    } else if math.abs(there.X - 0.5) > round {
-        points = Vector2(0.5 + math.sign(there.X - 0.5) * round, 0.5)
-    }
-
     points_far = "{name}{far}"
 
-    -- Two marks on one spot can't be read, and the enemy is the nearer matter.
-    if let it = place_at {
-        if math.abs(it.X - points!.X) < 0.12 and math.abs(it.Y - points!.Y) < 0.08 {
-            place_at = nil
-        }
+    if zoom == 0 {
+        there
+    } else if math.abs(there.X - 0.5) > round {
+        Vector2(0.5 + math.sign(there.X - 0.5) * round, 0.5)
+    } else {
+        nil
     }
 }
 
@@ -278,7 +286,6 @@ client fn show_orders(camera: Camera) {
     }
 
     word = if os.clock() < word_until { orders.word } else { "" }
-    place_at = nil
 
     -- Near it, and through the sight, he looks at them and not at a mark.
     let at = ground.on_road(orders.at) + Vector3(0, 7, 0)
@@ -297,6 +304,8 @@ client fn show_orders(camera: Camera) {
         let (there, far) = shown(camera, at)
         place_at = there
         place_far = "{orders.name}\n{far}"
+    } else {
+        place_at = nil
     }
 }
 
@@ -315,11 +324,23 @@ pub client fn is_dark() -> bool {
     dark > 0.5
 }
 
+-- An `if` in the screen makes its words anew each time that one of these two is set, also to what it was. Words made anew
+-- each frame are never seen.
+client fn look_through(black: number) {
+    if tube != black {
+        tube = black
+    }
+}
+
+client fn sit_at(wheel: bool) {
+    if drives != wheel {
+        drives = wheel
+    }
+}
+
 pub client fn tell() {
     let camera = workspace.CurrentCamera ?? return
     show_orders(camera)
-    marks = []
-    broken = ""
 
     -- It begins in the dark, with one sentence, until the valley is there.
     let since = os.clock() - (lit ?? (began + BLACK))
@@ -329,19 +350,19 @@ pub client fn tell() {
         place_at = nil
         line = ""
         crew = ""
+        broken = ""
+        marked = false
         return
     }
 
-    tube = if zoom > 0 { camera.ViewportSize.Magnitude / 2 } else { 0 }
+    look_through(if zoom > 0 { camera.ViewportSize.Magnitude / 2 } else { 0 })
 
     -- Beside a round sight the hit's picture has the black to itself: he fights on through the glass.
     wide = if low() { 0.34 } else if zoom > 0 { math.min(0.49 - ROUND / 2 * room().Y / room().X, 0.34) } else { 0.24 }
     show_point(camera)
 
-    drives = false
-
     if let (found, place, man) = mine() {
-        drives = place.job == .Driver
+        sit_at(place.job == .Driver)
         let at = found.car.motion.at.Position
 
         if lit != nil and (at - (stood ?? at)).Magnitude > JUMP {
@@ -354,7 +375,9 @@ pub client fn tell() {
         broken = state(found, aims: place.job == .Gunner)
         dark = if man.out and not found.car.lost { math.max(dark, 0.6) } else { dark }
 
-        if place.job == .Gunner and zoom > 0 {
+        marked = place.job == .Gunner and zoom > 0
+
+        if marked {
             in_sight(camera, found.vehicle.turret ?? return, man.gun)
         }
 
@@ -362,6 +385,9 @@ pub client fn tell() {
         line = if found.car.lost { "" } else if man.out { goes_on() } else { reads(found, place) }
         crew = seats(found, place)
     } else {
+        sit_at(false)
+        marked = false
+        broken = ""
         line = near_by()
         crew = ""
     }
@@ -513,10 +539,11 @@ client fn told() -> ScreenGui {
             BorderSizePixel: 0,
         )
 
-        for (i, down) in marks.enumerate() {
+        for (i, far) in FAR.enumerate() {
             Frame(
+                Visible: marked,
                 AnchorPoint: Vector2(0.5, 0.5),
-                Position: UDim2.fromScale(0.5, down),
+                Position: UDim2.fromScale(0.5, marks[i]),
                 Size: UDim2(0, 60, 0, 1),
                 BackgroundTransparency: 1,
             ) {
@@ -533,9 +560,10 @@ client fn told() -> ScreenGui {
             }
 
             TextLabel(
-                Text: "{FAR[i]}",
+                Visible: marked,
+                Text: "{far}",
                 AnchorPoint: Vector2(if aside(i) < 0 { 1 } else { 0 }, 0.5),
-                Position: UDim2(0.5, aside(i), down, 0),
+                Position: UDim2(0.5, aside(i), marks[i], 0),
                 AutomaticSize: .XY,
                 BackgroundTransparency: 1,
                 TextColor3: Color3.fromRGB(235, 235, 230),
@@ -575,6 +603,7 @@ story("a gunner's sight") {
     crew = "1 Driver: program     2 Gunner: you     3 Loader: Rasmus Zeller     4 Commander: free"
     broken = "The driver is out.     1: take the wheel"
     marks = [0.52, 0.54, 0.57, 0.61]
+    marked = true
     points = Vector2(0.9, if touched() { 0.74 } else { 0.5 })
     tube = 1200
     points_far = "1200 m ►"

@@ -252,3 +252,39 @@ test("who is shot while lying stays where they lie") {
         expect((pose.joints[HIPS].Position - was).Magnitude < 0.5 * METRE)
     }
 }
+
+test("a bullet meets the feet of who walks where the picture shows them") {
+    let ways = [
+        WalkHands(there: true, walk: Vector2(0, 1)),
+        WalkHands(there: true, walk: Vector2(0, 1), run: true),
+        WalkHands(there: true, walk: Vector2(0, 1), aim: true),
+        WalkHands(there: true, walk: Vector2(1, 0)),
+        WalkHands(there: true, walk: Vector2(0, 1), crouch: true),
+    ]
+
+    for hands in ways {
+        let near = Person()
+        near.arms.grip = .Ready
+        let figure = Drawn()
+        var off = 0.0
+
+        for i in 1..240 {
+            walk(near.body, ground, hands, how.walking, Limits())
+            let body = Stance(feet: near.body.at, near: near, how: how)
+            let pose = draw_body(figure, body, ground, 1 / 60)
+
+            if i > 60 {
+                let limbs = limbs_met(body, ground) ?? []
+
+                for (shin, foot) in [(5, LEFT_FOOT), (7, RIGHT_FOOT)] {
+                    let limb = limbs[shin]
+                    let end = limb.at * Vector3(0, -limb.size.Y / 2, 0)
+                    off += (end - pose.joints[foot].Position).Magnitude / METRE / 360
+                }
+            }
+        }
+
+        -- 6 centimetres of it are the shin's box, which goes on below the ankle.
+        expect(off < 0.17)
+    }
+}

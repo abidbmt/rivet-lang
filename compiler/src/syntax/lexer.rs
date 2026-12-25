@@ -1035,8 +1035,12 @@ impl Lexer<'_> {
                 j += 1;
             }
             if self.bytes[j..].starts_with(b"\"\"\"") {
+                let mut end = line.saturating_sub(1).max(self.i);
+                if end > self.i && self.bytes[end - 1] == b'\r' {
+                    end -= 1;
+                }
                 return Ok(Triple {
-                    content_end: line.saturating_sub(1).max(self.i),
+                    content_end: end,
                     close_end: j + 3,
                     indent_start: line,
                     indent_len: j - line,
@@ -1098,6 +1102,8 @@ impl Lexer<'_> {
                     self.push(tok, start);
                     return Ok(());
                 }
+                // A line ends the same in a file that Windows wrote.
+                b'\r' if triple.is_some() && self.peek(1) == b'\n' => self.i += 1,
                 b'\n' if triple.is_none() => {
                     return Err(Diagnostic::new(
                         Span::new(start, self.i),

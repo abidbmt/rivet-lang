@@ -692,7 +692,7 @@ client fn draw(dt: number) {
     -- The numbers lie on the glass while one looks through it, and in the helmet when one looks elsewhere.
     let through = camera.CFrame.LookVector.Angle(at.LookVector) < math.rad(26)
     let shown_on = if not inside_view { Shown.Outside } else if through { Shown.Glass } else { Shown.Helmet }
-    show_sight(shown_on, camera, points, its, beside, near.gun, os.clock() - hit_at)
+    show_sight(shown_on, camera, points, its, beside, near.gun, near.inside, os.clock() - hit_at)
 
     -- Haven's mark is for who comes from afar: before the runway it would lie on it, and over it jump behind.
     let runway = (RUNWAY + Vector3(-1150, 0, 0)) / STUD - body.at

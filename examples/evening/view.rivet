@@ -4,7 +4,7 @@ use rivet.rifle.{Focus, FreeHand, Hold, STEEP, free_hand, gun_at, head_of, own_e
 use rivet.walk.{Settle}
 use arena.{screen}
 use death.{low_eye}
-use keys.{Keys, reading}
+use keys.{Keys, Low, reading}
 use measure.{pressed, put_right}
 use numbers.{numbers}
 use others.{shoulders, shoulders_yaw, stance_of}
@@ -18,6 +18,10 @@ use truck_seen.{truck_now}
 pub client let gaze = Gaze()
 
 client var crouched = false
+client var lies = false
+
+-- Whether somebody lies in reach: then a pad's button for lying down carries them.
+pub client var carries = false
 
 -- What plays instead of the player's own keys, in a test or a film.
 pub client var played: (fn(Hands, number))? = nil
@@ -52,9 +56,11 @@ client fn ask() {
 
     if hands.legs.run and hands.legs.walk.Y > 0.5 {
         crouched = false
+        lies = false
     }
 
     hands.legs.crouch = crouched
+    hands.legs.prone = lies
     hands.legs.yaw = gaze.yaw
     hands.legs.pitch = gaze.pitch
     hands.gun.trigger = Keys.fire.GetState()
@@ -68,6 +74,10 @@ client fn ask() {
     }
 }
 
+-- How far down and up one looks who lies: the forearms are in the way, and the neck.
+client let LIES_LOW = math.rad(-10)
+client let LIES_HIGH = math.rad(30)
+
 -- The camera at the soldier's eye, and the gun in their hands.
 pub client fn draw(dt: number) {
     let man = screen.now(screen.own() ?? return)
@@ -77,12 +87,14 @@ pub client fn draw(dt: number) {
         gaze.yaw = facing(man.near.side)
         gaze.pitch = 0
         crouched = false
+        lies = false
     }
 
     let how = numbers.man
     shown = man.near
     held = man.own().rifle.hold
     let body = shown.body
+    gaze.yaw = body.held(gaze.yaw, how.walking)
 
     let at = settle.place(body, dt)
     let eye = own_eye(body, held, at, gaze.yaw, gaze.pitch, how.walking)
@@ -93,8 +105,9 @@ pub client fn draw(dt: number) {
     let kick = math.rad(held.rest.Y)
     gaze.mouse = if reading() { 0 } else { numbers.looking.mouse }
     gaze.view = how.sight.view
-    gaze.low = -STEEP - kick
-    gaze.high = STEEP - kick
+    gaze.low = math.lerp(-STEEP, LIES_LOW, body.prone) - kick
+    gaze.high = math.lerp(STEEP, LIES_HIGH, body.prone) - kick
+    gaze.pitch = math.clamp(gaze.pitch, gaze.low, gaze.high)
 
     let camera = workspace.CurrentCamera ?? return
     camera.CameraType = .Scriptable
@@ -129,8 +142,16 @@ client {
         }
     }
 
+    -- From the ground up to the knee.
     on Keys.crouch.Pressed {
-        crouched = not crouched
+        crouched = lies or not crouched
+        lies = false
+    }
+
+    on Low.prone.Pressed {
+        if not reading() and not (carries and UserInputService.PreferredInput == .Gamepad) {
+            lies = not lies
+        }
     }
 
     on Keys.closely.Pressed {
@@ -140,6 +161,7 @@ client {
     }
 
     on Keys.climb.Pressed {
+        lies = false
         pressed()
     }
 

@@ -46,6 +46,18 @@ fn numbers_are_written_back_exactly() {
     }
 }
 
+/// Git and editors on Windows may end a line with `\r\n`: a string of several
+/// lines, such as a map drawn in letters, is the same there.
+#[test]
+fn a_file_with_windows_line_ends_is_the_same_program() {
+    let text = "let n = 3\nlet MAP = \"\"\"\n    #..#\n\n    #{n}#\n      end\n    \"\"\"\nlet NONE = \"\"\"\n    \"\"\"\nprint(\"{MAP}{NONE}\")\n";
+    let luau = |text: &str| {
+        let file = SourceFile::new("t.rivet", text);
+        rivet::compile(&file, Level::O1).unwrap().text
+    };
+    assert_eq!(luau(text), luau(&text.replace('\n', "\r\n")));
+}
+
 #[test]
 fn nested_negation_never_writes_a_comment() {
     let file = SourceFile::new("t.rivet", "let a = 5.5\nprint(- -a)\n");
