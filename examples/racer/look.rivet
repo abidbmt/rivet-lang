@@ -73,6 +73,7 @@ pub struct Wheel {
 }
 
 pub struct Shell {
+    own: bool
     body: [BasePart] = []
     helmet: [BasePart] = []
     wheels: [Wheel] = []
@@ -148,7 +149,7 @@ client fn sparks_on(at: Instance) -> ParticleEmitter {
     )
 }
 
-client fn wheel(from: Instance, seat: int, ground: BasePart, into: Model) -> Wheel {
+client fn wheel(from: Instance, seat: int, ground: BasePart, into: Model, own: bool) -> Wheel {
     let tyre = ["Tyre", "RimDark", "RimTrim"].map(|name| piece(from, name, seat, into))
     let cover = ["CoverPaint", "CoverTrim", "CoverDark"].map(|name| piece(from, name, seat, into))
     let hub = cover[1]
@@ -177,22 +178,24 @@ client fn wheel(from: Instance, seat: int, ground: BasePart, into: Model) -> Whe
         smoke: ParticleEmitter(
             Enabled: false,
             Texture: Racer.smoke,
-            Color: ColorSequence(Color3.fromRGB(226, 226, 230)),
+            Color: ColorSequence(Color3.fromRGB(186, 176, 176)),
             LightInfluence: 1,
-            Size: NumberSequence(1.4, 9),
-            Transparency: NumberSequence(0.72, 1),
-            Lifetime: NumberRange(0.5, 0.9),
+            Size: NumberSequence(1.2, if own { 7 } else { 4 }),
+            Transparency: NumberSequence(if own { 0.76 } else { 0.88 }, 1),
+            Lifetime: if own { NumberRange(0.5, 0.8) } else { NumberRange(0.2, 0.35) },
             Speed: NumberRange(6, 16),
             Rotation: NumberRange(0, 360),
             RotSpeed: NumberRange(-60, 60),
             SpreadAngle: Vector2(35, 35),
-            Rate: 110,
+            Rate: if own { 110 } else { 50 },
             Parent: puffs,
         ),
     )
 }
 
-pub client fn shell(seat: int) -> Shell {
+-- `own` is for the player's own car. The others mostly drive ahead of it, and what they leave stands in its way: their
+-- smoke is thin and gone before the next car comes through, and their flames are short and clear.
+pub client fn shell(seat: int, own: bool) -> Shell {
     let from = Racer.car
     let model = Model(Name: "Car {seat}", Parent: workspace)
     let (paint, _) = LOOKS[(seat - 1) % LOOKS.len() + 1]
@@ -234,6 +237,7 @@ pub client fn shell(seat: int) -> Shell {
     )
 
     let made = Shell(
+        own: own,
         spot: spot,
         dark: Decal(Texture: Racer.spot, Face: .Top, Transparency: 1, Parent: spot),
         body: body,
@@ -253,7 +257,7 @@ pub client fn shell(seat: int) -> Shell {
     let ground = Part(Name: "Marks", Size: Vector3.one, Transparency: 1, Anchored: true, CanCollide: false, CanQuery: false, CanTouch: false, Parent: model)
 
     for _ in 1..4 {
-        made.wheels.push(wheel(from, seat, ground, model))
+        made.wheels.push(wheel(from, seat, ground, model, own))
     }
 
     made
@@ -395,9 +399,9 @@ client fn jet(shell: Shell, at: CFrame, hands: Hands, car: Car, dt: number) {
     let flicker = 0.9 + 0.1 * math.sin(os.clock() * 97) * math.sin(os.clock() * 61)
 
     for (part, long, wide, clear) in [(shell.veil, 12.0 * SIZE, 2.6 * SIZE, 0.5), (shell.core, 7.5 * SIZE, 1.5 * SIZE, 0.05)] {
-        let size = math.max(long * shell.burns * flicker, 0.1)
+        let size = math.max(long * shell.burns * flicker * (if shell.own { 1 } else { 0.55 }), 0.1)
         part.Size = Vector3(wide, wide, size)
-        part.Transparency = if shell.burns > 0.03 { clear } else { 1 }
+        part.Transparency = if shell.burns > 0.03 { if shell.own { clear } else { math.lerp(clear, 1, 0.4) } } else { 1 }
         part.Color = if part == shell.core { color.Lerp(Color3(1, 1, 1), 0.7) } else { color }
         part.CFrame = at * CFrame(0, 0.08 * SIZE, 5.5 * SIZE + size / 2)
     }

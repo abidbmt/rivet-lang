@@ -622,7 +622,7 @@ client {
                     continue
                 }
 
-                shells[i] = shell(i)
+                shells[i] = shell(i, i == client.me)
             }
 
             let hands = if i == client.me { client.hands } else { client.last[i] }
