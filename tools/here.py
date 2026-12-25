@@ -24,7 +24,7 @@ The build's name says which game it is, or `--game` does. Its own lines for the 
 nothing for this tool.
 What is kept is the owner's own play: it never goes into the repository, which is public.
 """
-import argparse, base64, glob, json, os, re, shutil, subprocess, sys, tempfile, time
+import argparse, atexit, base64, glob, json, os, re, shutil, subprocess, sys, tempfile, time
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "watch"))
 import watch  # noqa: E402
@@ -335,7 +335,10 @@ def main():
         print(f'{ask.test}: rivet test --ping 100 --only "the moment" {ask.test}')
         return
 
-    os.makedirs(watch.CACHE, exist_ok=True)
+    # Two may be opened at once, also of one game.
+    watch.CACHE = os.path.join(watch.CACHE, f"here-{os.getpid()}")
+    atexit.register(shutil.rmtree, watch.CACHE, ignore_errors=True)
+    os.makedirs(watch.CACHE)
     folder = watch.copy_of(game, None, seconds)
     put_in(folder, parts, root)
     record = folder + ".seen"
