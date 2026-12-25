@@ -4,12 +4,14 @@ use rivet.seen.{seen}
 -- A small world that takes three seconds to build, for the tests of rivet.loading. For who is called Stuck it never is.
 
 client var built = 0
+client var built_later = 0
 client var opened_at = 0.0
 
 struct Side {
     dark: bool
     words: [string]
     built: int
+    built_later: int
     opened_at: number
     seen: number
 
@@ -35,6 +37,7 @@ client remote fn side() -> Side {
         dark: loading,
         words: words,
         built: built,
+        built_later: built_later,
         opened_at: opened_at,
         seen: seen(),
         before: flashes.count(|high| high > -100),
@@ -63,6 +66,14 @@ client {
 
     await loaded()
     opened_at = os.clock() - began
+
+    -- Once the dark has gone, what is built goes on as fast.
+    await task.wait(1)
+
+    for _ in 1..300 {
+        await breathe()
+        built_later += 1
+    }
 }
 
 test("it is dark until all is built, and one's time begins when it is seen") {
@@ -79,6 +90,7 @@ test("it is dark until all is built, and one's time begins when it is seen") {
     let late = await side(ana)
     expect(not late.dark)
     expect(late.words.len() == 0)
+    expect(late.built_later == 300)
     expect(late.opened_at > 3 and late.opened_at < 4)
     expect(late.before == 0 and late.below == 1)
     expect(late.seen > 1 and late.seen < 4)

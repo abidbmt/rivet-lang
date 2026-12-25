@@ -73,18 +73,22 @@ Roblox loads a picture when something wearing it is drawn, and its `PreloadAsync
 A thing that wears a picture of its own, by its address and not through an `asset struct`'s shape, you name once:
 
 ```rivet
--- shots.rivet
+-- coins.rivet
 use rivet.loading.{show_ahead}
 
-pub client let flash = Decal(Name: "Flash", Texture: "rbxasset://textures/particles/fire_main.dds")
-pub client let smoke = ParticleEmitter(Name: "Smoke", Texture: "rbxasset://textures/particles/smoke_main.dds", Rate: 0, Lifetime: NumberRange(1, 2))
+asset struct Look {
+    @id(86471768414552)
+    coin: Image
+}
+
+pub client let coins = ParticleEmitter(Name: "Coins", Texture: Look.coin, Rate: 0, Lifetime: NumberRange(1, 2))
 
 client {
-    show_ahead([flash, smoke])
+    show_ahead([coins])
 }
 ```
 
-A copy of each is drawn in the dark, so the first shot looks like the tenth. Sparks, beams, lamps and glass without a picture need nothing: on a PC their first time took no longer than their second.
+A copy of each is drawn in the dark, so the first burst looks like the tenth. Sparks, beams, lamps and glass without a picture need nothing: on a PC their first time took no longer than their second.
 
 ## While it is dark
 

@@ -361,9 +361,11 @@ client {
     not_seen(true)
     let dark = Lifetime()
 
-    on RunService.PreRender until dark |took| {
+    on RunService.PreRender {
         frame += 1
+    }
 
+    on RunService.PreRender until dark |took| {
         if loading {
             look_at_frame(took)
             hold_samples()
