@@ -220,8 +220,12 @@ test("when they give the farm up, two of them hold the house until the others ar
         await task.wait(0.2)
     }
 
-    -- Those who stood before the farm are back with them.
     let band = evening.bands.find(|band| band.place == .Farm and not band.before)!
+
+    -- No bullet counts until those who stood before the farm are back with them.
+    for man in evening.men.filter(|man| man.side == .North) {
+        man.struck = evening.clock + 1000
+    }
 
     while evening.of_squad(band.squad.number).len() < 7 {
         await task.wait(0.2)
@@ -231,6 +235,7 @@ test("when they give the farm up, two of them hold the house until the others ar
     let up = evening.of_squad(band.squad.number).filter(|man| man.on_foot())
 
     for man in up[1..up.len() - 5] {
+        man.struck = 0
         hurt(evening, man, "a shot in the head", true)
     }
 
