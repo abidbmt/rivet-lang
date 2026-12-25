@@ -133,8 +133,8 @@ test("a wreck stops a player's shells, and after the second the driver takes the
     peace = true
     let ana = await join("Ana")
 
-    -- He sees the valley after four, and then the driver begins.
-    await task.wait(6)
+    -- The driver begins when she sees the valley, or after nine: a player of the tests on Roblox has no screen.
+    await task.wait(10.5)
     let ours = man_led_by(ana)!.seat!.car
     let car = car_now(ours)
     let wreck = car_now(station(.Heron, car.motion.at.X + 60, side: .East, once: true))
