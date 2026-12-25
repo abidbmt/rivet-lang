@@ -144,7 +144,6 @@ pub fn compile_test_sides(file: &SourceFile, level: Level) -> Result<Sides, Vec<
 /// Room for code nested deep: Rivet reads, checks and writes an expression
 /// by recursion, so a sum of 5,000 terms is 5,000 calls deep, past the 2 MB a
 /// thread has by default, and the 1 MB of a main thread on Windows.
-#[cfg(not(target_arch = "wasm32"))]
 const STACK: usize = 256 << 20;
 
 /// Runs `f` on a thread with `STACK` of room, and waits for it. WebAssembly,
