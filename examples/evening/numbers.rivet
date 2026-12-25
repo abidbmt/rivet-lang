@@ -66,11 +66,12 @@ pub struct Fighting {
     -- So many fire at one enemy; the rest look for another, or move.
     at_once: int = 3
 
-    -- Seconds behind something, over it, how long a bullet that passed keeps them down, and how long they mind somebody
-    -- they no longer see.
+    -- Seconds behind something, over it, how long a bullet that passed keeps them down, how long they
+    -- stay down under many, and how long they mind somebody they no longer see.
     hide_for: number = 1.6
     show_for: number = 3.4
     down_for: number = 3
+    cowers_for: number = 4
     remember_for: number = 10
 
     -- Metres one runs over the open at a time, some five seconds, and the seconds he waits for a lull before he goes in
@@ -96,7 +97,7 @@ pub struct Fighting {
     shows: number = 0.5
     round_in: number = 120
     shakes: number = 10
-    shakes_most: number = 45
+    shakes_most: number = 60
 
     -- A man on the move stops for an enemy this near, in metres.
     meets: number = 14
@@ -122,7 +123,7 @@ pub struct Wars {
     enough: int = 16
 
     -- Minutes after which an attack that isn't through goes back.
-    tries_for: number = 9
+    tries_for: number = 4
 
     -- And after which a group under fire without a pause gives its place up.
     holds_for: number = 13
@@ -252,9 +253,9 @@ pub synced var numbers = Numbers(
             rested_in: 25,
             tired_slow: 0.3,
 
-            -- Metres of ground for two steps: 2.2 at a walk and 3.5 at a run, about three steps a second.
+            -- Metres of ground for two steps: 2.4 at a walk and 4 at a run, about 2.7 steps a second.
             pace_least: 0.75,
-            pace_more: 0.5,
+            pace_more: 0.6,
             pace_crouched: 0.2,
         ),
 

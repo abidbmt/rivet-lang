@@ -78,7 +78,7 @@ pub synced var numbers = Numbers(
     man: Handling(
         walking: Walking(
             walk_speed: 2.8,
-            run_speed: 5.4,
+            run_speed: 4.8,
             crouch_speed: 1.4,
             aim_speed: 1.7,
 
@@ -87,7 +87,7 @@ pub synced var numbers = Numbers(
             side_share: 0.85,
 
             full_speed_in: 0.28,
-            full_run_in: 0.7,
+            full_run_in: 1,
             stop_in: 0.2,
 
             crouch_in: 0.35,
@@ -117,10 +117,12 @@ pub synced var numbers = Numbers(
             rested_in: 25,
             tired_slow: 0.3,
 
-            -- Metres of ground for two steps: these, and so many more for each metre a second, less crouched.
+            -- Metres of ground for two steps: these, and so many more for each metre a second. Less crouched,
+            -- and less sideways and backwards.
             pace_least: 0.75,
-            pace_more: 0.5,
+            pace_more: 0.6,
             pace_crouched: 0.2,
+            pace_aside: 0.2,
         ),
 
         aiming: Aiming(

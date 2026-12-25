@@ -670,7 +670,8 @@ def glows(sheet):
 
 def clouds(sheet):
     """Two thin sheets over each wing, for the cloud a hard turn makes: seen from both sides, with a picture that fades to
-    nothing at its edges. The second lies higher and its picture elsewhere, so that no edge shows."""
+    nothing at its edges. What is seen from below lies 2 cm under what is seen from above: in one place the two would
+    flicker. The second lies higher and its picture elsewhere, so that no edge shows."""
     out = []
     for side, tag in ((1, 'R'), (-1, 'L')):
         s = Solid(f'Cloud{tag}', 'Cloud', crease=180)
@@ -687,7 +688,7 @@ def clouds(sheet):
                         x = s0 + (s1 - s0) * k / (m - 1)
                         hump = math.sin(math.pi * min(1, (k + .6) / m)) * lift + .05
                         root = .34 * math.exp(-((y - .6) / .35) ** 2)
-                        v.append((side * y, hump + root, front + (back - front) * x - CG)); marks.append((None, u0 + .5 * i / (n - 1), k / (m - 1)))
+                        v.append((side * y, hump + root - (.02 if flip else 0), front + (back - front) * x - CG)); marks.append((None, u0 + .5 * i / (n - 1), k / (m - 1)))
                 for i in range(n - 1):
                     for k in range(m - 1):
                         q = (i * m + k, (i + 1) * m + k, (i + 1) * m + k + 1, i * m + k + 1)

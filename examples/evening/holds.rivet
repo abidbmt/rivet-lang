@@ -1,0 +1,80 @@
+use calls.{direction, names, order, where_is}
+use numbers.{METRE, numbers}
+use people.{Evening, Known, Squad, Trooper}
+
+-- How a squad of ours holds a place. Somebody watches each side, nobody fires before the leader says so, and all of them
+-- stay where they are when it is over.
+
+let NEAR = 75       -- metres from the place at which they open fire
+let MANY = 10       -- from so many on, two watch each side
+
+-- Who looks where, so that nobody comes from the side unseen. `first` is what the leader says before it.
+pub fn take_places(evening: Evening, squad: Squad, leader: Trooper, men: [Trooper], ahead: Vector3, first: string) {
+    let across = ahead.Cross(Vector3.yAxis)
+    let others = men.filter(|man| man.player == nil and man != leader)
+    others.sort(|a, b| (a.at - leader.at).Dot(across) < (b.at - leader.at).Dot(across))
+
+    for man in men {
+        man.watches = nil
+    }
+
+    if others.len() < 4 {
+        order(evening, squad, leader, "{first} Find cover, and look {direction(ahead)}!")
+        return
+    }
+
+    let each = if men.len() >= MANY { 2 } else { 1 }
+    let left = others[1..each]
+    let right = others[others.len() + 1 - each..others.len()]
+
+    for man in left {
+        man.watches = (ahead * 0.5 - across).Unit
+    }
+
+    for man in right {
+        man.watches = (ahead * 0.5 + across).Unit
+    }
+
+    order(evening, squad, leader, "{first} {names(left)}, watch the {direction(-across)}. {names(right)}, the {direction(across)}. The rest of you look {direction(ahead)}!")
+}
+
+-- Whom somebody reckons with who holds a place: whoever watches a side minds only those who come from there.
+pub fn minded(man: Trooper, foes: [Known], goal: Vector3, ahead: Vector3) -> [Known] {
+    let side = man.watches ?? ahead
+    let his = if man.watches == nil { foes } else { foes.filter(|foe| (foe.at - goal).Unit.Dot(side) > 0.5) }
+
+    -- Nobody there yet: a man at the end of what he watches.
+    if his.len() > 0 { his } else { [Known(id: 0, at: goal + side * 150 * METRE, up: 1.2, seen: -1000, fired: -1000)] }
+}
+
+-- They come, they are near, they are gone: what the leader says, and when his men may fire.
+pub fn hold(evening: Evening, squad: Squad, leader: Trooper, men: [Trooper], foes: [Known], goal: Vector3) {
+    let clock = evening.clock
+    let nearest = foes.least(|foe| (foe.at - goal).Magnitude)
+
+    if nearest == nil {
+        if squad.came != nil and clock - squad.called > 2 * numbers.fighting.waits {
+            squad.came = nil
+            squad.quiet = false
+            order(evening, squad, leader, "They are gone. Stay where you are, they will be back!")
+        }
+
+        return
+    }
+
+    -- Whoever is fired at fires back.
+    let in_reach = |foe: Known| (foe.at - leader.at).Magnitude < numbers.fighting.fires * METRE
+    let fired_at = men.any(|man| man.scared > clock) or foes.any(|foe| clock - foe.fired < 2 and in_reach(foe))
+    let fire = fired_at or (nearest.at - goal).Magnitude < NEAR * METRE
+
+    if squad.came == nil {
+        squad.came = clock
+        squad.quiet = not fire
+        nearest.called = true
+        let word = if fire { "Fire!" } else { "Nobody fires yet. Let them come nearer!" }
+        order(evening, squad, leader, "They are coming, {where_is(leader.at, nearest)}! {word}")
+    } else if squad.quiet and fire {
+        squad.quiet = false
+        order(evening, squad, leader, "Now! Fire!")
+    }
+}

@@ -1,13 +1,16 @@
+use rivet.act.{RATE}
 use arena.{arena}
 use crew.{AFOOT, Afoot, in_turret, in_valley}
 use drive.{placed}
 use fleet.{Model}
 use ground.{ground}
-use things.{Car, Gun, Man, Mover, Seat, Side, car_in, car_of, man_of}
-use vehicle.{Vehicle}
+use things.{Car, Gun, Kept, Man, Mover, Seat, Side, car_in, car_of, man_of}
+use vehicle.{Job, Vehicle}
 
 -- Who sits where, which the server decides: getting in and out, and from one seat to another.
 
+pub let GOES_ON = 5      -- seconds that a player whose man is down has to choose who he goes on as
+let LOOKS_EVERY = 15     -- steps
 let REACH = 5            -- metres to the middle of a vehicle
 
 -- A vehicle on the road, at a place, looking east with `way` 1 and west with -1: at the other side, when nobody says.
@@ -281,6 +284,8 @@ fn become(who: Mover, place: int) {
         return
     }
 
+    who.kept().down_since = 0
+
     who.near.what = .Man(its)
     other.near.what = .Man(man)
     other.kept().wants = nil
@@ -311,4 +316,44 @@ pub server remote fn take_seat(player: Player, place: int) {
     }
 
     sit(who, seat.car, place)
+}
+
+-- Who doesn't choose goes on by himself: at the gun, at the wheel, or as whoever is left.
+pub fn go_on(tick: int) {
+    if tick % LOOKS_EVERY != 0 {
+        return
+    }
+
+    for who in arena.at.things() {
+        let man = if who.player != nil { man_of(who.near) ?? continue } else { continue }
+        let kept = who.kept()
+
+        if not man.out {
+            kept.down_since = 0
+            continue
+        }
+
+        kept.down_since = if kept.down_since == 0 { tick } else { kept.down_since }
+
+        if tick - kept.down_since < GOES_ON * RATE {
+            continue
+        }
+
+        let (_, car) = numbered(man.seat?.car ?? continue) ?? continue
+        let vehicle = car.model.table()
+
+        for job in [Job.Gunner, Job.Driver] {
+            become_one(who, kept, vehicle.place_for(job) ?? continue)
+        }
+
+        for place in 1..vehicle.places.len() {
+            become_one(who, kept, place)
+        }
+    }
+}
+
+fn become_one(who: Mover, kept: Kept, place: int) {
+    if kept.down_since != 0 {
+        become(who, place)
+    }
 }
