@@ -138,7 +138,7 @@ pub asset struct Bits {
     leaf: Image
 }
 
--- What throws no shadow worth its cost: what grows low, and what lies far off.
+-- What throws no shadow: what grows low, whose shadow is only a black blot in the grass, and what lies far off.
 let NO_SHADOW = ["Grass", "Sward", "Dandelion", "Dock", "Nettles", "Fern", "Mark_", "Pool", "Pane", "Flags", "Purlins", "Rail", "Muck", "Hill", "FarT"]
 
 fn starts(name: string, with: string) -> bool {

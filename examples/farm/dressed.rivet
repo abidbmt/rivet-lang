@@ -14,10 +14,9 @@ use stands.{stood, tuft_at}
 let SQUARE = 1.1
 let NEAR = 20
 
--- What a player with a weak machine takes away: short grass past so many metres, and the shadows of what grows. What
--- hides somebody who lies in it always stands.
+-- What a player with a weak machine takes away: short grass past so many metres. What hides somebody who lies in it
+-- always stands.
 client var short_within: number = NEAR
-client var shaded = true
 
 -- The ground is written in cells of four studs: so many from the middle to each side.
 let CELLS = 60
@@ -131,7 +130,6 @@ pub client fn put_up() {
                 let square = square_of(one.at.Position)
                 let there: [Tuft] = rooted[square] ?? []
                 there.push(Tuft(one: one, part: part))
-                part.CastShadow = part.CastShadow and shaded
                 rooted[square] = there
             }
         }
@@ -144,7 +142,7 @@ client let spare: [string: [Tuft]] = [:]
 client let NOWHERE = Vector3(1e6, 0, 0)
 client var stands_at = NOWHERE
 
--- Short grass lies too low to throw a shadow or to be trodden down.
+-- Short grass lies too low to be trodden down.
 fn is_short(one: Stood) -> bool {
     string.sub(one.name, 1, 5) == "Sward"
 }
@@ -163,8 +161,6 @@ client fn plant(square: Vector3, far: number, field: Field) {
         old.part.Parent = bed
         grown[square] = Tuft(one: one, part: old.part)
     } else if let part = copied(one) {
-        -- So near, a tuft without a shadow seems to float.
-        part.CastShadow = shaded and not is_short(one)
         part.Parent = bed
         grown[square] = Tuft(one: one, part: part)
     }
@@ -223,27 +219,6 @@ pub client fn keep_short_grass(within: number) {
     for (_, tufts) in spare {
         for tuft in tufts {
             tuft.part.Parent = nil
-        }
-    }
-}
-
--- Whether what grows throws a shadow from now on.
-pub client fn shade_grass(on_ground: bool) {
-    shaded = on_ground
-
-    for (_, tuft) in grown {
-        tuft.part.CastShadow = shaded and not is_short(tuft.one)
-    }
-
-    for (_, tufts) in spare {
-        for tuft in tufts {
-            tuft.part.CastShadow = shaded and not is_short(tuft.one)
-        }
-    }
-
-    for (_, tufts) in rooted {
-        for tuft in tufts {
-            tuft.part.CastShadow = shaded
         }
     }
 }

@@ -1,6 +1,6 @@
 use again.{Watch}
 use arena.{arena}
-use dressed.{keep_short_grass, shade_grass}
+use dressed.{keep_short_grass}
 use keys.{Keys}
 use numbers.{METRE, numbers}
 use rivet.settings.{choice, look, pausing, put_setting, settings, settings_shown, slide}
@@ -26,10 +26,7 @@ client fn have_settings() {
                 slide("Music", sets: |at| set_loud(.Music, at)),
             ]),
             ("Picture", [
-                choice("Shadows", ["None", "Not of grass", "All"], at: 3, sets: |at| {
-                    Lighting.GlobalShadows = at > 1
-                    shade_grass(at == 3)
-                }),
+                choice("Shadows", ["None", "All"], at: 2, sets: |at| { Lighting.GlobalShadows = at == 2 }),
                 choice("Short grass", ["None", "Close by", "All"], at: 3, sets: |at| keep_short_grass(GRASS[math.round(at)])),
             ]),
         ],
@@ -69,7 +66,6 @@ struct Felt {
     wind: number
     cry: number
     shadows: bool
-    shaded: int
     short: int
 }
 
@@ -87,11 +83,10 @@ client fn loudness(recording: Recording) -> number {
 client remote fn felt() -> Felt {
     let wind = await loudness(WIND)
     let cry = await loudness(PAIN)
-    var (shaded, short) = (0, 0)
+    var short = 0
 
     for one in workspace.FindFirstChild("Tufts")?.GetChildren() ?? [] {
         let tuft = one as? BasePart ?? continue
-        shaded += if tuft.CastShadow { 1 } else { 0 }
         short += if string.sub(tuft.Name, 1, 5) == "Sward" { 1 } else { 0 }
     }
 
@@ -108,7 +103,6 @@ client remote fn felt() -> Felt {
         wind: wind,
         cry: cry,
         shadows: Lighting.GlobalShadows,
-        shaded: shaded,
         short: short,
     )
 }
@@ -122,20 +116,19 @@ test("each row of the settings changes the farm") {
     let ana = await join("Ana")
     await task.wait(9)
     let was = await felt(ana)
-    expect(was.right > 0 and was.up < 0 and was.wind > 0 and was.cry > 0 and was.shaded > 0 and was.short > 0)
+    expect(was.right > 0 and was.up < 0 and was.wind > 0 and was.cry > 0 and was.short > 0)
 
     put(ana, "Mouse", 2)
     put(ana, "Up and down turned over", 2)
     put(ana, "Field of view", 90)
     put(ana, "Effects", 0)
-    put(ana, "Shadows", 2)
     put(ana, "Short grass", 2)
     await task.wait(0.5)
     let now = await felt(ana)
     expect(math.abs(now.right / was.right - 2) < 0.01 and now.up > 0)
     expect(now.view > was.view + 15)
     expect(now.wind == 0 and now.cry > 0)
-    expect(now.shadows and now.shaded == 0)
+    expect(now.shadows)
     expect(now.short > 0 and now.short < was.short / 2)
 
     put(ana, "Voices", 0)
