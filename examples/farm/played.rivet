@@ -257,10 +257,12 @@ fn stand_out(player: Player) {
     man.near.body.velocity = Vector3.zero
 }
 
--- They stand out again before another bot, with the wounds they have, until one has shot them.
-pub fn shot_soon(player: Player) {
+-- They stand out again before another bot, with the wounds they have, until one has shot them. Before that they are
+-- at their own wall for so many seconds.
+pub fn shot_soon(player: Player, lives: number = 0) {
     let man = arena.of(player).first() ?? return
     start(man)
+    await task.wait(lives)
 
     for _ in 1..12 {
         stand_out(player)
@@ -1278,6 +1280,9 @@ test("the key that brings a death does so within seconds, wherever the fight is"
 }
 
 test("who dies sees it again with both pairs of eyes, and any key brings them back") {
+    -- Few enough that she stands there for a while before one hits her.
+    numbers.fighting.a_side = 4
+
     -- Where everybody's eyes were, by step.
     let eyes: [int: [int: CFrame]] = [:]
 

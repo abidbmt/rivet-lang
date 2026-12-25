@@ -29,10 +29,14 @@ pub struct Looking {
 -- The two sides and their bots.
 pub struct Fighting {
     -- Bots fill the places that players leave.
-    a_side: int = 4
+    a_side: int = 8
 
-    -- Seconds from a death to a new life.
+    -- Seconds from a death to a new life. A bot waits up to so many seconds for others who fell, and comes back with them.
     back_in: number = 4
+    waits_for_mates: number = 16
+
+    -- So many seconds bots stand at the wall for a player who hasn't left it yet.
+    waits_for_player: number = 20
 
     -- Seconds a side must have the farm to win it, and how long until it begins again.
     holds_for: int = 180

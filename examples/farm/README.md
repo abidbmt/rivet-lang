@@ -4,7 +4,14 @@ The first slice of the plan (step 4): a rifle fight around a farmhouse, an old f
 
 You are not a Roblox character. A soldier is a thing of [rivet.act](../../framework/act.md): one step moves it, 60 times a second, on the server and at once on your own machine. The same step moves a bot.
 
-Two sides of four, each with a wall to wake at: blue in the south, sand in the north. Players join the smaller side, and bots fill what is left. Whoever dies sees where the shot came from, and wakes at the wall four seconds later.
+Two sides of eight, each with a wall to wake at: blue in the south, sand in the north. Players join the smaller side, and bots fill what is left. Whoever dies sees where the shot came from, and wakes at the wall four seconds later. The side with more men in the farm holds it, and three minutes of that win.
+
+What the bots do, each with its test in battle.rivet:
+
+- **They go together.** They leave the wall in teams of four, over the field all at a run and in the farm two by two while the others look. The fallen come back three at a time, or with a player. Nobody leaves the wall while a player still stands there and reads.
+- **They go for the farm,** and in it to cover that looks out to where the other side comes from.
+- **They are seen.** From where a side's bots are, somebody of the other side is in sight four fifths of the time.
+- **Whoever is shot at in the open runs to cover,** and looks where he runs. Only from somebody within twelve metres nobody runs.
 
 | File | What it holds |
 |---|---|
@@ -22,7 +29,7 @@ Two sides of four, each with a wall to wake at: blue in the south, sand in the n
 | [bots.rivet](bots.rivet) | The bots: what they see and hear, what they plan, what their hands do |
 | [ways.rivet](ways.rivet) | Where a bot can stand, walk, climb and hide, worked out from the field |
 | [sides.rivet](sides.rivet) | Who stands on which side |
-| [holding.rivet](holding.rivet) | What the fight is for: the side that holds the farm for three minutes wins |
+| [holding.rivet](holding.rivet) | What the fight is for: the side with more men in the farm holds it, and three minutes of that win |
 | [death.rivet](death.rivet), [places.rivet](places.rivet) | What a player sees and is told when they die, and what each part of the farm is called |
 | [again.rivet](again.rivet) | A death again: K after it shows its last seconds with both pairs of eyes, the bullet's line and the reason, and any key goes back. L shows whoever leads the evening any death of the last five minutes, also from above: left and right for another, up for other eyes, down for the speed |
 | [remember.rivet](remember.rivet), [aimed.rivet](aimed.rivet) | What a death is shown from: each frame your own screen drew, and each step of how whoever shot looked and held the gun |

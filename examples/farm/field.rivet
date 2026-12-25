@@ -31,6 +31,18 @@ pub let HALF = 60 * METRE
 let FLOOR = 2.9     -- metres, from one floor to the next
 let SLAB = 0.25
 
+-- What they fight for: the house, the barn and the yard, with both sides of the wall about them, in metres.
+let WEST = -21
+let EAST = 23
+let NORTH = -27
+let SOUTH = 11
+
+-- How far a place is from that, in metres.
+pub fn outside(at: Vector3) -> number {
+    let (x, z) = (at.X / METRE, at.Z / METRE)
+    math.max(WEST - x, x - EAST, 0) + math.max(NORTH - z, z - SOUTH, 0)
+}
+
 pub type Field = Boxes[Stuff]
 
 pub fn farm() -> Field {
