@@ -1,0 +1,249 @@
+use rivet.gaze.{Gaze}
+use rivet.settings.{RivetSettings, choice, choose_key, keep_settings, look, pausing, settings, settings_shown, slide}
+
+-- A small game with settings, for the tests of rivet.settings.
+
+client input struct Keys {
+    @keys((.W, .A, .S, .D), .Thumbstick1, touch: nil)
+    walk: Vector2
+
+    @keys((.Q, .E), (.DPadLeft, .DPadRight), touch: nil)
+    lean: number
+
+    @keys(.R, .ButtonX, touch: "Reload")
+    reload: bool
+
+    @keys(.Z, .ButtonY, touch: nil)
+    look_closely: bool
+}
+
+-- For another time, on a key of the first.
+client input struct Low {
+    @keys(.X, .ButtonX, touch: nil)
+    crawl: bool
+}
+
+client let gaze = Gaze()
+client var loud = 1.0
+client var silent = false
+client let grass = choice("Grass", ["Little", "Some", "All of it"], at: 3)
+
+client fn have_settings() {
+    settings(
+        [
+            ("Look", look(gaze, sight: true)),
+            ("Sound", [slide("Voices", sets: |at| { loud = at })]),
+            ("Picture", [grass]),
+        ],
+        keys: [("On foot", [Keys, Low])],
+        named: [Keys.lean: ["Lean left", "Lean right"], Keys.walk: ["Forward", "Left", "Back", "Right"]],
+        waits: |stops| { silent = stops },
+    )
+}
+
+client {
+    have_settings()
+}
+
+var stopped = false
+
+pausing(|stops| {
+    stopped = stops
+})
+
+------------------------------------------------------------------------
+-- What a player's side holds
+------------------------------------------------------------------------
+
+client remote fn felt() -> string {
+    "voices {math.round(loud * 100)}, grass {grass.at}, mouse {gaze.by_mouse}, sight {gaze.by_sight}, over {gaze.turned_over}"
+}
+
+client remote fn is_silent() -> bool {
+    silent
+}
+
+client fn binding(action: InputAction, pad: bool) -> InputBinding {
+    let all = action.GetChildren()
+    (all[if pad { 2 } else { 1 }] as? InputBinding)!
+}
+
+client remote fn key_codes() -> string {
+    "{binding(Keys.reload, false).KeyCode} {binding(Keys.lean, false).Down} {binding(Keys.lean, false).Up}"
+}
+
+client remote fn chooses(code: Enum.KeyCode) {
+    choose_key(code)
+}
+
+client remote fn works() -> bool {
+    let both: [InputContext] = [Keys, Low]
+    both.all(|keys| keys.Enabled)
+}
+
+-- All that the menu says now.
+client remote fn says() -> string {
+    let screen = Players.LocalPlayer?.FindFirstChildOfClass("PlayerGui")?.FindFirstChild("Settings") as? ScreenGui ?? return ""
+
+    if not screen.Enabled {
+        return ""
+    }
+
+    let words: [string] = []
+
+    for part in screen.GetDescendants() {
+        if let label = part as? TextLabel {
+            words.push(label.Text)
+        } else if let button = part as? TextButton {
+            words.push(button.Text)
+        }
+    }
+
+    words.join(" | ")
+}
+
+test fn has(text: string, part: string) {
+    if string.find(text, part, 1, true) == nil {
+        print("`{part}` isn't in: {text}")
+    }
+
+    expect(string.find(text, part, 1, true) != nil)
+}
+
+test fn opened(player: Player, page: string) {
+    await task.wait(0.5)
+    press(player, .O)
+    await task.wait(0.5)
+    press(player, page)
+    await task.wait(0.1)
+}
+
+test("each row changes the game, and is there again in the next visit") {
+    let ana = await join("Ana")
+    expect(await felt(ana) == "voices 100, grass 3, mouse 1, sight 1, over false")
+    await opened(ana, "Sound")
+    press(ana, "−")
+    press(ana, "−")
+    press(ana, "+")
+    press(ana, "Picture")
+    await task.wait(0.1)
+
+    -- After the last of a few words comes the first.
+    press(ana, "+")
+    await task.wait(1)
+    expect(await felt(ana) == "voices 95, grass 1, mouse 1, sight 1, over false")
+    await leave(ana)
+    let back = await join("Ana")
+    await task.wait(1)
+    expect(await felt(back) == "voices 95, grass 1, mouse 1, sight 1, over false")
+
+    -- And as the game had it.
+    await opened(back, "Sound")
+    press(back, "As the game had it")
+    await task.wait(1)
+    expect(await felt(back) == "voices 100, grass 1, mouse 1, sight 1, over false")
+    expect(RivetSettings.of(back)!.numbers["Voices"] == nil)
+}
+
+test("the game's keys are off while the menu is open, and on after it") {
+    let ana = await join("Ana")
+    expect(await works(ana))
+    await opened(ana, "Look")
+    expect(not await works(ana))
+    press(ana, "×")
+    await task.wait(0.1)
+    expect(await works(ana))
+}
+
+test("an action gets a new key, two on one key are said, and the keys are there in the next visit") {
+    let ana = await join("Ana")
+    await opened(ana, "Keys")
+    has(await says(ana), "Look closely")
+    has(await says(ana), "Lean right")
+    press(ana, "R")
+    has(await says(ana), "Press the new key for")
+    chooses(ana, .Escape)
+    await task.wait(0.1)
+    has(await says(ana), "can't be chosen")
+
+    -- A gamepad's button is no key for the keyboard.
+    chooses(ana, .ButtonY)
+    await task.wait(0.1)
+    expect(await key_codes(ana) == "Enum.KeyCode.R Enum.KeyCode.Q Enum.KeyCode.E")
+    chooses(ana, .Q)
+    await task.wait(0.1)
+    expect(await key_codes(ana) == "Enum.KeyCode.Q Enum.KeyCode.Q Enum.KeyCode.E")
+    has(await says(ana), "The same key: Lean left")
+    has(await says(ana), "The same key: Reload")
+    await task.wait(1)
+    await leave(ana)
+    let back = await join("Ana")
+    await task.wait(1)
+    expect(await key_codes(back) == "Enum.KeyCode.Q Enum.KeyCode.Q Enum.KeyCode.E")
+}
+
+test("a key that is asked for and never pressed stays, and B closes nothing meanwhile") {
+    let ana = await join("Ana")
+    await opened(ana, "Keys")
+    press(ana, "Q")
+    press(ana, .Backspace)
+    await task.wait(0.1)
+    has(await says(ana), "Press the new key for")
+    await task.wait(7)
+    expect(string.find(await says(ana), "Press the new key for") == nil)
+    press(ana, .Backspace)
+    await task.wait(0.1)
+    expect(await says(ana) == "")
+}
+
+test("the game waits for one alone, and for nobody once a second one is there") {
+    let ana = await join("Ana")
+    await opened(ana, "Look")
+    expect(stopped and await is_silent(ana))
+    has(await says(ana), "The game waits for you.")
+    let bo = await join("Bo")
+    await task.wait(0.2)
+    expect(not stopped)
+    has(await says(ana), "The game goes on meanwhile.")
+    await leave(bo)
+    await task.wait(0.2)
+    expect(stopped)
+    press(ana, .O)
+    await task.wait(0.2)
+    expect(not stopped and not await is_silent(ana))
+}
+
+test("a client can't fill a save, and a key that is Roblox's own does nothing there") {
+    let ana = await join("Ana")
+    await task.wait(0.5)
+    let many: [string: number] = [:]
+
+    for i in 1..400 {
+        many["Row {i}"] = i
+    }
+
+    keep_settings(ana, many, [:])
+    keep_settings(ana, ["Voices": 1 / 0], [:])
+    expect(RivetSettings.of(ana)!.numbers["Row 1"] == nil and RivetSettings.of(ana)!.numbers["Voices"] == nil)
+    keep_settings(ana, ["Voices": 90, "No such row": 1], ["Keys.reload": "Enum.KeyCode.Escape"])
+    await leave(ana)
+    let back = await join("Ana")
+    await task.wait(1)
+    expect(await felt(back) == "voices 100, grass 3, mouse 1, sight 1, over false")
+    expect(await key_codes(back) == "Enum.KeyCode.R Enum.KeyCode.Q Enum.KeyCode.E")
+}
+
+story("how one looks round") {
+    have_settings()
+    settings_shown("Look")
+}
+
+story("the keys") {
+    have_settings()
+    settings_shown("Keys")
+}
+
+story("a picture's steps") {
+    have_settings()
+    settings_shown("Picture")
+}

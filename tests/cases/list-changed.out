@@ -1,0 +1,27 @@
+two split: 5
+  5 whole
+  1 half
+  1 other half
+  1 half
+  1 other half
+the whole one splits, and stays: 3
+  5 whole
+  2 half
+  2 other half
+[2, 4, 9, 9]
+[2, 10, 20]
+["b", "c"]
+asked about 5
+error: list-changed.rivet:78: `retain`'s function took items out of the list that `retain` goes over
+  at list-changed.rivet:78
+  in the `spawn` at list-changed.rivet:75
+error: list-changed.rivet:85: `retain`'s function took items out of the list that `retain` goes over
+  at list-changed.rivet:85
+  in the `spawn` at list-changed.rivet:84
+error: list-changed.rivet:94: `sort`'s function took items out of the list that `sort` goes over
+  at list-changed.rivet:94
+  at list-changed.rivet:94
+  in the `spawn` at list-changed.rivet:91
+false
+[1, 2, 3]
+[1, 2]

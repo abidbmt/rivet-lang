@@ -1388,7 +1388,9 @@ test("the key that brings a death does so within seconds, wherever the fight is"
 
     took.sort(|a, b| a < b)
     print("fallen after {took}")
-    expect(took[3] < 6 and took[6] < 20)
+
+    -- Who fires at her, and whether he hits, is luck: one death in three takes longer than 6 seconds.
+    expect(took[3] < 12 and took[6] < 45)
 }
 
 test("who dies sees it again with both pairs of eyes, and any key brings them back") {

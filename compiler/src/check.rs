@@ -12,6 +12,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::assets::found::{Found, Holds};
 use crate::assets::model;
+use crate::changes::Set;
 use crate::diag::{Diagnostic, Fix};
 use crate::names::{Names, Recv, Sym, Want as Wanted};
 use crate::roblox::{self, Member, Sig, api};
@@ -165,6 +166,7 @@ pub fn check_names(
         one_side: HashMap::new(),
         not_same: Vec::new(),
         told_once: Vec::new(),
+        across: Vec::new(),
     };
     c.diags.extend(text_diags);
     c.declared_names();
@@ -232,6 +234,16 @@ pub fn check_names(
         waits.retain(|d| !d.message.contains("this one never does") || !c.wait_unsure(d));
     }
     c.diags.extend(waits);
+    // A name only its own function's lines set can't change while it waits.
+    let across = std::mem::take(&mut c.across);
+    if !across.is_empty() {
+        let shared = crate::effects::set_from_inside(&c.p);
+        let lost = across
+            .into_iter()
+            .filter(|(name, _)| name.is_none_or(|l| shared.contains(&l)))
+            .map(|(_, d)| d);
+        c.diags.extend(lost);
+    }
     // Where a state machine's place goes, proven before it runs.
     let goes = crate::goes::check(&mut c.p);
     c.diags.extend(goes);
@@ -873,6 +885,9 @@ struct Checker<'a> {
     /// Where a step has a client read what only the server has, and where
     /// that is told with the `if at.server` it goes under.
     told_once: Vec<(Span, Span)>,
+    /// Each line that sets a place from what it read there before it waited,
+    /// and the name it sets, which only counts when other code sets it too.
+    across: Vec<(Option<LocalId>, Diagnostic)>,
 }
 
 /// What a value is copied for: which types it may hold.
@@ -10058,7 +10073,7 @@ impl<'a> Checker<'a> {
     fn set_attr(
         &mut self,
         op: AssignOp,
-        o: TExprId,
+        (target, o): (ExprId, TExprId),
         sid: StructId,
         i: u32,
         value: ExprId,
@@ -10070,6 +10085,7 @@ impl<'a> Checker<'a> {
         let ospan = self.p.expr(o).span;
         if op == AssignOp::Set {
             let v = self.expr_to(value, ty);
+            self.read_across(Set::Attr(o, sid, i), v, (target, value), span);
             let e = self.p.add(TExprKind::SetAttr(o, sid, i, v), UNIT, span);
             out.stmts.push(TStmt::Expr { expr: e, span });
             return;
@@ -10109,6 +10125,7 @@ impl<'a> Checker<'a> {
         };
         let rhs = self.expr(value, Some(ty));
         let v = self.arith(bop, current, rhs, span);
+        self.p.changes.insert(v, rhs);
         let got = self.p.expr(v).ty;
         if !self.p.types.fits(got, ty) {
             let (holds, gives) = (self.name_of(ty), self.name_of(got));
@@ -10178,7 +10195,7 @@ impl<'a> Checker<'a> {
                 if let Ty::Tag(sid) = found {
                     let def = &self.p.structs[sid as usize];
                     if let Some(i) = def.fields.iter().position(|(n, _, _)| *n == field.text) {
-                        self.set_attr(op, o, sid, i as u32, value, span, out);
+                        self.set_attr(op, (target, o), sid, i as u32, value, span, out);
                         return;
                     }
                     let base = def.tag.unwrap();
@@ -10482,7 +10499,7 @@ impl<'a> Checker<'a> {
             });
             return;
         }
-        let value = if op == AssignOp::Set {
+        let assigned = if op == AssignOp::Set {
             self.expr_to(value, ty)
         } else {
             let bop = match op {
@@ -10539,6 +10556,7 @@ impl<'a> Checker<'a> {
             };
             let rhs = self.expr(value, Some(ty));
             let e = self.arith(bop, current, rhs, span);
+            self.p.changes.insert(e, rhs);
             let got = self.p.expr(e).ty;
             if !self.p.types.fits(got, ty) {
                 let (holds, gives) = (self.name_of(ty), self.name_of(got));
@@ -10585,6 +10603,10 @@ impl<'a> Checker<'a> {
             }
             e
         };
+        if op == AssignOp::Set {
+            self.read_across(Set::Place(&place), assigned, (target, value), span);
+        }
+        let value = assigned;
         if let Ty::OwnEnum(eid, _) = *self.p.types.get(ty)
             && self.p.enums[eid as usize].machine
             && !matches!(place, Place::Index(..))
@@ -10594,6 +10616,117 @@ impl<'a> Checker<'a> {
             return;
         }
         out.stmts.push(TStmt::Assign { place, value, span });
+    }
+
+    /// `coins = coins - await price_of(20)`: what the line sets is read
+    /// before the wait, so what changed it meanwhile would be lost.
+    fn read_across(
+        &mut self,
+        set: Set,
+        value: TExprId,
+        (target, written): (ExprId, ExprId),
+        span: Span,
+    ) {
+        let Some((read, wait)) = crate::changes::read_across(&self.p, set, value) else {
+            return;
+        };
+        let what = self.text_of(target);
+        let d = Diagnostic::new(
+            self.p.expr(read).span,
+            format!(
+                "`{what}` is read here, then the line waits, so whatever changes it meanwhile is lost"
+            ),
+        );
+        let d = match self.in_one_go(target, written) {
+            // An `if` or a `match` of several lines, which keep their layout.
+            Some((new, sign)) if new.contains('\n') => d.help(format!(
+                "`{what} {sign} ...` waits first, and then changes it"
+            )),
+            Some((new, _)) => d
+                .help(format!("`{new}` waits first, and then changes it"))
+                .sure(Fix::Replace {
+                    title: format!("Write `{new}`"),
+                    span,
+                    text: new,
+                }),
+            None => self.waited_first(d, (target, written), value, wait),
+        };
+        let private = match set {
+            Set::Place(Place::Local(l)) => Some(*l),
+            _ => None,
+        };
+        self.across.push((private, d));
+    }
+
+    /// `x += v` for `x = x + v`, and for a map's `m[k] = (m[k] ?? 0) + v`,
+    /// with its sign.
+    fn in_one_go(&self, target: ExprId, value: ExprId) -> Option<(String, &'static str)> {
+        let ExprKind::Binary(op, a, b) = &self.tree.expr(value).kind else {
+            return None;
+        };
+        let entry = matches!(self.tree.expr(target).kind, ExprKind::Index(..));
+        let place = self.tree.sexp_expr(target);
+        let read = match &self.tree.expr(*a).kind {
+            ExprKind::Binary(tree::BinOp::Coalesce, read, zero)
+                if entry
+                    && matches!(op, tree::BinOp::Add | tree::BinOp::Sub)
+                    && matches!(self.tree.expr(*zero).kind, ExprKind::Number(n, _) if n == 0.0) =>
+            {
+                *read
+            }
+            _ => *a,
+        };
+        let sign = match op {
+            tree::BinOp::Add => "+=",
+            tree::BinOp::Sub => "-=",
+            tree::BinOp::Mul => "*=",
+            tree::BinOp::Div => "/=",
+            tree::BinOp::FloorDiv => "//=",
+            tree::BinOp::Mod => "%=",
+            tree::BinOp::Pow => "^=",
+            _ => return None,
+        };
+        (self.tree.sexp_expr(read) == place).then(|| {
+            let new = format!("{} {sign} {}", self.text_of(target), self.text_of(*b));
+            (new, sign)
+        })
+    }
+
+    /// The help of a line that no `x += v` says: its wait on a line of its
+    /// own, before it.
+    fn waited_first(
+        &self,
+        d: Diagnostic,
+        (target, written): (ExprId, ExprId),
+        value: TExprId,
+        wait: TExprId,
+    ) -> Diagnostic {
+        let what = self.text_of(target);
+        let line = self.text_of(written);
+        let first = self
+            .written_at(self.p.expr(wait).span)
+            .filter(|_| crate::changes::always_run(&self.p, value, wait))
+            .map(|e| self.text_of(e))
+            .filter(|wait| line.matches(wait.as_str()).count() == 1);
+        let Some(first) = first else {
+            return d.help(format!(
+                "wait on a line of its own before this one, and read `{what}` after it"
+            ));
+        };
+        let name = ["got", "came", "waited_for"]
+            .into_iter()
+            .find(|n| self.lookup(n).is_none())
+            .unwrap_or("the_value");
+        let bare = line.replacen(&first, name, 1);
+        let then = bare.replacen(&format!("({name})"), name, 1);
+        // `f(got)` keeps its brackets.
+        let called = bare
+            .find(&format!("({name})"))
+            .is_some_and(|i| bare[..i].ends_with(|c: char| c.is_alphanumeric() || c == '_'));
+        let then = if called { bare } else { then };
+        d.help(format!(
+            "wait on the line before: `let {name} = {first}`, then `{what} = {then}`"
+        ))
     }
 
     /// A state machine's place set: `guard.watch = .Chase(thief)`. What the

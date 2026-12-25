@@ -1030,6 +1030,12 @@ fn write_with(
     {
         w.lines(crate::runtime::SORT);
     }
+    if used.iter().any(|&e| {
+        matches!(program.expr(e).kind, TExprKind::Retain(l, f) | TExprKind::Sort(l, f)
+            if w.may_resize(l, f))
+    }) {
+        w.lines(crate::runtime::TAKEN);
+    }
     if used
         .iter()
         .any(|&e| matches!(program.expr(e).kind, TExprKind::MapLen(_)))
@@ -9884,6 +9890,10 @@ impl Writer<'_> {
                 self.line(&format!("table.remove({})", v.text));
             }
             TExprKind::Sort(l, before) => {
+                if self.may_resize(*l, *before) {
+                    self.sort_checked(*l, *before);
+                    return;
+                }
                 let vs = self.values(&[*l, *before]);
                 self.line(&format!("rivet_sort({}, {})", vs[0].text, vs[1].text));
             }
@@ -11230,17 +11240,33 @@ impl Writer<'_> {
                 self.held(keep, kv)
             }
         };
+        // What its function pushes into the list stays, after those kept;
+        // one that takes items out of it stops.
+        let pushes = self.may_resize(list, keep);
         let n = self.temp();
         let i = self.temp();
         self.line(&format!("local {n} = 0"));
-        self.line(&format!("for {i} = 1, #{l} do"));
+        let mut last = format!("#{l}");
+        if pushes {
+            last = self.temp();
+            self.line(&format!("local {last} = #{l}"));
+        }
+        let whole = format!("if #{l} < {last} then rivet_taken(\"retain\") end");
+        self.line(&format!("for {i} = 1, {last} do"));
         self.indent += 1;
         let item = match inline {
             Some((param, body)) => {
                 let pn = self.names[param as usize].clone();
                 self.line(&format!("local {pn} = {l}[{i}]"));
                 let slot = self.handle_slot(param, &[], Some(body), false);
-                self.written_there(body, |c| format!("if {c} then"));
+                if pushes {
+                    let k = self.temp();
+                    self.written_there(body, |c| format!("local {k} = {c}"));
+                    self.line(&whole);
+                    self.line(&format!("if {k} then"));
+                } else {
+                    self.written_there(body, |c| format!("if {c} then"));
+                }
                 if slot {
                     self.drop_handle(param);
                 }
@@ -11249,7 +11275,14 @@ impl Writer<'_> {
             None => {
                 let v = self.temp();
                 self.line(&format!("local {v} = {l}[{i}]"));
-                self.line(&format!("if {f}({v}) then"));
+                if pushes {
+                    let k = self.temp();
+                    self.line(&format!("local {k} = {f}({v})"));
+                    self.line(&whole);
+                    self.line(&format!("if {k} then"));
+                } else {
+                    self.line(&format!("if {f}({v}) then"));
+                }
                 v
             }
         };
@@ -11260,6 +11293,14 @@ impl Writer<'_> {
         self.line("end");
         self.indent -= 1;
         self.line("end");
+        if pushes {
+            self.line(&format!("for {i} = {last} + 1, #{l} do"));
+            self.indent += 1;
+            self.line(&format!("{n} += 1"));
+            self.line(&format!("{l}[{n}] = {l}[{i}]"));
+            self.indent -= 1;
+            self.line("end");
+        }
         self.line(&format!("for {i} = #{l}, {n} + 1, -1 do"));
         self.indent += 1;
         self.line(&format!("{l}[{i}] = nil"));
@@ -11267,6 +11308,38 @@ impl Writer<'_> {
         self.line("end");
         self.indent -= 1;
         self.line("end");
+    }
+
+    /// Whether the function a list's `retain` or `sort` is given may push
+    /// into that list, or take items out of it.
+    fn may_resize(&self, list: TExprId, f: TExprId) -> bool {
+        let ty = self.p.types.strip_optional(self.p.expr(list).ty);
+        // Most ask one thing of the item, which needs no look at what the
+        // whole program changes.
+        let asks = matches!(self.p.expr(f).kind, TExprKind::Closure { .. })
+            && !crate::effects::may_change(self.p, f);
+        !asks && self.analysis().given(self.p, f).resizes(ty)
+    }
+
+    /// `list.sort(before)` whose function may take items out of the list,
+    /// which stops.
+    fn sort_checked(&mut self, list: TExprId, before: TExprId) {
+        let vs = self.values(&[list, before]);
+        let mut it = vs.into_iter();
+        let (lv, fv) = (it.next().unwrap(), it.next().unwrap());
+        let l = self.held(list, lv);
+        let f = self.held(before, fv);
+        let n = self.temp();
+        self.line(&format!("local {n} = #{l}"));
+        self.line(&format!(
+            "rivet_sort({l}, function(a: any, b: any): boolean"
+        ));
+        self.indent += 1;
+        self.line(&format!("local first = {f}(a, b)"));
+        self.line(&format!("if #{l} < {n} then rivet_taken(\"sort\") end"));
+        self.line("return first");
+        self.indent -= 1;
+        self.line("end)");
     }
 
     /// The parameter and the body of a list's function that is written into

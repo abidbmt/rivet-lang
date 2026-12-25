@@ -1,0 +1,111 @@
+-- What `retain`'s function pushes into the list it goes over stays, after the
+-- items kept. One that takes items out of it stops: the next item would be
+-- none at all. So does a `sort`'s.
+struct Foe {
+    health: int
+    mark: string = ""
+}
+
+let foes: [Foe] = []
+
+fn split(health: int) {
+    foes.push(Foe(health: health, mark: "half"))
+    foes.push(Foe(health: health, mark: "other half"))
+}
+
+fn show_foes(word: string) {
+    print("{word}: {foes.len()}")
+
+    for foe in foes {
+        print("  {foe.health} {foe.mark}")
+    }
+}
+
+foes.push(Foe(health: 0))
+foes.push(Foe(health: 5, mark: "whole"))
+foes.push(Foe(health: 0))
+
+foes.retain(|foe| {
+    if foe.health == 0 { split(1) }
+
+    foe.health > 0
+})
+
+show_foes("two split")
+
+foes.retain(|foe| {
+    if foe.mark != "whole" { return false }
+
+    split(2)
+    true
+})
+
+show_foes("the whole one splits, and stays")
+
+-- A list of plain values, and a function given by its name.
+fn grow(list: [int]) -> bool {
+    list.push(9)
+    true
+}
+
+let numbers = [1, 2, 3, 4]
+numbers.retain(|n| n % 2 == 0 and grow(numbers))
+print(numbers)
+
+let more = [1, 2]
+
+fn kept(n: int) -> bool {
+    more.push(n * 10)
+    n > 1
+}
+
+more.retain(kept)
+print(more)
+
+-- A function that asks and changes nothing of the list.
+let words = ["b", "a", "c"]
+words.retain(|word| word != "a")
+words.sort(|a, b| a < b)
+print(words)
+
+fn first_of(list: [int]) -> int {
+    list.remove(1)
+}
+
+spawn {
+    let short = [5, 1, 4]
+
+    short.retain(|n| {
+        print("asked about {n}")
+        first_of(short) > 100
+    })
+}
+
+spawn {
+    foes.retain(|foe| {
+        foes.clear()
+        foe.health > 0
+    })
+}
+
+spawn {
+    let sorted = [3, 2, 1]
+
+    sorted.sort(|a, b| {
+        let _ = first_of(sorted)
+        a < b
+    })
+}
+
+-- The others go over what is there.
+let left = [1, 2, 3, 4, 5]
+let seen: [int] = []
+
+print(left.any(|n| {
+    seen.push(n)
+    let _ = left.pop()
+    n > 100
+}))
+
+print(seen)
+print(left)

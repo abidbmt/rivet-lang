@@ -15,7 +15,7 @@ What the bots do, each with its test in battle.rivet:
 - **Whoever is shot at in the open runs to cover,** and looks where he runs. Only from somebody within twelve metres nobody runs.
 - **They go round a wall rather than over it:** a climb counts as much as 16 metres of way, and nobody goes back to the place they just left.
 - **A near miss, or a mate who falls beside them, puts them down** behind what is there. In the open they lie down for about five seconds.
-- **Two go with each player,** a little ahead to the left and right and never right before the rifle, and fight beside them. Nobody stands within two metres of a player, and a player who comes to a soldier's place has it.
+- **Two go with each player,** a little ahead to the left and right and never right before the rifle, and fight beside them. Nobody stands within two metres of a player, and a player who comes to a soldier's place has it. Who stands and looks out has nobody walk through the picture close ahead, as long as there is another way.
 - **They share out whom they fire at,** so nobody stands in plain sight and is left alone. But whoever is within ten metres comes first, and for a shot or steps behind them they turn round.
 - **Who is hit is out of the fight** for four and a half seconds, gets behind something, and never runs again in that life.
 
@@ -45,6 +45,7 @@ What the bots do, each with its test in battle.rivet:
 | [taught.rivet](taught.rivet) | What the farm teaches: a key and a few words, once, while nobody could be shot |
 | [arena.rivet](arena.rivet) | One step of a soldier, from the library's parts: [rivet.walk](../../framework/walk.rivet) walks, [rivet.rifle](../../framework/rifle.rivet) holds and fires, [rivet.bullet](../../framework/bullet.rivet) flies. [The guide](../../docs/guides/soldier.md) makes one from nothing |
 | [keys.rivet](keys.rivet) | The controls |
+| [settings.rivet](settings.rivet) | What each player sets for themselves, with O: looking, keys, sound, picture. Alone, the farm waits meanwhile |
 | [view.rivet](view.rivet) | The camera at the soldier's eye, and what the hands ask for |
 | [others.rivet](others.rivet), [uniforms.rivet](uniforms.rivet) | The other soldiers on the screen, and what each side wears. The library draws them: [rivet.others](../../framework/others.rivet) says who is worked out by themselves and who takes a shared step, [rivet.figure](../../framework/figure.rivet) how a body stands, [rivet.feet](../../framework/feet.rivet) where the feet go, and [rivet.shapes](../../framework/shapes.rivet) what a bullet meets of it |
 | [shown.rivet](shown.rivet) | The gun in your hands, the flash, the marks |
@@ -52,6 +53,7 @@ What the bots do, each with its test in battle.rivet:
 | [bodies.rivet](bodies.rivet) | What you hear of the soldiers: steps by the ground and by walk or run, gear, breath after a run, cries, and a friend who calls that they reload |
 | [country.rivet](country.rivet) | The farm when nobody shoots: wind, leaves, birds that stop at the first shot, a gate that creaks |
 | [clips.rivet](clips.rivet) | The hands' clips |
+| [here.rivet](here.rivet) | In Studio, U keeps the last 15 seconds and the next 2: `python3 tools/here.py <Studio's log>` films them here and says what the rules knew |
 | [measure.rivet](measure.rivet) | What a playtest in Studio logs |
 | [morning.rivet](morning.rivet) | A foggy morning that the sun clears in a quarter of an hour, for players and programs alike. The farm starts at noon; in Studio the 5 key makes it morning |
 | [played.rivet](played.rivet) | The farm played by a script, for its tests. In Studio the 2 key plays a tour, the 3 key fights, and the 4 key brings a death within seconds |

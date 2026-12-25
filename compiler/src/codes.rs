@@ -274,6 +274,7 @@ const PATTERNS: &[(&str, &[&str])] = &[
     (
         "await",
         &[
+            "* is read here, then the line waits, so whatever changes it meanwhile is lost",
             "* can wait, and other code runs meanwhile*",
             "* can wait, so it is only called*",
             "`await` goes before *",
