@@ -73,7 +73,7 @@ pub fn on_rock(at: Vector3) -> bool {
     all_rocks().any(|block| x >= block.x and z >= block.z and x < block.x + block.wide and z < block.z + block.deep)
 }
 
-pub fn make_field() -> Field {
+fn make_field() -> Field {
     let ground = Ground.bare(ACROSS)
 
     for block in all_rocks() {
@@ -93,7 +93,7 @@ pub fn make_field() -> Field {
     Field.of(ground)
 }
 
--- The server's. A client makes its own.
+-- Each side makes its own: a client says with it where nobody can go, and starts squads on their way.
 pub let FIELD = make_field()
 
 -- Where a side starts, and where its stores are.
