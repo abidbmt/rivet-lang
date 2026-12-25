@@ -78,7 +78,9 @@ test("they go for the farm together, and whoever goes with them sees the other s
 
     let share = |some: int, of: int| math.round(some / math.max(of, 1) * 100)
     print("an enemy in sight {share(seen, looks)}% of the time, {share(alone, moves)}% of the moves alone, both in the farm for {both} s of 75, {stands} s still in the open field, {climbs} climbs")
-    expect(share(seen, looks) > 55 and share(alone, moves) < 35 and both > 45)
+
+    -- One fight says little of how long both are in there: with sixteen lucks it was 27 to 67 seconds.
+    expect(share(seen, looks) > 55 and share(alone, moves) < 35 and both > 20)
 
     -- They go round a wall rather than over it. Before, each of the sixteen climbed three times a minute.
     expect(climbs < 20)
@@ -756,4 +758,53 @@ test("of two who stand in plain sight neither is left alone") {
 
     print("all three mind the same one {one} times, and share them out {both} times")
     expect(both > one * 3)
+}
+
+test("two of a player's side go with them, in sight and not before their rifle") {
+    let ana = await join("Ana")
+    await task.wait(9)
+    let her = arena.of(ana)[1]
+
+    -- On Roblox a test's player has no screen.
+    if not her.hands.legs.there {
+        return
+    }
+
+    let toward = facing(her.near.side)
+    let ahead = ahead_of(toward)
+    let theirs = bots.filter(|bot| bot.man.near.side != her.near.side)
+    var stops = 0
+    var near = 0
+    var shown = 0
+    var in_the_way = 0
+
+    -- The others stay where they came up, so there is no fight.
+    arena.after.push(|_| {
+        her.kept().health = 100
+
+        for bot in theirs {
+            bot.man.near.body.at = bot.man.kept().home
+        }
+    })
+
+    for at in [Vector3(-3, 0, 34), Vector3(-3, 0, 20), Vector3(-4, 0, 7), Vector3(-4, 0, -6)] {
+        her.near.body.at = at * METRE * if her.near.side == .South { 1 } else { -1 }
+        her.near.body.yaw = toward
+        await task.wait(9)
+        let friends = bots.filter(|bot| bot.friend == her.id and not fallen(bot.man.near))
+        let eye = her.near.body.at + Vector3(0, 1.6 * METRE, 0)
+        stops += 1
+
+        for bot in friends {
+            let off = bot.man.near.body.at - her.near.body.at
+            let turned = off.Unit.Dot(ahead)
+            near += if off.Magnitude < 12 * METRE { 1 } else { 0 }
+            shown += if turned > 0.6 and field.sees(eye, bot.man.near.body.at + Vector3(0, 0.8 * METRE, 0)) { 1 } else { 0 }
+            in_the_way += if turned > 0.99 and bot.plan == .Advance { 1 } else { 0 }
+            print("at {short(at.X)}, {short(at.Z)}: {bot.why}, {short(off.Magnitude / METRE)} metres off, {math.round(math.deg(math.acos(turned)))} degrees aside")
+        }
+    }
+
+    print("of {stops * 2} times one is near {near} times, in sight {shown} times, before the rifle {in_the_way} times")
+    expect(near >= 7 and shown >= 5 and in_the_way == 0)
 }
