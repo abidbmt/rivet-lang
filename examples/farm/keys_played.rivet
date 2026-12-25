@@ -6,7 +6,8 @@ use harm.{launch}
 use numbers.{METRE, numbers}
 use played.{can_play}
 use soldier.{Soldier}
-use sounds.{BREATH, MAG_IN, MAG_OUT, ON_GRASS, PAIN, SELECT, SOUNDS}
+use kit.{Bits}
+use sounds.{BIRD, BREATH, CASE, CREAK, CROW, FLY, MAG_IN, MAG_OUT, ON_GRASS, PAIN, SELECT, SOUNDS, WHINE}
 
 -- What each of a player's keys does, and what they and the one beside them hear of it, for the tests.
 
@@ -96,6 +97,12 @@ client remote fn hears() -> [string] {
         (ON_GRASS.run, "step"),
         (BREATH, "breath"),
         (PAIN, "cry"),
+        (CASE, "case"),
+        (WHINE, "whine"),
+        (BIRD, "bird"),
+        (CROW, "bird"),
+        (CREAK, "creak"),
+        (FLY, "fly"),
     ]
 
     heard.map(|it| {
@@ -129,6 +136,8 @@ test("the gun fires, switches, clicks empty and is loaded again, and its player 
     expect(rifle.rounds < full - 3)
     let first = await hears(ana)
     expect(first.count(|it| it == "own shot") == full - rifle.rounds and first.contains("switch"))
+    await task.wait(0.5)
+    expect((await hears(ana)).contains("case there"))
 
     rifle.rounds = 0
     rifle.chambered = false
@@ -185,4 +194,52 @@ test("who stands beside somebody hears them walk, shoot, load and cry out") {
     await task.wait(1)
     expect((await hears(ben)).contains("cry"))
     expect((await hears(ana)).contains("cry there"))
+}
+
+-- How many clouds of chips fly on her screen.
+client remote fn chips_flew() -> int {
+    workspace.GetDescendants().count(|it| if let made = it as? ParticleEmitter { made.Rate == 0 and made.Texture == Bits.chip } else { false })
+}
+
+test("by the barn one hears birds, its door and flies, and a wall that is struck throws chips off and lets a bullet whine away") {
+    let (ana, man) = await alone()
+    man.near.body.at = Vector3(-14, 0, -12) * METRE
+    let found: Set[string] = Set([])
+
+    -- The birds only sing while nobody shoots.
+    for _ in 1..40 {
+        await task.wait(1)
+
+        for sound in await hears(ana) {
+            found.add(sound)
+        }
+
+        if found.has("bird there") and found.has("creak there") and found.has("fly there") {
+            break
+        }
+    }
+
+    for sound in ["bird there", "creak there", "fly there"] {
+        assert(found.has(sound), "she never hears a {sound}")
+    }
+
+    -- Before the house she fires at its wall, 30 rounds and 30 more. One of five or so whines.
+    man.near.body.at = Vector3(8, 0, 4) * METRE
+    await task.wait(0.3)
+    press(ana, .V)
+
+    for _ in 1..4 {
+        man.own().rifle.rounds = 30
+        hold(ana, .MouseLeftButton)
+        await task.wait(2.5)
+        release(ana, .MouseLeftButton)
+        await task.wait(0.3)
+
+        if (await hears(ana)).contains("whine there") {
+            break
+        }
+    }
+
+    expect((await hears(ana)).contains("whine there"))
+    expect(await chips_flew(ana) > 0)
 }
