@@ -105,7 +105,8 @@ pub fn in_stream(x: number, z: number, more: number = 0) -> bool {
 
 -- The farm's lane and its track go on until they meet the road. From the farm's middle.
 fn on_way(x: number, z: number) -> bool {
-    x > -99 and x < -50 and math.abs(z - lane_at(x)) < 1.3 or math.abs(x) > 50 and x > -92 and x < 101 and math.abs(z - track_at(x)) < 1.4
+    (x > -99 and x < -50 and math.abs(z - lane_at(x)) < 1.3)
+        or (math.abs(x) > 50 and x > -92 and x < 101 and math.abs(z - track_at(x)) < 1.4)
 }
 
 fn trodden(rough: number) -> Under {
