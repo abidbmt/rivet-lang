@@ -246,7 +246,7 @@ fn tuft(x: number, z: number) -> Stood? {
 }
 
 -- So near it throws a shadow: without any a meadow looks flat.
-let SHADED = 12         -- metres
+let SHADED = 30         -- metres
 
 let PLANTS = 60         -- of each bed, looked for in a frame
 
