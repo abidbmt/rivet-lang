@@ -267,6 +267,7 @@ pub fn reach(p: &Program, file: &SourceFile) -> Reach {
         locals: vec![false; p.locals.len()],
         ..Reach::default()
     };
+    let packages = Needs::of(file);
     let tops = top::lines(p);
     let waits = waiting_fns(p);
     for (f, def) in p.fns.iter().enumerate() {
@@ -281,6 +282,7 @@ pub fn reach(p: &Program, file: &SourceFile) -> Reach {
             path: Vec::new(),
             found: None,
             reads: top::Reads::default(),
+            packages: &packages,
         };
         w.seen_fns[f] = true;
         w.block(&def.body);
@@ -333,7 +335,8 @@ pub fn reach(p: &Program, file: &SourceFile) -> Reach {
 /// With `rivet test --coverage`: every other function that could run off
 /// Roblox goes into the tests' module too, with what it reaches, so the lines
 /// of one no test calls count as not run.
-pub fn testable(p: &Program, r: &mut Reach) {
+pub fn testable(p: &Program, file: &SourceFile, r: &mut Reach) {
+    let packages = Needs::of(file);
     let mut lets: HashMap<LocalId, TExprId> = HashMap::new();
     for s in &p.body.stmts {
         if let TStmt::Let { local, value, .. } = s {
@@ -364,6 +367,7 @@ pub fn testable(p: &Program, r: &mut Reach) {
             path: Vec::new(),
             found: None,
             reads: top::Reads::default(),
+            packages: &packages,
         };
         w.seen_fns[f] = true;
         w.block(&def.body);
@@ -388,6 +392,35 @@ fn waits_its_turn(file: &SourceFile, s: &TStmt) -> bool {
             && (text.starts_with("on ") || text.starts_with("every(")))
 }
 
+/// What each Luau package the game calls asks of Roblox (`packages::needs`),
+/// found once.
+struct Needs<'a> {
+    files: &'a [(String, String)],
+    found: std::cell::RefCell<HashMap<String, Option<String>>>,
+}
+
+impl<'a> Needs<'a> {
+    fn of(file: &'a SourceFile) -> Needs<'a> {
+        Needs {
+            files: match &file.packages {
+                Some(p) => &p.layout.test_files,
+                None => &[],
+            },
+            found: Default::default(),
+        }
+    }
+
+    fn needs(&self, alias: &str) -> Option<String> {
+        self.found
+            .borrow_mut()
+            .entry(alias.to_string())
+            .or_insert_with(|| {
+                crate::packages::needs::first(self.files, alias, &crate::standin::only_robloxs)
+            })
+            .clone()
+    }
+}
+
 struct Walk<'a> {
     p: &'a Program,
     lets: &'a HashMap<LocalId, TExprId>,
@@ -399,6 +432,7 @@ struct Walk<'a> {
     found: Option<(String, Span, Vec<String>)>,
     /// What it reads of the game's, for the top lines that may change it.
     reads: top::Reads,
+    packages: &'a Needs<'a>,
 }
 
 impl Walk<'_> {
@@ -543,8 +577,14 @@ impl Walk<'_> {
         let x = self.p.expr(e);
         let span = x.span;
         match &x.kind {
-            // A Luau package runs off Roblox too, from the tests' own copy.
-            TExprKind::Global(path) | TExprKind::Static(path, _) if is_package(path) => {}
+            // A Luau package runs off Roblox too, from the tests' own copy,
+            // unless it names something only Roblox has.
+            TExprKind::Global(path) | TExprKind::Static(path, _) if is_package(path) => {
+                let alias = path.split('.').next().unwrap();
+                if let Some(name) = self.packages.needs(alias) {
+                    return self.stop(format!("`{name}`, inside the package `{alias}`,"), span);
+                }
+            }
             TExprKind::Method(o, _, _) if matches!(self.p.types.get(self.p.expr(*o).ty), Ty::Data(d, _) if crate::roblox::api().datatypes[*d as usize].package) =>
                 {}
             TExprKind::Static(path, _) if path == FULL => {}
