@@ -284,7 +284,8 @@ fn baseplate_top_is_at_zero() {
 }
 
 /// A place made without a template says how it is lit, as the owner's does:
-/// without that, nothing in it threw a shadow.
+/// without that, nothing in it threw a shadow, and its sun had a quarter of
+/// the light.
 #[test]
 fn a_bare_place_says_how_it_is_lit() {
     use rivet::place::{Dom, Value};
@@ -296,6 +297,11 @@ fn a_bare_place_says_how_it_is_lit() {
         Some(&Value::Bool(true))
     );
     assert_eq!(lighting.get("Technology"), Some(&Value::Enum(3)));
+    assert_eq!(lighting.get("Brightness"), Some(&Value::Float32(4.)));
+    assert_eq!(
+        lighting.get("EnvironmentDiffuseScale"),
+        Some(&Value::Float32(1.))
+    );
 }
 
 #[test]

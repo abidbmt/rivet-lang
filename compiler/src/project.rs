@@ -1740,13 +1740,45 @@ pub fn baseplate() -> Dom {
     // Without a Sky Roblox draws no Atmosphere, and says nothing (seen in
     // Studio 0.752, 2026-12-24).
     let lighting = dom.service("Lighting");
-    // In a file that doesn't say how it is lit, a car had no shadow (Studio,
-    // 2026-12-24). The owner's template says these: Realistic, lighting
-    // before view distance, and the older ShadowMap.
-    dom.instances[lighting].set("LightingStyle", Value::Enum(0));
-    dom.instances[lighting].set("PrioritizeLightingQuality", Value::Bool(true));
-    dom.instances[lighting].set("Technology", Value::Enum(3));
+    // Roblox takes what a file doesn't say about its light from its oldest
+    // defaults: a sun of 1, nothing from the sky, no shadow under a car
+    // (Studio, 2026-12-24). These are the owner's template's, so a game
+    // looks the same built into it or not.
+    let grey = Value::Color3([70. / 255.; 3]);
+    for (name, value) in [
+        ("LightingStyle", Value::Enum(0)),
+        ("PrioritizeLightingQuality", Value::Bool(true)),
+        ("Technology", Value::Enum(3)),
+        ("Brightness", Value::Float32(4.)),
+        ("Ambient", grey.clone()),
+        ("OutdoorAmbient", grey),
+        ("EnvironmentDiffuseScale", Value::Float32(1.)),
+        ("EnvironmentSpecularScale", Value::Float32(1.)),
+        ("ShadowSoftness", Value::Float32(0.2)),
+        ("GlobalShadows", Value::Bool(true)),
+        ("TimeOfDay", Value::String(b"14:30:00".to_vec())),
+    ] {
+        dom.instances[lighting].set(name, value);
+    }
     dom.add(Instance::new("Sky", "Sky"), Some(lighting));
+    let mut air = Instance::new("Atmosphere", "Atmosphere");
+    air.set("Density", Value::Float32(0.3));
+    air.set("Offset", Value::Float32(0.25));
+    air.set("Color", Value::Color3([199. / 255.; 3]));
+    air.set(
+        "Decay",
+        Value::Color3([106. / 255., 112. / 255., 125. / 255.]),
+    );
+    dom.add(air, Some(lighting));
+    let mut bloom = Instance::new("BloomEffect", "Bloom");
+    bloom.set("Intensity", Value::Float32(1.));
+    bloom.set("Size", Value::Float32(24.));
+    bloom.set("Threshold", Value::Float32(2.));
+    dom.add(bloom, Some(lighting));
+    let mut rays = Instance::new("SunRaysEffect", "SunRays");
+    rays.set("Intensity", Value::Float32(0.01));
+    rays.set("Spread", Value::Float32(0.1));
+    dom.add(rays, Some(lighting));
     dom
 }
 
