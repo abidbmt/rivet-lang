@@ -1,0 +1,188 @@
+use coast.{bay, edges}
+use course.{course}
+use road.{legs, paved, started}
+use shape.{Bag, Shape, Skin}
+use stretch.{Part, cut}
+use track.{GAP, Track}
+
+-- What one sees of the road is what the wheels roll on, and nothing one sees stands in a car's way.
+
+-- How far the drawn road may lie off the wheels' own, in studs. The paint on it is 0.07 over the stone.
+let OFF = 0.16
+
+-- What a car drives through at the most: so high over the road, and so far in from its edge.
+let LOW = 0.6
+let HIGH = 9
+let INSIDE = 3
+
+-- The road's own places by where they are on the map, to find the nearest without a look at all of them.
+let CELL = 100
+
+struct Map {
+    track: Track
+    cells: [string: [int]] = [:]
+
+    fn cell(self, at: Vector3, x: int = 0, z: int = 0) -> string {
+        "{math.floor(at.X / CELL) + x} {math.floor(at.Z / CELL) + z}"
+    }
+
+    -- What is wrong with a drawn place that a car could drive through.
+    fn blocks(self, at: Vector3) -> string? {
+        for x in -1..1 {
+            for z in -1..1 {
+                for i in self.cells[self.cell(at, x, z)] ?? [] {
+                    if (self.track.middle[i] - at).Magnitude > 50 {
+                        continue
+                    }
+
+                    let s = self.track.along(at, (i - 1) * GAP)
+                    let (high, _, u) = self.track.above(at, s)
+
+                    if high > LOW and high < HIGH and math.abs(u) < self.track.edge(s, u) - INSIDE {
+                        return string.format("%.1f studs over the road at %.0f, %.0f from its middle", high, s, u)
+                    }
+                }
+            }
+        }
+
+        nil
+    }
+}
+
+fn mapped(track: Track) -> Map {
+    let map = Map(track: track)
+
+    for i in 1..track.count {
+        let cell = map.cell(track.middle[i])
+        let there = map.cells[cell] ?? []
+        there.push(i)
+        map.cells[cell] = there
+    }
+
+    map
+}
+
+-- The middle of each face and of each of its sides.
+fn places(shape: Shape, face: [int]) -> [Vector3] {
+    let corners = face.map(|k| shape.points[k])
+    let middle = (corners[1] + corners[2] + corners[3] + corners[4]) / 4
+    let all = [middle]
+
+    for (k, corner) in corners.enumerate() {
+        all.push(corner)
+        all.push((corner + corners[k % 4 + 1]) / 2)
+    }
+
+    all
+}
+
+-- The row of faces nearest to a place.
+fn nearest(track: Track, part: Part, at: Vector3) -> number {
+    let far = |s: number| {
+        let (middle, _, _) = track.frame(s)
+        (middle - at).Magnitude
+    }
+
+    var best = part.rows[1]
+
+    for s in part.rows {
+        if far(s) < far(best) {
+            best = s
+        }
+    }
+
+    best
+}
+
+-- How much road there is between two places, in square studs, by the wheels' own numbers.
+fn between(track: Track, a: number, b: number) -> number {
+    let at = |s: number, across: number| {
+        let u = math.lerp(-track.edge(s, -1), track.edge(s, 1), across)
+        let (place, _, _) = track.place(s, u)
+        place
+    }
+
+    var all = 0.0
+
+    for i in 0..19 {
+        let (f, g) = (i / 20, (i + 1) / 20)
+        all += (at(b, g) - at(a, f)).Cross(at(b, f) - at(a, g)).Magnitude / 2
+    }
+
+    all
+}
+
+test("the road one sees is the one the wheels roll on, from edge to edge") {
+    let track = course()
+    var seen = 0.0
+    var rolled = 0.0
+
+    for part in cut(track) {
+        let shape = paved(track, part).of(.Steel)
+
+        for k in 1..part.rows.len() - 1 {
+            rolled += between(track, part.rows[k], part.rows[k + 1])
+        }
+
+        for face in shape.faces {
+            let middle = places(shape, face)[1]
+            let s = track.along(middle, nearest(track, part, middle))
+            let (high, up, u) = track.above(middle, s)
+
+            -- The road's sides and its lower side look elsewhere.
+            if up.Dot(shape.ups[face[1]]) < 0.9 {
+                continue
+            }
+
+            if math.abs(high) > OFF {
+                error(string.format("a face at %.0f, %.0f from the middle, lies %.2f studs off the road", s, u, high))
+            }
+
+            if math.abs(high) < 0.05 {
+                let corners = face.map(|k| shape.points[k])
+                seen += (corners[3] - corners[1]).Cross(corners[4] - corners[2]).Magnitude / 2
+            }
+        }
+    }
+
+    expect(math.abs(seen / rolled - 1) < 0.02)
+}
+
+test("nothing one sees stands in a car's way") {
+    let track = course()
+    let map = mapped(track)
+    let start = Bag()
+    started(track, start.of(.Steel))
+    let bags = [start]
+
+    for part in cut(track) {
+        let bag = Bag()
+        legs(track, bag, part.rows[1], part.rows[part.rows.len()])
+        edges(track, bag, part.rows[1], part.rows[part.rows.len()])
+        bags.push(bag)
+    }
+
+    for bag in bay(track) {
+        bags.push(bag)
+    }
+
+    var looked = 0
+
+    for bag in bags {
+        for skin in Skin.cases {
+            let shape = bag.of(skin)
+
+            for face in shape.faces {
+                for at in places(shape, face) {
+                    looked += 1
+
+                    if let why = map.blocks(at) {
+                        error("something drawn is {why}")
+                    }
+                }
+            }
+        }
+    }
+
+    expect(looked > 10000)
+}

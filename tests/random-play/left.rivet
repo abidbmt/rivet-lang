@@ -1,0 +1,16 @@
+-- Each player's own side makes a world of its own and looks through it. When they leave, all of it goes: an hour in
+-- which people come and go holds no more than its first minutes.
+
+client {
+    for n in 1..400 {
+        Part(Name: "Mine", Anchored: true, Position: Vector3(n * 8, 0, 0), Parent: workspace)
+    }
+
+    every(1) {
+        let _ = workspace.Raycast(Vector3(8, 50, 0), Vector3(0, -100, 0))
+    }
+}
+
+server remote fn wave(player: Player) {
+    print("{player.Name} waves")
+}

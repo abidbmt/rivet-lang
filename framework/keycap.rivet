@@ -35,7 +35,7 @@ let WORDS: [Enum.KeyCode: string] = [
     .Right: "→",
 ]
 
-fn on_gamepad(code: Enum.KeyCode) -> bool {
+pub fn on_gamepad(code: Enum.KeyCode) -> bool {
     let name = "{code}"
     string.find(name, "%.Button") != nil or string.find(name, "%.DPad") != nil or string.find(name, "%.Thumbstick") != nil
 }
@@ -128,7 +128,8 @@ client fn cap(word: string, high: int) -> TextLabel {
     }
 }
 
-client fn drawn(code: Enum.KeyCode, high: int) -> GuiObject {
+-- One key by itself, for a menu of keys.
+pub client fn cap_of(code: Enum.KeyCode, high: int = 32) -> GuiObject {
     if on_mouse(code) {
         return mouse(code, high)
     }
@@ -144,7 +145,7 @@ pub client fn keycap(action: InputAction?, high: int = 32) -> Frame {
 
         if let action = action {
             for code in codes_of(action) {
-                drawn(code, high)
+                cap_of(code, high)
             }
         }
     }

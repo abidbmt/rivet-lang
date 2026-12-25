@@ -116,7 +116,8 @@ local function reset_and_give(n: number)
 	return n
 end
 
-tally["k1"] = (tally["k1"] or 0) + reset_and_give(5)
+local value_: number = reset_and_give(5)
+tally["k1"] = (tally["k1"] or 0) + value_
 print(tally["k1"] or 0)
 local nums: {any} = {10, 20, 30, 40, 50, 60}
 if nums[1] == nil then rivet_past_end(nums, 1) end
@@ -149,19 +150,19 @@ local function move_on()
 	return 100
 end
 
-local _6 = at
-local _7 = (nums[_6] or rivet_past_end(nums, _6)) + move_on()
-if nums[_6] == nil then rivet_past_end(nums, _6) end
-nums[_6] = _7
+local held_: number = at
+local value__: number = move_on()
+if nums[held_] == nil then rivet_past_end(nums, held_) end
+nums[held_] += value__
 print(rivet_text_list_int(nums))
 print(at)
 local grid: {any} = {{1, 2}, {3, 4}}
-local _8 = grid[2] or rivet_past_end(grid, 2)
-if _8[1] == nil then rivet_past_end(_8, 1) end
-_8[1] += 5
-local _9 = grid[1] or rivet_past_end(grid, 1)
-if _9[2] == nil then rivet_past_end(_9, 2) end
-_9[2] *= 10
+local _6 = grid[2] or rivet_past_end(grid, 2)
+if _6[1] == nil then rivet_past_end(_6, 1) end
+_6[1] += 5
+local _7 = grid[1] or rivet_past_end(grid, 1)
+if _7[2] == nil then rivet_past_end(_7, 2) end
+_7[2] *= 10
 print(rivet_text_list_int_(grid))
 
 local function Coins_add(self: {any}, other: {any})
@@ -176,10 +177,11 @@ local function pick()
 	return 2
 end
 
-local _10 = pick()
-purses[_10] = Coins_add(purses[_10], {count = 10})
+local _8 = pick()
+purses[_8] = Coins_add(purses[_8], {count = 10})
 print(purses[2].count)
 print(picks)
 local short: {any} = {1, 2}
+local value___: number = short[4] or rivet_past_end(short, 4)
 if short[3] == nil then rivet_past_end(short, 3) end
-short[3] += 1
+short[3] += value___

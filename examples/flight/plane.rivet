@@ -1,11 +1,11 @@
 use rivet.act.{Nothing, Rules, Step, Thing}
 use air.{wind_at}
 use flight.{Body, Inside, Stick, fly, PARTS, axes, settle}
-use gun.{Gun, Rounds, hurts, meets, shoot}
+use gun.{Gun, Rounds, goes_down, hurts, meets, rams, shoot}
 use ground.{pulls_up, saves}
 use sense.{Pilot, bear}
 use units.{STUD, air_at, knots, studs}
-use wheels.{Broke, RUNWAY, Wheels, comes_in, handle, on_runway, touch}
+use wheels.{Broke, RUNWAY, Wheels, comes_in, floor_at, handle, on_runway, touch}
 
 -- Half its fuel.
 pub let HALF = 1581
@@ -53,10 +53,13 @@ pub struct Hands {
     steers: bool = false
 }
 
--- What everybody near hears of: rounds of one that met another, and one brought down.
+-- What everybody near hears of: rounds of one that met another, one brought down, two that flew into each other, and one
+-- that broke against the ground or what stands there.
 pub enum Said {
     Hits(by: int, of: int, tick: int)
     Down(by: int, of: int)
+    Rams(one: int, other: int)
+    Breaks(of: int)
 }
 
 pub type Aircraft = Thing[Near, Nothing, Rounds, Hands]
@@ -194,9 +197,7 @@ fn strike(plane: Aircraft, at: Now) {
             continue
         }
 
-        -- Some have had this step already, and some have not.
-        let body = other.near.body.copy()
-        body.at += body.speed * studs(at.tick - other.kept().tick) / 60
+        let body = stands(other, at)
         let (met, part) = meets(plane.kept(), body, at.tick)
 
         if met < 0.5 {
@@ -209,6 +210,31 @@ fn strike(plane: Aircraft, at: Now) {
             at.tell(.Down(by: plane.id, of: other.id))
             gun.downs += 1
             gun.left = Gun().left
+        }
+    }
+}
+
+-- Where `other` is after this step: some have had it already, and some have not.
+fn stands(other: Aircraft, at: Now) -> Body {
+    let body = other.near.body.copy()
+    body.at += body.speed * studs(at.tick - other.kept().tick) / 60
+    body
+}
+
+-- Whether it flew into another. That too the server says.
+fn collide(plane: Aircraft, at: Now) {
+    if not at.server or plane.near.gun.falls > 0 {
+        return
+    }
+
+    for other in at.things() {
+        let its = other.near
+
+        if other.id != plane.id and its.gun.falls == 0 and its.wreck == 0 and rams(plane.near.body, stands(other, at)) {
+            goes_down(plane.near.gun)
+            goes_down(its.gun)
+            at.tell(.Rams(one: plane.id, other: other.id))
+            return
         }
     }
 }
@@ -245,6 +271,13 @@ fn overstrains(body: Body, inside: Inside, dt: number) {
 -- For how many steps what broke lies there.
 let LIES = 150
 
+-- What broke in the crown of a tree or on a roof falls to the ground.
+fn drops(near: Near) {
+    let at = near.body.at * STUD
+    let falls = 9.8 * (LIES - near.wreck) / 60 / 60
+    near.body.at = Vector3(at.X, math.min(math.max(at.Y - falls, floor_at(at) + 1), at.Y), at.Z) / STUD
+}
+
 -- Whoever stands on Haven's runway gets fuel and rounds, and is mended.
 fn serve(near: Near) {
     if near.wheels.rests < 0.8 or near.body.speed.Magnitude > 1.5 or not on_runway(near.body.at * STUD) {
@@ -273,6 +306,7 @@ pub fn step(plane: Aircraft, at: Now) {
     -- What broke lies there for some seconds, and then one starts anew.
     if near.wreck > 0 {
         near.wreck -= 1
+        drops(near)
 
         if near.wreck == 0 {
             anew(plane, at, false)
@@ -323,6 +357,11 @@ pub fn step(plane: Aircraft, at: Now) {
         body.pull = Vector3.zero
         body.spin = Vector3.zero
         near.gun.falls = 0
+
+        if at.server {
+            at.tell(.Breaks(of: plane.id))
+        }
+
         return
     }
 
@@ -332,6 +371,7 @@ pub fn step(plane: Aircraft, at: Now) {
     serve(near)
     shoot(near.gun, if at.server { plane.kept() } else { nil }, near.body, hands.fire and holds == 1, at.tick)
     strike(plane, at)
+    collide(plane, at)
 
     -- The grey one is flown by a machine, which bears any load.
     if plane.player != nil {

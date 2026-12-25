@@ -1,0 +1,8 @@
+list-changed.rivet:86:9: warning: this takes items out of `foes` while `retain` goes over it, which stops there
+  86 |         foes.clear()
+     |         ^^^^^^^^^^^^
+    help: `retain` takes out each item its function gives `false` for
+list-changed.rivet:106:13: warning: this takes items out of `left` while `any` goes over it, which then leaves some out
+  106 |     let _ = left.pop()
+      |             ^^^^^^^^^^
+     help: take them out once `any` is done

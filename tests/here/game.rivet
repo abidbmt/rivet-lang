@@ -1,0 +1,122 @@
+use rivet.act.{Press, RATE, Rules, Step, Thing, host, screen_of}
+use rivet.here.{Moments, keep_moment, moment_key, print_short}
+use rivet.witness.{witness_of}
+
+-- A small game with the key in it: runners who walk, turn and hop, one of them a player.
+
+pub struct Near {
+    at: Vector3 = Vector3(0, 3, 0)
+    yaw: number = 0
+    up: number = 0
+}
+
+pub struct Own {
+    hops: int = 0
+}
+
+pub struct Kept {
+    health: int = 100
+}
+
+pub struct Hands {
+    walk: Vector2 = Vector2.zero
+    yaw: number = 0
+    hop: Press = Press()
+}
+
+pub enum Sound {
+    Hopped(of: int)
+}
+
+type Runner = Thing[Near, Own, Kept, Hands]
+type Now = Step[Near, Own, Kept, Hands, Sound]
+
+fn step(runner: Runner, at: Now) {
+    let near = runner.near
+    let hands = runner.hands
+    near.yaw = hands.yaw
+    near.at += CFrame.Angles(0, hands.yaw, 0) * Vector3(hands.walk.X, 0, -hands.walk.Y) * 12 / RATE
+    near.up = math.max(near.up - 3 / RATE, 0)
+
+    if near.up == 0 and hands.hop.take() {
+        near.up = 1
+        runner.own().hops += 1
+        at.tell(.Hopped(runner.id))
+    }
+}
+
+let rules = Rules(
+    near: Near(),
+    own: Own(),
+    kept: Kept(),
+    hands: Hands(),
+    step: step,
+    place: |runner| CFrame(runner.near.at),
+)
+
+pub let arena = host(rules)
+pub client let screen = screen_of(rules, Players.LocalPlayer!, |_| {})
+
+Moments(host: arena, witness: witness_of(arena)).keep()
+arena.run()
+
+on Players.entered |player, stay| {
+    let runner = arena.add(player)
+
+    -- Another who runs beside, led by the server.
+    let other = arena.add()
+    other.near.at = Vector3(8, 3, 0)
+    other.hands.walk = Vector2(0, 0.5)
+
+    on stay.ended {
+        arena.remove(runner)
+        arena.remove(other)
+    }
+}
+
+-- What leads the hands: a test here, and the kept hands once a moment is opened again.
+pub client var led: fn(Hands, int) = |_, _| {}
+
+client var says: Rich = ""
+
+pub client remote fn say(words: string) {
+    says = words
+}
+
+client {
+    moment_key(screen)
+    screen.read = |tick| led(screen.hands, tick)
+
+    screen.drawn = |_| {
+        let me = screen.own() ?? return
+        let camera = workspace.CurrentCamera ?? return
+        let near = screen.near(me)
+        camera.CFrame = CFrame(near.at) * CFrame.Angles(0, near.yaw, 0)
+    }
+
+    ScreenGui(Parent: Players.LocalPlayer!.PlayerGui) {
+        TextLabel(Text: "Run, <b>{Players.LocalPlayer!.DisplayName}</b>", RichText: true, Size: UDim2.fromOffset(200, 40))
+        TextLabel(Text: says, Size: UDim2.fromOffset(200, 40))
+    }
+
+    screen.run()
+}
+
+pub client remote fn run_and_hop() {
+    let from = screen.at.tick
+
+    led = |hands, tick| {
+        let since = tick - from
+        hands.walk = Vector2(0, if since % 200 < 150 { 1 } else { 0 })
+        hands.yaw = math.sin(since / 40)
+
+        if since % 90 == 30 {
+            hands.hop.press()
+        }
+    }
+}
+
+pub client remote fn presses() {
+    print_short("number", "name=speed from=12 to=14 by=Ana")
+    await keep_moment()
+}

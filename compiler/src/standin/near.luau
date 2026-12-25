@@ -13,13 +13,14 @@ local FAR = 1e5 -- and that is enough no farther out than this
 
 return function(rec)
 	local near = {}
-	local worlds = {} -- each Workspace that was cast in, with its parts
+	-- A Workspace that was cast in has its parts as `world` in its record, and goes with it: a player who left would
+	-- leave their whole world behind in a list of them kept here.
 	local any = false
 
 	local function world_over(i)
 		while i ~= nil do
-			if worlds[i] ~= nil then
-				return worlds[i]
+			if rec[i].world ~= nil then
+				return rec[i].world
 			end
 			i = rec[i].parent
 		end
@@ -172,10 +173,10 @@ return function(rec)
 	end
 
 	local function world_of(i)
-		local world = worlds[i]
+		local world = rec[i].world
 		if world == nil then
 			world = { casts = 0, list = {}, tree = nil :: any, count = 0 }
-			worlds[i] = world
+			rec[i].world = world
 			any = true
 			each_part(i, function(part, r)
 				if part ~= i then

@@ -18,6 +18,12 @@ pub const LIST_REMOVE: &str = r#"local function rivet_list_remove(list: { any },
 	return table.remove(list, i)
 end"#;
 
+/// `retain`'s or `sort`'s function took items out of the list itself, so the
+/// next would be `nil`, or one passed over.
+pub const TAKEN: &str = r#"local function rivet_taken(word: string, ...): never
+	error(`\`{word}\`'s function took items out of the list that \`{word}\` goes over`, 2)
+end"#;
+
 /// `list[a..b]`: the items at `a` to `b`, as `for i in a..b` counts them,
 /// in a new list. A range that counts nothing gives an empty list; past
 /// either end it stops as a read there does, naming the caller's line.

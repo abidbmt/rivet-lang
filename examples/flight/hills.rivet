@@ -6,7 +6,7 @@ use heights.{TABLES, Table}
 let APART = 40
 
 -- The world comes again after so many metres.
-let AROUND = 72000
+pub let AROUND = 72000
 
 -- The runway's height, its middle, and half its length and width with some grass around it.
 let RUNWAY = Vector3(1900, 9, -9000)
@@ -25,7 +25,7 @@ struct Isle {
     heights: buffer
 }
 
-fn letter(at: string, spot: int) -> int {
+pub fn letter(at: string, spot: int) -> int {
     let code = string.byte(at, spot)
     code - FIRST - (if code > 125 { 4 } else if code > 123 { 3 } else if code > 92 { 2 } else if code > 60 { 1 } else { 0 })
 }

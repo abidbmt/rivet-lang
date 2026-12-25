@@ -35,6 +35,12 @@ pub struct Gaze {
     -- the picture.
     view: number = 70
 
+    -- What the player set for their own hand, as shares of the game's numbers: `look` of `rivet.settings` fills these in.
+    by_mouse: number = 1
+    by_stick: number = 1
+    by_sight: number = 1
+    turned_over: bool = false
+
     -- Radians, left and up.
     yaw: number = 0
     pitch: number = 0
@@ -44,8 +50,23 @@ pub struct Gaze {
     fn turn(self, right: number, down: number) {
         let view = workspace.CurrentCamera?.FieldOfView ?? self.view
         let share = math.tan(math.rad(view / 2)) / math.tan(math.rad(self.view / 2))
-        self.yaw = (self.yaw - math.rad(right) * share + math.pi) % (2 * math.pi) - math.pi
-        self.pitch = math.clamp(self.pitch - math.rad(down) * share, self.low, self.high)
+
+        -- A sight brings things nearer by a tenth at least. Up to there the player's share for it comes in little by little.
+        let sighted = math.clamp((1 - share) / 0.1, 0, 1)
+        let turns = share * math.lerp(1, self.by_sight, sighted)
+        let down = if self.turned_over { -down } else { down }
+        self.yaw = (self.yaw - math.rad(right) * turns + math.pi) % (2 * math.pi) - math.pi
+        self.pitch = math.clamp(self.pitch - math.rad(down) * turns, self.low, self.high)
+    }
+
+    fn mouse_moved(self, points: Vector3) {
+        let by = self.mouse * self.by_mouse
+        self.turn(points.X * by, points.Y * by)
+    }
+
+    fn stick_held(self, at: Vector3, dt: number) {
+        let by = self.stick * self.by_stick * dt
+        self.turn(at.X * by, -at.Y * by * 0.6)
     }
 
     fn frame(self) -> CFrame {
@@ -58,13 +79,13 @@ pub struct Gaze {
             if input.KeyCode == .Thumbstick2 {
                 self.held = input.Position
             } else if input.UserInputType == .MouseMovement and keys.Enabled {
-                self.turn(input.Delta.X * self.mouse, input.Delta.Y * self.mouse)
+                self.mouse_moved(input.Delta)
             }
         }
 
         on RunService.PreRender until life |dt| {
             if self.held.Magnitude > 0.15 and keys.Enabled {
-                self.turn(self.held.X * self.stick * dt, -self.held.Y * self.stick * 0.6 * dt)
+                self.stick_held(self.held, dt)
             }
         }
     }

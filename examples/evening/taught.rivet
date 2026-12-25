@@ -2,7 +2,7 @@ use rivet.goals.{Ask, RivetGoals, goals, teach}
 use arena.{arena, screen}
 use evening.{Mine, choose, evening, ninety, plan, who_is}
 use first.{begin, first_words, way}
-use keys.{Keys, hand_key, reading}
+use keys.{Keys, called, hand_key, reading}
 use north.{at_peace}
 use numbers.{METRE, numbers}
 use soldier.{Soldier, fallen}
@@ -13,14 +13,15 @@ use view.{played}
 use ways.{clear, ways}
 use truck_seen.{truck_now, truck_stands}
 
--- What the evening teaches: whom to go with, the map, the breath, and how a recruit gets to a squad that is far away.
--- Nothing while the first words stand there, or while anybody could be shot.
+-- What the evening teaches: whom to go with, the map, the breath, how to get down, and how a recruit gets to a squad that
+-- is far away. Nothing while the first words stand there, and in danger only what is of use there.
 
 pub enum Lesson {
     Map
     Follow
     Breath
     Closely
+    Down
     Truck
 }
 
@@ -29,6 +30,7 @@ pub text Taught in English {
     Follow(name: string, way: string, metres: int) => "Follow {name}: {metres} metres, {way}"
     Breath => "Look closely, breath held"
     Closely => "Look closely without the sight"
+    Down(knee: string, flat: string) => "Get down: {knee} on the knee, {flat} flat"
     Truck(way: string) => "Walk to your truck, {way}"
     Board(key: string) => "Get on at its back: {key}"
 }
@@ -191,6 +193,18 @@ client fn tens(to: Vector3?) -> int {
     math.round((to?.Magnitude ?? 0) / METRE / 10) * 10
 }
 
+-- Whether they stand upright beside the mate who called them to lie there.
+client fn stands_beside() -> bool {
+    let me = free() ?? return false
+    let mate = screen.at.thing(Led.mine.beside) ?? return false
+    let near = (mate.near.body.at - me.near.body.at).Magnitude < BESIDE * METRE
+    near and not low(me) and me.near.body.velocity.Magnitude < METRE
+}
+
+client fn low(me: Soldier) -> bool {
+    me.near.body.crouch > 0.5 or me.near.body.prone > 0.5
+}
+
 client fn rides() -> bool {
     (screen.own()?.near.doing ?? .Up) is .Riding
 }
@@ -235,6 +249,14 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
             },
             done: || Keys.closely.GetState(),
             wait: 2,
+        )
+
+        -- Where a mate called them to his side. There shots come in, so nothing is too near for these words.
+        Down => Ask(
+            text: Taught.Down(knee: called("C", "B", "Crouch"), flat: called("X", "D-pad down", "Lie down")),
+            needed: stands_beside,
+            done: || if let me = screen.own() { low(me) and Led.mine.beside != 0 } else { false },
+            wait: 1,
         )
         Truck => Ask(
             text: if (to_truck()?.Magnitude ?? 0) < BESIDE * METRE { Taught.Board(key: hand_key()) } else { Taught.Truck(way: way(to_truck() ?? Vector3.zero)) },
@@ -332,6 +354,20 @@ test fn learn(player: Player, lesson: Lesson) {
             put(leader.id, home + Vector3(6, 0, 0) * METRE)
             put(man.id, home)
         }
+        Down => {
+            let squad = evening.squad_of(man)!
+            let mate = evening.of_squad(man.squad).find(|one| one.player == nil and one != leader)!
+            let was = squad.scheme
+            squad.scheme = .Hold
+            mate.minds = man.id
+            put(man.id, mate.at + Vector3(3, 0, 0) * METRE)
+            await comes_to(player, lesson)
+            press(player, .C)
+            await task.wait(1.5)
+            press(player, .C)
+            squad.scheme = was
+            mate.minds = 0
+        }
         Truck => {
             put(man.id, home)
             put(leader.id, Place.Depot.at())
@@ -349,37 +385,38 @@ test fn learn(player: Player, lesson: Lesson) {
     await task.wait(1.2)
 }
 
-test("a recruit learns the map, the squad, the breath and the truck in any order, and is told of none twice") {
+test fn learns_all(order_of: int) {
     ninety()
     at_peace(evening, plan)
     numbers.evening.gathers = 60
-    let luck = Random.new(3)
+    let player = await join("Ana")
+    await task.wait(2)
 
-    for name in ["Ana", "Bo"] {
-        let player = await join(name)
-        await task.wait(2)
-
-        -- On Roblox a test's player has no screen.
-        if not arena.of(player)[1].hands.legs.there {
-            return
-        }
-
-        if who_is(player)!.role != .Rifleman {
-            choose(player, .Rifleman)
-        }
-
-        await reads(player)
-
-        let order = Lesson.cases.copy()
-        luck.Shuffle(order)
-
-        for lesson in order {
-            await learn(player, lesson)
-            expect(lessons.knows(player, lesson))
-        }
-
-        await leave(player)
+    -- On Roblox a test's player has no screen.
+    if not arena.of(player)[1].hands.legs.there {
+        return
     }
+
+    if who_is(player)!.role != .Rifleman {
+        choose(player, .Rifleman)
+    }
+
+    await reads(player)
+    let order = Lesson.cases.copy()
+    Random.new(order_of).Shuffle(order)
+
+    for lesson in order {
+        await learn(player, lesson)
+        expect(lessons.knows(player, lesson))
+    }
+}
+
+test("a recruit learns the map, the squad, the breath and the truck in any order, and is told of none twice") {
+    await learns_all(3)
+}
+
+test("a recruit learns them in another order") {
+    await learns_all(4)
 }
 
 test("the sign leads round what stands in the way, from every side of the farm") {
