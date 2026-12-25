@@ -167,8 +167,8 @@ do
 		_3.Parent = sign
 	end
 
-	local function _5()
-		if open then
+	local function _5(part: number)
+		if part == 1 then
 			do
 				local _6 = Instance.new("TextLabel")
 				_6.Name = "Count"
@@ -201,7 +201,11 @@ do
 		end
 	end
 
-	rivet_remake(sign, _5, rivet_shows[3])
+	local function _12()
+		return if open then 1 else 0
+	end
+
+	rivet_part(sign, _12, _5, rivet_shows[3])
 end
 
 sign.Parent = workspace
@@ -212,53 +216,53 @@ local stall = Instance.new("Folder")
 stall.Name = "Stall"
 
 do
-	@native local function _12()
-		local function _13(ware: {any}, _14)
+	@native local function _13()
+		local function _14(ware: {any}, _15)
 			do
-				local _15 = Instance.new("StringValue")
-
-				local function _16(ware: {any})
-					_15.Name = ware.name
-				end
-
-				_16(ware)
-				rivet_field(_14, _16, "name")
+				local _16 = Instance.new("StringValue")
 
 				local function _17(ware: {any})
-					_15.Value = `{ware.name}: {ware.price}`
+					_16.Name = ware.name
 				end
 
 				_17(ware)
-				rivet_field(_14, _17, "name")
-				rivet_field(_14, _17, "price")
-				_15.Parent = stall
-				rivet_made(_14, _15)
+				rivet_field(_15, _17, "name")
+
+				local function _18(ware: {any})
+					_16.Value = `{ware.name}: {ware.price}`
+				end
+
+				_18(ware)
+				rivet_field(_15, _18, "name")
+				rivet_field(_15, _18, "price")
+				_16.Parent = stall
+				rivet_made(_15, _16)
 			end
 
 			do
 				if ware.stock == 0 then
 					do
-						local _18 = Instance.new("BoolValue")
+						local _19 = Instance.new("BoolValue")
 
-						local function _19(ware: {any})
-							_18.Name = ware.name .. " sold out"
+						local function _20(ware: {any})
+							_19.Name = ware.name .. " sold out"
 						end
 
-						_19(ware)
-						rivet_field(_14, _19, "name")
-						_18.Parent = stall
-						rivet_made(_14, _18)
+						_20(ware)
+						rivet_field(_15, _20, "name")
+						_19.Parent = stall
+						rivet_made(_15, _19)
 					end
 				end
 			end
 		end
 
 		for _, ware: {any} in wares do
-			rivet_row(ware, _13)
+			rivet_row(ware, _14)
 		end
 	end
 
-	rivet_rows(stall, _12, true, "flat", { name = true, price = true }, rivet_shows[4])
+	rivet_rows(stall, _13, true, "flat", { name = true, price = true }, rivet_shows[4])
 end
 
 stall.Parent = workspace

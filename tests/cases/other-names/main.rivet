@@ -267,7 +267,9 @@ test("what a screen doesn't read is not told: a block it made stays") {
 
     let same = scores
     same.push(7)
-    expect(frame.FindFirstChild("scored") != scored)
+    expect(frame.FindFirstChild("scored") == scored)
+    same.clear()
+    expect(frame.FindFirstChild("scored") == nil)
 }
 
 event fn clicked(by: int)

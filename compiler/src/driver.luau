@@ -10,7 +10,7 @@
 -- own, so a task's 300 seconds never end a test, and the results that are in
 -- are safe when the server dies. A task can't call into a Script, but reads
 -- and sets what is in the place.
-local PICKS = RIVET_PICKS
+local PICKS = string.split("RIVET_PICKS", " ")
 local CAREFUL = RIVET_CAREFUL
 local PROPERTIES = RIVET_PROPERTIES
 -- The most a test's printed lines may hold, from the last back: a
@@ -30,6 +30,29 @@ over.Name = "Over"
 over.Parent = script
 script:SetAttribute("have", 0)
 script:SetAttribute("results", 0)
+local picks = Instance.new("StringValue")
+picks.Name = "Picks"
+picks.Value = "RIVET_PICKS"
+picks.Parent = script
+script:SetAttribute("last", RIVET_LAST)
+script:SetAttribute("idle", false)
+
+-- Whether the test asked the data stores for more than the server may. A save
+-- asked for again within six seconds of the last waits in the same queue with
+-- the same words, on any server: then there is some left to ask for.
+local DataStoreService = game:GetService("DataStoreService")
+local STORE_ASKS = { Enum.DataStoreRequestType.GetAsync, Enum.DataStoreRequestType.UpdateAsync }
+local asked_too_much = false
+local function note_stores(message: string)
+	if string.find(message, "ServerThrottled", 1, true) then
+		asked_too_much = true
+	elseif string.find(message, "DataStore request was added to queue", 1, true) then
+		for _, t in STORE_ASKS do
+			local ok, n = pcall(DataStoreService.GetRequestBudgetForRequestType, DataStoreService, t)
+			asked_too_much = asked_too_much or not ok or n < 1
+		end
+	end
+end
 
 local said = {} :: { string }
 local errors = {} :: { string }
@@ -45,6 +68,7 @@ game:GetService("LogService").MessageOut:Connect(function(message, kind)
 		table.insert(errors, what)
 		return
 	elseif kind == Enum.MessageType.MessageWarning then
+		note_stores(message)
 		message = "[warning] " .. message
 	end
 	table.insert(said, message)
@@ -272,11 +296,10 @@ end
 -- A test begins once they are back, which takes a minute after one that used
 -- them up. One that then asks for more than there is runs again at the end,
 -- first on a new server.
-local DataStoreService = game:GetService("DataStoreService")
 local full = nil :: { [EnumItem]: number }?
 local function budgets(): { [EnumItem]: number }
 	local out = {}
-	for _, t in { Enum.DataStoreRequestType.GetAsync, Enum.DataStoreRequestType.UpdateAsync } do
+	for _, t in STORE_ASKS do
 		local ok, n = pcall(DataStoreService.GetRequestBudgetForRequestType, DataStoreService, t)
 		if ok then
 			out[t] = n
@@ -307,24 +330,30 @@ local function await_budgets()
 	end
 	full = budgets()
 end
-local function asked_too_much(): boolean
-	for _, line in said do
-		if string.find(line, "DataStore request was added to queue", 1, true)
-			or string.find(line, "ServerThrottled", 1, true) then
-			return true
-		end
-	end
-	return false
-end
 
 local model = script:WaitForChild("RivetTest")
-for i, pick in PICKS do
+local i = 0
+while true do
+	-- Rivet hands a server its tests in parts, in `Picks`, since
+	-- several servers share them: `last` once it has no more. `idle` asks.
+	while PICKS[i + 1] == nil and not script:GetAttribute("last") do
+		script:SetAttribute("idle", true)
+		task.wait()
+		PICKS = string.split(picks.Value, " ")
+	end
+	script:SetAttribute("idle", false)
+	i += 1
+	local pick = tonumber(PICKS[i])
+	if pick == nil then
+		break
+	end
 	-- With `CAREFUL`, after a server died, a test starts once Rivet has
 	-- every result before it, so the one a server dies in is known.
 	while CAREFUL and script:GetAttribute("have") < results do
 		task.wait()
 	end
 	running_since = os.clock()
+	asked_too_much = false
 	local s = model:Clone()
 	s:SetAttribute("rivet_pick", pick)
 	-- It starts in a thread of its own: one that never waits is stopped with
@@ -347,7 +376,7 @@ for i, pick in PICKS do
 			break
 		end
 		-- It ends early, and removes its players' saves, to run again.
-		if i > 1 and s:GetAttribute("rivet_stop") == nil and asked_too_much() then
+		if i > 1 and s:GetAttribute("rivet_stop") == nil and asked_too_much then
 			s:SetAttribute("rivet_stop", true)
 		end
 		task.wait()
@@ -359,7 +388,7 @@ for i, pick in PICKS do
 	end
 	task.wait()
 	s:Destroy()
-	if i > 1 and asked_too_much() then
+	if i > 1 and asked_too_much then
 		table.clear(said)
 		result = "--rivet-again--"
 	end
@@ -369,12 +398,13 @@ for i, pick in PICKS do
 		wrong = "the world could not be put back: " .. tostring(wrong)
 	end
 	task.wait()
-	if wrong == nil and i < #PICKS then
+	local goes_on = i < #PICKS or not script:GetAttribute("last")
+	if wrong == nil and goes_on then
 		await_budgets()
 	end
 	table.clear(said)
 	table.clear(errors)
-	if wrong ~= nil and i < #PICKS then
+	if wrong ~= nil and goes_on then
 		over.Value = "unclean " .. wrong
 		return
 	end

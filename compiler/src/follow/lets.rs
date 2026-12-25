@@ -165,7 +165,7 @@ pub fn given_names(p: &Program) -> HashSet<LocalId> {
     out
 }
 
-fn pattern_names(arms: &[Arm]) -> Vec<LocalId> {
+pub(super) fn pattern_names(arms: &[Arm]) -> Vec<LocalId> {
     let pats = arms.iter().flat_map(|a| &a.pats);
     pats.flat_map(|p| match p {
         Pattern::Case(_, names) => names.iter().flatten().copied().collect(),

@@ -6,13 +6,8 @@ use numbers.{METRE, numbers}
 use goal_seen.{goal_words}
 use twenty.{Part, now}
 use valley.{Place}
-use voice.{real_players}
 
 -- The twenty minutes of one squad, with a player who does nothing but get on.
-
-client remote fn gets_on() {
-    lend_hand(0)
-}
 
 -- What stands at the top of the player's screen.
 client remote fn goal_seen() -> string {
@@ -29,7 +24,7 @@ test fn ride_out(ana: Player) -> int {
     let man = who_is(ana)!
     arena.at.thing(man.id)!.near.body.at = evening.truck.tail(evening.clock)
     await task.wait(0.5)
-    gets_on(ana)
+    lend_hand(ana, 0)
     await reach(.Takes, 140)
 }
 
@@ -47,7 +42,6 @@ test fn reach(part: Part, most: int) -> int {
 }
 
 test("the truck waits for the player, and leaves when they sit") {
-    real_players = false
     let ana = await join("Ana")
     await task.wait(30)
     let man = who_is(ana)!
@@ -79,7 +73,6 @@ test("the truck waits for the player, and leaves when they sit") {
 }
 
 test("the farm is taken and held, they come back for it twice, and then it all begins again") {
-    real_players = false
     numbers.twenty.quiet = 5
     numbers.twenty.ends = 10
     let ana = await join("Ana")
@@ -107,7 +100,6 @@ test("the farm is taken and held, they come back for it twice, and then it all b
 }
 
 test("whoever lies there can go on as another of the squad, who stands where he stood") {
-    real_players = false
     numbers.caring.one_wound = 0
     let ana = await join("Ana")
     await task.wait(12)
@@ -132,7 +124,7 @@ test("whoever lies there can go on as another of the squad, who stands where he 
     await task.wait(4)
     print("carried {math.round((was.at - mate.at).Magnitude)} studs from the mate, put right {await put_right(ana) - backs} times")
     expect(await put_right(ana) - backs < 12)
-    gets_on(ana)
+    lend_hand(ana, 0)
     await task.wait(8)
     let now = who_is(ana)!
     expect(was.state == .Dead and now.id != was.id and now.fit())
@@ -140,7 +132,6 @@ test("whoever lies there can go on as another of the squad, who stands where he 
 }
 
 test("a squad of which nearly nobody is left is beaten, and it begins again") {
-    real_players = false
     numbers.twenty.ends = 5
     numbers.caring.one_wound = 0
     let ana = await join("Ana")

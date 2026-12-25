@@ -94,9 +94,10 @@ impl Held {
         holds: &HashMap<LocalId, BTreeSet<ShowKey>>,
         top: &HashSet<LocalId>,
         found: &Through,
+        asks: &HashSet<TExprId>,
     ) -> Held {
         let made = Made::new(p);
-        let (mut read, by) = read(p, holds, found, &made);
+        let (mut read, by) = read(p, holds, found, asks, &made);
         let nobody = HashMap::new();
         let all = every(holds);
         let makers = fresh::makers(p, &all, top, &|l| read.contains_key(&l));
@@ -424,6 +425,7 @@ fn read(
     p: &Program,
     holds: &HashMap<LocalId, BTreeSet<ShowKey>>,
     found: &Through,
+    asks: &HashSet<TExprId>,
     made: &Made,
 ) -> (HashMap<LocalId, Whats>, Readers) {
     let all = every(holds);
@@ -502,8 +504,9 @@ fn read(
     }
     for (e, keys) in &found.remakes {
         if let TExprKind::Remake { body, .. } = p.expr(*e).kind {
-            // The parts of an `if` follow what they read themselves.
-            let heads = parts::heads(p, *e).unwrap_or_else(|| vec![body]);
+            // The parts of an `if` follow what they read themselves, unless a
+            // name its head gives is compared by what it holds.
+            let heads = parts::heads(p, *e, asks).unwrap_or_else(|| vec![body]);
             note((*e, None), keys, &|| {
                 heads.iter().flat_map(|&h| reads(h)).collect()
             });
