@@ -26,6 +26,7 @@ use crate::types::{
     UNIT,
 };
 
+mod both;
 mod copies;
 mod lines;
 mod owners;
@@ -155,6 +156,7 @@ pub fn check_names(
         naming: None,
         top_vars: HashSet::new(),
         one_side: HashMap::new(),
+        not_same: Vec::new(),
         told_once: Vec::new(),
     };
     c.diags.extend(text_diags);
@@ -185,6 +187,8 @@ pub fn check_names(
     c.heard();
     c.helpers_in_tests();
     c.top_lines();
+    c.changed_tables();
+    c.made_on_both();
     c.changed_tables();
     c.changed_on_one();
     c.below_sides();
@@ -851,9 +855,28 @@ struct Checker<'a> {
     /// Each `let` of both sides that is one side's as its code alone changes
     /// it, and the call that does: `field.box(...)`.
     one_side: HashMap<LocalId, String>,
+    /// Why each side can't make its own of a top-level `let`, by what making
+    /// it does: "rolls a number".
+    not_same: Vec<(LocalId, String)>,
     /// Where a step has a client read what only the server has, and where
     /// that is told with the `if at.server` it goes under.
     told_once: Vec<(Span, Span)>,
+}
+
+/// What a value is copied for: which types it may hold.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Copied {
+    /// A data store, which has no players.
+    Saved,
+    /// A client's `.mine`, where a player who has left would leave nothing.
+    Stays,
+    /// The same, inside what does without them: an optional, or an item of
+    /// a list, a map or a set.
+    Goes,
+}
+
+fn is_player(class: u32) -> bool {
+    api().classes[class as usize].name == "Player"
 }
 
 /// How the code at a line leaves when a value there is nil.
@@ -2779,7 +2802,7 @@ impl<'a> Checker<'a> {
                 && local.side == Side::Both
                 && matches!(
                     self.p.types.get(self.p.types.base(local.ty)),
-                    Ty::List(_) | Ty::Struct(..)
+                    Ty::List(_) | Ty::Map(..) | Ty::Set(_) | Ty::Struct(..)
                 )
             {
                 local.side = Side::Server;
@@ -4285,10 +4308,9 @@ impl<'a> Checker<'a> {
         let saved = self.p.structs[sid as usize].saved;
         for (i, (name, ty, default)) in fields.iter().enumerate() {
             let at = spans.get(i).copied().unwrap_or(span);
-            let mut seen = vec![sid];
             if !saved {
                 // A player struct holds anything: it is never saved or sent.
-            } else if let Some((what, help)) = self.unsavable(*ty, &mut seen) {
+            } else if let Some((what, help)) = self.unsavable(*ty) {
                 if let Ty::Struct(s, _) = *self.p.types.get(what)
                     && self.p.structs[s as usize].value
                 {
@@ -4456,7 +4478,23 @@ impl<'a> Checker<'a> {
 
     /// The first type inside `ty` that a data store can't keep, with a line
     /// on what to do. A struct is kept field by field.
-    fn unsavable(&self, ty: TypeId, seen: &mut Vec<TypeId>) -> Option<(TypeId, String)> {
+    fn unsavable(&self, ty: TypeId) -> Option<(TypeId, String)> {
+        self.unkept(ty, &mut Vec::new(), Copied::Saved)
+    }
+
+    /// The first type inside `ty` that a data store can't keep, or a client's
+    /// `.mine` can't hold, by what the value is `for_`.
+    fn unkept(
+        &self,
+        ty: TypeId,
+        seen: &mut Vec<(TypeId, Copied)>,
+        for_: Copied,
+    ) -> Option<(TypeId, String)> {
+        // What is inside one of these goes with a player who has left.
+        let inside = match for_ {
+            Copied::Saved => for_,
+            _ => Copied::Goes,
+        };
         let kept = "a saved field holds ints, numbers, strings, bools, moments, enums, Vector3, CFrame, Color3, lists, sets, maps and structs of these";
         match self.p.types.get(self.p.types.base(ty)) {
             Ty::Int | Ty::Number | Ty::Moment | Ty::String | Ty::Rich | Ty::Bool | Ty::Error => {
@@ -4474,33 +4512,33 @@ impl<'a> Checker<'a> {
                 if !args.is_empty() {
                     return Some((ty, "saving a generic enum is planned, not built yet".into()));
                 }
-                let whole = self.p.types.base(ty);
+                let whole = (self.p.types.base(ty), for_);
                 if seen.contains(&whole) {
                     return None;
                 }
                 seen.push(whole);
                 for case in &self.p.enums[*e as usize].cases {
                     for (_, t) in &case.fields {
-                        if let Some(found) = self.unsavable(*t, seen) {
+                        if let Some(found) = self.unkept(*t, seen, for_) {
                             return Some(found);
                         }
                     }
                 }
                 None
             }
-            Ty::Optional(t) | Ty::List(t) => self.unsavable(*t, seen),
+            Ty::Optional(t) | Ty::List(t) => self.unkept(*t, seen, inside),
             Ty::Map(k, v) => {
-                if !self.saved_key(*k) {
+                if !self.saved_key(*k, for_) {
                     return Some((
                         ty,
                         "a saved map's keys are ints, strings or an enum's cases".to_string(),
                     ));
                 }
-                self.unsavable(*v, seen)
+                self.unkept(*v, seen, inside)
             }
             // Kept as the map it is in Luau, so it holds what a saved map's
             // keys are.
-            Ty::Set(t) => (!self.saved_key(*t)).then(|| {
+            Ty::Set(t) => (!self.saved_key(*t, for_)).then(|| {
                 (
                     ty,
                     "a saved set holds ints, strings or an enum's cases".to_string(),
@@ -4519,17 +4557,25 @@ impl<'a> Checker<'a> {
                         "saving a value struct is planned, not built yet".to_string(),
                     ));
                 }
-                let whole = self.p.types.base(ty);
+                let whole = (self.p.types.base(ty), for_);
                 if seen.contains(&whole) {
                     return None;
                 }
                 seen.push(whole);
                 for (_, t, _) in &self.p.structs[*s as usize].fields {
-                    if let Some(found) = self.unsavable(*t, seen) {
+                    if let Some(found) = self.unkept(*t, seen, for_) {
                         return Some(found);
                     }
                 }
                 None
+            }
+            Ty::Class(c) if for_ != Copied::Saved && is_player(*c) => {
+                (for_ == Copied::Stays).then(|| {
+                    (
+                        ty,
+                        "a player may have left: hold a `Player?`, `nil` once they have, or hold them in a list, a set or a map, which they drop out of".to_string(),
+                    )
+                })
             }
             Ty::Class(_) => Some((
                 ty,
@@ -4544,10 +4590,12 @@ impl<'a> Checker<'a> {
     }
 
     /// Whether a data store keeps `ty` as a map's key: by its digits, as
-    /// the string itself, or by its case's name.
-    fn saved_key(&self, ty: TypeId) -> bool {
+    /// the string itself, or by its case's name. A client's `.mine` has a
+    /// `Player` too, by their user id.
+    fn saved_key(&self, ty: TypeId, for_: Copied) -> bool {
         match self.p.types.get(self.p.types.base(ty)) {
             Ty::Int | Ty::String | Ty::Error => true,
+            Ty::Class(c) => for_ != Copied::Saved && is_player(*c),
             Ty::OwnEnum(e, _) => !self.p.enums[*e as usize].has_data(),
             _ => false,
         }
@@ -7443,7 +7491,7 @@ impl<'a> Checker<'a> {
         };
         for &l in &params[1..] {
             let local = &self.p.locals[l as usize];
-            let Some((what, help)) = self.unsavable(local.ty, &mut Vec::new()) else {
+            let Some((what, help)) = self.unsavable(local.ty) else {
                 continue;
             };
             let player = self
@@ -7473,7 +7521,7 @@ impl<'a> Checker<'a> {
                     )
                     .help("give a bool or an enum's case that says so"),
                 );
-            } else if let Some((what, help)) = self.unsavable(ret, &mut Vec::new()) {
+            } else if let Some((what, help)) = self.unsavable(ret) {
                 let msg = format!(
                     "what `{name}` gives back comes from the server that has the save through a data store, which keeps no {}",
                     self.name_of(what)
@@ -11420,6 +11468,7 @@ impl<'a> Checker<'a> {
             // run here, once, and each name it made is seen after it, as a
             // `let` written here is (`model.PrimaryPart = root` inside, then
             // `root` kept after).
+            self.p.named_blocks.push(block.span);
             rest.stmts.extend(body.stmts);
             for (n, l) in named {
                 if top {
@@ -21848,30 +21897,7 @@ impl<'a> Checker<'a> {
     /// Whether a top-level `let`'s value can be worked out again on each
     /// side: plain values with no effects, which no code can change.
     fn shareable(&self, v: TExprId) -> bool {
-        let ty = self.p.expr(v).ty;
-        let plain = match self.p.types.get(self.p.types.base(ty)) {
-            Ty::Int
-            | Ty::Number
-            | Ty::String
-            | Ty::Rich
-            | Ty::Bool
-            | Ty::Data(..)
-            | Ty::Enum(_)
-            | Ty::OwnEnum(..) => true,
-            // A table of written values, such as a game's moves or prices:
-            // each side makes its own, as it does a number.
-            Ty::List(_) => true,
-            Ty::Struct(s, _) => {
-                let def = &self.p.structs[*s as usize];
-                !def.saved
-                    && !def.per_player
-                    && def.tag.is_none()
-                    && def.children.is_none()
-                    && def.entity.is_none()
-            }
-            _ => false,
-        };
-        plain && self.pure(v)
+        self.each_its_own(self.p.expr(v).ty) && self.pure(v)
     }
 
     fn pure(&self, v: TExprId) -> bool {
@@ -22338,9 +22364,16 @@ impl<'a> Checker<'a> {
                                         "`{how}` changes a client's own alone: a `server remote fn` changes the server's"
                                     ),
                                     _ => format!(
-                                        "`{how}` changes the server's alone. Make it whole in a function, and give the client its own: `client let mine = made()`"
+                                        "`{how}` changes the server's alone. Make it whole in a function, `let {name} = made()`, and each side has its own",
+                                        name = local.name
                                     ),
                                 });
+                            } else if side == Side::Client
+                                && let Some((_, why)) = self.not_same.iter().find(|(n, _)| n == l)
+                            {
+                                wrong = wrong.help(format!(
+                                    "working it out {why}, so a client can't make the same: send it in a client remote, or give the client its own with `client let`"
+                                ));
                             }
                             errors.push(told(wrong));
                         } else if side == Side::Client
@@ -22533,7 +22566,7 @@ impl<'a> Checker<'a> {
 
     /// The fields of each player struct its client reads, through `.mine`:
     /// only these are sent, so each must hold what a client's copy can,
-    /// which is what a save can.
+    /// which is what a save can, and players.
     fn mine_fields(&mut self, reads: Vec<(StructId, String, Span)>) {
         let mut out: Vec<(StructId, Vec<String>)> = Vec::new();
         let mut told: Vec<(StructId, String)> = Vec::new();
@@ -22542,17 +22575,26 @@ impl<'a> Checker<'a> {
             let Some(&(_, ty, _)) = def.fields.iter().find(|f| f.0 == name) else {
                 continue;
             };
-            if self.unsavable(ty, &mut Vec::new()).is_some() {
+            if let Some((what, why)) = self.unkept(ty, &mut Vec::new(), Copied::Stays) {
                 if !told.contains(&(s, name.clone())) {
                     told.push((s, name.clone()));
                     let n = &self.p.structs[s as usize].name;
                     let held = self.p.types.name(ty);
+                    let player = matches!(self.p.types.get(what), Ty::Class(c) if is_player(*c));
+                    let (holds, help) = if player {
+                        ("in it is a `Player`, who may have left", why.as_str())
+                    } else {
+                        (
+                            "a client's copy holds what a save can, and players",
+                            "ints, numbers, strings, bools, moments, enums, Vector3, CFrame, Color3, players, and lists, sets, maps and structs of these; send the rest with a client remote",
+                        )
+                    };
                     self.diags.push(
                         Diagnostic::new(
                             span,
-                            format!("`{n}.mine` can't hold `{name}`, a `{held}`: a client's copy holds what a save can"),
+                            format!("`{n}.mine` can't hold `{name}`, a `{held}`: {holds}"),
                         )
-                        .help("ints, numbers, strings, bools, moments, enums, Vector3, CFrame, Color3, and lists, sets, maps and structs of these; send the rest with a client remote"),
+                        .help(help),
                     );
                 }
                 continue;

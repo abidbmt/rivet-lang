@@ -39,7 +39,8 @@
 //! RIVET_LONG=1, as main's checks do, or with their game's folder in it, and
 //! then at -O1 alone: at every level with RIVET_LONG=every, once a day. With
 //! RIVET_QUICK=1, as in a pull request, a game RIVET_LONG doesn't name runs
-//! at -O1 alone too.
+//! at -O1 alone too. With RIVET_GAMES=farm,crypt no other game runs at all,
+//! as in a pull request that changes only those (tools/needed.sh).
 //!
 //! Run with `cargo test` in compiler/. Luau comes from $RIVET_LUAU, else from
 //! the build `tools/build-luau.sh` leaves in ~/.cache/rivet-luau. To write the
@@ -108,6 +109,10 @@ fn cases() -> Vec<PathBuf> {
                 }
             }
         }
+    }
+    // RIVET_GAMES=farm,crypt leaves the other games out.
+    if let Ok(only) = std::env::var("RIVET_GAMES") {
+        all.retain(|p| game_of(p).is_none_or(|game| only.split(',').any(|g| g == game)));
     }
     all.sort();
     // RIVET_CASES=children runs only the cases whose path holds that text.
@@ -210,7 +215,7 @@ fn loaded(path: &Path) -> Result<SourceFile, String> {
 /// The tests that take a quarter of a minute or more: each game's folder, the
 /// file, and the test's name. They run on main with RIVET_LONG=1, and in a
 /// pull request that changes their game, whose folder RIVET_LONG then names.
-const LONG: [(&str, &str, &str); 18] = [
+const LONG: [(&str, &str, &str); 24] = [
     (
         "crypt",
         "played.rivet",
@@ -232,6 +237,36 @@ const LONG: [(&str, &str, &str); 18] = [
         "the plug pulled at each write of a death: whoever was told is dead for good",
     ),
     ("evening", "lived.rivet", "a server that ends hurts nobody"),
+    (
+        "evening",
+        "dug.rivet",
+        "a row of sandbags stops a bullet, and lies there the next evening",
+    ),
+    (
+        "evening",
+        "dug.rivet",
+        "a squad of programs digs in where it stops, and lays no more than its rows",
+    ),
+    (
+        "evening",
+        "ridden.rivet",
+        "the truck waits for the player, and leaves when they sit",
+    ),
+    (
+        "evening",
+        "ridden.rivet",
+        "the farm is taken and held, they come back for it twice, and then it all begins again",
+    ),
+    (
+        "evening",
+        "taught.rivet",
+        "a recruit learns the map, the squad, the breath and the truck in any order, and is told of none twice",
+    ),
+    (
+        "evening",
+        "ways.rivet",
+        "every place can be walked to from the camp, and every spot in it",
+    ),
     (
         "evening",
         "lived.rivet",
@@ -295,6 +330,12 @@ const LONG: [(&str, &str, &str); 18] = [
     ),
 ];
 
+/// The game in `examples/` that the program in `path` belongs to.
+fn game_of(path: &Path) -> Option<String> {
+    let inside = path.strip_prefix(repo().join("examples")).ok()?;
+    Some(inside.iter().next()?.to_string_lossy().into_owned())
+}
+
 /// Whether the long tests of `game` run: RIVET_LONG=1 runs every game's, and
 /// `RIVET_LONG=farm,crypt` those two's.
 fn runs_long(game: &str) -> bool {
@@ -307,11 +348,7 @@ fn runs_long(game: &str) -> bool {
 /// plays its tests anew at each level.
 fn runs_at(path: &Path, level: Level) -> Option<bool> {
     let set = |name: &str, to: &str| std::env::var(name).is_ok_and(|v| v == to);
-    let game = path
-        .strip_prefix(repo().join("examples"))
-        .ok()
-        .and_then(|p| Some(p.iter().next()?.to_string_lossy().into_owned()));
-    let Some(game) = game else {
+    let Some(game) = game_of(path) else {
         return Some(false);
     };
     let long = runs_long(&game);
@@ -883,7 +920,13 @@ fn coverage_names_the_rivet_lines_no_test_ran() {
         expect(&expected, &report, failures, "coverage report");
         true
     });
-    assert!(ran >= 2, "no case reports coverage");
+    // One is a game's, and RIVET_GAMES may leave that out.
+    let least = if std::env::var_os("RIVET_GAMES").is_some() {
+        1
+    } else {
+        2
+    };
+    assert!(ran >= least, "no case reports coverage");
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 

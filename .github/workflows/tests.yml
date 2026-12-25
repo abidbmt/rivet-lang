@@ -2,7 +2,8 @@ name: tests
 
 # A pull request merges once these pass (tools/land.py), so they stay under
 # three minutes: what takes longer runs on main and for the games a pull
-# request changes (RIVET_LONG), in grammar.yml when the grammar or the parser
+# request changes (RIVET_LONG), a game or a page skips the parts that never
+# read it (tools/needed.sh), in grammar.yml when the grammar or the parser
 # changes, or in release.yml once a day. Free while the repository is public.
 on:
   pull_request:
@@ -21,9 +22,11 @@ concurrency:
   cancel-in-progress: true
 
 # Debug information is a third of the compiler's build, and nothing here reads it.
+# The build is kept from run to run (tools/kept.sh): main saves it, everything
+# else takes it, and once a day it is built whole again.
 env:
   CARGO_PROFILE_DEV_DEBUG: 0
-  CARGO_INCREMENTAL: 0
+  CARGO_INCREMENTAL: 1
 
 jobs:
   # On main alone: whether this merge is checked, or a newer one speaks for it.
@@ -49,7 +52,7 @@ jobs:
           fi
 
   # Four machines side by side: the cases, the tests written in Rivet (every
-  # game's), the framework's, and all others. Each compiles for a minute.
+  # game's), the framework's, and all others.
   tests:
     needs: needed
     if: ${{ !cancelled() && (github.event_name != 'push' || needs.needed.outputs.run == 'true') }}
@@ -75,23 +78,43 @@ jobs:
             git log -1 --format='Testing %h: %s'
           fi
 
+      - name: Whether the change can touch this
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: sh tools/needed.sh ${{ matrix.part }} | tee -a "$GITHUB_ENV"
+
       - name: Rust, at the release in rust-toolchain.toml
+        if: env.SKIP == ''
         run: rustup toolchain install
 
+      - name: The compiler as main last built it
+        if: env.SKIP == '' && github.event_name != 'schedule'
+        uses: actions/cache/restore@v4
+        with:
+          path: compiler/target
+          key: build-${{ matrix.part }}-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}
+          restore-keys: build-${{ matrix.part }}-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-
+
+      - name: What is the same as then isn't built again
+        if: env.SKIP == ''
+        run: sh tools/kept.sh take | tee -a "$GITHUB_ENV"
+
       - name: Keep the Luau build between runs
+        if: env.SKIP == ''
         uses: actions/cache@v4
         with:
           path: ~/.cache/rivet-luau
           key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh') }}
 
       - name: Luau, at the release in tools/luau-version
+        if: env.SKIP == ''
         run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
 
       # The longest tests (LONG in tests/cases.rs) and the cheaters run on main,
       # and in a pull request for the games it changes: its merge has main as
       # first parent.
       - name: The games it changes
-        if: matrix.part == 'games' || matrix.part == 'cases'
+        if: env.SKIP == '' && (matrix.part == 'games' || matrix.part == 'cases')
         env:
           PR: ${{ github.event.pull_request.number }}
         run: |
@@ -107,12 +130,12 @@ jobs:
           echo "RIVET_LONG=$RIVET_LONG" >> "$GITHUB_ENV"
 
       - name: The tests written in Rivet, every game's too
-        if: matrix.part == 'games'
+        if: env.SKIP == '' && matrix.part == 'games'
         working-directory: compiler
         run: cargo test --test cases tests_written_in_rivet
 
       - name: The case tests, and the cheaters in the games
-        if: matrix.part == 'cases'
+        if: env.SKIP == '' && matrix.part == 'cases'
         working-directory: compiler
         run: |
           cargo test --test cases -- --skip tests_written_in_rivet
@@ -120,7 +143,7 @@ jobs:
 
       # `servers` mostly waits, so it runs beside the rest.
       - name: The framework's tests, and those of a run on Roblox's servers
-        if: matrix.part == 'framework'
+        if: env.SKIP == '' && matrix.part == 'framework'
         working-directory: compiler
         env:
           PR: ${{ github.event.pull_request.number }}
@@ -132,22 +155,38 @@ jobs:
           wait $!
 
       - name: Every other test
-        if: matrix.part == 'others'
+        if: env.SKIP == '' && matrix.part == 'others'
         working-directory: compiler
         env:
           PR: ${{ github.event.pull_request.number }}
         run: |
           if [ -z "$PR" ]; then export RIVET_LONG=1; fi
-          others=$(ls tests/*.rs | sed 's|tests/\(.*\)\.rs|\1|' | grep -v -x -E 'cases|cheat|act_at_once|random|sector|servers|ways' | sed 's|^|--test |')
+          files=$(ls tests/*.rs)
+          # A change of games or pages alone: only the tests that read some.
+          if [ -n "$ONLY_READERS" ]; then
+            files=$(grep -l -E 'examples|docs|\.md|site/|ports|tests/cases' tests/*.rs)
+          fi
+          others=$(echo "$files" | sed 's|tests/\(.*\)\.rs|\1|' | grep -v -x -E 'cases|cheat|act_at_once|random|sector|servers|ways' | sed 's|^|--test |')
           cargo test --lib --bins $others
           cargo test --doc
 
       - name: Every example builds into a place and a model
-        if: matrix.part == 'others'
+        if: env.SKIP == '' && matrix.part == 'others'
         run: |
           cd compiler && cargo build -q && cd ..
           printf '%s\n' examples/*/ | xargs -P 4 -I {} compiler/target/debug/rivet place {}
           compiler/target/debug/rivet place examples/hello --archive
+
+      - name: Note what it was built from
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && env.KEPT == '' }}
+        run: sh tools/kept.sh note
+
+      - name: Keep the build
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && env.KEPT == '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: compiler/target
+          key: build-${{ matrix.part }}-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}
 
   lint:
     needs: needed
@@ -165,33 +204,71 @@ jobs:
         run: |
           git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
           if [ -n "$PR" ]; then
-            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"
+            git fetch --quiet --depth 2 origin "refs/pull/$PR/merge"
             git checkout --quiet FETCH_HEAD
             git log -1 --format='Testing %h: %s'
           fi
 
+      - name: Whether the change can touch this
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: sh tools/needed.sh lint | tee -a "$GITHUB_ENV"
+
       - name: Rust, at the release in rust-toolchain.toml
+        if: env.SKIP == ''
         run: rustup toolchain install
 
+      - name: The compiler as main last built it
+        if: env.SKIP == '' && github.event_name != 'schedule'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            compiler/target
+            site/playground/target
+          key: build-lint-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}
+          restore-keys: build-lint-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-
+
+      - name: What is the same as then isn't built again
+        if: env.SKIP == ''
+        run: sh tools/kept.sh take | tee -a "$GITHUB_ENV"
+
       - name: Keep the Luau build between runs
+        if: env.SKIP == ''
         uses: actions/cache@v4
         with:
           path: ~/.cache/rivet-luau
           key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh') }}
 
       - name: Luau, at the release in tools/luau-version
+        if: env.SKIP == ''
         run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
 
       - name: Format and lint
+        if: env.SKIP == ''
         working-directory: compiler
         run: cargo fmt --check && cargo clippy --all-targets -- -D warnings
 
       - name: The playground builds against the compiler
+        if: env.SKIP == ''
         working-directory: site/playground
         run: cargo check
 
       - name: Each starting point's workflow, as GitHub runs it, with this rivet
+        if: env.SKIP == ''
         run: sh tools/check.sh --starters
+
+      - name: Note what it was built from
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && env.KEPT == '' }}
+        run: sh tools/kept.sh note
+
+      - name: Keep the build
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && env.KEPT == '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            compiler/target
+            site/playground/target
+          key: build-lint-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}
 
   editor:
     needs: needed
@@ -209,40 +286,64 @@ jobs:
         run: |
           git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
           if [ -n "$PR" ]; then
-            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"
+            git fetch --quiet --depth 2 origin "refs/pull/$PR/merge"
             git checkout --quiet FETCH_HEAD
             git log -1 --format='Testing %h: %s'
           fi
 
+      - name: Whether the change can touch this
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: sh tools/needed.sh editor | tee -a "$GITHUB_ENV"
+
       - name: Rust, at the release in rust-toolchain.toml
+        if: env.SKIP == ''
         run: rustup toolchain install
 
+      - name: The compiler as main last built it
+        if: env.SKIP == '' && github.event_name != 'schedule'
+        uses: actions/cache/restore@v4
+        with:
+          path: compiler/target
+          key: build-others-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}
+          restore-keys: build-others-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-
+
+      - name: What is the same as then isn't built again
+        if: env.SKIP == ''
+        run: sh tools/kept.sh take | tee -a "$GITHUB_ENV"
+
       - name: The rivet command
+        if: env.SKIP == ''
         working-directory: compiler
         run: cargo build
 
       # For `rivet debug`, which runs the game's tests.
       - name: Keep Luau between runs
+        if: env.SKIP == ''
         uses: actions/cache@v4
         with:
           path: ~/.cache/rivet-luau
           key: luau-${{ runner.os }}-${{ hashFiles('tools/luau-version', 'tools/build-luau.sh') }}
 
       - name: Luau, at the release in tools/luau-version
+        if: env.SKIP == ''
         run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
 
       - name: Node 22
+        if: env.SKIP == ''
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
       - name: Keep VS Code between runs
+        if: env.SKIP == ''
         uses: actions/cache@v4
         with:
           path: editors/vscode/.vscode-test
           key: vscode-${{ runner.os }}-${{ hashFiles('editors/vscode/package-lock.json') }}
 
       - name: VS Code itself, with the extension, on a copy of Beacons
+        if: env.SKIP == ''
         working-directory: editors/vscode
         run: |
           npm ci
@@ -264,23 +365,44 @@ jobs:
         run: |
           git clone --quiet --depth 1 --branch "$BRANCH" "https://x-access-token:${TOKEN}@github.com/${REPO}.git" .
           if [ -n "$PR" ]; then
-            git fetch --quiet --depth 1 origin "refs/pull/$PR/merge"
+            git fetch --quiet --depth 2 origin "refs/pull/$PR/merge"
             git checkout --quiet FETCH_HEAD
             git log -1 --format='Testing %h: %s'
           fi
 
+      - name: Whether the change can touch this
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: sh tools/needed.sh neovim | tee -a "$GITHUB_ENV"
+
       - name: Rust, at the release in rust-toolchain.toml
+        if: env.SKIP == ''
         run: rustup toolchain install
 
+      - name: The compiler as main last built it
+        if: env.SKIP == '' && github.event_name != 'schedule'
+        uses: actions/cache/restore@v4
+        with:
+          path: compiler/target
+          key: build-others-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}
+          restore-keys: build-others-${{ hashFiles('compiler/Cargo.lock', 'rust-toolchain.toml') }}-
+
+      - name: What is the same as then isn't built again
+        if: env.SKIP == ''
+        run: sh tools/kept.sh take | tee -a "$GITHUB_ENV"
+
       - name: The rivet command
+        if: env.SKIP == ''
         working-directory: compiler
         run: cargo build
 
       # Only the newest release, as the owner asked (decisions/).
       - name: Neovim, its newest release
+        if: env.SKIP == ''
         run: |
           mkdir -p "$RUNNER_TEMP/nvim"
           curl -fsSL "https://github.com/neovim/neovim/releases/download/stable/nvim-linux-x86_64.tar.gz" | tar xz -C "$RUNNER_TEMP/nvim"
 
       - name: Neovim itself, with Rivet's plugin, on a copy of the editor game
+        if: env.SKIP == ''
         run: NVIM="$RUNNER_TEMP/nvim/nvim-linux-x86_64/bin/nvim" editors/nvim/test/run.sh

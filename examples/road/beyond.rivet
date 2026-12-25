@@ -1,0 +1,40 @@
+use country.{Country}
+use ground.{Valley}
+use hills.{Hills, hill}
+use numbers.{SIDE, WEST}
+use stands.{FAR_SPAN, Stood}
+
+-- What of a valley goes on beyond its walls: the hills, and the power line over them.
+
+pub fn hills_of(country: Country) -> Hills {
+    Hills(half: Vector3(-WEST, 0, SIDE), seed: country.seed, edge: |x, z| country.land(x, z))
+}
+
+-- The power line, on over the hills, and its wires all the way.
+pub fn line_beyond(valley: Valley) -> [Stood] {
+    let made: [Stood] = []
+    let country = valley.country
+    let hills = hills_of(country)
+    let x = country.pylons
+    let middle = valley.on_road(x).Z
+    var last: Vector3? = nil
+
+    for i in -9..9 {
+        let z = middle + (i + 0.5) * FAR_SPAN
+        let inside = math.abs(z) < SIDE
+        let foot = Vector3(x, if inside { valley.earth(x, z) } else { hill(hills, x, z) }, z)
+
+        if not inside {
+            made.push(Stood(name: "Pylon", at: CFrame(foot)))
+        }
+
+        if let from = last {
+            let long = (foot - from).Magnitude
+            made.push(Stood(name: "PylonWires", at: CFrame.lookAt((foot + from) / 2 + Vector3(0, 19, 0), foot + Vector3(0, 19, 0)), size: long / FAR_SPAN))
+        }
+
+        last = foot
+    }
+
+    made
+}

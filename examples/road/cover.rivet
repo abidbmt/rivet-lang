@@ -1,0 +1,86 @@
+use fields.{FAR_NORTH, VERGE, bent, land_at}
+use ground.{ground}
+use numbers.{SIDE, WEST}
+use rays.{meets}
+
+-- What stands in the valley: what hides a car, what stops its shell.
+
+test("a low hedge hides a hull and not a turret, and a shell goes through it") {
+    var asked = 0
+
+    for box in ground.boxes {
+        if box.kind != .Hedge or box.size.Y > 2.2 or box.size.Y < 2 or math.abs(box.at.Z) > 90 or asked >= 40 {
+            continue
+        }
+
+        -- From one side of it to the other, over flat enough ground.
+        let across = Vector3(box.sin, 0, box.cos) * 9
+        let here = box.at - across
+        let there = box.at + across
+        let low = ground.earth(here.X, here.Z)
+        let high = ground.earth(there.X, there.Z)
+
+        if math.abs(low - high) > 0.3 or ground.near(box.at.X, box.at.Z).any(|other| other.kind != .Hedge or other.size.Y != box.size.Y) {
+            continue
+        }
+
+        let hull = |from: Vector3, up: number| Vector3(from.X, ground.earth(from.X, from.Z) + up, from.Z)
+        asked += 1
+        expect(meets(ground, hull(here, 0.9), hull(there, 0.9), looks: true) != nil)
+        expect(meets(ground, hull(here, 2.2), hull(there, 2.2), looks: true) == nil)
+        expect(meets(ground, hull(here, 1.1), hull(there, 1.1)) == nil)
+    }
+
+    print("{asked} hedges asked")
+    expect(asked >= 5)
+}
+
+test("ten metres into a wood a car is hidden from the road") {
+    var hull = 0
+    var turret = 0
+
+    for i in 0..199 {
+        let x = -60 + i * 3
+        let edge = bent(ground, Vector3(x, 0, FAR_NORTH))
+        let from = ground.on_road(x - 40) + Vector3(0, 2.2, 0)
+        let at = Vector3(edge.X, ground.earth(edge.X, edge.Z - 10), edge.Z - 10)
+        hull += if meets(ground, from, at + Vector3(0, 0.9, 0), looks: true) != nil { 1 } else { 0 }
+        turret += if meets(ground, from, at + Vector3(0, 1.9, 0), looks: true) != nil { 1 } else { 0 }
+    }
+
+    print("hidden: hull {hull // 2} %, turret {turret // 2} %")
+    expect(hull > 180)
+    expect(turret > 150)
+}
+
+test("nothing stands on the road, and nobody gets out of the valley") {
+    var blocked = 0
+
+    for x in WEST + 30..-WEST - 30 {
+        for off in [-2.4, 0, 2.4] {
+            let at = ground.on_road(x)
+            let z = at.Z + off / ground.slant_at(x)
+            let high = ground.earth(x, z)
+
+            for box in ground.near(x, z) {
+                if box.covers(x, z) and box.top() > high + 0.3 and box.bottom() < high + 3.5 {
+                    print("{box.kind} {box.size} at {x}, {off}")
+                    blocked += 1
+                }
+            }
+        }
+    }
+
+    expect(blocked == 0)
+
+    for i in 0..149 {
+        for side in [-1, 1] {
+            let x = WEST + 5 + i * 10
+            let z = side * (SIDE - 4)
+            expect(ground.near(x, z).any(|box| box.kind.stops_cars() and box.covers(x, z) and box.top() > ground.earth(x, z) + 0.7))
+        }
+    }
+
+    print("{ground.stood.len()} things stand in the valley, and {ground.boxes.len()} boxes")
+    expect(land_at(ground, 0, ground.on_road(0).Z + VERGE - 1) == .Verge)
+}

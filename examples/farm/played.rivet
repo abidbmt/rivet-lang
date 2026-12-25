@@ -584,7 +584,8 @@ test("a bullet flies in the step it is fired in, on the server as on the screen"
 
     shoot_at(ana, bot.id, 3, true)
     await task.wait(4)
-    expect(shot_at.len() == 3)
+    let (fired, _) = await shots_here(ana)
+    expect(fired == 3 and shot_at.len() == 3)
     print("fired at {shot_at}, struck at {struck_at}")
 
     for (i, tick) in shot_at.enumerate() {
@@ -923,6 +924,74 @@ test("no start, stop, turn or crouch jerks the gun") {
         let most = if change.from.run or change.to.run { 1.1 } else { 0.4 }
         expect(rough.X < most and rough.Y < most and rough.Z < 1)
     }
+}
+
+-- Goes over the wall at (4, 10), and says how slow its soldier ever was above it, in metres a second, and how long it took.
+test fn vault(run: bool) -> (number, number) {
+    let man = dummy(4, 16)
+    let how = numbers.man.walking
+    man.hands.legs.yaw = 0
+    man.hands.legs.walk = Vector2(0, 1)
+    man.hands.legs.run = run
+    man.near.body.yaw = 0
+    var last = Vector3.zero
+    var slow = 100.0
+    var steps = 0
+
+    arena.before = |_| {
+        let body = man.near.body
+        let feet = body.feet(how)
+
+        if let climb = body.climb {
+            steps += 1
+            let share = climb.share(how)
+
+            if share > 0.3 and share < 0.95 {
+                slow = math.min(slow, math.abs(feet.Z - last.Z) / METRE * RATE)
+            }
+        } else if steps == 0 and feet.Z < 11.1 * METRE {
+            man.hands.legs.climb.press()
+        }
+
+        last = feet
+    }
+
+    await task.wait(4)
+    arena.before = nil
+    expect(man.near.body.climb == nil and man.near.body.at.Z < 10 * METRE)
+    arena.remove(man)
+    (slow, steps / RATE)
+}
+
+test("nobody stops on top of a wall, and at a run it is behind them sooner") {
+    await task.wait(1)
+    let (slow, takes) = await vault(false)
+    let (slow_run, takes_run) = await vault(true)
+    print("walking {slow} for {takes}, at a run {slow_run} for {takes_run}")
+    expect(slow > 0.6 and slow_run > 1)
+    expect(takes_run < takes * 0.9)
+}
+
+test("a lean goes out fast and comes to its end slowly, and the head goes first") {
+    await task.wait(1)
+    let man = dummy(-9, 14)
+    await task.wait(0.5)
+    let ways: [(number, number)] = []
+
+    arena.before = |_| {
+        ways.push((man.near.body.lean, man.own().rifle.hold.tip.at.X))
+    }
+
+    man.hands.legs.lean = 1
+    await task.wait(1)
+    arena.before = nil
+    let (first, _) = ways[4]
+    let (then, back) = ways[8]
+    let (near, _) = ways[12]
+    expect(first > then - first and then - first > near - then)
+    expect(back < then)
+    let (_, ends) = ways[ways.len()]
+    expect(math.abs(ends - 1) < 0.02)
 }
 
 client remote fn sees() -> number {

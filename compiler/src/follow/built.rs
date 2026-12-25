@@ -20,7 +20,7 @@ use crate::types::Ty;
 /// and the values Roblox's leaderboard shows.
 const SHOWN: [&str; 4] = ["GuiBase2d", "UIBase", "ProximityPrompt", "ValueBase"];
 
-fn shows(class: usize) -> bool {
+pub(super) fn shows(class: usize) -> bool {
     let ancestors = SHOWN.iter().filter_map(|c| api().class(c));
     ancestors.into_iter().any(|a| api().is_a(class, a))
 }

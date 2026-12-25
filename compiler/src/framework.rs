@@ -40,6 +40,10 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../framework/dials.rivet"),
     ),
     (
+        "rivet/driveline.rivet",
+        include_str!("../../framework/driveline.rivet"),
+    ),
+    (
         "rivet/effect.rivet",
         include_str!("../../framework/effect.rivet"),
     ),
@@ -208,6 +212,10 @@ pub const FILES: &[(&str, &str)] = &[
     (
         "rivet/others.rivet",
         include_str!("../../framework/others.rivet"),
+    ),
+    (
+        "rivet/upper.rivet",
+        include_str!("../../framework/upper.rivet"),
     ),
     (
         "rivet/walk.rivet",

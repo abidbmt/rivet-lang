@@ -1,6 +1,6 @@
-use ground.{SIDE, WEST, ground}
-use numbers.{METRE}
-use surface.{surface}
+use ground.{ground}
+use numbers.{METRE, SIDE, WEST}
+use surface.{surface, under}
 
 -- The ground one sees is the ground one drives on, and it has no holes.
 test("the drawn ground is whole, and lies where the wheels roll") {
@@ -39,4 +39,28 @@ test("the drawn ground is whole, and lies where the wheels roll") {
     print("{area} of {-WEST * 2 * SIDE * 2} square metres")
     expect(road * METRE < 0.15 and field * METRE < 0.3)
     expect(math.abs(area - WEST * -2 * SIDE * 2) < 1)
+}
+
+-- Else a hole in the ground would show the sky, or the ground its own dark lining.
+test("what lies under the ground stays under it, and close") {
+    let made = under(ground)
+    let chance = Random(5)
+    var least = math.huge
+    var most = 0.0
+
+    for face in made.faces {
+        let (a, b, c) = (made.points[face.a], made.points[face.b], made.points[face.c])
+
+        for _ in 1..6 {
+            let u = chance.NextNumber()
+            let v = chance.NextNumber() * (1 - u)
+            let at: Vector3 = a + (b - a) * u + (c - a) * v
+            let over = ground.earth(at.X, at.Z) - at.Y
+            least = math.min(least, over)
+            most = math.max(most, over)
+        }
+    }
+
+    print("{made.faces.len()} faces, {least} to {most} m under it")
+    expect(least > 0.05 and most < 5)
 }

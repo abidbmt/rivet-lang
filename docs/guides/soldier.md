@@ -57,9 +57,8 @@ fn made() -> Field {
     field
 }
 
--- The server's field, and each player's own, built from the same list.
+-- Each side builds its own, from the same list.
 pub let field = made()
-pub client let my_field = made()
 
 client fn part(at: CFrame, size: Vector3, stuff: Stuff) {
     Part(Anchored: true, CFrame: at, Size: size, Color: stuff.color(), Parent: workspace)
@@ -68,7 +67,7 @@ client fn part(at: CFrame, size: Vector3, stuff: Stuff) {
 client {
     part(CFrame(0, -0.5, 0), Vector3(600, 1, 600), .Grass)
 
-    for box in my_field.boxes {
+    for box in field.boxes {
         part(CFrame(box.at) * CFrame.Angles(0, box.turn, 0), box.size, box.stuff)
     }
 }
@@ -220,12 +219,12 @@ use rivet.act.{Rules, host, screen_of}
 use rivet.bullet.{Round, shot}
 use rivet.rifle.{handle}
 use rivet.walk.{lie, walk}
-use field.{Field, field, my_field}
+use field.{field}
 use hits.{fly}
 use soldier.{Hands, Kept, Near, Now, Own, Soldier, Sound, limits, numbers}
 
 -- One step of a soldier, 60 times a second: on the server, and on their own player's machine.
-fn step(field: Field, man: Soldier, at: Now) {
+fn step(man: Soldier, at: Now) {
     let near = man.near
     let own = man.own()
     let limits = limits(near, own.tired)
@@ -251,27 +250,25 @@ fn step(field: Field, man: Soldier, at: Now) {
     }
 }
 
-fn rules(field: Field) -> Rules[Near, Own, Kept, Hands, Sound] {
-    Rules(
-        near: Near(),
-        own: Own(),
-        kept: Kept(),
-        hands: Hands(),
-        step: |man, at| step(field, man, at),
-        place: |man| CFrame(man.near.body.at),
-    )
-}
+let rules = Rules(
+    near: Near(),
+    own: Own(),
+    kept: Kept(),
+    hands: Hands(),
+    step: step,
+    place: |man| CFrame(man.near.body.at),
+)
 
 -- What each screen shows of what it hears.
 pub client let heard: [fn(Sound)] = []
 
-pub client let screen = screen_of(rules(my_field), Players.LocalPlayer!, |sound| {
+pub client let screen = screen_of(rules, Players.LocalPlayer!, |sound| {
     for hear in heard {
         hear(sound)
     }
 })
 
-pub let arena = host(rules(field))
+pub let arena = host(rules)
 ```
 
 Four lines do the work: `walk` for the legs, `lie` when they do nothing, `tired`, and `handle` for the rifle. `handle` says what the rifle did, and you say what comes of it: here a sound for everybody, and on the server a bullet.
@@ -594,7 +591,7 @@ For the rifle it says one thing more, as a `Walls`: how much of a straight way i
 ## What is left to you
 
 - **Another body.** `rivet.others` draws soldiers with a rifle. For anybody else, `limbs` is all that a bullet and the screen know of them, so a body of your own starts there.
-- **The gun in the hands.** Here it is one grey part. A modelled one goes to the same place, `gun_at`. With `weight: 1` in `Aiming` it hangs behind the hands and settles after them, and `shoulders_at` says where the shoulders are, for arms that give: `Hand.hold_up` takes it.
+- **The gun in the hands.** Here it is one grey part. A modelled one goes to the same place, `gun_at`. With `weight: 1` in `Aiming` it hangs behind the hands and settles after them, and `shoulders_at` says where the shoulders are, for arms that give: `Hand.hold_up` takes it. `free_hand` says where the left hand is while it is off the gun: on a wall its owner climbs over, and in a run beside the chest, by `one_handed` in `Gun`. `camera.CFrame = eye * head_of(hold)` lets the head tip over a wall and glance at the magazine. No bullet goes elsewhere by it.
 - **Looking closely.** `Focus().view(numbers.sight, arms, hold, closely, dt)` is the camera's `FieldOfView`: wide over the gun, narrower on the sight, and `closer` times as near while a key is held.
 - **A scope.** A press of `scope` in the rifle's hands folds it in behind the red dot. `Focus` then narrows the view by `scope`, and `Hand.look_through`, right after `hold_up`, draws the round picture.
 - **Programs.** They fill the same `hands` that a player's keys do. For a hundred of them, `handle_plainly` is a cheaper `handle` without the sway that nobody looks through.

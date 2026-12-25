@@ -1,0 +1,10 @@
+<roblox version="4">
+  <Item class="MaterialVariant" referent="RBX0">
+    <Properties>
+      <string name="Name">ValleySack</string>
+      <token name="BaseMaterial">1312</token>
+      <float name="StudsPerTile">2.143</float>
+      <token name="MaterialPattern">0</token>
+    </Properties>
+  </Item>
+</roblox>
