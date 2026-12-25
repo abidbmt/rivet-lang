@@ -2,7 +2,7 @@ use built.{fit_of}
 use lib.{Field, Stuff}
 use pieces.{near_to}
 use rivet.boxes.{Box}
-use rivet.effect.{Burst, Effect, puff, show}
+use rivet.effect.{Burst, Effect, dimmed, puff, show}
 use rivet.metre.{METRE}
 use shapes.{Bits}
 use soil.{Area, Soil}
@@ -104,9 +104,39 @@ client let OFF: [Made: Effect] = [
     ]),
 ]
 
+let REACH = 60      -- metres from which something still throws its shadow here
+let SHADE = 0.5     -- the light on what flies in the shade
+
+-- Whether the sun shines on what comes off there. At night nothing throws a shadow here.
+pub fn sunlit(field: Field, at: Vector3, side: Vector3, sun: Vector3) -> bool {
+    let from = at + side * (0.3 * METRE)
+    sun.Y <= 0 or field.struck(from, from + sun * (REACH * METRE)) == nil
+}
+
+client let shades: [(Effect, Effect)] = []
+
+-- An effect as the light is there.
+pub client fn lit_as(site: Site, effect: Effect, at: Vector3, side: Vector3) -> Effect {
+    if sunlit(site.field, at, side, Lighting.GetSunDirection()) {
+        return effect
+    }
+
+    for pair in shades {
+        let (light, dark) = pair
+
+        if light == effect {
+            return dark
+        }
+    }
+
+    let dark = dimmed(effect, SHADE)
+    shades.push((effect, dark))
+    dark
+}
+
 pub client fn chip_off(site: Site, stuff: Stuff, at: Vector3, side: Vector3) {
     let made = made_of(site, stuff, at) ?? return
-    show(OFF[made]!, at, side)
+    show(lit_as(site, OFF[made]!, at, side), at, side)
 }
 
 let SEEN = 90       -- metres from which falling leaves are seen
