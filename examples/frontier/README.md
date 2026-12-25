@@ -128,14 +128,13 @@ Measured on 2026-12-15, in this container (Luau 0.750), off Roblox unless said.
 | `rivet check` | 0.06 s | |
 | Editor: a file opened to its errors / an edit to its errors / completion / hover | 59 / 36 / 17 / 0 ms | |
 
-A `Unit` was an `entity struct` until 2026-12-25. Its functions take one unit after another, so each had to find its columns first: 3.6 ms native, 8.0 interpreted, and on Roblox's servers 5.8 where a plain struct takes 4.7. A careful hand writer packs facing and act into one byte, 8 bytes a moving unit; Rivet packs x, z, facing, health and act as one number of 5 bytes, 7 with the id.
+A careful hand writer packs facing and act into one byte, 8 bytes a moving unit; Rivet packs x, z, facing, health and act as one number of 5 bytes, 7 with the id.
 
 The bytes are counted by the packing the compiler writes for `see_units` (scale.rivet), at 9 bytes a call, before Roblox's own compression.
 
 ## What it found in Rivet
 
-- A remote field built by a function, `x: quarter(unit.x)`, took a varint, and an `entity struct`'s field of the same name, `unit.act = STILL`, made every struct's `act` unknown. Both fixed here (compiler/src/ranges.rs): a call gives the bounds of what its function gives, and an entity's field is its own.
-- A simulation that must come out the same goes over a list, `m.units`, in the order made. `for unit in Unit`, over an `entity struct`, goes in an order that depends on what was removed before.
+- A remote field built by a function, `x: quarter(unit.x)`, took a varint. Fixed here (compiler/src/ranges.rs): a call gives the bounds of what its function gives.
 - `x ?? { ... }` isn't a form; `if let` or `?? return` did each job.
 - `return f()` where `f` gives nothing is an error, so a function that ends a branch with one takes two lines.
 - `if let Troop(id) = at` and names in `|` patterns aren't built yet: a `match` with an arm each.
