@@ -75,12 +75,19 @@ pub fn friend(x: number, way: number) -> int {
     number
 }
 
--- One of ours drives there, and up and down between there and `back`.
+-- The program at that wheel drives there, and up and down between there and `back`. Whoever watches at the end of his last
+-- way drives off at once.
 pub fn send(number: int, to: number, back: number) {
-    let driver = trips.find(|trip| trip.number == number)?.driver ?? friends.find(|one| one.number == number)?.driver ?? return
+    let trip = trips.find(|trip| trip.number == number)
+    let fighter = fighters.find(|one| one.number == number)
+    let driver = trip?.driver ?? fighter?.driver ?? return
     driver.ahead = to
     driver.home = back
     driver.returns = false
+
+    if fighter != nil and fighter.plan == .Watches {
+        fighter.plan = .Drives
+    }
 }
 
 -- The step it is, and until when a car that was hit isn't left alone.
@@ -100,13 +107,9 @@ fn calm(number: int) -> bool {
 
 -- One of the other side leaves its place and comes there, facing `way`.
 pub fn meet(number: int, at: number, way: number) {
-    let trip = trips.find(|trip| trip.number == number)
-    let driver = trip?.driver ?? fighters.find(|one| one.number == number)?.driver ?? return
-    driver.ahead = at
-    driver.home = at - way * 25
-    driver.returns = false
+    send(number, at, at - way * 25)
 
-    if trip != nil {
+    if let trip = trips.find(|trip| trip.number == number) {
         trip.fastest = HURRY
     }
 }

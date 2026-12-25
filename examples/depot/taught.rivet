@@ -58,7 +58,8 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
 }
 
 client {
-    teach(Lesson.cases, ask)
+    -- Under the war's own lines, which a small screen has at its side.
+    teach(Lesson.cases, ask, high: if UserInputService.PreferredInput == .Touch { 0.24 } else { 0.38 })
 }
 
 ------------------------------------------------------------------------

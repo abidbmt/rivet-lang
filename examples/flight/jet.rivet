@@ -17,8 +17,8 @@ asset struct Hangar {
     glow: Image
 }
 
-let ORANGE = Color3.fromRGB(206, 78, 22)
-let BLUE = Color3.fromRGB(38, 78, 134)
+let ORANGE = Color3.fromRGB(168, 84, 44)
+let BLUE = Color3.fromRGB(64, 86, 112)
 let RED = Color3.fromRGB(255, 40, 30)
 let GREEN = Color3.fromRGB(40, 255, 110)
 

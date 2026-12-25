@@ -23,9 +23,10 @@ pub struct Aim {
     off: number = 1
     sway: number = 0
 
-    -- Down behind something, and the step at which that changes.
+    -- Down behind something, the step at which that changes, and for how many steps bullets have kept them there.
     down: bool = false
     turns: int = 0
+    cowers: int = 0
     burst: int = 0
     waits: int = 0
 }
@@ -121,12 +122,14 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     }
 
     if covered {
-        if scared {
-            -- Down, and down for as long as they go on passing.
+        if scared and aim.cowers < fighting.cowers_for / dares * RATE {
+            -- Down while they pass, but not without end: then he fires back all the same.
+            aim.cowers += 1
             aim.down = true
             aim.turns = math.max(aim.turns, tick + math.floor(fighting.hide_for * RATE * 0.5))
         } else if tick > aim.turns {
             aim.down = not aim.down
+            aim.cowers = if aim.down { 0 } else { aim.cowers }
             aim.turns = tick + math.floor((if aim.down { fighting.hide_for } else { fighting.show_for * dares }) * RATE * luck.NextNumber(0.6, 1.5))
         }
     } else {
@@ -172,10 +175,11 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
         return true
     }
 
-    -- Whoever keeps them down fires at where they were too.
+    -- Whoever keeps them down fires at where they were too, and nobody before the leader says so.
+    let quiet = who.player == nil and evening.squad_of(who)?.quiet == true
     let recent = who.foe_seen or clock - who.foe_last < if who.keeps { fighting.remember_for } else { 3 }
 
-    if hidden or not recent or changes or rifle.hold.carry.at.X < 0.9 or far > fighting.fires or rifle.rounds == 0 {
+    if hidden or quiet or not recent or changes or rifle.hold.carry.at.X < 0.9 or far > fighting.fires or rifle.rounds == 0 {
         aim.burst = 0
         return true
     }

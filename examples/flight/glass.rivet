@@ -9,7 +9,7 @@ use units.{STUD, air_at, dial, feet, knots}
 
 let GREEN = Color3.fromRGB(40, 255, 90)
 let LINE = 8
-let SMALL = 66
+let SMALL = 60
 let LARGE = 80
 
 -- As art/cockpit.py has it, from the eye: 25 by 28 cm, 55 cm ahead, its top nearer than its foot.
@@ -124,7 +124,7 @@ pub client fn show_glass(seat: CFrame, eye: Vector3, body: Body, inside: Inside,
 
         let to = ahead * math.cos(math.rad(steep)) + Vector3.yAxis * math.sin(math.rad(steep))
         let inner = 0.045
-        let outer = if k == 0 { 0.17 } else { 0.105 }
+        let outer = if k == 0 { 0.17 } else { 0.096 }
 
         for side in [-1, 1] {
             let a = seen(to + across * side * inner) ?? continue
@@ -176,7 +176,7 @@ pub client fn show_glass(seat: CFrame, eye: Vector3, body: Body, inside: Inside,
             }
         }
 
-        pen.say(if other.metres < 1000 { "{math.round(other.metres / 10) * 10} m" } else { "{string.format("%.1f", other.metres / 1000)} km" }, Vector2(pen.size.X - 36, 640), SMALL, .Right)
+        pen.say(if other.metres < 1000 { "{math.round(other.metres / 10) * 10} m" } else { "{string.format("%.1f", other.metres / 1000)} km" }, Vector2(pen.size.X - 24, 640), SMALL, .Right)
     }
 
     -- Speed at the left, height at the right, each in its box beside a scale that runs.
@@ -195,11 +195,11 @@ pub client fn show_glass(seat: CFrame, eye: Vector3, body: Body, inside: Inside,
 
     glass.most = math.max(glass.most, inside.load)
     pen.say(string.format("%.1f", inside.load), Vector2(60, 170), LARGE, .Left)
-    pen.say("{string.format("%.2f", fast / air_at(height).sound)} M", Vector2(36, 640), SMALL, .Left)
-    pen.say("{string.format("%.1f", glass.most)} G", Vector2(36, 700), SMALL, .Left)
-    pen.say("{math.round(inside.alpha)}°", Vector2(36, 760), SMALL, .Left)
+    pen.say("{string.format("%.2f", fast / air_at(height).sound)} M", Vector2(24, 640), SMALL, .Left)
+    pen.say("{string.format("%.1f", glass.most)} G", Vector2(24, 700), SMALL, .Left)
+    pen.say("{math.round(inside.alpha)}°", Vector2(24, 760), SMALL, .Left)
 
-    pen.say(if gun.left > 0 { "GUN {gun.left}" } else { "EMPTY" }, Vector2(pen.size.X - 36, 700), SMALL, .Right)
+    pen.say(if gun.left > 0 { "GUN {gun.left}" } else { "EMPTY" }, Vector2(pen.size.X - 24, 700), SMALL, .Right)
 
     -- The way it heads, along the foot.
     let heads = (math.deg(math.atan2(nose.X, -nose.Z)) + 360) % 360

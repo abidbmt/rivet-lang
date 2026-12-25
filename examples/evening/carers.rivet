@@ -1,3 +1,4 @@
+use calls.{order}
 use care.{AID, free_hands, get_off, help, lift, load, lower, sit}
 use numbers.{METRE, numbers}
 use people.{Evening, Squad, Trooper}
@@ -58,6 +59,10 @@ fn call(evening: Evening, man: Trooper) {
 
     if let medic = medic {
         medic.goes_to = man.id
+
+        if man.player != nil and fight != nil {
+            order(evening, fight, medic, "{man.first_name()}, stay where you are! I am coming!")
+        }
     } else if man.down() and (fight == nil or fight.scheme is .March or fight.scheme is .Hold) {
         if let mate = nearest(evening, man, CARRIES, |other| other.fit() and not other.leads() and other.squad != 0) {
             mate.goes_to = man.id

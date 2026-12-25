@@ -1,0 +1,54 @@
+# Written by rivet: each file an asset struct names, and its id on Roblox. Keep it beside rivet.toml.
+
+[[asset]]
+file = "art/army.glb"
+hash = "0208183ad1fc4ae6c1bb507ba6625fe0275177a246932ad98b92bc34c433ade3"
+id = 127298205889712
+
+[[mesh]]
+id = 75932029178119
+triangles = 190
+
+[[mesh]]
+id = 78279876541650
+triangles = 206
+
+[[mesh]]
+id = 97551884674804
+triangles = 162
+
+[[mesh]]
+id = 106355757029622
+triangles = 206
+
+[[mesh]]
+id = 107293955847743
+triangles = 190
+
+[[mesh]]
+id = 111931711301890
+triangles = 206
+
+[[mesh]]
+id = 111965048259314
+triangles = 220
+
+[[mesh]]
+id = 119868962440799
+triangles = 174
+
+[[mesh]]
+id = 121893372546760
+triangles = 98
+
+[[mesh]]
+id = 132656292631603
+triangles = 84
+
+[[mesh]]
+id = 132737972728858
+triangles = 210
+
+[[mesh]]
+id = 138541967242840
+triangles = 468
