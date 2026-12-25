@@ -12,6 +12,11 @@ use look.{drawn, side_color, STENCIL, PAPER}
 pub let NOBODY = Color3.fromRGB(190, 190, 180)
 let POLE = 34               -- studs
 
+-- How high the words of a sign are: the name, and what the place is good for.
+client let by_touch = UserInputService.PreferredInput == .Touch
+client let NAME = if by_touch { 18 } else { 24 }
+client let USE = if by_touch { 14 } else { 19 }
+
 fn use_of(place: Place) -> string {
     match place {
         Lookout => "guns see far"
@@ -71,7 +76,7 @@ client fn board(cloth: Part) -> BillboardGui {
     BillboardGui(
         Enabled: true,
         Adornee: cloth,
-        Size: UDim2(0, 220, 0, 60),
+        Size: UDim2(0, if by_touch { 220 } else { 320 }, 0, 60),
         StudsOffset: Vector3(0, 12, 0),
         AlwaysOnTop: true,
         MaxDistance: 900,
@@ -84,8 +89,8 @@ client fn board(cloth: Part) -> BillboardGui {
 client fn of_place(place: Place) -> Frame {
     Frame(AutomaticSize: .Y, Size: UDim2(1, 0, 0, 0), BackgroundTransparency: 1) {
         UIListLayout(HorizontalAlignment: .Center, Padding: UDim(0, 2))
-        words(place.name(), 18)
-        words(use_of(place), 14)
+        words(place.name(), NAME)
+        words(use_of(place), USE)
 
         if let now = standing.taken[place] {
             bar(now)
@@ -96,8 +101,8 @@ client fn of_place(place: Place) -> Frame {
 client fn of_base(side: Side) -> Frame {
     Frame(AutomaticSize: .Y, Size: UDim2(1, 0, 0, 0), BackgroundTransparency: 1) {
         UIListLayout(HorizontalAlignment: .Center, Padding: UDim(0, 2))
-        words(if side == my_side { "Our base" } else { "Their base" }, 18)
-        words(if side == my_side { "don't lose it" } else { "outnumber them in it, and you win" }, 14)
+        words(if side == my_side { "Our base" } else { "Their base" }, NAME)
+        words(if side == my_side { "don't lose it" } else { "outnumber them in it, and you win" }, USE)
 
         if let now = standing.falling[side] {
             bar(now)
