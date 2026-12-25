@@ -7,6 +7,7 @@ use rivet.spring.{eased}
 use rivet.window.{fit, room}
 use soldier.{Near}
 use told.{say}
+use twenty.{now}
 
 -- What a player sees when they are hit, and when their character ends: black, the name, where and of what, and from where
 -- the shot came. Then they are somebody else.
@@ -20,7 +21,7 @@ struct End {
 client var end: End? = nil
 
 -- Where the last shot that hit this player came from, in words.
-client var shot = ""
+pub client var shot = ""
 
 -- The eye of somebody on the ground, on somebody's shoulders or on the truck, who still looks where they want.
 pub client fn low_eye(near: Near, feet: Vector3, yaw: number, pitch: number) -> CFrame {
@@ -29,7 +30,7 @@ pub client fn low_eye(near: Near, feet: Vector3, yaw: number, pitch: number) -> 
     match near.doing {
         Down(_) | Fallen(_) => {
             let down = eased(near.since.age() / 0.5)
-            CFrame(feet + Vector3(0, math.lerp(1.5, 0.32, down) * METRE, 0)) * look * CFrame.Angles(0, 0, math.rad(38 * down))
+            CFrame(feet + Vector3(0, math.lerp(1.5, 0.32, down) * METRE, 0)) * look * CFrame.Angles(0, 0, math.rad(12 * down))
         }
         Carried(_) => CFrame(feet + Vector3(0, 1.5 * METRE, 0)) * look * CFrame.Angles(0, 0, math.rad(24))
         _ => CFrame(feet + Vector3(0, 1.15 * METRE, 0)) * look
@@ -55,7 +56,7 @@ client fn the_end() -> ScreenGui {
             UIPadding(PaddingLeft: UDim(0, 24), PaddingRight: UDim(0, 24))
             UIListLayout(VerticalAlignment: .Center, Padding: UDim(0, 14))
 
-            for (text, size) in [("You died, {end?.name ?? ""}.", 40), (end?.text ?? "", 24), (shot, 24), ("A recruit is on the way: you.", 20)] {
+            for (text, size) in [("You died, {end?.name ?? ""}.", 40), (end?.text ?? "", 24), (shot, 24), (if now.alone { "You go on as another of the squad." } else { "A recruit is on the way: you." }, 20)] {
                 TextLabel(
                     Text: text,
                     Visible: text != "",

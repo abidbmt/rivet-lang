@@ -110,6 +110,9 @@ pub fn truck_place(road: Track, run: Run, clock: number) -> CFrame {
 -- The seat in the cab.
 pub let WHEEL = 9
 
+-- The benches' seats, those behind the cab first, and there the one the driver doesn't hide.
+let FRONT_FIRST = [2, 1, 4, 3, 6, 5, 8, 7]
+
 -- The feet of whoever sits there, measured from the truck: two benches, four on each, and the wheel.
 pub fn seat_at(seat: int) -> CFrame {
     if seat == WHEEL {
@@ -155,10 +158,17 @@ pub struct Truck {
         math.abs(the_road.along(self.place(0).Position) - self.run.to) < 2 * METRE
     }
 
-    -- A seat on the benches.
-    fn free(self) -> int? {
-        let seat = table.find(self.seats, 0) ?? return nil
-        if seat == WHEEL { nil } else { seat }
+    -- A seat on the benches: for a player the one farthest in front, where the road is seen, and for a program the last.
+    fn free(self, player: bool = true) -> int? {
+        for i in 1..WHEEL - 1 {
+            let seat = if player { FRONT_FIRST[i] } else { FRONT_FIRST[WHEEL - i] }
+
+            if self.seats[seat] == 0 {
+                return seat
+            }
+        }
+
+        nil
     }
 
     fn place(self, clock: number) -> CFrame {

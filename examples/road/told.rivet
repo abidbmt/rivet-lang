@@ -1,14 +1,16 @@
 use rivet.act.{RATE}
 use aboard.{Aboard, gunner, mine, worker}
 use arena.{SLOW, me, screen}
+use crew.{muzzle}
 use dashboard.{why}
 use front.{orders}
 use ground.{my_ground}
 use numbers.{METRE}
 use pointing.{pointed, points_until}
+use rays.{meets}
 use rivet.window.{fit, room}
 use shells.{laid}
-use things.{Gun, car_of, man_of}
+use things.{Car, Gun, Man, car_of, man_of}
 use vehicle.{Place, Turret}
 use view.{ROUND, back_at, wish, zoom}
 
@@ -45,6 +47,9 @@ client var broken = ""
 client var hit_at = 0.0
 
 -- The first moments, while the valley is built, are dark.
+-- The shell would meet the ground before it is with the one he aims at.
+client var short = false
+
 client let began = os.clock()
 
 client fn degrees(turn: number) -> string {
@@ -103,20 +108,52 @@ client fn near_by() -> string {
     ""
 }
 
+-- The one in the middle of his picture.
+client fn aimed_at() -> Car? {
+    let camera = workspace.CurrentCamera ?? return nil
+    var nearest = NEARLY
+    var found: Car? = nil
+
+    for mover in screen.things() {
+        let car = car_of(mover.near) ?? continue
+        let off = camera.CFrame.LookVector.Angle(car.motion.at.Position * METRE - camera.CFrame.Position)
+
+        if car.side == .East and not car.lost and off < nearest {
+            nearest = off
+            found = car
+        }
+    }
+
+    found
+}
+
+-- Whether the shell in the gun, fired now, comes down in front of the one he aims at.
+client fn falls_short(found: Aboard, man: Man) -> bool {
+    let turret = found.vehicle.turret ?? return false
+    let other = aimed_at() ?? return false
+    let car = found.at.Rotation + found.at.Position / METRE
+    let (from, way) = muzzle(found.vehicle, car, man.body.yaw, man.body.pitch)
+    let toward = other.motion.at.Position - from
+    let far = toward.Magnitude
+
+    if way.Angle(toward) > 1.5 / far + 0.004 {
+        return false
+    }
+
+    let (rise, _) = laid(turret.shells[man.gun.shell], far)
+    let to = from + way * far - Vector3(0, math.tan(rise) * far, 0)
+    (meets(my_ground, from, to, fine: 1.5) ?? far) < far - 6
+}
+
 -- The explosive shell bursts on armour and does it nothing: whoever has it in the gun and an armoured car before it is told.
 client fn wrong_shell(found: Aboard) -> bool {
-    let camera = workspace.CurrentCamera ?? return false
     let gun = gun_of(found) ?? return false
 
     if found.vehicle.turret?.shells[gun.shell].kind != .Thin {
         return false
     }
 
-    screen.things().any(|mover| {
-        let car = car_of(mover.near) ?? return false
-        let toward = car.motion.at.Position * METRE - camera.CFrame.Position
-        car.side == .East and not car.lost and car.model.table().turret != nil and camera.CFrame.LookVector.Angle(toward) < NEARLY
-    })
+    aimed_at()?.model.table().turret != nil
 }
 
 client fn state(found: Aboard, aims: bool) -> string {
@@ -138,6 +175,8 @@ client fn state(found: Aboard, aims: bool) -> string {
         "The turret is hit: nothing steadies the gun."
     } else if aims and wrong_shell(found) {
         "This shell does nothing to armour.     F: the solid one"
+    } else if short {
+        "The ground is before the gun: aim higher, or have the car moved"
     } else {
         ""
     }
@@ -158,16 +197,38 @@ client fn touched() -> bool {
 }
 
 client fn show_point(camera: Camera) {
-    let at = pointed
+    points = nil
+    var at = pointed ?? return
 
-    if at == nil or Moment.now() > points_until {
-        points = nil
+    if Moment.now() > points_until {
         return
     }
 
+    -- An enemy's mark goes with him. Through the sight one looks at him, and not at a mark.
+    var name = ""
+
+    for mover in screen.things() {
+        let car = car_of(mover.near) ?? continue
+
+        if car.side == .East and not car.lost and (car.motion.at.Position - at).Magnitude < 20 {
+            at = car.motion.at.Position + Vector3(0, 2.5, 0)
+            pointed = car.motion.at.Position
+            name = "enemy "
+            break
+        }
+    }
+
     let (there, far) = shown(camera, at)
-    points = there
-    points_far = far
+    let size = camera.ViewportSize
+    let round = ROUND * 0.42 * size.Y / size.X
+
+    if zoom == 0 {
+        points = there
+    } else if math.abs(there.X - 0.5) > round {
+        points = Vector2(0.5 + math.sign(there.X - 0.5) * round, 0.5)
+    }
+
+    points_far = "{name}{far}"
 }
 
 -- A way to something: where it is in the picture, or on which side of it, with how far it is.
@@ -215,6 +276,7 @@ pub client fn tell() {
     show_point(camera)
 
     if let (found, place, man) = mine() {
+        short = place.job == .Gunner and not man.out and falls_short(found, man)
         broken = state(found, aims: place.job == .Gunner)
         dark = if man.out { math.max(dark, 0.6) } else { dark }
 
@@ -316,7 +378,8 @@ client fn told() -> ScreenGui {
                 text(if broken != "" { broken } else if word != "" { word } else { goal }, 18)
                 text(line, 18)
             } else {
-                text(goal, 24)
+                -- Over the round sight there is room for one line.
+                text(if tube > 0 and word != "" { "" } else { goal }, 24)
                 text(word, 24)
             }
         }
@@ -334,7 +397,7 @@ client fn told() -> ScreenGui {
             AnchorPoint: Vector2(0.5, 0.5),
             Position: UDim2.fromScale(0.5, 0.5),
             Size: UDim2(0, 4, 0, 4),
-            BackgroundColor3: Color3.fromRGB(235, 235, 230),
+            BackgroundColor3: if short { Color3.fromRGB(255, 70, 50) } else { Color3.fromRGB(235, 235, 230) },
             BorderSizePixel: 0,
         )
 
@@ -343,9 +406,19 @@ client fn told() -> ScreenGui {
                 AnchorPoint: Vector2(0.5, 0.5),
                 Position: UDim2.fromScale(0.5, down),
                 Size: UDim2(0, 60, 0, 1),
-                BackgroundColor3: Color3.fromRGB(235, 235, 230),
-                BorderSizePixel: 0,
-            )
+                BackgroundTransparency: 1,
+            ) {
+                -- Free in the middle, where the target is.
+                for side in [0, 1] {
+                    Frame(
+                        AnchorPoint: Vector2(side, 0),
+                        Position: UDim2.fromScale(side, 0),
+                        Size: UDim2(0, 16, 1, 0),
+                        BackgroundColor3: Color3.fromRGB(235, 235, 230),
+                        BorderSizePixel: 0,
+                    )
+                }
+            }
 
             TextLabel(
                 Text: "{FAR[i]}",

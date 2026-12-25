@@ -133,9 +133,8 @@ fn between(a: CFrame, b: CFrame) -> (number, number) {
     ((a.Position - b.Position).Magnitude / METRE, math.deg(math.abs(turned)))
 }
 
--- Each frame of the replay against the two frames of the fight it lies between.
-fn held_against(replay: [Frame], fight: [Frame]) -> Off {
-    let off = Off()
+-- Each frame of the replay against the two frames of the fight it lies between, beside what `off` holds already.
+fn held_against(replay: [Frame], fight: [Frame], off: Off = Off()) -> Off {
     let starts: [int: int] = [:]
 
     for (i, one) in fight.enumerate() {
@@ -230,14 +229,18 @@ test("a replay shows what the screen showed") {
 
     let off = held_against(await all_frames(ana, .Mine), await all_frames(ana, .Live))
     print(told(off))
-    expect(off.eye.len() > 200 and is_exact(off, 0.1))
+
+    -- How long each life was is luck.
+    expect(off.eye.len() > 50 and is_exact(off, 0.1))
 }
 
 -- Two players fight each other, and whoever falls sees the other's eyes too.
 test("the eyes of the one who shot show what their screen showed") {
     numbers.fighting.a_side = 0
     let players = [await join("Ana"), await join("Ben")]
-    await task.wait(1.5)
+
+    -- Until their screens' clocks have settled.
+    await task.wait(10)
     let men = players.map(|player| arena.of(player)[1])
     var deaths = 0
 
@@ -275,15 +278,19 @@ test("the eyes of the one who shot show what their screen showed") {
 
     expect(deaths == DEATHS)
 
-    for (i, player) in players.enumerate() {
-        let theirs = held_against(await all_frames(player, .Theirs), await all_frames(players[3 - i], .Live))
-        print("the other's eyes: {told(theirs)}")
+    let theirs = Off()
+    let mine = Off()
 
-        -- These turn 200 degrees in a second, and a frame isn't a step: that is a fraction of a degree. In a run their
-        -- screen may be a hundredth of a stride ahead of the server, and the gun swings with it.
-        expect(theirs.eye.len() == 0 or is_exact(theirs, 1.2))
-        let mine = held_against(await all_frames(player, .Mine), await all_frames(player, .Live))
-        print("one's own: {told(mine)}")
-        expect(mine.eye.len() == 0 or is_exact(mine, 0.1))
+    for (i, player) in players.enumerate() {
+        held_against(await all_frames(player, .Theirs), await all_frames(players[3 - i], .Live), theirs)
+        held_against(await all_frames(player, .Mine), await all_frames(player, .Live), mine)
     }
+
+    print("the other's eyes: {told(theirs)}")
+    print("one's own: {told(mine)}")
+    expect(is_exact(mine, 0.1))
+
+    -- These turn 200 degrees in a second, and a frame isn't a step: that is a fraction of a degree. In a run their
+    -- screen may be a hundredth of a stride ahead of the server, and the gun swings with it.
+    expect(is_exact(theirs, 1.2))
 }
