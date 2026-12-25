@@ -1,0 +1,161 @@
+use jet.{Hangar, enlarged}
+use smoke.{Clouds, Kind, Smoke, smoke, unseen}
+use units.{STUD}
+use world.{drawn_at}
+
+-- What one sees when an aircraft is hit in the air: a flash, burning fuel that is drawn out behind it as it flies on, torn
+-- smoke where that burned, and burning pieces. After the US Navy's pictures of a Sidewinder's hit over China Lake in 1957,
+-- photographs 1996.488.022.007 to .009 of the National Museum of Naval Aviation.
+
+-- For so many steps it loses burning fuel: some three of its lengths.
+let LOSES = 13
+
+client let FUEL = Kind(
+    color: ColorSequence([
+        ColorSequenceKeypoint(0, Color3.fromRGB(255, 240, 200)),
+        ColorSequenceKeypoint(0.25, Color3.fromRGB(255, 150, 50)),
+        ColorSequenceKeypoint(0.7, Color3.fromRGB(150, 50, 15)),
+        ColorSequenceKeypoint(1, Color3.fromRGB(60, 30, 20)),
+    ]),
+    each: 3.5,
+    strays: 8,
+    small: 9,
+    large: 27,
+    clear: 0.2,
+    seconds: 1,
+    glows: 0.6,
+    uneven: true,
+)
+
+client let SOOT = Kind(
+    color: ColorSequence([
+        ColorSequenceKeypoint(0, Color3.fromRGB(60, 48, 42)),
+        ColorSequenceKeypoint(0.3, Color3.fromRGB(74, 70, 68)),
+        ColorSequenceKeypoint(1, Color3.fromRGB(120, 118, 118)),
+    ]),
+    each: 7,
+    strays: 11,
+    small: 12,
+    large: 40,
+    clear: 0.45,
+    late: true,
+    seconds: 3,
+    uneven: true,
+)
+
+-- The fuel that burns behind one that was hit at step `since`.
+pub struct Blaze {
+    since: number
+    smokes: [Smoke]
+}
+
+-- An aircraft far off is drawn larger than it is, and so is its fire, but less: one may fly through it two seconds later.
+client fn wider(off: number) -> number {
+    math.min(enlarged(off * STUD) ^ 0.6, 3)
+}
+
+client fn as_wide(kind: Kind, wide: number) -> Kind {
+    let new = kind.copy()
+    new.each *= wide
+    new.strays *= wide
+    new.small *= wide
+    new.large *= wide
+    new
+}
+
+-- `off` studs from the eye.
+pub client fn blaze(now: number, off: number) -> Blaze {
+    let wide = wider(off)
+    Blaze(since: now, smokes: [smoke(as_wide(SOOT, wide), 6), smoke(as_wide(FUEL, wide), 12)])
+}
+
+pub fn loses_fuel(it: Blaze, now: number) -> bool {
+    now - it.since < LOSES
+}
+
+client fn once(seat: Part, texture: string, color: ColorSequence, small: number, large: number, least: number, most: number) -> ParticleEmitter {
+    ParticleEmitter(
+        Texture: texture,
+        Color: color,
+        Size: NumberSequence(small, large),
+        Lifetime: NumberRange(least, most),
+        Rotation: NumberRange(0, 360),
+        SpreadAngle: Vector2(180, 180),
+        Enabled: false,
+        Parent: seat,
+    )
+}
+
+-- A place for what bursts, in studs, gone after some seconds.
+client fn place(at: Vector3) -> Part {
+    let seat = unseen()
+    seat.CFrame = CFrame(drawn_at(at))
+    Debris.AddItem(seat, 5)
+    seat
+}
+
+client fn flashes(seat: Part, wide: number) {
+    let light = PointLight(Color: Color3.fromRGB(255, 220, 170), Brightness: 12, Range: 60, Parent: seat)
+    Debris.AddItem(light, 0.12)
+    let flash = once(seat, Hangar.glow, ColorSequence(Color3.fromRGB(255, 245, 220), Color3.fromRGB(255, 200, 120)), 40 * wide, 72 * wide, 0.14, 0.16)
+    flash.LightEmission = 1
+    flash.LightInfluence = 0
+    flash.Speed = NumberRange(0)
+    flash.Transparency = NumberSequence(0, 1)
+    flash.Emit(1)
+}
+
+-- A warhead of 9 kg: a flash, and a light puff that is soon gone.
+pub client fn bursts(at: Vector3, eye: Vector3) {
+    let seat = place(at)
+    let wide = wider((at - eye).Magnitude)
+    flashes(seat, wide * 0.6)
+    let puff = once(seat, Clouds.smoke, ColorSequence(Color3.fromRGB(150, 148, 146)), 6 * wide, 20 * wide, 0.6, 1.4)
+    puff.Transparency = NumberSequence(0.45, 1)
+    puff.Speed = NumberRange(5, 30)
+    puff.Drag = 3
+    puff.Emit(9)
+}
+
+-- One is hit so that it goes down, `speed` in m/s: the flash, and pieces that burn. They go on with it at first.
+pub client fn breaks_apart(at: Vector3, speed: Vector3, eye: Vector3) {
+    let seat = place(at)
+    let wide = wider((at - eye).Magnitude)
+    flashes(seat, wide)
+
+    if speed.Magnitude > 1 {
+        seat.CFrame = CFrame.lookAt(seat.Position, seat.Position + speed)
+    }
+
+    let pieces = once(seat, Hangar.glow, ColorSequence([
+        ColorSequenceKeypoint(0, Color3.fromRGB(255, 220, 150)),
+        ColorSequenceKeypoint(0.5, Color3.fromRGB(255, 130, 40)),
+        ColorSequenceKeypoint(1, Color3.fromRGB(60, 40, 30)),
+    ]), 2.8 * wide, 0.8 * wide, 0.9, 1.9)
+
+    pieces.EmissionDirection = .Front
+    pieces.SpreadAngle = Vector2(24, 24)
+    pieces.Speed = NumberRange(speed.Magnitude / STUD * 0.2, speed.Magnitude / STUD * 0.9)
+    pieces.Drag = 1
+    pieces.Acceleration = Vector3(0, -9.8 / STUD, 0)
+    pieces.LightEmission = 0.7
+    pieces.Transparency = NumberSequence([NumberSequenceKeypoint(0, 0), NumberSequenceKeypoint(0.7, 0.1), NumberSequenceKeypoint(1, 1)])
+    pieces.Emit(16)
+}
+
+-- One breaks on the ground: fire, and dark smoke that rises.
+pub client fn crashes(at: Vector3) {
+    let seat = place(at)
+    let fire = once(seat, Clouds.smoke, FUEL.color, 16, 44, 0.5, 1.1)
+    fire.LightEmission = 0.6
+    fire.Speed = NumberRange(15, 50)
+    fire.Drag = 1.5
+    fire.Transparency = NumberSequence(0.2, 1)
+    fire.Emit(20)
+    let dark = once(seat, Clouds.smoke, SOOT.color, 18, 70, 2, 4.5)
+    dark.Speed = NumberRange(6, 26)
+    dark.Drag = 1
+    dark.Acceleration = Vector3(0, 9, 0)
+    dark.Transparency = NumberSequence([NumberSequenceKeypoint(0, 1), NumberSequenceKeypoint(0.12, 0.45), NumberSequenceKeypoint(1, 1)])
+    dark.Emit(18)
+}
