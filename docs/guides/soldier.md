@@ -595,6 +595,7 @@ client fn draw(dt: number) {
 ```
 
 - `nearer` is the same number as in your `Rules`, which has none here, so 0: how many steps newer the place is than the look.
+- With `now.stay = true`, and `draw_only(numbers, there, stay: now.eye)`, whoever fell goes on lying there once they stand elsewhere: ten at most, for a minute and a half, and they go while nobody looks.
 - `show_shot` and `show_hit` make a gun jump and throw whoever is hit. Call them where the game hears of it.
 - `start_over()` is for a cut to another moment, when a replay begins or ends: everybody stands on new feet, and nothing of a fall or a hit goes on. They keep their models. `draw_only` with nobody in it would throw those away, and to copy them again is a pause that one sees. `hide_man(id)`, in place of `draw_man`, is for one who isn't to be seen for a while.
 - A bullet meets what is drawn: `limbs_met` of `rivet.shapes`, instead of `limbs`, gives head, chest and legs of that same body.

@@ -20,7 +20,7 @@ use shown.{dust_again, hand, play_noise}
 use soldier.{Near, Noise, Side, Soldier, fallen, limits}
 use told.{line, silent}
 use view.{away}
-use rivet.worn.{model_of}
+use rivet.worn.{hide_left, model_of}
 
 -- A death again: its last seconds as whoever fell saw them, then as whoever shot did, at half speed, with the
 -- bullet's line. Whoever leads the evening sees any death of the last five minutes, also from above.
@@ -1366,6 +1366,7 @@ pub client fn draw_again(dt: number) -> bool {
     if not now.runs {
         now.runs = true
         away = true
+        hide_left(20)
         silent()
         line_parts(0)
         look_with(now, now.eyes)
