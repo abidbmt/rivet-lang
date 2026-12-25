@@ -1282,11 +1282,28 @@ class Maker:
             if s.depth < 4:
                 out += [("twice", 3, lambda: self.twice(s)), ("paced", 4, lambda: self.paced(s))]
             out.append(("wait", 2, lambda: n("raw", f"await task.wait({r.randint(1, 4)})")))
+            out.append(("add-waited", 5, lambda: self.add_waited(s)))
         return self.pick(out)
 
     def add_field(self, s):
         owner = self.base(s, 1)
         return [Node("set", [owner, self.rng.choice([".a", ".b"]), self.change(owner, " += ", " -= "), self.small(s)])]
+
+    def add_waited(self, s):
+        """`x += await ...`: what other threads do to `x` while the line waits stays."""
+        r = self.rng
+        a, b = self.int(s, 1), self.int(s, 0)
+        value = self.call("int", "((await slow(", a, ")) % 97)", waits=True)
+        if r.random() < 0.3:
+            value = self.lazy("int", "(if ", self.bool(s, 1), " { ", value, " } else { ", b, " })")
+        places = [["gp.a"], [self.base(s, 1), ".a"], [self.map(s), "[", self.small(s, 1), "]"]]
+        if "g0" in s.names:
+            places += [["g0"], ["chief.b"], ["hall.rooms"], ["kit.p.b"]]
+        if names := s.of("int", True):
+            places += [[r.choice(names)]] * 3
+        if self.world:
+            places += [["lot.bid"], [self.value("Bank", s, 1), ".coins"], ["Stats.of(", self.player(s, 1), ")!.hits"]]
+        return [Node("set", [*r.choice(places), r.choice([" += ", " -= "]), value])]
 
     def move(self, s):
         one = self.spark(s, 1)
@@ -1788,7 +1805,8 @@ print("handed {{{turns}}} {{{xs}.len()}}")"""
 
     def fraction(self, s):
         """A line that works out a number with a fraction, whose last digit native code must share."""
-        n = lambda: self.small(s)
+        still = s.inner(waits=False)  # a wait after `share` is read would lose what others set it to: an error
+        n = lambda: self.small(still)
         part = str(self.rng.randint(1, 99) / 100)
         value = self.rng.choice([
             lambda: ["math.lerp(share, ", n(), f" * 0.31 % 1, {part})"],

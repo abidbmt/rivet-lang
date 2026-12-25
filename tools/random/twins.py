@@ -6,7 +6,7 @@ differ by a list of such changes, each kept as `(name, uid, seed)`, so the
 cutter can make the twin again from a smaller program.
 
 What they rest on: a line's values are worked out as they are written, left to
-right, each before the next.
+right, each before the next, and `x += v` works out `v` before it reads `x`.
 """
 
 import random
@@ -70,17 +70,10 @@ def let(name, type, value):
     return Node("let", [f"let {name}: {type} = ", value], name=name, of=type, mutable=False)
 
 
-def adds(line):
-    """Whether a line is `place += value` or `place -= value`."""
-    return line.kind == "set" and any(p.endswith((" += ", " -= ")) for p in line.parts if isinstance(p, str))
-
-
 def always(node):
     """The parts of a line or value that are always worked out, first to last."""
     if node.kind in ("lazy", "match", "if", "for"):
         return node.kids[:1]
-    if adds(node):
-        return node.kids[:-1]  # what the place holds is read before the value added to it
     if node.kind in ("call", "let", "set", "do", "print", "return", "tail", "range"):
         return [k for k in node.kids if k.kind != "block"]
     return []
@@ -104,6 +97,9 @@ def hoist(root, uid, rng):
         shows = any('"' in p for p in e.parts if isinstance(p, str))
         inside = any("grid[" in p for p in e.parts if isinstance(p, str))
         for kid in always(e):
+            if any(re.search(r"\bshare\b(?! = )", p) for p in e.parts[: e.parts.index(kid)] if isinstance(p, str)):
+                whole = False  # a name that every thread sets, read before the next value is worked out
+                break
             if shows and kid.type in CHANGES:
                 whole = False  # text shows it as it is before the next value is worked out
                 break
@@ -248,13 +244,18 @@ def by_count(root, uid, rng):
 
 
 def in_full(root, uid, rng):
-    """`x += value` as `x = x + value`."""
+    """`x += value` as `let h = value` and `x = x + h`."""
     found = line_of(root, uid)
     if not found or found[1] is not found[2] or len(found[1].parts) != 3 or found[1].parts[1] not in (" += ", " -= "):
         return False
-    line = found[1]
-    place, op = line.parts[0], line.parts[1].strip()[0]
-    line.parts = [f"{place} = ", Node("call", [f"({place} {op} ", line.parts[2], ")"], "int")]
+    home, line = found[0], found[1]
+    place, value = line.parts[0], line.parts[2]
+    if not isinstance(place, str) or value.type is None or leaves_here(value):
+        return False
+    n = f"h{line.uid}"
+    op = line.parts[1].strip()[0]
+    before(home, line, [let(n, value.type, value)])
+    line.parts = [f"{place} = ", Node("call", [f"({place} {op} {n})"], "int")]
     return True
 
 

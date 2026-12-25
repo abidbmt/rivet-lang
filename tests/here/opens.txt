@@ -1,17 +1,16 @@
 use rivet.reopened.{Reopened, ReopenedScreen}
 use game.{arena, led, screen}
-use kept_moment.{SCREEN, SERVER}
+use kept_moment.{SCREEN, SERVER, SHAPE}
 
 -- The small game of tests/here, opened again, as tools/watch/farm-here.rivet does it for the farm.
 
-let again = Reopened(host: arena, lines: SERVER)
+let again = Reopened(host: arena, lines: SERVER, shape: SHAPE)
 
 on Players.entered |player| {
-    task.defer(|| {
-        again.play(player)
-        again.tell()
-    })
-
+    -- After the game's own lines for a player who comes.
+    await task.wait()
+    again.play(player)
+    again.tell()
     await task.wait(30)
     again.tell_others()
 }

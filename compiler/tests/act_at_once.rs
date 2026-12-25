@@ -125,7 +125,14 @@ fn a_kept_moment_plays_again() {
     let out = Command::new("python3")
         .arg(repo().join("tools/here.py"))
         .arg(&log)
-        .args(["--open", "last", "--no-film", "--game", "tests/here"])
+        .args([
+            "--open",
+            "last",
+            "--no-film",
+            "--today",
+            "--game",
+            "tests/here",
+        ])
         .args(["--by", "tests/here/opens.txt", "--out"])
         .arg(&folder)
         .current_dir(repo())
