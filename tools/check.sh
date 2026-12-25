@@ -49,7 +49,7 @@ cargo fmt --check
 cargo clippy -q --all-targets -- -D warnings
 
 say "The playground builds against the compiler"
-(cd "$root/site/playground" && cargo check -q)
+(cd "$root/site/playground" && rustup target add wasm32-unknown-unknown 2>/dev/null && cargo check -q --target wasm32-unknown-unknown)
 
 say "cargo test"
 cargo test -q
