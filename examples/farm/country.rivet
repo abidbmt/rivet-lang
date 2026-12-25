@@ -1,10 +1,13 @@
-use field.{field}
+use field.{field, trees}
 use numbers.{METRE}
-use rivet.sound.{Recording, play}
-use war_kit.country.{hear_country, now_and_then}
-use war_kit.sounds.{CREAK, FLY}
+use rivet.sound.{Recording, keep, play}
+use sounds.{BIRD, CREAK, CROW, FLY, LEAVES, WIND}
 
--- The farm when nobody shoots: the country round it, a gate and flies.
+-- The farm when nobody shoots: wind, leaves, birds, a gate. The birds stop at the first shot, and it takes a while
+-- until one dares again.
+
+let DARES = 35              -- seconds without a shot until the birds sing again
+let CROWN = 4.0             -- metres up a tree
 
 -- What creaks in the wind: the barn's doors, the shed's and the gates, in metres.
 client let HINGES = [(-15.0, 2.0, -10.0), (-15.0, 2.0, -27.0), (18.0, 1.5, -20.0), (4.0, 0.8, -26.0), (-20.0, 0.8, 0.0)]
@@ -12,21 +15,93 @@ client let HINGES = [(-15.0, 2.0, -10.0), (-15.0, 2.0, -27.0), (18.0, 1.5, -20.0
 -- And where flies are: the trough and the barn.
 client let FLIES = [(-9.6, 1.0, -4.4), (-14.5, 1.2, -15.0)]
 
+client var shot_at = -math.huge
 client let luck = Random.new()
 
-client fn play_at_one(recording: Recording, places: [(number, number, number)]) {
-    let (x, y, z) = places[luck.NextInteger(1, places.len())]
-    play(recording, Vector3(x, y, z) * METRE)
+client fn spot(x: number, y: number, z: number) -> Vector3 {
+    Vector3(x, y, z) * METRE
+}
+
+client fn ear() -> Vector3 {
+    workspace.CurrentCamera?.CFrame.Position ?? Vector3.zero
+}
+
+client fn quiet() -> number {
+    os.clock() - shot_at
+}
+
+client let CROWNS = trees().map(|tree| {
+    let (x, z) = tree
+    spot(x, CROWN, z)
+})
+
+client var nearest: Vector3? = nil
+
+client fn call(bird: Recording) {
+    play(bird, CROWNS[luck.NextInteger(1, CROWNS.len())])
+}
+
+-- Runs `then` over and over, some seconds apart.
+client fn now_and_then(least: number, most: number, then: block) {
+    spawn {
+        loop {
+            await task.wait(luck.NextNumber(least, most))
+            await then()
+        }
+    }
+}
+
+-- A shot: the first one sends the crows up.
+pub client fn startle() {
+    if quiet() > DARES {
+        for late in [0.8, 1.9, 3.1] {
+            after(late) {
+                call(CROW)
+            }
+        }
+    }
+
+    shot_at = os.clock()
 }
 
 client {
-    hear_country(field)
+    let wind = keep(WIND)
+    let leaves = keep(LEAVES, || nearest)
+
+    -- The wind comes and goes, and hardly gets under a roof.
+    every(0.1) {
+        let now = os.clock()
+        let blows = 1 + 0.8 * math.noise(now / 7, 0.5) + 0.4 * math.noise(now / 2.3, 7.5)
+        let here = ear()
+        let inside = field.struck(here, here + Vector3.yAxis * (8 * METRE)) != nil
+        wind.set(blows * if inside { 0.4 } else { 1 })
+        leaves.set(blows ^ 2)
+    }
+
+    every(1) {
+        let here = ear()
+        nearest = CROWNS.least(|crown| (crown - here).Magnitude)
+    }
+
+    now_and_then(2, 7) {
+        if quiet() > DARES {
+            call(BIRD)
+        }
+    }
+
+    now_and_then(25, 60) {
+        if quiet() > DARES / 2 {
+            call(CROW)
+        }
+    }
 
     now_and_then(9, 24) {
-        play_at_one(CREAK, HINGES)
+        let (x, y, z) = HINGES[luck.NextInteger(1, HINGES.len())]
+        play(CREAK, spot(x, y, z))
     }
 
     now_and_then(6, 15) {
-        play_at_one(FLY, FLIES)
+        let (x, y, z) = FLIES[luck.NextInteger(1, FLIES.len())]
+        play(FLY, spot(x, y, z))
     }
 }

@@ -1,8 +1,9 @@
 -- Every number that tunes how the evening feels, each under its name. They can be changed while the game
 -- runs: the server and every player follow. Lengths are metres, times seconds, turns degrees.
 
-use rivet.rifle.{Handling}
-use war_kit.man.{soldiers_hands}
+use rivet.bullet.{Cartridge}
+use rivet.rifle.{Aiming, Gun, Handling, Shooting}
+use rivet.walk.{Walking}
 
 pub let METRE = 1 / 0.28    -- studs
 
@@ -242,6 +243,124 @@ pub struct Numbers {
 }
 
 pub synced var numbers = Numbers(
-    -- How a soldier walks, holds the carbine and shoots, the same in every game of this war.
-    man: soldiers_hands(),
+    -- How a soldier walks, holds the carbine and shoots.
+    man: Handling(
+        walking: Walking(
+            walk_speed: 2.8,
+            run_speed: 5.4,
+            crouch_speed: 1.4,
+            aim_speed: 1.7,
+
+            -- Backwards and sideways, against forwards.
+            back_share: 0.75,
+            side_share: 0.85,
+
+            full_speed_in: 0.28,
+            full_run_in: 0.7,
+            stop_in: 0.2,
+
+            crouch_in: 0.35,
+            lean_in: 0.36,
+            lean_far: 0.38,
+            lean_tilt: 5,
+
+            -- The highest step taken without climbing, and how fast the body rises and sinks on stairs.
+            step_high: 0.35,
+            stairs_speed: 3.2,
+
+            climb_low: 0.45,
+            climb_high: 1.35,
+            -- As long as people with a rifle and a load need over a chest-high wall. A low one is a step.
+            climb_up_in: 1.1,
+            climb_over_in: 0.8,
+
+            -- Seen from above the body is a circle this wide from its middle, and its feet are half that.
+            round: 0.27,
+            high: 1.78,
+            eye_high: 1.62,
+
+            -- Low enough that the head is hidden behind the stone walls, which are 1.15 high.
+            crouch_down: 0.7,
+
+            -- Running until spent, and standing until rested. Spent, the run is slower by this share.
+            tired_in: 30,
+            rested_in: 25,
+            tired_slow: 0.3,
+
+            -- How long the steps are against those of people who were measured, and how much shorter crouched.
+            pace: 1,
+            pace_crouched: 0.2,
+
+            -- Crouched, one who walks holds the eye this much higher than one on the knee.
+            crouch_rises: 0.2,
+        ),
+
+        aiming: Aiming(
+            -- How fast the gun comes to the eye, rested, and how much of that a spent soldier loses.
+            raise: 15,
+            raise_tired: 4,
+
+            -- The breath and the arms, in degrees, for a rested soldier who stands. The rest are shares of it.
+            breath: 0.12,
+            arms: 0.11,
+            crouched: 0.55,
+            tired: 5,
+            walking: 1.4,
+            shaken: 3.2,
+            held: 0.4,
+            hip: 1.6,
+
+            hold_breath_for: 6,
+            breath_back_in: 5,
+
+            -- The gun arrives after the view does.
+            lag: 1,
+            stride: 1,
+
+            -- The gun hangs behind the hands and settles after them.
+            weight: 1,
+            on_sight: 0.3,
+
+            -- A bullet that passes within so many metres shakes the arms, by this much, for so long.
+            passes_within: 1.6,
+            shaken_by: 0.4,
+            calm_in: 2.5,
+            flinch: 26,
+        ),
+
+        shooting: Shooting(
+            rounds: 30,
+            spare: 6,
+            per_minute: 800,
+            cartridge: Cartridge(speed: 880, drag_g7: 0.151),
+            zero: 100,
+
+            -- One sigma of rifle and ammunition, in degrees.
+            stray: 0.017,
+
+            -- Degrees a second that one round gives the body behind the gun, and what makes it more or less.
+            climb: 28.3,
+            climb_back: 8,
+            climb_crouched: 0.72,
+            climb_walking: 1.2,
+            to_right: 0.3,
+            luck_up: 0.16,
+            luck_side: 0.2,
+            wander_up: 0.32,
+            wander_side: 0.45,
+
+            -- What the view never gives back, in degrees a round.
+            lasting: 0.07,
+
+            -- The kick of the gun in the hands, at the hip and on the sight.
+            kick_hip: 96,
+            kick_sight: 52,
+        ),
+
+        -- In a run and over a wall the rifle is across the chest, below where one looks for people.
+        gun: Gun(
+            low_turn: Vector3(22, 48, -14),
+            low_move: Vector3(1.15, -1.15, -0.95),
+        ),
+    ),
 )
