@@ -1776,6 +1776,42 @@ fn start_race() {
 
 A field sent many times a second says how fine it goes, `@sent(nearest: 1 / 256)`, and one the other side can do without says `@sent(never)`. No second struct of whole numbers, and no pair of functions that turn one into the other. What `rivet.act` moves needs no remote at all: the words stand at the fields of its `near` and `own`.
 
+What both sides work out the same, such as the map a step walks on, is one top-level `let`, read by its name on both. No second one for the client, and none handed through each function to say whose it is.
+
+```rivet
+struct Fence {
+    at: Vector3
+    high: number
+}
+
+fn built() -> [Fence] {
+    [1, 2, 3].map(|i| Fence(at: Vector3(i * 20, 0, 0), high: 4))
+}
+
+let fences = built()
+
+fn stops(from: Vector3, to: Vector3) -> bool {
+    fences.any(|fence| from.X < fence.at.X and to.X >= fence.at.X and to.Y < fence.high)
+}
+
+client {
+    for fence in fences {
+        Part(Position: fence.at, Size: Vector3(1, fence.high * 2, 40), Anchored: true, Parent: workspace)
+    }
+}
+```
+
+```rivet,avoid
+let fences = built()
+client let my_fences = built()
+
+fn stops(fences: [Fence], from: Vector3, to: Vector3) -> bool {
+    fences.any(|fence| from.X < fence.at.X and to.X >= fence.at.X and to.Y < fence.high)
+}
+```
+
+What only the server does in a step of `rivet.act`, such as launching a shell, stands in the step under `if at.server`, where it is called by its name. No function handed in from outside, and no note left for another loop to find. [Moving at once](guides/at-once.md) has a whole step.
+
 `rivet.note`'s `tell(player, text)` and `tell.all(text)` put a line on a player's screen; `rivet.round`'s `wait_for_players` and `count_down` run a round's start.
 
 ## Tagged things
