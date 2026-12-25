@@ -22,14 +22,3 @@ pub client fn dressed(side: Side) -> Model {
 
     body
 }
-
--- One of each side, for the pictures to be loaded.
-pub client fn both_dressed() -> [Model] {
-    let bodies = Side.cases.map(|side| dressed(side))
-
-    for body in bodies {
-        body.Parent = workspace
-    }
-
-    bodies
-}

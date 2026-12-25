@@ -1,5 +1,5 @@
 -- How long a player has had the game before them. Words count their time by it, so none are over before their screen is
--- there: what Roblox still loads and a frame that froze don't count.
+-- there: what Roblox still loads, the dark of `rivet.loading` and a frame that froze don't count.
 --
 --     use rivet.seen.{seen, seen_for}
 --
@@ -13,9 +13,16 @@ let FROZE = 0.1
 
 client var so_far = 0.0
 
+-- Whether something stands before the whole game, as `rivet.loading` does.
+client var hidden = false
+
+pub client fn not_seen(is_hidden: bool) {
+    hidden = is_hidden
+}
+
 client {
     on RunService.PreRender |dt| {
-        if game.IsLoaded() {
+        if game.IsLoaded() and not hidden {
             so_far += math.min(dt, FROZE)
         }
     }

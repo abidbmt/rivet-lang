@@ -1,10 +1,10 @@
+use rivet.loading.{load, loaded}
 use aboard.{one_frame}
 use ailing.{draw_ails}
 use arena.{arena, screen}
 use dashboard.{read_dials}
 use drawn.{draw_all}
 use front.{new_car, run_front}
-use fields.{Skin}
 use fumes.{draw_fumes}
 use ground.{ground}
 use hear.{hear}
@@ -15,11 +15,9 @@ use rivet.daylight.{show_sky}
 use rivet.sky.{Weather, sky}
 use seats.{free, get_out, go_on, numbered, sit}
 use shots.{draw_shots, see}
-use skin.{load_skins}
 use things.{Mover}
-use told.{light_up, tell}
+use told.{tell}
 use umpire.{umpire}
-use valley_kit.shapes.{skin_of}
 use view.{look}
 use world.{build, draw_valley, laid}
 
@@ -39,9 +37,6 @@ sky.go(hour: 15.5, pace: 0)
 sky.turn(Weather(cloud: 0.25, sees: 9000, wind: Vector3(3, 0, 1)), over: 0)
 let herons: [int] = []
 client let NEAR = 14            -- stretches of the ground: as far as the first bend
-client let PAINTS = 2           -- seconds until ground that was just laid wears its pictures: before that it is white
-client let MADE = 5.5           -- seconds at least
-client let begun = os.clock()
 
 -- The first seat without a player. Programs take the others. Whoever gets a new car begins at its gun, with somebody to
 -- fire at.
@@ -75,17 +70,6 @@ on Players.entered |player, stay| {
     }
 }
 
--- What the ground wears, before anybody sees it: without that a road is white.
-client fn load_ground() {
-    let worn: [Instance] = []
-
-    for skin in Skin.cases {
-        worn.push(skin_of("{skin}") ?? MaterialService.FindFirstChild("Valley{skin}") ?? continue)
-    }
-
-    await ContentProvider.PreloadAsync(worn)
-}
-
 client {
     screen.drawn = |dt| {
         one_frame(|| {
@@ -109,16 +93,15 @@ client {
     UserInputService.MouseBehavior = .LockCenter
     UserInputService.MouseIconEnabled = false
 
-    spawn {
-        await load_skins()
-        await load_ground()
-
+    -- The rest of the valley is laid while one drives.
+    load() {
         while laid < NEAR {
             await task.wait()
         }
+    }
 
-        await task.wait(math.max(PAINTS, MADE - os.clock() + begun))
-        light_up()
+    spawn {
+        await loaded()
         sees_valley()
     }
 

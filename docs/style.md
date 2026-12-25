@@ -976,6 +976,36 @@ fn spawn_dummy(home: Vector3) {
 }
 ```
 
+What a client builds at the start goes into `load`, with `breathe` in its loops: it is dark until all of it stands, however fast the device is. A wait after so many parts, or a loading screen of so many seconds, is right for one device and wrong for the next.
+
+```rivet
+use rivet.loading.{breathe, load}
+
+client {
+    load() {
+        for i in 1..5000 {
+            await breathe()
+            Part(Anchored: true, Position: Vector3(i % 100 * 4, 0, i // 100 * 4), Parent: workspace)
+        }
+    }
+}
+```
+
+```rivet,avoid
+client {
+    for i in 1..5000 {
+        if i % 100 == 0 {
+            await task.wait()
+        }
+
+        Part(Anchored: true, Position: Vector3(i % 100 * 4, 0, i // 100 * 4), Parent: workspace)
+    }
+
+    await task.wait(5)
+    dark = false
+}
+```
+
 ## What an Instance holds
 
 A `type` with children names what a model holds; `as?` checks it once, and then `chest.Lid` reads the child. A player's character is a `Character`: `player.Character?.Humanoid`. Wait for what is still streaming in with `await`: `await x as? Chest`, `await chest.Glow`.

@@ -89,6 +89,11 @@ pub const FILES: &[(&str, &str)] = &[
         "rivet/seen.rivet",
         include_str!("../../framework/seen.rivet"),
     ),
+    // After `seen`, whose clock it holds.
+    (
+        "rivet/loading.rivet",
+        include_str!("../../framework/loading.rivet"),
+    ),
     (
         "rivet/note.rivet",
         include_str!("../../framework/note.rivet"),
