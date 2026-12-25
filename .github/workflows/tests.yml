@@ -51,16 +51,25 @@ jobs:
             echo "::notice::Not checked by itself: the run of $newest speaks for it."
           fi
 
-  # Four machines side by side: the cases, the tests written in Rivet (every
-  # game's), the framework's, and all others.
+  # Seven machines side by side: the cases, the framework's tests, all others,
+  # and four that share the games' tests, one by one (RIVET_PART in
+  # tests/cases.rs). A new game needs no line here. When the games' machines
+  # are the last to end again, share among more: write the new number at each.
   tests:
+    name: tests (${{ matrix.part }}${{ matrix.share && ' ' }}${{ matrix.share }})
     needs: needed
     if: ${{ !cancelled() && (github.event_name != 'push' || needs.needed.outputs.run == 'true') }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        part: [cases, games, framework, others]
+        part: [cases, framework, others]
+        share: [""]
+        include:
+          - { part: games, share: 1/4 }
+          - { part: games, share: 2/4 }
+          - { part: games, share: 3/4 }
+          - { part: games, share: 4/4 }
     steps:
       # By hand: the repository's git objects are SHA-256, which actions/checkout cannot fetch.
       # A pull request is tested merged with main, as it would land.
@@ -114,7 +123,7 @@ jobs:
       # and in a pull request for the games it changes: its merge has main as
       # first parent.
       - name: The games it changes
-        if: env.SKIP == '' && (matrix.part == 'games' || matrix.part == 'cases')
+        if: env.SKIP == '' && matrix.part == 'games'
         env:
           PR: ${{ github.event.pull_request.number }}
         run: |
@@ -129,14 +138,19 @@ jobs:
           fi
           echo "RIVET_LONG=$RIVET_LONG" >> "$GITHUB_ENV"
 
-      - name: The tests written in Rivet, every game's too
+      - name: The tests written in Rivet, every game's too, and the cheaters in the games
         if: env.SKIP == '' && matrix.part == 'games'
         working-directory: compiler
-        run: cargo test --test cases tests_written_in_rivet
+        env:
+          RIVET_PART: ${{ matrix.share }}
+        run: |
+          cargo test --no-run --test cases --test cheat
+          cargo test --test cases tests_written_in_rivet
+          cargo test --test cheat
 
       # Roblox draws only the front of a triangle. The bodies with bones that a pull request changes, and every one once a day.
       - name: No body is open from behind, in any pose
-        if: env.SKIP == '' && matrix.part == 'games'
+        if: env.SKIP == '' && matrix.share == '1/4'
         env:
           PR: ${{ github.event.pull_request.number }}
         run: |
@@ -151,12 +165,10 @@ jobs:
             printf '%s\n' "$bodies" | xargs -P 4 -n 1 "$RUNNER_TEMP/python/bin/python" tools/see_through.py --poses 12
           fi
 
-      - name: The case tests, and the cheaters in the games
+      - name: The case tests
         if: env.SKIP == '' && matrix.part == 'cases'
         working-directory: compiler
-        run: |
-          cargo test --test cases -- --skip tests_written_in_rivet
-          cargo test --test cheat
+        run: cargo test --test cases -- --skip tests_written_in_rivet
 
       # `servers` mostly waits, so it runs beside the rest.
       - name: The framework's tests, and those of a run on Roblox's servers
@@ -194,12 +206,13 @@ jobs:
           printf '%s\n' examples/*/ | xargs -P 4 -I {} compiler/target/debug/rivet place {}
           compiler/target/debug/rivet place examples/hello --archive
 
+      # The machines that share a part build the same, so the first keeps it for all.
       - name: Note what it was built from
-        if: ${{ !cancelled() && github.event_name != 'pull_request' && env.KEPT == '' }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && env.KEPT == '' && (matrix.share == '' || matrix.share == '1/4') }}
         run: sh tools/kept.sh note
 
       - name: Keep the build
-        if: ${{ !cancelled() && github.event_name != 'pull_request' && env.KEPT == '' }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && env.KEPT == '' && (matrix.share == '' || matrix.share == '1/4') }}
         uses: actions/cache/save@v4
         with:
           path: compiler/target

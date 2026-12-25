@@ -41,7 +41,9 @@
 //! RIVET_LONG=every, once a day. With RIVET_QUICK=1, as in a pull request, a
 //! game RIVET_LONG doesn't name runs at -O1 alone. With
 //! RIVET_GAMES=farm,crypt no other game runs at all, as in a pull request
-//! that changes only those (tools/needed.sh).
+//! that changes only those (tools/needed.sh). RIVET_PART=2/4 is the second of
+//! four machines that share the tests written in Rivet: each plays every
+//! fourth test of each game, at every level, and every fourth case.
 //!
 //! Run with `cargo test` in compiler/. Luau comes from $RIVET_LUAU, else from
 //! the build `tools/build-luau.sh` leaves in ~/.cache/rivet-luau. To write the
@@ -246,6 +248,20 @@ fn runs_at(path: &Path, level: Level) -> Option<Option<Duration>> {
     }
     let whole = long && (level == Level::O1 || set("RIVET_LONG", "every"));
     Some((!whole).then_some(PATIENCE))
+}
+
+/// Which of how many machines this is, counted from 0: RIVET_PART=2/4 is
+/// (1, 4), and without it one machine does all.
+fn part() -> (usize, usize) {
+    let Ok(part) = std::env::var("RIVET_PART") else {
+        return (0, 1);
+    };
+    let read = part
+        .split_once('/')
+        .and_then(|(which, of)| Some((which.parse().ok()?, of.parse().ok()?)));
+    let read: Option<(usize, usize)> = read.filter(|&(which, of)| 1 <= which && which <= of);
+    let (which, of) = read.unwrap_or_else(|| panic!("RIVET_PART is like 2/4, not {part}"));
+    (which - 1, of)
 }
 
 /// What one file did at one level.
@@ -653,8 +669,17 @@ fn cases_print_what_they_should_at_every_level() {
 
 #[test]
 fn tests_written_in_rivet_report_the_same_at_every_level() {
-    let (ran, failures) = on_all(&cases(), |path, failures| {
+    let all = cases();
+    let (which, of) = part();
+    let (ran, failures) = on_all(&all, |path, failures| {
         if path.with_extension("err").exists() {
+            return false;
+        }
+        // A game's tests are shared one by one, since one game takes longer than all others: its first goes to
+        // the machine after the last game's. All else of a program is one machine's.
+        let place = all.iter().position(|p| p == path).unwrap();
+        let ours = |i: usize| (place + i) % of == which;
+        if game_of(path).is_none() && !ours(0) {
             return false;
         }
         let mut first: Option<(String, Vec<Option<String>>)> = None;
@@ -704,8 +729,8 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                 }
             }
             let off = match &plan.off {
-                Some(module) => rivet::tests::run(module, &luau_binary()).unwrap(),
-                None => Vec::new(),
+                Some(module) if ours(0) => rivet::tests::run(module, &luau_binary()).unwrap(),
+                _ => Vec::new(),
             };
             let on = plan.roblox.as_ref().map(|(module, names)| {
                 // Each player who joins has the client's program running too.
@@ -713,6 +738,7 @@ fn tests_written_in_rivet_report_the_same_at_every_level() {
                 let sides = rivet::standin::Sides {
                     client: client.as_ref(),
                     patience,
+                    runs: (of > 1 && game_of(path).is_some()).then_some(&ours),
                     ..Default::default()
                 };
                 let ran = rivet::standin::run_with(module, Some(&sides), names, &luau_binary());
