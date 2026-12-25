@@ -157,10 +157,13 @@ client let LAST_FINGER = 29
 client let RIGHT_ARM = 30
 client let FINGER = 36
 
--- The red dot and the shine around it, in studs: over a hundred metres, the dot is as wide as a man's shoulders are
--- deep. A part this small isn't drawn at all, so a picture stands in its place.
-client let DOT = 0.0026
-client let SHINE = 0.0085
+-- The red dot: this many studs in the glass, and one point of the screen more. A real one is 1 to 2 minutes of angle,
+-- less than a screen of 1080 lines can show, so it is as small as that screen shows it: two points, a hand's width at
+-- 45 metres. A part this small isn't drawn at all, so a picture stands in its place, with a shine twice as wide.
+client let DOT = 0.00068
+
+-- How far from the middle of the glass the eye may be and still see the dot, in studs.
+client let GLASS = 0.056
 
 -- What a gun looks like by the rounds in it: a magazine shot empty shows none, and the bolt stays back after
 -- the last.
@@ -450,9 +453,9 @@ pub struct Hand {
         self.lies = there
         let eye = workspace.CurrentCamera!.CFrame.Position
         let seen: Vector3 = (there * CFrame(how.lens)).PointToObjectSpace(eye)
-        let lit = Vector3(seen.X, seen.Y, 0).Magnitude < 0.047
+        let lit = Vector3(seen.X, seen.Y, 0).Magnitude < GLASS
         self.dot.CFrame = if lit { there * CFrame(how.lens + Vector3(seen.X, seen.Y, 0.012)) } else { CFrame(0, -500, 0) }
-        self.tube.CFrame = there * CFrame(how.lens + Vector3(0, 0, -0.04))
+        self.tube.CFrame = there * CFrame(how.lens + Vector3(0, 0, -0.018))
 
         -- The flash lives 45 ms.
         let bright = if since < 0.045 { math.max(math.exp(-since / 0.016), 0.2) } else { 0 }
@@ -696,13 +699,13 @@ pub client fn take_up(carbine: Carbine, clips: Clips, sounds: GunSounds) -> Hand
 
     BillboardGui(
         Parent: made.dot,
-        Size: UDim2.fromScale(SHINE, SHINE),
+        Size: UDim2(DOT * 2, 2, DOT * 2, 2),
         LightInfluence: 0,
         Brightness: 2,
         ResetOnSpawn: false,
     ) {
         round(1, 0.86)
-        round(DOT / SHINE, 0)
+        round(0.5, 0)
     }
 
     -- Heard and seen once by nobody: Roblox loads a picture or a sound only when it is first wanted, and the
