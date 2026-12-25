@@ -8,8 +8,9 @@ use numbers.{METRE, numbers}
 use soldier.{Soldier, fallen}
 use told.{line}
 use twenty.{now}
-use valley.{Place}
+use valley.{Place, field}
 use view.{played}
+use ways.{clear, ways}
 use truck_seen.{truck_now, truck_stands}
 
 -- What the evening teaches: whom to go with, the map, the breath, and how a recruit gets to a squad that is far away.
@@ -63,6 +64,27 @@ pub player struct Led {
     -- The mate who minds them in a fight and calls them to lie beside him, or 0.
     beside: int = 0
     called: string = ""
+
+    -- Where to go first, when something stands in the straight way to them.
+    round: Vector3? = nil
+}
+
+-- The first corner of the way from one place to another, or `nil` where the straight way is free.
+fn corner(from: Vector3, to: Vector3) -> Vector3? {
+    let far = (to - from).Magnitude
+
+    if far < 3 * METRE or far > NEAR * METRE or clear(field, from, to) {
+        return nil
+    }
+
+    let legs = ways.walk(from, to)
+    var i = legs.len()
+
+    while i > 1 and not clear(field, from, legs[i].at) {
+        i -= 1
+    }
+
+    if i == legs.len() { nil } else { legs[i].at }
 }
 
 fn in_camp(at: Vector3) -> bool {
@@ -85,6 +107,8 @@ every(1) {
         led.goes = not in_camp(leader.at) or (arena.at.thing(leader.id)?.near.body.flat_speed() ?? 0) > METRE
         led.far = (leader.at - man.at).Magnitude > FAR * METRE
 
+        led.round = corner(man.at, leader.at)
+
         let squad = evening.squad_of(man) ?? continue
         let walks = squad.scheme is .March or squad.scheme is .Look
         let mate = evening.of_squad(man.squad).find(|mate| mate.minds == man.id and mate.on_foot()) ?? continue
@@ -92,6 +116,7 @@ every(1) {
         if not walks {
             led.beside = mate.id
             led.called = mate.name
+            led.round = corner(man.at, mate.at)
         }
     }
 }
@@ -108,6 +133,12 @@ client fn free() -> Soldier? {
     let on_foot = me.near.doing is .Up and me.near.body.climb == nil
 
     if busy or reading() or played != nil or not on_foot { nil } else { me }
+}
+
+-- Whether they look through the sight. That is when the breath is of use, whoever speaks meanwhile.
+client fn aims() -> bool {
+    let me = screen.own() ?? return false
+    played == nil and not reading() and me.near.doing is .Up and me.own().rifle.hold.carry.at.X > 0.9
 }
 
 client fn in_danger(me: Soldier) -> bool {
@@ -184,7 +215,7 @@ client fn ask(lesson: Lesson) -> Ask[Lesson] {
         Breath => Ask(
             text: Taught.Breath,
             key: Keys.run,
-            needed: || (free()?.own().rifle.hold.carry.at.X ?? 0) > 0.9,
+            needed: || aims(),
             done: || (screen.own()?.own().rifle.hold.still ?? 0) > 0.5,
             wait: 0.5,
         )
@@ -344,4 +375,27 @@ test("a recruit learns the map, the squad, the breath and the truck in any order
 
         await leave(player)
     }
+}
+
+test("the sign leads round what stands in the way, from every side of the farm") {
+    let goal = ways.spots[ways.nearest(Place.Farm.at())].at
+    var rounds = 0
+
+    for turn in 1..24 {
+        let out = CFrame.Angles(0, turn * math.pi / 12, 0).LookVector * 60 * METRE
+        var at = ways.spots[ways.nearest(Place.Farm.at() + out)].at
+        var hops = 0
+
+        while let next = corner(at, goal) {
+            expect(next != at)
+            at = next
+            hops += 1
+            expect(hops < 30)
+        }
+
+        rounds += if hops > 0 { 1 } else { 0 }
+    }
+
+    print("{rounds} of 24 sides need a corner")
+    expect(rounds > 6)
 }

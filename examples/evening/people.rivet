@@ -587,13 +587,14 @@ pub struct Evening {
         man
     }
 
-    -- Nobody in a squad has another's last name, since that is what they shout.
+    -- Nobody in a squad has a name of another's, first or last, since that is what they shout.
     fn new_name(self, squad: int = -1) -> string {
         for _ in 1..40 {
+            let first = FIRST[self.luck.NextInteger(1, FIRST.len())]
             let last = LAST[self.luck.NextInteger(1, LAST.len())]
-            let name = "{FIRST[self.luck.NextInteger(1, FIRST.len())]} {last}"
+            let name = "{first} {last}"
 
-            if not self.men.any(|man| man.name == name or (man.squad == squad and man.last_name() == last)) {
+            if not self.men.any(|man| man.name == name or (man.squad == squad and (man.last_name() == last or man.first_name() == first))) {
                 return name
             }
         }
