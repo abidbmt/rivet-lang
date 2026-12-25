@@ -136,6 +136,7 @@ Ours, from no source: how faint a heat it still sees, how fast its fins take hol
 ## What the pilot hears
 
 - **The engine** goes up and down with its real power, seconds after the throttle. The burner lights with a blow, from power 50 on.
+- **An engine that is hit,** or flown too fast, rattles, its pitch sways and it pushes less. From a third broken on it bangs too, the more often the more power one asks of it.
 - **The air** by its force on the aircraft: loud when fast and low, nearly gone high up.
 - **The wing:** a rush that grows with the angle, then a tremble, then a tearing when it lets go. Ease the pull when it trembles.
 - **The breath** above 4 g: held for three seconds, changed in half a second, and a pant after it.
@@ -143,7 +144,7 @@ Ours, from no source: how faint a heat it still sees, how fast its fins take hol
 - **Warnings:** a steady horn for too slow, a rising whoop for too low, a voice that says "pull up" while the aircraft does so by itself, two beeps for little fuel.
 - **The gun** buzzes for as long as it fires, 100 rounds a second. One's own hits tick, a round that strikes one's own aircraft knocks, and one that is lost goes off as far away as it is.
 - **The missile's eye** growls when something warm is near it, and sings when it holds that. The motor of one that leaves roars for its five seconds, and a flare pops.
-- **From outside** the breath is gone, and the air, the wing, the gun and the tyres stay.
+- **From outside** the breath is gone, and the air, the wing, the gun, the tyres and a broken engine stay.
 - **Another's jet** comes nearly silent and roars once it has gone by. One faster than sound comes with a bang.
 
 ## What has to hold
