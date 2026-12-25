@@ -6,7 +6,7 @@ use friends.{add_companion, companions}
 use kinds.{kind_named}
 use map.{middle}
 use numbers.{METRE}
-use sounds.{GATE, HORN, MY_CREEP, MY_HURT, MY_RUN, MY_WALK, ON_ME, RUNS, voice_of}
+use sounds.{CALLS, GATE, HORN, MY_CREEP, MY_FALL, MY_GUARD, MY_HEART, MY_HURT, MY_RUN, MY_WALK, ON_ME, RUNS, voice_of}
 use visit.{visit}
 
 -- The crypt played by a script, for the tests of what a player hears.
@@ -84,7 +84,7 @@ client remote fn ask_heard() {
             return "own step"
         }
 
-        for (recording, name) in [(ON_ME, "struck"), (MY_HURT, "hurt"), (RUNS, "friend runs"), (HORN, "horn"), (GATE, "gate")] {
+        for (recording, name) in [(ON_ME, "struck"), (MY_HURT, "hurt"), (RUNS, "friend runs"), (HORN, "horn"), (GATE, "gate"), (CALLS, "friend calls"), (MY_HEART, "heart"), (MY_GUARD, "own shield"), (MY_FALL, "own fall")] {
             if it.recording == recording {
                 return name
             }
@@ -199,7 +199,7 @@ test("a player's own steps are heard as they walk, and not while they stand") {
     }
 }
 
-test("a friend who runs is heard, and so are the horn before a wave and the gate that opens") {
+test("a friend is heard to run and to call, and one's own heart, shield and fall, the horn and the gate too") {
     let (ana, man) = await alone("Ana")
     add_companion(man.near.at + Vector3(2 * METRE, 0, 0))
     let friend = companions[1].man
@@ -214,10 +214,22 @@ test("a friend who runs is heard, and so are the horn before a wave and the gate
     await task.wait(0.5)
     visit.stage = .Free
     await task.wait(0.5)
+
+    -- He falls and calls for her, until she is down too.
+    friend.near.fight.go(.Fallen)
+    hold(ana, .MouseRightButton)
+    await task.wait(0.3)
+    release(ana, .MouseRightButton)
+    man.near.fight.health = 10
+    await task.wait(3.5)
+    man.near.fight.go(.Fallen)
+    await task.wait(0.5)
     ask_heard(ana)
     await task.wait(0.4)
 
     if told.len() > 0 {
-        expect(told.contains("friend runs") and told.contains("horn") and told.contains("gate"))
+        for sound in ["friend runs", "horn", "gate", "friend calls", "own shield", "heart", "own fall"] {
+            assert(told.contains(sound), "no {sound} is heard")
+        }
     }
 }
