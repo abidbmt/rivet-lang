@@ -100,16 +100,100 @@ pub fn strips() -> [int] {
     from
 }
 
--- A strip of that ground. Each corner has its own colour, so that one field goes over into the next.
+-- A strip of that ground as it is made. Each of its points has a field's colour, by number, and a light.
+struct Strip {
+    sheet: Sheet
+    tints: [int] = []
+    lights: [int] = []
+    cuts: [int: int] = [:]      -- points on the edge between two fields, by the two corners they lie between
+
+    fn add(self, at: Vector3, up: Vector3, tint: int, light: int) -> int {
+        self.sheet.points.push(at)
+        self.sheet.ups.push(up)
+        self.sheet.uvs.push(Vector2(at.X / TILE, at.Z / TILE))
+        self.tints.push(tint)
+        self.lights.push(light)
+        self.tints.len()
+    }
+
+    -- Where the one corner's field ends on the way to the other.
+    fn cut(self, a: int, b: int) -> int {
+        let (from, to) = (math.min(a, b), math.max(a, b))
+        let key = from * 100000 + to
+
+        if let known = self.cuts[key] {
+            return known
+        }
+
+        let (start, stop) = (self.sheet.points[from], self.sheet.points[to])
+        var (least, most) = (0.0, 1.0)
+
+        for _ in 1..6 {
+            let middle = (least + most) / 2
+            let at = start.Lerp(stop, middle)
+
+            if tint(at.X, at.Z) == self.tints[from] {
+                least = middle
+            } else {
+                most = middle
+            }
+        }
+
+        let made = self.add(start.Lerp(stop, least), self.sheet.ups[from].Lerp(self.sheet.ups[to], least).Unit, 0, self.lights[from])
+        self.cuts[key] = made
+        made
+    }
+
+    -- One piece of a field.
+    fn piece(self, a: int, b: int, c: int, tint: int) {
+        let color = |at: int| (tint - 1) * 5 + self.lights[at] + 1
+        self.sheet.sides.push(Side(a: a, b: b, c: c, colors: (color(a), color(b), color(c))))
+    }
+
+    -- Three corners: in one field, or cut where the fields meet.
+    fn lay(self, a: int, b: int, c: int) {
+        let (at_a, at_b, at_c) = (self.tints[a], self.tints[b], self.tints[c])
+
+        if at_a == at_b and at_b == at_c {
+            self.piece(a, b, c, at_a)
+        } else if at_a == at_b {
+            self.part(a, b, c)
+        } else if at_b == at_c {
+            self.part(b, c, a)
+        } else if at_c == at_a {
+            self.part(c, a, b)
+        } else {
+            let (p, q, r) = (self.cut(a, b), self.cut(b, c), self.cut(c, a))
+            let points = self.sheet.points
+            let ups = self.sheet.ups
+            let middle = self.add((points[p] + points[q] + points[r]) / 3, (ups[p] + ups[q] + ups[r]).Unit, 0, self.lights[a])
+            self.piece(a, p, middle, at_a)
+            self.piece(a, middle, r, at_a)
+            self.piece(b, q, middle, at_b)
+            self.piece(b, middle, p, at_b)
+            self.piece(c, r, middle, at_c)
+            self.piece(c, middle, q, at_c)
+        }
+    }
+
+    -- Two corners in one field, and the third in another.
+    fn part(self, a: int, b: int, other: int) {
+        let (p, q) = (self.cut(b, other), self.cut(a, other))
+        self.piece(a, b, p, self.tints[a])
+        self.piece(a, p, q, self.tints[a])
+        self.piece(q, p, other, self.tints[other])
+    }
+}
+
+-- A strip of that ground. A field ends in a line, as a mown one does beside one that isn't.
 pub fn ground_beyond(hills: Hills, from: int) -> Sheet {
-    let sheet = Sheet()
+    let strip = Strip(sheet: Sheet())
     let row = DEEP * 2 + 1
-    let tints: [int] = []
 
     for color in TINTS {
         for light in 0..4 {
             let share = (0.86 + light * 0.035) * hills.light
-            sheet.colors.push(Color3.new(color.R * share, color.G * share, color.B * share))
+            strip.sheet.colors.push(Color3.new(color.R * share, color.G * share, color.B * share))
         }
     }
 
@@ -117,10 +201,7 @@ pub fn ground_beyond(hills: Hills, from: int) -> Sheet {
         for j in -DEEP..DEEP {
             let (x, z) = (i * CELL, j * CELL)
             let light = math.round(math.clamp(math.noise(x / 90, z / 90, 5) * 5 + 2, 0, 4))
-            sheet.points.push(Vector3(x, hill(hills, x, z), z))
-            sheet.ups.push(steep(hills, x, z).Unit)
-            sheet.uvs.push(Vector2(x / TILE, z / TILE))
-            tints.push((tint(x, z) - 1) * 5 + light + 1)
+            strip.add(Vector3(x, hill(hills, x, z), z), steep(hills, x, z).Unit, tint(x, z), light)
         }
     }
 
@@ -132,12 +213,12 @@ pub fn ground_beyond(hills: Hills, from: int) -> Sheet {
 
             let a = (i - from) * row + j + DEEP + 1
             let (b, c, d) = (a + 1, a + row + 1, a + row)
-            sheet.sides.push(Side(a: a, b: b, c: c, colors: (tints[a], tints[b], tints[c])))
-            sheet.sides.push(Side(a: a, b: c, c: d, colors: (tints[a], tints[c], tints[d])))
+            strip.lay(a, b, c)
+            strip.lay(a, c, d)
         }
     }
 
-    sheet
+    strip.sheet
 }
 
 fn oak(grown: [Grown], hills: Hills, x: number, z: number, size: number, luck: Random) {
