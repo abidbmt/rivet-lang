@@ -5,12 +5,14 @@ use rivet.metre.{METRE}
 
 let PIXELS = 1.5
 
+-- What one sees less of than that isn't drawn: each wire costs as much as a house's wall.
+let FAINT = 0.12
+
 struct Wire {
     beam: Beam
     from: Vector3
     to: Vector3
     thick: number       -- metres
-    seen: number        -- metres from which on the haze has it
 }
 
 client let all: [Wire] = []
@@ -25,7 +27,7 @@ client fn end(at: Vector3, way: Vector3) -> Attachment {
 }
 
 -- One wire from one place to another, in metres, which hangs so deep in its middle.
-pub client fn hang(from: Vector3, to: Vector3, sags: number, thick: number = 0.03, seen: number = 400) {
+pub client fn hang(from: Vector3, to: Vector3, sags: number, thick: number = 0.03) {
     let (from, to) = (from * METRE, to * METRE)
     let third = (to - from) / 3
     let down = Vector3(0, -sags * 4 / 3 * METRE, 0)
@@ -42,7 +44,7 @@ pub client fn hang(from: Vector3, to: Vector3, sags: number, thick: number = 0.0
         Parent: workspace.Terrain,
     )
 
-    all.push(Wire(beam: beam, from: from, to: to, thick: thick, seen: seen))
+    all.push(Wire(beam: beam, from: from, to: to, thick: thick))
 }
 
 client {
@@ -53,11 +55,11 @@ client {
 
         for wire in all {
             let (near, far) = ((wire.from - eye).Magnitude / METRE, (wire.to - eye).Magnitude / METRE)
-            let seen = math.min(near, far) < wire.seen
+            let (a, b) = (drawn_width(wire.thick, near, pixel), drawn_width(wire.thick, far, pixel))
+            let seen = wire.thick / math.min(a, b) > FAINT
             wire.beam.Enabled = seen
 
             if seen {
-                let (a, b) = (drawn_width(wire.thick, near, pixel), drawn_width(wire.thick, far, pixel))
                 wire.beam.Width0 = a * METRE
                 wire.beam.Width1 = b * METRE
                 wire.beam.Transparency = NumberSequence.new(1 - wire.thick / a, 1 - wire.thick / b)

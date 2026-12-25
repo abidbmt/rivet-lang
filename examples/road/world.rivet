@@ -5,7 +5,7 @@ use fields.{Land, Skin}
 use grass.{draw_grass}
 use ground.{Valley}
 use valley_kit.{draw_hills}
-use valley_kit.mesh.{Sheet, Side, lay}
+use valley_kit.mesh.{Sheet, Side, join, lay}
 use numbers.{METRE, SIDE, WEST}
 use valley_kit.squares.{draw_near, put}
 use wires.{hang_wires}
@@ -16,8 +16,9 @@ use valley_kit.shapes.{copied, copies, far_shape}
 
 -- The valley as each player's machine makes it for itself: the server needs none of it.
 
--- How long a stretch of ground is made at a time, in metres.
+-- How long a stretch of ground is worked out at a time, in metres, and how many are laid as one.
 pub let STRETCH = 15
+pub let JOINED = 4
 
 -- And of the ground under it.
 pub let BELOW = 150
@@ -84,8 +85,31 @@ pub fn sheet_of(made: Surface, skin: Skin, shades: Shades = Shades(sun: Vector3.
     sheet
 }
 
-client fn draw(world: Folder, made: Surface, skin: Skin, shades: Shades = Shades(sun: Vector3.yAxis)) {
-    await lay(world, "{skin}", sheet_of(made, skin, shades), "{skin}")
+-- How many stretches of the ground are laid already, the nearest first.
+pub client var laid = 0
+
+-- The ground from one place to another, a sheet for each skin. Fewer and longer ones are drawn faster, but would stop the
+-- picture while they are made: so it is a stretch at a time, with a rest after each.
+client fn draw_ground(world: Folder, land: Valley, from: int, to: int, shades: Shades) {
+    let sheets = Skin.cases.map(|_| Sheet())
+    let count = (to - from) // STRETCH
+
+    for i in 0..count - 1 {
+        let made = surface(land, from + i * STRETCH, from + (i + 1) * STRETCH)
+
+        for (n, skin) in Skin.cases.enumerate() {
+            join(sheets[n], sheet_of(made, skin, shades))
+        }
+
+        await breathe()
+    }
+
+    for (n, skin) in Skin.cases.enumerate() {
+        await lay(world, "{skin}", sheets[n], "{skin}")
+        await breathe()
+    }
+
+    laid += count
 }
 
 -- What of the valley follows the eye, each frame.
@@ -126,11 +150,8 @@ client fn show(world: Folder, parts: [MeshPart]) {
 
 -- Which of the stretches a place lies in, from the west.
 fn stretch_of(x: number, count: int) -> int {
-    math.clamp(math.floor((x - WEST) / STRETCH) + 1, 1, count)
+    math.clamp(math.floor((x - WEST) / (STRETCH * JOINED)) + 1, 1, count)
 }
-
--- How many stretches of the ground are laid already, the nearest first.
-pub client var laid = 0
 
 pub client fn build(land: Valley) {
     workspace.FindFirstChild("Baseplate")?.Destroy()
@@ -155,7 +176,7 @@ pub client fn build(land: Valley) {
 
     for i in 0..WEST * -2 // BELOW - 1 {
         let from = WEST + i * BELOW
-        await draw(world, under(land, from, from + BELOW), .Turf)
+        await lay(world, "Turf", sheet_of(under(land, from, from + BELOW), .Turf), "Turf")
         await breathe()
     }
 
@@ -165,6 +186,7 @@ pub client fn build(land: Valley) {
         shades.add(one.at.Position, size_of(one.name), times: one.size)
     }
 
+    let long = STRETCH * JOINED
     let left: [int] = []
     let things: [int: [Stood]] = [:]
     var x = WEST
@@ -172,25 +194,19 @@ pub client fn build(land: Valley) {
     while x < -WEST {
         left.push(x)
         things[x] = []
-        x += STRETCH
+        x += long
     }
 
     for one in land.stood {
         things[left[stretch_of(one.at.X, left.len())]]!.push(one)
     }
 
-    -- A stretch at a time, or the first second would stand still, and always the one nearest to the eye.
+    -- Always those nearest to the eye.
     while left.len() > 0 {
         let eye = (workspace.CurrentCamera?.CFrame.X ?? 0) / METRE
-        let from = left.least(|x| math.abs(x + STRETCH / 2 - eye))!
+        let from = left.least(|x| math.abs(x + long / 2 - eye))!
         left.retain(|x| x != from)
-        let made = surface(land, from, from + STRETCH)
-
-        for skin in Skin.cases {
-            await draw(world, made, skin, shades: shades)
-        }
-
-        laid += 1
+        await draw_ground(world, land, from, math.min(from + long, -WEST), shades)
         await plant(world, things[from]!)
     }
 

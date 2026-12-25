@@ -209,7 +209,7 @@ let LOW = ["Hedge", "Low", "Bale"]
 
 -- From how far a thing is its far shape, against a tree.
 pub fn far_from(name: string) -> number {
-    if LOW.any(|start| string.sub(name, 1, string.len(start)) == start) { 0.6 } else { 1 }
+    if LOW.any(|start| string.sub(name, 1, string.len(start)) == start) { 0.8 } else { 1 }
 }
 
 -- Whether a far shape is a picture that has to face the eye.
