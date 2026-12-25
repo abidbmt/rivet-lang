@@ -388,6 +388,14 @@ Give a puff each so many studs instead, with `Rate` 0 and `Emit(1)`: put an `Att
 
 Seen: 2026-12-25, in films on a PC
 
+## Dust glows in a dark room
+
+Particles with `LightInfluence` 1 are lit by the light of their place, but not by the same light as the wall behind them. In a barn of boards 30 cm thick, splinters and dust off a dark wall were four times as bright as the wall's own color in that light, and looked like sparks. So Roblox seems to light them by a coarse grid, in which the day comes through the wall. `Brightness` doesn't help: it counts only at `LightInfluence` 0.
+
+Make their `Color` darker in a room. [`rivet.effect`](hits.md#in-a-dark-room) does it for everything it shows, once the game says how much light a place gets.
+
+Seen: 2026-12-25, in a film on a PC
+
 ## The server ends, and says nothing
 
 An attribute whose name has a letter that English doesn't, `sign.SetAttribute("öl", 3)`, ended the test server four times out of four: no error, no line in the log, and minutes later Roblox said "internal error". A name takes the letters A to Z, digits, `_`, `.`, `-` and `/`, at most 50 of them. With a space or another sign the line stops with an error. So what a player or a builder named doesn't go into one. A field of a `tag struct` always fits, and `rivet test` stops at every other name that Roblox doesn't take.
