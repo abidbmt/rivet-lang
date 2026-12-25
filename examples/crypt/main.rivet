@@ -82,7 +82,7 @@ client {
         draw_view(dt)
         draw_bodies(dt)
         draw_hud()
-        draw_signs()
+        draw_signs(dt)
         watched(dt)
     }
 
