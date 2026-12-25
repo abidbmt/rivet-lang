@@ -1,6 +1,6 @@
 use chest.{draw_chests}
 use lamps.{light_up}
-use map.{CELL, DEEP, WIDE, Stretch, is_stone, middle, square, walls_before}
+use map.{CELL, DEEP, WIDE, Stretch, is_stone, middle, square, walls_before, walls_over}
 use masonry.{Piece, Plan, SPRING, TOP, plan_crypt, square_key}
 use numbers.{METRE}
 use rooms.{Room, Wall}
@@ -62,6 +62,7 @@ let IN_THE_WAY = ["Pillar", "Drum", "Torch", "Ring", "MouthFlat", "Behind", "Con
 let BLOCKS = ["Wall", "Lintel", "Back"]
 
 let THIN = 0.1 -- a pane inside a wall, in studs
+let WIDE_BODY = 0.35 * METRE -- half a player, with their arms
 let INSET = 0.014 * METRE       -- how far the blocks lie behind the walls one sees: their joints
 
 fn block(name: string, at: Vector3, size: Vector3, parent: Instance) -> Part {
@@ -216,7 +217,7 @@ pub fn blocks_in(walls: [Stretch]) -> [BasePart] {
 
 -- What closes the picture then, for whoever looks along the wall: dark stone round the space that isn't drawn. Its back,
 -- its floor, and its ends, each a place and a size. A wall that ends at a door is open there: one looks into the door.
-pub fn round(wall: Stretch) -> [(Vector3, Vector3)] {
+fn round(wall: Stretch) -> [(Vector3, Vector3)] {
     let across = Vector3(math.abs(wall.out.X), 0, math.abs(wall.out.Z))
     let along = Vector3(across.Z, 0, across.X)
     let up = Vector3(0, TOP, 0)
@@ -243,14 +244,8 @@ pub fn round(wall: Stretch) -> [(Vector3, Vector3)] {
 
 client let panes: [Part] = []
 
-client fn close_round(walls: [Stretch]) {
-    let sides: [(Vector3, Vector3)] = []
-
-    for wall in walls {
-        for side in round(wall) {
-            sides.push(side)
-        }
-    }
+client fn close_round(walls: [Stretch], eye: CFrame, chest: Vector3) {
+    let sides = stones_round(walls, eye, chest)
 
     for i in 1..math.max(sides.len(), panes.len()) {
         if i > panes.len() {
@@ -271,10 +266,62 @@ client fn close_round(walls: [Stretch]) {
     }
 }
 
+-- The player's chest and both arms, as the camera looks at them.
+fn body_from(eye: CFrame, chest: Vector3) -> [Vector3] {
+    [chest, chest - eye.RightVector * WIDE_BODY, chest + eye.RightVector * WIDE_BODY]
+}
+
+-- Whether a line goes through an upright block.
+fn goes_through(from: Vector3, to: Vector3, at: Vector3, size: Vector3) -> bool {
+    let way = to - from
+    let (off, half) = (at - from, size / 2)
+    var (first, last) = (0.0, 1.0)
+
+    for (go, there, wide) in [(way.X, off.X, half.X), (way.Z, off.Z, half.Z)] {
+        if math.abs(go) > 1e-6 {
+            let (one, other) = ((there - wide) / go, (there + wide) / go)
+            first = math.max(first, math.min(one, other))
+            last = math.min(last, math.max(one, other))
+        } else if math.abs(there) > wide {
+            return false
+        }
+    }
+
+    first <= last
+}
+
+-- All of that stone, but what would stand before the player.
+pub fn stones_round(walls: [Stretch], eye: CFrame, chest: Vector3) -> [(Vector3, Vector3)] {
+    let sides: [(Vector3, Vector3)] = []
+
+    for wall in walls {
+        for (at, size) in round(wall) {
+            if size.Y < TOP or not body_from(eye, chest).any(|point| goes_through(eye.Position, point, at, size)) {
+                sides.push((at, size))
+            }
+        }
+    }
+
+    sides
+}
+
+-- The walls that a camera sees through: the one it is in, and a corner that would stand before the player.
+pub fn walls_gone(eye: CFrame, chest: Vector3) -> [Stretch] {
+    let gone = walls_before(eye.Position, eye.LookVector)
+
+    for wall in walls_over(eye.Position, body_from(eye, chest)) {
+        if not gone.any(|one| one.same(wall)) {
+            gone.push(wall)
+        }
+    }
+
+    gone
+}
+
 -- From inside a wall one looks out of it: nothing on it is drawn. Call it after the camera has moved.
-pub client fn look_out(eye: CFrame) {
-    let now = walls_before(eye.Position, eye.LookVector)
-    let same = now.len() == hides.len() and now.all(|wall| hides.any(|was| was.at == wall.at and was.out == wall.out))
+pub client fn look_out(eye: CFrame, chest: Vector3) {
+    let now = walls_gone(eye, chest)
+    let same = now.len() == hides.len() and now.all(|wall| hides.any(|was| was.same(wall)))
 
     if not same {
         hides = now
@@ -283,7 +330,6 @@ pub client fn look_out(eye: CFrame) {
             part.LocalTransparencyModifier = 0
         }
 
-        close_round(now)
         hidden = blocks_in(now)
 
         for part in drawn {
@@ -292,6 +338,8 @@ pub client fn look_out(eye: CFrame) {
             }
         }
     }
+
+    close_round(now, eye, chest)
 
     -- Each frame, for the camera clears a torch by itself.
     for part in hidden {
