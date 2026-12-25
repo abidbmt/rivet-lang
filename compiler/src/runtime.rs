@@ -6360,8 +6360,6 @@ local function rivet_play_body(name, at)
 	body.Parent = workspace
 	return body
 end
--- The players whose character the game read when they had none.
-local rivet_bodiless = {}
 local function rivet_person(name, id, locale)
 	local root = rivet_real_instance.new("Folder")
 	root.Name = name
@@ -6433,7 +6431,7 @@ local function rivet_person(name, id, locale)
 		__index = function(_, key)
 			local v = held[key]
 			if v == nil and key == "Character" then
-				rivet_bodiless[p] = true
+				held.rivet_bodiless = true -- the game read it when there was none
 			end
 			return v
 		end,
@@ -6865,7 +6863,7 @@ else
 	end
 	if string.find(rivet_result, "^expect") then
 		for _, p in rivet_used do
-			if rivet_bodiless[p] and p.rivet_no_place then
+			if p.rivet_bodiless and p.rivet_no_place then
 				local what, came = rivet_result, ""
 				local at = string.find(what, "\n  at ", 1, true)
 				if at ~= nil then

@@ -77,6 +77,7 @@ pub struct Shape {
     pub high: [f64; 3],
     pub material: Option<usize>,
     positions: usize,
+    normals: Option<usize>,
     corners: Option<usize>,
 }
 
@@ -88,6 +89,9 @@ pub struct Drawn {
     pub material: Option<usize>,
     /// Each face's corners, counted against the clock from its front.
     pub faces: Vec<[[f64; 3]; 3]>,
+    /// The way each face is lit, whichever way it looks: none when the file
+    /// doesn't say.
+    pub lit: Vec<[f64; 3]>,
 }
 
 /// A shape as it is uploaded: by itself, and turned and sized as `turned`
@@ -391,6 +395,7 @@ impl Glb {
                     high: floats(points.get("max"), [0.0; 3]),
                     material: int(p.get("material")).filter(|m| *m < self.materials.len()),
                     positions,
+                    normals: int(p.at("attributes").get("NORMAL")),
                     corners: int(p.get("indices")),
                 });
             }
@@ -489,7 +494,7 @@ impl Glb {
             let Some(mesh) = node.mesh else { continue };
             let m = if node.skin.is_some() { SAME } else { world };
             for (k, s) in self.meshes[mesh].shapes.iter().enumerate() {
-                let Some(faces) = self.faces(s, &m) else {
+                let Some((faces, lit)) = self.faces(s, &m) else {
                     continue;
                 };
                 out.push(Drawn {
@@ -497,15 +502,17 @@ impl Glb {
                     shape: (mesh, k),
                     material: s.material,
                     faces,
+                    lit,
                 });
             }
         }
         out
     }
 
-    /// A shape's faces once `m` has moved it: `None` when the file doesn't
-    /// hold them.
-    fn faces(&self, s: &Shape, m: &Mat) -> Option<Vec<[[f64; 3]; 3]>> {
+    /// A shape's faces once `m` has moved it, and the way each is lit: `None`
+    /// when the file doesn't hold them.
+    #[allow(clippy::type_complexity)]
+    fn faces(&self, s: &Shape, m: &Mat) -> Option<(Vec<[[f64; 3]; 3]>, Vec<[f64; 3]>)> {
         let points = self.numbers(s.positions)?;
         let points = points.as_chunks::<3>().0;
         let moved: Vec<[f64; 3]> = points
@@ -532,15 +539,22 @@ impl Glb {
             .map(|c| a(0, c) * (a(1, c + 1) * a(2, c + 2) - a(2, c + 1) * a(1, c + 2)))
             .sum::<f64>()
             < 0.0;
+        let normals = s.normals.and_then(|a| self.numbers(a)).unwrap_or_default();
+        let normals = normals.as_chunks::<3>().0;
         let mut faces = Vec::with_capacity(order.len() / 3);
+        let mut lit = Vec::new();
         for t in order.as_chunks::<3>().0 {
             let t = if mirrored { [t[0], t[2], t[1]] } else { *t };
             if t.iter().any(|i| *i >= moved.len()) {
                 return None;
             }
             faces.push(t.map(|i| moved[i]));
+            if normals.len() == moved.len() {
+                let n = [0, 1, 2].map(|k| t.iter().map(|i| normals[*i][k]).sum::<f64>());
+                lit.push([0, 1, 2].map(|r| m[r][0] * n[0] + m[r][1] * n[1] + m[r][2] * n[2]));
+            }
         }
-        Some(faces)
+        Some((faces, lit))
     }
 
     fn read_moves(&self) -> Result<Vec<Move>, String> {

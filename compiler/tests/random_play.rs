@@ -129,5 +129,22 @@ fn an_hour_in_one_go_says_what_never_stops_growing() {
     for game in ["steady", "left"] {
         let (passed, said) = hour(&format!("tests/random-play/{game}.rivet"));
         assert!(passed && said.contains("no faults"), "{said}");
+        // The least the server held at once, early and late.
+        let least = |from: f64, to: f64| {
+            said.lines()
+                .map(|l| {
+                    l.split_whitespace()
+                        .map_while(|w| w.parse().ok())
+                        .collect::<Vec<f64>>()
+                })
+                .filter(|row| row.len() > 4 && row[0] >= from && row[0] <= to)
+                .map(|row| row[3])
+                .fold(f64::MAX, f64::min)
+        };
+        let (early, late) = (least(6.0, 16.0), least(36.0, 46.0));
+        assert!(
+            late < early * 1.2,
+            "{game}: {early} MB, then {late} MB\n{said}"
+        );
     }
 }

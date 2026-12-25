@@ -303,8 +303,9 @@ pub client fn hear_struck() {
 }
 
 -- The eye of the missile: it growls the louder the nearer something warm comes to its middle, and sings when it holds that.
+-- Both stand 3 to 5 dB over the burner between 300 and 600 Hz: the song on a film, the growl worked out from that.
 pub client fn hear_eye(near: number, strong: number, holds: bool, ready: bool) {
-    growls?.set(if ready and not holds and near > 0 { 0.12 + near * 0.4 } else { 0 }, 0.85 + near * 0.3)
+    growls?.set(if ready and not holds and near > 0 { 0.3 + near * 0.55 } else { 0 }, 0.85 + near * 0.3)
     sings?.set(if ready and holds { 0.28 + math.clamp(math.log(math.max(strong, 1)) * 0.05, 0, 0.2) } else { 0 }, 1)
 }
 

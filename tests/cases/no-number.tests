@@ -1,0 +1,26 @@
+ok    numbers that are some
+FAIL  a size of no shots
+      stopped with an error: on Ana's side: no-number.rivet:5: Size of Part is set to 0 / 0, which is no number. Roblox takes it without a word, and the thing is gone or stays as it was. A frame can take 0 seconds, and two places can be one: ask before you divide
+      it printed:
+      [warning] Ana: no-number.rivet:5: Size of Part is set to 0 / 0, which is no number. Roblox takes it without a word, and the thing is gone or stays as it was. A frame can take 0 seconds, and two places can be one: ask before you divide
+        at no-number.rivet:5, in gauge
+        in the remote `gauge`
+FAIL  the way between two places that are one
+      stopped with an error: on Ana's side: no-number.rivet:10: CFrame of Part is set to 0 / 0, which is no number. Roblox takes it without a word, and the thing is gone or stays as it was. A frame can take 0 seconds, and two places can be one: ask before you divide
+      it printed:
+      [warning] Ana: no-number.rivet:10: CFrame of Part is set to 0 / 0, which is no number. Roblox takes it without a word, and the thing is gone or stays as it was. A frame can take 0 seconds, and two places can be one: ask before you divide
+        at no-number.rivet:10, in look
+        in the remote `look`
+FAIL  a light in no steps
+      stopped with an error: on Ana's side: no-number.rivet:15: Brightness of PointLight is set to 0 / 0, which is no number. Roblox takes it without a word, and the thing is gone or stays as it was. A frame can take 0 seconds, and two places can be one: ask before you divide
+      it printed:
+      [warning] Ana: no-number.rivet:15: Brightness of PointLight is set to 0 / 0, which is no number. Roblox takes it without a word, and the thing is gone or stays as it was. A frame can take 0 seconds, and two places can be one: ask before you divide
+        at no-number.rivet:15, in dim
+        in the remote `dim`
+FAIL  a bar of nothing
+      stopped with an error: on Ana's side: no-number.rivet:20: Size of Frame is set to 0 / 0, which is no number. Roblox takes it without a word, and the thing is gone or stays as it was. A frame can take 0 seconds, and two places can be one: ask before you divide
+      it printed:
+      [warning] Ana: no-number.rivet:20: Size of Frame is set to 0 / 0, which is no number. Roblox takes it without a word, and the thing is gone or stays as it was. A frame can take 0 seconds, and two places can be one: ask before you divide
+        at no-number.rivet:20, in fill
+        in the remote `fill`
+5 tests: 1 passed, 4 failed

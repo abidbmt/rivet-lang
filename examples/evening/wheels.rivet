@@ -1,6 +1,6 @@
 use rivet.act.{Nothing, RATE, Rules, Step, Thing, host, screen_of}
 use rivet.car.{Axle, CarMotion, Chassis, Land, Pedals, drive, stand_on}
-use keys.{Keys}
+use keys.{Keys, wanted_way}
 use numbers.{METRE, numbers}
 use people.{Evening}
 use truck.{MIDDLE, Truck, WHEEL, the_road}
@@ -208,7 +208,7 @@ client {
             return
         }
 
-        let walk = Keys.walk.GetState()
+        let walk = wanted_way()
         hands.gas = walk.Y
         hands.steer = walk.X
         hands.brake = Keys.climb.GetState()

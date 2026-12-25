@@ -1,6 +1,6 @@
 //! What a build can see of what goes wrong on Roblox without a word there:
-//! two faces in one place, which flicker, a shape that is inside out, and one
-//! larger than Roblox lets it be. `docs/guides/traps.md` tells the rest.
+//! two faces in one place, which flicker, a shape that is inside out, leaves
+//! that are lit from behind, and what is larger than Roblox lets it be. `docs/guides/traps.md` tells the rest.
 //!
 //! The files are looked at as they are (`in_files`). Blocks made in code are
 //! looked at where they stand once the game has begun on the stand-in server
@@ -15,7 +15,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use crate::assets::found::{Found, Holds};
-use crate::assets::glb::Glb;
+use crate::assets::glb::{Drawn, Glb};
 use faces::{Clash, Face, Sight, area, clashes, eyes, is_seen};
 
 /// The longest a part or a mesh is on Roblox, in studs: a part asked for more
@@ -68,13 +68,23 @@ fn named(names: &[&str]) -> String {
     }
 }
 
-fn in_glb(path: &str, glb: &Glb) -> Vec<String> {
+pub fn in_glb(path: &str, glb: &Glb) -> Vec<String> {
     let mut out = Vec::new();
     let (mut turned, mut wide) = (Vec::new(), Vec::new());
+    let (mut twice, mut behind) = (Vec::new(), Vec::new());
     let mut known = std::collections::HashSet::new();
     let drawn = glb.drawn();
     for d in drawn.iter().filter(|d| known.insert(d.shape)) {
-        let both_sides = d.material.is_some_and(|m| glb.materials[m].both_sides);
+        let look = d.material.map(|m| &glb.materials[m]);
+        let both_sides = look.is_some_and(|m| m.both_sides);
+        // A picture with holes shows from both sides on Roblox, asked or not.
+        let holes = look.is_some_and(|m| m.holes);
+        if (both_sides || holes) && back_to_back(d) > MANY {
+            twice.push(d.name.as_str());
+        }
+        if holes && lit_from_behind(d) > MANY {
+            behind.push(d.name.as_str());
+        }
         let long = |k: usize| {
             let all = || d.faces.iter().flatten().map(|p| p[k]);
             all().fold(f64::MIN, f64::max) - all().fold(f64::MAX, f64::min)
@@ -93,6 +103,20 @@ fn in_glb(path: &str, glb: &Glb) -> Vec<String> {
             if turned.len() == 1 { "has" } else { "have" },
         ));
     }
+    if !twice.is_empty() {
+        out.push(format!(
+            "{path}: warning: {} {} two faces in one place, back to back, which flicker: Roblox draws each from both sides there, and they are lit differently\n  help: move the two 0.02 studs apart where the file is made, or leave one of them out\n",
+            named(&twice),
+            if twice.len() == 1 { "has" } else { "have" },
+        ));
+    }
+    if !behind.is_empty() {
+        out.push(format!(
+            "{path}: warning: {} {} faces that are lit from behind: against the sun they are as bright as their sunny side\n  help: turn their normals to the side they look to where the file is made, as `kits/valley/art/src/heap.py` does with leaves\n",
+            named(&behind),
+            if behind.len() == 1 { "has" } else { "have" },
+        ));
+    }
     if !wide.is_empty() {
         out.push(format!(
             "{path}: warning: {} {} over 2,048 studs long, and Roblox makes no mesh longer\n  help: cut it into shapes of 2,048 studs or less, or make it smaller\n",
@@ -101,6 +125,58 @@ fn in_glb(path: &str, glb: &Glb) -> Vec<String> {
         ));
     }
     out
+}
+
+/// The share of a shape's faces, by their area, before it is told of them. It
+/// tells the files of the games that flickered or had white leaves (#708,
+/// #715, #722, #759, #764) from the same files once they were mended.
+const MANY: f64 = 0.1;
+
+/// Two faces no further apart than this, in studs, are in one place.
+const APART: f64 = 0.002;
+
+fn along(a: Point, b: Point) -> f64 {
+    let dot = |a: Point, b: Point| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    dot(a, b) / (dot(a, a) * dot(b, b)).sqrt().max(1e-300)
+}
+
+/// How much of a shape has its back in the place of its front, each lit in its
+/// own way.
+fn back_to_back(d: &Drawn) -> f64 {
+    let faces: Vec<Face> = (0u32..)
+        .zip(&d.faces)
+        .map(|(of, at)| Face {
+            at: *at,
+            of,
+            both_sides: true,
+        })
+        .collect();
+    let all: f64 = d.faces.iter().map(area).sum();
+    // One material: nobody can tell two apart that look one way.
+    let found = clashes(&faces, APART, |_, _| true);
+    let lit = |i: u32| d.lit.get(i as usize);
+    let differ = |c: &&Clash| {
+        lit(c.a)
+            .zip(lit(c.b))
+            .is_some_and(|(a, b)| along(*a, *b) < 0.9)
+    };
+    2.0 * found.iter().filter(differ).map(|c| c.area).sum::<f64>() / all.max(1e-300)
+}
+
+/// How much of a shape is lit as its other side should be.
+fn lit_from_behind(d: &Drawn) -> f64 {
+    let way = |t: &[Point; 3]| {
+        let [a, b] = [1, 2].map(|k| [0, 1, 2].map(|c| t[k][c] - t[0][c]));
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    };
+    let all: f64 = d.faces.iter().map(area).sum();
+    let wrong = d.faces.iter().zip(&d.lit);
+    let wrong = wrong.filter(|(t, lit)| along(way(t), **lit) < -0.1);
+    wrong.map(|(t, _)| area(t)).sum::<f64>() / all.max(1e-300)
 }
 
 /// The most a lone closed piece measures before it is taken for a sky or a
