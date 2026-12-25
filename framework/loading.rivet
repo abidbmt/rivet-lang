@@ -25,7 +25,7 @@ let SHOWN = 1.0             -- seconds each shape is drawn before the eye, at le
 let CALM = 0.5              -- seconds without a long frame or a new picture, before it opens
 let SMOOTH = 0.05           -- seconds, the longest frame that is calm
 let LOOKS = 0.1             -- seconds from one look at the pictures to the next
-let GROWS = 0.5             -- MB more for pictures than before: new ones came
+let GROWS = 0.1             -- MB more for pictures than before: new ones came. One of 256 pixels takes 0.17
 let LAST = 0.25             -- how much of the bar that wait has
 let RESTLESS = 3.0          -- seconds it waits for that calm at most: a slow device has long frames all the time
 let SETTLES = 2.0           -- seconds after the device finished a new picture, for the next: four at once came 0.6 apart
@@ -78,23 +78,32 @@ client let began = os.clock()
 -- them, and the shape is white. Minutes after their first use they come finished, and then their ids are never asked for
 -- (Studio, 2026-12-25).
 pub struct Pictures {
-    -- When one of them was last on its way, and how many had come.
+    -- When one of them was last on its way, how many are now, and how many have come, four for each shape.
     asked_at: number? = nil
+    on_way: int = 0
     came: int = 0
 
-    -- What all pictures take, in MB, and when that last grew.
+    -- What all pictures take, in MB, when that last grew, and how often since the first was asked for: once for each
+    -- shape that is finished, or less when two are at the same moment.
     took: number = 0
     grew_at: number = -1
+    grew: int = 0
 
     fn look(self, now: number, on_way: int, came: int, takes: number) {
         if on_way > 0 or came != self.came {
             self.asked_at = now
-            self.came = came
         }
+
+        self.on_way = on_way
+        self.came = came
 
         if takes > self.took + GROWS {
             self.grew_at = now
             self.took = takes
+
+            if self.asked_at != nil {
+                self.grew += 1
+            }
         }
 
         self.took = math.min(self.took, takes)
@@ -102,7 +111,8 @@ pub struct Pictures {
 
     fn there(self, now: number) -> bool {
         let asked = self.asked_at ?? return true
-        (self.grew_at > asked and now - self.grew_at > SETTLES) or now - asked > FINISHES
+        let all = self.on_way == 0 and self.grew >= self.came / 4 and now - self.grew_at > SETTLES
+        all or now - asked > FINISHES
     }
 }
 
@@ -148,7 +158,10 @@ pub client fn loaded() {
 client fn ask_for(wears: SurfaceAppearance) {
     for one in [wears.ColorMapContent, wears.NormalMapContent, wears.RoughnessMapContent, wears.MetalnessMapContent] {
         if let id = one.Uri {
-            picture_ids.push(id)
+            -- Many shapes may wear the same.
+            if not picture_ids.contains(id) {
+                picture_ids.push(id)
+            }
         }
     }
 }
