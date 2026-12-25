@@ -3,7 +3,8 @@
 //! every game stopped on the player's side, twelve seconds into a play.
 //!
 //! The crypt always, and each big game that a pull request changes
-//! (`RIVET_LONG=farm,crypt`); once a day all of them (`RIVET_LONG=every`).
+//! (`RIVET_LONG=farm,crypt`), also by a kit it wears or a file it links to
+//! (`RIVET_GAMES`); once a day all of them (`RIVET_LONG=every`).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -30,7 +31,8 @@ fn is_fault(line: &str) -> bool {
 #[test]
 fn games_play_themselves_without_a_fault() {
     let long = std::env::var("RIVET_LONG").unwrap_or_default();
-    let changed: Vec<&str> = long.split([',', ' ', '\n']).collect();
+    let worn = std::env::var("RIVET_GAMES").unwrap_or_default();
+    let changed: Vec<&str> = long.split(',').chain(worn.split(',')).collect();
 
     for game in GAMES {
         if game != "crypt" && long != "every" && !changed.contains(&game) {

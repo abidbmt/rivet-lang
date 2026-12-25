@@ -21,3 +21,5 @@ for part in copies("Hedge1", CFrame(12, 0, 40)) {
 | [credits.toml](credits.toml) | Whose pictures they are made from |
 
 After a change to a shape: `rivet assets examples/road <place id>` sends it to Roblox, and `python3 kits/valley/art/src/materials.py` writes the materials.
+
+After a change to the kit's code: `rivet check examples/road` and `rivet check examples/evening`. Each game keeps its own copy in `packages/`, that brings it up to date, and it is committed too. Without it GitHub's checks run the old code.

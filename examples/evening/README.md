@@ -58,6 +58,7 @@ Two and a half men of theirs for each seat of ours hold the five places. They gi
 - **A place is given up in order.** Two of theirs stay in the house and fire until the others are away, for up to 100 seconds, and go when one of them is hit.
 - **Nobody moves without a reason that has a name:** an order, fire from the side, nothing to get behind, nobody to be seen, or his turn to go in. Once in a good place he stays there and fires. Who has had nobody to fire at for a while looks over it for long, and doesn't bob.
 - **The way round is looked for**, not drawn: the one they see least of, to a place from which one sees into theirs. In the farm's fields they see about a fifth of it.
+- **Boards hide a man and stop nothing.** A bullet goes through the walls of the barn, the sheds and the rooms. So programs lie behind stone, bales and carts instead, and fire on for a moment at whoever runs behind boards before their eyes.
 - **Fire keeps heads down.** Whoever hears bullets pass stays down as long as they do. So numbers count for more than aim: programs miss 99 of 100 shots at 100 metres.
 - **The officer's program** sends three squads for the next place once it has held the last for four minutes and they are full, and leaves one to hold.
 
@@ -164,4 +165,4 @@ A soldier who walks, holds a rifle and fires is the library's, the same as the f
 
 ## Whose work is in it
 
-The carbine and the hands are the farm's: see [its list](../farm/README.md#whose-work-is-in-it). The sounds are the farm's recordings, set louder from far off, since the evening fights at 200 metres ([sounds.rivet](sounds.rivet)); their makers are in [credits.toml](credits.toml). The makers of the farm's and the valley's pictures stand in the credits of [their](../../kits/war/credits.toml) [kits](../../kits/valley/credits.toml). The truck's engine is the [road's](../road/README.md), worked out by a program.
+The carbine and the hands are the farm's: see [its list](../farm/README.md#whose-work-is-in-it). The sounds are the recordings of [the war's kit](../../kits/war), the shots set louder from far off, since the evening fights at 200 metres ([sounds.rivet](sounds.rivet)); their makers are in [credits.toml](credits.toml). The makers of the farm's and the valley's pictures stand in the credits of [their](../../kits/war/credits.toml) [kits](../../kits/valley/credits.toml). The truck's engine is the [road's](../road/README.md), worked out by a program.

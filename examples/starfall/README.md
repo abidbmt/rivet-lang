@@ -16,14 +16,14 @@ Keeper of the Sky. About 700 lines of Rivet, in eight files:
 | [look.rivet](look.rivet) | Colors |
 | [sounds.rivet](sounds.rivet) | The sounds, and what a landing, a gather and a pour show |
 | [meadow.rivet](meadow.rivet) | The night, the grass, the edge, the well and its pool, and the trees |
-| [sky.rivet](sky.rivet) | The entity structs `Star` and `Mote`, falling, landing, bouncing, gathering, and two tests |
+| [sky.rivet](sky.rivet) | `Star` and `Mote`, falling, landing, bouncing, gathering, and a test |
 | [gatherer.rivet](gatherer.rivet) | The saved `Gatherer` with its leaderboard columns, gathering, banking and knocks |
 | [screen.rivet](screen.rivet) | Each player's screen, and the shower's banner |
 | [main.rivet](main.rivet) | The start |
 
 ```sh
 cd compiler
-cargo run -- test ../examples/starfall     # the ten tests, off Roblox
+cargo run -- test ../examples/starfall     # the nine tests, off Roblox
 cargo run -- place ../examples/starfall    # build/place.rbxl: open it in Studio and press Play
 cargo run -- fmt --check ../examples/starfall
 python3 ../tests/roblox/run.py starfall    # two test players gather on real Roblox
@@ -33,60 +33,48 @@ Saving needs a published place with Studio access to API services on.
 
 The pains it removes (plan.md):
 
-36. **Fast code means awkward rewrites.** The fast layout, one list per field, is what an
-    `entity struct` is, so the game reads like code with a table per mote. A function given a mote
-    takes its slot beside it, from the loop:
+36. **Fast code means awkward rewrites.** Stars and motes are plain structs in plain lists. The build
+    makes each an array and writes `retain` into the loop, so nothing is written for speed:
 
 ```rivet
-pub entity struct Mote {
+pub struct Mote {
     at: Vector3
     speed: Vector3
     age: number = 0
     resting: bool = false
     part: Part? = nil
 }
-Mote.add(at: at, speed: speed, part: part)
-for mote in Mote {
+
+let motes: [Mote] = []
+
+motes.push(Mote(at: at, speed: speed, part: part))
+
+motes.retain(|mote| {
     mote.age += dt
+
     if mote.age > MOTE_LIFE {
         mote.part?.Destroy()
-        Mote.remove(mote)
-        continue
+        return false
     }
+
     drift(mote, dt)
-}
+    true
+})
 ```
 
 ```luau
--- what Rivet writes for the loop and for `drift`, at -O1
-for _19 = 1, Mote[1] do
-	local mote = _18[_19]
-	if mote then
-		Mote_age[_19] += dt
-		...
-		drift(mote, dt, _19)
-local function drift(mote, dt, mote_slot)
-	if not mote_slot then ... end    -- found once, when a caller didn't give it
-	if Mote_resting[mote_slot or rivet_slot(Mote, mote)] then
-	...
-	local at = Mote_at[mote_slot] + speed * dt
+-- what Rivet writes for the push and the fields, at -O1
+table.insert(motes, {at, speed, 0, false, part})
+...
+local mote_age: number = mote[3] + dt
+mote[3] = mote_age
 ```
 
-38. **Many small tables mean collector pauses.** 50,000 motes are a few columns, and a removed mote's
-    slot is used by the next one, so a frame of motes coming and going makes no new tables. On the
-    50,000-mote step ([bench/mote-step](https://github.com/abidbmt/rivet-lang/blob/afc07e2e24/bench/mote-step/README.md)) Rivet's slowest steps are
-    about the hand-written bar's, and a table per mote's are half again longer.
-
-A mote's handle is checked: reading one removed stops, naming the line, and a handle is never given
-twice, so an old one never reads a new mote. Moved after `Mote.remove(mote)`, the `Destroy` line
-would stop with:
-
-```text
-sky.rivet:183: this Mote was removed
-```
+38. **Many small tables mean collector pauses.** A mote is one small array, let go of when it goes
+    out. A thousand coming and going a second cost 0.07 ms a step on Roblox's servers.
 
 It also uses: 21 (the gatherer is saved), 40 (the screen and the leaderboard follow the dust), 28,
-31 and 35 (the rules' tests run off Roblox, the entity tests too).
+31 and 35 (the tests run off Roblox).
 
 Checked on real Roblox, 2026-12-14, through `tests/roblox/run.py starfall`: the meadow is built with
 its well, pool and 14 trees; it is night; two test players load with no dust; the leaderboard shows

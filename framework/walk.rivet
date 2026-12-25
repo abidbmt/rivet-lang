@@ -18,7 +18,7 @@
 --
 --     print("after a second they are at {body.at}")
 --
--- Change first: `Walking(walk_speed: 2.8, run_speed: 5.4)`, in metres a second. `Limits` is for what holds one body
+-- Change first: `Walking(walk_speed: 2.8, run_speed: 4.8)`, in metres a second. `Limits` is for what holds one body
 -- back: a wound with `limp`, being tired, hands that are busy.
 --
 -- A `Walker` is what is told of a body. A game holds one in its own struct, beside its own states, and calls
@@ -59,8 +59,9 @@ pub struct Walking {
     -- How many of the game's units a metre is. Roblox's stud is 0.28 metres.
     metre: number = 1 / 0.28
 
+    -- Metres a second. The run is that of people with a rifle and a load.
     walk_speed: number = 2.8
-    run_speed: number = 5.4
+    run_speed: number = 4.8
     crouch_speed: number = 1.4
     aim_speed: number = 1.7
 
@@ -69,7 +70,7 @@ pub struct Walking {
     side_share: number = 0.85
 
     full_speed_in: number = 0.28
-    full_run_in: number = 0.7
+    full_run_in: number = 1
     stop_in: number = 0.2
 
     crouch_in: number = 0.35

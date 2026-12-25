@@ -6,8 +6,9 @@ use harm.{launch}
 use numbers.{METRE, numbers}
 use played.{can_play}
 use soldier.{Soldier}
-use sounds.{BIRD, BREATH, CASE, CREAK, CROW, FLY, MAG_IN, MAG_OUT, ON_GRASS, PAIN, SELECT, SOUNDS, WHINE}
+use sounds.{SOUNDS}
 use war_kit.shapes.{Bits}
+use war_kit.sounds.{BIRD, BREATH, CASE, CREAK, CROW, FLY, MAG_IN, MAG_OUT, ON_GRASS, PAIN, SELECT, WHINE}
 
 -- What each of a player's keys does, and what they and the one beside them hear of it, for the tests.
 

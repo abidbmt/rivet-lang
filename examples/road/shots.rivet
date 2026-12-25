@@ -19,7 +19,7 @@ use view.{zoom, zooms}
 let STEP = 1 / 60
 let NEAR = 6             -- metres to the middle of a vehicle that it might hit
 
-client entity struct Tracer {
+struct Tracer {
     number: int
     shell: Shell
     at: Vector3
@@ -28,6 +28,8 @@ client entity struct Tracer {
     glow: Glow
     since: number = 0
 }
+
+client let tracers: [Tracer] = []
 
 -- What burns in the shell's tail, and the streak behind it.
 struct Glow {
@@ -224,7 +226,7 @@ pub client fn see(sight: Sight) {
             let mover = screen.at.thing(number) ?? return
             let kind = car_of(mover.near)?.model.table().turret?.shells[shell] ?? return
 
-            Tracer.add(number: number, shell: kind, at: at, velocity: way * fast, from: at, glow: glow())
+            tracers.push(Tracer(number: number, shell: kind, at: at, velocity: way * fast, from: at, glow: glow()))
         }
         Struck(at, how) => {
             let effect = match how {
@@ -250,13 +252,7 @@ client fn ours_at(at: Vector3) -> bool {
         return true
     }
 
-    for tracer in Tracer {
-        if mine_in(tracer.number) and (tracer.at - at).Magnitude < tracer.velocity.Magnitude * 0.3 {
-            return true
-        }
-    }
-
-    false
+    tracers.any(|tracer| mine_in(tracer.number) and (tracer.at - at).Magnitude < tracer.velocity.Magnitude * 0.3)
 }
 
 -- Whether it meets a vehicle where that is drawn, on the next stretch of its way.
@@ -296,7 +292,7 @@ client fn flies_on(tracer: Tracer) -> bool {
 }
 
 pub client fn draw_shots(dt: number) {
-    for tracer in Tracer {
+    tracers.retain(|tracer| {
         tracer.since += dt
         var flies = true
 
@@ -312,12 +308,12 @@ pub client fn draw_shots(dt: number) {
             }
 
             tracer.glow.ball.Destroy()
-            Tracer.remove(tracer)
 
-            continue
+            return false
         }
 
         let at = tracer.at + tracer.velocity * tracer.since
         put(tracer.glow, at, tracer.velocity, (at - tracer.from).Magnitude)
-    }
+        true
+    })
 }

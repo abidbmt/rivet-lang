@@ -50,12 +50,13 @@ fn of_farm(box: Box[Stuff]) -> Box[Stuff]? {
     only_farm.boxes.find(|its| near_each(its.at, at, 0.01) and math.abs(its.at.Y - at.Y) < 0.01 and (its.size - box.size).Magnitude < 0.01)
 }
 
--- A row of shapes that fills a box from one end to the other. `own` is how large one is by itself, in metres.
-fn row(dressed: Dressed, box: Box[Stuff], names: [string], own: Vector3) {
+-- A row of shapes that fills a box from one end to the other. `own` is how large one is by itself, in metres,
+-- and there is one every `apart` metres.
+fn row(dressed: Dressed, box: Box[Stuff], names: [string], own: Vector3, apart: number? = nil) {
     let size = box.size / METRE
     let along = size.X > size.Z
     let long = math.max(size.X, size.Z)
-    let count = math.max(math.round(long / own.X), 1)
+    let count = math.max(math.round(long / (apart ?? own.X)), 1)
     let each = long / count
     let scale = Vector3(each / own.X, size.Y / own.Y, math.min(size.X, size.Z) / own.Z)
     let foot = Vector3(box.at.X, box.bottom, box.at.Z) / METRE
@@ -95,7 +96,11 @@ let WALLS = ["Wall1", "Wall2", "Wall3"]
 let WALL = Vector3(2.9, 1.25, 0.72)
 let HEDGES = ["Low1", "Low2"]
 let HEDGE = Vector3(4.2, 1.8, 1.4)
-let EDGE = Vector3(4.6, 2.6, 1.8)
+
+-- As long as its bank is: its leaves reach further, and with a gap in the bank one sees through it.
+let EDGE = Vector3(3.9, 2.6, 1.8)
+let EDGE_APART = 4.6
+
 let BANKS = ["Hedge1Bank", "Hedge2Bank"]
 let BANK = Vector3(3.9, 0.87, 2.3)
 let BAGS = Vector3(3.33, 0.95, 0.87)
@@ -207,7 +212,7 @@ pub fn dress(field: Field) -> Dressed {
                 dressed.shaped.add(i)
             }
             Edge => {
-                row(dressed, box, ["Hedge1", "Hedge2"], EDGE)
+                row(dressed, box, ["Hedge1", "Hedge2"], EDGE, apart: EDGE_APART)
                 dressed.shaped.add(i)
             }
             Ground => {

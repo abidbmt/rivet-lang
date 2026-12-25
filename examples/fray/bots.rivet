@@ -1,5 +1,5 @@
 use moves.{BODY, MIDDLE, face_of, toward, seen_from}
-use fighters.{Fighter, Stance, Goal, Act, Shown, near, shown, move_of}
+use fighters.{Fighter, on_field, Stance, Goal, Act, Shown, near, shown, move_of}
 use combat.{act, pace}
 use field.{LONG, walled, clear_of_walls}
 
@@ -23,7 +23,7 @@ let nearby: [Fighter] = []
 fn alive(f: Fighter?) -> Fighter? {
     let one = f ?? return nil
 
-    if not Fighter.has(one) or one.stance is .Down {
+    if one.gone or one.stance is .Down {
         return nil
     }
 
@@ -42,11 +42,11 @@ pub fn foe_of(bot: Fighter) -> Fighter? {
 
 -- Counts, for each fighter, the bots fighting it now.
 pub fn count_attackers() {
-    for f in Fighter {
+    for f in on_field {
         f.attackers = 0
     }
 
-    for bot in Fighter {
+    for bot in on_field {
         if bot.player != nil {
             continue
         }
@@ -85,7 +85,7 @@ fn choose_foe(bot: Fighter) -> Fighter? {
         return best
     }
 
-    for other in Fighter {
+    for other in on_field {
         if other.side == bot.side or other.stance is .Down {
             continue
         }
@@ -310,7 +310,7 @@ fn steer(bot: Fighter, dt: number) {
 pub fn step_bots(dt: number, now: Moment) {
     count_attackers()
 
-    for bot in Fighter {
+    for bot in on_field {
         if bot.player != nil or bot.stance is .Down {
             continue
         }

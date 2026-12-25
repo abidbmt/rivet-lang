@@ -9,6 +9,7 @@
 | `lists.py` | A README with its list filled in from what each file says of itself: `docs/changed`, `docs/guides`, `framework`, `tests` |
 | `lines.py` | One sentence on each line in `language.md` and `docs/style.md`, so that a search gives back one sentence. Run it after a change to either; a line of prose over 400 characters fails `cargo test --test format` |
 | `stale.py` | What our own pages say that is no longer true: a file, a script or a name that is gone. A step of `lint`. `--folder /mnt/project-files` asks it of the project's folder: what waits for a pull request that landed, a date that passed, a request to the PC that is done |
+| `twice.py` | Twenty lines in a row that are the same in two games: a mend to one never reaches the other. What every game wants goes into `framework/`, what a few share into a folder of `kits/` that each adds with `rivet add`. A step of `lint`. `--lines 8` shows what comes near |
 | `said.py` | The owner's words, each with where it is kept, so none is forgotten: in the project's folder alone |
 | `luau-diff.py` | What a change does to a program's Luau, against main |
 | `rename-anvil.py` | Rivet renamed to Anvil, and a branch brought across the rename |

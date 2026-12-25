@@ -2,7 +2,6 @@ use again.{moment_again}
 use arena.{arena, screen}
 use harm.{launch}
 use rivet.eye.{eye_now}
-use measure.{looks}
 use numbers.{METRE, numbers}
 use rivet.others.{body_seen}
 use played.{can_play, fight_on}
@@ -12,6 +11,7 @@ use rivet.bullet.{shot}
 use rivet.worn.{model_of}
 use soldier.{fallen, start}
 use view.{away}
+use war_kit.measure.{looks}
 
 -- Whether a replay shows what a screen showed: every frame of the last seconds before a death, on the screen of
 -- whoever fell and of whoever shot, against the same moment of the replay.

@@ -5,7 +5,6 @@ use rivet.walk.{Settle}
 use arena.{screen}
 use death.{low_eye}
 use keys.{Keys, Low, reading, wanted_way}
-use measure.{pressed, put_right}
 use numbers.{numbers}
 use others.{shoulders, shoulders_yaw, stance_of}
 use soldier.{Hands, Near, facing}
@@ -13,6 +12,7 @@ use truck.{seat_at}
 use truck_seen.{truck_now}
 use twenty.{now}
 use valley.{Place}
+use war_kit.measure.{pressed, put_right}
 
 -- What a player sees through their soldier's eyes, and what their hands ask for.
 
