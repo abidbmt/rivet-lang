@@ -37,13 +37,18 @@ pub struct Eye {
 
 pub client fn eye_now() -> Eye {
     let camera = workspace.CurrentCamera ?? return Eye(from: Vector3.zero, ahead: Vector3.zAxis, pixels: 1000, corner: -1)
-    let size = camera.ViewportSize
-    let up = math.tan(math.rad(camera.FieldOfView) / 2)
+    eye_at(camera.CFrame, camera.FieldOfView)
+}
+
+-- What the camera would see there, so many degrees high.
+pub client fn eye_at(at: CFrame, view: number) -> Eye {
+    let size = workspace.CurrentCamera?.ViewportSize ?? Vector2(1920, 1080)
+    let up = math.tan(math.rad(view) / 2)
     let corner = math.sqrt(1 + (size.X / size.Y) ^ 2) * up
 
     Eye(
-        from: camera.CFrame.Position,
-        ahead: camera.CFrame.LookVector,
+        from: at.Position,
+        ahead: at.LookVector,
         pixels: size.Y / (2 * up),
         corner: 1 / math.sqrt(1 + corner * corner),
     )

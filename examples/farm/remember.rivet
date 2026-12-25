@@ -1,6 +1,6 @@
 use rivet.hands.{Load, load_of}
 use rivet.rifle.{FreeHand, at_scope}
-use rivet.others.{show_hit}
+use rivet.others.{Ahead, show_hit}
 use arena.{heard, screen}
 use numbers.{METRE}
 use shown.{hand}
@@ -67,10 +67,10 @@ pub client fn heard_then(from: number, till: number) -> [Noise] {
 }
 
 -- Who had been hit shortly before a moment, and how many seconds before it: they are still bent over it then.
-pub client fn hurt_before(moment: number) {
+pub client fn hurt_before(moment: number, ahead: Ahead? = nil) {
     for one in noises.filter(|one| one.clock <= moment and one.clock > moment - 2.5) {
         if let Struck(of, _, number, from, _, _) = one.noise {
-            show_hit(of, from, number, math.max(moment - one.clock, 0.001))
+            show_hit(of, from, number, math.max(moment - one.clock, 0.001), ahead)
         }
     }
 }
