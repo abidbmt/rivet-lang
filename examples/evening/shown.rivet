@@ -18,7 +18,7 @@ use rivet.sound.{play, play_shot}
 use soldier.{Soldier}
 use sounds.{CASE, SELECT, SOUNDS, THEIRS, WHINE}
 use told.{say}
-use valley.{my_field}
+use valley.{field}
 use view.{gun, held, shown}
 
 -- What a player sees and hears of the guns: the carbine in their own hands, the flash, what a bullet
@@ -95,7 +95,7 @@ pub client fn draw_shots(dt: number) {
         while one.due >= 1 {
             one.due -= 1
 
-            if let met = flies(round, my_field, screen.things(), |man| man.near.body.at, |man| limbs_met(stance_of(man))) {
+            if let met = flies(round, field, screen.things(), |man| man.near.body.at, |man| limbs_met(stance_of(man))) {
                 moments.show(round.came, || {
                     match met {
                         Wall(wall) => strike(wall.stuff, wall.at, wall.side)
@@ -136,12 +136,12 @@ client fn hear_shot(of: int, number: int, from: Vector3, way: Vector3) {
             }
         } else {
             if let gun = gun_of(of) {
-                let _ = flash(gun * CFrame(0, 0, -0.6 * METRE), |from, to| my_field.sees(from, to), night: sky.air().sun < 0)
-            } else if my_field.sees(workspace.CurrentCamera!.CFrame.Position, from) {
+                let _ = flash(gun * CFrame(0, 0, -0.6 * METRE), |from, to| field.sees(from, to), night: sky.air().sun < 0)
+            } else if field.sees(workspace.CurrentCamera!.CFrame.Position, from) {
                 flash_far(from)
             }
 
-            let end = my_field.struck(from, from + way * (HEARD * METRE))
+            let end = field.struck(from, from + way * (HEARD * METRE))
             let ours = screen.at.thing(of)?.near.side == .South
             play_shot(if ours { SOUNDS.shot } else { THEIRS }, from, way, flies: (end?.share ?? 1) * HEARD, by: of)
         }

@@ -5,7 +5,7 @@ use evening.{evening, ninety, plan, who_is}
 use north.{at_peace}
 use numbers.{METRE, numbers}
 use orders.{send}
-use valley.{field, my_field}
+use valley.{field}
 use ways.{ways}
 
 -- Sandbags, tried by a script.
@@ -18,7 +18,7 @@ fn stopped(at: Vector3, look: Vector3, up: number) -> bool {
 
 -- What a player's own machine says of a shot there.
 client remote fn ask_shot(from: Vector3, to: Vector3) {
-    say_shot(my_field.struck(from, to) != nil)
+    say_shot(field.struck(from, to) != nil)
 }
 
 var hers = false
