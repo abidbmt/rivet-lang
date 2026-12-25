@@ -833,6 +833,9 @@ client fn way_in() -> ScreenGui {
         ) {
             UICorner(CornerRadius: UDim(0, 6))
             UIPadding(PaddingLeft: UDim(0, 10), PaddingRight: UDim(0, 10))
+
+            -- As high as Roblox's top bar. Where that didn't come up, all of the screen counts as the bar.
+            UISizeConstraint(MaxSize: Vector2(math.huge, 54))
         }
 
         on press.Activated {
