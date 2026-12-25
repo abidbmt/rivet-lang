@@ -2,8 +2,9 @@ use arena.{heard, screen}
 use evening.{speaks}
 use numbers.{METRE, numbers}
 use others.{drawn_near}
-use rivet.sound.{play, say_aloud}
+use rivet.sound.{play}
 use rivet.walk.{Walker}
+use said.{say}
 use soldier.{Soldier, fallen}
 use sounds.{BREATH, Boots, GEAR_RUN, GEAR_WALK, MAG_IN, MAG_OUT, ON_GRASS, ON_STONE, ON_WOOD, PAIN, RELOADING}
 use valley.{field}
@@ -22,9 +23,6 @@ client fn heard_as(body: Walker) -> (number, number) {
     let loud = math.clamp(speed / numbers.man.walking.run_speed, 0.1, 1) * if body.crouch > 0.5 { 0.4 } else { 1 }
     (8 + 32 * loud, loud)
 }
-
--- Roblox's own voices of men: a Briton, two Americans and an Australian.
-client let VOICES = [1, 3, 5, 7]
 
 -- The steps each soldier has gone, as this screen shows them.
 client let paces: [int: int] = [:]
@@ -161,7 +159,7 @@ client {
             man.near.body.at + Vector3.yAxis * (1.6 * METRE)
         }
 
-        say_aloud(words, voice: VOICES[id % VOICES.len() + 1], place: place, speed: 1.1)
+        say(words, id, place)
     }
 
     heard.push(|sound| {

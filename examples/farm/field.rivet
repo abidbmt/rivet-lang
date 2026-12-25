@@ -11,7 +11,7 @@ pub enum Stuff {
     Steel
     Leaves
 
-    -- A bullet and a body pass what only hides.
+    -- A bullet passes what only hides.
     fn stops(self) -> bool {
         self != .Leaves
     }
@@ -34,7 +34,7 @@ let SLAB = 0.25
 pub type Field = Boxes[Stuff]
 
 pub fn farm() -> Field {
-    let field: Field = Boxes(ground: .Ground, stops: |stuff| stuff.stops())
+    let field: Field = Boxes(ground: .Ground, stops: |stuff| stuff.stops(), bars: |stuff| stuff == .Leaves)
     farmhouse(field)
     barn(field)
     yard(field)
@@ -155,7 +155,7 @@ fn yard(field: Field) {
     field.box(18.8, 2.4, -22, 4.8, 0.15, 4.4, .Wood)
 }
 
--- In from the west to the yard's gate, a hedge on both sides that hides you and stops nothing.
+-- In from the west to the yard's gate, a hedge on both sides that hides you and stops no bullet.
 fn lane(field: Field) {
     field.wall(-58, 2.8, -21, 2.8, 0, 1.9, 1.1, .Leaves, [Hole(along: 15, wide: 2.2, to: 1.9)])
     field.wall(-58, -2.8, -21, -2.8, 0, 1.9, 1.1, .Leaves, [Hole(along: 24, wide: 2.2, to: 1.9)])

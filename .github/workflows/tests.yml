@@ -9,7 +9,7 @@ on:
   pull_request:
   push:
     branches: [main]
-  # Once a day the longest tests run at every level of the compiler, not at -O1 alone.
+  # Once a day every test runs whole at every level of the compiler, not at -O1 alone.
   schedule:
     - cron: "20 3 * * *"
   workflow_dispatch:
@@ -110,7 +110,7 @@ jobs:
         if: env.SKIP == ''
         run: eval "$(sh tools/build-luau.sh)" && echo "RIVET_LUAU=$RIVET_LUAU" >> "$GITHUB_ENV"
 
-      # The longest tests (LONG in tests/cases.rs) and the cheaters run on main,
+      # A game's tests run whole (PATIENCE in tests/cases.rs), and the cheaters, on main
       # and in a pull request for the games it changes: its merge has main as
       # first parent.
       - name: The games it changes
@@ -125,7 +125,7 @@ jobs:
             # The games it doesn't change run at -O1 alone; main runs them at each level.
             echo "RIVET_QUICK=1" >> "$GITHUB_ENV"
             RIVET_LONG=$(git diff --name-only HEAD^1 HEAD -- examples | cut -d/ -f2 | sort -u | paste -sd, -)
-            echo "The longest tests of: ${RIVET_LONG:-no game}"
+            echo "Played whole: the tests of ${RIVET_LONG:-no game}"
           fi
           echo "RIVET_LONG=$RIVET_LONG" >> "$GITHUB_ENV"
 
@@ -160,7 +160,7 @@ jobs:
         env:
           PR: ${{ github.event.pull_request.number }}
         run: |
-          if [ -z "$PR" ]; then export RIVET_LONG=1; fi
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then export RIVET_LONG=every; elif [ -z "$PR" ]; then export RIVET_LONG=1; fi
           files=$(ls tests/*.rs)
           # A change of games or pages alone: only the tests that read some.
           if [ -n "$ONLY_READERS" ]; then

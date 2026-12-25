@@ -16,7 +16,7 @@ use rivet.window.{fit}
 -- small map to look and jump with, and how the war stands.
 
 let HIGH = 14               -- studs over a squad where its sign hangs
-let SIGN = Vector2(46, 20)
+let SIGN = Vector2(52, 24)
 let TOP = 62                -- pixels: below Roblox's own buttons
 let MAP = 210               -- pixels across the small map
 let ACROSS_STUDS = ACROSS * CELL
@@ -62,7 +62,7 @@ client fn new_sign() -> Sign {
         Size: UDim2(1, 0, 1, -3),
         BackgroundTransparency: 1,
         TextColor3: Color3(1, 1, 1),
-        TextSize: 14,
+        TextSize: 18,
         Font: .Sarpanch,
         Parent: frame,
     )
@@ -70,15 +70,19 @@ client fn new_sign() -> Sign {
     let bar = Frame(Position: UDim2(0, 0, 1, -3), BorderSizePixel: 0, Parent: frame)
 
     let plight = TextLabel(
-        Position: UDim2(0.5, 0, 1, 1),
+        Position: UDim2(0.5, 0, 1, 2),
         AnchorPoint: Vector2(0.5, 0),
-        Size: UDim2(0, 80, 0, 13),
-        BackgroundTransparency: 1,
-        TextStrokeTransparency: 0.3,
-        TextSize: 13,
+        AutomaticSize: .X,
+        Size: UDim2(0, 0, 0, 18),
+        BackgroundColor3: PAPER,
+        BackgroundTransparency: 0.25,
+        BorderSizePixel: 0,
+        TextSize: 16,
         Font: .Sarpanch,
         Parent: frame,
-    )
+    ) {
+        UIPadding(PaddingLeft: UDim(0, 5), PaddingRight: UDim(0, 5))
+    }
 
     Sign(frame: frame, edge: edge, text: text, bar: bar, plight: plight)
 }
@@ -109,6 +113,7 @@ client fn draw_sign(sign: Sign, squad: Shown, at: Vector3, picked: bool) {
     sign.bar.Size = UDim2(if wheels { squad.whole / 15 } else { squad.pinned / 3 }, 0, 0, 3)
     let (words, color) = plight_of(squad)
     sign.plight.Text = words
+    sign.plight.Visible = words != ""
     sign.plight.TextColor3 = color
     sign.bar.BackgroundColor3 = if wheels { STENCIL } else { AIM }
 }
@@ -313,10 +318,10 @@ pub client fn war() -> ScreenGui {
                 place_sign(.OreField)
             }
 
-            line(goal(), if by_touch { 15 } else { 18 }, STENCIL, 2)
+            line(goal(), if by_touch { 15 } else { 24 }, STENCIL, 2)
 
             if not by_touch {
-                line(count(), 14, STENCIL, 3)
+                line(count(), 18, STENCIL, 3)
             }
 
             -- On a small screen one of them at a time.
@@ -337,15 +342,18 @@ client fn line(text: string, size: int, color: Color3, order: int) -> TextLabel 
     TextLabel(
         LayoutOrder: order,
         Text: text,
-        Size: UDim2(1, 0, 0, 0),
-        AutomaticSize: .Y,
+        AutomaticSize: .XY,
         TextWrapped: true,
-        BackgroundTransparency: 1,
+        BackgroundColor3: PAPER,
+        BackgroundTransparency: 0.3,
+        BorderSizePixel: 0,
         TextColor3: color,
-        TextStrokeTransparency: 0.3,
         TextSize: size,
         Font: .Sarpanch,
-    )
+    ) {
+        UISizeConstraint(MaxSize: Vector2(if by_touch { 280 } else { 760 }, math.huge))
+        UIPadding(PaddingLeft: UDim(0, 10), PaddingRight: UDim(0, 10), PaddingTop: UDim(0, 2), PaddingBottom: UDim(0, 3))
+    }
 }
 
 client {

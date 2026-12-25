@@ -493,8 +493,10 @@ fn others_firing(bot: Bot) -> int {
     (firing[bot.target] ?? 0) - if bot.burst > 0 { 1 } else { 0 }
 }
 
--- How far from its line a bullet may pass a mate, and in how many seconds they may walk into it.
+-- How far from its line a bullet may pass a mate, how much more for each metre it flew, and in how many seconds
+-- they may walk into it.
 let ROOM = 1.1
+let STRAYS = 0.012
 let STEPS_IN = 0.35
 
 -- Whether a mate stands where the bullet goes, or walks into it. A bullet that misses flies on.
@@ -512,7 +514,8 @@ fn mate_ahead(man: Soldier, from: Vector3, to: Vector3) -> bool {
         [0, STEPS_IN].any(|soon| {
             let there = middle + other.near.body.velocity * soon
             let along = math.clamp((there - from).Dot(whole) / whole.Dot(whole), 0, 1)
-            along > 0 and (from + whole * along - there).Magnitude < ROOM * METRE
+            let flown = (there - from).Magnitude
+            along > 0 and (from + whole * along - there).Magnitude < ROOM * METRE + flown * STRAYS
         })
     })
 }
@@ -810,7 +813,8 @@ fn load(bot: Bot, now: Now) {
 }
 
 fn looks_along(bot: Bot) -> Vector3 {
-    CFrame.fromOrientation(bot.look.at.Y, bot.look.at.X, 0).LookVector
+    let body = bot.man.near.body
+    CFrame.fromOrientation(body.pitch, body.yaw, 0).LookVector
 }
 
 -- The trigger, in bursts: `turned` is how far the hands are off, and within `wide` they hit.

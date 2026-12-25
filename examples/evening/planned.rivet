@@ -1,7 +1,8 @@
 use arena.{arena}
-use evening.{evening}
+use evening.{evening, plan, who_is}
+use north.{add_band, at_peace, go}
 use numbers.{METRE}
-use people.{Evening, Trooper}
+use people.{Evening, Order, Trooper}
 use places.{posts}
 use plans.{line_before}
 use scouts.{new_scout, seen_of}
@@ -24,9 +25,30 @@ fn gets_off(evening: Evening) {
 
     for (i, man) in evening.of_squad(1).enumerate() {
         let at = (truck * CFrame(Vector3(if i % 2 == 0 { 1 } else { -1 }, 0, 4 + i * 0.5) * METRE)).Position
-        arena.at.thing(man.id)!.near.body.at = Vector3(at.X, 0, at.Z)
-        man.at = arena.at.thing(man.id)!.near.body.at
+        puts(man, Vector3(at.X, 0, at.Z))
     }
+}
+
+-- From now on, everything somebody says.
+fn heard(evening: Evening) -> [string] {
+    let said: [string] = []
+    let says = evening.says
+
+    evening.says = |who, text| {
+        said.push(text)
+        says(who, text)
+    }
+
+    said
+}
+
+fn says_one(said: [string], what: string) -> bool {
+    said.any(|text| string.find(text, what, 1, true) != nil)
+}
+
+fn puts(man: Trooper, at: Vector3) {
+    arena.at.thing(man.id)!.near.body.at = at
+    man.at = at
 }
 
 fn lies_open(man: Trooper) -> bool {
@@ -63,14 +85,7 @@ test("before the farm there is a line to fire from, and a way round it that they
 test("a squad has a plan within five seconds, and nobody climbs, stands in a mate or lies in the open without a reason") {
     gets_off(evening)
     let squad = evening.squads[1]
-    let said: [string] = []
-    let says = evening.says
-
-    evening.says = |who, text| {
-        said.push(text)
-        says(who, text)
-    }
-
+    let said = heard(evening)
     var met: number? = nil
     var decided: number? = nil
     var climbs = 0
@@ -115,8 +130,91 @@ test("a squad has a plan within five seconds, and nobody climbs, stands in a mat
     print("a plan after {decided! - met!} seconds, {climbs} climbs, {inside / 10} s in a mate, {open / 10} s in the open")
     print(said.join("\n"))
     expect(decided! - met! < 5)
-    expect(said.any(|text| string.find(text, "round them by the") != nil))
+    expect(says_one(said, "round them by the"))
     expect(climbs == 0)
     expect(inside < 20)
     expect(open < 50)
+}
+
+test("a mate tells the player by name where to lie, and then whom to fire at") {
+    let ana = await join("Ana")
+    await task.wait(8)
+    let me = who_is(ana)!
+    let name = me.first_name()
+    let said = heard(evening)
+    gets_off(evening)
+
+    for man in evening.of_squad(1) {
+        man.seat = 0
+        man.boards = false
+        evening.state_changed(man)
+    }
+
+    -- She stays where she got off.
+    for _ in 1..40 {
+        await task.wait(1)
+
+        if says_one(said, "{name}, over here!") {
+            break
+        }
+    }
+
+    expect(says_one(said, "{name}, over here!"))
+
+    -- And now she lies beside whoever called her, and only looks.
+    let mate = evening.of_squad(1).find(|man| man.minds == me.id)!
+    puts(me, mate.place() + metres(0, 1.5))
+
+    for _ in 1..40 {
+        await task.wait(1)
+
+        if says_one(said, "{name}, fire at that one") {
+            break
+        }
+    }
+
+    print(said.join("\n"))
+    expect(says_one(said, "{name}, fire at that one"))
+}
+
+test("whoever holds a place watches each side of it, and lets them come near before anybody fires") {
+    at_peace(evening, plan)
+    let squad = evening.squads[1]
+    let men = evening.of_squad(1)
+    let goal = Place.Farm.at()
+    let said = heard(evening)
+    evening.truck.run = Run(from: DROP, to: DROP, began: -1000)
+
+    for (i, man) in men.enumerate() {
+        man.seat = 0
+        man.boards = false
+        puts(man, goal + metres(-10, i * 3 - 12))
+        evening.state_changed(man)
+    }
+
+    let leader = evening.leader(1)!
+    leader.paper.orders.push(Order(id: evening.new_id(), squad: 1, verb: .Hold, way: [goal], by: 100000))
+    await task.wait(5)
+    expect(squad.scheme is .Hold)
+    expect(says_one(said, "watch the north") and says_one(said, "the south"))
+
+    -- Eight of theirs on the road, from the east.
+    let theirs = add_band(evening, .Farm, metres(60, 0), 8)
+    go(evening, theirs, .Farm, false, ways)
+    let fired = || men.any(|man| man.fired > 0)
+
+    for _ in 1..900 {
+        await task.wait(0.1)
+
+        if squad.came != nil and not squad.quiet {
+            break
+        }
+
+        expect(not fired())
+    }
+
+    expect(says_one(said, "Nobody fires yet"))
+    await task.wait(15)
+    print(said.join("\n"))
+    expect(says_one(said, "Fire!") and fired())
 }

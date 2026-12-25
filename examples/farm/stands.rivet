@@ -3,7 +3,7 @@ use field.{Field, Stuff}
 use numbers.{METRE}
 use pieces.{Stood, chance, near_to, one_of}
 use rivet.boxes.{Box}
-use soil.{Area, lane_at, off_path, off_road, soil_at, track_at}
+use soil.{ROOFED, lane_at, off_path, off_road, soil_at, track_at}
 
 -- What stands on the farm for the eye: a shape of the kit for each box of field.rivet, and what grows between them.
 -- The boxes stay the rule: they say what stops a body and a bullet, and a wall that is moved there moves here.
@@ -32,13 +32,6 @@ let PIECE = 2.4         -- metres of wall or hedge in one shape
 let EDGE_PIECE = 11.0
 let SIDE = 60
 
--- The house, the barn and the shed.
-let ROOFED = [
-    Area(west: 3.8, north: -10.2, east: 16.2, south: -1.8),
-    Area(west: -20.2, north: -27.2, east: -9.8, south: -9.8),
-    Area(west: 16.5, north: -24.1, east: 21.1, south: -19.9),
-]
-
 pub fn shown_as(box: Box[Stuff]) -> Shown {
     let at = box.at / METRE
     let size = box.size / METRE
@@ -56,7 +49,7 @@ pub fn shown_as(box: Box[Stuff]) -> Shown {
         Stone => if near_to(size.Y, 1.15) and near_to(thick, 0.45) { .Wall } else if near_to(size.Y, 2.6) { .Edge } else if in_barn(at) { .Barn } else { .Grey }
         Leaves => if near_to(size.X, 3.4) { .Crown } else { .Hedge }
         Wood => if near_to(size.X, 0.55) and near_to(size.Y, 3.2) { .Trunk } else if in_barn(at) and (near_to(size.X, 1.2) or thick > 3) { .Barn } else if thick < 0.31 { .Boards } else { .Grey }
-        Steel | Ground => .Grey
+        _ => .Grey
     }
 }
 
@@ -358,27 +351,4 @@ pub fn tuft_at(field: Field, x: number, z: number) -> Stood? {
     let name = one_of(["GrassA", "GrassB", "GrassA", "GrassB", "GrassLow", "GrassLow", "Dandelion", "Dock"], chance(x, z, 25))
     let turned = CFrame.Angles(0, chance(x, z, 26) * 2 * math.pi, 0)
     Stood(name: name, at: turned + Vector3(x, 0, z), size: Vector3.one * (0.6 + chance(x, z, 27) * 0.45))
-}
-
--- Each window and door of the house, seen from inside: where its middle is, how wide it is and how high. The box over
--- the opening says where one is.
-pub fn lights(field: Field) -> [(CFrame, number, number)] {
-    let found: [(CFrame, number, number)] = []
-
-    for box in field.boxes {
-        let size = box.size / METRE
-
-        if shown_as(box) != .House or box.stuff != .Stone or not near_to(math.min(size.X, size.Z), 0.4) or size.Y > 0.9 {
-            continue
-        }
-
-        let at = box.at / METRE
-        let window = near_to(size.Y, 0.75)
-        let high = if window { 1.2 } else { 2.1 }
-        let middle = Vector3(at.X, box.bottom / METRE - high / 2, at.Z)
-        let inward = if size.X > size.Z { Vector3(0, 0, -6 - at.Z) } else { Vector3(10 - at.X, 0, 0) }
-        found.push((CFrame.lookAlong(middle + inward.Unit * 0.52, inward), math.max(size.X, size.Z), high))
-    }
-
-    found
 }

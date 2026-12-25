@@ -14,12 +14,14 @@
 | `roblox-run.py` | A run on real Roblox, for some seconds, or of a Luau file |
 | `roblox-template.py` | The test place as the owner saved it, the template of every place they get |
 | `places.py` | Every place the owner plays, built from main with its version in the name; what is new in each; and which build is theirs. `look` lists what a new player reads in the first half minute, `keys farm` what each key changes on their screen, and `long farm` whether the game holds ever more. A key or an action goes on the owner's page only once it was seen to do what the page says. `try my-game out.rbxl` makes any place for a film or a test: always with this, since a place without the owner's template has no sky, and the template's baseplate is taken out here, for a game with its own ground (`--baseplate` keeps it) |
+| `watch.py` | A game filmed here, without Studio or the owner's PC: `python3 tools/watch.py examples/farm --play first --seconds 180` lets `watch/farm-first.rivet` play it as somebody new and writes `farm.mp4`, `farm.jpg` (a picture every five seconds) and `farm.txt` (what the screen said, and when it was black, frozen or without a word) into the game's `build/`. Three minutes take about three. It shows the game's own shapes, places, moves and screens; light, materials, sound, frame rates and feel still need real Roblox |
 | `roblox-archive-run.py` | A game built into an archive, run by Roblox from a saved version of the test place, which it then saves back |
 | `roblox-api.py` | Roblox's API for the compiler, [compiler/roblox/](../compiler/roblox/README.md) |
 | `roblox-tells.py` | Which of Roblox's properties tell when they change, asked of a real server, for `compiler/roblox/tells.txt` |
 | `roblox-watch.py` | The daily watch's run on today's server: `api.txt` moved to its build, every game's checks there |
 | `platform-age.py` | The log's age, at session start |
 | `cldr.py` | `framework/language.rivet` and `compiler/src/text/cldr.rs`, each language's plurals, numbers, lists and ordinals, from CLDR |
+| `see_through.py` | Whether one can look through a shape in a .glb: missing backs, by lines of sight from all around |
 
 ## Sharing Roblox's limits
 

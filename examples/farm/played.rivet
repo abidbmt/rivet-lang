@@ -495,8 +495,10 @@ test("over the yard's wall, in through a window, and out of one above") {
     expect(out.Z > -1 and out.Y == 0)
 }
 
-test("a hedge lets a body through, and a high wall doesn't") {
-    let through = await lead(metres(-50, 0, 5), [metres(-50, 0, 0)])
+test("nobody walks into a hedge or over a high wall, and a hedge has gaps") {
+    let kept = await lead(metres(-50, 0, 5), [metres(-50, 0, 0)], climb: true)
+    expect(kept.Z > 3.3)
+    let through = await lead(metres(-43, 0, 5), [metres(-43, 0, 0)])
     expect(through.Z < 0.5)
     let stopped = await lead(metres(0, 0, 58), [metres(0, 0, 64)], climb: true)
     print(stopped)

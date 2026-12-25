@@ -1,0 +1,84 @@
+use calls.{direction, order, where_is}
+use numbers.{METRE, numbers}
+use people.{Evening, Known, Squad, Trooper}
+use ways.{Ways}
+
+-- What a squad does about a player among them. Programs know the plan, and a player only hears it. So whoever is nearest
+-- tells them their part of it by name: where to lie, whom to fire at, and when they go together.
+
+let BESIDE = 7      -- metres from a mate who lies behind something: near enough
+let LEFT = 25       -- whoever is farther from him has gone with others
+let AGAIN = 11      -- seconds until they are spoken to again
+let IDLE = 5        -- who hasn't fired for so long is shown somebody to fire at
+let WAITS = 15      -- metres a player may be behind the mate who takes them along
+let WAITS_FOR = 8   -- and the seconds he waits for them
+
+pub fn mind_players(evening: Evening, ways: Ways, squad: Squad, foes: [Known]) {
+    for player in evening.of_squad(squad.number) {
+        if player.player == nil or player.leads() or not player.on_foot() or evening.clock - player.told < AGAIN {
+            continue
+        }
+
+        -- The same one all along, so that they aren't called here and there. Only a player who went along with those who
+        -- go round has one of them.
+        let mates = evening.of_squad(squad.number).filter(|man| man.player == nil and not man.busy())
+        let goes = |man: Trooper| squad.scheme is .Round and man.job == .Round
+        let along = mates.find(|man| goes(man) and (man.at - player.at).Magnitude < BESIDE * METRE)
+        let stay = mates.filter(|man| not goes(man))
+        let near = stay.find(|man| man.minds == player.id) ?? stay.least(|man| (man.place() - player.at).Magnitude) ?? continue
+        let mate = if along != nil and (near.place() - player.at).Magnitude > LEFT * METRE { along } else { near }
+
+        for man in mates {
+            if man.minds == player.id {
+                man.minds = 0
+            }
+        }
+
+        mate.minds = player.id
+
+        if let text = word_for(evening, ways, squad, player, mate, foes) {
+            player.told = evening.clock
+            order(evening, squad, mate, text)
+        }
+    }
+}
+
+fn word_for(evening: Evening, ways: Ways, squad: Squad, player: Trooper, mate: Trooper, foes: [Known]) -> string? {
+    let name = player.first_name()
+    let far = (mate.place() - player.at).Magnitude / METRE
+
+    if mate.job == .Round and squad.scheme is .Round {
+        return if far < 3 * BESIDE { "{name}, stay behind me, and keep low!" } else { nil }
+    }
+
+    match squad.scheme {
+        March | Look => return nil
+        Hold if far > BESIDE and evening.clock - squad.since < 25 => return "{name}, over here! You watch the {direction(mate.watches ?? Vector3.xAxis)} with me."
+        Hold if squad.quiet => return nil
+        Cover | Round(_) if far > BESIDE => return "{name}, over here! Down, beside me!"
+        In if far > WAITS => return "{name}, with me! We go in!"
+        _ => {}
+    }
+
+    if evening.clock - player.fired < IDLE {
+        return nil
+    }
+
+    let eye = player.at + Vector3(0, 1.6 * METRE, 0)
+    let reach = numbers.fighting.fires * METRE
+    let foe = foes.find(|foe| evening.clock - foe.seen < 4 and (foe.at - player.at).Magnitude < reach and ways.field.sees(eye, foe.at + Vector3(0, foe.up * METRE, 0))) ?? return nil
+
+    -- Each of them once.
+    if foe.id == player.foe {
+        return nil
+    }
+
+    player.foe = foe.id
+    "{name}, fire at that one: {where_is(player.at, foe)}!"
+}
+
+-- Whether somebody waits before he goes on, for the player he takes along.
+pub fn waits_for(evening: Evening, man: Trooper) -> bool {
+    let player = evening.man(man.minds) ?? return false
+    player.on_foot() and (player.at - man.at).Magnitude > WAITS * METRE and evening.clock - man.placed < WAITS_FOR
+}

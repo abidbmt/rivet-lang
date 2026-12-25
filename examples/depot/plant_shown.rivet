@@ -5,6 +5,7 @@ use factory.{Item, Why, Belt}
 use shown.{step_now}
 use march.{STEP}
 use look.{drawn, item_color, SHOT}
+use shots.{draw_blast}
 
 -- What a player sees of the machines: their own side's belts with what lies on them, why a machine stands
 -- still, and the shells in the air. The server says only what was put on a belt or taken from it; where each
@@ -183,27 +184,18 @@ pub client remote fn see_shells(shells: [ShellView]) {
     }
 }
 
--- A shell flies in a bow, and where it lands a ball of fire grows and is gone.
+-- A shell flies in a bow, and where it lands the earth goes up.
 client fn draw_shell(shell: Flying) -> bool {
     let share = (os.clock() - shell.start) / shell.lasts
 
-    if share < 1 {
-        let high = (shell.to - shell.from).Magnitude / 3
-        shell.part.Position = shell.from.Lerp(shell.to, share) + Vector3(0, 6 + high * 4 * share * (1 - share), 0)
-        return true
-    }
-
-    let burns = (share - 1) * shell.lasts / 0.5
-
-    if burns > 1 {
+    if share >= 1 {
         shell.part.Destroy()
+        draw_blast(shell.to)
         return false
     }
 
-    let wide = 6 + 30 * math.sqrt(burns)
-    shell.part.Size = Vector3(wide, wide, wide)
-    shell.part.Position = shell.to
-    shell.part.Transparency = burns
+    let high = (shell.to - shell.from).Magnitude / 3
+    shell.part.Position = shell.from.Lerp(shell.to, share) + Vector3(0, 6 + high * 4 * share * (1 - share), 0)
     true
 }
 

@@ -45,7 +45,8 @@ struct Dials {
 
 client let dials = Dials()
 
-client fn words(name: string, at: UDim2, side: Enum.TextXAlignment, size: int) -> TextLabel {
+-- What is a sentence stands on a dark strip; numbers are light on the world, with a dark rim.
+client fn words(name: string, at: UDim2, side: Enum.TextXAlignment, size: int, strip: bool = false) -> TextLabel {
     let label = TextLabel(
         Name: name,
         AnchorPoint: Vector2(if side == .Right { 1 } else if side == .Center { 0.5 } else { 0 }, 0.5),
@@ -53,10 +54,10 @@ client fn words(name: string, at: UDim2, side: Enum.TextXAlignment, size: int) -
         Size: UDim2(0, 0, 0, size + 8),
         AutomaticSize: .X,
         BackgroundColor3: Color3.new(0, 0, 0),
-        BackgroundTransparency: 0.5,
+        BackgroundTransparency: if strip { 0.6 } else { 1 },
         BorderSizePixel: 0,
         TextColor3: GREEN,
-        TextStrokeTransparency: 0.2,
+        TextStrokeTransparency: if strip { 0.6 } else { 0 },
         TextSize: size,
         TextXAlignment: side,
         Font: .Code,
@@ -138,7 +139,7 @@ pub client fn build_dials() {
     words("right", UDim2(0.5, 300, 0.5, 38), .Left, 24).Parent = screen
     words("ahead", UDim2(), .Center, 20).Parent = screen
     words("power", UDim2(0.5, -300, 0.5, 72), .Right, 24).Parent = screen
-    let help = words("help", UDim2(0.5, 0, 1, -40), .Center, 26)
+    let help = words("help", UDim2(0.5, 0, 1, -40), .Center, 26, true)
     help.TextColor3 = Color3.fromRGB(240, 240, 240)
     dials.screen = screen
     build_dark(gui)
@@ -146,8 +147,8 @@ pub client fn build_dials() {
     -- What one has to read stays readable, however dark it gets.
     let over = ScreenGui(Name: "Over", ResetOnSpawn: false, IgnoreGuiInset: true, DisplayOrder: 6, Parent: gui)
     help.Parent = over
-    words("news", UDim2(0.5, 0, 0.16, 0), .Center, 34).Parent = over
-    let warning = words("warning", UDim2(0.5, 0, 0.3, 0), .Center, 40)
+    words("news", UDim2(0.5, 0, 0.16, 0), .Center, 34, true).Parent = over
+    let warning = words("warning", UDim2(0.5, 0, 0.3, 0), .Center, 40, true)
     warning.TextColor3 = RED
     warning.Parent = over
 }
