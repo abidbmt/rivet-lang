@@ -101,7 +101,7 @@ In the copy of the place, before play begins:
 workspace:SetAttribute("KeepsRun", true)
 ```
 
-Bring the whole output of both sides as `{0}-output.txt`, each line with its time, and every line with `RIVET-HERE` whole: about 0.6 MB a minute. A later question to this run is answered from them: `python3 tools/here.py {0} --at 12`.
+Bring the whole output of both sides as `{0}-output.txt`, each line with its time, and every line with `RIVET-HERE` whole: about 0.9 MB a minute. A later question to this run is answered from them: `python3 tools/here.py {0} --at 12`.
 """
 
 

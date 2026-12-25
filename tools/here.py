@@ -16,7 +16,8 @@ A test on the owner's PC keeps all of itself, so what one asks afterwards needs 
     python3 tools/here.py 91-farm-things-6 --at 72 --eye "at 10 5 20 to 0 5 0"      from another place than the player's eye
     python3 tools/here.py 91-farm-things-6 --at 72 --eye "on Truck from 0 6 20"     beside a thing of that name
 
-Its seconds are the request's own, from the words of its `From:` line on.
+Its seconds are the request's own, from the words of its `From:` line on. What the film's screen says is the game's as it
+opens: what stood on the player's screen then is in told.txt, with who shot whom, from where, and each error.
 
 How a line in the log is made stands in framework/here.rivet, above `print_part`. A short one of another kind, such as a
 number that was moved, is listed as it is.
