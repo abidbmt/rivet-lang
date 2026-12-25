@@ -1,6 +1,7 @@
 use rivet.loading.{loading}
 use arena.{screen}
 use numbers.{numbers}
+use soldier.{Side}
 use rivet.window.{fit, room}
 
 -- The one line of words on the screen. Everything else a player has to see or hear for themselves.
@@ -54,6 +55,14 @@ client fn told() -> ScreenGui {
     }
 }
 
+-- What a side is known by.
+pub fn colour_of(side: Side) -> string {
+    if side == .South { "grey" } else { "brown" }
+}
+
+-- So many seconds are enough to read the first words, for whoever walks at once.
+let READS = 8
+
 client {
     let gui = await Players.LocalPlayer!.PlayerGui ?? return
 
@@ -66,17 +75,21 @@ client {
             await task.wait(0.2)
         }
 
-        let colour = if screen.own()!.near.side == .South { "grey" } else { "brown" }
-        let theirs = if colour == "grey" { "brown" } else { "grey" }
+        let side = screen.own()!.near.side
+        let (colour, theirs) = (colour_of(side), colour_of(if side == .South { .North } else { .South }))
         let words = "Take the farm with your side and hold it for {numbers.fighting.holds_for // 60} minutes. You wear {colour}, the enemy wears {theirs}."
         line = words
 
-        -- It stays until they are on their way: who starts the game may still look elsewhere.
-        while loading or screen.hands.legs.walk == Vector2.zero {
+        while loading {
             await task.wait(0.2)
         }
 
-        await task.wait(1.5)
+        await task.wait(READS)
+
+        -- Who starts the game may still look elsewhere: it stays until they are on their way.
+        while screen.hands.legs.walk == Vector2.zero {
+            await task.wait(0.2)
+        }
 
         if line == words {
             silent()
@@ -87,4 +100,26 @@ client {
 story("whose side you are on") {
     line = "You wear grey, the enemy wears brown."
     told()
+}
+
+-- What stands there once the farm is to be seen.
+client remote fn told_now() -> string {
+    if loading { "" } else { line }
+}
+
+test("whoever walks from the first moment still has time to read the first words, and then they go") {
+    numbers.fighting.a_side = 0
+    let ana = await join("Ana")
+    hold(ana, .W)
+    var seconds = 0.0
+
+    for _ in 1..50 {
+        await task.wait(0.5)
+
+        if string.find(await told_now(ana), "Take the farm") != nil {
+            seconds += 0.5
+        }
+    }
+
+    expect(seconds >= READS - 1 and seconds < READS + 2)
 }

@@ -6,6 +6,7 @@ use bots.{begin_all, farm_goes_to}
 use field.{outside}
 use numbers.{METRE, numbers}
 use soldier.{Side, Soldier, fallen, start}
+use told.{colour_of}
 use view.{away}
 
 -- What the fight is for: the farm. The side with more men in it takes it, and has it until the other side has more.
@@ -90,7 +91,7 @@ fn clock(seconds: int) -> string {
 }
 
 fn who(side: Side, mine: Side) -> string {
-    if side == mine { "Your side" } else { "The other side" }
+    "{if side == mine { "Your side" } else { "The enemy" }} ({colour_of(side)})"
 }
 
 pub fn standing_of(farm: Farm, mine: Side) -> string {
@@ -98,7 +99,7 @@ pub fn standing_of(farm: Farm, mine: Side) -> string {
         return "{who(won, mine)} has won the farm. It begins again at the walls"
     }
 
-    let holder = farm.holder ?? return "Nobody holds the farm"
+    let holder = farm.holder ?? return "Nobody holds the farm. You wear {colour_of(mine)}"
     "{who(holder, mine)} holds the farm: {clock(farm.held_by(holder))} of {clock(numbers.fighting.holds_for)}"
 }
 
@@ -158,12 +159,12 @@ test("who stands in the farm alone takes it, keeps it when they leave, and wins 
     other.kept().home = Vector3(0, 0, -50) * METRE
     start(other)
     await task.wait(2)
-    expect(standing_of(farm, .South) == "Nobody holds the farm")
+    expect(standing_of(farm, .South) == "Nobody holds the farm. You wear grey")
 
     one.near.body.at = Vector3(0, 0, 0)
     await task.wait(2.1)
     expect(farm.holder == .South and farm.south >= 2)
-    expect(standing_of(farm, .North) == "The other side holds the farm: 0:0{farm.south} of 0:10")
+    expect(standing_of(farm, .North) == "The enemy (grey) holds the farm: 0:0{farm.south} of 0:10")
 
     other.near.body.at = Vector3(5, 0, 5) * METRE
     await task.wait(1.1)
