@@ -1,5 +1,7 @@
 use evening_clock.{seconds}
 use numbers.{METRE}
+use rivet.motor.{Held, Motor, MotorSound, run_motor}
+use rivet.sound.{Recording}
 use weather.{daylight}
 use wheels.{TRUCK, truck_here}
 
@@ -31,8 +33,30 @@ asset struct Recorded {
     engine: Sound
 }
 
-client var engine: Sound? = nil
-client var fast = 0.0
+client var engine: MotorSound? = nil
+client var was = 0.0
+client var load = 0.0
+
+-- Its gears, by the metres a second at which the driver takes the next one, and how fast the motor turns in them.
+let GEARS = [0, 3, 6, 9.5, 14]
+let IDLE = 850
+let CHANGES = 1250       -- turns a minute just after the next gear is in
+let MOST = 2300
+
+fn turns_at(speed: number) -> number {
+    if speed < 0.3 {
+        return IDLE
+    }
+
+    for i in 2..GEARS.len() {
+        if speed < GEARS[i] {
+            let share = (speed - GEARS[i - 1]) / (GEARS[i] - GEARS[i - 1])
+            return math.lerp(if i == 2 { IDLE } else { CHANGES }, MOST, share)
+        }
+    }
+
+    MOST
+}
 
 -- Where the truck is in this frame.
 pub client fn truck_now() -> CFrame {
@@ -109,25 +133,20 @@ client {
         round.push(part(Vector3(0.3, 0.9, 0.9), dark, shape: .Cylinder))
     }
 
-    let sound = Recorded.engine.Clone() ?? return
-    sound.RollOffMode = .InverseTapered
-    sound.RollOffMinDistance = 4 * METRE
-    sound.RollOffMaxDistance = 250 * METRE
-    sound.Parent = pieces[2].part
-    sound.Play()
-    engine = sound
+    let recorded = Recording(file: Recorded.engine, near: 4, carries: 250)
+    engine = run_motor(Motor(pulls: [Held(recording: recorded, turns: 2000)]), || (now * CFrame(0, METRE, -2 * METRE)).Position)
 }
 
 pub client fn draw_truck(dt: number) {
     let (here, motion) = truck_here() ?? return
     now = here
     speed = motion.speed.Magnitude / METRE
-    fast = math.lerp(fast, speed, math.min(dt * 4, 1))
 
-    if let sound = engine {
-        sound.PlaybackSpeed = 0.45 + fast / 11 * 0.75
-        sound.Volume = 0.16 + fast / 11 * 0.3
-    }
+    -- It pulls while the truck gains speed, and half as hard to keep it.
+    let gains = (speed - was) / math.max(dt, 0.001)
+    was = speed
+    load = math.lerp(load, if speed < 0.3 { 0 } else { math.clamp(0.5 + gains * 0.4, 0.15, 1) }, math.min(dt * 3, 1))
+    engine?.set(turns_at(speed), load, loud: 0.2 + 0.3 * load)
 
     let dark = daylight(seconds()) < DUSK
 
