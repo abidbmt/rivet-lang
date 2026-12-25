@@ -502,7 +502,7 @@ client fn draw(dt: number) {
         if inside_view {
             let seat = seat_of(felt_now)
             show_cockpit(around, eye, near.stick, dt)
-            show_glass(eye, camera.CFrame.Position, body, near.inside, seen)
+            show_glass(eye, camera.CFrame.Position, body, near.inside, near.gun, seen)
             show_screens(body, near.inside, seen, too_low(seat) or too_slow(seat), dt)
         } else {
             hide_cockpit(around)
@@ -540,11 +540,10 @@ client fn draw(dt: number) {
     let warning = if near.gun.falls > 0 { "SHOT DOWN" } else if near.pilot.out > 0 { "YOU FAINTED: too hard a pull for too long" } else if near.pilot.tired > 0.4 and load > 5 { "EASE OFF: {math.round(load)} g" } else { "" }
     show_news(if os.clock() < news_until { news } else { ring_says }, warning)
 
-    show_sight(camera, points, its, beside, near.gun, os.clock() - hit_at)
-
     -- The numbers lie on the glass while one looks through it, and in the helmet when one looks elsewhere.
     let through = camera.CFrame.LookVector.Angle(at.LookVector) < math.rad(26)
     let shown_on = if not inside_view { Shown.Outside } else if through { Shown.Glass } else { Shown.Helmet }
+    show_sight(shown_on, camera, points, its, beside, near.gun, os.clock() - hit_at)
     let help = if all_keys { help_text(by_mouse, grips, friends) } else { hint_of(near, body, target, range, at, dt) }
     show_dials(shown_on, camera, body, near.inside, throttle, if by_mouse and not grips { aim } else { nil }, if by_mouse and grips { grip } else { nil }, seen, help, dt)
 

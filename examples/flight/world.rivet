@@ -9,6 +9,9 @@ use units.{STUD}
 client var origin = Vector3.zero
 client var here_cell = Vector3(1e9, 0, 1e9)
 
+-- When the middle last moved, for the output.
+client var jumped: number? = nil
+
 asset struct Land {
     @file("art/land.glb")
     shapes: Model
@@ -53,7 +56,7 @@ let ROOM = 420
 -- How far one sees: there the sea is as light as the sky over it.
 pub let SEES = 34000 / STUD
 
-let SEA = Color3.fromRGB(22, 58, 82)
+let SEA = Color3.fromRGB(12, 46, 74)
 let HAZE = Color3.fromRGB(190, 212, 218)
 let CLOUD = Color3.fromRGB(226, 232, 238)
 
@@ -63,6 +66,7 @@ let LARGER = 100
 struct Isle {
     part: Part
     middle: Vector3
+    drawn: Vector3 = Vector3(1e9, 0, 0)
 }
 
 client let world = Folder(Name: "World", Parent: workspace)
@@ -165,9 +169,9 @@ client fn build_sea() {
         wave.Material = .Sand
         wave.MaterialVariant = "Sea"
 
-        -- They end softly.
-        let out = math.max(math.abs(k % 11 - 5), math.abs(k // 11 - 5))
-        wave.Transparency = math.clamp((out - 2) * 0.25, 0, 1)
+        -- They end softly, in a circle.
+        let out = Vector2(k % 11 - 5, k // 11 - 5).Magnitude
+        wave.Transparency = math.clamp((out - 1) * 0.22, 0, 1)
         waves.push(wave)
     }
 
@@ -186,13 +190,13 @@ client fn build_sea() {
         TextureSpeed: 0,
         LightEmission: 1,
         LightInfluence: 0,
-        Segments: 1,
+        Segments: 24,
         FaceCamera: false,
         Color: ColorSequence(Color3.fromRGB(255, 238, 208)),
         Transparency: NumberSequence([
             NumberSequenceKeypoint(0, 1),
-            NumberSequenceKeypoint(0.3, 0.45),
-            NumberSequenceKeypoint(0.6, 0.35),
+            NumberSequenceKeypoint(0.3, 0.55),
+            NumberSequenceKeypoint(0.6, 0.45),
             NumberSequenceKeypoint(1, 1),
         ]),
         Parent: bed,
@@ -247,24 +251,42 @@ client fn move_shine(at: Vector3) {
 -- Before anything else of a frame: where the world is around `at`.
 -- Gives whether the middle that all is drawn from moved.
 pub client fn move_world(at: Vector3, speed: Vector3) -> bool {
+    if let since = jumped {
+        print("world: the middle moved, that frame took {math.round((os.clock() - since) * 1000)} ms")
+        jumped = nil
+    }
+
     let cell = Vector3(math.floor(at.X / CELL), 0, math.floor(at.Z / CELL))
     let far = (at - origin).Magnitude > FAR
 
     if far {
-        origin = Vector3(snapped(at.X, FAR), snapped(at.Y, FAR), snapped(at.Z, FAR))
+        -- Ahead of the aircraft, so that it flies 8 km before the next: a move of all there is costs a frame.
+        let ahead = at + (if speed.Magnitude > 1 { speed.Unit * (FAR * 0.75) } else { Vector3.zero })
+        origin = Vector3(snapped(ahead.X, 1024), snapped(ahead.Y, 1024), snapped(ahead.Z, 1024))
+        jumped = os.clock()
         here_cell = Vector3(1e9, 0, 1e9)
     }
 
     if cell != here_cell {
         here_cell = cell
 
-        -- Of all the places where an island comes again, the nearest.
+        let parts: [Instance] = []
+        let places: [CFrame] = []
+
+        -- Of all the places where an island comes again, the nearest. Only what has a new one is moved.
         for isle in isles {
             let off = at - isle.middle
-            isle.part.CFrame = CFrame(isle.middle + Vector3(snapped(off.X, AROUND), 0, snapped(off.Z, AROUND)) - origin)
+            let to = isle.middle + Vector3(snapped(off.X, AROUND), 0, snapped(off.Z, AROUND)) - origin
+
+            if to != isle.drawn {
+                isle.drawn = to
+                parts.push(isle.part)
+                places.push(CFrame(to))
+            }
         }
 
-        move_clouds(at, origin)
+        move_clouds(at, origin, parts, places)
+        workspace.BulkMoveTo(parts, places, .FireCFrameChanged)
     }
 
     if let water = sea {
