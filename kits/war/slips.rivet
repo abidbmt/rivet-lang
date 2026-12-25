@@ -1,0 +1,21 @@
+use rivet.metre.{METRE}
+use rivet.rifle.{FreeHand}
+
+-- Who is shot down lets the rifle sink, and the arms with it, about the shoulders.
+
+-- So many seconds after it began, nothing is seen of it any more.
+pub let SLIPS = 0.55
+
+-- What takes the rifle, the hands and the shoulders from where they were held to where they are `gone` seconds later.
+pub client fn slipped(gun: CFrame, gone: number) -> CFrame {
+    let from = workspace.CurrentCamera!.CFrame.Position - Vector3.yAxis * (0.3 * METRE)
+    let turns = CFrame.fromAxisAngle(gun.RightVector, -1.3 * gone) * CFrame.fromAxisAngle(gun.LookVector, 0.5 * gone)
+    CFrame(from - Vector3.yAxis * ((1.2 + 3.5 * gone) * gone * METRE)) * turns * CFrame(-from)
+}
+
+-- What the free hand does, moved along.
+pub client fn along(free: FreeHand, sinks: CFrame) -> FreeHand {
+    let loose = free.copy()
+    loose.at = sinks * free.at
+    loose
+}

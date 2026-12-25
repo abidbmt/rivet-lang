@@ -21,6 +21,7 @@ use war_kit.clips.{IDLE, LOOK, RAISE, RELOAD, RELOAD_EMPTY}
 use war_kit.soil.{Soil}
 use war_kit.country.{startle}
 use war_kit.measure.{answered}
+use war_kit.slips.{SLIPS, along, slipped}
 use war_kit.sounds.{CASE, SELECT, WHINE}
 use war_kit.{Stuff}
 
@@ -44,23 +45,33 @@ asset struct Weapon {
     carbine: Folder
 }
 
-client var hand: Hand? = nil
+pub client var hand: Hand? = nil
 
-pub client fn draw_gun() {
+-- For how long the rifle has slipped out of the hands of a player who is shot down.
+client var slips = 0.0
+
+pub client fn draw_gun(dt: number) {
     let hand = hand ?? return
     let rifle = screen.own()?.own()?.rifle ?? return
 
-    if shown.doing is not .Up {
+    match shown.doing {
+        Up => slips = 0
+        Down(_) | Fallen(_) => slips += dt
+        Carried(_) | Riding(_) => slips = math.huge
+    }
+
+    if slips > SLIPS {
         hand.put_away()
         return
     }
 
-    hand.hold_up(shown.arms, gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at, arms_from, free)
+    let sinks = slipped(gun, slips)
+    hand.hold_up(shown.arms, sinks * gun, numbers.man.gun, load_of(rifle), screen.hands.gun.trigger, os.clock() - hand.shot_at, sinks * arms_from, along(free, sinks))
     hand.look_through(rifle.scope, at_scope(held, rifle.scope), numbers.man.gun)
 
     if hand.sounds(shown.arms) {
         after(0.4) {
-            say(by_feel(rifle, numbers.man.shooting), 1.6)
+            say("The magazine: {by_feel(rifle, numbers.man.shooting)}", 2.4)
         }
     }
 }
@@ -167,7 +178,7 @@ client fn hear_shot(of: int, number: int, from: Vector3, way: Vector3) {
             }
         } else {
             if let gun = gun_of(of) {
-                let _ = flash(gun * CFrame(0, 0, -0.6 * METRE), |from, to| field.sees(from, to), night: sky.air().sun < 0)
+                let _ = flash(gun * CFrame(numbers.man.gun.muzzle), |from, to| field.sees(from, to), night: sky.air().sun < 0)
                 blow_up(site, from, way)
             } else if field.sees(workspace.CurrentCamera!.CFrame.Position, from) {
                 flash_far(from)
