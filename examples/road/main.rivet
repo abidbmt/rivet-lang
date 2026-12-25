@@ -19,7 +19,7 @@ use things.{Mover}
 use told.{tell}
 use umpire.{umpire}
 use view.{look}
-use world.{build, draw_valley, laid}
+use world.{build, draw_valley}
 
 -- Three to a car, and a road to the farm that the other side holds.
 
@@ -36,7 +36,6 @@ arena.run()
 sky.go(hour: 15.5, pace: 0)
 sky.turn(Weather(cloud: 0.25, sees: 9000, wind: Vector3(3, 0, 1)), over: 0)
 let herons: [int] = []
-client let NEAR = 14            -- stretches of the ground: as far as the first bend
 
 -- The first seat without a player. Programs take the others. Whoever gets a new car begins at its gun, with somebody to
 -- fire at.
@@ -93,17 +92,13 @@ client {
     UserInputService.MouseBehavior = .LockCenter
     UserInputService.MouseIconEnabled = false
 
-    -- The rest of the valley is laid while one drives.
+    -- All of it: from the first seat one sees as far as the hills behind the valley.
     load() {
-        while laid < NEAR {
-            await task.wait()
-        }
+        await build(ground)
     }
 
     spawn {
         await loaded()
         sees_valley()
     }
-
-    await build(ground)
 }

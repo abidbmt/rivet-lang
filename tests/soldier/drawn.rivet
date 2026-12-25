@@ -16,15 +16,18 @@ let how = Handling()
 
 let HIPS = 1
 let HEAD = 5
+let LEFT_THIGH = 14
 let LEFT_KNEE = 15
 let LEFT_FOOT = 16
+let RIGHT_THIGH = 18
 let KNEE = 19
 let RIGHT_FOOT = 20
 
 -- Seconds of walking one way, and what comes of each frame after the first second.
-fn walked(way: Vector2, crouch: bool, seconds: number, frame: fn(Pose, Person)) {
+fn walked(way: Vector2, crouch: bool, seconds: number, frame: fn(Pose, Person), sight: bool = false) {
     let near = Person()
     near.arms.grip = .Ready
+    near.arms.aims = sight
     let figure = Drawn()
     let hands = WalkHands(there: true, walk: way, crouch: crouch)
 
@@ -59,6 +62,25 @@ test("sideways and backwards, a foot is always down") {
         })
 
         expect(flies == 0)
+    }
+}
+
+test("backwards the knees bend, and the legs don't do the splits") {
+    -- Four people who walked and ran backwards: the thighs 16 to 54 degrees apart, and never over 21 behind the hips.
+    for sight in [false, true] {
+        var widest = 0.0
+        var behind = 0.0
+
+        walked(Vector2(0, -1), false, 4, |pose, near| {
+            let ahead = CFrame.Angles(0, near.body.yaw, 0).LookVector
+            let left = math.deg(math.asin((pose.joints[LEFT_KNEE].Position - pose.joints[LEFT_THIGH].Position).Unit.Dot(ahead)))
+            let right = math.deg(math.asin((pose.joints[KNEE].Position - pose.joints[RIGHT_THIGH].Position).Unit.Dot(ahead)))
+            widest = math.max(widest, math.abs(left - right))
+            behind = math.max(behind, -left, -right)
+        }, sight: sight)
+
+        expect(widest > 16 and widest < 56)
+        expect(behind < 21)
     }
 }
 

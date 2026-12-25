@@ -218,8 +218,11 @@ def copy_of(game, play, seconds, walls=False, job=None, skip=()):
     rust = open(os.path.join(ROOT, "compiler/src/standin.rs")).read()
     screens = re.search(r'const ON_A_SCREEN: &str = "(.*?)";', rust, re.S)[1].replace("\\\n", " ")
     screens = re.sub(r"\s+", " ", screens) + " Enum.UserInputType Enum.UserInputState"
+    # Whoever plays before the first one's eyes: a play names them after `joins:`.
+    others = re.findall(r"^-- .*\bjoins: (.+)", code, re.M) if play else []
+    others = "".join(f'    let _ = await join("{name}")\n' for line in others for name in line.split(", "))
     with open(os.path.join(folder, "watched.rivet"), "w") as f:
-        plays = f"    await task.wait({seconds})\n"
+        plays = f"{others}    await task.wait({seconds})\n"
         if walls:
             plays = WALLS.format(times=max(1, (seconds - 5) // (WALKS + 5)), walks=WALKS)
         if job:

@@ -7,6 +7,10 @@ use takes.{BIRD_AT, BODY_AT, BOLT_HOME_AT, BREATH_AT, CASE_AT, CLOTH_AT, CRACK_A
 asset struct Heard {
     @id(96302625048760)
     sheet: Sound
+
+    -- A carbine as it sounds from 50 metres and from 300.
+    @id(71266782888610)
+    far: Sound
 }
 
 client fn some(takes: [(number, number)], loud: number, near: number = 2, carries: number = 40, says: Says = .Little, warns: number = 0, hushes: number = 0) -> Recording {
@@ -30,29 +34,40 @@ client fn answers(field: Recording, yard: [(number, number)], room: [(number, nu
     answer
 }
 
--- For a moment all else gives way to a shot, the player's own most of all.
-pub client fn shot(takes: [(number, number)], loud: number, hushes: number, speed: number = 1) -> Recording {
+-- For a moment all else gives way to a shot, the player's own most of all. `falls` is in decibels each time the distance
+-- doubles.
+pub client fn shot(takes: [(number, number)], loud: number, hushes: number, speed: number = 1, falls: number = 3.6) -> Recording {
     let made = some(takes, loud, near: 12, carries: 900, says: .Some, hushes: hushes)
     made.speed = speed
+    made.falls = falls
+    made
+}
+
+-- The same from far off.
+pub client fn far_shot(takes: [(number, number)], loud: number, hushes: number, falls: number) -> Recording {
+    let made = shot(takes, loud, hushes, falls: falls)
+    made.file = Heard.far
     made
 }
 
 -- What the place answers to it, and the bullet itself as it passes.
-pub client fn rings(loud: number) -> Recording {
-    answers(some(RING_OPEN_AT, loud, near: 12, carries: 900), RING_YARD_AT, RING_ROOM_AT)
+pub client fn rings(loud: number, falls: number = 3.6) -> Recording {
+    let field = some(RING_OPEN_AT, loud, near: 12, carries: 900)
+    field.falls = falls
+    answers(field, RING_YARD_AT, RING_ROOM_AT)
 }
 
 pub client fn crack(loud: number) -> Recording {
     some(CRACK_AT, loud, near: 400, carries: 900, says: .Some, hushes: 5)
 }
 
--- The carbine as its own player hears it, and as `shot` has it for everybody else.
-pub client fn gun_sounds(shot: Gunshot) -> GunSounds {
+-- The carbine as its own player hears it, with so loud an echo, and as `shot` has it for everybody else.
+pub client fn gun_sounds(shot: Gunshot, echo: number = 0.8) -> GunSounds {
     GunSounds(
         shot: shot,
         -- With its echo it stays under the limiter, which would squeeze it, but for a hair in a room.
         own_shot: some(OWN_AT, 0.75, says: .Some, hushes: 14),
-        tail: answers(some(TAIL_OPEN_AT, 0.8, hushes: 1), TAIL_YARD_AT, TAIL_ROOM_AT),
+        tail: answers(some(TAIL_OPEN_AT, echo, hushes: 1), TAIL_YARD_AT, TAIL_ROOM_AT),
         bolt: own(EJECT_AT, 0.4),
         bolt_home: own(BOLT_HOME_AT, 0.5),
         dry: own(DRY_AT, 0.6),
