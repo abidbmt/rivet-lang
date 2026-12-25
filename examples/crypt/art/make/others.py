@@ -93,7 +93,7 @@ def bearer():
     m=add(body,parts[1][1]); kd=np.asarray(looks(g,1,1024)[0].convert('RGB'),'f4')
     robe=looks(g,0,1024); body_l=looks(g,1,1024); c=dyed(robe[0],(158,58,28),40,.35,1.6); b=np.asarray(body_l[0].convert('RGB'),'f4'); orm=np.asarray(body_l[2],'f4'); notsteel=1-orm[...,2]/255; brown=dyed(body_l[0].convert('RGB'),(92,62,46),42,.25,2.2,notsteel*.75); brown=Image.fromarray(np.clip(np.asarray(brown,'f4')*np.where(orm[...,2:]>128,1.0,1.15),0,255).astype('u1'))
     G,sh=mesh(WORK+'/obja/glb/a9e99a47.glb'); s=sh[1]; v=s['v']; c0=(v.min(0)+v.max(0))/2; print('shield',np.ptp(v,axis=0)); look=atlas([(brown,body_l[1],body_l[2]),(c,robe[1],robe[2]),tuple(i.convert('RGB') for i in looks(G,1,1024)),(KN,KNN,KNR)],[(0,0),(1024,0),(0,1024),(1024,1024)],2048)
-    v=(v-c0)*(.82/np.ptp(v[:,1])); v=np.stack([v[:,2],v[:,1],v[:,0]],1) if np.ptp(v[:,0])<np.ptp(v[:,2]) else v; board=dict(v=v,t=s['i'],uv=spot(inside(s['uv'],s['i']),(0,1024),1024,2048),w=np.eye(len(ORDER))[np.zeros(len(v),int)]); board['n']=normals(board['v'],board['t']); board=smaller(board,.22); np.save(WORK+'/board.npy',board['v'])
+    v=(v-c0)*(.82/np.ptp(v[:,1])); v=np.stack([v[:,2],v[:,1],-v[:,0]],1) if np.ptp(v[:,0])<np.ptp(v[:,2]) else v; board=dict(v=v,t=s['i'],uv=spot(inside(s['uv'],s['i']),(0,1024),1024,2048),w=np.eye(len(ORDER))[np.zeros(len(v),int)]); board['n']=normals(board['v'],board['t']); board=smaller(board,.22); np.save(WORK+'/board.npy',board['v'])
     # The boss looks away from him: it is where the board is furthest from its rim.
     r=np.hypot(board['v'][:,0],board['v'][:,1]); mid=board['v'][r<.08][:,2]; rim=board['v'][r>.35][:,2]
     if mid.mean()>rim.mean() if abs(mid).max()==mid.max() else False: board['v']=board['v']*[-1,1,-1]

@@ -9,19 +9,24 @@
 
 ```sh
 python3 site/page.py              # what changed since it was last published; it exits 1 when the page is behind
-python3 site/page.py build        # site/build/, every file of it, and which differ from what is published: a minute and a half
+python3 site/page.py publish      # builds and checks main's newest green commit, and prints the call that publishes it: three minutes
+python3 site/page.py published    # after that call: writes down what is published now
+```
+
+`publish` needs a checkout with nothing uncommitted, and comes back to its branch by itself. It waits for the checks that run on main, so don't wait for them first. Then make the call it prints: `publish_files` is a tool of the session's, which no script can call.
+
+To see a change of your own before it lands:
+
+```sh
+python3 site/page.py build        # site/build/, from the files as they are here: a minute and a half
 node site/check.js                # every link lands, every sample and small game compiles, a search finds: under a minute
 ```
 
-Then publish it, from main:
-
-1. `get_artifact` with the slug gives the version that is live.
-2. `publish_files` with that as `base_version`: the files the build lists under "to publish", each at its path in `site/build/` (`docs/docs-tour.json`), and in `remove` those under "to remove".
-3. `python3 site/page.py published` writes down what the published page is made from, in `/mnt/project-files/rivet/page.json`, which the first two commands read.
+Every file but index.html has its contents' hash in its name, `docs/docs-tour.1f0c9a2b7d.json`, and index.html says which it reads. So a publish adds files and never changes one, and a page that somebody has open goes on reading its own. The publish after it takes the old ones away. `/mnt/project-files/rivet/page.json` holds what is published, and what goes next.
 
 ## The page
 
-One file, `page/index.html`, which `page.py` gives the list of pages and games. It reads the docs' markdown itself, a page at a time: `docs/<page>.json`, and all of them, `docs.json`, for the search. The compiler and the playground's editor load behind the page being read, so its text never waits for them.
+One file, `page/index.html`, which `page.py` gives the list of pages and games. It reads the docs' markdown itself, a page at a time (`docs/<page>`), and all of them (`docs.json`) for the search. The compiler and the playground's editor load behind the page being read, so its text never waits for them.
 
 Its addresses are plain names, which the artifact's address keeps: `#docs` (the start), `#docs-tour-01-first-script` (a page of the docs, its path without `.md`, `/` as `-`; a folder's README is the folder), `#docs-guides-players--the-leaderboard` (a heading on it, named as GitHub names it), `#docs-forms` (language.md), `#docs-reference-act` (framework/act.md), `#docs-reference-witness` (framework/witness.md), `#playground`, `#games`, `#fray` (a large game), `#fray-beside`, `#fray-mistakes`.
 

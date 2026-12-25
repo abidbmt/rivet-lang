@@ -107,6 +107,12 @@ client fn put_up_farm(world: Folder) {
     for model in [Shapes.house.Clone()] {
         for one in model.GetDescendants() {
             if let part = one as? BasePart {
+                -- The trunks of the farm's own far trees came with its house. Here other hills stand behind it.
+                if string.find(part.Name, "FarTrunk") != nil {
+                    part.Destroy()
+                    continue
+                }
+
                 finished(part)
                 part.CFrame += FARM
             }
@@ -122,13 +128,6 @@ client fn put_up_farm(world: Folder) {
 
         if let part = farm_copied(one) {
             part.CFrame += FARM
-
-            -- The yard's puddles are as dull as the river: this sky would paint them bright blue.
-            if string.find(part.Name, "Pool") != nil {
-                part.Reflectance = 0.05
-                part.Color = Color3.fromRGB(54, 60, 48)
-            }
-
             part.Parent = world
         }
     }

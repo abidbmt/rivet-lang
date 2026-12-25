@@ -170,10 +170,11 @@ pub synced var numbers = Numbers(
             weight: 1,
             on_sight: 0.3,
 
-            -- A bullet that passes within so many metres shakes the arms, by this much, for so long.
-            passes_within: 1.6,
-            shaken_by: 0.4,
-            calm_in: 2.5,
+            -- A bullet that passes within so many metres shakes the arms: by this much right at the ear, by a quarter of it
+            -- that far off. Many add up, to 1, and that takes so long to calm.
+            passes_within: 2.4,
+            shaken_by: 0.55,
+            calm_in: 3.5,
             flinch: 26,
         ),
 

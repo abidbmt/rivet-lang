@@ -368,6 +368,24 @@ let slime = Enemy(name: "Slime")
 slime.hurt(30)
 ```
 
+### A field of its own file
+
+`@private` before a field: only the struct's own file reads it or sets it. [Methods](tour/05-structs.md#methods)
+
+```rivet,new
+struct Fuel {
+    @private
+    litres: number = 0
+
+    fn fill(self, litres: number) {
+        self.litres = math.min(self.litres + litres, 50)
+    }
+}
+
+let tank = Fuel()
+tank.fill(80)
+```
+
 ### `value struct`
 
 The same when its values are the same, so it can be a map's key. [Value structs](tour/05-structs.md#value-structs)

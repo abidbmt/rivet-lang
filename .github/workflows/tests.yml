@@ -134,6 +134,23 @@ jobs:
         working-directory: compiler
         run: cargo test --test cases tests_written_in_rivet
 
+      # Roblox draws only the front of a triangle. The bodies with bones that a pull request changes, and every one once a day.
+      - name: No body is open from behind, in any pose
+        if: env.SKIP == '' && matrix.part == 'games'
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          bodies=$(grep -rl JOINTS_0 --include='*.glb' examples kits || true)
+          if [ -n "$PR" ]; then
+            bodies=$(printf '%s\n' "$bodies" | grep -x -F "$(git diff --name-only HEAD^1 HEAD -- '*.glb')" || true)
+          elif [ "$GITHUB_EVENT_NAME" != schedule ]; then
+            bodies=
+          fi
+          if [ -n "$bodies" ]; then
+            python3 -m venv "$RUNNER_TEMP/python" && "$RUNNER_TEMP/python/bin/pip" install -q numpy
+            printf '%s\n' "$bodies" | xargs -P 4 -n 1 "$RUNNER_TEMP/python/bin/python" tools/see_through.py --poses 12
+          fi
+
       - name: The case tests, and the cheaters in the games
         if: env.SKIP == '' && matrix.part == 'cases'
         working-directory: compiler
