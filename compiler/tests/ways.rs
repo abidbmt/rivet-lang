@@ -3,7 +3,8 @@
 //! against one worked out the slow way. And `rivet.skyline`, who sees what over
 //! hills and through woods, in `tests/skyline/`, held against a slow look. And
 //! `rivet.sky` and `rivet.daylight`, one hour and weather on every side, in
-//! `tests/sky/`.
+//! `tests/sky/`. And what a line meets among `rivet.boxes`, in `tests/boxes/`,
+//! held against asking every box.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -56,4 +57,9 @@ fn a_hill_hides_what_is_behind_it() {
 #[test]
 fn one_sky_for_every_side() {
     passes("tests/sky");
+}
+
+#[test]
+fn a_line_meets_the_box_that_is_there() {
+    passes("tests/boxes");
 }

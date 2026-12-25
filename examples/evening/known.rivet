@@ -9,27 +9,41 @@ use valley.{field}
 -- all that it is told, so of an enemy behind a house it is told nothing. Whoever could step out before word of him gets
 -- there counts as seen already. Nor is it told of one whom the dusk hides.
 
-let TALL = 1.7 * METRE          -- behind a low wall one can stand up at any moment
-let EYE_STEPS = 2 * METRE       -- how far a player gets before word comes back
-let MAN_STEPS = 1.2 * METRE
-let NEAR = 100 * METRE
-let CHEST = 0.74                -- of the way from the feet to the eye
-let WAYS = 8
+pub let TALL = 1.7 * METRE          -- behind a low wall one can stand up at any moment
+pub let EYE_STEPS = 2 * METRE       -- how far a player gets before word comes back
+pub let MAN_STEPS = 1.2 * METRE
+pub let NEAR = 100 * METRE
+pub let CHEST = 0.74                -- of the way from the feet to the eye
+pub let WAYS = 8
 let MOVED = 0.3 * METRE
 let AGAIN = 1.0                 -- seconds: what is seen is known so long
 let AHEAD = 10 * METRE          -- told so much before the air lets him through
 let FORGETS = 30                -- seconds
 
--- Where a head can be in a moment: here, and a few steps off each way, no farther than a wall lets it.
+-- Where a head can be in a moment: here, and a few steps off each way, no farther than a wall lets it. A step is
+-- looked for once somebody asks for it.
 struct Around {
     at: Vector3
     head: Vector3
-    steps: [Vector3]
+    far: number
+    steps: [int: Vector3] = [:]
+
+    fn step(self, i: int) -> Vector3 {
+        if let known = self.steps[i] {
+            return known
+        }
+
+        let turn = i * 2 * math.pi / WAYS
+        let way = Vector3(math.sin(turn), 0, math.cos(turn)) * self.far
+        let step = self.head + way * math.max(field.free(self.head, self.head + way) - 0.1, 0)
+        self.steps[i] = step
+        step
+    }
 
     -- The step that leads most to the right of a way, and the one that leads most to its left.
     fn aside(self, way: Vector3) -> (Vector3, Vector3) {
         let turn = math.round((math.atan2(way.X, way.Z) / (2 * math.pi) + 0.25) * WAYS)
-        (self.steps[turn % WAYS + 1], self.steps[(turn + WAYS // 2) % WAYS + 1])
+        (self.step(turn % WAYS), self.step((turn + WAYS // 2) % WAYS))
     }
 }
 
@@ -55,54 +69,56 @@ fn around(was: Around?, at: Vector3, far: number) -> Around {
         }
     }
 
-    let head = at + Vector3(0, TALL, 0)
-    let steps: [Vector3] = []
-
-    for i in 0..WAYS - 1 {
-        let turn = i * 2 * math.pi / WAYS
-        let way = Vector3(math.sin(turn), 0, math.cos(turn)) * far
-        steps.push(head + way * math.max(field.free(head, head + way) - 0.1, 0))
-    }
-
-    Around(at: at, head: head, steps: steps)
+    Around(at: at, head: at + Vector3(0, TALL, 0), far: far)
 }
 
 -- What takes somebody off a screen: walls, floors and roofs. One sees through leaves here and there, and past what is
 -- narrower than this some of a body shows.
 let WIDE = 1.5 * METRE
-let walls = field.only(|box| box.stuff.stops() and math.max(box.size.X, box.size.Z) > WIDE)
+pub let walls = field.only(|box| box.stuff.stops() and math.max(box.size.X, box.size.Z) > WIDE)
 
--- What stands in a line, first of all what stood in it the last time.
-fn wall(was: Box[Stuff]?, from: Vector3, to: Vector3) -> Box[Stuff]? {
-    if let box = was {
+-- Whether nothing stands in one of the lines, first of all what stood in it the last time.
+fn open(glance: Glance, line: int, from: Vector3, to: Vector3) -> bool {
+    if let box = glance.walls[line] {
         if meets(box.inward(from - box.at), box.inward(to - from), box.size / 2) != nil {
-            return box
+            return false
         }
     }
 
-    let (box, _, _) = walls.first(walls.hides, from, to, true) ?? return nil
-    box
+    let (box, _, _) = walls.first(walls.hides, from, to, true) ?? return true
+    glance.walls[line] = box
+    false
 }
 
--- The lines by which one could see a man. Far off, those to the head and the chest as they are: that he shows a blink
--- late is noticed by nobody there. Near by, also those there would be after a few steps, or once he stands up.
-fn lines(watch: Watch, from: Vector3, man: Soldier) -> [(Vector3, Vector3)] {
-    let near = man.near
+-- Whether one could see a man. Far off, his head or his chest as they are: that he shows a blink late is noticed by
+-- nobody there. Near by, also after a few steps of either, or once he stands up.
+fn shows(watch: Watch, glance: Glance, from: Vector3, man: Soldier) -> bool {
+    let body = man.near.body
 
-    if (near.body.at - from).Magnitude > NEAR {
+    if (body.at - from).Magnitude > NEAR {
         let eye = from + Vector3(0, TALL, 0)
-        let feet = near.body.feet(numbers.man.walking)
-        let head = near.body.eye(feet, near.body.lean, numbers.man.walking)
-        return [(eye, head), (eye, feet.Lerp(head, CHEST))]
+        let feet = body.feet(numbers.man.walking)
+        let head = body.eye(feet, body.lean, numbers.man.walking)
+        return open(glance, 1, eye, head) or open(glance, 2, eye, feet.Lerp(head, CHEST))
     }
 
     let eye = around(watch.eye, from, EYE_STEPS)
-    let head = around(heads[man.id], near.body.at, MAN_STEPS)
+    let head = around(heads[man.id], body.at, MAN_STEPS)
     watch.eye = eye
     heads[man.id] = head
-    let (eye_right, eye_left) = eye.aside(head.head - eye.head)
-    let (man_right, man_left) = head.aside(head.head - eye.head)
-    [(eye.head, head.head), (eye_right, man_right), (eye_left, man_left), (eye_right, man_left), (eye_left, man_right)]
+
+    if open(glance, 1, eye.head, head.head) {
+        return true
+    }
+
+    let way = head.head - eye.head
+    let (eye_right, eye_left) = eye.aside(way)
+    let (man_right, man_left) = head.aside(way)
+
+    open(glance, 2, eye_right, man_right)
+        or open(glance, 3, eye_left, man_left)
+        or open(glance, 4, eye_right, man_left)
+        or open(glance, 5, eye_left, man_right)
 }
 
 -- Nothing is kept of whom nobody asks for any more.
@@ -146,15 +162,9 @@ pub fn may_see(player: Player, from: Vector3, man: Soldier) -> bool {
         return true
     }
 
-    for (i, line) in lines(watch, from, man).enumerate() {
-        let (eye, there) = line
-
-        if let box = wall(glance.walls[i], eye, there) {
-            glance.walls[i] = box
-        } else {
-            glance.till = now + AGAIN * (0.8 + man.id % 7 * 0.06)
-            return true
-        }
+    if shows(watch, glance, from, man) {
+        glance.till = now + AGAIN * (0.8 + man.id % 7 * 0.06)
+        return true
     }
 
     false

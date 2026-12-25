@@ -153,7 +153,7 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 | [ways.rivet](ways.rivet) | Where a man can stand, walk and hide, and the way from anywhere to anywhere |
 | [map.rivet](map.rivet) | The map in a player's hands |
 | [here.rivet](here.rivet) | In Studio, U keeps the last 15 seconds and the next 2: `python3 tools/here.py <Studio's log>` films them here and says what the rules knew |
-| [played.rivet](played.rivet), [cared.rivet](cared.rivet), [driven.rivet](driven.rivet), [fights.rivet](fights.rivet), [planned.rivet](planned.rivet), [dug.rivet](dug.rivet) | The tests |
+| [played.rivet](played.rivet), [cared.rivet](cared.rivet), [driven.rivet](driven.rivet), [fights.rivet](fights.rivet), [planned.rivet](planned.rivet), [dug.rivet](dug.rivet), [glances.rivet](glances.rivet) | The tests |
 
 **The look comes from two places.** The valley's shapes, materials and hills are the package [kits/valley/](../../kits/valley), which the [road](../road/README.md) wears too. `kit`, `built`, `pieces`, `stands` and `soil` are links to the [farm's](../farm/README.md) files, and so are `art/place` and its materials in `place/`. After the farm has sent new shapes to Roblox, `python3 art/borrow.py` takes over their ids and whose work they are.
 

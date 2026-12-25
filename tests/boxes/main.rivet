@@ -1,0 +1,110 @@
+use rivet.boxes.{Box, Boxes, meets}
+use rivet.metre.{METRE}
+
+-- What `rivet.boxes` says of a line, held against the slow and simple way to say it: every box is asked.
+
+let FIELDS = 12             -- random ones in each test: raise it to look for the rare one
+let LINES = 250             -- in each field
+let ACROSS = 60             -- metres each way from the middle
+
+enum Stuff {
+    Grass
+    Wall
+    Leaves
+}
+
+type Field = Boxes[Stuff]
+
+-- Some boxes in every quarter, so that cells below 0 are asked too, and every third one turned.
+fn strewn(dice: Random, boxes: int) -> Field {
+    let field: Field = Boxes(ground: .Grass, stops: |stuff| stuff != .Leaves)
+
+    for i in 1..boxes {
+        field.box(
+            dice.NextNumber(-ACROSS, ACROSS),
+            if i % 5 == 0 { 2 } else { 0 },
+            dice.NextNumber(-ACROSS, ACROSS),
+            wide: dice.NextNumber(0.2, 9),
+            high: dice.NextNumber(0.5, 4),
+            deep: dice.NextNumber(0.2, 9),
+            stuff: if i % 4 == 0 { .Leaves } else { .Wall },
+            turn: if i % 3 == 0 { dice.NextNumber(0, 360) } else { 0 },
+        )
+    }
+
+    field
+}
+
+fn place(dice: Random) -> Vector3 {
+    Vector3(dice.NextNumber(-ACROSS, ACROSS), dice.NextNumber(0.1, 5), dice.NextNumber(-ACROSS, ACROSS)) * METRE
+}
+
+-- The first box a line meets and how far along, or 1 where it meets none.
+fn slowly(field: Field, from: Vector3, to: Vector3, leaves: bool) -> (Box[Stuff]?, number) {
+    var best: Box[Stuff]? = nil
+    var least = 1.0
+
+    for box in field.boxes {
+        if box.stuff == .Leaves and not leaves {
+            continue
+        }
+
+        if let (share, _) = meets(box.inward(from - box.at), box.inward(to - from), box.size / 2) {
+            if share < least {
+                best = box
+                least = share
+            }
+        }
+    }
+
+    (best, least)
+}
+
+test fn check(field: Field, from: Vector3, to: Vector3) -> bool {
+    let (box, share) = slowly(field, from, to, false)
+    expect(field.free(from, to) == share)
+
+    if from.Y > 0 and to.Y > 0 {
+        let hit = field.struck(from, to)
+        expect(hit?.share == if box == nil { nil } else { share })
+        expect(hit?.stuff == box?.stuff)
+    }
+
+    let (hides, _) = slowly(field, from, to, true)
+    expect(field.sees(from, to) == (hides == nil))
+    box != nil
+}
+
+test("a line meets the box that it meets when every box is asked") {
+    var met = 0
+
+    for number in 1..FIELDS {
+        let dice = Random.new(number)
+        let field = strewn(dice, number * 12)
+
+        for _ in 1..LINES {
+            if check(field, place(dice), place(dice)) {
+                met += 1
+            }
+        }
+    }
+
+    -- Neither all of them nor none, or the test would say nothing.
+    expect(met > FIELDS * LINES // 5)
+    expect(met < FIELDS * LINES * 9 // 10)
+}
+
+test("a line along the axes, or straight up, meets the box that it meets when every box is asked") {
+    for number in 1..FIELDS {
+        let dice = Random.new(100 + number)
+        let field = strewn(dice, 80)
+
+        for _ in 1..LINES // 3 {
+            let from = place(dice)
+            let to = place(dice)
+            let _ = check(field, from, Vector3(to.X, from.Y, from.Z))
+            let _ = check(field, from, Vector3(from.X, from.Y, to.Z))
+            let _ = check(field, from, Vector3(from.X, to.Y, from.Z))
+        }
+    }
+}
