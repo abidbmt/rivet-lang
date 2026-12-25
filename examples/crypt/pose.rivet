@@ -256,7 +256,7 @@ fn leg(to: [CFrame], build: Build, hips: CFrame, side: number, print: Print) {
     let foot = CFrame.fromOrientation(0, print.yaw, 0)
     let right = (foot.RightVector + hips.RightVector * 0.8).Unit
     let ahead = (hip - ankle).Unit.Cross(right)
-    let knee = bent(hip, ankle, build.leg, build.shin, ahead + right * (side * 0.12))
+    let knee = bent(hip, ankle, build.leg, build.shin, ahead + right * (side * 0.05))
     to.push(limb(hip, hip - knee, right))
     to.push(limb(knee, knee - ankle, right))
     let up = foot * CFrame.fromOrientation(-heel, 0, 0)
