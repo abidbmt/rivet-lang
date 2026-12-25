@@ -10,6 +10,7 @@ use harm.{hits}
 use known.{knows_of}
 use numbers.{METRE, numbers}
 use soldier.{Side, Soldier, facing, fallen, go, start}
+use view.{gaze}
 
 -- The bots fight each other for some minutes, and the numbers say what kind of fight it is.
 
@@ -323,16 +324,16 @@ test("nobody shows up whom the machine wasn't told of") {
 }
 
 -- Two enemies who stand still, 30 metres apart, so that nobody hears the other.
-test fn told_of(from: Vector3, at: Vector3, prone: number = 0) -> bool {
+test fn told_of(from: Vector3, at: Vector3, prone: number = 0, mine: number? = nil) -> bool {
     let me = arena.add()
     let other = arena.add()
 
-    for (man, side, place) in [(me, Side.South, from), (other, Side.North, at)] {
+    for (man, side, place, lies) in [(me, Side.South, from, mine ?? prone), (other, Side.North, at, prone)] {
         man.near.side = side
         man.kept().home = place * METRE
         start(man)
-        man.near.body.crouch = prone
-        man.near.body.prone = prone
+        man.near.body.crouch = lies
+        man.near.body.prone = lies
     }
 
     let told = knows_of(me, other, 1000)
@@ -353,12 +354,15 @@ test("whoever shows through a hedge, over a wall or past a corner is told of, an
     expect(not told_of(Vector3(0, 0, -20), Vector3(-30, 0, -20)))
 }
 
-test("who lies behind a low wall is hidden by it, and not in the open or behind a hedge") {
+test("who lies behind a low wall is hidden by it, and not in the open, behind a hedge or under a cart") {
     -- The yard's south wall lies between two who both lie, then the open field, then the south hedge.
     expect(told_of(Vector3(-14, 0, 32), Vector3(-14, 0, 8)))
     expect(not told_of(Vector3(-14, 0, 32), Vector3(-14, 0, 8), prone: 1))
     expect(told_of(Vector3(20, 0, 14), Vector3(38, 0, 18), prone: 1))
     expect(told_of(Vector3(2, 0, 30), Vector3(2, 0, 13), prone: 1))
+
+    -- From the north field, under the cart in the yard.
+    expect(told_of(Vector3(-9, 0, -30), Vector3(-3.5, 0, 8.1), prone: 1, mine: 0))
 }
 
 -- What one step of the server costs while twenty fight, in milliseconds: the bots' thoughts, the soldiers and
@@ -886,6 +890,10 @@ test("of two who stand in plain sight neither is left alone") {
     expect(both > one * 3)
 }
 
+client remote fn look(yaw: number) {
+    gaze.yaw = yaw
+}
+
 test("two of a player's side go with them, in sight and not before their rifle") {
     let ana = await join("Ana")
     await task.wait(9)
@@ -897,6 +905,7 @@ test("two of a player's side go with them, in sight and not before their rifle")
     }
 
     let toward = facing(her.near.side)
+    look(ana, toward)
     let ahead = ahead_of(toward)
     let theirs = bots.filter(|bot| bot.man.near.side != her.near.side)
     var stops = 0
