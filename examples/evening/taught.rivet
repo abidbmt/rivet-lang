@@ -84,6 +84,11 @@ fn corner(from: Vector3, to: Vector3) -> Vector3? {
         i -= 1
     }
 
+    -- One that they stand on already shows them nothing.
+    if i > 0 and i < legs.len() and (legs[i].at - from).Magnitude < 2 * METRE {
+        i += 1
+    }
+
     if i == legs.len() { nil } else { legs[i].at }
 }
 
@@ -387,7 +392,7 @@ test("the sign leads round what stands in the way, from every side of the farm")
         var hops = 0
 
         while let next = corner(at, goal) {
-            expect(next != at)
+            expect((next - at).Magnitude > METRE)
             at = next
             hops += 1
             expect(hops < 30)
