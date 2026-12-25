@@ -44,13 +44,17 @@ pub fn minded(man: Trooper, foes: [Known], goal: Vector3, ahead: Vector3) -> [Kn
     let his = if man.watches == nil { foes } else { foes.filter(|foe| (foe.at - goal).Unit.Dot(side) > 0.5) }
 
     -- Nobody there yet: a man at the end of what he watches.
-    if his.len() > 0 { his } else { [Known(id: 0, at: goal + side * 150 * METRE, up: 1.2, seen: -1000, fired: -1000)] }
+    let far = goal + side * 150 * METRE
+    if his.len() > 0 { his } else { [Known(id: 0, at: far, first: far, up: 1.2, seen: -1000, fired: -1000)] }
 }
 
 -- They come, they are near, they are gone: what the leader says, and when his men may fire.
 pub fn hold(evening: Evening, squad: Squad, leader: Trooper, men: [Trooper], foes: [Known], goal: Vector3) {
     let clock = evening.clock
-    let nearest = foes.least(|foe| (foe.at - goal).Magnitude)
+
+    -- Whoever goes away isn't coming, however near he is.
+    let comes = |foe: Known| foe.nearer(goal) > 5
+    let nearest = foes.filter(comes).least(|foe| (foe.at - goal).Magnitude)
 
     if nearest == nil {
         if squad.came != nil and clock - squad.called > 2 * numbers.fighting.waits {
@@ -64,7 +68,7 @@ pub fn hold(evening: Evening, squad: Squad, leader: Trooper, men: [Trooper], foe
 
     -- Whoever is fired at fires back.
     let in_reach = |foe: Known| (foe.at - leader.at).Magnitude < numbers.fighting.fires * METRE
-    let fired_at = men.any(|man| man.scared > clock) or foes.any(|foe| clock - foe.fired < 2 and in_reach(foe))
+    let fired_at = men.any(|man| man.scared > clock) or foes.any(|foe| clock - foe.fired < 2 and in_reach(foe) and comes(foe))
     let fire = fired_at or (nearest.at - goal).Magnitude < NEAR * METRE
 
     if squad.came == nil {

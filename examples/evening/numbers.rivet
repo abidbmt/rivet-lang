@@ -131,6 +131,9 @@ pub struct Wars {
     -- And after which a group under fire without a pause gives its place up.
     holds_for: number = 13
 
+    -- Seconds the last two hold the house once the others go, at most.
+    last_for: number = 100
+
     -- Seconds they go back from cover to cover before they run.
     backs_for: number = 40
 

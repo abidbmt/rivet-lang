@@ -352,12 +352,20 @@ pub enum Scheme {
 pub struct Known {
     id: int
     at: Vector3
+
+    -- Where he was when they saw him first, which tells whether he comes or goes.
+    first: Vector3
     up: number
     seen: number
     fired: number
 
     -- Whether somebody has called him out.
     called: bool = false
+
+    -- How much nearer he is to a place than when they saw him first, in metres. Below 0 he goes away from it.
+    fn nearer(self, place: Vector3) -> number {
+        ((self.first - place).Magnitude - (self.at - place).Magnitude) / METRE
+    }
 }
 
 pub struct Squad {
@@ -408,6 +416,9 @@ pub struct Squad {
 
     -- How often those who went round were thrown back.
     failed: int = 0
+
+    -- How far from the middle of a place they hold it, in metres.
+    round: number = 26
 
     -- While it holds a place: when it saw them come, and whether nobody fires until its leader says so.
     came: number? = nil
@@ -463,6 +474,9 @@ pub struct Band {
 
     -- Since when it has been fighting on its way.
     since: number = 0
+
+    -- Of the last who stay while the others go: until when.
+    ends: number? = nil
 }
 
 pub struct Owned {

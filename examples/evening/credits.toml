@@ -485,3 +485,11 @@ maker = "Jack Mavar, Prabhjinder Singh, Ulan Cabanilla, Jorge Camacho, MP and Ja
 source = "https://polyhaven.com/models"
 license = "CC0"
 taken = "2026-12-24"
+
+[[credit]]
+files = ["art/truck.glb"]
+name = "The Marten truck, the road's"
+maker = "Rivet"
+source = "examples/road/art/vehicles/src/truck.py"
+license = "ours"
+taken = "2026-12-24"

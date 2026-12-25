@@ -158,8 +158,12 @@ pub fn aim_at(evening: Evening, field: Field, who: Trooper, man: Soldier, aim: A
     let wild = Vector3(math.sin(t * 1.7) + 0.6 * math.sin(t * 3.1 + 1), math.sin(t * 1.3 + 2) + 0.6 * math.sin(t * 2.7), 0) * miss
     let way = mark.Unit
     let now = aim.look.at
-    let yaw = math.atan2(-way.X, -way.Z) + wild.X
-    let to = Vector3(now.X + ((yaw - now.X + math.pi) % TAU - math.pi), math.asin(math.clamp(way.Y, -1, 1)) + wild.Y, 0)
+
+    -- What the shots did to the rifle's look is taken off, or it would point higher with every one.
+    let pushed = rifle.hold.rest + rifle.hold.climb.at * 0.7
+    let yaw = math.atan2(-way.X, -way.Z) + wild.X - math.rad(pushed.X)
+    let pitch = math.asin(math.clamp(way.Y, -1, 1)) + wild.Y - math.rad(pushed.Y)
+    let to = Vector3(now.X + ((yaw - now.X + math.pi) % TAU - math.pi), pitch, 0)
     aim.look = settled(aim.look, fighting.follow, 0.9, to, 1 / RATE)
 
     if aim.burst > 0 or (aim.look.at - Vector3(hands.legs.yaw, hands.legs.pitch, 0)).Magnitude > miss * STILL {
