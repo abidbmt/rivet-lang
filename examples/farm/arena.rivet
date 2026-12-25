@@ -25,7 +25,7 @@ fn step(man: Soldier, at: Now) {
 }
 
 fn act(man: Soldier, at: Now) {
-    if at.server and fallen(man.near) and man.near.since.age() > numbers.fighting.back_in and at.tick >= man.kept().watches {
+    if at.server and fallen(man.near) and man.near.since.age() > numbers.fighting.back_in and man.kept().watches.over() {
         start(man)
         return
     }
