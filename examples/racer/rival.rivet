@@ -69,7 +69,7 @@ let PACE = 740
 -- that, and so on: the first are close to each other, the last leave more room, and a player finds somebody at their
 -- own pace. Then how much more than the tyres hold one asks for that errs, and seconds from one mistake to the next.
 let BEST = 0.67
-let WORSE = 0.003
+let WORSE = 0.0015
 let LATE = 0.04
 let ERRS = 40
 
@@ -149,8 +149,8 @@ pub fn hands_of(it: Fighter, seat: int, tick: int, world: World, seen: Seen, tra
     it.slid = car.slide
     let hands = it.hold(tick, 1, sees, track, then, SEEN / 60)
 
-    -- None gets away from the line as if it knew the moment.
-    if car.speed.Magnitude < 250 {
+    -- None gets away from the line as if it knew the moment. Out of a slow bend all of them go as hard as they can.
+    if car.speed.Magnitude < 250 and car.s < line + 600 {
         hands.gas = math.min(hands.gas, AWAY - number * 0.05)
         hands.jet = false
     }
