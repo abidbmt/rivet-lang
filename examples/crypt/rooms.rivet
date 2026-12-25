@@ -46,7 +46,8 @@ pub let AROUND = [Way(over: 1, down: 0), Way(over: -1, down: 0), Way(over: 0, do
 let NARROW = 3              -- squares: what is no wider is a passage
 let BESIDE = 4 * CELL       -- what is so near is beside it
 
-fn open_around(column: int, row: int) -> int {
+-- How many of the four squares around are open.
+pub fn open_around(column: int, row: int) -> int {
     AROUND.count(|way| not is_stone(column + way.over, row + way.down))
 }
 

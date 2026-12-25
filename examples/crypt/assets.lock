@@ -72,8 +72,8 @@ id = 89887578208635
 
 [[asset]]
 file = "art/place/kit.glb"
-hash = "6e02498bb2ff579237a203cda5368a97e38c5eb48eee4965b4c16db20cf506d2"
-id = 121507947469260
+hash = "d08b1fbcf3fb08e7b267e352895477752bc85d60d045431058c0f9ff04cc3e57"
+id = 139767605973911
 
 [[asset]]
 file = "art/place/things.glb"
@@ -108,6 +108,10 @@ triangles = 7480
 [[mesh]]
 id = 72408850712152
 triangles = 72
+
+[[mesh]]
+id = 72577885574397
+triangles = 88
 
 [[mesh]]
 id = 72777605672677
@@ -174,12 +178,20 @@ id = 81717065192832
 triangles = 372
 
 [[mesh]]
+id = 82859324583638
+triangles = 1484
+
+[[mesh]]
 id = 83365576909584
 triangles = 336
 
 [[mesh]]
 id = 84602091676363
 triangles = 5199
+
+[[mesh]]
+id = 85107606964036
+triangles = 12
 
 [[mesh]]
 id = 85581074234498
@@ -640,6 +652,10 @@ triangles = 292
 [[mesh]]
 id = 139713039120791
 triangles = 9603
+
+[[mesh]]
+id = 140037827928382
+triangles = 90
 
 [[mesh]]
 id = 140200174374064

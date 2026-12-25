@@ -296,13 +296,19 @@ fn the_sync_holds_what_the_place_holds() {
 }
 
 fn sync_and_place_agree(game: &Path) {
-    let tmp = std::env::temp_dir().join(format!(
+    let name = game.file_name().unwrap();
+    let base = std::env::temp_dir().join(format!(
         "rivet-place-{}-{}",
         std::process::id(),
-        game.file_name().unwrap().to_string_lossy()
+        name.to_string_lossy()
     ));
-    let _ = std::fs::remove_dir_all(&tmp);
+    let _ = std::fs::remove_dir_all(&base);
+    let tmp = base.join("examples").join(name);
     copy(game, &tmp);
+    // A kit that several games wear lies beside them, in kits/.
+    if std::fs::read_to_string(game.join("rivet.toml")).is_ok_and(|t| t.contains("../../kits/")) {
+        copy(&root().join("kits"), &base.join("kits"));
+    }
     let out = rivet::project::place(&tmp, rivet::optimize::Level::O1, None, false)
         .unwrap_or_else(|e| panic!("{}: {e}", game.display()));
     let place = Dom::read(&std::fs::read(&out.place).unwrap()).unwrap();
@@ -339,7 +345,7 @@ fn sync_and_place_agree(game: &Path) {
     let model = Dom::read(&std::fs::read(&out.model).unwrap()).unwrap();
     assert_eq!(model.roots.len(), 1);
     assert_eq!(folder_of(&model, model.roots[0]), folder_of(&place, server));
-    let _ = std::fs::remove_dir_all(&tmp);
+    let _ = std::fs::remove_dir_all(&base);
 }
 
 /// A template keeps everything it holds, its authority mode too unless the

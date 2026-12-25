@@ -54,6 +54,7 @@ Two and a half men of theirs for each seat of ours hold the five places. They gi
 - **A squad fights with a plan**, on both sides, and ours says it aloud. Its leader calls the first enemy, five seconds later he sends three men round them and keeps the rest firing, and once some of theirs have fallen they go in, a few at a time. Those at the side stay down until all three are there. When they are thrown back, everybody stays down and fires before anybody goes again, and when the leader falls, the man nearest to him leads and the plan goes on. [plans.rivet](plans.rivet) holds it.
 - **A player has a part in it.** Whoever is nearest calls them by name to the wall, shows them whom to fire at, and takes them along when they go in ([beside.rivet](beside.rivet)).
 - **A place that is taken is held.** The leader says who watches which side, and nobody fires before those who come are near or fire themselves ([holds.rivet](holds.rivet)). They come straight on or from one side, and an attack that gets nowhere goes back after four minutes.
+- **A place is given up in order.** Two of theirs stay in the house and fire until the others are away, for up to 100 seconds, and go when one of them is hit.
 - **Nobody moves without a reason that has a name:** an order, fire from the side, nothing to get behind, nobody to be seen, or his turn to go in. Once in a good place he stays there and fires.
 - **The way round is looked for**, not drawn: the one they see least of, to a place from which one sees into theirs. In the farm's fields they see about a fifth of it.
 - **Fire keeps heads down.** Whoever hears bullets pass stays down as long as they do. So numbers count for more than aim: programs miss 99 of 100 shots at 100 metres.
@@ -138,7 +139,7 @@ The rows lie there again the next evening. They are kept with [rivet.worlds](../
 | [map.rivet](map.rivet) | The map in a player's hands |
 | [played.rivet](played.rivet), [cared.rivet](cared.rivet), [driven.rivet](driven.rivet), [fights.rivet](fights.rivet), [planned.rivet](planned.rivet), [dug.rivet](dug.rivet) | The tests |
 
-**The look comes from two other games.** `kit`, `built`, `pieces`, `stands` and `soil` are links to the [farm's](../farm/README.md) files, `mesh`, `squares`, `valley_kit` and `hills` to the [road's](../road/README.md), and so are `art/place`, `art/valley` and the materials in `place/`. After either has sent new shapes to Roblox, `python3 art/borrow.py` takes over their ids and whose work they are.
+**The look comes from two places.** The valley's shapes, materials and hills are the package [kits/valley/](../../kits/valley), which the [road](../road/README.md) wears too. `kit`, `built`, `pieces`, `stands` and `soil` are links to the [farm's](../farm/README.md) files, and so are `art/place` and its materials in `place/`. After the farm has sent new shapes to Roblox, `python3 art/borrow.py` takes over their ids and whose work they are.
 
 **The boxes stay the rule.** Move a wall in valley.rivet or farm.rivet, and what is seen moves with it.
 
