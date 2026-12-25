@@ -112,25 +112,32 @@ fn of_man(name: string, wounds: Wounds, found: [Line]) {
     found.push(Line(text: "{who}: {where}{bleeds}", bad: if wounds.bleeds > 0 { 0.9 - math.min(wounds.blood / wounds.bleeds, 600) / 1000 } else { 0.1 }))
 }
 
-client fn name_of(id: int, vehicle: Vehicle) -> string {
+-- What another of the crew has in hand.
+client fn of_work(man: Man, vehicle: Vehicle, found: [Line]) {
+    let does = man.does ?? return
+    found.push(Line(text: "Your crew: {says(does.deed, vehicle, own: false)}, {percent(does.done)}%", bad: 0.65))
+}
+
+client fn name_of(id: int, vehicle: Vehicle, own: bool) -> string {
     if id == me()?.id {
-        return "yourself"
+        return if own { "yourself" } else { "you" }
     }
 
     let man = man_of((screen.at.thing(id) ?? return "him").near) ?? return "him"
     "the {vehicle.places[(man.seat ?? return "your mate").place].name}"
 }
 
-client fn says(deed: Deed, vehicle: Vehicle) -> string {
+-- `own` is whether the player does it, or could.
+client fn says(deed: Deed, vehicle: Vehicle, own: bool = true) -> string {
     match deed.task {
         PutOut => "put the fire out"
-        Bandage => "bandage {name_of(deed.of, vehicle)}"
+        Bandage => "bandage {name_of(deed.of, vehicle, own)}"
         Glass => "put a new glass into the sight"
         Plug => "plug the {vehicle.parts[deed.of].name}"
         Fill => "fill up with water"
         Wheel => "put the spare on: {vehicle.parts[deed.of].name}"
         Mend => "mend the {vehicle.parts[deed.of].name}"
-        Care => "to the doctor with {name_of(deed.of, vehicle)}"
+        Care => "to the doctor with {name_of(deed.of, vehicle, own)}"
     }
 }
 
@@ -153,11 +160,23 @@ pub client fn draw_ails() {
 
         for other in screen.things() {
             let its = man_of(screen.near(other)) ?? continue
-            let seat = its.seat ?? continue
 
-            if seat.car == car.number and other.id != me()?.id {
-                of_man(vehicle.places[seat.place].name, its.wounds, found)
+            if other.id == me()?.id {
+                continue
             }
+
+            if let seat = its.seat {
+                if seat.car == car.number {
+                    of_man(vehicle.places[seat.place].name, its.wounds, found)
+                    of_work(its, vehicle, found)
+                }
+            } else if (car.motion.at.Position - its.body.at).Magnitude < 5 {
+                of_work(its, vehicle, found)
+            }
+        }
+
+        if car.homeward and not car.lost {
+            found.push(Line(text: "The driver takes it home to mend it", bad: 0.65))
         }
 
         if man.can.len() > 0 {
@@ -282,7 +301,8 @@ story("what is wrong after a hit") {
     ails = [
         Line(text: "Fire", bad: 0.8),
         Line(text: "The gunner: arm, 85 s to live", bad: 0.8),
-        Line(text: "Water 35%     engine 131°", bad: 0.4),
+        Line(text: "The driver takes it home to mend it", bad: 0.65),
+        Line(text: "Water 35%     131°", bad: 0.4),
         Line(text: "The front left wheel is flat", bad: 0.2),
     ]
 
