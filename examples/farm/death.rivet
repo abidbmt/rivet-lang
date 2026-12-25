@@ -1,5 +1,6 @@
 use arena.{arena, heard, screen}
 use harm.{launch}
+use hurt.{unhurt}
 use rivet.bullet.{shot}
 use numbers.{METRE, numbers}
 use places.{place_name}
@@ -52,6 +53,7 @@ pub client fn alive_again(at: Vector3) {
     }
 
     death = nil
+    unhurt()
     silent()
     lives += 1
 

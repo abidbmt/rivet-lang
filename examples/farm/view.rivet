@@ -4,6 +4,7 @@ use rivet.rifle.{Focus, Hold, STEEP, FreeHand, free_hand, gun_at, head_of, own_e
 use rivet.walk.{Settle}
 use arena.{arena, screen}
 use death.{alive_again, darken, dying, lighten}
+use hurt.{ache}
 use keys.{Keys}
 use loading.{begun}
 use measure.{pressed, put_right}
@@ -130,6 +131,8 @@ pub client fn draw(dt: number) {
         camera.CFrame = falls
         camera.FieldOfView = math.lerp(numbers.man.sight.view, numbers.looking.death_view, turned)
     }
+
+    ache(dt, away)
 
     if down and not away {
         darken(man.near)
