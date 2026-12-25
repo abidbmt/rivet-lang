@@ -489,12 +489,16 @@ client fn hints() -> Frame {
         UIListLayout(FillDirection: .Horizontal, Wraps: true, Padding: UDim(0, 22), VerticalAlignment: .Center)
         hint(Hand.pick, "pick")
         hint(Hand.all, "all")
-        hint(Hand.send, "send, drag for a front")
-        hint(Hand.run, "run there")
         hint(Hand.shell, "guns: fire at a place")
-        hint(Hand.hold, "hold to the last")
-        hint(Hand.stop, "stop")
-        hint(Hand.also, "one after another")
+
+        -- What only those can be told who are picked.
+        if picked.len() > 0 {
+            hint(Hand.send, "send, drag for a front")
+            hint(Hand.run, "run there")
+            hint(Hand.hold, "hold to the last")
+            hint(Hand.stop, "stop")
+            hint(Hand.also, "one after another")
+        }
     }
 }
 

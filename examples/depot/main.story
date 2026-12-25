@@ -63,15 +63,15 @@ a click that can't be walked to
         Frame  size {0, 0}, {0, 0}
           UIListLayout
           InputActionLabel  size {0, 26}, {0, 26}
+          TextLabel  text "guns: fire at a place"  size {0, 0}, {0, 0}
+        Frame  size {0, 0}, {0, 0}
+          UIListLayout
+          InputActionLabel  size {0, 26}, {0, 26}
           TextLabel  text "send, drag for a front"  size {0, 0}, {0, 0}
         Frame  size {0, 0}, {0, 0}
           UIListLayout
           InputActionLabel  size {0, 26}, {0, 26}
           TextLabel  text "run there"  size {0, 0}, {0, 0}
-        Frame  size {0, 0}, {0, 0}
-          UIListLayout
-          InputActionLabel  size {0, 26}, {0, 26}
-          TextLabel  text "guns: fire at a place"  size {0, 0}, {0, 0}
         Frame  size {0, 0}, {0, 0}
           UIListLayout
           InputActionLabel  size {0, 26}, {0, 26}

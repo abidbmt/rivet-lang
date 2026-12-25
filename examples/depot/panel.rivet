@@ -82,14 +82,14 @@ client fn new_sign() -> Sign {
     Sign(frame: frame, edge: edge, text: text, bar: bar, plight: plight)
 }
 
--- What to know of a squad now, and whether that is good for it.
+-- What to know of a squad now, and whether that is good for it. That ours have dug in matters only in a fight.
 pub client fn plight_of(squad: Shown) -> (string, Color3) {
     match squad.plight {
         Runs => ("RUNS", CANNOT)
         Flanked => ("FLANKED", CANNOT)
         None | DugIn => if squad.pinned >= 3 {
             ("PINNED", AIM)
-        } else if squad.plight == .DugIn {
+        } else if squad.plight == .DugIn and (squad.side != my_side or squad.foe != 0 or squad.pinned > 0) {
             ("DUG IN", CAN)
         } else {
             ("", STENCIL)
