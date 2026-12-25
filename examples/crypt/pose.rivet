@@ -25,6 +25,9 @@ pub struct Build {
     ankle: Vector3
     ball: number
 
+    -- How far the boots of its model point outward from their bones, in radians.
+    turned: number
+
     -- Against somebody of 1.8 m.
     size: number
 
@@ -260,8 +263,9 @@ fn leg(to: [CFrame], build: Build, hips: CFrame, side: number, print: Print) {
     to.push(limb(hip, hip - knee, right))
     to.push(limb(knee, knee - ankle, right))
     let up = foot * CFrame.fromOrientation(-heel, 0, 0)
-    to.push(up + ankle)
-    to.push(foot + (ankle - up.VectorToWorldSpace(sided(build.ankle, side))))
+    let straight = CFrame.fromOrientation(0, side * build.turned, 0)
+    to.push(up * straight + ankle)
+    to.push(foot * straight + (ankle - up.VectorToWorldSpace(sided(build.ankle, side))))
 }
 
 -- How low the hips have to be for a leg to reach a foot that is down.
