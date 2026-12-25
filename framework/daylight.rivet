@@ -521,6 +521,13 @@ pub client fn show_sky(soaks: [Instance] = [], ignores: [Instance] = []) until l
     var soaking = 0
     var air = sky.air()
 
+    -- Whoever turns the camera after this frame's work, the veil still hangs before it.
+    if let camera = workspace.CurrentCamera {
+        on camera.GetPropertyChangedSignal("CFrame") until life {
+            move_veil(veil, camera.CFrame)
+        }
+    }
+
     on RunService.PreRender until life {
         let camera = workspace.CurrentCamera ?? return
         let now = os.clock()
