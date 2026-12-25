@@ -82,6 +82,60 @@ pub fn on_wall(share: number) -> number {
     ON_WALL.at(share)
 }
 
+-- From the knee onto the ground and up again, by the share of the way, 0 on the knee to 1 flat: the look goes to where the
+-- hand will be, and the chest comes down after it. Getting up the look stays ahead.
+let DOWN_BOW = Path(
+    x: Way(keys: [(0, 0), (0.28, -0.12), (0.7, -0.05), (1, 0)]),
+    y: Way(keys: [(0, 0), (0.7, 0), (0.89, -0.12), (1, 0)]),
+    z: Way(keys: [(0, 0), (0.25, -0.2), (0.7, -0.15), (1, 0)]),
+)
+
+let DOWN_HEAD = Path(
+    x: Way(keys: [(0, 0), (0.18, -4.5), (0.42, -6), (0.78, -2), (0.9, -3), (1, 0)]),
+    y: Way(keys: [(0, 0), (0.3, 2), (1, 0)]),
+    z: Way(keys: [(0, 0), (0.35, 2.5), (0.8, 0.8), (1, 0)]),
+)
+
+let UP_HEAD = Path(
+    x: Way(keys: [(0, 0), (0.3, -1.5), (0.7, -2.5), (1, 0)]),
+    y: Way(keys: [(0, 0), (0.5, 1), (1, 0)]),
+    z: Way(keys: [(0, 0), (0.35, -1), (0.65, 2.2), (1, 0)]),
+)
+
+pub fn to_ground(share: number, down: bool) -> (Vector3, Vector3) {
+    (DOWN_BOW.at(share), if down { DOWN_HEAD.at(share) } else { UP_HEAD.at(share) })
+}
+
+-- How firmly the free hand is on the ground on that way, and how much the gun lies in the other one, over the ground.
+let ON_GROUND = Way(keys: [(0.02, 0), (0.24, 1), (0.8, 1), (0.98, 0)])
+let GUN_DOWN = Way(keys: [(0.05, 0), (0.55, 1)])
+
+pub fn on_ground(share: number) -> number {
+    ON_GROUND.at(share)
+}
+
+pub fn gun_down(share: number) -> number {
+    GUN_DOWN.at(share)
+}
+
+-- An arm that crawls: how far ahead its hand is, 0 to 1, and how high, 0 to 1. For half of the stride it stays where it is
+-- on the ground and the body is drawn up to it; for the other half it goes ahead. The left arm bears first.
+pub fn crawls(phase: number, right: bool) -> (number, number) {
+    let t = (phase / math.pi + if right { 1 } else { 0 }) % 2
+
+    if t < 1 {
+        (1 - t, 0)
+    } else {
+        (eased(t - 1), math.sin((t - 1) * math.pi))
+    }
+}
+
+-- The chest rolls over the arm that bears, and comes ahead by fits.
+pub fn crawling(phase: number) -> (Vector3, Vector3) {
+    let over = math.sin(phase)
+    (Vector3(-0.13 * over, -0.05 * math.cos(2 * phase), 0.07 * math.sin(2 * phase)), Vector3(-1 - 0.7 * math.cos(2 * phase), 1.1 * math.sin(phase - 0.4), 1.6 * over))
+}
+
 -- What the head does while the hands change the magazine: down to the well, aside to the pouch, back to the well.
 let CHANGE_HEAD = Path(
     x: Way(keys: [(0, 0), (0.35, -1.2), (1.05, -0.9), (1.7, -1.5), (2.4, 0)]),
