@@ -662,6 +662,7 @@ fn with_text(file: &SourceFile, more: &HashMap<usize, String>) -> SourceFile {
     out.assets = file.assets.clone();
     out.found = file.found.clone();
     out.in_studio = file.in_studio.clone();
+    out.sliders = file.sliders;
     out.saves = file.saves.clone();
     out.dir = file.dir.clone();
     out

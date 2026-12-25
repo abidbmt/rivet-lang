@@ -525,7 +525,7 @@ fn split_coins(coins: int, players: int) -> (int, int) {
     (coins // players, coins % players)
 }
 
-let (each, kept) = split_coins(125, 3)
+let (apiece, kept) = split_coins(125, 3)
 
 struct Plot {
     owner: string
@@ -538,7 +538,7 @@ struct Plot {
 }
 
 let plot = Plot(owner: "Ana")
-print("{plot.owner}: {each} each, {kept} kept, full: {plot.full()}")
+print("{plot.owner}: {apiece} each, {kept} kept, full: {plot.full()}")
 ```
 
 When several structs answer the same question, name it in a trait, say so on each struct, and bind a generic function's type parameter by it. Pass a function instead, `|lap| lap.seconds`, when what is read changes from call to call. Things of several kinds in one list are an enum's cases, never a trait.
@@ -848,6 +848,26 @@ for (place, name) in finishers.enumerate() {
 ```rivet,avoid
 for i in 1..finishers.len() {
     print("{i}. {finishers[i]}")
+}
+```
+
+Every piece of a text that fits a pattern is `for word in string.gmatch(text, "%a+")`, with a name for each capture. Not a `string.find` that starts again after the last piece.
+
+```rivet
+let wave = "goblin x12, ogre x2"
+
+for (kind, count) in string.gmatch(wave, "(%a+) x(%d+)") {
+    print("{count} of {kind}")
+}
+```
+
+```rivet,avoid
+var from = 1
+
+loop {
+    let (_, last, kind, count) = string.find(wave, "(%a+) x(%d+)", from) ?? break
+    print("{count} of {kind}")
+    from = last + 1
 }
 ```
 
@@ -2375,6 +2395,40 @@ fn share_of(pot: int, players: int) -> int {
     }
 
     pot // players
+}
+```
+
+Whoever thinks, moves or is drawn once a step or a frame goes through `each`, not a `for`: an error in one ends that one's turn, and the next has theirs. In a `for`, everybody after the one that failed stands still.
+
+```rivet
+use rivet.each.{each}
+
+struct Patroller {
+    post: Vector3
+    at: Vector3 = Vector3.zero
+}
+
+let patrollers = [Patroller(post: Vector3(8, 0, 0)), Patroller(post: Vector3(0, 0, 8))]
+
+on RunService.Heartbeat |dt| {
+    each(patrollers, |one| {
+        one.at = one.at.Lerp(one.post, math.min(dt, 1))
+    })
+}
+```
+
+```rivet,avoid
+struct Patroller {
+    post: Vector3
+    at: Vector3 = Vector3.zero
+}
+
+let patrollers = [Patroller(post: Vector3(8, 0, 0)), Patroller(post: Vector3(0, 0, 8))]
+
+on RunService.Heartbeat |dt| {
+    for one in patrollers {
+        one.at = one.at.Lerp(one.post, math.min(dt, 1))
+    }
 }
 ```
 

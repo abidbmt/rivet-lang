@@ -117,6 +117,40 @@ pub enum Want {
     Int,
 }
 
+/// `string.gmatch(text, pattern)` or `text:gmatch(pattern)`, whose matches a
+/// `for` walks: the text and the pattern.
+pub fn matches_of(e: &Expr) -> Option<(&Expr, &Expr)> {
+    match &e.kind {
+        ExprKind::Call(f, args) => match (&f.kind, args.as_slice()) {
+            (ExprKind::Field(lib, name), [text, pattern])
+                if name == "gmatch" && matches!(&lib.kind, ExprKind::Name(n) if n == "string") =>
+            {
+                Some((text, pattern))
+            }
+            _ => None,
+        },
+        ExprKind::Method(text, name, args) if name == "gmatch" => match args.as_slice() {
+            [pattern] => Some((text, pattern)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// What each match of a pattern gives, one value for each capture; `None`
+/// when the pattern isn't written there.
+pub fn match_gives(pattern: &Expr) -> Option<Vec<Ty>> {
+    let ExprKind::Str(text) = &pattern.kind else {
+        return None;
+    };
+    let caps = crate::check::captures(&String::from_utf8_lossy(text));
+    let ty = |at: bool| if at { Ty::Int } else { Ty::Str };
+    Some(match caps.is_empty() {
+        true => vec![Ty::Str],
+        false => caps.into_iter().map(ty).collect(),
+    })
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct Node {
     pub ty: Ty,
@@ -1781,9 +1815,24 @@ impl Walker<'_> {
                 {
                     self.t.add(k, Ty::Int);
                 }
-                let mut watch = ns.clone();
-                watch.truncate(1);
-                self.t.constrain(Constraint::Iter(ns, vs), &watch);
+                match exprs.first().and_then(matches_of) {
+                    // `string.gmatch`: what each match gives.
+                    Some((text, pattern)) if self.lookup("string").is_none() => {
+                        if let Some(&text) = self.t.expr_node.get(&text.id) {
+                            self.t.want(text, Want::Str);
+                        }
+                        let gives = match_gives(pattern).unwrap_or(vec![Ty::Str]);
+                        let gives = gives.into_iter().chain(std::iter::repeat(Ty::Nil));
+                        for (&v, t) in vs.iter().zip(gives) {
+                            self.t.add(v, t);
+                        }
+                    }
+                    _ => {
+                        let mut watch = ns.clone();
+                        watch.truncate(1);
+                        self.t.constrain(Constraint::Iter(ns, vs), &watch);
+                    }
+                }
                 self.block(body);
                 self.scopes.pop();
             }

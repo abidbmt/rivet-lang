@@ -1,7 +1,7 @@
 use rivet.goals.{asking}
+use rivet.loading.{loading}
 use again.{again}
 use arena.{screen}
-use loading.{loading}
 use numbers.{METRE}
 use played.{fight}
 use soldier.{Hands, facing, fallen}

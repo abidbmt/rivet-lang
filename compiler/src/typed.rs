@@ -1638,7 +1638,15 @@ impl Program {
     /// Whether a `for` goes over a list, so its `Each::key` is each item's
     /// place, not a map's key or a set's value.
     pub fn walks_list(&self, list: TExprId) -> bool {
-        matches!(self.types.get(self.expr(list).ty), Ty::List(_))
+        matches!(self.types.get(self.expr(list).ty), Ty::List(_)) && !self.walks_matches(list)
+    }
+
+    /// Whether a `for` goes over the matches of a pattern, `for word in
+    /// string.gmatch(text, "%a+")`: its type is a list of them, which Luau
+    /// never makes, so nothing but the loop itself holds it, and it has no
+    /// places.
+    pub fn walks_matches(&self, list: TExprId) -> bool {
+        matches!(&self.expr(list).kind, TExprKind::Static(path, _) if path == "string.gmatch")
     }
 
     /// Whether a field of an entity struct kept in groups sorts its things

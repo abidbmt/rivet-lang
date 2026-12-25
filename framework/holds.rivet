@@ -31,7 +31,8 @@ pub fn always(what: string, wrong: fn() -> string?) until life {
     var said = false
 
     on RunService.Heartbeat until life {
-        if not said {
+        -- In a kept moment that `rivet.reopened` plays, everybody is put where they were, whatever the rules say.
+        if not said and workspace.GetAttribute("Reopened") != true {
             if let how = wrong() {
                 said = true
                 error("{what}: {how}")

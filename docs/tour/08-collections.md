@@ -433,6 +433,57 @@ end
 
 A tuple is Luau's several return values, so nothing is made for it. When a tuple grows past three or four values, or its parts need names, make it a struct.
 
+## The pieces of a text
+
+A round's enemies or a map's rows are often written as one text. `string.match` finds the first piece that fits a pattern, and `for ... in string.gmatch(...)` goes through every one. Each `( )` in the pattern is a capture, and the captures come as a tuple:
+
+```rivet
+let wave = "goblin x12, ogre x2"
+
+for (kind, count) in string.gmatch(wave, "(%a+) x(%d+)") {
+    print("{int.parse(count) ?? 0} of {kind}")
+}
+
+for word in string.gmatch("hold the gate", "%a+") {
+    print(string.upper(word))
+}
+
+let (first, _) = string.match(wave, "(%a+) x(%d+)") ?? ("nobody", "0")
+print("{first} comes first")
+```
+
+```luau,beside
+local wave = "goblin x12, ogre x2"
+
+for kind, count in string.gmatch(wave, "(%a+) x(%d+)") do
+	print(`{tonumber(count) or 0} of {kind}`)
+end
+
+for word in string.gmatch("hold the gate", "%a+") do
+	print(string.upper(word))
+end
+
+local first = string.match(wave, "(%a+) x(%d+)") or "nobody"
+print(`{first} comes first`)
+```
+
+The compiler counts the captures. In Luau a name too many is `nil` in every turn, and nothing says so:
+
+```rivet,fails
+let wave = "goblin x12, ogre x2"
+
+for (kind, count) in string.gmatch(wave, "(%a+) x%d+") {
+    print("{count} of {kind}")
+}
+```
+
+```text
+main.rivet:3:5: error[values]: this pattern has 1 capture, and `for` names 2
+  3 | for (kind, count) in string.gmatch(wave, "(%a+) x%d+") {
+    |     ^^^^^^^^^^^^^
+   help: put `( )` around each piece of the pattern that a name is for: `"(%w+)=(%w*)"`
+```
+
 ```text
 $ rivet run tour/main.rivet
 2
@@ -459,6 +510,12 @@ true
 2 to 9
 Ana: 3
 Bo: 5
+12 of goblin
+2 of ogre
+HOLD
+THE
+GATE
+goblin comes first
 ```
 
 Next: [results and errors](09-results.md).

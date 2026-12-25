@@ -1,0 +1,11 @@
+# What a player finds first on the panel of a build made with `rivet place --sliders`. The soldiers of both sides go by
+# the same numbers as the player.
+[sliders]
+"numbers.man.aiming.shaken_by" = "How much a bullet that passes shakes you, 0.3 to 1"
+"numbers.man.aiming.calm_in" = "Seconds until you are calm again, 0.5 to 10"
+"numbers.man.aiming.weight" = "How heavy the gun hangs in your hands, 0 to 3.0"
+"numbers.man.aiming.stride" = "How much your steps move the gun, 0 to 3.0"
+"numbers.man.walking.run_speed" = "How fast you run, 4 to 6"
+"numbers.man.walking.climb_up_in" = "Seconds up a chest-high wall, 0.4 to 3"
+"numbers.man.walking.lean_tilt" = "How far you tip in a lean, 0 to 15.0"
+"numbers.man.walking.lean_in" = "Seconds until you lean all the way, 0.1 to 1"

@@ -3,6 +3,7 @@
 //! once a text gets that far, so a game can run for weeks before it shows.
 
 use super::*;
+use crate::syntax::tree::PatId;
 
 /// What is wrong with a pattern, and what to write; `None` when Luau reads it.
 fn pattern_fault(p: &str) -> Option<(&'static str, &'static str)> {
@@ -28,21 +29,10 @@ fn pattern_fault(p: &str) -> Option<(&'static str, &'static str)> {
                 }
                 Some(_) => i += 2,
             },
-            b'[' => {
-                // The first character of a set is in it, a `]` too.
-                i += if b.get(i + 1) == Some(&b'^') { 2 } else { 1 };
-                loop {
-                    i += match b.get(i) {
-                        None => return Some(UNCLOSED),
-                        Some(b'%') => 2,
-                        Some(_) => 1,
-                    };
-                    if b.get(i) == Some(&b']') {
-                        break;
-                    }
-                }
-                i += 1;
-            }
+            b'[' => match set_end(b, i) {
+                Some(end) => i = end,
+                None => return Some(UNCLOSED),
+            },
             b'(' => {
                 open += 1;
                 i += 1;
@@ -64,6 +54,39 @@ fn pattern_fault(p: &str) -> Option<(&'static str, &'static str)> {
         "this pattern opens a `(` and never closes it",
         "`%(` is a `(` in the text",
     ))
+}
+
+/// Where the set that opens at `i` is over, past its `]`.
+pub(super) fn set_end(b: &[u8], mut i: usize) -> Option<usize> {
+    // The first character of a set is in it, a `]` too.
+    i += if b.get(i + 1) == Some(&b'^') { 2 } else { 1 };
+    loop {
+        i += if *b.get(i)? == b'%' { 2 } else { 1 };
+        if b.get(i) == Some(&b']') {
+            return Some(i + 1);
+        }
+    }
+}
+
+/// Each capture of a pattern, in order: `true` for a place in the text,
+/// `()`, and `false` for a piece of it.
+pub(crate) fn captures(p: &str) -> Vec<bool> {
+    let b = p.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        match b[i] {
+            b'%' if b.get(i + 1) == Some(&b'b') => i += 4,
+            b'%' => i += 2,
+            b'[' => i = set_end(b, i).unwrap_or(b.len()),
+            b'(' => {
+                out.push(b.get(i + 1) == Some(&b')'));
+                i += 1;
+            }
+            _ => i += 1,
+        }
+    }
+    out
 }
 
 const ENDS: (&str, &str) = (
@@ -90,6 +113,11 @@ fn loose_percents(text: &str) -> Vec<usize> {
         i += 1;
     }
     out
+}
+
+/// The type of a capture.
+pub(super) fn capture(at: bool) -> TypeId {
+    if at { INT } else { STRING }
 }
 
 impl Checker<'_> {
@@ -119,6 +147,16 @@ impl Checker<'_> {
                 help,
                 if help == ENDS.1 { &[usize::MAX] } else { &[] },
             );
+        } else if path == "string.gmatch"
+            && let Some((text, at)) = written(self, 1)
+            && text.starts_with('^')
+        {
+            self.luau_text(
+                at,
+                "`string.gmatch` looks through the whole text, so a `^` first in its pattern is the character itself",
+                "`string.match` looks at the start alone, and `%^` is a `^` in the text",
+                &[],
+            );
         }
         if path == "string.gsub"
             && let Some((text, at)) = written(self, 2)
@@ -133,6 +171,90 @@ impl Checker<'_> {
                 );
             }
         }
+    }
+
+    /// `for word in string.gmatch(text, "%a+")`: what each match gives, as
+    /// `string.match` does (`pattern_result`), when `list` is that call.
+    pub(super) fn each_match(&mut self, list: TExprId) -> Option<TypeId> {
+        let TExprKind::Static(path, args) = &self.p.expr(list).kind else {
+            return None;
+        };
+        if path != "string.gmatch" {
+            return None;
+        }
+        let caps = self.written_captures(args);
+        Some(match caps.as_deref() {
+            None | Some([]) => STRING,
+            Some([at]) => capture(*at),
+            Some(many) => {
+                let parts = many.iter().map(|&at| capture(at)).collect();
+                self.p.types.add(Ty::Tuple(parts))
+            }
+        })
+    }
+
+    /// `let words = string.gmatch(text, "%a+")`: only a `for` goes over the
+    /// matches, and only where the call is written.
+    pub(super) fn unwalked_matches(&mut self, args: &[Arg], given: &[TExprId], call: Span) {
+        let names = match self.written_captures(given).map(|c| c.len()) {
+            Some(2) => "(key, value)",
+            Some(3..) => "(first, second, ...)",
+            _ => "found",
+        };
+        let texts: Vec<String> = args.iter().map(|a| self.text_of(a.value)).collect();
+        let text = format!("string.gmatch({})", texts.join(", "));
+        self.diags.push(
+            Diagnostic::new(
+                call,
+                "only a `for` goes over the matches of `string.gmatch`: they aren't a value to keep",
+            )
+            .help(format!("`for {names} in {text} {{ ... }}`")),
+        );
+    }
+
+    /// The captures of the pattern in a call's values, when it is written there.
+    fn written_captures(&self, args: &[TExprId]) -> Option<Vec<bool>> {
+        match &self.p.expr(*args.get(1)?).kind {
+            TExprKind::String(pattern) => Some(captures(pattern)),
+            _ => None,
+        }
+    }
+
+    /// Whether `for (a, b) in string.gmatch(...)` names each capture of the
+    /// pattern; tells it when not.
+    pub(super) fn names_captures(&mut self, pat: PatId, list: TExprId) -> bool {
+        let p = self.tree.pat(pat);
+        let (PatKind::Tuple(names), TExprKind::Static(_, args)) =
+            (&p.kind, &self.p.expr(list).kind)
+        else {
+            return true;
+        };
+        let (names, caps) = (names.len(), self.written_captures(args));
+        let (what, help) = match caps.map(|c| c.len()) {
+            Some(n) if n == names => return true,
+            Some(0) => (
+                "this pattern captures nothing, so each match is one text".to_string(),
+                "`( )` around a piece of the pattern captures it: `\"(%w+)=(%w*)\"` gives `(key, value)`",
+            ),
+            Some(n) => (
+                format!(
+                    "this pattern has {n} capture{}, and `for` names {names}",
+                    if n == 1 { "" } else { "s" }
+                ),
+                if n < names {
+                    "put `( )` around each piece of the pattern that a name is for: `\"(%w+)=(%w*)\"`"
+                } else {
+                    "each `( )` in the pattern is a capture, and `_` leaves one out: `for (key, _) in ...`"
+                },
+            ),
+            None => (
+                "this pattern isn't written in the call, so each match gives its first capture alone"
+                    .to_string(),
+                "write the pattern in the call itself: `string.gmatch(line, \"(%w+)=(%w*)\")`",
+            ),
+        };
+        self.diags.push(Diagnostic::new(p.span, what).help(help));
+        false
     }
 
     /// Tells a fault of the text at `at`; the fix doubles each `%` that

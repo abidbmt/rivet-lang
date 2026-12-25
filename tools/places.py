@@ -20,6 +20,9 @@
                                                   with this checkout into the owner's template;
                                                   --baseplate for a game without a ground of its own
 
+A game whose rivet.toml has [sliders] gets them in its place: I opens them. --plain leaves them out of a
+`build` or a `try`, for how fast the game is to its players.
+
 A place that anybody looks at is built with `build` or `try`, never without the template: a bare place
 has no sky. The template's own baseplate would lie over a crypt's floor and before a city, so both take
 it out.
@@ -172,9 +175,21 @@ def copy_of(name):
     return folder
 
 
+def sliders(folder):
+    """What the owner can turn while they play, as the game's rivet.toml has it: "" without any."""
+    path = os.path.join(folder, "rivet.toml")
+    found = re.search(r"^\[sliders\]\n.*?(?=^\[|\Z)", open(path).read(), re.M | re.S) if os.path.exists(path) else None
+    return found[0] if found else ""
+
+
+def place(rivet, folder, template, plain):
+    """The game as build/place.rbxl, with its sliders unless it is `plain`: the Luau that players get."""
+    run(rivet, "place", folder, "--template", template, *(["--sliders"] if sliders(folder) and not plain else []))
+
+
 def digest(folder):
-    """What the game is, whatever its version: the Luau written for it, and what it keeps of its place."""
-    sums = hashlib.sha256()
+    """What the game is, whatever its version: the Luau written for it, what it keeps of its place, and its sliders."""
+    sums = hashlib.sha256(sliders(folder).encode())
     for top in ("build/luau", "place"):
         for where, folders, files in os.walk(os.path.join(folder, top)):
             folders.sort()
@@ -186,7 +201,7 @@ def digest(folder):
     return sums.hexdigest()[:16]
 
 
-def build_one(name, version, template, known, wanted):
+def build_one(name, version, template, known, wanted, plain):
     rivet = os.path.join(MAIN, "compiler/target/release/rivet")
     folder = copy_of(name)
     if os.path.isabs(GAMES[name]):
@@ -201,7 +216,7 @@ def build_one(name, version, template, known, wanted):
         return None
     with open(os.path.join(folder, "version.rivet"), "w") as f:
         f.write(f'{NO_BASEPLATE}workspace.SetAttribute("Version", "{name}-{version}")\n')
-    run(rivet, "place", folder, "--template", template)
+    place(rivet, folder, template, plain)
     file = f"{name}-{version}.rbxl"
     shutil.copyfile(os.path.join(folder, "build/place.rbxl"), os.path.join(PLACES, file))
     return {"file": file, "version": version, "luau": luau,
@@ -214,14 +229,14 @@ def fresh_template():
     return template
 
 
-def build(names, commit):
+def build(names, commit, plain):
     commit = main_checkout(commit or newest_green())
     version = pull_request(commit)
     print(f"from main at #{version}")
     template = fresh_template()
     known, failed = read("places.json"), []
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        jobs = {name: pool.submit(build_one, name, version, template, known, bool(names)) for name in names or GAMES}
+        jobs = {name: pool.submit(build_one, name, version, template, known, bool(names), plain) for name in names or GAMES}
     known = read("places.json")
     for name, job in jobs.items():
         if job.exception():
@@ -367,7 +382,7 @@ def long_all(names):
                 print(f"  {side:7} {' '.join(map(str, counts)) or 'did not run'}{'   GROWS' if grows else ''}")
 
 
-def try_out(folder, out, baseplate):
+def try_out(folder, out, baseplate, plain):
     """Any game's folder as a place, with this checkout's compiler."""
     subprocess.run(["cargo", "build", "-q", "--release"], cwd=os.path.join(ROOT, "compiler"), check=True)
     copy = os.path.join(CACHE, "try", os.path.basename(os.path.abspath(folder)))
@@ -376,7 +391,7 @@ def try_out(folder, out, baseplate):
     if not baseplate:
         with open(os.path.join(copy, "no_baseplate.rivet"), "w") as f:
             f.write(NO_BASEPLATE)
-    run(os.path.join(ROOT, "compiler/target/release/rivet"), "place", copy, "--template", fresh_template())
+    place(os.path.join(ROOT, "compiler/target/release/rivet"), copy, fresh_template(), plain)
     shutil.copyfile(os.path.join(copy, "build/place.rbxl"), out)
     print(out)
 
@@ -429,16 +444,17 @@ def main():
     parser.add_argument("names", nargs="*", metavar="place")
     parser.add_argument("--from", dest="commit", help="another commit than main's newest that passed its checks")
     parser.add_argument("--baseplate", action="store_true", help="try: keep the template's baseplate")
+    parser.add_argument("--plain", action="store_true", help="build, try: without the game's sliders, as players get it")
     parser.add_argument("--at", type=int, default=12, help="keys: seconds after the player came")
     args = parser.parse_args()
     if args.what == "try":
         if len(args.names) != 2 or not args.names[1].endswith(".rbxl"):
             parser.error("try takes a game's folder and the file to write: try my-game out.rbxl")
-        return try_out(*args.names, args.baseplate)
+        return try_out(*args.names, args.baseplate, args.plain)
     if wrong := [name for name in args.names if name not in GAMES]:
         parser.error(f"no place {', '.join(wrong)}; there are {', '.join(GAMES)}")
     if args.what == "build":
-        build(args.names, args.commit)
+        build(args.names, args.commit, args.plain)
     elif args.what == "news":
         news(args.names)
     elif args.what == "look":

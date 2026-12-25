@@ -1,4 +1,5 @@
 use rivet.act.{RATE}
+use rivet.each.{each}
 use aid.{at_home}
 use arena.{arena}
 use battle.{falls}
@@ -196,7 +197,7 @@ pub fn run_programs(tick: int) {
     trips.retain(|trip| numbered(trip.number) != nil)
     fighters.retain(|fighter| numbered(fighter.number) != nil)
 
-    for friend in friends {
+    each(friends, |friend| {
         let walkers = walkers_of(friend.number)
 
         if let at = asked[friend.number] {
@@ -218,16 +219,16 @@ pub fn run_programs(tick: int) {
         if waits or (rides and tick % RATE == 0) {
             fill_seats(friend.number)
         }
-    }
+    })
 
-    for fighter in fighters {
+    each(fighters, |fighter| {
         for hit in hits {
             if hit.number == fighter.number {
                 alarm(fighter, hit.from, tick)
             }
         }
 
-        let (_, car) = numbered(fighter.number) ?? continue
+        let (_, car) = numbered(fighter.number) ?? return
 
         for hit in hits {
             if hit.from == fighter.number and hit.wreck and fighter.helps {
@@ -247,13 +248,13 @@ pub fn run_programs(tick: int) {
         }
 
         fight(fighter, tick)
-    }
+    })
 
-    for trip in trips {
-        let (mover, car) = numbered(trip.number) ?? continue
+    each(trips, |trip| {
+        let (mover, car) = numbered(trip.number) ?? return
 
         if mover.player != nil {
-            continue
+            return
         }
 
         -- Out of the fight first, and then one of them sees to it.
@@ -263,7 +264,7 @@ pub fn run_programs(tick: int) {
             trip.driver.arrives(car, 6)
             drive_to(trip.driver, car, mover.hands, trip.driver.goal(), fastest: trip.fastest)
         }
-    }
+    })
 
     for fighter in fighters {
         look_after(fighter.number, tick)

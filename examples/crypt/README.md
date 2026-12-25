@@ -55,6 +55,7 @@ The fight itself is every game's: [rivet.moves](../../framework/moves.rivet) is 
 | [person.rivet](person.rivet) | Somebody at the keys who sees the screen a fifth to a quarter of a second late, for tests and films |
 | [guide.rivet](guide.rivet) | Shows that script the way through a whole visit |
 | [viewed.rivet](viewed.rivet) | The tests that the camera runs through every passage without a lurch, and that a player with a wall at their back stays in the picture |
+| [here.rivet](here.rivet) | In Studio, U keeps the last 15 seconds and the next 2: `python3 tools/here.py <Studio's log>` films them here and says what the rules knew |
 | [played.rivet](played.rivet), [sound_played.rivet](sound_played.rivet) | The tests, and those of what a player hears |
 
 **One finds the way by looking.** The moon shines down the steps at the end of the long passage, and the shrine with the chest glows gold at the end of the other. The hall has red cloth, one room is full of bones, one lies under water.
@@ -65,12 +66,12 @@ W, A, S and D walk, Shift runs, the mouse turns you. The left button cuts, up to
 
 | What | Asked by |
 |---|---|
-| Everybody is on the floor and in the open, and nobody stands in a wall, in the chest or in another. Two players go through each other: neither can shut the other in | [holds.rivet](holds.rivet), all the time |
+| Everybody is on the floor and in the open, and nobody stands in a wall, in the chest or in another. Two players go through each other, so neither can shut the other in, and go apart once both stand still | [holds.rivet](holds.rivet), all the time |
 | Who stands has health, and nobody has more than they can | holds.rivet, all the time |
 | At most two strike at a player at a time, and a brute strikes alone | holds.rivet, all the time |
 | Whoever comes in the rush reaches the players, and is held up nowhere | holds.rivet, all the time |
 | Of what one wears there is one thing on each spot | holds.rivet, all the time |
-| The camera is in the open, in a pillar, or in the wall it looks out of, which isn't drawn then | holds.rivet, all the time |
+| The camera is over the floor and under the roof, in the open, in a pillar, or in the wall it looks out of, which isn't drawn then | holds.rivet, all the time, and [viewed.rivet](viewed.rivet) |
 | Every sound has a loudness | holds.rivet, all the time |
 | Each control does something, and more of it does more | holds.rivet |
 | What one sees stops one, where one sees it: walls, pillars, the chest | [placed.rivet](placed.rivet), [chest.rivet](chest.rivet), and [tools/drawn.py](../../tools/drawn.py) on every triangle |

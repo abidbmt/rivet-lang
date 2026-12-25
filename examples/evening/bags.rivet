@@ -5,6 +5,7 @@ use field.{Field, LONG, WIDE}
 use numbers.{METRE, numbers}
 use people.{Evening, Squad, Trooper}
 use valley.{field, from_road, road}
+use valley_kit.shapes.{copies}
 use ways.{Ways, clear, ways}
 use wheels.{stands_fast}
 
@@ -112,10 +113,24 @@ rows.added() until evening_long |row| {
 
 ground.hold(Vector3(-LONG, 0, -WIDE), Vector3(LONG, 0, WIDE)) until evening_long
 
+-- The kit's row of sacks, in metres. Laid by hand it is shorter, and a little wider than what stops a bullet.
+client let SACKS = Vector3(3.33, 0.95, 0.87)
+client let LOOSE = Vector3(0.25, 0.05, 0.15)
+
 client {
     on Sandbags.added |part| {
         let (_, yaw, _) = part.CFrame.ToEulerAnglesYXZ()
-        wall(field, part.Position - Vector3(0, part.Size.Y / 2, 0), yaw)
+        let foot = part.Position - Vector3(0, part.Size.Y / 2, 0)
+        wall(field, foot, yaw)
+
+        let sacks = copies("Sandbags", CFrame.Angles(0, yaw, 0) + foot / METRE, (part.Size / METRE + LOOSE) / SACKS)
+
+        for sack in sacks {
+            sack.Parent = part
+        }
+
+        -- What the server made only shows itself where there are no sacks.
+        part.Transparency = if sacks.len() > 0 { 1 } else { 0 }
     }
 }
 

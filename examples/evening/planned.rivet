@@ -61,14 +61,19 @@ fn before_it() -> [Trooper] {
     evening.men.filter(|man| man.side == .North and man.on_foot() and (man.at - before_the_farm()).Magnitude < 22 * METRE)
 }
 
+-- What grows on the ground hides whoever is lower than that, in metres.
+let CROP = 0.5
+
 -- How high he stands on a screen of 1080 lines for whoever looks from there, or as much of him as shows.
 fn tall(eye: Vector3, man: Trooper) -> number {
     let body = arena.at.thing(man.id)!.near.body
-    let top = 1.75 - 0.6 * body.crouch
+    let top = math.lerp(1.75 - 0.6 * body.crouch, 0.45, body.prone)
     var shows = 0
 
     for part in 0..8 {
-        if field.sees(eye, stands(man) + Vector3(0, (top - part * 0.2) * METRE, 0)) {
+        let high = top - part * 0.2
+
+        if high > CROP and field.sees(eye, stands(man) + Vector3(0, high * METRE, 0)) {
             shows += 1
         }
     }
@@ -126,8 +131,10 @@ test("a squad has a plan within five seconds, and nobody climbs, stands in a mat
     for _ in 1..900 {
         await task.wait(0.1)
 
-        -- First those who stand before the farm have to go.
-        if squad.scheme is .Cover and (met == nil or before_it().len() > 0) {
+        -- First those who stand before the farm have to go, also the last of them who runs back to it.
+        let outside = evening.men.any(|man| man.side == .North and man.on_foot() and man.at.X < -165 * METRE)
+
+        if squad.scheme is .Cover and (met == nil or outside) {
             met = evening.clock
         } else if squad.scheme is .Round and decided == nil {
             decided = evening.clock
@@ -208,7 +215,7 @@ test("a player comes to the wall unseen, theirs stand in the open before them, a
 
     let waited = evening.clock - there
 
-    -- And then there is always somebody to be seen from where she is: from the first wall, and from the next one.
+    -- And then, for nearly half of the time, somebody shows above the crop: from the first wall, and from the next one.
     var seen = 0
     var run = 0
 
@@ -225,7 +232,7 @@ test("a player comes to the wall unseen, theirs stand in the open before them, a
     print(said.join("\n"))
     expect(scouts.len() == 3 and early == 0 and least >= 25)
     expect(waited > 5 and waited < 12 and says_one(said, "Now! Fire!"))
-    expect(seen >= 60 and run >= 8)
+    expect(seen >= 50 and run >= 8)
 }
 
 test("a player who stands in a gap keeps nobody from going through it") {

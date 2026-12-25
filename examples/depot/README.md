@@ -111,6 +111,7 @@ many come at its base it calls everybody home, and once they are beaten it strik
 | [plant_shown.rivet](plant_shown.rivet) | What a player sees of the belts, and the shells in the air |
 | [controls.rivet](controls.rivet) | Picking, sending, and drawing a front |
 | [taught.rivet](taught.rivet) | What the depot teaches, a key and a few words once: to pick, to send, to draw a front, to have the guns fire |
+| [here.rivet](here.rivet) | In Studio, U keeps the last 15 seconds of the screen: the eye, the keys, the sounds and the words. `python3 tools/here.py <Studio's log>` writes them down |
 | [courses.rivet](courses.rivet), [played.rivet](played.rivet), [measure.rivet](measure.rivet), [meter.rivet](meter.rivet) | The wars between programs, the tests of the game as a player has it, and what it costs |
 
 ## What it costs

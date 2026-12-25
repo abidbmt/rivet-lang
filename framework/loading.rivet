@@ -53,6 +53,7 @@ client var running = 0
 client var given = 0
 
 client let samples: [PVInstance] = []
+client let shelf = Folder(Name: "Loaded")
 
 -- What `show_ahead` was given, for `fetch`.
 client let ahead: [Instance] = []
@@ -122,10 +123,12 @@ client fn stand(thing: PVInstance) {
             part.CanCollide = false
             part.CanTouch = false
             part.CanQuery = false
+            part.CastShadow = false
         }
     }
 
-    thing.Parent = workspace
+    shelf.Parent = workspace
+    thing.Parent = shelf
     samples.push(thing)
 }
 
