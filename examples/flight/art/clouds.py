@@ -16,7 +16,7 @@ SUN = np.array([.8387, .4461, .3124]); SUN /= np.linalg.norm(SUN)
 CELL = 9.0
 TONES, WISPS = 16, 4            # how many tones and shapes the wisps' picture has
 SMALLER = 10                    # the file has all that much smaller, since Roblox takes no mesh over 573 m
-SHADES = np.array([[112, 130, 160.], [150, 165, 190.], [203, 211, 224.], [240, 241, 242.], [255, 253, 248.]])
+SHADES = np.array([[112, 130, 160.], [150, 165, 190.], [196, 205, 220.], [230, 233, 237.], [255, 253, 248.]])
 
 
 def noise(shape, cells, dice, octaves=4, rough=.5):
@@ -84,15 +84,17 @@ class Field:
             np.minimum(box, r, out=box)
         up = (np.arange(shape[1]) * CELL + self.low[1])[None, :, None]
         big, fine = noise(shape, 22, dice, 3), noise(shape, 7, dice, 3, .7)
-        d = d + big * 24 + fine * 15
+        # Billows: round knobs with sharp creases between them, as warm air boils up. Fewer below, where it is torn.
+        knobs = sum(a * (.4 - np.abs(noise(shape, c, dice, 1))) for a, c in ((26, 13), (15, 6.5)))
+        d = d + big * 24 + fine * 7 + knobs * np.clip(up / 160, .3, 1)
         # The foot is flat: there the air was cooled to its dew point. It hangs down a little here and there.
         d = np.maximum(d, (up * -1) + 12 + big * 14 + fine * 7)
         d[[0, -1]] = 60; d[:, [0, -1]] = 60; d[:, :, [0, -1]] = 60
-        self.d = gaussian_filter(d, .9)
+        self.d = gaussian_filter(d, .7)
         # Small pits are filled: they would show as dark holes.
         self.d = np.minimum(self.d, gaussian_filter(self.d, 2.2) + 3)
         self.thick = np.clip(-self.d / 30, 0, 1)
-        self.near, self.wide = (gaussian_filter((self.d < 0).astype(np.float32), s) for s in (2.2, 7))
+        self.near, self.wide = (gaussian_filter((self.d < 0).astype(np.float32), s) for s in (1.7, 5))
         self.dice = dice
 
     def at(self, what, places, order=1):
@@ -106,8 +108,8 @@ class Field:
             total += self.at(self.thick, places + way * (a + b) / 2) * (b - a)
         return total
 
-    def light(self, places, out):
-        """0 to 1, how light the skin is there. `out`: the way out of the skin."""
+    def light(self, places, out, deep=1):
+        """0 to 1, how light the skin is there. `out`: the way out of the skin. `deep`: how dark its folds."""
         p = places + out * 12
         t = self.through(p, SUN, 1100, 34)
         # Light goes through a cloud by bouncing: most is lost soon, a rest gets far.
@@ -120,8 +122,8 @@ class Field:
             sky += w * (.55 * np.exp(-s / 40) + .45 * np.exp(-s / 220))
         sky /= sum(w[3] for w in ways)
         # Its folds are darker than its bulges, on the bright side too.
-        folds = sum(w * (self.at(b, places) - .5) for w, b in ((1.5, self.near), (1.3, self.wide)))
-        return np.clip((.62 * sun * (.35 + .65 * faces) + .36 * sky) * np.clip(1 - folds, .45, 1.12), 0, 1)
+        folds = sum(w * (self.at(b, places) - .5) for w, b in ((1.7, self.near), (1.3, self.wide)))
+        return np.clip((.62 * sun * (.35 + .65 * faces) + .36 * sky) * np.clip(1 - folds * deep, .45, 1.12), 0, 1)
 
 
 def skin(d):
@@ -231,9 +233,9 @@ def make(seed, wide, deep, tall, faces, cards, size):
 
     v, tri, out = told(faces)
     # From far away: a few faces, a little within the skin, so that the skin can come over it.
-    w, few, way = told(max(faces / 11, 500))
+    w, few, way = told(max(faces / 7, 700))
     # The skin lies a little within the wisps, so that they stand before every edge of it.
-    c = dict(v=v - out * 11, tri=tri, tone=f.light(v, out), far=(w - way * 24, few, f.light(w, way)), dice=f.dice, balls=f.balls)
+    c = dict(v=v - out * 11, tri=tri, tone=f.light(v, out), far=(w - way * 24, few, f.light(w, way, .4)), dice=f.dice, balls=f.balls)
     # Wisps, many a place as it has room.
     a, b, d = v[tri[:, 0]], v[tri[:, 1]], v[tri[:, 2]]
     area = np.linalg.norm(np.cross(b - a, d - a), axis=1)
@@ -241,7 +243,9 @@ def make(seed, wide, deep, tall, faces, cards, size):
     r, s = np.sqrt(f.dice.uniform(0, 1, cards)), f.dice.uniform(0, 1, cards)
     w = np.stack([1 - r, r * (1 - s), r * s], 1)
     p = (v[tri[pick]] * w[..., None]).sum(1); n = (out[tri[pick]] * w[..., None]).sum(1); n /= np.linalg.norm(n, axis=1)[:, None] + 1e-6
-    c.update(p=p, n=n, ptone=f.light(p, n), size=size * f.dice.uniform(.55, 1.45, cards))
+    # Where the sun shines a cloud is crisp, and torn and soft in its shade: small wisps there, large ones here.
+    tone = f.light(p, n)
+    c.update(p=p, n=n, ptone=tone, size=size * f.dice.uniform(.55, 1.45, cards) * np.interp(tone, [.35, .8], [1.2, .62]))
     return c
 
 

@@ -36,9 +36,11 @@ let SOFT = 0.02
 -- Of the sun's light on them, so that their bright side keeps its shape.
 let LIGHT = 0.8
 
--- Where the skin and the wisps begin to come, and where they are all there.
-let COMES = 7500 / STUD
-let THERE = 5500 / STUD
+-- The skin and the wisps are all there five widths away, but never nearer or farther than this. They begin to come a little
+-- before.
+let NEAREST = 3800 / STUD
+let FARTHEST = 10500 / STUD
+let BEFORE = 1.3
 
 -- The farthest come in and go in the haze, before they are set down on the other side.
 let FADES = 18000 / STUD
@@ -62,6 +64,9 @@ struct Cloud {
     -- Its skin and its wisps, made when one first comes near.
     near: [Piece] = []
     shadow: Beam
+
+    -- How near its skin and its wisps are all there.
+    there: number
 
     -- Where it is drawn, how much of the near ones shows, and how clear the far one is.
     drawn: Vector3 = Vector3.zero
@@ -136,6 +141,8 @@ client fn build_cloud(kind: string, middle: Vector3, size: number, into: Instanc
     let shapes = kinds[kind] ?? return
     let far = shapes.find(|shape| string.find(shape.Name, "Far") != nil) ?? return
     let piece = shaped(far, size, into)
+    let wide = far.Size.X * LARGER * size
+    let deep = far.Size.Z * LARGER * size
 
     clouds.push(Cloud(
         kind: kind,
@@ -143,7 +150,8 @@ client fn build_cloud(kind: string, middle: Vector3, size: number, into: Instanc
         size: size,
         balls: (HEAPS[kind] ?? []).map(|ball| Ball(at: ball.at * size / STUD, wide: ball.wide * size / STUD)),
         far: piece,
-        shadow: shadow_of(piece.part, middle, piece.off, far.Size.X * LARGER * size * 1.9, far.Size.Z * LARGER * size * 1.9),
+        shadow: shadow_of(piece.part, middle, piece.off, wide * 1.9, deep * 1.9),
+        there: math.clamp(math.max(wide, deep) * 5, NEAREST, FARTHEST),
     ))
 }
 
@@ -247,7 +255,7 @@ pub client fn show_clouds(eye: CFrame) -> number {
             cloud.shadow.Transparency = NumberSequence(math.lerp(0.55, 1, clear))
         }
 
-        let shown = math.clamp((COMES - away) / (COMES - THERE), 0, 1)
+        let shown = math.clamp((cloud.there * BEFORE - away) / (cloud.there * (BEFORE - 1)), 0, 1)
 
         if math.abs(shown - cloud.shown) > 0.04 or (shown != cloud.shown and shown % 1 == 0) {
             if cloud.near.len() == 0 {
